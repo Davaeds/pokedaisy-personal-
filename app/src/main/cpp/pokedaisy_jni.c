@@ -142,6 +142,14 @@ Java_com_pokedaisy_app_MgbaCore_pkFinishSave(JNIEnv* env, jobject thiz, jint max
     return pk_api_finish_save(maxFrames);
 }
 
+/** CLOUD SYNC's copy while a game runs: only a save the game isn't writing. A DS game always says yes (melonDS
+ * rewrites its whole file non-atomically, so its save goes up when the game closes or sleeps). */
+JNIEXPORT jboolean JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkSaveDirty(JNIEnv* env, jobject thiz) {
+    if (pk_nds_active()) return JNI_TRUE;
+    return pk_api_save_dirty() ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT void JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkRunFrame(JNIEnv* env, jobject thiz) {
     if (pk_nds_active()) {

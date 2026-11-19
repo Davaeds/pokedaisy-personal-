@@ -24,6 +24,8 @@ val app = rootDir.resolve("../app/src/main/kotlin/com/pokedaisy/app")
 val appSrc = fileTree(app) {
     include("companion/coop/**", "FeatureFlags.kt", "AppStorage.kt", "MgbaCore.kt", "PrefsAndroid.kt", "GameVolume.kt")
     exclude("**/*.java")   // compiled by javac below (companion/coop/x25519)
+    // It reaches into companion/ui (POKEMON PICTURES' switch), which only the render module has: compiled there.
+    exclude("companion/PrefsCompanionSettings.kt")
 }
 val sharedUi = rootDir.resolve("../shared-ui/src/commonMain/kotlin")
 @Suppress("UNCHECKED_CAST")

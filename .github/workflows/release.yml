@@ -122,6 +122,11 @@ jobs:
       SCREENSCRAPER_DEV_ID: ${{ secrets.SCREENSCRAPER_DEV_ID }}
       SCREENSCRAPER_DEV_PASSWORD: ${{ secrets.SCREENSCRAPER_DEV_PASSWORD }}
       COOP_RELAY_URL: ${{ secrets.COOP_RELAY_URL }}
+      # CLOUD SYNC's Firebase values (cloud/CloudConfig.kt): the Android key (restricted to the app and to Identity
+      # Toolkit / Token Service), the bucket and Google sign-in's web client id. Empty = no cloud in this release.
+      FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+      FIREBASE_BUCKET: ${{ secrets.FIREBASE_BUCKET }}
+      GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 

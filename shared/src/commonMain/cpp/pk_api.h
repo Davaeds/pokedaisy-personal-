@@ -181,6 +181,8 @@ void pk_api_set_rewinding(bool on);
 /** Lets a save the game is writing finish before the game stops or a state is taken: runs up to [maxFrames] frames
  * unheard and unseen until it has (pk_host.h's pk_finish_save). Returns the frames run. */
 int pk_api_finish_save(int maxFrames);
+/** Whether the game is writing its save right now (the file may be half written): CLOUD SYNC copies it only when not. */
+bool pk_api_save_dirty(void);
 
 /** mGBA extended state with battery save, RTC and metadata. Game thread, between frames; false on failure.
  * Saving truncates [path]: hosts should write a temporary file and atomically replace the destination.

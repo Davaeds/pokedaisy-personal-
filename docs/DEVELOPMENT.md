@@ -4461,6 +4461,73 @@ Its manual page is a draft, `docs/manual-drafts/coop.md` (its top note says what
 - **Message types** (`CoopWire`): 0x0001-0x00FF the link's own (HELLO, PAIR_ACCEPT, PAIR_DENY, BYE); 0x0100-0x01FF plan 3,
   0x0200-0x02FF plan 4, 0x0300-0x03FF plan 5; others are dropped on receipt.
 
+## Cloud sync (hidden: `FeatureFlags.cloudSync`, invite only)
+
+Every game's save (any platform) synced through the project's Firebase, with versions kept per game, plus up to five
+Game Boy / Color / GBA ROMs per account. Off unless the flag is on (`-Ppokedaisy.cloudSync=true`, local.properties, or the
+marker `files/features/cloudsync`) **and** the build has the project's keys (`firebase.apiKey`, `firebase.bucket`,
+`google.webClientId` in local.properties, or the release's `FIREBASE_API_KEY` / `FIREBASE_BUCKET` / `GOOGLE_WEB_CLIENT_ID`
+secrets). The flag only hides the screens: **the server is the gate** (the repo is public and the key ships in every APK).
+
+**The app** (`app/src/main/kotlin/com/pokedaisy/app/cloud/`, REST only, no Firebase SDK):
+- `SyncPlanner` is the whole rule, pure: a baseline per game (`SyncState`: the rev + SHA-1 this device last matched), local
+  changed / cloud moved, upload / download / conflict; a blank save is never progress, an unreadable Gen 3 save never goes
+  up, a save that looks older than the cloud's (a lower Gen 3 save counter for the same trainer, or an older version's
+  bytes) asks first. `SaveFacts.sha1` leaves out the 16-byte clock footer, which changes on every flush.
+- `CloudSync` carries it out against a `CloudApi` (`FirebaseCloudApi`; `FakeCloud` for tests and ui-preview): backup before
+  any write (`SaveBackups.snapshot(force = true)`, no backup = no write), tmp + fsync + atomic rename + read-back, then
+  `StateResume.startFresh` (the resume point holds the old save).
+- `Cloud` (the app's singleton) runs everything on one worker thread: `beforeLaunch` (from `PokeDaisyActivity.cloudGate`,
+  at most 4 s, SKIP), `afterPlay` (`EmulatorEngine.onSaveSettled`: after `pkDeinit`, after a sleep's finishSave, and every
+  10 min between frames when `pkSaveDirty()` is false, from a copy read there), `syncLibrary` (library resume), the lease
+  ("open on <device>") and `movedSince` (a woken game played elsewhere: CLOSE AND LOAD).
+- Sign-in (`CloudAuth`): every way ends in a custom token our functions mint with a device id (`did`): Google =
+  Credential Manager's ID token -> `accounts:signInWithIdp` -> `registerDevice` -> `signInWithCustomToken`; a code =
+  `startLink` here, approved on pokedaisy.com/link or another device's ADD A DEVICE, `pollLink` with a secret only this
+  device has. The refresh token is in `CloudTokenStore` (AES-GCM, Android Keystore key).
+- Screens: `CloudSettingsPages` (Settings > ONLINE > CLOUD SYNC), `CloudWindows` (the conflict / older-save / checking
+  windows over the game), the library's CONFLICT / NOT SYNCED tags. ui-preview: `gradle render -Ponly=cloud`.
+
+**The server** (`website/`): `firestore.rules` (the CLOUD SYNC block) and `storage.rules` check on every request the uid,
+the `did` claim, that device not revoked, `cloudTesters/{uid}` active and `cloudConfig/global.enabled`; a head moves only
+rev -> rev + 1 from the rev it replaces (a stale upload is refused, never applied). `functions/cloud.js`: the blocking
+functions (no account for an email not on the list), devices and link codes, pruning, download-token stripping, the
+budget kill switch, removal (cut off at once, data deleted 30 days later), the admin calls. `functions/cloud-limits.js`
+holds the numbers, checked against the rules and `CloudLimits.kt` by `test/cloud.test.js`; the rules run against the
+emulators in `npm run test:rules` (Java and firebase-tools needed; not part of `npm test`). Web pages: `/link/`, `/cloud/`
+(your saves), `/admin/cloud/` (the owner only: admin claim + owner email + fresh sign-in + TOTP + App Check).
+
+**Setup (once, the owner)**:
+1. Firebase console: Authentication on, upgraded to Identity Platform (blocking functions, TOTP); providers Google and
+   Email link only (no email / password, no anonymous); authorized domain `pokedaisy.com`.
+2. Google Cloud: Android OAuth clients for `com.pokedaisy.app` (release key SHA-1) and `com.pokedaisy.app.dev` (debug key);
+   the web client id goes in `google.webClientId`. API keys: an Android one restricted to the app and to Identity Toolkit +
+   Token Service, a web one restricted to pokedaisy.com.
+3. Storage: the default bucket in us-central1. Firestore TTL policies on `linkRequests.expireAt`, `rateLimits.expireAt`
+   and the `versions` collection group's `expireAt`.
+4. IAM: `iamcredentials.googleapis.com` on, the functions' service account given *Service Account Token Creator* (custom
+   tokens). App Check: a reCAPTCHA Enterprise key for pokedaisy.com (`PUBLIC_RECAPTCHA_SITE_KEY`).
+5. Set the `CLOUD_OWNER_EMAIL` param (the deploy asks for it), then
+   `firebase deploy --only firestore:rules,storage,functions`.
+6. A Cloud Billing budget ($10 / $25) publishing to the Pub/Sub topic `cloud-budget` (the kill switch).
+7. `cd website/functions && node set-admin.mjs you@example.com` (puts you on the list), sign in once on
+   pokedaisy.com/admin/cloud/ (enrol the authenticator there), run it again with `--enable`. Add testers on the admin page.
+8. GitHub: the app secrets above for releases; the website's `PUBLIC_FIREBASE_API_KEY`, `PUBLIC_FIREBASE_STORAGE_BUCKET`,
+   `PUBLIC_FIREBASE_APP_ID`, `PUBLIC_RECAPTCHA_SITE_KEY` as variables of the `website` environment.
+
+**Also in the app**: FIRST SYNC (`SyncState.confirmed`: nothing syncs on a device until the player saw the dry run,
+`CloudSync.preview`, and pressed START SYNC); one synced copy per game per device (`SyncState.Game.path`, SYNC THIS COPY);
+DON'T SYNC THIS GAME (`off`); a same-named game's cloud save offered at launch (`SyncPlanner.titleFamily`,
+`CloudSync.syncOrSuggest` / `copyInto`) and USE FOR ANOTHER GAME; SAVE TO DOWNLOADS (`CloudFiles`); MOBILE DATA NOTHING keeps
+saves on Wi-Fi (`Cloud.allowedNow`). Co-op needs nothing of its own: it starts after the launch check and stops before the
+game closes, and the cloud never writes a save while the game runs.
+
+**Not done yet**: no save states (save files only, the user's call); a big DS cart with no save here isn't hashed by the
+library sync (its key is worked out when it starts); cloud ROMs not on the device aren't listed in the library itself (only
+on CLOUD ROMS); the web pages are English only; DOWNLOAD EVERYTHING (a zip) on the web; a summary for saves uploaded from
+the website (no JS Gen 3 reader yet); emulator tests for the functions (only the rules have them); the 3DS / Linux ports
+(the same REST).
+
 ## Releasing
 
 See [RELEASING.md](RELEASING.md): `make bump V=x.y.z`, merge, `make release` (tags

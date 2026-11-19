@@ -1,0 +1,265 @@
+---
+// CLOUD SYNC (hidden, invite only): your saves on the web. Sign in, and the page registers as a device of your account
+// ("Web: Chrome on Mac", removable in DEVICES like a handheld), so the same rules cover it: games, each game's versions
+// (DOWNLOAD, RESTORE, PIN, UPLOAD A SAVE FILE), the five ROM slots (REMOVE only: ROMs move between your own devices
+// through the app), devices, and DELETE MY CLOUD DATA. English only while the feature is in testing; noindex.
+import Base from '../layouts/Base.astro';
+---
+<Base title="Your saves · PokeDaisy" description="Your PokeDaisy cloud saves." noindex localized={false}>
+  <section class="block container narrow">
+    <div class="section-head">
+      <span class="eyebrow">CLOUD SYNC</span>
+      <h1 class="heading">Your saves</h1>
+      <p class="lead">Every game's save in your PokeDaisy cloud, with the older ones it keeps.</p>
+    </div>
+    <div class="f-card sheet cloud" data-cloud>
+      <p class="muted" data-state="off" hidden>Cloud sync isn't set up on this site yet.</p>
+      <div data-state="signin" hidden>
+        <button class="btn f-btn h-btnHot" data-google>SIGN IN WITH GOOGLE</button>
+        <form class="row" data-email>
+          <input class="f-btn h-btnHot" type="email" name="email" placeholder="you@example.com" required autocomplete="email" />
+          <button class="btn f-btn h-btnHot">EMAIL ME A LINK</button>
+        </form>
+        <p class="tiny muted" data-sent hidden>Check your email and open the link here.</p>
+      </div>
+      <div data-state="in" hidden>
+        <nav class="row tabs">
+          <button class="btn f-btn h-btnHot" data-tab="games">GAMES</button>
+          <button class="btn f-btn h-btnHot" data-tab="roms">ROMS</button>
+          <button class="btn f-btn h-btnHot" data-tab="devices">DEVICES</button>
+          <button class="btn f-btn h-btnHot" data-tab="account">ACCOUNT</button>
+        </nav>
+        <div data-pane="games"><ul class="list" data-games></ul></div>
+        <div data-pane="game" hidden>
+          <button class="btn f-btn h-btnHot" data-back>BACK</button>
+          <h2 data-game-title></h2>
+          <p class="tiny muted">The newest save is first. RESTORE makes an older one the newest on every device; the one it replaces stays here. Conflict copies are kept 30 days.</p>
+          <ul class="list" data-versions></ul>
+          <label class="field"><span class="flabel">UPLOAD A SAVE FILE</span>
+            <input type="file" data-upload />
+          </label>
+          <p class="tiny muted">From another emulator or a PC: it becomes the newest save, and the one it replaces stays here.</p>
+        </div>
+        <div data-pane="roms" hidden>
+          <p class="tiny muted">Your five cloud ROMs. Add them from the app (CLOUD SYNC &gt; CLOUD ROMS); they move only between your own devices.</p>
+          <ul class="list" data-roms></ul>
+        </div>
+        <div data-pane="devices" hidden><ul class="list" data-devices></ul></div>
+        <div data-pane="account" hidden>
+          <p data-who></p>
+          <button class="btn f-btn h-btnHot" data-signout>SIGN OUT</button>
+          <h2>Delete my cloud data</h2>
+          <p class="tiny">Every save, older save and ROM in the cloud is deleted, then the account. This can't be undone. The saves on your devices stay.</p>
+          <div class="row">
+            <input class="f-btn h-btnHot" data-confirm placeholder="Type DELETE" autocomplete="off" />
+            <button class="btn f-btn h-btnHot warn" data-delete>DELETE</button>
+          </div>
+        </div>
+      </div>
+      <p class="ferr" data-error></p>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .cloud { display: grid; gap: 1rem; }
+  .row { display: flex; gap: .75rem; flex-wrap: wrap; align-items: center; }
+  .list { list-style: none; padding: 0; display: grid; gap: .5rem; }
+  .list li { display: flex; gap: .75rem; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: .5rem; border: 2px solid currentColor; }
+  .tag { font-size: .8em; padding: 0 .3em; background: #2f9e44; color: #fff; }
+  .tag.conflict { background: #b3261e; }
+  .warn { color: #b3261e; }
+</style>
+
+<script>
+  import {
+    collection, doc, getDocs, getDoc, writeBatch, serverTimestamp, updateDoc, deleteField, Timestamp,
+  } from 'firebase/firestore';
+  import { ref, getBytes, uploadBytes } from 'firebase/storage';
+  import {
+    configured, cloud, call, whyText, signInWithGoogle, sendEmailLink, completeEmailLink, onUser, ensureWebDevice, signOut, reauthenticate,
+  } from '../lib/cloud/client.js';
+  import { sha1, uploadRefusal, newVersionId, ago, playTime } from '../lib/cloud/saves.js';
+
+  const root = document.querySelector('[data-cloud]');
+  const $ = (s) => root.querySelector(s);
+  const show = (state) => root.querySelectorAll('[data-state]').forEach((el) => { el.hidden = el.dataset.state !== state; });
+  const pane = (name) => root.querySelectorAll('[data-pane]').forEach((el) => { el.hidden = el.dataset.pane !== name; });
+  const error = (e) => { $('[data-error]').textContent = typeof e === 'string' ? e : whyText(e); };
+  const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+  const btn = (label, onClick) => el('button', { className: 'btn f-btn h-btnHot', textContent: label, onclick: () => onClick().catch(error) });
+  const ms = (t) => (t instanceof Timestamp ? t.toMillis() : 0);
+
+  let me = null; // { uid, did }
+  let game = null; // the open game's head
+  const { db, storage } = configured ? cloud() : {};
+
+  if (!configured) {
+    show('off');
+  } else {
+    completeEmailLink(async () => prompt('Your email, to finish signing in') || null).catch(error);
+    onUser(async (user) => {
+      if (!user) { me = null; show('signin'); return; }
+      try {
+        me = await ensureWebDevice();
+        $('[data-who]').textContent = `Signed in as ${user.email}`;
+        show('in');
+        await openGames();
+      } catch (e) { error(e); show('signin'); }
+    });
+    $('[data-google]').addEventListener('click', () => signInWithGoogle().catch(error));
+    $('[data-email]').addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      sendEmailLink(new FormData(ev.target).get('email')).then(() => { $('[data-sent]').hidden = false; }, error);
+    });
+    root.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
+      error('');
+      ({ games: openGames, roms: openRoms, devices: openDevices, account: async () => pane('account') })[b.dataset.tab]().catch(error);
+    }));
+    $('[data-back]').addEventListener('click', () => openGames().catch(error));
+    $('[data-upload]').addEventListener('change', (ev) => uploadFile(ev.target.files[0]).catch(error).finally(() => { ev.target.value = ''; }));
+    $('[data-signout]').addEventListener('click', () => signOut());
+    $('[data-delete]').addEventListener('click', () => deleteAll().catch(error));
+  }
+
+  const games = () => collection(db, `users/${me.uid}/games`);
+
+  async function openGames() {
+    pane('games');
+    const list = $('[data-games]');
+    list.replaceChildren();
+    const [heads, leases] = await Promise.all([getDocs(games()), getDocs(collection(db, `users/${me.uid}/leases`))]);
+    const open = new Map(leases.docs.map((d) => [d.id, d.data()]));
+    const rows = heads.docs.map((d) => ({ key: d.id, ...d.data() })).sort((a, b) => ms(b.updatedAt) - ms(a.updatedAt));
+    if (!rows.length) list.append(el('li', { textContent: 'No saves in the cloud yet.' }));
+    for (const h of rows) {
+      const s = h.summary ?? {};
+      const lease = open.get(h.key);
+      const leaseText = lease && Date.now() - ms(lease.heartbeat) < 6 * 60_000 ? ` · open on ${lease.deviceName} now` : '';
+      list.append(el('li', {},
+        el('span', { textContent: `${h.title || 'A game'} (${h.platform.toUpperCase()})` }),
+        el('span', { className: 'tiny muted', textContent: [`from ${h.deviceName}`, ago(ms(h.updatedAt)), playTime(s.playMinutes), s.trainer].filter(Boolean).join(' · ') + leaseText }),
+        btn('OPEN', () => openGame(h)),
+      ));
+    }
+  }
+
+  async function openGame(h) {
+    game = h;
+    pane('game');
+    $('[data-game-title]').textContent = h.title || 'A game';
+    const list = $('[data-versions]');
+    list.replaceChildren();
+    const versions = (await getDocs(collection(db, `users/${me.uid}/games/${h.key}/versions`))).docs
+      .map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => ms(b.createdAt) - ms(a.createdAt));
+    for (const v of versions) {
+      const tags = [v.id === h.versionId && 'NEWEST', v.kind === 'conflict' && 'CONFLICT', v.pinned && 'PINNED', v.kind === 'restored' && 'RESTORED', v.kind === 'uploaded' && 'UPLOADED'].filter(Boolean);
+      const li = el('li', {},
+        el('span', { textContent: `${ago(ms(v.createdAt))} · from ${v.deviceName}` }),
+        el('span', { className: 'tiny muted', textContent: [playTime(v.summary?.playMinutes), v.summary?.badges != null && `${v.summary.badges} badges`].filter(Boolean).join(' · ') }),
+        ...tags.map((t) => el('span', { className: `tag ${t === 'CONFLICT' ? 'conflict' : ''}`, textContent: t })),
+        btn('DOWNLOAD', () => download(h, v)),
+        btn(v.pinned ? 'UNPIN' : 'PIN', () => pin(h, v)),
+      );
+      if (v.id !== h.versionId) li.append(btn('RESTORE', () => restore(h, v)));
+      list.append(li);
+    }
+  }
+
+  async function download(h, v) {
+    const bytes = new Uint8Array(await getBytes(ref(storage, `users/${me.uid}/saves/${h.key}/${v.id}`)));
+    const a = el('a', { href: URL.createObjectURL(new Blob([bytes])), download: `${(h.title || 'save').replace(/[^\w .()-]/g, '')}.sav` });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  }
+
+  async function pin(h, v) {
+    const r = doc(db, `users/${me.uid}/games/${h.key}/versions/${v.id}`);
+    if (v.pinned) {
+      await updateDoc(r, v.kind === 'conflict' ? { pinned: false, expireAt: Timestamp.fromMillis(Date.now() + 30 * 86_400_000) } : { pinned: false });
+    } else {
+      await updateDoc(r, { pinned: true, expireAt: deleteField() });
+    }
+    await openGame(h);
+  }
+
+  /** [bytes] as the game's next rev over the head as it is now (the rules refuse it if the head moved meanwhile). */
+  async function pushHead(h, bytes, kind, summary) {
+    const now = await getDoc(doc(games(), h.key));
+    const head = now.data();
+    const vid = newVersionId();
+    const digest = await sha1(bytes);
+    await uploadBytes(ref(storage, `users/${me.uid}/saves/${h.key}/${vid}`), bytes, { contentType: 'application/octet-stream' });
+    const deviceName = 'Web';
+    const b = writeBatch(db);
+    const common = { sha1: digest, size: bytes.length, platform: head.platform, deviceId: me.did, deviceName, ...(summary ? { summary } : {}) };
+    b.set(doc(db, `users/${me.uid}/games/${h.key}/versions/${vid}`), { ...common, kind, rev: head.rev + 1, createdAt: serverTimestamp(), pinned: false });
+    b.set(doc(games(), h.key), { ...common, kind, title: head.title, rev: head.rev + 1, parentRev: head.rev, versionId: vid, updatedAt: serverTimestamp() });
+    await b.commit();
+  }
+
+  async function restore(h, v) {
+    if (!confirm('Make this save the newest on every device? The current one stays in the list.')) return;
+    const bytes = new Uint8Array(await getBytes(ref(storage, `users/${me.uid}/saves/${h.key}/${v.id}`)));
+    if (await sha1(bytes) !== v.sha1) throw new Error('mismatch');
+    await pushHead(h, bytes, 'restored', v.summary);
+    await openGame({ key: h.key, ...(await getDoc(doc(games(), h.key))).data() });
+  }
+
+  async function uploadFile(file) {
+    if (!file || !game) return;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const why = uploadRefusal(bytes, game.platform);
+    if (why) return error(why);
+    if (!confirm(`Make ${file.name} the newest save of ${game.title} on every device? The current one stays in the list.`)) return;
+    await pushHead(game, bytes, 'uploaded', null);
+    await openGame({ key: game.key, ...(await getDoc(doc(games(), game.key))).data() });
+  }
+
+  async function openRoms() {
+    pane('roms');
+    const list = $('[data-roms]');
+    list.replaceChildren();
+    const slots = new Map((await getDocs(collection(db, `users/${me.uid}/roms`))).docs.map((d) => [d.id, d.data()]));
+    for (let i = 0; i < 5; i++) {
+      const r = slots.get(String(i));
+      list.append(r
+        ? el('li', {}, el('span', { textContent: `${r.title} (${r.platform.toUpperCase()}, ${(r.size / 1048576).toFixed(1)} MB) · from ${r.deviceName}` }),
+          btn('REMOVE', async () => {
+            if (!confirm(`Remove ${r.title} from the cloud? It stays on your devices.`)) return;
+            const { deleteDoc } = await import('firebase/firestore');
+            await deleteDoc(doc(db, `users/${me.uid}/roms/${i}`));
+            await openRoms();
+          }))
+        : el('li', { className: 'muted', textContent: 'Empty' }));
+    }
+  }
+
+  async function openDevices() {
+    pane('devices');
+    const list = $('[data-devices]');
+    list.replaceChildren();
+    const devices = (await getDocs(collection(db, `users/${me.uid}/devices`))).docs.map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => Number(a.revoked) - Number(b.revoked) || ms(b.lastSeen) - ms(a.lastSeen));
+    for (const d of devices) {
+      const li = el('li', {}, el('span', { textContent: `${d.name} · ${[d.model, d.appVersion].filter(Boolean).join(' · ')}` }),
+        el('span', { className: 'tiny muted', textContent: d.revoked ? 'removed' : d.id === me.did ? 'this browser' : d.lastSeen ? `seen ${ago(ms(d.lastSeen))}` : '' }));
+      if (!d.revoked && d.id !== me.did) {
+        li.append(btn('REMOVE', async () => {
+          if (!confirm(`Sign ${d.name} out of your cloud now? Its saves on that device stay.`)) return;
+          await updateDoc(doc(db, `users/${me.uid}/devices/${d.id}`), { revoked: true });
+          await openDevices();
+        }));
+      }
+      list.append(li);
+    }
+  }
+
+  async function deleteAll() {
+    if ($('[data-confirm]').value.trim() !== 'DELETE') return error('Type DELETE first.');
+    await reauthenticate();
+    await call('deleteAccount', { confirm: 'DELETE' });
+    await signOut();
+    error('Everything in your cloud is deleted.');
+  }
+</script>

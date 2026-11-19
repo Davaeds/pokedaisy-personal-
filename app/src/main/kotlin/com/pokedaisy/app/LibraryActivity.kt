@@ -478,6 +478,8 @@ class LibraryActivity : ComponentActivity() {
         }
         rescanRomsFolder()
         identifyGames()
+        // CLOUD SYNC (hidden): every game's save brought in step, conflicts tagged (all on the cloud's own thread).
+        syncCloud()
         updates.onResume()
         // The manual (Settings > HELP), fetched in the background so it's there offline later.
         if (com.pokedaisy.app.companion.ui.DocsSources.current is StoreDocsSource) DocsStore.prefetch(this)
@@ -1093,6 +1095,32 @@ class LibraryActivity : ComponentActivity() {
     }
 
     /** What a game's menu offers, in order (DELETE last). */
+    /** CLOUD SYNC's items in a game's menu (only while signed in, with SYNC SAVES on). */
+    private fun cloudMenuItems(rom: File): List<RomMenuItem> = buildList {
+        val tag = com.pokedaisy.app.cloud.Cloud.tags[rom.absolutePath]
+        add(RomMenuItem(tr("CLOUD SAVE"), LibraryIcons.History, opens = true) {
+            startActivity(Intent(this@LibraryActivity, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_CLOUD_GAME, rom.absolutePath))
+        })
+        if (rom.extension.lowercase() != "nds" && com.pokedaisy.app.cloud.CloudRoms.refusal(rom, null) == null) {
+            add(RomMenuItem(tr("ADD TO CLOUD ROMS"), LibraryIcons.Save, opens = true) {
+                startActivity(Intent(this@LibraryActivity, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_CLOUD_ROM, rom.absolutePath))
+            })
+        }
+        when (tag) {
+            com.pokedaisy.app.cloud.Cloud.Tag.OTHER_COPY ->
+                add(RomMenuItem(tr("SYNC THIS COPY"), Icons.Filled.Refresh) { com.pokedaisy.app.cloud.Cloud.useThisCopy(this@LibraryActivity, rom) { syncCloud() } })
+            com.pokedaisy.app.cloud.Cloud.Tag.OFF ->
+                add(RomMenuItem(tr("SYNC THIS GAME"), Icons.Filled.Refresh) { com.pokedaisy.app.cloud.Cloud.setGameOff(this@LibraryActivity, rom, false) { syncCloud() } })
+            else ->
+                add(RomMenuItem(tr("DON'T SYNC THIS GAME"), LibraryIcons.VisibilityOff) { com.pokedaisy.app.cloud.Cloud.setGameOff(this@LibraryActivity, rom, true) { bump() } })
+        }
+    }
+
+    /** Every game's save brought in step with the cloud (the cloud's own thread); the tags redrawn after. */
+    private fun syncCloud() {
+        if (com.pokedaisy.app.cloud.Cloud.active(this)) com.pokedaisy.app.cloud.Cloud.syncLibrary(this, listRoms()) { bump() }
+    }
+
     private fun romMenuItems(rom: File, onRename: () -> Unit, onDelete: () -> Unit): List<RomMenuItem> {
         return buildList {
             if (rom.absolutePath in prefs.favoriteRoms) {
@@ -1117,6 +1145,8 @@ class LibraryActivity : ComponentActivity() {
                 saveImports.begin(rom)?.let { pick -> savePick = pick; pickSaveFile.launch(arrayOf("*/*")) }
             })
             add(RomMenuItem(tr("RESTORE BACKUP"), LibraryIcons.History, opens = true) { showBackups(rom) })
+            // CLOUD SYNC (hidden): this game's cloud saves, its place in the five CLOUD ROMS, and whether it syncs.
+            if (com.pokedaisy.app.cloud.Cloud.active(this@LibraryActivity)) addAll(cloudMenuItems(rom))
             // The save's party and PC boxes, read (and edited) from the file: Gen 3's, Diamond / Pearl / Platinum / HeartGold /
             // SoulSilver's and Black / White's (with their sequels).
             if (rom.extension.lowercase() !in setOf("gb", "gbc", "nds") || SaveFileEdits.isDsEditable(rom) || SaveFileEdits.isGen5(rom)) {
@@ -1210,6 +1240,11 @@ class LibraryActivity : ComponentActivity() {
                 in unsupportedRoms -> com.pokedaisy.app.companion.ui.LibrarySupport.UNSUPPORTED
                 in partialRoms -> com.pokedaisy.app.companion.ui.LibrarySupport.PARTIAL
                 else -> com.pokedaisy.app.companion.ui.LibrarySupport.FULL
+            },
+            cloud = when (com.pokedaisy.app.cloud.Cloud.tags[rom.absolutePath]) {
+                com.pokedaisy.app.cloud.Cloud.Tag.CONFLICT -> com.pokedaisy.app.companion.ui.LibraryCloud.CONFLICT
+                com.pokedaisy.app.cloud.Cloud.Tag.WAITING, com.pokedaisy.app.cloud.Cloud.Tag.OTHER_COPY -> com.pokedaisy.app.companion.ui.LibraryCloud.WAITING
+                else -> com.pokedaisy.app.companion.ui.LibraryCloud.NONE
             })
     }
 

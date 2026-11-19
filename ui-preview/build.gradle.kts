@@ -29,12 +29,15 @@ val appIncludes = listOf(
     "RomPatcher.kt", "AndroidRomPatches.kt", "RomCrcs.kt", "SpritePackFlow.kt", "n3ds/N3dsCart.kt",
     "ScreenScraperClient.kt", "ScreenScraperUi.kt", "GameMedia.kt", "LauncherScreen.kt", "ThemePackFiles.kt",
     "achievements/**", "AndroidPictures.kt", "SettingsFile.kt", "StatesBrowser.kt", "StatesPages.kt", "JvmDeviceDates.kt", "overlay/OverlayFiles.kt",
+    "CloudSettingsPages.kt", "cloud/**",
 )
+// Android-only pieces of what's included above; src/shims has stand-ins.
+val appExcludes = listOf("cloud/CloudTokenStore.kt", "cloud/GoogleSignIn.kt", "cloud/CloudNet.kt", "cloud/CloudFiles.kt")
 
 // Copied (not referenced in place) so the few Android-only APIs desktop
 // Compose 1.5 lacks can be rewritten on the way.
 val prepSrc = tasks.register<Sync>("prepSrc") {
-    from(app) { include(appIncludes) }
+    from(app) { appIncludes.forEach { include(it) }; appExcludes.forEach { exclude(it) } }
     from(sharedUi) { include(previewScreenSources) }
     // PC BOXES' demo save is built with the save tests' own writer.
     val saveFixtures = "com/pokedaisy/app/companion/data/save"

@@ -1423,6 +1423,45 @@ fun activity(expandIntro: Boolean = false, start: Boolean = false, battleStyleIn
     androidx.activity.compose.Captured.content!!
 }
 
+// ---- CLOUD SYNC: an in-memory cloud (FakeCloud), never the network ---------------------------------------------------
+
+internal fun cloudSettings(signedIn: Boolean, firstSyncDone: Boolean = true): SettingsActivity {
+    val ctx = android.content.Context()
+    if (signedIn) com.pokedaisy.app.cloud.Cloud.usePreview(ctx, com.pokedaisy.app.cloud.FakeCloud.preview().device("AYN Thor", "thor"), firstSyncDone)
+    else com.pokedaisy.app.cloud.Cloud.usePreviewSignedOut(ctx)
+    return SettingsActivity()
+}
+
+private fun androidx.compose.ui.test.SkikoComposeUiTest.openCloud() {
+    onNodeWithText(com.pokedaisy.app.companion.i18n.tr("CLOUD SYNC")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+    com.pokedaisy.app.cloud.Cloud.settle()
+    waitForIdle()
+}
+
+private fun androidx.compose.ui.test.SkikoComposeUiTest.cloudRow(label: String) {
+    onNodeWithText(com.pokedaisy.app.companion.i18n.tr(label)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+    com.pokedaisy.app.cloud.Cloud.settle()
+    waitForIdle()
+    com.pokedaisy.app.cloud.Cloud.settle()
+    waitForIdle()
+}
+
+@Composable
+private fun cloudConflictShot() {
+    val m = com.pokedaisy.app.companion.ui.rememberGbaTextMetrics()
+    val now = System.currentTimeMillis()
+    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF2B3A55))) {
+        com.pokedaisy.app.cloud.CloudConflictWindow(
+            "FireRed",
+            com.pokedaisy.app.cloud.SaveSummary("RED", 1, playMinutes = 1260, badges = 5, dexCaught = 64, saveCounter = 210),
+            com.pokedaisy.app.cloud.CloudHead("1".repeat(40), 7, "v7", com.pokedaisy.app.cloud.VersionKind.SAVE, "a", 131072, "gba", "FireRed",
+                "phone", "Pixel 8", now - 3 * 3_600_000, "t",
+                com.pokedaisy.app.cloud.SaveSummary("RED", 1, playMinutes = 1335, badges = 6, dexCaught = 71, saveCounter = 224)),
+            first = false, m = m, onLocal = {}, onCloud = {}, onLater = {},
+        )
+    }
+}
+
 /** ScreenScraper turned on (FeatureFlags.screenScraper), as a build with `-Ppokedaisy.screenScraper=true` would have it. */
 fun <T> withScreenScraper(make: () -> T): T {
     com.pokedaisy.app.BuildConfig.FEATURE_SCREENSCRAPER = true
@@ -4040,6 +4079,29 @@ fun main(args: Array<String>) {
         Shot("settings-retroachievements", tw, th, td, activity { SettingsActivity() }) {
             onNodeWithText("RetroAchievements").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         },
+        // CLOUD SYNC (hidden): signed out, the code page, then signed in over an in-memory cloud (FakeCloud.preview, no network).
+        Shot("settings-cloud", tw, th, td, activity { cloudSettings(signedIn = false) }) { openCloud() },
+        Shot("settings-cloud-code", tw, th, td, activity { cloudSettings(signedIn = false) }) {
+            openCloud()
+            runOnIdle {
+                (lastActivity as SettingsActivity).cloud.previewCode(
+                    com.pokedaisy.app.cloud.LinkTicket("K7QF-2M9X", "s", "https://pokedaisy.com/link/#K7QF-2M9X", Long.MAX_VALUE),
+                )
+            }
+        },
+        Shot("settings-cloud-signedin", tw, th, td, activity { cloudSettings(signedIn = true) }) { openCloud() },
+        Shot("settings-cloud-firstsync", tw, th, td, activity { cloudSettings(signedIn = true, firstSyncDone = false) }) { openCloud() },
+        Shot("settings-cloud-saves", tw, th, td, activity { cloudSettings(signedIn = true) }) { openCloud(); cloudRow("CLOUD SAVES") },
+        Shot("settings-cloud-game", tw, th, td, activity { cloudSettings(signedIn = true) }) { openCloud(); cloudRow("CLOUD SAVES"); cloudRow("FireRed") },
+        Shot("settings-cloud-roms", tw, th, td, activity { cloudSettings(signedIn = true) }) { openCloud(); cloudRow("CLOUD ROMS") },
+        Shot("settings-cloud-devices", tw, th, td, activity { cloudSettings(signedIn = true) }) {
+            openCloud()
+            // DEVICES is the group's title and its row: the row is the second.
+            onAllNodesWithText(com.pokedaisy.app.companion.i18n.tr("DEVICES"))[1].performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            com.pokedaisy.app.cloud.Cloud.settle(); waitForIdle(); com.pokedaisy.app.cloud.Cloud.settle(); waitForIdle()
+        },
+        Shot("cloud-conflict", tw, th, td, { { cloudConflictShot() } }),
+        Shot("cloud-conflict-phone", 1080, 2400, 2.625f, { { cloudConflictShot() } }),
         Shot("settings-retroachievements-signedin", tw, th, td, activity {
             com.pokedaisy.app.achievements.RetroAchievements.previewSignedIn(
                 com.pokedaisy.app.achievements.RaUser("Lidor", "Lidor", null, 0, 1234),

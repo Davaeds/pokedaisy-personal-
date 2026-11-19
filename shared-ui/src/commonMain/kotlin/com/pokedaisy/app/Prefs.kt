@@ -1176,6 +1176,21 @@ class Prefs(
         get() = p.getBoolean("ss_asked", false)
         set(v) = p.edit().putBoolean("ss_asked", v).apply()
 
+    /** CLOUD SYNC > SYNC SAVES (on once signed in; off = nothing moves, the sign-in kept). */
+    var cloudSyncSaves: Boolean
+        get() = p.getBoolean("cloud_sync_saves", true)
+        set(v) = p.edit().putBoolean("cloud_sync_saves", v).apply()
+
+    /** CLOUD SYNC > MOBILE DATA: 0 SAVES ONLY (ROMs wait for Wi-Fi), 1 EVERYTHING, 2 NOTHING. */
+    var cloudMobileData: Int
+        get() = p.getInt("cloud_mobile_data", 0).coerceIn(0, 2)
+        set(v) = p.edit().putInt("cloud_mobile_data", v.coerceIn(0, 2)).apply()
+
+    /** This device's name in DEVICES (empty = the model's). */
+    var cloudDeviceName: String
+        get() = p.getString("cloud_device_name", null).orEmpty()
+        set(v) = p.edit().putString("cloud_device_name", v.take(40)).apply()
+
     /** With a second screen, the library is the launcher: the game list on one screen, the focused
      * game's media on the other ([LauncherScreen]). Off = the classic library on the main screen. */
     var dualScreenLauncher: Boolean

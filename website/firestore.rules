@@ -1,10 +1,10 @@
 rules_version = '2';
 
 // PokéDaisy's Firestore: the app's opt-in BEST EFFORT reports (BestEffortShare.kt) and the website's feedback
-// form (functions/feedback-form.js), both write-only.
+// form (functions/feedback-form.js), both write-only; and CLOUD SYNC's per-account data (invite only, see its block).
 // A report is exactly these fields, about the ROM alone - no names, accounts or device details - and
 // nobody can read, change or delete one through the API (look at them in the Firebase console).
-// Deploy from website/: firebase deploy --only firestore:rules
+// Deploy from website/: firebase deploy --only firestore:rules (CLOUD SYNC: also storage.rules and the functions)
 service cloud.firestore {
   match /databases/{database}/documents {
     function text(v, key, max) {
@@ -60,6 +60,165 @@ service cloud.firestore {
         && validFeedback(request.resource.data.kind, request.resource.data.values);
       allow read, update, delete: if false;
     }
+    // ---------------------------------------------------------------------------------------------------------
+    // CLOUD SYNC (app/src/main/kotlin/com/pokedaisy/app/cloud/, the website's /cloud/ pages): invite only.
+    // The app is public and its Web API key ships in every APK, so these rules are the gate, not the app:
+    // - cloudAccess/{email}, cloudTesters/{uid}, cloudConfig/global, audit/{id} and linkRequests/{id} are the
+    //   functions' alone (the catch-all below denies them to every client);
+    // - every data request needs a token minted by our functions for this uid (claim `did`: the device), that
+    //   device not revoked, the uid on the invite list and the kill switch on (cloudOk);
+    // - a game's head only ever moves rev -> rev + 1 from the rev it replaces, so a device that was offline (or a
+    //   tampered client) can't land a stale upload over newer progress: it gets a refusal and keeps a conflict.
+    // Change functions/cloud-limits.js with these numbers (test/cloud.test.js checks they agree).
+    function cloudDoc(path) {
+      return /databases/$(database)/documents/$(path);
+    }
+    function cloudOk(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && request.auth.token.did is string
+        && get(/databases/$(database)/documents/cloudConfig/global).data.enabled == true
+        && get(/databases/$(database)/documents/cloudTesters/$(uid)).data.active == true
+        && get(/databases/$(database)/documents/users/$(uid)/devices/$(request.auth.token.did)).data.revoked == false;
+    }
+    function hex40(s) {
+      return s is string && s.matches('^[0-9a-f]{40}$');
+    }
+    function nowIn(d, key) {
+      return d[key] == request.time;
+    }
+    // A conflict's expiry: about 30 days from now (the client can't name the server's time to the millisecond).
+    function thirtyDays(t) {
+      return t is timestamp && t > request.time + duration.value(29, 'd') && t < request.time + duration.value(31, 'd');
+    }
+    function changedOnly(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+    function shortText(v, max) {
+      return v is string && v.size() <= max;
+    }
+    function saveSizeOk(platform, size) {
+      // DS saves up to 2 MB; Game Boy / GBA ones (128 KB flash + RetroArch's RTC footer) up to 256 KB.
+      return size is int && size > 0 && size <= (platform == 'nds' ? 2097152 : 262144);
+    }
+    function validSummary(m) {
+      return m is map
+        && m.keys().hasOnly(['trainer', 'trainerId', 'playMinutes', 'badges', 'dexSeen', 'dexCaught', 'saveCounter'])
+        && (!('trainer' in m) || shortText(m.trainer, 16))
+        && (!('trainerId' in m) || (m.trainerId is int && m.trainerId >= 0 && m.trainerId <= 4294967295))
+        && (!('playMinutes' in m) || (m.playMinutes is int && m.playMinutes >= 0 && m.playMinutes <= 10000000))
+        && (!('badges' in m) || (m.badges is int && m.badges >= 0 && m.badges <= 16))
+        && (!('dexSeen' in m) || (m.dexSeen is int && m.dexSeen >= 0 && m.dexSeen <= 2000))
+        && (!('dexCaught' in m) || (m.dexCaught is int && m.dexCaught >= 0 && m.dexCaught <= 2000))
+        && (!('saveCounter' in m) || (m.saveCounter is int && m.saveCounter >= 0 && m.saveCounter <= 4294967295));
+    }
+    function validHead(uid, g, d) {
+      return d.keys().hasOnly(['rev', 'parentRev', 'versionId', 'kind', 'sha1', 'size', 'platform', 'title', 'deviceId',
+            'deviceName', 'updatedAt', 'summary'])
+        && d.rev is int && d.parentRev is int
+        && d.versionId is string && d.versionId.matches('^[A-Za-z0-9_-]{8,40}$')
+        && d.kind in ['save', 'restored', 'uploaded']
+        && hex40(d.sha1) && d.platform in ['gb', 'gbc', 'gba', 'nds'] && saveSizeOk(d.platform, d.size)
+        && shortText(d.title, 80) && d.deviceId == request.auth.token.did && shortText(d.deviceName, 40)
+        && nowIn(d, 'updatedAt')
+        && (!('summary' in d) || validSummary(d.summary))
+        // the version it names is written in the same commit, with the same bytes
+        && getAfter(cloudDoc(/users/$(uid)/games/$(g)/versions/$(d.versionId))).data.sha1 == d.sha1;
+    }
+
+    match /users/{uid} {
+      allow read: if cloudOk(uid);
+      allow create, update: if cloudOk(uid)
+        && request.resource.data.keys().hasOnly(['keepVersions', 'updatedAt'])
+        && request.resource.data.keepVersions in [3, 5, 10, 20]
+        && nowIn(request.resource.data, 'updatedAt');
+
+      // Made by functions (registerDevice / pollLink); a device renames itself and reports in, and any device of the
+      // account can revoke a sibling, never un-revoke one.
+      match /devices/{did} {
+        allow read: if cloudOk(uid);
+        allow update: if cloudOk(uid) && (
+          (did == request.auth.token.did && changedOnly(['name', 'appVersion', 'lastSeen'])
+            && shortText(request.resource.data.name, 40) && shortText(request.resource.data.appVersion, 20)
+            && nowIn(request.resource.data, 'lastSeen'))
+          || (changedOnly(['revoked']) && request.resource.data.revoked == true));
+      }
+
+      match /games/{g} {
+        allow read: if cloudOk(uid);
+        allow create: if cloudOk(uid) && g.matches('^[0-9a-f]{40}$')
+          && request.resource.data.rev == 1 && request.resource.data.parentRev == 0
+          && validHead(uid, g, request.resource.data);
+        allow update: if cloudOk(uid)
+          && request.resource.data.rev == resource.data.rev + 1
+          && request.resource.data.parentRev == resource.data.rev
+          && validHead(uid, g, request.resource.data)
+          && request.time > resource.data.updatedAt + duration.value(2, 's');
+        allow delete: if cloudOk(uid);   // functions cascade its versions and blobs
+
+        match /versions/{v} {
+          allow read: if cloudOk(uid);
+          allow create: if cloudOk(uid) && v.matches('^[A-Za-z0-9_-]{8,40}$')
+            && request.resource.data.keys().hasOnly(['kind', 'rev', 'baseRev', 'sha1', 'size', 'platform',
+                  'deviceId', 'deviceName', 'createdAt', 'pinned', 'expireAt', 'summary'])
+            && hex40(request.resource.data.sha1)
+            && request.resource.data.platform in ['gb', 'gbc', 'gba', 'nds']
+            && saveSizeOk(request.resource.data.platform, request.resource.data.size)
+            && request.resource.data.deviceId == request.auth.token.did
+            && shortText(request.resource.data.deviceName, 40)
+            && request.resource.data.pinned == false
+            && nowIn(request.resource.data, 'createdAt')
+            && (!('summary' in request.resource.data) || validSummary(request.resource.data.summary))
+            && (
+              // the new head's own version, in the same commit as the head
+              (request.resource.data.kind in ['save', 'restored', 'uploaded']
+                && !('expireAt' in request.resource.data)
+                && getAfter(cloudDoc(/users/$(uid)/games/$(g))).data.versionId == v)
+              // a side that lost a conflict: kept 30 days (a TTL policy on expireAt deletes it)
+              || (request.resource.data.kind == 'conflict' && request.resource.data.baseRev is int
+                && thirtyDays(request.resource.data.expireAt)));
+          // PIN keeps a version past the count (and a conflict past its 30 days); UNPIN puts a conflict's clock back.
+          allow update: if cloudOk(uid) && changedOnly(['pinned', 'expireAt'])
+            && request.resource.data.pinned is bool
+            && (request.resource.data.pinned == true
+              ? !('expireAt' in request.resource.data)
+              : (resource.data.kind != 'conflict'
+                || thirtyDays(request.resource.data.expireAt)));
+          allow delete: if cloudOk(uid)
+            && get(cloudDoc(/users/$(uid)/games/$(g))).data.versionId != v;
+        }
+      }
+
+      // "This game is open on <device>": a doc of its own, so heartbeats never touch the head.
+      match /leases/{g} {
+        allow read, delete: if cloudOk(uid);
+        allow create, update: if cloudOk(uid) && g.matches('^[0-9a-f]{40}$')
+          && request.resource.data.keys().hasOnly(['deviceId', 'deviceName', 'heartbeat'])
+          && request.resource.data.deviceId == request.auth.token.did
+          && shortText(request.resource.data.deviceName, 40)
+          && nowIn(request.resource.data, 'heartbeat')
+          && (resource == null || resource.data.deviceId != request.auth.token.did
+            || request.time > resource.data.heartbeat + duration.value(20, 's'));
+      }
+
+      // The five ROM slots: the path is the cap.
+      match /roms/{slot} {
+        allow read, delete: if cloudOk(uid);
+        allow create, update: if cloudOk(uid) && slot.matches('^[0-4]$')
+          && request.resource.data.keys().hasOnly(['sha1', 'size', 'gzSize', 'platform', 'title', 'deviceId',
+                'deviceName', 'updatedAt'])
+          && hex40(request.resource.data.sha1)
+          && request.resource.data.platform in ['gb', 'gbc', 'gba']
+          && request.resource.data.size is int && request.resource.data.size > 0
+          && request.resource.data.size <= 33554432
+          && request.resource.data.gzSize is int && request.resource.data.gzSize > 0
+          && request.resource.data.gzSize <= 35651584
+          && shortText(request.resource.data.title, 80)
+          && request.resource.data.deviceId == request.auth.token.did
+          && shortText(request.resource.data.deviceName, 40)
+          && nowIn(request.resource.data, 'updatedAt');
+      }
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

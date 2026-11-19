@@ -1,0 +1,175 @@
+// CLOUD SYNC's firestore.rules and storage.rules against the emulators: `npm run test:rules` (needs Java and the
+// firebase CLI; plain `npm test` leaves this folder out). Every way in that isn't an invited account's own, live device
+// must be refused, and a game's head may only move rev -> rev + 1 from the rev it replaces.
+import { test, before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
+import { doc, getDoc, setDoc, updateDoc, writeBatch, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { ref, uploadBytes } from 'firebase/storage';
+
+const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+const ME = 'alice';
+const DID = 'devicealice1';
+const G = 'a'.repeat(40);
+const SHA = 'b'.repeat(40);
+const SHA2 = 'c'.repeat(40);
+let env;
+
+before(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-pokedaisy',
+    firestore: { rules: read('../../firestore.rules') },
+    storage: { rules: read('../../storage.rules') },
+  });
+});
+after(async () => env?.cleanup());
+
+const long = Timestamp.fromMillis(Date.now() - 3_600_000);
+async function seed({ enabled = true, active = true, revoked = false, head = true } = {}) {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'cloudConfig/global'), { enabled });
+    await setDoc(doc(db, `cloudTesters/${ME}`), { active });
+    await setDoc(doc(db, `cloudAccess/alice@example.com`), { status: 'active' });
+    await setDoc(doc(db, `users/${ME}`), { keepVersions: 10, updatedAt: long });
+    await setDoc(doc(db, `users/${ME}/devices/${DID}`), { name: 'Thor', model: 'AYN', revoked, lastSeen: long });
+    if (head) {
+      await setDoc(doc(db, `users/${ME}/games/${G}/versions/v0000001`), { kind: 'save', sha1: SHA, size: 131072, platform: 'gba', deviceId: DID, deviceName: 'Thor', createdAt: long, pinned: false });
+      await setDoc(doc(db, `users/${ME}/games/${G}`), {
+        rev: 1, parentRev: 0, versionId: 'v0000001', kind: 'save', sha1: SHA, size: 131072, platform: 'gba', title: 'Game',
+        deviceId: DID, deviceName: 'Thor', updatedAt: long,
+      });
+    }
+  });
+}
+const me = (claims = { did: DID }) => env.authenticatedContext(ME, claims);
+
+/** One upload: the version and the head that names it, in one commit. */
+function upload(db, { rev, parentRev, vid = `v${rev}xxxxxxx`, sha1 = SHA2, size = 131072, platform = 'gba', did = DID }) {
+  const b = writeBatch(db);
+  b.set(doc(db, `users/${ME}/games/${G}/versions/${vid}`), {
+    kind: 'save', sha1, size, platform, deviceId: did, deviceName: 'Thor', createdAt: serverTimestamp(), pinned: false,
+  });
+  const head = {
+    rev, parentRev, versionId: vid, kind: 'save', sha1, size, platform, title: 'Game', deviceId: did, deviceName: 'Thor',
+    updatedAt: serverTimestamp(),
+  };
+  if (rev === 1) b.set(doc(db, `users/${ME}/games/${G}`), head);
+  else b.update(doc(db, `users/${ME}/games/${G}`), head);
+  return b.commit();
+}
+
+beforeEach(() => seed());
+
+test('an invited account reads its own data from a live device', async () => {
+  await assertSucceeds(getDoc(doc(me().firestore(), `users/${ME}/games/${G}`)));
+});
+
+test('no way in for strangers, other accounts, missing device ids, revoked devices or a paused cloud', async () => {
+  const path = `users/${ME}/games/${G}`;
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), path)));
+  await assertFails(getDoc(doc(env.authenticatedContext('mallory', { did: DID }).firestore(), path)));
+  await assertFails(getDoc(doc(me({}).firestore(), path)));
+  await assertFails(getDoc(doc(me({ did: 'someoneelse' }).firestore(), path)));
+  await seed({ active: false });
+  await assertFails(getDoc(doc(me().firestore(), path)));
+  await seed({ revoked: true });
+  await assertFails(getDoc(doc(me().firestore(), path)));
+  await seed({ enabled: false });
+  await assertFails(getDoc(doc(me().firestore(), path)));
+});
+
+test('the list, the switch, the audit and link requests are the functions\' alone', async () => {
+  const db = me().firestore();
+  for (const p of ['cloudAccess/alice@example.com', 'cloudTesters/alice', 'cloudConfig/global', 'audit/x', 'linkRequests/x']) {
+    await assertFails(getDoc(doc(db, p)));
+    await assertFails(setDoc(doc(db, p), { active: true, enabled: true, status: 'active' }));
+  }
+  await assertFails(setDoc(doc(db, `users/${ME}/devices/newone`), { name: 'x', revoked: false }));
+});
+
+test('the head moves only rev -> rev + 1 from the rev it replaces', async () => {
+  const db = me().firestore();
+  await assertFails(upload(db, { rev: 3, parentRev: 1 }));           // skipping a rev
+  await assertFails(upload(db, { rev: 2, parentRev: 0 }));           // from a rev that isn't the head's
+  await assertFails(upload(db, { rev: 1, parentRev: 0 }));           // rewinding
+  await assertSucceeds(upload(db, { rev: 2, parentRev: 1 }));
+  // A device that missed rev 2 (offline) tries to land its own rev 2: refused, it becomes a conflict.
+  await assertFails(upload(db, { rev: 2, parentRev: 1, vid: 'vstalexxxxx', sha1: 'd'.repeat(40) }));
+});
+
+test('a new game starts at rev 1; uploads are checked for size, platform and the writing device', async () => {
+  await seed({ head: false });
+  const db = me().firestore();
+  await assertFails(upload(db, { rev: 1, parentRev: 0, size: 262145 }));
+  await assertFails(upload(db, { rev: 1, parentRev: 0, platform: 'n64' }));
+  await assertFails(upload(db, { rev: 1, parentRev: 0, did: 'notmine' }));
+  await assertFails(upload(db, { rev: 2, parentRev: 1 }));
+  await assertSucceeds(upload(db, { rev: 1, parentRev: 0, platform: 'nds', size: 2097152 }));
+});
+
+test('a version naming itself the head without the head moving is refused; a conflict is kept 30 days', async () => {
+  const db = me().firestore();
+  await assertFails(setDoc(doc(db, `users/${ME}/games/${G}/versions/vlonelyxxx`), {
+    kind: 'save', sha1: SHA2, size: 10, platform: 'gba', deviceId: DID, deviceName: 'Thor', createdAt: serverTimestamp(), pinned: false,
+  }));
+  await assertFails(setDoc(doc(db, `users/${ME}/games/${G}/versions/vconflictx`), {
+    kind: 'conflict', baseRev: 1, sha1: SHA2, size: 10, platform: 'gba', deviceId: DID, deviceName: 'Thor',
+    createdAt: serverTimestamp(), pinned: false, expireAt: Timestamp.fromMillis(Date.now() + 86_400_000),
+  }));
+});
+
+test('a lost conflict, PIN / UNPIN, the lease and a device reporting in all work', async () => {
+  const db = me().firestore();
+  const thirty = Timestamp.fromMillis(Date.now() + 30 * 86_400_000);
+  const conflict = doc(db, `users/${ME}/games/${G}/versions/vconflictx`);
+  await assertSucceeds(setDoc(conflict, {
+    kind: 'conflict', baseRev: 1, sha1: SHA2, size: 10, platform: 'gba', deviceId: DID, deviceName: 'Thor',
+    createdAt: serverTimestamp(), pinned: false, expireAt: thirty,
+  }));
+  const { deleteField } = await import('firebase/firestore');
+  await assertSucceeds(updateDoc(conflict, { pinned: true, expireAt: deleteField() }));
+  await assertSucceeds(updateDoc(conflict, { pinned: false, expireAt: thirty }));
+  await assertFails(updateDoc(conflict, { sha1: SHA }));
+  await assertSucceeds(updateDoc(doc(db, `users/${ME}/games/${G}/versions/v0000001`), { pinned: true }));
+  const lease = doc(db, `users/${ME}/leases/${G}`);
+  await assertSucceeds(setDoc(lease, { deviceId: DID, deviceName: 'Thor', heartbeat: serverTimestamp() }));
+  await assertFails(setDoc(lease, { deviceId: DID, deviceName: 'Thor', heartbeat: serverTimestamp() }));   // under 20 s
+  await assertFails(setDoc(lease, { deviceId: 'phone', deviceName: 'Phone', heartbeat: serverTimestamp() }));
+  await assertSucceeds(updateDoc(doc(db, `users/${ME}/devices/${DID}`), { name: 'Thor Pro', appVersion: '1.6.1', lastSeen: serverTimestamp() }));
+  await assertFails(updateDoc(doc(db, `users/${ME}/devices/${DID}`), { revoked: false, name: 'x' }));
+  await assertSucceeds(setDoc(doc(db, `users/${ME}`), { keepVersions: 5, updatedAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(db, `users/${ME}`), { keepVersions: 500, updatedAt: serverTimestamp() }));
+});
+
+test('five ROM slots and no more', async () => {
+  const db = me().firestore();
+  const rom = { sha1: SHA, size: 16777216, gzSize: 9000000, platform: 'gba', title: 'Game', deviceId: DID, deviceName: 'Thor', updatedAt: serverTimestamp() };
+  await assertSucceeds(setDoc(doc(db, `users/${ME}/roms/4`), rom));
+  await assertFails(setDoc(doc(db, `users/${ME}/roms/5`), rom));
+  await assertFails(setDoc(doc(db, `users/${ME}/roms/0`), { ...rom, platform: 'nds' }));
+  await assertFails(setDoc(doc(db, `users/${ME}/roms/0`), { ...rom, size: 33554433 }));
+});
+
+test('a device may revoke a sibling but never bring one back', async () => {
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `users/${ME}/devices/phone`), { name: 'Phone', revoked: false, lastSeen: long }));
+  const db = me().firestore();
+  await assertSucceeds(updateDoc(doc(db, `users/${ME}/devices/phone`), { revoked: true }));
+  await assertFails(updateDoc(doc(db, `users/${ME}/devices/phone`), { revoked: false }));
+});
+
+test('storage: own saves created once, sized; ROMs only into a slot that names them', async () => {
+  const s = me().storage();
+  const save = new Uint8Array(1024);
+  const meta = { contentType: 'application/octet-stream' };
+  await assertSucceeds(uploadBytes(ref(s, `users/${ME}/saves/${G}/v0000002x`), save, meta));
+  await assertFails(uploadBytes(ref(s, `users/${ME}/saves/${G}/v0000002x`), save, meta));          // no overwrite
+  await assertFails(uploadBytes(ref(s, `users/${ME}/saves/${G}/v0000003x`), new Uint8Array(2097153), meta));
+  await assertFails(uploadBytes(ref(env.authenticatedContext('mallory', { did: DID }).storage(), `users/${ME}/saves/${G}/v0000004x`), save, meta));
+  const gz = { contentType: 'application/gzip', customMetadata: { slot: '1' } };
+  await assertFails(uploadBytes(ref(s, `users/${ME}/roms/${SHA}.gz`), save, gz));                // no slot holds it yet
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `users/${ME}/roms/1`), { sha1: SHA }));
+  await assertSucceeds(uploadBytes(ref(s, `users/${ME}/roms/${SHA}.gz`), save, gz));
+});

@@ -9,6 +9,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "test": "node --test test/*.test.js",
+    "test:rules": "firebase emulators:exec --only firestore,storage --project demo-pokedaisy 'node --test test/emulator/*.test.js'",
     "cover": "astro build && node scripts/cover.mjs",
     "docs-art": "node scripts/docs-art.mjs",
     "handheld-art": "node scripts/handheld-art.mjs"
@@ -19,6 +20,10 @@
     "mdast-util-from-markdown": "^2.1.0",
     "mdast-util-gfm": "^3.1.0",
     "micromark-extension-gfm": "^3.0.0",
-    "yaml": "^2.9.1"
+    "yaml": "^2.9.1",
+    "firebase": "^11.10.0"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1"
   }
 }

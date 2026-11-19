@@ -622,6 +622,10 @@ bool pk_api_flight_area_turned(void) { return pk_flight_area_turned() != 0; }
 int pk_api_flight_state(void) { return pk_flight_state(); }
 int pk_api_flight_route_done(void) { return pk_flight_route_done(); }
 
+bool pk_api_save_dirty(void) {
+    return g.core && pk_save_dirty(g.core);
+}
+
 // WIDE: the core's frame is the size the configured game's rebuild expects (the GBA's 240 x 160, a Game Boy's 160 x 144).
 static bool pkWideFrameFits(void) {
     return (int) g.vw == pk_wide_frame_w() && (int) g.vh == pk_wide_frame_h();

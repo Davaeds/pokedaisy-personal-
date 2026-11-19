@@ -77,6 +77,8 @@ class PokeDaisyApp : Application() {
         com.pokedaisy.app.companion.data.onGameIdentified = { kind, how -> CrashReports.gameIdentified(kind, how) }
         SaveBackups.settings = SaveBackups.Settings.from(prefs)
         ScreenScraperClient.enabled = FeatureFlags.screenScraper(this)
+        // CLOUD SYNC (hidden): its sign-in read back, if the flag is on and the build has the project's keys.
+        com.pokedaisy.app.cloud.Cloud.init(this)
         FeatureFlags.applyBlocked(this)
         // LIGHT COMPANION: the player's pick, and AUTO's verdict (a device that looks weak, or whose buttons came late before).
         com.pokedaisy.app.companion.LightCompanion.mode = com.pokedaisy.app.companion.LightCompanionMode.of(prefs.lightCompanion)

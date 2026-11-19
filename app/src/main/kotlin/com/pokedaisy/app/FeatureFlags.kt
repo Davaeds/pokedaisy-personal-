@@ -54,6 +54,13 @@ object FeatureFlags {
     fun pcGames(context: Context): Boolean = BuildConfig.FEATURE_PC_GAMES || marker(context, "pc-games")
 
     /**
+     * CLOUD SYNC: saves and up to five ROMs in the project's Firebase, its Settings pages, the library's cloud tags and the
+     * check before a game starts. Off until it ships; marker `cloudsync`. Only hides the screens: the server lets in only
+     * the accounts on its invite list ([com.pokedaisy.app.cloud.CloudConfig]).
+     */
+    fun cloudSync(context: Context): Boolean = BuildConfig.FEATURE_CLOUDSYNC || marker(context, "cloudsync")
+
+    /**
      * 3DS games (Azahar, the n3ds module): built in only with `-Ppokedaisy.n3ds=true` / local.properties, since the
      * library itself is left out of other builds, so there's no marker file for it. Android 10+ only (Azahar's floor).
      */

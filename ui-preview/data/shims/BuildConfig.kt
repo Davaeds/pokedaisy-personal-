@@ -23,4 +23,10 @@ object BuildConfig {
     /** Off as in a default build: PC fan games are a prototype. */
     const val FEATURE_PC_GAMES = false
     const val COOP_RELAY_URL = ""
+    /** On in the preview: the CLOUD SYNC shots draw over a fake cloud (FakeCloudApi), never the real one. */
+    @JvmField var FEATURE_CLOUDSYNC = true
+    const val FIREBASE_API_KEY = ""
+    const val FIREBASE_PROJECT = "pokedaisy"
+    const val FIREBASE_BUCKET = ""
+    const val GOOGLE_WEB_CLIENT_ID = ""
 }

@@ -29,6 +29,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
+import com.pokedaisy.app.companion.i18n.tk
 import com.pokedaisy.app.companion.i18n.tr
 import com.pokedaisy.app.companion.data.showsBattle
 import com.pokedaisy.app.companion.data.isHgss
@@ -2536,6 +2537,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 NdsBottomFrame.unbind()
                 view.unbindCoreBlocking()
             }
+            // CLOUD SYNC: the save is finished (the game closed, or put to sleep, or a copy while it's played): send it.
+            // A game still running is copied here, between frames, where it can't be half written.
+            onSaveSettled = { closed -> cloudSaveSettled(closed) }
             // The screen shows finished frames only (a copy), never the one being drawn.
             onFrame = {
                 view.publishFrame()
@@ -3115,6 +3119,131 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         return false
     }
 
+    // ---- CLOUD SYNC (hidden: cloud/Cloud.kt) --------------------------------------------------------------------
+
+    /** What the cloud asks over the game before it starts (or after a wake). */
+    private sealed class CloudAsk {
+        object Checking : CloudAsk()
+        class Conflict(val o: com.pokedaisy.app.cloud.CloudSync.Outcome.Conflict) : CloudAsk()
+        class Rollback(val o: com.pokedaisy.app.cloud.CloudSync.Outcome.Rollback) : CloudAsk()
+        class Lease(val lease: com.pokedaisy.app.cloud.CloudLease) : CloudAsk()
+        class Moved(val head: com.pokedaisy.app.cloud.CloudHead) : CloudAsk()
+        class Suggest(val o: com.pokedaisy.app.cloud.CloudSync.Outcome.Suggest) : CloudAsk()
+    }
+    private val cloudAsk = androidx.compose.runtime.mutableStateOf<CloudAsk?>(null)
+    /** The ROM the check already ran for since the game last stopped (a start after it goes ahead). */
+    private var cloudCheckedFor: String? = null
+    /** The game's save file, for the copy taken while it runs. */
+    @Volatile private var cloudSave: File? = null
+
+    /**
+     * Before [r] starts: true = the start waits for the cloud (it calls [startGame] again once in step, or once the player
+     * answered). False = go ahead now (no cloud, already checked, a 3DS game).
+     */
+    private fun cloudGate(r: File, save: File): Boolean {
+        cloudSave = save
+        if (romIs3ds || !com.pokedaisy.app.cloud.Cloud.allowedNow(this)) return false
+        if (cloudCheckedFor == r.absolutePath) { cloudStarted(r); return false }
+        cloudAsk.value = CloudAsk.Checking
+        com.pokedaisy.app.cloud.Cloud.beforeLaunch(this, r) { out, lease ->
+            if (isFinishing || rom != r) { cloudAsk.value = null; return@beforeLaunch }
+            when (out) {
+                is com.pokedaisy.app.cloud.CloudSync.Outcome.Conflict -> cloudAsk.value = CloudAsk.Conflict(out)
+                is com.pokedaisy.app.cloud.CloudSync.Outcome.Rollback -> cloudAsk.value = CloudAsk.Rollback(out)
+                is com.pokedaisy.app.cloud.CloudSync.Outcome.Suggest -> cloudAsk.value = CloudAsk.Suggest(out)
+                else -> {
+                    if (out is com.pokedaisy.app.cloud.CloudSync.Outcome.Downloaded) showHud(tr("Your newest save came from the cloud"), 2500)
+                    if (lease != null) cloudAsk.value = CloudAsk.Lease(lease) else cloudGo(r)
+                }
+            }
+        }
+        return true
+    }
+
+    /** The check is done (or the player answered): start the game. */
+    private fun cloudGo(r: File) {
+        cloudAsk.value = null
+        if (isFinishing || rom != r) return
+        cloudCheckedFor = r.absolutePath
+        if (tipsResumed) startGame()   // (resumed: onResume / onPause keep it)
+    }
+
+    /** The game is running: its "open on this device" lease, and a copy of its save every few minutes. */
+    private fun cloudStarted(r: File) {
+        if (!com.pokedaisy.app.cloud.Cloud.active(this)) { engine.saveSettledEveryMs = 0; return }
+        engine.saveSettledEveryMs = com.pokedaisy.app.cloud.CloudLimits.PLAYING_UPLOAD_MS
+        com.pokedaisy.app.cloud.Cloud.gameStarted(this, r)
+    }
+
+    /** Emulator thread: the save is finished ([closed]: the core stopped). */
+    private fun cloudSaveSettled(closed: Boolean) {
+        val r = rom ?: return
+        if (closed) {
+            cloudCheckedFor = null   // the next start checks again: another device may play meanwhile
+            com.pokedaisy.app.cloud.Cloud.afterPlay(this, r, stillOpen = false)
+        } else {
+            val copy = cloudSave?.takeIf { it.isFile }?.let { runCatching { it.readBytes() }.getOrNull() } ?: return
+            com.pokedaisy.app.cloud.Cloud.afterPlay(this, r, stillOpen = true, snapshot = copy)
+        }
+    }
+
+    /** Back from sleep with the game held: if another device played it meanwhile, offer to close and load that save. */
+    private fun cloudAfterWake(r: File) {
+        com.pokedaisy.app.cloud.Cloud.movedSince(this, r) { head ->
+            if (head != null && rom == r && !isFinishing) cloudAsk.value = CloudAsk.Moved(head)
+        }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun CloudLayer() {
+        val ask = cloudAsk.value ?: return
+        val r = rom ?: return
+        val m = com.pokedaisy.app.companion.ui.rememberGbaTextMetrics()
+        fun answer(keepLocal: Boolean?) {
+            cloudAsk.value = CloudAsk.Checking
+            com.pokedaisy.app.cloud.Cloud.resolve(this, r, keepLocal) { cloudGo(r) }
+        }
+        when (ask) {
+            CloudAsk.Checking -> com.pokedaisy.app.cloud.CloudChecking(m) { if (com.pokedaisy.app.cloud.Cloud.skipLaunch()) cloudGo(r) }
+            is CloudAsk.Conflict -> com.pokedaisy.app.cloud.CloudConflictWindow(
+                ask.o.game.title, ask.o.local.summary, ask.o.head, ask.o.first, m,
+                onLocal = { answer(true) }, onCloud = { answer(false) }, onLater = { answer(null) },
+            )
+            is CloudAsk.Rollback -> com.pokedaisy.app.cloud.CloudRollbackWindow(
+                ask.o.local.summary, ask.o.head, m, onUpload = { answer(true) }, onCloud = { answer(false) }, onLater = { answer(null) },
+            )
+            is CloudAsk.Lease -> com.pokedaisy.app.companion.ui.OptionConfirm(
+                tk("OPEN ON ANOTHER DEVICE"),
+                tr("This game is open on {0}. If you play here too, one of the two saves becomes a conflict to pick from later.", ask.lease.deviceName),
+                tk("PLAY HERE"), m, onConfirm = { cloudGo(r) }, onDismiss = { cloudAsk.value = null; com.pokedaisy.app.cloud.Cloud.launchCancelled(r); exitGame() },
+                cancelLabel = tk("CANCEL"),
+            )
+            is CloudAsk.Suggest -> com.pokedaisy.app.companion.ui.OptionConfirm(
+                tk("USE THIS SAVE?"),
+                tr("There's no save of this game yet, but the cloud has one of {0}, from {1}. Use it here? A new version of a game can usually load the old one's save.", ask.o.from.title, ask.o.from.deviceName),
+                tk("USE IT"), m,
+                onConfirm = {
+                    cloudAsk.value = CloudAsk.Checking
+                    com.pokedaisy.app.cloud.Cloud.copyInto(this, r, ask.o.from.gameKey, null, ask.o.from) { cloudGo(r) }
+                },
+                onDismiss = { cloudGo(r) }, cancelLabel = tk("START FRESH"),
+            )
+            is CloudAsk.Moved -> com.pokedaisy.app.companion.ui.OptionConfirm(
+                tk("PLAYED ON ANOTHER DEVICE"),
+                tr("{0} saved this game since you put this device down. Close the game here and load that save?", ask.head.deviceName),
+                tk("CLOSE AND LOAD"), m,
+                onConfirm = {
+                    cloudAsk.value = null
+                    view.unbindCoreBlocking()
+                    coopStop()
+                    stopEngineWithResume()
+                    startGame()
+                },
+                onDismiss = { cloudAsk.value = null }, cancelLabel = tk("KEEP PLAYING"),
+            )
+        }
+    }
+
     /** Starts the loaded ROM's engine, resuming where it was left; false with no ROM. */
     private fun startGame(): Boolean {
         val r = rom ?: return false
@@ -3136,8 +3265,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             coopShutdown.resume()   // [pauseGame] ended any joined battle before the sleep: battles may start again
             engine.wake()
             st.files.removeState(st.files.resumeFile)
+            cloudAfterWake(r)
             return true
         }
+        // CLOUD SYNC: the save brought in step before the game opens it (a few seconds at most; a conflict asks).
+        if (cloudGate(r, save)) return true
         prepareCoopStart(r, save)
         // Auto-resume from wherever was written most recently: normally that's
         // the auto-suspend snapshot from the last close, but if that session
@@ -4570,6 +4702,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 coopOverlay, coopLockState.value, coopLockPartner.value, proposalOnGameScreen = secondScreen() == null,
                 closeGame = { exitGame() }, showNotice = { showHud(it) },
             )
+            CloudLayer()
             // X sent the buttons to the other screen's companion: the strip pointing there; the game leaving the
             // field (a battle, its PC opened from the companion) wants them back.
             val focused = bottomFocus.value

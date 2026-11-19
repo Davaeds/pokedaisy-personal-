@@ -1,0 +1,107 @@
+---
+title: Cloud sync
+summary: Keep your saves in the cloud, pick up on another device, and choose when two devices disagree.
+section: player
+order: 21
+keywords: [cloud, sync, backup, online, saves, another device, phone, google, account, sign in, conflict, roms]
+---
+
+> DRAFT, not published. Cloud sync is behind `FeatureFlags.cloudSync` (off by default) and invite only, so this page
+> lives in `docs/manual-drafts/` and the manual doesn't list it. When the flag goes: move this file into
+> `docs/manual/`, set `order`, add the CLOUD SYNC rows to `settings-reference.md` and the search words to `synonyms.yml`,
+> move the `CLOUD SYNC` line out of `FLAGGED_SETTING_KEYWORDS`, and add `Shot`s to `ui-preview/src/render/DocsShots.kt`
+> (`settings-cloud`, `settings-cloud-signedin`, `cloud-conflict`). Delete this note when it moves.
+
+Cloud sync keeps every game's save in your PokeDaisy cloud. Play on your handheld, put it down, and pick up the same save
+on another device. The cloud also keeps older saves of each game, so a mistake can be undone.
+
+Cloud sync is invite only while it's tested. If your account isn't on the list, signing in tells you so and nothing is
+stored.
+
+## Signing in
+
+On the top screen open Settings, then `CLOUD SYNC`. There are two ways in:
+
+- `SIGN IN WITH GOOGLE` opens Android's account picker. One tap and you're in.
+- `USE A CODE` shows a QR code and a short code. Scan it with your phone, or open pokedaisy.com/link there, and sign in.
+  Or, on another device that's already signed in, open `CLOUD SYNC`, then `ADD A DEVICE`, and type the code. This way
+  needs no keyboard and no Google account on the handheld.
+
+> [!WARNING]
+> Only approve a code that's on your own device's screen right now. Someone who sends you a code is asking for your saves.
+
+## Your first sync on a device
+
+Right after you sign in, nothing moves yet. `CLOUD SYNC` first shows what your first sync on this device will do: how
+many games go up to the cloud, how many come down, how many are already the same, and how many differ on both sides
+(each of those asks you when the game starts). `START SYNC` begins; `NOT NOW` leaves everything as it is.
+
+## When it syncs
+
+You don't have to do anything. Cloud sync works around your games:
+
+- **Before a game starts**, it checks the cloud for a newer save. If there is one, the game opens with it. This takes a
+  moment at most; `SKIP` plays the save on this device.
+- **When you close a game or put the device to sleep**, the save goes up.
+- **While you play**, a copy goes up every few minutes.
+- **When the library opens**, every game is brought up to date.
+
+With no connection your games play from this device as always, and sync later.
+
+## When two devices disagree
+
+If you played the same game on two devices without them syncing in between (one was offline, say), cloud sync never
+picks for you. When the game starts it shows `WHICH SAVE?` with both side by side: who's playing, play time, badges and
+when each was saved. The one that looks further on is tagged `FURTHER`.
+
+- `USE THIS DEVICE'S` makes this device's save the newest everywhere.
+- `USE THE CLOUD'S` loads the cloud's save here.
+- `DECIDE LATER` plays this device's save for now and asks again next time. The game shows `CONFLICT` in the library.
+
+Whichever you pick, the other save is kept too. Find it in `CLOUD SYNC`, then `CLOUD SAVES`.
+
+> [!NOTE]
+> Loading an old save state puts that state's old save back. If cloud sync sees a save that looks older than the cloud's,
+> it asks before sending it: `SEND IT ANYWAY` or `USE THE CLOUD'S`.
+
+If a game is open on another device right now, starting it here asks first: `PLAY HERE` or `CANCEL`. And if you wake a
+device whose game was played elsewhere since, it offers `CLOSE AND LOAD`.
+
+## Older saves
+
+`CLOUD SYNC`, then `CLOUD SAVES`, lists every game in your cloud, also ones that aren't on this device. A game's menu in
+the library has `CLOUD SAVE` to go straight to its page. Tap a save there for what you can do with it:
+
+- `RESTORE` makes an older one the newest on every device. The one it replaces stays in the list.
+- `PIN` keeps one for good.
+- `USE FOR ANOTHER GAME` copies it to another game on this device, for example a newer version of the same hack.
+- `SAVE TO DOWNLOADS` puts it in your device's Downloads folder, for another emulator or a computer.
+
+`BACKUPS PER GAME` sets how many older saves the cloud keeps: 3, 5, 10 or 20.
+
+When you start a game that has no save yet, but your cloud has one of a game with the same name (an older version of a
+hack, say), you're asked `USE THIS SAVE?`: `USE IT` copies it over, `START FRESH` doesn't.
+
+## One game, your choice
+
+A game's menu in the library also has `DON'T SYNC THIS GAME` (and `SYNC THIS GAME` to undo it). If you have the same game
+twice on one device, each with its own save, only one of them syncs; the other shows `NOT SYNCED`, and `SYNC THIS COPY`
+in its menu makes it the one that syncs instead.
+
+## Your games on another device
+
+`CLOUD ROMS` keeps up to five of your own Game Boy, Game Boy Color or GBA games in your account, so another device can play
+them. Only you can see them. Add one from its menu in the library (`ADD TO CLOUD ROMS`) or from the page's empty slots. On
+another device the page shows it `IN CLOUD`; tap it, then `DOWNLOAD TO THIS DEVICE`. ROMs wait for Wi-Fi unless
+`MOBILE DATA` says `EVERYTHING`.
+
+## Devices and your account
+
+`DEVICES` lists every device signed in to your cloud. Rename this one there, or remove one you don't use: it's signed out
+at once, and its saves on that device stay.
+
+`SIGN OUT` stops syncing on this device. `DELETE CLOUD DATA` deletes every save and ROM in the cloud, then the account.
+The saves on your devices always stay.
+
+You can also see your saves on the web at pokedaisy.com/cloud: download one, restore an older one, or upload a save file
+from another emulator.

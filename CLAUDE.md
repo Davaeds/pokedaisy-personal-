@@ -47,6 +47,16 @@ blacks out only when no Pokémon in the whole party can fight; PLAYER LOOK / TEX
 both (every save, also on the team-pick screen) and any other battle ends for both with no prize, the trainer not beaten, what was earned kept, no evolution from it. A stop
 always puts the game back before any resume / suspend state is written (a stop that can't be confirmed writes none). Its manual text is the "Battling together" part of the draft.
 
+**Cloud sync** (`cloud/`, `CloudSettingsPages.kt`; docs/DEVELOPMENT.md's "Cloud sync"; manual draft `docs/manual-drafts/cloud-sync.md`): every game's
+save (+ versions, the player's 3 / 5 / 10 / 20) and up to five GB / GBC / GBA ROMs in the project's Firebase, **behind `FeatureFlags.cloudSync`** (marker
+`cloudsync`) and a build with `firebase.apiKey` / `firebase.bucket` / `google.webClientId` (never committed; empty = no cloud). REST only, no Firebase SDK in
+the app. **Invite only, enforced by the server** (the user's rule): `cloudAccess/{email}`, managed only from `pokedaisy.com/admin/cloud/` (the owner: admin
+claim + email + fresh sign-in + TOTP + App Check); blocking functions refuse other accounts; every rule checks the uid, the device's `did` claim (not revoked),
+`cloudTesters/{uid}` and the kill switch. **A stale save never overwrites newer progress**: `SyncPlanner` (a per-game baseline: both changed = a conflict
+the player picks, nothing lost) and the rules (a head moves only rev -> rev + 1). Never write a save without a backup first (`SaveHooks.backup`), never
+while a core has it open, never count a blank save as progress; save files only, no states (the user's call). Sign-in: Google (Credential Manager) or a code
+(`/link/`, ADD A DEVICE). Players' web page `/cloud/`. Removed testers: cut off at once, data deleted after 30 days.
+
 ## The user manual (`docs/manual/`): keep it current
 
 **Every change a player can notice updates the manual in the same change**: a new feature, setting, tab,

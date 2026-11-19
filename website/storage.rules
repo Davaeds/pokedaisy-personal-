@@ -1,0 +1,48 @@
+rules_version = '2';
+
+// CLOUD SYNC's files (app/src/main/kotlin/com/pokedaisy/app/cloud/): invite only, each account's own, never
+// overwritten. Saves and ROMs are created once at a path nobody else can read; only the functions delete
+// (pruning, a replaced ROM, a removed account). Every object's download token is stripped by the
+// `stripDownloadTokens` function, so no URL works without signing in. The same gate as firestore.rules'
+// cloudOk; change functions/cloud-limits.js with these numbers.
+// Deploy from website/: firebase deploy --only storage
+service firebase.storage {
+  match /b/{bucket}/o {
+    function cloudOk(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && request.auth.token.did is string
+        && firestore.get(/databases/(default)/documents/cloudConfig/global).data.enabled == true
+        && firestore.get(/databases/(default)/documents/cloudTesters/$(uid)).data.active == true
+        && firestore.get(/databases/(default)/documents/users/$(uid)/devices/$(request.auth.token.did)).data.revoked == false;
+    }
+
+    // One save version: users/<uid>/saves/<ROM SHA-1>/<version id>, its bytes as the game wrote them.
+    match /users/{uid}/saves/{g}/{v} {
+      allow read: if cloudOk(uid);
+      allow create: if resource == null
+        && g.matches('^[0-9a-f]{40}$') && v.matches('^[A-Za-z0-9_-]{8,40}$')
+        && request.resource.size > 0 && request.resource.size <= 2097152
+        && request.resource.contentType == 'application/octet-stream'
+        && cloudOk(uid);
+      allow update, delete: if false;
+    }
+
+    // A cloud ROM (Game Boy / Color / GBA only), gzipped: users/<uid>/roms/<SHA-1>.gz. Only once the slot named in
+    // its metadata holds that SHA-1 (firestore.rules caps the slots at five), so an account holds five at most.
+    match /users/{uid}/roms/{f} {
+      allow read: if cloudOk(uid);
+      allow create: if resource == null
+        && f.matches('^[0-9a-f]{40}[.]gz$')
+        && request.resource.size > 0 && request.resource.size <= 35651584
+        && request.resource.contentType == 'application/gzip'
+        && request.resource.metadata.slot is string && request.resource.metadata.slot.matches('^[0-4]$')
+        && cloudOk(uid)
+        && firestore.get(/databases/(default)/documents/users/$(uid)/roms/$(request.resource.metadata.slot)).data.sha1 + '.gz' == f;
+      allow update, delete: if false;
+    }
+
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

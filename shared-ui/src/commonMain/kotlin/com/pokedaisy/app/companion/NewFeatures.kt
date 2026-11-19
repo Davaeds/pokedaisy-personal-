@@ -292,6 +292,12 @@ object NewFeatures {
      */
     const val COOP = "coop"
 
+    /**
+     * Settings > CLOUD SYNC: saves (and five ROMs) in the cloud, invite only. Kept OUT of [ALL] while its flag is off
+     * (FeatureFlags.cloudSync), like [COOP]: it joins [ALL] when the flag goes.
+     */
+    const val CLOUD_SYNC = "cloud_sync"
+
     /** Every feature that gets the tag. */
     /** SETTINGS > BATTLE INFO: off, only the battle buttons. */
     const val BATTLE_INFO = "battle_info"

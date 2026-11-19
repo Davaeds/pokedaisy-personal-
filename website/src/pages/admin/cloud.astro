@@ -1,0 +1,167 @@
+---
+// CLOUD SYNC's admin page: the owner's only. Holds no data and no secrets: every action is an admin* callable in
+// functions/cloud.js, which checks the admin claim (set once with functions/set-admin.mjs from the owner's Mac), the
+// owner's email, a sign-in under 15 minutes old and a second factor, and wants App Check (reCAPTCHA Enterprise). English,
+// noindex, not linked anywhere, left out of the sitemap.
+import Base from '../../layouts/Base.astro';
+---
+<Base title="Cloud admin · PokeDaisy" description="PokeDaisy cloud admin." noindex localized={false}>
+  <section class="block container">
+    <div class="section-head">
+      <span class="eyebrow">CLOUD SYNC</span>
+      <h1 class="heading">Who can use the cloud</h1>
+    </div>
+    <div class="f-card sheet admin" data-admin>
+      <p class="muted" data-state="off" hidden>Cloud sync isn't set up on this site.</p>
+      <div data-state="signin" hidden>
+        <button class="btn f-btn h-btnHot" data-google>SIGN IN WITH GOOGLE</button>
+      </div>
+      <form class="row" data-state="code" hidden data-code-form>
+        <input class="f-btn h-btnHot" name="code" inputmode="numeric" maxlength="6" placeholder="Authenticator code" autocomplete="one-time-code" />
+        <button class="btn f-btn h-btnHot">GO</button>
+      </form>
+      <div data-state="enrol" hidden>
+        <p>Add a second factor first: put this key in your authenticator app, then type the code it shows.</p>
+        <p class="key" data-key></p>
+        <form class="row" data-enrol-form>
+          <input class="f-btn h-btnHot" name="code" inputmode="numeric" maxlength="6" placeholder="Code" />
+          <button class="btn f-btn h-btnHot">TURN ON</button>
+        </form>
+      </div>
+      <div data-state="in" hidden>
+        <div class="row">
+          <strong data-switch-label></strong>
+          <button class="btn f-btn h-btnHot" data-switch></button>
+          <button class="btn f-btn h-btnHot" data-refresh>REFRESH</button>
+          <button class="btn f-btn h-btnHot" data-signout>SIGN OUT</button>
+        </div>
+        <form class="row" data-add>
+          <input class="f-btn h-btnHot" type="email" name="email" placeholder="tester@example.com" required />
+          <input class="f-btn h-btnHot" name="note" placeholder="Note (who, why)" maxlength="200" />
+          <button class="btn f-btn h-btnHot">ADD</button>
+        </form>
+        <table class="people">
+          <thead><tr><th>Email</th><th>Status</th><th>Devices</th><th>Games</th><th>ROMs</th><th>Storage</th><th>Last sync</th><th></th></tr></thead>
+          <tbody data-people></tbody>
+        </table>
+        <h2>Audit</h2>
+        <ul class="audit tiny" data-audit></ul>
+      </div>
+      <p class="ferr" data-error></p>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .admin { display: grid; gap: 1rem; overflow-x: auto; }
+  .row { display: flex; gap: .75rem; flex-wrap: wrap; align-items: center; }
+  .people { border-collapse: collapse; width: 100%; }
+  .people td, .people th { border: 1px solid currentColor; padding: .3rem .5rem; vertical-align: top; text-align: left; }
+  .key { font-family: monospace; font-size: 1.3rem; word-break: break-all; }
+  .audit { max-height: 20rem; overflow: auto; }
+</style>
+
+<script>
+  import {
+    configured, cloud, call, whyText, signInWithGoogle, finishSecondFactor, onUser, signOut, startTotpEnrolment,
+    finishTotpEnrolment, hasSecondFactor,
+  } from '../../lib/cloud/client.js';
+  import { ago } from '../../lib/cloud/saves.js';
+
+  const root = document.querySelector('[data-admin]');
+  const $ = (s) => root.querySelector(s);
+  const show = (state) => root.querySelectorAll('[data-state]').forEach((el) => { el.hidden = el.dataset.state !== state; });
+  const error = (e) => { $('[data-error]').textContent = typeof e === 'string' ? e : `${whyText(e)} ${e?.message ?? ''}`; };
+  const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+  const btn = (label, onClick) => el('button', { className: 'btn f-btn h-btnHot', textContent: label, onclick: () => onClick().then(load, error) });
+  const mb = (n) => `${(n / 1048576).toFixed(1)} MB`;
+
+  let resolver = null;
+  let secret = null;
+  let enabled = false;
+
+  if (!configured) show('off');
+  else {
+    cloud();
+    onUser(async (user) => {
+      if (!user) return show('signin');
+      if (!hasSecondFactor()) {
+        const t = await startTotpEnrolment().catch(error);
+        if (!t) return;
+        secret = t.secret;
+        $('[data-key]').textContent = t.key;
+        return show('enrol');
+      }
+      show('in');
+      load();
+    });
+    $('[data-google]').addEventListener('click', async () => {
+      try {
+        const r = await signInWithGoogle();
+        if (r.needsCode) { resolver = r.resolver; show('code'); }
+      } catch (e) { error(e); }
+    });
+    $('[data-code-form]').addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      finishSecondFactor(resolver, new FormData(ev.target).get('code')).catch(error);
+    });
+    $('[data-enrol-form]').addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      finishTotpEnrolment(secret, new FormData(ev.target).get('code'))
+        .then(() => { error('Second factor on. Sign out and in again.'); }, error);
+    });
+    $('[data-add]').addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      call('adminAddEmail', { email: f.get('email'), note: f.get('note') }).then(() => { ev.target.reset(); load(); }, error);
+    });
+    $('[data-switch]').addEventListener('click', () => {
+      if (enabled && !confirm('Pause cloud sync for everyone?')) return;
+      call('adminSetEnabled', { enabled: !enabled }).then(load, error);
+    });
+    $('[data-refresh]').addEventListener('click', load);
+    $('[data-signout]').addEventListener('click', () => signOut());
+  }
+
+  async function load() {
+    error('');
+    try {
+      const o = await call('adminOverview');
+      enabled = o.enabled;
+      $('[data-switch-label]').textContent = o.enabled ? 'Cloud sync is ON' : 'Cloud sync is PAUSED';
+      $('[data-switch]').textContent = o.enabled ? 'PAUSE FOR EVERYONE' : 'TURN ON';
+      const body = $('[data-people]');
+      body.replaceChildren(...o.people.map((p) => {
+        const devices = el('td');
+        for (const d of p.devices ?? []) {
+          devices.append(el('div', {},
+            `${d.name} (${d.platform}${d.appVersion ? `, ${d.appVersion}` : ''}) ${d.revoked ? 'removed' : d.lastSeen ? ago(d.lastSeen) : ''} `,
+            ...(d.revoked ? [] : [btn('REVOKE', () => call('adminRevokeDevice', { uid: p.uid, did: d.did }))]),
+          ));
+        }
+        const actions = el('td');
+        if (p.status === 'active') actions.append(btn('REMOVE', async () => {
+          if (confirm(`Remove ${p.email}? Their devices are cut off now and their data is deleted in 30 days unless you add them back.`)) {
+            await call('adminRemoveEmail', { email: p.email });
+          }
+        }));
+        else if (p.status === 'removed') actions.append(btn('ADD BACK', () => call('adminAddEmail', { email: p.email, note: p.note })));
+        if (p.uid) actions.append(btn('SIGN OUT EVERYWHERE', () => call('adminSignOutEverywhere', { uid: p.uid })));
+        return el('tr', {},
+          el('td', { textContent: `${p.email}${p.note ? ` (${p.note})` : ''}` }),
+          el('td', { textContent: p.status + (p.deleteAt ? `, deleted ${new Date(p.deleteAt).toLocaleDateString()}` : '') }),
+          devices,
+          el('td', { textContent: String(p.games ?? 0) }),
+          el('td', { textContent: (p.roms ?? []).map((r) => r.title).join(', ') }),
+          el('td', { textContent: p.bytes != null ? mb(p.bytes) : '' }),
+          el('td', { textContent: p.lastSync ? ago(p.lastSync) : '' }),
+          actions,
+        );
+      }));
+      const a = await call('adminAudit', { limit: 100 });
+      $('[data-audit]').replaceChildren(...a.entries.map((e) => el('li', {
+        textContent: `${e.at ? new Date(e.at).toLocaleString() : ''} ${e.kind} ${e.what ?? ''} ${e.uid ?? e.email ?? ''} ${e.data ?? ''}`,
+      })));
+    } catch (e) { error(e); }
+  }
+</script>
