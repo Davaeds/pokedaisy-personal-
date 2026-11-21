@@ -90,7 +90,7 @@ class CloudAuth(
             refreshToken = j.optString("refresh_token", s.refreshToken),
             expiresAt = clock() + j.optString("expires_in", "3600").toLong() * 1000,
         )
-        set(fresh)
+        if (!replace(s, fresh)) throw CloudException(CloudException.Reason.SIGNED_OUT, "signed out meanwhile")
         return fresh.idToken
     }
 
@@ -233,9 +233,18 @@ class CloudAuth(
         throw CloudException(CloudException.Reason.OFFLINE, "offline", e)
     }
 
+    @Synchronized
     private fun set(s: CloudSession?) {
         session = s
         store.save(s)
+    }
+
+    /** A refreshed token kept only while [was] is still the session: never brings back one signed out meanwhile. */
+    @Synchronized
+    private fun replace(was: CloudSession, fresh: CloudSession): Boolean {
+        if (session !== was) return false
+        set(fresh)
+        return true
     }
 
     private fun forget() = set(null)

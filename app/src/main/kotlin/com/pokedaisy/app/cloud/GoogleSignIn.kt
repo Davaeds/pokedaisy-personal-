@@ -37,11 +37,14 @@ object GoogleSignIn {
             val c = r.credential
             if (c is CustomCredential && c.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 Result.Token(GoogleIdTokenCredential.createFrom(c.data).idToken)
-            } else Result.Unavailable
+            } else {
+                Log.e("pokedaisy/cloud", "google sign-in: got ${c.javaClass.simpleName} ${c.type}, not a Google ID token")
+                Result.Unavailable
+            }
         } catch (_: GetCredentialCancellationException) {
             Result.Cancelled
         } catch (e: GetCredentialException) {
-            Log.w("pokedaisy/cloud", "google sign-in: ${e.type}")
+            Log.e("pokedaisy/cloud", "google sign-in: ${e.type} ${e.errorMessage ?: ""}")
             Result.Unavailable
         }
     }

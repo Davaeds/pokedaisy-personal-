@@ -91,9 +91,10 @@ in its menu makes it the one that syncs instead.
 ## Your games on another device
 
 `CLOUD ROMS` keeps up to five of your own Game Boy, Game Boy Color or GBA games in your account, so another device can play
-them. Only you can see them. Add one from its menu in the library (`ADD TO CLOUD ROMS`) or from the page's empty slots. On
-another device the page shows it `IN CLOUD`; tap it, then `DOWNLOAD TO THIS DEVICE`. ROMs wait for Wi-Fi unless
-`MOBILE DATA` says `EVERYTHING`.
+them. Only you can see them. Add one from its menu in the library (`ADD TO CLOUD ROMS`) or from the page's empty slots.
+Another device signed in to your cloud gets them by itself the next time its library opens, with their saves, and lists them
+with your other games. A game you delete there afterwards stays deleted: `CLOUD ROMS` still shows it `IN CLOUD`, and
+`DOWNLOAD TO THIS DEVICE` brings it back. ROMs wait for Wi-Fi unless `MOBILE DATA` says `EVERYTHING`.
 
 ## Devices and your account
 
@@ -107,4 +108,5 @@ You can also see your saves on the web at pokedaisy.com/cloud: download one, res
 from another emulator. For FireRed, LeafGreen, Ruby, Sapphire, Emerald and the DS games (Diamond, Pearl, Platinum, HeartGold, SoulSilver,
 Black, White, Black 2 and White 2) it also shows what's in the save: your trainer
 card, your party (tap one for its stats, moves and where you met it), every PC box, your bag and your Pokédex. `Showing`
-switches to an older save, and `Open a save file` reads one from your computer without sending it anywhere.
+switches to an older save, and `Open a save file` reads one from your computer without sending it anywhere. Each
+Pokémon shows with its own picture once the app has synced that game: the pictures come from your own copy of the game.

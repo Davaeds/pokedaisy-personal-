@@ -17,6 +17,10 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
     val devices = linkedMapOf<String, CloudDevice>()
     val roms = sortedMapOf<Int, CloudRom>()
     val romBlobs = mutableMapOf<String, ByteArray>()
+    /** Sprite sheets the account may read (by SHA-256) and each game's sheet. */
+    val art = mutableMapOf<String, ByteArray>()
+    val gameArt = mutableMapOf<String, GameArt>()
+    var artUploads = 0
     var keep = CloudLimits.KEEP_DEFAULT
     /** The account's limits (the admin's override in tests); usedBytes is worked out from what's stored. */
     var limits = CloudAccount()
@@ -111,6 +115,15 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
             gate()
             return limits.copy(usedBytes = usedBytes(), saveCount = games.values.sumOf { it.versions.size }, gameCount = games.values.count { it.head != null })
         }
+
+        override fun hasArt(sha256: String): Boolean { gate(); return sha256 in art }
+        override fun uploadArt(sha256: String, png: ByteArray) {
+            gate()
+            artUploads++
+            // The server's check (functions/art.js): the name must be the file's SHA-256.
+            if (SpriteSheet.sha256(png) == sha256 && png.size <= CloudLimits.MAX_ART) art[sha256] = png
+        }
+        override fun setGameArt(gameKey: String, art: GameArt) { gate(); gameArt[gameKey] = art }
 
         override fun roms(): List<CloudRom> { gate(); return roms.values.toList() }
         override fun putRom(slot: Int, rom: CloudRom, gz: File, progress: (Long) -> Unit) {

@@ -10,6 +10,8 @@ object CloudLimits {
     const val MAX_SAVE_OTHER = 262_144
     /** A cloud ROM: Game Boy, Game Boy Color or GBA only, at most 32 MB. */
     const val MAX_ROM = 33_554_432
+    /** A sprite sheet's PNG at most (functions/art.js' ART_MAX_BYTES, storage.rules). */
+    const val MAX_ART = 1_048_576
     /** BACKUPS PER GAME: the choices and the default (versions kept per game in the cloud). */
     val KEEP_CHOICES = listOf(3, 5, 10, 20)
     const val KEEP_DEFAULT = 10

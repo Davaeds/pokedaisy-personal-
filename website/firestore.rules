@@ -152,6 +152,22 @@ service cloud.firestore {
           || (changedOnly(['revoked']) && request.resource.data.revoked == true));
       }
 
+      // Sprite sheets (functions/art.js): the account's access to each shared one it sent, written by cloudArtIncoming only.
+      match /art/{h} {
+        allow read: if cloudOk(uid);
+      }
+      // Which sheet a game's sprites are in (the app's CloudArt).
+      match /gameArt/{g} {
+        allow read, delete: if cloudOk(uid);
+        allow create, update: if cloudOk(uid) && g.matches('^[0-9a-f]{40}$')
+          && request.resource.data.keys().hasOnly(['sheet', 'cols', 'cell', 'count', 'egg', 'updatedAt'])
+          && request.resource.data.sheet is string && request.resource.data.sheet.matches('^[0-9a-f]{64}$')
+          && request.resource.data.cols == 32 && request.resource.data.cell == 32
+          && request.resource.data.count is int && request.resource.data.count >= 1 && request.resource.data.count <= 1024
+          && request.resource.data.egg is int && request.resource.data.egg >= 0 && request.resource.data.egg < request.resource.data.count
+          && nowIn(request.resource.data, 'updatedAt');
+      }
+
       match /games/{g} {
         allow read: if cloudOk(uid);
         // A new game holds a save: only while the account has room for one more (its plan's maxSaves).

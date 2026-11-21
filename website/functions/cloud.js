@@ -26,6 +26,7 @@ import {
 } from './link.js';
 import { toPrune, emailKey, listed, adminRefusal, freshSignIn } from './prune.js';
 import { cleanOverrides, effectiveLimits, refreshGate, refreshAllGates, planOf, toEvict } from './gate.js';
+import { incomingOf, sheetRefusal, ART_MAX_BYTES } from './art.js';
 
 const OWNER_EMAIL = defineString('CLOUD_OWNER_EMAIL', { default: '' });
 const REGION = 'us-central1';
@@ -348,6 +349,58 @@ export const cloudStripTokens = onObjectFinalized({ region: REGION, maxInstances
 
 export const cloudFileDeleted = onObjectDeleted({ region: REGION, maxInstances: 10 }, async (event) => {
   await countBytes(event.data.name, event.data.size, -1);
+});
+
+/**
+ * A sprite sheet an account sent (art.js): checked (its name must be its SHA-256, the file a sheet-shaped PNG), kept
+ * once as art/{sha256} whoever sends it, and the account given access to it; the upload itself is always deleted.
+ */
+export const cloudArtIncoming = onObjectFinalized({ region: REGION, maxInstances: 10, memory: '512MiB' }, async (event) => {
+  const o = event.data;
+  const inc = incomingOf(o.name);
+  if (!inc) return;
+  const bucket = getStorage().bucket(o.bucket);
+  const upload = bucket.file(o.name);
+  try {
+    const g = await db().doc(`cloudMembers/${inc.uid}`).get();
+    if (g.get('on') !== true || !(Number(o.size) <= ART_MAX_BYTES)) return;
+    const [bytes] = await upload.download();
+    const why = sheetRefusal(bytes, inc.sha256);
+    if (why) {
+      logger.warn('cloud: sprite sheet refused', { uid: inc.uid, why });
+      return;
+    }
+    const shared = bucket.file(`art/${inc.sha256}`);
+    const keep = async () => {
+      const [there] = await shared.exists();
+      if (!there) await shared.save(bytes, { contentType: 'image/png', resumable: false, metadata: { cacheControl: 'private, max-age=31536000, immutable' } });
+    };
+    await keep();
+    const access = db().doc(`users/${inc.uid}/art/${inc.sha256}`);
+    const sheet = db().doc(`artSheets/${inc.sha256}`);
+    await db().runTransaction(async (tx) => {
+      if ((await tx.get(access)).exists) return;
+      tx.set(access, { at: FieldValue.serverTimestamp(), size: bytes.length });
+      tx.set(sheet, { refs: FieldValue.increment(1), size: bytes.length }, { merge: true });
+    });
+    // The last account's access may have gone (and the copy with it) between the two: make sure it's there.
+    await keep();
+  } finally {
+    await upload.delete({ ignoreNotFound: true });
+  }
+});
+
+/** An account's access to a sprite sheet gone (its data deleted): the shared copy goes with the last one. */
+export const cloudArtAccessDeleted = onDocumentDeleted({ document: 'users/{uid}/art/{sha}', region: REGION, maxInstances: 10 }, async (event) => {
+  const { sha } = event.params;
+  const sheet = db().doc(`artSheets/${sha}`);
+  const left = await db().runTransaction(async (tx) => {
+    const s = await tx.get(sheet);
+    const n = Number(s.get('refs') ?? 1) - 1;
+    if (n <= 0) tx.delete(sheet); else tx.update(sheet, { refs: n });
+    return n;
+  });
+  if (left <= 0) await getStorage().bucket().file(`art/${sha}`).delete({ ignoreNotFound: true });
 });
 
 /** A device removed (from the app, the website or the admin page): Storage's gate learns it too. */

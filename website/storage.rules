@@ -55,6 +55,24 @@ service firebase.storage {
       allow update, delete: if false;
     }
 
+    // A sprite sheet sent for checking (functions/art.js): create-only, read by nobody; cloudArtIncoming deletes it.
+    match /users/{uid}/art-incoming/{h} {
+      allow create: if resource == null && h.matches('^[0-9a-f]{64}$')
+        && request.resource.size > 0 && request.resource.size <= 1048576
+        && request.resource.contentType == 'image/png'
+        && cloudOk(uid, gate(uid));
+      allow read, update, delete: if false;
+    }
+
+    // A shared sprite sheet: one copy whoever sent it, read only by an account that sent it itself (its access record,
+    // users/{uid}/art/{h}, written by cloudArtIncoming). Two Firestore reads: the gate and that record.
+    match /art/{h} {
+      allow read: if request.auth != null
+        && cloudOk(request.auth.uid, gate(request.auth.uid))
+        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid)/art/$(h));
+      allow write: if false;
+    }
+
     match /{path=**} {
       allow read, write: if false;
     }

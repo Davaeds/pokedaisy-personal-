@@ -219,3 +219,38 @@ test('storage: the account\'s space, a removed device and a paused cloud', async
   await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `users/${ME}/roms/3`), { sha1: SHA }));
   await assertFails(uploadBytes(ref(me().storage(), `users/${ME}/roms/${SHA}.gz`), save, { contentType: 'application/gzip', customMetadata: { slot: '3' } }));
 });
+
+test('sprite sheets: sent once for checking, read only by an account that has access, games name theirs', async () => {
+  const H = 'd'.repeat(64);
+  const png = { contentType: 'image/png' };
+  const s = me().storage();
+  await assertSucceeds(uploadBytes(ref(s, `users/${ME}/art-incoming/${H}`), new Uint8Array(2048), png));
+  await assertFails(uploadBytes(ref(s, `users/${ME}/art-incoming/${H}`), new Uint8Array(2048), png));           // no overwrite
+  await assertFails(uploadBytes(ref(s, `users/${ME}/art-incoming/${'e'.repeat(64)}`), new Uint8Array(1048577), png));
+  await assertFails(uploadBytes(ref(s, `users/${ME}/art-incoming/notahash`), new Uint8Array(10), png));
+  await assertFails(uploadBytes(ref(s, `users/${ME}/art-incoming/${'f'.repeat(64)}`), new Uint8Array(10), { contentType: 'text/plain' }));
+  await assertFails(uploadBytes(ref(env.authenticatedContext('mallory', { did: DID }).storage(), `users/${ME}/art-incoming/${'1'.repeat(64)}`), new Uint8Array(10), png));
+  // Nobody writes the shared copies or the access records but the functions.
+  await assertFails(uploadBytes(ref(s, `art/${H}`), new Uint8Array(10), png));
+  await assertFails(setDoc(doc(me().firestore(), `users/${ME}/art/${H}`), { at: serverTimestamp() }));
+  await assertFails(getDoc(doc(me().firestore(), `artSheets/${H}`)));
+  // The shared copy: readable only with the account's own access record.
+  await env.withSecurityRulesDisabled((ctx) => ctx.storage().ref(`art/${H}`).put(new Uint8Array(16), png));
+  const { getBytes } = await import('firebase/storage');
+  await assertFails(getBytes(ref(s, `art/${H}`)));
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `users/${ME}/art/${H}`), { at: long, size: 16 }));
+  await assertSucceeds(getBytes(ref(s, `art/${H}`)));
+  await assertFails(getBytes(ref(env.authenticatedContext('mallory', { did: DID }).storage(), `art/${H}`)));
+  await seed({ revoked: true });
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `users/${ME}/art/${H}`), { at: long, size: 16 }));
+  await assertFails(getBytes(ref(me().storage(), `art/${H}`)));
+  // A game names its sheet, in the sheet's shape only.
+  await seed();
+  const db = me().firestore();
+  const art = { sheet: H, cols: 32, cell: 32, count: 413, egg: 412, updatedAt: serverTimestamp() };
+  await assertSucceeds(setDoc(doc(db, `users/${ME}/gameArt/${G}`), art));
+  await assertFails(setDoc(doc(db, `users/${ME}/gameArt/${G}`), { ...art, sheet: 'x' }));
+  await assertFails(setDoc(doc(db, `users/${ME}/gameArt/${G}`), { ...art, egg: 413 }));
+  await assertFails(setDoc(doc(db, `users/${ME}/gameArt/${G}`), { ...art, cols: 16 }));
+  await assertFails(setDoc(doc(db, `users/${ME}/gameArt/${G}`), { ...art, url: 'https://example.com' }));
+});

@@ -228,13 +228,19 @@ const retailTitles = [...new Set([
     border-radius: 12px; color: #fff; font-weight: 700; background: linear-gradient(135deg, var(--a) 0 50%, var(--b) 50% 100%);
     box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
   }
-  .avatar.sm { width: 34px; height: 34px; font-size: 9.5px; border-radius: 9px; }
-  .avatar.md { width: 44px; height: 44px; font-size: 11px; }
-  .avatar.lg { width: 54px; height: 54px; font-size: 12.5px; }
-  .avatar.xl { width: 72px; height: 72px; font-size: 15px; border-radius: 16px; }
+  /* Whole multiples of the sprites' 32 px, so the pixel art stays crisp. */
+  .avatar.sm { width: 32px; height: 32px; font-size: 9px; border-radius: 9px; }
+  .avatar.md { width: 48px; height: 48px; font-size: 11px; }
+  .avatar.lg { width: 64px; height: 64px; font-size: 13px; border-radius: 14px; }
+  .avatar.xl { width: 96px; height: 96px; font-size: 17px; border-radius: 18px; }
   .avatar.egg { background: linear-gradient(160deg, #f4ecd8, #d9cba8); color: #6b5a33; text-shadow: none; }
   .avatar.bad { background: var(--grey-bg); color: var(--muted); text-shadow: none; }
   .avatar.empty { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); }
+  .avatar.has-sprite { background: linear-gradient(135deg, color-mix(in srgb, var(--a) 30%, var(--surface)) 0 50%, color-mix(in srgb, var(--b) 30%, var(--surface)) 50% 100%); }
+  .avatar.egg.has-sprite { background: linear-gradient(160deg, #f4ecd8, #e6dbbf); }
+  .spr { position: absolute; inset: 0; background-repeat: no-repeat; image-rendering: pixelated; }
+  .dex-cell .spr { inset: auto 6px 4px auto; width: 32px; height: 32px; }
+  .dex-cell.seen .spr { filter: grayscale(1) opacity(0.55); }
   .avatar .shiny { position: absolute; top: -6px; right: -6px; font-style: normal; font-size: 13px; color: #f5b400; text-shadow: 0 0 2px #fff, 0 1px 2px rgba(0, 0, 0, 0.4); }
   .types { display: inline-flex; gap: 4px; flex-wrap: wrap; }
   .type { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 650; color: #fff; background: var(--t); text-shadow: 0 1px 1px rgba(0, 0, 0, 0.3); }
@@ -270,7 +276,7 @@ const retailTitles = [...new Set([
   .box-item.on { background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary); font-weight: 600; }
   .box-item .n { color: var(--muted); font-variant-numeric: tabular-nums; }
   .box-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
-  .box-cell { display: grid; justify-items: center; gap: 4px; padding: 10px 4px 8px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); font: inherit; color: inherit; cursor: pointer; min-height: 92px; }
+  .box-cell { display: grid; justify-items: center; gap: 4px; padding: 8px 4px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); font: inherit; color: inherit; cursor: pointer; min-height: 112px; }
   .box-cell:hover { border-color: var(--primary); }
   .box-cell.empty { background: var(--surface-2); border-style: dashed; cursor: default; }
   .cell-name { font-size: 12px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -323,6 +329,8 @@ const retailTitles = [...new Set([
   }
   @media (max-width: 560px) {
     .box-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .box-grid .avatar.lg { width: 48px; height: 48px; }
+    .box-cell { min-height: 96px; }
     .moves { grid-template-columns: 1fr; }
     .trainer-top { flex-direction: column; }
     .trainer-time { text-align: left; }
@@ -338,7 +346,7 @@ const retailTitles = [...new Set([
   import { sha1, uploadRefusal, newVersionId, ago } from '../lib/cloud/saves.js';
   import { readGen3, usesRetailNames } from '../lib/saves/gen3.js';
   import {
-    el, trainerCard, summaryCard, partyCard, boxGrid, monRow, pocketTable, dexGrid, monDetail, avatar, nickname,
+    el, trainerCard, summaryCard, partyCard, boxGrid, monRow, pocketTable, dexGrid, monDetail, avatar, nickname, setSprites,
   } from '../lib/saves/view.js';
 
   const root = document.querySelector('[data-cloud]');
@@ -557,6 +565,24 @@ const retailTitles = [...new Set([
     return v;
   }
 
+  /**
+   * The game's sprite sheet (users/{uid}/gameArt/{key} names it; the app sends it from the player's ROM), as an image
+   * URL with its layout, or null (an older app, a game it couldn't read the icons of). One download per sheet.
+   */
+  const sheets = new Map();
+  async function spritesOf(head) {
+    if (preview) return preview.sprites?.(head.key) ?? null;
+    if (head.local) return null;
+    const art = await getDoc(doc(db, `users/${me.uid}/gameArt/${head.key}`));
+    if (!art.exists()) return null;
+    const a = art.data();
+    if (!sheets.has(a.sheet)) {
+      const bytes = await getBytes(ref(storage, `art/${a.sheet}`));
+      sheets.set(a.sheet, URL.createObjectURL(new Blob([bytes], { type: 'image/png' })));
+    }
+    return { url: sheets.get(a.sheet), cols: a.cols, cell: a.cell, count: a.count, egg: a.egg };
+  }
+
   async function bytesOf(key, versionId) {
     if (local.has(key)) return local.get(key).bytes;
     const k = `${key}/${versionId}`;
@@ -613,6 +639,8 @@ const retailTitles = [...new Set([
     }
     clearTimeout(slow);
     const save = gameState.save;
+    if (save?.party && gameState.sprites === undefined) gameState.sprites = await spritesOf(head).catch((e) => { console.warn('cloud: no sprites', e); return null; });
+    setSprites(save?.party ? gameState.sprites : null);
     const pick = $('[data-version-pick]');
     $('[data-viewing]').hidden = !save || head.local || gameState.versions.length < 2;
     pick.replaceChildren(...gameState.versions.map((v) => el('option', {

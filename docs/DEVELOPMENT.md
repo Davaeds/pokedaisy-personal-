@@ -4513,9 +4513,20 @@ Gen5Save in JavaScript (Diamond / Pearl / Platinum / HeartGold / SoulSilver / Bl
 when a DS game is opened) over `ds-data.json`, which `scripts/gen_web_ds_data.py` writes from the player's own Black 2, Black,
 Platinum and HeartGold carts (base stats, growth rates, abilities, moves with Gen 4's own PP / power from Platinum, the
 regional Pokédex orders) plus the app's Gen 4 charmap, items and machine tables; `test/saves-nds.test.js`. Game Boy saves
-aren't read yet), `/admin/cloud/` (the owner only: admin claim + owner email + a sign-in with the authenticator from the last 30
+aren't read yet; sprites below), `/admin/cloud/` (the owner only: admin claim + owner email + a sign-in with the authenticator from the last 30
 days + App Check; a dashboard of its own, not the site's look: members table, a drawer per member with their saves, devices,
 ROMs, plan and limits, "remember this browser" after the code).
+
+**Sprites on the website**: the app sends each game's party icons as one PNG (`cloud/CloudArt.kt`'s `SpriteSheet`: 32 x 32
+cells, 32 to a row, cell n = species n as the save keeps it, Gen 3's internal ids or the DS games' National Dex numbers, the
+egg in its own cell), built from the player's own ROM by the save editor's icon readers (`RomMonIcons`, `NdsArt.monIcons`),
+once per device and ROM after a library sync (`SyncState.Game.art`). It's named by its SHA-256 and goes to
+`users/{uid}/art-incoming/{sha256}` unless the account already has it (`users/{uid}/art/{sha256}`); the game names its sheet in
+`users/{uid}/gameArt/{gameKey}`. `cloudArtIncoming` (functions/art.js) checks the name is the file's SHA-256 and the file a
+sheet-shaped PNG, keeps ONE copy as `art/{sha256}` however many accounts send it, gives the sender access and deletes the
+upload; storage.rules let an account read `art/{sha256}` only with its own access record, so nobody gets art they didn't
+send. `artSheets/{sha256}.refs` counts the accounts; `cloudArtAccessDeleted` drops the copy with the last one. The page
+draws a Pokémon from the sheet over its types' colours, else the coloured tile with its Dex number.
 
 **Setup (once, the owner)**:
 1. Firebase console: Authentication on, upgraded to Identity Platform (blocking functions, TOTP); providers Google and
@@ -4542,12 +4553,13 @@ ROMs, plan and limits, "remember this browser" after the code).
 `CloudSync.preview`, and pressed START SYNC); one synced copy per game per device (`SyncState.Game.path`, SYNC THIS COPY);
 DON'T SYNC THIS GAME (`off`); a same-named game's cloud save offered at launch (`SyncPlanner.titleFamily`,
 `CloudSync.syncOrSuggest` / `copyInto`) and USE FOR ANOTHER GAME; SAVE TO DOWNLOADS (`CloudFiles`); MOBILE DATA NOTHING keeps
-saves on Wi-Fi (`Cloud.allowedNow`). Co-op needs nothing of its own: it starts after the launch check and stops before the
+saves on Wi-Fi (`Cloud.allowedNow`); the account's cloud ROMs come down by themselves on a library sync, before the saves
+(`Cloud.fetchMissingRoms`, where CLOUD ROMS' DOWNLOAD puts them), each once per device and account
+(`SyncState.romFetched`: one deleted here isn't fetched again). Co-op needs nothing of its own: it starts after the launch check and stops before the
 game closes, and the cloud never writes a save while the game runs.
 
 **Not done yet**: no save states (save files only, the user's call); a big DS cart with no save here isn't hashed by the
-library sync (its key is worked out when it starts); cloud ROMs not on the device aren't listed in the library itself (only
-on CLOUD ROMS); the web pages are English only; DOWNLOAD EVERYTHING (a zip) on the web; a summary for saves uploaded from
+library sync (its key is worked out when it starts); the web pages are English only; DOWNLOAD EVERYTHING (a zip) on the web; a summary for saves uploaded from
 the website (no JS Gen 3 reader yet); emulator tests for the functions (only the rules have them); the 3DS / Linux ports
 (the same REST).
 

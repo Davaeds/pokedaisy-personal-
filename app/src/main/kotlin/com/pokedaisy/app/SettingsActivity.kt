@@ -471,6 +471,7 @@ class SettingsActivity : ComponentActivity() {
             if (tab && place == MenuBarPlace.RIGHT) menuBar(vertical = true, far = true)
             }
 
+            if (screen == Screen.CLOUD) cloud.Overlays(m, small)
             selector?.slider?.let { read ->
                 // Read after every change (revision), so the pop-up shows the value it just moved to.
                 val (value, slider) = revision.let { read() }

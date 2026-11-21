@@ -171,6 +171,13 @@ interface CloudApi {
     /** This account's limits and the space it uses (the defaults, or the admin's override for it). */
     fun account(): CloudAccount
 
+    /** The account may read sprite sheet [sha256] (it sent it, from this device or another: users/{uid}/art/{sha256}). */
+    fun hasArt(sha256: String): Boolean
+    /** Sends a sprite sheet for the server to check and keep ([CloudArt]); the account can read it once that's done. */
+    fun uploadArt(sha256: String, png: ByteArray)
+    /** Names the sheet [gameKey]'s sprites are in. */
+    fun setGameArt(gameKey: String, art: GameArt)
+
     fun roms(): List<CloudRom>
     /** [gz]: the ROM gzipped; the slot is written first (the storage rules want it to name the file). */
     fun putRom(slot: Int, rom: CloudRom, gz: File, progress: (Long) -> Unit = {})

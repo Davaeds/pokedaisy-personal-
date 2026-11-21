@@ -1118,7 +1118,10 @@ class LibraryActivity : ComponentActivity() {
 
     /** Every game's save brought in step with the cloud (the cloud's own thread); the tags redrawn after. */
     private fun syncCloud() {
-        if (com.pokedaisy.app.cloud.Cloud.active(this)) com.pokedaisy.app.cloud.Cloud.syncLibrary(this, listRoms()) { bump() }
+        if (com.pokedaisy.app.cloud.Cloud.active(this)) {
+            // Cloud ROMs this device lacks come down first: the library lists them once they're in.
+            com.pokedaisy.app.cloud.Cloud.syncLibrary(this, listRoms(), onNewRoms = { rescanRomsFolder(); bump() }) { bump() }
+        }
     }
 
     private fun romMenuItems(rom: File, onRename: () -> Unit, onDelete: () -> Unit): List<RomMenuItem> {

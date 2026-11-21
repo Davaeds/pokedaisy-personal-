@@ -12,10 +12,12 @@ import com.pokedaisy.app.BuildConfig
 import com.pokedaisy.app.FeatureFlags
 import com.pokedaisy.app.GameTitles
 import com.pokedaisy.app.Prefs
+import com.pokedaisy.app.RomArchive
 import com.pokedaisy.app.RomIdentity
 import com.pokedaisy.app.SaveBackups
 import com.pokedaisy.app.SaveStates
 import com.pokedaisy.app.SavesLocation
+import com.pokedaisy.app.companion.data.BlockedGames
 import com.pokedaisy.app.companion.data.RomCategory
 import com.pokedaisy.app.companion.data.StateResume
 import java.io.File
@@ -124,7 +126,7 @@ object Cloud {
     fun confirmFirstSync(context: Context, roms: List<File>, done: () -> Unit = {}) {
         worker.execute {
             engine()?.state?.confirmed = true
-            main.post { syncLibrary(context, roms, done) }
+            main.post { syncLibrary(context, roms, done = done) }
         }
     }
 
@@ -236,12 +238,14 @@ object Cloud {
         auth().answerLink(code, approve)
     }
 
+    /**
+     * SIGN OUT, at once (UI thread): the session forgotten here and now, so a sync or download already running on the
+     * worker fails its next call instead of holding the sign-out back; the engine is dropped behind it.
+     */
     fun signOut() {
-        worker.execute {
-            runCatching { auth?.signOut() }
-            api = null; engine = null; engineUid = null
-            main.post { status = Status(); tags = emptyMap(); secondFactor = null; generation++ }
-        }
+        runCatching { auth?.signOut() }.onFailure { Log.e(TAG, "sign out: ${it.javaClass.simpleName}") }
+        status = Status(); tags = emptyMap(); secondFactor = null; generation++
+        worker.execute { api = null; engine = null; engineUid = null }
     }
 
     fun deleteAccount(done: (CloudException.Reason?) -> Unit) = run(done) {
@@ -252,18 +256,24 @@ object Cloud {
 
     // ---- syncing ----
 
-    /** Library open / SYNC NOW: every game of [roms] brought in step (one query for every head). Conflicts are tagged. */
-    fun syncLibrary(context: Context, roms: List<File>, done: () -> Unit = {}) {
+    /**
+     * Library open / SYNC NOW: every game of [roms] brought in step (one query for every head). Conflicts are tagged.
+     * First, the account's cloud ROMs this device lacks come down ([fetchMissingRoms]) and sync with the rest;
+     * [onNewRoms] (UI thread) then has the library list them.
+     */
+    fun syncLibrary(context: Context, roms: List<File>, onNewRoms: () -> Unit = {}, done: () -> Unit = {}) {
         if (!allowedNow(context)) { done(); return }
         main.post { status = status.copy(busy = true) }
         worker.execute {
             var problem: CloudException.Reason? = null
             val newTags = HashMap<String, Tag>()
+            var fetched = emptyList<File>()
             try {
                 val e = engine() ?: return@execute
                 val heads = e.api.heads().associateBy { it.gameKey }
                 val prefs = Prefs(context)
-                for (rom in roms) {
+                fetched = fetchMissingRoms(context, e, roms)
+                for (rom in roms + fetched) {
                     // A big DS cart with no save here isn't read whole just to look (its key is worked out when it starts).
                     if (CloudKeys.cached(context, rom) == null && rom.length() > 64L * 1024 * 1024 &&
                         !SavesLocation.saveFor(context, prefs, rom).isFile) continue
@@ -274,6 +284,11 @@ object Cloud {
                     if (out is CloudSync.Outcome.Failed) Log.w(TAG, "sync ${g.title}: ${out.error.reason} ${out.error.message}")
                     if (out is CloudSync.Outcome.Failed && out.error.reason != CloudException.Reason.LIMIT) { problem = out.error.reason; break }
                     newTags[rom.absolutePath] = tagFor(e, g, out)
+                    // The game's sprites for the website, once per ROM (never fails the sync).
+                    if (out !is CloudSync.Outcome.Failed) {
+                        runCatching { CloudArt.send(e.api, e.state, g, rom) }
+                            .onFailure { Log.w(TAG, "sprites ${g.title}: ${it.javaClass.simpleName} ${it.message}") }
+                    }
                 }
             } catch (x: CloudException) {
                 problem = x.reason
@@ -282,16 +297,46 @@ object Cloud {
                 problem = CloudException.Reason.REFUSED
             } finally {
                 val p = problem
+                val added = fetched.isNotEmpty()
+                if (auth?.session == null && preview == null) newTags.clear()   // signed out meanwhile: no tags come back
                 main.post {
                     tags = tags + newTags
                     status = status.copy(busy = false, problem = p, lastSyncAt = if (p == null) System.currentTimeMillis() else status.lastSyncAt,
                         waitingUploads = tags.values.count { it == Tag.WAITING })
                     generation++
                     handleProblem(p)
+                    if (added) onNewRoms()
                     done()
                 }
             }
         }
+    }
+
+    /**
+     * The account's cloud ROMs this device doesn't have, brought down (where CLOUD ROMS' DOWNLOAD puts them), each once:
+     * one the player deletes here afterwards isn't fetched again ([SyncState.romFetched]). Only on a connection MOBILE
+     * DATA allows ROMs on; a ROM that fails waits for the next sync. Returns the new files.
+     */
+    private fun fetchMissingRoms(context: Context, e: CloudSync, library: List<File>): List<File> {
+        if (Prefs(context).cloudMobileData != 1 && CloudNet.kind(context) == CloudNet.Kind.METERED) return emptyList()
+        val cloudRoms = runCatching { e.api.roms() }.getOrElse { return emptyList() }
+        val out = ArrayList<File>()
+        for (r in cloudRoms) {
+            if (e.state.romFetched(r.sha1) || BlockedGames.listedSha1(r.sha1) != null) continue
+            // Already here (any file name, plain or zipped): only same-size ROMs are hashed.
+            val have = library.any { f ->
+                runCatching { RomArchive.romSize(f) }.getOrDefault(-1L) == r.size && CloudKeys.of(context, f) == r.sha1
+            }
+            if (!have) {
+                val f = runCatching { CloudRoms.download(context, e.api, r, library + out) {} }
+                    .onFailure { Log.w(TAG, "cloud ROM ${r.title}: ${it.javaClass.simpleName} ${(it as? CloudException)?.message ?: ""}") }
+                    .getOrNull() ?: continue
+                Log.i(TAG, "cloud ROM ${r.title} downloaded")
+                out += f
+            }
+            e.state.markRomFetched(r.sha1)
+        }
+        return out
     }
 
     /**
@@ -536,7 +581,9 @@ object Cloud {
     private fun refreshStatus() {
         val s = auth?.session
         val name = if (::app.isInitialized) deviceName(app) else ""
-        main.post { status = status.copy(signedIn = s != null || preview != null, email = s?.email ?: preview?.let { "you@example.com" }, deviceName = name) }
+        val apply = { status = status.copy(signedIn = s != null || preview != null, email = s?.email ?: preview?.let { "you@example.com" }, deviceName = name) }
+        // At app start (init, on the main thread) at once: the library's first resume asks [active] before a post would land.
+        if (Looper.myLooper() == Looper.getMainLooper()) apply() else main.post { apply() }
     }
 
     private fun handleProblem(p: CloudException.Reason?) {

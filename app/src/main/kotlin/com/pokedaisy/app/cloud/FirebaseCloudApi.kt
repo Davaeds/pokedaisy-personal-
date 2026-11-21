@@ -180,6 +180,21 @@ class FirebaseCloudApi(
         )
     }
 
+    // ---- sprites ----
+
+    override fun hasArt(sha256: String): Boolean = get("$userUrl/art/$sha256") != null
+
+    override fun uploadArt(sha256: String, png: ByteArray) {
+        require(sha256.matches(Regex("[0-9a-f]{64}")) && png.size <= CloudLimits.MAX_ART)
+        putBlob("users/$uid/art-incoming/$sha256", png, "image/png", null)
+    }
+
+    override fun setGameArt(gameKey: String, art: GameArt) {
+        val fields = mapOf("sheet" to art.sheet, "cols" to art.cols, "cell" to art.cell, "count" to art.count, "egg" to art.egg)
+        val r = commit(JSONArray().put(FirestoreJson.write("$userDoc/gameArt/$gameKey", fields, mask = false, serverTime = listOf("updatedAt"))))
+        if (!r.ok) throw refusal(r)
+    }
+
     // ---- ROMs ----
 
     override fun roms(): List<CloudRom> = list("$userUrl/roms").mapNotNull { d ->

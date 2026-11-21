@@ -193,7 +193,6 @@ internal class CloudSettingsPages(
                 else -> AccountPage(m, small)
             }
         }
-        Overlays(m, small)
     }
 
     // ---- signed out ----
@@ -539,8 +538,12 @@ internal class CloudSettingsPages(
 
     // ---- pick-lists and confirms ----
 
+    /**
+     * The page's pick-lists and confirms (SIGN OUT?, REMOVE THIS DEVICE?, ...). Drawn by SettingsActivity over the whole
+     * window, beside its own pop-ups: inside [Content]'s column the row list took all the height and they had no room.
+     */
     @Composable
-    private fun Overlays(m: GbaTextMetrics, small: GbaTextMetrics) {
+    fun Overlays(m: GbaTextMetrics, small: GbaTextMetrics) {
         when (val p = picker) {
             Picker.Keep -> OptionSelector(tk("BACKUPS PER GAME"), CloudLimits.KEEP_CHOICES, keep, { it.toString() }, m, onPick = { n ->
                 picker = null

@@ -34,17 +34,43 @@ const STAT_LABELS = ['HP', 'Attack', 'Defense', 'Speed', 'Sp. Atk', 'Sp. Def'];
 /** The summary screen's order (HP, Atk, Def, Sp. Atk, Sp. Def, Speed) as indexes into the game's. */
 const STAT_ORDER = [0, 1, 2, 4, 5, 3];
 
-/** A Pokémon's tile: its types' colours and its Dex number, a star when shiny. */
+/**
+ * The game's sprite sheet (the app's CloudArt: its party icons, from the player's own ROM), or null: then a Pokémon is a
+ * tile in its types' colours with its Dex number. Cell n is species n (Gen 3's internal ids, the DS games' National Dex
+ * numbers, as each save keeps them); the egg's is [egg].
+ */
+let sheet = null;
+export function setSprites(s) { sheet = s; }
+
+/** The sheet's cell for [species] (or the egg) as a sprite element, or null without one. */
+function sprite(species, egg = false) {
+  if (!sheet) return null;
+  const i = egg ? sheet.egg : species;
+  if (!(i > 0 && i < sheet.count)) return null;
+  const rows = Math.ceil(sheet.count / sheet.cols);
+  const x = (i % sheet.cols) / (sheet.cols - 1) * 100;
+  const y = rows > 1 ? Math.floor(i / sheet.cols) / (rows - 1) * 100 : 0;
+  return el('i', {
+    class: 'spr',
+    style: `background-image:url("${sheet.url}");background-size:${sheet.cols * 100}% ${rows * 100}%;background-position:${x}% ${y}%`,
+  });
+}
+
+/** A Pokémon's tile: its sprite over its types' colours (or its Dex number without a sheet), a star when shiny. */
 export function avatar(mon, size = 'md') {
   if (!mon) return el('span', { class: `avatar ${size} empty` });
   if (mon.badEgg) return el('span', { class: `avatar ${size} bad`, text: '?' });
-  if (mon.isEgg) return el('span', { class: `avatar ${size} egg`, text: 'Egg' });
+  if (mon.isEgg) {
+    const s = sprite(0, true);
+    return s ? el('span', { class: `avatar ${size} egg has-sprite`, title: 'Egg' }, s) : el('span', { class: `avatar ${size} egg`, text: 'Egg' });
+  }
   const [a, b] = mon.types;
+  const s = sprite(mon.species);
   return el('span', {
-    class: `avatar ${size}`,
+    class: `avatar ${size}${s ? ' has-sprite' : ''}`,
     style: `--a:${typeColor(a)};--b:${typeColor(b)}`,
     title: mon.name,
-  }, el('b', { text: mon.dex ? `#${pad(mon.dex, 3)}` : '' }), mon.shiny ? el('i', { class: 'shiny', text: '★', title: 'Shiny' }) : null);
+  }, s ?? el('b', { text: mon.dex ? `#${pad(mon.dex, 3)}` : '' }), mon.shiny ? el('i', { class: 'shiny', text: '★', title: 'Shiny' }) : null);
 }
 
 export const genderMark = (g) => (g === 'male' ? el('span', { class: 'g male', text: '♂' }) : g === 'female' ? el('span', { class: 'g female', text: '♀' }) : null);
@@ -132,7 +158,7 @@ function moveLine(m) {
 export function boxGrid(box, onOpen) {
   return el('div', { class: 'box-grid' }, box.mons.map((mon) => (mon
     ? el('button', { class: 'box-cell', title: mon.isEgg ? 'Egg' : `${mon.name}, Lv. ${mon.level}`, onclick: () => onOpen(mon) },
-      avatar(mon, 'sm'),
+      avatar(mon, 'lg'),
       el('span', { class: 'cell-name', text: mon.badEgg ? 'Bad Egg' : mon.isEgg ? 'Egg' : nickname(mon) ?? mon.name }),
       mon.isEgg || mon.badEgg ? null : el('span', { class: 'cell-lv', text: `Lv. ${mon.level}` }))
     : el('span', { class: 'box-cell empty' }))));
@@ -169,6 +195,7 @@ export function dexGrid(entries, regional) {
     const n = regional ? e.regional : e.national;
     const state = e.caught ? 'caught' : e.seen ? 'seen' : 'unseen';
     return el('div', { class: `dex-cell ${state}`, style: e.seen ? `--a:${typeColor(e.types[0])};--b:${typeColor(e.types[1])}` : null },
+      e.seen ? sprite(e.species) : null,
       el('span', { class: 'dex-no', text: pad(n, 3) }),
       el('span', { class: 'dex-name', text: e.seen ? e.name : '???' }),
       el('span', { class: 'dex-state', text: e.caught ? 'Caught' : e.seen ? 'Seen' : '' }),

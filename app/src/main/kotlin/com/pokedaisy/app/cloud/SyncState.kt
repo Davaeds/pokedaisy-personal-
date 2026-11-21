@@ -23,6 +23,8 @@ class SyncState(private val file: File) {
          * saves: both would fight over one cloud save). The other copies play on, unsynced, until SYNC THIS COPY.
          */
         val path: String? = null,
+        /** The sprite sheet this device sent for the game ([CloudArt]): "<version>:<sha256>", or "<version>:none". */
+        val art: String? = null,
     )
 
     private val games = HashMap<String, Game>()
@@ -35,6 +37,20 @@ class SyncState(private val file: File) {
         @Synchronized get() = confirmedAt
         @Synchronized set(v) { confirmedAt = v; save() }
     private var confirmedAt = false
+
+    /**
+     * Cloud ROMs (by SHA-1) this device already has or brought down once: never fetched again by itself, so a ROM the
+     * player deleted here stays deleted (CLOUD ROMS still offers it).
+     */
+    private val fetched = HashSet<String>()
+
+    @Synchronized
+    fun romFetched(sha1: String) = sha1 in fetched
+
+    @Synchronized
+    fun markRomFetched(sha1: String) {
+        if (fetched.add(sha1)) save()
+    }
 
     init { load() }
 
@@ -54,6 +70,7 @@ class SyncState(private val file: File) {
     private fun load() {
         val j = runCatching { JSONObject(file.readText()) }.getOrNull() ?: return
         confirmedAt = j.optBoolean("confirmed")
+        j.optJSONArray("romsFetched")?.let { a -> for (i in 0 until a.length()) fetched += a.getString(i) }
         val g = j.optJSONObject("games") ?: return
         for (k in g.keys()) {
             val o = g.getJSONObject(k)
@@ -64,6 +81,7 @@ class SyncState(private val file: File) {
                 off = o.optBoolean("off"),
                 problem = o.optString("problem").takeIf { it.isNotEmpty() },
                 path = o.optString("path").takeIf { it.isNotEmpty() },
+                art = o.optString("art").takeIf { it.isNotEmpty() },
             )
         }
     }
@@ -78,11 +96,12 @@ class SyncState(private val file: File) {
                 if (v.off) put("off", true)
                 v.problem?.let { put("problem", it) }
                 v.path?.let { put("path", it) }
+                v.art?.let { put("art", it) }
             })
         }
         file.parentFile?.mkdirs()
         val tmp = File(file.path + ".tmp")
-        tmp.writeText(JSONObject().put("games", g).put("confirmed", confirmedAt).toString())
+        tmp.writeText(JSONObject().put("games", g).put("confirmed", confirmedAt).put("romsFetched", org.json.JSONArray(fetched.sorted())).toString())
         if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
     }
 }

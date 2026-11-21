@@ -9,6 +9,7 @@ import {
   ALPHABET, makeCode, normalizeCode, displayCode, makeSecret, newRequest, pollState, canAnswer, cleanDevice, bucket, sha256,
 } from '../functions/link.js';
 import { toPrune, emailKey, listed, adminRefusal, freshSignIn } from '../functions/prune.js';
+import { incomingOf, sheetRefusal, sha256Of, ART_MAX_BYTES } from '../functions/art.js';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -125,7 +126,10 @@ test('the rules and the app use the same limits', () => {
   }
   assert.match(fs, /match \/\{document=\*\*\} \{\s*allow read, write: if false;/);
   assert.match(st, /match \/\{path=\*\*\} \{\s*allow read, write: if false;/);
-  assert.ok(!/match \/(cloudAccess|cloudMembers|cloudConfig|audit|linkRequests|rateLimits)\//.test(fs), 'server-only collections stay denied');
+  assert.ok(!/match \/(cloudAccess|cloudMembers|cloudConfig|audit|linkRequests|rateLimits|artSheets)\//.test(fs), 'server-only collections stay denied');
+  // Sprite sheets (functions/art.js): the upload's size, and the shared copy behind the account's own access record.
+  assert.ok(st.includes(`request.resource.size <= ${ART_MAX_BYTES}`));
+  assert.ok(st.includes('documents/users/$(request.auth.uid)/art/$(h)'));
 
   const kt = new URL('../../app/src/main/kotlin/com/pokedaisy/app/cloud/CloudLimits.kt', import.meta.url);
   if (existsSync(kt)) {
@@ -137,6 +141,7 @@ test('the rules and the app use the same limits', () => {
     assert.equal(val('KEEP_DEFAULT'), L.KEEP_DEFAULT);
     assert.equal(val('MAX_KEEP'), L.MAX_KEEP);
     assert.equal(val('MAX_ROM_SLOTS'), L.MAX_ROM_SLOTS);
+    assert.equal(val('MAX_ART'), ART_MAX_BYTES);
     // The app's defaults until the server answers: the default plan's.
     assert.equal(val('DEFAULT_MAX_BYTES'), L.DEFAULT_LIMITS.maxBytes);
     assert.equal(val('DEFAULT_MAX_SAVES'), L.DEFAULT_LIMITS.maxSaves);
@@ -176,4 +181,29 @@ test('past the plan\'s total saves, the oldest older versions go: never a curren
   assert.deepEqual(toEvict(all, 8, 6), ['a2', 'b3'], 'ordinary older versions before a lost conflict');
   assert.deepEqual(toEvict(all, 9, 6), ['a2', 'b3', 'b2']);
   assert.deepEqual(toEvict(all, 20, 6), ['a2', 'b3', 'b2'], 'heads and pinned stay, even over the limit');
+});
+
+test('a sprite sheet is kept only if its name is its SHA-256 and it is a sheet-shaped PNG', () => {
+  /** A PNG header (no image data: only the header is checked) of [w] x [h], 8-bit [colour type]. */
+  const png = (w, h, type = 6) => {
+    const b = new Uint8Array(64);
+    b.set([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+    new DataView(b.buffer).setUint32(16, w);
+    new DataView(b.buffer).setUint32(20, h);
+    b[24] = 8; b[25] = type;
+    return b;
+  };
+  const ok = png(1024, 416);
+  assert.equal(sheetRefusal(ok, sha256Of(ok)), null);
+  assert.equal(sheetRefusal(ok, 'a'.repeat(64)), 'name is not its sha256');
+  for (const bad of [png(1024, 400), png(1000, 416), png(1024, 2048), png(1024, 416, 2)]) {
+    assert.ok(sheetRefusal(bad, sha256Of(bad)), 'not a sheet');
+  }
+  const text = new TextEncoder().encode('hello');
+  assert.equal(sheetRefusal(text, sha256Of(text)), 'not a png');
+  const big = new Uint8Array(ART_MAX_BYTES + 1);
+  assert.equal(sheetRefusal(big, sha256Of(big)), 'too big');
+  assert.deepEqual(incomingOf(`users/abc/art-incoming/${'f'.repeat(64)}`), { uid: 'abc', sha256: 'f'.repeat(64) });
+  assert.equal(incomingOf(`users/abc/saves/${'f'.repeat(40)}/v1`), null);
+  assert.equal(incomingOf(`art/${'f'.repeat(64)}`), null);
 });
