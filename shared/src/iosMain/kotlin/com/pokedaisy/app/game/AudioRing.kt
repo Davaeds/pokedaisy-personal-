@@ -32,6 +32,8 @@ class AudioRing(val capacityFrames: Int) {
     /** Stereo frames waiting to be heard. */
     val available: Int get() = written.value - readCount.value
 
+    internal val isFreed: Boolean get() = freed.value
+
     /** Adds [count] samples (count / 2 stereo frames) of [src]; returns the frames kept. */
     fun write(src: ShortArray, count: Int): Int {
         val w = written.value

@@ -665,8 +665,15 @@ object PokeDaisyHost {
             }
         }
         prefetchArt(romPath)
+        val emuDispatcher = object : kotlinx.coroutines.CoroutineDispatcher() {
+            override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: kotlinx.coroutines.Runnable) {
+                g.postToEmu { block.run() }
+            }
+        }
         p.startSampling(
-            gameBoy = !romPath.lowercase().endsWith(".gba"), game = kotlinx.coroutines.Dispatchers.Main,
+            gameBoy = !romPath.lowercase().endsWith(".gba"),
+            game = emuDispatcher,
+            deliver = kotlinx.coroutines.Dispatchers.Main,
             current = { game === g && g.isRunning }, after = {
                 currentOptions.settingsChanged(currentSettings)
                 p.flight?.sync()

@@ -78,4 +78,78 @@ class GameSamplerTest {
         assertNull(work()); assertEquals(0, reads); assertEquals(0L, telemetry.samplesTaken)
         assertFalse(telemetry.snapshot.value.connected)
     }
+
+    @Test fun separateCaptureAndDeliverDispatchersKeepRamCaptureOnEmuAndUiDeliveryOnMain() {
+        // Asynchronous path (GBA/NDS): capture on emu, decode on worker, deliver on main, follow-up back on emu.
+        run {
+            val emu = Queue(); val worker = Queue(); val main = Queue()
+            var stage = "idle"
+            var captures = 0; var decodes = 0
+            val delivered = mutableListOf<String>()
+            val sampler = GameSampler(
+                prepare = {
+                    assertEquals("emu", stage)
+                    val id = ++captures
+                    { assertEquals("worker", stage); decodes++; SnapshotView(connected = true, error = "gba-$id") }
+                },
+                current = { true },
+                game = emu,
+                after = { assertEquals("main", stage); delivered += it.error.orEmpty() },
+                asynchronous = true,
+                worker = worker,
+                deliver = main,
+            )
+            try {
+                // Burst of requests coalesces to one emu capture until decode finishes.
+                repeat(5) { sampler.requestOnGame() }
+                stage = "emu"; emu.next()
+                assertEquals(1, captures); assertEquals(0, decodes)
+                // Second request while decoding sets follow-up flag on emu.
+                sampler.requestOnGame()
+                stage = "emu"; emu.next()
+                assertEquals(1, captures)
+                // Decode on worker, then deliver on main.
+                stage = "worker"; worker.next()
+                assertEquals(1, decodes); assertTrue(delivered.isEmpty())
+                stage = "main"; main.next()
+                assertEquals(listOf("gba-1"), delivered)
+                // Follow-up capture was dispatched back onto emu (NOT executed on main).
+                assertEquals(1, captures)
+                stage = "emu"; emu.next()
+                assertEquals(2, captures)
+                stage = "worker"; worker.next()
+                stage = "main"; main.next()
+                assertEquals(listOf("gba-1", "gba-2"), delivered)
+            } finally { sampler.close(); emu.drain(); worker.drain(); main.drain() }
+        }
+
+        // Synchronous path (Game Boy): capture + decode on emu, deliver on main.
+        run {
+            val emu = Queue(); val worker = Queue(); val main = Queue()
+            var stage = "idle"
+            var captures = 0
+            val delivered = mutableListOf<String>()
+            val sampler = GameSampler(
+                prepare = {
+                    assertEquals("emu", stage)
+                    val id = ++captures
+                    { assertEquals("emu", stage); SnapshotView(connected = true, error = "gb-$id") }
+                },
+                current = { true },
+                game = emu,
+                after = { assertEquals("main", stage); delivered += it.error.orEmpty() },
+                asynchronous = false,
+                worker = worker,
+                deliver = main,
+            )
+            try {
+                sampler.requestOnGame()
+                assertEquals(0, captures); assertTrue(delivered.isEmpty())
+                stage = "emu"; emu.next()
+                assertEquals(1, captures); assertTrue(delivered.isEmpty())
+                stage = "main"; main.next()
+                assertEquals(listOf("gb-1"), delivered)
+            } finally { sampler.close(); emu.drain(); worker.drain(); main.drain() }
+        }
+    }
 }

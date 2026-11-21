@@ -8,8 +8,14 @@ import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.cinterop.toKString
+import platform.CoreGraphics.CGSizeMake
+import platform.Foundation.NSDate
+import platform.Foundation.NSRunLoop
 import platform.Foundation.NSThread
+import platform.Foundation.dateWithTimeIntervalSinceNow
+import platform.Foundation.runUntilDate
 import platform.MetalKit.MTKView
+import platform.QuartzCore.CACurrentMediaTime
 import platform.posix.getenv
 import platform.posix.unlink
 import kotlin.test.*
@@ -195,6 +201,189 @@ class GameViewControllerTest {
             controller.close()
             session.close()
             unlink(path)
+            unlink(save)
+        }
+    }
+
+    @Test fun postStartSetupFailureStopsNativeCoreWithoutLeaking() {
+        val dir = assertNotNull(getenv("PK_DIAGNOSTIC_DIR")?.toKString()).trimEnd('/')
+        val save = "$dir/view-controller-start-fail.sav"
+        unlink(save)
+        val failed = atomic(false)
+        val controller = GameViewController("$dir/diagnostic.gb", save) { failed.value = true }
+        controller.onCoreStarted = { error("simulated post-start setup failure") }
+        try {
+            controller.loadViewIfNeeded()
+            assertFalse(controller.awaitStarted())
+            assertFalse(controller.isRunning)
+            // Native core must have been stopped on the emu thread instead of leaking open.
+            assertNull(PkApiCore.readBytes(0xC000, 1))
+            val deadline = CACurrentMediaTime() + 2.0
+            while (!failed.value && CACurrentMediaTime() < deadline) {
+                NSRunLoop.mainRunLoop.runUntilDate(NSDate.dateWithTimeIntervalSinceNow(0.01))
+            }
+            assertTrue(failed.value, "onFailed did not run on main after post-start setup failure")
+        } finally {
+            controller.close()
+            assertTrue(controller.audioRingFreed)
+            unlink(save)
+        }
+    }
+
+    @Test fun drawableResizeAndResetApplyOnEmulatorThreadNotMain() {
+        val dir = assertNotNull(getenv("PK_DIAGNOSTIC_DIR")?.toKString()).trimEnd('/')
+        val save = "$dir/view-controller-resize.sav"
+        unlink(save)
+        val controller = GameViewController("$dir/diagnostic.gb", save) { error("Diagnostic ROM failed to open") }
+        try {
+            controller.loadViewIfNeeded()
+            assertTrue(controller.awaitStarted())
+            val view = controller.view as MTKView
+            val delegate = assertNotNull(view.delegate)
+
+            // Hold the emu thread inside a tick so we can verify main-thread presentation publishes
+            // the new drawable size without mutating camera.viewW/viewH concurrently.
+            val blockTick = atomic(true)
+            val inTick = atomic(false)
+            controller.speed = 0.0
+            controller.beforeFrame = {
+                if (blockTick.value) {
+                    inTick.value = true
+                    val limit = CACurrentMediaTime() + 2.0
+                    while (blockTick.value && CACurrentMediaTime() < limit) {
+                        NSThread.sleepForTimeInterval(0.002)
+                    }
+                }
+            }
+            delegate.drawInMTKView(view)
+            val waitUntil = CACurrentMediaTime() + 2.0
+            while (!inTick.value && CACurrentMediaTime() < waitUntil) {
+                NSThread.sleepForTimeInterval(0.001)
+            }
+            assertTrue(inTick.value)
+
+            val prevW = controller.camera.viewW
+            val prevH = controller.camera.viewH
+            view.drawableSize = CGSizeMake(960.0, 640.0)
+            delegate.drawInMTKView(view)
+            // Main thread must NOT have written camera.viewW / viewH while the emu thread is mid-tick.
+            assertEquals(prevW, controller.camera.viewW)
+            assertEquals(prevH, controller.camera.viewH)
+
+            blockTick.value = false
+            assertTrue(controller.awaitVsync())
+            // Next vsync applies the published drawable size on the emulator thread.
+            delegate.drawInMTKView(view)
+            assertTrue(controller.awaitVsync())
+            assertEquals(960, controller.camera.viewW)
+            assertEquals(640, controller.camera.viewH)
+        } finally {
+            controller.close()
+            unlink(save)
+        }
+    }
+
+    @Test fun audioRingIsNotFreedUntilEmulatorThreadExitsAfterCloseTimeout() {
+        val dir = assertNotNull(getenv("PK_DIAGNOSTIC_DIR")?.toKString()).trimEnd('/')
+        val save = "$dir/view-controller-audio-close.sav"
+        unlink(save)
+        val controller = GameViewController("$dir/diagnostic.gb", save) { error("Diagnostic ROM failed to open") }
+        val inAfterFrame = atomic(false)
+        val releaseAfterFrame = atomic(false)
+        controller.speed = 1.0
+        controller.afterFrame = {
+            inAfterFrame.value = true
+            val limit = CACurrentMediaTime() + 2.0
+            while (!releaseAfterFrame.value && CACurrentMediaTime() < limit) {
+                NSThread.sleepForTimeInterval(0.002)
+            }
+        }
+        try {
+            controller.loadViewIfNeeded()
+            assertTrue(controller.awaitStarted())
+            val view = controller.view as MTKView
+            val delegate = assertNotNull(view.delegate)
+            delegate.drawInMTKView(view)
+
+            val waitUntil = CACurrentMediaTime() + 2.0
+            while (!inAfterFrame.value && CACurrentMediaTime() < waitUntil) {
+                NSThread.sleepForTimeInterval(0.001)
+            }
+            assertTrue(inAfterFrame.value)
+
+            // Force pause() and stopAndJoin() to time out while afterFrame is still running
+            // (right before audio.push() runs on the emulator thread).
+            controller.parkTimeoutMs = 25L
+            controller.stopJoinTimeoutMs = 25L
+            controller.close()
+            assertFalse(controller.audioRingFreed, "AudioRing must not be freed while emu thread can still call audio.push()")
+
+            releaseAfterFrame.value = true
+            assertTrue(controller.awaitStopped(2_000L))
+            assertTrue(controller.audioRingFreed, "AudioRing should be freed once emu thread finishes stopping")
+        } finally {
+            releaseAfterFrame.value = true
+            controller.awaitStopped(2_000L)
+            controller.close()
+            unlink(save)
+        }
+    }
+
+    @Test fun withStateBalancesParkHoldOnBeforeStateChangeFailureAndParkTimeout() {
+        val dir = assertNotNull(getenv("PK_DIAGNOSTIC_DIR")?.toKString()).trimEnd('/')
+        val save = "$dir/view-controller-withstate-balance.sav"
+        unlink(save)
+        val controller = GameViewController("$dir/diagnostic.gb", save) { error("Diagnostic ROM failed to open") }
+        val blockFrame = atomic(false)
+        val inFrame = atomic(false)
+        val frames = atomic(0)
+        controller.speed = 0.0
+        controller.afterFrame = {
+            frames.incrementAndGet()
+            if (blockFrame.value) {
+                inFrame.value = true
+                val limit = CACurrentMediaTime() + 2.0
+                while (blockFrame.value && CACurrentMediaTime() < limit) {
+                    NSThread.sleepForTimeInterval(0.002)
+                }
+            }
+        }
+        try {
+            controller.loadViewIfNeeded()
+            assertTrue(controller.awaitStarted())
+            val view = controller.view as MTKView
+            val delegate = assertNotNull(view.delegate)
+
+            // 1. Exception in beforeStateChange must not stick stateChanging or leak a park hold.
+            controller.beforeStateChange = { error("beforeStateChange failure") }
+            assertFailsWith<IllegalStateException> { controller.withState { true } }
+            controller.beforeStateChange = {}
+            assertTrue(controller.playingForward)
+            delegate.drawInMTKView(view)
+            assertTrue(controller.awaitVsync())
+            assertTrue(frames.value > 0)
+
+            // 2. Park timeout inside withState must roll back its park hold so frames keep advancing.
+            blockFrame.value = true
+            delegate.drawInMTKView(view)
+            val waitUntil = CACurrentMediaTime() + 2.0
+            while (!inFrame.value && CACurrentMediaTime() < waitUntil) {
+                NSThread.sleepForTimeInterval(0.001)
+            }
+            assertTrue(inFrame.value)
+            controller.parkTimeoutMs = 25L
+            assertFalse(controller.withState { true })
+            blockFrame.value = false
+            assertTrue(controller.awaitVsync())
+            val framesAfterTimeout = frames.value
+
+            controller.parkTimeoutMs = IosEmulatorLoop.DEFAULT_WAIT_MS
+            delegate.drawInMTKView(view)
+            assertTrue(controller.awaitVsync())
+            assertTrue(frames.value > framesAfterTimeout)
+        } finally {
+            blockFrame.value = false
+            controller.close()
             unlink(save)
         }
     }

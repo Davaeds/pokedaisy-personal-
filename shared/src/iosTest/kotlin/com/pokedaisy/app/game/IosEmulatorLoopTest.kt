@@ -136,6 +136,119 @@ class IosEmulatorLoopTest {
         assertNull(loop.runSync { true })
     }
 
+    @Test fun parkTimeoutRollsBackHoldSoLoopKeepsRunning() {
+        val tickEntered = atomic(false)
+        val allowFinish = atomic(false)
+        val tickCount = atomic(0)
+        val loop = IosEmulatorLoop(
+            name = "test-emu-park-timeout",
+            acquireCoreLock = false,
+            onStart = { true },
+            onTick = { _, _ ->
+                if (tickCount.incrementAndGet() == 1) {
+                    tickEntered.value = true
+                    val limit = CACurrentMediaTime() + 2.0
+                    while (!allowFinish.value && CACurrentMediaTime() < limit) {
+                        NSThread.sleepForTimeInterval(0.002)
+                    }
+                }
+            },
+        )
+        try {
+            assertTrue(loop.start())
+            assertTrue(loop.awaitStarted())
+            val seq1 = loop.signalVsync(CACurrentMediaTime())
+            val waitUntil = CACurrentMediaTime() + 2.0
+            while (!tickEntered.value && CACurrentMediaTime() < waitUntil) {
+                NSThread.sleepForTimeInterval(0.001)
+            }
+            assertTrue(tickEntered.value)
+
+            // Park times out while the first tick ignores shouldYield; hold must be rolled back.
+            assertFalse(loop.park(timeoutMs = 30L))
+            allowFinish.value = true
+            assertTrue(loop.awaitVsync(seq1))
+
+            // Because the timed-out park rolled back parkCount, subsequent vsyncs still advance.
+            val seq2 = loop.signalVsync(CACurrentMediaTime())
+            assertTrue(loop.awaitVsync(seq2))
+            assertEquals(2, tickCount.value)
+        } finally {
+            allowFinish.value = true
+            assertTrue(loop.stopAndJoin())
+        }
+    }
+
+    @Test fun runSyncCancelsTimedOutQueuedTransactionWithoutRunningIt() {
+        val tickEntered = atomic(false)
+        val allowFinish = atomic(false)
+        val timedOutTxRan = atomic(false)
+        val loop = IosEmulatorLoop(
+            name = "test-emu-tx-queued-timeout",
+            acquireCoreLock = false,
+            onStart = { true },
+            onTick = { _, _ ->
+                tickEntered.value = true
+                val limit = CACurrentMediaTime() + 2.0
+                while (!allowFinish.value && CACurrentMediaTime() < limit) {
+                    NSThread.sleepForTimeInterval(0.002)
+                }
+            },
+        )
+        try {
+            assertTrue(loop.start())
+            assertTrue(loop.awaitStarted())
+            val seq1 = loop.signalVsync(CACurrentMediaTime())
+            val waitUntil = CACurrentMediaTime() + 2.0
+            while (!tickEntered.value && CACurrentMediaTime() < waitUntil) {
+                NSThread.sleepForTimeInterval(0.001)
+            }
+            assertTrue(tickEntered.value)
+
+            // Queued transaction times out before the emu thread can pop it: cancelled and never runs.
+            assertNull(loop.runSync(timeoutMs = 30L) {
+                timedOutTxRan.value = true
+                "late"
+            })
+            allowFinish.value = true
+            assertTrue(loop.awaitVsync(seq1))
+            assertEquals("after", loop.runSync { "after" })
+            assertFalse(timedOutTxRan.value)
+        } finally {
+            allowFinish.value = true
+            assertTrue(loop.stopAndJoin())
+        }
+    }
+
+    @Test fun runSyncWaitsForStartedTransactionEvenAfterTimeout() {
+        val txStarted = atomic(false)
+        val txFinished = atomic(false)
+        val loop = IosEmulatorLoop(
+            name = "test-emu-tx-started-wait",
+            acquireCoreLock = false,
+            onStart = { true },
+            onTick = { _, _ -> },
+        )
+        try {
+            assertTrue(loop.start())
+            assertTrue(loop.awaitStarted())
+
+            // Once the emu thread begins executing the transaction, runSync must wait for completion
+            // rather than returning null while the block is still mutating state.
+            val result = loop.runSync(timeoutMs = 25L) {
+                txStarted.value = true
+                NSThread.sleepForTimeInterval(0.12)
+                txFinished.value = true
+                "completed"
+            }
+            assertTrue(txStarted.value)
+            assertTrue(txFinished.value)
+            assertEquals("completed", result)
+        } finally {
+            assertTrue(loop.stopAndJoin())
+        }
+    }
+
     @Test fun frameBufferStagesIndependentCpuCopiesAndLatestLogicalTexelMetadataWithoutMetal() {
         val staging = IosFrameBuffer()
         assertFalse(staging.hasPendingFrame)

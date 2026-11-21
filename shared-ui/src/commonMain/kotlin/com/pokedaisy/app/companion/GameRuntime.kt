@@ -30,7 +30,7 @@ class GameRuntime(
 ) {
     private val closed = atomic(false)
     private val tint = DayNight.Transition()
-    private var desiredTint = DayNight.NONE
+    @Volatile private var desiredTint = DayNight.NONE
     val dayNightSupported get() = !closed.value && DayNight.supported(gba,
         blocked || telemetry.snapshot.value.blocked != null, activeGame)
 
@@ -43,7 +43,7 @@ class GameRuntime(
         tint.step(if (dayNightSupported) desiredTint else DayNight.NONE,
             onField && !map && !FfMenuWatch.battling && battle.gameState == BATTLE_INPUT_NONE, applyTint)
     }
-    private var sampler: GameSampler? = null
+    @Volatile private var sampler: GameSampler? = null
     private val shinyOwner = atomic<GameShinyOdds?>(null)
     val shiny get() = shinyOwner.value
     private val flightOwner = atomic<GameFlight?>(null)
@@ -206,12 +206,13 @@ class GameRuntime(
             if (closed.value) it.close() else it.refresh()
         }
 
-    /** Configure once per loaded game. Capture/delivery use [game]; decode remains on the sampler worker. */
+    /** Configure once per loaded game. Capture uses [game], decode runs on the sampler worker, delivery uses [deliver]. */
     fun startSampling(gameBoy: Boolean, nds: Boolean = false, game: CoroutineDispatcher,
                       current: () -> Boolean, after: (SnapshotView) -> Unit = {}, periodMillis: Long? = null,
                       onShinyFound: (GameShinyAlert.Alert) -> Unit = {},
                       onHuntShiny: (ShinyHunts.Found) -> Unit = {},
-                      onNuzlockeNotices: (List<String>) -> Unit = {}) {
+                      onNuzlockeNotices: (List<String>) -> Unit = {},
+                      deliver: CoroutineDispatcher = game) {
         if (closed.value) return
         check(sampler == null) { "Sampling is already configured for this game" }
         require(periodMillis == null || periodMillis > 0)
@@ -232,7 +233,7 @@ class GameRuntime(
                 after(snapshot)
                 val notices = observeNuzlocke(snapshot)
                 if (notices.isNotEmpty()) onNuzlockeNotices(notices)
-            }).also { if (periodMillis != null) it.startPeriodic(periodMillis) }
+            }, deliver = deliver).also { if (periodMillis != null) it.startPeriodic(periodMillis) }
         battle.changed = ::sample
     }
 

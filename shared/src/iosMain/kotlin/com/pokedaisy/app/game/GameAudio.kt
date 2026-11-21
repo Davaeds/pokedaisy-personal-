@@ -25,6 +25,7 @@ class GameAudio {
     val ring = AudioRing(4096)
     private val scratch = ShortArray(8192)
     private val lock = SynchronizedObject()
+    private var released = false
     private var engine: AVAudioEngine? = null
     private var node: AVAudioSourceNode? = null
     private var liveMixer: AVAudioMixerNode? = null
@@ -66,7 +67,7 @@ class GameAudio {
 
     fun start() {
         synchronized(lock) {
-            if (engine != null) return
+            if (released || engine != null) return
             val session = AVAudioSession.sharedInstance()
             session.setCategory(AVAudioSessionCategoryAmbient, error = null)
             session.setPreferredSampleRate(PkApiCore.SAMPLE_RATE.toDouble(), error = null)
@@ -119,24 +120,32 @@ class GameAudio {
 
     fun stop() {
         synchronized(lock) {
-            val engine = engine ?: return
-            music?.close()
-            music = null
-            engine.stop()
-            node?.let { engine.detachNode(it) }
-            liveMixer?.let { engine.detachNode(it) }
-            musicNode?.let { engine.detachNode(it) }
-            this.engine = null
-            node = null
-            liveMixer = null
-            musicNode = null
-            ring.clear()
+            stopLocked()
         }
     }
 
-    /** Stops the sound and frees the ring; the object is done with. */
+    private fun stopLocked() {
+        val engine = engine ?: return
+        music?.close()
+        music = null
+        engine.stop()
+        node?.let { engine.detachNode(it) }
+        liveMixer?.let { engine.detachNode(it) }
+        musicNode?.let { engine.detachNode(it) }
+        this.engine = null
+        node = null
+        liveMixer = null
+        musicNode = null
+        ring.clear()
+    }
+
+    /** Stops the sound and frees the ring; the object is done with. Idempotent. */
     fun release() {
-        stop()
-        ring.free()
+        synchronized(lock) {
+            if (released) return
+            released = true
+            stopLocked()
+            ring.free()
+        }
     }
 }

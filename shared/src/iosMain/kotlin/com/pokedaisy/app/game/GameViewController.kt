@@ -5,6 +5,7 @@ package com.pokedaisy.app.game
 import com.pokedaisy.app.SteadyMusicClip
 import com.pokedaisy.app.companion.data.RewindPolicy
 import com.pokedaisy.app.core.PkApiCore
+import kotlinx.atomicfu.atomic
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.CValue
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -88,6 +89,9 @@ class GameViewController(
 
     /** Shared camera policy; this adapter only supplies native drawable/input/frame signals. */
     val camera = com.pokedaisy.app.WideCamera()
+    // Packed (width << 32) | (height & 0xFFFFFFFFL), published on main and applied on the emu thread.
+    private val pendingDrawableSize = atomic(0L)
+    private val pendingCameraReset = atomic(false)
     @Volatile private var wideTables = 0L
     val wideSupported: Boolean get() = wideTables != 0L
     @Volatile var onPictureChanged: () -> Unit = {}
@@ -95,10 +99,34 @@ class GameViewController(
         set(value) {
             if (field == value) return
             field = value
-            camera.reset()
+            requestCameraReset()
         }
     var stretch = false
         set(value) { field = value; renderer?.stretch = value }
+
+    private fun requestCameraReset() {
+        if (loop.isEmuThread) camera.reset() else pendingCameraReset.value = true
+    }
+
+    private fun publishDrawableSize(width: Int, height: Int) {
+        val packed = (width.toLong() shl 32) or (height.toLong() and 0xFFFF_FFFFL)
+        if (pendingDrawableSize.getAndSet(packed) != packed) {
+            pendingCameraReset.value = true
+        }
+    }
+
+    private fun applyPendingCameraOnEmuThread() {
+        val packed = pendingDrawableSize.value
+        val w = (packed ushr 32).toInt()
+        val h = packed.toInt()
+        var reset = pendingCameraReset.getAndSet(false)
+        if (camera.viewW != w || camera.viewH != h) {
+            camera.viewW = w
+            camera.viewH = h
+            reset = true
+        }
+        if (reset) camera.reset()
+    }
 
     // Emu-thread-only state.
     private val pacer = FramePacer()
@@ -126,7 +154,7 @@ class GameViewController(
             camera.reset()
             reconcileWideOnEmuThread()
         } else {
-            camera.reset()
+            requestCameraReset()
             if (loop.isRunning) loop.post { reconcileWideOnEmuThread() }
         }
         notifyPictureChanged()
@@ -142,7 +170,10 @@ class GameViewController(
     @Volatile private var stateChanging = false
     private var pauseParked = false
     private var uiPauseParked = false
-    private var closed = false
+    @Volatile private var closed = false
+    internal var parkTimeoutMs: Long = IosEmulatorLoop.DEFAULT_WAIT_MS
+    internal var stopJoinTimeoutMs: Long = IosEmulatorLoop.DEFAULT_WAIT_MS
+    internal val audioRingFreed: Boolean get() = audio.ring.isFreed
     private lateinit var gameView: MTKView
 
     /** The keys the app's on-screen controls hold ([PkApiCore.KEY_A] ...), main thread. */
@@ -168,8 +199,7 @@ class GameViewController(
             field = value
             input.editorCaptured(value)
             if (value && !uiPauseParked && loop.isRunning) {
-                uiPauseParked = true
-                loop.park()
+                uiPauseParked = loop.park(parkTimeoutMs)
             } else if (!value && uiPauseParked) {
                 uiPauseParked = false
                 loop.unpark()
@@ -274,7 +304,7 @@ class GameViewController(
         val next = on && rewindEnabled && rewindAllowed()
         if (next == rewinding) return
         rewinding = next
-        camera.reset()
+        requestCameraReset()
         if (next) audio.liveMuted = true
     }
 
@@ -351,12 +381,15 @@ class GameViewController(
     internal fun awaitStarted(timeoutMs: Long = IosEmulatorLoop.DEFAULT_WAIT_MS): Boolean = loop.awaitStarted(timeoutMs)
     internal fun awaitVsync(seq: Long = lastVsyncSeq, timeoutMs: Long = IosEmulatorLoop.DEFAULT_WAIT_MS): Boolean =
         loop.awaitVsync(seq, timeoutMs)
+    internal fun awaitStopped(timeoutMs: Long = IosEmulatorLoop.DEFAULT_WAIT_MS): Boolean = loop.stopAndJoin(timeoutMs)
 
     // Kept by the controller: MTKView holds its delegate weakly.
     private val drawer = object : NSObject(), MTKViewDelegateProtocol {
         override fun drawInMTKView(view: MTKView) = present(view)
 
-        override fun mtkView(view: MTKView, drawableSizeWillChange: CValue<CGSize>) {}
+        override fun mtkView(view: MTKView, drawableSizeWillChange: CValue<CGSize>) {
+            drawableSizeWillChange.useContents { publishDrawableSize(width.toInt(), height.toInt()) }
+        }
     }
 
     override fun loadView() {
@@ -378,8 +411,7 @@ class GameViewController(
         if (renderer == null) NSLog("PokeDaisy: no Metal device, the game won't show")
         active = true
         if (uiPaused && !uiPauseParked) {
-            uiPauseParked = true
-            loop.park()
+            uiPauseParked = loop.park(parkTimeoutMs)
         }
         audio.start()
         val center = NSNotificationCenter.defaultCenter
@@ -394,29 +426,43 @@ class GameViewController(
 
     private fun startCoreOnEmuThread(): Boolean {
         if (!PkApiCore.start(romPath, savePath)) {
-            NSLog("PokeDaisy: the game didn't open: %@", romPath)
+            NSLog("PokeDaisy: the game didn't open: %s", romPath)
             return false
         }
-        camera.frameW = PkApiCore.videoWidth
-        camera.frameH = PkApiCore.videoHeight
-        wideApplied = 0L
-        rewindFramesEnabled = false
-        rewindingApplied = false
-        audioSpeed = -1.0
-        pictureWindow = null
-        pacer.reset()
-        updateRewindCapacityOnEmuThread()
-        onCoreStarted()
-        reconcileWideOnEmuThread()
-        return true
+        var setupSucceeded = false
+        try {
+            camera.frameW = PkApiCore.videoWidth
+            camera.frameH = PkApiCore.videoHeight
+            wideApplied = 0L
+            rewindFramesEnabled = false
+            rewindingApplied = false
+            audioSpeed = -1.0
+            pictureWindow = null
+            pacer.reset()
+            applyPendingCameraOnEmuThread()
+            updateRewindCapacityOnEmuThread()
+            onCoreStarted()
+            reconcileWideOnEmuThread()
+            setupSucceeded = true
+            return true
+        } finally {
+            if (!setupSucceeded) {
+                runCatching { PkApiCore.stop() }
+                wideApplied = 0L
+                rewindFramesEnabled = false
+                rewindingApplied = false
+                pictureWindow = null
+            }
+        }
     }
 
     private fun handleStartFailure() {
+        if (closed) audio.release()
         dispatch_async(dispatch_get_main_queue()) {
             active = false
             if (this::gameView.isInitialized) gameView.paused = true
             audio.stop()
-            if (!closed) onFailed?.invoke()
+            if (closed) audio.release() else onFailed?.invoke()
         }
     }
 
@@ -434,6 +480,7 @@ class GameViewController(
         rewindFramesEnabled = false
         rewindingApplied = false
         pictureWindow = null
+        if (closed) audio.release()
     }
 
     private fun reconcileWideOnEmuThread() {
@@ -455,8 +502,7 @@ class GameViewController(
         revokeRewind()
         onMusicPause(true)
         if (!pauseParked) {
-            pauseParked = true
-            loop.park()
+            pauseParked = loop.park(parkTimeoutMs)
         }
         audio.stop()
         return beforeSuspend()
@@ -484,20 +530,21 @@ class GameViewController(
             return executeStateTransactionOnEmuThread(operation)
         }
         stateChanging = true
-        beforeStateChange()
-        input.clearTouch()
-        if (!loop.park()) {
-            stateChanging = false
-            return false
-        }
-        audio.stop()
+        var parked = false
+        var stoppedAudio = false
         return try {
+            beforeStateChange()
+            input.clearTouch()
+            parked = loop.park(parkTimeoutMs)
+            if (!parked) return false
+            audio.stop()
+            stoppedAudio = true
             loop.runSync { executeStateTransactionOnEmuThread(operation) } ?: false
         } finally {
             stateChanging = false
-            camera.reset()
-            if (active && !uiPaused && loop.isRunning) audio.start()
-            loop.unpark()
+            requestCameraReset()
+            if (stoppedAudio && active && !uiPaused && loop.isRunning) audio.start()
+            if (parked) loop.unpark()
         }
     }
 
@@ -527,8 +574,10 @@ class GameViewController(
         if (loop.isRunning) {
             pause()
         }
-        audio.release()
-        loop.stopAndJoin()
+        audio.stop()
+        if (loop.stopAndJoin(stopJoinTimeoutMs)) {
+            audio.release()
+        }
         frameBuffer.clearReady()
         frameBuffer.clearPresented()
         renderer?.clearFrame()
@@ -566,10 +615,7 @@ class GameViewController(
         if (!loop.isRunning || !active || uiPaused) return
         if (rewindHold.active && !canRewind) revokeRewind()
         view.drawableSize.useContents {
-            val w = width.toInt(); val h = height.toInt()
-            if (camera.viewW != w || camera.viewH != h) {
-                camera.viewW = w; camera.viewH = h; camera.reset()
-            }
+            publishDrawableSize(width.toInt(), height.toInt())
         }
         lastVsyncSeq = loop.signalVsync(CACurrentMediaTime())
         val newPicture = renderer?.let { frameBuffer.presentInto(it) } == true
@@ -580,6 +626,7 @@ class GameViewController(
     /** Emulator thread: runs the frames due for one display refresh and stages the final completed frame. */
     private fun runTickOnEmuThread(now: Double, shouldYield: () -> Boolean) {
         if (!loop.isRunning || !active || uiPaused || shouldYield()) return
+        applyPendingCameraOnEmuThread()
         reconcileRewindOnEmuThread()
         reconcileWideOnEmuThread()
         val rate = effectiveSpeed()
@@ -618,6 +665,7 @@ class GameViewController(
             if (shouldYield() || !active || uiPaused) break
             val keys = if (rewindingApplied) 0 else frameKeys(held)
             if (shouldYield() || !active || uiPaused) break
+            applyPendingCameraOnEmuThread()
             val window = if (expanded && wideSupported) runCatching {
                 camera.stickX = snapshot.cameraX; camera.stickY = snapshot.cameraY
                 camera.walking = held and 0xF0 != 0

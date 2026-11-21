@@ -33,11 +33,12 @@ class IosEmulatorLoop(
 ) {
     private enum class State { IDLE, STARTING, RUNNING, STOPPING, STOPPED }
 
+    private enum class TxState { QUEUED, RUNNING, COMPLETED, CANCELLED }
+
     private class Transaction<T>(val block: () -> T) {
         var result: T? = null
         var error: Throwable? = null
-        var completed = false
-        var cancelled = false
+        var state = TxState.QUEUED
     }
 
     private val condition = NSCondition()
@@ -108,7 +109,7 @@ class IosEmulatorLoop(
     fun post(job: () -> Unit): Boolean {
         condition.lock()
         return try {
-            if (state != State.STARTING && state != State.RUNNING) return false
+            if (state != State.IDLE && state != State.STARTING && state != State.RUNNING) return false
             postedJobs.addLast(job)
             condition.signal()
             true
@@ -120,7 +121,9 @@ class IosEmulatorLoop(
     /**
      * Runs [block] synchronously on the emulator thread between frames (or inline if already on it).
      * Also serviced while the loop is parked (e.g. saving a resume state during [park]).
-     * Returns null if the loop is stopped, fails to start, or [timeoutMs] expires.
+     * Returns null if the loop is stopped, fails to start, or [timeoutMs] expires before [block] starts.
+     * Once the emulator thread starts executing [block], this waits for completion so callers never observe
+     * a failure while [block] is still mutating emulator state.
      */
     fun <T> runSync(timeoutMs: Long = DEFAULT_WAIT_MS, block: () -> T): T? {
         if (isEmuThread) return block()
@@ -132,18 +135,26 @@ class IosEmulatorLoop(
             transactions.addLast(tx)
             updateYieldFlagLocked()
             condition.broadcast()
-            while (!tx.completed && (state == State.STARTING || state == State.RUNNING)) {
+            while (tx.state == TxState.QUEUED && (state == State.STARTING || state == State.RUNNING)) {
                 val left = deadline - CACurrentMediaTime()
                 if (left <= 0.0) {
-                    tx.cancelled = true
+                    tx.state = TxState.CANCELLED
+                    transactions.remove(tx)
+                    updateYieldFlagLocked()
                     return null
                 }
                 condition.waitUntilDate(NSDate.dateWithTimeIntervalSinceNow(left))
             }
-            if (!tx.completed) {
-                tx.cancelled = true
+            if (tx.state == TxState.QUEUED) {
+                tx.state = TxState.CANCELLED
+                transactions.remove(tx)
+                updateYieldFlagLocked()
                 return null
             }
+            while (tx.state == TxState.RUNNING) {
+                condition.wait()
+            }
+            if (tx.state != TxState.COMPLETED) return null
             tx.error?.let { throw it }
             return tx.result
         } finally {
@@ -153,26 +164,47 @@ class IosEmulatorLoop(
 
     /**
      * Reference-counted pause barrier: requests the emulator thread to park at a frame boundary and
-     * waits up to [timeoutMs] until it is parked (or stopped). Safe to nest (e.g. pause + withState).
+     * waits up to [timeoutMs] until it is parked. Safe to nest (e.g. pause + withState).
+     * Returns true iff a park hold was acquired (caller must later call [unpark]); on timeout or shutdown,
+     * rolls back the hold and returns false.
      */
     fun park(timeoutMs: Long = DEFAULT_WAIT_MS): Boolean {
         if (isEmuThread) return true
         val deadline = CACurrentMediaTime() + timeoutMs / 1000.0
         condition.lock()
         try {
+            if (state == State.STOPPING || state == State.STOPPED) return false
             parkCount++
             vsyncPending = false
             updateYieldFlagLocked()
             condition.broadcast()
+            if (state == State.IDLE) return true
             while (!parked && (state == State.STARTING || state == State.RUNNING)) {
                 val left = deadline - CACurrentMediaTime()
-                if (left <= 0.0) return false
+                if (left <= 0.0) {
+                    rollbackParkLocked()
+                    return false
+                }
                 condition.waitUntilDate(NSDate.dateWithTimeIntervalSinceNow(left))
             }
-            return parked || state == State.STOPPED
+            if (!parked) {
+                rollbackParkLocked()
+                return false
+            }
+            return true
         } finally {
             condition.unlock()
         }
+    }
+
+    private fun rollbackParkLocked() {
+        if (parkCount > 0) parkCount--
+        if (parkCount == 0) {
+            vsyncPending = false
+            needsResumeReset = true
+        }
+        updateYieldFlagLocked()
+        condition.broadcast()
     }
 
     /** Releases one [park] hold; resumes frame execution once all holds are released. */
@@ -199,6 +231,9 @@ class IosEmulatorLoop(
         try {
             if (state == State.IDLE) {
                 state = State.STOPPED
+                postedJobs.clear()
+                updateYieldFlagLocked()
+                condition.broadcast()
                 return true
             }
             stopRequested = true
@@ -258,9 +293,6 @@ class IosEmulatorLoop(
     }
 
     private fun <T> executeTransaction(tx: Transaction<T>) {
-        condition.lock()
-        val cancelled = try { tx.cancelled } finally { condition.unlock() }
-        if (cancelled) return
         var value: T? = null
         var failure: Throwable? = null
         try {
@@ -272,7 +304,7 @@ class IosEmulatorLoop(
         try {
             tx.result = value
             tx.error = failure
-            tx.completed = true
+            tx.state = TxState.COMPLETED
             updateYieldFlagLocked()
             condition.broadcast()
         } finally {
@@ -286,7 +318,7 @@ class IosEmulatorLoop(
             var started = false
             try {
                 started = runCatching { onStart() }.getOrElse {
-                    NSLog("PokeDaisy: emu thread start failed: %@", it.message ?: it.toString())
+                    NSLog("PokeDaisy: emu thread start failed: %s", it.message ?: it.toString())
                     false
                 }
                 if (!started) {
@@ -295,7 +327,8 @@ class IosEmulatorLoop(
                         state = State.STOPPED
                         parked = false
                         while (transactions.isNotEmpty()) {
-                            transactions.removeFirst().cancelled = true
+                            val pending = transactions.removeFirst()
+                            if (pending.state == TxState.QUEUED) pending.state = TxState.CANCELLED
                         }
                         postedJobs.clear()
                         updateYieldFlagLocked()
@@ -335,9 +368,14 @@ class IosEmulatorLoop(
                                     break
                                 }
                                 if (transactions.isNotEmpty()) {
-                                    txToRun = transactions.removeFirst()
+                                    val candidate = transactions.removeFirst()
                                     updateYieldFlagLocked()
-                                    break
+                                    if (candidate.state == TxState.QUEUED) {
+                                        candidate.state = TxState.RUNNING
+                                        txToRun = candidate
+                                        break
+                                    }
+                                    continue
                                 }
                                 if (parkCount > 0) {
                                     if (!parked) {
@@ -407,7 +445,8 @@ class IosEmulatorLoop(
                     state = State.STOPPED
                     parked = false
                     while (transactions.isNotEmpty()) {
-                        transactions.removeFirst().cancelled = true
+                        val pending = transactions.removeFirst()
+                        if (pending.state == TxState.QUEUED) pending.state = TxState.CANCELLED
                     }
                     postedJobs.clear()
                     updateYieldFlagLocked()
