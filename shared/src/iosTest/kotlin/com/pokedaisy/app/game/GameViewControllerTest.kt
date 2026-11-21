@@ -429,18 +429,38 @@ class GameViewControllerTest {
         val save = "$dir/view-controller-startup-close-timeout.sav"
         unlink(save)
         val gate = NSCondition()
+        val eventLock = SynchronizedObject()
+        val lifecycle = mutableListOf<String>()
         var startEntered = false
         var allowStartFinish = false
+        // Mirrors RaSession's coreAttached guard: onCoreStopping() only unloads native achievements
+        // if onCoreStopped() has not prematurely cleared coreAttached.
+        val coreAttached = atomic(false)
+        val unloadedNative = atomic(false)
         val beforeCoreStopRan = atomic(false)
         val beforeCoreStopOnEmu = atomic(false)
         val coreStillUpDuringBeforeStop = atomic(false)
+        val afterCoreStopRan = atomic(false)
+        val afterCoreStopOnEmu = atomic(false)
+        val coreStoppedDuringAfterStop = atomic(false)
         val controller = GameViewController("$dir/diagnostic.gb", save) { error("Diagnostic ROM failed to open") }
         controller.beforeCoreStop = {
             beforeCoreStopRan.value = true
             beforeCoreStopOnEmu.value = controller.isEmuThread && !NSThread.isMainThread
             coreStillUpDuringBeforeStop.value = PkApiCore.readBytes(0xC000, 1) != null
+            if (coreAttached.value) unloadedNative.value = true
+            synchronized(eventLock) { lifecycle += "beforeCoreStop" }
+        }
+        controller.afterCoreStop = {
+            afterCoreStopRan.value = true
+            afterCoreStopOnEmu.value = controller.isEmuThread && !NSThread.isMainThread
+            coreStoppedDuringAfterStop.value = PkApiCore.readBytes(0xC000, 1) == null
+            coreAttached.value = false
+            synchronized(eventLock) { lifecycle += "afterCoreStop" }
         }
         controller.onCoreStarted = {
+            coreAttached.value = true
+            synchronized(eventLock) { lifecycle += "attach" }
             gate.lock()
             try {
                 startEntered = true
@@ -464,11 +484,14 @@ class GameViewControllerTest {
             }
 
             // close() times out waiting for stopAndJoin() while onCoreStarted is still held;
-            // beforeCoreStop must be retained so the emu thread still unloads cleanly on teardown.
+            // neither beforeCoreStop nor afterCoreStop may run prematurely (coreAttached stays true).
             controller.parkTimeoutMs = 25L
             controller.stopJoinTimeoutMs = 25L
             controller.close()
+            assertTrue(coreAttached.value, "afterCoreStop must not clear coreAttached before core actually stops")
             assertFalse(beforeCoreStopRan.value)
+            assertFalse(afterCoreStopRan.value)
+            assertFalse(unloadedNative.value)
             assertFalse(controller.audioRingFreed)
 
             gate.lock()
@@ -480,6 +503,12 @@ class GameViewControllerTest {
             assertTrue(beforeCoreStopRan.value, "beforeCoreStop must still run after close() timed out during startup")
             assertTrue(beforeCoreStopOnEmu.value)
             assertTrue(coreStillUpDuringBeforeStop.value)
+            assertTrue(unloadedNative.value, "onCoreStopping must see coreAttached=true and unload native achievements")
+            assertTrue(afterCoreStopRan.value, "afterCoreStop must finalize teardown right after PkApiCore.stop()")
+            assertTrue(afterCoreStopOnEmu.value)
+            assertTrue(coreStoppedDuringAfterStop.value)
+            assertFalse(coreAttached.value)
+            assertEquals(listOf("attach", "beforeCoreStop", "afterCoreStop"), synchronized(eventLock) { lifecycle.toList() })
             assertTrue(controller.audioRingFreed)
             assertNull(PkApiCore.readBytes(0xC000, 1))
         } finally {

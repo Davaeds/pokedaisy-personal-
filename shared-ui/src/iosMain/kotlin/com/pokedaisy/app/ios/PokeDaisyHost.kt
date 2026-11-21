@@ -636,6 +636,10 @@ object PokeDaisyHost {
             }
         }
         g.beforeCoreStop = { IosAchievements.session.onCoreStopping() }
+        g.afterCoreStop = {
+            IosAchievements.session.onCoreStopped()
+            IosAchievements.session.setCheatsActive(false)
+        }
         g.beforeStateChange = { currentSettings.releaseRewind(); touch.releaseKeys() }
         g.beforeStateTransaction = { p.cancelFieldActions(); currentBattle.cancel() }
         slots = p.bindStates { StateSlotController(files, onCore = g::withState,
@@ -767,11 +771,7 @@ object PokeDaisyHost {
         screen?.close()
         screen = null
         touch.close()
-        game?.let {
-            it.close()
-            IosAchievements.session.onCoreStopped()
-            IosAchievements.session.setCheatsActive(false)
-        }
+        game?.close()
         game = null
         slots = null
         settings = null

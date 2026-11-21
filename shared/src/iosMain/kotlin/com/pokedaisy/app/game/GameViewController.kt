@@ -168,6 +168,7 @@ class GameViewController(
     private var pauseParked = false
     private var uiPauseParked = false
     @Volatile private var closed = false
+    private val afterCoreStopFired = atomic(false)
     internal var parkTimeoutMs: Long = IosEmulatorLoop.DEFAULT_WAIT_MS
     internal var stopJoinTimeoutMs: Long = IosEmulatorLoop.DEFAULT_WAIT_MS
     internal val audioRingFreed: Boolean get() = audio.ring.isFreed
@@ -325,6 +326,8 @@ class GameViewController(
     @Volatile var onCoreStarted: () -> Unit = {}
     /** Runs on the emulator thread right before [PkApiCore.finishSave] and [PkApiCore.stop]. */
     @Volatile var beforeCoreStop: () -> Unit = {}
+    /** Runs once right after [PkApiCore.stop] completes on the emulator thread (or in [close] if the core never started). */
+    @Volatile var afterCoreStop: () -> Unit = {}
     /** Main thread, after pausing frames/audio while state transactions can still run on the parked emulator thread. */
     @Volatile var beforeSuspend: () -> Boolean = { true }
     @Volatile var onForeground: () -> Unit = {}
@@ -452,13 +455,22 @@ class GameViewController(
                 rewindFramesEnabled = false
                 rewindingApplied = false
                 pictureWindow = null
+                runAfterCoreStopOnce()
             }
         }
+    }
+
+    private fun runAfterCoreStopOnce() {
+        if (!afterCoreStopFired.compareAndSet(false, true)) return
+        val hook = afterCoreStop
+        afterCoreStop = {}
+        runCatching { hook() }
     }
 
     private fun handleStartFailure() {
         if (closed) {
             beforeCoreStop = {}
+            runAfterCoreStopOnce()
             audio.release()
         }
         dispatch_async(dispatch_get_main_queue()) {
@@ -485,6 +497,7 @@ class GameViewController(
         rewindFramesEnabled = false
         rewindingApplied = false
         pictureWindow = null
+        runAfterCoreStopOnce()
         if (closed) audio.release()
     }
 
@@ -610,6 +623,7 @@ class GameViewController(
         onCoreStarted = {}
         if (joined) {
             beforeCoreStop = {}
+            runAfterCoreStopOnce()
         }
         beforeSuspend = { true }
     }
