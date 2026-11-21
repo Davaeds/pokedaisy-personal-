@@ -41,7 +41,10 @@ class TelemetryStore {
     /** A different ROM is about to run in this activity: forget the detected
      * game. Call while the emulator is stopped. */
     fun reset() {
-        generation++
+        synchronized(refreshLock) {
+            generation++
+            publishedSeq = captureSeq
+        }
         sampler = TelemetrySampler()
         cached = null
         com.pokedaisy.app.companion.data.romHeaderCode = ""
@@ -116,28 +119,32 @@ class TelemetryStore {
         private set
 
     private val refreshLock = SynchronizedObject()
+    private var captureSeq = 0L
+    private var publishedSeq = 0L
 
     fun refresh(reader: MemoryReader = InProcessReader): SnapshotView = synchronized(refreshLock) {
-        refreshLocked(reader, generation, sampler)
+        val seq = ++captureSeq
+        refreshLocked(reader, generation, sampler, seq)
     }
 
     /** Bind a copied RAM image to this game's sampler before queueing its decode. A task from a replaced game
-     * must not configure the new sampler, even if its worker only starts after reset. */
+     * or an older capture overtaken by a newer publication must not overwrite live telemetry. */
     fun deferredRefresh(reader: MemoryReader): () -> SnapshotView? {
         val gen = generation
         val source = sampler
+        val seq = synchronized(refreshLock) { ++captureSeq }
         return {
             synchronized(refreshLock) {
-                if (gen != generation) null
-                else refreshLocked(reader, gen, source).takeIf { gen == generation }
+                if (gen != generation || seq < publishedSeq) null
+                else refreshLocked(reader, gen, source, seq).takeIf { gen == generation }
             }
         }
     }
 
-    private fun refreshLocked(reader: MemoryReader, gen: Int, source: TelemetrySampler): SnapshotView {
+    private fun refreshLocked(reader: MemoryReader, gen: Int, source: TelemetrySampler, seq: Long): SnapshotView {
         samplesTaken++
         val s = source.sample(reader)
-        if (gen != generation) return s   // a new ROM started while this one was read: it's the last game's
+        if (gen != generation || seq < publishedSeq) return s   // a new ROM started or a newer sample published first
         val c = cached
         if (c != null) {
             // Live replaces the saved copy once it has data (or won't get any); until then the copy stays.
@@ -152,6 +159,7 @@ class TelemetryStore {
             }
         }
         if (LightCompanion.on && !lightPublishes(s)) return s
+        publishedSeq = seq
         _snapshot.value = s
         lastPublish = TimeSource.Monotonic.markNow()
         if (logCount++ % 5 == 0) {

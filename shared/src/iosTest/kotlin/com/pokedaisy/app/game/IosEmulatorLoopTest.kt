@@ -10,7 +10,10 @@ import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
+import platform.Foundation.NSCondition
+import platform.Foundation.NSDate
 import platform.Foundation.NSThread
+import platform.Foundation.dateWithTimeIntervalSinceNow
 import platform.GameController.*
 import platform.Metal.MTLTextureDescriptor
 import platform.Metal.MTLPixelFormatRGBA8Unorm
@@ -221,8 +224,11 @@ class IosEmulatorLoopTest {
     }
 
     @Test fun runSyncWaitsForStartedTransactionEvenAfterTimeout() {
-        val txStarted = atomic(false)
-        val txFinished = atomic(false)
+        val gate = NSCondition()
+        var txStarted = false
+        var allowFinish = false
+        var callerDone = false
+        var callerResult: String? = null
         val loop = IosEmulatorLoop(
             name = "test-emu-tx-started-wait",
             acquireCoreLock = false,
@@ -232,20 +238,128 @@ class IosEmulatorLoopTest {
         try {
             assertTrue(loop.start())
             assertTrue(loop.awaitStarted())
+            // Warm up so the emu thread is already waiting on its condition before starting the timed tx.
+            assertEquals("ready", loop.runSync { "ready" })
 
-            // Once the emu thread begins executing the transaction, runSync must wait for completion
-            // rather than returning null while the block is still mutating state.
-            val result = loop.runSync(timeoutMs = 25L) {
-                txStarted.value = true
-                NSThread.sleepForTimeInterval(0.12)
-                txFinished.value = true
-                "completed"
+            val timeoutMs = 150L
+            val submittedAt = CACurrentMediaTime()
+            val caller = NSThread(block = {
+                val res = loop.runSync(timeoutMs = timeoutMs) {
+                    gate.lock()
+                    try {
+                        txStarted = true
+                        gate.broadcast()
+                        while (!allowFinish) gate.wait()
+                    } finally {
+                        gate.unlock()
+                    }
+                    "completed"
+                }
+                gate.lock()
+                try {
+                    callerResult = res
+                    callerDone = true
+                    gate.broadcast()
+                } finally {
+                    gate.unlock()
+                }
+            })
+            caller.start()
+
+            // Deterministically wait until the emu thread has entered tx.block() (RUNNING).
+            val startLimit = CACurrentMediaTime() + 2.0
+            gate.lock()
+            try {
+                while (!txStarted && CACurrentMediaTime() < startLimit) {
+                    gate.waitUntilDate(NSDate.dateWithTimeIntervalSinceNow(0.01))
+                }
+                assertTrue(txStarted, "Transaction did not start on emu thread")
+            } finally {
+                gate.unlock()
             }
-            assertTrue(txStarted.value)
-            assertTrue(txFinished.value)
-            assertEquals("completed", result)
+
+            // Wait past the caller's timeout while the transaction is still RUNNING; runSync must NOT return early.
+            val pastDeadline = submittedAt + (timeoutMs / 1000.0) + 0.05
+            while (CACurrentMediaTime() < pastDeadline) {
+                NSThread.sleepForTimeInterval(0.005)
+            }
+            gate.lock()
+            try {
+                assertFalse(callerDone, "runSync returned early while started transaction was still running")
+                allowFinish = true
+                gate.broadcast()
+                val doneLimit = CACurrentMediaTime() + 2.0
+                while (!callerDone && CACurrentMediaTime() < doneLimit) {
+                    gate.waitUntilDate(NSDate.dateWithTimeIntervalSinceNow(0.01))
+                }
+                assertTrue(callerDone)
+                assertEquals("completed", callerResult)
+            } finally {
+                gate.unlock()
+            }
         } finally {
+            gate.lock()
+            allowFinish = true
+            gate.broadcast()
+            gate.unlock()
             assertTrue(loop.stopAndJoin())
+        }
+    }
+
+    @Test fun stopAndJoinDuringStartupTransitionsToStoppingAndFailsFast() {
+        val gate = NSCondition()
+        var startEntered = false
+        var allowStartFinish = false
+        var onStopRan = false
+        val loop = IosEmulatorLoop(
+            name = "test-emu-stop-starting",
+            acquireCoreLock = false,
+            onStart = {
+                gate.lock()
+                try {
+                    startEntered = true
+                    gate.broadcast()
+                    while (!allowStartFinish) gate.wait()
+                } finally {
+                    gate.unlock()
+                }
+                true
+            },
+            onTick = { _, _ -> error("tick must not run when stopped during startup") },
+            onStop = { onStopRan = true },
+        )
+        try {
+            assertTrue(loop.start())
+            val waitStart = CACurrentMediaTime() + 2.0
+            gate.lock()
+            try {
+                while (!startEntered && CACurrentMediaTime() < waitStart) {
+                    gate.waitUntilDate(NSDate.dateWithTimeIntervalSinceNow(0.01))
+                }
+                assertTrue(startEntered)
+            } finally {
+                gate.unlock()
+            }
+
+            // stopAndJoin times out while onStart is blocked, but transitions STARTING -> STOPPING immediately.
+            assertFalse(loop.stopAndJoin(timeoutMs = 20L))
+            assertFalse(loop.isRunning)
+            assertFalse(loop.post { })
+            assertNull(loop.runSync(timeoutMs = 50L) { "should-fail-fast" })
+
+            gate.lock()
+            allowStartFinish = true
+            gate.broadcast()
+            gate.unlock()
+
+            assertTrue(loop.stopAndJoin(2_000L))
+            assertTrue(onStopRan)
+        } finally {
+            gate.lock()
+            allowStartFinish = true
+            gate.broadcast()
+            gate.unlock()
+            loop.stopAndJoin(2_000L)
         }
     }
 

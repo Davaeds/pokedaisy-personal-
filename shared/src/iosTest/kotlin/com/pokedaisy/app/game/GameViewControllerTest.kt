@@ -210,12 +210,23 @@ class GameViewControllerTest {
         val save = "$dir/view-controller-start-fail.sav"
         unlink(save)
         val failed = atomic(false)
+        val beforeCoreStopRan = atomic(false)
+        val beforeCoreStopOnEmu = atomic(false)
+        val coreStillUpDuringBeforeStop = atomic(false)
         val controller = GameViewController("$dir/diagnostic.gb", save) { failed.value = true }
+        controller.beforeCoreStop = {
+            beforeCoreStopRan.value = true
+            beforeCoreStopOnEmu.value = controller.isEmuThread && !NSThread.isMainThread
+            coreStillUpDuringBeforeStop.value = PkApiCore.readBytes(0xC000, 1) != null
+        }
         controller.onCoreStarted = { error("simulated post-start setup failure") }
         try {
             controller.loadViewIfNeeded()
             assertFalse(controller.awaitStarted())
             assertFalse(controller.isRunning)
+            assertTrue(beforeCoreStopRan.value, "beforeCoreStop must run when post-start setup fails")
+            assertTrue(beforeCoreStopOnEmu.value, "beforeCoreStop must run on the emulator thread")
+            assertTrue(coreStillUpDuringBeforeStop.value, "beforeCoreStop must run before PkApiCore.stop()")
             // Native core must have been stopped on the emu thread instead of leaking open.
             assertNull(PkApiCore.readBytes(0xC000, 1))
             val deadline = CACurrentMediaTime() + 2.0
@@ -241,11 +252,29 @@ class GameViewControllerTest {
             val view = controller.view as MTKView
             val delegate = assertNotNull(view.delegate)
 
+            // Establish an initial drawable size on the emulator thread and advance camera past the
+            // return delay at a zoomed-out level so we can verify resize triggers an actual camera.reset().
+            view.drawableSize = CGSizeMake(640.0, 480.0)
+            controller.speed = 0.0
+            delegate.drawInMTKView(view)
+            assertTrue(controller.awaitVsync())
+            assertEquals(640, controller.camera.viewW)
+            assertEquals(480, controller.camera.viewH)
+
+            val zoomedBeforeResize = assertNotNull(controller.runOnEmu {
+                assertTrue(controller.camera.levels().size > 1)
+                controller.camera.level = 1
+                controller.camera.stickX = 1f
+                controller.camera.frame(com.pokedaisy.app.WideCamera.SCENE_FIELD, now = 1_000_000_000L)
+                controller.camera.frame(com.pokedaisy.app.WideCamera.SCENE_FIELD, now = 2_000_000_000L)
+                controller.camera.frame(com.pokedaisy.app.WideCamera.SCENE_FIELD, now = 3_000_000_000L)
+            })
+            assertTrue(zoomedBeforeResize.scale < controller.camera.levels()[0], "Camera should be zoomed out before resize")
+
             // Hold the emu thread inside a tick so we can verify main-thread presentation publishes
             // the new drawable size without mutating camera.viewW/viewH concurrently.
             val blockTick = atomic(true)
             val inTick = atomic(false)
-            controller.speed = 0.0
             controller.beforeFrame = {
                 if (blockTick.value) {
                     inTick.value = true
@@ -262,21 +291,27 @@ class GameViewControllerTest {
             }
             assertTrue(inTick.value)
 
-            val prevW = controller.camera.viewW
-            val prevH = controller.camera.viewH
             view.drawableSize = CGSizeMake(960.0, 640.0)
             delegate.drawInMTKView(view)
             // Main thread must NOT have written camera.viewW / viewH while the emu thread is mid-tick.
-            assertEquals(prevW, controller.camera.viewW)
-            assertEquals(prevH, controller.camera.viewH)
+            assertEquals(640, controller.camera.viewW)
+            assertEquals(480, controller.camera.viewH)
 
             blockTick.value = false
             assertTrue(controller.awaitVsync())
-            // Next vsync applies the published drawable size on the emulator thread.
+            // Next vsync applies the published drawable size and resets camera on the emulator thread.
             delegate.drawInMTKView(view)
             assertTrue(controller.awaitVsync())
             assertEquals(960, controller.camera.viewW)
             assertEquals(640, controller.camera.viewH)
+
+            // Because camera.reset() ran on resize, the next field frame must start back at 1x fit
+            // (not the previously zoomed-out scale).
+            val afterResize = assertNotNull(controller.runOnEmu {
+                controller.camera.stickX = 0f
+                controller.camera.frame(com.pokedaisy.app.WideCamera.SCENE_FIELD, now = 3_000_000_000L)
+            })
+            assertEquals(controller.camera.levels()[0], afterResize.scale)
         } finally {
             controller.close()
             unlink(save)

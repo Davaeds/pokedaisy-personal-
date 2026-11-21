@@ -42,19 +42,55 @@ class GameSampler(
             if (closed.value) null else work()
         } catch (t: Throwable) {
             Logs.i("sample failed: $t"); null
-        } finally { reading.value = false }
+        }
         if (!asynchronous) {
             val value = decode()
-            if (deliver === game) finish(value) else scope.launch(deliver) { finish(value) }
+            if (deliver === game) {
+                finish(value)
+            } else {
+                var scheduled = false
+                try {
+                    scope.launch(deliver) { finish(value) }
+                    scheduled = true
+                } finally {
+                    if (!scheduled) reading.value = false
+                }
+            }
         } else {
-            scope.launch { val value = decode(); scope.launch(deliver) { finish(value) } }
+            var scheduled = false
+            try {
+                scope.launch {
+                    val value = decode()
+                    if (closed.value) {
+                        reading.value = false
+                        return@launch
+                    }
+                    var delivered = false
+                    try {
+                        scope.launch(deliver) { finish(value) }
+                        delivered = true
+                    } finally {
+                        if (!delivered) reading.value = false
+                    }
+                }
+                scheduled = true
+            } finally {
+                if (!scheduled) reading.value = false
+            }
         }
     }
 
     private fun finish(value: SnapshotView?) {
-        if (closed.value || !current()) return
-        value?.let(after)
-        if (again.getAndSet(false)) {
+        val runAgain = try {
+            if (closed.value || !current()) false
+            else {
+                value?.let(after)
+                again.getAndSet(false)
+            }
+        } finally {
+            reading.value = false
+        }
+        if (runAgain && !closed.value) {
             if (deliver === game) request() else requestOnGame()
         }
     }

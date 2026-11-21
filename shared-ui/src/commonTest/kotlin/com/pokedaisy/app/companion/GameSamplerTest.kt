@@ -108,9 +108,13 @@ class GameSamplerTest {
                 sampler.requestOnGame()
                 stage = "emu"; emu.next()
                 assertEquals(1, captures)
-                // Decode on worker, then deliver on main.
+                // Decode on worker, then verify a request arriving before main delivery still coalesces
+                // (no overlapping second capture/decode can race ahead of main delivery).
                 stage = "worker"; worker.next()
                 assertEquals(1, decodes); assertTrue(delivered.isEmpty())
+                sampler.requestOnGame()
+                stage = "emu"; emu.next()
+                assertEquals(1, captures, "Second capture must wait until main delivery finishes")
                 stage = "main"; main.next()
                 assertEquals(listOf("gba-1"), delivered)
                 // Follow-up capture was dispatched back onto emu (NOT executed on main).
@@ -147,9 +151,41 @@ class GameSamplerTest {
                 assertEquals(0, captures); assertTrue(delivered.isEmpty())
                 stage = "emu"; emu.next()
                 assertEquals(1, captures); assertTrue(delivered.isEmpty())
+                // Coalesced request while main delivery is still pending does not overlap.
+                sampler.requestOnGame()
+                stage = "emu"; emu.next()
+                assertEquals(1, captures)
                 stage = "main"; main.next()
                 assertEquals(listOf("gb-1"), delivered)
+                // Follow-up runs on emu, then delivers on main.
+                stage = "emu"; emu.next()
+                assertEquals(2, captures)
+                stage = "main"; main.next()
+                assertEquals(listOf("gb-1", "gb-2"), delivered)
             } finally { sampler.close(); emu.drain(); worker.drain(); main.drain() }
         }
+    }
+
+    @Test fun telemetryDeferredRefreshDropsOlderCaptureAfterNewerPublishes() {
+        val telemetry = TelemetryStore()
+        var olderReads = 0
+        val olderReader = object : MemoryReader {
+            override fun readCoreMemory(addr: Long, size: Int): ByteArray { olderReads++; return ByteArray(0) }
+        }
+        val newerReader = object : MemoryReader {
+            override fun readCoreMemory(addr: Long, size: Int): ByteArray = ByteArray(0)
+        }
+        val olderWork = telemetry.deferredRefresh(olderReader)
+        val newerWork = telemetry.deferredRefresh(newerReader)
+
+        val newerSnap = assertNotNull(newerWork())
+        val takenAfterNewer = telemetry.samplesTaken
+        assertEquals(newerSnap, telemetry.snapshot.value)
+
+        // Older capture overtaken by newer publication must be dropped before reading RAM.
+        assertNull(olderWork())
+        assertEquals(0, olderReads)
+        assertEquals(takenAfterNewer, telemetry.samplesTaken)
+        assertEquals(newerSnap, telemetry.snapshot.value)
     }
 }

@@ -109,10 +109,7 @@ class GameViewController(
     }
 
     private fun publishDrawableSize(width: Int, height: Int) {
-        val packed = (width.toLong() shl 32) or (height.toLong() and 0xFFFF_FFFFL)
-        if (pendingDrawableSize.getAndSet(packed) != packed) {
-            pendingCameraReset.value = true
-        }
+        pendingDrawableSize.value = (width.toLong() shl 32) or (height.toLong() and 0xFFFF_FFFFL)
     }
 
     private fun applyPendingCameraOnEmuThread() {
@@ -447,6 +444,7 @@ class GameViewController(
             return true
         } finally {
             if (!setupSucceeded) {
+                runCatching { beforeCoreStop() }
                 runCatching { PkApiCore.stop() }
                 wideApplied = 0L
                 rewindFramesEnabled = false
@@ -541,10 +539,13 @@ class GameViewController(
             stoppedAudio = true
             loop.runSync { executeStateTransactionOnEmuThread(operation) } ?: false
         } finally {
-            stateChanging = false
-            requestCameraReset()
-            if (stoppedAudio && active && !uiPaused && loop.isRunning) audio.start()
-            if (parked) loop.unpark()
+            try {
+                stateChanging = false
+                requestCameraReset()
+                if (stoppedAudio && active && !uiPaused && loop.isRunning) audio.start()
+            } finally {
+                if (parked) loop.unpark()
+            }
         }
     }
 
