@@ -2,6 +2,7 @@
 
 package com.pokedaisy.app.game
 
+import kotlinx.atomicfu.atomic
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.autoreleasepool
@@ -31,7 +32,6 @@ class IosEmulatorLoop(
     private val onResumed: () -> Unit = {},
     private val onStop: () -> Unit = {},
     private val nowSeconds: () -> Double = { CACurrentMediaTime() },
-    private val onRunningTxWait: () -> Unit = {},
 ) {
     private enum class State { IDLE, STARTING, RUNNING, STOPPING, STOPPED }
 
@@ -47,6 +47,8 @@ class IosEmulatorLoop(
     @Volatile private var state = State.IDLE
     @Volatile private var yieldRequested = false
     @Volatile private var emuThread: NSThread? = null
+    private val runningTxWaits = atomic(0)
+    internal val runningTxWaitPasses: Int get() = runningTxWaits.value
 
     private var stopRequested = false
     private var parkCount = 0
@@ -154,7 +156,7 @@ class IosEmulatorLoop(
                 return null
             }
             while (tx.state == TxState.RUNNING) {
-                onRunningTxWait()
+                runningTxWaits.incrementAndGet()
                 condition.wait()
             }
             if (tx.state != TxState.COMPLETED) return null
