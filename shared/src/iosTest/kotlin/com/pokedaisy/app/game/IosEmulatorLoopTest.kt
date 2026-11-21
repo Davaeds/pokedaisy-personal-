@@ -225,6 +225,7 @@ class IosEmulatorLoopTest {
 
     @Test fun runSyncWaitsForStartedTransactionEvenAfterTimeout() {
         val gate = NSCondition()
+        val fakeClock = atomic(100.0)
         var txStarted = false
         var allowFinish = false
         var callerDone = false
@@ -234,17 +235,16 @@ class IosEmulatorLoopTest {
             acquireCoreLock = false,
             onStart = { true },
             onTick = { _, _ -> },
+            nowSeconds = { fakeClock.value },
         )
         try {
             assertTrue(loop.start())
             assertTrue(loop.awaitStarted())
-            // Warm up so the emu thread is already waiting on its condition before starting the timed tx.
-            assertEquals("ready", loop.runSync { "ready" })
 
-            val timeoutMs = 150L
-            val submittedAt = CACurrentMediaTime()
+            // With fakeClock frozen at 100.0 and timeoutMs = 1_000 (deadline = 101.0), the emu thread is
+            // guaranteed to claim the transaction before deadline regardless of host scheduling jitter.
             val caller = NSThread(block = {
-                val res = loop.runSync(timeoutMs = timeoutMs) {
+                val res = loop.runSync(timeoutMs = 1_000L) {
                     gate.lock()
                     try {
                         txStarted = true
@@ -266,7 +266,7 @@ class IosEmulatorLoopTest {
             })
             caller.start()
 
-            // Deterministically wait until the emu thread has entered tx.block() (RUNNING).
+            // Deterministically wait until the emu thread has transitioned tx to RUNNING.
             val startLimit = CACurrentMediaTime() + 2.0
             gate.lock()
             try {
@@ -278,11 +278,10 @@ class IosEmulatorLoopTest {
                 gate.unlock()
             }
 
-            // Wait past the caller's timeout while the transaction is still RUNNING; runSync must NOT return early.
-            val pastDeadline = submittedAt + (timeoutMs / 1000.0) + 0.05
-            while (CACurrentMediaTime() < pastDeadline) {
-                NSThread.sleepForTimeInterval(0.005)
-            }
+            // Advance the clock far past the 101.0 deadline and poke the loop; runSync must stay waiting
+            // because the transaction is already RUNNING.
+            fakeClock.value = 200.0
+            loop.signalVsync(200.0)
             gate.lock()
             try {
                 assertFalse(callerDone, "runSync returned early while started transaction was still running")
@@ -300,6 +299,95 @@ class IosEmulatorLoopTest {
         } finally {
             gate.lock()
             allowFinish = true
+            gate.broadcast()
+            gate.unlock()
+            assertTrue(loop.stopAndJoin())
+        }
+    }
+
+    @Test fun expiredQueuedTransactionIsCancelledByEmuThreadBeforeRunning() {
+        val gate = NSCondition()
+        val fakeClock = atomic(100.0)
+        var tickEntered = false
+        var allowTickFinish = false
+        var txRan = false
+        var callerDone = false
+        var callerResult: String? = "unset"
+        val loop = IosEmulatorLoop(
+            name = "test-emu-tx-deadline-cancel",
+            acquireCoreLock = false,
+            onStart = { true },
+            onTick = { _, _ ->
+                gate.lock()
+                try {
+                    tickEntered = true
+                    gate.broadcast()
+                    while (!allowTickFinish) gate.wait()
+                } finally {
+                    gate.unlock()
+                }
+            },
+            nowSeconds = { fakeClock.value },
+        )
+        try {
+            assertTrue(loop.start())
+            assertTrue(loop.awaitStarted())
+            val seq1 = loop.signalVsync(100.0)
+            val tickLimit = CACurrentMediaTime() + 2.0
+            gate.lock()
+            try {
+                while (!tickEntered && CACurrentMediaTime() < tickLimit) {
+                    gate.waitUntilDate(NSDate.dateWithTimeIntervalSinceNow(0.01))
+                }
+                assertTrue(tickEntered)
+            } finally {
+                gate.unlock()
+            }
+
+            // Queue a transaction whose deadline is 105.0 while the emu thread is held inside onTick.
+            val caller = NSThread(block = {
+                val res = loop.runSync(timeoutMs = 5_000L) {
+                    txRan = true
+                    "should-not-run"
+                }
+                gate.lock()
+                try {
+                    callerResult = res
+                    callerDone = true
+                    gate.broadcast()
+                } finally {
+                    gate.unlock()
+                }
+            })
+            caller.start()
+
+            // Wait until the transaction is definitely queued (shouldYield flips true).
+            val yieldLimit = CACurrentMediaTime() + 2.0
+            while (!loop.shouldYield() && CACurrentMediaTime() < yieldLimit) {
+                NSThread.sleepForTimeInterval(0.001)
+            }
+            assertTrue(loop.shouldYield())
+
+            // Expire the deadline BEFORE releasing onTick; emu thread must cancel it on pop without running it.
+            fakeClock.value = 200.0
+            gate.lock()
+            try {
+                allowTickFinish = true
+                gate.broadcast()
+                val doneLimit = CACurrentMediaTime() + 2.0
+                while (!callerDone && CACurrentMediaTime() < doneLimit) {
+                    gate.waitUntilDate(NSDate.dateWithTimeIntervalSinceNow(0.01))
+                }
+                assertTrue(callerDone)
+                assertNull(callerResult)
+            } finally {
+                gate.unlock()
+            }
+            assertTrue(loop.awaitVsync(seq1))
+            assertFalse(txRan, "Expired queued transaction must not execute past its deadline")
+        } finally {
+            gate.lock()
+            allowTickFinish = true
             gate.broadcast()
             gate.unlock()
             assertTrue(loop.stopAndJoin())

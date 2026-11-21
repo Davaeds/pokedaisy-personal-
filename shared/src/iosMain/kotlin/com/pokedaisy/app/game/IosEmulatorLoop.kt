@@ -30,6 +30,7 @@ class IosEmulatorLoop(
     private val onTick: (nowSeconds: Double, shouldYield: () -> Boolean) -> Unit,
     private val onResumed: () -> Unit = {},
     private val onStop: () -> Unit = {},
+    private val nowSeconds: () -> Double = { CACurrentMediaTime() },
 ) {
     private enum class State { IDLE, STARTING, RUNNING, STOPPING, STOPPED }
 
@@ -127,7 +128,7 @@ class IosEmulatorLoop(
      */
     fun <T> runSync(timeoutMs: Long = DEFAULT_WAIT_MS, block: () -> T): T? {
         if (isEmuThread) return block()
-        val deadline = CACurrentMediaTime() + timeoutMs / 1000.0
+        val deadline = nowSeconds() + timeoutMs / 1000.0
         val tx = Transaction(deadline, block)
         condition.lock()
         try {
@@ -136,7 +137,7 @@ class IosEmulatorLoop(
             updateYieldFlagLocked()
             condition.broadcast()
             while (tx.state == TxState.QUEUED && (state == State.STARTING || state == State.RUNNING)) {
-                val left = deadline - CACurrentMediaTime()
+                val left = deadline - nowSeconds()
                 if (left <= 0.0) {
                     tx.state = TxState.CANCELLED
                     transactions.remove(tx)
@@ -371,7 +372,7 @@ class IosEmulatorLoop(
                                     val candidate = transactions.removeFirst()
                                     updateYieldFlagLocked()
                                     if (candidate.state == TxState.QUEUED) {
-                                        if (CACurrentMediaTime() >= candidate.deadline) {
+                                        if (nowSeconds() >= candidate.deadline) {
                                             candidate.state = TxState.CANCELLED
                                             condition.broadcast()
                                             continue

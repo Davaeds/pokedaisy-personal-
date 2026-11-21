@@ -444,7 +444,9 @@ class GameViewController(
             return true
         } finally {
             if (!setupSucceeded) {
-                runCatching { beforeCoreStop() }
+                val stopHook = beforeCoreStop
+                if (closed) beforeCoreStop = {}
+                runCatching { stopHook() }
                 runCatching { PkApiCore.stop() }
                 wideApplied = 0L
                 rewindFramesEnabled = false
@@ -455,7 +457,10 @@ class GameViewController(
     }
 
     private fun handleStartFailure() {
-        if (closed) audio.release()
+        if (closed) {
+            beforeCoreStop = {}
+            audio.release()
+        }
         dispatch_async(dispatch_get_main_queue()) {
             active = false
             if (this::gameView.isInitialized) gameView.paused = true
@@ -470,7 +475,9 @@ class GameViewController(
     }
 
     private fun stopCoreOnEmuThread() {
-        runCatching { beforeCoreStop() }
+        val stopHook = beforeCoreStop
+        if (closed) beforeCoreStop = {}
+        runCatching { stopHook() }
         frameBuffer.clearReady()
         PkApiCore.finishSave(FINISH_SAVE_FRAMES)
         PkApiCore.stop()
@@ -576,7 +583,8 @@ class GameViewController(
             pause()
         }
         audio.stop()
-        if (loop.stopAndJoin(stopJoinTimeoutMs)) {
+        val joined = loop.stopAndJoin(stopJoinTimeoutMs)
+        if (joined) {
             audio.release()
         }
         frameBuffer.clearReady()
@@ -600,7 +608,9 @@ class GameViewController(
         beforeStateChange = {}
         beforeStateTransaction = {}
         onCoreStarted = {}
-        beforeCoreStop = {}
+        if (joined) {
+            beforeCoreStop = {}
+        }
         beforeSuspend = { true }
     }
 

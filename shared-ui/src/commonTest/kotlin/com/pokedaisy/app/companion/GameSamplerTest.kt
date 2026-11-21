@@ -188,4 +188,58 @@ class GameSamplerTest {
         assertEquals(takenAfterNewer, telemetry.samplesTaken)
         assertEquals(newerSnap, telemetry.snapshot.value)
     }
+
+    @Test fun forCapturePublishesToTelemetryStoreOnlyOnDeliverAndDropsStaleSampleAfterReset() {
+        val telemetry = TelemetryStore()
+        val emu = Queue(); val worker = Queue(); val main = Queue()
+        val reader = object : MemoryReader {
+            override fun readCoreMemory(addr: Long, size: Int): ByteArray = ByteArray(0)
+        }
+        val delivered = mutableListOf<SnapshotView>()
+        val sampler = GameSampler.forCapture(
+            telemetry = telemetry,
+            capture = { reader },
+            asynchronous = true,
+            game = emu,
+            current = { true },
+            after = { snap ->
+                assertEquals(snap, telemetry.snapshot.value)
+                delivered += snap
+            },
+            deliver = main,
+            worker = worker,
+        )
+        try {
+            val initial = telemetry.snapshot.value
+            // 1. Capture on emu + decode on worker must NOT publish to TelemetryStore yet.
+            sampler.requestOnGame()
+            emu.next()
+            assertEquals(initial, telemetry.snapshot.value)
+            worker.next()
+            assertEquals(1L, telemetry.samplesTaken)
+            assertEquals(initial, telemetry.snapshot.value, "Background decode must not publish _snapshot before Main delivery")
+            assertTrue(delivered.isEmpty())
+
+            // Delivery on Main validates generation, publishes _snapshot, and notifies after().
+            main.next()
+            assertEquals(1, delivered.size)
+            assertEquals(delivered.single(), telemetry.snapshot.value)
+            assertNotEquals(initial, telemetry.snapshot.value)
+
+            // 2. A sample decoded right before telemetry.reset() (e.g. state load) must be dropped on Main.
+            sampler.requestOnGame()
+            emu.next()
+            worker.next()
+            assertEquals(2L, telemetry.samplesTaken)
+            assertEquals(1, delivered.size)
+
+            telemetry.reset()
+            val afterReset = telemetry.snapshot.value
+            main.next()
+            assertEquals(afterReset, telemetry.snapshot.value, "Stale pre-reset decode must not overwrite reset() on Main")
+            assertEquals(1, delivered.size)
+        } finally {
+            sampler.close(); emu.drain(); worker.drain(); main.drain()
+        }
+    }
 }

@@ -9,6 +9,7 @@ import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.cinterop.toKString
 import platform.CoreGraphics.CGSizeMake
+import platform.Foundation.NSCondition
 import platform.Foundation.NSDate
 import platform.Foundation.NSRunLoop
 import platform.Foundation.NSThread
@@ -418,6 +419,75 @@ class GameViewControllerTest {
             assertTrue(frames.value > framesAfterTimeout)
         } finally {
             blockFrame.value = false
+            controller.close()
+            unlink(save)
+        }
+    }
+
+    @Test fun beforeCoreStopStillRunsWhenCloseTimesOutDuringStartup() {
+        val dir = assertNotNull(getenv("PK_DIAGNOSTIC_DIR")?.toKString()).trimEnd('/')
+        val save = "$dir/view-controller-startup-close-timeout.sav"
+        unlink(save)
+        val gate = NSCondition()
+        var startEntered = false
+        var allowStartFinish = false
+        val beforeCoreStopRan = atomic(false)
+        val beforeCoreStopOnEmu = atomic(false)
+        val coreStillUpDuringBeforeStop = atomic(false)
+        val controller = GameViewController("$dir/diagnostic.gb", save) { error("Diagnostic ROM failed to open") }
+        controller.beforeCoreStop = {
+            beforeCoreStopRan.value = true
+            beforeCoreStopOnEmu.value = controller.isEmuThread && !NSThread.isMainThread
+            coreStillUpDuringBeforeStop.value = PkApiCore.readBytes(0xC000, 1) != null
+        }
+        controller.onCoreStarted = {
+            gate.lock()
+            try {
+                startEntered = true
+                gate.broadcast()
+                while (!allowStartFinish) gate.wait()
+            } finally {
+                gate.unlock()
+            }
+        }
+        try {
+            controller.loadViewIfNeeded()
+            val waitStart = CACurrentMediaTime() + 2.0
+            gate.lock()
+            try {
+                while (!startEntered && CACurrentMediaTime() < waitStart) {
+                    gate.waitUntilDate(NSDate.dateWithTimeIntervalSinceNow(0.01))
+                }
+                assertTrue(startEntered, "onCoreStarted did not start on emu thread")
+            } finally {
+                gate.unlock()
+            }
+
+            // close() times out waiting for stopAndJoin() while onCoreStarted is still held;
+            // beforeCoreStop must be retained so the emu thread still unloads cleanly on teardown.
+            controller.parkTimeoutMs = 25L
+            controller.stopJoinTimeoutMs = 25L
+            controller.close()
+            assertFalse(beforeCoreStopRan.value)
+            assertFalse(controller.audioRingFreed)
+
+            gate.lock()
+            allowStartFinish = true
+            gate.broadcast()
+            gate.unlock()
+
+            assertTrue(controller.awaitStopped(2_000L))
+            assertTrue(beforeCoreStopRan.value, "beforeCoreStop must still run after close() timed out during startup")
+            assertTrue(beforeCoreStopOnEmu.value)
+            assertTrue(coreStillUpDuringBeforeStop.value)
+            assertTrue(controller.audioRingFreed)
+            assertNull(PkApiCore.readBytes(0xC000, 1))
+        } finally {
+            gate.lock()
+            allowStartFinish = true
+            gate.broadcast()
+            gate.unlock()
+            controller.awaitStopped(2_000L)
             controller.close()
             unlink(save)
         }
