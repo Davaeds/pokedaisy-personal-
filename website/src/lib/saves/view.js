@@ -1,7 +1,8 @@
 // The /cloud/ pages' views of a save read by gen3.js: the trainer card, the party, the PC, the bag, the Pokédex and one
 // Pokémon's details. Plain DOM, no art from the games: a Pokémon is drawn as a tile in its types' colours with its Dex
 // number. Every string from a save goes in as text (never HTML).
-import { moveInfo, typeName, natureName, natureEffect, itemName, placeName } from './gen3.js';
+// A Pokémon carries its own names (moveList, itemName, placeName), filled in by the reader of its save (gen3.js, nds.js).
+import { typeName, natureName, natureEffect } from './gen3.js';
 
 export const el = (tag, props = {}, ...kids) => {
   const n = document.createElement(tag);
@@ -80,11 +81,13 @@ export function trainerCard(save) {
     el('div', { class: 'facts' },
       fact('Money', `$${t.money.toLocaleString('en-US')}`),
       t.coins ? fact('Coins', t.coins.toLocaleString('en-US')) : null,
-      dex ? fact(dex.national ? 'Pokédex (National)' : `Pokédex (${dex.regionName})`, dex.national ? `${dex.caught} caught · ${dex.seen} seen` : `${dex.regionalCaught} caught · ${dex.regionalSeen} seen`) : null,
+      dex ? (dex.national || !dex.regionalSize
+        ? fact('Pokédex (National)', `${dex.caught} caught · ${dex.seen} seen`)
+        : fact(`Pokédex (${dex.regionName})`, `${dex.regionalCaught} caught · ${dex.regionalSeen} seen`)) : null,
       fact('Saved in game', `${t.saveCount.toLocaleString('en-US')} times`),
     ),
     badges ? el('div', { class: 'badges' },
-      el('span', { class: 'eyebrow', text: `Badges ${badges.filter(Boolean).length} / 8` }),
+      el('span', { class: 'eyebrow', text: `Badges ${badges.filter(Boolean).length} / ${badges.length}` }),
       el('span', { class: 'badge-row' }, badges.map((b, i) => el('span', { class: `badge-dot ${b ? 'on' : ''}`, title: `Badge ${i + 1}`, text: String(i + 1) }))),
     ) : null,
   );
@@ -108,20 +111,19 @@ export function partyCard(mon, onOpen) {
       mon.status ? el('span', { class: `status ${mon.status.toLowerCase()}`, text: mon.status }) : null,
     ),
     mon.isEgg || mon.badEgg ? null : el('div', { class: 'hp-row' }, hpBar(mon.hp, max), el('span', { class: 'small num', text: `${mon.hp} / ${max}` })),
-    mon.isEgg || mon.badEgg ? null : el('ul', { class: 'moves' }, mon.moves.filter(Boolean).map((m, i) => moveLine(m, mon.pp[i], mon.maxPp[i]))),
+    mon.isEgg || mon.badEgg ? null : el('ul', { class: 'moves' }, mon.moveList.filter(Boolean).map(moveLine)),
     mon.isEgg || mon.badEgg ? null : el('div', { class: 'mon-foot small muted' },
-      el('span', { text: mon.heldItem ? `Holds ${itemName(mon.heldItem)}` : 'No item' }),
+      el('span', { text: mon.heldItem ? `Holds ${mon.itemName}` : 'No item' }),
       el('span', { text: `${natureName(mon.nature)} · ${mon.ability.name}` }),
     ),
   );
 }
 
-function moveLine(id, pp, maxPp) {
-  const m = moveInfo(id);
+function moveLine(m) {
   return el('li', {},
-    el('span', { class: 'dot', style: `--t:${typeColor(m?.type)}` }),
-    el('span', { class: 'grow', text: m?.name ?? `Move #${id}` }),
-    el('span', { class: 'muted num', text: `${pp}/${maxPp}` }),
+    el('span', { class: 'dot', style: `--t:${typeColor(m.type)}` }),
+    el('span', { class: 'grow', text: m.name }),
+    el('span', { class: 'muted num', text: `${m.pp}/${m.maxPp}` }),
   );
 }
 
@@ -202,8 +204,8 @@ export function monDetail(mon) {
     el('div', { class: 'detail-facts' },
       fact('HP', `${mon.hp} / ${max}`),
       fact('Nature', natureName(mon.nature)),
-      fact('Ability', mon.ability.name),
-      fact('Held item', mon.heldItem ? itemName(mon.heldItem) : 'None'),
+      fact('Ability', mon.hiddenAbility ? `${mon.ability.name} (hidden)` : mon.ability.name),
+      fact('Held item', mon.heldItem ? mon.itemName : 'None'),
       fact('Hidden Power', `${typeName(mon.hiddenPower.type)} ${mon.hiddenPower.power}`),
       fact('Friendship', String(mon.friendship)),
     ),
@@ -212,14 +214,13 @@ export function monDetail(mon) {
       el('span', { class: 'small muted', text: mon.level >= 100 ? `${mon.exp.toLocaleString('en-US')} EXP, the most there is` : `${mon.exp.toLocaleString('en-US')} EXP · ${mon.progress.toNext.toLocaleString('en-US')} to Lv. ${mon.level + 1}` }),
     )),
     section('Moves', el('table', { class: 'table compact' },
-      el('thead', {}, el('tr', {}, el('th', { text: 'Move' }), el('th', { text: 'Type' }), el('th', { class: 'num', text: 'Power' }), el('th', { class: 'num', text: 'Acc.' }), el('th', { class: 'num', text: 'PP' }))),
-      el('tbody', {}, mon.moves.map((id, i) => {
-        if (!id) return null;
-        const m = moveInfo(id);
-        return el('tr', {}, el('td', { class: 'strong', text: m?.name ?? `#${id}` }), el('td', {}, m ? typeChip(m.type) : null),
-          el('td', { class: 'num', text: m?.power > 1 ? String(m.power) : '-' }), el('td', { class: 'num', text: m?.accuracy ? String(m.accuracy) : '-' }),
-          el('td', { class: 'num', text: `${mon.pp[i]} / ${mon.maxPp[i]}` }));
-      })),
+      el('thead', {}, el('tr', {}, el('th', { text: 'Move' }), el('th', { text: 'Type' }),
+        mon.moveList.some((m) => m?.category != null) ? el('th', { text: 'Kind' }) : null,
+        el('th', { class: 'num', text: 'Power' }), el('th', { class: 'num', text: 'Acc.' }), el('th', { class: 'num', text: 'PP' }))),
+      el('tbody', {}, mon.moveList.map((m) => (m ? el('tr', {}, el('td', { class: 'strong', text: m.name }), el('td', {}, typeChip(m.type)),
+        m.category != null ? el('td', { class: 'small', text: ['Status', 'Physical', 'Special'][m.category] ?? '' }) : null,
+        el('td', { class: 'num', text: m.power > 1 ? String(m.power) : '-' }), el('td', { class: 'num', text: m.accuracy ? String(m.accuracy) : '-' }),
+        el('td', { class: 'num', text: `${m.pp} / ${m.maxPp}` })) : null))),
     )),
     section('Stats', el('table', { class: 'table compact stats' },
       el('thead', {}, el('tr', {}, el('th', { text: 'Stat' }), el('th', { class: 'num', text: 'Value' }), el('th', { class: 'num', text: 'IV' }), el('th', { text: `EV (${evTotal} / 510)` }))),
@@ -227,7 +228,8 @@ export function monDetail(mon) {
     ), nature ? el('p', { class: 'small muted', text: `${natureName(mon.nature)} raises ${STAT_LABELS[nature.up]} and lowers ${STAT_LABELS[nature.down]}.` }) : null),
     section('Where it\'s from', el('div', { class: 'detail-facts' },
       fact('Trainer', `${mon.otName || '?'} (${mon.otGender === 'female' ? '♀' : '♂'}) · ID ${pad(mon.tid, 5)}`),
-      fact('Met', [placeName(mon.metLocation), mon.metLevel ? `at Lv. ${mon.metLevel}` : 'hatched from an egg'].filter(Boolean).join(', ')),
+      fact('Met', [mon.placeName, mon.metLevel ? `at Lv. ${mon.metLevel}` : 'hatched from an egg'].filter(Boolean).join(', ')),
+      mon.metDate ? fact('Met on', mon.metDate) : null,
       fact('Game', mon.metGame || '?'),
       fact('Ball', mon.ball || '?'),
       mon.language && mon.language !== 'English' ? fact('Language', mon.language) : null,

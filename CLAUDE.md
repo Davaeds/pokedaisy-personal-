@@ -57,7 +57,7 @@ later), never "testers"; `cloudMembers/{uid}` is each one's gate (functions/gate
 `cloudMembers/{uid}` and the kill switch. **A stale save never overwrites newer progress**: `SyncPlanner` (a per-game baseline: both changed = a conflict
 the player picks, nothing lost) and the rules (a head moves only rev -> rev + 1). Never write a save without a backup first (`SaveHooks.backup`), never
 while a core has it open, never count a blank save as progress; save files only, no states (the user's call). Sign-in: Google (Credential Manager) or a code
-(`/link/`, ADD A DEVICE). Players' web page `/cloud/` (a Gen 3 save's trainer / party / PC / bag / Pokédex read in the browser: `website/src/lib/saves/gen3.js`, keep in step with the app's save readers; `gen3-data.json` from `scripts/gen-save-data.mjs`). Removed members: cut off at once, data deleted after 30 days.
+(`/link/`, ADD A DEVICE). Players' web page `/cloud/` (a Gen 3 or DS save's trainer / party / PC / bag / Pokédex read in the browser: `website/src/lib/saves/gen3.js` / `nds.js`, keep in step with the app's save readers; `gen3-data.json` from `scripts/gen-save-data.mjs`, `ds-data.json` from `scripts/gen_web_ds_data.py` and the player's carts). Removed members: cut off at once, data deleted after 30 days.
 
 ## The user manual (`docs/manual/`): keep it current
 

@@ -4508,7 +4508,12 @@ emulators in `npm run test:rules` (Java and firebase-tools needed; not part of `
 `scripts/gen-save-data.mjs` writes from the app's generated Kotlin (names and numbers only; `test/saves-gen3.test.js` builds
 saves the games' way and fails while the JSON is stale). The family comes from the sector checksums plus which layout makes
 sense (FireRed's and Ruby's blocks checksum as Emerald's when the extra bytes are blank); names only for retail titles and
-their randomized runs, hacks get the trainer card. The DS and Game Boy saves aren't read yet), `/admin/cloud/` (the owner only: admin claim + owner email + a sign-in with the authenticator from the last 30
+their randomized runs, hacks get the trainer card. DS saves the same way: `src/lib/saves/nds.js` is the app's Gen4Save /
+Gen5Save in JavaScript (Diamond / Pearl / Platinum / HeartGold / SoulSilver / Black / White / Black 2 / White 2, loaded only
+when a DS game is opened) over `ds-data.json`, which `scripts/gen_web_ds_data.py` writes from the player's own Black 2, Black,
+Platinum and HeartGold carts (base stats, growth rates, abilities, moves with Gen 4's own PP / power from Platinum, the
+regional Pokédex orders) plus the app's Gen 4 charmap, items and machine tables; `test/saves-nds.test.js`. Game Boy saves
+aren't read yet), `/admin/cloud/` (the owner only: admin claim + owner email + a sign-in with the authenticator from the last 30
 days + App Check; a dashboard of its own, not the site's look: members table, a drawer per member with their saves, devices,
 ROMs, plan and limits, "remember this browser" after the code).
 

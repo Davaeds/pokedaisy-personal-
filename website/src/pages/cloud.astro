@@ -13,7 +13,12 @@ import '../styles/dash.css';
 const favicon = `data:image/svg+xml,${encodeURIComponent(spriteSvg('logo').svg)}`;
 // The retail games' titles (the library's names, which the app puts on each cloud save): those use the games' own
 // Pokémon, moves and items. Japanese carts are left out: their saves are laid out another way.
-const retailTitles = [...new Set([...Object.values(compat.baseCodes), ...compat.retail.filter((r) => !r.code.endsWith('J')).map((r) => r.title)])];
+const retailTitles = [...new Set([
+  ...Object.values(compat.baseCodes),
+  ...compat.retail.filter((r) => !r.code.endsWith('J')).map((r) => r.title),
+  // The DS carts (Japanese and Korean ones keep their saves another way); their hacks (compat.dsHacks) aren't here.
+  ...compat.ds.filter((r) => !/[JK]$/.test(r.code)).map((r) => r.title),
+])];
 ---
 <!doctype html>
 <html lang="en">
@@ -493,7 +498,7 @@ const retailTitles = [...new Set([...Object.values(compat.baseCodes), ...compat.
   async function openGames() {
     usageKpis();
     const q = $('[data-search]').value.trim().toLowerCase();
-    const list = [...[...local.entries()].map(([key, l]) => ({ key, title: l.title, platform: 'gba', local: true })), ...heads]
+    const list = [...[...local.entries()].map(([key, l]) => ({ key, title: l.title, platform: l.platform, local: true })), ...heads]
       .filter((h) => !q || String(h.title ?? '').toLowerCase().includes(q) || String(h.summary?.trainer ?? '').toLowerCase().includes(q));
     $('[data-games-empty]').hidden = heads.length > 0 || local.size > 0;
     $('[data-games]').replaceChildren(...list.map(gameCard));
@@ -527,7 +532,8 @@ const retailTitles = [...new Set([...Object.values(compat.baseCodes), ...compat.
     if (!file) return;
     const bytes = new Uint8Array(await file.arrayBuffer());
     const key = `local-${Date.now()}`;
-    local.set(key, { title: file.name.replace(/\.(sav|srm|dsv)$/i, ''), bytes });
+    // 512 KB and more: a DS save; a GBA one is 128 KB (or 64 KB with a few hacks).
+    local.set(key, { title: file.name.replace(/\.(sav|srm|dsv)$/i, ''), bytes, platform: bytes.length >= 0x80000 ? 'nds' : 'gba' });
     location.hash = `#game/${key}/overview`;
   });
 
@@ -556,15 +562,18 @@ const retailTitles = [...new Set([...Object.values(compat.baseCodes), ...compat.
   }
 
   /** What the page can show of [head]'s save: a Gen 3 reading, or null (then the app's summary). */
-  function readable(head, bytes) {
-    if (head.platform !== 'gba' || !bytes) return null;
+  // The DS reader and its tables (~35 KB gzipped) load only when a DS game is opened.
+  const READERS = { gba: async () => readGen3, nds: async () => (await import('../lib/saves/nds.js')).readNds };
+  async function readable(head, bytes) {
+    if (!READERS[head.platform] || !bytes) return null;
+    const read = await READERS[head.platform]();
     const names = head.local || usesRetailNames(head.title, retail);
-    const r = readGen3(bytes, { names });
+    const r = read(bytes, { names });
     return r.ok ? r : null;
   }
 
   async function openGame(key, tab) {
-    const head = local.has(key) ? { key, title: local.get(key).title, platform: 'gba', local: true } : heads.find((h) => h.key === key);
+    const head = local.has(key) ? { key, title: local.get(key).title, platform: local.get(key).platform, local: true } : heads.find((h) => h.key === key);
     if (!head) { location.hash = '#games'; return; }
     if (!gameState || gameState.head.key !== key) {
       gameState = { head, versions: [], versionId: head.versionId, save: undefined, box: 0, pocket: 0, dexFilter: 'all', dexRegional: true, query: '' };
@@ -582,9 +591,9 @@ const retailTitles = [...new Set([...Object.values(compat.baseCodes), ...compat.
 
     gameState.versions = await versionsOf(key);
     if (gameState.save === undefined) {
-      // Only a GBA save is read here yet: the others aren't downloaded at all.
-      gameState.save = head.platform !== 'gba' ? null
-        : readable(head, await bytesOf(key, gameState.versionId).catch((e) => { console.error(e); return null; }));
+      // Only GBA and DS saves are read here yet: the others aren't downloaded at all.
+      gameState.save = !READERS[head.platform] ? null
+        : await readable(head, await bytesOf(key, gameState.versionId).catch((e) => { console.error(e); return null; }));
     }
     const save = gameState.save;
     const pick = $('[data-version-pick]');
@@ -614,7 +623,7 @@ const retailTitles = [...new Set([...Object.values(compat.baseCodes), ...compat.
 
   function overviewTab(head, save) {
     if (!save) {
-      const why = head.platform === 'gba'
+      const why = READERS[head.platform]
         ? "This game's save is laid out its own way, so the page can't show what's in it yet. Its save history is under SAVE HISTORY."
         : `Seeing what's in ${PLATFORMS[head.platform] ?? 'these'} saves on the web is coming soon. Its save history is under SAVE HISTORY.`;
       const known = !head.local && head.summary && Object.keys(head.summary).length > 0;
@@ -691,19 +700,21 @@ const retailTitles = [...new Set([...Object.values(compat.baseCodes), ...compat.
       el('span', { class: 'big', text: `${caught} / ${size}` }),
       el('span', { class: 'bar' }, el('i', { style: `width:${Math.round(caught / size * 100)}%` })),
       el('span', { class: 'small muted', text: `${caught} caught · ${seen} seen` }));
+    const hasRegion = d.regionalSize > 0;
+    if (!hasRegion) gs.dexRegional = false;
     const summary = el('div', { class: 'dex-summary' },
-      meter(`${d.regionName} Pokédex`, d.regionalCaught, d.regionalSeen, d.regionalSize),
-      meter(d.national ? 'National Pokédex' : 'National Pokédex (not unlocked yet)', d.caught, d.seen, 386));
+      hasRegion ? meter(`${d.regionName} Pokédex`, d.regionalCaught, d.regionalSeen, d.regionalSize) : null,
+      meter(d.national ? 'National Pokédex' : 'National Pokédex (not unlocked yet)', d.caught, d.seen, d.entries.length));
     const filters = el('div', { class: 'pockets' });
     const grid = el('div');
     const draw = () => {
       const opts = [['all', 'All'], ['caught', 'Caught'], ['seen', 'Seen, not caught'], ['missing', 'Not caught']];
       filters.replaceChildren(
-        ...[[true, d.regionName], [false, 'National']].map(([r, label]) => el('button', { class: `chip ${gs.dexRegional === r ? 'on' : ''}`, onclick: () => { gs.dexRegional = r; draw(); }, text: label })),
-        el('span', { class: 'spacer', style: 'flex:0 0 12px' }),
+        ...(hasRegion ? [[true, d.regionName], [false, 'National']] : []).map(([r, label]) => el('button', { class: `chip ${gs.dexRegional === r ? 'on' : ''}`, onclick: () => { gs.dexRegional = r; draw(); }, text: label })),
+        hasRegion ? el('span', { class: 'spacer', style: 'flex:0 0 12px' }) : null,
         ...opts.map(([v, label]) => el('button', { class: `chip ${gs.dexFilter === v ? 'on' : ''}`, onclick: () => { gs.dexFilter = v; draw(); }, text: label })),
       );
-      let list = gs.dexRegional ? d.entries.filter((e) => e.regional > 0 && e.regional <= d.regionalSize).sort((a, b) => a.regional - b.regional) : d.entries;
+      let list = gs.dexRegional ? d.entries.filter((e) => e.inRegion).sort((a, b) => a.regional - b.regional) : d.entries;
       list = list.filter((e) => gs.dexFilter === 'all' || (gs.dexFilter === 'caught' ? e.caught : gs.dexFilter === 'seen' ? e.seen && !e.caught : !e.caught));
       grid.replaceChildren(list.length ? dexGrid(list, gs.dexRegional) : el('p', { class: 'empty', text: 'Nothing here.' }));
     };

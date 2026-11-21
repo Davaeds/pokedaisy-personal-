@@ -359,6 +359,14 @@ function describe(raw, party = null) {
     status: party ? statusOf(party.status) : '',
     hiddenPower: hiddenPower(raw.ivs),
     progress: expProgress(raw.species, raw.exp, level),
+    // The names the pages show, here so a DS save's reader (nds.js) can give its own.
+    moveList: raw.moves.map((id, i) => {
+      if (!id) return null;
+      const m = DATA.moves[id];
+      return { id, name: m?.name ?? `Move #${id}`, type: m?.type ?? 0, power: m?.power ?? 0, accuracy: m?.accuracy ?? 0, pp: raw.pp[i], maxPp: raw.maxPp[i] };
+    }),
+    itemName: raw.heldItem ? itemName(raw.heldItem) : '',
+    placeName: placeName(raw.metLocation),
   };
 }
 
@@ -452,11 +460,12 @@ export function readGen3(bytes, { names = true, only = null } = {}) {
     const n = DATA.national[species];
     if (n < 1 || n > 386) continue;
     const regional = f.regional === 'kanto' ? (n <= 151 ? n : 0) : DATA.hoenn[species];
-    entries[n] = { national: n, regional, species, name: speciesName(species), types: speciesTypes(species), seen: dexBit(0x44, n), caught: dexBit(0x10, n) };
+    const inRegion = regional > 0 && regional <= (f.regional === 'kanto' ? 151 : 202);
+    entries[n] = { national: n, regional, inRegion, species, name: speciesName(species), types: speciesTypes(species), seen: dexBit(0x44, n), caught: dexBit(0x10, n) };
   }
   const list = entries.filter(Boolean);
   const nationalOn = sb2[f.nationalMagicOff] === f.nationalMagic && variable(f.nationalVar) === f.nationalVarValue && flag(f.nationalFlag);
-  const reg = list.filter((e) => e.regional > 0 && e.regional <= (f.regional === 'kanto' ? 151 : 202));
+  const reg = list.filter((e) => e.inRegion);
   const dex = {
     entries: list,
     national: nationalOn,

@@ -104,6 +104,7 @@ at once, and its saves on that device stay.
 The saves on your devices always stay.
 
 You can also see your saves on the web at pokedaisy.com/cloud: download one, restore an older one, or upload a save file
-from another emulator. For FireRed, LeafGreen, Ruby, Sapphire and Emerald it also shows what's in the save: your trainer
+from another emulator. For FireRed, LeafGreen, Ruby, Sapphire, Emerald and the DS games (Diamond, Pearl, Platinum, HeartGold, SoulSilver,
+Black, White, Black 2 and White 2) it also shows what's in the save: your trainer
 card, your party (tap one for its stats, moves and where you met it), every PC box, your bag and your Pokédex. `Showing`
 switches to an older save, and `Open a save file` reads one from your computer without sending it anywhere.
