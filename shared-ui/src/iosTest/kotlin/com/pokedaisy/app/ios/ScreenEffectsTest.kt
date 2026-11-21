@@ -72,6 +72,50 @@ class ScreenEffectsTest {
         }
     }
 
+    @Test fun hiResExternalTextureAlignsScanlinesAndFiltersToLogicalPixelsWhilePreservingTexels() = runBlocking {
+        val r = renderer() ?: return@runBlocking
+        // 4x4 texels (2x scale) representing a 2x2 logical picture: left half of each logical pixel is brighter than right half.
+        val desc = MTLTextureDescriptor.texture2DDescriptorWithPixelFormat(MTLPixelFormatRGBA8Unorm, 4u, 4u, false)
+        desc.usage = MTLTextureUsageShaderRead; desc.storageMode = MTLStorageModeShared
+        val ext = assertNotNull(r.device.newTextureWithDescriptor(desc))
+        val texels = ByteArray(4 * 4 * 4) { i ->
+            val x = (i / 4) % 4
+            when (i % 4) {
+                0 -> (if (x % 2 == 0) 200 else 80).toByte()
+                1 -> (if (x % 2 == 0) 140 else 60).toByte()
+                2 -> (if (x % 2 == 0) 100 else 40).toByte()
+                else -> (-1).toByte()
+            }
+        }
+        texels.usePinned {
+            ext.replaceRegion(cValue<MTLRegion> { size.width = 4u; size.height = 4u; size.depth = 1u }, 0u, it.addressOf(0), 16u)
+        }
+        assertTrue(r.setExternalTexture(ext, logicalW = 2, logicalH = 2, texelW = 4, texelH = 4))
+        assertTrue(r.isHiRes)
+
+        // Scanlines align to the 2 logical rows (16px each in a 32px output, so y % 16 < 8 is darkened),
+        // while preserving distinct left vs right sub-texels inside logical pixel 0.
+        assertTrue(r.configureEffects(MetalScreenEffects.picture(ScreenFilter.SCANLINES, GridStrength.MEDIUM, false, false)))
+        val scan = renderGamePixels(r, 64, 32)
+        for (y in listOf(4, 12, 20, 28)) {
+            val dim = y % 16 < 8
+            val leftR = scan[(y * 64 + 8) * 4 + 2].toInt() and 255
+            val rightR = scan[(y * 64 + 24) * 4 + 2].toInt() and 255
+            val expectLeft = if (dim) 100 else 200
+            val expectRight = if (dim) 40 else 80
+            assertTrue(abs(leftR - expectLeft) <= 2, "row $y left sub-texel got $leftR expected $expectLeft")
+            assertTrue(abs(rightR - expectRight) <= 2, "row $y right sub-texel got $rightR expected $expectRight")
+        }
+
+        // Color correction preserves hi-res detail and unlit/filters run cleanly without crashing or flattening sub-texels.
+        for (filter in ScreenFilter.entries) {
+            assertTrue(r.configureEffects(MetalScreenEffects.picture(filter, GridStrength.MEDIUM, true, true)), filter.name)
+            val pixels = renderGamePixels(r, 64, 32)
+            assertTrue(pixels.indices.filter { it % 4 != 3 }.any { pixels[it] != 0.toByte() }, filter.name)
+            assertTrue(pixels.indices.filter { it % 4 == 3 }.all { pixels[it] == (-1).toByte() }, filter.name)
+        }
+    }
+
 }
 
 internal fun renderGamePixels(r: GameRenderer,w: Int,h: Int): ByteArray {

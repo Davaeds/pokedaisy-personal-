@@ -27,6 +27,7 @@ class AudioRing(val capacityFrames: Int) {
     // Frames ever written and ever read; only their difference matters.
     private val written = atomic(0)
     private val readCount = atomic(0)
+    private val freed = atomic(false)
 
     /** Stereo frames waiting to be heard. */
     val available: Int get() = written.value - readCount.value
@@ -66,6 +67,8 @@ class AudioRing(val capacityFrames: Int) {
         readCount.value = written.value
     }
 
-    /** Frees the samples; nothing may use the ring after. */
-    fun free() = nativeHeap.free(samples.rawValue)
+    /** Frees the samples; nothing may use the ring after. Idempotent. */
+    fun free() {
+        if (freed.compareAndSet(false, true)) nativeHeap.free(samples.rawValue)
+    }
 }

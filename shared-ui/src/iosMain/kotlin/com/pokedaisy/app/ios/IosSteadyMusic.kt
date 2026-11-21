@@ -15,6 +15,9 @@ import com.pokedaisy.app.companion.data.RomIdentityReader
 import com.pokedaisy.app.core.openSoundRenderCore
 import com.pokedaisy.app.game.GameViewController
 import com.pokedaisy.app.game.steadyClockMillis
+import kotlinx.atomicfu.atomic
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -31,6 +34,7 @@ import platform.Foundation.NSNumber
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSUserDomainMask
+import kotlin.concurrent.Volatile
 
 /** Retires the worker with its game and supplies iOS storage and the native player's song observations. */
 internal class IosSteadyMusic(
@@ -39,41 +43,66 @@ internal class IosSteadyMusic(
 ) {
     private class Active(val owner: SteadyMusic, val worker: SongRenderer, val source: SteadyMusicSource)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private var active: Active? = null
-    private var initialized = false
+    private val lock = SynchronizedObject()
+    private val initialized = atomic(false)
+    @Volatile private var active: Active? = null
+    @Volatile private var closed = false
     private val needsClick = gba && !click.hasOwn
     private var pauseStarted: Long? = null
 
+    /** Emulator thread, after each frame. */
     fun frame(mode: FfMusicMode, wantsFf: Boolean, clickOn: Boolean) {
+        if (closed) return
         val steady = mode == FfMusicMode.STEADY
-        if (!initialized && (steady || clickOn && needsClick)) {
-            initialized = true
+        if ((steady || clickOn && needsClick) && initialized.compareAndSet(false, true)) {
             scope.launch {
-                active = withContext(Dispatchers.IO) {
+                val prepared = withContext(Dispatchers.IO) {
                     runCatching { prepare(steady) }.onFailure { Logs.i("FF music: ${it.message}") }.getOrNull()
-                }?.also { it.worker.start() }
+                }
+                if (prepared == null) return@launch
+                val started = synchronized(lock) {
+                    if (closed) false else {
+                        prepared.worker.start()
+                        active = prepared
+                        true
+                    }
+                }
+                if (!started) prepared.worker.stop()
             }
         }
-        val pipe = active
-        if (pipe == null) return
+        val pipe = active ?: return
         val key = if (steady) pipe.source.current(InProcessReader) else null
-        pipe.owner.observe(key, steady, wantsFf, pipe.worker::request, pipe.worker::willRender)
-        game.steadyClip = pipe.owner.clip
-        game.steadyAwaiting = pipe.owner.awaitingClip
-    }
-
-    fun pause(paused: Boolean) {
-        val now = steadyClockMillis()
-        if (paused) pauseStarted = now else {
-            pauseStarted?.let { active?.owner?.holdFor(now - it) }
-            pauseStarted = null
+        synchronized(lock) {
+            if (closed || active !== pipe) return
+            pipe.owner.observe(key, steady, wantsFf, pipe.worker::request, pipe.worker::willRender)
+            game.steadyClip = pipe.owner.clip
+            game.steadyAwaiting = pipe.owner.awaitingClip
         }
     }
 
+    /** Main thread, on app resign/become-active. */
+    fun pause(paused: Boolean) {
+        synchronized(lock) {
+            if (closed) return
+            val now = steadyClockMillis()
+            if (paused) pauseStarted = now else {
+                pauseStarted?.let { active?.owner?.holdFor(now - it) }
+                pauseStarted = null
+            }
+        }
+    }
+
+    /** Main thread, on game close. */
     fun close() {
+        closed = true
         scope.cancel()
-        active?.worker?.stop()
-        active = null
+        val pipe = synchronized(lock) {
+            val current = active
+            active = null
+            pauseStarted = null
+            current
+        }
+        pipe?.worker?.stop()
         game.steadyClip = null
         game.steadyAwaiting = false
     }

@@ -1,0 +1,249 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
+package com.pokedaisy.app.game
+
+import com.pokedaisy.app.GbaControls
+import com.pokedaisy.app.companion.data.CoreKey
+import com.pokedaisy.app.companion.data.KeyCodes
+import kotlinx.atomicfu.atomic
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.usePinned
+import platform.Foundation.NSThread
+import platform.GameController.*
+import platform.Metal.MTLTextureDescriptor
+import platform.Metal.MTLPixelFormatRGBA8Unorm
+import platform.Metal.MTLStorageModeShared
+import platform.Metal.MTLTextureUsageShaderRead
+import platform.QuartzCore.CACurrentMediaTime
+import kotlin.test.*
+
+class IosEmulatorLoopTest {
+    @Test fun singleDedicatedBackgroundThreadOwnsLifecycleTicksPostsAndTransactions() {
+        val lock = SynchronizedObject()
+        val observedThreads = mutableSetOf<NSThread>()
+        var sawMain = false
+        val events = mutableListOf<String>()
+
+        fun mark(tag: String) {
+            synchronized(lock) {
+                observedThreads += NSThread.currentThread
+                if (NSThread.isMainThread) sawMain = true
+                events += tag
+            }
+        }
+
+        val loop = IosEmulatorLoop(
+            name = "test-emu-thread",
+            acquireCoreLock = false,
+            onStart = { mark("start"); true },
+            onTick = { _, _ -> mark("tick") },
+            onResumed = { mark("resumed") },
+            onStop = { mark("stop") },
+        )
+
+        assertTrue(loop.start())
+        assertTrue(loop.awaitStarted())
+        assertTrue(loop.isRunning)
+        assertTrue(loop.isReady)
+        assertFalse(loop.isEmuThread)
+
+        assertTrue(loop.post { mark("post") })
+        val seq1 = loop.signalVsync(CACurrentMediaTime())
+        assertTrue(loop.awaitVsync(seq1))
+
+        val txResult = loop.runSync {
+            mark("tx")
+            assertTrue(loop.isEmuThread)
+            // Re-entrant runSync on the emulator thread runs inline without deadlocking.
+            assertEquals(42, loop.runSync { mark("reentrant"); 42 })
+            "ok"
+        }
+        assertEquals("ok", txResult)
+
+        // Nested park holds keep ticks blocked while still servicing synchronous transactions.
+        assertTrue(loop.park())
+        assertTrue(loop.park())
+        loop.signalVsync(CACurrentMediaTime())
+        assertEquals("paused-tx", loop.runSync { mark("paused-tx"); "paused-tx" })
+        loop.unpark()
+        // Still parked from the first hold.
+        assertEquals("still-parked", loop.runSync { mark("still-parked"); "still-parked" })
+        loop.unpark()
+
+        val seq2 = loop.signalVsync(CACurrentMediaTime())
+        assertTrue(loop.awaitVsync(seq2))
+        assertTrue(loop.stopAndJoin())
+        assertFalse(loop.isRunning)
+        assertNull(loop.runSync { "after-stop" })
+
+        assertFalse(sawMain, "Emulator loop callback ran on main thread")
+        assertEquals(1, synchronized(lock) { observedThreads.size })
+        val log = synchronized(lock) { events.toList() }
+        assertEquals("start", log.first())
+        assertEquals("stop", log.last())
+        assertTrue("post" in log && "tx" in log && "reentrant" in log && "paused-tx" in log && "resumed" in log)
+    }
+
+    @Test fun syncTransactionPreemptsFastForwardBatchViaShouldYield() {
+        val batchEntered = atomic(false)
+        val batchYielded = atomic(false)
+        val loop = IosEmulatorLoop(
+            name = "test-emu-yield",
+            acquireCoreLock = false,
+            onStart = { true },
+            onTick = { _, shouldYield ->
+                batchEntered.value = true
+                val limit = CACurrentMediaTime() + 2.0
+                while (!shouldYield() && CACurrentMediaTime() < limit) {
+                    NSThread.sleepForTimeInterval(0.001)
+                }
+                batchYielded.value = shouldYield()
+            },
+        )
+        try {
+            assertTrue(loop.start())
+            assertTrue(loop.awaitStarted())
+            loop.signalVsync(CACurrentMediaTime())
+            val waitUntil = CACurrentMediaTime() + 2.0
+            while (!batchEntered.value && CACurrentMediaTime() < waitUntil) {
+                NSThread.sleepForTimeInterval(0.001)
+            }
+            assertTrue(batchEntered.value)
+            assertEquals("preempted", loop.runSync(2_000L) { "preempted" })
+            assertTrue(batchYielded.value)
+        } finally {
+            assertTrue(loop.stopAndJoin())
+        }
+    }
+
+    @Test fun failedStartupStopsCleanlyAndRejectsTransactions() {
+        val failed = atomic(false)
+        val loop = IosEmulatorLoop(
+            name = "test-emu-fail",
+            acquireCoreLock = false,
+            onStart = { false },
+            onStartFailed = { failed.value = true },
+            onTick = { _, _ -> error("tick should never run after failed start") },
+            onStop = { error("onStop should not run when onStart failed") },
+        )
+        assertTrue(loop.start())
+        assertFalse(loop.awaitStarted())
+        assertTrue(loop.stopAndJoin())
+        assertTrue(failed.value)
+        assertFalse(loop.isRunning)
+        assertNull(loop.runSync { true })
+    }
+
+    @Test fun frameBufferStagesIndependentCpuCopiesAndLatestLogicalTexelMetadataWithoutMetal() {
+        val staging = IosFrameBuffer()
+        assertFalse(staging.hasPendingFrame)
+        assertFalse(staging.consumeCpu { _, _, _, _, _, _ -> error("no frame published yet") })
+
+        val first = ByteArray(2 * 2 * 4) { 11 }
+        val second = ByteArray(4 * 4 * 4) { i -> (i % 251).toByte() }
+        val expectedSecond = second.copyOf()
+        val win = com.pokedaisy.app.WideCamera.Window(1, 2, 2, 2, -0.5f, -1.0f, 3f)
+
+        first.usePinned { assertTrue(staging.publishCpuFrame(it.addressOf(0), 2, 2)) }
+        second.usePinned {
+            assertTrue(staging.publishCpuFrame(it.addressOf(0), logicalW = 2, logicalH = 2, texelW = 4, texelH = 4, window = win))
+        }
+        // Mutating caller memory after publish must never corrupt the staged copy.
+        second.fill(0)
+        assertEquals(2L, staging.publishedFrames)
+        assertTrue(staging.hasPendingFrame)
+
+        var presented = false
+        assertTrue(staging.consumeCpu { pixels, logicalW, logicalH, texelW, texelH, window ->
+            presented = true
+            assertEquals(2, logicalW)
+            assertEquals(2, logicalH)
+            assertEquals(4, texelW)
+            assertEquals(4, texelH)
+            assertEquals(win, window)
+            assertContentEquals(expectedSecond, pixels.copyOf(texelW * texelH * 4))
+            true
+        })
+        assertTrue(presented)
+        assertFalse(staging.hasPendingFrame)
+        assertFalse(staging.consumeCpu { _, _, _, _, _, _ -> error("already consumed") })
+
+        // Reject invalid dimensions without flipping dirty.
+        first.usePinned { assertFalse(staging.publishCpuFrame(it.addressOf(0), 0, 2)) }
+        assertFalse(staging.hasPendingFrame)
+
+        staging.clearReady()
+        staging.clearPresented()
+    }
+
+    @Test fun frameBufferStagesCpuCopiesAndExternalHiResTexturesSafely() {
+        val renderer = GameRenderer.create() ?: return
+        val staging = IosFrameBuffer()
+        assertFalse(staging.hasPendingFrame)
+        assertFalse(staging.presentInto(renderer))
+
+        // First CPU frame is overwritten before presentation; only the newest frame uploads.
+        val first = ByteArray(2 * 2 * 4) { 10 }
+        val second = ByteArray(2 * 2 * 4) { 77 }
+        first.usePinned { assertTrue(staging.publishCpuFrame(it.addressOf(0), 2, 2)) }
+        second.usePinned { assertTrue(staging.publishCpuFrame(it.addressOf(0), 2, 2)) }
+        // Mutating caller memory after publish must not corrupt the staged copy.
+        second.fill(0)
+        assertEquals(2L, staging.publishedFrames)
+        assertTrue(staging.hasPendingFrame)
+        assertTrue(staging.presentInto(renderer))
+        assertFalse(staging.hasPendingFrame)
+        assertEquals(2, renderer.logicalWidth)
+        assertEquals(2, renderer.texelWidth)
+        assertFalse(renderer.isHiRes)
+
+        // External 2x hi-res texture swaps handle with independent logical vs. texel sizes.
+        val desc = MTLTextureDescriptor.texture2DDescriptorWithPixelFormat(MTLPixelFormatRGBA8Unorm, 8u, 8u, false)
+        desc.usage = MTLTextureUsageShaderRead
+        desc.storageMode = MTLStorageModeShared
+        val ext = assertNotNull(renderer.device.newTextureWithDescriptor(desc))
+        assertTrue(staging.publishExternalTexture(ext, logicalW = 2, logicalH = 2, texelW = 4, texelH = 4))
+        assertTrue(staging.presentInto(renderer))
+        assertEquals(2, renderer.logicalWidth)
+        assertEquals(2, renderer.logicalHeight)
+        assertEquals(4, renderer.texelWidth)
+        assertEquals(4, renderer.texelHeight)
+        assertTrue(renderer.isHiRes)
+
+        staging.clearReady()
+        staging.clearPresented()
+        renderer.clearFrame()
+        assertEquals(0, renderer.logicalWidth)
+        assertEquals(0, renderer.texelWidth)
+    }
+
+    @Test fun gameInputPublishesImmutableManualSnapshotsAndIsolatesClearTouchAndPress() {
+        val pad = assertNotNull(GCController.controllerWithExtendedGamepad().extendedGamepad)
+        val input = GameInput({ listOf(pad) }, { GbaControls.KeyMaps(mapOf(KeyCodes.BUTTON_A to CoreKey.A), emptyMap()) })
+        pad.buttonA.setValue(1f)
+        pad.rightThumbstick.setValueForXAxis(0.6f, yAxis = -0.4f)
+        input.touchKeys = CoreKey.B
+        input.poll()
+
+        val snap = input.snapshot()
+        assertEquals(CoreKey.A or CoreKey.B, snap.mask)
+        assertEquals(0.6f, snap.cameraX)
+        assertEquals(0.4f, snap.cameraY)
+
+        // Mutating touchKeys without poll does not alter the already-published snapshot until poll/clearTouch.
+        input.touchKeys = 0
+        assertEquals(CoreKey.A or CoreKey.B, input.snapshot().mask)
+
+        // clearTouch immediately clears touch in the published snapshot while preserving hardware state.
+        input.clearTouch()
+        assertEquals(CoreKey.A, input.snapshot().mask)
+
+        // Synthetic press channel is independent from the manual snapshot.
+        input.setPress(CoreKey.SELECT)
+        assertEquals(CoreKey.A or CoreKey.SELECT, input.keys())
+        input.setPress(0)
+        assertEquals(CoreKey.A, input.keys())
+    }
+}

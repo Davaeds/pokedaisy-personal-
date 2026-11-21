@@ -386,7 +386,7 @@ internal class IosCompanionSettings(
     }
     override val wideSupported get() = game?.wideSupported == true && playback()?.blocked != true
     override val pictureBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_EXPAND)
-    var cameraRomKey = ""
+    @kotlin.concurrent.Volatile var cameraRomKey = ""
     override val zoomSteps get() = game?.camera?.zoomFactors().orEmpty()
     override val zoomLevel get() = game?.camera?.level ?: 0
     override fun setZoomLevel(level: Int) = changeZoom(level)

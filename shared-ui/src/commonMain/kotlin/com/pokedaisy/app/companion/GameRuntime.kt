@@ -243,7 +243,7 @@ class GameRuntime(
         !closed.value && optionsAllowed() && !blocked && telemetry.snapshot.value.blocked == null &&
             (shiny?.supported == true || kind.isDsGame || kind.isGen2 && kind != GameKind.POLISHED_CRYSTAL)
 
-    fun sample() { if (!closed.value) sampler?.request() }
+    fun sample() { if (!closed.value) sampler?.requestOnGame() }
 
     /** LOAD STATE / RESTART wait while a shiny is on screen (SHINY HUNT's guard). */
     fun loadHeldForShiny(): Boolean = huntGame != null && ShinyHunts.loadHeld()
@@ -256,18 +256,18 @@ class GameRuntime(
         options.cancelDiscovery()
     }
 
-    private var gba = false
+    @Volatile private var gba = false
     private var learnedCallback: ((Long, Long) -> Unit)? = null
     private val menu get() = session.menuOpen
     private val map get() = session.mapOpen
-    private var field = 0
+    @Volatile private var field = 0
     val fieldState get() = field
     val riding get() = field and (GameField.AVATAR or GameField.BIKE) == (GameField.AVATAR or GameField.BIKE)
     var settledOnField by mutableStateOf(false)
         private set
     val onField get() = gba && !blocked && FfMenuWatch.onField
-    var readField: () -> Int = { 0 }
-    var blocked = false
+    @Volatile var readField: () -> Int = { 0 }
+    @Volatile var blocked = false
         private set
     @Volatile var baseSpeed = 1f
     @Volatile var fastForward = false
@@ -381,7 +381,8 @@ class GameRuntime(
         // START, dialogue and cutscenes retain the overworld callback. Native field reads know when the game
         // owns its controls or text layer; presentation can step aside without changing queued field-job ownership.
         val fieldWindow = gba && bits and (GameField.LOCKED or GameField.BATTLE or GameField.WINDOW) != 0
-        settledOnField = !blocked && telemetry.snapshot.value.blocked == null && session.onField && !fieldWindow
+        val nextSettled = !blocked && telemetry.snapshot.value.blocked == null && session.onField && !fieldWindow
+        if (settledOnField != nextSettled) settledOnField = nextSettled
         if (!fieldMovesReadable && bits and GameField.AVATAR != 0) fieldMovesReadable = true
     }
     fun resetFieldMoves() { fieldMovesReadable = false }

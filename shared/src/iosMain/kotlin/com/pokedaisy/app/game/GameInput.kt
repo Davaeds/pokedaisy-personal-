@@ -5,20 +5,32 @@ import com.pokedaisy.app.GbaControls
 import com.pokedaisy.app.Hotkeys
 import com.pokedaisy.app.companion.KeyCapture
 import com.pokedaisy.app.companion.data.KeyCodes
+import kotlinx.atomicfu.atomic
 import platform.GameController.*
+import kotlin.concurrent.Volatile
 
 /** GameController only supplies canonical keys and axes; shared models own mapping, capture and turbo. */
 class GameInput internal constructor(
     private val pads: () -> List<GCExtendedGamepad>,
     private val loadControls: () -> GbaControls.KeyMaps,
 ) {
+    /** Immutable manual-input snapshot published on main ([poll]) and consumed on the emulator thread. */
+    data class Snapshot(
+        val mask: Int = 0,
+        val turboMask: Int = 0,
+        val cameraX: Float = 0f,
+        val cameraY: Float = 0f,
+    )
+
     constructor() : this(
         { GCController.controllers().mapNotNull { (it as? GCController)?.extendedGamepad } }, IosGameInputBindings::load)
     var touchKeys = 0
     var touchTurbo = 0
     /** On-screen X/Y are canonical controller keys, so the existing bindings and hotkeys decide their meaning. */
     var touchButtonKeys: Set<Int> = emptySet()
-    private var frame = 0L
+    private val frame = atomic(0L)
+    private val pressBits = atomic(0)
+    private val published = atomic(Snapshot())
     private val buttons = PolledGameKeys()
     // A second view of the same bindings handles only QUICK MENU while it owns manual input.
     // Reusing PolledGameKeys preserves chord quarantine and reentrant ownership changes.
@@ -33,13 +45,14 @@ class GameInput internal constructor(
         val held = hardware().keys + touchButtonKeys
         buttons.setHotkeys(model, held)
         menuShortcut.setHotkeys(model?.forActions(listOf(Hotkeys.Action.QUICK_MENU)), held)
+        publishSnapshot()
     }
     private val touchGate = ManualInputGate()
     private val axesGate = ManualInputGate()
     private val lookGate = ManualInputGate()
-    var cameraX = 0f
+    @Volatile var cameraX = 0f
         private set
-    var cameraY = 0f
+    @Volatile var cameraY = 0f
         private set
 
     init {
@@ -61,6 +74,7 @@ class GameInput internal constructor(
             if (!value) axesGate.quarantineUntilNeutral()
             field = value
             menuShortcut.quarantine(hardware().keys + touchButtonKeys)
+            publishSnapshot()
         }
     /** HUD/battle modals allow only their Quick Menu shortcut; editor/binding/background still win. */
     var overlayMenuCaptured = false
@@ -68,6 +82,7 @@ class GameInput internal constructor(
             if (field == value) return
             field = value
             menuShortcut.quarantine(hardware().keys + touchButtonKeys)
+            publishSnapshot()
         }
     var keyboardCaptured = false
         set(value) {
@@ -75,6 +90,7 @@ class GameInput internal constructor(
             field = value
             buttons.quarantine(hardware().keys + touchButtonKeys)
             menuShortcut.quarantine(hardware().keys + touchButtonKeys)
+            publishSnapshot()
         }
     fun editorCaptured(on: Boolean) = ownership(ManualInputGate.Owner.EDITOR, on)
     fun backgroundCaptured(on: Boolean) = ownership(ManualInputGate.Owner.BACKGROUND, on)
@@ -84,23 +100,52 @@ class GameInput internal constructor(
         val hardware = hardware()
         axesGate.setBlocked(owner, on, hardware.axes)
         lookGate.setBlocked(owner, on, hardware.lookHeld)
+        if (on) {
+            cameraX = 0f
+            cameraY = 0f
+        }
         buttons.quarantine(hardware.keys + touchButtonKeys)
         menuShortcut.quarantine(hardware.keys + touchButtonKeys)
+        publishSnapshot()
     }
 
     /** End a sustained game press. The player must release held hardware before it can act again. */
     fun releaseManualInput() {
         axesGate.quarantineUntilNeutral()
         buttons.quarantine(hardware().keys + touchButtonKeys)
+        publishSnapshot()
+    }
+
+    /** Clear on-screen touch state and immediately publish the cleared snapshot (main thread, before state I/O). */
+    fun clearTouch() {
+        touchKeys = 0
+        touchTurbo = 0
+        buttons.input.setTouchBits(0, 0)
+        publishSnapshot()
     }
 
     fun reloadBindings() {
         buttons.quarantine(hardware().keys + touchButtonKeys)
         buttons.input.setControls(loadControls())
+        publishSnapshot()
     }
 
-    /** Registered field items use a separate synthetic press channel from battle automation. */
-    fun setPress(bits: Int) = buttons.input.setPress(bits)
+    /** Registered field items use a separate synthetic press channel from battle automation (any thread). */
+    fun setPress(bits: Int) {
+        pressBits.value = bits
+    }
+
+    /** Latest manual input snapshot published by [poll] on main; safe to read from the emulator thread. */
+    fun snapshot(): Snapshot = published.value
+
+    private fun publishSnapshot() {
+        published.value = Snapshot(
+            mask = buttons.input.mask,
+            turboMask = buttons.input.turboMask,
+            cameraX = cameraX,
+            cameraY = cameraY,
+        )
+    }
 
     fun controllerKeys(): Int = controllerKeys(hardware())
     private fun controllerKeys(h: Hardware): Int = h.controllers.fold(h.axes) { bits, code ->
@@ -140,12 +185,14 @@ class GameInput internal constructor(
             val after = touchGate.filter(touchKeys or touchTurbo)
             buttons.input.setTouchBits(touchKeys and after, touchTurbo and after)
         }
+        publishSnapshot()
     }
 
-    /** The native batch reuses the manual snapshot; turbo advances at game-frame pace. */
+    /** The emulator thread consumes the latest manual snapshot; turbo advances at game-frame pace. */
     fun keys(): Int {
-        val turbo = if ((frame++ / 2) % 2 == 0L) buttons.input.turboMask else 0
-        return buttons.input.mask or turbo or buttons.input.tapMask()
+        val snap = published.value
+        val turbo = if ((frame.getAndIncrement() / 2) % 2 == 0L) snap.turboMask else 0
+        return snap.mask or turbo or buttons.input.tapMask() or pressBits.value
     }
 
     /** Library settings need capture polling without starting the emulator. */

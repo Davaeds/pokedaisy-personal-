@@ -56,6 +56,18 @@ class GameSamplerTest {
         } finally { sampler.close(); worker.drain(); game.drain() }
     }
 
+    @Test fun requestOnGameHopsSynchronousReadsOntoTheGameDispatcher() {
+        val worker = Queue(); val game = Queue(); var delivered = 0
+        val sampler = GameSampler(prepare = { { SnapshotView(connected = true) } },
+            current = { true }, game = game, after = { delivered++ }, asynchronous = false, worker = worker)
+        try {
+            sampler.requestOnGame()
+            assertEquals(0, delivered)
+            game.next()
+            assertEquals(1, delivered)
+        } finally { sampler.close(); worker.drain(); game.drain() }
+    }
+
     @Test fun aQueuedImageIsRejectedAfterTelemetryResetBeforeItReadsAnything() {
         val telemetry = TelemetryStore(); var reads = 0
         val oldImage = object : MemoryReader {

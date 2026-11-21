@@ -10,6 +10,7 @@ import kotlinx.cinterop.FloatVar
 import kotlinx.cinterop.get
 import kotlinx.cinterop.plus
 import kotlinx.cinterop.sizeOf
+import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -33,31 +34,37 @@ import platform.posix.memcpy
 internal class SteadyClipPlayback(private val node: AVAudioPlayerNode) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var load: Job? = null
-    private var requested: SteadyMusicClip? = null
-    private var errorOn: SteadyMusicClip? = null
+    private val requested = atomic<SteadyMusicClip?>(null)
+    private val errorOn = atomic<SteadyMusicClip?>(null)
 
-    val hasMusic: Boolean get() = requested != null && requested != errorOn
+    val hasMusic: Boolean
+        get() = requested.value.let { it != null && it != errorOn.value }
 
+    /** Safe from any thread (including the emulator thread); AVAudioPlayerNode work runs on Dispatchers.Main. */
     fun select(clip: SteadyMusicClip?) {
-        if (requested == clip) return
-        requested = clip
-        errorOn = null
-        load?.cancel()
-        node.stop()
-        if (clip == null) return
-        load = scope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { Prepared(clip) } }
-            if (requested != clip) return@launch
-            runCatching { result.getOrThrow().play(node) }.onFailure { error ->
-                errorOn = clip
-                NSLog("PokeDaisy: couldn't play fast-forward music: %@", error.message ?: "")
+        if (requested.getAndSet(clip) == clip) return
+        errorOn.value = null
+        scope.launch {
+            if (requested.value != clip) return@launch
+            load?.cancel()
+            load = null
+            node.stop()
+            if (clip == null) return@launch
+            load = launch {
+                val result = withContext(Dispatchers.IO) { runCatching { Prepared(clip) } }
+                if (requested.value != clip) return@launch
+                runCatching { result.getOrThrow().play(node) }.onFailure { error ->
+                    errorOn.value = clip
+                    NSLog("PokeDaisy: couldn't play fast-forward music: %@", error.message ?: "")
+                }
             }
         }
     }
 
     fun close() {
+        requested.value = null
+        errorOn.value = null
         scope.cancel()
-        requested = null
         node.stop()
     }
 

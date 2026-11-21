@@ -97,7 +97,7 @@ internal class IosTouchControls(
         current.uiPaused = true
         current.pause()
         editingGame = current
-        editor.open(measured, IosTouchPreferences.buttons, PkApiCore.stateThumbnail()?.let(::decodeImage), drawBackdrop = true)
+        editor.open(measured, IosTouchPreferences.buttons, current.captureThumbnail()?.let(::decodeImage), drawBackdrop = true)
     }
 
     fun editStandalone(stage: TouchStage? = null) {

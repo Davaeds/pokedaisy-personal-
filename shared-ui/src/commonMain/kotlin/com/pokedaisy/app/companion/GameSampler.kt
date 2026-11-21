@@ -20,6 +20,12 @@ class GameSampler(
     private val again = atomic(false)
     private var timer: Job? = null
 
+    /** Safe from any thread (e.g. a background emulator thread when [game] is Dispatchers.Main). */
+    fun requestOnGame() {
+        if (closed.value) return
+        scope.launch(game) { request() }
+    }
+
     fun request() {
         if (closed.value || !current()) return
         if (!reading.compareAndSet(false, true)) { again.value = true; return }
