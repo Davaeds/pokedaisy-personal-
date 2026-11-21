@@ -75,6 +75,8 @@ class CloudException(val reason: Reason, message: String = reason.name, cause: T
         REVOKED,
         /** A limit: too many devices, games, a file too big, writing too often. */
         LIMIT,
+        /** The account's cloud space is used up (its maxBytes). */
+        FULL,
         /** Refused for another reason the app can't do anything about. */
         REFUSED,
     }

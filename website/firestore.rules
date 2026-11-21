@@ -63,7 +63,7 @@ service cloud.firestore {
     // ---------------------------------------------------------------------------------------------------------
     // CLOUD SYNC (app/src/main/kotlin/com/pokedaisy/app/cloud/, the website's /cloud/ pages): invite only.
     // The app is public and its Web API key ships in every APK, so these rules are the gate, not the app:
-    // - cloudAccess/{email}, cloudTesters/{uid}, cloudConfig/global, audit/{id} and linkRequests/{id} are the
+    // - cloudAccess/{email}, cloudMembers/{uid}, cloudConfig/global, audit/{id} and linkRequests/{id} are the
     //   functions' alone (the catch-all below denies them to every client);
     // - every data request needs a token minted by our functions for this uid (claim `did`: the device), that
     //   device not revoked, the uid on the invite list and the kill switch on (cloudOk);
@@ -77,8 +77,16 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid
         && request.auth.token.did is string
         && get(/databases/$(database)/documents/cloudConfig/global).data.enabled == true
-        && get(/databases/$(database)/documents/cloudTesters/$(uid)).data.active == true
+        && get(/databases/$(database)/documents/cloudMembers/$(uid)).data.active == true
         && get(/databases/$(database)/documents/users/$(uid)/devices/$(request.auth.token.did)).data.revoked == false;
+    }
+    // The account's limits (cloudMembers/{uid}.limits: its plan's with the admin's override, written by functions/gate.js)
+    // and counts; cloudOk has already read that document, so these cost no extra read.
+    function member(uid) {
+      return get(/databases/$(database)/documents/cloudMembers/$(uid)).data;
+    }
+    function limit(uid, key, fallback) {
+      return member(uid).get('limits', {}).get(key, fallback);
     }
     function hex40(s) {
       return s is string && s.matches('^[0-9a-f]{40}$');
@@ -129,7 +137,8 @@ service cloud.firestore {
       allow read: if cloudOk(uid);
       allow create, update: if cloudOk(uid)
         && request.resource.data.keys().hasOnly(['keepVersions', 'updatedAt'])
-        && request.resource.data.keepVersions in [3, 5, 10, 20]
+        && request.resource.data.keepVersions is int && request.resource.data.keepVersions >= 1
+        && request.resource.data.keepVersions <= 50
         && nowIn(request.resource.data, 'updatedAt');
 
       // Made by functions (registerDevice / pollLink); a device renames itself and reports in, and any device of the
@@ -145,7 +154,9 @@ service cloud.firestore {
 
       match /games/{g} {
         allow read: if cloudOk(uid);
+        // A new game holds a save: only while the account has room for one more (its plan's maxSaves).
         allow create: if cloudOk(uid) && g.matches('^[0-9a-f]{40}$')
+          && member(uid).get('gameCount', 0) < limit(uid, 'maxSaves', 300)
           && request.resource.data.rev == 1 && request.resource.data.parentRev == 0
           && validHead(uid, g, request.resource.data);
         allow update: if cloudOk(uid)
@@ -200,10 +211,10 @@ service cloud.firestore {
             || request.time > resource.data.heartbeat + duration.value(20, 's'));
       }
 
-      // The five ROM slots: the path is the cap.
+      // The ROM slots: '0' up to the account's maxRoms (its plan's, or the admin's override; never past 20).
       match /roms/{slot} {
         allow read, delete: if cloudOk(uid);
-        allow create, update: if cloudOk(uid) && slot.matches('^[0-4]$')
+        allow create, update: if cloudOk(uid) && slot.matches('^[0-9]{1,2}$') && int(slot) < limit(uid, 'maxRoms', 5)
           && request.resource.data.keys().hasOnly(['sha1', 'size', 'gzSize', 'platform', 'title', 'deviceId',
                 'deviceName', 'updatedAt'])
           && hex40(request.resource.data.sha1)

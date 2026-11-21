@@ -26,12 +26,16 @@ before(async () => {
 after(async () => env?.cleanup());
 
 const long = Timestamp.fromMillis(Date.now() - 3_600_000);
-async function seed({ enabled = true, active = true, revoked = false, head = true } = {}) {
+const LIMITS = { maxBytes: 536870912, maxSaves: 300, maxRoms: 5, maxDevices: 5 };
+async function seed({ enabled = true, active = true, revoked = false, head = true, limits = {}, usedBytes = 0, gameCount = 1 } = {}) {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
     await setDoc(doc(db, 'cloudConfig/global'), { enabled });
-    await setDoc(doc(db, `cloudTesters/${ME}`), { active });
+    // the gate, as functions/gate.js writes it
+    await setDoc(doc(db, `cloudMembers/${ME}`), {
+      active, on: active && enabled, revoked: revoked ? [DID] : [], limits: { ...LIMITS, ...limits }, usedBytes, gameCount,
+    });
     await setDoc(doc(db, `cloudAccess/alice@example.com`), { status: 'active' });
     await setDoc(doc(db, `users/${ME}`), { keepVersions: 10, updatedAt: long });
     await setDoc(doc(db, `users/${ME}/devices/${DID}`), { name: 'Thor', model: 'AYN', revoked, lastSeen: long });
@@ -83,7 +87,7 @@ test('no way in for strangers, other accounts, missing device ids, revoked devic
 
 test('the list, the switch, the audit and link requests are the functions\' alone', async () => {
   const db = me().firestore();
-  for (const p of ['cloudAccess/alice@example.com', 'cloudTesters/alice', 'cloudConfig/global', 'audit/x', 'linkRequests/x']) {
+  for (const p of ['cloudAccess/alice@example.com', 'cloudMembers/alice', 'cloudConfig/global', 'audit/x', 'linkRequests/x']) {
     await assertFails(getDoc(doc(db, p)));
     await assertFails(setDoc(doc(db, p), { active: true, enabled: true, status: 'active' }));
   }
@@ -172,4 +176,46 @@ test('storage: own saves created once, sized; ROMs only into a slot that names t
   await assertFails(uploadBytes(ref(s, `users/${ME}/roms/${SHA}.gz`), save, gz));                // no slot holds it yet
   await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `users/${ME}/roms/1`), { sha1: SHA }));
   await assertSucceeds(uploadBytes(ref(s, `users/${ME}/roms/${SHA}.gz`), save, gz));
+});
+
+test('limits: a new game needs room in the plan\'s total saves; ROM slots follow the plan; BACKUPS PER GAME is the player\'s', async () => {
+  let db = me().firestore();
+  await assertSucceeds(setDoc(doc(db, `users/${ME}`), { keepVersions: 50, updatedAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(db, `users/${ME}`), { keepVersions: 51, updatedAt: serverTimestamp() }));
+  // a first game while the account holds 299 of 300, then none at 300
+  await seed({ head: false, gameCount: 299 });
+  await assertSucceeds(upload(me().firestore(), { rev: 1, parentRev: 0 }));
+  await seed({ head: false, gameCount: 300 });
+  await assertFails(upload(me().firestore(), { rev: 1, parentRev: 0 }));
+  // an existing game still moves on at the limit
+  await seed({ gameCount: 300 });
+  await assertSucceeds(upload(me().firestore(), { rev: 2, parentRev: 1 }));
+  const rom = { sha1: SHA, size: 16777216, gzSize: 9000000, platform: 'gba', title: 'Game', deviceId: DID, deviceName: 'Thor', updatedAt: serverTimestamp() };
+  await seed({ limits: { maxRoms: 12 } });
+  db = me().firestore();
+  await assertSucceeds(setDoc(doc(db, `users/${ME}/roms/11`), rom));
+  await assertFails(setDoc(doc(db, `users/${ME}/roms/12`), rom));
+  await seed({ limits: { maxRoms: 0 } });
+  await assertFails(setDoc(doc(me().firestore(), `users/${ME}/roms/0`), rom));
+});
+
+test('storage: the account\'s space, a removed device and a paused cloud', async () => {
+  const save = new Uint8Array(1024);
+  const meta = { contentType: 'application/octet-stream' };
+  await seed({ usedBytes: 536870912 - 1024 });
+  await assertSucceeds(uploadBytes(ref(me().storage(), `users/${ME}/saves/${G}/v0000010x`), save, meta));
+  await seed({ usedBytes: 536870912 - 1023 });
+  await assertFails(uploadBytes(ref(me().storage(), `users/${ME}/saves/${G}/v0000011x`), save, meta));
+  await seed({ limits: { maxBytes: 1073741824 }, usedBytes: 536870912 });
+  await assertSucceeds(uploadBytes(ref(me().storage(), `users/${ME}/saves/${G}/v0000012x`), save, meta));
+  await seed({ revoked: true });
+  await assertFails(uploadBytes(ref(me().storage(), `users/${ME}/saves/${G}/v0000013x`), save, meta));
+  await seed({ enabled: false });
+  await assertFails(uploadBytes(ref(me().storage(), `users/${ME}/saves/${G}/v0000014x`), save, meta));
+  await seed({ active: false });
+  await assertFails(uploadBytes(ref(me().storage(), `users/${ME}/saves/${G}/v0000015x`), save, meta));
+  // a ROM slot past the account's maxRoms
+  await seed({ limits: { maxRoms: 2 } });
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `users/${ME}/roms/3`), { sha1: SHA }));
+  await assertFails(uploadBytes(ref(me().storage(), `users/${ME}/roms/${SHA}.gz`), save, { contentType: 'application/gzip', customMetadata: { slot: '3' } }));
 });

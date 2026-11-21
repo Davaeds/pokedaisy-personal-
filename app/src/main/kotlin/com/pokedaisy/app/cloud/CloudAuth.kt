@@ -11,6 +11,7 @@ class CloudEndpoints(
     val bucket: String,
     val webClientId: String = "",
     val identity: String = "https://identitytoolkit.googleapis.com/v1",
+    val identityV2: String = "https://identitytoolkit.googleapis.com/v2",
     val token: String = "https://securetoken.googleapis.com/v1",
     val firestore: String = "https://firestore.googleapis.com/v1",
     val storage: String = "https://firebasestorage.googleapis.com/v0",
@@ -103,9 +104,43 @@ class CloudAuth(
         val r = send(json("POST", "${endpoints.identity}/accounts:signInWithIdp?key=${enc(endpoints.apiKey)}", body))
         if (!r.ok) throw CloudException(identityError(r), "google: ${r.code}")
         val j = r.json()
-        val firstToken = j.getString("idToken")
-        val minted = call("registerDevice", JSONObject().put("device", device.json()), firstToken)
-        return fromCustomToken(minted, j.optString("email").takeIf { it.isNotEmpty() })
+        // An account with an authenticator (the owner's) gets a pending sign-in instead of a token: its code finishes it.
+        if (j.has("mfaPendingCredential")) {
+            val info = j.optJSONArray("mfaInfo")
+            val totp = (0 until (info?.length() ?: 0)).map { info!!.getJSONObject(it) }.firstOrNull { it.has("totpInfo") }
+                ?: throw CloudException(CloudException.Reason.REFUSED, "google: a second factor that isn't an authenticator")
+            throw SecondFactorNeeded(j.getString("mfaPendingCredential"), totp.getString("mfaEnrollmentId"),
+                j.optString("email").takeIf { it.isNotEmpty() }, device)
+        }
+        return registerDevice(j.getString("idToken"), j.optString("email").takeIf { it.isNotEmpty() }, device)
+    }
+
+    /** Google's sign-in, waiting for the account's authenticator code ([finishSecondFactor]). Holds no token. */
+    class SecondFactorNeeded(
+        internal val pending: String,
+        internal val enrollmentId: String,
+        internal val email: String?,
+        internal val device: DeviceInfo,
+    ) : Exception("second factor")
+
+    /** The authenticator's 6 digits for a [SecondFactorNeeded] sign-in; a wrong or old code is REFUSED. */
+    fun finishSecondFactor(need: SecondFactorNeeded, code: String): CloudSession {
+        val body = JSONObject()
+            .put("mfaPendingCredential", need.pending)
+            .put("mfaEnrollmentId", need.enrollmentId)
+            .put("totpVerificationInfo", JSONObject().put("verificationCode", code.filter { it.isDigit() }))
+        val r = send(json("POST", "${endpoints.identityV2}/accounts/mfaSignIn:finalize?key=${enc(endpoints.apiKey)}", body))
+        if (!r.ok) {
+            val why = identityError(r)
+            throw CloudException(if (why == CloudException.Reason.SIGNED_OUT) CloudException.Reason.REFUSED else why, "second factor: ${r.code}")
+        }
+        return registerDevice(r.json().getString("idToken"), need.email, need.device)
+    }
+
+    /** Every sign-in ends as this device's own (a custom token carrying its id, `did`). */
+    private fun registerDevice(idToken: String, email: String?, device: DeviceInfo): CloudSession {
+        val minted = call("registerDevice", JSONObject().put("device", device.json()), idToken)
+        return fromCustomToken(minted, email)
     }
 
     /** USE YOUR PHONE / CODE FROM ANOTHER DEVICE: a code for this device to show while it waits. */

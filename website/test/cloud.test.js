@@ -65,7 +65,10 @@ test('pruning keeps the newest N, pinned ones, the head and every conflict', () 
   assert.deepEqual(toPrune(all, 3, 'g').sort(), ['a', 'c']);
   assert.deepEqual(toPrune(all, 3, 'a').sort(), ['c']);
   assert.deepEqual(toPrune(all, 20, 'g'), []);
-  assert.deepEqual(toPrune(all, 7, 'g').sort(), toPrune(all, L.KEEP_DEFAULT, 'g').sort(), 'an unknown count is the default');
+  assert.deepEqual(toPrune(all, 2, 'g').sort(), ['a', 'c', 'e'], 'any count the account allows');
+  for (const bad of [0, 51, 2.5, '3', undefined]) {
+    assert.deepEqual(toPrune(all, bad, 'g').sort(), toPrune(all, L.KEEP_DEFAULT, 'g').sort(), `${bad}: the default`);
+  }
 });
 
 test('only a verified, active email is let in', () => {
@@ -99,24 +102,30 @@ test('the rules and the app use the same limits', () => {
   assert.ok(fs.includes(`platform == 'nds' ? ${L.MAX_SAVE_NDS} : ${L.MAX_SAVE_OTHER}`));
   assert.ok(fs.includes(`size <= ${L.MAX_ROM}`));
   assert.ok(fs.includes(`gzSize <= ${L.MAX_ROM_GZ}`));
-  assert.ok(fs.includes(`slot.matches('^[0-${L.ROM_SLOTS - 1}]$')`));
-  assert.ok(fs.includes(`keepVersions in [${L.KEEP_CHOICES.join(', ')}]`));
+  assert.ok(fs.includes(`slot.matches('^[0-9]{1,2}$') && int(slot) < limit(uid, 'maxRoms', ${L.DEFAULT_LIMITS.maxRoms})`));
+  assert.ok(L.MAX_ROM_SLOTS <= 100, "the rules' two-digit slots");
+  assert.ok(fs.includes(`keepVersions <= ${L.MAX_KEEP}`));
+  assert.ok(fs.includes(`member(uid).get('gameCount', 0) < limit(uid, 'maxSaves', ${L.DEFAULT_LIMITS.maxSaves})`));
   assert.ok(fs.includes(`duration.value(${L.CONFLICT_DAYS - 1}, 'd')`) && fs.includes(`duration.value(${L.CONFLICT_DAYS + 1}, 'd')`));
   assert.ok(fs.includes(`platform in ['${L.ROM_PLATFORMS.join("', '")}']`));
   assert.ok(fs.includes(`in ['${L.SAVE_PLATFORMS.join("', '")}']`));
   assert.ok(st.includes(`request.resource.size <= ${L.MAX_SAVE_NDS}`));
   assert.ok(st.includes(`request.resource.size <= ${L.MAX_ROM_GZ}`));
-  assert.ok(st.includes(`slot.matches('^[0-${L.ROM_SLOTS - 1}]$')`));
+  assert.ok(st.includes(`int(request.resource.metadata.slot) < g.limits.maxRoms`));
   // Every cloud path is behind the same gate, and the catch-alls still deny the rest.
-  for (const rules of [fs, st]) {
-    assert.ok(rules.includes('request.auth.token.did is string'));
-    assert.ok(rules.includes('cloudConfig/global).data.enabled == true'));
-    assert.ok(rules.includes('cloudTesters/$(uid)).data.active == true'));
-    assert.ok(rules.includes('data.revoked == false'));
+  for (const rules of [fs, st]) assert.ok(rules.includes('request.auth.token.did is string'));
+  assert.ok(fs.includes('cloudConfig/global).data.enabled == true'));
+  assert.ok(fs.includes('cloudMembers/$(uid)).data.active == true'));
+  assert.ok(fs.includes('data.revoked == false'));
+  // Storage may read two Firestore documents a request: the account's gate, and for a ROM its slot.
+  assert.ok(st.includes('g.on == true') && st.includes('!(request.auth.token.did in g.revoked)') && st.includes('room(g)'));
+  assert.equal(st.match(/firestore\.get\(/g).length, 2, 'one gate read + one slot read');
+  for (const m of st.matchAll(/allow (?:read|create): if ([^;]+);/g)) {
+    assert.ok((m[1].match(/gate\(uid\)/g) ?? []).length <= 1, `one gate read in: ${m[1]}`);
   }
   assert.match(fs, /match \/\{document=\*\*\} \{\s*allow read, write: if false;/);
   assert.match(st, /match \/\{path=\*\*\} \{\s*allow read, write: if false;/);
-  assert.ok(!/match \/(cloudAccess|cloudTesters|cloudConfig|audit|linkRequests|rateLimits)\//.test(fs), 'server-only collections stay denied');
+  assert.ok(!/match \/(cloudAccess|cloudMembers|cloudConfig|audit|linkRequests|rateLimits)\//.test(fs), 'server-only collections stay denied');
 
   const kt = new URL('../../app/src/main/kotlin/com/pokedaisy/app/cloud/CloudLimits.kt', import.meta.url);
   if (existsSync(kt)) {
@@ -125,8 +134,46 @@ test('the rules and the app use the same limits', () => {
     assert.equal(val('MAX_SAVE_NDS'), L.MAX_SAVE_NDS);
     assert.equal(val('MAX_SAVE_OTHER'), L.MAX_SAVE_OTHER);
     assert.equal(val('MAX_ROM'), L.MAX_ROM);
-    assert.equal(val('ROM_SLOTS'), L.ROM_SLOTS);
     assert.equal(val('KEEP_DEFAULT'), L.KEEP_DEFAULT);
+    assert.equal(val('MAX_KEEP'), L.MAX_KEEP);
+    assert.equal(val('MAX_ROM_SLOTS'), L.MAX_ROM_SLOTS);
+    // The app's defaults until the server answers: the default plan's.
+    assert.equal(val('DEFAULT_MAX_BYTES'), L.DEFAULT_LIMITS.maxBytes);
+    assert.equal(val('DEFAULT_MAX_SAVES'), L.DEFAULT_LIMITS.maxSaves);
+    assert.equal(val('DEFAULT_MAX_ROMS'), L.DEFAULT_LIMITS.maxRoms);
+    assert.equal(val('DEFAULT_MAX_DEVICES'), L.DEFAULT_LIMITS.maxDevices);
     assert.ok(k.includes(`listOf(${L.KEEP_CHOICES.join(', ')})`));
   }
+});
+
+test("an account's limits: its plan's, or the admin's override within its range", async () => {
+  const { cleanOverrides, effectiveLimits, planOf } = await import('../functions/gate.js');
+  assert.deepEqual(effectiveLimits(null, null), L.DEFAULT_LIMITS);
+  assert.deepEqual(effectiveLimits('plus', null), L.PLANS.plus);
+  assert.equal(planOf('nope'), L.DEFAULT_PLAN);
+  assert.deepEqual(cleanOverrides({ maxRoms: '7', maxBytes: '', maxSaves: null, other: 3 }), { maxRoms: 7 });
+  assert.equal(effectiveLimits('basic', { maxRoms: 7 }).maxRoms, 7);
+  assert.equal(effectiveLimits('basic', { maxRoms: 7 }).maxBytes, L.PLANS.basic.maxBytes);
+  assert.deepEqual(Object.keys(L.LIMIT_RANGES).sort(), Object.keys(L.DEFAULT_LIMITS).sort());
+  for (const [id, plan] of Object.entries(L.PLANS)) {
+    assert.deepEqual(Object.keys(plan).sort(), Object.keys(L.LIMIT_RANGES).sort(), id);
+    assert.ok(L.PLAN_NAMES[id] && L.PLAN_PRICES[id] > 0, id);
+  }
+  for (const [key, [min, max]] of Object.entries(L.LIMIT_RANGES)) {
+    for (const plan of Object.values(L.PLANS)) assert.ok(plan[key] >= min && plan[key] <= max, `${key} in its range`);
+    assert.throws(() => cleanOverrides({ [key]: max + 1 }), RangeError);
+    assert.throws(() => cleanOverrides({ [key]: min - 1 }), RangeError);
+    assert.throws(() => cleanOverrides({ [key]: min + 0.5 }), RangeError);
+  }
+});
+
+test('past the plan\'s total saves, the oldest older versions go: never a current save or a pinned one', async () => {
+  const { toEvict } = await import('../functions/gate.js');
+  const v = (path, createdAt, o = {}) => ({ path, createdAt, kind: 'save', pinned: false, head: false, ...o });
+  const all = [v('a1', 1, { head: true }), v('a2', 2), v('b1', 3, { pinned: true }), v('b2', 4, { kind: 'conflict' }), v('b3', 5), v('c1', 6, { head: true })];
+  assert.deepEqual(toEvict(all, 6, 6), []);
+  assert.deepEqual(toEvict(all, 7, 6), ['a2']);
+  assert.deepEqual(toEvict(all, 8, 6), ['a2', 'b3'], 'ordinary older versions before a lost conflict');
+  assert.deepEqual(toEvict(all, 9, 6), ['a2', 'b3', 'b2']);
+  assert.deepEqual(toEvict(all, 20, 6), ['a2', 'b3', 'b2'], 'heads and pinned stay, even over the limit');
 });

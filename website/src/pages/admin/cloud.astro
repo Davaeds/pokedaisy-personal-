@@ -1,167 +1,659 @@
 ---
-// CLOUD SYNC's admin page: the owner's only. Holds no data and no secrets: every action is an admin* callable in
-// functions/cloud.js, which checks the admin claim (set once with functions/set-admin.mjs from the owner's Mac), the
-// owner's email, a sign-in under 15 minutes old and a second factor, and wants App Check (reCAPTCHA Enterprise). English,
-// noindex, not linked anywhere, left out of the sitemap.
-import Base from '../../layouts/Base.astro';
+// CLOUD SYNC's admin dashboard: the owner's only. A page of its own (not the site's layout): a plain dashboard in the
+// system font. Holds no data and no secrets: every action is an admin* callable in functions/cloud.js, which checks the
+// admin claim (set once with functions/set-admin.mjs from the owner's Mac), the owner's email, a sign-in with the
+// authenticator from the last 30 days, and wants App Check (reCAPTCHA Enterprise). English, noindex, not linked
+// anywhere, left out of the sitemap.
+import { spriteSvg } from '../../lib/pixel.js';
+import '../../styles/dash.css';
+const favicon = `data:image/svg+xml,${encodeURIComponent(spriteSvg('logo').svg)}`;
 ---
-<Base title="Cloud admin · PokeDaisy" description="PokeDaisy cloud admin." noindex localized={false}>
-  <section class="block container">
-    <div class="section-head">
-      <span class="eyebrow">CLOUD SYNC</span>
-      <h1 class="heading">Who can use the cloud</h1>
-    </div>
-    <div class="f-card sheet admin" data-admin>
-      <p class="muted" data-state="off" hidden>Cloud sync isn't set up on this site.</p>
-      <div data-state="signin" hidden>
-        <button class="btn f-btn h-btnHot" data-google>SIGN IN WITH GOOGLE</button>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Cloud admin · PokeDaisy</title>
+  <link rel="icon" href={favicon} />
+</head>
+<body>
+  <div class="app" data-admin>
+    <!-- Signing in -->
+    <main class="gate-wrap" data-state="off" hidden>
+      <div class="gate"><h1>Cloud admin</h1><p class="muted">Cloud sync isn't set up on this build of the site.</p></div>
+    </main>
+    <main class="gate-wrap" data-state="signin" hidden>
+      <div class="gate">
+        <div class="brand-row"><img src={favicon} alt="" width="28" height="28" /><span>PokeDaisy</span></div>
+        <h1>Cloud admin</h1>
+        <p class="muted" data-signin-note>Sign in with the owner's Google account.</p>
+        <button class="btn primary wide" data-google>Sign in with Google</button>
       </div>
-      <form class="row" data-state="code" hidden data-code-form>
-        <input class="f-btn h-btnHot" name="code" inputmode="numeric" maxlength="6" placeholder="Authenticator code" autocomplete="one-time-code" />
-        <button class="btn f-btn h-btnHot">GO</button>
+    </main>
+    <main class="gate-wrap" data-state="code" hidden>
+      <form class="gate" data-code-form>
+        <h1>Authenticator code</h1>
+        <p class="muted">Type the 6-digit code your authenticator app shows.</p>
+        <input class="input code" name="code" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code" required />
+        <button class="btn primary wide">Continue</button>
       </form>
-      <div data-state="enrol" hidden>
-        <p>Add a second factor first: put this key in your authenticator app, then type the code it shows.</p>
-        <p class="key" data-key></p>
+    </main>
+    <main class="gate-wrap" data-state="enrol" hidden>
+      <div class="gate">
+        <h1>Add an authenticator</h1>
+        <p class="muted">Scan this with your authenticator app (or type the key under it), then type the code it shows.</p>
+        <div class="qr" data-qr></div>
+        <code class="key" data-key></code>
         <form class="row" data-enrol-form>
-          <input class="f-btn h-btnHot" name="code" inputmode="numeric" maxlength="6" placeholder="Code" />
-          <button class="btn f-btn h-btnHot">TURN ON</button>
+          <input class="input code" name="code" inputmode="numeric" maxlength="6" placeholder="123456" required />
+          <button class="btn primary">Turn on</button>
         </form>
-      </div>
-      <div data-state="in" hidden>
         <div class="row">
-          <strong data-switch-label></strong>
-          <button class="btn f-btn h-btnHot" data-switch></button>
-          <button class="btn f-btn h-btnHot" data-refresh>REFRESH</button>
-          <button class="btn f-btn h-btnHot" data-signout>SIGN OUT</button>
+          <button class="btn" data-reauth>Sign in again</button>
+          <button class="btn ghost" data-signout-enrol>Sign out</button>
         </div>
-        <form class="row" data-add>
-          <input class="f-btn h-btnHot" type="email" name="email" placeholder="tester@example.com" required />
-          <input class="f-btn h-btnHot" name="note" placeholder="Note (who, why)" maxlength="200" />
-          <button class="btn f-btn h-btnHot">ADD</button>
-        </form>
-        <table class="people">
-          <thead><tr><th>Email</th><th>Status</th><th>Devices</th><th>Games</th><th>ROMs</th><th>Storage</th><th>Last sync</th><th></th></tr></thead>
-          <tbody data-people></tbody>
-        </table>
-        <h2>Audit</h2>
-        <ul class="audit tiny" data-audit></ul>
       </div>
-      <p class="ferr" data-error></p>
-    </div>
-  </section>
-</Base>
+    </main>
 
-<style>
-  .admin { display: grid; gap: 1rem; overflow-x: auto; }
-  .row { display: flex; gap: .75rem; flex-wrap: wrap; align-items: center; }
-  .people { border-collapse: collapse; width: 100%; }
-  .people td, .people th { border: 1px solid currentColor; padding: .3rem .5rem; vertical-align: top; text-align: left; }
-  .key { font-family: monospace; font-size: 1.3rem; word-break: break-all; }
-  .audit { max-height: 20rem; overflow: auto; }
-</style>
+    <!-- Signed in -->
+    <div class="shell" data-state="in" hidden>
+      <header class="topbar">
+        <div class="brand-row"><img src={favicon} alt="" width="24" height="24" /><span>PokeDaisy</span><span class="crumb">Cloud admin</span></div>
+        <div class="top-right">
+          <span class="badge" data-switch-pill></span>
+          <button class="btn sm" data-switch></button>
+          <span class="who muted" data-who></span>
+          <button class="btn sm ghost" data-signout>Sign out</button>
+        </div>
+      </header>
+      <nav class="tabs" role="tablist">
+        <button class="tab" role="tab" data-tab="overview">Overview</button>
+        <button class="tab" role="tab" data-tab="members">Members</button>
+        <button class="tab" role="tab" data-tab="plans">Plans</button>
+        <button class="tab" role="tab" data-tab="audit">Audit log</button>
+        <span class="spacer"></span>
+        <button class="btn sm ghost" data-refresh title="Reload everything">↻ Refresh</button>
+      </nav>
+
+      <section class="panel" data-panel="overview">
+        <div class="kpis" data-kpis></div>
+        <div class="grid2">
+          <div class="card"><h3>Members by plan</h3><div data-by-plan></div></div>
+          <div class="card"><h3>Recent activity</h3><ol class="mini-audit" data-recent></ol></div>
+        </div>
+      </section>
+
+      <section class="panel" data-panel="members">
+        <div class="toolbar">
+          <input class="input search" type="search" placeholder="Search email or note" data-search />
+          <select class="input" data-filter>
+            <option value="all">All statuses</option>
+            <option value="active">Active</option>
+            <option value="invited">Not signed in yet</option>
+            <option value="removed">Removed</option>
+          </select>
+          <span class="spacer"></span>
+          <button class="btn primary" data-add-open>+ Add member</button>
+        </div>
+        <div class="card flush">
+          <table class="table">
+            <thead><tr><th>Member</th><th>Plan</th><th>Status</th><th>Saves</th><th>Storage</th><th class="num">ROMs</th><th class="num">Devices</th><th>Last sync</th></tr></thead>
+            <tbody data-members></tbody>
+          </table>
+          <p class="empty" data-members-empty hidden>No members match.</p>
+        </div>
+      </section>
+
+      <section class="panel" data-panel="plans">
+        <div class="card flush">
+          <table class="table">
+            <thead><tr><th>Plan</th><th class="num">Price</th><th class="num">Cloud space</th><th class="num">Saves</th><th class="num">ROM slots</th><th class="num">Devices</th><th class="num">Members</th></tr></thead>
+            <tbody data-plans></tbody>
+          </table>
+        </div>
+        <p class="muted small">Plans are set in functions/cloud-limits.js. Each member can also have their own limits (open them under Members).</p>
+      </section>
+
+      <section class="panel" data-panel="audit">
+        <div class="card flush">
+          <table class="table">
+            <thead><tr><th>When</th><th>Kind</th><th>Details</th></tr></thead>
+            <tbody data-audit></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- Member drawer -->
+    <div class="scrim" data-scrim hidden></div>
+    <aside class="drawer" data-drawer aria-hidden="true">
+      <header class="drawer-head">
+        <div>
+          <div class="drawer-title" data-d-email></div>
+          <div class="muted small" data-d-sub></div>
+        </div>
+        <button class="icon-btn" data-d-close aria-label="Close">✕</button>
+      </header>
+      <nav class="tabs small-tabs">
+        <button class="tab" data-dtab="usage">Usage &amp; plan</button>
+        <button class="tab" data-dtab="saves">Saves</button>
+        <button class="tab" data-dtab="devices">Devices</button>
+        <button class="tab" data-dtab="roms">ROMs</button>
+      </nav>
+      <div class="drawer-body" data-d-body></div>
+    </aside>
+
+    <!-- Modals -->
+    <div class="modal-wrap" data-modal="add" hidden>
+      <form class="modal" data-add>
+        <h2>Add member</h2>
+        <p class="muted small">They sign in with Google or an email link on this address.</p>
+        <label class="field"><span>Email</span><input class="input" type="email" name="email" placeholder="name@example.com" required autocomplete="off" /></label>
+        <label class="field"><span>Note <em class="muted">(optional)</em></span><input class="input" name="note" maxlength="200" placeholder="Who, why" autocomplete="off" /></label>
+        <label class="field"><span>Plan</span><select class="input" name="plan" data-plan-select></select></label>
+        <div class="modal-actions">
+          <button type="button" class="btn ghost" data-modal-close>Cancel</button>
+          <button class="btn primary">Add member</button>
+        </div>
+      </form>
+    </div>
+    <div class="modal-wrap" data-modal="remember" hidden>
+      <div class="modal">
+        <h2>Remember this browser?</h2>
+        <p class="muted">You'll stay signed in here for 30 days without the authenticator code. Only on a computer that's yours.</p>
+        <div class="modal-actions">
+          <button class="btn ghost" data-remember="no">Not this time</button>
+          <button class="btn primary" data-remember="yes">Remember for 30 days</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-wrap" data-modal="confirm" hidden>
+      <div class="modal">
+        <h2 data-confirm-title></h2>
+        <p class="muted" data-confirm-text></p>
+        <div class="modal-actions">
+          <button class="btn ghost" data-confirm="no">Cancel</button>
+          <button class="btn danger" data-confirm="yes"></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" data-toast hidden></div>
+  </div>
+</body>
+</html>
 
 <script>
   import {
     configured, cloud, call, whyText, signInWithGoogle, finishSecondFactor, onUser, signOut, startTotpEnrolment,
-    finishTotpEnrolment, hasSecondFactor,
+    finishTotpEnrolment, hasSecondFactor, reauthenticate, rememberBrowser,
   } from '../../lib/cloud/client.js';
   import { ago } from '../../lib/cloud/saves.js';
+  // Drawn here, never by a QR web service: the link holds the authenticator's secret.
+  import { renderSVG } from 'uqr';
 
   const root = document.querySelector('[data-admin]');
-  const $ = (s) => root.querySelector(s);
-  const show = (state) => root.querySelectorAll('[data-state]').forEach((el) => { el.hidden = el.dataset.state !== state; });
-  const error = (e) => { $('[data-error]').textContent = typeof e === 'string' ? e : `${whyText(e)} ${e?.message ?? ''}`; };
-  const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
-  const btn = (label, onClick) => el('button', { className: 'btn f-btn h-btnHot', textContent: label, onclick: () => onClick().then(load, error) });
-  const mb = (n) => `${(n / 1048576).toFixed(1)} MB`;
+  const $ = (s, el = root) => el.querySelector(s);
+  const $$ = (s, el = root) => [...el.querySelectorAll(s)];
+  const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter((k) => k != null)); return n; };
+  const show = (state) => $$('[data-state]').forEach((n) => { n.hidden = n.dataset.state !== state; });
+  const MB = 1048576;
+  const size = (n) => (n >= 1024 * MB ? `${(n / (1024 * MB)).toFixed(n >= 10 * 1024 * MB ? 0 : 1)} GB` : n >= MB ? `${(n / MB).toFixed(1)} MB` : `${Math.round((n ?? 0) / 1024)} KB`);
+  const fmt = (n) => Number(n ?? 0).toLocaleString('en-US');
+  const date = (t) => (t ? new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '');
+  const badge = (text, kind = '') => el('span', { className: `badge ${kind}`, textContent: text });
 
+  // ---- messages ----
+  let toastTimer;
+  function toast(text, isError = false) {
+    const t = $('[data-toast]');
+    t.textContent = text;
+    t.className = `toast${isError ? ' error' : ''}`;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, isError ? 7000 : 3000);
+  }
+  const errText = (e) => (typeof e === 'string' ? e : `${whyText(e)} ${e?.message && !whyText(e).includes(e.message) ? `(${e.message})` : ''}`.trim());
+  /** A failed admin call: an expired sign-in goes back to the sign-in screen, anything else is a toast. */
+  function failed(e) {
+    if (/sign in again|second factor needed|not signed in/.test(e?.message ?? '')) {
+      $('[data-signin-note]').textContent = 'Your sign-in ran out. Sign in again with Google and your authenticator.';
+      signOut().catch(() => {});
+      return;
+    }
+    toast(errText(e), true);
+  }
+
+  // ---- modals ----
+  const openModal = (name) => { $(`[data-modal="${name}"]`).hidden = false; $(`[data-modal="${name}"] input, [data-modal="${name}"] button.primary`)?.focus(); };
+  const closeModal = (name) => { $(`[data-modal="${name}"]`).hidden = true; };
+  function confirmAction(title, text, verb) {
+    return new Promise((resolve) => {
+      $('[data-confirm-title]').textContent = title;
+      $('[data-confirm-text]').textContent = text;
+      $('[data-confirm="yes"]').textContent = verb;
+      openModal('confirm');
+      const done = (v) => { closeModal('confirm'); resolve(v); };
+      $('[data-confirm="yes"]').onclick = () => done(true);
+      $('[data-confirm="no"]').onclick = () => done(false);
+    });
+  }
+  /** Runs an admin call from a button: busy while it runs, then reloads and says it's done. */
+  async function act(button, fn, okText) {
+    if (button) button.disabled = true;
+    try {
+      const r = await fn();
+      if (r === false) return;
+      if (okText) toast(okText);
+      await load();
+      if (drawerKey) openDrawer(drawerKey, drawerTab, true);
+    } catch (e) { failed(e); } finally { if (button) button.disabled = false; }
+  }
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Escape') return;
+    const open = $$('[data-modal]').find((m) => !m.hidden);
+    if (open) { if (open.dataset.modal !== 'remember') closeModal(open.dataset.modal); } else if (drawerKey) closeDrawer();
+  });
+  $$('[data-modal-close]').forEach((b) => b.addEventListener('click', () => closeModal(b.closest('[data-modal]').dataset.modal)));
+
+  // ---- sign-in ----
   let resolver = null;
   let secret = null;
-  let enabled = false;
+  let askRemember = false;
+
+  async function enrol() {
+    secret = null;
+    $('[data-qr]').replaceChildren();
+    $('[data-key]').textContent = '';
+    show('enrol');
+    try {
+      const t = await startTotpEnrolment();
+      secret = t.secret;
+      $('[data-key]').textContent = t.key;
+      $('[data-qr]').innerHTML = renderSVG(t.url, { border: 2 });
+    } catch (e) {
+      toast(e?.code === 'auth/requires-recent-login' ? 'Sign in again first (it has been a while): press Sign in again.' : errText(e), true);
+    }
+  }
+
+  // ---- data ----
+  let data = null;      // adminOverview
+  let audit = [];
+  let drawerKey = null; // the open member's email
+  let drawerTab = 'usage';
+
+  const planName = (id) => data?.planNames?.[id] ?? id;
+  function statusOf(p) {
+    if (p.status === 'removed') return ['Removed', 'red'];
+    if (p.status !== 'active') return [p.status ?? '?', ''];
+    if (!p.uid) return ['Not signed in yet', 'amber'];
+    if (p.on === false) return ['Paused', 'amber'];
+    return ['Active', 'green'];
+  }
+  function meter(used, max, text) {
+    const share = max ? Math.min(1, used / max) : 0;
+    return el('div', { className: 'meter' },
+      el('span', { className: 't', textContent: text }),
+      el('div', { className: `bar${share >= 1 ? ' full' : share > 0.85 ? ' warn' : ''}` }, el('i', { style: `width:${(share * 100).toFixed(1)}%` })));
+  }
+
+  function setTab(t) {
+    $$('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+    $$('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== t; });
+    try { localStorage.setItem('pd-admin-tab', t); } catch { /* private window */ }
+  }
+  $$('[data-tab]').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+
+  function renderTop() {
+    const pill = $('[data-switch-pill]');
+    pill.className = `badge ${data.enabled ? 'green' : 'red'}`;
+    pill.textContent = data.enabled ? 'Cloud on' : 'Cloud paused';
+    $('[data-switch]').textContent = data.enabled ? 'Pause for everyone' : 'Turn on';
+    $('[data-switch]').className = `btn sm${data.enabled ? ' danger-outline' : ' primary'}`;
+    $('[data-who]').textContent = cloud().auth.currentUser?.email ?? '';
+  }
+
+  function renderOverview() {
+    const active = data.people.filter((p) => p.status === 'active');
+    const sum = (f) => active.reduce((n, p) => n + (f(p) ?? 0), 0);
+    const bytes = sum((p) => p.bytes);
+    const kpi = (label, value, hint) => el('div', { className: 'card kpi' }, el('span', { className: 'label', textContent: label }), el('span', { className: 'value', textContent: value }), hint ? el('span', { className: 'hint', textContent: hint }) : null);
+    $('[data-kpis]').replaceChildren(
+      kpi('Members', fmt(active.length), `${active.filter((p) => !p.uid).length} not signed in yet`),
+      kpi('Devices', fmt(sum((p) => (p.devices ?? []).filter((d) => !d.revoked).length))),
+      kpi('Games', fmt(sum((p) => p.games))),
+      kpi('Saves stored', fmt(sum((p) => p.saves))),
+      kpi('Storage', size(bytes), `≈ $${((bytes / (1024 * MB)) * 0.02).toFixed(2)} a month to store`),
+      kpi('Plans total', `$${fmt(active.reduce((n, p) => n + (data.planPrices?.[p.plan] ?? 0), 0))}`, 'a month, if every member paid'),
+    );
+    $('[data-by-plan]').replaceChildren(...Object.keys(data.plans).map((id) => el('div', { className: 'plan-line' },
+      badge(planName(id), 'plain'), el('span', { className: 'spacer' }),
+      el('strong', { textContent: fmt(active.filter((p) => p.plan === id).length) }), el('span', { className: 'muted small', textContent: 'members' }))));
+    $('[data-recent]').replaceChildren(...(audit.length ? audit.slice(0, 8).map((e) => el('li', {},
+      el('span', { className: 'when', textContent: e.at ? ago(e.at) : '' }), el('span', { textContent: auditText(e) }))) : [el('li', { className: 'muted', textContent: 'Nothing yet.' })]));
+  }
+
+  function renderMembers() {
+    const q = $('[data-search]').value.trim().toLowerCase();
+    const f = $('[data-filter]').value;
+    const rank = (p) => (p.note === 'owner' ? 0 : p.status === 'active' ? 1 : 2);
+    const rows = data.people
+      .filter((p) => !q || p.email.includes(q) || (p.note ?? '').toLowerCase().includes(q))
+      .filter((p) => f === 'all' || (f === 'removed' ? p.status === 'removed' : f === 'invited' ? p.status === 'active' && !p.uid : p.status === 'active' && !!p.uid))
+      .sort((a, b) => rank(a) - rank(b) || a.email.localeCompare(b.email));
+    $('[data-members-empty]').hidden = rows.length > 0;
+    $('[data-members]').replaceChildren(...rows.map((p) => {
+      const l = p.limits ?? {};
+      const [st, kind] = statusOf(p);
+      const tr = el('tr', { className: 'click', tabIndex: 0 },
+        el('td', {}, el('div', { className: 'who-cell' }, el('span', { className: 'email', textContent: p.email }), p.note ? el('span', { className: 'note', textContent: p.note }) : null)),
+        el('td', {}, badge(planName(p.plan) + (Object.keys(p.overrides ?? {}).length ? ' (custom)' : ''), 'plain')),
+        el('td', {}, badge(st, kind)),
+        el('td', {}, meter(p.saves ?? 0, l.maxSaves, `${fmt(p.saves ?? 0)} / ${fmt(l.maxSaves)}`)),
+        el('td', {}, meter(p.bytes ?? 0, l.maxBytes, `${size(p.bytes ?? 0)} / ${size(l.maxBytes)}`)),
+        el('td', { className: 'num', textContent: `${(p.roms ?? []).length} / ${l.maxRoms}` }),
+        el('td', { className: 'num', textContent: `${(p.devices ?? []).filter((d) => !d.revoked).length} / ${l.maxDevices}` }),
+        el('td', { textContent: p.lastSync ? ago(p.lastSync) : '—' }),
+      );
+      tr.addEventListener('click', () => openDrawer(p.email, 'usage', true));
+      tr.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') openDrawer(p.email, 'usage', true); });
+      return tr;
+    }));
+  }
+
+  function renderPlans() {
+    const active = data.people.filter((p) => p.status === 'active');
+    $('[data-plans]').replaceChildren(...Object.entries(data.plans).map(([id, l]) => el('tr', {},
+      el('td', {}, el('strong', { textContent: planName(id) }), id === data.defaultPlan ? el('span', { className: 'muted small', textContent: '  default' }) : null),
+      el('td', { className: 'num', textContent: `$${data.planPrices?.[id] ?? '?'} / mo` }),
+      el('td', { className: 'num', textContent: size(l.maxBytes) }),
+      el('td', { className: 'num', textContent: fmt(l.maxSaves) }),
+      el('td', { className: 'num', textContent: fmt(l.maxRoms) }),
+      el('td', { className: 'num', textContent: fmt(l.maxDevices) }),
+      el('td', { className: 'num', textContent: fmt(active.filter((p) => p.plan === id).length) }),
+    )));
+  }
+
+  function auditText(e) {
+    const bits = [e.kind === 'admin' ? e.what : null, e.how, e.email, e.why, e.device?.name ?? null,
+      e.approve === true ? 'approved' : e.approve === false ? 'declined' : null,
+      e.data && e.data !== '{}' ? e.data : null, e.cost != null ? `cost ${e.cost}` : null];
+    return bits.filter(Boolean).join(' · ') || e.kind || '';
+  }
+  function renderAudit() {
+    $('[data-audit]').replaceChildren(...audit.map((e) => el('tr', {},
+      el('td', { textContent: date(e.at) }), el('td', {}, badge(e.kind ?? '', 'plain')), el('td', { className: 'wrap', textContent: auditText(e) }))));
+  }
+
+  function render() {
+    renderTop();
+    renderOverview();
+    renderMembers();
+    renderPlans();
+    renderAudit();
+    $('[data-plan-select]').replaceChildren(...Object.keys(data.plans).map((id) =>
+      el('option', { value: id, textContent: `${planName(id)} ($${data.planPrices?.[id]} / mo)`, selected: id === data.defaultPlan })));
+  }
+
+  async function load() {
+    try {
+      const [o, a] = await Promise.all([call('adminOverview'), call('adminAudit', { limit: 200 })]);
+      data = o;
+      audit = a.entries;
+      render();
+    } catch (e) { failed(e); }
+  }
+  $('[data-search]').addEventListener('input', () => data && renderMembers());
+  $('[data-filter]').addEventListener('change', () => data && renderMembers());
+
+  // ---- the member drawer ----
+  let detail = null;   // adminMemberDetail, for the member open
+  const person = (email) => data?.people.find((p) => p.email === email);
+
+  function openDrawer(email, t = 'usage', fetch = true) {
+    const p = person(email);
+    if (!p) return closeDrawer();
+    const same = drawerKey === email;
+    drawerKey = email;
+    drawerTab = t;
+    $('[data-scrim]').hidden = false;
+    $('[data-drawer]').classList.add('open');
+    $('[data-drawer]').setAttribute('aria-hidden', 'false');
+    $('[data-d-email]').textContent = p.email;
+    const [st] = statusOf(p);
+    $('[data-d-sub]').textContent = [`${planName(p.plan)} plan`, st, p.note].filter(Boolean).join(' · ');
+    $$('[data-dtab]').forEach((b) => b.classList.toggle('on', b.dataset.dtab === t));
+    if (!same) detail = null;
+    drawBody(p);
+    if (fetch && p.uid) {
+      call('adminMemberDetail', { uid: p.uid }).then((d) => { if (drawerKey === email) { detail = d; drawBody(person(email)); } }, failed);
+    }
+  }
+  function closeDrawer() {
+    drawerKey = null;
+    detail = null;
+    $('[data-scrim]').hidden = true;
+    $('[data-drawer]').classList.remove('open');
+    $('[data-drawer]').setAttribute('aria-hidden', 'true');
+  }
+  $('[data-d-close]').addEventListener('click', closeDrawer);
+  $('[data-scrim]').addEventListener('click', closeDrawer);
+  $$('[data-dtab]').forEach((b) => b.addEventListener('click', () => {
+    drawerTab = b.dataset.dtab;
+    $$('[data-dtab]').forEach((x) => x.classList.toggle('on', x === b));
+    drawBody(person(drawerKey));
+  }));
+
+  const LIMITS = [
+    ['maxBytes', 'Cloud space', 'MB', MB],
+    ['maxSaves', 'Saves stored', '', 1],
+    ['maxRoms', 'ROM slots', '', 1],
+    ['maxDevices', 'Devices', '', 1],
+  ];
+
+  function usageSection(p) {
+    const l = p.limits ?? {};
+    const u = detail?.usage ?? { usedBytes: p.bytes ?? 0, saveCount: p.saves ?? 0, gameCount: p.games ?? 0 };
+    const live = (detail?.devices ?? p.devices ?? []).filter((d) => !d.revoked).length;
+    const roms = (detail?.roms ?? p.roms ?? []).length;
+    const tile = (label, used, max, text) => el('div', { className: 'card' }, el('div', { className: 'muted small', textContent: label }), meter(used, max, text));
+    return el('div', { className: 'section' },
+      el('h3', { textContent: 'Usage' }),
+      el('div', { className: 'usage' },
+        tile('Saves stored', u.saveCount, l.maxSaves, `${fmt(u.saveCount)} of ${fmt(l.maxSaves)} · ${fmt(u.gameCount)} games`),
+        tile('Cloud space', u.usedBytes, l.maxBytes, `${size(u.usedBytes)} of ${size(l.maxBytes)}`),
+        tile('ROM slots', roms, l.maxRoms, `${roms} of ${l.maxRoms}`),
+        tile('Devices', live, l.maxDevices, `${live} of ${l.maxDevices}`)));
+  }
+
+  function planSection(p) {
+    const plan = el('select', { className: 'input', name: 'plan' }, ...Object.keys(data.plans).map((id) => el('option', { value: id, textContent: `${planName(id)} ($${data.planPrices?.[id]} / mo)`, selected: id === p.plan })));
+    const inputs = {};
+    const grid = el('div', { className: 'limits' });
+    for (const [key, label, unit, scale] of LIMITS) {
+      const [min, max] = data.ranges?.[key] ?? [0, 1e12];
+      const input = el('input', {
+        className: 'input', type: 'number', name: key, min: String(Math.ceil(min / scale)), max: String(Math.floor(max / scale)), step: '1',
+        value: p.overrides?.[key] != null ? String(Math.round(p.overrides[key] / scale)) : '',
+      });
+      inputs[key] = input;
+      grid.append(el('label', { className: 'field' }, el('span', { textContent: label + (unit ? ` (${unit})` : '') }), input, el('span', { className: 'hint' })));
+    }
+    const drawHints = () => {
+      const base = data.plans[plan.value] ?? {};
+      for (const [key, , unit, scale] of LIMITS) {
+        inputs[key].placeholder = String(Math.round(base[key] / scale));
+        inputs[key].closest('label').querySelector('.hint').textContent = `Plan: ${fmt(Math.round(base[key] / scale))}${unit ? ` ${unit}` : ''}`;
+      }
+    };
+    plan.addEventListener('change', drawHints);
+    drawHints();
+    const save = el('button', { className: 'btn primary', textContent: 'Save plan & limits', type: 'button' });
+    save.onclick = () => act(save, () => {
+      const limits = {};
+      for (const [key, , , scale] of LIMITS) {
+        const v = inputs[key].value.trim();
+        if (v !== '') limits[key] = Math.round(Number(v) * scale);
+      }
+      return call('adminSetLimits', { email: p.email, plan: plan.value, limits });
+    }, 'Plan and limits saved.');
+    const reset = el('button', { className: 'btn ghost', textContent: "Use the plan's limits", type: 'button' });
+    reset.onclick = () => act(reset, () => call('adminSetLimits', { email: p.email, plan: plan.value, limits: {} }), 'Limits reset to the plan.');
+    return el('div', { className: 'section' },
+      el('h3', { textContent: 'Plan & limits' }),
+      el('label', { className: 'field' }, el('span', { textContent: 'Plan' }), plan),
+      el('p', { className: 'muted small', textContent: "Leave a box empty for the plan's number. Changes apply within seconds." }),
+      grid,
+      el('div', { className: 'row' }, save, reset));
+  }
+
+  function actionsSection(p) {
+    const box = el('div', { className: 'danger-zone' });
+    const live = (detail?.devices ?? p.devices ?? []).filter((d) => !d.revoked);
+    if (p.status === 'active') {
+      const b = el('button', { className: 'btn danger-outline', textContent: 'Remove member', type: 'button' });
+      b.onclick = async () => {
+        if (!(await confirmAction(`Remove ${p.email}?`, 'Their devices are cut off now and their data is deleted in 30 days unless you add them back.', 'Remove'))) return;
+        act(b, () => call('adminRemoveEmail', { email: p.email }), 'Member removed.');
+      };
+      box.append(b);
+    } else if (p.status === 'removed') {
+      const b = el('button', { className: 'btn primary', textContent: 'Add back', type: 'button' });
+      b.onclick = () => act(b, () => call('adminAddEmail', { email: p.email }), 'Member added back.');
+      box.append(b, el('span', { className: 'muted small', textContent: p.deleteAt ? `Data deleted ${date(p.deleteAt)}` : '' }));
+    }
+    if (p.uid && live.length) {
+      const b = el('button', { className: 'btn', textContent: 'Sign out everywhere', type: 'button' });
+      b.onclick = async () => {
+        if (!(await confirmAction('Sign out everywhere?', `${p.email} is signed out on all ${live.length} device(s).`, 'Sign out'))) return;
+        act(b, () => call('adminSignOutEverywhere', { uid: p.uid }), 'Signed out everywhere.');
+      };
+      box.append(b);
+    }
+    return box;
+  }
+
+  function savesSection(p) {
+    if (!p.uid) return el('p', { className: 'muted', textContent: "Hasn't signed in yet." });
+    if (!detail) return el('p', { className: 'muted', textContent: 'Loading…' });
+    if (!detail.games.length) return el('p', { className: 'muted', textContent: 'No saves in the cloud yet.' });
+    return el('div', { className: 'list' }, ...detail.games.map((g) => el('div', { className: 'item' },
+      el('div', { className: 'grow' },
+        el('div', { className: 'title', textContent: g.title || g.key }),
+        el('div', { className: 'meta', textContent: [g.platform?.toUpperCase(), size(g.size ?? 0), `${g.versions} saved`, g.conflicts ? `${g.conflicts} conflict` : null, g.pinned ? `${g.pinned} pinned` : null,
+          g.summary?.trainer ? `${g.summary.trainer}${g.summary.playMinutes != null ? `, ${Math.floor(g.summary.playMinutes / 60)}h ${g.summary.playMinutes % 60}m` : ''}` : null].filter(Boolean).join(' · ') })),
+      el('div', { className: 'meta', style: 'text-align:right' }, el('div', { textContent: g.updatedAt ? ago(g.updatedAt) : '' }), el('div', { textContent: g.deviceName ?? '' })))));
+  }
+
+  function devicesSection(p) {
+    const devices = [...(detail?.devices ?? p.devices ?? [])];
+    if (!devices.length) return el('p', { className: 'muted', textContent: p.uid ? 'No devices yet.' : "Hasn't signed in yet." });
+    return el('div', { className: 'list' }, ...devices.sort((a, b) => (a.revoked - b.revoked) || (b.lastSeen ?? 0) - (a.lastSeen ?? 0)).map((d) => {
+      let right;
+      if (d.revoked) right = badge('Removed');
+      else {
+        right = el('button', { className: 'btn sm danger-outline', textContent: 'Remove', type: 'button' });
+        right.onclick = async () => {
+          if (!(await confirmAction(`Remove ${d.name}?`, "It's signed out of the cloud at once. Its saves on the device stay.", 'Remove'))) return;
+          act(right, () => call('adminRevokeDevice', { uid: p.uid, did: d.did }), 'Device removed.');
+        };
+      }
+      return el('div', { className: 'item' },
+        el('div', { className: 'grow' },
+          el('div', { className: 'title', textContent: d.name || '?' }),
+          el('div', { className: 'meta', textContent: [d.model, d.platform, d.appVersion && d.appVersion !== 'web' ? `v${d.appVersion}` : null, d.how ? `via ${d.how}` : null].filter(Boolean).join(' · ') }),
+          el('div', { className: 'meta', textContent: d.lastSeen ? `Last seen ${ago(d.lastSeen)}` : '' })),
+        right);
+    }));
+  }
+
+  function romsSection(p) {
+    const roms = [...(detail?.roms ?? p.roms ?? [])];
+    if (!roms.length) return el('p', { className: 'muted', textContent: 'No cloud ROMs.' });
+    return el('div', { className: 'list' }, ...roms.sort((a, b) => Number(a.slot) - Number(b.slot)).map((r) => el('div', { className: 'item' },
+      badge(`Slot ${Number(r.slot) + 1}`, 'plain'),
+      el('div', { className: 'grow' },
+        el('div', { className: 'title', textContent: r.title || '?' }),
+        el('div', { className: 'meta', textContent: [r.platform?.toUpperCase(), r.size ? size(r.size) : null, r.gzSize ? `${size(r.gzSize)} stored` : null, r.deviceName ? `from ${r.deviceName}` : null].filter(Boolean).join(' · ') })))));
+  }
+
+  function drawBody(p) {
+    if (!p) return;
+    const body = $('[data-d-body]');
+    if (drawerTab === 'usage') body.replaceChildren(usageSection(p), ...(p.status === 'active' ? [planSection(p)] : []), actionsSection(p));
+    else if (drawerTab === 'saves') body.replaceChildren(savesSection(p));
+    else if (drawerTab === 'devices') body.replaceChildren(devicesSection(p));
+    else body.replaceChildren(romsSection(p));
+  }
+
+  if (import.meta.env.DEV) {
+    // ui checks without a sign-in: draw made-up data (the dev server only).
+    window.__adminPreview = (o, entries = [], d = null, tabName = 'members') => {
+      data = o; audit = entries; show('in'); render(); setTab(tabName);
+      if (d) { const e = o.people.find((p) => p.uid === d.uid)?.email; if (e) { openDrawer(e, 'usage', false); detail = d; drawBody(person(e)); } }
+    };
+  }
+
+  // ---- start ----
+  try { setTab(localStorage.getItem('pd-admin-tab') || 'members'); } catch { setTab('members'); }
 
   if (!configured) show('off');
   else {
     cloud();
     onUser(async (user) => {
-      if (!user) return show('signin');
-      if (!hasSecondFactor()) {
-        const t = await startTotpEnrolment().catch(error);
-        if (!t) return;
-        secret = t.secret;
-        $('[data-key]').textContent = t.key;
-        return show('enrol');
-      }
+      if (!user) { closeDrawer(); return show('signin'); }
+      if (!hasSecondFactor()) return enrol();
+      if (askRemember) { askRemember = false; openModal('remember'); }
       show('in');
       load();
     });
+    $('[data-reauth]').addEventListener('click', () => { reauthenticate().then(enrol, (e) => toast(errText(e), true)); });
+    $('[data-signout-enrol]').addEventListener('click', () => { signOut().catch(() => {}); });
     $('[data-google]').addEventListener('click', async () => {
       try {
         const r = await signInWithGoogle();
-        if (r.needsCode) { resolver = r.resolver; show('code'); }
-      } catch (e) { error(e); }
+        if (r.needsCode) { resolver = r.resolver; show('code'); $('[data-code-form] input').focus(); }
+      } catch (e) { toast(errText(e), true); }
     });
     $('[data-code-form]').addEventListener('submit', (ev) => {
       ev.preventDefault();
-      finishSecondFactor(resolver, new FormData(ev.target).get('code')).catch(error);
+      askRemember = true;
+      finishSecondFactor(resolver, new FormData(ev.target).get('code'))
+        .then(() => { ev.target.reset(); }, (e) => {
+          askRemember = false;
+          toast(e?.code === 'auth/invalid-verification-code' ? "That code didn't work. Type the one it shows now." : errText(e), true);
+        });
     });
+    $$('[data-remember]').forEach((b) => b.addEventListener('click', () => {
+      closeModal('remember');
+      rememberBrowser(b.dataset.remember === 'yes').then(
+        () => toast(b.dataset.remember === 'yes' ? 'This browser stays signed in for 30 days.' : "You'll be signed out when the browser closes."),
+        (e) => toast(errText(e), true));
+    }));
     $('[data-enrol-form]').addEventListener('submit', (ev) => {
       ev.preventDefault();
+      if (!secret) return toast('No key yet: press Sign in again.', true);
       finishTotpEnrolment(secret, new FormData(ev.target).get('code'))
-        .then(() => { error('Second factor on. Sign out and in again.'); }, error);
+        .then(() => signOut())
+        .then(() => { $('[data-signin-note]').textContent = 'Authenticator on. Sign in again, then type the code it shows.'; }, (e) => toast(errText(e), true));
     });
+    $('[data-add-open]').addEventListener('click', () => { $('[data-add]').reset(); openModal('add'); });
     $('[data-add]').addEventListener('submit', (ev) => {
       ev.preventDefault();
       const f = new FormData(ev.target);
-      call('adminAddEmail', { email: f.get('email'), note: f.get('note') }).then(() => { ev.target.reset(); load(); }, error);
+      const button = ev.target.querySelector('button.primary');
+      act(button, async () => {
+        await call('adminAddEmail', { email: f.get('email'), note: f.get('note'), plan: f.get('plan') });
+        closeModal('add');
+      }, `${f.get('email')} added.`);
     });
-    $('[data-switch]').addEventListener('click', () => {
-      if (enabled && !confirm('Pause cloud sync for everyone?')) return;
-      call('adminSetEnabled', { enabled: !enabled }).then(load, error);
+    $('[data-switch]').addEventListener('click', async (ev) => {
+      const button = ev.currentTarget;
+      if (data?.enabled && !(await confirmAction('Pause cloud sync for everyone?', 'Every device stops syncing until you turn it back on. Nothing is deleted.', 'Pause'))) return;
+      act(button, () => call('adminSetEnabled', { enabled: !data?.enabled }), data?.enabled ? 'Cloud paused.' : 'Cloud on.');
     });
-    $('[data-refresh]').addEventListener('click', load);
+    $('[data-refresh]').addEventListener('click', (ev) => act(ev.currentTarget, async () => {}, 'Up to date.'));
     $('[data-signout]').addEventListener('click', () => signOut());
-  }
-
-  async function load() {
-    error('');
-    try {
-      const o = await call('adminOverview');
-      enabled = o.enabled;
-      $('[data-switch-label]').textContent = o.enabled ? 'Cloud sync is ON' : 'Cloud sync is PAUSED';
-      $('[data-switch]').textContent = o.enabled ? 'PAUSE FOR EVERYONE' : 'TURN ON';
-      const body = $('[data-people]');
-      body.replaceChildren(...o.people.map((p) => {
-        const devices = el('td');
-        for (const d of p.devices ?? []) {
-          devices.append(el('div', {},
-            `${d.name} (${d.platform}${d.appVersion ? `, ${d.appVersion}` : ''}) ${d.revoked ? 'removed' : d.lastSeen ? ago(d.lastSeen) : ''} `,
-            ...(d.revoked ? [] : [btn('REVOKE', () => call('adminRevokeDevice', { uid: p.uid, did: d.did }))]),
-          ));
-        }
-        const actions = el('td');
-        if (p.status === 'active') actions.append(btn('REMOVE', async () => {
-          if (confirm(`Remove ${p.email}? Their devices are cut off now and their data is deleted in 30 days unless you add them back.`)) {
-            await call('adminRemoveEmail', { email: p.email });
-          }
-        }));
-        else if (p.status === 'removed') actions.append(btn('ADD BACK', () => call('adminAddEmail', { email: p.email, note: p.note })));
-        if (p.uid) actions.append(btn('SIGN OUT EVERYWHERE', () => call('adminSignOutEverywhere', { uid: p.uid })));
-        return el('tr', {},
-          el('td', { textContent: `${p.email}${p.note ? ` (${p.note})` : ''}` }),
-          el('td', { textContent: p.status + (p.deleteAt ? `, deleted ${new Date(p.deleteAt).toLocaleDateString()}` : '') }),
-          devices,
-          el('td', { textContent: String(p.games ?? 0) }),
-          el('td', { textContent: (p.roms ?? []).map((r) => r.title).join(', ') }),
-          el('td', { textContent: p.bytes != null ? mb(p.bytes) : '' }),
-          el('td', { textContent: p.lastSync ? ago(p.lastSync) : '' }),
-          actions,
-        );
-      }));
-      const a = await call('adminAudit', { limit: 100 });
-      $('[data-audit]').replaceChildren(...a.entries.map((e) => el('li', {
-        textContent: `${e.at ? new Date(e.at).toLocaleString() : ''} ${e.kind} ${e.what ?? ''} ${e.uid ?? e.email ?? ''} ${e.data ?? ''}`,
-      })));
-    } catch (e) { error(e); }
   }
 </script>

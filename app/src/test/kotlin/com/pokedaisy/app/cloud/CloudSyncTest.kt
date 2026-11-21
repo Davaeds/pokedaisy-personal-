@@ -51,6 +51,45 @@ class CloudSyncTest {
     }
 
     @Test
+    fun aFullCloudRefusesAndKeepsTheSave() {
+        val thor = Device("thor")
+        thor.play(1)
+        assertEquals(CloudSync.Outcome.Uploaded, thor.sync.sync(thor.game))
+        // The admin's override: room for the save already there, not for another version.
+        cloud.limits = CloudAccount(maxBytes = cloud.usedBytes() + 1000)
+        thor.play(2)
+        val out = thor.sync.sync(thor.game)
+        assertTrue(out is CloudSync.Outcome.Failed && out.error.reason == CloudException.Reason.FULL)
+        assertArrayEquals(save(2), thor.bytes())
+        assertEquals(SaveFacts.sha1Of(save(1)), cloud.games[key]!!.head!!.sha1)
+        // Room again: it goes up.
+        cloud.limits = CloudAccount()
+        assertEquals(CloudSync.Outcome.Uploaded, thor.sync.sync(thor.game))
+    }
+
+    @Test
+    fun aFullAccountTakesNoNewGameButOlderSavesMakeRoom() {
+        val thor = Device("thor")
+        cloud.limits = CloudAccount(maxSaves = 2)
+        thor.play(1)
+        assertEquals(CloudSync.Outcome.Uploaded, thor.sync.sync(thor.game))
+        thor.play(2)
+        assertEquals(CloudSync.Outcome.Uploaded, thor.sync.sync(thor.game))
+        thor.play(3)
+        // A third version: the oldest older one goes, the current save stays.
+        assertEquals(CloudSync.Outcome.Uploaded, thor.sync.sync(thor.game))
+        assertEquals(2, cloud.games[key]!!.versions.size)
+        assertEquals(SaveFacts.sha1Of(save(3)), cloud.games[key]!!.head!!.sha1)
+        // Two games fill two saves: a third game is refused as FULL, and its save stays on the device.
+        val other = LocalGame("e".repeat(40), "Other", "gba", File(thor.dir, "Other.sav")).also { it.save.writeBytes(save(7)) }
+        assertEquals(CloudSync.Outcome.Uploaded, thor.sync.sync(other))
+        val third = LocalGame("d".repeat(40), "Third", "gba", File(thor.dir, "Third.sav")).also { it.save.writeBytes(save(8)) }
+        val out = thor.sync.sync(third)
+        assertTrue(out is CloudSync.Outcome.Failed && out.error.reason == CloudException.Reason.FULL)
+        assertArrayEquals(save(8), third.save.readBytes())
+    }
+
+    @Test
     fun anOfflineDeviceNeverOverwritesNewerProgress() {
         val thor = Device("thor")
         val phone = Device("phone")

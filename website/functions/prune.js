@@ -1,13 +1,14 @@
 // CLOUD SYNC's version pruning and the access checks, pure (test/cloud.test.js runs them as they are).
-import { KEEP_CHOICES, KEEP_DEFAULT, ADMIN_FRESH_SECONDS } from './cloud-limits.js';
+import { KEEP_DEFAULT, MAX_KEEP, ADMIN_FRESH_SECONDS } from './cloud-limits.js';
 
 /**
- * Which of a game's versions to delete: every head-kind version (save / restored / uploaded) past the newest [keep],
+ * Which of a game's versions to delete: every head-kind version (save / restored / uploaded) past the newest [keep]
+ * (1..MAX_KEEP: the player's BACKUPS PER GAME within the account's maxVersions),
  * never a pinned one and never the current head's own ([headVersionId]). Conflict versions go by their 30 days (TTL),
  * not here. [versions]: `{ id, kind, createdAt (ms), pinned }`.
  */
 export function toPrune(versions, keep, headVersionId) {
-  const n = KEEP_CHOICES.includes(keep) ? keep : KEEP_DEFAULT;
+  const n = Number.isInteger(keep) && keep >= 1 && keep <= MAX_KEEP ? keep : KEEP_DEFAULT;
   const heads = versions
     .filter((v) => v.kind !== 'conflict')
     .sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1));

@@ -168,10 +168,31 @@ interface CloudApi {
 
     fun keepVersions(): Int
     fun setKeepVersions(n: Int)
+    /** This account's limits and the space it uses (the defaults, or the admin's override for it). */
+    fun account(): CloudAccount
 
     fun roms(): List<CloudRom>
     /** [gz]: the ROM gzipped; the slot is written first (the storage rules want it to name the file). */
     fun putRom(slot: Int, rom: CloudRom, gz: File, progress: (Long) -> Unit = {})
     fun removeRom(slot: Int)
     fun downloadRom(sha1: String, out: OutputStream, progress: (Long) -> Unit = {})
+}
+
+/**
+ * An account's plan and limits ([CloudLimits]' defaults until the server answers) and what it uses: cloud space, saves
+ * stored (every game's current save and older ones: a new game needs room for one more), its games.
+ */
+data class CloudAccount(
+    val plan: String = "basic",
+    val maxBytes: Long = CloudLimits.DEFAULT_MAX_BYTES,
+    val maxSaves: Int = CloudLimits.DEFAULT_MAX_SAVES,
+    val maxRoms: Int = CloudLimits.DEFAULT_MAX_ROMS,
+    val maxDevices: Int = CloudLimits.DEFAULT_MAX_DEVICES,
+    val usedBytes: Long = 0,
+    val saveCount: Int = 0,
+    val gameCount: Int = 0,
+) {
+    fun hasRoom(bytes: Long) = usedBytes + bytes <= maxBytes
+    /** Room for another game (its first save). Older saves make room by themselves: the oldest go past [maxSaves]. */
+    val roomForAGame get() = gameCount < maxSaves
 }

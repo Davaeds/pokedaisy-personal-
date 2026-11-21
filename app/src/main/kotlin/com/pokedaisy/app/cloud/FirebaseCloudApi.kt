@@ -155,24 +155,41 @@ class FirebaseCloudApi(
         if (!r.ok) throw refusal(r)
     }
 
-    override fun keepVersions(): Int = get(userUrl)?.int("keepVersions")?.takeIf { it in CloudLimits.KEEP_CHOICES } ?: CloudLimits.KEEP_DEFAULT
+    override fun keepVersions(): Int = get(userUrl)?.int("keepVersions")?.takeIf { it in 1..CloudLimits.MAX_KEEP } ?: CloudLimits.KEEP_DEFAULT
 
     override fun setKeepVersions(n: Int) {
-        require(n in CloudLimits.KEEP_CHOICES)
+        require(n in 1..CloudLimits.MAX_KEEP)
         val r = commit(JSONArray().put(FirestoreJson.write(userDoc, mapOf("keepVersions" to n), mask = false, serverTime = listOf("updatedAt"))))
         if (!r.ok) throw refusal(r)
+    }
+
+    /** The account's limits and space, from the cloudStatus call (the app can't read its gate document itself). */
+    override fun account(): CloudAccount {
+        val s = auth.status()
+        val l = s.optJSONObject("limits") ?: JSONObject()
+        val d = CloudAccount()
+        return CloudAccount(
+            plan = s.optString("plan", d.plan),
+            maxBytes = l.optLong("maxBytes", d.maxBytes),
+            maxSaves = l.optInt("maxSaves", d.maxSaves),
+            maxRoms = l.optInt("maxRoms", d.maxRoms).coerceIn(0, CloudLimits.MAX_ROM_SLOTS),
+            maxDevices = l.optInt("maxDevices", d.maxDevices),
+            usedBytes = s.optLong("usedBytes", 0),
+            saveCount = s.optInt("saveCount", 0),
+            gameCount = s.optInt("gameCount", 0),
+        )
     }
 
     // ---- ROMs ----
 
     override fun roms(): List<CloudRom> = list("$userUrl/roms").mapNotNull { d ->
-        val slot = d.id.toIntOrNull()?.takeIf { it in 0 until CloudLimits.ROM_SLOTS } ?: return@mapNotNull null
+        val slot = d.id.toIntOrNull()?.takeIf { it in 0 until CloudLimits.MAX_ROM_SLOTS } ?: return@mapNotNull null
         CloudRom(slot, d.str("sha1").orEmpty(), d.long("size") ?: 0, d.long("gzSize") ?: 0, d.str("platform").orEmpty(),
             d.str("title").orEmpty(), d.str("deviceName").orEmpty(), d.time("updatedAt") ?: 0)
     }.sortedBy { it.slot }
 
     override fun putRom(slot: Int, rom: CloudRom, gz: File, progress: (Long) -> Unit) {
-        require(slot in 0 until CloudLimits.ROM_SLOTS && rom.platform in listOf("gb", "gbc", "gba") && rom.size <= CloudLimits.MAX_ROM)
+        require(slot in 0 until CloudLimits.MAX_ROM_SLOTS && rom.platform in listOf("gb", "gbc", "gba") && rom.size <= CloudLimits.MAX_ROM)
         val fields = mapOf(
             "sha1" to rom.sha1, "size" to rom.size, "gzSize" to gz.length(), "platform" to rom.platform, "title" to rom.title.take(80),
             "deviceId" to deviceId, "deviceName" to deviceName.take(40),
@@ -303,6 +320,9 @@ class FirebaseCloudApi(
 
     /** Why the server said no: a 401 / 403 is asked about (removed, paused, this device revoked), the rest by code. */
     private fun refusal(r: HttpResponse): CloudException {
+        // The server's own words (Firestore / Storage put no data or tokens there), for the log.
+        val said = runCatching { r.json().optJSONObject("error")?.let { "${it.optString("status")} ${it.optString("message")}" } }.getOrNull()
+            ?.take(160).orEmpty()
         if (r.code == 401) return CloudException(CloudException.Reason.SIGNED_OUT, "401")
         if (r.code == 429) return CloudException(CloudException.Reason.LIMIT, "429")
         if (r.code == 403 || r.code == 400 || r.code == 409) {
@@ -312,10 +332,19 @@ class FirebaseCloudApi(
                 !s.optBoolean("invited") -> CloudException(CloudException.Reason.NOT_INVITED)
                 !s.optBoolean("enabled") -> CloudException(CloudException.Reason.PAUSED)
                 s.optBoolean("revoked") -> CloudException(CloudException.Reason.REVOKED)
-                else -> CloudException(CloudException.Reason.LIMIT, "${r.code}")
+                // Storage refuses a file the account has no room for (a save is at most 2 MB); Firestore a new game past
+                // the plan's total saves.
+                spaceLeft(s) < CloudLimits.MAX_SAVE_NDS || s.optInt("gameCount", 0) >= (s.optJSONObject("limits")?.optInt("maxSaves", Int.MAX_VALUE) ?: Int.MAX_VALUE) ->
+                    CloudException(CloudException.Reason.FULL, "${r.code} $said")
+                else -> CloudException(CloudException.Reason.LIMIT, "${r.code} $said")
             }
         }
         return CloudException(CloudException.Reason.REFUSED, "${r.code}")
+    }
+
+    private fun spaceLeft(status: JSONObject): Long {
+        val max = status.optJSONObject("limits")?.optLong("maxBytes", CloudLimits.DEFAULT_MAX_BYTES) ?: CloudLimits.DEFAULT_MAX_BYTES
+        return max - status.optLong("usedBytes", 0)
     }
 
     companion object {

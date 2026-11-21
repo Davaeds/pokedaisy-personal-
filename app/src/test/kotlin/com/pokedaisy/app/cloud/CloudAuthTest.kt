@@ -65,6 +65,38 @@ class CloudAuthTest {
     }
 
     @Test
+    fun anAccountWithAnAuthenticatorFinishesWithItsCode() {
+        val t = Fake { r ->
+            when {
+                // Identity Platform's answer for an account with a second factor: no idToken, a pending credential.
+                r.url.contains("signInWithIdp") -> ok(JSONObject().put("mfaPendingCredential", "PENDING").put("email", "me@example.com")
+                    .put("mfaInfo", org.json.JSONArray().put(JSONObject().put("mfaEnrollmentId", "ENROL").put("totpInfo", JSONObject()))))
+                r.url.contains("mfaSignIn:finalize") -> {
+                    val b = JSONObject(r.body!!.decodeToString())
+                    if (b.getJSONObject("totpVerificationInfo").getString("verificationCode") == "123456") ok(JSONObject().put("idToken", jwt("""{"user_id":"uid1"}""")))
+                    else HttpResponse(400, emptyMap(), JSONObject().put("error", JSONObject().put("message", "INVALID_VERIFICATION_CODE")).toString().toByteArray())
+                }
+                r.url.endsWith("/registerDevice") -> result(JSONObject().put("did", "dev1").put("customToken", "CT"))
+                r.url.contains("signInWithCustomToken") -> ok(JSONObject().put("idToken", idToken).put("refreshToken", "RT").put("expiresIn", "3600"))
+                else -> HttpResponse(404, emptyMap(), ByteArray(0))
+            }
+        }
+        val a = CloudAuth(e, t, MemorySessionStore()) { 1_000L }
+        val need = try {
+            a.signInWithGoogle("GOOGLE", DeviceInfo("Thor", "AYN Thor")); fail("wanted the code first"); return
+        } catch (n: CloudAuth.SecondFactorNeeded) { n }
+        assertTrue(t.sent.none { it.url.endsWith("/registerDevice") })
+        try { a.finishSecondFactor(need, "000000"); fail() } catch (x: CloudException) { assertEquals(CloudException.Reason.REFUSED, x.reason) }
+        val s = a.finishSecondFactor(need, "123 456")
+        assertEquals("dev1", s.did)
+        assertEquals("me@example.com", s.email)
+        val fin = JSONObject(t.sent.last { it.url.contains("mfaSignIn:finalize") }.body!!.decodeToString())
+        assertEquals("PENDING", fin.getString("mfaPendingCredential"))
+        assertEquals("ENROL", fin.getString("mfaEnrollmentId"))
+        assertTrue(t.sent.first { it.url.contains("mfaSignIn:finalize") }.url.startsWith("https://identitytoolkit.googleapis.com/v2/"))
+    }
+
+    @Test
     fun aCodeSignsInOnceApproved() {
         val t = server()
         val a = CloudAuth(e, t, MemorySessionStore()) { 1_000L }

@@ -51,6 +51,10 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="application/vnd.android.package-archive" />
         </intent>
+        <!-- CLOUD SYNC's Google sign-in (Credential Manager through Google Play services): Play services checks that
+             the Play Store is there, and without seeing it says SERVICE_INVALID ("requires the Google Play Store"). -->
+        <package android:name="com.google.android.gms" />
+        <package android:name="com.android.vending" />
     </queries>
 
     <application

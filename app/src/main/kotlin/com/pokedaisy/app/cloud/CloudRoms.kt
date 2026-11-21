@@ -59,6 +59,8 @@ object CloudRoms {
                 }
             }
             val total = gz.length().coerceAtLeast(1)
+            // Room for it in the account's space (a ROM it replaces is only freed after, so it counts as taken).
+            if (!api.account().hasRoom(gz.length())) throw CloudException(CloudException.Reason.FULL, "space")
             api.putRom(slot, CloudRom(slot, sha1, size, total, platformOf(rom), title, api.deviceName, 0), gz) { progress(it.toFloat() / total) }
         } finally {
             gz.delete()

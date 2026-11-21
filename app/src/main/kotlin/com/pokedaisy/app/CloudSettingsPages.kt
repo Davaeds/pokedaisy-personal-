@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.pokedaisy.app.cloud.Cloud
+import com.pokedaisy.app.cloud.CloudAccount
 import com.pokedaisy.app.cloud.CloudAuth
 import com.pokedaisy.app.cloud.CloudDevice
 import com.pokedaisy.app.cloud.CloudException
@@ -80,6 +81,8 @@ internal class CloudSettingsPages(
     private var devices by mutableStateOf<List<CloudDevice>?>(null)
     private var roms by mutableStateOf<List<CloudRom>?>(null)
     private var keep by mutableStateOf(CloudLimits.KEEP_DEFAULT)
+    /** This account's limits and space (the server's answer; the defaults until it comes). */
+    private var account by mutableStateOf(CloudAccount())
     private var picker by mutableStateOf<Picker?>(null)
     private var confirm by mutableStateOf<Confirm?>(null)
     private var progress by mutableStateOf<Float?>(null)
@@ -126,7 +129,7 @@ internal class CloudSettingsPages(
             roms = r ?: roms
             error = why?.let(::reasonText)
             if (r == null) return@query
-            val free = (0 until CloudLimits.ROM_SLOTS).firstOrNull { s -> r.none { it.slot == s } }
+            val free = (0 until account.maxRoms).firstOrNull { s -> r.none { it.slot == s } }
             if (free != null) romUpload(free, rom) else picker = Picker.ReplaceWith(rom)
         }
     }
@@ -195,8 +198,32 @@ internal class CloudSettingsPages(
 
     // ---- signed out ----
 
+    /** After Google, for an account with an authenticator app (the owner's): its 6-digit code. */
+    @Composable
+    private fun SecondFactorPage(m: GbaTextMetrics, small: GbaTextMetrics) {
+        PageHint(tr("This account has an authenticator app. Type the 6-digit code it shows now."), m, small)
+        OptionListWindow(m, Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(m.u * 4), verticalArrangement = Arrangement.spacedBy(m.u * 4)) {
+                OptionTextField(code, { code = it.filter(Char::isDigit).take(6); error = null }, m, placeholder = "123456", code = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(m.u * 4)) {
+                    OptionButton(tk("CANCEL"), m, enabled = !busy, onClick = { Cloud.cancelSecondFactor(); code = ""; error = null })
+                    OptionButton(if (busy) tk("CHECKING…") else tk("OK"), m, emphasis = true, enabled = !busy && code.length == 6, onClick = {
+                        busy = true
+                        Cloud.finishSecondFactor(code) { why ->
+                            busy = false
+                            error = why?.let { if (it == CloudException.Reason.REFUSED) tr("That code didn't work. Type the one it shows now.") else reasonText(it) }
+                            if (why == null) { code = ""; afterSignIn(null) }
+                        }
+                    })
+                }
+                error?.let { GbaText(it.uppercase(), OptionColors.value, OptionColors.valueShadow, small, maxLines = 3) }
+            }
+        }
+    }
+
     @Composable
     private fun SignInPage(m: GbaTextMetrics, small: GbaTextMetrics) {
+        if (Cloud.secondFactor != null) { SecondFactorPage(m, small); return }
         val scope = rememberCoroutineScope()
         PageHint(tr("Keep every game's save in the cloud and pick up where you left off on any device. Cloud sync is invite only while it's tested."), m, small)
         OptionListWindow(m, Modifier.fillMaxWidth()) {
@@ -207,7 +234,11 @@ internal class CloudSettingsPages(
                         busy = true
                         scope.launch {
                             when (val r = GoogleSignIn.pick(activity, Cloud.endpoints().webClientId)) {
-                                is GoogleSignIn.Result.Token -> Cloud.signInWithGoogle(activity, r.idToken) { why -> busy = false; error = why?.let(::reasonText); afterSignIn(why) }
+                                is GoogleSignIn.Result.Token -> Cloud.signInWithGoogle(activity, r.idToken) { why ->
+                                    busy = false
+                                    error = why?.let(::reasonText)
+                                    if (Cloud.secondFactor == null) afterSignIn(why) else code = ""
+                                }
                                 GoogleSignIn.Result.Cancelled -> busy = false
                                 GoogleSignIn.Result.Unavailable -> { busy = false; error = tr("Google sign-in isn't available on this device. Use a code instead.") }
                             }
@@ -330,7 +361,10 @@ internal class CloudSettingsPages(
     private fun AccountPage(m: GbaTextMetrics, small: GbaTextMetrics) {
         val s = Cloud.status
         val p = prefs()
-        LaunchedEffect(Unit) { Cloud.query({ it.api.keepVersions() }) { n, _ -> if (n != null) keep = n } }
+        LaunchedEffect(Unit) {
+            Cloud.query({ it.api.keepVersions() }) { n, _ -> if (n != null) keep = n }
+            loadAccount()
+        }
         OptionListWindow(m, Modifier.fillMaxWidth().padding(bottom = m.u * 4)) {
             Column(Modifier.padding(horizontal = m.u * 4, vertical = m.u * 2)) {
                 GbaText(tr("SIGNED IN AS"), OptionColors.label, OptionColors.labelShadow, m)
@@ -355,8 +389,12 @@ internal class CloudSettingsPages(
             },
             SettingRow(tk("BACKUPS PER GAME"), keep.toString(), subtitle = "Older saves the cloud keeps for each game") { picker = Picker.Keep },
             groupTitle(tk("ROMS")),
-            SettingRow(tk("CLOUD ROMS"), tr("{0} OF {1}", roms?.size ?: 0, CloudLimits.ROM_SLOTS), opensPage = true,
-                subtitle = "Up to five Game Boy or GBA games, to play on your other devices") { page = Page.ROMS; loadRoms() },
+            SettingRow(tk("CLOUD ROMS"), tr("{0} OF {1}", roms?.size ?: 0, account.maxRoms), opensPage = true,
+                subtitle = tr("Up to {0} Game Boy or GBA games, to play on your other devices", account.maxRoms)) { page = Page.ROMS; loadRoms() },
+            SettingRow(tk("SAVES STORED"), tr("{0} OF {1}", account.saveCount, account.maxSaves),
+                subtitle = "Every game's save and its older copies; past this, the oldest copies go") { loadAccount() },
+            SettingRow(tk("CLOUD SPACE"), tr("{0} OF {1}", mb(account.usedBytes), mb(account.maxBytes)),
+                subtitle = "Your saves, their older copies and your ROMs") { loadAccount() },
             SettingRow(tk("MOBILE DATA"), mobileLabel(p.cloudMobileData), subtitle = "What may use mobile data; the rest waits for Wi-Fi") { picker = Picker.MobileData },
             groupTitle(tk("DEVICES")),
             SettingRow(tk("DEVICES"), devices?.count { !it.revoked }?.toString(), opensPage = true, subtitle = "Rename this one, remove one you don't use") {
@@ -452,9 +490,10 @@ internal class CloudSettingsPages(
     @Composable
     private fun RomsPage(m: GbaTextMetrics, small: GbaTextMetrics) {
         LaunchedEffect(Unit) { loadRoms() }
-        PageHint(tr("Up to five Game Boy, Game Boy Color or GBA games you own, kept in your account for your other devices. Only you can see them. ROMs wait for Wi-Fi unless MOBILE DATA says EVERYTHING."), m, small)
+        LaunchedEffect(Unit) { loadAccount() }
+        PageHint(tr("Up to {0} Game Boy, Game Boy Color or GBA games you own, kept in your account for your other devices. Only you can see them. ROMs wait for Wi-Fi unless MOBILE DATA says EVERYTHING.", account.maxRoms), m, small)
         val have = roms.orEmpty().associateBy { it.slot }
-        val rows = (0 until CloudLimits.ROM_SLOTS).map { slot ->
+        val rows = (0 until maxOf(account.maxRoms, (roms.orEmpty().maxOfOrNull { it.slot } ?: -1) + 1)).map { slot ->
             val r = have[slot]
             val here = r?.let { rom -> library().any { CloudKeys.cached(activity, it) == rom.sha1 } } == true
             SettingRow(r?.title?.ifBlank { null } ?: tr("EMPTY"), r?.let { "${it.platform.uppercase()} · ${mb(it.size)}" },
@@ -631,6 +670,7 @@ internal class CloudSettingsPages(
     private fun loadVersions(h: CloudHead) = Cloud.query({ it.api.versions(h.gameKey) }) { v, why -> versions = v ?: emptyList(); error = why?.let(::reasonText) }
     private fun loadDevices() = Cloud.query({ it.api.devices() }) { d, why -> devices = d ?: devices; error = why?.let(::reasonText) }
     private fun loadRoms() = Cloud.query({ it.api.roms() }) { r, why -> roms = r ?: roms; error = why?.let(::reasonText) }
+    private fun loadAccount() = Cloud.query({ it.api.account() }) { a, _ -> if (a != null) account = a }
 
     private fun romUpload(slot: Int, f: File) {
         if (!mayUseNetworkForRoms()) { error = tr("ROMs wait for Wi-Fi (MOBILE DATA)"); return }
@@ -640,7 +680,7 @@ internal class CloudSettingsPages(
         Cloud.query({ CloudRoms.upload(activity, it.api, slot, f, title) { p -> activity.runOnUiThread { progress = p } } }) { _, why ->
             progress = null
             error = why?.let { if (it == CloudException.Reason.LIMIT) tr("That game can't go up (only Game Boy, Game Boy Color and GBA games up to 32 MB)") else reasonText(it) }
-            loadRoms()
+            loadRoms(); loadAccount()
         }
     }
 
@@ -695,6 +735,7 @@ internal class CloudSettingsPages(
             CloudException.Reason.PAUSED -> tr("Cloud sync is paused for now. Your saves on this device are fine.")
             CloudException.Reason.REVOKED -> tr("This device was removed from your cloud. Its saves are untouched.")
             CloudException.Reason.LIMIT -> tr("The cloud said no to that (a limit). Try again in a moment.")
+            CloudException.Reason.FULL -> tr("Your cloud space is full. Delete older saves or a cloud ROM to make room.")
             CloudException.Reason.REFUSED -> tr("The cloud said no to that.")
         }
 

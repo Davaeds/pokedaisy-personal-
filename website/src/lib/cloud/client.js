@@ -8,7 +8,7 @@ import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-ch
 import {
   getAuth, GoogleAuthProvider, signInWithPopup, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink,
   signInWithCustomToken, onAuthStateChanged, signOut as fbSignOut, reauthenticateWithPopup, getMultiFactorResolver,
-  TotpMultiFactorGenerator, multiFactor, TotpSecret,
+  TotpMultiFactorGenerator, multiFactor, TotpSecret, setPersistence, browserLocalPersistence, browserSessionPersistence,
 } from 'firebase/auth';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { getFirestore } from 'firebase/firestore';
@@ -157,6 +157,14 @@ export async function startTotpEnrolment() {
 /** @param {TotpSecret} secret */
 export async function finishTotpEnrolment(secret, code) {
   await multiFactor(cloud().auth.currentUser).enroll(TotpMultiFactorGenerator.assertionForEnrollment(secret, code), 'Authenticator');
+}
+
+/**
+ * After a sign-in with the authenticator: [remember] keeps it in this browser (until the admin calls' 30 days run out);
+ * otherwise it ends when the browser closes.
+ */
+export async function rememberBrowser(remember) {
+  await setPersistence(cloud().auth, remember ? browserLocalPersistence : browserSessionPersistence);
 }
 
 export function hasSecondFactor() {

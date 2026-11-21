@@ -4463,8 +4463,12 @@ Its manual page is a draft, `docs/manual-drafts/coop.md` (its top note says what
 
 ## Cloud sync (hidden: `FeatureFlags.cloudSync`, invite only)
 
-Every game's save (any platform) synced through the project's Firebase, with versions kept per game, plus up to five
-Game Boy / Color / GBA ROMs per account. Off unless the flag is on (`-Ppokedaisy.cloudSync=true`, local.properties, or the
+Every game's save (any platform) synced through the project's Firebase, with older versions, plus Game Boy / Color / GBA
+ROMs, by **plan** (`PLANS` in `functions/cloud-limits.js`: Basic and Plus, priced $5 / $10 a month in `PLAN_PRICES`; nothing
+is charged yet): cloud space, **saves stored in all** (every game's current save and older ones together: a new game needs
+room for one more, and past the total the oldest older versions of any game go, never a current or pinned one), ROM slots
+and devices. A member's own override goes on top (the admin dashboard). The player's BACKUPS PER GAME (1-50) only trims
+a game within that. Off unless the flag is on (`-Ppokedaisy.cloudSync=true`, local.properties, or the
 marker `files/features/cloudsync`) **and** the build has the project's keys (`firebase.apiKey`, `firebase.bucket`,
 `google.webClientId` in local.properties, or the release's `FIREBASE_API_KEY` / `FIREBASE_BUCKET` / `GOOGLE_WEB_CLIENT_ID`
 secrets). The flag only hides the screens: **the server is the gate** (the repo is public and the key ships in every APK).
@@ -4489,13 +4493,24 @@ secrets). The flag only hides the screens: **the server is the gate** (the repo 
   windows over the game), the library's CONFLICT / NOT SYNCED tags. ui-preview: `gradle render -Ponly=cloud`.
 
 **The server** (`website/`): `firestore.rules` (the CLOUD SYNC block) and `storage.rules` check on every request the uid,
-the `did` claim, that device not revoked, `cloudTesters/{uid}` active and `cloudConfig/global.enabled`; a head moves only
+the `did` claim, that device not revoked, `cloudMembers/{uid}` active and `cloudConfig/global.enabled` (Storage rules may
+read only two Firestore documents a request, so they read the member's gate, `cloudMembers/{uid}` written by
+`functions/gate.js`: on / revoked devices / plan / limits / usedBytes / gameCount / saveCount, plus a ROM's slot; the
+Storage service agent needs `roles/firebaserules.firestoreServiceAgent` for that, which only an interactive deploy grants
+by itself); a head moves only
 rev -> rev + 1 from the rev it replaces (a stale upload is refused, never applied). `functions/cloud.js`: the blocking
 functions (no account for an email not on the list), devices and link codes, pruning, download-token stripping, the
 budget kill switch, removal (cut off at once, data deleted 30 days later), the admin calls. `functions/cloud-limits.js`
 holds the numbers, checked against the rules and `CloudLimits.kt` by `test/cloud.test.js`; the rules run against the
 emulators in `npm run test:rules` (Java and firebase-tools needed; not part of `npm test`). Web pages: `/link/`, `/cloud/`
-(your saves), `/admin/cloud/` (the owner only: admin claim + owner email + fresh sign-in + TOTP + App Check).
+(your saves: a dashboard in the admin page's look, `src/styles/dash.css`; a Gen 3 save is read in the browser by
+`src/lib/saves/gen3.js`, the app's Gen3SaveFile / Gen3SaveData / Gen3BoxMon in JavaScript, over `gen3-data.json`, which
+`scripts/gen-save-data.mjs` writes from the app's generated Kotlin (names and numbers only; `test/saves-gen3.test.js` builds
+saves the games' way and fails while the JSON is stale). The family comes from the sector checksums plus which layout makes
+sense (FireRed's and Ruby's blocks checksum as Emerald's when the extra bytes are blank); names only for retail titles and
+their randomized runs, hacks get the trainer card. The DS and Game Boy saves aren't read yet), `/admin/cloud/` (the owner only: admin claim + owner email + a sign-in with the authenticator from the last 30
+days + App Check; a dashboard of its own, not the site's look: members table, a drawer per member with their saves, devices,
+ROMs, plan and limits, "remember this browser" after the code).
 
 **Setup (once, the owner)**:
 1. Firebase console: Authentication on, upgraded to Identity Platform (blocking functions, TOTP); providers Google and
@@ -4506,12 +4521,13 @@ emulators in `npm run test:rules` (Java and firebase-tools needed; not part of `
 3. Storage: the default bucket in us-central1. Firestore TTL policies on `linkRequests.expireAt`, `rateLimits.expireAt`
    and the `versions` collection group's `expireAt`.
 4. IAM: `iamcredentials.googleapis.com` on, the functions' service account given *Service Account Token Creator* (custom
-   tokens). App Check: a reCAPTCHA Enterprise key for pokedaisy.com (`PUBLIC_RECAPTCHA_SITE_KEY`).
+   tokens), and the Storage service agent (`service-<number>@gcp-sa-firebasestorage.iam.gserviceaccount.com`) given
+   `roles/firebaserules.firestoreServiceAgent` (Storage rules reading Firestore; without it every upload is refused). App Check: a reCAPTCHA Enterprise key for pokedaisy.com (`PUBLIC_RECAPTCHA_SITE_KEY`).
 5. Set the `CLOUD_OWNER_EMAIL` param (the deploy asks for it), then
    `firebase deploy --only firestore:rules,storage,functions`.
 6. A Cloud Billing budget ($10 / $25) publishing to the Pub/Sub topic `cloud-budget` (the kill switch).
-7. `cd website/functions && node set-admin.mjs you@example.com` (puts you on the list), sign in once on
-   pokedaisy.com/admin/cloud/ (enrol the authenticator there), run it again with `--enable`. Add testers on the admin page.
+7. `cd website/functions && GOOGLE_CLOUD_QUOTA_PROJECT=pokedaisy node set-admin.mjs you@example.com` (Node 22.23+) (puts you on the list), sign in once on
+   pokedaisy.com/admin/cloud/ (enrol the authenticator there), run it again with `--enable`. Add members on the admin page.
 8. GitHub: the app secrets above for releases; the website's `PUBLIC_FIREBASE_API_KEY`, `PUBLIC_FIREBASE_STORAGE_BUCKET`,
    `PUBLIC_FIREBASE_APP_ID`, `PUBLIC_RECAPTCHA_SITE_KEY` as variables of the `website` environment.
 

@@ -170,7 +170,11 @@ object Cloud {
 
     fun deviceInfo(context: Context) = DeviceInfo(
         name = deviceName(context),
-        model = "${Build.MANUFACTURER} ${Build.MODEL}".trim(),
+        // "AYN Thor", not "AYN AYN Thor": many makers already start the model with their name.
+        model = Build.MODEL.orEmpty().let { m ->
+            val maker = Build.MANUFACTURER.orEmpty()
+            if (maker.isEmpty() || m.startsWith(maker, ignoreCase = true)) m else "$maker $m"
+        }.trim(),
         platform = "android",
         appVersion = BuildConfig.VERSION_NAME,
     )
@@ -180,10 +184,30 @@ object Cloud {
     // ---- signing in ----
 
     /** SIGN IN WITH GOOGLE, once the account picker gave its token. [done] on the UI thread: null = in, else why not. */
+    /** Google's sign-in waiting for the account's authenticator code (an account with one: the owner's). */
+    var secondFactor by mutableStateOf<CloudAuth.SecondFactorNeeded?>(null)
+        private set
+
+    /** Done with null and [secondFactor] set when the account wants its authenticator code first ([finishSecondFactor]). */
     fun signInWithGoogle(context: Context, googleIdToken: String, done: (CloudException.Reason?) -> Unit) = run(done) {
-        auth().signInWithGoogle(googleIdToken, deviceInfo(context))
+        try {
+            auth().signInWithGoogle(googleIdToken, deviceInfo(context))
+        } catch (n: CloudAuth.SecondFactorNeeded) {
+            main.post { secondFactor = n }
+            return@run
+        }
         afterSignIn()
     }
+
+    /** The authenticator's code for the Google sign-in in [secondFactor]. */
+    fun finishSecondFactor(code: String, done: (CloudException.Reason?) -> Unit) = run(done) {
+        val n = secondFactor ?: throw CloudException(CloudException.Reason.SIGNED_OUT, "no sign-in waiting")
+        auth().finishSecondFactor(n, code)
+        main.post { secondFactor = null }
+        afterSignIn()
+    }
+
+    fun cancelSecondFactor() { secondFactor = null }
 
     fun startLink(context: Context, done: (LinkTicket?, CloudException.Reason?) -> Unit) {
         worker.execute {
@@ -216,7 +240,7 @@ object Cloud {
         worker.execute {
             runCatching { auth?.signOut() }
             api = null; engine = null; engineUid = null
-            main.post { status = Status(); tags = emptyMap(); generation++ }
+            main.post { status = Status(); tags = emptyMap(); secondFactor = null; generation++ }
         }
     }
 
@@ -247,6 +271,7 @@ object Cloud {
                     if (e.state[g.gameKey].off) { newTags[rom.absolutePath] = Tag.OFF; continue }
                     if (!isSyncedCopy(e, g, rom)) { newTags[rom.absolutePath] = Tag.OTHER_COPY; continue }
                     val out = e.sync(g, heads[g.gameKey], headKnown = true, gameOpen = openRom == rom.absolutePath || openGame == g.gameKey)
+                    if (out is CloudSync.Outcome.Failed) Log.w(TAG, "sync ${g.title}: ${out.error.reason} ${out.error.message}")
                     if (out is CloudSync.Outcome.Failed && out.error.reason != CloudException.Reason.LIMIT) { problem = out.error.reason; break }
                     newTags[rom.absolutePath] = tagFor(e, g, out)
                 }
@@ -433,6 +458,8 @@ object Cloud {
     fun syncState(): SyncState? = engine?.state
 
     fun localGame(context: Context, rom: File): LocalGame? {
+        // A Mac's "._<name>" file beside a game (its metadata, copied onto SD cards) is never a game.
+        if (rom.name.startsWith("._")) return null
         val key = CloudKeys.of(context, rom) ?: return null
         romsByKey[key] = rom
         val platform = when (GameTitles.platform(context, rom) ?: GameTitles.platformOf(rom) { key }) {
@@ -538,7 +565,11 @@ object Cloud {
         worker.execute {
             val r = runCatching(block)
             val why = reasonOf(r.exceptionOrNull())
-            if (why != null) Log.w(TAG, "call failed: $why")
+            if (why != null) {
+                val t = r.exceptionOrNull()
+                // What failed, never what was sent (tokens): the exception's kind and our own message.
+                Log.w(TAG, "call failed: $why (${t?.javaClass?.simpleName}: ${if (t is CloudException) t.message else ""})")
+            }
             main.post { done(why); generation++ }
         }
     }

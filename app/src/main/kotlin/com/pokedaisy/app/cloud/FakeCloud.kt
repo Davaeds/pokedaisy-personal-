@@ -18,9 +18,14 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
     val roms = sortedMapOf<Int, CloudRom>()
     val romBlobs = mutableMapOf<String, ByteArray>()
     var keep = CloudLimits.KEEP_DEFAULT
+    /** The account's limits (the admin's override in tests); usedBytes is worked out from what's stored. */
+    var limits = CloudAccount()
     var enabled = true
     var invited = true
     private var ids = 0
+
+    /** Bytes stored: every save version and ROM (as the server counts them). */
+    fun usedBytes(): Long = games.values.sumOf { g -> g.blobs.values.sumOf { it.size.toLong() } } + romBlobs.values.sumOf { it.size.toLong() }
 
     /** A device of this account; [online] false = every call fails as if there were no connection. */
     fun device(name: String, did: String = "did-${devices.size + 1}"): Device {
@@ -47,6 +52,9 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
         override fun push(gameKey: String, upload: SaveUpload, expected: CloudHead?): CloudHead {
             gate()
             if (upload.bytes.isEmpty() || upload.bytes.size > CloudLimits.maxSave(upload.platform)) throw CloudException(CloudException.Reason.LIMIT)
+            if (usedBytes() + upload.bytes.size > limits.maxBytes) throw CloudException(CloudException.Reason.FULL, "space")
+            // The rules: a new game only while the account has room for one more save.
+            if (games[gameKey]?.head == null && games.values.count { it.head != null } >= limits.maxSaves) throw CloudException(CloudException.Reason.FULL, "saves")
             val g = games.getOrPut(gameKey) { Game(null) }
             if (g.head?.rev != expected?.rev) throw CloudConflict(g.head)
             now += 1000
@@ -98,12 +106,17 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
         }
 
         override fun keepVersions(): Int { gate(); return keep }
-        override fun setKeepVersions(n: Int) { gate(); require(n in CloudLimits.KEEP_CHOICES); keep = n }
+        override fun setKeepVersions(n: Int) { gate(); require(n in 1..CloudLimits.MAX_KEEP); keep = n }
+        override fun account(): CloudAccount {
+            gate()
+            return limits.copy(usedBytes = usedBytes(), saveCount = games.values.sumOf { it.versions.size }, gameCount = games.values.count { it.head != null })
+        }
 
         override fun roms(): List<CloudRom> { gate(); return roms.values.toList() }
         override fun putRom(slot: Int, rom: CloudRom, gz: File, progress: (Long) -> Unit) {
             gate()
-            require(slot in 0 until CloudLimits.ROM_SLOTS)
+            require(slot in 0 until limits.maxRoms)
+            if (!limits.copy(usedBytes = usedBytes()).hasRoom(gz.length())) throw CloudException(CloudException.Reason.FULL, "space")
             val old = roms[slot]
             roms[slot] = rom.copy(slot = slot, gzSize = gz.length(), deviceName = deviceName, updatedAt = now)
             romBlobs[rom.sha1] = gz.readBytes()
@@ -123,11 +136,20 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
         }
     }
 
+    /** The functions' pruning: the game's newest [keep], then the account's maxSaves (the oldest older versions go). */
     private fun prune(g: Game) {
         val heads = g.versions.filter { it.kind != VersionKind.CONFLICT }.sortedByDescending { it.createdAt }
         val gone = heads.drop(keep).filter { !it.pinned && it.id != g.head?.versionId }.map { it.id }.toSet()
         g.versions.removeAll { it.id in gone }
         gone.forEach { g.blobs.remove(it) }
+        val all = games.values.flatMap { game -> game.versions.map { game to it } }
+        val over = all.size - limits.maxSaves
+        if (over > 0) {
+            all.filter { (game, v) -> !v.pinned && v.id != game.head?.versionId }
+                .sortedWith(compareBy({ it.second.kind == VersionKind.CONFLICT }, { it.second.createdAt }))
+                .take(over)
+                .forEach { (game, v) -> game.versions.remove(v); game.blobs.remove(v.id) }
+        }
     }
 
     companion object {
