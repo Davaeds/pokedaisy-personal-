@@ -39,7 +39,13 @@ export function cloud() {
   services = {
     auth,
     db: getFirestore(app),
-    storage: getStorage(app),
+    storage: (() => {
+      const st = getStorage(app);
+      // The SDK retries a failed download or upload for 2 minutes by default: the page would just sit there.
+      st.maxOperationRetryTime = 15_000;
+      st.maxUploadRetryTime = 30_000;
+      return st;
+    })(),
     functions: getFunctions(app, 'us-central1'),
   };
   return services;

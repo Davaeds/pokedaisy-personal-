@@ -4523,7 +4523,9 @@ ROMs, plan and limits, "remember this browser" after the code).
 2. Google Cloud: Android OAuth clients for `com.pokedaisy.app` (release key SHA-1) and `com.pokedaisy.app.dev` (debug key);
    the web client id goes in `google.webClientId`. API keys: an Android one restricted to the app and to Identity Toolkit +
    Token Service, a web one restricted to pokedaisy.com.
-3. Storage: the default bucket in us-central1. Firestore TTL policies on `linkRequests.expireAt`, `rateLimits.expireAt`
+3. Storage: the default bucket in us-central1, with `website/storage-cors.json` as its CORS (the website's downloads need it:
+   `gcloud storage buckets update gs://<bucket> --cors-file=website/storage-cors.json`; without it /cloud/ can't read a save).
+   Firestore TTL policies on `linkRequests.expireAt`, `rateLimits.expireAt`
    and the `versions` collection group's `expireAt`.
 4. IAM: `iamcredentials.googleapis.com` on, the functions' service account given *Service Account Token Creator* (custom
    tokens), and the Storage service agent (`service-<number>@gcp-sa-firebasestorage.iam.gserviceaccount.com`) given

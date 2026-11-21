@@ -471,7 +471,13 @@ const retailTitles = [...new Set([
     const name = { game: 'games', roms: 'roms', devices: 'devices', account: 'account' }[page] ?? 'games';
     $$('[data-tab]').forEach((t) => t.classList.toggle('on', t.dataset.tab === name));
     $$('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== (page === 'game' ? 'game' : name); });
-    const run = page === 'game' && key ? openGame(decodeURIComponent(key), tab || 'overview')
+    const run = page === 'game' && key ? openGame(decodeURIComponent(key), tab || 'overview').catch((e) => {
+      // Never leave "Reading the save..." up: say what went wrong, where the page shows the game.
+      $('[data-game-body]').replaceChildren(el('div', { class: 'note' },
+        el('p', { text: `Couldn't open this save: ${whyText(e)}` }),
+        el('p', { class: 'small', text: [e?.code, e?.message].filter(Boolean).join(' · ') })));
+      throw e;
+    })
       : name === 'roms' ? openRoms() : name === 'devices' ? openDevices() : name === 'account' ? openAccount() : openGames();
     run.catch(fail);
   }
@@ -587,14 +593,25 @@ const retailTitles = [...new Set([
     flags.hidden = head.kind !== 'conflict';
     flags.className = 'badge red';
     flags.textContent = 'Conflict: pick one in the app';
-    $('[data-game-body]').replaceChildren(el('p', { class: 'muted', text: 'Reading the save...' }));
+    const reading = el('p', { class: 'muted', text: 'Reading the save...' });
+    $('[data-game-body]').replaceChildren(reading);
+    let stage = 'its list of saves';
+    const slow = setTimeout(() => {
+      if (reading.isConnected) reading.textContent = `Still waiting for the cloud (${stage}). Reload the page to try again.`;
+    }, 20_000);
 
     gameState.versions = await versionsOf(key);
+    stage = 'the save file';
     if (gameState.save === undefined) {
       // Only GBA and DS saves are read here yet: the others aren't downloaded at all.
       gameState.save = !READERS[head.platform] ? null
-        : await readable(head, await bytesOf(key, gameState.versionId).catch((e) => { console.error(e); return null; }));
+        : await readable(head, await bytesOf(key, gameState.versionId).catch((e) => {
+          console.error('cloud: the save download failed', e);
+          gameState.fetchFailed = e;
+          return null;
+        }));
     }
+    clearTimeout(slow);
     const save = gameState.save;
     const pick = $('[data-version-pick]');
     $('[data-viewing]').hidden = !save || head.local || gameState.versions.length < 2;
@@ -618,12 +635,15 @@ const retailTitles = [...new Set([
     if (!gameState) return;
     gameState.versionId = ev.target.value;
     gameState.save = undefined;
+    gameState.fetchFailed = false;
     await openGame(gameState.head.key, gameState.tab).catch(fail);
   });
 
   function overviewTab(head, save) {
     if (!save) {
-      const why = READERS[head.platform]
+      const why = gameState.fetchFailed
+        ? `Couldn't download this save just now (${gameState.fetchFailed?.code ?? gameState.fetchFailed?.message ?? 'no answer'}). Reload the page to try again; its save history is under SAVE HISTORY.`
+        : READERS[head.platform]
         ? "This game's save is laid out its own way, so the page can't show what's in it yet. Its save history is under SAVE HISTORY."
         : `Seeing what's in ${PLATFORMS[head.platform] ?? 'these'} saves on the web is coming soon. Its save history is under SAVE HISTORY.`;
       const known = !head.local && head.summary && Object.keys(head.summary).length > 0;
