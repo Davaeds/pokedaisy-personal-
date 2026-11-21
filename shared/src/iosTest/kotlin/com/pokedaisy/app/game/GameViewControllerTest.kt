@@ -494,6 +494,18 @@ class GameViewControllerTest {
             assertFalse(unloadedNative.value)
             assertFalse(controller.audioRingFreed)
 
+            // Closing an idle (never-started) replacement controller must NOT invoke afterCoreStop
+            // or disturb controller A's in-flight teardown / shared coreAttached state.
+            val idleReplacement = GameViewController("$dir/diagnostic.gb", save) { error("Idle replacement should not start") }
+            var idleAfterCoreStopRan = false
+            idleReplacement.afterCoreStop = {
+                idleAfterCoreStopRan = true
+                coreAttached.value = false
+            }
+            idleReplacement.close()
+            assertFalse(idleAfterCoreStopRan, "Idle never-started controller must not invoke afterCoreStop on close()")
+            assertTrue(coreAttached.value, "Idle replacement close must not clear coreAttached for in-flight controller A")
+
             gate.lock()
             allowStartFinish = true
             gate.broadcast()

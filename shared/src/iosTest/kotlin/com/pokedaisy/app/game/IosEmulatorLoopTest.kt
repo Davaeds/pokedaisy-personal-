@@ -227,6 +227,7 @@ class IosEmulatorLoopTest {
         val gate = NSCondition()
         val fakeClock = atomic(100.0)
         var txStarted = false
+        var sawPostExpiryWait = false
         var allowFinish = false
         var callerDone = false
         var callerResult: String? = null
@@ -236,6 +237,17 @@ class IosEmulatorLoopTest {
             onStart = { true },
             onTick = { _, _ -> },
             nowSeconds = { fakeClock.value },
+            onRunningTxWait = {
+                if (fakeClock.value >= 200.0) {
+                    gate.lock()
+                    try {
+                        sawPostExpiryWait = true
+                        gate.broadcast()
+                    } finally {
+                        gate.unlock()
+                    }
+                }
+            },
         )
         try {
             assertTrue(loop.start())
@@ -279,17 +291,22 @@ class IosEmulatorLoopTest {
                 gate.unlock()
             }
 
-            // Advance the clock far past the 100.02 deadline, broadcast loop.condition via park() timeout,
-            // and wait past the 20 ms waitUntilDate duration so the caller definitely wakes and observes
-            // expiry before we release allowFinish.
+            // Advance the clock far past the 100.02 deadline and wake loop.condition via unpark();
+            // wait deterministically on gate until the caller thread has woken past expiry and stayed
+            // inside the RUNNING wait loop (zero fixed-duration sleep).
             fakeClock.value = 200.0
-            assertFalse(loop.park(timeoutMs = 10L))
-            val observeUntil = CACurrentMediaTime() + 0.06
+            val waitLimit = CACurrentMediaTime() + 2.0
             gate.lock()
             try {
-                while (!callerDone && CACurrentMediaTime() < observeUntil) {
-                    gate.waitUntilDate(NSDate.dateWithTimeIntervalSinceNow(0.01))
+                while (!sawPostExpiryWait && CACurrentMediaTime() < waitLimit) {
+                    gate.unlock()
+                    loop.unpark()
+                    gate.lock()
+                    if (!sawPostExpiryWait) {
+                        gate.waitUntilDate(NSDate.dateWithTimeIntervalSinceNow(0.01))
+                    }
                 }
+                assertTrue(sawPostExpiryWait, "Caller did not wake to observe expired clock while tx was RUNNING")
                 assertFalse(callerDone, "runSync returned early while started transaction was still running")
                 allowFinish = true
                 gate.broadcast()

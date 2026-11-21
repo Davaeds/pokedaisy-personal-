@@ -31,6 +31,7 @@ class IosEmulatorLoop(
     private val onResumed: () -> Unit = {},
     private val onStop: () -> Unit = {},
     private val nowSeconds: () -> Double = { CACurrentMediaTime() },
+    private val onRunningTxWait: () -> Unit = {},
 ) {
     private enum class State { IDLE, STARTING, RUNNING, STOPPING, STOPPED }
 
@@ -153,6 +154,7 @@ class IosEmulatorLoop(
                 return null
             }
             while (tx.state == TxState.RUNNING) {
+                onRunningTxWait()
                 condition.wait()
             }
             if (tx.state != TxState.COMPLETED) return null
@@ -378,6 +380,7 @@ class IosEmulatorLoop(
                                             continue
                                         }
                                         candidate.state = TxState.RUNNING
+                                        condition.broadcast()
                                         txToRun = candidate
                                         break
                                     }

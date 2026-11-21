@@ -568,6 +568,7 @@ object PokeDaisyHost {
         g.beforeRewind = { p.cancelFieldActions(); currentBattle.cancel() }
         val currentOptions = p.options
         var lookScanStarted = false
+        var achievementsAttached = false
         g.onCoreStarted = {
             if (game === g) {
                 val crc = runCatching { com.pokedaisy.app.companion.data.romCrc32(romPath.toPath()) }.getOrDefault(0L)
@@ -631,14 +632,20 @@ object PokeDaisyHost {
                 ra.setShinyOddsActive(p.shiny?.active == true)
                 ra.setExpShareActive(currentOptions.expShareActive)
                 ra.setFlightAnywhere(false)
+                achievementsAttached = true
                 IosAchievements.attach(romPath.toPath(), restoredProgress, track = !blocked)
                 restoredProgress = null
             }
         }
-        g.beforeCoreStop = { IosAchievements.session.onCoreStopping() }
+        g.beforeCoreStop = {
+            if (achievementsAttached) IosAchievements.session.onCoreStopping()
+        }
         g.afterCoreStop = {
-            IosAchievements.session.onCoreStopped()
-            IosAchievements.session.setCheatsActive(false)
+            if (achievementsAttached) {
+                achievementsAttached = false
+                IosAchievements.session.onCoreStopped()
+                IosAchievements.session.setCheatsActive(false)
+            }
         }
         g.beforeStateChange = { currentSettings.releaseRewind(); touch.releaseKeys() }
         g.beforeStateTransaction = { p.cancelFieldActions(); currentBattle.cancel() }

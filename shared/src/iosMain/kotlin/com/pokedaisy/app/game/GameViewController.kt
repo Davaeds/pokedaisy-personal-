@@ -326,7 +326,7 @@ class GameViewController(
     @Volatile var onCoreStarted: () -> Unit = {}
     /** Runs on the emulator thread right before [PkApiCore.finishSave] and [PkApiCore.stop]. */
     @Volatile var beforeCoreStop: () -> Unit = {}
-    /** Runs once right after [PkApiCore.stop] completes on the emulator thread (or in [close] if the core never started). */
+    /** Runs once on the emulator thread right after [PkApiCore.stop] completes (never called if the core never started). */
     @Volatile var afterCoreStop: () -> Unit = {}
     /** Main thread, after pausing frames/audio while state transactions can still run on the parked emulator thread. */
     @Volatile var beforeSuspend: () -> Boolean = { true }
@@ -470,7 +470,7 @@ class GameViewController(
     private fun handleStartFailure() {
         if (closed) {
             beforeCoreStop = {}
-            runAfterCoreStopOnce()
+            afterCoreStop = {}
             audio.release()
         }
         dispatch_async(dispatch_get_main_queue()) {
@@ -623,7 +623,7 @@ class GameViewController(
         onCoreStarted = {}
         if (joined) {
             beforeCoreStop = {}
-            runAfterCoreStopOnce()
+            afterCoreStop = {}
         }
         beforeSuspend = { true }
     }
