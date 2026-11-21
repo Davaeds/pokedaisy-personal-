@@ -5434,12 +5434,13 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         return snap.hasData && !snap.inBattle
     }
 
-    private fun setBottomFocus(on: Boolean) {
+    /** [keepScreen]: the DS bottom screen is left as it is (a raised touch screen isn't the player's pick to save). */
+    private fun setBottomFocus(on: Boolean, keepScreen: Boolean = false) {
         if (bottomFocus.value == on) return
         if (on && ::engine.isInitialized) cancelRewindForOverlay()
         bottomFocus.value = on
         // A DS game's second screen goes back to its touch screen with the buttons; a hidden upright companion comes up.
-        if (!on && twoScreenGame) dsBottom?.show(false)
+        if (!on && twoScreenGame && !keepScreen) dsBottom?.show(false)
         if (on && ::portraitPanel.isInitialized && portraitPanel.enabled) portraitPanel.reveal()
         // The player's held keys let go in the game (which runs on), and the other way round.
         input.releaseAll()
