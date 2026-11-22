@@ -57,5 +57,13 @@ class PolledGameKeys(val capture: KeyCapture = KeyCapture()) {
             }
             if (epoch != started) return
         }
+        // Simultaneous chord keys enumerated before the completing key (e.g. A before SELECT in SELECT+A)
+        // entered `input` before the chord became satisfied; withdraw any now-consumed key from `input`.
+        val hk = hotkeys
+        if (hk != null && !blocked && !capture.active) {
+            for (key in held) {
+                if (hk.consumes(key)) input.onKey(key, false)
+            }
+        }
     }
 }

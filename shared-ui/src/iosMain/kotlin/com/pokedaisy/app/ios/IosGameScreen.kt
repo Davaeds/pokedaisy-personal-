@@ -251,11 +251,15 @@ internal class IosGameScreen(
 
     fun dsTopPictureFrame(): Rect? = dsTopRect ?: coreFrame()
 
+    private fun releaseNdsTouch() {
+        game?.ndsTouch(false, 0, 0) ?: PkApiCore.ndsTouch(false, 0, 0)
+    }
+
     fun refreshDsLayout() {
         dsLayout = prefs.dsLayout
         if (!dsFloats) dsWindowManual = false
         syncDsGameFlags()
-        if (nds) PkApiCore.ndsTouch(false, 0, 0)
+        if (nds) releaseNdsTouch()
     }
 
     fun nextDsLayout() {
@@ -269,13 +273,13 @@ internal class IosGameScreen(
     fun toggleDsTouch() {
         if (!dsFloats) return
         dsWindowManual = !dsWindowManual
-        if (!dsWindowManual) PkApiCore.ndsTouch(false, 0, 0)
+        if (!dsWindowManual) releaseNdsTouch()
     }
 
     fun dismissDsTouch() {
         if (dsWindowManual) {
             dsWindowManual = false
-            PkApiCore.ndsTouch(false, 0, 0)
+            releaseNdsTouch()
             return
         }
         if (isInBattle()) return
@@ -410,7 +414,7 @@ internal class IosGameScreen(
         game?.quickMenuInputCaptured = !closed && quickMenu.open
         game?.companionInputCaptured = captured
         if (captured) syncDsBattleCapture(false)
-        if (nds && captured) PkApiCore.ndsTouch(false, 0, 0)
+        if (nds && captured) releaseNdsTouch()
         touch.releaseKeys()
     }
     fun triggerQuickMenu(pressed: Boolean) {
@@ -565,7 +569,7 @@ internal class IosGameScreen(
             // Release stylus cleanly across orientation, layout, window, hold, or modal transitions.
             if (nds) {
                 LaunchedEffect(upright, dsEffectiveLayout, dsWindowOpen, dsHolding, modalInputCaptured) {
-                    PkApiCore.ndsTouch(false, 0, 0)
+                    releaseNdsTouch()
                 }
             }
 
@@ -597,6 +601,7 @@ internal class IosGameScreen(
                                     centerVertically = true,
                                     inputEnabled = allowStylus && inlineInputAllowed && !dsHolding,
                                     isInputEnabled = { stylusEnabled && inlineInputAllowed && !dsWindowOpen && !dsHolding },
+                                    onTouch = game::ndsTouch,
                                 )
                             },
                             onPlan = { plan ->
@@ -638,7 +643,7 @@ internal class IosGameScreen(
                             dsShots = dsShots,
                             isInBattle = isInBattle,
                             clearFor = ::dsClearAcross,
-                            onCloseManual = { dsWindowManual = false; PkApiCore.ndsTouch(false, 0, 0) },
+                            onCloseManual = { dsWindowManual = false; releaseNdsTouch() },
                             onDismiss = ::dismissDsTouch,
                             onWindowOpenChanged = { dsWindowOpen = it },
                             onDisposeUnderlay = {
@@ -689,10 +694,11 @@ internal class IosGameScreen(
                                         modifier = mod,
                                         inputEnabled = allowStylus,
                                         isInputEnabled = { stylusEnabled },
+                                        onTouch = game::ndsTouch,
                                     )
                                 },
                                 sideways = false,
-                                onReleaseTouch = { PkApiCore.ndsTouch(false, 0, 0) },
+                                onReleaseTouch = ::releaseNdsTouch,
                             )
                         } else {
                             panelContent()
@@ -850,7 +856,7 @@ internal class IosGameScreen(
 
     fun close() {
         closed = true
-        if (nds) PkApiCore.ndsTouch(false, 0, 0)
+        if (nds) releaseNdsTouch()
         dsShots.reset()
         dsWindowManual = false
         dsWindowOpen = false
@@ -1115,6 +1121,7 @@ private fun DsStageUnderlay(
             centerVertically = true,
             inputEnabled = allowStylus && !holding,
             isInputEnabled = isStylusEnabled,
+            onTouch = game::ndsTouch,
         )
     }
 

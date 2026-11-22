@@ -44,6 +44,7 @@ class NdsBattleTaps(private val touch: (down: Boolean, x: Int, y: Int) -> Unit) 
     private val steps = ArrayDeque<Step>()
     private var frames = 0
     private var phase = 0
+    private var held = false
     @Volatile private var state = 0
     private val lock = SynchronizedObject()
 
@@ -90,15 +91,32 @@ class NdsBattleTaps(private val touch: (down: Boolean, x: Int, y: Int) -> Unit) 
         if (state == BATTLE_INPUT_MOVE_SELECT) layout.cancel.let { queue(listOf(Step.Tap(it.first, it.second))) }
     }
 
-    fun cancel() = synchronized(lock) {
-        if (steps.isNotEmpty()) touch(false, 0, 0)
-        steps.clear()
-        frames = 0
-        phase = 0
+    /** While a DS transition hold is active, cancel any in-flight tap and discard new picks until released. */
+    fun setHeld(on: Boolean) {
+        synchronized(lock) {
+            held = on
+            if (on) {
+                if (steps.isNotEmpty()) touch(false, 0, 0)
+                steps.clear()
+                frames = 0
+                phase = 0
+            }
+        }
+    }
+
+    fun cancel() {
+        synchronized(lock) {
+            if (steps.isNotEmpty()) touch(false, 0, 0)
+            steps.clear()
+            frames = 0
+            phase = 0
+        }
     }
 
     private fun queue(list: List<Step>, party: Boolean = false) {
         synchronized(lock) {
+            // Picks attempted during a transition hold are discarded immediately instead of replaying after release.
+            if (held) return
             // One pick at a time: a second tap while one plays is dropped, as the GBA's controller does.
             if (steps.isNotEmpty()) return
             // A pick is made from the menu the battle shows: none up, nothing to press (a switch also from the party screen).
@@ -112,6 +130,7 @@ class NdsBattleTaps(private val touch: (down: Boolean, x: Int, y: Int) -> Unit) 
     /** Emu thread, before each frame. */
     fun tick() {
         synchronized(lock) {
+            if (held) return
             val step = steps.firstOrNull() ?: return
             when (step) {
                 is Step.Tap -> {

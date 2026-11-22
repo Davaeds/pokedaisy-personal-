@@ -677,6 +677,7 @@ class EmulatorEngine(
     /** No hold carried past a core (a held touch screen would stay frozen in the next game). */
     private fun endDsHold() {
         dsField.endHold()
+        ndsTaps.setHeld(false)
         NdsBottomFrame.held = false
     }
 
@@ -685,10 +686,8 @@ class EmulatorEngine(
         if (!dsField.stepHold(MgbaCore.pkNdsFade(), fieldState, dsQuickLoads)) return
         val held = dsHeld
         NdsBottomFrame.held = held
-        if (held) {
-            ndsTaps.cancel()
-            MgbaCore.pkNdsTouch(false, 0, 0)
-        }
+        ndsTaps.setHeld(held)
+        if (held) MgbaCore.pkNdsTouch(false, 0, 0)
         if (BuildConfig.DEBUG) Log.i("pokedaisy", if (held) "DS hold: on" else "DS hold: off after ${dsHold.frames} frames")
     }
 

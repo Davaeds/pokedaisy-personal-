@@ -128,6 +128,22 @@ class IosDsCoreFlowsTest {
             assertTrue(battleBitsSeen.all { it and CoreKey.A == 0 }, "Chorded A must not trigger DS battle strip")
             assertEquals(0, input.keys() and CoreKey.A, "Chorded A must not leak to core")
 
+            // Release SELECT+A before testing simultaneous press.
+            pad.buttonA.setValue(0f)
+            pad.buttonOptions?.setValue(0f)
+            input.poll()
+
+            // Simultaneous A + SELECT in the same poll (A enumerated before SELECT in GCExtendedGamepad.canonicalKeys):
+            // SAVE_STATE chord fires without triggering A on the DS battle strip or leaking A to the core.
+            hotkeysFired.clear()
+            battleBitsSeen.clear()
+            pad.buttonA.setValue(1f)
+            pad.buttonOptions?.setValue(1f)
+            input.poll()
+            assertTrue(Hotkeys.Event(Hotkeys.Action.SAVE_STATE, true) in hotkeysFired, "Simultaneous SELECT+A must fire hotkey")
+            assertTrue(battleBitsSeen.all { it and CoreKey.A == 0 }, "Simultaneous chorded A must not trigger DS battle strip")
+            assertEquals(0, input.keys() and CoreKey.A, "Simultaneous chorded A must not leak to core")
+
             // Release SELECT+A cleanly.
             pad.buttonA.setValue(0f)
             pad.buttonOptions?.setValue(0f)
@@ -165,6 +181,52 @@ class IosDsCoreFlowsTest {
     }
 
     @Test
+    fun dsBattleMenuSupportsTurboABBindingsAndQuarantinesTurboOnPortraitExit() {
+        val pad = assertNotNull(GCController.controllerWithExtendedGamepad().extendedGamepad)
+        val turboMap = mapOf(
+            KeyCodes.BUTTON_A to CoreKey.A,
+            KeyCodes.BUTTON_B to CoreKey.B,
+            KeyCodes.BUTTON_X to (CoreKey.A or GbaControls.TURBO),
+            KeyCodes.BUTTON_Y to (CoreKey.B or GbaControls.TURBO),
+        )
+        val input = GameInput(
+            pads = { listOf(pad) },
+            loadControls = { GbaControls.KeyMaps(gba = turboMap, ds = turboMap) },
+        )
+        val battleBitsSeen = mutableListOf<Int>()
+        input.onDsBattleButtons = { battleBitsSeen += it }
+        input.dsBattleMenuCaptured = true
+
+        // Turbo A (BUTTON_X) and Turbo B (BUTTON_Y) drive A/B on the battle strip and stay masked from core.
+        pad.buttonX.setValue(1f)
+        pad.buttonY.setValue(1f)
+        input.poll()
+        assertEquals(CoreKey.A or CoreKey.B, battleBitsSeen.last())
+        repeat(6) {
+            assertEquals(0, input.keys() and (CoreKey.A or CoreKey.B), "Turbo A/B must be masked from core while captured")
+        }
+
+        // Release Turbo B, keep Turbo A held across portrait rotation (dsBattleMenuCaptured = false).
+        pad.buttonY.setValue(0f)
+        input.poll()
+        assertEquals(CoreKey.A, battleBitsSeen.last())
+
+        input.dsBattleMenuCaptured = false
+        input.poll()
+        repeat(6) {
+            assertEquals(0, input.keys() and CoreKey.A, "Held Turbo A must stay quarantined after portrait exit")
+        }
+
+        // Release Turbo A and press again -> core now receives pulsed Turbo A.
+        pad.buttonX.setValue(0f)
+        input.poll()
+        pad.buttonX.setValue(1f)
+        input.poll()
+        val pulsed = (0 until 6).map { input.keys() and CoreKey.A }
+        assertTrue(pulsed.any { it == CoreKey.A }, "Fresh Turbo A press after release must reach core")
+    }
+
+    @Test
     fun dsTransitionHoldPreservesSmartFfSpeedAndMutesUncappedHoldImmediatelyOnEntry() {
         val gvc = GameViewController("/Documents/roms/HeartGold.nds", null)
         gvc.setNdsActiveForTest(true)
@@ -181,7 +243,8 @@ class IosDsCoreFlowsTest {
         gvc.frameSpeed = { 1.0 }
         gvc.requestedFrameSpeed = { 2.0 }
         gvc.muteAudioAtSpeed = { false }
-        assertEquals(1.0, gvc.effectiveSpeed())
+        val preEntryRate = gvc.effectiveSpeed()
+        assertEquals(1.0, preEntryRate)
 
         // Enter fast hold (top + bottom fade): keeps requested 2.0x speed and unmuted FF music!
         gvc.stepDsFrameStateOnEmuThread(fade = 0x0404, bits = GameField.SCREEN or GameField.TOUCH)
@@ -189,27 +252,39 @@ class IosDsCoreFlowsTest {
         assertTrue(gvc.dsHeldFast)
         assertEquals(2.0, gvc.effectiveSpeed())
         assertFalse(gvc.audioSilent)
+        assertFalse(gvc.shouldMuteFrameAudio(preEntryRate, gvc.effectiveSpeed()))
 
         // When FF music policy is OFF (mutes > 1x), audioSilent reflects it.
         gvc.muteAudioAtSpeed = { it > 1.0 }
         assertTrue(gvc.audioSilent)
+        assertTrue(gvc.shouldMuteFrameAudio(preEntryRate, gvc.effectiveSpeed()))
 
         // Case 2: FF off (requested 1.0x) during fast hold -> immediately uncapped (0.0) and muted on entry edge.
         gvc.requestedFrameSpeed = { 1.0 }
         gvc.muteAudioAtSpeed = { false }
-        assertEquals(0.0, gvc.effectiveSpeed())
+        val holdRate = gvc.effectiveSpeed()
+        assertEquals(0.0, holdRate)
         assertTrue(gvc.audioSilent)
+        assertTrue(gvc.shouldMuteFrameAudio(runRate = 1.0, postRate = holdRate), "Hold-entry frame must mute immediately")
 
-        // Case 3: FF off + touch-only fade (Black X menu: dsHeld true, dsHeldFast false) -> keeps 1.0x and sound.
+        // Exiting the uncapped hold keeps the final uncapped frame muted (runRate == 0.0 -> postRate == 1.0),
+        // then the following 1x frame resumes audio.
         gvc.dsQuickLoads = false
         gvc.stepDsFrameStateOnEmuThread(fade = 0, bits = GameField.SCREEN or GameField.TOUCH)
         assertFalse(gvc.dsHeld)
+        val exitRate = gvc.effectiveSpeed()
+        assertEquals(1.0, exitRate)
+        assertTrue(gvc.shouldMuteFrameAudio(runRate = holdRate, postRate = exitRate), "Final uncapped hold-exit frame must stay muted")
+        assertFalse(gvc.shouldMuteFrameAudio(runRate = exitRate, postRate = exitRate), "Next 1x frame resumes audio")
+
+        // Case 3: FF off + touch-only fade (Black X menu: dsHeld true, dsHeldFast false) -> keeps 1.0x and sound.
         gvc.dsQuickLoads = true
         gvc.stepDsFrameStateOnEmuThread(fade = 0x0400, bits = GameField.SCREEN or GameField.TOUCH)
         assertTrue(gvc.dsHeld)
         assertFalse(gvc.dsHeldFast)
         assertEquals(1.0, gvc.effectiveSpeed())
         assertFalse(gvc.audioSilent)
+        assertFalse(gvc.shouldMuteFrameAudio(runRate = 1.0, postRate = gvc.effectiveSpeed()))
         gvc.close()
     }
 
@@ -239,12 +314,25 @@ class IosDsCoreFlowsTest {
         assertFalse(gvc.ndsTaps.busy)
         assertTrue(Triple(false, 0, 0) in touchLog, "Hold entry must immediately send pen-up on emu thread")
 
-        // Attempting to re-queue and tick NdsBattleTaps while held must NOT assert touch.
+        // Attempting UI-thread stylus pen-down or NdsBattleTaps picks while held must be dropped immediately.
         touchLog.clear()
+        gvc.ndsTouch(true, 100, 80)
+        assertTrue(touchLog.isEmpty(), "UI-thread stylus pen-down must be dropped while dsHeld is true")
         gvc.ndsTaps.onState(BATTLE_INPUT_ACTION_SELECT)
         gvc.ndsTaps.selectAction(1)
+        assertFalse(gvc.ndsTaps.busy, "Battle pick during hold must be discarded immediately")
         repeat(5) { gvc.tickNdsTapsOnEmuThread() }
         assertTrue(touchLog.isEmpty(), "NdsBattleTaps must not reassert touch while transition hold is active")
+
+        // After hold ends, the discarded pick must NOT replay, while fresh stylus / battle taps work normally.
+        gvc.dsQuickLoads = false
+        gvc.stepDsFrameStateOnEmuThread(fade = 0, bits = GameField.SCREEN or GameField.TOUCH)
+        assertFalse(gvc.dsHeld)
+        repeat(10) { gvc.tickNdsTapsOnEmuThread() }
+        assertTrue(touchLog.isEmpty(), "Action picked during hold must stay discarded after hold release")
+
+        gvc.ndsTouch(true, 100, 80)
+        assertEquals(listOf(Triple(true, 100, 80)), touchLog)
         gvc.close()
     }
 }

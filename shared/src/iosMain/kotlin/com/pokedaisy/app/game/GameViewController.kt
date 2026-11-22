@@ -12,6 +12,8 @@ import com.pokedaisy.app.core.PkApiCore
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.atomicfu.atomic
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.CValue
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -99,9 +101,20 @@ class GameViewController(
     @Volatile var dsKeepStartMenu: Boolean = false
     /** When true, the DS battle command/move panel also floats in (BATTLE BUTTONS off or double battle). */
     @Volatile var dsBattleMenuFloats: Boolean = false
+    private val ndsTouchLock = SynchronizedObject()
     /** Stylus-driven DS battle controls (shared [NdsBattleTaps]), ticked on the emulator thread before each frame. */
-    val ndsTaps = NdsBattleTaps { down, x, y -> ndsTouchSink(down, x, y) }
+    val ndsTaps = NdsBattleTaps { down, x, y -> ndsTouch(down, x, y) }
     internal var ndsTouchSink: (down: Boolean, x: Int, y: Int) -> Unit = PkApiCore::ndsTouch
+    /**
+     * Serializes DS stylus calls across UI-thread touch input, [NdsBattleTaps], and emu-thread hold entry so
+     * pen-down cannot race past hold-entry pen-up and is dropped whenever [dsHeld] is active.
+     */
+    fun ndsTouch(down: Boolean, x: Int, y: Int) {
+        synchronized(ndsTouchLock) {
+            if (down && dsField.dsHeld) return
+            ndsTouchSink(down, x, y)
+        }
+    }
     /** Running DS header code (updates [NdsBattleTaps.layout] for Gen 4 vs Gen 5 panels). */
     var ndsGameCode: String = ""
         set(value) {
@@ -113,14 +126,17 @@ class GameViewController(
     /** Applies one DS frame's transition-hold + field observation on the emulator thread (internal seam for unit tests). */
     internal fun stepDsFrameStateOnEmuThread(fade: Int, bits: Int) {
         ndsFieldState = bits
-        if (dsField.stepHold(fade, bits, dsQuickLoads)) {
-            ndsBottomBuffer.held = dsField.dsHeld
-            if (dsField.dsHeld) {
-                // Lift pen immediately on the emu thread at hold entry (do not wait for main-thread Compose effect).
-                ndsTaps.cancel()
-                ndsTouchSink(false, 0, 0)
+        var holdChangedTo: Boolean? = null
+        synchronized(ndsTouchLock) {
+            if (dsField.stepHold(fade, bits, dsQuickLoads)) {
+                val held = dsField.dsHeld
+                ndsBottomBuffer.held = held
+                holdChangedTo = held
+                // Lift pen atomically with dsHeld under ndsTouchLock so UI-thread stylus down cannot race past it.
+                if (held) ndsTouchSink(false, 0, 0)
             }
         }
+        holdChangedTo?.let { ndsTaps.setHeld(it) }
         dsField.observeField(bits, dsBattleMenuFloats)
     }
 
@@ -265,7 +281,7 @@ class GameViewController(
             if (field == value) return
             if (value) {
                 revokeRewind()
-                if (ndsActive) PkApiCore.ndsTouch(false, 0, 0)
+                if (ndsActive) ndsTouch(false, 0, 0)
             }
             field = value
             input.editorCaptured(value)
@@ -328,6 +344,10 @@ class GameViewController(
 
     private fun shouldMuteAudio(rate: Double) = rewinding || muted || volume == 0f || rate == 0.0 ||
         muteAudioAtSpeed(rate) || audio.hasSteadyMusic || steadyAwaiting && rate > 1.0
+
+    /** Keeps the rate that ran the frame muted on hold exit while muting immediately on uncapped hold entry. */
+    internal fun shouldMuteFrameAudio(runRate: Double, postRate: Double = effectiveSpeed()): Boolean =
+        shouldMuteAudio(runRate) || shouldMuteAudio(postRate) || quietPress()
 
     /** The same diff-ring capacity as Android; configuring it releases any current hold. */
     val rewindHold = RewindHold()
@@ -519,7 +539,8 @@ class GameViewController(
             ndsActive = isNds
             ndsFieldState = 0
             keepStartMenuApplied = null
-            dsField.reset()
+            synchronized(ndsTouchLock) { dsField.reset() }
+            ndsTaps.setHeld(false)
             ndsTaps.cancel()
             ndsBottomBuffer.clear()
             if (isNds) {
@@ -548,8 +569,9 @@ class GameViewController(
                 val stopHook = beforeCoreStop
                 if (closed) beforeCoreStop = {}
                 runCatching { stopHook() }
-                if (ndsActive) PkApiCore.ndsTouch(false, 0, 0)
-                dsField.reset()
+                if (ndsActive) ndsTouch(false, 0, 0)
+                synchronized(ndsTouchLock) { dsField.reset() }
+                ndsTaps.setHeld(false)
                 ndsTaps.cancel()
                 ndsFieldState = 0
                 keepStartMenuApplied = null
@@ -597,8 +619,9 @@ class GameViewController(
         val stopHook = beforeCoreStop
         if (closed) beforeCoreStop = {}
         runCatching { stopHook() }
-        if (ndsActive) PkApiCore.ndsTouch(false, 0, 0)
-        dsField.reset()
+        if (ndsActive) ndsTouch(false, 0, 0)
+        synchronized(ndsTouchLock) { dsField.reset() }
+        ndsTaps.setHeld(false)
         ndsTaps.cancel()
         ndsFieldState = 0
         keepStartMenuApplied = null
@@ -631,7 +654,7 @@ class GameViewController(
         if (this::gameView.isInitialized) gameView.paused = true
         input.capture.cancel()
         input.backgroundCaptured(true)
-        if (ndsActive) PkApiCore.ndsTouch(false, 0, 0)
+        if (ndsActive) ndsTouch(false, 0, 0)
         active = false
         revokeRewind()
         onMusicPause(true)
@@ -690,11 +713,14 @@ class GameViewController(
         stateChanging = true
         return try {
             beforeStateTransaction()
+            synchronized(ndsTouchLock) {
+                dsField.endHold()
+                ndsBottomBuffer.held = false
+            }
+            ndsTaps.setHeld(false)
             ndsTaps.cancel()
-            dsField.endHold()
-            ndsBottomBuffer.held = false
             PkApiCore.setKeys(0)
-            if (ndsActive) PkApiCore.ndsTouch(false, 0, 0)
+            if (ndsActive) ndsTouch(false, 0, 0)
             if (PkApiCore.finishSave(600) >= 600) false else operation()
         } finally {
             stateChanging = previous
@@ -724,7 +750,8 @@ class GameViewController(
         }
         frameBuffer.clearReady()
         frameBuffer.clearPresented()
-        dsField.reset()
+        synchronized(ndsTouchLock) { dsField.reset() }
+        ndsTaps.setHeld(false)
         ndsTaps.cancel()
         ndsFieldState = 0
         keepStartMenuApplied = null
@@ -887,7 +914,7 @@ class GameViewController(
             val postRate = effectiveSpeed()
             audio.volume = if (muted) 0f else volume
             audio.steadyClip(steadyClip.takeUnless { rewindingApplied })
-            audio.liveMuted = shouldMuteAudio(postRate) || quietPress()
+            audio.liveMuted = shouldMuteFrameAudio(rate, postRate)
             audio.push()
             performance?.frame(((CACurrentMediaTime() - workStarted) * 1e9).toLong())
             ran = true

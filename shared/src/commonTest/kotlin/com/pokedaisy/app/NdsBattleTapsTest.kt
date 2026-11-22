@@ -148,4 +148,35 @@ class NdsBattleTapsTest {
         assertFalse(taps.busy)
         assertEquals(null, frames.last())
     }
+
+    @Test
+    fun picksAttemptedDuringHoldAreDiscardedAndDoNotReplayAfterRelease() {
+        taps.onState(BATTLE_INPUT_ACTION_SELECT)
+        taps.selectAction(0)
+        run(2)
+        assertTrue(taps.busy)
+        assertEquals(128 to 90, frames.last())
+
+        // Entering hold cancels in-flight tap and lifts stylus immediately.
+        taps.setHeld(true)
+        assertFalse(taps.busy)
+        assertEquals(null, frames.last())
+
+        // Action picked while held is discarded immediately and never replays after hold release.
+        frames.clear()
+        taps.selectAction(1)
+        assertFalse(taps.busy)
+        run(5)
+        assertTrue(frames.isEmpty())
+
+        taps.setHeld(false)
+        run(10)
+        assertTrue(frames.isEmpty(), "Discarded hold pick must not replay after hold ends")
+
+        // Fresh pick after hold release runs normally.
+        taps.selectAction(2)
+        assertTrue(taps.busy)
+        run(6)
+        assertEquals(listOf(215 to 170), presses())
+    }
 }
