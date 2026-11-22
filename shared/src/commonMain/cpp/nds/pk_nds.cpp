@@ -107,6 +107,7 @@ struct Ds {
     bool presented = false;                  // the last frame went out through the GPU path's window
     int winX = 0, winY = 0, winW = PK_NDS_W, winH = PK_NDS_H;   // EXPAND's window (the screen without it)
     u32 topArgb[PK_NDS_W * PK_NDS_H] {};     // GPU mode: the top screen's 1x copy as melonDS draws (EXPAND reads it)
+    bool romIsMmap = false;                  // true when ROM buffer is MAP_PRIVATE mmap-backed
 };
 
 Ds* ds = nullptr;
@@ -235,6 +236,7 @@ bool pk_ndsm_init(const char* romPath, const char* savePath, int sampleRate)
     // for the 2 KB secure area if SetCart re-encrypts it), falling back to a heap read if mmap fails.
     NDSCart::ROMBuffer rom {nullptr, NDSCart::ROMDeleter{}};
     u32 romLen = 0;
+    bool romIsMmap = false;
 #ifndef _WIN32
     int fd = open(romPath, O_RDONLY);
     if (fd >= 0) {
@@ -245,6 +247,7 @@ bool pk_ndsm_init(const char* romPath, const char* savePath, int sampleRate)
             if (mapped != MAP_FAILED) {
                 rom = NDSCart::ROMBuffer(static_cast<u8*>(mapped), NDSCart::ROMDeleter{unmapRom, mapSize, nullptr});
                 romLen = (u32) mapSize;
+                romIsMmap = true;
             }
         }
         close(fd);
@@ -270,6 +273,7 @@ bool pk_ndsm_init(const char* romPath, const char* savePath, int sampleRate)
         return false;
     }
     ds = new Ds();
+    ds->romIsMmap = romIsMmap;
     ds->host = PkNdsHost {onSave, onStop, nullptr};
     ds->sampleRate = sampleRate;
     pkNdsSetLog(onLog);
@@ -993,6 +997,11 @@ uint32_t pk_ndsm_rom_size(void)
 {
     auto* cart = ds ? ds->nds->NDSCartSlot.GetCart() : nullptr;
     return cart ? cart->GetROMLength() : 0;
+}
+
+bool pk_nds_rom_is_mmap(void)
+{
+    return ds != nullptr && ds->romIsMmap;
 }
 
 const uint8_t* pk_ndsm_dtcm(void)

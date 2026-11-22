@@ -76,6 +76,8 @@ import com.pokedaisy.app.core.pkapi.pk_api_wide_skipped
 import com.pokedaisy.app.core.pkapi.pk_api_wide_fault
 import com.pokedaisy.app.core.pkapi.pk_api_wide_wants_close
 import com.pokedaisy.app.core.pkapi.pk_api_wide_scene
+import com.pokedaisy.app.core.pkapi.PK_API_WIDE_MAX_HEIGHT
+import com.pokedaisy.app.core.pkapi.PK_API_WIDE_MAX_WIDTH
 import com.pokedaisy.app.core.pkapi.PK_NDS_H
 import com.pokedaisy.app.core.pkapi.PK_NDS_W
 import com.pokedaisy.app.core.pkapi.pk_nds_action
@@ -90,6 +92,7 @@ import com.pokedaisy.app.core.pkapi.pk_nds_field_bits
 import com.pokedaisy.app.core.pkapi.pk_nds_frame_drawn
 import com.pokedaisy.app.core.pkapi.pk_nds_gpu_supported
 import com.pokedaisy.app.core.pkapi.pk_nds_is_rom
+import com.pokedaisy.app.core.pkapi.pk_nds_rom_is_mmap
 import com.pokedaisy.app.core.pkapi.pk_nds_rom_revision
 import com.pokedaisy.app.core.pkapi.pk_nds_scale
 import com.pokedaisy.app.core.pkapi.pk_nds_set_cheats
@@ -459,7 +462,9 @@ object PkApiCore : EmulatorCore, RomOptionPatcher, GameCalls, FlightCore, Follow
         if (pk_nds_active()) pk_nds_wide_window(x, y, w, h)
     }
     fun ndsWideDraw(out: IntArray, x: Int, y: Int, w: Int, h: Int): Boolean {
-        if (!pk_nds_active() || w <= 0 || h <= 0 || out.size < w * h) return false
+        if (!pk_nds_active() || w <= 0 || h <= 0 ||
+            w > PK_API_WIDE_MAX_WIDTH.toInt() || h > PK_API_WIDE_MAX_HEIGHT.toInt()) return false
+        if (w.toLong() * h.toLong() > out.size.toLong()) return false
         return out.usePinned { pk_nds_wide_draw(it.addressOf(0).reinterpret(), x, y, w, h) }
     }
     val ndsWideScene: Int get() = if (pk_nds_active()) pk_nds_wide_scene() else com.pokedaisy.app.WideCamera.SCENE_OFF
@@ -473,4 +478,7 @@ object PkApiCore : EmulatorCore, RomOptionPatcher, GameCalls, FlightCore, Follow
 
     /** Loaded DS cart header revision byte, or -1 with no DS game. */
     val ndsRomRevision: Int get() = if (pk_nds_active()) pk_nds_rom_revision() else -1
+
+    /** Diagnostic: true when the active DS ROM is backed by MAP_PRIVATE mmap rather than heap copy. */
+    val ndsRomIsMmap: Boolean get() = pk_nds_rom_is_mmap()
 }

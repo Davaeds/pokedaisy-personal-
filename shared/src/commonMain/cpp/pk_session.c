@@ -69,6 +69,12 @@ _Static_assert(PK_API_WIDE_MAX_WIDTH == PK_WIDE_MAX_VIEW_W && PK_API_WIDE_MAX_HE
 
 struct pk_session pk_session;
 pthread_rwlock_t pk_coreLock = PTHREAD_RWLOCK_INITIALIZER;
+#ifdef PK_NDS_ENABLED
+// Serializes mutable DS RAM / DTCM accesses (pk_api_read, pk_api_ra_read_memory) against DS emulation frames
+// (pk_api_run_frame, pk_api_finish_save, pk_api_write). Lock ordering: always pk_coreLock before pk_ndsMemLock.
+static pthread_mutex_t pk_ndsMemLock = PTHREAD_MUTEX_INITIALIZER;
+#define PK_NDS_ROM_WINDOW 0x08000000u
+#endif
 
 #define PK_REWIND_INTERVAL 2
 
@@ -398,15 +404,18 @@ bool pk_api_init(const char* romPath, const char* savePath) {
 }
 
 int pk_api_platform(void) {
+    pthread_rwlock_rdlock(&pk_coreLock);
+    int platform = PK_API_PLATFORM_NONE;
 #ifdef PK_NDS_ENABLED
     if (pk_nds_active()) {
-        return PK_API_PLATFORM_NDS;
-    }
+        platform = PK_API_PLATFORM_NDS;
+    } else
 #endif
-    if (!g.core) {
-        return PK_API_PLATFORM_NONE;
+    if (g.core) {
+        platform = pk_is_gba(g.core) ? PK_API_PLATFORM_GBA : PK_API_PLATFORM_GB;
     }
-    return pk_is_gba(g.core) ? PK_API_PLATFORM_GBA : PK_API_PLATFORM_GB;
+    pthread_rwlock_unlock(&pk_coreLock);
+    return platform;
 }
 
 const void* pk_api_video(void) {
@@ -483,7 +492,12 @@ char* pk_api_cheats_check(const char* code, int type, const char* directive) {
 bool pk_api_write(uint32_t addr, const uint8_t* src, int len) {
     if (!src || len <= 0) return false;
 #ifdef PK_NDS_ENABLED
-    if (pk_nds_active()) return pk_nds_write(addr, src, len);
+    if (pk_nds_active()) {
+        pthread_mutex_lock(&pk_ndsMemLock);
+        bool ok = pk_nds_write(addr, src, len);
+        pthread_mutex_unlock(&pk_ndsMemLock);
+        return ok;
+    }
 #endif
     if (!g.core) return false;
     if (!pk_is_gba(g.core)) return pk_gb_write(g.core, addr, src, len);
@@ -652,7 +666,12 @@ static void pkDropAudio(void) {
 
 int pk_api_finish_save(int maxFrames) {
 #ifdef PK_NDS_ENABLED
-    if (pk_nds_active()) return pk_nds_finish_save(maxFrames);
+    if (pk_nds_active()) {
+        pthread_mutex_lock(&pk_ndsMemLock);
+        int ran = pk_nds_finish_save(maxFrames);
+        pthread_mutex_unlock(&pk_ndsMemLock);
+        return ran;
+    }
 #endif
     if (!g.core) return 0;
     return pk_finish_save(g.core, maxFrames, pkDropAudio);
@@ -744,7 +763,9 @@ static bool pkWideFrameFits(void) {
 void pk_api_run_frame(void) {
 #ifdef PK_NDS_ENABLED
     if (pk_nds_active()) {
+        pthread_mutex_lock(&pk_ndsMemLock);
         pk_nds_run_frame();
+        pthread_mutex_unlock(&pk_ndsMemLock);
         g.audioAvail = 2 * pk_nds_read_audio(g.audio, PK_AUDIO_SCRATCH_SAMPLES);
         g.wideSkipped = false;
         if (g.wide && g.wideCrc && g.viewW > 0 && g.viewH > 0 && (g.wideSkipNext || !pk_nds_frame_drawn())) {
@@ -905,7 +926,13 @@ bool pk_api_read(uint32_t addr, uint8_t* dst, int len) {
     bool ok = false;
 #ifdef PK_NDS_ENABLED
     if (pk_nds_active()) {
-        pk_nds_read(addr, dst, len);
+        if (addr >= PK_NDS_ROM_WINDOW) {
+            pk_nds_read(addr, dst, len);
+        } else {
+            pthread_mutex_lock(&pk_ndsMemLock);
+            pk_nds_read(addr, dst, len);
+            pthread_mutex_unlock(&pk_ndsMemLock);
+        }
         ok = true;
     } else
 #endif
@@ -928,34 +955,58 @@ bool pk_api_read(uint32_t addr, uint8_t* dst, int len) {
 
 uint32_t pk_api_ra_read_memory(uint32_t address, uint8_t* out, uint32_t bytes) {
     pthread_rwlock_rdlock(&pk_coreLock);
-    uint32_t done = pk_ra_read_memory(g.core, address, out, bytes);
+    uint32_t done;
+#ifdef PK_NDS_ENABLED
+    if (pk_nds_active()) {
+        pthread_mutex_lock(&pk_ndsMemLock);
+        done = pk_ra_read_memory(g.core, address, out, bytes);
+        pthread_mutex_unlock(&pk_ndsMemLock);
+    } else
+#endif
+    {
+        done = pk_ra_read_memory(g.core, address, out, bytes);
+    }
     pthread_rwlock_unlock(&pk_coreLock);
     return done;
 }
 
 bool pk_api_rom_code(char out[5]) {
     memset(out, 0, 5);
+    pthread_rwlock_rdlock(&pk_coreLock);
+    bool ok = false;
 #ifdef PK_NDS_ENABLED
     if (pk_nds_active()) {
-        return pk_nds_rom_code(out);
-    }
+        ok = pk_nds_rom_code(out);
+    } else
 #endif
-    if (!g.core) {
-        return false;
+    if (g.core) {
+        if (!pk_is_gba(g.core)) {
+            ok = true;   // no GBA header (0xAC would be GB ROM bytes)
+        } else if (pk_read_rom_file(0x080000ACu, (uint8_t*) out, 4)) {
+            ok = true;
+        } else {
+            pk_read_range(g.core, 0x080000ACu, (uint8_t*) out, 4);
+            pk_cheats_overlay(0x080000ACu, (uint8_t*) out, 4);
+            ok = true;
+        }
     }
-    if (!pk_is_gba(g.core)) {
-        return true;   // no GBA header (0xAC would be GB ROM bytes)
-    }
-    return pk_api_read(0x080000ACu, (uint8_t*) out, 4);
+    pthread_rwlock_unlock(&pk_coreLock);
+    return ok;
 }
 
 int64_t pk_api_rom_size(void) {
+    pthread_rwlock_rdlock(&pk_coreLock);
+    int64_t size = 0;
 #ifdef PK_NDS_ENABLED
     if (pk_nds_active()) {
-        return (int64_t) pk_nds_rom_size();
-    }
+        size = (int64_t) pk_nds_rom_size();
+    } else
 #endif
-    return g.core ? (int64_t) g.core->romSize(g.core) : 0;
+    if (g.core) {
+        size = (int64_t) g.core->romSize(g.core);
+    }
+    pthread_rwlock_unlock(&pk_coreLock);
+    return size;
 }
 
 bool pk_api_rom_read(int64_t off, uint8_t* dst, int len) {

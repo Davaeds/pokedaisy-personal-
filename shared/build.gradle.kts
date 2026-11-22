@@ -24,8 +24,21 @@ val buildIosCore by tasks.registering(Exec::class) {
     inputs.files(fileTree(projectDir.resolve("native")))
     inputs.files(
         rootDir.resolve("third_party/patches/melonds-pokedaisy.patch"),
+        rootDir.resolve("third_party/patches/melonds-pokedaisy-mmap.patch"),
         rootDir.resolve("third_party/patches/apply_melonds_patch.cmake"),
     )
+    inputs.files(fileTree(rootDir.resolve("third_party/melonds")) {
+        include(
+            "CMakeLists.txt",
+            "cmake/**",
+            "src/**/*.cpp",
+            "src/**/*.c",
+            "src/**/*.h",
+            "src/**/*.hpp",
+            "src/**/*.in",
+            "src/**/CMakeLists.txt",
+        )
+    })
     outputs.dir(pkCoreDir)
     commandLine(projectDir.resolve("native/build_ios_core.sh").path, pkCoreDir.get().asFile.path)
 }

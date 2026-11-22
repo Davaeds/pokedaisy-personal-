@@ -16,6 +16,7 @@ import kotlinx.cinterop.usePinned
 import okio.Path.Companion.toPath
 import platform.posix.fclose
 import platform.posix.fopen
+import platform.posix.fread
 import platform.posix.fwrite
 import platform.posix.getenv
 import platform.posix.unlink
@@ -359,6 +360,18 @@ class PkApiCoreTest {
         }
     }
 
+    private fun readFileBytes(path: String, size: Int): ByteArray {
+        val f = assertNotNull(fopen(path, "rb"), "cannot open $path")
+        try {
+            val out = ByteArray(size)
+            val got = out.usePinned { fread(it.addressOf(0), 1u, size.toULong(), f) }
+            assertEquals(size.toULong(), got)
+            return out
+        } finally {
+            fclose(f)
+        }
+    }
+
     private fun putU32(dst: ByteArray, off: Int, v: Int) {
         dst[off] = (v and 0xFF).toByte()
         dst[off + 1] = ((v ushr 8) and 0xFF).toByte()
@@ -366,26 +379,93 @@ class PkApiCoreTest {
         dst[off + 3] = ((v ushr 24) and 0xFF).toByte()
     }
 
-    private fun minimalDiagnosticNds(size: Int = 0x12000): ByteArray {
+    private fun getU32(src: ByteArray, off: Int): Int =
+        (src[off].toInt() and 0xFF) or
+            ((src[off + 1].toInt() and 0xFF) shl 8) or
+            ((src[off + 2].toInt() and 0xFF) shl 16) or
+            ((src[off + 3].toInt() and 0xFF) shl 24)
+
+    /**
+     * Logo-free synthetic retail NDS cart (non-power-of-two size, default 0x12000 -> logical 0x20000):
+     * - Decrypted secure area marker at 0x4000 so SetCart triggers Key1 re-encryption (testing MAP_PRIVATE COW).
+     * - ARM9 entry at 0x02000800 (ROM 0x4800) issues three real 0xB7 cart reads (in-bounds 0x11E00, logical padding
+     *   0x18000, mirrored 0x31E00) and stores the 32-bit results + sentinel at Main RAM 0x02100100..0x0210010F.
+     */
+    private fun retailCartProbeNds(size: Int = 0x12000): ByteArray {
         val rom = ByteArray(size)
         "PD DS TEST  ".encodeToByteArray().copyInto(rom, 0)
         "DSPT".encodeToByteArray().copyInto(rom, 0x0C)
         rom[0x1E] = 1 // ROMVersion
-        putU32(rom, 0x20, 0x200)      // ARM9 ROM offset
-        putU32(rom, 0x24, 0x02000000) // ARM9 entry
-        putU32(rom, 0x28, 0x02000000) // ARM9 RAM address
-        putU32(rom, 0x2C, 4)          // ARM9 size
-        putU32(rom, 0x30, 0x400)      // ARM7 ROM offset
-        putU32(rom, 0x34, 0x03800000) // ARM7 entry
-        putU32(rom, 0x38, 0x03800000) // ARM7 RAM address
-        putU32(rom, 0x3C, 4)          // ARM7 size
-        putU32(rom, 0x80, size)       // ROMSize
-        putU32(rom, 0x84, 0x200)      // HeaderSize
+        putU32(rom, 0x20, 0x4000)      // ARM9 ROM offset (retail >= 0x4000)
+        putU32(rom, 0x24, 0x02000800)  // ARM9 entry (right after 2 KB secure area)
+        putU32(rom, 0x28, 0x02000000)  // ARM9 RAM address
+        putU32(rom, 0x2C, 0xC00)       // ARM9 size (0x800 secure area + 0x400 code)
+        putU32(rom, 0x30, 0x4C00)      // ARM7 ROM offset
+        putU32(rom, 0x34, 0x03800000)  // ARM7 entry
+        putU32(rom, 0x38, 0x03800000)  // ARM7 RAM address
+        putU32(rom, 0x3C, 4)           // ARM7 size
+        putU32(rom, 0x80, size)        // ROMSize
+        putU32(rom, 0x84, 0x200)       // HeaderSize
         rom[0x15C] = 0x56.toByte()
         rom[0x15D] = 0xCF.toByte()
-        // Infinite loop (b .) on both CPUs.
-        putU32(rom, 0x200, 0xEAFFFFFE.toInt())
-        putU32(rom, 0x400, 0xEAFFFFFE.toInt())
+
+        // Decrypted secure area signature triggers SetCart in-memory Key1 re-encryption.
+        putU32(rom, 0x4000, 0xE7FFDEFF.toInt())
+        putU32(rom, 0x4010, 0x11223344)
+
+        // Marker word inside physical ROMLength (0x11E00 < 0x12000); also reachable via mirror 0x31E00 & 0x1FFFF.
+        if (size >= 0x11E04) putU32(rom, 0x11E00, 0xCAFEBABE.toInt())
+
+        // ARM9 machine code at ROM 0x4800 (loaded to 0x02000800).
+        val words = mutableListOf<Int>()
+        val literals = mutableListOf<Pair<Int, Int>>() // (word index, value)
+        fun ldrLit(reg: Int, value: Int) {
+            literals.add(words.size to value)
+            words.add(0xE59F0000.toInt() or (reg shl 12))
+        }
+        fun cmdWord0(addr: Int): Int =
+            0xB7 or (((addr ushr 24) and 0xFF) shl 8) or (((addr ushr 16) and 0xFF) shl 16) or (((addr ushr 8) and 0xFF) shl 24)
+        fun cmdWord1(addr: Int): Int = addr and 0xFF
+
+        ldrLit(4, 0x040001A0)          // r4 = REG_AUXSPICNT (ROMCTRL=+4, ROMCMD=+8/+12)
+        ldrLit(5, 0x04100010)          // r5 = REG_ROMDATA
+        ldrLit(6, 0x02100100)          // r6 = result buffer in Main RAM
+        ldrLit(7, 0xA7000000.toInt())  // r7 = ROMCTRL: start 4-byte transfer
+        ldrLit(0, 0x00008000)          // enable slot 1 in ROM mode
+        words.add(0xE1C400B0.toInt())  // strh r0, [r4]
+        // Pre-fill padding result slot with 0xDEADBEEF to prove zero-fill actually overwrites it.
+        ldrLit(0, 0xDEADBEEF.toInt())
+        words.add(0xE5860004.toInt())  // str r0, [r6, #4]
+
+        val probes = listOf(0x00011E00 to 0, 0x00018000 to 4, 0x00031E00 to 8)
+        for ((addr, outOff) in probes) {
+            ldrLit(0, cmdWord0(addr))
+            ldrLit(1, cmdWord1(addr))
+            words.add(0xE5840008.toInt()) // str r0, [r4, #8]
+            words.add(0xE584100C.toInt()) // str r1, [r4, #12]
+            words.add(0xE5847004.toInt()) // str r7, [r4, #4]
+            // waitData: ldr r2, [r4, #4]; tst r2, #0x00800000; beq -3
+            words.add(0xE5942004.toInt())
+            words.add(0xE3120502.toInt()) // tst r2, #(2 << 22) == 0x00800000
+            words.add(0x0AFFFFFC.toInt()) // beq waitData
+            words.add(0xE5950000.toInt()) // ldr r0, [r5]
+            words.add(0xE5860000.toInt() or outOff) // str r0, [r6, #outOff]
+            // waitDone: ldr r2, [r4, #4]; tst r2, #0x80000000; bne -3
+            words.add(0xE5942004.toInt())
+            words.add(0xE3120102.toInt()) // tst r2, #(2 << 30) == 0x80000000
+            words.add(0x1AFFFFFC.toInt()) // bne waitDone
+        }
+        ldrLit(0, 0x1337BEEF)
+        words.add(0xE586000C.toInt()) // str r0, [r6, #12] (done sentinel)
+        words.add(0xEAFFFFFE.toInt()) // b .
+
+        for ((idx, value) in literals) {
+            val delta = (words.size - idx) * 4 - 8
+            words[idx] = words[idx] or delta
+            words.add(value)
+        }
+        for (i in words.indices) putU32(rom, 0x4800 + i * 4, words[i])
+        putU32(rom, 0x4C00, 0xEAFFFFFE.toInt()) // ARM7 b .
         return rom
     }
 
@@ -420,6 +500,7 @@ class PkApiCoreTest {
 
         PkApiCore.stop()
         assertFalse(PkApiCore.ndsActive)
+        assertFalse(PkApiCore.ndsRomIsMmap)
         assertEquals(-1, PkApiCore.ndsCore)
         assertNull(PkApiCore.ndsBottom())
         assertEquals(1, PkApiCore.ndsScale)
@@ -436,10 +517,10 @@ class PkApiCoreTest {
     }
 
     @Test
-    fun ndsCoreBootsMmapRomAndExposesPlatformMemoryAndSoftwareSeam() {
+    fun ndsCoreBootsMmapRomAndVerifiesCowMirroringZeroFillAndSoftwareSeam() {
         val romPath = "$dir/diagnostic-ios.nds"
-        // Non-power-of-two size exercises mmap backing + ROMMask/ROMLength handling without copying.
-        writeBytes(romPath, minimalDiagnosticNds(size = 0x12000))
+        val romBytes = retailCartProbeNds(size = 0x12000)
+        writeBytes(romPath, romBytes)
         try {
             assertTrue(PkApiCore.ndsIsRom(romPath))
             assertTrue(PkApiCore.start(romPath, null))
@@ -447,6 +528,7 @@ class PkApiCoreTest {
             assertEquals(PK_API_PLATFORM_NDS, PkApiCore.platform())
             assertEquals(EmulatorCore.PLATFORM_NDS, PkApiCore.platform())
             assertTrue(PkApiCore.ndsActive)
+            assertTrue(PkApiCore.ndsRomIsMmap, "regular DS ROM file must use MAP_PRIVATE mmap backing")
             assertEquals(0, PkApiCore.ndsCore)
             assertEquals(PkApiCore.NDS_WIDTH, PkApiCore.videoWidth)
             assertEquals(PkApiCore.NDS_HEIGHT, PkApiCore.videoHeight)
@@ -455,6 +537,11 @@ class PkApiCoreTest {
             assertEquals("DSPT", PkApiCore.romCode())
             assertEquals(1, PkApiCore.ndsRomRevision)
             assertEquals(0x12000L, PkApiCore.romSize())
+
+            // Verify SetCart re-encrypted the secure area in memory (MAP_PRIVATE COW) without touching disk.
+            val memSecure = assertNotNull(PkApiCore.readBytes(0x08004000, 8))
+            assertNotEquals(0xE7FFDEFF.toInt(), getU32(memSecure, 0))
+            assertContentEquals(romBytes.copyOfRange(0x4000, 0x4800), readFileBytes(romPath, romBytes.size).copyOfRange(0x4000, 0x4800))
 
             // Software-only GPU seam returns 1x scale / 0 GPU supported.
             assertEquals(0, PkApiCore.ndsGpuSupported)
@@ -467,9 +554,22 @@ class PkApiCoreTest {
             PkApiCore.ndsSetWildOff(true)
             PkApiCore.ndsExpShare(1, 0x3F)
             assertEquals(0, PkApiCore.ndsCheats(intArrayOf(), intArrayOf()))
-            PkApiCore.runFrame()
+
+            // EXPAND output buffer overflow and viewport bounds guards.
+            assertFalse(PkApiCore.ndsWideDraw(IntArray(16), 0, 0, 65536, 65536))
+            assertFalse(PkApiCore.ndsWideDraw(IntArray(801), 0, 0, 801, 1))
+            assertFalse(PkApiCore.ndsWideDraw(IntArray(15), 0, 0, 4, 4))
+
+            repeat(3) { PkApiCore.runFrame() }
             assertEquals(1, PkApiCore.ndsScale)
             assertTrue(PkApiCore.ndsFrameDrawn)
+
+            // Verify ARM9 completed the three 0xB7 cartridge reads (in-bounds, logical zero-fill, power-of-2 mirror).
+            val cartResults = assertNotNull(PkApiCore.readBytes(0x02100100, 16))
+            assertEquals(0x1337BEEF, getU32(cartResults, 12), "ARM9 cart probe did not finish")
+            assertEquals(0xCAFEBABE.toInt(), getU32(cartResults, 0), "in-bounds 0xB7 read mismatch")
+            assertEquals(0x00000000, getU32(cartResults, 4), "logical padding 0xB7 read must zero-fill")
+            assertEquals(0xCAFEBABE.toInt(), getU32(cartResults, 8), "mirrored 0xB7 read past pow2 boundary mismatch")
 
             // Main RAM write/read + RetroAchievements NDS address space (Main RAM + DSi zero gap + DTCM).
             val probe = byteArrayOf(0x5A, 0xA5.toByte(), 0x33, 0xCC.toByte())
@@ -501,15 +601,69 @@ class PkApiCoreTest {
             }
             assertEquals(0u, raOobRead)
 
-            // Teardown cleanly unmaps the ROM and resets platform state.
+            // Teardown cleanly unmaps the ROM and leaves the file on disk untouched.
             PkApiCore.stop()
             assertFalse(PkApiCore.ndsActive)
+            assertFalse(PkApiCore.ndsRomIsMmap)
             assertEquals(-1, PkApiCore.platform())
             assertNull(PkApiCore.ndsBottom())
             assertNull(PkApiCore.readBytes(0x02100000, 4))
+            assertContentEquals(romBytes, readFileBytes(romPath, romBytes.size))
         } finally {
             PkApiCore.stop()
             unlink(romPath)
+        }
+    }
+
+    @Test
+    fun ndsCoreRejectsTruncatedAndOverflowingHeaderSpans() {
+        val badPath = "$dir/bad-bounds.nds"
+        fun assertRejected(label: String, rom: ByteArray) {
+            writeBytes(badPath, rom)
+            assertTrue(PkApiCore.ndsIsRom(badPath), "$label should look like an NDS header")
+            assertFalse(PkApiCore.start(badPath, null), "$label must be rejected by ParseROM")
+            assertFalse(PkApiCore.ndsActive, "$label must leave NDS inactive")
+        }
+        try {
+            // 1. ARM9 span extends past ROMLength.
+            val arm9Oob = retailCartProbeNds(0x6000)
+            putU32(arm9Oob, 0x20, 0x5800)
+            putU32(arm9Oob, 0x2C, 0x1000)
+            assertRejected("ARM9 out of bounds", arm9Oob)
+
+            // 2. ARM9 offset + size overflows uint32.
+            val arm9Overflow = retailCartProbeNds(0x6000)
+            putU32(arm9Overflow, 0x20, 0xFFFFFF00.toInt())
+            putU32(arm9Overflow, 0x2C, 0x00000200)
+            assertRejected("ARM9 u32 overflow", arm9Overflow)
+
+            // 3. ARM7 span extends past ROMLength.
+            val arm7Oob = retailCartProbeNds(0x6000)
+            putU32(arm7Oob, 0x30, 0x5F00)
+            putU32(arm7Oob, 0x3C, 0x400)
+            assertRejected("ARM7 out of bounds", arm7Oob)
+
+            // 4. Secure area (0x4000..0x4800) truncated before 0x4800.
+            val secTrunc = ByteArray(0x4400)
+            "DSPT".encodeToByteArray().copyInto(secTrunc, 0x0C)
+            putU32(secTrunc, 0x20, 0x4000)
+            putU32(secTrunc, 0x2C, 0x100)
+            putU32(secTrunc, 0x30, 0x4200)
+            putU32(secTrunc, 0x3C, 4)
+            secTrunc[0x15C] = 0x56.toByte()
+            secTrunc[0x15D] = 0xCF.toByte()
+            assertRejected("truncated secure area", secTrunc)
+
+            // 5. DSi cart with ARM9i span past ROMLength.
+            val dsiOob = retailCartProbeNds(0x6000)
+            dsiOob[0x12] = 0x02 // UnitCode = DSi
+            putU32(dsiOob, 0x1B0, 0xFFFFFFFF.toInt()) // DSiRegionMask = RegionFree
+            putU32(dsiOob, 0x1C0, 0x5000) // DSiARM9iROMOffset
+            putU32(dsiOob, 0x1CC, 0x2000) // DSiARM9iSize > remaining
+            assertRejected("DSi ARM9i out of bounds", dsiOob)
+        } finally {
+            PkApiCore.stop()
+            unlink(badPath)
         }
     }
 
