@@ -241,8 +241,8 @@ class GameRuntime(
         nuzlockeGame?.let { Nuzlocke.onSample(it, snapshot) }.orEmpty()
 
     fun shinyAlertSupported(kind: GameKind?): Boolean =
-        !closed.value && optionsAllowed() && !blocked && telemetry.snapshot.value.blocked == null &&
-            (shiny?.supported == true || kind.isDsGame || kind.isGen2 && kind != GameKind.POLISHED_CRYSTAL)
+        !closed.value && !blocked && telemetry.snapshot.value.blocked == null &&
+            (kind.isDsGame || optionsAllowed() && (shiny?.supported == true || kind.isGen2 && kind != GameKind.POLISHED_CRYSTAL))
 
     fun sample() { if (!closed.value) sampler?.requestOnGame() }
 
@@ -258,6 +258,7 @@ class GameRuntime(
     }
 
     @Volatile private var gba = false
+    @Volatile private var nds = false
     private var learnedCallback: ((Long, Long) -> Unit)? = null
     private val menu get() = session.menuOpen
     private val map get() = session.mapOpen
@@ -292,9 +293,10 @@ class GameRuntime(
         bikeSpeed = s.bikeSpeed; surfSpeed = s.surfSpeed
     }
 
-    fun start(romPath: Path, code: String?, crc: Long, gba: Boolean = code != null, areaMapCrc: Long = crc) {
+    fun start(romPath: Path, code: String?, crc: Long, gba: Boolean = code != null, areaMapCrc: Long = crc, nds: Boolean = false) {
         if (closed.value) return
         this.gba = gba
+        this.nds = nds
         shiny?.observe(null)
         resetTint()
         follower?.reset()
@@ -307,7 +309,7 @@ class GameRuntime(
         shinyAlert.start(romKey)
         blocked = BlockedGames.forCrc(romKey) != null
         nuzlockeGame?.let(Nuzlocke::close)
-        nuzlockeGame = if (!blocked) Nuzlocke.start(prefs, romKey) else null
+        nuzlockeGame = if ((gba || nds) && !blocked) Nuzlocke.start(prefs, romKey) else null
         huntGame?.let(ShinyHunts::close)
         huntGame = if (!blocked && FlaggedFeatures.shinyHunt) ShinyHunts.start(prefs, romKey) else null
         spoilerGame?.let(Spoilers::close)
@@ -366,11 +368,22 @@ class GameRuntime(
         session.servicePending(work, gba, { true }, applyPatches)
     }
 
-    fun tick(reader: MemoryReader = InProcessReader, wideScene: Int = -1) {
-        val readable = gba && !blocked && telemetry.snapshot.value.blocked == null
-        session.observeScreens(readable, reader = reader)
-        session.observeField(readable && FfMenuWatch.onField && !map, wideScene, battle.gameState, battle.holdPicture)
-        fieldChanged(if (readable && fieldReadable) readField() else 0)
+    fun tick(reader: MemoryReader = InProcessReader, wideScene: Int = -1, dsFieldBits: Int = 0) {
+        val unblocked = !blocked && telemetry.snapshot.value.blocked == null
+        val readable = gba && unblocked
+        val dsReadable = nds && unblocked
+        session.observeScreens(readable, dsMenu = dsReadable && dsFieldBits and GameField.MENU != 0, reader = reader)
+        val onFieldScreen = when {
+            readable -> FfMenuWatch.onField && !map
+            dsReadable -> dsFieldBits and GameField.SCREEN != 0 && dsFieldBits and GameField.TEXT == 0
+            else -> false
+        }
+        session.observeField(onFieldScreen, wideScene, battle.gameState, battle.holdPicture)
+        fieldChanged(when {
+            readable && fieldReadable -> readField()
+            dsReadable -> dsFieldBits
+            else -> 0
+        })
         shiny?.tick()
         stepFollower()
         stepTint()

@@ -3,7 +3,9 @@ package com.pokedaisy.app
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN
-import java.util.ArrayDeque
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+import kotlin.concurrent.Volatile
 
 /**
  * BATTLE BUTTONS on a DS game (HeartGold / SoulSilver, Platinum, Black / White): a pick is the game's own touch-screen
@@ -12,7 +14,7 @@ import java.util.ArrayDeque
  * ([tick], before the frame), so the stylus stays down for whole frames at any speed. The battle's state ([onState]: the
  * fast poll's BATTLE_INPUT_*) says when the move panel is up.
  */
-class NdsBattleTaps(private val touch: (down: Boolean, x: Int, y: Int) -> Unit = MgbaCore::pkNdsTouch) {
+class NdsBattleTaps(private val touch: (down: Boolean, x: Int, y: Int) -> Unit) {
     /** Where a game's battle panels have their buttons (touch-screen pixels). */
     class Layout(
         /** FIGHT, BAG, POKéMON, RUN on the command panel. */
@@ -43,7 +45,7 @@ class NdsBattleTaps(private val touch: (down: Boolean, x: Int, y: Int) -> Unit =
     private var frames = 0
     private var phase = 0
     @Volatile private var state = 0
-    private val lock = Any()
+    private val lock = SynchronizedObject()
 
     /** A pick is still being pressed: the buttons wait. */
     val busy: Boolean get() = synchronized(lock) { steps.isNotEmpty() }
@@ -107,7 +109,7 @@ class NdsBattleTaps(private val touch: (down: Boolean, x: Int, y: Int) -> Unit =
 
     /** Emu thread, before each frame. */
     fun tick() = synchronized(lock) {
-        val step = steps.peekFirst() ?: return
+        val step = steps.firstOrNull() ?: return
         when (step) {
             is Step.Tap -> {
                 // Down for [frames], up for [gap]: the game reads a press, then its release.
@@ -131,7 +133,7 @@ class NdsBattleTaps(private val touch: (down: Boolean, x: Int, y: Int) -> Unit =
     }
 
     private fun next() {
-        steps.pollFirst()
+        if (steps.isNotEmpty()) steps.removeFirst()
         frames = 0
         phase = 0
     }

@@ -77,6 +77,17 @@ class GameInput internal constructor(
         }
     var onCompanionButtons: (Int) -> Unit = {}
     var onCompanionAim: (Float, Float) -> Boolean = { _, _ -> false }
+    /** While a DS battle strip (`DsBattleMenu`) is active, D-pad/A/B steer its cursor while hotkeys stay active. */
+    var dsBattleMenuCaptured = false
+        set(value) {
+            if (field == value) return
+            field = value
+            val h = hardware()
+            if (!value) axesGate.quarantineUntilNeutral()
+            buttons.quarantine(h.keys.filter { (buttons.input.buttonFor(it) ?: 0) and DS_BATTLE_KEYS != 0 }.toSet())
+            publishSnapshot()
+        }
+    var onDsBattleButtons: (Int) -> Unit = {}
     var quickMenuCaptured = false
         set(value) {
             if (field == value) return
@@ -174,6 +185,15 @@ class GameInput internal constructor(
             val directions = if (aiming) h.dpad else h.axes
             onCompanionButtons(keys.fold(directions) { bits, code -> bits or (buttons.input.buttonFor(code) ?: 0) })
         }
+        val battleMenuActive = dsBattleMenuCaptured && !companionCaptured && !capture.active && !touchGate.blocked
+        if (battleMenuActive) {
+            val keys = if (keyboardCaptured) h.controllers else h.keys
+            val battleBits = keys.fold(h.axes) { bits, code ->
+                val b = buttons.input.buttonFor(code) ?: 0
+                if (b and DS_BATTLE_KEYS != 0) bits or b else bits
+            } and DS_BATTLE_KEYS
+            onDsBattleButtons(battleBits)
+        }
         val beforeButtons = touchButtonKeys
         val beforeTouch = touchKeys
         val beforeTurbo = touchTurbo
@@ -182,10 +202,14 @@ class GameInput internal constructor(
         val look = lookGate.filter(h.lookHeld)
         cameraX = if (look != 0) h.lookX else 0f
         cameraY = if (look != 0) h.lookY else 0f
-        val axes = axesGate.filter(h.axes, h.neutral)
+        val axes = if (battleMenuActive) 0 else axesGate.filter(h.axes, h.neutral)
         buttons.input.setAxes(axes)
         if (axes != 0 || allowed != 0) buttons.letThrough()
-        fun held() = (if (keyboardCaptured && !capture.active) h.controllers else h.keys) + touchButtonKeys
+        fun held(): Set<Int> {
+            val base = (if (keyboardCaptured && !capture.active) h.controllers else h.keys) + touchButtonKeys
+            if (!battleMenuActive) return base
+            return base.filterTo(mutableSetOf()) { (buttons.input.buttonFor(it) ?: 0) and DS_BATTLE_KEYS == 0 }
+        }
         buttons.poll(held(), touchGate.blocked)
         // A state/hotkey callback can release the initiating on-screen key during this same poll.
         if (touchButtonKeys != beforeButtons) buttons.poll(held(), touchGate.blocked)
@@ -239,6 +263,10 @@ class GameInput internal constructor(
     }
 
     private companion object {
+        const val DS_BATTLE_KEYS =
+            com.pokedaisy.app.companion.data.CoreKey.UP or com.pokedaisy.app.companion.data.CoreKey.DOWN or
+            com.pokedaisy.app.companion.data.CoreKey.LEFT or com.pokedaisy.app.companion.data.CoreKey.RIGHT or
+            com.pokedaisy.app.companion.data.CoreKey.A or com.pokedaisy.app.companion.data.CoreKey.B
         val KEYBOARD = listOf(
             GCKeyCodeUpArrow to "DPAD_UP", GCKeyCodeDownArrow to "DPAD_DOWN",
             GCKeyCodeLeftArrow to "DPAD_LEFT", GCKeyCodeRightArrow to "DPAD_RIGHT",

@@ -98,6 +98,12 @@ class IosNdsBottomBuffer {
         return true
     }
 
+    /** UI thread: returns a fresh copy of the latest published 256x192 RGBA8888 frame (the held one while [held]), or null. */
+    fun snapshotBytes(): ByteArray? {
+        val dst = ByteArray(BYTE_COUNT)
+        return if (copyLatestInto(dst)) dst else null
+    }
+
     /** Clears staged frame state (on core teardown or restart). */
     fun clear() {
         held = false

@@ -21,6 +21,9 @@ import platform.posix.memcpy
  * same short mutex with independent logical vs. texel dimensions and zero CPU copy.
  */
 class IosFrameBuffer {
+    /** Immutable copy of the latest staged top/EXPAND RGBA8888 CPU frame (for [DsShotBackdrop]). */
+    class CpuFrameSnapshot(val pixels: ByteArray, val width: Int, val height: Int)
+
     private class Slot {
         var pixels = ByteArray(0)
         var logicalW = 0
@@ -49,6 +52,8 @@ class IosFrameBuffer {
     private var readySlot = Slot()
     private var presentSlot = Slot()
     private var dirty = false
+    private var hasReadyCpu = false
+    private var hasPresentCpu = false
     private var generation = 0L
 
     /** Emu thread: copies [texelW] x [texelH] RGBA pixels into the private write slot, then swaps into ready. */
@@ -69,6 +74,36 @@ class IosFrameBuffer {
         dst.pixels.usePinned { pinned ->
             memcpy(pinned.addressOf(0), src, bytes.toULong())
         }
+        return commitCpuSlot(dst, logicalW, logicalH, texelW, texelH, window)
+    }
+
+    /** Copies [texelW] x [texelH] RGBA pixels from a Kotlin [ByteArray] (primarily for deterministic tests). */
+    fun publishCpuBytes(
+        src: ByteArray,
+        logicalW: Int,
+        logicalH: Int,
+        texelW: Int = logicalW,
+        texelH: Int = logicalH,
+        window: WideCamera.Window? = null,
+    ): Boolean {
+        if (logicalW <= 0 || logicalH <= 0 || texelW <= 0 || texelH <= 0) return false
+        val byteCount = texelW.toLong() * texelH.toLong() * 4L
+        if (byteCount <= 0L || byteCount > Int.MAX_VALUE || src.size < byteCount) return false
+        val bytes = byteCount.toInt()
+        val dst = writeSlot
+        dst.ensureCapacity(bytes)
+        src.copyInto(dst.pixels, destinationOffset = 0, startIndex = 0, endIndex = bytes)
+        return commitCpuSlot(dst, logicalW, logicalH, texelW, texelH, window)
+    }
+
+    private fun commitCpuSlot(
+        dst: Slot,
+        logicalW: Int,
+        logicalH: Int,
+        texelW: Int,
+        texelH: Int,
+        window: WideCamera.Window?,
+    ): Boolean {
         dst.logicalW = logicalW
         dst.logicalH = logicalH
         dst.texelW = texelW
@@ -80,6 +115,7 @@ class IosFrameBuffer {
             readySlot = dst
             writeSlot = prev
             dirty = true
+            hasReadyCpu = true
             generation++
         }
         return true
@@ -108,9 +144,28 @@ class IosFrameBuffer {
             readySlot = dst
             writeSlot = prev
             dirty = true
+            hasReadyCpu = false
             generation++
         }
         return true
+    }
+
+    /**
+     * Thread-safe copy of the most recently staged (or presented) CPU RGBA8888 frame.
+     * Used by iOS [IosDsShots] for `DsShotBackdrop` without requiring Android's `PixelCopy`.
+     */
+    fun snapshotLatestCpuFrame(): CpuFrameSnapshot? = synchronized(lock) {
+        val slot = when {
+            dirty && hasReadyCpu && readySlot.externalTexture == null -> readySlot
+            hasPresentCpu && presentSlot.externalTexture == null -> presentSlot
+            hasReadyCpu && readySlot.externalTexture == null -> readySlot
+            else -> return@synchronized null
+        }
+        val w = slot.texelW
+        val h = slot.texelH
+        val byteCount = w.toLong() * h.toLong() * 4L
+        if (w <= 0 || h <= 0 || byteCount <= 0L || byteCount > slot.pixels.size.toLong()) return@synchronized null
+        CpuFrameSnapshot(slot.pixels.copyOf(byteCount.toInt()), w, h)
     }
 
     /**
@@ -146,8 +201,11 @@ class IosFrameBuffer {
         val slot = synchronized(lock) {
             if (!dirty) return false
             val next = readySlot
+            val nextHasCpu = hasReadyCpu
             readySlot = presentSlot
+            hasReadyCpu = hasPresentCpu
             presentSlot = next
+            hasPresentCpu = nextHasCpu
             dirty = false
             next
         }
@@ -157,11 +215,13 @@ class IosFrameBuffer {
     /** Drops any unpresented frame (emu thread before teardown, or after the emu thread has joined). */
     fun clearReady() = synchronized(lock) {
         dirty = false
+        hasReadyCpu = false
         readySlot.resetMetadata()
     }
 
     /** Releases the presentation slot's external texture reference (presentation thread on close). */
-    fun clearPresented() {
+    fun clearPresented() = synchronized(lock) {
+        hasPresentCpu = false
         presentSlot.resetMetadata()
     }
 

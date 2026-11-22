@@ -128,7 +128,7 @@ internal class IosCompanionSettings(
     override fun setBattleRetry(on: Boolean) { playback()?.battleRetry?.set(on) }
     override val shinyAlert get() = iosPreferences.shinyAlert
     override val shinyHuntCount get() = playback()?.shinyAlert?.count ?: 0
-    override val shinyAlertSupported get() = playback()?.shiny?.supported == true
+    override val shinyAlertSupported get() = playback()?.shinyAlertSupported(PokeDaisyHost.telemetry.snapshot.value.game) == true
     override val shinyAlertBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_SHINY_ALERT)
     override fun setShinyAlert(on: Boolean) { playback()?.shinyAlert?.set(on) }
     override val raIcons get() = iosPreferences.raIcons
@@ -370,14 +370,27 @@ internal class IosCompanionSettings(
     override fun clearGbaControlBinding(btn: GbaControls.Btn) {
         bindings.clearGameButton(btn)
     }
-    override val hotkeyActions get() = com.pokedaisy.app.companion.GameActions.BASIC_ACTIONS + listOf(com.pokedaisy.app.Hotkeys.Action.QUICK_MENU, com.pokedaisy.app.Hotkeys.Action.ZOOM, com.pokedaisy.app.Hotkeys.Action.FREE_FLIGHT)
+    override val dsLayout: com.pokedaisy.app.companion.DsLayout? get() = if (nds) iosPreferences.dsLayout else null
+    override fun setDsLayout(layout: com.pokedaisy.app.companion.DsLayout) {
+        if (!nds) return
+        iosPreferences.dsLayout = layout
+        gameScreen()?.refreshDsLayout()
+    }
+    override val hotkeyActions get() = com.pokedaisy.app.companion.GameActions.BASIC_ACTIONS + listOf(
+        com.pokedaisy.app.Hotkeys.Action.QUICK_MENU,
+        com.pokedaisy.app.Hotkeys.Action.ZOOM,
+        com.pokedaisy.app.Hotkeys.Action.FREE_FLIGHT,
+        com.pokedaisy.app.Hotkeys.Action.TOUCH_SCREEN,
+        com.pokedaisy.app.Hotkeys.Action.DS_LAYOUT,
+    )
     override val quickMenuSupportedActions get() = setOf(
         com.pokedaisy.app.companion.QuickAction.PC, com.pokedaisy.app.companion.QuickAction.FLY, com.pokedaisy.app.companion.QuickAction.FLIGHT,
         com.pokedaisy.app.companion.QuickAction.HEAL, com.pokedaisy.app.companion.QuickAction.FLASH,
         com.pokedaisy.app.companion.QuickAction.REPEL, com.pokedaisy.app.companion.QuickAction.WILD,
         com.pokedaisy.app.companion.QuickAction.BIKE, com.pokedaisy.app.companion.QuickAction.ROD,
         com.pokedaisy.app.companion.QuickAction.SAVE_STATE, com.pokedaisy.app.companion.QuickAction.LOAD_STATE,
-        com.pokedaisy.app.companion.QuickAction.FF, com.pokedaisy.app.companion.QuickAction.COMPANION)
+        com.pokedaisy.app.companion.QuickAction.FF, com.pokedaisy.app.companion.QuickAction.COMPANION,
+        com.pokedaisy.app.companion.QuickAction.TOUCH_SCREEN)
     override val quickMenuBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.REGISTERED_ITEMS)
         ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_GB_FIELD_ACTIONS)
         ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_GB_ENCOUNTERS)

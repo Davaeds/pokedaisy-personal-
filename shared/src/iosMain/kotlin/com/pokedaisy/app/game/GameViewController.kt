@@ -2,10 +2,15 @@
 
 package com.pokedaisy.app.game
 
+import com.pokedaisy.app.DsFieldStateTracker
 import com.pokedaisy.app.DsFrameSkip
+import com.pokedaisy.app.DsTransitionHold
+import com.pokedaisy.app.NdsBattleTaps
 import com.pokedaisy.app.SteadyMusicClip
 import com.pokedaisy.app.companion.data.RewindPolicy
 import com.pokedaisy.app.core.PkApiCore
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.atomicfu.atomic
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.CValue
@@ -72,6 +77,37 @@ class GameViewController(
     /** True while the active native core is running a Nintendo DS cart (melonDS). */
     @Volatile var ndsActive: Boolean = false
         private set
+    private val dsField = DsFieldStateTracker()
+    /** DS LAYOUT field-state flows updated on the emulator thread (matching Android EmulatorEngine). */
+    val dsTouchWanted: StateFlow<Boolean> = dsField.dsTouchWanted.asStateFlow()
+    val dsMenuScreen: StateFlow<Boolean> = dsField.dsMenuScreen.asStateFlow()
+    val dsMenuApp: StateFlow<Boolean> = dsField.dsMenuApp.asStateFlow()
+    val dsWideScene: StateFlow<Boolean> = dsField.dsWideScene.asStateFlow()
+    val dsDark: StateFlow<Boolean> = dsField.dsDark.asStateFlow()
+    val dsTouchBlank: StateFlow<Boolean> = dsField.dsTouchBlank.asStateFlow()
+    val dsHolding: StateFlow<Boolean> = dsField.dsHolding.asStateFlow()
+    /** Latest DS field-state bitmask read from native `pk_nds_field_bits()`. */
+    @Volatile var ndsFieldState: Int = 0
+        private set
+    /** True while [DsTransitionHold] is freezing both screens across a DS menu transition. */
+    val dsHeld: Boolean get() = dsField.dsHeld
+    /** True while a held transition has seen the top screen fade or go dark (run flat out & muted). */
+    val dsHeldFast: Boolean get() = dsField.dsHeldFast
+    /** Enables [DsTransitionHold] when landscape DS layout stage is active. */
+    @Volatile var dsQuickLoads: Boolean = false
+    /** Keeps floating X menu open after leaving a touch menu screen (`pk_nds_set_keep_start_menu`). */
+    @Volatile var dsKeepStartMenu: Boolean = false
+    /** When true, the DS battle command/move panel also floats in (BATTLE BUTTONS off or double battle). */
+    @Volatile var dsBattleMenuFloats: Boolean = false
+    /** Stylus-driven DS battle controls (shared [NdsBattleTaps]), ticked on the emulator thread before each frame. */
+    val ndsTaps = NdsBattleTaps(PkApiCore::ndsTouch)
+    /** Running DS header code (updates [NdsBattleTaps.layout] for Gen 4 vs Gen 5 panels). */
+    var ndsGameCode: String = ""
+        set(value) {
+            field = value
+            ndsTaps.layout = NdsBattleTaps.layoutFor(value)
+        }
+    private var keepStartMenuApplied: Boolean? = null
     var onGamePixel: ((Float) -> Unit)? = null
     private val effectsScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var effectsJob: Job? = null
@@ -228,6 +264,12 @@ class GameViewController(
     var onCompanionButtons: (Int) -> Unit
         get() = input.onCompanionButtons
         set(value) { input.onCompanionButtons = value }
+    var dsBattleMenuCaptured: Boolean
+        get() = input.dsBattleMenuCaptured
+        set(value) { input.dsBattleMenuCaptured = value }
+    var onDsBattleButtons: (Int) -> Unit
+        get() = input.onDsBattleButtons
+        set(value) { input.onDsBattleButtons = value }
     val controllerButtons: Int get() = input.controllerKeys()
     var overlayMenuInputCaptured: Boolean
         get() = input.overlayMenuCaptured
@@ -379,6 +421,9 @@ class GameViewController(
     /** Captures a PNG thumbnail on the emulator thread between frames (safe from main while paused or running). */
     fun captureThumbnail(): ByteArray? = if (loop.isRunning) loop.runSync { PkApiCore.stateThumbnail() } else null
 
+    /** Thread-safe copy of the latest staged top/EXPAND RGBA8888 frame for `DsShotBackdrop` (no PixelCopy needed). */
+    fun captureTopFrameSnapshot(): IosFrameBuffer.CpuFrameSnapshot? = frameBuffer.snapshotLatestCpuFrame()
+
     /** Publishes an external GPU texture (future ANGLE IOSurface 2x-8x seam) from the emulator thread. */
     internal fun publishExternalTexture(
         texture: platform.Metal.MTLTextureProtocol,
@@ -447,6 +492,10 @@ class GameViewController(
         try {
             val isNds = PkApiCore.ndsActive
             ndsActive = isNds
+            ndsFieldState = 0
+            keepStartMenuApplied = null
+            dsField.reset()
+            ndsTaps.cancel()
             ndsBottomBuffer.clear()
             if (isNds) {
                 dispatch_async(dispatch_get_main_queue()) {
@@ -475,6 +524,10 @@ class GameViewController(
                 if (closed) beforeCoreStop = {}
                 runCatching { stopHook() }
                 if (ndsActive) PkApiCore.ndsTouch(false, 0, 0)
+                dsField.reset()
+                ndsTaps.cancel()
+                ndsFieldState = 0
+                keepStartMenuApplied = null
                 ndsBottomBuffer.clear()
                 ndsActive = false
                 runCatching { PkApiCore.stop() }
@@ -520,6 +573,10 @@ class GameViewController(
         if (closed) beforeCoreStop = {}
         runCatching { stopHook() }
         if (ndsActive) PkApiCore.ndsTouch(false, 0, 0)
+        dsField.reset()
+        ndsTaps.cancel()
+        ndsFieldState = 0
+        keepStartMenuApplied = null
         frameBuffer.clearReady()
         ndsBottomBuffer.clear()
         PkApiCore.finishSave(FINISH_SAVE_FRAMES)
@@ -608,6 +665,9 @@ class GameViewController(
         stateChanging = true
         return try {
             beforeStateTransaction()
+            ndsTaps.cancel()
+            dsField.endHold()
+            ndsBottomBuffer.held = false
             PkApiCore.setKeys(0)
             if (ndsActive) PkApiCore.ndsTouch(false, 0, 0)
             if (PkApiCore.finishSave(600) >= 600) false else operation()
@@ -616,6 +676,7 @@ class GameViewController(
             camera.reset()
             pacer.reset()
             dsDraw.reset()
+            keepStartMenuApplied = null
             audioSpeed = -1.0
             pictureWindow = null
         }
@@ -638,11 +699,17 @@ class GameViewController(
         }
         frameBuffer.clearReady()
         frameBuffer.clearPresented()
+        dsField.reset()
+        ndsTaps.cancel()
+        ndsFieldState = 0
+        keepStartMenuApplied = null
         ndsBottomBuffer.clear()
         renderer?.clearFrame()
         pauseParked = false
         uiPauseParked = false
         active = false
+        input.dsBattleMenuCaptured = false
+        input.onDsBattleButtons = {}
         onGamePixel = null
         onPictureChanged = {}
         onHotkey = {}
@@ -733,7 +800,15 @@ class GameViewController(
                 allowed
             }
             if (shouldYield() || !active || uiPaused) break
-            val keys = if (rewindingApplied) 0 else frameKeys(held)
+            if (ndsActive) {
+                ndsTaps.tick()
+                val keep = dsKeepStartMenu
+                if (keep != keepStartMenuApplied) {
+                    PkApiCore.ndsKeepStartMenu(keep)
+                    keepStartMenuApplied = keep
+                }
+            }
+            val keys = if (rewindingApplied || (ndsActive && dsField.dsHeld)) 0 else frameKeys(held)
             if (shouldYield() || !active || uiPaused) break
             applyPendingCameraOnEmuThread()
             val window = if (expanded && wideSupported) runCatching {
@@ -754,14 +829,33 @@ class GameViewController(
             // Capped FF draws its final frame; uncapped FF always draws one even if its time budget expires early.
             PkApiCore.setWideDraw(frame == frames - 1 || rate == 0.0 && frame == 0)
             val ndsPlan = if (ndsActive) {
-                dsDraw.plan(rate, frame, frames, drewNdsFrame).also {
-                    PkApiCore.ndsSetDraw(it.draw, it.drawNext)
+                if (dsField.dsHeld) {
+                    val n = dsField.hold.frames + 1
+                    dsDraw.reset()
+                    NdsDrawController.Plan(
+                        draw = n % DsTransitionHold.DRAW_EVERY == 0,
+                        drawNext = (n + 1) % DsTransitionHold.DRAW_EVERY == 0,
+                        timed = false,
+                    ).also { PkApiCore.ndsSetDraw(it.draw, it.drawNext) }
+                } else {
+                    dsDraw.plan(rate, frame, frames, drewNdsFrame).also {
+                        PkApiCore.ndsSetDraw(it.draw, it.drawNext)
+                    }
                 }
             } else null
             PkApiCore.setKeys(keys)
             val coreStart = if (ndsPlan?.timed == true) CACurrentMediaTime() else 0.0
             PkApiCore.runFrame()
             val frameDrawn = ndsActive && PkApiCore.ndsFrameDrawn
+            if (ndsActive) {
+                val fade = PkApiCore.ndsFade
+                val bits = PkApiCore.ndsFieldBits
+                ndsFieldState = bits
+                if (dsField.stepHold(fade, bits, dsQuickLoads)) {
+                    ndsBottomBuffer.held = dsField.dsHeld
+                }
+                dsField.observeField(bits, dsBattleMenuFloats)
+            }
             if (ndsPlan != null) {
                 dsDraw.complete(ndsPlan, (coreStart * 1e9).toLong(), ((CACurrentMediaTime() - coreStart) * 1e9).toLong(), frameDrawn)
             }
@@ -780,7 +874,7 @@ class GameViewController(
             // A menu may open on the first uncapped frame. Do not spend the remaining fast batch inside it.
             if (effectiveSpeed() != rate) break
         }
-        if (ran && (!ndsActive || drewNdsFrame) && (rewindingApplied || !holdPicture())) {
+        if (ran && (!ndsActive || drewNdsFrame) && (rewindingApplied || (!holdPicture() && (!ndsActive || !dsField.dsHeld)))) {
             stageFrameOnEmuThread()
         }
     }
@@ -801,6 +895,9 @@ class GameViewController(
     internal fun effectiveSpeed(): Double {
         if (rewinding) return 1.0
         val raw = frameSpeed().takeIf { it.isFinite() && it in 0.0..64.0 } ?: 1.0
+        if (ndsActive && dsField.dsHeld) {
+            return if (raw == 0.0 || raw > 1.0) raw else if (dsField.dsHeldFast) 0.0 else raw.coerceAtLeast(MIN_DS_SPEED)
+        }
         return if (ndsActive && raw > 0.0 && raw < MIN_DS_SPEED) MIN_DS_SPEED else raw
     }
 

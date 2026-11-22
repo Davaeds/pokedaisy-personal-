@@ -1,11 +1,13 @@
 package com.pokedaisy.app
 
+import com.pokedaisy.app.companion.data.GameField
+
 /**
  * DS LAYOUT's transition hold (one screen; the players' "loading takes too long", 2026-11-09): from the moment a DS game
  * starts going from one screen to the next on the way into or out of a menu (the X menu to the party, the party back to
  * the field) until the new screen has been fully lit for [LIT_FRAMES], both screens keep the last picture from before
- * the fade and the game runs flat out behind them (EmulatorEngine.dsHold). Nothing in between is worth watching: a fade
- * to black, black while the game loads, the new screen fading or sliding in.
+ * the fade and the game runs flat out behind them (EmulatorEngine.dsHold / GameViewController). Nothing in between is
+ * worth watching: a fade to black, black while the game loads, the new screen fading or sliding in.
  *
  * HeartGold's, headless (nds_dump `trace`, Goldenrod City, X menu > POKéMON and back): into the party ~12 frames of a
  * master-brightness fade, ~32 of black, ~16 of a blank touch screen, then ~12 of its rows sliding in; back out ~17 frames
@@ -43,13 +45,14 @@ class DsTransitionHold {
     private var blocked = false
 
     /**
-     * One frame: [fade] is MgbaCore.pkNdsFade's, [state] the field read (its DARK_TOP / DARK_BOTTOM / BATTLE bits),
-     * [inFlow] whether the game wants its touch screen or a menu screen is up (EmulatorEngine's flows, which hold through
-     * the black), [on] whether one screen's DS stage is up. Returns [holding].
+     * One frame: [fade] is the core's master brightness fade (engine A bits 0-7, engine B bits 8-15),
+     * [state] the field read (its DARK_TOP / DARK_BOTTOM / BATTLE bits), [inFlow] whether the game wants its touch
+     * screen or a menu screen is up (flows which hold through the black), [on] whether one screen's DS stage is up.
+     * Returns [holding].
      */
     fun step(fade: Int, state: Int, inFlow: Boolean, on: Boolean): Boolean {
-        val darkTop = state and MgbaCore.FIELD_DARK_TOP != 0
-        val darkBottom = state and MgbaCore.FIELD_DARK_BOTTOM != 0
+        val darkTop = state and GameField.DARK_TOP != 0
+        val darkBottom = state and GameField.DARK_BOTTOM != 0
         val black = darkTop && darkBottom
         val fading = fade != 0
         // The top screen's part in it (engine A's fade, bits 0-7).
@@ -58,7 +61,7 @@ class DsTransitionHold {
         if (!on) return release()
         if (!holding) {
             // A battle's own fades (its bag, its party, a move's flash) are its business: DS LAYOUT's battle rules.
-            if (blocked || !inFlow || state and MgbaCore.FIELD_BATTLE != 0 || !(fading || black)) return false
+            if (blocked || !inFlow || state and GameField.BATTLE != 0 || !(fading || black)) return false
             holding = true
             fast = topGoing
             frames = 0
