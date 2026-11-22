@@ -67,6 +67,9 @@ class PolledGameKeys(val capture: KeyCapture = KeyCapture()) {
             if (hk == null) {
                 for (key in added) input.onKey(key, true)
             } else {
+                // Snapshot keys already forwarded before this poll's new presses so a prefix eagerly flushed mid-poll
+                // (e.g. SELECT, B, A in one poll) is not treated as a previously-held game key to restore later.
+                val forwardedBeforePoll = held.filterTo(HashSet()) { input.isKeyHeld(it) }
                 // Resolve all newly-pressed keys through Hotkeys first so simultaneous chord keys (e.g. A before SELECT
                 // in SELECT+A) never enter GbaInput before the completing key activates the chord.
                 val activeBefore = hk.activeChordSnapshot()
@@ -76,12 +79,13 @@ class PolledGameKeys(val capture: KeyCapture = KeyCapture()) {
                     if (epoch != started) return
                     if (!taken) pending += key
                 }
-                // Withdraw only previously-forwarded keys belonging to a chord that actually fired/activated in this poll.
+                // Withdraw keys belonging to a chord that actually fired/activated in this poll; only keys already
+                // forwarded before this poll are recorded for restoration once the chord ends.
                 val activatedKeys = hk.newlyActivatedKeys(activeBefore)
                 for (key in activatedKeys) {
                     if (input.isKeyHeld(key)) {
                         input.onKey(key, false)
-                        withdrawnForChord += key
+                        if (key in forwardedBeforePoll) withdrawnForChord += key
                     }
                 }
                 var forwarded = false

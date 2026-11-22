@@ -286,6 +286,19 @@ class PolledGameHotkeysTest {
         assertEquals(0, k.input.mask)
         k.poll(emptySet(), false)
         assertEquals(0, k.input.mask)
+
+        // 3-key same-poll press ordered SELECT, B, A: B eagerly flushes SELECT mid-poll before A completes SELECT+A;
+        // SELECT is withdrawn for the chord and must stay suppressed (not restored) when A releases.
+        events.clear()
+        k.poll(linkedSetOf(select, KeyCodes.BUTTON_B, KeyCodes.BUTTON_A), false)
+        assertEquals(listOf(Hotkeys.Event(Hotkeys.Action.SAVE_STATE, true)), events)
+        assertEquals(CoreKey.B, k.input.mask)
+        k.poll(linkedSetOf(select, KeyCodes.BUTTON_B), false)
+        assertEquals(listOf(true, false), events.map { it.pressed })
+        assertEquals(CoreKey.B, k.input.mask)
+        k.poll(emptySet(), false)
+        assertEquals(0, k.input.mask)
+        assertEquals(0, k.input.tapMask())
     }
 
 }
