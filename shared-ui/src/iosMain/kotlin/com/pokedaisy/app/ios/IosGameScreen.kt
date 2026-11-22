@@ -108,6 +108,8 @@ internal class IosGameScreen(
     private val aspect = if (nds) DsLayouts.ASPECT else if (gameBoy) 160f / 144 else 1.5f
     private var frames by mutableStateOf<GameScreenFrames?>(null)
     private var modalInputCaptured by mutableStateOf(false)
+    internal val stylusEnabled: Boolean
+        get() = !modalInputCaptured && game?.keyCapture?.active != true && game?.uiPaused != true
     private var rewindUnavailable by mutableStateOf(false)
     private var itemNotice by mutableStateOf<ItemNotice?>(null)
     private var itemNoticeMillis = ITEM_NOTICE_MILLIS
@@ -215,7 +217,7 @@ internal class IosGameScreen(
                 state.setSide(state.side.withEnabled(!upright))
                 state.setPortrait(state.portrait.copy(enabled = upright, underGame = IosTouchPreferences.underGame, padStrip = strip, expand = expanded, canHide = !nds))
             }
-            val stylusEnabled = !modalInputCaptured && game?.uiPaused != true
+            val allowStylus = stylusEnabled
             GameScreen(state, gameHeight = { (it / aspect).roundToInt() + barHeight },
                 game = {
                     if (nds && !upright && game != null) {
@@ -228,7 +230,8 @@ internal class IosGameScreen(
                                     buffer = game.ndsBottomBuffer,
                                     modifier = Modifier.fillMaxSize(),
                                     centerVertically = true,
-                                    inputEnabled = stylusEnabled,
+                                    inputEnabled = allowStylus,
+                                    isInputEnabled = { stylusEnabled },
                                 )
                             },
                         )
@@ -269,7 +272,8 @@ internal class IosGameScreen(
                                     NdsBottomScreen(
                                         buffer = game.ndsBottomBuffer,
                                         modifier = mod,
-                                        inputEnabled = stylusEnabled,
+                                        inputEnabled = allowStylus,
+                                        isInputEnabled = { stylusEnabled },
                                     )
                                 },
                                 sideways = false,

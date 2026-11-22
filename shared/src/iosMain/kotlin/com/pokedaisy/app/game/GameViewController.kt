@@ -137,7 +137,7 @@ class GameViewController(
 
     // Emu-thread-only state.
     private val pacer = FramePacer()
-    private val dsSkip = DsFrameSkip()
+    private val dsDraw = NdsDrawController()
     private var wideApplied = 0L
     private var rewindFramesEnabled = false
     private var rewindingApplied = false
@@ -462,7 +462,7 @@ class GameViewController(
             pictureWindow = null
             pacer.fps = if (isNds) FramePacer.NDS_FPS else FramePacer.FPS
             pacer.reset()
-            dsSkip.reset()
+            dsDraw.reset()
             applyPendingCameraOnEmuThread()
             updateRewindCapacityOnEmuThread()
             onCoreStarted()
@@ -482,7 +482,7 @@ class GameViewController(
                 rewindFramesEnabled = false
                 rewindingApplied = false
                 pictureWindow = null
-                dsSkip.reset()
+                dsDraw.reset()
                 runAfterCoreStopOnce()
             }
         }
@@ -511,7 +511,7 @@ class GameViewController(
 
     private fun handleResumedOnEmuThread() {
         pacer.reset()
-        dsSkip.reset()
+        dsDraw.reset()
         audioSpeed = -1.0
     }
 
@@ -529,7 +529,7 @@ class GameViewController(
         rewindFramesEnabled = false
         rewindingApplied = false
         pictureWindow = null
-        dsSkip.reset()
+        dsDraw.reset()
         runAfterCoreStopOnce()
         if (closed) audio.release()
     }
@@ -615,7 +615,7 @@ class GameViewController(
             stateChanging = previous
             camera.reset()
             pacer.reset()
-            dsSkip.reset()
+            dsDraw.reset()
             audioSpeed = -1.0
             pictureWindow = null
         }
@@ -699,7 +699,7 @@ class GameViewController(
             // melonDS's internal SPU ring holds 2048 stereo frames per frame, so cap DS slow-mo at 0.5x (96 kHz).
             val targetRate = when {
                 rate == 0.0 -> PkApiCore.SAMPLE_RATE.toDouble()
-                ndsActive -> PkApiCore.SAMPLE_RATE / rate.coerceAtLeast(0.5)
+                ndsActive -> PkApiCore.SAMPLE_RATE / rate.coerceAtLeast(MIN_DS_SPEED)
                 else -> PkApiCore.SAMPLE_RATE / rate.coerceAtLeast(0.25)
             }
             PkApiCore.setAudioRate(targetRate)
@@ -753,32 +753,19 @@ class GameViewController(
             else PkApiCore.setWideView(0, 0, 0, 0)
             // Capped FF draws its final frame; uncapped FF always draws one even if its time budget expires early.
             PkApiCore.setWideDraw(frame == frames - 1 || rate == 0.0 && frame == 0)
-            var ndsTimed = false
-            var ndsPlannedDraw = true
-            if (ndsActive) {
-                if (rate == 1.0 && frames == 1) {
-                    val (draw, drawNext) = dsSkip.plan()
-                    ndsPlannedDraw = draw
-                    ndsTimed = true
-                    PkApiCore.ndsSetDraw(draw, drawNext)
-                } else {
-                    dsSkip.reset()
-                    if (rate == 0.0) {
-                        PkApiCore.ndsSetDraw(!drewNdsFrame, false)
-                    } else {
-                        val draw = frame == frames - 1
-                        val drawNext = frames == 1 || frame == frames - 2
-                        PkApiCore.ndsSetDraw(draw, drawNext)
-                    }
+            val ndsPlan = if (ndsActive) {
+                dsDraw.plan(rate, frame, frames, drewNdsFrame).also {
+                    PkApiCore.ndsSetDraw(it.draw, it.drawNext)
                 }
-            }
+            } else null
             PkApiCore.setKeys(keys)
-            val coreStart = if (ndsTimed) CACurrentMediaTime() else 0.0
+            val coreStart = if (ndsPlan?.timed == true) CACurrentMediaTime() else 0.0
             PkApiCore.runFrame()
-            if (ndsTimed) {
-                dsSkip.frameDone(((CACurrentMediaTime() - coreStart) * 1e9).toLong(), ndsPlannedDraw)
+            val frameDrawn = ndsActive && PkApiCore.ndsFrameDrawn
+            if (ndsPlan != null) {
+                dsDraw.complete(ndsPlan, ((CACurrentMediaTime() - coreStart) * 1e9).toLong(), frameDrawn)
             }
-            if (ndsActive && PkApiCore.ndsFrameDrawn) drewNdsFrame = true
+            if (frameDrawn) drewNdsFrame = true
             if (!PkApiCore.wideSkipped) pictureWindow = window.takeIf { PkApiCore.wideWidth > 0 }
             if (wideTables != 0L && PkApiCore.wideFault != 0) {
                 wideTables = 0; expanded = false; wideApplied = 0; pictureWindow = null; notifyPictureChanged()
@@ -811,8 +798,11 @@ class GameViewController(
         }
     }
 
-    private fun effectiveSpeed(): Double = if (rewinding) 1.0 else
-        frameSpeed().takeIf { it.isFinite() && it in 0.0..64.0 } ?: 1.0
+    internal fun effectiveSpeed(): Double {
+        if (rewinding) return 1.0
+        val raw = frameSpeed().takeIf { it.isFinite() && it in 0.0..64.0 } ?: 1.0
+        return if (ndsActive && raw > 0.0 && raw < MIN_DS_SPEED) MIN_DS_SPEED else raw
+    }
 
     private fun draw(view: MTKView): Boolean {
         val renderer = renderer ?: return false
@@ -830,4 +820,39 @@ class GameViewController(
         buffer.commit()
         return true
     }
+}
+
+/** Minimum slow-motion speed for DS: melonDS's 2048-frame SPU buffer caps clean resampling at 96 kHz (0.5x). */
+internal const val MIN_DS_SPEED = 0.5
+
+/**
+ * Decides DS frame-skip draw hints per frame and feeds native [PkApiCore.ndsFrameDrawn] timings back to [DsFrameSkip].
+ * At 1x, [dsSkip] stays active across multi-frame catch-up batches (matching Android EmulatorEngine) instead of
+ * resetting when a slow frame pushes [FramePacer] to request >= 2 catch-up frames.
+ */
+internal class NdsDrawController(val dsSkip: DsFrameSkip = DsFrameSkip()) {
+    data class Plan(val draw: Boolean, val drawNext: Boolean, val timed: Boolean)
+
+    fun plan(rate: Double, frame: Int, frames: Int, drewNdsFrame: Boolean): Plan {
+        if (rate == 1.0) {
+            val (draw, drawNext) = dsSkip.plan()
+            return Plan(draw = draw, drawNext = drawNext, timed = true)
+        }
+        dsSkip.reset()
+        return if (rate == 0.0) {
+            Plan(draw = !drewNdsFrame, drawNext = false, timed = false)
+        } else {
+            val draw = frame == frames - 1
+            val drawNext = frames == 1 || frame == frames - 2 || (rate < 2.0 && frame == frames - 1)
+            Plan(draw = draw, drawNext = drawNext, timed = false)
+        }
+    }
+
+    fun complete(plan: Plan, coreNanos: Long, actuallyDrawn: Boolean) {
+        if (plan.timed) {
+            dsSkip.frameDone(coreNanos, actuallyDrawn)
+        }
+    }
+
+    fun reset() = dsSkip.reset()
 }

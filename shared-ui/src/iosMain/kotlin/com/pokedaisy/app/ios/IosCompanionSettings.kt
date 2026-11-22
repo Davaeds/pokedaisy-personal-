@@ -25,6 +25,7 @@ import com.pokedaisy.app.game.GameViewController
 
 private val IOS_FF_MUSIC_MODES = FfMusicMode.entries
 private val IOS_DS_FF_MUSIC_MODES = listOf(FfMusicMode.SPED_UP, FfMusicMode.OFF)
+private val IOS_DS_GAME_SPEEDS = com.pokedaisy.app.companion.PlaybackPolicy.SPEED_STEPS.filter { it >= 0.5f }.sorted()
 
 /**
  * The companion's SETTINGS on the iPad: shared battle and appearance options, playback and sound, kept in the
@@ -323,7 +324,8 @@ internal class IosCompanionSettings(
     private fun applyPlayback() {
         val game = game ?: return
         val requested = com.pokedaisy.app.companion.PlaybackPolicy.requestedSpeed(ffActive, ffMaxSpeed, slowmoHeld, gameSpeed)
-        game.speed = if (requested.isInfinite()) 0.0 else requested.toDouble()
+        val clamped = if (nds && !requested.isInfinite() && requested > 0f && requested < 0.5f) 0.5f else requested
+        game.speed = if (clamped.isInfinite()) 0.0 else clamped.toDouble()
         game.volume = gameAudioGain(gameVolume, gameMuted)
         game.muted = gameMuted
         val music = ffMusicMode
@@ -332,10 +334,19 @@ internal class IosCompanionSettings(
     }
 
     override fun setFfToggled(on: Boolean) { ffToggle = on; stored.setFfToggled(on) }
-    override val gameSpeed: Float get() = if (romPath == null) 1f else d.floatForKey("game_speed:$romPath").takeIf { it in gameSpeeds } ?: 1f
+    override val gameSpeeds: List<Float> get() = if (nds) IOS_DS_GAME_SPEEDS else super.gameSpeeds
+    override val gameSpeed: Float get() {
+        if (romPath == null) return 1f
+        val raw = d.floatForKey("game_speed:$romPath")
+        if (raw in gameSpeeds) return raw
+        if (nds && raw > 0f && raw < 0.5f) return 0.5f
+        return 1f
+    }
     override fun setGameSpeed(v: Float) {
-        if (romPath == null || v !in gameSpeeds) return
-        d.setFloat(v, "game_speed:$romPath"); applyPlayback()
+        if (romPath == null) return
+        val target = if (nds && v > 0f && v < 0.5f) 0.5f else v
+        if (target !in gameSpeeds) return
+        d.setFloat(target, "game_speed:$romPath"); applyPlayback()
     }
 
     override val ffMusicModes get() = if (nds) IOS_DS_FF_MUSIC_MODES else IOS_FF_MUSIC_MODES

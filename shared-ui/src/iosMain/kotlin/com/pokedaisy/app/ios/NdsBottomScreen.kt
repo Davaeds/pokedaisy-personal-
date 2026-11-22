@@ -17,7 +17,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
-import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -78,10 +77,98 @@ internal fun mapStylusToDs(
     return dx to dy
 }
 
+/** Pointer snapshot passed into [NdsStylusTracker] from Compose pointer events or unit tests. */
+internal data class StylusPointer(
+    val id: Long,
+    val x: Float,
+    val y: Float,
+    val pressed: Boolean,
+    val previousPressed: Boolean,
+    val consumed: Boolean,
+)
+
+/**
+ * Pure stylus pointer tracker for the DS bottom screen:
+ * - Only acquires a pointer on a fresh, unconsumed pointer-down inside the rendered 4:3 picture
+ *   (`pressed && !previousPressed && !consumed`), so an already-held finger is never adopted after a modal closes
+ *   or when dragged in from the black margin.
+ * - Always lifts the stylus via [release] when disabled, cancelled, detached, or when the tracked finger lifts or
+ *   is consumed by a higher layer.
+ */
+internal class NdsStylusTracker {
+    var activePointerId: Long? = null
+        private set
+    var stylusDown: Boolean = false
+        private set
+
+    fun onEvent(
+        pointers: List<StylusPointer>,
+        viewW: Float,
+        viewH: Float,
+        stretch: Boolean,
+        centerVertically: Boolean,
+        enabled: Boolean,
+        onTouch: (down: Boolean, x: Int, y: Int) -> Unit,
+    ): Long? {
+        if (!enabled) {
+            release(onTouch)
+            return null
+        }
+        val activeId = activePointerId
+        if (activeId != null) {
+            val tracked = pointers.firstOrNull { it.id == activeId }
+            if (tracked != null && tracked.pressed && !tracked.consumed) {
+                val pt = mapStylusToDs(tracked.x, tracked.y, viewW, viewH, stretch, centerVertically)
+                if (pt != null) {
+                    stylusDown = true
+                    onTouch(true, pt.first, pt.second)
+                } else if (stylusDown) {
+                    stylusDown = false
+                    onTouch(false, 0, 0)
+                }
+                return activeId
+            }
+            release(onTouch)
+        }
+        for (p in pointers) {
+            if (p.pressed && !p.previousPressed && !p.consumed) {
+                val pt = mapStylusToDs(p.x, p.y, viewW, viewH, stretch, centerVertically) ?: continue
+                activePointerId = p.id
+                stylusDown = true
+                onTouch(true, pt.first, pt.second)
+                return p.id
+            }
+        }
+        return null
+    }
+
+    fun release(onTouch: (down: Boolean, x: Int, y: Int) -> Unit) {
+        activePointerId = null
+        if (stylusDown) {
+            stylusDown = false
+            onTouch(false, 0, 0)
+        }
+    }
+}
+
+/** Runs a stylus pointer loop with guaranteed stylus lift on coroutine cancellation or input-owner change. */
+internal suspend fun trackNdsStylus(
+    onTouch: (down: Boolean, x: Int, y: Int) -> Unit,
+    loop: suspend (NdsStylusTracker) -> Unit,
+) {
+    val tracker = NdsStylusTracker()
+    try {
+        loop(tracker)
+    } finally {
+        tracker.release(onTouch)
+    }
+}
+
 /**
  * Renders the Nintendo DS 256x192 bottom screen directly in Compose via Skia from [buffer] (double-buffered off the
  * emulator thread) and maps pointer down/drag/up/cancel into DS stylus coordinates via [onTouch].
- * Always lifts the stylus when [inputEnabled] becomes false, while [buffer.held] is true, or on detach.
+ * Always lifts the stylus when [inputEnabled] / [isInputEnabled] becomes false, while [buffer.held] is true,
+ * on pointer handler cancellation, or on detach.
  */
 @Composable
 internal fun NdsBottomScreen(
@@ -90,11 +177,13 @@ internal fun NdsBottomScreen(
     stretch: Boolean = false,
     centerVertically: Boolean = false,
     inputEnabled: Boolean = true,
+    isInputEnabled: () -> Boolean = { inputEnabled },
     onTouch: (down: Boolean, x: Int, y: Int) -> Unit = PkApiCore::ndsTouch,
 ) {
     val scratch = remember(buffer) { ByteArray(IosNdsBottomBuffer.BYTE_COUNT) }
     var bitmap by remember(buffer) { mutableStateOf<ImageBitmap?>(null) }
     val currentEnabled by rememberUpdatedState(inputEnabled)
+    val currentIsEnabled by rememberUpdatedState(isInputEnabled)
     val currentOnTouch by rememberUpdatedState(onTouch)
 
     LaunchedEffect(buffer) {
@@ -126,43 +215,34 @@ internal fun NdsBottomScreen(
     Canvas(
         modifier
             .background(Color.Black)
-            .pointerInput(buffer, stretch, centerVertically) {
-                awaitPointerEventScope {
-                    var activePointer: PointerId? = null
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        if (!currentEnabled || buffer.held) {
-                            if (activePointer != null) {
-                                activePointer = null
-                                currentOnTouch(false, 0, 0)
+            .pointerInput(buffer, stretch, centerVertically, inputEnabled) {
+                trackNdsStylus(currentOnTouch) { tracker ->
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val changes = event.changes
+                            val pointers = changes.map {
+                                StylusPointer(
+                                    id = it.id.value,
+                                    x = it.position.x,
+                                    y = it.position.y,
+                                    pressed = it.pressed,
+                                    previousPressed = it.previousPressed,
+                                    consumed = it.isConsumed,
+                                )
                             }
-                            continue
-                        }
-                        val changes = event.changes
-                        var tracked = activePointer?.let { id -> changes.firstOrNull { it.id == id } }
-                        if (tracked == null) {
-                            tracked = changes.firstOrNull { it.pressed && !it.isConsumed }
-                            activePointer = tracked?.id
-                        }
-                        if (tracked == null) continue
-                        if (tracked.pressed && !tracked.isConsumed) {
-                            val pt = mapStylusToDs(
-                                tracked.position.x,
-                                tracked.position.y,
-                                size.width.toFloat(),
-                                size.height.toFloat(),
+                            val consumedId = tracker.onEvent(
+                                pointers = pointers,
+                                viewW = size.width.toFloat(),
+                                viewH = size.height.toFloat(),
                                 stretch = stretch,
                                 centerVertically = centerVertically,
+                                enabled = currentEnabled && currentIsEnabled() && !buffer.held,
+                                onTouch = currentOnTouch,
                             )
-                            if (pt != null) {
-                                currentOnTouch(true, pt.first, pt.second)
-                                tracked.consume()
-                            } else {
-                                currentOnTouch(false, 0, 0)
+                            if (consumedId != null) {
+                                changes.firstOrNull { it.id.value == consumedId }?.consume()
                             }
-                        } else {
-                            activePointer = null
-                            currentOnTouch(false, 0, 0)
                         }
                     }
                 }

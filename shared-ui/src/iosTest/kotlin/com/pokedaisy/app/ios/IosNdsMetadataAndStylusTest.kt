@@ -2,15 +2,32 @@ package com.pokedaisy.app.ios
 
 import com.pokedaisy.app.GbaControls
 import com.pokedaisy.app.companion.FfMusicMode
+import com.pokedaisy.app.companion.KeyCapture
+import com.pokedaisy.app.companion.TouchButton
+import com.pokedaisy.app.companion.TouchControlsStyle
+import com.pokedaisy.app.companion.data.CoreKey
 import com.pokedaisy.app.companion.data.RomCategory
 import com.pokedaisy.app.companion.data.RomIdentityReader
+import com.pokedaisy.app.companion.ui.TouchGeometry
+import com.pokedaisy.app.companion.ui.TouchHitModel
+import com.pokedaisy.app.companion.ui.TouchHits
+import com.pokedaisy.app.companion.ui.TouchInput
+import com.pokedaisy.app.companion.ui.TouchPressTracker
+import com.pokedaisy.app.companion.ui.TouchPressed
+import com.pokedaisy.app.companion.ui.touchHits
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import okio.FileSystem
 import okio.Path.Companion.toPath
 import okio.SYSTEM
 import platform.Foundation.NSTemporaryDirectory
+import platform.Foundation.NSUserDefaults
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -141,5 +158,227 @@ class IosNdsMetadataAndStylusTest {
         assertTrue(FfMusicMode.SPED_UP in dsSettings.ffMusicModes)
         assertTrue(FfMusicMode.OFF in dsSettings.ffMusicModes)
         assertNull(IosTouchSkins.selected(gameBoy = false, ds = true))
+    }
+
+    @Test
+    fun stylusHandlerReleasesOnCoroutineCancellation() = runBlocking {
+        val events = mutableListOf<Triple<Boolean, Int, Int>>()
+        val pressed = CompletableDeferred<Unit>()
+        val job = launch {
+            trackNdsStylus({ down, x, y -> events += Triple(down, x, y) }) { tracker ->
+                tracker.onEvent(
+                    pointers = listOf(StylusPointer(1L, 256f, 192f, pressed = true, previousPressed = false, consumed = false)),
+                    viewW = 512f, viewH = 384f, stretch = false, centerVertically = false, enabled = true,
+                ) { down, x, y -> events += Triple(down, x, y) }
+                pressed.complete(Unit)
+                awaitCancellation()
+            }
+        }
+        pressed.await()
+        assertEquals(listOf(Triple(true, 128, 96)), events)
+        job.cancel()
+        job.join()
+        assertEquals(listOf(Triple(true, 128, 96), Triple(false, 0, 0)), events)
+    }
+
+    @Test
+    fun stylusRequiresFreshUnconsumedDownInsidePictureAndIgnoresHeldFingerAfterModalClose() {
+        val tracker = NdsStylusTracker()
+        val events = mutableListOf<Triple<Boolean, Int, Int>>()
+        val onTouch: (Boolean, Int, Int) -> Unit = { down, x, y -> events += Triple(down, x, y) }
+
+        // Fresh down inside 4:3 picture (pillarboxed in 800x384 -> x in [144, 656)).
+        assertEquals(
+            10L,
+            tracker.onEvent(
+                listOf(StylusPointer(10L, 400f, 192f, pressed = true, previousPressed = false, consumed = false)),
+                viewW = 800f, viewH = 384f, stretch = false, centerVertically = false, enabled = true, onTouch = onTouch,
+            ),
+        )
+        assertEquals(Triple(true, 128, 96), events.last())
+
+        // Modal opens while finger 10 is still held -> stylus lifts immediately.
+        assertNull(
+            tracker.onEvent(
+                listOf(StylusPointer(10L, 400f, 192f, pressed = true, previousPressed = true, consumed = false)),
+                viewW = 800f, viewH = 384f, stretch = false, centerVertically = false, enabled = false, onTouch = onTouch,
+            ),
+        )
+        assertEquals(Triple(false, 0, 0), events.last())
+        assertFalse(tracker.stylusDown)
+
+        // Modal closes while finger 10 is STILL held (previousPressed = true) -> must NOT reactivate stylus.
+        val countBeforeReenable = events.size
+        assertNull(
+            tracker.onEvent(
+                listOf(StylusPointer(10L, 420f, 192f, pressed = true, previousPressed = true, consumed = false)),
+                viewW = 800f, viewH = 384f, stretch = false, centerVertically = false, enabled = true, onTouch = onTouch,
+            ),
+        )
+        assertEquals(countBeforeReenable, events.size)
+        assertFalse(tracker.stylusDown)
+
+        // Fresh down in the black margin outside the picture, then dragged inside -> must NOT activate stylus.
+        assertNull(
+            tracker.onEvent(
+                listOf(StylusPointer(11L, 50f, 192f, pressed = true, previousPressed = false, consumed = false)),
+                viewW = 800f, viewH = 384f, stretch = false, centerVertically = false, enabled = true, onTouch = onTouch,
+            ),
+        )
+        assertNull(
+            tracker.onEvent(
+                listOf(StylusPointer(11L, 400f, 192f, pressed = true, previousPressed = true, consumed = false)),
+                viewW = 800f, viewH = 384f, stretch = false, centerVertically = false, enabled = true, onTouch = onTouch,
+            ),
+        )
+        assertEquals(countBeforeReenable, events.size)
+
+        // Finger lifts and performs a fresh unconsumed down inside the rendered picture -> activates stylus again.
+        assertEquals(
+            12L,
+            tracker.onEvent(
+                listOf(StylusPointer(12L, 400f, 192f, pressed = true, previousPressed = false, consumed = false)),
+                viewW = 800f, viewH = 384f, stretch = false, centerVertically = false, enabled = true, onTouch = onTouch,
+            ),
+        )
+        assertEquals(Triple(true, 128, 96), events.last())
+        assertTrue(tracker.stylusDown)
+    }
+
+    @Test
+    fun bindingCapturePopupDisablesStylusInput() {
+        val game = com.pokedaisy.app.game.GameViewController("/Documents/roms/Platinum.nds", null)
+        val touch = IosTouchControls({ game }, { null })
+        val screen = IosGameScreen(game, touch, gameBoy = false, nds = true)
+        assertTrue(screen.stylusEnabled)
+
+        game.keyCapture.start(KeyCapture.Request("DS X", chord = false, onDone = {}))
+        assertFalse(screen.stylusEnabled)
+
+        game.keyCapture.cancel()
+        assertTrue(screen.stylusEnabled)
+    }
+
+    @Test
+    fun simultaneousStylusAndTouchXYButtonsWorkInEitherOrder() {
+        val w = 1024f
+        val h = 768f
+        val placed = TouchGeometry.place(
+            TouchControlsStyle(), w = w, h = h, dp = 2f, portrait = false,
+            gameAspect = 4f / 3f, gameBoy = false, ds = true,
+        )
+        val xBtn = assertNotNull(placed.item(TouchButton.X))
+        val yBtn = assertNotNull(placed.item(TouchButton.Y))
+        val model = TouchHitModel(placed, fit = null, eightWay = true)
+        var latestKeys = 0
+        val pressTracker = TouchPressTracker(TouchPressed()).apply {
+            xyKeys = false
+            input = TouchInput(onKeys = { gba, _ -> latestKeys = gba })
+        }
+        val capturedButtonIds = mutableSetOf<Long>()
+        val stylus = NdsStylusTracker()
+        val stylusEvents = mutableListOf<Triple<Boolean, Int, Int>>()
+
+        fun dispatch(raw: List<StylusPointer>) {
+            // Mirrors TouchControls(passMisses = true) above NdsBottomScreen.
+            val xs = FloatArray(10)
+            val ys = FloatArray(10)
+            val sx = FloatArray(1)
+            val sy = FloatArray(1)
+            var n = 0
+            val afterOverlay = raw.map { p ->
+                var consumed = p.consumed
+                if (p.pressed && !p.previousPressed) {
+                    sx[0] = p.x; sy[0] = p.y
+                    val hit = touchHits(model, sx, sy, 1)
+                    if (hit.held != 0 || hit.dpad != 0 || hit.skin != 0L) {
+                        capturedButtonIds += p.id
+                        consumed = true
+                        xs[n] = p.x; ys[n] = p.y; n++
+                    }
+                } else if (p.id in capturedButtonIds) {
+                    consumed = true
+                    if (p.pressed) { xs[n] = p.x; ys[n] = p.y; n++ } else capturedButtonIds -= p.id
+                }
+                p.copy(consumed = consumed)
+            }
+            pressTracker.update(TouchPressTracker.SOURCE_DRAWN, if (n == 0) TouchHits.NONE else touchHits(model, xs, ys, n))
+            stylus.onEvent(
+                pointers = afterOverlay,
+                viewW = w, viewH = h, stretch = false, centerVertically = true, enabled = true,
+                onTouch = { down, x, y -> stylusEvents += Triple(down, x, y) },
+            )
+        }
+
+        // Order A: Hold X button with finger 1, then press stylus in the center with finger 2.
+        dispatch(listOf(StylusPointer(1L, xBtn.cx, xBtn.cy, pressed = true, previousPressed = false, consumed = false)))
+        assertEquals(CoreKey.X, latestKeys)
+        assertFalse(stylus.stylusDown)
+
+        dispatch(listOf(
+            StylusPointer(1L, xBtn.cx, xBtn.cy, pressed = true, previousPressed = true, consumed = false),
+            StylusPointer(2L, w / 2f, h / 2f, pressed = true, previousPressed = false, consumed = false),
+        ))
+        assertEquals(CoreKey.X, latestKeys)
+        assertTrue(stylus.stylusDown)
+        assertEquals(Triple(true, 128, 96), stylusEvents.last())
+
+        // Lift finger 1 (X) while keeping stylus finger 2 down, then press Y with finger 3 (Order B: stylus first).
+        dispatch(listOf(
+            StylusPointer(1L, xBtn.cx, xBtn.cy, pressed = false, previousPressed = true, consumed = false),
+            StylusPointer(2L, w / 2f, h / 2f, pressed = true, previousPressed = true, consumed = false),
+        ))
+        assertEquals(0, latestKeys)
+        assertTrue(stylus.stylusDown)
+
+        dispatch(listOf(
+            StylusPointer(2L, w / 2f, h / 2f, pressed = true, previousPressed = true, consumed = false),
+            StylusPointer(3L, yBtn.cx, yBtn.cy, pressed = true, previousPressed = false, consumed = false),
+        ))
+        assertEquals(CoreKey.Y, latestKeys)
+        assertTrue(stylus.stylusDown)
+
+        // Release both.
+        dispatch(listOf(
+            StylusPointer(2L, w / 2f, h / 2f, pressed = false, previousPressed = true, consumed = false),
+            StylusPointer(3L, yBtn.cx, yBtn.cy, pressed = false, previousPressed = true, consumed = false),
+        ))
+        assertEquals(0, latestKeys)
+        assertFalse(stylus.stylusDown)
+        assertEquals(Triple(false, 0, 0), stylusEvents.last())
+    }
+
+    @Test
+    fun dsQuarterSpeedPrefClampsToHalfSpeedAndExcludedFromChoices() {
+        val romPath = "/Documents/roms/TestQuarterSpeedClamp.nds"
+        val key = "game_speed:$romPath"
+        val defaults = NSUserDefaults.standardUserDefaults
+        try {
+            defaults.setFloat(0.25f, key)
+            val game = com.pokedaisy.app.game.GameViewController(romPath, null)
+            val dsSettings = IosCompanionSettings(
+                romPath = romPath, romCode = "CPUE", game = game,
+                onClose = {}, onRestart = {}, onDisableResume = { true },
+                onEditTouch = {}, readTouchStage = { null }, nds = true,
+            )
+            assertFalse(0.25f in dsSettings.gameSpeeds)
+            assertTrue(0.5f in dsSettings.gameSpeeds)
+            assertEquals(0.5f, dsSettings.gameSpeed)
+            assertEquals(0.5, game.speed)
+
+            dsSettings.setGameSpeed(0.25f)
+            assertEquals(0.5f, dsSettings.gameSpeed)
+            assertEquals(0.5, game.speed)
+
+            // GBA still offers 0.25x.
+            val gbaSettings = IosCompanionSettings(
+                romPath = "/Documents/roms/TestQuarterSpeedClamp.gba", romCode = "BPEE", game = null,
+                onClose = {}, onRestart = {}, onDisableResume = { true },
+                onEditTouch = {}, readTouchStage = { null }, nds = false,
+            )
+            assertTrue(0.25f in gbaSettings.gameSpeeds)
+        } finally {
+            defaults.removeObjectForKey(key)
+        }
     }
 }

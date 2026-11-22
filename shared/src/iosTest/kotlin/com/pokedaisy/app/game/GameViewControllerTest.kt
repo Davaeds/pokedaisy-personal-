@@ -627,6 +627,17 @@ class GameViewControllerTest {
 
             // Save state, stateMatchesSave, and load state work cleanly over withState.
             assertTrue(controller.withState { PkApiCore.saveState(statePath) })
+            // Quarter-speed slow-mo clamps cleanly to 0.5x on DS to match melonDS's 96 kHz SPU ceiling.
+            controller.speed = 0.25
+            assertEquals(0.5, controller.effectiveSpeed())
+            controller.speed = 0.5
+            assertEquals(0.5, controller.effectiveSpeed())
+            controller.speed = 0.0
+            assertEquals(0.0, controller.effectiveSpeed())
+            controller.speed = 2.0
+            assertEquals(2.0, controller.effectiveSpeed())
+            controller.speed = 1.0
+
             assertEquals(1, controller.runOnEmu { PkApiCore.stateMatchesSave(statePath) })
             assertTrue(controller.withState { PkApiCore.loadState(statePath) })
 
@@ -639,5 +650,40 @@ class GameViewControllerTest {
             unlink(savePath)
             unlink(statePath)
         }
+    }
+
+    @Test fun ndsDrawControllerKeepsAdaptiveSkipAcrossCatchUpBatchesAndClassifiesActualDrawn() {
+        val draw = NdsDrawController(com.pokedaisy.app.DsFrameSkip(budgetNanos = 14_000_000L))
+        // Simulate a slow device where 1x catch-up batches repeatedly have frames == 2 or 3.
+        var skippedInCatchUp = 0
+        for (tick in 0 until 20) {
+            val batch = if (tick % 2 == 0) 2 else 3
+            var drew = false
+            for (frame in 0 until batch) {
+                val plan = draw.plan(rate = 1.0, frame = frame, frames = batch, drewNdsFrame = drew)
+                assertTrue(plan.timed)
+                val cost = if (plan.draw) 19_000_000L else 10_000_000L
+                draw.complete(plan, cost, actuallyDrawn = plan.draw)
+                if (plan.draw) drew = true else skippedInCatchUp++
+            }
+        }
+        assertTrue(draw.dsSkip.skip >= 1, "expected 1x catch-up batches to keep adaptive DsFrameSkip active, got skip=${draw.dsSkip.skip}")
+        assertTrue(skippedInCatchUp > 0, "expected adaptive skip to skip frames inside 1x catch-up batches")
+
+        // Uncapped FF resets skip and promises drawNext=false; on the first 1x frame back, native
+        // PkApiCore.ndsFrameDrawn is false despite plan.draw==true. Classifying via actuallyDrawn=false
+        // must not feed the fast skipped frame into drawnAvg and suppress skipping.
+        val ffPlan = draw.plan(rate = 0.0, frame = 0, frames = 64, drewNdsFrame = false)
+        assertTrue(ffPlan.draw)
+        assertFalse(ffPlan.drawNext)
+        assertFalse(ffPlan.timed)
+        assertEquals(0, draw.dsSkip.skip)
+
+        val recovery = draw.plan(rate = 1.0, frame = 0, frames = 2, drewNdsFrame = false)
+        assertTrue(recovery.draw)
+        assertTrue(recovery.timed)
+        draw.complete(recovery, coreNanos = 8_000_000L, actuallyDrawn = false)
+        // Because the previous slow drawnAvg was preserved (not overwritten with 8ms), skip re-engages immediately.
+        assertTrue(draw.dsSkip.skip >= 1, "expected actuallyDrawn=false not to corrupt drawnAvg, got skip=${draw.dsSkip.skip}")
     }
 }
