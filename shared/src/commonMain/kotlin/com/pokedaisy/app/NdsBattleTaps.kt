@@ -97,37 +97,41 @@ class NdsBattleTaps(private val touch: (down: Boolean, x: Int, y: Int) -> Unit) 
         phase = 0
     }
 
-    private fun queue(list: List<Step>, party: Boolean = false) = synchronized(lock) {
-        // One pick at a time: a second tap while one plays is dropped, as the GBA's controller does.
-        if (steps.isNotEmpty()) return
-        // A pick is made from the menu the battle shows: none up, nothing to press (a switch also from the party screen).
-        if (state != BATTLE_INPUT_ACTION_SELECT && state != BATTLE_INPUT_MOVE_SELECT && !(party && state == BATTLE_INPUT_PARTY_OPEN)) return
-        steps.addAll(list)
-        frames = 0
-        phase = 0
+    private fun queue(list: List<Step>, party: Boolean = false) {
+        synchronized(lock) {
+            // One pick at a time: a second tap while one plays is dropped, as the GBA's controller does.
+            if (steps.isNotEmpty()) return
+            // A pick is made from the menu the battle shows: none up, nothing to press (a switch also from the party screen).
+            if (state != BATTLE_INPUT_ACTION_SELECT && state != BATTLE_INPUT_MOVE_SELECT && !(party && state == BATTLE_INPUT_PARTY_OPEN)) return
+            steps.addAll(list)
+            frames = 0
+            phase = 0
+        }
     }
 
     /** Emu thread, before each frame. */
-    fun tick() = synchronized(lock) {
-        val step = steps.firstOrNull() ?: return
-        when (step) {
-            is Step.Tap -> {
-                // Down for [frames], up for [gap]: the game reads a press, then its release.
-                if (frames < step.frames) touch(true, step.x, step.y)
-                else if (frames == step.frames) touch(false, 0, 0)
-                if (++frames >= step.frames + step.gap) next()
-            }
-            is Step.WaitFor -> {
-                if (phase == 0) {
-                    if (state == step.state) { phase = 1; frames = 0 }
-                    else if (++frames >= step.timeout) { steps.clear(); frames = 0; phase = 0 }
-                } else if (state != step.state) { phase = 0; frames = 0 }
-                else if (++frames >= step.settle) next()
-            }
-            is Step.Wait -> if (++frames >= step.frames) next()
-            is Step.IfStill -> {
-                next()
-                if (state == step.state) step.then.asReversed().forEach { steps.addFirst(it) }
+    fun tick() {
+        synchronized(lock) {
+            val step = steps.firstOrNull() ?: return
+            when (step) {
+                is Step.Tap -> {
+                    // Down for [frames], up for [gap]: the game reads a press, then its release.
+                    if (frames < step.frames) touch(true, step.x, step.y)
+                    else if (frames == step.frames) touch(false, 0, 0)
+                    if (++frames >= step.frames + step.gap) next()
+                }
+                is Step.WaitFor -> {
+                    if (phase == 0) {
+                        if (state == step.state) { phase = 1; frames = 0 }
+                        else if (++frames >= step.timeout) { steps.clear(); frames = 0; phase = 0 }
+                    } else if (state != step.state) { phase = 0; frames = 0 }
+                    else if (++frames >= step.settle) next()
+                }
+                is Step.Wait -> if (++frames >= step.frames) next()
+                is Step.IfStill -> {
+                    next()
+                    if (state == step.state) step.then.asReversed().forEach { steps.addFirst(it) }
+                }
             }
         }
     }

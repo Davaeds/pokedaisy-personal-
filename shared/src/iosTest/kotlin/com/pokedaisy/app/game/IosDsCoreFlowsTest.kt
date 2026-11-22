@@ -1,7 +1,17 @@
 package com.pokedaisy.app.game
 
+import com.pokedaisy.app.DsFieldStateTracker
+import com.pokedaisy.app.GbaControls
+import com.pokedaisy.app.Hotkeys
 import com.pokedaisy.app.NdsBattleTaps
+import com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT
 import com.pokedaisy.app.companion.data.CoreKey
+import com.pokedaisy.app.companion.data.GameField
+import com.pokedaisy.app.companion.data.KeyCodes
+import okio.FileSystem
+import okio.SYSTEM
+import platform.GameController.*
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -71,6 +81,170 @@ class IosDsCoreFlowsTest {
         gvc.dsBattleMenuCaptured = false
         assertFalse(gvc.dsBattleMenuCaptured)
         assertEquals(0, gvc.controllerButtons and CoreKey.A)
+        gvc.close()
+    }
+
+    @Test
+    fun dsBattleMenuAllowsHotkeyChordsWithABAndMasksUnclaimedNavigationFromCore() {
+        val pad = assertNotNull(GCController.controllerWithExtendedGamepad().extendedGamepad)
+        val input = GameInput(
+            pads = { listOf(pad) },
+            loadControls = {
+                GbaControls.KeyMaps(
+                    gba = mapOf(
+                        KeyCodes.BUTTON_A to CoreKey.A,
+                        KeyCodes.BUTTON_B to CoreKey.B,
+                        KeyCodes.BUTTON_SELECT to CoreKey.SELECT,
+                        KeyCodes.BUTTON_R2 to 0,
+                    ),
+                    ds = mapOf(
+                        KeyCodes.BUTTON_A to CoreKey.A,
+                        KeyCodes.BUTTON_B to CoreKey.B,
+                        KeyCodes.BUTTON_SELECT to CoreKey.SELECT,
+                        KeyCodes.BUTTON_R2 to 0,
+                    ),
+                )
+            },
+        )
+        val dir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "ds-battle-hotkeys-${Random.nextLong().toULong()}"
+        FileSystem.SYSTEM.createDirectories(dir)
+        try {
+            Hotkeys.setBindingNamed(dir, Hotkeys.Action.SAVE_STATE, listOf("BUTTON_SELECT", "BUTTON_A"))
+            Hotkeys.setBindingNamed(dir, Hotkeys.Action.FF_HOLD, listOf("BUTTON_R2"))
+            input.setHotkeys(Hotkeys.load(dir).forActions(listOf(Hotkeys.Action.SAVE_STATE, Hotkeys.Action.FF_HOLD)))
+
+            val hotkeysFired = mutableListOf<Hotkeys.Event>()
+            val battleBitsSeen = mutableListOf<Int>()
+            input.onHotkey = { hotkeysFired += it }
+            input.onDsBattleButtons = { battleBitsSeen += it }
+            input.dsBattleMenuCaptured = true
+
+            // Chord containing BUTTON_A (SELECT+A) fires SAVE_STATE without sending A to the DS battle strip or core.
+            pad.buttonOptions?.setValue(1f)
+            input.poll()
+            pad.buttonA.setValue(1f)
+            input.poll()
+            assertTrue(Hotkeys.Event(Hotkeys.Action.SAVE_STATE, true) in hotkeysFired)
+            assertTrue(battleBitsSeen.all { it and CoreKey.A == 0 }, "Chorded A must not trigger DS battle strip")
+            assertEquals(0, input.keys() and CoreKey.A, "Chorded A must not leak to core")
+
+            // Release SELECT+A cleanly.
+            pad.buttonA.setValue(0f)
+            pad.buttonOptions?.setValue(0f)
+            input.poll()
+            battleBitsSeen.clear()
+
+            // Unclaimed A and D-pad route to DS battle strip and stay masked from core.
+            pad.buttonA.setValue(1f)
+            pad.dpad.setValueForXAxis(1f, yAxis = 0f)
+            input.poll()
+            assertEquals(CoreKey.A or CoreKey.RIGHT, battleBitsSeen.last())
+            assertEquals(0, input.keys() and (CoreKey.A or CoreKey.RIGHT))
+
+            // Hold FF_HOLD while releasing dsBattleMenuCaptured: FF_HOLD stays active and held A stays quarantined.
+            pad.rightTrigger.setValue(1f)
+            input.poll()
+            assertTrue(Hotkeys.Event(Hotkeys.Action.FF_HOLD, true) in hotkeysFired)
+            hotkeysFired.clear()
+
+            input.dsBattleMenuCaptured = false
+            input.poll()
+            assertTrue(hotkeysFired.none { it.action == Hotkeys.Action.FF_HOLD && !it.pressed }, "Releasing battle strip must not cancel FF_HOLD")
+            assertEquals(0, input.keys() and CoreKey.A, "Held A must remain quarantined until released")
+
+            // After physically releasing and pressing A again, core receives A.
+            pad.buttonA.setValue(0f)
+            pad.dpad.setValueForXAxis(0f, yAxis = 0f)
+            input.poll()
+            pad.buttonA.setValue(1f)
+            input.poll()
+            assertEquals(CoreKey.A, input.keys() and CoreKey.A)
+        } finally {
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun dsTransitionHoldPreservesSmartFfSpeedAndMutesUncappedHoldImmediatelyOnEntry() {
+        val gvc = GameViewController("/Documents/roms/HeartGold.nds", null)
+        gvc.setNdsActiveForTest(true)
+        gvc.dsQuickLoads = true
+        gvc.ndsTouchSink = { _, _, _ -> }
+
+        // Establish active DS touch menu flow (2 frames of TOUCH).
+        repeat(DsFieldStateTracker.TOUCH_ON_FRAMES) {
+            gvc.stepDsFrameStateOnEmuThread(fade = 0, bits = GameField.SCREEN or GameField.TOUCH)
+        }
+        assertTrue(gvc.dsTouchWanted.value)
+
+        // Case 1: SMART FF on (pre-SMART requested 2.0x, SMART menu clamp 1.0x), FF music SPED_UP (not muted at 2x).
+        gvc.frameSpeed = { 1.0 }
+        gvc.requestedFrameSpeed = { 2.0 }
+        gvc.muteAudioAtSpeed = { false }
+        assertEquals(1.0, gvc.effectiveSpeed())
+
+        // Enter fast hold (top + bottom fade): keeps requested 2.0x speed and unmuted FF music!
+        gvc.stepDsFrameStateOnEmuThread(fade = 0x0404, bits = GameField.SCREEN or GameField.TOUCH)
+        assertTrue(gvc.dsHeld)
+        assertTrue(gvc.dsHeldFast)
+        assertEquals(2.0, gvc.effectiveSpeed())
+        assertFalse(gvc.audioSilent)
+
+        // When FF music policy is OFF (mutes > 1x), audioSilent reflects it.
+        gvc.muteAudioAtSpeed = { it > 1.0 }
+        assertTrue(gvc.audioSilent)
+
+        // Case 2: FF off (requested 1.0x) during fast hold -> immediately uncapped (0.0) and muted on entry edge.
+        gvc.requestedFrameSpeed = { 1.0 }
+        gvc.muteAudioAtSpeed = { false }
+        assertEquals(0.0, gvc.effectiveSpeed())
+        assertTrue(gvc.audioSilent)
+
+        // Case 3: FF off + touch-only fade (Black X menu: dsHeld true, dsHeldFast false) -> keeps 1.0x and sound.
+        gvc.dsQuickLoads = false
+        gvc.stepDsFrameStateOnEmuThread(fade = 0, bits = GameField.SCREEN or GameField.TOUCH)
+        assertFalse(gvc.dsHeld)
+        gvc.dsQuickLoads = true
+        gvc.stepDsFrameStateOnEmuThread(fade = 0x0400, bits = GameField.SCREEN or GameField.TOUCH)
+        assertTrue(gvc.dsHeld)
+        assertFalse(gvc.dsHeldFast)
+        assertEquals(1.0, gvc.effectiveSpeed())
+        assertFalse(gvc.audioSilent)
+        gvc.close()
+    }
+
+    @Test
+    fun dsTransitionHoldImmediatelyLiftsPenOnEmuThreadAndBlocksNdsBattleTaps() {
+        val gvc = GameViewController("/Documents/roms/HeartGold.nds", null)
+        val touchLog = mutableListOf<Triple<Boolean, Int, Int>>()
+        gvc.ndsTouchSink = { down, x, y -> touchLog += Triple(down, x, y) }
+        gvc.setNdsActiveForTest(true)
+        gvc.dsQuickLoads = true
+
+        // Establish active menu flow and queue a stylus tap via NdsBattleTaps so pen is actively down.
+        repeat(DsFieldStateTracker.TOUCH_ON_FRAMES) {
+            gvc.stepDsFrameStateOnEmuThread(fade = 0, bits = GameField.SCREEN or GameField.TOUCH)
+        }
+        gvc.ndsTaps.onState(BATTLE_INPUT_ACTION_SELECT)
+        gvc.ndsTaps.selectAction(0)
+        gvc.tickNdsTapsOnEmuThread()
+        assertEquals(Triple(true, 128, 90), touchLog.last())
+        assertTrue(gvc.ndsTaps.busy)
+
+        // Hold entry on the emu thread must immediately lift native pen, freeze bottom buffer, and cancel NdsBattleTaps.
+        touchLog.clear()
+        gvc.stepDsFrameStateOnEmuThread(fade = 0x0404, bits = GameField.SCREEN or GameField.TOUCH)
+        assertTrue(gvc.dsHeld)
+        assertTrue(gvc.ndsBottomBuffer.held)
+        assertFalse(gvc.ndsTaps.busy)
+        assertTrue(Triple(false, 0, 0) in touchLog, "Hold entry must immediately send pen-up on emu thread")
+
+        // Attempting to re-queue and tick NdsBattleTaps while held must NOT assert touch.
+        touchLog.clear()
+        gvc.ndsTaps.onState(BATTLE_INPUT_ACTION_SELECT)
+        gvc.ndsTaps.selectAction(1)
+        repeat(5) { gvc.tickNdsTapsOnEmuThread() }
+        assertTrue(touchLog.isEmpty(), "NdsBattleTaps must not reassert touch while transition hold is active")
         gvc.close()
     }
 }

@@ -100,7 +100,8 @@ class GameViewController(
     /** When true, the DS battle command/move panel also floats in (BATTLE BUTTONS off or double battle). */
     @Volatile var dsBattleMenuFloats: Boolean = false
     /** Stylus-driven DS battle controls (shared [NdsBattleTaps]), ticked on the emulator thread before each frame. */
-    val ndsTaps = NdsBattleTaps(PkApiCore::ndsTouch)
+    val ndsTaps = NdsBattleTaps { down, x, y -> ndsTouchSink(down, x, y) }
+    internal var ndsTouchSink: (down: Boolean, x: Int, y: Int) -> Unit = PkApiCore::ndsTouch
     /** Running DS header code (updates [NdsBattleTaps.layout] for Gen 4 vs Gen 5 panels). */
     var ndsGameCode: String = ""
         set(value) {
@@ -108,6 +109,28 @@ class GameViewController(
             ndsTaps.layout = NdsBattleTaps.layoutFor(value)
         }
     private var keepStartMenuApplied: Boolean? = null
+
+    /** Applies one DS frame's transition-hold + field observation on the emulator thread (internal seam for unit tests). */
+    internal fun stepDsFrameStateOnEmuThread(fade: Int, bits: Int) {
+        ndsFieldState = bits
+        if (dsField.stepHold(fade, bits, dsQuickLoads)) {
+            ndsBottomBuffer.held = dsField.dsHeld
+            if (dsField.dsHeld) {
+                // Lift pen immediately on the emu thread at hold entry (do not wait for main-thread Compose effect).
+                ndsTaps.cancel()
+                ndsTouchSink(false, 0, 0)
+            }
+        }
+        dsField.observeField(bits, dsBattleMenuFloats)
+    }
+
+    internal fun tickNdsTapsOnEmuThread() {
+        if (!dsField.dsHeld) ndsTaps.tick()
+    }
+
+    internal fun setNdsActiveForTest(on: Boolean) {
+        ndsActive = on
+    }
     var onGamePixel: ((Float) -> Unit)? = null
     private val effectsScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var effectsJob: Job? = null
@@ -365,6 +388,8 @@ class GameViewController(
     /** Shared battle automation runs once per emulated frame, on every input source (emulator thread). */
     @Volatile var frameKeys: (Int) -> Int = { it }
     @Volatile var frameSpeed: () -> Double = { speed }
+    /** Pre-SMART requested speed for DS transition holds (keeps SMART FF speed & audio instead of uncapped/muted). */
+    @Volatile var requestedFrameSpeed: () -> Double = { frameSpeed() }
     @Volatile var beforeFrame: (GameSession.FrameWork) -> Unit = {}
     /** May replace input or hold the core while the display loop continues polling (emulator thread). */
     @Volatile var frameGate: ((Int) -> Int?)? = null
@@ -801,7 +826,7 @@ class GameViewController(
             }
             if (shouldYield() || !active || uiPaused) break
             if (ndsActive) {
-                ndsTaps.tick()
+                tickNdsTapsOnEmuThread()
                 val keep = dsKeepStartMenu
                 if (keep != keepStartMenuApplied) {
                     PkApiCore.ndsKeepStartMenu(keep)
@@ -848,13 +873,7 @@ class GameViewController(
             PkApiCore.runFrame()
             val frameDrawn = ndsActive && PkApiCore.ndsFrameDrawn
             if (ndsActive) {
-                val fade = PkApiCore.ndsFade
-                val bits = PkApiCore.ndsFieldBits
-                ndsFieldState = bits
-                if (dsField.stepHold(fade, bits, dsQuickLoads)) {
-                    ndsBottomBuffer.held = dsField.dsHeld
-                }
-                dsField.observeField(bits, dsBattleMenuFloats)
+                stepDsFrameStateOnEmuThread(PkApiCore.ndsFade, PkApiCore.ndsFieldBits)
             }
             if (ndsPlan != null) {
                 dsDraw.complete(ndsPlan, (coreStart * 1e9).toLong(), ((CACurrentMediaTime() - coreStart) * 1e9).toLong(), frameDrawn)
@@ -865,14 +884,15 @@ class GameViewController(
                 wideTables = 0; expanded = false; wideApplied = 0; pictureWindow = null; notifyPictureChanged()
             }
             afterFrame()
+            val postRate = effectiveSpeed()
             audio.volume = if (muted) 0f else volume
             audio.steadyClip(steadyClip.takeUnless { rewindingApplied })
-            audio.liveMuted = shouldMuteAudio(rate) || quietPress()
+            audio.liveMuted = shouldMuteAudio(postRate) || quietPress()
             audio.push()
             performance?.frame(((CACurrentMediaTime() - workStarted) * 1e9).toLong())
             ran = true
             // A menu may open on the first uncapped frame. Do not spend the remaining fast batch inside it.
-            if (effectiveSpeed() != rate) break
+            if (postRate != rate) break
         }
         if (ran && (!ndsActive || drewNdsFrame) && (rewindingApplied || (!holdPicture() && (!ndsActive || !dsField.dsHeld)))) {
             stageFrameOnEmuThread()
@@ -894,10 +914,12 @@ class GameViewController(
 
     internal fun effectiveSpeed(): Double {
         if (rewinding) return 1.0
-        val raw = frameSpeed().takeIf { it.isFinite() && it in 0.0..64.0 } ?: 1.0
         if (ndsActive && dsField.dsHeld) {
-            return if (raw == 0.0 || raw > 1.0) raw else if (dsField.dsHeldFast) 0.0 else raw.coerceAtLeast(MIN_DS_SPEED)
+            // Match Android EmulatorEngine: use pre-SMART requested speed so SMART FF keeps its speed & music while held.
+            val req = requestedFrameSpeed().takeIf { it.isFinite() && it in 0.0..64.0 } ?: 1.0
+            return if (req == 0.0 || req > 1.0) req else if (dsField.dsHeldFast) 0.0 else req.coerceAtLeast(MIN_DS_SPEED)
         }
+        val raw = frameSpeed().takeIf { it.isFinite() && it in 0.0..64.0 } ?: 1.0
         return if (ndsActive && raw > 0.0 && raw < MIN_DS_SPEED) MIN_DS_SPEED else raw
     }
 

@@ -507,6 +507,10 @@ object PokeDaisyHost {
                 if (currentCoop.battleActive) 1.0
                 else if (p.flight?.scenicAirborne == true && speed != 0.0) maxOf(speed, 2.0) else speed
             }
+            g.requestedFrameSpeed = {
+                val req = p.requestedSpeedNow().let { if (it.isInfinite()) 0.0 else it.toDouble() }
+                if (currentCoop.battleActive) 1.0 else req
+            }
             val bKeys = battle!!::keys
             val currentBattleInput = battle!!
             var ndsBattlePollFrame = 0

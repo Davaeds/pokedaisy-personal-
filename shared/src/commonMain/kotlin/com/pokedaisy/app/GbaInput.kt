@@ -19,6 +19,8 @@ class GbaInput : Hotkeys.GameKeys, ScriptInput {
         private set
 
     @Volatile private var buttonBits = 0   // from key events: the bits of every key in heldKeys
+    /** Unclaimed hardware/keyboard button bits currently held (excludes keys consumed by [Hotkeys], axes, and touch). */
+    val hardwareMask: Int get() = buttonBits
     @Volatile private var turboBits = 0    // TURBO A / B held: pulsed by the engine ([turboMask])
     private val turboKeys = HashMap<Int, Int>()
     // Per key, not per bit: START and X are two keys for one bit, and

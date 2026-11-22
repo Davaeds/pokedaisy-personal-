@@ -327,6 +327,45 @@ class IosDsLayoutsAndBattleTest {
     }
 
     @Test
+    fun rotatingToPortraitClearsDsBattleStripCaptureModeTabAndTouchDiversion() {
+        val game = GameViewController("/Documents/roms/HeartGold.nds", null)
+        val touch = IosTouchControls({ game }, { null })
+        val screen = IosGameScreen(game, touch, gameBoy = false, nds = true, romCode = "IPKE")
+        val picked = mutableListOf<Int>()
+
+        // Landscape DS stage with active battle strip capturing D-pad/A/B, raised tab, and touch cover.
+        screen.state.setPortrait(screen.state.portrait.copy(enabled = false))
+        assertTrue(screen.dsStageOn)
+        screen.dsBattleMenu.mode = 1
+        screen.dsBattleMenu.pickAction = { picked += it }
+        screen.state.tabRaised = true
+        screen.syncDsBattleCapture(true)
+        assertTrue(game.dsBattleMenuCaptured)
+        // While landscape strip is active, touch A is diverted to the battle strip.
+        assertTrue(touch.dsBattleKeys(PkApiCore.KEY_A))
+        assertEquals(listOf(0), picked)
+        touch.dsBattleKeys(0)
+        picked.clear()
+
+        // Rotate to portrait: underlay disposes / portrait branch clears capture, mode, and tab elevation.
+        screen.state.setPortrait(screen.state.portrait.copy(enabled = true))
+        screen.clearDsBattleOverlayState()
+        assertFalse(screen.dsStageOn)
+        assertEquals(0, screen.dsBattleMenu.mode)
+        assertFalse(game.dsBattleMenuCaptured)
+        assertFalse(screen.state.tabRaised)
+
+        // Calling syncDsBattleCapture(true) in portrait must NOT re-capture.
+        screen.syncDsBattleCapture(true)
+        assertFalse(game.dsBattleMenuCaptured)
+
+        // On-screen touch A is no longer diverted and does not fire stale battle actions.
+        assertFalse(touch.dsBattleKeys(PkApiCore.KEY_A))
+        assertTrue(picked.isEmpty())
+        screen.close()
+    }
+
+    @Test
     fun gameRuntimeSupportsDsSettledOnFieldNuzlockeAndShinyAlert() {
         val telemetry = TelemetryStore()
         val battle = GameBattleInput(telemetry, romCode = null, romRev = 0)

@@ -15,9 +15,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -302,7 +304,7 @@ internal class IosGameScreen(
     private var dsBattleTouchPrevious = 0
 
     fun syncDsBattleCapture(active: Boolean) {
-        val shouldCapture = !closed && nds && active && !modalInputCaptured &&
+        val shouldCapture = !closed && dsStageOn && active && !modalInputCaptured &&
             game?.keyCapture?.active != true && game?.uiPaused != true
         if (shouldCapture == dsBattleCaptured) return
         dsBattleCaptured = shouldCapture
@@ -317,6 +319,14 @@ internal class IosGameScreen(
             dsBattleTouchPrevious = 0
         }
         game?.dsBattleMenuCaptured = shouldCapture
+    }
+
+    /** Clears hidden DS battle strip ownership, mode, tab elevation, and touch cover (e.g. on portrait rotation or dispose). */
+    fun clearDsBattleOverlayState() {
+        dsBattleMenu.mode = 0
+        syncDsBattleCapture(false)
+        state.tabRaised = dsCornerTaken
+        touch.coverInWindow(null)
     }
 
     internal fun handleDsBattleButtons(buttons: Int) {
@@ -494,6 +504,11 @@ internal class IosGameScreen(
         val blank = latched[0]!![4]
         val dark = latched[0]!![5]
 
+        val latestGameContent by rememberUpdatedState(gameContent)
+        // Hoist the top-screen UIKitViewController host into movableContentOf so rotating between portrait and
+        // landscape preserves the MTKView host without tearing it down.
+        val stableGameContent = remember { movableContentOf { latestGameContent() } }
+
         // Periodic top-frame snapshot capture for DsShotBackdrop (matching Android PokeDaisyActivity.kt:3612-3621).
         if (nds && game != null) {
             LaunchedEffect(game) {
@@ -543,6 +558,7 @@ internal class IosGameScreen(
                     game.dsKeepStartMenu = landscapeStage && dsChosenLayout.floats
                     game.dsQuickLoads = landscapeStage
                 }
+                if (!landscapeStage) clearDsBattleOverlayState()
                 if (!landscapeStage || !eff.floats) dsWindowManual = false
             }
 
@@ -572,7 +588,7 @@ internal class IosGameScreen(
                             fieldShot = dsShots.field.value,
                             latestShot = dsShots.latest.value,
                             topStrip = statusBar?.let { bar -> { Box(chrome) { bar() } } },
-                            topScreen = gameContent,
+                            topScreen = stableGameContent,
                             bottomScreen = { mod, inlineInputAllowed ->
                                 NdsBottomScreen(
                                     buffer = game.ndsBottomBuffer,
@@ -600,7 +616,7 @@ internal class IosGameScreen(
                                 gameOverlays.placement(w, h, gameBoy, stretched) else null
                             GamePicture(aspect, upright, Modifier.fillMaxSize(), fill = !nds && (expanded || stretched),
                                 viewport = { pw, ph -> pictureViewport(pw, ph, upright) }, topStripHeight = barHeight,
-                                topStrip = statusBar?.let { bar -> { Box(chrome) { bar() } } }, content = gameContent)
+                                topStrip = statusBar?.let { bar -> { Box(chrome) { bar() } } }, content = stableGameContent)
                             if (border != null) gameOverlays.Artwork(w, h, gameBoy, stretched, Modifier.fillMaxSize())
                         }
                     }
@@ -625,10 +641,17 @@ internal class IosGameScreen(
                             onCloseManual = { dsWindowManual = false; PkApiCore.ndsTouch(false, 0, 0) },
                             onDismiss = ::dismissDsTouch,
                             onWindowOpenChanged = { dsWindowOpen = it },
+                            onDisposeUnderlay = {
+                                dsWindowOpen = false
+                                clearDsBattleOverlayState()
+                            },
                             battleOverlay = { Box(chrome, propagateMinConstraints = true) { dsBattleOverlay() } },
                         )
                     } else {
-                        SideEffect { dsWindowOpen = false }
+                        SideEffect {
+                            dsWindowOpen = false
+                            clearDsBattleOverlayState()
+                        }
                     }
                 },
                 controls = { if (visible) touch.Controls(gameBoy, upright, ds = nds, passMisses = nds) },
@@ -994,8 +1017,12 @@ private fun DsStageUnderlay(
     onCloseManual: () -> Unit,
     onDismiss: () -> Unit,
     onWindowOpenChanged: (Boolean) -> Unit,
+    onDisposeUnderlay: () -> Unit,
     battleOverlay: @Composable () -> Unit,
 ) {
+    DisposableEffect(Unit) {
+        onDispose { onDisposeUnderlay() }
+    }
     // Capture frozen bottom-screen bitmap when a transition hold begins, so DsTouchWindow crossfades cleanly out.
     var frozen by remember(game) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(holding) {
