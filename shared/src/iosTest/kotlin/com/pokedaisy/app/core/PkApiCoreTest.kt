@@ -19,7 +19,9 @@ import platform.posix.fopen
 import platform.posix.fread
 import platform.posix.fwrite
 import platform.posix.getenv
+import platform.posix.setenv
 import platform.posix.unlink
+import platform.posix.unsetenv
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -559,8 +561,7 @@ class PkApiCoreTest {
         assertFalse(PkApiCore.ndsCodeWrite(0x02000000, byteArrayOf(1)))
     }
 
-    @Test
-    fun ndsCoreBootsMmapRomAndVerifiesCowMirroringZeroFillAndSoftwareSeam() {
+    private fun verifyRetailCartProbe(expectMmap: Boolean) {
         val romPath = "$dir/diagnostic-ios.nds"
         val romBytes = retailCartProbeNds(size = 0x12080)
         writeBytes(romPath, romBytes)
@@ -571,7 +572,12 @@ class PkApiCoreTest {
             assertEquals(PK_API_PLATFORM_NDS, PkApiCore.platform())
             assertEquals(EmulatorCore.PLATFORM_NDS, PkApiCore.platform())
             assertTrue(PkApiCore.ndsActive)
-            assertTrue(PkApiCore.ndsRomIsMmap, "regular DS ROM file must use MAP_PRIVATE mmap backing")
+            assertEquals(
+                expectMmap,
+                PkApiCore.ndsRomIsMmap,
+                if (expectMmap) "regular DS ROM file must use MAP_PRIVATE mmap backing"
+                else "PK_NDS_DISABLE_MMAP=1 must force exact-sized heap ROM backing",
+            )
             assertEquals(0, PkApiCore.ndsCore)
             assertEquals(PkApiCore.NDS_WIDTH, PkApiCore.videoWidth)
             assertEquals(PkApiCore.NDS_HEIGHT, PkApiCore.videoHeight)
@@ -581,7 +587,7 @@ class PkApiCoreTest {
             assertEquals(1, PkApiCore.ndsRomRevision)
             assertEquals(0x12080L, PkApiCore.romSize())
 
-            // Verify SetCart re-encrypted the secure area in memory (MAP_PRIVATE COW) without touching disk.
+            // Verify SetCart re-encrypted the secure area in memory (COW on mmap / private copy on heap) without touching disk.
             val memSecure = assertNotNull(PkApiCore.readBytes(0x08004000, 8))
             assertNotEquals(0xE7FFDEFF.toInt(), getU32(memSecure, 0))
             assertContentEquals(romBytes.copyOfRange(0x4000, 0x4800), readFileBytes(romPath, romBytes.size).copyOfRange(0x4000, 0x4800))
@@ -667,7 +673,7 @@ class PkApiCoreTest {
             }
             assertEquals(0u, raOobRead)
 
-            // Teardown cleanly unmaps the ROM and leaves the file on disk untouched.
+            // Teardown cleanly releases the ROM buffer and leaves the file on disk untouched.
             PkApiCore.stop()
             assertFalse(PkApiCore.ndsActive)
             assertFalse(PkApiCore.ndsRomIsMmap)
@@ -678,6 +684,22 @@ class PkApiCoreTest {
         } finally {
             PkApiCore.stop()
             unlink(romPath)
+        }
+    }
+
+    @Test
+    fun ndsCoreBootsMmapRomAndVerifiesCowMirroringZeroFillAndSoftwareSeam() {
+        unsetenv("PK_NDS_DISABLE_MMAP")
+        verifyRetailCartProbe(expectMmap = true)
+    }
+
+    @Test
+    fun ndsCoreHeapFallbackVerifiesCowMirroringZeroFillAndBoundaries() {
+        setenv("PK_NDS_DISABLE_MMAP", "1", 1)
+        try {
+            verifyRetailCartProbe(expectMmap = false)
+        } finally {
+            unsetenv("PK_NDS_DISABLE_MMAP")
         }
     }
 

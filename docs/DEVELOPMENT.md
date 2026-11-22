@@ -3589,19 +3589,25 @@ patches are left alone, so existing checkouts with only the base patch upgrade c
 - `melonds-pokedaisy-mmap.patch`: custom-deleter / `MAP_PRIVATE` `mmap`-backed ROM buffers in `NDSCart` and overflow-safe
   ROM bounds validation across `NDSCart`, `NDS`, and `DSi` direct boot.
 
-Keep the two patches separate — do not fold mmap/bounds hunks into `melonds-pokedaisy.patch`. To update
-`melonds-pokedaisy-mmap.patch`: reset `third_party/melonds` to `HEAD`, apply `melonds-pokedaisy.patch`, stage it
-(`git -C third_party/melonds add -A`), apply and edit the mmap/bounds changes, run
-`git -C third_party/melonds diff > third_party/patches/melonds-pokedaisy-mmap.patch`, then
-`git -C third_party/melonds reset`. To update `melonds-pokedaisy.patch`: apply only the base patch on a clean
-`third_party/melonds`, edit, run `git -C third_party/melonds diff > third_party/patches/melonds-pokedaisy.patch`, then
-re-apply `melonds-pokedaisy-mmap.patch`. `.gitmodules` sets `ignore = dirty` on the submodule, so the applied patches
-don't show in `git status`; `scripts/check_melonds_patch.py` (in `make check`) fails when the tree holds anything other
-than the ordered patch set (an unexported edit or a stray file). Moving the submodule means re-making both patches.
-melonDS and its bundled pieces (FatFs, Teakra, xxHash, tiny-AES-c, blip_buf, Dolphin's code) are in NOTICE and the
-LICENSES page.
+Keep the two patches separate — do not fold mmap/bounds hunks into `melonds-pokedaisy.patch`. To regenerate either patch
+without touching a dirty `third_party/melonds` working tree, use a disposable detached worktree at the pinned submodule
+commit (`TMP=$(mktemp -d) && git -C third_party/melonds worktree add --detach "$TMP" HEAD`):
+- To update `melonds-pokedaisy-mmap.patch`: apply `melonds-pokedaisy.patch` in `"$TMP"`, stage it
+  (`git -C "$TMP" add -A`), apply `melonds-pokedaisy-mmap.patch` and make your mmap/bounds edits (or copy edited files
+  into `"$TMP"`), export `git -C "$TMP" diff > third_party/patches/melonds-pokedaisy-mmap.patch`, then clean up with
+  `git -C third_party/melonds worktree remove --force "$TMP"`.
+- To update `melonds-pokedaisy.patch`: apply only `melonds-pokedaisy.patch` in `"$TMP"`, edit, export
+  `git -C "$TMP" diff > third_party/patches/melonds-pokedaisy.patch`, verify `melonds-pokedaisy-mmap.patch` still applies
+  cleanly on top, then remove `"$TMP"`.
 
-**The app side.** `app/src/main/cpp/nds/`: `pk_nds.cpp` (the core behind the same JNI shape as mGBA's: frames, audio,
+`.gitmodules` sets `ignore = dirty` on the submodule, so the applied patches don't show in `git status`;
+`scripts/check_melonds_patch.py` (in `make check`) fails when the tree holds anything other than the ordered patch set
+(an unexported edit or a stray file). Moving the submodule means re-making both patches. melonDS and its bundled pieces
+(FatFs, Teakra, xxHash, tiny-AES-c, blip_buf, Dolphin's code) are in NOTICE and the LICENSES page.
+
+**The app side.** Portable DS core files live in `shared/src/commonMain/cpp/nds/` (wired via
+`shared/src/commonMain/cpp/pk_nds.cmake` for both Android and iOS; Android-only OpenGL ES and alternate-core wrappers
+stay in `app/src/main/cpp/nds/`): `pk_nds.cpp` (the core behind the same session/JNI shape as mGBA's: frames, audio,
 saves, states, input, the stylus), `pk_nds_platform.cpp` (melonDS's Platform: files, threads, the save callback),
 `pk_nds_field.cpp` (the field read: field / text / menu / battle / bike / surf bits, the BGM id, WILD ENCOUNTERS' hold,
 the battle controller's command), `pk_nds_call.cpp` + `stub/pk_nds_hook.c` (running the game's own functions from its

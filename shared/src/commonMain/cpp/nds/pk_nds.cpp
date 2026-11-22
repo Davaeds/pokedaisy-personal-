@@ -45,6 +45,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <memory>
@@ -238,19 +239,22 @@ bool pk_ndsm_init(const char* romPath, const char* savePath, int sampleRate)
     u32 romLen = 0;
     bool romIsMmap = false;
 #ifndef _WIN32
-    int fd = open(romPath, O_RDONLY);
-    if (fd >= 0) {
-        struct stat st {};
-        if (fstat(fd, &st) == 0 && st.st_size >= 0x200 && st.st_size <= (512L << 20)) {
-            size_t mapSize = (size_t) st.st_size;
-            void* mapped = mmap(nullptr, mapSize, PROT_READ | PROT_WRITE, MAP_PRIVATE, fd, 0);
-            if (mapped != MAP_FAILED) {
-                rom = NDSCart::ROMBuffer(static_cast<u8*>(mapped), NDSCart::ROMDeleter{unmapRom, mapSize, nullptr});
-                romLen = (u32) mapSize;
-                romIsMmap = true;
+    const char* disableMmap = std::getenv("PK_NDS_DISABLE_MMAP");
+    if (!disableMmap || strcmp(disableMmap, "1") != 0) {
+        int fd = open(romPath, O_RDONLY);
+        if (fd >= 0) {
+            struct stat st {};
+            if (fstat(fd, &st) == 0 && st.st_size >= 0x200 && st.st_size <= (512L << 20)) {
+                size_t mapSize = (size_t) st.st_size;
+                void* mapped = mmap(nullptr, mapSize, PROT_READ | PROT_WRITE, MAP_PRIVATE, fd, 0);
+                if (mapped != MAP_FAILED) {
+                    rom = NDSCart::ROMBuffer(static_cast<u8*>(mapped), NDSCart::ROMDeleter{unmapRom, mapSize, nullptr});
+                    romLen = (u32) mapSize;
+                    romIsMmap = true;
+                }
             }
+            close(fd);
         }
-        close(fd);
     }
 #endif
     if (!romLen) {
