@@ -912,9 +912,9 @@ class GameViewController(
             }
             afterFrame()
             val postRate = effectiveSpeed()
-            val mutedFrame = shouldMuteFrameAudio(rate, postRate)
             audio.volume = if (muted) 0f else volume
             audio.steadyClip(steadyClip.takeUnless { rewindingApplied })
+            val mutedFrame = shouldMuteFrameAudio(rate, postRate)
             audio.liveMuted = mutedFrame
             audio.push(discard = mutedFrame)
             performance?.frame(((CACurrentMediaTime() - workStarted) * 1e9).toLong())

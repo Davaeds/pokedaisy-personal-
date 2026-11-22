@@ -9,6 +9,7 @@ class PolledGameKeys(val capture: KeyCapture = KeyCapture()) {
     val input = GbaInput()
     private var previous = emptySet<Int>()
     private val suppressed = mutableSetOf<Int>()
+    private val withdrawnForChord = mutableSetOf<Int>()
     private var epoch = 0
     private var hotkeys: Hotkeys? = null
     var onHotkey: (Hotkeys.Event) -> Unit = {}
@@ -28,6 +29,7 @@ class PolledGameKeys(val capture: KeyCapture = KeyCapture()) {
         epoch++
         previous = held.toSet()
         suppressed += held
+        withdrawnForChord.clear()
         input.releaseAll()
         for (event in hotkeys?.releaseAll().orEmpty()) onHotkey(event)
     }
@@ -37,7 +39,11 @@ class PolledGameKeys(val capture: KeyCapture = KeyCapture()) {
         val before = previous
         previous = held.toSet()
         suppressed.retainAll(held)
-        if (blocked || capture.active) suppressed += held
+        withdrawnForChord.retainAll(held)
+        if (blocked || capture.active) {
+            suppressed += held
+            withdrawnForChord.clear()
+        }
         val started = epoch
         // Releases first: a disconnected pad releases its keys; an alias held on another device stays pressed.
         for (key in before) {
@@ -56,33 +62,52 @@ class PolledGameKeys(val capture: KeyCapture = KeyCapture()) {
             }
             if (epoch != started) return
         }
-        if (added.isEmpty()) return
         val hk = hotkeys
-        if (hk == null) {
-            for (key in added) input.onKey(key, true)
-            return
-        }
-        // Resolve all newly-pressed keys through Hotkeys first so simultaneous chord keys (e.g. A before SELECT
-        // in SELECT+A) never enter GbaInput before the completing key activates the chord.
-        val activeBefore = hk.activeChordSnapshot()
-        val pending = ArrayList<Int>()
-        for (key in added) {
-            val taken = hk.gameKey(key, true, input) { if (epoch == started) onHotkey(it) }
-            if (epoch != started) return
-            if (!taken) pending += key
-        }
-        // Withdraw only previously-forwarded keys belonging to a chord that actually fired/activated in this poll.
-        val activatedKeys = hk.newlyActivatedKeys(activeBefore)
-        for (key in activatedKeys) input.onKey(key, false)
-        var forwarded = false
-        for (key in pending) {
-            if (key !in activatedKeys && !hk.isInActiveChord(key)) {
-                if (input.onKey(key, true)) forwarded = true
+        if (added.isNotEmpty()) {
+            if (hk == null) {
+                for (key in added) input.onKey(key, true)
+            } else {
+                // Resolve all newly-pressed keys through Hotkeys first so simultaneous chord keys (e.g. A before SELECT
+                // in SELECT+A) never enter GbaInput before the completing key activates the chord.
+                val activeBefore = hk.activeChordSnapshot()
+                val pending = ArrayList<Int>()
+                for (key in added) {
+                    val taken = hk.gameKey(key, true, input) { if (epoch == started) onHotkey(it) }
+                    if (epoch != started) return
+                    if (!taken) pending += key
+                }
+                // Withdraw only previously-forwarded keys belonging to a chord that actually fired/activated in this poll.
+                val activatedKeys = hk.newlyActivatedKeys(activeBefore)
+                for (key in activatedKeys) {
+                    if (input.isKeyHeld(key)) {
+                        input.onKey(key, false)
+                        withdrawnForChord += key
+                    }
+                }
+                var forwarded = false
+                for (key in pending) {
+                    if (key !in activatedKeys && !hk.isInActiveChord(key)) {
+                        if (input.onKey(key, true)) forwarded = true
+                    }
+                }
+                if (forwarded) {
+                    for (key in hk.letThrough()) {
+                        if (key !in activatedKeys && !hk.isInActiveChord(key)) input.onKey(key, true)
+                    }
+                }
             }
         }
-        if (forwarded) {
-            for (key in hk.letThrough()) {
-                if (key !in activatedKeys && !hk.isInActiveChord(key)) input.onKey(key, true)
+        // Restore previously-forwarded keys that were temporarily withdrawn for an active chord once the chord ends.
+        if (withdrawnForChord.isNotEmpty() && !blocked && !capture.active) {
+            val iter = withdrawnForChord.iterator()
+            while (iter.hasNext()) {
+                val key = iter.next()
+                if (key !in held || key in suppressed) {
+                    iter.remove()
+                } else if (hk == null || !hk.isInActiveChord(key)) {
+                    iter.remove()
+                    input.onKey(key, true)
+                }
             }
         }
     }

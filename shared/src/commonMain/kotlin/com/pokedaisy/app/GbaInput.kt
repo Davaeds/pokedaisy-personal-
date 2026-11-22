@@ -82,6 +82,9 @@ class GbaInput : Hotkeys.GameKeys, ScriptInput {
     /** The player holds a game button (a key, the stick / D-pad or the touch controls). */
     override val holdsButtons: Boolean get() = heldKeys.isNotEmpty() || turboKeys.isNotEmpty() || hatBits != 0 || touchBits != 0
 
+    /** True if [keyCode] is currently forwarded as a held regular or turbo game key. */
+    internal fun isKeyHeld(keyCode: Int): Boolean = keyCode in heldKeys || keyCode in turboKeys
+
     /** A press that was held back from the game (SELECT / START of a hotkey chord, [Hotkeys.gameKey]) and let go:
      * pressed for [TAP_FRAMES] game frames from now ([tapMask]). */
     @Volatile private var tapBits = 0

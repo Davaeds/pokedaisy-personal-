@@ -253,4 +253,39 @@ class PolledGameHotkeysTest {
         assertEquals(listOf(true, false), events.map { it.pressed })
     }
 
+    @Test fun staggeredHeldGameButtonRestoresAfterChordCompletingKeyReleases() = withDirectory { dir ->
+        Hotkeys.setBindingNamed(dir, Hotkeys.Action.SAVE_STATE, listOf("BUTTON_SELECT", "BUTTON_A"))
+        val k = keys(dir, Hotkeys.Action.SAVE_STATE)
+        val events = mutableListOf<Hotkeys.Event>()
+        k.onHotkey = { events += it }
+
+        // A was already held in-game before SELECT completed the chord; withdrawing A is temporary for the chord.
+        k.poll(setOf(KeyCodes.BUTTON_A), false)
+        assertEquals(CoreKey.A, k.input.mask)
+        k.poll(setOf(KeyCodes.BUTTON_A, select), false)
+        assertEquals(listOf(Hotkeys.Event(Hotkeys.Action.SAVE_STATE, true)), events)
+        assertEquals(0, k.input.mask)
+
+        // Releasing SELECT while A stays down ends the chord and restores held A to GbaInput.
+        k.poll(setOf(KeyCodes.BUTTON_A), false)
+        assertEquals(listOf(true, false), events.map { it.pressed })
+        assertEquals(CoreKey.A, k.input.mask)
+        assertEquals(0, k.input.tapMask())
+
+        // Releasing A clears it cleanly.
+        k.poll(emptySet(), false)
+        assertEquals(0, k.input.mask)
+        assertEquals(0, k.input.tapMask())
+
+        // By contrast, a simultaneous A+SELECT press (A never forwarded before chord) does NOT restore A on SELECT release.
+        events.clear()
+        k.poll(linkedSetOf(KeyCodes.BUTTON_A, select), false)
+        assertEquals(listOf(Hotkeys.Event(Hotkeys.Action.SAVE_STATE, true)), events)
+        assertEquals(0, k.input.mask)
+        k.poll(setOf(KeyCodes.BUTTON_A), false)
+        assertEquals(0, k.input.mask)
+        k.poll(emptySet(), false)
+        assertEquals(0, k.input.mask)
+    }
+
 }
