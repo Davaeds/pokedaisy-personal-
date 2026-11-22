@@ -1,0 +1,20 @@
+---
+// The cloud pages' <head> bits (/cloud/, /admin/cloud/): light or dark before anything draws, the same pick as the rest
+// of the site (pd-scheme, the header's switch), and DashScheme's toggle button.
+---
+<script is:inline>
+  (function () {
+    var root = document.documentElement;
+    var system = matchMedia('(prefers-color-scheme: dark)');
+    var picked = null;
+    try { picked = localStorage.getItem('pd-scheme'); } catch (e) {}
+    function apply() { root.dataset.scheme = (picked ? picked === 'dark' : system.matches) ? 'dark' : 'light'; }
+    apply();
+    system.addEventListener('change', function () { if (!picked) apply(); });
+    window.pdToggleScheme = function () {
+      picked = root.dataset.scheme === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('pd-scheme', picked); } catch (e) {}
+      apply();
+    };
+  })();
+</script>

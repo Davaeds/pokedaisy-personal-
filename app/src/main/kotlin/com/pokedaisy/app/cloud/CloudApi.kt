@@ -44,9 +44,12 @@ data class SaveSummary(
     }
 }
 
-/** How a version came to be: a device's own save, a RESTORE of an older one, a file uploaded on the website, a lost conflict. */
+/**
+ * How a version came to be: a device's own save, a RESTORE of an older one, a file uploaded on the website, a save edited
+ * in the website's editor (written the game's way: the next save of the one it was made from), a lost conflict.
+ */
 enum class VersionKind(val id: String) {
-    SAVE("save"), RESTORED("restored"), UPLOADED("uploaded"), CONFLICT("conflict");
+    SAVE("save"), RESTORED("restored"), UPLOADED("uploaded"), EDITED("edited"), CONFLICT("conflict");
 
     companion object {
         fun of(id: String?) = entries.firstOrNull { it.id == id } ?: SAVE
@@ -198,6 +201,9 @@ data class CloudAccount(
     val usedBytes: Long = 0,
     val saveCount: Int = 0,
     val gameCount: Int = 0,
+    /** When a plan with an end (the Free tier) runs out, in millis, or null; [expired]: it has, so nothing new goes up. */
+    val until: Long? = null,
+    val expired: Boolean = false,
 ) {
     fun hasRoom(bytes: Long) = usedBytes + bytes <= maxBytes
     /** Room for another game (its first save). Older saves make room by themselves: the oldest go past [maxSaves]. */

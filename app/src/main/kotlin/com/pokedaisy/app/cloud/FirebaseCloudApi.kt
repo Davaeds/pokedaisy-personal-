@@ -177,6 +177,8 @@ class FirebaseCloudApi(
             usedBytes = s.optLong("usedBytes", 0),
             saveCount = s.optInt("saveCount", 0),
             gameCount = s.optInt("gameCount", 0),
+            until = if (s.isNull("until")) null else s.optLong("until").takeIf { it > 0 },
+            expired = s.optBoolean("expired", false),
         )
     }
 
@@ -347,6 +349,8 @@ class FirebaseCloudApi(
                 !s.optBoolean("invited") -> CloudException(CloudException.Reason.NOT_INVITED)
                 !s.optBoolean("enabled") -> CloudException(CloudException.Reason.PAUSED)
                 s.optBoolean("revoked") -> CloudException(CloudException.Reason.REVOKED)
+                // A plan with an end ran out: everything stored stays readable, nothing new goes up.
+                s.optBoolean("expired") -> CloudException(CloudException.Reason.PLAN_ENDED)
                 // Storage refuses a file the account has no room for (a save is at most 2 MB); Firestore a new game past
                 // the plan's total saves.
                 spaceLeft(s) < CloudLimits.MAX_SAVE_NDS || s.optInt("gameCount", 0) >= (s.optJSONObject("limits")?.optInt("maxSaves", Int.MAX_VALUE) ?: Int.MAX_VALUE) ->

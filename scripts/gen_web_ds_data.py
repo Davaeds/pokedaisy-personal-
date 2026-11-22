@@ -30,9 +30,9 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "website/src/lib/saves/ds-data.json")
-CHARMAP = os.path.join(ROOT, "app/src/main/kotlin/com/pokedaisy/app/companion/data/Gen4Charmap.kt")
-DATA = os.path.join(ROOT, "app/src/main/kotlin/com/pokedaisy/app/companion/data")
-GEN4_ITEMS = os.path.join(ROOT, "app/src/main/kotlin/com/pokedaisy/app/companion/data/Gen4TablesHeartGold.kt")
+CHARMAP = os.path.join(ROOT, "shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen4Charmap.kt")
+DATA = os.path.join(ROOT, "shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data")
+GEN4_ITEMS = os.path.join(ROOT, "shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Gen4TablesHeartGold.kt")
 
 spec = importlib.util.spec_from_file_location("gen5", os.path.join(ROOT, "scripts/gen_gen5_tables.py"))
 gen5 = importlib.util.module_from_spec(spec)

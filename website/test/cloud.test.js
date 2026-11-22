@@ -154,15 +154,20 @@ test('the rules and the app use the same limits', () => {
 test("an account's limits: its plan's, or the admin's override within its range", async () => {
   const { cleanOverrides, effectiveLimits, planOf } = await import('../functions/gate.js');
   assert.deepEqual(effectiveLimits(null, null), L.DEFAULT_LIMITS);
-  assert.deepEqual(effectiveLimits('plus', null), L.PLANS.plus);
+  assert.deepEqual(effectiveLimits('free', null), L.PLANS.free);
   assert.equal(planOf('nope'), L.DEFAULT_PLAN);
+  // A retired plan's accounts are on its successor.
+  for (const [gone, now] of Object.entries(L.RETIRED_PLANS)) {
+    assert.ok(!(gone in L.PLANS) && now in L.PLANS);
+    assert.equal(planOf(gone), now);
+  }
   assert.deepEqual(cleanOverrides({ maxRoms: '7', maxBytes: '', maxSaves: null, other: 3 }), { maxRoms: 7 });
   assert.equal(effectiveLimits('basic', { maxRoms: 7 }).maxRoms, 7);
   assert.equal(effectiveLimits('basic', { maxRoms: 7 }).maxBytes, L.PLANS.basic.maxBytes);
   assert.deepEqual(Object.keys(L.LIMIT_RANGES).sort(), Object.keys(L.DEFAULT_LIMITS).sort());
   for (const [id, plan] of Object.entries(L.PLANS)) {
     assert.deepEqual(Object.keys(plan).sort(), Object.keys(L.LIMIT_RANGES).sort(), id);
-    assert.ok(L.PLAN_NAMES[id] && L.PLAN_PRICES[id] > 0, id);
+    assert.ok(L.PLAN_NAMES[id] && L.PLAN_PRICES[id] >= 0, id);
   }
   for (const [key, [min, max]] of Object.entries(L.LIMIT_RANGES)) {
     for (const plan of Object.values(L.PLANS)) assert.ok(plan[key] >= min && plan[key] <= max, `${key} in its range`);
@@ -170,6 +175,20 @@ test("an account's limits: its plan's, or the admin's override within its range"
     assert.throws(() => cleanOverrides({ [key]: min - 1 }), RangeError);
     assert.throws(() => cleanOverrides({ [key]: min + 0.5 }), RangeError);
   }
+});
+
+test('the Free tier runs out from the later of the first sign-in and the day it was picked; a paid one never', async () => {
+  const { planEnd } = await import('../functions/gate.js');
+  const DAY = 86_400_000;
+  assert.ok(L.PLANS.free.days > 0, 'Free has an end');
+  assert.equal(L.PLANS.basic.days, 0, 'Basic has none');
+  assert.equal(planEnd(0, 1000, 2000), null);
+  assert.equal(planEnd(30, 5 * DAY, 2 * DAY), 35 * DAY, 'from the first sign-in, after the pick');
+  assert.equal(planEnd(30, 2 * DAY, 9 * DAY), 39 * DAY, 'from the pick, after the first sign-in');
+  // The rules check the end wherever something new goes up.
+  const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
+  assert.equal((rules.match(/inTime\(uid\)/g) ?? []).length, 5, 'games create / update, versions, ROM slots, and its definition');
+  assert.match(readFileSync(new URL('../storage.rules', import.meta.url), 'utf8'), /request\.time < g\.until/);
 });
 
 test('past the plan\'s total saves, the oldest older versions go: never a current save or a pinned one', async () => {

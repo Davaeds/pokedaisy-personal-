@@ -27,7 +27,7 @@ after(async () => env?.cleanup());
 
 const long = Timestamp.fromMillis(Date.now() - 3_600_000);
 const LIMITS = { maxBytes: 536870912, maxSaves: 300, maxRoms: 5, maxDevices: 5 };
-async function seed({ enabled = true, active = true, revoked = false, head = true, limits = {}, usedBytes = 0, gameCount = 1 } = {}) {
+async function seed({ enabled = true, active = true, revoked = false, head = true, limits = {}, usedBytes = 0, gameCount = 1, until = null } = {}) {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
@@ -35,6 +35,7 @@ async function seed({ enabled = true, active = true, revoked = false, head = tru
     // the gate, as functions/gate.js writes it
     await setDoc(doc(db, `cloudMembers/${ME}`), {
       active, on: active && enabled, revoked: revoked ? [DID] : [], limits: { ...LIMITS, ...limits }, usedBytes, gameCount,
+      until: until == null ? null : Timestamp.fromMillis(until),
     });
     await setDoc(doc(db, `cloudAccess/alice@example.com`), { status: 'active' });
     await setDoc(doc(db, `users/${ME}`), { keepVersions: 10, updatedAt: long });
@@ -51,13 +52,13 @@ async function seed({ enabled = true, active = true, revoked = false, head = tru
 const me = (claims = { did: DID }) => env.authenticatedContext(ME, claims);
 
 /** One upload: the version and the head that names it, in one commit. */
-function upload(db, { rev, parentRev, vid = `v${rev}xxxxxxx`, sha1 = SHA2, size = 131072, platform = 'gba', did = DID }) {
+function upload(db, { rev, parentRev, vid = `v${rev}xxxxxxx`, sha1 = SHA2, size = 131072, platform = 'gba', did = DID, kind = 'save' }) {
   const b = writeBatch(db);
   b.set(doc(db, `users/${ME}/games/${G}/versions/${vid}`), {
-    kind: 'save', sha1, size, platform, deviceId: did, deviceName: 'Thor', createdAt: serverTimestamp(), pinned: false,
+    kind, sha1, size, platform, deviceId: did, deviceName: 'Thor', createdAt: serverTimestamp(), pinned: false,
   });
   const head = {
-    rev, parentRev, versionId: vid, kind: 'save', sha1, size, platform, title: 'Game', deviceId: did, deviceName: 'Thor',
+    rev, parentRev, versionId: vid, kind, sha1, size, platform, title: 'Game', deviceId: did, deviceName: 'Thor',
     updatedAt: serverTimestamp(),
   };
   if (rev === 1) b.set(doc(db, `users/${ME}/games/${G}`), head);
@@ -218,6 +219,29 @@ test('storage: the account\'s space, a removed device and a paused cloud', async
   await seed({ limits: { maxRoms: 2 } });
   await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `users/${ME}/roms/3`), { sha1: SHA }));
   await assertFails(uploadBytes(ref(me().storage(), `users/${ME}/roms/${SHA}.gz`), save, { contentType: 'application/gzip', customMetadata: { slot: '3' } }));
+});
+
+test('a save edited on the web is a head like any other; an unknown kind is refused', async () => {
+  const db = me().firestore();
+  await assertFails(upload(db, { rev: 2, parentRev: 1, kind: 'hacked' }));
+  await assertSucceeds(upload(db, { rev: 2, parentRev: 1, kind: 'edited' }));
+});
+
+test('a plan that ran out (the Free tier): nothing new goes up, everything stays readable', async () => {
+  const save = new Uint8Array(1024);
+  const meta = { contentType: 'application/octet-stream' };
+  await seed({ until: Date.now() - 60_000 });
+  const db = me().firestore();
+  await assertSucceeds(getDoc(doc(db, `users/${ME}/games/${G}`)));
+  await assertFails(upload(db, { rev: 2, parentRev: 1 }));
+  await assertFails(uploadBytes(ref(me().storage(), `users/${ME}/saves/${G}/v0000020x`), save, meta));
+  await assertFails(setDoc(doc(db, `users/${ME}/roms/0`), {
+    sha1: SHA, size: 1024, gzSize: 512, platform: 'gba', title: 'Game', deviceId: DID, deviceName: 'Thor', updatedAt: serverTimestamp(),
+  }));
+  // Before its end, and with no end at all, it works.
+  await seed({ until: Date.now() + 86_400_000 });
+  await assertSucceeds(upload(me().firestore(), { rev: 2, parentRev: 1 }));
+  await assertSucceeds(uploadBytes(ref(me().storage(), `users/${ME}/saves/${G}/v0000021x`), save, meta));
 });
 
 test('sprite sheets: sent once for checking, read only by an account that has access, games name theirs', async () => {

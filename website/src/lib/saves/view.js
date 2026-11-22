@@ -1,6 +1,6 @@
 // The /cloud/ pages' views of a save read by gen3.js: the trainer card, the party, the PC, the bag, the Pokédex and one
-// Pokémon's details. Plain DOM, no art from the games: a Pokémon is drawn as a tile in its types' colours with its Dex
-// number. Every string from a save goes in as text (never HTML).
+// Pokémon's details. Plain DOM: a Pokémon is its party icon from the player's own ROM (the app's CloudArt) on a plain
+// square tile, or its Dex number in its first type's colour without one. Every string from a save goes in as text.
 // A Pokémon carries its own names (moveList, itemName, placeName), filled in by the reader of its save (gen3.js, nds.js).
 import { typeName, natureName, natureEffect } from './gen3.js';
 
@@ -39,11 +39,12 @@ const STAT_ORDER = [0, 1, 2, 4, 5, 3];
  * tile in its types' colours with its Dex number. Cell n is species n (Gen 3's internal ids, the DS games' National Dex
  * numbers, as each save keeps them); the egg's is [egg].
  */
-let sheet = null;
-export function setSprites(s) { sheet = s; }
+let shown = null;
+export function setSprites(s) { shown = s; }
+const current = () => shown;
 
 /** The sheet's cell for [species] (or the egg) as a sprite element, or null without one. */
-function sprite(species, egg = false) {
+function sprite(species, egg = false, sheet = current()) {
   if (!sheet) return null;
   const i = egg ? sheet.egg : species;
   if (!(i > 0 && i < sheet.count)) return null;
@@ -56,19 +57,21 @@ function sprite(species, egg = false) {
   });
 }
 
-/** A Pokémon's tile: its sprite over its types' colours (or its Dex number without a sheet), a star when shiny. */
-export function avatar(mon, size = 'md') {
+/**
+ * A Pokémon's tile: its sprite on a plain square (or its Dex number in its type's colour without a sheet), a star when
+ * shiny. [sheet]: another game's sprites than the page's (the GAMES list draws every game's team).
+ */
+export function avatar(mon, size = 'md', sheet = current()) {
   if (!mon) return el('span', { class: `avatar ${size} empty` });
   if (mon.badEgg) return el('span', { class: `avatar ${size} bad`, text: '?' });
   if (mon.isEgg) {
-    const s = sprite(0, true);
+    const s = sprite(0, true, sheet);
     return s ? el('span', { class: `avatar ${size} egg has-sprite`, title: 'Egg' }, s) : el('span', { class: `avatar ${size} egg`, text: 'Egg' });
   }
-  const [a, b] = mon.types;
-  const s = sprite(mon.species);
+  const s = sprite(mon.species, false, sheet);
   return el('span', {
     class: `avatar ${size}${s ? ' has-sprite' : ''}`,
-    style: `--a:${typeColor(a)};--b:${typeColor(b)}`,
+    style: `--t:${typeColor(mon.types[0])}`,
     title: mon.name,
   }, s ?? el('b', { text: mon.dex ? `#${pad(mon.dex, 3)}` : '' }), mon.shiny ? el('i', { class: 'shiny', text: '★', title: 'Shiny' }) : null);
 }
@@ -126,7 +129,7 @@ const fact = (label, value) => el('div', { class: 'fact' }, el('span', { class: 
 export function partyCard(mon, onOpen) {
   const nick = nickname(mon);
   const max = mon.stats[0];
-  return el('button', { class: 'card mon-card', onclick: () => onOpen(mon) },
+  return el('button', { class: 'card mon-card', style: mon.isEgg || mon.badEgg ? null : `--t:${typeColor(mon.types[0])}`, onclick: () => onOpen(mon) },
     el('div', { class: 'mon-head' },
       avatar(mon, 'lg'),
       el('div', { class: 'grow' },
@@ -167,7 +170,7 @@ export function boxGrid(box, onOpen) {
 /** One row of a search over the party and every box. */
 export function monRow(mon, where, onOpen) {
   return el('button', { class: 'item mon-row', onclick: () => onOpen(mon) },
-    avatar(mon, 'sm'),
+    avatar(mon, 'md'),
     el('div', { class: 'grow' },
       el('div', { class: 'title' }, el('span', { text: nickname(mon) ?? mon.name }), genderMark(mon.gender)),
       el('div', { class: 'meta', text: [nickname(mon) ? mon.name : null, mon.isEgg ? null : `Lv. ${mon.level}`, where].filter(Boolean).join(' · ') }),

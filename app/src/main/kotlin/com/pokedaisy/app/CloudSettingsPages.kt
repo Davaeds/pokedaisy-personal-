@@ -401,6 +401,11 @@ internal class CloudSettingsPages(
             },
             SettingRow(tk("ADD A DEVICE"), null, opensPage = true, subtitle = "Type the code another device shows") { code = ""; waiting = null; page = Page.ADD_DEVICE },
             groupTitle(tk("ACCOUNT")),
+            SettingRow(tk("PLAN"), when (account.plan) { "free" -> tk("FREE PLAN"); "basic" -> tk("BASIC PLAN"); else -> account.plan.uppercase() },
+                subtitle = account.until?.let { end ->
+                    if (account.expired) "Ended: your saves stay in the cloud to download"
+                    else "Ends in ${((end - System.currentTimeMillis()) / 86_400_000L + 1).coerceAtLeast(1)} days"
+                } ?: "Your cloud space, saves, ROM slots and devices") { loadAccount() },
             SettingRow(tk("SIGN OUT"), null, subtitle = "Your saves on this device stay") { confirm = Confirm.SignOut },
             SettingRow(tk("DELETE CLOUD DATA"), null, subtitle = "Every save and ROM in the cloud, and the account") { deleteWord = ""; confirm = Confirm.Delete },
         )
@@ -476,7 +481,7 @@ internal class CloudSettingsPages(
             } else {
                 val rows = list.map { v ->
                     SettingRow(ago(v.createdAt), if (v.id == h.versionId) tk("NEWEST") else null,
-                        badge = when { v.kind == VersionKind.CONFLICT -> tk("CONFLICT"); v.pinned -> tk("PINNED"); v.kind == VersionKind.RESTORED -> tk("RESTORED"); v.kind == VersionKind.UPLOADED -> tk("UPLOADED"); else -> null },
+                        badge = when { v.kind == VersionKind.CONFLICT -> tk("CONFLICT"); v.pinned -> tk("PINNED"); v.kind == VersionKind.RESTORED -> tk("RESTORED"); v.kind == VersionKind.UPLOADED -> tk("UPLOADED"); v.kind == VersionKind.EDITED -> tk("EDITED"); else -> null },
                         subtitle = listOfNotNull(tr("From {0}", v.deviceName), playTime(v.summary?.playMinutes), v.summary?.badges?.let { tr("{0} badges", it) }).joinToString(" · ")) {
                         picker = Picker.Version(v)
                     }
@@ -739,6 +744,7 @@ internal class CloudSettingsPages(
             CloudException.Reason.REVOKED -> tr("This device was removed from your cloud. Its saves are untouched.")
             CloudException.Reason.LIMIT -> tr("The cloud said no to that (a limit). Try again in a moment.")
             CloudException.Reason.FULL -> tr("Your cloud space is full. Delete older saves or a cloud ROM to make room.")
+            CloudException.Reason.PLAN_ENDED -> tr("Your free time in the cloud ended. Your saves stay there to download; new ones wait here.")
             CloudException.Reason.REFUSED -> tr("The cloud said no to that.")
         }
 

@@ -19,30 +19,37 @@ export const MAX_KEEP = 50;
 export const MAX_ROM_SLOTS = 20;
 
 /**
- * What an account may hold, by plan (cloudAccess/{email}.plan; the admin page sets it, a payment will later):
+ * The tiers: what an account may hold, by plan (cloudAccess/{email}.plan; the admin page sets it, a payment will later):
  *   maxBytes    cloud space: saves, their older versions and ROMs, as stored (ROMs gzipped)
  *   maxSaves    saves stored in all: every game's current save and its older versions together. A new game needs room
  *               for one more; past it, the oldest older versions go first (never a game's current save or a pinned one)
  *   maxRoms     ROM slots
  *   maxDevices  devices signed in at once
+ *   days        how long the plan lasts from the account's first sign-in on it (0 = no end). Past it nothing new goes
+ *               up (the rules refuse it); everything stored stays readable and downloadable, and moving to another
+ *               plan lets the account sync again.
  * The admin's per-account override (cloudAccess/{email}.limits) goes on top; the result is copied into the account's
- * gate (cloudMembers/{uid}.limits), where the rules read it. LIMIT_RANGES: what an override may be.
+ * gate (cloudMembers/{uid}.limits, with the end as cloudMembers/{uid}.until), where the rules read it. LIMIT_RANGES:
+ * what an override may be.
  */
 export const PLANS = {
-  basic: { maxBytes: 1073741824, maxSaves: 300, maxRoms: 5, maxDevices: 5 },
-  plus: { maxBytes: 4294967296, maxSaves: 1500, maxRoms: 15, maxDevices: 10 },
+  free: { maxBytes: 134217728, maxSaves: 60, maxRoms: 1, maxDevices: 2, days: 30 },
+  basic: { maxBytes: 1073741824, maxSaves: 300, maxRoms: 5, maxDevices: 5, days: 0 },
 };
-export const PLAN_NAMES = { basic: 'Basic', plus: 'Plus' };
+export const PLAN_NAMES = { free: 'Free', basic: 'Basic' };
 /** Monthly price in US dollars (for the admin page's margin figures; nothing is charged yet). */
-export const PLAN_PRICES = { basic: 5, plus: 10 };
-/** The plan an account gets until one is picked for it (everyone invited while it's tested). */
+export const PLAN_PRICES = { free: 0, basic: 5 };
+/** The plan an account gets until one is picked for it (everyone invited before the tiers is on it). */
 export const DEFAULT_PLAN = 'basic';
+/** Plans that are gone, and the one their accounts are on now. */
+export const RETIRED_PLANS = { plus: 'basic' };
 export const DEFAULT_LIMITS = PLANS[DEFAULT_PLAN];
 export const LIMIT_RANGES = {
   maxBytes: [16777216, 107374182400],
   maxSaves: [1, 100000],
   maxRoms: [0, MAX_ROM_SLOTS],
   maxDevices: [1, 50],
+  days: [0, 3650],
 };
 
 /** Someone taken off the list: cut off at once, everything deleted this many days later unless added back. */

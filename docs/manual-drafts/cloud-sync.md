@@ -101,6 +101,9 @@ with your other games. A game you delete there afterwards stays deleted: `CLOUD 
 `DEVICES` lists every device signed in to your cloud. Rename this one there, or remove one you don't use: it's signed out
 at once, and its saves on that device stay.
 
+`PLAN` shows which plan your account is on. The free plan has less room and lasts a while: when it ends, your saves stay
+in the cloud for you to download, and new ones wait on your devices until you move to another plan.
+
 `SIGN OUT` stops syncing on this device. `DELETE CLOUD DATA` deletes every save and ROM in the cloud, then the account.
 The saves on your devices always stay.
 
@@ -108,5 +111,10 @@ You can also see your saves on the web at pokedaisy.com/cloud: download one, res
 from another emulator. For FireRed, LeafGreen, Ruby, Sapphire, Emerald and the DS games (Diamond, Pearl, Platinum, HeartGold, SoulSilver,
 Black, White, Black 2 and White 2) it also shows what's in the save: your trainer
 card, your party (tap one for its stats, moves and where you met it), every PC box, your bag and your Pokédex. `Showing`
-switches to an older save, and `Open a save file` reads one from your computer without sending it anywhere. Each
+switches to an older save, and `Open a save file` reads one from your computer without sending it anywhere.
+
+`Edit` changes a FireRed, LeafGreen, Ruby, Sapphire or Emerald save right there: your money and coins, how many of an item
+you carry, and a Pokémon's IVs, EVs and nickname. Only what the game itself could hold is allowed, and eggs and key items
+stay as they are. `Save to cloud` makes your changes the newest save, which your devices get the next time they sync; the
+save it replaces stays in its history, so you can always go back. `Download file` gives you the changed save instead. Each
 Pokémon shows with its own picture once the app has synced that game: the pictures come from your own copy of the game.

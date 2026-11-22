@@ -3235,7 +3235,6 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 onConfirm = {
                     cloudAsk.value = null
                     view.unbindCoreBlocking()
-                    coopStop()
                     stopEngineWithResume()
                     startGame()
                 },

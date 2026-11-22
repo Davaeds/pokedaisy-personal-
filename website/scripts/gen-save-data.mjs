@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const DATA = join(ROOT, 'app/src/main/kotlin/com/pokedaisy/app/companion/data');
+const DATA = join(ROOT, 'shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data');
 const SAVE = join(DATA, 'save');
 export const OUT = join(ROOT, 'website/src/lib/saves/gen3-data.json');
 

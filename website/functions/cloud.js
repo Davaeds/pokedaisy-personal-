@@ -140,9 +140,12 @@ export const cloudStatus = onCall(call(), async (request) => {
     keepVersions: invited ? (await db().doc(`users/${auth.uid}`).get()).get('keepVersions') ?? L.KEEP_DEFAULT : null,
     ...(invited ? await (async () => {
       const g = await db().doc(`cloudMembers/${auth.uid}`).get();
+      const until = g.get('until')?.toMillis?.() ?? null;
       return {
-        plan: planOf(g.get('plan')), limits: await limitsOf(auth.uid),
+        plan: planOf(g.get('plan')), planNames: L.PLAN_NAMES, limits: await limitsOf(auth.uid),
         usedBytes: countOf(g, 'usedBytes'), saveCount: countOf(g, 'saveCount'), gameCount: countOf(g, 'gameCount'),
+        // a plan with an end: when it runs out, and whether it has (then nothing new goes up)
+        until, expired: until != null && until <= nowMs(),
       };
     })() : {}),
   };
@@ -479,9 +482,12 @@ export const adminAddEmail = adminCall(async function add({ email, note, plan })
   const key = emailKey(email);
   if (!key) throw new HttpsError('invalid-argument', 'email');
   const was = await db().doc(`cloudAccess/${key}`).get();
+  const p = planOf(plan ?? was.get('plan'));
   await db().doc(`cloudAccess/${key}`).set({
     status: 'active', note: typeof note === 'string' ? note.slice(0, 200) : (was.get('note') ?? ''),
-    plan: planOf(plan ?? was.get('plan')),
+    plan: p,
+    // a plan with an end runs from when it was picked (or the first sign-in, if later)
+    ...(!was.exists || planOf(was.get('plan')) !== p ? { planSince: FieldValue.serverTimestamp() } : {}),
     addedAt: was.exists && was.get('addedAt') ? was.get('addedAt') : FieldValue.serverTimestamp(),
     removedAt: FieldValue.delete(), deleteAt: FieldValue.delete(),
   }, { merge: true });
@@ -503,7 +509,7 @@ export const adminSetLimits = adminCall(async function setLimits({ email, plan, 
   const was = await ref.get();
   if (!was.exists) throw new HttpsError('not-found', 'not on the list');
   const p = planOf(plan ?? was.get('plan'));
-  await ref.update({ limits: overrides, plan: p });
+  await ref.update({ limits: overrides, plan: p, ...(planOf(was.get('plan')) !== p ? { planSince: FieldValue.serverTimestamp() } : {}) });
   const user = await getAuth().getUserByEmail(key).catch(() => null);
   if (user) await gate(user.uid, key);
   return { plan: p, limits: effectiveLimits(p, overrides) };
@@ -564,6 +570,9 @@ export const adminOverview = adminCall(async function overview() {
       row.bytes = countOf(m, 'usedBytes');
       row.saves = countOf(m, 'saveCount');
       row.on = m.get('on') === true;
+      row.startedAt = m.get('startedAt')?.toMillis?.() ?? null;
+      row.until = m.get('until')?.toMillis?.() ?? null;
+      row.appVersions = [...new Set(row.devices.filter((d) => !d.revoked && d.appVersion && d.appVersion !== 'web').map((d) => d.appVersion))];
     }
     people.push(row);
   }

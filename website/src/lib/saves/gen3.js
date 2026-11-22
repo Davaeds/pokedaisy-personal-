@@ -109,7 +109,8 @@ export function parseSave(bytes, only = null) {
       else if (id <= 4) sb1.set(src, (id - 1) * DATA_SIZE);
       else storage.set(src, (id - 5) * DATA_SIZE);
     }
-    found.push({ ok: true, format: f, slot: pick, counter: s.counter, sb2, sb1, storage });
+    // rotation: where sector 0 sits in its slot (the next save goes one further: gen3-edit.js).
+    found.push({ ok: true, format: f, slot: pick, counter: s.counter, rotation: s.base[0] / SECTOR - pick * SECTORS, sb2, sb1, storage, other: slots[1 - pick].status });
   }
   if (!found.length) return { ok: false, why: sawEmpty ? 'empty' : 'unreadable' };
   // A family's checksums also hold for another whose blocks are a few bytes longer when those bytes are blank (FireRed's
@@ -486,4 +487,4 @@ export function usesRetailNames(title, retailTitles) {
   return retailTitles.has(t);
 }
 
-export { EGG };
+export { EGG, checksum as sectorChecksum, chunkSize, SECTOR, SECTORS, DATA_SIZE, SIGNATURE, STORAGE_SIZE };

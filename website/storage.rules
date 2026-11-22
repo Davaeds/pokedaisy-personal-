@@ -20,9 +20,11 @@ service firebase.storage {
         && g.on == true
         && !(request.auth.token.did in g.revoked);
     }
-    // Room left in the account's space for this file (usedBytes is counted as files come and go).
+    // Room left in the account's space for this file (usedBytes is counted as files come and go), and the plan not
+    // run out (the Free tier's days: g.until; reads stay allowed after it).
     function room(g) {
-      return g.usedBytes + request.resource.size <= g.limits.maxBytes;
+      return g.usedBytes + request.resource.size <= g.limits.maxBytes
+        && (g.get('until', null) == null || request.time < g.until);
     }
     function saveOk(uid, g, gameKey, v) {
       return gameKey.matches('^[0-9a-f]{40}$') && v.matches('^[A-Za-z0-9_-]{8,40}$')

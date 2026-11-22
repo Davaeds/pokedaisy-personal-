@@ -12,6 +12,8 @@ class Looper private constructor() {
     companion object {
         private val main = Looper()
         @JvmStatic fun getMainLooper(): Looper = main
+        /** Every thread here is the main one (posted work runs at once anyway). */
+        @JvmStatic fun myLooper(): Looper = main
     }
 }
 

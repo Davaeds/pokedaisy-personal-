@@ -9,6 +9,8 @@
 import { spriteSvg } from '../lib/pixel.js';
 import compat from '../data/compat.json';
 import '../styles/dash.css';
+import DashHead from '../components/DashHead.astro';
+import DashIcon from '../components/DashIcon.astro';
 
 const favicon = `data:image/svg+xml,${encodeURIComponent(spriteSvg('logo').svg)}`;
 // The retail games' titles (the library's names, which the app puts on each cloud save): those use the games' own
@@ -29,6 +31,7 @@ const retailTitles = [...new Set([
   <title>Your saves · PokeDaisy</title>
   <meta name="description" content="Your PokeDaisy cloud saves." />
   <link rel="icon" href={favicon} />
+  <DashHead />
 </head>
 <body>
   <div class="app" data-cloud data-retail={JSON.stringify(retailTitles)}>
@@ -56,85 +59,112 @@ const retailTitles = [...new Set([
     </main>
 
     <div class="shell" data-state="in" hidden>
-      <header class="topbar">
-        <a class="brand-row" href="/"><img src={favicon} alt="" width="24" height="24" /><span>PokeDaisy</span><span class="crumb">Your saves</span></a>
-        <div class="top-right">
-          <span class="badge plain" data-plan></span>
-          <span class="who muted" data-who></span>
-          <button class="btn sm ghost" data-signout>Sign out</button>
-        </div>
-      </header>
-      <nav class="tabs" role="tablist">
-        <a class="tab" href="#games" data-tab="games">Games</a>
-        <a class="tab" href="#roms" data-tab="roms">ROMs</a>
-        <a class="tab" href="#devices" data-tab="devices">Devices</a>
-        <a class="tab" href="#account" data-tab="account">Account</a>
-      </nav>
-
-      <section class="panel" data-panel="games" hidden>
-        <div class="kpis" data-kpis></div>
-        <div class="toolbar">
-          <input class="input search" type="search" placeholder="Search your games" data-search />
-          <span class="spacer"></span>
-          <label class="btn" title="Read a save from this computer. It isn't sent anywhere.">
-            Open a save file<input type="file" data-open-file hidden />
-          </label>
-        </div>
-        <div class="game-grid" data-games></div>
-        <p class="empty" data-games-empty hidden>No saves in the cloud yet. Turn on CLOUD SYNC in the app and play a game.</p>
-      </section>
-
-      <section class="panel" data-panel="game" hidden>
-        <div class="game-head">
-          <a class="btn sm ghost" href="#games" data-back>← All games</a>
-          <div class="game-title-row">
-            <h1 data-game-title></h1>
-            <span class="badge plain" data-game-platform></span>
-            <span class="badge" data-game-flags hidden></span>
-          </div>
-          <div class="muted small" data-game-sub></div>
-          <div class="row viewing" data-viewing hidden>
-            <span class="small muted">Showing</span>
-            <select class="input sm" data-version-pick></select>
-          </div>
-        </div>
-        <nav class="tabs inner" data-game-tabs>
-          <a class="tab" data-gtab="overview">Overview</a>
-          <a class="tab" data-gtab="party">Party</a>
-          <a class="tab" data-gtab="pc">PC boxes</a>
-          <a class="tab" data-gtab="bag">Bag</a>
-          <a class="tab" data-gtab="dex">Pokédex</a>
-          <a class="tab" data-gtab="history">Save history</a>
+      <aside class="side">
+        <a class="brand-row side-brand" href="/"><img src={favicon} alt="" width="22" height="22" /><span>PokeDaisy <span class="sub">Cloud</span></span></a>
+        <nav class="side-nav">
+          <a class="nav-item" href="#games" data-tab="games"><DashIcon name="games" /><span class="l">Games</span><span class="n" data-count="games"></span></a>
+          <a class="nav-item" href="#roms" data-tab="roms"><DashIcon name="roms" /><span class="l">ROMs</span><span class="n" data-count="roms"></span></a>
+          <a class="nav-item" href="#devices" data-tab="devices"><DashIcon name="devices" /><span class="l">Devices</span></a>
+          <a class="nav-item" href="#account" data-tab="account"><DashIcon name="account" /><span class="l">Account</span></a>
         </nav>
-        <div data-game-body></div>
-      </section>
-
-      <section class="panel" data-panel="roms" hidden>
-        <p class="muted">Your cloud ROMs. Add them from the app (CLOUD SYNC &gt; CLOUD ROMS); they move only between your own devices.</p>
-        <div class="card flush"><div class="list pad" data-roms></div></div>
-      </section>
-
-      <section class="panel" data-panel="devices" hidden>
-        <p class="muted">Everything signed in to your cloud. Removing one signs it out at once; the saves on it stay.</p>
-        <div class="card flush"><div class="list pad" data-devices></div></div>
-      </section>
-
-      <section class="panel narrow" data-panel="account" hidden>
-        <div class="card">
-          <h3>Account</h3>
-          <p data-account-who></p>
-          <div data-account-usage></div>
-          <div class="row"><button class="btn" data-signout2>Sign out</button></div>
-        </div>
-        <div class="card">
-          <h3>Delete my cloud data</h3>
-          <p class="small">Every save, older save and ROM in the cloud is deleted, then the account. This can't be undone. The saves on your devices stay.</p>
-          <div class="row">
-            <input class="input" data-confirm-delete placeholder="Type DELETE" autocomplete="off" />
-            <button class="btn danger" data-delete>Delete everything</button>
+        <div class="side-foot">
+          <div class="side-card" data-side-plan></div>
+          <div class="side-who">
+            <span class="email" data-who></span>
+            <button class="icon-btn" onclick="pdToggleScheme()" title="Light or dark" aria-label="Light or dark"><DashIcon name="moon" /></button>
+            <button class="icon-btn" data-signout title="Sign out" aria-label="Sign out"><DashIcon name="out" /></button>
           </div>
         </div>
-      </section>
+      </aside>
+
+      <div class="main">
+        <section class="panel" data-panel="games" hidden>
+          <div class="page-head">
+            <div>
+              <h1>Your games</h1>
+              <p class="lead">Every save your devices keep in the cloud. Open one to see the team, the boxes, the bag and the Pokédex inside it.</p>
+            </div>
+            <div class="actions">
+              <input class="input search" type="search" placeholder="Search games or trainers" data-search />
+              <label class="btn" title="Read a save from this computer. It isn't sent anywhere.">
+                Open a save file<input type="file" data-open-file hidden />
+              </label>
+            </div>
+          </div>
+          <div class="kpis" data-kpis></div>
+          <div class="game-grid" data-games></div>
+          <p class="empty" data-games-empty hidden>No saves in the cloud yet. Turn on CLOUD SYNC in the app and play a game.</p>
+        </section>
+
+        <section class="panel" data-panel="game" hidden>
+          <a class="back" href="#games" data-back>← All games</a>
+          <div class="game-hero">
+            <div class="hero-main">
+              <div class="game-title-row">
+                <span data-game-platform></span>
+                <h1 data-game-title></h1>
+                <span class="badge" data-game-flags hidden></span>
+              </div>
+              <div class="muted small" data-game-sub></div>
+            </div>
+            <div class="row viewing" data-viewing hidden>
+              <span class="small muted">Showing</span>
+              <select class="input sm" data-version-pick></select>
+            </div>
+          </div>
+          <nav class="tabs" data-game-tabs>
+            <a class="tab" data-gtab="overview">Overview</a>
+            <a class="tab" data-gtab="party">Party</a>
+            <a class="tab" data-gtab="pc">PC boxes</a>
+            <a class="tab" data-gtab="bag">Bag</a>
+            <a class="tab" data-gtab="dex">Pokédex</a>
+            <a class="tab" data-gtab="history">Save history</a>
+            <a class="tab" data-gtab="edit"><DashIcon name="edit" />Edit</a>
+          </nav>
+          <div data-game-body></div>
+          <div class="edit-bar" data-edit-bar hidden>
+            <span class="dot-live"></span>
+            <span class="grow" data-edit-count></span>
+            <button class="btn sm ghost" data-edit-discard>Discard</button>
+            <button class="btn sm" data-edit-download>Download file</button>
+            <button class="btn sm primary" data-edit-save>Save to cloud</button>
+          </div>
+        </section>
+
+        <section class="panel" data-panel="roms" hidden>
+          <div class="page-head"><div>
+            <h1>Cloud ROMs</h1>
+            <p class="lead">Add them from the app (CLOUD SYNC &gt; CLOUD ROMS). They move only between your own devices.</p>
+          </div></div>
+          <div class="rom-slots" data-roms></div>
+        </section>
+
+        <section class="panel" data-panel="devices" hidden>
+          <div class="page-head"><div>
+            <h1>Devices</h1>
+            <p class="lead">Everything signed in to your cloud. Removing one signs it out at once; the saves on it stay.</p>
+          </div></div>
+          <div class="card flush"><div class="list pad" data-devices></div></div>
+        </section>
+
+        <section class="panel narrow" data-panel="account" hidden>
+          <div class="page-head"><div><h1>Account</h1><p class="lead" data-account-who></p></div></div>
+          <div class="card">
+            <div class="card-head"><h3>Your plan</h3><span data-account-tier></span></div>
+            <div data-account-usage></div>
+          </div>
+          <div class="card">
+            <h3>Delete my cloud data</h3>
+            <p class="small">Every save, older save and ROM in the cloud is deleted, then the account. This can't be undone. The saves on your devices stay.</p>
+            <div class="row">
+              <input class="input" data-confirm-delete placeholder="Type DELETE" autocomplete="off" />
+              <button class="btn danger" data-delete>Delete everything</button>
+              <span class="spacer"></span>
+              <button class="btn" data-signout2>Sign out</button>
+            </div>
+          </div>
+        </section>
+      </div>
     </div>
 
     <div class="scrim" data-scrim hidden></div>
@@ -162,178 +192,184 @@ const retailTitles = [...new Set([
 </html>
 
 <style is:global>
-  .gate .brand-row { color: inherit; text-decoration: none; }
-  .topbar .brand-row { color: inherit; text-decoration: none; }
-  .or { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
-  .or::before, .or::after { content: ''; height: 1px; background: var(--border); }
-  .grow { flex: 1; min-width: 0; }
-  .error-text { color: var(--danger); margin: 0; }
-  .error-text:empty { display: none; }
-  a.tab { display: inline-flex; align-items: center; text-decoration: none; }
-  .tabs.inner { padding: 0; background: none; margin-top: 4px; }
   .panel.narrow { max-width: 760px; }
-  .panel > *, [data-game-body] > * { min-width: 0; }
   [data-game-body] { display: grid; gap: 16px; min-width: 0; }
-  .input.sm { height: 30px; font-size: 13px; }
-  .strong { font-weight: 600; }
-  .num { font-variant-numeric: tabular-nums; }
-  .eyebrow { font-size: 11.5px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
-  .list.pad { padding: 4px 18px; }
-  .kpi .value { font-size: 21px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  [data-game-body] > * { min-width: 0; }
+  .eyebrow { font-size: 11px; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+  .back { justify-self: start; color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 560; }
+  .back:hover { color: var(--text); }
   .card h3 + p { margin-top: 0; }
 
-  /* Games */
-  .game-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+  /* Games: a card per game, the team on its tiles. */
+  .game-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
   .game-card {
-    display: grid; gap: 10px; text-align: left; font: inherit; color: inherit; cursor: pointer; padding: 16px;
-    transition: border-color 0.12s, transform 0.12s; text-decoration: none;
+    position: relative; display: grid; gap: 12px; color: inherit; text-decoration: none; padding: 16px 16px 14px 18px;
+    transition: border-color 0.12s, background 0.12s; overflow: hidden;
   }
-  .game-card:hover { border-color: var(--primary); }
-  .game-card .top { display: flex; align-items: center; gap: 10px; }
-  .game-card .name { font-weight: 650; font-size: 15px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .plat { display: inline-grid; place-items: center; min-width: 38px; height: 24px; padding: 0 6px; border-radius: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: #fff; background: #6b7280; }
-  .plat.gba { background: #5a4fcf; } .plat.nds { background: #2f7d6d; } .plat.gb { background: #7a8a3a; } .plat.gbc { background: #c0407a; }
-  .game-card .stats { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; }
-  .game-card .stats b { font-weight: 650; }
-  .game-card .foot { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; color: var(--muted); font-size: 12.5px; }
-  .team-strip { display: flex; gap: 6px; }
+  .game-card::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--p, var(--border-strong)); }
+  .game-card.gba { --p: #8b7cf6; } .game-card.nds { --p: #3fb9a0; } .game-card.gb { --p: #9bb04a; } .game-card.gbc { --p: #ee6fae; }
+  .game-card:hover { border-color: var(--border-strong); background: var(--surface-2); }
+  .game-card .top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .game-card .name { font-weight: 680; font-size: 15.5px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -0.01em; }
+  .game-card .when { font-size: 12px; color: var(--faint); white-space: nowrap; }
+  .game-card .who { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+  .game-card .who b { color: var(--text); font-weight: 680; font-size: 14px; letter-spacing: 0.02em; }
+  .game-card .facts-line { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pill { display: inline-flex; align-items: baseline; gap: 4px; height: 22px; padding: 0 8px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border); font-size: 12px; color: var(--muted); white-space: nowrap; align-items: center; }
+  .pill b { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
+  .game-card .foot { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; color: var(--faint); font-size: 12px; }
+  .team-strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .team-strip .avatar { width: 100%; height: auto; aspect-ratio: 1; }
+  .team-strip.loading .avatar.empty { animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.55; } }
 
   /* A game */
-  .game-head { display: grid; gap: 6px; }
-  .game-head [data-back] { justify-self: start; margin-left: -10px; }
+  .game-hero { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+  .hero-main { display: grid; gap: 6px; }
   .game-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .viewing { margin-top: 4px; }
-  .note { border: 1px dashed var(--border); border-radius: var(--radius); padding: 14px 16px; color: var(--muted); }
-  .note p { margin: 0; }
-  .overview { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-  .trainer { display: grid; gap: 16px; }
+  .overview { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .trainer { display: grid; gap: 18px; }
   .trainer-top { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
-  .trainer-name { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
+  .trainer-name { font-size: 26px; font-weight: 750; letter-spacing: 0.01em; }
   .trainer-time { text-align: right; }
-  .big { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; }
-  .facts, .detail-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
-  .fact { display: grid; gap: 2px; }
-  .fact .label { font-size: 12px; color: var(--muted); font-weight: 550; }
-  .fact .value { font-weight: 600; overflow-wrap: anywhere; }
+  .big { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .facts, .detail-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+  .fact { display: grid; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); min-width: 0; }
+  .fact .label { font-size: 11.5px; color: var(--muted); font-weight: 560; }
+  .fact .value { font-weight: 650; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
   .badges { display: grid; gap: 8px; }
-  .badge-row { display: flex; gap: 8px; flex-wrap: wrap; }
-  .badge-dot { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--grey-bg); color: var(--muted); border: 2px dashed var(--border); }
-  .badge-dot.on { background: linear-gradient(135deg, #f5c542, #e0952b); color: #4a2e00; border: 2px solid #d18a1f; }
+  .badge-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .badge-dot { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--surface-2); color: var(--faint); border: 1px dashed var(--border-strong); }
+  .badge-dot.on { background: color-mix(in srgb, #e9b949 18%, transparent); color: #e0a93a; border: 1px solid color-mix(in srgb, #e9b949 55%, transparent); }
   .meter-card { display: grid; gap: 10px; }
   .meter-card .bar { height: 8px; }
 
-  /* Pokémon tiles */
+  /* Pokémon tiles: the sprite on a plain square, nothing behind it. */
   .avatar {
-    --a: #9fa19f; --b: var(--a); position: relative; display: inline-grid; place-items: center; flex: none;
-    border-radius: 12px; color: #fff; font-weight: 700; background: linear-gradient(135deg, var(--a) 0 50%, var(--b) 50% 100%);
-    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+    position: relative; display: inline-grid; place-items: center; flex: none; border-radius: 10px;
+    background: var(--tile); box-shadow: inset 0 0 0 1px var(--border); color: var(--muted); font-weight: 700;
   }
   /* Whole multiples of the sprites' 32 px, so the pixel art stays crisp. */
-  .avatar.sm { width: 32px; height: 32px; font-size: 9px; border-radius: 9px; }
+  .avatar.sm { width: 32px; height: 32px; font-size: 9px; border-radius: 8px; }
   .avatar.md { width: 48px; height: 48px; font-size: 11px; }
-  .avatar.lg { width: 64px; height: 64px; font-size: 13px; border-radius: 14px; }
-  .avatar.xl { width: 96px; height: 96px; font-size: 17px; border-radius: 18px; }
-  .avatar.egg { background: linear-gradient(160deg, #f4ecd8, #d9cba8); color: #6b5a33; text-shadow: none; }
-  .avatar.bad { background: var(--grey-bg); color: var(--muted); text-shadow: none; }
-  .avatar.empty { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); }
-  .avatar.has-sprite { background: linear-gradient(135deg, color-mix(in srgb, var(--a) 30%, var(--surface)) 0 50%, color-mix(in srgb, var(--b) 30%, var(--surface)) 50% 100%); }
-  .avatar.egg.has-sprite { background: linear-gradient(160deg, #f4ecd8, #e6dbbf); }
+  .avatar.lg { width: 64px; height: 64px; font-size: 12px; border-radius: 12px; }
+  .avatar.xl { width: 96px; height: 96px; font-size: 16px; border-radius: 16px; }
+  .avatar.egg:not(.has-sprite) { color: #b59a5e; }
+  .avatar.bad { color: var(--faint); }
+  .avatar.empty { background: transparent; box-shadow: inset 0 0 0 1px var(--border); border: 0; }
+  .avatar b { font-weight: 700; color: var(--t, var(--muted)); }
   .spr { position: absolute; inset: 0; background-repeat: no-repeat; image-rendering: pixelated; }
-  .dex-cell .spr { inset: auto 6px 4px auto; width: 32px; height: 32px; }
-  .dex-cell.seen .spr { filter: grayscale(1) opacity(0.55); }
-  .avatar .shiny { position: absolute; top: -6px; right: -6px; font-style: normal; font-size: 13px; color: #f5b400; text-shadow: 0 0 2px #fff, 0 1px 2px rgba(0, 0, 0, 0.4); }
+  .dex-cell .spr { inset: auto 8px 6px auto; width: 32px; height: 32px; }
+  .dex-cell.seen .spr { filter: grayscale(1) opacity(0.5); }
+  .avatar .shiny { position: absolute; top: 3px; right: 4px; font-style: normal; font-size: 11px; line-height: 1; color: #f2b632; }
   .types { display: inline-flex; gap: 4px; flex-wrap: wrap; }
-  .type { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 650; color: #fff; background: var(--t); text-shadow: 0 1px 1px rgba(0, 0, 0, 0.3); }
-  .g { font-weight: 700; margin-left: 4px; }
-  .g.male { color: #3b82f6; } .g.female { color: #e2558c; }
-  .shiny-tag { margin-left: 8px; font-size: 12px; font-weight: 650; color: #b98500; background: #fff4cc; padding: 1px 8px; border-radius: 999px; }
-  @media (prefers-color-scheme: dark) { .shiny-tag { background: #3a3110; color: #f5c542; } }
+  .type { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px; border-radius: 5px; font-size: 11px; font-weight: 650; color: var(--text); background: color-mix(in srgb, var(--t) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t) 40%, transparent); }
+  .type::before { content: ''; width: 6px; height: 6px; border-radius: 2px; background: var(--t); }
+  .g { font-weight: 700; margin-left: 5px; }
+  .g.male { color: #6f9cf5; } .g.female { color: var(--accent); }
+  .shiny-tag { margin-left: 8px; font-size: 11.5px; font-weight: 650; color: #d79b14; background: color-mix(in srgb, #f2b632 16%, transparent); padding: 1px 8px; border-radius: 6px; }
 
   /* Party */
-  .party-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
-  .mon-card { display: grid; gap: 12px; text-align: left; font: inherit; color: inherit; cursor: pointer; }
-  .mon-card:hover { border-color: var(--primary); }
-  .mon-head { display: flex; gap: 12px; align-items: center; }
-  .mon-head .grow { display: grid; gap: 3px; }
-  .mon-name { font-weight: 650; font-size: 15px; }
-  .status { font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 6px; color: #fff; background: #8b8b8b; align-self: flex-start; }
-  .status.psn, .status.tox { background: #a33ea1; } .status.brn { background: #e65d2f; } .status.par { background: #d4a800; } .status.slp { background: #7b8794; } .status.frz { background: #3db5d4; }
+  .party-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+  .mon-card { position: relative; display: grid; gap: 12px; text-align: left; font: inherit; color: inherit; cursor: pointer; padding: 14px 16px 14px 18px; overflow: hidden; }
+  .mon-card::before { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--t, var(--border-strong)); }
+  .mon-card:hover { border-color: var(--border-strong); background: var(--surface-2); }
+  .mon-head { display: flex; gap: 14px; align-items: center; }
+  .mon-head .grow { display: grid; gap: 4px; }
+  .mon-name { font-weight: 700; font-size: 16px; letter-spacing: -0.01em; }
+  .status { font-size: 10.5px; font-weight: 750; padding: 2px 6px; border-radius: 5px; color: #fff; background: #8b8b8b; align-self: flex-start; letter-spacing: 0.04em; }
+  .status.psn, .status.tox { background: #a33ea1; } .status.brn { background: #e65d2f; } .status.par { background: #c9a000; } .status.slp { background: #7b8794; } .status.frz { background: #3db5d4; }
   .hp-row { display: flex; align-items: center; gap: 10px; }
-  .hp { flex: 1; height: 8px; border-radius: 999px; background: var(--grey-bg); overflow: hidden; }
-  .hp > i { display: block; height: 100%; background: #22b35e; border-radius: 999px; }
-  .hp.mid > i { background: #e2a72a; } .hp.low > i { background: #e04a3c; }
-  .moves { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; font-size: 13px; }
-  .moves li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .hp { flex: 1; height: 6px; border-radius: 999px; background: var(--grey-bg); overflow: hidden; }
+  .hp > i { display: block; height: 100%; background: var(--hp); border-radius: 999px; }
+  .hp.mid > i { background: var(--hp-mid); } .hp.low > i { background: var(--hp-low); }
+  .hp-row .num { color: var(--muted); }
+  .moves { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 13px; }
+  .moves li { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 5px 8px; border-radius: 7px; background: var(--surface-2); border: 1px solid var(--border); }
   .moves .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--t); flex: none; }
-  .mon-foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 10px; }
+  .moves .num { font-size: 12px; color: var(--faint); }
+  .dot { width: 7px; height: 7px; border-radius: 2px; background: var(--t); flex: none; }
+  .mon-foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; color: var(--muted); }
 
   /* PC */
-  .pc { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; align-items: start; }
+  .pc { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 16px; align-items: start; }
   .box-list { display: grid; gap: 2px; padding: 6px; }
-  .box-item { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 8px; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-align: left; }
-  .box-item:hover { background: var(--surface-2); }
-  .box-item.on { background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary); font-weight: 600; }
-  .box-item .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .box-item { display: flex; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: 8px; border: 0; background: none; font: inherit; color: var(--muted); cursor: pointer; text-align: left; font-weight: 560; }
+  .box-item:hover { background: var(--hover); color: var(--text); }
+  .box-item.on { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--border-strong); }
+  .box-item .n { color: var(--faint); font-variant-numeric: tabular-nums; }
   .box-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
-  .box-cell { display: grid; justify-items: center; gap: 4px; padding: 8px 4px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); font: inherit; color: inherit; cursor: pointer; min-height: 112px; }
-  .box-cell:hover { border-color: var(--primary); }
-  .box-cell.empty { background: var(--surface-2); border-style: dashed; cursor: default; }
+  .box-cell { display: grid; justify-items: center; gap: 4px; padding: 8px 4px 6px; border-radius: 10px; border: 1px solid transparent; background: none; font: inherit; color: inherit; cursor: pointer; min-height: 104px; }
+  .box-cell:hover { background: var(--surface-2); border-color: var(--border); }
+  .box-cell.empty { cursor: default; }
+  .box-cell.empty::before { content: ''; width: 64px; height: 64px; border-radius: 12px; border: 1px dashed var(--border); }
   .cell-name { font-size: 12px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cell-lv { font-size: 11px; color: var(--muted); }
+  .cell-lv { font-size: 11px; color: var(--faint); }
   .box-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-  .box-title h2 { font-size: 16px; }
-  .mon-row { width: 100%; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-align: left; }
-  .mon-row:hover { background: var(--surface-2); }
+  .mon-row { width: 100%; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-align: left; border-radius: 8px; }
+  .mon-row:hover { background: var(--hover); }
 
   /* Bag */
   .pockets { display: flex; gap: 6px; flex-wrap: wrap; }
-  .chip { height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font: inherit; font-weight: 550; color: var(--text); cursor: pointer; }
-  .chip:hover { background: var(--surface-2); }
-  .chip.on { background: var(--primary); border-color: var(--primary); color: #fff; }
-  .chip .n { opacity: 0.7; margin-left: 6px; font-variant-numeric: tabular-nums; }
 
   /* Pokédex */
-  .dex-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
-  .dex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
-  .dex-cell { display: grid; gap: 2px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); position: relative; overflow: hidden; }
-  .dex-cell.caught::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: linear-gradient(var(--a), var(--b)); }
-  .dex-cell.unseen { background: var(--surface-2); color: var(--muted); }
-  .dex-no { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .dex-name { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dex-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+  .dex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+  .dex-cell { display: grid; gap: 2px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); position: relative; overflow: hidden; min-height: 64px; }
+  .dex-cell.caught::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--a); }
+  .dex-cell.unseen { background: transparent; border-style: dashed; color: var(--faint); }
+  .dex-no { font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .dex-name { font-weight: 620; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 30px; }
   .dex-state { font-size: 11px; color: var(--muted); }
-  .dex-cell.caught .dex-state { color: var(--green); font-weight: 600; }
+  .dex-cell.caught .dex-state { color: var(--green); font-weight: 620; }
 
   /* A Pokémon */
-  .drawer { width: min(620px, 100vw); }
   .detail-head { display: flex; gap: 16px; align-items: center; }
-  .detail-head .grow { display: grid; gap: 4px; }
-  .detail-name { font-size: 20px; font-weight: 700; display: flex; align-items: center; flex-wrap: wrap; }
-  .table.compact td, .table.compact th { padding: 8px 10px; }
-  .stats .up { color: #e04a3c; font-size: 10px; } .stats .down { color: #3b82f6; font-size: 10px; }
+  .detail-head .grow { display: grid; gap: 5px; }
+  .detail-name { font-size: 21px; font-weight: 750; display: flex; align-items: center; flex-wrap: wrap; letter-spacing: -0.01em; }
+  .stats .up { color: var(--hp-low); font-size: 10px; } .stats .down { color: #6f9cf5; font-size: 10px; }
   .iv.max { color: var(--green); font-weight: 700; }
   .ev { display: flex; align-items: center; gap: 8px; }
-  .ev .bar { width: 110px; height: 6px; }
+  .ev .bar { width: 110px; height: 5px; }
   .exp { display: grid; gap: 6px; }
-  .exp .bar { height: 8px; }
-  .exp .bar > i { background: #3fa7d6; }
-  .section h3 { margin-bottom: 8px; }
-  .section p { margin: 6px 0 0; }
+  .exp .bar > i { background: #4fb0dc; }
   .row-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
-  .table td .badge + .badge { margin-left: 4px; }
+
+  /* The editor */
+  .tab svg { width: 14px; height: 14px; }
+  .edit-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 16px; align-items: start; }
+  .edit-col { display: grid; gap: 12px; align-content: start; min-width: 0; }
+  .edit-fields { display: flex; gap: 16px; flex-wrap: wrap; }
+  .stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .stat-grid .input { width: 100%; }
+  .edit-bar {
+    position: sticky; bottom: 16px; z-index: 4; display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px;
+    border-radius: 12px; background: var(--surface); border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg); font-weight: 560;
+  }
+  .dot-live { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 4px var(--amber-bg); flex: none; }
+
+  /* ROM slots */
+  .rom-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .rom-slot { display: grid; gap: 10px; align-content: start; }
+  .rom-slot .slot-n { font-size: 11px; color: var(--faint); font-weight: 650; text-transform: uppercase; letter-spacing: 0.08em; }
+  .rom-slot .title { font-weight: 680; font-size: 15px; }
+  .rom-slot.empty { border-style: dashed; background: transparent; color: var(--faint); box-shadow: none; }
 
   @media (max-width: 860px) {
-    .overview, .pc { grid-template-columns: 1fr; }
+    .overview, .pc, .edit-grid { grid-template-columns: 1fr; }
     .box-list { display: flex; overflow-x: auto; }
     .box-item { flex: none; }
   }
   @media (max-width: 560px) {
     .box-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
     .box-grid .avatar.lg { width: 48px; height: 48px; }
-    .box-cell { min-height: 96px; }
+    .box-cell { min-height: 88px; }
+    .box-cell.empty::before { width: 48px; height: 48px; }
     .moves { grid-template-columns: 1fr; }
     .trainer-top { flex-direction: column; }
     .trainer-time { text-align: left; }
+    .page-head .actions { width: 100%; }
+    .page-head .actions .search { flex: 1; }
   }
 </style>
 
@@ -345,6 +381,7 @@ const retailTitles = [...new Set([
   } from '../lib/cloud/client.js';
   import { sha1, uploadRefusal, newVersionId, ago } from '../lib/cloud/saves.js';
   import { readGen3, usesRetailNames } from '../lib/saves/gen3.js';
+  import { editGen3, stackMax, LIMITS } from '../lib/saves/gen3-edit.js';
   import {
     el, trainerCard, summaryCard, partyCard, boxGrid, monRow, pocketTable, dexGrid, monDetail, avatar, nickname, setSprites,
   } from '../lib/saves/view.js';
@@ -405,7 +442,13 @@ const retailTitles = [...new Set([
     if (e.key !== 'Escape') return;
     if (!$('[data-modal]').hidden) $('[data-m="no"]').click(); else closeDrawer();
   });
-  const openMon = (mon) => openDrawer(mon.isEgg ? 'Egg' : 'Pokémon', monDetail(mon));
+  const openMon = (mon) => {
+    const ref = gameState?.editable ? refOf(mon) : null;
+    const edit = ref && !mon.isEgg && !mon.badEgg
+      ? el('div', { class: 'row' }, el('button', { class: 'btn sm', onclick: () => openMonEdit(mon, ref) }, 'Edit this Pokémon'))
+      : null;
+    openDrawer(mon.isEgg ? 'Egg' : 'Pokémon', [...monDetail(mon), edit].filter(Boolean));
+  };
 
   // ---- state ----
 
@@ -471,9 +514,7 @@ const retailTitles = [...new Set([
   window.addEventListener('hashchange', () => route());
   function route() {
     if ($('[data-state="in"]').hidden) return;
-    const planName = status?.plan ? `${status.plan[0].toUpperCase()}${status.plan.slice(1)} plan` : '';
-    $('[data-plan]').textContent = planName;
-    $('[data-plan]').hidden = !planName;
+    sidePlan();
     closeDrawer();
     const [page, key, tab] = (location.hash.slice(1) || 'games').split('/');
     const name = { game: 'games', roms: 'roms', devices: 'devices', account: 'account' }[page] ?? 'games';
@@ -495,17 +536,17 @@ const retailTitles = [...new Set([
   function usageKpis() {
     const k = $('[data-kpis]');
     const s = status;
-    const kpi = (label, value, hint, fraction) => el('div', { class: 'card kpi' },
+    const kpi = (label, value, hint, fraction, of = null) => el('div', { class: 'card kpi' },
       el('span', { class: 'label', text: label }),
-      el('span', { class: 'value', text: value }),
+      el('span', { class: 'value' }, value, of ? el('span', { class: 'of', text: ` / ${of}` }) : null),
       fraction != null ? el('span', { class: `bar ${fraction > 0.95 ? 'full' : fraction > 0.8 ? 'warn' : ''}` }, el('i', { style: `width:${Math.min(100, Math.round(fraction * 100))}%` })) : null,
       hint ? el('span', { class: 'hint', text: hint }) : null);
     if (!s?.limits) { k.replaceChildren(kpi('Games', String(heads.length))); return; }
     k.replaceChildren(
-      kpi('Games', String(s.gameCount ?? heads.length), `in your cloud`),
-      kpi('Saves stored', `${(s.saveCount ?? 0).toLocaleString('en-US')} of ${s.limits.maxSaves.toLocaleString('en-US')}`, 'every game\'s newest and older saves', (s.saveCount ?? 0) / s.limits.maxSaves),
-      kpi('Cloud space', `${mb(s.usedBytes ?? 0)} of ${mb(s.limits.maxBytes)}`, 'saves and ROMs', (s.usedBytes ?? 0) / s.limits.maxBytes),
-      kpi('Older saves kept', `${s.keepVersions ?? 10} per game`, 'change it in the app'),
+      kpi('Games', String(s.gameCount ?? heads.length), 'in your cloud'),
+      kpi('Saves stored', (s.saveCount ?? 0).toLocaleString('en-US'), 'every game\'s newest and older saves', (s.saveCount ?? 0) / s.limits.maxSaves, s.limits.maxSaves.toLocaleString('en-US')),
+      kpi('Cloud space', mb(s.usedBytes ?? 0), 'saves and ROMs', (s.usedBytes ?? 0) / s.limits.maxBytes, mb(s.limits.maxBytes)),
+      kpi('Older saves kept', `${s.keepVersions ?? 10}`, 'per game · change it in the app'),
     );
   }
 
@@ -519,25 +560,62 @@ const retailTitles = [...new Set([
   }
   $('[data-search]').addEventListener('input', () => openGames());
 
+  const hm = (minutes) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
+
   function gameCard(h) {
     const s = h.summary ?? {};
     const lease = leases.get(h.key);
     const openNow = lease && Date.now() - ms(lease.heartbeat) < 6 * 60_000;
-    return el('a', { class: 'card game-card', href: `#game/${encodeURIComponent(h.key)}/overview` },
-      el('div', { class: 'top' }, plat(h.platform), el('span', { class: 'name', text: h.title || 'A game' })),
-      el('div', { class: 'stats' },
-        s.trainer ? el('span', {}, el('b', { text: s.trainer })) : null,
-        s.playMinutes != null ? el('span', { text: `${Math.floor(s.playMinutes / 60)}:${String(s.playMinutes % 60).padStart(2, '0')} played` }) : null,
-        s.badges != null ? el('span', { text: `${s.badges} badges` }) : null,
-        s.dexCaught != null ? el('span', { text: `${s.dexCaught} caught` }) : null,
-      ),
+    const pill = (value, label) => el('span', { class: 'pill' }, el('b', { text: value }), label);
+    const strip = READERS[h.platform] ? el('div', { class: 'team-strip loading' }, Array.from({ length: 6 }, () => avatar(null))) : null;
+    if (strip) teamOf(h).then((t) => {
+      if (!t?.party?.length) { strip.remove(); return; }
+      strip.classList.remove('loading');
+      strip.replaceChildren(...Array.from({ length: 6 }, (_, i) => avatar(t.party[i] ?? null, 'md', t.sprites)));
+    }, () => strip.remove());
+    return el('a', { class: `card game-card ${h.platform ?? ''}`, href: `#game/${encodeURIComponent(h.key)}/overview` },
+      el('div', { class: 'top' }, plat(h.platform), el('span', { class: 'name', text: h.title || 'A game' }),
+        h.local ? null : el('span', { class: 'when', text: ago(ms(h.updatedAt)) })),
+      s.trainer || s.playMinutes != null ? el('div', { class: 'who' },
+        s.trainer ? el('b', { text: s.trainer }) : null,
+        s.playMinutes != null ? el('span', { text: `${hm(s.playMinutes)} played` }) : null) : null,
+      s.badges != null || s.dexCaught != null ? el('div', { class: 'facts-line' },
+        s.badges != null ? pill(String(s.badges), 'badges') : null,
+        s.dexCaught != null ? pill(String(s.dexCaught), 'caught') : null,
+        s.dexSeen != null ? pill(String(s.dexSeen), 'seen') : null) : null,
+      strip,
       el('div', { class: 'foot' },
-        h.local ? el('span', { text: 'From this computer, not in your cloud' })
-          : el('span', { text: `Saved ${ago(ms(h.updatedAt))} on ${h.deviceName}` }),
+        h.local ? el('span', { text: 'From this computer, not in your cloud' }) : el('span', { text: `Saved on ${h.deviceName}` }),
         openNow ? el('span', { class: 'badge amber', text: `Open on ${lease.deviceName}` }) : null,
         h.kind === 'conflict' ? el('span', { class: 'badge red', text: 'Conflict' }) : null,
       ),
     );
+  }
+
+  /**
+   * A game's party for its card (its newest save, read here) and its sprite sheet, two games at a time; the save stays
+   * in bytesCache, so opening the game after needs no second download.
+   */
+  const teams = new Map();
+  let teamSlots = 2;
+  const teamWaiting = [];
+  function teamOf(h) {
+    if (teams.has(h.key)) return teams.get(h.key);
+    const run = async () => {
+      if (teamSlots === 0) await new Promise((r) => teamWaiting.push(r));
+      teamSlots--;
+      try {
+        const save = await readable(h, await bytesOf(h.key, h.versionId));
+        if (!save?.party) return null;
+        return { party: save.party, sprites: await spritesOf(h).catch(() => null) };
+      } finally {
+        teamSlots++;
+        teamWaiting.shift()?.();
+      }
+    };
+    const p = run();
+    teams.set(h.key, p);
+    return p;
   }
 
   $('[data-open-file]').addEventListener('change', async (ev) => {
@@ -612,7 +690,7 @@ const retailTitles = [...new Set([
     }
     gameState.tab = tab;
     $('[data-game-title]').textContent = head.title || 'A game';
-    $('[data-game-platform]').replaceChildren(PLATFORMS[head.platform] ?? head.platform);
+    $('[data-game-platform]').replaceChildren(plat(head.platform));
     $('[data-game-sub]').textContent = head.local ? 'Read from this computer. Nothing was sent anywhere.'
       : `Newest save ${ago(ms(head.updatedAt))} on ${head.deviceName}`;
     const flags = $('[data-game-flags]');
@@ -648,19 +726,23 @@ const retailTitles = [...new Set([
       text: `${v.id === head.versionId ? 'Newest save' : `Older save`} · ${ago(ms(v.createdAt))} on ${v.deviceName}`,
     })));
 
-    const tabs = save?.party ? ['overview', 'party', 'pc', 'bag', 'dex', 'history'] : ['overview', 'history'];
+    gameState.editable = !!save?.party && head.platform === 'gba' && (head.local || gameState.versionId === head.versionId);
+    const tabs = save?.party ? ['overview', 'party', 'pc', 'bag', 'dex', 'history', ...(head.platform === 'gba' ? ['edit'] : [])] : ['overview', 'history'];
     if (!tabs.includes(tab)) tab = 'overview';
     $$('[data-gtab]').forEach((t) => {
       t.hidden = !tabs.includes(t.dataset.gtab) || (head.local && t.dataset.gtab === 'history');
       t.classList.toggle('on', t.dataset.gtab === tab);
       t.href = `#game/${encodeURIComponent(key)}/${t.dataset.gtab}`;
     });
-    const body = { overview: overviewTab, party: partyTab, pc: pcTab, bag: bagTab, dex: dexTab, history: historyTab }[tab](head, save);
+    const body = { overview: overviewTab, party: partyTab, pc: pcTab, bag: bagTab, dex: dexTab, history: historyTab, edit: editTab }[tab](head, save);
+    editBar();
     $('[data-game-body]').replaceChildren(...[].concat(body));
   }
 
   $('[data-version-pick]').addEventListener('change', async (ev) => {
     if (!gameState) return;
+    if (gameState.editor?.changed && !(await ask('Drop your changes?', 'They aren\'t saved anywhere yet.', 'Drop them', true))) { ev.target.value = gameState.versionId; return; }
+    gameState.editor = null;
     gameState.versionId = ev.target.value;
     gameState.save = undefined;
     gameState.fetchFailed = false;
@@ -785,7 +867,7 @@ const retailTitles = [...new Set([
         el('td', { class: 'small', text: [s.playMinutes != null && `${Math.floor(s.playMinutes / 60)}:${String(s.playMinutes % 60).padStart(2, '0')} played`, s.badges != null && `${s.badges} badges`].filter(Boolean).join(' · ') }),
         el('td', {}, tags.map(([t, c]) => el('span', { class: `badge ${c}`, text: t }))),
         el('td', { class: 'row-actions' },
-          gameState.save !== null ? btn('View', async () => { gameState.versionId = v.id; gameState.save = undefined; location.hash = `#game/${encodeURIComponent(head.key)}/overview`; }) : null,
+          gameState.save !== null ? btn('View', async () => { gameState.versionId = v.id; gameState.save = undefined; gameState.editor = null; gameState.edits = 0; location.hash = `#game/${encodeURIComponent(head.key)}/overview`; }) : null,
           btn('Download', () => download(head, v)),
           btn(v.pinned ? 'Unpin' : 'Pin', () => pin(head, v)),
           v.id !== head.versionId ? btn('Restore', () => restore(head, v)) : null,
@@ -803,6 +885,199 @@ const retailTitles = [...new Set([
         el('thead', {}, el('tr', {}, ['Saved', 'Device', 'Progress', '', ''].map((t) => el('th', { text: t })))),
         el('tbody', {}, rows)) : el('p', { class: 'empty', text: 'No saves yet.' })),
     ];
+  }
+
+  // ---- EDIT: a Gen 3 save changed in the page (src/lib/saves/gen3-edit.js), then saved as the game's next save ----
+
+  /** Where [mon] is in the save the page shows: { party: i } or { box, slot }. */
+  function refOf(mon) {
+    const save = gameState?.save;
+    if (!save) return null;
+    const i = save.party.indexOf(mon);
+    if (i >= 0) return { party: i };
+    for (let box = 0; box < save.boxes.length; box++) {
+      const slot = save.boxes[box].mons.indexOf(mon);
+      if (slot >= 0) return { box, slot };
+    }
+    return null;
+  }
+
+  /** The editor over the save shown, made on the first edit. */
+  async function editor() {
+    const gs = gameState;
+    if (!gs.editor) gs.editor = editGen3(await bytesOf(gs.head.key, gs.versionId));
+    return gs.editor;
+  }
+
+  /** Runs one edit; the page then shows the save as it would be. A refusal says why and changes nothing. */
+  async function edit(fn, done = null) {
+    const e = await editor();
+    try { fn(e); } catch (err) { toast(err?.message ?? String(err), true); return false; }
+    gameState.save = await readable(gameState.head, e.bytes());
+    gameState.edits = (gameState.edits ?? 0) + 1;
+    setSprites(gameState.sprites);
+    if (done) done(); else await openGame(gameState.head.key, gameState.tab);
+    editBar();
+    return true;
+  }
+
+  function editBar() {
+    const gs = gameState;
+    const on = !!gs?.editor?.changed;
+    $('[data-edit-bar]').hidden = !on;
+    if (!on) return;
+    $('[data-edit-count]').textContent = `${gs.edits} change${gs.edits === 1 ? '' : 's'} not saved yet`;
+    $('[data-edit-save]').hidden = !!gs.head.local;
+  }
+
+  $('[data-edit-discard]').addEventListener('click', () => (async () => {
+    if (!(await ask('Discard your changes?', 'The save goes back to how it is in the cloud.', 'Discard', true))) return;
+    const gs = gameState;
+    gs.editor = null;
+    gs.edits = 0;
+    gs.save = undefined;
+    closeDrawer();
+    await openGame(gs.head.key, gs.tab);
+  })().catch(fail));
+
+  $('[data-edit-download]').addEventListener('click', () => (async () => {
+    const gs = gameState;
+    const bytes = gs.editor.bytes();
+    const a = el('a', { href: URL.createObjectURL(new Blob([bytes])), download: `${(gs.head.title || 'save').replace(/[^\w .()-]/g, '')} (edited).sav` });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  })().catch(fail));
+
+  $('[data-edit-save]').addEventListener('click', () => (async () => {
+    const gs = gameState;
+    const h = gs.head;
+    if (preview) return toast('Preview only.');
+    const lease = leases.get(h.key);
+    const openNow = lease && Date.now() - ms(lease.heartbeat) < 6 * 60_000;
+    const text = `It becomes the newest save of ${h.title} on every device, the next time each one syncs. The save it replaces stays in Save history.`
+      + (openNow ? ` ${h.title} is open on ${lease.deviceName} now: close it there first, or its next save will be a conflict to pick from.` : '');
+    if (!(await ask('Save your changes to the cloud?', text, 'Save to cloud'))) return;
+    const bytes = gs.editor.bytes();
+    const r = readGen3(bytes);
+    const t = r.trainer;
+    const summary = {
+      trainer: t.name || undefined, trainerId: ((t.secretId << 16) | t.id) >>> 0, playMinutes: t.hours * 60 + t.minutes,
+      badges: r.badges.filter(Boolean).length, saveCounter: t.saveCount,
+      ...(r.dex ? { dexCaught: r.dex.caught, dexSeen: r.dex.seen } : {}),
+    };
+    if (!summary.trainer) delete summary.trainer;
+    try {
+      await pushHead(h, bytes, 'edited', summary, gs.versionId);
+    } catch (e) {
+      if (String(e?.message).startsWith('moved:')) {
+        return toast(`A newer save came in from ${String(e.message).slice(7)} since you opened this one. Reload the page to edit that.`, true);
+      }
+      throw e;
+    }
+    toast('Saved. Your devices get it the next time they sync.');
+    await afterPush(h.key);
+  })().catch(fail));
+
+  window.addEventListener('beforeunload', (ev) => { if (gameState?.editor?.changed) { ev.preventDefault(); ev.returnValue = ''; } });
+
+  /** A number box that commits on Enter or leaving it; a refused value goes back. */
+  function numberBox(value, max, onCommit, width = 120) {
+    const input = el('input', { class: 'input num', type: 'number', min: '0', max: String(max), value: String(value), style: `width:${width}px` });
+    const commit = () => {
+      const v = Number(input.value);
+      if (v === value) return;
+      onCommit(v).then((ok) => { if (!ok) input.value = String(value); });
+    };
+    input.addEventListener('change', commit);
+    input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') input.blur(); });
+    return input;
+  }
+
+  function editTab(head, save) {
+    const gs = gameState;
+    if (!gs.editable) {
+      return [el('div', { class: 'note' }, el('p', { text: 'Only the newest save is edited. Pick it under SHOWING above, or restore this one first under SAVE HISTORY.' }))];
+    }
+    const t = save.trainer;
+    const trainer = el('div', { class: 'card' },
+      el('div', { class: 'card-head' }, el('h3', { text: 'Trainer' })),
+      el('div', { class: 'edit-fields' },
+        el('label', { class: 'field' }, el('span', { text: 'Money' }), numberBox(t.money, LIMITS.money, (v) => edit((e) => e.setMoney(v))), el('span', { class: 'hint', text: `0 to ${LIMITS.money.toLocaleString('en-US')}` })),
+        el('label', { class: 'field' }, el('span', { text: 'Game Corner coins' }), numberBox(t.coins, LIMITS.coins, (v) => edit((e) => e.setCoins(v))), el('span', { class: 'hint', text: `0 to ${LIMITS.coins.toLocaleString('en-US')}` })),
+      ));
+    const party = el('div', { class: 'card' },
+      el('div', { class: 'card-head' }, el('h3', { text: 'Party' }), el('span', { class: 'small muted', text: 'Box Pokémon: open one under PC BOXES' })),
+      el('div', { class: 'list' }, save.party.map((m, i) => el('div', { class: 'item' },
+        avatar(m, 'md'),
+        el('div', { class: 'grow' }, el('div', { class: 'title', text: nickname(m) ?? m.name }), el('div', { class: 'meta', text: m.isEgg ? 'Egg' : `Lv. ${m.level} · IVs ${m.ivs.reduce((a, c) => a + c, 0)} / 186 · EVs ${m.evs.reduce((a, c) => a + c, 0)} / 510` })),
+        m.isEgg || m.badEgg ? el('span', { class: 'small muted', text: 'Not edited' }) : el('button', { class: 'btn sm', onclick: () => openMonEdit(m, { party: i }), text: 'Edit' })))));
+    const bagCard = el('div', { class: 'card flush' });
+    const chips = el('div', { class: 'pockets' });
+    const drawBag = () => {
+      chips.replaceChildren(...save.bag.map((p, i) => el('button', { class: `chip ${i === gs.pocket ? 'on' : ''}`, onclick: () => { gs.pocket = i; drawBag(); } },
+        p.label, el('span', { class: 'n', text: String(p.items.length) }))));
+      const p = save.bag[gs.pocket];
+      bagCard.replaceChildren(p.items.length ? el('table', { class: 'table' },
+        el('thead', {}, el('tr', {}, el('th', { text: 'Item' }), el('th', { class: 'num', text: 'Quantity' }))),
+        el('tbody', {}, p.items.map((it, idx) => {
+          const max = stackMax(gs.editor?.format ?? { id: save.game.family }, p.pocket, it.id);
+          const fixed = p.pocket === 'key' || max === 1;
+          return el('tr', {},
+            el('td', {}, el('span', { class: 'strong', text: it.name }), it.teaches ? el('span', { class: 'muted', text: `  ${it.teaches}` }) : null),
+            el('td', { class: 'num' }, fixed ? el('span', { class: 'muted', text: `× ${it.quantity}` })
+              : numberBox(it.quantity, max, (v) => edit((e) => e.setQuantity(p.pocket, idx, v)), 96)));
+        }))) : el('p', { class: 'empty', text: 'Nothing in this pocket.' }));
+    };
+    drawBag();
+    return [
+      el('div', { class: 'note' }, el('p', { text: 'Only what the game itself could hold: money up to 999,999, a stack as much as its pocket holds, IVs 0 to 31, EVs 255 a stat and 510 in all. Your changes become a new save; the one you have now stays in Save history.' })),
+      el('div', { class: 'edit-grid' }, el('div', { class: 'edit-col' }, trainer, party), el('div', { class: 'edit-col' }, el('div', { class: 'card-head' }, el('h3', { text: 'Bag' })), chips, bagCard)),
+    ];
+  }
+
+  /** A Pokémon's edit form in the drawer: its nickname (the trainer's own only), IVs and EVs. */
+  function openMonEdit(mon, ref) {
+    (async () => {
+      const e = await editor();
+      const STATS = ['HP', 'Attack', 'Defense', 'Speed', 'Sp. Atk', 'Sp. Def'];
+      const ORDER = [0, 1, 2, 4, 5, 3];
+      const ivIn = mon.ivs.map((v) => el('input', { class: 'input num', type: 'number', min: '0', max: '31', value: String(v) }));
+      const evIn = mon.evs.map((v) => el('input', { class: 'input num', type: 'number', min: '0', max: '255', value: String(v) }));
+      const total = el('span', { class: 'small muted' });
+      const sumEvs = () => { const n = evIn.reduce((a, i) => a + (Number(i.value) || 0), 0); total.textContent = `${n} / 510`; total.className = `small ${n > 510 ? 'error-text' : 'muted'}`; };
+      evIn.forEach((i) => i.addEventListener('input', sumEvs));
+      sumEvs();
+      const rename = e.canRename(ref);
+      const nick = el('input', { class: 'input', maxlength: '10', value: nickname(mon) ?? mon.name, disabled: !rename });
+      const grid = (inputs) => el('div', { class: 'stat-grid' }, ORDER.map((i) => el('label', { class: 'field' }, el('span', { text: STATS[i] }), inputs[i])));
+      const apply = el('button', { class: 'btn primary', text: 'Apply' });
+      apply.onclick = async () => {
+        const ivs = ivIn.map((i) => Number(i.value));
+        const evs = evIn.map((i) => Number(i.value));
+        const name = nick.value.trim();
+        const ok = await edit((x) => {
+          if (rename && name !== (nickname(mon) ?? mon.name)) x.setNickname(ref, name);
+          if (ivs.some((v, i) => v !== mon.ivs[i])) x.setIvs(ref, ivs);
+          if (evs.some((v, i) => v !== mon.evs[i])) x.setEvs(ref, evs);
+        }, () => {});
+        if (!ok) return;
+        await openGame(gameState.head.key, gameState.tab);
+        const now = ref.party != null ? gameState.save.party[ref.party] : gameState.save.boxes[ref.box].mons[ref.slot];
+        openMon(now);
+        toast('Changed. Save to the cloud or download the file to keep it.');
+      };
+      openDrawer(`Edit ${nickname(mon) ?? mon.name}`, [
+        el('div', { class: 'detail-head' }, avatar(mon, 'lg'), el('div', { class: 'grow' }, el('div', { class: 'detail-name', text: nickname(mon) ?? mon.name }), el('div', { class: 'muted', text: `${mon.name} · Lv. ${mon.level}` }))),
+        el('section', { class: 'section' }, el('h3', { text: 'Nickname' }), nick,
+          el('p', { class: 'small muted', text: rename ? 'Up to 10 letters, numbers and simple punctuation.' : 'Only the trainer who caught it can rename it.' })),
+        el('section', { class: 'section' }, el('div', { class: 'card-head' }, el('h3', { text: 'IVs' }),
+          el('button', { class: 'btn sm ghost', text: 'All 31', onclick: () => ivIn.forEach((i) => { i.value = '31'; }) })), grid(ivIn),
+          el('p', { class: 'small muted', text: 'Its genes: 0 to 31 a stat, fixed when it was found.' })),
+        el('section', { class: 'section' }, el('div', { class: 'card-head' }, el('h3', { text: 'EVs' }), total), grid(evIn),
+          el('p', { class: 'small muted', text: 'What battles and vitamins add: up to 255 a stat, 510 in all.' })),
+        el('div', { class: 'row' }, apply, el('button', { class: 'btn ghost', text: 'Cancel', onclick: () => openMon(mon) })),
+      ]);
+    })().catch(fail);
   }
 
   async function download(h, v) {
@@ -826,9 +1101,11 @@ const retailTitles = [...new Set([
   }
 
   /** [bytes] as the game's next rev over the head as it is now (the rules refuse it if the head moved meanwhile). */
-  async function pushHead(h, bytes, kind, summary) {
+  async function pushHead(h, bytes, kind, summary, expectVersion = null) {
     const now = await getDoc(doc(games(), h.key));
     const head = now.data();
+    // An edit is of one save: if a device synced a newer one meanwhile, the edit would throw that progress away.
+    if (expectVersion && head.versionId !== expectVersion) throw new Error(`moved: ${head.deviceName ?? 'another device'}`);
     const vid = newVersionId();
     const digest = await sha1(bytes);
     await uploadBytes(ref(storage, `users/${me.uid}/saves/${h.key}/${vid}`), bytes, { contentType: 'application/octet-stream' });
@@ -873,18 +1150,21 @@ const retailTitles = [...new Set([
     const list = $('[data-roms]');
     const slots = preview ? new Map(preview.roms ?? []) : new Map((await getDocs(collection(db, `users/${me.uid}/roms`))).docs.map((d) => [d.id, d.data()]));
     const max = status?.limits?.maxRoms ?? 5;
+    $('[data-count="roms"]').textContent = `${slots.size}/${max}`;
     list.replaceChildren(...Array.from({ length: max }, (_, i) => {
       const r = slots.get(String(i));
-      if (!r) return el('div', { class: 'item' }, el('span', { class: 'plat', text: String(i + 1) }), el('span', { class: 'grow muted', text: 'Empty slot' }));
-      return el('div', { class: 'item' }, plat(r.platform),
-        el('div', { class: 'grow' }, el('div', { class: 'title', text: r.title }), el('div', { class: 'meta', text: `${mb(r.size)} · from ${r.deviceName}` })),
-        el('button', { class: 'btn sm danger-outline', text: 'Remove', onclick: () => (async () => {
+      if (!r) return el('div', { class: 'card rom-slot empty' }, el('span', { class: 'slot-n', text: `Slot ${i + 1}` }), el('span', { text: 'Empty' }));
+      return el('div', { class: 'card rom-slot' },
+        el('div', { class: 'row' }, el('span', { class: 'slot-n', text: `Slot ${i + 1}` }), el('span', { class: 'spacer' }), plat(r.platform)),
+        el('div', { class: 'title', text: r.title }),
+        el('div', { class: 'small muted', text: `${mb(r.size)}${r.deviceName ? ` · from ${r.deviceName}` : ''}` }),
+        el('div', { class: 'row' }, el('button', { class: 'btn sm danger-outline', text: 'Remove', onclick: () => (async () => {
           if (preview) return toast('Preview only.');
           if (!(await ask(`Remove ${r.title} from the cloud?`, 'It stays on your devices.', 'Remove', true))) return;
           await deleteDoc(doc(db, `users/${me.uid}/roms/${i}`));
           toast('Removed.');
           await openRoms();
-        })().catch(fail) }));
+        })().catch(fail) })));
     }));
   }
 
@@ -905,14 +1185,42 @@ const retailTitles = [...new Set([
       })().catch(fail) }) : null)));
   }
 
+  const tierName = (id) => status?.planNames?.[id] ?? (id ? `${id[0].toUpperCase()}${id.slice(1)}` : '');
+  const tier = (id) => el('span', { class: `tier ${id ?? ''}`, text: tierName(id) });
+
+  /** The sidebar's plan card: the tier, the space used, and how long a free plan has left. */
+  function sidePlan() {
+    const s = status;
+    const box = $('[data-side-plan]');
+    $('[data-count="games"]').textContent = heads.length ? String(heads.length) : '';
+    if (!s?.limits) { box.hidden = true; return; }
+    box.hidden = false;
+    const f = (s.usedBytes ?? 0) / s.limits.maxBytes;
+    box.replaceChildren(...[
+      el('div', { class: 'row' }, tier(s.plan), el('span', { class: 'spacer' }), el('span', { class: 'small muted num', text: `${Math.round(f * 100)}%` })),
+      el('span', { class: `bar ${f > 0.95 ? 'full' : f > 0.8 ? 'warn' : ''}` }, el('i', { style: `width:${Math.min(100, Math.round(f * 100))}%` })),
+      el('span', { class: 'small muted', text: `${mb(s.usedBytes ?? 0)} of ${mb(s.limits.maxBytes)}` }),
+      planTime(s) ? el('span', { class: `small ${s.expired ? 'error-text' : 'muted'}`, text: planTime(s) }) : null,
+    ].filter(Boolean));
+  }
+  /** "Free for 12 more days" / "Your free time ended": the plan's end, if it has one. */
+  function planTime(s) {
+    if (!s?.until) return null;
+    if (s.expired) return 'Your free time ended. Your saves stay here to download; new ones wait.';
+    const days = Math.max(1, Math.ceil((s.until - Date.now()) / 86_400_000));
+    return `Free for ${days} more day${days === 1 ? '' : 's'}`;
+  }
+
   async function openAccount() {
     const s = status;
+    $('[data-account-tier]').replaceChildren(s?.plan ? tier(s.plan) : '');
+    const fact = (label, value) => el('div', { class: 'fact' }, el('span', { class: 'label', text: label }), el('span', { class: 'value', text: value }));
     $('[data-account-usage]').replaceChildren(s?.limits ? el('div', { class: 'facts' },
-      el('div', { class: 'fact' }, el('span', { class: 'label', text: 'Plan' }), el('span', { class: 'value', text: s.plan ? `${s.plan[0].toUpperCase()}${s.plan.slice(1)}` : '' })),
-      el('div', { class: 'fact' }, el('span', { class: 'label', text: 'Saves stored' }), el('span', { class: 'value', text: `${s.saveCount} of ${s.limits.maxSaves}` })),
-      el('div', { class: 'fact' }, el('span', { class: 'label', text: 'Cloud space' }), el('span', { class: 'value', text: `${mb(s.usedBytes)} of ${mb(s.limits.maxBytes)}` })),
-      el('div', { class: 'fact' }, el('span', { class: 'label', text: 'ROM slots' }), el('span', { class: 'value', text: String(s.limits.maxRoms) })),
-      el('div', { class: 'fact' }, el('span', { class: 'label', text: 'Devices' }), el('span', { class: 'value', text: `up to ${s.limits.maxDevices}` })),
+      fact('Saves stored', `${s.saveCount ?? 0} of ${s.limits.maxSaves}`),
+      fact('Cloud space', `${mb(s.usedBytes ?? 0)} of ${mb(s.limits.maxBytes)}`),
+      fact('ROM slots', String(s.limits.maxRoms)),
+      fact('Devices', `up to ${s.limits.maxDevices}`),
+      planTime(s) ? fact('Time', planTime(s)) : null,
     ) : '');
   }
 
@@ -939,5 +1247,8 @@ const retailTitles = [...new Set([
       show('in');
       route();
     };
+    // ?preview: a local script (node_modules/.cloud-preview/preview.js, never committed) that calls the above with your
+    // own saves and sprite sheet.
+    if (new URLSearchParams(location.search).has('preview')) import(/* @vite-ignore */ `/node_modules/.cloud-preview/preview.js?t=${Date.now()}`).catch((e) => console.warn('no preview script', e));
   }
 </script>

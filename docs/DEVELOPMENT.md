@@ -4464,10 +4464,15 @@ Its manual page is a draft, `docs/manual-drafts/coop.md` (its top note says what
 ## Cloud sync (hidden: `FeatureFlags.cloudSync`, invite only)
 
 Every game's save (any platform) synced through the project's Firebase, with older versions, plus Game Boy / Color / GBA
-ROMs, by **plan** (`PLANS` in `functions/cloud-limits.js`: Basic and Plus, priced $5 / $10 a month in `PLAN_PRICES`; nothing
-is charged yet): cloud space, **saves stored in all** (every game's current save and older ones together: a new game needs
-room for one more, and past the total the oldest older versions of any game go, never a current or pinned one), ROM slots
-and devices. A member's own override goes on top (the admin dashboard). The player's BACKUPS PER GAME (1-50) only trims
+ROMs, by **tier** (`PLANS` in `functions/cloud-limits.js`: **Free** and **Basic**, $0 / $5 a month in `PLAN_PRICES`; nothing
+is charged yet; the old Plus is `RETIRED_PLANS`' and reads as Basic): cloud space, **saves stored in all** (every game's
+current save and older ones together: a new game needs room for one more, and past the total the oldest older versions of
+any game go, never a current or pinned one), ROM slots, devices and **days** (how long the tier lasts, 0 = no end; Free's
+30). A tier with an end runs from the later of the account's first sign-in (`cloudMembers/{uid}.startedAt`) and the day it
+was moved to that tier (`cloudAccess/{email}.planSince`), into the gate as `until` (`functions/gate.js`' `planEnd`). Past
+it the rules take nothing new (`inTime` in firestore.rules on a game's head, a version and a ROM slot; `room` in
+storage.rules), every read stays allowed, `cloudStatus` says `expired` and the app shows PLAN ENDED (its PLAN row, and
+`CloudException.Reason.PLAN_ENDED` for a refused upload). Moving the member to Basic on the admin page lets them sync again. A member's own override goes on top (the admin dashboard). The player's BACKUPS PER GAME (1-50) only trims
 a game within that. Off unless the flag is on (`-Ppokedaisy.cloudSync=true`, local.properties, or the
 marker `files/features/cloudsync`) **and** the build has the project's keys (`firebase.apiKey`, `firebase.bucket`,
 `google.webClientId` in local.properties, or the release's `FIREBASE_API_KEY` / `FIREBASE_BUCKET` / `GOOGLE_WEB_CLIENT_ID`
@@ -4515,7 +4520,23 @@ Platinum and HeartGold carts (base stats, growth rates, abilities, moves with Ge
 regional Pokédex orders) plus the app's Gen 4 charmap, items and machine tables; `test/saves-nds.test.js`. Game Boy saves
 aren't read yet; sprites below), `/admin/cloud/` (the owner only: admin claim + owner email + a sign-in with the authenticator from the last 30
 days + App Check; a dashboard of its own, not the site's look: members table, a drawer per member with their saves, devices,
-ROMs, plan and limits, "remember this browser" after the code).
+ROMs, tier and limits, "remember this browser" after the code). Both pages share one look, `src/styles/dash.css` (a sidebar,
+stat tiles, pill tabs, sprites on plain square tiles; light / dark follows the site's switch through `DashHead.astro`).
+The admin page opens on `#overview` / `#members` / `#plans` / `#audit`: figures, a "needs a look" list (near a limit, a Free
+tier ending, invited and never signed in), app versions on devices; the members table sorts by any column and filters by
+status or tier.
+
+**The save editor on the web** (`/cloud/`'s EDIT tab, Gen 3 retail saves for now): `src/lib/saves/gen3-edit.js` is the app's
+Gen3SaveData edits and Gen3SaveFile.withBlocks in JavaScript (keep them in step): money, coins, a bag stack's quantity, a
+Pokémon's IVs / EVs / nickname, each only within the game's own limits (the app's rule), eggs / Bad Eggs / key items / HMs
+untouched, a party Pokémon's stats and HP following. The file is written the game's way (other slot, counter + 1,
+rotation + 1) and read back before it's handed out (`test/saves-gen3-edit.test.js`). SAVE TO CLOUD makes it the game's new
+head as kind `edited` (refused when a device synced a newer save meanwhile); DOWNLOAD FILE gives the `.sav` (the only way
+for a file opened from the computer). Devices pull it like a RESTORE; the app shows it EDITED in the history.
+
+**Dev preview**: `astro dev` with `?preview` on `/cloud/` or `/admin/cloud/` loads `node_modules/.cloud-preview/preview.js` /
+`admin.js` (git-ignored, never committed: your own saves and sprite sheet, or made-up members) through the pages'
+`__cloudPreview` / `__adminPreview` hooks, so the pages can be looked at without signing in.
 
 **Sprites on the website**: the app sends each game's party icons as one PNG (`cloud/CloudArt.kt`'s `SpriteSheet`: 32 x 32
 cells, 32 to a row, cell n = species n as the save keeps it, Gen 3's internal ids or the DS games' National Dex numbers, the

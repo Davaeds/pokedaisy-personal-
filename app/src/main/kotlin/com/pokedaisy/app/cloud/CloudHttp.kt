@@ -77,6 +77,8 @@ class CloudException(val reason: Reason, message: String = reason.name, cause: T
         LIMIT,
         /** The account's cloud space is used up (its maxBytes). */
         FULL,
+        /** The account's plan ran out (the Free tier's days): its saves stay readable, nothing new goes up. */
+        PLAN_ENDED,
         /** Refused for another reason the app can't do anything about. */
         REFUSED,
     }

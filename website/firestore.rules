@@ -88,6 +88,10 @@ service cloud.firestore {
     function limit(uid, key, fallback) {
       return member(uid).get('limits', {}).get(key, fallback);
     }
+    // A plan with an end (the Free tier's days): past cloudMembers/{uid}.until nothing new goes up; reads stay.
+    function inTime(uid) {
+      return member(uid).get('until', null) == null || request.time < member(uid).until;
+    }
     function hex40(s) {
       return s is string && s.matches('^[0-9a-f]{40}$');
     }
@@ -124,7 +128,7 @@ service cloud.firestore {
             'deviceName', 'updatedAt', 'summary'])
         && d.rev is int && d.parentRev is int
         && d.versionId is string && d.versionId.matches('^[A-Za-z0-9_-]{8,40}$')
-        && d.kind in ['save', 'restored', 'uploaded']
+        && d.kind in ['save', 'restored', 'uploaded', 'edited']
         && hex40(d.sha1) && d.platform in ['gb', 'gbc', 'gba', 'nds'] && saveSizeOk(d.platform, d.size)
         && shortText(d.title, 80) && d.deviceId == request.auth.token.did && shortText(d.deviceName, 40)
         && nowIn(d, 'updatedAt')
@@ -171,11 +175,11 @@ service cloud.firestore {
       match /games/{g} {
         allow read: if cloudOk(uid);
         // A new game holds a save: only while the account has room for one more (its plan's maxSaves).
-        allow create: if cloudOk(uid) && g.matches('^[0-9a-f]{40}$')
+        allow create: if cloudOk(uid) && inTime(uid) && g.matches('^[0-9a-f]{40}$')
           && member(uid).get('gameCount', 0) < limit(uid, 'maxSaves', 300)
           && request.resource.data.rev == 1 && request.resource.data.parentRev == 0
           && validHead(uid, g, request.resource.data);
-        allow update: if cloudOk(uid)
+        allow update: if cloudOk(uid) && inTime(uid)
           && request.resource.data.rev == resource.data.rev + 1
           && request.resource.data.parentRev == resource.data.rev
           && validHead(uid, g, request.resource.data)
@@ -184,7 +188,7 @@ service cloud.firestore {
 
         match /versions/{v} {
           allow read: if cloudOk(uid);
-          allow create: if cloudOk(uid) && v.matches('^[A-Za-z0-9_-]{8,40}$')
+          allow create: if cloudOk(uid) && inTime(uid) && v.matches('^[A-Za-z0-9_-]{8,40}$')
             && request.resource.data.keys().hasOnly(['kind', 'rev', 'baseRev', 'sha1', 'size', 'platform',
                   'deviceId', 'deviceName', 'createdAt', 'pinned', 'expireAt', 'summary'])
             && hex40(request.resource.data.sha1)
@@ -197,7 +201,7 @@ service cloud.firestore {
             && (!('summary' in request.resource.data) || validSummary(request.resource.data.summary))
             && (
               // the new head's own version, in the same commit as the head
-              (request.resource.data.kind in ['save', 'restored', 'uploaded']
+              (request.resource.data.kind in ['save', 'restored', 'uploaded', 'edited']
                 && !('expireAt' in request.resource.data)
                 && getAfter(cloudDoc(/users/$(uid)/games/$(g))).data.versionId == v)
               // a side that lost a conflict: kept 30 days (a TTL policy on expireAt deletes it)
@@ -230,7 +234,7 @@ service cloud.firestore {
       // The ROM slots: '0' up to the account's maxRoms (its plan's, or the admin's override; never past 20).
       match /roms/{slot} {
         allow read, delete: if cloudOk(uid);
-        allow create, update: if cloudOk(uid) && slot.matches('^[0-9]{1,2}$') && int(slot) < limit(uid, 'maxRoms', 5)
+        allow create, update: if cloudOk(uid) && inTime(uid) && slot.matches('^[0-9]{1,2}$') && int(slot) < limit(uid, 'maxRoms', 5)
           && request.resource.data.keys().hasOnly(['sha1', 'size', 'gzSize', 'platform', 'title', 'deviceId',
                 'deviceName', 'updatedAt'])
           && hex40(request.resource.data.sha1)

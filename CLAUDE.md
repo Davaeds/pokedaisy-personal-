@@ -48,8 +48,8 @@ both (every save, also on the team-pick screen) and any other battle ends for bo
 always puts the game back before any resume / suspend state is written (a stop that can't be confirmed writes none). Its manual text is the "Battling together" part of the draft.
 
 **Cloud sync** (`cloud/`, `CloudSettingsPages.kt`; docs/DEVELOPMENT.md's "Cloud sync"; manual draft `docs/manual-drafts/cloud-sync.md`): every game's
-save (+ older versions) and GB / GBC / GBA ROMs in the project's Firebase (a device lacking one gets it on its next library sync, once), by plan (`PLANS` in `functions/cloud-limits.js`: cloud space, saves stored
-in all, ROM slots, devices; per member overrides on the admin page; past the total the oldest older versions go), **behind `FeatureFlags.cloudSync`** (marker
+save (+ older versions) and GB / GBC / GBA ROMs in the project's Firebase (a device lacking one gets it on its next library sync, once), by tier (`PLANS` in `functions/cloud-limits.js`: Free and Basic; cloud space, saves stored
+in all, ROM slots, devices and days, Free's running out from the first sign-in: then nothing new goes up, every read stays; per member overrides on the admin page; past the total the oldest older versions go), **behind `FeatureFlags.cloudSync`** (marker
 `cloudsync`) and a build with `firebase.apiKey` / `firebase.bucket` / `google.webClientId` (never committed; empty = no cloud). REST only, no Firebase SDK in
 the app. **Invite only, enforced by the server** (the user's rule): `cloudAccess/{email}`, managed only from `pokedaisy.com/admin/cloud/` (the owner: admin
 claim + email + a sign-in with its TOTP from the last 30 days + App Check; a dashboard, `/admin/cloud/`); people on the list are **members** (paying ones
@@ -57,7 +57,7 @@ later), never "testers"; `cloudMembers/{uid}` is each one's gate (functions/gate
 `cloudMembers/{uid}` and the kill switch. **A stale save never overwrites newer progress**: `SyncPlanner` (a per-game baseline: both changed = a conflict
 the player picks, nothing lost) and the rules (a head moves only rev -> rev + 1). Never write a save without a backup first (`SaveHooks.backup`), never
 while a core has it open, never count a blank save as progress; save files only, no states (the user's call). Sign-in: Google (Credential Manager) or a code
-(`/link/`, ADD A DEVICE). Players' web page `/cloud/` (a Gen 3 or DS save's trainer / party / PC / bag / Pokédex read in the browser: `website/src/lib/saves/gen3.js` / `nds.js`, keep in step with the app's save readers; `gen3-data.json` from `scripts/gen-save-data.mjs`, `ds-data.json` from `scripts/gen_web_ds_data.py` and the player's carts; sprites: one sheet per game from the player's own ROM, `cloud/CloudArt.kt`, kept once server-side and readable only by accounts that sent it themselves, `functions/art.js`). Removed members: cut off at once, data deleted after 30 days.
+(`/link/`, ADD A DEVICE). Players' web page `/cloud/` (a Gen 3 or DS save's trainer / party / PC / bag / Pokédex read in the browser: `website/src/lib/saves/gen3.js` / `nds.js`, keep in step with the app's save readers; its EDIT tab writes Gen 3 saves the game's way, `website/src/lib/saves/gen3-edit.js`, the app's Gen3SaveData edits in JavaScript, game-possible values only; `gen3-data.json` from `scripts/gen-save-data.mjs`, `ds-data.json` from `scripts/gen_web_ds_data.py` and the player's carts; sprites: one sheet per game from the player's own ROM, `cloud/CloudArt.kt`, kept once server-side and readable only by accounts that sent it themselves, `functions/art.js`). Removed members: cut off at once, data deleted after 30 days.
 
 ## The user manual (`docs/manual/`): keep it current
 
