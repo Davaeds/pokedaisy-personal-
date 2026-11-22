@@ -16,7 +16,9 @@
 #include "pk_nds_call.h"
 #include "pk_nds_wide.h"
 #include "pk_nds_music.h"
+#ifdef PK_NDS_GL
 #include "pk_nds_gl.h"
+#endif
 
 #include <NDS.h>
 #include <NDSCart.h>
@@ -28,8 +30,17 @@
 #include <Args.h>
 #include <AREngine.h>
 
+#ifdef __ANDROID__
 #include <android/log.h>
 #include <android/native_window.h>
+#endif
+
+#ifndef _WIN32
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -42,9 +53,14 @@
 
 #include <zlib.h>
 
+#ifdef __ANDROID__
 #define LOG_TAG "pokedaisy/nds"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
+#else
+#define LOGI(...) do { fprintf(stderr, "pokedaisy/nds: " __VA_ARGS__); fputc('\n', stderr); } while (0)
+#define LOGE(...) do { fprintf(stderr, "pokedaisy/nds: ERROR: " __VA_ARGS__); fputc('\n', stderr); } while (0)
+#endif
 
 using namespace melonDS;
 
@@ -109,8 +125,19 @@ void onStop(PkNdsHost*, int reason) { LOGI("DS stopped (reason %d)", reason); }
 
 void onLog(int level, const char* msg)
 {
+#ifdef __ANDROID__
     if (level >= Platform::Warn) __android_log_print(level >= Platform::Error ? ANDROID_LOG_ERROR : ANDROID_LOG_WARN, LOG_TAG, "%s", msg);
+#else
+    if (level >= Platform::Warn) fprintf(stderr, "pokedaisy/nds: %s\n", msg);
+#endif
 }
+
+#ifndef _WIN32
+void unmapRom(u8* ptr, size_t size, void*)
+{
+    if (ptr && size) munmap(ptr, size);
+}
+#endif
 
 bool readFile(const char* path, std::vector<u8>& out)
 {
@@ -174,7 +201,9 @@ void setArm9Shift(u32 shift)
     n->ARM9Timestamp <<= shift;
     n->ARM9Target <<= shift;
     n->ARM9.UpdateRegionTimings(0x00000, 0x100000);
+#ifdef JIT_ENABLED
     n->JIT.ResetBlockCache();
+#endif
 }
 
 u32 boostShift() { return ds->cpuBoost ? 2 : 1; }
@@ -185,6 +214,7 @@ extern "C" {
 
 bool pk_nds_is_rom(const char* path)
 {
+    if (!path || !*path) return false;
     FILE* f = fopen(path, "rb");
     if (!f) return false;
     u8 h[0x160];
@@ -197,18 +227,43 @@ bool pk_nds_is_rom(const char* path)
 bool pk_ndsm_init(const char* romPath, const char* savePath, int sampleRate)
 {
     pk_ndsm_deinit();
-    // Read once, into the buffer melonDS keeps (a DS ROM is up to 512 MB: no second copy).
-    std::unique_ptr<u8[]> rom;
+    if (!romPath || !*romPath) {
+        LOGE("can't read the ROM");
+        return false;
+    }
+    // Map MAP_PRIVATE so 128-512 MB DS ROMs stay clean, kernel-evictable pages on iOS/Android (copy-on-write only
+    // for the 2 KB secure area if SetCart re-encrypts it), falling back to a heap read if mmap fails.
+    NDSCart::ROMBuffer rom {nullptr, NDSCart::ROMDeleter{}};
     u32 romLen = 0;
-    if (FILE* f = fopen(romPath, "rb")) {
-        fseek(f, 0, SEEK_END);
-        long n = ftell(f);
-        fseek(f, 0, SEEK_SET);
-        if (n >= 0x200 && n <= (512L << 20)) {
-            rom = std::make_unique<u8[]>((size_t) n);
-            romLen = fread(rom.get(), 1, (size_t) n, f) == (size_t) n ? (u32) n : 0;
+#ifndef _WIN32
+    int fd = open(romPath, O_RDONLY);
+    if (fd >= 0) {
+        struct stat st {};
+        if (fstat(fd, &st) == 0 && st.st_size >= 0x200 && st.st_size <= (512L << 20)) {
+            size_t mapSize = (size_t) st.st_size;
+            void* mapped = mmap(nullptr, mapSize, PROT_READ | PROT_WRITE, MAP_PRIVATE, fd, 0);
+            if (mapped != MAP_FAILED) {
+                rom = NDSCart::ROMBuffer(static_cast<u8*>(mapped), NDSCart::ROMDeleter{unmapRom, mapSize, nullptr});
+                romLen = (u32) mapSize;
+            }
         }
-        fclose(f);
+        close(fd);
+    }
+#endif
+    if (!romLen) {
+        if (FILE* f = fopen(romPath, "rb")) {
+            fseek(f, 0, SEEK_END);
+            long n = ftell(f);
+            fseek(f, 0, SEEK_SET);
+            if (n >= 0x200 && n <= (512L << 20)) {
+                auto heap = std::make_unique<u8[]>((size_t) n);
+                if (fread(heap.get(), 1, (size_t) n, f) == (size_t) n) {
+                    rom = NDSCart::MakeROMBuffer(std::move(heap));
+                    romLen = (u32) n;
+                }
+            }
+            fclose(f);
+        }
     }
     if (!romLen) {
         LOGE("can't read the ROM");
@@ -231,12 +286,16 @@ bool pk_ndsm_init(const char* romPath, const char* savePath, int sampleRate)
 
     NDSArgs args;
     args.OutputSampleRate = sampleRate;
+#ifdef JIT_ENABLED
     // The JIT with fast memory: the DS's memory mapped where the compiled code reaches it directly, a fault mapping a
     // page or sending the access to the slow path. The fault handler (ARMJIT_Memory::SigsegvHandler) is melonDS's own,
     // set up with the JIT whether fast memory is on or not; it takes only faults in compiled code and passes the rest to
     // the handler before it (crash reporting's, set up at app start; pk_wide.c's guard). Off where melonDS can't
     // (IsFastMemSupported: page sizes other than 4 / 16 KB); 32-bit ARM has no JIT at all.
     args.JIT = JITArgs {32, true, true, true};
+#else
+    args.JIT = std::nullopt;
+#endif
     ds->nds = new NDS(std::move(args), &ds->host);
     ds->nds->Reset();
 
@@ -280,7 +339,9 @@ void pk_ndsm_deinit(void)
     if (ds->nds) {
         pk_ndsm_flush_save();
         pk_nds_wide_set(nullptr, false);
+#ifdef PK_NDS_GL
         pk_nds_gl_end(ds->nds);
+#endif
         pk_nds_music_end(true);
         ds->nds->Stop();
         delete ds->nds;
@@ -332,6 +393,7 @@ void pk_ndsm_run_frame(void)
 {
     if (!ds) return;
     NDS* nds = ds->nds;
+#ifdef PK_NDS_GL
     if (ds->scalePending) {
         ds->scalePending = false;
         pk_nds_wide_sync();
@@ -339,6 +401,9 @@ void pk_ndsm_run_frame(void)
     }
     bool gpu = pk_nds_gl_scale() > 1;
     if (gpu) pk_nds_gl_begin_frame();
+#else
+    const bool gpu = false;
+#endif
     nds->SetKeyMask(~ds->keys & 0xFFF);
     u32 t = touch.load();
     if (t & 0x80000000u) nds->TouchScreen((u16) ((t >> 8) & 0xFF), (u16) (t & 0xFF));
@@ -384,6 +449,7 @@ void pk_ndsm_run_frame(void)
         pk_nds_wide_frame(nds, gpu ? ds->topArgb : nds->GPU.Framebuffer[fb][0].get(), draw, overworld, drawNext, battle);
     }
     ds->presented = false;
+#ifdef PK_NDS_GL
     if (gpu && draw) {
         bool win = ds->wide && ds->winW > 0 && ds->winH > 0;
         ds->presented = pk_nds_gl_frame(nds, win ? ds->winX : 0, win ? ds->winY : 0, win ? ds->winW : PK_NDS_W,
@@ -394,6 +460,7 @@ void pk_ndsm_run_frame(void)
             ds->topArgb[i] = 0xFF000000u | ((p & 0xFF) << 16) | (p & 0xFF00) | ((p >> 16) & 0xFF);
         }
     }
+#endif
     if (ds->saveDirty && ++ds->saveQuiet >= SAVE_QUIET_FRAMES) pk_ndsm_flush_save();
 }
 
@@ -607,8 +674,10 @@ bool pk_ndsm_code_write(uint32_t addr, const uint8_t* src, int len)
     if (!ds || !src || len <= 0) return false;
     if ((addr & 0xFF000000u) == 0x02000000u) {
         for (int i = 0; i < len; i++) ds->nds->MainRAM[(addr + (u32) i) & ds->nds->MainRAMMask] = src[i];
+#ifdef JIT_ENABLED
         for (u32 a = addr & ~3u; a < addr + (u32) len; a += 4)
             ds->nds->JIT.CheckAndInvalidate<0, ARMJIT_Memory::memregion_MainRAM>(a);
+#endif
         return true;
     }
     if (addr >= PK_NDS_HOOK_ADDR && addr + (u32) len <= 0x02000000u) {
@@ -734,7 +803,9 @@ static void expWrite16(uint32_t a, uint16_t v)
 {
     ds->nds->MainRAM[a & ds->nds->MainRAMMask] = (u8) v;
     ds->nds->MainRAM[(a + 1) & ds->nds->MainRAMMask] = (u8) (v >> 8);
+#ifdef JIT_ENABLED
     ds->nds->JIT.CheckAndInvalidate<0, ARMJIT_Memory::memregion_MainRAM>(a & ~3u);   // the JIT's copy of that code goes with it
+#endif
 }
 
 // EXP SHARE (pk_nds_exp_share_tick): the battle's masks and FULL EXP's patch, after every frame.
@@ -759,7 +830,9 @@ void pk_ndsm_set_cpu_boost(bool on)
 void pk_nds_set_wild_rates(const int32_t* triples, int n)
 {
     pk_nds_field_set_rates(triples, n);
+#ifdef PK_NDS_MULTI_CORE
     pk_ndsb_set_wild_rates(triples, n);   // BananaDS's own copy of the field read
+#endif
 }
 
 int pk_ndsm_set_cheats(const uint32_t* words, int nWords, const int32_t* lengths, int nCheats)
@@ -817,25 +890,60 @@ void pk_ndsm_wide_window(int x, int y, int w, int h)
 
 void pk_ndsm_set_scale(int scale)
 {
+#ifdef PK_NDS_GL
     if (!ds) return;
     ds->scaleWant = scale;
     ds->scalePending = true;
+#else
+    (void) scale;
+#endif
 }
 
-int pk_ndsm_scale(void) { return ds ? pk_nds_gl_scale() : 1; }
+int pk_ndsm_scale(void)
+{
+#ifdef PK_NDS_GL
+    return ds ? pk_nds_gl_scale() : 1;
+#else
+    return 1;
+#endif
+}
 
-int pk_nds_gpu_supported(void) { return pk_nds_gl_supported(); }
+int pk_nds_gpu_supported(void)
+{
+#ifdef PK_NDS_GL
+    return pk_nds_gl_supported();
+#else
+    return 0;
+#endif
+}
 
 bool pk_ndsm_presented(void) { return ds && ds->presented; }
 
-bool pk_ndsm_gpu_frame_info(int64_t timestamp, int32_t out[6]) { return pk_nds_gl_frame_info(timestamp, out); }
+bool pk_ndsm_gpu_frame_info(int64_t timestamp, int32_t out[6])
+{
+#ifdef PK_NDS_GL
+    return pk_nds_gl_frame_info(timestamp, out);
+#else
+    (void) timestamp;
+    (void) out;
+    return false;
+#endif
+}
 
+#ifdef __ANDROID__
 void pk_nds_set_window(ANativeWindow* window)
 {
+#ifdef PK_NDS_MULTI_CORE
     if (window) ANativeWindow_acquire(window);   // a reference for BananaDS's too
     pk_ndsb_set_window(window);
+#endif
+#ifdef PK_NDS_GL
     pk_nds_gl_set_window(window);
+#else
+    if (window) ANativeWindow_release(window);
+#endif
 }
+#endif
 
 int pk_ndsm_wide_scene(void)
 {

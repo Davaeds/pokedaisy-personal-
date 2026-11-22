@@ -31,8 +31,10 @@ static PkNdsCallMemory callMemory(NDS* nds)
             const auto* bytes = static_cast<const u8*>(src);
             for (u32 i = 0; i < len; ++i)
                 n->ARM9.ITCM[(addr + i) & (ITCMPhysicalSize - 1)] = bytes[i];
+#ifdef JIT_ENABLED
             for (u32 a = addr & ~3u; a < addr + len; a += 4)
                 n->JIT.CheckAndInvalidate<0, ARMJIT_Memory::memregion_ITCM>(a);
+#endif
         }
     };
 }

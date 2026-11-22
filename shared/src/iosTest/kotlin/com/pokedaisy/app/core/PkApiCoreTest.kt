@@ -4,18 +4,26 @@ package com.pokedaisy.app.core
 
 import com.pokedaisy.app.companion.data.EmulatorCore
 import com.pokedaisy.app.companion.data.InProcessReader
+import com.pokedaisy.app.core.pkapi.PK_API_PLATFORM_NDS
+import com.pokedaisy.app.core.pkapi.pk_api_ra_read_memory
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.get
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.toKString
+import kotlinx.cinterop.usePinned
 import okio.Path.Companion.toPath
+import platform.posix.fclose
+import platform.posix.fopen
+import platform.posix.fwrite
 import platform.posix.getenv
 import platform.posix.unlink
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -338,6 +346,171 @@ class PkApiCoreTest {
         assertContentEquals(byteArrayOf(0x5A, 0x6B, 0x12, 0x34), calls.read(0xC123, 4))
         PkApiCore.stop()
         assertEquals(-1L, calls.call(0x03004001))
+    }
+
+    private fun writeBytes(path: String, bytes: ByteArray) {
+        val f = assertNotNull(fopen(path, "wb"), "cannot create $path")
+        try {
+            if (bytes.isNotEmpty()) {
+                bytes.usePinned { fwrite(it.addressOf(0), 1u, bytes.size.toULong(), f) }
+            }
+        } finally {
+            fclose(f)
+        }
+    }
+
+    private fun putU32(dst: ByteArray, off: Int, v: Int) {
+        dst[off] = (v and 0xFF).toByte()
+        dst[off + 1] = ((v ushr 8) and 0xFF).toByte()
+        dst[off + 2] = ((v ushr 16) and 0xFF).toByte()
+        dst[off + 3] = ((v ushr 24) and 0xFF).toByte()
+    }
+
+    private fun minimalDiagnosticNds(size: Int = 0x12000): ByteArray {
+        val rom = ByteArray(size)
+        "PD DS TEST  ".encodeToByteArray().copyInto(rom, 0)
+        "DSPT".encodeToByteArray().copyInto(rom, 0x0C)
+        rom[0x1E] = 1 // ROMVersion
+        putU32(rom, 0x20, 0x200)      // ARM9 ROM offset
+        putU32(rom, 0x24, 0x02000000) // ARM9 entry
+        putU32(rom, 0x28, 0x02000000) // ARM9 RAM address
+        putU32(rom, 0x2C, 4)          // ARM9 size
+        putU32(rom, 0x30, 0x400)      // ARM7 ROM offset
+        putU32(rom, 0x34, 0x03800000) // ARM7 entry
+        putU32(rom, 0x38, 0x03800000) // ARM7 RAM address
+        putU32(rom, 0x3C, 4)          // ARM7 size
+        putU32(rom, 0x80, size)       // ROMSize
+        putU32(rom, 0x84, 0x200)      // HeaderSize
+        rom[0x15C] = 0x56.toByte()
+        rom[0x15D] = 0xCF.toByte()
+        // Infinite loop (b .) on both CPUs.
+        putU32(rom, 0x200, 0xEAFFFFFE.toInt())
+        putU32(rom, 0x400, 0xEAFFFFFE.toInt())
+        return rom
+    }
+
+    @Test
+    fun ndsRomDetectionAndInactiveDefaults() {
+        assertEquals(2, PK_API_PLATFORM_NDS)
+        assertEquals(EmulatorCore.PLATFORM_NDS, PK_API_PLATFORM_NDS)
+        assertFalse(PkApiCore.ndsIsRom("$dir/does-not-exist.nds"))
+        assertFalse(PkApiCore.ndsIsRom("$dir/diagnostic.gba"))
+        assertFalse(PkApiCore.ndsIsRom("$dir/diagnostic.gb"))
+
+        val shortFile = "$dir/short.nds"
+        val badCrcFile = "$dir/badcrc.nds"
+        val goodFile = "$dir/good.nds"
+        try {
+            writeBytes(shortFile, ByteArray(0x100))
+            assertFalse(PkApiCore.ndsIsRom(shortFile))
+
+            writeBytes(badCrcFile, ByteArray(0x200))
+            assertFalse(PkApiCore.ndsIsRom(badCrcFile))
+
+            val header = ByteArray(0x200)
+            header[0x15C] = 0x56.toByte()
+            header[0x15D] = 0xCF.toByte()
+            writeBytes(goodFile, header)
+            assertTrue(PkApiCore.ndsIsRom(goodFile))
+        } finally {
+            unlink(shortFile)
+            unlink(badCrcFile)
+            unlink(goodFile)
+        }
+
+        PkApiCore.stop()
+        assertFalse(PkApiCore.ndsActive)
+        assertEquals(-1, PkApiCore.ndsCore)
+        assertNull(PkApiCore.ndsBottom())
+        assertEquals(1, PkApiCore.ndsScale)
+        assertEquals(0, PkApiCore.ndsGpuSupported)
+        assertFalse(PkApiCore.ndsFrameDrawn)
+        assertEquals(0, PkApiCore.ndsFade)
+        assertEquals(0, PkApiCore.ndsFieldBits)
+        assertEquals(-1, PkApiCore.ndsRomRevision)
+        assertEquals(-1, PkApiCore.ndsCheats(intArrayOf(), intArrayOf()))
+        assertEquals(0, PkApiCore.ndsAction(1))
+        assertEquals(-1, PkApiCore.ndsActionStatus(1))
+        assertNull(PkApiCore.ndsActionResults(1))
+        assertFalse(PkApiCore.ndsCodeWrite(0x02000000, byteArrayOf(1)))
+    }
+
+    @Test
+    fun ndsCoreBootsMmapRomAndExposesPlatformMemoryAndSoftwareSeam() {
+        val romPath = "$dir/diagnostic-ios.nds"
+        // Non-power-of-two size exercises mmap backing + ROMMask/ROMLength handling without copying.
+        writeBytes(romPath, minimalDiagnosticNds(size = 0x12000))
+        try {
+            assertTrue(PkApiCore.ndsIsRom(romPath))
+            assertTrue(PkApiCore.start(romPath, null))
+            assertSame(PkApiCore, EmulatorCore.current)
+            assertEquals(PK_API_PLATFORM_NDS, PkApiCore.platform())
+            assertEquals(EmulatorCore.PLATFORM_NDS, PkApiCore.platform())
+            assertTrue(PkApiCore.ndsActive)
+            assertEquals(0, PkApiCore.ndsCore)
+            assertEquals(PkApiCore.NDS_WIDTH, PkApiCore.videoWidth)
+            assertEquals(PkApiCore.NDS_HEIGHT, PkApiCore.videoHeight)
+            assertNotNull(PkApiCore.video())
+            assertNotNull(PkApiCore.ndsBottom())
+            assertEquals("DSPT", PkApiCore.romCode())
+            assertEquals(1, PkApiCore.ndsRomRevision)
+            assertEquals(0x12000L, PkApiCore.romSize())
+
+            // Software-only GPU seam returns 1x scale / 0 GPU supported.
+            assertEquals(0, PkApiCore.ndsGpuSupported)
+            PkApiCore.ndsSetScale(4)
+            PkApiCore.ndsSetDraw(draw = true, drawNext = true)
+            PkApiCore.ndsTouch(true, 128, 96)
+            PkApiCore.setKeys(PkApiCore.KEY_X or PkApiCore.KEY_Y)
+            PkApiCore.ndsCpuBoost(true)
+            PkApiCore.ndsKeepStartMenu(true)
+            PkApiCore.ndsSetWildOff(true)
+            PkApiCore.ndsExpShare(1, 0x3F)
+            assertEquals(0, PkApiCore.ndsCheats(intArrayOf(), intArrayOf()))
+            PkApiCore.runFrame()
+            assertEquals(1, PkApiCore.ndsScale)
+            assertTrue(PkApiCore.ndsFrameDrawn)
+
+            // Main RAM write/read + RetroAchievements NDS address space (Main RAM + DSi zero gap + DTCM).
+            val probe = byteArrayOf(0x5A, 0xA5.toByte(), 0x33, 0xCC.toByte())
+            assertTrue(PkApiCore.write(0x02100000, probe))
+            assertContentEquals(probe, PkApiCore.readBytes(0x02100000, probe.size))
+
+            val raRam = ByteArray(4)
+            val raRamRead = raRam.usePinned {
+                pk_api_ra_read_memory(0x100000u, it.addressOf(0).reinterpret(), 4u)
+            }
+            assertEquals(4u, raRamRead)
+            assertContentEquals(probe, raRam)
+
+            val raGap = ByteArray(4) { 0x77 }
+            val raGapRead = raGap.usePinned {
+                pk_api_ra_read_memory(0x400000u, it.addressOf(0).reinterpret(), 4u)
+            }
+            assertEquals(4u, raGapRead)
+            assertContentEquals(ByteArray(4), raGap)
+
+            val raDtcm = ByteArray(16)
+            val raDtcmRead = raDtcm.usePinned {
+                pk_api_ra_read_memory(0x1000000u, it.addressOf(0).reinterpret(), 16u)
+            }
+            assertEquals(16u, raDtcmRead)
+
+            val raOobRead = raRam.usePinned {
+                pk_api_ra_read_memory(0x1004000u, it.addressOf(0).reinterpret(), 4u)
+            }
+            assertEquals(0u, raOobRead)
+
+            // Teardown cleanly unmaps the ROM and resets platform state.
+            PkApiCore.stop()
+            assertFalse(PkApiCore.ndsActive)
+            assertEquals(-1, PkApiCore.platform())
+            assertNull(PkApiCore.ndsBottom())
+            assertNull(PkApiCore.readBytes(0x02100000, 4))
+        } finally {
+            PkApiCore.stop()
+            unlink(romPath)
+        }
     }
 
 }

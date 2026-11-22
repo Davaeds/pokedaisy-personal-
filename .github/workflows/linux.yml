@@ -5,7 +5,7 @@ on:
   pull_request:
   push:
     branches: [main, dev]
-    paths: ['linux/**', '3ds/**', 'shared/src/commonMain/cpp/pk_savevf.*', 'shared/src/commonMain/kotlin/com/pokedaisy/app/companion/i18n/Tr*.kt', 'libretro/**', 'third_party/mgba', 'third_party/armgba', 'third_party/zlib', 'third_party/dsperate-lr', 'app/src/main/cpp/nds/pk_nds_field.*', '.github/workflows/linux.yml', 'gamedata/**']
+    paths: ['linux/**', '3ds/**', 'shared/src/commonMain/cpp/pk_savevf.*', 'shared/src/commonMain/kotlin/com/pokedaisy/app/companion/i18n/Tr*.kt', 'libretro/**', 'third_party/mgba', 'third_party/armgba', 'third_party/zlib', 'third_party/dsperate-lr', 'shared/src/commonMain/cpp/nds/pk_nds_field.*', '.github/workflows/linux.yml', 'gamedata/**']
   workflow_dispatch:
   workflow_call:
     inputs:

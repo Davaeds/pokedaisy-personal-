@@ -8,6 +8,8 @@ exactly the patch, compared by `git patch-id` (formatting and diff settings don'
 
     git -C third_party/melonds diff > third_party/patches/melonds-pokedaisy.patch
 """
+from __future__ import annotations
+
 import subprocess
 import sys
 from pathlib import Path

@@ -16,10 +16,16 @@ val sharedJvmFixtures = rootDir.resolve("test-fixtures")
 // So the iOS compile needs a Mac; the Android build never runs it.
 val pkCoreDir = layout.buildDirectory.dir("pkcore")
 val buildIosCore by tasks.registering(Exec::class) {
-    description = "Builds the emulator core (pk_api.h) for the iPad and the iPad simulator."
+    description = "Builds the emulator core (pk_api.h + melonDS) for the iPhone/iPad and simulator."
     val cpp = rootDir.resolve("shared/src/commonMain/cpp")
-    inputs.files(fileTree(cpp) { include("pk_*.c", "pk_*.h", "pk_*.cmake", "pk_*.patch", "pk_*.inc") })
+    inputs.files(fileTree(cpp) {
+        include("pk_*.c", "pk_*.h", "pk_*.cmake", "pk_*.patch", "pk_*.inc", "nds/**/*.cpp", "nds/**/*.h", "nds/**/*.c")
+    })
     inputs.files(fileTree(projectDir.resolve("native")))
+    inputs.files(
+        rootDir.resolve("third_party/patches/melonds-pokedaisy.patch"),
+        rootDir.resolve("third_party/patches/apply_melonds_patch.cmake"),
+    )
     outputs.dir(pkCoreDir)
     commandLine(projectDir.resolve("native/build_ios_core.sh").path, pkCoreDir.get().asFile.path)
 }
@@ -42,7 +48,10 @@ kotlin {
     listOf(iosArm64() to "ios-arm64", iosSimulatorArm64() to "ios-arm64-simulator").forEach { (target, slice) ->
         target.compilations.getByName("main").cinterops.create("pkapi") {
             definitionFile.set(project.file("src/nativeInterop/cinterop/pkapi.def"))
-            includeDirs(rootDir.resolve("shared/src/commonMain/cpp"))
+            includeDirs(
+                rootDir.resolve("shared/src/commonMain/cpp"),
+                rootDir.resolve("shared/src/commonMain/cpp/nds"),
+            )
             extraOpts("-libraryPath", pkCoreDir.get().dir(slice).asFile.path)
         }
     }

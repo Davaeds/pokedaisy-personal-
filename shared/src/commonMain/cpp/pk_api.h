@@ -22,20 +22,21 @@ extern "C" {
 #define PK_API_PLATFORM_NONE (-1)
 #define PK_API_PLATFORM_GBA 0
 #define PK_API_PLATFORM_GB 1
+#define PK_API_PLATFORM_NDS 2
 
-/** The GBA's keys as pk_api_set_keys' bits (a Game Boy game ignores L / R). */
+/** The GBA/DS keys as pk_api_set_keys' bits (a Game Boy game ignores L / R / X / Y; GBA ignores X / Y). */
 enum {
     PK_API_KEY_A = 1 << 0, PK_API_KEY_B = 1 << 1, PK_API_KEY_SELECT = 1 << 2, PK_API_KEY_START = 1 << 3,
     PK_API_KEY_RIGHT = 1 << 4, PK_API_KEY_LEFT = 1 << 5, PK_API_KEY_UP = 1 << 6, PK_API_KEY_DOWN = 1 << 7,
-    PK_API_KEY_R = 1 << 8, PK_API_KEY_L = 1 << 9
+    PK_API_KEY_R = 1 << 8, PK_API_KEY_L = 1 << 9, PK_API_KEY_X = 1 << 10, PK_API_KEY_Y = 1 << 11
 };
 
-/** Starts the game at [romPath] (a .gba, .gb or .gbc), any game before it closed first. [savePath] (may be NULL) is
+/** Starts the game at [romPath] (a .gba, .gb, .gbc or .nds), any game before it closed first. [savePath] (may be NULL) is
  * its battery save, created if missing and written as the game saves; a file it can't write still loads. */
 bool pk_api_init(const char* romPath, const char* savePath);
 /** Closes the game: its save written and closed, everything it held freed. Nothing up = nothing to do. */
 void pk_api_deinit(void);
-/** PK_API_PLATFORM_GBA / _GB, or _NONE with no game up. */
+/** PK_API_PLATFORM_GBA / _GB / _NDS, or _NONE with no game up. */
 int pk_api_platform(void);
 
 /** The last frame, pk_api_video_width() x pk_api_video_height() pixels of 4 bytes (R, G, B, unused), rows packed;

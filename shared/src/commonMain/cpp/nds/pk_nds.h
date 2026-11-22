@@ -146,10 +146,12 @@ int pk_nds_gpu_supported(void);
 bool pk_nds_presented(void);
 // The GPU path's frame presented at [timestamp]: its window (x, y, w, h in DS pixels) and texel size into out[6].
 bool pk_nds_gpu_frame_info(int64_t timestamp, int32_t out[6]);
+#ifdef __ANDROID__
 // The game screen's window for the GPU path's frames (EmulatorView's SurfaceTexture), or NULL; takes the reference.
 // Any thread, with or without a DS up.
 struct ANativeWindow;
 void pk_nds_set_window(struct ANativeWindow* window);
+#endif
 
 // The cart header's 4-letter game code (CPUE for Platinum) into out[5], and its revision byte.
 bool pk_nds_rom_code(char out[5]);

@@ -71,9 +71,11 @@ bool pk_nds_music_begin(NDS* live, int sampleRate)
     NDS& n = *music.nds;
     Savestate load(save.Buffer(), save.Length(), false);
     bool loaded = !load.Error && n.DoSavestate(&load) && !load.Error;
+#ifdef JIT_ENABLED
     // Its JIT compiler, built and reset though unused, put this thread's JIT memory in write mode (Apple Silicon only:
     // pthread_jit_write_protect_np is per thread): back to executing, or [live]'s JIT code faults.
     live->JIT.JitEnableExecute();
+#endif
     if (!loaded) return false;
     // The ARM9 stopped for good: halted with no interrupt that could wake it. The game's logic, its screens and its
     // commands to the sound driver all stop with it; the ARM7 plays on.

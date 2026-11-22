@@ -76,6 +76,35 @@ import com.pokedaisy.app.core.pkapi.pk_api_wide_skipped
 import com.pokedaisy.app.core.pkapi.pk_api_wide_fault
 import com.pokedaisy.app.core.pkapi.pk_api_wide_wants_close
 import com.pokedaisy.app.core.pkapi.pk_api_wide_scene
+import com.pokedaisy.app.core.pkapi.PK_NDS_H
+import com.pokedaisy.app.core.pkapi.PK_NDS_W
+import com.pokedaisy.app.core.pkapi.pk_nds_action
+import com.pokedaisy.app.core.pkapi.pk_nds_action_results
+import com.pokedaisy.app.core.pkapi.pk_nds_action_status
+import com.pokedaisy.app.core.pkapi.pk_nds_active
+import com.pokedaisy.app.core.pkapi.pk_nds_bottom
+import com.pokedaisy.app.core.pkapi.pk_nds_code_write
+import com.pokedaisy.app.core.pkapi.pk_nds_core
+import com.pokedaisy.app.core.pkapi.pk_nds_fade
+import com.pokedaisy.app.core.pkapi.pk_nds_field_bits
+import com.pokedaisy.app.core.pkapi.pk_nds_frame_drawn
+import com.pokedaisy.app.core.pkapi.pk_nds_gpu_supported
+import com.pokedaisy.app.core.pkapi.pk_nds_is_rom
+import com.pokedaisy.app.core.pkapi.pk_nds_rom_revision
+import com.pokedaisy.app.core.pkapi.pk_nds_scale
+import com.pokedaisy.app.core.pkapi.pk_nds_set_cheats
+import com.pokedaisy.app.core.pkapi.pk_nds_set_cpu_boost
+import com.pokedaisy.app.core.pkapi.pk_nds_set_draw
+import com.pokedaisy.app.core.pkapi.pk_nds_set_exp_share
+import com.pokedaisy.app.core.pkapi.pk_nds_set_keep_start_menu
+import com.pokedaisy.app.core.pkapi.pk_nds_set_scale
+import com.pokedaisy.app.core.pkapi.pk_nds_set_wild_off
+import com.pokedaisy.app.core.pkapi.pk_nds_set_wild_rates
+import com.pokedaisy.app.core.pkapi.pk_nds_touch
+import com.pokedaisy.app.core.pkapi.pk_nds_wide_draw
+import com.pokedaisy.app.core.pkapi.pk_nds_wide_enable
+import com.pokedaisy.app.core.pkapi.pk_nds_wide_scene
+import com.pokedaisy.app.core.pkapi.pk_nds_wide_window
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.COpaquePointer
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -122,7 +151,7 @@ object PkApiCore : EmulatorCore, RomOptionPatcher, GameCalls, FlightCore, Follow
     /** Replace enabled GBA cheats between frames; the C API owns the existing core lock and patch bookkeeping. */
     fun applyCheats(text: String): Int = pk_api_cheats_apply(text)
 
-    /** The keys as [setKeys] takes them (pk_api.h's PK_API_KEY_*; a Game Boy game ignores L / R). */
+    /** The keys as [setKeys] takes them (pk_api.h's PK_API_KEY_*; Game Boy ignores L/R/X/Y; GBA ignores X/Y). */
     const val KEY_A = 1 shl 0
     const val KEY_B = 1 shl 1
     const val KEY_SELECT = 1 shl 2
@@ -133,6 +162,11 @@ object PkApiCore : EmulatorCore, RomOptionPatcher, GameCalls, FlightCore, Follow
     const val KEY_DOWN = 1 shl 7
     const val KEY_R = 1 shl 8
     const val KEY_L = 1 shl 9
+    const val KEY_X = 1 shl 10
+    const val KEY_Y = 1 shl 11
+
+    const val NDS_WIDTH = PK_NDS_W
+    const val NDS_HEIGHT = PK_NDS_H
 
     /** The rate [audio]'s samples come at, unless [setAudioRate] moves it. */
     const val SAMPLE_RATE = 48000
@@ -322,4 +356,121 @@ object PkApiCore : EmulatorCore, RomOptionPatcher, GameCalls, FlightCore, Follow
         val ok = out.usePinned { pk_api_rom_read(off, it.addressOf(0).reinterpret(), len) }
         return if (ok) out else null
     }
+
+    // --- Nintendo DS (melonDS interpreter, pk_nds.h) ---
+
+    /** Whether [path] has a Nintendo DS cartridge header (Nintendo logo CRC16 at 0x15C). */
+    fun ndsIsRom(path: String): Boolean = pk_nds_is_rom(path)
+
+    /** True while a Nintendo DS game is running. */
+    val ndsActive: Boolean get() = pk_nds_active()
+
+    /** The active DS core id (0 = melonDS), or -1 when no DS game is up. */
+    val ndsCore: Int get() = pk_nds_core()
+
+    /** Bottom screen RGBA8888 framebuffer (256x192 words), or null with no DS game up. Emu thread. */
+    fun ndsBottom(): COpaquePointer? = if (pk_nds_active()) pk_nds_bottom() else null
+
+    /** Stylus input on the bottom screen (0..255, 0..191), or lifted when [down] is false. Any thread. */
+    fun ndsTouch(down: Boolean, x: Int, y: Int) = pk_nds_touch(down, x, y)
+
+    /** Fast-forward frame skip hints for this frame and the next. Emu thread, before [runFrame]. */
+    fun ndsSetDraw(draw: Boolean, drawNext: Boolean) {
+        if (pk_nds_active()) pk_nds_set_draw(draw, drawNext)
+    }
+
+    /** Whether the last [runFrame] actually drew its frame. Emu thread. */
+    val ndsFrameDrawn: Boolean get() = pk_nds_active() && pk_nds_frame_drawn()
+
+    /** DS CPU BOOST (2x ARM9 clock). Emu thread. */
+    fun ndsCpuBoost(on: Boolean) {
+        if (pk_nds_active()) pk_nds_set_cpu_boost(on)
+    }
+
+    /** Action Replay DS cheat codes; returns count loaded or -1 when no DS game is up. Emu thread. */
+    fun ndsCheats(words: IntArray, lengths: IntArray): Int {
+        if (!pk_nds_active()) return -1
+        if (lengths.isEmpty()) return pk_nds_set_cheats(null, 0, null, 0)
+        if (words.isEmpty()) return pk_nds_set_cheats(null, 0, null, 0)
+        return words.usePinned { w ->
+            lengths.usePinned { l ->
+                pk_nds_set_cheats(w.addressOf(0).reinterpret(), words.size, l.addressOf(0), lengths.size)
+            }
+        }
+    }
+
+    /** Gen 4 EXP SHARE (0 off, 1 SPLIT, 2 FULL EXP) with non-egg party slot bitmask. Emu thread. */
+    fun ndsExpShare(mode: Int, mask: Int) {
+        if (pk_nds_active()) pk_nds_set_exp_share(mode, mask.toUInt())
+    }
+
+    /** Writes code bytes into DS Main RAM or spare ITCM (Instant Text / Reusable TMs). Emu thread. */
+    fun ndsCodeWrite(addr: Long, bytes: ByteArray): Boolean {
+        if (!pk_nds_active() || addr !in 0L..0xFFFFFFFFL || bytes.isEmpty()) return false
+        return bytes.usePinned { pk_nds_code_write(addr.toUInt(), it.addressOf(0).reinterpret(), bytes.size) }
+    }
+
+    /** Keep the floating X menu open after leaving a touch menu screen. Emu thread. */
+    fun ndsKeepStartMenu(on: Boolean) {
+        if (pk_nds_active()) pk_nds_set_keep_start_menu(on)
+    }
+
+    /** Master brightness fade factor for both engines (engine A bits 0..7, B bits 8..15). Emu thread. */
+    val ndsFade: Int get() = if (pk_nds_active()) pk_nds_fade() else 0
+
+    /** Field state bits for the current DS frame. Emu thread. */
+    val ndsFieldBits: Int get() = if (pk_nds_active()) pk_nds_field_bits() else 0
+
+    /** Suppress DS random wild encounters when [off] is true. Emu thread. */
+    fun ndsSetWildOff(off: Boolean) {
+        if (pk_nds_active()) pk_nds_set_wild_off(off)
+    }
+
+    /** Provide [map, grass, surf] triples for restoring wild encounter rates. Emu thread. */
+    fun ndsWildRates(triples: IntArray) {
+        if (!pk_nds_active()) return
+        if (triples.isEmpty()) pk_nds_set_wild_rates(null, 0)
+        else triples.usePinned { pk_nds_set_wild_rates(it.addressOf(0), triples.size / 3) }
+    }
+
+    /** Queue a DS field action (PC, FLY_CHECK, FLY) for the next frame; returns sequence id or 0. Emu thread. */
+    fun ndsAction(action: Int, a0: Int = 0, a1: Int = 0, a2: Int = 0, a3: Int = 0): Int {
+        if (!pk_nds_active()) return 0
+        val args = intArrayOf(a0, a1, a2, a3)
+        return args.usePinned { pk_nds_action(action, it.addressOf(0).reinterpret()) }
+    }
+
+    /** Status of a queued DS action: 1 ran, 0 waiting, -1 failed/unavailable. Emu thread. */
+    fun ndsActionStatus(seq: Int): Int = if (pk_nds_active()) pk_nds_action_status(seq) else -1
+
+    /** Results of a completed DS action (32 words), or null if not ready. Emu thread. */
+    fun ndsActionResults(seq: Int): IntArray? {
+        if (!pk_nds_active()) return null
+        val out = IntArray(32)
+        val ok = out.usePinned { pk_nds_action_results(seq, it.addressOf(0).reinterpret()) }
+        return if (ok) out else null
+    }
+
+    /** DS EXPAND controls. Emu thread. */
+    fun ndsWideEnable(on: Boolean) {
+        if (pk_nds_active()) pk_nds_wide_enable(on)
+    }
+    fun ndsWideWindow(x: Int, y: Int, w: Int, h: Int) {
+        if (pk_nds_active()) pk_nds_wide_window(x, y, w, h)
+    }
+    fun ndsWideDraw(out: IntArray, x: Int, y: Int, w: Int, h: Int): Boolean {
+        if (!pk_nds_active() || w <= 0 || h <= 0 || out.size < w * h) return false
+        return out.usePinned { pk_nds_wide_draw(it.addressOf(0).reinterpret(), x, y, w, h) }
+    }
+    val ndsWideScene: Int get() = if (pk_nds_active()) pk_nds_wide_scene() else com.pokedaisy.app.WideCamera.SCENE_OFF
+
+    /** DS RESOLUTION seam (returns 1 / 0 while software-only on iOS). */
+    fun ndsSetScale(scale: Int) {
+        if (pk_nds_active()) pk_nds_set_scale(scale)
+    }
+    val ndsScale: Int get() = if (pk_nds_active()) pk_nds_scale() else 1
+    val ndsGpuSupported: Int get() = pk_nds_gpu_supported()
+
+    /** Loaded DS cart header revision byte, or -1 with no DS game. */
+    val ndsRomRevision: Int get() = if (pk_nds_active()) pk_nds_rom_revision() else -1
 }

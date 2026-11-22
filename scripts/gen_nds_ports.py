@@ -5,7 +5,7 @@
     python3 scripts/gen_nds_ports.py --check   # exit 1 if a written file is stale (CI, make check)
 
 Out:
-  - app/src/main/cpp/nds/pk_nds_ports_gen.h: PK_NDS_PORTS4 (HeartGold / SoulSilver builds), PK_NDS_PORTS4P (Platinum builds)
+  - shared/src/commonMain/cpp/nds/pk_nds_ports_gen.h: PK_NDS_PORTS4 (HeartGold / SoulSilver builds), PK_NDS_PORTS4P (Platinum builds)
     and PK_NDS_PORTS5 (Black / White and their sequels), which pk_nds_field.cpp and pk_nds_call.cpp turn into full tables
     from the base cart's;
   - the app's NdsPortsGen.kt: NDS_PORTS, what the Kotlin side reads (DsPorts.kt builds the configs).
@@ -16,7 +16,7 @@ import tomllib
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SRC = os.path.join(ROOT, "gamedata", "nds", "ports.toml")
-C_OUT = os.path.join(ROOT, "app", "src", "main", "cpp", "nds", "pk_nds_ports_gen.h")
+C_OUT = os.path.join(ROOT, "shared", "src", "commonMain", "cpp", "nds", "pk_nds_ports_gen.h")
 KT_OUT = os.path.join(ROOT, "shared", "src", "commonMain", "kotlin", "com", "pokedaisy", "app", "companion", "data", "NdsPortsGen.kt")
 
 # Each base's words, in the C struct's order: (TOML name, C field, required).

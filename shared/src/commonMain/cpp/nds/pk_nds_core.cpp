@@ -6,6 +6,8 @@
 
 #include <atomic>
 
+#ifdef PK_NDS_MULTI_CORE
+
 namespace {
 
 std::atomic<int> wanted {PK_NDS_CORE_MELONDS};   // the next init's (pk_nds_set_core)
@@ -61,3 +63,33 @@ PK_NDS_CORE_CALLS(PK_NDS_DISPATCH)
 #undef PK_NDS_DISPATCH
 
 } // extern "C"
+
+#else
+
+extern "C" {
+
+void pk_nds_set_core(int core) { (void) core; }
+
+int pk_nds_core(void) { return pk_ndsm_active() ? PK_NDS_CORE_MELONDS : -1; }
+
+bool pk_nds_init(const char* romPath, const char* savePath, int sampleRate)
+{
+    pk_nds_deinit();
+    return pk_ndsm_init(romPath, savePath, sampleRate);
+}
+
+void pk_nds_deinit(void) { pk_ndsm_deinit(); }
+
+bool pk_nds_active(void) { return pk_ndsm_active(); }
+
+#define PK_NDS_DISPATCH(ret, name, params, args) \
+    ret pk_nds_##name params \
+    { \
+        return pk_ndsm_##name args; \
+    }
+PK_NDS_CORE_CALLS(PK_NDS_DISPATCH)
+#undef PK_NDS_DISPATCH
+
+} // extern "C"
+
+#endif

@@ -11,34 +11,16 @@ include("${PK_CORE_DIR}/pk_api.cmake")
 include("${PK_CORE_DIR}/pk_ra.cmake")
 
 # ---------------------------------------------------------------------------
-# Vendored melonDS (git submodule, pinned to 1.1) — its core library only, for
-# Nintendo DS carts (nds/pk_nds.cpp). The software 3D renderer, and its OpenGL one
-# ported to OpenGL ES 3.2 by our patch (DS RESOLUTION, nds/pk_nds_gl.cpp: added
-# below, not through ENABLE_OGLRENDERER, which brings glad and the compute
-# renderer), the ARM64 JIT, no GDB stub, no Qt frontend, no LTO (it would leak
-# into our link).
+# Vendored melonDS (git submodule, pinned to 1.1) and the portable DS C++
+# (shared/src/commonMain/cpp/nds/): pk_nds.cmake. Android turns on the ARM64 JIT,
+# the OpenGL ES 3.2 renderer (DS RESOLUTION, nds/pk_nds_gl.cpp) and multi-core
+# dispatch (DSperate / BananaDS alongside melonDS).
 # ---------------------------------------------------------------------------
-get_filename_component(MELONDS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/melonds" ABSOLUTE)
-
-if(NOT EXISTS "${MELONDS_DIR}/src/NDS.h")
-    message(FATAL_ERROR "melonDS submodule missing at ${MELONDS_DIR} — run: git submodule update --init third_party/melonds")
-endif()
-
-set(BUILD_QT_SDL        OFF CACHE BOOL "" FORCE)
-set(ENABLE_OGLRENDERER  OFF CACHE BOOL "" FORCE)
-set(ENABLE_GDBSTUB      OFF CACHE BOOL "" FORCE)
-set(ENABLE_LTO_RELEASE  OFF CACHE BOOL "" FORCE)
-set(ENABLE_LTO          OFF CACHE BOOL "" FORCE)
-set(ENABLE_JIT          ON  CACHE BOOL "" FORCE)
-
-include("${MELONDS_DIR}/../patches/apply_melonds_patch.cmake")
-add_subdirectory("${MELONDS_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/melonds" EXCLUDE_FROM_ALL)
-target_sources(core PRIVATE
-    "${MELONDS_DIR}/src/GPU_OpenGL.cpp"
-    "${MELONDS_DIR}/src/GPU3D_OpenGL.cpp"
-    "${MELONDS_DIR}/src/OpenGLSupport.cpp")
-target_compile_definitions(core PUBLIC OGLRENDERER_ENABLED MELONDS_GLES "MELONDS_GL_HEADER=<GLES3/gl32.h>")
-target_link_libraries(core PUBLIC GLESv3 EGL)
+set(PK_NDS_ENABLE_JIT ON)
+set(PK_NDS_GL ON)
+set(PK_NDS_MULTI_CORE ON)
+set(PK_NDS_GL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/nds")
+include("${PK_CORE_DIR}/pk_nds.cmake")
 
 # DSperate (git submodule): the second DS core, for weak devices (nds/pk_nds_dsp.cpp). Its core library only.
 include("${CMAKE_CURRENT_SOURCE_DIR}/nds/dsperate.cmake")
@@ -78,11 +60,10 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64")
 endif()
 
 # ---------------------------------------------------------------------------
-# Our JNI bridge.
+# Our JNI bridge (plus the Android-only DS files: DSperate, BananaDS loader, GLES).
 # ---------------------------------------------------------------------------
 add_library(pokedaisy SHARED pokedaisy_jni.c pokedaisy_ra.c pk_coop_lock_jni.c pk_link_jni.c pk_pc.c
-    nds/pk_nds_core.cpp nds/pk_nds_dsp.cpp nds/pk_nds.cpp nds/pk_nds_platform.cpp nds/pk_nds_field.cpp nds/pk_nds_field_gpu.cpp nds/pk_nds_call.cpp nds/pk_nds_call_melonds.cpp nds/pk_nds_wide.cpp
-    nds/pk_nds_music.cpp nds/pk_nds_gl.cpp nds/pk_nds_bnd_load.cpp)
+    nds/pk_nds_dsp.cpp nds/pk_nds_gl.cpp nds/pk_nds_bnd_load.cpp)
 set_target_properties(pokedaisy PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
 # PC fan games (pk_pc.c): a libretro host for the mkxp-z core, which is loaded from the app's files, never linked.
 # libretro.h from mGBA's tree (the API header, the same in every core).
@@ -92,9 +73,11 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64")
     target_compile_definitions(pokedaisy PRIVATE ARCHITECTURE_ARM64=1)
 endif()
 
-# pk_api brings mGBA with its headers and the definitions they need (pk_api.cmake).
+# pk_api brings mGBA with its headers and the definitions they need (pk_api.cmake);
+# pk_nds brings melonDS and the portable DS C++ (pk_nds.cmake).
 target_link_libraries(pokedaisy
     pk_api
+    pk_nds
     pk_ra_client
     core
     dsperate_core

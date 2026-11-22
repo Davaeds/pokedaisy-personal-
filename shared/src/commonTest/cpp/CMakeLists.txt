@@ -2,7 +2,15 @@
 #   cmake -S shared/src/commonTest/cpp -B build/pk_api_test && cmake --build build/pk_api_test && ctest --test-dir build/pk_api_test
 cmake_minimum_required(VERSION 3.22.1)
 project(pk_api_test C CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 include("${CMAKE_CURRENT_SOURCE_DIR}/../../commonMain/cpp/pk_api.cmake")
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/melonds/src/NDS.h")
+    set(PK_NDS_ENABLE_JIT OFF)
+    set(PK_NDS_GL OFF)
+    set(PK_NDS_MULTI_CORE OFF)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/../../commonMain/cpp/pk_nds.cmake")
+endif()
 
 add_executable(pk_api_test pk_api_test.c)
 target_link_libraries(pk_api_test PRIVATE pk_api)
