@@ -13,6 +13,8 @@ import DashHead from '../components/DashHead.astro';
 import DashIcon from '../components/DashIcon.astro';
 
 const favicon = `data:image/svg+xml,${encodeURIComponent(spriteSvg('logo').svg)}`;
+// The backdrop's daisies: [left %, top %, size px, delay s, duration s] (the site's own, fewer and fainter).
+const petals = [[3, 30, 32, 0, 26], [93, 12, 48, 5, 30], [88, 74, 32, 11, 28], [40, 94, 32, 7, 32]];
 // The retail games' titles (the library's names, which the app puts on each cloud save): those use the games' own
 // Pokémon, moves and items. Japanese carts are left out: their saves are laid out another way.
 const retailTitles = [...new Set([
@@ -33,7 +35,14 @@ const retailTitles = [...new Set([
   <link rel="icon" href={favicon} />
   <DashHead />
 </head>
-<body>
+<body class="daisy">
+  <div class="daisy-backdrop" aria-hidden="true">
+    <div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+    <div class="dots"></div>
+    {petals.map(([x, y, size, d, t]) => (
+      <img class="petal" src={favicon} alt="" width={size} height={size} style={`left:${x}%;top:${y}%;animation-delay:-${d}s;animation-duration:${t}s`} />
+    ))}
+  </div>
   <div class="app" data-cloud data-retail={JSON.stringify(retailTitles)}>
     <main class="gate-wrap" data-state="loading">
       <div class="gate"><p class="muted">Loading...</p></div>
@@ -192,6 +201,86 @@ const retailTitles = [...new Set([
 </html>
 
 <style is:global>
+  /*
+   * PokeDaisy's touch on the players' page (the admin page stays plain): the site's pixel font for titles, names and
+   * numbers (Pixel Operator at whole multiples of its 16 px, so its pixels stay crisp), the site's colours, and its
+   * backdrop, quieter: soft glows, the pixel dot grid, a few daisies drifting by. Reading text stays in the system font.
+   */
+  @font-face { font-family: 'Pixel Operator'; src: url('/fonts/PixelOperator.ttf') format('truetype'); font-display: block; }
+  body.daisy {
+    --pixel: 'Pixel Operator', monospace;
+    --bold: 1px 0 0 currentColor;
+    --bg: #f7f6fb; --side: rgba(255, 255, 255, 0.62); --text: #1d1b26; --muted: #6f6c82; --accent: #e83028;
+    background: var(--bg);
+  }
+  :root[data-scheme='dark'] body.daisy { --bg: #12121a; --side: rgba(12, 12, 18, 0.72); --text: #efece4; --muted: #9894a2; --accent: #ff8a7a; }
+  .daisy .side { background: var(--side); backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3); }
+  .daisy .card, .daisy .modal, .daisy .gate { backdrop-filter: none; }
+
+  /* The pixel font: titles, names, numbers, the platform tags (not menus, buttons or the plan tag). */
+  .daisy h1, .daisy h2, .daisy h3, .daisy .eyebrow, .daisy .side-brand,
+  .daisy .kpi .label, .daisy .kpi .value, .daisy .game-card .name, .daisy .game-card .who b, .daisy .trainer-name,
+  .daisy .big, .daisy .mon-name, .daisy .detail-name, .daisy .cell-name, .daisy .dex-name, .daisy .dex-no, .daisy .mon-row .title,
+  .daisy .list .item .title, .daisy .plat, .daisy .pill, .daisy .badge-dot, .daisy .rom-slot .title,
+  .daisy .fact .label, .daisy .drawer-title {
+    font-family: var(--pixel); font-weight: 400; letter-spacing: 0.02em; -webkit-font-smoothing: none;
+  }
+  .daisy h1 { font-size: 40px; text-shadow: var(--bold); letter-spacing: 0.03em; }
+  .daisy h2, .daisy .drawer-title { font-size: 24px; text-shadow: var(--bold); }
+  .daisy h3, .daisy .eyebrow { font-size: 16px; letter-spacing: 0.04em; text-transform: uppercase; }
+  .daisy .side-brand { font-size: 24px; text-shadow: var(--bold); }
+  .daisy .side-brand .sub { color: var(--accent); }
+  /* Menus, tabs and buttons stay in the system font. */
+  .daisy .kpi .label, .daisy .fact .label { font-size: 16px; color: var(--muted); }
+  .daisy .kpi .value { font-size: 40px; letter-spacing: 0.02em; }
+  .daisy .kpi .value .of { font-family: var(--pixel); font-size: 16px; }
+  .daisy .game-card .name, .daisy .mon-name, .daisy .rom-slot .title { font-size: 24px; text-shadow: var(--bold); }
+  .daisy .game-card .who b { font-size: 24px; text-shadow: var(--bold); }
+  .daisy .trainer-name, .daisy .big { font-size: 40px; letter-spacing: 0.02em; }
+  .daisy .trainer-name { text-shadow: var(--bold); }
+  .daisy .detail-name { font-size: 40px; text-shadow: var(--bold); }
+  .daisy .cell-name, .daisy .dex-name { font-size: 20px; font-weight: 400; }
+  .daisy .mon-row .title, .daisy .list .item .title { font-size: 24px; font-weight: 400; }
+  .daisy .dex-no { font-size: 16px; }
+  .daisy .plat { font-size: 16px; font-weight: 400; height: 22px; letter-spacing: 0.04em; }
+  .daisy .pill { font-size: 16px; }
+  .daisy .pill b { font-weight: 400; text-shadow: var(--bold); }
+  .daisy .badge-dot { font-size: 16px; }
+  /* A pixel underline under the page's title, in the site's red. */
+  .daisy .page-head h1::after, .daisy .game-title-row h1::after {
+    content: ''; display: block; width: 48px; height: 3px; margin-top: 8px; background: var(--accent);
+    box-shadow: 3px 3px 0 color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+  .daisy .nav-item.on { box-shadow: inset 3px 0 0 var(--accent), inset 0 0 0 1px var(--border); }
+
+  /* The backdrop: fixed behind everything, never over a card's text. */
+  .daisy-backdrop { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+  .daisy-backdrop .glow { position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.45; animation: daisy-drift 34s ease-in-out infinite alternate; }
+  .daisy-backdrop .g1 { width: 44vw; height: 44vw; left: -12vw; top: -16vw; background: #ffd2cc; }
+  .daisy-backdrop .g2 { width: 38vw; height: 38vw; right: -12vw; top: 22vh; background: #fff0b0; animation-delay: -12s; }
+  .daisy-backdrop .g3 { width: 48vw; height: 48vw; left: 24vw; bottom: -32vw; background: #d6e2ff; animation-delay: -22s; }
+  :root[data-scheme='dark'] .daisy-backdrop .glow { opacity: 1; }
+  :root[data-scheme='dark'] .daisy-backdrop .g1 { background: rgba(106, 30, 42, 0.22); }
+  :root[data-scheme='dark'] .daisy-backdrop .g2 { background: rgba(74, 60, 8, 0.18); }
+  :root[data-scheme='dark'] .daisy-backdrop .g3 { background: rgba(28, 46, 106, 0.26); }
+  @keyframes daisy-drift { to { transform: translate(5vw, 3vh) scale(1.06); } }
+  .daisy-backdrop .dots {
+    position: absolute; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Crect width='2' height='2' fill='%231d1b26' fill-opacity='0.07'/%3E%3C/svg%3E");
+    mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.3) 60%, #000 100%);
+  }
+  :root[data-scheme='dark'] .daisy-backdrop .dots {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Crect width='2' height='2' fill='%23ffffff' fill-opacity='0.05'/%3E%3C/svg%3E");
+  }
+  .daisy-backdrop .petal { position: absolute; image-rendering: pixelated; opacity: 0.1; animation: daisy-float 28s steps(48) infinite; }
+  :root[data-scheme='dark'] .daisy-backdrop .petal { opacity: 0.07; }
+  @keyframes daisy-float { 0% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-50px) rotate(180deg); } 100% { transform: translateY(0) rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .daisy-backdrop .glow, .daisy-backdrop .petal { animation: none; } }
+  @media (max-width: 640px) {
+    .daisy h1, .daisy .kpi .value, .daisy .trainer-name, .daisy .big, .daisy .detail-name { font-size: 32px; }
+    .daisy .side-brand { font-size: 20px; }
+  }
+
   .panel.narrow { max-width: 760px; }
   [data-game-body] { display: grid; gap: 16px; min-width: 0; }
   [data-game-body] > * { min-width: 0; }

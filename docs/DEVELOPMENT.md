@@ -4522,6 +4522,9 @@ aren't read yet; sprites below), `/admin/cloud/` (the owner only: admin claim + 
 days + App Check; a dashboard of its own, not the site's look: members table, a drawer per member with their saves, devices,
 ROMs, tier and limits, "remember this browser" after the code). Both pages share one look, `src/styles/dash.css` (a sidebar,
 stat tiles, pill tabs, sprites on plain square tiles; light / dark follows the site's switch through `DashHead.astro`).
+The players' page adds a little of PokeDaisy on top (`body.daisy` in `cloud.astro`): Pixel Operator for titles, names and
+numbers (never menus, tabs or buttons) at whole multiples of 16 px (24 / 40), the site's colours and red title rule, and a quieter copy of the site's
+backdrop (glows, the pixel dot grid, four drifting daisies). The admin page stays plain.
 The admin page opens on `#overview` / `#members` / `#plans` / `#audit`: figures, a "needs a look" list (near a limit, a Free
 tier ending, invited and never signed in), app versions on devices; the members table sorts by any column and filters by
 status or tier.
