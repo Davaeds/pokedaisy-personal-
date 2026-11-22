@@ -636,6 +636,12 @@ object PokeDaisyHost {
             deliver = { result -> onMain { result(); if (companionLive() && nds) sample() } },
             pcUsed = { onMain { if (game === g) FeatureTips.used(TipId.PC) } },
             flyUsed = { onMain { if (game === g) FeatureTips.used(TipId.FLY) } },
+            cancelNative = {
+                if (nds) {
+                    if (g.isEmuThread) PkApiCore.ndsActionCancel()
+                    else if (g.isRunning) g.postToEmu { PkApiCore.ndsActionCancel() }
+                }
+            },
         ).also { dsFieldActions = it }
         val classicFly = com.pokedaisy.app.companion.ClassicFlyAction(sharedItems, readSupport, currentSession) {
             onMain { if (screen?.state?.side?.windowOpen == true) screen?.state?.hide() }
@@ -732,9 +738,10 @@ object PokeDaisyHost {
         var achievementsAttached = false
         g.onCoreStarted = {
             if (game === g) {
-                val crc = runCatching { com.pokedaisy.app.companion.data.romCrc32(romPath.toPath()) }.getOrDefault(0L)
+                val computedCrc = runCatching { com.pokedaisy.app.companion.data.romCrc32(romPath.toPath()) }.getOrNull()
+                val crc = computedCrc ?: 0L
                 val key = crc.toString(16).padStart(8, '0')
-                romCrcKey.value = key
+                romCrcKey.value = computedCrc?.let { key }
                 val blocked = com.pokedaisy.app.companion.data.BlockedGames.forCrc(key) != null
                 val tables = when {
                     blocked -> 0L

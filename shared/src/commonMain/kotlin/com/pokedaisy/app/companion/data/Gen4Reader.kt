@@ -945,6 +945,21 @@ private fun gen4Body(r: MemoryReader, cfg: Gen4Config): Long {
     return if (ptr in MAIN_RAM until MAIN_RAM_END - 0x20000) ptr + cfg.bodyOff else -1
 }
 
+/** Reads a single live Gen 4 party slot directly from main RAM (for emu-thread action validation). */
+fun readGen4LivePartySlot(read: (Long, Int) -> ByteArray, cfg: Gen4Config, slot: Int): Mon? {
+    if (slot !in 0 until PARTY_SIZE) return null
+    val ptr = u32(read(cfg.saveDataPtr, 4), 0)
+    if (ptr !in MAIN_RAM until MAIN_RAM_END - 0x20000) return null
+    val body = ptr + cfg.bodyOff
+    val partyHead = read(body + cfg.partyOff, 8)
+    if (partyHead.size < 8) return null
+    val count = u32(partyHead, 4).toInt().takeIf { it in 0..PARTY_SIZE } ?: return null
+    if (slot >= count) return null
+    val raw = read(body + cfg.partyOff + 8 + slot * GEN4_MON_SIZE, GEN4_MON_SIZE)
+    if (raw.size < GEN4_MON_SIZE) return null
+    return decodeGen4PartyMon(raw, 0, cfg.maxSpecies, GEN4_MON_SIZE, cfg.formSpecies)
+}
+
 fun readGen4Bag(r: MemoryReader, cfg: Gen4Config, body: Long): List<Item> {
     val raw = r.readCoreMemory(body + cfg.bagOff, cfg.pocketSizes.sum() * 4)
     val out = ArrayList<Item>()

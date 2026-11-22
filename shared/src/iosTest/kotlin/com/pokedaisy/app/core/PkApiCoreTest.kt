@@ -862,4 +862,72 @@ class PkApiCoreTest {
             unlink(romPath)
         }
     }
+
+    @Test
+    fun ndsItcmCodeWriteReadsBackThroughCoreAndRecoversPatchedInstantText() {
+        val romPath = "$dir/diagnostic-itcm.nds"
+        writeBytes(romPath, retailCartProbeNds(size = 0x12080))
+        try {
+            assertTrue(PkApiCore.start(romPath, null))
+            repeat(2) { PkApiCore.runFrame() }
+
+            // Plant a unique DsInstantText printer signature in real NDS Main RAM at 0x02020000.
+            val siteBase = 0x02020000L
+            val callSite = siteBase + 2
+            val renderTarget = 0x02021000L
+            val copyTarget = 0x02021400L
+            val sig = byteArrayOf(
+                0x20, 0x1C, 0, 0, 0, 0,
+                0x00, 0x28, 0x04, 0xD0.toByte(),
+                0x01, 0x28, 0x0E, 0xD0.toByte(),
+                0x03, 0x28, 0x03, 0xD0.toByte(),
+                0x10, 0xBD.toByte(), 0x60, 0x68,
+            )
+            val block = ByteArray(sig.size + 4)
+            sig.copyInto(block, 0)
+            com.pokedaisy.app.companion.data.DsInstantText.bl(callSite, renderTarget).copyInto(block, 2)
+            com.pokedaisy.app.companion.data.DsInstantText.bl(siteBase + sig.size, copyTarget).copyInto(block, sig.size)
+            val originalCall = block.copyOfRange(2, 6)
+            assertTrue(PkApiCore.write(siteBase, block))
+
+            // 1) Patch through the real core: writes ITCM routine at 0x01FFF000 and redirects callSite -> ROUTINE.
+            val initial = assertNotNull(
+                com.pokedaisy.app.companion.data.DsInstantText.find(InProcessReader::readCoreMemory),
+                "DsInstantText.find must locate unpatched site in real NDS Main RAM",
+            )
+            assertEquals(callSite, initial.site)
+            assertContentEquals(originalCall, initial.original)
+            com.pokedaisy.app.companion.data.DsInstantText.sync(
+                initial, on = true, InProcessReader::readCoreMemory, PkApiCore::ndsCodeWrite,
+            )
+
+            // 2) Verify PkApiCore.readBytes reads back the exact ITCM routine written via ndsCodeWrite.
+            val itcmReadBack = assertNotNull(
+                PkApiCore.readBytes(com.pokedaisy.app.companion.data.DsInstantText.ROUTINE, initial.routine.size),
+            )
+            assertContentEquals(initial.routine, itcmReadBack)
+            assertContentEquals(initial.patched, assertNotNull(PkApiCore.readBytes(callSite, 4)))
+
+            // 3) Fresh DsInstantText.find on the ALREADY-PATCHED core recovers the verified original bl RenderFont from ITCM.
+            val recovered = assertNotNull(
+                com.pokedaisy.app.companion.data.DsInstantText.find(InProcessReader::readCoreMemory),
+                "DsInstantText.find must recover original RenderFont call from ARM9 ITCM via real core reader",
+            )
+            assertEquals(callSite, recovered.site)
+            assertContentEquals(originalCall, recovered.original)
+
+            // 4) Syncing OFF restores the original bl RenderFont in Main RAM.
+            com.pokedaisy.app.companion.data.DsInstantText.sync(
+                recovered, on = false, InProcessReader::readCoreMemory, PkApiCore::ndsCodeWrite,
+            )
+            assertContentEquals(originalCall, assertNotNull(PkApiCore.readBytes(callSite, 4)))
+
+            // Safe to call ndsActionCancel on an active core and after stop.
+            PkApiCore.ndsActionCancel()
+        } finally {
+            PkApiCore.stop()
+            PkApiCore.ndsActionCancel()
+            unlink(romPath)
+        }
+    }
 }

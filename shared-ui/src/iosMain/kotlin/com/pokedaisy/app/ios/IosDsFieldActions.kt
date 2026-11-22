@@ -3,9 +3,11 @@ package com.pokedaisy.app.ios
 import com.pokedaisy.app.companion.data.FlyResult
 import com.pokedaisy.app.companion.data.FlyTargets
 import com.pokedaisy.app.companion.data.GEN4_MOVE_FLY
+import com.pokedaisy.app.companion.data.GameCalls
 import com.pokedaisy.app.companion.data.ItemUseOutcome
 import com.pokedaisy.app.companion.data.ItemUseResult
 import com.pokedaisy.app.companion.data.Logs
+import com.pokedaisy.app.companion.data.Mon
 import com.pokedaisy.app.companion.data.SnapshotView
 import com.pokedaisy.app.companion.data.gen4ConfigFor
 import com.pokedaisy.app.companion.data.gen4FlyResult
@@ -15,6 +17,8 @@ import com.pokedaisy.app.companion.data.gen5FlyResult
 import com.pokedaisy.app.companion.data.gen5FlySpotAt
 import com.pokedaisy.app.companion.data.gen5FlySpots
 import com.pokedaisy.app.companion.data.gen5OpenFlySpots
+import com.pokedaisy.app.companion.data.readGen4LivePartySlot
+import com.pokedaisy.app.companion.data.readGen5LivePartySlot
 import com.pokedaisy.app.core.PkApiCore
 import com.pokedaisy.app.game.GameSession
 import kotlinx.atomicfu.atomic
@@ -35,12 +39,14 @@ internal class IosDsFieldActions(
     private val postAction: (action: Int, a0: Int, a1: Int, a2: Int, a3: Int) -> Int = PkApiCore::ndsAction,
     private val actionStatus: (seq: Int) -> Int = PkApiCore::ndsActionStatus,
     private val actionResults: (seq: Int) -> IntArray? = PkApiCore::ndsActionResults,
+    private val cancelNative: () -> Unit = PkApiCore::ndsActionCancel,
 ) {
     private val generation = atomic(0)
 
-    /** Invalidates in-flight DS PC/FLY requests across state loads, rewinds, or teardown. */
+    /** Invalidates in-flight DS PC/FLY requests and unhooks any armed native job across state transactions or teardown. */
     fun cancel() {
         generation.incrementAndGet()
+        cancelNative()
     }
 
     private fun isCurrent(visit: Int): Boolean = generation.value == visit
@@ -69,6 +75,9 @@ internal class IosDsFieldActions(
 
     private fun flyerMatches(targets: FlyTargets): Pair<Int, Long>? =
         dsFlyer()?.takeIf { it.first == targets.flyerSlot && it.second == targets.flyerPersonality }
+
+    private fun liveFlyerMatches(mon: Mon?, targets: FlyTargets): Boolean =
+        mon != null && !mon.isEgg && mon.personality == targets.flyerPersonality && GEN4_MOVE_FLY in mon.moves
 
     fun openPc(done: (ItemUseOutcome) -> Unit) {
         if (!canPc()) return deliver { done(ItemUseOutcome(ItemUseResult.FAILED)) }
@@ -102,16 +111,16 @@ internal class IosDsFieldActions(
             val cfg = gen5Config()
             val spot = cfg?.let { gen5FlySpotAt(it, mapsec, gen5Spots()) }
             val flyer = flyerMatches(targets)
-            if (spot == null || !active()) return deliver { done(FlyResult.FAILED) }
+            if (cfg == null || spot == null || !active()) return deliver { done(FlyResult.FAILED) }
             if (flyer == null) return deliver { done(FlyResult.NO_FLYER) }
             var refused = false
             var missingFlyer = false
             dsAction(
                 action = PkApiCore.NDS_ACTION_FLY,
                 args = intArrayOf(flyer.first, spot.mapHeader, 0, 0),
-                beforeDispatch = {
-                    val liveFlyer = flyerMatches(targets)
-                    if (liveFlyer == null) {
+                beforeDispatch = { calls ->
+                    val liveMon = runCatching { readGen5LivePartySlot(calls::read, cfg, targets.flyerSlot) }.getOrNull()
+                    if (!liveFlyerMatches(liveMon, targets)) {
                         missingFlyer = true
                         false
                     } else {
@@ -142,17 +151,18 @@ internal class IosDsFieldActions(
             return
         }
         if (dsFly()) {
-            val spot = dsConfig()?.flySpots?.getOrNull(mapsec - 1)
+            val cfg = dsConfig()
+            val spot = cfg?.flySpots?.getOrNull(mapsec - 1)
             val flyer = flyerMatches(targets)
-            if (spot == null || !active()) return deliver { done(FlyResult.FAILED) }
+            if (cfg == null || spot == null || !active()) return deliver { done(FlyResult.FAILED) }
             if (flyer == null) return deliver { done(FlyResult.NO_FLYER) }
             var missingFlyer = false
             dsAction(
                 action = PkApiCore.NDS_ACTION_FLY,
                 args = intArrayOf(flyer.first, spot.mapHeader, spot.x, spot.z),
-                beforeDispatch = {
-                    val liveFlyer = flyerMatches(targets)
-                    if (liveFlyer == null) {
+                beforeDispatch = { calls ->
+                    val liveMon = runCatching { readGen4LivePartySlot(calls::read, cfg, targets.flyerSlot) }.getOrNull()
+                    if (!liveFlyerMatches(liveMon, targets)) {
                         missingFlyer = true
                         false
                     } else {
@@ -250,7 +260,7 @@ internal class IosDsFieldActions(
     private fun dsAction(
         action: Int,
         args: IntArray,
-        beforeDispatch: (() -> Boolean)? = null,
+        beforeDispatch: ((GameCalls) -> Boolean)? = null,
         ran: ((IntArray?) -> ItemUseResult)? = null,
         done: (ItemUseOutcome) -> Unit,
     ) {
@@ -278,9 +288,9 @@ internal class IosDsFieldActions(
                 }
             }
         }
-        currentSession.requestField(inBattle) { _, _ ->
+        currentSession.requestField(inBattle) { calls, _ ->
             if (!isCurrent(visit)) return@requestField
-            if (beforeDispatch != null && !beforeDispatch()) {
+            if (beforeDispatch != null && !beforeDispatch(calls)) {
                 finish(ItemUseResult.FAILED)
                 return@requestField
             }

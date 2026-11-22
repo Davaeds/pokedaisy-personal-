@@ -1342,6 +1342,24 @@ bool pk_nds_call_results(int seq, uint32_t* out)
     return true;
 }
 
+static void unhookPending(const PkNdsCallMemory& mem, const PkNdsFieldGame* game)
+{
+    if (!pending.seq || pending.state != 0) return;
+    // Put the field map's main back if it's still the same manager holding our hook (Gen 5: the event
+    // check, if it's still the same GameSystem's).
+    if (const Gen5Fns* g5 = gen5FnsFor(game)) {
+        if (rd32(mem, g5->gameSystemPtr) == pending.parent && rd32(mem, pending.slot) == PK_NDS_HOOK_ADDR)
+            wr32(mem, pending.slot, pending.orig);
+    } else {
+        u32 fs = game ? rd32(mem, game->fieldSystemPtr) : 0;
+        u32 pm = inMain(fs) ? rd32(mem, fs + game->offProcessManager) : 0;
+        if (inMain(pm) && rd32(mem, pm) == pending.parent && rd32(mem, pending.slot) == PK_NDS_HOOK_ADDR)
+            wr32(mem, pending.slot, pending.orig);
+    }
+    pending.state = -1;
+    lastFailed = pending.seq;
+}
+
 void pk_nds_call_frame(const PkNdsCallMemory& mem, const PkNdsFieldGame* game)
 {
     if (!pending.seq || pending.state != 0) return;
@@ -1354,21 +1372,14 @@ void pk_nds_call_frame(const PkNdsCallMemory& mem, const PkNdsFieldGame* game)
         return;
     }
     if (++pending.frames < 8) return;
-    // Not called: put the field map's main back if it's still the same manager holding our hook (Gen 5: the event
-    // check, if it's still the same GameSystem's).
-    if (const Gen5Fns* g5 = gen5FnsFor(game)) {
-        if (rd32(mem, g5->gameSystemPtr) == pending.parent && rd32(mem, pending.slot) == PK_NDS_HOOK_ADDR)
-            wr32(mem, pending.slot, pending.orig);
-        pending.state = -1;
-        lastFailed = pending.seq;
-        return;
-    }
-    u32 fs = game ? rd32(mem, game->fieldSystemPtr) : 0;
-    u32 pm = inMain(fs) ? rd32(mem, fs + game->offProcessManager) : 0;
-    if (inMain(pm) && rd32(mem, pm) == pending.parent && rd32(mem, pending.slot) == PK_NDS_HOOK_ADDR)
-        wr32(mem, pending.slot, pending.orig);
-    pending.state = -1;
-    lastFailed = pending.seq;
+    unhookPending(mem, game);
+}
+
+void pk_nds_call_cancel(const PkNdsCallMemory& mem, const PkNdsFieldGame* game)
+{
+    if (!pending.seq) return;
+    if (pending.state == 0) unhookPending(mem, game);
+    pending = {};
 }
 
 int pk_nds_call_ops(const PkNdsCallMemory& mem, const PkNdsFieldGame* game, const PkNdsOp* ops, int n)

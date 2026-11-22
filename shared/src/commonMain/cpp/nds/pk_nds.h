@@ -78,6 +78,8 @@ bool pk_nds_action_results(int seq, uint32_t* out);
 // Gen 5's USE effect for the next ITEM action (pk_nds_call.h's PkNdsItem5Effect: heal, healDiv, revive, statusMask, pp,
 // ppAll). Emu thread.
 void pk_nds_item5_effect(const uint32_t effect[6]);
+// Cancels and unhooks any armed pending job immediately (before saving state, rewinding, or teardown). Emu thread.
+void pk_nds_action_cancel(void);
 // WILD ENCOUNTERS OFF: no random encounters (the field read holds the map's grass / surf rates at 0). Emu thread.
 void pk_nds_set_wild_off(bool off);
 /** Code of ours into the game (INSTANT TEXT, DsInstantText.kt): main RAM or the spare ITCM (0x01FFC000..), and the JIT

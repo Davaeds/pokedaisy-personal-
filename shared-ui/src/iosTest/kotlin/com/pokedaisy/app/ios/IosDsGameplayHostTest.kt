@@ -65,6 +65,9 @@ import kotlin.test.assertTrue
  * - RetroAchievements NDS console ID (18), NDS RA hash, attach/unload, and cheat/modifier pause gating
  * - [IosDsShots] capturing wide `publishCpuInts` EXPAND frames cleanly
  */
+private const val GEN4_MON_SIZE = 0xEC
+private const val GEN5_MON_SIZE = 0xDC
+
 class IosDsGameplayHostTest {
     private fun flyerMon(personality: Long = 0x12345678L, hasFly: Boolean = true, isEgg: Boolean = false) = MonView(
         species = 18,
@@ -89,9 +92,78 @@ class IosDsGameplayHostTest {
         return GameSession(calls, { true }) { _, _ -> }
     }
 
+    private fun u32Le(v: Long) = byteArrayOf(
+        (v and 0xFF).toByte(),
+        ((v shr 8) and 0xFF).toByte(),
+        ((v shr 16) and 0xFF).toByte(),
+        ((v shr 24) and 0xFF).toByte(),
+    )
+
+    /** Builds an unencrypted (flags = 3), checksum-valid Gen 4 (236 B) or Gen 5 (220 B) party mon struct for live RAM tests. */
+    private fun encodeLiveDsPartyMon(
+        personality: Long,
+        species: Int = 18,
+        move0: Int = GEN4_MOVE_FLY,
+        isEgg: Boolean = false,
+        size: Int = GEN4_MON_SIZE,
+    ): ByteArray {
+        val out = ByteArray(size)
+        fun put16(dst: ByteArray, off: Int, v: Int) {
+            dst[off] = (v and 0xFF).toByte()
+            dst[off + 1] = ((v ushr 8) and 0xFF).toByte()
+        }
+        fun put32(dst: ByteArray, off: Int, v: Long) {
+            dst[off] = (v and 0xFF).toByte()
+            dst[off + 1] = ((v ushr 8) and 0xFF).toByte()
+            dst[off + 2] = ((v ushr 16) and 0xFF).toByte()
+            dst[off + 3] = ((v ushr 24) and 0xFF).toByte()
+        }
+        // Standard Gen 4/5 24-entry substruct block permutation table (matching Gen4Reader.kt).
+        val orders = arrayOf(
+            "ABCD", "ABDC", "ACBD", "ACDB", "ADBC", "ADCB",
+            "BACD", "BADC", "BCAD", "BCDA", "BDAC", "BDCA",
+            "CABD", "CADB", "CBAD", "CBDA", "CDAB", "CDBA",
+            "DABC", "DACB", "DBAC", "DBCA", "DCAB", "DCBA",
+        )
+        val order = orders[(((personality ushr 13) and 0x1F) % 24).toInt()]
+        val blocks = ByteArray(0x80)
+        val offA = order.indexOf('A') * 32
+        val offB = order.indexOf('B') * 32
+        put16(blocks, offA, species)
+        put16(blocks, offB, move0)
+        if (isEgg) put32(blocks, offB + 0x10, 1L shl 30)
+        var sum = 0
+        for (i in 0 until 0x80 step 2) {
+            sum += (blocks[i].toInt() and 0xFF) or ((blocks[i + 1].toInt() and 0xFF) shl 8)
+        }
+        put32(out, 0, personality)
+        put16(out, 4, 3) // decrypted blocks + party fields
+        put16(out, 6, sum and 0xFFFF)
+        blocks.copyInto(out, 8)
+        // Sane party tail at +0x88 (level=42, hp=120, maxHp=120).
+        out[0x88 + 4] = 42
+        put16(out, 0x88 + 6, 120)
+        put16(out, 0x88 + 8, 120)
+        return out
+    }
+
     @Test
     fun dsFieldActionsRunGen4PcAndFlyWithAsyncPollingAndErrorHandling() {
-        val session = testSession()
+        val platCfg = assertNotNull(gen4ConfigFor(GameKind.PLATINUM))
+        val savePtrBase = 0x02100000L
+        val bodyBase = savePtrBase + platCfg.bodyOff
+        var livePartyCount = 1
+        var liveSlot0 = encodeLiveDsPartyMon(personality = 0xCAFEBABEL, move0 = GEN4_MOVE_FLY, size = GEN4_MON_SIZE)
+        val session = testSession { addr, len ->
+            when {
+                addr == platCfg.saveDataPtr && len == 4 -> u32Le(savePtrBase)
+                addr == bodyBase + platCfg.partyOff && len == 8 -> ByteArray(8).also {
+                    u32Le(livePartyCount.toLong()).copyInto(it, 4)
+                }
+                addr == bodyBase + platCfg.partyOff + 8 && len == GEN4_MON_SIZE -> liveSlot0.copyOf()
+                else -> ByteArray(len)
+            }
+        }
         var snap = SnapshotView(
             connected = true,
             game = GameKind.PLATINUM,
@@ -120,6 +192,7 @@ class IosDsGameplayHostTest {
             },
             actionStatus = { if (statusQueue.isNotEmpty()) statusQueue.removeAt(0) else 1 },
             actionResults = { resultsArray },
+            cancelNative = {},
         )
 
         assertTrue(actions.canPc())
@@ -154,7 +227,6 @@ class IosDsGameplayHostTest {
         statusQueue.clear()
 
         // 4) Gen 4 Platinum FLY_CHECK (flagsOff < 0 -> uses res[2+i] unlocked flags) + FLY.
-        val platCfg = assertNotNull(gen4ConfigFor(GameKind.PLATINUM))
         assertTrue(platCfg.flagsOff < 0)
         statusQueue += listOf(0, 1)
         // res[1] = 0 (OK), res[2] = 1 (spot 1 open), res[3] = 0, res[4] = 1 (spot 3 open).
@@ -173,7 +245,7 @@ class IosDsGameplayHostTest {
         assertEquals(0xCAFEBABEL, targets.flyerPersonality)
         assertEquals(listOf(PkApiCore.NDS_ACTION_FLY_CHECK, platCfg.flySpots.size, 0, 0, 0), posted.last())
 
-        // Fly to spot 1 -> posts NDS_ACTION_FLY with (slot, mapHeader, x, z).
+        // Fly to spot 1 -> validates live party RAM and posts NDS_ACTION_FLY with (slot, mapHeader, x, z).
         statusQueue += listOf(1)
         var flyResult: FlyResult? = null
         actions.fly(1, targets) { flyResult = it }
@@ -183,8 +255,10 @@ class IosDsGameplayHostTest {
         assertEquals(listOf(PkApiCore.NDS_ACTION_FLY, 0, spot0.mapHeader, spot0.x, spot0.z), posted.last())
         assertEquals(1, flyUsed)
 
-        // Flyer moved / missing -> NO_FLYER without posting native action.
+        // Flyer moved / missing in snapshot -> NO_FLYER without posting native action.
         val postCountBefore = posted.size
+        livePartyCount = 1
+        liveSlot0 = encodeLiveDsPartyMon(personality = 0x11111111L, move0 = 33, size = GEN4_MON_SIZE)
         snap = snap.copy(party = listOf(flyerMon(personality = 0x11111111L, hasFly = false)))
         flyResult = null
         actions.fly(1, targets) { flyResult = it }
@@ -200,24 +274,21 @@ class IosDsGameplayHostTest {
         val firstSpot = spots.first { gen5FlyPlace(b2Cfg, it) >= 0 }
         val firstPlace = gen5FlyPlace(b2Cfg, firstSpot)
 
-        // Fake Gen 5 RAM: saveControlPtr -> sc -> bs -> img, with arrival flag bit set for firstSpot.
+        // Fake Gen 5 RAM: saveControlPtr -> sc -> bs -> img, with arrival flag bit + live flyer in party slot 0.
         val scAddr = 0x02100000L
         val bsAddr = 0x02110000L
         val imgAddr = 0x02200000L
         val flagsBase = imgAddr + b2Cfg.varsFlagsOff + b2Cfg.numVars * 2
         val flagByteOff = firstSpot.flag / 8
         val flagBit = 1 shl (firstSpot.flag % 8)
-        fun u32Le(v: Long) = byteArrayOf(
-            (v and 0xFF).toByte(),
-            ((v shr 8) and 0xFF).toByte(),
-            ((v shr 16) and 0xFF).toByte(),
-            ((v shr 24) and 0xFF).toByte(),
-        )
+        val liveSlot0 = encodeLiveDsPartyMon(personality = 0x55AA55AAL, move0 = GEN4_MOVE_FLY, size = GEN5_MON_SIZE)
         val session = testSession { addr, len ->
             when {
                 addr == b2Cfg.saveControlPtr && len == 4 -> u32Le(scAddr)
                 addr == scAddr + b2Cfg.offBackupSystem && len == 4 -> u32Le(bsAddr)
                 addr == bsAddr + b2Cfg.offImage && len == 4 -> u32Le(imgAddr)
+                addr == imgAddr + b2Cfg.partyOff && len == 8 -> ByteArray(8).also { u32Le(1L).copyInto(it, 4) }
+                addr == imgAddr + b2Cfg.partyOff + 8 && len == GEN5_MON_SIZE -> liveSlot0.copyOf()
                 addr == flagsBase && len == b2Cfg.numFlags / 8 -> ByteArray(len).also {
                     it[flagByteOff] = flagBit.toByte()
                 }
@@ -244,6 +315,7 @@ class IosDsGameplayHostTest {
             postAction = { a, a0, a1, a2, a3 -> posted += listOf(a, a0, a1, a2, a3); 7 },
             actionStatus = { 1 },
             actionResults = { resultsArray },
+            cancelNative = {},
         )
 
         assertTrue(actions.canPc())
@@ -685,9 +757,25 @@ class IosDsGameplayHostTest {
     }
 
     @Test
-    fun dsFieldActionsCancelPendingJobsOnStateLoadAndRecheckFlyerOnEmuThread() {
-        val session = testSession()
-        var snap = SnapshotView(
+    fun dsFieldActionsCancelPendingJobsOnStateLoadAndRecheckFlyerAgainstLiveRamOnEmuThread() {
+        val platCfg = assertNotNull(gen4ConfigFor(GameKind.PLATINUM))
+        val savePtrBase = 0x02100000L
+        val bodyBase = savePtrBase + platCfg.bodyOff
+        var livePartyCount = 1
+        var liveSlot0 = encodeLiveDsPartyMon(personality = 0xCAFEBABEL, move0 = GEN4_MOVE_FLY, size = GEN4_MON_SIZE)
+
+        val session = testSession { addr, len ->
+            when {
+                addr == platCfg.saveDataPtr && len == 4 -> u32Le(savePtrBase)
+                addr == bodyBase + platCfg.partyOff && len == 8 -> ByteArray(8).also {
+                    u32Le(livePartyCount.toLong()).copyInto(it, 4)
+                }
+                addr == bodyBase + platCfg.partyOff + 8 && len == GEN4_MON_SIZE -> liveSlot0.copyOf()
+                else -> ByteArray(len)
+            }
+        }
+        // Cached snapshot keeps the old flyer permanently (simulating a stale telemetry snapshot).
+        val staleSnap = SnapshotView(
             connected = true,
             game = GameKind.PLATINUM,
             inBattle = false,
@@ -696,13 +784,14 @@ class IosDsGameplayHostTest {
         var handedOver = 0
         var pcUsed = 0
         var flyUsed = 0
+        var nativeCancels = 0
         val posted = mutableListOf<List<Int>>()
         var status = 0
 
         val actions = IosDsFieldActions(
             active = { true },
             session = { session },
-            snapshot = { snap },
+            snapshot = { staleSnap },
             handedOver = { handedOver++ },
             deliver = { it() },
             pcUsed = { pcUsed++ },
@@ -710,43 +799,67 @@ class IosDsGameplayHostTest {
             postAction = { a, a0, a1, a2, a3 -> posted += listOf(a, a0, a1, a2, a3); 1 },
             actionStatus = { status },
             actionResults = { intArrayOf(1, 0, 1) },
+            cancelNative = { nativeCancels++ },
         )
 
-        // 1) State load (cancel) before emu-thread dispatch prevents posting PC and suppresses stale callback.
+        // 1) State load (cancel) before emu-thread dispatch prevents posting PC, invokes cancelNative, and suppresses callback.
         var pcOutcome: ItemUseOutcome? = null
         actions.openPc { pcOutcome = it }
         actions.cancel()
+        assertEquals(1, nativeCancels)
         repeat(3) { session.serviceField(gba = false, gbOnField = true) }
         assertTrue(posted.isEmpty(), "Cancelled PC job must not dispatch to native core")
         assertNull(pcOutcome, "Cancelled PC job must not deliver stale completion")
         assertEquals(0, handedOver)
         assertEquals(0, pcUsed)
 
-        // 2) State load (cancel) mid-poll suppresses stale completion even if native later reports status=1.
+        // 2) Cancel mid-poll (after native dispatch) invokes cancelNative to unhook armed job and suppresses completion.
         status = 0
         actions.openPc { pcOutcome = it }
         session.serviceField(gba = false, gbOnField = true) // dispatches NDS_ACTION_PC
         assertEquals(1, posted.size)
         actions.cancel()
+        assertEquals(2, nativeCancels, "Cancel after native dispatch must unhook armed native job")
         status = 1
         repeat(3) { session.serviceField(gba = false, gbOnField = true) }
         assertNull(pcOutcome, "Mid-poll cancelled PC job must not deliver completion")
         assertEquals(0, handedOver)
         assertEquals(0, pcUsed)
 
-        // 3) Flyer changes after caller initiates FLY but BEFORE emu thread dispatches NDS_ACTION_FLY:
-        //    recheck on emu thread aborts dispatch, skips handedOver, and delivers NO_FLYER.
-        posted.clear()
-        val staleTargets = FlyTargets(FlyResult.OK, listOf(1), flyerSlot = 0, flyerPersonality = 0xCAFEBABEL)
-        var flyResult: FlyResult? = null
-        actions.fly(1, staleTargets) { flyResult = it }
-        // Mutate party before the emu thread runs the queued requestField job.
-        snap = snap.copy(party = listOf(flyerMon(personality = 0xDEADBEEFL, hasFly = false)))
-        repeat(3) { session.serviceField(gba = false, gbOnField = true) }
-        assertTrue(posted.isEmpty(), "Stale flyer must abort before dispatching NDS_ACTION_FLY")
-        assertEquals(0, handedOver, "Aborted FLY must not close companion window")
-        assertEquals(0, flyUsed)
-        assertEquals(FlyResult.NO_FLYER, flyResult)
+        // 3) Live party RAM changes while cached snapshot().party STILL holds the old flyer:
+        //    emu-thread live-RAM validation detects the mismatch (swapped mon, egg, lost Fly, or empty party)
+        //    and aborts before dispatching NDS_ACTION_FLY or closing companion window.
+        val targets = FlyTargets(FlyResult.OK, listOf(1), flyerSlot = 0, flyerPersonality = 0xCAFEBABEL)
+        val mutatedStates = listOf(
+            "different personality in live RAM" to {
+                livePartyCount = 1
+                liveSlot0 = encodeLiveDsPartyMon(personality = 0xDEADBEEFL, move0 = GEN4_MOVE_FLY, size = GEN4_MON_SIZE)
+            },
+            "egg in live RAM" to {
+                livePartyCount = 1
+                liveSlot0 = encodeLiveDsPartyMon(personality = 0xCAFEBABEL, move0 = GEN4_MOVE_FLY, isEgg = true, size = GEN4_MON_SIZE)
+            },
+            "lost Fly move in live RAM" to {
+                livePartyCount = 1
+                liveSlot0 = encodeLiveDsPartyMon(personality = 0xCAFEBABEL, move0 = 33, size = GEN4_MON_SIZE)
+            },
+            "party count shrunk below slot" to {
+                livePartyCount = 0
+            },
+        )
+        for ((label, mutate) in mutatedStates) {
+            posted.clear()
+            handedOver = 0
+            flyUsed = 0
+            mutate()
+            var flyResult: FlyResult? = null
+            actions.fly(1, targets) { flyResult = it }
+            repeat(3) { session.serviceField(gba = false, gbOnField = true) }
+            assertTrue(posted.isEmpty(), "$label: stale snapshot must not dispatch NDS_ACTION_FLY")
+            assertEquals(0, handedOver, "$label: aborted FLY must not close companion window")
+            assertEquals(0, flyUsed, "$label: aborted FLY must not mark flyUsed")
+            assertEquals(FlyResult.NO_FLYER, flyResult, "$label: expected NO_FLYER")
+        }
     }
 
     @Test

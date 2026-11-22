@@ -76,3 +76,9 @@ void pk_nds_call_hm_free_frame(NDS* nds, const PkNdsFieldGame* game, bool on)
     (void)n;
 #endif
 }
+
+void pk_nds_call_cancel(NDS* nds, const PkNdsFieldGame* game)
+{
+    if (nds) pk_nds_call_cancel(callMemory(nds), game);
+    else pk_nds_call_reset();
+}

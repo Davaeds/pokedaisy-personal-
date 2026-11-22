@@ -82,6 +82,7 @@ import com.pokedaisy.app.core.pkapi.PK_API_WIDE_MAX_WIDTH
 import com.pokedaisy.app.core.pkapi.PK_NDS_H
 import com.pokedaisy.app.core.pkapi.PK_NDS_W
 import com.pokedaisy.app.core.pkapi.pk_nds_action
+import com.pokedaisy.app.core.pkapi.pk_nds_action_cancel
 import com.pokedaisy.app.core.pkapi.pk_nds_action_results
 import com.pokedaisy.app.core.pkapi.pk_nds_action_status
 import com.pokedaisy.app.core.pkapi.pk_nds_active
@@ -456,6 +457,11 @@ object PkApiCore : EmulatorCore, RomOptionPatcher, GameCalls, FlightCore, Follow
         val out = IntArray(32)
         val ok = out.usePinned { pk_nds_action_results(seq, it.addressOf(0).reinterpret()) }
         return if (ok) out else null
+    }
+
+    /** Cancels and unhooks any armed DS field action immediately (before save/load/rewind/stop). Emu thread. */
+    fun ndsActionCancel() {
+        if (pk_nds_active()) pk_nds_action_cancel()
     }
 
     /** DS EXPAND controls. Emu thread. */

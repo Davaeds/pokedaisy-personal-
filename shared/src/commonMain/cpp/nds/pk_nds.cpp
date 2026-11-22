@@ -346,6 +346,7 @@ void pk_ndsm_deinit(void)
 {
     if (!ds) return;
     if (ds->nds) {
+        pk_nds_call_cancel(ds->nds, ds->field);
         pk_ndsm_flush_save();
         pk_nds_wide_set(nullptr, false);
 #ifdef PK_NDS_GL
@@ -520,6 +521,9 @@ int pk_ndsm_finish_save(int maxFrames)
 // A state as its file holds it: the header (magic, version, the save's CRC and length), then melonDS's own.
 static bool stateBytes(std::vector<u8>& out)
 {
+    if (!ds) return false;
+    // Never serialize an armed hook into a savestate (or leave it pending past a state transaction).
+    pk_nds_call_cancel(ds->nds, ds->field);
     Savestate st;
     pk_nds_wide_sync();
     setArm9Shift(1);
@@ -670,6 +674,11 @@ void pk_ndsm_read(uint32_t addr, uint8_t* dst, int len)
         }
         return;
     }
+    if (addr >= PK_NDS_HOOK_ADDR && (uint64_t) addr + (uint64_t) len <= 0x02000000ull) {
+        for (int i = 0; i < len; i++)
+            dst[i] = nds->ARM9.ITCM[(addr + (u32) i) & (ITCMPhysicalSize - 1)];
+        return;
+    }
     for (int i = 0; i < len; i++) dst[i] = nds->ARM9Read8(addr + (u32) i);
 }
 
@@ -793,6 +802,12 @@ bool pk_ndsm_action_results(int seq, uint32_t* out)
 int pk_ndsm_action_status(int seq)
 {
     return pk_nds_call_status(seq);
+}
+
+void pk_ndsm_action_cancel(void)
+{
+    if (ds) pk_nds_call_cancel(ds->nds, ds->field);
+    else pk_nds_call_reset();
 }
 
 void pk_ndsm_set_wild_off(bool off)

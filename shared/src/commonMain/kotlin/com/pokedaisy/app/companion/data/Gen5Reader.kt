@@ -207,6 +207,20 @@ fun gen5Image(r: (Long, Int) -> ByteArray, cfg: Gen5Config): Long {
     return if (img in MAIN_RAM until MAIN_RAM_END - cfg.imageSize) img else -1
 }
 
+/** Reads a single live Gen 5 party slot directly from main RAM (for emu-thread action validation). */
+fun readGen5LivePartySlot(read: (Long, Int) -> ByteArray, cfg: Gen5Config, slot: Int): Mon? {
+    if (slot !in 0 until PARTY_SIZE) return null
+    val img = gen5Image(read, cfg)
+    if (img < 0) return null
+    val partyHead = read(img + cfg.partyOff, 8)
+    if (partyHead.size < 8) return null
+    val count = u32(partyHead, 4).toInt().takeIf { it in 0..PARTY_SIZE } ?: return null
+    if (slot >= count) return null
+    val raw = read(img + cfg.partyOff + 8 + slot * GEN5_MON_SIZE, GEN5_MON_SIZE)
+    if (raw.size < GEN5_MON_SIZE) return null
+    return decodeGen4PartyMon(raw, 0, cfg.maxSpecies, GEN5_MON_SIZE)
+}
+
 /** Zone [zone]'s place name in the cart's own words, else the US game's. */
 fun Gen5Config.placeName(zone: Int): String? = zonePlaceIds[zone]?.let { NdsArt.names?.place(it) } ?: zonePlaces[zone]
 
