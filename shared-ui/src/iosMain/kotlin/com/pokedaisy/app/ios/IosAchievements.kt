@@ -19,9 +19,24 @@ internal object IosAchievements {
         session.init("PokeDaisy/$version (iOS ${UIDevice.currentDevice.systemVersion})")
     }
 
+    fun hashFor(rom: Path): String? = RomIdentityReader.forPath(rom).raHash()
+
+    /** RetroAchievements console ID (`RC_CONSOLE_GBA = 5`, `RC_CONSOLE_GAMEBOY = 4`, `RC_CONSOLE_GAMEBOY_COLOR = 6`, `RC_CONSOLE_NINTENDO_DS = 18`). */
+    fun consoleFor(rom: Path): Int = RomIdentityReader.forPath(rom).raConsole()
+
     fun attach(rom: Path, restoredProgress: ByteArray?, track: Boolean) {
-        val hash = lazy(LazyThreadSafetyMode.NONE) { if (track) RomIdentityReader.forPath(rom).raHash() else null }
+        val hash = lazy(LazyThreadSafetyMode.NONE) { if (track) hashFor(rom) else null }
         session.onCoreStarted({ hash.value }, restoredProgress)
+    }
+
+    fun unload() = session.onCoreStopping()
+
+    fun detach() {
+        session.onCoreStopped()
+        session.setCheatsActive(false)
+        session.setExpShareActive(false)
+        session.setShinyOddsActive(false)
+        session.setFlightAnywhere(false)
     }
 
     fun writeState(path: Path): Boolean {

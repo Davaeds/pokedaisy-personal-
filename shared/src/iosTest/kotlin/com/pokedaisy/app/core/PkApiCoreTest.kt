@@ -802,4 +802,64 @@ class PkApiCoreTest {
         }
     }
 
+    @Test
+    fun ndsActionReplayCheatsWriteMainRamAndClearCleanly() {
+        assertEquals(1, PkApiCore.NDS_ACTION_PC)
+        assertEquals(2, PkApiCore.NDS_ACTION_FLY_CHECK)
+        assertEquals(3, PkApiCore.NDS_ACTION_FLY)
+
+        val romPath = "$dir/diagnostic-ar.nds"
+        val rom = retailCartProbeNds(size = 0x12080)
+        // Enable ARM7 VBlank IRQ so melonDS's AREngine::RunCheats() executes on VBlank (just like retail DS games).
+        // ARM7 code loaded to 0x03800000 (from ROM 0x4C00): install handler at [0x0380FFFC], enable DISPSTAT/IE/IME + CPSR IRQ.
+        val arm7 = intArrayOf(
+            0xE3A00301.toInt(), // 0x00: mov r0, #0x04000000
+            0xE59F1034.toInt(), // 0x04: ldr r1, [pc, #0x34] -> 0x03800030 (handler)
+            0xE59F2034.toInt(), // 0x08: ldr r2, [pc, #0x34] -> 0x0380FFFC (BIOS IRQ vector)
+            0xE5821000.toInt(), // 0x0C: str r1, [r2]
+            0xE3A01008.toInt(), // 0x10: mov r1, #8 (DISPSTAT VBlank IRQ enable)
+            0xE1C010B4.toInt(), // 0x14: strh r1, [r0, #4]
+            0xE3A01001.toInt(), // 0x18: mov r1, #1 (VBlank IE & IME)
+            0xE5801210.toInt(), // 0x1C: str r1, [r0, #0x210] (IE)
+            0xE5801208.toInt(), // 0x20: str r1, [r0, #0x208] (IME)
+            0xE10F1000.toInt(), // 0x24: mrs r1, cpsr
+            0xE3C11080.toInt(), // 0x28: bic r1, r1, #0x80 (clear I bit)
+            0xE121F001.toInt(), // 0x2C: msr cpsr_c, r1 -> fallthrough? branch below!
+            0xEAFFFFFE.toInt(), // 0x30: b .
+            // IRQ handler at 0x03800034: ack IF at 0x04000214 and return to BIOS via bx lr.
+            0xE3A00301.toInt(), // 0x34: mov r0, #0x04000000
+            0xE5901214.toInt(), // 0x38: ldr r1, [r0, #0x214]
+            0xE5801214.toInt(), // 0x3C: str r1, [r0, #0x214]
+            0xE12FFF1E.toInt(), // 0x40: bx lr
+            0x03800034.toInt(), // 0x44: literal handler addr (PC at 0x04 is 0x0C, 0x0C + 0x38 = 0x44)
+            0x0380FFFC.toInt(), // 0x48: literal vector addr  (PC at 0x08 is 0x10, 0x10 + 0x38 = 0x48)
+        )
+        // Fix PC-relative offsets: at 0x04, PC=0x0C -> 0x44 - 0x0C = 0x38; at 0x08, PC=0x10 -> 0x48 - 0x10 = 0x38.
+        arm7[1] = 0xE59F1038.toInt()
+        arm7[2] = 0xE59F2038.toInt()
+        putU32(rom, 0x3C, arm7.size * 4) // ARM7 size
+        for (i in arm7.indices) putU32(rom, 0x4C00 + i * 4, arm7[i])
+
+        writeBytes(romPath, rom)
+        try {
+            assertTrue(PkApiCore.start(romPath, null))
+            repeat(2) { PkApiCore.runFrame() }
+
+            // 32-bit Action Replay DS write: 02100800 12345678 -> writes 0x12345678 to Main RAM 0x02100800.
+            assertEquals(1, PkApiCore.ndsCheats(intArrayOf(0x02100800, 0x12345678), intArrayOf(2)))
+            repeat(3) { PkApiCore.runFrame() }
+            val written = assertNotNull(PkApiCore.readBytes(0x02100800, 4))
+            assertEquals(0x12345678, getU32(written, 0))
+
+            // Clearing cheats stops further writes to Main RAM.
+            assertEquals(0, PkApiCore.ndsCheats(intArrayOf(), intArrayOf()))
+            assertTrue(PkApiCore.write(0x02100800, ByteArray(4)))
+            repeat(3) { PkApiCore.runFrame() }
+            val cleared = assertNotNull(PkApiCore.readBytes(0x02100800, 4))
+            assertEquals(0, getU32(cleared, 0))
+        } finally {
+            PkApiCore.stop()
+            unlink(romPath)
+        }
+    }
 }

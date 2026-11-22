@@ -96,6 +96,30 @@ class IosFrameBuffer {
         return commitCpuSlot(dst, logicalW, logicalH, texelW, texelH, window)
     }
 
+    /** Emu thread: copies [texelW] x [texelH] packed RGBA8888 words (e.g. `PkApiCore.ndsWideDraw` output) into the write slot. */
+    fun publishCpuInts(
+        src: IntArray,
+        logicalW: Int,
+        logicalH: Int,
+        texelW: Int = logicalW,
+        texelH: Int = logicalH,
+        window: WideCamera.Window? = null,
+    ): Boolean {
+        if (logicalW <= 0 || logicalH <= 0 || texelW <= 0 || texelH <= 0) return false
+        val wordCount = texelW.toLong() * texelH.toLong()
+        val byteCount = wordCount * 4L
+        if (wordCount <= 0L || byteCount > Int.MAX_VALUE || src.size.toLong() < wordCount) return false
+        val bytes = byteCount.toInt()
+        val dst = writeSlot
+        dst.ensureCapacity(bytes)
+        src.usePinned { srcPinned ->
+            dst.pixels.usePinned { dstPinned ->
+                memcpy(dstPinned.addressOf(0), srcPinned.addressOf(0), bytes.toULong())
+            }
+        }
+        return commitCpuSlot(dst, logicalW, logicalH, texelW, texelH, window)
+    }
+
     private fun commitCpuSlot(
         dst: Slot,
         logicalW: Int,

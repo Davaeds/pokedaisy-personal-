@@ -157,6 +157,7 @@ internal class IosCompanionSettings(
     }
     override val cheatsBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_CHEATS)
     override val cheatsEditable get() = cheatHost()?.editable == true
+    override val cheatsDs get() = nds
     override fun setCheatEnabled(index: Int, on: Boolean) {
         if (coop?.refuseCheats(on) != true) cheatHost()?.setEnabled(index, on)
     }
@@ -193,9 +194,9 @@ internal class IosCompanionSettings(
         game?.revokeRewind()
     }
     override val autoRunBuiltIn get() = hasRunningGame && activeGame in com.pokedaisy.app.companion.data.GAMES_WITH_OWN_AUTO_RUN
-    override val runIndoorsSupported get() = fieldReadable && com.pokedaisy.app.companion.data.GameField.supportsRunIndoors(romCode.orEmpty())
+    override val runIndoorsSupported get() = !nds && fieldReadable && com.pokedaisy.app.companion.data.GameField.supportsRunIndoors(romCode.orEmpty())
     override val wildEncountersSupported get() = fieldReadable && options()?.wildFlagFound == true ||
-        playback()?.gameBoyFields?.available == true
+        playback()?.gameBoyFields?.available == true || (nds && fieldReadable)
     override val fieldOptionsBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(
         if (playback()?.gameBoyFields?.available == true) com.pokedaisy.app.companion.NewFeatures.IOS_GB_ENCOUNTERS
         else com.pokedaisy.app.companion.NewFeatures.IOS_FIELD_OPTIONS)
@@ -205,8 +206,10 @@ internal class IosCompanionSettings(
     override val expShareModernSupported get() = options()?.expShareSupported == true && options()?.discovery?.exp?.modern != null
     override val levelCapSupported get() = options()?.levelCapSupported == true
     override val levelCapLevel get() = options()?.levelCapNow?.level
-    override val instantTextSupported get() = options()?.instantTextSupported == true
-    override val reusableTmsSupported get() = options()?.reusableTmsSupported == true
+    private fun dsCodeModsSupported(): Boolean =
+        nds && playback()?.blocked != true && com.pokedaisy.app.companion.data.DsWildRates.supportsCodeMods(romCode)
+    override val instantTextSupported get() = options()?.instantTextSupported == true || dsCodeModsSupported()
+    override val reusableTmsSupported get() = options()?.reusableTmsSupported == true || dsCodeModsSupported()
     override val reusableTmsBuiltIn get() = hasRunningGame && com.pokedaisy.app.companion.data.ReusableTms.builtIn
     override val tradeEvolutionsSupported get() = tradeSupported()
     override val tradeEvolutionsBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_TRADE_EVOLUTION)
@@ -369,6 +372,12 @@ internal class IosCompanionSettings(
     }
     override fun clearGbaControlBinding(btn: GbaControls.Btn) {
         bindings.clearGameButton(btn)
+    }
+    override val dsCpuBoost: Boolean? get() = if (nds) iosPreferences.dsCpuBoost else null
+    override fun setDsCpuBoost(on: Boolean) {
+        if (!nds) return
+        iosPreferences.dsCpuBoost = on
+        game?.ndsCpuBoost = on
     }
     override val dsLayout: com.pokedaisy.app.companion.DsLayout? get() = if (nds) iosPreferences.dsLayout else null
     override fun setDsLayout(layout: com.pokedaisy.app.companion.DsLayout) {

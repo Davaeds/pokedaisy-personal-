@@ -200,8 +200,8 @@ class GameRuntime(
         }
 
     fun bindCheats(supported: Boolean, openStore: () -> CheatStore?, enabled: () -> Boolean,
-                   submit: (String) -> Unit): GameCheats =
-        cheats ?: GameCheats(supported, openStore, enabled, submit).also {
+                   submit: (String) -> Unit, ds: Boolean = false): GameCheats =
+        cheats ?: GameCheats(supported, openStore, enabled, submit, ds = ds).also {
             cheats = it
             if (closed.value) it.close() else it.refresh()
         }
@@ -392,10 +392,13 @@ class GameRuntime(
     fun fieldChanged(bits: Int) {
         if (closed.value) return
         field = bits
+        val unblocked = !blocked && telemetry.snapshot.value.blocked == null
+        // DS field reads announce cart support through GameField.KNOWN once running.
+        if (nds && unblocked && !fieldReadable && bits and GameField.KNOWN != 0) fieldReadable = true
         // START, dialogue and cutscenes retain the overworld callback. Native field reads know when the game
         // owns its controls or text layer; presentation can step aside without changing queued field-job ownership.
         val fieldWindow = gba && bits and (GameField.LOCKED or GameField.BATTLE or GameField.WINDOW) != 0
-        val nextSettled = !blocked && telemetry.snapshot.value.blocked == null && session.onField && !fieldWindow
+        val nextSettled = unblocked && session.onField && !fieldWindow
         if (settledOnField != nextSettled) settledOnField = nextSettled
         if (!fieldMovesReadable && bits and GameField.AVATAR != 0) fieldMovesReadable = true
     }
@@ -412,7 +415,7 @@ class GameRuntime(
 
     /** Common uncapped value is infinity; each renderer converts its own pacing sentinel. */
     fun speed(): Float = if (battle.holdPicture) Float.POSITIVE_INFINITY else
-        smartSpeed(requestedSpeedNow(), battle.gameState, menu, map)
+        smartSpeed(requestedSpeedNow(), battle.gameState, menu, map, waiting = nds && field and GameField.BATTLE_INPUT != 0)
 
     /** Native hosts call after stopping the core or between frames; patch cleanup may touch the core. */
     fun close() {

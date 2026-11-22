@@ -57,4 +57,12 @@ class WideTables(
             resolve(crc, RomIdentityReader(read) { fs.source(path) }, size, { fs.source(path) }, read)
         }
     }.getOrDefault(crc)
+
+    companion object {
+        /** The DS carts nds/pk_nds_field.cpp has a table for (keep in step with pk_nds_field_game): by header code and revision. */
+        fun ndsKnows(code: String, revision: Int): Boolean =
+            code == "CPUE" && revision == 1 ||
+                code in setOf("CPUF", "IPKE", "IPKD", "IPKF", "IPGE", "IPGD", "IPGF", "IRBO", "IRBF", "IRAO", "IRAF", "IREO", "IRDO") && revision == 0 ||
+                DsPorts.of(code, revision) != null
+    }
 }

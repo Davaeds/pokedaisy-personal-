@@ -170,6 +170,11 @@ object PkApiCore : EmulatorCore, RomOptionPatcher, GameCalls, FlightCore, Follow
     const val NDS_WIDTH = PK_NDS_W
     const val NDS_HEIGHT = PK_NDS_H
 
+    /** DS field actions (`pk_nds_call.h` `PkNdsAction`). */
+    const val NDS_ACTION_PC = 1
+    const val NDS_ACTION_FLY_CHECK = 2
+    const val NDS_ACTION_FLY = 3
+
     /** The rate [audio]'s samples come at, unless [setAudioRate] moves it. */
     const val SAMPLE_RATE = 48000
 

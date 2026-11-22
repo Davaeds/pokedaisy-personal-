@@ -19,6 +19,7 @@ class GameCheats(
     private val openStore: () -> CheatStore?,
     private val enabled: () -> Boolean,
     private val submit: (String) -> Unit,
+    val ds: Boolean = false,
 ) {
     private val closed = atomic(false)
     private var store: CheatStore? = null
@@ -57,7 +58,7 @@ class GameCheats(
 
     fun import(path: String): CheatStore.Import? = runCatching {
         val file = path.toPath()
-        FileSystem.SYSTEM.source(file).use { import(it, file.name.substringBeforeLast('.').ifBlank { tk("CHEAT") }) }
+        FileSystem.SYSTEM.source(file).use { import(it, file.name.substringBeforeLast('.').ifBlank { tk("CHEAT") }, ds = ds) }
     }.getOrNull()
 
     /** Read at most the existing 1 MiB limit plus one byte, even when a document provider reports no size. */

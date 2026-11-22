@@ -527,6 +527,8 @@ interface CompanionSettings : StoredCompanionSettings {
     fun setCheatEnabled(index: Int, on: Boolean) {}
     val cheatsBadge: String? get() = null
     val cheatsEditable: Boolean get() = false
+    /** Whether the running game uses Action Replay DS codes (two 8-digit hex words per line, no GBA type picker). */
+    val cheatsDs: Boolean get() = false
     fun addCheat(cheat: com.pokedaisy.app.cheats.Cheat) {}
     fun removeCheat(index: Int) {}
     fun importCheats(onResult: (com.pokedaisy.app.cheats.CheatStore.Import?) -> Unit) {}

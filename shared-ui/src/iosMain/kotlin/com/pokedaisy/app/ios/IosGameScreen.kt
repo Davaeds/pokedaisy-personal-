@@ -245,7 +245,9 @@ internal class IosGameScreen(
     val dsEffectiveLayout: DsLayout get() = if (dsMenuUp && dsChosenLayout.floats) DsLayout.SIDE_BY_SIDE else dsChosenLayout
     val dsFloats: Boolean get() = dsStageOn && dsEffectiveLayout.floats
     val dsPip: Boolean get() = dsStageOn && dsEffectiveLayout == DsLayout.PICTURE_IN_PICTURE
-    val dsFill: Boolean get() = dsStageOn && pictureAspect != GameAspect.ORIGINAL && (dsWide || pictureAspect == GameAspect.STRETCH)
+    private val dsEffectiveAspect: GameAspect get() =
+        if (pictureAspect == GameAspect.WIDE && !expandedSupported) GameAspect.ORIGINAL else pictureAspect
+    val dsFill: Boolean get() = dsStageOn && dsEffectiveAspect != GameAspect.ORIGINAL && (dsWide || dsEffectiveAspect == GameAspect.STRETCH)
     val dsCornerTaken: Boolean get() = dsStageOn && (dsEffectiveLayout == DsLayout.LARGE_SMALL || dsEffectiveLayout == DsLayout.PICTURE_IN_PICTURE)
     val dsWindowUp: Boolean get() = dsFloats && (dsTouchWanted || dsWindowManual)
 
@@ -585,7 +587,7 @@ internal class IosGameScreen(
                             menuUp = dsMenuUp,
                             menuApp = dsMenuApp,
                             wideScene = dsWide,
-                            aspect = pictureAspect,
+                            aspect = dsEffectiveAspect,
                             topStripHeight = barHeight,
                             pipFramePx = pipFramePx,
                             hideInlineTouch = dsWindowOpen,
@@ -619,7 +621,7 @@ internal class IosGameScreen(
                             if (!nds) gameOverlays.Prepare(w, h, IosOverlays.revision)
                             val border = if (!nds && !upright && !expanded && skinViewport(w, h, upright) == null)
                                 gameOverlays.placement(w, h, gameBoy, stretched) else null
-                            GamePicture(aspect, upright, Modifier.fillMaxSize(), fill = !nds && (expanded || stretched),
+                            GamePicture(aspect, upright, Modifier.fillMaxSize(), fill = expanded || (!nds && stretched),
                                 viewport = { pw, ph -> pictureViewport(pw, ph, upright) }, topStripHeight = barHeight,
                                 topStrip = statusBar?.let { bar -> { Box(chrome) { bar() } } }, content = stableGameContent)
                             if (border != null) gameOverlays.Artwork(w, h, gameBoy, stretched, Modifier.fillMaxSize())
@@ -780,7 +782,7 @@ internal class IosGameScreen(
 
     private fun pictureFrame(f: GameScreenFrames, upright: Boolean): Rect {
         val viewport = pictureViewport(f.game.width.toInt(), f.game.height.toInt(), upright, f.controls.width)
-        return fittedGamePicture(f.game.width, f.game.height, aspect, upright, fill = expanded || stretched,
+        return fittedGamePicture(f.game.width, f.game.height, aspect, upright, fill = expanded || (!nds && stretched),
             viewport = viewport, topStripHeight = gameStatusBarHeight)
     }
 

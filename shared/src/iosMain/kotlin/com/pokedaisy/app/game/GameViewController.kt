@@ -7,6 +7,10 @@ import com.pokedaisy.app.DsFrameSkip
 import com.pokedaisy.app.DsTransitionHold
 import com.pokedaisy.app.NdsBattleTaps
 import com.pokedaisy.app.SteadyMusicClip
+import com.pokedaisy.app.WideCamera
+import com.pokedaisy.app.companion.data.DsInstantText
+import com.pokedaisy.app.companion.data.DsReusableTms
+import com.pokedaisy.app.companion.data.InProcessReader
 import com.pokedaisy.app.companion.data.RewindPolicy
 import com.pokedaisy.app.core.PkApiCore
 import kotlinx.coroutines.flow.StateFlow
@@ -50,6 +54,9 @@ private const val FINISH_SAVE_FRAMES = 300
 
 /** Per-tick uncapped fast-forward work budget on the background emulator thread (seconds). */
 private const val UNCAPPED_FF_BUDGET_SECONDS = 0.012
+
+/** Sentinel table id enabling Nintendo DS 3D EXPAND (`pk_nds_wide_enable`). */
+const val NDS_WIDE_TABLES = 0xFFFFFFFFL
 
 /** Reports emulator-thread frame work and new pictures submitted to Metal while diagnostics are visible. */
 interface GamePerformanceObserver {
@@ -115,13 +122,75 @@ class GameViewController(
             ndsTouchSink(down, x, y)
         }
     }
-    /** Running DS header code (updates [NdsBattleTaps.layout] for Gen 4 vs Gen 5 panels). */
+    /** Running DS header code (updates [NdsBattleTaps.layout] for Gen 4 vs Gen 5 panels and resets DS code patch cache). */
     var ndsGameCode: String = ""
         set(value) {
             field = value
             ndsTaps.layout = NdsBattleTaps.layoutFor(value)
+            dsCodePatches.reset()
         }
+    /** DS CPU BOOST (2x ARM9 clock, `PkApiCore.ndsCpuBoost`). */
+    @Volatile var ndsCpuBoost: Boolean = true
+    /** DS WILD ENCOUNTERS OFF (`PkApiCore.ndsSetWildOff`). */
+    @Volatile var dsWildOff: Boolean = false
+    /** DS EXP SHARE mode (0 off, 1 SPLIT, 2 FULL EXP) and non-egg party mask (`PkApiCore.ndsExpShare`). */
+    @Volatile var dsExpShareMode: Int = 0
+    @Volatile var dsExpShareMask: Int = 0
+    /** DS Gen 4 INSTANT TEXT & REUSABLE TMS (`DsInstantText` / `DsReusableTms` via `PkApiCore.ndsCodeWrite`). */
+    internal val dsCodePatches = DsCodePatches()
+    var dsInstantText: Boolean
+        get() = dsCodePatches.instantText
+        set(value) { dsCodePatches.instantText = value }
+    var dsReusableTms: Boolean
+        get() = dsCodePatches.reusableTms
+        set(value) { dsCodePatches.reusableTms = value }
+    /** Requests immediate DS code-patch reconciliation on the next emu-thread frame (e.g. after state load). */
+    fun requestDsCodeSync() = dsCodePatches.requestSync(stateLoaded = true)
+
+    internal var ndsWideEnableSink: (Boolean) -> Unit = PkApiCore::ndsWideEnable
+    internal var ndsWideWindowSink: (Int, Int, Int, Int) -> Unit = PkApiCore::ndsWideWindow
+    internal var ndsWideDrawSink: (IntArray, Int, Int, Int, Int) -> Boolean = PkApiCore::ndsWideDraw
+    internal var ndsWideSceneSource: () -> Int = { PkApiCore.ndsWideScene }
+    internal var ndsCpuBoostSink: (Boolean) -> Unit = PkApiCore::ndsCpuBoost
+    internal var ndsWildOffSink: (Boolean) -> Unit = PkApiCore::ndsSetWildOff
+    internal var ndsExpShareSink: (Int, Int) -> Unit = PkApiCore::ndsExpShare
+    internal var ndsCodeReadSource: (Long, Int) -> ByteArray = InProcessReader::readCoreMemory
+    internal var ndsCodeWriteSink: (Long, ByteArray) -> Boolean = PkApiCore::ndsCodeWrite
+
     private var keepStartMenuApplied: Boolean? = null
+    private var cpuBoostApplied: Boolean? = null
+    private var wildOffApplied: Boolean? = null
+    private var expShareModeApplied: Int = -1
+    private var expShareMaskApplied: Int = -1
+    private var ndsPendingWindow: WideCamera.Window? = null
+    private var ndsWidePixels: IntArray = IntArray(0)
+
+    /** Applies DS per-frame options (keep-start-menu, CPU boost, wild-off, EXP share, Instant Text / Reusable TMs). */
+    internal fun syncDsOptionsOnEmuThread() {
+        val keep = dsKeepStartMenu
+        if (keep != keepStartMenuApplied) {
+            PkApiCore.ndsKeepStartMenu(keep)
+            keepStartMenuApplied = keep
+        }
+        val boost = ndsCpuBoost
+        if (boost != cpuBoostApplied) {
+            ndsCpuBoostSink(boost)
+            cpuBoostApplied = boost
+        }
+        val wildOff = dsWildOff
+        if (wildOff != wildOffApplied) {
+            ndsWildOffSink(wildOff)
+            wildOffApplied = wildOff
+        }
+        val mode = dsExpShareMode
+        val mask = dsExpShareMask
+        if (mode != expShareModeApplied || mask != expShareMaskApplied) {
+            ndsExpShareSink(mode, mask)
+            expShareModeApplied = mode
+            expShareMaskApplied = mask
+        }
+        dsCodePatches.tick(ndsCodeReadSource, ndsCodeWriteSink)
+    }
 
     /** Applies one DS frame's transition-hold + field observation on the emulator thread (internal seam for unit tests). */
     internal fun stepDsFrameStateOnEmuThread(fade: Int, bits: Int) {
@@ -146,7 +215,70 @@ class GameViewController(
 
     internal fun setNdsActiveForTest(on: Boolean) {
         ndsActive = on
+        if (on) camera.ndsMode(true)
     }
+
+    /** Computes and publishes the DS EXPAND window on the emu thread (internal seam for deterministic tests). */
+    internal fun stepDsWidePreFrameOnEmuThread(
+        cameraX: Float,
+        cameraY: Float,
+        walking: Boolean,
+        nowNanos: Long? = null,
+    ): WideCamera.Window? {
+        applyPendingCameraOnEmuThread()
+        reconcileWideOnEmuThread()
+        val window = if (expanded && wideSupported) runCatching {
+            camera.stickX = cameraX
+            camera.stickY = cameraY
+            camera.walking = walking
+            val scene = ndsWideSceneSource()
+            if (nowNanos != null) camera.frame(scene, nowNanos) else camera.frame(scene)
+        }.getOrElse {
+            wideTables = 0
+            expanded = false
+            wideApplied = 0
+            ndsPendingWindow = null
+            ndsWideEnableSink(false)
+            ndsWideWindowSink(0, 0, 0, 0)
+            notifyPictureChanged()
+            null
+        } else null
+        if (window != null) ndsWideWindowSink(window.x, window.y, window.w, window.h)
+        else ndsWideWindowSink(0, 0, 0, 0)
+        return window
+    }
+
+    internal fun stageDsFrameForTest(
+        window: WideCamera.Window?,
+        fallbackPixels: ByteArray,
+    ): Boolean {
+        ndsPendingWindow = if (expanded && wideApplied != 0L) window else null
+        val activeWindow = if (expanded && wideApplied != 0L) ndsPendingWindow else null
+        if (activeWindow != null && activeWindow.w > 0 && activeWindow.h > 0) {
+            val need = activeWindow.w * activeWindow.h
+            if (ndsWidePixels.size < need) ndsWidePixels = IntArray(need)
+            if (ndsWideDrawSink(ndsWidePixels, activeWindow.x, activeWindow.y, activeWindow.w, activeWindow.h)) {
+                return frameBuffer.publishCpuInts(
+                    ndsWidePixels,
+                    logicalW = activeWindow.w,
+                    logicalH = activeWindow.h,
+                    texelW = activeWindow.w,
+                    texelH = activeWindow.h,
+                    window = activeWindow,
+                )
+            }
+        }
+        return frameBuffer.publishCpuBytes(
+            fallbackPixels,
+            logicalW = PkApiCore.NDS_WIDTH,
+            logicalH = PkApiCore.NDS_HEIGHT,
+            texelW = PkApiCore.NDS_WIDTH,
+            texelH = PkApiCore.NDS_HEIGHT,
+            window = null,
+        )
+    }
+
+    internal fun publishDrawableSizeForTest(width: Int, height: Int) = publishDrawableSize(width, height)
     var onGamePixel: ((Float) -> Unit)? = null
     private val effectsScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var effectsJob: Job? = null
@@ -227,16 +359,26 @@ class GameViewController(
         onStop = ::stopCoreOnEmuThread,
     )
 
-    /** Only the shared ROM verifier's table CRC may enable EXPAND. Safe from emu thread or main thread. */
+    /** Only the shared ROM verifier's table CRC (or [NDS_WIDE_TABLES] for DS) may enable EXPAND. Safe from emu or main thread. */
     fun setExpandedTables(crc: Long) {
-        val next = crc.takeIf { it != 0L && PkApiCore.wideKnows(it) } ?: 0L
+        val next = when {
+            crc == NDS_WIDE_TABLES -> NDS_WIDE_TABLES
+            crc != 0L && PkApiCore.wideKnows(crc) -> crc
+            else -> 0L
+        }
         wideTables = next
         if (loop.isEmuThread) {
-            camera.frameW = PkApiCore.videoWidth
-            camera.frameH = PkApiCore.videoHeight
-            camera.reset()
+            if (ndsActive || next == NDS_WIDE_TABLES) {
+                camera.ndsMode(true)
+            } else {
+                camera.ndsMode(false)
+                camera.frameW = PkApiCore.videoWidth
+                camera.frameH = PkApiCore.videoHeight
+                camera.reset()
+            }
             reconcileWideOnEmuThread()
         } else {
+            if (ndsActive || next == NDS_WIDE_TABLES) camera.ndsMode(true)
             requestCameraReset()
             if (loop.isRunning) loop.post { reconcileWideOnEmuThread() }
         }
@@ -539,6 +681,12 @@ class GameViewController(
             ndsActive = isNds
             ndsFieldState = 0
             keepStartMenuApplied = null
+            cpuBoostApplied = null
+            wildOffApplied = null
+            expShareModeApplied = -1
+            expShareMaskApplied = -1
+            ndsPendingWindow = null
+            dsCodePatches.reset()
             synchronized(ndsTouchLock) { dsField.reset() }
             ndsTaps.setHeld(false)
             ndsTaps.cancel()
@@ -548,8 +696,11 @@ class GameViewController(
                     if (!closed) input.ds = true
                 }
             }
-            camera.frameW = PkApiCore.videoWidth
-            camera.frameH = PkApiCore.videoHeight
+            camera.ndsMode(isNds)
+            if (!isNds) {
+                camera.frameW = PkApiCore.videoWidth
+                camera.frameH = PkApiCore.videoHeight
+            }
             wideApplied = 0L
             rewindFramesEnabled = false
             rewindingApplied = false
@@ -562,6 +713,7 @@ class GameViewController(
             updateRewindCapacityOnEmuThread()
             onCoreStarted()
             reconcileWideOnEmuThread()
+            if (isNds) syncDsOptionsOnEmuThread()
             setupSucceeded = true
             return true
         } finally {
@@ -569,12 +721,25 @@ class GameViewController(
                 val stopHook = beforeCoreStop
                 if (closed) beforeCoreStop = {}
                 runCatching { stopHook() }
-                if (ndsActive) ndsTouch(false, 0, 0)
+                if (ndsActive) {
+                    ndsTouch(false, 0, 0)
+                    PkApiCore.ndsCheats(IntArray(0), IntArray(0))
+                    ndsExpShareSink(0, 0)
+                    ndsWildOffSink(false)
+                    ndsWideEnableSink(false)
+                    ndsWideWindowSink(0, 0, 0, 0)
+                }
                 synchronized(ndsTouchLock) { dsField.reset() }
                 ndsTaps.setHeld(false)
                 ndsTaps.cancel()
                 ndsFieldState = 0
                 keepStartMenuApplied = null
+                cpuBoostApplied = null
+                wildOffApplied = null
+                expShareModeApplied = -1
+                expShareMaskApplied = -1
+                ndsPendingWindow = null
+                dsCodePatches.reset()
                 ndsBottomBuffer.clear()
                 ndsActive = false
                 runCatching { PkApiCore.stop() }
@@ -619,12 +784,25 @@ class GameViewController(
         val stopHook = beforeCoreStop
         if (closed) beforeCoreStop = {}
         runCatching { stopHook() }
-        if (ndsActive) ndsTouch(false, 0, 0)
+        if (ndsActive) {
+            ndsTouch(false, 0, 0)
+            PkApiCore.ndsCheats(IntArray(0), IntArray(0))
+            ndsExpShareSink(0, 0)
+            ndsWildOffSink(false)
+            ndsWideEnableSink(false)
+            ndsWideWindowSink(0, 0, 0, 0)
+        }
         synchronized(ndsTouchLock) { dsField.reset() }
         ndsTaps.setHeld(false)
         ndsTaps.cancel()
         ndsFieldState = 0
         keepStartMenuApplied = null
+        cpuBoostApplied = null
+        wildOffApplied = null
+        expShareModeApplied = -1
+        expShareMaskApplied = -1
+        ndsPendingWindow = null
+        dsCodePatches.reset()
         frameBuffer.clearReady()
         ndsBottomBuffer.clear()
         PkApiCore.finishSave(FINISH_SAVE_FRAMES)
@@ -645,7 +823,13 @@ class GameViewController(
         wideApplied = wanted
         camera.reset()
         pictureWindow = null
-        PkApiCore.configureWide(wanted)
+        ndsPendingWindow = null
+        if (ndsActive) {
+            ndsWideEnableSink(wanted != 0L)
+            if (wanted == 0L) ndsWideWindowSink(0, 0, 0, 0)
+        } else {
+            PkApiCore.configureWide(wanted)
+        }
     }
 
     /** Stops running (the app went to the background, or the shell asks); the game stays open on the parked emu thread. */
@@ -728,6 +912,11 @@ class GameViewController(
             pacer.reset()
             dsDraw.reset()
             keepStartMenuApplied = null
+            cpuBoostApplied = null
+            wildOffApplied = null
+            expShareModeApplied = -1
+            expShareMaskApplied = -1
+            ndsPendingWindow = null
             audioSpeed = -1.0
             pictureWindow = null
         }
@@ -854,11 +1043,7 @@ class GameViewController(
             if (shouldYield() || !active || uiPaused) break
             if (ndsActive) {
                 tickNdsTapsOnEmuThread()
-                val keep = dsKeepStartMenu
-                if (keep != keepStartMenuApplied) {
-                    PkApiCore.ndsKeepStartMenu(keep)
-                    keepStartMenuApplied = keep
-                }
+                syncDsOptionsOnEmuThread()
             }
             val keys = if (rewindingApplied || (ndsActive && dsField.dsHeld)) 0 else frameKeys(held)
             if (shouldYield() || !active || uiPaused) break
@@ -866,20 +1051,31 @@ class GameViewController(
             val window = if (expanded && wideSupported) runCatching {
                 camera.stickX = snapshot.cameraX; camera.stickY = snapshot.cameraY
                 camera.walking = held and 0xF0 != 0
-                camera.frame(PkApiCore.wideScene)
+                camera.frame(if (ndsActive) ndsWideSceneSource() else PkApiCore.wideScene)
             }.getOrElse {
                 // Keep this run on the ordinary picture; a settings refresh must not re-enable a failing camera.
                 wideTables = 0
                 expanded = false
                 wideApplied = 0
-                PkApiCore.configureWide(0)
+                ndsPendingWindow = null
+                if (ndsActive) {
+                    ndsWideEnableSink(false)
+                    ndsWideWindowSink(0, 0, 0, 0)
+                } else {
+                    PkApiCore.configureWide(0)
+                }
                 notifyPictureChanged()
                 null
             } else null
-            if (window != null) PkApiCore.setWideView(window.x, window.y, window.w, window.h)
-            else PkApiCore.setWideView(0, 0, 0, 0)
-            // Capped FF draws its final frame; uncapped FF always draws one even if its time budget expires early.
-            PkApiCore.setWideDraw(frame == frames - 1 || rate == 0.0 && frame == 0)
+            if (ndsActive) {
+                if (window != null) ndsWideWindowSink(window.x, window.y, window.w, window.h)
+                else ndsWideWindowSink(0, 0, 0, 0)
+            } else {
+                if (window != null) PkApiCore.setWideView(window.x, window.y, window.w, window.h)
+                else PkApiCore.setWideView(0, 0, 0, 0)
+                // Capped FF draws its final frame; uncapped FF always draws one even if its time budget expires early.
+                PkApiCore.setWideDraw(frame == frames - 1 || rate == 0.0 && frame == 0)
+            }
             val ndsPlan = if (ndsActive) {
                 if (dsField.dsHeld) {
                     val n = dsField.hold.frames + 1
@@ -905,10 +1101,15 @@ class GameViewController(
             if (ndsPlan != null) {
                 dsDraw.complete(ndsPlan, (coreStart * 1e9).toLong(), ((CACurrentMediaTime() - coreStart) * 1e9).toLong(), frameDrawn)
             }
-            if (frameDrawn) drewNdsFrame = true
-            if (!PkApiCore.wideSkipped) pictureWindow = window.takeIf { PkApiCore.wideWidth > 0 }
-            if (wideTables != 0L && PkApiCore.wideFault != 0) {
-                wideTables = 0; expanded = false; wideApplied = 0; pictureWindow = null; notifyPictureChanged()
+            if (frameDrawn) {
+                drewNdsFrame = true
+                ndsPendingWindow = if (expanded && wideApplied != 0L) window else null
+            }
+            if (!ndsActive) {
+                if (!PkApiCore.wideSkipped) pictureWindow = window.takeIf { PkApiCore.wideWidth > 0 }
+                if (wideTables != 0L && PkApiCore.wideFault != 0) {
+                    wideTables = 0; expanded = false; wideApplied = 0; pictureWindow = null; notifyPictureChanged()
+                }
             }
             afterFrame()
             val postRate = effectiveSpeed()
@@ -928,6 +1129,38 @@ class GameViewController(
     }
 
     private fun stageFrameOnEmuThread() {
+        if (ndsActive) {
+            val activeWindow = if (expanded && wideApplied != 0L) ndsPendingWindow else null
+            var stagedWide = false
+            if (activeWindow != null && activeWindow.w > 0 && activeWindow.h > 0) {
+                val need = activeWindow.w * activeWindow.h
+                if (ndsWidePixels.size < need) ndsWidePixels = IntArray(need)
+                if (ndsWideDrawSink(ndsWidePixels, activeWindow.x, activeWindow.y, activeWindow.w, activeWindow.h)) {
+                    stagedWide = frameBuffer.publishCpuInts(
+                        ndsWidePixels,
+                        logicalW = activeWindow.w,
+                        logicalH = activeWindow.h,
+                        texelW = activeWindow.w,
+                        texelH = activeWindow.h,
+                        window = activeWindow,
+                    )
+                }
+            }
+            if (!stagedWide) {
+                PkApiCore.video()?.let { px ->
+                    frameBuffer.publishCpuFrame(
+                        px,
+                        logicalW = PkApiCore.videoWidth,
+                        logicalH = PkApiCore.videoHeight,
+                        texelW = PkApiCore.videoWidth,
+                        texelH = PkApiCore.videoHeight,
+                        window = null,
+                    )
+                }
+            }
+            PkApiCore.ndsBottom()?.let { ndsBottomBuffer.publish(it) }
+            return
+        }
         val activeWindow = if (expanded) pictureWindow?.takeIf {
             PkApiCore.wideWidth == it.w && PkApiCore.wideHeight == it.h
         } else null
@@ -935,9 +1168,6 @@ class GameViewController(
         val w = activeWindow?.w ?: PkApiCore.videoWidth
         val h = activeWindow?.h ?: PkApiCore.videoHeight
         frameBuffer.publishCpuFrame(px, logicalW = w, logicalH = h, texelW = w, texelH = h, window = activeWindow)
-        if (ndsActive) {
-            PkApiCore.ndsBottom()?.let { ndsBottomBuffer.publish(it) }
-        }
     }
 
     internal fun effectiveSpeed(): Double {
@@ -1002,4 +1232,80 @@ internal class NdsDrawController(val dsSkip: DsFrameSkip = DsFrameSkip()) {
     }
 
     fun reset() = dsSkip.reset()
+}
+
+/**
+ * Manages Gen 4 DS code patches ([DsInstantText] and [DsReusableTms]) on the emulator thread, matching Android
+ * `EmulatorEngine.dsTextTick()` while also applying immediately on setting toggles and state loads.
+ */
+internal class DsCodePatches {
+    @Volatile var instantText: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            requestSync(stateLoaded = false)
+        }
+
+    @Volatile var reusableTms: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            requestSync(stateLoaded = false)
+        }
+
+    private val syncDue = atomic(false)
+    private val arm9Ready = atomic(false)
+    @Volatile private var textFound: DsInstantText.Found? = null
+    @Volatile private var tmsFound: DsReusableTms.Found? = null
+    private var textTries = 0
+    private var tmsTries = 0
+    private var frames = 0
+
+    fun requestSync(stateLoaded: Boolean) {
+        if (stateLoaded) arm9Ready.value = true
+        syncDue.value = true
+    }
+
+    fun reset() {
+        textFound = null
+        tmsFound = null
+        textTries = 0
+        tmsTries = 0
+        frames = 0
+        arm9Ready.value = false
+        syncDue.value = false
+    }
+
+    fun tick(read: (Long, Int) -> ByteArray, write: (Long, ByteArray) -> Boolean) {
+        frames++
+        val forced = syncDue.getAndSet(false)
+        if (!forced && frames % PERIOD_FRAMES != 0) return
+        val canScan = arm9Ready.value || frames >= BOOT_SETTLE_FRAMES
+
+        val tms = tmsFound ?: run {
+            if (reusableTms && canScan && tmsTries < MAX_TRIES) {
+                tmsTries++
+                DsReusableTms.find(read)?.also { tmsFound = it }
+            } else null
+        }
+        if (tms != null) {
+            runCatching { DsReusableTms.sync(tms, reusableTms, read, write) }
+        }
+
+        val text = textFound ?: run {
+            if (instantText && canScan && textTries < MAX_TRIES) {
+                textTries++
+                DsInstantText.find(read)?.also { textFound = it }
+            } else null
+        }
+        if (text != null) {
+            runCatching { DsInstantText.sync(text, instantText, read, write) }
+        }
+    }
+
+    companion object {
+        const val PERIOD_FRAMES = 30
+        const val BOOT_SETTLE_FRAMES = 300
+        const val MAX_TRIES = 20
+    }
 }

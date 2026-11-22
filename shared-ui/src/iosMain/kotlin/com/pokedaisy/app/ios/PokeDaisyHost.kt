@@ -429,6 +429,7 @@ object PokeDaisyHost {
         g.rewindAllowed = { !nds && !currentCoop.blocksLoad }
         val defaults = platform.Foundation.NSUserDefaults.standardUserDefaults
         var currentRuntime: com.pokedaisy.app.companion.GameRuntime? = null
+        var activeCheats: com.pokedaisy.app.companion.GameCheats? = null
         val stateSnapshot = { telemetry.forState()?.takeIf { it.hasData && !it.unsupported }?.let(SnapshotCache::encode) }
         val ra = IosAchievements.session
         var restoredProgress: ByteArray? = null
@@ -440,6 +441,8 @@ object PokeDaisyHost {
                 reinstallStoryLock = { currentCoop.storyLock?.requestReinstall() },
                 companionState = state,
             )
+            activeCheats?.apply()
+            if (nds) g.requestDsCodeSync()
         }
         val resume = StateResume(files,
             write = IosAchievements::writeState, read = { PkApiCore.loadState(it.toString()) },
@@ -451,7 +454,11 @@ object PokeDaisyHost {
             })
         val (code, revision) = (if (gba || nds)
             RomIdentityReader.forPath(romPath.toPath()).header(nds = nds) else null) ?: (null to 0)
-        if (nds) g.ndsGameCode = code.orEmpty()
+        val romOrigin = nds && com.pokedaisy.app.companion.data.DsWildRates.isOriginHeartGold(romPath.toPath(), code.orEmpty())
+        if (nds) {
+            g.ndsGameCode = code.orEmpty()
+            g.ndsCpuBoost = iosPreferences.dsCpuBoost
+        }
         g.beforeSuspend = {
             FeatureTips.scheduler?.save()
             val saved = currentCoop.saveForSuspend { g.withState { resume.save() } }
@@ -468,7 +475,7 @@ object PokeDaisyHost {
             }, onEditTouch = { if (game === g) touch.edit() }, readTouchStage = { touch.readStage().takeIf { game === g } }, gameScreen = { screen.takeIf { game === g } }, playback = { currentRuntime },
             looks = currentLook, tradeSupported = { game === g && evolution?.supported() == true }, coop = currentCoop.takeIf { IosCoopHost.enabled && !nds }, nds = nds)
             .also { s ->
-                L10n.apply(s.appLanguage, code)
+                L10n.apply(s.appLanguage, if (romOrigin) "IPKE" else code)
                 g.rewindEnabled = !nds && s.rewind
             }
         battle = com.pokedaisy.app.companion.GameBattleInput(telemetry, if (gba) code else null, revision,
@@ -490,9 +497,10 @@ object PokeDaisyHost {
             )
         } else battle
         var fieldTablesCrc = 0L
+        var syncDsOptions: () -> Unit = {}
         playback = com.pokedaisy.app.companion.GameRuntime(
             com.pokedaisy.app.game.GameSession(PkApiCore, PkApiCore::callSafe) { where, error -> com.pokedaisy.app.companion.data.Logs.i("$where: $error") },
-            telemetry, iosPreferences, battle!!, PkApiCore, { gba },
+            telemetry, iosPreferences, battle!!, PkApiCore, { gba || nds },
             configureField = { if (gba) PkApiCore.configureField(fieldTablesCrc) else false },
             disableField = { if (gba) g.postToEmu { PkApiCore.configureField(0) } },
             restoreOptionPatchesOnClose = false,
@@ -500,6 +508,19 @@ object PokeDaisyHost {
             currentRuntime = p
             p.bindShiny(PkApiCore, kotlin.native.Platform.isDebugBinary)
             val currentSettings = settings!!
+            syncDsOptions = {
+                if (nds) {
+                    val o = p.options
+                    val allowed = !p.blocked && telemetry.snapshot.value.blocked == null
+                    val dsCodeMods = allowed && com.pokedaisy.app.companion.data.DsWildRates.supportsCodeMods(code)
+                    g.dsInstantText = dsCodeMods && currentSettings.instantText
+                    g.dsReusableTms = dsCodeMods && currentSettings.reusableTms
+                    g.dsWildOff = allowed && o.wildEncounters == 0
+                    g.dsExpShareMode = if (allowed) o.dsExpShareMode else 0
+                    g.dsExpShareMask = if (allowed) o.expSharePartyMask else 0
+                    g.ndsCpuBoost = iosPreferences.dsCpuBoost
+                }
+            }
             currentSettings.playbackChanged = { p.settingsChanged(currentSettings, currentSettings.ffActive, currentSettings.slowmoHeld) }
             p.settingsChanged(currentSettings, currentSettings.ffActive, currentSettings.slowmoHeld)
             g.frameSpeed = {
@@ -515,13 +536,20 @@ object PokeDaisyHost {
             val currentBattleInput = battle!!
             var ndsBattlePollFrame = 0
             val gameOptions = p.options.also { o ->
-                currentSettings.optionsChanged = { o.settingsChanged(currentSettings) }
+                currentSettings.optionsChanged = {
+                    o.settingsChanged(currentSettings)
+                    syncDsOptions()
+                }
                 o.settingsChanged(currentSettings)
+                syncDsOptions()
                 p.readField = { if (gba) o.fieldState(PkApiCore::stepField, com.pokedaisy.app.companion.data.GameField.supportsRunIndoors(code.orEmpty())) else 0 }
                 g.frameKeys = { held ->
                     if (nds) {
                         if (ndsBattlePollFrame++ % 4 == 0) currentBattleInput.poll()
-                        held
+                        val builtIn = com.pokedaisy.app.companion.data.activeGame in com.pokedaisy.app.companion.data.GAMES_WITH_OWN_AUTO_RUN
+                        val fieldScreen = g.ndsFieldState and GameField.SCREEN != 0
+                        p.tipMoments.movement(held, g.ndsFieldState, fieldScreen, builtIn)
+                        o.keys(held, g.ndsFieldState, fieldScreen, builtIn)
                     } else {
                         val builtIn = com.pokedaisy.app.companion.data.activeGame in com.pokedaisy.app.companion.data.GAMES_WITH_OWN_AUTO_RUN
                         p.tipMoments.movement(held, p.fieldState, p.onField, o.autoRun || builtIn)
@@ -539,12 +567,13 @@ object PokeDaisyHost {
                     g.camera.flying = p.flight?.state?.let { it != 0 } == true
                     g.camera.flightZoom = p.flight?.scenicAirborne == true
                     if (gameBoy) p.gameBoyFields?.keepEncounters(PkApiCore, p.options.wildEncounters == 0)
+                    if (nds) syncDsOptions()
                 }
             }
             g.afterFrame = {
                 if (gba) p.flight?.afterFrame()
                 p.tick(
-                    wideScene = if (g.expanded) PkApiCore.wideScene else -1,
+                    wideScene = if (g.expanded) (if (nds) PkApiCore.ndsWideScene else PkApiCore.wideScene) else -1,
                     dsFieldBits = if (nds) g.ndsFieldState else 0,
                 )
                 steadyMusic?.frame(currentSettings.ffMusicMode, p.requestedSpeedNow() > 1f, currentSettings.clickSound)
@@ -598,6 +627,15 @@ object PokeDaisyHost {
             { telemetry.snapshot.value }, PkApiCore::read) {
             onMain { if (screen?.state?.side?.windowOpen == true) screen?.state?.hide() }
         }
+        val dsFields = IosDsFieldActions(
+            active = { companionLive() && nds },
+            session = { p.session.takeIf { companionLive() && nds } },
+            snapshot = { telemetry.snapshot.value },
+            handedOver = { onMain { if (game === g && screen?.state?.side?.windowOpen == true) screen?.state?.hide() } },
+            deliver = { result -> onMain { result(); if (companionLive() && nds) sample() } },
+            pcUsed = { onMain { if (game === g) FeatureTips.used(TipId.PC) } },
+            flyUsed = { onMain { if (game === g) FeatureTips.used(TipId.FLY) } },
+        )
         val classicFly = com.pokedaisy.app.companion.ClassicFlyAction(sharedItems, readSupport, currentSession) {
             onMain { if (screen?.state?.side?.windowOpen == true) screen?.state?.hide() }
         }
@@ -607,6 +645,17 @@ object PokeDaisyHost {
             flyUsed = { onMain { if (game === g) FeatureTips.used(TipId.FLY) } },
         )
         fly = object : com.pokedaisy.app.companion.FlyAction by sharedFly {
+            override fun canFly() = dsFields.canFly() || sharedFly.canFly()
+            override fun targets(done: (com.pokedaisy.app.companion.data.FlyTargets) -> Unit) {
+                if (dsFields.canFly()) dsFields.targets(done) else sharedFly.targets(done)
+            }
+            override fun fly(
+                mapsec: Int,
+                targets: com.pokedaisy.app.companion.data.FlyTargets,
+                done: (com.pokedaisy.app.companion.data.FlyResult) -> Unit,
+            ) {
+                if (dsFields.canFly()) dsFields.fly(mapsec, targets, done) else sharedFly.fly(mapsec, targets, done)
+            }
             override val actionBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(
                 if (gbFields.available) com.pokedaisy.app.companion.NewFeatures.IOS_GB_FIELD_ACTIONS
                 else if (canFreeFlight()) com.pokedaisy.app.companion.NewFeatures.IOS_FLIGHT
@@ -646,25 +695,34 @@ object PokeDaisyHost {
             override val actionBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(
                 if (gbFields.available) com.pokedaisy.app.companion.NewFeatures.IOS_GB_FIELD_ACTIONS
                 else com.pokedaisy.app.companion.NewFeatures.IOS_FIELD_ITEMS)
-            override fun canPc() = sharedPc.available()
-            override fun openPc(done: (com.pokedaisy.app.companion.data.ItemUseOutcome) -> Unit) = sharedPc.open(done)
+            override fun canPc() = dsFields.canPc() || sharedPc.available()
+            override fun openPc(done: (com.pokedaisy.app.companion.data.ItemUseOutcome) -> Unit) =
+                if (dsFields.canPc()) dsFields.openPc(done) else sharedPc.open(done)
         }
         val currentSettings = settings!!
         val currentCheats = p.bindCheats(
-            supported = gba,
+            supported = gba || nds,
             openStore = { com.pokedaisy.app.cheats.CheatStore.forCrc(appFilesDir(),
                 com.pokedaisy.app.companion.data.romCrc32(romPath.toPath()).toString(16).padStart(8, '0')) },
             enabled = { currentSettings.cheatsEnabled },
             submit = { text ->
                 fun apply() {
                     if (g.isRunning) {
-                        val applied = PkApiCore.applyCheats(if (currentCoop.engaged) "" else text)
+                        val effective = if (currentCoop.engaged) "" else text
+                        val applied = if (nds) {
+                            val w = com.pokedaisy.app.cheats.DsCheats.fromText(effective)
+                            PkApiCore.ndsCheats(w.words, w.lengths)
+                        } else {
+                            PkApiCore.applyCheats(effective)
+                        }
                         if (applied >= 0) ra.setCheatsActive(applied > 0)
                         else com.pokedaisy.app.companion.data.Logs.i("cheats didn't load")
                     }
                 }
                 if (g.isEmuThread) apply() else g.postToEmu(::apply)
-            })
+            },
+            ds = nds,
+        ).also { activeCheats = it }
         val currentBattle = battle!!
         g.beforeRewind = { p.cancelFieldActions(); currentBattle.cancel(); g.ndsTaps.cancel() }
         val currentOptions = p.options
@@ -675,17 +733,27 @@ object PokeDaisyHost {
                 val crc = runCatching { com.pokedaisy.app.companion.data.romCrc32(romPath.toPath()) }.getOrDefault(0L)
                 val key = crc.toString(16).padStart(8, '0')
                 val blocked = com.pokedaisy.app.companion.data.BlockedGames.forCrc(key) != null
-                val tables = if (blocked || nds) 0L else com.pokedaisy.app.companion.data.WideTables(
-                    { PkApiCore.wideKnows(it.toLong() and 0xFFFFFFFFL) },
-                    { PkApiCore.fieldKnows(it.toLong() and 0xFFFFFFFFL) },
-                    { own, base, row -> PkApiCore.addWideDerived(own.toLong() and 0xFFFFFFFFL, base.toLong() and 0xFFFFFFFFL, row) },
-                    log = { com.pokedaisy.app.companion.data.Logs.i(it) },
-                ).resolve(romPath.toPath(), key).toLongOrNull(16) ?: 0L
-                fieldTablesCrc = tables
+                val tables = when {
+                    blocked -> 0L
+                    nds -> if (com.pokedaisy.app.companion.data.WideTables.ndsKnows(code.orEmpty(), revision) || romOrigin)
+                        com.pokedaisy.app.game.NDS_WIDE_TABLES else 0L
+                    else -> com.pokedaisy.app.companion.data.WideTables(
+                        { PkApiCore.wideKnows(it.toLong() and 0xFFFFFFFFL) },
+                        { PkApiCore.fieldKnows(it.toLong() and 0xFFFFFFFFL) },
+                        { own, base, row -> PkApiCore.addWideDerived(own.toLong() and 0xFFFFFFFFL, base.toLong() and 0xFFFFFFFFL, row) },
+                        log = { com.pokedaisy.app.companion.data.Logs.i(it) },
+                    ).resolve(romPath.toPath(), key).toLongOrNull(16) ?: 0L
+                }
+                fieldTablesCrc = if (nds) 0L else tables
                 currentSettings.cameraRomKey = key
                 g.camera.level = iosPreferences.zoomLevelFor(key)
                 g.setExpandedTables(tables)
-                p.start(romPath.toPath(), if (gba) code else null, crc, gba = gba, areaMapCrc = tables, nds = nds)
+                if (nds) {
+                    val rates = if (blocked) IntArray(0)
+                        else com.pokedaisy.app.companion.data.DsWildRates.resolve(romPath.toPath(), code.orEmpty()) ?: IntArray(0)
+                    PkApiCore.ndsWildRates(rates)
+                }
+                p.start(romPath.toPath(), if (gba) code else null, crc, gba = gba, areaMapCrc = if (nds) 0L else tables, nds = nds)
                 if (!blocked) {
                     val click = IosGameClickSound(g, key).also { gameClick = it }
                     if (!nds) {
@@ -730,9 +798,16 @@ object PokeDaisyHost {
                     currentOptions.start(romPath.toPath(),
                         configureWild = { addr, wasOff -> g.runOnEmu { PkApiCore.configureWild(addr, wasOff) } == true },
                         ready = { currentOptions.settingsChanged(currentSettings) })
-                    currentCheats.start()
+                } else if (nds && !blocked) {
+                    val hack = com.pokedaisy.app.companion.data.DsWildRates.isBattleHack(romPath.toPath(), code.orEmpty())
+                    val exp = com.pokedaisy.app.companion.data.ExpShare.dsFind(code.orEmpty(), revision, dsperate = false, hack = hack)
+                    currentOptions.setExpFound(exp)
+                    currentOptions.settingsChanged(currentSettings)
+                    syncDsOptions()
                 }
+                if (gba || nds) currentCheats.start()
                 g.withState { resume.restore() }
+                if (nds) syncDsOptions()
                 if (gba && IosCoopHost.enabled) currentCoop.start(code, revision) { currentCheats.hasEnabledCheats }
                 ra.setShinyOddsActive(p.shiny?.active == true)
                 ra.setExpShareActive(currentOptions.expShareActive)
@@ -743,13 +818,12 @@ object PokeDaisyHost {
             }
         }
         g.beforeCoreStop = {
-            if (achievementsAttached) IosAchievements.session.onCoreStopping()
+            if (achievementsAttached) IosAchievements.unload()
         }
         g.afterCoreStop = {
             if (achievementsAttached) {
                 achievementsAttached = false
-                IosAchievements.session.onCoreStopped()
-                IosAchievements.session.setCheatsActive(false)
+                IosAchievements.detach()
             }
         }
         g.beforeStateChange = {
@@ -797,6 +871,7 @@ object PokeDaisyHost {
             deliver = kotlinx.coroutines.Dispatchers.Main,
             current = { game === g && g.isRunning }, after = {
                 currentOptions.settingsChanged(currentSettings)
+                syncDsOptions()
                 p.flight?.sync()
                 p.battleRetry.observe(it, live() && !currentCoop.blocksLoad) { slots?.captureRetry() == true }
                 if (live()) {
@@ -817,7 +892,10 @@ object PokeDaisyHost {
                     }
                 }
                 if (it.blocked == null) currentLook.observe(it) else currentLook.close()
-                if (it.blocked != null && g.wideSupported) g.setExpandedTables(0)
+                if (it.blocked != null) {
+                    if (g.wideSupported) g.setExpandedTables(0)
+                    syncDsOptions()
+                }
             }, periodMillis = SAMPLE_MILLIS, onShinyFound = { alert ->
                 if (companionLive()) {
                     p.actions?.stopFastForward() ?: currentSettings.setFfToggled(false)

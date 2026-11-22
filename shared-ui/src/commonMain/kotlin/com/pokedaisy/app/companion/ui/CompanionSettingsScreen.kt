@@ -448,7 +448,7 @@ fun CompanionSettingsScreen(
                     val source = remember { DocsSources.get() }
                     DocsReader(ui.docs, m, source, Modifier.fillMaxWidth().weight(1f), searchable = application)
                 } else if (page == Page.CHEAT_ADD && settings != null) {
-                    CheatAddForm(m, rememberGbaTextMetrics(textScale = 1f), ds = false, nextNumber = settings.cheats.size + 1,
+                    CheatAddForm(m, rememberGbaTextMetrics(textScale = 1f), ds = settings.cheatsDs, nextNumber = settings.cheats.size + 1,
                         onCancel = { page = Page.CHEATS }, onAdd = { settings.addCheat(it); tick++; page = Page.CHEATS },
                         modifier = Modifier.fillMaxWidth().weight(1f))
                 } else if (application && page == Page.HOME) {
