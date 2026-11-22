@@ -912,10 +912,11 @@ class GameViewController(
             }
             afterFrame()
             val postRate = effectiveSpeed()
+            val mutedFrame = shouldMuteFrameAudio(rate, postRate)
             audio.volume = if (muted) 0f else volume
             audio.steadyClip(steadyClip.takeUnless { rewindingApplied })
-            audio.liveMuted = shouldMuteFrameAudio(rate, postRate)
-            audio.push()
+            audio.liveMuted = mutedFrame
+            audio.push(discard = mutedFrame)
             performance?.frame(((CACurrentMediaTime() - workStarted) * 1e9).toLong())
             ran = true
             // A menu may open on the first uncapped frame. Do not spend the remaining fast batch inside it.

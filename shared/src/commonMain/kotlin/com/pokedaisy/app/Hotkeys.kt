@@ -125,8 +125,10 @@ class Hotkeys private constructor(
     /** Held-back keys let go with no chord: the game is owed their press ([takeTap]). */
     private val toTap = HashSet<Int>()
 
-    /** [keyCode] is in a chord with other keys (SELECT of SELECT+START), so holding it may be the start of one. */
-    private fun inChord(keyCode: Int): Boolean = chords.values.any { list -> list.any { it.size > 1 && keyCode in it } }
+    /** [keyCode] is in a live chord with other keys (SELECT of SELECT+START), so holding it may be the start of one. */
+    private fun inChord(keyCode: Int): Boolean = chords.entries.any { (action, list) ->
+        (!action.dsOnly || dsActive(action)) && list.any { it.size > 1 && keyCode in it }
+    }
 
     /** True once: [keyCode] was held back and let go without firing a chord, so the game should get it as a tap. */
     private fun takeTap(keyCode: Int): Boolean = toTap.remove(keyCode)
@@ -175,9 +177,28 @@ class Hotkeys private constructor(
     }
 
     /** True if this key should be withheld from the game right now (it's part of
-     *  a chord whose other members are all held). */
-    fun consumes(keyCode: Int): Boolean = chords.values.any { list ->
-        list.any { chord -> keyCode in chord && (chord - keyCode).all { it in held } && !leftToDs(chord) }
+     *  an active chord whose other members are all held). */
+    fun consumes(keyCode: Int): Boolean = chords.entries.any { (action, list) ->
+        list.any { chord ->
+            keyCode in chord && (chord - keyCode).all { it in held } && !leftToDs(chord) &&
+                (!action.dsOnly || dsActive(action) || (action to chord) in activeChords)
+        }
+    }
+
+    /** True if [keyCode] belongs to a chord that is currently active/fired (excludes inactive dsOnly chords). */
+    fun isInActiveChord(keyCode: Int): Boolean = activeChords.any { keyCode in it.second }
+
+    /** Snapshot of currently active (action, chord) pairs, used by polled input to detect newly activated chords. */
+    internal fun activeChordSnapshot(): Set<Pair<Action, Set<Int>>> = activeChords.toSet()
+
+    /** Key codes belonging to chords that became active since [before]. */
+    internal fun newlyActivatedKeys(before: Set<Pair<Action, Set<Int>>>): Set<Int> {
+        if (activeChords.isEmpty()) return emptySet()
+        val out = HashSet<Int>()
+        for (entry in activeChords) {
+            if (entry !in before) out.addAll(entry.second)
+        }
+        return out
     }
 
     /** [chord] is only the running DS game's own X / Y keys ([dsOwnKeys]): theirs, not a hotkey's. */

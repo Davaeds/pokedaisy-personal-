@@ -174,4 +174,83 @@ class PolledGameHotkeysTest {
         assertEquals(listOf(true, true), events)
     }
 
+    @Test fun inactiveDsShortcutDoesNotWithdrawHeldGameButtonOrSuppressSimultaneousPress() = withDirectory { dir ->
+        Hotkeys.setBindingNamed(dir, Hotkeys.Action.TOUCH_SCREEN, listOf("BUTTON_SELECT", "BUTTON_A"))
+        val prevDsActive = Hotkeys.dsActive
+        Hotkeys.dsActive = { false }
+        try {
+            val k = keys(dir, Hotkeys.Action.TOUCH_SCREEN)
+            val events = mutableListOf<Hotkeys.Event>()
+            k.onHotkey = { events += it }
+
+            // Staggered press: holding A then pressing SELECT must NOT withdraw A while TOUCH_SCREEN is inactive.
+            k.poll(setOf(KeyCodes.BUTTON_A), false)
+            assertEquals(CoreKey.A, k.input.mask)
+            k.poll(setOf(KeyCodes.BUTTON_A, select), false)
+            assertEquals(CoreKey.A or CoreKey.SELECT, k.input.mask)
+            assertEquals(emptyList(), events)
+            k.poll(setOf(KeyCodes.BUTTON_A), false)
+            assertEquals(CoreKey.A, k.input.mask)
+            k.poll(emptySet(), false)
+            assertEquals(0, k.input.mask)
+
+            // Simultaneous A + SELECT in one poll while TOUCH_SCREEN is inactive forwards both to the game.
+            k.poll(setOf(KeyCodes.BUTTON_A, select), false)
+            assertEquals(CoreKey.A or CoreKey.SELECT, k.input.mask)
+            assertEquals(emptyList(), events)
+            k.poll(emptySet(), false)
+            assertEquals(0, k.input.mask)
+        } finally {
+            Hotkeys.dsActive = prevDsActive
+        }
+    }
+
+    @Test fun activeChordHandlesSimultaneousAndStaggeredPressReleaseOrdersCleanly() = withDirectory { dir ->
+        Hotkeys.setBindingNamed(dir, Hotkeys.Action.SAVE_STATE, listOf("BUTTON_SELECT", "BUTTON_A"))
+        val k = keys(dir, Hotkeys.Action.SAVE_STATE)
+        val events = mutableListOf<Hotkeys.Event>()
+        k.onHotkey = { events += it }
+
+        // 1. Simultaneous A + SELECT in one poll (A ordered before SELECT): chord fires, neither enters GbaInput.
+        k.poll(linkedSetOf(KeyCodes.BUTTON_A, select), false)
+        assertEquals(listOf(Hotkeys.Event(Hotkeys.Action.SAVE_STATE, true)), events)
+        assertEquals(0, k.input.mask)
+        // Release SELECT first, then A: no stuck button, no deferred SELECT tap.
+        k.poll(setOf(KeyCodes.BUTTON_A), false)
+        assertEquals(0, k.input.mask)
+        k.poll(emptySet(), false)
+        assertEquals(0, k.input.mask)
+        assertEquals(0, k.input.tapMask())
+        assertEquals(listOf(true, false), events.map { it.pressed })
+
+        // 2. Staggered: A pressed first (enters game), then SELECT completes chord -> A withdrawn, chord fires.
+        events.clear()
+        k.poll(setOf(KeyCodes.BUTTON_A), false)
+        assertEquals(CoreKey.A, k.input.mask)
+        k.poll(setOf(KeyCodes.BUTTON_A, select), false)
+        assertEquals(listOf(Hotkeys.Event(Hotkeys.Action.SAVE_STATE, true)), events)
+        assertEquals(0, k.input.mask)
+        // Release A first, then SELECT: no stuck button, no deferred SELECT tap.
+        k.poll(setOf(select), false)
+        assertEquals(0, k.input.mask)
+        k.poll(emptySet(), false)
+        assertEquals(0, k.input.mask)
+        assertEquals(0, k.input.tapMask())
+        assertEquals(listOf(true, false), events.map { it.pressed })
+
+        // 3. Staggered: SELECT pressed first (held back), then A completes chord; release SELECT first, then A.
+        events.clear()
+        k.poll(setOf(select), false)
+        assertEquals(0, k.input.mask)
+        k.poll(setOf(select, KeyCodes.BUTTON_A), false)
+        assertEquals(listOf(Hotkeys.Event(Hotkeys.Action.SAVE_STATE, true)), events)
+        assertEquals(0, k.input.mask)
+        k.poll(setOf(KeyCodes.BUTTON_A), false)
+        assertEquals(0, k.input.mask)
+        k.poll(emptySet(), false)
+        assertEquals(0, k.input.mask)
+        assertEquals(0, k.input.tapMask())
+        assertEquals(listOf(true, false), events.map { it.pressed })
+    }
+
 }

@@ -335,4 +335,39 @@ class IosDsCoreFlowsTest {
         assertEquals(listOf(Triple(true, 100, 80)), touchLog)
         gvc.close()
     }
+
+    @Test
+    fun mutedHoldFramesDrainNativeAudioWithoutEnqueuingPcmIntoRing() {
+        val audio = GameAudio()
+        try {
+            var drainCalls = 0
+            val fakeDrain: (ShortArray) -> Int = { buf ->
+                drainCalls++
+                for (i in 0 until 16) buf[i] = (drainCalls * 100 + i).toShort()
+                16 // 8 stereo frames
+            }
+
+            // Muted hold frames (including hold-entry and final uncapped hold-exit frame) drain native PCM
+            // so the core FIFO never backs up, while keeping AudioRing empty.
+            audio.liveMuted = true
+            repeat(3) {
+                assertEquals(16, audio.push(discard = true, drain = fakeDrain))
+            }
+            assertEquals(3, drainCalls, "Muted frames must still drain native core PCM")
+            assertEquals(0, audio.ring.available, "Muted frames must not enqueue PCM into AudioRing")
+
+            // Default discard follows liveMuted when caller uses audio.push(drain = ...).
+            assertEquals(16, audio.push(drain = fakeDrain))
+            assertEquals(4, drainCalls)
+            assertEquals(0, audio.ring.available)
+
+            // Unmuted 1x frame enqueues clean PCM into AudioRing with no stale hold-frame PCM ahead of it.
+            audio.liveMuted = false
+            assertEquals(16, audio.push(discard = false, drain = fakeDrain))
+            assertEquals(5, drainCalls)
+            assertEquals(8, audio.ring.available)
+        } finally {
+            audio.release()
+        }
+    }
 }

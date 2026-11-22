@@ -112,10 +112,15 @@ class GameAudio {
         }
     }
 
-    /** The last frame's sound into the ring (the emulator thread, after [PkApiCore.runFrame]). */
-    fun push() {
-        val n = PkApiCore.audio(scratch)
-        if (n > 0) ring.write(scratch, n)
+    /**
+     * Drains the last frame's sound from the core (the emulator thread, after [PkApiCore.runFrame]) so the native FIFO
+     * never backs up. When [discard] (defaults to [liveMuted]) is true, drained samples are dropped instead of written
+     * into [ring] so unmuting on a later 1x frame cannot play queued muted/hold-frame PCM.
+     */
+    fun push(discard: Boolean = currentLiveMuted, drain: (ShortArray) -> Int = PkApiCore::audio): Int {
+        val n = drain(scratch)
+        if (n > 0 && !discard) ring.write(scratch, n)
+        return n
     }
 
     fun stop() {

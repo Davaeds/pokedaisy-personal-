@@ -48,21 +48,41 @@ class PolledGameKeys(val capture: KeyCapture = KeyCapture()) {
             }
             if (epoch != started) return
         }
+        val added = ArrayList<Int>()
         for (key in held) {
             if (key in before) continue
             if (!capture.onKey(key, true) && !blocked && key !in suppressed) {
-                val taken = hotkeys?.gameKey(key, true, input) { if (epoch == started) onHotkey(it) } == true
-                if (epoch != started) return
-                if (!taken) input.onKey(key, true)
+                added += key
             }
             if (epoch != started) return
         }
-        // Simultaneous chord keys enumerated before the completing key (e.g. A before SELECT in SELECT+A)
-        // entered `input` before the chord became satisfied; withdraw any now-consumed key from `input`.
+        if (added.isEmpty()) return
         val hk = hotkeys
-        if (hk != null && !blocked && !capture.active) {
-            for (key in held) {
-                if (hk.consumes(key)) input.onKey(key, false)
+        if (hk == null) {
+            for (key in added) input.onKey(key, true)
+            return
+        }
+        // Resolve all newly-pressed keys through Hotkeys first so simultaneous chord keys (e.g. A before SELECT
+        // in SELECT+A) never enter GbaInput before the completing key activates the chord.
+        val activeBefore = hk.activeChordSnapshot()
+        val pending = ArrayList<Int>()
+        for (key in added) {
+            val taken = hk.gameKey(key, true, input) { if (epoch == started) onHotkey(it) }
+            if (epoch != started) return
+            if (!taken) pending += key
+        }
+        // Withdraw only previously-forwarded keys belonging to a chord that actually fired/activated in this poll.
+        val activatedKeys = hk.newlyActivatedKeys(activeBefore)
+        for (key in activatedKeys) input.onKey(key, false)
+        var forwarded = false
+        for (key in pending) {
+            if (key !in activatedKeys && !hk.isInActiveChord(key)) {
+                if (input.onKey(key, true)) forwarded = true
+            }
+        }
+        if (forwarded) {
+            for (key in hk.letThrough()) {
+                if (key !in activatedKeys && !hk.isInActiveChord(key)) input.onKey(key, true)
             }
         }
     }
