@@ -1,12 +1,12 @@
 rules_version = '2';
 
 // CLOUD SYNC's files (app/src/main/kotlin/com/pokedaisy/app/cloud/): invite only, each account's own, never
-// overwritten. Saves and ROMs are created once at a path nobody else can read; only the functions delete
-// (pruning, a replaced ROM, a removed account). Every object's download token is stripped by the
+// overwritten. Saves are created once at a path nobody else can read; only the functions delete
+// (pruning, a removed account). Every object's download token is stripped by the
 // `cloudStripTokens` function, so no URL works without signing in.
 // Storage rules may read at most TWO Firestore documents a request, so everything about the account comes from ONE:
 // its gate, cloudMembers/{uid} (functions/gate.js: on = invited and the kill switch on, the revoked devices, its
-// limits, the bytes its files take). The other read is a ROM's slot. Change functions/cloud-limits.js with these numbers.
+// limits, the bytes its files take). The other read is a sprite sheet's access record. Change functions/cloud-limits.js with these numbers.
 // Deploy from website/: firebase deploy --only storage
 service firebase.storage {
   match /b/{bucket}/o {
@@ -32,28 +32,11 @@ service firebase.storage {
         && request.resource.contentType == 'application/octet-stream'
         && cloudOk(uid, g) && room(g);
     }
-    function romOk(uid, g, f) {
-      return f.matches('^[0-9a-f]{40}[.]gz$')
-        && request.resource.size > 0 && request.resource.size <= 35651584
-        && request.resource.contentType == 'application/gzip'
-        && request.resource.metadata.slot is string && request.resource.metadata.slot.matches('^[0-9]{1,2}$')
-        && int(request.resource.metadata.slot) < g.limits.maxRoms
-        && cloudOk(uid, g) && room(g)
-        && firestore.get(/databases/(default)/documents/users/$(uid)/roms/$(request.resource.metadata.slot)).data.sha1 + '.gz' == f;
-    }
 
     // One save version: users/<uid>/saves/<ROM SHA-1>/<version id>, its bytes as the game wrote them.
     match /users/{uid}/saves/{g}/{v} {
       allow read: if cloudOk(uid, gate(uid));
       allow create: if resource == null && saveOk(uid, gate(uid), g, v);
-      allow update, delete: if false;
-    }
-
-    // A cloud ROM (Game Boy / Color / GBA only), gzipped: users/<uid>/roms/<SHA-1>.gz. Only once the slot named in
-    // its metadata holds that SHA-1 (firestore.rules caps the slots at the account's maxRoms).
-    match /users/{uid}/roms/{f} {
-      allow read: if cloudOk(uid, gate(uid));
-      allow create: if resource == null && romOk(uid, gate(uid), f);
       allow update, delete: if false;
     }
 

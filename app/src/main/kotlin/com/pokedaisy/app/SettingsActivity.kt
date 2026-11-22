@@ -292,9 +292,8 @@ class SettingsActivity : ComponentActivity() {
             cheatRom = File(path)
             screen = Screen.CHEATS
         }
-        // A game's library menu: CLOUD SAVE (its history) or ADD TO CLOUD ROMS, on CLOUD SYNC's pages; BACK returns to it.
+        // A game's library menu: CLOUD SAVE (its history), on CLOUD SYNC's pages; BACK returns to it.
         intent?.getStringExtra(EXTRA_CLOUD_GAME)?.let { path -> cloudOnly = true; screen = Screen.CLOUD; cloud.openGame(File(path)) }
-        intent?.getStringExtra(EXTRA_CLOUD_ROM)?.let { path -> cloudOnly = true; screen = Screen.CLOUD; cloud.addRom(File(path)) }
         when (intent?.getStringExtra(EXTRA_SCREEN)) {
             SCREEN_HELP -> { helpOnly = true; screen = Screen.HELP }
             SCREEN_ROMS_FOLDERS -> { romsFoldersOnly = true; screen = Screen.ROMS_FOLDERS }
@@ -2761,8 +2760,6 @@ class SettingsActivity : ComponentActivity() {
         const val EXTRA_CHEATS_ROM = "cheats_rom"
         /** A ROM path: open on that game's cloud saves (CLOUD SYNC, its library menu's CLOUD SAVE). */
         const val EXTRA_CLOUD_GAME = "cloud_game"
-        /** A ROM path: put it in one of the five CLOUD ROMS (its library menu's ADD TO CLOUD ROMS). */
-        const val EXTRA_CLOUD_ROM = "cloud_rom"
         /** Opens one page alone ([SCREEN_HELP]: the manual); BACK finishes. */
         const val EXTRA_SCREEN = "screen"
         const val SCREEN_HELP = "HELP"

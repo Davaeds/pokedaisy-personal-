@@ -1777,36 +1777,12 @@ through OBP0 and the SGB attribute of the area (as mGBA's FinishScanline does), 
 With a menu or text up they show the whole screen through the window (WY 0), so the window is read like the BG there. A trainer battle
 sets wIsInBattle only after its transition: wUpdateSpritesEnabled (0xFF from the transition on, 1 on the field) hides it first.
 
-### Sprite packs (the makeover's graphics in one file)
+### No sprite packs
 
-PLAYER LOOK, TEXT LOOK and FOLLOWER need the other games' graphics, which a scan of a ROM leaves decoded in
-`rom-art/look/` (`<hero>/<part>.bin`, `text/<style>/<part>.bin`, `mon/<source>/<national>.bin`). A sprite pack is those
-files in a zip, so a player without the other ROMs can load them: library > TOOLS > SPRITE PACK (`SpritePackFlow`, NEW tag
-`SPRITE_PACK`). The rule stays: nothing is bundled, nothing is downloaded, the repo never holds a pack and the app, manual and
-site never link to one. Whoever has the ROMs makes it:
-
-```bash
-make sprite-pack SPRITE_ROMS="<folder of your ROMs>" SPRITE_PACK=<out.zip>
-```
-
-(ui-preview's `spritePack` task, `src/render/SpritePackTool.kt`: every `.gba` under the folder through the app's own
-`PlayerLook.scan` / `LookArt.keep` / `TextArt.keep` / `MonArt.keep`, each ROM into a folder of its own; defaults: the test
-ROM folder, `~/Documents/PokeDaisy/pokedaisy-sprites.zip`.) The zip holds `pokedaisy-sprites.txt` (`pokedaisy-sprite-pack
-<format>`, `made <date>`, then `path size crc32` per file), a README and the files at their `rom-art/look/` paths.
-
-**Exact graphics only** (`SpritePack.kt`): a file goes in only where its path names a known graphic (`itemOf`: no `..`, no
-other names) and its size and CRC32 are that graphic's: the heroes' and text looks' fingerprints (`LookBlob`, `TextBlob`),
-the follower Pokémon's table (`MonArtSigsGen.kt`). So a pack can't put a byte into the running game that a scan of a known
-ROM wouldn't have; anything else is counted as refused and left out. The reader (`SpritePackFlow.read`) keeps only the
-manifest and `.bin` entries, 64 KB each, 4000 entries and 48 MB at most. A load never overwrites a kept file, then writes
-the region map heads of heroes now whole (`LookArt.keepHead`, as a scan does). The pack is the tool's output after
-`SpritePack.collect`, which applies the same check, so a pack never carries what the app would refuse.
-
-The follower Pokémon have no fingerprints, so their CRCs are generated from the hacks' ROMs (`make sprite-pack-sigs`, every
-version found: Recharged Yellow's versions draw a few species apart): rerun it after changing what `MonArt.keep` writes, or
-for a new follower source or version, and the next pack takes them. `SpritePackTest` (paths, refusals, round trips from
-FireRed / Emerald and the four follower hacks), `SpritePackFlowTest` (the zip reader, a real pack through it); ui-preview
-`library-sprite-pack-*`.
+PLAYER LOOK, TEXT LOOK and FOLLOWER take the other games' graphics only from the player's own ROMs, scanned on the device
+into `rom-art/look/`. There was a SPRITE PACK tool that loaded them from a zip made from someone else's ROMs; it was
+removed (the owner's call, 2026-11-24: a file of game graphics passed between players is distributing them). Don't add
+another way to bring those graphics in from a file or a download.
 
 ### Co-op: seeing each other (the partner on your map)
 
@@ -4463,20 +4439,22 @@ Its manual page is a draft, `docs/manual-drafts/coop.md` (its top note says what
 
 ## Cloud sync (hidden: `FeatureFlags.cloudSync`, invite only)
 
-Every game's save (any platform) synced through the project's Firebase, with older versions, plus Game Boy / Color / GBA
-ROMs, by **tier** (`PLANS` in `functions/cloud-limits.js`: **Free** and **Basic**, $0 / $5 a month in `PLAN_PRICES`; nothing
+Every game's save (any platform) synced through the project's Firebase, with older versions, by **tier** (`PLANS` in `functions/cloud-limits.js`: **Free** and **Basic**, $0 / $5 a month in `PLAN_PRICES`; nothing
 is charged yet; the old Plus is `RETIRED_PLANS`' and reads as Basic): cloud space, **saves stored in all** (every game's
 current save and older ones together: a new game needs room for one more, and past the total the oldest older versions of
-any game go, never a current or pinned one), ROM slots, devices and **days** (how long the tier lasts, 0 = no end; Free's
+any game go, never a current or pinned one), devices and **days** (how long the tier lasts, 0 = no end; Free's
 30). A tier with an end runs from the later of the account's first sign-in (`cloudMembers/{uid}.startedAt`) and the day it
 was moved to that tier (`cloudAccess/{email}.planSince`), into the gate as `until` (`functions/gate.js`' `planEnd`). Past
-it the rules take nothing new (`inTime` in firestore.rules on a game's head, a version and a ROM slot; `room` in
+it the rules take nothing new (`inTime` in firestore.rules on a game's head and a version; `room` in
 storage.rules), every read stays allowed, `cloudStatus` says `expired` and the app shows PLAN ENDED (its PLAN row, and
 `CloudException.Reason.PLAN_ENDED` for a refused upload). Moving the member to Basic on the admin page lets them sync again. A member's own override goes on top (the admin dashboard). The player's BACKUPS PER GAME (1-50) only trims
 a game within that. Off unless the flag is on (`-Ppokedaisy.cloudSync=true`, local.properties, or the
 marker `files/features/cloudsync`) **and** the build has the project's keys (`firebase.apiKey`, `firebase.bucket`,
 `google.webClientId` in local.properties, or the release's `FIREBASE_API_KEY` / `FIREBASE_BUCKET` / `GOOGLE_WEB_CLIENT_ID`
 secrets). The flag only hides the screens: **the server is the gate** (the repo is public and the key ships in every APK).
+**Saves only, never games** (the owner's call, 2026-11-24, to keep the project far from hosting games): there were cloud
+ROM slots once; the rules have no ROM path now and `cloudDaily` deletes whatever an account uploaded before
+(`dropOldRoms`). Don't bring them back.
 
 **The app** (`app/src/main/kotlin/com/pokedaisy/app/cloud/`, REST only, no Firebase SDK):
 - `SyncPlanner` is the whole rule, pure: a baseline per game (`SyncState`: the rev + SHA-1 this device last matched), local
@@ -4500,7 +4478,7 @@ secrets). The flag only hides the screens: **the server is the gate** (the repo 
 **The server** (`website/`): `firestore.rules` (the CLOUD SYNC block) and `storage.rules` check on every request the uid,
 the `did` claim, that device not revoked, `cloudMembers/{uid}` active and `cloudConfig/global.enabled` (Storage rules may
 read only two Firestore documents a request, so they read the member's gate, `cloudMembers/{uid}` written by
-`functions/gate.js`: on / revoked devices / plan / limits / usedBytes / gameCount / saveCount, plus a ROM's slot; the
+`functions/gate.js`: on / revoked devices / plan / limits / usedBytes / gameCount / saveCount, plus a sprite sheet's access record; the
 Storage service agent needs `roles/firebaserules.firestoreServiceAgent` for that, which only an interactive deploy grants
 by itself); a head moves only
 rev -> rev + 1 from the rev it replaces (a stale upload is refused, never applied). `functions/cloud.js`: the blocking
@@ -4520,7 +4498,7 @@ Platinum and HeartGold carts (base stats, growth rates, abilities, moves with Ge
 regional Pokédex orders) plus the app's Gen 4 charmap, items and machine tables; `test/saves-nds.test.js`. Game Boy saves
 aren't read yet; sprites below), `/admin/cloud/` (the owner only: admin claim + owner email + a sign-in with the authenticator from the last 30
 days + App Check; a dashboard of its own, not the site's look: members table, a drawer per member with their saves, devices,
-ROMs, tier and limits, "remember this browser" after the code). Both pages share one look, `src/styles/dash.css` (a sidebar,
+tier and limits, "remember this browser" after the code). Both pages share one look, `src/styles/dash.css` (a sidebar,
 stat tiles, pill tabs, sprites on plain square tiles; light / dark follows the site's switch through `DashHead.astro`).
 The players' page adds a little of PokeDaisy on top (`body.daisy` in `cloud.astro`): Pixel Operator for titles, names and
 numbers (never menus, tabs or buttons) at whole multiples of 16 px (24 / 40), the site's colours and red title rule, and a quieter copy of the site's
@@ -4576,10 +4554,8 @@ draws a Pokémon from the sheet over its types' colours, else the coloured tile 
 **Also in the app**: FIRST SYNC (`SyncState.confirmed`: nothing syncs on a device until the player saw the dry run,
 `CloudSync.preview`, and pressed START SYNC); one synced copy per game per device (`SyncState.Game.path`, SYNC THIS COPY);
 DON'T SYNC THIS GAME (`off`); a same-named game's cloud save offered at launch (`SyncPlanner.titleFamily`,
-`CloudSync.syncOrSuggest` / `copyInto`) and USE FOR ANOTHER GAME; SAVE TO DOWNLOADS (`CloudFiles`); MOBILE DATA NOTHING keeps
-saves on Wi-Fi (`Cloud.allowedNow`); the account's cloud ROMs come down by themselves on a library sync, before the saves
-(`Cloud.fetchMissingRoms`, where CLOUD ROMS' DOWNLOAD puts them), each once per device and account
-(`SyncState.romFetched`: one deleted here isn't fetched again). Co-op needs nothing of its own: it starts after the launch check and stops before the
+`CloudSync.syncOrSuggest` / `copyInto`) and USE FOR ANOTHER GAME; SAVE TO DOWNLOADS (`CloudFiles`); MOBILE DATA OFF keeps
+saves on Wi-Fi (`Cloud.allowedNow`). Co-op needs nothing of its own: it starts after the launch check and stops before the
 game closes, and the cloud never writes a save while the game runs.
 
 **Not done yet**: no save states (save files only, the user's call); a big DS cart with no save here isn't hashed by the

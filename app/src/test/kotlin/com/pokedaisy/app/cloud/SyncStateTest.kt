@@ -1,28 +1,31 @@
 package com.pokedaisy.app.cloud
 
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
-/** What a device remembers per account survives a restart: the cloud ROMs it already brought down (never fetched twice). */
+/** What a device remembers per account survives a restart: each game's baseline, its tags and the first sync's OK. */
 class SyncStateTest {
     @get:Rule
     val tmp = TemporaryFolder()
 
     @Test
-    fun fetchedRomsAreRememberedAcrossARestart() {
+    fun stateIsRememberedAcrossARestart() {
         val file = File(tmp.newFolder("s"), "state.json")
-        val sha = "a".repeat(40)
+        val key = "k".repeat(40)
         SyncState(file).apply {
-            assertFalse(romFetched(sha))
-            markRomFetched(sha)
-            update("k".repeat(40)) { it.copy(syncedAt = 5) }
+            confirmed = true
+            update(key) { it.copy(base = Baseline(3, "a".repeat(40)), syncedAt = 5, conflict = true) }
         }
         val again = SyncState(file)
-        assertTrue(again.romFetched(sha))
-        assertFalse(again.romFetched("b".repeat(40)))
+        assertTrue(again.confirmed)
+        assertEquals(Baseline(3, "a".repeat(40)), again[key].base)
+        assertEquals(5L, again[key].syncedAt)
+        assertTrue(again[key].conflict)
+        assertNull(again["b".repeat(40)].base)
     }
 }

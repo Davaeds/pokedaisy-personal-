@@ -88,13 +88,11 @@ A game's menu in the library also has `DON'T SYNC THIS GAME` (and `SYNC THIS GAM
 twice on one device, each with its own save, only one of them syncs; the other shows `NOT SYNCED`, and `SYNC THIS COPY`
 in its menu makes it the one that syncs instead.
 
-## Your games on another device
+## Mobile data
 
-`CLOUD ROMS` keeps up to five of your own Game Boy, Game Boy Color or GBA games in your account, so another device can play
-them. Only you can see them. Add one from its menu in the library (`ADD TO CLOUD ROMS`) or from the page's empty slots.
-Another device signed in to your cloud gets them by itself the next time its library opens, with their saves, and lists them
-with your other games. A game you delete there afterwards stays deleted: `CLOUD ROMS` still shows it `IN CLOUD`, and
-`DOWNLOAD TO THIS DEVICE` brings it back. ROMs wait for Wi-Fi unless `MOBILE DATA` says `EVERYTHING`.
+Saves are small, so they sync on mobile data too. Turn `MOBILE DATA` off and they wait for Wi-Fi instead.
+
+Only your saves go to the cloud, never your games. Each device plays the games you put on it yourself.
 
 ## Devices and your account
 
@@ -104,7 +102,7 @@ at once, and its saves on that device stay.
 `PLAN` shows which plan your account is on. The free plan has less room and lasts a while: when it ends, your saves stay
 in the cloud for you to download, and new ones wait on your devices until you move to another plan.
 
-`SIGN OUT` stops syncing on this device. `DELETE CLOUD DATA` deletes every save and ROM in the cloud, then the account.
+`SIGN OUT` stops syncing on this device. `DELETE CLOUD DATA` deletes every save in the cloud, then the account.
 The saves on your devices always stay.
 
 You can also see your saves on the web at pokedaisy.com/cloud: download one, restore an older one, or upload a save file
@@ -118,3 +116,12 @@ you carry, and a Pokémon's IVs, EVs and nickname. Only what the game itself cou
 stay as they are. `Save to cloud` makes your changes the newest save, which your devices get the next time they sync; the
 save it replaces stays in its history, so you can always go back. `Download file` gives you the changed save instead. Each
 Pokémon shows with its own picture once the app has synced that game: the pictures come from your own copy of the game.
+
+## The terms, in short
+
+- The cloud keeps your save files and their older copies, never games. Put only saves of games you own there.
+- Your saves are yours and private to your account. Nobody else can read them, and they aren't sold or shared.
+- Keep your own copies too: the cloud is a convenience, with no promise it never loses anything.
+- An account that stores files it has no right to, or misuses the service, can be closed and its files deleted (see [Legal, copyright and DMCA](legal.md#repeat-infringers)).
+- Taken off the list, your files are deleted 30 days later; `DELETE CLOUD DATA` deletes them at once.
+- A paid tier, when there is one, is billed by the platform you join it on, under that platform's terms.

@@ -26,7 +26,7 @@ before(async () => {
 after(async () => env?.cleanup());
 
 const long = Timestamp.fromMillis(Date.now() - 3_600_000);
-const LIMITS = { maxBytes: 536870912, maxSaves: 300, maxRoms: 5, maxDevices: 5 };
+const LIMITS = { maxBytes: 536870912, maxSaves: 300, maxDevices: 5 };
 async function seed({ enabled = true, active = true, revoked = false, head = true, limits = {}, usedBytes = 0, gameCount = 1, until = null } = {}) {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async (ctx) => {
@@ -149,13 +149,12 @@ test('a lost conflict, PIN / UNPIN, the lease and a device reporting in all work
   await assertFails(setDoc(doc(db, `users/${ME}`), { keepVersions: 500, updatedAt: serverTimestamp() }));
 });
 
-test('five ROM slots and no more', async () => {
-  const db = me().firestore();
+test('no cloud ROMs: neither a slot nor a file can be written or read', async () => {
   const rom = { sha1: SHA, size: 16777216, gzSize: 9000000, platform: 'gba', title: 'Game', deviceId: DID, deviceName: 'Thor', updatedAt: serverTimestamp() };
-  await assertSucceeds(setDoc(doc(db, `users/${ME}/roms/4`), rom));
-  await assertFails(setDoc(doc(db, `users/${ME}/roms/5`), rom));
-  await assertFails(setDoc(doc(db, `users/${ME}/roms/0`), { ...rom, platform: 'nds' }));
-  await assertFails(setDoc(doc(db, `users/${ME}/roms/0`), { ...rom, size: 33554433 }));
+  await assertFails(setDoc(doc(me().firestore(), `users/${ME}/roms/0`), rom));
+  await assertFails(getDoc(doc(me().firestore(), `users/${ME}/roms/0`)));
+  const gz = { contentType: 'application/gzip', customMetadata: { slot: '0' } };
+  await assertFails(uploadBytes(ref(me().storage(), `users/${ME}/roms/${SHA}.gz`), new Uint8Array(1024), gz));
 });
 
 test('a device may revoke a sibling but never bring one back', async () => {
@@ -165,7 +164,7 @@ test('a device may revoke a sibling but never bring one back', async () => {
   await assertFails(updateDoc(doc(db, `users/${ME}/devices/phone`), { revoked: false }));
 });
 
-test('storage: own saves created once, sized; ROMs only into a slot that names them', async () => {
+test('storage: own saves created once, sized', async () => {
   const s = me().storage();
   const save = new Uint8Array(1024);
   const meta = { contentType: 'application/octet-stream' };
@@ -173,13 +172,9 @@ test('storage: own saves created once, sized; ROMs only into a slot that names t
   await assertFails(uploadBytes(ref(s, `users/${ME}/saves/${G}/v0000002x`), save, meta));          // no overwrite
   await assertFails(uploadBytes(ref(s, `users/${ME}/saves/${G}/v0000003x`), new Uint8Array(2097153), meta));
   await assertFails(uploadBytes(ref(env.authenticatedContext('mallory', { did: DID }).storage(), `users/${ME}/saves/${G}/v0000004x`), save, meta));
-  const gz = { contentType: 'application/gzip', customMetadata: { slot: '1' } };
-  await assertFails(uploadBytes(ref(s, `users/${ME}/roms/${SHA}.gz`), save, gz));                // no slot holds it yet
-  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `users/${ME}/roms/1`), { sha1: SHA }));
-  await assertSucceeds(uploadBytes(ref(s, `users/${ME}/roms/${SHA}.gz`), save, gz));
 });
 
-test('limits: a new game needs room in the plan\'s total saves; ROM slots follow the plan; BACKUPS PER GAME is the player\'s', async () => {
+test('limits: a new game needs room in the plan\'s total saves; BACKUPS PER GAME is the player\'s', async () => {
   let db = me().firestore();
   await assertSucceeds(setDoc(doc(db, `users/${ME}`), { keepVersions: 50, updatedAt: serverTimestamp() }));
   await assertFails(setDoc(doc(db, `users/${ME}`), { keepVersions: 51, updatedAt: serverTimestamp() }));
@@ -191,13 +186,6 @@ test('limits: a new game needs room in the plan\'s total saves; ROM slots follow
   // an existing game still moves on at the limit
   await seed({ gameCount: 300 });
   await assertSucceeds(upload(me().firestore(), { rev: 2, parentRev: 1 }));
-  const rom = { sha1: SHA, size: 16777216, gzSize: 9000000, platform: 'gba', title: 'Game', deviceId: DID, deviceName: 'Thor', updatedAt: serverTimestamp() };
-  await seed({ limits: { maxRoms: 12 } });
-  db = me().firestore();
-  await assertSucceeds(setDoc(doc(db, `users/${ME}/roms/11`), rom));
-  await assertFails(setDoc(doc(db, `users/${ME}/roms/12`), rom));
-  await seed({ limits: { maxRoms: 0 } });
-  await assertFails(setDoc(doc(me().firestore(), `users/${ME}/roms/0`), rom));
 });
 
 test('storage: the account\'s space, a removed device and a paused cloud', async () => {
@@ -215,10 +203,6 @@ test('storage: the account\'s space, a removed device and a paused cloud', async
   await assertFails(uploadBytes(ref(me().storage(), `users/${ME}/saves/${G}/v0000014x`), save, meta));
   await seed({ active: false });
   await assertFails(uploadBytes(ref(me().storage(), `users/${ME}/saves/${G}/v0000015x`), save, meta));
-  // a ROM slot past the account's maxRoms
-  await seed({ limits: { maxRoms: 2 } });
-  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `users/${ME}/roms/3`), { sha1: SHA }));
-  await assertFails(uploadBytes(ref(me().storage(), `users/${ME}/roms/${SHA}.gz`), save, { contentType: 'application/gzip', customMetadata: { slot: '3' } }));
 });
 
 test('a save edited on the web is a head like any other; an unknown kind is refused', async () => {
@@ -235,9 +219,6 @@ test('a plan that ran out (the Free tier): nothing new goes up, everything stays
   await assertSucceeds(getDoc(doc(db, `users/${ME}/games/${G}`)));
   await assertFails(upload(db, { rev: 2, parentRev: 1 }));
   await assertFails(uploadBytes(ref(me().storage(), `users/${ME}/saves/${G}/v0000020x`), save, meta));
-  await assertFails(setDoc(doc(db, `users/${ME}/roms/0`), {
-    sha1: SHA, size: 1024, gzSize: 512, platform: 'gba', title: 'Game', deviceId: DID, deviceName: 'Thor', updatedAt: serverTimestamp(),
-  }));
   // Before its end, and with no end at all, it works.
   await seed({ until: Date.now() + 86_400_000 });
   await assertSucceeds(upload(me().firestore(), { rev: 2, parentRev: 1 }));

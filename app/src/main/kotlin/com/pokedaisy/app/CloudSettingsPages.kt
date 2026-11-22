@@ -26,8 +26,6 @@ import com.pokedaisy.app.cloud.CloudException
 import com.pokedaisy.app.cloud.CloudHead
 import com.pokedaisy.app.cloud.CloudKeys
 import com.pokedaisy.app.cloud.CloudLimits
-import com.pokedaisy.app.cloud.CloudRom
-import com.pokedaisy.app.cloud.CloudRoms
 import com.pokedaisy.app.cloud.CloudVersion
 import com.pokedaisy.app.cloud.DeviceInfo
 import com.pokedaisy.app.cloud.GoogleSignIn
@@ -54,9 +52,9 @@ import java.io.File
 
 /**
  * Settings > CLOUD SYNC's pages (top screen): signing in (Google, or a code shown here and approved on a phone / another
- * device), then the account, SYNC SAVES, the cloud's saves and their history, the five CLOUD ROMS, DEVICES, ADD A
+ * device), then the account, SYNC SAVES, the cloud's saves and their history, DEVICES, ADD A
  * DEVICE, SIGN OUT and DELETE CLOUD DATA. Everything slow runs on [Cloud]'s worker. Hidden while [Cloud.available] says no.
- * [library]: the library's ROMs (the ROM picker, and which cloud games are on this device).
+ * [library]: the library's ROMs (which cloud games are on this device).
  */
 internal class CloudSettingsPages(
     private val activity: ComponentActivity,
@@ -66,7 +64,7 @@ internal class CloudSettingsPages(
     private val leave: () -> Unit,
     private val changed: () -> Unit,
 ) {
-    enum class Page { HOME, CODE, ADD_DEVICE, SAVES, GAME, ROMS, DEVICES }
+    enum class Page { HOME, CODE, ADD_DEVICE, SAVES, GAME, DEVICES }
 
     var page by mutableStateOf(Page.HOME)
     private var error by mutableStateOf<String?>(null)
@@ -79,13 +77,11 @@ internal class CloudSettingsPages(
     private var game by mutableStateOf<CloudHead?>(null)
     private var versions by mutableStateOf<List<CloudVersion>?>(null)
     private var devices by mutableStateOf<List<CloudDevice>?>(null)
-    private var roms by mutableStateOf<List<CloudRom>?>(null)
     private var keep by mutableStateOf(CloudLimits.KEEP_DEFAULT)
     /** This account's limits and space (the server's answer; the defaults until it comes). */
     private var account by mutableStateOf(CloudAccount())
     private var picker by mutableStateOf<Picker?>(null)
     private var confirm by mutableStateOf<Confirm?>(null)
-    private var progress by mutableStateOf<Float?>(null)
     private var code by mutableStateOf("")
     private var waiting by mutableStateOf<DeviceInfo?>(null)
     private var deleteWord by mutableStateOf("")
@@ -93,12 +89,7 @@ internal class CloudSettingsPages(
 
     private sealed class Picker {
         object Keep : Picker()
-        object MobileData : Picker()
         class Version(val v: CloudVersion) : Picker()
-        class Slot(val slot: Int, val rom: CloudRom?) : Picker()
-        class RomFor(val slot: Int) : Picker()
-        /** Five slots full: which one [rom] replaces. */
-        class ReplaceWith(val rom: File) : Picker()
         /** USE FOR ANOTHER GAME: which game on this device gets [v] (of the open game). */
         class OtherGame(val v: CloudVersion) : Picker()
     }
@@ -119,18 +110,6 @@ internal class CloudSettingsPages(
             error = why?.let(::reasonText)
             if (h != null) { game = h; versions = null; page = Page.GAME; loadVersions(h) }
             else if (why == null) error = tr("This game has no save in the cloud yet")
-        }
-    }
-
-    /** ADD TO CLOUD ROMS from a game's library menu: into the first empty slot, else the player picks one to replace. */
-    fun addRom(rom: File) {
-        page = Page.ROMS
-        Cloud.query({ it.api.roms() }) { r, why ->
-            roms = r ?: roms
-            error = why?.let(::reasonText)
-            if (r == null) return@query
-            val free = (0 until account.maxRoms).firstOrNull { s -> r.none { it.slot == s } }
-            if (free != null) romUpload(free, rom) else picker = Picker.ReplaceWith(rom)
         }
     }
 
@@ -157,7 +136,6 @@ internal class CloudSettingsPages(
         Page.ADD_DEVICE -> tk("ADD A DEVICE")
         Page.SAVES -> tk("CLOUD SAVES")
         Page.GAME -> game?.title ?: tk("CLOUD SAVES")
-        Page.ROMS -> tk("CLOUD ROMS")
         Page.DEVICES -> tk("DEVICES")
     }
 
@@ -187,7 +165,6 @@ internal class CloudSettingsPages(
                 page == Page.ADD_DEVICE -> AddDevicePage(m, small)
                 page == Page.SAVES -> SavesPage(m, small)
                 page == Page.GAME -> GamePage(m, small)
-                page == Page.ROMS -> RomsPage(m, small)
                 page == Page.DEVICES -> DevicesPage(m, small)
                 Cloud.firstSyncPending() -> FirstSyncPage(m, small)
                 else -> AccountPage(m, small)
@@ -387,14 +364,13 @@ internal class CloudSettingsPages(
                 page = Page.SAVES; loadHeads()
             },
             SettingRow(tk("BACKUPS PER GAME"), keep.toString(), subtitle = "Older saves the cloud keeps for each game") { picker = Picker.Keep },
-            groupTitle(tk("ROMS")),
-            SettingRow(tk("CLOUD ROMS"), tr("{0} OF {1}", roms?.size ?: 0, account.maxRoms), opensPage = true,
-                subtitle = tr("Up to {0} Game Boy or GBA games, to play on your other devices", account.maxRoms)) { page = Page.ROMS; loadRoms() },
             SettingRow(tk("SAVES STORED"), tr("{0} OF {1}", account.saveCount, account.maxSaves),
                 subtitle = "Every game's save and its older copies; past this, the oldest copies go") { loadAccount() },
             SettingRow(tk("CLOUD SPACE"), tr("{0} OF {1}", mb(account.usedBytes), mb(account.maxBytes)),
-                subtitle = "Your saves, their older copies and your ROMs") { loadAccount() },
-            SettingRow(tk("MOBILE DATA"), mobileLabel(p.cloudMobileData), subtitle = "What may use mobile data; the rest waits for Wi-Fi") { picker = Picker.MobileData },
+                subtitle = "Your saves and their older copies") { loadAccount() },
+            SettingRow(tk("MOBILE DATA"), if (p.cloudMobileData == 2) tk("OFF") else tk("ON"), subtitle = "Off: saves wait for Wi-Fi") {
+                p.cloudMobileData = if (p.cloudMobileData == 2) 0 else 2; changed()
+            },
             groupTitle(tk("DEVICES")),
             SettingRow(tk("DEVICES"), devices?.count { !it.revoked }?.toString(), opensPage = true, subtitle = "Rename this one, remove one you don't use") {
                 page = Page.DEVICES; renameTo = Cloud.deviceName(activity); loadDevices()
@@ -405,11 +381,11 @@ internal class CloudSettingsPages(
                 subtitle = account.until?.let { end ->
                     if (account.expired) "Ended: your saves stay in the cloud to download"
                     else "Ends in ${((end - System.currentTimeMillis()) / 86_400_000L + 1).coerceAtLeast(1)} days"
-                } ?: "Your cloud space, saves, ROM slots and devices") { loadAccount() },
+                } ?: "Your cloud space, saves and devices") { loadAccount() },
             SettingRow(tk("SIGN OUT"), null, subtitle = "Your saves on this device stay") { confirm = Confirm.SignOut },
-            SettingRow(tk("DELETE CLOUD DATA"), null, subtitle = "Every save and ROM in the cloud, and the account") { deleteWord = ""; confirm = Confirm.Delete },
+            SettingRow(tk("DELETE CLOUD DATA"), null, subtitle = "Every save in the cloud, and the account") { deleteWord = ""; confirm = Confirm.Delete },
         )
-        LaunchedEffect(Unit) { loadRoms(); loadDevices() }
+        LaunchedEffect(Unit) { loadDevices() }
         OptionListWindow(m, Modifier.fillMaxWidth()) {
             GroupedRows(rows, m, cursor = -1, onClick = { rows[it].onClick() })
         }
@@ -492,26 +468,6 @@ internal class CloudSettingsPages(
     }
 
     @Composable
-    private fun RomsPage(m: GbaTextMetrics, small: GbaTextMetrics) {
-        LaunchedEffect(Unit) { loadRoms() }
-        LaunchedEffect(Unit) { loadAccount() }
-        PageHint(tr("Up to {0} Game Boy, Game Boy Color or GBA games you own, kept in your account for your other devices. Only you can see them. ROMs wait for Wi-Fi unless MOBILE DATA says EVERYTHING.", account.maxRoms), m, small)
-        val have = roms.orEmpty().associateBy { it.slot }
-        val rows = (0 until maxOf(account.maxRoms, (roms.orEmpty().maxOfOrNull { it.slot } ?: -1) + 1)).map { slot ->
-            val r = have[slot]
-            val here = r?.let { rom -> library().any { CloudKeys.cached(activity, it) == rom.sha1 } } == true
-            SettingRow(r?.title?.ifBlank { null } ?: tr("EMPTY"), r?.let { "${it.platform.uppercase()} · ${mb(it.size)}" },
-                badge = if (r != null && !here) tk("IN CLOUD") else null,
-                subtitle = r?.let { tr("From {0}", it.deviceName) }) { picker = Picker.Slot(slot, r) }
-        }
-        progress?.let { GbaText(tr("{0}% …", (it * 100).toInt()), OptionColors.value, OptionColors.valueShadow, small, Modifier.padding(m.u * 4)) }
-        error?.let { GbaText(it.uppercase(), OptionColors.value, OptionColors.valueShadow, small, Modifier.padding(m.u * 4), maxLines = 3) }
-        OptionListWindow(m, Modifier.fillMaxWidth()) {
-            GroupedRows(rows, m, cursor = -1, onClick = { rows[it].onClick() })
-        }
-    }
-
-    @Composable
     private fun DevicesPage(m: GbaTextMetrics, small: GbaTextMetrics) {
         LaunchedEffect(Unit) { loadDevices() }
         OptionListWindow(m, Modifier.fillMaxWidth().padding(bottom = m.u * 4)) {
@@ -554,9 +510,6 @@ internal class CloudSettingsPages(
                 picker = null
                 Cloud.query({ it.api.setKeepVersions(n) }) { _, why -> if (why == null) keep = n else error = reasonText(why) }
             }, onDismiss = { picker = null }, note = "Older saves past this are deleted from the cloud; pinned ones stay")
-            Picker.MobileData -> OptionSelector(tk("MOBILE DATA"), listOf(0, 1, 2), prefs().cloudMobileData, ::mobileLabel, m, onPick = {
-                prefs().cloudMobileData = it; picker = null; changed()
-            }, onDismiss = { picker = null })
             is Picker.Version -> {
                 val h = game
                 val here = h?.let { Cloud.romForKey(it.gameKey) }
@@ -589,38 +542,9 @@ internal class CloudSettingsPages(
                     }
                 }, onDismiss = { picker = null }, note = if (here == null) "This game isn't on this device: RESTORE works where it is" else null)
             }
-            is Picker.Slot -> {
-                val r = p.rom
-                val here = r?.let { rom -> library().any { CloudKeys.cached(activity, it) == rom.sha1 } } == true
-                val actions = buildList {
-                    add(if (r == null) "ADD A GAME" else "REPLACE")
-                    if (r != null && !here) add("DOWNLOAD TO THIS DEVICE")
-                    if (r != null) add("REMOVE FROM CLOUD")
-                }
-                OptionSelector(r?.title ?: tr("EMPTY"), actions, "", ::actionLabel, m, onPick = { a ->
-                    picker = null
-                    when (a) {
-                        "ADD A GAME", "REPLACE" -> picker = Picker.RomFor(p.slot)
-                        "DOWNLOAD TO THIS DEVICE" -> romDownload(r!!)
-                        "REMOVE FROM CLOUD" -> Cloud.query({ it.api.removeRom(p.slot) }) { _, why -> error = why?.let(::reasonText); loadRoms() }
-                    }
-                }, onDismiss = { picker = null })
-            }
-            is Picker.RomFor -> {
-                val candidates = library().filter { CloudRoms.refusal(it, CloudKeys.cached(activity, it)) == null }
-                if (candidates.isEmpty()) {
-                    OptionConfirm(tk("CLOUD ROMS"), tr("None of your games can go up: only Game Boy, Game Boy Color and GBA games up to 32 MB."),
-                        tk("OK"), m, onConfirm = { picker = null }, onDismiss = { picker = null }, cancelLabel = null)
-                } else {
-                    OptionSelector(tk("ADD A GAME"), candidates, candidates.first(), { GameTitles.label(activity, prefs(), it) }, m, onPick = { f ->
-                        picker = null
-                        romUpload(p.slot, f)
-                    }, onDismiss = { picker = null })
-                }
-            }
             is Picker.OtherGame -> {
                 val h = game
-                val candidates = library().filter { f -> h != null && CloudKeys.cached(activity, f) != h.gameKey && CloudRoms.platformOf(f) == h.platform }
+                val candidates = library().filter { f -> h != null && CloudKeys.cached(activity, f) != h.gameKey && Cloud.platformOf(f) == h.platform }
                 if (h == null || candidates.isEmpty()) {
                     OptionConfirm(tk("USE FOR ANOTHER GAME"), tr("No other game on this device of the same console."), tk("OK"), m,
                         onConfirm = { picker = null }, onDismiss = { picker = null }, cancelLabel = null)
@@ -632,13 +556,6 @@ internal class CloudSettingsPages(
                         }
                     }, onDismiss = { picker = null }, note = "It becomes that game's newest save, here and in the cloud; its old one is backed up and kept")
                 }
-            }
-            is Picker.ReplaceWith -> {
-                val slots = roms.orEmpty().sortedBy { it.slot }
-                OptionSelector(tk("REPLACE WHICH?"), slots, slots.first(), { it.title.ifBlank { tr("A GAME") } }, m, onPick = { r ->
-                    picker = null
-                    romUpload(r.slot, p.rom)
-                }, onDismiss = { picker = null }, note = "Your five cloud ROMs are full: the one you pick leaves the cloud")
             }
             null -> {}
         }
@@ -654,7 +571,7 @@ internal class CloudSettingsPages(
                     com.pokedaisy.app.companion.ui.OptionTitleWindow(tk("DELETE CLOUD DATA?"), m)
                     OptionListWindow(m, Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(m.u * 4), verticalArrangement = Arrangement.spacedBy(m.u * 4)) {
-                            GbaText(tr("Every save, older save and ROM in the cloud is deleted, then the account. This can't be undone. The saves on your devices stay. Type DELETE to go on."),
+                            GbaText(tr("Every save and older save in the cloud is deleted, then the account. This can't be undone. The saves on your devices stay. Type DELETE to go on."),
                                 OptionColors.label, OptionColors.labelShadow, small, maxLines = 6)
                             OptionTextField(deleteWord, { deleteWord = it }, m, placeholder = "DELETE")
                             Row(horizontalArrangement = Arrangement.spacedBy(m.u * 4)) {
@@ -677,36 +594,7 @@ internal class CloudSettingsPages(
     private fun loadHeads() = Cloud.query({ it.api.heads() }) { h, why -> heads = h ?: heads; error = why?.let(::reasonText) }
     private fun loadVersions(h: CloudHead) = Cloud.query({ it.api.versions(h.gameKey) }) { v, why -> versions = v ?: emptyList(); error = why?.let(::reasonText) }
     private fun loadDevices() = Cloud.query({ it.api.devices() }) { d, why -> devices = d ?: devices; error = why?.let(::reasonText) }
-    private fun loadRoms() = Cloud.query({ it.api.roms() }) { r, why -> roms = r ?: roms; error = why?.let(::reasonText) }
     private fun loadAccount() = Cloud.query({ it.api.account() }) { a, _ -> if (a != null) account = a }
-
-    private fun romUpload(slot: Int, f: File) {
-        if (!mayUseNetworkForRoms()) { error = tr("ROMs wait for Wi-Fi (MOBILE DATA)"); return }
-        progress = 0f
-        error = null
-        val title = GameTitles.label(activity, prefs(), f)
-        Cloud.query({ CloudRoms.upload(activity, it.api, slot, f, title) { p -> activity.runOnUiThread { progress = p } } }) { _, why ->
-            progress = null
-            error = why?.let { if (it == CloudException.Reason.LIMIT) tr("That game can't go up (only Game Boy, Game Boy Color and GBA games up to 32 MB)") else reasonText(it) }
-            loadRoms(); loadAccount()
-        }
-    }
-
-    private fun romDownload(r: CloudRom) {
-        if (!mayUseNetworkForRoms()) { error = tr("ROMs wait for Wi-Fi (MOBILE DATA)"); return }
-        progress = 0f
-        error = null
-        Cloud.query({ CloudRoms.download(activity, it.api, r, library()) { p -> activity.runOnUiThread { progress = p } } }) { f, why ->
-            progress = null
-            error = why?.let(::reasonText)
-            if (f != null) { changed(); loadRoms() }
-        }
-    }
-
-    private fun mayUseNetworkForRoms(): Boolean = when (prefs().cloudMobileData) {
-        1 -> true
-        else -> com.pokedaisy.app.cloud.CloudNet.kind(activity) != com.pokedaisy.app.cloud.CloudNet.Kind.METERED
-    }
 
     private fun statusLine(): String {
         val s = Cloud.status
@@ -725,16 +613,10 @@ internal class CloudSettingsPages(
             "RESTORE" -> tr("RESTORE")
             "PIN" -> tr("PIN")
             "UNPIN" -> tr("UNPIN")
-            "ADD A GAME" -> tr("ADD A GAME")
-            "REPLACE" -> tr("REPLACE")
-            "DOWNLOAD TO THIS DEVICE" -> tr("DOWNLOAD TO THIS DEVICE")
-            "REMOVE FROM CLOUD" -> tr("REMOVE FROM CLOUD")
             "USE FOR ANOTHER GAME" -> tr("USE FOR ANOTHER GAME")
             "SAVE TO DOWNLOADS" -> tr("SAVE TO DOWNLOADS")
             else -> a
         }
-
-        fun mobileLabel(i: Int) = when (i) { 1 -> tk("EVERYTHING"); 2 -> tk("NOTHING"); else -> tk("SAVES ONLY") }
 
         fun reasonText(r: CloudException.Reason): String = when (r) {
             CloudException.Reason.OFFLINE -> tr("Can't reach the cloud right now. Your games play from this device and sync later.")
@@ -743,7 +625,7 @@ internal class CloudSettingsPages(
             CloudException.Reason.PAUSED -> tr("Cloud sync is paused for now. Your saves on this device are fine.")
             CloudException.Reason.REVOKED -> tr("This device was removed from your cloud. Its saves are untouched.")
             CloudException.Reason.LIMIT -> tr("The cloud said no to that (a limit). Try again in a moment.")
-            CloudException.Reason.FULL -> tr("Your cloud space is full. Delete older saves or a cloud ROM to make room.")
+            CloudException.Reason.FULL -> tr("Your cloud space is full. Delete older saves to make room.")
             CloudException.Reason.PLAN_ENDED -> tr("Your free time in the cloud ended. Your saves stay there to download; new ones wait here.")
             CloudException.Reason.REFUSED -> tr("The cloud said no to that.")
         }

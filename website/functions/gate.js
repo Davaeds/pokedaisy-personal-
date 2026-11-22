@@ -1,5 +1,5 @@
 // CLOUD SYNC's per-account gate, cloudMembers/{uid}: everything storage.rules needs about an account in ONE document
-// (Storage rules may read at most two Firestore documents a request: this one, and a ROM's slot). The functions keep it
+// (Storage rules may read at most two Firestore documents a request: this one, and a sprite sheet's access record). The functions keep it
 // in step with what it mirrors:
 //   active      the account's email is `active` on the member list (cloudAccess/{email})
 //   on          active and the kill switch (cloudConfig/global.enabled) on

@@ -3,9 +3,7 @@ package com.pokedaisy.app.cloud
 import com.pokedaisy.app.cloud.FirestoreJson.Ts
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 import java.io.IOException
-import java.io.OutputStream
 import java.security.SecureRandom
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -172,7 +170,6 @@ class FirebaseCloudApi(
             plan = s.optString("plan", d.plan),
             maxBytes = l.optLong("maxBytes", d.maxBytes),
             maxSaves = l.optInt("maxSaves", d.maxSaves),
-            maxRoms = l.optInt("maxRoms", d.maxRoms).coerceIn(0, CloudLimits.MAX_ROM_SLOTS),
             maxDevices = l.optInt("maxDevices", d.maxDevices),
             usedBytes = s.optLong("usedBytes", 0),
             saveCount = s.optInt("saveCount", 0),
@@ -197,44 +194,6 @@ class FirebaseCloudApi(
         if (!r.ok) throw refusal(r)
     }
 
-    // ---- ROMs ----
-
-    override fun roms(): List<CloudRom> = list("$userUrl/roms").mapNotNull { d ->
-        val slot = d.id.toIntOrNull()?.takeIf { it in 0 until CloudLimits.MAX_ROM_SLOTS } ?: return@mapNotNull null
-        CloudRom(slot, d.str("sha1").orEmpty(), d.long("size") ?: 0, d.long("gzSize") ?: 0, d.str("platform").orEmpty(),
-            d.str("title").orEmpty(), d.str("deviceName").orEmpty(), d.time("updatedAt") ?: 0)
-    }.sortedBy { it.slot }
-
-    override fun putRom(slot: Int, rom: CloudRom, gz: File, progress: (Long) -> Unit) {
-        require(slot in 0 until CloudLimits.MAX_ROM_SLOTS && rom.platform in listOf("gb", "gbc", "gba") && rom.size <= CloudLimits.MAX_ROM)
-        val fields = mapOf(
-            "sha1" to rom.sha1, "size" to rom.size, "gzSize" to gz.length(), "platform" to rom.platform, "title" to rom.title.take(80),
-            "deviceId" to deviceId, "deviceName" to deviceName.take(40),
-        )
-        val r = commit(JSONArray().put(FirestoreJson.write("$userDoc/roms/$slot", fields, mask = false, serverTime = listOf("updatedAt"))))
-        if (!r.ok) throw refusal(r)
-        uploadResumable("users/$uid/roms/${rom.sha1}.gz", gz, "application/gzip", mapOf("slot" to slot.toString()), progress)
-    }
-
-    override fun removeRom(slot: Int) {
-        val r = send(HttpRequest("DELETE", "$userUrl/roms/$slot", bearer()))
-        if (!r.ok && r.code != 404) throw refusal(r)
-    }
-
-    override fun downloadRom(sha1: String, out: OutputStream, progress: (Long) -> Unit) {
-        val counting = object : OutputStream() {
-            var n = 0L
-            override fun write(b: Int) { out.write(b); n++; if (n % 262_144 == 0L) progress(n) }
-            override fun write(b: ByteArray, off: Int, len: Int) { out.write(b, off, len); n += len; progress(n) }
-        }
-        val r = try {
-            transport.send(HttpRequest("GET", blobUrl("users/$uid/roms/$sha1.gz") + "?alt=media", storageAuth()), counting)
-        } catch (x: IOException) {
-            throw CloudException(CloudException.Reason.OFFLINE, "offline", x)
-        }
-        if (!r.ok) throw refusal(r)
-    }
-
     // ---- the plumbing ----
 
     private fun checkSize(u: SaveUpload) {
@@ -252,49 +211,6 @@ class FirebaseCloudApi(
             storageAuth() + mapOf("Content-Type" to type), bytes,
         ))
         if (!r.ok) throw refusal(r)
-    }
-
-    /** A ROM in 1 MB chunks (whole multiples of 256 KiB), so a dropped connection costs one chunk, not the file. */
-    private fun uploadResumable(path: String, file: File, type: String, metadata: Map<String, String>, progress: (Long) -> Unit) {
-        val start = send(HttpRequest(
-            "POST", "${e.storage}/b/${e.bucket}/o?name=${CloudAuth.enc(path)}",
-            storageAuth() + mapOf(
-                "Content-Type" to "application/json",
-                "X-Goog-Upload-Protocol" to "resumable",
-                "X-Goog-Upload-Command" to "start",
-                "X-Goog-Upload-Header-Content-Length" to file.length().toString(),
-                "X-Goog-Upload-Header-Content-Type" to type,
-            ),
-            JSONObject().put("name", path).put("contentType", type).put("metadata", JSONObject(metadata)).toString().toByteArray(),
-        ))
-        if (!start.ok) throw refusal(start)
-        val url = start.header("X-Goog-Upload-URL") ?: throw CloudException(CloudException.Reason.REFUSED, "no upload url")
-        val chunk = 4 * 262_144
-        file.inputStream().use { input ->
-            var offset = 0L
-            val buf = ByteArray(chunk)
-            while (true) {
-                var n = 0
-                while (n < chunk) { val k = input.read(buf, n, chunk - n); if (k < 0) break; n += k }
-                val last = offset + n >= file.length()
-                var tries = 0
-                while (true) {
-                    val r = runCatching {
-                        transport.send(HttpRequest("POST", url, mapOf(
-                            "X-Goog-Upload-Command" to if (last) "upload, finalize" else "upload",
-                            "X-Goog-Upload-Offset" to offset.toString(),
-                        ), buf.copyOf(n)), null)
-                    }.getOrNull()
-                    if (r != null && r.ok) break
-                    if (r != null && r.code in 400..499) throw refusal(r)
-                    if (++tries >= 4) throw CloudException(CloudException.Reason.OFFLINE, "upload")
-                    Thread.sleep(1000L shl tries)
-                }
-                offset += n
-                progress(offset)
-                if (last) break
-            }
-        }
     }
 
     private fun commit(writes: JSONArray): HttpResponse =

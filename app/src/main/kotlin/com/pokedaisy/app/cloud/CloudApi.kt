@@ -1,7 +1,5 @@
 package com.pokedaisy.app.cloud
 
-import java.io.File
-import java.io.OutputStream
 
 /**
  * What a save says about the game, for the conflict window and the website: who's playing, how far. Every field may be
@@ -104,17 +102,6 @@ data class CloudDevice(
     val revoked: Boolean,
 )
 
-data class CloudRom(
-    val slot: Int,
-    val sha1: String,
-    val size: Long,
-    val gzSize: Long,
-    val platform: String,
-    val title: String,
-    val deviceName: String,
-    val updatedAt: Long,
-)
-
 /** A save going up: its bytes and what the server records with them. */
 class SaveUpload(
     val bytes: ByteArray,
@@ -180,12 +167,6 @@ interface CloudApi {
     fun uploadArt(sha256: String, png: ByteArray)
     /** Names the sheet [gameKey]'s sprites are in. */
     fun setGameArt(gameKey: String, art: GameArt)
-
-    fun roms(): List<CloudRom>
-    /** [gz]: the ROM gzipped; the slot is written first (the storage rules want it to name the file). */
-    fun putRom(slot: Int, rom: CloudRom, gz: File, progress: (Long) -> Unit = {})
-    fun removeRom(slot: Int)
-    fun downloadRom(sha1: String, out: OutputStream, progress: (Long) -> Unit = {})
 }
 
 /**
@@ -196,7 +177,6 @@ data class CloudAccount(
     val plan: String = "basic",
     val maxBytes: Long = CloudLimits.DEFAULT_MAX_BYTES,
     val maxSaves: Int = CloudLimits.DEFAULT_MAX_SAVES,
-    val maxRoms: Int = CloudLimits.DEFAULT_MAX_ROMS,
     val maxDevices: Int = CloudLimits.DEFAULT_MAX_DEVICES,
     val usedBytes: Long = 0,
     val saveCount: Int = 0,

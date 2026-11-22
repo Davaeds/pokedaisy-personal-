@@ -38,20 +38,6 @@ class SyncState(private val file: File) {
         @Synchronized set(v) { confirmedAt = v; save() }
     private var confirmedAt = false
 
-    /**
-     * Cloud ROMs (by SHA-1) this device already has or brought down once: never fetched again by itself, so a ROM the
-     * player deleted here stays deleted (CLOUD ROMS still offers it).
-     */
-    private val fetched = HashSet<String>()
-
-    @Synchronized
-    fun romFetched(sha1: String) = sha1 in fetched
-
-    @Synchronized
-    fun markRomFetched(sha1: String) {
-        if (fetched.add(sha1)) save()
-    }
-
     init { load() }
 
     @Synchronized
@@ -70,7 +56,6 @@ class SyncState(private val file: File) {
     private fun load() {
         val j = runCatching { JSONObject(file.readText()) }.getOrNull() ?: return
         confirmedAt = j.optBoolean("confirmed")
-        j.optJSONArray("romsFetched")?.let { a -> for (i in 0 until a.length()) fetched += a.getString(i) }
         val g = j.optJSONObject("games") ?: return
         for (k in g.keys()) {
             val o = g.getJSONObject(k)
@@ -101,7 +86,7 @@ class SyncState(private val file: File) {
         }
         file.parentFile?.mkdirs()
         val tmp = File(file.path + ".tmp")
-        tmp.writeText(JSONObject().put("games", g).put("confirmed", confirmedAt).put("romsFetched", org.json.JSONArray(fetched.sorted())).toString())
+        tmp.writeText(JSONObject().put("games", g).put("confirmed", confirmedAt).toString())
         if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
     }
 }

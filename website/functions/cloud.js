@@ -234,7 +234,7 @@ async function deleteEverything(uid) {
 }
 
 /**
- * DELETE CLOUD DATA (the app) / DELETE MY CLOUD DATA (the website): every save, ROM and device, then the account.
+ * DELETE CLOUD DATA (the app) / DELETE MY CLOUD DATA (the website): every save and device, then the account.
  * The words typed into the confirm come along; the website's call needs a sign-in from the last few minutes.
  */
 export const deleteAccount = onCall(call(), async (request) => {
@@ -313,16 +313,6 @@ export const cloudGameWritten = onDocumentWritten({ document: 'users/{uid}/games
     return;
   }
   if (!event.data.before.exists) await bump(uid, 'gameCount', 1);
-});
-
-/** A ROM slot emptied or replaced: its old file goes, unless another slot still holds the same ROM. */
-export const cloudRomWritten = onDocumentWritten({ document: 'users/{uid}/roms/{slot}', region: REGION, maxInstances: 5 }, async (event) => {
-  const { uid } = event.params;
-  const old = event.data.before.exists ? event.data.before.get('sha1') : null;
-  const now = event.data.after.exists ? event.data.after.get('sha1') : null;
-  if (!old || old === now) return;
-  const still = await db().collection(`users/${uid}/roms`).where('sha1', '==', old).limit(1).get();
-  if (still.empty) await getStorage().bucket().file(`users/${uid}/roms/${old}.gz`).delete({ ignoreNotFound: true });
 });
 
 /** The uid a file belongs to (users/<uid>/...), or null. */
@@ -425,6 +415,16 @@ async function recount(uid) {
   return { ...usage, versions: all.versions };
 }
 
+/**
+ * Cloud ROMs are gone (the owner's call, 2026-11-24: saves only). Whatever an account uploaded before is deleted, its
+ * slots and its files; nothing can write there any more (the rules have no ROM paths).
+ */
+async function dropOldRoms(uid) {
+  const slots = await db().collection(`users/${uid}/roms`).limit(1).get();
+  if (!slots.empty) await db().recursiveDelete(db().collection(`users/${uid}/roms`));
+  await getStorage().bucket().deleteFiles({ prefix: `users/${uid}/roms/` });
+}
+
 /** Daily: accounts taken off the list more than REMOVAL_GRACE_DAYS ago lose their data. */
 export const cloudDaily = onSchedule({ schedule: 'every day 04:00', region: REGION, timeZone: 'UTC' }, async () => {
   const due = await db().collection('cloudAccess').where('status', '==', 'removed').where('deleteAt', '<=', Timestamp.now()).get();
@@ -440,7 +440,10 @@ export const cloudDaily = onSchedule({ schedule: 'every day 04:00', region: REGI
   // Every gate checked against what it mirrors, and every account's space counted again from its files.
   await refreshAllGates(db(), getAuth());
   const gates = await db().collection('cloudMembers').get();
-  for (const g of gates.docs) await recount(g.id).catch((e) => logger.warn('cloud: recount', { uid: g.id, e: String(e) }));
+  for (const g of gates.docs) {
+    await dropOldRoms(g.id).catch((e) => logger.warn('cloud: old ROMs', { uid: g.id, e: String(e) }));
+    await recount(g.id).catch((e) => logger.warn('cloud: recount', { uid: g.id, e: String(e) }));
+  }
 });
 
 /** The budget alert (Cloud Billing -> Pub/Sub topic `cloud-budget`) past its limit: the kill switch goes off. */
@@ -497,7 +500,7 @@ export const adminAddEmail = adminCall(async function add({ email, note, plan })
 });
 
 /**
- * One account's plan and its own limits on top ({ maxBytes, maxSaves, maxRoms, maxDevices }; an empty value = the
+ * One account's plan and its own limits on top ({ maxBytes, maxSaves, maxDevices, days }; an empty value = the
  * plan's): kept on its list entry, so they hold before it has an account and after it's added back.
  */
 export const adminSetLimits = adminCall(async function setLimits({ email, plan, limits }) {
@@ -556,7 +559,7 @@ export const adminOverview = adminCall(async function overview() {
     const user = await getAuth().getUserByEmail(a.id).catch(() => null);
     if (user) {
       const u = db().doc(`users/${user.uid}`);
-      const [devices, games, roms] = await Promise.all([u.collection('devices').get(), u.collection('games').get(), u.collection('roms').get()]);
+      const [devices, games] = await Promise.all([u.collection('devices').get(), u.collection('games').get()]);
       row.uid = user.uid;
       row.lastSignIn = user.metadata.lastSignInTime ?? null;
       row.devices = devices.docs.map((d) => ({
@@ -565,7 +568,6 @@ export const adminOverview = adminCall(async function overview() {
       }));
       row.games = games.size;
       row.lastSync = Math.max(0, ...games.docs.map((d) => d.get('updatedAt')?.toMillis?.() ?? 0)) || null;
-      row.roms = roms.docs.map((d) => ({ slot: d.id, title: d.get('title'), size: d.get('size') }));
       const m = await db().doc(`cloudMembers/${user.uid}`).get();
       row.bytes = countOf(m, 'usedBytes');
       row.saves = countOf(m, 'saveCount');
@@ -582,14 +584,14 @@ export const adminOverview = adminCall(async function overview() {
   };
 });
 
-/** One account in full for the admin page's drawer: its games with their saves, ROMs and devices, counted afresh. */
+/** One account in full for the admin page's drawer: its games with their saves and devices, counted afresh. */
 export const adminMemberDetail = adminCall(async function memberDetail({ uid }) {
   if (typeof uid !== 'string' || !uid) throw new HttpsError('invalid-argument', 'uid');
   const email = emailKey((await getAuth().getUser(uid)).email);
   await gate(uid, email);
   const usage = await recount(uid);
   const u = db().doc(`users/${uid}`);
-  const [games, roms, devices, user] = await Promise.all([u.collection('games').get(), u.collection('roms').get(), u.collection('devices').get(), u.get()]);
+  const [games, devices, user] = await Promise.all([u.collection('games').get(), u.collection('devices').get(), u.get()]);
   const perGame = new Map();
   for (const v of usage.versions) {
     const key = v.path.split('/')[3];
@@ -607,7 +609,6 @@ export const adminMemberDetail = adminCall(async function memberDetail({ uid }) 
       deviceName: d.get('deviceName'), updatedAt: d.get('updatedAt')?.toMillis?.() ?? null, summary: d.get('summary') ?? null,
       ...(perGame.get(d.id) ?? { versions: 0, pinned: 0, conflicts: 0 }),
     })).sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0)),
-    roms: roms.docs.map((d) => ({ slot: d.id, title: d.get('title'), size: d.get('size'), gzSize: d.get('gzSize'), platform: d.get('platform'), deviceName: d.get('deviceName'), updatedAt: d.get('updatedAt')?.toMillis?.() ?? null })),
     devices: devices.docs.map((d) => ({
       did: d.id, name: d.get('name'), model: d.get('model'), platform: d.get('platform'), appVersion: d.get('appVersion'),
       revoked: d.get('revoked') === true, how: d.get('how') ?? null, lastSeen: d.get('lastSeen')?.toMillis?.() ?? null,

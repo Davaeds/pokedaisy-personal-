@@ -3,8 +3,7 @@
 // Sign in, and the page registers as a device of your account ("Web: Chrome on Mac", removable in DEVICES like a
 // handheld), so the same rules cover it. GAMES: every game's save, and for a Gen 3 game (FireRed, LeafGreen, Ruby,
 // Sapphire, Emerald) what's in it, read in the browser from the save file (src/lib/saves/gen3.js): the trainer, the
-// party, the PC, the bag, the Pokédex; each game's older saves (DOWNLOAD, RESTORE, PIN, UPLOAD A SAVE FILE). ROMS (REMOVE
-// only: ROMs move between your own devices through the app), DEVICES, ACCOUNT (DELETE MY CLOUD DATA). OPEN A SAVE FILE
+// party, the PC, the bag, the Pokédex; each game's older saves (DOWNLOAD, RESTORE, PIN, UPLOAD A SAVE FILE). DEVICES, ACCOUNT (DELETE MY CLOUD DATA). OPEN A SAVE FILE
 // reads one from this computer without sending it anywhere. English only while the feature is in testing; noindex.
 import { spriteSvg } from '../lib/pixel.js';
 import compat from '../data/compat.json';
@@ -64,6 +63,18 @@ const retailTitles = [...new Set([
         <p class="small muted" data-sent hidden>Check your email and open the link in this browser.</p>
         <p class="small error-text" data-signin-error></p>
         <p class="small muted">Cloud sync is invite only for now.</p>
+        <details class="terms small muted">
+          <summary>The terms, in short</summary>
+          <ul>
+            <li>The cloud keeps your save files and their older copies. Never games: put only saves of games you own there.</li>
+            <li>Your saves are yours and private to your account. We don't sell, share or look at them.</li>
+            <li>Keep your own copies too. The cloud is a convenience, with no promise it never loses anything.</li>
+            <li>An account that stores files it has no right to, or misuses the service, can be closed and its files deleted.</li>
+            <li>Leaving the list, or DELETE MY CLOUD DATA, deletes everything you stored, 30 days later or at once.</li>
+            <li>A paid tier, when there is one, is billed by the platform you join it on, under its own terms.</li>
+          </ul>
+          <p><a href="/docs/legal/">Copyright, DMCA and privacy</a></p>
+        </details>
       </div>
     </main>
 
@@ -72,7 +83,6 @@ const retailTitles = [...new Set([
         <a class="brand-row side-brand" href="/"><img src={favicon} alt="" width="22" height="22" /><span>PokeDaisy <span class="sub">Cloud</span></span></a>
         <nav class="side-nav">
           <a class="nav-item" href="#games" data-tab="games"><DashIcon name="games" /><span class="l">Games</span><span class="n" data-count="games"></span></a>
-          <a class="nav-item" href="#roms" data-tab="roms"><DashIcon name="roms" /><span class="l">ROMs</span><span class="n" data-count="roms"></span></a>
           <a class="nav-item" href="#devices" data-tab="devices"><DashIcon name="devices" /><span class="l">Devices</span></a>
           <a class="nav-item" href="#account" data-tab="account"><DashIcon name="account" /><span class="l">Account</span></a>
         </nav>
@@ -140,14 +150,6 @@ const retailTitles = [...new Set([
           </div>
         </section>
 
-        <section class="panel" data-panel="roms" hidden>
-          <div class="page-head"><div>
-            <h1>Cloud ROMs</h1>
-            <p class="lead">Add them from the app (CLOUD SYNC &gt; CLOUD ROMS). They move only between your own devices.</p>
-          </div></div>
-          <div class="rom-slots" data-roms></div>
-        </section>
-
         <section class="panel" data-panel="devices" hidden>
           <div class="page-head"><div>
             <h1>Devices</h1>
@@ -164,7 +166,7 @@ const retailTitles = [...new Set([
           </div>
           <div class="card">
             <h3>Delete my cloud data</h3>
-            <p class="small">Every save, older save and ROM in the cloud is deleted, then the account. This can't be undone. The saves on your devices stay.</p>
+            <p class="small">Every save and older save in the cloud is deleted, then the account. This can't be undone. The saves on your devices stay.</p>
             <div class="row">
               <input class="input" data-confirm-delete placeholder="Type DELETE" autocomplete="off" />
               <button class="btn danger" data-delete>Delete everything</button>
@@ -216,12 +218,15 @@ const retailTitles = [...new Set([
   :root[data-scheme='dark'] body.daisy { --bg: #12121a; --side: rgba(12, 12, 18, 0.72); --text: #efece4; --muted: #9894a2; --accent: #ff8a7a; }
   .daisy .side { background: var(--side); backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3); }
   .daisy .card, .daisy .modal, .daisy .gate { backdrop-filter: none; }
+  .gate .terms { text-align: left; }
+  .gate .terms summary { cursor: pointer; }
+  .gate .terms ul { margin: 8px 0; padding-left: 18px; display: grid; gap: 4px; }
 
   /* The pixel font: titles, names, numbers, the platform tags (not menus, buttons or the plan tag). */
   .daisy h1, .daisy h2, .daisy h3, .daisy .eyebrow, .daisy .side-brand,
   .daisy .kpi .label, .daisy .kpi .value, .daisy .game-card .name, .daisy .game-card .who b, .daisy .trainer-name,
   .daisy .big, .daisy .mon-name, .daisy .detail-name, .daisy .cell-name, .daisy .dex-name, .daisy .dex-no, .daisy .mon-row .title,
-  .daisy .list .item .title, .daisy .plat, .daisy .pill, .daisy .badge-dot, .daisy .rom-slot .title,
+  .daisy .list .item .title, .daisy .plat, .daisy .pill, .daisy .badge-dot,
   .daisy .fact .label, .daisy .drawer-title {
     font-family: var(--pixel); font-weight: 400; letter-spacing: 0.02em; -webkit-font-smoothing: none;
   }
@@ -234,7 +239,7 @@ const retailTitles = [...new Set([
   .daisy .kpi .label, .daisy .fact .label { font-size: 16px; color: var(--muted); }
   .daisy .kpi .value { font-size: 40px; letter-spacing: 0.02em; }
   .daisy .kpi .value .of { font-family: var(--pixel); font-size: 16px; }
-  .daisy .game-card .name, .daisy .mon-name, .daisy .rom-slot .title { font-size: 24px; text-shadow: var(--bold); }
+  .daisy .game-card .name, .daisy .mon-name { font-size: 24px; text-shadow: var(--bold); }
   .daisy .game-card .who b { font-size: 24px; text-shadow: var(--bold); }
   .daisy .trainer-name, .daisy .big { font-size: 40px; letter-spacing: 0.02em; }
   .daisy .trainer-name { text-shadow: var(--bold); }
@@ -437,12 +442,6 @@ const retailTitles = [...new Set([
   }
   .dot-live { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 4px var(--amber-bg); flex: none; }
 
-  /* ROM slots */
-  .rom-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-  .rom-slot { display: grid; gap: 10px; align-content: start; }
-  .rom-slot .slot-n { font-size: 11px; color: var(--faint); font-weight: 650; text-transform: uppercase; letter-spacing: 0.08em; }
-  .rom-slot .title { font-weight: 680; font-size: 15px; }
-  .rom-slot.empty { border-style: dashed; background: transparent; color: var(--faint); box-shadow: none; }
 
   @media (max-width: 860px) {
     .overview, .pc, .edit-grid { grid-template-columns: 1fr; }
@@ -598,7 +597,7 @@ const retailTitles = [...new Set([
     versionsCache.clear();
   }
 
-  // ---- routing: #games, #game/<key>/<tab>, #roms, #devices, #account ----
+  // ---- routing: #games, #game/<key>/<tab>, #devices, #account ----
 
   window.addEventListener('hashchange', () => route());
   function route() {
@@ -606,7 +605,7 @@ const retailTitles = [...new Set([
     sidePlan();
     closeDrawer();
     const [page, key, tab] = (location.hash.slice(1) || 'games').split('/');
-    const name = { game: 'games', roms: 'roms', devices: 'devices', account: 'account' }[page] ?? 'games';
+    const name = { game: 'games', devices: 'devices', account: 'account' }[page] ?? 'games';
     $$('[data-tab]').forEach((t) => t.classList.toggle('on', t.dataset.tab === name));
     $$('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== (page === 'game' ? 'game' : name); });
     const run = page === 'game' && key ? openGame(decodeURIComponent(key), tab || 'overview').catch((e) => {
@@ -616,7 +615,7 @@ const retailTitles = [...new Set([
         el('p', { class: 'small', text: [e?.code, e?.message].filter(Boolean).join(' · ') })));
       throw e;
     })
-      : name === 'roms' ? openRoms() : name === 'devices' ? openDevices() : name === 'account' ? openAccount() : openGames();
+      : name === 'devices' ? openDevices() : name === 'account' ? openAccount() : openGames();
     run.catch(fail);
   }
 
@@ -634,7 +633,7 @@ const retailTitles = [...new Set([
     k.replaceChildren(
       kpi('Games', String(s.gameCount ?? heads.length), 'in your cloud'),
       kpi('Saves stored', (s.saveCount ?? 0).toLocaleString('en-US'), 'every game\'s newest and older saves', (s.saveCount ?? 0) / s.limits.maxSaves, s.limits.maxSaves.toLocaleString('en-US')),
-      kpi('Cloud space', mb(s.usedBytes ?? 0), 'saves and ROMs', (s.usedBytes ?? 0) / s.limits.maxBytes, mb(s.limits.maxBytes)),
+      kpi('Cloud space', mb(s.usedBytes ?? 0), 'saves and older saves', (s.usedBytes ?? 0) / s.limits.maxBytes, mb(s.limits.maxBytes)),
       kpi('Older saves kept', `${s.keepVersions ?? 10}`, 'per game · change it in the app'),
     );
   }
@@ -1233,29 +1232,7 @@ const retailTitles = [...new Set([
     await afterPush(h.key);
   }
 
-  // ---- ROMS / DEVICES / ACCOUNT ----
-
-  async function openRoms() {
-    const list = $('[data-roms]');
-    const slots = preview ? new Map(preview.roms ?? []) : new Map((await getDocs(collection(db, `users/${me.uid}/roms`))).docs.map((d) => [d.id, d.data()]));
-    const max = status?.limits?.maxRoms ?? 5;
-    $('[data-count="roms"]').textContent = `${slots.size}/${max}`;
-    list.replaceChildren(...Array.from({ length: max }, (_, i) => {
-      const r = slots.get(String(i));
-      if (!r) return el('div', { class: 'card rom-slot empty' }, el('span', { class: 'slot-n', text: `Slot ${i + 1}` }), el('span', { text: 'Empty' }));
-      return el('div', { class: 'card rom-slot' },
-        el('div', { class: 'row' }, el('span', { class: 'slot-n', text: `Slot ${i + 1}` }), el('span', { class: 'spacer' }), plat(r.platform)),
-        el('div', { class: 'title', text: r.title }),
-        el('div', { class: 'small muted', text: `${mb(r.size)}${r.deviceName ? ` · from ${r.deviceName}` : ''}` }),
-        el('div', { class: 'row' }, el('button', { class: 'btn sm danger-outline', text: 'Remove', onclick: () => (async () => {
-          if (preview) return toast('Preview only.');
-          if (!(await ask(`Remove ${r.title} from the cloud?`, 'It stays on your devices.', 'Remove', true))) return;
-          await deleteDoc(doc(db, `users/${me.uid}/roms/${i}`));
-          toast('Removed.');
-          await openRoms();
-        })().catch(fail) })));
-    }));
-  }
+  // ---- DEVICES / ACCOUNT ----
 
   async function openDevices() {
     const list = $('[data-devices]');
@@ -1307,7 +1284,6 @@ const retailTitles = [...new Set([
     $('[data-account-usage]').replaceChildren(s?.limits ? el('div', { class: 'facts' },
       fact('Saves stored', `${s.saveCount ?? 0} of ${s.limits.maxSaves}`),
       fact('Cloud space', `${mb(s.usedBytes ?? 0)} of ${mb(s.limits.maxBytes)}`),
-      fact('ROM slots', String(s.limits.maxRoms)),
       fact('Devices', `up to ${s.limits.maxDevices}`),
       planTime(s) ? fact('Time', planTime(s)) : null,
     ) : '');
@@ -1316,7 +1292,7 @@ const retailTitles = [...new Set([
   $('[data-delete]').addEventListener('click', () => (async () => {
     if ($('[data-confirm-delete]').value.trim() !== 'DELETE') return toast('Type DELETE first.', true);
     if (preview) return toast('Preview only.');
-    if (!(await ask('Delete everything in your cloud?', "Every save, older save and ROM, then the account. This can't be undone. The saves on your devices stay.", 'Delete everything', true))) return;
+    if (!(await ask('Delete everything in your cloud?', "Every save and older save, then the account. This can't be undone. The saves on your devices stay.", 'Delete everything', true))) return;
     await reauthenticate();
     await call('deleteAccount', { confirm: 'DELETE' });
     await signOut();

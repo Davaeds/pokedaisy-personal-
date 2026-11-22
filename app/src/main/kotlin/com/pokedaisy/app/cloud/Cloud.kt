@@ -13,11 +13,11 @@ import com.pokedaisy.app.FeatureFlags
 import com.pokedaisy.app.GameTitles
 import com.pokedaisy.app.Prefs
 import com.pokedaisy.app.RomArchive
+import com.pokedaisy.app.RomPatcher
 import com.pokedaisy.app.RomIdentity
 import com.pokedaisy.app.SaveBackups
 import com.pokedaisy.app.SaveStates
 import com.pokedaisy.app.SavesLocation
-import com.pokedaisy.app.companion.data.BlockedGames
 import com.pokedaisy.app.companion.data.RomCategory
 import com.pokedaisy.app.companion.data.StateResume
 import java.io.File
@@ -258,22 +258,18 @@ object Cloud {
 
     /**
      * Library open / SYNC NOW: every game of [roms] brought in step (one query for every head). Conflicts are tagged.
-     * First, the account's cloud ROMs this device lacks come down ([fetchMissingRoms]) and sync with the rest;
-     * [onNewRoms] (UI thread) then has the library list them.
      */
-    fun syncLibrary(context: Context, roms: List<File>, onNewRoms: () -> Unit = {}, done: () -> Unit = {}) {
+    fun syncLibrary(context: Context, roms: List<File>, done: () -> Unit = {}) {
         if (!allowedNow(context)) { done(); return }
         main.post { status = status.copy(busy = true) }
         worker.execute {
             var problem: CloudException.Reason? = null
             val newTags = HashMap<String, Tag>()
-            var fetched = emptyList<File>()
             try {
                 val e = engine() ?: return@execute
                 val heads = e.api.heads().associateBy { it.gameKey }
                 val prefs = Prefs(context)
-                fetched = fetchMissingRoms(context, e, roms)
-                for (rom in roms + fetched) {
+                for (rom in roms) {
                     // A big DS cart with no save here isn't read whole just to look (its key is worked out when it starts).
                     if (CloudKeys.cached(context, rom) == null && rom.length() > 64L * 1024 * 1024 &&
                         !SavesLocation.saveFor(context, prefs, rom).isFile) continue
@@ -297,7 +293,6 @@ object Cloud {
                 problem = CloudException.Reason.REFUSED
             } finally {
                 val p = problem
-                val added = fetched.isNotEmpty()
                 if (auth?.session == null && preview == null) newTags.clear()   // signed out meanwhile: no tags come back
                 main.post {
                     tags = tags + newTags
@@ -305,38 +300,10 @@ object Cloud {
                         waitingUploads = tags.values.count { it == Tag.WAITING })
                     generation++
                     handleProblem(p)
-                    if (added) onNewRoms()
                     done()
                 }
             }
         }
-    }
-
-    /**
-     * The account's cloud ROMs this device doesn't have, brought down (where CLOUD ROMS' DOWNLOAD puts them), each once:
-     * one the player deletes here afterwards isn't fetched again ([SyncState.romFetched]). Only on a connection MOBILE
-     * DATA allows ROMs on; a ROM that fails waits for the next sync. Returns the new files.
-     */
-    private fun fetchMissingRoms(context: Context, e: CloudSync, library: List<File>): List<File> {
-        if (Prefs(context).cloudMobileData != 1 && CloudNet.kind(context) == CloudNet.Kind.METERED) return emptyList()
-        val cloudRoms = runCatching { e.api.roms() }.getOrElse { return emptyList() }
-        val out = ArrayList<File>()
-        for (r in cloudRoms) {
-            if (e.state.romFetched(r.sha1) || BlockedGames.listedSha1(r.sha1) != null) continue
-            // Already here (any file name, plain or zipped): only same-size ROMs are hashed.
-            val have = library.any { f ->
-                runCatching { RomArchive.romSize(f) }.getOrDefault(-1L) == r.size && CloudKeys.of(context, f) == r.sha1
-            }
-            if (!have) {
-                val f = runCatching { CloudRoms.download(context, e.api, r, library + out) {} }
-                    .onFailure { Log.w(TAG, "cloud ROM ${r.title}: ${it.javaClass.simpleName} ${(it as? CloudException)?.message ?: ""}") }
-                    .getOrNull() ?: continue
-                Log.i(TAG, "cloud ROM ${r.title} downloaded")
-                out += f
-            }
-            e.state.markRomFetched(r.sha1)
-        }
-        return out
     }
 
     /**
@@ -501,6 +468,17 @@ object Cloud {
     }
 
     fun syncState(): SyncState? = engine?.state
+
+    /** [rom]'s platform from its header alone ("gb", "gbc", "gba", "nds"), cheap enough for a list. */
+    fun platformOf(rom: File): String {
+        val head = RomArchive.readAt(rom, 0, 0x200) ?: ByteArray(0)
+        return when (RomPatcher.platformOf(head)) {
+            RomPatcher.Platform.GB -> "gb"
+            RomPatcher.Platform.GBC -> "gbc"
+            RomPatcher.Platform.NDS -> "nds"
+            RomPatcher.Platform.GBA -> "gba"
+        }
+    }
 
     fun localGame(context: Context, rom: File): LocalGame? {
         // A Mac's "._<name>" file beside a game (its metadata, copied onto SD cards) is never a game.

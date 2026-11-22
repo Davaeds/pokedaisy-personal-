@@ -680,12 +680,6 @@ object LookArt {
         true
     }
 
-    /** [c]'s region map head where [RomArt] keeps it, from its kept graphics, if no scan of its game made it (a SPRITE PACK). */
-    fun keepHead(filesDir: Path?, c: LookChar) {
-        writeHead(filesDir, c, file(filesDir, c, LookPart.MAP_HEAD).takeIf { it.isFile }?.readBytes(),
-            file(filesDir, c, LookPart.MAP_HEAD_PAL).takeIf { it.isFile }?.readBytes())
-    }
-
     private fun writeHead(filesDir: Path?, c: LookChar, gfx: ByteArray?, pal: ByteArray?) {
         val head = RomArt.dir(filesDir) / "regionmap/${c.headArt}.png"
         if (head.isFile || gfx == null || pal == null) return

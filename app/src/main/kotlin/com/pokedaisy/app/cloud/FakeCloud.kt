@@ -1,12 +1,9 @@
 package com.pokedaisy.app.cloud
 
-import java.io.File
-import java.io.OutputStream
-
 /**
  * An in-memory cloud with the server's rules (firestore.rules / storage.rules / the functions): a head moves only from
- * the rev it replaces, versions past the account's count are pruned (not pinned ones, not conflicts), five ROM slots,
- * revoked devices refused. The sync tests run several "devices" against one, and ui-preview draws the cloud screens
+ * the rev it replaces, versions past the account's count are pruned (not pinned ones, not conflicts), revoked
+ * devices refused. The sync tests run several "devices" against one, and ui-preview draws the cloud screens
  * over one ([preview]); never touches the network.
  */
 class FakeCloud(var now: Long = 1_800_000_000_000L) {
@@ -15,8 +12,6 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
     val games = linkedMapOf<String, Game>()
     val leases = mutableMapOf<String, CloudLease>()
     val devices = linkedMapOf<String, CloudDevice>()
-    val roms = sortedMapOf<Int, CloudRom>()
-    val romBlobs = mutableMapOf<String, ByteArray>()
     /** Sprite sheets the account may read (by SHA-256) and each game's sheet. */
     val art = mutableMapOf<String, ByteArray>()
     val gameArt = mutableMapOf<String, GameArt>()
@@ -28,8 +23,8 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
     var invited = true
     private var ids = 0
 
-    /** Bytes stored: every save version and ROM (as the server counts them). */
-    fun usedBytes(): Long = games.values.sumOf { g -> g.blobs.values.sumOf { it.size.toLong() } } + romBlobs.values.sumOf { it.size.toLong() }
+    /** Bytes stored: every save version (as the server counts them). */
+    fun usedBytes(): Long = games.values.sumOf { g -> g.blobs.values.sumOf { it.size.toLong() } }
 
     /** A device of this account; [online] false = every call fails as if there were no connection. */
     fun device(name: String, did: String = "did-${devices.size + 1}"): Device {
@@ -125,28 +120,6 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
         }
         override fun setGameArt(gameKey: String, art: GameArt) { gate(); gameArt[gameKey] = art }
 
-        override fun roms(): List<CloudRom> { gate(); return roms.values.toList() }
-        override fun putRom(slot: Int, rom: CloudRom, gz: File, progress: (Long) -> Unit) {
-            gate()
-            require(slot in 0 until limits.maxRoms)
-            if (!limits.copy(usedBytes = usedBytes()).hasRoom(gz.length())) throw CloudException(CloudException.Reason.FULL, "space")
-            val old = roms[slot]
-            roms[slot] = rom.copy(slot = slot, gzSize = gz.length(), deviceName = deviceName, updatedAt = now)
-            romBlobs[rom.sha1] = gz.readBytes()
-            progress(gz.length())
-            if (old != null && old.sha1 != rom.sha1 && roms.values.none { it.sha1 == old.sha1 }) romBlobs.remove(old.sha1)
-        }
-        override fun removeRom(slot: Int) {
-            gate()
-            val old = roms.remove(slot) ?: return
-            if (roms.values.none { it.sha1 == old.sha1 }) romBlobs.remove(old.sha1)
-        }
-        override fun downloadRom(sha1: String, out: OutputStream, progress: (Long) -> Unit) {
-            gate()
-            val b = romBlobs[sha1] ?: throw CloudException(CloudException.Reason.REFUSED, "404")
-            out.write(b)
-            progress(b.size.toLong())
-        }
     }
 
     /** The functions' pruning: the game's newest [keep], then the account's maxSaves (the oldest older versions go). */
@@ -166,7 +139,7 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
     }
 
     companion object {
-        /** The cloud ui-preview's shots draw: two devices, a few games, one in conflict, two ROMs. */
+        /** The cloud ui-preview's shots draw: two devices, a few games, one in conflict. */
         fun preview(): FakeCloud = FakeCloud().apply {
             val thor = device("AYN Thor", "thor")
             val phone = device("Pixel 8", "phone")
@@ -177,8 +150,6 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
             save(phone, "1".repeat(40), "FireRed", 1335, 6, 2)
             save(thor, "2".repeat(40), "Emerald", 600, 3, 3)
             save(thor, "3".repeat(40), "Crystal", 210, 2, 4)
-            roms[0] = CloudRom(0, "4".repeat(40), 16_777_216, 9_100_000, "gba", "FireRed", "AYN Thor", now)
-            roms[1] = CloudRom(1, "5".repeat(40), 2_097_152, 1_200_000, "gbc", "Crystal", "Pixel 8", now)
             leases["2".repeat(40)] = CloudLease("phone", "Pixel 8", now)
         }
     }

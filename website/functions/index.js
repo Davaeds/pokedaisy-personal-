@@ -16,7 +16,7 @@ import { initializeApp } from 'firebase-admin/app';
 import { FieldValue } from 'firebase-admin/firestore';
 import { clean, validate, linkCount, toPost } from './feedback-form.js';
 
-// CLOUD SYNC: invite-only saves and ROMs (cloud.js; its limits in cloud-limits.js, link codes in link.js).
+// CLOUD SYNC: invite-only saves (cloud.js; its limits in cloud-limits.js, link codes in link.js).
 export * from './cloud.js';
 
 initializeApp();

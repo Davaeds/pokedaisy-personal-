@@ -20,6 +20,9 @@ this package, same signer, newer version (`AppUpdateFlow.isOurUpdate`); the webs
 escaped (`website/src/lib/releases.js`, `website/test/releases.test.js`); workflow actions are pinned to
 commit SHAs. `CoopLinkActivity` is exported for `pokedaisy://coop/<ticket>` only: it passes a `CoopInvite.parse`d ticket to the unexported Settings, nothing else.
 New bundled code / fonts / data go into NOTICE and the LICENSES page (`licensesAsset`).
+**Legal** (`docs/manual/legal.md`, the site's /docs/legal/, footer LEGAL): not affiliated, no games / BIOS / keys / art bundled
+or linked, the DMCA notice and counter notice at legal@pokedaisy.com (must stay reachable), repeat infringers lose access. Keep
+it true when something hosted changes (2026-11-24, the user's call: cloud saves only, no sprite packs).
 **Blocked games** (`companion/data/BlockedGames.kt`, 2026-11-12; Ghost Grey, at its developer's request): a list by SHA-1 and CRC32,
 each with its reason and an optional link button. In a release a listed game plays as a plain game: the companion shows `BlockedView`
 (no picker, no BEST EFFORT, no ASK FOR SUPPORT), the activity turns off EXPAND, the field reads, the game-option patches, the makeover
@@ -48,8 +51,9 @@ both (every save, also on the team-pick screen) and any other battle ends for bo
 always puts the game back before any resume / suspend state is written (a stop that can't be confirmed writes none). Its manual text is the "Battling together" part of the draft.
 
 **Cloud sync** (`cloud/`, `CloudSettingsPages.kt`; docs/DEVELOPMENT.md's "Cloud sync"; manual draft `docs/manual-drafts/cloud-sync.md`): every game's
-save (+ older versions) and GB / GBC / GBA ROMs in the project's Firebase (a device lacking one gets it on its next library sync, once), by tier (`PLANS` in `functions/cloud-limits.js`: Free and Basic; cloud space, saves stored
-in all, ROM slots, devices and days, Free's running out from the first sign-in: then nothing new goes up, every read stays; per member overrides on the admin page; past the total the oldest older versions go), **behind `FeatureFlags.cloudSync`** (marker
+save (+ older versions) in the project's Firebase, **saves only, never games** (the user's call, 2026-11-24: cloud ROMs were removed to stay far from hosting
+games; `cloudDaily` deletes old uploads, don't bring them back), by tier (`PLANS` in `functions/cloud-limits.js`: Free and Basic; cloud space, saves stored
+in all, devices and days, Free's running out from the first sign-in: then nothing new goes up, every read stays; per member overrides on the admin page; past the total the oldest older versions go), **behind `FeatureFlags.cloudSync`** (marker
 `cloudsync`) and a build with `firebase.apiKey` / `firebase.bucket` / `google.webClientId` (never committed; empty = no cloud). REST only, no Firebase SDK in
 the app. **Invite only, enforced by the server** (the user's rule): `cloudAccess/{email}`, managed only from `pokedaisy.com/admin/cloud/` (the owner: admin
 claim + email + a sign-in with its TOTP from the last 30 days + App Check; a dashboard, `/admin/cloud/`); people on the list are **members** (paying ones
@@ -1206,10 +1210,8 @@ trainer pic) wears the look's `counterpart`, built in the same patch (`build(riv
 needs Emerald's frame routines swapped for `scripts/text_look_dialogue.s` (assembled bytes in `TextLook.DIALOGUE_CODE`).
 FOLLOWER (same group): the party lead walks behind the player as one more hardware sprite put in at line 0 and taken
 out after line 159 (pk_wide.c `followBegin` / `followEnd`: OBJ tiles 1008-1023, a free OAM entry and palette slot).
-SPRITE PACK (library > TOOLS, NEW tag; `SpritePack.kt`, `SpritePackFlow.kt`, docs/DEVELOPMENT.md's "Sprite packs"): those
-looks' graphics loaded from one zip instead of the other games' ROMs, made only by `make sprite-pack` from ROMs the maker has
-(never in the repo, never linked); a file goes in only where its size and CRC32 are a known graphic's (`LookBlob`, `TextBlob`,
-`MonArtSigsGen.kt` from `make sprite-pack-sigs`).
+Those looks' graphics come only from the player's own ROMs scanned on the device: SPRITE PACK (a zip of them) was removed
+on 2026-11-24 (the user's call), so never add a way to load them from a file or a download.
 DAY AND NIGHT (`DayNight.kt`, same group, any GBA game): the renderer's BG palettes 0-12 + OBJ tinted at line 0 through
 `writePalette` (pk_wide.c `tintPalettes`, palette RAM untouched; text windows 13-15 kept), eased by the engine on the field.
 **QoL batch 2**: PC anywhere on every language + FireRed rev 0 + Ruby / Sapphire (`port_field_items.py` maps PcFns, each

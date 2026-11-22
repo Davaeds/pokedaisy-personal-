@@ -198,12 +198,6 @@ class LibraryActivity : ComponentActivity() {
         uri?.let { patcher.start(it) }
     }
 
-    /** TOOLS > SPRITE PACK: the makeover's graphics from a pack file (internal for ui-preview). */
-    internal val spritePack by lazy { SpritePackFlow(this) }
-    private val pickSpritePack = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { spritePack.start(it) }
-    }
-
     /** Picker/read/confirmation ownership is shared; URI reads and the save transaction stay native effects. */
     internal val saveImports = SaveImportFlow<File>(GameSaves.MAX_BYTES)
     private var savePick: SaveImportFlow.Request<File>? = null
@@ -529,9 +523,6 @@ class LibraryActivity : ComponentActivity() {
             com.pokedaisy.app.companion.ui.LibraryTool("COLLECTION", "COLLECTION", "Every Pokémon in all your saves, in one list", nf.badge(nf.SAVE_COLLECTION)) {
                 startActivity(Intent(this, SaveEditorActivity::class.java).putExtra(SaveEditorActivity.EXTRA_COLLECTION, true))
             },
-            com.pokedaisy.app.companion.ui.LibraryTool("SPRITES", "SPRITE PACK", "Load other games' looks for MAKEOVER", nf.badge(nf.SPRITE_PACK)) {
-                pickSpritePack.launch(arrayOf("*/*"))
-            },
         ) + pcGameTools()
     }
 
@@ -753,8 +744,6 @@ class LibraryActivity : ComponentActivity() {
                 onPlay = { play(it.toFile()) },
                 onAskSupport = { rom -> Thread({ val url = RomSupportRequest.url(rom.toFile()); runOnUiThread { openUrl(url) } }, "pokedaisy-support-url").start() },
             )
-
-            SpritePackWindow(spritePack, m, small)
 
             UpdateDialog(updates, m, small)
 
@@ -1101,11 +1090,6 @@ class LibraryActivity : ComponentActivity() {
         add(RomMenuItem(tr("CLOUD SAVE"), LibraryIcons.History, opens = true) {
             startActivity(Intent(this@LibraryActivity, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_CLOUD_GAME, rom.absolutePath))
         })
-        if (rom.extension.lowercase() != "nds" && com.pokedaisy.app.cloud.CloudRoms.refusal(rom, null) == null) {
-            add(RomMenuItem(tr("ADD TO CLOUD ROMS"), LibraryIcons.Save, opens = true) {
-                startActivity(Intent(this@LibraryActivity, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_CLOUD_ROM, rom.absolutePath))
-            })
-        }
         when (tag) {
             com.pokedaisy.app.cloud.Cloud.Tag.OTHER_COPY ->
                 add(RomMenuItem(tr("SYNC THIS COPY"), Icons.Filled.Refresh) { com.pokedaisy.app.cloud.Cloud.useThisCopy(this@LibraryActivity, rom) { syncCloud() } })
@@ -1119,8 +1103,7 @@ class LibraryActivity : ComponentActivity() {
     /** Every game's save brought in step with the cloud (the cloud's own thread); the tags redrawn after. */
     private fun syncCloud() {
         if (com.pokedaisy.app.cloud.Cloud.active(this)) {
-            // Cloud ROMs this device lacks come down first: the library lists them once they're in.
-            com.pokedaisy.app.cloud.Cloud.syncLibrary(this, listRoms(), onNewRoms = { rescanRomsFolder(); bump() }) { bump() }
+            com.pokedaisy.app.cloud.Cloud.syncLibrary(this, listRoms()) { bump() }
         }
     }
 
@@ -1148,7 +1131,7 @@ class LibraryActivity : ComponentActivity() {
                 saveImports.begin(rom)?.let { pick -> savePick = pick; pickSaveFile.launch(arrayOf("*/*")) }
             })
             add(RomMenuItem(tr("RESTORE BACKUP"), LibraryIcons.History, opens = true) { showBackups(rom) })
-            // CLOUD SYNC (hidden): this game's cloud saves, its place in the five CLOUD ROMS, and whether it syncs.
+            // CLOUD SYNC (hidden): this game's cloud saves and whether it syncs.
             if (com.pokedaisy.app.cloud.Cloud.active(this@LibraryActivity)) addAll(cloudMenuItems(rom))
             // The save's party and PC boxes, read (and edited) from the file: Gen 3's, Diamond / Pearl / Platinum / HeartGold /
             // SoulSilver's and Black / White's (with their sequels).
@@ -1673,7 +1656,7 @@ class LibraryActivity : ComponentActivity() {
     /** Every window over the main screen (pass keys to them, not the launcher). */
     private val libraryDialogOpen
         get() = searching || pickingSort || addMenu || renaming != null || deleting != null || gameInfo != null || coverPickerFor != null ||
-            pendingImport != null || patcher.flow.step != null || spritePack.step != null || saveImports.pending != null || saveImports.importing != null || backupPick != null || updates.release != null || crashAsk ||
+            pendingImport != null || patcher.flow.step != null || saveImports.pending != null || saveImports.importing != null || backupPick != null || updates.release != null || crashAsk ||
             (expandIntro && !crashAsk) || appViewIntroShown || battleStyleIntroShown || ssIntroShown || whatsNewShown || supportShown || seasonalShown
 
     /** BACK for the library's windows (OptionOverlay & co.): the newest open one closes. */

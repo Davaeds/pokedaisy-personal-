@@ -102,7 +102,7 @@ const favicon = `data:image/svg+xml,${encodeURIComponent(spriteSvg('logo').svg)}
 
         <section class="panel" data-panel="members">
           <div class="page-head">
-            <div><h1>Members</h1><p class="lead">Everyone on the invite list. Open one for their saves, devices, ROMs, tier and limits.</p></div>
+            <div><h1>Members</h1><p class="lead">Everyone on the invite list. Open one for their saves, devices, tier and limits.</p></div>
             <div class="actions"><button class="btn primary" data-add-open>+ Add member</button></div>
           </div>
           <div class="toolbar">
@@ -120,7 +120,7 @@ const favicon = `data:image/svg+xml,${encodeURIComponent(spriteSvg('logo').svg)}
               <thead><tr data-sort-head>
                 <th class="sort" data-sort="email">Member</th><th class="sort" data-sort="plan">Tier</th><th>Status</th>
                 <th class="sort" data-sort="bytes">Storage</th><th class="sort" data-sort="saves">Saves</th>
-                <th class="sort num" data-sort="games">Games</th><th class="num">ROMs</th><th class="sort num" data-sort="devices">Devices</th>
+                <th class="sort num" data-sort="games">Games</th><th class="sort num" data-sort="devices">Devices</th>
                 <th>App</th><th class="sort" data-sort="lastSync">Last sync</th><th class="sort" data-sort="until">Ends</th>
               </tr></thead>
               <tbody data-members></tbody>
@@ -133,7 +133,7 @@ const favicon = `data:image/svg+xml,${encodeURIComponent(spriteSvg('logo').svg)}
           <div class="page-head"><div><h1>Tiers</h1><p class="lead">What each tier holds. Set in functions/cloud-limits.js; a member can also have limits of their own (open them under Members).</p></div></div>
           <div class="card flush">
             <table class="table">
-              <thead><tr><th>Tier</th><th class="num">Price</th><th class="num">Cloud space</th><th class="num">Saves</th><th class="num">ROM slots</th><th class="num">Devices</th><th class="num">Lasts</th><th class="num">Members</th><th class="num">Space used</th></tr></thead>
+              <thead><tr><th>Tier</th><th class="num">Price</th><th class="num">Cloud space</th><th class="num">Saves</th><th class="num">Devices</th><th class="num">Lasts</th><th class="num">Members</th><th class="num">Space used</th></tr></thead>
               <tbody data-plans></tbody>
             </table>
           </div>
@@ -172,7 +172,6 @@ const favicon = `data:image/svg+xml,${encodeURIComponent(spriteSvg('logo').svg)}
         <button class="tab" data-dtab="usage">Usage &amp; plan</button>
         <button class="tab" data-dtab="saves">Saves</button>
         <button class="tab" data-dtab="devices">Devices</button>
-        <button class="tab" data-dtab="roms">ROMs</button>
       </nav>
       <div class="drawer-body" data-d-body></div>
     </aside>
@@ -480,7 +479,6 @@ const favicon = `data:image/svg+xml,${encodeURIComponent(spriteSvg('logo').svg)}
         el('td', {}, meter(p.bytes ?? 0, l.maxBytes, `${size(p.bytes ?? 0)} / ${size(l.maxBytes)}`)),
         el('td', {}, meter(p.saves ?? 0, l.maxSaves, `${fmt(p.saves ?? 0)} / ${fmt(l.maxSaves)}`)),
         el('td', { className: 'num', textContent: p.uid ? fmt(p.games ?? 0) : '—' }),
-        el('td', { className: 'num', textContent: `${(p.roms ?? []).length} / ${l.maxRoms}` }),
         el('td', { className: 'num', textContent: `${live} / ${l.maxDevices}` }),
         el('td', { className: 'mono', textContent: (p.appVersions ?? []).join(', ') || '—' }),
         el('td', { textContent: p.lastSync ? ago(p.lastSync) : '—' }),
@@ -501,7 +499,6 @@ const favicon = `data:image/svg+xml,${encodeURIComponent(spriteSvg('logo').svg)}
         el('td', { className: 'num', textContent: data.planPrices?.[id] ? `$${data.planPrices[id]} / mo` : 'Free' }),
         el('td', { className: 'num', textContent: size(l.maxBytes) }),
         el('td', { className: 'num', textContent: fmt(l.maxSaves) }),
-        el('td', { className: 'num', textContent: fmt(l.maxRoms) }),
         el('td', { className: 'num', textContent: fmt(l.maxDevices) }),
         el('td', { className: 'num', textContent: l.days ? `${l.days} days` : 'No end' }),
         el('td', { className: 'num', textContent: fmt(on.length) }),
@@ -592,7 +589,6 @@ const favicon = `data:image/svg+xml,${encodeURIComponent(spriteSvg('logo').svg)}
   const LIMITS = [
     ['maxBytes', 'Cloud space', 'MB', MB],
     ['maxSaves', 'Saves stored', '', 1],
-    ['maxRoms', 'ROM slots', '', 1],
     ['maxDevices', 'Devices', '', 1],
     ['days', 'Lasts (days, 0 = no end)', '', 1],
   ];
@@ -601,14 +597,12 @@ const favicon = `data:image/svg+xml,${encodeURIComponent(spriteSvg('logo').svg)}
     const l = p.limits ?? {};
     const u = detail?.usage ?? { usedBytes: p.bytes ?? 0, saveCount: p.saves ?? 0, gameCount: p.games ?? 0 };
     const live = (detail?.devices ?? p.devices ?? []).filter((d) => !d.revoked).length;
-    const roms = (detail?.roms ?? p.roms ?? []).length;
     const tile = (label, used, max, text) => el('div', { className: 'card' }, el('div', { className: 'muted small', textContent: label }), meter(used, max, text));
     return el('div', { className: 'section' },
       el('h3', { textContent: 'Usage' }),
       el('div', { className: 'usage' },
         tile('Saves stored', u.saveCount, l.maxSaves, `${fmt(u.saveCount)} of ${fmt(l.maxSaves)} · ${fmt(u.gameCount)} games`),
         tile('Cloud space', u.usedBytes, l.maxBytes, `${size(u.usedBytes)} of ${size(l.maxBytes)}`),
-        tile('ROM slots', roms, l.maxRoms, `${roms} of ${l.maxRoms}`),
         tile('Devices', live, l.maxDevices, `${live} of ${l.maxDevices}`)),
       isFree(p) ? el('p', { className: `small ${p.until && p.until < Date.now() ? 'error-text' : 'muted'}`, textContent: p.until ? `${planName(p.plan)} ends ${endText(p)} (${date(p.until)}). Past it nothing new goes up; what's stored stays.` : `${planName(p.plan)} runs ${l.days} days from their first sign-in.` }) : null);
   }
@@ -714,23 +708,12 @@ const favicon = `data:image/svg+xml,${encodeURIComponent(spriteSvg('logo').svg)}
     }));
   }
 
-  function romsSection(p) {
-    const roms = [...(detail?.roms ?? p.roms ?? [])];
-    if (!roms.length) return el('p', { className: 'muted', textContent: 'No cloud ROMs.' });
-    return el('div', { className: 'list' }, ...roms.sort((a, b) => Number(a.slot) - Number(b.slot)).map((r) => el('div', { className: 'item' },
-      badge(`Slot ${Number(r.slot) + 1}`, 'plain'),
-      el('div', { className: 'grow' },
-        el('div', { className: 'title', textContent: r.title || '?' }),
-        el('div', { className: 'meta', textContent: [r.platform?.toUpperCase(), r.size ? size(r.size) : null, r.gzSize ? `${size(r.gzSize)} stored` : null, r.deviceName ? `from ${r.deviceName}` : null].filter(Boolean).join(' · ') })))));
-  }
-
   function drawBody(p) {
     if (!p) return;
     const body = $('[data-d-body]');
     if (drawerTab === 'usage') body.replaceChildren(usageSection(p), ...(p.status === 'active' ? [planSection(p)] : []), actionsSection(p));
     else if (drawerTab === 'saves') body.replaceChildren(savesSection(p));
-    else if (drawerTab === 'devices') body.replaceChildren(devicesSection(p));
-    else body.replaceChildren(romsSection(p));
+    else body.replaceChildren(devicesSection(p));
   }
 
   if (import.meta.env.DEV) {
