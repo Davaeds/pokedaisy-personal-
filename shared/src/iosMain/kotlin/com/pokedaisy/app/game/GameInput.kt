@@ -28,6 +28,15 @@ class GameInput internal constructor(
     var touchTurbo = 0
     /** On-screen X/Y are canonical controller keys, so the existing bindings and hotkeys decide their meaning. */
     var touchButtonKeys: Set<Int> = emptySet()
+    /** A DS game runs: hardware keys follow GAME BUTTONS' DS map (X/Y -> CoreKey.X / CoreKey.Y). */
+    var ds: Boolean
+        get() = buttons.input.ds
+        set(value) {
+            if (buttons.input.ds == value) return
+            buttons.quarantine(hardware().keys + touchButtonKeys)
+            buttons.input.ds = value
+            publishSnapshot()
+        }
     private val frame = atomic(0L)
     private val pressBits = atomic(0)
     private val published = atomic(Snapshot())

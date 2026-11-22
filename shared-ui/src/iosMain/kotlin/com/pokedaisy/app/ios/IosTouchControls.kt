@@ -65,7 +65,7 @@ internal class IosTouchControls(
     }
 
     @Composable
-    fun Controls(gameBoy: Boolean, portrait: Boolean) {
+    fun Controls(gameBoy: Boolean, portrait: Boolean, ds: Boolean = false, passMisses: Boolean = false) {
         val input = remember {
             TouchInput(
                 onKeys = { keys, turbo ->
@@ -75,17 +75,33 @@ internal class IosTouchControls(
                 onPress = { IosTouchPreferences.feel(IosTouchPreferences.style.vibration) })
         }
         DisposableEffect(Unit) { onDispose { placed = null; releaseKeys() } }
+        val unavailable = buildSet {
+            if (game()?.expanded != true) add(TouchButton.ZOOM)
+            if (ds) add(TouchButton.REWIND)
+        }
         // Changing ownership cancels existing fingers; only a new DOWN may play after a modal closes.
         key(inputEpoch) {
-            TouchControls(IosTouchPreferences.drawingStyle.forButtons(IosTouchPreferences.buttons - (if (game()?.expanded == true) emptySet() else setOf(TouchButton.ZOOM))), portrait, input, Modifier.fillMaxSize(),
-                gameAspect = if (gameBoy) 160f / 144 else 1.5f, gameBoy = gameBoy, skin = IosTouchSkins.selected(gameBoy), ffOn = settings()?.ffActive == true, onPlaced = { placed = it })
+            TouchControls(
+                IosTouchPreferences.drawingStyle.forButtons(IosTouchPreferences.buttons - unavailable),
+                portrait,
+                input,
+                Modifier.fillMaxSize(),
+                gameAspect = if (ds) com.pokedaisy.app.companion.DsLayouts.ASPECT else if (gameBoy) 160f / 144 else 1.5f,
+                gameBoy = gameBoy,
+                ffOn = settings()?.ffActive == true,
+                ds = ds,
+                skin = IosTouchSkins.selected(gameBoy, ds = ds),
+                onPlaced = { placed = it },
+                unavailable = unavailable,
+                passMisses = passMisses,
+            )
         }
     }
 
     /** A hidden pad still has an editable stand-in, using the same layout with controls enabled. */
     fun readStage(): TouchStage? = stage?.let {
         previewStage?.invoke(false) ?: if (IosTouchPreferences.visible) it else
-            gamePanelLayout(it.w, it.h, it.dp, gameBoy = it.gameBoy, underGame = IosTouchPreferences.underGame, style = IosTouchPreferences.style)
+            gamePanelLayout(it.w, it.h, it.dp, gameBoy = it.gameBoy, underGame = IosTouchPreferences.underGame, style = IosTouchPreferences.style, ds = it.ds)
     }
 
     fun edit() {

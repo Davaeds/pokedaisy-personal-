@@ -41,6 +41,37 @@ targets:
         # The app's Documents (roms/, saves/) show in Files, so saves can be copied out and in.
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Game Boy Advance ROM
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.pokedaisy.rom.gba]
+          - CFBundleTypeName: Game Boy ROM
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.pokedaisy.rom.gb, com.pokedaisy.rom.gbc]
+          - CFBundleTypeName: Nintendo DS ROM
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.pokedaisy.rom.nds]
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: com.pokedaisy.rom.gba
+            UTTypeDescription: Game Boy Advance ROM
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [gba]
+          - UTTypeIdentifier: com.pokedaisy.rom.gb
+            UTTypeDescription: Game Boy ROM
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [gb]
+          - UTTypeIdentifier: com.pokedaisy.rom.gbc
+            UTTypeDescription: Game Boy Color ROM
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [gbc]
+          - UTTypeIdentifier: com.pokedaisy.rom.nds
+            UTTypeDescription: Nintendo DS ROM
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [nds]
         UILaunchScreen: {}
         UIRequiresFullScreen: false
         UISupportedInterfaceOrientations~ipad:

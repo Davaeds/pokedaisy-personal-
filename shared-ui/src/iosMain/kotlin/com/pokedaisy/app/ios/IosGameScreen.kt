@@ -17,9 +17,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import com.pokedaisy.app.CompanionShaders
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import com.pokedaisy.app.DsTouchPane
+import com.pokedaisy.app.companion.DsLayout
+import com.pokedaisy.app.companion.DsLayouts
 import com.pokedaisy.app.companion.TouchStage
 import com.pokedaisy.app.companion.i18n.tr
 import com.pokedaisy.app.companion.ui.*
@@ -34,6 +39,7 @@ internal class IosGameScreen(
     private val game: GameViewController?,
     private val touch: IosTouchControls,
     private val gameBoy: Boolean,
+    private val nds: Boolean = false,
 ) {
     private val prefs = iosPreferences
     private val repeatClock = TimeSource.Monotonic.markNow()
@@ -99,8 +105,9 @@ internal class IosGameScreen(
             .copy(smoothing = IosSmoothing.program(prefs.smoothing))
         game?.camera?.let { it.lookAround = prefs.lookAround; it.zoomOnText = prefs.expandZoomOnText }
     }
-    private val aspect = if (gameBoy) 160f / 144 else 1.5f
+    private val aspect = if (nds) DsLayouts.ASPECT else if (gameBoy) 160f / 144 else 1.5f
     private var frames by mutableStateOf<GameScreenFrames?>(null)
+    private var modalInputCaptured by mutableStateOf(false)
     private var rewindUnavailable by mutableStateOf(false)
     private var itemNotice by mutableStateOf<ItemNotice?>(null)
     private var itemNoticeMillis = ITEM_NOTICE_MILLIS
@@ -122,9 +129,12 @@ internal class IosGameScreen(
         nextRepeat = menuTime() + .35
     }
     private fun syncInputCapture() {
+        val captured = !closed && (quickMenu.open || state.side.windowOpen || overlayCaptured || rewindUnavailable || quickNotice != null)
+        modalInputCaptured = captured
         game?.overlayMenuInputCaptured = !closed && overlayCaptured
         game?.quickMenuInputCaptured = !closed && quickMenu.open
-        game?.companionInputCaptured = !closed && (quickMenu.open || state.side.windowOpen || overlayCaptured || rewindUnavailable || quickNotice != null)
+        game?.companionInputCaptured = captured
+        if (nds && captured) PkApiCore.ndsTouch(false, 0, 0)
         touch.releaseKeys()
     }
     fun triggerQuickMenu(pressed: Boolean) {
@@ -161,6 +171,9 @@ internal class IosGameScreen(
         set(on) { prefs.companionWindow = on; state.setSide(state.side.copy(window = on)) }
 
     init {
+        if (nds) {
+            state.setPortrait(state.portrait.copy(ratio = prefs.portraitDsRatio, canHide = false))
+        }
         game?.onPictureChanged = ::refreshPicture
         game?.onGamePixel = { companionCell = CompanionShaders.cellSize(it, density) }
         refreshPicture()
@@ -197,25 +210,42 @@ internal class IosGameScreen(
                 TouchGeometry.naturalHeight(IosTouchPreferences.style, constraints.maxWidth.toFloat(), density, gameBoy) else 0
             SideEffect {
                 gameStatusBarHeight = barHeight
-                game?.stretch = stretched || skinViewport(constraints.maxWidth, constraints.maxHeight, upright) != null ||
+                game?.stretch = if (nds) false else stretched || skinViewport(constraints.maxWidth, constraints.maxHeight, upright) != null ||
                     (!upright && !expanded && gameOverlays.key.isNotEmpty())
                 state.setSide(state.side.withEnabled(!upright))
-                state.setPortrait(state.portrait.copy(enabled = upright, underGame = IosTouchPreferences.underGame, padStrip = strip, expand = expanded))
+                state.setPortrait(state.portrait.copy(enabled = upright, underGame = IosTouchPreferences.underGame, padStrip = strip, expand = expanded, canHide = !nds))
             }
+            val stylusEnabled = !modalInputCaptured && game?.uiPaused != true
             GameScreen(state, gameHeight = { (it / aspect).roundToInt() + barHeight },
                 game = {
-                    BoxWithConstraints(Modifier.fillMaxSize()) {
-                        val w = constraints.maxWidth; val h = constraints.maxHeight
-                        gameOverlays.Prepare(w, h, IosOverlays.revision)
-                        val border = if (!upright && !expanded && skinViewport(w, h, upright) == null)
-                            gameOverlays.placement(w, h, gameBoy, stretched) else null
-                        GamePicture(aspect, upright, Modifier.fillMaxSize(), fill = expanded || stretched,
-                            viewport = { pw, ph -> pictureViewport(pw, ph, upright) }, topStripHeight = barHeight,
-                            topStrip = statusBar?.let { bar -> { Box(chrome) { bar() } } }, content = gameContent)
-                        if (border != null) gameOverlays.Artwork(w, h, gameBoy, stretched, Modifier.fillMaxSize())
+                    if (nds && !upright && game != null) {
+                        DsSideBySideStage(
+                            topStripHeight = barHeight,
+                            topStrip = statusBar?.let { bar -> { Box(chrome) { bar() } } },
+                            topScreen = gameContent,
+                            bottomScreen = {
+                                NdsBottomScreen(
+                                    buffer = game.ndsBottomBuffer,
+                                    modifier = Modifier.fillMaxSize(),
+                                    centerVertically = true,
+                                    inputEnabled = stylusEnabled,
+                                )
+                            },
+                        )
+                    } else {
+                        BoxWithConstraints(Modifier.fillMaxSize()) {
+                            val w = constraints.maxWidth; val h = constraints.maxHeight
+                            if (!nds) gameOverlays.Prepare(w, h, IosOverlays.revision)
+                            val border = if (!nds && !upright && !expanded && skinViewport(w, h, upright) == null)
+                                gameOverlays.placement(w, h, gameBoy, stretched) else null
+                            GamePicture(aspect, upright, Modifier.fillMaxSize(), fill = !nds && (expanded || stretched),
+                                viewport = { pw, ph -> pictureViewport(pw, ph, upright) }, topStripHeight = barHeight,
+                                topStrip = statusBar?.let { bar -> { Box(chrome) { bar() } } }, content = gameContent)
+                            if (border != null) gameOverlays.Artwork(w, h, gameBoy, stretched, Modifier.fillMaxSize())
+                        }
                     }
                 },
-                controls = { if (visible) touch.Controls(gameBoy, upright) },
+                controls = { if (visible) touch.Controls(gameBoy, upright, ds = nds, passMisses = nds) },
                 gameOverlay = { CompositionLocalProvider(LocalCompanionBack provides overlayBack, LocalCompanionKeys provides overlayKeys,
                     LocalTextInputFocus provides textInputFocus) {
                         Box(chrome, propagateMinConstraints = true) { gameOverlay() }
@@ -224,9 +254,29 @@ internal class IosGameScreen(
                     CompositionLocalProvider(LocalCompanionTopInset provides (frames?.portrait?.topInset(state.gripHeight) ?: 0),
                         LocalCompanionBack provides back, LocalCompanionKeys provides keys, LocalTextInputFocus provides textInputFocus) {
                         // The same host/call site in either orientation keeps tab, scroll and navigation state.
-                        Box(chrome, propagateMinConstraints = true) {
-                            SidePanelHost(window = !upright && state.side.isWindow, onClose = state::hide, keys = keys,
-                                compactText = compactText, content = companion)
+                        val panelContent: @Composable () -> Unit = {
+                            Box(chrome, propagateMinConstraints = true) {
+                                SidePanelHost(window = !upright && state.side.isWindow, onClose = state::hide, keys = keys,
+                                    compactText = compactText, content = companion)
+                            }
+                        }
+                        if (nds && upright && game != null) {
+                            DsTouchPane(
+                                showCompanion = prefs.dsBottomCompanion,
+                                onSwitch = { prefs.dsBottomCompanion = it },
+                                companion = panelContent,
+                                screen = { mod ->
+                                    NdsBottomScreen(
+                                        buffer = game.ndsBottomBuffer,
+                                        modifier = mod,
+                                        inputEnabled = stylusEnabled,
+                                    )
+                                },
+                                sideways = false,
+                                onReleaseTouch = { PkApiCore.ndsTouch(false, 0, 0) },
+                            )
+                        } else {
+                            panelContent()
                         }
                     }
                 },
@@ -274,7 +324,7 @@ internal class IosGameScreen(
         val picture = pictureFrame(f, upright).translate(f.game.left, f.game.top)
         val area = if (visible) f.controls else Rect(0f, h.toFloat(), w.toFloat(), h.toFloat())
         val companion = f.companion.takeIf { f.companionShown && (upright || !state.side.isWindow) }
-        return TouchStage(w.toFloat(), h.toFloat(), density, upright, picture, area, companion, aspect, gameBoy)
+        return TouchStage(w.toFloat(), h.toFloat(), density, upright, picture, area, companion, aspect, gameBoy, nds)
     }
 
     fun hudFrame(): Rect? = frames?.let { f ->
@@ -282,8 +332,8 @@ internal class IosGameScreen(
     }
 
     private fun skinViewport(w: Int, h: Int, upright: Boolean, controlsWidth: Float? = null): Rect? {
-        if (upright || !IosTouchPreferences.visible) return null
-        val skin = IosTouchSkins.selected(gameBoy) ?: return null
+        if (nds || upright || !IosTouchPreferences.visible) return null
+        val skin = IosTouchSkins.selected(gameBoy, ds = nds) ?: return null
         val side = state.side.arrange(state.width)
         val controlsW = controlsWidth ?: (w + side.gameRightMargin - side.controlsRightMargin).toFloat()
         return skinFit(skin, controlsW, h.toFloat(), portrait = false)?.game
@@ -291,7 +341,7 @@ internal class IosGameScreen(
 
     private fun pictureViewport(w: Int, h: Int, upright: Boolean, controlsWidth: Float? = null): Rect? {
         skinViewport(w, h, upright, controlsWidth)?.let { return it }
-        if (upright || expanded) return null
+        if (nds || upright || expanded) return null
         return gameOverlays.picture(w, h, gameBoy, stretched)
     }
 
@@ -369,6 +419,7 @@ internal class IosGameScreen(
 
     fun close() {
         closed = true
+        if (nds) PkApiCore.ndsTouch(false, 0, 0)
         capturedOverlays.clear()
         canOpenQuickMenu = { false }
         quickMenu.close()
@@ -393,5 +444,38 @@ internal class IosGameScreen(
             PkApiCore.KEY_L to MenuKey.L, PkApiCore.KEY_R to MenuKey.R, PkApiCore.KEY_UP to MenuKey.UP,
             PkApiCore.KEY_DOWN to MenuKey.DOWN, PkApiCore.KEY_LEFT to MenuKey.LEFT, PkApiCore.KEY_RIGHT to MenuKey.RIGHT,
             PkApiCore.KEY_A to MenuKey.A, PkApiCore.KEY_SELECT to MenuKey.SELECT)
+    }
+}
+
+/** Basic landscape side-by-side DS layout (PR 4 adds all 5 DsLayout modes and floating DsTouchWindow). */
+@Composable
+private fun DsSideBySideStage(
+    topStripHeight: Int,
+    topStrip: (@Composable () -> Unit)?,
+    topScreen: @Composable () -> Unit,
+    bottomScreen: @Composable () -> Unit,
+) {
+    Layout(
+        content = {
+            Box(propagateMinConstraints = true) { topScreen() }
+            Box(propagateMinConstraints = true) { bottomScreen() }
+            if (topStrip != null) Box(propagateMinConstraints = true) { topStrip() }
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) { items, constraints ->
+        val w = constraints.maxWidth.coerceAtLeast(0)
+        val h = constraints.maxHeight.coerceAtLeast(0)
+        val strip = if (topStrip != null) topStripHeight.coerceIn(0, h) else 0
+        val arr = DsLayouts.arrange(DsLayout.SIDE_BY_SIDE, w, (h - strip).coerceAtLeast(0), fill = false)
+        val topBox = arr.top
+        val touchBox = arr.touch ?: topBox
+        val topPlaceable = items[0].measure(Constraints.fixed(topBox.width.coerceAtLeast(0), topBox.height.coerceAtLeast(0)))
+        val bottomPlaceable = items[1].measure(Constraints.fixed(touchBox.width.coerceAtLeast(0), touchBox.height.coerceAtLeast(0)))
+        val stripPlaceable = items.getOrNull(2)?.measure(Constraints.fixed(w, strip))
+        layout(w, h) {
+            stripPlaceable?.place(0, 0)
+            topPlaceable.place(topBox.left, topBox.top + strip)
+            bottomPlaceable.place(touchBox.left, touchBox.top + strip)
+        }
     }
 }

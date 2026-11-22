@@ -30,6 +30,11 @@ class RomIdentityReader(
     fun headerTitle(): String? = readAt(0xA0, 12)?.takeIf { it.size == 12 }?.let {
         asciiString(it).trimEnd('\u0000', ' ').takeIf { title -> title.all { c -> c in ' '..'~' } }
     }
+    fun ndsHeaderTitle(): String? = readAt(0x00, 12)?.takeIf { it.size == 12 }?.let {
+        asciiString(it).substringBefore('\u0000').trimEnd().takeIf { title ->
+            title.isNotEmpty() && title.all { c -> c in ' '..'~' }
+        }
+    }
     fun gameBoyRevision(): Int? = readAt(0x14C, 1)?.firstOrNull()?.toInt()?.and(0xFF)
     fun gameBoyTitle(): String? = readAt(0x134, 16)?.let { bytes ->
         // In a Color header the last byte is the mode flag rather than part of the title.

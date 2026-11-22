@@ -24,6 +24,7 @@ import com.pokedaisy.app.gameAudioGain
 import com.pokedaisy.app.game.GameViewController
 
 private val IOS_FF_MUSIC_MODES = FfMusicMode.entries
+private val IOS_DS_FF_MUSIC_MODES = listOf(FfMusicMode.SPED_UP, FfMusicMode.OFF)
 
 /**
  * The companion's SETTINGS on the iPad: shared battle and appearance options, playback and sound, kept in the
@@ -31,7 +32,7 @@ private val IOS_FF_MUSIC_MODES = FfMusicMode.entries
  */
 internal class IosCompanionSettings(
     private val romPath: String?,
-    /** The ROM header's game code (BPEE...), for LANGUAGE's AUTO; null for a Game Boy cart. */
+    /** The ROM header's game code (BPEE / CPUE...), for LANGUAGE's AUTO; null for a Game Boy cart. */
     private val romCode: String?,
     private val game: GameViewController?,
     private val onClose: () -> Unit,
@@ -45,6 +46,7 @@ internal class IosCompanionSettings(
     private val looks: PlayerLookSession? = null,
     private val tradeSupported: () -> Boolean = { false },
     private val coop: IosCoopGame? = null,
+    private val nds: Boolean = false,
     private val stored: com.pokedaisy.app.companion.PrefsCompanionSettings =
         com.pokedaisy.app.companion.PrefsCompanionSettings(iosPreferences,
             languageRomCode = { romCode }, allowDisableResume = onDisableResume),
@@ -143,7 +145,7 @@ internal class IosCompanionSettings(
     override val dayNightBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_DAY_NIGHT)
     override val gamePickBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_GAME_PICKER)
     override val shownRows get() = SharedSetting.available(
-        running = game != null, cheats = cheatHost()?.supported == true, gba = romCode != null,
+        running = game != null, cheats = cheatHost()?.supported == true, gba = romCode != null && !nds,
     )
 
     override val cheats get() = cheatHost()?.list.orEmpty()
@@ -172,11 +174,12 @@ internal class IosCompanionSettings(
     }
 
     var optionsChanged: () -> Unit = {}
+    override val rewindSupported get() = !nds
     override val rewindBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_REWIND)
     override fun setRewind(on: Boolean) {
         stored.setRewind(on)
         releaseRewind()
-        game?.rewindEnabled = rewind
+        game?.rewindEnabled = !nds && rewind
     }
     var actions: com.pokedaisy.app.companion.GameActions? = null
     var rewindUnavailable: () -> Unit = {}
@@ -242,7 +245,7 @@ internal class IosCompanionSettings(
     override val touchStage get() = readTouchStage()
     override val touchStageInOtherOrientation get() = touchStage?.let {
         gameScreen()?.previewStage(otherOrientation = true) ?:
-            com.pokedaisy.app.companion.ui.gamePanelLayout(it.h, it.w, it.dp, gameBoy = it.gameBoy, underGame = IosTouchPreferences.underGame, style = IosTouchPreferences.style)
+            com.pokedaisy.app.companion.ui.gamePanelLayout(it.h, it.w, it.dp, gameBoy = it.gameBoy, underGame = IosTouchPreferences.underGame, style = IosTouchPreferences.style, ds = it.ds)
     }
     override val touchControlsShown get() = IosTouchPreferences.visible
     override fun setPortraitUnderGame(on: Boolean) = IosTouchPreferences.setUnderGame(on)
@@ -335,7 +338,7 @@ internal class IosCompanionSettings(
         d.setFloat(v, "game_speed:$romPath"); applyPlayback()
     }
 
-    override val ffMusicModes get() = IOS_FF_MUSIC_MODES
+    override val ffMusicModes get() = if (nds) IOS_DS_FF_MUSIC_MODES else IOS_FF_MUSIC_MODES
     override val ffMusicMode get() = stored.ffMusicMode.takeIf { it in ffMusicModes } ?: FfMusicMode.SPED_UP
     override fun setFfMusicMode(mode: FfMusicMode) { if (mode in ffMusicModes) stored.setFfMusicMode(mode) }
     override val ffMusicBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_STEADY_MUSIC)
@@ -344,7 +347,11 @@ internal class IosCompanionSettings(
     override val fieldReadable get() = playback()?.fieldReadable == true
     override val fieldMovesReadable get() = playback()?.fieldMovesReadable == true
     override val gameButtonsBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_GAME_BINDINGS)
-    override val buttonGroup = GbaControls.Group.GBA
+    override val buttonGroup: GbaControls.Group? get() = when {
+        game == null -> null
+        nds -> GbaControls.Group.DS
+        else -> GbaControls.Group.GBA
+    }
     override fun gbaControlBindings() = bindings.gameButtons()
     override fun setGbaControlBinding(btn: GbaControls.Btn, keyName: String) {
         bindings.setGameButton(btn, keyName)

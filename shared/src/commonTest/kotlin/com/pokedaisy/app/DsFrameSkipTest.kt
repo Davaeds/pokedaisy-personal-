@@ -1,8 +1,8 @@
 package com.pokedaisy.app
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class DsFrameSkipTest {
     private val budget = 14_000_000L
@@ -18,7 +18,7 @@ class DsFrameSkipTest {
         var promised: Boolean? = null
         repeat(frames) {
             val (draw, next) = plan()
-            promised?.let { assertEquals("a frame is drawn as the one before promised", it, draw) }
+            promised?.let { assertEquals(it, draw, "a frame is drawn as the one before promised") }
             promised = next
             seen += draw
             val core = if (draw) drawn else skipped
@@ -121,5 +121,14 @@ class DsFrameSkipTest {
         s.reset()
         assertEquals(0, s.skip)
         assertTrue(s.plan().first)
+    }
+
+    @Test fun describeFormatsMeasuredAndUnmeasuredState() {
+        val s = DsFrameSkip(budget)
+        s.frameDone(10_000_000L, drawn = true)
+        assertTrue(s.describe().contains("10.0 ms"))
+        assertTrue(s.describe().contains("not measured yet"))
+        s.frameDone(5_000_000L, drawn = false)
+        assertTrue(s.describe().contains("50% of that"))
     }
 }

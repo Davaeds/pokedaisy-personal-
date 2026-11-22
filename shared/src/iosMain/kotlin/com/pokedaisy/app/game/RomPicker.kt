@@ -17,13 +17,13 @@ import platform.darwin.NSObject
 
 /**
  * Adds games from Files (the iPad's own storage, iCloud Drive, a USB drive...): the system's document picker for
- * .gba, .gb and .gbc files, each picked file copied into the app's `Documents/roms/` (in Files too, once the app's
+ * .gba, .gb, .gbc and .nds files, each picked file copied into the app's `Documents/roms/` (in Files too, once the app's
  * Info.plist shares its documents), where a game plays from and keeps its save beside it in `Documents/saves/` ([savePathFor]). A file of the
  * same name is replaced. [pick] presents it over [from] and hands back the copies' paths (none if cancelled).
  */
 object RomPicker {
     /** The ROM files the picker offers. */
-    val EXTENSIONS = listOf("gba", "gb", "gbc")
+    val EXTENSIONS = listOf("gba", "gb", "gbc", "nds")
 
     private var delegate: NSObject? = null
 

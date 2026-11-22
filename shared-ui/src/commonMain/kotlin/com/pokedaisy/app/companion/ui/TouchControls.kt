@@ -47,8 +47,14 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.PointerInputModifierNode
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -325,6 +331,8 @@ fun TouchControls(
     /** Something of the game's to tap under the controls (a DS battle's menu, in this view's px): the buttons over it
      * are neither drawn nor pressed while it's there, and the rest stay where they are. Not with a skin (one picture). */
     covered: androidx.compose.ui.geometry.Rect? = null,
+    /** When laid over a DS touch screen in Compose, touches starting outside any button pass through unconsumed to siblings underneath. */
+    passMisses: Boolean = false,
 ) {
     val density = LocalDensity.current
     var measured by remember { mutableStateOf(IntSize.Zero) }
@@ -350,6 +358,7 @@ fun TouchControls(
     val currentFit by rememberUpdatedState(fit)
     val currentPlaced by rememberUpdatedState(active)
     val currentStyle by rememberUpdatedState(style)
+    val currentPassMisses by rememberUpdatedState(passMisses)
     // FADE WHEN IDLE: counts touches down; a few seconds after the last let-go, faint.
     var touches by remember { mutableIntStateOf(0) }
     var idle by remember { mutableStateOf(false) }
@@ -363,6 +372,7 @@ fun TouchControls(
     val fade by animateFloatAsState(if (idle) IDLE_ALPHA else 1f, tween(if (idle) 600 else 120), label = "touchFade")
     val measurer = rememberTextMeasurer(24)
     val font = pixelFontFamily()
+    val pointerState = remember { TouchControlsPointerState() }
     Canvas(
         modifier
             .onSizeChanged { measured = it }
@@ -373,23 +383,61 @@ fun TouchControls(
                 alpha = (if (fit != null && !fit.rep.translucent) 1f else style.opacity / 100f) * fade
                 compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
             }
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    val xs = FloatArray(16)
-                    val ys = FloatArray(16)
-                    while (true) {
-                        val event = awaitPointerEvent()
+            .then(
+                TouchControlsPointerElement(
+                    passMisses = passMisses,
+                    onPointerEvent = { event, pass ->
+                        if (pass != PointerEventPass.Main) return@TouchControlsPointerElement
+                        val model = TouchHitModel(currentPlaced, currentFit, currentStyle.eightWay)
+                        val passThrough = currentPassMisses
+                        val activeIds = pointerState.capturedIds
+                        val xs = pointerState.xs
+                        val ys = pointerState.ys
+                        val singleX = pointerState.singleX
+                        val singleY = pointerState.singleY
                         var n = 0
-                        for (c in event.changes) if (c.pressed && n < xs.size) { xs[n] = c.position.x; ys[n] = c.position.y; n++ }
-                        if (event.changes.any { it.pressed && !it.previousPressed }) touches++
-                        event.changes.forEach { it.consume() }
+                        var newTouch = false
+                        if (passThrough) {
+                            for (c in event.changes) {
+                                if (c.pressed && !c.previousPressed) {
+                                    singleX[0] = c.position.x
+                                    singleY[0] = c.position.y
+                                    val hit = touchHits(model, singleX, singleY, 1)
+                                    if (hit.held != 0 || hit.dpad != 0 || hit.skin != 0L) {
+                                        activeIds.add(c.id)
+                                        c.consume()
+                                        newTouch = true
+                                        if (n < xs.size) { xs[n] = c.position.x; ys[n] = c.position.y; n++ }
+                                    }
+                                } else if (c.id in activeIds) {
+                                    c.consume()
+                                    if (c.pressed) {
+                                        if (n < xs.size) { xs[n] = c.position.x; ys[n] = c.position.y; n++ }
+                                    } else {
+                                        activeIds.remove(c.id)
+                                    }
+                                }
+                            }
+                        } else {
+                            activeIds.clear()
+                            for (c in event.changes) {
+                                if (c.pressed && !c.previousPressed) newTouch = true
+                                if (c.pressed && n < xs.size) { xs[n] = c.position.x; ys[n] = c.position.y; n++ }
+                                c.consume()
+                            }
+                        }
+                        if (newTouch) touches++
                         presses.update(
                             TouchPressTracker.SOURCE_DRAWN,
-                            touchHits(TouchHitModel(currentPlaced, currentFit, currentStyle.eightWay), xs, ys, n),
+                            if (n == 0) TouchHits.NONE else touchHits(model, xs, ys, n),
                         )
-                    }
-                }
-            },
+                    },
+                    onCancel = {
+                        pointerState.capturedIds.clear()
+                        presses.update(TouchPressTracker.SOURCE_DRAWN, TouchHits.NONE)
+                    },
+                ),
+            ),
     ) {
         if (fit != null) {
             // The first frame draws before onSizeChanged's size has come round: nothing until it has.
@@ -401,6 +449,62 @@ fun TouchControls(
         val p = if (placed.w == size.width && placed.h == size.height) active
         else TouchGeometry.place(style, size.width, size.height, density.density, portrait, gameAspect, gameBoy, ds = ds, unavailable = unavailable)
         drawTouchControls(p, PadPaint(style), pressed, ffOn, measurer, font)
+    }
+}
+
+private class TouchControlsPointerState {
+    val capturedIds = HashSet<PointerId>()
+    val xs = FloatArray(16)
+    val ys = FloatArray(16)
+    val singleX = FloatArray(1)
+    val singleY = FloatArray(1)
+}
+
+private class TouchControlsPointerElement(
+    private val passMisses: Boolean,
+    private val onPointerEvent: (PointerEvent, PointerEventPass) -> Unit,
+    private val onCancel: () -> Unit,
+) : ModifierNodeElement<TouchControlsPointerNode>() {
+    override fun create() = TouchControlsPointerNode(passMisses, onPointerEvent, onCancel)
+
+    override fun update(node: TouchControlsPointerNode) {
+        node.passMisses = passMisses
+        node.onPointerEvent = onPointerEvent
+        node.onCancel = onCancel
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "touchControlsPointer"
+        properties["passMisses"] = passMisses
+    }
+
+    override fun equals(other: Any?): Boolean =
+        other is TouchControlsPointerElement &&
+            passMisses == other.passMisses &&
+            onPointerEvent === other.onPointerEvent &&
+            onCancel === other.onCancel
+
+    override fun hashCode(): Int {
+        var result = passMisses.hashCode()
+        result = 31 * result + onPointerEvent.hashCode()
+        result = 31 * result + onCancel.hashCode()
+        return result
+    }
+}
+
+private class TouchControlsPointerNode(
+    var passMisses: Boolean,
+    var onPointerEvent: (PointerEvent, PointerEventPass) -> Unit,
+    var onCancel: () -> Unit,
+) : Modifier.Node(), PointerInputModifierNode {
+    override fun sharePointerInputWithSiblings(): Boolean = passMisses
+
+    override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
+        onPointerEvent.invoke(pointerEvent, pass)
+    }
+
+    override fun onCancelPointerInput() {
+        onCancel.invoke()
     }
 }
 

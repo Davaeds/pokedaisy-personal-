@@ -48,6 +48,13 @@ import platform.UIKit.UIViewController
 
 internal fun iosRomTitle(path: String) = romFileStem(path.substringAfterLast('/'))
 
+internal fun iosRomCategory(path: String): RomCategory = when (path.substringAfterLast('.').lowercase()) {
+    "gb" -> RomCategory.GB
+    "gbc" -> RomCategory.GBC
+    "nds" -> RomCategory.NDS
+    else -> RomCategory.GBA
+}
+
 /** Files, persistence and launching for shared library/setup/settings presenters. There is no second native screen. */
 internal class IosLibraryHost(
     private val touch: IosTouchControls,
@@ -207,9 +214,7 @@ internal class IosLibraryHost(
 
     private fun key(path: String) = path.substringAfterLast('/')
     private fun label(path: String) = prefs.displayName(key(path), iosRomTitle(path))
-    private fun category(path: String): RomCategory = when (path.substringAfterLast('.').lowercase()) {
-        "gb" -> RomCategory.GB; "gbc" -> RomCategory.GBC; else -> RomCategory.GBA
-    }
+    private fun category(path: String): RomCategory = iosRomCategory(path)
     private fun entries(): List<LibraryGame> {
         val games = paths.map { path ->
             val id = key(path)

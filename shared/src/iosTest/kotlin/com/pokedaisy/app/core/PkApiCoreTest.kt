@@ -248,6 +248,32 @@ class PkApiCoreTest {
     }
 
     @Test
+    fun ndsAudioRatesMatchNdsFpsAtNormalAndFastForward() {
+        val romPath = "$dir/diagnostic-audio.nds"
+        writeBytes(romPath, retailCartProbeNds(size = 0x12080))
+        val samples = ShortArray(16384)
+        try {
+            assertTrue(PkApiCore.start(romPath, null))
+            repeat(6) { PkApiCore.runFrame() }
+            for (speed in listOf(0.5, 1.0, 2.0, 4.0)) {
+                PkApiCore.setAudioRate(PkApiCore.SAMPLE_RATE / speed)
+                repeat(4) { PkApiCore.runFrame() }
+                var count = 0
+                repeat(30) {
+                    PkApiCore.runFrame()
+                    count += PkApiCore.audio(samples)
+                }
+                val expected = PkApiCore.SAMPLE_RATE / speed / com.pokedaisy.app.game.FramePacer.NDS_FPS * 2 * 30
+                assertTrue(kotlin.math.abs(count - expected) < expected * 0.03 + 256,
+                    "nds at ${speed}x: $count samples, expected $expected")
+            }
+        } finally {
+            PkApiCore.stop()
+            unlink(romPath)
+        }
+    }
+
+    @Test
     fun extendedStateRestoresGameBoyMemoryThroughCinterop() {
         val state = "$dir/cinterop-state.ss"
         assertTrue(PkApiCore.start("$dir/diagnostic.gb", "$dir/cinterop-state.sav"))

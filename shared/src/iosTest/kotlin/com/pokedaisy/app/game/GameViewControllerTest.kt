@@ -7,7 +7,9 @@ import com.pokedaisy.app.game.GameSession.FrameWork
 import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
+import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.toKString
+import kotlinx.cinterop.usePinned
 import platform.CoreGraphics.CGSizeMake
 import platform.Foundation.NSCondition
 import platform.Foundation.NSDate
@@ -531,6 +533,111 @@ class GameViewControllerTest {
             controller.awaitStopped(2_000L)
             controller.close()
             unlink(save)
+        }
+    }
+
+    private fun writeBytes(path: String, bytes: ByteArray) {
+        val f = assertNotNull(platform.posix.fopen(path, "wb"), "cannot create $path")
+        try {
+            if (bytes.isNotEmpty()) {
+                bytes.usePinned { platform.posix.fwrite(it.addressOf(0), 1u, bytes.size.toULong(), f) }
+            }
+        } finally {
+            platform.posix.fclose(f)
+        }
+    }
+
+    private fun putU32(dst: ByteArray, off: Int, v: Int) {
+        dst[off] = (v and 0xFF).toByte()
+        dst[off + 1] = ((v ushr 8) and 0xFF).toByte()
+        dst[off + 2] = ((v ushr 16) and 0xFF).toByte()
+        dst[off + 3] = ((v ushr 24) and 0xFF).toByte()
+    }
+
+    private fun minimalSyntheticNdsRom(): ByteArray {
+        val rom = ByteArray(0x8000)
+        "POKEMON PL  ".encodeToByteArray().copyInto(rom, 0x00)
+        "CPUE".encodeToByteArray().copyInto(rom, 0x0C)
+        rom[0x1E] = 1
+        putU32(rom, 0x20, 0x4000)
+        putU32(rom, 0x24, 0x02000800)
+        putU32(rom, 0x28, 0x02000000)
+        putU32(rom, 0x2C, 0xC00)
+        putU32(rom, 0x30, 0x4C00)
+        putU32(rom, 0x34, 0x03800000)
+        putU32(rom, 0x38, 0x03800000)
+        putU32(rom, 0x3C, 4)
+        putU32(rom, 0x80, rom.size)
+        putU32(rom, 0x84, 0x200)
+        rom[0x15C] = 0x56.toByte()
+        rom[0x15D] = 0xCF.toByte()
+        putU32(rom, 0x4800, 0xEAFFFFFE.toInt()) // ARM9: b .
+        putU32(rom, 0x4C00, 0xEAFFFFFE.toInt()) // ARM7: b .
+        return rom
+    }
+
+    @Test fun ndsCoreLifecycleDisablesRewindStagesBothScreensAndCapturesTopThumbnail() {
+        val dir = assertNotNull(getenv("PK_DIAGNOSTIC_DIR")?.toKString()).trimEnd('/')
+        val romPath = "$dir/view-controller-nds.nds"
+        val savePath = "$dir/view-controller-nds.sav"
+        val statePath = "$dir/view-controller-nds.ss"
+        unlink(romPath)
+        unlink(savePath)
+        unlink(statePath)
+        writeBytes(romPath, minimalSyntheticNdsRom())
+        val controller = GameViewController(romPath, savePath) { error("Synthetic NDS ROM failed to open") }
+        try {
+            controller.rewindEnabled = true
+            controller.loadViewIfNeeded()
+            assertTrue(controller.awaitStarted(), "NDS emulator thread did not finish startup")
+            assertTrue(controller.ndsActive, "ndsActive must be true for NDS ROM")
+            assertEquals(com.pokedaisy.app.companion.data.EmulatorCore.PLATFORM_NDS, PkApiCore.platform())
+            assertEquals(256, PkApiCore.videoWidth)
+            assertEquals(192, PkApiCore.videoHeight)
+            assertFalse(controller.canRewind, "Rewind must remain disabled for DS games")
+
+            // Pump main queue so async dsInput = true delivery runs.
+            val deadline = CACurrentMediaTime() + 1.0
+            while (!controller.dsInput && CACurrentMediaTime() < deadline) {
+                NSRunLoop.mainRunLoop.runUntilDate(NSDate.dateWithTimeIntervalSinceNow(0.01))
+            }
+            assertTrue(controller.dsInput, "dsInput should activate automatically for DS carts")
+
+            val view = controller.view as MTKView
+            val delegate = assertNotNull(view.delegate)
+            delegate.drawInMTKView(view)
+            assertTrue(controller.awaitVsync(), "Emulator thread did not process DS vsync")
+
+            assertTrue(controller.stagedFrameCount >= 1L, "Top 256x192 frame should be staged")
+            assertTrue(controller.ndsBottomBuffer.publishedFrames >= 1L, "Bottom 256x192 frame should be staged")
+            val bottomCopy = ByteArray(IosNdsBottomBuffer.BYTE_COUNT)
+            assertTrue(controller.ndsBottomBuffer.copyLatestInto(bottomCopy))
+
+            // Thumbnail comes from the 256x192 top screen -> 160x120 opaque PNG.
+            val thumbBytes = assertNotNull(controller.captureThumbnail())
+            val thumb = assertNotNull(com.pokedaisy.app.companion.data.RomArt.Image.decodePng(thumbBytes))
+            assertEquals(160, thumb.width)
+            assertEquals(120, thumb.height)
+            assertTrue(thumb.argb.all { it ushr 24 == 255 })
+
+            // Rewind hold must never enter REWINDING on DS.
+            controller.rewindHold.update(RewindHold.Source.TOUCH, true)
+            controller.applyRewindHold()
+            assertEquals(FrameWork.ADVANCING, controller.completedFrameWork)
+
+            // Save state, stateMatchesSave, and load state work cleanly over withState.
+            assertTrue(controller.withState { PkApiCore.saveState(statePath) })
+            assertEquals(1, controller.runOnEmu { PkApiCore.stateMatchesSave(statePath) })
+            assertTrue(controller.withState { PkApiCore.loadState(statePath) })
+
+            controller.close()
+            assertFalse(controller.ndsActive)
+            assertEquals(0L, controller.ndsBottomBuffer.publishedFrames)
+        } finally {
+            controller.close()
+            unlink(romPath)
+            unlink(savePath)
+            unlink(statePath)
         }
     }
 }

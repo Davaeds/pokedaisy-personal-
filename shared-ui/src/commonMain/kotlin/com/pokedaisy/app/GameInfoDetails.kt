@@ -88,7 +88,26 @@ object GameInfoDetails {
         "BPEJ" -> "ポケットモンスター エメラルド"
         "AXVE" -> "Pokémon Ruby"
         "AXPE" -> "Pokémon Sapphire"
-        else -> code?.let { com.pokedaisy.app.companion.data.RETAIL_PORT_CODE_TITLES[it] }
+        "CPUE" -> "Pokémon Platinum"
+        "CPUF" -> "Pokémon Version Platine"
+        "IPKE" -> "Pokémon HeartGold"
+        "IPKD" -> "Pokémon Goldene Edition HeartGold"
+        "IPKF" -> "Pokémon Version Or HeartGold"
+        "IPGE" -> "Pokémon SoulSilver"
+        "IPGD" -> "Pokémon Silberne Edition SoulSilver"
+        "IPGF" -> "Pokémon Version Argent SoulSilver"
+        "IRBO" -> "Pokémon Black"
+        "IRBF" -> "Pokémon Version Noire"
+        "IRAO" -> "Pokémon White"
+        "IRAF" -> "Pokémon Version Blanche"
+        "IREO" -> "Pokémon Black 2"
+        "IRDO" -> "Pokémon White 2"
+        "ADAE" -> "Pokémon Diamond"
+        "APAE" -> "Pokémon Pearl"
+        else -> code?.let {
+            com.pokedaisy.app.companion.data.RETAIL_PORT_CODE_TITLES[it]
+                ?: com.pokedaisy.app.companion.data.DsPorts.byCode(it)?.title
+        }
     }
 
 }

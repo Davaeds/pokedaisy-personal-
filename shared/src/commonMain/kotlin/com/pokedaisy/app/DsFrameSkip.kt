@@ -1,5 +1,8 @@
 package com.pokedaisy.app
 
+import com.pokedaisy.app.companion.data.fixed
+import com.pokedaisy.app.game.FramePacer
+
 /**
  * A DS game at 1x on a device too slow to finish its frames in time: rather than the whole game slowing down (music,
  * walking and battles at 45 or 50 frames a second), some frames skip their drawing (no 2D lines, no 3D render) and the
@@ -12,11 +15,11 @@ package com.pokedaisy.app
  * [BEHIND]) for [RAISE_FRAMES] in a row. The core's time alone over [budgetNanos] isn't enough: a Thor's battles run at
  * 14-16 ms a frame and still keep the DS's 60 frames a second, and skipping there halved the picture at every attack.
  *
- * Fast-forward has its own pattern (EmulatorEngine's groups); this is for 1x only. Drawing is promised a frame ahead
+ * Fast-forward has its own pattern (EmulatorEngine's groups / iOS FF batches); this is for 1x only. Drawing is promised a frame ahead
  * (the next frame's 3D starts at this one's line 215: MgbaCore.pkNdsSetDraw's drawNext), so [plan] gives both.
  * Measured headless (HeartGold walking, the Mac): drawing one frame in 2 saves ~18% of the frames' time, one in 4 ~28%.
  */
-internal class DsFrameSkip(
+class DsFrameSkip(
     private val budgetNanos: Long = DEFAULT_BUDGET_NANOS,
     private val maxSkip: Int = MAX_SKIP,
     private val frameNanos: Long = DS_FRAME_NANOS,
@@ -69,9 +72,10 @@ internal class DsFrameSkip(
     }
 
     /** For the log: the averages it decides from. */
-    fun describe(): String = "drawn %.1f ms, skipped %s".format(
-        drawnAvg / 1e6, if (skippedShare > 0.0) "%.0f%% of that".format(skippedShare * 100) else "not measured yet",
-    )
+    fun describe(): String {
+        val skipped = if (skippedShare > 0.0) "${(skippedShare * 100.0).fixed(0)}% of that" else "not measured yet"
+        return "drawn ${(drawnAvg / 1e6).fixed(1)} ms, skipped $skipped"
+    }
 
     /** Back to drawing every frame (fast-forward, a held transition, another game): measurements kept. */
     fun reset() {
@@ -97,7 +101,7 @@ internal class DsFrameSkip(
 
     companion object {
         /** The DS's frame (59.83 a second) less room for the rest of the loop (audio, the companion's sample). */
-        val DEFAULT_BUDGET_NANOS = (1_000_000_000.0 / EmulatorEngine.NDS_FPS * 0.85).toLong()
+        val DEFAULT_BUDGET_NANOS = (1_000_000_000.0 / FramePacer.NDS_FPS * 0.85).toLong()
         /** At most 3 skipped after each drawn one: the picture never drops under ~15 frames a second. */
         const val MAX_SKIP = 3
         const val AVERAGE_OVER = 16.0

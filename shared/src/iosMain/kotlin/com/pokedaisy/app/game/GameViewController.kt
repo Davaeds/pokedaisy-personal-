@@ -2,6 +2,7 @@
 
 package com.pokedaisy.app.game
 
+import com.pokedaisy.app.DsFrameSkip
 import com.pokedaisy.app.SteadyMusicClip
 import com.pokedaisy.app.companion.data.RewindPolicy
 import com.pokedaisy.app.core.PkApiCore
@@ -66,6 +67,11 @@ class GameViewController(
     private val renderer = GameRenderer.create()
     private val queue = renderer?.device?.newCommandQueue()
     private val frameBuffer = IosFrameBuffer()
+    /** Double-buffered 256x192 RGBA bottom screen staged on the emulator thread for Compose [NdsBottomScreen]. */
+    val ndsBottomBuffer = IosNdsBottomBuffer()
+    /** True while the active native core is running a Nintendo DS cart (melonDS). */
+    @Volatile var ndsActive: Boolean = false
+        private set
     var onGamePixel: ((Float) -> Unit)? = null
     private val effectsScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var effectsJob: Job? = null
@@ -79,6 +85,10 @@ class GameViewController(
     private val audio = GameAudio()
     private val input = GameInput()
     val keyCapture get() = input.capture
+    /** Enables DS hardware key bindings (X/Y -> CoreKey.X / CoreKey.Y). Main thread. */
+    var dsInput: Boolean
+        get() = input.ds
+        set(value) { input.ds = value }
     fun reloadBindings() = input.reloadBindings()
     fun releaseManualInput() = input.releaseManualInput()
     fun setPress(bits: Int) = input.setPress(bits)
@@ -127,6 +137,7 @@ class GameViewController(
 
     // Emu-thread-only state.
     private val pacer = FramePacer()
+    private val dsSkip = DsFrameSkip()
     private var wideApplied = 0L
     private var rewindFramesEnabled = false
     private var rewindingApplied = false
@@ -193,7 +204,10 @@ class GameViewController(
     @Volatile var uiPaused: Boolean = false
         set(value) {
             if (field == value) return
-            if (value) revokeRewind()
+            if (value) {
+                revokeRewind()
+                if (ndsActive) PkApiCore.ndsTouch(false, 0, 0)
+            }
             field = value
             input.editorCaptured(value)
             if (value && !uiPauseParked && loop.isRunning) {
@@ -252,7 +266,7 @@ class GameViewController(
 
     /** The same diff-ring capacity as Android; configuring it releases any current hold. */
     val rewindHold = RewindHold()
-    val canRewind get() = loop.isRunning && active && !uiPaused && !stateChanging &&
+    val canRewind get() = loop.isRunning && active && !ndsActive && !uiPaused && !stateChanging &&
         !input.companionCaptured && !input.overlayMenuCaptured && !input.quickMenuCaptured &&
         !input.keyboardCaptured && !input.capture.active && rewindEnabled && rewindAllowed()
 
@@ -276,19 +290,19 @@ class GameViewController(
     @Volatile var rewindAllowed: () -> Boolean = { true }
 
     private fun updateRewindCapacityOnEmuThread() {
-        val enabled = rewindEnabled && rewindAllowed()
+        val enabled = !ndsActive && rewindEnabled && rewindAllowed()
         if (enabled == rewindFramesEnabled) return
         if (!enabled) {
             rewindHold.revoke()
             rewinding = false
         }
-        PkApiCore.setRewind(RewindPolicy.capacity(enabled))
+        PkApiCore.setRewind(RewindPolicy.capacity(enabled, supported = !ndsActive))
         rewindFramesEnabled = enabled
     }
 
     private fun reconcileRewindOnEmuThread() {
         updateRewindCapacityOnEmuThread()
-        val next = rewinding && rewindFramesEnabled
+        val next = !ndsActive && rewinding && rewindFramesEnabled
         if (next == rewindingApplied) return
         rewindingApplied = next
         camera.reset()
@@ -299,7 +313,7 @@ class GameViewController(
     }
 
     private fun holdRewind(on: Boolean) {
-        val next = on && rewindEnabled && rewindAllowed()
+        val next = on && !ndsActive && rewindEnabled && rewindAllowed()
         if (next == rewinding) return
         rewinding = next
         requestCameraReset()
@@ -431,6 +445,14 @@ class GameViewController(
         }
         var setupSucceeded = false
         try {
+            val isNds = PkApiCore.ndsActive
+            ndsActive = isNds
+            ndsBottomBuffer.clear()
+            if (isNds) {
+                dispatch_async(dispatch_get_main_queue()) {
+                    if (!closed) input.ds = true
+                }
+            }
             camera.frameW = PkApiCore.videoWidth
             camera.frameH = PkApiCore.videoHeight
             wideApplied = 0L
@@ -438,7 +460,9 @@ class GameViewController(
             rewindingApplied = false
             audioSpeed = -1.0
             pictureWindow = null
+            pacer.fps = if (isNds) FramePacer.NDS_FPS else FramePacer.FPS
             pacer.reset()
+            dsSkip.reset()
             applyPendingCameraOnEmuThread()
             updateRewindCapacityOnEmuThread()
             onCoreStarted()
@@ -450,11 +474,15 @@ class GameViewController(
                 val stopHook = beforeCoreStop
                 if (closed) beforeCoreStop = {}
                 runCatching { stopHook() }
+                if (ndsActive) PkApiCore.ndsTouch(false, 0, 0)
+                ndsBottomBuffer.clear()
+                ndsActive = false
                 runCatching { PkApiCore.stop() }
                 wideApplied = 0L
                 rewindFramesEnabled = false
                 rewindingApplied = false
                 pictureWindow = null
+                dsSkip.reset()
                 runAfterCoreStopOnce()
             }
         }
@@ -483,6 +511,7 @@ class GameViewController(
 
     private fun handleResumedOnEmuThread() {
         pacer.reset()
+        dsSkip.reset()
         audioSpeed = -1.0
     }
 
@@ -490,13 +519,17 @@ class GameViewController(
         val stopHook = beforeCoreStop
         if (closed) beforeCoreStop = {}
         runCatching { stopHook() }
+        if (ndsActive) PkApiCore.ndsTouch(false, 0, 0)
         frameBuffer.clearReady()
+        ndsBottomBuffer.clear()
         PkApiCore.finishSave(FINISH_SAVE_FRAMES)
         PkApiCore.stop()
+        ndsActive = false
         wideApplied = 0L
         rewindFramesEnabled = false
         rewindingApplied = false
         pictureWindow = null
+        dsSkip.reset()
         runAfterCoreStopOnce()
         if (closed) audio.release()
     }
@@ -516,6 +549,7 @@ class GameViewController(
         if (this::gameView.isInitialized) gameView.paused = true
         input.capture.cancel()
         input.backgroundCaptured(true)
+        if (ndsActive) PkApiCore.ndsTouch(false, 0, 0)
         active = false
         revokeRewind()
         onMusicPause(true)
@@ -575,11 +609,13 @@ class GameViewController(
         return try {
             beforeStateTransaction()
             PkApiCore.setKeys(0)
+            if (ndsActive) PkApiCore.ndsTouch(false, 0, 0)
             if (PkApiCore.finishSave(600) >= 600) false else operation()
         } finally {
             stateChanging = previous
             camera.reset()
             pacer.reset()
+            dsSkip.reset()
             audioSpeed = -1.0
             pictureWindow = null
         }
@@ -602,6 +638,7 @@ class GameViewController(
         }
         frameBuffer.clearReady()
         frameBuffer.clearPresented()
+        ndsBottomBuffer.clear()
         renderer?.clearFrame()
         pauseParked = false
         uiPauseParked = false
@@ -658,13 +695,21 @@ class GameViewController(
         if (rate != audioSpeed) {
             pacer.reset()
             // Fewer samples per emulated frame give pitched, sped-up sound at the device's fixed 48 kHz.
-            PkApiCore.setAudioRate(PkApiCore.SAMPLE_RATE / rate.coerceAtLeast(0.25))
+            // Uncapped FF (rate == 0.0) is muted, so keep 1x output instead of upsampling 4x into the ring.
+            // melonDS's internal SPU ring holds 2048 stereo frames per frame, so cap DS slow-mo at 0.5x (96 kHz).
+            val targetRate = when {
+                rate == 0.0 -> PkApiCore.SAMPLE_RATE.toDouble()
+                ndsActive -> PkApiCore.SAMPLE_RATE / rate.coerceAtLeast(0.5)
+                else -> PkApiCore.SAMPLE_RATE / rate.coerceAtLeast(0.25)
+            }
+            PkApiCore.setAudioRate(targetRate)
             audioSpeed = rate
         }
         val frames = if (rate == 0.0) 64 else pacer.framesAt(now, rate)
         val tickStarted = CACurrentMediaTime()
         val performance = performanceObserver
         var ran = false
+        var drewNdsFrame = false
         for (frame in 0 until frames) {
             if (shouldYield() || !active || uiPaused) break
             if (rate == 0.0 && ran && CACurrentMediaTime() - tickStarted >= UNCAPPED_FF_BUDGET_SECONDS) break
@@ -708,8 +753,32 @@ class GameViewController(
             else PkApiCore.setWideView(0, 0, 0, 0)
             // Capped FF draws its final frame; uncapped FF always draws one even if its time budget expires early.
             PkApiCore.setWideDraw(frame == frames - 1 || rate == 0.0 && frame == 0)
+            var ndsTimed = false
+            var ndsPlannedDraw = true
+            if (ndsActive) {
+                if (rate == 1.0 && frames == 1) {
+                    val (draw, drawNext) = dsSkip.plan()
+                    ndsPlannedDraw = draw
+                    ndsTimed = true
+                    PkApiCore.ndsSetDraw(draw, drawNext)
+                } else {
+                    dsSkip.reset()
+                    if (rate == 0.0) {
+                        PkApiCore.ndsSetDraw(!drewNdsFrame, false)
+                    } else {
+                        val draw = frame == frames - 1
+                        val drawNext = frames == 1 || frame == frames - 2
+                        PkApiCore.ndsSetDraw(draw, drawNext)
+                    }
+                }
+            }
             PkApiCore.setKeys(keys)
+            val coreStart = if (ndsTimed) CACurrentMediaTime() else 0.0
             PkApiCore.runFrame()
+            if (ndsTimed) {
+                dsSkip.frameDone(((CACurrentMediaTime() - coreStart) * 1e9).toLong(), ndsPlannedDraw)
+            }
+            if (ndsActive && PkApiCore.ndsFrameDrawn) drewNdsFrame = true
             if (!PkApiCore.wideSkipped) pictureWindow = window.takeIf { PkApiCore.wideWidth > 0 }
             if (wideTables != 0L && PkApiCore.wideFault != 0) {
                 wideTables = 0; expanded = false; wideApplied = 0; pictureWindow = null; notifyPictureChanged()
@@ -724,7 +793,7 @@ class GameViewController(
             // A menu may open on the first uncapped frame. Do not spend the remaining fast batch inside it.
             if (effectiveSpeed() != rate) break
         }
-        if (ran && (rewindingApplied || !holdPicture())) {
+        if (ran && (!ndsActive || drewNdsFrame) && (rewindingApplied || !holdPicture())) {
             stageFrameOnEmuThread()
         }
     }
@@ -737,6 +806,9 @@ class GameViewController(
         val w = activeWindow?.w ?: PkApiCore.videoWidth
         val h = activeWindow?.h ?: PkApiCore.videoHeight
         frameBuffer.publishCpuFrame(px, logicalW = w, logicalH = h, texelW = w, texelH = h, window = activeWindow)
+        if (ndsActive) {
+            PkApiCore.ndsBottom()?.let { ndsBottomBuffer.publish(it) }
+        }
     }
 
     private fun effectiveSpeed(): Double = if (rewinding) 1.0 else

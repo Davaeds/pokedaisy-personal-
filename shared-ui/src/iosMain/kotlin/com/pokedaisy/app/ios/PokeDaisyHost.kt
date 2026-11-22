@@ -44,7 +44,9 @@ import com.pokedaisy.app.companion.ui.RunningGameStatusBar
 import com.pokedaisy.app.companion.ui.rememberGbaTextMetrics
 import com.pokedaisy.app.companion.data.Gen1Art
 import com.pokedaisy.app.companion.data.Gen2Art
+import com.pokedaisy.app.companion.data.NdsArt
 import com.pokedaisy.app.companion.data.RomArt
+import com.pokedaisy.app.companion.data.RomIdentityReader
 import com.pokedaisy.app.companion.i18n.L10n
 import com.pokedaisy.app.companion.ui.CompanionScreen
 import com.pokedaisy.app.companion.ui.theme.AppTheme
@@ -65,8 +67,24 @@ import kotlin.concurrent.Volatile
 /** How often the companion reads the running game (Android's sampler runs about this often too). */
 private const val SAMPLE_MILLIS = 500L
 
-/** A save larger than this isn't one (a GBA flash chip is 128 KB; a Game Boy cart's RAM less). */
+/** A save larger than this isn't one (a GBA flash chip is 128 KB; a Pokémon DS cart's flash is 512 KB). */
 private const val MAX_SAVE_BYTES = com.pokedaisy.app.GameSaves.MAX_BYTES
+
+internal enum class IosRomPlatform { GBA, GB, NDS }
+
+/** Identifies a ROM's platform from its cart header (falling back to filename extension if unreadable). */
+internal fun detectIosRomPlatform(path: Path): IosRomPlatform {
+    val reader = RomIdentityReader.forPath(path)
+    return when {
+        reader.isNds() -> IosRomPlatform.NDS
+        reader.isGameBoy() -> IosRomPlatform.GB
+        else -> when (path.name.substringAfterLast('.', "").lowercase()) {
+            "nds" -> IosRomPlatform.NDS
+            "gb", "gbc" -> IosRomPlatform.GB
+            else -> IosRomPlatform.GBA
+        }
+    }
+}
 
 /**
  * What the iPad app's Swift side calls (as `PokeDaisyHost.shared` in Swift; not `PokeDaisy`, which is the app's own
@@ -123,9 +141,11 @@ object PokeDaisyHost {
     /** One Compose host for the native Metal game surface, shared controls and companion. */
     fun gameScreenViewController(romPath: String, onFailed: () -> Unit): UIViewController {
         start()
-        val current = createGameController(romPath, onFailed)
-        val gameBoy = romPath.substringAfterLast('.').lowercase() in listOf("gb", "gbc")
-        val panels = IosGameScreen(game, touch, gameBoy).also { screen = it }
+        val platform = detectIosRomPlatform(romPath.toPath())
+        val gameBoy = platform == IosRomPlatform.GB
+        val nds = platform == IosRomPlatform.NDS
+        val current = createGameController(romPath, platform, onFailed)
+        val panels = IosGameScreen(game, touch, gameBoy, nds).also { screen = it }
         val currentSettings = settings
         val currentSlots = slots
         val currentCoop = coopGame
@@ -328,7 +348,10 @@ object PokeDaisyHost {
 
     /** The game at [romPath] running, its battery save beside the others; closes the one before. [onFailed] hears a
      * game that won't open. */
-    private fun createGameController(romPath: String, onFailed: () -> Unit): UIViewController {
+    private fun createGameController(romPath: String, romPlatform: IosRomPlatform, onFailed: () -> Unit): UIViewController {
+        val gba = romPlatform == IosRomPlatform.GBA
+        val gameBoy = romPlatform == IosRomPlatform.GB
+        val nds = romPlatform == IosRomPlatform.NDS
         val fresh = restartFresh
         restartFresh = false
         closeGame()
@@ -342,6 +365,7 @@ object PokeDaisyHost {
             }
         }.getOrElse { onFailed(); return UIViewController() }
         val g = GameViewController(romPath, savePath, onFailed)
+        g.dsInput = nds
         game = g
         val lookRenderer = GamePlayerLook(PkApiCore)
         val ride = GameRide(PkApiCore)
@@ -350,7 +374,7 @@ object PokeDaisyHost {
             postToEmu = g::postToEmu, runBetweenFrames = g::runBetweenFrames) { g.frameGate = it }
             .also { coopGame = it }
         g.onForeground = currentCoop::resumeGame
-        g.rewindAllowed = { !currentCoop.blocksLoad }
+        g.rewindAllowed = { !nds && !currentCoop.blocksLoad }
         val defaults = platform.Foundation.NSUserDefaults.standardUserDefaults
         var currentRuntime: com.pokedaisy.app.companion.GameRuntime? = null
         val stateSnapshot = { telemetry.forState()?.takeIf { it.hasData && !it.unsupported }?.let(SnapshotCache::encode) }
@@ -373,8 +397,8 @@ object PokeDaisyHost {
                 // The startup state supplies progress to the achievement session once the ROM attaches.
                 currentRuntime?.let { runtime -> stateLoaded(runtime, state) { restoredProgress = it } }
             })
-        val (code, revision) = (if (romPath.lowercase().endsWith(".gba"))
-            com.pokedaisy.app.companion.data.RomIdentityReader.forPath(romPath.toPath()).header() else null) ?: (null to 0)
+        val (code, revision) = (if (gba || nds)
+            RomIdentityReader.forPath(romPath.toPath()).header(nds = nds) else null) ?: (null to 0)
         g.beforeSuspend = {
             FeatureTips.scheduler?.save()
             val saved = currentCoop.saveForSuspend { g.withState { resume.save() } }
@@ -389,26 +413,26 @@ object PokeDaisyHost {
             onDisableResume = {
                 runCatching { resume.startFresh(); true }.getOrElse { resumeFailed(); false }
             }, onEditTouch = { if (game === g) touch.edit() }, readTouchStage = { touch.readStage().takeIf { game === g } }, gameScreen = { screen.takeIf { game === g } }, playback = { currentRuntime },
-            looks = currentLook, tradeSupported = { game === g && evolution?.supported() == true }, coop = currentCoop.takeIf { IosCoopHost.enabled })
+            looks = currentLook, tradeSupported = { game === g && evolution?.supported() == true }, coop = currentCoop.takeIf { IosCoopHost.enabled && !nds }, nds = nds)
             .also { s ->
                 L10n.apply(s.appLanguage, code)
-                g.rewindEnabled = s.rewind
+                g.rewindEnabled = !nds && s.rewind
             }
-        battle = com.pokedaisy.app.companion.GameBattleInput(telemetry, code, revision,
+        battle = com.pokedaisy.app.companion.GameBattleInput(telemetry, if (gba) code else null, revision,
             changed = { sample() }, silent = { g.audioSilent },
             caller = { fn, a0, a1, a2, a3 ->
                 if (PkApiCore.callSafe()) PkApiCore.call(fn, a0, a1, a2, a3) else com.pokedaisy.app.BattleInputController.CALL_NOT_NOW
             }, ballWriter = PkApiCore::write).also { b ->
-            g.frameKeys = b::keys
+            g.frameKeys = if (nds) ({ it }) else b::keys
             g.holdPicture = { b.holdPicture }
             g.quietPress = { b.quietPress }
         }
         var fieldTablesCrc = 0L
         playback = com.pokedaisy.app.companion.GameRuntime(
             com.pokedaisy.app.game.GameSession(PkApiCore, PkApiCore::callSafe) { where, error -> com.pokedaisy.app.companion.data.Logs.i("$where: $error") },
-            telemetry, iosPreferences, battle!!, PkApiCore, { code != null },
-            configureField = { PkApiCore.configureField(fieldTablesCrc) },
-            disableField = { g.postToEmu { PkApiCore.configureField(0) } },
+            telemetry, iosPreferences, battle!!, PkApiCore, { gba },
+            configureField = { if (gba) PkApiCore.configureField(fieldTablesCrc) else false },
+            disableField = { if (gba) g.postToEmu { PkApiCore.configureField(0) } },
             restoreOptionPatchesOnClose = false,
             applyTint = PkApiCore::setTint).also { p ->
             currentRuntime = p
@@ -425,11 +449,15 @@ object PokeDaisyHost {
             val gameOptions = p.options.also { o ->
                 currentSettings.optionsChanged = { o.settingsChanged(currentSettings) }
                 o.settingsChanged(currentSettings)
-                p.readField = { o.fieldState(PkApiCore::stepField, com.pokedaisy.app.companion.data.GameField.supportsRunIndoors(code.orEmpty())) }
+                p.readField = { if (gba) o.fieldState(PkApiCore::stepField, com.pokedaisy.app.companion.data.GameField.supportsRunIndoors(code.orEmpty())) else 0 }
                 g.frameKeys = { held ->
-                    val builtIn = com.pokedaisy.app.companion.data.activeGame in com.pokedaisy.app.companion.data.GAMES_WITH_OWN_AUTO_RUN
-                    p.tipMoments.movement(held, p.fieldState, p.onField, o.autoRun || builtIn)
-                    bKeys(o.keys(held, p.fieldState, p.onField, builtIn))
+                    if (nds) {
+                        held
+                    } else {
+                        val builtIn = com.pokedaisy.app.companion.data.activeGame in com.pokedaisy.app.companion.data.GAMES_WITH_OWN_AUTO_RUN
+                        p.tipMoments.movement(held, p.fieldState, p.onField, o.autoRun || builtIn)
+                        bKeys(o.keys(held, p.fieldState, p.onField, builtIn))
+                    }
                 }
             }
             g.beforeFrame = { work ->
@@ -441,26 +469,26 @@ object PokeDaisyHost {
                 if (work == com.pokedaisy.app.game.GameSession.FrameWork.ADVANCING) {
                     g.camera.flying = p.flight?.state?.let { it != 0 } == true
                     g.camera.flightZoom = p.flight?.scenicAirborne == true
-                    p.gameBoyFields?.keepEncounters(PkApiCore, p.options.wildEncounters == 0)
+                    if (gameBoy) p.gameBoyFields?.keepEncounters(PkApiCore, p.options.wildEncounters == 0)
                 }
             }
             g.afterFrame = {
-                p.flight?.afterFrame()
+                if (gba) p.flight?.afterFrame()
                 p.tick(wideScene = if (g.expanded) PkApiCore.wideScene else -1)
                 steadyMusic?.frame(currentSettings.ffMusicMode, p.requestedSpeedNow() > 1f, currentSettings.clickSound)
                 // Native flags identify a clear field even while the callback watcher is learning it.
                 val gameOwnsScreen = p.fieldState and (GameField.LOCKED or GameField.BATTLE or GameField.WINDOW) != 0
-                val field = !p.session.mapOpen && !gameOwnsScreen &&
+                val field = gba && !p.session.mapOpen && !gameOwnsScreen &&
                     (p.fieldState and GameField.KNOWN != 0 || p.onField && !FfMenuWatch.battling)
-                if (g.playingForward) currentCoop.afterFrame(field)
+                if (gba && g.playingForward) currentCoop.afterFrame(field)
                 if (field) lookRenderer.fieldFrame()
-                ride.step(p.riding && !p.session.mapOpen && !gameOwnsScreen, lookRenderer.ride)
-                gameOptions.markExp(PkApiCore::read, PkApiCore::write)
+                if (gba) ride.step(p.riding && !p.session.mapOpen && !gameOwnsScreen, lookRenderer.ride)
+                if (gba) gameOptions.markExp(PkApiCore::read, PkApiCore::write)
             }
         }
         val p = playback!!
         val fields = com.pokedaisy.app.companion.data.FieldItemSupportCache()
-        fun live() = game === g && g.isRunning && code != null && !p.blocked && telemetry.snapshot.value.blocked == null
+        fun live() = game === g && g.isRunning && gba && !p.blocked && telemetry.snapshot.value.blocked == null
         val readSupport = {
             val snapshot = telemetry.snapshot.value
             if (live()) fields.get(snapshot, code.orEmpty(), revision, telemetry.knownFieldItems()) else null
@@ -472,7 +500,7 @@ object PokeDaisyHost {
         settings?.canAutoRefill = { readSupport()?.let { fields -> fields.fns.repelItems.any(fields::canUse) } == true }
 
         val gbFields = p.bindGameBoyFields(
-            enabled = { game === g && g.isRunning && code == null && !p.blocked && telemetry.snapshot.value.blocked == null },
+            enabled = { game === g && g.isRunning && gameBoy && !p.blocked && telemetry.snapshot.value.blocked == null },
             rom = PkApiCore::rom, deliver = { result -> onMain { result() } }, handedOver = {
                 onMain { if (screen?.state?.side?.windowOpen == true) screen?.state?.hide() }
             })
@@ -550,7 +578,7 @@ object PokeDaisyHost {
         }
         val currentSettings = settings!!
         val currentCheats = p.bindCheats(
-            supported = romPath.substringAfterLast('.').lowercase() == "gba",
+            supported = gba,
             openStore = { com.pokedaisy.app.cheats.CheatStore.forCrc(appFilesDir(),
                 com.pokedaisy.app.companion.data.romCrc32(romPath.toPath()).toString(16).padStart(8, '0')) },
             enabled = { currentSettings.cheatsEnabled },
@@ -574,7 +602,7 @@ object PokeDaisyHost {
                 val crc = runCatching { com.pokedaisy.app.companion.data.romCrc32(romPath.toPath()) }.getOrDefault(0L)
                 val key = crc.toString(16).padStart(8, '0')
                 val blocked = com.pokedaisy.app.companion.data.BlockedGames.forCrc(key) != null
-                val tables = if (blocked) 0L else com.pokedaisy.app.companion.data.WideTables(
+                val tables = if (blocked || nds) 0L else com.pokedaisy.app.companion.data.WideTables(
                     { PkApiCore.wideKnows(it.toLong() and 0xFFFFFFFFL) },
                     { PkApiCore.fieldKnows(it.toLong() and 0xFFFFFFFFL) },
                     { own, base, row -> PkApiCore.addWideDerived(own.toLong() and 0xFFFFFFFFL, base.toLong() and 0xFFFFFFFFL, row) },
@@ -584,27 +612,29 @@ object PokeDaisyHost {
                 currentSettings.cameraRomKey = key
                 g.camera.level = iosPreferences.zoomLevelFor(key)
                 g.setExpandedTables(tables)
-                p.start(romPath.toPath(), code, crc, areaMapCrc = tables)
+                p.start(romPath.toPath(), if (gba) code else null, crc, gba = gba, areaMapCrc = tables)
                 if (!blocked) {
                     val click = IosGameClickSound(g, key).also { gameClick = it }
-                    steadyMusic = IosSteadyMusic(g, romPath.toPath(), key, code != null, click).also {
-                        g.onMusicPause = it::pause
+                    if (!nds) {
+                        steadyMusic = IosSteadyMusic(g, romPath.toPath(), key, gba, click).also {
+                            g.onMusicPause = it::pause
+                        }
                     }
                 }
                 ride.reset()
-                if (code != null && !blocked) {
+                if (gba && code != null && !blocked) {
                     if (!lookScanStarted) {
                         lookScanStarted = true
                         onMain { if (game === g) currentLook.load(romPath.toPath(), code, key, library = ::appearanceLibrary) }
                     }
                     if (currentLook.supported) lookRenderer.service(force = true)
                 }
-                if (code != null) p.bindFollower(PkApiCore, appFilesDir()) { current ->
+                if (gba) p.bindFollower(PkApiCore, appFilesDir()) { current ->
                     AppearanceAssets(appFilesDir()).prepareFollowers(
                         AppearanceAssets.file(romPath.toPath()), ::appearanceLibrary, current,
                     )
                 }
-                p.bindFlight {
+                if (gba) p.bindFlight {
                     com.pokedaisy.app.companion.GameFlight(p.session, PkApiCore, iosPreferences, readSupport,
                         kind = { telemetry.snapshot.value.game }, retail = telemetry::retailRom,
                         inBattle = { telemetry.snapshot.value.inBattle }, standing = { p.settledOnField && p.fieldState and com.pokedaisy.app.companion.data.GameField.LOCKED == 0 },
@@ -623,12 +653,14 @@ object PokeDaisyHost {
                         }, turned = { screen?.showQuickNotice(tr("You haven't been there yet.")) },
                         askStyle = { com.pokedaisy.app.companion.ui.FlyStyleAsk.showing = true })
                 }
-                currentOptions.start(romPath.toPath(),
-                    configureWild = { addr, wasOff -> g.runOnEmu { PkApiCore.configureWild(addr, wasOff) } == true },
-                    ready = { currentOptions.settingsChanged(currentSettings) })
-                currentCheats.start()
+                if (gba) {
+                    currentOptions.start(romPath.toPath(),
+                        configureWild = { addr, wasOff -> g.runOnEmu { PkApiCore.configureWild(addr, wasOff) } == true },
+                        ready = { currentOptions.settingsChanged(currentSettings) })
+                    currentCheats.start()
+                }
                 g.withState { resume.restore() }
-                if (IosCoopHost.enabled) currentCoop.start(code, revision) { currentCheats.hasEnabledCheats }
+                if (gba && IosCoopHost.enabled) currentCoop.start(code, revision) { currentCheats.hasEnabledCheats }
                 ra.setShinyOddsActive(p.shiny?.active == true)
                 ra.setExpShareActive(currentOptions.expShareActive)
                 ra.setFlightAnywhere(false)
@@ -647,7 +679,11 @@ object PokeDaisyHost {
                 IosAchievements.session.setCheatsActive(false)
             }
         }
-        g.beforeStateChange = { currentSettings.releaseRewind(); touch.releaseKeys() }
+        g.beforeStateChange = {
+            currentSettings.releaseRewind()
+            touch.releaseKeys()
+            if (nds) PkApiCore.ndsTouch(false, 0, 0)
+        }
         g.beforeStateTransaction = { p.cancelFieldActions(); currentBattle.cancel() }
         slots = p.bindStates { StateSlotController(files, onCore = g::withState,
             write = IosAchievements::writeState, read = { PkApiCore.loadState(it.toString()) },
@@ -675,14 +711,15 @@ object PokeDaisyHost {
                 }
             }
         }
-        prefetchArt(romPath)
+        prefetchArt(romPath, romPlatform)
         val emuDispatcher = object : kotlinx.coroutines.CoroutineDispatcher() {
             override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: kotlinx.coroutines.Runnable) {
                 g.postToEmu { block.run() }
             }
         }
         p.startSampling(
-            gameBoy = !romPath.lowercase().endsWith(".gba"),
+            gameBoy = gameBoy,
+            nds = nds,
             game = emuDispatcher,
             deliver = kotlinx.coroutines.Dispatchers.Main,
             current = { game === g && g.isRunning }, after = {
@@ -786,16 +823,17 @@ object PokeDaisyHost {
     }
 
     /** The party art, region maps and card pieces the screens draw, rebuilt from the player's ROM the first time it
-     * runs (as the Android app does on launch; RomArt / Gen1Art / Gen2Art scan in the background). */
-    private fun prefetchArt(romPath: String) {
+     * runs (as the Android app does on launch; RomArt / Gen1Art / Gen2Art / NdsArt scan in the background). */
+    private fun prefetchArt(romPath: String, platform: IosRomPlatform) {
         val files = appFilesDir()
         val rom = romPath.toPath()
-        when (romPath.substringAfterLast('.', "").lowercase()) {
-            "gba" -> RomArt.prefetch(files, "${rom.name}-${FileSystem.SYSTEM.metadataOrNull(rom)?.size ?: 0}", rom)
-            "gb", "gbc" -> {
+        when (platform) {
+            IosRomPlatform.GBA -> RomArt.prefetch(files, "${rom.name}-${FileSystem.SYSTEM.metadataOrNull(rom)?.size ?: 0}", rom)
+            IosRomPlatform.GB -> {
                 Gen1Art.prefetch(files, rom)
                 Gen2Art.prefetch(files, rom)
             }
+            IosRomPlatform.NDS -> NdsArt.prefetch(files, rom)
         }
     }
 
