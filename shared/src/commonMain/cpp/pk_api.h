@@ -65,6 +65,9 @@ int pk_api_cheats_apply(const char* text);
 /** Game thread between frames: write scratch data in GBA EWRAM/IWRAM or GB WRAM only.
  * CGB bank B uses (B << 16) | D000-DFFF. Rejects empty, crossing or non-RAM ranges without writing. */
 bool pk_api_write(uint32_t addr, const uint8_t* src, int len);
+/** Game thread between frames: write code bytes into DS Main RAM or spare ITCM (Instant Text / Reusable TMs).
+ * Synchronized with DS memory readers via pk_coreLock -> pk_ndsMemLock. False when no DS core is active. */
+bool pk_api_nds_code_write(uint32_t addr, const uint8_t* src, int len);
 /** Whether the running GBA core is at a safe depth for a game-function call; false on GB/no game. */
 bool pk_api_call_safe(void);
 /** Call an existing GBA Thumb function, preserving the CPU context. Returns unsigned r0 as int64_t,

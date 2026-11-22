@@ -20,6 +20,7 @@ import com.pokedaisy.app.core.pkapi.pk_api_ride_show
 import com.pokedaisy.app.core.pkapi.PK_API_RIDE_FRAME_BYTES
 import com.pokedaisy.app.core.pkapi.pk_api_call_safe
 import com.pokedaisy.app.core.pkapi.pk_api_write
+import com.pokedaisy.app.core.pkapi.pk_api_nds_code_write
 import com.pokedaisy.app.core.pkapi.pk_api_gb_call_at
 import com.pokedaisy.app.core.pkapi.pk_api_save_state
 import com.pokedaisy.app.core.pkapi.pk_api_load_state
@@ -85,10 +86,8 @@ import com.pokedaisy.app.core.pkapi.pk_nds_action_results
 import com.pokedaisy.app.core.pkapi.pk_nds_action_status
 import com.pokedaisy.app.core.pkapi.pk_nds_active
 import com.pokedaisy.app.core.pkapi.pk_nds_bottom
-import com.pokedaisy.app.core.pkapi.pk_nds_code_write
 import com.pokedaisy.app.core.pkapi.pk_nds_core
 import com.pokedaisy.app.core.pkapi.pk_nds_fade
-import com.pokedaisy.app.core.pkapi.pk_nds_field_bits
 import com.pokedaisy.app.core.pkapi.pk_nds_frame_drawn
 import com.pokedaisy.app.core.pkapi.pk_nds_gpu_supported
 import com.pokedaisy.app.core.pkapi.pk_nds_is_rom
@@ -409,8 +408,8 @@ object PkApiCore : EmulatorCore, RomOptionPatcher, GameCalls, FlightCore, Follow
 
     /** Writes code bytes into DS Main RAM or spare ITCM (Instant Text / Reusable TMs). Emu thread. */
     fun ndsCodeWrite(addr: Long, bytes: ByteArray): Boolean {
-        if (!pk_nds_active() || addr !in 0L..0xFFFFFFFFL || bytes.isEmpty()) return false
-        return bytes.usePinned { pk_nds_code_write(addr.toUInt(), it.addressOf(0).reinterpret(), bytes.size) }
+        if (addr !in 0L..0xFFFFFFFFL || bytes.isEmpty()) return false
+        return bytes.usePinned { pk_api_nds_code_write(addr.toUInt(), it.addressOf(0).reinterpret(), bytes.size) }
     }
 
     /** Keep the floating X menu open after leaving a touch menu screen. Emu thread. */
@@ -422,7 +421,7 @@ object PkApiCore : EmulatorCore, RomOptionPatcher, GameCalls, FlightCore, Follow
     val ndsFade: Int get() = if (pk_nds_active()) pk_nds_fade() else 0
 
     /** Field state bits for the current DS frame. Emu thread. */
-    val ndsFieldBits: Int get() = if (pk_nds_active()) pk_nds_field_bits() else 0
+    val ndsFieldBits: Int get() = if (pk_nds_active()) pk_api_field_state() else 0
 
     /** Suppress DS random wild encounters when [off] is true. Emu thread. */
     fun ndsSetWildOff(off: Boolean) {

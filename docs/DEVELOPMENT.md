@@ -3577,18 +3577,29 @@ frame, which then read 3D lines not drawn yet: black rows on the Thor, never on 
 patch's `EnableRenderThread` starts none on a skipped frame now, and `RenderFrame` drops and logs any left over -
 nds_dump prints `3D: dropped ...`), its OpenGL renderer ported to OpenGL ES (DS RESOLUTION, below) and the
 JIT with fast memory (since 2026-11-09; melonDS's own fault handler, set up with the JIT either way, takes the faults in
-compiled code and passes the rest on to crash reporting's). Our changes are one patch,
-`third_party/patches/melonds-pokedaisy.patch`, applied to the submodule's working tree at configure time by
-`apply_melonds_patch.cmake` (once; a tree that has it is left alone): EXPAND's GPU3D hooks (every polygon past culling,
-the lists' swap at VBlank, the clipper), the software renderer's column range, fast-forward's frame skip
-(`GPU::SkipDraw` / `SkipDrawNext`: no 2D lines or 3D render on a frame nobody sees, decided at line 215 where the next
-frame's 3D starts, never while display capture is on), the OpenGL renderer's port (below) and `NDS::Current` as a plain static (Android's emulated
-`thread_local` cost ~8% of the emulation thread). To change it: edit `third_party/melonds`, then
-`git -C third_party/melonds diff > third_party/patches/melonds-pokedaisy.patch`. `.gitmodules` sets `ignore = dirty` on
-the submodule, so the applied patch doesn't show in `git status`; `scripts/check_melonds_patch.py` (in `make check`) fails
-when it holds anything but the patch (an edit not copied into it, a stray file). Moving the submodule means re-making the
-patch. melonDS and its bundled pieces (FatFs, Teakra, xxHash, tiny-AES-c, blip_buf, Dolphin's code) are in NOTICE and
-the LICENSES page.
+compiled code and passes the rest on to crash reporting's). Our changes are two ordered patches,
+`third_party/patches/melonds-pokedaisy.patch` and `third_party/patches/melonds-pokedaisy-mmap.patch`, applied
+independently in order to the submodule's working tree at configure time by `apply_melonds_patch.cmake` (already-applied
+patches are left alone, so existing checkouts with only the base patch upgrade cleanly):
+- `melonds-pokedaisy.patch`: EXPAND's GPU3D hooks (every polygon past culling, the lists' swap at VBlank, the clipper),
+  the software renderer's column range, fast-forward's frame skip (`GPU::SkipDraw` / `SkipDrawNext`: no 2D lines or 3D
+  render on a frame nobody sees, decided at line 215 where the next frame's 3D starts, never while display capture is on),
+  the OpenGL renderer's port (below) and `NDS::Current` as a plain static (Android's emulated `thread_local` cost ~8% of
+  the emulation thread).
+- `melonds-pokedaisy-mmap.patch`: custom-deleter / `MAP_PRIVATE` `mmap`-backed ROM buffers in `NDSCart` and overflow-safe
+  ROM bounds validation across `NDSCart`, `NDS`, and `DSi` direct boot.
+
+Keep the two patches separate — do not fold mmap/bounds hunks into `melonds-pokedaisy.patch`. To update
+`melonds-pokedaisy-mmap.patch`: reset `third_party/melonds` to `HEAD`, apply `melonds-pokedaisy.patch`, stage it
+(`git -C third_party/melonds add -A`), apply and edit the mmap/bounds changes, run
+`git -C third_party/melonds diff > third_party/patches/melonds-pokedaisy-mmap.patch`, then
+`git -C third_party/melonds reset`. To update `melonds-pokedaisy.patch`: apply only the base patch on a clean
+`third_party/melonds`, edit, run `git -C third_party/melonds diff > third_party/patches/melonds-pokedaisy.patch`, then
+re-apply `melonds-pokedaisy-mmap.patch`. `.gitmodules` sets `ignore = dirty` on the submodule, so the applied patches
+don't show in `git status`; `scripts/check_melonds_patch.py` (in `make check`) fails when the tree holds anything other
+than the ordered patch set (an unexported edit or a stray file). Moving the submodule means re-making both patches.
+melonDS and its bundled pieces (FatFs, Teakra, xxHash, tiny-AES-c, blip_buf, Dolphin's code) are in NOTICE and the
+LICENSES page.
 
 **The app side.** `app/src/main/cpp/nds/`: `pk_nds.cpp` (the core behind the same JNI shape as mGBA's: frames, audio,
 saves, states, input, the stylus), `pk_nds_platform.cpp` (melonDS's Platform: files, threads, the save callback),

@@ -1,3 +1,94 @@
+diff --git a/src/DSi.cpp b/src/DSi.cpp
+index 5f511a16..0b90fddc 100644
+--- a/src/DSi.cpp
++++ b/src/DSi.cpp
+@@ -418,8 +418,16 @@ void DSi::SetupDirectBoot()
+     bool dsmode = false;
+     NDSHeader& header = NDSCartSlot.GetCart()->GetHeader();
+     const u8* cartrom = NDSCartSlot.GetCart()->GetROM();
++    u32 cartlen = NDSCartSlot.GetCart()->GetROMLength();
+     u32 cartid = NDSCartSlot.GetCart()->ID();
+     DSi_TSC* tsc = (DSi_TSC*)SPI.GetTSC();
++    auto readRomU32 = [cartrom, cartlen](u32 off) -> u32 {
++        if (!cartrom || off >= cartlen) return 0;
++        u32 tmp = 0;
++        u32 avail = cartlen - off;
++        memcpy(&tmp, cartrom + off, avail < 4 ? avail : 4);
++        return tmp;
++    };
+ 
+     // TODO properly setup SCFG_EXT
+ 
+@@ -463,8 +471,9 @@ void DSi::SetupDirectBoot()
+         MBK[0][8] = 0;
+         MBK[1][8] = 0;
+ 
+-        u32 mbk[12];
+-        memcpy(mbk, &cartrom[0x180], 12*4);
++        u32 mbk[12] {};
++        for (u32 i = 0; i < 12; i++)
++            mbk[i] = readRomU32(0x180 + i * 4);
+ 
+         MapNWRAM_A(0, mbk[0] & 0xFF);
+         MapNWRAM_A(1, (mbk[0] >> 8) & 0xFF);
+@@ -513,7 +522,7 @@ void DSi::SetupDirectBoot()
+     {
+         for (u32 i = 0; i < 0x170; i+=4)
+         {
+-            u32 tmp = *(u32*)&cartrom[i];
++            u32 tmp = readRomU32(i);
+             ARM9Write32(0x027FFE00+i, tmp);
+         }
+ 
+@@ -540,14 +549,14 @@ void DSi::SetupDirectBoot()
+ 
+         for (u32 i = 0; i < 0x160; i+=4)
+         {
+-            u32 tmp = *(u32*)&cartrom[i];
++            u32 tmp = readRomU32(i);
+             ARM9Write32(0x02FFFA80+i, tmp);
+             ARM9Write32(0x02FFFE00+i, tmp);
+         }
+ 
+         for (u32 i = 0; i < 0x1000; i+=4)
+         {
+-            u32 tmp = *(u32*)&cartrom[i];
++            u32 tmp = readRomU32(i);
+             ARM9Write32(0x02FFC000+i, tmp);
+             ARM9Write32(0x02FFE000+i, tmp);
+         }
+@@ -621,13 +630,13 @@ void DSi::SetupDirectBoot()
+ 
+     for (u32 i = arm9start; i < header.ARM9Size; i+=4)
+     {
+-        u32 tmp = *(u32*)&cartrom[header.ARM9ROMOffset+i];
++        u32 tmp = (i <= (0xFFFFFFFFu - header.ARM9ROMOffset)) ? readRomU32(header.ARM9ROMOffset + i) : 0;
+         ARM9Write32(header.ARM9RAMAddress+i, tmp);
+     }
+ 
+     for (u32 i = 0; i < header.ARM7Size; i+=4)
+     {
+-        u32 tmp = *(u32*)&cartrom[header.ARM7ROMOffset+i];
++        u32 tmp = (i <= (0xFFFFFFFFu - header.ARM7ROMOffset)) ? readRomU32(header.ARM7ROMOffset + i) : 0;
+         ARM7Write32(header.ARM7RAMAddress+i, tmp);
+     }
+ 
+@@ -637,13 +646,13 @@ void DSi::SetupDirectBoot()
+ 
+         for (u32 i = 0; i < header.DSiARM9iSize; i+=4)
+         {
+-            u32 tmp = *(u32*)&cartrom[header.DSiARM9iROMOffset+i];
++            u32 tmp = (i <= (0xFFFFFFFFu - header.DSiARM9iROMOffset)) ? readRomU32(header.DSiARM9iROMOffset + i) : 0;
+             ARM9Write32(header.DSiARM9iRAMAddress+i, tmp);
+         }
+ 
+         for (u32 i = 0; i < header.DSiARM7iSize; i+=4)
+         {
+-            u32 tmp = *(u32*)&cartrom[header.DSiARM7iROMOffset+i];
++            u32 tmp = (i <= (0xFFFFFFFFu - header.DSiARM7iROMOffset)) ? readRomU32(header.DSiARM7iROMOffset + i) : 0;
+             ARM7Write32(header.DSiARM7iRAMAddress+i, tmp);
+         }
+ 
 diff --git a/src/NDS.cpp b/src/NDS.cpp
 index 9c4e9983..9ac333ae 100644
 --- a/src/NDS.cpp
@@ -43,7 +134,7 @@ index 9c4e9983..9ac333ae 100644
      }
  
 diff --git a/src/NDSCart.cpp b/src/NDSCart.cpp
-index bfc07f93..1f5836e2 100644
+index bfc07f93..39622f45 100644
 --- a/src/NDSCart.cpp
 +++ b/src/NDSCart.cpp
 @@ -190,11 +190,16 @@ void NDSCartSlot::Key2_Encrypt(const u8* data, u32 len) noexcept
@@ -130,7 +221,8 @@ index bfc07f93..1f5836e2 100644
 +        }
 +        return;
 +    }
-+
+ 
+-    memcpy(data+offset, ROM.get()+addr, len);
 +    u32 avail = ROMLength - addr;
 +    if (len <= avail)
 +    {
@@ -154,8 +246,7 @@ index bfc07f93..1f5836e2 100644
 +        memset(data + offset, 0, len);
 +        return;
 +    }
- 
--    memcpy(data+offset, ROM.get()+addr, len);
++
 +    u32 done = 0;
 +    while (done < len)
 +    {
@@ -381,7 +472,7 @@ index bfc07f93..1f5836e2 100644
  
      bool dsi = header.IsDSi();
      bool badDSiDump = false;
-@@ -1624,6 +1745,26 @@ std::unique_ptr<CartCommon> ParseROM(std::unique_ptr<u8[]>&& romdata, u32 romlen
+@@ -1624,6 +1745,31 @@ std::unique_ptr<CartCommon> ParseROM(std::unique_ptr<u8[]>&& romdata, u32 romlen
          dsi = false;
      }
  
@@ -397,18 +488,23 @@ index bfc07f93..1f5836e2 100644
 +        Log(LogLevel::Error, "NDSCart: secure area span exceeds ROM length (%u)\n", romlen);
 +        return nullptr;
 +    }
-+    if (dsi && (romlen < sizeof(NDSHeader) ||
-+        !SpanWithin(header.DSiARM9iROMOffset, header.DSiARM9iSize, romlen) ||
-+        !SpanWithin(header.DSiARM7iROMOffset, header.DSiARM7iSize, romlen)))
++    if (header.IsDSi() && romlen < sizeof(NDSHeader))
 +    {
-+        Log(LogLevel::Error, "NDSCart: DSi header/binary span exceeds ROM length (%u)\n", romlen);
++        Log(LogLevel::Error, "NDSCart: DSi header exceeds ROM length (%u)\n", romlen);
++        return nullptr;
++    }
++    if ((dsi || (header.IsDSi() && (header.DSiCryptoFlags & (1 << 0)))) &&
++        (!SpanWithin(header.DSiARM9iROMOffset, header.DSiARM9iSize, romlen) ||
++         !SpanWithin(header.DSiARM7iROMOffset, header.DSiARM7iSize, romlen)))
++    {
++        Log(LogLevel::Error, "NDSCart: DSi binary span exceeds ROM length (%u)\n", romlen);
 +        return nullptr;
 +    }
 +
      const char *gametitle = header.GameTitle;
      u32 gamecode = header.GameCodeAsU32();
  
-@@ -1684,21 +1825,21 @@ std::unique_ptr<CartCommon> ParseROM(std::unique_ptr<u8[]>&& romdata, u32 romlen
+@@ -1684,21 +1830,21 @@ std::unique_ptr<CartCommon> ParseROM(std::unique_ptr<u8[]>&& romdata, u32 romlen
      if (homebrew)
      {
          std::optional<FATStorage> sdcard = args && args->SDCard ? std::make_optional<FATStorage>(std::move(*args->SDCard)) : std::nullopt;
@@ -436,7 +532,7 @@ index bfc07f93..1f5836e2 100644
  
      args = std::nullopt;
      return cart;
-@@ -1722,7 +1863,8 @@ void NDSCartSlot::SetCart(std::unique_ptr<CartCommon>&& cart) noexcept
+@@ -1722,7 +1868,8 @@ void NDSCartSlot::SetCart(std::unique_ptr<CartCommon>&& cart) noexcept
      const NDSHeader& header = Cart->GetHeader();
      const ROMListEntry romparams = Cart->GetROMParams();
      const u8* cartrom = Cart->GetROM();

@@ -492,12 +492,15 @@ char* pk_api_cheats_check(const char* code, int type, const char* directive) {
 bool pk_api_write(uint32_t addr, const uint8_t* src, int len) {
     if (!src || len <= 0) return false;
 #ifdef PK_NDS_ENABLED
+    pthread_rwlock_rdlock(&pk_coreLock);
     if (pk_nds_active()) {
         pthread_mutex_lock(&pk_ndsMemLock);
         bool ok = pk_nds_write(addr, src, len);
         pthread_mutex_unlock(&pk_ndsMemLock);
+        pthread_rwlock_unlock(&pk_coreLock);
         return ok;
     }
+    pthread_rwlock_unlock(&pk_coreLock);
 #endif
     if (!g.core) return false;
     if (!pk_is_gba(g.core)) return pk_gb_write(g.core, addr, src, len);
@@ -507,6 +510,24 @@ bool pk_api_write(uint32_t addr, const uint8_t* src, int len) {
     if (!ram) return false;
     for (int i = 0; i < len; ++i) g.core->busWrite8(g.core, addr + (uint32_t) i, src[i]);
     return true;
+}
+
+bool pk_api_nds_code_write(uint32_t addr, const uint8_t* src, int len) {
+    if (!src || len <= 0) return false;
+#ifdef PK_NDS_ENABLED
+    pthread_rwlock_rdlock(&pk_coreLock);
+    bool ok = false;
+    if (pk_nds_active()) {
+        pthread_mutex_lock(&pk_ndsMemLock);
+        ok = pk_nds_code_write(addr, src, len);
+        pthread_mutex_unlock(&pk_ndsMemLock);
+    }
+    pthread_rwlock_unlock(&pk_coreLock);
+    return ok;
+#else
+    (void) addr;
+    return false;
+#endif
 }
 
 bool pk_api_call_safe(void) {
@@ -539,7 +560,15 @@ bool pk_api_field_configure(uint32_t crc) {
 
 int pk_api_field_state(void) {
 #ifdef PK_NDS_ENABLED
-    if (pk_nds_active()) return pk_nds_field_bits();
+    pthread_rwlock_rdlock(&pk_coreLock);
+    if (pk_nds_active()) {
+        pthread_mutex_lock(&pk_ndsMemLock);
+        int state = pk_nds_field_bits();
+        pthread_mutex_unlock(&pk_ndsMemLock);
+        pthread_rwlock_unlock(&pk_coreLock);
+        return state;
+    }
+    pthread_rwlock_unlock(&pk_coreLock);
 #endif
     pthread_rwlock_wrlock(&pk_coreLock);
     int state = g.core && pk_is_gba(g.core) ? pk_field_observe(g.core) : 0;
@@ -556,10 +585,16 @@ bool pk_api_field_wild(uint32_t addr, bool wasOff) {
 
 int pk_api_field_step(bool runIndoors, int wildKeep) {
 #ifdef PK_NDS_ENABLED
+    pthread_rwlock_rdlock(&pk_coreLock);
     if (pk_nds_active()) {
+        pthread_mutex_lock(&pk_ndsMemLock);
         pk_nds_set_wild_off(wildKeep < 100);
-        return pk_nds_field_bits();
+        int state = pk_nds_field_bits();
+        pthread_mutex_unlock(&pk_ndsMemLock);
+        pthread_rwlock_unlock(&pk_coreLock);
+        return state;
     }
+    pthread_rwlock_unlock(&pk_coreLock);
 #endif
     if (wildKeep < 0) wildKeep = 0;
     if (wildKeep > 100) wildKeep = 100;
