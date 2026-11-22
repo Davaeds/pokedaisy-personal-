@@ -10,6 +10,10 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/melonds/src/NDS.h
     set(PK_NDS_GL OFF)
     set(PK_NDS_MULTI_CORE OFF)
     include("${CMAKE_CURRENT_SOURCE_DIR}/../../commonMain/cpp/pk_nds.cmake")
+    add_executable(pk_nds_field_test pk_nds_field_test.cpp)
+    target_link_libraries(pk_nds_field_test PRIVATE pk_nds)
+    add_test(NAME pk_nds_field COMMAND pk_nds_field_test)
+    set_tests_properties(pk_nds_field PROPERTIES TIMEOUT 30)
 endif()
 
 add_executable(pk_api_test pk_api_test.c)

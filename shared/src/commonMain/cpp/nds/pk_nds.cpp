@@ -337,6 +337,7 @@ bool pk_ndsm_init(const char* romPath, const char* savePath, int sampleRate)
         const auto* c = ds->nds->NDSCartSlot.GetCart();
         ds->field = pk_nds_field_game_rom(c->GetROM(), c->GetROMLength());
     }
+    pk_nds_field_reset_wild();
     LOGI("DS up: save %u bytes, %d Hz", ds->nds->GetNDSSaveLength(), sampleRate);
     return true;
 }
@@ -357,6 +358,7 @@ void pk_ndsm_deinit(void)
     delete ds;
     ds = nullptr;
     touch.store(0);
+    pk_nds_field_reset_wild();
 }
 
 bool pk_ndsm_active(void) { return ds != nullptr; }
@@ -588,6 +590,7 @@ static bool loadStateBytes(const u8* data, size_t len, bool keepSave)
     setArm9Shift(boostShift());
     if (!loaded) return false;
     pk_nds_call_reset();
+    pk_nds_field_reset_wild();
     if (keepSave) {
         u8* mem = const_cast<u8*>(ds->nds->GetNDSSave());
         if (mem && battery.size() == ds->nds->GetNDSSaveLength()) memcpy(mem, battery.data(), battery.size());

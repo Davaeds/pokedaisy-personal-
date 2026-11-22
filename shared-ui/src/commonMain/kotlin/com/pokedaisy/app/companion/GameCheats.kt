@@ -22,7 +22,7 @@ class GameCheats(
     val ds: Boolean = false,
 ) {
     private val closed = atomic(false)
-    private var store: CheatStore? = null
+    @kotlin.concurrent.Volatile private var store: CheatStore? = null
     private val current = atomic(emptyList<Cheat>())
     val list get() = current.value
     val hasEnabledCheats get() = supported && !closed.value && enabled() && list.any { it.enabled }

@@ -17,6 +17,7 @@ import com.pokedaisy.app.companion.data.gen5FlySpots
 import com.pokedaisy.app.companion.data.gen5OpenFlySpots
 import com.pokedaisy.app.core.PkApiCore
 import com.pokedaisy.app.game.GameSession
+import kotlinx.atomicfu.atomic
 
 /**
  * Gen 4 & Gen 5 Nintendo DS field actions (PC anywhere and FLY) driven through `pk_nds_call.h`
@@ -35,6 +36,19 @@ internal class IosDsFieldActions(
     private val actionStatus: (seq: Int) -> Int = PkApiCore::ndsActionStatus,
     private val actionResults: (seq: Int) -> IntArray? = PkApiCore::ndsActionResults,
 ) {
+    private val generation = atomic(0)
+
+    /** Invalidates in-flight DS PC/FLY requests across state loads, rewinds, or teardown. */
+    fun cancel() {
+        generation.incrementAndGet()
+    }
+
+    private fun isCurrent(visit: Int): Boolean = generation.value == visit
+
+    private fun send(visit: Int, block: () -> Unit) = deliver {
+        if (isCurrent(visit)) block()
+    }
+
     private fun dsConfig() = gen4ConfigFor(snapshot().game)
     private fun gen5Config() = gen5ConfigFor(snapshot().game)
     private fun gen5Spots() = gen5FlySpots(snapshot().game)
@@ -52,6 +66,9 @@ internal class IosDsFieldActions(
     private fun dsFlyer(): Pair<Int, Long>? = snapshot().party.withIndex().firstOrNull { (_, m) ->
         !m.isEgg && m.moves.any { it.id == GEN4_MOVE_FLY }
     }?.let { (i, m) -> i to m.personality }
+
+    private fun flyerMatches(targets: FlyTargets): Pair<Int, Long>? =
+        dsFlyer()?.takeIf { it.first == targets.flyerSlot && it.second == targets.flyerPersonality }
 
     fun openPc(done: (ItemUseOutcome) -> Unit) {
         if (!canPc()) return deliver { done(ItemUseOutcome(ItemUseResult.FAILED)) }
@@ -84,27 +101,41 @@ internal class IosDsFieldActions(
         if (gen5Fly()) {
             val cfg = gen5Config()
             val spot = cfg?.let { gen5FlySpotAt(it, mapsec, gen5Spots()) }
-            val flyer = dsFlyer()
+            val flyer = flyerMatches(targets)
             if (spot == null || !active()) return deliver { done(FlyResult.FAILED) }
-            if (flyer == null || flyer.first != targets.flyerSlot || flyer.second != targets.flyerPersonality) {
-                return deliver { done(FlyResult.NO_FLYER) }
-            }
-            handedOver()
+            if (flyer == null) return deliver { done(FlyResult.NO_FLYER) }
             var refused = false
-            dsAction(PkApiCore.NDS_ACTION_FLY, intArrayOf(flyer.first, spot.mapHeader, 0, 0), ran = { res ->
-                if (res != null && res[1] == 0) {
-                    refused = true
-                    ItemUseResult.FAILED
-                } else {
-                    ItemUseResult.USED
-                }
-            }) { o ->
+            var missingFlyer = false
+            dsAction(
+                action = PkApiCore.NDS_ACTION_FLY,
+                args = intArrayOf(flyer.first, spot.mapHeader, 0, 0),
+                beforeDispatch = {
+                    val liveFlyer = flyerMatches(targets)
+                    if (liveFlyer == null) {
+                        missingFlyer = true
+                        false
+                    } else {
+                        handedOver()
+                        true
+                    }
+                },
+                ran = { res ->
+                    if (res != null && res[1] == 0) {
+                        refused = true
+                        ItemUseResult.FAILED
+                    } else {
+                        ItemUseResult.USED
+                    }
+                },
+            ) { o ->
                 completed(
-                    when (o.result) {
-                        ItemUseResult.USED -> FlyResult.OK
-                        ItemUseResult.IN_BATTLE -> FlyResult.IN_BATTLE
-                        ItemUseResult.NOT_NOW -> FlyResult.NOT_NOW
-                        else -> if (refused) FlyResult.CANT_FLY_HERE else FlyResult.FAILED
+                    when {
+                        missingFlyer -> FlyResult.NO_FLYER
+                        o.result == ItemUseResult.USED -> FlyResult.OK
+                        o.result == ItemUseResult.IN_BATTLE -> FlyResult.IN_BATTLE
+                        o.result == ItemUseResult.NOT_NOW -> FlyResult.NOT_NOW
+                        refused -> FlyResult.CANT_FLY_HERE
+                        else -> FlyResult.FAILED
                     },
                 )
             }
@@ -112,18 +143,30 @@ internal class IosDsFieldActions(
         }
         if (dsFly()) {
             val spot = dsConfig()?.flySpots?.getOrNull(mapsec - 1)
-            val flyer = dsFlyer()
+            val flyer = flyerMatches(targets)
             if (spot == null || !active()) return deliver { done(FlyResult.FAILED) }
-            if (flyer == null || flyer.first != targets.flyerSlot || flyer.second != targets.flyerPersonality) {
-                return deliver { done(FlyResult.NO_FLYER) }
-            }
-            handedOver()
-            dsAction(PkApiCore.NDS_ACTION_FLY, intArrayOf(flyer.first, spot.mapHeader, spot.x, spot.z)) { o ->
+            if (flyer == null) return deliver { done(FlyResult.NO_FLYER) }
+            var missingFlyer = false
+            dsAction(
+                action = PkApiCore.NDS_ACTION_FLY,
+                args = intArrayOf(flyer.first, spot.mapHeader, spot.x, spot.z),
+                beforeDispatch = {
+                    val liveFlyer = flyerMatches(targets)
+                    if (liveFlyer == null) {
+                        missingFlyer = true
+                        false
+                    } else {
+                        handedOver()
+                        true
+                    }
+                },
+            ) { o ->
                 completed(
-                    when (o.result) {
-                        ItemUseResult.USED -> FlyResult.OK
-                        ItemUseResult.IN_BATTLE -> FlyResult.IN_BATTLE
-                        ItemUseResult.NOT_NOW -> FlyResult.NOT_NOW
+                    when {
+                        missingFlyer -> FlyResult.NO_FLYER
+                        o.result == ItemUseResult.USED -> FlyResult.OK
+                        o.result == ItemUseResult.IN_BATTLE -> FlyResult.IN_BATTLE
+                        o.result == ItemUseResult.NOT_NOW -> FlyResult.NOT_NOW
                         else -> FlyResult.FAILED
                     },
                 )
@@ -138,14 +181,16 @@ internal class IosDsFieldActions(
         val inBattle = snapshot().inBattle
         val cfg = dsConfig() ?: return deliver { done(FlyTargets(FlyResult.FAILED)) }
         val currentSession = session() ?: return deliver { done(FlyTargets(FlyResult.FAILED)) }
+        val visit = generation.value
         val spots = cfg.flySpots
         fun finish(t: FlyTargets) {
             Logs.i("fly targets (DS): $t")
             val shown = if (inBattle && t.result == FlyResult.NOT_NOW) t.copy(result = FlyResult.IN_BATTLE) else t
-            deliver { done(shown) }
+            send(visit) { done(shown) }
         }
         fun poll(seq: Int, left: Int) {
             currentSession.requestField(inBattle) { calls, _ ->
+                if (!isCurrent(visit)) return@requestField
                 val st = actionStatus(seq)
                 val res = if (st == 1) actionResults(seq) else null
                 when {
@@ -161,6 +206,7 @@ internal class IosDsFieldActions(
             }
         }
         currentSession.requestField(inBattle) { _, _ ->
+            if (!isCurrent(visit)) return@requestField
             val seq = postAction(PkApiCore.NDS_ACTION_FLY_CHECK, spots.size, 0, 0, 0)
             if (seq == 0) finish(FlyTargets(FlyResult.NOT_NOW)) else poll(seq, MAX_POLL_FRAMES)
         }
@@ -171,14 +217,16 @@ internal class IosDsFieldActions(
         val inBattle = snapshot().inBattle
         val cfg = gen5Config() ?: return deliver { done(FlyTargets(FlyResult.FAILED)) }
         val currentSession = session() ?: return deliver { done(FlyTargets(FlyResult.FAILED)) }
+        val visit = generation.value
         val spots = gen5Spots()
         fun finish(t: FlyTargets) {
             Logs.i("fly targets (Gen 5): $t")
             val shown = if (inBattle && t.result == FlyResult.NOT_NOW) t.copy(result = FlyResult.IN_BATTLE) else t
-            deliver { done(shown) }
+            send(visit) { done(shown) }
         }
         fun poll(seq: Int, left: Int) {
             currentSession.requestField(inBattle) { calls, _ ->
+                if (!isCurrent(visit)) return@requestField
                 val st = actionStatus(seq)
                 val res = if (st == 1) actionResults(seq) else null
                 when {
@@ -193,6 +241,7 @@ internal class IosDsFieldActions(
             }
         }
         currentSession.requestField(inBattle) { _, _ ->
+            if (!isCurrent(visit)) return@requestField
             val seq = postAction(PkApiCore.NDS_ACTION_FLY_CHECK, 0, 0, 0, 0)
             if (seq == 0) finish(FlyTargets(FlyResult.NOT_NOW)) else poll(seq, MAX_POLL_FRAMES)
         }
@@ -201,16 +250,18 @@ internal class IosDsFieldActions(
     private fun dsAction(
         action: Int,
         args: IntArray,
+        beforeDispatch: (() -> Boolean)? = null,
         ran: ((IntArray?) -> ItemUseResult)? = null,
         done: (ItemUseOutcome) -> Unit,
     ) {
         val currentSession = session().takeIf { active() }
             ?: return deliver { done(ItemUseOutcome(ItemUseResult.FAILED)) }
+        val visit = generation.value
         val inBattle = snapshot().inBattle
         fun finish(r: ItemUseResult) {
             val out = ItemUseOutcome(r)
             Logs.i("DS action $action: $out")
-            deliver {
+            send(visit) {
                 done(
                     if (inBattle && out.result == ItemUseResult.NOT_NOW) out.copy(result = ItemUseResult.IN_BATTLE)
                     else out,
@@ -219,6 +270,7 @@ internal class IosDsFieldActions(
         }
         fun poll(seq: Int, left: Int) {
             currentSession.requestField(inBattle) { _, _ ->
+                if (!isCurrent(visit)) return@requestField
                 when (actionStatus(seq)) {
                     1 -> finish(ran?.invoke(actionResults(seq)) ?: ItemUseResult.USED)
                     0 -> if (left > 0) poll(seq, left - 1) else finish(ItemUseResult.NOT_NOW)
@@ -227,6 +279,11 @@ internal class IosDsFieldActions(
             }
         }
         currentSession.requestField(inBattle) { _, _ ->
+            if (!isCurrent(visit)) return@requestField
+            if (beforeDispatch != null && !beforeDispatch()) {
+                finish(ItemUseResult.FAILED)
+                return@requestField
+            }
             val seq = postAction(action, args[0], args[1], args[2], args[3])
             if (seq == 0) finish(ItemUseResult.NOT_NOW) else poll(seq, MAX_POLL_FRAMES)
         }

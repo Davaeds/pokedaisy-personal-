@@ -129,9 +129,10 @@ int pk_nds_origin_heartgold(const uint8_t* rom, uint32_t romLen);
 int pk_nds_battle_command(const PkNdsFieldGame* game, uint32_t (*read32)(uint32_t addr));
 
 /**
- * EXP SHARE on the DS (Gen 4's US carts), after every frame: [mode] 0 off / 1 SPLIT / 2 FULL EXP, [mask] the party slots
- * that aren't eggs, [patched] FULL's patch is in (as this returned last time). Writes the battle's masks and puts FULL's
- * patch in or back ([write16] must also drop any compiled copy of the code). Returns whether the patch is in.
+ * EXP SHARE on the DS (Gen 4 / Gen 5 US carts), after every frame: [mode] 0 off / 1 SPLIT / 2 FULL EXP, [mask] the
+ * party slots that aren't eggs, [patched] legacy flag (FULL's recognized patch signature is restored whenever [mode] != 2,
+ * including on a fresh core after loading a state saved with FULL EXP). Writes the battle's masks and puts FULL's patch
+ * in or back ([write16] must also drop any compiled copy of the code). Returns whether the patch is in.
  */
 bool pk_nds_exp_share_tick(const PkNdsFieldGame* game, int mode, uint32_t mask, bool patched, uint32_t (*read32)(uint32_t),
                            void (*write32)(uint32_t, uint32_t), void (*write16)(uint32_t, uint16_t));

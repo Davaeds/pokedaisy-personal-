@@ -685,6 +685,125 @@ class IosDsGameplayHostTest {
     }
 
     @Test
+    fun dsFieldActionsCancelPendingJobsOnStateLoadAndRecheckFlyerOnEmuThread() {
+        val session = testSession()
+        var snap = SnapshotView(
+            connected = true,
+            game = GameKind.PLATINUM,
+            inBattle = false,
+            party = listOf(flyerMon(personality = 0xCAFEBABEL)),
+        )
+        var handedOver = 0
+        var pcUsed = 0
+        var flyUsed = 0
+        val posted = mutableListOf<List<Int>>()
+        var status = 0
+
+        val actions = IosDsFieldActions(
+            active = { true },
+            session = { session },
+            snapshot = { snap },
+            handedOver = { handedOver++ },
+            deliver = { it() },
+            pcUsed = { pcUsed++ },
+            flyUsed = { flyUsed++ },
+            postAction = { a, a0, a1, a2, a3 -> posted += listOf(a, a0, a1, a2, a3); 1 },
+            actionStatus = { status },
+            actionResults = { intArrayOf(1, 0, 1) },
+        )
+
+        // 1) State load (cancel) before emu-thread dispatch prevents posting PC and suppresses stale callback.
+        var pcOutcome: ItemUseOutcome? = null
+        actions.openPc { pcOutcome = it }
+        actions.cancel()
+        repeat(3) { session.serviceField(gba = false, gbOnField = true) }
+        assertTrue(posted.isEmpty(), "Cancelled PC job must not dispatch to native core")
+        assertNull(pcOutcome, "Cancelled PC job must not deliver stale completion")
+        assertEquals(0, handedOver)
+        assertEquals(0, pcUsed)
+
+        // 2) State load (cancel) mid-poll suppresses stale completion even if native later reports status=1.
+        status = 0
+        actions.openPc { pcOutcome = it }
+        session.serviceField(gba = false, gbOnField = true) // dispatches NDS_ACTION_PC
+        assertEquals(1, posted.size)
+        actions.cancel()
+        status = 1
+        repeat(3) { session.serviceField(gba = false, gbOnField = true) }
+        assertNull(pcOutcome, "Mid-poll cancelled PC job must not deliver completion")
+        assertEquals(0, handedOver)
+        assertEquals(0, pcUsed)
+
+        // 3) Flyer changes after caller initiates FLY but BEFORE emu thread dispatches NDS_ACTION_FLY:
+        //    recheck on emu thread aborts dispatch, skips handedOver, and delivers NO_FLYER.
+        posted.clear()
+        val staleTargets = FlyTargets(FlyResult.OK, listOf(1), flyerSlot = 0, flyerPersonality = 0xCAFEBABEL)
+        var flyResult: FlyResult? = null
+        actions.fly(1, staleTargets) { flyResult = it }
+        // Mutate party before the emu thread runs the queued requestField job.
+        snap = snap.copy(party = listOf(flyerMon(personality = 0xDEADBEEFL, hasFly = false)))
+        repeat(3) { session.serviceField(gba = false, gbOnField = true) }
+        assertTrue(posted.isEmpty(), "Stale flyer must abort before dispatching NDS_ACTION_FLY")
+        assertEquals(0, handedOver, "Aborted FLY must not close companion window")
+        assertEquals(0, flyUsed)
+        assertEquals(FlyResult.NO_FLYER, flyResult)
+    }
+
+    @Test
+    fun bindCheatsWithDeferredRefreshSkipsMainThreadRomScanUntilCoreStart() {
+        val dir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "pokedaisy-ds-defer-cheats-${Random.nextLong().toULong()}"
+        FileSystem.SYSTEM.createDirectories(dir)
+        val telemetry = TelemetryStore()
+        val battle = GameBattleInput(telemetry, romCode = null, romRev = 0)
+        val patcher = object : RomOptionPatcher {
+            override fun patch(expectAt: Long, expect: ByteArray, at: Long, value: ByteArray) = false
+            override fun unpatch() {}
+        }
+        val runtime = GameRuntime(
+            session = testSession(),
+            telemetry = telemetry,
+            prefs = iosPreferences,
+            battle = battle,
+            optionPatcher = patcher,
+            optionsAllowed = { true },
+        )
+        try {
+            val storeFile = dir / "abcd1234.cheats"
+            CheatStore(storeFile).save(listOf(Cheat("AR Test", listOf("02100800 12345678"), enabled = true)))
+            var openCalls = 0
+            var romKey: String? = null
+            val submitted = mutableListOf<String>()
+
+            // Binding on UIKit main thread with refreshOnBind = false must NOT call openStore / scan the ROM.
+            val bound = runtime.bindCheats(
+                supported = true,
+                openStore = {
+                    openCalls++
+                    romKey?.let { CheatStore(dir / "$it.cheats") }
+                },
+                enabled = { true },
+                submit = { submitted += it },
+                ds = true,
+                refreshOnBind = false,
+            )
+            assertEquals(0, openCalls, "bindCheats(refreshOnBind=false) must not scan ROM or open store on main thread")
+            assertFalse(bound.editable)
+            assertTrue(bound.list.isEmpty())
+
+            // Once background onCoreStarted computes the CRC key and calls start(), cheats load once with no extra scan.
+            romKey = "abcd1234"
+            bound.start()
+            assertEquals(1, openCalls)
+            assertTrue(bound.editable)
+            assertEquals(1, bound.list.size)
+            assertTrue(submitted.last().contains("02100800 12345678"))
+        } finally {
+            runtime.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
     fun iosDsShotsCapturesWidePublishCpuIntsFrames() {
         val fb = IosFrameBuffer()
         val shots = IosDsShots { fb.snapshotLatestCpuFrame() }

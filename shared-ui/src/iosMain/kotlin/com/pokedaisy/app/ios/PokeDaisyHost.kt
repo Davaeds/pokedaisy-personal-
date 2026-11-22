@@ -116,6 +116,7 @@ object PokeDaisyHost {
     private var items by mutableStateOf<com.pokedaisy.app.companion.ItemUse?>(null)
     @Volatile private var evolution: com.pokedaisy.app.companion.FieldTradeEvolution? = null
     @Volatile private var flash: com.pokedaisy.app.companion.FieldFlashAction? = null
+    @Volatile private var dsFieldActions: IosDsFieldActions? = null
     private var fly by mutableStateOf<com.pokedaisy.app.companion.FlyAction?>(null)
 
     private inline fun onMain(crossinline block: () -> Unit) {
@@ -434,6 +435,9 @@ object PokeDaisyHost {
         val ra = IosAchievements.session
         var restoredProgress: ByteArray? = null
         var flewAnywhere = false
+        val (code, revision) = (if (gba || nds)
+            RomIdentityReader.forPath(romPath.toPath()).header(nds = nds) else null) ?: (null to 0)
+        val romOrigin = nds && com.pokedaisy.app.companion.data.DsWildRates.isOriginHeartGold(romPath.toPath(), code.orEmpty())
         fun stateLoaded(runtime: com.pokedaisy.app.companion.GameRuntime, state: Path, applyProgress: (ByteArray?) -> Unit) {
             runtime.afterStateLoad(
                 restoreProgress = { applyProgress(StateFiles.readAchievementProgress(state)) },
@@ -442,7 +446,7 @@ object PokeDaisyHost {
                 companionState = state,
             )
             activeCheats?.apply()
-            if (nds) g.requestDsCodeSync()
+            if (nds && com.pokedaisy.app.companion.data.DsWildRates.supportsCodeMods(code)) g.requestDsCodeSync()
         }
         val resume = StateResume(files,
             write = IosAchievements::writeState, read = { PkApiCore.loadState(it.toString()) },
@@ -452,9 +456,6 @@ object PokeDaisyHost {
                 // The startup state supplies progress to the achievement session once the ROM attaches.
                 currentRuntime?.let { runtime -> stateLoaded(runtime, state) { restoredProgress = it } }
             })
-        val (code, revision) = (if (gba || nds)
-            RomIdentityReader.forPath(romPath.toPath()).header(nds = nds) else null) ?: (null to 0)
-        val romOrigin = nds && com.pokedaisy.app.companion.data.DsWildRates.isOriginHeartGold(romPath.toPath(), code.orEmpty())
         if (nds) {
             g.ndsGameCode = code.orEmpty()
             g.ndsCpuBoost = iosPreferences.dsCpuBoost
@@ -635,7 +636,7 @@ object PokeDaisyHost {
             deliver = { result -> onMain { result(); if (companionLive() && nds) sample() } },
             pcUsed = { onMain { if (game === g) FeatureTips.used(TipId.PC) } },
             flyUsed = { onMain { if (game === g) FeatureTips.used(TipId.FLY) } },
-        )
+        ).also { dsFieldActions = it }
         val classicFly = com.pokedaisy.app.companion.ClassicFlyAction(sharedItems, readSupport, currentSession) {
             onMain { if (screen?.state?.side?.windowOpen == true) screen?.state?.hide() }
         }
@@ -700,10 +701,10 @@ object PokeDaisyHost {
                 if (dsFields.canPc()) dsFields.openPc(done) else sharedPc.open(done)
         }
         val currentSettings = settings!!
+        val romCrcKey = kotlinx.atomicfu.atomic<String?>(null)
         val currentCheats = p.bindCheats(
             supported = gba || nds,
-            openStore = { com.pokedaisy.app.cheats.CheatStore.forCrc(appFilesDir(),
-                com.pokedaisy.app.companion.data.romCrc32(romPath.toPath()).toString(16).padStart(8, '0')) },
+            openStore = { romCrcKey.value?.let { key -> com.pokedaisy.app.cheats.CheatStore.forCrc(appFilesDir(), key) } },
             enabled = { currentSettings.cheatsEnabled },
             submit = { text ->
                 fun apply() {
@@ -722,9 +723,10 @@ object PokeDaisyHost {
                 if (g.isEmuThread) apply() else g.postToEmu(::apply)
             },
             ds = nds,
+            refreshOnBind = false,
         ).also { activeCheats = it }
         val currentBattle = battle!!
-        g.beforeRewind = { p.cancelFieldActions(); currentBattle.cancel(); g.ndsTaps.cancel() }
+        g.beforeRewind = { p.cancelFieldActions(); dsFields.cancel(); currentBattle.cancel(); g.ndsTaps.cancel() }
         val currentOptions = p.options
         var lookScanStarted = false
         var achievementsAttached = false
@@ -732,6 +734,7 @@ object PokeDaisyHost {
             if (game === g) {
                 val crc = runCatching { com.pokedaisy.app.companion.data.romCrc32(romPath.toPath()) }.getOrDefault(0L)
                 val key = crc.toString(16).padStart(8, '0')
+                romCrcKey.value = key
                 val blocked = com.pokedaisy.app.companion.data.BlockedGames.forCrc(key) != null
                 val tables = when {
                     blocked -> 0L
@@ -750,7 +753,7 @@ object PokeDaisyHost {
                 g.setExpandedTables(tables)
                 if (nds) {
                     val rates = if (blocked) IntArray(0)
-                        else com.pokedaisy.app.companion.data.DsWildRates.resolve(romPath.toPath(), code.orEmpty()) ?: IntArray(0)
+                        else com.pokedaisy.app.companion.data.DsWildRates.resolve(romPath.toPath(), code.orEmpty(), isOrigin = romOrigin) ?: IntArray(0)
                     PkApiCore.ndsWildRates(rates)
                 }
                 p.start(romPath.toPath(), if (gba) code else null, crc, gba = gba, areaMapCrc = if (nds) 0L else tables, nds = nds)
@@ -831,7 +834,7 @@ object PokeDaisyHost {
             touch.releaseKeys()
             if (nds) PkApiCore.ndsTouch(false, 0, 0)
         }
-        g.beforeStateTransaction = { p.cancelFieldActions(); currentBattle.cancel() }
+        g.beforeStateTransaction = { p.cancelFieldActions(); dsFields.cancel(); currentBattle.cancel() }
         slots = p.bindStates { StateSlotController(files, onCore = g::withState,
             write = IosAchievements::writeState, read = { PkApiCore.loadState(it.toString()) },
             allowed = { action ->
@@ -957,6 +960,8 @@ object PokeDaisyHost {
         playerLook?.close()
         playerLook = null
         playback?.quiesce()
+        dsFieldActions?.cancel()
+        dsFieldActions = null
         items = null
         fly = null
         flash = null

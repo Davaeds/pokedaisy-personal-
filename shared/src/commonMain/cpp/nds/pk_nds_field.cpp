@@ -907,6 +907,8 @@ static int holding5;
 void pk_nds_field_reset_wild(void)
 {
     holding = holding5 = checked = 0;
+    checkedData = checkedMap = 0;
+    heldData = heldMap = heldTable = heldZone5 = 0;
     gen5SwitchAsked = gen5ForgetAsked = 0;
     gen5SinceBattle = -1;
 }
@@ -1153,10 +1155,11 @@ bool pk_nds_exp_share_tick(const PkNdsFieldGame* g, int mode, uint32_t mask, boo
         orig &= now == e->sites[k].orig;
         ours &= now == e->sites[k].patched;
     }
+    (void) patched;
     if (mode == 2 && orig) {
         for (int k = 0; k < e->n; k++) write16(e->sites[k].addr, e->sites[k].patched);
         ours = true;
-    } else if (mode != 2 && patched && ours) {
+    } else if (mode != 2 && ours) {
         for (int k = 0; k < e->n; k++) write16(e->sites[k].addr, e->sites[k].orig);
         ours = false;
     }

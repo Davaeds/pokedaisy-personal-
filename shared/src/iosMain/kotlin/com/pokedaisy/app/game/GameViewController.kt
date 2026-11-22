@@ -80,7 +80,7 @@ class GameViewController(
 ) : UIViewController(nibName = null, bundle = null) {
     private val renderer = GameRenderer.create()
     private val queue = renderer?.device?.newCommandQueue()
-    private val frameBuffer = IosFrameBuffer()
+    internal val frameBuffer = IosFrameBuffer()
     /** Double-buffered 256x192 RGBA bottom screen staged on the emulator thread for Compose [NdsBottomScreen]. */
     val ndsBottomBuffer = IosNdsBottomBuffer()
     /** True while the active native core is running a Nintendo DS cart (melonDS). */
@@ -218,8 +218,8 @@ class GameViewController(
         if (on) camera.ndsMode(true)
     }
 
-    /** Computes and publishes the DS EXPAND window on the emu thread (internal seam for deterministic tests). */
-    internal fun stepDsWidePreFrameOnEmuThread(
+    /** Production pre-frame EXPAND helper: reconciles camera & native EXPAND state and publishes the viewport window. */
+    internal fun computeWideWindowOnEmuThread(
         cameraX: Float,
         cameraY: Float,
         walking: Boolean,
@@ -231,34 +231,47 @@ class GameViewController(
             camera.stickX = cameraX
             camera.stickY = cameraY
             camera.walking = walking
-            val scene = ndsWideSceneSource()
+            val scene = if (ndsActive) ndsWideSceneSource() else PkApiCore.wideScene
             if (nowNanos != null) camera.frame(scene, nowNanos) else camera.frame(scene)
         }.getOrElse {
+            // Keep this run on the ordinary picture; a settings refresh must not re-enable a failing camera.
             wideTables = 0
             expanded = false
             wideApplied = 0
             ndsPendingWindow = null
-            ndsWideEnableSink(false)
-            ndsWideWindowSink(0, 0, 0, 0)
+            if (ndsActive) {
+                ndsWideEnableSink(false)
+                ndsWideWindowSink(0, 0, 0, 0)
+            } else {
+                PkApiCore.configureWide(0)
+            }
             notifyPictureChanged()
             null
         } else null
-        if (window != null) ndsWideWindowSink(window.x, window.y, window.w, window.h)
-        else ndsWideWindowSink(0, 0, 0, 0)
+        if (ndsActive) {
+            if (window != null) ndsWideWindowSink(window.x, window.y, window.w, window.h)
+            else ndsWideWindowSink(0, 0, 0, 0)
+        } else {
+            if (window != null) PkApiCore.setWideView(window.x, window.y, window.w, window.h)
+            else PkApiCore.setWideView(0, 0, 0, 0)
+        }
         return window
     }
 
-    internal fun stageDsFrameForTest(
-        window: WideCamera.Window?,
-        fallbackPixels: ByteArray,
-    ): Boolean {
+    /** Records the window of the most recently drawn DS frame (called right after `ndsFrameDrawn`). */
+    internal fun recordDrawnDsWindowOnEmuThread(window: WideCamera.Window?) {
         ndsPendingWindow = if (expanded && wideApplied != 0L) window else null
+    }
+
+    /** Production DS frame-staging helper: stages wide RGBA8888 output when available, else falls back cleanly to 256x192. */
+    internal fun stageDsFrameOnEmuThread(publishFallback: () -> Boolean = ::publishNativeDsTopFrame): Boolean {
         val activeWindow = if (expanded && wideApplied != 0L) ndsPendingWindow else null
+        var stagedWide = false
         if (activeWindow != null && activeWindow.w > 0 && activeWindow.h > 0) {
             val need = activeWindow.w * activeWindow.h
             if (ndsWidePixels.size < need) ndsWidePixels = IntArray(need)
             if (ndsWideDrawSink(ndsWidePixels, activeWindow.x, activeWindow.y, activeWindow.w, activeWindow.h)) {
-                return frameBuffer.publishCpuInts(
+                stagedWide = frameBuffer.publishCpuInts(
                     ndsWidePixels,
                     logicalW = activeWindow.w,
                     logicalH = activeWindow.h,
@@ -268,12 +281,19 @@ class GameViewController(
                 )
             }
         }
-        return frameBuffer.publishCpuBytes(
-            fallbackPixels,
-            logicalW = PkApiCore.NDS_WIDTH,
-            logicalH = PkApiCore.NDS_HEIGHT,
-            texelW = PkApiCore.NDS_WIDTH,
-            texelH = PkApiCore.NDS_HEIGHT,
+        val staged = if (stagedWide) true else publishFallback()
+        PkApiCore.ndsBottom()?.let { ndsBottomBuffer.publish(it) }
+        return staged
+    }
+
+    private fun publishNativeDsTopFrame(): Boolean {
+        val px = PkApiCore.video() ?: return false
+        return frameBuffer.publishCpuFrame(
+            px,
+            logicalW = PkApiCore.videoWidth,
+            logicalH = PkApiCore.videoHeight,
+            texelW = PkApiCore.videoWidth,
+            texelH = PkApiCore.videoHeight,
             window = null,
         )
     }
@@ -1047,32 +1067,12 @@ class GameViewController(
             }
             val keys = if (rewindingApplied || (ndsActive && dsField.dsHeld)) 0 else frameKeys(held)
             if (shouldYield() || !active || uiPaused) break
-            applyPendingCameraOnEmuThread()
-            val window = if (expanded && wideSupported) runCatching {
-                camera.stickX = snapshot.cameraX; camera.stickY = snapshot.cameraY
-                camera.walking = held and 0xF0 != 0
-                camera.frame(if (ndsActive) ndsWideSceneSource() else PkApiCore.wideScene)
-            }.getOrElse {
-                // Keep this run on the ordinary picture; a settings refresh must not re-enable a failing camera.
-                wideTables = 0
-                expanded = false
-                wideApplied = 0
-                ndsPendingWindow = null
-                if (ndsActive) {
-                    ndsWideEnableSink(false)
-                    ndsWideWindowSink(0, 0, 0, 0)
-                } else {
-                    PkApiCore.configureWide(0)
-                }
-                notifyPictureChanged()
-                null
-            } else null
-            if (ndsActive) {
-                if (window != null) ndsWideWindowSink(window.x, window.y, window.w, window.h)
-                else ndsWideWindowSink(0, 0, 0, 0)
-            } else {
-                if (window != null) PkApiCore.setWideView(window.x, window.y, window.w, window.h)
-                else PkApiCore.setWideView(0, 0, 0, 0)
+            val window = computeWideWindowOnEmuThread(
+                cameraX = snapshot.cameraX,
+                cameraY = snapshot.cameraY,
+                walking = held and 0xF0 != 0,
+            )
+            if (!ndsActive) {
                 // Capped FF draws its final frame; uncapped FF always draws one even if its time budget expires early.
                 PkApiCore.setWideDraw(frame == frames - 1 || rate == 0.0 && frame == 0)
             }
@@ -1103,7 +1103,7 @@ class GameViewController(
             }
             if (frameDrawn) {
                 drewNdsFrame = true
-                ndsPendingWindow = if (expanded && wideApplied != 0L) window else null
+                recordDrawnDsWindowOnEmuThread(window)
             }
             if (!ndsActive) {
                 if (!PkApiCore.wideSkipped) pictureWindow = window.takeIf { PkApiCore.wideWidth > 0 }
@@ -1130,35 +1130,7 @@ class GameViewController(
 
     private fun stageFrameOnEmuThread() {
         if (ndsActive) {
-            val activeWindow = if (expanded && wideApplied != 0L) ndsPendingWindow else null
-            var stagedWide = false
-            if (activeWindow != null && activeWindow.w > 0 && activeWindow.h > 0) {
-                val need = activeWindow.w * activeWindow.h
-                if (ndsWidePixels.size < need) ndsWidePixels = IntArray(need)
-                if (ndsWideDrawSink(ndsWidePixels, activeWindow.x, activeWindow.y, activeWindow.w, activeWindow.h)) {
-                    stagedWide = frameBuffer.publishCpuInts(
-                        ndsWidePixels,
-                        logicalW = activeWindow.w,
-                        logicalH = activeWindow.h,
-                        texelW = activeWindow.w,
-                        texelH = activeWindow.h,
-                        window = activeWindow,
-                    )
-                }
-            }
-            if (!stagedWide) {
-                PkApiCore.video()?.let { px ->
-                    frameBuffer.publishCpuFrame(
-                        px,
-                        logicalW = PkApiCore.videoWidth,
-                        logicalH = PkApiCore.videoHeight,
-                        texelW = PkApiCore.videoWidth,
-                        texelH = PkApiCore.videoHeight,
-                        window = null,
-                    )
-                }
-            }
-            PkApiCore.ndsBottom()?.let { ndsBottomBuffer.publish(it) }
+            stageDsFrameOnEmuThread()
             return
         }
         val activeWindow = if (expanded) pictureWindow?.takeIf {
@@ -1255,6 +1227,7 @@ internal class DsCodePatches {
 
     private val syncDue = atomic(false)
     private val arm9Ready = atomic(false)
+    private val reconcileLoadedState = atomic(false)
     @Volatile private var textFound: DsInstantText.Found? = null
     @Volatile private var tmsFound: DsReusableTms.Found? = null
     private var textTries = 0
@@ -1262,7 +1235,10 @@ internal class DsCodePatches {
     private var frames = 0
 
     fun requestSync(stateLoaded: Boolean) {
-        if (stateLoaded) arm9Ready.value = true
+        if (stateLoaded) {
+            arm9Ready.value = true
+            reconcileLoadedState.value = true
+        }
         syncDue.value = true
     }
 
@@ -1273,18 +1249,20 @@ internal class DsCodePatches {
         tmsTries = 0
         frames = 0
         arm9Ready.value = false
+        reconcileLoadedState.value = false
         syncDue.value = false
     }
 
     fun tick(read: (Long, Int) -> ByteArray, write: (Long, ByteArray) -> Boolean) {
         frames++
         val forced = syncDue.getAndSet(false)
-        if (!forced && frames % PERIOD_FRAMES != 0) return
+        val loaded = reconcileLoadedState.getAndSet(false)
+        if (!forced && !loaded && frames % PERIOD_FRAMES != 0) return
         val canScan = arm9Ready.value || frames >= BOOT_SETTLE_FRAMES
 
         val tms = tmsFound ?: run {
-            if (reusableTms && canScan && tmsTries < MAX_TRIES) {
-                tmsTries++
+            if (canScan && (loaded || (reusableTms && tmsTries < MAX_TRIES))) {
+                if (reusableTms) tmsTries++
                 DsReusableTms.find(read)?.also { tmsFound = it }
             } else null
         }
@@ -1293,8 +1271,8 @@ internal class DsCodePatches {
         }
 
         val text = textFound ?: run {
-            if (instantText && canScan && textTries < MAX_TRIES) {
-                textTries++
+            if (canScan && (loaded || (instantText && textTries < MAX_TRIES))) {
+                if (instantText) textTries++
                 DsInstantText.find(read)?.also { textFound = it }
             } else null
         }

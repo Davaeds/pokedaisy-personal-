@@ -200,10 +200,10 @@ class GameRuntime(
         }
 
     fun bindCheats(supported: Boolean, openStore: () -> CheatStore?, enabled: () -> Boolean,
-                   submit: (String) -> Unit, ds: Boolean = false): GameCheats =
+                   submit: (String) -> Unit, ds: Boolean = false, refreshOnBind: Boolean = true): GameCheats =
         cheats ?: GameCheats(supported, openStore, enabled, submit, ds = ds).also {
             cheats = it
-            if (closed.value) it.close() else it.refresh()
+            if (closed.value) it.close() else if (refreshOnBind) it.refresh()
         }
 
     /** Configure once per loaded game. Capture uses [game], decode runs on the sampler worker, delivery uses [deliver]. */

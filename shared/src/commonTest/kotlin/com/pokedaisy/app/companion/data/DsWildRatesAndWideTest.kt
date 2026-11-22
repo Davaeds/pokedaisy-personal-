@@ -50,11 +50,13 @@ class DsWildRatesAndWideTest {
             assertFalse(DsWildRates.supportsCodeMods(code), "$code must not claim Gen 4 code mod support")
         }
 
-        // Retail wild-rate tables return non-empty [map, grass, surf] triples.
+        // Retail wild-rate tables return non-empty [map, grass, surf] triples via both eager resolve() and lazy resolver().
         for (code in listOf("CPUE", "CPUF", "IPKE", "IPKD", "IPKF", "IPGE", "IPGD", "IPGF", "IRBO", "IRBF", "IRAO", "IRAF", "IREO", "IRDO")) {
+            val lazy = assertNotNull(DsWildRates.resolver(path = null, code = code), "$code lazy resolver missing")
             val rates = assertNotNull(DsWildRates.retailRatesForCode(code), "$code wild rates missing")
             assertTrue(rates.isNotEmpty(), "$code wild rates should not be empty")
             assertTrue(rates.size % 3 == 0, "$code wild rates must be triples")
+            assertContentEquals(rates, lazy())
             assertContentEquals(rates, DsWildRates.resolve(path = null, code = code))
         }
 
@@ -64,6 +66,7 @@ class DsWildRatesAndWideTest {
         val portRates = assertNotNull(DsWildRates.retailRatesForCode(port.code))
         assertTrue(portRates.isNotEmpty() && portRates.size % 3 == 0)
 
+        assertNull(DsWildRates.resolver(path = null, code = "XXXX"))
         assertNull(DsWildRates.retailRatesForCode("XXXX"))
         assertNull(DsWildRates.resolve(path = null, code = ""))
     }
