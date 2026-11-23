@@ -31,12 +31,14 @@ internal data class IosPalParkRequest(
     val gba: String? = null,
     val ds: String? = null,
     val pick: BoxSlot? = null,
+    val expected: IosMonIdentity? = null,
 )
 
 internal data class IosPokeTransferRequest(
     val gen4: String? = null,
     val gen5: String? = null,
     val pick: BoxSlot? = null,
+    val expected: IosMonIdentity? = null,
 )
 
 private class OpenPalPark(
@@ -61,8 +63,8 @@ internal fun IosPalPark(
 ) = SaveEditorText {
     val m = rememberGbaTextMetrics()
     val scope = rememberCoroutineScope()
-    var gbaGames by remember(paths) { mutableStateOf<List<String>?>(null) }
-    var dsGames by remember(paths) { mutableStateOf<List<String>?>(null) }
+    var gbaGames by remember(paths) { mutableStateOf<List<IosSaveCandidate>?>(null) }
+    var dsGames by remember(paths) { mutableStateOf<List<IosSaveCandidate>?>(null) }
     var from by remember(request) { mutableStateOf(request.gba) }
     var to by remember(request) { mutableStateOf(request.ds) }
     var open by remember(request) { mutableStateOf<OpenPalPark?>(null) }
@@ -71,11 +73,9 @@ internal fun IosPalPark(
     var notice by remember(request) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(paths) {
-        val (gba, ds) = withContext(Dispatchers.Default) {
-            editableIosGames(paths, gen = IosSaveGen.GEN3) to editableIosGames(paths, gen = IosSaveGen.GEN4)
-        }
-        gbaGames = gba
-        dsGames = ds
+        val scanned = withContext(Dispatchers.Default) { scanIosSaveCandidates(paths) }
+        gbaGames = scanned.filter { it.gen == IosSaveGen.GEN3 }
+        dsGames = scanned.filter { it.gen == IosSaveGen.GEN4 }
     }
 
     fun chooseAgain() {
@@ -95,10 +95,7 @@ internal fun IosPalPark(
         if (a is IosSaveFile.Ready.Gen3 && b is IosSaveFile.Ready.Gen4 && a.path != b.path) {
             val state = PalParkState(a.tradeSide(gbaName), b.tradeSide(dsName))
             if (reload == 0) {
-                request.pick?.let { pick ->
-                    state.boxGba = pick.box
-                    state.toggle(pick)
-                }
+                applyPreselectedPalParkPick(state, request.pick, request.expected)
             }
             open = OpenPalPark(a, b, state)
         } else {
@@ -159,8 +156,10 @@ internal fun IosPalPark(
     } else {
         val gba = gbaGames
         val ds = dsGames
+        val sourceSave = source?.let { s -> gba?.firstOrNull { it.path == s }?.savePath }
+        val dsChoices = ds.orEmpty().filter { sourceSave == null || it.savePath != sourceSave }.map { it.path }
         val loading = gba == null || ds == null || target != null
-        val missing = !loading && (gba.isNullOrEmpty() || ds.isNullOrEmpty())
+        val missing = !loading && (gba.isNullOrEmpty() || dsChoices.isEmpty())
         if (loading || missing) {
             val message = if (loading) tr("LOADING…")
                 else tr("PAL PARK needs a GBA game (FireRed, LeafGreen, Emerald, Ruby or Sapphire) and Diamond, Pearl, HeartGold, SoulSilver or Platinum, each with a save it can read, saved once in the game.")
@@ -168,12 +167,11 @@ internal fun IosPalPark(
             OptionConfirm(tk("PAL PARK"), message, tr("CLOSE"), m,
                 onConfirm = close, onDismiss = close, cancelLabel = null)
         } else if (source == null) {
-            val list = gba!!
+            val list = gba!!.map { it.path }
             OptionSelector(tk("BRING FROM"), list, list.first(), title, m,
                 onPick = { from = it }, onDismiss = onClose)
         } else {
-            val list = ds!!
-            OptionSelector(tk("BRING TO"), list, list.first(), title, m,
+            OptionSelector(tk("BRING TO"), dsChoices, dsChoices.first(), title, m,
                 onPick = { to = it },
                 onDismiss = { if (request.gba != null) onClose() else from = null })
         }
@@ -191,8 +189,8 @@ internal fun IosPokeTransfer(
 ) = SaveEditorText {
     val m = rememberGbaTextMetrics()
     val scope = rememberCoroutineScope()
-    var gen4Games by remember(paths) { mutableStateOf<List<String>?>(null) }
-    var gen5Games by remember(paths) { mutableStateOf<List<String>?>(null) }
+    var gen4Games by remember(paths) { mutableStateOf<List<IosSaveCandidate>?>(null) }
+    var gen5Games by remember(paths) { mutableStateOf<List<IosSaveCandidate>?>(null) }
     var from by remember(request) { mutableStateOf(request.gen4) }
     var to by remember(request) { mutableStateOf(request.gen5) }
     var open by remember(request) { mutableStateOf<OpenPokeTransfer?>(null) }
@@ -201,11 +199,9 @@ internal fun IosPokeTransfer(
     var notice by remember(request) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(paths) {
-        val (g4, g5) = withContext(Dispatchers.Default) {
-            editableIosGames(paths, gen = IosSaveGen.GEN4) to editableIosGames(paths, gen = IosSaveGen.GEN5)
-        }
-        gen4Games = g4
-        gen5Games = g5
+        val scanned = withContext(Dispatchers.Default) { scanIosSaveCandidates(paths) }
+        gen4Games = scanned.filter { it.gen == IosSaveGen.GEN4 }
+        gen5Games = scanned.filter { it.gen == IosSaveGen.GEN5 }
     }
 
     fun chooseAgain() {
@@ -225,10 +221,7 @@ internal fun IosPokeTransfer(
         if (a is IosSaveFile.Ready.Gen4 && b is IosSaveFile.Ready.Gen5 && a.path != b.path) {
             val state = PokeTransferState(g4Name, a.editor(), g5Name, b.editor())
             if (reload == 0) {
-                request.pick?.let { pick ->
-                    state.boxGen4 = pick.box
-                    state.toggle(pick)
-                }
+                applyPreselectedPokeTransferPick(state, request.pick, request.expected)
             }
             open = OpenPokeTransfer(a, b, state)
         } else {
@@ -289,8 +282,10 @@ internal fun IosPokeTransfer(
     } else {
         val g4 = gen4Games
         val g5 = gen5Games
+        val sourceSave = source?.let { s -> g4?.firstOrNull { it.path == s }?.savePath }
+        val g5Choices = g5.orEmpty().filter { sourceSave == null || it.savePath != sourceSave }.map { it.path }
         val loading = g4 == null || g5 == null || target != null
-        val missing = !loading && (g4.isNullOrEmpty() || g5.isNullOrEmpty())
+        val missing = !loading && (g4.isNullOrEmpty() || g5Choices.isEmpty())
         if (loading || missing) {
             val message = if (loading) tr("LOADING…")
                 else tr("POKé TRANSFER needs Diamond, Pearl, HeartGold, SoulSilver or Platinum and Black, White, Black 2 or White 2, each with a save it can read, saved once in the game.")
@@ -298,12 +293,11 @@ internal fun IosPokeTransfer(
             OptionConfirm(tk("POKé TRANSFER"), message, tr("CLOSE"), m,
                 onConfirm = close, onDismiss = close, cancelLabel = null)
         } else if (source == null) {
-            val list = g4!!
+            val list = g4!!.map { it.path }
             OptionSelector(tk("SEND FROM"), list, list.first(), title, m,
                 onPick = { from = it }, onDismiss = onClose)
         } else {
-            val list = g5!!
-            OptionSelector(tk("SEND TO"), list, list.first(), title, m,
+            OptionSelector(tk("SEND TO"), g5Choices, g5Choices.first(), title, m,
                 onPick = { to = it },
                 onDismiss = { if (request.gen4 != null) onClose() else from = null })
         }

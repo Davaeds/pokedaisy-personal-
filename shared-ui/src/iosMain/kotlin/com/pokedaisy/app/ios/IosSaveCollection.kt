@@ -23,8 +23,9 @@ private class CollectedGame(val path: String, val label: String, val save: IosSa
 @Composable
 internal fun IosSaveCollection(
     paths: List<String>, label: (String) -> String, state: CollectionState, onClose: () -> Unit,
-    onOpen: (String, MonRef) -> Unit, onTrade: (String, MonRef) -> Unit,
-    onPalPark: (String, BoxSlot) -> Unit = { _, _ -> },
+    onOpen: (String, MonRef, IosMonIdentity) -> Unit,
+    onTrade: (String, MonRef, IosMonIdentity) -> Unit,
+    onPalPark: (String, BoxSlot, IosMonIdentity) -> Unit = { _, _, _ -> },
 ) = SaveEditorText {
     val m = rememberGbaTextMetrics()
     var games by remember(state) { mutableStateOf<List<CollectedGame>>(emptyList()) }
@@ -48,11 +49,11 @@ internal fun IosSaveCollection(
         }
     }
     CollectionScreen(state, m, onClose, icons = { games.getOrNull(it)?.save?.icons },
-        onOpen = { item -> games.getOrNull(item.source)?.let { onOpen(it.path, item.at) } },
-        onTrade = { item -> games.getOrNull(item.source)?.let { onTrade(it.path, item.at) } },
+        onOpen = { item -> games.getOrNull(item.source)?.let { onOpen(it.path, item.at, IosMonIdentity.of(item.mon)) } },
+        onTrade = { item -> games.getOrNull(item.source)?.let { onTrade(it.path, item.at, IosMonIdentity.of(item.mon)) } },
         onPalPark = { item ->
             games.getOrNull(item.source)?.let { game ->
-                (item.at as? MonRef.Pc)?.at?.let { slot -> onPalPark(game.path, slot) }
+                (item.at as? MonRef.Pc)?.at?.let { slot -> onPalPark(game.path, slot, IosMonIdentity.of(item.mon)) }
             }
         },
     )

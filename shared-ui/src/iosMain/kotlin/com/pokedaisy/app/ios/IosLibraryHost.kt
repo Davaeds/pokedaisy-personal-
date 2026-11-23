@@ -81,6 +81,7 @@ internal class IosLibraryHost(
     private var choosingEditSave by mutableStateOf(false)
     private var collection by mutableStateOf<CollectionState?>(null)
     private var collectionPick: MonRef? = null
+    private var collectionExpected: IosMonIdentity? = null
     private var tradeRequest by mutableStateOf<IosTradeRequest?>(null)
     private var palParkRequest by mutableStateOf<IosPalParkRequest?>(null)
     private var pokeTransferRequest by mutableStateOf<IosPokeTransferRequest?>(null)
@@ -198,16 +199,16 @@ internal class IosLibraryHost(
                             IosPokeTransfer(paths, pokeTransfer, ::label, onClose = { pokeTransferRequest = null }, onSaved = ::refreshGames)
                         } else if (edit != null) {
                             IosSaveEditor(edit, label(edit), paths, ::label,
-                                onClose = { editingSave = null; collectionPick = null },
+                                onClose = { editingSave = null; collectionPick = null; collectionExpected = null },
                                 onSaved = ::refreshGames, onTrade = { tradeRequest = it },
                                 onPalPark = { palParkRequest = it }, onPokeTransfer = { pokeTransferRequest = it },
-                                initialPick = collectionPick)
+                                initialPick = collectionPick, initialExpected = collectionExpected)
                         } else if (collectionScreen != null) {
                             IosSaveCollection(paths, ::label, collectionScreen,
-                                onClose = { collection = null; collectionPick = null },
-                                onOpen = { path, at -> collectionPick = at; editingSave = path },
-                                onTrade = { path, at -> tradeRequest = IosTradeRequest(first = path, firstPick = at) },
-                                onPalPark = { path, slot -> palParkRequest = IosPalParkRequest(gba = path, pick = slot) })
+                                onClose = { collection = null; collectionPick = null; collectionExpected = null },
+                                onOpen = { path, at, expected -> collectionPick = at; collectionExpected = expected; editingSave = path },
+                                onTrade = { path, at, expected -> tradeRequest = IosTradeRequest(first = path, firstPick = at, firstExpected = expected) },
+                                onPalPark = { path, slot, expected -> palParkRequest = IosPalParkRequest(gba = path, pick = slot, expected = expected) })
                         } else {
                             if (flow == null) Library() else Setup(flow)
                             Dialogs()

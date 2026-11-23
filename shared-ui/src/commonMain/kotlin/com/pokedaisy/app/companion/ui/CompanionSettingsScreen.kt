@@ -320,7 +320,7 @@ fun CompanionSettingsScreen(
                             },
                         ) + settings.hotkeyActions.map { action ->
                             val title = action.title
-                            SettingRow(title, bindingValue(capture, title, bindings[action]), enabled = settings.hotkeysEnabled, labelBadge = settings.hotkeysBadge ?: action.badge) {
+                            SettingRow(title, bindingValue(capture, title, bindings[action]), enabled = settings.hotkeysEnabled, labelBadge = settings.hotkeyBadge(action) ?: settings.hotkeysBadge ?: action.badge) {
                                 capture?.toggle(title) {
                                     KeyCapture.Request(
                                         title, chord = true,
@@ -1400,7 +1400,7 @@ private fun homeRows(
     ) + coopRows(s, changed, navigate, pick = { title, choices, current, onPick -> select(Selector(title, choices, current) { onPick(it); changed() }) }, askLock = askLock) + listOfNotNull(
         groupTitle(tk("CONTROLS")),
         SettingRow(tk("GAME BUTTONS"), null, setting = SharedSetting.GAME_BUTTONS, labelBadge = s.gameButtonsBadge, subtitle = "Key bindings: which button presses A, B, START...", opensPage = true) { navigate(Page.BUTTONS) },
-        SettingRow(tk("HOTKEYS"), onOff(s.hotkeysEnabled), setting = SharedSetting.HOTKEYS, labelBadge = s.hotkeysBadge, opensPage = true, subtitle = "Button combos for states, FF and more") { navigate(Page.HOTKEYS) },
+        SettingRow(tk("HOTKEYS"), onOff(s.hotkeysEnabled), setting = SharedSetting.HOTKEYS, labelBadge = s.hotkeysBadge ?: s.hotkeyActions.firstNotNullOfOrNull { s.hotkeyBadge(it) }, opensPage = true, subtitle = "Button combos for states, FF and more") { navigate(Page.HOTKEYS) },
         // PC, FLY, a Repel, the bike, a rod, states, FF... on a held button (L3 by default): its own page.
         SettingRow(tk("QUICK MENU"), null, setting = SharedSetting.QUICK_MENU, subtitle = "Actions on a held button", labelBadge = s.quickMenuBadge ?: quickMenuBadge(), opensPage = true) { navigate(Page.QUICK_MENU) },
         // The on-screen buttons: when they show, layouts, size, extras, EDIT LAYOUT - its own page, with a preview.

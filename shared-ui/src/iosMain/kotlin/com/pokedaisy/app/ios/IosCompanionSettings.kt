@@ -409,6 +409,11 @@ internal class IosCompanionSettings(
         ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_HEAL)
         ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_QUICK_MENU)
     override val hotkeysBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_GAME_HOTKEYS)
+    override fun hotkeyBadge(action: Hotkeys.Action): String? = when (action) {
+        Hotkeys.Action.TOUCH_SCREEN, Hotkeys.Action.DS_LAYOUT ->
+            com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_DS_LAYOUT)
+        else -> null
+    }
     // Preserve the old triggers as L/R until the player opts in to emulator shortcuts.
     override fun setHotkeysEnabled(on: Boolean) { stored.setHotkeysEnabled(on); reloadBindings() }
     override fun hotkeyBindings() = bindings.hotkeys()

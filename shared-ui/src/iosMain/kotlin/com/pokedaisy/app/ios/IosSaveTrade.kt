@@ -19,16 +19,15 @@ import com.pokedaisy.app.companion.ui.SaveEditorText
 import com.pokedaisy.app.companion.ui.TradeScreen
 import com.pokedaisy.app.companion.ui.TradeState
 import com.pokedaisy.app.companion.ui.rememberGbaTextMetrics
-import com.pokedaisy.app.game.RomPicker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okio.Path.Companion.toPath
 
 internal data class IosTradeRequest(
     val first: String? = null, val second: String? = null,
-    val firstPick: MonRef? = null, val secondPick: MonRef? = null,
+    val firstPick: MonRef? = null, val firstExpected: IosMonIdentity? = null,
+    val secondPick: MonRef? = null, val secondExpected: IosMonIdentity? = null,
 )
 
 private class OpenTrade(val a: IosSaveFile.Ready, val b: IosSaveFile.Ready, val state: TradeState)
@@ -39,7 +38,7 @@ internal fun IosSaveTrade(
 ) = SaveEditorText {
     val m = rememberGbaTextMetrics()
     val scope = rememberCoroutineScope()
-    var candidates by remember(paths) { mutableStateOf<List<Pair<String, IosSaveGen>>?>(null) }
+    var candidates by remember(paths) { mutableStateOf<List<IosSaveCandidate>?>(null) }
     var from by remember(request) { mutableStateOf(request.first) }
     var to by remember(request) { mutableStateOf(request.second) }
     var open by remember { mutableStateOf<OpenTrade?>(null) }
@@ -48,9 +47,7 @@ internal fun IosSaveTrade(
     var notice by remember(request) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(paths) {
-        candidates = withContext(Dispatchers.Default) {
-            editableIosGames(paths).mapNotNull { p -> iosSaveGen(p)?.let { p to it } }
-        }
+        candidates = withContext(Dispatchers.Default) { scanIosSaveCandidates(paths) }
     }
 
     fun chooseAgain() {
@@ -70,8 +67,11 @@ internal fun IosSaveTrade(
         if (a is IosSaveFile.Ready && b is IosSaveFile.Ready && a.path != b.path && a.gen == b.gen) {
             val state = TradeState(a.tradeSide(aName), b.tradeSide(bName))
             if (reload == 0) {
-                request.firstPick?.let { state.focus(it, firstSide = true) }
-                request.secondPick?.let { state.focus(it, firstSide = false) }
+                applyPreselectedTradePicks(
+                    state,
+                    request.firstPick, request.firstExpected,
+                    request.secondPick, request.secondExpected,
+                )
             }
             open = OpenTrade(a, b, state)
         } else {
@@ -118,15 +118,10 @@ internal fun IosSaveTrade(
         })
     } else {
         val games = candidates
-        val sourceGen = source?.let { s -> games?.firstOrNull { it.first == s }?.second }
-        val sourceSave = source?.let { RomPicker.savePathFor(it).toPath(normalize = true) }
         val choices = when {
             games == null -> emptyList()
-            source == null -> if (games.size < 2) emptyList() else games.map { it.first }
-            sourceGen == null -> emptyList()
-            else -> games.filter { (p, g) ->
-                p != source && g == sourceGen && RomPicker.savePathFor(p).toPath(normalize = true) != sourceSave
-            }.map { it.first }
+            source == null -> if (games.size < 2) emptyList() else games.map { it.path }
+            else -> iosTradePartners(games, source).map { it.path }
         }
         if (games == null || partner != null || choices.isEmpty()) {
             val message = when {

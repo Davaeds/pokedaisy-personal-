@@ -52,7 +52,7 @@ internal fun IosSaveEditorPicker(paths: List<String>, label: (String) -> String,
     val games = choices
     if (games.isNullOrEmpty()) {
         val message = if (games == null) tr("LOADING…")
-            else tr("SAVE EDITOR needs a game with a save it can read: FireRed, LeafGreen, Emerald, Ruby, Sapphire, HeartGold, SoulSilver, Platinum, Black, White, Black 2 or White 2, saved once in the game.")
+            else tr("SAVE EDITOR needs a game with a save it can read: FireRed, LeafGreen, Emerald, Ruby, Sapphire, Diamond, Pearl, HeartGold, SoulSilver, Platinum, Black, White, Black 2 or White 2, saved once in the game.")
         OptionConfirm(tr("SAVE EDITOR"), message, tr("CLOSE"), m, onConfirm = onClose, onDismiss = onClose, cancelLabel = null)
     } else {
         OptionSelector(tr("SAVE EDITOR"), games, games.first(), label, m, onPick = onPick, onDismiss = onClose)
@@ -68,6 +68,7 @@ internal fun IosSaveEditor(
     onPalPark: (IosPalParkRequest) -> Unit = {},
     onPokeTransfer: (IosPokeTransferRequest) -> Unit = {},
     initialPick: MonRef? = null,
+    initialExpected: IosMonIdentity? = null,
 ) = SaveEditorText {
     val m = rememberGbaTextMetrics()
     var generation by remember(path) { mutableIntStateOf(0) }
@@ -81,7 +82,7 @@ internal fun IosSaveEditor(
         when (val result = withContext(Dispatchers.Default) { readIosSave(path, title) }) {
             is IosSaveFile.Ready -> {
                 val state = PcBoxesState(result.editor())
-                if (generation == 0) initialPick?.let(state::focus)
+                if (generation == 0) applyPreselectedEditorPick(state, initialPick, initialExpected)
                 opened = OpenedSave(result, state)
             }
             is IosSaveFile.Failed -> {
@@ -156,19 +157,24 @@ internal fun IosSaveEditor(
             onTrade = { onTrade(IosTradeRequest(first = path)) },
             onMissing = ::loadMissing,
             onGet = { selected ->
+                val identity = IosMonIdentity.of(selected.mon)
                 when (val route = MissingTradeRoute.resolve(selected, dexSources, state.changed, supportsTransfers = true)) {
                     MissingTradeRoute.SaveChangesFirst -> {
                         state.missing = null
                         state.notice = tr("Save your changes first, then bring it over")
                     }
                     is MissingTradeRoute.Trade -> onTrade(
-                        IosTradeRequest(first = path, second = route.partner, firstPick = route.firstPick, secondPick = route.secondPick),
+                        IosTradeRequest(
+                            first = path, second = route.partner,
+                            firstPick = route.firstPick, firstExpected = identity.takeIf { route.firstPick != null },
+                            secondPick = route.secondPick, secondExpected = identity.takeIf { route.secondPick != null },
+                        ),
                     )
                     is MissingTradeRoute.PalPark -> onPalPark(
-                        IosPalParkRequest(gba = route.source, ds = path, pick = route.pick),
+                        IosPalParkRequest(gba = route.source, ds = path, pick = route.pick, expected = identity),
                     )
                     is MissingTradeRoute.PokeTransfer -> onPokeTransfer(
-                        IosPokeTransferRequest(gen4 = route.source, gen5 = path, pick = route.pick),
+                        IosPokeTransferRequest(gen4 = route.source, gen5 = path, pick = route.pick, expected = identity),
                     )
                     null -> Unit
                 }

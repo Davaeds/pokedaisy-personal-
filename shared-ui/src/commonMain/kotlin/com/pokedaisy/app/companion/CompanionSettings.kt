@@ -150,6 +150,8 @@ interface CompanionSettings : StoredCompanionSettings {
     val dsTouchFill: Boolean? get() = null
     fun setDsTouchFill(on: Boolean) {}
 
+    /** Host override for a specific hotkey action's NEW badge (e.g. iOS DS layout/touch hotkeys). */
+    fun hotkeyBadge(action: Hotkeys.Action): String? = null
     /** DS LAYOUT ([com.pokedaisy.app.Prefs.dsLayout]): null when there's no row (not a DS game, or one on two screens). */
     val dsLayout: DsLayout? get() = null
     val dsLayoutBadge: String? get() = null

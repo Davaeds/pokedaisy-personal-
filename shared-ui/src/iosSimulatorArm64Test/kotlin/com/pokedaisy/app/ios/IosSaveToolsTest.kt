@@ -1,8 +1,10 @@
 package com.pokedaisy.app.ios
 
+import com.pokedaisy.app.Hotkeys
 import com.pokedaisy.app.SaveEditFiles
 import com.pokedaisy.app.SaveTradeJournal
 import com.pokedaisy.app.companion.NewFeatures
+import com.pokedaisy.app.companion.ui.PcBoxesState
 import com.pokedaisy.app.companion.data.StateFiles
 import com.pokedaisy.app.companion.data.gen3ExperienceTables
 import com.pokedaisy.app.companion.data.gen3GrowthRates
@@ -72,8 +74,15 @@ class IosSaveToolsTest {
         val b2 = ws.addRom("b2.nds", ndsRom("IREO", rev = 0))
         val otherDs = ws.addRom("other.nds", ndsRom("Y99E", rev = 0))
 
-        // Write dummy saves for every ROM so editableIosGames checks generation eligibility cleanly.
-        listOf(fr, em, hg, pt, ptRev0, dp, bw, b2, otherDs).forEach { ws.writeSave(it, ByteArray(16) { 1 }) }
+        ws.writeSave(fr, syntheticGen3Save(Gen3SaveFormat.FIRERED_LEAFGREEN))
+        ws.writeSave(em, syntheticGen3Save(Gen3SaveFormat.EMERALD))
+        ws.writeSave(hg, syntheticGen4Save(national = true))
+        ws.writeSave(pt, syntheticGen4PlatinumSave())
+        ws.writeSave(ptRev0, syntheticGen4PlatinumSave())
+        ws.writeSave(dp, syntheticGen4DpSave())
+        ws.writeSave(bw, syntheticGen5Save(national = true, layout = Gen5Layout.BW))
+        ws.writeSave(b2, syntheticGen5Save(national = true, layout = Gen5Layout.B2W2))
+        ws.writeSave(otherDs, syntheticGen4Save(national = true))
 
         assertEquals(IosSaveGen.GEN3, iosSaveGen(fr))
         assertEquals(IosSaveGen.GEN3, iosSaveGen(em))
@@ -91,12 +100,16 @@ class IosSaveToolsTest {
         assertFalse(isIosDsSaveMenuEligible(otherDs))
 
         val all = listOf(fr, em, hg, pt, ptRev0, dp, bw, b2, otherDs)
-        assertEquals(listOf(fr, em, hg, pt, dp, bw, b2), editableIosGames(all))
+        val scanned = scanIosSaveCandidates(all)
+        assertEquals(listOf(fr, em, hg, pt, dp, bw, b2), scanned.map { it.path })
         assertEquals(listOf(fr, em), editableIosGames(all, gen = IosSaveGen.GEN3))
         assertEquals(listOf(hg, pt, dp), editableIosGames(all, gen = IosSaveGen.GEN4))
         assertEquals(listOf(bw, b2), editableIosGames(all, gen = IosSaveGen.GEN5))
 
-        // Same-gen trade partners only
+        // Same-gen trade partners only (both pre-scanned production overload and convenience overload)
+        assertEquals(listOf(em), iosTradePartners(scanned, fr).map { it.path })
+        assertEquals(listOf(pt, dp), iosTradePartners(scanned, hg).map { it.path })
+        assertEquals(listOf(b2), iosTradePartners(scanned, bw).map { it.path })
         assertEquals(listOf(em), iosTradePartners(all, fr, IosSaveGen.GEN3))
         assertEquals(listOf(pt, dp), iosTradePartners(all, hg, IosSaveGen.GEN4))
         assertEquals(listOf(b2), iosTradePartners(all, bw, IosSaveGen.GEN5))
@@ -105,6 +118,96 @@ class IosSaveToolsTest {
         assertEquals(listOf(em), iosMissingCandidates(all, fr, IosSaveGen.GEN3))
         assertEquals(listOf(fr, em, pt, dp), iosMissingCandidates(all, hg, IosSaveGen.GEN4))
         assertEquals(listOf(hg, pt, dp, b2), iosMissingCandidates(all, bw, IosSaveGen.GEN5))
+    }
+
+    @Test fun sameBasenameGbaAndNdsResolvesToMatchingSave() = withWorkspace { ws ->
+        // Game.gba and Game.nds share Documents/saves/<nonce>_Shared.sav
+        val gba = ws.addRom("Shared.gba", gbaRom("BPRE"))
+        val nds = ws.addRom("Shared.nds", ndsRom("IPKE", rev = 0))
+        val otherDs = ws.addRom("OtherPt.nds", ndsRom("CPUE", rev = 1))
+        ws.writeSave(otherDs, syntheticGen4PlatinumSave())
+
+        // Case 1: Shared.sav is a valid DS HeartGold save, with Game.gba listed first.
+        ws.writeSave(nds, syntheticGen4Save(national = true))
+        val dsScan = scanIosSaveCandidates(listOf(gba, nds, otherDs))
+        assertEquals(listOf(nds, otherDs), dsScan.map { it.path })
+        assertEquals(listOf(nds, otherDs), editableIosGames(listOf(gba, nds, otherDs), gen = IosSaveGen.GEN4))
+        assertEquals(emptyList(), editableIosGames(listOf(gba, nds, otherDs), gen = IosSaveGen.GEN3))
+        assertEquals(listOf(otherDs), iosTradePartners(dsScan, nds).map { it.path })
+
+        // Case 2: Shared.sav is a valid GBA FireRed save, with Game.nds listed first.
+        ws.writeSave(gba, syntheticGen3Save(Gen3SaveFormat.FIRERED_LEAFGREEN))
+        val gbaScan = scanIosSaveCandidates(listOf(nds, gba, otherDs))
+        assertEquals(listOf(gba, otherDs), gbaScan.map { it.path })
+        assertEquals(listOf(gba), editableIosGames(listOf(nds, gba, otherDs), gen = IosSaveGen.GEN3))
+        assertEquals(listOf(otherDs), editableIosGames(listOf(nds, gba, otherDs), gen = IosSaveGen.GEN4))
+    }
+
+    @Test fun preselectedSlotMismatchClearsSelectionForTradePalParkAndPokeTransfer() = withWorkspace { ws ->
+        val frRom = ws.addRom("fr_pre.gba", gbaRom("BPRE"))
+        val hgRom = ws.addRom("hg_pre.nds", ndsRom("IPKE", rev = 0))
+        val ptRom = ws.addRom("pt_pre.nds", ndsRom("CPUE", rev = 1))
+        val blackRom = ws.addRom("bw_pre.nds", ndsRom("IRBO", rev = 0))
+        ws.writeSave(frRom, syntheticGen3FireRedSave())
+        ws.writeSave(hgRom, syntheticGen4Save(national = true, extraPcSpecies = listOf(152, 155, 158, 25, 133, 143)))
+        ws.writeSave(ptRom, syntheticGen4PlatinumSave())
+        ws.writeSave(blackRom, syntheticGen5Save(national = true))
+
+        val gba = assertIs<IosSaveFile.Ready.Gen3>(readIosSave(frRom, "FireRed"))
+        val hg = assertIs<IosSaveFile.Ready.Gen4>(readIosSave(hgRom, "HeartGold", gen4Tables = { demoGen4Game(Gen4Layout.HGSS) }))
+        val pt = assertIs<IosSaveFile.Ready.Gen4>(readIosSave(ptRom, "Platinum", gen4Tables = { demoGen4Game(Gen4Layout.PLATINUM) }))
+        val bw = assertIs<IosSaveFile.Ready.Gen5>(readIosSave(blackRom, "Black", gen5Tables = { demoGen5Game() }))
+
+        val gbaSlot = BoxSlot(0, 0)
+        val gbaMon = gba.editor().monAt(MonRef.Pc(gbaSlot))!!
+        val wrongIdentity = IosMonIdentity(species = 999, personality = 0xDEADBEEFL, otTid = 1, otSid = 2, isEgg = false)
+
+        // Pal Park: matching identity preselects slot; mismatch leaves picks empty.
+        val ppOk = PalParkState(gba.tradeSide("FireRed"), hg.tradeSide("HeartGold"))
+        assertTrue(applyPreselectedPalParkPick(ppOk, gbaSlot, IosMonIdentity.of(gbaMon)))
+        assertEquals(listOf(gbaSlot), ppOk.picks.toList())
+        val ppMismatch = PalParkState(gba.tradeSide("FireRed"), hg.tradeSide("HeartGold"))
+        assertFalse(applyPreselectedPalParkPick(ppMismatch, gbaSlot, wrongIdentity))
+        assertTrue(ppMismatch.picks.isEmpty())
+
+        // Poké Transfer: matching identity preselects slot; mismatch leaves picks empty.
+        val hgSlot = BoxSlot(0, 2)
+        val hgMon = hg.editor().monAt(MonRef.Pc(hgSlot))!!
+        val ptOk = PokeTransferState("HeartGold", hg.editor(), "Black", bw.editor())
+        assertTrue(applyPreselectedPokeTransferPick(ptOk, hgSlot, IosMonIdentity.of(hgMon)))
+        assertEquals(listOf(hgSlot), ptOk.picks.toList())
+        val ptMismatch = PokeTransferState("HeartGold", hg.editor(), "Black", bw.editor())
+        assertFalse(applyPreselectedPokeTransferPick(ptMismatch, hgSlot, wrongIdentity))
+        assertTrue(ptMismatch.picks.isEmpty())
+
+        // Save Trade: matching identity selects both/either side; mismatch clears both selections.
+        val tradeSlotA = MonRef.Pc(BoxSlot(0, 0))
+        val tradeSlotB = MonRef.Pc(BoxSlot(0, 1))
+        val hgFirst = hg.editor().monAt(tradeSlotA)!!
+        val ptSecond = pt.editor().monAt(tradeSlotB)!!
+        val trOk = TradeState(hg.tradeSide("HeartGold"), pt.tradeSide("Platinum"))
+        assertTrue(applyPreselectedTradePicks(trOk, tradeSlotA, IosMonIdentity.of(hgFirst), tradeSlotB, IosMonIdentity.of(ptSecond)))
+        assertEquals(tradeSlotA, trOk.selA)
+        assertEquals(tradeSlotB, trOk.selB)
+        val trMismatch = TradeState(hg.tradeSide("HeartGold"), pt.tradeSide("Platinum"))
+        assertFalse(applyPreselectedTradePicks(trMismatch, tradeSlotA, IosMonIdentity.of(hgFirst), tradeSlotB, wrongIdentity))
+        assertNull(trMismatch.selA)
+        assertNull(trMismatch.selB)
+
+        // Save Editor: matching identity focuses slot; mismatch ignores stale pick.
+        val edOk = PcBoxesState(hg.editor())
+        assertTrue(applyPreselectedEditorPick(edOk, tradeSlotA, IosMonIdentity.of(hgFirst)))
+        assertEquals(tradeSlotA, edOk.selected)
+        val edMismatch = PcBoxesState(hg.editor())
+        assertFalse(applyPreselectedEditorPick(edMismatch, tradeSlotA, wrongIdentity))
+        assertNull(edMismatch.selected)
+    }
+
+    @Test fun gen5MissingTablesErrorIsToolNeutral() = withWorkspace { ws ->
+        val bwRom = ws.addRom("bw_notables.nds", ndsRom("IRBO", rev = 0))
+        ws.writeSave(bwRom, syntheticGen5Save(national = true))
+        val failed = assertIs<IosSaveFile.Failed>(readIosSave(bwRom, "Black", gen5Tables = { null }))
+        assertFalse(failed.message.contains("POKé TRANSFER"))
     }
 
     @Test fun gen4RoundTripEditBacksUpAndInvalidatesResume() = withWorkspace { ws ->
@@ -490,7 +593,7 @@ class IosSaveToolsTest {
         assertFalse(fs.exists(ptStates.freshBootFile))
     }
 
-    @Test fun dsNewFeatureIdsAreRegistered() {
+    @Test fun dsNewFeatureIdsAndHotkeyBadgesAreRegistered() {
         val ids = listOf(
             NewFeatures.IOS_DS_LAYOUT,
             NewFeatures.IOS_DS_CPU_BOOST,
@@ -499,6 +602,23 @@ class IosSaveToolsTest {
             NewFeatures.IOS_POKE_TRANSFER,
         )
         ids.forEach { assertTrue(it in NewFeatures.ALL, "missing $it in NewFeatures.ALL") }
+
+        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+        val old = now - 30L * 24 * 60 * 60 * 1000L
+        val seen = NewFeatures.ALL.filter { it != NewFeatures.IOS_DS_LAYOUT }.associateWith { old }
+        NewFeatures.init(seen, save = {}, now = now)
+        assertFalse(NewFeatures.isNew(NewFeatures.DS_LAYOUT, now = now))
+        assertFalse(NewFeatures.isNew(NewFeatures.IOS_GAME_HOTKEYS, now = now))
+        assertTrue(NewFeatures.isNew(NewFeatures.IOS_DS_LAYOUT, now = now))
+
+        val settings = IosCompanionSettings(
+            romPath = null, romCode = null, game = null,
+            onClose = {}, onRestart = {}, onDisableResume = { true },
+            onEditTouch = {}, readTouchStage = { null }, nds = true,
+        )
+        assertEquals(NewFeatures.NEW_TAG, settings.hotkeyBadge(Hotkeys.Action.DS_LAYOUT))
+        assertEquals(NewFeatures.NEW_TAG, settings.hotkeyBadge(Hotkeys.Action.TOUCH_SCREEN))
+        assertNull(settings.hotkeyBadge(Hotkeys.Action.SAVE_STATE))
     }
 
     // ---- Test Workspace & Synthetic ROM / Save Builders ----
@@ -566,13 +686,14 @@ class IosSaveToolsTest {
 
     // ---- Synthetic Gen 3 Save (FireRed with 8 PC Pokémon for Pal Park) ----
 
-    private fun syntheticGen3FireRedSave(): ByteArray {
-        val f = Gen3SaveFormat.FIRERED_LEAFGREEN
+    private fun syntheticGen3FireRedSave(): ByteArray = syntheticGen3Save(Gen3SaveFormat.FIRERED_LEAFGREEN)
+
+    private fun syntheticGen3Save(f: Gen3SaveFormat): ByteArray {
         val sb2 = ByteArray(f.saveBlock2Size)
         byteArrayOf(0xCC.toByte(), 0xBF.toByte(), 0xBE.toByte(), 0xFF.toByte()).copyInto(sb2, 0)
         le16(sb2, 0x0A, 12345); le16(sb2, 0x0C, 54321); le16(sb2, 0x0E, 12); sb2[0x10] = 34
-        val key = 0xA5A5_1235L
-        le32(sb2, f.encryptionKeyOff, key)
+        val key = if (f.encryptionKeyOff >= 0) 0xA5A5_1235L else 0L
+        if (f.encryptionKeyOff >= 0) le32(sb2, f.encryptionKeyOff, key)
 
         val sb1 = ByteArray(f.saveBlock1Size)
         le32(sb1, f.moneyOff, 3000L xor key)
@@ -744,6 +865,32 @@ class IosSaveToolsTest {
         return out
     }
 
+    private fun syntheticGen4DpSave(): ByteArray {
+        val l = Gen4Layout.DP
+        val out = ByteArray(Gen4SaveFile.SIZE)
+        for ((half, global) in listOf(0 to 4L, 1 to 5L)) {
+            val base = half * 0x40000
+            "RED".forEachIndexed { i, ch -> le16(out, base + l.trainer + i * 2, 0x12B + (ch - 'A')) }
+            le16(out, base + l.trainer + 6, 0xFFFF)
+            le32(out, base + l.trainer + 0x10, 0x0BAD_3039); le32(out, base + l.trainer + 0x14, 3000)
+            le32(out, base + l.party, 6); le32(out, base + l.party + 4, 2)
+            gen4Mon(0x1234_5678, 154, 125_000, level = 50).copyInto(out, base + l.party + 8)
+            gen4Mon(0x0000_0017, 25, 1000, level = 10).copyInto(out, base + l.party + 8 + 236)
+            for (i in 2 until 6) (Gen4BoxMon.emptyRecord() + gen4Crypt(ByteArray(100), 0)).copyInto(out, base + l.party + 8 + i * 236)
+            val pc = base + l.pcOff
+            for (sl in 0 until 18 * 30) Gen4BoxMon.emptyRecord().copyInto(out, pc + l.boxes + sl * 0x88)
+            gen4Mon(0x100, 1, 500).copyInto(out, pc + l.boxes)
+            for (bx in 0 until 18) {
+                val codes = listOf(0x12C, 0x139, 0x142, 0x1DE) + (bx + 1).toString().map { 0x121 + (it - '0') } + 0xFFFF
+                codes.forEachIndexed { i, c -> le16(out, pc + l.boxNames + bx * 40 + i * 2, c) }
+            }
+            out[base + l.dex + l.dexNational] = 1
+            ptFooter(out, base, l.generalSize, global, global * 2, 0)
+            ptFooter(out, pc, l.pcSize, global, global * 3, 1)
+        }
+        return out
+    }
+
     private fun hgssFooter(out: ByteArray, off: Int, size: Int, count: Long, slot: Int) {
         val f = off + size - 16
         le32(out, f, count); le32(out, f + 4, size.toLong()); le32(out, f + 8, 0x20060623)
@@ -779,8 +926,8 @@ class IosSaveToolsTest {
 
     // ---- Synthetic Gen 5 Save (Black / White) ----
 
-    private fun syntheticGen5Save(national: Boolean = true): ByteArray {
-        val l = Gen5Layout.BW
+    private fun syntheticGen5Save(national: Boolean = true, layout: Gen5Layout = Gen5Layout.BW): ByteArray {
+        val l = layout
         val out = ByteArray(Gen5Layout.FILE_SIZE)
         for (b in 0 until Gen5Layout.BOXES) {
             val name = "BOX ${b + 1}"
@@ -813,21 +960,21 @@ class IosSaveToolsTest {
         le32(out, l.footerMagic, Gen5Layout.MAGIC)
         le16(out, l.checksumsCrc, Gen4SaveFile.crc16(out, l.checksums, l.checksumsLen))
         val file = (Gen5SaveFile.parse(out) as Gen5SaveFile.Parsed.Ok).save
-        val ed = Gen5SaveEditor(file, demoGen5Game())
+        val ed = Gen5SaveEditor(file, demoGen5Game(layout = layout))
         ed.move(MonRef.Pc(BoxSlot(0, 3)), MonRef.Party(0))
         ed.move(MonRef.Pc(BoxSlot(0, 2)), MonRef.Party(1))
         ed.registerOwned()
         return ed.build()
     }
 
-    private fun demoGen5Game(language: Int = 2): Gen5GameData = Gen5GameData(
+    private fun demoGen5Game(language: Int = 2, layout: Gen5Layout = Gen5Layout.BW): Gen5GameData = Gen5GameData(
         species = List(650) { speciesNamesBlack[it]?.uppercase() ?: "" },
         moveNames = List(560) { moveDataBlack[it]?.name ?: "" },
         items = List(639) { itemNamesBlack[it] ?: "" },
         abilityNames = emptyList(),
         personal = List(650) { s -> if (s == 0) null else ByteArray(0x3C).also { r -> for (i in 0 until 6) r[i] = 60; r[0x12] = 127 } },
         gameLanguage = language,
-        layout = Gen5Layout.BW,
+        layout = layout,
         levelUp = List(650) { listOf(1 to 33, 1 to 10, 7 to 45, 13 to 22) },
         movePp = IntArray(560) { if (it == 0) 0 else 20 },
         itemPockets = IntArray(639) { i ->
