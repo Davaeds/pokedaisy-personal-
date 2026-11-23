@@ -1342,28 +1342,22 @@ bool pk_nds_call_results(int seq, uint32_t* out)
     return true;
 }
 
-static bool unhookPending(const PkNdsCallMemory& mem, const PkNdsFieldGame* game)
+static void unhookPending(const PkNdsCallMemory& mem, const PkNdsFieldGame* game)
 {
-    if (!pending.seq || pending.state != 0) return false;
-    bool unhooked = false;
+    if (!pending.seq || pending.state != 0) return;
     // Put the field map's main back if it's still the same manager holding our hook (Gen 5: the event
     // check, if it's still the same GameSystem's).
     if (const Gen5Fns* g5 = gen5FnsFor(game)) {
-        if (rd32(mem, g5->gameSystemPtr) == pending.parent && rd32(mem, pending.slot) == PK_NDS_HOOK_ADDR) {
+        if (rd32(mem, g5->gameSystemPtr) == pending.parent && rd32(mem, pending.slot) == PK_NDS_HOOK_ADDR)
             wr32(mem, pending.slot, pending.orig);
-            unhooked = true;
-        }
     } else {
         u32 fs = game ? rd32(mem, game->fieldSystemPtr) : 0;
         u32 pm = inMain(fs) ? rd32(mem, fs + game->offProcessManager) : 0;
-        if (inMain(pm) && rd32(mem, pm) == pending.parent && rd32(mem, pending.slot) == PK_NDS_HOOK_ADDR) {
+        if (inMain(pm) && rd32(mem, pm) == pending.parent && rd32(mem, pending.slot) == PK_NDS_HOOK_ADDR)
             wr32(mem, pending.slot, pending.orig);
-            unhooked = true;
-        }
     }
     pending.state = -1;
     lastFailed = pending.seq;
-    return unhooked;
 }
 
 void pk_nds_call_frame(const PkNdsCallMemory& mem, const PkNdsFieldGame* game)
@@ -1384,10 +1378,9 @@ void pk_nds_call_frame(const PkNdsCallMemory& mem, const PkNdsFieldGame* game)
 void pk_nds_call_cancel(const PkNdsCallMemory& mem, const PkNdsFieldGame* game)
 {
     if (!pending.seq) return;
-    if (pending.state == 0 && unhookPending(mem, game)) {
-        PkNdsJob zero = {};
-        itcmWrite(mem, PK_NDS_JOB, &zero, sizeof(zero));
-    }
+    // Restore callback = orig to prevent hook entry, but leave PK_NDS_JOB intact in ITCM in case ARM9
+    // already entered the hook prologue before restoring the callback.
+    if (pending.state == 0) unhookPending(mem, game);
     pending = {};
 }
 

@@ -262,17 +262,20 @@ void testGen4ActionCancelUnhooksArmedJobBeforeStateCapture() {
     CHECK(read32(parent + 4) == PK_NDS_HOOK_ADDR, "expected hook installed at parent+4, got 0x%08X", read32(parent + 4));
     CHECK(pk_nds_call_status(seq) == 0, "expected pending status 0, got %d", pk_nds_call_status(seq));
 
-    // Cancelling before state capture / rewind / teardown immediately unhooks parent+4, zeroes ITCM job, and marks failed.
+    // Cancelling before state capture / rewind / teardown immediately unhooks parent+4 and marks failed,
+    // while preserving PK_NDS_JOB intact in ITCM (safe even if ARM9 entered the 3-instruction hook prologue).
+    PkNdsJob beforeFirstCancel = {};
+    mem.readItcm(mem.context, PK_NDS_JOB, &beforeFirstCancel, sizeof(beforeFirstCancel));
     pk_nds_call_cancel(mem, plat);
     CHECK(read32(parent + 4) == plat->fieldMapMain, "expected parent+4 restored to 0x%08X, got 0x%08X",
           plat->fieldMapMain, read32(parent + 4));
     CHECK(pk_nds_call_status(seq) == -1, "expected cancelled job status -1, got %d", pk_nds_call_status(seq));
     PkNdsJob afterUnhook = {};
     mem.readItcm(mem.context, PK_NDS_JOB, &afterUnhook, sizeof(afterUnhook));
-    CHECK(afterUnhook.seq == 0 && afterUnhook.slot == 0 && afterUnhook.orig == 0,
-          "expected ITCM job zeroed when host unhooked before ARM9 entered hook");
+    CHECK(memcmp(&beforeFirstCancel, &afterUnhook, sizeof(PkNdsJob)) == 0,
+          "expected PK_NDS_JOB preserved intact during live cancel when unhook restores callback");
 
-    // If the guest ARM9 hook already restored parent+4 (unfinished job in flight), pk_nds_call_cancel must preserve PK_NDS_JOB.
+    // If the guest ARM9 hook already restored parent+4 (unfinished job in flight), pk_nds_call_cancel also preserves PK_NDS_JOB.
     int seq2 = pk_nds_call_action(mem, plat, PK_NDS_ACTION_PC, args);
     CHECK(seq2 > seq, "expected fresh action after cancel, got %d", seq2);
     PkNdsJob beforeCancel = {};
