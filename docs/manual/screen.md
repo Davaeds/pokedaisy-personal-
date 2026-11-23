@@ -26,6 +26,8 @@ On the top screen, `ASPECT` opens a preview: each choice is drawn as a little to
 
 ## EXPAND: more of the map
 
+On iPhone and iPad, use `SETTINGS` > `ASPECT` to pick `ORIGINAL`, `STRETCH` or `EXPAND`. Supported GB, GBC, GBA and DS games use the same expanded picture and camera as Android. Pick `ZOOM` in Settings or tap its touch button to see more of the map, turn `AUTO ZOOM IN` on or off, and use a controller’s right stick to look around when `LOOK AROUND` is on. Your zoom choice is kept for each game.
+
 With `EXPAND` you see more of the route around you instead of black bars. The strips beside the game aren't stretched or made up: they're rebuilt every frame from the game's own map, tiles and characters, so people walk in from the edges, water moves and the lighting matches. On a phone held upright the extra map goes above and below the game instead.
 
 A few things worth knowing:
@@ -89,6 +91,7 @@ A few things worth knowing:
 - **Not every device can do it.** It needs a fairly recent graphics chip (OpenGL ES 3.2, which most handhelds of the last few years have). On a device without one the row shows `N/A` and the game uses `ORIGINAL`.
 - **Some shaders step aside.** `SMOOTHING` and `UNLIT SCREEN` work on the DS's own pixels, so they're off at `2x` and up. `FILTER` and `GBA COLORS` still apply.
 - On the companion, the row only shows while a DS game is running, and a change shows on the game straight away.
+- **Android only for now:** `DS RESOLUTION` (`2x` to `8x`) is currently available on Android only; iPhone and iPad draw DS games at `ORIGINAL` (1x) resolution for now.
 
 ## DS CPU boost: fewer slowdowns
 
@@ -96,7 +99,7 @@ The DS games sometimes can't finish a frame in time and hold the last picture a 
 
 The overworld in these games runs at 30 frames a second on a DS as well, so that's as smooth as walking gets; the boost removes the hiccups on top of it.
 
-It costs your device more work, so it starts on only where the device has the speed for it. On a handheld with a slower processor (no core faster than 2.3 GHz, or less than 3 GB of memory) it starts off, because there the boost takes more time than it saves. Whatever it started as, you can switch it: if a DS game runs slower with it on, or your device runs warm, turn it off. On the companion, the row only shows while a DS game is running.
+It costs your device more work, so it starts on only where the device has the speed for it. On a handheld with a slower processor (no core faster than 2.3 GHz, or less than 3 GB of memory) it starts off, because there the boost takes more time than it saves. Whatever it started as, you can switch it: if a DS game runs slower with it on, or your device runs warm, turn it off. On the companion, the row only shows while a DS game is running. `DS CPU BOOST` is also available on iPhone and iPad while a DS game is running.
 
 ### When your device can't keep up
 

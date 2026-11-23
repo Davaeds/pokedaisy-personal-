@@ -33,6 +33,11 @@ object NewFeatures {
     const val IOS_SAVE_EDITOR = "ios_save_editor"
     const val IOS_SAVE_TRADE = "ios_save_trade"
     const val IOS_SAVE_COLLECTION = "ios_save_collection"
+    const val IOS_DS_LAYOUT = "ios_ds_layout"
+    const val IOS_DS_CPU_BOOST = "ios_ds_cpu_boost"
+    const val IOS_DS_SAVE_TOOLS = "ios_ds_save_tools"
+    const val IOS_PAL_PARK = "ios_pal_park"
+    const val IOS_POKE_TRANSFER = "ios_poke_transfer"
     const val IOS_COOP = "ios_coop"
     const val IOS_SCALEFX_SMOOTHING = "ios_scalefx_smoothing"
     const val IOS_DAY_NIGHT = "ios_day_night"
@@ -415,6 +420,11 @@ object NewFeatures {
         IOS_SAVE_EDITOR,
         IOS_SAVE_TRADE,
         IOS_SAVE_COLLECTION,
+        IOS_DS_LAYOUT,
+        IOS_DS_CPU_BOOST,
+        IOS_DS_SAVE_TOOLS,
+        IOS_PAL_PARK,
+        IOS_POKE_TRANSFER,
         IOS_COOP,
         IOS_SCREEN_EFFECTS, IOS_COMPANION_EFFECTS, IOS_GAME_SMOOTHING, IOS_XBR_SMOOTHING, IOS_SCALEFX_SMOOTHING, IOS_DAY_NIGHT, IOS_SHINY_ODDS, IOS_FLIGHT, IOS_FOLLOWER, IOS_PLAYER_LOOK, IOS_RIVAL_LOOK, IOS_TEXT_LOOK, IOS_RIDE_ON, IOS_POKEMON_COSTUMES, IOS_AUTO_REFILL, IOS_SHINY_ALERT, IOS_LAST_BALL, IOS_BOSS_RETRY, IOS_LOW_HP_BEEP, IOS_FIELD_POISON, IOS_NUZLOCKE,
         IOS_CHEATS,

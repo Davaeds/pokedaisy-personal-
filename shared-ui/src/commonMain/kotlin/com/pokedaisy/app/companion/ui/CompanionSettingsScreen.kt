@@ -1169,7 +1169,7 @@ private fun homeRows(
             val boost = DsCore.boosts(s.dsCoreRunning)
             SettingRow(
                 tk("DS CPU BOOST"), if (boost) onOff(on) else tk("N/A"), setting = SharedSetting.DS_CPU_BOOST, enabled = boost,
-                labelBadge = NewFeatures.badge(NewFeatures.DS_CPU_BOOST),
+                labelBadge = s.dsCpuBoostBadge ?: NewFeatures.badge(NewFeatures.DS_CPU_BOOST),
                 subtitle = if (boost) "Fewer slowdowns in DS games" else DsCore.unavailableOn(s.dsCoreRunning),
             ) { if (boost) { s.setDsCpuBoost(!on); changed() } }
         },
@@ -1183,7 +1183,7 @@ private fun homeRows(
         // A DS game on one screen held sideways: where its two screens go (DsLayout), picked from miniatures.
         s.dsLayout?.let { layout ->
             SettingRow(
-                tk("DS LAYOUT"), layout.label, setting = SharedSetting.DS_LAYOUT, labelBadge = NewFeatures.badge(NewFeatures.DS_LAYOUT),
+                tk("DS LAYOUT"), layout.label, setting = SharedSetting.DS_LAYOUT, labelBadge = s.dsLayoutBadge ?: NewFeatures.badge(NewFeatures.DS_LAYOUT),
                 subtitle = "Where a DS game's two screens go",
             ) {
                 select(Selector(tk("DS LAYOUT"), com.pokedaisy.app.companion.DsLayout.entries.map { it.label }, layout.label, dsLayouts = true) { l ->

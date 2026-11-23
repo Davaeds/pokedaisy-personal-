@@ -143,6 +143,7 @@ interface CompanionSettings : StoredCompanionSettings {
 
     /** DS CPU BOOST ([com.pokedaisy.app.Prefs.dsCpuBoost]): null when the game isn't a DS one (no row). */
     val dsCpuBoost: Boolean? get() = null
+    val dsCpuBoostBadge: String? get() = null
     fun setDsCpuBoost(on: Boolean) {}
 
     /** DS TOUCH SCREEN ([com.pokedaisy.app.Prefs.dsTouchFill]): null when there's no row (not a DS game on two screens). */
@@ -151,6 +152,7 @@ interface CompanionSettings : StoredCompanionSettings {
 
     /** DS LAYOUT ([com.pokedaisy.app.Prefs.dsLayout]): null when there's no row (not a DS game, or one on two screens). */
     val dsLayout: DsLayout? get() = null
+    val dsLayoutBadge: String? get() = null
     fun setDsLayout(layout: DsLayout) {}
 
     /** NUZLOCKE ([Nuzlocke]): [nuzlockeSupported] = a game whose party and battles are read (GBA, Game Boy, DS); the switch is per game. */

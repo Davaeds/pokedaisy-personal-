@@ -72,6 +72,8 @@ Rather have the touch screen fill your whole bottom screen, without the bar? Set
 
 On a handheld or phone with one screen, a DS game shows both of its screens on it. Held upright, the touch screen sits under the game, where the companion would be. Its `COMPANION` button swaps it for the companion (and `GAME SCREEN` brings the touch screen back), the same switch as on a dual-screen device.
 
+On iPhone and iPad, DS games work the same way in both portrait and landscape. Portrait places the touch screen under the top screen with the `COMPANION` and `GAME SCREEN` switch, and landscape offers all five `DS LAYOUT` modes below, the auto-floating touch window, stylus touch, X and Y controls, the `DS LAYOUT` and `TOUCH SCREEN` hotkeys, Quick Menu's `TOUCH SCREEN` action and `BATTLE BUTTONS`.
+
 ### DS layout: two screens on one
 
 Held sideways, `DS LAYOUT` (in the `DS` group of Settings and of the companion's `SETTINGS`) picks where the two screens go. Each choice has a little picture of how it looks:

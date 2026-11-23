@@ -17,11 +17,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.pokedaisy.app.SaveEditFiles
-import com.pokedaisy.app.companion.data.save.Gen3SaveEditor
-import com.pokedaisy.app.companion.data.save.Gen3SaveFile
-import com.pokedaisy.app.companion.data.save.SaveLibrary
 import com.pokedaisy.app.companion.data.save.MissingTradeRoute
 import com.pokedaisy.app.companion.data.save.MonRef
+import com.pokedaisy.app.companion.data.save.SaveLibrary
 import com.pokedaisy.app.companion.data.save.TradeSide
 import com.pokedaisy.app.companion.i18n.tr
 import com.pokedaisy.app.companion.ui.CompanionBackHandler
@@ -53,19 +51,23 @@ internal fun IosSaveEditorPicker(paths: List<String>, label: (String) -> String,
     }
     val games = choices
     if (games.isNullOrEmpty()) {
-        val message = if (games == null) tr("LOADING…") else tr("No game has a save the editor can read.")
+        val message = if (games == null) tr("LOADING…")
+            else tr("SAVE EDITOR needs a game with a save it can read: FireRed, LeafGreen, Emerald, Ruby, Sapphire, HeartGold, SoulSilver, Platinum, Black, White, Black 2 or White 2, saved once in the game.")
         OptionConfirm(tr("SAVE EDITOR"), message, tr("CLOSE"), m, onConfirm = onClose, onDismiss = onClose, cancelLabel = null)
     } else {
         OptionSelector(tr("SAVE EDITOR"), games, games.first(), label, m, onPick = onPick, onDismiss = onClose)
     }
 }
 
-private class OpenedSave(val source: IosGen3Save.Ready, val state: PcBoxesState)
+private class OpenedSave(val source: IosSaveFile.Ready, val state: PcBoxesState)
 
 @Composable
 internal fun IosSaveEditor(
     path: String, title: String, paths: List<String>, label: (String) -> String, onClose: () -> Unit, onSaved: () -> Unit,
-    onTrade: (IosTradeRequest) -> Unit, initialPick: MonRef? = null,
+    onTrade: (IosTradeRequest) -> Unit,
+    onPalPark: (IosPalParkRequest) -> Unit = {},
+    onPokeTransfer: (IosPokeTransferRequest) -> Unit = {},
+    initialPick: MonRef? = null,
 ) = SaveEditorText {
     val m = rememberGbaTextMetrics()
     var generation by remember(path) { mutableIntStateOf(0) }
@@ -76,13 +78,13 @@ internal fun IosSaveEditor(
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(path, generation) {
-        when (val result = withContext(Dispatchers.Default) { readIosGen3Save(path, title) }) {
-            is IosGen3Save.Ready -> {
-                val state = PcBoxesState(Gen3SaveEditor(result.source.save))
+        when (val result = withContext(Dispatchers.Default) { readIosSave(path, title) }) {
+            is IosSaveFile.Ready -> {
+                val state = PcBoxesState(result.editor())
                 if (generation == 0) initialPick?.let(state::focus)
                 opened = OpenedSave(result, state)
             }
-            is IosGen3Save.Failed -> {
+            is IosSaveFile.Failed -> {
                 opened = null
                 openError = result.message
             }
@@ -102,17 +104,17 @@ internal fun IosSaveEditor(
             if (saving) return
             val target = if (state.changed) {
                 val bytes = runCatching { state.editor.build() }.getOrNull() ?: return
-                val parsed = Gen3SaveFile.parse(bytes, edit.source.source.save.format) as? Gen3SaveFile.Parsed.Ok ?: return
-                TradeSide(title, Gen3SaveEditor(parsed.save), edit.source.gameCode)
+                val reparsed = edit.source.reparse(bytes) ?: return
+                TradeSide(title, reparsed, edit.source.gameCode)
             } else edit.source.tradeSide(title)
             val loading = MissingView(null, emptyList())
             state.missing = loading
-            val gamePaths = paths.filter { it != path }
-            val titles = gamePaths.associateWith(label)
+            val titles = paths.associateWith(label)
             scope.launch {
                 val missing = withContext(Dispatchers.Default) {
-                    SaveLibrary.missing(target, editableIosGames(gamePaths), { candidate ->
-                        val save = readIosGen3Save(candidate, titles.getValue(candidate)) as? IosGen3Save.Ready
+                    val candidates = iosMissingCandidates(paths, path, edit.source.gen)
+                    SaveLibrary.missing(target, candidates, { candidate ->
+                        val save = readIosSave(candidate, titles.getValue(candidate)) as? IosSaveFile.Ready
                         if (save == null || save.path == edit.source.path) null else candidate to save
                     }, { (candidate, save) -> save.tradeSide(titles.getValue(candidate)) })
                 }
@@ -134,7 +136,7 @@ internal fun IosSaveEditor(
                 val result = withContext(NonCancellable + Dispatchers.Default) {
                     runCatching {
                         val states = iosStateFiles(edit.source.stateKey)
-                        commitIosSaveEdit(edit.source.path, states, edit.source.source.bytes, bytes)
+                        commitIosSaveEdit(edit.source.path, states, edit.source.bytes, bytes)
                     }.getOrElse { SaveEditFiles.Result.Failed(tr("Can't write the save")) }
                 }
                 saving = false
@@ -154,7 +156,7 @@ internal fun IosSaveEditor(
             onTrade = { onTrade(IosTradeRequest(first = path)) },
             onMissing = ::loadMissing,
             onGet = { selected ->
-                when (val route = MissingTradeRoute.resolve(selected, dexSources, state.changed, supportsTransfers = false)) {
+                when (val route = MissingTradeRoute.resolve(selected, dexSources, state.changed, supportsTransfers = true)) {
                     MissingTradeRoute.SaveChangesFirst -> {
                         state.missing = null
                         state.notice = tr("Save your changes first, then bring it over")
@@ -162,7 +164,13 @@ internal fun IosSaveEditor(
                     is MissingTradeRoute.Trade -> onTrade(
                         IosTradeRequest(first = path, second = route.partner, firstPick = route.firstPick, secondPick = route.secondPick),
                     )
-                    is MissingTradeRoute.PalPark, is MissingTradeRoute.PokeTransfer, null -> Unit
+                    is MissingTradeRoute.PalPark -> onPalPark(
+                        IosPalParkRequest(gba = route.source, ds = path, pick = route.pick),
+                    )
+                    is MissingTradeRoute.PokeTransfer -> onPokeTransfer(
+                        IosPokeTransferRequest(gen4 = route.source, gen5 = path, pick = route.pick),
+                    )
+                    null -> Unit
                 }
             },
             onSave = ::saveChanges,

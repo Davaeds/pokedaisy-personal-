@@ -374,12 +374,14 @@ internal class IosCompanionSettings(
         bindings.clearGameButton(btn)
     }
     override val dsCpuBoost: Boolean? get() = if (nds) iosPreferences.dsCpuBoost else null
+    override val dsCpuBoostBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_DS_CPU_BOOST)
     override fun setDsCpuBoost(on: Boolean) {
         if (!nds) return
         iosPreferences.dsCpuBoost = on
         game?.ndsCpuBoost = on
     }
     override val dsLayout: com.pokedaisy.app.companion.DsLayout? get() = if (nds) iosPreferences.dsLayout else null
+    override val dsLayoutBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_DS_LAYOUT)
     override fun setDsLayout(layout: com.pokedaisy.app.companion.DsLayout) {
         if (!nds) return
         iosPreferences.dsLayout = layout

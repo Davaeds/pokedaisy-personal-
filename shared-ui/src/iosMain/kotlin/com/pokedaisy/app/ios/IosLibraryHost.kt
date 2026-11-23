@@ -66,6 +66,7 @@ internal class IosLibraryHost(
         { defaults.setObject(it, "library_preferences") })
     private var paths by mutableStateOf(PokeDaisyHost.games())
     private var savedGames by mutableStateOf<Set<String>>(emptySet())
+    private var dsSaveMenuGames by mutableStateOf<Set<String>>(emptySet())
     private var saveRefresh by mutableIntStateOf(0)
     private val library = com.pokedaisy.app.companion.LibraryCoordinator({ prefs })
     private var setup by mutableStateOf<SetupFlow<Int>?>(
@@ -81,6 +82,8 @@ internal class IosLibraryHost(
     private var collection by mutableStateOf<CollectionState?>(null)
     private var collectionPick: MonRef? = null
     private var tradeRequest by mutableStateOf<IosTradeRequest?>(null)
+    private var palParkRequest by mutableStateOf<IosPalParkRequest?>(null)
+    private var pokeTransferRequest by mutableStateOf<IosPokeTransferRequest?>(null)
     private var editingSave by mutableStateOf<String?>(null)
     private var infoPath by mutableStateOf<String?>(null)
     private var renaming by mutableStateOf<String?>(null)
@@ -138,9 +141,16 @@ internal class IosLibraryHost(
                     listed.filter { RomPicker.savePathFor(it).toPath().length > 0 }.toSet()
                 }
             }
+            LaunchedEffect(paths) {
+                val listed = paths
+                dsSaveMenuGames = withContext(Dispatchers.Default) {
+                    listed.filter { iosRomCategory(it) == RomCategory.NDS && isIosDsSaveMenuEligible(it) }.toSet()
+                }
+            }
             DisposableEffect(Unit) { onDispose { saveImports.close(); patches.close(); setup?.close() } }
             val coopInvite by IosCoopHost.invite.collectAsState()
             val availableForInvite = setup == null && link == null && tradeRequest == null &&
+                palParkRequest == null && pokeTransferRequest == null &&
                 editingSave == null && collection == null
             LaunchedEffect(coopInvite, availableForInvite) {
                 val ticket = coopInvite
@@ -174,21 +184,30 @@ internal class IosLibraryHost(
                         val flow = setup
                         val collectionScreen = collection
                         val trade = tradeRequest
+                        val palPark = palParkRequest
+                        val pokeTransfer = pokeTransferRequest
                         val linkRequest = link
                         if (linkRequest != null) {
                             IosLinkPlay(paths.filter { category(it) == RomCategory.GBA }, linkRequest.initial, ::label,
                                 onClose = { link = null }, onSaves = ::refreshGames)
                         } else if (trade != null) {
                             IosSaveTrade(paths, trade, ::label, onClose = { tradeRequest = null }, onSaved = ::refreshGames)
+                        } else if (palPark != null) {
+                            IosPalPark(paths, palPark, ::label, onClose = { palParkRequest = null }, onSaved = ::refreshGames)
+                        } else if (pokeTransfer != null) {
+                            IosPokeTransfer(paths, pokeTransfer, ::label, onClose = { pokeTransferRequest = null }, onSaved = ::refreshGames)
                         } else if (edit != null) {
                             IosSaveEditor(edit, label(edit), paths, ::label,
                                 onClose = { editingSave = null; collectionPick = null },
-                                onSaved = ::refreshGames, onTrade = { tradeRequest = it }, initialPick = collectionPick)
+                                onSaved = ::refreshGames, onTrade = { tradeRequest = it },
+                                onPalPark = { palParkRequest = it }, onPokeTransfer = { pokeTransferRequest = it },
+                                initialPick = collectionPick)
                         } else if (collectionScreen != null) {
                             IosSaveCollection(paths, ::label, collectionScreen,
                                 onClose = { collection = null; collectionPick = null },
                                 onOpen = { path, at -> collectionPick = at; editingSave = path },
-                                onTrade = { path, at -> tradeRequest = IosTradeRequest(first = path, firstPick = at) })
+                                onTrade = { path, at -> tradeRequest = IosTradeRequest(first = path, firstPick = at) },
+                                onPalPark = { path, slot -> palParkRequest = IosPalParkRequest(gba = path, pick = slot) })
                         } else {
                             if (flow == null) Library() else Setup(flow)
                             Dialogs()
@@ -236,22 +255,27 @@ internal class IosLibraryHost(
         val views = projection.shown
         val view = projection.open(library.view)
         val shown = projection.games(view)
+        val dsToolsBadge = NewFeatures.badge(NewFeatures.IOS_DS_SAVE_TOOLS)
         val tools = listOf(
             LibraryTool("PATCH", "PATCH A ROM", "Turn a .bps patch into a game", NewFeatures.badge(NewFeatures.ROM_PATCH), ::pickPatch),
             LibraryTool("load_save", "LOAD SAVE", "The game starts from this save next time, not from where you left off.", null,
                 open = { if (paths.isEmpty()) library.selectSection(LibrarySection.GAMES) else choosingSaveGame = true }),
             LibraryTool("EDIT", "SAVE EDITOR", "Change a game's Pokémon, bag and Pokédex",
-                NewFeatures.badge(NewFeatures.IOS_SAVE_EDITOR), open = { choosingEditSave = true }),
+                dsToolsBadge ?: NewFeatures.badge(NewFeatures.IOS_SAVE_EDITOR), open = { choosingEditSave = true }),
             LibraryTool("TRADE", "TRADE SAVES", "Move Pokémon between your games' saves",
-                NewFeatures.badge(NewFeatures.IOS_SAVE_TRADE), open = { tradeRequest = IosTradeRequest() }),
+                dsToolsBadge ?: NewFeatures.badge(NewFeatures.IOS_SAVE_TRADE), open = { tradeRequest = IosTradeRequest() }),
+            LibraryTool("PALPARK", "PAL PARK", "Bring GBA Pokémon to Sinnoh and Johto",
+                NewFeatures.badge(NewFeatures.IOS_PAL_PARK), open = { palParkRequest = IosPalParkRequest() }),
+            LibraryTool("TRANSFER", "POKé TRANSFER", "Send DS Pokémon on to Black and White",
+                NewFeatures.badge(NewFeatures.IOS_POKE_TRANSFER), open = { pokeTransferRequest = IosPokeTransferRequest() }),
             LibraryTool("LINK", "LINK PLAY", "Play two to four GBA games with a link cable",
                 null, open = { link = LinkRequest() }),
             LibraryTool("COLLECTION", "COLLECTION", "Every Pokémon in all your saves, in one list",
-                NewFeatures.badge(NewFeatures.IOS_SAVE_COLLECTION), open = { collection = CollectionState() }),
+                dsToolsBadge ?: NewFeatures.badge(NewFeatures.IOS_SAVE_COLLECTION), open = { collection = CollectionState() }),
         )
         val state = LibraryPresentation(shown, library.grid, library.section, views, view,
             projection.counts, games.isNotEmpty(), library.query,
-            tr("Add your own GBA or Game Boy ROMs from Files. Copies are kept in PokeDaisy's folder."), tools)
+            tr("Add your own GBA, DS or Game Boy ROMs from Files. Copies are kept in PokeDaisy's folder."), tools)
         val actions = library.actions(add = { choosingAdd = true }, refresh = ::refreshGames)
         LibraryScreen(state, actions, m, small, key = { it.id }, focus = focus,
             settings = {
@@ -296,7 +320,7 @@ internal class IosLibraryHost(
                 if (category(game.id) == RomCategory.GBA)
                     LibraryMenuItem("LINK PLAY", LibraryIcons.Link, opens = true) { link = LinkRequest(game.id) }
                 else null,
-                if (category(game.id) == RomCategory.GBA)
+                if (category(game.id) == RomCategory.GBA || game.id in dsSaveMenuGames)
                     LibraryMenuItem("SAVE EDITOR", LibraryIcons.Inventory2, opens = true) { editingSave = game.id }
                 else null)
             val onPlay = {

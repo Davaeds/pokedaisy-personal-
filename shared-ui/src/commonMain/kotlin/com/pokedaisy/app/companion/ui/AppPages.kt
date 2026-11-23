@@ -77,7 +77,7 @@ fun SetupRomsPage(s: SetupRomsModel, m: GbaTextMetrics, small: GbaTextMetrics, o
     Heading(tr(if (s.linked) "YOUR ROMS FOLDERS" else "ADD GAMES"), m)
     Para(
         if (s.linked) tr("Pick the folders you keep your games in. PokéDaisy adds every game from them that the second screen supports, plays them right where they are (nothing is copied), and looks for new ones each time you open the app.")
-        else tr("Add your own GBA or Game Boy ROMs from Files. Copies are kept in PokeDaisy's folder."),
+        else tr("Add your own GBA, DS or Game Boy ROMs from Files. Copies are kept in PokeDaisy's folder."),
         small,
     )
     if (s.linked) Para(
