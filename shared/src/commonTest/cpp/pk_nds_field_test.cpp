@@ -275,6 +275,102 @@ void testGen4ActionCancelUnhooksArmedJobBeforeStateCapture() {
     CHECK(read32(parent + 4) == plat->fieldMapMain, "expected second cancel to restore parent+4");
 }
 
+void testDisarmLoadedRestoresArmedHookFromSavestateOnFreshCore() {
+    // 1) Gen 4 (Platinum): armed PC hook serialized in Main RAM + ITCM loaded into a fresh core (empty host pending).
+    const PkNdsFieldGame* plat = pk_nds_field_game("CPUE", 1);
+    CHECK(plat != nullptr, "expected Platinum field game");
+    if (!plat) return;
+    clearMem();
+    pk_nds_call_reset();
+
+    const uint32_t fs = 0x02100000u;
+    const uint32_t pm = 0x02101000u;
+    const uint32_t parent = 0x02102000u;
+    write32(plat->fieldSystemPtr, fs);
+    write32(fs + plat->offProcessManager, pm);
+    write32(pm, parent);
+    write32(pm + 4, 0);
+    write32(pm + 8, 0);
+    write32(fs + plat->offTask, 0);
+    write32(fs + plat->offRunningFieldMap, 1);
+    write32(parent + 4, plat->fieldMapMain);
+
+    PkNdsCallMemory mem = fakeCallMemory();
+    const uint32_t args[4] = {0, 0, 0, 0};
+    int seq = pk_nds_call_action(mem, plat, PK_NDS_ACTION_PC, args);
+    CHECK(seq > 0, "expected Gen 4 armed action before simulated state capture");
+    CHECK(read32(parent + 4) == PK_NDS_HOOK_ADDR, "expected Gen 4 hook armed in Main RAM");
+
+    // Simulate loading that savestate on a fresh core: host pending metadata is empty, RAM+ITCM still hold the hook.
+    pk_nds_call_reset();
+    CHECK(pk_nds_call_disarm_loaded(mem, plat), "expected Gen 4 disarm_loaded to disarm serialized hook");
+    CHECK(read32(parent + 4) == plat->fieldMapMain, "expected Gen 4 orig callback 0x%08X restored, got 0x%08X",
+          plat->fieldMapMain, read32(parent + 4));
+    PkNdsJob cleared = {};
+    mem.readItcm(mem.context, PK_NDS_JOB, &cleared, sizeof(cleared));
+    CHECK(cleared.seq == 0 && cleared.slot == 0 && cleared.orig == 0,
+          "expected Gen 4 ITCM job zeroed after disarm (seq=%u slot=0x%08X orig=0x%08X)",
+          cleared.seq, cleared.slot, cleared.orig);
+    CHECK(!pk_nds_call_disarm_loaded(mem, plat), "second Gen 4 disarm_loaded must be a no-op");
+
+    // Negative check: invalid/mismatched ITCM job must not overwrite Main RAM.
+    write32(parent + 4, PK_NDS_HOOK_ADDR);
+    PkNdsJob bogus = {};
+    bogus.seq = 99;
+    bogus.slot = parent + 4;
+    bogus.orig = 0x02345678u; // not plat->fieldMapMain
+    mem.writeItcm(mem.context, PK_NDS_JOB, &bogus, sizeof(bogus));
+    CHECK(!pk_nds_call_disarm_loaded(mem, plat), "bogus ITCM job orig must be rejected");
+    CHECK(read32(parent + 4) == PK_NDS_HOOK_ADDR, "rejected disarm must not modify Main RAM");
+
+    // 2) Gen 5 (Black): armed event-starting PC hook (job.orig == returnZero) must restore eventCheck, NOT returnZero.
+    const PkNdsFieldGame* black = pk_nds_field_game("IRBO", 0);
+    CHECK(black != nullptr, "expected Black field game");
+    if (!black) return;
+    clearMem();
+    pk_nds_call_reset();
+
+    const uint32_t gameSystemPtr = 0x02146248u;
+    const uint32_t eventCheck = 0x0218A075u;
+    const uint32_t returnZero = 0x0200565Du;
+    const uint32_t gs = 0x02100000u;
+    const uint32_t ps = 0x02101000u;
+    const uint32_t proc = 0x02102000u;
+    const uint32_t fieldMap = 0x02103000u;
+    write32(gameSystemPtr, gs);
+    write32(gs + black->offProcSys, ps);
+    write32(ps + black->offCurrentProc, proc);
+    write32(proc + black->offProcOverlay, (uint32_t) black->fieldOverlay);
+    write32(gs + 0x10u, eventCheck);
+    write32(gs + 0x18u, 0);
+    write32(gs + 0x20u, fieldMap);
+    write32(gs + black->offFieldMap, fieldMap);
+    // Gen 5 overlay guard words for Black (IRBO rev 0).
+    write32(0x0218A074u, 0xB082B5F8u);
+    write32(0x02158768u, 0x1C0DB538u);
+    write32(0x02158920u, 0xB083B5F0u);
+    write32(0x0215E840u, 0xB08AB5F8u);
+    write32(0x0215EA14u, 0x1C02B510u);
+    write32(0x0215EA38u, 0x1C03B538u);
+
+    int g5Seq = pk_nds_call_action(mem, black, PK_NDS_ACTION_PC, args);
+    CHECK(g5Seq > 0, "expected Gen 5 armed PC action");
+    CHECK(read32(gs + 0x10u) == PK_NDS_HOOK_ADDR, "expected Gen 5 hook armed in GameSystem.eventCheck");
+    PkNdsJob g5Job = {};
+    mem.readItcm(mem.context, PK_NDS_JOB, &g5Job, sizeof(g5Job));
+    CHECK(g5Job.orig == returnZero, "expected Gen 5 startsEvent job.orig to be returnZero (0x%08X), got 0x%08X",
+          returnZero, g5Job.orig);
+
+    // Simulate loading that savestate on a fresh core.
+    pk_nds_call_reset();
+    CHECK(pk_nds_call_disarm_loaded(mem, black), "expected Gen 5 disarm_loaded to disarm serialized hook");
+    CHECK(read32(gs + 0x10u) == eventCheck, "expected Gen 5 eventCheck 0x%08X restored (not returnZero), got 0x%08X",
+          eventCheck, read32(gs + 0x10u));
+    mem.readItcm(mem.context, PK_NDS_JOB, &g5Job, sizeof(g5Job));
+    CHECK(g5Job.seq == 0 && g5Job.slot == 0 && g5Job.orig == 0, "expected Gen 5 ITCM job zeroed after disarm");
+    CHECK(!pk_nds_call_disarm_loaded(mem, black), "second Gen 5 disarm_loaded must be a no-op");
+}
+
 } // namespace
 
 int main() {
@@ -283,6 +379,7 @@ int main() {
     testGen4WildRatesRestoredAfterStateLoadResetOnSameMap();
     testGen5WildRatesRestoredAfterStateLoadResetOnSameZone();
     testGen4ActionCancelUnhooksArmedJobBeforeStateCapture();
+    testDisarmLoadedRestoresArmedHookFromSavestateOnFreshCore();
     if (failures) {
         fprintf(stderr, "pk_nds_field_test: %d failure(s)\n", failures);
         return 1;

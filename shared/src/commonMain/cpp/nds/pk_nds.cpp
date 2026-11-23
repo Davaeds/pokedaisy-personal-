@@ -593,6 +593,7 @@ static bool loadStateBytes(const u8* data, size_t len, bool keepSave)
     bool loaded = !st.Error && ds->nds->DoSavestate(&st) && !st.Error;
     setArm9Shift(boostShift());
     if (!loaded) return false;
+    pk_nds_call_disarm_loaded(ds->nds, ds->field);
     pk_nds_call_reset();
     pk_nds_field_reset_wild();
     if (keepSave) {

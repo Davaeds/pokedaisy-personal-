@@ -1378,8 +1378,49 @@ void pk_nds_call_frame(const PkNdsCallMemory& mem, const PkNdsFieldGame* game)
 void pk_nds_call_cancel(const PkNdsCallMemory& mem, const PkNdsFieldGame* game)
 {
     if (!pending.seq) return;
-    if (pending.state == 0) unhookPending(mem, game);
+    if (pending.state == 0) {
+        unhookPending(mem, game);
+        PkNdsJob zero = {};
+        itcmWrite(mem, PK_NDS_JOB, &zero, sizeof(zero));
+    }
     pending = {};
+}
+
+bool pk_nds_call_disarm_loaded(const PkNdsCallMemory& mem, const PkNdsFieldGame* game)
+{
+    if (!game) return false;
+    u32 slot = 0;
+    u32 restoreOrig = 0;
+    u32 altJobOrig = 0;
+    if (const Gen5Fns* g5 = gen5FnsFor(game)) {
+        u32 gs = rd32(mem, g5->gameSystemPtr);
+        if (!inMain(gs)) return false;
+        slot = gs + (u32) g5->offEventCheck;
+        restoreOrig = g5->eventCheck;
+        altJobOrig = g5->returnZero;
+    } else if (fnsFor(game)) {
+        u32 fs = rd32(mem, game->fieldSystemPtr);
+        u32 pm = inMain(fs) ? rd32(mem, fs + game->offProcessManager) : 0;
+        u32 parent = inMain(pm) ? rd32(mem, pm) : 0;
+        if (!inMain(parent)) return false;
+        slot = parent + 4;
+        restoreOrig = game->fieldMapMain;
+        altJobOrig = game->fieldMapMain;
+    } else {
+        return false;
+    }
+    if (rd32(mem, slot) != PK_NDS_HOOK_ADDR) return false;
+    u32 hookWord = 0;
+    itcmRead(mem, PK_NDS_HOOK_ADDR, &hookWord, sizeof(hookWord));
+    if (hookWord == 0) return false;
+    PkNdsJob job = {};
+    itcmRead(mem, PK_NDS_JOB, &job, sizeof(job));
+    if (job.seq == 0 || job.done == job.seq || job.slot != slot) return false;
+    if (job.orig != restoreOrig && job.orig != altJobOrig) return false;
+    wr32(mem, slot, restoreOrig);
+    PkNdsJob zero = {};
+    itcmWrite(mem, PK_NDS_JOB, &zero, sizeof(zero));
+    return true;
 }
 
 int pk_nds_call_ops(const PkNdsCallMemory& mem, const PkNdsFieldGame* game, const PkNdsOp* ops, int n)

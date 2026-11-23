@@ -82,3 +82,8 @@ void pk_nds_call_cancel(NDS* nds, const PkNdsFieldGame* game)
     if (nds) pk_nds_call_cancel(callMemory(nds), game);
     else pk_nds_call_reset();
 }
+
+bool pk_nds_call_disarm_loaded(NDS* nds, const PkNdsFieldGame* game)
+{
+    return nds ? pk_nds_call_disarm_loaded(callMemory(nds), game) : false;
+}

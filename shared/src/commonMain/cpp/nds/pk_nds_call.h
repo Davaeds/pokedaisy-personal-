@@ -69,5 +69,8 @@ void pk_nds_call_hm_free_frame(melonDS::NDS* nds, const PkNdsFieldGame* game, bo
 /** Cancels and unhooks any armed pending job immediately (before saving state, rewinding, or teardown). */
 void pk_nds_call_cancel(melonDS::NDS* nds, const PkNdsFieldGame* game);
 
-/** Forget any job (a reset, a state load: the hook went with the old RAM, or is in the new RAM and will run). */
+/** Disarms any armed hook serialized inside a newly loaded savestate (restores the verified callback and clears ITCM job). */
+bool pk_nds_call_disarm_loaded(melonDS::NDS* nds, const PkNdsFieldGame* game);
+
+/** Forget any host-side pending job metadata (a reset or after disarming a loaded state). */
 void pk_nds_call_reset(void);
