@@ -42,9 +42,7 @@ object CompanionSupport {
 
     private val PMD_DS_CODES = setOf(
         com.pokedaisy.app.companion.data.PmdSky.GAME_CODE,
-        com.pokedaisy.app.companion.data.PmdTd.TIME_CODE,
-        com.pokedaisy.app.companion.data.PmdTd.DARKNESS_CODE,
-    )
+    ) + com.pokedaisy.app.companion.data.PmdTd.CODES
 
     fun isSupported(rom: File): Boolean {
         // A 3DS cart (FeatureFlags.n3ds): by its header's title id, decrypted only (never hashed: they're gigabytes).
@@ -55,7 +53,7 @@ object CompanionSupport {
         // A DS cart: by its header's code and revision, as detect() takes it (a 128 MB+ ROM isn't hashed).
         if (RomIdentity.isNds(rom)) return TelemetrySampler.ndsSupported(RomIdentity.ndsGameCode(rom), RomIdentity.ndsRevision(rom)) ||
             // Mystery Dungeon: Explorers of Sky (US), behind its flag (Poller.detectDs takes it by code and revision too).
-            // Explorers of Time / Darkness (US) too.
+            // Explorers of Time / Darkness (US and Europe) too.
             com.pokedaisy.app.companion.data.PmdRed.enabled && RomIdentity.ndsGameCode(rom) in PMD_DS_CODES &&
                 RomIdentity.ndsRevision(rom) == 0 ||
             // Origin HeartGold: a Japanese HeartGold's header, told apart by its code.

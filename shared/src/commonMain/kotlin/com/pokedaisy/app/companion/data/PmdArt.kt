@@ -20,8 +20,7 @@ object PmdArt {
     /** The art path of [species]' portrait (the running game's ids), under RomArt's dir. */
     fun portraitPath(species: Int) = when (activeGame) {
         GameKind.PMD_SKY -> skyPortraitPath("pmd/sky", species)
-        GameKind.PMD_TIME -> skyPortraitPath("pmd/time", species)
-        GameKind.PMD_DARKNESS -> skyPortraitPath("pmd/darkness", species)
+        GameKind.PMD_TIME, GameKind.PMD_DARKNESS -> skyPortraitPath("pmd/td", species)
         else -> "pmd/red/kao/$species.png"
     }
 
@@ -30,8 +29,8 @@ object PmdArt {
     /** Where an Explorers cart's portraits go, by its header's game code; null for any other cart. */
     fun explorersDir(code: String?): String? = when (code) {
         PmdSky.GAME_CODE -> "pmd/sky"
-        PmdTd.TIME_CODE -> "pmd/time"
-        PmdTd.DARKNESS_CODE -> "pmd/darkness"
+        // Time and Darkness, US and European, carry the same kaomado.kao byte for byte: one folder.
+        in PmdTd.CODES -> "pmd/td"
         else -> null
     }
 

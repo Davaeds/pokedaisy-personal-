@@ -1419,11 +1419,12 @@ by `readPmdSkyTelemetry` (PmdReader.kt) and drawn by the same screens in Sky's o
   `boot/pmd_sky.txt`) and `pmd_sky_dungeon` (Beach Cave B2F from a state of that run), each zeroed but for what the reader
   reads, like the other DS fixtures. `ui-preview: render -Pgame=PMD_SKY -Ponly=pmd-sky -Prom=<the US cart>`.
 
-### Explorers of Time / Darkness (DS, US `YFTE` / `YFYE`)
+### Explorers of Time / Darkness (DS, US `YFTE` / `YFYE`, Europe `YFTP` / `YFYP`)
 
 Behind the same flag, detected the same way (`GameKind.PMD_TIME` / `PMD_DARKNESS`, `isPmdTd`), read by Sky's reader at their
 own addresses (`readPmdTdTelemetry`: `readPmdExplorersTelemetry` over a `PmdExplorersLayout`, `PmdTd.TIME` / `.DARKNESS`)
-and drawn in their own colours (`PmdColors.TD`, the `PMD_TD` skin). The European carts (`YFTP` / `YFYP`) aren't mapped.
+and drawn in their own colours (`PmdColors.TD`, the `PMD_TD` skin). The European carts run as the same kinds with
+`PmdTd.europe` set (the Poller, by code), which picks their addresses and their one renamed dungeon.
 
 - **No symbols exist for them**, so the RAM was found in headless dumps of a new game beside Sky's (same engine, a build
   earlier) and checked against their code: money carried is the bag block's +0x1230 (the game's own getter, 2 slots; Sky's is
@@ -1437,10 +1438,15 @@ and drawn in their own colours (`PmdColors.TD`, the `PMD_TD` skin). The European
   -0xC0): each found by the 32 bytes of Time's code before every literal use of the address, then the word at the same place
   in Darkness (`build/pmd-states/` holds no Darkness dungeon state; its dungeon pointer had 17 matching uses). It loads
   Time's save as it is.
+- **The European carts** (En / Fr / De / Es / It) are Time's US code with five languages' text, every static moved: found the
+  Darkness way (`PmdTd.TIME_EU` / `DARKNESS_EU`), the money getter and bag loop byte for byte the US ones, and the dungeon
+  code's struct offsets the US carts' (every `add #big; ldr [#small]` offset counted in both carts' overlays: the top 300
+  agree). Both load the US Time save (fixtures `pmd_time_eu`, `pmd_darkness_eu`). They show the DS's language; the companion's
+  names stay English. No European dungeon fixture.
 - **Tables**: `scripts/gen_pmd_tables.py td <Time US> <Darkness US> [<Time EU> <Darkness EU>]` (monster.md's entries are
   76 bytes, Sky's 68; both carts' blocks agree) into `PmdTd*Gen.kt`; `dungeonNamesPmdTdEurope` is the European carts' one
   renamed dungeon, kept for when they're mapped.
-- **Portraits**: the same kaomado.kao as Sky's, into `rom-art/pmd/time/` / `pmd/darkness/` (607 faces each).
+- **Portraits**: kaomado.kao in Sky's format, byte for byte the same in all four carts, into `rom-art/pmd/td/` (607 faces).
 - **Look** (sampled headless off Time's text box, menus and floor line): Sky's dark grey windows in a softer sky-blue frame
   (`BEE7FF`, `7DB6FF`, `75A6FF`, `2C2CC7`), the floor's label orange where Sky's is cyan. Darkness draws the same.
 - **Save**: a new game played headless in Time (Meowth "Daisy", partner Mudkip, Beach Cave cleared, saved at the prompt between

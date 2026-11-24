@@ -283,7 +283,7 @@ private val NO_BATTLE_MON = BattleMon(0, 0, 0, 0, 0, 0, 0, IntArray(4), IntArray
 /** The running game's dungeon names (gDungeonNames / Sky's text block). */
 val pmdDungeonNames: Map<Int, String> get() = when {
     activeGame == GameKind.PMD_SKY -> dungeonNamesPmdSky
-    activeGame.isPmdTd -> dungeonNamesPmdTd
+    activeGame.isPmdTd -> if (PmdTd.europe) dungeonNamesPmdTdEurope else dungeonNamesPmdTd
     else -> dungeonNamesPmdRed
 }
 
@@ -341,8 +341,22 @@ object PmdSky {
 object PmdTd {
     const val TIME_CODE = "YFTE"
     const val DARKNESS_CODE = "YFYE"
+    const val TIME_EU_CODE = "YFTP"
+    const val DARKNESS_EU_CODE = "YFYP"
     const val TIME_SHA1 = "19763f0065a6b32f7b5c2a936404a65eafb0238a"
     const val DARKNESS_SHA1 = "ee69bb80ff278851fb5074a118039bd4a86f01e0"
+    const val TIME_EU_SHA1 = "b1917415190c8d5d9b65b17b75d350ac661959a2"
+    const val DARKNESS_EU_SHA1 = "b91a9716f08e2780ab4392331de2349aaec3d42a"
+
+    /** Every cart the reader knows, by its header's game code (revision 0 each). */
+    val CODES = setOf(TIME_CODE, DARKNESS_CODE, TIME_EU_CODE, DARKNESS_EU_CODE)
+
+    /**
+     * The running cart is a European one (set by the Poller with the game): the same game kinds, its own addresses, one
+     * dungeon renamed. They carry five languages' text and show the DS's; the companion's names stay English.
+     */
+    @Volatile
+    var europe: Boolean = false
 
     internal val TIME = PmdExplorersLayout(
         dungeonPtr = 0x0234F8BCL,
@@ -370,6 +384,37 @@ object PmdTd {
         playSeconds = 0x022A2B28L,
         teamName = 0x022A2D6CL,
     )
+
+    /**
+     * The European carts (`YFTP` / `YFYP`, En / Fr / De / Es / It): Time's US code with five languages' text, so every
+     * static moved; found the Darkness way (Time's code before each literal), the bag block's money and items checked by
+     * the same getter and bag loop, the dungeon code's struct offsets the US carts' (each one counted in both overlays).
+     * Both load the US Time save.
+     */
+    internal val TIME_EU = TIME.copy(
+        dungeonPtr = 0x023530BCL,
+        teamTablePtr = 0x020A92ACL,
+        bagItemsPtr = 0x0229C848L,
+        money = 0x0229D820L,
+        moneyStored = 0x0229D828L,
+        playSeconds = 0x022A5EECL,
+        teamName = 0x022A6130L,
+    )
+
+    internal val DARKNESS_EU = TIME.copy(
+        dungeonPtr = 0x02352FFCL,
+        teamTablePtr = 0x020A91ECL,
+        bagItemsPtr = 0x0229C788L,
+        money = 0x0229D760L,
+        moneyStored = 0x0229D768L,
+        playSeconds = 0x022A5E2CL,
+        teamName = 0x022A6070L,
+    )
+
+    internal fun layout(game: GameKind?, europe: Boolean): PmdExplorersLayout = when {
+        game == GameKind.PMD_DARKNESS -> if (europe) DARKNESS_EU else DARKNESS
+        else -> if (europe) TIME_EU else TIME
+    }
 }
 
 /** One Explorers game's addresses and struct offsets (dungeon struct `d*`, monster `mon*`, team member `member*`). */
@@ -421,9 +466,8 @@ private fun skyItem(b: ByteArray, o: Int): Int = if (b[o].toInt() and 1 != 0) le
 
 fun readPmdSkyTelemetry(r: MemoryReader): Telemetry = readPmdExplorersTelemetry(r, PmdSky.LAYOUT)
 
-/** Explorers of Time / Darkness, by the running game ([activeGame]). */
-fun readPmdTdTelemetry(r: MemoryReader): Telemetry =
-    readPmdExplorersTelemetry(r, if (activeGame == GameKind.PMD_DARKNESS) PmdTd.DARKNESS else PmdTd.TIME)
+/** Explorers of Time / Darkness, by the running game ([activeGame]) and its region ([PmdTd.europe]). */
+fun readPmdTdTelemetry(r: MemoryReader): Telemetry = readPmdExplorersTelemetry(r, PmdTd.layout(activeGame, PmdTd.europe))
 
 internal fun readPmdExplorersTelemetry(r: MemoryReader, l: PmdExplorersLayout): Telemetry {
     val memberSize = PmdExplorersLayout.TEAM_MEMBER_SIZE

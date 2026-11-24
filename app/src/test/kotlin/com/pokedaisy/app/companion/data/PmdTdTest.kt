@@ -10,13 +10,14 @@ import org.junit.Test
 /**
  * Explorers of Time / Darkness' reader over the headless new game (Meowth "Daisy", partner Mudkip, team "Poképals"):
  * `pmd_time` is the save booted in front of the guild, `pmd_time_dungeon` Beach Cave B2F with the leader on the stairs,
- * `pmd_darkness` the same save booted on the Darkness cart (the READMEs say how).
+ * `pmd_darkness` the same save booted on the Darkness cart, `pmd_time_eu` / `pmd_darkness_eu` on the European ones (the READMEs
+ * say how).
  */
 class PmdTdTest {
     private var before = GameKind.FIRERED
 
     @Before fun setUp() { before = activeGame; activeGame = GameKind.PMD_TIME }
-    @After fun tearDown() { activeGame = before }
+    @After fun tearDown() { activeGame = before; PmdTd.europe = false }
 
     private fun assertTown(t: Telemetry) {
         val pmd = t.pmd!!
@@ -41,6 +42,15 @@ class PmdTdTest {
         assertTown(readPmdTdTelemetry(FixtureMemoryReader.load("pmd_darkness")))
         // Time's addresses read nothing there.
         assertTrue(readPmdExplorersTelemetry(FixtureMemoryReader.load("pmd_darkness"), PmdTd.TIME).party.isEmpty())
+    }
+
+    @Test fun europeanCartsAtTheirOwnAddresses() {
+        PmdTd.europe = true
+        assertTown(readPmdTdTelemetry(FixtureMemoryReader.load("pmd_time_eu")))
+        activeGame = GameKind.PMD_DARKNESS
+        assertTown(readPmdTdTelemetry(FixtureMemoryReader.load("pmd_darkness_eu")))
+        // Their one renamed dungeon.
+        assertTrue(pmdDungeonNames === dungeonNamesPmdTdEurope)
     }
 
     @Test fun dungeonFloorExplorersAndStairs() {
@@ -77,8 +87,9 @@ class PmdTdArtTest {
         java.io.File(java.io.File(RETAIL_ROM_DIR).parentFile, "nds/Pokemon Mystery Dungeon - Explorers of $game (USA).nds")
 
     @Test fun portraitsFromTheCarts() {
-        for ((game, dir) in listOf("Time" to "pmd/time", "Darkness" to "pmd/darkness")) {
+        for (game in listOf("Time", "Darkness")) {
             val rom = rom(game)
+            val dir = "pmd/td"
             org.junit.Assume.assumeTrue("no Explorers of $game ROM at $rom", rom.isFile)
             val out = okio.FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "pmd-td-art-test-${System.nanoTime()}"
             try {

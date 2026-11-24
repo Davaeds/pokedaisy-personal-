@@ -845,9 +845,11 @@ class TelemetrySampler {
         when {
             // Pokémon Mystery Dungeon: Explorers of Sky (US): its own reader ([readPmdSkyTelemetry]), behind its flag.
             code == PmdSky.GAME_CODE && rev == 0 && PmdRed.enabled -> kind = GameKind.PMD_SKY
-            // Explorers of Time / Darkness (US), the same way; the European carts keep their statics elsewhere (not mapped).
-            code == PmdTd.TIME_CODE && rev == 0 && PmdRed.enabled -> kind = GameKind.PMD_TIME
-            code == PmdTd.DARKNESS_CODE && rev == 0 && PmdRed.enabled -> kind = GameKind.PMD_DARKNESS
+            // Explorers of Time / Darkness (US and Europe), the same way; the region picks the addresses (PmdTd.europe).
+            code in PmdTd.CODES && rev == 0 && PmdRed.enabled -> {
+                kind = if (code == PmdTd.TIME_CODE || code == PmdTd.TIME_EU_CODE) GameKind.PMD_TIME else GameKind.PMD_DARKNESS
+                PmdTd.europe = code == PmdTd.TIME_EU_CODE || code == PmdTd.DARKNESS_EU_CODE
+            }
             dsOrigin && NDS_SUPPORT -> { kind = GameKind.HEARTGOLD; gen4Cfg = GEN4_ORIGIN_HEARTGOLD }
             ndsSupported(code, rev) && DsPorts.of(code, rev) != null -> {
                 val port = DsPorts.of(code, rev)!!
