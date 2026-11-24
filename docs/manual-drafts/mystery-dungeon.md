@@ -20,11 +20,12 @@ the floor you're on, the jobs you've taken and your items, each in the game's ow
 
 ## Which games
 
-- Pokémon Mystery Dungeon: Red Rescue Team (Game Boy Advance, the US cart)
+- Pokémon Mystery Dungeon: Red Rescue Team (Game Boy Advance, the US and European carts)
 - Pokémon Mystery Dungeon: Explorers of Sky (Nintendo DS, the US cart)
 - Pokémon Mystery Dungeon: Explorers of Time and Explorers of Darkness (Nintendo DS, the US and European carts)
 
-The European carts show the game in your DS's language. The companion's names stay in English.
+The European carts show the game in the language you pick (Red Rescue Team asks when it starts; the DS games follow your
+DS). The companion's names stay in English.
 
 ## The tabs
 

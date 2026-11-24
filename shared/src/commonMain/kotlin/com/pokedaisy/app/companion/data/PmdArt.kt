@@ -138,18 +138,23 @@ object PmdArt {
     /**
      * Red Rescue Team's descriptions: its system archive's `itempara` (pret/pmd-red's gItemParametersData: 0x20-byte
      * ItemDataEntry, the description's pointer at +0x10), in the game's codes: `#n` a line break, `#cX` / `#CX` a colour,
-     * `#r` / `#R` back to white, `~XX` a character by its code.
+     * `#r` / `#R` back to white, `~XX` a character by its code. The European cart (five languages) leaves those pointers
+     * empty and keeps each language's in a table of its own: the English one is the table whose first pointer is item 0's
+     * "No information available." ([englishDescriptionTable]).
      */
     fun redItemText(rom: ByteArray): Map<Int, String> {
         val file = archiveFile(rom, "itempara") ?: return emptyMap()
         if (ascii(rom, file, 4) != "SIRO") return emptyMap()
         val table = (u32(rom, file + 4) - ROM).toInt()
+        val english = if (u32(rom, table + 0x20 + 0x10) == 0L) englishDescriptionTable(rom) ?: return emptyMap() else -1
         val out = LinkedHashMap<Int, String>()
         // As many as Red has items (pmd-red's NUMBER_OF_ITEM_IDS: what itemNamesPmdRed holds).
         for (id in 0..itemNamesPmdRed.keys.max()) {
-            val e = table + 0x20 * id
-            if (u32(rom, e) - ROM !in 0 until rom.size) break
-            val at = u32(rom, e + 0x10) - ROM
+            val at = if (english >= 0) u32(rom, english + 4 * id) - ROM else {
+                val e = table + 0x20 * id
+                if (u32(rom, e) - ROM !in 0 until rom.size) break
+                u32(rom, e + 0x10) - ROM
+            }
             if (at !in 0 until rom.size) continue
             val raw = StringBuilder()
             var i = at.toInt()
@@ -160,6 +165,17 @@ object PmdArt {
             out[id] = tidy(text)
         }
         return out
+    }
+
+    /** Where the European Red's English descriptions' pointer table starts: the pointer to its "No information available." */
+    private fun englishDescriptionTable(rom: ByteArray): Int? {
+        val text = indexOf(rom, "No information available.".encodeToByteArray(), 0).takeIf { it >= 0 } ?: return null
+        val word = ROM + text
+        for (o in 0 until rom.size - 8 step 4) {
+            // The first of a run of text pointers: the next one (item 1's) points into the ROM too.
+            if (u32(rom, o) == word && u32(rom, o + 4) - ROM in 0 until rom.size) return o
+        }
+        return null
     }
 
     /**
@@ -222,7 +238,8 @@ object PmdArt {
 
     /** Writes [rom]'s portraits into [dir] if it's Red Rescue Team (once per [VERSION]); returns the paths written. */
     fun extractTo(rom: ByteArray, dir: Path): List<String> {
-        if (rom.size < 0xB0 || ascii(rom, 0xAC, 4) != PmdRed.GAME_CODE) return emptyList()
+        // The US cart or the European one (the same 73 faces, the same archive).
+        if (rom.size < 0xB0 || ascii(rom, 0xAC, 4).let { it != PmdRed.GAME_CODE && it != PmdRed.EU_CODE }) return emptyList()
         val marker = dir / "pmd/red/scanned-v$VERSION"
         if (marker.isFile) return emptyList()
         val wrote = ArrayList<String>()

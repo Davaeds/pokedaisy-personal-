@@ -22,6 +22,17 @@ object PmdRed {
     /** pret/pmd-red's build (its red.sha1): the US cart. */
     const val SHA1 = "9f4cfc5b5f4859d17169a485462e977c7aac2b89"
 
+    /**
+     * The European cart (En / Fr / De / Es / It), headless-checked on a new game (it won't take the US save: its save
+     * struct is another size): the US code with five languages' text, so its EWRAM globals moved (each found by the US
+     * code around its literal uses) but every struct offset below is the US one (team, floor, stairs, items, team info,
+     * play time and Pelipper's board all read right). Set by the Poller with the game.
+     */
+    const val EU_CODE = "B24P"
+    const val EU_SHA1 = "afee3b060dd5fd4a68afb1b003456aef3a2af073"
+    @Volatile
+    var europe = false
+
     // EWRAM_INIT pointers (pokemon.o, items.o, rescue_team_info.o, ..., play_time.o; run_dungeon.o's gDungeon).
     const val DUNGEON_PTR = 0x0203B418L          // Dungeon *gDungeon: null outside a dungeon
     const val MAIL_PTR = 0x0203B490L             // unkStruct_203B490 *gUnknown_203B490: mailbox, Pelipper's board, Job List
@@ -234,12 +245,14 @@ private fun readPmdMap(r: MemoryReader, dungeon: Long): ByteArray {
 private fun belly(info: ByteArray, o: Int): Int = s16(info, o)
 
 fun readPmdRedTelemetry(r: MemoryReader): Telemetry {
-    val recruited = ptr(r, PmdRed.RECRUITED_PTR)
-    val inventory = ptr(r, PmdRed.INVENTORY_PTR)
-    val teamInfo = ptr(r, PmdRed.TEAM_INFO_PTR)
-    val playTime = ptr(r, PmdRed.PLAY_TIME_PTR)
-    val dungeon = ptr(r, PmdRed.DUNGEON_PTR)
-    val mail = ptr(r, PmdRed.MAIL_PTR)
+    // The European cart's globals: the US ones moved (PmdRed.europe).
+    val eu = PmdRed.europe
+    val recruited = ptr(r, if (eu) 0x0203D704L else PmdRed.RECRUITED_PTR)
+    val inventory = ptr(r, if (eu) 0x0203E4A0L else PmdRed.INVENTORY_PTR)
+    val teamInfo = ptr(r, if (eu) 0x0203E4ACL else PmdRed.TEAM_INFO_PTR)
+    val playTime = ptr(r, if (eu) 0x0203E50CL else PmdRed.PLAY_TIME_PTR)
+    val dungeon = ptr(r, if (eu) 0x0203D580L else PmdRed.DUNGEON_PTR)
+    val mail = ptr(r, if (eu) 0x0203E520L else PmdRed.MAIL_PTR)
 
     var party = emptyList<Mon>()
     var bellies = emptyList<Pair<Int, Int>>()

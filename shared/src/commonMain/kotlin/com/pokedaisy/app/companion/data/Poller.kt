@@ -512,12 +512,14 @@ class TelemetrySampler {
             return
         }
 
-        // Pokémon Mystery Dungeon: Red Rescue Team (US): its own engine and reader ([readPmdRedTelemetry]), by its hash.
-        if (code == PmdRed.GAME_CODE) {
+        // Pokémon Mystery Dungeon: Red Rescue Team (US, Europe): its own engine and reader ([readPmdRedTelemetry]), by its hash.
+        if (code == PmdRed.GAME_CODE || code == PmdRed.EU_CODE) {
             val hash = runCatching { romHash(reader, size) }.getOrNull()
             kind = GameKind.PMD_RED
+            PmdRed.europe = code == PmdRed.EU_CODE
             if (!PmdRed.enabled) unsupportedRom(reader, code, size, hash, "game code $code isn't a supported Pokémon game")
-            else if (hash != PmdRed.SHA1) unsupportedRom(reader, code, size, hash, "unrecognized Red Rescue Team build (sha1 ${hash?.take(12) ?: "unknown"}…)")
+            else if (hash != (if (PmdRed.europe) PmdRed.EU_SHA1 else PmdRed.SHA1))
+                unsupportedRom(reader, code, size, hash, "unrecognized Red Rescue Team build (sha1 ${hash?.take(12) ?: "unknown"}…)")
             return
         }
 

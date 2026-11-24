@@ -2463,7 +2463,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // itself, once per ROM (see RomArt) - nothing of the game is bundled.
         // Mystery Dungeon's portraits (PmdArt: only for its cart, a header look first).
         if (gba && com.pokedaisy.app.companion.data.PmdRed.enabled &&
-            runCatching { RomIdentity.gameCode(r) }.getOrNull() == com.pokedaisy.app.companion.data.PmdRed.GAME_CODE
+            runCatching { RomIdentity.gameCode(r) }.getOrNull().let { it == com.pokedaisy.app.companion.data.PmdRed.GAME_CODE || it == com.pokedaisy.app.companion.data.PmdRed.EU_CODE }
         ) com.pokedaisy.app.companion.data.PmdArt.prefetch(filesDir.toOkioPath(), r.toOkioPath())
         if (gba) RomArt.prefetch(filesDir.toOkioPath(), crc, r.toOkioPath()) else if (gameBoy) com.pokedaisy.app.companion.data.Gen1Art.prefetch(filesDir.toOkioPath(), r.toOkioPath())
         // A DS cart's party icons, from its own file system (NdsArt).

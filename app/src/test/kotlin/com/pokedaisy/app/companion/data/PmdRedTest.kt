@@ -15,7 +15,7 @@ class PmdRedTest {
     private var before = GameKind.FIRERED
 
     @Before fun setUp() { before = activeGame; activeGame = GameKind.PMD_RED }
-    @After fun tearDown() { activeGame = before }
+    @After fun tearDown() { activeGame = before; PmdRed.europe = false }
 
     @Test fun townTeamToolboxAndTeamInfo() {
         val t = readPmdRedTelemetry(FixtureMemoryReader.load("pmd_red"))
@@ -32,6 +32,30 @@ class PmdRedTest {
         assertNull(t.mapSecName)
         // Play time 0:08:xx, as the save's own CONTINUE screen says (0:08:27 when it was written).
         assertEquals(8, (t.frameCounter / 3600).toInt())
+    }
+
+    @Test fun theEuropeanCartAtItsOwnAddresses() {
+        // A new game on the European cart, Tiny Woods B1F: the US records at the European globals.
+        PmdRed.europe = true
+        val t = readPmdRedTelemetry(FixtureMemoryReader.load("pmd_red_eu_dungeon"))
+        val pmd = t.pmd!!
+        assertEquals(listOf("Daisy", "Charmander"), t.party.map { it.nickname })
+        assertEquals(listOf("Bulbasaur", "Charmander"), t.party.map { speciesName(it.species) })
+        assertEquals(listOf(5, 5), t.party.map { it.level })
+        assertEquals("Tiny Woods B1F", t.mapSecName)
+        assertEquals("Pokémon", pmd.teamName)
+        // Pelipper's board, filled by the new game: find an item in Tiny Woods B2F for money, a friend's rescue at the end.
+        assertEquals(5, pmd.board.size)
+        assertEquals(PmdJobKind.FIND_ITEM, pmd.board[0].kind)
+        assertEquals("Oran Berry", itemNamesPmdRed[pmd.board[0].item])
+        assertEquals("Tiny Woods B2F", pmdFloorName(pmd.board[0].dungeonId, pmd.board[0].floor))
+        assertEquals(PmdReward.MONEY, pmd.board[0].reward)
+        assertEquals(PmdJobKind.RESCUE_TARGET, pmd.board[4].kind)
+        assertEquals("Wurmple", speciesName(pmd.board[4].target))
+        assertEquals(emptyList<PmdJob>(), pmd.jobs)
+        // The US addresses read nothing there.
+        PmdRed.europe = false
+        assertTrue(readPmdRedTelemetry(FixtureMemoryReader.load("pmd_red_eu_dungeon")).party.isEmpty())
     }
 
     @Test fun floorsReadAsTheGameWritesThem() {

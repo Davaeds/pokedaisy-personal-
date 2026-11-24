@@ -1393,6 +1393,16 @@ flag goes: `docs/manual-drafts/mystery-dungeon.md` (its note says what to do the
   by reading it from RAM: the tiles (`tiles[32][56]` at +0x3A18, walkable directions at a tile's +0xA, bit = direction with
   south 0, east 2, north 4, west 6), a path to the stairs, one tile per ~22 frames of a held direction.
 
+**Red Rescue Team (Europe, `B24P`, En / Fr / De / Es / It)** runs as `PMD_RED` with `PmdRed.europe` set (the Poller, by code):
+the US code with five languages' text, so its EWRAM globals moved (gDungeon 0x0203D580, recruited 0x0203D704, inventory
+0x0203E4A0, team info 0x0203E4AC, play time 0x0203E50C, mail 0x0203E520: each found by the US code around its literal uses,
+7 to 472 matching sites) and every struct offset is the US one (checked on a headless new game, fixture `pmd_red_eu_dungeon`).
+It opens on a language menu (A = English) and its health screen waits for START. It won't load the US save: its save names
+itself `POKE_DUNGEON_E01` (the US `POKE_DUNGEON__05`, at +0x404 in a block summed from +4 over 0x57D4 bytes) and even
+renamed and re-summed it starts a new game (its save struct is another size). Its `itempara` keeps no text pointers: each
+language has its own table, the English one found by its first entry, "No information available." (`PmdArt.redItemText`).
+Its faces are the US cart's 73.
+
 **Floor names** (`pmdFloorName`, DUNGEON's banner and JOBS): B2F going down, 2F where a dungeon's stairs go up, as the
 games write them. The up dungeons are generated with each game's tables (`dungeonGoesUp*`): Red from pmd-red's
 `data/dungeon/dungeon_data.json` (`stairDirectionUp`), Sky from its DUNGEON_RESTRICTIONS table in the cart (pmdsky-debug's

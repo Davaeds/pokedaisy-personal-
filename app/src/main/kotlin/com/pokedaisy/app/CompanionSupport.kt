@@ -69,8 +69,9 @@ object CompanionSupport {
         if (code in TelemetrySampler.HACK_GAME_CODES) return RomIdentity.sha1(rom).let {
             it in TelemetrySampler.SUPPORTED_HACK_SHA1S && com.pokedaisy.app.companion.data.BlockedGames.forSha1(it) == null
         }
-        // Mystery Dungeon: Red Rescue Team, the US cart detect() knows (its own reader).
+        // Mystery Dungeon: Red Rescue Team, the US and European carts detect() knows (its own reader).
         if (code == com.pokedaisy.app.companion.data.PmdRed.GAME_CODE) return com.pokedaisy.app.companion.data.PmdRed.enabled && RomIdentity.sha1(rom) == com.pokedaisy.app.companion.data.PmdRed.SHA1
+        if (code == com.pokedaisy.app.companion.data.PmdRed.EU_CODE) return com.pokedaisy.app.companion.data.PmdRed.enabled && RomIdentity.sha1(rom) == com.pokedaisy.app.companion.data.PmdRed.EU_SHA1
         if (code != "BPRE" && code != "BPEE") return false
         val sha1 = RomIdentity.sha1(rom)
         if (com.pokedaisy.app.companion.data.BlockedGames.forSha1(sha1) != null) return false

@@ -40,9 +40,10 @@ object GameTitleCatalog {
         com.pokedaisy.app.companion.data.NDS_PORTS.map { it.sha1 }
 
     private val RETAIL: Map<String, String> = mapOf(
-        // Pokémon Mystery Dungeon (behind FeatureFlags.mysteryDungeon): Red Rescue Team (USA, Australia), pret's pmd-red;
+        // Pokémon Mystery Dungeon (behind FeatureFlags.mysteryDungeon): Red Rescue Team (USA, Australia: pret's pmd-red; Europe);
         // Explorers of Sky (USA), Time / Darkness (USA, and Europe's five-language carts).
         com.pokedaisy.app.companion.data.PmdRed.SHA1 to "Pokémon Mystery Dungeon: Red Rescue Team",
+        com.pokedaisy.app.companion.data.PmdRed.EU_SHA1 to "Pokémon Mystery Dungeon: Red Rescue Team",
         com.pokedaisy.app.companion.data.PmdSky.SHA1 to "Pokémon Mystery Dungeon: Explorers of Sky",
         com.pokedaisy.app.companion.data.PmdTd.TIME_SHA1 to "Pokémon Mystery Dungeon: Explorers of Time",
         com.pokedaisy.app.companion.data.PmdTd.DARKNESS_SHA1 to "Pokémon Mystery Dungeon: Explorers of Darkness",
@@ -252,7 +253,7 @@ object GameTitleCatalog {
     ) + com.pokedaisy.app.companion.data.DsPorts.codes
 
     /** Only these games' ROMs (and Game Boy carts) are worth hashing: every entry above is one of them. */
-    private val CODES = setOf("BPRE", "BPGE", "BPEE", "AXVE", "AXPE", "B24E") + EMERALD_LOCALIZED_CODES +
+    private val CODES = setOf("BPRE", "BPGE", "BPEE", "AXVE", "AXPE", "B24E", "B24P") + EMERALD_LOCALIZED_CODES +
         RETAIL_PORT_CODE_TITLES.keys + TelemetrySampler.HACK_GAME_CODES
 
     fun knowsGbaCode(code: String?): Boolean = code in CODES

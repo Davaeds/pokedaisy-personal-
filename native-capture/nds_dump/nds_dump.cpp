@@ -110,6 +110,7 @@ static bool wideDrawn = false;
 // gpu N (NDS_DUMP_GL builds): DS RESOLUTION's GPU renderer at N, as pk_nds_run_frame drives it; the screens are then
 // its 1x copies (RGBA) and gpushot writes the composed window.
 static bool gpuOn = false;
+static bool jitOn = false;   // --jit (callnow wants the interpreter)
 static std::vector<u32> gpuTop(256 * 192), gpuBottom(256 * 192), gpuTopArgb(256 * 192);
 
 static u32 rgbaToArgb(u32 p) { return 0xFF000000u | ((p & 0xFF) << 16) | (p & 0xFF00) | ((p >> 16) & 0xFF); }
@@ -527,6 +528,7 @@ int main(int argc, char** argv)
         return 2;
     }
     bool jit = argc > 3 && !strcmp(argv[3], "--jit");
+    jitOn = jit;
     savePath = argv[2];
     pkNdsSetLog(logLine);
 
@@ -897,6 +899,46 @@ int main(int argc, char** argv)
             u32 res[PK_NDS_MAX_RESULTS] = {0};
             if (st > 0) pk_nds_call_results(seq, res);
             printf("call 0x%08X: %s, r0 = 0x%X\n", v[0], !seq ? "refused" : st > 0 ? "ran" : "never ran", res[0]);
+            fflush(stdout);
+        } else if (!strcmp(cmd, "callnow")) {
+            // callnow FN [A0 A1 A2 A3]: the game's function FN (Thumb: odd) run on the ARM9 right now, wherever the frame left
+            // it - for a game pk_nds_call has no hook for (Mystery Dungeon's GenerateDailyMissions). The CPU's registers
+            // and pipeline are saved, LR a `b .` trap in the hook's spare ITCM; frames run until the CPU
+            // sits on the trap (at most 60), then everything is put back but what the function wrote. Interpreter only.
+            if (jitOn) { printf("callnow: run without --jit\n"); fflush(stdout); continue; }
+            u32 v[5] = {0};
+            int got = sscanf(line, "%*s %i %i %i %i %i", (int*) &v[0], (int*) &v[1], (int*) &v[2], (int*) &v[3], (int*) &v[4]);
+            if (got < 1) { printf("callnow: FN?\n"); fflush(stdout); continue; }
+            auto& c = nds->ARM9;
+            constexpr u32 TRAP = 0x01FFDFF0;
+            // The trap goes straight into the CPU's ITCM (the system bus nds->ARM9Write32 writes doesn't reach it).
+            u8* trapAt = &c.ITCM[TRAP & (ITCMPhysicalSize - 1)];
+            u32 oldTrap;
+            memcpy(&oldTrap, trapAt, 4);
+            const u32 trapCode = 0xEAFFFFFE;                        // b .
+            memcpy(trapAt, &trapCode, 4);
+            const u32 stop = c.StopExecution;
+            u8* from = (u8*) &c.CodeRegion;                         // CodeRegion .. NextInstr[2]: the registers, banked
+            const size_t len = (u8*) &c.NextInstr[2] - from;        // ones and the pipeline, declared in a row (ARM.h)
+            std::vector<u8> saved(from, from + len);
+            c.Halted = 0;
+            const u32 modeAt = c.CPSR & 0x1F;
+            // A frame often ends inside the VBlank handler: run on the game's own stack (System mode), not the IRQ one.
+            if (modeAt != 0x1F && modeAt != 0x10) { c.UpdateMode(modeAt, 0x1F); c.CPSR = (c.CPSR & ~0x1Fu) | 0x1F; }
+            // IRQs stay as they were: reading the cart (a file) needs them (the ARM7 answers through the IPC IRQ).
+            for (int i = 0; i < 4; i++) c.R[i] = v[1 + i];
+            c.R[14] = TRAP;
+            c.JumpTo(v[0]);
+            int f = 0;
+            auto onTrap = [&] { u32 pc = c.R[15] & ~1u; return pc >= TRAP && pc <= TRAP + 12; };
+            while (!onTrap() && f < 60) { nds->RunFrame(); f++; }
+            const u32 r0 = c.R[0], pcAt = c.R[15], lrAt = c.R[14], cpsrAt = c.CPSR;
+            const bool ran = onTrap();
+            memcpy(from, saved.data(), len);
+            c.StopExecution = stop;
+            memcpy(trapAt, &oldTrap, 4);
+            if (ran) printf("callnow 0x%08X: returned after %d frames, r0 = 0x%X (called in mode 0x%X)\n", v[0], f, r0, modeAt);
+            else printf("callnow 0x%08X: never returned after %d frames (PC 0x%08X, LR 0x%08X, CPSR 0x%X)\n", v[0], f, pcAt, lrAt, cpsrAt);
             fflush(stdout);
         } else if (!strcmp(cmd, "script")) {
             // script FILE: a field script (the game's bytecode, e.g. assembled with pret/pokeplatinum's macros) run as

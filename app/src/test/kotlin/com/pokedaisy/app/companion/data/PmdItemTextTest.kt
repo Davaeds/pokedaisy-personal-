@@ -27,6 +27,16 @@ class PmdItemTextTest {
         assertEquals(true, text[70]!!.startsWith("A food item that has no special effect. It does slightly fill the Pokémon's Belly."))
     }
 
+    @Test fun redRescueTeamEurope() {
+        // Five languages: itempara's text pointers are empty, the English table found by its first entry.
+        val rom = java.io.File(dir, "gba/Pokemon Mystery Dungeon - Red Rescue Team (Europe) (En,Fr,De,Es,It).gba")
+        assumeTrue("no European Red Rescue Team ROM at $rom", rom.isFile)
+        val text = PmdArt.redItemText(rom.readBytes())
+        assertEquals("No information available.", text[0])
+        assertEquals(true, text[1]!!.startsWith("A throwing item that inflicts damage"))
+        assertEquals(itemNamesPmdRed.keys.max(), text.keys.max())
+    }
+
     @Test fun explorersCarts() {
         for ((name, count) in listOf("Explorers of Sky (USA)" to 1400, "Explorers of Time (USA)" to 1000,
             "Explorers of Darkness (Europe) (En,Fr,De,Es,It)" to 1000)) {
