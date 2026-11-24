@@ -1990,6 +1990,7 @@ fun main(args: Array<String>) {
             Shot("$p-team-dungeon", bw, bh, bd, companion("PARTY", snap = { pmdSnapshot(floor) })),
             Shot("$p-dungeon", bw, bh, bd, companion("DUNGEON", snap = { pmdSnapshot(floor) })),
             Shot("$p-dungeon-town", bw, bh, bd, companion("DUNGEON", snap = { pmdSnapshot(town) })),
+            Shot("$p-jobs", bw, bh, bd, companion("JOBS", snap = { pmdSnapshot(town) })),
             Shot("$p-items", bw, bh, bd, companion("ITEMS", snap = { pmdSnapshot(town) })),
             if (game == GameKind.PMD_RED) Shot("$p-items-desc", bw, bh, bd, companion("ITEMS", snap = { pmdSnapshot(town) })) {
                 onNodeWithText("Oran Berry", substring = true).performClick()

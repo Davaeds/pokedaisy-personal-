@@ -1392,6 +1392,14 @@ the marker `files/features/mysterydungeon`; off = NOT SUPPORTED, as before): the
   by reading it from RAM: the tiles (`tiles[32][56]` at +0x3A18, walkable directions at a tile's +0xA, bit = direction with
   south 0, east 2, north 4, west 6), a path to the stairs, one tile per ~22 frames of a held direction.
 
+**JOBS** (Red so far; `PmdJobsScreen`, the tab is Red's alone until the Explorers games' job lists are read): the Job List
+(taken, up to 8) and Pelipper's board, from pret/pmd-red's mail block (`gUnknown_203B490`, `PmdRed.MAIL_PTR`: 4 mailbox
+letters, the board's 8 at +0x50, the taken 8 at +0xF0, each a 0x14-byte WonderMail) into `PmdState.jobs` / `board`
+(`PmdJob`: kind, client, target, dungeon / floor, item, `PmdReward`). A money reward's extra item stays hidden, as the game
+keeps it ("Money + ??"). Two lines a job, no face (Red has faces for 73 species). Mystery Dungeon's bar keeps TEAM /
+DUNGEON / JOBS / ITEMS; STATES and ACHIEVEMENTS wait under MORE unless picked in TAB BAR (`PMD_UNDER_MORE`).
+The save's board is the game's own (`PmdRedTest.pelippersBoardAndTheJobList`); no taken job has been read yet (same struct).
+
 **Item descriptions** (all four games; `PmdArt.itemDescription`, through `itemDescription`): the games' prose, so read from the
 player's cart when it starts and cached as `rom-art/pmd/<red|sky|td>/items.txt` (`id<TAB>text`), never bundled. Red: its system
 archive's `itempara` (gItemParametersData, a 0x20-byte entry each, the description's pointer at +0x10; `#n` breaks, `#cX` / `#r`

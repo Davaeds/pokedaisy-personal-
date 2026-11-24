@@ -342,8 +342,9 @@ fun CompanionScreen(
             if (game.isPcGame) return@filter id in PC_GAME_TABS || id == "MAP" && com.pokedaisy.app.companion.data.PcTownMap.model != null ||
                 id == "GUIDE" && guide != null
             // Mystery Dungeon: its own TEAM / DUNGEON over the toolbox, no main-series tabs.
-            if (game.isPmd) return@filter id in PMD_TABS
-            if (id == "DUNGEON") return@filter false
+            // (JOBS: Red's so far - the Explorers games' job lists aren't read yet.)
+            if (game.isPmd) return@filter id in PMD_TABS && (id != "JOBS" || game == GameKind.PMD_RED)
+            if (id == "DUNGEON" || id == "JOBS") return@filter false
             when (id) {
                 "DEX" -> dex != null || id in cachedTabs
                 "GUIDE" -> guide != null || id in cachedTabs
@@ -366,8 +367,10 @@ fun CompanionScreen(
         // The chosen tabs this game has, then - while there's room - its others: a game without a DEX or GUIDE still
         // fills the bar. In the tabs' own order.
         // NUZLOCKE switched off isn't a filler: it waits under MORE unless the player put it on the bar.
+        // Mystery Dungeon's STATES / ACHIEVEMENTS wait under MORE too: its four own tabs fill the bar (six chips, none squeezed).
         val fillers = available.filter {
-            (it != "NUZLOCKE" || com.pokedaisy.app.companion.Nuzlocke.on) && (it != "HUNT" || com.pokedaisy.app.companion.ShinyHunts.active != null)
+            (it != "NUZLOCKE" || com.pokedaisy.app.companion.Nuzlocke.on) && (it != "HUNT" || com.pokedaisy.app.companion.ShinyHunts.active != null) &&
+                !(game.isPmd && it in PMD_UNDER_MORE)
         }
         val picked = available.filter { it in chosenTabs }.take(room).let { c -> c + fillers.filter { it !in c }.take(room - c.size) }
         val bar = available.filter { it in picked }
@@ -892,6 +895,8 @@ fun CompanionScreen(
                                 onOpenTab = fromHome,
                                 trainerTab = listOf("CARD", "DEX").firstOrNull { it in available },
                             )
+                        } else if (tab == "JOBS") {
+                            PmdJobsScreen(snapshot)
                         } else if (tab == "DUNGEON") {
                             PmdDungeonScreen(snapshot)
                         } else if (tab == "PARTY" && game.isPmd) {
@@ -1187,6 +1192,7 @@ internal fun companionTabLabel(id: String): String = when (id) {
     // Mystery Dungeon: its menu's own words (Team, Items) and the floor.
     "PARTY" -> if (activeGame.isPmd) tr("TEAM") else tr("PARTY")
     "DUNGEON" -> tr("DUNGEON")
+    "JOBS" -> tr("JOBS")
     "DEX" -> tr("DEX")
     "MAP" -> tr("MAP")
     "GUIDE" -> tr("GUIDE")
@@ -1559,8 +1565,11 @@ private val N3DS_TABS = setOf("HOME", "PARTY", "ITEMS", "STATES")
 /** A PC fan game's tabs (PcGameActivity): the party with its summaries, and the bag. */
 private val PC_GAME_TABS = setOf("HOME", "PARTY", "ITEMS")
 
-/** A Mystery Dungeon game's tabs: its team, the floor, the toolbox, states and achievements. */
-private val PMD_TABS = setOf("PARTY", "DUNGEON", "ITEMS", "STATES", "ACHIEVEMENTS")
+/** A Mystery Dungeon game's tabs: its team, the floor, its jobs (Red's so far), the toolbox, states and achievements. */
+private val PMD_TABS = setOf("PARTY", "DUNGEON", "JOBS", "ITEMS", "STATES", "ACHIEVEMENTS")
+
+/** Mystery Dungeon's tabs that aren't bar fillers (on the bar only when the player picks them in TAB BAR). */
+private val PMD_UNDER_MORE = setOf("STATES", "ACHIEVEMENTS")
 
 /** The data tabs until the first telemetry arrives: a rocking Poké Ball and
  * "LOADING...". [status] (the reader's own message) only shows up if it

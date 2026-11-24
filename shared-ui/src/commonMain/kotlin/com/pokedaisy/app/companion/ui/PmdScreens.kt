@@ -38,6 +38,12 @@ import com.pokedaisy.app.companion.data.PMD_TILE_LIQUID
 import com.pokedaisy.app.companion.data.PMD_TILE_REVEALED
 import com.pokedaisy.app.companion.data.PMD_TILE_UNSEEN
 import com.pokedaisy.app.companion.data.PmdArt
+import com.pokedaisy.app.companion.data.PmdJob
+import com.pokedaisy.app.companion.data.PmdJobKind
+import com.pokedaisy.app.companion.data.PmdReward
+import com.pokedaisy.app.companion.data.itemName
+import com.pokedaisy.app.companion.data.pmdDungeonNames
+import com.pokedaisy.app.companion.data.speciesName
 import com.pokedaisy.app.companion.data.PmdRed
 import com.pokedaisy.app.companion.data.PmdState
 import com.pokedaisy.app.companion.data.SnapshotView
@@ -450,4 +456,82 @@ private fun PmdFloorMap(pmd: PmdState, modifier: Modifier) {
             drawRect(color, Offset(p.x + cell * 0.15f, p.y + cell * 0.15f), Size(cell * 0.6f, cell * 0.6f))
         }
     }
+}
+
+// ---- JOBS ----
+
+/**
+ * The rescue team's jobs, as the game lists them: the Job List (taken, up to eight) and then what's posted on the board,
+ * each with the client, what the job asks, where (dungeon and floor) and the reward in the game's words (Money + ??: its
+ * item stays the game's surprise). One window, scrolled where it runs long.
+ */
+@Composable
+fun PmdJobsScreen(snapshot: SnapshotView, modifier: Modifier = Modifier) {
+    val pmd = snapshot.pmd ?: return
+    val m = rememberGbaTextMetrics()
+    val small = rememberGbaTextMetrics(1f)
+    PmdWindow(modifier.fillMaxSize(), text = small) {
+        val scroll = androidx.compose.foundation.rememberScrollState()
+        Column(
+            Modifier.fillMaxWidth().dpadScroll(scroll, androidx.compose.ui.graphics.RectangleShape, small.lineHeight * 3).verticalScroll(scroll),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            PmdJobsTitle(tr("JOB LIST"), tr("No jobs taken").takeIf { pmd.jobs.isEmpty() }, small)
+            pmd.jobs.forEach { PmdJobRow(it, m, small) }
+            Spacer(Modifier.height(8.dp))
+            PmdJobsTitle(tr("BULLETIN BOARD"), tr("Nothing posted").takeIf { pmd.board.isEmpty() }, small)
+            pmd.board.forEach { PmdJobRow(it, m, small) }
+        }
+    }
+}
+
+/** A section's title, with what it says when it has nothing ([empty]) beside it rather than on a line of its own. */
+@Composable
+private fun PmdJobsTitle(title: String, empty: String?, small: GbaTextMetrics) {
+    Row(Modifier.fillMaxWidth()) {
+        PmdText(title, small, PmdColors.FLOOR_LABEL, Modifier.weight(1f))
+        empty?.let { PmdText(it, small, PmdColors.MUTED) }
+    }
+}
+
+/**
+ * One job in two lines under a line in the frame's colour: the client (yellow) and where, then what it asks (green) and
+ * the reward. No face: Red has them for few clients (73 species), and two lines let a whole board show at once.
+ */
+@Composable
+private fun PmdJobRow(job: PmdJob, m: GbaTextMetrics, small: GbaTextMetrics) {
+    val u = with(LocalDensity.current) { gbaPixelPx() }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(m.u * 2)) {
+            drawRect(PmdColors.FRAME.getOrNull(1)?.first ?: PmdColors.TEXT, Offset(0f, size.height - u), Size(size.width, u))
+        }
+        Row(Modifier.fillMaxWidth()) {
+            PmdText(speciesName(job.client), small, PmdColors.NAME, Modifier.weight(1f))
+            PmdText("${pmdDungeonNames[job.dungeonId] ?: "?"} B${job.floor}F", small)
+        }
+        Row(Modifier.fillMaxWidth()) {
+            PmdText(pmdJobAsks(job), small, PmdColors.MOVE, Modifier.weight(1f))
+            PmdText(pmdRewardText(job), small)
+        }
+    }
+}
+
+/** What [job] asks, in a few words: whom to rescue, whom to take where, which item. */
+private fun pmdJobAsks(job: PmdJob): String = when (job.kind) {
+    PmdJobKind.RESCUE_CLIENT -> tr("Rescue {0}", speciesName(job.client))
+    PmdJobKind.RESCUE_TARGET -> tr("Rescue {0}", speciesName(job.target))
+    PmdJobKind.ESCORT -> tr("Escort to {0}", speciesName(job.target))
+    PmdJobKind.FIND_ITEM -> tr("Find {0}", itemName(job.item))
+    PmdJobKind.DELIVER_ITEM -> tr("Deliver {0}", itemName(job.item))
+    PmdJobKind.SPECIAL -> tr("Special job")
+}
+
+/** The reward as the game's list says it: Money, Money + ??, the item, the item + ??, a friend area. */
+private fun pmdRewardText(job: PmdJob): String = when (job.reward) {
+    PmdReward.MONEY -> tr("Money")
+    PmdReward.MONEY_EXTRA -> tr("Money") + " + ??"
+    PmdReward.ITEM -> itemName(job.rewardItem)
+    PmdReward.ITEM_EXTRA -> itemName(job.rewardItem) + " + ??"
+    PmdReward.FRIEND_AREA -> tr("Friend area")
+    PmdReward.OTHER -> "??"
 }

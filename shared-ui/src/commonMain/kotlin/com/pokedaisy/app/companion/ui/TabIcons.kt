@@ -328,7 +328,6 @@ internal object TabIcons {
         mapOf('k' to OUTLINE, 'y' to Color(0xFFF8C830), 'W' to Color(0xFFFFF4C0), 'p' to Color(0xFFF070A8), 'b' to Color(0xFF58A8F0)),
     )
 
-    /** A tab id's icon; null for a tab without one (BATTLE and SETTINGS never sit on the MORE grid). */
     /** Stairs going down into a dark doorway: a dungeon floor's way on. */
     private val dungeon = TabIcon(
         listOf(
@@ -352,9 +351,34 @@ internal object TabIcons {
         mapOf('k' to OUTLINE, 's' to Color(0xFF8C6B4A), 'd' to Color(0xFF214A6B), 'w' to WHITE),
     )
 
+    /** A letter with a red seal: a job's mail, as the rescue team gets them. */
+    private val jobs = TabIcon(
+        listOf(
+            "................",
+            "................",
+            "kkkkkkkkkkkkkkkk",
+            "kwkppppppppppkwk",
+            "kwwkppppppppkwwk",
+            "kwwwkppppppkwwwk",
+            "kwwwwkkrrkkwwwwk",
+            "kwwwwwkrrkwwwwwk",
+            "kwwwwwwkkwwwwwwk",
+            "kwwwwwwwwwwwwwwk",
+            "kwwwwwwwwwwwwwwk",
+            "kwwwwwwwwwwwwwwk",
+            "kkkkkkkkkkkkkkkk",
+            "................",
+            "................",
+            "................",
+        ),
+        mapOf('k' to OUTLINE, 'w' to Color(0xFFF0E8D0), 'p' to Color(0xFFD8CCA8), 'r' to Color(0xFFD83030)),
+    )
+
+    /** A tab id's icon; null for a tab without one (BATTLE and SETTINGS never sit on the MORE grid). */
     fun forTab(id: String): TabIcon? = when (id) {
         "HOME" -> home
         "DUNGEON" -> dungeon
+        "JOBS" -> jobs
         "PARTY" -> party
         "DEX" -> dex
         "MAP" -> map

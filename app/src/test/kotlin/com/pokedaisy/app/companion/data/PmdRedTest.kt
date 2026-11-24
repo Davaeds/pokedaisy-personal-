@@ -34,6 +34,27 @@ class PmdRedTest {
         assertEquals(8, (t.frameCounter / 3600).toInt())
     }
 
+    @Test fun pelippersBoardAndTheJobList() {
+        val pmd = readPmdRedTelemetry(FixtureMemoryReader.load("pmd_red")).pmd!!
+        // Nothing taken yet; five jobs on the board, the game's own (the save's next day).
+        assertEquals(emptyList<PmdJob>(), pmd.jobs)
+        assertEquals(5, pmd.board.size)
+        val first = pmd.board[0]
+        assertEquals(PmdJobKind.RESCUE_CLIENT, first.kind)
+        assertEquals("Wurmple", speciesName(first.client))
+        assertEquals("Tiny Woods", dungeonNamesPmdRed[first.dungeonId])
+        assertEquals(2, first.floor)
+        // Money + ??: its item stays the game's surprise.
+        assertEquals(PmdReward.MONEY_EXTRA, first.reward)
+        assertEquals(0, first.rewardItem)
+        val sunkern = pmd.board[3]
+        assertEquals("Sunkern", speciesName(sunkern.client))
+        assertEquals("Thunderwave Cave", dungeonNamesPmdRed[sunkern.dungeonId])
+        assertEquals(4, sunkern.floor)
+        assertEquals(PmdReward.ITEM_EXTRA, sunkern.reward)
+        assertEquals("Gravelerock", itemNamesPmdRed[sunkern.rewardItem])
+    }
+
     @Test fun dungeonFloorExplorersAndStairs() {
         val t = readPmdRedTelemetry(FixtureMemoryReader.load("pmd_red_dungeon"))
         val pmd = t.pmd!!

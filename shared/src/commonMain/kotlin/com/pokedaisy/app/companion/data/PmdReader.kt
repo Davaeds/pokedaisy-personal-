@@ -24,6 +24,7 @@ object PmdRed {
 
     // EWRAM_INIT pointers (pokemon.o, items.o, rescue_team_info.o, ..., play_time.o; run_dungeon.o's gDungeon).
     const val DUNGEON_PTR = 0x0203B418L          // Dungeon *gDungeon: null outside a dungeon
+    const val MAIL_PTR = 0x0203B490L             // unkStruct_203B490 *gUnknown_203B490: mailbox, Pelipper's board, Job List
     const val RECRUITED_PTR = 0x0203B45CL        // RecruitedMon *gRecruitedPokemonRef
     const val INVENTORY_PTR = 0x0203B460L        // TeamInventory *gTeamInventoryRef
     const val TEAM_INFO_PTR = 0x0203B464L        // RescueTeamData *gRescueTeamInfoRef
@@ -82,8 +83,62 @@ data class PmdState(
     val team: List<Pair<Int, Int>> = emptyList(),
     /** The floor as the team has seen it, [PmdRed.MAP_W] x [PmdRed.MAP_H] by row: [PMD_TILE_UNSEEN] and the rest. */
     val map: ByteArray? = null,
+    /** The jobs the team has taken (the game's Job List) and those posted on the board, in the game's order. */
+    val jobs: List<PmdJob> = emptyList(),
+    val board: List<PmdJob> = emptyList(),
 ) {
     val inDungeon: Boolean get() = dungeonId >= 0
+}
+
+/** What a job asks: the client's own rescue, a friend's, an escort, an item to find or to deliver, or the game's own. */
+enum class PmdJobKind { RESCUE_CLIENT, RESCUE_TARGET, ESCORT, FIND_ITEM, DELIVER_ITEM, SPECIAL }
+
+/** What a job pays, as the game's job list words it: money or an item, with or without a surprise on top, or a friend area. */
+enum class PmdReward { MONEY, MONEY_EXTRA, ITEM, ITEM_EXTRA, FRIEND_AREA, OTHER }
+
+/** One job: who asks, what for, where (dungeon id and floor, the running game's), the item it's about, its reward. */
+data class PmdJob(
+    val kind: PmdJobKind,
+    val client: Int,
+    val target: Int,
+    val dungeonId: Int,
+    val floor: Int,
+    /** The item to find / deliver (0 = none). */
+    val item: Int,
+    val reward: PmdReward,
+    /** The reward's item (0 = none, or a surprise the game doesn't show). */
+    val rewardItem: Int,
+)
+
+/**
+ * Red's jobs: pret/pmd-red's mail block (`gUnknown_203B490`, code_80958E8.h): 4 mailbox letters, Pelipper's 8 board jobs at
+ * +0x50 and the 8 taken jobs at +0xF0, each a 0x14-byte WonderMail (mailType 0 = empty; missionType; its DungeonLocation at
+ * +4; client / target species +0xC / +0xE; targetItem +0x10; rewardType +0x11 - str_mission_rewards.h's RewardType -;
+ * itemReward +0x12).
+ */
+private fun redJobs(r: MemoryReader, at: Long): List<PmdJob> {
+    val raw = r.readCoreMemory(at, 8 * 0x14)
+    return (0 until 8).mapNotNull { k ->
+        val o = k * 0x14
+        if (raw[o].toInt() == 0) return@mapNotNull null
+        val kind = when (raw[o + 1].toInt()) {
+            0 -> PmdJobKind.RESCUE_CLIENT; 1 -> PmdJobKind.RESCUE_TARGET; 2 -> PmdJobKind.ESCORT
+            3 -> PmdJobKind.FIND_ITEM; 4 -> PmdJobKind.DELIVER_ITEM; else -> PmdJobKind.SPECIAL
+        }
+        val reward = when (raw[o + 0x11].toInt()) {
+            0, 5 -> PmdReward.MONEY; 1, 6 -> PmdReward.MONEY_EXTRA; 2, 7 -> PmdReward.ITEM; 3, 8 -> PmdReward.ITEM_EXTRA
+            9 -> PmdReward.FRIEND_AREA; else -> PmdReward.OTHER
+        }
+        val item = raw[o + 0x10].toInt() and 0xFF
+        PmdJob(
+            kind = kind, client = s16(raw, o + 0x0C), target = s16(raw, o + 0x0E),
+            dungeonId = raw[o + 4].toInt() and 0xFF, floor = raw[o + 5].toInt() and 0xFF,
+            item = if (kind == PmdJobKind.FIND_ITEM || kind == PmdJobKind.DELIVER_ITEM) item else 0,
+            reward = reward,
+            // Money + ?? keeps its item a surprise in the game: so here.
+            rewardItem = if (reward == PmdReward.ITEM || reward == PmdReward.ITEM_EXTRA) raw[o + 0x12].toInt() and 0xFF else 0,
+        )
+    }
 }
 
 private fun le(b: ByteArray, o: Int, n: Int): Long {
@@ -175,6 +230,7 @@ fun readPmdRedTelemetry(r: MemoryReader): Telemetry {
     val teamInfo = ptr(r, PmdRed.TEAM_INFO_PTR)
     val playTime = ptr(r, PmdRed.PLAY_TIME_PTR)
     val dungeon = ptr(r, PmdRed.DUNGEON_PTR)
+    val mail = ptr(r, PmdRed.MAIL_PTR)
 
     var party = emptyList<Mon>()
     var bellies = emptyList<Pair<Int, Int>>()
@@ -256,6 +312,8 @@ fun readPmdRedTelemetry(r: MemoryReader): Telemetry {
         leader = leader,
         team = spots,
         map = map,
+        jobs = mail?.let { redJobs(r, it + 0xF0) }.orEmpty(),
+        board = mail?.let { redJobs(r, it + 0x50) }.orEmpty(),
     )
     return Telemetry(
         frameCounter = frames,
