@@ -1357,8 +1357,9 @@ Emerald's own Brendan / May (the ROM keeps both; a female save shows May's), so 
 ## Pokémon Mystery Dungeon (behind a flag)
 
 **Red Rescue Team (US, `B24E`)** is detected and read, behind `FeatureFlags.mysteryDungeon` (`-Ppokedaisy.mysteryDungeon=true`, or
-the marker `files/features/mysterydungeon`; off = NOT SUPPORTED, as before): the companion's screens are still the main games'
-(PARTY / BAG) until its own exist (TEAM, BAG = the toolbox, DUNGEON, JOBS). Explorers of Sky and Time / Darkness are below.
+the marker `files/features/mysterydungeon`; off = NOT SUPPORTED, as before), with screens of its own (`PmdScreens.kt`: TEAM,
+DUNGEON, JOBS, the toolbox under ITEMS). Explorers of Sky and Time / Darkness are below. The manual's page is a draft until the
+flag goes: `docs/manual-drafts/mystery-dungeon.md` (its note says what to do then).
 
 - **Source:** pret/pmd-red, pinned at `69fd3c11cb8d` in `$DECOMPS/pmd-red`: its build is the US cart byte for byte (`red.sha1`).
   `scripts/gen_pmd_tables.py` writes `PmdRedTablesGen.kt` from its data files: species (the game's own 424 ids, with
