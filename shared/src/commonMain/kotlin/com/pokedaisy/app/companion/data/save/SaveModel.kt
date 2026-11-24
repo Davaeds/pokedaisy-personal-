@@ -134,6 +134,8 @@ interface SaveGameData {
     fun isMail(item: Int): Boolean
     /** Species ids whose personality picks a form or branch that must stay: Unown, Wurmple's line. */
     val unown: Int
+    /** The ability bit is the personality's lowest (Gen 3's GetAbilityBySpecies); pokeemerald-expansion keeps its own. */
+    val abilityFromPersonality: Boolean get() = true
     val wurmpleLine: IntRange
     val shedinja: Int
 

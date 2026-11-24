@@ -59,6 +59,10 @@ enum class Gen3SaveFormat(
     /** Bytes in front of SaveBlock2 and SaveBlock1 the retail struct doesn't have (Recharged Emerald Rebalanced's 4): kept
      * as read, and the blocks start after them, so every offset here is the struct's own. */
     val blockLead: Int = 0,
+    /** The Pokédex's caught / seen bits in SaveBlock1 at these offsets (pokeemerald-expansion moved them there, sized for
+     * its own dex: [Gen3Rules.nationalCount] bits) instead of SaveBlock2's pokedex.owned / seen; -1 = SaveBlock2's. */
+    val dexOwnedSb1Off: Int = -1,
+    val dexSeenSb1Off: Int = -1,
 ) {
     // Offsets from the decomps' global.h (pokeruby / pokeemerald / pokefirered), flag / var ids from their constants.
     RUBY_SAPPHIRE(
@@ -99,13 +103,13 @@ enum class Gen3SaveFormat(
      * Pokémon Recharged Emerald (v2.2.5 / v2.2.8): retail Emerald's sectors and SaveBlock2 (0x1C more bytes at its end),
      * its SaveBlock1 up to the bag, then bigger pockets, a Medicine pocket in retail's unused_3598, and no SaveBlock1
      * copies of the Pokédex's seen bits (scripts/convert_save_recharged_emerald.py has the map). Flags / vars +0xD4 from
-     * retail; its system flags one lower (FLAG_SYS_NATIONAL_DEX 0x895, beside gSaveBlock2Ptr and VAR 0x4046's base in
-     * its IsNationalPokedexEnabled; the game clear flag is 0x863). Blocks taken whole, like Legacy's.
+     * retail; FLAG_SYS_NATIONAL_DEX is retail's 0x896 (its IsNationalPokedexEnabled reads SaveBlock1 + 0x1456 bit 6 after
+     * VAR 0x4046 at + 0x14FC). Blocks taken whole, like Legacy's.
      */
     RECHARGED_EMERALD_V2_2_5(
         "RECHARGED EMERALD", 0xF80, 4 * 0xF80, partyCountOff = 0x234, partyOff = 0x238, moneyOff = 0x490, encryptionKeyOff = 0xAC,
         flagsOff = 0x1344, varsOff = 0x1470, seen1Off = -1, seen2Off = -1,
-        nationalMagicOff = 0x1A, nationalMagic = 0xDA, nationalVar = 0x4046, nationalVarValue = 0x302, nationalFlag = 0x895,
+        nationalMagicOff = 0x1A, nationalMagic = 0xDA, nationalVar = 0x4046, nationalVarValue = 0x302, nationalFlag = 0x896,
         linkRsFlag = -1, kanto = false, coinsOff = 0x494,
         pockets = pockets(0x560, items = 60, key = 50, balls = 32, tmhm = 64, berries = 46) + PocketLayout(BagPocket.MEDICINE, 0x366C, 50),
         stackMax = 99, retail = false,
@@ -113,6 +117,21 @@ enum class Gen3SaveFormat(
     RECHARGED_EMERALD_V2_2_8("RECHARGED EMERALD", RECHARGED_EMERALD_V2_2_5),
     /** Recharged Emerald Rebalanced v2.2.8: v2.2.8's blocks with 4 more bytes in front of each ([blockLead]). */
     RECHARGED_EMERALD_REBALANCED("RECHARGED EMERALD REBALANCED", RECHARGED_EMERALD_V2_2_5, blockLead = 4),
+    /**
+     * Emerald Seaglass v3.0 (pokeemerald-expansion, gcc): retail's sectors, party, money and key; bigger pockets (Items 80,
+     * Key 40, Balls 20, TMs 70, Berries 60, 999 a stack), flags 0x13C0 / vars 0x14EC, the Pokédex's bits in SaveBlock1
+     * (seen 0x28FC, caught 0x2932, 54 bytes: its own dex of 430), no seen copies. Its IsNationalPokedexEnabled: SaveBlock2
+     * + 0x1A 0xDA, VAR 0x4046 (SaveBlock1 + 0x1578) 0x302 and SaveBlock1 + 0x14D2 bit 6 (flag 0x896). Its records are
+     * expansion's packed ones ([Gen3BoxMon], [Gen3Rules.packedRecords]). Blocks taken whole.
+     */
+    SEAGLASS(
+        "SEAGLASS", 0xF80, 4 * 0xF80, partyCountOff = 0x234, partyOff = 0x238, moneyOff = 0x490, encryptionKeyOff = 0xAC,
+        flagsOff = 0x13C0, varsOff = 0x14EC, seen1Off = -1, seen2Off = -1,
+        nationalMagicOff = 0x1A, nationalMagic = 0xDA, nationalVar = 0x4046, nationalVarValue = 0x302, nationalFlag = 0x896,
+        linkRsFlag = -1, kanto = false, coinsOff = 0x494,
+        pockets = pockets(0x560, items = 80, key = 40, balls = 20, tmhm = 70, berries = 60), stackMax = 999, retail = false,
+        dexOwnedSb1Off = 0x2932, dexSeenSb1Off = 0x28FC,
+    ),
     // Hacks edited in place: their base game's layout, their own rules (species, moves, items, learnsets) from the ROM.
     EMERALD_KAIZO("EMERALD KAIZO", EMERALD),
     GLAZED("GLAZED", EMERALD),
@@ -127,7 +146,7 @@ enum class Gen3SaveFormat(
         label, like.saveBlock2Size - (blockLead - like.blockLead), like.saveBlock1Size - (blockLead - like.blockLead), like.storageSize, like.partyCountOff, like.partyOff, like.moneyOff,
         like.encryptionKeyOff, like.flagsOff, like.varsOff, like.seen1Off, like.seen2Off, like.nationalMagicOff, like.nationalMagic,
         like.nationalVar, like.nationalVarValue, like.nationalFlag, like.linkRsFlag, like.kanto, like.coinsOff, like.pockets,
-        like.stackMax, retail = false, blockLead = blockLead,
+        like.stackMax, retail = false, blockLead = blockLead, dexOwnedSb1Off = like.dexOwnedSb1Off, dexSeenSb1Off = like.dexSeenSb1Off,
     )
 
     /** What this layout's saves may hold ([Gen3Rules.of]: retail's tables, or a hack's from its ROM). */

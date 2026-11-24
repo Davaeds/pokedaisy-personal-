@@ -83,8 +83,11 @@ class Gen3SaveData(
     class DexCounts(val seen: Int, val caught: Int, val regionalSeen: Int, val regionalCaught: Int, val regionalSize: Int)
 
     val dexCounts: DexCounts get() {
-        val owned = format.pokedexOff + 0x10
-        val seenOff = format.pokedexOff + 0x44
+        val f = format
+        val ownedBlock = if (f.dexOwnedSb1Off >= 0) saveBlock1 else saveBlock2
+        val owned = if (f.dexOwnedSb1Off >= 0) f.dexOwnedSb1Off else f.pokedexOff + 0x10
+        val seenBlock = if (f.dexSeenSb1Off >= 0) saveBlock1 else saveBlock2
+        val seenOff = if (f.dexSeenSb1Off >= 0) f.dexSeenSb1Off else f.pokedexOff + 0x44
         fun bit(base: ByteArray, off: Int, n: Int) = (base[off + (n - 1) / 8].toInt() shr ((n - 1) % 8)) and 1 == 1
         var seen = 0; var caught = 0; var rSeen = 0; var rCaught = 0
         val regional = HashSet<Int>()
@@ -95,8 +98,8 @@ class Gen3SaveData(
             if (r.inRegionalDex(species)) regional += n
         }
         for (n in 1..r.nationalCount) {
-            val s = bit(saveBlock2, seenOff, n)
-            val c = bit(saveBlock2, owned, n)
+            val s = bit(seenBlock, seenOff, n)
+            val c = bit(ownedBlock, owned, n)
             if (s) seen++
             if (c) caught++
             if (n in regional) { if (s) rSeen++; if (c) rCaught++ }
@@ -148,9 +151,12 @@ class Gen3SaveData(
         // 2026-11-11). Anything else there is another layout's data.
         for (i in count until PARTY_SIZE) {
             val off = format.partyOff + i * PARTY_MON_SIZE
+            // pokeemerald-expansion's ZeroMonData then works out an empty Pokémon's stats: HP 10 / 10, the rest 5 each.
+            val emptyStats = intArrayOf(10, 0, 10, 0, 5, 0, 5, 0, 5, 0, 5, 0, 5, 0)
+            val expansionEmpty = (0 until emptyStats.size).all { (saveBlock1[off + PARTY_HP + it].toInt() and 0xFF) == emptyStats[it] }
             val empty = (0 until PARTY_MON_SIZE).all { b ->
                 val v = saveBlock1[off + b].toInt() and 0xFF
-                v == 0 || b == MAIL_OFF && v == MAIL_NONE
+                v == 0 || b == MAIL_OFF && v == MAIL_NONE || expansionEmpty && b - PARTY_HP in emptyStats.indices
             }
             // A whole Pokémon left there (a party some tool shrank without clearing) is still this layout's data.
             if (!empty && !Gen3BoxMon.read(saveBlock1, off, rules).let { it.checksumOk && it.species in 1 until rules.eggSpecies }) {
@@ -299,13 +305,16 @@ class Gen3SaveEditor(val file: Gen3SaveFile) : MonSaveEditor, TrainerBagEditor {
         base[o] = (base[o].toInt() or (1 shl ((national - 1) % 8))).toByte()
     }
 
-    private val ownedOff get() = f.pokedexOff + 0x10
-    private val seenOff get() = f.pokedexOff + 0x44
+    // pokedex.owned / seen in SaveBlock2, or SaveBlock1's (pokeemerald-expansion's) where the format says.
+    private val ownedOff get() = if (f.dexOwnedSb1Off >= 0) f.dexOwnedSb1Off else f.pokedexOff + 0x10
+    private val seenOff get() = if (f.dexSeenSb1Off >= 0) f.dexSeenSb1Off else f.pokedexOff + 0x44
+    private val ownedBlock get() = if (f.dexOwnedSb1Off >= 0) saveBlock1 else saveBlock2
+    private val seenBlock get() = if (f.dexSeenSb1Off >= 0) saveBlock1 else saveBlock2
 
     /** GetSetPokedexFlag(FLAG_GET_CAUGHT): owned, and seen in all three copies. */
     fun caught(species: Int): Boolean {
-        val n = rules.nationalDex(species)?.takeIf { it in 1..NATIONAL_DEX_COUNT } ?: return false
-        return dexBit(saveBlock2, ownedOff, n) && dexBit(saveBlock2, seenOff, n) && dexBit(saveBlock1, f.seen1Off, n) && dexBit(saveBlock1, f.seen2Off, n)
+        val n = rules.nationalDex(species)?.takeIf { it in 1..rules.nationalCount } ?: return false
+        return dexBit(ownedBlock, ownedOff, n) && dexBit(seenBlock, seenOff, n) && dexBit(saveBlock1, f.seen1Off, n) && dexBit(saveBlock1, f.seen2Off, n)
     }
 
     /**
@@ -313,13 +322,13 @@ class Gen3SaveEditor(val file: Gen3SaveFile) : MonSaveEditor, TrainerBagEditor {
      * with Unown's / Spinda's personality kept when it's the first one caught (HandleSetPokedexFlag).
      */
     fun markCaught(species: Int, personality: Long) {
-        val n = rules.nationalDex(species)?.takeIf { it in 1..NATIONAL_DEX_COUNT } ?: return
+        val n = rules.nationalDex(species)?.takeIf { it in 1..rules.nationalCount } ?: return
         val first = !caught(species)
-        setDexBit(saveBlock2, seenOff, n)
+        setDexBit(seenBlock, seenOff, n)
         setDexBit(saveBlock1, f.seen1Off, n)
         setDexBit(saveBlock1, f.seen2Off, n)
         if (first) {
-            setDexBit(saveBlock2, ownedOff, n)
+            setDexBit(ownedBlock, ownedOff, n)
             when (species) {
                 SPECIES_UNOWN -> putU32(saveBlock2, f.pokedexOff + 0x04, personality)
                 SPECIES_SPINDA -> putU32(saveBlock2, f.pokedexOff + 0x08, personality)
@@ -616,7 +625,8 @@ class Gen3SaveEditor(val file: Gen3SaveFile) : MonSaveEditor, TrainerBagEditor {
         require(abilityNum == null || abilityNum in rules.abilities(mon.species).indices) { "ability $abilityNum" }
         val p = Gen3Personality.find(mon, nature, shiny, gender, abilityNum) ?: refuse(tr("No Pokémon like that can exist"))
         val twoAbilities = rules.abilities(mon.species).size == 2
-        val bit = if (twoAbilities) (p and 1L).toInt() else mon.abilityNum
+        val bit = if (!rules.abilityFromPersonality) abilityNum ?: mon.abilityNum
+            else if (twoAbilities) (p and 1L).toInt() else mon.abilityNum
         val changed = Gen3BoxMon.read(mon.withChanges(abilityNum = bit), 0, rules).withPersonality(p)
         put(at, changed)
     }
@@ -659,11 +669,11 @@ class Gen3SaveEditor(val file: Gen3SaveFile) : MonSaveEditor, TrainerBagEditor {
     /** Marks every species [species] as seen (all three copies), and caught too when [caught]. */
     fun markDex(species: Iterable<Int>, caught: Boolean) {
         for (s in species) {
-            val n = rules.nationalDex(s)?.takeIf { it in 1..NATIONAL_DEX_COUNT } ?: continue
-            setDexBit(saveBlock2, seenOff, n)
+            val n = rules.nationalDex(s)?.takeIf { it in 1..rules.nationalCount } ?: continue
+            setDexBit(seenBlock, seenOff, n)
             setDexBit(saveBlock1, f.seen1Off, n)
             setDexBit(saveBlock1, f.seen2Off, n)
-            if (caught && !dexBit(saveBlock2, ownedOff, n)) setDexBit(saveBlock2, ownedOff, n)
+            if (caught && !dexBit(ownedBlock, ownedOff, n)) setDexBit(ownedBlock, ownedOff, n)
         }
     }
 
@@ -706,7 +716,7 @@ class Gen3SaveEditor(val file: Gen3SaveFile) : MonSaveEditor, TrainerBagEditor {
 
     /** Every species of the games (1-386 in the National Dex), or the regional dex's. */
     fun allSpecies(regionalOnly: Boolean): List<Int> = (1 until rules.eggSpecies).filter { s ->
-        rules.nationalDex(s)?.let { it in 1..NATIONAL_DEX_COUNT } == true && (!regionalOnly || rules.inRegionalDex(s))
+        rules.nationalDex(s)?.let { it in 1..rules.nationalCount } == true && (!regionalOnly || rules.inRegionalDex(s))
     }
 
     // ---- Events ----

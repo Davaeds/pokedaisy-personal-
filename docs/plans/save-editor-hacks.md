@@ -31,6 +31,7 @@ the rules of the game it belongs to, not always retail's.
 | Ultra Violet v1.22 | `ULTRA_VIOLET` | the save reads (CHARMANDER Lv6) |
 | Ash Gray (both builds) | `ASH_GRAY` | by hash; no save of its own (retail FireRed's boots in it) |
 | Recharged Emerald v2.2.5 / v2.2.8 / Rebalanced v2.2.8 | `RECHARGED_EMERALD_*` (its own SaveBlock1, a Medicine pocket, no seen copies; Rebalanced's 4-byte lead, `blockLead`), its 48-byte gItems with no id (`ItemLayout.RECHARGED`) | all three saves read; edited ones (money, a level, a Medicine item) booted headless in mgba_dump and the game's RAM held each edit |
+| Emerald Seaglass v3.0 | `SEAGLASS` (expansion: bigger pockets, 999 a stack, flags 0x13C0 / vars 0x14EC, the Pokédex's bits in SaveBlock1 at 0x28FC / 0x2932 for its own 430-number dex), packed records (`Gen3Rules.packedRecords`), rules from its gSpeciesInfo / gMovesInfo / gItemsInfo (`ExpansionGen3Rules`) | your save and a further one from its Discord read with every level, ability and item right; an edited one (a level, IVs, EVs, nature, shiny, a move, a held item, money, balls) booted headless and the game's RAM held each edit |
 | FireRed Rocket Edition | retail FireRed's layout; its moved moves / ability names found by following rev 0's pointers (`InPlaceBase.follow`) | retail FireRed's save (which it boots) reads with its own names and moves; an edited one booted headless with the money and the item |
 | Randomized FireRed / Emerald | retail's, rules from the ROM | over 100 species' learnsets differ from retail's in a UPR output |
 
@@ -64,10 +65,16 @@ without them. `HACK_SAVE_OUT=<file>` writes the edited Legacy save to boot.
     past 511; `RomGen3Rules` needs those shapes.
   The player's Unbound and Radical Red saves have nothing in the PC: deposit some headless (the game's SendMonToPC, as
   `unbound_boxes`), save in game (START > SAVE), and check every box's place in the file before writing anything.
-- **pokeemerald-expansion hacks (Lazarus, Seaglass, SoulGold, Heart and Soul, Imperium, TMT2, Elite Redux, Wishes, ...)**:
-  their party records differ per build (language + flags at +0x12, the Mint nature bits, 21-bit EXP in 1.10+), species
-  ids past 1000 and their tables are expansion's (gSpeciesInfo, u32 TM lists). Each needs its record layout in
-  `Gen3BoxMon` and a rules reader for gSpeciesInfo. Probably one per expansion version.
+- **The other pokeemerald-expansion hacks (Lazarus, SoulGold, Heart and Soul, Imperium, TMT2, Elite Redux, Wishes, ...)**:
+  Seaglass's way in is there (`Gen3BoxMon`'s packed fields, `ExpansionGen3Rules`, `Gen3SaveFormat.dexOwnedSb1Off`). Each
+  still needs its own check: its SaveBlock1 (pockets, flags, vars, where its Pokédex bits sit), its record's bits (older
+  builds keep vanilla's 16-bit fields; SoulGold's 96-byte plaintext struct is another thing; Elite Redux's packed 0x4C
+  bytes another), its gSpeciesInfo / gMovesInfo / gItemsInfo offsets (each entry's size and fields move between
+  versions), and an edited save booted in the game. Lazarus is the closest: Seaglass's battle block is its layout.
+  Gotchas met on Seaglass: its gMovesInfo isn't in any config (a pointer to "Pound"), a cleared party slot keeps
+  ZeroMonData's worked-out stats (HP 10, the rest 5), an emptied record's nickname 11th letter lives above the
+  experience, and the 0x895 beside the save-block pointers is another flag: FLAG_SYS_NATIONAL_DEX is retail's 0x896
+  (IsNationalPokedexEnabled's own byte and bit, read by disassembling it).
 - **Clover**: FireRed's code under an Emerald header; its tables follow fine (`InPlaceBase.FIRERED_REV0`), but its bag
   moved (gBagPockets 0x0203988C -> 0x02026DC0: Items 190, Key 30, Balls 26, TMs 58, Berries 52; `native-capture/boot/clover.txt`)
   and there's no save of its own to check the rest of SaveBlock1 against: play one headless and save in game first.

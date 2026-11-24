@@ -189,7 +189,8 @@ private fun InfoTab(state: PcBoxesState, mon: SaveMon, level: Int, at: MonRef, e
             row(tk("NICKNAME"), monLabel(mon), if (rename) ({ state.editing = PcBoxesState.Editing.Nickname(at) }) else null)
             row(tk("LEVEL"), "$level", if (level < 100 || e.levelAsRead(at) < level) ({ state.editing = PcBoxesState.Editing.Level(at) }) else null)
             row(tk("NATURE"), natureLabel(mon.nature), { state.editing = PcBoxesState.Editing.Nature(at) })
-            val two = mon.game.abilities(mon.species).size == 2
+            // Two to pick from; a pokeemerald-expansion game (its ability kept apart from the personality) also its hidden third.
+            val two = mon.game.abilities(mon.species).size.let { it == 2 || !mon.game.abilityFromPersonality && it > 2 }
             row(tk("ABILITY"), mon.game.abilityName(mon.ability), if (two) ({ state.editing = PcBoxesState.Editing.Ability(at) }) else null)
             val gender = when (mon.gender) { Gen3Gender.MALE -> tk("MALE"); Gen3Gender.FEMALE -> tk("FEMALE"); Gen3Gender.GENDERLESS -> tk("NONE") }
             row(tk("GENDER"), gender, if (mon.game.hasBothGenders(mon.species)) ({

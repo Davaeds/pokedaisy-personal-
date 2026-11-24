@@ -92,7 +92,7 @@ object Gen3Personality {
             else -> if ((p and 0xFF) < ratio) Gen3Gender.FEMALE else Gen3Gender.MALE
         }
         if (wantGender != genderOf(mon.personality) && !g.hasBothGenders(species)) return null
-        val twoAbilities = g.abilities(species).size == 2
+        val twoAbilities = g.abilityFromPersonality && g.abilities(species).size == 2
         val wantBit = abilityNum ?: mon.abilityNum
         val otId = (mon.otSid.toLong() shl 16) or mon.otTid.toLong()
         val letter = unownLetter(mon.personality)
