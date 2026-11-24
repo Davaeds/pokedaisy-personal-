@@ -127,6 +127,7 @@ $(BUILD)/pd_docs_shots: $(CORE_SRC) $(wildcard core/*.h) desktop/pd_docs_shots.c
 
 docs-shots: $(BUILD)/pd_docs_shots
 	$(BUILD)/pd_docs_shots $(DOCS_SHOTS)
+	python3 ../scripts/png_deflate.py $(DOCS_SHOTS)/3ds-*.png  # pd_png writes stored blocks: 5 MB a shot otherwise
 
 # The save tools' core (pd_save.c) on real saves: read, written the game's way and read back, a move, the money, trades.
 $(BUILD)/pd_save_test: $(CORE_SRC) $(wildcard core/*.h) test/save_test.c
