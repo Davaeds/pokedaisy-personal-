@@ -457,6 +457,32 @@ object CompanionSkins {
         ),
     )
 
+    /**
+     * Mystery Dungeon: Red Rescue Team's windows (sampled headless off its menus, 2026-11-25): a navy fill (`214A6B`) in a
+     * periwinkle frame (a light `ADC6E7` rim, `6384FF`, a violet `4A21FF` line inside), white text with a black shadow
+     * down and right, names / values in its yellow (`FFFF00`). Already dark, so DARK MODE keeps it.
+     */
+    val PMD_RED = pmdSkin("pmd-red", PmdColors.RED)
+
+    /** Explorers of Sky: its dark grey windows in its blue-white frame (PmdColors.SKY). */
+    val PMD_SKY = pmdSkin("pmd-sky", PmdColors.SKY)
+
+    /** Explorers of Time / Darkness: Sky's grey windows in their softer sky-blue frame (PmdColors.TD). */
+    val PMD_TD = pmdSkin("pmd-td", PmdColors.TD)
+
+    private fun pmdSkin(id: String, p: PmdPalette) = CompanionSkin(
+        id = id,
+        flatFaces = true,
+        colors = SkinColors(
+            titleLayers = p.frame, titleFill = p.fill, titleText = p.text, titleShadow = p.shadow,
+            listLayers = p.frame, listFill = p.fill, rowSelected = p.rowSelected,
+            label = p.text, labelShadow = p.shadow, value = p.name, valueShadow = p.shadow,
+            tabSelectedFill = p.fill, tabIdleFill = p.fillIdle,
+            onBackdrop = p.text, onBackdropShadow = p.shadow, muted = p.muted, mutedShadow = p.shadow,
+            divider = p.frame.last().first, frameDark = p.frame.last().first, frameLight = p.frame[0].first,
+        ),
+    )
+
     /** Emerald: white windows in its dark line, black text over a light shadow, the BAG's cream list in its steel-blue frame
      * under a yellow band; the HUD is that window. */
     val EMERALD = emeraldSkin("emerald", band = Color(0xFFFFE78C), fill = Color(0xFFFFFFCE), divider = Color(0xFFD6D6CE))
@@ -518,6 +544,9 @@ object CompanionSkins {
         GameKind.BLACK, GameKind.WHITE -> UNOVA
         GameKind.BLACK2, GameKind.WHITE2 -> UNOVA2
         GameKind.FIRERED -> FIRERED
+        GameKind.PMD_RED -> PMD_RED
+        GameKind.PMD_SKY -> PMD_SKY
+        GameKind.PMD_TIME, GameKind.PMD_DARKNESS -> PMD_TD
         GameKind.EMERALD -> if (headerCode.startsWith("AXV") || headerCode.startsWith("AXP")) RUBY_SAPPHIRE else EMERALD
         else -> PIXEL
     }

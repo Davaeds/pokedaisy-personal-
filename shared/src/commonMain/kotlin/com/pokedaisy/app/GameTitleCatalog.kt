@@ -29,12 +29,21 @@ object GameTitleCatalog {
         com.pokedaisy.app.companion.data.OriginHeartGold.V4_0_3_EN_RC8_SHA1,
         com.pokedaisy.app.companion.data.RenegadePlatinum.V1_3_0_SHA1,
         com.pokedaisy.app.companion.data.RenegadePlatinum.V1_2_0_SHA1,
+        com.pokedaisy.app.companion.data.PmdSky.SHA1,
+        com.pokedaisy.app.companion.data.PmdTd.TIME_SHA1,
+        com.pokedaisy.app.companion.data.PmdTd.DARKNESS_SHA1,
     ) + com.pokedaisy.app.companion.data.RenegadePlatinum.V1_3_0_PATCH_SHA1S + com.pokedaisy.app.companion.data.HeartfeltGold.SHA1S +
         com.pokedaisy.app.companion.data.SacredGold.SACRED_GOLD_SHA1S + com.pokedaisy.app.companion.data.SacredGold.STORM_SILVER_SHA1S +
         com.pokedaisy.app.companion.data.Black2Redux.BLAZE_BLACK2_SHA1S + com.pokedaisy.app.companion.data.Black2Redux.VOLT_WHITE2_SHA1S +
         com.pokedaisy.app.companion.data.NDS_PORTS.map { it.sha1 }
 
     private val RETAIL: Map<String, String> = mapOf(
+        // Pokémon Mystery Dungeon (behind FeatureFlags.mysteryDungeon): Red Rescue Team (USA, Australia), pret's pmd-red;
+        // Explorers of Sky / Time / Darkness (USA).
+        com.pokedaisy.app.companion.data.PmdRed.SHA1 to "Pokémon Mystery Dungeon: Red Rescue Team",
+        com.pokedaisy.app.companion.data.PmdSky.SHA1 to "Pokémon Mystery Dungeon: Explorers of Sky",
+        com.pokedaisy.app.companion.data.PmdTd.TIME_SHA1 to "Pokémon Mystery Dungeon: Explorers of Time",
+        com.pokedaisy.app.companion.data.PmdTd.DARKNESS_SHA1 to "Pokémon Mystery Dungeon: Explorers of Darkness",
         // Nintendo DS (USA): pret's pokeplatinum (rev 1) / pokeheartgold (both games).
         "0862ec35b24de5c7e2dcb88c9eea0873110d755c" to "Pokémon Platinum",
         "4fcded0e2713dc03929845de631d0932ea2b5a37" to "Pokémon HeartGold",
@@ -235,10 +244,11 @@ object GameTitleCatalog {
     /** DS carts worth hashing (128 MB each, once per file): the DS games above. */
     private val NDS_CODES = setOf(
         "CPUE", "CPUF", "IPKE", "IPKD", "IPKF", "IPGE", "IPGD", "IPGF", "IRBO", "IRBF", "IRAO", "IRAF", "IREO", "IRDO", "IPKJ",
+        "C2SE", "YFTE", "YFYE",   // Mystery Dungeon: Explorers of Sky / Time / Darkness
     ) + com.pokedaisy.app.companion.data.DsPorts.codes
 
     /** Only these games' ROMs (and Game Boy carts) are worth hashing: every entry above is one of them. */
-    private val CODES = setOf("BPRE", "BPGE", "BPEE", "AXVE", "AXPE") + EMERALD_LOCALIZED_CODES +
+    private val CODES = setOf("BPRE", "BPGE", "BPEE", "AXVE", "AXPE", "B24E") + EMERALD_LOCALIZED_CODES +
         RETAIL_PORT_CODE_TITLES.keys + TelemetrySampler.HACK_GAME_CODES
 
     fun knowsGbaCode(code: String?): Boolean = code in CODES

@@ -36,7 +36,19 @@ enum class GameKind { FIRERED, EMERALD, UNBOUND, GAIA, RADICAL_RED, ODYSSEY, HEA
     POKEMON_X, POKEMON_Y, POKEMON_OMEGA_RUBY, POKEMON_ALPHA_SAPPHIRE, POKEMON_SUN, POKEMON_MOON,
     /** A PC fan game made with Pokémon Essentials (PcGameActivity, FeatureFlags.pcGames): its companion is built from the
      * game's own data, sent by our Ruby preload (linux/pc_games/pokedaisy_companion.rb), never from tables of ours. */
-    ESSENTIALS }
+    ESSENTIALS,
+    /** Pokemon Mystery Dungeon: Red Rescue Team (GBA): its own reader and tables ([readPmdRedTelemetry], PmdRedTablesGen.kt). */
+    PMD_RED,
+    /** Pokemon Mystery Dungeon: Explorers of Sky (DS): [readPmdSkyTelemetry], PmdSky*Gen.kt (from the player's cart). */
+    PMD_SKY,
+    /** Explorers of Time / Darkness (DS, US): Sky's reader at their own addresses ([readPmdTdTelemetry]), PmdTd*Gen.kt. */
+    PMD_TIME, PMD_DARKNESS }
+
+/** A Pokemon Mystery Dungeon game: a rescue team and dungeon floors, not a party and battles. */
+val GameKind?.isPmd: Boolean get() = this == GameKind.PMD_RED || this == GameKind.PMD_SKY || isPmdTd
+
+/** Explorers of Time or Darkness: one engine, one table set, one look. */
+val GameKind?.isPmdTd: Boolean get() = this == GameKind.PMD_TIME || this == GameKind.PMD_DARKNESS
 
 /** Pokemon X or Y: one engine, one companion, one look (2026-11-15: Y's addresses all X's, headless). */
 val GameKind?.isXy: Boolean get() = this == GameKind.POKEMON_X || this == GameKind.POKEMON_Y
@@ -106,6 +118,10 @@ private inline val orangeIslands get() = activeGame == GameKind.ORANGE_ISLANDS
 private inline val rechargedYellow get() = activeGame == GameKind.RECHARGED_YELLOW
 // Pokémon Yellow (Game Boy): Gen 1's own tables (gen_gen1_tables.py), keyed by National Dex number. Red and Blue use
 // them too: every table the generator reads comes out as Yellow's in both (gen_gen1_tables.py red / blue checks it).
+// Mystery Dungeon: the game's own ids for species, moves and items (gen_pmd_tables.py), Gen 3's types.
+private inline val pmd get() = activeGame.isPmd
+private inline val pmdSky get() = activeGame == GameKind.PMD_SKY
+private inline val pmdTd get() = activeGame.isPmdTd
 private inline val yellow get() = activeGame.isGen1
 private inline val redBlue get() = activeGame.isRedBlue
 // PureRed / PureBlue (Vortyne/pureRGB): Gen 1's reader, tables of their own (gen_gen1_tables.py purered: its types, moves,
@@ -400,6 +416,7 @@ var teamRocketV3 = false
 
 
 val activeSpeciesNames: Map<Int, String> get() = localText?.species ?: when {
+    pmd -> if (pmdSky) speciesNamesPmdSky else if (pmdTd) speciesNamesPmdTd else speciesNamesPmdRed
     black -> NdsArt.names?.speciesMerged ?: speciesNamesBlack
     gen4 -> NdsArt.names?.speciesMerged ?: speciesNamesPlatinum   // the cart's own words (GitHub #230)
     pureRgb -> speciesNamesPureRgb
@@ -446,6 +463,7 @@ val activeSpeciesNames: Map<Int, String> get() = localText?.species ?: when {
     else -> frHack?.speciesMerged ?: speciesNames
 }
 val activeMoveData: Map<Int, MoveInfo> get() = localText?.moveData ?: when {
+    pmd -> if (pmdSky) moveDataPmdSky else if (pmdTd) moveDataPmdTd else moveDataPmdRed
     redux -> Black2Redux.data?.moveData ?: NdsArt.names?.movesMerged ?: moveDataBlack
     black -> NdsArt.names?.movesMerged ?: moveDataBlack
     origin -> OriginHeartGold.data?.moveData ?: NdsArt.names?.movesMerged ?: moveDataPlatinum
@@ -495,6 +513,7 @@ val activeMoveData: Map<Int, MoveInfo> get() = localText?.moveData ?: when {
     else -> frHack?.movesMerged ?: moveData
 }
 val activeItemNames: Map<Int, String> get() = localText?.items ?: when {
+    pmd -> if (pmdSky) itemNamesPmdSky else if (pmdTd) itemNamesPmdTd else itemNamesPmdRed
     black2 -> NdsArt.names?.itemsMerged(false) ?: (itemNamesBlack + itemNamesBlack2Added)
     black -> NdsArt.names?.itemsMerged(false) ?: itemNamesBlack
     heartGold -> NdsArt.names?.itemsMerged(true) ?: itemNamesHeartGold
@@ -542,6 +561,7 @@ val activeItemNames: Map<Int, String> get() = localText?.items ?: when {
     else -> frHack?.itemsMerged ?: itemNames
 }
 val activeSpeciesTypeData: Map<Int, SpeciesTypes> get() = when {
+    pmd -> if (pmdSky) speciesTypeDataPmdSky else if (pmdTd) speciesTypeDataPmdTd else speciesTypeDataPmdRed
     redux -> Black2Redux.data?.speciesTypes ?: speciesTypesBlack
     black -> speciesTypesBlack
     origin -> OriginHeartGold.data?.speciesTypes ?: speciesTypesPlatinum
@@ -677,6 +697,7 @@ val activeTypeNames: Map<Int, String> get() = when {
     else -> frHack?.typeNamesMerged ?: typeNames
 }
 val activeMapSecData: Map<Int, MapSecInfo> get() = localText?.mapSecData ?: when {
+    pmd -> emptyMap()   // no region map: the place is the dungeon floor (Telemetry.mapSecName)
     gen4 -> emptyMap()   // no region map yet: the place comes from the map header (Telemetry.mapSecName)
     pureRgb -> mapSecDataPureRgb
     brown -> if (brownV601) mapSecDataBrownV601 else mapSecDataBrown
@@ -888,6 +909,7 @@ val activeMonSpriteDir: String get() = when {
     else -> "pokemon"
 }
 val activeItemSpriteDir: String? get() = when {
+    pmd -> null   // not read from its cart yet
     unbound -> "items-unbound"
     yellow -> null   // Gen 1 has no item icons
     redux -> NdsArt.REDUX_ITEMS
@@ -968,4 +990,8 @@ fun GameKind.displayName(): String = when (this) {
     GameKind.POKEMON_SUN -> "Pokémon Sun"
     GameKind.POKEMON_MOON -> "Pokémon Moon"
     GameKind.ESSENTIALS -> "PC fan game"
+    GameKind.PMD_RED -> "Mystery Dungeon: Red Rescue Team"
+    GameKind.PMD_SKY -> "Mystery Dungeon: Explorers of Sky"
+    GameKind.PMD_TIME -> "Mystery Dungeon: Explorers of Time"
+    GameKind.PMD_DARKNESS -> "Mystery Dungeon: Explorers of Darkness"
 }

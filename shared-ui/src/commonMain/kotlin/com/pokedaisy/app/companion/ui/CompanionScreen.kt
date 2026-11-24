@@ -78,6 +78,7 @@ import com.pokedaisy.app.companion.data.BATTLE_INPUT_TARGET_SELECT
 import com.pokedaisy.app.companion.data.GameKind
 import com.pokedaisy.app.companion.data.isN3ds
 import com.pokedaisy.app.companion.data.isPcGame
+import com.pokedaisy.app.companion.data.isPmd
 import com.pokedaisy.app.companion.data.SnapshotView
 import com.pokedaisy.app.companion.data.showsBattle
 import com.pokedaisy.app.companion.data.hasData
@@ -340,6 +341,9 @@ fun CompanionScreen(
             // Its GUIDE once the map's wild Pokémon have come (PcGuide).
             if (game.isPcGame) return@filter id in PC_GAME_TABS || id == "MAP" && com.pokedaisy.app.companion.data.PcTownMap.model != null ||
                 id == "GUIDE" && guide != null
+            // Mystery Dungeon: its own TEAM / DUNGEON over the toolbox, no main-series tabs.
+            if (game.isPmd) return@filter id in PMD_TABS
+            if (id == "DUNGEON") return@filter false
             when (id) {
                 "DEX" -> dex != null || id in cachedTabs
                 "GUIDE" -> guide != null || id in cachedTabs
@@ -518,6 +522,8 @@ fun CompanionScreen(
                 Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black))
             } else if (game == null) {
                 AppBackdrop()
+            } else if (game.isPmd) {
+                PmdBackdrop()
             } else {
                 // The game's party art only behind the game's own screens (party, bag, boxes, battle, map, card, the waiting
                 // party); the app's own screens (HOME, SETTINGS, DEX, GUIDE, STATES, MORE...) sit on the theme's backdrop
@@ -886,6 +892,10 @@ fun CompanionScreen(
                                 onOpenTab = fromHome,
                                 trainerTab = listOf("CARD", "DEX").firstOrNull { it in available },
                             )
+                        } else if (tab == "DUNGEON") {
+                            PmdDungeonScreen(snapshot)
+                        } else if (tab == "PARTY" && game.isPmd) {
+                            PmdTeamScreen(snapshot)
                         } else if (tab == "MAP") {
                             MapScreen(snapshot, modifier = Modifier.fillMaxSize(), fly = fly)
                         } else if (tab == "PARTY") {
@@ -1174,7 +1184,9 @@ private val WAITING_TABS = setOf("HOME", "PARTY", "ITEMS", "MAP", "CARD")
 internal fun companionTabLabel(id: String): String = when (id) {
     "ACHIEVEMENTS" -> tr("CHEEVOS")
     "HOME" -> tr("HOME")
-    "PARTY" -> tr("PARTY")
+    // Mystery Dungeon: its menu's own words (Team, Items) and the floor.
+    "PARTY" -> if (activeGame.isPmd) tr("TEAM") else tr("PARTY")
+    "DUNGEON" -> tr("DUNGEON")
     "DEX" -> tr("DEX")
     "MAP" -> tr("MAP")
     "GUIDE" -> tr("GUIDE")
@@ -1187,6 +1199,7 @@ internal fun companionTabLabel(id: String): String = when (id) {
     "SETTINGS" -> tr("SETTINGS")
     // The hacks' own words for the bag stay theirs.
     "ITEMS" -> when (activeGame) {
+        GameKind.PMD_RED, GameKind.PMD_SKY, GameKind.PMD_TIME, GameKind.PMD_DARKNESS -> tr("ITEMS")
         GameKind.UNBOUND -> "CUBE"
         GameKind.ROWE -> "INVENTORY"
         GameKind.MARIOMON -> "POCKETS"
@@ -1545,6 +1558,9 @@ private val N3DS_TABS = setOf("HOME", "PARTY", "ITEMS", "STATES")
 
 /** A PC fan game's tabs (PcGameActivity): the party with its summaries, and the bag. */
 private val PC_GAME_TABS = setOf("HOME", "PARTY", "ITEMS")
+
+/** A Mystery Dungeon game's tabs: its team, the floor, the toolbox, states and achievements. */
+private val PMD_TABS = setOf("PARTY", "DUNGEON", "ITEMS", "STATES", "ACHIEVEMENTS")
 
 /** The data tabs until the first telemetry arrives: a rocking Poké Ball and
  * "LOADING...". [status] (the reader's own message) only shows up if it

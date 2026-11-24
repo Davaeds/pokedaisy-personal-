@@ -61,6 +61,19 @@ object FeatureFlags {
     fun cloudSync(context: Context): Boolean = BuildConfig.FEATURE_CLOUDSYNC || marker(context, "cloudsync")
 
     /**
+     * Pokémon Mystery Dungeon (Red Rescue Team, Explorers of Sky / Time / Darkness): detected and read, with screens of its
+     * own (TEAM / DUNGEON / JOBS); off, the library calls them NOT SUPPORTED and nothing is read. Off until it ships;
+     * `-Ppokedaisy.mysteryDungeon=true` or the marker `mysterydungeon`. Read into
+     * [com.pokedaisy.app.companion.data.PmdRed.enabled] when the process, the library and a game start.
+     */
+    fun mysteryDungeon(context: Context): Boolean = BuildConfig.FEATURE_MYSTERY_DUNGEON || marker(context, "mysterydungeon")
+
+    /** [mysteryDungeon] into [com.pokedaisy.app.companion.data.PmdRed.enabled]. */
+    fun applyMysteryDungeon(context: Context) {
+        com.pokedaisy.app.companion.data.PmdRed.enabled = mysteryDungeon(context)
+    }
+
+    /**
      * 3DS games (Azahar, the n3ds module): built in only with `-Ppokedaisy.n3ds=true` / local.properties, since the
      * library itself is left out of other builds, so there's no marker file for it. Android 10+ only (Azahar's floor).
      */

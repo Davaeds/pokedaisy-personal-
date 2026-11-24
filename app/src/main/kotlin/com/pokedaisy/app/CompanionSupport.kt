@@ -40,6 +40,12 @@ object CompanionSupport {
         return if (e.full) Verdict.MATCHED else Verdict.PARTIAL
     }
 
+    private val PMD_DS_CODES = setOf(
+        com.pokedaisy.app.companion.data.PmdSky.GAME_CODE,
+        com.pokedaisy.app.companion.data.PmdTd.TIME_CODE,
+        com.pokedaisy.app.companion.data.PmdTd.DARKNESS_CODE,
+    )
+
     fun isSupported(rom: File): Boolean {
         // A 3DS cart (FeatureFlags.n3ds): by its header's title id, decrypted only (never hashed: they're gigabytes).
         if (rom.extension.lowercase() in com.pokedaisy.app.n3ds.N3dsCart.EXTENSIONS)
@@ -48,6 +54,10 @@ object CompanionSupport {
         if (RomIdentity.isGameBoy(rom)) return TelemetrySampler.GAME_BOY_SUPPORT && RomIdentity.sha1(rom) in TelemetrySampler.SUPPORTED_GB_SHA1S
         // A DS cart: by its header's code and revision, as detect() takes it (a 128 MB+ ROM isn't hashed).
         if (RomIdentity.isNds(rom)) return TelemetrySampler.ndsSupported(RomIdentity.ndsGameCode(rom), RomIdentity.ndsRevision(rom)) ||
+            // Mystery Dungeon: Explorers of Sky (US), behind its flag (Poller.detectDs takes it by code and revision too).
+            // Explorers of Time / Darkness (US) too.
+            com.pokedaisy.app.companion.data.PmdRed.enabled && RomIdentity.ndsGameCode(rom) in PMD_DS_CODES &&
+                RomIdentity.ndsRevision(rom) == 0 ||
             // Origin HeartGold: a Japanese HeartGold's header, told apart by its code.
             TelemetrySampler.NDS_SUPPORT && RomIdentity.ndsGameCode(rom) == OriginHeartGold.CODE &&
                 OriginHeartGold.matches { off, len -> RomArchive.readAt(rom, off, len) }
@@ -61,6 +71,8 @@ object CompanionSupport {
         if (code in TelemetrySampler.HACK_GAME_CODES) return RomIdentity.sha1(rom).let {
             it in TelemetrySampler.SUPPORTED_HACK_SHA1S && com.pokedaisy.app.companion.data.BlockedGames.forSha1(it) == null
         }
+        // Mystery Dungeon: Red Rescue Team, the US cart detect() knows (its own reader).
+        if (code == com.pokedaisy.app.companion.data.PmdRed.GAME_CODE) return com.pokedaisy.app.companion.data.PmdRed.enabled && RomIdentity.sha1(rom) == com.pokedaisy.app.companion.data.PmdRed.SHA1
         if (code != "BPRE" && code != "BPEE") return false
         val sha1 = RomIdentity.sha1(rom)
         if (com.pokedaisy.app.companion.data.BlockedGames.forSha1(sha1) != null) return false

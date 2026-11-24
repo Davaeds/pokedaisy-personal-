@@ -168,6 +168,8 @@ data class Telemetry(
     val boxSpecies: List<List<Int>>? = null,
     /** The game's move-learning summary, while it's up (see [MoveLearningPrompt]); null otherwise. */
     val moveLearning: MoveLearningPrompt? = null,
+    /** A Mystery Dungeon game's own state (team name, dungeon floor, bellies: [readPmdRedTelemetry]); null elsewhere. */
+    val pmd: PmdState? = null,
 )
 
 /** The PC's Pokémon storage: the box the PC opens on and every box, in order. */

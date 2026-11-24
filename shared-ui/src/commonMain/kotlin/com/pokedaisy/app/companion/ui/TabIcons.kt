@@ -329,8 +329,32 @@ internal object TabIcons {
     )
 
     /** A tab id's icon; null for a tab without one (BATTLE and SETTINGS never sit on the MORE grid). */
+    /** Stairs going down into a dark doorway: a dungeon floor's way on. */
+    private val dungeon = TabIcon(
+        listOf(
+            "..kkkkkkkkkkkk..",
+            ".kssssssssssssk.",
+            "kssddddddddddssk",
+            "ksddddddddddddsk",
+            "ksddddddddddddsk",
+            "ksdddddddddwwwsk",
+            "ksdddddddddwkksk",
+            "ksddddddwwwwkksk",
+            "ksddddddwkkkkksk",
+            "ksdddwwwwkkkkksk",
+            "ksdddwkkkkkkkksk",
+            "kswwwwkkkkkkkksk",
+            "kswkkkkkkkkkkksk",
+            "kssssssssssssssk",
+            ".kkkkkkkkkkkkkk.",
+            "................",
+        ),
+        mapOf('k' to OUTLINE, 's' to Color(0xFF8C6B4A), 'd' to Color(0xFF214A6B), 'w' to WHITE),
+    )
+
     fun forTab(id: String): TabIcon? = when (id) {
         "HOME" -> home
+        "DUNGEON" -> dungeon
         "PARTY" -> party
         "DEX" -> dex
         "MAP" -> map
