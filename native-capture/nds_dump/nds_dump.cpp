@@ -933,6 +933,10 @@ int main(int argc, char** argv)
             auto onTrap = [&] { u32 pc = c.R[15] & ~1u; return pc >= TRAP && pc <= TRAP + 12; };
             while (!onTrap() && f < 60) { nds->RunFrame(); f++; }
             const u32 r0 = c.R[0], pcAt = c.R[15], lrAt = c.R[14], cpsrAt = c.CPSR;
+            if (getenv("CALLNOW_DEBUG")) {
+                printf("callnow debug: R"); for (int i = 0; i < 16; i++) printf(" %X", c.R[i]);
+                printf(" | ABT %X %X %X | SVC %X %X %X | IRQ %X %X %X\n", c.R_ABT[0], c.R_ABT[1], c.R_ABT[2], c.R_SVC[0], c.R_SVC[1], c.R_SVC[2], c.R_IRQ[0], c.R_IRQ[1], c.R_IRQ[2]);
+            }
             const bool ran = onTrap();
             memcpy(from, saved.data(), len);
             c.StopExecution = stop;
