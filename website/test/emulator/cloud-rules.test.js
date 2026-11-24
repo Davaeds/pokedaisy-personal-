@@ -5,7 +5,7 @@ import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, writeBatch, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { doc, getDoc, getDocs, setDoc, updateDoc, writeBatch, serverTimestamp, Timestamp, collection, query, where } from 'firebase/firestore';
 import { ref, uploadBytes } from 'firebase/storage';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -324,4 +324,13 @@ test('trades: the two friends read theirs, never anyone else\'s, and no client w
   await assertSucceeds(getDoc(doc(bob().firestore(), 'cloudTrades/t1')));
   await assertFails(getDoc(doc(me().firestore(), 'cloudTrades/t2')));
   await assertFails(updateDoc(doc(bob().firestore(), 'cloudTrades/t1'), { state: 'accepted' }));
+  // The Friends page lists them by query, one side at a time.
+  await assertSucceeds(getDocs(query(collection(me().firestore(), 'cloudTrades'), where('from', '==', ME))));
+  await assertSucceeds(getDocs(query(collection(bob().firestore(), 'cloudTrades'), where('to', '==', BOB))));
+  await assertFails(getDocs(query(collection(bob().firestore(), 'cloudTrades'), where('from', '==', ME))));
+  await assertFails(getDocs(collection(me().firestore(), 'cloudTrades')));
+  // The friends list and the shared games, as the page reads them.
+  await assertSucceeds(getDocs(collection(me().firestore(), `users/${ME}/friends`)));
+  await assertSucceeds(getDocs(collection(bob().firestore(), `users/${ME}/shared`)));
+  await assertSucceeds(getDocs(collection(me().firestore(), `users/${ME}/shared`)));
 });

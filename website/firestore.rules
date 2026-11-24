@@ -268,7 +268,9 @@ service cloud.firestore {
 
     // Trades between friends (functions/cloud.js' tradeOffer / tradeStep write them): the two friends read them.
     match /cloudTrades/{id} {
-      allow read: if cloudOk(request.auth.uid) && request.auth.uid in [resource.data.from, resource.data.to];
+      // Two plain comparisons, so a query by `from` or by `to` can be proven to return only the reader's trades.
+      allow read: if cloudOk(request.auth.uid)
+        && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
     }
 
     match /{document=**} {
