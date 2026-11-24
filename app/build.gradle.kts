@@ -109,6 +109,9 @@ android {
         // 3DS games (Azahar, the n3ds module): only built in with the flag (settings.gradle.kts), off until they ship
         // (FeatureFlags.n3ds).
         buildConfigField("boolean", "FEATURE_N3DS", featureFlag("n3ds").toString())
+        // Wii games (Dolphin, the wii module): only built in with the flag (settings.gradle.kts), off until they ship
+        // (FeatureFlags.wii).
+        buildConfigField("boolean", "FEATURE_WII", featureFlag("wii").toString())
         // Blocked games (BlockedGames) play with everything, tagged BLOCKED: debug builds always, else only with this.
         buildConfigField("boolean", "FEATURE_ALLOW_BLOCKED", featureFlag("allowBlocked").toString())
         // ...and `allowBlocked=false` keeps them blocked in a debug build too (to see it as a release does).
@@ -325,6 +328,8 @@ dependencies {
     implementation(project(":shared-ui"))
     // 3DS games' native library (libpk_n3ds.so), only with the n3ds flag: see settings.gradle.kts.
     if (featureFlag("n3ds")) implementation(project(":n3ds"))
+    // Wii games' native library (libpk_wii.so) and Dolphin's Sys data, only with the wii flag: see settings.gradle.kts.
+    if (featureFlag("wii")) implementation(project(":wii"))
     implementation("androidx.core:core-ktx:1.13.1")
     // FOLD LAYOUT: a foldable's hinge and posture (WindowInfoTracker's FoldingFeature), for a plain Activity.
     implementation("androidx.window:window:1.3.0")

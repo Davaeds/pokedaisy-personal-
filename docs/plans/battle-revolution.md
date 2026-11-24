@@ -106,6 +106,31 @@ RIGHT (focus 2), A used RHYHORN's Horn Attack (PP 25 -> 24) and the next turn's 
 Not yet: doubles (sides 2 / 3, battlers 2 / 3, the target screen), the party screen's slot ids past the first, a
 "waiting for the player" flag that also covers the party screen, BattleMon past +0x7C (move effects, volatile status).
 
+## Milestone 3: in the app (started 2026-11-25)
+
+Built: the `wii` module (`-Ppokedaisy.wii=true`, `FeatureFlags.wii`, Android 10+, arm64). Gradle configures Dolphin's
+own top-level CMakeLists with `wii/src/main/cpp/hook.cmake` as `CMAKE_PROJECT_INCLUDE` (the patch, `POKEDAISY`, our
+target), so libpk_wii.so (12 MB stripped, ~4.7 MB in the APK) is Dolphin's core plus `pk_wii_jni.cpp`; Dolphin's Sys
+(less its themes and title lists) rides along as `assets/dolphin/Sys`. `third_party/patches/dolphin-pokedaisy.patch`
+(`scripts/check_dolphin_patch.py` in `make check`): under POKEDAISY no `JNI_OnLoad` looking up Dolphin's Java classes,
+no Android controller backend (the input overrider stays), and two headers that NDK 28's libc++ needs whole (Dolphin's
+own build is on NDK 30). Sound: Dolphin's "No Audio Output" backend, the app pulls its mixer into an AudioTrack.
+
+App side: `wii/WiiNative` (init, probe, surface, run, buttons, pointer, speed, states, memory, audio), `WiiDisc` (the
+game id from an ISO / WBFS / RVZ / WIA header, no native code; `WiiDiscTest`), `WiiFiles` (the NAND in the app's
+external files, Sys copied out once a build, a save backup before every start: newest 10 distinct), `WiiGameActivity`
+(its own screen for now, like the PC games' first version: the device's buttons as the Wii Remote, upright, L1 / R1
+turns it sideways; a finger aims the pointer and lifting it presses A; the right stick moves it; BACK closes). The
+library lists Wii discs (`RomCategory.WII`, a WII view) and starts them there.
+
+First run (2026-11-25, the API 32 arm64 emulator, GLES through the host): the disc boots in WiiGameActivity, the title
+screen and the attract battle draw at 16:9, a tap aims the pointer and presses A. Two of Dolphin's Android start-up
+steps reach for its own Java classes and are skipped in `pk_wii`: `GCAdapter::Init` (UICommon::InitControllers' other
+steps are called one by one) and the analytics' device query (`AndroidSetGetValFunc` answers empty).
+
+Not yet: a real device (the Thor), its speed and sound; FF / states / the second screen; frontend launches
+(LaunchActivity); the companion (milestone 4).
+
 ## Milestones
 
 1. Spike (Mac, headless): Dolphin builds inside our tree; `wii_dump` boots the disc to the title; a new game saved. Done.

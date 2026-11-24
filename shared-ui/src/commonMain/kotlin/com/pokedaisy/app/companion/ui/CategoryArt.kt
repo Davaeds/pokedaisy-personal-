@@ -88,6 +88,7 @@ object CategoryLooks {
     private val GBA = CategoryLook(c(0x6A35A8), c(0x5A2A94), c(0xFFFFFF), c(0x24093F))
     private val NDS = CategoryLook(c(0x1FB8AA), c(0x17A396), c(0xFFFFFF), c(0x0A4C46))
     private val N3DS = CategoryLook(c(0x2F6FD6), c(0x2561C2), c(0xFFFFFF), c(0x0B2552))
+    private val WII = CategoryLook(c(0x7C8FA6), c(0x6E8198), c(0xFFFFFF), c(0x27313D))
     private val HACK = CategoryLook(c(0xD9302E), c(0xC22422), c(0xFFFFFF), c(0x5C0A0A))
 
     fun of(category: RomCategory): CategoryLook = when (category) {
@@ -96,11 +97,12 @@ object CategoryLooks {
         RomCategory.GBA -> GBA
         RomCategory.NDS -> NDS
         RomCategory.N3DS -> N3DS
+        RomCategory.WII -> WII
         RomCategory.HACK -> HACK
     }
 }
 
-/** The 3 x 5 pixel letters the category names need (N is 4 wide). */
+/** The 3 x 5 pixel letters the category names need (N is 4 wide, W 5). */
 private object PixelFont {
     const val HEIGHT = 5
 
@@ -112,9 +114,11 @@ private object PixelFont {
         'D' to listOf("110", "101", "101", "101", "110"),
         'G' to listOf("011", "100", "101", "101", "011"),
         'H' to listOf("101", "101", "111", "101", "101"),
+        'I' to listOf("111", "010", "010", "010", "111"),
         'K' to listOf("101", "101", "110", "101", "101"),
         'N' to listOf("1001", "1101", "1011", "1001", "1001"),
         'S' to listOf("011", "100", "010", "001", "110"),
+        'W' to listOf("10001", "10001", "10101", "10101", "01010"),
     )
 
     fun glyph(c: Char): List<String> = GLYPHS[c] ?: listOf("000", "000", "000", "000", "000")

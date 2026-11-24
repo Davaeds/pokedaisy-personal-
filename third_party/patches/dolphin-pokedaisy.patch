@@ -1,0 +1,71 @@
+diff --git a/Source/Android/jni/AndroidCommon/IDCache.cpp b/Source/Android/jni/AndroidCommon/IDCache.cpp
+index 58cec02..01cc265 100644
+--- a/Source/Android/jni/AndroidCommon/IDCache.cpp
++++ b/Source/Android/jni/AndroidCommon/IDCache.cpp
+@@ -723,6 +723,14 @@ jmethodID GetAudioUtilsGetFramesPerBuffer()
+ 
+ }  // namespace IDCache
+ 
++#ifdef POKEDAISY
++// PokeDaisy links Dolphin into its own app, which has none of Dolphin's Java classes: no JNI_OnLoad looking them up.
++// The app's library hands the VM over instead (pk_wii_jni.cpp); nothing that needs the classes is called there.
++extern "C" void PokeDaisy_IDCacheSetJavaVM(JavaVM* vm)
++{
++  s_java_vm = vm;
++}
++#else
+ extern "C" {
+ 
+ JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void* reserved)
+@@ -1056,3 +1064,4 @@ JNIEXPORT void JNI_OnUnload(JavaVM* vm, void* reserved)
+   env->DeleteGlobalRef(s_audio_utils_class);
+ }
+ }
++#endif  // POKEDAISY
+diff --git a/Source/Core/Core/DSP/DSPCaptureLogger.h b/Source/Core/Core/DSP/DSPCaptureLogger.h
+index cfa66f2..bcfb78b 100644
+--- a/Source/Core/Core/DSP/DSPCaptureLogger.h
++++ b/Source/Core/Core/DSP/DSPCaptureLogger.h
+@@ -7,6 +7,8 @@
+ #include <string>
+ 
+ #include "Common/CommonTypes.h"
++// PokeDaisy: NDK 28's libc++ needs PCAP whole where PCAPDSPCaptureLogger's destructor is made.
++#include "Common/PcapFile.h"
+ 
+ namespace Common
+ {
+diff --git a/Source/Core/DiscIO/VolumeWad.h b/Source/Core/DiscIO/VolumeWad.h
+index 88a0847..4c55898 100644
+--- a/Source/Core/DiscIO/VolumeWad.h
++++ b/Source/Core/DiscIO/VolumeWad.h
+@@ -12,6 +12,8 @@
+ 
+ #include "Common/CommonTypes.h"
+ #include "Core/IOS/ES/Formats.h"
++// PokeDaisy: NDK 28's libc++ needs BlobReader whole where VolumeWAD's destructor is made.
++#include "DiscIO/Blob.h"
+ #include "DiscIO/Volume.h"
+ 
+ namespace DiscIO
+diff --git a/Source/Core/InputCommon/CMakeLists.txt b/Source/Core/InputCommon/CMakeLists.txt
+index 5cc6b66..7bc403c 100644
+--- a/Source/Core/InputCommon/CMakeLists.txt
++++ b/Source/Core/InputCommon/CMakeLists.txt
+@@ -131,6 +131,16 @@ elseif(X11_FOUND)
+     ControllerInterface/Xlib/XInput2.h
+   )
+   target_link_libraries(inputcommon PRIVATE PkgConfig::X11_INPUT)
++elseif(ANDROID AND POKEDAISY)
++  # PokeDaisy: its app reads the controllers itself and drives the emulated ones through the input overrider; the
++  # Android backend would look up Dolphin's own Java classes, which PokeDaisy's app doesn't have.
++  target_sources(inputcommon PRIVATE
++    ControllerInterface/Touch/InputOverrider.cpp
++    ControllerInterface/Touch/InputOverrider.h
++  )
++  target_link_libraries(inputcommon PRIVATE
++    androidcommon
++  )
+ elseif(ANDROID)
+   target_compile_definitions(inputcommon PRIVATE -DCIFACE_USE_ANDROID)
+   target_sources(inputcommon PRIVATE

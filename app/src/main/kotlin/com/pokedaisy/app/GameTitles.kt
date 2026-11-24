@@ -64,9 +64,14 @@ object GameTitles {
     private fun is3ds(rom: File) =
         rom.extension.lowercase() in com.pokedaisy.app.n3ds.N3dsCart.EXTENSIONS && com.pokedaisy.app.n3ds.N3dsCart.isCart(rom)
 
+    /** A Wii disc image, never hashed either. */
+    private fun isWii(rom: File) =
+        rom.extension.lowercase() in com.pokedaisy.app.wii.WiiDisc.EXTENSIONS && com.pokedaisy.app.wii.WiiDisc.isDisc(rom)
+
     /** [rom]'s console from its header: [categoryOf] without the hack check. */
     internal fun platformOf(rom: File, sha1: () -> String?): RomCategory = when {
         is3ds(rom) -> RomCategory.N3DS
+        isWii(rom) -> RomCategory.WII
         RomIdentity.isNds(rom) -> RomCategory.NDS
         RomIdentity.isGameBoy(rom) -> gameBoyPlatform(rom, sha1)
         else -> RomCategory.GBA
@@ -104,6 +109,7 @@ object GameTitles {
      * neither retail nor a hack is a hack too (an unsupported one); a cart nobody hashes is its platform's. */
     private fun categoryOf(rom: File, sha1: String?, hashed: Boolean, randomized: Boolean = false): RomCategory = when {
         is3ds(rom) -> RomCategory.N3DS
+        isWii(rom) -> RomCategory.WII
         RomIdentity.isNds(rom) -> RomCategory.NDS
         sha1 != null && GameTitleCatalog.knownHack(sha1) -> RomCategory.HACK
         // A randomized retail cart is still the retail game.
@@ -132,6 +138,10 @@ object GameTitles {
             // Named before platforms were kept: only the header to read, no hash.
             val entry = if (known != null) {
                 Entry(known.size, known.modified, known.title, known.category, platformOf(rom) { RomIdentity.sha1(rom) })
+            } else if (isWii(rom)) {
+                // A Wii disc: named by its game id, never hashed.
+                val title = com.pokedaisy.app.wii.WiiDisc.gameId(rom)?.let { com.pokedaisy.app.wii.WiiDisc.TITLES[it] }
+                Entry(rom.length(), rom.lastModified(), title, RomCategory.WII, RomCategory.WII)
             } else {
                 val nds = RomIdentity.isNds(rom)
                 val worthHashing = if (nds) GameTitleCatalog.knowsDsCode(RomIdentity.ndsGameCode(rom))

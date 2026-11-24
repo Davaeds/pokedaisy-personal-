@@ -1,0 +1,251 @@
+package com.pokedaisy.app.wii
+
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import android.os.Bundle
+import android.os.SystemClock
+import android.util.Log
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.pokedaisy.app.companion.i18n.tr
+import java.io.File
+import kotlin.concurrent.thread
+import kotlin.math.abs
+
+/**
+ * A Wii game (FeatureFlags.wii, Battle Revolution first: docs/plans/battle-revolution.md) on Dolphin ([WiiNative]),
+ * drawn by Dolphin into this activity's [SurfaceView]. Its own screen for now, like the PC games' first version: no
+ * companion yet (milestone 4), the game alone.
+ *
+ * Controls: the device's buttons are the Wii Remote's (A, B, the D-pad; X = 2, Y = 1, START = +, SELECT = -), the
+ * remote held upright, as the game starts (its OPTIONS can switch it to sideways, which turns the D-pad: [sideways]).
+ * The pointer: a finger on the game aims it and lifting it presses A there; the right stick moves it. BACK closes the
+ * game (the save is the game's own, written by its SAVE menu; [WiiFiles.backupSave] copies it before every start).
+ */
+class WiiGameActivity : ComponentActivity() {
+
+    companion object {
+        /** The disc image's path. */
+        const val EXTRA_DISC = "disc"
+        private const val TAG = "pokedaisy/wii"
+        /** How long a tap's A is held, so the game reads it. */
+        private const val TAP_A_MS = 80L
+        /** The right stick's pointer speed: screen widths a second at full tilt. */
+        private const val STICK_SPEED = 1.2f
+
+        /** Dolphin is set up once per process ([WiiNative.init]); a second game in it reuses that. */
+        @Volatile private var initialised = false
+    }
+
+    private lateinit var surface: SurfaceView
+    private var gameThread: Thread? = null
+    private var audioThread: Thread? = null
+    @Volatile private var running = false
+    private var keyBits = 0
+    private var stickBits = 0
+    private var tapA = false
+    /** The remote held sideways (the game's OPTIONS > sideways): the D-pad is turned a quarter. */
+    private var sideways = false
+    private var pointerX = 0f
+    private var pointerY = 0f
+    private var pointerOn = false
+    private var stickX = 0f
+    private var stickY = 0f
+    private var lastStickAt = 0L
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+        val disc = intent?.getStringExtra(EXTRA_DISC)?.let(::File)
+        if (disc == null || !disc.isFile || !WiiNative.available) {
+            Toast.makeText(this, tr("THE GAME DIDN'T START"), Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
+        surface = SurfaceView(this)
+        surface.holder.addCallback(object : SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: SurfaceHolder) = WiiNative.setSurface(holder.surface)
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) =
+                WiiNative.setSurface(holder.surface)
+            override fun surfaceDestroyed(holder: SurfaceHolder) = WiiNative.setSurface(null)
+        })
+        surface.setOnTouchListener { v, e -> touch(v.width, v.height, e); true }
+        setContentView(FrameLayout(this).apply { addView(surface) })
+        start(disc)
+    }
+
+    private fun start(disc: File) {
+        running = true
+        val gameId = WiiDisc.gameId(disc)
+        gameThread = thread(name = "pokedaisy-wii") {
+            if (gameId != null) runCatching { WiiFiles.backupSave(this, gameId) }
+                .onFailure { Log.w(TAG, "save backup failed", it) }
+            if (!initialised) {
+                initialised = WiiNative.init(WiiFiles.userDir(this).absolutePath, WiiFiles.sysDir(this).absolutePath)
+            }
+            val status = if (initialised) WiiNative.run(disc.absolutePath) else 1
+            Log.i(TAG, "game ended: $status")
+            running = false
+            runOnUiThread { if (!isFinishing) finish() }
+        }
+        audioThread = thread(name = "pokedaisy-wii-audio") { playAudio() }
+    }
+
+    /** The game's sound, pulled from Dolphin's mixer into a track of our own until the game ends. */
+    private fun playAudio() {
+        val rate = 48000
+        val minBytes = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+            .setAudioFormat(AudioFormat.Builder().setSampleRate(rate).setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
+            .setBufferSizeInBytes(minBytes * 2)
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .build()
+        track.play()
+        val buf = ShortArray(1024)
+        try {
+            while (running) {
+                val frames = WiiNative.audio(buf)
+                if (frames > 0) track.write(buf, 0, frames * 2) else SystemClock.sleep(4)
+            }
+        } finally {
+            track.stop()
+            track.release()
+        }
+    }
+
+    // ---- input ----
+
+    private fun keyBit(code: Int): Int = when (code) {
+        KeyEvent.KEYCODE_BUTTON_A -> WiiNative.Button.A
+        KeyEvent.KEYCODE_BUTTON_B -> WiiNative.Button.B
+        KeyEvent.KEYCODE_BUTTON_X -> WiiNative.Button.TWO
+        KeyEvent.KEYCODE_BUTTON_Y -> WiiNative.Button.ONE
+        KeyEvent.KEYCODE_BUTTON_START -> WiiNative.Button.PLUS
+        KeyEvent.KEYCODE_BUTTON_SELECT -> WiiNative.Button.MINUS
+        KeyEvent.KEYCODE_DPAD_UP -> dpad(WiiNative.Button.UP)
+        KeyEvent.KEYCODE_DPAD_DOWN -> dpad(WiiNative.Button.DOWN)
+        KeyEvent.KEYCODE_DPAD_LEFT -> dpad(WiiNative.Button.LEFT)
+        KeyEvent.KEYCODE_DPAD_RIGHT -> dpad(WiiNative.Button.RIGHT)
+        else -> 0
+    }
+
+    /** A screen direction as the remote's own D-pad: held sideways its up points left. */
+    private fun dpad(dir: Int): Int = if (!sideways) dir else when (dir) {
+        WiiNative.Button.UP -> WiiNative.Button.RIGHT
+        WiiNative.Button.DOWN -> WiiNative.Button.LEFT
+        WiiNative.Button.LEFT -> WiiNative.Button.UP
+        else -> WiiNative.Button.DOWN
+    }
+
+    private fun pushButtons() = WiiNative.setButtons(keyBits or stickBits or (if (tapA) WiiNative.Button.A else 0))
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+            if (event.action == KeyEvent.ACTION_UP) finish()
+            return true
+        }
+        // L1 + R1 together: the remote held sideways or upright (until the companion follows the game's own option).
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
+            (event.keyCode == KeyEvent.KEYCODE_BUTTON_L1 || event.keyCode == KeyEvent.KEYCODE_BUTTON_R1)) {
+            sideways = !sideways
+            Toast.makeText(this, tr(if (sideways) "WII REMOTE: SIDEWAYS" else "WII REMOTE: UPRIGHT"), Toast.LENGTH_SHORT).show()
+            return true
+        }
+        val bit = keyBit(event.keyCode)
+        if (bit == 0) return super.dispatchKeyEvent(event)
+        if (!running) return true
+        keyBits = when (event.action) {
+            KeyEvent.ACTION_DOWN -> keyBits or bit
+            KeyEvent.ACTION_UP -> keyBits and bit.inv()
+            else -> keyBits
+        }
+        pushButtons()
+        return true
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (!event.isFromSource(InputDevice.SOURCE_JOYSTICK) || event.action != MotionEvent.ACTION_MOVE)
+            return super.dispatchGenericMotionEvent(event)
+        // Left stick and hat: the D-pad.
+        val x = event.getAxisValue(MotionEvent.AXIS_X).takeIf { abs(it) > 0.5f } ?: event.getAxisValue(MotionEvent.AXIS_HAT_X)
+        val y = event.getAxisValue(MotionEvent.AXIS_Y).takeIf { abs(it) > 0.5f } ?: event.getAxisValue(MotionEvent.AXIS_HAT_Y)
+        stickBits = (if (x < -0.5f) dpad(WiiNative.Button.LEFT) else 0) or (if (x > 0.5f) dpad(WiiNative.Button.RIGHT) else 0) or
+            (if (y < -0.5f) dpad(WiiNative.Button.UP) else 0) or (if (y > 0.5f) dpad(WiiNative.Button.DOWN) else 0)
+        // Right stick: the pointer, moved at a speed.
+        stickX = event.getAxisValue(MotionEvent.AXIS_Z).takeIf { abs(it) > 0.15f } ?: 0f
+        stickY = event.getAxisValue(MotionEvent.AXIS_RZ).takeIf { abs(it) > 0.15f } ?: 0f
+        if (stickX != 0f || stickY != 0f) movePointerByStick()
+        pushButtons()
+        return true
+    }
+
+    private fun movePointerByStick() {
+        val now = SystemClock.uptimeMillis()
+        val dt = if (lastStickAt == 0L) 0.016f else ((now - lastStickAt).coerceAtMost(50)) / 1000f
+        lastStickAt = now
+        pointerOn = true
+        pointerX = (pointerX + stickX * STICK_SPEED * 2 * dt).coerceIn(-1f, 1f)
+        pointerY = (pointerY - stickY * STICK_SPEED * 2 * dt).coerceIn(-1f, 1f)
+        WiiNative.setPointer(pointerX, pointerY, true)
+    }
+
+    /**
+     * A finger on the game aims the pointer at it (the picture is 16:9, centred: Dolphin letterboxes it in the
+     * surface); lifting it presses A there.
+     */
+    private fun touch(width: Int, height: Int, e: MotionEvent) {
+        if (!running || width == 0 || height == 0) return
+        val gameW = minOf(width.toFloat(), height * 16f / 9f)
+        val gameH = gameW * 9f / 16f
+        val left = (width - gameW) / 2f
+        val top = (height - gameH) / 2f
+        pointerX = (((e.x - left) / gameW) * 2f - 1f).coerceIn(-1f, 1f)
+        pointerY = (1f - ((e.y - top) / gameH) * 2f).coerceIn(-1f, 1f)
+        pointerOn = true
+        WiiNative.setPointer(pointerX, pointerY, true)
+        if (e.actionMasked == MotionEvent.ACTION_UP) {
+            tapA = true
+            pushButtons()
+            surface.postDelayed({ tapA = false; pushButtons() }, TAP_A_MS)
+        }
+    }
+
+    // ---- lifecycle ----
+
+    override fun onPause() {
+        super.onPause()
+        if (running) WiiNative.setPaused(true)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (running) WiiNative.setPaused(false)
+    }
+
+    override fun onDestroy() {
+        if (running) WiiNative.stop()
+        running = false
+        gameThread?.join(5000)
+        audioThread?.join(1000)
+        super.onDestroy()
+    }
+}
