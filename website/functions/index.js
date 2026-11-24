@@ -16,7 +16,7 @@ import { logger } from 'firebase-functions';
 import { initializeApp } from 'firebase-admin/app';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { clean, validate, linkCount, toPost } from './feedback-form.js';
-import { SHARDS, FILES_ORIGIN, parseDownload, filePath, fileKey, sumShards } from './downloads.js';
+import { SHARDS, filesOrigin, parseDownload, filePath, fileKey, sumShards } from './downloads.js';
 
 initializeApp();
 
@@ -101,14 +101,15 @@ async function createDiscussion(post) {
 
 // The download counter (downloads.js): /dl/<tag>/<file> counts and redirects to the file, /api/downloads/v1/count.json
 // sums the counts. Both are Hosting rewrites to this one function (firebase.json).
-const FILES = process.env.FILES_ORIGIN || FILES_ORIGIN;
+/** Where downloads go now: FILES_ORIGIN, or the r2.dev fallback while it lasts (downloads.js). */
+const files = () => process.env.FILES_ORIGIN || filesOrigin();
 /** Whether a release file is in the bucket, by a HEAD of it, remembered a while per instance. */
 const seen = new Map();
 async function inBucket(path) {
   const hit = seen.get(path);
   if (hit && Date.now() - hit.at < 10 * 60_000) return hit.ok;
   let ok = false;
-  try { ok = (await fetch(FILES + path, { method: 'HEAD', redirect: 'manual' })).status === 200; } catch {}
+  try { ok = (await fetch(files() + path, { method: 'HEAD', redirect: 'manual' })).status === 200; } catch {}
   seen.set(path, { ok, at: Date.now() });
   return ok;
 }
@@ -138,5 +139,5 @@ export const downloads = onRequest({ region: 'us-central1', maxInstances: 10, co
       await shard.set({ total: FieldValue.increment(1), files: { [fileKey(dl)]: FieldValue.increment(1) } }, { merge: true });
     } catch (e) { logger.error('download count', e); }
   }
-  res.redirect(302, FILES + path);
+  res.redirect(302, files() + path);
 });

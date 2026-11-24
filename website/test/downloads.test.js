@@ -1,7 +1,7 @@
 // The download counter's pure parts (functions/downloads.js): which paths count, where they go, how shards add up.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDownload, filePath, fileKey, sumShards } from '../functions/downloads.js';
+import { parseDownload, filePath, fileKey, sumShards, filesOrigin, FILES_ORIGIN } from '../functions/downloads.js';
 
 test('a release file counts, anything else is refused or let through uncounted', () => {
   assert.deepEqual(parseDownload('/dl/v1.6.2.2/PokeDaisy-1.6.2.2.apk'), { tag: 'v1.6.2.2', file: 'PokeDaisy-1.6.2.2.apk', counts: true });
@@ -27,4 +27,11 @@ test('shards add up by file and by release', () => {
     {},
   ]);
   assert.deepEqual(sum, { total: 5, files: { 'v1.6.2.2/a.apk': 3, 'v1.6.2.2/b.zip': 1, 'v1.7.0/a.apk': 1 }, tags: { 'v1.6.2.2': 4, 'v1.7.0': 1 } });
+});
+
+test('the r2.dev fallback lasts until its date, then downloads go to dl.pokedaisy.com', () => {
+  const fallback = { origin: 'https://pub-x.r2.dev', until: Date.parse('2026-11-28T15:00:00Z') };
+  assert.equal(filesOrigin(Date.parse('2026-11-27T00:00:00Z'), fallback), 'https://pub-x.r2.dev');
+  assert.equal(filesOrigin(Date.parse('2026-11-28T15:00:00Z'), fallback), FILES_ORIGIN);
+  assert.equal(filesOrigin(Date.parse('2026-11-27T00:00:00Z'), { origin: null, until: fallback.until }), FILES_ORIGIN);
 });

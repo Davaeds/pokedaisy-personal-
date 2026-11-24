@@ -23,23 +23,50 @@ function filesOf(tag) {
 
 let raw;
 
-/** Every release in GitHub's JSON shape (pre-releases too; drafts never get here), with [origin] in front of its links:
- *  the app's API wants whole URLs, betaRelease.js only the list. */
+/** A file's media type by its extension, as GitHub's assets carry it. */
+const TYPES = { apk: 'application/vnd.android.package-archive', zip: 'application/zip', gz: 'application/gzip', png: 'image/png' };
+const typeOf = (name) => TYPES[name.split('.').pop().toLowerCase()] ?? 'application/octet-stream';
+/** A stable number for an id field (GitHub clients expect one): from the text, never changing. */
+const idOf = (text) => [...text].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7);
+
+/** Every release in GitHub's release JSON shape (pre-releases too; drafts never get here), newest first, with [origin]
+ *  in front of its links: the app's updater and other apps read it as they read GitHub's (/api/releases/v1/, the
+ *  manual's "Release API"). Each file's link is the download counter. */
 export function rawReleases(origin = SITE) {
   if (raw && origin === SITE) return raw;
-  const list = data.releases.map((r) => ({
-    tag_name: r.tag,
-    name: r.name ?? r.tag,
-    published_at: r.date,
-    draft: false,
-    prerelease: !!r.prerelease,
-    body: r.body ?? '',
-    html_url: `${origin}${releasePath(r.tag)}`,
-    assets: filesOf(r.tag).map((a) => ({ name: a.name, size: a.size, browser_download_url: `${origin}${a.url}` })),
-  }));
+  const list = data.releases.map((r) => {
+    const files = filesOf(r.tag);
+    const source = files.find((a) => a.name.endsWith('-source.tar.gz'));
+    return {
+      id: idOf(r.tag),
+      tag_name: r.tag,
+      name: r.name ?? r.tag,
+      created_at: r.date,
+      published_at: r.date,
+      draft: false,
+      prerelease: !!r.prerelease,
+      body: r.body ?? '',
+      html_url: `${origin}${releasePath(r.tag)}`,
+      tarball_url: source ? `${origin}${source.url}` : null,
+      assets: files.map((a) => ({
+        id: idOf(`${r.tag}/${a.name}`),
+        name: a.name,
+        label: null,
+        content_type: typeOf(a.name),
+        state: 'uploaded',
+        size: a.size,
+        created_at: r.date,
+        updated_at: r.date,
+        browser_download_url: `${origin}${a.url}`,
+      })),
+    };
+  });
   if (origin === SITE) raw = list;
   return list;
 }
+
+/** The newest release that isn't a pre-release, as GitHub's releases/latest gives it. */
+export const latestRelease = (origin = SITE) => rawReleases(origin).find((r) => !r.prerelease) ?? null;
 
 let cached;
 

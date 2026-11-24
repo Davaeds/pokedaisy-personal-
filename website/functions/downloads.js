@@ -10,6 +10,13 @@
 export const SHARDS = 20;
 /** Where the release files are served: the R2 bucket's own domain. */
 export const FILES_ORIGIN = 'https://dl.pokedaisy.com';
+/** Until [until], downloads go to a copy of the files on Firebase Hosting (website/public/downloads/<tag>/, gitignored)
+ *  instead: DNS resolvers that cached pokedaisy.com's old nameservers (before Cloudflare, 2026-11-26) don't know
+ *  dl.pokedaisy.com for up to two days (the .com NS TTL), but find pokedaisy.com. After it, delete that copy and deploy. */
+export const FALLBACK = { origin: 'https://pokedaisy.com/downloads', until: Date.parse('2026-11-28T15:00:00Z') };
+
+/** The origin to send a download to at [now]. */
+export const filesOrigin = (now = Date.now(), fallback = FALLBACK) => (fallback.origin && now < fallback.until ? fallback.origin : FILES_ORIGIN);
 
 const TAG = /^v\d{1,3}(\.\d{1,3}){2,3}(-[a-z]{1,10}\.\d{1,3})?$/;
 const FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/;
