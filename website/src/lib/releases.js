@@ -1,49 +1,68 @@
-// GitHub releases, read once at build time (the deploy workflow passes GITHUB_TOKEN and also
-// rebuilds when a release is published). Offline, the site builds without them.
-export const REPO = 'lidor30/pokedaisy';
-export const REPO_URL = `https://github.com/${REPO}`;
+// The releases, kept with the site since GitHub stopped hosting them (2026-11-26): each release's notes in
+// src/data/releases.json (newest first), its files in Cloudflare R2 (dl.pokedaisy.com/<tag>/<file>), listed by
+// src/data/release-files.json (scripts/release-files.mjs writes it as it uploads them). Every link to a file is the download
+// counter, /dl/<tag>/<file> (functions/downloads.js), which redirects to R2. The app's updater reads the same list through
+// /api/releases/v1/releases.json (GitHub's release JSON shape, so AppUpdater parses it unchanged).
+import data from '../data/releases.json' with { type: 'json' };
+import files from '../data/release-files.json' with { type: 'json' };
 
-let cached;
-// GitHub's list as it came (pre-releases too): betaRelease.js' getBeta picks the beta from it.
-let raw;
+export const SITE = 'https://pokedaisy.com';
+/** Where a release's files are linked: /dl/<tag>/<file>, the download counter (functions/downloads.js), which redirects
+ *  to the file in R2. */
+export const countedPath = (tag) => `/dl/${tag}/`;
+/** A release's place on the releases page. */
+export const releasePath = (tag) => `/releases/#${tag}`;
 
-/** GitHub's releases list as it came, after [getReleases] (undefined offline). */
-export async function rawReleases() {
-  await getReleases();
-  return raw;
+// A release's files, as uploaded (release-files.json).
+function filesOf(tag) {
+  return (files.releases[tag] ?? []).map(({ name, size }) => ({ name, size, url: `${countedPath(tag)}${encodeURIComponent(name)}` }));
 }
 
+let raw;
+
+/** Every release in GitHub's JSON shape (pre-releases too; drafts never get here), with [origin] in front of its links:
+ *  the app's API wants whole URLs, betaRelease.js only the list. */
+export function rawReleases(origin = SITE) {
+  if (raw && origin === SITE) return raw;
+  const list = data.releases.map((r) => ({
+    tag_name: r.tag,
+    name: r.name ?? r.tag,
+    published_at: r.date,
+    draft: false,
+    prerelease: !!r.prerelease,
+    body: r.body ?? '',
+    html_url: `${origin}${releasePath(r.tag)}`,
+    assets: filesOf(r.tag).map((a) => ({ name: a.name, size: a.size, browser_download_url: `${origin}${a.url}` })),
+  }));
+  if (origin === SITE) raw = list;
+  return list;
+}
+
+let cached;
+
+/** The published releases (no pre-releases), newest first, as the pages use them. */
 export async function getReleases() {
   if (cached) return cached;
-  try {
-    const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'pokedaisy-website' };
-    if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-    const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=50`, { headers });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const list = await res.json();
-    raw = list;
-    cached = list
-      .filter((r) => !r.draft && !r.prerelease)
-      .map((r) => ({
-        tag: r.tag_name,
-        version: r.tag_name.replace(/^v/, ''),
-        name: r.name || r.tag_name,
-        date: r.published_at,
-        url: r.html_url,
+  cached = data.releases
+    .filter((r) => !r.prerelease)
+    .map((r) => {
+      const assets = filesOf(r.tag);
+      return {
+        tag: r.tag,
+        version: r.tag.replace(/^v/, ''),
+        name: r.name || r.tag,
+        date: r.date,
+        url: releasePath(r.tag),
         body: r.body ?? '',
-        apk: r.assets.find((a) => a.name.endsWith('.apk'))?.browser_download_url,
+        apk: assets.find((a) => a.name.endsWith('.apk'))?.url,
         // Every file on it (the APK, the Linux packages, the 3DS .3dsx...): the download cards pick theirs (downloads.js).
-        assets: r.assets.map((a) => ({ name: a.name, url: a.browser_download_url, size: a.size })),
-      }));
-  } catch (e) {
-    console.warn(`[releases] couldn't read GitHub releases: ${e.message}`);
-    cached = [];
-  }
+        assets,
+      };
+    });
   return cached;
 }
 
-/** Every file's downloads across all releases (pre-releases too), summed: GitHub's own total, so the APK, the Linux
- *  packages, the 3DS files and their QR codes all count. The page refreshes it in the browser. */
+/** Every file's downloads across [list] (GitHub's release JSON: pre-releases too, never drafts), summed. */
 export function releaseDownloads(list) {
   return list
     .filter((r) => !r.draft)
@@ -51,26 +70,26 @@ export function releaseDownloads(list) {
     .reduce((n, a) => n + (a.download_count ?? 0), 0);
 }
 
+/** The downloads counted while GitHub hosted the files (releases.json's downloadsOnGitHub). If the releases go back to
+ *  GitHub, this becomes GitHub's live count instead (which already holds this number): never both. */
+export const downloadsBefore = () => data.downloadsOnGitHub ?? 0;
+
+/** The site's own count (the download counter's sum), the page's /api/downloads/v1/count.json. */
+export const COUNT_API = '/api/downloads/v1/count.json';
+
 let downloads;
 
-/** [releaseDownloads] at build time, every page of releases; 0 offline (the page then shows nothing until it reads them). */
+/** Every download: the ones counted on GitHub plus the site's own, read at build time (the page refreshes it in the
+ *  browser); offline, GitHub's alone. */
 export async function getDownloads() {
   if (downloads !== undefined) return downloads;
+  downloads = downloadsBefore();
   try {
-    const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'pokedaisy-website' };
-    if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-    let all = [];
-    for (let page = 1; page <= 10; page++) {
-      const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100&page=${page}`, { headers });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const list = await res.json();
-      all = all.concat(list);
-      if (list.length < 100) break;
-    }
-    downloads = releaseDownloads(all);
+    const res = await fetch(SITE + COUNT_API, { headers: { 'User-Agent': 'pokedaisy-website' } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    downloads += Number((await res.json()).site) || 0;
   } catch (e) {
-    console.warn(`[releases] couldn't count downloads: ${e.message}`);
-    downloads = 0;
+    console.warn(`[releases] couldn't read the site's download count: ${e.message}`);
   }
   return downloads;
 }
@@ -80,7 +99,7 @@ export function formatDate(iso, locale = 'en-GB') {
   return new Date(iso).toLocaleDateString(locale === 'en-US' ? 'en-GB' : locale, { day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase();
 }
 
-// Quotes too: a release body is text from GitHub, and a `"` in a link's URL would otherwise end its href.
+// Quotes too: a release body is text typed into releases.json, and a `"` in a link's URL would otherwise end its href.
 const escape = (s) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
