@@ -29,6 +29,9 @@ each with its reason and an optional link button. In a release a listed game pla
 and the field items (`romBlocked`), the library tags it BLOCKED (black) and INFO says why; the site leaves it out. The support code stays.
 A new entry: its hashes, CRCs, sizes, reason (+ its
 eight translations in TrCompanion), the manual's "Games removed at their makers' request" and ROM_FEATURES' row.
+**Outreach and partnerships** (the user's call, 2026-11-24): never pitch, DM, or open pull requests / issues to ROM hack developers
+or their teams, however big the hack's audience; leave them out of any partnership list. Press pitches may say the app supports ROM
+hacks in general. Tools and challenges that aren't a hack team's own (a save tool, a randomizer challenge) are fine.
 
 **Co-op link** (`companion/coop/`; docs/DEVELOPMENT.md's "Co-op connection"): pure Kotlin, no native code - `RelayCoopTransport` over
 our own WebSocket relay (`server/coop-relay/`, a separate Kotlin / JVM program on Java-WebSocket, never in the APK; its README covers deploying it) plus direct
