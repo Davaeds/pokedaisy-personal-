@@ -99,13 +99,13 @@ enum class Gen3SaveFormat(
      * Pokémon Recharged Emerald (v2.2.5 / v2.2.8): retail Emerald's sectors and SaveBlock2 (0x1C more bytes at its end),
      * its SaveBlock1 up to the bag, then bigger pockets, a Medicine pocket in retail's unused_3598, and no SaveBlock1
      * copies of the Pokédex's seen bits (scripts/convert_save_recharged_emerald.py has the map). Flags / vars +0xD4 from
-     * retail; its system flags one lower (FLAG_SYS_NATIONAL_DEX 0x895, beside gSaveBlock2Ptr and VAR 0x4046's base in
-     * its IsNationalPokedexEnabled; the game clear flag is 0x863). Blocks taken whole, like Legacy's.
+     * retail; FLAG_SYS_NATIONAL_DEX is retail's 0x896 (its IsNationalPokedexEnabled reads SaveBlock1 + 0x1456 bit 6 after
+     * VAR 0x4046 at + 0x14FC). Blocks taken whole, like Legacy's.
      */
     RECHARGED_EMERALD_V2_2_5(
         "RECHARGED EMERALD", 0xF80, 4 * 0xF80, partyCountOff = 0x234, partyOff = 0x238, moneyOff = 0x490, encryptionKeyOff = 0xAC,
         flagsOff = 0x1344, varsOff = 0x1470, seen1Off = -1, seen2Off = -1,
-        nationalMagicOff = 0x1A, nationalMagic = 0xDA, nationalVar = 0x4046, nationalVarValue = 0x302, nationalFlag = 0x895,
+        nationalMagicOff = 0x1A, nationalMagic = 0xDA, nationalVar = 0x4046, nationalVarValue = 0x302, nationalFlag = 0x896,
         linkRsFlag = -1, kanto = false, coinsOff = 0x494,
         pockets = pockets(0x560, items = 60, key = 50, balls = 32, tmhm = 64, berries = 46) + PocketLayout(BagPocket.MEDICINE, 0x366C, 50),
         stackMax = 99, retail = false,
