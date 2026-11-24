@@ -32,6 +32,10 @@ interface Gen3Rules : SaveGameData {
     fun isHm(item: Int): Boolean
     /** Whether [species] is in the game's regional Pokédex. */
     fun inRegionalDex(species: Int): Boolean
+    /** Its records are pokeemerald-expansion's packed ones ([Gen3BoxMon]). */
+    val packedRecords: Boolean get() = false
+    /** The trade evolutions (null = the retail games' list). */
+    val tradeEvolutions: List<TradeEvolution>? get() = null
 
     /** What a Pokémon may be given to hold: bag items but HMs and mail. */
     fun holdable(): List<Int> =

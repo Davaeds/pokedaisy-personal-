@@ -140,4 +140,75 @@ class HackSaveTest {
         val qol = File(roms, "Pokemon FireRed QoL (2026-09-27 build).gba")
         if (qol.isFile) assertTrue(Gen3SaveReader.rulesFor(reader(qol), Gen3SaveFormat.FIRERED_LEAFGREEN, qol.path) !is RomGen3Rules, "a rebuild keeps retail's")
     }
+
+    /**
+     * Emerald Seaglass (pokeemerald-expansion's packed records): the player's save and a further one from its Discord read
+     * with its own rules, and every kind of edit reads back as made, the rest of each record untouched. SEAGLASS_SAVE_OUT
+     * (a file) writes the second edited for booting in the game headless.
+     */
+    @Test fun seaglassSavesReadAndEditWithPackedRecords() {
+        val rom = File(roms, "Pokemon Emerald Seaglass (v3.0).gba")
+        val saves = listOf(
+            File(this.saves, "Pokemon Emerald Seaglass (v3.0).sav"),
+            File(roms.parentFile, "rom saves from discord/saves/Pokemon - Emerald Seaglass.sav"),
+        ).filter { it.isFile }
+        assumeTrue("needs the Seaglass ROM and a save", rom.isFile && saves.isNotEmpty())
+        val reader = com.pokedaisy.app.companion.data.RomIdentityReader.forPath(okio.Path.Companion.run { rom.absolutePath.toPath() })
+        val format = Gen3SaveReader.formatFor(reader) { rom.length() }
+        assertEquals(Gen3SaveFormat.SEAGLASS, format)
+        format!!
+        val r = format.rules
+        assertEquals("Bulbasaur", r.speciesName(1)); assertEquals("Torchic", r.speciesName(255))
+        assertEquals("Pound", r.moveName(1)); assertEquals(35, r.basePp(1)); assertEquals(15, r.basePp(57))
+        assertEquals("Potion", r.itemName(28)); assertEquals(BagPocket.BALLS, r.pocketOf(4)); assertEquals(BagPocket.TMHM, r.pocketOf(583))
+        assertEquals(337, r.tmHmMove(583)); assertTrue(r.isHm(682)); assertTrue(!r.isHm(582))
+        assertEquals(4, r.nationalDex(255)); assertEquals(430, r.nationalCount); assertTrue(r.inRegionalDex(255))
+        assertTrue(33 in r.learnable(1, 1) && 75 in r.learnable(1, 20), "Bulbasaur: Tackle at 1, Razor Leaf by 20")
+        println("Seaglass: lastMove ${r.lastMove}, trade evolutions ${r.tradeEvolutions?.size}, TMs ${r.bagItems(BagPocket.TMHM).size}")
+        for (save in saves) {
+            val result = Gen3SaveReader.open(okio.Path.Companion.run { save.absolutePath.toPath() }, format)
+            assertTrue(result is Gen3SaveReader.Result.Ready, (result as? Gen3SaveReader.Result.Failed)?.message)
+            val data = Gen3SaveData(result.save)
+            println("${save.name}: ${data.trainerName} money ${data.money} party " +
+                data.party.joinToString { "${it.mon.nickname} ${r.speciesName(it.mon.species)} Lv${it.level}/${it.mon.level} ${it.mon.moves.map { m -> r.moveName(m) }}" })
+            data.party.forEach { assertEquals(it.level, it.mon.level, "a party record's level byte and its experience agree") }
+            val boxed = (0 until Gen3SaveData.BOXES).flatMap { data.boxMons(it) }.filter { !it.isEmpty }
+            println("  PC ${boxed.size}: " + boxed.take(8).joinToString { "${it.nickname} Lv${it.level} ${r.abilityName(it.ability)}${if (it.isShiny) " shiny" else ""}" })
+            assertTrue(boxed.all { it.level in 1..100 && !it.isBadEgg })
+            println("  dex ${data.dexCounts.seen} seen ${data.dexCounts.caught} caught, bag " + data.pocket(BagPocket.ITEMS).joinToString { "${r.itemName(it.item)}x${it.quantity}" })
+
+            val ed = Gen3SaveEditor(result.save)
+            val at = MonRef.Party(data.partyCount - 1)
+            val mon = data.party.last().mon
+            ed.setLevel(at, maxOf(30, data.party.last().level))
+            ed.setIvs(at, IntArray(6) { 31 })
+            ed.setEvs(at, intArrayOf(252, 0, 0, 252, 6, 0))
+            ed.setFriendship(at, 200)
+            ed.reroll(at, nature = 3, shiny = true, gender = null, abilityNum = null)
+            val learn = r.learnable(mon.species, 30).filter { it !in mon.moves }.take(1)
+            if (learn.isNotEmpty()) ed.setMoves(at, mon.moves.filter { it != 0 }.take(3) + learn)
+            ed.setHeldItem(at, 28)
+            ed.setMoney(123_456)
+            val have = data.pocket(BagPocket.BALLS).map { it.item }.toSet()
+            ed.addItem(BagPocket.BALLS, r.bagItems(BagPocket.BALLS).first { it !in have }, 5)
+            val out = ed.build()
+            val again = Gen3SaveData((Gen3SaveFile.parse(out, format) as Gen3SaveFile.Parsed.Ok).save)
+            assertEquals(null, again.mismatch())
+            val m2 = again.party.last().mon as Gen3BoxMon
+            val m1 = mon as Gen3BoxMon
+            assertEquals(maxOf(30, data.party.last().level), m2.level)
+            assertEquals(List(6) { 31 }, m2.ivs.toList()); assertEquals(listOf(252, 0, 0, 252, 6, 0), m2.evs.toList())
+            assertEquals(200, m2.friendship); assertEquals(3, m2.nature); assertTrue(m2.isShiny)
+            assertEquals(m1.species, m2.species); assertEquals(m1.abilityNum, m2.abilityNum); assertEquals(m1.ball, m2.ball)
+            assertEquals(m1.nickname, m2.nickname); assertEquals(m1.otTid, m2.otTid); assertEquals(m1.isEgg, m2.isEgg)
+            assertEquals(28, m2.heldItem)
+            if (learn.isNotEmpty()) assertEquals(learn.single(), m2.moves.last { it != 0 })
+            assertEquals(123_456, again.money)
+            // Every other record is byte for byte as it was.
+            assertEquals(data.party.dropLast(1).map { it.mon.personality }, again.party.dropLast(1).map { it.mon.personality })
+            assertEquals(boxed.map { it.personality }, (0 until Gen3SaveData.BOXES).flatMap { again.boxMons(it) }.filter { !it.isEmpty }.map { it.personality })
+            println("  edited: ${m2.nickname} Lv${m2.level} nature ${m2.nature} shiny ${m2.isShiny} moves ${m2.moves.map { r.moveName(it) }}")
+            if (save == saves.last()) System.getenv("SEAGLASS_SAVE_OUT")?.let { File(it).writeBytes(out) }
+        }
+    }
 }

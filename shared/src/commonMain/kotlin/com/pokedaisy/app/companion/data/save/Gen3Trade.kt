@@ -80,7 +80,7 @@ object Gen3Trade : TradeRules {
     override fun evolution(mon: SaveMon, to: TradeSide, partner: SaveMon?): TradeEvolution? {
         if (mon.isEmpty || mon.isBadEgg || mon.isEgg || !to.english) return null
         if (mon.heldItem == ITEM_EVERSTONE) return null
-        return tradeEvolutions.firstOrNull { it.species == mon.species && (it.item == 0 || it.item == mon.heldItem) }
+        return ((mon.game as? Gen3Rules)?.tradeEvolutions ?: tradeEvolutions).firstOrNull { it.species == mon.species && (it.item == 0 || it.item == mon.heldItem) }
     }
 
     /**

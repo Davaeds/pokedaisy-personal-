@@ -45,6 +45,8 @@ object Gen3SaveReader {
         /** Edited in place: its tables at this retail cart's addresses. */
         val inPlace: InPlaceBase? = null,
         val itemLayout: ItemLayout = ItemLayout.VANILLA,
+        /** A pokeemerald-expansion game: its rules from these tables ([ExpansionGen3Rules]), not [gen3RomTables]'. */
+        val expansion: ((com.pokedaisy.app.companion.data.NativeConfig) -> ExpansionTables?)? = null,
     )
 
     private val HACKS: Map<String, Hack> by lazy {
@@ -59,6 +61,11 @@ object Gen3SaveReader {
                 ASH_GRAY_V4_5_3_SHA1 to Hack(Gen3SaveFormat.ASH_GRAY, { com.pokedaisy.app.companion.data.NATIVE_ASH_GRAY }, "ash-gray", InPlaceBase.FIRERED_REV0),
                 ASH_GRAY_FORK_BUG_FIX_V1_0_SHA1 to Hack(Gen3SaveFormat.ASH_GRAY, { com.pokedaisy.app.companion.data.NATIVE_ASH_GRAY }, "ash-gray", InPlaceBase.FIRERED_REV0),
                 FIRERED_ROCKET_EDITION_UNVERSIONED_SHA1 to Hack(Gen3SaveFormat.ROCKET_EDITION, { com.pokedaisy.app.companion.data.NATIVE_ROCKET_EDITION }, "rocket-edition", InPlaceBase.FIRERED_REV0),
+                // gMovesInfo 0x086D29E0 (0x38 a move: "Pound" at 1's name pointer, gen_expansion_tables.py's seaglass).
+                EMERALD_SEAGLASS_V3_0_SHA1 to Hack(
+                    Gen3SaveFormat.SEAGLASS, { com.pokedaisy.app.companion.data.NATIVE_EMERALD_SEAGLASS }, "seaglass",
+                    expansion = { cfg -> expansionTables(cfg, "seaglass", moves = 0x086D29E0L, moveStride = 0x38) },
+                ),
                 // One family: the three builds are one game (Rebalanced only changes moves and types).
                 RECHARGED_EMERALD_V2_2_5_SHA1 to Hack(Gen3SaveFormat.RECHARGED_EMERALD_V2_2_5, { com.pokedaisy.app.companion.data.NATIVE_RECHARGED_EMERALD_V2_2_5 }, "recharged-emerald", itemLayout = ItemLayout.RECHARGED),
                 RECHARGED_EMERALD_V2_2_8_SHA1 to Hack(Gen3SaveFormat.RECHARGED_EMERALD_V2_2_8, { com.pokedaisy.app.companion.data.NATIVE_RECHARGED_EMERALD_V2_2_8 }, "recharged-emerald", itemLayout = ItemLayout.RECHARGED),
@@ -72,6 +79,11 @@ object Gen3SaveReader {
         if (Gen3Rules.isInstalled(hack.format)) return true
         return runCatching {
             val bytes = rom.readAll() ?: return false
+            hack.expansion?.let { tables ->
+                val t = tables(hack.config()) ?: return false
+                Gen3Rules.install(hack.format, ExpansionGen3Rules(bytes, t).also { it.lastMove })
+                return true
+            }
             val tables = gen3RomTables(hack.config(), hack.family, hack.inPlace, hack.itemLayout)
                 ?.let { t -> hack.inPlace?.let { it.follow(bytes, t) ?: return false } ?: t } ?: return false
             Gen3Rules.install(hack.format, RomGen3Rules(bytes, tables).also { it.lastMove })
@@ -82,14 +94,14 @@ object Gen3SaveReader {
     /**
      * The 16 MB builds the Poller knows whose save isn't laid out as their header's retail game's:
      * (Emerald Legacy, whose 120-slot ITEMS pocket moves everything after it, has a layout of its own: [HACKS].)
-     * - Emerald Seaglass: pokeemerald-expansion's records (National Dex species ids, experience in 21 bits with a nickname's
-     *   11th letter above it, its own shiny odds; GitHub #1167: COLLECTION showed its Pokémon at level 100 and none shiny).
+     * (Emerald Seaglass, whose pokeemerald-expansion records once read as level 100 and none shiny - GitHub #1167 - is in
+     * [HACKS] now, its records read packed.)
      * - Recharged Yellow: a SaveBlock1 of its own past the bag (Recharged Emerald's is in [HACKS]).
      * - Clover: FireRed's save under an Emerald header.
      */
     private val NOT_RETAIL_SAVES = with(com.pokedaisy.app.companion.data.TelemetrySampler) {
         setOf(
-            EMERALD_SEAGLASS_V3_0_SHA1, CLOVER_V1_3_3_SHA1,
+            CLOVER_V1_3_3_SHA1,
             RECHARGED_YELLOW_V1_8_0_SHA1, RECHARGED_YELLOW_V1_9_0_SHA1, RECHARGED_YELLOW_V1_9_4_SHA1, RECHARGED_YELLOW_V1_9_7_SHA1,
         )
     }
