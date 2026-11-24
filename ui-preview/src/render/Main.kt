@@ -2574,22 +2574,22 @@ fun main(args: Array<String>) {
             onNodeWithText(com.pokedaisy.app.companion.i18n.tr("OPTIONS")).performSemanticsAction(SemanticsActions.OnClick)
             waitForIdle()
         },
-        // MISSIONS (an invented log, MissionsPreview.kt): the list, a checklist mission opened, the filter, none yet.
-        Shot("$g-missions", bw, bh, bd, companion("MISSIONS", snap = { PreviewMissions.snapshot(snapshot()) })),
-        Shot("$g-missions-open", bw, bh, bd, companion("MISSIONS", snap = { PreviewMissions.snapshot(snapshot()) })) {
+        // MISSIONS (an invented log, InventedMissions.kt): the list, a checklist mission opened, the filter, none yet.
+        Shot("$g-missions", bw, bh, bd, companion("MISSIONS", snap = { com.pokedaisy.app.companion.data.InventedMissions.snapshot(snapshot()) })),
+        Shot("$g-missions-open", bw, bh, bd, companion("MISSIONS", snap = { com.pokedaisy.app.companion.data.InventedMissions.snapshot(snapshot()) })) {
             onNodeWithText("Seed Collector").performClick()
             waitForIdle()
         },
-        Shot("$g-missions-reward", bw, bh, bd, companion("MISSIONS", snap = { PreviewMissions.snapshot(snapshot()) })) {
+        Shot("$g-missions-reward", bw, bh, bd, companion("MISSIONS", snap = { com.pokedaisy.app.companion.data.InventedMissions.snapshot(snapshot()) })) {
             onNodeWithText("Bakery Run").performClick()
             waitForIdle()
         },
-        Shot("$g-missions-filter", bw, bh, bd, companion("MISSIONS", snap = { PreviewMissions.snapshot(snapshot()) })) {
+        Shot("$g-missions-filter", bw, bh, bd, companion("MISSIONS", snap = { com.pokedaisy.app.companion.data.InventedMissions.snapshot(snapshot()) })) {
             onNodeWithText("ALL").performSemanticsAction(SemanticsActions.OnClick)
             waitForIdle()
         },
         Shot("$g-missions-empty", bw, bh, bd, companion("MISSIONS", snap = {
-            PreviewMissions.snapshot(snapshot()).let { it.copy(missions = it.missions!!.copy(missions = emptyList())) }
+            com.pokedaisy.app.companion.data.InventedMissions.snapshot(snapshot()).let { it.copy(missions = it.missions!!.copy(missions = emptyList())) }
         })),
         Shot("$g-more-full", bw, bh, bd, companion("MORE", barTabs = listOf("PARTY", "MAP"))),
         // Every app icon at once (a game can't have all of them off the bar with a ROM-less preview).

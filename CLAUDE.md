@@ -561,7 +561,7 @@ written by `scripts/gen_unbound_missions.py` from the ROM: addresses only) -> `M
 menu's story line by running the game's own GetStory in `ThumbEval` (a small Thumb-1 interpreter over ROM + RAM, writes to an overlay, VarGet /
 FlagGet answered from the save; `MissionsTest` checks it against the game's call for 91 chapters, the fixture's `story_calls.txt`). Words only
 from the ROM (`RomMissionText`, `{FD}02` per kind, the rival's name as the game prints it); previews and the manual's shot run on an invented
-log (`ui-preview/src/render/MissionsPreview.kt`). Only started missions show, as in the game. Another game: a `MissionTable` layout of its own.
+log (`test-fixtures/.../InventedMissions.kt`, which ui-preview copies in). Only started missions show, as in the game. Another game: a `MissionTable` layout of its own.
 **HOME tab** (2026-11-24, 1.7.0, `docs/plans/companion-home.md`; NEW tag `HOME_TAB`): the first tab for everyone, a house icon chip
 counted in the bar's five (`Prefs.companionTabs` puts it first on an older pick once, the last tab going under MORE; hideable in TAB BAR);
 the companion opens on the bar's first tab (`initialTab` ""). A status bar along its top (`GameStatusBar`: the game, money, the clock, the battery; left out while STATUS BAR is on COMPANION), cards (`HomeCard`: PARTY, MAP, TRAINER) and six shortcuts (tab ids)

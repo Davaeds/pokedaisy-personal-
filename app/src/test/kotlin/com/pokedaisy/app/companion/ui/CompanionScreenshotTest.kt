@@ -273,6 +273,22 @@ open class CompanionScreenshotTest {
     @Test fun huntEncounters() = huntShot(com.pokedaisy.app.companion.data.Hunt(id = 1, target = 16, targetName = "SKYLARK", count = 12_480,
         playMillis = 30_120_000, phases = listOf(com.pokedaisy.app.companion.data.HuntShiny(19, "NIBBLER", 2875, 2))))
 
+    /** MISSIONS over an invented log (InventedMissions): the story's line, then the missions, a reward first. */
+    @Test fun missions() = missionsShot()
+
+    /** MISSIONS with a checklist mission opened: its text, what's left, the items found and the ?????? still to find. */
+    @Test fun missionsOpen() = missionsShot(open = 2)
+
+    private fun missionsShot(open: Int? = null) {
+        val snap = com.pokedaisy.app.companion.data.InventedMissions.snapshot(SampleCompanion.snapshot)
+        try {
+            snapshot { MissionsScreen(snap.missions, initialOpen = open) }
+        } finally {
+            com.pokedaisy.app.companion.data.RomMissionText.source = null
+            com.pokedaisy.app.companion.data.RomMissionText.clear()
+        }
+    }
+
     private fun huntShot(h: com.pokedaisy.app.companion.data.Hunt) {
         com.pokedaisy.app.companion.FlaggedFeatures.shinyHunt = true
         // Loaded before the shot (the tab loads it off the main thread).

@@ -1,19 +1,12 @@
-import com.pokedaisy.app.companion.data.Gen3Text
-import com.pokedaisy.app.companion.data.MemoryReader
-import com.pokedaisy.app.companion.data.MissionLog
-import com.pokedaisy.app.companion.data.MissionLogs
-import com.pokedaisy.app.companion.data.MissionSave
-import com.pokedaisy.app.companion.data.MissionTable
-import com.pokedaisy.app.companion.data.RomMissionText
-import com.pokedaisy.app.companion.data.SnapshotView
-import com.pokedaisy.app.companion.data.StoryLine
+package com.pokedaisy.app.companion.data
 
 /**
  * The MISSIONS tab over an invented mission log: a small made-up ROM image in Unbound's record layout (Missions.kt),
  * read by the real [MissionLogs] and [RomMissionText], so no game's words are shown (the manual's rule) and no ROM is
- * needed. [mapsec] places the missions on the preview game's map (0: no place line, the manual's shot).
+ * needed. [mapsec] places the missions on the preview game's map (0: no place line, the manual's shot). Shared by
+ * ui-preview (copied in by its prepSrc), the docs shot and the Paparazzi test.
  */
-object PreviewMissions {
+object InventedMissions {
     private const val BASE = 0x09F00000L
     private const val TABLE = BASE
     private const val RECORDS = BASE + 0x400
