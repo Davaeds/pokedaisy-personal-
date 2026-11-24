@@ -113,7 +113,7 @@ const [thanksBefore, thanksAfter] = tr('THANK YOU FOR {n} DOWNLOADS!', { n: mile
       </div>
       <!-- The community: the Discord for help and chat, the subreddit. -->
       <div class="cta community">
-        <a class="btn f-discord h-discordHot" href={DISCORD_URL}><Pixel name="discord" scale={0.667} /> {tr('JOIN THE DISCORD')}</a>
+        <a class="btn f-discord h-discordHot" href={DISCORD_URL}><Pixel name="discord" scale={0.667} /> DISCORD</a>
         <a class="btn f-reddit h-redditHot" href={REDDIT_URL}><Pixel name="reddit" scale={0.667} /> r/POKEDAISY</a>
       </div>
       <a class="downloads" href={tr.path('/releases/')} data-downloads={downloadsBefore()} data-count-api={COUNT_API} hidden={!downloads}>
@@ -418,7 +418,9 @@ const [thanksBefore, thanksAfter] = tr('THANK YOU FOR {n} DOWNLOADS!', { n: mile
   @keyframes bob { 50% { transform: translateY(var(--px)); } }
   .cta { display: flex; flex-wrap: wrap; gap: 16px 20px; align-items: center; }
   .ver { opacity: 0.85; font-size: 0.85em; margin-left: 4px; }
-  .community { margin-top: 18px; }
+  /* The two community buttons as one pair: each as wide as the wider one. */
+  .community { margin-top: 18px; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; align-items: stretch; }
+  .community .btn { justify-content: center; }
   .platforms, .downloads, .tick, .tab-name { font-family: var(--font-pixel); }
   .platforms { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-2); text-decoration: none; font-size: var(--t-s); letter-spacing: 0.0625em; }
   .platforms span { margin-left: 4px; }

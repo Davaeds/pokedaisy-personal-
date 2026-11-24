@@ -11,11 +11,14 @@ export const SITE = 'https://pokedaisy.com';
  *  to the file in R2. */
 export const countedPath = (tag) => `/dl/${tag}/`;
 /** A release's place on the releases page. */
-export const releasePath = (tag) => `/releases/#${tag}`;
+export const releasePath = (tag) => `/releases/${tag}/`;
+/** Where the release files are served (the R2 bucket's domain); links go through /dl/ instead, but a picture (the CIA's
+ *  QR code) is shown from here. */
+export const FILES_ORIGIN = 'https://dl.pokedaisy.com';
 
 // A release's files, as uploaded (release-files.json).
 function filesOf(tag) {
-  return (files.releases[tag] ?? []).map(({ name, size }) => ({ name, size, url: `${countedPath(tag)}${encodeURIComponent(name)}` }));
+  return (files.releases[tag] ?? []).map(({ name, size, sha256 }) => ({ name, size, sha256, url: `${countedPath(tag)}${encodeURIComponent(name)}` }));
 }
 
 let raw;
