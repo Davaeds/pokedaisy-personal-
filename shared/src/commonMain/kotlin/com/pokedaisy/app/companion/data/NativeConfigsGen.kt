@@ -4090,6 +4090,8 @@ val NATIVE_LAZARUS = NATIVE_EMERALD.copy(
     itemIconStride = 0x50,
     pokedex = POKEDEX_LAZARUS,
     trainerCard = TRAINER_CARD_LAZARUS,
+    // MISSIONS: the quest menu (gamedata/gen3/records/missions_quest_menu.toml, scripts/gen_quest_menu_missions.py).
+    missions = MISSIONS_LAZARUS,
 )
 
 // ---- gamedata/gen3/hacks/mariomon.toml ----
@@ -4169,6 +4171,8 @@ val NATIVE_MARIOMON_V1_5_1 = NATIVE_EMERALD.copy(
     itemIconTable = 0x088C9420L,
     pokedex = POKEDEX_MARIOMON_V1_5_1,
     guideTables = GUIDE_TABLES_MARIOMON_V1_5_1,
+    // MISSIONS: the quest menu (gamedata/gen3/records/missions_quest_menu.toml, scripts/gen_quest_menu_missions.py).
+    missions = MISSIONS_MARIOMON_V1_5_1,
 )
 
 // v1.5.2-Anniversary: v1.5.1's RAM; its code and data sit a little later (+0xC4 for the battle
@@ -4186,6 +4190,8 @@ val NATIVE_MARIOMON_V1_5_2 = NATIVE_MARIOMON_V1_5_1.copy(
     itemIconTable = 0x088C98C8L,
     pokedex = POKEDEX_MARIOMON_V1_5_2,
     guideTables = GUIDE_TABLES_MARIOMON_V1_5_2,
+    // MISSIONS: the quest menu (gamedata/gen3/records/missions_quest_menu.toml, scripts/gen_quest_menu_missions.py).
+    missions = MISSIONS_MARIOMON_V1_5_2,
 )
 
 // v1.3: the older RAM layout (no Medicine pocket: Emerald's 5 pockets, ITEMS_COUNT 821).
@@ -4223,6 +4229,8 @@ val NATIVE_MARIOMON_V1_3 = NATIVE_MARIOMON_V1_5_1.copy(
     itemIconTable = 0x088A85A0L,
     pokedex = POKEDEX_MARIOMON_V1_3,
     guideTables = GUIDE_TABLES_MARIOMON_V1_3,
+    // MISSIONS: the quest menu (gamedata/gen3/records/missions_quest_menu.toml, scripts/gen_quest_menu_missions.py).
+    missions = MISSIONS_MARIOMON_V1_3,
 )
 
 // v1.2.2 and v1.2.1: v1.3's RAM; the battle handlers 0x9C later than v1.3's, the same in both.
@@ -4239,6 +4247,8 @@ val NATIVE_MARIOMON_V1_2_2 = NATIVE_MARIOMON_V1_3.copy(
     itemIconTable = 0x088A8598L,
     pokedex = POKEDEX_MARIOMON_V1_2_2,
     guideTables = GUIDE_TABLES_MARIOMON_V1_2_2,
+    // MISSIONS: the quest menu (gamedata/gen3/records/missions_quest_menu.toml, scripts/gen_quest_menu_missions.py).
+    missions = MISSIONS_MARIOMON_V1_2_2,
 )
 
 val NATIVE_MARIOMON_V1_2_1 = NATIVE_MARIOMON_V1_2_2.copy(
@@ -4249,6 +4259,8 @@ val NATIVE_MARIOMON_V1_2_1 = NATIVE_MARIOMON_V1_2_2.copy(
     itemIconTable = 0x088A85B8L,
     pokedex = POKEDEX_MARIOMON_V1_2_1,
     guideTables = GUIDE_TABLES_MARIOMON_V1_2_1,
+    // MISSIONS: the quest menu (gamedata/gen3/records/missions_quest_menu.toml, scripts/gen_quest_menu_missions.py).
+    missions = MISSIONS_MARIOMON_V1_2_1,
 )
 
 // ---- gamedata/gen3/hacks/modern_emerald.toml ----

@@ -4,38 +4,51 @@ import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 
 /**
- * Where a game keeps a mission log of its own (the MISSIONS tab; Unbound's Mission Log, docs/plans/missions-tab.md).
- * Everything here is an address or an id (gamedata/gen3/records/missions.toml, by scripts/gen_unbound_missions.py);
- * the missions' words are read from the player's ROM ([RomMissionText]).
+ * Where a game keeps a mission log of its own (the MISSIONS tab, docs/plans/missions-tab.md): Unbound's Mission Log
+ * ([LAYOUT_UNBOUND]) or the quest menu several expansion hacks carry ([LAYOUT_QUEST_MENU]: Lazarus, Super Mariomon).
+ * Everything here is an address or an id (gamedata/gen3/records/missions*.toml, by scripts/gen_unbound_missions.py and
+ * scripts/gen_quest_menu_missions.py); the missions' words are read from the player's ROM ([RomMissionText]).
  */
 data class MissionTable(
-    // Pointers to the 16-byte mission records; a non-pointer ends it. Record 0 is the story.
+    // Unbound: pointers to the 16-byte mission records, a non-pointer ends it, record 0 the story. The quest menu: the
+    // 28-byte records themselves, a record without a name ends it.
     val table: Long,
     val maxCount: Int,
+    // How the table and the save keep them: 0 Unbound's (states from vars), 1 the quest menu (bits in SaveBlock2).
+    val layout: Int = LAYOUT_UNBOUND,
     // CFRU's expanded flags (flagsFirst ...) and vars (varsFirst ...): fixed EWRAM, not in the save blocks.
-    val flagsAddr: Long,
-    val flagsFirst: Int,
-    val flagsCount: Int,
-    val varsAddr: Long,
-    val varsFirst: Int,
-    val varsCount: Int,
+    val flagsAddr: Long = 0,
+    val flagsFirst: Int = 0,
+    val flagsCount: Int = 0,
+    val varsAddr: Long = 0,
+    val varsFirst: Int = 0,
+    val varsCount: Int = 0,
     // SaveBlock1's flags / vars below those (FireRed's places) and game stats (u32 XOR the encryption key).
-    val lowFlagsOff: Long,
-    val lowVarsOff: Long,
-    val gameStatsOff: Long,
+    val lowFlagsOff: Long = 0,
+    val lowVarsOff: Long = 0,
+    val gameStatsOff: Long = 0,
     // SaveBlock1's owned flags by national dex number (CFRU_DEX_FLAGS): a checklist item that's a Pokémon to catch.
-    val caughtOff: Long,
+    val caughtOff: Long = 0,
     // SaveBlock1.rivalName: what the game's texts print for {FD}06 (SaveBlock2's start is the player's, {FD}01).
-    val rivalNameOff: Long,
-    // The game's own "\nRemaining: " and "Return to {FD}02 to receive your reward!".
-    val remainingText: Long,
-    val rewardText: Long,
+    val rivalNameOff: Long = 0,
+    // The game's own "\nRemaining: " and "Return to {FD}02 to receive your reward!" (the quest menu's: {FD}03).
+    val remainingText: Long = 0,
+    val rewardText: Long = 0,
     // The start menu's story line: GetStory(u8 *mapsec, u16 *person, const u8 **text), run by [ThumbEval] with VarGet /
-    // FlagGet answered from the save.
-    val storyFn: Long,
-    val varGet: Long,
-    val flagGet: Long,
+    // FlagGet answered from the save. 0 = none.
+    val storyFn: Long = 0,
+    val varGet: Long = 0,
+    val flagGet: Long = 0,
+    // The quest menu's state bits in SaveBlock2: five a quest from questBitsOff (unlocked, active, reward, done,
+    // favourite) and one a sub-quest, by its id, from subBitsOff.
+    val questBitsOff: Long = 0,
+    val subBitsOff: Long = 0,
 )
+
+/** [MissionTable.layout]: Unbound's Mission Log. */
+const val LAYOUT_UNBOUND = 0
+/** [MissionTable.layout]: the quest menu (QuestMenu_GetSetQuestState's bits) of Lazarus and Super Mariomon. */
+const val LAYOUT_QUEST_MENU = 1
 
 /** One record of the table, as the ROM has it. */
 data class MissionRecord(
@@ -51,6 +64,11 @@ data class MissionRecord(
     val kind: Int,
     /** Kind 0: the description; else the kind's block. */
     val data: Long,
+    /** The quest menu's: where it is (a text, not a map section), its text once done and its sub-quests. */
+    val place: Long = 0,
+    val doneText: Long = 0,
+    val subs: Long = 0,
+    val subCount: Int = 0,
 ) {
     /** The state the var [value] puts it in; null = not started (the game leaves it out). */
     fun stateAt(value: Int): MissionState? = when {
@@ -82,9 +100,12 @@ data class MissionItem(
     val mapsec: Int,
     val iconIsSpecies: Boolean,
     val keyIsSpecies: Boolean,
+    /** A quest menu sub-quest's place (a text); [key] is its sub-quest id. */
+    val place: Long = 0,
 )
 
-enum class MissionState { ACTIVE, REWARD, DONE }
+/** INACTIVE: a quest menu's quest given but not under way (the game lists it). */
+enum class MissionState { ACTIVE, REWARD, DONE, INACTIVE }
 
 /** A started mission as the save has it now. */
 data class Mission(
@@ -131,7 +152,16 @@ class MissionSave(
     private val caught: ByteArray,
     /** The player's and the rival's names, as the texts' {FD}01 / {FD}06 print them. */
     val names: Map<Int, String> = emptyMap(),
+    /** The quest menu's bits ([MissionTable.questBitsOff], [MissionTable.subBitsOff]). */
+    private val questBits: ByteArray = ByteArray(0),
+    private val subBits: ByteArray = ByteArray(0),
 ) {
+    /** Quest [q]'s state bit [j] (0 unlocked, 1 active, 2 reward, 3 done). */
+    fun questBit(q: Int, j: Int): Boolean = bit(questBits, q * 5 + j)
+
+    /** Sub-quest [id]'s bit: found / done. */
+    fun subDone(id: Int): Boolean = id >= 0 && bit(subBits, id)
+
     fun flag(n: Int): Boolean {
         val i = n - t.flagsFirst
         if (i in 0 until t.flagsCount) return bit(flags, i)
@@ -154,7 +184,7 @@ class MissionSave(
 
     fun sameAs(o: MissionSave) = lowFlags.contentEquals(o.lowFlags) && lowVars.contentEquals(o.lowVars) &&
         flags.contentEquals(o.flags) && vars.contentEquals(o.vars) && stats.contentEquals(o.stats) && caught.contentEquals(o.caught) &&
-        names == o.names
+        names == o.names && questBits.contentEquals(o.questBits) && subBits.contentEquals(o.subBits)
 }
 
 private const val LOW_FLAG_BYTES = 0x120
@@ -162,12 +192,22 @@ private const val LOW_VAR_COUNT = 0x100
 private const val GAME_STAT_COUNT = 64
 private const val CAUGHT_BYTES = 125
 private const val NAME_BYTES = 8
+private const val SUB_BIT_BYTES = 32
 
 fun readMissionSave(c: MemoryReader, cfg: NativeConfig, t: MissionTable): MissionSave? {
     val sb1 = saveBlock1(c, cfg)
     val sb2 = saveBlock2(c, cfg)
     if (sb1 !in 0x02000000L until 0x04000000L || sb2 !in 0x02000000L until 0x04000000L) return null
     val key = if (cfg.encryptionKeyOff < 0) 0L else u32le(c.readCoreMemory(sb2 + cfg.encryptionKeyOff, 4), 0)
+    if (t.layout == LAYOUT_QUEST_MENU) {
+        val none = ByteArray(0)
+        return MissionSave(
+            t, none, none, none, none, none, 0L, none,
+            mapOf(1 to Gen3Text.decode(c.readCoreMemory(sb2, NAME_BYTES))).filterValues { it.isNotBlank() },
+            c.readCoreMemory(sb2 + t.questBitsOff, (t.maxCount * 5 + 7) / 8),
+            c.readCoreMemory(sb2 + t.subBitsOff, SUB_BIT_BYTES),
+        )
+    }
     return MissionSave(
         t,
         c.readCoreMemory(sb1 + t.lowFlagsOff, LOW_FLAG_BYTES),
@@ -197,6 +237,7 @@ object MissionLogs {
     private val roms = LockedMap<Long, Rom>()
     private val lock = SynchronizedObject()
     private var lastSave: MissionSave? = null
+    private var lastTable: MissionTable? = null
     private var lastLog: MissionLog? = null
 
     /** The table's records (record 0 the story), or empty when the ROM doesn't have it there. */
@@ -206,10 +247,11 @@ object MissionLogs {
     fun items(c: MemoryReader, t: MissionTable, index: Int): List<MissionItem> = rom(c, t)?.items?.get(index).orEmpty()
 
     private fun rom(c: MemoryReader, t: MissionTable): Rom? {
-        val head = runCatching { c.readCoreMemory(t.table, t.maxCount * 4) }.getOrNull() ?: return null
+        val quests = t.layout == LAYOUT_QUEST_MENU
+        val head = runCatching { c.readCoreMemory(t.table, t.maxCount * if (quests) QUEST_RECORD else 4) }.getOrNull() ?: return null
         val id = head.contentHashCode().toLong() shl 32 or (t.table and 0xFFFFFFFFL)
         roms[id]?.let { return it }
-        val made = runCatching { readRom(c, t, head) }.getOrNull() ?: return null
+        val made = runCatching { if (quests) readQuestMenu(c, t, head) else readRom(c, t, head) }.getOrNull() ?: return null
         roms[id] = made
         return made
     }
@@ -251,6 +293,33 @@ object MissionLogs {
         return Rom(records, items, stages)
     }
 
+    /** The quest menu's records: name, text, text once done, place, sprite (u16), its kind (u8), sub-quests, their count. */
+    private fun readQuestMenu(c: MemoryReader, t: MissionTable, head: ByteArray): Rom {
+        val records = mutableListOf<MissionRecord>()
+        val items = HashMap<Int, List<MissionItem>>()
+        for (i in 0 until t.maxCount) {
+            val o = i * QUEST_RECORD
+            val name = u32le(head, o)
+            if (!Gfx.inRom(name)) break
+            val subs = u32le(head, o + 20)
+            val subCount = head[o + 24].toInt() and 0xFF
+            records += MissionRecord(
+                index = i, name = name, variable = -1, activeAt = 0, rewardAt = 0, doneAt = 0,
+                person = u16le(head, o + 16), mapsec = 0, kind = MissionRecord.KIND_TEXT, data = u32le(head, o + 4),
+                place = u32le(head, o + 12), doneText = u32le(head, o + 8), subs = subs, subCount = subCount,
+            )
+            if (subCount > 0 && Gfx.inRom(subs)) {
+                val b = c.readCoreMemory(subs, SUB_RECORD * subCount.coerceAtMost(MAX_ITEMS))
+                items[i] = (0 until b.size / SUB_RECORD).map { k ->
+                    val e = k * SUB_RECORD
+                    MissionItem(u32le(b, e + 4), u32le(b, e + 8), u32le(b, e).toInt(), u16le(b, e + 16), 0, false, false,
+                        place = u32le(b, e + 12))
+                }
+            }
+        }
+        return Rom(records, items, emptyMap())
+    }
+
     /**
      * The log [save] makes of [t]: started missions only (the game's own ALL), in the table's order, the story first.
      * [nationalOf] turns a species id into its national dex number (a checklist's Pokémon to catch).
@@ -259,11 +328,30 @@ object MissionLogs {
         val rom = rom(c, t) ?: return null
         if (rom.records.isEmpty()) return null
         synchronized(lock) {
-            val same = lastSave?.sameAs(save) == true
+            val same = lastTable == t && lastSave?.sameAs(save) == true
             if (same) lastLog?.let { return it }
         }
         val missions = mutableListOf<Mission>()
         var story: Mission? = null
+        if (t.layout == LAYOUT_QUEST_MENU) {
+            for (rec in rom.records) {
+                val q = rec.index
+                // The game's ALL: every unlocked quest.
+                if (!save.questBit(q, 0)) continue
+                val state = when {
+                    save.questBit(q, 3) -> MissionState.DONE
+                    save.questBit(q, 2) -> MissionState.REWARD
+                    save.questBit(q, 1) -> MissionState.ACTIVE
+                    else -> MissionState.INACTIVE
+                }
+                val done = rom.items[q].orEmpty().map { save.subDone(it.key) }
+                val text = if (state == MissionState.DONE && Gfx.inRom(rec.doneText)) rec.doneText else rec.data
+                missions += Mission(q, state, 0, text, null, null, done)
+            }
+            val log = MissionLog(null, null, missions, save.names, t)
+            synchronized(lock) { lastSave = save; lastTable = t; lastLog = log }
+            return log
+        }
         for (rec in rom.records) {
             val value = save.variable(rec.variable)
             val state = rec.stateAt(value) ?: continue
@@ -272,7 +360,7 @@ object MissionLogs {
         }
         val line = if (story != null) story(c, t, save) else null
         val log = MissionLog(story, line, missions, save.names, t)
-        synchronized(lock) { lastSave = save; lastLog = log }
+        synchronized(lock) { lastSave = save; lastTable = t; lastLog = log }
         return log
     }
 
@@ -319,4 +407,6 @@ object MissionLogs {
     }
 
     private const val MAX_ITEMS = 64
+    private const val QUEST_RECORD = 28
+    private const val SUB_RECORD = 24
 }

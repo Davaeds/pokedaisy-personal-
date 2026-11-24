@@ -2445,6 +2445,80 @@ val MISSIONS_UNBOUND: MissionTable by lazy {
     )
 }
 
+// ---- gamedata/gen3/records/missions_quest_menu.toml ----
+
+// Pokemon Lazarus (v2.0).gba: 68 quests.
+val MISSIONS_LAZARUS: MissionTable by lazy {
+    MissionTable(
+        table = 0x08CE0B8CL,
+        maxCount = 68,
+        layout = 1,
+        rewardText = 0x08CE0838L,
+        questBitsOff = 0xF31L,
+        subBitsOff = 0xF5EL,
+    )
+}
+
+// Super Mariomon (v1.5.2 Anniversary).gba: 30 quests.
+val MISSIONS_MARIOMON_V1_5_2: MissionTable by lazy {
+    MissionTable(
+        table = 0x08E98A4CL,
+        maxCount = 30,
+        layout = 1,
+        rewardText = 0x08E98545L,
+        questBitsOff = 0xF44L,
+        subBitsOff = 0xF58L,
+    )
+}
+
+// Super Mariomon (v1.5.1 Anniversary).gba: 30 quests.
+val MISSIONS_MARIOMON_V1_5_1: MissionTable by lazy {
+    MissionTable(
+        table = 0x08E985A4L,
+        maxCount = 30,
+        layout = 1,
+        rewardText = 0x08E9809DL,
+        questBitsOff = 0xF44L,
+        subBitsOff = 0xF58L,
+    )
+}
+
+// Super Mariomon (v1.3).gba: 30 quests.
+val MISSIONS_MARIOMON_V1_3: MissionTable by lazy {
+    MissionTable(
+        table = 0x08E74BC8L,
+        maxCount = 30,
+        layout = 1,
+        rewardText = 0x08E745E9L,
+        questBitsOff = 0xF44L,
+        subBitsOff = 0xF58L,
+    )
+}
+
+// Super Mariomon (v1.2.2).gba: 30 quests.
+val MISSIONS_MARIOMON_V1_2_2: MissionTable by lazy {
+    MissionTable(
+        table = 0x08E74BC0L,
+        maxCount = 30,
+        layout = 1,
+        rewardText = 0x08E745E1L,
+        questBitsOff = 0xF44L,
+        subBitsOff = 0xF58L,
+    )
+}
+
+// Super Mariomon (v1.2.1).gba: 30 quests.
+val MISSIONS_MARIOMON_V1_2_1: MissionTable by lazy {
+    MissionTable(
+        table = 0x08E74BE0L,
+        maxCount = 30,
+        layout = 1,
+        rewardText = 0x08E74601L,
+        questBitsOff = 0xF44L,
+        subBitsOff = 0xF58L,
+    )
+}
+
 // ---- gamedata/gen3/records/ported.toml ----
 
 // FLASH (Flash.kt): retail Ruby rev 1 and rev 2 (the same addresses and code), pret's pokeruby built as ruby_rev1 /

@@ -44,8 +44,11 @@ object RomMissionText {
         return "$label $n"
     }
 
-    /** The game's "Return to <place> to receive your reward!". */
-    fun reward(t: MissionTable, place: String): String = text(t.rewardText, mapOf(2 to place))
+    /** The game's "Return to <place> to receive your reward!" (Unbound's place is {FD}02, the quest menu's {FD}03). */
+    fun reward(t: MissionTable, place: String): String = text(t.rewardText, mapOf(2 to place, 3 to place))
+
+    /** Where a mission is: the quest menu's place text, else its map section's name ([placeName] from the UI). */
+    fun place(rec: MissionRecord): String? = if (rec.place != 0L) text(rec.place).ifEmpty { null } else null
 
     /** A checklist item's name: its own, else its Pokémon's. */
     fun itemName(item: MissionItem): String = when {

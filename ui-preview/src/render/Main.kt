@@ -2588,6 +2588,13 @@ fun main(args: Array<String>) {
             onNodeWithText("ALL").performSemanticsAction(SemanticsActions.OnClick)
             waitForIdle()
         },
+        // A quest menu game's INACTIVE quest (Lazarus, Super Mariomon): the grey tag, listed after the active ones.
+        Shot("$g-missions-inactive", bw, bh, bd, companion("MISSIONS", snap = {
+            com.pokedaisy.app.companion.data.InventedMissions.snapshot(snapshot()).let { sv ->
+                sv.copy(missions = sv.missions!!.let { l -> l.copy(missions = l.missions.mapIndexed { i, m ->
+                    if (i == 1) m.copy(state = com.pokedaisy.app.companion.data.MissionState.INACTIVE) else m }) })
+            }
+        })),
         Shot("$g-missions-empty", bw, bh, bd, companion("MISSIONS", snap = {
             com.pokedaisy.app.companion.data.InventedMissions.snapshot(snapshot()).let { it.copy(missions = it.missions!!.copy(missions = emptyList())) }
         })),

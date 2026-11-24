@@ -44,7 +44,7 @@ enum class MissionFilter(val label: String, val short: String) {
 
     fun shows(m: Mission) = when (this) {
         ALL -> true
-        ACTIVE -> m.state == MissionState.ACTIVE
+        ACTIVE -> m.state == MissionState.ACTIVE || m.state == MissionState.INACTIVE
         REWARD -> m.state == MissionState.REWARD
         DONE -> m.state == MissionState.DONE
     }
@@ -73,8 +73,8 @@ fun MissionsScreen(
     var open by rememberSaveable { mutableStateOf(initialOpen) }
     CompanionBackHandler(enabled = open != null) { open = null }
     val missions = log?.missions.orEmpty()
-    val order = missions.filter { it.state == MissionState.REWARD } + missions.filter { it.state == MissionState.ACTIVE } +
-        missions.filter { it.state == MissionState.DONE }
+    val order = listOf(MissionState.REWARD, MissionState.ACTIVE, MissionState.INACTIVE, MissionState.DONE)
+        .flatMap { st -> missions.filter { it.state == st } }
     val shown = order.filter { filter.shows(it) }
     Column(modifier.fillMaxSize()) {
         OptionTitleWindow(
@@ -193,7 +193,8 @@ private fun MissionRow(
             StateTag(mission.state, m)
         }
         if (!opened || rec == null) return@Column
-        placeName(rec.mapsec)?.let { GbaText(it, OptionColors.muted, OptionColors.mutedShadow, small) }
+        val place = RomMissionText.place(rec) ?: placeName(rec.mapsec)
+        place?.let { GbaText(it, OptionColors.muted, OptionColors.mutedShadow, small) }
         Spacer(Modifier.height(u * 2))
         val text = RomMissionText.description(mission, log)
         if (text.isNotEmpty()) GbaText(text, OptionColors.label, OptionColors.labelShadow, small, maxLines = 6)
@@ -202,7 +203,6 @@ private fun MissionRow(
             GbaText(it, OptionColors.value, OptionColors.valueShadow, small)
         }
         if (mission.state == MissionState.REWARD && t != null) {
-            val place = placeName(rec.mapsec)
             if (place != null) {
                 Spacer(Modifier.height(u * 2))
                 GbaText(RomMissionText.reward(t, place), OptionColors.value, OptionColors.valueShadow, small, maxLines = 2)
@@ -248,13 +248,14 @@ private fun placeName(mapsec: Int): String? {
     return name.takeIf { it.isNotBlank() && it != tr("Indoors") && it != tr("Unknown area ({0})", mapsec) }
 }
 
-/** The state as the game's log colours it: ACTIVE blue, REWARD red, DONE green. */
+/** The state as the game's log colours it: ACTIVE blue, REWARD red, DONE green; a quest menu's INACTIVE grey. */
 @Composable
 private fun StateTag(state: MissionState, m: GbaTextMetrics) {
     val (word, color) = when (state) {
         MissionState.ACTIVE -> tr("ACTIVE") to Color(0xFF3868D8)
         MissionState.REWARD -> tr("REWARD") to Color(0xFFD03838)
         MissionState.DONE -> tr("DONE") to Color(0xFF30A048)
+        MissionState.INACTIVE -> tr("INACTIVE") to Color(0xFF7C8494)
     }
     GameTagBox(word, color, m.px, minWidth = 40)
 }

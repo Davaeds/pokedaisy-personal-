@@ -660,6 +660,7 @@ val LEGACY_NATIVE_LAZARUS = LEGACY_NATIVE_EMERALD.copy(
     itemIconStride = 0x50,
     pokedex = POKEDEX_LAZARUS,
     trainerCard = TRAINER_CARD_LAZARUS,
+    missions = MISSIONS_LAZARUS,
 )
 
 val LEGACY_NATIVE_SOULGOLD = LEGACY_NATIVE_EMERALD.copy(
@@ -2104,6 +2105,7 @@ val LEGACY_NATIVE_MARIOMON_V1_5_1 = LEGACY_NATIVE_EMERALD.copy(
     itemIconTable = 0x088C9420L,
     pokedex = POKEDEX_MARIOMON_V1_5_1,
     guideTables = GUIDE_TABLES_MARIOMON_V1_5_1,
+    missions = MISSIONS_MARIOMON_V1_5_1,
 )
 
 // v1.5.2-Anniversary: v1.5.1's RAM; its code and data sit a little later (+0xC4 for the battle
@@ -2121,6 +2123,7 @@ val LEGACY_NATIVE_MARIOMON_V1_5_2 = LEGACY_NATIVE_MARIOMON_V1_5_1.copy(
     itemIconTable = 0x088C98C8L,
     pokedex = POKEDEX_MARIOMON_V1_5_2,
     guideTables = GUIDE_TABLES_MARIOMON_V1_5_2,
+    missions = MISSIONS_MARIOMON_V1_5_2,
 )
 
 // v1.3: the older RAM layout (no Medicine pocket: Emerald's 5 pockets, ITEMS_COUNT 821).
@@ -2158,6 +2161,7 @@ val LEGACY_NATIVE_MARIOMON_V1_3 = LEGACY_NATIVE_MARIOMON_V1_5_1.copy(
     itemIconTable = 0x088A85A0L,
     pokedex = POKEDEX_MARIOMON_V1_3,
     guideTables = GUIDE_TABLES_MARIOMON_V1_3,
+    missions = MISSIONS_MARIOMON_V1_3,
 )
 
 // v1.2.2 and v1.2.1: v1.3's RAM; the battle handlers 0x9C later than v1.3's, the same in both.
@@ -2174,6 +2178,7 @@ val LEGACY_NATIVE_MARIOMON_V1_2_2 = LEGACY_NATIVE_MARIOMON_V1_3.copy(
     itemIconTable = 0x088A8598L,
     pokedex = POKEDEX_MARIOMON_V1_2_2,
     guideTables = GUIDE_TABLES_MARIOMON_V1_2_2,
+    missions = MISSIONS_MARIOMON_V1_2_2,
 )
 
 val LEGACY_NATIVE_MARIOMON_V1_2_1 = LEGACY_NATIVE_MARIOMON_V1_2_2.copy(
@@ -2184,6 +2189,7 @@ val LEGACY_NATIVE_MARIOMON_V1_2_1 = LEGACY_NATIVE_MARIOMON_V1_2_2.copy(
     itemIconTable = 0x088A85B8L,
     pokedex = POKEDEX_MARIOMON_V1_2_1,
     guideTables = GUIDE_TABLES_MARIOMON_V1_2_1,
+    missions = MISSIONS_MARIOMON_V1_2_1,
 )
 
 // Pokémon Oops All Eevees! v1.3.2: CFRU on FireRed rev 0, its icon tables and gItems repointed, FireRed's battle cursors.

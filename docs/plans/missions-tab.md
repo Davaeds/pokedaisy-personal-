@@ -6,6 +6,15 @@ flag / var checks), run on the side by `ThumbEval` and checked against the game'
 only started missions, as the game's own does, so it names nothing ahead and needs no SPOILERS gate; no Paparazzi test
 yet (ui-preview's `*-missions*` shots and the manual's `companion-missions` shot run on an invented log).
 
+Phase 2 (same day): Lazarus v2.0 and Super Mariomon (all five builds) on the expansion's quest menu (`LAYOUT_QUEST_MENU`):
+28-byte records in place (name, text, text once done, place text, sprite, kind, sub-quests of 24 bytes each with a global
+id), five bits a quest in SaveBlock2 (Lazarus +0xF31, Mariomon +0xF44: unlocked, active, reward, done, favourite) and a bit
+per sub-quest (+0xF5E / +0xF58), found by `scripts/gen_quest_menu_missions.py` beside the table's uses in the menu's code
+and checked against the game's own QuestMenu_GetSetQuestState called headless for all 68 Lazarus quests on the user's late
+save. Wishes of Tomorrow and Ceruleum carry the menu's code but nothing calls it; Quetzal and Dreamstone only have
+placeholder quests. Not done: Odyssey (its QUESTS prints one current objective from a script, by story vars), Elite
+Redux, Rogue, Rhythm.
+
 ## Context
 
 Some ROM hacks keep a log of side quests of their own (Unbound's Super Cube "Quest Log": every Mission the player

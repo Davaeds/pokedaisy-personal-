@@ -1,20 +1,20 @@
 ---
 title: Missions
-summary: The MISSIONS tab shows Unbound's own mission log, with the story's next step and every mission you've taken on.
+summary: The MISSIONS tab shows the game's own mission log in Unbound, Lazarus and Super Mariomon, with every mission you've taken on.
 section: companion
 order: 8.7
-keywords: [missions, mission log, quests, quest log, side quests, sidequests, tasks, objectives, to do, story, next step, what next, reward, rewards, checklist, remaining, unbound]
+keywords: [missions, mission log, quests, quest log, quest menu, quest book, side quests, sidequests, tasks, objectives, to do, story, next step, what next, reward, rewards, checklist, remaining, unbound, lazarus, mariomon]
 ---
 
-Some games keep a log of the jobs people ask you to do. In Pokémon Unbound it's the Mission Log, the fifth icon on the START menu. The `MISSIONS` tab shows that log on the companion, so you can see what's open without opening the game's menu.
+Some games keep a log of the jobs people ask you to do. In Pokémon Unbound it's the Mission Log, the fifth icon on the START menu; Lazarus and Super Mariomon have a quest menu of their own. The `MISSIONS` tab shows that log on the companion, so you can see what's open without opening the game's menu.
 
-The tab appears only in a game that has a log of its own: Unbound for now (its English, French, Italian and Spanish versions). It starts under `MORE`; put it on the bar in SETTINGS > `TAB BAR`, or add it to [HOME](companion.md#home)'s shortcuts.
+The tab appears only in a game that has a log of its own: Unbound (its English, French, Italian and Spanish versions), Lazarus and every Super Mariomon version. It starts under `MORE`; put it on the bar in SETTINGS > `TAB BAR`, or add it to [HOME](companion.md#home)'s shortcuts.
 
 ![The MISSIONS tab with a mission open: its text, what's left and its checklist](shots/companion-missions.png "MISSIONS")
 
 ## The story
 
-At the top, under `STORY`, is your main adventure and the line your START menu shows right now: where to go next and what to do there, with the place under it. It changes as you play, just like in the game.
+In Unbound, at the top, under `STORY`, is your main adventure and the line your START menu shows right now: where to go next and what to do there, with the place under it. It changes as you play, just like in the game.
 
 ## Your missions
 
@@ -23,6 +23,7 @@ Under it come the missions you've taken on, each with a tag:
 - `REWARD` (red): the job is done and someone is waiting to thank you. These come first.
 - `ACTIVE` (blue): still to do.
 - `DONE` (green): finished and rewarded.
+- `INACTIVE` (grey, Lazarus and Super Mariomon): given to you but not under way right now.
 
 The title counts how many you've finished. A mission you haven't been given yet isn't listed, as in the game.
 
@@ -32,7 +33,7 @@ Missions with a list of things to find (like hidden objects around the region) s
 
 ## Showing fewer
 
-The button in the title says which missions the list shows. Tap it to pick `SHOW ALL`, `ACTIVE ONLY`, `REWARD WAITING` or `DONE ONLY`.
+The button in the title says which missions the list shows. Tap it to pick `SHOW ALL`, `ACTIVE ONLY` (inactive ones too), `REWARD WAITING` or `DONE ONLY`.
 
 ## Where the words come from
 
