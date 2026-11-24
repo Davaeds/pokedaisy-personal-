@@ -86,12 +86,21 @@ data class PmdState(
     /** The jobs the team has taken (the game's Job List) and those posted on the board, in the game's order. */
     val jobs: List<PmdJob> = emptyList(),
     val board: List<PmdJob> = emptyList(),
+    /** The Explorers games' Outlaw Notice Board; null where the game has none (Red) or it isn't read. */
+    val outlaws: List<PmdJob>? = null,
 ) {
     val inDungeon: Boolean get() = dungeonId >= 0
 }
 
-/** What a job asks: the client's own rescue, a friend's, an escort, an item to find or to deliver, or the game's own. */
-enum class PmdJobKind { RESCUE_CLIENT, RESCUE_TARGET, ESCORT, FIND_ITEM, DELIVER_ITEM, SPECIAL }
+/**
+ * What a job asks: the client's own rescue, a friend's, an escort, an item to find or to deliver; the Explorers games add
+ * exploring with the client, finding someone, an outlaw to arrest or to take an item from, a challenge letter, a treasure
+ * memo. SPECIAL: the game's own.
+ */
+enum class PmdJobKind {
+    RESCUE_CLIENT, RESCUE_TARGET, ESCORT, FIND_ITEM, DELIVER_ITEM, SPECIAL,
+    EXPLORE, SEARCH, OUTLAW, OUTLAW_ITEM, CHALLENGE, TREASURE,
+}
 
 /** What a job pays, as the game's job list words it: money or an item, with or without a surprise on top, or a friend area. */
 enum class PmdReward { MONEY, MONEY_EXTRA, ITEM, ITEM_EXTRA, FRIEND_AREA, OTHER }
@@ -378,6 +387,7 @@ object PmdSky {
         moneyStored = 0x022A4BC4L,
         playSeconds = 0x022AB694L,
         teamName = 0x022AB918L,
+        missionsPtr = 0x020B0A60L + 0x18,   // the missions' block (GetAcceptedMission's literal, then +0x18)
         rosterOff = 0x936C,             // active_team_rosters[TEAM_MAIN][4], struct team_member (104 bytes)
         memberLevel = 0x02,
         dId = 0x748,                    // dungeon_id_8, then the floor at +0x749
@@ -484,6 +494,12 @@ internal data class PmdExplorersLayout(
     val moneyStored: Long,
     val playSeconds: Long,
     val teamName: Long,
+    /**
+     * Where the pointer to the missions' block is; 0 = not read. GenerateDailyMissions fills the Job Bulletin Board at +0
+     * and the Outlaw Notice Board at +0x200 (4 to 8 each, 8 slots), one mission each at +0x300 / +0x320; the Job List
+     * (GetAcceptedMission) is at +0x100.
+     */
+    val missionsPtr: Long = 0,
     val rosterOff: Int,
     val memberLevel: Int,
     val dId: Int,
@@ -521,6 +537,37 @@ private fun skyMoves(b: ByteArray, o: Int): Pair<IntArray, IntArray> {
 
 /** A struct item's id when it exists ({flags, held_by, quantity u16, id u16}). */
 private fun skyItem(b: ByteArray, o: Int): Int = if (b[o].toInt() and 1 != 0) le(b, o + 4, 2).toInt() else 0
+
+/**
+ * Eight of an Explorers game's missions from [at] (pmdsky-debug's struct mission, 0x20 bytes: status +0 - 0 = an empty
+ * slot -, type +1, dungeon / floor +4 / +5, client / target +0xE / +0x10, the item wanted +0x14, reward type +0x16, the
+ * reward's item +0x18). Sky's layout; Time / Darkness keep theirs another way (not read yet).
+ */
+private fun explorersJobs(r: MemoryReader, at: Long): List<PmdJob> {
+    val raw = r.readCoreMemory(at, 8 * 0x20)
+    return (0 until 8).mapNotNull { k ->
+        val o = k * 0x20
+        if (raw[o].toInt() == 0) return@mapNotNull null
+        val kind = when (raw[o + 1].toInt()) {
+            0 -> PmdJobKind.RESCUE_CLIENT; 1 -> PmdJobKind.RESCUE_TARGET; 2 -> PmdJobKind.ESCORT
+            3, 4, 5 -> PmdJobKind.EXPLORE; 6 -> PmdJobKind.FIND_ITEM; 7 -> PmdJobKind.DELIVER_ITEM; 8 -> PmdJobKind.SEARCH
+            9 -> PmdJobKind.OUTLAW_ITEM; 10 -> PmdJobKind.OUTLAW; 11 -> PmdJobKind.CHALLENGE; 12 -> PmdJobKind.TREASURE
+            else -> PmdJobKind.SPECIAL
+        }
+        // Money / item / either + ??; the hidden ones (an exclusive item, hidden money, an egg or a recruit) read "??".
+        val reward = when (raw[o + 0x16].toInt()) {
+            0 -> PmdReward.MONEY; 1 -> PmdReward.MONEY_EXTRA; 2 -> PmdReward.ITEM; 3 -> PmdReward.ITEM_EXTRA
+            else -> PmdReward.OTHER
+        }
+        PmdJob(
+            kind = kind, client = s16(raw, o + 0x0E), target = s16(raw, o + 0x10),
+            dungeonId = raw[o + 4].toInt() and 0xFF, floor = raw[o + 5].toInt() and 0xFF,
+            item = if (kind == PmdJobKind.FIND_ITEM || kind == PmdJobKind.DELIVER_ITEM || kind == PmdJobKind.OUTLAW_ITEM) s16(raw, o + 0x14) else 0,
+            reward = reward,
+            rewardItem = if (reward == PmdReward.ITEM || reward == PmdReward.ITEM_EXTRA) s16(raw, o + 0x18) else 0,
+        )
+    }
+}
 
 fun readPmdSkyTelemetry(r: MemoryReader): Telemetry = readPmdExplorersTelemetry(r, PmdSky.LAYOUT)
 
@@ -629,6 +676,7 @@ internal fun readPmdExplorersTelemetry(r: MemoryReader, l: PmdExplorersLayout): 
     val money = le(r.readCoreMemory(l.money, 4), 0, 4)
     val savings = le(r.readCoreMemory(l.moneyStored, 4), 0, 4)
     val seconds = le(r.readCoreMemory(l.playSeconds, 4), 0, 4)
+    val missions = if (l.missionsPtr != 0L) skyPtr(r, l.missionsPtr) else null
     val pmd = PmdState(
         teamName = pmdText(r.readCoreMemory(l.teamName, 10), 0, 10),
         rankPoints = null,
@@ -641,6 +689,9 @@ internal fun readPmdExplorersTelemetry(r: MemoryReader, l: PmdExplorersLayout): 
         leader = leader,
         team = spots,
         map = map,
+        jobs = missions?.let { explorersJobs(r, it + 0x100) }.orEmpty(),
+        board = missions?.let { explorersJobs(r, it) }.orEmpty(),
+        outlaws = missions?.let { explorersJobs(r, it + 0x200) },
     )
     return Telemetry(
         frameCounter = seconds * 60,

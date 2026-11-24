@@ -1399,6 +1399,13 @@ letters, the board's 8 at +0x50, the taken 8 at +0xF0, each a 0x14-byte WonderMa
 keeps it ("Money + ??"). Two lines a job, no face (Red has faces for 73 species). Mystery Dungeon's bar keeps TEAM /
 DUNGEON / JOBS / ITEMS; STATES and ACHIEVEMENTS wait under MORE unless picked in TAB BAR (`PMD_UNDER_MORE`).
 The save's board is the game's own (`PmdRedTest.pelippersBoardAndTheJobList`); no taken job has been read yet (same struct).
+Explorers of Sky has JOBS too: its missions' block (`*(0x020B0A60 + 0x18)`, GetAcceptedMission's literal) holds the Job
+Bulletin Board at +0, the Job List at +0x100 and the Outlaw Notice Board at +0x200 (8 slots each; GenerateDailyMissions
+fills 4 to 8 a board, and one mission each at +0x300 / +0x320, not shown), each pmdsky-debug's 0x20-byte struct mission
+(`explorersJobs`; `PmdState.outlaws`, its own section). Only empty slots have been seen on a real save (the headless saves
+stop before the boards fill); one mission written by hand pins the decoding (`PmdSkyTest.aMissionInPmdskyDebugsLayout`).
+Time / Darkness have the same block (Time `*0x020A7BCC`, Darkness `*0x020A7B0C`, Europe `*0x020A92C0` / `*0x020A9200`) but
+their code reads the mission's fields elsewhere (u16s at +0x0C): no JOBS there until a filled board shows the layout.
 
 **Item descriptions** (all four games; `PmdArt.itemDescription`, through `itemDescription`): the games' prose, so read from the
 player's cart when it starts and cached as `rom-art/pmd/<red|sky|td>/items.txt` (`id<TAB>text`), never bundled. Red: its system

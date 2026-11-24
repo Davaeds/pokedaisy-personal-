@@ -342,8 +342,8 @@ fun CompanionScreen(
             if (game.isPcGame) return@filter id in PC_GAME_TABS || id == "MAP" && com.pokedaisy.app.companion.data.PcTownMap.model != null ||
                 id == "GUIDE" && guide != null
             // Mystery Dungeon: its own TEAM / DUNGEON over the toolbox, no main-series tabs.
-            // (JOBS: Red's so far - the Explorers games' job lists aren't read yet.)
-            if (game.isPmd) return@filter id in PMD_TABS && (id != "JOBS" || game == GameKind.PMD_RED)
+            // (JOBS: Red's and Sky's so far - Time / Darkness keep their missions in a layout not read yet.)
+            if (game.isPmd) return@filter id in PMD_TABS && (id != "JOBS" || game == GameKind.PMD_RED || game == GameKind.PMD_SKY)
             if (id == "DUNGEON" || id == "JOBS") return@filter false
             when (id) {
                 "DEX" -> dex != null || id in cachedTabs

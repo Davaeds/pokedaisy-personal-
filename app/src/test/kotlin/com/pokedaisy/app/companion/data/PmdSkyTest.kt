@@ -35,6 +35,40 @@ class PmdSkyTest {
         assertTrue(t.items.isEmpty())
     }
 
+    @Test fun jobsAreEmptyThisEarly() {
+        val pmd = readPmdSkyTelemetry(FixtureMemoryReader.load("pmd_sky")).pmd!!
+        // The mission block is there (Chapter 2's start), every slot still empty; Sky has an outlaw board, so not null.
+        assertEquals(emptyList<PmdJob>(), pmd.jobs)
+        assertEquals(emptyList<PmdJob>(), pmd.board)
+        assertEquals(emptyList<PmdJob>(), pmd.outlaws)
+    }
+
+    @Test fun aMissionInPmdskyDebugsLayout() {
+        // One job-board mission written by hand where the game keeps them (the board's first slot, the block's start) (no save has one yet): pmdsky-debug's struct
+        // mission - status 1, type 6 (find an item), Beach Cave (1) B3F, client 438, item wanted 70, reward item + ?? (3), 71.
+        val ram = ByteArray(0x400000)
+        fun put(a: Long, v: Long, n: Int) { for (i in 0 until n) ram[(a - 0x02000000L).toInt() + i] = (v shr (8 * i)).toByte() }
+        val block = 0x02300000L
+        put(0x020B0A60L + 0x18, block, 4)
+        val m = block
+        put(m, 1, 1); put(m + 1, 6, 1); put(m + 4, 1, 1); put(m + 5, 3, 1)
+        put(m + 0x0E, 438, 2); put(m + 0x10, 438, 2); put(m + 0x14, 70, 2); put(m + 0x16, 3, 1); put(m + 0x18, 71, 2)
+        val pmd = readPmdSkyTelemetry(object : MemoryReader {
+            override fun readCoreMemory(addr: Long, size: Int): ByteArray {
+                val o = (addr - 0x02000000L).toInt()
+                return if (o < 0 || o + size > ram.size) ByteArray(size) else ram.copyOfRange(o, o + size)
+            }
+        }).pmd!!
+        assertEquals(1, pmd.board.size)
+        val job = pmd.board[0]
+        assertEquals(PmdJobKind.FIND_ITEM, job.kind)
+        assertEquals("Shinx", speciesName(job.client))
+        assertEquals(1 to 3, job.dungeonId to job.floor)
+        assertEquals(70, job.item)
+        assertEquals(PmdReward.ITEM_EXTRA, job.reward)
+        assertEquals(71, job.rewardItem)
+    }
+
     @Test fun dungeonFloorExplorersAndStairs() {
         val t = readPmdSkyTelemetry(FixtureMemoryReader.load("pmd_sky_dungeon"))
         val pmd = t.pmd!!

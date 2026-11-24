@@ -481,6 +481,12 @@ fun PmdJobsScreen(snapshot: SnapshotView, modifier: Modifier = Modifier) {
             Spacer(Modifier.height(8.dp))
             PmdJobsTitle(tr("BULLETIN BOARD"), tr("Nothing posted").takeIf { pmd.board.isEmpty() }, small)
             pmd.board.forEach { PmdJobRow(it, m, small) }
+            // The Explorers games' second board (Red has none).
+            pmd.outlaws?.let { outlaws ->
+                Spacer(Modifier.height(8.dp))
+                PmdJobsTitle(tr("OUTLAW BOARD"), tr("Nothing posted").takeIf { outlaws.isEmpty() }, small)
+                outlaws.forEach { PmdJobRow(it, m, small) }
+            }
         }
     }
 }
@@ -524,6 +530,12 @@ private fun pmdJobAsks(job: PmdJob): String = when (job.kind) {
     PmdJobKind.FIND_ITEM -> tr("Find {0}", itemName(job.item))
     PmdJobKind.DELIVER_ITEM -> tr("Deliver {0}", itemName(job.item))
     PmdJobKind.SPECIAL -> tr("Special job")
+    PmdJobKind.EXPLORE -> tr("Explore with {0}", speciesName(job.client))
+    PmdJobKind.SEARCH -> tr("Find {0}", speciesName(job.target))
+    PmdJobKind.OUTLAW -> tr("Arrest {0}", speciesName(job.target))
+    PmdJobKind.OUTLAW_ITEM -> tr("Get {0} back", itemName(job.item))
+    PmdJobKind.CHALLENGE -> tr("Challenge letter")
+    PmdJobKind.TREASURE -> tr("Treasure memo")
 }
 
 /** The reward as the game's list says it: Money, Money + ??, the item, the item + ??, a friend area. */
