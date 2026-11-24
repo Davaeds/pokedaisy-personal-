@@ -106,6 +106,10 @@ def generate(src):
     for m in re.finditer(r'\[(DUNGEON_\w+)\]\s*=\s*\{\s*_\("((?:[^"\\]|\\.)*)"\)', table):
         dungeons[dungeon_ids[m.group(1)]] = m.group(2)
     assert dungeons.get(0) == 'Tiny Woods', dungeons.get(0)
+    # Dungeons whose stairs go up (floors read 1F, 2F, ... in the game; the rest B1F, B2F): gDungeons' stairDirectionUp.
+    goes_up = sorted(dungeon_ids[d['name']] for d in json.loads(read(os.path.join(src, 'data/dungeon/dungeon_data.json')))
+                     if d.get('stairDirectionUp'))
+    assert dungeon_ids['DUNGEON_MT_STEEL'] in goes_up and 0 not in goes_up, goes_up
 
     assert len(monsters) == 424 and monsters[66]['dexInternal'][0] == 66, 'monster_data.json is not the one this expects'
     species, types, dex = {}, {}, {}
@@ -157,7 +161,8 @@ def generate(src):
     lines += [f'    {k} to {kt_string(v)},' for k, v in item_rows.items()]
     lines += [')', '', 'val dungeonNamesPmdRed: Map<Int, String> = mapOf(']
     lines += [f'    {k} to {kt_string(v)},' for k, v in sorted(dungeons.items())]
-    lines += [')', '']
+    lines += [')', '', '/** Dungeons going up: their floors read 1F, 2F, ... (gDungeons\' stairDirectionUp). */',
+              'val dungeonGoesUpPmdRed: Set<Int> = setOf(' + ', '.join(map(str, goes_up)) + ')', '']
     return '\n'.join(lines)
 
 
@@ -287,7 +292,44 @@ def explorers_tables(rom, sky):
     items = {k: v for k, v in items.items() if v}
     dungeons = {i: sky_name(strs[dungeons_at + i]) for i in range(SKY_DUNGEON_COUNT)}
     dungeons = {k: v for k, v in dungeons.items() if v}
-    return {'species': species, 'types': types, 'dex': dex, 'moves': moves, 'items': items, 'dungeons': dungeons}
+    return {'species': species, 'types': types, 'dex': dex, 'moves': moves, 'items': items, 'dungeons': dungeons,
+            'up': dungeons_going_up(rom, sky)}
+
+
+# Sky's DUNGEON_RESTRICTIONS (pmdsky-debug, arm9.yml, US): 12 bytes a dungeon, bit 0 of its flags = the dungeon goes up.
+SKY_RESTRICTIONS, SKY_RESTRICTIONS_LEN = 0x020A0C64, 0xC00
+
+
+def dungeons_going_up(rom, sky):
+    """The dungeons whose floors read 1F, 2F, ...: Sky's restrictions table through its arm9 (stored uncompressed), Time /
+    Darkness' own table found by its shape - 18-byte rows, the first byte the up flag, a u16 turn limit at +14 - matching
+    Sky's flags for every dungeon they share (checked when this was written)."""
+    if sky:
+        arm9_rom, arm9_ram = struct.unpack_from('<I', rom, 0x20)[0], struct.unpack_from('<I', rom, 0x28)[0]
+        at = arm9_rom + SKY_RESTRICTIONS - arm9_ram
+        rows = [rom[at + 12 * i:at + 12 * i + 12] for i in range(SKY_RESTRICTIONS_LEN // 12)]
+        assert all(r[8:10] != b'\0\0' for r in rows[:100]), 'not the restrictions table'
+        return [i for i, r in enumerate(rows) if r[0] & 1]
+    def row(x):
+        r = rom[x:x + 18]
+        return len(r) == 18 and r[0] in (0, 1) and r[1] in (0, 1) and r[7] == 0 and r[16] == r[17] == 0 and (r[14] or r[15])
+    best = (0, 0)
+    x = 0
+    pat = b'\xe8\x03\x00\x00'                  # 1000 turns, the usual limit: a row's +14
+    while True:
+        x = rom.find(pat, x + 1)
+        if x < 0:
+            break
+        start = x - 14
+        if not row(start) or row(start - 18):
+            continue
+        n = 0
+        while row(start + 18 * n):
+            n += 1
+        best = max(best, (n, start))
+    n, start = best
+    assert n == 100, f'Time / Darkness restrictions table: {n} rows'
+    return [i for i in range(n) if rom[start + 18 * i] & 1]
 
 
 def explorers_files(t, prefix, game):
@@ -308,7 +350,9 @@ def explorers_files(t, prefix, game):
         'Moves': table(f'moveData{prefix}', 'MoveInfo', [f'    {k} to MoveInfo({kt_string(n)}, {t}, {p}),' for k, (n, t, p, _) in moves.items()]) +
             table(f'movePp{prefix}', 'Int', [f'    {k} to {pp},' for k, (_, _, _, pp) in moves.items()]),
         'Items': table(f'itemNames{prefix}', 'String', [f'    {k} to {kt_string(v)},' for k, v in items.items()]) +
-            table(f'dungeonNames{prefix}', 'String', [f'    {k} to {kt_string(v)},' for k, v in dungeons.items()]),
+            table(f'dungeonNames{prefix}', 'String', [f'    {k} to {kt_string(v)},' for k, v in dungeons.items()]) +
+            ['/** Dungeons going up: their floors read 1F, 2F, ... (the cart\'s dungeon restrictions table). */',
+             f'val dungeonGoesUp{prefix}: Set<Int> = setOf(' + ', '.join(map(str, t['up'])) + ')', ''],
     }
     if 'dungeons_europe' in t:
         files['Items'] += ['/** The European carts\' own dungeon names, where they differ (over [dungeonNames' + prefix + ']). */'] + \

@@ -1392,6 +1392,12 @@ the marker `files/features/mysterydungeon`; off = NOT SUPPORTED, as before): the
   by reading it from RAM: the tiles (`tiles[32][56]` at +0x3A18, walkable directions at a tile's +0xA, bit = direction with
   south 0, east 2, north 4, west 6), a path to the stairs, one tile per ~22 frames of a held direction.
 
+**Floor names** (`pmdFloorName`, DUNGEON's banner and JOBS): B2F going down, 2F where a dungeon's stairs go up, as the
+games write them. The up dungeons are generated with each game's tables (`dungeonGoesUp*`): Red from pmd-red's
+`data/dungeon/dungeon_data.json` (`stairDirectionUp`), Sky from its DUNGEON_RESTRICTIONS table in the cart (pmdsky-debug's
+US address, 12 bytes a dungeon, flags bit 0), Time / Darkness from their own table, found by its shape (18-byte rows, the up
+flag the first byte, 100 dungeons, all four carts the same): it matches Sky's flags for every dungeon they share.
+
 **JOBS** (Red so far; `PmdJobsScreen`, the tab is Red's alone until the Explorers games' job lists are read): the Job List
 (taken, up to 8) and Pelipper's board, from pret/pmd-red's mail block (`gUnknown_203B490`, `PmdRed.MAIL_PTR`: 4 mailbox
 letters, the board's 8 at +0x50, the taken 8 at +0xF0, each a 0x14-byte WonderMail) into `PmdState.jobs` / `board`

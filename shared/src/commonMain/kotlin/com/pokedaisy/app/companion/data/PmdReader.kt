@@ -361,11 +361,21 @@ fun pmdMovePp(move: Int): Int = when {
     else -> movePpPmdRed
 }[move] ?: 0
 
-/** Where the team is, as the game's floor banner says it ("Tiny Woods B2F"); null in town. */
+/** Where the team is, as the game's floor banner says it ("Tiny Woods B2F", "Mt. Steel 3F"); null in town. */
 fun pmdPlaceName(s: PmdState): String? {
     if (!s.inDungeon) return null
-    val name = pmdDungeonNames[s.dungeonId] ?: return null
-    return "$name B${s.floor}F"
+    return pmdFloorName(s.dungeonId, s.floor)
+}
+
+/** A dungeon and floor as the game writes them: B2F going down, 2F where the dungeon's stairs go up; null for an unknown dungeon. */
+fun pmdFloorName(dungeonId: Int, floor: Int): String? {
+    val name = pmdDungeonNames[dungeonId] ?: return null
+    val up = when {
+        activeGame == GameKind.PMD_SKY -> dungeonGoesUpPmdSky
+        activeGame.isPmdTd -> dungeonGoesUpPmdTd
+        else -> dungeonGoesUpPmdRed
+    }
+    return if (dungeonId in up) "$name ${floor}F" else "$name B${floor}F"
 }
 
 // ---- Explorers of Sky / Time / Darkness (DS) ----

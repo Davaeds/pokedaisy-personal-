@@ -1126,6 +1126,9 @@ val dungeonNamesPmdTd: Map<Int, String> = mapOf(
     179 to "Quicksand Desert",
 )
 
+/** Dungeons going up: their floors read 1F, 2F, ... (the cart's dungeon restrictions table). */
+val dungeonGoesUpPmdTd: Set<Int> = setOf(4, 5, 7, 10, 12, 13, 14, 15, 16, 17, 18, 20, 28, 32, 33, 34, 38, 39, 40, 41, 42, 43, 44, 45, 46, 62, 72, 75, 76, 77, 78, 79, 80, 83, 84, 85, 86, 89, 90, 92, 95, 96)
+
 /** The European carts' own dungeon names, where they differ (over [dungeonNamesPmdTd]). */
 val dungeonNamesPmdTdEurope: Map<Int, String> = mapOf(
     26 to "Shining Lake",

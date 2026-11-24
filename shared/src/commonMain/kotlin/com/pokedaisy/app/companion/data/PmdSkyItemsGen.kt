@@ -1501,3 +1501,6 @@ val dungeonNamesPmdSky: Map<Int, String> = mapOf(
     178 to "Hot Spring",
     179 to "Rescue",
 )
+
+/** Dungeons going up: their floors read 1F, 2F, ... (the cart's dungeon restrictions table). */
+val dungeonGoesUpPmdSky: Set<Int> = setOf(4, 5, 7, 10, 12, 13, 14, 15, 16, 17, 18, 20, 28, 32, 33, 34, 38, 39, 40, 41, 42, 43, 44, 45, 46, 62, 72, 75, 76, 77, 78, 79, 80, 83, 84, 85, 86, 89, 90, 92, 95, 96, 104, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 128, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 165, 166, 168)

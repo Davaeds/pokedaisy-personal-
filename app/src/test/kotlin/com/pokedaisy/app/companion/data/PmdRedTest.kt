@@ -34,6 +34,12 @@ class PmdRedTest {
         assertEquals(8, (t.frameCounter / 3600).toInt())
     }
 
+    @Test fun floorsReadAsTheGameWritesThem() {
+        // Tiny Woods goes down, Mt. Steel up (gDungeons' stairDirectionUp).
+        assertEquals("Tiny Woods B2F", pmdFloorName(0, 2))
+        assertEquals("Mt. Steel 3F", pmdFloorName(2, 3))
+    }
+
     @Test fun pelippersBoardAndTheJobList() {
         val pmd = readPmdRedTelemetry(FixtureMemoryReader.load("pmd_red")).pmd!!
         // Nothing taken yet; five jobs on the board, the game's own (the save's next day).

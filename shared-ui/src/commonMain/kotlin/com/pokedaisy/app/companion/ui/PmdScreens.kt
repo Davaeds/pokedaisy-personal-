@@ -42,7 +42,7 @@ import com.pokedaisy.app.companion.data.PmdJob
 import com.pokedaisy.app.companion.data.PmdJobKind
 import com.pokedaisy.app.companion.data.PmdReward
 import com.pokedaisy.app.companion.data.itemName
-import com.pokedaisy.app.companion.data.pmdDungeonNames
+import com.pokedaisy.app.companion.data.pmdFloorName
 import com.pokedaisy.app.companion.data.speciesName
 import com.pokedaisy.app.companion.data.PmdRed
 import com.pokedaisy.app.companion.data.PmdState
@@ -513,7 +513,7 @@ private fun PmdJobRow(job: PmdJob, m: GbaTextMetrics, small: GbaTextMetrics) {
         }
         Row(Modifier.fillMaxWidth()) {
             PmdText(speciesName(job.client), small, PmdColors.NAME, Modifier.weight(1f))
-            PmdText("${pmdDungeonNames[job.dungeonId] ?: "?"} B${job.floor}F", small)
+            PmdText(pmdFloorName(job.dungeonId, job.floor) ?: "?", small)
         }
         Row(Modifier.fillMaxWidth()) {
             PmdText(pmdJobAsks(job), small, PmdColors.MOVE, Modifier.weight(1f))

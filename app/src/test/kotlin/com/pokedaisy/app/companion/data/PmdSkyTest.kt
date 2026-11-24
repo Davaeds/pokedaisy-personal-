@@ -35,6 +35,13 @@ class PmdSkyTest {
         assertTrue(t.items.isEmpty())
     }
 
+    @Test fun floorsReadAsTheGameWritesThem() {
+        // Beach Cave goes down, Mt. Bristle up (the cart's restrictions table, bit 0); Time / Darkness agree.
+        assertEquals("Beach Cave B2F", pmdFloorName(1, 2))
+        assertEquals("Mt. Bristle 4F", pmdFloorName(4, 4))
+        assertEquals(dungeonGoesUpPmdSky.filter { it < 100 }.toSet(), dungeonGoesUpPmdTd)
+    }
+
     @Test fun jobsAreEmptyThisEarly() {
         val pmd = readPmdSkyTelemetry(FixtureMemoryReader.load("pmd_sky")).pmd!!
         // The mission block is there (Chapter 2's start), every slot still empty; Sky has an outlaw board, so not null.

@@ -2454,3 +2454,6 @@ val dungeonNamesPmdRed: Map<Int, String> = mapOf(
     96 to "Rescue Team 2",
     97 to "Rescue Team Maze",
 )
+
+/** Dungeons going up: their floors read 1F, 2F, ... (gDungeons' stairDirectionUp). */
+val dungeonGoesUpPmdRed: Set<Int> = setOf(2, 3, 5, 6, 7, 9, 10, 11, 12, 13, 14, 17, 18, 22, 29, 31, 33, 34, 35, 37, 53, 58, 60, 62)
