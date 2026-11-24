@@ -1827,6 +1827,11 @@ fun main(args: Array<String>) {
         val n = if (path.endsWith(".nds", ignoreCase = true)) com.pokedaisy.app.companion.data.PmdArt.extractSkyTo(File(path).toOkioPath(), dir).size
             else com.pokedaisy.app.companion.data.PmdArt.extractTo(File(path).readBytes(), dir).size
         if (n > 0) println("pmd art: $n portraits from ${File(path).name}")
+        // ...and its item descriptions (the cart's own words, cached beside them).
+        val pmdGame = System.getProperty("game").orEmpty()
+        if (pmdGame.startsWith("PMD_")) com.pokedaisy.app.companion.data.PmdArt.loadItemText(
+            dir, File(path).toOkioPath(), redRom = if (pmdGame == "PMD_RED") File(path).readBytes() else null,
+        )
     }
     // A FireRed-engine hack's own region map (Unbound, Odyssey, ...) from -Prom.
     System.getProperty("rom").orEmpty().takeIf { it.isNotBlank() }?.let { path ->

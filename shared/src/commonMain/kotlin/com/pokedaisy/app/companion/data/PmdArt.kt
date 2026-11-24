@@ -45,6 +45,7 @@ object PmdArt {
                 val wrote = extractSkyTo(rom, RomArt.dir(filesDir))
                 if (wrote.isNotEmpty()) RomArt.announce()
             }.onFailure { Logs.w("PmdArt: Sky's portraits failed", it) }
+            runCatching { loadItemText(RomArt.dir(filesDir), rom) }.onFailure { Logs.w("PmdArt: item text failed", it) }
         }
     }
 
@@ -85,9 +86,137 @@ object PmdArt {
     fun prefetch(filesDir: Path, rom: Path) {
         background("pokedaisy-pmd-art") {
             runCatching {
-                val wrote = extractTo(readRomFile(rom), RomArt.dir(filesDir))
+                val bytes = readRomFile(rom)
+                val wrote = extractTo(bytes, RomArt.dir(filesDir))
                 if (wrote.isNotEmpty()) RomArt.announce()
+                loadItemText(RomArt.dir(filesDir), rom, redRom = bytes)
             }.onFailure { Logs.w("PmdArt: failed", it) }
+        }
+    }
+
+    // ---- Item descriptions ----
+
+    /** The running cart's item descriptions (its own words, cached by [loadItemText]), and which cart's they are. */
+    @kotlin.concurrent.Volatile
+    private var itemText: Pair<String, Map<Int, String>>? = null
+
+    /** [item]'s description in the running game, one line ("" until its cart has been read, or for an item without one). */
+    fun itemDescription(item: Int): String {
+        val (dir, text) = itemText ?: return ""
+        val running = when (activeGame) {
+            GameKind.PMD_RED -> "pmd/red"
+            GameKind.PMD_SKY -> "pmd/sky"
+            GameKind.PMD_TIME, GameKind.PMD_DARKNESS -> "pmd/td"
+            else -> return ""
+        }
+        return if (dir == running) text[item].orEmpty() else ""
+    }
+
+    /**
+     * Reads [rom]'s item descriptions into memory: from `<dir>/items.txt` (one `id<TAB>text` a line), else from the cart -
+     * Red's `itempara` file ([redItemText]), an Explorers cart's MESSAGE/text_e.str ([explorersItemText]) - written there
+     * first. The games' prose, so never bundled: like the portraits, rebuilt from the player's own cart.
+     */
+    fun loadItemText(dir: Path, rom: Path, redRom: ByteArray? = null) {
+        val base = if (redRom != null) "pmd/red" else withRomFile(rom) { f -> explorersDir(ascii(f.readFully(0, 0x200), 0x0C, 4)) } ?: return
+        val cache = dir / "$base/items.txt"
+        val text = if (cache.isFile) {
+            cache.readText().lineSequence().mapNotNull { line ->
+                val tab = line.indexOf('\t')
+                if (tab <= 0) null else line.substring(0, tab).toIntOrNull()?.let { it to line.substring(tab + 1) }
+            }.toMap()
+        } else {
+            val read = if (redRom != null) redItemText(redRom) else withRomFile(rom) { f ->
+                NdsArt.file(f, f.readFully(0, 0x200), "MESSAGE/text_e.str")?.let { explorersItemText(it) }.orEmpty()
+            }
+            if (read.isNotEmpty()) cache.writeTextAtomically(read.entries.joinToString("\n") { "${it.key}\t${it.value}" })
+            read
+        }
+        if (text.isNotEmpty()) itemText = base to text
+    }
+
+    /**
+     * Red Rescue Team's descriptions: its system archive's `itempara` (pret/pmd-red's gItemParametersData: 0x20-byte
+     * ItemDataEntry, the description's pointer at +0x10), in the game's codes: `#n` a line break, `#cX` / `#CX` a colour,
+     * `#r` / `#R` back to white, `~XX` a character by its code.
+     */
+    fun redItemText(rom: ByteArray): Map<Int, String> {
+        val file = archiveFile(rom, "itempara") ?: return emptyMap()
+        if (ascii(rom, file, 4) != "SIRO") return emptyMap()
+        val table = (u32(rom, file + 4) - ROM).toInt()
+        val out = LinkedHashMap<Int, String>()
+        // As many as Red has items (pmd-red's NUMBER_OF_ITEM_IDS: what itemNamesPmdRed holds).
+        for (id in 0..itemNamesPmdRed.keys.max()) {
+            val e = table + 0x20 * id
+            if (u32(rom, e) - ROM !in 0 until rom.size) break
+            val at = u32(rom, e + 0x10) - ROM
+            if (at !in 0 until rom.size) continue
+            val raw = StringBuilder()
+            var i = at.toInt()
+            while (i < rom.size && rom[i].toInt() != 0 && raw.length < 600) raw.append((rom[i++].toInt() and 0xFF).toChar())
+            val text = raw.toString()
+                .replace(Regex("#[cC]."), "").replace(Regex("#[rR]"), "").replace("#n", " ")
+                .replace(Regex("~([0-9a-fA-F]{2})")) { cp1252(it.groupValues[1].toInt(16)).toString() }
+            out[id] = tidy(text)
+        }
+        return out
+    }
+
+    /**
+     * An Explorers cart's descriptions (Sky, Time, Darkness: MESSAGE/text_e.str, a u32 offset per string): the long ones,
+     * one per item in item order, start at the "No information available." after the item names ("Stick" - 1, as many as
+     * there are up to the moves' "Iron Tail"). Its tags go: `[CS:X]..[CR]` colours, `[M:..]` icons, `[LS:n]word[LE]` a glossary
+     * link (the word kept), `[K]` a wait.
+     */
+    fun explorersItemText(str: ByteArray): Map<Int, String> {
+        val n = (u32(str, 0) / 4).toInt()
+        if (n <= 0 || n > 100_000) return emptyMap()
+        fun at(i: Int): String {
+            val start = u32(str, 4 * i).toInt()
+            val sb = StringBuilder()
+            var k = start
+            while (k in str.indices && str[k].toInt() != 0) sb.append((str[k++].toInt() and 0xFF).toChar())
+            return sb.toString()
+        }
+        val strings = (0 until n).map { at(it) }
+        val names = strings.indexOf("Stick") - 1
+        val count = strings.indexOf("Iron Tail") - 1 - names
+        if (names < 0 || count <= 0) return emptyMap()
+        val start = (names + count until n).firstOrNull { untag(strings[it]) == "No information available." } ?: return emptyMap()
+        if (start + count > n) return emptyMap()
+        return (0 until count).associateWith { tidy(untag(strings[start + it])) }.filterValues { it.isNotEmpty() }
+    }
+
+    private fun untag(s: String) = s.replace(Regex("\\[[^\\]]*\\]"), "")
+        .replace(Regex("~([0-9a-fA-F]{2})")) { cp1252(it.groupValues[1].toInt(16)).toString() }
+
+    /** One line: the game's breaks become spaces. */
+    private fun tidy(s: String) = s.replace('\n', ' ').replace(Regex(" {2,}"), " ").trim()
+
+    /** A `~XX` character: ASCII, the curly quotes as straight ones, the rest Latin-1. */
+    private fun cp1252(c: Int): Char = when (c) {
+        0x91, 0x92 -> '\''
+        0x93, 0x94 -> '"'
+        else -> c.toChar()
+    }
+
+    /** A file of [rom]'s `pksdir0` archives by name: its offset in [rom]. */
+    private fun archiveFile(rom: ByteArray, name: String): Int? {
+        val magic = byteArrayOf(0x70, 0x6B, 0x73, 0x64, 0x69, 0x72, 0x30, 0)
+        var i = 0
+        while (true) {
+            i = indexOf(rom, magic, i)
+            if (i < 0) return null
+            val count = u32(rom, i + 8)
+            val entries = u32(rom, i + 12) - ROM
+            if (count in 1..4999 && entries in 0..(rom.size - count * 8L)) {
+                for (k in 0 until count.toInt()) {
+                    if (cString(rom, u32(rom, entries.toInt() + 8 * k) - ROM) != name) continue
+                    val data = u32(rom, entries.toInt() + 8 * k + 4) - ROM
+                    if (data in 0 until rom.size) return data.toInt()
+                }
+            }
+            i += magic.size
         }
     }
 

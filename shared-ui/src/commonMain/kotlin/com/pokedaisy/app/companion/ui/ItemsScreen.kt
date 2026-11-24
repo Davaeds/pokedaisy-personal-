@@ -1576,7 +1576,8 @@ private fun FolderTab(
                     var y = 0f
                     layers.forEachIndexed { i, (color, width) ->
                         val x = if (i == 0) borderEnd else size.width
-                        drawRect(color, Offset(x, y), Size(cornerEnd - x, width))
+                        // A frame wider than the corner (Mystery Dungeon Red's: 6) leaves nothing to run on.
+                        if (cornerEnd > x) drawRect(color, Offset(x, y), Size(cornerEnd - x, width))
                         y += width
                     }
                     val leftover = radius - y

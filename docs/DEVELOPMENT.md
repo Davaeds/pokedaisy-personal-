@@ -1392,6 +1392,13 @@ the marker `files/features/mysterydungeon`; off = NOT SUPPORTED, as before): the
   by reading it from RAM: the tiles (`tiles[32][56]` at +0x3A18, walkable directions at a tile's +0xA, bit = direction with
   south 0, east 2, north 4, west 6), a path to the stairs, one tile per ~22 frames of a held direction.
 
+**Item descriptions** (all four games; `PmdArt.itemDescription`, through `itemDescription`): the games' prose, so read from the
+player's cart when it starts and cached as `rom-art/pmd/<red|sky|td>/items.txt` (`id<TAB>text`), never bundled. Red: its system
+archive's `itempara` (gItemParametersData, a 0x20-byte entry each, the description's pointer at +0x10; `#n` breaks, `#cX` / `#r`
+colours, `~XX` characters). Sky / Time / Darkness: MESSAGE/text_e.str's long descriptions, one per item in item order from the
+"No information available." after the item names (Time / Darkness: names + 3529, Sky: + 3931; the next block holds the
+one-line ones), their `[CS:X]..[CR]`, `[M:..]`, `[LS:n]..[LE]` tags stripped. `PmdItemTextTest` reads the carts.
+
 ### Explorers of Sky (DS, US `C2SE`)
 
 Behind the same flag (`PmdRed.enabled`), detected in `Poller.detectDs` by code and revision 0 (`GameKind.PMD_SKY`, `isPmd`), read
