@@ -60,3 +60,9 @@ menu (COLOSSEUM MODE, DS BATTLE MODE, OPTIONS), four save files, the name on a p
 its letters), YES, a long welcome (a Rental Pass is picked there), and the hub's menu, whose clipboard is SAVE > SAVE
 GAME. A save made that way (name PAW, play time 0:04) is in `~/Downloads/Game ROMs & Emulation/wii/saves/RPBE01/`; on
 a clean NAND it shows under CONTINUE > File 1.
+
+## Battle fixtures
+
+`cut_fixture.py DUMP_DIR OUT_DIR` cuts a battle fixture out of a `dump` folder: only the regions the battle reads
+follow (`regions.txt`, `<address>.bin`, ~48 KB, no game code), so a fixture can be committed where a whole dump (88 MB)
+can't. `read_battle.py FOLDER` prints the battle from either (docs/plans/battle-revolution.md has the map).

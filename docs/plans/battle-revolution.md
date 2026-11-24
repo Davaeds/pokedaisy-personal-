@@ -74,11 +74,43 @@ which loads on a clean NAND. Findings:
   ring at 0x80520420 (stride 0x60) shows the buttons the game read.
 - Dolphin's own PBR fix (`RPBE01.ini`: two words patched at 0x80244A94, a bug of the game's) comes with Sys.
 
+## Milestone 2: battle memory (2026-11-25)
+
+PBR runs Diamond / Pearl's battle engine: the disc carries DP's battle script archives (`arcDat/*_seq_rev.narc`)
+and the structures are pokeplatinum's, big-endian. Everything hangs off one static word (main.dol's `.bss` is
+0x8044AA80-0x8062B2B0, so static addresses hold across boots); checked in two battles, the second from a fresh boot
+with another team. `native-capture/wii_dump/read_battle.py` is the reference reader; fixtures `pbr_battle`,
+`pbr_battle_asleep`, `pbr_battle_switch` (cut by `cut_fixture.py`: 48 KB each, no game code).
+
+| Where | What |
+| --- | --- |
+| `0x80628890` | `BattleSystem*`, 0 outside a battle |
+| system +0x30 | `BattleContext*` |
+| context +0x0000 | u8 selection state: 1 the action menu, 3 the move menu, 0x0D the turn playing |
+| context +0x219C | u8 party slot of each battler [4] (Platinum's `selectedPartySlot`) |
+| context +0x2D40 | `BattleMon[4]`, 0xC0 each, Platinum's layout: species, 5 stats, moves, IVs, 8 stat stages (6 = none), weight, types, ability, PP, level, name, HP s32 / max u32 (+0x4C / +0x50), personality +0x68, status +0x6C, held item +0x78 |
+| system +0x68 | `Party*[4]`, one per side: s32 capacity, s32 count, six 0xA4 records (live: HP and PP follow the battle) |
+| party record | Gen 4's Pokemon, big-endian, the four blocks in their shuffled order (by personality) but not encrypted; level +0x8C, HP / max +0x8E / +0x90 |
+| `0x80626E9B` | u8 the focused button + 1: FIGHT 1, POKEMON 2, GIVE IN 3; a move 1-4; party slots by id, the back button 0x1E |
+| `0x80626EAC` | u8 the last menu opened: 0 action, 5 moves, 0x1E party (stays through the turn) |
+
+Also found: a pre-battle copy of the picked teams at `0x8044DF8C` (18 pointers to 0xDC records; not updated in
+battle), a per-battler display table in the battle heap (moves, PP, HP: 0x30 apart), the Wii Remote status ring at
+`0x80520420`.
+
+Steering: writing the focus byte (or the other copies of the cursor) changes neither the highlight nor what A picks,
+so the companion's picks walk the D-pad in a closed loop on the focus byte (the GBA hacks' blind-walk fallback, made
+exact by the read). The D-pad works in pointer mode too. Checked: from the action menu A (FIGHT, focus 1),
+RIGHT (focus 2), A used RHYHORN's Horn Attack (PP 25 -> 24) and the next turn's menu came back.
+
+Not yet: doubles (sides 2 / 3, battlers 2 / 3, the target screen), the party screen's slot ids past the first, a
+"waiting for the player" flag that also covers the party screen, BattleMon past +0x7C (move effects, volatile status).
+
 ## Milestones
 
 1. Spike (Mac, headless): Dolphin builds inside our tree; `wii_dump` boots the disc to the title; a new game saved. Done.
-2. Mapping: battle state (both sides' battlers, HP, moves, PP, the foe's six), the menu and its cursors, from the
-   PAL decomp's symbols ported to USA and dump diffs; fixtures `pbr_battle*` like every `*_battle`.
+2. Mapping: battle state (both sides' battlers, HP, moves, PP, the foe's six), the menu and its cursors, from
+   dump diffs (the PAL decomp names only the engine and the SDK); fixtures `pbr_battle*`. Done for singles.
 3. In the app behind the flag: the `wii/` module for arm64, play, saves + backups, states, FF, both screen layouts,
    the input map. On the Thor (an RP6 check for heat).
 4. Companion: BATTLE, then the buttons, then PARTY.
