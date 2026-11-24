@@ -6007,6 +6007,9 @@ val NATIVE_UNBOUND_WITH_DEX = NATIVE_UNBOUND.copy(
     // headless, a party Pokémon sent into boxes 1, 20, 23 and 25 and read back). gPokemonStoragePtr is FireRed rev 0's.
     pokemonStoragePtr = 0x03005010L,
     pcStorage = UNBOUND_PC_STORAGE,
+    // MISSIONS: the Mission Log (gamedata/gen3/records/missions.toml, scripts/gen_unbound_missions.py; the French / Italian /
+    // Spanish builds keep it at English's addresses, their words in place). Checked headless against the game's own log.
+    missions = MISSIONS_UNBOUND,
 )
 
 // Pokémon Unbound v2.1.1.1 FR - a French fan translation of the same release (32 MB, sha1

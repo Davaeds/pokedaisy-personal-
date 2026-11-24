@@ -761,6 +761,7 @@ const struct pd_tr_entry pd_tr_table[805] = {
     { "WINDOW", { "WINDOW", "FENÊTRE", "FENSTER", "FINESTRA", "VENTANA", "JANELA", "JANELA" } },
     { "WITH %s · %s", { "WITH %s · %s", "AVEC %s · %s", "MIT %s · %s", "CON %s · %s", "CON %s · %s", "COM %s · %s", "COM %s · %s" } },
     { "WITHDRAW", { "WITHDRAW", "RETIRER", "MITNEHMEN", "PRENDI", "SACAR", "RETIRAR", "RETIRAR" } },
+    { "Waiting for the game...", { "Waiting for the game...", "En attente du jeu...", "Warte auf das Spiel...", "In attesa del gioco...", "Esperando al juego...", "Esperando o jogo...", "À espera do jogo..." } },
     { "Waiting for your turn...", { "Waiting for your turn...", "En attente de votre tour...", "Warten auf deinen Zug...", "In attesa del tuo turno...", "Esperando tu turno...", "Esperando sua vez...", "À espera da tua vez..." } },
     { "Where the dev tools reach this 3DS.", { "Where the dev tools reach this 3DS.", "Où les outils de dev joignent cette 3DS.", "Wo die Entwicklerwerkzeuge diesen 3DS erreichen.", "Dove gli strumenti di sviluppo trovano questo 3DS.", "Dónde llegan a esta 3DS las herramientas de desarrollo.", "Onde as ferramentas de dev acham este 3DS.", "Onde as ferramentas de dev encontram esta 3DS." } },
     { "With you from the start", { "With you from the start", "Avec vous depuis le début", "Von Anfang an dabei", "Con te dall'inizio", "Contigo desde el principio", "Com você desde o início", "Contigo desde o início" } },

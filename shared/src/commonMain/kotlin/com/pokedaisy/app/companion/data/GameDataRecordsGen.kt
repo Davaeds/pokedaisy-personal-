@@ -2420,6 +2420,31 @@ val FLIGHT_LEAFGREEN_REV1: FlightFns by lazy {
     )
 }
 
+// ---- gamedata/gen3/records/missions.toml ----
+
+val MISSIONS_UNBOUND: MissionTable by lazy {
+    MissionTable(
+        table = 0x09FB41B4L,
+        maxCount = 84,
+        flagsAddr = 0x0203B174L,
+        flagsFirst = 0x900,
+        flagsCount = 0x1000,
+        varsAddr = 0x0203B374L,
+        varsFirst = 0x5000,
+        varsCount = 0x200,
+        lowFlagsOff = 0xEE0L,
+        lowVarsOff = 0x1000L,
+        gameStatsOff = 0x1200L,
+        caughtOff = 0x38DL,
+        rivalNameOff = 0x3A4CL,
+        remainingText = 0x09F560BEL,
+        rewardText = 0x09F560DAL,
+        storyFn = 0x09EBF831L,
+        varGet = 0x0806E569L,
+        flagGet = 0x0806E6D1L,
+    )
+}
+
 // ---- gamedata/gen3/records/ported.toml ----
 
 // FLASH (Flash.kt): retail Ruby rev 1 and rev 2 (the same addresses and code), pret's pokeruby built as ruby_rev1 /

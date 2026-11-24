@@ -244,6 +244,8 @@ data class SnapshotView(
     val mapNum: Int = 0,
     /** Event flags / vars and the ROM tables behind HERE / NEXT BOSS; null = not for this game. */
     val progress: SaveProgress? = null,
+    /** The game's own mission log (the MISSIONS tab); null = the game has none (or it isn't read yet). */
+    val missions: MissionLog? = null,
     /** A Repel's steps left where the reader has them itself (a DS game, [Telemetry.repelSteps]); null = see [progress]. */
     val repelSteps: Int? = null,
     /** [Telemetry.regionMapTile]: the player's region-map tile where the reader has it (a DS game's Town Map block). */
@@ -615,6 +617,7 @@ fun buildSnapshotView(t: Telemetry): SnapshotView {
         mapGroup = t.mapGroup,
         mapNum = t.mapNum,
         progress = t.progress,
+        missions = t.missions,
         repelSteps = t.repelSteps,
         regionMapTile = t.regionMapTile,
         townsVisited = t.townsVisited,

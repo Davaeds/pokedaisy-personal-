@@ -135,7 +135,7 @@ val LEGACY_NATIVE_UNBOUND_WITH_DEX = LEGACY_NATIVE_UNBOUND.copy(
     // CFRU repointed gItems (FireRed 1.0's literal pools load it from here).
     itemDescs = vanillaItems(0x08876200L),
     pokedex = POKEDEX_UNBOUND, guideTables = GUIDE_TABLES_UNBOUND, trainerCard = TRAINER_CARD_UNBOUND,
-    pokemonStoragePtr = 0x03005010L, pcStorage = UNBOUND_PC_STORAGE,
+    pokemonStoragePtr = 0x03005010L, pcStorage = UNBOUND_PC_STORAGE, missions = MISSIONS_UNBOUND,
 )
 
 // Pokémon Unbound v2.1.1.1 FR - a French fan translation of the same release (32 MB, sha1

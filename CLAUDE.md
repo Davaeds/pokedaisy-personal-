@@ -554,6 +554,14 @@ glyph is taller than a line). Names follow the game's own casing: `speciesName`/
 — don't `.uppercase()` names in the UI. The per-game look reads the `activeGame` global,
 which Compose can't observe, so `CompanionScreen` is keyed on `SnapshotView.game`.
 
+**MISSIONS tab** (2026-11-25, `docs/plans/missions-tab.md`; NEW tag `MISSIONS_TAB`, under MORE): a game's own mission log, Unbound's
+Mission Log for now (EN / FR / IT / ES, one address set). `NativeConfig.missions` = a `MissionTable` record (`gamedata/gen3/records/missions.toml`,
+written by `scripts/gen_unbound_missions.py` from the ROM: addresses only) -> `MissionLogs.read` (`Missions.kt`) on each sample: 16-byte records
+(name, var, active / reward / done thresholds, person, mapsec, kind 0-5), CFRU's expanded flags 0x900+ / vars 0x5000+ at fixed EWRAM, the start
+menu's story line by running the game's own GetStory in `ThumbEval` (a small Thumb-1 interpreter over ROM + RAM, writes to an overlay, VarGet /
+FlagGet answered from the save; `MissionsTest` checks it against the game's call for 91 chapters, the fixture's `story_calls.txt`). Words only
+from the ROM (`RomMissionText`, `{FD}02` per kind, the rival's name as the game prints it); previews and the manual's shot run on an invented
+log (`ui-preview/src/render/MissionsPreview.kt`). Only started missions show, as in the game. Another game: a `MissionTable` layout of its own.
 **HOME tab** (2026-11-24, 1.7.0, `docs/plans/companion-home.md`; NEW tag `HOME_TAB`): the first tab for everyone, a house icon chip
 counted in the bar's five (`Prefs.companionTabs` puts it first on an older pick once, the last tab going under MORE; hideable in TAB BAR);
 the companion opens on the bar's first tab (`initialTab` ""). A status bar along its top (`GameStatusBar`: the game, money, the clock, the battery; left out while STATUS BAR is on COMPANION), cards (`HomeCard`: PARTY, MAP, TRAINER) and six shortcuts (tab ids)

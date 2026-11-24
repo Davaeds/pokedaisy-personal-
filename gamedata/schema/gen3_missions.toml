@@ -1,0 +1,88 @@
+# MissionTable's fields (Missions.kt), checked against it by scripts/gen_gamedata.py.
+# type: long | int | bool | char | string | item_descs | int_range | long_list | int_list | int_set |
+# long_set | int_map | ref (a Kotlin val's name);
+# record names the schema of a value a config may spell out as a sub-table.
+
+version = 1
+kotlin_class = 'MissionTable'
+kotlin_file = 'Missions.kt'
+
+# Pointers to the 16-byte mission records; a non-pointer ends it. Record 0 is the story.
+[field.table]
+kotlin = 'Long'
+type = 'long'
+
+[field.maxCount]
+kotlin = 'Int'
+type = 'int'
+
+# CFRU's expanded flags (flagsFirst ...) and vars (varsFirst ...): fixed EWRAM, not in the save blocks.
+[field.flagsAddr]
+kotlin = 'Long'
+type = 'long'
+
+[field.flagsFirst]
+kotlin = 'Int'
+type = 'int'
+
+[field.flagsCount]
+kotlin = 'Int'
+type = 'int'
+
+[field.varsAddr]
+kotlin = 'Long'
+type = 'long'
+
+[field.varsFirst]
+kotlin = 'Int'
+type = 'int'
+
+[field.varsCount]
+kotlin = 'Int'
+type = 'int'
+
+# SaveBlock1's flags / vars below those (FireRed's places) and game stats (u32 XOR the encryption key).
+[field.lowFlagsOff]
+kotlin = 'Long'
+type = 'long'
+
+[field.lowVarsOff]
+kotlin = 'Long'
+type = 'long'
+
+[field.gameStatsOff]
+kotlin = 'Long'
+type = 'long'
+
+# SaveBlock1's owned flags by national dex number (CFRU_DEX_FLAGS): a checklist item that's a Pokémon to catch.
+[field.caughtOff]
+kotlin = 'Long'
+type = 'long'
+
+# SaveBlock1.rivalName: what the game's texts print for {FD}06 (SaveBlock2's start is the player's, {FD}01).
+[field.rivalNameOff]
+kotlin = 'Long'
+type = 'long'
+
+# The game's own "\nRemaining: " and "Return to {FD}02 to receive your reward!".
+[field.remainingText]
+kotlin = 'Long'
+type = 'long'
+
+[field.rewardText]
+kotlin = 'Long'
+type = 'long'
+
+# The start menu's story line: GetStory(u8 *mapsec, u16 *person, const u8 **text), run by [ThumbEval] with VarGet /
+# FlagGet answered from the save.
+[field.storyFn]
+kotlin = 'Long'
+type = 'long'
+
+[field.varGet]
+kotlin = 'Long'
+type = 'long'
+
+[field.flagGet]
+kotlin = 'Long'
+type = 'long'

@@ -126,6 +126,8 @@ data class Telemetry(
     val pokedex: PokedexState? = null,
     /** Event flags / vars, for games with [NativeConfig.guideTables]. */
     val progress: SaveProgress? = null,
+    /** The game's own mission log, for games with [NativeConfig.missions] (the MISSIONS tab). */
+    val missions: MissionLog? = null,
     val guideTables: GuideTables? = null,
     /** A trainer battle's whole opposing party ([NativeConfig.enemyParty]). */
     val enemyParty: List<Mon> = emptyList(),

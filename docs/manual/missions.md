@@ -1,0 +1,39 @@
+---
+title: Missions
+summary: The MISSIONS tab shows Unbound's own mission log, with the story's next step and every mission you've taken on.
+section: companion
+order: 8.7
+keywords: [missions, mission log, quests, quest log, side quests, sidequests, tasks, objectives, to do, story, next step, what next, reward, rewards, checklist, remaining, unbound]
+---
+
+Some games keep a log of the jobs people ask you to do. In Pokémon Unbound it's the Mission Log, the fifth icon on the START menu. The `MISSIONS` tab shows that log on the companion, so you can see what's open without opening the game's menu.
+
+The tab appears only in a game that has a log of its own: Unbound for now (its English, French, Italian and Spanish versions). It starts under `MORE`; put it on the bar in SETTINGS > `TAB BAR`, or add it to [HOME](companion.md#home)'s shortcuts.
+
+![The MISSIONS tab with a mission open: its text, what's left and its checklist](shots/companion-missions.png "MISSIONS")
+
+## The story
+
+At the top, under `STORY`, is your main adventure and the line your START menu shows right now: where to go next and what to do there, with the place under it. It changes as you play, just like in the game.
+
+## Your missions
+
+Under it come the missions you've taken on, each with a tag:
+
+- `REWARD` (red): the job is done and someone is waiting to thank you. These come first.
+- `ACTIVE` (blue): still to do.
+- `DONE` (green): finished and rewarded.
+
+The title counts how many you've finished. A mission you haven't been given yet isn't listed, as in the game.
+
+Tap a mission to open it. You see where it is, what it asks of you right now (some missions change their text as you make progress) and, for a reward, where to go to collect it. Missions that count something show how many are left: steps to walk, coins to win, things to find. Tap it again, or press BACK, to close it.
+
+Missions with a list of things to find (like hidden objects around the region) show the whole list. What you've found is named, with a note about it; the rest read `??????` until you find them, so nothing is given away.
+
+## Showing fewer
+
+The button in the title says which missions the list shows. Tap it to pick `SHOW ALL`, `ACTIVE ONLY`, `REWARD WAITING` or `DONE ONLY`.
+
+## Where the words come from
+
+The missions' names and texts are your game's own, read from your ROM while you play, in the game's language. Nothing about them is stored by the app, and the tab only reads your game: it never changes your save.

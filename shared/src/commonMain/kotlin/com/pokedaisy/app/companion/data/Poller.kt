@@ -22,6 +22,7 @@ class TelemetrySampler {
     init {
         resetNativeBagCache()
         RomItemText.use(null)
+        RomMissionText.clear()
     }
 
     private var kind: GameKind? = null
@@ -366,6 +367,7 @@ class TelemetrySampler {
                 (nativeCfg?.language ?: gen1Cfg?.language ?: NdsArt.names?.takeIf { kind?.isDsGame == true }?.language
                     ?: dsLanguage)?.let { com.pokedaisy.app.companion.i18n.L10n.applyGameLanguage(it) }
                 RomItemText.use(itemTable(reader))
+                RomMissionText.clear()
                 romHeaderCode = runCatching { EmulatorCore.current.romCode() }.getOrNull().orEmpty()
             }
             activeGame = kind ?: GameKind.FIRERED

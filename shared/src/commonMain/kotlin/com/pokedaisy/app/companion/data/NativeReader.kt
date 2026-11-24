@@ -205,6 +205,8 @@ data class NativeConfig(
     val pcStorage: PcStorageLayout = VANILLA_PC_STORAGE,
     /** gMonIconTable points at Monomyth's packed icon blobs ([MonomythIcons]), not raw tiles. */
     val monIconPacked: Boolean = false,
+    /** A mission log of the game's own (the MISSIONS tab, [MissionLogs]): Unbound's Mission Log; null = no tab. */
+    val missions: MissionTable? = null,
 ) {
     /** [partyMonLayout] with [shinyBelow] as its shiny check, where the layout has none of its own. */
     val monLayout: PartyMonLayout
@@ -546,6 +548,14 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
 
     val pokedex = cfg.pokedex?.let { runCatching { readPokedexState(client, cfg, it) }.getOrNull() }
     val progress = cfg.guideTables?.let { runCatching { readSaveProgress(client, cfg, it) }.getOrNull() }
+    // MISSIONS: the game's own mission log (Unbound's), its words left in the ROM.
+    val missions = cfg.missions?.takeIf { MissionLogs.enabled }?.let { t ->
+        runCatching {
+            readMissionSave(client, cfg, t)?.let { save ->
+                MissionLogs.read(client, t, save) { sp -> cfg.pokedex?.let { PokedexSource.nationalOf(it, sp) } ?: sp }
+            }
+        }.getOrNull()
+    }
     // A save that plays randomized wild Pokémon (Wishes of Tomorrow's randomizer): the GUIDE swaps them the same way.
     GuideRandomizer.update(cfg.guideTables, progress)
     // gEnemyParty: a trainer's whole party (the FOE TEAM strip), or the wild
@@ -634,6 +644,7 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
         battleInputState = battleInput?.second ?: BATTLE_INPUT_NONE,
         pokedex = pokedex,
         progress = progress,
+        missions = missions,
         guideTables = cfg.guideTables,
         enemyParty = enemyParty,
         battleFoes = battleFoes,
