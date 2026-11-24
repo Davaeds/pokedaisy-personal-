@@ -259,3 +259,69 @@ test('sprite sheets: sent once for checking, read only by an account that has ac
   await assertFails(setDoc(doc(db, `users/${ME}/gameArt/${G}`), { ...art, cols: 16 }));
   await assertFails(setDoc(doc(db, `users/${ME}/gameArt/${G}`), { ...art, url: 'https://example.com' }));
 });
+
+// ---- settings from the cloud, friends, what a friend sees, trades ----
+
+const BOB = 'bobby';
+const BOB_DID = 'devicebob001';
+async function seedBob({ friends = true, active = true } = {}) {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, `cloudMembers/${BOB}`), { active, on: active, revoked: [], limits: LIMITS, usedBytes: 0, gameCount: 0 });
+    await setDoc(doc(db, `users/${BOB}/devices/${BOB_DID}`), { name: 'Phone', model: 'x', revoked: false, lastSeen: long });
+    await setDoc(doc(db, `users/${ME}/shared/${G}`), { title: 'Game', platform: 'gba', family: 'E', summary: { trainer: 'ALICE' }, party: [], versionId: 'v0000001', updatedAt: long });
+    if (friends) {
+      await setDoc(doc(db, `users/${ME}/friends/${BOB}`), { name: 'Bob', since: long });
+      await setDoc(doc(db, `users/${BOB}/friends/${ME}`), { name: 'Alice', since: long });
+    }
+    await setDoc(doc(db, 'cloudTrades/t1'), { from: ME, to: BOB, state: 'offered' });
+    await setDoc(doc(db, 'cloudTrades/t2'), { from: 'carol', to: 'dave', state: 'offered' });
+  });
+}
+const bob = () => env.authenticatedContext(BOB, { did: BOB_DID });
+
+test('settings: one document, this device\'s, its size capped', async () => {
+  const db = me().firestore();
+  const fields = (text) => ({ text, deviceId: DID, deviceName: 'Thor', appVersion: '1.7.0', updatedAt: serverTimestamp() });
+  await assertSucceeds(setDoc(doc(db, `users/${ME}/settings/current`), fields('{"format":"pokedaisy-settings"}')));
+  await assertSucceeds(getDoc(doc(db, `users/${ME}/settings/current`)));
+  await assertFails(setDoc(doc(db, `users/${ME}/settings/other`), fields('{}')));
+  await assertFails(setDoc(doc(db, `users/${ME}/settings/current`), fields('x'.repeat(900001))));
+  await assertFails(setDoc(doc(db, `users/${ME}/settings/current`), { ...fields('{}'), deviceId: 'someoneelse' }));
+  await assertFails(getDoc(doc(env.authenticatedContext('mallory', { did: DID }).firestore(), `users/${ME}/settings/current`)));
+});
+
+test('friends: written by the functions alone; a friend reads what was shared, nobody else does', async () => {
+  await seedBob();
+  await assertSucceeds(getDoc(doc(me().firestore(), `users/${ME}/friends/${BOB}`)));
+  await assertFails(setDoc(doc(me().firestore(), `users/${ME}/friends/mallory`), { name: 'x', since: serverTimestamp() }));
+  await assertFails(getDoc(doc(bob().firestore(), `users/${ME}/friends/${BOB}`)));
+  await assertSucceeds(getDoc(doc(bob().firestore(), `users/${ME}/shared/${G}`)));
+  await assertFails(setDoc(doc(bob().firestore(), `users/${ME}/shared/${G}`), { title: 'x' }));
+  await assertFails(getDoc(doc(bob().firestore(), `users/${ME}/games/${G}`)), 'a friend sees what was shared, not the saves');
+  await assertFails(getDoc(doc(env.authenticatedContext(BOB).firestore(), `users/${ME}/shared/${G}`)), 'a device sign-in only');
+  for (const p of [`cloudFriendProfiles/${ME}`, 'friendCodes/ABCDE12345', 'cloudReports/r1']) await assertFails(getDoc(doc(me().firestore(), p)));
+});
+
+test('a friend no more (or one taken off the list) reads nothing', async () => {
+  await seedBob({ friends: false });
+  await assertFails(getDoc(doc(bob().firestore(), `users/${ME}/shared/${G}`)));
+  await seedBob({ active: false });
+  await assertFails(getDoc(doc(bob().firestore(), `users/${ME}/shared/${G}`)));
+});
+
+test('sharing a game: its owner writes what friends see, within its shape', async () => {
+  const db = me().firestore();
+  const share = { title: 'Game', platform: 'gba', family: 'E', summary: { trainer: 'ALICE', badges: 3 }, party: [{ species: 1 }], versionId: 'v0000001', updatedAt: serverTimestamp() };
+  await assertSucceeds(setDoc(doc(db, `users/${ME}/shared/${G}`), share));
+  await assertFails(setDoc(doc(db, `users/${ME}/shared/${G}`), { ...share, party: Array(7).fill({}) }));
+  await assertFails(setDoc(doc(db, `users/${ME}/shared/${G}`), { ...share, email: 'x' }));
+});
+
+test('trades: the two friends read theirs, never anyone else\'s, and no client writes one', async () => {
+  await seedBob();
+  await assertSucceeds(getDoc(doc(me().firestore(), 'cloudTrades/t1')));
+  await assertSucceeds(getDoc(doc(bob().firestore(), 'cloudTrades/t1')));
+  await assertFails(getDoc(doc(me().firestore(), 'cloudTrades/t2')));
+  await assertFails(updateDoc(doc(bob().firestore(), 'cloudTrades/t1'), { state: 'accepted' }));
+});

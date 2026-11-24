@@ -63,8 +63,9 @@ service cloud.firestore {
     // ---------------------------------------------------------------------------------------------------------
     // CLOUD SYNC (app/src/main/kotlin/com/pokedaisy/app/cloud/, the website's /cloud/ pages): invite only.
     // The app is public and its Web API key ships in every APK, so these rules are the gate, not the app:
-    // - cloudAccess/{email}, cloudMembers/{uid}, cloudConfig/global, audit/{id} and linkRequests/{id} are the
-    //   functions' alone (the catch-all below denies them to every client);
+    // - cloudAccess/{email}, cloudMembers/{uid}, cloudConfig/global, audit/{id}, linkRequests/{id},
+    //   cloudFriendProfiles/{uid}, friendCodes/{code} and cloudReports/{id} are the functions' alone (the catch-all
+    //   below denies them to every client);
     // - every data request needs a token minted by our functions for this uid (claim `did`: the device), that
     //   device not revoked, the uid on the invite list and the kill switch on (cloudOk);
     // - a game's head only ever moves rev -> rev + 1 from the rev it replaces, so a device that was offline (or a
@@ -219,6 +220,39 @@ service cloud.firestore {
         }
       }
 
+      // SETTINGS FROM THE CLOUD: one device's settings file (the app's SettingsBackup text), taken by another on purpose.
+      match /settings/{name} {
+        allow read, delete: if cloudOk(uid);
+        allow create, update: if cloudOk(uid) && name == 'current'
+          && request.resource.data.keys().hasOnly(['text', 'deviceId', 'deviceName', 'appVersion', 'updatedAt'])
+          && shortText(request.resource.data.text, 900000)
+          && request.resource.data.deviceId == request.auth.token.did
+          && shortText(request.resource.data.deviceName, 40)
+          && shortText(request.resource.data.appVersion, 20)
+          && nowIn(request.resource.data, 'updatedAt');
+      }
+
+      // FRIENDS: written on both sides by functions/cloud.js (addFriend / removeFriend) alone.
+      match /friends/{fuid} {
+        allow read: if cloudOk(uid);
+      }
+
+      // What the account shows its friends of one game, chosen by it game by game (the /cloud/ page writes it from the
+      // save it reads). Friends read it; nobody else does.
+      match /shared/{g} {
+        allow read: if cloudOk(uid) || (cloudOk(request.auth.uid) && exists(cloudDoc(/users/$(uid)/friends/$(request.auth.uid))));
+        allow delete: if cloudOk(uid);
+        allow create, update: if cloudOk(uid) && g.matches('^[0-9a-f]{40}$')
+          && request.resource.data.keys().hasOnly(['title', 'platform', 'family', 'summary', 'party', 'versionId', 'updatedAt'])
+          && shortText(request.resource.data.title, 80)
+          && request.resource.data.platform in ['gb', 'gbc', 'gba', 'nds']
+          && (!('family' in request.resource.data) || request.resource.data.family in ['RS', 'E', 'FRLG'])
+          && validSummary(request.resource.data.summary)
+          && request.resource.data.party is list && request.resource.data.party.size() <= 6
+          && request.resource.data.versionId is string && request.resource.data.versionId.matches('^[A-Za-z0-9_-]{8,40}$')
+          && nowIn(request.resource.data, 'updatedAt');
+      }
+
       // "This game is open on <device>": a doc of its own, so heartbeats never touch the head.
       match /leases/{g} {
         allow read, delete: if cloudOk(uid);
@@ -230,6 +264,11 @@ service cloud.firestore {
           && (resource == null || resource.data.deviceId != request.auth.token.did
             || request.time > resource.data.heartbeat + duration.value(20, 's'));
       }
+    }
+
+    // Trades between friends (functions/cloud.js' tradeOffer / tradeStep write them): the two friends read them.
+    match /cloudTrades/{id} {
+      allow read: if cloudOk(request.auth.uid) && request.auth.uid in [resource.data.from, resource.data.to];
     }
 
     match /{document=**} {

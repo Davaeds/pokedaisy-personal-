@@ -1424,9 +1424,12 @@ fun activity(expandIntro: Boolean = false, start: Boolean = false, battleStyleIn
 
 // ---- CLOUD SYNC: an in-memory cloud (FakeCloud), never the network ---------------------------------------------------
 
-internal fun cloudSettings(signedIn: Boolean, firstSyncDone: Boolean = true): SettingsActivity {
+/** CLOUD SYNC over a fake cloud; [settingsFrom]: another device sent its settings there (USE CLOUD SETTINGS). */
+internal fun cloudSettings(signedIn: Boolean, firstSyncDone: Boolean = true, settingsFrom: String? = null): SettingsActivity {
     val ctx = android.content.Context()
-    if (signedIn) com.pokedaisy.app.cloud.Cloud.usePreview(ctx, com.pokedaisy.app.cloud.FakeCloud.preview().device("AYN Thor", "thor"), firstSyncDone)
+    val cloud = com.pokedaisy.app.cloud.FakeCloud.preview()
+    settingsFrom?.let { cloud.device(it).putSettings("{\"format\":\"pokedaisy-settings\"}", "1.7.0") }
+    if (signedIn) com.pokedaisy.app.cloud.Cloud.usePreview(ctx, cloud.device("AYN Thor", "thor"), firstSyncDone)
     else com.pokedaisy.app.cloud.Cloud.usePreviewSignedOut(ctx)
     return SettingsActivity()
 }
@@ -4087,6 +4090,16 @@ fun main(args: Array<String>) {
             // DEVICES is the group's title and its row: the row is the second.
             onAllNodesWithText(com.pokedaisy.app.companion.i18n.tr("DEVICES"))[1].performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
             com.pokedaisy.app.cloud.Cloud.settle(); waitForIdle(); com.pokedaisy.app.cloud.Cloud.settle(); waitForIdle()
+        },
+        Shot("settings-cloud-settings", tw, th, td, activity { cloudSettings(signedIn = true) }) {
+            openCloud()
+            onNodeWithText(com.pokedaisy.app.companion.i18n.tr("USE CLOUD SETTINGS")).performScrollTo()
+            com.pokedaisy.app.cloud.Cloud.settle(); waitForIdle()
+        },
+        Shot("settings-cloud-settings-use", tw, th, td, activity { cloudSettings(signedIn = true, settingsFrom = "Retroid Pocket 6") }) {
+            openCloud()
+            onNodeWithText(com.pokedaisy.app.companion.i18n.tr("USE CLOUD SETTINGS")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            com.pokedaisy.app.cloud.Cloud.settle(); waitForIdle()
         },
         Shot("cloud-conflict", tw, th, td, { { cloudConflictShot() } }),
         Shot("cloud-conflict-phone", 1080, 2400, 2.625f, { { cloudConflictShot() } }),

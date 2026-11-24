@@ -68,8 +68,10 @@ class SaveFacts(
                 Gen3SaveFormat.FIRERED_LEAFGREEN -> 0x820
                 Gen3SaveFormat.EMERALD -> 0x867
                 Gen3SaveFormat.RUBY_SAPPHIRE -> 0x807
+                // The hacks' own layouts (Legacy, Recharged...): their badge flags aren't mapped here.
+                else -> null
             }
-            val badges = if (!retail) null else (0 until 8).count { i ->
+            val badges = if (!retail || badgeFlag == null) null else (0 until 8).count { i ->
                 val f = badgeFlag + i
                 val at = s.format.flagsOff + f / 8
                 at < s.saveBlock1.size && (u8(s.saveBlock1, at) shr (f % 8)) and 1 == 1

@@ -26,6 +26,7 @@ import com.pokedaisy.app.cloud.CloudException
 import com.pokedaisy.app.cloud.CloudHead
 import com.pokedaisy.app.cloud.CloudKeys
 import com.pokedaisy.app.cloud.CloudLimits
+import com.pokedaisy.app.cloud.CloudSettings
 import com.pokedaisy.app.cloud.CloudVersion
 import com.pokedaisy.app.cloud.DeviceInfo
 import com.pokedaisy.app.cloud.GoogleSignIn
@@ -86,6 +87,9 @@ internal class CloudSettingsPages(
     private var waiting by mutableStateOf<DeviceInfo?>(null)
     private var deleteWord by mutableStateOf("")
     private var renameTo by mutableStateOf("")
+    /** The settings a device sent to the cloud (USE CLOUD SETTINGS), once asked for. */
+    private var cloudSettings by mutableStateOf<CloudSettings?>(null)
+    private var settingsLoaded by mutableStateOf(false)
 
     private sealed class Picker {
         object Keep : Picker()
@@ -98,6 +102,8 @@ internal class CloudSettingsPages(
         class RemoveDevice(val d: CloudDevice) : Confirm()
         object SignOut : Confirm()
         object Delete : Confirm()
+        object SendSettings : Confirm()
+        class UseSettings(val s: CloudSettings) : Confirm()
     }
 
     /** CLOUD SAVE from a game's library menu: its history, once its cloud save is found (else CLOUD SAVES). */
@@ -340,6 +346,7 @@ internal class CloudSettingsPages(
         LaunchedEffect(Unit) {
             Cloud.query({ it.api.keepVersions() }) { n, _ -> if (n != null) keep = n }
             loadAccount()
+            loadSettings()
         }
         OptionListWindow(m, Modifier.fillMaxWidth().padding(bottom = m.u * 4)) {
             Column(Modifier.padding(horizontal = m.u * 4, vertical = m.u * 2)) {
@@ -370,6 +377,14 @@ internal class CloudSettingsPages(
                 subtitle = "Your saves and their older copies") { loadAccount() },
             SettingRow(tk("MOBILE DATA"), if (p.cloudMobileData == 2) tk("OFF") else tk("ON"), subtitle = "Off: saves wait for Wi-Fi") {
                 p.cloudMobileData = if (p.cloudMobileData == 2) 0 else 2; changed()
+            },
+            groupTitle(tk("SETTINGS")),
+            SettingRow(tk("SEND MY SETTINGS"), null, subtitle = "This device's settings, buttons, hotkeys and cheats, for your other devices") {
+                confirm = Confirm.SendSettings
+            },
+            SettingRow(tk("USE CLOUD SETTINGS"), cloudSettings?.let { ago(it.updatedAt) } ?: if (settingsLoaded) tk("NONE YET") else null,
+                subtitle = cloudSettings?.let { "From ${it.deviceName}: every setting here becomes theirs" } ?: "Send them from another device first") {
+                cloudSettings?.let { confirm = Confirm.UseSettings(it) }
             },
             groupTitle(tk("DEVICES")),
             SettingRow(tk("DEVICES"), devices?.count { !it.revoked }?.toString(), opensPage = true, subtitle = "Rename this one, remove one you don't use") {
@@ -564,6 +579,19 @@ internal class CloudSettingsPages(
                 tr("{0} is signed out of your cloud at once. Its saves on that device stay.", c.d.name), tk("REMOVE"), m,
                 onConfirm = { confirm = null; Cloud.query({ it.api.revoke(c.d.did) }) { _, why -> error = why?.let(::reasonText); loadDevices() } },
                 onDismiss = { confirm = null })
+            Confirm.SendSettings -> OptionConfirm(tk("SEND YOUR SETTINGS?"),
+                tr("Your settings, buttons, hotkeys and cheats replace the ones in the cloud. Sign-ins and keys never go."), tk("SEND"), m,
+                onConfirm = {
+                    confirm = null
+                    Cloud.query({ it.api.putSettings(SettingsFile.exportText(activity), BuildConfig.VERSION_NAME) }) { _, why ->
+                        error = why?.let(::reasonText)
+                        if (why == null) notice = tr("Settings sent. On another device, open CLOUD SYNC and pick USE CLOUD SETTINGS.")
+                        loadSettings()
+                    }
+                }, onDismiss = { confirm = null })
+            is Confirm.UseSettings -> OptionConfirm(tk("USE THE CLOUD'S SETTINGS?"),
+                tr("Every setting here becomes the one from {0}, then the app starts again. This device's sign-ins, keys and cloud setup stay.", c.s.deviceName),
+                tk("USE THEM"), m, onConfirm = { confirm = null; useCloudSettings() }, onDismiss = { confirm = null })
             Confirm.SignOut -> OptionConfirm(tk("SIGN OUT?"), tr("This device stops syncing. Its saves stay, and the cloud keeps yours."), tk("SIGN OUT"), m,
                 onConfirm = { confirm = null; Cloud.signOut(); changed() }, onDismiss = { confirm = null })
             Confirm.Delete -> com.pokedaisy.app.companion.ui.OptionOverlay(onDismiss = { confirm = null }) {
@@ -595,6 +623,19 @@ internal class CloudSettingsPages(
     private fun loadVersions(h: CloudHead) = Cloud.query({ it.api.versions(h.gameKey) }) { v, why -> versions = v ?: emptyList(); error = why?.let(::reasonText) }
     private fun loadDevices() = Cloud.query({ it.api.devices() }) { d, why -> devices = d ?: devices; error = why?.let(::reasonText) }
     private fun loadAccount() = Cloud.query({ it.api.account() }) { a, _ -> if (a != null) account = a }
+    private fun loadSettings() = Cloud.query({ it.api.settings() }) { s, why -> if (why == null) { cloudSettings = s; settingsLoaded = true } }
+
+    /** USE CLOUD SETTINGS: the newest settings file from the cloud put back here (SettingsFile's import), then a restart. */
+    private fun useCloudSettings() = Cloud.query({ api ->
+        val s = api.api.settings() ?: return@query null
+        SettingsFile.importText(activity, s.text)
+    }) { r, why ->
+        when (r) {
+            is SettingsFile.Imported.Done -> SettingsFile.restart(activity)
+            is SettingsFile.Imported.Refused -> error = r.message
+            null -> error = why?.let(::reasonText) ?: tr("No settings in the cloud yet")
+        }
+    }
 
     private fun statusLine(): String {
         val s = Cloud.status

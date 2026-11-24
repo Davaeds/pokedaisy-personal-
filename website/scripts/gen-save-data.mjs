@@ -72,6 +72,23 @@ export function build() {
   const genderRatios = ints(sp, 'val saveGenderRatios');
   const abilityNames = strings(sp, 'val saveAbilityNames').map((n, i) => (i === 0 ? '' : titleCase(n)));
   const tmHmMoves = ints(read(SAVE, 'SaveTablesGen.kt'), 'val tmHmMoves');
+  // What a trade between two saves follows (Gen3Trade.kt): trade evolutions [species, item held (0 none), into], the
+  // two event-only species, the items that stay with their save, the Everstone, Hoenn's regional dex size.
+  const tradeEvolutions = [...body(dex, 'val tradeEvolutions').matchAll(/TradeEvolution\((\d+), (\d+), (\d+)\)/g)].map((m) => m.slice(1, 4).map(Number));
+  const constant = (name) => {
+    const m = dex.match(new RegExp(`const val ${name} = (\\d+)`));
+    if (!m) throw new Error(`no ${name}`);
+    return Number(m[1]);
+  };
+  const mail = dex.match(/val MAIL_ITEMS = (\d+)\.\.(\d+)/);
+  const trade = {
+    evolutions: tradeEvolutions,
+    eventOnly: [constant('SPECIES_MEW'), constant('SPECIES_DEOXYS')],
+    staysWithSave: [...Array.from({ length: Number(mail[2]) - Number(mail[1]) + 1 }, (_, i) => Number(mail[1]) + i), constant('ITEM_ENIGMA_BERRY')],
+    everstone: constant('ITEM_EVERSTONE'),
+    hoennCount: constant('HOENN_DEX_COUNT'),
+  };
+  if (tradeEvolutions.length !== 12) throw new Error(`trade evolutions: ${tradeEvolutions.length}`);
 
   // Where a Pokémon was met: Emerald's Hoenn names and its own sections past Kanto, FireRed's Kanto (0x58..0xC4).
   const places = [];
@@ -109,6 +126,7 @@ export function build() {
     typeNames: fill(typeNames, 18, ''),
     natures,
     places: fill(places, 256, ''),
+    trade,
   };
 }
 

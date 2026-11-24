@@ -4530,6 +4530,40 @@ upload; storage.rules let an account read `art/{sha256}` only with its own acces
 send. `artSheets/{sha256}.refs` counts the accounts; `cloudArtAccessDeleted` drops the copy with the last one. The page
 draws a Pokémon from the sheet over its types' colours, else the coloured tile with its Dex number.
 
+**Local dev with real data**: `npm run dev` uses the real project (`website/.env`'s `PUBLIC_FIREBASE_*`). The dev server is
+its own auth domain over https (`astro.config.mjs` passes `/__/auth` / `/__/firebase` on to Firebase; a localhost
+certificate in `website/node_modules/.dev-cert/`, website/README.md's "Cloud pages on the dev server"), which needs
+`https://localhost:<port>/__/auth/handler` among the web OAuth client's redirect URIs and the https localhost origins in
+`storage-cors.json`. On the dev server a sign-in failure names its code; `/cloud/` asks for the authenticator code twice
+for an account that has one (Google, then the browser's device sign-in, which Identity Platform also gates).
+
+**Settings from the cloud** (the app's CLOUD SYNC > SETTINGS): SEND MY SETTINGS writes `SettingsFile.exportText` (the
+SETTINGS FILE's text) to `users/{uid}/settings/current` (`CloudApi.putSettings`, at most `CloudLimits.MAX_SETTINGS`
+characters, the rules check the size, the device and the time); USE CLOUD SETTINGS reads it and puts it back through
+`SettingsFile.importText`, then restarts. `cloud_*` prefs are `SettingsBackup.DEVICE_PREFIXES`: a device's own cloud setup
+never travels, in the cloud or in a file.
+
+**On the web, more**: SAVE HISTORY's SHOW WHAT CHANGED compares each version with the one before it
+(`src/lib/cloud/changes.js`: play time, money, badges, new Pokédex entries, Pokémon that joined / evolved / leveled / left,
+matched by personality + OT id); ACCOUNT's DOWNLOAD EVERY SAVE zips every game's newest save in the page
+(`src/lib/cloud/zip.js`, stored, ASCII names).
+
+**Friends and trades** (`functions/friends.js` pure, the calls in `functions/cloud.js`; `/cloud/#friends`): added by a
+10-character code only (`friendCodes/{code}` -> uid, `cloudFriendProfiles/{uid}` = code + the name friends see, both
+functions-only), `users/{uid}/friends/{fuid}` written on both sides by `addFriend` / `removeFriend` / `reportFriend`
+(`cloudReports`, the audit). A friend reads `users/{uid}/shared/{game}` (firestore.rules: the reader's own `cloudOk` + a
+friends doc), what the owner's page wrote from its save with SHOW TO FRIENDS (trainer, badges, play time, Pokédex count,
+party facts; refreshed when the page sees a newer head); sprites come from the viewer's own sheet for a game of the same
+title. Trades (`cloudTrades/{id}`, read by the two friends, written by `tradeOffer` / `tradeStep` only) are Gen 3 retail
+saves PC to PC, `src/lib/saves/gen3-trade.js` = Gen3Trade.kt's rules in JavaScript (keep in step) and
+`gen3-edit.js`'s `pcRecord` / `takeOut` / `receive` / `afterTrade` (UpdatePokedexForReceivedMon, the trade evolution and
+its rename, R/S's National Dex). Each page writes only its own save (`pushHead` over the head it read); the offer's
+state machine (`TRADE_STEPS`: escrow, offered, declined, returning, closed, accepting, accepted, done) is one transaction
+a step, so a take-back and an answer can't both happen, and a step a page didn't finish is settled by looking at the save
+(`holds`: the Pokémon is there or not). Unanswered offers go back after `TRADE_DAYS` (cloudDaily), finished ones are
+deleted 30 days later. Account deletion ends friendships on both sides and hands open offers back
+(`dropFriendships`). `firestore.indexes.json` has cloudTrades' (state, updatedAt) for cloudDaily.
+
 **Setup (once, the owner)**:
 1. Firebase console: Authentication on, upgraded to Identity Platform (blocking functions, TOTP); providers Google and
    Email link only (no email / password, no anonymous); authorized domain `pokedaisy.com`.
@@ -4544,7 +4578,7 @@ draws a Pokémon from the sheet over its types' colours, else the coloured tile 
    tokens), and the Storage service agent (`service-<number>@gcp-sa-firebasestorage.iam.gserviceaccount.com`) given
    `roles/firebaserules.firestoreServiceAgent` (Storage rules reading Firestore; without it every upload is refused). App Check: a reCAPTCHA Enterprise key for pokedaisy.com (`PUBLIC_RECAPTCHA_SITE_KEY`).
 5. Set the `CLOUD_OWNER_EMAIL` param (the deploy asks for it), then
-   `firebase deploy --only firestore:rules,storage,functions`.
+   `firebase deploy --only firestore:rules,firestore:indexes,storage,functions`.
 6. A Cloud Billing budget ($10 / $25) publishing to the Pub/Sub topic `cloud-budget` (the kill switch).
 7. `cd website/functions && GOOGLE_CLOUD_QUOTA_PROJECT=pokedaisy node set-admin.mjs you@example.com` (Node 22.23+) (puts you on the list), sign in once on
    pokedaisy.com/admin/cloud/ (enrol the authenticator there), run it again with `--enable`. Add members on the admin page.

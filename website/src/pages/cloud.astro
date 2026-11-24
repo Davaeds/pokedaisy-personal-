@@ -61,6 +61,11 @@ const retailTitles = [...new Set([
           <button class="btn">Email me a link</button>
         </form>
         <p class="small muted" data-sent hidden>Check your email and open the link in this browser.</p>
+        <form class="row" data-code-form hidden>
+          <input class="input grow" name="code" inputmode="numeric" maxlength="6" placeholder="Authenticator code" autocomplete="one-time-code" required />
+          <button class="btn primary">Continue</button>
+        </form>
+        <p class="small muted" data-code-note hidden>Your account has an authenticator: type the 6-digit code it shows.</p>
         <p class="small error-text" data-signin-error></p>
         <p class="small muted">Cloud sync is invite only for now.</p>
         <details class="terms small muted">
@@ -70,6 +75,7 @@ const retailTitles = [...new Set([
             <li>Your saves are yours and private to your account. We don't sell, share or look at them.</li>
             <li>Keep your own copies too. The cloud is a convenience, with no promise it never loses anything.</li>
             <li>An account that stores files it has no right to, or misuses the service, can be closed and its files deleted.</li>
+            <li>Friends see only what you choose to show them. Trades are between friends and free: no selling Pokémon or saves.</li>
             <li>Leaving the list, or DELETE MY CLOUD DATA, deletes everything you stored, 30 days later or at once.</li>
             <li>A paid tier, when there is one, is billed by the platform you join it on, under its own terms.</li>
           </ul>
@@ -83,6 +89,7 @@ const retailTitles = [...new Set([
         <a class="brand-row side-brand" href="/"><img src={favicon} alt="" width="22" height="22" /><span>PokeDaisy <span class="sub">Cloud</span></span></a>
         <nav class="side-nav">
           <a class="nav-item" href="#games" data-tab="games"><DashIcon name="games" /><span class="l">Games</span><span class="n" data-count="games"></span></a>
+          <a class="nav-item" href="#friends" data-tab="friends"><DashIcon name="members" /><span class="l">Friends</span><span class="n" data-count="trades"></span></a>
           <a class="nav-item" href="#devices" data-tab="devices"><DashIcon name="devices" /><span class="l">Devices</span></a>
           <a class="nav-item" href="#account" data-tab="account"><DashIcon name="account" /><span class="l">Account</span></a>
         </nav>
@@ -150,6 +157,53 @@ const retailTitles = [...new Set([
           </div>
         </section>
 
+        <section class="panel" data-panel="friends" hidden>
+          <div class="page-head"><div>
+            <h1>Friends</h1>
+            <p class="lead">Friends you add with a code see the games you choose to show them, and can trade Pokémon with you, PC to PC. Nobody else can find you.</p>
+          </div></div>
+          <div class="friends-top">
+            <div class="card">
+              <h3>Your friend code</h3>
+              <div class="friend-code" data-friend-code>...</div>
+              <div class="row">
+                <button class="btn sm" data-copy-code>Copy</button>
+                <button class="btn sm ghost" data-new-code>New code</button>
+              </div>
+              <p class="small muted">Give it only to people you know. A new code stops the old one; friends you already have stay.</p>
+            </div>
+            <div class="card">
+              <h3>Friends see you as</h3>
+              <form class="row" data-friend-name-form>
+                <input class="input grow" name="name" maxlength="20" autocomplete="off" data-friend-name />
+                <button class="btn sm">Save</button>
+              </form>
+              <h3 style="margin-top:16px">Add a friend</h3>
+              <form class="row" data-add-friend>
+                <input class="input grow" name="code" placeholder="XXXXX-XXXXX" autocomplete="off" />
+                <button class="btn sm primary">Add</button>
+              </form>
+            </div>
+          </div>
+          <div data-trades></div>
+          <div class="card flush"><div class="list pad" data-friends></div></div>
+          <p class="empty" data-friends-empty hidden>No friends yet. Swap codes with someone you know.</p>
+        </section>
+
+        <section class="panel" data-panel="friend" hidden>
+          <a class="back" href="#friends">← Friends</a>
+          <div class="page-head">
+            <div><h1 data-friend-title></h1><p class="lead" data-friend-sub></p></div>
+            <div class="actions">
+              <button class="btn" data-offer-trade>Offer a trade</button>
+              <button class="btn ghost" data-remove-friend>Remove</button>
+              <button class="btn ghost" data-report-friend>Report</button>
+            </div>
+          </div>
+          <div class="game-grid" data-friend-games></div>
+          <p class="empty" data-friend-empty hidden>They haven't shown any games to friends yet.</p>
+        </section>
+
         <section class="panel" data-panel="devices" hidden>
           <div class="page-head"><div>
             <h1>Devices</h1>
@@ -163,6 +217,14 @@ const retailTitles = [...new Set([
           <div class="card">
             <div class="card-head"><h3>Your plan</h3><span data-account-tier></span></div>
             <div data-account-usage></div>
+          </div>
+          <div class="card">
+            <h3>Download every save</h3>
+            <p class="small">The newest save of every game in your cloud, in one zip. Your copy to keep, whatever happens to the cloud.</p>
+            <div class="row">
+              <button class="btn" data-download-all>Download every save</button>
+              <span class="small muted" data-download-all-note></span>
+            </div>
           </div>
           <div class="card">
             <h3>Delete my cloud data</h3>
@@ -428,6 +490,18 @@ const retailTitles = [...new Set([
   .exp { display: grid; gap: 6px; }
   .exp .bar > i { background: #4fb0dc; }
   .row-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+  .table td.changes { white-space: normal; min-width: 220px; max-width: 360px; }
+  .friends-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 16px; }
+  .friend-code { font-family: var(--mono, ui-monospace, monospace); font-size: 28px; letter-spacing: 2px; margin: 6px 0 12px; }
+  .friend-dot { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary-text); font-weight: 700; flex: none; }
+  a.item { text-decoration: none; color: inherit; }
+  .trade-row { flex-wrap: wrap; gap: 12px; }
+  .trade-mon { display: flex; align-items: center; gap: 8px; min-width: 170px; }
+  .trade-arrow { font-size: 18px; opacity: .6; }
+  .mon-row.disabled { opacity: .5; cursor: not-allowed; }
+  .share-card { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; margin-top: 16px; }
+  .share-card input { margin-top: 4px; }
+  .change-list { margin: 0; padding-left: 16px; display: grid; gap: 2px; }
 
   /* The editor */
   .tab svg { width: 14px; height: 14px; }
@@ -462,13 +536,16 @@ const retailTitles = [...new Set([
 </style>
 
 <script>
-  import { collection, doc, getDocs, getDoc, writeBatch, serverTimestamp, updateDoc, deleteDoc, deleteField, Timestamp } from 'firebase/firestore';
+  import { collection, doc, getDocs, getDoc, setDoc, query, where, writeBatch, serverTimestamp, updateDoc, deleteDoc, deleteField, Timestamp } from 'firebase/firestore';
   import { ref, getBytes, uploadBytes } from 'firebase/storage';
   import {
-    configured, cloud, call, whyText, signInWithGoogle, sendEmailLink, completeEmailLink, onUser, ensureWebDevice, signOut, reauthenticate,
+    configured, cloud, call, whyText, signInWithGoogle, secondFactorOf, finishSecondFactor, sendEmailLink, completeEmailLink, onUser, ensureWebDevice, signOut, reauthenticate,
   } from '../lib/cloud/client.js';
   import { sha1, uploadRefusal, newVersionId, ago } from '../lib/cloud/saves.js';
-  import { readGen3, usesRetailNames } from '../lib/saves/gen3.js';
+  import { zip, uniqueNames } from '../lib/cloud/zip.js';
+  import { saveChanges } from '../lib/cloud/changes.js';
+  import { readGen3, usesRetailNames, decodeBoxMon, speciesName } from '../lib/saves/gen3.js';
+  import { sideOf, tradeBlocker, tradeEvolution, englishRetail } from '../lib/saves/gen3-trade.js';
   import { editGen3, stackMax, LIMITS } from '../lib/saves/gen3-edit.js';
   import {
     el, trainerCard, summaryCard, partyCard, boxGrid, monRow, pocketTable, dexGrid, monDetail, avatar, nickname, setSprites,
@@ -559,25 +636,62 @@ const retailTitles = [...new Set([
     show('off');
   } else if (configured) {
     completeEmailLink(async () => prompt('Your email, to finish signing in') || null).catch((e) => { $('[data-signin-error]').textContent = whyText(e); });
-    onUser(async (user) => {
-      if (preview) return;
-      if (!user) { me = null; show('signin'); return; }
-      try {
-        me = await ensureWebDevice();
-        $('[data-who]').textContent = user.email;
-        $('[data-account-who]').textContent = `Signed in as ${user.email}.`;
-        show('in');
-        await loadAll();
-        route();
-      } catch (e) {
-        $('[data-signin-error]').textContent = whyText(e);
-        show('signin');
-      }
-    });
+    onUser((user) => enter(user));
   } else {
     show('signin');
   }
-  $('[data-google]').addEventListener('click', () => signInWithGoogle().catch((e) => { $('[data-signin-error]').textContent = whyText(e); }));
+  async function enter(user) {
+    if (preview) return;
+    if (!user) { me = null; show('signin'); return; }
+    try {
+      me = await ensureWebDevice();
+      $('[data-who]').textContent = user.email;
+      $('[data-account-who]').textContent = `Signed in as ${user.email}.`;
+      show('in');
+      await loadAll();
+      await loadFriends().catch((e) => console.warn('cloud: friends', e));
+      route();
+      refreshShared().catch((e) => console.warn('cloud: shared', e));
+    } catch (e) {
+      // The device sign-in (registerDevice's token) asks an account with an authenticator for its code too.
+      if (askCode(secondFactorOf(e), true)) { show('signin'); return; }
+      $('[data-signin-error]').textContent = whyText(e);
+      show('signin');
+    }
+  }
+  // An account with an authenticator (the admin's) types its code here: once for Google, once more for this browser's
+  // device sign-in.
+  let resolver = null;
+  let deviceCode = false; // the code is for the device sign-in: same account, so no sign-in event follows it
+  function askCode(r, again = false) {
+    if (!r) return false;
+    resolver = r;
+    deviceCode = again;
+    $('[data-code-form]').hidden = false;
+    $('[data-code-note]').hidden = false;
+    $('[data-code-note]').textContent = again
+      ? 'One more code to sign this browser in: wait for the next one your authenticator shows.'
+      : 'Your account has an authenticator: type the 6-digit code it shows.';
+    $('[data-signin-error]').textContent = '';
+    $('[data-code-form] input').focus();
+    return true;
+  }
+  $('[data-google]').addEventListener('click', () => signInWithGoogle().then(
+    (r) => { if (r.needsCode) askCode(r.resolver); },
+    (e) => { $('[data-signin-error]').textContent = whyText(e); }));
+  $('[data-code-form]').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const form = ev.target;
+    finishSecondFactor(resolver, new FormData(form).get('code')).then(() => {
+      form.reset();
+      form.hidden = true;
+      $('[data-code-note]').hidden = true;
+      if (deviceCode) enter(cloud().auth.currentUser);
+    }, (e) => {
+      $('[data-signin-error]').textContent = e?.code === 'auth/invalid-verification-code'
+        ? "That code didn't work. Type the one it shows now." : whyText(e);
+    });
+  });
   $('[data-email]').addEventListener('submit', (ev) => {
     ev.preventDefault();
     sendEmailLink(new FormData(ev.target).get('email')).then(() => { $('[data-sent]').hidden = false; }, (e) => { $('[data-signin-error]').textContent = whyText(e); });
@@ -605,9 +719,10 @@ const retailTitles = [...new Set([
     sidePlan();
     closeDrawer();
     const [page, key, tab] = (location.hash.slice(1) || 'games').split('/');
-    const name = { game: 'games', devices: 'devices', account: 'account' }[page] ?? 'games';
+    const name = { game: 'games', devices: 'devices', account: 'account', friends: 'friends', friend: 'friends' }[page] ?? 'games';
     $$('[data-tab]').forEach((t) => t.classList.toggle('on', t.dataset.tab === name));
-    $$('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== (page === 'game' ? 'game' : name); });
+    const panel = page === 'game' ? 'game' : page === 'friend' ? 'friend' : name;
+    $$('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== panel; });
     const run = page === 'game' && key ? openGame(decodeURIComponent(key), tab || 'overview').catch((e) => {
       // Never leave "Reading the save..." up: say what went wrong, where the page shows the game.
       $('[data-game-body]').replaceChildren(el('div', { class: 'note' },
@@ -615,6 +730,8 @@ const retailTitles = [...new Set([
         el('p', { class: 'small', text: [e?.code, e?.message].filter(Boolean).join(' · ') })));
       throw e;
     })
+      : page === 'friend' && key ? openFriend(decodeURIComponent(key))
+      : name === 'friends' ? openFriends()
       : name === 'devices' ? openDevices() : name === 'account' ? openAccount() : openGames();
     run.catch(fail);
   }
@@ -854,7 +971,8 @@ const retailTitles = [...new Set([
     }
     const team = el('div', { class: 'card' }, el('h3', { text: 'Party' }), el('div', { class: 'list' },
       save.party.map((m, i) => monRow(m, i === 0 ? 'Leads' : null, openMon))));
-    return [el('div', { class: 'overview' }, trainerCard(save), team)];
+    const showing = !head.local && gameState.versionId === head.versionId;
+    return [el('div', { class: 'overview' }, trainerCard(save), team), ...(showing ? [shareCard(head, save)] : [])];
   }
 
   function partyTab(head, save) {
@@ -949,11 +1067,12 @@ const retailTitles = [...new Set([
         v.kind === 'restored' && ['Restored', 'plain'], v.kind === 'uploaded' && ['Uploaded', 'plain'],
       ].filter(Boolean);
       const s = v.summary ?? {};
-      return el('tr', {},
+      return el('tr', { 'data-vid': v.id },
         el('td', {}, el('div', { class: 'strong', text: ago(ms(v.createdAt)) }), el('div', { class: 'small muted', text: new Date(ms(v.createdAt)).toLocaleString() })),
         el('td', { text: v.deviceName ?? '' }),
         el('td', { class: 'small', text: [s.playMinutes != null && `${Math.floor(s.playMinutes / 60)}:${String(s.playMinutes % 60).padStart(2, '0')} played`, s.badges != null && `${s.badges} badges`].filter(Boolean).join(' · ') }),
         el('td', {}, tags.map(([t, c]) => el('span', { class: `badge ${c}`, text: t }))),
+        el('td', { class: 'small changes', 'data-changes': v.id }, changesCell(head, v)),
         el('td', { class: 'row-actions' },
           gameState.save !== null ? btn('View', async () => { gameState.versionId = v.id; gameState.save = undefined; gameState.editor = null; gameState.edits = 0; location.hash = `#game/${encodeURIComponent(head.key)}/overview`; }) : null,
           btn('Download', () => download(head, v)),
@@ -965,14 +1084,56 @@ const retailTitles = [...new Set([
     const upload = el('label', { class: 'btn' }, 'Upload a save file', el('input', {
       type: 'file', hidden: true, onchange: (ev) => { const f = ev.target.files[0]; ev.target.value = ''; uploadFile(head, f).catch(fail); },
     }));
+    const canCompare = !!READERS[head.platform] && gameState.save !== null && versions.length > 1;
+    const compare = canCompare && !gameState.changes ? el('button', { class: 'btn', text: 'Show what changed', onclick: (ev) => {
+      ev.currentTarget.remove();
+      whatChanged(head, versions).catch(fail);
+    } }) : null;
     return [
       el('div', { class: 'toolbar' },
         el('p', { class: 'muted small', style: 'margin:0', text: 'The newest save is first. RESTORE makes an older one the newest on every device; the one it replaces stays here. Conflict copies are kept 30 days, pinned saves until you unpin them.' }),
-        el('span', { class: 'spacer' }), upload),
+        el('span', { class: 'spacer' }), compare, upload),
       el('div', { class: 'card flush' }, versions.length ? el('table', { class: 'table' },
-        el('thead', {}, el('tr', {}, ['Saved', 'Device', 'Progress', '', ''].map((t) => el('th', { text: t })))),
+        el('thead', {}, el('tr', {}, ['Saved', 'Device', 'Progress', '', canCompare ? 'What changed' : '', ''].map((t) => el('th', { text: t })))),
         el('tbody', {}, rows)) : el('p', { class: 'empty', text: 'No saves yet.' })),
     ];
+  }
+
+  /** A row's WHAT CHANGED: its lines once worked out, "Reading..." while they are, else nothing. */
+  function changesCell(head, v) {
+    const c = gameState.changes?.get(v.id);
+    if (c === undefined) return gameState.changes ? el('span', { class: 'muted', text: 'Reading...' }) : null;
+    if (c === null) return el('span', { class: 'muted', text: "Can't read this one" });
+    if (!c.length) return el('span', { class: 'muted', text: 'Nothing the page can see' });
+    return el('ul', { class: 'change-list' }, c.map((line) => el('li', { text: line })));
+  }
+
+  /**
+   * Every version compared with the one before it (the oldest with nothing), newest first, two downloads at a time. The
+   * readings are thrown away once compared: only the lines stay, in gameState.changes.
+   */
+  async function whatChanged(head, versions) {
+    const gs = gameState;
+    gs.changes = new Map();
+    const draw = (v) => { const cell = document.querySelector(`[data-changes="${v.id}"]`); if (cell) cell.replaceChildren(changesCell(head, v)); };
+    versions.forEach(draw);
+    const readings = new Map();
+    const reading = (v) => {
+      if (!readings.has(v.id)) readings.set(v.id, bytesOf(head.key, v.id).then((b) => readable(head, b)).catch(() => null));
+      return readings.get(v.id);
+    };
+    let next = 0;
+    const worker = async () => {
+      while (next < versions.length && gameState === gs) {
+        const i = next++;
+        const v = versions[i];
+        const older = versions[i + 1];
+        const [a, b] = await Promise.all([older ? reading(older) : null, reading(v)]);
+        gs.changes.set(v.id, !b ? null : !older ? ['The oldest save kept'] : !a ? null : saveChanges(a, b));
+        draw(v);
+      }
+    };
+    await Promise.all([worker(), worker()]);
   }
 
   // ---- EDIT: a Gen 3 save changed in the page (src/lib/saves/gen3-edit.js), then saved as the game's next save ----
@@ -1046,14 +1207,7 @@ const retailTitles = [...new Set([
       + (openNow ? ` ${h.title} is open on ${lease.deviceName} now: close it there first, or its next save will be a conflict to pick from.` : '');
     if (!(await ask('Save your changes to the cloud?', text, 'Save to cloud'))) return;
     const bytes = gs.editor.bytes();
-    const r = readGen3(bytes);
-    const t = r.trainer;
-    const summary = {
-      trainer: t.name || undefined, trainerId: ((t.secretId << 16) | t.id) >>> 0, playMinutes: t.hours * 60 + t.minutes,
-      badges: r.badges.filter(Boolean).length, saveCounter: t.saveCount,
-      ...(r.dex ? { dexCaught: r.dex.caught, dexSeen: r.dex.seen } : {}),
-    };
-    if (!summary.trainer) delete summary.trainer;
+    const summary = summaryOf(readGen3(bytes));
     try {
       await pushHead(h, bytes, 'edited', summary, gs.versionId);
     } catch (e) {
@@ -1188,6 +1342,18 @@ const retailTitles = [...new Set([
     await openGame(h.key, 'history');
   }
 
+  /** What a head's summary says of a reading (the app's SaveFacts summary). */
+  function summaryOf(r) {
+    const t = r.trainer;
+    const summary = {
+      trainer: t.name || undefined, trainerId: ((t.secretId << 16) | t.id) >>> 0, playMinutes: t.hours * 60 + t.minutes,
+      badges: r.badges.filter(Boolean).length, saveCounter: t.saveCount,
+      ...(r.dex ? { dexCaught: r.dex.caught, dexSeen: r.dex.seen } : {}),
+    };
+    if (!summary.trainer) delete summary.trainer;
+    return summary;
+  }
+
   /** [bytes] as the game's next rev over the head as it is now (the rules refuse it if the head moved meanwhile). */
   async function pushHead(h, bytes, kind, summary, expectVersion = null) {
     const now = await getDoc(doc(games(), h.key));
@@ -1230,6 +1396,389 @@ const retailTitles = [...new Set([
     await pushHead(h, bytes, 'uploaded', null);
     toast('Uploaded.');
     await afterPush(h.key);
+  }
+
+  // ---- FRIENDS: added by code, the games they chose to show, trades PC to PC (functions/cloud.js' friend and trade calls) ----
+
+  let friends = []; // [{ uid, name, since }]
+  let trades = []; // cloudTrades of this account, both ways, newest first
+  let shared = new Map(); // this account's shared games: game key -> what friends see
+  let myFriend = null; // { code, name }
+  const toB64 = (bytes) => btoa(String.fromCharCode(...bytes));
+  const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const monFacts = (m) => ({
+    species: m.species, dex: m.dex ?? 0, level: m.level, name: m.name, nickname: m.nickname || null, shiny: !!m.shiny, isEgg: !!m.isEgg, types: m.types,
+  });
+  const STATE_TEXT = {
+    escrow: 'Not sent yet', offered: 'Waiting for an answer', declined: 'Not taken: take it back', returning: 'Coming back',
+    accepting: 'Being traded', accepted: 'Traded: take yours in', closed: 'Taken back', done: 'Traded',
+  };
+
+  async function loadFriends() {
+    if (preview) { friends = preview.friends ?? []; trades = preview.trades ?? []; return; }
+    const [f, a, b, sh] = await Promise.all([
+      getDocs(collection(db, `users/${me.uid}/friends`)),
+      getDocs(query(collection(db, 'cloudTrades'), where('from', '==', me.uid))),
+      getDocs(query(collection(db, 'cloudTrades'), where('to', '==', me.uid))),
+      getDocs(collection(db, `users/${me.uid}/shared`)),
+    ]);
+    friends = f.docs.map((d) => ({ uid: d.id, ...d.data() })).sort((x, y) => String(x.name).localeCompare(String(y.name)));
+    trades = [...a.docs, ...b.docs].map((d) => ({ id: d.id, ...d.data() })).sort((x, y) => ms(y.updatedAt) - ms(x.updatedAt));
+    shared = new Map(sh.docs.map((d) => [d.id, d.data()]));
+    const waiting = trades.filter(waitsOnMe).length;
+    $('[data-count="trades"]').textContent = waiting ? String(waiting) : '';
+  }
+
+  /** A trade this account has to act on: an offer to answer, or a step of its own to finish. */
+  function waitsOnMe(t) {
+    if (t.to === me.uid) return t.state === 'offered' || t.state === 'accepting';
+    return ['escrow', 'declined', 'returning', 'accepted'].includes(t.state);
+  }
+
+  /** The games that trade here: Gen 3 retail saves the page reads in full (a ROM hack's species are its own). */
+  const tradeGames = () => heads.filter((h) => h.platform === 'gba' && usesRetailNames(h.title, retail) && !/Randomized/.test(h.title ?? ''));
+
+  /** [h]'s newest save, read, and opened for editing: { h, bytes, reading, editor, side }. */
+  async function openForTrade(h) {
+    const lease = leases.get(h.key);
+    if (lease && Date.now() - ms(lease.heartbeat) < 6 * 60_000) {
+      throw `${h.title} is open on ${lease.deviceName}. Close it there and let it sync first.`;
+    }
+    const bytes = await bytesOf(h.key, h.versionId);
+    const reading = await readable(h, bytes);
+    if (!reading?.boxes) throw `${h.title}'s save can't be read here, so it can't trade.`;
+    return { h, bytes, reading, editor: editGen3(bytes), side: sideOf(reading, String(h.title || 'This game').toUpperCase(), englishRetail(h.title)) };
+  }
+
+  /** Writes a trade's edit as the game's next save; refused if a device synced a newer save since it was read. */
+  async function saveTrade(o) {
+    const bytes = o.editor.bytes();
+    await pushHead(o.h, bytes, 'edited', summaryOf(readGen3(bytes)), o.h.versionId);
+    bytesCache.delete(`${o.h.key}/${o.h.versionId}`);
+    teams.delete(o.h.key);
+  }
+  const gameFact = (o) => ({ key: o.h.key, title: o.h.title, family: o.side.family, national: o.side.national, linkRs: o.side.linkRs, english: o.side.english });
+  const sideOfGame = (g) => ({ label: String(g.title || 'Their game').toUpperCase(), family: g.family, national: g.national === true, linkRs: g.linkRs !== false, english: g.english === true });
+  const headOf = (g) => heads.find((h) => h.key === g?.key);
+  const holds = (o, record) => { const r = decodeBoxMon(record, 0); return !!r && o.editor.holds(r.personality, r.otId); };
+  const step = (id, state, extra = {}) => call('tradeStep', { id, state, ...extra });
+
+  async function openFriends() {
+    await loadFriends();
+    if (!myFriend && !preview) myFriend = await call('friendInfo').catch(() => null);
+    $('[data-friend-code]').textContent = myFriend?.code ?? (preview ? 'K7QF2-M9XAB' : '...');
+    $('[data-friend-name]').value = myFriend?.name ?? '';
+    $('[data-friends-empty]').hidden = friends.length > 0;
+    $('[data-friends]').replaceChildren(...friends.map((f) => el('a', { class: 'item', href: `#friend/${encodeURIComponent(f.uid)}` },
+      el('span', { class: 'friend-dot', text: String(f.name || '?').slice(0, 1).toUpperCase() }),
+      el('div', { class: 'grow' }, el('div', { class: 'title', text: f.name || 'Trainer' }), el('div', { class: 'meta', text: f.since ? `Friends since ${new Date(ms(f.since)).toLocaleDateString()}` : '' })),
+      el('span', { class: 'small muted', text: 'Open' }))));
+    const open = trades.filter((t) => !['closed', 'done'].includes(t.state));
+    const recent = trades.filter((t) => ['closed', 'done'].includes(t.state)).slice(0, 5);
+    $('[data-trades]').replaceChildren(open.length || recent.length ? el('div', { class: 'card' },
+      el('h3', { text: 'Trades' }),
+      el('div', { class: 'list' }, [...open, ...recent].map(tradeRow))) : '');
+  }
+
+  function tradeRow(t) {
+    const mine = t.from === me.uid;
+    const who = mine ? t.toName : t.fromName;
+    const btn = (label, fn, cls = 'sm') => el('button', { class: `btn ${cls}`, text: label, onclick: () => fn().catch(tradeFail) });
+    const actions = [];
+    if (!mine && t.state === 'offered') actions.push(btn('Answer', () => answerTrade(t), 'sm primary'), btn('No thanks', () => declineTrade(t)));
+    if (!mine && t.state === 'accepting') actions.push(btn('Finish', () => settleAnswer(t), 'sm primary'));
+    if (mine && ['escrow', 'declined', 'returning'].includes(t.state)) actions.push(btn('Take it back', () => takeBack(t), 'sm primary'));
+    if (mine && t.state === 'offered') actions.push(btn('Take it back', () => takeBack(t)));
+    if (mine && t.state === 'accepted') actions.push(btn('Take yours in', () => takeIn(t), 'sm primary'));
+    const side = (m, g) => (m ? el('div', { class: 'trade-mon' }, avatar(m, 'md', null),
+      el('div', {}, el('div', { class: 'title', text: m.nickname || m.name }), el('div', { class: 'meta', text: `${m.isEgg ? 'Egg' : `Lv. ${m.level}`} · ${g?.title ?? ''}` })))
+      : el('div', { class: 'trade-mon muted small', text: 'Their pick' }));
+    const status = !mine && t.state === 'offered' ? 'Offered to you' : !mine && t.state === 'accepted' ? 'Traded: waiting on them' : STATE_TEXT[t.state] ?? t.state;
+    return el('div', { class: 'item trade-row' },
+      side(t.offer?.mon, t.offer?.game), el('span', { class: 'trade-arrow', text: '⇄' }), side(t.answer?.mon, t.answer?.game),
+      el('div', { class: 'grow' }, el('div', { class: 'title', text: mine ? `To ${who}` : `From ${who}` }), el('div', { class: 'meta', text: `${status} · ${ago(ms(t.updatedAt))}` })),
+      el('div', { class: 'row-actions' }, actions));
+  }
+
+  function tradeFail(e) {
+    if (typeof e === 'string') return toast(e, true);
+    if (String(e?.message).startsWith('moved:')) return toast('A newer save came in from a device meanwhile. Reload the page and try again.', true);
+    if (e?.code === 'functions/failed-precondition') return toast('That trade moved on meanwhile. Reload the page.', true);
+    fail(e);
+  }
+
+  /** A list of a save's PC Pokémon to pick from; [why] says why one can't go (then it can't be picked). */
+  function pcPicker(o, why, onPick) {
+    const search = el('input', { class: 'input search', type: 'search', placeholder: 'Find a Pokémon in the PC' });
+    const list = el('div', { class: 'list' });
+    const all = o.reading.boxes.flatMap((b, box) => b.mons.map((m, slot) => (m ? { m, box, slot, where: b.name } : null))).filter(Boolean);
+    const draw = () => {
+      const q = search.value.trim().toLowerCase();
+      const shown = all.filter(({ m }) => !q || String(m.name).toLowerCase().includes(q) || String(m.nickname ?? '').toLowerCase().includes(q));
+      list.replaceChildren(...shown.slice(0, 200).map(({ m, box, slot, where }) => {
+        const reason = why(m);
+        const row = monRow(m, reason ? `${where} · ${reason}` : where, () => { if (!reason) onPick(m, { box, slot }); });
+        if (reason) row.classList.add('disabled');
+        return row;
+      }));
+      if (!shown.length) list.replaceChildren(el('p', { class: 'empty', text: all.length ? 'None found.' : 'The PC is empty.' }));
+    };
+    search.addEventListener('input', draw);
+    draw();
+    return [el('p', { class: 'small muted', text: 'Trades go from PC to PC. Put a party Pokémon in a box in the game first.' }), search, list];
+  }
+
+  function gamePicker(title, onPick) {
+    const games = tradeGames();
+    openDrawer(title, games.length
+      ? [el('p', { class: 'small muted', text: 'FireRed, LeafGreen, Ruby, Sapphire and Emerald saves trade here.' }),
+        el('div', { class: 'list' }, games.map((h) => el('button', { class: 'item', onclick: () => onPick(h).catch(tradeFail) },
+          plat(h.platform), el('div', { class: 'grow' }, el('div', { class: 'title', text: h.title }), el('div', { class: 'meta', text: `Saved ${ago(ms(h.updatedAt))} on ${h.deviceName}` })))))]
+      : [el('p', { class: 'empty', text: 'None of your games trades here yet: FireRed, LeafGreen, Ruby, Sapphire and Emerald do.' })]);
+  }
+
+  /** OFFER A TRADE: one of this account's PC Pokémon, held by the cloud until the friend answers. */
+  function offerTrade(friend) {
+    if (preview) return toast('Preview only.');
+    gamePicker(`Offer ${friend.name} a Pokémon`, async (h) => {
+      const o = await openForTrade(h);
+      // What this account's own game would refuse to send anywhere; the friend's game is checked when they answer.
+      openDrawer(`From ${h.title}`, pcPicker(o, (m) => tradeBlocker(m, o.side, o.side), (m, at) => sendOffer(friend, o, m, at).catch(tradeFail)));
+    });
+  }
+
+  async function sendOffer(friend, o, m, at) {
+    if (!(await ask(`Offer ${m.nickname || m.name}?`, `It leaves ${o.h.title}'s PC now and waits for ${friend.name}. If they don't take it, take it back from FRIENDS.`, 'Offer it'))) return;
+    const record = o.editor.pcRecord(at.box, at.slot);
+    const { id } = await call('tradeOffer', { to: friend.uid, record: toB64(record), mon: monFacts(m), game: gameFact(o) });
+    try {
+      o.editor.takeOut(at.box, at.slot);
+      await saveTrade(o);
+    } catch (e) {
+      await step(id, 'returning').then(() => step(id, 'closed')).catch(() => {});
+      throw e;
+    }
+    await step(id, 'offered');
+    closeDrawer();
+    toast(`Offered to ${friend.name}.`);
+    await loadAll();
+    await openFriends();
+  }
+
+  /** TAKE IT BACK: the offered Pokémon back into its PC (unless it's there already: a step that never finished). */
+  async function takeBack(t) {
+    if (preview) return toast('Preview only.');
+    const h = headOf(t.offer.game);
+    if (!h) throw `${t.offer.game.title} isn't in your cloud any more.`;
+    if (t.state !== 'returning') await step(t.id, 'returning');
+    const o = await openForTrade(h);
+    const record = fromB64(t.offer.record);
+    if (!holds(o, record)) {
+      o.editor.receive(record, null);
+      await saveTrade(o);
+    }
+    await step(t.id, 'closed');
+    toast('It\'s back in your PC.');
+    await loadAll();
+    await openFriends();
+  }
+
+  /** TAKE YOURS IN: after the friend's side is done, their Pokémon into this account's PC, evolved if the trade does that. */
+  async function takeIn(t) {
+    if (preview) return toast('Preview only.');
+    const h = headOf(t.offer.game);
+    if (!h) throw `${t.offer.game.title} isn't in your cloud any more.`;
+    const o = await openForTrade(h);
+    const record = fromB64(t.answer.record);
+    if (!holds(o, record)) {
+      const raw = decodeBoxMon(record, 0);
+      o.editor.receive(record, tradeEvolution(raw, o.side));
+      o.editor.afterTrade(t.answer.game.family);
+      await saveTrade(o);
+    }
+    await step(t.id, 'done');
+    toast(`${t.answer.mon.nickname || t.answer.mon.name} is in your PC.`);
+    await loadAll();
+    await openFriends();
+  }
+
+  async function declineTrade(t) {
+    if (!(await ask('Say no to this offer?', `It goes back to ${t.fromName}.`, 'No thanks'))) return;
+    await step(t.id, 'declined');
+    await openFriends();
+  }
+
+  /** ANSWER: pick a game and one of its PC Pokémon to send back; both directions checked by the games' rules first. */
+  function answerTrade(t) {
+    if (preview) return toast('Preview only.');
+    const offered = decodeBoxMon(fromB64(t.offer.record), 0);
+    const theirs = sideOfGame(t.offer.game);
+    gamePicker(`Trade for ${t.offer.mon.nickname || t.offer.mon.name}`, async (h) => {
+      const o = await openForTrade(h);
+      const coming = tradeBlocker(offered, theirs, o.side);
+      if (coming) throw coming;
+      openDrawer(`Send back from ${h.title}`, pcPicker(o, (m) => tradeBlocker(m, o.side, theirs), (m, at) => acceptTrade(t, o, m, at, offered).catch(tradeFail)));
+    });
+  }
+
+  async function acceptTrade(t, o, m, at, offered) {
+    const evo = tradeEvolution(offered, o.side);
+    const evoText = evo ? ` It evolves into ${(speciesName(evo.into) || 'its next form').toUpperCase()} as it arrives.` : '';
+    if (!(await ask(`Trade ${m.nickname || m.name} for ${t.offer.mon.nickname || t.offer.mon.name}?`, `${t.offer.mon.nickname || t.offer.mon.name} lands in ${o.h.title}'s PC.${evoText} Your devices get the save the next time they sync.`, 'Trade'))) return;
+    const record = o.editor.pcRecord(at.box, at.slot);
+    await step(t.id, 'accepting', { record: toB64(record), mon: monFacts(m), game: gameFact(o) });
+    try {
+      o.editor.takeOut(at.box, at.slot);
+      o.editor.receive(fromB64(t.offer.record), evo);
+      o.editor.afterTrade(t.offer.game.family);
+      await saveTrade(o);
+    } catch (e) {
+      await step(t.id, 'offered').catch(() => {});
+      throw e;
+    }
+    await step(t.id, 'accepted');
+    closeDrawer();
+    toast(`Traded. ${t.offer.mon.nickname || t.offer.mon.name} is in your PC.`);
+    await loadAll();
+    await openFriends();
+  }
+
+  /** An answer whose page closed midway: done if its save already has the offer, else back to waiting. */
+  async function settleAnswer(t) {
+    const h = headOf(t.answer?.game);
+    if (!h) { await step(t.id, 'offered'); return openFriends(); }
+    const o = await openForTrade(h);
+    await step(t.id, holds(o, fromB64(t.offer.record)) ? 'accepted' : 'offered');
+    await openFriends();
+  }
+
+  $('[data-copy-code]').addEventListener('click', () => {
+    navigator.clipboard?.writeText($('[data-friend-code]').textContent).then(() => toast('Copied.'), () => {});
+  });
+  $('[data-new-code]').addEventListener('click', () => (async () => {
+    if (preview) return toast('Preview only.');
+    if (!(await ask('Make a new friend code?', 'The old one stops working. Friends you already have stay.', 'New code'))) return;
+    const r = await call('newFriendCode');
+    myFriend = { ...myFriend, code: r.code };
+    $('[data-friend-code]').textContent = r.code;
+  })().catch(fail));
+  $('[data-friend-name-form]').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    (async () => {
+      if (preview) return toast('Preview only.');
+      const r = await call('setFriendName', { name: $('[data-friend-name]').value });
+      myFriend = { ...myFriend, name: r.name };
+      toast(`Friends see you as ${r.name}.`);
+    })().catch((e) => toast(e?.code === 'functions/invalid-argument' ? 'Use 1 to 20 letters, numbers and spaces.' : whyText(e), true));
+  });
+  $('[data-add-friend]').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    (async () => {
+      if (preview) return toast('Preview only.');
+      const r = await call('addFriend', { code: new FormData(ev.target).get('code') });
+      ev.target.reset();
+      toast(`${r.name} is your friend now.`);
+      await openFriends();
+    })().catch((e) => toast({
+      'functions/not-found': 'No one has that code.', 'functions/already-exists': "You're friends already.",
+      'functions/invalid-argument': "That's your own code.", 'functions/resource-exhausted': 'Too many tries or too many friends. Wait a few minutes.',
+    }[e?.code] ?? whyText(e), true));
+  });
+
+  // ---- one friend: the games they chose to show (sprites from this account's own sheet for the same game) ----
+
+  let friendOpen = null;
+  async function openFriend(uid) {
+    if (!friends.length) await loadFriends();
+    const f = friends.find((x) => x.uid === uid);
+    if (!f) { location.hash = '#friends'; return; }
+    friendOpen = f;
+    $('[data-friend-title]').textContent = f.name || 'Trainer';
+    $('[data-friend-sub]').textContent = f.since ? `Friends since ${new Date(ms(f.since)).toLocaleDateString()}` : '';
+    const games = preview ? preview.friendGames?.[uid] ?? [] : (await getDocs(collection(db, `users/${uid}/shared`))).docs.map((d) => ({ key: d.id, ...d.data() }));
+    $('[data-friend-empty]').hidden = games.length > 0;
+    $('[data-friend-games]').replaceChildren(...games.sort((a, b) => ms(b.updatedAt) - ms(a.updatedAt)).map((g) => {
+      const s = g.summary ?? {};
+      const strip = el('div', { class: 'team-strip' }, Array.from({ length: 6 }, (_, i) => avatar(g.party?.[i] ?? null, 'md', null)));
+      const mineToo = heads.find((h) => h.title === g.title);
+      if (mineToo && g.party?.length) spritesOf(mineToo).then((sheet) => {
+        if (sheet) strip.replaceChildren(...Array.from({ length: 6 }, (_, i) => avatar(g.party[i] ?? null, 'md', sheet)));
+      }, () => {});
+      const pill = (value, label) => el('span', { class: 'pill' }, el('b', { text: value }), label);
+      return el('div', { class: `card game-card ${g.platform ?? ''}` },
+        el('div', { class: 'top' }, plat(g.platform), el('span', { class: 'name', text: g.title || 'A game' }), el('span', { class: 'when', text: ago(ms(g.updatedAt)) })),
+        s.trainer || s.playMinutes != null ? el('div', { class: 'who' }, s.trainer ? el('b', { text: s.trainer }) : null, s.playMinutes != null ? el('span', { text: `${hm(s.playMinutes)} played` }) : null) : null,
+        el('div', { class: 'facts-line' }, s.badges != null ? pill(String(s.badges), 'badges') : null, s.dexCaught != null ? pill(String(s.dexCaught), 'caught') : null),
+        strip);
+    }));
+  }
+  $('[data-offer-trade]').addEventListener('click', () => { if (friendOpen) offerTrade(friendOpen); });
+  $('[data-remove-friend]').addEventListener('click', () => (async () => {
+    if (!friendOpen) return;
+    if (preview) return toast('Preview only.');
+    if (!(await ask(`Remove ${friendOpen.name}?`, 'You stop seeing each other\'s games. Offers between you go back to their senders.', 'Remove', true))) return;
+    await call('removeFriend', { uid: friendOpen.uid });
+    friends = friends.filter((x) => x.uid !== friendOpen.uid);
+    location.hash = '#friends';
+  })().catch(fail));
+  $('[data-report-friend]').addEventListener('click', () => (async () => {
+    if (!friendOpen) return;
+    if (preview) return toast('Preview only.');
+    if (!(await ask(`Report ${friendOpen.name}?`, 'PokeDaisy looks into it, and they\'re removed from your friends now.', 'Report and remove', true))) return;
+    await call('reportFriend', { uid: friendOpen.uid, reason: 'other' });
+    friends = friends.filter((x) => x.uid !== friendOpen.uid);
+    location.hash = '#friends';
+    toast('Thanks. They\'re removed.');
+  })().catch(fail));
+
+  // ---- SHOW TO FRIENDS: what a friend sees of one game, written from the save the page reads ----
+
+  function sharedOf(h, save) {
+    const t = save.trainer ?? {};
+    const intOr = (v) => (Number.isInteger(v) ? v : undefined);
+    const summary = Object.fromEntries(Object.entries({
+      trainer: t.name ? String(t.name).slice(0, 16) : undefined,
+      playMinutes: intOr((t.hours ?? 0) * 60 + (t.minutes ?? 0)),
+      badges: Array.isArray(save.badges) ? save.badges.filter(Boolean).length : undefined,
+      dexCaught: intOr(save.dex?.caught), dexSeen: intOr(save.dex?.seen),
+    }).filter(([, v]) => v !== undefined));
+    const family = h.platform === 'gba' && ['RS', 'E', 'FRLG'].includes(save.game?.family) ? { family: save.game.family } : {};
+    return {
+      title: h.title || 'A game', platform: h.platform, ...family, summary,
+      party: (save.party ?? []).slice(0, 6).filter((m) => m && !m.badEgg).map(monFacts), versionId: h.versionId, updatedAt: serverTimestamp(),
+    };
+  }
+
+  function shareCard(h, save) {
+    const on = shared.has(h.key);
+    const box = el('input', { type: 'checkbox', checked: on });
+    box.addEventListener('change', () => (async () => {
+      if (preview) { box.checked = on; return toast('Preview only.'); }
+      if (box.checked) {
+        await setDoc(doc(db, `users/${me.uid}/shared/${h.key}`), sharedOf(h, save));
+        shared.set(h.key, { versionId: h.versionId });
+        toast('Your friends see this game now.');
+      } else {
+        await deleteDoc(doc(db, `users/${me.uid}/shared/${h.key}`));
+        shared.delete(h.key);
+        toast('Hidden from your friends.');
+      }
+    })().catch((e) => { box.checked = shared.has(h.key); fail(e); }));
+    return el('label', { class: 'card share-card' }, box,
+      el('div', {}, el('div', { class: 'strong', text: 'Show to friends' }),
+        el('div', { class: 'small muted', text: 'Your friends see the trainer, badges, play time, Pokédex count and party of this game. Nothing else of the save.' })));
+  }
+
+  /** Shared games whose save moved on since: what friends see brought up to date (in the background). */
+  async function refreshShared() {
+    for (const [key, s] of shared) {
+      const h = heads.find((x) => x.key === key);
+      if (!h || s.versionId === h.versionId) continue;
+      const save = await readable(h, await bytesOf(h.key, h.versionId)).catch(() => null);
+      if (!save) continue;
+      await setDoc(doc(db, `users/${me.uid}/shared/${key}`), sharedOf(h, save)).catch((e) => console.warn('cloud: shared', e));
+      shared.set(key, { versionId: h.versionId });
+    }
   }
 
   // ---- DEVICES / ACCOUNT ----
@@ -1288,6 +1837,36 @@ const retailTitles = [...new Set([
       planTime(s) ? fact('Time', planTime(s)) : null,
     ) : '');
   }
+
+  // DOWNLOAD EVERY SAVE: each game's newest save, read two at a time, in one zip named after the day.
+  $('[data-download-all]').addEventListener('click', () => (async () => {
+    const button = $('[data-download-all]');
+    const note = $('[data-download-all-note]');
+    const list = heads.filter((h) => h.versionId);
+    if (!list.length) return toast('No saves in the cloud yet.');
+    button.disabled = true;
+    try {
+      const files = new Array(list.length);
+      let done = 0;
+      let next = 0;
+      const worker = async () => {
+        while (next < list.length) {
+          const i = next++;
+          files[i] = { name: `${list[i].title || 'A game'}.sav`, bytes: await bytesOf(list[i].key, list[i].versionId) };
+          note.textContent = `${++done} of ${list.length}`;
+        }
+      };
+      await Promise.all([worker(), worker()]);
+      const names = uniqueNames(files.map((f) => f.name));
+      const blob = new Blob([zip(files.map((f, i) => ({ name: names[i], bytes: f.bytes })))], { type: 'application/zip' });
+      const a = el('a', { href: URL.createObjectURL(blob), download: `PokeDaisy saves ${new Date().toISOString().slice(0, 10)}.zip` });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+      note.textContent = `${list.length} saves`;
+    } finally {
+      button.disabled = false;
+    }
+  })().catch((e) => { $('[data-download-all-note]').textContent = ''; fail(e); }));
 
   $('[data-delete]').addEventListener('click', () => (async () => {
     if ($('[data-confirm-delete]').value.trim() !== 'DELETE') return toast('Type DELETE first.', true);

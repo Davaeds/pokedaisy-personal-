@@ -22,18 +22,18 @@ export const BOX_SLOTS = 30;
 export const FORMATS = {
   RS: {
     id: 'RS', label: 'Ruby / Sapphire', sb2: 0x890, sb1: 0x3AC0, partyCount: 0x234, party: 0x238, money: 0x490, key: -1, coins: 0x494,
-    flags: 0x1220, vars: 0x1340, nationalMagicOff: 0x1A, nationalMagic: 0xDA, nationalVar: 0x4046, nationalVarValue: 0x302, nationalFlag: 0x836,
+    flags: 0x1220, vars: 0x1340, seen1: 0x938, seen2: 0x3A8C, nationalMagicOff: 0x1A, nationalMagic: 0xDA, nationalVar: 0x4046, nationalVarValue: 0x302, nationalFlag: 0x836,
     badgeFlag: 0x807, regional: 'hoenn', pockets: [['items', 20], ['key', 20], ['balls', 16], ['tmhm', 64], ['berries', 46]], pocketsOff: 0x560,
   },
   E: {
     id: 'E', label: 'Emerald', sb2: 0xF2C, sb1: 0x3D88, partyCount: 0x234, party: 0x238, money: 0x490, key: 0xAC, coins: 0x494,
-    flags: 0x1270, vars: 0x139C, nationalMagicOff: 0x1A, nationalMagic: 0xDA, nationalVar: 0x4046, nationalVarValue: 0x302, nationalFlag: 0x896,
+    flags: 0x1270, vars: 0x139C, seen1: 0x988, seen2: 0x3B24, nationalMagicOff: 0x1A, nationalMagic: 0xDA, nationalVar: 0x4046, nationalVarValue: 0x302, nationalFlag: 0x896,
     badgeFlag: 0x867, regional: 'hoenn', pockets: [['items', 30], ['key', 30], ['balls', 16], ['tmhm', 64], ['berries', 46]], pocketsOff: 0x560,
   },
   FRLG: {
     id: 'FRLG', label: 'FireRed / LeafGreen', sb2: 0xF24, sb1: 0x3D68, partyCount: 0x34, party: 0x38, money: 0x290, key: 0xF20, coins: 0x294,
-    flags: 0xEE0, vars: 0x1000, nationalMagicOff: 0x1B, nationalMagic: 0xB9, nationalVar: 0x404E, nationalVarValue: 0x6258, nationalFlag: 0x840,
-    badgeFlag: 0x820, regional: 'kanto', pockets: [['items', 42], ['key', 30], ['balls', 13], ['tmhm', 58], ['berries', 43]], pocketsOff: 0x310,
+    flags: 0xEE0, vars: 0x1000, seen1: 0x5F8, seen2: 0x3A18, nationalMagicOff: 0x1B, nationalMagic: 0xB9, nationalVar: 0x404E, nationalVarValue: 0x6258, nationalFlag: 0x840,
+    badgeFlag: 0x820, linkRsFlag: 0x844, regional: 'kanto', pockets: [['items', 42], ['key', 30], ['balls', 13], ['tmhm', 58], ['berries', 43]], pocketsOff: 0x310,
   },
 };
 
@@ -412,7 +412,8 @@ export function readGen3(bytes, { names = true, only = null } = {}) {
     saveCount: p.counter,
   };
   const badges = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => flag(f.badgeFlag + i));
-  const game = { family: f.id, label: f.label };
+  // FireRed / LeafGreen link with Ruby / Sapphire / Emerald only after the Sevii Islands (FLAG_SYS_CAN_LINK_WITH_RS).
+  const game = { family: f.id, label: f.label, linkRs: f.linkRsFlag ? flag(f.linkRsFlag) : true };
   if (!names) return { ok: true, game, trainer, badges, party: null, boxes: null, bag: null, dex: null };
 
   const partyCount = Math.min(sb1[f.partyCount], 6);

@@ -161,6 +161,17 @@ class FirebaseCloudApi(
         if (!r.ok) throw refusal(r)
     }
 
+    override fun settings(): CloudSettings? = get("$userUrl/settings/current")?.let {
+        CloudSettings(it.str("text").orEmpty(), it.str("deviceId").orEmpty(), it.str("deviceName").orEmpty(), it.str("appVersion").orEmpty(), it.time("updatedAt") ?: 0)
+    }
+
+    override fun putSettings(text: String, appVersion: String) {
+        if (text.length > CloudLimits.MAX_SETTINGS) throw CloudException(CloudException.Reason.LIMIT, "settings too big")
+        val fields = mapOf("text" to text, "deviceId" to deviceId, "deviceName" to deviceName.take(40), "appVersion" to appVersion.take(20))
+        val r = commit(JSONArray().put(FirestoreJson.write("$userDoc/settings/current", fields, mask = false, serverTime = listOf("updatedAt"))))
+        if (!r.ok) throw refusal(r)
+    }
+
     /** The account's limits and space, from the cloudStatus call (the app can't read its gate document itself). */
     override fun account(): CloudAccount {
         val s = auth.status()

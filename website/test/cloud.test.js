@@ -221,3 +221,51 @@ test('a sprite sheet is kept only if its name is its SHA-256 and it is a sheet-s
   assert.equal(incomingOf(`users/abc/saves/${'f'.repeat(40)}/v1`), null);
   assert.equal(incomingOf(`art/${'f'.repeat(64)}`), null);
 });
+
+// ---- FRIENDS (functions/friends.js) ----
+
+import {
+  makeFriendCode, normalizeFriendCode, displayFriendCode, cleanFriendName, canStep, cleanRecord, cleanMon, cleanGame,
+} from '../functions/friends.js';
+
+test('friend codes: 10 characters, typed back however they are written', () => {
+  assert.equal(makeFriendCode(Buffer.alloc(7)), '0000000000');
+  const c = makeFriendCode();
+  assert.match(c, /^[0-9A-HJKMNP-TV-Z]{10}$/);
+  assert.equal(normalizeFriendCode(displayFriendCode(c).toLowerCase()), c);
+  assert.equal(normalizeFriendCode('ABCDE-1234'), null);
+});
+
+test('the name friends see: plain letters, at most 20', () => {
+  assert.equal(cleanFriendName('  Ash   Ketch '), 'Ash Ketch');
+  assert.equal(cleanFriendName('Lídia_2'), 'Lídia_2');
+  for (const bad of ['', '   ', 'x'.repeat(21), '<script>', 'a@b.com', 'http://x', null]) assert.equal(cleanFriendName(bad), null, String(bad));
+});
+
+test('a trade moves only along its steps, each by its own side', () => {
+  assert.ok(canStep('from', 'escrow', 'offered'));
+  assert.ok(canStep('to', 'offered', 'accepting'));
+  assert.ok(canStep('to', 'accepting', 'accepted'));
+  assert.ok(canStep('from', 'accepted', 'done'));
+  assert.ok(canStep('from', 'offered', 'returning'));
+  assert.ok(!canStep('from', 'accepting', 'returning'), 'no take-back while the friend writes its save');
+  assert.ok(!canStep('to', 'returning', 'accepting'), 'no answer while the sender takes it back');
+  assert.ok(!canStep('to', 'offered', 'accepted'), 'accepting first');
+  assert.ok(!canStep('to', 'accepted', 'done'));
+  assert.ok(!canStep('from', 'done', 'returning'));
+});
+
+test('an offer carries an 80-byte record and a Pokémon\'s plain facts only', () => {
+  const rec = Buffer.alloc(80, 7).toString('base64');
+  assert.equal(cleanRecord(rec), rec);
+  assert.equal(cleanRecord(Buffer.alloc(100).toString('base64')), null);
+  const mon = { species: 64, dex: 64, level: 20, name: 'KADABRA', nickname: null, shiny: false, isEgg: false, types: [14, 14], extra: 'x' };
+  assert.deepEqual(cleanMon(mon), { species: 64, dex: 64, level: 20, name: 'KADABRA', nickname: null, shiny: false, isEgg: false, types: [14, 14] });
+  assert.equal(cleanMon({ ...mon, level: 101 }), null);
+  assert.equal(cleanMon({ ...mon, name: 'x'.repeat(21) }), null);
+  const key = 'a'.repeat(40);
+  assert.deepEqual(cleanGame({ key, title: 'Pokémon Emerald', family: 'E', national: true, extra: 1 }),
+    { key, title: 'Pokémon Emerald', family: 'E', national: true, linkRs: true, english: false });
+  assert.equal(cleanGame({ key, title: 'x', family: 'BW' }), null);
+  assert.equal(cleanGame({ key: '../x', title: 'x', family: 'E' }), null);
+});

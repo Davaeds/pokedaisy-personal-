@@ -27,6 +27,9 @@ import {
 import { toPrune, emailKey, listed, adminRefusal, freshSignIn } from './prune.js';
 import { cleanOverrides, effectiveLimits, refreshGate, refreshAllGates, planOf, toEvict } from './gate.js';
 import { incomingOf, sheetRefusal, ART_MAX_BYTES } from './art.js';
+import {
+  makeFriendCode, normalizeFriendCode, displayFriendCode, cleanFriendName, canStep, OPEN_TRADE_STATES, cleanRecord, cleanMon, cleanGame,
+} from './friends.js';
 
 const OWNER_EMAIL = defineString('CLOUD_OWNER_EMAIL', { default: '' });
 const REGION = 'us-central1';
@@ -228,6 +231,7 @@ export const pollLink = onCall(call(), async (request) => {
 // ---- the account -----------------------------------------------------------------------------------------------
 
 async function deleteEverything(uid) {
+  await dropFriendships(uid).catch((e) => logger.warn('cloud: friends', { uid, e: String(e) }));
   await getStorage().bucket().deleteFiles({ prefix: `users/${uid}/` }).catch((e) => logger.warn('cloud: files', { uid, e: String(e) }));
   await db().recursiveDelete(db().doc(`users/${uid}`));
   await db().doc(`cloudMembers/${uid}`).delete().catch(() => {});
@@ -247,6 +251,204 @@ export const deleteAccount = onCall(call(), async (request) => {
   await deleteEverything(auth.uid);
   await audit('delete', { uid: auth.uid });
   await getAuth().deleteUser(auth.uid).catch(() => {});
+  return { ok: true };
+});
+
+// ---- friends ---------------------------------------------------------------------------------------------------
+//
+// Added by code only (no search, no public profile), each friendship written on both sides by these calls alone:
+// users/{uid}/friends/{fuid} = { name, since }. A friend may read users/{uid}/shared/{game} (what its owner chose to
+// show, firestore.rules) and trade with it (cloudTrades). The code and the name friends see sit in
+// cloudFriendProfiles/{uid}; friendCodes/{code} finds the uid. Removing a friend ends both sides at once.
+
+const profileRef = (uid) => db().doc(`cloudFriendProfiles/${uid}`);
+const friendRef = (uid, fuid) => db().doc(`users/${uid}/friends/${fuid}`);
+
+/** The caller's profile, made on first use with a fresh code and a plain name. */
+async function profileOf(uid) {
+  const ref = profileRef(uid);
+  const s = await ref.get();
+  if (s.exists) return s.data();
+  const p = { code: await freshCode(uid), name: 'Trainer', createdAt: FieldValue.serverTimestamp() };
+  await ref.set(p);
+  return p;
+}
+
+async function freshCode(uid) {
+  for (let i = 0; i < 5; i++) {
+    const code = makeFriendCode();
+    const ref = db().doc(`friendCodes/${code}`);
+    const made = await db().runTransaction(async (tx) => {
+      if ((await tx.get(ref)).exists) return false;
+      tx.set(ref, { uid, createdAt: FieldValue.serverTimestamp() });
+      return true;
+    });
+    if (made) return code;
+  }
+  throw new HttpsError('unavailable', 'try again');
+}
+
+/** Both sides of every friendship of [uid] gone, its profile and code too, its open trades ended (account deletion). */
+async function dropFriendships(uid) {
+  const friends = await db().collection(`users/${uid}/friends`).get();
+  for (const f of friends.docs) await friendRef(f.id, uid).delete().catch(() => {});
+  const p = await profileRef(uid).get();
+  if (p.exists) {
+    await db().doc(`friendCodes/${p.get('code')}`).delete().catch(() => {});
+    await p.ref.delete();
+  }
+  for (const role of ['from', 'to']) {
+    const open = await db().collection('cloudTrades').where(role, '==', uid).where('state', 'in', OPEN_TRADE_STATES).get();
+    // Offers to this account go back to their senders; its own offers are closed (their Pokémon left with its saves).
+    for (const t of open.docs) {
+      await t.ref.update(role === 'to' && ['offered', 'accepting'].includes(t.get('state'))
+        ? { state: 'declined', answer: FieldValue.delete(), updatedAt: FieldValue.serverTimestamp() }
+        : role === 'from' ? { state: 'closed', updatedAt: FieldValue.serverTimestamp(), expireAt: Timestamp.fromMillis(nowMs() + 30 * 86_400_000) } : {});
+    }
+  }
+}
+
+/** The caller's friend code and the name friends see. */
+export const friendInfo = onCall(call(), async (request) => {
+  const who = await requireListed(request);
+  const p = await profileOf(who.uid);
+  const count = (await db().collection(`users/${who.uid}/friends`).count().get()).data().count;
+  return { code: displayFriendCode(p.code), name: p.name, friends: count, max: L.MAX_FRIENDS };
+});
+
+/** A new code: the old one stops working (friends already added stay). */
+export const newFriendCode = onCall(call(), async (request) => {
+  const who = await requireListed(request);
+  const p = await profileOf(who.uid);
+  const code = await freshCode(who.uid);
+  await profileRef(who.uid).update({ code });
+  await db().doc(`friendCodes/${p.code}`).delete().catch(() => {});
+  return { code: displayFriendCode(code) };
+});
+
+/** The name friends see, on the caller's profile and on every friend's copy. */
+export const setFriendName = onCall(call(), async (request) => {
+  const who = await requireListed(request);
+  const name = cleanFriendName(request.data?.name);
+  if (!name) throw new HttpsError('invalid-argument', 'name');
+  await profileOf(who.uid);
+  await profileRef(who.uid).update({ name });
+  const friends = await db().collection(`users/${who.uid}/friends`).get();
+  for (const f of friends.docs) await friendRef(f.id, who.uid).set({ name }, { merge: true }).catch(() => {});
+  return { name };
+});
+
+/** Adds the account whose code was typed, on both sides at once. Wrong codes count toward a slow-down. */
+export const addFriend = onCall(call(), async (request) => {
+  const who = await requireListed(request);
+  const code = normalizeFriendCode(request.data?.code);
+  const found = code ? await db().doc(`friendCodes/${code}`).get() : null;
+  if (!found?.exists) {
+    if (await rateLimited(`friend_${who.uid}`, L.FRIEND_MISSES_PER_UID)) throw new HttpsError('resource-exhausted', 'slow down');
+    throw new HttpsError('not-found', 'no such code');
+  }
+  const other = found.get('uid');
+  if (other === who.uid) throw new HttpsError('invalid-argument', 'yourself');
+  const gateOf = await db().doc(`cloudMembers/${other}`).get();
+  if (!gateOf.exists || gateOf.get('active') !== true) throw new HttpsError('not-found', 'no such code');
+  const [mine, theirs] = await Promise.all([profileOf(who.uid), profileOf(other)]);
+  for (const uid of [who.uid, other]) {
+    const n = (await db().collection(`users/${uid}/friends`).count().get()).data().count;
+    if (n >= L.MAX_FRIENDS) throw new HttpsError('resource-exhausted', 'too many friends');
+  }
+  await db().runTransaction(async (tx) => {
+    const a = friendRef(who.uid, other);
+    const b = friendRef(other, who.uid);
+    if ((await tx.get(a)).exists) throw new HttpsError('already-exists', 'already friends');
+    tx.set(a, { name: theirs.name, since: FieldValue.serverTimestamp() });
+    tx.set(b, { name: mine.name, since: FieldValue.serverTimestamp() });
+  });
+  await audit('friend', { uid: who.uid, friend: other });
+  return { uid: other, name: theirs.name };
+});
+
+/** Ends a friendship on both sides; offers between the two go back to their senders. */
+async function unfriend(uid, other) {
+  await Promise.all([friendRef(uid, other).delete(), friendRef(other, uid).delete()]);
+  for (const [from, to] of [[uid, other], [other, uid]]) {
+    const open = await db().collection('cloudTrades').where('from', '==', from).where('to', '==', to).where('state', '==', 'offered').get();
+    for (const t of open.docs) await t.ref.update({ state: 'declined', updatedAt: FieldValue.serverTimestamp() });
+  }
+}
+
+export const removeFriend = onCall(call(), async (request) => {
+  const who = await requireListed(request);
+  const other = typeof request.data?.uid === 'string' ? request.data.uid : '';
+  if (!other || other.length > 128) throw new HttpsError('invalid-argument', 'uid');
+  await unfriend(who.uid, other);
+  return { ok: true };
+});
+
+/** REPORT: the admin page's audit gets it, and the friendship ends. */
+export const reportFriend = onCall(call(), async (request) => {
+  const who = await requireListed(request);
+  const other = typeof request.data?.uid === 'string' ? request.data.uid : '';
+  const reason = ['name', 'trades', 'other'].includes(request.data?.reason) ? request.data.reason : 'other';
+  if (!other || other.length > 128) throw new HttpsError('invalid-argument', 'uid');
+  await db().collection('cloudReports').add({ from: who.uid, about: other, reason, at: FieldValue.serverTimestamp() });
+  await audit('report', { uid: who.uid, about: other, reason });
+  await unfriend(who.uid, other);
+  return { ok: true };
+});
+
+// ---- trades between friends ------------------------------------------------------------------------------------
+//
+// cloudTrades/{id}: each page writes only its own save; this keeps the offer and its state (friends.js' TRADE_STEPS),
+// one transaction per step, so the two pages never both act on one Pokémon. Read by the two friends (firestore.rules).
+
+/** A new offer: [record] (the Pokémon, still in the sender's save: state escrow) to friend [to]. */
+export const tradeOffer = onCall(call(), async (request) => {
+  const who = await requireListed(request);
+  const to = typeof request.data?.to === 'string' ? request.data.to : '';
+  const record = cleanRecord(request.data?.record);
+  const mon = cleanMon(request.data?.mon);
+  const game = cleanGame(request.data?.game);
+  if (!to || !record || !mon || !game) throw new HttpsError('invalid-argument', 'offer');
+  if (!(await friendRef(who.uid, to).get()).exists) throw new HttpsError('permission-denied', 'not friends');
+  const open = await db().collection('cloudTrades').where('from', '==', who.uid).where('state', 'in', OPEN_TRADE_STATES).count().get();
+  if (open.data().count >= L.MAX_OPEN_TRADES) throw new HttpsError('resource-exhausted', 'too many offers');
+  const [mine, theirs] = await Promise.all([profileOf(who.uid), friendRef(who.uid, to).get()]);
+  const ref = await db().collection('cloudTrades').add({
+    from: who.uid, to, fromName: mine.name, toName: theirs.get('name') ?? 'Trainer', state: 'escrow',
+    offer: { record, mon, game }, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+  });
+  return { id: ref.id };
+});
+
+/** One step of a trade (friends.js' TRADE_STEPS); `accepting` carries the friend's answer: its Pokémon and game. */
+export const tradeStep = onCall(call(), async (request) => {
+  const who = await requireListed(request);
+  const id = typeof request.data?.id === 'string' && /^[A-Za-z0-9]{10,40}$/.test(request.data.id) ? request.data.id : null;
+  const next = request.data?.state;
+  if (!id || typeof next !== 'string') throw new HttpsError('invalid-argument', 'step');
+  const ref = db().doc(`cloudTrades/${id}`);
+  await db().runTransaction(async (tx) => {
+    const t = await tx.get(ref);
+    if (!t.exists) throw new HttpsError('not-found', 'no such trade');
+    const role = t.get('from') === who.uid ? 'from' : t.get('to') === who.uid ? 'to' : null;
+    if (!role) throw new HttpsError('permission-denied', 'not yours');
+    if (!canStep(role, t.get('state'), next)) throw new HttpsError('failed-precondition', `moved: ${t.get('state')}`);
+    const change = { state: next, updatedAt: FieldValue.serverTimestamp() };
+    if (next === 'accepting') {
+      if (!(await tx.get(friendRef(who.uid, t.get('from')))).exists) throw new HttpsError('permission-denied', 'not friends');
+      const answer = { record: cleanRecord(request.data?.record), mon: cleanMon(request.data?.mon), game: cleanGame(request.data?.game) };
+      if (!answer.record || !answer.mon || !answer.game) throw new HttpsError('invalid-argument', 'answer');
+      change.answer = answer;
+    }
+    if (role === 'to' && next === 'offered') change.answer = FieldValue.delete();
+    if (next === 'closed' || next === 'done') {
+      // The Pokémon are in their saves now: the records go, the rest stays 30 days for both lists.
+      change.offer = { mon: t.get('offer.mon'), game: t.get('offer.game') };
+      if (t.get('answer')) change.answer = { mon: t.get('answer.mon'), game: t.get('answer.game') };
+      change.expireAt = Timestamp.fromMillis(nowMs() + 30 * 86_400_000);
+    }
+    tx.update(ref, change);
+  });
   return { ok: true };
 });
 
@@ -437,6 +639,13 @@ export const cloudDaily = onSchedule({ schedule: 'every day 04:00', region: REGI
     await s.ref.update({ status: 'deleted', deletedAt: FieldValue.serverTimestamp() });
     await audit('purge', { email: s.id });
   }
+  // Offers nobody answered in TRADE_DAYS go back to their senders.
+  const stale = await db().collection('cloudTrades').where('state', '==', 'offered')
+    .where('updatedAt', '<', Timestamp.fromMillis(nowMs() - L.TRADE_DAYS * 86_400_000)).get();
+  for (const t of stale.docs) await t.ref.update({ state: 'declined', updatedAt: FieldValue.serverTimestamp() });
+  // Finished trades are kept 30 days for both friends' lists.
+  const old = await db().collection('cloudTrades').where('expireAt', '<', Timestamp.now()).get();
+  for (const t of old.docs) await t.ref.delete();
   // Every gate checked against what it mirrors, and every account's space counted again from its files.
   await refreshAllGates(db(), getAuth());
   const gates = await db().collection('cloudMembers').get();

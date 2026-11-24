@@ -18,6 +18,9 @@ const FIRST_HM = 339;
 const SHEDINJA = 303;
 const PARTY_MON = 100;
 const BOX_MON = 80;
+const DEX = 0x18;
+const UNOWN = 201;
+const SPINDA = 308;
 
 const u16 = (b, o) => b[o] | (b[o + 1] << 8);
 const u32 = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
@@ -44,6 +47,21 @@ export const encodable = (s) => [...s].every((c) => CHARS.has(c));
 function encodeName(s, size) {
   const out = new Uint8Array(size).fill(0xFF);
   [...s].forEach((c, i) => { out[i] = CHARS.get(c); });
+  return out;
+}
+
+/** [species]' English name as gSpeciesNames stores it (capitals, EOS, 0 padding: 11 bytes), or null. */
+function englishName(species) {
+  const name = String(DATA.species[species] ?? '').toUpperCase();
+  if (!name || [...name].length > 10) return null;
+  const out = new Uint8Array(10);
+  let i = 0;
+  for (const c of name) {
+    const v = c === 'É' ? 0x1B : CHARS.get(c);
+    if (v == null) return null;
+    out[i++] = v;
+  }
+  if (i < 10) out[i] = 0xFF;
   return out;
 }
 
@@ -139,6 +157,27 @@ export function editGen3(file) {
     return theirs.length === mine.length && theirs.every((c, i) => c === mine[i]);
   }
 
+  // The Pokédex: SaveBlock2.pokedex (+0x18) owned[] at +0x10 and seen[] at +0x44, SaveBlock1's two seen copies, a bit
+  // per National Dex number; GetSetPokedexFlag clears a flag whose copies disagree, so all three move together.
+  const bit = (b, off, n) => ((b[off + ((n - 1) >> 3)] >> ((n - 1) & 7)) & 1) === 1;
+  const setBit = (b, off, n) => { b[off + ((n - 1) >> 3)] |= 1 << ((n - 1) & 7); };
+  /** UpdatePokedexForReceivedMon: seen everywhere, and owned (Unown's / Spinda's personality kept) the first time. */
+  function markCaught(species, personality) {
+    const n = DATA.national[species] ?? 0;
+    if (n < 1 || n > 386) return;
+    const first = !(bit(sb2, DEX + 0x10, n) && bit(sb2, DEX + 0x44, n) && bit(sb1, f.seen1, n) && bit(sb1, f.seen2, n));
+    setBit(sb2, DEX + 0x44, n);
+    setBit(sb1, f.seen1, n);
+    setBit(sb1, f.seen2, n);
+    if (first) {
+      setBit(sb2, DEX + 0x10, n);
+      if (species === UNOWN) put32(sb2, DEX + 0x04, personality >>> 0);
+      if (species === SPINDA) put32(sb2, DEX + 0x08, personality >>> 0);
+    }
+  }
+  const flagOn = (id) => ((sb1[f.flags + (id >> 3)] >> (id & 7)) & 1) === 1;
+  const nationalOn = () => sb2[f.nationalMagicOff] === f.nationalMagic && u16(sb1, f.vars + (f.nationalVar - 0x4000) * 2) === f.nationalVarValue && flagOn(f.nationalFlag);
+
   /** The pockets in order with each stack's place: { pocket, off, slots }. */
   const pockets = (() => {
     let off = f.pocketsOff;
@@ -211,6 +250,72 @@ export function editGen3(file) {
       if (!n.trim() || [...n].length > LIMITS.nickname) refuse('A nickname is 1 to 10 characters.');
       if (!encodable(n)) refuse('Use letters, numbers and simple punctuation the games can write.');
       b.set(encodeName(n, 10), off + 0x08);
+      mark();
+    },
+
+    // ---- trades between friends (gen3-trade.js decides what may go; these write it the game's way) ----
+
+    /** A copy of the 80-byte record at PC [box] [slot]. */
+    pcRecord(box, slot) {
+      const [b, off] = where({ box, slot });
+      if (!decodeBoxMon(b, off)) refuse('No Pokémon there.');
+      return b.slice(off, off + BOX_MON);
+    },
+    /** Empties PC [box] [slot]: the Pokémon left in a trade. */
+    takeOut(box, slot) {
+      const [b, off] = where({ box, slot });
+      if (!decodeBoxMon(b, off)) refuse('No Pokémon there.');
+      b.fill(0, off, off + BOX_MON);
+      mark();
+    },
+    /** Whether the party or the PC holds the Pokémon with [personality] and [otId]. */
+    holds(personality, otId) {
+      const same = (b, off) => u32(b, off) === personality >>> 0 && u32(b, off + 4) === otId >>> 0 && decodeBoxMon(b, off);
+      for (let i = 0; i < Math.min(sb1[f.partyCount], 6); i++) if (same(sb1, f.party + i * PARTY_MON)) return true;
+      for (let i = 0; i < 14 * 30; i++) if (same(storage, 4 + i * BOX_MON)) return true;
+      return false;
+    },
+    /**
+     * [record] (80 bytes, from a friend's save) into the first empty PC slot, as a trade lands it: the Pokédex told,
+     * then [evolution] ({ into, item }, gen3-trade.js's tradeEvolution) applied: the item it needed used up, its name
+     * changed when it was the species' own. Returns { box, slot }.
+     */
+    receive(record, evolution = null) {
+      if (!(record instanceof Uint8Array) || record.length !== BOX_MON) refuse("That Pokémon can't be read.");
+      const raw = decodeBoxMon(record, 0);
+      if (!raw || raw.badEgg) refuse("That Pokémon can't be read.");
+      if (this.holds(raw.personality, raw.otId)) refuse('This save already has that Pokémon.');
+      let at = null;
+      for (let i = 0; i < 14 * 30 && !at; i++) if (!decodeBoxMon(storage, 4 + i * BOX_MON)) at = { box: Math.floor(i / 30), slot: i % 30 };
+      if (!at) refuse('The PC is full.');
+      const rec = record.slice();
+      if (!raw.isEgg) markCaught(raw.species, raw.personality);
+      if (evolution && !raw.isEgg) {
+        const d = dataOf(rec, 0);
+        put16(d, 0, evolution.into);
+        if (evolution.item) put16(d, 2, 0);
+        putData(rec, 0, d);
+        // A name as the game compares it: up to its EOS.
+        const upToEos = (b) => { const e = b.indexOf(0xFF); return [...(e < 0 ? b : b.subarray(0, e))]; };
+        const was = englishName(raw.species);
+        if (was && upToEos(rec.subarray(0x08, 0x12)).join() === upToEos(was).join()) {
+          const now = englishName(evolution.into);
+          if (now) rec.set(now, 0x08);
+        }
+        markCaught(evolution.into, raw.personality);
+      }
+      storage.set(rec, 4 + (at.box * 30 + at.slot) * BOX_MON);
+      mark();
+      return at;
+    },
+    /** What any trade with [partnerFamily] does after: Ruby / Sapphire get their National Dex from FireRed / LeafGreen / Emerald. */
+    afterTrade(partnerFamily) {
+      if (f.id !== 'RS' || partnerFamily === 'RS' || nationalOn()) return;
+      sb2[f.nationalMagicOff] = f.nationalMagic;
+      put16(sb1, f.vars + (f.nationalVar - 0x4000) * 2, f.nationalVarValue);
+      sb1[f.flags + (f.nationalFlag >> 3)] |= 1 << (f.nationalFlag & 7);
+      sb2[DEX + 1] = 1; // mode: national
+      sb2[DEX] = 0; // order: numerical
       mark();
     },
 

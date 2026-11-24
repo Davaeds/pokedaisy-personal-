@@ -167,7 +167,15 @@ interface CloudApi {
     fun uploadArt(sha256: String, png: ByteArray)
     /** Names the sheet [gameKey]'s sprites are in. */
     fun setGameArt(gameKey: String, art: GameArt)
+
+    /** The settings file a device sent ([putSettings]), or null: SETTINGS > USE CLOUD SETTINGS. */
+    fun settings(): CloudSettings?
+    /** This device's settings file ([com.pokedaisy.app.SettingsBackup]'s text) as the account's, over any before. */
+    fun putSettings(text: String, appVersion: String)
 }
+
+/** One device's settings file in the cloud, for another device to take on purpose. */
+data class CloudSettings(val text: String, val deviceId: String, val deviceName: String, val appVersion: String, val updatedAt: Long)
 
 /**
  * An account's plan and limits ([CloudLimits]' defaults until the server answers) and what it uses: cloud space, saves

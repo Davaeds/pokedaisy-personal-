@@ -126,3 +126,20 @@ One-time setup (none of it goes through the website workflow, which deploys host
 Without step 2-4's function, submissions still land in Firestore (rules deployed) - read them in the console.
 Rotate the token by setting the secret again and redeploying the function. Test the rules locally with
 `npx firebase-tools emulators:exec --only firestore "<script>"` (no project needed).
+
+## Cloud pages on the dev server
+
+`/cloud/` and `/admin/cloud/` on `npm run dev` use the real project (`.env`'s `PUBLIC_FIREBASE_*`, git-ignored). Google's
+sign-in only reaches a page on the auth domain's own site, so the dev server is its own auth domain: it passes `/__/auth/*`
+and `/__/firebase/*` on to Firebase (`astro.config.mjs`), and Firebase opens that page over https, so make a localhost
+certificate once and open `https://localhost:<port>/cloud/` (Chrome asks once to accept it):
+
+```sh
+mkdir -p node_modules/.dev-cert && openssl req -x509 -newkey rsa:2048 -nodes -days 825 \
+  -keyout node_modules/.dev-cert/key.pem -out node_modules/.dev-cert/cert.pem \
+  -subj /CN=localhost -addext subjectAltName=DNS:localhost,IP:127.0.0.1
+```
+
+The Google sign-in client then needs `https://localhost:<port>/__/auth/handler` among its authorized redirect URIs (Google
+Cloud console, APIs & Services, Credentials, the web client), and `localhost` must stay in Authentication's authorized
+domains. Without the certificate the dev server stays on http and only `?preview` works.

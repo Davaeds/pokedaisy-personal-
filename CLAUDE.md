@@ -62,6 +62,13 @@ later), never "testers"; `cloudMembers/{uid}` is each one's gate (functions/gate
 the player picks, nothing lost) and the rules (a head moves only rev -> rev + 1). Never write a save without a backup first (`SaveHooks.backup`), never
 while a core has it open, never count a blank save as progress; save files only, no states (the user's call). Sign-in: Google (Credential Manager) or a code
 (`/link/`, ADD A DEVICE). Players' web page `/cloud/` (a Gen 3 or DS save's trainer / party / PC / bag / Pokédex read in the browser: `website/src/lib/saves/gen3.js` / `nds.js`, keep in step with the app's save readers; its EDIT tab writes Gen 3 saves the game's way, `website/src/lib/saves/gen3-edit.js`, the app's Gen3SaveData edits in JavaScript, game-possible values only; `gen3-data.json` from `scripts/gen-save-data.mjs`, `ds-data.json` from `scripts/gen_web_ds_data.py` and the player's carts; sprites: one sheet per game from the player's own ROM, `cloud/CloudArt.kt`, kept once server-side and readable only by accounts that sent it themselves, `functions/art.js`). Removed members: cut off at once, data deleted after 30 days.
+**More cloud** (2026-11-25, the user's picks of the low-risk ones): SETTINGS on the app's CLOUD SYNC page (the SETTINGS
+FILE's text in `users/{uid}/settings/current`; `cloud_*` prefs never travel), the web's SHOW WHAT CHANGED and DOWNLOAD
+EVERY SAVE, and **FRIENDS** (by code only: no search, no public profile, no free text between players; a friend reads only
+what SHOW TO FRIENDS wrote, `users/{uid}/shared/{game}`) with **trades** between friends' Gen 3 retail saves, PC to PC by the
+games' rules (`website/src/lib/saves/gen3-trade.js` = Gen3Trade.kt, keep in step; `cloudTrades` and its one-transaction steps,
+`functions/friends.js`). Keep it friends-only: never a public pool, search, chat, public pages with game sprites, selling,
+or Nintendo's service names (GTS, Wonder Trade...). docs/DEVELOPMENT.md's "Friends and trades".
 
 ## The user manual (`docs/manual/`): keep it current
 

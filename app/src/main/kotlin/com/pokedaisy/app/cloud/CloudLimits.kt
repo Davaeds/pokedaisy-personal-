@@ -13,6 +13,8 @@ object CloudLimits {
     /** BACKUPS PER GAME: the choices and the default (versions kept per game in the cloud). */
     val KEEP_CHOICES = listOf(3, 5, 10, 20)
     const val KEEP_DEFAULT = 10
+    /** A settings file in the cloud, in characters (a Firestore document; functions/cloud-limits.js' MAX_SETTINGS). */
+    const val MAX_SETTINGS = 900_000
     /** The most BACKUPS PER GAME the server takes. */
     const val MAX_KEEP = 50
     /**

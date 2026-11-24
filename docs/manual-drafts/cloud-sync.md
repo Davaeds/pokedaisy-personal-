@@ -117,11 +117,53 @@ stay as they are. `Save to cloud` makes your changes the newest save, which your
 save it replaces stays in its history, so you can always go back. `Download file` gives you the changed save instead. Each
 Pokémon shows with its own picture once the app has synced that game: the pictures come from your own copy of the game.
 
+On the web, `Save history` has `Show what changed`: next to each save, what happened since the one before it, like more
+play time, a new badge, new Pokédex entries, a Pokémon that joined, evolved or leveled up. A play time that went back
+means an older save came in. `Account` has `Download every save`: the newest save of every game in your cloud, in one zip.
+
+## Your settings on another device
+
+Under `SETTINGS` on the `CLOUD SYNC` page, `SEND MY SETTINGS` puts this device's settings, buttons, hotkeys and cheats in
+your cloud. On another device, `USE CLOUD SETTINGS` takes them: every setting there becomes the one you sent, then the app
+starts again. Sign-ins and keys never go, and each device keeps its own cloud setup (its name, `SYNC SAVES` and
+`MOBILE DATA`). It's the same file as `SETTINGS FILE`, without the file to carry around.
+
+## Friends
+
+On the web, `Friends` has your friend code. Give it to someone you know; they type it under `Add a friend`, and you're
+friends on both sides. Nobody can find you any other way: there's no search and no public profile. `New code` stops the
+old one (friends you have stay), and `Friends see you as` is the name they see.
+
+A game's `Overview` has `Show to friends`. Your friends then see that game's trainer, badges, play time, Pokédex count and
+party, and nothing else of the save. It follows your newest save by itself. A friend's page shows the games they chose to
+show you; their Pokémon show with pictures from your own copy of the same game, when you have it.
+
+`Remove` ends a friendship on both sides. `Report` tells PokeDaisy and removes them too.
+
+## Trading with a friend
+
+FireRed, LeafGreen, Ruby, Sapphire and Emerald saves trade with a friend's, PC to PC, by the games' own rules: a game
+without its National Dex yet takes only its own region's Pokémon and no eggs, FireRed and LeafGreen link with the Hoenn
+games only after the Sevii Islands, and Mail stays with its save.
+
+1. On a friend's page, `Offer a trade`: pick your game, then a Pokémon from its PC. It leaves your save right away and
+   waits for your friend.
+2. Your friend sees it under `Trades` and picks `Answer`: one of their games and a PC Pokémon to send back. Pokémon that
+   evolve by trading evolve as they arrive, as they would in the games.
+3. Back on your `Friends` page, `Take yours in` puts their Pokémon in your PC.
+
+An offer nobody answers in 14 days comes back: `Take it back` returns it to your PC, any time before your friend answers.
+Each step is saved as your game's next save, which your devices get the next time they sync, so close the game on your
+devices first (the page waits while one has it open). A trade stopped halfway (a page closed, no connection) waits on your
+`Friends` page with a button to finish it or take it back; nothing is lost and nothing is copied.
+
 ## The terms, in short
 
 - The cloud keeps your save files and their older copies, never games. Put only saves of games you own there.
 - Your saves are yours and private to your account. Nobody else can read them, and they aren't sold or shared.
 - Keep your own copies too: the cloud is a convenience, with no promise it never loses anything.
 - An account that stores files it has no right to, or misuses the service, can be closed and its files deleted (see [Legal, copyright and DMCA](legal.md#repeat-infringers)).
+- Friends see only what you choose to show them. Trades are between friends, for free: no selling Pokémon or saves, and
+  no trading Pokémon a game couldn't have. Someone who does can be removed.
 - Taken off the list, your files are deleted 30 days later; `DELETE CLOUD DATA` deletes them at once.
 - A paid tier, when there is one, is billed by the platform you join it on, under that platform's terms.

@@ -17,6 +17,7 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
     val gameArt = mutableMapOf<String, GameArt>()
     var artUploads = 0
     var keep = CloudLimits.KEEP_DEFAULT
+    var settings: CloudSettings? = null
     /** The account's limits (the admin's override in tests); usedBytes is worked out from what's stored. */
     var limits = CloudAccount()
     var enabled = true
@@ -102,6 +103,13 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
         override fun revoke(did: String) { gate(); devices[did]?.let { devices[did] = it.copy(revoked = true) } }
         override fun renameDevice(name: String, appVersion: String) {
             gate(); devices[deviceId]?.let { devices[deviceId] = it.copy(name = name, appVersion = appVersion, lastSeen = now) }
+        }
+
+        override fun settings(): CloudSettings? { gate(); return settings }
+        override fun putSettings(text: String, appVersion: String) {
+            gate()
+            if (text.length > CloudLimits.MAX_SETTINGS) throw CloudException(CloudException.Reason.LIMIT, "settings too big")
+            settings = CloudSettings(text, deviceId, deviceName, appVersion, now)
         }
 
         override fun keepVersions(): Int { gate(); return keep }

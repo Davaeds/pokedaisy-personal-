@@ -28,7 +28,8 @@ object SettingsBackup {
         "setup_done", "setup_requested", "app_open_count", "new_feature_since", "light_companion_measured_v2",
         "fold_seen", "crash_reports_enabled", "crash_reports_asked",
     )
-    private val DEVICE_PREFIXES = listOf("debug_")
+    /** debug_: a debug build's switches; cloud_: this device's CLOUD SYNC setup (its name, what it syncs, mobile data). */
+    private val DEVICE_PREFIXES = listOf("debug_", "cloud_")
 
     /** Text files kept beside the preferences, by their name in the file: GAME BUTTONS, HOTKEYS and each game's cheats. */
     const val CONTROLS_FILE = "controls.properties"

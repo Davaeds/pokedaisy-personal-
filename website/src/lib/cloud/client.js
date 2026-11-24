@@ -16,7 +16,10 @@ import { getStorage } from 'firebase/storage';
 
 const config = {
   apiKey: import.meta.env.PUBLIC_FIREBASE_API_KEY,
-  authDomain: import.meta.env.PUBLIC_FIREBASE_AUTH_DOMAIN || 'pokedaisy.com',
+  // Google's sign-in hands its answer to the page through the auth domain, which must be the page's own site (Chrome won't
+  // pass it across sites: the popup finished and the page never heard). The live site is pokedaisy.com itself; the dev
+  // server passes /__/auth on to Firebase (astro.config.mjs), so there it's the dev server's own host.
+  authDomain: import.meta.env.DEV && typeof location !== 'undefined' ? location.host : (import.meta.env.PUBLIC_FIREBASE_AUTH_DOMAIN || 'pokedaisy.com'),
   projectId: import.meta.env.PUBLIC_FIREBASE_PROJECT_ID || 'pokedaisy',
   storageBucket: import.meta.env.PUBLIC_FIREBASE_STORAGE_BUCKET,
   appId: import.meta.env.PUBLIC_FIREBASE_APP_ID,
@@ -61,6 +64,16 @@ export async function call(name, data = {}) {
 export function whyText(e) {
   const code = e?.code ?? '';
   const message = e?.message ?? '';
+  // On a dev server every failure is logged and named on the page: a quiet one (a popup that closed) hid why sign-in failed.
+  if (import.meta.env.DEV && e) {
+    console.error('[cloud]', code, message, e);
+    const words = whyWords(code, message);
+    return `${words || 'Stopped.'} (${code || message})`;
+  }
+  return whyWords(code, message);
+}
+
+function whyWords(code, message) {
   if (message.includes('invite only') || code === 'auth/admin-restricted-operation' || message.includes('BLOCKING_FUNCTION')) {
     return "Cloud sync is invite only while it's tested, and this account isn't on the list.";
   }
@@ -86,6 +99,11 @@ export async function signInWithGoogle() {
     if (e?.code === 'auth/multi-factor-auth-required') return { needsCode: true, resolver: getMultiFactorResolver(cloud().auth, e) };
     throw e;
   }
+}
+
+/** A sign-in that stopped for the account's authenticator code: its resolver (for [finishSecondFactor]), else null. */
+export function secondFactorOf(e) {
+  return e?.code === 'auth/multi-factor-auth-required' ? getMultiFactorResolver(cloud().auth, e) : null;
 }
 
 /** The 6-digit code from an authenticator app, for an account with a second factor. */

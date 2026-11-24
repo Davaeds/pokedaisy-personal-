@@ -55,3 +55,14 @@ export const RATE_WINDOW_MINUTES = 10;
 /** The admin page's sign-in lasts this long (with its authenticator); destructive web actions want a fresher one. */
 export const ADMIN_FRESH_SECONDS = 30 * 24 * 3600;
 export const DELETE_FRESH_SECONDS = 5 * 60;
+
+// SETTINGS FROM THE CLOUD: one settings file (the app's SettingsBackup text) per account, in a Firestore document.
+export const MAX_SETTINGS = 900000;
+
+// FRIENDS: added by code (no search), each one's games shown only by its owner's choice; trades between friends' saves.
+export const MAX_FRIENDS = 50;
+export const FRIEND_NAME_MAX = 20;
+export const FRIEND_MISSES_PER_UID = 10;
+export const MAX_OPEN_TRADES = 10;
+/** An offer nobody answered goes back to its sender after this many days. */
+export const TRADE_DAYS = 14;
