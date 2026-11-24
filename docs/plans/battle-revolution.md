@@ -1,0 +1,93 @@
+# Pokemon Battle Revolution in the app: plan (2026-11-25)
+
+The first Wii game. Working notes for the branch; they move into docs/DEVELOPMENT.md (and the manual) once it ships.
+
+## Decisions
+
+- **Dolphin, keys and all** (the user's call, 2026-11-25): Dolphin's IOS carries the Wii common key and SD key in its
+  source, as its own app ships them. That's accepted for Wii; the 3DS games' "no keys" rule (Azahar's key blob) stays.
+- Dolphin at tag **2609b** (2026-11-07, the newest stable).
+
+## What we have
+
+- The disc: `~/Downloads/Game ROMs & Emulation/wii/Pokemon Battle Revolution (USA).rvz` (unpacked from the
+  torrentzipped `~/Downloads/Pokemon Battle Revolution (USA).zip`): Dolphin's compressed format, zstd 19, 128 KiB
+  chunks, 1,044,785,632 bytes. Game id **RPBE01**, title id 0001000052504245, NTSC-U, revision 0. `dolphin-tool
+  verify`: no problems, CRC32 3bb40b20, SHA-1 dbb81d960549f82514c5669de460c345bed76a65 (an "NKIT v1" mark in the
+  file's header area: it went through NKit before RVZ; it plays all the same).
+- A save: none existed, so one was made headless (name PAW, play time 0:04, a Rental Pass):
+  `~/Downloads/Game ROMs & Emulation/wii/saves/RPBE01/` (`GeniusPbr/PbrSaveData`, 3,670,016 bytes, + `banner.bin`).
+- **pret/pokerevo**: a decompilation of the **PAL** release (builds `main.dol`, `pbr_pal.sha1`), mostly asm, last
+  pushed 2024-10. Useful for symbol names and struct shapes; the USA build's addresses get mapped from it by code
+  matching (our `port_*` way), then checked live.
+- PKHeX reads / writes PBR saves (`SAV4BR`: its own encryption, big-endian PK4 records). Its rules are the reference
+  for the save tools, as they were for POKE TRANSFER.
+- Controls (Nintendo's listing): Wii Remote only, pointer or **held sideways** (D-pad, 1, 2). No Classic / GameCube
+  controller. The DS link (Diamond / Pearl as the controller, Pokemon sent over) can't be emulated.
+
+## How it would be built (the 3DS games' path)
+
+- **Core: Dolphin** (`third_party/dolphin`, GPL-2.0-or-later, fine under our GPLv3), its core libraries only (Core,
+  DiscIO, VideoCommon + Vulkan / OGL ES, AudioCommon, InputCommon), linked into a module of our own (`wii/`, like
+  `n3ds/`) with our own JNI front end (`pk_wii`), not Dolphin's Android app: the companion needs the emulated memory
+  (MEM1 24 MB at 0x80000000, MEM2 64 MB at 0x90000000) directly. Qt, updater, analytics, NetPlay, Discord, the Wii
+  network services off. Our changes as one patch (`third_party/patches/dolphin-pokedaisy.patch` + a check script,
+  melonDS's / Azahar's way).
+- **Behind `FeatureFlags.wii`** (off; `-Ppokedaisy.wii=true`), no NEW tag / manual / website until it ships.
+- **Headless first**: `native-capture/wii_dump` on the Mac from the same sources (Metal, no window): boot, the Wii
+  Remote's buttons and pointer, frames, shots, `mem1` / `mem2` dumps, states. All RAM mapping happens there.
+- **Library**: `.rvz` / `.iso` / `.wbfs` / `.wia` / `.gcz` by their disc header (game id + Wii magic), played in place,
+  never copied (`LaunchActivity`'s copy cap stays). Zips: the 3DS games' offer to unpack once.
+- **Save**: Dolphin's NAND under our files, one per game (`title/00010000/52504245/data/`), copied to
+  `pokedaisy-backups/` before every start; states never carry or overwrite it; LOAD SAVE takes a Dolphin data folder or
+  a `data.bin`.
+- **Screens**: PBR is 16:9 (SYSCONF's widescreen on). Two screens: the game on top (the Thor's 1920x1080 is 16:9), the
+  companion below. One screen: the companion window, as for GBA games.
+- **Input**: the device's buttons as a sideways Wii Remote (D-pad turned, A = 2, B = 1, START = +, SELECT = -) through
+  Dolphin's input overrider (the API its Android touch pad uses; `wii_dump` drives the same one). **The game starts in
+  pointer mode** and its first-run lesson needs the pointer (found headless): the app needs one too, a tap on the game
+  screen aiming it (and the right stick), at least until the player picks sideways controls in its OPTIONS (Wii Remote
+  Control Type A / Type B / Sideways).
+
+## What the companion gives it
+
+PBR is battles only: no field, map, bag or guide. So:
+
+1. **BATTLE**: INFO / SUGGESTIONS / FOE TEAM from its battle structures (Gen 4 rules, DP's chart), the battlers'
+   abilities / items / stats as on the DS.
+2. **BATTLE BUTTONS / one-tap moves**: FIGHT, the moves and the switch picked from the companion by writing PBR's
+   menu cursors (the GBA way), so the Wii Remote's menus never need the pointer.
+3. **PARTY**: the battle pass in use, with summaries.
+4. **Save tools** (TOOLS): PBR's save in the SAVE EDITOR (passes, boxes), and **SEND TO BATTLE REVOLUTION**: Pokemon
+   from a Diamond / Pearl save into PBR's boxes by the game's own rules (PKHeX's as the check). This stands in for the
+   DS link, the only way a player gets their own team into the game; without it there are only the rental passes.
+
+## Milestone 1: done (2026-11-25)
+
+Dolphin builds headless on the Mac in our tree with no change to it (`native-capture/wii_dump/hook.cmake` adds our target
+to Dolphin's own build), `wii_dump` boots the disc (~5 ms a frame on Metal), and a new game was played to its first save,
+which loads on a clean NAND. Findings:
+
+- Dolphin needs its `Data/Sys` (game settings): without it `GameSettings/RPB.ini`'s texture cache setting isn't applied
+  and PBR's text loses letters. The app must ship Sys (or at least RPB's settings) the same way.
+- The game's text tables are UTF-16BE in MEM2 (0x91B0_0000 on), a help for finding screens; the Wii Remote's status
+  ring at 0x80520420 (stride 0x60) shows the buttons the game read.
+- Dolphin's own PBR fix (`RPBE01.ini`: two words patched at 0x80244A94, a bug of the game's) comes with Sys.
+
+## Milestones
+
+1. Spike (Mac, headless): Dolphin builds inside our tree; `wii_dump` boots the disc to the title; a new game saved. Done.
+2. Mapping: battle state (both sides' battlers, HP, moves, PP, the foe's six), the menu and its cursors, from the
+   PAL decomp's symbols ported to USA and dump diffs; fixtures `pbr_battle*` like every `*_battle`.
+3. In the app behind the flag: the `wii/` module for arm64, play, saves + backups, states, FF, both screen layouts,
+   the input map. On the Thor (an RP6 check for heat).
+4. Companion: BATTLE, then the buttons, then PARTY.
+5. Save tools: the PBR save editor, then SEND TO BATTLE REVOLUTION.
+6. When the flag goes: manual page, NEW tags, ROM_FEATURES row, README / website, NOTICE + LICENSES (Dolphin).
+
+## Open
+
+- APK size (Dolphin's libraries: likely 15-25 MB; measure), and whether the module should be a separate download.
+- Which devices: arm64 with Vulkan or GLES 3.2; weak ones (Galaxy Tab A, Retroid Pocket Classic) left out.
+- The same core plays Colosseum / XD (GameCube; TeamOrre/xd-decomp exists): worth keeping the module game-agnostic.
+- PBR's online mode is gone; left out.
