@@ -108,7 +108,7 @@ hg-engine over the Japanese HeartGold (English patch), mapped from a player's sa
 - **Emerald Imperium, Team Rocket Edition 2026, Generation 3 Evolved**: their save is one block (28 sectors, ids 0-27 rotated;
   Gen 3 Evolved's 18) with no
   second slot, so there's no older copy to leave as the game's fallback while writing: needs its own way to write safely.
-- **The other pokeemerald-expansion hacks (SoulGold, Elite Redux, ...)**:
+- **The other pokeemerald-expansion hacks (SoulGold and Heartfelt / Origin HeartGold done, below)**:
   Seaglass's way in is there (`Gen3BoxMon`'s packed fields, `ExpansionGen3Rules`, `Gen3SaveFormat.dexOwnedSb1Off`). Each
   still needs its own check: its SaveBlock1 (pockets, flags, vars, where its Pokédex bits sit), its record's bits (older
   builds keep vanilla's 16-bit fields; SoulGold's 96-byte plaintext struct is another thing; Elite Redux's packed 0x4C
@@ -119,8 +119,15 @@ hg-engine over the Japanese HeartGold (English patch), mapped from a player's sa
   ZeroMonData's worked-out stats (HP 10, the rest 5), an emptied record's nickname 11th letter lives above the
   experience, and the 0x895 beside the save-block pointers is another flag: FLAG_SYS_NATIONAL_DEX is retail's 0x896
   (IsNationalPokedexEnabled's own byte and bit, read by disassembling it).
-- **Emerald Rogue, Quetzal, R.O.W.E., Monomyth, Mariomon**: their own party structs (the BOXES tab's notes in CLAUDE.md);
-  not looked at for the editor.
+- **Elite Redux** (looked at 2026-11-25): one 20-sector block, sectors 20-31 blank: no second slot, so it waits with
+  Imperium's (above).
+- **Emerald Rogue** (looked at 2026-11-25, left out: the user's call): two normal slots, 104-byte party records at SaveBlock1
+  + 0x238, money + 0x4A8, one 450-slot bag; the PC's boxes 10-13 hold its own RogueSaveBlock (bytes 0x5DC1-0x8340). The
+  catch is `sRunRestoreBlock`: a run's start snapshots money, party and bag and its end puts them back, so an edit to a
+  save made mid-run is undone (a Pokémon moved into the party lost). It would need its in-a-run flag read and every
+  mid-run save refused; its encryption key's offset (0x4C in the config, 0xAC in a source comment) wants checking too.
+- **Quetzal, R.O.W.E., Monomyth, Mariomon**: their own party structs (the BOXES tab's notes in CLAUDE.md); not looked at
+  for the editor.
 
 ## CFRU's save (Unbound, Radical Red)
 
