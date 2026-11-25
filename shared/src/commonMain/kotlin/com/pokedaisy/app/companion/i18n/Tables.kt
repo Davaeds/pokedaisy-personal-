@@ -23,4 +23,5 @@ internal fun allTranslationTables(): List<Map<String, Tr>> = listOf(
     trCoopBattle,
     trCoopLock,
     trPcGames,
+    trCloudSync,
 )

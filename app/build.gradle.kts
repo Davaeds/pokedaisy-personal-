@@ -97,6 +97,14 @@ android {
         buildConfigField("boolean", "FEATURE_COOP", featureFlag("coop").toString())
         // PC fan games (the mkxp-z core, PcGameActivity): a prototype, off (FeatureFlags.pcGames).
         buildConfigField("boolean", "FEATURE_PC_GAMES", featureFlag("pcGames").toString())
+        // CLOUD SYNC (saves + up to five ROMs in Firebase, invite only): off until it ships (FeatureFlags.cloudSync). Its
+        // Firebase values come from local.properties / the release's secrets, never this repo; with no API key there's no
+        // cloud at all (CloudConfig.enabled), so forks and PR builds stay off the project's quota.
+        buildConfigField("boolean", "FEATURE_CLOUDSYNC", featureFlag("cloudSync").toString())
+        buildConfigField("String", "FIREBASE_API_KEY", "\"${buildSecret("firebase.apiKey", "FIREBASE_API_KEY")}\"")
+        buildConfigField("String", "FIREBASE_PROJECT", "\"${buildSecret("firebase.project", "FIREBASE_PROJECT").ifEmpty { "pokedaisy" }}\"")
+        buildConfigField("String", "FIREBASE_BUCKET", "\"${buildSecret("firebase.bucket", "FIREBASE_BUCKET")}\"")
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${buildSecret("google.webClientId", "GOOGLE_WEB_CLIENT_ID")}\"")
         // 3DS games (Azahar, the n3ds module): only built in with the flag (settings.gradle.kts), off until they ship
         // (FeatureFlags.n3ds).
         buildConfigField("boolean", "FEATURE_N3DS", featureFlag("n3ds").toString())
@@ -364,6 +372,11 @@ dependencies {
     // Co-op transport crypto: X25519 (rfc7748) for keys and the Noise IK handshake is Bouncy Castle's own code, copied
     // into companion/coop/x25519/ (MIT); the whole library stays a test dependency, which X25519Test checks the copy against.
     testImplementation("org.bouncycastle:bcprov-jdk18on:1.87")
+    // CLOUD SYNC's SIGN IN WITH GOOGLE: Android's account picker (Credential Manager, Apache 2.0). The rest of the cloud is
+    // plain REST (cloud/), no Firebase SDK.
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     // The relay WebSocket (Apache 2.0, with Okio).
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // Byte buffers, files and hashes in the data code shared with the iPad app (okio is Kotlin Multiplatform).

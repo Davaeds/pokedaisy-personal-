@@ -165,6 +165,11 @@ The app shows every license below in full under Settings > LICENSES.
   Google Play services' play-services-basement and play-services-tasks, under
   the Android Software Development Kit License
   (https://developer.android.com/studio/terms).
+- AndroidX Credential Manager (credentials, credentials-play-services-auth) and
+  Google Identity's googleid library, Apache License 2.0 - CLOUD SYNC's SIGN IN
+  WITH GOOGLE (Android's account picker). They pull in Google Play services'
+  play-services-auth, under the Android Software Development Kit License
+  (https://developer.android.com/studio/terms).
 - Bouncy Castle (its X25519 and X25519Field, copied into
   companion/coop/x25519/), Copyright (c) 2000-2024 The Legion of the Bouncy Castle
   Inc., MIT License (third_party/licenses/BouncyCastle-MIT.txt) -

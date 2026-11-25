@@ -1,0 +1,100 @@
+---
+// CLOUD SYNC (hidden, invite only): a device showing a code (the app's CLOUD SYNC > USE A CODE) is approved here. The
+// code arrives in the #hash from the QR (never sent anywhere but the getLink / approveLink calls). English only while the
+// feature is in testing; noindex, left out of the sitemap.
+import Base from '../layouts/Base.astro';
+---
+<Base title="Connect a device · PokeDaisy" description="Connect a handheld to your PokeDaisy cloud." noindex localized={false}>
+  <section class="block container narrow">
+    <div class="section-head">
+      <span class="eyebrow">CLOUD SYNC</span>
+      <h1 class="heading">Connect a device</h1>
+      <p class="lead">Sign in, then check that the device asking is yours before you approve it.</p>
+    </div>
+    <div class="f-card sheet cloud" data-link>
+      <p class="muted" data-state="off" hidden>Cloud sync isn't set up on this site yet.</p>
+      <div data-state="signin" hidden>
+        <button class="btn f-btn h-btnHot" data-google>SIGN IN WITH GOOGLE</button>
+        <form class="row" data-email>
+          <input class="f-btn h-btnHot" type="email" name="email" placeholder="you@example.com" required autocomplete="email" />
+          <button class="btn f-btn h-btnHot">EMAIL ME A LINK</button>
+        </form>
+        <p class="tiny muted" data-sent hidden>Check your email and open the link on this phone.</p>
+      </div>
+      <div data-state="code" hidden>
+        <label class="field"><span class="flabel">The code on your device</span>
+          <input class="f-btn h-btnHot code" name="code" maxlength="9" placeholder="XXXX-XXXX" autocomplete="off" spellcheck="false" data-code />
+        </label>
+        <button class="btn f-btn h-btnHot" data-lookup>LOOK UP</button>
+      </div>
+      <div data-state="ask" hidden>
+        <p class="flabel">This device wants to join your cloud:</p>
+        <p class="device" data-device></p>
+        <p class="warn">Only approve a code that's on your own device's screen right now. Someone who sends you a code is asking for your saves.</p>
+        <div class="row">
+          <button class="btn f-btn h-btnHot" data-no>DECLINE</button>
+          <button class="btn f-btn h-btnHot hot" data-yes>APPROVE</button>
+        </div>
+      </div>
+      <p data-state="done" hidden>Done. The device signs in by itself in a few seconds.</p>
+      <p class="ferr" data-error></p>
+      <p class="tiny muted" data-who></p>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .cloud { display: grid; gap: 1rem; }
+  .row { display: flex; gap: .75rem; flex-wrap: wrap; }
+  .code { font-size: 2rem; letter-spacing: .2em; text-transform: uppercase; width: 100%; }
+  .device { font-size: 1.5rem; }
+  .warn { color: #b3261e; }
+  .hot { font-weight: bold; }
+</style>
+
+<script>
+  import { configured, cloud, call, whyText, signInWithGoogle, sendEmailLink, completeEmailLink, onUser } from '../lib/cloud/client.js';
+
+  const root = document.querySelector('[data-link]');
+  const $ = (s) => root.querySelector(s);
+  const show = (state) => root.querySelectorAll('[data-state]').forEach((el) => { el.hidden = el.dataset.state !== state; });
+  const error = (e) => { $('[data-error]').textContent = typeof e === 'string' ? e : whyText(e); };
+  const codeInput = $('[data-code]');
+  codeInput.value = decodeURIComponent(location.hash.slice(1)).toUpperCase();
+
+  if (!configured) {
+    show('off');
+  } else {
+    cloud();
+    completeEmailLink(async () => prompt('Your email, to finish signing in') || null).catch(error);
+    onUser((user) => {
+      $('[data-who]').textContent = user ? `Signed in as ${user.email}` : '';
+      show(user ? 'code' : 'signin');
+      if (user && codeInput.value.replace(/[^A-Z0-9]/g, '').length === 8) $('[data-lookup]').click();
+    });
+    $('[data-google]').addEventListener('click', () => signInWithGoogle().catch(error));
+    $('[data-email]').addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      sendEmailLink(new FormData(ev.target).get('email')).then(() => { $('[data-sent]').hidden = false; }, error);
+    });
+    let code = '';
+    $('[data-lookup]').addEventListener('click', async () => {
+      error('');
+      code = codeInput.value.trim();
+      try {
+        const { device } = await call('getLink', { code });
+        $('[data-device]').textContent = [device.name, device.model, device.appVersion && `PokeDaisy ${device.appVersion}`].filter(Boolean).join(' · ');
+        show('ask');
+      } catch (e) { error(e); }
+    });
+    const answer = async (approve) => {
+      error('');
+      try {
+        await call('approveLink', { code, approve });
+        if (approve) show('done'); else { codeInput.value = ''; show('code'); }
+      } catch (e) { error(e); }
+    };
+    $('[data-yes]').addEventListener('click', () => answer(true));
+    $('[data-no]').addEventListener('click', () => answer(false));
+  }
+</script>

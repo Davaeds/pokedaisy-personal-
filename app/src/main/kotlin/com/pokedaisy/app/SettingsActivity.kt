@@ -139,7 +139,7 @@ import okio.source
  */
 class SettingsActivity : ComponentActivity() {
 
-    private enum class Screen { HOME, SPEED, DISPLAY, MY_LOOK, THEME_EDIT, HOTKEYS, CONTROLS, SHADERS, FIELD_HUD, QUICK_MENU, TOUCH, OVERLAYS, FOLDERS, ROMS_FOLDERS, SAVES_FOLDER, SAVE_SEARCH, STATES_FOLDER, STATES_GAME, BACKUPS, SETTINGS_FILE, COVER_ART, SCREENSCRAPER, HIDDEN, ACHIEVEMENTS, CHEATS, CHEAT_ADD, LICENSES, HELP, COOP_PAIR, COOP_JOIN, COOP_PARTNERS, COOP_RELAY }
+    private enum class Screen { HOME, SPEED, DISPLAY, MY_LOOK, THEME_EDIT, HOTKEYS, CONTROLS, SHADERS, FIELD_HUD, QUICK_MENU, TOUCH, OVERLAYS, FOLDERS, ROMS_FOLDERS, SAVES_FOLDER, SAVE_SEARCH, STATES_FOLDER, STATES_GAME, BACKUPS, SETTINGS_FILE, COVER_ART, SCREENSCRAPER, HIDDEN, ACHIEVEMENTS, CHEATS, CHEAT_ADD, LICENSES, HELP, COOP_PAIR, COOP_JOIN, COOP_PARTNERS, COOP_RELAY, CLOUD }
 
     private lateinit var prefs: Prefs
     private var screen by mutableStateOf(Screen.HOME)
@@ -265,6 +265,8 @@ class SettingsActivity : ComponentActivity() {
 
     /** Opened from a game's library menu (CHEATS): BACK from its cheats leaves, not to the hub. */
     private var cheatsOnly = false
+    /** Opened on a game's CLOUD SYNC page from the library's menu: BACK out of it leaves Settings. */
+    private var cloudOnly = false
     /** HOME's search box; kept while a sub-page it led to is open. */
     private var searchQuery by mutableStateOf("")
 
@@ -290,6 +292,8 @@ class SettingsActivity : ComponentActivity() {
             cheatRom = File(path)
             screen = Screen.CHEATS
         }
+        // A game's library menu: CLOUD SAVE (its history), on CLOUD SYNC's pages; BACK returns to it.
+        intent?.getStringExtra(EXTRA_CLOUD_GAME)?.let { path -> cloudOnly = true; screen = Screen.CLOUD; cloud.openGame(File(path)) }
         when (intent?.getStringExtra(EXTRA_SCREEN)) {
             SCREEN_HELP -> { helpOnly = true; screen = Screen.HELP }
             SCREEN_ROMS_FOLDERS -> { romsFoldersOnly = true; screen = Screen.ROMS_FOLDERS }
@@ -414,6 +418,7 @@ class SettingsActivity : ComponentActivity() {
                         Screen.COOP_PAIR, Screen.COOP_JOIN -> tk("PAIR")
                         Screen.COOP_PARTNERS -> tk("PARTNERS")
                         Screen.COOP_RELAY -> tk("RELAY")
+                        Screen.CLOUD -> cloud.title()
                     },
                     m = m,
                     onBack = {
@@ -456,6 +461,7 @@ class SettingsActivity : ComponentActivity() {
                     Screen.COOP_PAIR, Screen.COOP_JOIN -> coop.PairPage(m, small) { screen = Screen.HOME }
                     Screen.COOP_PARTNERS -> coop.PartnersPage(m, revision)
                     Screen.COOP_RELAY -> coop.RelayPage(m, small)
+                    Screen.CLOUD -> cloud.Content(m, small)
                 }
             }
             if (screen == Screen.HOME) com.pokedaisy.app.companion.ui.AppAboutBar(BuildConfig.VERSION_NAME, m, ::openUrl)
@@ -464,6 +470,7 @@ class SettingsActivity : ComponentActivity() {
             if (tab && place == MenuBarPlace.RIGHT) menuBar(vertical = true, far = true)
             }
 
+            if (screen == Screen.CLOUD) cloud.Overlays(m, small)
             selector?.slider?.let { read ->
                 // Read after every change (revision), so the pop-up shows the value it just moved to.
                 val (value, slider) = revision.let { read() }
@@ -706,6 +713,8 @@ class SettingsActivity : ComponentActivity() {
             // A save picked on the invite page: BACK to the save list (a link's page, from outside: the hub).
             screen == Screen.COOP_PAIR && coop.picking -> coop.leave()
             screen == Screen.COOP_PAIR || screen == Screen.COOP_JOIN -> { coop.leave(); screen = Screen.HOME }
+            screen == Screen.CLOUD && cloud.back() -> {}
+            screen == Screen.CLOUD && cloudOnly -> finish()
             screen == Screen.HOME && tab -> finishTab(com.pokedaisy.app.companion.ui.LibrarySection.GAMES)
             screen == Screen.HOME || (screen == Screen.CHEATS && cheatsOnly) || (screen == Screen.ROMS_FOLDERS && romsFoldersOnly) -> finish()
             // A game's states go back to every game's.
@@ -1419,6 +1428,7 @@ class SettingsActivity : ComponentActivity() {
                 labelIcon = { GoldTrophy() }, opensPage = true,
             ) { screen = Screen.ACHIEVEMENTS },
             *coopRows().toTypedArray(),
+            *cloud.homeRows { screen = Screen.CLOUD }.toTypedArray(),
             groupTitle(tk("CONTROLS")),
             SettingRow(tk("GAME BUTTONS"), null, subtitle = "Key bindings: which button presses A, B, START...", opensPage = true) { screen = Screen.CONTROLS },
             SettingRow(tk("HOTKEYS"), onOff(prefs.hotkeysEnabled), opensPage = true, subtitle = "Button combos for states, FF and more") { screen = Screen.HOTKEYS },
@@ -1789,6 +1799,11 @@ class SettingsActivity : ComponentActivity() {
 
     /** CO-OP's pages and their state (PAIR, PARTNERS, RELAY); internal for ui-preview's stand-in ([CoopSettingsPages.preview]). */
     internal val coop by lazy { androidCoopSettings(this, { prefs }) { revision++ } }
+
+    /** CLOUD SYNC's pages (hidden while [com.pokedaisy.app.cloud.Cloud.available] says no); internal for ui-preview. */
+    internal val cloud by lazy {
+        CloudSettingsPages(this, { prefs }, { RomFolder.libraryRoms(this, prefs) }, leave = { if (cloudOnly) finish() else screen = Screen.HOME }) { revision++ }
+    }
 
     /** The CO-OP group, only while the co-op flag is on; the companion's SETTINGS has the same rows in the same place. */
     private fun coopRows(): List<SettingRow> {
@@ -2743,6 +2758,8 @@ class SettingsActivity : ComponentActivity() {
         const val REPO_URL = com.pokedaisy.app.companion.ui.AppLinks.REPO_URL
         /** A ROM path: open straight on that game's CHEATS (its library menu). */
         const val EXTRA_CHEATS_ROM = "cheats_rom"
+        /** A ROM path: open on that game's cloud saves (CLOUD SYNC, its library menu's CLOUD SAVE). */
+        const val EXTRA_CLOUD_GAME = "cloud_game"
         /** Opens one page alone ([SCREEN_HELP]: the manual); BACK finishes. */
         const val EXTRA_SCREEN = "screen"
         const val SCREEN_HELP = "HELP"

@@ -252,6 +252,17 @@ class EmulatorEngine(
      */
     var onCoreStopping: (() -> Unit)? = null
 
+    /**
+     * The save file is finished and on disk: [closed] after the core stopped (the game closed), false after a sleep's
+     * finishSave (the game held, its save complete). CLOUD SYNC sends it from here (cloud/Cloud.afterPlay). Off the
+     * emulator thread's hot path: it only posts.
+     */
+    @Volatile
+    var onSaveSettled: ((closed: Boolean) -> Unit)? = null
+    /** How often [onSaveSettled] fires while the game runs (0 = never); the last time it did. */
+    @Volatile var saveSettledEveryMs = 0L
+    private var saveSettledAt = 0L
+
     /** Fired on the emu thread after every frame, while the frame buffer holds that whole frame. */
     var onFrame: (() -> Unit)? = null
 
@@ -1121,6 +1132,7 @@ class EmulatorEngine(
             playerLook.pin?.let(::endPin)
             pinInstalled = false
             pinBattleHold = false
+            runCatching { onSaveSettled?.invoke(true) }
         }
     }
 
@@ -2036,6 +2048,16 @@ class EmulatorEngine(
                 coopLock?.requestReinstall()
             }
         }
+        // CLOUD SYNC's copy while the game runs: between frames, and only when the game isn't writing its save.
+        val every = saveSettledEveryMs
+        if (every > 0 && onSaveSettled != null) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (saveSettledAt == 0L) saveSettledAt = now
+            if (now - saveSettledAt >= every && !MgbaCore.pkSaveDirty()) {
+                saveSettledAt = now
+                runCatching { onSaveSettled?.invoke(false) }
+            }
+        }
         pendingSuspend?.let { target ->
             pendingSuspend = null
             finishSave()
@@ -2049,6 +2071,7 @@ class EmulatorEngine(
             finishSave()
             val ok = saveState(target)
             Log.i("pokedaisy", "sleep: state save $ok -> ${target.name}, holding")
+            runCatching { onSaveSettled?.invoke(false) }
             synchronized(sleepLock) {
                 sleeping = true
                 sleepLock.notifyAll()

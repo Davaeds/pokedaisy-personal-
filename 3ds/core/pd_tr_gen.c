@@ -570,7 +570,7 @@ const struct pd_tr_entry pd_tr_table[802] = {
     { "SAVE STATE", { "SAVE STATE", "SAUVER ÉTAT", "SAVESTATE SICHERN", "SALVA STATO", "GUARDAR ESTADO", "SALVAR ESTADO", "GUARDAR ESTADO" } },
     { "SAVE STATES", { "SAVE STATES", "ÉTATS SAUVEGARDÉS", "SAVESTATES", "STATI SALVATI", "ESTADOS GUARDADOS", "ESTADOS SALVOS", "ESTADOS GUARDADOS" } },
     { "SAVED", { "SAVED", "SAUVÉ", "GESICHERT", "SALVATO", "GUARDADO", "SALVO", "GUARDADO" } },
-    { "SAVES", { "SAVES", "SAUVEGARDES", "SPIELSTÄNDE", "SALVATAGGI", "PARTIDAS GUARDADAS", NULL, "JOGOS GUARDADOS" } },
+    { "SAVES", { "SAVES", "SAUVEGARDES", "SPIELSTÄNDE", "SALVATAGGI", "PARTIDAS", NULL, "GRAVAÇÕES" } },
     { "SAVES FOLDER", { "SAVES FOLDER", "DOSSIER DES SAUVEGARDES", "SPIELSTAND-ORDNER", "CARTELLA SALVATAGGI", "CARPETA DE PARTIDAS", "PASTA DE SAVES", "PASTA DE GUARDADOS" } },
     { "SCENIC", { "SCENIC", "PANORAMIQUE", "PANORAMA", "PANORAMICO", "PANORÁMICO", "PANORÂMICO", "PANORÂMICO" } },
     { "SCENIC flies over the map, CLASSIC is the game's.", { "SCENIC flies over the map, CLASSIC is the game's.", "PANORAMIQUE survole la carte, CLASSIQUE est celui du jeu.", "PANORAMA fliegt über die Karte, KLASSISCH ist der des Spiels.", "PANORAMICO sorvola la mappa, CLASSICO è quello del gioco.", "PANORÁMICO sobrevuela el mapa, CLÁSICO es el del juego.", "PANORÂMICO voa sobre o mapa, CLÁSSICO é o do jogo.", "PANORÂMICO voa sobre o mapa, CLÁSSICO é o do jogo." } },

@@ -53,7 +53,6 @@ import androidx.compose.ui.unit.dp
 import com.pokedaisy.app.GbaControls
 import com.pokedaisy.app.Hotkeys
 import com.pokedaisy.app.LibraryActivity
-import com.pokedaisy.app.SpritePackFlow
 import com.pokedaisy.app.Prefs
 import com.pokedaisy.app.SettingsActivity
 import com.pokedaisy.app.overlay.BuiltInFrames
@@ -1421,6 +1420,48 @@ fun activity(expandIntro: Boolean = false, start: Boolean = false, battleStyleIn
         if (start) a.onStart()
     }
     androidx.activity.compose.Captured.content!!
+}
+
+// ---- CLOUD SYNC: an in-memory cloud (FakeCloud), never the network ---------------------------------------------------
+
+/** CLOUD SYNC over a fake cloud; [settingsFrom]: another device sent its settings there (USE CLOUD SETTINGS). */
+internal fun cloudSettings(signedIn: Boolean, firstSyncDone: Boolean = true, settingsFrom: String? = null): SettingsActivity {
+    val ctx = android.content.Context()
+    val cloud = com.pokedaisy.app.cloud.FakeCloud.preview()
+    settingsFrom?.let { cloud.device(it).putSettings("{\"format\":\"pokedaisy-settings\"}", "1.7.0") }
+    if (signedIn) com.pokedaisy.app.cloud.Cloud.usePreview(ctx, cloud.device("AYN Thor", "thor"), firstSyncDone)
+    else com.pokedaisy.app.cloud.Cloud.usePreviewSignedOut(ctx)
+    return SettingsActivity()
+}
+
+private fun androidx.compose.ui.test.SkikoComposeUiTest.openCloud() {
+    onNodeWithText(com.pokedaisy.app.companion.i18n.tr("CLOUD SYNC")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+    com.pokedaisy.app.cloud.Cloud.settle()
+    waitForIdle()
+}
+
+private fun androidx.compose.ui.test.SkikoComposeUiTest.cloudRow(label: String) {
+    onNodeWithText(com.pokedaisy.app.companion.i18n.tr(label)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+    com.pokedaisy.app.cloud.Cloud.settle()
+    waitForIdle()
+    com.pokedaisy.app.cloud.Cloud.settle()
+    waitForIdle()
+}
+
+@Composable
+private fun cloudConflictShot() {
+    val m = com.pokedaisy.app.companion.ui.rememberGbaTextMetrics()
+    val now = System.currentTimeMillis()
+    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF2B3A55))) {
+        com.pokedaisy.app.cloud.CloudConflictWindow(
+            "FireRed",
+            com.pokedaisy.app.cloud.SaveSummary("RED", 1, playMinutes = 1260, badges = 5, dexCaught = 64, saveCounter = 210),
+            com.pokedaisy.app.cloud.CloudHead("1".repeat(40), 7, "v7", com.pokedaisy.app.cloud.VersionKind.SAVE, "a", 131072, "gba", "FireRed",
+                "phone", "Pixel 8", now - 3 * 3_600_000, "t",
+                com.pokedaisy.app.cloud.SaveSummary("RED", 1, playMinutes = 1335, badges = 6, dexCaught = 71, saveCounter = 224)),
+            first = false, m = m, onLocal = {}, onCloud = {}, onLater = {},
+        )
+    }
 }
 
 /** ScreenScraper turned on (FeatureFlags.screenScraper), as a build with `-Ppokedaisy.screenScraper=true` would have it. */
@@ -3468,16 +3509,6 @@ fun main(args: Array<String>) {
         Shot("library-patch-not-found-unknown", tw, th, td, activity { LibraryActivity().apply { patcher.flow.step = fakePatch("unknown") } }),
         Shot("library-patch-looking", tw, th, td, activity { LibraryActivity().apply { patcher.flow.step = fakePatch("looking") } }),
         Shot("library-patch-failed", tw, th, td, activity { LibraryActivity().apply { patcher.flow.step = fakePatch("failed") } }),
-        // TOOLS > SPRITE PACK's window: loaded (everything new, some refused), nothing new, and a file that isn't one.
-        Shot("library-sprite-pack-done", tw, th, td, activity { LibraryActivity().apply { spritePack.step = SpritePackFlow.Step.Done(
-            com.pokedaisy.app.companion.data.SpritePack.Result("2026-11-15", com.pokedaisy.app.companion.data.LookChar.entries,
-                com.pokedaisy.app.companion.data.TextLook.STYLES, 386, added = 1676, kept = 0, refused = 2)) } }),
-        Shot("library-sprite-pack-nothing-new", tw, th, td, activity { LibraryActivity().apply { spritePack.step = SpritePackFlow.Step.Done(
-            com.pokedaisy.app.companion.data.SpritePack.Result("2026-11-15", emptyList(), emptyList(), 0, added = 0, kept = 1676, refused = 0)) } }),
-        Shot("library-sprite-pack-failed", tw, th, td, activity { LibraryActivity().apply { spritePack.step = SpritePackFlow.Step.Failed("This file isn't a sprite pack.") } }),
-        Shot("library-sprite-pack-phone", 1080, 2400, 2.625f, activity { LibraryActivity().apply { spritePack.step = SpritePackFlow.Step.Done(
-            com.pokedaisy.app.companion.data.SpritePack.Result("2026-11-15", com.pokedaisy.app.companion.data.LookChar.entries,
-                com.pokedaisy.app.companion.data.TextLook.STYLES, 386, added = 1676, kept = 0, refused = 2)) } }),
         // REPLACE COVER: a known game's icons, a search's game list, and no API key.
         Shot("library-cover-picker", tw, th, td, activity {
             LibraryActivity().apply { coverPickerFor = File("firered-hack.gba"); coverSourceOverride = FakeCoverSource(known = true) }
@@ -4040,6 +4071,38 @@ fun main(args: Array<String>) {
         Shot("settings-retroachievements", tw, th, td, activity { SettingsActivity() }) {
             onNodeWithText("RetroAchievements").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         },
+        // CLOUD SYNC (hidden): signed out, the code page, then signed in over an in-memory cloud (FakeCloud.preview, no network).
+        Shot("settings-cloud", tw, th, td, activity { cloudSettings(signedIn = false) }) { openCloud() },
+        Shot("settings-cloud-code", tw, th, td, activity { cloudSettings(signedIn = false) }) {
+            openCloud()
+            runOnIdle {
+                (lastActivity as SettingsActivity).cloud.previewCode(
+                    com.pokedaisy.app.cloud.LinkTicket("K7QF-2M9X", "s", "https://pokedaisy.com/link/#K7QF-2M9X", Long.MAX_VALUE),
+                )
+            }
+        },
+        Shot("settings-cloud-signedin", tw, th, td, activity { cloudSettings(signedIn = true) }) { openCloud() },
+        Shot("settings-cloud-firstsync", tw, th, td, activity { cloudSettings(signedIn = true, firstSyncDone = false) }) { openCloud() },
+        Shot("settings-cloud-saves", tw, th, td, activity { cloudSettings(signedIn = true) }) { openCloud(); cloudRow("CLOUD SAVES") },
+        Shot("settings-cloud-game", tw, th, td, activity { cloudSettings(signedIn = true) }) { openCloud(); cloudRow("CLOUD SAVES"); cloudRow("FireRed") },
+        Shot("settings-cloud-devices", tw, th, td, activity { cloudSettings(signedIn = true) }) {
+            openCloud()
+            // DEVICES is the group's title and its row: the row is the second.
+            onAllNodesWithText(com.pokedaisy.app.companion.i18n.tr("DEVICES"))[1].performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            com.pokedaisy.app.cloud.Cloud.settle(); waitForIdle(); com.pokedaisy.app.cloud.Cloud.settle(); waitForIdle()
+        },
+        Shot("settings-cloud-settings", tw, th, td, activity { cloudSettings(signedIn = true) }) {
+            openCloud()
+            onNodeWithText(com.pokedaisy.app.companion.i18n.tr("USE CLOUD SETTINGS")).performScrollTo()
+            com.pokedaisy.app.cloud.Cloud.settle(); waitForIdle()
+        },
+        Shot("settings-cloud-settings-use", tw, th, td, activity { cloudSettings(signedIn = true, settingsFrom = "Retroid Pocket 6") }) {
+            openCloud()
+            onNodeWithText(com.pokedaisy.app.companion.i18n.tr("USE CLOUD SETTINGS")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            com.pokedaisy.app.cloud.Cloud.settle(); waitForIdle()
+        },
+        Shot("cloud-conflict", tw, th, td, { { cloudConflictShot() } }),
+        Shot("cloud-conflict-phone", 1080, 2400, 2.625f, { { cloudConflictShot() } }),
         Shot("settings-retroachievements-signedin", tw, th, td, activity {
             com.pokedaisy.app.achievements.RetroAchievements.previewSignedIn(
                 com.pokedaisy.app.achievements.RaUser("Lidor", "Lidor", null, 0, 1234),

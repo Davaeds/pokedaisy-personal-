@@ -70,6 +70,8 @@ object MgbaCore {
     /** Runs frames (no keys, no sound) until a save the game is writing has reached the file, at most [maxFrames];
      * returns how many ran. Emu thread. */
     external fun pkFinishSave(maxFrames: Int): Int
+    /** The game is writing its save now (a DS game: always true). Emulator thread, between frames. */
+    external fun pkSaveDirty(): Boolean
 
     /** WIDE ([WideScreen]): draw the game whose ROM has this CRC32 ([WideScreen.gameFor]; 0 = off). Emu thread. */
     external fun pkWideConfigure(crc: Int)

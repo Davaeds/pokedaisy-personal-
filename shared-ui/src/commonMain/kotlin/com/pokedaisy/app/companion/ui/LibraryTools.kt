@@ -478,45 +478,6 @@ internal object ToolIcons {
         mapOf('k' to OUTLINE, 'b' to Color(0xFF3878E0), 'B' to Color(0xFF80B0F8), 'n' to Color(0xFF2458B0), 's' to Color(0xFFC8C8D4), 'd' to Color(0xFF9898A8), 'w' to WHITE, 'l' to Color(0xFFA8A8B8)),
     )
 
-    /** SPRITE PACK: a trainer from head to toe, red cap, blue jacket (our own drawing). */
-    private val sprites = TabIcons.TabIcon(
-        listOf(
-            "................................",
-            ".............kkkkkk.............",
-            "............kHHHHHHk............",
-            "..........kkHrrrrrrHkk..........",
-            "..........kHrrrrrrrrHk..........",
-            ".........kkkkkkkkkkkkkk.........",
-            "........kRRRRRRRRRRRRRRk........",
-            ".........kkkkkkkkkkkkkk.........",
-            ".........kdksssssssskdk.........",
-            ".........kdksksssskskdk.........",
-            ".........kkSskssssksSkk.........",
-            "...........kSSssssSSk...........",
-            "...........kkkSSSSkkk...........",
-            "........k..kBBkkkkBBk..k........",
-            ".......kBkkBbbkkkkbbBkkBk.......",
-            "......kBbBkbbbbnnbbbbkBbBk......",
-            "......kbbbkbbbbnnbbbbkbbbk......",
-            "......kbbbkbbbbnnbbbbkbbbk......",
-            "......kbbbkbbbbnnbbbbkbbbk......",
-            "......knbnknbbbnnbbbnknbnk......",
-            ".......kkk.knnnnnnnnk.kkk.......",
-            "......kssskkkkkkkkkkkksssk......",
-            "......ksssk.kppppppk.ksssk......",
-            "......ksssk.kppppppk.ksssk......",
-            ".......kkk..kppppppk..kkk.......",
-            "............kppppppk............",
-            "............kppPPppk............",
-            "...........kkkkkkkkkk...........",
-            "..........kHHHHkkHHHHk..........",
-            "..........krrrrkkrrrrk..........",
-            "...........kkkk..kkkk...........",
-            "................................",
-        ),
-        mapOf('k' to OUTLINE, 'r' to Color(0xFFE04040), 'H' to Color(0xFFF88080), 'R' to Color(0xFFA82828), 's' to Color(0xFFF8C8A0), 'S' to Color(0xFFE0A880), 'd' to Color(0xFF603820), 'b' to Color(0xFF3878E0), 'B' to Color(0xFF80B0F8), 'n' to Color(0xFF2458B0), 'p' to Color(0xFF404858), 'P' to Color(0xFF2C3240)),
-    )
-
     /** PAL PARK: a leafy tree on the grass, a bush and a flower beside it (our own drawing). */
     private val palPark = TabIcons.TabIcon(
         listOf(
@@ -642,7 +603,6 @@ internal object ToolIcons {
         "PALPARK" -> palPark
         "COLLECTION" -> collection
         "TRANSFER" -> transfer
-        "SPRITES" -> sprites
         else -> null
     }
 

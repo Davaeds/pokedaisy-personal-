@@ -40,7 +40,6 @@ enum class ModernGlyph(val top: Color, val low: Color) {
     PALPARK(Color(0xFF86D263), Color(0xFF3A9A2C)),
     TRANSFER(Color(0xFF52D6C8), Color(0xFF00897B)),
     COLLECTION(Color(0xFFF69BBE), Color(0xFFD5205F)),
-    SPRITES(Color(0xFFFFD866), Color(0xFFF2A21C)),
     HOME(Color(0xFF7FB2FF), Color(0xFF3D6FE0)),
     PARTY(Color(0xFFFF7A7A), Color(0xFFD63838)),
     DEX(Color(0xFFFF9466), Color(0xFFDD4A26)),
@@ -116,7 +115,7 @@ enum class ModernGlyph(val top: Color, val low: Color) {
         /** A library tool's glyph ([LibraryTool.id]). */
         fun forTool(id: String): ModernGlyph? = when (id) {
             "PATCH" -> PATCH; "LINK" -> LINK; "EDIT" -> EDIT; "TRADE" -> TRADE; "PALPARK" -> PALPARK
-            "TRANSFER" -> TRANSFER; "COLLECTION" -> COLLECTION; "SPRITES" -> SPRITES
+            "TRANSFER" -> TRANSFER; "COLLECTION" -> COLLECTION
             else -> null
         }
     }
@@ -238,13 +237,6 @@ fun DrawScope.drawGlyph(glyph: ModernGlyph, c: Color) {
             // Four balls in a grid.
             for ((x, y) in listOf(7f to 7f, 17f to 7f, 7f to 17f, 17f to 17f)) {
                 circle(x, y, 4.2f, fill = false, sw = 1.8f); line(x - 4f, y, x + 4f, y, 1.6f); circle(x, y, 1.2f)
-            }
-        }
-        ModernGlyph.SPRITES -> {
-            // A shirt: the look a player wears.
-            path(fill = true) {
-                m(8.5f, 3.5f); q(12f, 6.5f, 15.5f, 3.5f); l(21f, 7f); l(18.5f, 11f); l(17f, 10.2f); l(17f, 20.5f)
-                l(7f, 20.5f); l(7f, 10.2f); l(5.5f, 11f); l(3f, 7f); close()
             }
         }
         ModernGlyph.PARTY -> {

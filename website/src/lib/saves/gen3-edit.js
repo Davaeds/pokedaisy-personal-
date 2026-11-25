@@ -1,0 +1,358 @@
+// The /cloud/ save editor's Gen 3 writer: the app's Gen3SaveData edits and Gen3SaveFile.withBlocks
+// (shared/.../companion/data/save/) in JavaScript. Keep the two in step. The same rule as the app: only values the game
+// itself could hold (money 999,999, coins 9,999, a stack as much as its pocket holds, IVs 0-31, EVs 255 a stat and 510
+// in all, a nickname only for the save's own trainer's Pokémon, in characters the games can write). Eggs, Bad Eggs and
+// key items aren't edited.
+//
+// A save is written the way the game saves: the blocks into the OTHER slot, counter + 1, rotation + 1, each sector's
+// checksum over its chunk, everything outside that slot byte for byte. The result is read back before it's handed out
+// (the slot the game would load is the new one, with exactly these blocks, and the old slot still loads): a write that
+// can't be proven throws, nothing is ever half written.
+import {
+  parseSave, decodeBoxMon, statsFor, levelFor, sectorChecksum, chunkSize, SECTOR, SECTORS, DATA_SIZE, SIGNATURE,
+} from './gen3.js';
+import DATA from './gen3-data.json' with { type: 'json' };
+
+export const LIMITS = { money: 999999, coins: 9999, ivMax: 31, evMax: 255, evTotal: 510, nickname: 10 };
+const FIRST_HM = 339;
+const SHEDINJA = 303;
+const PARTY_MON = 100;
+const BOX_MON = 80;
+const DEX = 0x18;
+const UNOWN = 201;
+const SPINDA = 308;
+
+const u16 = (b, o) => b[o] | (b[o + 1] << 8);
+const u32 = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
+const put16 = (b, o, v) => { b[o] = v & 0xFF; b[o + 1] = (v >>> 8) & 0xFF; };
+const put32 = (b, o, v) => { put16(b, o, v & 0xFFFF); put16(b, o + 2, (v >>> 16) & 0xFFFF); };
+
+/** The most a stack in [pocket] may hold: an HM 1, berries 999, else 99 (999 in FireRed / LeafGreen). */
+export function stackMax(format, pocket, item) {
+  if (pocket === 'tmhm' && item >= FIRST_HM) return 1;
+  if (pocket === 'berries') return 999;
+  return format.id === 'FRLG' ? 999 : 99;
+}
+
+/** The games' charset for names (Gen3Names): what a nickname may hold. */
+const CHARS = (() => {
+  const m = new Map([[' ', 0x00]]);
+  for (let i = 0; i < 10; i++) m.set(String(i), 0xA1 + i);
+  for (let i = 0; i < 26; i++) { m.set(String.fromCharCode(65 + i), 0xBB + i); m.set(String.fromCharCode(97 + i), 0xD5 + i); }
+  for (const [c, v] of [['!', 0xAB], ['?', 0xAC], ['.', 0xAD], ['-', 0xAE], ['…', 0xB0], ['“', 0xB1], ['”', 0xB2], ['‘', 0xB3],
+    ['’', 0xB4], ["'", 0xB4], ['"', 0xB2], ['♂', 0xB5], ['♀', 0xB6], [',', 0xB8], ['/', 0xBA], ['é', 0x1B]]) m.set(c, v);
+  return m;
+})();
+export const encodable = (s) => [...s].every((c) => CHARS.has(c));
+function encodeName(s, size) {
+  const out = new Uint8Array(size).fill(0xFF);
+  [...s].forEach((c, i) => { out[i] = CHARS.get(c); });
+  return out;
+}
+
+/** [species]' English name as gSpeciesNames stores it (capitals, EOS, 0 padding: 11 bytes), or null. */
+function englishName(species) {
+  const name = String(DATA.species[species] ?? '').toUpperCase();
+  if (!name || [...name].length > 10) return null;
+  const out = new Uint8Array(10);
+  let i = 0;
+  for (const c of name) {
+    const v = c === 'É' ? 0x1B : CHARS.get(c);
+    if (v == null) return null;
+    out[i++] = v;
+  }
+  if (i < 10) out[i] = 0xFF;
+  return out;
+}
+
+/** An edit the game couldn't make: the page shows [message]. */
+export class Refused extends Error {}
+const refuse = (why) => { throw new Refused(why); };
+
+/** The 48 data bytes of the BoxPokemon at [off], decrypted and in Growth / Attacks / EVs / Misc order. */
+function dataOf(b, off) {
+  const personality = u32(b, off);
+  const key = (personality ^ u32(b, off + 4)) >>> 0;
+  const order = DATA.substructOrder[personality % 24];
+  const d = new Uint8Array(48);
+  for (let slot = 0; slot < 4; slot++) {
+    for (let w = 0; w < 3; w++) put32(d, order[slot] * 12 + w * 4, (u32(b, off + 0x20 + slot * 12 + w * 4) ^ key) >>> 0);
+  }
+  return d;
+}
+
+/** Writes [d] back into the BoxPokemon at [off]: its checksum, then encrypted in its personality's order. */
+function putData(b, off, d) {
+  let sum = 0;
+  for (let i = 0; i < 24; i++) sum = (sum + u16(d, i * 2)) & 0xFFFF;
+  put16(b, off + 0x1C, sum);
+  const personality = u32(b, off);
+  const key = (personality ^ u32(b, off + 4)) >>> 0;
+  const order = DATA.substructOrder[personality % 24];
+  for (let slot = 0; slot < 4; slot++) {
+    for (let w = 0; w < 3; w++) put32(b, off + 0x20 + slot * 12 + w * 4, (u32(d, order[slot] * 12 + w * 4) ^ key) >>> 0);
+  }
+}
+
+/**
+ * A Gen 3 save opened for editing: `{ format, trainer(), setMoney, setCoins, setQuantity, setIvs, setEvs, setNickname,
+ * canRename, changed, bytes() }`. Refused (a thrown [Refused]) for an edit outside the game's own limits.
+ */
+export function editGen3(file) {
+  const p = parseSave(file);
+  if (!p.ok) refuse("This save can't be read, so it can't be edited.");
+  const f = p.format;
+  const sb2 = p.sb2.slice();
+  const sb1 = p.sb1.slice();
+  const storage = p.storage.slice();
+  const key = f.key >= 0 ? u32(sb2, f.key) : 0;
+  const key16 = key & 0xFFFF;
+  let changed = false;
+  const mark = () => { changed = true; };
+
+  /** [ref] ({ party: i } or { box, slot }) as [bytes, offset]. */
+  function where(ref) {
+    if (ref.party != null) {
+      if (!(ref.party >= 0 && ref.party < Math.min(sb1[f.partyCount], 6))) refuse('No Pokémon there.');
+      return [sb1, f.party + ref.party * PARTY_MON];
+    }
+    if (!(ref.box >= 0 && ref.box < 14 && ref.slot >= 0 && ref.slot < 30)) refuse('No Pokémon there.');
+    return [storage, 4 + (ref.box * 30 + ref.slot) * BOX_MON];
+  }
+  /** The Pokémon at [ref], if it's one the editor changes (not an egg, not a Bad Egg). */
+  function editable(ref) {
+    const [b, off] = where(ref);
+    const raw = decodeBoxMon(b, off);
+    if (!raw) refuse('No Pokémon there.');
+    if (raw.badEgg || raw.isEgg) refuse("Eggs and Bad Eggs aren't edited.");
+    return { b, off, raw };
+  }
+  /** CalculateMonStats for a party Pokémon after a change: its level, its stats, its HP moved by as much as its max. */
+  function refreshParty(ref) {
+    if (ref.party == null) return;
+    const [b, off] = where(ref);
+    const raw = decodeBoxMon(b, off);
+    const level = Math.min(100, Math.max(1, levelFor(raw.species, raw.exp)));
+    const stats = statsFor(raw.species, level, raw.ivs, raw.evs, raw.nature);
+    const oldMax = u16(b, off + 0x58);
+    const hp = u16(b, off + 0x56);
+    let next;
+    if (raw.species === SHEDINJA) next = hp !== 0 || oldMax === 0 ? 1 : 0;
+    else if (hp === 0 && oldMax === 0) next = stats[0];
+    else if (hp === 0) next = 0;
+    else next = Math.min(stats[0], Math.max(1, hp + stats[0] - oldMax));
+    b[off + 0x54] = level;
+    put16(b, off + 0x56, next);
+    stats.forEach((v, i) => put16(b, off + 0x58 + i * 2, v));
+  }
+
+  const trainerNameBytes = () => { const n = sb2.slice(0, 7); const end = n.indexOf(0xFF); return end < 0 ? n : n.slice(0, end); };
+  /** Whether the save's trainer caught [raw]: only they can rename it (the Name Rater's rule). */
+  function isOwn(b, off, raw) {
+    if (raw.tid !== u16(sb2, 0x0A) || raw.sid !== u16(sb2, 0x0C)) return false;
+    const ot = b.slice(off + 0x14, off + 0x1B);
+    const end = ot.indexOf(0xFF);
+    const mine = trainerNameBytes();
+    const theirs = end < 0 ? ot : ot.slice(0, end);
+    return theirs.length === mine.length && theirs.every((c, i) => c === mine[i]);
+  }
+
+  // The Pokédex: SaveBlock2.pokedex (+0x18) owned[] at +0x10 and seen[] at +0x44, SaveBlock1's two seen copies, a bit
+  // per National Dex number; GetSetPokedexFlag clears a flag whose copies disagree, so all three move together.
+  const bit = (b, off, n) => ((b[off + ((n - 1) >> 3)] >> ((n - 1) & 7)) & 1) === 1;
+  const setBit = (b, off, n) => { b[off + ((n - 1) >> 3)] |= 1 << ((n - 1) & 7); };
+  /** UpdatePokedexForReceivedMon: seen everywhere, and owned (Unown's / Spinda's personality kept) the first time. */
+  function markCaught(species, personality) {
+    const n = DATA.national[species] ?? 0;
+    if (n < 1 || n > 386) return;
+    const first = !(bit(sb2, DEX + 0x10, n) && bit(sb2, DEX + 0x44, n) && bit(sb1, f.seen1, n) && bit(sb1, f.seen2, n));
+    setBit(sb2, DEX + 0x44, n);
+    setBit(sb1, f.seen1, n);
+    setBit(sb1, f.seen2, n);
+    if (first) {
+      setBit(sb2, DEX + 0x10, n);
+      if (species === UNOWN) put32(sb2, DEX + 0x04, personality >>> 0);
+      if (species === SPINDA) put32(sb2, DEX + 0x08, personality >>> 0);
+    }
+  }
+  const flagOn = (id) => ((sb1[f.flags + (id >> 3)] >> (id & 7)) & 1) === 1;
+  const nationalOn = () => sb2[f.nationalMagicOff] === f.nationalMagic && u16(sb1, f.vars + (f.nationalVar - 0x4000) * 2) === f.nationalVarValue && flagOn(f.nationalFlag);
+
+  /** The pockets in order with each stack's place: { pocket, off, slots }. */
+  const pockets = (() => {
+    let off = f.pocketsOff;
+    return f.pockets.map(([pocket, slots]) => { const p2 = { pocket, off, slots }; off += slots * 4; return p2; });
+  })();
+
+  return {
+    format: f,
+    get changed() { return changed; },
+
+    setMoney(v) {
+      if (!Number.isInteger(v) || v < 0 || v > LIMITS.money) refuse(`Money goes from 0 to ${LIMITS.money.toLocaleString('en-US')}.`);
+      put32(sb1, f.money, (v ^ key) >>> 0);
+      mark();
+    },
+    setCoins(v) {
+      if (!Number.isInteger(v) || v < 0 || v > LIMITS.coins) refuse(`Coins go from 0 to ${LIMITS.coins.toLocaleString('en-US')}.`);
+      put16(sb1, f.coins, (v ^ key16) & 0xFFFF);
+      mark();
+    },
+    /** Stack [index] (its place among the pocket's items) of [pocket] to [q]: 1 up to what a stack holds. */
+    setQuantity(pocket, index, q) {
+      if (pocket === 'key') refuse("Key items aren't edited.");
+      const at = pockets.find((x) => x.pocket === pocket);
+      if (!at) refuse('No such pocket.');
+      const stacks = [];
+      for (let i = 0; i < at.slots; i++) { const id = u16(sb1, at.off + i * 4); if (id) stacks.push(at.off + i * 4); }
+      const o = stacks[index];
+      if (o == null) refuse('No such item.');
+      const item = u16(sb1, o);
+      const max = stackMax(f, pocket, item);
+      if (!Number.isInteger(q) || q < 1 || q > max) refuse(`A stack of this holds 1 to ${max}.`);
+      put16(sb1, o + 2, (q ^ key16) & 0xFFFF);
+      mark();
+    },
+    setIvs(ref, ivs) {
+      const { b, off } = editable(ref);
+      if (ivs.length !== 6 || !ivs.every((v) => Number.isInteger(v) && v >= 0 && v <= LIMITS.ivMax)) refuse('IVs go from 0 to 31.');
+      const d = dataOf(b, off);
+      const word = u32(d, 40);
+      let iv = word & 0xC0000000;
+      ivs.forEach((v, i) => { iv |= v << (i * 5); });
+      put32(d, 40, iv >>> 0);
+      putData(b, off, d);
+      refreshParty(ref);
+      mark();
+    },
+    setEvs(ref, evs) {
+      const { b, off } = editable(ref);
+      if (evs.length !== 6 || !evs.every((v) => Number.isInteger(v) && v >= 0 && v <= LIMITS.evMax)) refuse('EVs go from 0 to 255 a stat.');
+      if (evs.reduce((a, c) => a + c, 0) > LIMITS.evTotal) refuse('EVs add up to 510 at most.');
+      const d = dataOf(b, off);
+      evs.forEach((v, i) => { d[24 + i] = v; });
+      putData(b, off, d);
+      refreshParty(ref);
+      mark();
+    },
+    /** Whether the Pokémon at [ref] can be renamed here (the trainer's own, not Japanese, not an egg). */
+    canRename(ref) {
+      try {
+        const { b, off, raw } = editable(ref);
+        return b[off + 0x12] !== 1 && isOwn(b, off, raw);
+      } catch { return false; }
+    },
+    setNickname(ref, name) {
+      const { b, off, raw } = editable(ref);
+      if (!isOwn(b, off, raw)) refuse('Only the trainer who caught it can rename it.');
+      if (b[off + 0x12] === 1) refuse("A Japanese Pokémon's name isn't edited.");
+      const n = String(name ?? '');
+      if (!n.trim() || [...n].length > LIMITS.nickname) refuse('A nickname is 1 to 10 characters.');
+      if (!encodable(n)) refuse('Use letters, numbers and simple punctuation the games can write.');
+      b.set(encodeName(n, 10), off + 0x08);
+      mark();
+    },
+
+    // ---- trades between friends (gen3-trade.js decides what may go; these write it the game's way) ----
+
+    /** A copy of the 80-byte record at PC [box] [slot]. */
+    pcRecord(box, slot) {
+      const [b, off] = where({ box, slot });
+      if (!decodeBoxMon(b, off)) refuse('No Pokémon there.');
+      return b.slice(off, off + BOX_MON);
+    },
+    /** Empties PC [box] [slot]: the Pokémon left in a trade. */
+    takeOut(box, slot) {
+      const [b, off] = where({ box, slot });
+      if (!decodeBoxMon(b, off)) refuse('No Pokémon there.');
+      b.fill(0, off, off + BOX_MON);
+      mark();
+    },
+    /** Whether the party or the PC holds the Pokémon with [personality] and [otId]. */
+    holds(personality, otId) {
+      const same = (b, off) => u32(b, off) === personality >>> 0 && u32(b, off + 4) === otId >>> 0 && decodeBoxMon(b, off);
+      for (let i = 0; i < Math.min(sb1[f.partyCount], 6); i++) if (same(sb1, f.party + i * PARTY_MON)) return true;
+      for (let i = 0; i < 14 * 30; i++) if (same(storage, 4 + i * BOX_MON)) return true;
+      return false;
+    },
+    /**
+     * [record] (80 bytes, from a friend's save) into the first empty PC slot, as a trade lands it: the Pokédex told,
+     * then [evolution] ({ into, item }, gen3-trade.js's tradeEvolution) applied: the item it needed used up, its name
+     * changed when it was the species' own. Returns { box, slot }.
+     */
+    receive(record, evolution = null) {
+      if (!(record instanceof Uint8Array) || record.length !== BOX_MON) refuse("That Pokémon can't be read.");
+      const raw = decodeBoxMon(record, 0);
+      if (!raw || raw.badEgg) refuse("That Pokémon can't be read.");
+      if (this.holds(raw.personality, raw.otId)) refuse('This save already has that Pokémon.');
+      let at = null;
+      for (let i = 0; i < 14 * 30 && !at; i++) if (!decodeBoxMon(storage, 4 + i * BOX_MON)) at = { box: Math.floor(i / 30), slot: i % 30 };
+      if (!at) refuse('The PC is full.');
+      const rec = record.slice();
+      if (!raw.isEgg) markCaught(raw.species, raw.personality);
+      if (evolution && !raw.isEgg) {
+        const d = dataOf(rec, 0);
+        put16(d, 0, evolution.into);
+        if (evolution.item) put16(d, 2, 0);
+        putData(rec, 0, d);
+        // A name as the game compares it: up to its EOS.
+        const upToEos = (b) => { const e = b.indexOf(0xFF); return [...(e < 0 ? b : b.subarray(0, e))]; };
+        const was = englishName(raw.species);
+        if (was && upToEos(rec.subarray(0x08, 0x12)).join() === upToEos(was).join()) {
+          const now = englishName(evolution.into);
+          if (now) rec.set(now, 0x08);
+        }
+        markCaught(evolution.into, raw.personality);
+      }
+      storage.set(rec, 4 + (at.box * 30 + at.slot) * BOX_MON);
+      mark();
+      return at;
+    },
+    /** What any trade with [partnerFamily] does after: Ruby / Sapphire get their National Dex from FireRed / LeafGreen / Emerald. */
+    afterTrade(partnerFamily) {
+      if (f.id !== 'RS' || partnerFamily === 'RS' || nationalOn()) return;
+      sb2[f.nationalMagicOff] = f.nationalMagic;
+      put16(sb1, f.vars + (f.nationalVar - 0x4000) * 2, f.nationalVarValue);
+      sb1[f.flags + (f.nationalFlag >> 3)] |= 1 << (f.nationalFlag & 7);
+      sb2[DEX + 1] = 1; // mode: national
+      sb2[DEX] = 0; // order: numerical
+      mark();
+    },
+
+    /** The whole file with the edits saved the game's way, read back first. */
+    bytes() {
+      const out = file.slice();
+      const target = 1 - p.slot;
+      const counter = (p.counter + 1) >>> 0;
+      const rotation = (p.rotation + 1) % SECTORS;
+      for (let id = 0; id < SECTORS; id++) {
+        const base = (target * SECTORS + (id + rotation) % SECTORS) * SECTOR;
+        out.fill(0, base, base + SECTOR);
+        const size = chunkSize(f, id);
+        const [block, start] = id === 0 ? [sb2, 0] : id <= 4 ? [sb1, (id - 1) * DATA_SIZE] : [storage, (id - 5) * DATA_SIZE];
+        out.set(block.subarray(start, start + size), base);
+        put16(out, base + 0xFF4, id);
+        put16(out, base + 0xFF6, sectorChecksum(out, base, size));
+        put32(out, base + 0xFF8, SIGNATURE);
+        put32(out, base + 0xFFC, counter);
+      }
+      const why = verify(out);
+      if (why) throw new Error(`save write check failed: ${why}`);
+      return out;
+
+      function verify(w) {
+        const again = parseSave(w, f.id);
+        if (!again.ok) return "doesn't read back";
+        if (again.slot === p.slot) return 'the game would still load the old slot';
+        if (again.counter !== counter) return 'wrong save counter';
+        if (again.other !== 'ok') return "the previous save didn't survive";
+        const same = (a, c) => a.length === c.length && a.every((x, i) => x === c[i]);
+        if (!same(again.sb2, sb2) || !same(again.sb1, sb1) || !same(again.storage, storage)) return 'blocks differ after reading back';
+        const from = target * SECTORS * SECTOR;
+        const to = from + SECTORS * SECTOR;
+        for (let i = 0; i < file.length; i++) if ((i < from || i >= to) && file[i] !== w[i]) return `a byte outside the new slot changed (${i})`;
+        return null;
+      }
+    },
+  };
+}

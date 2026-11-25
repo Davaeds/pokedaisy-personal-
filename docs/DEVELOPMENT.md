@@ -1777,36 +1777,12 @@ through OBP0 and the SGB attribute of the area (as mGBA's FinishScanline does), 
 With a menu or text up they show the whole screen through the window (WY 0), so the window is read like the BG there. A trainer battle
 sets wIsInBattle only after its transition: wUpdateSpritesEnabled (0xFF from the transition on, 1 on the field) hides it first.
 
-### Sprite packs (the makeover's graphics in one file)
+### No sprite packs
 
-PLAYER LOOK, TEXT LOOK and FOLLOWER need the other games' graphics, which a scan of a ROM leaves decoded in
-`rom-art/look/` (`<hero>/<part>.bin`, `text/<style>/<part>.bin`, `mon/<source>/<national>.bin`). A sprite pack is those
-files in a zip, so a player without the other ROMs can load them: library > TOOLS > SPRITE PACK (`SpritePackFlow`, NEW tag
-`SPRITE_PACK`). The rule stays: nothing is bundled, nothing is downloaded, the repo never holds a pack and the app, manual and
-site never link to one. Whoever has the ROMs makes it:
-
-```bash
-make sprite-pack SPRITE_ROMS="<folder of your ROMs>" SPRITE_PACK=<out.zip>
-```
-
-(ui-preview's `spritePack` task, `src/render/SpritePackTool.kt`: every `.gba` under the folder through the app's own
-`PlayerLook.scan` / `LookArt.keep` / `TextArt.keep` / `MonArt.keep`, each ROM into a folder of its own; defaults: the test
-ROM folder, `~/Documents/PokeDaisy/pokedaisy-sprites.zip`.) The zip holds `pokedaisy-sprites.txt` (`pokedaisy-sprite-pack
-<format>`, `made <date>`, then `path size crc32` per file), a README and the files at their `rom-art/look/` paths.
-
-**Exact graphics only** (`SpritePack.kt`): a file goes in only where its path names a known graphic (`itemOf`: no `..`, no
-other names) and its size and CRC32 are that graphic's: the heroes' and text looks' fingerprints (`LookBlob`, `TextBlob`),
-the follower Pokémon's table (`MonArtSigsGen.kt`). So a pack can't put a byte into the running game that a scan of a known
-ROM wouldn't have; anything else is counted as refused and left out. The reader (`SpritePackFlow.read`) keeps only the
-manifest and `.bin` entries, 64 KB each, 4000 entries and 48 MB at most. A load never overwrites a kept file, then writes
-the region map heads of heroes now whole (`LookArt.keepHead`, as a scan does). The pack is the tool's output after
-`SpritePack.collect`, which applies the same check, so a pack never carries what the app would refuse.
-
-The follower Pokémon have no fingerprints, so their CRCs are generated from the hacks' ROMs (`make sprite-pack-sigs`, every
-version found: Recharged Yellow's versions draw a few species apart): rerun it after changing what `MonArt.keep` writes, or
-for a new follower source or version, and the next pack takes them. `SpritePackTest` (paths, refusals, round trips from
-FireRed / Emerald and the four follower hacks), `SpritePackFlowTest` (the zip reader, a real pack through it); ui-preview
-`library-sprite-pack-*`.
+PLAYER LOOK, TEXT LOOK and FOLLOWER take the other games' graphics only from the player's own ROMs, scanned on the device
+into `rom-art/look/`. There was a SPRITE PACK tool that loaded them from a zip made from someone else's ROMs; it was
+removed (the owner's call, 2026-11-24: a file of game graphics passed between players is distributing them). Don't add
+another way to bring those graphics in from a file or a download.
 
 ### Co-op: seeing each other (the partner on your map)
 
@@ -4460,6 +4436,184 @@ Its manual page is a draft, `docs/manual-drafts/coop.md` (its top note says what
   `licensesAsset` list in `app/build.gradle.kts`.
 - **Message types** (`CoopWire`): 0x0001-0x00FF the link's own (HELLO, PAIR_ACCEPT, PAIR_DENY, BYE); 0x0100-0x01FF plan 3,
   0x0200-0x02FF plan 4, 0x0300-0x03FF plan 5; others are dropped on receipt.
+
+## Cloud sync (hidden: `FeatureFlags.cloudSync`, invite only)
+
+Every game's save (any platform) synced through the project's Firebase, with older versions, by **tier** (`PLANS` in `functions/cloud-limits.js`: **Free** and **Basic**, $0 / $5 a month in `PLAN_PRICES`; nothing
+is charged yet; the old Plus is `RETIRED_PLANS`' and reads as Basic): cloud space, **saves stored in all** (every game's
+current save and older ones together: a new game needs room for one more, and past the total the oldest older versions of
+any game go, never a current or pinned one), devices and **days** (how long the tier lasts, 0 = no end; Free's
+30). A tier with an end runs from the later of the account's first sign-in (`cloudMembers/{uid}.startedAt`) and the day it
+was moved to that tier (`cloudAccess/{email}.planSince`), into the gate as `until` (`functions/gate.js`' `planEnd`). Past
+it the rules take nothing new (`inTime` in firestore.rules on a game's head and a version; `room` in
+storage.rules), every read stays allowed, `cloudStatus` says `expired` and the app shows PLAN ENDED (its PLAN row, and
+`CloudException.Reason.PLAN_ENDED` for a refused upload). Moving the member to Basic on the admin page lets them sync again. A member's own override goes on top (the admin dashboard). The player's BACKUPS PER GAME (1-50) only trims
+a game within that. Off unless the flag is on (`-Ppokedaisy.cloudSync=true`, local.properties, or the
+marker `files/features/cloudsync`) **and** the build has the project's keys (`firebase.apiKey`, `firebase.bucket`,
+`google.webClientId` in local.properties, or the release's `FIREBASE_API_KEY` / `FIREBASE_BUCKET` / `GOOGLE_WEB_CLIENT_ID`
+secrets). The flag only hides the screens: **the server is the gate** (the repo is public and the key ships in every APK).
+**Saves only, never games** (the owner's call, 2026-11-24, to keep the project far from hosting games): there were cloud
+ROM slots once; the rules have no ROM path now and `cloudDaily` deletes whatever an account uploaded before
+(`dropOldRoms`). Don't bring them back.
+
+**The app** (`app/src/main/kotlin/com/pokedaisy/app/cloud/`, REST only, no Firebase SDK):
+- `SyncPlanner` is the whole rule, pure: a baseline per game (`SyncState`: the rev + SHA-1 this device last matched), local
+  changed / cloud moved, upload / download / conflict; a blank save is never progress, an unreadable Gen 3 save never goes
+  up, a save that looks older than the cloud's (a lower Gen 3 save counter for the same trainer, or an older version's
+  bytes) asks first. `SaveFacts.sha1` leaves out the 16-byte clock footer, which changes on every flush.
+- `CloudSync` carries it out against a `CloudApi` (`FirebaseCloudApi`; `FakeCloud` for tests and ui-preview): backup before
+  any write (`SaveBackups.snapshot(force = true)`, no backup = no write), tmp + fsync + atomic rename + read-back, then
+  `StateResume.startFresh` (the resume point holds the old save).
+- `Cloud` (the app's singleton) runs everything on one worker thread: `beforeLaunch` (from `PokeDaisyActivity.cloudGate`,
+  at most 4 s, SKIP), `afterPlay` (`EmulatorEngine.onSaveSettled`: after `pkDeinit`, after a sleep's finishSave, and every
+  10 min between frames when `pkSaveDirty()` is false, from a copy read there), `syncLibrary` (library resume), the lease
+  ("open on <device>") and `movedSince` (a woken game played elsewhere: CLOSE AND LOAD).
+- Sign-in (`CloudAuth`): every way ends in a custom token our functions mint with a device id (`did`): Google =
+  Credential Manager's ID token -> `accounts:signInWithIdp` -> `registerDevice` -> `signInWithCustomToken`; a code =
+  `startLink` here, approved on pokedaisy.com/link or another device's ADD A DEVICE, `pollLink` with a secret only this
+  device has. The refresh token is in `CloudTokenStore` (AES-GCM, Android Keystore key).
+- Screens: `CloudSettingsPages` (Settings > ONLINE > CLOUD SYNC), `CloudWindows` (the conflict / older-save / checking
+  windows over the game), the library's CONFLICT / NOT SYNCED tags. ui-preview: `gradle render -Ponly=cloud`.
+
+**The server** (`website/`): `firestore.rules` (the CLOUD SYNC block) and `storage.rules` check on every request the uid,
+the `did` claim, that device not revoked, `cloudMembers/{uid}` active and `cloudConfig/global.enabled` (Storage rules may
+read only two Firestore documents a request, so they read the member's gate, `cloudMembers/{uid}` written by
+`functions/gate.js`: on / revoked devices / plan / limits / usedBytes / gameCount / saveCount, plus a sprite sheet's access record; the
+Storage service agent needs `roles/firebaserules.firestoreServiceAgent` for that, which only an interactive deploy grants
+by itself); a head moves only
+rev -> rev + 1 from the rev it replaces (a stale upload is refused, never applied). `functions/cloud.js`: the blocking
+functions (no account for an email not on the list), devices and link codes, pruning, download-token stripping, the
+budget kill switch, removal (cut off at once, data deleted 30 days later), the admin calls. `functions/cloud-limits.js`
+holds the numbers, checked against the rules and `CloudLimits.kt` by `test/cloud.test.js`; the rules run against the
+emulators in `npm run test:rules` (Java and firebase-tools needed; not part of `npm test`). Web pages: `/link/`, `/cloud/`
+(your saves: a dashboard in the admin page's look, `src/styles/dash.css`; a Gen 3 save is read in the browser by
+`src/lib/saves/gen3.js`, the app's Gen3SaveFile / Gen3SaveData / Gen3BoxMon in JavaScript, over `gen3-data.json`, which
+`scripts/gen-save-data.mjs` writes from the app's generated Kotlin (names and numbers only; `test/saves-gen3.test.js` builds
+saves the games' way and fails while the JSON is stale). The family comes from the sector checksums plus which layout makes
+sense (FireRed's and Ruby's blocks checksum as Emerald's when the extra bytes are blank); names only for retail titles and
+their randomized runs, hacks get the trainer card. DS saves the same way: `src/lib/saves/nds.js` is the app's Gen4Save /
+Gen5Save in JavaScript (Diamond / Pearl / Platinum / HeartGold / SoulSilver / Black / White / Black 2 / White 2, loaded only
+when a DS game is opened) over `ds-data.json`, which `scripts/gen_web_ds_data.py` writes from the player's own Black 2, Black,
+Platinum and HeartGold carts (base stats, growth rates, abilities, moves with Gen 4's own PP / power from Platinum, the
+regional Pokédex orders) plus the app's Gen 4 charmap, items and machine tables; `test/saves-nds.test.js`. Game Boy saves
+aren't read yet; sprites below), `/admin/cloud/` (the owner only: admin claim + owner email + a sign-in with the authenticator from the last 30
+days + App Check; a dashboard of its own, not the site's look: members table, a drawer per member with their saves, devices,
+tier and limits, "remember this browser" after the code). Both pages share one look, `src/styles/dash.css` (a sidebar,
+stat tiles, pill tabs, sprites on plain square tiles; light / dark follows the site's switch through `DashHead.astro`).
+The players' page adds a little of PokeDaisy on top (`body.daisy` in `cloud.astro`): Pixel Operator for titles, names and
+numbers (never menus, tabs or buttons) at whole multiples of 16 px (24 / 40), the site's colours and red title rule, and a quieter copy of the site's
+backdrop (glows, the pixel dot grid, four drifting daisies). The admin page stays plain.
+The admin page opens on `#overview` / `#members` / `#plans` / `#audit`: figures, a "needs a look" list (near a limit, a Free
+tier ending, invited and never signed in), app versions on devices; the members table sorts by any column and filters by
+status or tier.
+
+**The save editor on the web** (`/cloud/`'s EDIT tab, Gen 3 retail saves for now): `src/lib/saves/gen3-edit.js` is the app's
+Gen3SaveData edits and Gen3SaveFile.withBlocks in JavaScript (keep them in step): money, coins, a bag stack's quantity, a
+Pokémon's IVs / EVs / nickname, each only within the game's own limits (the app's rule), eggs / Bad Eggs / key items / HMs
+untouched, a party Pokémon's stats and HP following. The file is written the game's way (other slot, counter + 1,
+rotation + 1) and read back before it's handed out (`test/saves-gen3-edit.test.js`). SAVE TO CLOUD makes it the game's new
+head as kind `edited` (refused when a device synced a newer save meanwhile); DOWNLOAD FILE gives the `.sav` (the only way
+for a file opened from the computer). Devices pull it like a RESTORE; the app shows it EDITED in the history.
+
+**Dev preview**: `astro dev` with `?preview` on `/cloud/` or `/admin/cloud/` loads `node_modules/.cloud-preview/preview.js` /
+`admin.js` (git-ignored, never committed: your own saves and sprite sheet, or made-up members) through the pages'
+`__cloudPreview` / `__adminPreview` hooks, so the pages can be looked at without signing in.
+
+**Sprites on the website**: the app sends each game's party icons as one PNG (`cloud/CloudArt.kt`'s `SpriteSheet`: 32 x 32
+cells, 32 to a row, cell n = species n as the save keeps it, Gen 3's internal ids or the DS games' National Dex numbers, the
+egg in its own cell), built from the player's own ROM by the save editor's icon readers (`RomMonIcons`, `NdsArt.monIcons`),
+once per device and ROM after a library sync (`SyncState.Game.art`). It's named by its SHA-256 and goes to
+`users/{uid}/art-incoming/{sha256}` unless the account already has it (`users/{uid}/art/{sha256}`); the game names its sheet in
+`users/{uid}/gameArt/{gameKey}`. `cloudArtIncoming` (functions/art.js) checks the name is the file's SHA-256 and the file a
+sheet-shaped PNG, keeps ONE copy as `art/{sha256}` however many accounts send it, gives the sender access and deletes the
+upload; storage.rules let an account read `art/{sha256}` only with its own access record, so nobody gets art they didn't
+send. `artSheets/{sha256}.refs` counts the accounts; `cloudArtAccessDeleted` drops the copy with the last one. The page
+draws a Pokémon from the sheet over its types' colours, else the coloured tile with its Dex number.
+
+**Local dev with real data**: `npm run dev` uses the real project (`website/.env`'s `PUBLIC_FIREBASE_*`). The dev server is
+its own auth domain over https (`astro.config.mjs` passes `/__/auth` / `/__/firebase` on to Firebase; a localhost
+certificate in `website/node_modules/.dev-cert/`, website/README.md's "Cloud pages on the dev server"), which needs
+`https://localhost:<port>/__/auth/handler` among the web OAuth client's redirect URIs and the https localhost origins in
+`storage-cors.json`. On the dev server a sign-in failure names its code; `/cloud/` asks for the authenticator code twice
+for an account that has one (Google, then the browser's device sign-in, which Identity Platform also gates).
+
+**Settings from the cloud** (the app's CLOUD SYNC > SETTINGS): SEND MY SETTINGS writes `SettingsFile.exportText` (the
+SETTINGS FILE's text) to `users/{uid}/settings/current` (`CloudApi.putSettings`, at most `CloudLimits.MAX_SETTINGS`
+characters, the rules check the size, the device and the time); USE CLOUD SETTINGS reads it and puts it back through
+`SettingsFile.importText`, then restarts. `cloud_*` prefs are `SettingsBackup.DEVICE_PREFIXES`: a device's own cloud setup
+never travels, in the cloud or in a file.
+
+**On the web, more**: SAVE HISTORY's SHOW WHAT CHANGED compares each version with the one before it
+(`src/lib/cloud/changes.js`: play time, money, badges, new Pokédex entries, Pokémon that joined / evolved / leveled / left,
+matched by personality + OT id); ACCOUNT's DOWNLOAD EVERY SAVE zips every game's newest save in the page
+(`src/lib/cloud/zip.js`, stored, ASCII names).
+
+**Friends and trades** (`functions/friends.js` pure, the calls in `functions/cloud.js`; `/cloud/#friends`): added by a
+10-character code only (`friendCodes/{code}` -> uid, `cloudFriendProfiles/{uid}` = code + the name friends see, both
+functions-only), `users/{uid}/friends/{fuid}` written on both sides by `addFriend` / `removeFriend` / `reportFriend`
+(`cloudReports`, the audit). A friend reads `users/{uid}/shared/{game}` (firestore.rules: the reader's own `cloudOk` + a
+friends doc), what the owner's page wrote from its save with SHOW TO FRIENDS (trainer, badges, play time, Pokédex count,
+party facts; refreshed when the page sees a newer head); sprites come from the viewer's own sheet for a game of the same
+title. Trades (`cloudTrades/{id}`, read by the two friends, written by `tradeOffer` / `tradeStep` only) are Gen 3 retail
+saves PC to PC, `src/lib/saves/gen3-trade.js` = Gen3Trade.kt's rules in JavaScript (keep in step) and
+`gen3-edit.js`'s `pcRecord` / `takeOut` / `receive` / `afterTrade` (UpdatePokedexForReceivedMon, the trade evolution and
+its rename, R/S's National Dex). Each page writes only its own save (`pushHead` over the head it read); the offer's
+state machine (`TRADE_STEPS`: escrow, offered, declined, returning, closed, accepting, accepted, done) is one transaction
+a step, so a take-back and an answer can't both happen, and a step a page didn't finish is settled by looking at the save
+(`holds`: the Pokémon is there or not). Unanswered offers go back after `TRADE_DAYS` (cloudDaily), finished ones are
+deleted 30 days later. Account deletion ends friendships on both sides and hands open offers back
+(`dropFriendships`). `firestore.indexes.json` has cloudTrades' (state, updatedAt) for cloudDaily.
+
+**Tests of friends and trades end to end**: `npm run test:e2e` (website/; Java and the firebase CLI) starts the auth,
+Firestore, Storage and functions emulators and runs `test/e2e/`: three invited accounts signed in as devices, built Gen 3
+saves (`test/gen3-synthetic.js`), friends by code, SHOW TO FRIENDS, a trade both ways (evolutions on arrival included), a
+take-back, the races between a take-back and an answer, a page closed halfway, removing / reporting a friend and a new
+code, through the page's own steps (`src/lib/cloud/trades.js`) and the real rules and functions. It writes
+`functions/.env.demo-pokedaisy` (a stand-in CLOUD_OWNER_EMAIL) so the emulators don't stop to ask for it.
+
+**Plans from Patreon** (`functions/patreon.js`, `patreonWebhook`): Patreon's member webhook (triggers members:create /
+update / delete and members:pledge:*, URL `https://us-central1-pokedaisy.cloudfunctions.net/patreonWebhook`) is checked
+against `cloudConfig/patreon.webhookSecret` (the webhook's secret, put in the Firestore console; functions-only like the
+rest of cloudConfig) and its `plans` map (`{ "<tier title or tier id>": "basic" }`). A pledge at a mapped tier puts the
+patron's Patreon email on the member list at that plan (their cloud sign-in must use that email; the admin page can fix
+anyone by hand); leaving moves an entry Patreon made to `free` (saves kept, the free time counted from the first
+sign-in). An entry the admin removed is never let back in by a pledge. Without the document the webhook answers 503 and
+changes nothing.
+
+**Setup (once, the owner)**:
+1. Firebase console: Authentication on, upgraded to Identity Platform (blocking functions, TOTP); providers Google and
+   Email link only (no email / password, no anonymous); authorized domain `pokedaisy.com`.
+2. Google Cloud: Android OAuth clients for `com.pokedaisy.app` (release key SHA-1) and `com.pokedaisy.app.dev` (debug key);
+   the web client id goes in `google.webClientId`. API keys: an Android one restricted to the app and to Identity Toolkit +
+   Token Service, a web one restricted to pokedaisy.com.
+3. Storage: the default bucket in us-central1, with `website/storage-cors.json` as its CORS (the website's downloads need it:
+   `gcloud storage buckets update gs://<bucket> --cors-file=website/storage-cors.json`; without it /cloud/ can't read a save).
+   Firestore TTL policies on `linkRequests.expireAt`, `rateLimits.expireAt`
+   and the `versions` collection group's `expireAt`.
+4. IAM: `iamcredentials.googleapis.com` on, the functions' service account given *Service Account Token Creator* (custom
+   tokens), and the Storage service agent (`service-<number>@gcp-sa-firebasestorage.iam.gserviceaccount.com`) given
+   `roles/firebaserules.firestoreServiceAgent` (Storage rules reading Firestore; without it every upload is refused). App Check: a reCAPTCHA Enterprise key for pokedaisy.com (`PUBLIC_RECAPTCHA_SITE_KEY`).
+5. Set the `CLOUD_OWNER_EMAIL` param (the deploy asks for it), then
+   `firebase deploy --only firestore:rules,firestore:indexes,storage,functions`.
+6. A Cloud Billing budget ($10 / $25) publishing to the Pub/Sub topic `cloud-budget` (the kill switch).
+7. `cd website/functions && GOOGLE_CLOUD_QUOTA_PROJECT=pokedaisy node set-admin.mjs you@example.com` (Node 22.23+) (puts you on the list), sign in once on
+   pokedaisy.com/admin/cloud/ (enrol the authenticator there), run it again with `--enable`. Add members on the admin page.
+8. Patreon (when the paid plan opens): the webhook above on the creator page, then `cloudConfig/patreon` =
+   `{ webhookSecret: "<the webhook's secret>", plans: { "<tier title>": "basic" } }` in the Firestore console.
+9. GitHub: the app secrets above for releases; the website's `PUBLIC_FIREBASE_API_KEY`, `PUBLIC_FIREBASE_STORAGE_BUCKET`,
+   `PUBLIC_FIREBASE_APP_ID`, `PUBLIC_RECAPTCHA_SITE_KEY` as variables of the `website` environment.
+
+**Also in the app**: FIRST SYNC (`SyncState.confirmed`: nothing syncs on a device until the player saw the dry run,
+`CloudSync.preview`, and pressed START SYNC); one synced copy per game per device (`SyncState.Game.path`, SYNC THIS COPY);
+DON'T SYNC THIS GAME (`off`); a same-named game's cloud save offered at launch (`SyncPlanner.titleFamily`,
+`CloudSync.syncOrSuggest` / `copyInto`) and USE FOR ANOTHER GAME; SAVE TO DOWNLOADS (`CloudFiles`); MOBILE DATA OFF keeps
+saves on Wi-Fi (`Cloud.allowedNow`). Co-op needs nothing of its own: it starts after the launch check and stops before the
+game closes, and the cloud never writes a save while the game runs.
+
+**Not done yet**: no save states (save files only, the user's call); a big DS cart with no save here isn't hashed by the
+library sync (its key is worked out when it starts); the web pages are English only; DOWNLOAD EVERYTHING (a zip) on the web; a summary for saves uploaded from
+the website (no JS Gen 3 reader yet); emulator tests for the functions (only the rules have them); the 3DS / Linux ports
+(the same REST).
 
 ## Releasing
 

@@ -120,6 +120,8 @@ val FLAGGED_SETTING_KEYWORDS: Map<String, String> = mapOf(
     "RELAY" to "co-op coop server relay address url self hosted",
     "RELAY ONLY" to "co-op coop privacy hide ip address relay only",
     "PLAY TOGETHER ONLY" to "co-op coop lock together story wait partner both players new game only",
+    // CLOUD SYNC (FeatureFlags.cloudSync): moves to SETTING_KEYWORDS, with its manual page, when the flag goes.
+    "CLOUD SYNC" to "cloud sync backup online saves another device phone google account login sign in drive",
 )
 
 /**

@@ -26,15 +26,18 @@ val previewScreenSources by extra(listOf(
 val appIncludes = listOf(
     "SettingsActivity.kt", "KeyEvents.kt", "AndroidCoopSettings.kt", "LibraryActivity.kt", "SavesLocation.kt",
     "CoverArtSync.kt", "CoverSync.kt", "DocsStore.kt", "RomFolder.kt", "StorageAccess.kt", "SetupScreen.kt", "AppUpdater.kt", "AppUpdate.kt", "GameSavesAndroid.kt", "RzipSave.kt", "SaveBackups.kt", "AndroidGameInfo.kt", "LibraryOrder.kt", "RomSupportRequest.kt", "RomIntake.kt", "BestEffortShare.kt", "SaveStates.kt", "RomIdentity.kt", "RomArchive.kt", "CompanionSupport.kt", "CoverPicker.kt", "SteamGridDbGames.kt", "SteamGridDbClient.kt", "GameTitles.kt", "SaveEditorActivity.kt", "SaveFileEdits.kt",
-    "RomPatcher.kt", "AndroidRomPatches.kt", "RomCrcs.kt", "SpritePackFlow.kt", "n3ds/N3dsCart.kt",
+    "RomPatcher.kt", "AndroidRomPatches.kt", "RomCrcs.kt", "n3ds/N3dsCart.kt",
     "ScreenScraperClient.kt", "ScreenScraperUi.kt", "GameMedia.kt", "LauncherScreen.kt", "ThemePackFiles.kt",
     "achievements/**", "AndroidPictures.kt", "SettingsFile.kt", "StatesBrowser.kt", "StatesPages.kt", "JvmDeviceDates.kt", "overlay/OverlayFiles.kt",
+    "CloudSettingsPages.kt", "cloud/**",
 )
+// Android-only pieces of what's included above; src/shims has stand-ins.
+val appExcludes = listOf("cloud/CloudTokenStore.kt", "cloud/GoogleSignIn.kt", "cloud/CloudNet.kt", "cloud/CloudFiles.kt")
 
 // Copied (not referenced in place) so the few Android-only APIs desktop
 // Compose 1.5 lacks can be rewritten on the way.
 val prepSrc = tasks.register<Sync>("prepSrc") {
-    from(app) { include(appIncludes) }
+    from(app) { appIncludes.forEach { include(it) }; appExcludes.forEach { exclude(it) } }
     from(sharedUi) { include(previewScreenSources) }
     // PC BOXES' demo save is built with the save tests' own writer.
     val saveFixtures = "com/pokedaisy/app/companion/data/save"
@@ -89,20 +92,6 @@ tasks.register<JavaExec>("gameExport") {
     mainClass.set("render.GameExportKt")
     args = listOf((project.findProperty("roms") as String?) ?: "", (project.findProperty("out") as String?) ?: "")
     workingDir = rootDir.resolve("../app/src/main/assets")
-    maxHeapSize = "3g"
-    systemProperty("java.awt.headless", "true")
-}
-
-// SPRITE PACK: the makeover's graphics from your own ROMs (src/render/SpritePackTool.kt; `make sprite-pack`).
-tasks.register<JavaExec>("spritePack") {
-    description = "-Pmode=pack|sigs -Proms=<folder of your ROMs> -Pout=<file>: a sprite pack zip, or the follower Pokémon's CRC table."
-    classpath = sourceSets["main"].runtimeClasspath
-    mainClass.set("render.SpritePackToolKt")
-    args = listOf(
-        (project.findProperty("mode") as String?) ?: "pack",
-        (project.findProperty("roms") as String?) ?: "",
-        (project.findProperty("out") as String?) ?: "",
-    )
     maxHeapSize = "3g"
     systemProperty("java.awt.headless", "true")
 }

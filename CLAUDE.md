@@ -20,6 +20,9 @@ this package, same signer, newer version (`AppUpdateFlow.isOurUpdate`); the webs
 escaped (`website/src/lib/releases.js`, `website/test/releases.test.js`); workflow actions are pinned to
 commit SHAs. `CoopLinkActivity` is exported for `pokedaisy://coop/<ticket>` only: it passes a `CoopInvite.parse`d ticket to the unexported Settings, nothing else.
 New bundled code / fonts / data go into NOTICE and the LICENSES page (`licensesAsset`).
+**Legal** (`docs/manual/legal.md`, the site's /docs/legal/, footer LEGAL): not affiliated, no games / BIOS / keys / art bundled
+or linked, the DMCA notice and counter notice at legal@pokedaisy.com (must stay reachable), repeat infringers lose access. Keep
+it true when something hosted changes (2026-11-24, the user's call: cloud saves only, no sprite packs).
 **Blocked games** (`companion/data/BlockedGames.kt`, 2026-11-12; Ghost Grey, at its developer's request): a list by SHA-1 and CRC32,
 each with its reason and an optional link button. In a release a listed game plays as a plain game: the companion shows `BlockedView`
 (no picker, no BEST EFFORT, no ASK FOR SUPPORT), the activity turns off EXPAND, the field reads, the game-option patches, the makeover
@@ -46,6 +49,26 @@ only with one wild Pokémon left and whoever catches it keeps it (the host holds
 blacks out only when no Pokémon in the whole party can fight; PLAYER LOOK / TEXT LOOK must be off; a dropped link waits 60 s, then a story battle is a loss with a blackout for
 both (every save, also on the team-pick screen) and any other battle ends for both with no prize, the trainer not beaten, what was earned kept, no evolution from it. A stop
 always puts the game back before any resume / suspend state is written (a stop that can't be confirmed writes none). Its manual text is the "Battling together" part of the draft.
+
+**Cloud sync** (`cloud/`, `CloudSettingsPages.kt`; docs/DEVELOPMENT.md's "Cloud sync"; manual draft `docs/manual-drafts/cloud-sync.md`): every game's
+save (+ older versions) in the project's Firebase, **saves only, never games** (the user's call, 2026-11-24: cloud ROMs were removed to stay far from hosting
+games; `cloudDaily` deletes old uploads, don't bring them back), by tier (`PLANS` in `functions/cloud-limits.js`: Free and Basic; cloud space, saves stored
+in all, devices and days, Free's running out from the first sign-in: then nothing new goes up, every read stays; per member overrides on the admin page; past the total the oldest older versions go), **behind `FeatureFlags.cloudSync`** (marker
+`cloudsync`) and a build with `firebase.apiKey` / `firebase.bucket` / `google.webClientId` (never committed; empty = no cloud). REST only, no Firebase SDK in
+the app. **Invite only, enforced by the server** (the user's rule): `cloudAccess/{email}`, managed only from `pokedaisy.com/admin/cloud/` (the owner: admin
+claim + email + a sign-in with its TOTP from the last 30 days + App Check; a dashboard, `/admin/cloud/`); people on the list are **members** (paying ones
+later), never "testers"; `cloudMembers/{uid}` is each one's gate (functions/gate.js: Storage rules may read two Firestore documents a request); blocking functions refuse other accounts; every rule checks the uid, the device's `did` claim (not revoked),
+`cloudMembers/{uid}` and the kill switch. **A stale save never overwrites newer progress**: `SyncPlanner` (a per-game baseline: both changed = a conflict
+the player picks, nothing lost) and the rules (a head moves only rev -> rev + 1). Never write a save without a backup first (`SaveHooks.backup`), never
+while a core has it open, never count a blank save as progress; save files only, no states (the user's call). Sign-in: Google (Credential Manager) or a code
+(`/link/`, ADD A DEVICE). Players' web page `/cloud/` (a Gen 3 or DS save's trainer / party / PC / bag / Pokédex read in the browser: `website/src/lib/saves/gen3.js` / `nds.js`, keep in step with the app's save readers; its EDIT tab writes Gen 3 saves the game's way, `website/src/lib/saves/gen3-edit.js`, the app's Gen3SaveData edits in JavaScript, game-possible values only; `gen3-data.json` from `scripts/gen-save-data.mjs`, `ds-data.json` from `scripts/gen_web_ds_data.py` and the player's carts; sprites: one sheet per game from the player's own ROM, `cloud/CloudArt.kt`, kept once server-side and readable only by accounts that sent it themselves, `functions/art.js`). Removed members: cut off at once, data deleted after 30 days.
+**More cloud** (2026-11-25, the user's picks of the low-risk ones): SETTINGS on the app's CLOUD SYNC page (the SETTINGS
+FILE's text in `users/{uid}/settings/current`; `cloud_*` prefs never travel), the web's SHOW WHAT CHANGED and DOWNLOAD
+EVERY SAVE, and **FRIENDS** (by code only: no search, no public profile, no free text between players; a friend reads only
+what SHOW TO FRIENDS wrote, `users/{uid}/shared/{game}`) with **trades** between friends' Gen 3 retail saves, PC to PC by the
+games' rules (`website/src/lib/saves/gen3-trade.js` = Gen3Trade.kt, keep in step; `cloudTrades` and its one-transaction steps,
+`functions/friends.js`). Keep it friends-only: never a public pool, search, chat, public pages with game sprites, selling,
+or Nintendo's service names (GTS, Wonder Trade...). docs/DEVELOPMENT.md's "Friends and trades".
 
 ## The user manual (`docs/manual/`): keep it current
 
@@ -1194,10 +1217,8 @@ trainer pic) wears the look's `counterpart`, built in the same patch (`build(riv
 needs Emerald's frame routines swapped for `scripts/text_look_dialogue.s` (assembled bytes in `TextLook.DIALOGUE_CODE`).
 FOLLOWER (same group): the party lead walks behind the player as one more hardware sprite put in at line 0 and taken
 out after line 159 (pk_wide.c `followBegin` / `followEnd`: OBJ tiles 1008-1023, a free OAM entry and palette slot).
-SPRITE PACK (library > TOOLS, NEW tag; `SpritePack.kt`, `SpritePackFlow.kt`, docs/DEVELOPMENT.md's "Sprite packs"): those
-looks' graphics loaded from one zip instead of the other games' ROMs, made only by `make sprite-pack` from ROMs the maker has
-(never in the repo, never linked); a file goes in only where its size and CRC32 are a known graphic's (`LookBlob`, `TextBlob`,
-`MonArtSigsGen.kt` from `make sprite-pack-sigs`).
+Those looks' graphics come only from the player's own ROMs scanned on the device: SPRITE PACK (a zip of them) was removed
+on 2026-11-24 (the user's call), so never add a way to load them from a file or a download.
 DAY AND NIGHT (`DayNight.kt`, same group, any GBA game): the renderer's BG palettes 0-12 + OBJ tinted at line 0 through
 `writePalette` (pk_wide.c `tintPalettes`, palette RAM untouched; text windows 13-15 kept), eased by the engine on the field.
 **QoL batch 2**: PC anywhere on every language + FireRed rev 0 + Ruby / Sapphire (`port_field_items.py` maps PcFns, each

@@ -294,11 +294,6 @@ object MonArt {
      * weak tablet's tab switch up. Forgotten whenever a scan keeps something new. */
     @Volatile private var availableCache: Pair<String?, Set<Int>>? = null
 
-    /** Forgets [available]'s last answer (a SPRITE PACK added some). */
-    fun forget() {
-        availableCache = null
-    }
-
     /** The sources with something kept. */
     fun sources(filesDir: Path?): Set<Source> = Source.entries.filter { dir(filesDir, it).listFiles().any { f -> f.name.endsWith(".bin") } }.toSet()
 

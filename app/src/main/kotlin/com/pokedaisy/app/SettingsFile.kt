@@ -33,11 +33,16 @@ object SettingsFile {
         }.filterKeys(SettingsBackup::fileAllowed)
     }
 
-    /** Writes the settings file to [uri]. */
-    fun export(context: androidx.activity.ComponentActivity, uri: Uri): Result<Unit> = runCatching {
+    /** The settings file's text: what SETTINGS FILE writes and CLOUD SYNC > SEND MY SETTINGS sends. */
+    fun exportText(context: Context): String {
         val files = textFiles(context).filterValues { it.isFile && it.length() < SettingsBackup.MAX_BYTES }
             .mapValues { it.value.readText() }
-        val text = SettingsBackup.encode(prefsFile(context).all, files, BuildConfig.VERSION_NAME, System.currentTimeMillis())
+        return SettingsBackup.encode(prefsFile(context).all, files, BuildConfig.VERSION_NAME, System.currentTimeMillis())
+    }
+
+    /** Writes the settings file to [uri]. */
+    fun export(context: androidx.activity.ComponentActivity, uri: Uri): Result<Unit> = runCatching {
+        val text = exportText(context)
         context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) }
             ?: error("can't write")
     }
@@ -56,6 +61,11 @@ object SettingsFile {
                 if (bytes.size > SettingsBackup.MAX_BYTES) null else String(bytes)
             }
         }.getOrNull() ?: return Imported.Refused(com.pokedaisy.app.companion.i18n.tr("Can't read that file"))
+        return importText(context, text)
+    }
+
+    /** Puts a settings file's [text] back (a file the player picked, or CLOUD SYNC > USE CLOUD SETTINGS), as [import]. */
+    fun importText(context: Context, text: String): Imported {
         val backup = try {
             SettingsBackup.decode(text)
         } catch (e: SettingsBackup.NotSettings) {

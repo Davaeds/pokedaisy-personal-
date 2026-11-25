@@ -56,11 +56,15 @@ import com.pokedaisy.app.companion.ui.theme.gbaFocusRing
 
 enum class LibrarySupport { FULL, PARTIAL, UNSUPPORTED, BLOCKED }
 
+/** CLOUD SYNC's word on a game (hidden feature): nothing while in step (or no cloud), else what's left to do. */
+enum class LibraryCloud { NONE, WAITING, CONFLICT }
+
 /** Data the library draws. Native files, permissions, import and launching belong to its host. */
 data class LibraryGame(
     val id: String, val label: String, val path: String = id,
     val playing: Boolean = false, val isNew: Boolean = false, val hasSave: Boolean = false,
     val favorite: Boolean = false, val support: LibrarySupport = LibrarySupport.FULL,
+    val cloud: LibraryCloud = LibraryCloud.NONE,
 )
 
 /**
@@ -73,6 +77,14 @@ val LocalKeyDriven = androidx.compose.runtime.staticCompositionLocalOf { false }
 /** Not a Compose focus stop under [LocalKeyDriven]. */
 @Composable
 fun Modifier.keyDrivenFocus(): Modifier = if (LocalKeyDriven.current) focusProperties { canFocus = false } else this
+
+/** A game's cloud tag: CONFLICT (both sides changed: the player picks when it starts) or NOT SYNCED (waiting). */
+@Composable
+private fun cloudTag(c: LibraryCloud): Pair<String, Color>? = when (c) {
+    LibraryCloud.CONFLICT -> tk("CONFLICT") to OptionColors.value
+    LibraryCloud.WAITING -> tk("NOT SYNCED") to OptionColors.muted
+    LibraryCloud.NONE -> null
+}
 
 object LibraryBadgeColors {
     val blocked = Color(0xFF202020)
@@ -197,6 +209,10 @@ fun LibraryRomRow(
                         Spacer(Modifier.width(m.u * 4))
                         OptionBadge(tk("NEW"), m, fill = OptionColors.newBadge)
                     }
+                    cloudTag(game.cloud)?.let { (label, fill) ->
+                        Spacer(Modifier.width(m.u * 4))
+                        OptionBadge(label, m, fill = fill)
+                    }
                     if (game.support == LibrarySupport.BLOCKED) {
                         Spacer(Modifier.width(m.u * 4))
                         OptionBadge(tk("BLOCKED"), m, fill = LibraryBadgeColors.blocked)
@@ -268,12 +284,14 @@ fun LibraryRomTile(
                             )
                         }
                     }
-                    if (isNew || support != null) {
+                    val cloudTag = cloudTag(game.cloud)
+                    if (isNew || support != null || cloudTag != null) {
                         Row(
                             Modifier.align(Alignment.BottomStart).padding(m.u * 3),
                             horizontalArrangement = Arrangement.spacedBy(m.u * 2),
                         ) {
                             if (isNew) OptionBadge(tk("NEW"), m, fill = OptionColors.newBadge)
+                            cloudTag?.let { (label, fill) -> OptionBadge(label, m, fill = fill) }
                             support?.let { (label, fill) -> OptionBadge(label, m, fill = fill) }
                         }
                     }

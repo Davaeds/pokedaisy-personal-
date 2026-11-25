@@ -1,0 +1,8 @@
+[
+  {
+    "origin": ["https://pokedaisy.com", "https://www.pokedaisy.com", "http://localhost:4321", "http://localhost:4322", "http://localhost:4323", "https://localhost:4321", "https://localhost:4322", "https://localhost:4323"],
+    "method": ["GET", "HEAD"],
+    "responseHeader": ["Content-Type", "Content-Length", "Content-Disposition"],
+    "maxAgeSeconds": 3600
+  }
+]
