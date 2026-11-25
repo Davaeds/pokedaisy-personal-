@@ -76,7 +76,11 @@ class EditorRomSweepTest {
                     assertEquals(Gen4Layout.HEARTFELT, g4?.layout, n)
                     assertEquals(1025, g4?.dexIds?.size, n)
                 }
-                n.startsWith("Pokemon Origin HeartGold") -> { assertNull(g4, n); assertNull(g5, n) }
+                n.startsWith("Pokemon Origin HeartGold") -> {
+                    assertEquals("origin-heartgold", g4?.family, n)
+                    assertEquals(Gen4Layout.ORIGIN, g4?.layout, n)
+                    assertEquals(1025, g4?.dexIds?.size, n)
+                }
                 n.startsWith("Pokemon Renegade Platinum") -> assertEquals("renegade-platinum", g4?.family, n)
                 n.startsWith("Pokemon Sacred Gold") || n.startsWith("Pokemon Storm Silver") -> assertEquals("sacred-gold", g4?.family, n)
                 n.contains("2 Redux") -> {

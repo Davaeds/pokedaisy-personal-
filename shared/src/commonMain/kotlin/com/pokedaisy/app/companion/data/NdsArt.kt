@@ -179,7 +179,12 @@ object NdsArt {
         val code = asciiString(header, 0x0C, 4)
         val rev = header[0x1E].toInt() and 0xFF
         val read: (Long, Int) -> ByteArray? = { off, len -> f.read(off, len) }
-        if (OriginHeartGold.matches(read)) return@withRomFile null
+        if (OriginHeartGold.matches(read)) {
+            // Its own archive: 7 + 2 x species id each icon, the egg's after the last (0xB49), in its ARM9 table's palette.
+            val narc = Narc(file(f, header, "/data/pokeicon.narc") ?: return@withRomFile null)
+            val pals = f.read(OriginHeartGold.ICON_PALETTES_OFFSET, OriginHeartGold.LAST_SPECIES + 1)
+            return@withRomFile MonIcons(narc::member, palettes(narc.member(0)), pals, 7, 2, OriginHeartGold.LAST_SPECIES + 1)
+        }
         val platinum = isPlatinum(code, rev)
         val heartGold = isHgss(code, rev)
         val diamondPearl = isDiamondPearl(code)
@@ -1425,6 +1430,7 @@ object NdsArt {
             val rev = header[0x1E].toInt() and 0xFF
             val reader = { off: Long, len: Int -> f.read(off, len) }
             if (isHgss(code, rev) && HeartfeltGold.matches(reader)) return heartfeltSaveTables(f, header, names)
+            if (OriginHeartGold.matches(reader)) return originSaveTables(f, header, names)
             // Not Origin HeartGold: its species ids, records and files are its own.
             val hgss = isHgss(code, rev) && !OriginHeartGold.matches(reader)
             // Platinum: USA rev 1 and Renegade Platinum (edited in place: its own machines).
@@ -1534,6 +1540,7 @@ object NdsArt {
         val moves = Narc(file(f, header, "/a/0/1/1") ?: return null)
         val addons = Narc(file(f, header, "/a/0/2/8") ?: return null)
         val machines = addons.member(HEARTFELT_MACHINE_BITS) ?: return null
+        val hidden = addons.member(HEARTFELT_HIDDEN_ABILITIES)
         val itemData = Narc(file(f, header, "/a/0/1/7") ?: return null)
         val regional = file(f, header, "/a/1/3/8")?.let { Narc(it).member(0) }
         val evos = (0..last).map { sp ->
@@ -1569,12 +1576,77 @@ object NdsArt {
             nationalNumbers = IntArray(last + 1) { HeartfeltGold.nationalOf(it) },
             machineBits = (0..last).map { sp -> machines.copyOfRange(minOf(machines.size, sp * 44), minOf(machines.size, sp * 44 + 44)) },
             hgEngine = true,
+            hiddenAbilities = hidden?.let { h -> IntArray(last + 1) { sp -> if (sp * 2 + 2 <= h.size) u16(h, sp * 2) else 0 } },
+        )
+    }
+
+    /**
+     * Origin HeartGold's [readSaveTables] ([OriginHeartGold]; its DEX reads the same files, [dexOrigin]): 1441 species ids (the
+     * National Dex's 1025, then forms), 52-byte personal records with three u16 abilities (0x16, 0x18, the hidden one 0x1A),
+     * level-up moves as { u16 level, u16 move } to (0xFFFF, 0) (a level of 0xFFFF only by the move reminder: left out),
+     * evolutions of up to ten 6-byte entries, its 138 machines (TM93-TM130 items 537..574) by its own rule (its move in the
+     * species' `/data/tutor_moves.narc` list or its level-up moves, RETURN anyone, MEW every one), item data at each id.
+     */
+    private fun originSaveTables(f: FileHandle, header: ByteArray, names: Names): com.pokedaisy.app.companion.data.save.Gen4GameData? {
+        val last = OriginHeartGold.LAST_SPECIES
+        val abilities = Narc(file(f, header, "/a/0/2/7") ?: return null).member(711)?.let { Gen4Text.lines(it) } ?: return null
+        val personal = Narc(file(f, header, "/a/0/0/2") ?: return null)
+        val learnsets = Narc(file(f, header, "/a/0/3/3") ?: return null)
+        val evolutions = Narc(file(f, header, "/a/0/3/4") ?: return null)
+        val moves = Narc(file(f, header, "/a/0/1/1") ?: return null)
+        val tutor = Narc(file(f, header, "/data/tutor_moves.narc") ?: return null)
+        val itemData = Narc(file(f, header, "/a/0/1/7") ?: return null)
+        val machines = readMachines(f)
+        val levelUp = (0..last).map { sp ->
+            val l = learnsets.member(sp) ?: return@map emptyList()
+            (0 until l.size / 4).asSequence().map { u16(l, it * 4) to u16(l, it * 4 + 2) }
+                .takeWhile { !(it.first == 0xFFFF && it.second == 0) }.filter { it.first != 0xFFFF && it.second != 0 }.toList()
+        }
+        val evos = (0..last).map { sp ->
+            val e = evolutions.member(sp) ?: return@map emptyList()
+            (0 until e.size / 6).mapNotNull { i ->
+                Triple(u16(e, i * 6), u16(e, i * 6 + 2), u16(e, i * 6 + 4) and 0x7FF).takeIf { it.first != 0 && it.third in 1..last }
+            }
+        }
+        val pre = IntArray(last + 1)
+        evos.forEachIndexed { from, list -> list.forEach { (_, _, to) -> if (pre[to] == 0) pre[to] = from } }
+        val machineLists = (0..last).map { sp ->
+            val teachable = HashSet<Int>()
+            tutor.member(sp)?.let { t -> for (i in 0 until t.size / 2) u16(t, i * 2).takeIf { it != 0xFFFF }?.let(teachable::add) }
+            levelUp[sp].forEach { teachable += it.second }
+            machines.filter { it != 0 && (sp == MEW || it == MOVE_RETURN || it in teachable) }.toIntArray()
+        }
+        return com.pokedaisy.app.companion.data.save.Gen4GameData(
+            species = names.species, moveNames = names.moves, items = names.items, abilityNames = abilities,
+            personal = (0..last).map { personal.member(it) },
+            levelUp = levelUp,
+            preEvolution = pre,
+            tmMoves = machines,
+            movePp = IntArray(moves.size) { m -> moves.member(m)?.takeIf { it.size > 6 }?.let { it[6].toInt() and 0xFF } ?: 0 },
+            itemPockets = IntArray(itemData.size) { item ->
+                val rec = itemData.member(item)
+                if (item == 0 || rec == null || rec.size < 10) -1 else (u16(rec, 8) shr 7) and 0xF
+            },
+            evolutions = evos,
+            gameLanguage = 1,
+            layout = com.pokedaisy.app.companion.data.save.Gen4Layout.ORIGIN,
+            family = "origin-heartgold",
+            lastSpecies = last,
+            nationalNumbers = IntArray(last + 1) { if (it in 1..OriginHeartGold.LAST_NATIONAL) it else 0 },
+            machineMoveLists = machineLists,
+            tmItems = IntArray(machines.size) { if (it < 100) OriginHeartGold.TM01_ITEM + it else OriginHeartGold.TM93_ITEM + it - 100 },
+            abilityLists = (0..last).map { sp ->
+                personal.member(sp)?.takeIf { it.size >= 0x1C }?.let { r -> intArrayOf(u16(r, 0x16), u16(r, 0x18), u16(r, 0x1A)) } ?: IntArray(3)
+            },
+            originRecord = true,
         )
     }
 
     /** Heartfelt Gold's level-up table: 41 entries a species. Its TM / HM bits: `/a/0/2/8` member 14 (hg-engine's MACHINE_LEARNSETS). */
     private const val HEARTFELT_LEARNSET = 41
     private const val HEARTFELT_MACHINE_BITS = 14
+    /** Its hidden abilities, a u16 a species (hg-engine's CODE_ADDON_HIDDEN_ABILITY_LIST). */
+    private const val HEARTFELT_HIDDEN_ABILITIES = 7
 
     /** Where one cart keeps what [dex] reads: file paths and text banks. */
     private class DexFiles(

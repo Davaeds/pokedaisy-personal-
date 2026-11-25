@@ -82,6 +82,27 @@ hg-engine over the US HeartGold, mapped from the player's save and its cart (`Ge
   nds_dump, the party summary and the bag showing each, saved in the game on top and read back (`Gen4SaveTest.heartfeltGoldSave`,
   `HEARTFELT_EDIT_OUT` / `HEARTFELT_READBACK`).
 
+## Origin HeartGold (2026-11-25)
+
+hg-engine over the Japanese HeartGold (English patch), mapped from a player's save from its Discord and its cart
+(`Gen4Layout.ORIGIN`, `NdsArt.originSaveTables`):
+- The save: HG / SS's footers, the general block 0xF7CC, the PC block 0x18408 at 0xF800 (24 boxes, curBox 0x18000, flags 0x18004,
+  names 0x18008). The TM pocket 151 (its 130 TMs), everything after it 0xC8 later.
+- Its Pokédex (+0x13A8): HeartGold's struct with the four flag arrays (caught, seen, the two genders) 0xC8 bytes each (a bit per
+  species id), Deoxys' nibbles in each array's last word (+0xC4), no language bytes: Spinda 0x324, the form bytes 0x328, Unown
+  0x32C / 0x348, the international byte 0x365, the National one 0x367, Rotom 0x368, Shaymin 0x36C, Giratina 0x36D, Pichu 0x36E.
+- The record: retail's 136 bytes, but the ability's id is a u16 at block B + 0x1A and block A's ability byte is its slot (0, 1,
+  2 for the hidden one), not tied to the personality (`Gen4GameData.originRecord`, `Gen4BoxMon.abilitySlot`). Nicknames run to
+  ten letters though the Pokémon's language is Japanese.
+- The cart: species ids 1..1440 (the National Dex's 1025 are their numbers, forms after), 52-byte personal records with three u16
+  abilities (0x16, 0x18, hidden 0x1A), level-up moves { u16 level, u16 move } to (0xFFFF, 0) (a level of 0xFFFF only by the move
+  reminder: left out), evolutions of ten entries, item data at each id (791), its 138 machines from the ARM9 (TM93-TM130 are items
+  537..574) by its party menu's rule (the move in the species' `/data/tutor_moves.narc` list or its level-up moves, RETURN anyone,
+  MEW every one), abilities' names bank 711. Icons: `/data/pokeicon.narc`, 7 + 2 x id.
+- A trade evolution keeps the ability's slot (`Gen4GameData.evolvedAbility`; Heartfelt's hidden one stays hidden by its own list).
+- Checked: the save edited (money, a level, IVs, a nature, a new move, an item, the dex) booted in nds_dump, the summary showing each,
+  saved in the game on top and read back (`Gen4SaveTest.originHeartGoldSave`, `ORIGIN_EDIT_OUT` / `ORIGIN_READBACK`).
+
 ## Not yet, and why
 
 - **Emerald Imperium, Team Rocket Edition 2026, Generation 3 Evolved**: their save is one block (28 sectors, ids 0-27 rotated;

@@ -45,6 +45,10 @@ enum class Gen4Layout(
     val dexSeen: Int = 0x44, val dexGender0: Int = 0x84, val dexGender1: Int = 0xC4,
     /** The last species with a language byte ([dexLanguages] + species). */
     val languageLast: Int = 493,
+    /** Spinda's personality, the four form bytes (Shellos, Gastrodon, Burmy, Wormadam) and Unown's seen letters. */
+    val dexSpinda: Int = 0x104, val dexForms: Int = 0x108, val dexUnownSeen: Int = 0x10C,
+    /** Deoxys' four nibbles: the top byte of the caught and the seen arrays' word at this offset in each. */
+    val dexDeoxys: Int = 60,
 ) {
     HGSS(
         "HEARTGOLD / SOULSILVER", 0xF628, 0xF700, 0x12310, trainer = 0x64, party = 0x90, aprijuice = 0x98 + 6 * 0xEC,
@@ -81,6 +85,20 @@ enum class Gen4Layout(
         dexRotom = 0x338, dexShaymin = 0x33C, dexGiratina = 0x33D, dexNational = 0x337, region = "JOHTO",
         boxCount = 30, dexSeen = 0x400, dexGender0 = 0x500, dexGender1 = 0x600,
     ),
+    // Origin HeartGold (hg-engine over the Japanese HeartGold, a player's save): 24 PC boxes (the PC block 0x18408 at 0xF800),
+    // the TM pocket 151 and everything after it 0xC8 later. Its Pokédex is HeartGold's with the four flag arrays 0xC8 bytes
+    // each (a bit per species id to 1600) and no language bytes: Spinda 0x324, the forms 0x328, Unown 0x32C / 0x348, the
+    // international byte 0x365, the National one 0x367, Rotom / Shaymin / Giratina / Pichu 0x368..0x36E, Deoxys' nibbles in
+    // each array's last word.
+    ORIGIN(
+        "ORIGIN HEARTGOLD", 0xF7CC, 0xF800, 0x18408, trainer = 0x64, party = 0x90, aprijuice = 0x98 + 6 * 0xEC,
+        boxes = 0, boxStride = 0x1000, curBox = 0x18000, boxNames = 0x18008, modifiedFlags = 0x18004,
+        bag = 0x644, pocketSizes = intArrayOf(165, 50, 151, 12, 40, 64, 24, 30),
+        dex = 0x13A8, dexLanguages = -1, dexInternational = 0x365, dexUnownCaught = 0x348, dexPichu = 0x36E,
+        dexRotom = 0x368, dexShaymin = 0x36C, dexGiratina = 0x36D, dexNational = 0x367, region = "JOHTO",
+        boxCount = 24, dexSeen = 0xCC, dexGender0 = 0x194, dexGender1 = 0x25C,
+        dexSpinda = 0x324, dexForms = 0x328, dexUnownSeen = 0x32C, dexDeoxys = 0xC4,
+    ),
     ;
 
     val partyMons: Int get() = party + 8
@@ -93,7 +111,7 @@ enum class Gen4Layout(
 
     /** Where the Pokédex keeps the languages [species] was caught in (a bit each), or -1 where it keeps none. */
     fun languageByte(species: Int): Int = when {
-        species > languageLast -> -1
+        species > languageLast || dexLanguages < 0 -> -1
         !meisterLanguages -> dexLanguages + species
         else -> MEISTER_SPECIES.indexOf(species).let { if (it < 0) -1 else dexLanguages + it }
     }
@@ -216,7 +234,7 @@ class Gen4SaveFile private constructor(
 
         fun parse(bytes: ByteArray): Parsed {
             if (bytes.size < SIZE) return Parsed.Failed(tr("This isn't a Diamond, Pearl, HeartGold, SoulSilver or Platinum save"))
-            return parseHgss(bytes, Gen4Layout.HGSS) ?: parseHgss(bytes, Gen4Layout.HEARTFELT)
+            return parseHgss(bytes, Gen4Layout.HGSS) ?: parseHgss(bytes, Gen4Layout.HEARTFELT) ?: parseHgss(bytes, Gen4Layout.ORIGIN)
                 ?: parseSinnoh(bytes, Gen4Layout.PLATINUM) ?: parseSinnoh(bytes, Gen4Layout.DP)
                 ?: Parsed.Failed(tr("This isn't a Diamond, Pearl, HeartGold, SoulSilver or Platinum save, or it's damaged"))
         }
@@ -324,8 +342,12 @@ class Gen4BoxMon private constructor(
     /** Experience: hg-engine keeps 21 bits of it, its ability's ninth bit at the top ([Gen4GameData.hgEngine]). */
     override val exp: Long get() = u32(data, a + 8).let { if (game.hgEngine) it and EXP_BITS else it }
     override val friendship: Int get() = data[a + 0x0C].toInt() and 0xFF
-    override val ability: Int get() = (data[a + 0x0D].toInt() and 0xFF) or
-        (if (game.hgEngine) ((u32(data, a + 8) shr 31).toInt() and 1) shl 8 else 0)
+    override val ability: Int get() = when {
+        game.originRecord -> u16(data, b + 0x1A)
+        else -> (data[a + 0x0D].toInt() and 0xFF) or (if (game.hgEngine) ((u32(data, a + 8) shr 31).toInt() and 1) shl 8 else 0)
+    }
+    /** Origin HeartGold's ability slot (0, 1, or 2 for the hidden one): block A's ability byte, its id at block B + 0x1A. */
+    val abilitySlot: Int get() = data[a + 0x0D].toInt() and 0xFF
     val language: Int get() = data[a + 0x0F].toInt() and 0xFF
     override val evs: IntArray get() = IntArray(6) { data[a + 0x10 + it].toInt() and 0xFF }
     override val moves: IntArray get() = IntArray(4) { u16(data, b + it * 2) }
@@ -376,6 +398,14 @@ class Gen4BoxMon private constructor(
         }
         friendship?.let { require(it in 0..255); n[a + 0x0C] = it.toByte() }
         ability?.let {
+            if (game.originRecord) {
+                putU16(n, b + 0x1A, it)
+                // The slot kept when it already names this ability (a species with the same one twice), else the first that does.
+                if (game.abilityAt(u16(n, a), n[a + 0x0D].toInt() and 0xFF) != it) {
+                    game.abilitySlot(u16(n, a), it).takeIf { s -> s >= 0 }?.let { s -> n[a + 0x0D] = s.toByte() }
+                }
+                return@let
+            }
             n[a + 0x0D] = it.toByte()
             if (game.hgEngine) { require(it in 0..511); putU32(n, a + 8, (u32(n, a + 8) and 0x7FFFFFFFL) or ((it.toLong() shr 8) shl 31)) }
         }
@@ -536,13 +566,40 @@ class Gen4GameData(
     private val machineBits: List<ByteArray?>? = null,
     /** hg-engine's record: 21 bits of experience, the ability's ninth bit at the top ([Gen4BoxMon.exp]). */
     val hgEngine: Boolean = false,
+    /** Each species' machine moves (Origin HeartGold's rule), in place of TM / HM bits. */
+    private val machineMoveLists: List<IntArray>? = null,
+    /** The item each of [tmMoves] is (Origin's TM93-TM130 are 537..574), else TM01's 328 on. */
+    private val tmItems: IntArray? = null,
+    /** Each species' abilities as (first, second, hidden), where the personal records keep three u16s (Origin). */
+    private val abilityLists: List<IntArray>? = null,
+    /** Each species' hidden ability (hg-engine's list), or none. */
+    private val hiddenAbilities: IntArray? = null,
+    /** Origin's record: the ability id at block B + 0x1A and its slot in block A's ability byte ([Gen4BoxMon.abilitySlot]). */
+    val originRecord: Boolean = false,
 ) : SaveGameData {
     /** The species ids the Pokédex lists, in National Dex order (its bits go by species id). */
     val dexIds: List<Int> = nationalNumbers?.let { n -> (1..lastSpecies).filter { n.getOrElse(it) { 0 } > 0 }.sortedBy { n[it] } }
         ?: (1..LAST_SPECIES).toList()
 
     /** TM01..HM08's item ids (328..427): the move each teaches. */
-    fun tmMove(item: Int): Int? = tmMoves.getOrNull(item - FIRST_TM)?.takeIf { it != 0 }
+    fun tmMove(item: Int): Int? =
+        (if (tmItems != null) tmItems.indexOf(item).takeIf { it >= 0 }?.let { tmMoves.getOrNull(it) } else tmMoves.getOrNull(item - FIRST_TM))
+            ?.takeIf { it != 0 }
+
+    /** [ability]'s slot in [species]' list (Origin's first, second, hidden), or -1. */
+    fun abilitySlot(species: Int, ability: Int): Int = abilityLists?.getOrNull(species)?.indexOf(ability) ?: -1
+
+    /** The ability in [species]' [slot] (Origin's lists), or null. */
+    fun abilityAt(species: Int, slot: Int): Int? = abilityLists?.getOrNull(species)?.getOrNull(slot)
+
+    /** The ability [mon] has once it evolves into [into]: the same slot (a hidden one stays hidden), else the personality's. */
+    fun evolvedAbility(mon: Gen4BoxMon, into: Int): Int {
+        abilityLists?.getOrNull(into)?.let { l -> return l.getOrElse(mon.abilitySlot) { 0 }.takeIf { it != 0 } ?: l[0] }
+        val was = abilities(mon.species)
+        if (mon.ability !in was) hiddenAbilities?.getOrNull(into)?.takeIf { it != 0 }?.let { return it }
+        val now = abilities(into)
+        return if (now.size == 2) now[(mon.personality and 1L).toInt()] else now[0]
+    }
 
     /** Whether this game has [item] at all (Platinum lacks HG / SS's newer ones). */
     fun hasItem(item: Int): Boolean = item == 0 || itemPockets.isEmpty() || (itemPockets.getOrNull(item) ?: -1) >= 0
@@ -572,6 +629,10 @@ class Gen4GameData(
     val itemCount: Int get() = maxOf(items.size, itemPockets.size)
     private fun p(species: Int): ByteArray? = personal.getOrNull(species)?.takeIf { it.size >= 0x2C }
     override fun abilities(species: Int): List<Int> {
+        abilityLists?.let { lists ->
+            val l = lists.getOrNull(species) ?: return listOf(0)
+            return if (l[1] == 0 || l[1] == l[0]) listOf(l[0]) else listOf(l[0], l[1])
+        }
         val r = p(species) ?: return listOf(0)
         val x = r[0x16].toInt() and 0xFF
         val y = r[0x17].toInt() and 0xFF
@@ -597,7 +658,8 @@ class Gen4GameData(
         var guard = 0
         while (s in 1..lastSpecies && guard++ < 4) {
             levelUp.getOrNull(s)?.forEach { (lv, m) -> if (lv <= level) out += m }
-            val bits = if (machineBits != null) machineBits.getOrNull(s)?.let { it to 0 } else p(s)?.let { it to 0x1C }
+            machineMoveLists?.getOrNull(s)?.let { out += it.toList() }
+            val bits = if (machineMoveLists != null) null else if (machineBits != null) machineBits.getOrNull(s)?.let { it to 0 } else p(s)?.let { it to 0x1C }
             bits?.let { (r, at) -> for (bit in tmMoves.indices) if (at + bit / 8 < r.size && (r[at + bit / 8].toInt() shr (bit % 8)) and 1 == 1) out += tmMoves[bit] }
             s = preEvolution.getOrElse(s) { 0 }
         }
@@ -697,7 +759,7 @@ class Gen4SaveEditor(val file: Gen4SaveFile, val game: Gen4GameData) : MonSaveEd
     override val canEditItems: Boolean get() = true
 
     /** NICKNAME's length: five for a Japanese or Korean Pokémon (language 1 / 8), ten for the others. */
-    override fun nicknameMax(at: MonRef): Int = when (monAt(at)?.language) { 1, 8 -> 5; else -> 10 }
+    override fun nicknameMax(at: MonRef): Int = if (game.originRecord) 10 else when (monAt(at)?.language) { 1, 8 -> 5; else -> 10 }
     override val boxNameMax: Int get() = 8
     override fun canWrite(text: String): Boolean = Gen4Text.encode(text) != null
 
@@ -1121,7 +1183,7 @@ class Gen4SaveEditor(val file: Gen4SaveFile, val game: Gen4GameData) : MonSaveEd
         val gender = when (mon.gender) { Gen3Gender.MALE -> 0; Gen3Gender.FEMALE -> 1; Gen3Gender.GENDERLESS -> 2 }
         val seen = bit(l.dexSeen, species)
         if (!seen) {
-            if (species == SPINDA) putU32(general, dex + DEX_SPINDA, mon.personality)
+            if (species == SPINDA) putU32(general, dex + l.dexSpinda, mon.personality)
             seenGender(gender, 0)
         } else if ((if (bit(l.dexGender0, species)) 1 else 0) != gender) {
             seenGender(gender, 1)
@@ -1137,7 +1199,7 @@ class Gen4SaveEditor(val file: Gen4SaveFile, val game: Gen4GameData) : MonSaveEd
     }
 
     private fun appendUnown(letter: Int, caught: Boolean) {
-        val base = l.dex + if (caught) l.dexUnownCaught else DEX_UNOWN_SEEN
+        val base = l.dex + if (caught) l.dexUnownCaught else l.dexUnownSeen
         val list = (0 until 28).map { general[base + it].toInt() and 0xFF }
         if (letter in list) return
         val n = list.indexOfFirst { it == 0xFF }.let { if (it < 0) 28 else it }
@@ -1172,20 +1234,20 @@ class Gen4SaveEditor(val file: Gen4SaveFile, val game: Gen4GameData) : MonSaveEd
         }
         when (species) {
             UNOWN -> appendUnown(form, caught = false)
-            BURMY -> threeMax(DEX_BURMY, form)
-            WORMADAM -> threeMax(DEX_WORMADAM, form)
+            BURMY -> threeMax(l.dexForms + 2, form)
+            WORMADAM -> threeMax(l.dexForms + 3, form)
             PICHU -> if (l.dexPichu >= 0) threeMax(l.dexPichu, if (form == 0) (if (gender == Gen3Gender.MALE) 0 else 1) else 2)
-            SHELLOS -> twoMax(DEX_SHELLOS, form)
-            GASTRODON -> twoMax(DEX_GASTRODON, form)
+            SHELLOS -> twoMax(l.dexForms, form)
+            GASTRODON -> twoMax(l.dexForms + 1, form)
             SHAYMIN -> if (l.dexShaymin >= 0) twoMax(l.dexShaymin, form)
             GIRATINA -> if (l.dexGiratina >= 0) twoMax(l.dexGiratina, form)
             DEOXYS -> {
                 // Four nibbles: caughtSpecies' and seenSpecies' last word, bits 24-31 each; 15 = none yet.
-                fun nib(i: Int): Int = (u32(general, dex + (if (i < 2) DEX_CAUGHT else l.dexSeen) + 60) shr (24 + 4 * (i % 2))).toInt() and 15
+                fun nib(i: Int): Int = (u32(general, dex + (if (i < 2) DEX_CAUGHT else l.dexSeen) + l.dexDeoxys) shr (24 + 4 * (i % 2))).toInt() and 15
                 if ((0 until 4).none { nib(it) == form }) {
                     val i = (0 until 4).firstOrNull { nib(it) == 15 } ?: 4
                     if (i < 4) {
-                        val o = dex + (if (i < 2) DEX_CAUGHT else l.dexSeen) + 60
+                        val o = dex + (if (i < 2) DEX_CAUGHT else l.dexSeen) + l.dexDeoxys
                         val w = u32(general, o) and (15L shl (24 + 4 * (i % 2))).inv() and 0xFFFFFFFFL
                         putU32(general, o, w or (form.toLong() shl (24 + 4 * (i % 2))))
                     }
@@ -1290,7 +1352,11 @@ class Gen4SaveEditor(val file: Gen4SaveFile, val game: Gen4GameData) : MonSaveEd
             else -> if ((p and 0xFF) < r) Gen3Gender.FEMALE else Gen3Gender.MALE
         }
         // A hidden ability (hg-engine's, not one of the two) stays whatever the personality.
-        val ability = if (abilities.size == 2 && mon.ability in abilities) abilities[(p and 1L).toInt()] else mon.ability
+        val ability = when {
+            game.originRecord -> abilityNum?.let { abilities[it] } ?: mon.ability   // its slot is its own, not the personality's
+            abilities.size == 2 && mon.ability in abilities -> abilities[(p and 1L).toInt()]
+            else -> mon.ability
+        }
         put(at, mon.withChanges(personality = p, gender = newGender, ability = ability))
     }
 
@@ -1323,12 +1389,6 @@ class Gen4SaveEditor(val file: Gen4SaveFile, val game: Gen4GameData) : MonSaveEd
         const val MAX_MONEY = 999_999L
         /** struct Pokedex's fields both games keep at the same place (pokedex.h). */
         private const val DEX_CAUGHT = 0x04
-        private const val DEX_SPINDA = 0x104
-        private const val DEX_SHELLOS = 0x108
-        private const val DEX_GASTRODON = 0x109
-        private const val DEX_BURMY = 0x10A
-        private const val DEX_WORMADAM = 0x10B
-        private const val DEX_UNOWN_SEEN = 0x10C
         private const val UNOWN = 201
         private const val SPINDA = 327
         private const val PICHU = 172
