@@ -1772,7 +1772,7 @@ fun ndsFirstMon(game: GameKind) = when (game) {
 
 /** Mystery Dungeon's real snapshot: a `pmd_red*` fixture read the way the app reads it. */
 fun pmdSnapshot(fixture: String): SnapshotView {
-    val dir = File("../../test/resources/fixtures/$fixture")
+    val dir = File(ramFixtures, fixture)
     val t = if (activeGame != GameKind.PMD_RED) {
         // Explorers of Sky / Time / Darkness: the DS's main RAM, like ndsSnapshot.
         val main = File(dir, "mainram.bin").readBytes()

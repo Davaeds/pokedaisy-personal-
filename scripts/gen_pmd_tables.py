@@ -24,7 +24,7 @@ data/move/move_data.json + move_names.s, data/item/item_data.json + item_names.s
 The game numbers its species, moves, items and types its own way. Species and moves keep the game's ids (that's what
 RAM holds); types are turned into Gen 3's ids (FireRed's TYPE_* numbering), so the shared type names and chart apply.
 
-Writes app/src/main/kotlin/com/pokedaisy/app/companion/data/PmdRedTablesGen.kt.
+Writes shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/PmdRedTablesGen.kt.
 """
 import json
 import os
@@ -34,7 +34,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, 'app/src/main/kotlin/com/pokedaisy/app/companion/data/PmdRedTablesGen.kt')
+OUT = os.path.join(ROOT, 'shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/PmdRedTablesGen.kt')
 PMD_RED_COMMIT = '69fd3c11cb8d90fc727984344ef5f3e90226f2c8'
 
 # Gen 3's type ids (pokefirered's include/constants/pokemon.h), by name.
@@ -167,7 +167,7 @@ def generate(src):
 
 
 SKY_SHA1 = '5fa96ca8d8dd6405d6cd2bad73ed68bc73a9d152'
-SKY_DIR = os.path.join(ROOT, 'app/src/main/kotlin/com/pokedaisy/app/companion/data')
+SKY_DIR = os.path.join(ROOT, 'shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data')
 # One file a table: a JVM class initializer holds at most 64 KB of code, and all of them in one file went past it.
 SKY_FILES = ['Species', 'Types', 'Dex', 'Moves', 'Items']
 # MESSAGE/text_e.str's blocks in the US cart.

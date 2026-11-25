@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[802] = {
+const struct pd_tr_entry pd_tr_table[803] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM" } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE" } },
@@ -384,6 +384,7 @@ const struct pd_tr_entry pd_tr_table[802] = {
     { "Mark all of the %s Pokédex as %s?", { "Mark all of the %s Pokédex as %s?", "Marquer tout le Pokédex %s comme %s ?", "Den ganzen %s-Pokédex als %s markieren?", "Segnare tutto il Pokédex %s come %s?", "¿Marcar toda la Pokédex %s como %s?", "Marcar toda a Pokédex %s como %s?", "Marcar toda a Pokédex %s como %s?" } },
     { "Mark every Pokémon in the party and the PC", { "Mark every Pokémon in the party and the PC", "Marquer chaque Pokémon de l'équipe et du PC", "Jedes Pokémon im Team und im PC", "Segnare ogni Pokémon di squadra e PC", "¿Marcar cada Pokémon del equipo y del PC", "Marcar cada Pokémon da equipe e do PC", "Marcar cada Pokémon da equipa e do PC" } },
     { "Marks %s as out of the run, as if it had fainted.", { "Marks %s as out of the run, as if it had fainted.", "Retire %s de la partie, comme s'il était K.O.", "Nimmt %s aus dem Lauf, als wäre es besiegt.", "Toglie %s dalla partita, come se fosse esausto.", "Saca a %s de la partida, como si se debilitara.", "Tira %s da jornada, como se tivesse desmaiado.", "Tira %s da jornada, como se tivesse desmaiado." } },
+    { "Money", { "Money", "Argent", "Geld", "Soldi", "Dinero", "Dinheiro", "Dinheiro" } },
     { "Move a Pokémon with A.", { "Move a Pokémon with A.", "Déplacez un Pokémon avec A.", "Bewege ein Pokémon mit A.", "Sposta un Pokémon con A.", "Mueve un Pokémon con A.", "Mova um Pokémon com A.", "Move um Pokémon com A." } },
     { "N/A", { "N/A", "N/D", "K. A.", "N/D", "N/D", "N/D", "N/D" } },
     { "NAME", { "NAME", "NOM", NULL, "NOME", "NOMBRE", "NOME", "NOME" } },
@@ -806,4 +807,4 @@ const struct pd_tr_entry pd_tr_table[802] = {
     { "the game.", { "the game.", "dans le jeu.", "im Spiel ab.", "nel gioco.", "en el juego.", "no jogo.", "no jogo." } },
     { "x%d  (a stack holds %d)", { "x%d  (a stack holds %d)", "x%d  (une pile en contient %d)", "x%d  (ein Stapel fasst %d)", "x%d  (una pila ne tiene %d)", "x%d  (un montón lleva %d)", "x%d  (uma pilha tem %d)", "x%d  (uma pilha tem %d)" } },
 };
-const int pd_tr_table_count = 802;
+const int pd_tr_table_count = 803;
