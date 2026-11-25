@@ -1,5 +1,7 @@
 package com.pokedaisy.app.cloud
 
+import com.pokedaisy.app.companion.i18n.tr
+
 import android.content.Context
 import android.os.Build
 import android.os.Handler
@@ -302,6 +304,55 @@ object Cloud {
                     handleProblem(p)
                     done()
                 }
+            }
+        }
+    }
+
+    /** As [query], with the server's own words for a refusal ([CloudException.said]) for the screens. */
+    fun <T> ask(block: (CloudSync) -> T, done: (T?, CloudException.Reason?, String?) -> Unit) {
+        worker.execute {
+            val r = runCatching { block(engine() ?: throw CloudException(CloudException.Reason.SIGNED_OUT)) }
+            val x = r.exceptionOrNull()
+            main.post {
+                done(r.getOrNull(), if (x is com.pokedaisy.app.companion.data.save.TradeRefused) null else reasonOf(x),
+                    (x as? com.pokedaisy.app.companion.data.save.TradeRefused)?.message ?: (x as? CloudException)?.said)
+                if (r.isSuccess) generation++
+            }
+        }
+    }
+
+    /**
+     * A step of a trade between friends ([CloudTrades]), on the worker. The games in [gameKeys] that are on this device
+     * are synced first (unsent play goes up, so the trade edits the newest save) and again after (the edited save comes
+     * down); a game open here, or waiting on a conflict, refuses the step. [done] on the UI thread: the result, or why not
+     * (a [CloudException.Reason], or the games' own words for a trade they refuse).
+     */
+    fun <T> trade(context: Context, roms: List<File>, gameKeys: Set<String>, block: (CloudTrades) -> T, done: (T?, CloudException.Reason?, String?) -> Unit) {
+        worker.execute {
+            val r = runCatching {
+                val e = engine() ?: throw CloudException(CloudException.Reason.SIGNED_OUT)
+                val here = roms.mapNotNull { rom -> localGame(context, rom)?.takeIf { it.gameKey in gameKeys && isSyncedCopy(e, it, rom) } }
+                fun bringInStep() {
+                    for (g in here) {
+                        if (openGame == g.gameKey) throw com.pokedaisy.app.companion.data.save.TradeRefused(tr("Close {0} first", g.title))
+                        when (val out = e.sync(g)) {
+                            is CloudSync.Outcome.Failed -> throw out.error
+                            is CloudSync.Outcome.Conflict, is CloudSync.Outcome.Rollback ->
+                                throw com.pokedaisy.app.companion.data.save.TradeRefused(tr("Pick which save of {0} to keep first", g.title))
+                            else -> {}
+                        }
+                    }
+                }
+                bringInStep()
+                val out = block(CloudTrades(e.api))
+                runCatching { bringInStep() }.onFailure { Log.w(TAG, "after a trade: ${it.javaClass.simpleName}") }
+                out
+            }
+            val x = r.exceptionOrNull()
+            main.post {
+                done(r.getOrNull(), if (x is com.pokedaisy.app.companion.data.save.TradeRefused) null else x?.let { reasonOf(it) },
+                    (x as? com.pokedaisy.app.companion.data.save.TradeRefused)?.message ?: (x as? CloudException)?.said)
+                if (r.isSuccess) generation++
             }
         }
     }

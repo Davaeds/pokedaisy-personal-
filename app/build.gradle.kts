@@ -97,10 +97,10 @@ android {
         buildConfigField("boolean", "FEATURE_COOP", featureFlag("coop").toString())
         // PC fan games (the mkxp-z core, PcGameActivity): a prototype, off (FeatureFlags.pcGames).
         buildConfigField("boolean", "FEATURE_PC_GAMES", featureFlag("pcGames").toString())
-        // CLOUD SYNC (saves + up to five ROMs in Firebase, invite only): off until it ships (FeatureFlags.cloudSync). Its
+        // CLOUD SYNC (saves in Firebase, invite only): on (FeatureFlags.cloudSync; `-Ppokedaisy.cloudSync=false` hides it). Its
         // Firebase values come from local.properties / the release's secrets, never this repo; with no API key there's no
         // cloud at all (CloudConfig.enabled), so forks and PR builds stay off the project's quota.
-        buildConfigField("boolean", "FEATURE_CLOUDSYNC", featureFlag("cloudSync").toString())
+        buildConfigField("boolean", "FEATURE_CLOUDSYNC", featureFlag("cloudSync", default = true).toString())
         buildConfigField("String", "FIREBASE_API_KEY", "\"${buildSecret("firebase.apiKey", "FIREBASE_API_KEY")}\"")
         buildConfigField("String", "FIREBASE_PROJECT", "\"${buildSecret("firebase.project", "FIREBASE_PROJECT").ifEmpty { "pokedaisy" }}\"")
         buildConfigField("String", "FIREBASE_BUCKET", "\"${buildSecret("firebase.bucket", "FIREBASE_BUCKET")}\"")

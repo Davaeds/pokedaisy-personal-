@@ -29,7 +29,7 @@ val appIncludes = listOf(
     "RomPatcher.kt", "AndroidRomPatches.kt", "RomCrcs.kt", "n3ds/N3dsCart.kt",
     "ScreenScraperClient.kt", "ScreenScraperUi.kt", "GameMedia.kt", "LauncherScreen.kt", "ThemePackFiles.kt",
     "achievements/**", "AndroidPictures.kt", "SettingsFile.kt", "StatesBrowser.kt", "StatesPages.kt", "JvmDeviceDates.kt", "overlay/OverlayFiles.kt",
-    "CloudSettingsPages.kt", "cloud/**",
+    "CloudSettingsPages.kt", "CloudFriendsPages.kt", "cloud/**",
 )
 // Android-only pieces of what's included above; src/shims has stand-ins.
 val appExcludes = listOf("cloud/CloudTokenStore.kt", "cloud/GoogleSignIn.kt", "cloud/CloudNet.kt", "cloud/CloudFiles.kt")

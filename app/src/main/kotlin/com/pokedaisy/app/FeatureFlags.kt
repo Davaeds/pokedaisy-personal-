@@ -54,9 +54,9 @@ object FeatureFlags {
     fun pcGames(context: Context): Boolean = BuildConfig.FEATURE_PC_GAMES || marker(context, "pc-games")
 
     /**
-     * CLOUD SYNC: saves and up to five ROMs in the project's Firebase, its Settings pages, the library's cloud tags and the
-     * check before a game starts. Off until it ships; marker `cloudsync`. Only hides the screens: the server lets in only
-     * the accounts on its invite list ([com.pokedaisy.app.cloud.CloudConfig]).
+     * CLOUD SYNC: every game's save in the project's Firebase, its Settings pages, the library's cloud tags and the check
+     * before a game starts. On by default since it shipped (`-Ppokedaisy.cloudSync=false` hides it); marker `cloudsync`.
+     * Only hides the screens: the server lets in only the accounts on its invite list ([com.pokedaisy.app.cloud.CloudConfig]).
      */
     fun cloudSync(context: Context): Boolean = BuildConfig.FEATURE_CLOUDSYNC || marker(context, "cloudsync")
 

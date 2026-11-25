@@ -87,3 +87,26 @@ test('what changed between two saves, in plain lines', () => {
   const plain = (r) => ({ ...r, party: null, boxes: null, dex: null });
   assert.deepEqual(saveChanges(plain(older), plain(newer)), ['Played 1:25 more', 'Money -$500', 'Badge 4']);
 });
+
+// ---- SHARE CARD (src/lib/cloud/share-card.js) ----
+
+import { cardModel, GAME_ART } from '../src/lib/cloud/share-card.js';
+
+test('the share card shows the trainer, badges, Pokédex and party, its pictures only when allowed', () => {
+  const save = {
+    trainer: { name: 'LIDOR', hours: 47, minutes: 5, money: 9999, id: 1 },
+    badges: [true, true, true, false, false, false, false, false],
+    dex: { national: false, regionalSize: 202, regionName: 'Hoenn', regionalCaught: 61, caught: 70 },
+    party: [{ species: 6, dex: 6, name: 'EMBERPUP', nickname: 'Blaze', level: 50, types: [10, 2], shiny: true }, { species: 7, isEgg: true, types: [0, 0] }, { badEgg: true }],
+  };
+  const m = cardModel({ title: 'Pokémon Emerald' }, save);
+  assert.equal(m.trainer, 'LIDOR');
+  assert.equal(m.playTime, '47:05');
+  assert.deepEqual([m.badges.got, m.badges.total], [3, 8]);
+  assert.deepEqual(m.dex, { label: 'Hoenn Pokédex', caught: 61 });
+  assert.deepEqual(m.party.map((p) => [p.name, p.level]), [['Blaze', 50], ['Egg', null]], 'no Bad Egg, an egg without a level');
+  assert.equal(m.pictures, GAME_ART);
+  assert.equal(cardModel({}, save, { gameArt: false }).pictures, false, 'the switch off: our own tiles only');
+  assert.equal(cardModel({}, save, { pictures: false }).pictures, false, 'the player can leave them off');
+  assert.equal(cardModel({ title: 'x' }, { trainer: {} }).party.length, 0);
+});

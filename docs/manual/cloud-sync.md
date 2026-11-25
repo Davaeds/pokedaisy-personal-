@@ -2,15 +2,10 @@
 title: Cloud sync
 summary: Keep your saves in the cloud, pick up on another device, and choose when two devices disagree.
 section: player
-order: 21
-keywords: [cloud, sync, backup, online, saves, another device, phone, google, account, sign in, conflict, roms]
+order: 9
+keywords: [cloud, sync, backup, online, saves, another device, phone, google, account, sign in, conflict, friends, trade, trading, settings, download]
 ---
 
-> DRAFT, not published. Cloud sync is behind `FeatureFlags.cloudSync` (off by default) and invite only, so this page
-> lives in `docs/manual-drafts/` and the manual doesn't list it. When the flag goes: move this file into
-> `docs/manual/`, set `order`, add the CLOUD SYNC rows to `settings-reference.md` and the search words to `synonyms.yml`,
-> move the `CLOUD SYNC` line out of `FLAGGED_SETTING_KEYWORDS`, and add `Shot`s to `ui-preview/src/render/DocsShots.kt`
-> (`settings-cloud`, `settings-cloud-signedin`, `cloud-conflict`). Delete this note when it moves.
 
 Cloud sync keeps every game's save in your PokeDaisy cloud. Play on your handheld, put it down, and pick up the same save
 on another device. The cloud also keeps older saves of each game, so a mistake can be undone.
@@ -121,6 +116,12 @@ On the web, `Save history` has `Show what changed`: next to each save, what happ
 play time, a new badge, new Pokédex entries, a Pokémon that joined, evolved or leveled up. A play time that went back
 means an older save came in. `Account` has `Download every save`: the newest save of every game in your cloud, in one zip.
 
+## A card to share
+
+A game's `Overview` on the web has `Share card`: your trainer, badges, play time, Pokédex count and party as a picture,
+ready to download, copy or share. `Pokémon pictures` draws your party with the pictures from your own copy of the game;
+without it each one is a numbered tile in its type's colour. Nothing else of your save is on the card.
+
 ## Your settings on another device
 
 Under `SETTINGS` on the `CLOUD SYNC` page, `SEND MY SETTINGS` puts this device's settings, buttons, hotkeys and cheats in
@@ -141,6 +142,11 @@ party, and nothing else of the save. It follows your newest save by itself. A fr
 show you; their Pokémon show with pictures from your own copy of the same game, when you have it.
 
 `Remove` ends a friendship on both sides. `Report` tells PokeDaisy and removes them too.
+
+In the app, `CLOUD SYNC` has `FRIENDS` too: your code and name, `ADD` a friend by code, each friend's shown games, and
+every trade below, step by step. Showing a game to friends stays on the web. Before each trade step the app syncs that
+game on this device, so your newest play goes in, and after it the traded save comes down; a game that's open, or waiting
+for you to pick between two saves, waits.
 
 ## Trading with a friend
 

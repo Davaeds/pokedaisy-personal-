@@ -501,6 +501,7 @@ const retailTitles = [...new Set([
   .mon-row.disabled { opacity: .5; cursor: not-allowed; }
   .share-card { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; margin-top: 16px; }
   .share-card input { margin-top: 4px; }
+  .share-canvas { width: 100%; height: auto; image-rendering: pixelated; border-radius: 8px; display: block; margin-bottom: 12px; }
   .change-list { margin: 0; padding-left: 16px; display: grid; gap: 2px; }
 
   /* The editor */
@@ -544,12 +545,13 @@ const retailTitles = [...new Set([
   import { sha1, uploadRefusal, newVersionId, ago } from '../lib/cloud/saves.js';
   import { zip, uniqueNames } from '../lib/cloud/zip.js';
   import { saveChanges } from '../lib/cloud/changes.js';
+  import { GAME_ART, cardModel, drawCard } from '../lib/cloud/share-card.js';
   import { readGen3, usesRetailNames, decodeBoxMon, speciesName } from '../lib/saves/gen3.js';
   import { tradeBlocker, tradeEvolution } from '../lib/saves/gen3-trade.js';
   import * as T from '../lib/cloud/trades.js';
   import { editGen3, stackMax, LIMITS } from '../lib/saves/gen3-edit.js';
   import {
-    el, trainerCard, summaryCard, partyCard, boxGrid, monRow, pocketTable, dexGrid, monDetail, avatar, nickname, setSprites,
+    el, trainerCard, summaryCard, partyCard, boxGrid, monRow, pocketTable, dexGrid, monDetail, avatar, nickname, setSprites, typeColor,
   } from '../lib/saves/view.js';
 
   const root = document.querySelector('[data-cloud]');
@@ -973,7 +975,8 @@ const retailTitles = [...new Set([
     const team = el('div', { class: 'card' }, el('h3', { text: 'Party' }), el('div', { class: 'list' },
       save.party.map((m, i) => monRow(m, i === 0 ? 'Leads' : null, openMon))));
     const showing = !head.local && gameState.versionId === head.versionId;
-    return [el('div', { class: 'overview' }, trainerCard(save), team), ...(showing ? [shareCard(head, save)] : [])];
+    const card = el('button', { class: 'btn', text: 'Share card', onclick: () => openShareCard(head, save).catch(fail) });
+    return [el('div', { class: 'overview' }, trainerCard(save), team), el('div', { class: 'toolbar' }, card), ...(showing ? [shareCard(head, save)] : [])];
   }
 
   function partyTab(head, save) {
@@ -1689,6 +1692,55 @@ const retailTitles = [...new Set([
     location.hash = '#friends';
     toast('Thanks. They\'re removed.');
   })().catch(fail));
+
+  // ---- SHARE CARD: the game's progress as a picture (lib/cloud/share-card.js; its GAME_ART switch) ----
+
+  async function openShareCard(head, save) {
+    await document.fonts.load("40px 'Pixel Operator'").catch(() => {});
+    const logo = await new Promise((res) => {
+      const i = new Image();
+      i.onload = () => res(i);
+      i.onerror = () => res(null);
+      i.src = document.querySelector('.brand-row img')?.src ?? '';
+    });
+    const sheetInfo = GAME_ART ? (gameState?.sprites ?? await spritesOf(head).catch(() => null)) : null;
+    const sheet = sheetInfo ? await new Promise((res) => {
+      const i = new Image();
+      i.onload = () => res({ ...sheetInfo, image: i });
+      i.onerror = () => res(null);
+      i.src = sheetInfo.url;
+    }) : null;
+    const canvas = el('canvas', { class: 'share-canvas' });
+    let pictures = true;
+    const paint = () => drawCard(canvas, cardModel(head, save, { pictures }), { sheet, logo, typeColor });
+    paint();
+    const blob = () => new Promise((res) => canvas.toBlob(res, 'image/png'));
+    const name = `${String(head.title || 'PokeDaisy').replace(/[^\w .()-]/g, '').trim() || 'PokeDaisy'} card.png`;
+    const toggle = GAME_ART && sheet ? el('label', { class: 'row small' }, el('input', {
+      type: 'checkbox', checked: true, onchange: (ev) => { pictures = ev.target.checked; paint(); },
+    }), 'Pokémon pictures (from your own copy of the game)') : null;
+    const btn = (label, fn, cls = '') => el('button', { class: `btn ${cls}`, text: label, onclick: () => fn().catch(fail) });
+    openDrawer('Share card', [
+      canvas,
+      el('p', { class: 'small muted', text: 'Your trainer, badges, play time, Pokédex and party, as a picture to post anywhere. Nothing else of your save is on it.' }),
+      toggle,
+      el('div', { class: 'row' },
+        btn('Download', async () => {
+          const a = el('a', { href: URL.createObjectURL(await blob()), download: name });
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+        }, 'primary'),
+        navigator.clipboard?.write && typeof ClipboardItem !== 'undefined' ? btn('Copy', async () => {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob() })]);
+          toast('Copied.');
+        }) : null,
+        navigator.canShare ? btn('Share', async () => {
+          const file = new File([await blob()], name, { type: 'image/png' });
+          if (!navigator.canShare({ files: [file] })) return toast("This browser can't share pictures: use Download.", true);
+          await navigator.share({ files: [file], title: head.title }).catch((e) => { if (e?.name !== 'AbortError') throw e; });
+        }) : null),
+    ].filter(Boolean));
+  }
 
   // ---- SHOW TO FRIENDS: what a friend sees of one game, written from the save the page reads ----
 

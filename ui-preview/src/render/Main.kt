@@ -1425,19 +1425,44 @@ fun activity(expandIntro: Boolean = false, start: Boolean = false, battleStyleIn
 // ---- CLOUD SYNC: an in-memory cloud (FakeCloud), never the network ---------------------------------------------------
 
 /** CLOUD SYNC over a fake cloud; [settingsFrom]: another device sent its settings there (USE CLOUD SETTINGS). */
-internal fun cloudSettings(signedIn: Boolean, firstSyncDone: Boolean = true, settingsFrom: String? = null): SettingsActivity {
+internal fun cloudSettings(signedIn: Boolean, firstSyncDone: Boolean = true, settingsFrom: String? = null, friends: Boolean = false): SettingsActivity {
     val ctx = android.content.Context()
     val cloud = com.pokedaisy.app.cloud.FakeCloud.preview()
+    if (friends) previewFriends(cloud)
     settingsFrom?.let { cloud.device(it).putSettings("{\"format\":\"pokedaisy-settings\"}", "1.7.0") }
     if (signedIn) com.pokedaisy.app.cloud.Cloud.usePreview(ctx, cloud.device("AYN Thor", "thor"), firstSyncDone)
     else com.pokedaisy.app.cloud.Cloud.usePreviewSignedOut(ctx)
     return SettingsActivity()
 }
 
+/** Made-up friends (invented creatures' names, never real ones), their shown games and a trade each way. */
+private fun previewFriends(cloud: com.pokedaisy.app.cloud.FakeCloud) {
+    val now = System.currentTimeMillis()
+    fun mon(species: Int, name: String, level: Int) = com.pokedaisy.app.cloud.TradeMon(species, species, level, name, null, false, false, listOf(10, 10))
+    val misty = com.pokedaisy.app.cloud.CloudFriend("misty", "Misty", now - 20 * 86_400_000L)
+    val brock = com.pokedaisy.app.cloud.CloudFriend("brock", "Brock", now - 3 * 86_400_000L)
+    cloud.friendName = "Lidor"
+    cloud.friends += listOf(brock, misty)
+    cloud.friendGames["misty"] = listOf(com.pokedaisy.app.cloud.SharedGame("x", "Pokémon FireRed", "gba", "MISTY", 1234, 5, 88,
+        listOf(mon(1, "EMBERPUP", 23), mon(2, "TIDEFIN", 25)), now - 600_000))
+    val game = com.pokedaisy.app.cloud.TradeGame("e".repeat(40), "Pokémon Emerald", "E", false, true, true)
+    cloud.trades += com.pokedaisy.app.cloud.CloudTrade("t1", "misty", cloud.uid, "Misty", "Lidor", "offered",
+        com.pokedaisy.app.cloud.TradeSideInfo(null, mon(1, "EMBERPUP", 23), game), null, now - 3_600_000)
+    cloud.trades += com.pokedaisy.app.cloud.CloudTrade("t2", cloud.uid, "brock", "Lidor", "Brock", "accepted",
+        com.pokedaisy.app.cloud.TradeSideInfo(null, mon(3, "STONEBUG", 30), game),
+        com.pokedaisy.app.cloud.TradeSideInfo(null, mon(4, "BREEZEL", 18), game), now - 7_200_000)
+}
+
 private fun androidx.compose.ui.test.SkikoComposeUiTest.openCloud() {
     onNodeWithText(com.pokedaisy.app.companion.i18n.tr("CLOUD SYNC")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
     com.pokedaisy.app.cloud.Cloud.settle()
     waitForIdle()
+}
+
+/** CLOUD SYNC > FRIENDS: the group's title and its row share the word; the row is the second. */
+private fun androidx.compose.ui.test.SkikoComposeUiTest.friendsRow() {
+    onAllNodesWithText(com.pokedaisy.app.companion.i18n.tr("FRIENDS"))[1].performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+    repeat(3) { com.pokedaisy.app.cloud.Cloud.settle(); waitForIdle() }
 }
 
 private fun androidx.compose.ui.test.SkikoComposeUiTest.cloudRow(label: String) {
@@ -4100,6 +4125,12 @@ fun main(args: Array<String>) {
             openCloud()
             onNodeWithText(com.pokedaisy.app.companion.i18n.tr("USE CLOUD SETTINGS")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
             com.pokedaisy.app.cloud.Cloud.settle(); waitForIdle()
+        },
+        Shot("settings-cloud-friends", tw, th, td, activity { cloudSettings(signedIn = true, friends = true) }) {
+            openCloud(); friendsRow()
+        },
+        Shot("settings-cloud-friend", tw, th, td, activity { cloudSettings(signedIn = true, friends = true) }) {
+            openCloud(); friendsRow(); cloudRow("Misty")
         },
         Shot("cloud-conflict", tw, th, td, { { cloudConflictShot() } }),
         Shot("cloud-conflict-phone", 1080, 2400, 2.625f, { { cloudConflictShot() } }),

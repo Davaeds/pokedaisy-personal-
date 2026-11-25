@@ -50,11 +50,11 @@ blacks out only when no Pokémon in the whole party can fight; PLAYER LOOK / TEX
 both (every save, also on the team-pick screen) and any other battle ends for both with no prize, the trainer not beaten, what was earned kept, no evolution from it. A stop
 always puts the game back before any resume / suspend state is written (a stop that can't be confirmed writes none). Its manual text is the "Battling together" part of the draft.
 
-**Cloud sync** (`cloud/`, `CloudSettingsPages.kt`; docs/DEVELOPMENT.md's "Cloud sync"; manual draft `docs/manual-drafts/cloud-sync.md`): every game's
+**Cloud sync** (`cloud/`, `CloudSettingsPages.kt`; docs/DEVELOPMENT.md's "Cloud sync"; manual `docs/manual/cloud-sync.md`): every game's
 save (+ older versions) in the project's Firebase, **saves only, never games** (the user's call, 2026-11-24: cloud ROMs were removed to stay far from hosting
 games; `cloudDaily` deletes old uploads, don't bring them back), by tier (`PLANS` in `functions/cloud-limits.js`: Free and Basic; cloud space, saves stored
-in all, devices and days, Free's running out from the first sign-in: then nothing new goes up, every read stays; per member overrides on the admin page; past the total the oldest older versions go), **behind `FeatureFlags.cloudSync`** (marker
-`cloudsync`) and a build with `firebase.apiKey` / `firebase.bucket` / `google.webClientId` (never committed; empty = no cloud). REST only, no Firebase SDK in
+in all, devices and days, Free's running out from the first sign-in: then nothing new goes up, every read stays; per member overrides on the admin page; past the total the oldest older versions go), on by default (`FeatureFlags.cloudSync`, shipped 2026-11-25; `-Ppokedaisy.cloudSync=false` hides it, marker
+`cloudsync`) in a build with `firebase.apiKey` / `firebase.bucket` / `google.webClientId` (never committed; empty = no cloud). REST only, no Firebase SDK in
 the app. **Invite only, enforced by the server** (the user's rule): `cloudAccess/{email}`, managed only from `pokedaisy.com/admin/cloud/` (the owner: admin
 claim + email + a sign-in with its TOTP from the last 30 days + App Check; a dashboard, `/admin/cloud/`); people on the list are **members** (paying ones
 later), never "testers"; `cloudMembers/{uid}` is each one's gate (functions/gate.js: Storage rules may read two Firestore documents a request); blocking functions refuse other accounts; every rule checks the uid, the device's `did` claim (not revoked),
@@ -67,7 +67,9 @@ FILE's text in `users/{uid}/settings/current`; `cloud_*` prefs never travel), th
 EVERY SAVE, and **FRIENDS** (by code only: no search, no public profile, no free text between players; a friend reads only
 what SHOW TO FRIENDS wrote, `users/{uid}/shared/{game}`) with **trades** between friends' Gen 3 retail saves, PC to PC by the
 games' rules (`website/src/lib/saves/gen3-trade.js` = Gen3Trade.kt, keep in step; `cloudTrades` and its one-transaction steps,
-`functions/friends.js`). Keep it friends-only: never a public pool, search, chat, public pages with game sprites, selling,
+`functions/friends.js`); in the app too, CLOUD SYNC > FRIENDS (`CloudFriendsPages.kt`, `cloud/CloudTrades.kt` = the web's
+`src/lib/cloud/trades.js`, `Gen3CloudTrade` = gen3-trade.js; each step through `Cloud.trade`, which syncs the game before and
+after). SHARE CARD (`src/lib/cloud/share-card.js`; `GAME_ART` is the switch for the player's own sprites on it). Keep it friends-only: never a public pool, search, chat, public pages with game sprites, selling,
 or Nintendo's service names (GTS, Wonder Trade...). docs/DEVELOPMENT.md's "Friends and trades".
 
 ## The user manual (`docs/manual/`): keep it current

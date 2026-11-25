@@ -224,7 +224,7 @@ class CloudAuth(
         val j = r.json()
         if (r.ok && j.has("result")) return j.optJSONObject("result") ?: JSONObject()
         val e = j.optJSONObject("error")
-        throw CloudException(callableError(e?.optString("status"), e?.optString("message"), r.code), "$name: ${r.code}")
+        throw CloudException(callableError(e?.optString("status"), e?.optString("message"), r.code), "$name: ${r.code}", said = e?.optString("message")?.take(80))
     }
 
     private fun send(request: HttpRequest): HttpResponse = try {
