@@ -8,7 +8,8 @@ import com.pokedaisy.app.companion.data.gen3ExperienceTables
  * base stats first, the gender ratio, growth rate, three u16 abilities, the inline name, the game's own Pokédex number
  * and pointers to its level-up list, teachable list and evolutions), gMovesInfo (a name pointer first, the PP at
  * [movePpOff]), gItemsInfo (inline names; [items] is item 0's name, the other fields counted from each name) and its
- * ability names. The offsets are Seaglass's (expansion 1.9 / 1.10), read off its ROM entry by entry.
+ * ability names. The offsets are Seaglass's (expansion 1.9 / 1.10), read off its ROM entry by entry; Lazarus has the same
+ * fields in 0xD4-byte species and 0x50-byte item records.
  */
 data class ExpansionTables(
     val family: String,

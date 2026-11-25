@@ -165,6 +165,40 @@ class HackSaveTest {
         assertEquals(4, r.nationalDex(255)); assertEquals(430, r.nationalCount); assertTrue(r.inRegionalDex(255))
         assertTrue(33 in r.learnable(1, 1) && 75 in r.learnable(1, 20), "Bulbasaur: Tackle at 1, Razor Leaf by 20")
         println("Seaglass: lastMove ${r.lastMove}, trade evolutions ${r.tradeEvolutions?.size}, TMs ${r.bagItems(BagPocket.TMHM).size}")
+        expansionSavesEdit(format, saves, "SEAGLASS_SAVE_OUT")
+    }
+
+    /**
+     * Lazarus (pokeemerald-expansion, Seaglass's way with its own SaveBlock1): the player's saves read with its own rules
+     * and every kind of edit reads back as made. LAZARUS_SAVE_OUT (a file) writes the last one edited for booting.
+     */
+    @Test fun lazarusSavesReadAndEditWithPackedRecords() {
+        val rom = File(roms, "Pokemon Lazarus (v2.0).gba")
+        val saves = listOf(
+            File(this.saves, "Pokemon Lazarus (v2.0).srm"),
+            File(this.saves, "lazarus.sav"),
+            File(roms.parentFile, "rom saves from discord/Pokemon Lazarus v2.0.sav"),
+            File(roms.parentFile, "rom saves from discord/saves/Pokemon - Lazarus.sav"),
+        ).filter { it.isFile }
+        assumeTrue("needs the Lazarus ROM and a save", rom.isFile && saves.isNotEmpty())
+        val reader = com.pokedaisy.app.companion.data.RomIdentityReader.forPath(okio.Path.Companion.run { rom.absolutePath.toPath() })
+        val format = Gen3SaveReader.formatFor(reader) { rom.length() }
+        assertEquals(Gen3SaveFormat.LAZARUS, format)
+        format!!
+        val r = format.rules
+        assertEquals("Pikachu", r.speciesName(25)); assertEquals("Fennekin", r.speciesName(653))
+        assertEquals("Tackle", r.moveName(33)); assertEquals(35, r.basePp(33)); assertEquals(15, r.basePp(57))
+        assertEquals("Potion", r.itemName(28)); assertEquals(BagPocket.BALLS, r.pocketOf(1)); assertEquals(BagPocket.TMHM, r.pocketOf(583))
+        assertEquals("TM02", r.itemName(583)); assertEquals(337, r.tmHmMove(583)); assertEquals(653, r.nationalDex(653)); assertEquals(1028, r.nationalCount)
+        assertEquals(listOf(66, 170, 221), r.abilities(653))
+        println("Lazarus: lastMove ${r.lastMove}, trade evolutions ${r.tradeEvolutions?.size}, TMs ${r.bagItems(BagPocket.TMHM).size}, " +
+            "balls ${r.bagItems(BagPocket.BALLS).size}, regional ${(1 until r.eggSpecies).count { r.inRegionalDex(it) }}")
+        expansionSavesEdit(format, saves, "LAZARUS_SAVE_OUT")
+    }
+
+    /** Each of [saves] read with [format]'s rules, edited every way, written and read back: the edits as made, the rest kept. */
+    private fun expansionSavesEdit(format: Gen3SaveFormat, saves: List<File>, outEnv: String) {
+        val r = format.rules
         for (save in saves) {
             val result = Gen3SaveReader.open(okio.Path.Companion.run { save.absolutePath.toPath() }, format)
             assertTrue(result is Gen3SaveReader.Result.Ready, (result as? Gen3SaveReader.Result.Failed)?.message)
@@ -208,7 +242,7 @@ class HackSaveTest {
             assertEquals(data.party.dropLast(1).map { it.mon.personality }, again.party.dropLast(1).map { it.mon.personality })
             assertEquals(boxed.map { it.personality }, (0 until Gen3SaveData.BOXES).flatMap { again.boxMons(it) }.filter { !it.isEmpty }.map { it.personality })
             println("  edited: ${m2.nickname} Lv${m2.level} nature ${m2.nature} shiny ${m2.isShiny} moves ${m2.moves.map { r.moveName(it) }}")
-            if (save == saves.last()) System.getenv("SEAGLASS_SAVE_OUT")?.let { File(it).writeBytes(out) }
+            if (save == saves.last()) System.getenv(outEnv)?.let { File(it).writeBytes(out) }
         }
     }
 
