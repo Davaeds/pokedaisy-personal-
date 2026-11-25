@@ -30,7 +30,8 @@ class EditorRomSweepTest {
         for (rom in roms) {
             val reader = com.pokedaisy.app.companion.data.RomIdentityReader.forPath(rom.absolutePath.toPath())
             val format = Gen3SaveReader.formatFor(reader, rom.path) { rom.length() }
-            if (rom.name.startsWith("Pokemon Elysium") || rom.name.startsWith("Pokemon Clover")) assertNull(format, "${rom.name} is turned away")
+            if (rom.name.startsWith("Pokemon Clover")) assertEquals(Gen3SaveFormat.CLOVER, format, rom.name)
+            if (rom.name.startsWith("Pokemon Elysium")) assertEquals(Gen3SaveFormat.ELYSIUM, format, rom.name)
             format ?: continue
             val rules = Gen3SaveReader.rulesFor(reader, format, rom.path)
             // Each game's own pocket numbers: a Poké Ball in BALLS, TM01 in the TM pocket (FireRed numbers them otherwise).

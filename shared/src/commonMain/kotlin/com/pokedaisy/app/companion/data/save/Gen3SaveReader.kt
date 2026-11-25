@@ -72,6 +72,11 @@ object Gen3SaveReader {
                 ULTRA_VIOLET_V1_22_SHA1 to Hack(Gen3SaveFormat.ULTRA_VIOLET, { com.pokedaisy.app.companion.data.NATIVE_ULTRA_VIOLET }, "ultra-violet", InPlaceBase.FIRERED_REV0),
                 ASH_GRAY_V4_5_3_SHA1 to Hack(Gen3SaveFormat.ASH_GRAY, { com.pokedaisy.app.companion.data.NATIVE_ASH_GRAY }, "ash-gray", InPlaceBase.FIRERED_REV0),
                 ASH_GRAY_FORK_BUG_FIX_V1_0_SHA1 to Hack(Gen3SaveFormat.ASH_GRAY, { com.pokedaisy.app.companion.data.NATIVE_ASH_GRAY }, "ash-gray", InPlaceBase.FIRERED_REV0),
+                // Clover: FireRed rev 0 edited in place under an Emerald header; its tables where rev 0's code points.
+                CLOVER_V1_3_3_SHA1 to Hack(Gen3SaveFormat.CLOVER, { com.pokedaisy.app.companion.data.NATIVE_CLOVER }, "clover", InPlaceBase.FIRERED_REV0),
+                // Elysium: FireRed rev 0 edited in place, saved in CFRU's chunks (read as "corrupted" with FireRed's).
+                ELYSIUM_V2_5_0_A_SHA1 to Hack(Gen3SaveFormat.ELYSIUM, { com.pokedaisy.app.companion.data.NATIVE_ELYSIUM_A }, "elysium", InPlaceBase.FIRERED_REV0),
+                ELYSIUM_V2_5_0_B_SHA1 to Hack(Gen3SaveFormat.ELYSIUM, { com.pokedaisy.app.companion.data.NATIVE_ELYSIUM_B }, "elysium", InPlaceBase.FIRERED_REV0),
                 FIRERED_ROCKET_EDITION_UNVERSIONED_SHA1 to Hack(Gen3SaveFormat.ROCKET_EDITION, { com.pokedaisy.app.companion.data.NATIVE_ROCKET_EDITION }, "rocket-edition", InPlaceBase.FIRERED_REV0),
                 // gMovesInfo 0x086D29E0 (0x38 a move: "Pound" at 1's name pointer, gen_expansion_tables.py's seaglass).
                 EMERALD_SEAGLASS_V3_0_SHA1 to Hack(
@@ -198,12 +203,9 @@ object Gen3SaveReader {
      * (Emerald Seaglass, whose pokeemerald-expansion records once read as level 100 and none shiny - GitHub #1167 - is in
      * [HACKS] now, its records read packed.)
      * - Recharged Yellow: a SaveBlock1 of its own past the bag (Recharged Emerald's is in [HACKS]).
-     * - Clover: FireRed's save under an Emerald header.
-     * - Elysium (both parts): SaveBlock1 chunks of their own sizes, data in the sectors' tails (read as "corrupted").
      */
     private val NOT_RETAIL_SAVES = with(com.pokedaisy.app.companion.data.TelemetrySampler) {
         setOf(
-            CLOVER_V1_3_3_SHA1, ELYSIUM_V2_5_0_A_SHA1, ELYSIUM_V2_5_0_B_SHA1,
             RECHARGED_YELLOW_V1_8_0_SHA1, RECHARGED_YELLOW_V1_9_0_SHA1, RECHARGED_YELLOW_V1_9_4_SHA1, RECHARGED_YELLOW_V1_9_7_SHA1,
         )
     }

@@ -413,7 +413,43 @@ class HackSaveTest {
         assumeTrue("needs a Let's Go ROM and save", ran > 0)
     }
 
-    private fun cfruSaveEdits(format: Gen3SaveFormat, r: Gen3Rules, save: File) {
+    /** Elysium (Part A's save; Part B reads it too): FireRed's save in CFRU's chunks, its tables where FireRed's code points. */
+    @Test fun elysiumSaveReadsAndEdits() {
+        val save = File(saves, "Pokemon Elysium (v2.5.0) (Part A).sav")
+        var ran = 0
+        for (part in listOf("A", "B")) {
+            val rom = File(roms, "Pokemon Elysium (v2.5.0) (Part $part).gba")
+            if (!rom.isFile || !save.isFile) continue
+            val reader = com.pokedaisy.app.companion.data.RomIdentityReader.forPath(okio.Path.Companion.run { rom.absolutePath.toPath() })
+            val format = Gen3SaveReader.formatFor(reader) { rom.length() }
+            assertEquals(Gen3SaveFormat.ELYSIUM, format, part)
+            format!!
+            val r = Gen3SaveReader.rulesFor(reader, format)
+            assertEquals(BagPocket.BALLS, r.pocketOf(4)); assertTrue(r.tmHmMove(289) != null)
+            println("Elysium $part: lastMove ${r.lastMove}, species 1 ${r.speciesName(1)}, TMs ${r.bagItems(BagPocket.TMHM).size}")
+            cfruSaveEdits(format, r, save)
+            ran++
+        }
+        assumeTrue("needs an Elysium ROM and save", ran > 0)
+    }
+
+    /** Clover: FireRed's save with its bag moved; CLOVER_SAVE (a save Clover wrote) or retail FireRed's, which it loads. */
+    @Test fun cloverSaveReadsAndEdits() {
+        val rom = File(roms, "Pokemon Clover (v1.3.3).gba")
+        val save = System.getenv("CLOVER_SAVE")?.let(::File) ?: File(saves, "Pokemon Clover (v1.3.3).sav")
+        assumeTrue("needs the Clover ROM and a save it wrote", rom.isFile && save.isFile)
+        val reader = com.pokedaisy.app.companion.data.RomIdentityReader.forPath(okio.Path.Companion.run { rom.absolutePath.toPath() })
+        val format = Gen3SaveReader.formatFor(reader) { rom.length() }
+        assertEquals(Gen3SaveFormat.CLOVER, format)
+        format!!
+        val r = Gen3SaveReader.rulesFor(reader, format)
+        assertEquals(BagPocket.BALLS, r.pocketOf(4)); assertEquals(264, r.tmHmMove(289))
+        println("Clover: lastMove ${r.lastMove}, species 1 ${r.speciesName(1)}, TMs ${r.bagItems(BagPocket.TMHM).size}")
+        cfruSaveEdits(format, r, save, levelsMatch = false)
+    }
+
+    /** [levelsMatch] false: a save carried over from another game (Clover's from retail FireRed), whose growth rates differ. */
+    private fun cfruSaveEdits(format: Gen3SaveFormat, r: Gen3Rules, save: File, levelsMatch: Boolean = true) {
                 val bytes = save.readBytes()
                 val result = Gen3SaveReader.open(okio.Path.Companion.run { save.absolutePath.toPath() }, format, r)
                 assertTrue(result is Gen3SaveReader.Result.Ready, (result as? Gen3SaveReader.Result.Failed)?.message)
@@ -421,7 +457,7 @@ class HackSaveTest {
                 assertEquals(null, data.mismatch())
                 println("${save.name}: ${data.trainerName} money ${data.money} party " +
                     data.party.joinToString { "${it.mon.nickname} Lv${it.level} ${it.mon.moves.map { m -> r.moveName(m) }} ${r.abilityName(it.mon.ability)}" })
-                data.party.forEach { assertEquals(it.level, it.mon.level) }
+                if (levelsMatch) data.party.forEach { assertEquals(it.level, it.mon.level) }
                 val boxes = format.boxes
                 val boxed = (0 until boxes).flatMap { data.boxMons(it) }.filter { !it.isEmpty }
                 println("  PC ${boxed.size} in ${(0 until boxes).count { b -> data.boxMons(b).any { !it.isEmpty } }} boxes, names " +

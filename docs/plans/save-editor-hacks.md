@@ -40,6 +40,8 @@ the rules of the game it belongs to, not always retail's.
 | Too Many Types 2 v1.5.2 | `TMT2` (its three types move gSpeciesInfo's name to + 0x2E and the growth rate to + 0x17, PP + 0x10; seven pockets) | the save reads and edits; an edited one booted in the game |
 | Gaia v3.2 | `GAIA`: CFRU's chunks and parasite without sectors 30 / 31, vanilla's 14 boxes unencrypted (`cfruLite`); its parasite is RAM 0x0203C000 on (Items, Key Items, Balls and the Pokédex's bits there); FireRed-shaped rules given outright (`Hack.romTables`: 16 evolutions a species, 721 numbers, `plainRecords`) | the save reads and edits; an edited one booted in the game |
 | Let's Go Pikachu / Eevee (all four builds) | `LETS_GO`: Gaia's save with FireRed's SaveBlock1 and bag, the Pokédex's bits the parasite's + 0xC8 / + 0x133; FireRed-shaped rules (987 species, moves to 510 past a placeholder at 355, gItems' ids not trusted: `ItemLayout.FIRERED_NO_ID`) | each build's save reads and edits; an edited one booted in the game, its lead in box 14's last slot |
+| Elysium v2.5.0 (Parts A and B) | `ELYSIUM`: FireRed's save in CFRU's 0xFF0 chunks (`cfruLite`, the parasite's tails empty), FireRed's SaveBlock1 / PC / bag; rules where FireRed rev 0's code points | the save reads and edits in both parts; an edited one booted in Part A, its lead in box 14's last slot |
+| Clover v1.3.3 | `CLOVER`: FireRed's save, its bag moved and grown in SaveBlock1 (+ 0x1850: Items 190, Key Items 30, Balls 26, TMs 58, Berries 52); rules where FireRed rev 0's code points | a save it wrote headless (retail FireRed's booted in it, the bag cleared and given items by its own script, saved from its menu) reads and edits; an edited one booted in the game |
 | FireRed Rocket Edition | retail FireRed's layout; its moved moves / ability names found by following rev 0's pointers (`InPlaceBase.follow`) | retail FireRed's save (which it boots) reads with its own names and moves; an edited one booted headless with the money and the item |
 | Unbound v2.1.1.1 (English), Radical Red v4.1 | `UNBOUND` / `RADICAL_RED` (CFRU's save: `CfruSave`, below), rules from the ROM (`CfruGen3Rules`: gBaseStats' hidden ability at +0x1A, 3-byte learnsets, 128 TM / HM bits, 16 evolutions a species, gItems by slot with FireRed's pocket numbers, gExperienceTables 256 levels a row) | the player's saves and two made headless with a Pokémon in all 25 boxes (saved in game) read, every PC record packs back as it was, edits read back; edited ones (money, the lead Lv30 / shiny / IVs / nature / a held item, balls) booted headless in both games, the game's RAM held each edit and all 25 boxes |
 | Randomized FireRed / Emerald | retail's, rules from the ROM | over 100 species' learnsets differ from retail's in a UPR output |
@@ -50,9 +52,9 @@ without them. `HACK_SAVE_OUT=<file>` writes the edited Legacy save to boot.
 ## Safety sweep (2026-11-25)
 
 `EditorRomSweepTest` runs every ROM in the ROM folders as the editor would take it: a GBA ROM it opens must read its
-save with each party level matching its experience and every species, move and item named; Elysium and Clover are
-turned away; each DS cart gets its own tables and trade family. What it found and what changed:
-- Elysium (both parts) was offered and then called "corrupted": now in `NOT_RETAIL_SAVES`.
+save with each party level matching its experience and every species, move and item named; Elysium and Clover open
+with their own layouts (they were turned away then); each DS cart gets its own tables and trade family. What it found and what changed:
+- Elysium (both parts) was offered and then called "corrupted" (it saves in CFRU's chunks): turned away then, `ELYSIUM` now.
 - Retail Emerald's Magma Emblem / Old Sea Map (375 / 376) had no names (the shared table stops at 374).
 - Heartfelt Gold opened as plain HeartGold (species past 493, moves past 467): `readSaveTables` turns it away.
 - Blaze Black 2 / Volt White 2 Redux changed 15 TMs; the Gen 5 editor used retail Black's list for every cart: it reads
@@ -77,11 +79,6 @@ turned away; each DS cart gets its own tables and trade family. What it found an
   ZeroMonData's worked-out stats (HP 10, the rest 5), an emptied record's nickname 11th letter lives above the
   experience, and the 0x895 beside the save-block pointers is another flag: FLAG_SYS_NATIONAL_DEX is retail's 0x896
   (IsNationalPokedexEnabled's own byte and bit, read by disassembling it).
-- **Clover**: FireRed's code under an Emerald header; its tables follow fine (`InPlaceBase.FIRERED_REV0`), but its bag
-  moved (gBagPockets 0x0203988C -> 0x02026DC0: Items 190, Key 30, Balls 26, TMs 58, Berries 52; `native-capture/boot/clover.txt`)
-  and there's no save of its own to check the rest of SaveBlock1 against: play one headless and save in game first.
-- **Elysium (Parts A / B)**: its SaveBlock1 sector 1 is checksummed over 0xFE8+ bytes (data in the sector's tail, past the
-  0xF80 the format has) and its other chunks are other sizes: a layout of its own to map (its tables follow fine).
 - **Emerald Rogue, Quetzal, R.O.W.E., Monomyth, Mariomon**: their own party structs (the BOXES tab's notes in CLAUDE.md);
   not looked at for the editor.
 

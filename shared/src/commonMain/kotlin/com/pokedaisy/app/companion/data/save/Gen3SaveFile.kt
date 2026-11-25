@@ -278,6 +278,30 @@ enum class Gen3SaveFormat(
         cfru = true, cfruLite = true,
     ),
     /**
+     * Clover v1.3.3: FireRed's save (retail FireRed's loads in it) under an Emerald header, but its bag moved and grown in
+     * SaveBlock1 (gBagPockets' views: Items 190 + 0x1850, Key Items 30, Balls 26, TMs 58, Berries 52 after it). A save made
+     * in the game headless compared with its RAM.
+     */
+    CLOVER(
+        "CLOVER", 0xF24, 0x3D68, partyCountOff = 0x34, partyOff = 0x38, moneyOff = 0x290, encryptionKeyOff = 0xF20,
+        flagsOff = 0xEE0, varsOff = 0x1000, seen1Off = 0x5F8, seen2Off = 0x3A18,
+        nationalMagicOff = 0x1B, nationalMagic = 0xB9, nationalVar = 0x404E, nationalVarValue = 0x6258, nationalFlag = 0x840,
+        linkRsFlag = -1, kanto = true, coinsOff = 0x294,
+        pockets = pockets(0x1850, items = 190, key = 30, balls = 26, tmhm = 58, berries = 52), stackMax = 999, retail = false,
+    ),
+    /**
+     * Elysium v2.5.0 (Parts A and B): FireRed's SaveBlocks, PC and bag, saved in CFRU's 0xFF0 chunks ([cfruLite]: the
+     * parasite's sector tails stay empty, no sectors 30 / 31). Its save against the game's RAM.
+     */
+    ELYSIUM(
+        "ELYSIUM", CfruSave.SB2, CfruSave.SB1 + CfruSave.PARASITE, partyCountOff = 0x34, partyOff = 0x38, moneyOff = 0x290,
+        encryptionKeyOff = 0xF20, flagsOff = 0xEE0, varsOff = 0x1000, seen1Off = 0x5F8, seen2Off = 0x3A18,
+        nationalMagicOff = 0x1B, nationalMagic = 0xB9, nationalVar = 0x404E, nationalVarValue = 0x6258, nationalFlag = 0x840,
+        linkRsFlag = -1, kanto = true, coinsOff = 0x294,
+        pockets = pockets(0x310, items = 42, key = 30, balls = 13, tmhm = 58, berries = 43), stackMax = 999, retail = false,
+        cfru = true, cfruLite = true,
+    ),
+    /**
      * Let's Go Pikachu / Eevee (all four builds): Gaia's save ([cfruLite], the parasite RAM 0x0203C000 on) with FireRed's
      * SaveBlock1 and bag; the Pokédex's bits for its 855 numbers are the parasite's (+ 0xC8 seen, + 0x133 caught).
      */
