@@ -2,7 +2,7 @@
 // Pokémon's details. Plain DOM: a Pokémon is its party icon from the player's own ROM (the app's CloudArt) on a plain
 // square tile, or its Dex number in its first type's colour without one. Every string from a save goes in as text.
 // A Pokémon carries its own names (moveList, itemName, placeName), filled in by the reader of its save (gen3.js, nds.js).
-import { typeName, natureName, natureEffect } from './gen3.js';
+import { typeName, natureName, natureEffect, shownTypes } from './gen3.js';
 
 export const el = (tag, props = {}, ...kids) => {
   const n = document.createElement(tag);
@@ -24,7 +24,14 @@ const TYPE_COLORS = [
   '#9fa19f', '#ff8000', '#81b9ef', '#9141cb', '#915121', '#afa981', '#91a119', '#704170', '#60a1b8', '#68a090',
   '#e62829', '#2980ef', '#3fa129', '#fac000', '#ef4179', '#3dcef3', '#5060e1', '#624d4e',
 ];
-export const typeColor = (t) => TYPE_COLORS[t] ?? '#9fa19f';
+/** The same colours by name, for a ROM hack's own type ids (and the types the retail games don't have). */
+const NAMED_COLORS = {
+  Normal: TYPE_COLORS[0], Fighting: TYPE_COLORS[1], Flying: TYPE_COLORS[2], Poison: TYPE_COLORS[3], Ground: TYPE_COLORS[4],
+  Rock: TYPE_COLORS[5], Bug: TYPE_COLORS[6], Ghost: TYPE_COLORS[7], Steel: TYPE_COLORS[8], Fire: TYPE_COLORS[10],
+  Water: TYPE_COLORS[11], Grass: TYPE_COLORS[12], Electric: TYPE_COLORS[13], Psychic: TYPE_COLORS[14], Ice: TYPE_COLORS[15],
+  Dragon: TYPE_COLORS[16], Dark: TYPE_COLORS[17], Fairy: '#ef70ef', Crystal: '#7fd8e6',
+};
+export const typeColor = (t) => (shownTypes() ? NAMED_COLORS[typeName(t)] ?? '#9fa19f' : TYPE_COLORS[t] ?? '#9fa19f');
 
 // A ROM hack's save carries no types (its sheet has none): no chips then, and the plain colour.
 export const typeChip = (t) => (t == null ? null : el('span', { class: 'type', style: `--t:${typeColor(t)}`, text: typeName(t) }));

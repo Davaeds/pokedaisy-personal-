@@ -76,6 +76,9 @@ class ExpansionGen3Rules(private val rom: RomBytes, private val t: ExpansionTabl
 
     private fun info(species: Int): Long = t.speciesInfo + species.toLong() * t.speciesStride
     private fun isSpecies(species: Int): Boolean = species in 1 until t.speciesCount
+    override val typeNames: Map<Int, String>? = Gen3TypeNames.find(rom.whole)
+    // gSpeciesInfo's types after the six base stats (moves keep theirs in bit fields that differ by version: none read).
+    override fun types(species: Int): IntArray? = if (isSpecies(species)) intArrayOf(u8(info(species) + 6), u8(info(species) + 7)) else null
 
     override val eggSpecies: Int get() = t.speciesCount
     override val family: String get() = t.family

@@ -4649,7 +4649,11 @@ status or tier.
 **ROM hacks on the web** (2026-11-25): the website has no ROM, and a hack's save editor rules come from its ROM, so the app
 sends them: `Gen3WebSheet` (shared/.../save/) writes the save editor's `Gen3SaveFormat` and `Gen3Rules` for a game as JSON
 (names, national numbers, abilities, gender ratios, base stats, EXP tables, moves' names and PP, items' names / pockets /
-mail / HM / TM moves, the regional dex, trade evolutions; no types: Gen3Rules has none) and `CloudRules` sends it gzipped
+mail / HM / TM moves, the regional dex, trade evolutions, and types: `Gen3Rules.types` / `moveType` / `typeNames`, the
+species' types after their base stats, a move's in gBattleMoves where the rules read that shape (not the expansion's
+bit fields), the names found by their table, `Gen3TypeNames`: the fullest of the tables found, the expansion's "None"
+making its ids one later, trimmed to the highest type in use; Hidden Power where `Gen3WebSheet.hiddenPower` says the
+hack keeps the decomps' formula and numbers) and `CloudRules` sends it gzipped
 once per device and ROM, the way `CloudArt` sends sprite sheets: `users/{uid}/rules-incoming/{sha256}`, checked by
 `cloudArtIncoming` (functions/art.js' `rulesRefusal`), kept once as `rules/{sha256}`, read only by accounts with
 `users/{uid}/rules/{sha256}`, named by `users/{uid}/gameRules/{gameKey}`. A retail cart sends none; a randomized one does

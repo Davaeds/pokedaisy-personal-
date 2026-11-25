@@ -90,6 +90,8 @@ class Gen3WebSheetTest {
             .put("ivs", JSONArray(m.ivs.toList())).put("evs", JSONArray(m.evs.toList())).put("nature", m.nature).put("shiny", m.isShiny)
             .put("isEgg", m.isEgg).put("badEgg", m.isBadEgg).put("abilityNum", m.abilityNum).put("ability", m.ability)
             .put("nickname", m.nickname ?: JSONObject.NULL).put("friendship", m.friendship).put("name", r.speciesName(m.species) ?: JSONObject.NULL)
+            .put("types", r.types(m.species)?.let { JSONArray(it.toList()) } ?: JSONObject.NULL)
+            .put("moveTypes", JSONArray(m.moves.map { if (it == 0) JSONObject.NULL else r.moveType(it) ?: JSONObject.NULL }))
         val party = JSONArray()
         d.party.forEach { p -> party.put(mon(p.mon).put("partyLevel", p.level).put("hp", p.hp).put("stats", JSONArray(p.stats.toList()))) }
         val boxes = JSONArray()
@@ -106,6 +108,35 @@ class Gen3WebSheetTest {
             .put("dex", JSONObject().put("seen", dex.seen).put("caught", dex.caught).put("national", Gen3SaveEditor(file).nationalDex))
     }
 
+    /** Species everyone knows, with their types' first letters: a hack that has them names them so (its own ids and names). */
+    private val knownTypes = mapOf(
+        "BULBASAUR" to setOf("GRAS", "POIS"), "CHARMANDER" to setOf("FIRE"), "SQUIRTLE" to setOf("WATE"), "PIKACHU" to setOf("ELEC"),
+    )
+
+    private fun checkTypes(rom: String, rules: Gen3Rules) {
+        // Orange Islands has a Crystal Onix beside the plain one: CRYSTL, its own type 23.
+        if (rom.startsWith("Pokemon Orange Islands")) {
+            val onixes = (1 until rules.eggSpecies).filter { rules.speciesName(it).equals("ONIX", ignoreCase = true) }
+            assertTrue(onixes.any { o -> rules.types(o)!!.map { rules.typeNames!![it]?.take(4) }.toSet() == setOf("CRYS", "GROU") }, "a Crystal Onix")
+        }
+        val names = Gen3WebSheet.usedTypeNames(rules)
+        assertTrue(names.size >= 17, "$rom: type names ${names.size}")
+        var checked = 0
+        val seen = HashSet<String>()
+        for (s in 1 until rules.eggSpecies) {
+            // The first of a name: a hack's forms share it (Radical Red's Pikachu in costume).
+            // Too Many Types 2 gives every species types of its own (its Bulbasaur is Grass / Anime: the companion's table agrees).
+            if (rom.startsWith("Pokemon Too Many Types")) break
+            val want = rules.speciesName(s)?.uppercase()?.takeIf { seen.add(it) }?.let { knownTypes[it] } ?: continue
+            if (rom.startsWith("Pokemon Orange Islands") && rules.types(s)!!.any { rules.typeNames!![it] == "CRYSTL" }) continue
+            val got = rules.types(s)!!.map { names[it]?.take(4) }.toSet()
+            assertEquals(want, got, "$rom: ${rules.speciesName(s)}'s types (${rules.types(s)!!.toList()})")
+            checked++
+        }
+        assertTrue(checked > 0 || rom.startsWith("Pokemon Too Many Types"), "$rom: no known species to check")
+        println("$rom: ${names.size} types (${names.values.joinToString()}), $checked species checked, Hidden Power ${Gen3WebSheet.hiddenPower(rules)}")
+    }
+
     @Test fun hackSavesForTheWebsite() {
         val out = System.getenv("WEB_SHEET_OUT")?.let(::File)?.also { it.mkdirs() }
         var ran = 0
@@ -117,6 +148,7 @@ class Gen3WebSheetTest {
             val rules = Gen3SaveReader.rulesFor(reader, format, rom.path)
             val sheet = Gen3WebSheet.build(format, rules, rom.nameWithoutExtension)
             JSONObject(sheet)   // it parses
+            checkTypes(rom.name, rules)
             for ((i, save) in c.saves.withIndex()) {
                 val parsed = Gen3SaveFile.parse(save.readBytes(), format, rules) as? Gen3SaveFile.Parsed.Ok ?: continue
                 ran++

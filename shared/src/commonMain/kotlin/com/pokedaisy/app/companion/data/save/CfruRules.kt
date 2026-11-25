@@ -53,6 +53,9 @@ class CfruGen3Rules(private val rom: RomBytes, private val t: CfruTables) : Gen3
     private fun text(addr: Long, n: Int): String = if (inRom(addr, n)) Gen3Text.decode(rom.copy(off(addr), n), 0, n).trim() else ""
     private fun isSpecies(s: Int) = s in 1 until t.speciesCount
     private fun info(s: Int): Long = t.speciesInfo + s * 28L
+    override val typeNames: Map<Int, String>? = Gen3TypeNames.find(rom.whole)
+    override fun types(species: Int): IntArray? = if (isSpecies(species)) intArrayOf(u8(info(species) + 6), u8(info(species) + 7)) else null
+    override fun moveType(move: Int): Int? = if (move in 1..lastMove) u8(t.battleMoves + move * 12L + 2) else null
 
     override val eggSpecies: Int get() = t.speciesCount
     override val family: String get() = t.family

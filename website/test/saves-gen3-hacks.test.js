@@ -48,6 +48,8 @@ for (const name of names) {
       assert.equal(got.nickname ?? null, exp.nickname, `${where} nickname`);
       assert.equal(got.friendship, exp.friendship, `${where} friendship`);
       if (exp.name != null && !exp.isEgg) assert.equal(got.name, exp.name, `${where} name`);
+      if (!exp.isEgg) assert.deepEqual(got.types ?? null, exp.types, `${where} types`);
+      assert.deepEqual(got.moveList.map((m) => (m ? m.type : null)), exp.moveTypes, `${where} move types`);
     };
     assert.equal(r.party.length, want.party.length, 'party size');
     want.party.forEach((exp, i) => {

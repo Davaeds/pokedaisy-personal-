@@ -109,8 +109,8 @@ switches to an older save, and `Open a save file` reads one from your computer w
 ROM hacks the app's save editor knows show the same way, with their own Pokémon, moves and items: Unbound, Radical Red,
 Lazarus, Seaglass, Glazed, Emerald Legacy, Recharged Emerald and the others it opens. The website has no copy of your
 game, so the app sends what it read from yours (names, items, how each Pokémon grows, never the game itself) the next
-time it syncs that game. Until it has, a hack's save shows its trainer only. Types and Hidden Power aren't shown for a
-hack, since each hack has its own.
+time it syncs that game. Until it has, a hack's save shows its trainer only. Types are the hack's own (its new ones too);
+a move's type and Hidden Power show only where the hack keeps them the way the original games do.
 
 `Edit` changes a FireRed, LeafGreen, Ruby, Sapphire or Emerald save right there, and a ROM hack's from that list: your
 money and coins, how many of an item you carry, and a Pokémon's IVs, EVs and nickname. Only what the game itself could

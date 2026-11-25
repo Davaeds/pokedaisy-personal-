@@ -546,7 +546,7 @@ const retailTitles = [...new Set([
   import { zip, uniqueNames } from '../lib/cloud/zip.js';
   import { saveChanges } from '../lib/cloud/changes.js';
   import { GAME_ART, cardModel, drawCard } from '../lib/cloud/share-card.js';
-  import { readGen3, usesRetailNames, decodeBoxMon, speciesName } from '../lib/saves/gen3.js';
+  import { readGen3, usesRetailNames, decodeBoxMon, speciesName, setTypeNames } from '../lib/saves/gen3.js';
   import { tradeBlocker, tradeEvolution } from '../lib/saves/gen3-trade.js';
   import * as T from '../lib/cloud/trades.js';
   import { editGen3, stackMax, LIMITS } from '../lib/saves/gen3-edit.js';
@@ -959,6 +959,7 @@ const retailTitles = [...new Set([
     const save = gameState.save;
     if (save?.party && gameState.sprites === undefined) gameState.sprites = await spritesOf(head).catch((e) => { console.warn('cloud: no sprites', e); return null; });
     setSprites(save?.party ? gameState.sprites : null);
+    setTypeNames(save?.rules?.typeNames ?? null);
     const pick = $('[data-version-pick]');
     $('[data-viewing]').hidden = !save || head.local || gameState.versions.length < 2;
     pick.replaceChildren(...gameState.versions.map((v) => el('option', {

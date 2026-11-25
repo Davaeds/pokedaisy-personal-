@@ -115,14 +115,17 @@ export function sheetRules(sheet) {
     hiddenAbilityBit: !!r.hiddenAbilityBit, shedinja: r.shedinja,
     species: (id) => sp(id)?.[0] ?? null,
     national: (id) => sp(id)?.[1] ?? 0,
-    types: () => null,
+    // Its own type ids, named by [typeNames] (an older app's sheet has none: no types then).
+    types: (id) => sp(id)?.[7] ?? null,
+    typeNames: r.typeNames && Object.keys(r.typeNames).length ? Object.fromEntries(Object.entries(r.typeNames).map(([k, v]) => [k, typeLabel(v)])) : null,
+    hiddenPower: !!r.hiddenPower,
     abilities: (id) => sp(id)?.[4] ?? [0],
     abilityName: (a) => r.abilityNames[a] ?? '',
     genderRatio: (id) => sp(id)?.[2] ?? 255,
     baseStats: (id) => sp(id)?.[5] ?? [0, 0, 0, 0, 0, 0],
     expTable: (id) => (sp(id) ? r.expTables[sp(id)[3]] : null),
     regional: (id) => sp(id)?.[6] === 1,
-    move: (id) => (r.moves[id] ? { name: r.moves[id][0], pp: r.moves[id][1] } : null),
+    move: (id) => (r.moves[id] ? { name: r.moves[id][0], pp: r.moves[id][1], type: r.moves[id][2] ?? null } : null),
     item: (id) => r.items[id]?.[0] ?? '',
     pocketOf: (id) => r.items[id]?.[1] ?? null,
     isHm: (id) => ((r.items[id]?.[2] ?? 0) & 2) !== 0,
@@ -447,7 +450,22 @@ export const speciesName = (id, rules = RETAIL) => rules.species(id) || `#${id}`
 export const nationalDex = (id, rules = RETAIL) => rules.national(id) ?? 0;
 export const moveInfo = (id) => DATA.moves[id] ?? null;
 export const itemName = (id, rules = RETAIL) => rules.item(id) || (id ? `Item #${id}` : '');
-export const typeName = (t) => DATA.typeNames[t] ?? '';
+/**
+ * The type names the pages draw with: the retail games' by default, a ROM hack's (its sheet's) while its save is shown
+ * ([setTypeNames]: its own ids, its FAIRY, Orange Islands' CRYSTL...).
+ */
+let shownTypeNames = null;
+export function setTypeNames(names) { shownTypeNames = names ?? null; }
+export const shownTypes = () => shownTypeNames;
+export const typeName = (t) => (shownTypeNames ? shownTypeNames[t] ?? '' : DATA.typeNames[t] ?? '');
+
+/** A ROM's type name as the pages write it: the games' short ones in full (FIGHT, ELECTR, PSYCHC, CRYSTL), in title case. */
+const LONG_TYPES = { FIGHT: 'FIGHTING', ELECTR: 'ELECTRIC', PSYCHC: 'PSYCHIC', CRYSTL: 'CRYSTAL' };
+export function typeLabel(name) {
+  const n = String(name ?? '').toUpperCase();
+  const full = LONG_TYPES[n] ?? n;
+  return full === '???' ? '???' : full.charAt(0) + full.slice(1).toLowerCase();
+}
 export const natureName = (n) => DATA.natures[n] ?? '';
 export const placeName = (id, rules = RETAIL) => {
   if (id === 0xFD) return 'In-game trade';
@@ -657,8 +675,8 @@ function describe(raw, party, rules) {
     stats,
     hp: party ? party.hp : stats[0],
     status: party ? statusOf(party.status) : '',
-    // A hack's type numbers aren't the retail games' (the Fairy type, its own chart), and its sheet has none.
-    hiddenPower: rules.retail ? hiddenPower(raw.ivs) : null,
+    // Gen 3's Hidden Power where the hack keeps it (its sheet says: retail's type numbers, the decomps' formula).
+    hiddenPower: rules.retail || rules.hiddenPower ? hiddenPower(raw.ivs) : null,
     progress: expProgress(raw.species, raw.exp, level, rules),
     // The names the pages show, here so a DS save's reader (nds.js) can give its own.
     moveList: raw.moves.map((id, i) => {
