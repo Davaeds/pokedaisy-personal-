@@ -19,9 +19,11 @@ import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.cinterop.BetaInteropApi
+import kotlinx.cinterop.COpaquePointer
 import kotlinx.cinterop.CValue
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.cValue
+import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.useContents
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +38,10 @@ import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSThread
 import platform.Metal.MTLClearColor
+import platform.Metal.MTLPixelFormatBGRA8Unorm
+import platform.Metal.MTLTextureDescriptor
+import platform.Metal.MTLTextureProtocol
+import platform.Metal.MTLTextureUsageShaderRead
 import platform.MetalKit.MTKView
 import platform.MetalKit.MTKViewDelegateProtocol
 import platform.QuartzCore.CACurrentMediaTime
@@ -131,6 +137,8 @@ class GameViewController(
         }
     /** DS CPU BOOST (2x ARM9 clock, `PkApiCore.ndsCpuBoost`). */
     @Volatile var ndsCpuBoost: Boolean = true
+    /** DS RESOLUTION (1 = 1x software 3D, 2-8 = ANGLE Metal GPU 3D). */
+    @Volatile var ndsScale: Int = 1
     /** DS WILD ENCOUNTERS OFF (`PkApiCore.ndsSetWildOff`). */
     @Volatile var dsWildOff: Boolean = false
     /** DS EXP SHARE mode (0 off, 1 SPLIT, 2 FULL EXP) and non-egg party mask (`PkApiCore.ndsExpShare`). */
@@ -159,13 +167,16 @@ class GameViewController(
 
     private var keepStartMenuApplied: Boolean? = null
     private var cpuBoostApplied: Boolean? = null
+    private var ndsScaleApplied: Int = 1
     private var wildOffApplied: Boolean? = null
     private var expShareModeApplied: Int = -1
     private var expShareMaskApplied: Int = -1
     private var ndsPendingWindow: WideCamera.Window? = null
     private var ndsWidePixels: IntArray = IntArray(0)
+    private val ndsGpuInfo = IntArray(6)
+    private val iosurfaceTextures = HashMap<Long, MTLTextureProtocol>()
 
-    /** Applies DS per-frame options (keep-start-menu, CPU boost, wild-off, EXP share, Instant Text / Reusable TMs). */
+    /** Applies DS per-frame options (keep-start-menu, CPU boost, DS RESOLUTION, wild-off, EXP share, Instant Text / Reusable TMs). */
     internal fun syncDsOptionsOnEmuThread() {
         val keep = dsKeepStartMenu
         if (keep != keepStartMenuApplied) {
@@ -176,6 +187,12 @@ class GameViewController(
         if (boost != cpuBoostApplied) {
             ndsCpuBoostSink(boost)
             cpuBoostApplied = boost
+        }
+        val scale = ndsScale.coerceIn(1, 8)
+        if (scale != ndsScaleApplied) {
+            PkApiCore.ndsSetScale(scale)
+            ndsScaleApplied = scale
+            if (scale <= 1) iosurfaceTextures.clear()
         }
         val wildOff = dsWildOff
         if (wildOff != wildOffApplied) {
@@ -263,25 +280,64 @@ class GameViewController(
         ndsPendingWindow = if (expanded && wideApplied != 0L) window else null
     }
 
-    /** Production DS frame-staging helper: stages wide RGBA8888 output when available, else falls back cleanly to 256x192. */
+    private fun wrapIosurfaceTexture(surface: COpaquePointer, width: Int, height: Int): MTLTextureProtocol? {
+        val dev = renderer?.device ?: return null
+        val key = surface.rawValue.toLong()
+        val cached = iosurfaceTextures[key]
+        if (cached != null && cached.width.toInt() == width && cached.height.toInt() == height) return cached
+        if (iosurfaceTextures.size >= 4) iosurfaceTextures.clear()
+        val desc = MTLTextureDescriptor.texture2DDescriptorWithPixelFormat(
+            MTLPixelFormatBGRA8Unorm, width.toULong(), height.toULong(), false,
+        )
+        desc.usage = MTLTextureUsageShaderRead
+        val tex = dev.newTextureWithDescriptor(desc, surface.reinterpret(), 0u) ?: return null
+        iosurfaceTextures[key] = tex
+        return tex
+    }
+
+    /** Production DS frame-staging helper: stages ANGLE Metal IOSurface texture when active, else wide/1x CPU RGBA8888. */
     internal fun stageDsFrameOnEmuThread(publishFallback: () -> Boolean = ::publishNativeDsTopFrame): Boolean {
         val activeWindow = if (expanded && wideApplied != 0L) ndsPendingWindow else null
-        var stagedWide = false
-        if (activeWindow != null && activeWindow.w > 0 && activeWindow.h > 0) {
-            val need = activeWindow.w * activeWindow.h
-            if (ndsWidePixels.size < need) ndsWidePixels = IntArray(need)
-            if (ndsWideDrawSink(ndsWidePixels, activeWindow.x, activeWindow.y, activeWindow.w, activeWindow.h)) {
-                stagedWide = frameBuffer.publishCpuInts(
-                    ndsWidePixels,
-                    logicalW = activeWindow.w,
-                    logicalH = activeWindow.h,
-                    texelW = activeWindow.w,
-                    texelH = activeWindow.h,
-                    window = activeWindow,
-                )
+        var staged = false
+        if (PkApiCore.ndsPresented) {
+            val surface = PkApiCore.ndsIosurface(ndsGpuInfo)
+            val lw = ndsGpuInfo[2]
+            val lh = ndsGpuInfo[3]
+            val tw = ndsGpuInfo[4]
+            val th = ndsGpuInfo[5]
+            if (surface != null && lw > 0 && lh > 0 && tw > 0 && th > 0) {
+                val tex = wrapIosurfaceTexture(surface, tw, th)
+                if (tex != null) {
+                    val gpuWindow = if (activeWindow != null && activeWindow.w == lw && activeWindow.h == lh) activeWindow else null
+                    staged = frameBuffer.publishExternalTexture(
+                        tex, logicalW = lw, logicalH = lh, texelW = tw, texelH = th, window = gpuWindow,
+                    )
+                    if (staged) {
+                        PkApiCore.video()?.let { px ->
+                            frameBuffer.recordCpuSnapshot(px, PkApiCore.videoWidth, PkApiCore.videoHeight)
+                        }
+                    }
+                }
             }
         }
-        val staged = if (stagedWide) true else publishFallback()
+        if (!staged) {
+            var stagedWide = false
+            if (activeWindow != null && activeWindow.w > 0 && activeWindow.h > 0) {
+                val need = activeWindow.w * activeWindow.h
+                if (ndsWidePixels.size < need) ndsWidePixels = IntArray(need)
+                if (ndsWideDrawSink(ndsWidePixels, activeWindow.x, activeWindow.y, activeWindow.w, activeWindow.h)) {
+                    stagedWide = frameBuffer.publishCpuInts(
+                        ndsWidePixels,
+                        logicalW = activeWindow.w,
+                        logicalH = activeWindow.h,
+                        texelW = activeWindow.w,
+                        texelH = activeWindow.h,
+                        window = activeWindow,
+                    )
+                }
+            }
+            staged = if (stagedWide) true else publishFallback()
+        }
         PkApiCore.ndsBottom()?.let { ndsBottomBuffer.publish(it) }
         return staged
     }
@@ -828,6 +884,7 @@ class GameViewController(
         ndsFieldState = 0
         keepStartMenuApplied = null
         cpuBoostApplied = null
+        ndsScaleApplied = 1
         wildOffApplied = null
         expShareModeApplied = -1
         expShareMaskApplied = -1
@@ -837,6 +894,7 @@ class GameViewController(
         ndsBottomBuffer.clear()
         PkApiCore.finishSave(FINISH_SAVE_FRAMES)
         PkApiCore.stop()
+        iosurfaceTextures.clear()
         ndsActive = false
         wideApplied = 0L
         rewindFramesEnabled = false

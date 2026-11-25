@@ -168,8 +168,8 @@ jobs:
       - name: Compile the screens for the iPad
         run: ./gradlew :shared-ui:compileKotlinIosArm64 --stacktrace
 
-      - name: Generate the Xcode project
-        run: brew install xcodegen && cd iosApp && xcodegen
+      - name: Fetch ANGLE for iOS and generate the Xcode project
+        run: shared/native/fetch_angle_ios.sh && brew install xcodegen && cd iosApp && xcodegen
 
       - name: Build for the iPad simulator
         run: >-

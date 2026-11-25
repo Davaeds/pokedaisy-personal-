@@ -1,3 +1,5 @@
+import java.nio.file.Files
+import java.nio.file.LinkOption
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 
@@ -67,6 +69,16 @@ kotlin {
             )
             extraOpts("-libraryPath", pkCoreDir.get().dir(slice).asFile.path)
         }
+        val angleSlice = if (slice == "ios-arm64") "ios-arm64" else "ios-arm64_x86_64-simulator"
+        val angleRoot = pkCoreDir.get().dir("angle").asFile
+        val eglDir = angleRoot.resolve("libEGL.xcframework/$angleSlice").path
+        val glesDir = angleRoot.resolve("libGLESv2.xcframework/$angleSlice").path
+        target.binaries.all {
+            linkerOpts("-F", eglDir, "-F", glesDir, "-framework", "libEGL", "-framework", "libGLESv2")
+            if (slice != "ios-arm64") {
+                linkerOpts("-rpath", eglDir, "-rpath", glesDir)
+            }
+        }
     }
 
     sourceSets {
@@ -130,6 +142,18 @@ tasks.matching { it.name.startsWith("cinteropPkapi") }.configureEach {
 tasks.withType<KotlinNativeSimulatorTest>().configureEach {
     dependsOn(diagnosticRoms)
     val dir = diagnosticDir.get().asFile.path
+    val angleSim = pkCoreDir.get().dir("angle").asFile
+    doFirst {
+        val frameworksDir = executable.parentFile.resolve("Frameworks")
+        frameworksDir.mkdirs()
+        for (name in listOf("libEGL", "libGLESv2")) {
+            val link = frameworksDir.resolve("$name.framework").toPath()
+            val target = angleSim.resolve("$name.xcframework/ios-arm64_x86_64-simulator/$name.framework").toPath()
+            if (!Files.exists(link, LinkOption.NOFOLLOW_LINKS)) {
+                Files.createSymbolicLink(link, target)
+            }
+        }
+    }
     // The simulator passes a SIMCTL_CHILD_ variable on to the test without its prefix.
     environment("SIMCTL_CHILD_PK_DIAGNOSTIC_DIR", dir)
     environment("PK_DIAGNOSTIC_DIR", dir)

@@ -19,7 +19,6 @@ include("${PK_CORE_DIR}/pk_ra.cmake")
 set(PK_NDS_ENABLE_JIT ON)
 set(PK_NDS_GL ON)
 set(PK_NDS_MULTI_CORE ON)
-set(PK_NDS_GL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/nds")
 include("${PK_CORE_DIR}/pk_nds.cmake")
 
 # DSperate (git submodule): the second DS core, for weak devices (nds/pk_nds_dsp.cpp). Its core library only.
@@ -63,7 +62,7 @@ endif()
 # Our JNI bridge (plus the Android-only DS files: DSperate, BananaDS loader, GLES).
 # ---------------------------------------------------------------------------
 add_library(pokedaisy SHARED pokedaisy_jni.c pokedaisy_ra.c pk_coop_lock_jni.c pk_link_jni.c pk_pc.c
-    nds/pk_nds_dsp.cpp nds/pk_nds_gl.cpp nds/pk_nds_bnd_load.cpp)
+    nds/pk_nds_dsp.cpp nds/pk_nds_bnd_load.cpp)
 set_target_properties(pokedaisy PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
 # PC fan games (pk_pc.c): a libretro host for the mkxp-z core, which is loaded from the app's files, never linked.
 # libretro.h from mGBA's tree (the API header, the same in every core).

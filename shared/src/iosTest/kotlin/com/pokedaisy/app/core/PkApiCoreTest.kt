@@ -575,7 +575,9 @@ class PkApiCoreTest {
         assertEquals(-1, PkApiCore.ndsCore)
         assertNull(PkApiCore.ndsBottom())
         assertEquals(1, PkApiCore.ndsScale)
-        assertEquals(0, PkApiCore.ndsGpuSupported)
+        assertTrue(PkApiCore.ndsGpuSupported in -1..1)
+        assertFalse(PkApiCore.ndsPresented)
+        assertNull(PkApiCore.ndsIosurface())
         assertFalse(PkApiCore.ndsFrameDrawn)
         assertEquals(0, PkApiCore.ndsFade)
         assertEquals(0, PkApiCore.ndsFieldBits)
@@ -618,9 +620,9 @@ class PkApiCoreTest {
             assertNotEquals(0xE7FFDEFF.toInt(), getU32(memSecure, 0))
             assertContentEquals(romBytes.copyOfRange(0x4000, 0x4800), readFileBytes(romPath, romBytes.size).copyOfRange(0x4000, 0x4800))
 
-            // Software-only GPU seam returns 1x scale / 0 GPU supported.
-            assertEquals(0, PkApiCore.ndsGpuSupported)
-            PkApiCore.ndsSetScale(4)
+            // ANGLE Metal GPU path: -1 (not tried yet), 1 (Metal available), or 0 (headless simulator without Metal).
+            assertTrue(PkApiCore.ndsGpuSupported in -1..1)
+            PkApiCore.ndsSetScale(1)
             PkApiCore.ndsSetDraw(draw = true, drawNext = true)
             PkApiCore.ndsTouch(true, 128, 96)
             PkApiCore.setKeys(PkApiCore.KEY_X or PkApiCore.KEY_Y)
@@ -658,6 +660,46 @@ class PkApiCoreTest {
             assertEquals(0x55667788, getU32(eofStraddle, 0x7C), "EOF-straddle last physical word mismatch")
             assertEquals(0x00000000, getU32(eofStraddle, 0x80), "EOF-straddle first padding word must zero-fill")
             assertEquals(0x00000000, getU32(eofStraddle, 0x1FC), "EOF-straddle tail padding word must zero-fill")
+
+            // Verify ANGLE Metal GPU 3D at 2x, IOSurface -> MTLTexture wrap, and clean fallback to 1x software.
+            val renderer = com.pokedaisy.app.game.GameRenderer.create()
+            PkApiCore.ndsSetScale(2)
+            repeat(2) { PkApiCore.runFrame() }
+            if (renderer != null) {
+                assertEquals(1, PkApiCore.ndsGpuSupported, "ANGLE Metal EGL init should succeed when Metal is available")
+                assertEquals(2, PkApiCore.ndsScale)
+                assertTrue(PkApiCore.ndsPresented, "GPU path should present into IOSurface")
+                val info = IntArray(6)
+                val surface = assertNotNull(PkApiCore.ndsIosurface(info), "IOSurface must be available after GPU frame")
+                assertEquals(256, info[2])
+                assertEquals(192, info[3])
+                assertEquals(512, info[4])
+                assertEquals(384, info[5])
+                val desc = platform.Metal.MTLTextureDescriptor.texture2DDescriptorWithPixelFormat(
+                    platform.Metal.MTLPixelFormatBGRA8Unorm, info[4].toULong(), info[5].toULong(), false,
+                )
+                desc.usage = platform.Metal.MTLTextureUsageShaderRead
+                val tex = assertNotNull(renderer.device.newTextureWithDescriptor(desc, surface.reinterpret(), 0u))
+                assertTrue(renderer.setExternalTexture(tex, logicalW = info[2], logicalH = info[3], texelW = info[4], texelH = info[5]))
+                assertTrue(renderer.isHiRes)
+                assertEquals(256, renderer.logicalWidth)
+                assertEquals(192, renderer.logicalHeight)
+                assertEquals(512, renderer.texelWidth)
+                assertEquals(384, renderer.texelHeight)
+                renderer.clearFrame()
+            } else {
+                // Headless simulator without Metal: must fall back cleanly to 1x software 3D.
+                assertEquals(0, PkApiCore.ndsGpuSupported)
+                assertEquals(1, PkApiCore.ndsScale)
+                assertFalse(PkApiCore.ndsPresented)
+                assertNull(PkApiCore.ndsIosurface())
+            }
+            // Fallback to 1x software 3D.
+            PkApiCore.ndsSetScale(1)
+            PkApiCore.runFrame()
+            assertEquals(1, PkApiCore.ndsScale)
+            assertFalse(PkApiCore.ndsPresented)
+            assertNull(PkApiCore.ndsIosurface())
 
             // Verify 512-byte 0xB7 transfer at 0x1FF00 wrapping across logical ROM boundary (0x20000 -> 0x00000 -> 0x8000).
             val logicalWrap = assertNotNull(PkApiCore.readBytes(0x02100400, 0x200))

@@ -13,6 +13,17 @@
 #include <EGL/eglext.h>
 #include <GLES3/gl32.h>
 
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#if TARGET_OS_IPHONE
+#define PK_NDS_GL_IOS 1
+#include <CoreFoundation/CoreFoundation.h>
+#include <IOSurface/IOSurfaceRef.h>
+#include <EGL/eglext_angle.h>
+#include <GLES2/gl2ext.h>
+#endif
+#endif
+
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -266,6 +277,20 @@ struct Gl {
     int capW = 0, capH = 0;
     std::vector<uint32_t> captured;
     int capturedW = 0, capturedH = 0;
+
+#ifdef PK_NDS_GL_IOS
+    struct IosSlot {
+        IOSurfaceRef surface = nullptr;
+        EGLSurface eglSurf = EGL_NO_SURFACE;
+        GLuint tex = 0;
+        GLuint fbo = 0;
+        int w = 0, h = 0;
+    };
+    IosSlot iosSlots[2];
+    int iosNext = 0;
+    int iosShown = -1;
+    int32_t iosShownInfo[6] = {};
+#endif
 };
 
 Gl gl;
@@ -303,14 +328,40 @@ bool ensureEgl()
     if (gl.ctx != EGL_NO_CONTEXT) return makeCurrent();
     if (gl.supported == 0) return false;
     gl.supported = 0;
+#ifdef PK_NDS_GL_IOS
+    auto getPlatformDisplay = (PFNEGLGETPLATFORMDISPLAYEXTPROC) eglGetProcAddress("eglGetPlatformDisplayEXT");
+    if (getPlatformDisplay) {
+        const EGLint dpyAttrs[] = {
+            EGL_PLATFORM_ANGLE_TYPE_ANGLE, EGL_PLATFORM_ANGLE_TYPE_METAL_ANGLE,
+            EGL_NONE,
+        };
+        gl.dpy = getPlatformDisplay(EGL_PLATFORM_ANGLE_ANGLE, (void*) EGL_DEFAULT_DISPLAY, dpyAttrs);
+        if (gl.dpy != EGL_NO_DISPLAY && !eglInitialize(gl.dpy, nullptr, nullptr)) {
+            LOGE("ANGLE Metal eglInitialize failed (%s), trying default display", eglErr());
+            gl.dpy = EGL_NO_DISPLAY;
+        }
+    }
+    if (gl.dpy == EGL_NO_DISPLAY) {
+        gl.dpy = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+        if (gl.dpy == EGL_NO_DISPLAY || !eglInitialize(gl.dpy, nullptr, nullptr)) {
+            LOGE("no EGL display (dpy=%p): %s", gl.dpy, eglErr());
+            return false;
+        }
+    }
+#else
     gl.dpy = eglGetDisplay(EGL_DEFAULT_DISPLAY);
     if (gl.dpy == EGL_NO_DISPLAY || !eglInitialize(gl.dpy, nullptr, nullptr)) {
         LOGE("no EGL display: %s", eglErr());
         return false;
     }
+#endif
     const EGLint attrs[] = {
         EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT_KHR,
+#ifdef PK_NDS_GL_IOS
+        EGL_SURFACE_TYPE, EGL_PBUFFER_BIT,
+#else
         EGL_SURFACE_TYPE, EGL_WINDOW_BIT | EGL_PBUFFER_BIT,
+#endif
         EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
         EGL_NONE,
     };
@@ -509,6 +560,112 @@ void dropWindowSurface() {}
 void takeWindow() {}
 #endif
 
+#ifdef PK_NDS_GL_IOS
+void dropIosSlot(Gl::IosSlot& s, bool glCurrent)
+{
+    if (glCurrent) {
+        if (s.fbo) glDeleteFramebuffers(1, &s.fbo);
+        if (s.eglSurf != EGL_NO_SURFACE && s.tex) {
+            glBindTexture(GL_TEXTURE_2D, s.tex);
+            eglReleaseTexImage(gl.dpy, s.eglSurf, EGL_BACK_BUFFER);
+            glBindTexture(GL_TEXTURE_2D, 0);
+        }
+        if (s.tex) glDeleteTextures(1, &s.tex);
+    }
+    if (s.eglSurf != EGL_NO_SURFACE && gl.dpy != EGL_NO_DISPLAY) {
+        eglDestroySurface(gl.dpy, s.eglSurf);
+    }
+    if (s.surface) CFRelease(s.surface);
+    s = {};
+}
+
+void dropIosSlots(bool glCurrent)
+{
+    for (auto& s : gl.iosSlots) dropIosSlot(s, glCurrent);
+    gl.iosNext = 0;
+    gl.iosShown = -1;
+    memset(gl.iosShownInfo, 0, sizeof(gl.iosShownInfo));
+}
+
+bool ensureIosSlot(Gl::IosSlot& s, int ow, int oh)
+{
+    if (s.surface && s.eglSurf != EGL_NO_SURFACE && s.fbo && s.w == ow && s.h == oh) return true;
+    dropIosSlot(s, true);
+    int bpe = 4;
+    int bpr = (ow * bpe + 63) & ~63;
+    int allocSize = bpr * oh;
+    int fmt = 0x42475241; // 'BGRA' (kCVPixelFormatType_32BGRA)
+    CFStringRef keys[] = {
+        kIOSurfaceWidth,
+        kIOSurfaceHeight,
+        kIOSurfaceBytesPerElement,
+        kIOSurfaceBytesPerRow,
+        kIOSurfaceAllocSize,
+        kIOSurfacePixelFormat,
+    };
+    CFNumberRef vals[] = {
+        CFNumberCreate(kCFAllocatorDefault, kCFNumberIntType, &ow),
+        CFNumberCreate(kCFAllocatorDefault, kCFNumberIntType, &oh),
+        CFNumberCreate(kCFAllocatorDefault, kCFNumberIntType, &bpe),
+        CFNumberCreate(kCFAllocatorDefault, kCFNumberIntType, &bpr),
+        CFNumberCreate(kCFAllocatorDefault, kCFNumberIntType, &allocSize),
+        CFNumberCreate(kCFAllocatorDefault, kCFNumberIntType, &fmt),
+    };
+    CFDictionaryRef props = CFDictionaryCreate(
+        kCFAllocatorDefault, (const void**) keys, (const void**) vals, 6,
+        &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    for (CFNumberRef v : vals) CFRelease(v);
+    s.surface = IOSurfaceCreate(props);
+    CFRelease(props);
+    if (!s.surface) {
+        LOGE("IOSurfaceCreate(%dx%d) failed", ow, oh);
+        return false;
+    }
+    const EGLint pbufAttrs[] = {
+        EGL_WIDTH, ow,
+        EGL_HEIGHT, oh,
+        EGL_IOSURFACE_PLANE_ANGLE, 0,
+        EGL_TEXTURE_TARGET, EGL_TEXTURE_2D,
+        EGL_TEXTURE_INTERNAL_FORMAT_ANGLE, GL_BGRA_EXT,
+        EGL_TEXTURE_FORMAT, EGL_TEXTURE_RGBA,
+        EGL_TEXTURE_TYPE_ANGLE, GL_UNSIGNED_BYTE,
+        EGL_NONE,
+    };
+    s.eglSurf = eglCreatePbufferFromClientBuffer(gl.dpy, EGL_IOSURFACE_ANGLE, s.surface, gl.cfg, pbufAttrs);
+    if (s.eglSurf == EGL_NO_SURFACE) {
+        LOGE("eglCreatePbufferFromClientBuffer(IOSurface %dx%d): %s", ow, oh, eglErr());
+        dropIosSlot(s, true);
+        return false;
+    }
+    glGenTextures(1, &s.tex);
+    glBindTexture(GL_TEXTURE_2D, s.tex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    if (!eglBindTexImage(gl.dpy, s.eglSurf, EGL_BACK_BUFFER)) {
+        LOGE("eglBindTexImage(IOSurface %dx%d): %s", ow, oh, eglErr());
+        glBindTexture(GL_TEXTURE_2D, 0);
+        dropIosSlot(s, true);
+        return false;
+    }
+    glGenFramebuffers(1, &s.fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, s.fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, s.tex, 0);
+    GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    if (status != GL_FRAMEBUFFER_COMPLETE) {
+        LOGE("IOSurface FBO incomplete: 0x%04X", status);
+        dropIosSlot(s, true);
+        return false;
+    }
+    s.w = ow;
+    s.h = oh;
+    return true;
+}
+#endif
+
 void onBlit(const GPU&, GLRenderer& renderer, void*)
 {
     // At this frame's VBlank: its 3D is the colour texture drawn last (the next frame's is drawn at line 215).
@@ -548,6 +705,9 @@ int pk_nds_gl_set_scale(NDS* nds, int scale)
             LOGI("DS 3D back on the CPU");
         }
         gl.scale = 1;
+#ifdef PK_NDS_GL_IOS
+        gl.iosShown = -1;
+#endif
         return 1;
     }
     if (!ensureEgl() || !ensureCompositor()) return pk_nds_gl_set_scale(nds, 1);
@@ -586,6 +746,9 @@ void pk_nds_gl_end(NDS* nds)
     if (nds && gl.renderer) pk_nds_gl_set_scale(nds, 1);
     if (current) dropCompositor();
     gl.prog = 0;
+#ifdef PK_NDS_GL_IOS
+    dropIosSlots(current);
+#endif
     dropWindowSurface();
 #ifdef __ANDROID__
     if (gl.win) {
@@ -767,6 +930,27 @@ bool pk_nds_gl_frame(NDS* nds, int x, int y, int w, int h, uint32_t* top, uint32
         }
     }
 #endif
+#ifdef PK_NDS_GL_IOS
+    if (w > 0 && h > 0) {
+        int idx = gl.iosNext;
+        Gl::IosSlot& slot = gl.iosSlots[idx];
+        if (ensureIosSlot(slot, ow, oh)) {
+            glBindFramebuffer(GL_FRAMEBUFFER, slot.fbo);
+            glViewport(0, 0, ow, oh);
+            compose((float) x, (float) y, (float) w, (float) h, false, false);
+            glFinish();
+            gl.iosShown = idx;
+            gl.iosShownInfo[0] = x;
+            gl.iosShownInfo[1] = y;
+            gl.iosShownInfo[2] = w;
+            gl.iosShownInfo[3] = h;
+            gl.iosShownInfo[4] = ow;
+            gl.iosShownInfo[5] = oh;
+            gl.iosNext = idx ^ 1;
+            presented = true;
+        }
+    }
+#endif
     glBindVertexArray(0);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glActiveTexture(GL_TEXTURE0);
@@ -787,3 +971,19 @@ bool pk_nds_gl_frame_info(int64_t timestamp, int32_t out[6])
     memcpy(out, newest.v, sizeof(newest.v));
     return true;
 }
+
+#ifdef __APPLE__
+void* pk_nds_gl_iosurface(int32_t out[6])
+{
+#ifdef PK_NDS_GL_IOS
+    if (gl.iosShown < 0 || gl.iosShown >= 2) return nullptr;
+    IOSurfaceRef surf = gl.iosSlots[gl.iosShown].surface;
+    if (!surf) return nullptr;
+    if (out) memcpy(out, gl.iosShownInfo, sizeof(gl.iosShownInfo));
+    return (void*) surf;
+#else
+    (void) out;
+    return nullptr;
+#endif
+}
+#endif

@@ -88,10 +88,9 @@ With `2x` or more and `ASPECT` on `EXPAND`, the world past the screen's edges is
 A few things worth knowing:
 
 - **It works the graphics chip harder.** If a game slows down or your device runs warm, pick a lower choice.
-- **Not every device can do it.** It needs a fairly recent graphics chip (OpenGL ES 3.2, which most handhelds of the last few years have). On a device without one the row shows `N/A` and the game uses `ORIGINAL`.
+- **Not every device can do it.** It needs OpenGL ES 3.2 on Android, or Metal (through ANGLE) on iPhone and iPad. On a device without one the row shows `N/A` and the game uses `ORIGINAL`.
 - **Some shaders step aside.** `SMOOTHING` and `UNLIT SCREEN` work on the DS's own pixels, so they're off at `2x` and up. `FILTER` and `GBA COLORS` still apply.
 - On the companion, the row only shows while a DS game is running, and a change shows on the game straight away.
-- **Android only for now:** `DS RESOLUTION` (`2x` to `8x`) is currently available on Android only; iPhone and iPad draw DS games at `ORIGINAL` (1x) resolution for now.
 
 ## DS CPU boost: fewer slowdowns
 

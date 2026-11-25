@@ -459,6 +459,7 @@ object PokeDaisyHost {
         if (nds) {
             g.ndsGameCode = code.orEmpty()
             g.ndsCpuBoost = iosPreferences.dsCpuBoost
+            g.ndsScale = iosPreferences.dsResolution
         }
         g.beforeSuspend = {
             FeatureTips.scheduler?.save()
@@ -520,6 +521,7 @@ object PokeDaisyHost {
                     g.dsExpShareMode = if (allowed) o.dsExpShareMode else 0
                     g.dsExpShareMask = if (allowed) o.expSharePartyMask else 0
                     g.ndsCpuBoost = iosPreferences.dsCpuBoost
+                    g.ndsScale = iosPreferences.dsResolution
                 }
             }
             currentSettings.playbackChanged = { p.settingsChanged(currentSettings, currentSettings.ffActive, currentSettings.slowmoHeld) }

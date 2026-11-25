@@ -29,13 +29,16 @@ if [ ! -f "$root/third_party/melonds/src/NDS.h" ]; then
     exit 1
 fi
 
+"$here/fetch_angle_ios.sh" "$out/angle"
+
 for slice in "ios-arm64 iphoneos" "ios-arm64-simulator iphonesimulator"; do
     set -- $slice
     name=$1 sdk=$2
     build="$out/cmake-$name"
     cmake -S "$here" -B "$build" -G "Unix Makefiles" \
         -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT="$sdk" -DCMAKE_OSX_ARCHITECTURES=arm64 \
-        -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 >/dev/null
+        -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+        -DPK_NDS_ANGLE_INCLUDE="$out/angle/include" >/dev/null
     cmake --build "$build" --target pk_api mgba pk_ra_client core pk_nds -j "$jobs"
     mkdir -p "$out/$name"
     # One archive, so Kotlin and Xcode link a single library.

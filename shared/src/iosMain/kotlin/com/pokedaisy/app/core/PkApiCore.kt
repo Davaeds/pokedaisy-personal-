@@ -93,11 +93,13 @@ import com.pokedaisy.app.core.pkapi.pk_nds_core
 import com.pokedaisy.app.core.pkapi.pk_nds_fade
 import com.pokedaisy.app.core.pkapi.pk_nds_frame_drawn
 import com.pokedaisy.app.core.pkapi.pk_nds_gpu_supported
+import com.pokedaisy.app.core.pkapi.pk_nds_iosurface
 import com.pokedaisy.app.core.pkapi.pk_nds_is_rom
 import com.pokedaisy.app.core.pkapi.pk_nds_music_fade_out
 import com.pokedaisy.app.core.pkapi.pk_nds_music_read
 import com.pokedaisy.app.core.pkapi.pk_nds_music_start
 import com.pokedaisy.app.core.pkapi.pk_nds_music_stop
+import com.pokedaisy.app.core.pkapi.pk_nds_presented
 import com.pokedaisy.app.core.pkapi.pk_nds_rom_is_mmap
 import com.pokedaisy.app.core.pkapi.pk_nds_rom_revision
 import com.pokedaisy.app.core.pkapi.pk_nds_scale
@@ -485,12 +487,27 @@ object PkApiCore : EmulatorCore, RomOptionPatcher, GameCalls, FlightCore, Follow
     }
     val ndsWideScene: Int get() = if (pk_nds_active()) pk_nds_wide_scene() else com.pokedaisy.app.WideCamera.SCENE_OFF
 
-    /** DS RESOLUTION seam (returns 1 / 0 while software-only on iOS). */
+    /** DS RESOLUTION (ANGLE Metal GPU 3D at 2x-8x, or 1x software fallback). */
     fun ndsSetScale(scale: Int) {
         if (pk_nds_active()) pk_nds_set_scale(scale)
     }
     val ndsScale: Int get() = if (pk_nds_active()) pk_nds_scale() else 1
     val ndsGpuSupported: Int get() = pk_nds_gpu_supported()
+    val ndsPresented: Boolean get() = pk_nds_active() && pk_nds_presented()
+
+    /**
+     * Latest GPU-composited IOSurfaceRef for the DS top screen (+ EXPAND window), writing
+     * `[x, y, w, h, texelW, texelH]` into [info] when provided. Null in software mode or before a frame.
+     * Emu thread.
+     */
+    fun ndsIosurface(info: IntArray? = null): COpaquePointer? {
+        if (!pk_nds_active()) return null
+        return if (info != null && info.size >= 6) {
+            info.usePinned { pk_nds_iosurface(it.addressOf(0)) }
+        } else {
+            pk_nds_iosurface(null)
+        }
+    }
 
     /** Loaded DS cart header revision byte, or -1 with no DS game. */
     val ndsRomRevision: Int get() = if (pk_nds_active()) pk_nds_rom_revision() else -1

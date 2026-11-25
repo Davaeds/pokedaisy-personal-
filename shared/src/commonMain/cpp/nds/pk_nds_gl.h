@@ -45,3 +45,9 @@ const uint32_t* pk_nds_gl_captured(int* w, int* h);
 /** The frame presented at [timestamp] (the SurfaceTexture's): its window x, y, w, h in DS pixels and its size in
  * texels into out[6]: an unknown timestamp gets the newest frame's. False before any frame. Any thread. */
 bool pk_nds_gl_frame_info(int64_t timestamp, int32_t out[6]);
+
+#ifdef __APPLE__
+/** iOS (ANGLE Metal): the latest composited IOSurfaceRef (owned by pk_nds_gl until resize or pk_nds_gl_end),
+ * writing window x, y, w, h in DS pixels and texel size ow, oh into out[6] when non-null. Emu thread. */
+void* pk_nds_gl_iosurface(int32_t out[6]);
+#endif

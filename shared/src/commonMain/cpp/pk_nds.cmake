@@ -38,6 +38,9 @@ if(PK_NDS_GL)
         "${MELONDS_DIR}/src/GPU3D_OpenGL.cpp"
         "${MELONDS_DIR}/src/OpenGLSupport.cpp")
     target_compile_definitions(core PUBLIC OGLRENDERER_ENABLED MELONDS_GLES "MELONDS_GL_HEADER=<GLES3/gl32.h>")
+    if(PK_NDS_ANGLE_INCLUDE)
+        target_include_directories(core PUBLIC "${PK_NDS_ANGLE_INCLUDE}")
+    endif()
     if(ANDROID)
         target_link_libraries(core PUBLIC GLESv3 EGL)
     endif()
@@ -53,6 +56,9 @@ set(PK_NDS_SOURCES
     pk_nds_call_melonds.cpp
     pk_nds_wide.cpp
     pk_nds_music.cpp)
+if(PK_NDS_GL)
+    list(APPEND PK_NDS_SOURCES pk_nds_gl.cpp)
+endif()
 list(TRANSFORM PK_NDS_SOURCES PREPEND "${PK_NDS_DIR}/")
 
 add_library(pk_nds STATIC ${PK_NDS_SOURCES})

@@ -55,6 +55,9 @@ class IosFrameBuffer {
     private var hasReadyCpu = false
     private var hasPresentCpu = false
     private var generation = 0L
+    private var fallbackCpuPixels = ByteArray(0)
+    private var fallbackCpuW = 0
+    private var fallbackCpuH = 0
 
     /** Emu thread: copies [texelW] x [texelH] RGBA pixels into the private write slot, then swaps into ready. */
     fun publishCpuFrame(
@@ -174,6 +177,22 @@ class IosFrameBuffer {
         return true
     }
 
+    /** Emu thread: records a 1x CPU RGBA8888 copy alongside an external GPU texture (for [DsShotBackdrop]). */
+    fun recordCpuSnapshot(src: COpaquePointer, width: Int, height: Int) {
+        if (width <= 0 || height <= 0) return
+        val byteCount = width.toLong() * height.toLong() * 4L
+        if (byteCount <= 0L || byteCount > Int.MAX_VALUE) return
+        val bytes = byteCount.toInt()
+        synchronized(lock) {
+            if (fallbackCpuPixels.size < bytes) fallbackCpuPixels = ByteArray(bytes)
+            fallbackCpuPixels.usePinned { pinned ->
+                memcpy(pinned.addressOf(0), src, bytes.toULong())
+            }
+            fallbackCpuW = width
+            fallbackCpuH = height
+        }
+    }
+
     /**
      * Thread-safe copy of the most recently staged (or presented) CPU RGBA8888 frame.
      * Used by iOS [IosDsShots] for `DsShotBackdrop` without requiring Android's `PixelCopy`.
@@ -183,13 +202,23 @@ class IosFrameBuffer {
             dirty && hasReadyCpu && readySlot.externalTexture == null -> readySlot
             hasPresentCpu && presentSlot.externalTexture == null -> presentSlot
             hasReadyCpu && readySlot.externalTexture == null -> readySlot
-            else -> return@synchronized null
+            else -> null
         }
-        val w = slot.texelW
-        val h = slot.texelH
-        val byteCount = w.toLong() * h.toLong() * 4L
-        if (w <= 0 || h <= 0 || byteCount <= 0L || byteCount > slot.pixels.size.toLong()) return@synchronized null
-        CpuFrameSnapshot(slot.pixels.copyOf(byteCount.toInt()), w, h)
+        if (slot != null) {
+            val w = slot.texelW
+            val h = slot.texelH
+            val byteCount = w.toLong() * h.toLong() * 4L
+            if (w > 0 && h > 0 && byteCount > 0L && byteCount <= slot.pixels.size.toLong()) {
+                return@synchronized CpuFrameSnapshot(slot.pixels.copyOf(byteCount.toInt()), w, h)
+            }
+        }
+        val fw = fallbackCpuW
+        val fh = fallbackCpuH
+        val fBytes = fw.toLong() * fh.toLong() * 4L
+        if (fw > 0 && fh > 0 && fBytes > 0L && fBytes <= fallbackCpuPixels.size.toLong()) {
+            return@synchronized CpuFrameSnapshot(fallbackCpuPixels.copyOf(fBytes.toInt()), fw, fh)
+        }
+        null
     }
 
     /**

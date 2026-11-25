@@ -972,6 +972,18 @@ void pk_nds_set_window(ANativeWindow* window)
 }
 #endif
 
+#ifdef __APPLE__
+void* pk_nds_iosurface(int32_t out[6])
+{
+#ifdef PK_NDS_GL
+    return ds && ds->presented ? pk_nds_gl_iosurface(out) : nullptr;
+#else
+    (void) out;
+    return nullptr;
+#endif
+}
+#endif
+
 int pk_ndsm_wide_scene(void)
 {
     // WideCamera.SCENE_FIELD 0, _TEXT 1, _OFF 4, _FADE 5, _MENU 6

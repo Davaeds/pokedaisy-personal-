@@ -372,6 +372,14 @@ internal class IosCompanionSettings(
     override fun clearGbaControlBinding(btn: GbaControls.Btn) {
         bindings.clearGameButton(btn)
     }
+    override val dsResolution: Int? get() = if (nds) iosPreferences.dsResolution else null
+    override val dsGpuAvailable: Boolean get() = com.pokedaisy.app.core.PkApiCore.ndsGpuSupported != 0
+    override fun setDsResolution(scale: Int) {
+        if (!nds) return
+        val clamped = scale.coerceIn(1, 8)
+        iosPreferences.dsResolution = clamped
+        game?.ndsScale = clamped
+    }
     override val dsCpuBoost: Boolean? get() = if (nds) iosPreferences.dsCpuBoost else null
     override val dsCpuBoostBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_DS_CPU_BOOST)
     override fun setDsCpuBoost(on: Boolean) {

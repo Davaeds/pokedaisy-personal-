@@ -154,6 +154,11 @@ bool pk_nds_gpu_frame_info(int64_t timestamp, int32_t out[6]);
 struct ANativeWindow;
 void pk_nds_set_window(struct ANativeWindow* window);
 #endif
+#ifdef __APPLE__
+// iOS (ANGLE Metal): the latest GPU-composited IOSurfaceRef (owned by the core until resize or deinit),
+// writing window x, y, w, h in DS pixels and texel size ow, oh into out[6] when non-null. Emu thread.
+void* pk_nds_iosurface(int32_t out[6]);
+#endif
 
 // The cart header's 4-letter game code (CPUE for Platinum) into out[5], and its revision byte.
 bool pk_nds_rom_code(char out[5]);

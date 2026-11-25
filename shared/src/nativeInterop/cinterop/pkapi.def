@@ -4,4 +4,4 @@ headers = pk_api.h pk_link_api.h pk_ra_client.h pk_coop_api.h pk_nds.h
 headerFilter = pk_api.h pk_link_api.h pk_ra_client.h pk_coop_api.h pk_nds.h
 package = com.pokedaisy.app.core.pkapi
 staticLibraries = libpkcore.a
-linkerOpts = -lz -lc++
+linkerOpts = -lz -lc++ -framework IOSurface -framework CoreFoundation
