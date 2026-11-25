@@ -38,8 +38,8 @@ with open(lock_path, "w") as f:
     fcntl.flock(f.fileno(), fcntl.LOCK_EX)
     env = os.environ.copy()
     env["POKEDAISY_ANGLE_LOCKED"] = "1"
-    sys.exit(subprocess.call(["/bin/sh", script, out], env=env))
-' "${out}.lock" "$0" "$out"
+    sys.exit(subprocess.run(["/bin/sh", script, out], env=env, pass_fds=(f.fileno(),)).returncode)
+' "${out}.flock" "$0" "$out"
 fi
 
 # Recheck cache after acquiring lock.
