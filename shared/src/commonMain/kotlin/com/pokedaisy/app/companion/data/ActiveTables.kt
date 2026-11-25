@@ -201,6 +201,12 @@ private inline val renegade get() = renegadePlatinum && activeGame == GameKind.P
 var diamondPearl = false
 private inline val dp get() = diamondPearl && activeGame == GameKind.PLATINUM
 
+/** Pokemon Battle Revolution is running (Wii, docs/plans/battle-revolution.md): it runs as PLATINUM for Platinum's species,
+ * moves and items (Diamond / Pearl's battle engine, the same ids), read by [PbrReader]; the companion shows only what it has
+ * (PARTY, BATTLE). Set with [activeGame] by WiiGameActivity. */
+@Volatile
+var battleRevolution = false
+
 /** Blaze Black 2 Redux or Volt White 2 Redux is running (they run as BLACK2 / WHITE2, their tables from their cart:
  * [Black2Redux.data]). Set with [activeGame] by the Poller. */
 @Volatile
@@ -897,6 +903,8 @@ val activeMonSpriteDir: String get() = when {
     black -> NdsArt.BLACK_ICONS
     renegade -> NdsArt.RENEGADE_ICONS
     dp -> NdsArt.DIAMOND_ICONS
+    // Battle Revolution runs as PLATINUM: its own faces, rebuilt from the disc (PbrArt).
+    battleRevolution -> PbrArt.FACES
     platinum -> NdsArt.PLATINUM_ICONS   // the cart's icon archive, rebuilt from it (NdsArt)
     origin -> NdsArt.ORIGIN_ICONS
     heartfelt -> NdsArt.HEARTFELT_ICONS

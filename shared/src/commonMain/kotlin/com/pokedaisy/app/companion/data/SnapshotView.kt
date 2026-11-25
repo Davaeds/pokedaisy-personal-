@@ -360,8 +360,18 @@ fun spriteAsset(kind: String, id: Int): String? {
 /** A shiny Pokémon's party icon: `<dir>/shiny/<id>.png`, drawn in its species' shiny palette (DecompIconSource). */
 fun shinyIconAsset(species: Int): String? =
     // The Game Boy and DS party icons don't change for a shiny one (and nothing makes shiny ones for them).
-    if (activeGame.isGameBoyGame || activeGame.isDsGame) spriteAsset("pokemon", species)
+    // (Battle Revolution, which runs as a DS game, has its faces' shiny colours: PbrArt's shiny/.)
+    if (activeGame.isGameBoyGame || activeGame.isDsGame && !battleRevolution) spriteAsset("pokemon", species)
     else spriteAsset("pokemon", species)?.let { it.substringBeforeLast('/') + "/shiny/" + it.substringAfterLast('/') }
+
+/** A Pokémon's icon: its shiny one when [shiny]; Battle Revolution's female face for a [female] one (PbrArt writes one
+ * for every species, the male face where the game draws them alike). */
+fun monIconAsset(species: Int, shiny: Boolean, female: Boolean = false): String? {
+    if (battleRevolution && female) return spriteAsset("pokemon", species)?.let {
+        it.substringBeforeLast('/') + "/" + PbrArt.FEMALE + (if (shiny) "/shiny/" else "/") + it.substringAfterLast('/')
+    }
+    return if (shiny) shinyIconAsset(species) else spriteAsset("pokemon", species)
+}
 
 /** A party (or PC box) Pokémon as the PARTY tab and the summary show it. */
 fun partyMonView(m: Mon): MonView {
@@ -395,7 +405,7 @@ fun partyMonView(m: Mon): MonView {
         maxHp = m.maxHp,
         status = statusLabel(m.status),
         types = monTypes(type1, type2),
-        iconAsset = if (m.shiny && !isEgg) shinyIconAsset(m.species) else spriteAsset("pokemon", eggIcon),
+        iconAsset = if (isEgg) spriteAsset("pokemon", eggIcon) else monIconAsset(m.species, m.shiny, m.genderSymbol == GENDER_SYMBOL_FEMALE),
         genderSymbol = m.genderSymbol,
         moves = moves,
         exp = if (isEgg) null else expProgress(m.species, m.level, m.exp),
@@ -484,6 +494,10 @@ fun buildSnapshotView(t: Telemetry): SnapshotView {
             return pool[i].stats
         }
 
+        // A battler's gender is its party record's (Battle Revolution's female faces: monIconAsset).
+        fun female(b: BattleMon): Boolean = battleRevolution && b.personality != 0L &&
+            (t.party + t.enemyParty).any { it.personality == b.personality && it.genderSymbol == GENDER_SYMBOL_FEMALE }
+
         fun buildPlayerMon(b: BattleMon): MonView? {
             if (b.species == 0) return null
             val moves = b.moves.toList().mapIndexedNotNull { idx, moveId ->
@@ -502,7 +516,7 @@ fun buildSnapshotView(t: Telemetry): SnapshotView {
                 species = b.species, name = speciesName(b.species), level = b.level,
                 hp = b.hp, maxHp = b.maxHp, status = statusLabel(b.status1),
                 types = monTypes(b.type1, b.type2),
-                iconAsset = if (b.shiny) shinyIconAsset(b.species) else spriteAsset("pokemon", b.species),
+                iconAsset = monIconAsset(b.species, b.shiny, female(b)),
                 moves = moves,
                 stats = statsFor(b, t.party, usedParty),
                 // POKéMON PICTURES draws it in its shiny colours, as the foe's (buildOpponentMon).
@@ -532,7 +546,7 @@ fun buildSnapshotView(t: Telemetry): SnapshotView {
                 species = b.species, name = speciesName(b.species), level = b.level,
                 hp = b.hp, maxHp = b.maxHp, status = statusLabel(b.status1),
                 types = monTypes(b.type1, b.type2),
-                iconAsset = if (b.shiny) shinyIconAsset(b.species) else spriteAsset("pokemon", b.species),
+                iconAsset = monIconAsset(b.species, b.shiny, female(b)),
                 // The foe's moveset (battle INFO's FOE MOVES); verdicts against
                 // the player's battlers are worked out where they're shown.
                 moves = moveViews(b.moves, b.pp),

@@ -1803,6 +1803,47 @@ fun ndsSnapshot(): SnapshotView {
     return com.pokedaisy.app.companion.data.buildSnapshotView(telemetry).copy(connected = true, game = activeGame)
 }
 
+/** Battle Revolution's battle (-PpbrFixture): a cut `pbr_battle*` fixture (regions.txt) read by PbrReader, as the Wii
+ * activity reads the running game. */
+fun pbrSnapshot(name: String): SnapshotView {
+    val dir = ramFixtures.resolve(name)
+    val pieces = File(dir, "regions.txt").readLines().filter { it.isNotBlank() }.map { line ->
+        val (addr, _, file) = line.trim().split(Regex("\\s+"))
+        addr.removePrefix("0x").toLong(16) to File(dir, file).readBytes()
+    }
+    val reader = object : com.pokedaisy.app.companion.data.MemoryReader {
+        override fun readCoreMemory(addr: Long, size: Int): ByteArray {
+            for ((base, data) in pieces) if (addr >= base && addr + size <= base + data.size) {
+                val at = (addr - base).toInt()
+                return data.copyOfRange(at, at + size)
+            }
+            return ByteArray(size)
+        }
+    }
+    val t = com.pokedaisy.app.companion.data.PbrReader.read(reader)
+    return com.pokedaisy.app.companion.data.buildSnapshotView(t).copy(connected = true, game = GameKind.PLATINUM)
+}
+
+/** [FakeBattleInput] with the game's cursor on [cursor]. */
+class PbrPreviewInput(private val cursor: Int) : BattleInput {
+    override val busy = false
+    override val menuCursor get() = cursor
+    override val canSwitch get() = true
+    override fun selectAction(actionIndex: Int) {}
+    override fun selectMove(moveIndex: Int) {}
+    override fun back() {}
+}
+
+/** Battle Revolution's companion: what the Wii activity shows (no SETTINGS), on [tab]. */
+fun pbrCompanion(tab: String, fixture: String, cursor: Int = 0): () -> (@Composable () -> Unit) = {
+    val sv = pbrSnapshot(fixture)
+    val back = com.pokedaisy.app.companion.ui.CompanionBack().also { previewBack = it }
+    val content: @Composable () -> Unit = {
+        CompanionScreen(sv, battleInput = PbrPreviewInput(cursor), initialTab = tab, back = back)
+    }
+    content
+}
+
 fun main(args: Array<String>) {
     // The app sets this at start (PokeDaisyApp): the screens find the art under it.
     installPreviewHosts()
@@ -1999,7 +2040,43 @@ fun main(args: Array<String>) {
             Shot("$p-states", bw, bh, bd, companion("STATES", snap = { pmdSnapshot(town) })),
         )
     } else emptyList()
-    val all = pmdShots + real + listOf(
+    // Battle Revolution (-PpbrFixture=true, -Pgame=PLATINUM): runs as Platinum with its own look.
+    val pbr = if (System.getProperty("pbrFixture").orEmpty().isNotBlank()) {
+        com.pokedaisy.app.companion.data.battleRevolution = true
+        // A game is up (WiiGameActivity's onResume): its skin applies.
+        com.pokedaisy.app.companion.ui.OptionColors.inGame = true
+        // -PpbrFiles: the faces from the disc's archives, as the activity rebuilds them.
+        System.getProperty("pbrFiles").orEmpty().takeIf { it.isNotBlank() }?.let { path ->
+            val dir = RomArt.dir(android.content.Context().filesDir.toOkioPath())
+            val ok = com.pokedaisy.app.companion.data.PbrArt.extract(
+                File(path, com.pokedaisy.app.companion.data.PbrArt.FACE_ARCHIVE).readBytes(),
+                File(path, com.pokedaisy.app.companion.data.PbrArt.TABLE_ARCHIVE).readBytes(), dir,
+            )
+            println("pbr faces: $ok")
+        }
+        listOf(
+            Shot("pbr-battle", bw, bh, bd, pbrCompanion("BATTLE", "pbr_battle_asleep")),
+            Shot("pbr-battle-moves", bw, bh, bd, pbrCompanion("BATTLE", "pbr_battle", cursor = 1)),
+            Shot("pbr-battle-fight", bw, bh, bd, pbrCompanion("BATTLE", "pbr_battle_asleep")) { onNodeWithContentDescription("FIGHT").performClick() },
+            Shot("pbr-battle-info", bw, bh, bd, pbrCompanion("BATTLE", "pbr_battle_asleep")) { onNodeWithContentDescription("INFO").performClick() },
+            Shot("pbr-battle-suggestions", bw, bh, bd, pbrCompanion("BATTLE", "pbr_battle_asleep")) { onNodeWithContentDescription("SUGGESTIONS").performClick() },
+            Shot("pbr-battle-switch", bw, bh, bd, pbrCompanion("BATTLE", "pbr_battle_switch", cursor = 2)),
+            // POKéMON: the companion's cards, BEST / OUT tagged; and over the game's own party screen (selection 9).
+            Shot("pbr-battle-pick", bw, bh, bd, pbrCompanion("BATTLE", "pbr_battle_switch")) { onNodeWithContentDescription("POKéMON").performClick() },
+            Shot("pbr-battle-party-open", bw, bh, bd, {
+                val sv = pbrSnapshot("pbr_battle_switch").let { it.copy(battleInputState = com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN) }
+                val back = com.pokedaisy.app.companion.ui.CompanionBack().also { previewBack = it }
+                val content: @Composable () -> Unit = { CompanionScreen(sv, battleInput = PbrPreviewInput(-1), initialTab = "BATTLE", back = back) }
+                content
+            }),
+            Shot("pbr-party", bw, bh, bd, pbrCompanion("PARTY", "pbr_battle_switch")) { onNodeWithText("PARTY").performClick() },
+            Shot("pbr-party-summary", bw, bh, bd, pbrCompanion("PARTY", "pbr_battle_switch")) {
+                onNodeWithText("PARTY").performClick()
+                onNodeWithContentDescription("PIDGEOT").performClick()
+            },
+        )
+    } else emptyList()
+    val all = pmdShots + pbr + real + listOf(
         // HOME (docs/plans/companion-home.md): the cards and shortcuts at this size; -PcompanionW/H/Density for the others.
         Shot("$g-home", bw, bh, bd, companion("HOME")),
         // HOME over the real save (the <game>_vanilla fixture; -Prom for its map and art).

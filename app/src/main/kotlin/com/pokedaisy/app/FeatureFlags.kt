@@ -80,6 +80,12 @@ object FeatureFlags {
     fun n3ds(): Boolean = BuildConfig.FEATURE_N3DS && android.os.Build.VERSION.SDK_INT >= 29
 
     /**
+     * Wii games (Dolphin, the wii module; docs/plans/battle-revolution.md): built in only with `-Ppokedaisy.wii=true` /
+     * local.properties, like [n3ds], so no marker file. Android 10+ only.
+     */
+    fun wii(): Boolean = BuildConfig.FEATURE_WII && android.os.Build.VERSION.SDK_INT >= 29
+
+    /**
      * Blocked games ([com.pokedaisy.app.companion.data.BlockedGames]) play with every feature, only tagged BLOCKED in the
      * library: always in a debug build, else with `-Ppokedaisy.allowBlocked=true` or the marker `allow-blocked`. Off in a
      * release, where they play as plain games. Read into [com.pokedaisy.app.companion.data.BlockedGames.enforced] when the

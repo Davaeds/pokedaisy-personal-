@@ -1,7 +1,7 @@
 package com.pokedaisy.app.companion.data
 
 /** What kind of game a ROM is, for the library's tag when it has no cover art: its platform, or a hack. */
-enum class RomCategory(val label: String) { GB("GB"), GBC("GBC"), GBA("GBA"), NDS("NDS"), N3DS("3DS"), HACK("HACK") }
+enum class RomCategory(val label: String) { GB("GB"), GBC("GBC"), GBA("GBA"), NDS("NDS"), N3DS("3DS"), WII("WII"), HACK("HACK") }
 
 /**
  * The library's quick views (the pills over the games, [com.pokedaisy.app.Prefs.libraryView]). [id] is what Prefs keeps (stable, never
@@ -17,6 +17,7 @@ enum class LibraryView(val id: Int, val label: String, val platform: RomCategory
     GBA(5, "GBA", platform = RomCategory.GBA),
     DS(6, "DS", platform = RomCategory.NDS),
     N3DS(8, "3DS", platform = RomCategory.N3DS),
+    WII(9, "WII", platform = RomCategory.WII),
     HACKS(7, "HACKS", category = RomCategory.HACK);
 
     /** A view of some games by what they are (a console, the hacks): shown only while the library has one. */

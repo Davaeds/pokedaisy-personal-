@@ -28,3 +28,11 @@ val n3dsFlag = (providers.gradleProperty("pokedaisy.n3ds").orNull
         ?.firstOrNull { it.trim().startsWith("pokedaisy.n3ds=") }?.substringAfter("="))
     ?.trim()?.toBoolean() == true
 if (n3dsFlag) include(":n3ds")
+
+// Wii games (Dolphin, wii/): its own module, like n3ds, only with the flag (`-Ppokedaisy.wii=true` or `pokedaisy.wii=true`
+// in local.properties): Dolphin takes many minutes to build (docs/plans/battle-revolution.md, FeatureFlags.wii).
+val wiiFlag = (providers.gradleProperty("pokedaisy.wii").orNull
+    ?: file("local.properties").takeIf { it.isFile }?.readLines()
+        ?.firstOrNull { it.trim().startsWith("pokedaisy.wii=") }?.substringAfter("="))
+    ?.trim()?.toBoolean() == true
+if (wiiFlag) include(":wii")

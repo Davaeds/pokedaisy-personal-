@@ -1307,6 +1307,18 @@ class LibraryActivity : ComponentActivity() {
             launch(rom)
             return
         }
+        // A Wii disc (FeatureFlags.wii): its own game screen, played in place (never read whole).
+        if (FeatureFlags.wii() && rom.extension.lowercase() in com.pokedaisy.app.wii.WiiDisc.EXTENSIONS &&
+            com.pokedaisy.app.wii.WiiDisc.isDisc(rom)) {
+            secondScreen.dismiss()
+            libraryPreferences.recordPlay(rom.absolutePath)
+            val onMain = Screens.mainDisplayLaunch(this)
+            val intent = Intent(this, com.pokedaisy.app.wii.WiiGameActivity::class.java)
+                .putExtra(com.pokedaisy.app.wii.WiiGameActivity.EXTRA_DISC, rom.absolutePath)
+            if (onMain != null) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent, onMain)
+            return
+        }
         // A ROM whose CRC isn't known (or an archive) is read / unpacked first, off the UI thread: the game's window did
         // it on its own and froze on a 512 MB DS cart.
         if (RomCrcs.needsPrepare(this, rom)) {

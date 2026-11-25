@@ -336,6 +336,8 @@ fun CompanionScreen(
         val available = COMPANION_TABS.filter { id ->
             // A 3DS game: what its reader has so far (docs/3DS_GAMES_PLAN.md).
             if (game.isN3ds) return@filter id in N3DS_TABS
+            // Battle Revolution: battles only (its teams; BATTLE comes with a battle), docs/plans/battle-revolution.md.
+            if (com.pokedaisy.app.companion.data.battleRevolution) return@filter id in PBR_TABS
             // A PC fan game: what its own data sends (linux/pc_games/pokedaisy_companion.rb).
             // Its MAP once the game's Town Map has the player's region (PcTownMap).
             // Its GUIDE once the map's wild Pokémon have come (PcGuide).
@@ -382,7 +384,7 @@ fun CompanionScreen(
             addAll(bar)
             if (hiddenTabs.isNotEmpty()) add("MORE")
             // The gear always ends the bar - but for a screen that has no settings to show (a PC fan game's).
-            if (settings != null || !game.isPcGame) add("SETTINGS")
+            if (settings != null || !(game.isPcGame || com.pokedaisy.app.companion.data.battleRevolution)) add("SETTINGS")
         }
         // A tab's place along the bar: a MORE one sits where MORE does (the slide's direction, L / R).
         val barIndex = { id: String -> tabs.indexOf(if (id in hiddenTabs) "MORE" else id) }
@@ -531,13 +533,13 @@ fun CompanionScreen(
                 // The game's party art only behind the game's own screens (party, bag, boxes, battle, map, card, the waiting
                 // party); the app's own screens (HOME, SETTINGS, DEX, GUIDE, STATES, MORE...) sit on the theme's backdrop
                 // (the user's call, 2026-11-24: the party art didn't fit them). A Game Boy or 3DS game keeps its own look.
-                val gameArt = game.isGameBoyGame || game.isN3ds || current in GAME_ART_TABS || GameStart.waiting && current in WAITING_TABS
+                val gameArt = game.isGameBoyGame || game.isN3ds || com.pokedaisy.app.companion.data.battleRevolution || current in GAME_ART_TABS || GameStart.waiting && current in WAITING_TABS
                 val themeShown by androidx.compose.animation.core.animateFloatAsState(if (gameArt) 0f else 1f, tween(200), label = "theme-backdrop")
                 if (themeShown < 1f) GameBackdrop(game)
                 if (themeShown > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = themeShown }) { ThemeBackdrop() }
                 // The BATTLE tab: the DS battle screens' mint and Poké Ball (a Game Boy game keeps its own plain look).
                 val battleBackdrop by androidx.compose.animation.core.animateFloatAsState(
-                    if (current == "BATTLE" && !game.isGameBoyGame) 1f else 0f, tween(220), label = "battle-backdrop",
+                    if (current == "BATTLE" && !game.isGameBoyGame && !com.pokedaisy.app.companion.data.battleRevolution) 1f else 0f, tween(220), label = "battle-backdrop",
                 )
                 // BATTLE STYLE > GEN 5: Black's dark closed-ball screen instead, behind INFO / SUGGESTIONS too.
                 val gen5Backdrop = settings?.battleStyle == com.pokedaisy.app.companion.BattleStyle.GEN5 && !gen1Buttons
@@ -910,6 +912,8 @@ fun CompanionScreen(
                             var swapNotice by remember { mutableStateOf<ItemNotice?>(null) }
                             // Pokemon X: its own party screen's slots (the game's smooth look, not the pixel ones).
                             if (game.isN3ds) XyPartyScreen(snapshot.party, onMonClick = { detailIndex = snapshot.party.indexOf(it) }, tint = XyTint.forGame(game))
+                            // Battle Revolution: its battle's Pokemon panels in glass.
+                            else if (com.pokedaisy.app.companion.data.battleRevolution) PbrPartyScreen(snapshot.party, onMonClick = { detailIndex = snapshot.party.indexOf(it) })
                             else PartyScreen(
                                 snapshot.party, onMonClick = { detailIndex = snapshot.party.indexOf(it) },
                                 onSwap = itemUse?.takeIf { it.canReorderParty() }?.let { use ->
@@ -1564,6 +1568,7 @@ private val N3DS_TABS = setOf("HOME", "PARTY", "ITEMS", "STATES")
 
 /** A PC fan game's tabs (PcGameActivity): the party with its summaries, and the bag. */
 private val PC_GAME_TABS = setOf("HOME", "PARTY", "ITEMS")
+private val PBR_TABS = setOf("PARTY")
 
 /** A Mystery Dungeon game's tabs: its team, the floor, its jobs (Red's so far), the toolbox, states and achievements. */
 private val PMD_TABS = setOf("PARTY", "DUNGEON", "JOBS", "ITEMS", "STATES", "ACHIEVEMENTS")
