@@ -43,7 +43,7 @@ interface Gen3Rules : SaveGameData {
 
     /** What a Pokémon may be given to hold: bag items but HMs and mail. */
     fun holdable(): List<Int> =
-        listOf(BagPocket.ITEMS, BagPocket.MEDICINE, BagPocket.BALLS, BagPocket.TMHM, BagPocket.BERRIES).flatMap { bagItems(it) }
+        listOf(BagPocket.ITEMS, BagPocket.MEDICINE, BagPocket.BATTLE, BagPocket.BALLS, BagPocket.TMHM, BagPocket.BERRIES).flatMap { bagItems(it) }
             .filter { !isHm(it) && !isMail(it) }.distinct().sorted()
 
     /** GetAbilityBySpecies: the second ability when the bit is set and the species has one, else the first. */
@@ -141,6 +141,11 @@ data class Gen3RomTables(
     val battleMoves: Long = 0,
     /** gItems' record shape: its size, where its pocket number sits, and what each number is. */
     val itemLayout: ItemLayout = ItemLayout.VANILLA,
+    /** Evolution records a species (vanilla's 5; Gaia's 16, CFRU's way). */
+    val evosPerMon: Int = 5,
+    val nationalCount: Int = 386,
+    /** Its records unencrypted, checksum 0 (Gaia's: [Gen3Rules.plainRecords]). */
+    val plainRecords: Boolean = false,
 )
 
 /**
@@ -156,12 +161,14 @@ class ItemLayout(
 ) {
     companion object {
         /** Ruby / Sapphire / Emerald's numbers (1 Items, 2 Poké Balls, 3 TMs, 4 Berries, 5 Key Items). */
-        val VANILLA = ItemLayout(44, 0x1A, BagPocket.entries.filter { it != BagPocket.MEDICINE }.associateBy { it.id })
+        val VANILLA = ItemLayout(44, 0x1A, BagPocket.entries.filter { it.id <= 5 }.associateBy { it.id })
         /** FireRed / LeafGreen's (and CFRU's): 1 Items, 2 Key Items, 3 Poké Balls, 4 TM Case, 5 Berry Pouch. */
         val FIRERED = ItemLayout(
             44, 0x1A,
             mapOf(1 to BagPocket.ITEMS, 2 to BagPocket.KEY, 3 to BagPocket.BALLS, 4 to BagPocket.TMHM, 5 to BagPocket.BERRIES),
         )
+        /** FireRed's numbers, the id field not trusted (Let's Go's holds junk in some: item 0's, Deep Sea Tooth / Scale's). */
+        val FIRERED_NO_ID = ItemLayout(44, 0x1A, FIRERED.pockets, idOff = -1)
         /** Recharged Emerald's: an 18-byte name, a u16 price at +0x12, the description at +0x18, no id (408 records in v2.2.8). */
         val RECHARGED = ItemLayout(
             48, 0x1E, idOff = -1, nameLength = 18, pockets =
@@ -171,28 +178,33 @@ class ItemLayout(
 }
 
 /** A hack's [Gen3Rules], read once from its ROM [rom] at [t]'s tables. */
-class RomGen3Rules(private val rom: ByteArray, private val t: Gen3RomTables) : Gen3Rules {
+class RomGen3Rules(private val rom: RomBytes, private val t: Gen3RomTables) : Gen3Rules {
+    constructor(rom: ByteArray, t: Gen3RomTables) : this(RomBytes(rom), t)
     private fun off(addr: Long): Int = (addr - 0x08000000L).toInt()
-    private fun u8(addr: Long): Int = rom[off(addr)].toInt() and 0xFF
-    private fun u16a(addr: Long): Int = u16(rom, off(addr))
-    private fun u32a(addr: Long): Long = u32(rom, off(addr))
+    private fun u8(addr: Long): Int = rom.u8(off(addr))
+    private fun u16a(addr: Long): Int = rom.u16(off(addr))
+    private fun u32a(addr: Long): Long = rom.u32(off(addr))
+    private fun text(at: Int, n: Int): String = Gen3Text.decode(rom.copy(at, n), 0, n).trim()
 
-    private val speciesNames: Long = t.speciesNames.takeIf { it != 0L } ?: Gen3RomScan.speciesNames(rom) ?: error("no species names in the ROM")
-    private val moveNames: Long = t.moveNames.takeIf { it != 0L } ?: Gen3RomScan.moveNames(rom) ?: error("no move names in the ROM")
-    private val battleMoves: Long = t.battleMoves.takeIf { it != 0L } ?: Gen3RomScan.battleMoves(rom) ?: error("no gBattleMoves in the ROM")
-    private val items: Long = t.items.takeIf { it != 0L } ?: Gen3RomScan.items(rom) ?: error("no gItems in the ROM")
+    private val speciesNames: Long = t.speciesNames.takeIf { it != 0L } ?: Gen3RomScan.speciesNames(rom.whole) ?: error("no species names in the ROM")
+    private val moveNames: Long = t.moveNames.takeIf { it != 0L } ?: Gen3RomScan.moveNames(rom.whole) ?: error("no move names in the ROM")
+    private val battleMoves: Long = t.battleMoves.takeIf { it != 0L } ?: Gen3RomScan.battleMoves(rom.whole) ?: error("no gBattleMoves in the ROM")
+    private val items: Long = t.items.takeIf { it != 0L } ?: Gen3RomScan.items(rom.whole) ?: error("no gItems in the ROM")
 
     override val eggSpecies: Int get() = t.eggSpecies
     override val family: String get() = t.family
+    override val nationalCount: Int get() = t.nationalCount
+    override val plainRecords: Boolean get() = t.plainRecords
 
-    /** The moves with a name and PP, from Pound on: the last of them. */
+    /** The moves with a name, PP and an accuracy, from Pound on: the last of them, over a placeholder or two (Let's Go's 355);
+     * at most 511, all a two-byte learnset can teach (the bytes after Let's Go's table read like more). */
     override val lastMove: Int by lazy {
         var last = 0
-        for (m in 1 until 1024) {
-            val name = Gen3Text.decode(rom, off(moveNames) + m * 13, 13).trim()
-            if (name.isEmpty() || name.all { it == '?' }) break
-            if (u8(battleMoves + m * 12L + 4) == 0) break
-            last = m
+        for (m in 1..511) {
+            val name = text(off(moveNames) + m * 13, 13)
+            val pp = u8(battleMoves + m * 12L + 4)
+            val real = name.any { it.isLetter() } && !name.all { it == '?' } && pp in 1..64 && u8(battleMoves + m * 12L + 3) <= 100
+            if (real) last = m else if (m - last > 4) break
         }
         last
     }
@@ -207,16 +219,18 @@ class RomGen3Rules(private val rom: ByteArray, private val t: Gen3RomTables) : G
             val base = items + i * l.size
             if (off(base) + l.size > rom.size) break
             val pocket = l.pockets[u8(base + l.pocketOff)]
-            fun item() = Item(Gen3Text.decode(rom, off(base), l.nameLength).trim(), pocket)
+            fun item() = Item(text(off(base), l.nameLength), pocket)
             if (l.idOff < 0) {
-                if (pocket == null) break
+                if (pocket == null) { if (i == 0) { out += null; continue } else break }
                 out += item()
                 continue
             }
             when (u16a(base + l.idOff)) {
                 i -> out += item()
-                0 -> out += null
-                else -> break
+                // ITEM_NONE, unused records, and a record a hack filled without its id (Let's Go's Mega Stones: a name and a
+                // pocket, id 0); item 0's own id is sometimes junk (Let's Go's).
+                0 -> out += item().takeIf { r -> i > 0 && pocket != null && r.name.isNotEmpty() && !r.name.all { it == '?' } }
+                else -> if (i == 0) out += null else break
             }
         }
         // Trailing unused records aren't items.
@@ -225,11 +239,11 @@ class RomGen3Rules(private val rom: ByteArray, private val t: Gen3RomTables) : G
     }
 
     override fun speciesName(species: Int): String? =
-        if (species in 1 until t.eggSpecies) Gen3Text.decode(rom, off(speciesNames) + species * 11, 11).trim().ifEmpty { null } else null
+        if (species in 1 until t.eggSpecies) text(off(speciesNames) + species * 11, 11).ifEmpty { null } else null
     override fun moveName(move: Int): String? =
-        if (move in 1..lastMove) Gen3Text.decode(rom, off(moveNames) + move * 13, 13).trim().ifEmpty { null } else null
+        if (move in 1..lastMove) text(off(moveNames) + move * 13, 13).ifEmpty { null } else null
     override fun itemName(item: Int): String? = itemTable.getOrNull(item)?.name?.takeIf { item > 0 && it.isNotEmpty() }
-    override fun abilityName(ability: Int): String = Gen3Text.decode(rom, off(t.abilityNames) + ability * 13, 13).trim()
+    override fun abilityName(ability: Int): String = text(off(t.abilityNames) + ability * 13, 13)
     override fun nationalDex(species: Int): Int? =
         if (species in 1 until t.eggSpecies) u16a(t.speciesToNational + (species - 1) * 2L).takeIf { it in 1..nationalCount } else null
 
@@ -270,8 +284,8 @@ class RomGen3Rules(private val rom: ByteArray, private val t: Gen3RomTables) : G
     /** Each species' pre-evolution, from the evolution table. */
     private val preEvolution: IntArray by lazy {
         val pre = IntArray(t.eggSpecies + 1)
-        for (s in 1 until t.eggSpecies) for (e in 0 until EVOS_PER_MON) {
-            val base = t.evolutions + (s * EVOS_PER_MON + e) * 8L
+        for (s in 1 until t.eggSpecies) for (e in 0 until t.evosPerMon) {
+            val base = t.evolutions + (s * t.evosPerMon + e) * 8L
             if (u16a(base) == 0) continue
             val target = u16a(base + 4)
             if (target in 1 until t.eggSpecies && pre[target] == 0) pre[target] = s
@@ -301,7 +315,7 @@ class RomGen3Rules(private val rom: ByteArray, private val t: Gen3RomTables) : G
     }
 
     private val regional: Set<Int> by lazy {
-        if (t.regionalOrder == 0L) (1..151).toSet()
+        if (t.regionalOrder == 0L) (1..(t.regionalCount.takeIf { it > 0 } ?: 151)).toSet()
         else (0 until t.regionalCount).map { u16a(t.regionalOrder + it * 2L) }.toSet()
     }
     override fun inRegionalDex(species: Int): Boolean = nationalDex(species)?.let { it in regional } == true
@@ -310,7 +324,6 @@ class RomGen3Rules(private val rom: ByteArray, private val t: Gen3RomTables) : G
         private const val BASE_STATS_SIZE = 28
         private const val FIRST_TM = 289
         private const val TMHM_COUNT = 58
-        private const val EVOS_PER_MON = 5
         private const val ITEM_ENIGMA_BERRY = 175
         private const val SPECIES_SMEARGLE = 235
         private const val MOVE_STRUGGLE = 165

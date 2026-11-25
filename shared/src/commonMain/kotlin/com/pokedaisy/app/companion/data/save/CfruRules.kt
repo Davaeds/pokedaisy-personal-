@@ -28,6 +28,13 @@ data class CfruTables(
     val regionalSpecies: Long = 0,
     val regionalCount: Int = 0,
     val tms: Int = 120,
+    /** The last move the names table really names (a translation's runs into other text past it: Spanish Unbound's 922;
+     * French stops at 893, Max Moves after). */
+    val lastNamedMove: Int = 2047,
+    /** A regional dex by number: the dex numbers 1..[regionalByNumber] (Amethyst's 390); 0 = none. */
+    val regionalByNumber: Int = 0,
+    /** Bytes per ability name: CFRU's 17, Sword and Shield's vanilla 13. */
+    val abilityNameLength: Int = 17,
 )
 
 /**
@@ -36,13 +43,14 @@ data class CfruTables(
  * species, gItems with FireRed's pocket numbers. Its records keep the hidden ability as the IV word's top bit and are
  * stored unencrypted, the substructs in one order, the checksum 0 (the party's as the game's RAM shows them).
  */
-class CfruGen3Rules(private val rom: ByteArray, private val t: CfruTables) : Gen3Rules {
+class CfruGen3Rules(private val rom: RomBytes, private val t: CfruTables) : Gen3Rules {
+    constructor(rom: ByteArray, t: CfruTables) : this(RomBytes(rom), t)
     private fun off(addr: Long): Int = (addr - 0x08000000L).toInt()
     private fun inRom(addr: Long, n: Int = 1): Boolean = addr >= 0x08000000L && addr + n <= 0x08000000L + rom.size
-    private fun u8(addr: Long): Int = rom[off(addr)].toInt() and 0xFF
-    private fun u16a(addr: Long): Int = u16(rom, off(addr))
-    private fun u32a(addr: Long): Long = u32(rom, off(addr))
-    private fun text(addr: Long, n: Int): String = if (inRom(addr, n)) Gen3Text.decode(rom, off(addr), n).trim() else ""
+    private fun u8(addr: Long): Int = rom.u8(off(addr))
+    private fun u16a(addr: Long): Int = rom.u16(off(addr))
+    private fun u32a(addr: Long): Long = rom.u32(off(addr))
+    private fun text(addr: Long, n: Int): String = if (inRom(addr, n)) Gen3Text.decode(rom.copy(off(addr), n), 0, n).trim() else ""
     private fun isSpecies(s: Int) = s in 1 until t.speciesCount
     private fun info(s: Int): Long = t.speciesInfo + s * 28L
 
@@ -57,7 +65,7 @@ class CfruGen3Rules(private val rom: ByteArray, private val t: CfruTables) : Gen
 
     override val lastMove: Int by lazy {
         var last = 0
-        for (m in 1 until 1024) {
+        for (m in 1..minOf(1023, t.lastNamedMove)) {
             val name = text(t.moveNames + m * 13L, 13)
             if (name.isEmpty() || name.all { it == '?' } || u8(t.battleMoves + m * 12L + 4) == 0) break
             last = m
@@ -99,7 +107,7 @@ class CfruGen3Rules(private val rom: ByteArray, private val t: CfruTables) : Gen
     override fun tmHmMove(item: Int): Int? = machine(item)?.let { u16a(t.tmMoves + it * 2L) }?.takeIf { it in 1..lastMove }
     override fun isHm(item: Int): Boolean = item(item)?.let { it.pocket == BagPocket.TMHM && it.name.startsWith("HM") } == true
 
-    override fun abilityName(ability: Int): String = text(t.abilityNames + ability * 17L, 17)
+    override fun abilityName(ability: Int): String = text(t.abilityNames + ability.toLong() * t.abilityNameLength, t.abilityNameLength)
     override fun nationalDex(species: Int): Int? =
         if (isSpecies(species)) u16a(t.speciesToNational + (species - 1) * 2L).takeIf { it in 1..t.nationalCount } else null
     /** The two abilities, then the hidden one where the species has one (an [abilityNum] of 2). */
@@ -167,7 +175,11 @@ class CfruGen3Rules(private val rom: ByteArray, private val t: CfruTables) : Gen
     private val regional: Set<Int>? by lazy {
         if (t.regionalSpecies == 0L) null else (0 until t.regionalCount).map { u16a(t.regionalSpecies + it * 2L) }.toSet()
     }
-    override fun inRegionalDex(species: Int): Boolean = regional?.contains(species) ?: (nationalDex(species) != null)
+    override fun inRegionalDex(species: Int): Boolean = when {
+        regional != null -> species in regional!!
+        t.regionalByNumber > 0 -> nationalDex(species)?.let { it <= t.regionalByNumber } == true
+        else -> nationalDex(species) != null
+    }
 
     private companion object { const val ITEM_ENIGMA_BERRY = 175 }
 }
@@ -182,10 +194,52 @@ val CFRU_UNBOUND = CfruTables(
     regionalSpecies = 0x09A3F398L, regionalCount = 498,
 )
 
+/** Unbound's French translation: English's tables with the text replaced in place, but its move names moved (each
+ * literal pool that loads English's 0x08A40A10 holds this), named to 893 (the Max Moves past it have none). The Italian
+ * and Spanish ("No ZA") ones are English's tables; Spanish's move names run into other text past 922. */
+val CFRU_UNBOUND_FR = CFRU_UNBOUND.copy(moveNames = 0x081B2980L)
+val CFRU_UNBOUND_ES = CFRU_UNBOUND.copy(lastNamedMove = 922)
+
 /** Radical Red v4.1: the same way (POKEDEX_RADICAL_RED); one Pokédex, every species counts. */
 val CFRU_RADICAL_RED = CfruTables(
     family = "radical-red", speciesInfo = 0x097B98ECL, speciesNames = 0x094042CCL, moveNames = 0x090F3188L,
     battleMoves = 0x091521D0L, items = 0x093C0000L, abilityNames = 0x090E32C0L, learnsets = 0x0980175CL,
     tmhmLearnsets = 0x093E6DB4L, evolutions = 0x097CD9B0L, speciesToNational = 0x098218F0L,
     tmMoves = 0x098224B8L, expTables = 0x0915514CL, speciesCount = 1376, nationalCount = 1025,
+)
+
+/** Amethyst v1.3.0: 100 TMs, then HM01-HM06 (Cut, Fly, Surf, Strength, Rock Smash, Rock Climb); its own dex numbers to
+ * 690, the first 390 its regional dex. */
+val CFRU_AMETHYST_V1_3_0 = CfruTables(
+    family = "amethyst", speciesInfo = 0x09BC257CL, speciesNames = 0x0986315CL, moveNames = 0x08931964L,
+    battleMoves = 0x089B6358L, items = 0x0872DB0CL, abilityNames = 0x089272F8L, learnsets = 0x09C04590L,
+    tmhmLearnsets = 0x0984D5C8L, evolutions = 0x09BD4F3CL, speciesToNational = 0x09C1E4B8L,
+    tmMoves = 0x09C1EF1EL, expTables = 0x089C419CL, speciesCount = 1268, nationalCount = 690, tms = 100, regionalByNumber = 390,
+)
+
+/** Amethyst v1.4.1 / v1.4.3: v1.3.0's game with its tables moved (26 more species); v1.4.3 moved the names and moves again. */
+val CFRU_AMETHYST_V1_4_1 = CFRU_AMETHYST_V1_3_0.copy(
+    speciesInfo = 0x09A98390L, speciesNames = 0x09864F38L, moveNames = 0x08958398L, battleMoves = 0x089FFCA8L,
+    abilityNames = 0x0894DD1CL, learnsets = 0x09ADB8D0L, tmhmLearnsets = 0x0984D5ECL, evolutions = 0x09AAB2FCL,
+    speciesToNational = 0x09AF5F14L, tmMoves = 0x09AF69EEL, expTables = 0x08A0DAECL, speciesCount = 1294,
+)
+val CFRU_AMETHYST_V1_4_3 = CFRU_AMETHYST_V1_4_1.copy(
+    moveNames = 0x08959A8CL, battleMoves = 0x08A01AB8L, abilityNames = 0x0894F410L, expTables = 0x08A0F8FCL,
+)
+
+/** GS Chronicles v2.7.6: 120 TMs (no HM items), its own numbers to 910, the Johto list of 501 species ids. */
+val CFRU_GS_CHRONICLES = CfruTables(
+    family = "gs-chronicles", speciesInfo = 0x09798E18L, speciesNames = 0x0941995CL, moveNames = 0x09CF5268L,
+    battleMoves = 0x09D10BE3L, items = 0x08F70000L, abilityNames = 0x09CEA7C8L, learnsets = 0x097DD63CL,
+    tmhmLearnsets = 0x09400484L, evolutions = 0x097AC008L, speciesToNational = 0x097FB248L,
+    tmMoves = 0x097FBD88L, expTables = 0x09D13854L, speciesCount = 1313, nationalCount = 910,
+    regionalSpecies = 0x097F8556L, regionalCount = 501,
+)
+
+/** Sword and Shield Ultimate Plus v1.2.1.2 (its Casual / Performance patches share every table): one dex of 898. */
+val CFRU_SWORD_SHIELD = CfruTables(
+    family = "sword-shield", speciesInfo = 0x099AFBECL, speciesNames = 0x096184B8L, moveNames = 0x094B277CL,
+    battleMoves = 0x094BFA7CL, items = 0x093C0000L, abilityNames = 0x094A9324L, learnsets = 0x099F4D98L,
+    tmhmLearnsets = 0x096002B4L, evolutions = 0x099C2C06L, speciesToNational = 0x09A11274L,
+    tmMoves = 0x09A11DDCL, expTables = 0x094C24E8L, speciesCount = 1268, nationalCount = 898, abilityNameLength = 13,
 )

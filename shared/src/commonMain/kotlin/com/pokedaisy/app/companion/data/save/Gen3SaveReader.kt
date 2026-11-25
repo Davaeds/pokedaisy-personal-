@@ -30,7 +30,7 @@ object Gen3SaveReader {
         if (length >= MAX_ROM_SIZE && (code == "BPEE" || code == "BPRE" || code == "PUVV")) {
             val sha = if (key == null) rom.sha1() else synchronized(shaCache) { shaCache.getOrPut(key) { rom.sha1() } }
             // A hack the editor knows: its own layout, its rules read from the ROM (once).
-            HACKS[sha]?.let { hack -> return hack.format.takeIf { loadRules(hack, rom) } }
+            if (sha != null) HACKS[sha]?.let { hack -> return hack.format.takeIf { loadRules(hack, rom, sha) } }
             if (length > MAX_ROM_SIZE || sha in NOT_RETAIL_SAVES) return null
         }
         if (length > MAX_ROM_SIZE) return null
@@ -38,6 +38,13 @@ object Gen3SaveReader {
     }
 
     private val shaCache = HashMap<String, String?>()
+
+    private val LETS_GO_TABLES = Gen3RomTables(
+        family = "lets-go", speciesInfo = 0x08A02B50L, learnsets = 0x08A09744L, tmhmLearnsets = 0x08A9F374L,
+        tmhmMoves = 0x0845A5A4L, evolutions = 0x08AA19D0L, abilityNames = 0x08950000L, speciesToNational = 0x08A9E40CL,
+        regionalOrder = 0, regionalCount = 151, eggSpecies = 987, items = 0x083DB028L, speciesNames = 0x08A000E8L,
+        moveNames = 0x08901800L, battleMoves = 0x08900000L, itemLayout = ItemLayout.FIRERED_NO_ID, nationalCount = 855,
+    )
 
     /** A ROM hack whose saves the editor reads: its layout, the config naming its tables, its trade family. */
     private class Hack(
@@ -50,6 +57,8 @@ object Gen3SaveReader {
         val expansion: ((com.pokedaisy.app.companion.data.NativeConfig) -> ExpansionTables?)? = null,
         /** A CFRU game: its rules from these tables ([CfruGen3Rules]). */
         val cfru: CfruTables? = null,
+        /** Vanilla-shaped tables given outright (Gaia's: its config doesn't name its TM tables). */
+        val romTables: Gen3RomTables? = null,
     )
 
     private val HACKS: Map<String, Hack> by lazy {
@@ -63,6 +72,11 @@ object Gen3SaveReader {
                 ULTRA_VIOLET_V1_22_SHA1 to Hack(Gen3SaveFormat.ULTRA_VIOLET, { com.pokedaisy.app.companion.data.NATIVE_ULTRA_VIOLET }, "ultra-violet", InPlaceBase.FIRERED_REV0),
                 ASH_GRAY_V4_5_3_SHA1 to Hack(Gen3SaveFormat.ASH_GRAY, { com.pokedaisy.app.companion.data.NATIVE_ASH_GRAY }, "ash-gray", InPlaceBase.FIRERED_REV0),
                 ASH_GRAY_FORK_BUG_FIX_V1_0_SHA1 to Hack(Gen3SaveFormat.ASH_GRAY, { com.pokedaisy.app.companion.data.NATIVE_ASH_GRAY }, "ash-gray", InPlaceBase.FIRERED_REV0),
+                // Clover: FireRed rev 0 edited in place under an Emerald header; its tables where rev 0's code points.
+                CLOVER_V1_3_3_SHA1 to Hack(Gen3SaveFormat.CLOVER, { com.pokedaisy.app.companion.data.NATIVE_CLOVER }, "clover", InPlaceBase.FIRERED_REV0),
+                // Elysium: FireRed rev 0 edited in place, saved in CFRU's chunks (read as "corrupted" with FireRed's).
+                ELYSIUM_V2_5_0_A_SHA1 to Hack(Gen3SaveFormat.ELYSIUM, { com.pokedaisy.app.companion.data.NATIVE_ELYSIUM_A }, "elysium", InPlaceBase.FIRERED_REV0),
+                ELYSIUM_V2_5_0_B_SHA1 to Hack(Gen3SaveFormat.ELYSIUM, { com.pokedaisy.app.companion.data.NATIVE_ELYSIUM_B }, "elysium", InPlaceBase.FIRERED_REV0),
                 FIRERED_ROCKET_EDITION_UNVERSIONED_SHA1 to Hack(Gen3SaveFormat.ROCKET_EDITION, { com.pokedaisy.app.companion.data.NATIVE_ROCKET_EDITION }, "rocket-edition", InPlaceBase.FIRERED_REV0),
                 // gMovesInfo 0x086D29E0 (0x38 a move: "Pound" at 1's name pointer, gen_expansion_tables.py's seaglass).
                 EMERALD_SEAGLASS_V3_0_SHA1 to Hack(
@@ -74,38 +88,114 @@ object Gen3SaveReader {
                     Gen3SaveFormat.LAZARUS, { com.pokedaisy.app.companion.data.NATIVE_LAZARUS }, "lazarus",
                     expansion = { cfg -> expansionTables(cfg, "lazarus", moves = 0x088CFAC8L, moveStride = 0x34) },
                 ),
+                // gMovesInfo 0x08759858 (0x30 a move: "Pound" at 1's name pointer, gen_expansion_tables.py's dreamstone); its own
+                // pocket numbers (gItemsInfo's: Potion 2, the Gems 3, Poké Ball 4, ...).
+                DREAMSTONE_MYSTERIES_UNVERSIONED_SHA1 to Hack(
+                    Gen3SaveFormat.DREAMSTONE, { com.pokedaisy.app.companion.data.NATIVE_DREAMSTONE }, "dreamstone",
+                    expansion = { cfg ->
+                        expansionTables(cfg, "dreamstone", moves = 0x08759858L, moveStride = 0x30, pocketIds = mapOf(
+                            1 to BagPocket.ITEMS, 2 to BagPocket.MEDICINE, 3 to BagPocket.BATTLE, 4 to BagPocket.BALLS,
+                            5 to BagPocket.BERRIES, 6 to BagPocket.TMHM, 7 to BagPocket.KEY,
+                        ))
+                    },
+                ),
+                // gMovesInfo 0x086D00FC (0x44 a move), its items' names behind pointers and its own TM list (gen_expansion_tables.py's wishes).
+                WISHES_OF_TOMORROW_V1_2_6_SHA1 to Hack(
+                    Gen3SaveFormat.WISHES, { com.pokedaisy.app.companion.data.NATIVE_WISHES }, "wishes",
+                    expansion = { cfg ->
+                        expansionTables(cfg, "wishes", moves = 0x086D00FCL, moveStride = 0x44, newerItems = 0x086C72A8L to 100, pocketIds = mapOf(
+                            0 to BagPocket.ITEMS, 1 to BagPocket.BALLS, 2 to BagPocket.TMHM, 3 to BagPocket.BERRIES, 4 to BagPocket.KEY,
+                        ))
+                    },
+                ),
+                // gMovesInfo 0x086DFB2C (0x38 a move, PP + 0x10); gSpeciesInfo's own field places (POKEDEX_TMT2).
+                TMT2_V1_5_2_SHA1 to Hack(
+                    Gen3SaveFormat.TMT2, { com.pokedaisy.app.companion.data.NATIVE_TMT2 }, "too-many-types-2",
+                    expansion = { cfg ->
+                        expansionTables(cfg, "too-many-types-2", moves = 0x086DFB2CL, moveStride = 0x38, nameOff = 0x2E, growthOff = 0x17,
+                            movePpOff = 0x10, pocketIds = mapOf(
+                                1 to BagPocket.ITEMS, 2 to BagPocket.MEDICINE, 3 to BagPocket.BATTLE, 4 to BagPocket.BALLS,
+                                5 to BagPocket.TMHM, 6 to BagPocket.BERRIES, 7 to BagPocket.KEY,
+                            ))
+                    },
+                ),
+                HEART_AND_SOUL_V2_0_6_SHA1 to Hack(
+                    Gen3SaveFormat.HEART_AND_SOUL, { com.pokedaisy.app.companion.data.NATIVE_HEART_AND_SOUL }, "heart-and-soul",
+                    expansion = { cfg ->
+                        expansionTables(cfg, "heart-and-soul", moves = 0x087B5C68L, moveStride = 0x44, newerItems = 0x087A677CL to 100, pocketIds = mapOf(
+                            0 to BagPocket.ITEMS, 1 to BagPocket.MEDICINE, 2 to BagPocket.BALLS, 3 to BagPocket.TMHM, 4 to BagPocket.BERRIES, 5 to BagPocket.KEY,
+                        ))
+                    },
+                ),
                 // One family: the three builds are one game (Rebalanced only changes moves and types).
                 RECHARGED_EMERALD_V2_2_5_SHA1 to Hack(Gen3SaveFormat.RECHARGED_EMERALD_V2_2_5, { com.pokedaisy.app.companion.data.NATIVE_RECHARGED_EMERALD_V2_2_5 }, "recharged-emerald", itemLayout = ItemLayout.RECHARGED),
                 RECHARGED_EMERALD_V2_2_8_SHA1 to Hack(Gen3SaveFormat.RECHARGED_EMERALD_V2_2_8, { com.pokedaisy.app.companion.data.NATIVE_RECHARGED_EMERALD_V2_2_8 }, "recharged-emerald", itemLayout = ItemLayout.RECHARGED),
                 RECHARGED_EMERALD_REBALANCED_V2_2_8_SHA1 to Hack(Gen3SaveFormat.RECHARGED_EMERALD_REBALANCED, { com.pokedaisy.app.companion.data.NATIVE_RECHARGED_EMERALD_REBALANCED_V2_2_8 }, "recharged-emerald", itemLayout = ItemLayout.RECHARGED),
                 // CFRU: a save of its own (CfruSave), 58-byte PC records, 25 boxes.
                 UNBOUND_V2_1_1_1_SHA1 to Hack(Gen3SaveFormat.UNBOUND, { com.pokedaisy.app.companion.data.NATIVE_UNBOUND_WITH_DEX }, "unbound", cfru = CFRU_UNBOUND),
+                // Its translations: one game, one family.
+                UNBOUND_V2_1_1_1_FR_SHA1 to Hack(Gen3SaveFormat.UNBOUND, { com.pokedaisy.app.companion.data.NATIVE_UNBOUND_FR }, "unbound", cfru = CFRU_UNBOUND_FR),
+                UNBOUND_V2_1_1_1_IT_SHA1 to Hack(Gen3SaveFormat.UNBOUND, { com.pokedaisy.app.companion.data.NATIVE_UNBOUND_IT }, "unbound", cfru = CFRU_UNBOUND),
+                UNBOUND_V2_1_1_1_ES_SHA1 to Hack(Gen3SaveFormat.UNBOUND, { com.pokedaisy.app.companion.data.NATIVE_UNBOUND_ES }, "unbound", cfru = CFRU_UNBOUND_ES),
+                // Gaia v3.2: FireRed's shapes (two-byte learnsets, 28-byte base stats, 50 TMs + 8 HMs where FireRed keeps them),
+                // tables moved by FireRed rev 0's pools; 16 evolutions a species, its own 721 numbers, records unencrypted.
+                GAIA_V3_2_SHA1 to Hack(
+                    Gen3SaveFormat.GAIA, { com.pokedaisy.app.companion.data.NATIVE_GAIA_V3_2 }, "gaia",
+                    romTables = Gen3RomTables(
+                        family = "gaia", speciesInfo = 0x08ACD000L, learnsets = 0x082BDD70L, tmhmLearnsets = 0x08300F00L,
+                        tmhmMoves = 0x0845A5A4L, evolutions = 0x08A9556CL, abilityNames = 0x08A66000L, speciesToNational = 0x0993C1D0L,
+                        regionalOrder = 0, regionalCount = 721, eggSpecies = 935, items = 0x083DB028L, speciesNames = 0x08745850L,
+                        moveNames = 0x08905C00L, battleMoves = 0x08900000L, itemLayout = ItemLayout.FIRERED, evosPerMon = 16,
+                        nationalCount = 721, plainRecords = true,
+                    ),
+                ),
+                // Let's Go (both versions, each with its "Translation Only" build): FireRed's shapes, its tables where FireRed rev 0's
+                // pools point (the same in all four), 987 species, its own 855 numbers. One family: they trade with each other.
+                LETS_GO_PIKACHU_UNVERSIONED_SHA1 to Hack(Gen3SaveFormat.LETS_GO, { com.pokedaisy.app.companion.data.NATIVE_LETS_GO_PIKACHU }, "lets-go", romTables = LETS_GO_TABLES),
+                LETS_GO_PIKACHU_TRANSLATION_ONLY_UNVERSIONED_SHA1 to Hack(Gen3SaveFormat.LETS_GO, { com.pokedaisy.app.companion.data.NATIVE_LETS_GO_PIKACHU }, "lets-go", romTables = LETS_GO_TABLES),
+                LETS_GO_EEVEE_UNVERSIONED_SHA1 to Hack(Gen3SaveFormat.LETS_GO, { com.pokedaisy.app.companion.data.NATIVE_LETS_GO_EEVEE }, "lets-go", romTables = LETS_GO_TABLES),
+                LETS_GO_EEVEE_TRANSLATION_ONLY_UNVERSIONED_SHA1 to Hack(Gen3SaveFormat.LETS_GO, { com.pokedaisy.app.companion.data.NATIVE_LETS_GO_EEVEE }, "lets-go", romTables = LETS_GO_TABLES),
+                AMETHYST_V1_3_0_SHA1 to Hack(Gen3SaveFormat.AMETHYST, { com.pokedaisy.app.companion.data.NATIVE_AMETHYST }, "amethyst", cfru = CFRU_AMETHYST_V1_3_0),
+                AMETHYST_V1_4_1_SHA1 to Hack(Gen3SaveFormat.AMETHYST, { com.pokedaisy.app.companion.data.NATIVE_AMETHYST_V1_4_1 }, "amethyst", cfru = CFRU_AMETHYST_V1_4_1),
+                AMETHYST_V1_4_3_SHA1 to Hack(Gen3SaveFormat.AMETHYST, { com.pokedaisy.app.companion.data.NATIVE_AMETHYST_V1_4_3 }, "amethyst", cfru = CFRU_AMETHYST_V1_4_3),
+                GS_CHRONICLES_V2_7_6_SHA1 to Hack(Gen3SaveFormat.GS_CHRONICLES, { com.pokedaisy.app.companion.data.NATIVE_GS_CHRONICLES }, "gs-chronicles", cfru = CFRU_GS_CHRONICLES),
+                SWORD_SHIELD_ULTIMATE_PLUS_V1_2_1_2_SHA1 to Hack(Gen3SaveFormat.SWORD_SHIELD, { com.pokedaisy.app.companion.data.NATIVE_SWORD_SHIELD }, "sword-shield", cfru = CFRU_SWORD_SHIELD),
+                SWORD_SHIELD_ULTIMATE_PLUS_V1_2_1_2_CASUAL_SHA1 to Hack(Gen3SaveFormat.SWORD_SHIELD, { com.pokedaisy.app.companion.data.NATIVE_SWORD_SHIELD }, "sword-shield", cfru = CFRU_SWORD_SHIELD),
+                SWORD_SHIELD_ULTIMATE_PLUS_V1_2_1_2_PERFORMANCE_SHA1 to Hack(Gen3SaveFormat.SWORD_SHIELD, { com.pokedaisy.app.companion.data.NATIVE_SWORD_SHIELD }, "sword-shield", cfru = CFRU_SWORD_SHIELD),
+                SWORD_SHIELD_ULTIMATE_PLUS_V1_2_1_2_CASUAL_PERFORMANCE_SHA1 to Hack(Gen3SaveFormat.SWORD_SHIELD, { com.pokedaisy.app.companion.data.NATIVE_SWORD_SHIELD }, "sword-shield", cfru = CFRU_SWORD_SHIELD),
                 RADICAL_RED_V4_1_SHA1 to Hack(Gen3SaveFormat.RADICAL_RED, { com.pokedaisy.app.companion.data.NATIVE_RADICAL_RED_V4_1 }, "radical-red", cfru = CFRU_RADICAL_RED),
             )
         }
     }
 
-    /** [hack]'s rules from [rom], installed once; false when the ROM can't give them (the editor then leaves it out). */
-    private fun loadRules(hack: Hack, rom: RomIdentityReader): Boolean {
-        if (Gen3Rules.isInstalled(hack.format)) return true
-        return runCatching {
-            val bytes = rom.readAll() ?: return false
-            hack.cfru?.let { t ->
-                Gen3Rules.install(hack.format, CfruGen3Rules(bytes, t).also { it.lastMove })
-                return true
-            }
-            hack.expansion?.let { tables ->
-                val t = tables(hack.config()) ?: return false
-                Gen3Rules.install(hack.format, ExpansionGen3Rules(bytes, t).also { it.lastMove })
-                return true
-            }
-            val tables = (if (hack.itemLayout != null) gen3RomTables(hack.config(), hack.family, hack.inPlace, hack.itemLayout)
-                else gen3RomTables(hack.config(), hack.family, hack.inPlace))
-                ?.let { t -> hack.inPlace?.let { it.follow(bytes, t) ?: return false } ?: t } ?: return false
-            Gen3Rules.install(hack.format, RomGen3Rules(bytes, tables).also { it.lastMove })
-            true
-        }.getOrDefault(false)
+    /**
+     * [hack]'s rules from [rom] (SHA-1 [sha]), read once and kept by ROM ([hackRules]: several ROMs share a layout, an
+     * Unbound and its translations), the first also installed as its format's; false when the ROM can't give them (the
+     * editor then leaves it out).
+     */
+    private fun loadRules(hack: Hack, rom: RomIdentityReader, sha: String): Boolean {
+        if (synchronized(hackRules) { sha in hackRules }) return true
+        val rules = readRules(hack, rom) ?: return false
+        synchronized(hackRules) { hackRules[sha] = rules }
+        if (!Gen3Rules.isInstalled(hack.format)) Gen3Rules.install(hack.format, rules)
+        return true
     }
+
+    private val hackRules = HashMap<String, Gen3Rules>()
+
+    private fun readRules(hack: Hack, rom: RomIdentityReader): Gen3Rules? = runCatching {
+        val bytes = rom.readAll() ?: return null
+        hack.cfru?.let { t -> return RomBytes.compact(bytes) { CfruGen3Rules(it, t) } }
+        hack.romTables?.let { t -> return RomBytes.compact(bytes) { RomGen3Rules(it, t) } }
+        hack.expansion?.let { tables ->
+            val t = tables(hack.config()) ?: return null
+            return RomBytes.compact(bytes) { ExpansionGen3Rules(it, t) }
+        }
+        val tables = (if (hack.itemLayout != null) gen3RomTables(hack.config(), hack.family, hack.inPlace, hack.itemLayout)
+            else gen3RomTables(hack.config(), hack.family, hack.inPlace))
+            ?.let { t -> hack.inPlace?.let { it.follow(bytes, t) ?: return null } ?: t } ?: return null
+        RomBytes.compact(bytes) { RomGen3Rules(it, tables) }
+    }.getOrNull()
 
     /**
      * The 16 MB builds the Poller knows whose save isn't laid out as their header's retail game's:
@@ -113,12 +203,9 @@ object Gen3SaveReader {
      * (Emerald Seaglass, whose pokeemerald-expansion records once read as level 100 and none shiny - GitHub #1167 - is in
      * [HACKS] now, its records read packed.)
      * - Recharged Yellow: a SaveBlock1 of its own past the bag (Recharged Emerald's is in [HACKS]).
-     * - Clover: FireRed's save under an Emerald header.
-     * - Elysium (both parts): SaveBlock1 chunks of their own sizes, data in the sectors' tails (read as "corrupted").
      */
     private val NOT_RETAIL_SAVES = with(com.pokedaisy.app.companion.data.TelemetrySampler) {
         setOf(
-            CLOVER_V1_3_3_SHA1, ELYSIUM_V2_5_0_A_SHA1, ELYSIUM_V2_5_0_B_SHA1,
             RECHARGED_YELLOW_V1_8_0_SHA1, RECHARGED_YELLOW_V1_9_0_SHA1, RECHARGED_YELLOW_V1_9_4_SHA1, RECHARGED_YELLOW_V1_9_7_SHA1,
         )
     }
@@ -129,7 +216,10 @@ object Gen3SaveReader {
      * retail's, the tables it didn't move still retail's), else retail's. [key] keeps them for the app's life.
      */
     fun rulesFor(rom: RomIdentityReader, format: Gen3SaveFormat, key: String? = null): Gen3Rules {
-        if (!format.retail) return format.rules
+        if (!format.retail) {
+            val sha = if (key == null) rom.sha1() else synchronized(shaCache) { shaCache.getOrPut(key) { rom.sha1() } }
+            return sha?.let { synchronized(hackRules) { hackRules[it] } } ?: format.rules
+        }
         val base = when (rom.gameCode()) {
             "BPEE" -> InPlaceBase.EMERALD
             "BPRE" -> if (rom.revision() == 1) InPlaceBase.FIRERED_REV1 else InPlaceBase.FIRERED_REV0
@@ -146,7 +236,7 @@ object Gen3SaveReader {
             val bytes = rom.readAll() ?: return format.rules
             // Its tables where its code points (a rebuild's don't follow: retail's then).
             val tables = gen3RomTables(cfg, RETAIL, base)?.let { base.follow(bytes, it) } ?: return format.rules
-            RomGen3Rules(bytes, tables).also { it.lastMove }
+            RomBytes.compact(bytes) { RomGen3Rules(it, tables) }
         }.getOrNull() ?: return format.rules
         key?.let { synchronized(inPlace) { inPlace[it] = rules } }
         return rules
