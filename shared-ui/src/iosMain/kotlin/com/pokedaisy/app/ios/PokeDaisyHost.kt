@@ -831,6 +831,7 @@ object PokeDaisyHost {
             }
         }
         g.beforeCoreStop = {
+            if (nds) steadyMusic?.invalidateDsOnEmuThread()
             if (achievementsAttached) IosAchievements.unload()
         }
         g.afterCoreStop = {
@@ -846,7 +847,11 @@ object PokeDaisyHost {
         }
         g.beforeStateTransaction = { p.cancelFieldActions(); dsFields.cancel(); currentBattle.cancel() }
         slots = p.bindStates { StateSlotController(files, onCore = g::withState,
-            write = IosAchievements::writeState, read = { PkApiCore.loadState(it.toString()) },
+            write = IosAchievements::writeState, read = {
+                val ok = PkApiCore.loadState(it.toString())
+                if (ok && nds) steadyMusic?.invalidateDsOnEmuThread()
+                ok
+            },
             allowed = { action ->
                 when (action) {
                     com.pokedaisy.app.Hotkeys.Action.LOAD_STATE, com.pokedaisy.app.Hotkeys.Action.UNDO_LOAD -> !currentCoop.refuseLoad()

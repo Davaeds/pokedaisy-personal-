@@ -221,10 +221,25 @@ class IosNdsMetadataAndStylusTest {
         assertTrue(music.playing)
         assertEquals(3, starts)
 
-        // Reset clears state cleanly.
-        music.reset()
+        // Invalidate on emu thread (e.g. state load / undo-load with the SAME song & settle state):
+        // stops the running copy and forces a fresh copy from the restored game.
+        val stopsBeforeLoad = stops
+        val startsBeforeLoad = starts
+        music.invalidateOnEmuThread()
         assertFalse(music.playing)
         assertFalse(music.holdMusic)
+        assertEquals(stopsBeforeLoad + 1, stops)
+        repeat(DsSteadyMusic.SETTLE_FRAMES + 1) {
+            music.step(FfMusicMode.STEADY, wantsFf = true, dsHeldFast = false)
+        }
+        assertTrue(music.playing)
+        assertEquals(startsBeforeLoad + 1, starts)
+
+        // Cross-thread requestReset() does not mutate emu-thread state until consumed on the next step().
+        music.requestReset()
+        assertTrue(music.playing)
+        music.step(FfMusicMode.STEADY, wantsFf = false, dsHeldFast = false)
+        assertFalse(music.playing)
 
         // Failure fallback: if start() returns false, ok becomes false and it never retries.
         startResult = false

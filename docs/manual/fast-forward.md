@@ -91,9 +91,9 @@ Sped-up game music turns into chipmunk noise. `FF MUSIC` picks what you hear whi
 
 On iPhone and iPad, `SPED-UP` is the default. Choose `STEADY` to keep supported Game Boy, Game Boy Color, GBA and DS songs at their original tempo. Once ready, the music keeps playing through `SMART` menus. `OFF` restores game sound whenever `SMART` returns to normal speed.
 
-`STEADY` works by preparing a clean recording of each song from your ROM, in the background. The first time you play a game, it goes through the game's songs once; a song that isn't ready yet is silent during fast-forward. Once a song is done, it's kept, so this only happens the first time you hear it.
+In Game Boy, Game Boy Color and GBA games, `STEADY` works by preparing a clean recording of each song from your ROM, in the background. The first time you play a game, it goes through the game's songs once; a song that isn't ready yet is silent during fast-forward. Once a song is done, it's kept, so this only happens the first time you hear it. In DS games, `STEADY` runs a live secondary audio instance instead, so no recordings are stored and songs play right away.
 
-The recordings take at most 1.5 GB of your device's storage for all your games together, and less when the device is short on space. When they reach that, the songs you haven't heard for the longest time make room. A song that was removed is recorded again the next time the game plays it, so it can be silent once more for a moment.
+The Game Boy, Game Boy Color and GBA recordings take at most 1.5 GB of your device's storage for all your games together, and less when the device is short on space. When they reach that, the songs you haven't heard for the longest time make room. A song that was removed is recorded again the next time the game plays it, so it can be silent once more for a moment.
 
 > [!NOTE]
 > If a song sounds wrong or stays silent with `STEADY`, switch to `SPED-UP`, and let us know which game and where.

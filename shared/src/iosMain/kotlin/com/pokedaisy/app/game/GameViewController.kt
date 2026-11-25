@@ -369,6 +369,7 @@ class GameViewController(
     private var rewindFramesEnabled = false
     private var rewindingApplied = false
     private var audioSpeed = -1.0
+    private var lastAudioFromDsMusic = false
     private var pictureWindow: com.pokedaisy.app.WideCamera.Window? = null
 
     private val loop = IosEmulatorLoop(
@@ -994,6 +995,7 @@ class GameViewController(
         dsSteadyMusic = false
         dsHoldMusic = false
         dsMusicOk = true
+        lastAudioFromDsMusic = false
         audio.clearDsMusic()
         performanceObserver = null
         beforeStateChange = {}
@@ -1129,6 +1131,11 @@ class GameViewController(
             audio.volume = if (muted) 0f else volume
             audio.steadyClip(steadyClip.takeUnless { rewindingApplied })
             val dsMusicActive = dsSteadyMusic && !rewindingApplied && !muted && volume > 0f
+            if (dsMusicActive != lastAudioFromDsMusic) {
+                lastAudioFromDsMusic = dsMusicActive
+                audio.ring.requestDiscard()
+                if (!dsMusicActive) audio.clearDsMusic()
+            }
             val mutedFrame = if (dsMusicActive) false else shouldMuteFrameAudio(rate, postRate)
             audio.liveMuted = mutedFrame
             if (dsMusicActive) {

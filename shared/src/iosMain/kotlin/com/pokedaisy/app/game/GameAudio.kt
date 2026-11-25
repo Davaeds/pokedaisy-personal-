@@ -4,6 +4,7 @@ package com.pokedaisy.app.game
 
 import com.pokedaisy.app.SteadyMusicClip
 import com.pokedaisy.app.core.PkApiCore
+import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -25,8 +26,10 @@ class GameAudio {
     val ring = AudioRing(4096)
     private val scratch = ShortArray(8192)
     private val dsMusicOut = ShortArray(4096)
+    // Emu-thread owned partial-write cursor; cross-thread resets go through dsMusicResetPending.
     private var dsMusicPos = 0
     private var dsMusicLeft = 0
+    private val dsMusicResetPending = atomic(false)
     private val lock = SynchronizedObject()
     private var released = false
     private var engine: AVAudioEngine? = null
@@ -135,6 +138,10 @@ class GameAudio {
         targetFrames: Int = ring.capacityFrames,
         maxRuns: Int = 4,
     ): Int {
+        if (dsMusicResetPending.compareAndSet(true, false)) {
+            dsMusicPos = 0
+            dsMusicLeft = 0
+        }
         var writtenTotal = 0
         var runs = 0
         while (ring.available < targetFrames) {
@@ -153,10 +160,12 @@ class GameAudio {
         return writtenTotal
     }
 
-    /** Drops any buffered DS STEADY music samples (when a new copy starts, stops, or audio stops). */
+    /**
+     * Marks any buffered DS STEADY music samples for discard on the next emu-thread [pushDsMusic].
+     * Safe to call from any thread (including Main during pause/close) without racing the emu thread.
+     */
     fun clearDsMusic() {
-        dsMusicPos = 0
-        dsMusicLeft = 0
+        dsMusicResetPending.value = true
     }
 
     fun stop() {

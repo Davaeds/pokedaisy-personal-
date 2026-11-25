@@ -76,8 +76,10 @@ internal class DsSteadyMusic(
     private var state: Int = -1
     private var stateSeen: Int = -1
     private var stateFrames: Int = 0
+    private val resetPending = atomic(false)
 
     fun step(mode: FfMusicMode, wantsFf: Boolean, dsHeldFast: Boolean) {
+        if (resetPending.compareAndSet(true, false)) invalidateOnEmuThread()
         holdMusic = dsHeldFast && !wantsFf
         val dsBgm = if (ok && (mode == FfMusicMode.STEADY && wantsFf || holdMusic)) backend.bgm() else -1
         if (dsBgm >= 0) {
@@ -125,7 +127,16 @@ internal class DsSteadyMusic(
         }
     }
 
-    fun reset() {
+    /** Safe to call from any thread (e.g. Main close); consumed on the emu thread before the next [step]. */
+    fun requestReset() {
+        resetPending.value = true
+        onClearBuffer()
+    }
+
+    /** Emu thread only (state load, undo-load, teardown): stops any running copy and clears song/settle tracking. */
+    fun invalidateOnEmuThread() {
+        resetPending.value = false
+        if (playing) backend.stop()
         playing = false
         holdMusic = false
         bgm = -1
@@ -208,6 +219,14 @@ internal class IosSteadyMusic(
         }
     }
 
+    /** Emu thread only (state load / teardown): stops any running DS music copy so a fresh one starts. */
+    fun invalidateDsOnEmuThread() {
+        val ds = dsMusic ?: return
+        ds.invalidateOnEmuThread()
+        game.dsSteadyMusic = false
+        game.dsHoldMusic = false
+    }
+
     /** Main thread, on game close. */
     fun close() {
         closed = true
@@ -219,7 +238,7 @@ internal class IosSteadyMusic(
             current
         }
         pipe?.worker?.stop()
-        dsMusic?.reset()
+        dsMusic?.requestReset()
         game.steadyClip = null
         game.steadyAwaiting = false
         game.dsSteadyMusic = false
