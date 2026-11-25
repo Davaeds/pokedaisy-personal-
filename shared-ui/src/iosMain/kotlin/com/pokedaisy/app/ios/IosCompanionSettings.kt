@@ -25,7 +25,35 @@ import com.pokedaisy.app.game.GameViewController
 
 private val IOS_FF_MUSIC_MODES = FfMusicMode.entries
 private val IOS_DS_GAME_SPEEDS = com.pokedaisy.app.companion.PlaybackPolicy.SPEED_STEPS.filter { it >= 0.5f }.sorted()
-internal const val DS_GPU_BOOTING_KEY = "ds_gpu_booting"
+
+/**
+ * Crash-safe POSIX marker file for DS GPU 3D startup: unlike NSUserDefaults (flushed asynchronously
+ * over XPC to cfprefsd), a POSIX file in Caches survives an immediate SIGSEGV inside Metal/ANGLE.
+ */
+internal object DsGpuBootGuard {
+    private val markerPath: String by lazy {
+        val caches = platform.Foundation.NSSearchPathForDirectoriesInDomains(
+            platform.Foundation.NSCachesDirectory,
+            platform.Foundation.NSUserDomainMask,
+            true,
+        ).firstOrNull() as? String ?: platform.Foundation.NSTemporaryDirectory()
+        "$caches/ds_gpu_booting"
+    }
+
+    fun isArmed(): Boolean = platform.posix.access(markerPath, platform.posix.F_OK) == 0
+
+    fun arm() {
+        val fd = platform.posix.open(markerPath, platform.posix.O_CREAT or platform.posix.O_WRONLY or platform.posix.O_TRUNC, 0x180)
+        if (fd >= 0) {
+            platform.posix.fsync(fd)
+            platform.posix.close(fd)
+        }
+    }
+
+    fun clear() {
+        platform.posix.unlink(markerPath)
+    }
+}
 
 /**
  * The companion's SETTINGS on the iPad: shared battle and appearance options, playback and sound, kept in the
@@ -380,11 +408,9 @@ internal class IosCompanionSettings(
         val clamped = scale.coerceIn(1, 8)
         iosPreferences.dsResolution = clamped
         if (clamped > 1 && game != null) {
-            d.setBool(true, DS_GPU_BOOTING_KEY)
-            d.synchronize()
+            DsGpuBootGuard.arm()
         } else if (clamped <= 1) {
-            d.setBool(false, DS_GPU_BOOTING_KEY)
-            d.synchronize()
+            DsGpuBootGuard.clear()
         }
         game?.ndsScale = clamped
     }
