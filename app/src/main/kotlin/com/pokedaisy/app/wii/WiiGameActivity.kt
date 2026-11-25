@@ -28,7 +28,9 @@ import com.pokedaisy.app.Prefs
 import com.pokedaisy.app.Screens
 import com.pokedaisy.app.companion.data.GameKind
 import com.pokedaisy.app.companion.data.MemoryReader
+import com.pokedaisy.app.companion.data.PbrArt
 import com.pokedaisy.app.companion.data.PbrReader
+import com.pokedaisy.app.companion.data.RomArt
 import com.pokedaisy.app.companion.data.SnapshotView
 import com.pokedaisy.app.companion.data.TelemetryDecodeException
 import com.pokedaisy.app.companion.data.activeGame
@@ -40,6 +42,7 @@ import com.pokedaisy.app.companion.ui.CompanionScreen
 import com.pokedaisy.app.companion.ui.OptionColors
 import com.pokedaisy.app.companion.ui.theme.AppTheme
 import java.io.File
+import okio.Path.Companion.toOkioPath
 import kotlin.concurrent.thread
 import kotlin.math.abs
 
@@ -84,6 +87,8 @@ class WiiGameActivity : ComponentActivity() {
         /** How often the companion reads the battle. */
         private const val SAMPLE_MS = 500L
         private const val CURSOR_MS = 100L
+        /** Battle Revolution's game ids (RPBE01 the US disc; the others' letters after RPB). */
+        private const val PBR_ID = "RPB"
 
         /** Dolphin is set up once per process ([WiiNative.init]); a second game in it reuses that. */
         @Volatile private var initialised = false
@@ -161,6 +166,20 @@ class WiiGameActivity : ComponentActivity() {
         }
         audioThread = thread(name = "pokedaisy-wii-audio") { playAudio() }
         sampleThread = thread(name = "pokedaisy-wii-sample") { sample() }
+        if (gameId?.startsWith(PBR_ID) == true) extractArt(disc)
+    }
+
+    /** Battle Revolution's Pokemon faces for the companion, rebuilt from the player's disc once ([PbrArt]). */
+    private fun extractArt(disc: File) {
+        val dir = RomArt.dir(filesDir.toOkioPath())
+        if (PbrArt.extracted(dir)) return
+        thread(name = "pokedaisy-wii-art") {
+            runCatching {
+                val faces = WiiNative.readDiscFile(disc.absolutePath, PbrArt.FACE_ARCHIVE, 32 shl 20) ?: error("no ${PbrArt.FACE_ARCHIVE}")
+                val table = WiiNative.readDiscFile(disc.absolutePath, PbrArt.TABLE_ARCHIVE, 32 shl 20) ?: error("no ${PbrArt.TABLE_ARCHIVE}")
+                if (PbrArt.extract(faces, table, dir)) RomArt.announce() else error("the faces didn't read")
+            }.onFailure { Log.w(TAG, "faces failed", it) }
+        }
     }
 
     /** The game's memory as [PbrReader] reads it, one range a call. */

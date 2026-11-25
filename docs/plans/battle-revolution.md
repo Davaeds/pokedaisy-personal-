@@ -184,8 +184,20 @@ that leaves the game on the same menu with the cursor on the button is pressed a
 that button). The game's cursor shows as the orange frame on the companion's buttons ([BattleInput.menuCursor], polled
 every 100 ms). POKéMON and GIVE IN press the game's own (its party screen and its "give in?" question).
 
-Not yet: Pokemon icons (the companion's come from a DS cart's art, which a PBR player may not have: they're on the disc
-too); the party screen's slot ids (a switch from the companion); a real device; the one-screen companion window.
+**Pokemon icons** (`PbrArt`, shared): the game's own round faces, read off the player's disc the first time it starts
+(`WiiNative.readDiscFile`: Dolphin's DiscIO, so RVZ / WIA / ISO alike) into rom-art's `wii/pbr/faces/<species>.png` and
+`shiny/`, never bundled; `activeMonSpriteDir` points there while `battleRevolution` runs. Where: `menu_face.fsys`, an FSYS
+archive (Colosseum / XD's: an entry table, LZSS-packed files) of GX textures, 8-bit indexed in 8 x 4 tiles with a
+256-colour RGB5A3 palette, 48 x 96 (the face over its shiny colours) or 96 x 96 (a blink's two frames side by side);
+`common.fsys` file 0x1D9D maps species to faces (16-byte records from BULBASAUR: male face, a picture, female face, its
+picture; forms after 493). `PbrArtTest` (hand-built data; `POKEDAISY_PBR_FILES` = a folder with the two archives for the
+real ones). Checked on the emulator: 493 faces and 493 shiny written from the RVZ, shown in PARTY, INFO and the foe strip.
+
+The party records' gender is the DS's bitfield byte packed from the top bit by the Wii's compiler: bits 6-5 (0 male,
+1 female, 2 none) at block B +0x18. Found when DRAGONAIR showed male (the game: female); `PbrReaderTest` pins it.
+
+Not yet: the female faces (the table has them; the icon path goes by species alone); the party screen's slot ids (a
+switch from the companion); a real device; the one-screen companion window.
 
 ## Milestones
 

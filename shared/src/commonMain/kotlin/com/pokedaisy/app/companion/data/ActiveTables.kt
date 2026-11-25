@@ -903,6 +903,8 @@ val activeMonSpriteDir: String get() = when {
     black -> NdsArt.BLACK_ICONS
     renegade -> NdsArt.RENEGADE_ICONS
     dp -> NdsArt.DIAMOND_ICONS
+    // Battle Revolution runs as PLATINUM: its own faces, rebuilt from the disc (PbrArt).
+    battleRevolution -> PbrArt.FACES
     platinum -> NdsArt.PLATINUM_ICONS   // the cart's icon archive, rebuilt from it (NdsArt)
     origin -> NdsArt.ORIGIN_ICONS
     heartfelt -> NdsArt.HEARTFELT_ICONS

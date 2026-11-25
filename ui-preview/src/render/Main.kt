@@ -2044,6 +2044,15 @@ fun main(args: Array<String>) {
         com.pokedaisy.app.companion.data.battleRevolution = true
         // A game is up (WiiGameActivity's onResume): its skin applies.
         com.pokedaisy.app.companion.ui.OptionColors.inGame = true
+        // -PpbrFiles: the faces from the disc's archives, as the activity rebuilds them.
+        System.getProperty("pbrFiles").orEmpty().takeIf { it.isNotBlank() }?.let { path ->
+            val dir = RomArt.dir(android.content.Context().filesDir.toOkioPath())
+            val ok = com.pokedaisy.app.companion.data.PbrArt.extract(
+                File(path, com.pokedaisy.app.companion.data.PbrArt.FACE_ARCHIVE).readBytes(),
+                File(path, com.pokedaisy.app.companion.data.PbrArt.TABLE_ARCHIVE).readBytes(), dir,
+            )
+            println("pbr faces: $ok")
+        }
         listOf(
             Shot("pbr-battle", bw, bh, bd, pbrCompanion("BATTLE", "pbr_battle_asleep")),
             Shot("pbr-battle-moves", bw, bh, bd, pbrCompanion("BATTLE", "pbr_battle", cursor = 1)),

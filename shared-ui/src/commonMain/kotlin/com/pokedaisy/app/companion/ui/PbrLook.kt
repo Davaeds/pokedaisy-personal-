@@ -494,7 +494,7 @@ internal fun PbrPartyScreen(party: List<MonView>, onMonClick: (MonView) -> Unit)
     }
 }
 
-/** A card's face (over [PbrButton]'s glass), after the game's party screen: the icon in a round dark frame with the
+/** A card's face (over [PbrButton]'s glass), after the game's party screen: the game's own round face with the
  * level under it, the name and gender, the HP bar behind a red HP box; the held item and the HP on the last line (the
  * types are in the summary a tap away). */
 @Composable
@@ -503,14 +503,13 @@ private fun PbrPartyCard(mon: MonView, unit: Float) {
     fun u(v: Float): Dp = with(d) { (v * unit).toDp() }
     Box(Modifier.fillMaxSize().padding(start = u(8f), end = u(10f), top = u(14f), bottom = u(6f))) {
         Column(Modifier.align(Alignment.CenterStart).width(u(72f)), horizontalAlignment = Alignment.CenterHorizontally) {
-            // The icon's round frame: dark, a pale rim, as the game's.
+            // The game's face comes in its own round silver frame (PbrArt); a dark disc stands in until it's read.
             Box(
-                Modifier.size(u(60f)).drawBehind {
-                    drawCircle(Color(0xFF2D3E46))
-                    drawCircle(Color(0xFF787F84), style = Stroke(2.4f * unit))
+                Modifier.size(u(62f)).drawBehind {
+                    drawCircle(Color(0xFF2D3E46), radius = size.minDimension * 0.46f)
                 },
                 contentAlignment = Alignment.Center,
-            ) { SpeciesIcon(mon.iconAsset, size = u(52f)) }
+            ) { SpeciesIcon(mon.iconAsset, size = u(62f)) }
             if (!mon.isEgg) PbrText(tr("LV {0}", mon.level), u(15f), weight = FontWeight.Bold)
         }
         Column(Modifier.fillMaxSize().padding(start = u(80f)), verticalArrangement = Arrangement.SpaceBetween) {

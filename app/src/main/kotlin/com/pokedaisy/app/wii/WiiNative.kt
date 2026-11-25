@@ -53,6 +53,10 @@ object WiiNative {
 
     @JvmStatic private external fun probe(path: String): String?
 
+    /** A file of the disc's game partition by its path ("menu_face.fsys"), read whole; null when it isn't there or is
+     * past [maxBytes]. Works without a running game (its own volume). */
+    @JvmStatic external fun readDiscFile(disc: String, file: String, maxBytes: Int): ByteArray?
+
     /** Once per process, before anything else: Dolphin's user folder (NAND, states) and its Sys folder ([WiiFiles]);
      * [debugLog] sends Dolphin's own log (warnings and up) to logcat. */
     @JvmStatic external fun init(userDir: String, sysDir: String, debugLog: Boolean): Boolean

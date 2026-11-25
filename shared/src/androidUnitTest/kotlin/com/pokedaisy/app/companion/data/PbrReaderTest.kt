@@ -84,6 +84,8 @@ class PbrReaderTest {
         assertEquals(111, out.species)   // RHYHORN
         assertEquals(131 to 143, out.hp to out.maxHp)
         assertEquals(listOf(18, 111, 148), t.party.map { it.species })   // PIDGEOT, RHYHORN, DRAGONAIR
+        // As the game's own screens show them: DRAGONAIR female, the others male.
+        assertEquals(listOf(GENDER_SYMBOL_MALE, GENDER_SYMBOL_MALE, GENDER_SYMBOL_FEMALE), t.party.map { it.genderSymbol })
         assertEquals(119 to 144, t.party[0].hp to t.party[0].maxHp)
         assertEquals(66, t.battleMons[BATTLE_POS_OPPONENT_LEFT].hp)
         assertEquals(66, t.enemyParty[0].hp)

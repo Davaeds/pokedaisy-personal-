@@ -84,9 +84,11 @@ object PbrReader {
             status = u32(b, o + 0x88),
             moves = IntArray(4) { u16(b, m + it * 2) },
             pp = IntArray(4) { u8(b, m + 8 + it) },
-            genderSymbol = when {
-                flags and 4 != 0 -> GENDER_SYMBOL_NONE
-                flags and 2 != 0 -> GENDER_SYMBOL_FEMALE
+            // The DS's bitfield byte (fateful encounter, gender, form) packed from the top bit down by the Wii's
+            // compiler: gender is bits 6-5 (0 male, 1 female, 2 none), not the DS's bits 1-2.
+            genderSymbol = when ((flags shr 5) and 3) {
+                1 -> GENDER_SYMBOL_FEMALE
+                2 -> GENDER_SYMBOL_NONE
                 else -> GENDER_SYMBOL_MALE
             },
             exp = u32(b, a + 8),

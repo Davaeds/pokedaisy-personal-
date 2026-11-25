@@ -49,7 +49,9 @@
 #include "Core/Movie.h"
 #include "Core/State.h"
 #include "Core/System.h"
+#include "DiscIO/DiscExtractor.h"
 #include "DiscIO/Enums.h"
+#include "DiscIO/Filesystem.h"
 #include "DiscIO/Volume.h"
 #include "InputCommon/ControllerInterface/ControllerInterface.h"
 #include "InputCommon/ControllerInterface/Touch/InputOverrider.h"
@@ -240,6 +242,28 @@ JNIEXPORT jstring JNICALL FN(probe)(JNIEnv* env, jclass, jstring path)
                           std::to_string(static_cast<int>(volume->GetVolumeType())) + "\t" +
                           volume->GetInternalName();
   return env->NewStringUTF(out.c_str());
+}
+
+// A file of the disc's game partition ("menu_face.fsys"), read whole; null when the disc or the file isn't there or is
+// past [max_bytes]. For the companion's art, read from the player's own disc (PbrArt), never bundled.
+JNIEXPORT jbyteArray JNICALL FN(readDiscFile)(JNIEnv* env, jclass, jstring disc, jstring file, jint max_bytes)
+{
+  auto volume = DiscIO::CreateVolume(JString(env, disc));
+  if (!volume)
+    return nullptr;
+  const DiscIO::Partition partition = volume->GetGamePartition();
+  const DiscIO::FileSystem* fs = volume->GetFileSystem(partition);
+  if (!fs)
+    return nullptr;
+  const auto info = fs->FindFileInfo(JString(env, file));
+  if (!info || info->IsDirectory() || info->GetSize() > static_cast<u64>(max_bytes))
+    return nullptr;
+  std::vector<u8> buffer(info->GetSize());
+  if (DiscIO::ReadFile(*volume, partition, info.get(), buffer.data(), buffer.size()) != buffer.size())
+    return nullptr;
+  jbyteArray out = env->NewByteArray(static_cast<jsize>(buffer.size()));
+  env->SetByteArrayRegion(out, 0, static_cast<jsize>(buffer.size()), reinterpret_cast<const jbyte*>(buffer.data()));
+  return out;
 }
 
 JNIEXPORT void JNICALL FN(setSurface)(JNIEnv* env, jclass, jobject surface)

@@ -144,6 +144,8 @@ tasks.register<JavaExec>("render") {
     systemProperty("ndsFixture", (project.findProperty("ndsFixture") as String?) ?: "")
     // -PpbrFixture=true -Pgame=PLATINUM: Battle Revolution's battle (the pbr_battle* fixtures through PbrReader), pbr-* shots.
     systemProperty("pbrFixture", (project.findProperty("pbrFixture") as String?) ?: "")
+    // -PpbrFiles=<dir holding the disc's menu_face.fsys and common.fsys>: its Pokemon faces (PbrArt), never committed.
+    systemProperty("pbrFiles", (project.findProperty("pbrFiles") as String?) ?: "")
     // -PdsBattleShots=<dir>: the ds-battle-* shots over that folder's <game>.png (a DS top screen, 256x192, e.g. nds_dump's
     // battle frames cropped) instead of a plain stand-in. Game art: look at the PNGs, never commit them.
     systemProperty("dsBattleShots", (project.findProperty("dsBattleShots") as String?) ?: "")
