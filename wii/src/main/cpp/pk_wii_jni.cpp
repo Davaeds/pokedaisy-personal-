@@ -25,6 +25,7 @@
 #include "Common/CommonTypes.h"
 #include "Common/Event.h"
 #include "Common/FileUtil.h"
+#include "Common/Logging/LogManager.h"
 #include "Common/MsgHandler.h"
 #include "Common/WindowSystemInfo.h"
 #include "Core/Boot/Boot.h"
@@ -156,7 +157,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*)
 
 // Once per process: Dolphin's user folder (its NAND, states, config) and its Sys folder (game settings, shaders),
 // copied out of the APK by the app.
-JNIEXPORT jboolean JNICALL FN(init)(JNIEnv* env, jclass, jstring user_dir, jstring sys_dir)
+JNIEXPORT jboolean JNICALL FN(init)(JNIEnv* env, jclass, jstring user_dir, jstring sys_dir, jboolean debug_log)
 {
   File::SetSysDirectory(JString(env, sys_dir));
   UICommon::SetUserDirectory(JString(env, user_dir));
@@ -165,6 +166,15 @@ JNIEXPORT jboolean JNICALL FN(init)(JNIEnv* env, jclass, jstring user_dir, jstri
   // Dolphin's analytics (never sent: built without them) still ask the device's details through this on Android.
   DolphinAnalytics::AndroidSetGetValFunc([](std::string) { return std::string(); });
   UICommon::Init();
+  // Debug builds: Dolphin's own log (warnings and up, every type) into logcat.
+  if (debug_log)
+  {
+    auto* logs = Common::Log::LogManager::GetInstance();
+    logs->SetConfigLogLevel(Common::Log::LogLevel::LWARNING);
+    for (int t = 0; t < static_cast<int>(Common::Log::LogType::NUMBER_OF_LOGS); ++t)
+      logs->SetEnable(static_cast<Common::Log::LogType>(t), true);
+    logs->EnableListener(Common::Log::LogListener::CONSOLE_LISTENER, true);
+  }
 
   // Sound comes out of the mixer through audio() into the app's own track; the clock is the device's.
   Config::SetBase(Config::MAIN_AUDIO_BACKEND, std::string("No Audio Output"));

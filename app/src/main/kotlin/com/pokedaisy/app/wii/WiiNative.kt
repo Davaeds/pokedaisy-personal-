@@ -53,8 +53,9 @@ object WiiNative {
 
     @JvmStatic private external fun probe(path: String): String?
 
-    /** Once per process, before anything else: Dolphin's user folder (NAND, states) and its Sys folder ([WiiFiles]). */
-    @JvmStatic external fun init(userDir: String, sysDir: String): Boolean
+    /** Once per process, before anything else: Dolphin's user folder (NAND, states) and its Sys folder ([WiiFiles]);
+     * [debugLog] sends Dolphin's own log (warnings and up) to logcat. */
+    @JvmStatic external fun init(userDir: String, sysDir: String, debugLog: Boolean): Boolean
     /** The surface Dolphin draws into; null when it goes away (the game pauses until one comes back). */
     @JvmStatic external fun setSurface(surface: Surface?)
     /** Boots the disc and runs it on the calling thread until [stop]: 0 after a stop, 1 when it didn't boot. */

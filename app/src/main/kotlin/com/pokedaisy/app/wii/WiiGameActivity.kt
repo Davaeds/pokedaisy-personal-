@@ -1,5 +1,6 @@
 package com.pokedaisy.app.wii
 
+import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -15,18 +16,38 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.pokedaisy.app.DualScreenPresentation
+import com.pokedaisy.app.Prefs
+import com.pokedaisy.app.Screens
+import com.pokedaisy.app.companion.data.GameKind
+import com.pokedaisy.app.companion.data.MemoryReader
+import com.pokedaisy.app.companion.data.PbrReader
+import com.pokedaisy.app.companion.data.SnapshotView
+import com.pokedaisy.app.companion.data.TelemetryDecodeException
+import com.pokedaisy.app.companion.data.activeGame
+import com.pokedaisy.app.companion.data.battleRevolution
+import com.pokedaisy.app.companion.data.buildSnapshotView
 import com.pokedaisy.app.companion.i18n.tr
+import com.pokedaisy.app.companion.ui.CompanionBack
+import com.pokedaisy.app.companion.ui.CompanionScreen
+import com.pokedaisy.app.companion.ui.OptionColors
+import com.pokedaisy.app.companion.ui.theme.AppTheme
 import java.io.File
 import kotlin.concurrent.thread
 import kotlin.math.abs
 
 /**
  * A Wii game (FeatureFlags.wii, Battle Revolution first: docs/plans/battle-revolution.md) on Dolphin ([WiiNative]),
- * drawn by Dolphin into this activity's [SurfaceView]. Its own screen for now, like the PC games' first version: no
- * companion yet (milestone 4), the game alone.
+ * drawn by Dolphin into this activity's [SurfaceView]. Its own screen for now, like the PC games' first version. With a
+ * second screen the companion is there ([CompanionScreen]: PARTY and, in a battle, BATTLE), fed by [PbrReader] about twice
+ * a second; PBR runs as PLATINUM for the names and moves ([battleRevolution]).
  *
  * Controls: the device's buttons are the Wii Remote's (A, B, the D-pad; X = 2, Y = 1, START = +, SELECT = -), the
  * remote held upright, as the game starts (its OPTIONS can switch it to sideways, which turns the D-pad: [sideways]).
@@ -38,11 +59,15 @@ class WiiGameActivity : ComponentActivity() {
     companion object {
         /** The disc image's path. */
         const val EXTRA_DISC = "disc"
+        /** Debug builds: a Dolphin state loaded once the game runs (a battle from native-capture/wii_dump). */
+        const val EXTRA_STATE = "state"
         private const val TAG = "pokedaisy/wii"
         /** How long a tap's A is held, so the game reads it. */
         private const val TAP_A_MS = 80L
         /** The right stick's pointer speed: screen widths a second at full tilt. */
         private const val STICK_SPEED = 1.2f
+        /** How often the companion reads the battle. */
+        private const val SAMPLE_MS = 500L
 
         /** Dolphin is set up once per process ([WiiNative.init]); a second game in it reuses that. */
         @Volatile private var initialised = false
@@ -51,6 +76,11 @@ class WiiGameActivity : ComponentActivity() {
     private lateinit var surface: SurfaceView
     private var gameThread: Thread? = null
     private var audioThread: Thread? = null
+    private var sampleThread: Thread? = null
+    /** What the companion shows: LOADING until a sample comes in. */
+    private var snapshot by mutableStateOf(SnapshotView(connected = true, game = GameKind.PLATINUM))
+    private val companionBack = CompanionBack()
+    private var presentation: DualScreenPresentation? = null
     @Volatile private var running = false
     private var keyBits = 0
     private var stickBits = 0
@@ -97,7 +127,8 @@ class WiiGameActivity : ComponentActivity() {
             if (gameId != null) runCatching { WiiFiles.backupSave(this, gameId) }
                 .onFailure { Log.w(TAG, "save backup failed", it) }
             if (!initialised) {
-                initialised = WiiNative.init(WiiFiles.userDir(this).absolutePath, WiiFiles.sysDir(this).absolutePath)
+                initialised = WiiNative.init(WiiFiles.userDir(this).absolutePath, WiiFiles.sysDir(this).absolutePath,
+                    com.pokedaisy.app.BuildConfig.DEBUG)
             }
             val status = if (initialised) WiiNative.run(disc.absolutePath) else 1
             Log.i(TAG, "game ended: $status")
@@ -105,6 +136,48 @@ class WiiGameActivity : ComponentActivity() {
             runOnUiThread { if (!isFinishing) finish() }
         }
         audioThread = thread(name = "pokedaisy-wii-audio") { playAudio() }
+        sampleThread = thread(name = "pokedaisy-wii-sample") { sample() }
+    }
+
+    /** The game's memory as [PbrReader] reads it, one range a call. */
+    private val memory = object : MemoryReader {
+        override fun readCoreMemory(addr: Long, size: Int): ByteArray =
+            WiiNative.readMemory(intArrayOf(addr.toInt(), size)) ?: throw TelemetryDecodeException("no game")
+    }
+
+    /** The battle read every [SAMPLE_MS] into [snapshot] while the game runs. */
+    private fun sample() {
+        var lastFrames = 0L
+        var lastAt = SystemClock.uptimeMillis()
+        var state = intent?.getStringExtra(EXTRA_STATE)?.takeIf { com.pokedaisy.app.BuildConfig.DEBUG }
+        while (running) {
+            SystemClock.sleep(SAMPLE_MS)
+            if (state != null && WiiNative.frames() > 120) {
+                Log.i(TAG, "loading state $state")
+                WiiNative.loadState(state)
+                state = null
+            }
+            // Debug builds: the game's speed in the log every few seconds (VI fields a second; 60 = full speed).
+            val now = SystemClock.uptimeMillis()
+            if (com.pokedaisy.app.BuildConfig.DEBUG && now - lastAt >= 5000) {
+                val frames = WiiNative.frames()
+                Log.d(TAG, "fps=%.1f".format((frames - lastFrames) * 1000.0 / (now - lastAt)))
+                lastFrames = frames
+                lastAt = now
+            }
+            val t = runCatching { PbrReader.read(memory) }.getOrNull() ?: continue
+            val view = runCatching { buildSnapshotView(t).copy(game = GameKind.PLATINUM) }
+                .onFailure { Log.w(TAG, "snapshot failed", it) }.getOrNull() ?: continue
+            runOnUiThread { snapshot = view }
+        }
+    }
+
+    private fun showSecondScreen() {
+        if (presentation != null) return
+        val display = (if (Prefs(this).singleScreen) null else Screens.second(this)) ?: return
+        presentation = DualScreenPresentation(this, display) { ctx: Context ->
+            ComposeView(ctx).apply { setContent { AppTheme { CompanionScreen(snapshot = snapshot, back = companionBack) } } }
+        }.also { runCatching { it.show() } }
     }
 
     /** The game's sound, pulled from Dolphin's mixer into a track of our own until the game ends. */
@@ -156,7 +229,11 @@ class WiiGameActivity : ComponentActivity() {
         else -> WiiNative.Button.DOWN
     }
 
-    private fun pushButtons() = WiiNative.setButtons(keyBits or stickBits or (if (tapA) WiiNative.Button.A else 0))
+    private fun pushButtons() {
+        val bits = keyBits or stickBits or (if (tapA) WiiNative.Button.A else 0)
+        if (com.pokedaisy.app.BuildConfig.DEBUG) Log.d(TAG, "buttons ${Integer.toBinaryString(bits)}")
+        WiiNative.setButtons(bits)
+    }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
@@ -234,11 +311,18 @@ class WiiGameActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         if (running) WiiNative.setPaused(true)
+        presentation?.dismiss()
+        presentation = null
     }
 
     override fun onResume() {
         super.onResume()
+        // The companion's tables: Platinum's, PBR's own screens only (ActiveTables' battleRevolution).
+        activeGame = GameKind.PLATINUM
+        battleRevolution = true
+        OptionColors.inGame = true
         if (running) WiiNative.setPaused(false)
+        showSecondScreen()
     }
 
     override fun onDestroy() {
@@ -246,6 +330,8 @@ class WiiGameActivity : ComponentActivity() {
         running = false
         gameThread?.join(5000)
         audioThread?.join(1000)
+        sampleThread?.join(1000)
+        battleRevolution = false
         super.onDestroy()
     }
 }

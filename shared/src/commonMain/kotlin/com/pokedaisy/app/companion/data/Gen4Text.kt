@@ -57,6 +57,12 @@ object Gen4Text {
     fun name(b: ByteArray, off: Int, max: Int): String =
         decode(IntArray(max) { if (off + it * 2 + 1 < b.size) u16(b, off + it * 2) else 0xFFFF })
 
+    /** [name] for big-endian characters: Battle Revolution's copies of Gen 4 records ([PbrReader]). */
+    fun nameBigEndian(b: ByteArray, off: Int, max: Int): String = decode(IntArray(max) {
+        val o = off + it * 2
+        if (o + 1 < b.size) ((b[o].toInt() and 0xFF) shl 8) or (b[o + 1].toInt() and 0xFF) else 0xFFFF
+    })
+
     private fun decode(codes: IntArray): String {
         val sb = StringBuilder()
         var j = 0

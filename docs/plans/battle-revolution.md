@@ -131,6 +131,23 @@ steps are called one by one) and the analytics' device query (`AndroidSetGetValF
 Not yet: a real device (the Thor), its speed and sound; FF / states / the second screen; frontend launches
 (LaunchActivity); the companion (milestone 4).
 
+## Milestone 4: the companion (started 2026-11-25)
+
+`PbrReader` (shared, `PbrReaderTest` over the three fixtures) reads the battle into the DS games' `Telemetry`: both
+battlers (Platinum's BattleMon, big-endian), both live parties (the foe's as the FOE TEAM), the selection state as the
+battle input (1 action, 3 moves, else busy). PBR runs as PLATINUM for the names, moves and items, with
+`battleRevolution` set (ActiveTables): the companion shows PARTY and, in a battle, BATTLE, and no gear. WiiGameActivity
+samples every 500 ms and puts `CompanionScreen` on a second screen (checked on the emulator with an overlay display:
+PARTY, empty before a battle).
+
+Found on the emulator: buttons reach the game (a tap's 80 ms of A takes the title once it's up; `input keyevent` is
+too short, ~1 frame), 60 fps through SwiftShader; the pointer lands near the finger, not under it (a tap at 0.30, -0.67
+of the picture drew it at about 0.23, -0.75): the finger's place needs Dolphin's IR mapping undone. A Dolphin state
+from wii_dump (Mac) didn't load in the app (no message in the log: Dolphin says why on screen only); debug builds take
+`--es state <file>` to try one.
+
+Not yet: the companion during a battle on a device; battle buttons; the one-screen companion window.
+
 ## Milestones
 
 1. Spike (Mac, headless): Dolphin builds inside our tree; `wii_dump` boots the disc to the title; a new game saved. Done.
