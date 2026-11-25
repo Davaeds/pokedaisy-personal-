@@ -221,12 +221,17 @@ data class TradeMon(
 }
 
 /** The game an offer comes from or goes to, and what the other side's checks need of it (functions/friends.js' cleanGame). */
-data class TradeGame(val key: String, val title: String, val family: String, val national: Boolean, val linkRs: Boolean, val english: Boolean) {
-    fun toMap(): Map<String, Any?> = mapOf("key" to key, "title" to title, "family" to family, "national" to national, "linkRs" to linkRs, "english" to english)
+data class TradeGame(
+    val key: String, val title: String, val family: String, val national: Boolean, val linkRs: Boolean, val english: Boolean,
+    /** A DS game's highest item id (its cart's): the other side checks a held item against it. 0 = not said. */
+    val maxItem: Int = 0,
+) {
+    fun toMap(): Map<String, Any?> = mapOf("key" to key, "title" to title, "family" to family, "national" to national, "linkRs" to linkRs,
+        "english" to english, "maxItem" to maxItem)
     companion object {
         fun of(m: Map<String, Any?>?): TradeGame? = m?.let {
             TradeGame(it["key"] as? String ?: "", it["title"] as? String ?: "", it["family"] as? String ?: return null,
-                it["national"] == true, it["linkRs"] != false, it["english"] == true)
+                it["national"] == true, it["linkRs"] != false, it["english"] == true, (it["maxItem"] as? Number)?.toInt() ?: 0)
         }
     }
 }

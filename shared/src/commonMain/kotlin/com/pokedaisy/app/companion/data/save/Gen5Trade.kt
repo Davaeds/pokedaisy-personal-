@@ -81,7 +81,7 @@ object Gen5Trade : TradeRules {
      * told again). The evolved one keeps its ability slot (personality bit 16; a hidden one becomes the new species'
      * hidden one), its gender read against the new species' ratio.
      */
-    private fun arrive(mon: Gen5BoxMon, to: TradeSide, evolve: Boolean, partner: SaveMon?): ByteArray {
+    internal fun arrive(mon: Gen5BoxMon, to: TradeSide, evolve: Boolean, partner: SaveMon?): ByteArray {
         val e = to.ed5
         if (!mon.isEgg) e.registerCaught(mon)
         val evo = evolution(mon, to, partner)?.takeIf { evolve } ?: return mon.encode()

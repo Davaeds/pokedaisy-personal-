@@ -28,7 +28,7 @@ import { toPrune, emailKey, listed, adminRefusal, freshSignIn } from './prune.js
 import { cleanOverrides, effectiveLimits, refreshGate, refreshAllGates, planOf, toEvict } from './gate.js';
 import { incomingOf, sheetRefusal, ART_MAX_BYTES } from './art.js';
 import {
-  makeFriendCode, normalizeFriendCode, displayFriendCode, cleanFriendName, canStep, OPEN_TRADE_STATES, cleanRecord, cleanMon, cleanGame,
+  makeFriendCode, normalizeFriendCode, displayFriendCode, cleanFriendName, canStep, OPEN_TRADE_STATES, cleanRecord, cleanMon, cleanGame, generationOf,
 } from './friends.js';
 import { signatureOk, memberChange } from './patreon.js';
 
@@ -439,6 +439,10 @@ export const tradeStep = onCall(call(), async (request) => {
       if (!(await tx.get(friendRef(who.uid, t.get('from')))).exists) throw new HttpsError('permission-denied', 'not friends');
       const answer = { record: cleanRecord(request.data?.record), mon: cleanMon(request.data?.mon), game: cleanGame(request.data?.game) };
       if (!answer.record || !answer.mon || !answer.game) throw new HttpsError('invalid-argument', 'answer');
+      // Games trade within their generation only (each side's own checks see the rest of the games' rules).
+      if (generationOf(answer.game.family.split(':')[0]) !== generationOf(String(t.get('offer.game.family')).split(':')[0])) {
+        throw new HttpsError('failed-precondition', "can't link");
+      }
       change.answer = answer;
     }
     if (role === 'to' && next === 'offered') change.answer = FieldValue.delete();

@@ -4579,6 +4579,15 @@ patron's Patreon email on the member list at that plan (their cloud sign-in must
 anyone by hand); leaving moves an entry Patreon made to `free` (saves kept, the free time counted from the first
 sign-in). An entry the admin removed is never let back in by a pledge. Without the document the webhook answers 503 and
 changes nothing.
+**DS trades between friends (the app only)**: the website has no cart, so Gen 4 / 5 saves trade in the app
+(`shared/.../save/CloudTradeSave.kt`: one sealed type over Gen 3's `Gen3CloudTrade`, `Gen4SaveEditor` + `Gen4Trade.arrive`,
+`Gen5SaveEditor` + `Gen5Trade.arrive` with the partner for Gen 5's traded-for evolutions). `CloudTrades` opens an nds head with
+the cart found by `Cloud.cartFinder` (the library ROM whose key is the head's), `NdsArt.readSaveTables` / `readGen5SaveTables`.
+An offer's game carries its family (`DP` / `PT` / `HGSS` / `BW` / `B2W2`, a hack as `<family>:<hack>`) and `maxItem` (the
+game's last item id, so a held item the other game lacks is refused on the sending side); functions/friends.js takes
+136-byte records for them and `tradeStep`'s accepting checks both games are one generation (`generationOf`). The web's
+trade rows show "In the app" for them. `CloudTradeSaveTest` over the synthetic DS saves.
+
 
 **Setup (once, the owner)**:
 1. Firebase console: Authentication on, upgraded to Identity Platform (blocking functions, TOTP); providers Google and

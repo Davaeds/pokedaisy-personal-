@@ -311,6 +311,14 @@ object Cloud {
     /** As [query], with the server's own words for a refusal ([CloudException.said]) for the screens. */
     fun <T> ask(block: (CloudSync) -> T, done: (T?, CloudException.Reason?, String?) -> Unit) {
         worker.execute {
+    /**
+     * The ROM on this device whose cloud key is the one asked for (a DS trade reads its cart), playable (an archive's
+     * inner ROM unpacked into the cache), or null. Blocking.
+     */
+    fun cartFinder(context: Context, roms: List<File>): (String) -> File? = { key ->
+        roms.firstOrNull { rom -> localGame(context, rom)?.gameKey == key }?.let { rom -> com.pokedaisy.app.RomArchive.playable(rom, context.cacheDir) ?: rom }
+    }
+
             val r = runCatching { block(engine() ?: throw CloudException(CloudException.Reason.SIGNED_OUT)) }
             val x = r.exceptionOrNull()
             main.post {
@@ -344,7 +352,7 @@ object Cloud {
                     }
                 }
                 bringInStep()
-                val out = block(CloudTrades(e.api))
+                val out = block(CloudTrades(e.api, cartFinder(context, roms)))
                 runCatching { bringInStep() }.onFailure { Log.w(TAG, "after a trade: ${it.javaClass.simpleName}") }
                 out
             }

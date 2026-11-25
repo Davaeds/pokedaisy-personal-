@@ -167,6 +167,12 @@ devices first (the page waits while one has it open). A trade stopped halfway (a
 
 ## The terms, in short
 
+DS games trade too, in the app only: Diamond, Pearl, Platinum, HeartGold and SoulSilver with each other, and Black, White,
+Black 2 and White 2 with each other, by those games' own rules (a Pokémon holding an item the other game doesn't have
+stays home). The app reads these trades with the game itself, so make each step on a device that has the game in its
+library. A ROM hack trades only with saves of the same hack. The web page lists DS trades but leaves their buttons to the
+app.
+
 - The cloud keeps your save files and their older copies, never games. Put only saves of games you own there.
 - Your saves are yours and private to your account. Nobody else can read them, and they aren't sold or shared.
 - Keep your own copies too: the cloud is a convenience, with no promise it never loses anything.

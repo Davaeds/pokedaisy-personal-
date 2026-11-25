@@ -225,7 +225,7 @@ test('a sprite sheet is kept only if its name is its SHA-256 and it is a sheet-s
 // ---- FRIENDS (functions/friends.js) ----
 
 import {
-  makeFriendCode, normalizeFriendCode, displayFriendCode, cleanFriendName, canStep, cleanRecord, cleanMon, cleanGame,
+  makeFriendCode, normalizeFriendCode, displayFriendCode, cleanFriendName, canStep, cleanRecord, cleanMon, cleanGame, generationOf,
 } from '../functions/friends.js';
 
 test('friend codes: 10 characters, typed back however they are written', () => {
@@ -265,8 +265,13 @@ test('an offer carries an 80-byte record and a Pokémon\'s plain facts only', ()
   assert.equal(cleanMon({ ...mon, name: 'x'.repeat(21) }), null);
   const key = 'a'.repeat(40);
   assert.deepEqual(cleanGame({ key, title: 'Pokémon Emerald', family: 'E', national: true, extra: 1 }),
-    { key, title: 'Pokémon Emerald', family: 'E', national: true, linkRs: true, english: false });
-  assert.equal(cleanGame({ key, title: 'x', family: 'BW' }), null);
+    { key, title: 'Pokémon Emerald', family: 'E', national: true, linkRs: true, english: false, maxItem: 0 });
+  assert.equal(cleanGame({ key, title: 'Pokémon HeartGold', family: 'HGSS', maxItem: 536 }).maxItem, 536, 'a DS game, its highest item');
+  assert.equal(cleanGame({ key, title: 'x', family: 'GSC' }), null);
+  assert.equal(cleanGame({ key, title: 'x', family: 'HGSS:../x' }), null);
+  assert.equal(cleanGame({ key, title: 'x', family: 'PT:renegade' }).family, 'PT:renegade', "a hack's own family");
+  assert.equal(cleanRecord(Buffer.alloc(136, 1).toString('base64')).length > 0, true, "a DS game's 136-byte record");
+  assert.deepEqual(['E', 'HGSS', 'B2W2'].map(generationOf), [3, 4, 5]);
   assert.equal(cleanGame({ key: '../x', title: 'x', family: 'E' }), null);
 });
 

@@ -1484,11 +1484,14 @@ const retailTitles = [...new Set([
     const who = mine ? t.toName : t.fromName;
     const btn = (label, fn, cls = 'sm') => el('button', { class: `btn ${cls}`, text: label, onclick: () => fn().catch(tradeFail) });
     const actions = [];
-    if (!mine && t.state === 'offered') actions.push(btn('Answer', () => answerTrade(t), 'sm primary'), btn('No thanks', () => declineTrade(t)));
-    if (!mine && t.state === 'accepting') actions.push(btn('Finish', () => settleAnswer(t), 'sm primary'));
-    if (mine && ['escrow', 'declined', 'returning'].includes(t.state)) actions.push(btn('Take it back', () => takeBack(t), 'sm primary'));
-    if (mine && t.state === 'offered') actions.push(btn('Take it back', () => takeBack(t)));
-    if (mine && t.state === 'accepted') actions.push(btn('Take yours in', () => takeIn(t), 'sm primary'));
+    // A DS game's trade is the app's: only it has the cart its rules come from.
+    const inApp = !['RS', 'E', 'FRLG'].includes(String(t.offer?.game?.family ?? '').split(':')[0]);
+    if (inApp && !['closed', 'done'].includes(t.state)) actions.push(el('span', { class: 'small muted', text: 'In the app: CLOUD SYNC > FRIENDS' }));
+    else if (!mine && t.state === 'offered') actions.push(btn('Answer', () => answerTrade(t), 'sm primary'), btn('No thanks', () => declineTrade(t)));
+    if (!inApp && !mine && t.state === 'accepting') actions.push(btn('Finish', () => settleAnswer(t), 'sm primary'));
+    if (!inApp && mine && ['escrow', 'declined', 'returning'].includes(t.state)) actions.push(btn('Take it back', () => takeBack(t), 'sm primary'));
+    if (!inApp && mine && t.state === 'offered') actions.push(btn('Take it back', () => takeBack(t)));
+    if (!inApp && mine && t.state === 'accepted') actions.push(btn('Take yours in', () => takeIn(t), 'sm primary'));
     const side = (m, g) => (m ? el('div', { class: 'trade-mon' }, avatar(m, 'md', null),
       el('div', {}, el('div', { class: 'title', text: m.nickname || m.name }), el('div', { class: 'meta', text: `${m.isEgg ? 'Egg' : `Lv. ${m.level}`} · ${g?.title ?? ''}` })))
       : el('div', { class: 'trade-mon muted small', text: 'Their pick' }));
