@@ -335,6 +335,22 @@ internal class CloudSettingsPages(
                 }
             }
         }
+        // A new device's settings can come before its saves: nothing here moves a save.
+        LaunchedEffect(Unit) { loadSettings() }
+        Spacer(Modifier.height(m.u * 4))
+        OptionListWindow(m, Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(m.u * 4), verticalArrangement = Arrangement.spacedBy(m.u * 3)) {
+                GbaText(tr("SETTINGS"), OptionColors.label, OptionColors.labelShadow, m)
+                val cs = cloudSettings
+                GbaText(cs?.let { tr("Settings from {0}, {1}: take them here before your saves if you like.", it.deviceName, ago(it.updatedAt).lowercase()) }
+                    ?: tr("No settings in the cloud yet"), OptionColors.muted, OptionColors.mutedShadow, small, maxLines = 3)
+                (error ?: notice)?.let { GbaText(it.uppercase(), OptionColors.value, OptionColors.valueShadow, small, maxLines = 3) }
+                Row(horizontalArrangement = Arrangement.spacedBy(m.u * 4)) {
+                    OptionButton(tk("USE CLOUD SETTINGS"), m, enabled = cs != null, onClick = { cs?.let { confirm = Confirm.UseSettings(it) } })
+                    OptionButton(tk("SEND MY SETTINGS"), m, onClick = { confirm = Confirm.SendSettings })
+                }
+            }
+        }
     }
 
     // ---- signed in ----

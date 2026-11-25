@@ -269,3 +269,32 @@ test('an offer carries an 80-byte record and a Pokémon\'s plain facts only', ()
   assert.equal(cleanGame({ key, title: 'x', family: 'BW' }), null);
   assert.equal(cleanGame({ key: '../x', title: 'x', family: 'E' }), null);
 });
+
+// ---- Patreon (functions/patreon.js) ----
+
+import { createHmac } from 'node:crypto';
+import { signatureOk, memberChange } from '../functions/patreon.js';
+
+test('Patreon: only a correctly signed webhook counts', () => {
+  const body = Buffer.from('{"data":{}}');
+  const sig = createHmac('md5', 'shh').update(body).digest('hex');
+  assert.ok(signatureOk(body, sig, 'shh'));
+  assert.ok(!signatureOk(body, sig, 'other'));
+  assert.ok(!signatureOk(Buffer.from('{"data":1}'), sig, 'shh'));
+  assert.ok(!signatureOk(body, sig, ''));
+  assert.ok(!signatureOk(body, 'zz', 'shh'));
+});
+
+test('Patreon: a patron\'s best mapped tier is their plan; leaving or an unmapped tier is none', () => {
+  const payload = (status, tiers) => ({
+    data: { type: 'member', attributes: { email: ' Fan@Example.com ', patron_status: status }, relationships: { currently_entitled_tiers: { data: tiers.map((id) => ({ id, type: 'tier' })) } } },
+    included: [{ type: 'tier', id: '11', attributes: { title: 'Cloud saves' } }, { type: 'tier', id: '12', attributes: { title: 'Thanks' } }],
+  });
+  const plans = { 'Cloud saves': 'basic' };
+  assert.deepEqual(memberChange('members:pledge:create', payload('active_patron', ['12', '11']), plans), { email: 'fan@example.com', plan: 'basic' });
+  assert.deepEqual(memberChange('members:update', payload('active_patron', ['12']), plans), { email: 'fan@example.com', plan: null });
+  assert.deepEqual(memberChange('members:update', payload('declined_patron', ['11']), plans), { email: 'fan@example.com', plan: null });
+  assert.deepEqual(memberChange('members:pledge:delete', payload('active_patron', ['11']), plans), { email: 'fan@example.com', plan: null });
+  assert.equal(memberChange('members:update', payload('active_patron', ['11']), { 'Cloud saves': 'gold' }).plan, null, 'only plans that exist');
+  assert.equal(memberChange('members:update', { data: { type: 'member', attributes: {} } }, plans), null, 'no email, nothing');
+});

@@ -127,6 +127,8 @@ Under `SETTINGS` on the `CLOUD SYNC` page, `SEND MY SETTINGS` puts this device's
 your cloud. On another device, `USE CLOUD SETTINGS` takes them: every setting there becomes the one you sent, then the app
 starts again. Sign-ins and keys never go, and each device keeps its own cloud setup (its name, `SYNC SAVES` and
 `MOBILE DATA`). It's the same file as `SETTINGS FILE`, without the file to carry around.
+On a new device both buttons are on the first sync page too, so you can take your settings before deciding about your
+saves.
 
 ## Friends
 

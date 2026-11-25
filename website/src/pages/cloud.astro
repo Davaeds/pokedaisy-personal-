@@ -545,7 +545,8 @@ const retailTitles = [...new Set([
   import { zip, uniqueNames } from '../lib/cloud/zip.js';
   import { saveChanges } from '../lib/cloud/changes.js';
   import { readGen3, usesRetailNames, decodeBoxMon, speciesName } from '../lib/saves/gen3.js';
-  import { sideOf, tradeBlocker, tradeEvolution, englishRetail } from '../lib/saves/gen3-trade.js';
+  import { tradeBlocker, tradeEvolution } from '../lib/saves/gen3-trade.js';
+  import * as T from '../lib/cloud/trades.js';
   import { editGen3, stackMax, LIMITS } from '../lib/saves/gen3-edit.js';
   import {
     el, trainerCard, summaryCard, partyCard, boxGrid, monRow, pocketTable, dexGrid, monDetail, avatar, nickname, setSprites,
@@ -1404,11 +1405,6 @@ const retailTitles = [...new Set([
   let trades = []; // cloudTrades of this account, both ways, newest first
   let shared = new Map(); // this account's shared games: game key -> what friends see
   let myFriend = null; // { code, name }
-  const toB64 = (bytes) => btoa(String.fromCharCode(...bytes));
-  const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-  const monFacts = (m) => ({
-    species: m.species, dex: m.dex ?? 0, level: m.level, name: m.name, nickname: m.nickname || null, shiny: !!m.shiny, isEgg: !!m.isEgg, types: m.types,
-  });
   const STATE_TEXT = {
     escrow: 'Not sent yet', offered: 'Waiting for an answer', declined: 'Not taken: take it back', returning: 'Coming back',
     accepting: 'Being traded', accepted: 'Traded: take yours in', closed: 'Taken back', done: 'Traded',
@@ -1444,10 +1440,11 @@ const retailTitles = [...new Set([
     if (lease && Date.now() - ms(lease.heartbeat) < 6 * 60_000) {
       throw `${h.title} is open on ${lease.deviceName}. Close it there and let it sync first.`;
     }
-    const bytes = await bytesOf(h.key, h.versionId);
-    const reading = await readable(h, bytes);
-    if (!reading?.boxes) throw `${h.title}'s save can't be read here, so it can't trade.`;
-    return { h, bytes, reading, editor: editGen3(bytes), side: sideOf(reading, String(h.title || 'This game').toUpperCase(), englishRetail(h.title)) };
+    try {
+      return T.openSave(h, await bytesOf(h.key, h.versionId));
+    } catch (e) {
+      throw e instanceof TypeError ? e.message : e;
+    }
   }
 
   /** Writes a trade's edit as the game's next save; refused if a device synced a newer save since it was read. */
@@ -1457,10 +1454,9 @@ const retailTitles = [...new Set([
     bytesCache.delete(`${o.h.key}/${o.h.versionId}`);
     teams.delete(o.h.key);
   }
-  const gameFact = (o) => ({ key: o.h.key, title: o.h.title, family: o.side.family, national: o.side.national, linkRs: o.side.linkRs, english: o.side.english });
-  const sideOfGame = (g) => ({ label: String(g.title || 'Their game').toUpperCase(), family: g.family, national: g.national === true, linkRs: g.linkRs !== false, english: g.english === true });
   const headOf = (g) => heads.find((h) => h.key === g?.key);
-  const holds = (o, record) => { const r = decodeBoxMon(record, 0); return !!r && o.editor.holds(r.personality, r.otId); };
+  /** What lib/cloud/trades.js' steps need of the page. */
+  const io = { call, save: saveTrade };
   const step = (id, state, extra = {}) => call('tradeStep', { id, state, ...extra });
 
   async function openFriends() {
@@ -1549,16 +1545,7 @@ const retailTitles = [...new Set([
 
   async function sendOffer(friend, o, m, at) {
     if (!(await ask(`Offer ${m.nickname || m.name}?`, `It leaves ${o.h.title}'s PC now and waits for ${friend.name}. If they don't take it, take it back from FRIENDS.`, 'Offer it'))) return;
-    const record = o.editor.pcRecord(at.box, at.slot);
-    const { id } = await call('tradeOffer', { to: friend.uid, record: toB64(record), mon: monFacts(m), game: gameFact(o) });
-    try {
-      o.editor.takeOut(at.box, at.slot);
-      await saveTrade(o);
-    } catch (e) {
-      await step(id, 'returning').then(() => step(id, 'closed')).catch(() => {});
-      throw e;
-    }
-    await step(id, 'offered');
+    await T.sendOffer(io, friend.uid, o, at);
     closeDrawer();
     toast(`Offered to ${friend.name}.`);
     await loadAll();
@@ -1570,14 +1557,7 @@ const retailTitles = [...new Set([
     if (preview) return toast('Preview only.');
     const h = headOf(t.offer.game);
     if (!h) throw `${t.offer.game.title} isn't in your cloud any more.`;
-    if (t.state !== 'returning') await step(t.id, 'returning');
-    const o = await openForTrade(h);
-    const record = fromB64(t.offer.record);
-    if (!holds(o, record)) {
-      o.editor.receive(record, null);
-      await saveTrade(o);
-    }
-    await step(t.id, 'closed');
+    await T.takeBack(io, t, await openForTrade(h));
     toast('It\'s back in your PC.');
     await loadAll();
     await openFriends();
@@ -1588,15 +1568,7 @@ const retailTitles = [...new Set([
     if (preview) return toast('Preview only.');
     const h = headOf(t.offer.game);
     if (!h) throw `${t.offer.game.title} isn't in your cloud any more.`;
-    const o = await openForTrade(h);
-    const record = fromB64(t.answer.record);
-    if (!holds(o, record)) {
-      const raw = decodeBoxMon(record, 0);
-      o.editor.receive(record, tradeEvolution(raw, o.side));
-      o.editor.afterTrade(t.answer.game.family);
-      await saveTrade(o);
-    }
-    await step(t.id, 'done');
+    await T.takeIn(io, t, await openForTrade(h));
     toast(`${t.answer.mon.nickname || t.answer.mon.name} is in your PC.`);
     await loadAll();
     await openFriends();
@@ -1611,8 +1583,8 @@ const retailTitles = [...new Set([
   /** ANSWER: pick a game and one of its PC Pokémon to send back; both directions checked by the games' rules first. */
   function answerTrade(t) {
     if (preview) return toast('Preview only.');
-    const offered = decodeBoxMon(fromB64(t.offer.record), 0);
-    const theirs = sideOfGame(t.offer.game);
+    const offered = decodeBoxMon(T.fromB64(t.offer.record), 0);
+    const theirs = T.sideOfGame(t.offer.game);
     gamePicker(`Trade for ${t.offer.mon.nickname || t.offer.mon.name}`, async (h) => {
       const o = await openForTrade(h);
       const coming = tradeBlocker(offered, theirs, o.side);
@@ -1625,18 +1597,7 @@ const retailTitles = [...new Set([
     const evo = tradeEvolution(offered, o.side);
     const evoText = evo ? ` It evolves into ${(speciesName(evo.into) || 'its next form').toUpperCase()} as it arrives.` : '';
     if (!(await ask(`Trade ${m.nickname || m.name} for ${t.offer.mon.nickname || t.offer.mon.name}?`, `${t.offer.mon.nickname || t.offer.mon.name} lands in ${o.h.title}'s PC.${evoText} Your devices get the save the next time they sync.`, 'Trade'))) return;
-    const record = o.editor.pcRecord(at.box, at.slot);
-    await step(t.id, 'accepting', { record: toB64(record), mon: monFacts(m), game: gameFact(o) });
-    try {
-      o.editor.takeOut(at.box, at.slot);
-      o.editor.receive(fromB64(t.offer.record), evo);
-      o.editor.afterTrade(t.offer.game.family);
-      await saveTrade(o);
-    } catch (e) {
-      await step(t.id, 'offered').catch(() => {});
-      throw e;
-    }
-    await step(t.id, 'accepted');
+    await T.accept(io, t, o, at);
     closeDrawer();
     toast(`Traded. ${t.offer.mon.nickname || t.offer.mon.name} is in your PC.`);
     await loadAll();
@@ -1646,9 +1607,7 @@ const retailTitles = [...new Set([
   /** An answer whose page closed midway: done if its save already has the offer, else back to waiting. */
   async function settleAnswer(t) {
     const h = headOf(t.answer?.game);
-    if (!h) { await step(t.id, 'offered'); return openFriends(); }
-    const o = await openForTrade(h);
-    await step(t.id, holds(o, fromB64(t.offer.record)) ? 'accepted' : 'offered');
+    await T.settleAnswer(io, t, h ? await openForTrade(h) : null);
     await openFriends();
   }
 
@@ -1745,7 +1704,7 @@ const retailTitles = [...new Set([
     const family = h.platform === 'gba' && ['RS', 'E', 'FRLG'].includes(save.game?.family) ? { family: save.game.family } : {};
     return {
       title: h.title || 'A game', platform: h.platform, ...family, summary,
-      party: (save.party ?? []).slice(0, 6).filter((m) => m && !m.badEgg).map(monFacts), versionId: h.versionId, updatedAt: serverTimestamp(),
+      party: (save.party ?? []).slice(0, 6).filter((m) => m && !m.badEgg).map(T.monFacts), versionId: h.versionId, updatedAt: serverTimestamp(),
     };
   }
 

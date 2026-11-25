@@ -4564,6 +4564,22 @@ a step, so a take-back and an answer can't both happen, and a step a page didn't
 deleted 30 days later. Account deletion ends friendships on both sides and hands open offers back
 (`dropFriendships`). `firestore.indexes.json` has cloudTrades' (state, updatedAt) for cloudDaily.
 
+**Tests of friends and trades end to end**: `npm run test:e2e` (website/; Java and the firebase CLI) starts the auth,
+Firestore, Storage and functions emulators and runs `test/e2e/`: three invited accounts signed in as devices, built Gen 3
+saves (`test/gen3-synthetic.js`), friends by code, SHOW TO FRIENDS, a trade both ways (evolutions on arrival included), a
+take-back, the races between a take-back and an answer, a page closed halfway, removing / reporting a friend and a new
+code, through the page's own steps (`src/lib/cloud/trades.js`) and the real rules and functions. It writes
+`functions/.env.demo-pokedaisy` (a stand-in CLOUD_OWNER_EMAIL) so the emulators don't stop to ask for it.
+
+**Plans from Patreon** (`functions/patreon.js`, `patreonWebhook`): Patreon's member webhook (triggers members:create /
+update / delete and members:pledge:*, URL `https://us-central1-pokedaisy.cloudfunctions.net/patreonWebhook`) is checked
+against `cloudConfig/patreon.webhookSecret` (the webhook's secret, put in the Firestore console; functions-only like the
+rest of cloudConfig) and its `plans` map (`{ "<tier title or tier id>": "basic" }`). A pledge at a mapped tier puts the
+patron's Patreon email on the member list at that plan (their cloud sign-in must use that email; the admin page can fix
+anyone by hand); leaving moves an entry Patreon made to `free` (saves kept, the free time counted from the first
+sign-in). An entry the admin removed is never let back in by a pledge. Without the document the webhook answers 503 and
+changes nothing.
+
 **Setup (once, the owner)**:
 1. Firebase console: Authentication on, upgraded to Identity Platform (blocking functions, TOTP); providers Google and
    Email link only (no email / password, no anonymous); authorized domain `pokedaisy.com`.
@@ -4582,7 +4598,9 @@ deleted 30 days later. Account deletion ends friendships on both sides and hands
 6. A Cloud Billing budget ($10 / $25) publishing to the Pub/Sub topic `cloud-budget` (the kill switch).
 7. `cd website/functions && GOOGLE_CLOUD_QUOTA_PROJECT=pokedaisy node set-admin.mjs you@example.com` (Node 22.23+) (puts you on the list), sign in once on
    pokedaisy.com/admin/cloud/ (enrol the authenticator there), run it again with `--enable`. Add members on the admin page.
-8. GitHub: the app secrets above for releases; the website's `PUBLIC_FIREBASE_API_KEY`, `PUBLIC_FIREBASE_STORAGE_BUCKET`,
+8. Patreon (when the paid plan opens): the webhook above on the creator page, then `cloudConfig/patreon` =
+   `{ webhookSecret: "<the webhook's secret>", plans: { "<tier title>": "basic" } }` in the Firestore console.
+9. GitHub: the app secrets above for releases; the website's `PUBLIC_FIREBASE_API_KEY`, `PUBLIC_FIREBASE_STORAGE_BUCKET`,
    `PUBLIC_FIREBASE_APP_ID`, `PUBLIC_RECAPTCHA_SITE_KEY` as variables of the `website` environment.
 
 **Also in the app**: FIRST SYNC (`SyncState.confirmed`: nothing syncs on a device until the player saw the dry run,

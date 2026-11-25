@@ -8,7 +8,7 @@
 // service account allowed to sign tokens (Service Account Token Creator on itself), TTL policies on
 // linkRequests.expireAt and the versions collection group's expireAt, the CLOUD_OWNER_EMAIL param, then
 //   firebase deploy --only functions,firestore:rules,storage
-import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
 import { beforeUserCreated, beforeUserSignedIn } from 'firebase-functions/v2/identity';
 import { onDocumentCreated, onDocumentDeleted, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { onObjectFinalized, onObjectDeleted } from 'firebase-functions/v2/storage';
@@ -30,6 +30,7 @@ import { incomingOf, sheetRefusal, ART_MAX_BYTES } from './art.js';
 import {
   makeFriendCode, normalizeFriendCode, displayFriendCode, cleanFriendName, canStep, OPEN_TRADE_STATES, cleanRecord, cleanMon, cleanGame,
 } from './friends.js';
+import { signatureOk, memberChange } from './patreon.js';
 
 const OWNER_EMAIL = defineString('CLOUD_OWNER_EMAIL', { default: '' });
 const REGION = 'us-central1';
@@ -450,6 +451,52 @@ export const tradeStep = onCall(call(), async (request) => {
     tx.update(ref, change);
   });
   return { ok: true };
+});
+
+// ---- Patreon: a patron's tier as their plan -----------------------------------------------------------------------
+//
+// Patreon's member webhook (Patreon > your creator page > Webhooks, triggers members:create / update / delete and
+// members:pledge:*, URL https://us-central1-pokedaisy.cloudfunctions.net/patreonWebhook). Its secret and which tier
+// gives which plan sit in cloudConfig/patreon = { webhookSecret, plans: { "<tier title or id>": "basic" } }, set in the
+// Firestore console (functions-only, like the rest of cloudConfig); without it the webhook changes nothing. A pledge at a
+// mapped tier puts the patron's Patreon email on the member list at that plan; leaving (or a tier with no plan) moves an
+// entry Patreon made back to the free plan, its saves kept. An entry the admin removed is never let back in by a pledge.
+
+export const patreonWebhook = onRequest({ region: REGION, maxInstances: 2 }, async (req, res) => {
+  if (req.method !== 'POST') { res.status(405).end(); return; }
+  const config = await db().doc('cloudConfig/patreon').get();
+  const secret = config.exists ? config.get('webhookSecret') : null;
+  if (!secret) { res.status(503).send('not set up'); return; }
+  if (!signatureOk(req.rawBody, req.get('X-Patreon-Signature'), secret)) { res.status(401).end(); return; }
+  const event = String(req.get('X-Patreon-Event') ?? '').slice(0, 40);
+  const change = memberChange(event, req.body, config.get('plans') ?? {});
+  if (!change) { res.status(200).send('ignored'); return; }
+  const ref = db().doc(`cloudAccess/${change.email}`);
+  const was = await ref.get();
+  // Patreon never takes anyone off the list, so an entry that isn't active was removed by the admin: a pledge leaves it.
+  if (was.exists && was.get('status') !== 'active') {
+    await audit('patreon', { email: change.email, event, skipped: `entry ${was.get('status')}` });
+    res.status(200).send('left as it is');
+    return;
+  }
+  if (change.plan) {
+    if (was.exists && was.get('status') === 'active' && was.get('plan') === change.plan) { res.status(200).send('no change'); return; }
+    await ref.set({
+      status: 'active', plan: change.plan, planSince: FieldValue.serverTimestamp(), source: was.exists ? (was.get('source') ?? 'admin') : 'patreon',
+      note: was.exists ? (was.get('note') ?? '') : 'Patreon', addedAt: was.exists && was.get('addedAt') ? was.get('addedAt') : FieldValue.serverTimestamp(),
+      removedAt: FieldValue.delete(), deleteAt: FieldValue.delete(),
+    }, { merge: true });
+  } else if (was.exists && was.get('source') === 'patreon' && was.get('plan') !== 'free') {
+    // The free plan's time runs from the first sign-in, so a patron who leaves keeps reading their saves.
+    await ref.update({ plan: 'free' });
+  } else {
+    res.status(200).send('no change');
+    return;
+  }
+  const user = await getAuth().getUserByEmail(change.email).catch(() => null);
+  if (user) await gate(user.uid, change.email);
+  await audit('patreon', { email: change.email, plan: change.plan ?? 'free', event });
+  res.status(200).send('ok');
 });
 
 // ---- housekeeping ----------------------------------------------------------------------------------------------
