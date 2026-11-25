@@ -43,7 +43,7 @@ interface Gen3Rules : SaveGameData {
 
     /** What a Pokémon may be given to hold: bag items but HMs and mail. */
     fun holdable(): List<Int> =
-        listOf(BagPocket.ITEMS, BagPocket.MEDICINE, BagPocket.BALLS, BagPocket.TMHM, BagPocket.BERRIES).flatMap { bagItems(it) }
+        listOf(BagPocket.ITEMS, BagPocket.MEDICINE, BagPocket.BATTLE, BagPocket.BALLS, BagPocket.TMHM, BagPocket.BERRIES).flatMap { bagItems(it) }
             .filter { !isHm(it) && !isMail(it) }.distinct().sorted()
 
     /** GetAbilityBySpecies: the second ability when the bit is set and the species has one, else the first. */
@@ -156,7 +156,7 @@ class ItemLayout(
 ) {
     companion object {
         /** Ruby / Sapphire / Emerald's numbers (1 Items, 2 Poké Balls, 3 TMs, 4 Berries, 5 Key Items). */
-        val VANILLA = ItemLayout(44, 0x1A, BagPocket.entries.filter { it != BagPocket.MEDICINE }.associateBy { it.id })
+        val VANILLA = ItemLayout(44, 0x1A, BagPocket.entries.filter { it.id <= 5 }.associateBy { it.id })
         /** FireRed / LeafGreen's (and CFRU's): 1 Items, 2 Key Items, 3 Poké Balls, 4 TM Case, 5 Berry Pouch. */
         val FIRERED = ItemLayout(
             44, 0x1A,
@@ -171,16 +171,18 @@ class ItemLayout(
 }
 
 /** A hack's [Gen3Rules], read once from its ROM [rom] at [t]'s tables. */
-class RomGen3Rules(private val rom: ByteArray, private val t: Gen3RomTables) : Gen3Rules {
+class RomGen3Rules(private val rom: RomBytes, private val t: Gen3RomTables) : Gen3Rules {
+    constructor(rom: ByteArray, t: Gen3RomTables) : this(RomBytes(rom), t)
     private fun off(addr: Long): Int = (addr - 0x08000000L).toInt()
-    private fun u8(addr: Long): Int = rom[off(addr)].toInt() and 0xFF
-    private fun u16a(addr: Long): Int = u16(rom, off(addr))
-    private fun u32a(addr: Long): Long = u32(rom, off(addr))
+    private fun u8(addr: Long): Int = rom.u8(off(addr))
+    private fun u16a(addr: Long): Int = rom.u16(off(addr))
+    private fun u32a(addr: Long): Long = rom.u32(off(addr))
+    private fun text(at: Int, n: Int): String = Gen3Text.decode(rom.copy(at, n), 0, n).trim()
 
-    private val speciesNames: Long = t.speciesNames.takeIf { it != 0L } ?: Gen3RomScan.speciesNames(rom) ?: error("no species names in the ROM")
-    private val moveNames: Long = t.moveNames.takeIf { it != 0L } ?: Gen3RomScan.moveNames(rom) ?: error("no move names in the ROM")
-    private val battleMoves: Long = t.battleMoves.takeIf { it != 0L } ?: Gen3RomScan.battleMoves(rom) ?: error("no gBattleMoves in the ROM")
-    private val items: Long = t.items.takeIf { it != 0L } ?: Gen3RomScan.items(rom) ?: error("no gItems in the ROM")
+    private val speciesNames: Long = t.speciesNames.takeIf { it != 0L } ?: Gen3RomScan.speciesNames(rom.whole) ?: error("no species names in the ROM")
+    private val moveNames: Long = t.moveNames.takeIf { it != 0L } ?: Gen3RomScan.moveNames(rom.whole) ?: error("no move names in the ROM")
+    private val battleMoves: Long = t.battleMoves.takeIf { it != 0L } ?: Gen3RomScan.battleMoves(rom.whole) ?: error("no gBattleMoves in the ROM")
+    private val items: Long = t.items.takeIf { it != 0L } ?: Gen3RomScan.items(rom.whole) ?: error("no gItems in the ROM")
 
     override val eggSpecies: Int get() = t.eggSpecies
     override val family: String get() = t.family
@@ -189,7 +191,7 @@ class RomGen3Rules(private val rom: ByteArray, private val t: Gen3RomTables) : G
     override val lastMove: Int by lazy {
         var last = 0
         for (m in 1 until 1024) {
-            val name = Gen3Text.decode(rom, off(moveNames) + m * 13, 13).trim()
+            val name = text(off(moveNames) + m * 13, 13)
             if (name.isEmpty() || name.all { it == '?' }) break
             if (u8(battleMoves + m * 12L + 4) == 0) break
             last = m
@@ -207,7 +209,7 @@ class RomGen3Rules(private val rom: ByteArray, private val t: Gen3RomTables) : G
             val base = items + i * l.size
             if (off(base) + l.size > rom.size) break
             val pocket = l.pockets[u8(base + l.pocketOff)]
-            fun item() = Item(Gen3Text.decode(rom, off(base), l.nameLength).trim(), pocket)
+            fun item() = Item(text(off(base), l.nameLength), pocket)
             if (l.idOff < 0) {
                 if (pocket == null) break
                 out += item()
@@ -225,11 +227,11 @@ class RomGen3Rules(private val rom: ByteArray, private val t: Gen3RomTables) : G
     }
 
     override fun speciesName(species: Int): String? =
-        if (species in 1 until t.eggSpecies) Gen3Text.decode(rom, off(speciesNames) + species * 11, 11).trim().ifEmpty { null } else null
+        if (species in 1 until t.eggSpecies) text(off(speciesNames) + species * 11, 11).ifEmpty { null } else null
     override fun moveName(move: Int): String? =
-        if (move in 1..lastMove) Gen3Text.decode(rom, off(moveNames) + move * 13, 13).trim().ifEmpty { null } else null
+        if (move in 1..lastMove) text(off(moveNames) + move * 13, 13).ifEmpty { null } else null
     override fun itemName(item: Int): String? = itemTable.getOrNull(item)?.name?.takeIf { item > 0 && it.isNotEmpty() }
-    override fun abilityName(ability: Int): String = Gen3Text.decode(rom, off(t.abilityNames) + ability * 13, 13).trim()
+    override fun abilityName(ability: Int): String = text(off(t.abilityNames) + ability * 13, 13)
     override fun nationalDex(species: Int): Int? =
         if (species in 1 until t.eggSpecies) u16a(t.speciesToNational + (species - 1) * 2L).takeIf { it in 1..nationalCount } else null
 

@@ -189,6 +189,100 @@ enum class Gen3SaveFormat(
         ),
         stackMax = 999, retail = false, dexOwnedSb1Off = 0x3B4, dexSeenSb1Off = 0x310, boxes = CfruSave.BOXES, cfru = true,
     ),
+    /**
+     * Dreamstone Mysteries (pokeemerald-expansion 1.11.2, Seaglass's way): retail's sectors, flags + 0x148C, vars + 0x15B8
+     * (its IsNationalPokedexEnabled: the magic at SaveBlock2 + 0x1A, VAR_NATIONAL_DEX, flag 0x896), seven pockets
+     * (gBagPockets' views, SaveBlock1's order: Items 40, Key Items 30, Balls 16, TMs 90, Berries 46, Medicine 34, Battle
+     * Items 47), the Pokédex's bits for 1025 numbers at + 0x3494 / + 0x3515. The player's save against the game's RAM.
+     */
+    DREAMSTONE(
+        "DREAMSTONE", 0xF80, 4 * 0xF80, partyCountOff = 0x234, partyOff = 0x238, moneyOff = 0x490, encryptionKeyOff = 0xAC,
+        flagsOff = 0x148C, varsOff = 0x15B8, seen1Off = -1, seen2Off = -1,
+        nationalMagicOff = 0x1A, nationalMagic = 0xDA, nationalVar = 0x4046, nationalVarValue = 0x302, nationalFlag = 0x896,
+        linkRsFlag = -1, kanto = false, coinsOff = 0x494,
+        pockets = listOf(
+            PocketLayout(BagPocket.ITEMS, 0x560, 40), PocketLayout(BagPocket.KEY, 0x600, 30), PocketLayout(BagPocket.BALLS, 0x678, 16),
+            PocketLayout(BagPocket.TMHM, 0x6B8, 90), PocketLayout(BagPocket.BERRIES, 0x820, 46), PocketLayout(BagPocket.MEDICINE, 0x8D8, 34),
+            PocketLayout(BagPocket.BATTLE, 0x960, 47),
+        ),
+        stackMax = 999, retail = false, dexOwnedSb1Off = 0x3515, dexSeenSb1Off = 0x3494,
+    ),
+    /**
+     * Too Many Types 2 v1.5.2 (pokeemerald-expansion 1.12.3): retail's sectors, SaveBlock2's key + 0x44, flags + 0x14A8,
+     * vars + 0x15D4 (National flag 0x896, magic + 0x1A, both from its IsNationalPokedexEnabled), seven pockets (gBagPockets'
+     * views by pocket number: Items 165 + 0x560, Medicine 55 + 0x2C20, Battle Items 62 + 0x2B28, Balls 16 + 0x86C, TMs 110
+     * + 0x8AC, Berries 46 + 0xA64, Key Items 30 + 0x7F4), the Pokédex's bits for 1052 numbers at + 0x289C / + 0x2920.
+     */
+    TMT2(
+        "TOO MANY TYPES 2", 0xF80, 4 * 0xF80, partyCountOff = 0x234, partyOff = 0x238, moneyOff = 0x490, encryptionKeyOff = 0x44,
+        flagsOff = 0x14A8, varsOff = 0x15D4, seen1Off = -1, seen2Off = -1,
+        nationalMagicOff = 0x1A, nationalMagic = 0xDA, nationalVar = 0x4046, nationalVarValue = 0x302, nationalFlag = 0x896,
+        linkRsFlag = -1, kanto = false, coinsOff = 0x494,
+        pockets = listOf(
+            PocketLayout(BagPocket.ITEMS, 0x560, 165), PocketLayout(BagPocket.KEY, 0x7F4, 30), PocketLayout(BagPocket.BALLS, 0x86C, 16),
+            PocketLayout(BagPocket.TMHM, 0x8AC, 110), PocketLayout(BagPocket.BERRIES, 0xA64, 46),
+            PocketLayout(BagPocket.BATTLE, 0x2B28, 62), PocketLayout(BagPocket.MEDICINE, 0x2C20, 55),
+        ),
+        stackMax = 999, retail = false, dexOwnedSb1Off = 0x2920, dexSeenSb1Off = 0x289C,
+    ),
+    /**
+     * Wishes of Tomorrow 1.2.6 (pokeemerald-expansion 1.15.3): retail's sectors, Emerald's five pockets in a row (Items 30,
+     * Key Items 30, Balls 16, TMs 64, Berries 46), flags + 0x1270, vars + 0x13A0, its National flag 0x8B6 (its
+     * IsNationalPokedexEnabled: magic at SaveBlock2 + 0x1A, flag byte + 0x1386 bit 6), the Pokédex's bits at + 0x359C /
+     * + 0x361D. Its randomizer build is the same save.
+     */
+    WISHES(
+        "WISHES OF TOMORROW", 0xF80, 4 * 0xF80, partyCountOff = 0x234, partyOff = 0x238, moneyOff = 0x490, encryptionKeyOff = 0xAC,
+        flagsOff = 0x1270, varsOff = 0x13A0, seen1Off = -1, seen2Off = -1,
+        nationalMagicOff = 0x1A, nationalMagic = 0xDA, nationalVar = 0x4046, nationalVarValue = 0x302, nationalFlag = 0x8B6,
+        linkRsFlag = -1, kanto = false, coinsOff = 0x494,
+        pockets = pockets(0x560, items = 30, key = 30, balls = 16, tmhm = 64, berries = 46), stackMax = 999, retail = false,
+        dexOwnedSb1Off = 0x361D, dexSeenSb1Off = 0x359C,
+    ),
+    /**
+     * Heart and Soul v2.0.6 (pokeemerald-expansion): retail's sectors, its SaveBlock1 4 bytes longer at the start (every
+     * offset here past them: party + 0x23C, money + 0x494), six pockets (gBagPockets' views: Items 236, Key Items 60,
+     * Balls 39, TMs 160, Berries 66, Medicine 92), flags + 0x198C, vars + 0x1ABC, its National flag 0x894 (flag byte
+     * + 0x1A9E bit 4), the Pokédex's bits by its own numbers (to 1080) at + 0x39C0 / + 0x3A7F.
+     */
+    HEART_AND_SOUL(
+        "HEART AND SOUL", 0xF80, 4 * 0xF80, partyCountOff = 0x238, partyOff = 0x23C, moneyOff = 0x494, encryptionKeyOff = 0xAC,
+        flagsOff = 0x198C, varsOff = 0x1ABC, seen1Off = -1, seen2Off = -1,
+        nationalMagicOff = 0x1A, nationalMagic = 0xDA, nationalVar = 0x4046, nationalVarValue = 0x302, nationalFlag = 0x894,
+        linkRsFlag = -1, kanto = false, coinsOff = 0x498,
+        pockets = listOf(
+            PocketLayout(BagPocket.ITEMS, 0x564, 236), PocketLayout(BagPocket.KEY, 0x914, 60), PocketLayout(BagPocket.BALLS, 0xA04, 39),
+            PocketLayout(BagPocket.TMHM, 0xAA0, 160), PocketLayout(BagPocket.BERRIES, 0xD20, 66), PocketLayout(BagPocket.MEDICINE, 0xE28, 92),
+        ),
+        stackMax = 999, retail = false, dexOwnedSb1Off = 0x3A7F, dexSeenSb1Off = 0x39C0,
+    ),
+    /**
+     * The other CFRU games, CFRU's save as Unbound's (every block compared with each game's RAM): Amethyst (v1.3.0, v1.4.1,
+     * v1.4.3: 106 slots in the TM case, so the Berries 0x58C into sectors 30 / 31), GS Chronicles (its own signature,
+     * 0x66290096) and Sword and Shield Ultimate Plus (all four builds); their Pokédex bits are CFRU's 125 bytes.
+     */
+    AMETHYST(
+        "AMETHYST", CfruSave.SB2, CfruSave.VIRTUAL_SB1, CfruSave.VIRTUAL_STORAGE, partyCountOff = 0x34, partyOff = 0x38,
+        moneyOff = 0x290, encryptionKeyOff = 0xF20, flagsOff = 0xEE0, varsOff = 0x1000, seen1Off = -1, seen2Off = -1,
+        nationalMagicOff = -1, nationalMagic = 0, nationalVar = 0, nationalVarValue = 0, nationalFlag = 0,
+        linkRsFlag = -1, kanto = false, coinsOff = 0x294, pockets = cfruPockets(tmCase = 106),
+        stackMax = 999, retail = false, dexOwnedSb1Off = 0x38D, dexSeenSb1Off = 0x310, boxes = CfruSave.BOXES, cfru = true,
+    ),
+    GS_CHRONICLES(
+        "GS CHRONICLES", CfruSave.SB2, CfruSave.VIRTUAL_SB1, CfruSave.VIRTUAL_STORAGE, partyCountOff = 0x34, partyOff = 0x38,
+        moneyOff = 0x290, encryptionKeyOff = 0xF20, flagsOff = 0xEE0, varsOff = 0x1000, seen1Off = -1, seen2Off = -1,
+        nationalMagicOff = -1, nationalMagic = 0, nationalVar = 0, nationalVarValue = 0, nationalFlag = 0,
+        linkRsFlag = -1, kanto = false, coinsOff = 0x294, pockets = cfruPockets(tmCase = 128),
+        stackMax = 999, retail = false, dexOwnedSb1Off = 0x38D, dexSeenSb1Off = 0x310, boxes = CfruSave.BOXES, cfru = true,
+        signature = 0x66290096L,
+    ),
+    SWORD_SHIELD(
+        "SWORD AND SHIELD", CfruSave.SB2, CfruSave.VIRTUAL_SB1, CfruSave.VIRTUAL_STORAGE, partyCountOff = 0x34, partyOff = 0x38,
+        moneyOff = 0x290, encryptionKeyOff = 0xF20, flagsOff = 0xEE0, varsOff = 0x1000, seen1Off = -1, seen2Off = -1,
+        nationalMagicOff = -1, nationalMagic = 0, nationalVar = 0, nationalVarValue = 0, nationalFlag = 0,
+        linkRsFlag = -1, kanto = false, coinsOff = 0x294, pockets = cfruPockets(tmCase = 128),
+        stackMax = 999, retail = false, dexOwnedSb1Off = 0x38D, dexSeenSb1Off = 0x310, boxes = CfruSave.BOXES, cfru = true,
+    ),
     // Hacks edited in place: their base game's layout, their own rules (species, moves, items, learnsets) from the ROM.
     EMERALD_KAIZO("EMERALD KAIZO", EMERALD),
     GLAZED("GLAZED", EMERALD),
@@ -255,14 +349,23 @@ enum class Gen3SaveFormat(
 }
 
 /** The bag's pockets; [id] is the generated tables' pocket number (bagItems*), KEY's 5 isn't in them (never edited).
- * MEDICINE is a hack's (Recharged Emerald's): retail has none. */
-enum class BagPocket(val id: Int) { ITEMS(1), BALLS(2), TMHM(3), BERRIES(4), KEY(5), MEDICINE(6) }
+ * MEDICINE and BATTLE are hacks' (Recharged Emerald's Medicine, Dreamstone's both): retail has neither. */
+enum class BagPocket(val id: Int) { ITEMS(1), BALLS(2), TMHM(3), BERRIES(4), KEY(5), MEDICINE(6), BATTLE(7) }
 
 /** A pocket's ItemSlot array ({u16 itemId; u16 quantity}) in SaveBlock1. */
 class PocketLayout(val pocket: BagPocket, val off: Int, val slots: Int)
 
 /** global.h's bagPocket_Items, _KeyItems, _PokeBalls, _TMHM, _Berries: back to back from [start], 4 bytes a slot.
  * (Top level: an enum's entries are built before its companion object.) */
+/** CFRU's bag (gBagPockets' views): Items in the parasite, the rest in sectors 30 / 31 after the TM case's [tmCase] slots. */
+private fun cfruPockets(tmCase: Int): List<PocketLayout> = listOf(
+    PocketLayout(BagPocket.ITEMS, CfruSave.PARASITE_AT + 0x9AC, 194),
+    PocketLayout(BagPocket.KEY, CfruSave.EXTRA_AT + 0x1F0, 75),
+    PocketLayout(BagPocket.BALLS, CfruSave.EXTRA_AT + 0x31C, 50),
+    PocketLayout(BagPocket.TMHM, CfruSave.EXTRA_AT + 0x3E4, tmCase),
+    PocketLayout(BagPocket.BERRIES, CfruSave.EXTRA_AT + 0x3E4 + tmCase * 4, 75),
+)
+
 private fun pockets(start: Int, items: Int, key: Int, balls: Int, tmhm: Int, berries: Int): List<PocketLayout> {
     var off = start
     return listOf(BagPocket.ITEMS to items, BagPocket.KEY to key, BagPocket.BALLS to balls, BagPocket.TMHM to tmhm, BagPocket.BERRIES to berries)
@@ -337,7 +440,10 @@ class Gen3SaveFile private constructor(
             // Sectors 30 and 31: written over in place, as the game does on every save.
             real.extra.copyInto(out, CfruSave.EXTRA_SECTOR * SECTOR, 0, CfruSave.CHUNK)
             real.extra.copyInto(out, (CfruSave.EXTRA_SECTOR + 1) * SECTOR, CfruSave.CHUNK, CfruSave.EXTRA)
-            verifyWritten(out, saveBlock2, saveBlock1, storage)?.let { error("save write check failed: $it") }
+            // Checked against what CFRU keeps: a box record comes back with full PP and no contest stats or ribbons, as
+            // the game gives it back.
+            val kept = CfruSave.toVirtual(real, rules)
+            verifyWritten(out, kept.sb2, kept.sb1, kept.storage)?.let { error("save write check failed: $it") }
             return out
         }
         for (id in 0 until SECTORS_PER_SLOT) {
@@ -366,8 +472,8 @@ class Gen3SaveFile private constructor(
         if (again.slot == slot) return "the game would still load the old slot"
         if (again.counter != ((counter + 1) and 0xFFFFFFFFL)) return "wrong save counter"
         if (again.otherSlot != SlotStatus.OK) return "the previous save didn't survive"
-        if (!again.saveBlock2.contentEquals(saveBlock2) || !again.saveBlock1.contentEquals(saveBlock1) || !again.storage.contentEquals(storage)) {
-            return "blocks differ after reading back"
+        for ((name, a, b) in listOf(Triple("SaveBlock2", again.saveBlock2, saveBlock2), Triple("SaveBlock1", again.saveBlock1, saveBlock1), Triple("the PC", again.storage, storage))) {
+            if (!a.contentEquals(b)) return "blocks differ after reading back ($name at 0x${a.indices.firstOrNull { it >= b.size || a[it] != b[it] }?.toString(16)})"
         }
         val slotStart = (1 - slot) * SECTORS_PER_SLOT * SECTOR
         val slotEnd = slotStart + SECTORS_PER_SLOT * SECTOR

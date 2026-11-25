@@ -196,6 +196,79 @@ class HackSaveTest {
         expansionSavesEdit(format, saves, "LAZARUS_SAVE_OUT")
     }
 
+    /** Dreamstone Mysteries (expansion 1.11.2): seven pockets numbered its own way, Medicine and Battle Items among them. */
+    @Test fun dreamstoneSaveReadsAndEdits() {
+        val rom = File(roms, "Pokemon Dreamstone Mysteries.gba")
+        val saves = listOf(File(this.saves, "Pokemon Dreamstone Mysteries.sav")).filter { it.isFile }
+        assumeTrue("needs the Dreamstone ROM and save", rom.isFile && saves.isNotEmpty())
+        val reader = com.pokedaisy.app.companion.data.RomIdentityReader.forPath(okio.Path.Companion.run { rom.absolutePath.toPath() })
+        val format = Gen3SaveReader.formatFor(reader) { rom.length() }
+        assertEquals(Gen3SaveFormat.DREAMSTONE, format)
+        format!!
+        val r = format.rules
+        assertEquals("Bulbasaur", r.speciesName(1)); assertEquals("Tackle", r.moveName(33)); assertEquals(15, r.basePp(57))
+        assertEquals(BagPocket.MEDICINE, r.pocketOf(28)); assertEquals(BagPocket.BALLS, r.pocketOf(1)); assertEquals(BagPocket.BATTLE, r.pocketOf(339))
+        assertEquals(63, r.tmHmMove(583)); assertTrue(r.isHm(683)); assertTrue(!r.isHm(583))
+        println("Dreamstone: lastMove ${r.lastMove}, trade evolutions ${r.tradeEvolutions?.size}, TMs ${r.bagItems(BagPocket.TMHM).size}, " +
+            "battle items ${r.bagItems(BagPocket.BATTLE).size}, regional ${(1 until r.eggSpecies).count { r.inRegionalDex(it) }}")
+        expansionSavesEdit(format, saves, "DREAMSTONE_SAVE_OUT")
+    }
+
+    /**
+     * Wishes of Tomorrow and Heart and Soul (newer expansion builds: item names behind pointers, pockets in a bitfield, a
+     * TM list of their own): their saves read with their own rules and every edit reads back.
+     */
+    @Test fun wishesAndHeartAndSoulSavesReadAndEdit() {
+        val discord = File(roms.parentFile, "rom saves from discord/saves")
+        val cases = listOf(
+            Triple("Pokemon Wishes of Tomorrow (v1.2.6).gba", Gen3SaveFormat.WISHES,
+                listOf(File(saves, "Pokemon Wishes of Tomorrow (v1.2.6).sav"), File(saves, "Pokemon Wishes of Tomorrow (v1.2.6) (randomizer).sav"))),
+            Triple("Pokemon Heart and Soul (v2.0.6).gba", Gen3SaveFormat.HEART_AND_SOUL,
+                listOf(File(saves, "heart_and_soul.sav"), File(discord, "Pokemon - Heart and Soul.sav"))),
+        )
+        var ran = 0
+        for ((romName, want, files) in cases) {
+            val rom = File(roms, romName)
+            val present = files.filter { it.isFile }
+            if (!rom.isFile || present.isEmpty()) continue
+            val reader = com.pokedaisy.app.companion.data.RomIdentityReader.forPath(okio.Path.Companion.run { rom.absolutePath.toPath() })
+            val format = Gen3SaveReader.formatFor(reader) { rom.length() }
+            assertEquals(want, format)
+            format!!
+            val r = format.rules
+            assertEquals("BULBASAUR", r.speciesName(1)?.uppercase()); assertEquals("TACKLE", r.moveName(33)?.uppercase()); assertEquals(15, r.basePp(57))
+            assertEquals("POTION", r.itemName(28)?.uppercase()); assertEquals(BagPocket.BALLS, r.pocketOf(1)); assertEquals(BagPocket.TMHM, r.pocketOf(582))
+            assertEquals(264, r.tmHmMove(582)); assertEquals(337, r.tmHmMove(583))
+            assertTrue(r.bagItems(BagPocket.TMHM).any { r.isHm(it) && r.tmHmMove(it) == 15 }, "HM01 teaches Cut")
+            println("$romName: lastMove ${r.lastMove}, trade evolutions ${r.tradeEvolutions?.size}, TMs ${r.bagItems(BagPocket.TMHM).size}, " +
+                "Potion in ${r.pocketOf(28)}, regional ${(1 until r.eggSpecies).count { r.inRegionalDex(it) }}")
+            ran += present.size
+            expansionSavesEdit(format, present, "${format.name}_SAVE_OUT")
+        }
+        assumeTrue("needs the Wishes or Heart and Soul ROM and a save", ran > 0)
+    }
+
+    /** Too Many Types 2: gSpeciesInfo's fields where its three types put them, PP at + 0x10, seven pockets. */
+    @Test fun tooManyTypes2SaveReadsAndEdits() {
+        val rom = File(roms, "Pokemon Too Many Types 2 (v1.5.2).gba")
+        val saves = listOf(File(this.saves, "Pokemon Too Many Types 2 (v1.5.2).sav")).filter { it.isFile }
+        assumeTrue("needs the TMT2 ROM and save", rom.isFile && saves.isNotEmpty())
+        val reader = com.pokedaisy.app.companion.data.RomIdentityReader.forPath(okio.Path.Companion.run { rom.absolutePath.toPath() })
+        val format = Gen3SaveReader.formatFor(reader) { rom.length() }
+        assertEquals(Gen3SaveFormat.TMT2, format)
+        format!!
+        val r = format.rules
+        assertEquals("Bulbasaur", r.speciesName(1)); assertEquals("Pikachu", r.speciesName(25))
+        assertEquals(listOf(45, 49, 49, 45, 65, 65), r.baseStats(1).toList()); assertEquals(31, r.genderRatio(1))
+        assertEquals(listOf(65, 65, 34), r.abilities(1))
+        assertEquals("Tackle", r.moveName(33)); assertEquals(35, r.basePp(33)); assertEquals(15, r.basePp(57))
+        assertEquals(BagPocket.MEDICINE, r.pocketOf(28)); assertEquals(BagPocket.BALLS, r.pocketOf(1)); assertEquals(BagPocket.BATTLE, r.pocketOf(292))
+        assertEquals(337, r.tmHmMove(583)); assertTrue(33 in r.learnable(1, 1))
+        println("TMT2: lastMove ${r.lastMove}, trade evolutions ${r.tradeEvolutions?.size}, TMs ${r.bagItems(BagPocket.TMHM).size}, " +
+            "regional ${(1 until r.eggSpecies).count { r.inRegionalDex(it) }}")
+        expansionSavesEdit(format, saves, "TMT2_SAVE_OUT")
+    }
+
     /** Each of [saves] read with [format]'s rules, edited every way, written and read back: the edits as made, the rest kept. */
     private fun expansionSavesEdit(format: Gen3SaveFormat, saves: List<File>, outEnv: String) {
         val r = format.rules
@@ -212,9 +285,10 @@ class HackSaveTest {
             println("  dex ${data.dexCounts.seen} seen ${data.dexCounts.caught} caught, bag " + data.pocket(BagPocket.ITEMS).joinToString { "${r.itemName(it.item)}x${it.quantity}" })
 
             val ed = Gen3SaveEditor(result.save)
-            val at = MonRef.Party(data.partyCount - 1)
-            val mon = data.party.last().mon
-            ed.setLevel(at, maxOf(30, data.party.last().level))
+            val last = data.party.indexOfLast { !it.mon.isEgg }
+            val at = MonRef.Party(last)
+            val mon = data.party[last].mon
+            ed.setLevel(at, maxOf(30, data.party[last].level))
             ed.setIvs(at, IntArray(6) { 31 })
             ed.setEvs(at, intArrayOf(252, 0, 0, 252, 6, 0))
             ed.setFriendship(at, 200)
@@ -228,9 +302,9 @@ class HackSaveTest {
             val out = ed.build()
             val again = Gen3SaveData((Gen3SaveFile.parse(out, format) as Gen3SaveFile.Parsed.Ok).save)
             assertEquals(null, again.mismatch())
-            val m2 = again.party.last().mon as Gen3BoxMon
+            val m2 = again.party[last].mon as Gen3BoxMon
             val m1 = mon as Gen3BoxMon
-            assertEquals(maxOf(30, data.party.last().level), m2.level)
+            assertEquals(maxOf(30, data.party[last].level), m2.level)
             assertEquals(List(6) { 31 }, m2.ivs.toList()); assertEquals(listOf(252, 0, 0, 252, 6, 0), m2.evs.toList())
             assertEquals(200, m2.friendship); assertEquals(3, m2.nature); assertTrue(m2.isShiny)
             assertEquals(m1.species, m2.species); assertEquals(m1.abilityNum, m2.abilityNum); assertEquals(m1.ball, m2.ball)
@@ -239,7 +313,7 @@ class HackSaveTest {
             if (learn.isNotEmpty()) assertEquals(learn.single(), m2.moves.last { it != 0 })
             assertEquals(123_456, again.money)
             // Every other record is byte for byte as it was.
-            assertEquals(data.party.dropLast(1).map { it.mon.personality }, again.party.dropLast(1).map { it.mon.personality })
+            assertEquals(data.party.filterIndexed { k, _ -> k != last }.map { it.mon.personality }, again.party.filterIndexed { k, _ -> k != last }.map { it.mon.personality })
             assertEquals(boxed.map { it.personality }, (0 until Gen3SaveData.BOXES).flatMap { again.boxMons(it) }.filter { !it.isEmpty }.map { it.personality })
             println("  edited: ${m2.nickname} Lv${m2.level} nature ${m2.nature} shiny ${m2.isShiny} moves ${m2.moves.map { r.moveName(it) }}")
             if (save == saves.last()) System.getenv(outEnv)?.let { File(it).writeBytes(out) }
@@ -252,31 +326,58 @@ class HackSaveTest {
      * own save and rules; every PC record unpacks and packs back byte for byte; edits read back, the rest untouched.
      * CFRU_SAVE_OUT (a folder) gets each edited save for booting in the game.
      */
+    private class CfruCase(val rom: String, val format: Gen3SaveFormat, val saves: List<File>, val bulbasaur: String, val tackle: String)
+
     @Test fun cfruSavesReadAndEdit() {
         val extra = System.getenv("CFRU_SAVES")?.let(::File)
+        val unbound = listOf(File(saves, "Pokemon - Unbound (v2.1.1.1).sav"), File(extra, "unbound.sav"))
         val cases = listOf(
-            Triple("Pokemon Unbound (v2.1.1.1).gba", Gen3SaveFormat.UNBOUND, listOf(File(saves, "Pokemon - Unbound (v2.1.1.1).sav"), File(extra, "unbound.sav"))),
-            Triple("Pokemon Radical Red (v4.1).gba", Gen3SaveFormat.RADICAL_RED, listOf(File(saves, "Pokemon Radical Red (v4.1).sav"), File(extra, "radical_red.sav"))),
+            CfruCase("Pokemon Unbound (v2.1.1.1).gba", Gen3SaveFormat.UNBOUND, unbound, "Bulbasaur", "Tackle"),
+            CfruCase("Pokemon Radical Red (v4.1).gba", Gen3SaveFormat.RADICAL_RED,
+                listOf(File(saves, "Pokemon Radical Red (v4.1).sav"), File(extra, "radical_red.sav")), "Bulbasaur", "Tackle"),
+            // Its translations: their own names (French moved its move names), English's save loads in each.
+            CfruCase("Pokemon Unbound (v2.1.1.1) (French).gba", Gen3SaveFormat.UNBOUND,
+                listOf(File(saves, "Pokemon Unbound (v2.1.1.1) (French).sav")) + unbound, "Bulbizarre", "Charge"),
+            CfruCase("Pokemon Unbound (v2.1.1.1) (Italian v7).gba", Gen3SaveFormat.UNBOUND, unbound, "Bulbasaur", "Azione"),
+            CfruCase("Pokemon Unbound (v2.1.1.1) (Spanish v1.25) (No ZA).gba", Gen3SaveFormat.UNBOUND, unbound, "Bulbasaur", "Placaje"),
+            // The other CFRU games (Amethyst's v1.3.0 save loads in its later versions; Sword and Shield's in each patch).
+            *listOf("v1.3.0", "v1.4.1", "v1.4.3").map {
+                CfruCase("Pokemon Amethyst ($it).gba", Gen3SaveFormat.AMETHYST, listOf(File(saves, "Pokemon Amethyst (v1.3.0).sav")), "Bulbasaur", "Tackle")
+            }.toTypedArray(),
+            CfruCase("Pokemon GS Chronicles (v2.7.6).gba", Gen3SaveFormat.GS_CHRONICLES,
+                listOf(File(saves, "Pokemon GS Chronicles (v2.7.6).sav")), "Bulbasaur", "Tackle"),
+            *listOf("Casual Patch", "Performance Patch", "Casual and Performance Patch").map {
+                CfruCase("Pokemon Sword and Shield Ultimate Plus (v1.2.1.2) ($it).gba", Gen3SaveFormat.SWORD_SHIELD,
+                    listOf(File(saves, "Pokemon Sword and Shield Ultimate Plus (v1.2.1.2).sav")), "Bulbasaur", "Tackle")
+            }.toTypedArray(),
         )
         var ran = 0
-        for ((romName, want, files) in cases) {
-            val rom = File(roms, romName)
+        for (c in cases) {
+            val rom = File(roms, c.rom)
             if (!rom.isFile) continue
             val reader = com.pokedaisy.app.companion.data.RomIdentityReader.forPath(okio.Path.Companion.run { rom.absolutePath.toPath() })
             val format = Gen3SaveReader.formatFor(reader) { rom.length() }
-            assertEquals(want, format)
+            assertEquals(c.format, format)
             format!!
-            val r = format.rules
-            assertEquals("Bulbasaur", r.speciesName(1)); assertEquals("Pound", r.moveName(1)); assertEquals(35, r.basePp(1))
+            // Each ROM its own rules (several share UNBOUND's layout).
+            val r = Gen3SaveReader.rulesFor(reader, format)
+            assertEquals(c.bulbasaur, r.speciesName(1)); assertEquals(c.tackle, r.moveName(33)); assertEquals(35, r.basePp(1))
             assertEquals(BagPocket.BALLS, r.pocketOf(4)); assertEquals(BagPocket.TMHM, r.pocketOf(289))
-            assertEquals(1, r.nationalDex(1)); assertTrue(33 in r.learnable(1, 1), "Bulbasaur: Tackle at 1")
+            assertTrue(r.nationalDex(1) != null); assertTrue(33 in r.learnable(1, 1), "Bulbasaur: Tackle at 1")  // Amethyst numbers it 301
             assertTrue(r.abilities(1).size == 3, "Bulbasaur's hidden ability ${r.abilities(1).map { r.abilityName(it) }}")
-            println("$romName: lastMove ${r.lastMove}, TMs ${r.bagItems(BagPocket.TMHM).size}, balls ${r.bagItems(BagPocket.BALLS).size}, " +
+            println("${c.rom}: lastMove ${r.lastMove}, TMs ${r.bagItems(BagPocket.TMHM).size}, balls ${r.bagItems(BagPocket.BALLS).size}, " +
                 "trade evolutions ${r.tradeEvolutions?.size}, abilities of 1 ${r.abilities(1).map { r.abilityName(it) }}")
-            for (save in files.filter { it.isFile }) {
+            for (save in c.saves.filter { it.isFile }) {
                 ran++
+                cfruSaveEdits(format, r, save)
+            }
+        }
+        assumeTrue("needs a CFRU ROM and save", ran > 0)
+    }
+
+    private fun cfruSaveEdits(format: Gen3SaveFormat, r: Gen3Rules, save: File) {
                 val bytes = save.readBytes()
-                val result = Gen3SaveReader.open(okio.Path.Companion.run { save.absolutePath.toPath() }, format)
+                val result = Gen3SaveReader.open(okio.Path.Companion.run { save.absolutePath.toPath() }, format, r)
                 assertTrue(result is Gen3SaveReader.Result.Ready, (result as? Gen3SaveReader.Result.Failed)?.message)
                 val data = Gen3SaveData(result.save)
                 assertEquals(null, data.mismatch())
@@ -291,7 +392,7 @@ class HackSaveTest {
                 assertTrue(boxed.all { it.level in 1..100 && !it.isBadEgg && r.speciesName(it.species) != null })
                 // Nothing edited: the PC packs back as it was (the checksums aside, the slot written is the loaded one's twin).
                 val same = Gen3SaveEditor(result.save).build()
-                val d0 = Gen3SaveData((Gen3SaveFile.parse(same, format) as Gen3SaveFile.Parsed.Ok).save)
+                val d0 = Gen3SaveData((Gen3SaveFile.parse(same, format, r) as Gen3SaveFile.Parsed.Ok).save)
                 assertEquals(boxed.map { it.personality to it.moves.toList() },
                     (0 until boxes).flatMap { d0.boxMons(it) }.filter { !it.isEmpty }.map { it.personality to it.moves.toList() })
 
@@ -310,7 +411,7 @@ class HackSaveTest {
                 val lastBox = BoxSlot(boxes - 1, 29)
                 if (data.partyCount > 1 && data.mon(lastBox).isEmpty) ed.move(MonRef.Party(0), MonRef.Pc(lastBox))
                 val out = ed.build()
-                val again = Gen3SaveData((Gen3SaveFile.parse(out, format) as Gen3SaveFile.Parsed.Ok).save)
+                val again = Gen3SaveData((Gen3SaveFile.parse(out, format, r) as Gen3SaveFile.Parsed.Ok).save)
                 assertEquals(null, again.mismatch())
                 val m2 = again.party.last().mon as Gen3BoxMon
                 assertEquals(maxOf(30, data.party.last().level), m2.level)
@@ -325,8 +426,5 @@ class HackSaveTest {
                 System.getenv("CFRU_SAVE_OUT")?.let { File(it, "${format.name.lowercase()}-${save.nameWithoutExtension}.sav").writeBytes(out) }
                 // The file's other sectors (30 / 31's bytes the editor keeps, the other slot) are as they were.
                 assertEquals(bytes.size, out.size)
-            }
-        }
-        assumeTrue("needs a CFRU ROM and save", ran > 0)
     }
 }

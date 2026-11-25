@@ -65,7 +65,21 @@ object CfruSave {
             r.storage.copyInto(storage, Gen3SaveData.boxNamesOff(BOXES) + box * 9, nameOff(box), nameOff(box) + 9)
             storage[Gen3SaveData.boxNamesOff(BOXES) + BOXES * 9 + box] = r.storage[wallpaperOff(box)]
         }
-        return Virtual(r.sb2.copyOf(), r.sb1 + r.parasite + r.extra, storage)
+        // The boxes kept in SaveBlock2 / SaveBlock1 / sectors 30 and 31 are the PC's: blanked in the editor's blocks (the
+        // PC above holds them), so a Pokémon moved into one leaves those blocks as they were.
+        val sb2 = r.sb2.copyOf()
+        val sb1 = r.sb1 + r.parasite + r.extra
+        for (box in 19 until BOXES) {
+            val p = recordPlace(box, 0)
+            val n = SLOTS * RECORD
+            when (p.region) {
+                Region.EXTRA -> sb1.fill(0, EXTRA_AT + p.off, EXTRA_AT + p.off + n)
+                Region.SB1 -> sb1.fill(0, p.off, p.off + n)
+                Region.SB2 -> sb2.fill(0, p.off, p.off + n)
+                Region.STORAGE -> {}
+            }
+        }
+        return Virtual(sb2, sb1, storage)
     }
 
     /** The editor's blocks back in CFRU's places; [old] gives everything the editor doesn't hold (the PC block's other

@@ -33,6 +33,11 @@ the rules of the game it belongs to, not always retail's.
 | Recharged Emerald v2.2.5 / v2.2.8 / Rebalanced v2.2.8 | `RECHARGED_EMERALD_*` (its own SaveBlock1, a Medicine pocket, no seen copies; Rebalanced's 4-byte lead, `blockLead`), its 48-byte gItems with no id (`ItemLayout.RECHARGED`) | all three saves read; edited ones (money, a level, a Medicine item) booted headless in mgba_dump and the game's RAM held each edit |
 | Emerald Seaglass v3.0 | `SEAGLASS` (expansion: bigger pockets, 999 a stack, flags 0x13C0 / vars 0x14EC, the Pokédex's bits in SaveBlock1 at 0x28FC / 0x2932 for its own 430-number dex), packed records (`Gen3Rules.packedRecords`), rules from its gSpeciesInfo / gMovesInfo / gItemsInfo (`ExpansionGen3Rules`) | your save and a further one from its Discord read with every level, ability and item right; an edited one (a level, IVs, EVs, nature, shiny, a move, a held item, money, balls) booted headless and the game's RAM held each edit |
 | Lazarus v2.0 | `LAZARUS` (expansion, Seaglass's way: retail's sectors, SaveBlock2's key + 0xB0 and National magic + 0x1E, flags 0x12E8 / vars 0x1414, a bag of 50 / 30 / 20 / 70 / 46 from 0x560, the Pokédex's bits at 0x32A8 / 0x3329 for its 1028 numbers; the National flag and var read off its own IsNationalPokedexEnabled), rules `ExpansionGen3Rules` (gSpeciesInfo 0xD4 a species, gMovesInfo 0x088CFAC8 0x34 a move, gItemsInfo 0x50 an item, Seaglass's fields) | your save, an older one and two from its Discord read (up to 59 in the PC) with every level, move and item named, every edit read back; an edited one (money, a level, IVs, nature, shiny, a move, a held item) booted headless and the game's RAM held each edit |
+| Unbound's French / Italian / Spanish ("No ZA") translations | `UNBOUND`, English's tables (French's move names moved: 0x081B2980, named to 893; Spanish's run into other text past 922) | the French save and English's read and edit in each, every name in its language; the French save edited (its lead into box 25's last slot) booted in the French game with every edit |
+| Amethyst v1.3.0 / v1.4.1 / v1.4.3, GS Chronicles v2.7.6, Sword and Shield Ultimate Plus v1.2.1.2 (all four builds) | `AMETHYST` (a TM case of 106, so Berries move), `GS_CHRONICLES` (signature 0x66290096), `SWORD_SHIELD`: CFRU's save; `CfruTables` each (TM lists by their first moves or HM moves, CFRU's 256-level EXP rows, Sword and Shield's 13-byte ability names, Amethyst's regional dex by number) | every block compared with each game's RAM; saves read and edit; edited ones booted in each game |
+| Dreamstone Mysteries | `DREAMSTONE` (seven pockets, Medicine and Battle Items: `BagPocket.BATTLE`), its own pocket numbers (`ExpansionTables.pocketIds`) | the save reads and edits; an edited one booted in the game |
+| Wishes of Tomorrow 1.2.6, Heart and Soul v2.0.6 | `WISHES`, `HEART_AND_SOUL` (its SaveBlock1 4 bytes longer at the front), newer gItemsInfo (names behind pointers, the pocket bits 3-7 of + 0x0A, a TM list of their own: `newerItems`), expansion 1.12+'s evolution records with conditions | both saves each (Wishes' randomizer build too; Heart and Soul's from its Discord) read and edit; edited ones booted in each game |
+| Too Many Types 2 v1.5.2 | `TMT2` (its three types move gSpeciesInfo's name to + 0x2E and the growth rate to + 0x17, PP + 0x10; seven pockets) | the save reads and edits; an edited one booted in the game |
 | FireRed Rocket Edition | retail FireRed's layout; its moved moves / ability names found by following rev 0's pointers (`InPlaceBase.follow`) | retail FireRed's save (which it boots) reads with its own names and moves; an edited one booted headless with the money and the item |
 | Unbound v2.1.1.1 (English), Radical Red v4.1 | `UNBOUND` / `RADICAL_RED` (CFRU's save: `CfruSave`, below), rules from the ROM (`CfruGen3Rules`: gBaseStats' hidden ability at +0x1A, 3-byte learnsets, 128 TM / HM bits, 16 evolutions a species, gItems by slot with FireRed's pocket numbers, gExperienceTables 256 levels a row) | the player's saves and two made headless with a Pokémon in all 25 boxes (saved in game) read, every PC record packs back as it was, edits read back; edited ones (money, the lead Lv30 / shiny / IVs / nature / a held item, balls) booted headless in both games, the game's RAM held each edit and all 25 boxes |
 | Randomized FireRed / Emerald | retail's, rules from the ROM | over 100 species' learnsets differ from retail's in a UPR output |
@@ -56,12 +61,9 @@ turned away; each DS cart gets its own tables and trade family. What it found an
 
 ## Not yet, and why
 
-- **The other CFRU hacks (Amethyst, Sword and Shield, GS Chronicles) and Unbound's translations**: the save code is CFRU's
-  (`CfruSave`), so each needs its signature, its Pokédex bits' size in SaveBlock1, its tables (`CfruTables`: found where
-  FireRed rev 0's literal pools point, then gTMHMMoves by its HM moves and gExperienceTables by its rows) and a save with
-  every box filled to check. GS Chronicles' gItems is by slot too.
-
-- **The other pokeemerald-expansion hacks (SoulGold, Heart and Soul, Imperium, TMT2, Elite Redux, Wishes, ...)**:
+- **Emerald Imperium, Team Rocket Edition 2026**: their save is one block of 28 sectors (ids 0-27, rotated) with no
+  second slot, so there's no older copy to leave as the game's fallback while writing: needs its own way to write safely.
+- **The other pokeemerald-expansion hacks (SoulGold, Elite Redux, ...)**:
   Seaglass's way in is there (`Gen3BoxMon`'s packed fields, `ExpansionGen3Rules`, `Gen3SaveFormat.dexOwnedSb1Off`). Each
   still needs its own check: its SaveBlock1 (pockets, flags, vars, where its Pokédex bits sit), its record's bits (older
   builds keep vanilla's 16-bit fields; SoulGold's 96-byte plaintext struct is another thing; Elite Redux's packed 0x4C
@@ -100,3 +102,11 @@ made headless, a Pokémon deposited in every box, saved in game):
   +0x38D (Unbound, 125 bytes) / +0x3B4 (Radical Red, 164); no National switch.
 - Party records are vanilla's 100 bytes, but plaintext: the substructs in Growth / Attacks / EVs / Misc order, the
   checksum left 0, the ball Growth's 11th byte, the hidden ability the IV word's top bit.
+
+## Rules keep only what they read (2026-11-25)
+
+A hack's rules used to hold its whole ROM (32 MB), and the editor keeps rules for every hack ROM whose save it reads (the
+game list, the collection, MISSING): with several hacks in the library the test JVM ran out of memory (`readAll` gave up,
+quietly). `RomBytes.compact` builds the rules over the ROM, asks every question they answer once (every species, move,
+item and ability, each learnset to level 100, every level's experience, the trade evolutions), then keeps only the 4 KB
+pages that took. Rules are kept per ROM (`Gen3SaveReader.rulesFor`), so Unbound and its translations don't share names.
