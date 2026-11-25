@@ -23,6 +23,19 @@ class FfMusicCache(
     private val log: (String) -> Unit = {},
 ) {
     private val failureLock = SynchronizedObject()
+    private val indexLock = SynchronizedObject()
+    // In-memory index of clip/intro lookups so SteadyMusic.observe() doesn't stat() the filesystem every emu frame.
+    // Kept in sync by writeClip / writeIntro / prepare / trim / clear; cacheEpoch guards lazy disk probes against races.
+    private var cacheEpoch = 0L
+    private val clipIndex = HashMap<String, Path?>()
+    private val introIndex = HashMap<String, IntroEntry>()
+
+    private sealed interface IntroEntry {
+        class File(val path: Path) : IntroEntry
+        data object Empty : IntroEntry
+        data object Absent : IntroEntry
+    }
+
     // CACHE_VERSION as a path segment: bump it whenever anything about what
     // gets written changes, so old clips in the
     // previous format are simply never found — rather than being read as
@@ -74,25 +87,59 @@ class FfMusicCache(
     }.getOrNull().orEmpty()
 
     /** The cached clip for [key], or null if nothing's been captured yet. */
-    fun fileIfCached(key: String): Path? =
-        file(key).takeIf { it.isFile && it.length > 0 } ?: wavFile(key).takeIf { it.isFile && it.length > WAV_HEADER }
+    fun fileIfCached(key: String): Path? {
+        val epoch = synchronized(indexLock) {
+            if (clipIndex.containsKey(key)) return clipIndex[key]
+            cacheEpoch
+        }
+        val found = file(key).takeIf { it.isFile && it.length > 0 } ?: wavFile(key).takeIf { it.isFile && it.length > WAV_HEADER }
+        synchronized(indexLock) {
+            if (cacheEpoch == epoch) clipIndex[key] = found
+        }
+        return found
+    }
 
     /** What plays once before [key]'s loop: the song from its first note up to
      * where the clip starts (empty for a song kept whole). Null for a clip
      * recorded before intros were kept - it then plays loop-only until the
      * song is heard and recorded again. */
-    fun introIfCached(key: String): Path? =
-        introFile(key).takeIf { it.isFile && it.length > 0 } ?: wavIntroFile(key).takeIf { it.isFile && it.length > WAV_HEADER }
+    fun introIfCached(key: String): Path? = (introEntry(key) as? IntroEntry.File)?.path
 
     /** Both parts there: the loop and its intro (an empty file for a song with none). */
-    fun complete(key: String): Boolean = has(key) && (introFile(key).isFile || wavIntroFile(key).isFile)
+    fun complete(key: String): Boolean = has(key) && introEntry(key) !== IntroEntry.Absent
+
+    private fun introEntry(key: String): IntroEntry {
+        val epoch = synchronized(indexLock) {
+            introIndex[key]?.let { return it }
+            cacheEpoch
+        }
+        val flac = introFile(key)
+        val wav = wavIntroFile(key)
+        val flacExists = flac.isFile
+        val wavExists = wav.isFile
+        val entry = when {
+            flacExists && flac.length > 0 -> IntroEntry.File(flac)
+            wavExists && wav.length > WAV_HEADER -> IntroEntry.File(wav)
+            flacExists || wavExists -> IntroEntry.Empty
+            else -> IntroEntry.Absent
+        }
+        synchronized(indexLock) {
+            if (cacheEpoch == epoch) introIndex[key] = entry
+        }
+        return entry
+    }
 
     /** Writes [len] shorts of [pcm] from [from] as [key]'s clip, a FLAC that
      * FfMusicPlayer loops as is (FfMusicRenderer cuts it at the song's own
      * loop, see M4aLoopSplice), then brings the cache under its budget. */
     fun writeClip(key: String, pcm: ShortArray, from: Int, len: Int, sampleRate: Int) {
-        FlacWriter.write(file(key), pcm, len, sampleRate, from)
+        val out = file(key)
+        FlacWriter.write(out, pcm, len, sampleRate, from)
         wavFile(key).delete()
+        synchronized(indexLock) {
+            cacheEpoch++
+            clipIndex[key] = out
+        }
         trim(keep = key)
     }
 
@@ -100,8 +147,19 @@ class FfMusicCache(
      * it runs straight into the clip (the clip starts where it ends). A song with
      * none gets an empty file, which says so. */
     fun writeIntro(key: String, pcm: ShortArray, len: Int, sampleRate: Int) {
-        if (len > 0) FlacWriter.write(introFile(key), pcm, len, sampleRate, 0) else introFile(key).writeBytes(ByteArray(0))
+        val out = introFile(key)
+        val entry = if (len > 0) {
+            FlacWriter.write(out, pcm, len, sampleRate, 0)
+            IntroEntry.File(out)
+        } else {
+            out.writeBytes(ByteArray(0))
+            IntroEntry.Empty
+        }
         wavIntroFile(key).delete()
+        synchronized(indexLock) {
+            cacheEpoch++
+            introIndex[key] = entry
+        }
     }
 
     /** The game started [key]'s song (FF MUSIC on STEADY): it's kept over songs played longer ago. */
@@ -113,7 +171,28 @@ class FfMusicCache(
     /** Brings the clips under budget, keeping [keep]'s song (just recorded). */
     private fun trim(keep: String? = null) {
         val freed = runCatching { FfMusicBudget.trim(root, setOfNotNull(keep?.let { "$romCrc/$it" }), freeBytes = freeBytes()) }.getOrDefault(0L)
-        if (freed > 0) log("FF music: over the cache's budget, freed ${freed shr 20} MB of songs played longest ago")
+        if (freed > 0) {
+            invalidateIndex()
+            log("FF music: over the cache's budget, freed ${freed shr 20} MB of songs played longest ago")
+        }
+    }
+
+    private fun invalidateIndex() = synchronized(indexLock) {
+        cacheEpoch++
+        clipIndex.clear()
+        introIndex.clear()
+    }
+
+    private fun invalidateKey(key: String?) {
+        if (key == null) {
+            invalidateIndex()
+            return
+        }
+        synchronized(indexLock) {
+            cacheEpoch++
+            clipIndex.remove(key)
+            introIndex.remove(key)
+        }
     }
 
     /**
@@ -135,11 +214,14 @@ class FfMusicCache(
             runCatching {
                 val flac = dir / (wav.name.removeSuffix(".wav") + ".flac")
                 val pcm = readWav(wav)
-                if (pcm == null) wav.delete()
-                else {
+                if (pcm == null) {
+                    wav.delete()
+                    invalidateKey(FfMusicBudget.songKey(wav.name))
+                } else {
                     if (pcm.second.isEmpty()) flac.writeBytes(ByteArray(0)) else FlacWriter.write(flac, pcm.second, pcm.second.size, pcm.first)
                     keepLegacyTime(wav, flac)   // keeps its place among the never-played (best effort)
                     wav.delete()
+                    invalidateKey(FfMusicBudget.songKey(wav.name))
                     converted++
                 }
             }.onFailure { log("FF music: couldn't convert ${wav.name}: ${it.message}") }
@@ -154,6 +236,7 @@ class FfMusicCache(
      * capture ever comes out wrong (e.g. captured mid-transition). */
     fun clear() {
         dir.listFiles().forEach { it.delete() }
+        invalidateIndex()
     }
 
     companion object {

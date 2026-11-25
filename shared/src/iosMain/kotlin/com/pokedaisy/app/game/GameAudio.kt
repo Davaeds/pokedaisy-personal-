@@ -31,6 +31,9 @@ class GameAudio {
 
     fun steadyClip(clip: SteadyMusicClip?) { music?.select(clip) }
 
+    /** Clears cached decoded STEADY clips in RAM (e.g. on cache clear or memory pressure). */
+    fun clearSteadyMusicCache() { music?.clearCache() }
+
     var liveMuted = false
         set(value) {
             if (field == value) return
