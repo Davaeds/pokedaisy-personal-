@@ -228,7 +228,16 @@ face again where the game draws them alike, and `monIconAsset` picks it for a fe
 runs (a battler by its party record's gender, matched by personality). `PbrArtTest`: PIKACHU's apart, BULBASAUR's the
 same.
 
-Not yet: the switch after a faint (the same screen, not tried); a real device; save state slots.
+**After a faint** (headless, same day): the game opens the same party screen without its B card, but the selection
+state stays the turn's (0x0D), and the last-menu byte reads 0x1E as it does after backing out of the list. What tells:
+0x804FE3D4, 1 while the party list is up (POKéMON's or a faint's), 0 on the action / move menus and through a turn
+(found by diffing dumps of the four; not set in a faint's sub-menu). `PbrReader` reads it as PARTY_OPEN, so the
+companion's cards show; the steering takes the same path (place, A, SHIFT) and, after a faint, waits for the chosen
+Pokemon to be out instead of a menu to close. Headless: PIDGEOT sent in after RHYHORN fainted. Fixture
+`pbr_battle_faint` (`cut_fixture.py` now keeps the flag's 0x40 bytes). Not tried in the app (the emulator's faint
+needs many blind turns).
+
+Not yet: a real device; save state slots.
 
 ## Milestones
 

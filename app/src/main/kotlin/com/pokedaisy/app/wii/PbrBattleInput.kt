@@ -79,18 +79,27 @@ internal class PbrBattleInput(
      * selection state). A Pokemon that can't come in (out already, fainted) the game refuses on its own screen.
      */
     override fun switchTo(personality: Long) = steer("switch") {
+        // After a faint the game opens the screen itself, in the turn's state: its own flag says it's up.
+        val forced = selection() != PbrReader.SELECTING_ACTION && selection() != PbrReader.SELECTING_PARTY
         if (selection() == PbrReader.SELECTING_ACTION && !pick(PbrReader.SELECTING_ACTION, 2, ACTION_PLACES)) return@steer false
-        if (!waitFor(PbrReader.SELECTING_PARTY) || !waitUntil { lastMenu() == PbrReader.MENU_PARTY }) return@steer false
+        if (!waitUntil { lastMenu() == PbrReader.MENU_PARTY && (selection() == PbrReader.SELECTING_PARTY || partyScreen()) }) return@steer false
         val record = runCatching { PbrReader.read(memory).party.indexOfFirst { it.personality == personality } }.getOrDefault(-1)
         val place = runCatching { PbrReader.partyOrder(memory).indexOf(record) }.getOrDefault(-1)
         if (record < 0 || place < 0) return@steer false
         // The list: walk to the place, A until its sub-menu is up.
         walk(place + 1, PARTY_PLACES) { lastMenu() == PbrReader.MENU_PARTY } &&
             confirm(place + 1) { lastMenu() != PbrReader.MENU_PARTY } &&
-            // The sub-menu: SHIFT (1), A until the screen closes.
-            walk(1, SUBMENU_PLACES) { selection() == PbrReader.SELECTING_PARTY && lastMenu() != PbrReader.MENU_PARTY } &&
-            confirm(1) { selection() != PbrReader.SELECTING_PARTY }
+            // The sub-menu: SHIFT (1), A until the screen closes - after a faint (no state of its own to leave), until the
+            // Pokemon is out, its send-out given time.
+            walk(1, SUBMENU_PLACES) { lastMenu() != PbrReader.MENU_PARTY } &&
+            if (forced) confirm(1, SEND_OUT_FRAMES) { outPersonality() == personality }
+            else confirm(1) { selection() != PbrReader.SELECTING_PARTY }
     }
+
+    private fun partyScreen(): Boolean = PbrReader.partyScreen(memory)
+
+    /** The player's battler's personality (0 unread). */
+    private fun outPersonality(): Long = runCatching { PbrReader.read(memory).battleMons[0].personality }.getOrDefault(0L)
 
     private fun lastMenu(): Int = runCatching { PbrReader.lastMenu(memory) }.getOrDefault(-1)
 
@@ -118,10 +127,10 @@ internal class PbrBattleInput(
     }
 
     /** A on [target], again while the game hasn't [left] with its focus still there (an A that only woke the menu). */
-    private fun confirm(target: Int, left: () -> Boolean): Boolean {
+    private fun confirm(target: Int, frames: Int = CONFIRM_FRAMES, left: () -> Boolean): Boolean {
         repeat(3) {
             press(WiiNative.Button.A)
-            if (waitUntil(CONFIRM_FRAMES, left)) return true
+            if (waitUntil(frames, left)) return true
             if (focus() != target) return false
         }
         return false
@@ -175,6 +184,8 @@ internal class PbrBattleInput(
         /** A menu's opening, and an A's taking, in the game's frames (headless: ~40 for the party screen). */
         const val WAIT_FRAMES = 240
         const val CONFIRM_FRAMES = 120
+        /** A faint's SHIFT: the new Pokemon is out within this (headless: under 300). */
+        const val SEND_OUT_FRAMES = 420
         const val WAIT_CAP_MS = 15_000L
         const val MAX_STEPS = 16
 

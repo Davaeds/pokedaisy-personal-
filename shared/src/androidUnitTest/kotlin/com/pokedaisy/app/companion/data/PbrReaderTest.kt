@@ -78,6 +78,19 @@ class PbrReaderTest {
         assertEquals(13, t.enemyParty[0].pp[2])
     }
 
+    @Test fun readsAFaintsPartyScreenAsTheParty() {
+        // The turn's selection state (0x0D), the party screen's flag up: the companion's cards pick on it.
+        val r = Regions("pbr_battle_faint")
+        val t = PbrReader.read(r)
+        assertEquals(BATTLE_INPUT_PARTY_OPEN, t.battleInputState)
+        assertTrue(PbrReader.partyScreen(r))
+        assertEquals(PbrReader.MENU_PARTY, PbrReader.lastMenu(r))
+        assertEquals(0, t.battleMons[BATTLE_POS_PLAYER_LEFT].hp)   // RHYHORN, fainted
+        assertEquals(listOf(1, 0, 2, 3, 4, 5), PbrReader.partyOrder(r).toList())
+        // Elsewhere the flag is down (the action menu's fixture has no such region: read as down).
+        assertFalse(PbrReader.partyScreen(Regions("pbr_battle_asleep")))
+    }
+
     @Test fun keepsTheBenchedPokemonsHpAfterASwitch() {
         val t = PbrReader.read(Regions("pbr_battle_switch"))
         val out = t.battleMons[BATTLE_POS_PLAYER_LEFT]

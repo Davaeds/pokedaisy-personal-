@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 ROOT = 0x80628890          # BattleSystem*, 0 outside a battle
+PARTY_SCREEN = (0x804FE3C0, 0x40)  # the party screen's flag (0x804FE3D4: 1 while its list is up, a faint's too)
 STATIC = (0x80626E80, 0x1A40)  # the menu focus byte (0x80626E9B), last menu (0x80626EAC), the root
 SYSTEM_SIZE = 0x100
 CONTEXT_SIZE = 0x3140      # battlers at +0x2D40, 4 x 0xC0; partyOrder[4][6] at +0x312C
@@ -45,7 +46,7 @@ def main() -> None:
     system = ram.u32(ROOT)
     if not system:
         sys.exit("not in a battle: the root is 0")
-    regions = [STATIC, (system, SYSTEM_SIZE), (ram.u32(system + 0x30), CONTEXT_SIZE)]
+    regions = [PARTY_SCREEN, STATIC, (system, SYSTEM_SIZE), (ram.u32(system + 0x30), CONTEXT_SIZE)]
     for side in range(4):
         party = ram.u32(system + 0x68 + 4 * side)
         if party:

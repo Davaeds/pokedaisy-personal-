@@ -15,6 +15,9 @@ object PbrReader {
     /** The last menu opened: 0 the action menu (and a party slot's sub-menu), 5 the moves, [MENU_PARTY] the party list. */
     const val LAST_MENU = 0x80626EACL
     const val MENU_PARTY = 0x1E
+    /** u8 1 while the party screen's list is up: POKéMON's, and the one a faint opens (whose selection state stays the
+     * turn's, 0x0D); 0 on the action and move menus and through a turn. Not set in a faint's sub-menu. */
+    const val PARTY_SCREEN = 0x804FE3D4L
 
     private const val SYSTEM_CONTEXT = 0x30
     private const val SYSTEM_PARTIES = 0x68
@@ -26,6 +29,9 @@ object PbrReader {
     private const val BATTLER_SIZE = 0xC0
     private const val RECORD_SIZE = 0xA4
     private val NO_BATTLER = BattleMon(0, 0, 0, 0, 0, 0, 0, IntArray(4), IntArray(4))
+
+    /** The party screen's list is up ([PARTY_SCREEN]); false where it can't be read. */
+    fun partyScreen(r: MemoryReader): Boolean = runCatching { u8(r.readCoreMemory(PARTY_SCREEN, 1), 0) == 1 }.getOrDefault(false)
 
     /** The last menu opened ([LAST_MENU]), for the party screen's list ([MENU_PARTY]) against a slot's sub-menu (0). */
     fun lastMenu(r: MemoryReader): Int = u8(r.readCoreMemory(LAST_MENU, 1), 0)
@@ -160,7 +166,8 @@ object PbrReader {
                 SELECTING_ACTION -> BATTLE_INPUT_ACTION_SELECT
                 SELECTING_MOVE -> BATTLE_INPUT_MOVE_SELECT
                 SELECTING_PARTY -> BATTLE_INPUT_PARTY_OPEN
-                else -> BATTLE_INPUT_BUSY
+                // A faint's party screen: the turn's state, the party screen's flag up.
+                else -> if (partyScreen(r)) BATTLE_INPUT_PARTY_OPEN else BATTLE_INPUT_BUSY
             },
             // Every PBR battle is against a trainer: their whole team is the FOE TEAM.
             isTrainerBattle = true,
