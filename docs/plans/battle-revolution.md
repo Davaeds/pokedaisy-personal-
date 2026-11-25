@@ -146,7 +146,23 @@ of the picture drew it at about 0.23, -0.75): the finger's place needs Dolphin's
 from wii_dump (Mac) didn't load in the app (no message in the log: Dolphin says why on screen only); debug builds take
 `--es state <file>` to try one.
 
-Not yet: the companion during a battle on a device; battle buttons; the one-screen companion window.
+First battle in the app (2026-11-25, the emulator, a second screen as an overlay display): played to Main Street
+Colosseum with the save, the companion turned to BATTLE by itself at the action menu: IVYSAUR vs Zackary's FARFETCH'D,
+the moves' verdicts (Magical Leaf resisted, Cut neutral), the foe's weaknesses / resistances / immunities, its nature,
+held item and stats, the FOE TEAM strip. The reader sees nothing during the send-out intro (the root is set by the first
+menu).
+
+The pointer: Dolphin's default reach (10 cm offset, 25 / 20 degrees) left the top fifth of the picture past an aim of 1,
+so the hub's top row lost the pointer and the game backed out of the menu it was opening. Both front ends now set the
+Wii Remote's Point group to no offset and 40 / 32 degrees after the boot (`SetPointerReach`): an aim of about 0.85 covers
+the picture. WiiGameActivity inverts the fit (x 1.17, y 1.24, +0.06), so the pointer lands under the finger, and a tap's
+A waits until the pointer has rested 200 ms (the game moves its highlight first). Debug builds take exact presses from
+`am broadcast -a com.pokedaisy.app.debug.WII_INPUT --ei bits B --ei ms N [--ef x X --ef y Y]` and log each sample.
+
+The emulator draws through SwiftShader (60 fps): the colosseum map and a Pokemon's summary come out black there, the
+game runs on under them.
+
+Not yet: a real device; battle buttons; the one-screen companion window.
 
 ## Milestones
 

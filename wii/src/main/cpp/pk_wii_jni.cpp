@@ -41,6 +41,9 @@
 #include "Core/HW/GCPad.h"
 #include "Core/HW/Memmap.h"
 #include "Core/HW/Wiimote.h"
+#include "Core/HW/WiimoteEmu/WiimoteEmu.h"
+#include "InputCommon/ControllerEmu/ControlGroup/ControlGroup.h"
+#include "InputCommon/ControllerEmu/Setting/NumericSetting.h"
 #include "Core/HotkeyManager.h"
 #include "Core/Host.h"
 #include "Core/Movie.h"
@@ -94,6 +97,31 @@ std::string JString(JNIEnv* env, jstring s)
   std::string out(chars);
   env->ReleaseStringUTFChars(s, chars);
   return out;
+}
+
+// Keep in step with the app's WiiGameActivity (its POINT_* fit) and wii_dump / pk_wii.
+constexpr double POINTER_YAW_DEGREES = 40;
+constexpr double POINTER_PITCH_DEGREES = 32;
+// The emulated pointer's reach (the Wii Remote's Point group): no vertical offset and a wider turn than Dolphin's defaults
+// (10 cm, 25 / 20 degrees), so an aim of -1..1 covers the whole picture and a little past it. With the defaults the top
+// fifth of Battle Revolution's screen needed an aim past 1 (the hub's top row lost the pointer). Dolphin reloads the
+// controllers' settings as a game starts: called after the boot.
+void SetPointerReach()
+{
+  auto* ir = Wiimote::GetWiimoteGroup(0, WiimoteEmu::WiimoteGroup::Point);
+  for (auto& setting : ir->numeric_settings)
+  {
+    auto* value = dynamic_cast<ControllerEmu::NumericSetting<double>*>(setting.get());
+    if (!value)
+      continue;
+    const std::string name = setting->GetININame();
+    if (name == "Vertical Offset")
+      value->SetValue(0);
+    else if (name == "Total Yaw")
+      value->SetValue(POINTER_YAW_DEGREES);
+    else if (name == "Total Pitch")
+      value->SetValue(POINTER_PITCH_DEGREES);
+  }
 }
 
 bool CopyFromGame(u32 addr, u8* out, u32 len)
@@ -261,6 +289,7 @@ JNIEXPORT jint JNICALL FN(run)(JNIEnv* env, jclass, jstring path)
   guard.unlock();
   if (!booted)
     return 1;
+  SetPointerReach();
   LOGI("run: booted");
   while (Core::IsRunning(Sys()))
   {

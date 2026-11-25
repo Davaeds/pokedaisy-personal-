@@ -33,6 +33,9 @@
 #include "Core/Core.h"
 #include "Core/HW/Memmap.h"
 #include "Core/HW/Wiimote.h"
+#include "Core/HW/WiimoteEmu/WiimoteEmu.h"
+#include "InputCommon/ControllerEmu/ControlGroup/ControlGroup.h"
+#include "InputCommon/ControllerEmu/Setting/NumericSetting.h"
 #include "Core/Host.h"
 #include "Core/Movie.h"
 #include "Core/PowerPC/MMU.h"
@@ -149,6 +152,31 @@ void ApplyPointer()
     // Past the gate's edge: the game sees no pointer.
     Touch::SetControlState(0, Touch::WIIMOTE_IR_X, 0);
     Touch::SetControlState(0, Touch::WIIMOTE_IR_Y, 2);
+  }
+}
+
+// Keep in step with the app's WiiGameActivity (its POINT_* fit) and wii_dump / pk_wii.
+constexpr double POINTER_YAW_DEGREES = 40;
+constexpr double POINTER_PITCH_DEGREES = 32;
+// The emulated pointer's reach (the Wii Remote's Point group): no vertical offset and a wider turn than Dolphin's defaults
+// (10 cm, 25 / 20 degrees), so an aim of -1..1 covers the whole picture and a little past it. With the defaults the top
+// fifth of Battle Revolution's screen needed an aim past 1 (the hub's top row lost the pointer). Dolphin reloads the
+// controllers' settings as a game starts: called after the boot.
+void SetPointerReach()
+{
+  auto* ir = Wiimote::GetWiimoteGroup(0, WiimoteEmu::WiimoteGroup::Point);
+  for (auto& setting : ir->numeric_settings)
+  {
+    auto* value = dynamic_cast<ControllerEmu::NumericSetting<double>*>(setting.get());
+    if (!value)
+      continue;
+    const std::string name = setting->GetININame();
+    if (name == "Vertical Offset")
+      value->SetValue(0);
+    else if (name == "Total Yaw")
+      value->SetValue(POINTER_YAW_DEGREES);
+    else if (name == "Total Pitch")
+      value->SetValue(POINTER_PITCH_DEGREES);
   }
 }
 
@@ -334,6 +362,7 @@ int main(int argc, char** argv)
   // Pause at once; from here every frame is a step.
   Core::DoFrameStep(Sys());
   WaitFor(Core::State::Paused, 60000);
+  SetPointerReach();
   std::printf("booted %s with %s\n", disc.c_str(), video.c_str());
   std::fflush(stdout);
 

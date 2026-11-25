@@ -61,11 +61,26 @@ class WiiGameActivity : ComponentActivity() {
         const val EXTRA_DISC = "disc"
         /** Debug builds: a Dolphin state loaded once the game runs (a battle from native-capture/wii_dump). */
         const val EXTRA_STATE = "state"
+        /** Debug builds: `adb shell am broadcast -a <this> --ei bits B --ei ms N [--ef x X --ef y Y]` holds [WiiNative.Button]
+         * bits B for N ms (the pointer at X, Y first): exact presses for testing, which `input keyevent` can't give. */
+        const val DEBUG_INPUT = "com.pokedaisy.app.debug.WII_INPUT"
         private const val TAG = "pokedaisy/wii"
         /** How long a tap's A is held, so the game reads it. */
         private const val TAP_A_MS = 80L
+        /** How long the pointer rests where a finger put it before the tap's A: the game moves its highlight under the
+         * pointer first, and an A sooner (a quick tap lifts in ~100 ms) pressed whatever was highlighted before. */
+        private const val POINTER_SETTLE_MS = 200L
         /** The right stick's pointer speed: screen widths a second at full tilt. */
         private const val STICK_SPEED = 1.2f
+        /**
+         * Where the game draws the pointer for an aim (both -1..1, y up): about [POINT_X] x across, [POINT_Y] y + [POINT_Y0]
+         * up and down, with the reach pk_wii gives the Wii Remote (SetPointerReach: no vertical offset, 40 / 32 degrees,
+         * so the whole picture is within an aim of about 0.85). Fitted headless on Battle Revolution's hub (wii_dump, seven
+         * aims); [touch] inverts it so the pointer lands under the finger.
+         */
+        private const val POINT_X = 1.17f
+        private const val POINT_Y = 1.24f
+        private const val POINT_Y0 = 0.06f
         /** How often the companion reads the battle. */
         private const val SAMPLE_MS = 500L
 
@@ -77,10 +92,13 @@ class WiiGameActivity : ComponentActivity() {
     private var gameThread: Thread? = null
     private var audioThread: Thread? = null
     private var sampleThread: Thread? = null
+    /** Debug builds: the last sample logged, so each change is logged once. */
+    private var lastSampleLog = ""
     /** What the companion shows: LOADING until a sample comes in. */
     private var snapshot by mutableStateOf(SnapshotView(connected = true, game = GameKind.PLATINUM))
     private val companionBack = CompanionBack()
     private var presentation: DualScreenPresentation? = null
+    private var debugInput: android.content.BroadcastReceiver? = null
     @Volatile private var running = false
     private var keyBits = 0
     private var stickBits = 0
@@ -93,6 +111,8 @@ class WiiGameActivity : ComponentActivity() {
     private var stickX = 0f
     private var stickY = 0f
     private var lastStickAt = 0L
+    /** When the finger on the game went down. */
+    private var touchDownAt = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -117,6 +137,7 @@ class WiiGameActivity : ComponentActivity() {
         })
         surface.setOnTouchListener { v, e -> touch(v.width, v.height, e); true }
         setContentView(FrameLayout(this).apply { addView(surface) })
+        if (com.pokedaisy.app.BuildConfig.DEBUG) registerDebugInput()
         start(disc)
     }
 
@@ -166,6 +187,13 @@ class WiiGameActivity : ComponentActivity() {
                 lastAt = now
             }
             val t = runCatching { PbrReader.read(memory) }.getOrNull() ?: continue
+            if (com.pokedaisy.app.BuildConfig.DEBUG) {
+                val line = "battle=${t.inBattle} input=${t.battleInputState} focus=${runCatching { PbrReader.focus(memory) }.getOrNull()} " +
+                    "out=${t.battleMons.filter { it.species != 0 }.joinToString { "${it.species}:${it.hp}/${it.maxHp}" }} " +
+                    "party=${t.party.map { it.species }} foes=${t.enemyParty.map { it.species }}"
+                if (line != lastSampleLog) Log.d(TAG, line)
+                lastSampleLog = line
+            }
             val view = runCatching { buildSnapshotView(t).copy(game = GameKind.PLATINUM) }
                 .onFailure { Log.w(TAG, "snapshot failed", it) }.getOrNull() ?: continue
             runOnUiThread { snapshot = view }
@@ -287,7 +315,7 @@ class WiiGameActivity : ComponentActivity() {
 
     /**
      * A finger on the game aims the pointer at it (the picture is 16:9, centred: Dolphin letterboxes it in the
-     * surface); lifting it presses A there.
+     * surface; the aim the inverse of [POINT_X] / [POINT_Y]); lifting it presses A there.
      */
     private fun touch(width: Int, height: Int, e: MotionEvent) {
         if (!running || width == 0 || height == 0) return
@@ -295,15 +323,35 @@ class WiiGameActivity : ComponentActivity() {
         val gameH = gameW * 9f / 16f
         val left = (width - gameW) / 2f
         val top = (height - gameH) / 2f
-        pointerX = (((e.x - left) / gameW) * 2f - 1f).coerceIn(-1f, 1f)
-        pointerY = (1f - ((e.y - top) / gameH) * 2f).coerceIn(-1f, 1f)
+        val fx = (((e.x - left) / gameW) * 2f - 1f).coerceIn(-1f, 1f)
+        val fy = (1f - ((e.y - top) / gameH) * 2f).coerceIn(-1f, 1f)
+        pointerX = (fx / POINT_X).coerceIn(-1f, 1f)
+        pointerY = ((fy - POINT_Y0) / POINT_Y).coerceIn(-1f, 1f)
         pointerOn = true
         WiiNative.setPointer(pointerX, pointerY, true)
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) touchDownAt = e.eventTime
         if (e.actionMasked == MotionEvent.ACTION_UP) {
-            tapA = true
-            pushButtons()
-            surface.postDelayed({ tapA = false; pushButtons() }, TAP_A_MS)
+            val wait = (POINTER_SETTLE_MS - (e.eventTime - touchDownAt)).coerceAtLeast(0)
+            surface.postDelayed({
+                tapA = true
+                pushButtons()
+                surface.postDelayed({ tapA = false; pushButtons() }, TAP_A_MS)
+            }, wait)
         }
+    }
+
+    private fun registerDebugInput() {
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: android.content.Intent) {
+                if (intent.hasExtra("x")) WiiNative.setPointer(intent.getFloatExtra("x", 0f), intent.getFloatExtra("y", 0f), true)
+                val bits = intent.getIntExtra("bits", 0)
+                WiiNative.setButtons(bits)
+                surface.postDelayed({ pushButtons() }, intent.getIntExtra("ms", 100).toLong())
+            }
+        }
+        androidx.core.content.ContextCompat.registerReceiver(this, receiver, android.content.IntentFilter(DEBUG_INPUT),
+            androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
+        debugInput = receiver
     }
 
     // ---- lifecycle ----
@@ -332,6 +380,7 @@ class WiiGameActivity : ComponentActivity() {
         audioThread?.join(1000)
         sampleThread?.join(1000)
         battleRevolution = false
+        debugInput?.let { unregisterReceiver(it) }
         super.onDestroy()
     }
 }
