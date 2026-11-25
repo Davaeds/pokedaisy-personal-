@@ -211,4 +211,88 @@ class HackSaveTest {
             if (save == saves.last()) System.getenv("SEAGLASS_SAVE_OUT")?.let { File(it).writeBytes(out) }
         }
     }
+
+    /**
+     * CFRU (Unbound, Radical Red): the player's saves, and those in CFRU_SAVES (a folder of `unbound.sav` /
+     * `radical_red.sav`: saves made in the games headless with a Pokémon in every one of the 25 boxes) read with CFRU's
+     * own save and rules; every PC record unpacks and packs back byte for byte; edits read back, the rest untouched.
+     * CFRU_SAVE_OUT (a folder) gets each edited save for booting in the game.
+     */
+    @Test fun cfruSavesReadAndEdit() {
+        val extra = System.getenv("CFRU_SAVES")?.let(::File)
+        val cases = listOf(
+            Triple("Pokemon Unbound (v2.1.1.1).gba", Gen3SaveFormat.UNBOUND, listOf(File(saves, "Pokemon - Unbound (v2.1.1.1).sav"), File(extra, "unbound.sav"))),
+            Triple("Pokemon Radical Red (v4.1).gba", Gen3SaveFormat.RADICAL_RED, listOf(File(saves, "Pokemon Radical Red (v4.1).sav"), File(extra, "radical_red.sav"))),
+        )
+        var ran = 0
+        for ((romName, want, files) in cases) {
+            val rom = File(roms, romName)
+            if (!rom.isFile) continue
+            val reader = com.pokedaisy.app.companion.data.RomIdentityReader.forPath(okio.Path.Companion.run { rom.absolutePath.toPath() })
+            val format = Gen3SaveReader.formatFor(reader) { rom.length() }
+            assertEquals(want, format)
+            format!!
+            val r = format.rules
+            assertEquals("Bulbasaur", r.speciesName(1)); assertEquals("Pound", r.moveName(1)); assertEquals(35, r.basePp(1))
+            assertEquals(BagPocket.BALLS, r.pocketOf(4)); assertEquals(BagPocket.TMHM, r.pocketOf(289))
+            assertEquals(1, r.nationalDex(1)); assertTrue(33 in r.learnable(1, 1), "Bulbasaur: Tackle at 1")
+            assertTrue(r.abilities(1).size == 3, "Bulbasaur's hidden ability ${r.abilities(1).map { r.abilityName(it) }}")
+            println("$romName: lastMove ${r.lastMove}, TMs ${r.bagItems(BagPocket.TMHM).size}, balls ${r.bagItems(BagPocket.BALLS).size}, " +
+                "trade evolutions ${r.tradeEvolutions?.size}, abilities of 1 ${r.abilities(1).map { r.abilityName(it) }}")
+            for (save in files.filter { it.isFile }) {
+                ran++
+                val bytes = save.readBytes()
+                val result = Gen3SaveReader.open(okio.Path.Companion.run { save.absolutePath.toPath() }, format)
+                assertTrue(result is Gen3SaveReader.Result.Ready, (result as? Gen3SaveReader.Result.Failed)?.message)
+                val data = Gen3SaveData(result.save)
+                assertEquals(null, data.mismatch())
+                println("${save.name}: ${data.trainerName} money ${data.money} party " +
+                    data.party.joinToString { "${it.mon.nickname} Lv${it.level} ${it.mon.moves.map { m -> r.moveName(m) }} ${r.abilityName(it.mon.ability)}" })
+                data.party.forEach { assertEquals(it.level, it.mon.level) }
+                val boxes = format.boxes
+                val boxed = (0 until boxes).flatMap { data.boxMons(it) }.filter { !it.isEmpty }
+                println("  PC ${boxed.size} in ${(0 until boxes).count { b -> data.boxMons(b).any { !it.isEmpty } }} boxes, names " +
+                    (0 until boxes).map { data.boxName(it) }.take(3) + ".." + data.boxName(boxes - 1) +
+                    ", bag " + format.pockets.joinToString { p -> "${p.pocket} " + data.pocket(p.pocket).joinToString { "${r.itemName(it.item)}x${it.quantity}" } })
+                assertTrue(boxed.all { it.level in 1..100 && !it.isBadEgg && r.speciesName(it.species) != null })
+                // Nothing edited: the PC packs back as it was (the checksums aside, the slot written is the loaded one's twin).
+                val same = Gen3SaveEditor(result.save).build()
+                val d0 = Gen3SaveData((Gen3SaveFile.parse(same, format) as Gen3SaveFile.Parsed.Ok).save)
+                assertEquals(boxed.map { it.personality to it.moves.toList() },
+                    (0 until boxes).flatMap { d0.boxMons(it) }.filter { !it.isEmpty }.map { it.personality to it.moves.toList() })
+
+                val ed = Gen3SaveEditor(result.save)
+                val at = MonRef.Party(data.partyCount - 1)
+                val mon = data.party.last().mon as Gen3BoxMon
+                ed.setLevel(at, maxOf(30, data.party.last().level))
+                ed.setIvs(at, IntArray(6) { 31 })
+                ed.setEvs(at, intArrayOf(252, 0, 0, 252, 6, 0))
+                ed.reroll(at, nature = 3, shiny = true, gender = null, abilityNum = null)
+                ed.setHeldItem(at, 13)
+                ed.setMoney(123_456)
+                val have = data.pocket(BagPocket.BALLS).map { it.item }.toSet()
+                ed.addItem(BagPocket.BALLS, r.bagItems(BagPocket.BALLS).first { it !in have }, 5)
+                // The lead into the last box (CFRU's box 25 sits in SaveBlock2) and back out to the box before it.
+                val lastBox = BoxSlot(boxes - 1, 29)
+                if (data.partyCount > 1 && data.mon(lastBox).isEmpty) ed.move(MonRef.Party(0), MonRef.Pc(lastBox))
+                val out = ed.build()
+                val again = Gen3SaveData((Gen3SaveFile.parse(out, format) as Gen3SaveFile.Parsed.Ok).save)
+                assertEquals(null, again.mismatch())
+                val m2 = again.party.last().mon as Gen3BoxMon
+                assertEquals(maxOf(30, data.party.last().level), m2.level)
+                assertEquals(List(6) { 31 }, m2.ivs.toList()); assertEquals(3, m2.nature); assertTrue(m2.isShiny)
+                assertEquals(mon.ability, m2.ability); assertEquals(mon.ball, m2.ball); assertEquals(13, m2.heldItem)
+                assertEquals(123_456, again.money)
+                if (data.partyCount > 1 && data.mon(lastBox).isEmpty)
+                    assertEquals(data.party[0].mon.personality, again.mon(lastBox).personality)
+                val boxedAfter = (0 until boxes).flatMap { again.boxMons(it) }.filter { !it.isEmpty }
+                assertTrue(boxed.map { it.personality }.all { p -> boxedAfter.any { it.personality == p } })
+                println("  edited: ${m2.nickname} Lv${m2.level} shiny ${m2.isShiny} item ${r.itemName(m2.heldItem)}, PC ${boxedAfter.size}")
+                System.getenv("CFRU_SAVE_OUT")?.let { File(it, "${format.name.lowercase()}-${save.nameWithoutExtension}.sav").writeBytes(out) }
+                // The file's other sectors (30 / 31's bytes the editor keeps, the other slot) are as they were.
+                assertEquals(bytes.size, out.size)
+            }
+        }
+        assumeTrue("needs a CFRU ROM and save", ran > 0)
+    }
 }

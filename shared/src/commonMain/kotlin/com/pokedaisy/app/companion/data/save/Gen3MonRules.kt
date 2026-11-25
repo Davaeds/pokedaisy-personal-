@@ -92,7 +92,7 @@ object Gen3Personality {
             else -> if ((p and 0xFF) < ratio) Gen3Gender.FEMALE else Gen3Gender.MALE
         }
         if (wantGender != genderOf(mon.personality) && !g.hasBothGenders(species)) return null
-        val twoAbilities = g.abilityFromPersonality && g.abilities(species).size == 2
+        val twoAbilities = g.abilityFromPersonality && g.abilities(species).take(2).distinct().size == 2
         val wantBit = abilityNum ?: mon.abilityNum
         val otId = (mon.otSid.toLong() shl 16) or mon.otTid.toLong()
         val letter = unownLetter(mon.personality)
@@ -101,7 +101,7 @@ object Gen3Personality {
             p % 25 == wantNature.toLong() &&
                 isShiny(p, otId) == wantShiny &&
                 genderOf(p) == wantGender &&
-                (!twoAbilities || (p and 1L).toInt() == wantBit) &&
+                (!twoAbilities || wantBit > 1 || (p and 1L).toInt() == wantBit) &&
                 (species != g.unown || unownLetter(p) == letter) &&
                 (species !in g.wurmpleLine || wurmpleSilcoon(p) == silcoon)
         if (fits(mon.personality) && nature == null && shiny == null && gender == null && abilityNum == null) return mon.personality

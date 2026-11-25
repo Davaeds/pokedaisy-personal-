@@ -32,6 +32,10 @@ interface Gen3Rules : SaveGameData {
     fun isHm(item: Int): Boolean
     /** Whether [species] is in the game's regional Pokédex. */
     fun inRegionalDex(species: Int): Boolean
+    /** CFRU's: the IV word's top bit is the hidden ability (the other two by the personality), the ball a byte of its own. */
+    val hiddenAbilityBit: Boolean get() = false
+    /** CFRU's: records unencrypted, substructs in Growth / Attacks / EVs / Misc order, checksum left 0 ([Gen3BoxMon]). */
+    val plainRecords: Boolean get() = false
     /** Its records are pokeemerald-expansion's packed ones ([Gen3BoxMon]). */
     val packedRecords: Boolean get() = false
     /** The trade evolutions (null = the retail games' list). */
@@ -151,7 +155,13 @@ class ItemLayout(
     val nameLength: Int = 14,
 ) {
     companion object {
+        /** Ruby / Sapphire / Emerald's numbers (1 Items, 2 Poké Balls, 3 TMs, 4 Berries, 5 Key Items). */
         val VANILLA = ItemLayout(44, 0x1A, BagPocket.entries.filter { it != BagPocket.MEDICINE }.associateBy { it.id })
+        /** FireRed / LeafGreen's (and CFRU's): 1 Items, 2 Key Items, 3 Poké Balls, 4 TM Case, 5 Berry Pouch. */
+        val FIRERED = ItemLayout(
+            44, 0x1A,
+            mapOf(1 to BagPocket.ITEMS, 2 to BagPocket.KEY, 3 to BagPocket.BALLS, 4 to BagPocket.TMHM, 5 to BagPocket.BERRIES),
+        )
         /** Recharged Emerald's: an 18-byte name, a u16 price at +0x12, the description at +0x18, no id (408 records in v2.2.8). */
         val RECHARGED = ItemLayout(
             48, 0x1E, idOff = -1, nameLength = 18, pockets =
@@ -378,7 +388,7 @@ object Gen3RomScan {
  */
 fun gen3RomTables(
     cfg: com.pokedaisy.app.companion.data.NativeConfig, family: String, inPlace: InPlaceBase? = null,
-    itemLayout: ItemLayout = ItemLayout.VANILLA,
+    itemLayout: ItemLayout = if (inPlace == InPlaceBase.FIRERED_REV0 || inPlace == InPlaceBase.FIRERED_REV1) ItemLayout.FIRERED else ItemLayout.VANILLA,
 ): Gen3RomTables? {
     val dex = cfg.pokedex ?: return null
     val guide = cfg.guideTables ?: return null

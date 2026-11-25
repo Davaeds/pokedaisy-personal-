@@ -33,6 +33,7 @@ the rules of the game it belongs to, not always retail's.
 | Recharged Emerald v2.2.5 / v2.2.8 / Rebalanced v2.2.8 | `RECHARGED_EMERALD_*` (its own SaveBlock1, a Medicine pocket, no seen copies; Rebalanced's 4-byte lead, `blockLead`), its 48-byte gItems with no id (`ItemLayout.RECHARGED`) | all three saves read; edited ones (money, a level, a Medicine item) booted headless in mgba_dump and the game's RAM held each edit |
 | Emerald Seaglass v3.0 | `SEAGLASS` (expansion: bigger pockets, 999 a stack, flags 0x13C0 / vars 0x14EC, the Pokédex's bits in SaveBlock1 at 0x28FC / 0x2932 for its own 430-number dex), packed records (`Gen3Rules.packedRecords`), rules from its gSpeciesInfo / gMovesInfo / gItemsInfo (`ExpansionGen3Rules`) | your save and a further one from its Discord read with every level, ability and item right; an edited one (a level, IVs, EVs, nature, shiny, a move, a held item, money, balls) booted headless and the game's RAM held each edit |
 | FireRed Rocket Edition | retail FireRed's layout; its moved moves / ability names found by following rev 0's pointers (`InPlaceBase.follow`) | retail FireRed's save (which it boots) reads with its own names and moves; an edited one booted headless with the money and the item |
+| Unbound v2.1.1.1 (English), Radical Red v4.1 | `UNBOUND` / `RADICAL_RED` (CFRU's save: `CfruSave`, below), rules from the ROM (`CfruGen3Rules`: gBaseStats' hidden ability at +0x1A, 3-byte learnsets, 128 TM / HM bits, 16 evolutions a species, gItems by slot with FireRed's pocket numbers, gExperienceTables 256 levels a row) | the player's saves and two made headless with a Pokémon in all 25 boxes (saved in game) read, every PC record packs back as it was, edits read back; edited ones (money, the lead Lv30 / shiny / IVs / nature / a held item, balls) booted headless in both games, the game's RAM held each edit and all 25 boxes |
 | Randomized FireRed / Emerald | retail's, rules from the ROM | over 100 species' learnsets differ from retail's in a UPR output |
 
 `HackSaveTest` (shared androidUnitTest) covers these with the player's ROMs and saves (`-DromDir`), skipping quietly
@@ -54,31 +55,11 @@ turned away; each DS cart gets its own tables and trade family. What it found an
 
 ## Not yet, and why
 
-- **CFRU (Unbound, Radical Red, Amethyst, Sword and Shield, GS Chronicles)**: a save model of its own. From CFRU's public
-  `src/save.c` / `include/new/pokemon_storage_system.h` (Skeli789/Complete-Fire-Red-Upgrade), matching what the player's
-  Unbound and Radical Red saves show:
-  - Chunks of 0xFF0 bytes (`SECTOR_DATA_SIZE`), the footer where retail's is (id 0xFF4, checksum 0xFF6, signature 0xFF8,
-    counter 0xFFC); the checksum sums the chunk's size only. Signature 0x08012025, or the hack's own (Unbound 0x01121999,
-    `CUSTOM_FILE_SIGNATURE`).
-  - `gSaveSectionOffsets`: id 0 SaveBlock2 0xF24; ids 1-4 SaveBlock1 at 0, 0xFF0, 0x1FE0, 0x2FD0 (0xFF0, 0xFF0, 0xFF0,
-    0xD98); ids 5-12 PokemonStorage 8 x 0xFF0, id 13 storage +0x7F80, 0x450.
-  - The "parasite" (RAM 0x0203B174, 0xEC4 bytes, not checksummed): 0xCC in sector id 0's tail (from 0xF24), 0x258 in id
-    4's (from 0xD98), 0xBA0 in id 13's (from 0x450), in that order.
-  - Sectors 30 and 31 (fixed, outside both slots, file 0x1E000 / 0x1F000): RAM 0x0203C038 on, 0xFF0 each.
-  - Expanded flags 0x900-0x18FF and vars 0x5000-0x51FF (`gExpandedFlags` / `gExpandedVars`; their RAM isn't in save.c).
-  - PC: boxes 1-19 in PokemonStorage (RAM 0x02029314: current box, then 58-byte records); boxes 20-25 at 0x0203CB44
-    (+30 x 58, +60 x 58: inside sector 30 / 31's RAM), 0x02027434 (+30 x 58) and 0x02024638 (both inside the static save
-    blocks' RAM in FireRed rev 0: SaveBlock1 0x0202552C, SaveBlock2 0x02024588) - checked with the game's SendMonToPC
-    (`unbound_boxes` fixture). The record is `struct CompressedPokemon`, packed, plaintext: personality 0x00, otId 0x04,
-    nickname 0x08, language 0x12, sanity 0x13, OT name 0x14, markings 0x1B, species 0x1C, item 0x1E, exp 0x20, PP bonuses
-    0x24, friendship 0x25, ball 0x26, four 10-bit moves 0x27 (5 bytes), EVs 0x2C, pokérus 0x32, met location 0x33, met
-    info 0x34, IVs word 0x36 (vanilla's bits; no PP: the game works it out from gBattleMoves). The companion already reads
-    it (`BoxRecordFormat.CFRU`, `decodeBoxMon`).
-  - Still to map: the bag (CFRU's own pockets and sizes), the Pokédex flags (999+ species), where TMs 51+ sit as items.
-  - Rules: CFRU's tables are configs with `EvoScheme.CFRU` (16 evolutions per species), its own learnset shape and move ids
-    past 511; `RomGen3Rules` needs those shapes.
-  The player's Unbound and Radical Red saves have nothing in the PC: deposit some headless (the game's SendMonToPC, as
-  `unbound_boxes`), save in game (START > SAVE), and check every box's place in the file before writing anything.
+- **The other CFRU hacks (Amethyst, Sword and Shield, GS Chronicles) and Unbound's translations**: the save code is CFRU's
+  (`CfruSave`), so each needs its signature, its Pokédex bits' size in SaveBlock1, its tables (`CfruTables`: found where
+  FireRed rev 0's literal pools point, then gTMHMMoves by its HM moves and gExperienceTables by its rows) and a save with
+  every box filled to check. GS Chronicles' gItems is by slot too.
+
 - **The other pokeemerald-expansion hacks (Lazarus, SoulGold, Heart and Soul, Imperium, TMT2, Elite Redux, Wishes, ...)**:
   Seaglass's way in is there (`Gen3BoxMon`'s packed fields, `ExpansionGen3Rules`, `Gen3SaveFormat.dexOwnedSb1Off`). Each
   still needs its own check: its SaveBlock1 (pockets, flags, vars, where its Pokédex bits sit), its record's bits (older
@@ -98,3 +79,22 @@ turned away; each DS cart gets its own tables and trade family. What it found an
   0xF80 the format has) and its other chunks are other sizes: a layout of its own to map (its tables follow fine).
 - **Emerald Rogue, Quetzal, R.O.W.E., Monomyth, Mariomon**: their own party structs (the BOXES tab's notes in CLAUDE.md);
   not looked at for the editor.
+
+## CFRU's save (Unbound, Radical Red)
+
+From CFRU's public `src/save.c` / `src/pokemon_storage_system.c` and checked against the games' RAM byte for byte (saves
+made headless, a Pokémon deposited in every box, saved in game):
+- Chunks of 0xFF0 bytes, the footer where retail's is; the checksum sums the chunk's own size. Signature 0x08012025, or
+  the hack's own (Unbound 0x01121999). SaveBlock2 0xF24 (id 0), SaveBlock1 0x3D68 (ids 1-4), the PC 0x83D0 (ids 5-13).
+- The parasite (RAM 0x0203B174, 0xEC4 bytes, no checksum): 0xCC in id 0's tail (from 0xF24), 0x258 in id 4's (from
+  0xD98), 0xBA0 in id 13's (from 0x450). Sectors 30 and 31 (RAM 0x0203C038, 0xFF0 each, no footer) sit outside both
+  slots and are written in place.
+- The PC: 25 boxes of 58-byte CompressedPokemon: 1-19 in the PC block (+4), 20-22 in sectors 30 / 31 (+0xB0C), 23-24 in
+  SaveBlock1 (+0x1F08), 25 in SaveBlock2 (+0xB0). Names at the PC block's +0x8344 (15-25 counting back 9 bytes each from
+  there), wallpapers +0x83C2 (15-25 at +0x8128). Unbound's box 25 is its "Preset" box. A record keeps no PP (worked out
+  from the moves and PP Ups), contest stats or ribbons.
+- The bag: Items in the parasite (+0x9AC, 194 slots); Key Items (+0x1F0, 75), Balls (+0x31C, 50), TMs (+0x3E4, 128) and
+  Berries (+0x5E4, 75) in sectors 30 / 31. The encryption key is 0. The Pokédex's bits in SaveBlock1: seen +0x310, caught
+  +0x38D (Unbound, 125 bytes) / +0x3B4 (Radical Red, 164); no National switch.
+- Party records are vanilla's 100 bytes, but plaintext: the substructs in Growth / Attacks / EVs / Misc order, the
+  checksum left 0, the ball Growth's 11th byte, the hidden ability the IV word's top bit.

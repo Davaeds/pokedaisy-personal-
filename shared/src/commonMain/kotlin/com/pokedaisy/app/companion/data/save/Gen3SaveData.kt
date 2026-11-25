@@ -108,7 +108,7 @@ class Gen3SaveData(
     }
 
     /** Box [box]'s name as stored (up to 8 characters). */
-    override fun boxName(box: Int): String = Gen3Text.decode(storage, BOX_NAMES_OFF + box * BOX_NAME_SIZE, BOX_NAME_SIZE)
+    override fun boxName(box: Int): String = Gen3Text.decode(storage, boxNamesOff(format.boxes) + box * BOX_NAME_SIZE, BOX_NAME_SIZE)
 
     fun flag(id: Int): Boolean = (saveBlock1[format.flagsOff + id / 8].toInt() shr (id % 8)) and 1 == 1
 
@@ -117,12 +117,12 @@ class Gen3SaveData(
 
     /** The box the PC opens on. */
     override val currentBox: Int get() = storage[0].toInt() and 0xFF
-    override val boxCount: Int get() = BOXES
+    override val boxCount: Int get() = format.boxes
     override val partyMons: List<PartyEntry> get() = party.map { PartyEntry(it.mon, it.level, it.hp, it.stats) }
     override fun boxMons(box: Int): List<SaveMon> = List(BOX_SLOTS) { s -> mon(BoxSlot(box, s)) }
 
-    val boxes: List<Box> get() = List(BOXES) { b ->
-        Box(Gen3Text.decode(storage, BOX_NAMES_OFF + b * BOX_NAME_SIZE, BOX_NAME_SIZE), List(BOX_SLOTS) { s -> mon(BoxSlot(b, s)) })
+    val boxes: List<Box> get() = List(format.boxes) { b ->
+        Box(Gen3Text.decode(storage, boxNamesOff(format.boxes) + b * BOX_NAME_SIZE, BOX_NAME_SIZE), List(BOX_SLOTS) { s -> mon(BoxSlot(b, s)) })
     }
 
     fun mon(at: BoxSlot): Gen3BoxMon = Gen3BoxMon.read(storage, recordOff(at), rules)
@@ -163,8 +163,8 @@ class Gen3SaveData(
                 return "party slot ${i + 1} holds data past the party"
             }
         }
-        if (currentBox >= BOXES) return "current box ${currentBox + 1}"
-        val records = (0 until BOXES * BOX_SLOTS).map { mon(BoxSlot(it / BOX_SLOTS, it % BOX_SLOTS)) }
+        if (currentBox >= format.boxes) return "current box ${currentBox + 1}"
+        val records = (0 until format.boxes * BOX_SLOTS).map { mon(BoxSlot(it / BOX_SLOTS, it % BOX_SLOTS)) }
         val used = records.count { !it.isEmpty }
         val unreadable = records.count { !it.isEmpty && (it.isBadEgg || it.species !in 1..rules.eggSpecies) }
         // A save of another layout decodes as noise in nearly every slot; a real one has a Bad Egg at most.
@@ -190,6 +190,10 @@ class Gen3SaveData(
         const val BOXES = 14
         const val BOX_SLOTS = 30
         const val BOX_NAMES_OFF = 4 + BOXES * BOX_SLOTS * Gen3BoxMon.SIZE   // 0x8344
+        /** The most boxes a layout has (CFRU's 25). */
+        const val MAX_BOXES = 25
+        /** Where the box names start after [boxes] boxes of records (the wallpapers after the names). */
+        fun boxNamesOff(boxes: Int): Int = 4 + boxes * BOX_SLOTS * Gen3BoxMon.SIZE
         const val BOX_NAME_SIZE = 9
         /** The last internal species id the Gen 3 games know (Chimecho, 411; 412 is the egg). */
         const val MAX_SPECIES = 412
@@ -200,7 +204,7 @@ class Gen3SaveData(
         const val MAX_COINS = 9_999
 
         fun recordOff(at: BoxSlot): Int {
-            require(at.box in 0 until BOXES && at.slot in 0 until BOX_SLOTS) { "no box slot $at" }
+            require(at.box in 0 until MAX_BOXES && at.slot in 0 until BOX_SLOTS) { "no box slot $at" }
             return 4 + (at.box * BOX_SLOTS + at.slot) * Gen3BoxMon.SIZE
         }
     }
@@ -281,7 +285,7 @@ class Gen3SaveEditor(val file: Gen3SaveFile) : MonSaveEditor, TrainerBagEditor {
     fun variable(id: Int): Int = u16(saveBlock1, f.varsOff + (id - 0x4000) * 2)
 
     /** IsNationalPokedexEnabled, as each game checks it. */
-    val nationalDex: Boolean get() =
+    val nationalDex: Boolean get() = f.nationalMagicOff < 0 ||   // CFRU: no switch, always the National Pokédex
         (saveBlock2[f.nationalMagicOff].toInt() and 0xFF) == f.nationalMagic &&
             variable(f.nationalVar) == f.nationalVarValue && flag(f.nationalFlag)
 
@@ -624,9 +628,15 @@ class Gen3SaveEditor(val file: Gen3SaveFile) : MonSaveEditor, TrainerBagEditor {
         require(nature == null || nature in 0..24) { "nature $nature" }
         require(abilityNum == null || abilityNum in rules.abilities(mon.species).indices) { "ability $abilityNum" }
         val p = Gen3Personality.find(mon, nature, shiny, gender, abilityNum) ?: refuse(tr("No Pokémon like that can exist"))
-        val twoAbilities = rules.abilities(mon.species).size == 2
-        val bit = if (!rules.abilityFromPersonality) abilityNum ?: mon.abilityNum
-            else if (twoAbilities) (p and 1L).toInt() else mon.abilityNum
+        val twoAbilities = rules.abilities(mon.species).take(2).distinct().size == 2
+        val want = abilityNum ?: mon.abilityNum
+        val bit = when {
+            !rules.abilityFromPersonality -> want
+            rules.hiddenAbilityBit && want == 2 -> 2
+            twoAbilities -> (p and 1L).toInt()
+            rules.hiddenAbilityBit -> 0
+            else -> mon.abilityNum
+        }
         val changed = Gen3BoxMon.read(mon.withChanges(abilityNum = bit), 0, rules).withPersonality(p)
         put(at, changed)
     }
@@ -635,9 +645,9 @@ class Gen3SaveEditor(val file: Gen3SaveFile) : MonSaveEditor, TrainerBagEditor {
 
     /** Renames box [box] (1-8 characters the games can write). */
     override fun renameBox(box: Int, name: String) {
-        require(box in 0 until Gen3SaveData.BOXES)
+        require(box in 0 until f.boxes)
         require(name.isNotBlank() && name.length <= Gen3Names.BOX_NAME_MAX && Gen3Names.encodable(name)) { "box name $name" }
-        Gen3Names.encode(name, Gen3SaveData.BOX_NAME_SIZE).copyInto(storage, Gen3SaveData.BOX_NAMES_OFF + box * Gen3SaveData.BOX_NAME_SIZE)
+        Gen3Names.encode(name, Gen3SaveData.BOX_NAME_SIZE).copyInto(storage, Gen3SaveData.boxNamesOff(f.boxes) + box * Gen3SaveData.BOX_NAME_SIZE)
     }
 
     /** Box [box]'s Pokémon packed from its first slot in [by]'s order (Bad Eggs last, untouched). */
