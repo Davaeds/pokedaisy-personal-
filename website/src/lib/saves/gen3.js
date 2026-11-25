@@ -115,14 +115,17 @@ export function sheetRules(sheet) {
     hiddenAbilityBit: !!r.hiddenAbilityBit, shedinja: r.shedinja,
     species: (id) => sp(id)?.[0] ?? null,
     national: (id) => sp(id)?.[1] ?? 0,
-    types: () => null,
+    // Its own type ids, named by [typeNames] (an older app's sheet has none: no types then).
+    types: (id) => sp(id)?.[7] ?? null,
+    typeNames: r.typeNames && Object.keys(r.typeNames).length ? Object.fromEntries(Object.entries(r.typeNames).map(([k, v]) => [k, typeLabel(v)])) : null,
+    hiddenPower: !!r.hiddenPower,
     abilities: (id) => sp(id)?.[4] ?? [0],
     abilityName: (a) => r.abilityNames[a] ?? '',
     genderRatio: (id) => sp(id)?.[2] ?? 255,
     baseStats: (id) => sp(id)?.[5] ?? [0, 0, 0, 0, 0, 0],
     expTable: (id) => (sp(id) ? r.expTables[sp(id)[3]] : null),
     regional: (id) => sp(id)?.[6] === 1,
-    move: (id) => (r.moves[id] ? { name: r.moves[id][0], pp: r.moves[id][1] } : null),
+    move: (id) => (r.moves[id] ? { name: r.moves[id][0], pp: r.moves[id][1], type: r.moves[id][2] ?? null } : null),
     item: (id) => r.items[id]?.[0] ?? '',
     pocketOf: (id) => r.items[id]?.[1] ?? null,
     isHm: (id) => ((r.items[id]?.[2] ?? 0) & 2) !== 0,
@@ -447,7 +450,22 @@ export const speciesName = (id, rules = RETAIL) => rules.species(id) || `#${id}`
 export const nationalDex = (id, rules = RETAIL) => rules.national(id) ?? 0;
 export const moveInfo = (id) => DATA.moves[id] ?? null;
 export const itemName = (id, rules = RETAIL) => rules.item(id) || (id ? `Item #${id}` : '');
-export const typeName = (t) => DATA.typeNames[t] ?? '';
+/**
+ * The type names the pages draw with: the retail games' by default, a ROM hack's (its sheet's) while its save is shown
+ * ([setTypeNames]: its own ids, its FAIRY, Orange Islands' CRYSTL...).
+ */
+let shownTypeNames = null;
+export function setTypeNames(names) { shownTypeNames = names ?? null; }
+export const shownTypes = () => shownTypeNames;
+export const typeName = (t) => (shownTypeNames ? shownTypeNames[t] ?? '' : DATA.typeNames[t] ?? '');
+
+/** A ROM's type name as the pages write it: the games' short ones in full (FIGHT, ELECTR, PSYCHC, CRYSTL), in title case. */
+const LONG_TYPES = { FIGHT: 'FIGHTING', ELECTR: 'ELECTRIC', PSYCHC: 'PSYCHIC', CRYSTL: 'CRYSTAL' };
+export function typeLabel(name) {
+  const n = String(name ?? '').toUpperCase();
+  const full = LONG_TYPES[n] ?? n;
+  return full === '???' ? '???' : full.charAt(0) + full.slice(1).toLowerCase();
+}
 export const natureName = (n) => DATA.natures[n] ?? '';
 export const placeName = (id, rules = RETAIL) => {
   if (id === 0xFD) return 'In-game trade';
@@ -657,8 +675,8 @@ function describe(raw, party, rules) {
     stats,
     hp: party ? party.hp : stats[0],
     status: party ? statusOf(party.status) : '',
-    // A hack's type numbers aren't the retail games' (the Fairy type, its own chart), and its sheet has none.
-    hiddenPower: rules.retail ? hiddenPower(raw.ivs) : null,
+    // Gen 3's Hidden Power where the hack keeps it (its sheet says: retail's type numbers, the decomps' formula).
+    hiddenPower: rules.retail || rules.hiddenPower ? hiddenPower(raw.ivs) : null,
     progress: expProgress(raw.species, raw.exp, level, rules),
     // The names the pages show, here so a DS save's reader (nds.js) can give its own.
     moveList: raw.moves.map((id, i) => {
@@ -722,8 +740,11 @@ export function readGen3(bytes, { names = true, only = null, sheet = null } = {}
   };
   const badges = f.badgeFlag != null ? [0, 1, 2, 3, 4, 5, 6, 7].map((i) => flag(f.badgeFlag + i)) : null;
   // FireRed / LeafGreen link with Ruby / Sapphire / Emerald only after the Sevii Islands (FLAG_SYS_CAN_LINK_WITH_RS).
-  const game = { family: f.id, label: f.label, retail: f.retail, linkRs: f.linkRsFlag ? flag(f.linkRsFlag) : true };
-  if (!names && !sheet) return { ok: true, game, trainer, badges, party: null, boxes: null, bag: null, dex: null };
+  // The family trades go by (functions/friends.js' cleanGame): RS / E / FRLG, a ROM hack's own after its shape's
+  // (E:unbound: it trades with saves of the same hack only); a randomized cart keeps its game's.
+  const tradeFamily = f.retail ? f.id : rules.family === 'retail' ? f.shape : `${f.shape}:${rules.family}`;
+  const game = { family: f.id, label: f.label, retail: f.retail, tradeFamily, linkRs: f.linkRsFlag ? flag(f.linkRsFlag) : true };
+  if (!names && !sheet) return { ok: true, game, trainer, badges, rules, party: null, boxes: null, bag: null, dex: null };
 
   const partyCount = Math.min(sb1[f.partyCount], 6);
   const party = [];
@@ -786,7 +807,7 @@ export function readGen3(bytes, { names = true, only = null, sheet = null } = {}
     regionalSeen: reg.filter((e) => e.seen).length,
     regionalCaught: reg.filter((e) => e.caught).length,
   };
-  return { ok: true, game, trainer, badges, party, boxes, bag, dex };
+  return { ok: true, game, trainer, badges, rules, party, boxes, bag, dex };
 }
 
 /** Whether [title] (the library's name for the ROM, which the app puts on the cloud save) is a retail game, or a retail game

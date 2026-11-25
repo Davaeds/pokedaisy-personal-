@@ -8,8 +8,8 @@ package com.pokedaisy.app.companion.data.save
  * in step. Never game art or text beyond names; built on a worker, the cloud keeps one copy per sheet (functions/art.js).
  */
 object Gen3WebSheet {
-    /** Bumped when the sheet changes shape: devices send theirs again. */
-    const val VERSION = 1
+    /** Bumped when the sheet changes shape: devices send theirs again (2: types, type names, Hidden Power). */
+    const val VERSION = 2
 
     /** Item ids looked at: expansion's 10-bit items, CFRU's below that. */
     private const val MAX_ITEM = 0x3FF
@@ -29,6 +29,30 @@ object Gen3WebSheet {
         else -> null
     }
 
+    /**
+     * Whether a Pokémon's Hidden Power is Gen 3's (the IVs' bits over the retail type numbers): a hack on the decomps' own
+     * code ([RomGen3Rules]) whose types 1..17 (but 9) are retail's; not CFRU's or the expansion's, which work it out their way.
+     */
+    fun hiddenPower(rules: Gen3Rules): Boolean {
+        if (rules !is RomGen3Rules) return false
+        val names = rules.typeNames ?: return false
+        val retail = com.pokedaisy.app.companion.data.typeNames
+        // By the first four letters: the ROMs write FIGHT / ELECTR, the generated table Fighting / Electric.
+        return (1..17).filter { it != 9 }.all { names[it]?.take(4) != null && names[it]?.take(4) == retail[it]?.uppercase()?.take(4) }
+    }
+
+    /**
+     * [rules]' type names up to the highest type a species or move has: a table found by its names can run on into other
+     * names (the expansion's trainer classes after its types).
+     */
+    fun usedTypeNames(rules: Gen3Rules): Map<Int, String> {
+        val names = rules.typeNames ?: return emptyMap()
+        var top = -1
+        for (s in 1 until rules.eggSpecies) runCatching { rules.types(s) }.getOrNull()?.forEach { top = maxOf(top, it) }
+        for (m in 1..rules.lastMove) runCatching { rules.moveType(m) }.getOrNull()?.let { top = maxOf(top, it) }
+        return names.filterKeys { it <= top }
+    }
+
     fun build(format: Gen3SaveFormat, rules: Gen3Rules, title: String? = null): String {
         val o = Json()
         o.obj {
@@ -44,7 +68,7 @@ object Gen3WebSheet {
                 field("nationalVar", format.nationalVar); field("nationalVarValue", format.nationalVarValue); field("nationalFlag", format.nationalFlag)
                 field("linkRsFlag", format.linkRsFlag); field("kanto", format.kanto); field("stackMax", format.stackMax)
                 field("blockLead", format.blockLead); field("dexOwnedSb1", format.dexOwnedSb1Off); field("dexSeenSb1", format.dexSeenSb1Off)
-                field("boxes", format.boxes); field("cfru", format.cfru); field("cfruLite", false)
+                field("boxes", format.boxes); field("cfru", format.cfru); field("cfruLite", format.cfruLite)
                 field("signature", format.signature); field("badgeFlag", badgeFlag(format))
                 key("pockets"); o.arr { for (p in format.pockets) o.arr { o.value(pocketName(p.pocket)); o.value(p.off); o.value(p.slots) } }
             }
@@ -74,6 +98,8 @@ object Gen3WebSheet {
                             o.arr { abilities.forEach { o.value(it) } }
                             o.arr { runCatching { rules.baseStats(s) }.getOrDefault(IntArray(6)).forEach { o.value(it) } }
                             o.value(if (runCatching { rules.inRegionalDex(s) }.getOrDefault(false)) 1 else 0)
+                            val types = runCatching { rules.types(s) }.getOrNull()
+                            if (types == null) o.nil() else o.arr { o.value(types[0]); o.value(types[1]) }
                         }
                     }
                 }
@@ -82,7 +108,9 @@ object Gen3WebSheet {
                 key("moves"); o.arr {
                     for (m in 0..rules.lastMove) {
                         val name = if (m == 0) null else runCatching { rules.moveName(m) }.getOrNull()
-                        if (name == null) o.nil() else o.arr { o.value(name); o.value(runCatching { rules.basePp(m) }.getOrDefault(0)) }
+                        if (name == null) o.nil() else o.arr {
+                            o.value(name); o.value(runCatching { rules.basePp(m) }.getOrDefault(0)); o.value(runCatching { rules.moveType(m) }.getOrNull())
+                        }
                     }
                 }
                 // [name, pocket or null, 1 mail | 2 HM, the move a TM / HM teaches or 0].
@@ -98,6 +126,8 @@ object Gen3WebSheet {
                         }
                     }
                 }
+                key("typeNames"); o.obj { usedTypeNames(rules).forEach { (id, name) -> field(id.toString(), name) } }
+                field("hiddenPower", hiddenPower(rules))
                 key("tradeEvolutions"); o.arr {
                     for (e in rules.tradeEvolutions ?: com.pokedaisy.app.companion.data.save.tradeEvolutions) o.arr { o.value(e.species); o.value(e.item); o.value(e.into) }
                 }

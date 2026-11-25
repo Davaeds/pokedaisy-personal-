@@ -109,8 +109,8 @@ switches to an older save, and `Open a save file` reads one from your computer w
 ROM hacks the app's save editor knows show the same way, with their own Pokémon, moves and items: Unbound, Radical Red,
 Lazarus, Seaglass, Glazed, Emerald Legacy, Recharged Emerald and the others it opens. The website has no copy of your
 game, so the app sends what it read from yours (names, items, how each Pokémon grows, never the game itself) the next
-time it syncs that game. Until it has, a hack's save shows its trainer only. Types and Hidden Power aren't shown for a
-hack, since each hack has its own.
+time it syncs that game. Until it has, a hack's save shows its trainer only. Types are the hack's own (its new ones too);
+a move's type and Hidden Power show only where the hack keeps them the way the original games do.
 
 `Edit` changes a FireRed, LeafGreen, Ruby, Sapphire or Emerald save right there, and a ROM hack's from that list: your
 money and coins, how many of an item you carry, and a Pokémon's IVs, EVs and nickname. Only what the game itself could
@@ -166,6 +166,10 @@ games only after the Sevii Islands, and Mail stays with its save.
 2. Your friend sees it under `Trades` and picks `Answer`: one of their games and a PC Pokémon to send back. Pokémon that
    evolve by trading evolve as they arrive, as they would in the games.
 3. Back on your `Friends` page, `Take yours in` puts their Pokémon in your PC.
+
+ROM hacks trade too, a save only with saves of the same hack (Unbound with Unbound, Lazarus with Lazarus), by that
+hack's own Pokédex, items and trade evolutions. On the web a hack trades once the app has synced it (it sends what the
+page needs to read your save); in the app, make each step on a device that has the hack in its library.
 
 DS games trade too, in the app only: Diamond, Pearl, Platinum, HeartGold and SoulSilver with each other, and Black, White,
 Black 2 and White 2 with each other, by those games' own rules (a Pokémon holding an item the other game doesn't have

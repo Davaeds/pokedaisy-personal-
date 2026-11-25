@@ -4649,7 +4649,11 @@ status or tier.
 **ROM hacks on the web** (2026-11-25): the website has no ROM, and a hack's save editor rules come from its ROM, so the app
 sends them: `Gen3WebSheet` (shared/.../save/) writes the save editor's `Gen3SaveFormat` and `Gen3Rules` for a game as JSON
 (names, national numbers, abilities, gender ratios, base stats, EXP tables, moves' names and PP, items' names / pockets /
-mail / HM / TM moves, the regional dex, trade evolutions; no types: Gen3Rules has none) and `CloudRules` sends it gzipped
+mail / HM / TM moves, the regional dex, trade evolutions, and types: `Gen3Rules.types` / `moveType` / `typeNames`, the
+species' types after their base stats, a move's in gBattleMoves where the rules read that shape (not the expansion's
+bit fields), the names found by their table, `Gen3TypeNames`: the fullest of the tables found, the expansion's "None"
+making its ids one later, trimmed to the highest type in use; Hidden Power where `Gen3WebSheet.hiddenPower` says the
+hack keeps the decomps' formula and numbers) and `CloudRules` sends it gzipped
 once per device and ROM, the way `CloudArt` sends sprite sheets: `users/{uid}/rules-incoming/{sha256}`, checked by
 `cloudArtIncoming` (functions/art.js' `rulesRefusal`), kept once as `rules/{sha256}`, read only by accounts with
 `users/{uid}/rules/{sha256}`, named by `users/{uid}/gameRules/{gameKey}`. A retail cart sends none; a randomized one does
@@ -4717,6 +4721,17 @@ a step, so a take-back and an answer can't both happen, and a step a page didn't
 (`holds`: the Pokémon is there or not). Unanswered offers go back after `TRADE_DAYS` (cloudDaily), finished ones are
 deleted 30 days later. Account deletion ends friendships on both sides and hands open offers back
 (`dropFriendships`). `firestore.indexes.json` has cloudTrades' (state, updatedAt) for cloudDaily.
+
+**ROM hacks trading between friends**: a hack's save trades with saves of the same hack only, its family in the offer
+as its shape's plus its rules' (`E:lazarus`, `FRLG:radical-red`: functions/friends.js' cleanGame already takes them). The
+rules are the hack's own (`Gen3CloudTrade.Side.rules`, gen3-trade.js' `side.rules`: its regional Pokédex, its mail,
+its trade evolutions with its own Everstone by name, EvolutionRenameMon by its own species names in the case the save
+has them); a randomized cart keeps retail's family. The app reads the hack with its cart (`CloudTrades.open`: retail
+by `GameTitles.isRetail`, else `SaveFileEdits.formatFor` on the cart), the website with its rules sheet
+(`trades.js`' `openSave(h, bytes, sheet)`, `recordOf`: a friend's record read as this game reads them). The app's own
+TRADE SAVES now uses the hack's regional Pokédex and mail too (`Gen3Trade.blocker`). `HackCloudTradeTest` trades two
+Lazarus saves and evolves one in Unbound; the website's `saves-gen3-hacks.test.js` trades each pair of saves of one hack
+it's given and evolves one in each hack, and `Gen3WebSheetTest` reads the website's trades back.
 
 **DS trades between friends (the app only)**: the website has no cart, so Gen 4 / 5 saves trade in the app
 (`shared/.../save/CloudTradeSave.kt`: one sealed type over Gen 3's `Gen3CloudTrade`, `Gen4SaveEditor` + `Gen4Trade.arrive`,

@@ -40,6 +40,12 @@ interface Gen3Rules : SaveGameData {
     val packedRecords: Boolean get() = false
     /** The trade evolutions (null = the retail games' list). */
     val tradeEvolutions: List<TradeEvolution>? get() = null
+    /** [species]' two type ids, in [typeNames]' numbering (null: not known, the website draws none). */
+    fun types(species: Int): IntArray? = null
+    /** A move's type id, where the rules read gBattleMoves' shape (null: not known). */
+    fun moveType(move: Int): Int? = null
+    /** The game's type names by id ([Gen3TypeNames], read from its ROM), or null. */
+    val typeNames: Map<Int, String>? get() = null
 
     /** What a Pokémon may be given to hold: bag items but HMs and mail. */
     fun holdable(): List<Int> =
@@ -190,6 +196,10 @@ class RomGen3Rules(private val rom: RomBytes, private val t: Gen3RomTables) : Ge
     private val moveNames: Long = t.moveNames.takeIf { it != 0L } ?: Gen3RomScan.moveNames(rom.whole) ?: error("no move names in the ROM")
     private val battleMoves: Long = t.battleMoves.takeIf { it != 0L } ?: Gen3RomScan.battleMoves(rom.whole) ?: error("no gBattleMoves in the ROM")
     private val items: Long = t.items.takeIf { it != 0L } ?: Gen3RomScan.items(rom.whole) ?: error("no gItems in the ROM")
+    override val typeNames: Map<Int, String>? = Gen3TypeNames.find(rom.whole)
+    // gBaseStats' types after the six stats, gBattleMoves' type after the effect and power.
+    override fun types(species: Int): IntArray? = if (species in 1 until t.eggSpecies) intArrayOf(u8(info(species) + 6), u8(info(species) + 7)) else null
+    override fun moveType(move: Int): Int? = if (move in 1..lastMove) u8(battleMoves + move * 12L + 2) else null
 
     override val eggSpecies: Int get() = t.eggSpecies
     override val family: String get() = t.family

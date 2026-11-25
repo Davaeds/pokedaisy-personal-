@@ -54,8 +54,15 @@ class CloudTrades(private val api: CloudApi, private val cartOf: (String) -> Fil
                     is Gen5SaveFile.Parsed.Failed -> throw unreadable()
                 }
             }
-        } else {
+        } else if (com.pokedaisy.app.GameTitles.isRetail(head.gameKey)) {
             val editor = Gen3CloudTrade.open(bytes) ?: throw unreadable()
+            CloudTradeSave.Gen3(editor, label, Gen3CloudTrade.englishRetail(head.title))
+        } else {
+            // A ROM hack (or a randomized cart): its layout and rules from this device's copy of it, as the save editor reads it.
+            val cart = cartOf(head.gameKey) ?: throw TradeRefused(tr("{0} isn't on this device: trade it from a device that has it", head.title))
+            val format = runCatching { com.pokedaisy.app.SaveFileEdits.formatFor(cart) }.getOrNull() ?: throw unreadable()
+            val rules = com.pokedaisy.app.SaveFileEdits.rulesFor(cart, format)
+            val editor = Gen3CloudTrade.openHack(bytes, format, rules) ?: throw unreadable()
             CloudTradeSave.Gen3(editor, label, Gen3CloudTrade.englishRetail(head.title))
         }
         return Opened(head, save)

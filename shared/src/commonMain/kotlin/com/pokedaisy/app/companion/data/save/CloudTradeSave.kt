@@ -51,7 +51,7 @@ sealed class CloudTradeSave {
 
     protected fun firstFree(): BoxSlot {
         val taken = pc.map { it.first }.toSet()
-        val boxes = when (val e = editor) { is Gen4SaveEditor -> e.data.boxCount; is Gen5SaveEditor -> e.data.boxCount; else -> Gen3SaveData.BOXES }
+        val boxes = when (val e = editor) { is Gen4SaveEditor -> e.data.boxCount; is Gen5SaveEditor -> e.data.boxCount; is Gen3SaveEditor -> e.file.format.boxes; else -> Gen3SaveData.BOXES }
         return (0 until boxes * 30).map { BoxSlot(it / 30, it % 30) }.firstOrNull { it !in taken } ?: throw TradeRefused(tr("The PC is full"))
     }
 
@@ -64,12 +64,16 @@ sealed class CloudTradeSave {
         override fun holds(record: ByteArray) = read(record).let { !it.isEmpty && Gen3CloudTrade.holds(editor, it.personality, it.otId) }
         override fun receive(record: ByteArray, partner: ByteArray?) = Gen3CloudTrade.receive(editor, record, Gen3CloudTrade.evolution(read(record), side))
         override fun afterTrade(partner: Facts) = Gen3CloudTrade.afterTrade(editor, partner.family)
-        private fun sideOf(f: Facts) = Gen3CloudTrade.Side(f.family, Gen3CloudTrade.formatOf(f.family) ?: Gen3SaveFormat.EMERALD, f.national, f.linkRs, f.english)
+        /** The other game as a side; a hack of this one's family reads with this side's rules (the same hack's). */
+        private fun sideOf(f: Facts) = Gen3CloudTrade.Side(
+            f.family, Gen3CloudTrade.formatOf(f.family.substringBefore(':')) ?: Gen3SaveFormat.EMERALD, f.national, f.linkRs, f.english,
+            side.rules?.takeIf { f.family == side.family },
+        )
         override fun outgoingBlocker(mon: SaveMon, to: Facts) = linkBlocker(to) ?: Gen3CloudTrade.blocker(mon as Gen3BoxMon, side, sideOf(to))
         override fun incomingBlocker(record: ByteArray, from: Facts) = linkBlocker(from) ?: Gen3CloudTrade.blocker(read(record), sideOf(from), side)
         override fun nameOf(mon: SaveMon) = (mon as Gen3BoxMon).nickname?.takeIf { it.isNotBlank() && !mon.isEgg } ?: if (mon.isEgg) "EGG" else speciesName(mon.species)
         override fun evolvesInto(record: ByteArray, partner: ByteArray?) = Gen3CloudTrade.evolution(read(record), side)?.into
-        override fun speciesName(species: Int) = speciesNames[species]?.uppercase() ?: "#$species"
+        override fun speciesName(species: Int) = (side.rules?.speciesName(species) ?: speciesNames[species])?.uppercase() ?: "#$species"
         private fun read(record: ByteArray) = Gen3BoxMon.read(record, 0, editor.file.rules)
     }
 

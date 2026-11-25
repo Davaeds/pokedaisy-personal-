@@ -280,17 +280,33 @@ export function editGen3(file, { sheet = null } = {}) {
       if (!raw.isEgg) markCaught(raw.species, raw.personality);
       if (evolution && !raw.isEgg) {
         const d = dataOf(rec, 0);
-        put16(d, 0, evolution.into);
-        if (evolution.item) put16(d, 2, 0);
+        // Expansion's packed species / item keep the bits above them.
+        put16(d, 0, rules.packed ? (u16(d, 0) & ~0x7FF) | evolution.into : evolution.into);
+        if (evolution.item) put16(d, 2, rules.packed ? u16(d, 2) & ~0x3FF : 0);
         putData(rec, 0, d);
-        // A name as the game compares it: up to its EOS.
-        const upToEos = (b) => { const e = b.indexOf(0xFF); return [...(e < 0 ? b : b.subarray(0, e))]; };
-        const was = englishName(raw.species);
-        if (was && upToEos(rec.subarray(0x08, 0x12)).join() === upToEos(was).join()) {
-          const now = englishName(evolution.into);
-          if (now) rec.set(now, 0x08);
+        if (rules.family !== 'retail') {
+          // EvolutionRenameMon in a hack: still called by its species' own name (in the case the save has it): the new one's.
+          const old = rules.species(raw.species);
+          const now = rules.species(evolution.into);
+          const shown = raw.nickname ?? '';
+          if (old && now && shown.toLowerCase() === old.toLowerCase()) {
+            const name = shown === shown.toUpperCase() && shown !== shown.toLowerCase() ? now.toUpperCase() : now;
+            if ([...name].length <= LIMITS.nickname && encodable(name)) {
+              rec.set(encodeName(name, 10), 0x08);
+              if (rules.packed) { const d2 = dataOf(rec, 0); put32(d2, 4, ((u32(d2, 4) & ~(0xFF << 21)) | (0xFF << 21)) >>> 0); putData(rec, 0, d2); }
+            }
+          }
+          markCaught(evolution.into, raw.personality);
+        } else {
+          // A name as the game compares it: up to its EOS.
+          const upToEos = (b) => { const e = b.indexOf(0xFF); return [...(e < 0 ? b : b.subarray(0, e))]; };
+          const was = englishName(raw.species);
+          if (was && upToEos(rec.subarray(0x08, 0x12)).join() === upToEos(was).join()) {
+            const now = englishName(evolution.into);
+            if (now) rec.set(now, 0x08);
+          }
+          markCaught(evolution.into, raw.personality);
         }
-        markCaught(evolution.into, raw.personality);
       }
       storage.set(rec, 4 + (at.box * BOX_SLOTS + at.slot) * BOX_MON);
       mark();

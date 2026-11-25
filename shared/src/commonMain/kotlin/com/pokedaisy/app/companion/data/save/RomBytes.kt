@@ -48,13 +48,13 @@ class RomBytes(full: ByteArray) {
             val last = rules.lastMove
             val abilities = HashSet<Int>()
             for (s in 0..rules.eggSpecies + 1) {
-                rules.speciesName(s); rules.nationalDex(s); rules.genderRatio(s); rules.baseStats(s); rules.inRegionalDex(s)
+                rules.speciesName(s); rules.nationalDex(s); rules.genderRatio(s); rules.baseStats(s); rules.inRegionalDex(s); rules.types(s)
                 rules.abilities(s).let { abilities += it }
                 for (level in 0..100) rules.expForLevel(s, level)
                 rules.learnable(s, 100)
             }
             for (a in abilities) rules.abilityName(a)
-            for (m in 0..last + 1) { rules.moveName(m); rules.basePp(m) }
+            for (m in 0..last + 1) { rules.moveName(m); rules.basePp(m); rules.moveType(m) }
             for (i in 0..2100) { rules.itemName(i); rules.pocketOf(i); rules.tmHmMove(i); rules.isHm(i); rules.isMail(i) }
             BagPocket.entries.forEach { rules.bagItems(it) }
             rules.tradeEvolutions
