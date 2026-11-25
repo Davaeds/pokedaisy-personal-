@@ -12,8 +12,21 @@ id), five bits a quest in SaveBlock2 (Lazarus +0xF31, Mariomon +0xF44: unlocked,
 per sub-quest (+0xF5E / +0xF58), found by `scripts/gen_quest_menu_missions.py` beside the table's uses in the menu's code
 and checked against the game's own QuestMenu_GetSetQuestState called headless for all 68 Lazarus quests on the user's late
 save. Wishes of Tomorrow and Ceruleum carry the menu's code but nothing calls it; Quetzal and Dreamstone only have
-placeholder quests. Not done: Odyssey (its QUESTS prints one current objective from a script, by story vars), Elite
-Redux, Rogue, Rhythm.
+placeholder quests. Phase 3 (same day): **Odyssey** v4.1.1 (`LAYOUT_FLAG_QUESTS`). Its START > QUESTS is a side-quest log: 38 records of 16
+bytes from 0x09FC3E30 (name, text, the flag that lists it, the flag that marks it done, the person shown), the open ones on
+its first page and the done ones on SELECT's red page; Shop LV.3 is unlocked by LV.2's done flag. Checked headless on the
+user's save (the `odyssey_quests` fixture: Shop LV.2, I Want a Shroomish!, Holy Cow! open, Talk to me! done). Flags 0x900+
+are CFRU's at 0x0202652C. The "Quest Log: open. Current objective: ..." lines found first are another thing (scripts
+elsewhere), not this screen. The tab's chip and title say QUESTS there.
+
+**Elite Redux**: its START menu (Pokédex, DexNav, Use the PC, Pokémon, Inventory, its trainer page, Wiki, Settings, Save,
+Exit) has no quest entry; the quest menu's code is in the ROM with its one built-in example ("Your First Badge", referenced
+only from that code) and can't be opened. No tab.
+
+Still not done:
+- **Emerald Rogue**: the Quest Book's run quests and challenges, a different thing; its source (Pokabbie/pokeemerald-rogue)
+  would give the layout.
+- **Rhythm**: only a "Quest Menu" item name found; nothing yet.
 
 ## Context
 

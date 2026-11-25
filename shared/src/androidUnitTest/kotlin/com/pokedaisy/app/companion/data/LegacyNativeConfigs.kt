@@ -280,6 +280,7 @@ val LEGACY_NATIVE_ODYSSEY = LEGACY_NATIVE_FIRERED_REV0.copy(
     pokedex = POKEDEX_ODYSSEY, guideTables = GUIDE_TABLES_ODYSSEY, itemDescs = vanillaItems(0x083DB028L),
     // FireRed's battle menu cursors (CFRU), checked headless like Unbound's (odyssey_battle's README).
     actionCursor = 0x02023FF8L, moveCursor = 0x02023FFCL,
+    missions = MISSIONS_ODYSSEY,
 )
 
 // Retail Emerald (BPEE). Same struct layouts as FireRed (gMain +0x439 inBattle,

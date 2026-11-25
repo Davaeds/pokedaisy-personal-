@@ -2445,6 +2445,20 @@ val MISSIONS_UNBOUND: MissionTable by lazy {
     )
 }
 
+// ---- gamedata/gen3/records/missions_odyssey.toml ----
+
+val MISSIONS_ODYSSEY: MissionTable by lazy {
+    MissionTable(
+        table = 0x09FC3E30L,
+        maxCount = 38,
+        layout = 2,
+        flagsAddr = 0x0202652CL,
+        flagsFirst = 0x900,
+        flagsCount = 0x1000,
+        lowFlagsOff = 0xEE0L,
+    )
+}
+
 // ---- gamedata/gen3/records/missions_quest_menu.toml ----
 
 // Pokemon Lazarus (v2.0).gba: 68 quests.

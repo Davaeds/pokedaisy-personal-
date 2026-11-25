@@ -14,7 +14,8 @@ data class MissionTable(
     // 28-byte records themselves, a record without a name ends it.
     val table: Long,
     val maxCount: Int,
-    // How the table and the save keep them: 0 Unbound's (states from vars), 1 the quest menu (bits in SaveBlock2).
+    // How the table and the save keep them: 0 Unbound's (states from vars), 1 the quest menu (bits in SaveBlock2), 2 Odyssey's
+    // side quests (a pair of flags each).
     val layout: Int = LAYOUT_UNBOUND,
     // CFRU's expanded flags (flagsFirst ...) and vars (varsFirst ...): fixed EWRAM, not in the save blocks.
     val flagsAddr: Long = 0,
@@ -49,6 +50,8 @@ data class MissionTable(
 const val LAYOUT_UNBOUND = 0
 /** [MissionTable.layout]: the quest menu (QuestMenu_GetSetQuestState's bits) of Lazarus and Super Mariomon. */
 const val LAYOUT_QUEST_MENU = 1
+/** [MissionTable.layout]: Odyssey's side quests: 16-byte records (name, text, an unlock flag and a done flag, a person). */
+const val LAYOUT_FLAG_QUESTS = 2
 
 /** One record of the table, as the ROM has it. */
 data class MissionRecord(
@@ -69,6 +72,9 @@ data class MissionRecord(
     val doneText: Long = 0,
     val subs: Long = 0,
     val subCount: Int = 0,
+    /** Odyssey's: the flag that puts it on the list and the one that marks it done. */
+    val unlockFlag: Int = -1,
+    val doneFlag: Int = -1,
 ) {
     /** The state the var [value] puts it in; null = not started (the game leaves it out). */
     fun stateAt(value: Int): MissionState? = when {
@@ -199,6 +205,13 @@ fun readMissionSave(c: MemoryReader, cfg: NativeConfig, t: MissionTable): Missio
     val sb2 = saveBlock2(c, cfg)
     if (sb1 !in 0x02000000L until 0x04000000L || sb2 !in 0x02000000L until 0x04000000L) return null
     val key = if (cfg.encryptionKeyOff < 0) 0L else u32le(c.readCoreMemory(sb2 + cfg.encryptionKeyOff, 4), 0)
+    if (t.layout == LAYOUT_FLAG_QUESTS) {
+        val none = ByteArray(0)
+        return MissionSave(
+            t, c.readCoreMemory(sb1 + t.lowFlagsOff, LOW_FLAG_BYTES), none, c.readCoreMemory(t.flagsAddr, (t.flagsCount + 7) / 8),
+            none, none, 0L, none, mapOf(1 to Gen3Text.decode(c.readCoreMemory(sb2, NAME_BYTES))).filterValues { it.isNotBlank() },
+        )
+    }
     if (t.layout == LAYOUT_QUEST_MENU) {
         val none = ByteArray(0)
         return MissionSave(
@@ -247,11 +260,17 @@ object MissionLogs {
     fun items(c: MemoryReader, t: MissionTable, index: Int): List<MissionItem> = rom(c, t)?.items?.get(index).orEmpty()
 
     private fun rom(c: MemoryReader, t: MissionTable): Rom? {
-        val quests = t.layout == LAYOUT_QUEST_MENU
-        val head = runCatching { c.readCoreMemory(t.table, t.maxCount * if (quests) QUEST_RECORD else 4) }.getOrNull() ?: return null
+        val stride = when (t.layout) { LAYOUT_QUEST_MENU -> QUEST_RECORD; LAYOUT_FLAG_QUESTS -> FLAG_RECORD; else -> 4 }
+        val head = runCatching { c.readCoreMemory(t.table, t.maxCount * stride) }.getOrNull() ?: return null
         val id = head.contentHashCode().toLong() shl 32 or (t.table and 0xFFFFFFFFL)
         roms[id]?.let { return it }
-        val made = runCatching { if (quests) readQuestMenu(c, t, head) else readRom(c, t, head) }.getOrNull() ?: return null
+        val made = runCatching {
+            when (t.layout) {
+                LAYOUT_QUEST_MENU -> readQuestMenu(c, t, head)
+                LAYOUT_FLAG_QUESTS -> readFlagQuests(head, t)
+                else -> readRom(c, t, head)
+            }
+        }.getOrNull() ?: return null
         roms[id] = made
         return made
     }
@@ -291,6 +310,22 @@ object MissionLogs {
             }
         }
         return Rom(records, items, stages)
+    }
+
+    /** Odyssey's side quests: name, text, unlock flag (u16), done flag (u16), the person (u32); a record without a name ends it. */
+    private fun readFlagQuests(head: ByteArray, t: MissionTable): Rom {
+        val records = mutableListOf<MissionRecord>()
+        for (i in 0 until t.maxCount) {
+            val o = i * FLAG_RECORD
+            val name = u32le(head, o)
+            if (!Gfx.inRom(name)) break
+            records += MissionRecord(
+                index = i, name = name, variable = -1, activeAt = 0, rewardAt = 0, doneAt = 0,
+                person = u32le(head, o + 12).toInt(), mapsec = 0, kind = MissionRecord.KIND_TEXT, data = u32le(head, o + 4),
+                unlockFlag = u16le(head, o + 8), doneFlag = u16le(head, o + 10),
+            )
+        }
+        return Rom(records, emptyMap(), emptyMap())
     }
 
     /** The quest menu's records: name, text, text once done, place, sprite (u16), its kind (u8), sub-quests, their count. */
@@ -333,6 +368,20 @@ object MissionLogs {
         }
         val missions = mutableListOf<Mission>()
         var story: Mission? = null
+        if (t.layout == LAYOUT_FLAG_QUESTS) {
+            // The game's QUESTS: open ones on its first page, done ones on SELECT's.
+            for (rec in rom.records) {
+                val state = when {
+                    save.flag(rec.doneFlag) -> MissionState.DONE
+                    save.flag(rec.unlockFlag) -> MissionState.ACTIVE
+                    else -> continue
+                }
+                missions += Mission(rec.index, state, 0, rec.data, null, null)
+            }
+            val log = MissionLog(null, null, missions, save.names, t)
+            synchronized(lock) { lastSave = save; lastTable = t; lastLog = log }
+            return log
+        }
         if (t.layout == LAYOUT_QUEST_MENU) {
             for (rec in rom.records) {
                 val q = rec.index
@@ -409,4 +458,5 @@ object MissionLogs {
     private const val MAX_ITEMS = 64
     private const val QUEST_RECORD = 28
     private const val SUB_RECORD = 24
+    private const val FLAG_RECORD = 16
 }

@@ -4470,6 +4470,8 @@ val NATIVE_ODYSSEY = NATIVE_FIRERED_REV0.copy(
     // FireRed's battle menu cursors (CFRU), checked headless like Unbound's (odyssey_battle's README).
     actionCursor = 0x02023FF8L,
     moveCursor = 0x02023FFCL,
+    // MISSIONS: its QUESTS log (gamedata/gen3/records/missions_odyssey.toml, scripts/gen_odyssey_missions.py).
+    missions = MISSIONS_ODYSSEY,
 )
 
 // ---- gamedata/gen3/hacks/oops_all_eevees.toml ----

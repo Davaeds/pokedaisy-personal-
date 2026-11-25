@@ -78,7 +78,7 @@ fun MissionsScreen(
     val shown = order.filter { filter.shows(it) }
     Column(modifier.fillMaxSize()) {
         OptionTitleWindow(
-            tk("MISSIONS"), m,
+            companionTabLabel("MISSIONS"), m,
             trailing = log?.takeIf { missions.isNotEmpty() }?.let { tr("{0} OF {1} DONE", it.doneCount, missions.size) },
         ) {
             if (log != null) {
@@ -110,7 +110,7 @@ fun MissionsScreen(
                     item(key = "story-title") { SectionTitle(tk("STORY"), small, m, first = true) }
                     item(key = "story") { StoryRow(log, story, m, small) }
                 }
-                item(key = "missions-title") { SectionTitle(tk("MISSIONS"), small, m, first = story == null || !filter.shows(story)) }
+                item(key = "missions-title") { SectionTitle(companionTabLabel("MISSIONS"), small, m, first = story == null || !filter.shows(story)) }
                 if (shown.isEmpty()) {
                     item(key = "none") {
                         GbaText(

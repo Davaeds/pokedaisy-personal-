@@ -1,0 +1,12 @@
+# The MISSIONS tab's Odyssey table (Missions.kt's LAYOUT_FLAG_QUESTS, docs/plans/missions-tab.md): written by
+# scripts/gen_odyssey_missions.py from the Odyssey v4.1.1 ROM - addresses only, the text is read from the ROM.
+
+[record.MISSIONS_ODYSSEY]
+schema = 'gen3_missions'
+table = 0x09FC3E30
+maxCount = 38
+layout = 2
+flagsAddr = 0x0202652C
+flagsFirst = 0x900
+flagsCount = 0x1000
+lowFlagsOff = 0xEE0

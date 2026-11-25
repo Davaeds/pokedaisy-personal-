@@ -65,4 +65,26 @@ class QuestMenuMissionsTest {
             assertEquals(file, (0..6).toList(), MissionLogs.items(r, t, 1).map { it.key })
         }
     }
+
+    /** Odyssey's QUESTS (LAYOUT_FLAG_QUESTS) on the user's save, as the game showed it headless (odyssey_quests' README). */
+    @Test fun odysseySideQuests() {
+        val r = rom("Pokemon Odyssey (v4.1.1).gba")
+        assumeTrue("Odyssey ROM not found", r != null)
+        PokedexSource.reader = r!!
+        activeGame = GameKind.ODYSSEY
+        val cfg = NATIVE_ODYSSEY
+        val t = cfg.missions!!
+        val recs = MissionLogs.records(r, t)
+        assertEquals(38, recs.size)
+        assertEquals("Shop LV.3", text(r, recs[6].name))
+        // Shop LV.3 is unlocked by LV.2's done flag.
+        assertEquals(recs[5].doneFlag, recs[6].unlockFlag)
+        val ram = r.withRam(FixtureMemoryReader.load("odyssey_quests"))
+        val log = MissionLogs.read(ram, t, readMissionSave(ram, cfg, t)!!) { it }!!
+        assertEquals(
+            listOf("Talk to me!" to MissionState.DONE, "Shop LV.2" to MissionState.ACTIVE,
+                "I Want a Shroomish!" to MissionState.ACTIVE, "Holy Cow!" to MissionState.ACTIVE),
+            log.missions.map { text(r, recs[it.index].name) to it.state },
+        )
+    }
 }
