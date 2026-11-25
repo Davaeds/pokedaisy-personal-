@@ -299,41 +299,47 @@ class GameViewController(
     internal fun stageDsFrameOnEmuThread(publishFallback: () -> Boolean = ::publishNativeDsTopFrame): Boolean {
         val activeWindow = if (expanded && wideApplied != 0L) ndsPendingWindow else null
         var staged = false
-        if (PkApiCore.ndsPresented) {
-            val acquired = PkApiCore.ndsIosurfaceAcquire(ndsGpuInfo)
-            val lw = ndsGpuInfo[2]
-            val lh = ndsGpuInfo[3]
-            val tw = ndsGpuInfo[4]
-            val th = ndsGpuInfo[5]
-            if (acquired != null) {
-                if (lw > 0 && lh > 0 && tw > 0 && th > 0) {
-                    val tex = wrapIosurfaceTexture(acquired.surface, tw, th)
-                    if (tex != null) {
-                        val gpuWindow = if (activeWindow != null && activeWindow.w == lw && activeWindow.h == lh) activeWindow else null
-                        staged = frameBuffer.publishExternalTexture(
-                            tex, logicalW = lw, logicalH = lh, texelW = tw, texelH = th, window = gpuWindow,
-                            onRelease = { PkApiCore.ndsIosurfaceRelease(acquired.slot) },
-                        )
-                        if (staged) {
-                            PkApiCore.video()?.let { px ->
-                                frameBuffer.recordCpuSnapshot(px, PkApiCore.videoWidth, PkApiCore.videoHeight)
+        var gpuBackpressure = false
+        if (PkApiCore.ndsScale > 1) {
+            if (PkApiCore.ndsPresented) {
+                val acquired = PkApiCore.ndsIosurfaceAcquire(ndsGpuInfo)
+                val lw = ndsGpuInfo[2]
+                val lh = ndsGpuInfo[3]
+                val tw = ndsGpuInfo[4]
+                val th = ndsGpuInfo[5]
+                if (acquired != null) {
+                    if (lw > 0 && lh > 0 && tw > 0 && th > 0) {
+                        val tex = wrapIosurfaceTexture(acquired.surface, tw, th)
+                        if (tex != null) {
+                            val gpuWindow = if (activeWindow != null && activeWindow.w == lw && activeWindow.h == lh) activeWindow else null
+                            staged = frameBuffer.publishExternalTexture(
+                                tex, logicalW = lw, logicalH = lh, texelW = tw, texelH = th, window = gpuWindow,
+                                onRelease = { PkApiCore.ndsIosurfaceRelease(acquired.token) },
+                            )
+                            if (staged) {
+                                PkApiCore.video()?.let { px ->
+                                    frameBuffer.recordCpuSnapshot(px, PkApiCore.videoWidth, PkApiCore.videoHeight)
+                                }
+                            } else {
+                                PkApiCore.ndsIosurfaceRelease(acquired.token)
                             }
                         } else {
-                            PkApiCore.ndsIosurfaceRelease(acquired.slot)
+                            // Persistent Metal/IOSurface wrap failure: fall back to 1x software 3D.
+                            PkApiCore.ndsIosurfaceRelease(acquired.token)
+                            PkApiCore.ndsGpuDisable()
+                            iosurfaceTextures.clear()
+                            ndsScaleApplied = 1
                         }
                     } else {
-                        // Persistent Metal/IOSurface wrap failure: fall back to 1x software 3D.
-                        PkApiCore.ndsIosurfaceRelease(acquired.slot)
-                        PkApiCore.ndsGpuDisable()
-                        iosurfaceTextures.clear()
-                        ndsScaleApplied = 1
+                        PkApiCore.ndsIosurfaceRelease(acquired.token)
                     }
-                } else {
-                    PkApiCore.ndsIosurfaceRelease(acquired.slot)
                 }
+            } else {
+                // Full-ring backpressure while GPU mode is healthy: preserve the last valid top GPU picture.
+                gpuBackpressure = true
             }
         }
-        if (!staged) {
+        if (!staged && !gpuBackpressure) {
             var stagedWide = false
             if (activeWindow != null && activeWindow.w > 0 && activeWindow.h > 0) {
                 val need = activeWindow.w * activeWindow.h
@@ -1037,8 +1043,8 @@ class GameViewController(
         val joined = loop.stopAndJoin(stopJoinTimeoutMs)
         if (joined) {
             audio.release()
+            frameBuffer.clearReady()
         }
-        frameBuffer.clearReady()
         frameBuffer.clearPresented()
         synchronized(ndsTouchLock) { dsField.reset() }
         ndsTaps.setHeld(false)

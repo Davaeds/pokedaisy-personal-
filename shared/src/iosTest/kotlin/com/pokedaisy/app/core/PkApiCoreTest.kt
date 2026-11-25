@@ -679,7 +679,17 @@ class PkApiCoreTest {
                 // Hold slot 1 and render next frame: producer must pick a different free slot.
                 PkApiCore.runFrame()
                 val held2 = assertNotNull(PkApiCore.ndsIosurfaceAcquire(info))
-                assertNotEquals(held1.slot, held2.slot, "Producer must not overwrite a held IOSurface slot")
+                assertNotEquals(held1.token, held2.token, "Producer must not overwrite a held IOSurface slot")
+                // Hold slot 3 as well: all 3 slots busy -> full-ring backpressure drops GPU frame without disabling GPU.
+                PkApiCore.runFrame()
+                val held3 = assertNotNull(PkApiCore.ndsIosurfaceAcquire(info))
+                PkApiCore.runFrame()
+                assertFalse(PkApiCore.ndsPresented, "Full 3-slot ring must skip GPU presentation")
+                assertEquals(2, PkApiCore.ndsScale, "Full-ring backpressure must keep GPU mode enabled")
+                PkApiCore.ndsIosurfaceRelease(held3.token)
+                // Releasing slot 3 allows the next frame to present again.
+                PkApiCore.runFrame()
+                assertTrue(PkApiCore.ndsPresented)
                 // Trailing skipped frame must preserve the last drawn hi-res IOSurface.
                 PkApiCore.ndsSetDraw(draw = false, drawNext = false)
                 PkApiCore.runFrame()
@@ -693,7 +703,7 @@ class PkApiCoreTest {
                 val tex = assertNotNull(renderer.device.newTextureWithDescriptor(desc, held2.surface.reinterpret(), 0u))
                 var released = false
                 assertTrue(renderer.setExternalTexture(tex, logicalW = info[2], logicalH = info[3], texelW = info[4], texelH = info[5]) {
-                    PkApiCore.ndsIosurfaceRelease(held2.slot)
+                    PkApiCore.ndsIosurfaceRelease(held2.token)
                     released = true
                 })
                 val drawToken = assertNotNull(renderer.retainExternalForDraw())
@@ -706,13 +716,36 @@ class PkApiCoreTest {
                 assertFalse(released, "Slot must remain retained until Metal command buffer completion")
                 drawToken()
                 assertTrue(released, "Slot must release once both renderer and command buffer finish")
-                PkApiCore.ndsIosurfaceRelease(held1.slot)
+                val staleToken = held1.token
+                PkApiCore.ndsIosurfaceRelease(held1.token)
+                // Persistent disable latch must block re-enabling GPU until next game.
+                PkApiCore.ndsGpuDisable()
+                assertEquals(0, PkApiCore.ndsGpuSupported)
+                assertEquals(1, PkApiCore.ndsScale)
+                PkApiCore.ndsSetScale(2)
+                PkApiCore.runFrame()
+                assertEquals(1, PkApiCore.ndsScale, "ndsGpuDisable latch must block subsequent scale=2")
+                assertEquals(0, PkApiCore.ndsGpuSupported)
+                // Close and reopen: releasing a stale previous-session token must be a safe no-op.
+                PkApiCore.stop()
+                assertTrue(PkApiCore.start(romPath, null))
+                PkApiCore.ndsSetScale(2)
+                PkApiCore.runFrame()
+                val newHeld = assertNotNull(PkApiCore.ndsIosurfaceAcquire(info))
+                assertNotEquals(staleToken ushr 4, newHeld.token ushr 4, "New session must bump IOSurface generation")
+                PkApiCore.ndsIosurfaceRelease(staleToken)
+                PkApiCore.ndsIosurfaceRelease(newHeld.token)
             } else {
                 // Headless simulator without Metal: must fall back cleanly to 1x software 3D.
                 assertEquals(0, PkApiCore.ndsGpuSupported)
                 assertEquals(1, PkApiCore.ndsScale)
                 assertFalse(PkApiCore.ndsPresented)
                 assertNull(PkApiCore.ndsIosurfaceAcquire())
+                PkApiCore.ndsGpuDisable()
+                PkApiCore.ndsSetScale(2)
+                PkApiCore.runFrame()
+                assertEquals(1, PkApiCore.ndsScale)
+                assertEquals(0, PkApiCore.ndsGpuSupported)
             }
             // Fallback to 1x software 3D.
             PkApiCore.ndsSetScale(1)

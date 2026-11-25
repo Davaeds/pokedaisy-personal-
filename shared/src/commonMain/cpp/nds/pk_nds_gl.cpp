@@ -290,6 +290,7 @@ struct Gl {
     };
     std::mutex iosLock;
     IosSlot iosSlots[IOS_SLOTS];
+    uint64_t iosGen = 1;
     int iosNext = 0;
     int iosShown = -1;
     int32_t iosShownInfo[6] = {};
@@ -328,8 +329,8 @@ bool hasExtension(const char* name)
 // OES / EXT_draw_buffers_indexed (melonDS's renderer masks its two colour targets apart) - once per process.
 bool ensureEgl()
 {
-    if (gl.ctx != EGL_NO_CONTEXT) return makeCurrent();
     if (gl.supported == 0) return false;
+    if (gl.ctx != EGL_NO_CONTEXT) return makeCurrent();
     gl.supported = 0;
 #ifdef PK_NDS_GL_IOS
     auto getPlatformDisplay = (PFNEGLGETPLATFORMDISPLAYEXTPROC) eglGetProcAddress("eglGetPlatformDisplayEXT");
@@ -586,6 +587,7 @@ void dropIosSlots(bool glCurrent)
 {
     std::lock_guard<std::mutex> l(gl.iosLock);
     for (auto& s : gl.iosSlots) dropIosSlot(s, glCurrent);
+    gl.iosGen++;
     gl.iosNext = 0;
     gl.iosShown = -1;
     memset(gl.iosShownInfo, 0, sizeof(gl.iosShownInfo));
@@ -1005,7 +1007,7 @@ bool pk_nds_gl_frame_info(int64_t timestamp, int32_t out[6])
 }
 
 #ifdef __APPLE__
-void* pk_nds_gl_iosurface_acquire(int32_t out[6], int32_t* outSlot)
+void* pk_nds_gl_iosurface_acquire(int32_t out[6], int64_t* outToken)
 {
 #ifdef PK_NDS_GL_IOS
     std::lock_guard<std::mutex> l(gl.iosLock);
@@ -1014,24 +1016,27 @@ void* pk_nds_gl_iosurface_acquire(int32_t out[6], int32_t* outSlot)
     if (!s.surface) return nullptr;
     s.refs++;
     if (out) memcpy(out, gl.iosShownInfo, sizeof(gl.iosShownInfo));
-    if (outSlot) *outSlot = gl.iosShown;
+    if (outToken) *outToken = (int64_t) ((gl.iosGen << 4) | (uint64_t) gl.iosShown);
     return (void*) s.surface;
 #else
     (void) out;
-    (void) outSlot;
+    (void) outToken;
     return nullptr;
 #endif
 }
 
-void pk_nds_gl_iosurface_release(int32_t slot)
+void pk_nds_gl_iosurface_release(int64_t token)
 {
 #ifdef PK_NDS_GL_IOS
     std::lock_guard<std::mutex> l(gl.iosLock);
+    uint64_t gen = (uint64_t) token >> 4;
+    int slot = (int) (token & 0xF);
+    if (gen != gl.iosGen) return;
     if (slot >= 0 && slot < Gl::IOS_SLOTS && gl.iosSlots[slot].refs > 0) {
         gl.iosSlots[slot].refs--;
     }
 #else
-    (void) slot;
+    (void) token;
 #endif
 }
 

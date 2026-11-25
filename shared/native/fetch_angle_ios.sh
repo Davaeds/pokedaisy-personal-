@@ -25,34 +25,22 @@ if is_ready; then
     exit 0
 fi
 
-parent=$(dirname "$out")
-mkdir -p "$parent"
-lockdir="${out}.lock"
-stage=""
-tmp_dir=""
+mkdir -p "$(dirname "$out")"
 
-cleanup() {
-    [ -n "$stage" ] && rm -rf "$stage"
-    [ -n "$tmp_dir" ] && rm -rf "$tmp_dir"
-    rmdir "$lockdir" 2>/dev/null || true
-}
-trap cleanup EXIT
-
-# Serialize concurrent fetches targeting the same output directory.
-waited=0
-while ! mkdir "$lockdir" 2>/dev/null; do
-    if is_ready; then
-        trap - EXIT
-        exit 0
-    fi
-    sleep 0.2
-    waited=$((waited + 1))
-    if [ "$waited" -ge 300 ]; then
-        echo "Timed out waiting for lock $lockdir" >&2
-        trap - EXIT
-        exit 1
-    fi
-done
+# Serialize concurrent fetches using a kernel-released flock so SIGKILL never leaves a stale lock.
+if [ "${POKEDAISY_ANGLE_LOCKED:-0}" != "1" ]; then
+    exec python3 -c '
+import fcntl, os, subprocess, sys
+lock_path = sys.argv[1]
+script = sys.argv[2]
+out = sys.argv[3]
+with open(lock_path, "w") as f:
+    fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+    env = os.environ.copy()
+    env["POKEDAISY_ANGLE_LOCKED"] = "1"
+    sys.exit(subprocess.call(["/bin/sh", script, out], env=env))
+' "${out}.lock" "$0" "$out"
+fi
 
 # Recheck cache after acquiring lock.
 if is_ready; then
@@ -60,6 +48,9 @@ if is_ready; then
 fi
 
 tmp_dir=$(mktemp -d "${TMPDIR:-/tmp}/pokedaisy-angle.XXXXXX")
+stage="${out}.stage.$$"
+trap 'rm -rf "$tmp_dir" "$stage"' EXIT
+
 archive="$tmp_dir/angle-iphoneall-universal.tar.gz"
 if [ -n "${POKEDAISY_ANGLE_ARCHIVE:-}" ] && [ -f "$POKEDAISY_ANGLE_ARCHIVE" ]; then
     cp "$POKEDAISY_ANGLE_ARCHIVE" "$archive"
@@ -77,7 +68,6 @@ if [ "$actual_sha256" != "$ANGLE_SHA256" ]; then
 fi
 
 # Stage beside destination for same-filesystem atomic rename.
-stage="${out}.stage.$$"
 rm -rf "$stage"
 mkdir -p "$stage"
 tar -xzf "$archive" -C "$stage"
@@ -85,5 +75,4 @@ printf '%s\n' "$ANGLE_VERSION" > "$stage/.version"
 
 rm -rf "$out"
 mv "$stage" "$out"
-stage=""
 echo "ANGLE (${ANGLE_VERSION}) ready at $out"

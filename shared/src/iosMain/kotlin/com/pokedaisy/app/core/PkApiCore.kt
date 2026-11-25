@@ -127,6 +127,7 @@ import kotlinx.cinterop.alloc
 import kotlinx.cinterop.get
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.IntVar
+import kotlinx.cinterop.LongVar
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.toKString
@@ -497,8 +498,8 @@ object PkApiCore : EmulatorCore, RomOptionPatcher, GameCalls, FlightCore, Follow
     val ndsGpuSupported: Int get() = pk_nds_gpu_supported()
     val ndsPresented: Boolean get() = pk_nds_active() && pk_nds_presented()
 
-    /** Acquired GPU-composited IOSurfaceRef + slot index; must be paired with [ndsIosurfaceRelease]. */
-    data class NdsIosurface(val surface: COpaquePointer, val slot: Int)
+    /** Acquired GPU-composited IOSurfaceRef + generation-qualified lease token; must be paired with [ndsIosurfaceRelease]. */
+    data class NdsIosurface(val surface: COpaquePointer, val token: Long)
 
     /**
      * Retains and returns the latest GPU-composited IOSurfaceRef for the DS top screen (+ EXPAND window), writing
@@ -507,17 +508,17 @@ object PkApiCore : EmulatorCore, RomOptionPatcher, GameCalls, FlightCore, Follow
      */
     fun ndsIosurfaceAcquire(info: IntArray? = null): NdsIosurface? = memScoped {
         if (!pk_nds_active()) return@memScoped null
-        val slot = alloc<IntVar>()
+        val token = alloc<LongVar>()
         val surf = if (info != null && info.size >= 6) {
-            info.usePinned { pk_nds_iosurface_acquire(it.addressOf(0), slot.ptr) }
+            info.usePinned { pk_nds_iosurface_acquire(it.addressOf(0), token.ptr) }
         } else {
-            pk_nds_iosurface_acquire(null, slot.ptr)
+            pk_nds_iosurface_acquire(null, token.ptr)
         } ?: return@memScoped null
-        NdsIosurface(surf, slot.value)
+        NdsIosurface(surf, token.value)
     }
 
-    /** Releases a slot retained by [ndsIosurfaceAcquire]. Safe from any thread (including Metal completion handlers). */
-    fun ndsIosurfaceRelease(slot: Int) = pk_nds_iosurface_release(slot)
+    /** Releases a lease token retained by [ndsIosurfaceAcquire]. Safe from any thread; stale generations are ignored. */
+    fun ndsIosurfaceRelease(token: Long) = pk_nds_iosurface_release(token)
 
     /** Disables the GPU path after a persistent Metal/IOSurface interop failure and falls back to 1x software 3D. Emu thread. */
     fun ndsGpuDisable() {
