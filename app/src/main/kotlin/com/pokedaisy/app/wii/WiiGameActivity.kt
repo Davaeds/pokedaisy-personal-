@@ -38,7 +38,10 @@ import com.pokedaisy.app.companion.data.battleRevolution
 import com.pokedaisy.app.companion.data.buildSnapshotView
 import com.pokedaisy.app.companion.i18n.tr
 import com.pokedaisy.app.companion.ui.CompanionBack
+import com.pokedaisy.app.companion.ui.CompanionKeys
 import com.pokedaisy.app.companion.ui.CompanionScreen
+import com.pokedaisy.app.companion.ui.MenuKey
+import com.pokedaisy.app.PcCompanionWindow
 import com.pokedaisy.app.companion.ui.OptionColors
 import com.pokedaisy.app.companion.ui.theme.AppTheme
 import java.io.File
@@ -87,6 +90,8 @@ class WiiGameActivity : ComponentActivity() {
         /** How often the companion reads the battle. */
         private const val SAMPLE_MS = 500L
         private const val CURSOR_MS = 100L
+        /** BACK held this long closes the game (one screen), as a GBA game's. */
+        private const val BACK_HOLD_MS = 600L
         /** Battle Revolution's game ids (RPBE01 the US disc; the others' letters after RPB). */
         private const val PBR_ID = "RPB"
 
@@ -122,6 +127,15 @@ class WiiGameActivity : ComponentActivity() {
     /** When the finger on the game went down. */
     private var touchDownAt = 0L
 
+    /** One screen: the companion's window over the game ([PcCompanionWindow], the PC games' and a GBA game's), its keys. */
+    private var windowOpen by mutableStateOf(false)
+    private val companionKeys = CompanionKeys()
+    private var windowView: ComposeView? = null
+    private var backDownAt = 0L
+    private var backHeld = false
+    private var lastBack = 0L
+    private var stickKeys = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -144,7 +158,11 @@ class WiiGameActivity : ComponentActivity() {
             override fun surfaceDestroyed(holder: SurfaceHolder) = WiiNative.setSurface(null)
         })
         surface.setOnTouchListener { v, e -> touch(v.width, v.height, e); true }
-        setContentView(FrameLayout(this).apply { addView(surface) })
+        setContentView(FrameLayout(this).apply {
+            addView(surface)
+            // The companion's window and its edge tab over the game (one screen; empty with a second screen).
+            addView(ComposeView(this@WiiGameActivity).also { windowView = it }.apply { setContent { AppTheme { Window() } } })
+        })
         if (com.pokedaisy.app.BuildConfig.DEBUG) registerDebugInput()
         start(disc)
     }
@@ -297,9 +315,96 @@ class WiiGameActivity : ComponentActivity() {
         WiiNative.setButtons(bits)
     }
 
+    /** One screen: [PcCompanionWindow] (nothing with a second screen: the companion is there). */
+    @androidx.compose.runtime.Composable
+    private fun Window() {
+        if (presentation != null) return
+        val view = windowView ?: return
+        val dm = resources.displayMetrics
+        PcCompanionWindow(
+            open = windowOpen, snapshot = snapshot, back = companionBack, keys = companionKeys, battleInput = battleInput,
+            onOpen = ::openWindow, onClose = ::closeWindow, onCloseGame = { finish() },
+            focusKeys = { key, repeat, start -> com.pokedaisy.app.sendFocusKey(view, key, repeat, start) },
+            // A big screen gets the companion's text a step smaller, as a GBA game's window does.
+            compactText = minOf(view.width / dm.xdpi, view.height / dm.ydpi) >= com.pokedaisy.app.companion.ui.COMPACT_TEXT_INCHES,
+        )
+    }
+
+    /** The window over the game: the game's buttons are its while it's up, so none is left held in the game. */
+    private fun openWindow() {
+        if (presentation != null || windowOpen) return
+        windowOpen = true
+        keyBits = 0
+        stickBits = 0
+        stickKeys = 0
+        pushButtons()
+    }
+
+    private fun closeWindow() {
+        if (!windowOpen) return
+        windowOpen = false
+        windowView?.findFocus()?.clearFocus()
+    }
+
+    /** A device button as the window reads it. */
+    private fun menuKeyFor(code: Int): MenuKey? = when (code) {
+        KeyEvent.KEYCODE_DPAD_UP -> MenuKey.UP
+        KeyEvent.KEYCODE_DPAD_DOWN -> MenuKey.DOWN
+        KeyEvent.KEYCODE_DPAD_LEFT -> MenuKey.LEFT
+        KeyEvent.KEYCODE_DPAD_RIGHT -> MenuKey.RIGHT
+        KeyEvent.KEYCODE_BUTTON_A -> MenuKey.A
+        KeyEvent.KEYCODE_BUTTON_B -> MenuKey.B
+        KeyEvent.KEYCODE_BUTTON_X -> MenuKey.X
+        KeyEvent.KEYCODE_BUTTON_Y -> MenuKey.Y
+        KeyEvent.KEYCODE_BUTTON_L1 -> MenuKey.L
+        KeyEvent.KEYCODE_BUTTON_R1 -> MenuKey.R
+        KeyEvent.KEYCODE_BUTTON_START -> MenuKey.START
+        KeyEvent.KEYCODE_BUTTON_SELECT -> MenuKey.SELECT
+        else -> null
+    }
+
+    /** The window's keys, as SidePanel's: B is the companion's back (then closes it), START closes it. */
+    private fun menuKey(key: MenuKey, repeat: Boolean) {
+        when (key) {
+            MenuKey.B -> if (!repeat && !companionBack.back()) closeWindow()
+            MenuKey.START -> if (!repeat) closeWindow()
+            else -> companionKeys.key(key, repeat)
+        }
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-            if (event.action == KeyEvent.ACTION_UP) finish()
+            if (presentation != null) {
+                // The companion on the other screen: BACK is its back, and twice closes the game.
+                if (event.action == KeyEvent.ACTION_UP && !companionBack.back()) {
+                    val now = SystemClock.uptimeMillis()
+                    if (now - lastBack < 2000) finish() else {
+                        lastBack = now
+                        Toast.makeText(this, tr("Press BACK again to close the game"), Toast.LENGTH_SHORT).show()
+                    }
+                }
+                return true
+            }
+            // One screen, as a GBA game's: a tap is the companion's (open it, then its back, then close it); held, it
+            // closes the game.
+            val now = SystemClock.uptimeMillis()
+            when (event.action) {
+                KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) {
+                    backDownAt = now
+                    backHeld = false
+                } else if (!backHeld && now - backDownAt >= BACK_HOLD_MS) {
+                    backHeld = true
+                    finish()
+                }
+                KeyEvent.ACTION_UP -> if (!backHeld) {
+                    if (!windowOpen) openWindow() else if (!companionBack.back()) closeWindow()
+                }
+            }
+            return true
+        }
+        if (windowOpen) {
+            val key = menuKeyFor(event.keyCode) ?: return super.dispatchKeyEvent(event)
+            if (event.action == KeyEvent.ACTION_DOWN) menuKey(key, event.repeatCount > 0)
             return true
         }
         // L1 + R1 together: the remote held sideways or upright (until the companion follows the game's own option).
@@ -327,6 +432,14 @@ class WiiGameActivity : ComponentActivity() {
         // Left stick and hat: the D-pad.
         val x = event.getAxisValue(MotionEvent.AXIS_X).takeIf { abs(it) > 0.5f } ?: event.getAxisValue(MotionEvent.AXIS_HAT_X)
         val y = event.getAxisValue(MotionEvent.AXIS_Y).takeIf { abs(it) > 0.5f } ?: event.getAxisValue(MotionEvent.AXIS_HAT_Y)
+        if (windowOpen) {
+            // A push is one step of the window's cursor.
+            val m = (if (x < -0.5f) 1 else 0) or (if (x > 0.5f) 2 else 0) or (if (y < -0.5f) 4 else 0) or (if (y > 0.5f) 8 else 0)
+            val pushed = m and stickKeys.inv()
+            stickKeys = m
+            for ((b, k) in listOf(1 to MenuKey.LEFT, 2 to MenuKey.RIGHT, 4 to MenuKey.UP, 8 to MenuKey.DOWN)) if (pushed and b != 0) menuKey(k, false)
+            return true
+        }
         stickBits = (if (x < -0.5f) dpad(WiiNative.Button.LEFT) else 0) or (if (x > 0.5f) dpad(WiiNative.Button.RIGHT) else 0) or
             (if (y < -0.5f) dpad(WiiNative.Button.UP) else 0) or (if (y > 0.5f) dpad(WiiNative.Button.DOWN) else 0)
         // Right stick: the pointer, moved at a speed.

@@ -206,8 +206,15 @@ MOVES 3 in a row, SHIFT focused), B back to the list. The list is in battle orde
 place is read, never assumed. Checked on the emulator: WARTORTLE picked from the companion came in. The game runs slower
 through its menus on a weak device, so the steering's waits count the game's frames (`WiiNative.frames`), not time.
 
+**One screen** (2026-11-25): with no second screen the companion is the PC games' window over the game
+(`PcCompanionWindow`): the tab on the right edge, BACK a tap opens it / steps back / closes it and held closes the game
+(with a second screen: the companion's back, twice closes the game), the device's buttons the window's while it's up
+(B back, START closes, L / R the tabs), CLOSE GAME on the dim. The game runs on under it. In the window the BATTLE tab
+is INFO / SUGGESTIONS (the game's own menu is right there, as for a GBA game). Checked on the emulator with no overlay
+display: open, PARTY by R, closed by B.
+
 Not yet: the female faces (the table has them; the icon path goes by species alone); the switch after a faint (the
-same screen, not tried); a real device; the one-screen companion window.
+same screen, not tried); a real device; FF and states from the app's own controls (only debug broadcasts so far).
 
 ## Milestones
 

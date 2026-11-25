@@ -20,10 +20,10 @@ import com.pokedaisy.app.companion.ui.SidePanelOpenTab
 import com.pokedaisy.app.companion.ui.rememberGbaTextMetrics
 
 /**
- * A PC fan game's companion on a device with one screen (PcGameActivity): the companion's window over the running game,
+ * A PC fan game's or a Wii game's companion on a device with one screen (PcGameActivity, WiiGameActivity): the companion's window over the running game,
  * as a GBA game's is (SidePanelHost), or, while it's closed, the tab on the screen's right edge that opens it. The window
  * has a CLOSE GAME button on the dim at its top left: a phone's gesture BACK can't be held, and the gear's SETTINGS (with
- * its CLOSE GAME) isn't there for a PC game.
+ * its CLOSE GAME) isn't there for these games.
  */
 @Composable
 fun PcCompanionWindow(
