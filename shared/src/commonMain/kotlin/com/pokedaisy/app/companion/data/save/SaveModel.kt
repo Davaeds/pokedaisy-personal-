@@ -166,7 +166,8 @@ interface SaveGameData {
 }
 
 /** A bag pocket as the editor shows it: every generation's pockets, named by what they hold. */
-enum class PocketKind { ITEMS, MEDICINE, BALLS, TMHM, BERRIES, MAIL, BATTLE, KEY }
+/** ITEMS..KEY in the DS games' item.h order (Gen4Save goes by the ordinal); HELD / MEGA after them (SoulGold's). */
+enum class PocketKind { ITEMS, MEDICINE, BALLS, TMHM, BERRIES, MAIL, BATTLE, KEY, HELD, MEGA }
 
 /** One pocket: its stacks in the save's order and how many slots it has. */
 class SavePocket(val kind: PocketKind, val slots: Int, val stacks: List<ItemStack>)

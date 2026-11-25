@@ -219,7 +219,7 @@ class Gen4SaveTest {
         e.setMoney(999_999)
         refused { e.setMoney(1_000_000) }
         assertEquals(999_999L, Gen4SaveData(game, parse(e.build()).general, parse(e.build()).pc).money)
-        assertEquals(PocketKind.entries, e.pockets.map { it.kind })
+        assertEquals(PocketKind.entries.takeWhile { it != PocketKind.HELD }, e.pockets.map { it.kind })  // the DS games' eight
         assertEquals(listOf(ItemStack(234, 1)), e.pocket(PocketKind.ITEMS)!!.stacks)
         assertEquals(listOf(ItemStack(17, 3)), e.pocket(PocketKind.MEDICINE)!!.stacks)
         assertEquals(listOf(234, 233, 229).sorted(), e.addable(PocketKind.ITEMS).sorted())

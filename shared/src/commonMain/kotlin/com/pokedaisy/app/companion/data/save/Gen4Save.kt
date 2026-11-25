@@ -757,7 +757,7 @@ class Gen4SaveEditor(val file: Gen4SaveFile, val game: Gen4GameData) : MonSaveEd
     /** The struct pocket holding field pocket [kind] (PocketKind's order is item.h's POCKET_* numbers). */
     private fun structPocket(kind: PocketKind): Int = POCKET_ORDER.indexOf(kind.ordinal)
 
-    override val pockets: List<SavePocket> get() = PocketKind.entries.map { kind ->
+    override val pockets: List<SavePocket> get() = PocketKind.entries.filter { structPocket(it) >= 0 }.map { kind ->
         val p = structPocket(kind)
         SavePocket(kind, l.pocketSizes[p], slots(p).filter { it[0] != 0 && it[1] > 0 }.map { ItemStack(it[0], it[1]) })
     }

@@ -109,7 +109,7 @@ quietly). `RomBytes.compact` builds the rules over the ROM, asks every question 
 item and ability, each learnset to level 100, every level's experience, the trade evolutions), then keeps only the 4 KB
 pages that took. Rules are kept per ROM (`Gen3SaveReader.rulesFor`), so Unbound and its translations don't share names.
 
-## SoulGold: what's mapped (2026-11-25), not built yet
+## SoulGold (2026-11-25)
 
 Its save is vanilla's (0xF80 chunks, two slots of 14 sectors, sectors 28-31 left alone; sector 0's bytes past 0xFE0 are
 outside any chunk and stay as they are). The PC block is 15 boxes of 76-byte records from + 4, box names + 0x859C (15 x 9),
@@ -132,7 +132,19 @@ Cyndaquil with every field number, and every field set to 1 to see which bytes m
 - Field numbers: personality 0, OT id 2, species 18, held item 19, moves 21-24, PP 25-28, experience 33, EVs 34-39,
   friendship 40, met location 45, met level 46, met game 47, ball 48, IVs 49-54, egg 55, ability number 56, level 65, max HP
   66, stats 67-71, mail 72, species-or-egg 73, IV word 74.
-What's left: the unknown Growth bytes (0x28-0x2A: PP Ups among them) and the hidden nature, if it has one (set fields
-96-140 one at a time: a batch of them stopped the emulator), then a converter to the editor's 80 / 100-byte records like
-`CfruSave`'s (12-letter names: the 11th and 12th letters kept aside), and v1.2.1's attacks.
+More fields, set one at a time from a saved state (a batch stopped the emulator): language + hidden nature 0x14 (fields 3 / 12,
+expansion's byte), bad-egg / egg bits 0x15 (4 / 6), HP lost + the shiny flag in the u16 at 0x1E (10 / 11, expansion's), PP Ups 0x2A
+(29), contest stats 0x3E-0x43 (30-32, 41, 57, 58), Pokérus 0x44 (42-44); 0x28 / 0x29 still unknown (field 20 is 0x28).
+
+Built: `SoulGoldSave` turns its records into expansion's packed 80 / 100-byte ones (`Gen3SaveFormat.SOULGOLD`, unencrypted:
+`ExpansionTables.plain`; the 11th letter above the experience, the 12th beside the ball, the ability number and 0x28 / 0x29 in the
+ribbons word), the party appended after SaveBlock1, the PC as vanilla's with 15 boxes, and back, byte for byte. **Each slot owns two
+sectors past the slots** (28 / 30 for slot 0, 29 / 31 for slot 1; 0x900 and 0x52C bytes, the pair's data the same), stamped with its
+counter: a slot whose pair says another counter is "corrupted" (the game's message, then the older slot). A write copies the loaded
+slot's pair onto the new slot's with the new counter and their own ids. Its sector writer (0x0822F92A in v1.1.4) also keeps 0x798
+bytes of the PC block's + 0x9B00 in SaveBlock1's last sector from + 0x61A: carried along as part of SaveBlock1's bytes.
+Rules: `ExpansionGen3Rules` over gSpeciesInfo (0x118, the name + 0x33), gMovesInfo (0x48), gItemsInfo (names behind pointers, pockets
+0-7: Items, Medicine, Held Items, Balls, TMs, Mega Stones, Berries, Key Items: `BagPocket.HELD` / `MEGA`) and its TM list (100 TMs,
+HM01-HM10). Checked: v1.1.4 / v1.2 saves (the player's and two from its Discord) read, convert there and back byte for byte and edit;
+edited ones booted in v1.1.4 and v1.2 and the game's RAM held each edit. Not yet: v1.2.1 (its moves packed another way).
 

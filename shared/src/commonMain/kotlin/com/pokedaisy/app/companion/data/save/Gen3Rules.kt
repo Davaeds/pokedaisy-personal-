@@ -49,7 +49,7 @@ interface Gen3Rules : SaveGameData {
 
     /** What a Pokémon may be given to hold: bag items but HMs and mail. */
     fun holdable(): List<Int> =
-        listOf(BagPocket.ITEMS, BagPocket.MEDICINE, BagPocket.BATTLE, BagPocket.BALLS, BagPocket.TMHM, BagPocket.BERRIES).flatMap { bagItems(it) }
+        BagPocket.entries.filter { it != BagPocket.KEY }.flatMap { bagItems(it) }
             .filter { !isHm(it) && !isMail(it) }.distinct().sorted()
 
     /** GetAbilityBySpecies: the second ability when the bit is set and the species has one, else the first. */
