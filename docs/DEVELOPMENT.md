@@ -2545,6 +2545,15 @@ ZOOM's steps are whole Game Boy pixels: 7.5 -> 6 / 5 / 4 / 3 on 1080 rows). Addr
   EVENT_GOT_POKEDEX, flag 37), only after the START menu itself was on screen (`gbFromStart`: its box's corner tiles at
   (10, 0) / (19, 0) on a TEXT frame; the plain field or a battle clears it). The off-screen NPCs aren't drawn once a battle starts (its flashes hide the
   sprites) or with the sprite layer off.
+- **Boxes and HUDs, laid out like a GBA battle** (the user's call, 2026-11-25; `gbFindBoxes` / `gbBattleLayout`): off the
+  field (a battle, or a screen with too few map tiles: party, Crystal's PACK and Pokégear) a box touching a side of the screen
+  (found by its border tiles 0x79-0x7E, the same in every Gen 1 / Gen 2 cart, in the first and last column) runs on into the
+  bar, its corner 11/128 of the view from the side, the frame's edge repeated between (a corner row repeats the line tile
+  beside it: Gen 1's corner tiles bend in their last column). On the battle screen the foe's HUD (tile rows 0-3, columns 0-11)
+  moves out left and half a tile down, yours (rows 7-11 from column 9, right of the move list's TYPE box) out right; found by
+  "HP:" - Crystal's 0x60 0x61 at (2, 2) / 0x61 at (11, 9), Gen 1's one tile 0x71 before the bar's 0x62, yours by the bar's
+  right end 0x6D at (18, 9) and the bracket's 0x77 at (18, 11) (the TYPE box covers its "HP:"). OPTION, SAVE and the START
+  menu keep the map, as above; the field and `widecheck` don't change. Checked headless on Yellow, Red and Crystal.
 - **OAM past the edges**: an NPC walking off the right edge keeps its objects at x 168-176 for the step, one walking off
   the left / top wraps; only Gen 1's cleared entries (y $A0) are skipped. An RAM-drawn NPC is left out only where OAM has
   all four of its objects less than a step from where it stands (any one object that near also matched the next NPC
