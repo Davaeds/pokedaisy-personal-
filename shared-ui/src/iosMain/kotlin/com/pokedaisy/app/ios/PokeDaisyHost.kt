@@ -457,9 +457,23 @@ object PokeDaisyHost {
                 currentRuntime?.let { runtime -> stateLoaded(runtime, state) { restoredProgress = it } }
             })
         if (nds) {
+            val defaults = platform.Foundation.NSUserDefaults.standardUserDefaults
+            if (defaults.boolForKey(DS_GPU_BOOTING_KEY)) {
+                // Previous session crashed while starting/running DS GPU 3D: recover cleanly to 1x ORIGINAL.
+                iosPreferences.dsResolution = 1
+                defaults.setBool(false, DS_GPU_BOOTING_KEY)
+                defaults.synchronize()
+            } else if (iosPreferences.dsResolution > 1) {
+                defaults.setBool(true, DS_GPU_BOOTING_KEY)
+                defaults.synchronize()
+            }
             g.ndsGameCode = code.orEmpty()
             g.ndsCpuBoost = iosPreferences.dsCpuBoost
             g.ndsScale = iosPreferences.dsResolution
+            g.onDsGpuHealthy = {
+                defaults.setBool(false, DS_GPU_BOOTING_KEY)
+                defaults.synchronize()
+            }
         }
         g.beforeSuspend = {
             FeatureTips.scheduler?.save()

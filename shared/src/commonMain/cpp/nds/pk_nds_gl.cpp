@@ -333,17 +333,20 @@ bool ensureEgl()
     if (gl.ctx != EGL_NO_CONTEXT) return makeCurrent();
     gl.supported = 0;
 #ifdef PK_NDS_GL_IOS
-    auto getPlatformDisplay = (PFNEGLGETPLATFORMDISPLAYEXTPROC) eglGetProcAddress("eglGetPlatformDisplayEXT");
-    if (getPlatformDisplay) {
-        const EGLint dpyAttrs[] = {
-            EGL_PLATFORM_ANGLE_TYPE_ANGLE, EGL_PLATFORM_ANGLE_TYPE_METAL_ANGLE,
-            EGL_NONE,
-        };
-        gl.dpy = getPlatformDisplay(EGL_PLATFORM_ANGLE_ANGLE, (void*) EGL_DEFAULT_DISPLAY, dpyAttrs);
-        if (gl.dpy != EGL_NO_DISPLAY && !eglInitialize(gl.dpy, nullptr, nullptr)) {
-            LOGE("ANGLE Metal eglInitialize failed (%s), trying default display", eglErr());
-            gl.dpy = EGL_NO_DISPLAY;
-        }
+    static const char* kEnabledFeatures[] = {
+        "alwaysUseSharedStorageModeForBuffers",
+        "disableProgramBinary",
+        nullptr,
+    };
+    const EGLAttrib dpyAttrs[] = {
+        EGL_PLATFORM_ANGLE_TYPE_ANGLE, EGL_PLATFORM_ANGLE_TYPE_METAL_ANGLE,
+        EGL_FEATURE_OVERRIDES_ENABLED_ANGLE, reinterpret_cast<EGLAttrib>(kEnabledFeatures),
+        EGL_NONE,
+    };
+    gl.dpy = eglGetPlatformDisplay(EGL_PLATFORM_ANGLE_ANGLE, (void*) EGL_DEFAULT_DISPLAY, dpyAttrs);
+    if (gl.dpy != EGL_NO_DISPLAY && !eglInitialize(gl.dpy, nullptr, nullptr)) {
+        LOGE("ANGLE Metal eglInitialize failed (%s), trying default display", eglErr());
+        gl.dpy = EGL_NO_DISPLAY;
     }
     if (gl.dpy == EGL_NO_DISPLAY) {
         gl.dpy = eglGetDisplay(EGL_DEFAULT_DISPLAY);
@@ -986,6 +989,7 @@ bool pk_nds_gl_frame(NDS* nds, int x, int y, int w, int h, uint32_t* top, uint32
     }
 #endif
     glBindVertexArray(0);
+    glUseProgram(0);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glActiveTexture(GL_TEXTURE0);
     return presented;

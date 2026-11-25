@@ -139,6 +139,9 @@ class GameViewController(
     @Volatile var ndsCpuBoost: Boolean = true
     /** DS RESOLUTION (1 = 1x software 3D, 2-8 = ANGLE Metal GPU 3D). */
     @Volatile var ndsScale: Int = 1
+    /** Invoked once after several consecutive GPU frames render cleanly, to clear the crash-safe boot guard. */
+    @Volatile var onDsGpuHealthy: (() -> Unit)? = null
+    private var dsGpuHealthyFrames: Int = 0
     /** DS WILD ENCOUNTERS OFF (`PkApiCore.ndsSetWildOff`). */
     @Volatile var dsWildOff: Boolean = false
     /** DS EXP SHARE mode (0 off, 1 SPLIT, 2 FULL EXP) and non-egg party mask (`PkApiCore.ndsExpShare`). */
@@ -192,6 +195,7 @@ class GameViewController(
         if (scale != ndsScaleApplied) {
             PkApiCore.ndsSetScale(scale)
             ndsScaleApplied = scale
+            dsGpuHealthyFrames = 0
             if (scale <= 1) iosurfaceTextures.clear()
         }
         val wildOff = dsWildOff
@@ -317,6 +321,9 @@ class GameViewController(
                                 onRelease = { PkApiCore.ndsIosurfaceRelease(acquired.token) },
                             )
                             if (staged) {
+                                if (++dsGpuHealthyFrames == 5) {
+                                    onDsGpuHealthy?.invoke()
+                                }
                                 PkApiCore.video()?.let { px ->
                                     frameBuffer.recordCpuSnapshot(px, PkApiCore.videoWidth, PkApiCore.videoHeight)
                                 }

@@ -25,6 +25,7 @@ import com.pokedaisy.app.game.GameViewController
 
 private val IOS_FF_MUSIC_MODES = FfMusicMode.entries
 private val IOS_DS_GAME_SPEEDS = com.pokedaisy.app.companion.PlaybackPolicy.SPEED_STEPS.filter { it >= 0.5f }.sorted()
+internal const val DS_GPU_BOOTING_KEY = "ds_gpu_booting"
 
 /**
  * The companion's SETTINGS on the iPad: shared battle and appearance options, playback and sound, kept in the
@@ -372,12 +373,19 @@ internal class IosCompanionSettings(
     override fun clearGbaControlBinding(btn: GbaControls.Btn) {
         bindings.clearGameButton(btn)
     }
-    override val dsResolution: Int? get() = if (nds) iosPreferences.dsResolution else null
+    override val dsResolution: Int? get() = if (nds || game == null) iosPreferences.dsResolution else null
     override val dsGpuAvailable: Boolean get() = com.pokedaisy.app.core.PkApiCore.ndsGpuSupported != 0
     override fun setDsResolution(scale: Int) {
-        if (!nds) return
+        if (!nds && game != null) return
         val clamped = scale.coerceIn(1, 8)
         iosPreferences.dsResolution = clamped
+        if (clamped > 1 && game != null) {
+            d.setBool(true, DS_GPU_BOOTING_KEY)
+            d.synchronize()
+        } else if (clamped <= 1) {
+            d.setBool(false, DS_GPU_BOOTING_KEY)
+            d.synchronize()
+        }
         game?.ndsScale = clamped
     }
     override val dsCpuBoost: Boolean? get() = if (nds) iosPreferences.dsCpuBoost else null
