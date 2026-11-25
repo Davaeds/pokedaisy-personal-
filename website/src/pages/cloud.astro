@@ -869,6 +869,25 @@ const retailTitles = [...new Set([
     return { url: sheets.get(a.sheet), cols: a.cols, cell: a.cell, count: a.count, egg: a.egg };
   }
 
+  /**
+   * A ROM hack's rules sheet (users/{uid}/gameRules/{key} names it; the app sends it from the player's ROM: its
+   * CloudRules, the save editor's Gen3WebSheet), unpacked, or null (a retail game, an older app). One download per sheet.
+   */
+  const rulesSheets = new Map();
+  async function rulesOf(head) {
+    if (preview) return preview.rules?.(head.key) ?? null;
+    if (head.local || head.platform !== 'gba') return null;
+    const doc_ = await getDoc(doc(db, `users/${me.uid}/gameRules/${head.key}`));
+    if (!doc_.exists()) return null;
+    const sha = doc_.get('sheet');
+    if (!rulesSheets.has(sha)) {
+      const gz = await getBytes(ref(storage, `rules/${sha}`));
+      const text = await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+      rulesSheets.set(sha, JSON.parse(text));
+    }
+    return rulesSheets.get(sha);
+  }
+
   async function bytesOf(key, versionId) {
     if (local.has(key)) return local.get(key).bytes;
     const k = `${key}/${versionId}`;
@@ -886,8 +905,21 @@ const retailTitles = [...new Set([
     if (!READERS[head.platform] || !bytes) return null;
     const read = await READERS[head.platform]();
     const names = head.local || usesRetailNames(head.title, retail);
-    const r = read(bytes, { names });
+    // A ROM hack (or a randomized cart) reads with its own rules, when the app has sent them.
+    const sheet = head.platform === 'gba' ? await sheetOf(head) : null;
+    let r = read(bytes, { names, sheet });
+    // A sheet whose layout this save isn't in (the game was updated since): the retail reading, as before.
+    if (!r.ok && sheet) r = read(bytes, { names });
+    else if (sheet && gameState?.head?.key === head.key) gameState.sheet = sheet;
     return r.ok ? r : null;
+  }
+
+  /** [head]'s rules sheet, once a page visit (a failed fetch is no sheet). */
+  async function sheetOf(head) {
+    if (gameState?.head?.key === head.key && gameState.sheet !== undefined) return gameState.sheet;
+    const sheet = await rulesOf(head).catch((e) => { console.warn('cloud: no rules sheet', e); return null; });
+    if (gameState?.head?.key === head.key) gameState.sheet = sheet;
+    return sheet;
   }
 
   async function openGame(key, tab) {
@@ -1158,7 +1190,7 @@ const retailTitles = [...new Set([
   /** The editor over the save shown, made on the first edit. */
   async function editor() {
     const gs = gameState;
-    if (!gs.editor) gs.editor = editGen3(await bytesOf(gs.head.key, gs.versionId));
+    if (!gs.editor) gs.editor = editGen3(await bytesOf(gs.head.key, gs.versionId), { sheet: gs.sheet ?? null });
     return gs.editor;
   }
 
@@ -1211,7 +1243,7 @@ const retailTitles = [...new Set([
       + (openNow ? ` ${h.title} is open on ${lease.deviceName} now: close it there first, or its next save will be a conflict to pick from.` : '');
     if (!(await ask('Save your changes to the cloud?', text, 'Save to cloud'))) return;
     const bytes = gs.editor.bytes();
-    const summary = summaryOf(readGen3(bytes));
+    const summary = summaryOf(readGen3(bytes, { sheet: gs.sheet ?? null }));
     try {
       await pushHead(h, bytes, 'edited', summary, gs.versionId);
     } catch (e) {
@@ -1266,7 +1298,7 @@ const retailTitles = [...new Set([
       bagCard.replaceChildren(p.items.length ? el('table', { class: 'table' },
         el('thead', {}, el('tr', {}, el('th', { text: 'Item' }), el('th', { class: 'num', text: 'Quantity' }))),
         el('tbody', {}, p.items.map((it, idx) => {
-          const max = stackMax(gs.editor?.format ?? { id: save.game.family }, p.pocket, it.id);
+          const max = stackMax(gs.editor?.format ?? { id: save.game.family }, p.pocket, it.id, gs.editor?.rules);
           const fixed = p.pocket === 'key' || max === 1;
           return el('tr', {},
             el('td', {}, el('span', { class: 'strong', text: it.name }), it.teaches ? el('span', { class: 'muted', text: `  ${it.teaches}` }) : null),
@@ -1351,10 +1383,11 @@ const retailTitles = [...new Set([
     const t = r.trainer;
     const summary = {
       trainer: t.name || undefined, trainerId: ((t.secretId << 16) | t.id) >>> 0, playMinutes: t.hours * 60 + t.minutes,
-      badges: r.badges.filter(Boolean).length, saveCounter: t.saveCount,
+      badges: r.badges ? r.badges.filter(Boolean).length : undefined, saveCounter: t.saveCount,
       ...(r.dex ? { dexCaught: r.dex.caught, dexSeen: r.dex.seen } : {}),
     };
     if (!summary.trainer) delete summary.trainer;
+    if (summary.badges === undefined) delete summary.badges;
     return summary;
   }
 

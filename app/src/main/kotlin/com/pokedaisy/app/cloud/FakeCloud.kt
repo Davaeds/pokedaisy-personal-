@@ -15,6 +15,8 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
     /** Sprite sheets the account may read (by SHA-256) and each game's sheet. */
     val art = mutableMapOf<String, ByteArray>()
     val gameArt = mutableMapOf<String, GameArt>()
+    val rules = mutableMapOf<String, ByteArray>()
+    val gameRules = mutableMapOf<String, String>()
     var artUploads = 0
     var keep = CloudLimits.KEEP_DEFAULT
     var settings: CloudSettings? = null
@@ -178,6 +180,12 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
             if (SpriteSheet.sha256(png) == sha256 && png.size <= CloudLimits.MAX_ART) art[sha256] = png
         }
         override fun setGameArt(gameKey: String, art: GameArt) { gate(); gameArt[gameKey] = art }
+        override fun hasRules(sha256: String): Boolean { gate(); return sha256 in rules }
+        override fun uploadRules(sha256: String, gz: ByteArray) {
+            gate()
+            if (SpriteSheet.sha256(gz) == sha256 && gz.size <= CloudLimits.MAX_RULES) rules[sha256] = gz
+        }
+        override fun setGameRules(gameKey: String, sheet: String) { gate(); gameRules[gameKey] = sheet }
 
     }
 

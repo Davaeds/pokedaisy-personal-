@@ -286,6 +286,9 @@ object Cloud {
                     if (out !is CloudSync.Outcome.Failed) {
                         runCatching { CloudArt.send(e.api, e.state, g, rom) }
                             .onFailure { Log.w(TAG, "sprites ${g.title}: ${it.javaClass.simpleName} ${it.message}") }
+                        // A ROM hack's rules, so the website can read and edit its save.
+                        runCatching { CloudRules.send(e.api, e.state, g, rom) }
+                            .onFailure { Log.w(TAG, "rules ${g.title}: ${it.javaClass.simpleName} ${it.message}") }
                     }
                 }
             } catch (x: CloudException) {
@@ -308,9 +311,6 @@ object Cloud {
         }
     }
 
-    /** As [query], with the server's own words for a refusal ([CloudException.said]) for the screens. */
-    fun <T> ask(block: (CloudSync) -> T, done: (T?, CloudException.Reason?, String?) -> Unit) {
-        worker.execute {
     /**
      * The ROM on this device whose cloud key is the one asked for (a DS trade reads its cart), playable (an archive's
      * inner ROM unpacked into the cache), or null. Blocking.
@@ -319,6 +319,9 @@ object Cloud {
         roms.firstOrNull { rom -> localGame(context, rom)?.gameKey == key }?.let { rom -> com.pokedaisy.app.RomArchive.playable(rom, context.cacheDir) ?: rom }
     }
 
+    /** As [query], with the server's own words for a refusal ([CloudException.said]) for the screens. */
+    fun <T> ask(block: (CloudSync) -> T, done: (T?, CloudException.Reason?, String?) -> Unit) {
+        worker.execute {
             val r = runCatching { block(engine() ?: throw CloudException(CloudException.Reason.SIGNED_OUT)) }
             val x = r.exceptionOrNull()
             main.post {

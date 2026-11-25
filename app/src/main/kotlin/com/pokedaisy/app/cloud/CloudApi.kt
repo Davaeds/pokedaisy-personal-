@@ -169,6 +169,12 @@ interface CloudApi {
     fun uploadArt(sha256: String, png: ByteArray)
     /** Names the sheet [gameKey]'s sprites are in. */
     fun setGameArt(gameKey: String, art: GameArt)
+    /** The account may read rules sheet [sha256] (users/{uid}/rules/{sha256}: [CloudRules]). */
+    fun hasRules(sha256: String): Boolean
+    /** Sends a ROM hack's rules sheet (gzipped JSON) for the server to check and keep, as [uploadArt]. */
+    fun uploadRules(sha256: String, gz: ByteArray)
+    /** Names the rules sheet [gameKey]'s save reads with on the website. */
+    fun setGameRules(gameKey: String, sheet: String)
 
     /** The settings file a device sent ([putSettings]), or null: SETTINGS > USE CLOUD SETTINGS. */
     fun settings(): CloudSettings?

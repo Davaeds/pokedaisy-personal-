@@ -43,10 +43,27 @@ service firebase.storage {
     // A sprite sheet sent for checking (functions/art.js): create-only, read by nobody; cloudArtIncoming deletes it.
     match /users/{uid}/art-incoming/{h} {
       allow create: if resource == null && h.matches('^[0-9a-f]{64}$')
-        && request.resource.size > 0 && request.resource.size <= 1048576
+        && request.resource.size > 0 && request.resource.size <= 2097152
         && request.resource.contentType == 'image/png'
         && cloudOk(uid, gate(uid));
       allow read, update, delete: if false;
+    }
+
+    // A ROM hack's rules sheet sent for checking (functions/art.js' rulesRefusal): the same way as a sprite sheet.
+    match /users/{uid}/rules-incoming/{h} {
+      allow create: if resource == null && h.matches('^[0-9a-f]{64}$')
+        && request.resource.size > 0 && request.resource.size <= 2097152
+        && request.resource.contentType == 'application/gzip'
+        && cloudOk(uid, gate(uid));
+      allow read, update, delete: if false;
+    }
+
+    // A shared rules sheet: one copy whoever sent it, read only by an account that sent it itself (users/{uid}/rules/{h}).
+    match /rules/{h} {
+      allow read: if request.auth != null
+        && cloudOk(request.auth.uid, gate(request.auth.uid))
+        && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid)/rules/$(h));
+      allow write: if false;
     }
 
     // A shared sprite sheet: one copy whoever sent it, read only by an account that sent it itself (its access record,

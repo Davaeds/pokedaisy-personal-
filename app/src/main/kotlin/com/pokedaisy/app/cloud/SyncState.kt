@@ -25,6 +25,8 @@ class SyncState(private val file: File) {
         val path: String? = null,
         /** The sprite sheet this device sent for the game ([CloudArt]): "<version>:<sha256>", or "<version>:none". */
         val art: String? = null,
+        /** The rules sheet this device sent for the game ([CloudRules]): "<version>:<sha256>", or "<version>:none". */
+        val rules: String? = null,
     )
 
     private val games = HashMap<String, Game>()
@@ -67,6 +69,7 @@ class SyncState(private val file: File) {
                 problem = o.optString("problem").takeIf { it.isNotEmpty() },
                 path = o.optString("path").takeIf { it.isNotEmpty() },
                 art = o.optString("art").takeIf { it.isNotEmpty() },
+                rules = o.optString("rules").takeIf { it.isNotEmpty() },
             )
         }
     }
@@ -82,6 +85,7 @@ class SyncState(private val file: File) {
                 v.problem?.let { put("problem", it) }
                 v.path?.let { put("path", it) }
                 v.art?.let { put("art", it) }
+                v.rules?.let { put("rules", it) }
             })
         }
         file.parentFile?.mkdirs()

@@ -26,7 +26,7 @@ import {
 } from './link.js';
 import { toPrune, emailKey, listed, adminRefusal, freshSignIn } from './prune.js';
 import { cleanOverrides, effectiveLimits, refreshGate, refreshAllGates, planOf, toEvict } from './gate.js';
-import { incomingOf, sheetRefusal, ART_MAX_BYTES } from './art.js';
+import { incomingOf, sheetRefusal, rulesRefusal, ART_MAX_BYTES, RULES_MAX_BYTES } from './art.js';
 import {
   makeFriendCode, normalizeFriendCode, displayFriendCode, cleanFriendName, canStep, OPEN_TRADE_STATES, cleanRecord, cleanMon, cleanGame, generationOf,
 } from './friends.js';
@@ -598,8 +598,9 @@ export const cloudFileDeleted = onObjectDeleted({ region: REGION, maxInstances: 
 });
 
 /**
- * A sprite sheet an account sent (art.js): checked (its name must be its SHA-256, the file a sheet-shaped PNG), kept
- * once as art/{sha256} whoever sends it, and the account given access to it; the upload itself is always deleted.
+ * A sprite sheet or a ROM hack's rules sheet an account sent (art.js): checked (its name must be its SHA-256, the file a
+ * sheet-shaped PNG / gzipped JSON), kept once as art/{sha256} or rules/{sha256} whoever sends it, and the account given
+ * access to it; the upload itself is always deleted.
  */
 export const cloudArtIncoming = onObjectFinalized({ region: REGION, maxInstances: 10, memory: '512MiB' }, async (event) => {
   const o = event.data;
@@ -609,21 +610,22 @@ export const cloudArtIncoming = onObjectFinalized({ region: REGION, maxInstances
   const upload = bucket.file(o.name);
   try {
     const g = await db().doc(`cloudMembers/${inc.uid}`).get();
-    if (g.get('on') !== true || !(Number(o.size) <= ART_MAX_BYTES)) return;
+    const rules = inc.kind === 'rules';
+    if (g.get('on') !== true || !(Number(o.size) <= (rules ? RULES_MAX_BYTES : ART_MAX_BYTES))) return;
     const [bytes] = await upload.download();
-    const why = sheetRefusal(bytes, inc.sha256);
+    const why = rules ? rulesRefusal(bytes, inc.sha256) : sheetRefusal(bytes, inc.sha256);
     if (why) {
-      logger.warn('cloud: sprite sheet refused', { uid: inc.uid, why });
+      logger.warn(`cloud: ${rules ? 'rules' : 'sprite'} sheet refused`, { uid: inc.uid, why });
       return;
     }
-    const shared = bucket.file(`art/${inc.sha256}`);
+    const shared = bucket.file(`${inc.kind}/${inc.sha256}`);
     const keep = async () => {
       const [there] = await shared.exists();
-      if (!there) await shared.save(bytes, { contentType: 'image/png', resumable: false, metadata: { cacheControl: 'private, max-age=31536000, immutable' } });
+      if (!there) await shared.save(bytes, { contentType: rules ? 'application/gzip' : 'image/png', resumable: false, metadata: { cacheControl: 'private, max-age=31536000, immutable' } });
     };
     await keep();
-    const access = db().doc(`users/${inc.uid}/art/${inc.sha256}`);
-    const sheet = db().doc(`artSheets/${inc.sha256}`);
+    const access = db().doc(`users/${inc.uid}/${inc.kind}/${inc.sha256}`);
+    const sheet = db().doc(`${rules ? 'rulesSheets' : 'artSheets'}/${inc.sha256}`);
     await db().runTransaction(async (tx) => {
       if ((await tx.get(access)).exists) return;
       tx.set(access, { at: FieldValue.serverTimestamp(), size: bytes.length });
@@ -636,17 +638,26 @@ export const cloudArtIncoming = onObjectFinalized({ region: REGION, maxInstances
   }
 });
 
-/** An account's access to a sprite sheet gone (its data deleted): the shared copy goes with the last one. */
-export const cloudArtAccessDeleted = onDocumentDeleted({ document: 'users/{uid}/art/{sha}', region: REGION, maxInstances: 10 }, async (event) => {
-  const { sha } = event.params;
-  const sheet = db().doc(`artSheets/${sha}`);
+/** An account's access to a shared sheet of [kind] gone (its data deleted): the shared copy goes with the last one. */
+async function dropSheetAccess(kind, sha) {
+  const sheet = db().doc(`${kind === 'rules' ? 'rulesSheets' : 'artSheets'}/${sha}`);
   const left = await db().runTransaction(async (tx) => {
     const s = await tx.get(sheet);
     const n = Number(s.get('refs') ?? 1) - 1;
     if (n <= 0) tx.delete(sheet); else tx.update(sheet, { refs: n });
     return n;
   });
-  if (left <= 0) await getStorage().bucket().file(`art/${sha}`).delete({ ignoreNotFound: true });
+  if (left <= 0) await getStorage().bucket().file(`${kind}/${sha}`).delete({ ignoreNotFound: true });
+}
+
+/** An account's access to a sprite sheet gone (its data deleted): the shared copy goes with the last one. */
+export const cloudArtAccessDeleted = onDocumentDeleted({ document: 'users/{uid}/art/{sha}', region: REGION, maxInstances: 10 }, async (event) => {
+  await dropSheetAccess('art', event.params.sha);
+});
+
+/** The same for a ROM hack's rules sheet. */
+export const cloudRulesAccessDeleted = onDocumentDeleted({ document: 'users/{uid}/rules/{sha}', region: REGION, maxInstances: 10 }, async (event) => {
+  await dropSheetAccess('rules', event.params.sha);
 });
 
 /** A device removed (from the app, the website or the admin page): Storage's gate learns it too. */

@@ -9,7 +9,9 @@ object CloudLimits {
     const val MAX_SAVE_NDS = 2_097_152
     const val MAX_SAVE_OTHER = 262_144
     /** A sprite sheet's PNG at most (functions/art.js' ART_MAX_BYTES, storage.rules). */
-    const val MAX_ART = 1_048_576
+    const val MAX_ART = 2_097_152
+    /** A ROM hack's rules sheet, gzipped (functions/art.js' RULES_MAX_BYTES, storage.rules). */
+    const val MAX_RULES = 2_097_152
     /** BACKUPS PER GAME: the choices and the default (versions kept per game in the cloud). */
     val KEEP_CHOICES = listOf(3, 5, 10, 20)
     const val KEEP_DEFAULT = 10

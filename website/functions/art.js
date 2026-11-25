@@ -9,19 +9,57 @@
 // the upload deleted. Each shared copy counts the accounts that read it (artSheets/{sha256}.refs); when the last one's
 // access goes (its data deleted), the copy goes too.
 import { createHash } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
 
-export const ART_MAX_BYTES = 1048576;
-/** The app's SpriteSheet: 32 x 32 cells, 32 to a row, at most 32 rows (1024 cells). */
+export const ART_MAX_BYTES = 2097152;
+/** The app's SpriteSheet: 32 x 32 cells, 32 to a row, at most 64 rows (2048 cells: a ROM hack's every species). */
 export const ART_CELL = 32;
 export const ART_COLS = 32;
-export const ART_MAX_ROWS = 32;
+export const ART_MAX_ROWS = 64;
 
-const INCOMING = /^users\/([^/]+)\/art-incoming\/([0-9a-f]{64})$/;
+const INCOMING = /^users\/([^/]+)\/(art|rules)-incoming\/([0-9a-f]{64})$/;
 
-/** The account and sheet an upload's path names ({ uid, sha256 }), or null for any other file. */
+/**
+ * The account, kind ('art': a sprite sheet; 'rules': a ROM hack's rules sheet, the app's Gen3WebSheet) and sheet an
+ * upload's path names ({ uid, kind, sha256 }), or null for any other file.
+ */
 export function incomingOf(name) {
   const m = INCOMING.exec(name ?? '');
-  return m ? { uid: m[1], sha256: m[2] } : null;
+  return m ? { uid: m[1], kind: m[2], sha256: m[3] } : null;
+}
+
+/** A rules sheet: gzipped JSON (the app's Gen3WebSheet), at most this many bytes sent and this many unpacked. */
+export const RULES_MAX_BYTES = 2097152;
+export const RULES_MAX_JSON = 8388608;
+
+/**
+ * Why [bytes] can't be the rules sheet named [sha256] (a reason), or null when it can: within the sizes, its SHA-256 the
+ * name, gzipped JSON in the sheet's shape (a version, a layout of numbers, rules whose lists are lists). Only the accounts
+ * that sent these very bytes ever read them (art/'s rule), so this keeps out what isn't a sheet, nothing more.
+ */
+export function rulesRefusal(bytes, sha256) {
+  if (!bytes?.length) return 'empty';
+  if (bytes.length > RULES_MAX_BYTES) return 'too big';
+  if (sha256Of(bytes) !== sha256) return 'name is not its sha256';
+  let sheet;
+  try {
+    sheet = JSON.parse(gunzipSync(bytes, { maxOutputLength: RULES_MAX_JSON }).toString('utf8'));
+  } catch {
+    return 'not gzipped json';
+  }
+  if (!sheet || typeof sheet !== 'object' || !Number.isInteger(sheet.v)) return 'no version';
+  const f = sheet.format;
+  if (!f || typeof f !== 'object') return 'no format';
+  for (const k of ['sb2', 'sb1', 'storage', 'partyCount', 'party', 'money', 'key', 'coins', 'flags', 'vars', 'boxes', 'signature']) {
+    if (!Number.isInteger(f[k])) return `format.${k}`;
+  }
+  if (!Array.isArray(f.pockets) || f.pockets.length > 12) return 'format.pockets';
+  const r = sheet.rules;
+  if (!r || typeof r !== 'object') return 'no rules';
+  if (!Array.isArray(r.species) || r.species.length > 4096) return 'rules.species';
+  if (!Array.isArray(r.moves) || r.moves.length > 4096) return 'rules.moves';
+  if (!Array.isArray(r.expTables) || !r.items || typeof r.items !== 'object') return 'rules tables';
+  return null;
 }
 
 export const sha256Of = (bytes) => createHash('sha256').update(bytes).digest('hex');

@@ -26,8 +26,9 @@ const TYPE_COLORS = [
 ];
 export const typeColor = (t) => TYPE_COLORS[t] ?? '#9fa19f';
 
-export const typeChip = (t) => el('span', { class: 'type', style: `--t:${typeColor(t)}`, text: typeName(t) });
-export const types = (ts) => el('span', { class: 'types' }, typeChip(ts[0]), ts[1] !== ts[0] ? typeChip(ts[1]) : null);
+// A ROM hack's save carries no types (its sheet has none): no chips then, and the plain colour.
+export const typeChip = (t) => (t == null ? null : el('span', { class: 'type', style: `--t:${typeColor(t)}`, text: typeName(t) }));
+export const types = (ts) => (ts?.length ? el('span', { class: 'types' }, typeChip(ts[0]), ts[1] !== ts[0] ? typeChip(ts[1]) : null) : null);
 
 const pad = (n, w) => String(n).padStart(w, '0');
 const STAT_LABELS = ['HP', 'Attack', 'Defense', 'Speed', 'Sp. Atk', 'Sp. Def'];
@@ -71,7 +72,7 @@ export function avatar(mon, size = 'md', sheet = current()) {
   const s = sprite(mon.species, false, sheet);
   return el('span', {
     class: `avatar ${size}${s ? ' has-sprite' : ''}`,
-    style: `--t:${typeColor(mon.types[0])}`,
+    style: `--t:${typeColor(mon.types?.[0])}`,
     title: mon.name,
   }, s ?? el('b', { text: mon.dex ? `#${pad(mon.dex, 3)}` : '' }), mon.shiny ? el('i', { class: 'shiny', text: '★', title: 'Shiny' }) : null);
 }
@@ -129,7 +130,7 @@ const fact = (label, value) => el('div', { class: 'fact' }, el('span', { class: 
 export function partyCard(mon, onOpen) {
   const nick = nickname(mon);
   const max = mon.stats[0];
-  return el('button', { class: 'card mon-card', style: mon.isEgg || mon.badEgg ? null : `--t:${typeColor(mon.types[0])}`, onclick: () => onOpen(mon) },
+  return el('button', { class: 'card mon-card', style: mon.isEgg || mon.badEgg ? null : `--t:${typeColor(mon.types?.[0])}`, onclick: () => onOpen(mon) },
     el('div', { class: 'mon-head' },
       avatar(mon, 'lg'),
       el('div', { class: 'grow' },
@@ -197,7 +198,7 @@ export function dexGrid(entries, regional) {
   return el('div', { class: 'dex-grid' }, entries.map((e) => {
     const n = regional ? e.regional : e.national;
     const state = e.caught ? 'caught' : e.seen ? 'seen' : 'unseen';
-    return el('div', { class: `dex-cell ${state}`, style: e.seen ? `--a:${typeColor(e.types[0])};--b:${typeColor(e.types[1])}` : null },
+    return el('div', { class: `dex-cell ${state}`, style: e.seen ? `--a:${typeColor(e.types?.[0])};--b:${typeColor(e.types?.[1])}` : null },
       e.seen ? sprite(e.species) : null,
       el('span', { class: 'dex-no', text: pad(n, 3) }),
       el('span', { class: 'dex-name', text: e.seen ? e.name : '???' }),
@@ -236,7 +237,7 @@ export function monDetail(mon) {
       fact('Nature', natureName(mon.nature)),
       fact('Ability', mon.hiddenAbility ? `${mon.ability.name} (hidden)` : mon.ability.name),
       fact('Held item', mon.heldItem ? mon.itemName : 'None'),
-      fact('Hidden Power', `${typeName(mon.hiddenPower.type)} ${mon.hiddenPower.power}`),
+      mon.hiddenPower ? fact('Hidden Power', `${typeName(mon.hiddenPower.type)} ${mon.hiddenPower.power}`) : null,
       fact('Friendship', String(mon.friendship)),
     ),
     section('Experience', el('div', { class: 'exp' },
