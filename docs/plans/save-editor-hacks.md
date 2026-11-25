@@ -32,6 +32,7 @@ the rules of the game it belongs to, not always retail's.
 | Ash Gray (both builds) | `ASH_GRAY` | by hash; no save of its own (retail FireRed's boots in it) |
 | Recharged Emerald v2.2.5 / v2.2.8 / Rebalanced v2.2.8 | `RECHARGED_EMERALD_*` (its own SaveBlock1, a Medicine pocket, no seen copies; Rebalanced's 4-byte lead, `blockLead`), its 48-byte gItems with no id (`ItemLayout.RECHARGED`) | all three saves read; edited ones (money, a level, a Medicine item) booted headless in mgba_dump and the game's RAM held each edit |
 | Emerald Seaglass v3.0 | `SEAGLASS` (expansion: bigger pockets, 999 a stack, flags 0x13C0 / vars 0x14EC, the Pokédex's bits in SaveBlock1 at 0x28FC / 0x2932 for its own 430-number dex), packed records (`Gen3Rules.packedRecords`), rules from its gSpeciesInfo / gMovesInfo / gItemsInfo (`ExpansionGen3Rules`) | your save and a further one from its Discord read with every level, ability and item right; an edited one (a level, IVs, EVs, nature, shiny, a move, a held item, money, balls) booted headless and the game's RAM held each edit |
+| Lazarus v2.0 | `LAZARUS` (expansion, Seaglass's way: retail's sectors, SaveBlock2's key + 0xB0 and National magic + 0x1E, flags 0x12E8 / vars 0x1414, a bag of 50 / 30 / 20 / 70 / 46 from 0x560, the Pokédex's bits at 0x32A8 / 0x3329 for its 1028 numbers; the National flag and var read off its own IsNationalPokedexEnabled), rules `ExpansionGen3Rules` (gSpeciesInfo 0xD4 a species, gMovesInfo 0x088CFAC8 0x34 a move, gItemsInfo 0x50 an item, Seaglass's fields) | your save, an older one and two from its Discord read (up to 59 in the PC) with every level, move and item named, every edit read back; an edited one (money, a level, IVs, nature, shiny, a move, a held item) booted headless and the game's RAM held each edit |
 | FireRed Rocket Edition | retail FireRed's layout; its moved moves / ability names found by following rev 0's pointers (`InPlaceBase.follow`) | retail FireRed's save (which it boots) reads with its own names and moves; an edited one booted headless with the money and the item |
 | Unbound v2.1.1.1 (English), Radical Red v4.1 | `UNBOUND` / `RADICAL_RED` (CFRU's save: `CfruSave`, below), rules from the ROM (`CfruGen3Rules`: gBaseStats' hidden ability at +0x1A, 3-byte learnsets, 128 TM / HM bits, 16 evolutions a species, gItems by slot with FireRed's pocket numbers, gExperienceTables 256 levels a row) | the player's saves and two made headless with a Pokémon in all 25 boxes (saved in game) read, every PC record packs back as it was, edits read back; edited ones (money, the lead Lv30 / shiny / IVs / nature / a held item, balls) booted headless in both games, the game's RAM held each edit and all 25 boxes |
 | Randomized FireRed / Emerald | retail's, rules from the ROM | over 100 species' learnsets differ from retail's in a UPR output |
@@ -60,12 +61,13 @@ turned away; each DS cart gets its own tables and trade family. What it found an
   FireRed rev 0's literal pools point, then gTMHMMoves by its HM moves and gExperienceTables by its rows) and a save with
   every box filled to check. GS Chronicles' gItems is by slot too.
 
-- **The other pokeemerald-expansion hacks (Lazarus, SoulGold, Heart and Soul, Imperium, TMT2, Elite Redux, Wishes, ...)**:
+- **The other pokeemerald-expansion hacks (SoulGold, Heart and Soul, Imperium, TMT2, Elite Redux, Wishes, ...)**:
   Seaglass's way in is there (`Gen3BoxMon`'s packed fields, `ExpansionGen3Rules`, `Gen3SaveFormat.dexOwnedSb1Off`). Each
   still needs its own check: its SaveBlock1 (pockets, flags, vars, where its Pokédex bits sit), its record's bits (older
   builds keep vanilla's 16-bit fields; SoulGold's 96-byte plaintext struct is another thing; Elite Redux's packed 0x4C
   bytes another), its gSpeciesInfo / gMovesInfo / gItemsInfo offsets (each entry's size and fields move between
-  versions), and an edited save booted in the game. Lazarus is the closest: Seaglass's battle block is its layout.
+  versions), and an edited save booted in the game. Lazarus (done) took a SaveBlock1 map against the game's RAM and the
+  National Pokédex check read off its own code; the rest was Seaglass's.
   Gotchas met on Seaglass: its gMovesInfo isn't in any config (a pointer to "Pound"), a cleared party slot keeps
   ZeroMonData's worked-out stats (HP 10, the rest 5), an emptied record's nickname 11th letter lives above the
   experience, and the 0x895 beside the save-block pointers is another flag: FLAG_SYS_NATIONAL_DEX is retail's 0x896

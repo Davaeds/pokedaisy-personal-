@@ -139,6 +139,21 @@ enum class Gen3SaveFormat(
         dexOwnedSb1Off = 0x2932, dexSeenSb1Off = 0x28FC,
     ),
     /**
+     * Pokémon Lazarus v2.0 (pokeemerald-expansion, Seaglass's way): retail's sectors, SaveBlock2's key at + 0xB0 and the
+     * National Pokédex's magic at + 0x1E (4 bytes past Emerald's: its IsNationalPokedexEnabled reads there), flags
+     * + 0x12E8, vars + 0x1414 (VAR_NATIONAL_DEX at + 0x14A0, FLAG_SYS_NATIONAL_DEX 0x896 at + 0x13FA bit 6, both from
+     * that function), the bag at + 0x560 (gBagPockets' views: Items 50, Key Items 30, Balls 20, TMs 70, Berries 46), the
+     * Pokédex's bits for its 1028 numbers at + 0x32A8 (seen) / + 0x3329 (caught). The player's save against its RAM.
+     */
+    LAZARUS(
+        "LAZARUS", 0xF80, 4 * 0xF80, partyCountOff = 0x234, partyOff = 0x238, moneyOff = 0x490, encryptionKeyOff = 0xB0,
+        flagsOff = 0x12E8, varsOff = 0x1414, seen1Off = -1, seen2Off = -1,
+        nationalMagicOff = 0x1E, nationalMagic = 0xDA, nationalVar = 0x4046, nationalVarValue = 0x302, nationalFlag = 0x896,
+        linkRsFlag = -1, kanto = false, coinsOff = 0x494,
+        pockets = pockets(0x560, items = 50, key = 30, balls = 20, tmhm = 70, berries = 46), stackMax = 999, retail = false,
+        dexOwnedSb1Off = 0x3329, dexSeenSb1Off = 0x32A8,
+    ),
+    /**
      * Pokémon Unbound v2.1.1.1 / Radical Red v4.1 (CFRU, [CfruSave]): FireRed's SaveBlock1 for the party, money, flags and
      * vars; the Pokédex's bits in SaveBlock1 (seen + 0x310, caught after: Unbound's 1000, Radical Red's 1312); 25 boxes;
      * the bag in the parasite / sectors 30 and 31 (Items 194, Key Items 75, Poké Balls 50, TMs 128, Berries 75, as the

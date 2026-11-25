@@ -69,6 +69,11 @@ object Gen3SaveReader {
                     Gen3SaveFormat.SEAGLASS, { com.pokedaisy.app.companion.data.NATIVE_EMERALD_SEAGLASS }, "seaglass",
                     expansion = { cfg -> expansionTables(cfg, "seaglass", moves = 0x086D29E0L, moveStride = 0x38) },
                 ),
+                // gMovesInfo 0x088CFAC8 (0x34 a move: "Tackle" at 33's name pointer, gen_expansion_tables.py's lazarus).
+                LAZARUS_V2_0_SHA1 to Hack(
+                    Gen3SaveFormat.LAZARUS, { com.pokedaisy.app.companion.data.NATIVE_LAZARUS }, "lazarus",
+                    expansion = { cfg -> expansionTables(cfg, "lazarus", moves = 0x088CFAC8L, moveStride = 0x34) },
+                ),
                 // One family: the three builds are one game (Rebalanced only changes moves and types).
                 RECHARGED_EMERALD_V2_2_5_SHA1 to Hack(Gen3SaveFormat.RECHARGED_EMERALD_V2_2_5, { com.pokedaisy.app.companion.data.NATIVE_RECHARGED_EMERALD_V2_2_5 }, "recharged-emerald", itemLayout = ItemLayout.RECHARGED),
                 RECHARGED_EMERALD_V2_2_8_SHA1 to Hack(Gen3SaveFormat.RECHARGED_EMERALD_V2_2_8, { com.pokedaisy.app.companion.data.NATIVE_RECHARGED_EMERALD_V2_2_8 }, "recharged-emerald", itemLayout = ItemLayout.RECHARGED),
