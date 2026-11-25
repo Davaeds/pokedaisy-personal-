@@ -108,3 +108,31 @@ game list, the collection, MISSING): with several hacks in the library the test 
 quietly). `RomBytes.compact` builds the rules over the ROM, asks every question they answer once (every species, move,
 item and ability, each learnset to level 100, every level's experience, the trade evolutions), then keeps only the 4 KB
 pages that took. Rules are kept per ROM (`Gen3SaveReader.rulesFor`), so Unbound and its translations don't share names.
+
+## SoulGold: what's mapped (2026-11-25), not built yet
+
+Its save is vanilla's (0xF80 chunks, two slots of 14 sectors, sectors 28-31 left alone; sector 0's bytes past 0xFE0 are
+outside any chunk and stay as they are). The PC block is 15 boxes of 76-byte records from + 4, box names + 0x859C (15 x 9),
+wallpapers + 0x8623 (15), then more data to + 0x87B8 (kept). The party is 6 x 96 bytes at SaveBlock1 + 0x238 (count + 0x234),
+money + 0x478 XOR SaveBlock2's key + 0xB4. Each block compared with the game's RAM (`soulgold` fixture).
+
+The record, from the game's own GetMonData / SetMonData (v1.1.4: 0x081ED711 / 0x081EDD69, called headless on the party's
+Cyndaquil with every field number, and every field set to 1 to see which bytes move):
+- Header: personality 0x00, OT id 0x04, nickname 0x08 (12 bytes), language 0x14, flags 0x15 (has species bit 1), OT name
+  0x16 (7), markings 0x1D, 0x1E-0x1F (bit 15 = field 87, the shiny flag); no checksum, unencrypted.
+- Growth 0x20: species:11 + tera:5 (u16), held item:10 + ball:6 (u16, field 48), experience u32 (0x24), 0x28 field 20,
+  0x29 unknown (0 / 4 seen), 0x2A low byte unknown, friendship 0x2B (field 40).
+- Attacks 0x2C: four u16 moves (11 bits; move 4's bits 12-13 the ability number, field 56; bits 14 / 15 fields 91 / 92),
+  four PP bytes (7 bits; bit 7 fields 93-95). v1.2.1 packs these differently (`SOULGOLD_V1_2_1_PARTY_MON`).
+- EVs 0x38 (6), contest stats after (0x42 / 0x43 fields 57 / 58).
+- Misc 0x44: Pokérus, met location 0x45, origins 0x46 (met level 7 bits, game 4, field 59 at bit 11), IV word 0x48 (IVs as
+  vanilla, egg bit 30). No ribbons.
+- Party: status 0x4C, level 0x50, mail 0x51, HP 0x52, max HP 0x54, Attack ... Sp. Def 0x56-0x5E. Stats work out from base
+  stats, IVs, EVs and nature as vanilla's (checked on the Cyndaquil).
+- Field numbers: personality 0, OT id 2, species 18, held item 19, moves 21-24, PP 25-28, experience 33, EVs 34-39,
+  friendship 40, met location 45, met level 46, met game 47, ball 48, IVs 49-54, egg 55, ability number 56, level 65, max HP
+  66, stats 67-71, mail 72, species-or-egg 73, IV word 74.
+What's left: the unknown Growth bytes (0x28-0x2A: PP Ups among them) and the hidden nature, if it has one (set fields
+96-140 one at a time: a batch of them stopped the emulator), then a converter to the editor's 80 / 100-byte records like
+`CfruSave`'s (12-letter names: the 11th and 12th letters kept aside), and v1.2.1's attacks.
+
