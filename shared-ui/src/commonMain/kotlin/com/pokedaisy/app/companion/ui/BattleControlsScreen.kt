@@ -113,7 +113,7 @@ fun BattleControlsScreen(
 ) {
     // Battle Revolution: the game's own glass menu, whatever BATTLE STYLE says (it has no DS touch screen to follow).
     if (com.pokedaisy.app.companion.data.battleRevolution) {
-        return PbrBattleControls(activeMon, battleInput, battleInputState, modifier, showHints, onShowInfo, onShowSuggestions, battleInfo)
+        return PbrBattleControls(activeMon, battleInput, battleInputState, modifier, showHints, onShowInfo, onShowSuggestions, battleInfo, party, foe, active)
     }
     if (style == com.pokedaisy.app.companion.BattleStyle.GEN5 && !gen1Buttons) {
         return Gen5BattleControls(

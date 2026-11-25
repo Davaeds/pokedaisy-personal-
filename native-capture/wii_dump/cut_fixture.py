@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = 0x80628890          # BattleSystem*, 0 outside a battle
 STATIC = (0x80626E80, 0x1A40)  # the menu focus byte (0x80626E9B), last menu (0x80626EAC), the root
 SYSTEM_SIZE = 0x100
-CONTEXT_SIZE = 0x3100      # battlers at +0x2D40, 4 x 0xC0
+CONTEXT_SIZE = 0x3140      # battlers at +0x2D40, 4 x 0xC0; partyOrder[4][6] at +0x312C
 PARTY_SIZE = 8 + 6 * 0xA4  # capacity, count, six records
 
 

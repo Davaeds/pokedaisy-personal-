@@ -1828,6 +1828,7 @@ fun pbrSnapshot(name: String): SnapshotView {
 class PbrPreviewInput(private val cursor: Int) : BattleInput {
     override val busy = false
     override val menuCursor get() = cursor
+    override val canSwitch get() = true
     override fun selectAction(actionIndex: Int) {}
     override fun selectMove(moveIndex: Int) {}
     override fun back() {}
@@ -2060,6 +2061,14 @@ fun main(args: Array<String>) {
             Shot("pbr-battle-info", bw, bh, bd, pbrCompanion("BATTLE", "pbr_battle_asleep")) { onNodeWithContentDescription("INFO").performClick() },
             Shot("pbr-battle-suggestions", bw, bh, bd, pbrCompanion("BATTLE", "pbr_battle_asleep")) { onNodeWithContentDescription("SUGGESTIONS").performClick() },
             Shot("pbr-battle-switch", bw, bh, bd, pbrCompanion("BATTLE", "pbr_battle_switch", cursor = 2)),
+            // POKéMON: the companion's cards, BEST / OUT tagged; and over the game's own party screen (selection 9).
+            Shot("pbr-battle-pick", bw, bh, bd, pbrCompanion("BATTLE", "pbr_battle_switch")) { onNodeWithContentDescription("POKéMON").performClick() },
+            Shot("pbr-battle-party-open", bw, bh, bd, {
+                val sv = pbrSnapshot("pbr_battle_switch").let { it.copy(battleInputState = com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN) }
+                val back = com.pokedaisy.app.companion.ui.CompanionBack().also { previewBack = it }
+                val content: @Composable () -> Unit = { CompanionScreen(sv, battleInput = PbrPreviewInput(-1), initialTab = "BATTLE", back = back) }
+                content
+            }),
             Shot("pbr-party", bw, bh, bd, pbrCompanion("PARTY", "pbr_battle_switch")) { onNodeWithText("PARTY").performClick() },
             Shot("pbr-party-summary", bw, bh, bd, pbrCompanion("PARTY", "pbr_battle_switch")) {
                 onNodeWithText("PARTY").performClick()

@@ -9,21 +9,43 @@ package com.pokedaisy.app.companion.data
 object PbrReader {
     /** BattleSystem*, 0 outside a battle. */
     const val ROOT = 0x80628890L
-    /** The menus' focused button + 1 (the action menu's FIGHT 1 / POKEMON 2 / GIVE IN 3, a move 1-4). */
+    /** The menus' focused button + 1 (the action menu's FIGHT 1 / POKEMON 2 / GIVE IN 3, a move 1-4; the party screen's
+     * places 1-6, its B card 0x1E; a party slot's sub-menu SHIFT 1 / SUMMARY 2 / CHECK MOVES 3). */
     const val FOCUS = 0x80626E9BL
+    /** The last menu opened: 0 the action menu (and a party slot's sub-menu), 5 the moves, [MENU_PARTY] the party list. */
+    const val LAST_MENU = 0x80626EACL
+    const val MENU_PARTY = 0x1E
 
     private const val SYSTEM_CONTEXT = 0x30
     private const val SYSTEM_PARTIES = 0x68
     private const val CONTEXT_SELECTION = 0x0000
     private const val CONTEXT_PARTY_SLOTS = 0x219C
     private const val CONTEXT_BATTLERS = 0x2D40
+    /** u8 partyOrder[4][6]: the party screen's places by party record, per battler (Platinum's, after recycleItem). */
+    private const val CONTEXT_PARTY_ORDER = 0x312C
     private const val BATTLER_SIZE = 0xC0
     private const val RECORD_SIZE = 0xA4
     private val NO_BATTLER = BattleMon(0, 0, 0, 0, 0, 0, 0, IntArray(4), IntArray(4))
 
+    /** The last menu opened ([LAST_MENU]), for the party screen's list ([MENU_PARTY]) against a slot's sub-menu (0). */
+    fun lastMenu(r: MemoryReader): Int = u8(r.readCoreMemory(LAST_MENU, 1), 0)
+
+    /** The party screen's places for the player's side: place k (focus k + 1) shows party record `[k]` (the first the
+     * one out); empty outside a battle. The game's switches swap places, so it isn't the records' order. */
+    fun partyOrder(r: MemoryReader): IntArray {
+        val system = word(r, ROOT)
+        if (!valid(system)) return IntArray(0)
+        val ctx = word(r, system + SYSTEM_CONTEXT)
+        if (!valid(ctx)) return IntArray(0)
+        val b = r.readCoreMemory(ctx + CONTEXT_PARTY_ORDER, PARTY_SIZE)
+        return IntArray(PARTY_SIZE) { u8(b, it) }
+    }
+
     /** The context's selection state: the action menu, the move menu (anything else: the turn playing, a screen). */
     const val SELECTING_ACTION = 1
     const val SELECTING_MOVE = 3
+    /** The party screen (POKéMON, and after a faint), the list and a slot's sub-menu alike. */
+    const val SELECTING_PARTY = 9
 
     /** Gen 4's block orders (A growth, B moves, C contest, D misc) by ((personality >> 13) & 0x1F) % 24. */
     private val ORDERS = arrayOf(
@@ -137,6 +159,7 @@ object PbrReader {
             battleInputState = when (selection) {
                 SELECTING_ACTION -> BATTLE_INPUT_ACTION_SELECT
                 SELECTING_MOVE -> BATTLE_INPUT_MOVE_SELECT
+                SELECTING_PARTY -> BATTLE_INPUT_PARTY_OPEN
                 else -> BATTLE_INPUT_BUSY
             },
             // Every PBR battle is against a trainer: their whole team is the FOE TEAM.

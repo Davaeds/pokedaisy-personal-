@@ -196,8 +196,18 @@ real ones). Checked on the emulator: 493 faces and 493 shiny written from the RV
 The party records' gender is the DS's bitfield byte packed from the top bit by the Wii's compiler: bits 6-5 (0 male,
 1 female, 2 none) at block B +0x18. Found when DRAGONAIR showed male (the game: female); `PbrReaderTest` pins it.
 
-Not yet: the female faces (the table has them; the icon path goes by species alone); the party screen's slot ids (a
-switch from the companion); a real device; the one-screen companion window.
+**Switching from the companion** (2026-11-25): POKéMON opens the companion's cards (the game's party screen's look:
+OUT, BEST, fainted dimmed, the B card); a card steers POKéMON, the Pokemon's place, A, then SHIFT. The game's party
+screen (headless, from `sw.sav`): selection state 9 (`SELECTING_PARTY`, the companion's PARTY_OPEN: its cards show over
+the game's own screen too) about 40 frames after A, the last-menu byte 0x1E on the list; places 1-6 in two columns (the
+right one lower), the B card 0x1E; a place's A opens its sub-menu (the last-menu byte 0, SHIFT 1 / SUMMARY 2 / CHECK
+MOVES 3 in a row, SHIFT focused), B back to the list. The list is in battle order: place k shows party record
+`partyOrder[0][k]` (context +0x312C, Platinum's field after `recycleItem`; after RHYHORN came in: 1 0 2), so a Pokemon's
+place is read, never assumed. Checked on the emulator: WARTORTLE picked from the companion came in. The game runs slower
+through its menus on a weak device, so the steering's waits count the game's frames (`WiiNative.frames`), not time.
+
+Not yet: the female faces (the table has them; the icon path goes by species alone); the switch after a faint (the
+same screen, not tried); a real device; the one-screen companion window.
 
 ## Milestones
 

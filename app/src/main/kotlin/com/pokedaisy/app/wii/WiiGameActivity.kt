@@ -193,6 +193,7 @@ class WiiGameActivity : ComponentActivity() {
         memory,
         hold = { bits -> steerBits = bits; pushButtons() },
         pointerOff = { pointerOn = false; WiiNative.setPointer(pointerX, pointerY, false) },
+        frames = { WiiNative.frames() },
     )
 
     /** The battle read every [SAMPLE_MS] into [snapshot] while the game runs; the game's menu cursor more often

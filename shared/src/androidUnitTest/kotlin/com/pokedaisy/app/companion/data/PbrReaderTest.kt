@@ -89,5 +89,8 @@ class PbrReaderTest {
         assertEquals(119 to 144, t.party[0].hp to t.party[0].maxHp)
         assertEquals(66, t.battleMons[BATTLE_POS_OPPONENT_LEFT].hp)
         assertEquals(66, t.enemyParty[0].hp)
+        // The party screen's places after the switch: RHYHORN (record 1) first, then PIDGEOT, DRAGONAIR (the game's
+        // screen, headless).
+        assertEquals(listOf(1, 0, 2, 3, 4, 5), PbrReader.partyOrder(Regions("pbr_battle_switch")).toList())
     }
 }

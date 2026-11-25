@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.em
 import com.pokedaisy.app.companion.BattleInput
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT
+import com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN
 import com.pokedaisy.app.companion.data.MonView
 import com.pokedaisy.app.companion.data.MoveView
 import com.pokedaisy.app.companion.data.typeLabel
@@ -260,7 +261,7 @@ private fun PbrTypeTag(type: String, unit: Float, modifier: Modifier = Modifier)
     ) { PbrText(typeLabel(type).uppercase(), with(d) { (11f * unit).toDp() }, edge = with(d) { (0.9f * unit).toDp() }) }
 }
 
-private enum class PbrPage { ACTIONS, MOVES, WAIT }
+private enum class PbrPage { ACTIONS, MOVES, PARTY, WAIT }
 
 /**
  * The BATTLE tab's controls in Battle Revolution, laid out like the game's own menu: "What will X do?" on its dark band,
@@ -280,13 +281,22 @@ internal fun PbrBattleControls(
     onShowInfo: () -> Unit,
     onShowSuggestions: () -> Unit,
     battleInfo: Boolean,
+    party: List<MonView> = emptyList(),
+    foe: MonView? = null,
+    active: List<MonView> = emptyList(),
 ) {
     val busy = rememberBattleInputBusy(battleInput)
     var choosingMove by remember { mutableStateOf(false) }
-    LaunchedEffect(battleInputState) { if (battleInputState != BATTLE_INPUT_ACTION_SELECT) choosingMove = false }
+    var choosingMon by remember { mutableStateOf(false) }
+    LaunchedEffect(battleInputState) {
+        if (battleInputState != BATTLE_INPUT_ACTION_SELECT) { choosingMove = false; choosingMon = false }
+    }
+    val canSwitch = battleInput?.canSwitch == true
     val page = when (battleInputState) {
         BATTLE_INPUT_MOVE_SELECT -> PbrPage.MOVES
-        BATTLE_INPUT_ACTION_SELECT -> if (choosingMove) PbrPage.MOVES else PbrPage.ACTIONS
+        BATTLE_INPUT_ACTION_SELECT -> if (choosingMove) PbrPage.MOVES else if (choosingMon) PbrPage.PARTY else PbrPage.ACTIONS
+        // The game's own party screen (POKéMON, or after a faint): the companion's cards pick on it.
+        BATTLE_INPUT_PARTY_OPEN -> if (canSwitch) PbrPage.PARTY else PbrPage.WAIT
         else -> PbrPage.WAIT
     }
     val enabled = battleInput != null && !busy
@@ -306,6 +316,7 @@ internal fun PbrBattleControls(
             PbrMessage(
                 when {
                     page == PbrPage.WAIT -> tr("Waiting for your turn…")
+                    page == PbrPage.PARTY -> tr("Choose a POKéMON.")
                     name.isNotEmpty() -> tr("What will {0} do?", name)
                     else -> ""
                 },
@@ -334,9 +345,12 @@ internal fun PbrBattleControls(
                             ) { PbrText(fight, u(34f), spacing = 0.06f) }
                             Row(horizontalArrangement = Arrangement.spacedBy(u(12f))) {
                                 val pokemon = tr("POKéMON")
+                                // With the switch steered from here, POKéMON opens the cards at once; a card then picks
+                                // POKéMON and itself on the game's screen.
                                 PbrButton(
                                     Modifier.weight(1f).height(u(98f)), unit, enabled, label = pokemon,
-                                    highlighted = actionCursor == 2, onClick = { battleInput?.selectAction(2) },
+                                    highlighted = actionCursor == 2, pressesGame = !canSwitch,
+                                    onClick = { if (canSwitch) choosingMon = true else battleInput?.selectAction(2) },
                                 ) { PbrText(pokemon, u(28f), spacing = 0.04f) }
                                 val giveIn = tr("GIVE IN")
                                 PbrButton(
@@ -365,6 +379,27 @@ internal fun PbrBattleControls(
                                 PbrBackButton(unit, enabled, pressesGame = cancel == null, modifier = Modifier.size(u(100f), u(98f))) {
                                     cancel?.invoke() ?: battleInput?.back()
                                 }
+                            }
+                        }
+                        PbrPage.PARTY -> {
+                            val cancel: () -> Unit = { if (battleInputState == BATTLE_INPUT_PARTY_OPEN) battleInput?.back() else choosingMon = false }
+                            CompanionBackHandler(enabled = enabled) { cancel() }
+                            val best = remember(party, foe, active) { recommendedSwitch(party, foe, active) }?.takeIf { showHints }
+                            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom) {
+                                PbrPartyGrid(
+                                    party, Modifier.weight(1f).fillMaxHeight(),
+                                    tag = { mon ->
+                                        when {
+                                            isOut(mon, active) -> tr("OUT") to Color(0xFF6E7C88)
+                                            mon === best -> tr("BEST") to Color(0xFFC9A030)
+                                            else -> null
+                                        }
+                                    },
+                                    enabled = { enabled && canSendIn(it, active) }, pressesGame = true,
+                                    onClick = { battleInput?.switchTo(it.personality) },
+                                )
+                                Spacer(Modifier.width(u(10f)))
+                                PbrBackButton(unit * 0.8f, enabled, pressesGame = battleInputState == BATTLE_INPUT_PARTY_OPEN, modifier = Modifier.padding(bottom = u(40f)).size(u(80f), u(78f))) { cancel() }
                             }
                         }
                         PbrPage.WAIT -> Unit
@@ -468,13 +503,23 @@ private fun PbrBackButton(unit: Float, enabled: Boolean, pressesGame: Boolean, m
  * item, the HP bar. Two columns of three, as big as the tab allows.
  */
 @Composable
-internal fun PbrPartyScreen(party: List<MonView>, onMonClick: (MonView) -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+internal fun PbrPartyScreen(party: List<MonView>, onMonClick: (MonView) -> Unit) =
+    PbrPartyGrid(party, Modifier.fillMaxSize(), onClick = onMonClick)
+
+/** The party's glass cards, two columns of three (the right one lower, as the game's), as big as [modifier] allows;
+ * [tag] puts a word on a card's corner (OUT, BEST), [enabled] dims the ones that can't be picked, [pressesGame] when a
+ * tap steers the game's own screen. */
+@Composable
+internal fun PbrPartyGrid(
+    party: List<MonView>, modifier: Modifier, tag: (MonView) -> Pair<String, Color>? = { null },
+    enabled: (MonView) -> Boolean = { true }, highlighted: MonView? = null, pressesGame: Boolean = false,
+    onClick: (MonView) -> Unit,
+) {
+    BoxWithConstraints(modifier) {
         val d = LocalDensity.current
         val w = with(d) { maxWidth.toPx() }
         val h = with(d) { maxHeight.toPx() }
-        // A card is 300 x 104 of the game's pixels; two across, three down, 12 apart, the right column 24 lower (the
-        // game's party screen).
+        // A card is 300 x 104 of the game's pixels; two across, three down, 12 apart, the right column 24 lower.
         val unit = minOf((w - 12f) / (2 * 300f + 12f), (h - 12f) / (3 * 104f + 24f + 24f))
         fun u(v: Float): Dp = with(d) { (v * unit).toDp() }
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(u(12f), Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
@@ -485,13 +530,30 @@ internal fun PbrPartyScreen(party: List<MonView>, onMonClick: (MonView) -> Unit)
                     if (mon == null) Box(m.drawBehind {
                         drawRoundRect(PbrColors.Rim.copy(alpha = 0.5f), Offset.Zero, size, CornerRadius(4f * unit), style = Stroke(1.5f * unit))
                     })
-                    else PbrButton(m, unit, enabled = true, pressesGame = false, label = mon.shownName, onClick = { onMonClick(mon) }) {
-                        PbrPartyCard(mon, unit)
+                    else Box(m) {
+                        PbrButton(
+                            Modifier.fillMaxSize(), unit, enabled = enabled(mon), pressesGame = pressesGame, label = mon.shownName,
+                            highlighted = highlighted != null && mon === highlighted, onClick = { onClick(mon) },
+                        ) { PbrPartyCard(mon, unit) }
+                        tag(mon)?.let { (word, color) -> PbrTag(word, color, unit, Modifier.align(Alignment.TopEnd).padding(top = u(1f), end = u(6f))) }
                     }
                 }
             }
         }
     }
+}
+
+/** A word in a small pill on a card's corner (OUT grey, BEST gold). */
+@Composable
+private fun PbrTag(word: String, color: Color, unit: Float, modifier: Modifier) {
+    val d = LocalDensity.current
+    Box(
+        modifier.drawBehind {
+            drawRoundRect(lerp(color, Color.White, 0.5f), Offset.Zero, size, CornerRadius(size.height / 2f))
+            val i = Rect(Offset.Zero, size).deflate(1f * unit)
+            drawRoundRect(color, i.topLeft, i.size, CornerRadius(i.height / 2f))
+        }.padding(horizontal = with(d) { (7f * unit).toDp() }, vertical = with(d) { (1f * unit).toDp() }),
+    ) { PbrText(word, with(d) { (11f * unit).toDp() }, edge = with(d) { (0.9f * unit).toDp() }) }
 }
 
 /** A card's face (over [PbrButton]'s glass), after the game's party screen: the game's own round face with the
