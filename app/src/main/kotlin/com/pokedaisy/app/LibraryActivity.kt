@@ -361,6 +361,7 @@ class LibraryActivity : ComponentActivity() {
         FeatureFlags.applyBatches(this)
         ScreenScraperClient.enabled = FeatureFlags.screenScraper(this)
         FeatureFlags.applyBlocked(this)
+        FeatureFlags.applyMysteryDungeon(this)
         // The second screen (and so SWAP) is the game's media page: ScreenScraper's, off until its flag is on.
         launcher.swapped = prefs.launcherSwapped && ScreenScraperClient.enabled
         if (intent?.action != Intent.ACTION_VIEW && !prefs.setupDone && listRoms().isEmpty()) startSetup()

@@ -1354,6 +1354,145 @@ the entry + (1, 2) tiles, where the game draws the player's head; moving its cur
 Emerald's own Brendan / May (the ROM keeps both; a female save shows May's), so the app's `player_brendan` /
 `player_may` are the game's.
 
+## Pokémon Mystery Dungeon (behind a flag)
+
+**Red Rescue Team (US, `B24E`)** is detected and read, behind `FeatureFlags.mysteryDungeon` (`-Ppokedaisy.mysteryDungeon=true`, or
+the marker `files/features/mysterydungeon`; off = NOT SUPPORTED, as before), with screens of its own (`PmdScreens.kt`: TEAM,
+DUNGEON, JOBS, the toolbox under ITEMS). Explorers of Sky and Time / Darkness are below. The manual's page is a draft until the
+flag goes: `docs/manual-drafts/mystery-dungeon.md` (its note says what to do then).
+
+- **Source:** pret/pmd-red, pinned at `69fd3c11cb8d` in `$DECOMPS/pmd-red`: its build is the US cart byte for byte (`red.sha1`).
+  `scripts/gen_pmd_tables.py` writes `PmdRedTablesGen.kt` from its data files: species (the game's own 424 ids, with
+  their National Dex number), types (turned into Gen 3's ids, so the shared names and chart apply), moves, items (the
+  `{ORB}` / `{TM}` glyphs dropped) and gDungeonNames.
+- **RAM** (`PmdReader.kt`): the EWRAM_INIT pointers in `sym_ewram_init.txt`'s order (gRecruitedPokemonRef 0x0203B45C,
+  gTeamInventoryRef +4, gRescueTeamInfoRef, gPlayTimeRef 0x0203B47C; gDungeon 0x0203B418, null outside a dungeon). Out of a
+  dungeon the team is `RecruitedMon.team[4]` (struct Pokemon, 0x58 bytes, no current HP); on a floor it's the Dungeon's
+  `teamPokemon[4]` entities, each with its EntityInfo at Entity +0x70 (HP, belly, IQ, moves), their names from
+  `RecruitedMon.dungeonTeam[4]`. The floor: `unk644.dungeonLocation` (+0x644, `{id, floor}`).
+- **Gotcha:** struct Dungeon's offset comments run 0x800 high past `tiles` (Tile is 0x18 bytes): the stairs are +0xE21C,
+  not the commented +0xEA1C. Check every offset against a dump.
+- **The companion** (`companion/ui/PmdScreens.kt`, the `PMD_RED` skin in `CompanionSkin.kt`, `PmdRedBag` in `ItemsScreen.kt`): its
+  tabs are TEAM (the PARTY tab), DUNGEON, ITEMS (the toolbox), STATES and CHEEVOS (`PMD_TABS`). Every colour is sampled off the
+  game's menus headless: a navy fill (`214A6B`) in a periwinkle frame (`ADC6E7` 1, `6384FF` 4, `4A21FF` 1), white text with a
+  black shadow, names yellow (`FFFF00`), moves green (`5AFF5A`), the HP bar green over orange (`FF845A`) in a `424242` line as
+  the floor's top line draws it. TEAM: a window a member, the game's portrait, HP, belly and IQ (on a floor), held item, moves
+  with PP (`movePpPmdRed`: the game keeps no PP out of a dungeon, they're full on the way in). DUNGEON: the floor banner, the
+  floor as the team has seen it (a tile's visibility at +4: VISITED 2, REVEALED 1 by an orb; walls never), the stairs once
+  seen, the leader yellow and the partners green, and the dungeon menu's status (HP, belly, money, play time); in town the
+  team's name, rank points, money and savings. Look at it with `./gradlew -p ui-preview render -Pgame=PMD_RED -Ponly=pmd-
+  -Prom=<the US cart>` (the `pmd-*` shots read the two fixtures).
+- **Portraits** (`PmdArt.kt`, rebuilt from the player's cart into `rom-art/pmd/red/kao/<species>.png`, never bundled): the
+  "monster" file archive (a `pksdir0` header, a count, {name, data} pointers) holds `kaoNNN` by species, a SIRO block each with
+  {palette, picture} per emotion; the first is the plain face: 16 {r, g, b, 0x80} and AT4PX-compressed 4bpp tiles, 5 x 5
+  (pret's decompress_at.c, ported). 73 species have one; the rest get an empty frame.
+- **The save** was played headless (the user had none): the quiz answered with the first choices (Machop, partner Charmander),
+  the hero "Daisy", Team "Pokémon", Tiny Woods cleared, saved in the base:
+  `~/Documents/RetroArch/saves/mGBA/Pokemon Mystery Dungeon - Red Rescue Team (USA, Australia).sav`. Fixtures: `pmd_red` (the save,
+  `boot/pmd_red.txt`) and `pmd_red_dungeon` (Tiny Woods B2F, from a state of that run: its README). A floor is walked headless
+  by reading it from RAM: the tiles (`tiles[32][56]` at +0x3A18, walkable directions at a tile's +0xA, bit = direction with
+  south 0, east 2, north 4, west 6), a path to the stairs, one tile per ~22 frames of a held direction.
+
+**Red Rescue Team (Europe, `B24P`, En / Fr / De / Es / It)** runs as `PMD_RED` with `PmdRed.europe` set (the Poller, by code):
+the US code with five languages' text, so its EWRAM globals moved (gDungeon 0x0203D580, recruited 0x0203D704, inventory
+0x0203E4A0, team info 0x0203E4AC, play time 0x0203E50C, mail 0x0203E520: each found by the US code around its literal uses,
+7 to 472 matching sites) and every struct offset is the US one (checked on a headless new game, fixture `pmd_red_eu_dungeon`).
+It opens on a language menu (A = English) and its health screen waits for START. It won't load the US save: its save names
+itself `POKE_DUNGEON_E01` (the US `POKE_DUNGEON__05`, at +0x404 in a block summed from +4 over 0x57D4 bytes) and even
+renamed and re-summed it starts a new game (its save struct is another size). Its `itempara` keeps no text pointers: each
+language has its own table, the English one found by its first entry, "No information available." (`PmdArt.redItemText`).
+Its faces are the US cart's 73.
+
+**Floor names** (`pmdFloorName`, DUNGEON's banner and JOBS): B2F going down, 2F where a dungeon's stairs go up, as the
+games write them. The up dungeons are generated with each game's tables (`dungeonGoesUp*`): Red from pmd-red's
+`data/dungeon/dungeon_data.json` (`stairDirectionUp`), Sky from its DUNGEON_RESTRICTIONS table in the cart (pmdsky-debug's
+US address, 12 bytes a dungeon, flags bit 0), Time / Darkness from their own table, found by its shape (18-byte rows, the up
+flag the first byte, 100 dungeons, all four carts the same): it matches Sky's flags for every dungeon they share.
+
+**JOBS** (Red so far; `PmdJobsScreen`, the tab is Red's alone until the Explorers games' job lists are read): the Job List
+(taken, up to 8) and Pelipper's board, from pret/pmd-red's mail block (`gUnknown_203B490`, `PmdRed.MAIL_PTR`: 4 mailbox
+letters, the board's 8 at +0x50, the taken 8 at +0xF0, each a 0x14-byte WonderMail) into `PmdState.jobs` / `board`
+(`PmdJob`: kind, client, target, dungeon / floor, item, `PmdReward`). A money reward's extra item stays hidden, as the game
+keeps it ("Money + ??"). Two lines a job, no face (Red has faces for 73 species). Mystery Dungeon's bar keeps TEAM /
+DUNGEON / JOBS / ITEMS; STATES and ACHIEVEMENTS wait under MORE unless picked in TAB BAR (`PMD_UNDER_MORE`).
+The save's board is the game's own (`PmdRedTest.pelippersBoardAndTheJobList`); no taken job has been read yet (same struct).
+Explorers of Sky has JOBS too: its missions' block (`*(0x020B0A60 + 0x18)`, GetAcceptedMission's literal) holds the Job
+Bulletin Board at +0, the Job List at +0x100 and the Outlaw Notice Board at +0x200 (8 slots each; GenerateDailyMissions
+fills 4 to 8 a board, and one mission each at +0x300 / +0x320, not shown), each pmdsky-debug's 0x20-byte struct mission
+(`explorersJobs`; `PmdState.outlaws`, its own section). Only empty slots have been seen on a real save (the headless saves
+stop before the boards fill); one mission written by hand pins the decoding (`PmdSkyTest.aMissionInPmdskyDebugsLayout`).
+Time / Darkness have the same block (Time `*0x020A7BCC`, Darkness `*0x020A7B0C`, Europe `*0x020A92C0` / `*0x020A9200`) but
+their code reads the mission's fields elsewhere (u16s at +0x0C): no JOBS there until a filled board shows the layout.
+
+**Item descriptions** (all four games; `PmdArt.itemDescription`, through `itemDescription`): the games' prose, so read from the
+player's cart when it starts and cached as `rom-art/pmd/<red|sky|td>/items.txt` (`id<TAB>text`), never bundled. Red: its system
+archive's `itempara` (gItemParametersData, a 0x20-byte entry each, the description's pointer at +0x10; `#n` breaks, `#cX` / `#r`
+colours, `~XX` characters). Sky / Time / Darkness: MESSAGE/text_e.str's long descriptions, one per item in item order from the
+"No information available." after the item names (Time / Darkness: names + 3529, Sky: + 3931; the next block holds the
+one-line ones), their `[CS:X]..[CR]`, `[M:..]`, `[LS:n]..[LE]` tags stripped. `PmdItemTextTest` reads the carts.
+
+### Explorers of Sky (DS, US `C2SE`)
+
+Behind the same flag (`PmdRed.enabled`), detected in `Poller.detectDs` by code and revision 0 (`GameKind.PMD_SKY`, `isPmd`), read
+by `readPmdSkyTelemetry` (PmdReader.kt) and drawn by the same screens in Sky's own colours (`PmdColors.SKY`, the `PMD_SKY` skin).
+
+- **The map of its RAM** is pmdsky-debug's (`$DECOMPS/pmdsky-debug` at `80f28e0cac1c`; its symbols and headers are MIT): the
+  US addresses in symbols/ram.yml, arm9.yml and overlay29.yml (DUNGEON_PTR 0x2353538, LEADER_PTR 0x235355C,
+  TEAM_MEMBER_TABLE_PTR 0x20B0A48, BAG_ITEMS_PTR 0x22A3BA8, MONEY_CARRIED, MONEY_STORED, PLAY_TIME_SECONDS, TEAM_NAME) and
+  its structs (team_member_table's active_team_rosters at +0x936C, 104-byte team_member; the dungeon's id / floor at
+  +0x748, tile_ptrs[32][56] at +0xD2E4, the entity table's active monsters at +0x12B28 + 0x50; entity info at +0xB4; struct
+  monster's HP, IQ, moves at +0x124, belly at +0x146). Every one matched the headless captures; nothing needed fixing.
+  pret/pmd-sky is in `$DECOMPS/pmd-sky` too, not used yet.
+- **Tables** come from the player's cart, not a decomp: `scripts/gen_pmd_tables.py sky <the US .nds>` reads
+  MESSAGE/text_e.str's name blocks, BALANCE/monster.md and BALANCE/waza_p.bin into `PmdSky{Species,Types,Dex,Moves,Items}Gen.kt`
+  (one file a table: all in one went past the JVM's 64 KB class initializer). Species 600 on are the female forms, named as
+  their species.
+- **Portraits**: FONT/kaomado.kao (160 bytes an entity: 40 emotions' offsets; a face is 16 {r, g, b} then AT4PX, like Red's),
+  `PmdArt.extractSkyTo` through NdsArt's file-system reader, into `rom-art/pmd/sky/kao/`. 652 faces; a female form without
+  its own takes its species'.
+- **Window colours** follow the player's frame choice in the game; `PmdColors.SKY` is the frame a new game starts with
+  (sampled headless, its text colours read from FONT/text_pal.pal). Sky's rank points aren't mapped (the row is left out).
+- **Save**: a new game played headless (Shinx "Daisy", partner Chikorita, Beach Cave cleared, saved at the prompt between
+  Chapter 1 and 2; the prompt starts on NO). melonDS gives the cart 128 KB of save memory. In
+  `~/Documents/RetroArch/saves/mGBA/Pokemon Mystery Dungeon - Explorers of Sky (USA).sav`; fixtures `pmd_sky` (the save,
+  `boot/pmd_sky.txt`) and `pmd_sky_dungeon` (Beach Cave B2F from a state of that run), each zeroed but for what the reader
+  reads, like the other DS fixtures. `ui-preview: render -Pgame=PMD_SKY -Ponly=pmd-sky -Prom=<the US cart>`.
+
+### Explorers of Time / Darkness (DS, US `YFTE` / `YFYE`, Europe `YFTP` / `YFYP`)
+
+Behind the same flag, detected the same way (`GameKind.PMD_TIME` / `PMD_DARKNESS`, `isPmdTd`), read by Sky's reader at their
+own addresses (`readPmdTdTelemetry`: `readPmdExplorersTelemetry` over a `PmdExplorersLayout`, `PmdTd.TIME` / `.DARKNESS`)
+and drawn in their own colours (`PmdColors.TD`, the `PMD_TD` skin). The European carts run as the same kinds with
+`PmdTd.europe` set (the Poller, by code), which picks their addresses and their one renamed dungeon.
+
+- **No symbols exist for them**, so the RAM was found in headless dumps of a new game beside Sky's (same engine, a build
+  earlier) and checked against their code: money carried is the bag block's +0x1230 (the game's own getter, 2 slots; Sky's is
+  +0x1394, 3), stored +0x1238, the bag's items pointer +0x258 (the bag loop: 50 items of 6 bytes, Sky's struct item). Time:
+  dungeon 0x234F8BC, team table 0x20A7BB8 (rosters at +0xA3E8), the bag block's pointer 0x20A6874 (block at 0x229AEF0),
+  play seconds 0x22A2BE8, team name 0x22A2E2C. The dungeon struct: id / floor +0x740, tile_ptrs +0xD06C, active monsters
+  +0x12894 + 0x50. Their team member keeps a leader flag at +2 and the level at +3 (Sky +1 / +2), the rest Sky's; their monster
+  struct is Sky's with fields left out: team index a byte at +0x0B, IQ +0x0C, HP +0x0E, max +0x10 (+ boost +0x14), exp +0x1C,
+  held item +0x5E, moves +0x11C, belly +0x13E / max +0x142.
+- **Darkness** is Time's code with its statics moved (dungeon -0xA0, team table / play time / team name -0xC0, the bag block
+  -0xC0): each found by the 32 bytes of Time's code before every literal use of the address, then the word at the same place
+  in Darkness (`build/pmd-states/` holds no Darkness dungeon state; its dungeon pointer had 17 matching uses). It loads
+  Time's save as it is.
+- **The European carts** (En / Fr / De / Es / It) are Time's US code with five languages' text, every static moved: found the
+  Darkness way (`PmdTd.TIME_EU` / `DARKNESS_EU`), the money getter and bag loop byte for byte the US ones, and the dungeon
+  code's struct offsets the US carts' (every `add #big; ldr [#small]` offset counted in both carts' overlays: the top 300
+  agree). Both load the US Time save (fixtures `pmd_time_eu`, `pmd_darkness_eu`). They show the DS's language; the companion's
+  names stay English. No European dungeon fixture.
+- **Tables**: `scripts/gen_pmd_tables.py td <Time US> <Darkness US> [<Time EU> <Darkness EU>]` (monster.md's entries are
+  76 bytes, Sky's 68; both carts' blocks agree) into `PmdTd*Gen.kt`; `dungeonNamesPmdTdEurope` is the European carts' one
+  renamed dungeon, kept for when they're mapped.
+- **Portraits**: kaomado.kao in Sky's format, byte for byte the same in all four carts, into `rom-art/pmd/td/` (607 faces).
+- **Look** (sampled headless off Time's text box, menus and floor line): Sky's dark grey windows in a softer sky-blue frame
+  (`BEE7FF`, `7DB6FF`, `75A6FF`, `2C2CC7`), the floor's label orange where Sky's is cyan. Darkness draws the same.
+- **Save**: a new game played headless in Time (Meowth "Daisy", partner Mudkip, Beach Cave cleared, saved at the prompt between
+  Chapter 1 and 2, which starts on NO), in `~/Documents/RetroArch/saves/mGBA/Pokemon Mystery Dungeon - Explorers of Time (USA).sav`
+  (256 KB in melonDS). Fixtures `pmd_time` (`boot/pmd_time.txt`), `pmd_time_dungeon` (Beach Cave B2F) and `pmd_darkness` (the
+  same save booted on Darkness). `ui-preview: render -Pgame=PMD_TIME -Ponly=pmd-time -Prom=<the US Time cart>`.
+
 ## Randomized ROMs (Universal Pokémon Randomizer ZX)
 
 English FireRed rev 0 / rev 1 and Emerald run through [Universal Pokémon Randomizer ZX](https://github.com/Ajarmar/universal-pokemon-randomizer-zx)

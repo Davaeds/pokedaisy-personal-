@@ -34,6 +34,9 @@ import com.pokedaisy.app.companion.i18n.tr
 import com.pokedaisy.app.companion.data.showsBattle
 import com.pokedaisy.app.companion.data.isHgss
 import com.pokedaisy.app.companion.data.wildSetOf
+import com.pokedaisy.app.companion.data.isGen2
+import com.pokedaisy.app.companion.data.isDsGame
+import com.pokedaisy.app.companion.data.isPmd
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -2354,6 +2357,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val crc = "%08x".format(RomCrcs.of(this, romFile, r))
         romKey = crc
         FeatureFlags.applyBlocked(this)
+        FeatureFlags.applyMysteryDungeon(this)
         romBlocked = com.pokedaisy.app.companion.data.BlockedGames.forCrc(crc)
         RetroAchievements.setFlightAnywhere(false)
         RetroAchievements.setLevelUpUsed(false)
@@ -2457,9 +2461,17 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
         // FireRed / Emerald party-menu art and region maps come from the ROM
         // itself, once per ROM (see RomArt) - nothing of the game is bundled.
+        // Mystery Dungeon's portraits (PmdArt: only for its cart, a header look first).
+        if (gba && com.pokedaisy.app.companion.data.PmdRed.enabled &&
+            runCatching { RomIdentity.gameCode(r) }.getOrNull().let { it == com.pokedaisy.app.companion.data.PmdRed.GAME_CODE || it == com.pokedaisy.app.companion.data.PmdRed.EU_CODE }
+        ) com.pokedaisy.app.companion.data.PmdArt.prefetch(filesDir.toOkioPath(), r.toOkioPath())
         if (gba) RomArt.prefetch(filesDir.toOkioPath(), crc, r.toOkioPath()) else if (gameBoy) com.pokedaisy.app.companion.data.Gen1Art.prefetch(filesDir.toOkioPath(), r.toOkioPath())
         // A DS cart's party icons, from its own file system (NdsArt).
         if (nds) com.pokedaisy.app.companion.data.NdsArt.prefetch(filesDir.toOkioPath(), r.toOkioPath())
+        // Explorers of Sky / Time / Darkness' portraits (PmdArt: their kaomado, only for those carts).
+        if (nds && com.pokedaisy.app.companion.data.PmdRed.enabled &&
+            com.pokedaisy.app.companion.data.PmdArt.explorersDir(runCatching { RomIdentity.ndsGameCode(r) }.getOrNull()) != null
+        ) com.pokedaisy.app.companion.data.PmdArt.prefetchSky(filesDir.toOkioPath(), r.toOkioPath())
         if (gameBoy) com.pokedaisy.app.companion.data.Gen2Art.prefetch(filesDir.toOkioPath(), r.toOkioPath())   // a Color cart's (Crystal): its own scan
         // A Game Boy cart's POKéDEX pages are read from its bytes (bank-switched: not on the bus whole); a few MB at most.
         val gbRom = if (gameBoy) runCatching { r.readBytes() }.getOrNull() else null
@@ -2580,7 +2592,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                         playPositions.add((snap.mapGroup.toLong() shl 48) or (snap.mapNum.toLong() shl 32) or (snap.x.toLong() shl 16) or (snap.y.toLong() and 0xFFFF))
                         playPositions.size >= PLAY_POSITIONS
                     }
-                    if (onField.value || snap.inBattle || moved) {
+                    // Mystery Dungeon has no field to learn: its team, read once the save has loaded, is the sign.
+                    if (onField.value || snap.inBattle || moved || (snap.game.isPmd && snap.party.isNotEmpty())) {
                         Log.i("pokedaisy", "playing: field=${onField.value} battle=${snap.inBattle} positions=${synchronized(playPositions) { playPositions.size }} at ${snap.mapGroup}.${snap.mapNum} (${snap.x},${snap.y})")
                         nowPlaying()
                     }

@@ -208,6 +208,8 @@ fun itemDescription(id: Int): String = when (activeGame) {
     // (Prism's are compressed: none.)
     GameKind.CRYSTAL, GameKind.CRYSTAL_CLEAR, GameKind.PRISM, GameKind.GOLD, GameKind.SILVER, GameKind.POLISHED_CRYSTAL,
     GameKind.CRYSTAL_LEGACY -> activeGen2.pokedex?.gen2?.let { Gen2Dex.itemDescription(it, id) }.orEmpty()
+    // Mystery Dungeon: the cart's own words, read once and cached (PmdArt.loadItemText).
+    GameKind.PMD_RED, GameKind.PMD_SKY, GameKind.PMD_TIME, GameKind.PMD_DARKNESS -> PmdArt.itemDescription(id)
     else -> RomItemText.description(id)
 }
 

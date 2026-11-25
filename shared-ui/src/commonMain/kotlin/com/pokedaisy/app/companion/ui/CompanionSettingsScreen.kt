@@ -251,7 +251,8 @@ fun CompanionSettingsScreen(
                             tick++
                         },
                         groupTitle(tk("TABS")),
-                    ) + COMPANION_TABS.map { id ->
+                    // DUNGEON / JOBS are Mystery Dungeon's alone: no N/A row for them in every other game.
+                    ) + COMPANION_TABS.filter { (it != "DUNGEON" && it != "JOBS") || it in availableTabs }.map { id ->
                         val shown = id in settings.companionTabs
                         // A tab this game doesn't have (DEX, GUIDE) keeps its setting for the games that do.
                         if (id !in availableTabs) return@map SettingRow(companionTabLabel(id), tk("N/A")) {}

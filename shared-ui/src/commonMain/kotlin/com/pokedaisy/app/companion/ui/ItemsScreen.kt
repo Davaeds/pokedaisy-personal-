@@ -79,6 +79,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.pokedaisy.app.companion.data.GameKind
+import com.pokedaisy.app.companion.data.isPmd
 import com.pokedaisy.app.companion.data.ItemUseOutcome
 import com.pokedaisy.app.companion.data.ItemUseResult
 import com.pokedaisy.app.companion.data.ItemView
@@ -672,6 +673,25 @@ internal val LocalHgssBag = androidx.compose.runtime.staticCompositionLocalOf<Hg
  * Pokémon Yellow (Game Boy): Gen 1's ITEM window - black text on white inside the
  * text box's double line (black, white, black), no shadows, no row lines.
  */
+/**
+ * Mystery Dungeon: Red Rescue Team's Items window (sampled headless, PmdColors): white names on its navy in the periwinkle
+ * frame, the open pocket's line in its yellow. No backdrop of its own: the companion's (PmdBackdrop) shows through.
+ */
+private fun pmdBag(p: PmdPalette) = BagPalette(
+    // The pocket tab: the whole frame round the window's own fill (a 0-wide layer: the tab's fill, nothing drawn on the list).
+    panelLayers = p.frame + (p.fill to 0),
+    tabLayerCount = p.frame.size,
+    fill = p.fill, divider = p.frame.last().first, dividerDash = null, dividerWidth = 1,
+    text = p.text, textShadow = p.shadow,
+    tabText = p.text, tabTextShadow = p.shadow, tabUnderline = p.name,
+    descLayers = p.frame, descFill = p.fill,
+    descText = p.text, descTextShadow = p.shadow,
+    iconBox = p.fill, iconBoxEdge = p.frame[0].first,
+)
+private val PmdRedBag = pmdBag(PmdColors.RED)
+private val PmdSkyBag = pmdBag(PmdColors.SKY)
+private val PmdTdBag = pmdBag(PmdColors.TD)
+
 private val YellowBag = BagPalette(
     panelLayers = listOf(Color(0xFF181818) to 1, Color.White to 1, Color(0xFF181818) to 1, Color.White to 1),
     tabLayerCount = 3,
@@ -864,13 +884,17 @@ private fun bagPaletteFor(game: GameKind, hgssPocket: Int = 0): BagPalette =
     // VIEW MODERN: its own white windows and blue tabs (a 3DS game keeps its own look).
     if (modernView && !game.isN3ds) modernBag() else
     // Gen 1's white goes nearly black, like its party backdrop (GameBackdrop).
+    // Mystery Dungeon's windows are dark already: DARK MODE keeps them.
     lightBagFor(game, hgssPocket).let {
-        if (!OptionColors.dark) it
+        if (!OptionColors.dark || game.isPmd) it
         else nightBags.getOrPut(it) { if (game.isGameBoyGame) it.turnedRound(0.9f) else it.night(OptionColors.backdropScrim) }
     }
 
 private fun lightBagFor(game: GameKind, hgssPocket: Int = 0): BagPalette = when (game) {
     GameKind.EMERALD -> EmeraldBag
+    GameKind.PMD_RED -> PmdRedBag
+    GameKind.PMD_SKY -> PmdSkyBag
+    GameKind.PMD_TIME, GameKind.PMD_DARKNESS -> PmdTdBag
     GameKind.HEART_AND_SOUL, GameKind.HNS_LEGENDS -> HeartAndSoulBag
     GameKind.UNBOUND -> UnboundBag
     GameKind.AMETHYST -> AmethystBag
@@ -1552,7 +1576,8 @@ private fun FolderTab(
                     var y = 0f
                     layers.forEachIndexed { i, (color, width) ->
                         val x = if (i == 0) borderEnd else size.width
-                        drawRect(color, Offset(x, y), Size(cornerEnd - x, width))
+                        // A frame wider than the corner (Mystery Dungeon Red's: 6) leaves nothing to run on.
+                        if (cornerEnd > x) drawRect(color, Offset(x, y), Size(cornerEnd - x, width))
                         y += width
                     }
                     val leftover = radius - y

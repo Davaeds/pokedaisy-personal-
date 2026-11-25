@@ -567,9 +567,10 @@ interface CompanionSettings : StoredCompanionSettings {
  * battle runs) and SETTINGS (the way to the hidden ones) are always there.
  * HOME ([HomeTab]) comes first, so the companion opens on it.
  * CARD (the TRAINER CARD) and ACHIEVEMENTS (RetroAchievements) start off the
- * bar, under the MORE tab. HUNT (SHINY HUNT) only with its flag ([FlaggedFeatures.shinyHunt]). */
+ * bar, under the MORE tab. HUNT (SHINY HUNT) only with its flag ([FlaggedFeatures.shinyHunt]). DUNGEON / JOBS:
+ * Mystery Dungeon's alone (CompanionScreen keeps them off every other game). */
 val COMPANION_TABS: List<String> get() = listOfNotNull(
-    HomeTab.ID, "PARTY", "DEX", "MAP", "ITEMS", "BOXES", "GUIDE", "NUZLOCKE", "HUNT".takeIf { FlaggedFeatures.shinyHunt }, "CARD", "STATES", "ACHIEVEMENTS",
+    HomeTab.ID, "PARTY", "DUNGEON", "JOBS", "DEX", "MAP", "ITEMS", "BOXES", "GUIDE", "NUZLOCKE", "HUNT".takeIf { FlaggedFeatures.shinyHunt }, "CARD", "STATES", "ACHIEVEMENTS",
 )
 /** HOME took GUIDE's place on the bar (GUIDE is under MORE and one of HOME's shortcuts). */
 val DEFAULT_COMPANION_TABS = listOf(HomeTab.ID, "PARTY", "DEX", "MAP", "ITEMS")

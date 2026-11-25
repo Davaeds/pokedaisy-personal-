@@ -70,6 +70,7 @@ X Y`, joined with commas (`A,UP`), or `NONE`.
 | `gpu N` | (`NDS_DUMP_GL` builds) DS RESOLUTION at N: the GPU renderer, or `gpu 1` back to the software one. `shot` then writes its 1x copies (a drawn frame late), `ffmode` the composed window. |
 | `gpushot FILE` | (`NDS_DUMP_GL` builds) The GPU path's last window at its scale: the screen, or with `wide` on EXPAND's whole view. |
 | `call FN [A0..A3]` | The game's function FN (Thumb: odd) from the field's main loop next frame; prints r0. |
+| `callnow FN [A0..A3]` | FN (Thumb: odd) run on the ARM9 right away, from wherever the frame left it: for games `pk_nds_call` has no hook for (Mystery Dungeon). Registers and pipeline saved (System mode for the call, IRQs left on: cart reads need them), LR a `b .` trap in the hook's spare ITCM (0x01FFDFF0, put back after); frames until it returns (at most 60); prints r0. Not with `--jit`. |
 | `action N [A0..A3]` | One of `pk_nds_call`'s jobs (1 = PC, 2 = FLY's checks, 3 = FLY, 4 = the bag on a Pokémon, 5 = TRADE EVOLUTIONS on Platinum / HG / SS: `5 MODE|SLOT<<8 0 PERSONALITY COUNT`, 0 = each slot's target, 1 = evolve; the Gen 5 games' FLY takes the party slot and the zone) and its results. |
 | `hmfree 0\|1` | NO HMS NEEDED's hooks in (1) or out from the next frame (Platinum / HG / SS, `pk_nds_call_hm_free_frame`). |
 | `itemfx HEAL HEALDIV REVIVE STATUS PP PPALL` | Gen 5's USE effect for the next `action 4` (the bag on a Pokémon: `DsBag.kt` sets it in the app). |

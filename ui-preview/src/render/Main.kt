@@ -81,6 +81,7 @@ import com.pokedaisy.app.companion.data.MoveVsFoe
 import com.pokedaisy.app.companion.data.GENDER_SYMBOL_FEMALE
 import com.pokedaisy.app.companion.data.GENDER_SYMBOL_MALE
 import com.pokedaisy.app.companion.data.GameKind
+import com.pokedaisy.app.companion.data.isPmd
 import com.pokedaisy.app.companion.data.ItemView
 import com.pokedaisy.app.companion.data.MonView
 import com.pokedaisy.app.companion.data.MoveView
@@ -1769,6 +1770,24 @@ fun ndsFirstMon(game: GameKind) = when (game) {
     else -> "BULBASAUR"
 }
 
+/** Mystery Dungeon's real snapshot: a `pmd_red*` fixture read the way the app reads it. */
+fun pmdSnapshot(fixture: String): SnapshotView {
+    val dir = File(ramFixtures, fixture)
+    val t = if (activeGame != GameKind.PMD_RED) {
+        // Explorers of Sky / Time / Darkness: the DS's main RAM, like ndsSnapshot.
+        val main = File(dir, "mainram.bin").readBytes()
+        val reader = object : com.pokedaisy.app.companion.data.MemoryReader {
+            override fun readCoreMemory(addr: Long, size: Int): ByteArray {
+                val o = (addr - 0x02000000L).toInt()
+                return if (o < 0 || o + size > main.size) ByteArray(size) else main.copyOfRange(o, o + size)
+            }
+        }
+        if (activeGame == GameKind.PMD_SKY) com.pokedaisy.app.companion.data.readPmdSkyTelemetry(reader)
+        else com.pokedaisy.app.companion.data.readPmdTdTelemetry(reader)
+    } else com.pokedaisy.app.companion.data.readPmdRedTelemetry(RamFixture(dir))
+    return com.pokedaisy.app.companion.data.buildSnapshotView(t).copy(connected = true, game = activeGame)
+}
+
 /** A DS game's real snapshot (-PndsFixture): the fixture's main RAM read the way the app reads it. */
 fun ndsSnapshot(): SnapshotView {
     val main = ramFixtures.resolve("${System.getProperty("ndsFixture")}/mainram.bin").readBytes()
@@ -1801,6 +1820,18 @@ fun main(args: Array<String>) {
             com.pokedaisy.app.companion.data.originHeartGold = true
             com.pokedaisy.app.companion.data.OriginHeartGold.data = com.pokedaisy.app.companion.data.NdsArt.readOrigin(File(path).toOkioPath())
         }
+    }
+    // Mystery Dungeon's portraits from -Prom (PmdArt: only a Red Rescue Team cart has them).
+    System.getProperty("rom").orEmpty().takeIf { it.isNotBlank() }?.let { path ->
+        val dir = RomArt.dir(android.content.Context().filesDir.toOkioPath())
+        val n = if (path.endsWith(".nds", ignoreCase = true)) com.pokedaisy.app.companion.data.PmdArt.extractSkyTo(File(path).toOkioPath(), dir).size
+            else com.pokedaisy.app.companion.data.PmdArt.extractTo(File(path).readBytes(), dir).size
+        if (n > 0) println("pmd art: $n portraits from ${File(path).name}")
+        // ...and its item descriptions (the cart's own words, cached beside them).
+        val pmdGame = System.getProperty("game").orEmpty()
+        if (pmdGame.startsWith("PMD_")) com.pokedaisy.app.companion.data.PmdArt.loadItemText(
+            dir, File(path).toOkioPath(), redRom = if (pmdGame == "PMD_RED") File(path).readBytes() else null,
+        )
     }
     // A FireRed-engine hack's own region map (Unbound, Odyssey, ...) from -Prom.
     System.getProperty("rom").orEmpty().takeIf { it.isNotBlank() }?.let { path ->
@@ -1942,7 +1973,33 @@ fun main(args: Array<String>) {
             onAllNodesWithText("STUCK?", ignoreCase = true).onFirst().performClick()
         },
     ) else emptyList()
-    val all = real + listOf(
+    // Mystery Dungeon (-Pgame=PMD_RED, -Prom=<the US Red cart> for the portraits): its TEAM / DUNGEON / toolbox over the
+    // two real fixtures (the team base, and Tiny Woods B2F), in its own look.
+    val pmdShots = if (game.isPmd) {
+        com.pokedaisy.app.companion.ui.OptionColors.inGame = true
+        // Red's fixtures, or Sky's (-Pgame=PMD_SKY; -Prom=<the US Sky cart> for its portraits).
+        // Time's (-Pgame=PMD_TIME) and Darkness' (-Pgame=PMD_DARKNESS: its town only, no floor fixture of its own).
+        val (town, floor, p) = when (game) {
+            GameKind.PMD_SKY -> Triple("pmd_sky", "pmd_sky_dungeon", "pmd-sky")
+            GameKind.PMD_TIME -> Triple("pmd_time", "pmd_time_dungeon", "pmd-time")
+            GameKind.PMD_DARKNESS -> Triple("pmd_darkness", "pmd_darkness", "pmd-darkness")
+            else -> Triple("pmd_red", "pmd_red_dungeon", "pmd")
+        }
+        listOfNotNull(
+            Shot("$p-team-town", bw, bh, bd, companion("PARTY", snap = { pmdSnapshot(town) })),
+            Shot("$p-team-dungeon", bw, bh, bd, companion("PARTY", snap = { pmdSnapshot(floor) })),
+            Shot("$p-dungeon", bw, bh, bd, companion("DUNGEON", snap = { pmdSnapshot(floor) })),
+            Shot("$p-dungeon-town", bw, bh, bd, companion("DUNGEON", snap = { pmdSnapshot(town) })),
+            Shot("$p-jobs", bw, bh, bd, companion("JOBS", snap = { pmdSnapshot(town) })),
+            Shot("$p-items", bw, bh, bd, companion("ITEMS", snap = { pmdSnapshot(town) })),
+            if (game == GameKind.PMD_RED) Shot("$p-items-desc", bw, bh, bd, companion("ITEMS", snap = { pmdSnapshot(town) })) {
+                onNodeWithText("Oran Berry", substring = true).performClick()
+            } else null,
+            Shot("$p-settings", bw, bh, bd, companion("SETTINGS", snap = { pmdSnapshot(town) })),
+            Shot("$p-states", bw, bh, bd, companion("STATES", snap = { pmdSnapshot(town) })),
+        )
+    } else emptyList()
+    val all = pmdShots + real + listOf(
         // HOME (docs/plans/companion-home.md): the cards and shortcuts at this size; -PcompanionW/H/Density for the others.
         Shot("$g-home", bw, bh, bd, companion("HOME")),
         // HOME over the real save (the <game>_vanilla fixture; -Prom for its map and art).
