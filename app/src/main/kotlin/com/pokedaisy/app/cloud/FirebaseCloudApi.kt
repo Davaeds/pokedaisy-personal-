@@ -279,6 +279,18 @@ class FirebaseCloudApi(
         if (!r.ok) throw refusal(r)
     }
 
+    override fun hasRules(sha256: String): Boolean = get("$userUrl/rules/$sha256") != null
+
+    override fun uploadRules(sha256: String, gz: ByteArray) {
+        require(sha256.matches(Regex("[0-9a-f]{64}")) && gz.size <= CloudLimits.MAX_RULES)
+        putBlob("users/$uid/rules-incoming/$sha256", gz, "application/gzip", null)
+    }
+
+    override fun setGameRules(gameKey: String, sheet: String) {
+        val r = commit(JSONArray().put(FirestoreJson.write("$userDoc/gameRules/$gameKey", mapOf("sheet" to sheet), mask = false, serverTime = listOf("updatedAt"))))
+        if (!r.ok) throw refusal(r)
+    }
+
     // ---- the plumbing ----
 
     private fun checkSize(u: SaveUpload) {

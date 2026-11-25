@@ -21,9 +21,7 @@ import com.pokedaisy.app.cloud.CloudTrades
 import com.pokedaisy.app.cloud.FriendInfo
 import com.pokedaisy.app.cloud.SharedGame
 import com.pokedaisy.app.companion.data.save.BoxSlot
-import com.pokedaisy.app.companion.data.save.Gen3BoxMon
-import com.pokedaisy.app.companion.data.save.Gen3CloudTrade
-import com.pokedaisy.app.companion.data.speciesNames
+import com.pokedaisy.app.companion.data.save.SaveMon
 import com.pokedaisy.app.companion.i18n.tk
 import com.pokedaisy.app.companion.i18n.tr
 import com.pokedaisy.app.companion.ui.GbaText
@@ -42,7 +40,8 @@ import java.io.File
  * CLOUD SYNC > FRIENDS in the app (the website's /cloud/#friends, the same calls): your friend code and the name friends
  * see, adding a friend by code, each friend's shown games, and trades between your FireRed / LeafGreen / Ruby / Sapphire /
  * Emerald saves and theirs, PC to PC ([CloudTrades]; each step syncs the game on this device before and after, Cloud.trade).
- * Showing a game to friends stays on the website (its page reads the save to write what friends see).
+ * Showing a game to friends stays on the website (its page reads the save to write what friends see). DS games trade only on a
+ * device with their cart (their rules come from it).
  */
 class CloudFriendsPages(
     private val activity: androidx.activity.ComponentActivity,
@@ -73,7 +72,7 @@ class CloudFriendsPages(
     private var opened by mutableStateOf<CloudTrades.Opened?>(null)
 
     private sealed class Confirm {
-        class Send(val head: CloudHead, val at: BoxSlot, val mon: Gen3BoxMon) : Confirm()
+        class Send(val head: CloudHead, val at: BoxSlot, val mon: SaveMon, val name: String) : Confirm()
         class Remove(val f: CloudFriend, val report: Boolean) : Confirm()
         class Decline(val t: CloudTrade) : Confirm()
     }
@@ -131,7 +130,8 @@ class CloudFriendsPages(
         }
     }
 
-    private val tradeGames get() = heads.filter { it.platform == "gba" && GameTitles.isRetail(it.gameKey) }
+    /** Retail GBA and DS games trade here (a DS game only on a device that has its cart: Cloud.cartFinder). */
+    private val tradeGames get() = heads.filter { (it.platform == "gba" || it.platform == "nds") && GameTitles.isRetail(it.gameKey) }
 
     @Composable
     fun Content(m: GbaTextMetrics, small: GbaTextMetrics) {
@@ -257,7 +257,7 @@ class CloudFriendsPages(
         else games.map { h ->
             SettingRow(h.title, null, opensPage = true, subtitle = tr("From {0}", h.deviceName)) {
                 busy = true
-                Cloud.ask({ CloudTrades(it.api).open(h) }) { o, why, words ->
+                Cloud.ask({ CloudTrades(it.api, Cloud.cartFinder(activity, library())).open(h) }) { o, why, words ->
                     busy = false
                     if (o == null) { note = said(why, words); return@ask }
                     val f = flow
@@ -277,13 +277,14 @@ class CloudFriendsPages(
         val f = flow ?: return
         val rows = o.pc.map { (at, mon) ->
             val why = when (f) {
-                is Flow.Offer -> Gen3CloudTrade.blocker(mon, o.side, o.side)
+                // An offer: what this game would refuse to send anywhere; the friend's game is checked when they answer.
+                is Flow.Offer -> o.save.outgoingBlocker(mon, o.save.facts)
                 is Flow.Answer -> CloudTrades.outgoingBlocker(f.t, o, mon)
             }
-            val nameOf = mon.nickname?.takeIf { it.isNotBlank() && !mon.isEgg } ?: if (mon.isEgg) "EGG" else speciesNames[mon.species] ?: "#${mon.species}"
-            SettingRow("${nameOf.uppercase()}${if (mon.isEgg) "" else "  LV ${mon.level}"}", null,
+            val name = o.save.nameOf(mon).uppercase()
+            SettingRow("$name${if (mon.isEgg) "" else "  LV ${CloudTrades.levelOf(mon)}"}", null,
                 subtitle = listOfNotNull(tr("BOX {0}", at.box + 1), why).joinToString(" · ")) {
-                if (why == null) confirm = Confirm.Send(o.head, at, mon)
+                if (why == null) confirm = Confirm.Send(o.head, at, mon, name)
             }
         }
         OptionListWindow(m, Modifier.fillMaxWidth()) { GroupedRows(rows, m, cursor = -1, onClick = { rows[it].onClick() }) }
@@ -295,7 +296,7 @@ class CloudFriendsPages(
         when (val c = confirm) {
             is Confirm.Send -> {
                 val f = flow
-                val monName = (c.mon.nickname ?: speciesNames[c.mon.species] ?: "").uppercase()
+                val monName = c.name
                 val (title, text) = when (f) {
                     is Flow.Offer -> tr("OFFER {0}?", monName) to tr("It leaves {0}'s PC now and waits for {1}. Until they answer, you can take it back.", c.head.title, f.to.name)
                     is Flow.Answer -> tr("TRADE {0}?", monName) to tr("{0} comes to {1}'s PC for it. Your devices get the save the next time they sync.", f.t.offer.mon?.shown?.uppercase() ?: "", c.head.title)
@@ -307,12 +308,12 @@ class CloudFriendsPages(
                     when (f) {
                         is Flow.Offer -> step(setOf(key), tr("Offered to {0}", f.to.name)) { t ->
                             val o = t.open(t.head(key))
-                            if (o.editor.data.mon(c.at).personality != c.mon.personality) throw com.pokedaisy.app.companion.data.save.TradeRefused(tr("The PC changed: pick again"))
+                            if (o.pc.firstOrNull { it.first == c.at }?.second?.personality != c.mon.personality) throw com.pokedaisy.app.companion.data.save.TradeRefused(tr("The PC changed: pick again"))
                             t.sendOffer(f.to.uid, o, c.at)
                         }
                         is Flow.Answer -> step(setOf(key), tr("Traded. Your devices get the save the next time they sync.")) { t ->
                             val o = t.open(t.head(key))
-                            if (o.editor.data.mon(c.at).personality != c.mon.personality) throw com.pokedaisy.app.companion.data.save.TradeRefused(tr("The PC changed: pick again"))
+                            if (o.pc.firstOrNull { it.first == c.at }?.second?.personality != c.mon.personality) throw com.pokedaisy.app.companion.data.save.TradeRefused(tr("The PC changed: pick again"))
                             t.accept(f.t, o, c.at)
                         }
                         null -> {}

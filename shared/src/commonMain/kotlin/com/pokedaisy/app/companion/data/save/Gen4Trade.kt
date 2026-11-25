@@ -86,7 +86,7 @@ object Gen4Trade : TradeRules {
 
     /** [mon]'s record as it lands in [to]: registered in its Pokédex, then evolved if it trade-evolves (the Pokédex told
      * again). The evolved one keeps its ability slot, its gender read against the new species' ratio. */
-    private fun arrive(mon: Gen4BoxMon, to: TradeSide, evolve: Boolean): ByteArray {
+    internal fun arrive(mon: Gen4BoxMon, to: TradeSide, evolve: Boolean): ByteArray {
         val e = to.ed4
         if (!mon.isEgg) e.registerCaught(mon)
         val evo = evolution(mon, to)?.takeIf { evolve } ?: return mon.encode()

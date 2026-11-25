@@ -111,7 +111,7 @@ async function person(name) {
     return [...a.docs, ...b.docs].map((d) => ({ id: d.id, ...d.data() }));
   };
   const trade = async (id) => (await trades()).find((t) => t.id === id);
-  return { uid, app, db, call, push, open, io, trades, trade };
+  return { uid, app, db, storage, call, push, open, io, trades, trade };
 }
 
 before(async () => {
@@ -256,4 +256,38 @@ test('a new friend code stops the old one', async () => {
   assert.notEqual(old, fresh);
   await assert.rejects(mallory.call('addFriend', { code: old }), /no such code/);
   assert.equal((await mallory.call('addFriend', { code: fresh })).name, 'Alice');
+});
+
+test("a ROM hack's rules sheet: checked by the server, kept once, read only by accounts that sent it", async () => {
+  const { gzipSync } = await import('node:zlib');
+  const { createHash } = await import('node:crypto');
+  const dana = people.dana = await person('dana');
+  const erin = people.erin = await person('erin');
+  const sheet = {
+    v: 1,
+    format: { sb2: 3876, sb1: 15872, storage: 33744, partyCount: 564, party: 568, money: 1168, key: 172, coins: 1172, flags: 4720, vars: 5020, boxes: 14, signature: 134291493, pockets: [['items', 1376, 30]] },
+    rules: { species: [null, ['Bulbasaur', 1, 31, 0, [65], [45, 49, 49, 45, 65, 65], 1]], moves: [null, ['Pound', 35]], expTables: [[0]], items: {} },
+  };
+  const gz = new Uint8Array(gzipSync(Buffer.from(JSON.stringify(sheet))));
+  const sha = createHash('sha256').update(gz).digest('hex');
+  const gzType = { contentType: 'application/gzip' };
+  const access = async (uid, h) => {
+    for (let i = 0; i < 40; i++) {
+      if ((await adb.doc(`users/${uid}/rules/${h}`).get()).exists) return true;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    return false;
+  };
+  await uploadBytes(ref(dana.storage, `users/${dana.uid}/rules-incoming/${sha}`), gz, gzType);
+  assert.ok(await access(dana.uid, sha), 'the server took the sheet');
+  const back = new Uint8Array(await getBytes(ref(dana.storage, `rules/${sha}`)));
+  assert.deepEqual(back, gz);
+  await assert.rejects(getBytes(ref(erin.storage, `rules/${sha}`)), 'someone who never sent it reads nothing');
+  await setDoc(doc(dana.db, `users/${dana.uid}/gameRules/${'1'.repeat(40)}`), { sheet: sha, updatedAt: serverTimestamp() });
+  // The same sheet from another account: kept once, and now theirs to read too.
+  await uploadBytes(ref(erin.storage, `users/${erin.uid}/rules-incoming/${sha}`), gz, gzType);
+  assert.ok(await access(erin.uid, sha));
+  assert.deepEqual(new Uint8Array(await getBytes(ref(erin.storage, `rules/${sha}`))), gz);
+  assert.equal((await adb.doc(`rulesSheets/${sha}`).get()).get('refs'), 2);
+  // Something that isn't a sheet is dropped: functions/art.js' rulesRefusal, test/cloud.test.js.
 });

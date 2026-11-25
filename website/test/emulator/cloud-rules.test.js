@@ -231,7 +231,7 @@ test('sprite sheets: sent once for checking, read only by an account that has ac
   const s = me().storage();
   await assertSucceeds(uploadBytes(ref(s, `users/${ME}/art-incoming/${H}`), new Uint8Array(2048), png));
   await assertFails(uploadBytes(ref(s, `users/${ME}/art-incoming/${H}`), new Uint8Array(2048), png));           // no overwrite
-  await assertFails(uploadBytes(ref(s, `users/${ME}/art-incoming/${'e'.repeat(64)}`), new Uint8Array(1048577), png));
+  await assertFails(uploadBytes(ref(s, `users/${ME}/art-incoming/${'e'.repeat(64)}`), new Uint8Array(2097153), png));
   await assertFails(uploadBytes(ref(s, `users/${ME}/art-incoming/notahash`), new Uint8Array(10), png));
   await assertFails(uploadBytes(ref(s, `users/${ME}/art-incoming/${'f'.repeat(64)}`), new Uint8Array(10), { contentType: 'text/plain' }));
   await assertFails(uploadBytes(ref(env.authenticatedContext('mallory', { did: DID }).storage(), `users/${ME}/art-incoming/${'1'.repeat(64)}`), new Uint8Array(10), png));
@@ -258,6 +258,33 @@ test('sprite sheets: sent once for checking, read only by an account that has ac
   await assertFails(setDoc(doc(db, `users/${ME}/gameArt/${G}`), { ...art, egg: 413 }));
   await assertFails(setDoc(doc(db, `users/${ME}/gameArt/${G}`), { ...art, cols: 16 }));
   await assertFails(setDoc(doc(db, `users/${ME}/gameArt/${G}`), { ...art, url: 'https://example.com' }));
+});
+
+test("ROM hacks' rules sheets: sent once for checking, read only by an account that has access, games name theirs", async () => {
+  const H = 'c'.repeat(64);
+  const gz = { contentType: 'application/gzip' };
+  const s = me().storage();
+  await assertSucceeds(uploadBytes(ref(s, `users/${ME}/rules-incoming/${H}`), new Uint8Array(4096), gz));
+  await assertFails(uploadBytes(ref(s, `users/${ME}/rules-incoming/${H}`), new Uint8Array(4096), gz));          // no overwrite
+  await assertFails(uploadBytes(ref(s, `users/${ME}/rules-incoming/${'e'.repeat(64)}`), new Uint8Array(2097153), gz));
+  await assertFails(uploadBytes(ref(s, `users/${ME}/rules-incoming/${'f'.repeat(64)}`), new Uint8Array(10), { contentType: 'application/json' }));
+  await assertFails(uploadBytes(ref(env.authenticatedContext('mallory', { did: DID }).storage(), `users/${ME}/rules-incoming/${'1'.repeat(64)}`), new Uint8Array(10), gz));
+  await assertFails(uploadBytes(ref(s, `rules/${H}`), new Uint8Array(10), gz));
+  await assertFails(setDoc(doc(me().firestore(), `users/${ME}/rules/${H}`), { at: serverTimestamp() }));
+  await assertFails(getDoc(doc(me().firestore(), `rulesSheets/${H}`)));
+  await env.withSecurityRulesDisabled((ctx) => ctx.storage().ref(`rules/${H}`).put(new Uint8Array(16), gz));
+  const { getBytes } = await import('firebase/storage');
+  await assertFails(getBytes(ref(s, `rules/${H}`)));
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `users/${ME}/rules/${H}`), { at: long, size: 16 }));
+  await assertSucceeds(getBytes(ref(s, `rules/${H}`)));
+  await assertFails(getBytes(ref(env.authenticatedContext('mallory', { did: DID }).storage(), `rules/${H}`)));
+  const db = me().firestore();
+  const rules = { sheet: H, updatedAt: serverTimestamp() };
+  await assertSucceeds(setDoc(doc(db, `users/${ME}/gameRules/${G}`), rules));
+  await assertSucceeds(getDoc(doc(db, `users/${ME}/gameRules/${G}`)));
+  await assertFails(setDoc(doc(db, `users/${ME}/gameRules/${G}`), { ...rules, sheet: 'x' }));
+  await assertFails(setDoc(doc(db, `users/${ME}/gameRules/${G}`), { ...rules, url: 'https://example.com' }));
+  await assertFails(getDoc(doc(env.authenticatedContext('mallory', { did: DID }).firestore(), `users/${ME}/gameRules/${G}`)));
 });
 
 // ---- settings from the cloud, friends, what a friend sees, trades ----

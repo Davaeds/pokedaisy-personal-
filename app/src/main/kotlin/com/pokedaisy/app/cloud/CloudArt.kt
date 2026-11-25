@@ -22,14 +22,16 @@ class SpriteSheet(val png: ByteArray, val sha256: String, val count: Int, val eg
     companion object {
         const val CELL = 32
         const val COLS = 32
-        /** Bumped when a sheet is drawn differently: devices send theirs again. */
-        const val VERSION = 1
+        /** Bumped when a sheet is drawn differently: devices send theirs again (2: a ROM hack's every species). */
+        const val VERSION = 2
+        /** Rows at most (functions/art.js' ART_MAX_ROWS): 2048 cells. */
+        const val MAX_ROWS = 64
         /** Fewer icons than this: not a game's set (a ROM whose tables didn't check out). */
         private const val MIN_ICONS = 10
 
         /** Cells 0 until [count], cell i from [icon] (null: left clear). Null when too few icons came out. */
         fun build(count: Int, egg: Int, icon: (Int) -> RomArt.Image?): SpriteSheet? {
-            require(count in 1..COLS * COLS && egg in 0 until count)
+            require(count in 1..COLS * MAX_ROWS && egg in 0 until count)
             val rows = (count + COLS - 1) / COLS
             val img = RomArt.Image(COLS * CELL, rows * CELL)
             var drawn = 0
@@ -64,7 +66,11 @@ class SpriteSheet(val png: ByteArray, val sha256: String, val count: Int, val eg
                     val code = runCatching { RomIdentity.gameCode(rom) }.getOrNull()
                     val rev = runCatching { RomIdentity.revision(rom) }.getOrNull()
                     val icons = RomMonIcons.forRom(path, game.gameKey, code, rev) ?: return null
-                    build(GEN3_COUNT, GEN3_EGG) { icons.get(it) }
+                    // A ROM hack's every species up to its egg (its own rules: Unbound's, Lazarus's...), retail's 412 else.
+                    val hackEgg = runCatching {
+                        com.pokedaisy.app.SaveFileEdits.formatFor(rom)?.takeIf { !it.retail }?.let { com.pokedaisy.app.SaveFileEdits.rulesFor(rom, it).eggSpecies }
+                    }.getOrNull()?.takeIf { it in GEN3_COUNT until COLS * MAX_ROWS }
+                    if (hackEgg != null) build(hackEgg + 1, hackEgg) { icons.get(it) } else build(GEN3_COUNT, GEN3_EGG) { icons.get(it) }
                 }
                 "nds" -> {
                     val icons = runCatching { NdsArt.monIcons(path) }.getOrNull() ?: return null

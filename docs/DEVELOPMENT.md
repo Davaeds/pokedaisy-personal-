@@ -4507,7 +4507,22 @@ The admin page opens on `#overview` / `#members` / `#plans` / `#audit`: figures,
 tier ending, invited and never signed in), app versions on devices; the members table sorts by any column and filters by
 status or tier.
 
-**The save editor on the web** (`/cloud/`'s EDIT tab, Gen 3 retail saves for now): `src/lib/saves/gen3-edit.js` is the app's
+**ROM hacks on the web** (2026-11-25): the website has no ROM, and a hack's save editor rules come from its ROM, so the app
+sends them: `Gen3WebSheet` (shared/.../save/) writes the save editor's `Gen3SaveFormat` and `Gen3Rules` for a game as JSON
+(names, national numbers, abilities, gender ratios, base stats, EXP tables, moves' names and PP, items' names / pockets /
+mail / HM / TM moves, the regional dex, trade evolutions; no types: Gen3Rules has none) and `CloudRules` sends it gzipped
+once per device and ROM, the way `CloudArt` sends sprite sheets: `users/{uid}/rules-incoming/{sha256}`, checked by
+`cloudArtIncoming` (functions/art.js' `rulesRefusal`), kept once as `rules/{sha256}`, read only by accounts with
+`users/{uid}/rules/{sha256}`, named by `users/{uid}/gameRules/{gameKey}`. A retail cart sends none; a randomized one does
+(its own learnsets and abilities). `gen3.js` reads a save with a sheet (`sheetFormat` / `sheetRules`: CFRU's save and
+25 boxes as `CfruSave.kt`, pokeemerald-expansion's packed records, plain records, a block lead, the Pokédex in SaveBlock1)
+and `gen3-edit.js` writes it back the game's way. Keep the three in step with the app: `Gen3WebSheetTest`
+(WEB_SHEET_OUT=<dir>) writes every hack save on this Mac with its sheet and the app's reading of it, and the website's
+`test/saves-gen3-hacks.test.js` (GEN3_HACKS_DIR=<dir>) reads each the same way and writes an edit back, which the app's
+test then reads with its own reader. A hack's sprite sheet holds its every species (up to 2048 cells, `SpriteSheet.VERSION`
+2). Gaia / Let's Go's lighter CFRU save (`cfruLite`) is handled in gen3.js; the sheet sends it once the app has that format.
+
+**The save editor on the web** (`/cloud/`'s EDIT tab, Gen 3 retail saves and the hacks with a rules sheet): `src/lib/saves/gen3-edit.js` is the app's
 Gen3SaveData edits and Gen3SaveFile.withBlocks in JavaScript (keep them in step): money, coins, a bag stack's quantity, a
 Pokémon's IVs / EVs / nickname, each only within the game's own limits (the app's rule), eggs / Bad Eggs / key items / HMs
 untouched, a party Pokémon's stats and HP following. The file is written the game's way (other slot, counter + 1,
@@ -4563,6 +4578,15 @@ a step, so a take-back and an answer can't both happen, and a step a page didn't
 (`holds`: the Pokémon is there or not). Unanswered offers go back after `TRADE_DAYS` (cloudDaily), finished ones are
 deleted 30 days later. Account deletion ends friendships on both sides and hands open offers back
 (`dropFriendships`). `firestore.indexes.json` has cloudTrades' (state, updatedAt) for cloudDaily.
+
+**DS trades between friends (the app only)**: the website has no cart, so Gen 4 / 5 saves trade in the app
+(`shared/.../save/CloudTradeSave.kt`: one sealed type over Gen 3's `Gen3CloudTrade`, `Gen4SaveEditor` + `Gen4Trade.arrive`,
+`Gen5SaveEditor` + `Gen5Trade.arrive` with the partner for Gen 5's traded-for evolutions). `CloudTrades` opens an nds head with
+the cart found by `Cloud.cartFinder` (the library ROM whose key is the head's), `NdsArt.readSaveTables` / `readGen5SaveTables`.
+An offer's game carries its family (`DP` / `PT` / `HGSS` / `BW` / `B2W2`, a hack as `<family>:<hack>`) and `maxItem` (the
+game's last item id, so a held item the other game lacks is refused on the sending side); functions/friends.js takes
+136-byte records for them and `tradeStep`'s accepting checks both games are one generation (`generationOf`). The web's
+trade rows show "In the app" for them. `CloudTradeSaveTest` over the synthetic DS saves.
 
 **Tests of friends and trades end to end**: `npm run test:e2e` (website/; Java and the firebase CLI) starts the auth,
 Firestore, Storage and functions emulators and runs `test/e2e/`: three invited accounts signed in as devices, built Gen 3

@@ -58,12 +58,17 @@ export const OPEN_TRADE_STATES = ['escrow', 'offered', 'declined', 'returning', 
 /** Whether [role] ('from' / 'to') may move a trade in [state] to [next]. */
 export const canStep = (role, state, next) => (TRADE_STEPS[role]?.[state] ?? []).includes(next);
 
-/** A Pokémon's 80-byte record as sent (base64), or null. */
+/** A Pokémon's box record as sent (base64): Gen 3's 80 bytes or the DS games' 136, or null. */
 export function cleanRecord(b64) {
   if (typeof b64 !== 'string' || b64.length > 200) return null;
   const b = Buffer.from(b64, 'base64');
-  return b.length === 80 && b.toString('base64') === b64 ? b64 : null;
+  return (b.length === 80 || b.length === 136) && b.toString('base64') === b64 ? b64 : null;
 }
+
+/** The game families that trade: Gen 3's (the web's and the app's) and the DS games' (the app's: each side's cart decides). */
+export const FAMILIES = ['RS', 'E', 'FRLG', 'DP', 'PT', 'HGSS', 'BW', 'B2W2'];
+/** 3, 4 or 5: games trade only within their generation, as the link cable does. */
+export const generationOf = (family) => (['RS', 'E', 'FRLG'].includes(family) ? 3 : ['BW', 'B2W2'].includes(family) ? 5 : 4);
 
 const int = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : null);
 const str = (v, max) => (typeof v === 'string' && v.length <= max ? v : null);
@@ -83,14 +88,19 @@ export function cleanMon(m) {
 
 /**
  * The game an offer comes from or goes into, or null: its key (the ROM's SHA-1, so its own page finds it again), title
- * and Gen 3 family, and what the other side's checks need of it (gen3-trade.js): its National Dex, FireRed /
- * LeafGreen's link with Hoenn, whether it's an English game (only those evolve a Pokémon on arrival).
+ * and family ([FAMILIES], or a ROM hack's `<family>:<hack>`, which trades only with its own kind), and what the other
+ * side's checks need of it: its National Dex, FireRed / LeafGreen's link with Hoenn, whether it's an English game (only
+ * those evolve a Gen 3 Pokémon on arrival), a DS game's highest item id (its cart's).
  */
 export function cleanGame(g) {
   if (!g || typeof g !== 'object') return null;
   const key = typeof g.key === 'string' && /^[0-9a-f]{40}$/.test(g.key) ? g.key : null;
   const title = str(g.title, 80);
-  const family = ['RS', 'E', 'FRLG'].includes(g.family) ? g.family : null;
+  const [base, hack] = typeof g.family === 'string' ? g.family.split(':') : [];
+  const family = FAMILIES.includes(base) && (hack == null || /^[a-z0-9_-]{1,30}$/.test(hack)) ? g.family : null;
   if (!key || !title || !family) return null;
-  return { key, title, family, national: g.national === true, linkRs: g.linkRs !== false, english: g.english === true };
+  return {
+    key, title, family, national: g.national === true, linkRs: g.linkRs !== false, english: g.english === true,
+    maxItem: int(g.maxItem ?? 0, 0, 2000) ?? 0,
+  };
 }

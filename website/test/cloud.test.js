@@ -9,7 +9,8 @@ import {
   ALPHABET, makeCode, normalizeCode, displayCode, makeSecret, newRequest, pollState, canAnswer, cleanDevice, bucket, sha256,
 } from '../functions/link.js';
 import { toPrune, emailKey, listed, adminRefusal, freshSignIn } from '../functions/prune.js';
-import { incomingOf, sheetRefusal, sha256Of, ART_MAX_BYTES } from '../functions/art.js';
+import { incomingOf, sheetRefusal, rulesRefusal, sha256Of, ART_MAX_BYTES, RULES_MAX_BYTES } from '../functions/art.js';
+import { gzipSync } from 'node:zlib';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -122,10 +123,13 @@ test('the rules and the app use the same limits', () => {
   }
   assert.match(fs, /match \/\{document=\*\*\} \{\s*allow read, write: if false;/);
   assert.match(st, /match \/\{path=\*\*\} \{\s*allow read, write: if false;/);
-  assert.ok(!/match \/(cloudAccess|cloudMembers|cloudConfig|audit|linkRequests|rateLimits|artSheets)\//.test(fs), 'server-only collections stay denied');
+  assert.ok(!/match \/(cloudAccess|cloudMembers|cloudConfig|audit|linkRequests|rateLimits|artSheets|rulesSheets)\//.test(fs), 'server-only collections stay denied');
   // Sprite sheets (functions/art.js): the upload's size, and the shared copy behind the account's own access record.
   assert.ok(st.includes(`request.resource.size <= ${ART_MAX_BYTES}`));
   assert.ok(st.includes('documents/users/$(request.auth.uid)/art/$(h)'));
+  // Rules sheets the same way.
+  assert.ok(st.includes(`request.resource.size <= ${RULES_MAX_BYTES}`));
+  assert.ok(st.includes('documents/users/$(request.auth.uid)/rules/$(h)'));
 
   const kt = new URL('../../app/src/main/kotlin/com/pokedaisy/app/cloud/CloudLimits.kt', import.meta.url);
   if (existsSync(kt)) {
@@ -136,6 +140,7 @@ test('the rules and the app use the same limits', () => {
     assert.equal(val('KEEP_DEFAULT'), L.KEEP_DEFAULT);
     assert.equal(val('MAX_KEEP'), L.MAX_KEEP);
     assert.equal(val('MAX_ART'), ART_MAX_BYTES);
+    assert.equal(val('MAX_RULES'), RULES_MAX_BYTES);
     // The app's defaults until the server answers: the default plan's.
     assert.equal(val('DEFAULT_MAX_BYTES'), L.DEFAULT_LIMITS.maxBytes);
     assert.equal(val('DEFAULT_MAX_SAVES'), L.DEFAULT_LIMITS.maxSaves);
@@ -209,23 +214,44 @@ test('a sprite sheet is kept only if its name is its SHA-256 and it is a sheet-s
   };
   const ok = png(1024, 416);
   assert.equal(sheetRefusal(ok, sha256Of(ok)), null);
+  const hack = png(1024, 2048);   // a ROM hack's every species: 64 rows
+  assert.equal(sheetRefusal(hack, sha256Of(hack)), null);
   assert.equal(sheetRefusal(ok, 'a'.repeat(64)), 'name is not its sha256');
-  for (const bad of [png(1024, 400), png(1000, 416), png(1024, 2048), png(1024, 416, 2)]) {
+  for (const bad of [png(1024, 400), png(1000, 416), png(1024, 2080), png(1024, 416, 2)]) {
     assert.ok(sheetRefusal(bad, sha256Of(bad)), 'not a sheet');
   }
   const text = new TextEncoder().encode('hello');
   assert.equal(sheetRefusal(text, sha256Of(text)), 'not a png');
   const big = new Uint8Array(ART_MAX_BYTES + 1);
   assert.equal(sheetRefusal(big, sha256Of(big)), 'too big');
-  assert.deepEqual(incomingOf(`users/abc/art-incoming/${'f'.repeat(64)}`), { uid: 'abc', sha256: 'f'.repeat(64) });
+  assert.deepEqual(incomingOf(`users/abc/art-incoming/${'f'.repeat(64)}`), { uid: 'abc', kind: 'art', sha256: 'f'.repeat(64) });
+  assert.deepEqual(incomingOf(`users/abc/rules-incoming/${'f'.repeat(64)}`), { uid: 'abc', kind: 'rules', sha256: 'f'.repeat(64) });
+  assert.equal(incomingOf(`users/abc/other-incoming/${'f'.repeat(64)}`), null);
   assert.equal(incomingOf(`users/abc/saves/${'f'.repeat(40)}/v1`), null);
   assert.equal(incomingOf(`art/${'f'.repeat(64)}`), null);
+});
+
+test("a ROM hack's rules sheet: gzipped JSON in the sheet's shape, named by its SHA-256", () => {
+  const sheet = {
+    v: 1,
+    format: { sb2: 3876, sb1: 15872, storage: 33744, partyCount: 564, party: 568, money: 1168, key: 172, coins: 1172, flags: 4720, vars: 5020, boxes: 14, signature: 134291493, pockets: [['items', 1376, 30]] },
+    rules: { species: [null, ['Bulbasaur', 1, 31, 0, [65], [45, 49, 49, 45, 65, 65], 1]], moves: [null, ['Pound', 35]], expTables: [[0]], items: { 4: ['Poke Ball', 'balls', 0, 0] } },
+  };
+  const gz = gzipSync(Buffer.from(JSON.stringify(sheet)));
+  assert.equal(rulesRefusal(gz, sha256Of(gz)), null);
+  assert.equal(rulesRefusal(gz, 'f'.repeat(64)), 'name is not its sha256');
+  const plain = Buffer.from(JSON.stringify(sheet));
+  assert.equal(rulesRefusal(plain, sha256Of(plain)), 'not gzipped json');
+  const noPockets = gzipSync(Buffer.from(JSON.stringify({ ...sheet, format: { ...sheet.format, pockets: null } })));
+  assert.equal(rulesRefusal(noPockets, sha256Of(noPockets)), 'format.pockets');
+  const big = Buffer.alloc(RULES_MAX_BYTES + 1);
+  assert.equal(rulesRefusal(big, sha256Of(big)), 'too big');
 });
 
 // ---- FRIENDS (functions/friends.js) ----
 
 import {
-  makeFriendCode, normalizeFriendCode, displayFriendCode, cleanFriendName, canStep, cleanRecord, cleanMon, cleanGame,
+  makeFriendCode, normalizeFriendCode, displayFriendCode, cleanFriendName, canStep, cleanRecord, cleanMon, cleanGame, generationOf,
 } from '../functions/friends.js';
 
 test('friend codes: 10 characters, typed back however they are written', () => {
@@ -265,8 +291,13 @@ test('an offer carries an 80-byte record and a Pokémon\'s plain facts only', ()
   assert.equal(cleanMon({ ...mon, name: 'x'.repeat(21) }), null);
   const key = 'a'.repeat(40);
   assert.deepEqual(cleanGame({ key, title: 'Pokémon Emerald', family: 'E', national: true, extra: 1 }),
-    { key, title: 'Pokémon Emerald', family: 'E', national: true, linkRs: true, english: false });
-  assert.equal(cleanGame({ key, title: 'x', family: 'BW' }), null);
+    { key, title: 'Pokémon Emerald', family: 'E', national: true, linkRs: true, english: false, maxItem: 0 });
+  assert.equal(cleanGame({ key, title: 'Pokémon HeartGold', family: 'HGSS', maxItem: 536 }).maxItem, 536, 'a DS game, its highest item');
+  assert.equal(cleanGame({ key, title: 'x', family: 'GSC' }), null);
+  assert.equal(cleanGame({ key, title: 'x', family: 'HGSS:../x' }), null);
+  assert.equal(cleanGame({ key, title: 'x', family: 'PT:renegade' }).family, 'PT:renegade', "a hack's own family");
+  assert.equal(cleanRecord(Buffer.alloc(136, 1).toString('base64')).length > 0, true, "a DS game's 136-byte record");
+  assert.deepEqual(['E', 'HGSS', 'B2W2'].map(generationOf), [3, 4, 5]);
   assert.equal(cleanGame({ key: '../x', title: 'x', family: 'E' }), null);
 });
 

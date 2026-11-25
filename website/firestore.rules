@@ -161,6 +161,18 @@ service cloud.firestore {
       match /art/{h} {
         allow read: if cloudOk(uid);
       }
+      // ROM hacks' rules sheets (functions/art.js): the account's access to each shared one it sent, written by
+      // cloudArtIncoming only; and which one a game's save reads with (the app's CloudRules).
+      match /rules/{h} {
+        allow read: if cloudOk(uid);
+      }
+      match /gameRules/{g} {
+        allow read, delete: if cloudOk(uid);
+        allow create, update: if cloudOk(uid) && g.matches('^[0-9a-f]{40}$')
+          && request.resource.data.keys().hasOnly(['sheet', 'updatedAt'])
+          && request.resource.data.sheet is string && request.resource.data.sheet.matches('^[0-9a-f]{64}$')
+          && nowIn(request.resource.data, 'updatedAt');
+      }
       // Which sheet a game's sprites are in (the app's CloudArt).
       match /gameArt/{g} {
         allow read, delete: if cloudOk(uid);
@@ -168,7 +180,7 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['sheet', 'cols', 'cell', 'count', 'egg', 'updatedAt'])
           && request.resource.data.sheet is string && request.resource.data.sheet.matches('^[0-9a-f]{64}$')
           && request.resource.data.cols == 32 && request.resource.data.cell == 32
-          && request.resource.data.count is int && request.resource.data.count >= 1 && request.resource.data.count <= 1024
+          && request.resource.data.count is int && request.resource.data.count >= 1 && request.resource.data.count <= 2048
           && request.resource.data.egg is int && request.resource.data.egg >= 0 && request.resource.data.egg < request.resource.data.count
           && nowIn(request.resource.data, 'updatedAt');
       }
