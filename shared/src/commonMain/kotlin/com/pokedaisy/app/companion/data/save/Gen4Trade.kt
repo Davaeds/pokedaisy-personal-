@@ -91,7 +91,6 @@ object Gen4Trade : TradeRules {
         if (!mon.isEgg) e.registerCaught(mon)
         val evo = evolution(mon, to)?.takeIf { evolve } ?: return mon.encode()
         val g = e.game
-        val abilities = g.abilities(evo.into)
         val gender = when (val r = g.genderRatio(evo.into)) {
             0 -> Gen3Gender.MALE; 254 -> Gen3Gender.FEMALE; 255 -> Gen3Gender.GENDERLESS
             else -> if ((mon.personality and 0xFF) < r) Gen3Gender.FEMALE else Gen3Gender.MALE
@@ -100,7 +99,7 @@ object Gen4Trade : TradeRules {
         val record = mon.withChanges(
             species = evo.into,
             heldItem = if (evo.item != 0) 0 else null,
-            ability = if (abilities.size == 2) abilities[(mon.personality and 1L).toInt()] else abilities[0],
+            ability = g.evolvedAbility(mon, evo.into),
             gender = gender,
             nickname = if (renamed) g.speciesName(evo.into)?.let { name -> runCatching { e.nameCodesFor(name) }.getOrNull() } else null,
         )

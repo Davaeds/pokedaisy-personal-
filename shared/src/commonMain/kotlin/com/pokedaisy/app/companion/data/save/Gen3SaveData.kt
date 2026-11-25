@@ -218,7 +218,7 @@ class Gen3SaveData(
 /** Gen 3's pockets in the order Emerald's bag shows them (Medicine and Battle Items where a hack added them), as the shared pages name them. */
 private val ALL_POCKETS = listOf(
     PocketKind.ITEMS to BagPocket.ITEMS, PocketKind.MEDICINE to BagPocket.MEDICINE, PocketKind.BATTLE to BagPocket.BATTLE,
-    PocketKind.BALLS to BagPocket.BALLS, PocketKind.TMHM to BagPocket.TMHM,
+    PocketKind.HELD to BagPocket.HELD, PocketKind.MEGA to BagPocket.MEGA, PocketKind.BALLS to BagPocket.BALLS, PocketKind.TMHM to BagPocket.TMHM,
     PocketKind.BERRIES to BagPocket.BERRIES, PocketKind.KEY to BagPocket.KEY,
 )
 

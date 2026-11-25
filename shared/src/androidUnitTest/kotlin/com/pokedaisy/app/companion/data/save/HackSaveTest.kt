@@ -269,11 +269,53 @@ class HackSaveTest {
         expansionSavesEdit(format, saves, "TMT2_SAVE_OUT")
     }
 
+    /**
+     * SoulGold (v1.1.4, v1.2 and its other builds): every record of each save converts to the editor's shape and back byte
+     * for byte, then the saves read with each ROM's own rules and every kind of edit reads back. SOULGOLD_SAVE_OUT (a file)
+     * gets the last one edited.
+     */
+    @Test fun soulGoldSavesReadAndEdit() {
+        val cases = listOf(
+            "Pokemon SoulGold (v1.1.4).gba" to listOf(File(saves, "Pokemon SoulGold (v1.1.4).sav"), File(saves, "Pokemon SoulGold (v1.1.4).srm")),
+            "Pokemon SoulGold (v1.2).gba" to listOf(File(saves, "Pokemon SoulGold (v1.2).sav"), File(saves, "Pokemon Soulgold.sav")),
+            "Pokemon SoulGold (v1.2) (Alt 1).gba" to listOf(File(saves, "Pokemon SoulGold (v1.2).sav")),
+            "Pokemon SoulGold (v1.2) (Alt 2).gba" to listOf(File(saves, "Pokemon SoulGold (v1.2).sav")),
+        )
+        var ran = 0
+        for ((romName, files) in cases) {
+            val rom = File(roms, romName)
+            val present = files.filter { it.isFile }
+            if (!rom.isFile || present.isEmpty()) continue
+            val reader = com.pokedaisy.app.companion.data.RomIdentityReader.forPath(okio.Path.Companion.run { rom.absolutePath.toPath() })
+            val format = Gen3SaveReader.formatFor(reader) { rom.length() }
+            assertEquals(Gen3SaveFormat.SOULGOLD, format, romName)
+            format!!
+            val r = Gen3SaveReader.rulesFor(reader, format)
+            assertEquals("Cyndaquil", r.speciesName(155)); assertEquals("Tackle", r.moveName(33)); assertEquals(35, r.basePp(33))
+            assertEquals(BagPocket.MEDICINE, r.pocketOf(28)); assertEquals(BagPocket.BALLS, r.pocketOf(1)); assertEquals(BagPocket.HELD, r.pocketOf(245))
+            assertEquals(BagPocket.MEGA, r.pocketOf(292)); assertEquals(526, r.tmHmMove(582)); assertTrue(r.isHm(r.bagItems(BagPocket.TMHM).first { r.tmHmMove(it) == 15 }))
+            println("$romName: lastMove ${r.lastMove}, trade evolutions ${r.tradeEvolutions?.size}, regional ${(1 until r.eggSpecies).count { r.inRegionalDex(it) }}, abilities of 155 ${r.abilities(155).map { r.abilityName(it) }}")
+            for (save in present) {
+                // Every record there and back, byte for byte.
+                val parsed = Gen3SaveFile.parse(save.readBytes(), format, r)
+                assertTrue(parsed is Gen3SaveFile.Parsed.Ok, (parsed as? Gen3SaveFile.Parsed.Failed)?.reason)
+                val (sb1, st) = SoulGoldSave.toReal(parsed.save.saveBlock1, parsed.save.storage, ByteArray(SoulGoldSave.REAL_STORAGE))
+                val (v1, vs) = SoulGoldSave.toVirtual(sb1, st)
+                assertTrue(v1.contentEquals(parsed.save.saveBlock1) && vs.contentEquals(parsed.save.storage), "${save.name}: the records go there and back")
+                // SOULGOLD_SAME_OUT (a folder): each save written back with nothing edited, to boot.
+                System.getenv("SOULGOLD_SAME_OUT")?.let { File(it, save.name).writeBytes(Gen3SaveEditor(parsed.save).build()) }
+            }
+            ran += present.size
+            expansionSavesEdit(format, present, "SOULGOLD_SAVE_OUT", r)
+        }
+        assumeTrue("needs a SoulGold ROM and save", ran > 0)
+    }
+
     /** Each of [saves] read with [format]'s rules, edited every way, written and read back: the edits as made, the rest kept. */
-    private fun expansionSavesEdit(format: Gen3SaveFormat, saves: List<File>, outEnv: String) {
-        val r = format.rules
+    private fun expansionSavesEdit(format: Gen3SaveFormat, saves: List<File>, outEnv: String, rules: Gen3Rules = format.rules) {
+        val r = rules
         for (save in saves) {
-            val result = Gen3SaveReader.open(okio.Path.Companion.run { save.absolutePath.toPath() }, format)
+            val result = Gen3SaveReader.open(okio.Path.Companion.run { save.absolutePath.toPath() }, format, r)
             assertTrue(result is Gen3SaveReader.Result.Ready, (result as? Gen3SaveReader.Result.Failed)?.message)
             val data = Gen3SaveData(result.save)
             println("${save.name}: ${data.trainerName} money ${data.money} party " +
@@ -300,7 +342,7 @@ class HackSaveTest {
             val have = data.pocket(BagPocket.BALLS).map { it.item }.toSet()
             ed.addItem(BagPocket.BALLS, r.bagItems(BagPocket.BALLS).first { it !in have }, 5)
             val out = ed.build()
-            val again = Gen3SaveData((Gen3SaveFile.parse(out, format) as Gen3SaveFile.Parsed.Ok).save)
+            val again = Gen3SaveData((Gen3SaveFile.parse(out, format, r) as Gen3SaveFile.Parsed.Ok).save)
             assertEquals(null, again.mismatch())
             val m2 = again.party[last].mon as Gen3BoxMon
             val m1 = mon as Gen3BoxMon
@@ -316,7 +358,8 @@ class HackSaveTest {
             assertEquals(data.party.filterIndexed { k, _ -> k != last }.map { it.mon.personality }, again.party.filterIndexed { k, _ -> k != last }.map { it.mon.personality })
             assertEquals(boxed.map { it.personality }, (0 until Gen3SaveData.BOXES).flatMap { again.boxMons(it) }.filter { !it.isEmpty }.map { it.personality })
             println("  edited: ${m2.nickname} Lv${m2.level} nature ${m2.nature} shiny ${m2.isShiny} moves ${m2.moves.map { r.moveName(it) }}")
-            if (save == saves.last()) System.getenv(outEnv)?.let { File(it).writeBytes(out) }
+            // A folder: each save edited, by name; a file: the last one.
+            System.getenv(outEnv)?.let(::File)?.let { if (it.isDirectory) File(it, save.name).writeBytes(out) else if (save == saves.last()) it.writeBytes(out) }
         }
     }
 

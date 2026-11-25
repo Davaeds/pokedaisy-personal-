@@ -219,7 +219,7 @@ class Gen4SaveTest {
         e.setMoney(999_999)
         refused { e.setMoney(1_000_000) }
         assertEquals(999_999L, Gen4SaveData(game, parse(e.build()).general, parse(e.build()).pc).money)
-        assertEquals(PocketKind.entries, e.pockets.map { it.kind })
+        assertEquals(PocketKind.entries.takeWhile { it != PocketKind.HELD }, e.pockets.map { it.kind })  // the DS games' eight
         assertEquals(listOf(ItemStack(234, 1)), e.pocket(PocketKind.ITEMS)!!.stacks)
         assertEquals(listOf(ItemStack(17, 3)), e.pocket(PocketKind.MEDICINE)!!.stacks)
         assertEquals(listOf(234, 233, 229).sorted(), e.addable(PocketKind.ITEMS).sorted())
@@ -604,6 +604,135 @@ class Gen4SaveTest {
             assertEquals(after.partyMons[0].stats.toList(), back.partyMons[0].stats.toList())
             assertEquals(123_456L, back.money)
             assertTrue(Gen4SaveEditor(game, g).caughtInDex(sent.species))
+        }
+    }
+
+    /**
+     * Heartfelt Gold (hg-engine over the US HeartGold): the player's save read with its cart's tables, edited and read back.
+     * HEARTFELT_EDIT_OUT=<file> writes the edited save for booting in nds_dump.
+     */
+    @Test
+    fun heartfeltGoldSave() {
+        val rom = File(nds, "Pokemon Heartfelt Gold (v1.0.15) (Zoomed In).nds")
+        val sav = File(System.getenv("HEARTFELT_SAVE") ?: (System.getProperty("user.home") + "/Documents/RetroArch/saves/mGBA/Pokemon Heartfelt Gold (v1.0.15).sav"))
+        assumeTrue(rom.isFile && sav.isFile)
+        val g = NdsArt.readSaveTables(rom.toOkioPath())!!
+        assertEquals(Gen4Layout.HEARTFELT, g.layout)
+        val s = parse(sav.readBytes())
+        assertEquals(Gen4Layout.HEARTFELT, s.layout)
+        val d = Gen4SaveData(g, s.general, s.pc, s.layout)
+        assertNull(d.mismatch())
+        assertEquals(30, d.boxCount)
+        val lead = d.partyMons[0]
+        val mon = lead.mon as Gen4BoxMon
+        println("Heartfelt: ${d.trainerName} ${d.money} party ${d.partyCount}: ${g.speciesName(mon.species)} Lv${lead.level} " +
+            "${g.abilityName(mon.ability)} ${mon.moves.map { g.moveName(it) }} learnable ${g.learnable(mon.species, lead.level).size}" +
+            " dex ${g.dexIds.size} pc ${(0 until d.boxCount).sumOf { b -> d.boxMons(b).count { !it.isEmpty } }}")
+        assertEquals(255, mon.species)
+        assertEquals("BLAZE", g.abilityName(mon.ability).uppercase())
+        assertEquals(1025, g.dexIds.size)
+        val ed = Gen4SaveEditor(s, g)
+        val at = MonRef.Party(0)
+        ed.setMoney(123_456)
+        ed.setLevel(at, lead.level + 5)
+        ed.setIvs(at, IntArray(6) { 31 })
+        ed.setFriendship(at, 200)
+        ed.reroll(at, nature = 3, shiny = null, gender = null, abilityNum = null)
+        ed.addItem(PocketKind.MEDICINE, 26, 5)       // SUPER POTION x5
+        val newMove = ed.learnable(at).first { it !in mon.moves }
+        ed.setMoves(at, mon.moves.filter { it != 0 }.take(3) + newMove)
+        ed.registerOwned()
+        val built = ed.build()
+        System.getenv("HEARTFELT_EDIT_OUT")?.let { File(it).writeBytes(built) }
+        val out = parse(built)
+        assertEquals(Gen4Layout.HEARTFELT, out.layout)
+        assertNotEquals(s.half, out.half)
+        val after = Gen4SaveData(g, out.general, out.pc, out.layout)
+        assertNull(after.mismatch())
+        val m = after.partyMons[0].mon as Gen4BoxMon
+        assertEquals(lead.level + 5, after.partyMons[0].level)
+        assertEquals(mon.ability, m.ability)
+        assertEquals(3, m.nature)
+        assertEquals(200, m.friendship)
+        assertEquals(123_456L, after.money)
+        assertTrue(newMove in m.moves)
+        assertTrue(Gen4SaveEditor(out, g).caughtInDex(255))
+        assertEquals(0xBEEFCAFEL, u32(out.general, Gen4Layout.HEARTFELT.dex))
+        // HEARTFELT_READBACK=<file>: that save after the game saved over it still holds every change.
+        System.getenv("HEARTFELT_READBACK")?.let { path ->
+            val game = parse(File(path).readBytes())
+            val back = Gen4SaveData(g, game.general, game.pc, game.layout)
+            assertNull(back.mismatch())
+            val b = back.partyMons[0].mon as Gen4BoxMon
+            assertEquals(3, b.nature)      // (a reroll's personality differs run to run)
+            assertEquals(after.partyMons[0].level, back.partyMons[0].level)
+            assertEquals(mon.ability, b.ability)
+            assertTrue(newMove in b.moves)
+            assertEquals(123_456L, back.money)
+        }
+    }
+
+    /**
+     * Origin HeartGold (hg-engine over the Japanese HeartGold): a player's save from its Discord read with its cart's tables,
+     * edited and read back. ORIGIN_EDIT_OUT=<file> writes the edited save for booting in nds_dump.
+     */
+    @Test
+    fun originHeartGoldSave() {
+        val rom = File(nds, "Pokemon Origin HeartGold (v4.0.3) (EN 1.0.0-rc8).nds")
+        val sav = File(System.getenv("ORIGIN_SAVE") ?: File(File(RETAIL_ROM_DIR).parentFile, "rom saves from discord/Pokemon - Origin HeartGold Version.sav").path)
+        assumeTrue(rom.isFile && sav.isFile)
+        val g = NdsArt.readSaveTables(rom.toOkioPath())!!
+        assertEquals(Gen4Layout.ORIGIN, g.layout)
+        val s = parse(sav.readBytes())
+        assertEquals(Gen4Layout.ORIGIN, s.layout)
+        val d = Gen4SaveData(g, s.general, s.pc, s.layout)
+        assertNull(d.mismatch())
+        assertEquals(24, d.boxCount)
+        assertEquals(6, d.partyCount)
+        for (p in d.partyMons) {
+            val m = p.mon as Gen4BoxMon
+            println("Origin: ${g.speciesName(m.species)} Lv${p.level} ${g.abilityName(m.ability)} (slot ${m.abilitySlot}) " +
+                "${m.moves.map { g.moveName(it) }} learnable ${g.learnable(m.species, p.level).size}")
+            assertEquals(m.ability, g.abilityAt(m.species, m.abilitySlot))
+        }
+        val lead = d.partyMons[0]
+        val mon = lead.mon as Gen4BoxMon
+        assertEquals(52, mon.species)
+        assertEquals("TECHNICIAN", g.abilityName(mon.ability).uppercase())
+        val ed = Gen4SaveEditor(s, g)
+        val at = MonRef.Party(0)
+        assertEquals(10, ed.nicknameMax(at))
+        ed.setMoney(123_456)
+        ed.setLevel(at, lead.level + 5)
+        ed.setIvs(at, IntArray(6) { 31 })
+        ed.reroll(at, nature = 3, shiny = null, gender = null, abilityNum = null)
+        val item = ed.addable(PocketKind.MEDICINE).first { i -> ed.pockets.none { p -> p.stacks.any { it.item == i } } }
+        ed.addItem(PocketKind.MEDICINE, item, 5)
+        val newMove = ed.learnable(at).first { it !in mon.moves }
+        ed.setMoves(at, mon.moves.filter { it != 0 }.take(3) + newMove)
+        ed.registerOwned()
+        val built = ed.build()
+        System.getenv("ORIGIN_EDIT_OUT")?.let { File(it).writeBytes(built) }
+        val out = parse(built)
+        assertEquals(Gen4Layout.ORIGIN, out.layout)
+        val after = Gen4SaveData(g, out.general, out.pc, out.layout)
+        assertNull(after.mismatch())
+        val m = after.partyMons[0].mon as Gen4BoxMon
+        assertEquals(lead.level + 5, after.partyMons[0].level)
+        assertEquals(mon.ability, m.ability)
+        assertEquals(mon.abilitySlot, m.abilitySlot)
+        assertEquals(3, m.nature)
+        assertEquals(123_456L, after.money)
+        assertTrue(newMove in m.moves)
+        System.getenv("ORIGIN_READBACK")?.let { path ->
+            val game = parse(File(path).readBytes())
+            val back = Gen4SaveData(g, game.general, game.pc, game.layout)
+            assertNull(back.mismatch())
+            val b = back.partyMons[0].mon as Gen4BoxMon
+            assertEquals(3, b.nature)
+            assertEquals(after.partyMons[0].level, back.partyMons[0].level)
+            assertEquals(mon.ability, b.ability)
+            assertEquals(123_456L, back.money)
         }
     }
 }

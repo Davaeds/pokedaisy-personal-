@@ -49,6 +49,8 @@ internal fun pocketLabel(p: PocketKind): String = when (p) {
     PocketKind.BERRIES -> tk("BERRIES")
     PocketKind.MAIL -> tk("MAIL")
     PocketKind.BATTLE -> tk("BATTLE ITEMS")
+    PocketKind.HELD -> tk("HELD ITEMS")
+    PocketKind.MEGA -> tk("MEGA STONES")
     PocketKind.KEY -> tk("KEY ITEMS")
 }
 

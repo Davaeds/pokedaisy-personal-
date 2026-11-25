@@ -55,6 +55,10 @@ data class ExpansionTables(
     val evoTrade: Int = 5,
     val evoTradeItem: Int = 6,
     val evoConditionsEnd: Int = 0,
+    /** Its records unencrypted (SoulGold's, through [SoulGoldSave]). */
+    val plain: Boolean = false,
+    /** Bytes per regional-dex entry (Heart and Soul, Wishes and SoulGold list u32s). */
+    val regionalStride: Int = 2,
     val abilityNames: Long,
     val abilityNameStride: Int,
     val abilityNameLength: Int,
@@ -84,6 +88,7 @@ class ExpansionGen3Rules(private val rom: RomBytes, private val t: ExpansionTabl
     override val family: String get() = t.family
     override val nationalCount: Int get() = t.nationalCount
     override val packedRecords: Boolean get() = true
+    override val plainRecords: Boolean get() = t.plain
     override val abilityFromPersonality: Boolean get() = false
 
     override fun speciesName(species: Int): String? =
@@ -131,10 +136,11 @@ class ExpansionGen3Rules(private val rom: RomBytes, private val t: ExpansionTabl
     override fun tmHmMove(item: Int): Int? {
         val i = realItem(item)?.takeIf { it.pocket == BagPocket.TMHM } ?: return null
         if (t.tmMoves == 0L) return u16a(t.items + item.toLong() * t.itemStride + t.itemSecondaryOff).takeIf { it in 1..lastMove }
-        val n = i.name.drop(2).toIntOrNull() ?: return null
+        // "TM01", or SoulGold's "TM01 Work Up".
+        val n = i.name.drop(2).takeWhile { it.isDigit() }.toIntOrNull() ?: return null
         val index = when {
             i.name.startsWith("TM") -> (n - 1).takeIf { n in 1..t.tmCount }
-            i.name.startsWith("HM") -> (t.tmCount + n - 1).takeIf { n in 1..8 }
+            i.name.startsWith("HM") -> (t.tmCount + n - 1).takeIf { n in 1..16 }
             else -> null
         } ?: return null
         return u16a(t.tmMoves + index * 2L).takeIf { it in 1..lastMove }
@@ -243,7 +249,7 @@ class ExpansionGen3Rules(private val rom: RomBytes, private val t: ExpansionTabl
         return out
     }
 
-    private val regional: Set<Int> by lazy { (0 until t.regionalCount).map { u16a(t.regionalOrder + it * 2L) }.toSet() }
+    private val regional: Set<Int> by lazy { (0 until t.regionalCount).map { u16a(t.regionalOrder + it.toLong() * t.regionalStride) }.toSet() }
     override fun inRegionalDex(species: Int): Boolean = nationalDex(species)?.let { it in regional } == true
 
     private companion object {
@@ -257,6 +263,7 @@ fun expansionTables(
     newerItems: Pair<Long, Int>? = null,
     /** Fields a game moved (TMT2's three types push the name to + 0x2E and the growth rate to + 0x17; its PP + 0x10). */
     nameOff: Int = 0x2C, growthOff: Int = 0x15, movePpOff: Int = 0x0E,
+    plain: Boolean = false,
 ): ExpansionTables? {
     val dex = cfg.pokedex ?: return null
     val info = dex.expansion ?: return null
@@ -266,6 +273,7 @@ fun expansionTables(
         family = family, speciesInfo = dex.speciesInfo, speciesStride = info.stride, speciesCount = dex.speciesCount,
         genderOff = info.genderOff, abilitiesOff = info.abilitiesOff, natDexOff = info.natDexOff,
         nameOff = nameOff, growthOff = growthOff, movePpOff = movePpOff,
+        plain = plain, regionalStride = dex.regionalOrderStride,
         levelUpOff = info.levelUpOff, teachableOff = info.teachableOff, evolutionsOff = info.evolutionsOff,
         nationalCount = dex.nationalCount, regionalOrder = dex.regionalOrder, regionalCount = dex.regionalCount,
         moves = moves, moveStride = moveStride, items = items.base, itemStride = items.stride,

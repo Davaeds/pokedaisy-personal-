@@ -39,6 +39,13 @@ object Gen3SaveReader {
 
     private val shaCache = HashMap<String, String?>()
 
+    private fun soulGoldTables(cfg: com.pokedaisy.app.companion.data.NativeConfig, moves: Long, tmList: Long) =
+        expansionTables(cfg, "soulgold", moves = moves, moveStride = 0x48, nameOff = 0x33, plain = true,
+            newerItems = tmList to 100, pocketIds = mapOf(
+                0 to BagPocket.ITEMS, 1 to BagPocket.MEDICINE, 2 to BagPocket.HELD, 3 to BagPocket.BALLS,
+                4 to BagPocket.TMHM, 5 to BagPocket.MEGA, 6 to BagPocket.BERRIES, 7 to BagPocket.KEY,
+            ))
+
     private val LETS_GO_TABLES = Gen3RomTables(
         family = "lets-go", speciesInfo = 0x08A02B50L, learnsets = 0x08A09744L, tmhmLearnsets = 0x08A9F374L,
         tmhmMoves = 0x0845A5A4L, evolutions = 0x08AA19D0L, abilityNames = 0x08950000L, speciesToNational = 0x08A9E40CL,
@@ -127,6 +134,14 @@ object Gen3SaveReader {
                         ))
                     },
                 ),
+                // SoulGold (v1.1.4, v1.2 and its two other builds; v1.2.1 packs its moves another way: not yet): its records through
+                // SoulGoldSave, rules from gSpeciesInfo (the name + 0x33) / gMovesInfo (0x48 a move) / gItemsInfo (names behind
+                // pointers, pockets 0-7: Items, Medicine, Held Items, Balls, TMs, Mega Stones, Berries, Key Items) and its TM list
+                // (100 TMs, then HM01-HM10). One family.
+                SOULGOLD_V1_1_4_SHA1 to Hack(Gen3SaveFormat.SOULGOLD, { com.pokedaisy.app.companion.data.NATIVE_SOULGOLD }, "soulgold", expansion = { cfg -> soulGoldTables(cfg, 0x08776778L, 0x08748CE4L) }),
+                SOULGOLD_V1_2_SHA1 to Hack(Gen3SaveFormat.SOULGOLD, { com.pokedaisy.app.companion.data.NATIVE_SOULGOLD_V1_2 }, "soulgold", expansion = { cfg -> soulGoldTables(cfg, 0x08777EFCL, 0x0874A478L) }),
+                SOULGOLD_V1_2B_SHA1 to Hack(Gen3SaveFormat.SOULGOLD, { com.pokedaisy.app.companion.data.NATIVE_SOULGOLD_V1_2B }, "soulgold", expansion = { cfg -> soulGoldTables(cfg, 0x08777E64L, 0x0874A3E0L) }),
+                SOULGOLD_V1_2C_SHA1 to Hack(Gen3SaveFormat.SOULGOLD, { com.pokedaisy.app.companion.data.NATIVE_SOULGOLD_V1_2C }, "soulgold", expansion = { cfg -> soulGoldTables(cfg, 0x08777FF0L, 0x0874A56CL) }),
                 // One family: the three builds are one game (Rebalanced only changes moves and types).
                 RECHARGED_EMERALD_V2_2_5_SHA1 to Hack(Gen3SaveFormat.RECHARGED_EMERALD_V2_2_5, { com.pokedaisy.app.companion.data.NATIVE_RECHARGED_EMERALD_V2_2_5 }, "recharged-emerald", itemLayout = ItemLayout.RECHARGED),
                 RECHARGED_EMERALD_V2_2_8_SHA1 to Hack(Gen3SaveFormat.RECHARGED_EMERALD_V2_2_8, { com.pokedaisy.app.companion.data.NATIVE_RECHARGED_EMERALD_V2_2_8 }, "recharged-emerald", itemLayout = ItemLayout.RECHARGED),

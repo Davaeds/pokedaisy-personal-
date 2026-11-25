@@ -260,6 +260,8 @@ internal val trCompanion: Map<String, Tr> = mapOf(
     "MEDICINE" to Tr(ja = "くすり", fr = "SOINS", de = "MEDIZIN", it = "MEDICINE", es = "MEDICINAS", br = "REMÉDIOS", pt = "REMÉDIOS", ko = "회복약"),
     "BATTLE ITEMS" to Tr(ja = "せんとうよう", fr = "OBJETS COMBAT", de = "KAMPF-ITEMS", it = "STRUM. LOTTA", es = "OBJ. BATALLA", br = "ITENS BATALHA", pt = "ITENS BATALHA", ko = "배틀용 도구"),
     "MEGA STONES" to Tr(ja = "メガストーン", fr = "MÉGA-GEMMES", de = "MEGA-STEINE", it = "MEGAPIETRE", es = "MEGAPIEDRAS", br = "MEGAPEDRAS", pt = "MEGAPEDRAS", ko = "메가스톤"),
+    // The save editor's SoulGold pocket (its bag's own name for it).
+    "HELD ITEMS" to Tr(ja = "もちもの", fr = "OBJETS TENUS", de = "TRAGE-ITEMS", it = "STRUM. TENUTI", es = "OBJ. EQUIPABLES", br = "ITENS SEGURÁVEIS", pt = "ITENS SEGURÁVEIS", ko = "지니는 도구"),
     "Favorites" to Tr(ja = "おきにいり", fr = "Favoris", de = "Favoriten", it = "Preferiti", es = "Favoritos", br = "Favoritos", pt = "Favoritos", ko = "즐겨찾기"),
     "Default" to Tr(ja = "もとの じゅん", fr = "Défaut", de = "Standard", it = "Predefinito", es = "Original", br = "Padrão", pt = "Padrão", ko = "기본"),
     "Name" to Tr(ja = "なまえ", fr = "Nom", de = "Name", it = "Nome", es = "Nombre", br = "Nome", pt = "Nome", ko = "이름"),

@@ -69,6 +69,8 @@ enum class Gen3SaveFormat(
     val cfru: Boolean = false,
     /** [cfru]'s chunks and parasite only: no sectors 30 / 31, vanilla's PC (Gaia). */
     val cfruLite: Boolean = false,
+    /** SoulGold's records ([SoulGoldSave]): its blocks are the editor's shape of them. */
+    val soulGold: Boolean = false,
     /** Each sector's signature (Unbound's own; the others FireRed's). */
     val signature: Long = Gen3SaveFile.SIGNATURE,
 ) {
@@ -278,6 +280,25 @@ enum class Gen3SaveFormat(
         cfru = true, cfruLite = true,
     ),
     /**
+     * SoulGold v1.1.4 / v1.2 ([SoulGoldSave]): vanilla's sectors, its own 76 / 96-byte records, 15 boxes; SaveBlock2's key
+     * + 0xB4 and National magic + 0x22, money + 0x478, flags + 0x1898 (0x2AA bytes) and vars right after (+ 0x1B42; its
+     * IsNationalPokedexEnabled: VAR_NATIONAL_DEX + 0x1BCE, flag 0x9C2), eight pockets (gBagPockets' views: Items 150 + 0x548,
+     * Medicine 65, Key Items 50, Balls 27, TMs 128, Mega Stones 35, Held Items 100, Berries 70, end to end), the Pokédex's bits
+     * at + 0x31F8 / + 0x3279. Each block compared with the game's RAM.
+     */
+    SOULGOLD(
+        "SOULGOLD", Gen3SaveFile.DATA, SoulGoldSave.VIRTUAL_SB1, SoulGoldSave.VIRTUAL_STORAGE, partyCountOff = 0x234,
+        partyOff = SoulGoldSave.VIRTUAL_PARTY, moneyOff = 0x478, encryptionKeyOff = 0xB4, flagsOff = 0x1898, varsOff = 0x1B42,
+        seen1Off = -1, seen2Off = -1, nationalMagicOff = 0x22, nationalMagic = 0xDA, nationalVar = 0x4046, nationalVarValue = 0x302,
+        nationalFlag = 0x9C2, linkRsFlag = -1, kanto = false, coinsOff = 0x47C,
+        pockets = listOf(
+            PocketLayout(BagPocket.ITEMS, 0x548, 150), PocketLayout(BagPocket.MEDICINE, 0x7A0, 65), PocketLayout(BagPocket.KEY, 0x8A4, 50),
+            PocketLayout(BagPocket.BALLS, 0x96C, 27), PocketLayout(BagPocket.TMHM, 0x9D8, 128), PocketLayout(BagPocket.MEGA, 0xBD8, 35),
+            PocketLayout(BagPocket.HELD, 0xC64, 100), PocketLayout(BagPocket.BERRIES, 0xDF4, 70),
+        ),
+        stackMax = 999, retail = false, dexOwnedSb1Off = 0x3279, dexSeenSb1Off = 0x31F8, boxes = SoulGoldSave.BOXES, soulGold = true,
+    ),
+    /**
      * Clover v1.3.3: FireRed's save (retail FireRed's loads in it) under an Emerald header, but its bag moved and grown in
      * SaveBlock1 (gBagPockets' views: Items 190 + 0x1850, Key Items 30, Balls 26, TMs 58, Berries 52 after it). A save made
      * in the game headless compared with its RAM.
@@ -377,6 +398,9 @@ enum class Gen3SaveFormat(
         0 -> CfruSave.SB2
         in 1..4 -> (CfruSave.SB1 - (id - 1) * CfruSave.CHUNK).coerceIn(0, CfruSave.CHUNK)
         else -> (CfruSave.STORAGE - (id - 5) * CfruSave.CHUNK).coerceIn(0, CfruSave.CHUNK)
+    } else if (soulGold) when (id) {
+        in 0..4 -> Gen3SaveFile.DATA
+        else -> chunk(SoulGoldSave.REAL_STORAGE, id - 5)
     } else when (id) {
         0 -> saveBlock2Size + blockLead
         in 1..4 -> chunk(saveBlock1Size + blockLead, id - 1)
@@ -406,8 +430,9 @@ enum class Gen3SaveFormat(
 }
 
 /** The bag's pockets; [id] is the generated tables' pocket number (bagItems*), KEY's 5 isn't in them (never edited).
- * MEDICINE and BATTLE are hacks' (Recharged Emerald's Medicine, Dreamstone's both): retail has neither. */
-enum class BagPocket(val id: Int) { ITEMS(1), BALLS(2), TMHM(3), BERRIES(4), KEY(5), MEDICINE(6), BATTLE(7) }
+ * MEDICINE, BATTLE, HELD and MEGA are hacks' (Recharged Emerald's Medicine, Dreamstone's Battle Items, SoulGold's Held Items
+ * and Mega Stones): retail has none. */
+enum class BagPocket(val id: Int) { ITEMS(1), BALLS(2), TMHM(3), BERRIES(4), KEY(5), MEDICINE(6), BATTLE(7), HELD(8), MEGA(9) }
 
 /** A pocket's ItemSlot array ({u16 itemId; u16 quantity}) in SaveBlock1. */
 class PocketLayout(val pocket: BagPocket, val off: Int, val slots: Int)
@@ -449,6 +474,8 @@ class Gen3SaveFile private constructor(
     private val lead1: ByteArray = ByteArray(0),
     /** A CFRU save's blocks as they are in the file ([CfruSave]); its [saveBlock2] / [saveBlock1] / [storage] are the editor's shape. */
     private val cfruReal: CfruSave.Real? = null,
+    /** A SoulGold save's PC block as it is in the file ([SoulGoldSave]: its bytes past the wallpapers kept). */
+    private val soulGoldStorage: ByteArray? = null,
 ) {
     enum class SlotStatus { OK, EMPTY, CORRUPT }
 
@@ -505,6 +532,38 @@ class Gen3SaveFile private constructor(
             verifyWritten(out, kept.sb2, kept.sb1, kept.storage)?.let { error("save write check failed: $it") }
             return out
         }
+        if (format.soulGold) {
+            val (sb1, real) = SoulGoldSave.toReal(saveBlock1, storage, soulGoldStorage!!)
+            for (id in 0 until SECTORS_PER_SLOT) {
+                val base = (target * SECTORS_PER_SLOT + (id + newRotation) % SECTORS_PER_SLOT) * SECTOR
+                // The sector as the game left it in the slot it loads (its tail kept), then the chunk.
+                val from = (slot * SECTORS_PER_SLOT + (id + rotation) % SECTORS_PER_SLOT) * SECTOR
+                raw.copyInto(out, base, from, from + SECTOR)
+                val size = format.chunkSize(id)
+                val (block, start) = when (id) {
+                    0 -> saveBlock2 to 0
+                    in 1..4 -> sb1 to (id - 1) * DATA
+                    else -> real to (id - 5) * DATA
+                }
+                block.copyInto(out, base, start, start + size)
+                putU16(out, base + ID_OFF, id)
+                putU16(out, base + CHECKSUM_OFF, checksum(out, base, size))
+                putU32(out, base + SIGNATURE_OFF, SIGNATURE)
+                putU32(out, base + COUNTER_OFF, newCounter)
+            }
+            // Each slot has two sectors of its own past the slots (28 / 30 for slot 0, 29 / 31 for slot 1), stamped with its
+            // counter: the game calls a slot corrupt when they don't carry it. The loaded slot's, with the new counter.
+            for (extra in SoulGoldSave.SLOT_SECTORS) {
+                val from = (extra + slot) * SECTOR
+                val to = (extra + target) * SECTOR
+                raw.copyInto(out, to, from, from + SECTOR)
+                putU16(out, to + ID_OFF, extra + target)
+                putU32(out, to + COUNTER_OFF, newCounter)
+            }
+            val (v1, vs) = SoulGoldSave.toVirtual(sb1, real)
+            verifyWritten(out, saveBlock2, v1, vs)?.let { error("save write check failed: $it") }
+            return out
+        }
         for (id in 0 until SECTORS_PER_SLOT) {
             val base = (target * SECTORS_PER_SLOT + (id + newRotation) % SECTORS_PER_SLOT) * SECTOR
             out.fill(0, base, base + SECTOR)
@@ -537,7 +596,9 @@ class Gen3SaveFile private constructor(
         val slotStart = (1 - slot) * SECTORS_PER_SLOT * SECTOR
         val slotEnd = slotStart + SECTORS_PER_SLOT * SECTOR
         val extra = if (format.cfru && !format.cfruLite) CfruSave.EXTRA_SECTOR * SECTOR until (CfruSave.EXTRA_SECTOR + 2) * SECTOR else IntRange.EMPTY
-        for (i in raw.indices) if ((i < slotStart || i >= slotEnd) && i !in extra && raw[i] != written[i]) return "a byte outside the new slot changed (0x${i.toString(16)})"
+        val slotSectors = if (format.soulGold) SoulGoldSave.SLOT_SECTORS.map { (it + 1 - slot) * SECTOR } else emptyList()
+        for (i in raw.indices) if ((i < slotStart || i >= slotEnd) && i !in extra && slotSectors.none { i in it until it + SECTOR } &&
+            raw[i] != written[i]) return "a byte outside the new slot changed (0x${i.toString(16)})"
         return null
     }
 
@@ -618,6 +679,23 @@ class Gen3SaveFile private constructor(
                 val v = runCatching { CfruSave.toVirtual(real, rules, format.cfruLite) }.getOrElse { return Parsed.Failed(it.message ?: "PC") }
                 val rotation = (s.sectorBase[0] / SECTOR) % SECTORS_PER_SLOT
                 return Parsed.Ok(Gen3SaveFile(format, bytes.copyOf(), pick, s.counter, rotation, other, v.sb2, v.sb1, v.storage, rules, cfruReal = real))
+            }
+            if (format.soulGold) {
+                val sb2 = ByteArray(format.saveBlock2Size)
+                val sb1 = ByteArray(SoulGoldSave.REAL_SB1)
+                val storage = ByteArray(SoulGoldSave.REAL_STORAGE)
+                for (id in 0 until SECTORS_PER_SLOT) {
+                    val base = s.sectorBase[id]
+                    val size = format.chunkSize(id)
+                    when (id) {
+                        0 -> bytes.copyInto(sb2, 0, base, base + size)
+                        in 1..4 -> bytes.copyInto(sb1, (id - 1) * DATA, base, base + size)
+                        else -> bytes.copyInto(storage, (id - 5) * DATA, base, base + size)
+                    }
+                }
+                val (v1, vs) = SoulGoldSave.toVirtual(sb1, storage)
+                val rotation = (s.sectorBase[0] / SECTOR) % SECTORS_PER_SLOT
+                return Parsed.Ok(Gen3SaveFile(format, bytes.copyOf(), pick, s.counter, rotation, other, sb2, v1, vs, rules, soulGoldStorage = storage))
             }
             val lead = format.blockLead
             val sb2 = ByteArray(format.saveBlock2Size + lead)

@@ -56,19 +56,59 @@ save with each party level matching its experience and every species, move and i
 with their own layouts (they were turned away then); each DS cart gets its own tables and trade family. What it found and what changed:
 - Elysium (both parts) was offered and then called "corrupted" (it saves in CFRU's chunks): turned away then, `ELYSIUM` now.
 - Retail Emerald's Magma Emblem / Old Sea Map (375 / 376) had no names (the shared table stops at 374).
-- Heartfelt Gold opened as plain HeartGold (species past 493, moves past 467): `readSaveTables` turns it away.
+- Heartfelt Gold opened as plain HeartGold (species past 493, moves past 467): `readSaveTables` turned it away; it has its own
+  tables now (below).
 - Blaze Black 2 / Volt White 2 Redux changed 15 TMs; the Gen 5 editor used retail Black's list for every cart: it reads
   each cart's own from its ARM9 now (`NdsArt.gen5TmMoves`). Sacred Gold / Storm Silver keep HeartGold's 100 (checked).
 - DS hacks edited in place trade only with the same hack (the user's call, 2026-11-25): `Gen4GameData.family` /
   `Gen5GameData.family` (`renegade-platinum`, `sacred-gold` for both, `redux` for both), and Pal Park / Poké Transfer
   are for the retail games only.
 
+## Heartfelt Gold (2026-11-25)
+
+hg-engine over the US HeartGold, mapped from the player's save and its cart (`Gen4Layout.HEARTFELT`, `NdsArt.heartfeltSaveTables`):
+- The save: HG / SS's footers, the general block 0xFFA0, the PC block 0x1E4FC at 0x10000 (30 boxes of 0x1000, curBox 0x1E000, the
+  modified flags 0x1E004, names 0x1E008). The bag grown (245 / 92 / 101 / 12 / 40 / 64 / 26 / 30), everything after it 0x1F0 later.
+- Its Pokédex (+0x14A8): retail's struct, the caught bits widened to 0xC0 bytes from +0x04 (a bit per species id), the seen bits at
+  +0x400, the seen genders at +0x500 / +0x600; Spinda, the forms, Unown, the languages (to ARCEUS) and the National byte where retail
+  has them. Deoxys' nibbles still sit at caught / seen + 60, which only form ids (505-512) would use.
+- The record (hg-engine's pokemon.h): retail's 136 bytes, but experience 21 bits with the ability's ninth bit at bit 31 of that word
+  (`Gen4GameData.hgEngine`). A hidden ability isn't one of the personal record's two: a reroll keeps it.
+- The cart: personal records `/a/0/0/2` (1535, 44 bytes; abilities a byte), the level-up moves one table in `/a/0/3/3` member 0 (41
+  u32 a species: move, then level; 0xFFFF ends), evolutions `/a/0/3/4` (9 x 6 bytes, a form in a target's bits 11-15), TM / HM bits
+  `/a/0/2/8` member 14 (44 bytes a species; the personal records' are empty), hidden abilities member 7, item data `/a/0/1/7` at each
+  item's own id (2685). Its TMs are HeartGold's.
+- Checked: the player's save edited (money, a level, IVs, a nature, friendship, a new move, five Super Potions, the dex) booted in
+  nds_dump, the party summary and the bag showing each, saved in the game on top and read back (`Gen4SaveTest.heartfeltGoldSave`,
+  `HEARTFELT_EDIT_OUT` / `HEARTFELT_READBACK`).
+
+## Origin HeartGold (2026-11-25)
+
+hg-engine over the Japanese HeartGold (English patch), mapped from a player's save from its Discord and its cart
+(`Gen4Layout.ORIGIN`, `NdsArt.originSaveTables`):
+- The save: HG / SS's footers, the general block 0xF7CC, the PC block 0x18408 at 0xF800 (24 boxes, curBox 0x18000, flags 0x18004,
+  names 0x18008). The TM pocket 151 (its 130 TMs), everything after it 0xC8 later.
+- Its Pokédex (+0x13A8): HeartGold's struct with the four flag arrays (caught, seen, the two genders) 0xC8 bytes each (a bit per
+  species id), Deoxys' nibbles in each array's last word (+0xC4), no language bytes: Spinda 0x324, the form bytes 0x328, Unown
+  0x32C / 0x348, the international byte 0x365, the National one 0x367, Rotom 0x368, Shaymin 0x36C, Giratina 0x36D, Pichu 0x36E.
+- The record: retail's 136 bytes, but the ability's id is a u16 at block B + 0x1A and block A's ability byte is its slot (0, 1,
+  2 for the hidden one), not tied to the personality (`Gen4GameData.originRecord`, `Gen4BoxMon.abilitySlot`). Nicknames run to
+  ten letters though the Pokémon's language is Japanese.
+- The cart: species ids 1..1440 (the National Dex's 1025 are their numbers, forms after), 52-byte personal records with three u16
+  abilities (0x16, 0x18, hidden 0x1A), level-up moves { u16 level, u16 move } to (0xFFFF, 0) (a level of 0xFFFF only by the move
+  reminder: left out), evolutions of ten entries, item data at each id (791), its 138 machines from the ARM9 (TM93-TM130 are items
+  537..574) by its party menu's rule (the move in the species' `/data/tutor_moves.narc` list or its level-up moves, RETURN anyone,
+  MEW every one), abilities' names bank 711. Icons: `/data/pokeicon.narc`, 7 + 2 x id.
+- A trade evolution keeps the ability's slot (`Gen4GameData.evolvedAbility`; Heartfelt's hidden one stays hidden by its own list).
+- Checked: the save edited (money, a level, IVs, a nature, a new move, an item, the dex) booted in nds_dump, the summary showing each,
+  saved in the game on top and read back (`Gen4SaveTest.originHeartGoldSave`, `ORIGIN_EDIT_OUT` / `ORIGIN_READBACK`).
+
 ## Not yet, and why
 
 - **Emerald Imperium, Team Rocket Edition 2026, Generation 3 Evolved**: their save is one block (28 sectors, ids 0-27 rotated;
   Gen 3 Evolved's 18) with no
   second slot, so there's no older copy to leave as the game's fallback while writing: needs its own way to write safely.
-- **The other pokeemerald-expansion hacks (SoulGold, Elite Redux, ...)**:
+- **The other pokeemerald-expansion hacks (SoulGold and Heartfelt / Origin HeartGold done, below)**:
   Seaglass's way in is there (`Gen3BoxMon`'s packed fields, `ExpansionGen3Rules`, `Gen3SaveFormat.dexOwnedSb1Off`). Each
   still needs its own check: its SaveBlock1 (pockets, flags, vars, where its Pokédex bits sit), its record's bits (older
   builds keep vanilla's 16-bit fields; SoulGold's 96-byte plaintext struct is another thing; Elite Redux's packed 0x4C
@@ -79,8 +119,15 @@ with their own layouts (they were turned away then); each DS cart gets its own t
   ZeroMonData's worked-out stats (HP 10, the rest 5), an emptied record's nickname 11th letter lives above the
   experience, and the 0x895 beside the save-block pointers is another flag: FLAG_SYS_NATIONAL_DEX is retail's 0x896
   (IsNationalPokedexEnabled's own byte and bit, read by disassembling it).
-- **Emerald Rogue, Quetzal, R.O.W.E., Monomyth, Mariomon**: their own party structs (the BOXES tab's notes in CLAUDE.md);
-  not looked at for the editor.
+- **Elite Redux** (looked at 2026-11-25): one 20-sector block, sectors 20-31 blank: no second slot, so it waits with
+  Imperium's (above).
+- **Emerald Rogue** (looked at 2026-11-25, left out: the user's call): two normal slots, 104-byte party records at SaveBlock1
+  + 0x238, money + 0x4A8, one 450-slot bag; the PC's boxes 10-13 hold its own RogueSaveBlock (bytes 0x5DC1-0x8340). The
+  catch is `sRunRestoreBlock`: a run's start snapshots money, party and bag and its end puts them back, so an edit to a
+  save made mid-run is undone (a Pokémon moved into the party lost). It would need its in-a-run flag read and every
+  mid-run save refused; its encryption key's offset (0x4C in the config, 0xAC in a source comment) wants checking too.
+- **Quetzal, R.O.W.E., Monomyth, Mariomon**: their own party structs (the BOXES tab's notes in CLAUDE.md); not looked at
+  for the editor.
 
 ## CFRU's save (Unbound, Radical Red)
 
@@ -109,7 +156,7 @@ quietly). `RomBytes.compact` builds the rules over the ROM, asks every question 
 item and ability, each learnset to level 100, every level's experience, the trade evolutions), then keeps only the 4 KB
 pages that took. Rules are kept per ROM (`Gen3SaveReader.rulesFor`), so Unbound and its translations don't share names.
 
-## SoulGold: what's mapped (2026-11-25), not built yet
+## SoulGold (2026-11-25)
 
 Its save is vanilla's (0xF80 chunks, two slots of 14 sectors, sectors 28-31 left alone; sector 0's bytes past 0xFE0 are
 outside any chunk and stay as they are). The PC block is 15 boxes of 76-byte records from + 4, box names + 0x859C (15 x 9),
@@ -132,7 +179,19 @@ Cyndaquil with every field number, and every field set to 1 to see which bytes m
 - Field numbers: personality 0, OT id 2, species 18, held item 19, moves 21-24, PP 25-28, experience 33, EVs 34-39,
   friendship 40, met location 45, met level 46, met game 47, ball 48, IVs 49-54, egg 55, ability number 56, level 65, max HP
   66, stats 67-71, mail 72, species-or-egg 73, IV word 74.
-What's left: the unknown Growth bytes (0x28-0x2A: PP Ups among them) and the hidden nature, if it has one (set fields
-96-140 one at a time: a batch of them stopped the emulator), then a converter to the editor's 80 / 100-byte records like
-`CfruSave`'s (12-letter names: the 11th and 12th letters kept aside), and v1.2.1's attacks.
+More fields, set one at a time from a saved state (a batch stopped the emulator): language + hidden nature 0x14 (fields 3 / 12,
+expansion's byte), bad-egg / egg bits 0x15 (4 / 6), HP lost + the shiny flag in the u16 at 0x1E (10 / 11, expansion's), PP Ups 0x2A
+(29), contest stats 0x3E-0x43 (30-32, 41, 57, 58), Pokérus 0x44 (42-44); 0x28 / 0x29 still unknown (field 20 is 0x28).
+
+Built: `SoulGoldSave` turns its records into expansion's packed 80 / 100-byte ones (`Gen3SaveFormat.SOULGOLD`, unencrypted:
+`ExpansionTables.plain`; the 11th letter above the experience, the 12th beside the ball, the ability number and 0x28 / 0x29 in the
+ribbons word), the party appended after SaveBlock1, the PC as vanilla's with 15 boxes, and back, byte for byte. **Each slot owns two
+sectors past the slots** (28 / 30 for slot 0, 29 / 31 for slot 1; 0x900 and 0x52C bytes, the pair's data the same), stamped with its
+counter: a slot whose pair says another counter is "corrupted" (the game's message, then the older slot). A write copies the loaded
+slot's pair onto the new slot's with the new counter and their own ids. Its sector writer (0x0822F92A in v1.1.4) also keeps 0x798
+bytes of the PC block's + 0x9B00 in SaveBlock1's last sector from + 0x61A: carried along as part of SaveBlock1's bytes.
+Rules: `ExpansionGen3Rules` over gSpeciesInfo (0x118, the name + 0x33), gMovesInfo (0x48), gItemsInfo (names behind pointers, pockets
+0-7: Items, Medicine, Held Items, Balls, TMs, Mega Stones, Berries, Key Items: `BagPocket.HELD` / `MEGA`) and its TM list (100 TMs,
+HM01-HM10). Checked: v1.1.4 / v1.2 saves (the player's and two from its Discord) read, convert there and back byte for byte and edit;
+edited ones booted in v1.1.4 and v1.2 and the game's RAM held each edit. Not yet: v1.2.1 (its moves packed another way).
 
