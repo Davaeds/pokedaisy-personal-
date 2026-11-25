@@ -83,6 +83,7 @@ class WiiGameActivity : ComponentActivity() {
         private const val POINT_Y0 = 0.06f
         /** How often the companion reads the battle. */
         private const val SAMPLE_MS = 500L
+        private const val CURSOR_MS = 100L
 
         /** Dolphin is set up once per process ([WiiNative.init]); a second game in it reuses that. */
         @Volatile private var initialised = false
@@ -103,6 +104,8 @@ class WiiGameActivity : ComponentActivity() {
     private var keyBits = 0
     private var stickBits = 0
     private var tapA = false
+    /** The companion's battle buttons' presses ([battleInput]), held with the player's. */
+    @Volatile private var steerBits = 0
     /** The remote held sideways (the game's OPTIONS > sideways): the D-pad is turned a quarter. */
     private var sideways = false
     private var pointerX = 0f
@@ -166,13 +169,24 @@ class WiiGameActivity : ComponentActivity() {
             WiiNative.readMemory(intArrayOf(addr.toInt(), size)) ?: throw TelemetryDecodeException("no game")
     }
 
-    /** The battle read every [SAMPLE_MS] into [snapshot] while the game runs. */
+    /** The companion's battle buttons: they steer the game's own menu ([PbrBattleInput]). */
+    private val battleInput = PbrBattleInput(
+        memory,
+        hold = { bits -> steerBits = bits; pushButtons() },
+        pointerOff = { pointerOn = false; WiiNative.setPointer(pointerX, pointerY, false) },
+    )
+
+    /** The battle read every [SAMPLE_MS] into [snapshot] while the game runs; the game's menu cursor more often
+     * ([CURSOR_MS]), for the battle buttons' orange frame. */
     private fun sample() {
         var lastFrames = 0L
         var lastAt = SystemClock.uptimeMillis()
         var state = intent?.getStringExtra(EXTRA_STATE)?.takeIf { com.pokedaisy.app.BuildConfig.DEBUG }
         while (running) {
-            SystemClock.sleep(SAMPLE_MS)
+            repeat((SAMPLE_MS / CURSOR_MS).toInt()) {
+                SystemClock.sleep(CURSOR_MS)
+                if (snapshot.inBattle) battleInput.poll()
+            }
             if (state != null && WiiNative.frames() > 120) {
                 Log.i(TAG, "loading state $state")
                 WiiNative.loadState(state)
@@ -204,7 +218,7 @@ class WiiGameActivity : ComponentActivity() {
         if (presentation != null) return
         val display = (if (Prefs(this).singleScreen) null else Screens.second(this)) ?: return
         presentation = DualScreenPresentation(this, display) { ctx: Context ->
-            ComposeView(ctx).apply { setContent { AppTheme { CompanionScreen(snapshot = snapshot, back = companionBack) } } }
+            ComposeView(ctx).apply { setContent { AppTheme { CompanionScreen(snapshot = snapshot, battleInput = battleInput, back = companionBack) } } }
         }.also { runCatching { it.show() } }
     }
 
@@ -258,7 +272,7 @@ class WiiGameActivity : ComponentActivity() {
     }
 
     private fun pushButtons() {
-        val bits = keyBits or stickBits or (if (tapA) WiiNative.Button.A else 0)
+        val bits = keyBits or stickBits or steerBits or (if (tapA) WiiNative.Button.A else 0)
         if (com.pokedaisy.app.BuildConfig.DEBUG) Log.d(TAG, "buttons ${Integer.toBinaryString(bits)}")
         WiiNative.setButtons(bits)
     }
@@ -343,6 +357,9 @@ class WiiGameActivity : ComponentActivity() {
     private fun registerDebugInput() {
         val receiver = object : android.content.BroadcastReceiver() {
             override fun onReceive(context: Context, intent: android.content.Intent) {
+                // `--es save <file>` / `--es load <file>`: a state of the running game (testing from a battle).
+                intent.getStringExtra("save")?.let { WiiNative.saveState(it); return }
+                intent.getStringExtra("load")?.let { WiiNative.loadState(it); return }
                 if (intent.hasExtra("x")) WiiNative.setPointer(intent.getFloatExtra("x", 0f), intent.getFloatExtra("y", 0f), true)
                 val bits = intent.getIntExtra("bits", 0)
                 WiiNative.setButtons(bits)

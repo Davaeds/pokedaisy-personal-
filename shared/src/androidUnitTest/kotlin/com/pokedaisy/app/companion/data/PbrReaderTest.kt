@@ -53,6 +53,7 @@ class PbrReaderTest {
         assertEquals(6 to 2, butterfree.type1 to butterfree.type2)   // BUG / FLYING
         // The move menu's focus: Magical Leaf, the first.
         assertEquals(0, PbrReader.focus(r))
+        assertEquals(PbrReader.SELECTING_MOVE, PbrReader.selection(r))
     }
 
     @Test fun readsBothTeams() {
@@ -69,6 +70,7 @@ class PbrReaderTest {
     @Test fun followsTheTurn() {
         val t = PbrReader.read(Regions("pbr_battle_asleep"))
         assertEquals(BATTLE_INPUT_ACTION_SELECT, t.battleInputState)
+        assertEquals(PbrReader.SELECTING_ACTION, PbrReader.selection(Regions("pbr_battle_asleep")))
         // IVYSAUR asleep (Gen 4's sleep counter, the status' low 3 bits), BUTTERFREE's Sleep Powder down to 13 PP, in the
         // battler and in its party record.
         assertTrue(t.battleMons[BATTLE_POS_PLAYER_LEFT].status1 and 7L in 1L..7L)

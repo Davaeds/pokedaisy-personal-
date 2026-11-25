@@ -111,6 +111,10 @@ fun BattleControlsScreen(
     /** RUN was picked: the pane stays up until the battle ends, with no "Waiting for your turn" (there's no turn coming). */
     ranAway: Boolean = false,
 ) {
+    // Battle Revolution: the game's own glass menu, whatever BATTLE STYLE says (it has no DS touch screen to follow).
+    if (com.pokedaisy.app.companion.data.battleRevolution) {
+        return PbrBattleControls(activeMon, battleInput, battleInputState, modifier, showHints, onShowInfo, onShowSuggestions, battleInfo)
+    }
     if (style == com.pokedaisy.app.companion.BattleStyle.GEN5 && !gen1Buttons) {
         return Gen5BattleControls(
             activeMon, battleInput, battleInputState, party, modifier, showHints,
@@ -742,7 +746,9 @@ internal fun PlatinumButton(
     val focused by interaction.collectIsFocusedAsState()
     // A battle button's cursor is HeartGold's own: red corner brackets in a white rim, breathing out and back (the user's
     // call, over the app's orange ring); every other button keeps the ring.
-    val hgCursor = (battleButton || pressesGame) && !gen1Buttons
+    // Battle Revolution: its glass, the orange frame drawn with it.
+    val pbr = com.pokedaisy.app.companion.data.battleRevolution
+    val hgCursor = (battleButton || pressesGame) && !gen1Buttons && !pbr
     val pulse = if (hgCursor && ownCursor && (focused || highlighted)) rememberDsCursorPulse(1) else 0f
     val hgPixel = LocalHgPixel.current
     Box(
@@ -750,14 +756,18 @@ internal fun PlatinumButton(
             .alpha(if (enabled) 1f else 0.45f)
             // The D-pad's focus (the companion's window), over the bevel and the content.
             .then(
-                if (hgCursor) Modifier.drawWithContent {
+                if (pbr) Modifier
+                else if (hgCursor) Modifier.drawWithContent {
                     drawContent()
                     if (ownCursor && (focused || highlighted)) drawHgCursor(if (hgPixel.isSpecified) hgPixel.toPx() else 1.5f * gbaPixelPx(), pulse, insideOf = 1)
                 } else Modifier.gbaFocusRing(focused || highlighted, shape),
             )
             .then(
+                if (pbr) Modifier.drawBehind {
+                    drawPbrGlass(androidx.compose.ui.geometry.Rect(Offset.Zero, size), 0.9.dp.toPx(), ownCursor && (focused || highlighted), pressed = false)
+                }
                 // VIEW MODERN: a soft shadow, the colour top to bottom, a light rim along its top, a thin darker edge.
-                if (modernView && !gen1Buttons) Modifier.drawBehind {
+                else if (modernView && !gen1Buttons) Modifier.drawBehind {
                     val r = androidx.compose.ui.geometry.CornerRadius(minOf(16.dp.toPx(), size.minDimension / 2f))
                     CompanionSkins.MODERN.dropShadow?.let { drawSoftShadow(it, r.x) }
                     drawRoundRect(

@@ -26,7 +26,7 @@ val previewScreenSources by extra(listOf(
 val appIncludes = listOf(
     "SettingsActivity.kt", "KeyEvents.kt", "AndroidCoopSettings.kt", "LibraryActivity.kt", "SavesLocation.kt",
     "CoverArtSync.kt", "CoverSync.kt", "DocsStore.kt", "RomFolder.kt", "StorageAccess.kt", "SetupScreen.kt", "AppUpdater.kt", "AppUpdate.kt", "GameSavesAndroid.kt", "RzipSave.kt", "SaveBackups.kt", "AndroidGameInfo.kt", "LibraryOrder.kt", "RomSupportRequest.kt", "RomIntake.kt", "BestEffortShare.kt", "SaveStates.kt", "RomIdentity.kt", "RomArchive.kt", "CompanionSupport.kt", "CoverPicker.kt", "SteamGridDbGames.kt", "SteamGridDbClient.kt", "GameTitles.kt", "SaveEditorActivity.kt", "SaveFileEdits.kt",
-    "RomPatcher.kt", "AndroidRomPatches.kt", "RomCrcs.kt", "n3ds/N3dsCart.kt",
+    "RomPatcher.kt", "AndroidRomPatches.kt", "RomCrcs.kt", "n3ds/N3dsCart.kt", "wii/WiiDisc.kt",
     "ScreenScraperClient.kt", "ScreenScraperUi.kt", "GameMedia.kt", "LauncherScreen.kt", "ThemePackFiles.kt",
     "achievements/**", "AndroidPictures.kt", "SettingsFile.kt", "StatesBrowser.kt", "StatesPages.kt", "JvmDeviceDates.kt", "overlay/OverlayFiles.kt",
     "CloudSettingsPages.kt", "CloudFriendsPages.kt", "cloud/**",
@@ -142,6 +142,8 @@ tasks.register<JavaExec>("render") {
     // (NdsArt), the snapshot read from that save fixture (test-fixtures/resources/fixtures/<name>/mainram.bin).
     systemProperty("ndsRom", (project.findProperty("ndsRom") as String?) ?: "")
     systemProperty("ndsFixture", (project.findProperty("ndsFixture") as String?) ?: "")
+    // -PpbrFixture=true -Pgame=PLATINUM: Battle Revolution's battle (the pbr_battle* fixtures through PbrReader), pbr-* shots.
+    systemProperty("pbrFixture", (project.findProperty("pbrFixture") as String?) ?: "")
     // -PdsBattleShots=<dir>: the ds-battle-* shots over that folder's <game>.png (a DS top screen, 256x192, e.g. nds_dump's
     // battle frames cropped) instead of a plain stand-in. Game art: look at the PNGs, never commit them.
     systemProperty("dsBattleShots", (project.findProperty("dsBattleShots") as String?) ?: "")

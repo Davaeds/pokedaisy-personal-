@@ -148,6 +148,16 @@ object PbrReader {
     /** Which battle menu button is focused, 0-based (the action menu's FIGHT 0, a move 0-3); -1 for none read. */
     fun focus(r: MemoryReader): Int = u8(r.readCoreMemory(FOCUS, 1), 0) - 1
 
+    /** The context's selection state ([SELECTING_ACTION], [SELECTING_MOVE], else the turn or a screen); -1 outside a
+     * battle. Cheap: two words and a byte, for the battle buttons' steering. */
+    fun selection(r: MemoryReader): Int {
+        val system = word(r, ROOT)
+        if (!valid(system)) return -1
+        val ctx = word(r, system + SYSTEM_CONTEXT)
+        if (!valid(ctx)) return -1
+        return u8(r.readCoreMemory(ctx + CONTEXT_SELECTION, 1), 0)
+    }
+
     private val EMPTY = Telemetry(
         frameCounter = 0, inBattle = false, isDoubleBattle = false, mapGroup = 0, mapNum = 0, regionMapSectionId = -1,
         x = 0, y = 0, facingDirection = 0, partyCount = 0, party = emptyList(), battleMons = List(4) { NO_BATTLER },

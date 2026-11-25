@@ -1174,7 +1174,7 @@ fun GameBackdrop(game: GameKind, modifier: Modifier = Modifier.fillMaxSize()) {
     // MY LOOK > COMPANION BACKGROUND: the player's picture, whatever the game.
     if (com.pokedaisy.app.companion.ui.theme.LookBackdrop(companion = true, modifier, OptionColors.backdropScrim)) return
     // VIEW MODERN: its own page, but a 3DS game keeps its own (its smooth skin is the game's).
-    if (modernView && !game.isN3ds) { ModernBackdrop(modifier); return }
+    if (modernView && !game.isN3ds && !com.pokedaisy.app.companion.data.battleRevolution) { ModernBackdrop(modifier); return }
     // Dark mode: the game's art at night, under a blue-black scrim (Gen 1's white nearly all the way).
     val scrim = OptionColors.backdropScrim.let { if (it > 0f && game.isGameBoyGame) 0.9f else it }
     // THEME: the art multiplied by the theme's wash first (its darks stay, its lights take the colour).
@@ -1185,6 +1185,11 @@ fun GameBackdrop(game: GameKind, modifier: Modifier = Modifier.fillMaxSize()) {
         wash?.let { drawRect(it, blendMode = androidx.compose.ui.graphics.BlendMode.Multiply) }
         if (scrim > 0f) drawRect(NIGHT.copy(alpha = scrim))
     } else modifier
+    // Battle Revolution: its menus' blue with the two rings, behind every tab.
+    if (com.pokedaisy.app.companion.data.battleRevolution) {
+        Box(modifier) { PbrBackdrop() }
+        return
+    }
     // Pokemon X: its party screen's striped green, drawn smooth (XyBackdrop).
     if (game.isN3ds) {
         Box(modifier) { XyBackdrop(tint = XyTint.forGame(game)) }

@@ -157,12 +157,35 @@ so the hub's top row lost the pointer and the game backed out of the menu it was
 Wii Remote's Point group to no offset and 40 / 32 degrees after the boot (`SetPointerReach`): an aim of about 0.85 covers
 the picture. WiiGameActivity inverts the fit (x 1.17, y 1.24, +0.06), so the pointer lands under the finger, and a tap's
 A waits until the pointer has rested 200 ms (the game moves its highlight first). Debug builds take exact presses from
-`am broadcast -a com.pokedaisy.app.debug.WII_INPUT --ei bits B --ei ms N [--ef x X --ef y Y]` and log each sample.
+`am broadcast -a com.pokedaisy.app.debug.WII_INPUT --ei bits B --ei ms N [--ef x X --ef y Y]` (or `--es save <file>` /
+`--es load <file>`: a state of the running game) and log each sample.
 
 The emulator draws through SwiftShader (60 fps): the colosseum map and a Pokemon's summary come out black there, the
 game runs on under them.
 
-Not yet: a real device; battle buttons; the one-screen companion window.
+**The game's look** (2026-11-25, the user's call: the companion's UI in the game's own style). Sampled headless off
+PBR's menus (wii_dump shots): dark glass you see the scene through, a grey rim, a white gloss band across a button's
+top, white rounded letters edged in black, an orange (#C96400) frame on the focused button, menu screens on a deep blue
+that lightens to cyan in the middle with two glowing rings. `CompanionSkins.BATTLE_REVOLUTION` (smooth, Nunito
+ExtraBold, its colours in light and dark) carries it to every window while `battleRevolution` runs as PLATINUM;
+`PbrLook.kt` draws what a skin can't: `PbrBackdrop` (rings, no logo: the game's art), `drawPbrGlass` (also
+`PlatinumButton`'s face in PBR), `PbrBattleControls` (the game's action menu: "What will X do?" band, FIGHT over
+POKéMON / GIVE IN; FIGHT opens the four move cards with name, type tag, PP and the verdict, and the B card) and
+`PbrPartyScreen` (the game's party screen: the icon in a round frame with the level under it, name and gender, a red HP
+box and the bright green bar, the right column lower). ui-preview: `gradle render -Pgame=PLATINUM -PpbrFixture=true
+-Ponly=pbr-` (the `pbr_battle*` fixtures through PbrReader).
+
+**Steering** (`wii/PbrBattleInput.kt`, the companion's buttons): the closed loop on the focus byte, the pointer taken
+off the screen first. Checked on the emulator from a state saved in the app (`--es save`; it loads, unlike the Mac
+state): a move card's tap used FIGHT then Dragon Rage (FARFETCH'D 112 -> 72, Dragon Rage's 40), POKéMON opened the game's
+party screen. Two things the game does: the move menu drops presses while it opens (the loop just presses again), and
+left alone a few seconds it turns its camera and hides the menu, so the next press only brings the menu back - an A
+that leaves the game on the same menu with the cursor on the button is pressed again after 1.5 s (safe: A can only pick
+that button). The game's cursor shows as the orange frame on the companion's buttons ([BattleInput.menuCursor], polled
+every 100 ms). POKéMON and GIVE IN press the game's own (its party screen and its "give in?" question).
+
+Not yet: Pokemon icons (the companion's come from a DS cart's art, which a PBR player may not have: they're on the disc
+too); the party screen's slot ids (a switch from the companion); a real device; the one-screen companion window.
 
 ## Milestones
 

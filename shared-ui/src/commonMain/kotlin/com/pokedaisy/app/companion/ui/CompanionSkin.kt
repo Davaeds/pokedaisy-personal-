@@ -236,7 +236,52 @@ object CompanionSkins {
         ),
     )
 
-    // The DS and GBA skins (2026-11-16): each family's colours sampled off its own menus, headless (nds_dump / mgba_dump on
+    /**
+     * Pokemon Battle Revolution (Wii): its menus' dark glass - navy windows you see the backdrop through, white text, a
+     * grey rim, glass buttons with a white gloss band, the yellow of its HP boxes' names for values; smooth corners and
+     * a rounded sans like the game's (Nunito ExtraBold). Sampled off the game's own menus, headless (wii_dump,
+     * 2026-11-25). Lazy: the font is the app's, set up at start. One look in light and dark: the game has only this.
+     */
+    val BATTLE_REVOLUTION: CompanionSkin by lazy {
+        val colors = SkinColors(
+            titleLayers = listOf(PbrColors.Rim to 1, PbrColors.RimInner to 1),
+            titleFill = PbrColors.Bar,
+            titleText = Color.White,
+            titleShadow = PbrColors.TextEdge,
+            listLayers = listOf(PbrColors.Rim to 1, PbrColors.RimInner to 1),
+            listFill = PbrColors.Window,
+            rowSelected = PbrColors.RowSelected,
+            label = Color.White,
+            labelShadow = PbrColors.TextEdge,
+            value = PbrColors.Yellow,
+            valueShadow = PbrColors.TextEdge,
+            tabSelectedFill = PbrColors.GlassLight,
+            tabIdleFill = PbrColors.GlassDark,
+            onBackdrop = Color.White,
+            onBackdropShadow = PbrColors.TextEdge,
+            muted = PbrColors.Muted,
+            mutedShadow = PbrColors.TextEdge,
+            divider = PbrColors.Divider,
+            frameDark = PbrColors.Rim,
+            frameLight = PbrColors.RimInner,
+            buttonLayers = listOf(PbrColors.Rim to 1),
+            buttonFill = PbrColors.GlassLight,
+            buttonText = Color.White,
+            buttonShadow = PbrColors.TextEdge,
+        )
+        CompanionSkin(
+            id = "battle-revolution",
+            smooth = true,
+            font = com.pokedaisy.app.companion.ui.theme.FontSource.get().modern(),
+            fontScale = 0.74f,
+            shadow = SkinShadow.SOFT,
+            gradientFaces = true,
+            colors = colors,
+            darkColors = colors,
+        )
+    }
+
+    // The DS and GBA skins (2026-11-16):each family's colours sampled off its own menus, headless (nds_dump / mgba_dump on
     // the player's saves): windows, text, buttons and the HUD's panels. They keep the app's pixel corners, Pixel Operator and
     // the GBA shadow (the user's rule for the HUD: the font stays Pixel Operator on GBA and DS).
 
@@ -540,7 +585,8 @@ object CompanionSkins {
         GameKind.POKEMON_OMEGA_RUBY, GameKind.POKEMON_ALPHA_SAPPHIRE -> POKEMON_ORAS
         GameKind.POKEMON_SUN, GameKind.POKEMON_MOON -> POKEMON_SM
         GameKind.HEARTGOLD, GameKind.SOULSILVER -> HEARTGOLD
-        GameKind.PLATINUM -> PLATINUM
+        // Battle Revolution runs as PLATINUM (its names and moves) but wears its own Wii menus.
+        GameKind.PLATINUM -> if (com.pokedaisy.app.companion.data.battleRevolution) BATTLE_REVOLUTION else PLATINUM
         GameKind.BLACK, GameKind.WHITE -> UNOVA
         GameKind.BLACK2, GameKind.WHITE2 -> UNOVA2
         GameKind.FIRERED -> FIRERED
