@@ -139,6 +139,8 @@ class GameViewController(
     @Volatile var ndsCpuBoost: Boolean = true
     /** DS RESOLUTION (1 = 1x software 3D, 2-8 = ANGLE Metal GPU 3D). */
     @Volatile var ndsScale: Int = 1
+    /** Invoked on the emulator thread right after `PkApiCore.ndsSetScale(1)` transitions back to software 3D. */
+    @Volatile var onDsSoftwareModeApplied: (() -> Unit)? = null
     /** DS WILD ENCOUNTERS OFF (`PkApiCore.ndsSetWildOff`). */
     @Volatile var dsWildOff: Boolean = false
     /** DS EXP SHARE mode (0 off, 1 SPLIT, 2 FULL EXP) and non-egg party mask (`PkApiCore.ndsExpShare`). */
@@ -192,7 +194,10 @@ class GameViewController(
         if (scale != ndsScaleApplied) {
             PkApiCore.ndsSetScale(scale)
             ndsScaleApplied = scale
-            if (scale <= 1) iosurfaceTextures.clear()
+            if (scale <= 1) {
+                iosurfaceTextures.clear()
+                onDsSoftwareModeApplied?.invoke()
+            }
         }
         val wildOff = dsWildOff
         if (wildOff != wildOffApplied) {
@@ -490,6 +495,8 @@ class GameViewController(
     @Volatile private var active = false
     @Volatile private var stateChanging = false
     private var pauseParked = false
+    /** True while [pause] holds a live park barrier on the emulator thread (false if [pause] timed out). */
+    val isPauseParked: Boolean get() = pauseParked
     private var uiPauseParked = false
     @Volatile private var closed = false
     private val afterCoreStopFired = atomic(false)
@@ -1083,6 +1090,7 @@ class GameViewController(
             afterCoreStop = {}
         }
         beforeSuspend = { true }
+        onDsSoftwareModeApplied = null
     }
 
     /**

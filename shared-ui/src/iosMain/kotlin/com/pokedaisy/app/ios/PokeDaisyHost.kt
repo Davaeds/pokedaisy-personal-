@@ -470,12 +470,15 @@ object PokeDaisyHost {
             g.ndsGameCode = code.orEmpty()
             g.ndsCpuBoost = iosPreferences.dsCpuBoost
             g.ndsScale = iosPreferences.dsResolution
+            g.onDsSoftwareModeApplied = {
+                if (g.ndsScale <= 1 && iosPreferences.dsResolution <= 1) DsGpuBootGuard.clear()
+            }
         }
         g.beforeSuspend = {
             FeatureTips.scheduler?.save()
             val saved = currentCoop.saveForSuspend { g.withState { resume.save() } }
             if (!saved) resumeFailed()
-            if (nds) DsGpuBootGuard.clear()
+            if (nds && g.isPauseParked) DsGpuBootGuard.clear()
             saved
         }
         settings = IosCompanionSettings(romPath, code, g,

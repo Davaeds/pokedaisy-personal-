@@ -436,8 +436,6 @@ internal class IosCompanionSettings(
         iosPreferences.dsResolution = clamped
         if (clamped > 1 && game != null) {
             DsGpuBootGuard.arm()
-        } else if (clamped <= 1) {
-            DsGpuBootGuard.clear()
         }
         game?.ndsScale = clamped
     }

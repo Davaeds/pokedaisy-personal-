@@ -182,7 +182,7 @@ index 08c2208c..6819ede1 100644
  
  class Renderer3D
 diff --git a/src/GPU3D_OpenGL.cpp b/src/GPU3D_OpenGL.cpp
-index 706c75e2..e77fb8c9 100644
+index 706c75e2..9f010af0 100644
 --- a/src/GPU3D_OpenGL.cpp
 +++ b/src/GPU3D_OpenGL.cpp
 @@ -18,6 +18,8 @@
@@ -208,17 +208,7 @@ index 706c75e2..e77fb8c9 100644
  
      if (!OpenGL::CompileVertexFragmentProgram(result->ClearShaderPlain,
              kClearVS, kClearFS,
-@@ -226,7 +233,8 @@ std::unique_ptr<GLRenderer> GLRenderer::New() noexcept
-     glEnableVertexAttribArray(2); // texcoords
-     glVertexAttribIPointer(2, 2, GL_SHORT, 7*4, (void*)(3*4));
-     glEnableVertexAttribArray(3); // attrib
--    glVertexAttribIPointer(3, 3, GL_UNSIGNED_INT, 7*4, (void*)(4*4));
-+    // PokeDaisy: match `in ivec3 vPolygonAttr` in GPU3D_OpenGL_shaders.h (Metal rejects UInt3 -> int3).
-+    glVertexAttribIPointer(3, 3, GL_INT, 7*4, (void*)(4*4));
- 
-     glGenBuffers(1, &result->IndexBufferID);
-     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, result->IndexBufferID);
-@@ -234,10 +242,12 @@ std::unique_ptr<GLRenderer> GLRenderer::New() noexcept
+@@ -234,10 +241,12 @@ std::unique_ptr<GLRenderer> GLRenderer::New() noexcept
  
      glGenFramebuffers(1, &result->MainFramebuffer);
      glGenFramebuffers(1, &result->DownscaleFramebuffer);
@@ -233,7 +223,7 @@ index 706c75e2..e77fb8c9 100644
  
      // depth/stencil buffer
      glGenTextures(1, &result->DepthBufferTex);
-@@ -253,7 +263,7 @@ std::unique_ptr<GLRenderer> GLRenderer::New() noexcept
+@@ -253,7 +262,7 @@ std::unique_ptr<GLRenderer> GLRenderer::New() noexcept
      // downscale framebuffer for display capture (always 256x192)
      glGenTextures(1, &result->DownScaleBufferTex);
      SetupDefaultTexParams(result->DownScaleBufferTex);
@@ -242,7 +232,7 @@ index 706c75e2..e77fb8c9 100644
  
      glEnable(GL_BLEND);
      glBlendEquationSeparate(GL_FUNC_ADD, GL_MAX);
-@@ -276,7 +286,8 @@ std::unique_ptr<GLRenderer> GLRenderer::New() noexcept
+@@ -276,7 +285,8 @@ std::unique_ptr<GLRenderer> GLRenderer::New() noexcept
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -252,7 +242,7 @@ index 706c75e2..e77fb8c9 100644
  
      glBindFramebuffer(GL_FRAMEBUFFER, 0);
  
-@@ -292,7 +303,10 @@ GLRenderer::~GLRenderer()
+@@ -292,7 +302,10 @@ GLRenderer::~GLRenderer()
  
      glDeleteFramebuffers(1, &MainFramebuffer);
      glDeleteFramebuffers(1, &DownscaleFramebuffer);
@@ -264,7 +254,7 @@ index 706c75e2..e77fb8c9 100644
      glDeleteTextures(1, &DepthBufferTex);
      glDeleteTextures(1, &AttrBufferTex);
      glDeleteTextures(1, &DownScaleBufferTex);
-@@ -339,28 +353,15 @@ void GLRenderer::SetRenderSettings(bool betterpolygons, int scale) noexcept
+@@ -339,28 +352,15 @@ void GLRenderer::SetRenderSettings(bool betterpolygons, int scale) noexcept
  
      ScreenW = 256 * scale;
      ScreenH = 192 * scale;
@@ -296,7 +286,7 @@ index 706c75e2..e77fb8c9 100644
  
      glBindFramebuffer(GL_FRAMEBUFFER, 0);
  
-@@ -369,6 +370,68 @@ void GLRenderer::SetRenderSettings(bool betterpolygons, int scale) noexcept
+@@ -369,6 +369,68 @@ void GLRenderer::SetRenderSettings(bool betterpolygons, int scale) noexcept
  }
  
  
@@ -365,7 +355,7 @@ index 706c75e2..e77fb8c9 100644
  void GLRenderer::SetupPolygon(GLRenderer::RendererPolygon* rp, Polygon* polygon) const
  {
      rp->PolyData = polygon;
-@@ -427,10 +490,10 @@ u32* GLRenderer::SetupVertex(const Polygon* poly, int vid, const Vertex* vtx, u3
+@@ -427,10 +489,10 @@ u32* GLRenderer::SetupVertex(const Polygon* poly, int vid, const Vertex* vtx, u3
      while (z > 0xFFFF) { z >>= 1; zshift++; }
  
      u32 x, y;
@@ -379,7 +369,7 @@ index 706c75e2..e77fb8c9 100644
      }
      else
      {
-@@ -476,6 +539,45 @@ u32* GLRenderer::SetupVertex(const Polygon* poly, int vid, const Vertex* vtx, u3
+@@ -476,6 +538,45 @@ u32* GLRenderer::SetupVertex(const Polygon* poly, int vid, const Vertex* vtx, u3
      return vptr;
  }
  
@@ -425,7 +415,7 @@ index 706c75e2..e77fb8c9 100644
  void GLRenderer::BuildPolygons(GLRenderer::RendererPolygon* polygons, int npolys)
  {
      u32* vptr = &VertexBuffer[0];
-@@ -489,6 +591,15 @@ void GLRenderer::BuildPolygons(GLRenderer::RendererPolygon* polygons, int npolys
+@@ -489,6 +590,15 @@ void GLRenderer::BuildPolygons(GLRenderer::RendererPolygon* polygons, int npolys
          RendererPolygon* rp = &polygons[i];
          Polygon* poly = rp->PolyData;
  
@@ -441,7 +431,7 @@ index 706c75e2..e77fb8c9 100644
          rp->IndicesOffset = iidx;
          rp->NumIndices = 0;
  
-@@ -625,8 +736,8 @@ void GLRenderer::BuildPolygons(GLRenderer::RendererPolygon* polygons, int npolys
+@@ -625,8 +735,8 @@ void GLRenderer::BuildPolygons(GLRenderer::RendererPolygon* polygons, int npolys
                  cS *= cW;
                  cT *= cW;
  
@@ -452,7 +442,7 @@ index 706c75e2..e77fb8c9 100644
  
                  u32 w = (u32)cW;
  
-@@ -677,6 +788,14 @@ void GLRenderer::BuildPolygons(GLRenderer::RendererPolygon* polygons, int npolys
+@@ -677,6 +787,14 @@ void GLRenderer::BuildPolygons(GLRenderer::RendererPolygon* polygons, int npolys
              }
          }
  
@@ -467,7 +457,7 @@ index 706c75e2..e77fb8c9 100644
          rp->EdgeIndicesOffset = eidx;
          rp->NumEdgeIndices = 0;
  
-@@ -752,9 +871,9 @@ int GLRenderer::RenderPolygonEdgeBatch(int i) const
+@@ -752,9 +870,9 @@ int GLRenderer::RenderPolygonEdgeBatch(int i) const
  void GLRenderer::RenderSceneChunk(const GPU3D& gpu3d, int y, int h)
  {
      u32 flags = 0;
@@ -479,7 +469,7 @@ index 706c75e2..e77fb8c9 100644
  
      GLboolean fogenable = (gpu3d.RenderDispCnt & (1<<7)) ? GL_TRUE : GL_FALSE;
  
-@@ -1054,6 +1173,7 @@ void GLRenderer::RenderSceneChunk(const GPU3D& gpu3d, int y, int h)
+@@ -1054,6 +1172,7 @@ void GLRenderer::RenderSceneChunk(const GPU3D& gpu3d, int y, int h)
  
      if (gpu3d.RenderDispCnt & 0x00A0) // fog/edge enabled
      {
@@ -487,7 +477,7 @@ index 706c75e2..e77fb8c9 100644
          glColorMaski(0, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
          glColorMaski(1, GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
  
-@@ -1115,13 +1235,39 @@ void GLRenderer::RenderSceneChunk(const GPU3D& gpu3d, int y, int h)
+@@ -1115,13 +1234,39 @@ void GLRenderer::RenderSceneChunk(const GPU3D& gpu3d, int y, int h)
  
  void GLRenderer::RenderFrame(GPU& gpu)
  {
@@ -529,7 +519,7 @@ index 706c75e2..e77fb8c9 100644
      ShaderConfig.uDispCnt = gpu.GPU3D.RenderDispCnt;
  
      for (int i = 0; i < 32; i++)
-@@ -1171,9 +1317,7 @@ void GLRenderer::RenderFrame(GPU& gpu)
+@@ -1171,9 +1316,7 @@ void GLRenderer::RenderFrame(GPU& gpu)
      ShaderConfig.uFogShift = gpu.GPU3D.RenderFogShift;
  
      glBindBuffer(GL_UNIFORM_BUFFER, ShaderConfigUBO);
@@ -540,7 +530,7 @@ index 706c75e2..e77fb8c9 100644
  
      // SUCKY!!!!!!!!!!!!!!!!!!
      // TODO: detect when VRAM blocks are modified!
-@@ -1204,14 +1348,14 @@ void GLRenderer::RenderFrame(GPU& gpu)
+@@ -1204,14 +1347,14 @@ void GLRenderer::RenderFrame(GPU& gpu)
          else if (mask & (1<<5)) vram = gpu.VRAM_F;
          else if (mask & (1<<6)) vram = gpu.VRAM_G;
  
@@ -557,7 +547,7 @@ index 706c75e2..e77fb8c9 100644
  
      glDisable(GL_BLEND);
      glColorMaski(0, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-@@ -1252,20 +1396,17 @@ void GLRenderer::RenderFrame(GPU& gpu)
+@@ -1252,20 +1395,17 @@ void GLRenderer::RenderFrame(GPU& gpu)
          glDrawArrays(GL_TRIANGLES, 0, 2*3);
      }
  
@@ -583,7 +573,7 @@ index 706c75e2..e77fb8c9 100644
                  firsttrans = npolys;
  
              npolys++;
-@@ -1282,7 +1423,8 @@ void GLRenderer::RenderFrame(GPU& gpu)
+@@ -1282,7 +1422,8 @@ void GLRenderer::RenderFrame(GPU& gpu)
          glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, NumIndices * 2, IndexBuffer);
          glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, EdgeIndicesOffset * 2, NumEdgeIndices * 2, IndexBuffer + EdgeIndicesOffset);
  
@@ -593,7 +583,7 @@ index 706c75e2..e77fb8c9 100644
      }
  }
  
-@@ -1296,16 +1438,30 @@ void GLRenderer::PrepareCaptureFrame()
+@@ -1296,16 +1437,30 @@ void GLRenderer::PrepareCaptureFrame()
      glBindFramebuffer(GL_READ_FRAMEBUFFER, MainFramebuffer);
      glReadBuffer(GL_COLOR_ATTACHMENT0);
      glBindFramebuffer(GL_DRAW_FRAMEBUFFER, DownscaleFramebuffer);
@@ -626,7 +616,7 @@ index 706c75e2..e77fb8c9 100644
      CurGLCompositor.RenderFrame(gpu, *this);
  }
  
-@@ -1321,9 +1477,24 @@ u32* GLRenderer::GetLine(int line)
+@@ -1321,9 +1476,24 @@ u32* GLRenderer::GetLine(int line)
      if (line == 0)
      {
          glBindBuffer(GL_PIXEL_PACK_BUFFER, PixelbufferID);
@@ -651,7 +641,7 @@ index 706c75e2..e77fb8c9 100644
      }
  
      u64* ptr = (u64*)&Framebuffer[stride * line];
-@@ -1340,7 +1511,7 @@ u32* GLRenderer::GetLine(int line)
+@@ -1340,7 +1510,7 @@ u32* GLRenderer::GetLine(int line)
  
  void GLRenderer::SetupAccelFrame()
  {

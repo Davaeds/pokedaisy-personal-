@@ -27,6 +27,7 @@ val buildIosCore by tasks.registering(Exec::class) {
     inputs.files(
         rootDir.resolve("third_party/patches/melonds-pokedaisy.patch"),
         rootDir.resolve("third_party/patches/melonds-pokedaisy-mmap.patch"),
+        rootDir.resolve("third_party/patches/melonds-pokedaisy-metal.patch"),
         rootDir.resolve("third_party/patches/apply_melonds_patch.cmake"),
     )
     inputs.files(fileTree(rootDir.resolve("third_party/melonds")) {

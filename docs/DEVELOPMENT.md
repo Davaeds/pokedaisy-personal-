@@ -3577,10 +3577,11 @@ frame, which then read 3D lines not drawn yet: black rows on the Thor, never on 
 patch's `EnableRenderThread` starts none on a skipped frame now, and `RenderFrame` drops and logs any left over -
 nds_dump prints `3D: dropped ...`), its OpenGL renderer ported to OpenGL ES (DS RESOLUTION, below) and the
 JIT with fast memory (since 2026-11-09; melonDS's own fault handler, set up with the JIT either way, takes the faults in
-compiled code and passes the rest on to crash reporting's). Our changes are two ordered patches,
-`third_party/patches/melonds-pokedaisy.patch` and `third_party/patches/melonds-pokedaisy-mmap.patch`, applied
-independently in order to the submodule's working tree at configure time by `apply_melonds_patch.cmake` (already-applied
-patches are left alone, so existing checkouts with only the base patch upgrade cleanly):
+compiled code and passes the rest on to crash reporting's). Our changes are three ordered patches,
+`third_party/patches/melonds-pokedaisy.patch`, `third_party/patches/melonds-pokedaisy-mmap.patch`, and
+`third_party/patches/melonds-pokedaisy-metal.patch`, applied independently in order to the submodule's working tree at
+configure time by `apply_melonds_patch.cmake` (already-applied patches are left alone, so existing checkouts with only
+the base or base+mmap patches upgrade cleanly):
 - `melonds-pokedaisy.patch`: EXPAND's GPU3D hooks (every polygon past culling, the lists' swap at VBlank, the clipper),
   the software renderer's column range, fast-forward's frame skip (`GPU::SkipDraw` / `SkipDrawNext`: no 2D lines or 3D
   render on a frame nobody sees, decided at line 215 where the next frame's 3D starts, never while display capture is on),
@@ -3588,21 +3589,28 @@ patches are left alone, so existing checkouts with only the base patch upgrade c
   the emulation thread).
 - `melonds-pokedaisy-mmap.patch`: custom-deleter / `MAP_PRIVATE` `mmap`-backed ROM buffers in `NDSCart` and overflow-safe
   ROM bounds validation across `NDSCart`, `NDS`, and `DSi` direct boot.
+- `melonds-pokedaisy-metal.patch`: `GL_INT` for vertex attribute 3 (`vPolygonAttr`) in `GPU3D_OpenGL.cpp` to match
+  `in ivec3 vPolygonAttr` in `GPU3D_OpenGL_shaders.h` (Apple Metal / ANGLE strictly rejects `MTLAttributeFormatUInt3` -> `int3`).
 
-Keep the two patches separate — do not fold mmap/bounds hunks into `melonds-pokedaisy.patch`. To regenerate either patch
-without touching a dirty `third_party/melonds` working tree, use a disposable detached worktree at the pinned submodule
-commit (`TMP=$(mktemp -d) && git -C third_party/melonds worktree add --detach "$TMP" HEAD`):
+Keep the three patches separate — do not fold mmap/bounds or Metal hunks into `melonds-pokedaisy.patch`. To regenerate
+any patch without touching a dirty `third_party/melonds` working tree, use a disposable detached worktree at the pinned
+submodule commit (`TMP=$(mktemp -d) && git -C third_party/melonds worktree add --detach "$TMP" HEAD`):
+- To update `melonds-pokedaisy-metal.patch`: apply `melonds-pokedaisy.patch` and `melonds-pokedaisy-mmap.patch` in `"$TMP"`,
+  stage them (`git -C "$TMP" add -A`), apply `melonds-pokedaisy-metal.patch` and edit, export
+  `git -C "$TMP" diff > third_party/patches/melonds-pokedaisy-metal.patch`, then clean up with
+  `git -C third_party/melonds worktree remove --force "$TMP"`.
 - To update `melonds-pokedaisy-mmap.patch`: apply `melonds-pokedaisy.patch` in `"$TMP"`, stage it
   (`git -C "$TMP" add -A`), apply `melonds-pokedaisy-mmap.patch` and make your mmap/bounds edits (or copy edited files
-  into `"$TMP"`), export `git -C "$TMP" diff > third_party/patches/melonds-pokedaisy-mmap.patch`, then clean up with
+  into `"$TMP"`), export `git -C "$TMP" diff > third_party/patches/melonds-pokedaisy-mmap.patch`, verify
+  `melonds-pokedaisy-metal.patch` still applies cleanly on top, then clean up with
   `git -C third_party/melonds worktree remove --force "$TMP"`.
 - To update `melonds-pokedaisy.patch`: apply only `melonds-pokedaisy.patch` in `"$TMP"`, edit, export
-  `git -C "$TMP" diff > third_party/patches/melonds-pokedaisy.patch`, verify `melonds-pokedaisy-mmap.patch` still applies
-  cleanly on top, then remove `"$TMP"`.
+  `git -C "$TMP" diff > third_party/patches/melonds-pokedaisy.patch`, verify `melonds-pokedaisy-mmap.patch` and
+  `melonds-pokedaisy-metal.patch` still apply cleanly on top, then remove `"$TMP"`.
 
 `.gitmodules` sets `ignore = dirty` on the submodule, so the applied patches don't show in `git status`;
 `scripts/check_melonds_patch.py` (in `make check`) fails when the tree holds anything other than the ordered patch set
-(an unexported edit or a stray file). Moving the submodule means re-making both patches. melonDS and its bundled pieces
+(an unexported edit or a stray file). Moving the submodule means re-making all three patches. melonDS and its bundled pieces
 (FatFs, Teakra, xxHash, tiny-AES-c, blip_buf, Dolphin's code) are in NOTICE and the LICENSES page.
 
 **The app side.** Portable DS core files live in `shared/src/commonMain/cpp/nds/` (wired via

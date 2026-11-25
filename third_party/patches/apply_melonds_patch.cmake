@@ -3,12 +3,14 @@
 #      skip (GPU::SkipDraw), OpenGL ES 3.2 port, and NDS::Current as a plain static.
 #   2. melonds-pokedaisy-mmap.patch: custom-deleter / MAP_PRIVATE mmap ROM backing in NDSCart::CartCommon plus
 #      unpadded ROM bounds validation (ParseROM, SetupDirectBoot, DecryptSecureArea, Checksum, wrapped zero-fill).
+#   3. melonds-pokedaisy-metal.patch: match GL_INT vertex attribute 3 to `in ivec3 vPolygonAttr` for ANGLE Metal.
 # Each patch is checked and applied independently at configure time so clean checkouts, checkouts with only the base
-# patch pre-applied, and already-upgraded checkouts all configure cleanly.
+# or base+mmap patches pre-applied, and already-upgraded checkouts all configure cleanly.
 #   include(.../apply_melonds_patch.cmake) after setting MELONDS_DIR
 set(PK_MELONDS_PATCHES
     "${CMAKE_CURRENT_LIST_DIR}/melonds-pokedaisy.patch"
-    "${CMAKE_CURRENT_LIST_DIR}/melonds-pokedaisy-mmap.patch")
+    "${CMAKE_CURRENT_LIST_DIR}/melonds-pokedaisy-mmap.patch"
+    "${CMAKE_CURRENT_LIST_DIR}/melonds-pokedaisy-metal.patch")
 
 foreach(PK_MELONDS_PATCH IN LISTS PK_MELONDS_PATCHES)
     get_filename_component(PK_PATCH_NAME "${PK_MELONDS_PATCH}" NAME)
