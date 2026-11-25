@@ -14,8 +14,10 @@ import okio.Path
  * forms), each the male face's file id, a picture's, the female face's and its picture's (the type byte 0x0C after each).
  */
 object PbrArt {
-    /** Under rom-art: `<species>.png` (48 x 48) and `shiny/<species>.png`. */
+    /** Under rom-art: `<species>.png` (48 x 48) and `shiny/<species>.png`; the female faces under [FEMALE] the same way
+     * (the male face again where the game draws them alike). */
     const val FACES = "wii/pbr/faces"
+    const val FEMALE = "female"
 
     /** The two archives [extract] reads off the disc, and the table's file. */
     const val FACE_ARCHIVE = "menu_face.fsys"
@@ -26,7 +28,7 @@ object PbrArt {
     const val FACE = 48
 
     /** Bump when what [extract] writes changes (the marker beside the faces). */
-    private const val VERSION = 1
+    private const val VERSION = 2
     private const val MARKER = "$FACES/.done"
 
     /** The disc's faces are in [dir] already (this [VERSION]). */
@@ -39,14 +41,17 @@ object PbrArt {
         val table = Fsys.files(tableArchive)[TABLE_FILE] ?: return false
         val faces = Fsys.files(faceArchive)
         val ids = faceIds(table)
+        val femaleIds = faceIds(table, female = true)
         if (ids.size < SPECIES) return false
         var wrote = 0
         for (species in 1..SPECIES) {
-            val tex = faces[ids[species - 1]] ?: continue
-            val img = GxTexture.decode(tex) ?: continue
-            write(dir, "$FACES/$species.png", img.crop(0, 0, FACE, FACE).png())
-            if (img.height >= 2 * FACE) write(dir, "$FACES/shiny/$species.png", img.crop(0, FACE, FACE, FACE).png())
-            wrote++
+            for ((sub, id) in listOf("" to ids[species - 1], "$FEMALE/" to (femaleIds.getOrNull(species - 1) ?: ids[species - 1]))) {
+                val tex = faces[id] ?: continue
+                val img = GxTexture.decode(tex) ?: continue
+                write(dir, "$FACES/$sub$species.png", img.crop(0, 0, FACE, FACE).png())
+                if (img.height >= 2 * FACE) write(dir, "$FACES/${sub}shiny/$species.png", img.crop(0, FACE, FACE, FACE).png())
+                if (sub.isEmpty()) wrote++
+            }
         }
         if (wrote < SPECIES) return false
         write(dir, MARKER, "v$VERSION".encodeToByteArray())
@@ -55,12 +60,14 @@ object PbrArt {
 
     private const val SPECIES = 493
 
-    /** The species table's male faces, in order (BULBASAUR first): its header's count at 0, records from the offset at 8. */
-    internal fun faceIds(table: ByteArray): List<Int> {
+    /** The species table's male faces (or [female] ones, a record's third word), in order (BULBASAUR first): its
+     * header's count at 0, records from the offset at 8. */
+    internal fun faceIds(table: ByteArray, female: Boolean = false): List<Int> {
         if (table.size < 0x10) return emptyList()
         val count = u32(table, 0).toInt()
         val start = u32(table, 8).toInt()
-        return (0 until count).map { start + it * 16 }.takeWhile { it + 16 <= table.size }.map { u16(table, it) }
+        val at = if (female) 8 else 0
+        return (0 until count).map { start + it * 16 }.takeWhile { it + 16 <= table.size }.map { u16(table, it + at) }
     }
 
     private fun write(dir: Path, path: String, bytes: ByteArray) {

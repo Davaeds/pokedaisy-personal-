@@ -68,6 +68,8 @@ class PbrArtTest {
         val table = be32(2) + be32(0x10) + be32(0x10) + ByteArray(4) +
             be16(0x2286) + ByteArray(14) + be16(0x2287) + ByteArray(14)
         assertEquals(listOf(0x2286, 0x2287), PbrArt.faceIds(table))
+        val withFemale = be32(1) + be32(0x10) + be32(0x10) + ByteArray(4) + be16(0x2288) + ByteArray(6) + be16(0x2289) + ByteArray(6)
+        assertEquals(listOf(0x2289), PbrArt.faceIds(withFemale, female = true))
     }
 
     @Test fun rebuildsEveryFaceFromTheDisc() {
@@ -81,6 +83,11 @@ class PbrArtTest {
                 assertTrue("$species", File(out, "${PbrArt.FACES}/$species.png").length() > 100)
                 assertTrue("$species shiny", File(out, "${PbrArt.FACES}/shiny/$species.png").length() > 100)
             }
+            // Female faces for every species: PIKACHU's apart (the game draws her tail), BULBASAUR's the male one again.
+            val f = "${PbrArt.FACES}/${PbrArt.FEMALE}"
+            assertTrue(File(out, "$f/25.png").length() > 100 && File(out, "$f/shiny/25.png").length() > 100)
+            assertTrue(!File(out, "$f/25.png").readBytes().contentEquals(File(out, "${PbrArt.FACES}/25.png").readBytes()))
+            assertArrayEquals(File(out, "${PbrArt.FACES}/1.png").readBytes(), File(out, "$f/1.png").readBytes())
             // The table's first record is BULBASAUR's (the US disc's file 0x2286).
             val table = Fsys.files(File(dir, PbrArt.TABLE_ARCHIVE).readBytes())[PbrArt.TABLE_FILE]!!
             assertEquals(0x2286, PbrArt.faceIds(table).first())

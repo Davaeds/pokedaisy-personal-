@@ -223,8 +223,12 @@ Not over the boot (the first 600 frames). Checked on the emulator: CLOSE GAME wr
 the battle, a changed digest set it aside. R2 held (a key, or the analog trigger past half way) runs the game at 300%:
 not tried yet (the emulator can't hold a trigger).
 
-Not yet: the female faces (the table has them; the icon path goes by species alone); the switch after a faint (the
-same screen, not tried); a real device; save state slots.
+Female faces (same day): PbrArt writes each species' female face (the table's third word) under `female/`, the male
+face again where the game draws them alike, and `monIconAsset` picks it for a female Pokemon while `battleRevolution`
+runs (a battler by its party record's gender, matched by personality). `PbrArtTest`: PIKACHU's apart, BULBASAUR's the
+same.
+
+Not yet: the switch after a faint (the same screen, not tried); a real device; save state slots.
 
 ## Milestones
 
