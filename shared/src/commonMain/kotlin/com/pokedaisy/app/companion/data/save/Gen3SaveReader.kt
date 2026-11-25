@@ -98,10 +98,11 @@ object Gen3SaveReader {
      * [HACKS] now, its records read packed.)
      * - Recharged Yellow: a SaveBlock1 of its own past the bag (Recharged Emerald's is in [HACKS]).
      * - Clover: FireRed's save under an Emerald header.
+     * - Elysium (both parts): SaveBlock1 chunks of their own sizes, data in the sectors' tails (read as "corrupted").
      */
     private val NOT_RETAIL_SAVES = with(com.pokedaisy.app.companion.data.TelemetrySampler) {
         setOf(
-            CLOVER_V1_3_3_SHA1,
+            CLOVER_V1_3_3_SHA1, ELYSIUM_V2_5_0_A_SHA1, ELYSIUM_V2_5_0_B_SHA1,
             RECHARGED_YELLOW_V1_8_0_SHA1, RECHARGED_YELLOW_V1_9_0_SHA1, RECHARGED_YELLOW_V1_9_4_SHA1, RECHARGED_YELLOW_V1_9_7_SHA1,
         )
     }
