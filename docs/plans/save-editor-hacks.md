@@ -56,12 +56,31 @@ save with each party level matching its experience and every species, move and i
 with their own layouts (they were turned away then); each DS cart gets its own tables and trade family. What it found and what changed:
 - Elysium (both parts) was offered and then called "corrupted" (it saves in CFRU's chunks): turned away then, `ELYSIUM` now.
 - Retail Emerald's Magma Emblem / Old Sea Map (375 / 376) had no names (the shared table stops at 374).
-- Heartfelt Gold opened as plain HeartGold (species past 493, moves past 467): `readSaveTables` turns it away.
+- Heartfelt Gold opened as plain HeartGold (species past 493, moves past 467): `readSaveTables` turned it away; it has its own
+  tables now (below).
 - Blaze Black 2 / Volt White 2 Redux changed 15 TMs; the Gen 5 editor used retail Black's list for every cart: it reads
   each cart's own from its ARM9 now (`NdsArt.gen5TmMoves`). Sacred Gold / Storm Silver keep HeartGold's 100 (checked).
 - DS hacks edited in place trade only with the same hack (the user's call, 2026-11-25): `Gen4GameData.family` /
   `Gen5GameData.family` (`renegade-platinum`, `sacred-gold` for both, `redux` for both), and Pal Park / Poké Transfer
   are for the retail games only.
+
+## Heartfelt Gold (2026-11-25)
+
+hg-engine over the US HeartGold, mapped from the player's save and its cart (`Gen4Layout.HEARTFELT`, `NdsArt.heartfeltSaveTables`):
+- The save: HG / SS's footers, the general block 0xFFA0, the PC block 0x1E4FC at 0x10000 (30 boxes of 0x1000, curBox 0x1E000, the
+  modified flags 0x1E004, names 0x1E008). The bag grown (245 / 92 / 101 / 12 / 40 / 64 / 26 / 30), everything after it 0x1F0 later.
+- Its Pokédex (+0x14A8): retail's struct, the caught bits widened to 0xC0 bytes from +0x04 (a bit per species id), the seen bits at
+  +0x400, the seen genders at +0x500 / +0x600; Spinda, the forms, Unown, the languages (to ARCEUS) and the National byte where retail
+  has them. Deoxys' nibbles still sit at caught / seen + 60, which only form ids (505-512) would use.
+- The record (hg-engine's pokemon.h): retail's 136 bytes, but experience 21 bits with the ability's ninth bit at bit 31 of that word
+  (`Gen4GameData.hgEngine`). A hidden ability isn't one of the personal record's two: a reroll keeps it.
+- The cart: personal records `/a/0/0/2` (1535, 44 bytes; abilities a byte), the level-up moves one table in `/a/0/3/3` member 0 (41
+  u32 a species: move, then level; 0xFFFF ends), evolutions `/a/0/3/4` (9 x 6 bytes, a form in a target's bits 11-15), TM / HM bits
+  `/a/0/2/8` member 14 (44 bytes a species; the personal records' are empty), hidden abilities member 7, item data `/a/0/1/7` at each
+  item's own id (2685). Its TMs are HeartGold's.
+- Checked: the player's save edited (money, a level, IVs, a nature, friendship, a new move, five Super Potions, the dex) booted in
+  nds_dump, the party summary and the bag showing each, saved in the game on top and read back (`Gen4SaveTest.heartfeltGoldSave`,
+  `HEARTFELT_EDIT_OUT` / `HEARTFELT_READBACK`).
 
 ## Not yet, and why
 

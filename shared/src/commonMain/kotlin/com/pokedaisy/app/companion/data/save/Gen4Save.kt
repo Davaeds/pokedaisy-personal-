@@ -39,6 +39,12 @@ enum class Gen4Layout(
      * [MEISTER_SPECIES] order) from [dexLanguages]; the later games keep a byte for every species.
      */
     val meisterLanguages: Boolean = false,
+    /** The PC's boxes (hg-engine's EXPAND_PC_BOXES: 30). */
+    val boxCount: Int = 18,
+    /** The seen bits and the two seen-gender arrays in struct Pokedex (Heartfelt Gold moved them past its widened caught bits). */
+    val dexSeen: Int = 0x44, val dexGender0: Int = 0x84, val dexGender1: Int = 0xC4,
+    /** The last species with a language byte ([dexLanguages] + species). */
+    val languageLast: Int = 493,
 ) {
     HGSS(
         "HEARTGOLD / SOULSILVER", 0xF628, 0xF700, 0x12310, trainer = 0x64, party = 0x90, aprijuice = 0x98 + 6 * 0xEC,
@@ -63,15 +69,31 @@ enum class Gen4Layout(
         dex = 0x12DC, dexLanguages = 0x129, dexInternational = -1, dexUnownCaught = -1, dexPichu = -1,
         dexRotom = -1, dexShaymin = -1, dexGiratina = -1, dexNational = 0x139, region = "SINNOH", meisterLanguages = true,
     ),
+    // Heartfelt Gold (hg-engine over the US HeartGold, the player's save): 30 PC boxes (the PC block 0x1E4FC at 0x10000), the
+    // bag grown (Items 245, Key Items 92, Balls 26) and everything after it 0x1F0 later. Its Pokédex keeps retail's struct but
+    // widens the caught bits to every species id (0xC0 bytes from +0x04) and moves the seen bits to +0x400, the seen genders
+    // to +0x500 / +0x600 (a bit per species id); the languages stay a byte each to ARCEUS.
+    HEARTFELT(
+        "HEARTFELT GOLD", 0xFFA0, 0x10000, 0x1E4FC, trainer = 0x64, party = 0x90, aprijuice = 0x98 + 6 * 0xEC,
+        boxes = 0, boxStride = 0x1000, curBox = 0x1E000, boxNames = 0x1E008, modifiedFlags = 0x1E004,
+        bag = 0x644, pocketSizes = intArrayOf(245, 92, 101, 12, 40, 64, 26, 30),
+        dex = 0x14A8, dexLanguages = 0x144, dexInternational = 0x335, dexUnownCaught = 0x128, dexPichu = 0x33E,
+        dexRotom = 0x338, dexShaymin = 0x33C, dexGiratina = 0x33D, dexNational = 0x337, region = "JOHTO",
+        boxCount = 30, dexSeen = 0x400, dexGender0 = 0x500, dexGender1 = 0x600,
+    ),
     ;
 
     val partyMons: Int get() = party + 8
 
     /** Platinum's save code (a footer per block, each block's copy picked on its own): Platinum, Diamond and Pearl. */
-    val sinnohSave: Boolean get() = this != HGSS
+    val sinnohSave: Boolean get() = this == PLATINUM || this == DP
+
+    /** boxModifiedFlag with every box set. */
+    val allBoxesModified: Long get() = (1L shl boxCount) - 1
 
     /** Where the Pokédex keeps the languages [species] was caught in (a bit each), or -1 where it keeps none. */
     fun languageByte(species: Int): Int = when {
+        species > languageLast -> -1
         !meisterLanguages -> dexLanguages + species
         else -> MEISTER_SPECIES.indexOf(species).let { if (it < 0) -1 else dexLanguages + it }
     }
@@ -129,7 +151,7 @@ class Gen4SaveFile private constructor(
         val next = (counter + 1) and 0xFFFFFFFFL
         val g = general.copyOf()
         val p = pc.copyOf()
-        if (l.modifiedFlags >= 0) putU32(p, l.modifiedFlags, ALL_BOXES_MODIFIED)
+        if (l.modifiedFlags >= 0) putU32(p, l.modifiedFlags, l.allBoxesModified)
         if (!l.sinnohSave) {
             hgssFooter(g, next, 0)
             hgssFooter(p, next, 1)
@@ -194,12 +216,12 @@ class Gen4SaveFile private constructor(
 
         fun parse(bytes: ByteArray): Parsed {
             if (bytes.size < SIZE) return Parsed.Failed(tr("This isn't a Diamond, Pearl, HeartGold, SoulSilver or Platinum save"))
-            return parseHgss(bytes) ?: parseSinnoh(bytes, Gen4Layout.PLATINUM) ?: parseSinnoh(bytes, Gen4Layout.DP)
+            return parseHgss(bytes, Gen4Layout.HGSS) ?: parseHgss(bytes, Gen4Layout.HEARTFELT)
+                ?: parseSinnoh(bytes, Gen4Layout.PLATINUM) ?: parseSinnoh(bytes, Gen4Layout.DP)
                 ?: Parsed.Failed(tr("This isn't a Diamond, Pearl, HeartGold, SoulSilver or Platinum save, or it's damaged"))
         }
 
-        private fun parseHgss(bytes: ByteArray): Parsed? {
-            val l = Gen4Layout.HGSS
+        private fun parseHgss(bytes: ByteArray, l: Gen4Layout): Parsed? {
             class Check(val valid: Boolean, val count: Long, val magic: Long)
             fun check(off: Int, size: Int, slot: Int): Check {
                 val f = off + size - HGSS_FOOTER
@@ -299,9 +321,11 @@ class Gen4BoxMon private constructor(
     val otId: Long get() = u32(data, a + 4)
     override val otTid: Int get() = (otId and 0xFFFF).toInt()
     override val otSid: Int get() = ((otId shr 16) and 0xFFFF).toInt()
-    override val exp: Long get() = u32(data, a + 8)
+    /** Experience: hg-engine keeps 21 bits of it, its ability's ninth bit at the top ([Gen4GameData.hgEngine]). */
+    override val exp: Long get() = u32(data, a + 8).let { if (game.hgEngine) it and EXP_BITS else it }
     override val friendship: Int get() = data[a + 0x0C].toInt() and 0xFF
-    override val ability: Int get() = data[a + 0x0D].toInt() and 0xFF
+    override val ability: Int get() = (data[a + 0x0D].toInt() and 0xFF) or
+        (if (game.hgEngine) ((u32(data, a + 8) shr 31).toInt() and 1) shl 8 else 0)
     val language: Int get() = data[a + 0x0F].toInt() and 0xFF
     override val evs: IntArray get() = IntArray(6) { data[a + 0x10 + it].toInt() and 0xFF }
     override val moves: IntArray get() = IntArray(4) { u16(data, b + it * 2) }
@@ -346,9 +370,15 @@ class Gen4BoxMon private constructor(
         species?.let { putU16(n, a, it) }
         nickname?.let { require(it.size == 22); it.copyInto(n, c) }
         nicknamed?.let { putU32(n, b + 0x10, (u32(n, b + 0x10) and 0x7FFFFFFFL) or (if (it) 1L shl 31 else 0L)) }
-        exp?.let { putU32(n, a + 8, it) }
+        exp?.let {
+            if (game.hgEngine) { require(it in 0..EXP_BITS); putU32(n, a + 8, (u32(n, a + 8) and EXP_BITS.inv() and 0xFFFFFFFFL) or it) }
+            else putU32(n, a + 8, it)
+        }
         friendship?.let { require(it in 0..255); n[a + 0x0C] = it.toByte() }
-        ability?.let { n[a + 0x0D] = it.toByte() }
+        ability?.let {
+            n[a + 0x0D] = it.toByte()
+            if (game.hgEngine) { require(it in 0..511); putU32(n, a + 8, (u32(n, a + 8) and 0x7FFFFFFFL) or ((it.toLong() shr 8) shl 31)) }
+        }
         evs?.let { require(it.size == 6 && it.all { v -> v in 0..255 }); for (i in 0 until 6) n[a + 0x10 + i] = it[i].toByte() }
         moves?.let { require(it.size == 4); for (i in 0 until 4) putU16(n, b + i * 2, it[i]) }
         pp?.let { require(it.size == 4); for (i in 0 until 4) n[b + 8 + i] = it[i].toByte() }
@@ -375,6 +405,8 @@ class Gen4BoxMon private constructor(
     companion object {
         const val SIZE = 0x88
         const val PARTY_SIZE = 0xEC
+        /** hg-engine's 21 bits of experience. */
+        const val EXP_BITS = 0x1FFFFFL
 
         fun read(b: ByteArray, off: Int, game: Gen4GameData): Gen4BoxMon {
             val original = b.copyOfRange(off, off + SIZE)
@@ -496,7 +528,19 @@ class Gen4GameData(
     /** Saves trade (and use Pal Park / Poké Transfer) only within one family: [RETAIL] for the retail carts, a hack's own
      * name for a hack edited in place (Renegade Platinum; Sacred Gold with Storm Silver). */
     val family: String = RETAIL,
+    /** The last species id a record may hold (hg-engine: its forms past the National Dex). */
+    val lastSpecies: Int = LAST_SPECIES,
+    /** hg-engine (Heartfelt Gold): each species id's National Dex number (0: a form or the egg), else species = number. */
+    private val nationalNumbers: IntArray? = null,
+    /** hg-engine's TM / HM bits per species id (`a/0/2/8` member 14), where the personal records' are empty. */
+    private val machineBits: List<ByteArray?>? = null,
+    /** hg-engine's record: 21 bits of experience, the ability's ninth bit at the top ([Gen4BoxMon.exp]). */
+    val hgEngine: Boolean = false,
 ) : SaveGameData {
+    /** The species ids the Pokédex lists, in National Dex order (its bits go by species id). */
+    val dexIds: List<Int> = nationalNumbers?.let { n -> (1..lastSpecies).filter { n.getOrElse(it) { 0 } > 0 }.sortedBy { n[it] } }
+        ?: (1..LAST_SPECIES).toList()
+
     /** TM01..HM08's item ids (328..427): the move each teaches. */
     fun tmMove(item: Int): Int? = tmMoves.getOrNull(item - FIRST_TM)?.takeIf { it != 0 }
 
@@ -520,7 +564,12 @@ class Gen4GameData(
     override fun moveName(move: Int): String? = moveNames.getOrNull(move)?.takeIf { it.isNotBlank() }
     override fun itemName(item: Int): String? = items.getOrNull(item)?.takeIf { it.isNotBlank() }
     override fun abilityName(ability: Int): String = abilityNames.getOrNull(ability)?.takeIf { it.isNotBlank() } ?: "#$ability"
-    override fun nationalDex(species: Int): Int? = species.takeIf { it in 1..LAST_SPECIES }
+    override fun nationalDex(species: Int): Int? =
+        if (nationalNumbers != null) nationalNumbers.getOrElse(species) { 0 }.takeIf { species > 0 && it > 0 }
+        else species.takeIf { it in 1..LAST_SPECIES }
+
+    /** Item ids past the last that names or has a pocket. */
+    val itemCount: Int get() = maxOf(items.size, itemPockets.size)
     private fun p(species: Int): ByteArray? = personal.getOrNull(species)?.takeIf { it.size >= 0x2C }
     override fun abilities(species: Int): List<Int> {
         val r = p(species) ?: return listOf(0)
@@ -546,9 +595,10 @@ class Gen4GameData(
         val out = HashSet<Int>()
         var s = species
         var guard = 0
-        while (s in 1..LAST_SPECIES && guard++ < 4) {
+        while (s in 1..lastSpecies && guard++ < 4) {
             levelUp.getOrNull(s)?.forEach { (lv, m) -> if (lv <= level) out += m }
-            p(s)?.let { r -> for (bit in tmMoves.indices) if ((r[0x1C + bit / 8].toInt() shr (bit % 8)) and 1 == 1) out += tmMoves[bit] }
+            val bits = if (machineBits != null) machineBits.getOrNull(s)?.let { it to 0 } else p(s)?.let { it to 0x1C }
+            bits?.let { (r, at) -> for (bit in tmMoves.indices) if (at + bit / 8 < r.size && (r[at + bit / 8].toInt() shr (bit % 8)) and 1 == 1) out += tmMoves[bit] }
             s = preEvolution.getOrElse(s) { 0 }
         }
         return out
@@ -583,8 +633,8 @@ class Gen4SaveData(
         val ext = Gen4BoxMon.cryptParty(general, off + Gen4BoxMon.SIZE, mon.personality)
         PartyEntry(mon, ext[4].toInt() and 0xFF, u16(ext, 6), IntArray(6) { u16(ext, 8 + it * 2) })
     }
-    override val boxCount: Int get() = BOXES
-    override val currentBox: Int get() = u32(pc, l.curBox).toInt().coerceIn(0, BOXES - 1)
+    override val boxCount: Int get() = l.boxCount
+    override val currentBox: Int get() = u32(pc, l.curBox).toInt().coerceIn(0, l.boxCount - 1)
     override fun boxName(box: Int): String = gen4String(pc, l.boxNames + box * BOX_NAME_BYTES, BOX_NAME_BYTES / 2)
     override fun boxMons(box: Int): List<SaveMon> = List(SLOTS) { s -> mon(BoxSlot(box, s)) }
     fun mon(at: BoxSlot): Gen4BoxMon = Gen4BoxMon.read(pc, recordOff(at, l), game)
@@ -599,12 +649,12 @@ class Gen4SaveData(
         if (count !in 0..6) return "party count $count"
         partyMons.forEachIndexed { i, p ->
             if (p.mon.isBadEgg) return "party Pokémon ${i + 1} doesn't decode"
-            if (p.mon.species !in 1..Gen4GameData.LAST_SPECIES) return "party Pokémon ${i + 1} has species ${p.mon.species}"
+            if (p.mon.species !in 1..game.lastSpecies) return "party Pokémon ${i + 1} has species ${p.mon.species}"
             if (!p.mon.isEgg && p.level !in 1..100) return "party Pokémon ${i + 1} is level ${p.level}"
         }
-        val records = (0 until BOXES * SLOTS).map { mon(BoxSlot(it / SLOTS, it % SLOTS)) }
+        val records = (0 until l.boxCount * SLOTS).map { mon(BoxSlot(it / SLOTS, it % SLOTS)) }
         val used = records.count { !it.isEmpty }
-        val bad = records.count { !it.isEmpty && (it.isBadEgg || it.species !in 1..Gen4GameData.LAST_SPECIES) }
+        val bad = records.count { !it.isEmpty && (it.isBadEgg || it.species !in 1..game.lastSpecies) }
         if (used >= 4 && bad * 2 > used) return "$bad of $used PC records don't decode"
         return null
     }
@@ -617,7 +667,7 @@ class Gen4SaveData(
         const val BOX_NAME_BYTES = 40
 
         fun recordOff(at: BoxSlot, layout: Gen4Layout = Gen4Layout.HGSS): Int {
-            require(at.box in 0 until BOXES && at.slot in 0 until SLOTS) { "no box slot $at" }
+            require(at.box in 0 until layout.boxCount && at.slot in 0 until SLOTS) { "no box slot $at" }
             return layout.boxes + at.box * layout.boxStride + at.slot * Gen4BoxMon.SIZE
         }
     }
@@ -665,7 +715,7 @@ class Gen4SaveEditor(val file: Gen4SaveFile, val game: Gen4GameData) : MonSaveEd
     }
 
     override fun renameBox(box: Int, name: String) {
-        require(box in 0 until Gen4SaveData.BOXES)
+        require(box in 0 until l.boxCount)
         require(name.isNotBlank() && name.length <= boxNameMax) { "box name $name" }
         nameCodes(name, Gen4SaveData.BOX_NAME_BYTES / 2).copyInto(pc, l.boxNames + box * Gen4SaveData.BOX_NAME_BYTES)
     }
@@ -772,7 +822,7 @@ class Gen4SaveEditor(val file: Gen4SaveFile, val game: Gen4GameData) : MonSaveEd
 
     override fun addable(kind: PocketKind): List<Int> =
         if (kind == PocketKind.KEY) emptyList()
-        else (1 until 1000).filter { game.fieldPocket(it) == kind.ordinal && it !in HMS && game.itemName(it) != null }
+        else (1 until game.itemCount).filter { game.fieldPocket(it) == kind.ordinal && it !in HMS && game.itemName(it) != null }
 
     override fun tmMove(item: Int): Int? = game.tmMove(item)
 
@@ -811,16 +861,16 @@ class Gen4SaveEditor(val file: Gen4SaveFile, val game: Gen4GameData) : MonSaveEd
     /** The save has the National Pokédex (what Pal Park waits for). */
     val nationalDex: Boolean get() = hasNational
     /** [species] (a National Dex number) is caught in this save's Pokédex. */
-    fun caughtInDex(species: Int): Boolean = species in 1..Gen4GameData.LAST_SPECIES && dexBit(DEX_CAUGHT, species)
+    fun caughtInDex(species: Int): Boolean = game.nationalDex(species) != null && dexBit(DEX_CAUGHT, species)
     /** The species the Pokédex lists now: the regional ones until the National Pokédex. */
     fun dexSpecies(): List<Int> =
-        (1..Gen4GameData.LAST_SPECIES).filter { hasNational || game.regional.isEmpty() || inRegional(it) }
+        game.dexIds.filter { hasNational || game.regional.isEmpty() || inRegional(it) }
     private fun inRegional(species: Int) = (game.regional.getOrNull(species) ?: 0) != 0
 
     override val dex: DexSummary get() {
         var seen = 0; var caught = 0; var rSeen = 0; var rCaught = 0
-        for (sp in 1..Gen4GameData.LAST_SPECIES) {
-            val sn = dexBit(DEX_SEEN, sp)
+        for (sp in game.dexIds) {
+            val sn = dexBit(l.dexSeen, sp)
             val c = dexBit(DEX_CAUGHT, sp)
             if (sn) seen++
             if (c) caught++
@@ -831,7 +881,7 @@ class Gen4SaveEditor(val file: Gen4SaveFile, val game: Gen4GameData) : MonSaveEd
 
     override fun registerOwned() {
         val d = data
-        for (mon in d.partyMons.map { it.mon as Gen4BoxMon } + (0 until Gen4SaveData.BOXES).flatMap { b -> (0 until Gen4SaveData.SLOTS).map { d.mon(BoxSlot(b, it)) } }) {
+        for (mon in d.partyMons.map { it.mon as Gen4BoxMon } + (0 until l.boxCount).flatMap { b -> (0 until Gen4SaveData.SLOTS).map { d.mon(BoxSlot(b, it)) } }) {
             if (mon.isEmpty || mon.isEgg || mon.isBadEgg) continue
             registerCaught(mon)
         }
@@ -844,7 +894,7 @@ class Gen4SaveEditor(val file: Gen4SaveFile, val game: Gen4GameData) : MonSaveEd
      */
     override fun markAllDex(caught: Boolean) {
         val national = hasNational || game.regional.isEmpty()
-        for (sp in 1..Gen4GameData.LAST_SPECIES) {
+        for (sp in game.dexIds) {
             if (!national && !inRegional(sp)) continue
             val dex = l.dex
             fun setBit(off: Int, state: Boolean) {
@@ -852,17 +902,17 @@ class Gen4SaveEditor(val file: Gen4SaveFile, val game: Gen4GameData) : MonSaveEd
                 val m = 1 shl ((sp - 1) % 8)
                 general[o] = ((general[o].toInt() and m.inv()) or (if (state) m else 0)).toByte()
             }
-            if (!dexBit(DEX_SEEN, sp)) {
+            if (!dexBit(l.dexSeen, sp)) {
                 val ratio = game.genderRatio(sp)
                 val gender = if (ratio == 254) 1 else 0   // genderless is recorded as 0 too
-                setBit(DEX_SEEN_GENDER_0, gender == 1)
-                setBit(DEX_SEEN_GENDER_1, gender == 1)
+                setBit(l.dexGender0, gender == 1)
+                setBit(l.dexGender1, gender == 1)
                 when (sp) {
                     UNOWN -> appendUnown(0, caught = false)
                     BURMY, WORMADAM, SHELLOS, GASTRODON, SHAYMIN, GIRATINA, DEOXYS, ROTOM, PICHU ->
                         appendSeenFormOf(sp, 0, if (gender == 1) Gen3Gender.FEMALE else Gen3Gender.MALE)
                 }
-                setBit(DEX_SEEN, true)
+                setBit(l.dexSeen, true)
             }
             if (caught && !dexBit(DEX_CAUGHT, sp)) {
                 if (sp == UNOWN && l.dexUnownCaught >= 0) appendUnown(0, caught = true)
@@ -1055,7 +1105,7 @@ class Gen4SaveEditor(val file: Gen4SaveFile, val game: Gen4GameData) : MonSaveEd
      */
     fun registerCaught(mon: Gen4BoxMon) {
         val species = mon.species
-        if (species !in 1..Gen4GameData.LAST_SPECIES) return
+        if (game.nationalDex(species) == null) return
         val dex = l.dex
         fun bit(off: Int, id: Int) = (general[dex + off + (id - 1) / 8].toInt() shr ((id - 1) % 8)) and 1 == 1
         fun setBit(off: Int, id: Int, state: Int) {
@@ -1065,15 +1115,15 @@ class Gen4SaveEditor(val file: Gen4SaveFile, val game: Gen4GameData) : MonSaveEd
         }
         fun seenGender(state0: Int, num: Int) {
             val state = if (state0 == 2) 0 else state0
-            if (num == 0) setBit(DEX_SEEN_GENDER_1, species, state)
-            setBit(if (num == 0) DEX_SEEN_GENDER_0 else DEX_SEEN_GENDER_1, species, state)
+            if (num == 0) setBit(l.dexGender1, species, state)
+            setBit(if (num == 0) l.dexGender0 else l.dexGender1, species, state)
         }
         val gender = when (mon.gender) { Gen3Gender.MALE -> 0; Gen3Gender.FEMALE -> 1; Gen3Gender.GENDERLESS -> 2 }
-        val seen = bit(DEX_SEEN, species)
+        val seen = bit(l.dexSeen, species)
         if (!seen) {
             if (species == SPINDA) putU32(general, dex + DEX_SPINDA, mon.personality)
             seenGender(gender, 0)
-        } else if ((if (bit(DEX_SEEN_GENDER_0, species)) 1 else 0) != gender) {
+        } else if ((if (bit(l.dexGender0, species)) 1 else 0) != gender) {
             seenGender(gender, 1)
         }
         appendSeenForm(mon, seen)
@@ -1083,7 +1133,7 @@ class Gen4SaveEditor(val file: Gen4SaveFile, val game: Gen4GameData) : MonSaveEd
         if (shift != 6 && lang >= 0) general[dex + lang] = (general[dex + lang].toInt() or (1 shl shift)).toByte()
         if (l.dexInternational >= 0 && mon.language != game.gameLanguage) general[dex + l.dexInternational] = 1
         setBit(DEX_CAUGHT, species, 1)
-        setBit(DEX_SEEN, species, 1)
+        setBit(l.dexSeen, species, 1)
     }
 
     private fun appendUnown(letter: Int, caught: Boolean) {
@@ -1131,11 +1181,11 @@ class Gen4SaveEditor(val file: Gen4SaveFile, val game: Gen4GameData) : MonSaveEd
             GIRATINA -> if (l.dexGiratina >= 0) twoMax(l.dexGiratina, form)
             DEOXYS -> {
                 // Four nibbles: caughtSpecies' and seenSpecies' last word, bits 24-31 each; 15 = none yet.
-                fun nib(i: Int): Int = (u32(general, dex + (if (i < 2) DEX_CAUGHT else DEX_SEEN) + 60) shr (24 + 4 * (i % 2))).toInt() and 15
+                fun nib(i: Int): Int = (u32(general, dex + (if (i < 2) DEX_CAUGHT else l.dexSeen) + 60) shr (24 + 4 * (i % 2))).toInt() and 15
                 if ((0 until 4).none { nib(it) == form }) {
                     val i = (0 until 4).firstOrNull { nib(it) == 15 } ?: 4
                     if (i < 4) {
-                        val o = dex + (if (i < 2) DEX_CAUGHT else DEX_SEEN) + 60
+                        val o = dex + (if (i < 2) DEX_CAUGHT else l.dexSeen) + 60
                         val w = u32(general, o) and (15L shl (24 + 4 * (i % 2))).inv() and 0xFFFFFFFFL
                         putU32(general, o, w or (form.toLong() shl (24 + 4 * (i % 2))))
                     }
@@ -1239,7 +1289,8 @@ class Gen4SaveEditor(val file: Gen4SaveFile, val game: Gen4GameData) : MonSaveEd
             255 -> Gen3Gender.GENDERLESS
             else -> if ((p and 0xFF) < r) Gen3Gender.FEMALE else Gen3Gender.MALE
         }
-        val ability = if (abilities.size == 2) abilities[(p and 1L).toInt()] else mon.ability
+        // A hidden ability (hg-engine's, not one of the two) stays whatever the personality.
+        val ability = if (abilities.size == 2 && mon.ability in abilities) abilities[(p and 1L).toInt()] else mon.ability
         put(at, mon.withChanges(personality = p, gender = newGender, ability = ability))
     }
 
@@ -1272,9 +1323,6 @@ class Gen4SaveEditor(val file: Gen4SaveFile, val game: Gen4GameData) : MonSaveEd
         const val MAX_MONEY = 999_999L
         /** struct Pokedex's fields both games keep at the same place (pokedex.h). */
         private const val DEX_CAUGHT = 0x04
-        private const val DEX_SEEN = 0x44
-        private const val DEX_SEEN_GENDER_0 = 0x84
-        private const val DEX_SEEN_GENDER_1 = 0xC4
         private const val DEX_SPINDA = 0x104
         private const val DEX_SHELLOS = 0x108
         private const val DEX_GASTRODON = 0x109
