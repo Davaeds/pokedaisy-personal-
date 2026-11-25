@@ -139,7 +139,7 @@ class GameViewController(
     @Volatile var ndsCpuBoost: Boolean = true
     /** DS RESOLUTION (1 = 1x software 3D, 2-8 = ANGLE Metal GPU 3D). */
     @Volatile var ndsScale: Int = 1
-    /** Invoked on the emulator thread right after `PkApiCore.ndsSetScale(1)` transitions back to software 3D. */
+    /** Invoked on the emulator thread right after a frame confirms `PkApiCore.ndsScale <= 1` (software 3D active). */
     @Volatile var onDsSoftwareModeApplied: (() -> Unit)? = null
     /** DS WILD ENCOUNTERS OFF (`PkApiCore.ndsSetWildOff`). */
     @Volatile var dsWildOff: Boolean = false
@@ -170,6 +170,7 @@ class GameViewController(
     private var keepStartMenuApplied: Boolean? = null
     private var cpuBoostApplied: Boolean? = null
     private var ndsScaleApplied: Int = 1
+    private var dsSoftwareModePending: Boolean = false
     private var wildOffApplied: Boolean? = null
     private var expShareModeApplied: Int = -1
     private var expShareMaskApplied: Int = -1
@@ -194,10 +195,8 @@ class GameViewController(
         if (scale != ndsScaleApplied) {
             PkApiCore.ndsSetScale(scale)
             ndsScaleApplied = scale
-            if (scale <= 1) {
-                iosurfaceTextures.clear()
-                onDsSoftwareModeApplied?.invoke()
-            }
+            dsSoftwareModePending = scale <= 1
+            if (scale <= 1) iosurfaceTextures.clear()
         }
         val wildOff = dsWildOff
         if (wildOff != wildOffApplied) {
@@ -334,6 +333,7 @@ class GameViewController(
                             PkApiCore.ndsGpuDisable()
                             iosurfaceTextures.clear()
                             ndsScaleApplied = 1
+                            dsSoftwareModePending = false
                         }
                     } else {
                         PkApiCore.ndsIosurfaceRelease(acquired.token)
@@ -911,6 +911,7 @@ class GameViewController(
         keepStartMenuApplied = null
         cpuBoostApplied = null
         ndsScaleApplied = 1
+        dsSoftwareModePending = false
         wildOffApplied = null
         expShareModeApplied = -1
         expShareMaskApplied = -1
@@ -1194,6 +1195,10 @@ class GameViewController(
             PkApiCore.setKeys(keys)
             val coreStart = if (ndsPlan?.timed == true) CACurrentMediaTime() else 0.0
             PkApiCore.runFrame()
+            if (ndsActive && dsSoftwareModePending && PkApiCore.ndsScale <= 1) {
+                dsSoftwareModePending = false
+                if (ndsScale <= 1) onDsSoftwareModeApplied?.invoke()
+            }
             val frameDrawn = ndsActive && PkApiCore.ndsFrameDrawn
             if (ndsActive) {
                 stepDsFrameStateOnEmuThread(PkApiCore.ndsFade, PkApiCore.ndsFieldBits)
