@@ -18,6 +18,16 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
     var artUploads = 0
     var keep = CloudLimits.KEEP_DEFAULT
     var settings: CloudSettings? = null
+    // FRIENDS: this account's, the games each friend shows, and the trades both ways (functions/friends.js' steps).
+    var friendCode = "K7QF2M9XAB"
+    var friendName = "Trainer"
+    val friends = mutableListOf<CloudFriend>()
+    val friendGames = mutableMapOf<String, List<SharedGame>>()
+    val trades = mutableListOf<CloudTrade>()
+    /** Friend codes other accounts hold, typed into ADD A FRIEND. */
+    val codes = mutableMapOf<String, CloudFriend>()
+    /** This account's uid, for the trades' from / to. */
+    val uid = "me"
     /** The account's limits (the admin's override in tests); usedBytes is worked out from what's stored. */
     var limits = CloudAccount()
     var enabled = true
@@ -34,6 +44,7 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
     }
 
     inner class Device(override val deviceId: String, override val deviceName: String) : CloudApi {
+        override val accountUid: String get() = uid
         var online = true
 
         private fun gate() {
@@ -112,6 +123,46 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
             settings = CloudSettings(text, deviceId, deviceName, appVersion, now)
         }
 
+        override fun friendInfo(): FriendInfo { gate(); return FriendInfo("${friendCode.take(5)}-${friendCode.drop(5)}", friendName, friends.size, 50) }
+        override fun newFriendCode(): String { gate(); friendCode = "N3WC0D3XYZ"; return "N3WC0-D3XYZ" }
+        override fun setFriendName(name: String): String { gate(); friendName = name.trim(); return friendName }
+        override fun addFriend(code: String): CloudFriend {
+            gate()
+            val f = codes[code.uppercase().replace("-", "")] ?: throw CloudException(CloudException.Reason.REFUSED, "addFriend", said = "no such code")
+            if (friends.any { it.uid == f.uid }) throw CloudException(CloudException.Reason.REFUSED, "addFriend", said = "already friends")
+            friends += f.copy(since = now)
+            return f
+        }
+        override fun removeFriend(uid: String) {
+            gate()
+            friends.removeAll { it.uid == uid }
+            trades.replaceAll { if (it.state == "offered" && (it.from == uid || it.to == uid)) it.copy(state = "declined") else it }
+        }
+        override fun reportFriend(uid: String) = removeFriend(uid)
+        override fun friends(): List<CloudFriend> { gate(); return friends.toList() }
+        override fun sharedGames(uid: String): List<SharedGame> { gate(); return friendGames[uid].orEmpty() }
+        override fun trades(): List<CloudTrade> { gate(); return trades.sortedByDescending { it.updatedAt } }
+        override fun tradeOffer(to: String, record: ByteArray, mon: TradeMon, game: TradeGame): String {
+            gate()
+            val f = friends.firstOrNull { it.uid == to } ?: throw CloudException(CloudException.Reason.REFUSED, "tradeOffer", said = "not friends")
+            val id = "trade${trades.size + 1}xxxxxx"
+            trades += CloudTrade(id, uid, to, friendName, f.name, "escrow", TradeSideInfo(record, mon, game), null, now)
+            return id
+        }
+        override fun tradeStep(id: String, state: String, answer: Triple<ByteArray, TradeMon, TradeGame>?) {
+            gate()
+            val i = trades.indexOfFirst { it.id == id }
+            val t = trades.getOrNull(i) ?: throw CloudException(CloudException.Reason.REFUSED, "tradeStep", said = "no such trade")
+            val role = if (t.from == uid) "from" else "to"
+            if (state !in (TRADE_STEPS[role]?.get(t.state) ?: emptyList())) throw CloudException(CloudException.Reason.REFUSED, "tradeStep", said = "moved: ${t.state}")
+            trades[i] = when (state) {
+                "accepting" -> t.copy(state = state, answer = answer?.let { (r, m, g) -> TradeSideInfo(r, m, g) }, updatedAt = now)
+                "offered" -> t.copy(state = state, answer = if (role == "to") null else t.answer, updatedAt = now)
+                "closed", "done" -> t.copy(state = state, offer = t.offer.copy(record = null), answer = t.answer?.copy(record = null), updatedAt = now)
+                else -> t.copy(state = state, updatedAt = now)
+            }
+        }
+
         override fun keepVersions(): Int { gate(); return keep }
         override fun setKeepVersions(n: Int) { gate(); require(n in 1..CloudLimits.MAX_KEEP); keep = n }
         override fun account(): CloudAccount {
@@ -147,6 +198,13 @@ class FakeCloud(var now: Long = 1_800_000_000_000L) {
     }
 
     companion object {
+        /** functions/friends.js' TRADE_STEPS: who may move a trade from which state to which. */
+        val TRADE_STEPS = mapOf(
+            "from" to mapOf("escrow" to listOf("offered", "returning"), "offered" to listOf("returning"), "declined" to listOf("returning"),
+                "returning" to listOf("closed"), "accepted" to listOf("done")),
+            "to" to mapOf("offered" to listOf("declined", "accepting"), "accepting" to listOf("offered", "accepted")),
+        )
+
         /** The cloud ui-preview's shots draw: two devices, a few games, one in conflict. */
         fun preview(): FakeCloud = FakeCloud().apply {
             val thor = device("AYN Thor", "thor")

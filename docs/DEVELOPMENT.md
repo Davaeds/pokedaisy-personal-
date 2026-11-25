@@ -4437,7 +4437,7 @@ Its manual page is a draft, `docs/manual-drafts/coop.md` (its top note says what
 - **Message types** (`CoopWire`): 0x0001-0x00FF the link's own (HELLO, PAIR_ACCEPT, PAIR_DENY, BYE); 0x0100-0x01FF plan 3,
   0x0200-0x02FF plan 4, 0x0300-0x03FF plan 5; others are dropped on receipt.
 
-## Cloud sync (hidden: `FeatureFlags.cloudSync`, invite only)
+## Cloud sync (`FeatureFlags.cloudSync`, on; invite only)
 
 Every game's save (any platform) synced through the project's Firebase, with older versions, by **tier** (`PLANS` in `functions/cloud-limits.js`: **Free** and **Basic**, $0 / $5 a month in `PLAN_PRICES`; nothing
 is charged yet; the old Plus is `RETIRED_PLANS`' and reads as Basic): cloud space, **saves stored in all** (every game's

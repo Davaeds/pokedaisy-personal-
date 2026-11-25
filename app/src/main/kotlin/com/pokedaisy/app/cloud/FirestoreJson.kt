@@ -19,6 +19,7 @@ object FirestoreJson {
         is Int, is Long -> JSONObject().put("integerValue", v.toString())
         is Ts -> JSONObject().put("timestampValue", Instant.ofEpochMilli(v.millis).toString())
         is Map<*, *> -> JSONObject().put("mapValue", JSONObject().put("fields", fields(v)))
+        is List<*> -> JSONObject().put("arrayValue", JSONObject().put("values", org.json.JSONArray().also { a -> v.forEach { a.put(value(it)) } }))
         else -> error("not a Firestore value: ${v::class.simpleName}")
     }
 
@@ -31,6 +32,7 @@ object FirestoreJson {
         v.has("doubleValue") -> v.getDouble("doubleValue")
         v.has("timestampValue") -> Ts(Instant.parse(v.getString("timestampValue")).toEpochMilli())
         v.has("mapValue") -> readFields(v.getJSONObject("mapValue").optJSONObject("fields"))
+        v.has("arrayValue") -> v.getJSONObject("arrayValue").optJSONArray("values")?.let { a -> List(a.length()) { read(a.getJSONObject(it)) } } ?: emptyList<Any?>()
         else -> null
     }
 

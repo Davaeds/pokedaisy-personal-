@@ -126,6 +126,8 @@ class CloudConflict(val head: CloudHead?) : Exception("the cloud save moved")
 interface CloudApi {
     val deviceId: String
     val deviceName: String
+    /** The signed-in account's uid (a trade's from / to). */
+    val accountUid: String
 
     /** The cloud's time now, by its clock (a device's own may be wrong). */
     fun serverNow(): Long
@@ -172,7 +174,76 @@ interface CloudApi {
     fun settings(): CloudSettings?
     /** This device's settings file ([com.pokedaisy.app.SettingsBackup]'s text) as the account's, over any before. */
     fun putSettings(text: String, appVersion: String)
+
+    // ---- FRIENDS and trades (functions/cloud.js' friend / trade calls; firestore.rules' friends, shared, cloudTrades) ----
+
+    /** This account's friend code (shown XXXXX-XXXXX) and the name friends see. */
+    fun friendInfo(): FriendInfo
+    /** A new code: the old one stops working. */
+    fun newFriendCode(): String
+    fun setFriendName(name: String): String
+    /** Adds the account whose code was typed, on both sides; refusals carry [CloudException.said]. */
+    fun addFriend(code: String): CloudFriend
+    fun removeFriend(uid: String)
+    fun reportFriend(uid: String)
+    fun friends(): List<CloudFriend>
+    /** What friend [uid] chose to show of their games. */
+    fun sharedGames(uid: String): List<SharedGame>
+    /** This account's trades, both ways, newest first. */
+    fun trades(): List<CloudTrade>
+    /** A new offer of [record] (still in the save: escrow) to friend [to]; its id. */
+    fun tradeOffer(to: String, record: ByteArray, mon: TradeMon, game: TradeGame): String
+    /** One step of a trade (functions/friends.js' TRADE_STEPS); `accepting` carries the answer. */
+    fun tradeStep(id: String, state: String, answer: Triple<ByteArray, TradeMon, TradeGame>? = null)
 }
+
+data class FriendInfo(val code: String, val name: String, val friends: Int, val max: Int)
+data class CloudFriend(val uid: String, val name: String, val since: Long)
+
+/** A Pokémon as a friend or an offer shows it (functions/friends.js' cleanMon). */
+data class TradeMon(
+    val species: Int, val dex: Int, val level: Int, val name: String, val nickname: String?, val shiny: Boolean, val isEgg: Boolean,
+    val types: List<Int>,
+) {
+    val shown: String get() = nickname ?: name
+    fun toMap(): Map<String, Any?> = mapOf("species" to species, "dex" to dex, "level" to level, "name" to name, "nickname" to nickname,
+        "shiny" to shiny, "isEgg" to isEgg, "types" to types)
+    companion object {
+        @Suppress("UNCHECKED_CAST")
+        fun of(m: Map<String, Any?>?): TradeMon? = m?.let {
+            TradeMon(
+                (it["species"] as? Number)?.toInt() ?: return null, (it["dex"] as? Number)?.toInt() ?: 0, (it["level"] as? Number)?.toInt() ?: 1,
+                it["name"] as? String ?: "", it["nickname"] as? String, it["shiny"] == true, it["isEgg"] == true,
+                (it["types"] as? List<Any?>)?.map { t -> (t as? Number)?.toInt() ?: 0 } ?: listOf(0, 0),
+            )
+        }
+    }
+}
+
+/** The game an offer comes from or goes to, and what the other side's checks need of it (functions/friends.js' cleanGame). */
+data class TradeGame(val key: String, val title: String, val family: String, val national: Boolean, val linkRs: Boolean, val english: Boolean) {
+    fun toMap(): Map<String, Any?> = mapOf("key" to key, "title" to title, "family" to family, "national" to national, "linkRs" to linkRs, "english" to english)
+    companion object {
+        fun of(m: Map<String, Any?>?): TradeGame? = m?.let {
+            TradeGame(it["key"] as? String ?: "", it["title"] as? String ?: "", it["family"] as? String ?: return null,
+                it["national"] == true, it["linkRs"] != false, it["english"] == true)
+        }
+    }
+}
+
+/** One side of a trade: the Pokémon, its record while the trade needs it (base64 there), the game. */
+data class TradeSideInfo(val record: ByteArray?, val mon: TradeMon?, val game: TradeGame?)
+
+data class CloudTrade(
+    val id: String, val from: String, val to: String, val fromName: String, val toName: String, val state: String,
+    val offer: TradeSideInfo, val answer: TradeSideInfo?, val updatedAt: Long,
+)
+
+/** What a friend sees of one game (users/{uid}/shared/{game}). */
+data class SharedGame(
+    val key: String, val title: String, val platform: String, val trainer: String?, val playMinutes: Int?, val badges: Int?,
+    val dexCaught: Int?, val party: List<TradeMon>, val updatedAt: Long,
+)
 
 /** One device's settings file in the cloud, for another device to take on purpose. */
 data class CloudSettings(val text: String, val deviceId: String, val deviceName: String, val appVersion: String, val updatedAt: Long)

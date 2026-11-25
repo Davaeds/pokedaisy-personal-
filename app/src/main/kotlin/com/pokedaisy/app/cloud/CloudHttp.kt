@@ -61,7 +61,13 @@ class UrlTransport(private val connectMs: Int = 8_000, private val readMs: Int =
 }
 
 /** Why a cloud call didn't do what it was asked, in the words the screens show. */
-class CloudException(val reason: Reason, message: String = reason.name, cause: Throwable? = null) : Exception(message, cause) {
+class CloudException(
+    val reason: Reason,
+    message: String = reason.name,
+    cause: Throwable? = null,
+    /** A callable function's own short words for a refusal ("no such code", "moved: offered"), never data or tokens. */
+    val said: String? = null,
+) : Exception(message, cause) {
     enum class Reason {
         /** No connection, a timeout, a server error: try again later. */
         OFFLINE,

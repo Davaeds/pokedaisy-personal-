@@ -65,7 +65,10 @@ internal class CloudSettingsPages(
     private val leave: () -> Unit,
     private val changed: () -> Unit,
 ) {
-    enum class Page { HOME, CODE, ADD_DEVICE, SAVES, GAME, DEVICES }
+    enum class Page { HOME, CODE, ADD_DEVICE, SAVES, GAME, DEVICES, FRIENDS }
+
+    /** CLOUD SYNC > FRIENDS (its own pages). */
+    private val friendsPages = CloudFriendsPages(activity, library)
 
     var page by mutableStateOf(Page.HOME)
     private var error by mutableStateOf<String?>(null)
@@ -143,6 +146,7 @@ internal class CloudSettingsPages(
         Page.SAVES -> tk("CLOUD SAVES")
         Page.GAME -> game?.title ?: tk("CLOUD SAVES")
         Page.DEVICES -> tk("DEVICES")
+        Page.FRIENDS -> friendsPages.title()
     }
 
     /** BACK: a page goes back to the one it came from; true = handled here (false: leave CLOUD SYNC). */
@@ -152,6 +156,7 @@ internal class CloudSettingsPages(
             picker != null -> picker = null
             confirm != null -> confirm = null
             page == Page.GAME -> page = Page.SAVES
+            page == Page.FRIENDS && friendsPages.back() -> {}
             page != Page.HOME -> { ticket = null; page = Page.HOME }
             else -> return false
         }
@@ -172,6 +177,7 @@ internal class CloudSettingsPages(
                 page == Page.SAVES -> SavesPage(m, small)
                 page == Page.GAME -> GamePage(m, small)
                 page == Page.DEVICES -> DevicesPage(m, small)
+                page == Page.FRIENDS -> friendsPages.Content(m, small)
                 Cloud.firstSyncPending() -> FirstSyncPage(m, small)
                 else -> AccountPage(m, small)
             }
@@ -401,6 +407,10 @@ internal class CloudSettingsPages(
             SettingRow(tk("USE CLOUD SETTINGS"), cloudSettings?.let { ago(it.updatedAt) } ?: if (settingsLoaded) tk("NONE YET") else null,
                 subtitle = cloudSettings?.let { "From ${it.deviceName}: every setting here becomes theirs" } ?: "Send them from another device first") {
                 cloudSettings?.let { confirm = Confirm.UseSettings(it) }
+            },
+            groupTitle(tk("FRIENDS")),
+            SettingRow(tk("FRIENDS"), null, opensPage = true, subtitle = "Add friends by code, see what they show, trade Pokémon") {
+                page = Page.FRIENDS; friendsPages.open()
             },
             groupTitle(tk("DEVICES")),
             SettingRow(tk("DEVICES"), devices?.count { !it.revoked }?.toString(), opensPage = true, subtitle = "Rename this one, remove one you don't use") {

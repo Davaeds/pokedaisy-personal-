@@ -23,6 +23,7 @@ class FirebaseCloudApi(
     private val session get() = auth.session ?: throw CloudException(CloudException.Reason.SIGNED_OUT)
     private val uid get() = session.uid
     override val deviceId get() = session.did
+    override val accountUid get() = session.uid
     private val userDoc get() = "projects/${e.project}/databases/(default)/documents/users/$uid"
     private val userUrl get() = "${e.documents}/users/$uid"
 
@@ -170,6 +171,79 @@ class FirebaseCloudApi(
         val fields = mapOf("text" to text, "deviceId" to deviceId, "deviceName" to deviceName.take(40), "appVersion" to appVersion.take(20))
         val r = commit(JSONArray().put(FirestoreJson.write("$userDoc/settings/current", fields, mask = false, serverTime = listOf("updatedAt"))))
         if (!r.ok) throw refusal(r)
+    }
+
+    // ---- friends and trades ----
+
+    private fun callFn(name: String, data: JSONObject = JSONObject()): JSONObject = auth.call(name, data, auth.idToken())
+
+    override fun friendInfo(): FriendInfo = callFn("friendInfo").let {
+        FriendInfo(it.optString("code"), it.optString("name"), it.optInt("friends"), it.optInt("max"))
+    }
+
+    override fun newFriendCode(): String = callFn("newFriendCode").optString("code")
+
+    override fun setFriendName(name: String): String = callFn("setFriendName", JSONObject().put("name", name)).optString("name")
+
+    override fun addFriend(code: String): CloudFriend = callFn("addFriend", JSONObject().put("code", code)).let {
+        CloudFriend(it.optString("uid"), it.optString("name"), serverNow())
+    }
+
+    override fun removeFriend(uid: String) { callFn("removeFriend", JSONObject().put("uid", uid)) }
+
+    override fun reportFriend(uid: String) { callFn("reportFriend", JSONObject().put("uid", uid).put("reason", "other")) }
+
+    override fun friends(): List<CloudFriend> = list("$userUrl/friends").map {
+        CloudFriend(it.id, it.str("name").orEmpty(), it.time("since") ?: 0)
+    }.sortedBy { it.name.lowercase() }
+
+    @Suppress("UNCHECKED_CAST")
+    override fun sharedGames(uid: String): List<SharedGame> = list("${e.documents}/users/$uid/shared").map {
+        val s = it.map("summary").orEmpty()
+        SharedGame(
+            it.id, it.str("title").orEmpty(), it.str("platform").orEmpty(), s["trainer"] as? String, (s["playMinutes"] as? Number)?.toInt(),
+            (s["badges"] as? Number)?.toInt(), (s["dexCaught"] as? Number)?.toInt(),
+            (it.fields["party"] as? List<Any?>).orEmpty().mapNotNull { m -> TradeMon.of(m as? Map<String, Any?>) }, it.time("updatedAt") ?: 0,
+        )
+    }.sortedByDescending { it.updatedAt }
+
+    override fun trades(): List<CloudTrade> =
+        (query("cloudTrades", "from", uid) + query("cloudTrades", "to", uid)).map(::trade).sortedByDescending { it.updatedAt }
+
+    override fun tradeOffer(to: String, record: ByteArray, mon: TradeMon, game: TradeGame): String =
+        callFn("tradeOffer", JSONObject().put("to", to).put("record", b64(record)).put("mon", JSONObject(mon.toMap())).put("game", JSONObject(game.toMap())))
+            .optString("id")
+
+    override fun tradeStep(id: String, state: String, answer: Triple<ByteArray, TradeMon, TradeGame>?) {
+        val data = JSONObject().put("id", id).put("state", state)
+        answer?.let { (record, mon, game) -> data.put("record", b64(record)).put("mon", JSONObject(mon.toMap())).put("game", JSONObject(game.toMap())) }
+        callFn("tradeStep", data)
+    }
+
+    private fun b64(bytes: ByteArray) = java.util.Base64.getEncoder().encodeToString(bytes)
+
+    @Suppress("UNCHECKED_CAST")
+    private fun trade(d: FirestoreJson.Doc): CloudTrade {
+        fun side(m: Map<String, Any?>?): TradeSideInfo? = m?.let {
+            TradeSideInfo((it["record"] as? String)?.let { r -> runCatching { java.util.Base64.getDecoder().decode(r) }.getOrNull() },
+                TradeMon.of(it["mon"] as? Map<String, Any?>), TradeGame.of(it["game"] as? Map<String, Any?>))
+        }
+        return CloudTrade(
+            d.id, d.str("from").orEmpty(), d.str("to").orEmpty(), d.str("fromName").orEmpty(), d.str("toName").orEmpty(), d.str("state").orEmpty(),
+            side(d.map("offer")) ?: TradeSideInfo(null, null, null), side(d.map("answer")), d.time("updatedAt") ?: 0,
+        )
+    }
+
+    /** The documents of [collection] whose [field] is [value] (a runQuery: rules prove the reader may see each). */
+    private fun query(collection: String, field: String, value: String): List<FirestoreJson.Doc> {
+        val q = JSONObject().put("structuredQuery", JSONObject()
+            .put("from", JSONArray().put(JSONObject().put("collectionId", collection)))
+            .put("where", JSONObject().put("fieldFilter", JSONObject()
+                .put("field", JSONObject().put("fieldPath", field)).put("op", "EQUAL").put("value", FirestoreJson.value(value)))))
+        val r = send(HttpRequest("POST", "${e.documents}:runQuery", bearer() + mapOf("Content-Type" to "application/json"), q.toString().toByteArray()))
+        if (!r.ok) throw refusal(r)
+        val a = JSONArray(String(r.body))
+        return (0 until a.length()).mapNotNull { a.getJSONObject(it).optJSONObject("document")?.let(FirestoreJson::doc) }
     }
 
     /** The account's limits and space, from the cloudStatus call (the app can't read its gate document itself). */

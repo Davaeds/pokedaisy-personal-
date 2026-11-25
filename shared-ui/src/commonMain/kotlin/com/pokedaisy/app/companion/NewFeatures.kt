@@ -291,8 +291,8 @@ object NewFeatures {
     const val COOP = "coop"
 
     /**
-     * Settings > CLOUD SYNC: saves (and five ROMs) in the cloud, invite only. Kept OUT of [ALL] while its flag is off
-     * (FeatureFlags.cloudSync), like [COOP]: it joins [ALL] when the flag goes.
+     * Settings > CLOUD SYNC: every game's save in the cloud (invite only), settings sent to another device, friends and
+     * trades on the web.
      */
     const val CLOUD_SYNC = "cloud_sync"
 
@@ -450,6 +450,7 @@ object NewFeatures {
         THEME_EDITOR, MOVING_BACKGROUNDS, SIDE_BARS, TAB_ICONS, HUD_EDITOR, TOUCH_LAYOUTS, LIBRARY_VIEWS,
         TAB_BAR_PLACE, THEME_COLORS, SETTINGS_FILE, STATES_FOLDER, GAME_SETTINGS, SHINY_HUNT, SPOILER_FREE,
         WILD_PIN, QUICK_HATCH, FOLLOWER_GOLD_SILVER, FOLLOWER_RED_BLUE, HOME_TAB,
+        CLOUD_SYNC,
     )
 
     private const val DAYS = 7
