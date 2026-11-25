@@ -4470,7 +4470,7 @@ val NATIVE_ODYSSEY = NATIVE_FIRERED_REV0.copy(
     // FireRed's battle menu cursors (CFRU), checked headless like Unbound's (odyssey_battle's README).
     actionCursor = 0x02023FF8L,
     moveCursor = 0x02023FFCL,
-    // MISSIONS: its QUESTS log (gamedata/gen3/records/missions_odyssey.toml, scripts/gen_odyssey_missions.py).
+    // MISSIONS: its QUESTS log (gamedata/gen3/records/missions_flag_quests.toml, scripts/gen_flag_quest_missions.py).
     missions = MISSIONS_ODYSSEY,
 )
 
@@ -5140,6 +5140,9 @@ val NATIVE_RHYTHM = NATIVE_FIRERED_REV0.copy(
     itemIconTable = 0x09E51180L,
     actionCursor = 0x02023FF8L,
     moveCursor = 0x02023FFCL,
+    // MISSIONS: its Quest Menu's main, daily and raid quests (gamedata/gen3/records/missions_flag_quests.toml,
+    // scripts/gen_flag_quest_missions.py; v1.6.0 keeps the same tables).
+    missions = MISSIONS_RHYTHM,
 )
 
 // Pokémon Rhythm v1.6.0 (sha1 6df2b5dc…): v1.4.0's RAM, and v1.4.0's save loads in it (after a login reward: `rhythm_v1_6_0`);

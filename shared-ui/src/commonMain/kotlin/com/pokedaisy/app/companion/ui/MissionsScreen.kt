@@ -100,8 +100,9 @@ fun MissionsScreen(
         val listState = rememberLazyListState()
         LaunchedEffect(open) {
             val o = open ?: return@LaunchedEffect
-            val at = shown.indexOfFirst { it.index == o }.takeIf { it >= 0 } ?: return@LaunchedEffect
-            listState.animateScrollToItem(at + if (log.story?.let(filter::shows) == true) 3 else 1)
+            val at = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == o }?.index
+                ?: return@LaunchedEffect
+            listState.animateScrollToItem(at)
         }
         OptionListWindow(m, Modifier.fillMaxWidth().weight(1f)) {
             LazyColumn(Modifier.fillMaxSize(), state = listState) {
@@ -110,23 +111,31 @@ fun MissionsScreen(
                     item(key = "story-title") { SectionTitle(tk("STORY"), small, m, first = true) }
                     item(key = "story") { StoryRow(log, story, m, small) }
                 }
-                item(key = "missions-title") { SectionTitle(companionTabLabel("MISSIONS"), small, m, first = story == null || !filter.shows(story)) }
-                if (shown.isEmpty()) {
-                    item(key = "none") {
-                        GbaText(
-                            if (missions.isEmpty()) tr("No missions yet. Help someone who asks, and their mission shows up here.")
-                            else tr("None here."),
-                            OptionColors.label, OptionColors.labelShadow, small, Modifier.padding(horizontal = m.u * 8, vertical = m.u * 4),
-                            maxLines = 3,
+                // One section a list: the game's own headings (Rhythm's Main / Daily / Raid Quests), else the tab's word.
+                val headings = log.table?.categoryNames.orEmpty().map { RomMissionText.text(it) }
+                val sections = if (headings.size > 1) headings.indices.map { c -> headings[c] to shown.filter { it.category == c } }
+                    else listOf(companionTabLabel("MISSIONS") to shown)
+                sections.forEachIndexed { si, (heading, list) ->
+                    item(key = "missions-title-$si") {
+                        SectionTitle(heading, small, m, first = si == 0 && (story == null || !filter.shows(story)))
+                    }
+                    if (list.isEmpty()) {
+                        item(key = "none-$si") {
+                            GbaText(
+                                if (missions.isEmpty()) tr("No missions yet. Help someone who asks, and their mission shows up here.")
+                                else tr("None here."),
+                                OptionColors.label, OptionColors.labelShadow, small, Modifier.padding(horizontal = m.u * 8, vertical = m.u * 4),
+                                maxLines = 3,
+                            )
+                        }
+                    }
+                    items(list, key = { it.index }) { mission ->
+                        MissionRow(
+                            log, mission, m, small, opened = open == mission.index,
+                            divider = mission !== list.last(),
+                            onClick = { open = if (open == mission.index) null else mission.index },
                         )
                     }
-                }
-                items(shown, key = { it.index }) { mission ->
-                    MissionRow(
-                        log, mission, m, small, opened = open == mission.index,
-                        divider = mission !== shown.last(),
-                        onClick = { open = if (open == mission.index) null else mission.index },
-                    )
                 }
             }
         }

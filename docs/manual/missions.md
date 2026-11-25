@@ -1,14 +1,14 @@
 ---
 title: Missions
-summary: The MISSIONS tab shows the game's own mission log in Unbound, Lazarus, Super Mariomon and Odyssey, with every mission you've taken on.
+summary: The MISSIONS tab shows the game's own mission log in Unbound, Lazarus, Super Mariomon, Odyssey and Rhythm, with every mission you've taken on.
 section: companion
 order: 8.7
-keywords: [missions, mission log, quests, quest log, quest menu, quest book, side quests, sidequests, tasks, objectives, to do, story, next step, what next, reward, rewards, checklist, remaining, unbound, lazarus, mariomon, odyssey, side quest]
+keywords: [missions, mission log, quests, quest log, quest menu, quest book, side quests, sidequests, tasks, objectives, to do, story, next step, what next, reward, rewards, checklist, remaining, unbound, lazarus, mariomon, odyssey, rhythm, side quest, daily quests, raid quests, main quests]
 ---
 
-Some games keep a log of the jobs people ask you to do. In Pokémon Unbound it's the Mission Log, the fifth icon on the START menu; Lazarus and Super Mariomon have a quest menu of their own, and Odyssey lists its side quests under QUESTS. The `MISSIONS` tab shows that log on the companion, so you can see what's open without opening the game's menu.
+Some games keep a log of the jobs people ask you to do. In Pokémon Unbound it's the Mission Log, the fifth icon on the START menu; Lazarus and Super Mariomon have a quest menu of their own, Odyssey lists its side quests under QUESTS, and Rhythm keeps main, daily and raid quests in its Quest Menu. The `MISSIONS` tab shows that log on the companion, so you can see what's open without opening the game's menu.
 
-The tab appears only in a game that has a log of its own: Unbound (its English, French, Italian and Spanish versions), Lazarus, every Super Mariomon version and Odyssey. In Odyssey the tab is called `QUESTS`, like its START menu. It starts under `MORE`; put it on the bar in SETTINGS > `TAB BAR`, or add it to [HOME](companion.md#home)'s shortcuts.
+The tab appears only in a game that has a log of its own: Unbound (its English, French, Italian and Spanish versions), Lazarus, every Super Mariomon version, Odyssey and Rhythm. In Odyssey and Rhythm the tab is called `QUESTS`, like the games' own menus, and in Rhythm the quests come under the game's own headings: main, daily and raid quests. It starts under `MORE`; put it on the bar in SETTINGS > `TAB BAR`, or add it to [HOME](companion.md#home)'s shortcuts.
 
 ![The MISSIONS tab with a mission open: its text, what's left and its checklist](shots/companion-missions.png "MISSIONS")
 

@@ -23,9 +23,10 @@ object InventedMissions {
         fun u32(a: Long, v: Long) { u16(a, v.toInt()); u16(a + 2, (v shr 16).toInt()) }
     }
 
-    fun snapshot(base: SnapshotView, mapsec: Int = 0x58): SnapshotView = base.copy(missions = log(mapsec))
+    fun snapshot(base: SnapshotView, mapsec: Int = 0x58, lists: Boolean = false): SnapshotView = base.copy(missions = log(mapsec, lists))
 
-    fun log(mapsec: Int): MissionLog {
+    /** [lists]: the missions split into three lists under invented headings (a game like Rhythm, with several). */
+    fun log(mapsec: Int, lists: Boolean = false): MissionLog {
         val rom = Rom()
         var text = TEXT
         fun str(s: String): Long {
@@ -96,6 +97,13 @@ object InventedMissions {
         RomMissionText.source = rom
         RomMissionText.clear()
         val log = MissionLogs.read(rom, t, save) { it } ?: error("the preview's log didn't read")
+        if (lists) {
+            val heads = listOf(str("Town Errands"), str("Daily Chores"), str("Big Hunts"))
+            return log.copy(
+                story = null, storyLine = null, table = t.copy(categoryNames = heads),
+                missions = log.missions.mapIndexed { i, m -> m.copy(category = i % 3) },
+            )
+        }
         return log.copy(storyLine = StoryLine(story, mapsec))
     }
 }

@@ -1628,6 +1628,7 @@ val LEGACY_NATIVE_RHYTHM = LEGACY_NATIVE_FIRERED_REV0.copy(
     itemIconTable = 0x09E51180L,
     actionCursor = 0x02023FF8L,
     moveCursor = 0x02023FFCL,
+    missions = MISSIONS_RHYTHM,
 )
 
 // Pokémon Ash Gray v4.5.3 (16 MB, BPRE rev 0, sha1 1ee1557d…; its Fork Bug Fix v1.0 build, 92ed8214…,

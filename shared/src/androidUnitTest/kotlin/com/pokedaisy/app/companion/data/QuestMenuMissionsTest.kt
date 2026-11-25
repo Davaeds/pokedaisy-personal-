@@ -87,4 +87,28 @@ class QuestMenuMissionsTest {
             log.missions.map { text(r, recs[it.index].name) to it.state },
         )
     }
+
+    /** Rhythm's Quest Menu (LAYOUT_FLAG_QUESTS, three lists) on its save, as the game's own menu showed it headless: Main
+     * lists Crimescene, Daily Pokemart Lottery and A Mysterious Man, Raid ten Team up!, all under way. Both builds. */
+    @Test fun rhythmQuestMenu() {
+        for ((file, fixture, cfg) in listOf(
+            Triple("Pokemon Rhythm (v1.6.0).gba", "rhythm_v1_6_0", NATIVE_RHYTHM_V1_6_0),
+            Triple("Pokemon Rhythm (v1.4.0).gba", "rhythm", NATIVE_RHYTHM),
+        )) {
+            val r = rom(file) ?: continue
+            PokedexSource.reader = r
+            activeGame = GameKind.RHYTHM
+            val t = cfg.missions!!
+            val recs = MissionLogs.records(r, t)
+            assertEquals(file, 82, recs.size)
+            assertEquals(file, listOf("Main Quests", "Daily Quests", "Raid Quests"), t.categoryNames.map { text(r, it) })
+            val ram = r.withRam(FixtureMemoryReader.load(fixture))
+            val log = MissionLogs.read(ram, t, readMissionSave(ram, cfg, t)!!) { it }!!
+            val byList = log.missions.groupBy { it.category }.mapValues { (_, ms) -> ms.map { text(r, recs[it.index].name) } }
+            assertEquals(file, listOf("Crimescene"), byList[0])
+            assertEquals(file, listOf("Pokemart Lottery", "A Mysterious Man"), byList[1])
+            assertEquals(file, List(10) { "Team up!" }, byList[2])
+            assertEquals(file, setOf(MissionState.ACTIVE), log.missions.map { it.state }.toSet())
+        }
+    }
 }

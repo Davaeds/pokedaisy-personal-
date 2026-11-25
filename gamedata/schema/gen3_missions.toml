@@ -17,7 +17,8 @@ type = 'long'
 kotlin = 'Int'
 type = 'int'
 
-# How the table and the save keep them: 0 Unbound's (states from vars), 1 the quest menu (bits in SaveBlock2).
+# How the table and the save keep them: 0 Unbound's (states from vars), 1 the quest menu (bits in SaveBlock2), 2 Odyssey's
+# side quests (a pair of flags each).
 [field.layout]
 kotlin = 'Int'
 type = 'int'
@@ -121,3 +122,47 @@ default = 0
 kotlin = 'Long'
 type = 'long'
 default = 0
+
+# LAYOUT_FLAG_QUESTS' records: their size and where the name, the text and the two u16 flags sit (Odyssey's 16-byte
+# ones by default; Rhythm's 20-byte ones lead with the flags).
+[field.recordStride]
+kotlin = 'Int'
+type = 'int'
+default = 16
+
+[field.nameOff]
+kotlin = 'Int'
+type = 'int'
+default = 0
+
+[field.textOff]
+kotlin = 'Int'
+type = 'int'
+default = 4
+
+[field.unlockOff]
+kotlin = 'Int'
+type = 'int'
+default = 8
+
+[field.doneOff]
+kotlin = 'Int'
+type = 'int'
+default = 10
+
+# More lists after [table] (Rhythm's daily and raid quests), each with its count, and the game's own heading for each
+# list, [table]'s first (pointers to its text); empty = one list under the tab's own heading.
+[field.moreTables]
+kotlin = 'List<Long>'
+type = 'long_list'
+default = []
+
+[field.moreCounts]
+kotlin = 'List<Int>'
+type = 'int_list'
+default = []
+
+[field.categoryNames]
+kotlin = 'List<Long>'
+type = 'long_list'
+default = []

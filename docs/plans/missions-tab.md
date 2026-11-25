@@ -23,10 +23,16 @@ elsewhere), not this screen. The tab's chip and title say QUESTS there.
 Exit) has no quest entry; the quest menu's code is in the ROM with its one built-in example ("Your First Badge", referenced
 only from that code) and can't be opened. No tab.
 
+**Rhythm** v1.4.0 / v1.6.0 (same day, same layout): its Quest Menu (a key item) has three lists, Main / Daily / Raid
+Quests, behind a table of their addresses (0x087F3700): 20-byte records (unlock flag, done flag, a third flag, name,
+text, 0), 37 + 35 + 10. Checked headless on the user's save: Main shows Crimescene, Daily Pokemart Lottery and A
+Mysterious Man, Raid ten Team up!, exactly those with the unlock flag set and the done one not. Flags 0x900+ at
+0x0203B174 (GetFlagPointer). `LAYOUT_FLAG_QUESTS` took the record's shape and the extra lists as fields, the headings
+as the game's own words; `scripts/gen_flag_quest_missions.py` replaced the Odyssey-only generator.
+
 Still not done:
 - **Emerald Rogue**: the Quest Book's run quests and challenges, a different thing; its source (Pokabbie/pokeemerald-rogue)
   would give the layout.
-- **Rhythm**: only a "Quest Menu" item name found; nothing yet.
 
 ## Context
 

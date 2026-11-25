@@ -1206,8 +1206,8 @@ internal fun companionTabLabel(id: String): String = when (id) {
     "GUIDE" -> tr("GUIDE")
     "NUZLOCKE" -> tr("NUZLOCKE")
     "HUNT" -> tr("HUNT")
-    // The game's own log, in its own word: Unbound's START menu MISSION LOG (its entries Missions), Odyssey's QUESTS.
-    "MISSIONS" -> if (activeGame == GameKind.ODYSSEY) tr("QUESTS") else tr("MISSIONS")
+    // The game's own log, in its own word: Unbound's START menu MISSION LOG (its entries Missions), Odyssey's QUESTS, Rhythm's Quest Menu.
+    "MISSIONS" -> if (activeGame == GameKind.ODYSSEY || activeGame == GameKind.RHYTHM) tr("QUESTS") else tr("MISSIONS")
     "CARD" -> tr("CARD")
     "BOXES" -> tr("BOXES")
     "STATES" -> tr("STATES")

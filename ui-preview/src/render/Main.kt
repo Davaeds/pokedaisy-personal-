@@ -2595,6 +2595,10 @@ fun main(args: Array<String>) {
                     if (i == 1) m.copy(state = com.pokedaisy.app.companion.data.MissionState.INACTIVE) else m }) })
             }
         })),
+        // A game with several lists (Rhythm's Main / Daily / Raid Quests): a heading each, the game's own words.
+        Shot("$g-missions-lists", bw, bh, bd, companion("MISSIONS", snap = {
+            com.pokedaisy.app.companion.data.InventedMissions.snapshot(snapshot(), lists = true)
+        })),
         Shot("$g-missions-empty", bw, bh, bd, companion("MISSIONS", snap = {
             com.pokedaisy.app.companion.data.InventedMissions.snapshot(snapshot()).let { it.copy(missions = it.missions!!.copy(missions = emptyList())) }
         })),

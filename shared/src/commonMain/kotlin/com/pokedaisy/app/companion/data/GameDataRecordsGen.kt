@@ -2445,8 +2445,9 @@ val MISSIONS_UNBOUND: MissionTable by lazy {
     )
 }
 
-// ---- gamedata/gen3/records/missions_odyssey.toml ----
+// ---- gamedata/gen3/records/missions_flag_quests.toml ----
 
+// Pokemon Odyssey (v4.1.1).gba: 38 quests.
 val MISSIONS_ODYSSEY: MissionTable by lazy {
     MissionTable(
         table = 0x09FC3E30L,
@@ -2456,6 +2457,27 @@ val MISSIONS_ODYSSEY: MissionTable by lazy {
         flagsFirst = 0x900,
         flagsCount = 0x1000,
         lowFlagsOff = 0xEE0L,
+    )
+}
+
+// Pokemon Rhythm (v1.4.0).gba: 82 quests.
+val MISSIONS_RHYTHM: MissionTable by lazy {
+    MissionTable(
+        table = 0x0875E080L,
+        maxCount = 37,
+        layout = 2,
+        flagsAddr = 0x0203B174L,
+        flagsFirst = 0x900,
+        flagsCount = 0x1000,
+        lowFlagsOff = 0xEE0L,
+        recordStride = 20,
+        nameOff = 8,
+        textOff = 12,
+        unlockOff = 0,
+        doneOff = 2,
+        moreTables = listOf(0x087E8AC0L, 0x0882E600L),
+        moreCounts = listOf(35, 10),
+        categoryNames = listOf(0x09E454F6L, 0x0875F340L, 0x087F3780L),
     )
 }
 

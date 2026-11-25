@@ -44,13 +44,26 @@ data class MissionTable(
     // favourite) and one a sub-quest, by its id, from subBitsOff.
     val questBitsOff: Long = 0,
     val subBitsOff: Long = 0,
+    // LAYOUT_FLAG_QUESTS' records: their size and where the name, the text and the two u16 flags sit (Odyssey's 16-byte
+    // ones by default; Rhythm's 20-byte ones lead with the flags).
+    val recordStride: Int = 16,
+    val nameOff: Int = 0,
+    val textOff: Int = 4,
+    val unlockOff: Int = 8,
+    val doneOff: Int = 10,
+    // More lists after [table] (Rhythm's daily and raid quests), each with its count, and the game's own heading for each
+    // list, [table]'s first (pointers to its text); empty = one list under the tab's own heading.
+    val moreTables: List<Long> = emptyList(),
+    val moreCounts: List<Int> = emptyList(),
+    val categoryNames: List<Long> = emptyList(),
 )
 
 /** [MissionTable.layout]: Unbound's Mission Log. */
 const val LAYOUT_UNBOUND = 0
 /** [MissionTable.layout]: the quest menu (QuestMenu_GetSetQuestState's bits) of Lazarus and Super Mariomon. */
 const val LAYOUT_QUEST_MENU = 1
-/** [MissionTable.layout]: Odyssey's side quests: 16-byte records (name, text, an unlock flag and a done flag, a person). */
+/** [MissionTable.layout]: a list of records each with an unlock flag and a done flag (Odyssey's side quests; Rhythm's main,
+ * daily and raid quests), their shape in [MissionTable.recordStride] / [MissionTable.nameOff] ... */
 const val LAYOUT_FLAG_QUESTS = 2
 
 /** One record of the table, as the ROM has it. */
@@ -75,6 +88,8 @@ data class MissionRecord(
     /** Odyssey's: the flag that puts it on the list and the one that marks it done. */
     val unlockFlag: Int = -1,
     val doneFlag: Int = -1,
+    /** Which of the table's lists it's in ([MissionTable.categoryNames]). */
+    val category: Int = 0,
 ) {
     /** The state the var [value] puts it in; null = not started (the game leaves it out). */
     fun stateAt(value: Int): MissionState? = when {
@@ -127,6 +142,8 @@ data class Mission(
     val remaining: Long?,
     /** A checklist's items, done or not, in order. */
     val items: List<Boolean> = emptyList(),
+    /** Which of the game's lists it's in ([MissionTable.categoryNames]). */
+    val category: Int = 0,
 )
 
 /** The start menu's story line: its text and map section (-1 = none). */
@@ -260,14 +277,14 @@ object MissionLogs {
     fun items(c: MemoryReader, t: MissionTable, index: Int): List<MissionItem> = rom(c, t)?.items?.get(index).orEmpty()
 
     private fun rom(c: MemoryReader, t: MissionTable): Rom? {
-        val stride = when (t.layout) { LAYOUT_QUEST_MENU -> QUEST_RECORD; LAYOUT_FLAG_QUESTS -> FLAG_RECORD; else -> 4 }
+        val stride = when (t.layout) { LAYOUT_QUEST_MENU -> QUEST_RECORD; LAYOUT_FLAG_QUESTS -> t.recordStride; else -> 4 }
         val head = runCatching { c.readCoreMemory(t.table, t.maxCount * stride) }.getOrNull() ?: return null
         val id = head.contentHashCode().toLong() shl 32 or (t.table and 0xFFFFFFFFL)
         roms[id]?.let { return it }
         val made = runCatching {
             when (t.layout) {
                 LAYOUT_QUEST_MENU -> readQuestMenu(c, t, head)
-                LAYOUT_FLAG_QUESTS -> readFlagQuests(head, t)
+                LAYOUT_FLAG_QUESTS -> readFlagQuests(c, t)
                 else -> readRom(c, t, head)
             }
         }.getOrNull() ?: return null
@@ -312,18 +329,23 @@ object MissionLogs {
         return Rom(records, items, stages)
     }
 
-    /** Odyssey's side quests: name, text, unlock flag (u16), done flag (u16), the person (u32); a record without a name ends it. */
-    private fun readFlagQuests(head: ByteArray, t: MissionTable): Rom {
+    /** Each list's records: a name, a text, an unlock flag and a done flag (u16s) where [t] says; a record without a name
+     * ends a list. Indexes run on across the lists. */
+    private fun readFlagQuests(c: MemoryReader, t: MissionTable): Rom {
         val records = mutableListOf<MissionRecord>()
-        for (i in 0 until t.maxCount) {
-            val o = i * FLAG_RECORD
-            val name = u32le(head, o)
-            if (!Gfx.inRom(name)) break
-            records += MissionRecord(
-                index = i, name = name, variable = -1, activeAt = 0, rewardAt = 0, doneAt = 0,
-                person = u32le(head, o + 12).toInt(), mapsec = 0, kind = MissionRecord.KIND_TEXT, data = u32le(head, o + 4),
-                unlockFlag = u16le(head, o + 8), doneFlag = u16le(head, o + 10),
-            )
+        val lists = listOf(t.table to t.maxCount) + t.moreTables.zip(t.moreCounts)
+        lists.forEachIndexed { cat, (table, count) ->
+            val b = c.readCoreMemory(table, count * t.recordStride)
+            for (i in 0 until count) {
+                val o = i * t.recordStride
+                val name = u32le(b, o + t.nameOff)
+                if (!Gfx.inRom(name)) break
+                records += MissionRecord(
+                    index = records.size, name = name, variable = -1, activeAt = 0, rewardAt = 0, doneAt = 0,
+                    person = 0, mapsec = 0, kind = MissionRecord.KIND_TEXT, data = u32le(b, o + t.textOff),
+                    unlockFlag = u16le(b, o + t.unlockOff), doneFlag = u16le(b, o + t.doneOff), category = cat,
+                )
+            }
         }
         return Rom(records, emptyMap(), emptyMap())
     }
@@ -376,7 +398,7 @@ object MissionLogs {
                     save.flag(rec.unlockFlag) -> MissionState.ACTIVE
                     else -> continue
                 }
-                missions += Mission(rec.index, state, 0, rec.data, null, null)
+                missions += Mission(rec.index, state, 0, rec.data, null, null, category = rec.category)
             }
             val log = MissionLog(null, null, missions, save.names, t)
             synchronized(lock) { lastSave = save; lastTable = t; lastLog = log }
@@ -458,5 +480,4 @@ object MissionLogs {
     private const val MAX_ITEMS = 64
     private const val QUEST_RECORD = 28
     private const val SUB_RECORD = 24
-    private const val FLAG_RECORD = 16
 }

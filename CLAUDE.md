@@ -564,9 +564,10 @@ from the ROM (`RomMissionText`, `{FD}02` per kind, the rival's name as the game 
 log (`test-fixtures/.../InventedMissions.kt`, which ui-preview copies in). Only started missions show, as in the game. Lazarus and Super
 Mariomon (every build) on `LAYOUT_QUEST_MENU`: the expansion quest menu's 28-byte records in place, five state bits a quest in SaveBlock2
 (unlocked, active, reward, done) and a bit per sub-quest (`missions_quest_menu.toml` by `scripts/gen_quest_menu_missions.py`, checked
-against the game's QuestMenu_GetSetQuestState headless; `QuestMenuMissionsTest`). Odyssey on `LAYOUT_FLAG_QUESTS` (its START > QUESTS:
-16-byte records with an unlock and a done flag, `missions_odyssey.toml` by `scripts/gen_odyssey_missions.py`; the chip says QUESTS
-there). Elite Redux has the quest menu's code but no way to open it: no tab. Another game: a `MissionTable` layout of its own.
+against the game's QuestMenu_GetSetQuestState headless; `QuestMenuMissionsTest`). Odyssey and Rhythm on `LAYOUT_FLAG_QUESTS` (records with an unlock
+and a done flag, their shape on the record; Rhythm's three lists under the game's own headings, `categoryNames`;
+`missions_flag_quests.toml` by `scripts/gen_flag_quest_missions.py`; the chip says QUESTS there). After
+`gen_gamedata.py --new-schema gen3_missions`, set its three list fields back to long_list / int_list (it writes ref). Elite Redux has the quest menu's code but no way to open it: no tab. Another game: a `MissionTable` layout of its own.
 **HOME tab** (2026-11-24, 1.7.0, `docs/plans/companion-home.md`; NEW tag `HOME_TAB`): the first tab for everyone, a house icon chip
 counted in the bar's five (`Prefs.companionTabs` puts it first on an older pick once, the last tab going under MORE; hideable in TAB BAR);
 the companion opens on the bar's first tab (`initialTab` ""). A status bar along its top (`GameStatusBar`: the game, money, the clock, the battery; left out while STATUS BAR is on COMPANION), cards (`HomeCard`: PARTY, MAP, TRAINER) and six shortcuts (tab ids)
