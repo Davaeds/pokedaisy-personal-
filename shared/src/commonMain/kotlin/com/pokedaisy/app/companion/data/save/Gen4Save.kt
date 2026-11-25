@@ -493,6 +493,9 @@ class Gen4GameData(
     val layout: Gen4Layout = Gen4Layout.HGSS,
     /** Each species' regional Pokédex number (0: not in it), from the cart. */
     val regional: IntArray = IntArray(0),
+    /** Saves trade (and use Pal Park / Poké Transfer) only within one family: [RETAIL] for the retail carts, a hack's own
+     * name for a hack edited in place (Renegade Platinum; Sacred Gold with Storm Silver). */
+    val family: String = RETAIL,
 ) : SaveGameData {
     /** TM01..HM08's item ids (328..427): the move each teaches. */
     fun tmMove(item: Int): Int? = tmMoves.getOrNull(item - FIRST_TM)?.takeIf { it != 0 }

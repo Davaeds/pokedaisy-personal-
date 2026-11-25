@@ -1380,8 +1380,27 @@ object NdsArt {
                 personal = (0..last).map { personal.member(it) },
                 gameLanguage = when (code[3]) { 'J' -> 1; 'F' -> 3; 'I' -> 4; 'D' -> 5; 'S' -> 7; 'K' -> 8; else -> 2 },
                 layout = layout, levelUp = levelUp, evolutions = evos, movePp = movePp, itemPockets = pockets, regional = regional,
+                tmMoves = gen5TmMoves(f, header) ?: tmMovesBlack,
+                family = if (Black2Redux.matches(f.cartReader())) "redux" else com.pokedaisy.app.companion.data.save.RETAIL,
             )
         }
+    }
+
+    /**
+     * A Gen 5 cart's own TM / HM moves, in [tmMovesBlack]'s order (TM01..TM95, HM01..HM06): the ARM9's table, found by
+     * retail's TM01..TM18 (which Blaze Black 2 Redux kept while changing 15 later ones), stored TM01..TM92, HM01..HM06,
+     * TM93..TM95. Null when it isn't there.
+     */
+    private fun gen5TmMoves(f: FileHandle, header: ByteArray): IntArray? {
+        val arm9 = Gen5Lz.arm9(f, header)?.bytes ?: return null
+        val first = 18
+        outer@ for (o in 0..arm9.size - 101 * 2 step 2) {
+            for (k in 0 until first) if (u16(arm9, o + k * 2) != tmMovesBlack[k]) continue@outer
+            val cart = IntArray(101) { u16(arm9, o + it * 2) }
+            if (cart.any { it !in 1..1023 }) continue
+            return IntArray(101) { i -> when { i < 92 -> cart[i]; i < 95 -> cart[98 + (i - 92)]; else -> cart[92 + (i - 95)] } }
+        }
+        return null
     }
 
     /**
@@ -1397,7 +1416,8 @@ object NdsArt {
             val code = asciiString(header, 0x0C, 4)
             val rev = header[0x1E].toInt() and 0xFF
             val reader = { off: Long, len: Int -> f.read(off, len) }
-            val hgss = isHgss(code, rev) && !OriginHeartGold.matches(reader)
+            // Not Origin HeartGold or Heartfelt Gold: hg-engine's species past 493 and moves past 467 aren't the editor's.
+            val hgss = isHgss(code, rev) && !OriginHeartGold.matches(reader) && !HeartfeltGold.matches(reader)
             // Platinum: USA rev 1 and Renegade Platinum (edited in place: its own machines).
             val platinum = code == "CPUE" && rev == 1
             // Diamond / Pearl: Platinum's kind of files under their older names (Pearl's personal data its own: Magmar's and
@@ -1481,6 +1501,11 @@ object NdsArt {
                     else -> com.pokedaisy.app.companion.data.save.Gen4Layout.HGSS
                 },
                 regional = regionalNumbers?.let { r -> IntArray(last + 1) { sp -> if (sp * 2 + 2 <= r.size) u16(r, sp * 2) else 0 } } ?: IntArray(0),
+                family = when {
+                    renegade -> "renegade-platinum"
+                    hgss && SacredGold.matches(reader) -> "sacred-gold"
+                    else -> com.pokedaisy.app.companion.data.save.RETAIL
+                },
             )
         }
     }

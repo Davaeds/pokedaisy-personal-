@@ -20,7 +20,9 @@ object Gen5Trade : TradeRules {
         return null
     }
 
-    override fun linkBlocker(a: TradeSide, b: TradeSide): String? = null
+    /** A hack's save trades only with saves of the same hack (the user's call, as on the GBA). */
+    override fun linkBlocker(a: TradeSide, b: TradeSide): String? =
+        if (a.ed5.game.family != b.ed5.game.family) tr("{0} and {1} can't link", a.label, b.label) else null
 
     override fun partyBlocker(side: TradeSide, at: MonRef): String? {
         if (at !is MonRef.Party) return null

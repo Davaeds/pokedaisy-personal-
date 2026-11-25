@@ -76,11 +76,15 @@ interface Gen3Rules : SaveGameData {
     }
 }
 
+/** Emerald's last two key items, past the shared names' FireRed / LeafGreen 374. */
+private val EMERALD_KEY_ITEMS = mapOf(375 to "Magma Emblem", 376 to "Old Sea Map")
+
 /** The retail games' rules: [Gen3Legal]'s and [Gen3Species]' generated tables. */
 private class RetailGen3Rules(private val format: Gen3SaveFormat) : Gen3Rules {
     override fun speciesName(species: Int): String? = Gen3GameData.speciesName(species)
     override fun moveName(move: Int): String? = Gen3GameData.moveName(move)
     override fun itemName(item: Int): String? = Gen3GameData.itemName(item)
+        ?: if (format == Gen3SaveFormat.EMERALD) EMERALD_KEY_ITEMS[item] else null
     override fun abilityName(ability: Int): String = Gen3GameData.abilityName(ability)
     override fun nationalDex(species: Int): Int? = Gen3GameData.nationalDex(species)
     override fun abilities(species: Int): List<Int> = Gen3GameData.abilities(species)

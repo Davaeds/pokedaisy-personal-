@@ -38,6 +38,20 @@ the rules of the game it belongs to, not always retail's.
 `HackSaveTest` (shared androidUnitTest) covers these with the player's ROMs and saves (`-DromDir`), skipping quietly
 without them. `HACK_SAVE_OUT=<file>` writes the edited Legacy save to boot.
 
+## Safety sweep (2026-11-25)
+
+`EditorRomSweepTest` runs every ROM in the ROM folders as the editor would take it: a GBA ROM it opens must read its
+save with each party level matching its experience and every species, move and item named; Elysium and Clover are
+turned away; each DS cart gets its own tables and trade family. What it found and what changed:
+- Elysium (both parts) was offered and then called "corrupted": now in `NOT_RETAIL_SAVES`.
+- Retail Emerald's Magma Emblem / Old Sea Map (375 / 376) had no names (the shared table stops at 374).
+- Heartfelt Gold opened as plain HeartGold (species past 493, moves past 467): `readSaveTables` turns it away.
+- Blaze Black 2 / Volt White 2 Redux changed 15 TMs; the Gen 5 editor used retail Black's list for every cart: it reads
+  each cart's own from its ARM9 now (`NdsArt.gen5TmMoves`). Sacred Gold / Storm Silver keep HeartGold's 100 (checked).
+- DS hacks edited in place trade only with the same hack (the user's call, 2026-11-25): `Gen4GameData.family` /
+  `Gen5GameData.family` (`renegade-platinum`, `sacred-gold` for both, `redux` for both), and Pal Park / Poké Transfer
+  are for the retail games only.
+
 ## Not yet, and why
 
 - **CFRU (Unbound, Radical Red, Amethyst, Sword and Shield, GS Chronicles)**: a save model of its own. From CFRU's public

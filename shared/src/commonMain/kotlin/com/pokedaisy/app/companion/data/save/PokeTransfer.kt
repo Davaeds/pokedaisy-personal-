@@ -42,6 +42,8 @@ object PokeTransfer {
 
     /** Why the two saves can't use Poké Transfer at all (the National Pokédex, the language), or null. */
     fun linkBlocker(gen4: Gen4SaveEditor, gen4Label: String, gen5: Gen5SaveEditor, gen5Label: String): String? {
+        // Poké Transfer between the retail games only: a DS hack keeps to itself.
+        if (gen4.game.family != RETAIL || gen5.game.family != RETAIL) return tr("{0} and {1} can't link", gen4Label, gen5Label)
         if (!gen5.data.nationalDex) return tr("{0} needs its National Pokédex for Poké Transfer", gen5Label)
         if (gen4.game.gameLanguage != gen5.game.gameLanguage) return tr("Poké Transfer only takes a game in {0}'s language", gen5Label)
         return null

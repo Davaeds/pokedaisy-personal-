@@ -256,6 +256,10 @@ class Gen5GameData(
     private val itemPockets: IntArray = IntArray(0),
     /** Each species' regional Pokédex place (-1: not in it). */
     val regional: IntArray = IntArray(0),
+    /** TM01..TM95 then HM01..HM06's moves: the cart's own (Blaze Black 2 Redux changed 15), else retail Black's. */
+    private val tmMoves: IntArray = tmMovesBlack,
+    /** As [Gen4GameData.family]: Blaze Black 2 / Volt White 2 Redux are one ("redux"). */
+    val family: String = RETAIL,
 ) : SaveGameData {
     private fun p(s: Int): ByteArray? = personal.getOrNull(s)?.takeIf { it.size >= 0x1A }
     override fun speciesName(species: Int): String? = this.species.getOrNull(species)?.takeIf { species in 1..LAST_SPECIES && it.isNotBlank() }
@@ -302,7 +306,7 @@ class Gen5GameData(
     val itemCount: Int get() = itemPockets.size
 
     /** The move TM01..TM95 / HM01..HM06 teaches (their item ids: 328..419 TM01-92, 420..425 the HMs, 618..620 TM93-95). */
-    fun tmMove(item: Int): Int? = machineIndex(item)?.let { tmMovesBlack.getOrNull(it) }
+    fun tmMove(item: Int): Int? = machineIndex(item)?.let { tmMoves.getOrNull(it) }
 
     /** Whether the species' evolution chain is in this game's data (the editor's learnsets need it). */
     val hasLearnsets: Boolean get() = levelUp.isNotEmpty()
@@ -323,7 +327,7 @@ class Gen5GameData(
         while (s in 1..LAST_SPECIES && guard++ < 4) {
             levelUp.getOrNull(s)?.forEach { (lv, m) -> if (lv <= level) out += m }
             personal.getOrNull(s)?.takeIf { it.size >= 0x28 + 13 }?.let { r ->
-                for (bit in tmMovesBlack.indices) if ((r[0x28 + bit / 8].toInt() shr (bit % 8)) and 1 == 1) out += tmMovesBlack[bit]
+                for (bit in tmMoves.indices) if ((r[0x28 + bit / 8].toInt() shr (bit % 8)) and 1 == 1) out += tmMoves[bit]
             }
             s = preEvolution.getOrElse(s) { 0 }
         }
