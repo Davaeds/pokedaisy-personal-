@@ -47,7 +47,12 @@ const uint32_t* pk_nds_gl_captured(int* w, int* h);
 bool pk_nds_gl_frame_info(int64_t timestamp, int32_t out[6]);
 
 #ifdef __APPLE__
-/** iOS (ANGLE Metal): the latest composited IOSurfaceRef (owned by pk_nds_gl until resize or pk_nds_gl_end),
- * writing window x, y, w, h in DS pixels and texel size ow, oh into out[6] when non-null. Emu thread. */
-void* pk_nds_gl_iosurface(int32_t out[6]);
+/** iOS (ANGLE Metal): retains and returns the latest composited IOSurfaceRef (owned by pk_nds_gl until resize or
+ * pk_nds_gl_end), writing window x, y, w, h in DS pixels and texel size ow, oh into out[6] and the slot index into
+ * *outSlot. Caller MUST pair every non-null return with pk_nds_gl_iosurface_release(slot). Emu thread. */
+void* pk_nds_gl_iosurface_acquire(int32_t out[6], int32_t* outSlot);
+/** Releases a slot retained by pk_nds_gl_iosurface_acquire (safe from any thread, e.g. Metal completion handler). */
+void pk_nds_gl_iosurface_release(int32_t slot);
+/** Disables the GPU path after a persistent Metal/IOSurface interop failure, falling back to 1x software 3D. Emu thread. */
+void pk_nds_gl_disable(melonDS::NDS* nds);
 #endif

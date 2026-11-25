@@ -155,9 +155,14 @@ struct ANativeWindow;
 void pk_nds_set_window(struct ANativeWindow* window);
 #endif
 #ifdef __APPLE__
-// iOS (ANGLE Metal): the latest GPU-composited IOSurfaceRef (owned by the core until resize or deinit),
-// writing window x, y, w, h in DS pixels and texel size ow, oh into out[6] when non-null. Emu thread.
-void* pk_nds_iosurface(int32_t out[6]);
+// iOS (ANGLE Metal): retains and returns the latest GPU-composited IOSurfaceRef, writing window x, y, w, h in DS
+// pixels and texel size ow, oh into out[6] and the slot index into *outSlot. Pair every non-null return with
+// pk_nds_iosurface_release(slot). Emu thread.
+void* pk_nds_iosurface_acquire(int32_t out[6], int32_t* outSlot);
+// Releases a slot acquired by pk_nds_iosurface_acquire. Safe from any thread (including Metal completion handlers).
+void pk_nds_iosurface_release(int32_t slot);
+// Disables the GPU path after a persistent Metal/IOSurface wrap failure and falls back to 1x software 3D. Emu thread.
+void pk_nds_gpu_disable(void);
 #endif
 
 // The cart header's 4-letter game code (CPUE for Platinum) into out[5], and its revision byte.

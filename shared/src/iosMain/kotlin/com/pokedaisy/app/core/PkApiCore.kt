@@ -92,8 +92,10 @@ import com.pokedaisy.app.core.pkapi.pk_nds_bottom
 import com.pokedaisy.app.core.pkapi.pk_nds_core
 import com.pokedaisy.app.core.pkapi.pk_nds_fade
 import com.pokedaisy.app.core.pkapi.pk_nds_frame_drawn
+import com.pokedaisy.app.core.pkapi.pk_nds_gpu_disable
 import com.pokedaisy.app.core.pkapi.pk_nds_gpu_supported
-import com.pokedaisy.app.core.pkapi.pk_nds_iosurface
+import com.pokedaisy.app.core.pkapi.pk_nds_iosurface_acquire
+import com.pokedaisy.app.core.pkapi.pk_nds_iosurface_release
 import com.pokedaisy.app.core.pkapi.pk_nds_is_rom
 import com.pokedaisy.app.core.pkapi.pk_nds_music_fade_out
 import com.pokedaisy.app.core.pkapi.pk_nds_music_read
@@ -495,18 +497,31 @@ object PkApiCore : EmulatorCore, RomOptionPatcher, GameCalls, FlightCore, Follow
     val ndsGpuSupported: Int get() = pk_nds_gpu_supported()
     val ndsPresented: Boolean get() = pk_nds_active() && pk_nds_presented()
 
+    /** Acquired GPU-composited IOSurfaceRef + slot index; must be paired with [ndsIosurfaceRelease]. */
+    data class NdsIosurface(val surface: COpaquePointer, val slot: Int)
+
     /**
-     * Latest GPU-composited IOSurfaceRef for the DS top screen (+ EXPAND window), writing
-     * `[x, y, w, h, texelW, texelH]` into [info] when provided. Null in software mode or before a frame.
-     * Emu thread.
+     * Retains and returns the latest GPU-composited IOSurfaceRef for the DS top screen (+ EXPAND window), writing
+     * `[x, y, w, h, texelW, texelH]` into [info] when provided. Caller must pair every non-null return with
+     * [ndsIosurfaceRelease]. Emu thread.
      */
-    fun ndsIosurface(info: IntArray? = null): COpaquePointer? {
-        if (!pk_nds_active()) return null
-        return if (info != null && info.size >= 6) {
-            info.usePinned { pk_nds_iosurface(it.addressOf(0)) }
+    fun ndsIosurfaceAcquire(info: IntArray? = null): NdsIosurface? = memScoped {
+        if (!pk_nds_active()) return@memScoped null
+        val slot = alloc<IntVar>()
+        val surf = if (info != null && info.size >= 6) {
+            info.usePinned { pk_nds_iosurface_acquire(it.addressOf(0), slot.ptr) }
         } else {
-            pk_nds_iosurface(null)
-        }
+            pk_nds_iosurface_acquire(null, slot.ptr)
+        } ?: return@memScoped null
+        NdsIosurface(surf, slot.value)
+    }
+
+    /** Releases a slot retained by [ndsIosurfaceAcquire]. Safe from any thread (including Metal completion handlers). */
+    fun ndsIosurfaceRelease(slot: Int) = pk_nds_iosurface_release(slot)
+
+    /** Disables the GPU path after a persistent Metal/IOSurface interop failure and falls back to 1x software 3D. Emu thread. */
+    fun ndsGpuDisable() {
+        if (pk_nds_active()) pk_nds_gpu_disable()
     }
 
     /** Loaded DS cart header revision byte, or -1 with no DS game. */

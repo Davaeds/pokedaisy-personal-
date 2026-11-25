@@ -126,7 +126,7 @@ The app shows every license below in full under Settings > LICENSES.
   assets; its Metal adapter translates shader transport and vector syntax at runtime.
 - iOS build only: ANGLE (libEGL.xcframework, libGLESv2.xcframework, built via
   kivy/angle-builder), Copyright 2018 The ANGLE Project Authors, BSD 3-Clause
-  License - https://chromium.googlesource.com/angle/angle.
+  License (third_party/licenses/ANGLE-BSD-3-Clause.txt) - https://chromium.googlesource.com/angle/angle.
 - Pixel Operator font (app/src/main/assets/fonts), by Jayvee Enaguas,
   CC0 1.0 (public domain dedication).
 - Atkinson Hyperlegible (app/src/main/assets/fonts, website/public/fonts: the manual's

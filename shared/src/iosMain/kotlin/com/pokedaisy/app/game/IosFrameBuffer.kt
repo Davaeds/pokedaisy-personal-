@@ -32,18 +32,26 @@ class IosFrameBuffer {
         var texelH = 0
         var window: WideCamera.Window? = null
         var externalTexture: MTLTextureProtocol? = null
+        var externalRelease: (() -> Unit)? = null
 
         fun ensureCapacity(bytes: Int) {
             if (pixels.size < bytes) pixels = ByteArray(bytes)
         }
 
-        fun resetMetadata() {
+        fun takeRelease(): (() -> Unit)? {
+            val r = externalRelease
+            externalRelease = null
+            return r
+        }
+
+        fun resetMetadata(): (() -> Unit)? {
             logicalW = 0
             logicalH = 0
             texelW = 0
             texelH = 0
             window = null
             externalTexture = null
+            return takeRelease()
         }
     }
 
@@ -137,18 +145,23 @@ class IosFrameBuffer {
         dst.texelH = texelH
         dst.window = window
         dst.externalTexture = null
-        synchronized(lock) {
+        val staleWriteRelease = dst.takeRelease()
+        val staleReadyRelease = synchronized(lock) {
             val prev = readySlot
+            val dropped = prev.takeRelease()
             readySlot = dst
             writeSlot = prev
             dirty = true
             hasReadyCpu = true
             generation++
+            dropped
         }
+        staleWriteRelease?.invoke()
+        staleReadyRelease?.invoke()
         return true
     }
 
-    /** Emu thread: publishes a GPU-produced texture (e.g. future ANGLE IOSurface) with zero CPU copy. */
+    /** Emu thread: publishes a GPU-produced texture (e.g. ANGLE IOSurface) with zero CPU copy. */
     fun publishExternalTexture(
         texture: MTLTextureProtocol,
         logicalW: Int,
@@ -156,24 +169,31 @@ class IosFrameBuffer {
         texelW: Int = texture.width.toInt(),
         texelH: Int = texture.height.toInt(),
         window: WideCamera.Window? = null,
+        onRelease: (() -> Unit)? = null,
     ): Boolean {
         if (logicalW <= 0 || logicalH <= 0 || texelW <= 0 || texelH <= 0) return false
         if (texelW > texture.width.toInt() || texelH > texture.height.toInt()) return false
         val dst = writeSlot
+        val staleWriteRelease = dst.takeRelease()
         dst.logicalW = logicalW
         dst.logicalH = logicalH
         dst.texelW = texelW
         dst.texelH = texelH
         dst.window = window
         dst.externalTexture = texture
-        synchronized(lock) {
+        dst.externalRelease = onRelease
+        val staleReadyRelease = synchronized(lock) {
             val prev = readySlot
+            val dropped = prev.takeRelease()
             readySlot = dst
             writeSlot = prev
             dirty = true
             hasReadyCpu = false
             generation++
+            dropped
         }
+        staleWriteRelease?.invoke()
+        staleReadyRelease?.invoke()
         return true
     }
 
@@ -228,9 +248,12 @@ class IosFrameBuffer {
     fun presentInto(renderer: GameRenderer): Boolean = consume { slot ->
         val external = slot.externalTexture
         if (external != null) {
-            renderer.setExternalTexture(
-                external, slot.logicalW, slot.logicalH, slot.texelW, slot.texelH, slot.window,
+            val release = slot.takeRelease()
+            val ok = renderer.setExternalTexture(
+                external, slot.logicalW, slot.logicalH, slot.texelW, slot.texelH, slot.window, release,
             )
+            if (!ok) release?.invoke()
+            ok
         } else {
             val bytes = slot.texelW * slot.texelH * 4
             if (bytes <= 0 || slot.pixels.size < bytes) false
@@ -265,17 +288,27 @@ class IosFrameBuffer {
         return block(slot)
     }
 
-    /** Drops any unpresented frame (emu thread before teardown, or after the emu thread has joined). */
-    fun clearReady() = synchronized(lock) {
-        dirty = false
-        hasReadyCpu = false
-        readySlot.resetMetadata()
+    /** Drops any unpresented frame and CPU snapshot (emu thread before teardown, or after the emu thread has joined). */
+    fun clearReady() {
+        val (r1, r2) = synchronized(lock) {
+            dirty = false
+            hasReadyCpu = false
+            fallbackCpuW = 0
+            fallbackCpuH = 0
+            fallbackCpuPixels = ByteArray(0)
+            readySlot.resetMetadata() to writeSlot.resetMetadata()
+        }
+        r1?.invoke()
+        r2?.invoke()
     }
 
     /** Releases the presentation slot's external texture reference (presentation thread on close). */
-    fun clearPresented() = synchronized(lock) {
-        hasPresentCpu = false
-        presentSlot.resetMetadata()
+    fun clearPresented() {
+        val r = synchronized(lock) {
+            hasPresentCpu = false
+            presentSlot.resetMetadata()
+        }
+        r?.invoke()
     }
 
     val publishedFrames: Long get() = synchronized(lock) { generation }

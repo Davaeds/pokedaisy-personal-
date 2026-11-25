@@ -4488,8 +4488,7 @@ The module links into one static framework, `PokeDaisyUI`.
 
 ### The iPad app (`iosApp/`)
 
-A SwiftUI shell over that framework: `xcodegen` in `iosApp/` makes `PokeDaisy.xcodeproj` from `project.yml` (the
-generated project stays out of git), whose build runs `:shared-ui:embedAndSignAppleFrameworkForXcode`. Swift switches
+A SwiftUI shell over that framework: run `shared/native/fetch_angle_ios.sh` (fetches the pinned Metal-backed ANGLE xcframeworks for `DS RESOLUTION`) and then `xcodegen` in `iosApp/` to make `PokeDaisy.xcodeproj` from `project.yml` (the generated project stays out of git), whose build runs `:shared-ui:embedAndSignAppleFrameworkForXcode`. Swift switches
 between the shared full-window library and shared game-screen controllers. `PokeDaisyHost.gameScreenViewController`
 embeds one native Metal `GameViewController` in the common `GameScreen`; rotating, hiding and resizing panels move
 that controller without replacing it. Files-based games/saves, the shared library/setup/settings, touch editor and

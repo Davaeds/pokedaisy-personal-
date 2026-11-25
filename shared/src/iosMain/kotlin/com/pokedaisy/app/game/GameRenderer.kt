@@ -4,6 +4,7 @@ package com.pokedaisy.app.game
 
 import com.pokedaisy.app.WideCamera
 import com.pokedaisy.app.core.PkApiCore
+import kotlinx.atomicfu.atomic
 import kotlinx.cinterop.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -23,7 +24,22 @@ class GameRenderer private constructor(
     private val nearestSampler: MTLSamplerStateProtocol,
     private val outputFormat: MTLPixelFormat,
 ) {
+    private class ExternalLease(private val onRelease: () -> Unit) {
+        private val refs = atomic(1)
+        fun retain(): (() -> Unit)? {
+            while (true) {
+                val cur = refs.value
+                if (cur <= 0) return null
+                if (refs.compareAndSet(cur, cur + 1)) return { release() }
+            }
+        }
+        fun release() {
+            if (refs.decrementAndGet() == 0) onRelease()
+        }
+    }
+
     private var texture: MTLTextureProtocol? = null
+    private var externalLease: ExternalLease? = null
     private var ordinaryTexture: MTLTextureProtocol? = null
     private var expandedTexture: MTLTextureProtocol? = null
     private var window: WideCamera.Window? = null
@@ -125,6 +141,7 @@ class GameRenderer private constructor(
         }
         val region = cValue<MTLRegion> { size.width = texelW.toULong(); size.height = texelH.toULong(); size.depth = 1u }
         tex.replaceRegion(region, 0u, px, (texelW * 4).toULong())
+        externalLease?.release(); externalLease = null
         texture = tex; window = expanded
         this.logicalW = logicalW; this.logicalH = logicalH
         this.texelW = texelW; this.texelH = texelH
@@ -144,9 +161,12 @@ class GameRenderer private constructor(
         texelW: Int = externalTexture.width.toInt(),
         texelH: Int = externalTexture.height.toInt(),
         expanded: WideCamera.Window? = null,
+        onRelease: (() -> Unit)? = null,
     ): Boolean {
         if (logicalW <= 0 || logicalH <= 0 || texelW <= 0 || texelH <= 0) return false
         if (texelW > externalTexture.width.toInt() || texelH > externalTexture.height.toInt()) return false
+        externalLease?.release()
+        externalLease = onRelease?.let { ExternalLease(it) }
         texture = externalTexture; window = expanded
         this.logicalW = logicalW; this.logicalH = logicalH
         this.texelW = texelW; this.texelH = texelH
@@ -154,8 +174,13 @@ class GameRenderer private constructor(
         return true
     }
 
+    /** Retains the currently bound external texture for an in-flight Metal command buffer; call the returned release on completion. */
+    fun retainExternalForDraw(): (() -> Unit)? = externalLease?.retain()
+
     /** Drops the currently bound picture/external texture while retaining compiled effect pipelines. */
     fun clearFrame() {
+        externalLease?.release()
+        externalLease = null
         texture = null
         window = null
         logicalW = 0; logicalH = 0

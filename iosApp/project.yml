@@ -24,6 +24,9 @@ targets:
       - path: ../app/src/main/assets/shaders
         type: folder
         buildPhase: resources
+      # Full ANGLE BSD-3-Clause license text shipped inside PokeDaisy.app.
+      - path: ../third_party/licenses/ANGLE-BSD-3-Clause.txt
+        buildPhase: resources
     info:
       path: PokeDaisy/Info.plist
       properties:

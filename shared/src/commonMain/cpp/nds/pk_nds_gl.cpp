@@ -279,14 +279,17 @@ struct Gl {
     int capturedW = 0, capturedH = 0;
 
 #ifdef PK_NDS_GL_IOS
+    static constexpr int IOS_SLOTS = 3;
     struct IosSlot {
         IOSurfaceRef surface = nullptr;
         EGLSurface eglSurf = EGL_NO_SURFACE;
         GLuint tex = 0;
         GLuint fbo = 0;
         int w = 0, h = 0;
+        int refs = 0;
     };
-    IosSlot iosSlots[2];
+    std::mutex iosLock;
+    IosSlot iosSlots[IOS_SLOTS];
     int iosNext = 0;
     int iosShown = -1;
     int32_t iosShownInfo[6] = {};
@@ -581,6 +584,7 @@ void dropIosSlot(Gl::IosSlot& s, bool glCurrent)
 
 void dropIosSlots(bool glCurrent)
 {
+    std::lock_guard<std::mutex> l(gl.iosLock);
     for (auto& s : gl.iosSlots) dropIosSlot(s, glCurrent);
     gl.iosNext = 0;
     gl.iosShown = -1;
@@ -637,6 +641,7 @@ bool ensureIosSlot(Gl::IosSlot& s, int ow, int oh)
         dropIosSlot(s, true);
         return false;
     }
+    glActiveTexture(GL_TEXTURE0);
     glGenTextures(1, &s.tex);
     glBindTexture(GL_TEXTURE_2D, s.tex);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
@@ -647,6 +652,8 @@ bool ensureIosSlot(Gl::IosSlot& s, int ow, int oh)
         LOGE("eglBindTexImage(IOSurface %dx%d): %s", ow, oh, eglErr());
         glBindTexture(GL_TEXTURE_2D, 0);
         dropIosSlot(s, true);
+        glBindTexture(GL_TEXTURE_2D, gl.screenTex);
+        glActiveTexture(GL_TEXTURE2);
         return false;
     }
     glGenFramebuffers(1, &s.fbo);
@@ -654,7 +661,9 @@ bool ensureIosSlot(Gl::IosSlot& s, int ow, int oh)
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, s.tex, 0);
     GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glBindTexture(GL_TEXTURE_2D, 0);
+    glBindTexture(GL_TEXTURE_2D, gl.screenTex);
+    glActiveTexture(GL_TEXTURE2);
+    glBindTexture(GL_TEXTURE_2D, gl.planTex);
     if (status != GL_FRAMEBUFFER_COMPLETE) {
         LOGE("IOSurface FBO incomplete: 0x%04X", status);
         dropIosSlot(s, true);
@@ -932,22 +941,45 @@ bool pk_nds_gl_frame(NDS* nds, int x, int y, int w, int h, uint32_t* top, uint32
 #endif
 #ifdef PK_NDS_GL_IOS
     if (w > 0 && h > 0) {
-        int idx = gl.iosNext;
-        Gl::IosSlot& slot = gl.iosSlots[idx];
-        if (ensureIosSlot(slot, ow, oh)) {
-            glBindFramebuffer(GL_FRAMEBUFFER, slot.fbo);
-            glViewport(0, 0, ow, oh);
-            compose((float) x, (float) y, (float) w, (float) h, false, false);
-            glFinish();
-            gl.iosShown = idx;
-            gl.iosShownInfo[0] = x;
-            gl.iosShownInfo[1] = y;
-            gl.iosShownInfo[2] = w;
-            gl.iosShownInfo[3] = h;
-            gl.iosShownInfo[4] = ow;
-            gl.iosShownInfo[5] = oh;
-            gl.iosNext = idx ^ 1;
-            presented = true;
+        int idx = -1;
+        {
+            std::lock_guard<std::mutex> l(gl.iosLock);
+            for (int n = 0; n < Gl::IOS_SLOTS; n++) {
+                int cand = (gl.iosNext + n) % Gl::IOS_SLOTS;
+                if (gl.iosSlots[cand].refs == 0) {
+                    idx = cand;
+                    break;
+                }
+            }
+        }
+        if (idx >= 0) {
+            Gl::IosSlot& slot = gl.iosSlots[idx];
+            if (ensureIosSlot(slot, ow, oh)) {
+                glBindFramebuffer(GL_FRAMEBUFFER, slot.fbo);
+                glViewport(0, 0, ow, oh);
+                compose((float) x, (float) y, (float) w, (float) h, false, false);
+                glFinish();
+                {
+                    std::lock_guard<std::mutex> l(gl.iosLock);
+                    gl.iosShown = idx;
+                    gl.iosShownInfo[0] = x;
+                    gl.iosShownInfo[1] = y;
+                    gl.iosShownInfo[2] = w;
+                    gl.iosShownInfo[3] = h;
+                    gl.iosShownInfo[4] = ow;
+                    gl.iosShownInfo[5] = oh;
+                    gl.iosNext = (idx + 1) % Gl::IOS_SLOTS;
+                }
+                presented = true;
+            } else {
+                // Persistent EGL/IOSurface allocation failure: fall back to 1x software 3D.
+                glBindVertexArray(0);
+                glBindFramebuffer(GL_FRAMEBUFFER, 0);
+                glActiveTexture(GL_TEXTURE0);
+                gl.supported = 0;
+                pk_nds_gl_set_scale(nds, 1);
+                return false;
+            }
         }
     }
 #endif
@@ -973,17 +1005,43 @@ bool pk_nds_gl_frame_info(int64_t timestamp, int32_t out[6])
 }
 
 #ifdef __APPLE__
-void* pk_nds_gl_iosurface(int32_t out[6])
+void* pk_nds_gl_iosurface_acquire(int32_t out[6], int32_t* outSlot)
 {
 #ifdef PK_NDS_GL_IOS
-    if (gl.iosShown < 0 || gl.iosShown >= 2) return nullptr;
-    IOSurfaceRef surf = gl.iosSlots[gl.iosShown].surface;
-    if (!surf) return nullptr;
+    std::lock_guard<std::mutex> l(gl.iosLock);
+    if (gl.iosShown < 0 || gl.iosShown >= Gl::IOS_SLOTS) return nullptr;
+    Gl::IosSlot& s = gl.iosSlots[gl.iosShown];
+    if (!s.surface) return nullptr;
+    s.refs++;
     if (out) memcpy(out, gl.iosShownInfo, sizeof(gl.iosShownInfo));
-    return (void*) surf;
+    if (outSlot) *outSlot = gl.iosShown;
+    return (void*) s.surface;
 #else
     (void) out;
+    (void) outSlot;
     return nullptr;
+#endif
+}
+
+void pk_nds_gl_iosurface_release(int32_t slot)
+{
+#ifdef PK_NDS_GL_IOS
+    std::lock_guard<std::mutex> l(gl.iosLock);
+    if (slot >= 0 && slot < Gl::IOS_SLOTS && gl.iosSlots[slot].refs > 0) {
+        gl.iosSlots[slot].refs--;
+    }
+#else
+    (void) slot;
+#endif
+}
+
+void pk_nds_gl_disable(NDS* nds)
+{
+#ifdef PK_NDS_GL_IOS
+    gl.supported = 0;
+    if (nds) pk_nds_gl_set_scale(nds, 1);
+#else
+    (void) nds;
 #endif
 }
 #endif

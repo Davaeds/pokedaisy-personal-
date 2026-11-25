@@ -300,23 +300,36 @@ class GameViewController(
         val activeWindow = if (expanded && wideApplied != 0L) ndsPendingWindow else null
         var staged = false
         if (PkApiCore.ndsPresented) {
-            val surface = PkApiCore.ndsIosurface(ndsGpuInfo)
+            val acquired = PkApiCore.ndsIosurfaceAcquire(ndsGpuInfo)
             val lw = ndsGpuInfo[2]
             val lh = ndsGpuInfo[3]
             val tw = ndsGpuInfo[4]
             val th = ndsGpuInfo[5]
-            if (surface != null && lw > 0 && lh > 0 && tw > 0 && th > 0) {
-                val tex = wrapIosurfaceTexture(surface, tw, th)
-                if (tex != null) {
-                    val gpuWindow = if (activeWindow != null && activeWindow.w == lw && activeWindow.h == lh) activeWindow else null
-                    staged = frameBuffer.publishExternalTexture(
-                        tex, logicalW = lw, logicalH = lh, texelW = tw, texelH = th, window = gpuWindow,
-                    )
-                    if (staged) {
-                        PkApiCore.video()?.let { px ->
-                            frameBuffer.recordCpuSnapshot(px, PkApiCore.videoWidth, PkApiCore.videoHeight)
+            if (acquired != null) {
+                if (lw > 0 && lh > 0 && tw > 0 && th > 0) {
+                    val tex = wrapIosurfaceTexture(acquired.surface, tw, th)
+                    if (tex != null) {
+                        val gpuWindow = if (activeWindow != null && activeWindow.w == lw && activeWindow.h == lh) activeWindow else null
+                        staged = frameBuffer.publishExternalTexture(
+                            tex, logicalW = lw, logicalH = lh, texelW = tw, texelH = th, window = gpuWindow,
+                            onRelease = { PkApiCore.ndsIosurfaceRelease(acquired.slot) },
+                        )
+                        if (staged) {
+                            PkApiCore.video()?.let { px ->
+                                frameBuffer.recordCpuSnapshot(px, PkApiCore.videoWidth, PkApiCore.videoHeight)
+                            }
+                        } else {
+                            PkApiCore.ndsIosurfaceRelease(acquired.slot)
                         }
+                    } else {
+                        // Persistent Metal/IOSurface wrap failure: fall back to 1x software 3D.
+                        PkApiCore.ndsIosurfaceRelease(acquired.slot)
+                        PkApiCore.ndsGpuDisable()
+                        iosurfaceTextures.clear()
+                        ndsScaleApplied = 1
                     }
+                } else {
+                    PkApiCore.ndsIosurfaceRelease(acquired.slot)
                 }
             }
         }
@@ -1242,14 +1255,22 @@ class GameViewController(
         val pass = view.currentRenderPassDescriptor ?: return false
         val drawable = view.currentDrawable ?: return false
         val buffer = queue?.commandBuffer() ?: return false
+        val releaseDraw = renderer.retainExternalForDraw()
         view.drawableSize.useContents {
             renderer.prepare(buffer, width, height)
             onGamePixel?.invoke(renderer.gamePixelHeight(width, height))
         }
-        val encoder = buffer.renderCommandEncoderWithDescriptor(pass) ?: return false
+        val encoder = buffer.renderCommandEncoderWithDescriptor(pass)
+        if (encoder == null) {
+            releaseDraw?.invoke()
+            return false
+        }
         view.drawableSize.useContents { renderer.encode(encoder, width, height) }
         encoder.endEncoding()
         buffer.presentDrawable(drawable)
+        if (releaseDraw != null) {
+            buffer.addCompletedHandler { _ -> releaseDraw() }
+        }
         buffer.commit()
         return true
     }

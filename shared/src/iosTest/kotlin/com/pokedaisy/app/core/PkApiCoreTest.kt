@@ -577,7 +577,7 @@ class PkApiCoreTest {
         assertEquals(1, PkApiCore.ndsScale)
         assertTrue(PkApiCore.ndsGpuSupported in -1..1)
         assertFalse(PkApiCore.ndsPresented)
-        assertNull(PkApiCore.ndsIosurface())
+        assertNull(PkApiCore.ndsIosurfaceAcquire())
         assertFalse(PkApiCore.ndsFrameDrawn)
         assertEquals(0, PkApiCore.ndsFade)
         assertEquals(0, PkApiCore.ndsFieldBits)
@@ -661,7 +661,8 @@ class PkApiCoreTest {
             assertEquals(0x00000000, getU32(eofStraddle, 0x80), "EOF-straddle first padding word must zero-fill")
             assertEquals(0x00000000, getU32(eofStraddle, 0x1FC), "EOF-straddle tail padding word must zero-fill")
 
-            // Verify ANGLE Metal GPU 3D at 2x, IOSurface -> MTLTexture wrap, and clean fallback to 1x software.
+            // Verify ANGLE Metal GPU 3D at 2x, 3-slot IOSurface refcount + release, skipped-frame preservation,
+            // MTLTexture wrap, and clean fallback to 1x software.
             val renderer = com.pokedaisy.app.game.GameRenderer.create()
             PkApiCore.ndsSetScale(2)
             repeat(2) { PkApiCore.runFrame() }
@@ -670,36 +671,55 @@ class PkApiCoreTest {
                 assertEquals(2, PkApiCore.ndsScale)
                 assertTrue(PkApiCore.ndsPresented, "GPU path should present into IOSurface")
                 val info = IntArray(6)
-                val surface = assertNotNull(PkApiCore.ndsIosurface(info), "IOSurface must be available after GPU frame")
+                val held1 = assertNotNull(PkApiCore.ndsIosurfaceAcquire(info), "IOSurface must be available after GPU frame")
                 assertEquals(256, info[2])
                 assertEquals(192, info[3])
                 assertEquals(512, info[4])
                 assertEquals(384, info[5])
+                // Hold slot 1 and render next frame: producer must pick a different free slot.
+                PkApiCore.runFrame()
+                val held2 = assertNotNull(PkApiCore.ndsIosurfaceAcquire(info))
+                assertNotEquals(held1.slot, held2.slot, "Producer must not overwrite a held IOSurface slot")
+                // Trailing skipped frame must preserve the last drawn hi-res IOSurface.
+                PkApiCore.ndsSetDraw(draw = false, drawNext = false)
+                PkApiCore.runFrame()
+                assertTrue(PkApiCore.ndsPresented, "Skipped frame must preserve last drawn GPU IOSurface")
+                PkApiCore.ndsSetDraw(draw = true, drawNext = true)
+
                 val desc = platform.Metal.MTLTextureDescriptor.texture2DDescriptorWithPixelFormat(
                     platform.Metal.MTLPixelFormatBGRA8Unorm, info[4].toULong(), info[5].toULong(), false,
                 )
                 desc.usage = platform.Metal.MTLTextureUsageShaderRead
-                val tex = assertNotNull(renderer.device.newTextureWithDescriptor(desc, surface.reinterpret(), 0u))
-                assertTrue(renderer.setExternalTexture(tex, logicalW = info[2], logicalH = info[3], texelW = info[4], texelH = info[5]))
+                val tex = assertNotNull(renderer.device.newTextureWithDescriptor(desc, held2.surface.reinterpret(), 0u))
+                var released = false
+                assertTrue(renderer.setExternalTexture(tex, logicalW = info[2], logicalH = info[3], texelW = info[4], texelH = info[5]) {
+                    PkApiCore.ndsIosurfaceRelease(held2.slot)
+                    released = true
+                })
+                val drawToken = assertNotNull(renderer.retainExternalForDraw())
                 assertTrue(renderer.isHiRes)
                 assertEquals(256, renderer.logicalWidth)
                 assertEquals(192, renderer.logicalHeight)
                 assertEquals(512, renderer.texelWidth)
                 assertEquals(384, renderer.texelHeight)
                 renderer.clearFrame()
+                assertFalse(released, "Slot must remain retained until Metal command buffer completion")
+                drawToken()
+                assertTrue(released, "Slot must release once both renderer and command buffer finish")
+                PkApiCore.ndsIosurfaceRelease(held1.slot)
             } else {
                 // Headless simulator without Metal: must fall back cleanly to 1x software 3D.
                 assertEquals(0, PkApiCore.ndsGpuSupported)
                 assertEquals(1, PkApiCore.ndsScale)
                 assertFalse(PkApiCore.ndsPresented)
-                assertNull(PkApiCore.ndsIosurface())
+                assertNull(PkApiCore.ndsIosurfaceAcquire())
             }
             // Fallback to 1x software 3D.
             PkApiCore.ndsSetScale(1)
             PkApiCore.runFrame()
             assertEquals(1, PkApiCore.ndsScale)
             assertFalse(PkApiCore.ndsPresented)
-            assertNull(PkApiCore.ndsIosurface())
+            assertNull(PkApiCore.ndsIosurfaceAcquire())
 
             // Verify 512-byte 0xB7 transfer at 0x1FF00 wrapping across logical ROM boundary (0x20000 -> 0x00000 -> 0x8000).
             val logicalWrap = assertNotNull(PkApiCore.readBytes(0x02100400, 0x200))

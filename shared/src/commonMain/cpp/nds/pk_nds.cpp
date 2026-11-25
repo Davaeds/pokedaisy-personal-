@@ -459,7 +459,11 @@ void pk_ndsm_run_frame(void)
         pk_nds_wide_gpu_want(overworld || battle);
         pk_nds_wide_frame(nds, gpu ? ds->topArgb : nds->GPU.Framebuffer[fb][0].get(), draw, overworld, drawNext, battle);
     }
+#ifdef __APPLE__
+    if (!gpu) ds->presented = false;
+#else
     ds->presented = false;
+#endif
 #ifdef PK_NDS_GL
     if (gpu && draw) {
         bool win = ds->wide && ds->winW > 0 && ds->winH > 0;
@@ -973,13 +977,34 @@ void pk_nds_set_window(ANativeWindow* window)
 #endif
 
 #ifdef __APPLE__
-void* pk_nds_iosurface(int32_t out[6])
+void* pk_nds_iosurface_acquire(int32_t out[6], int32_t* outSlot)
 {
 #ifdef PK_NDS_GL
-    return ds && ds->presented ? pk_nds_gl_iosurface(out) : nullptr;
+    return ds && ds->presented ? pk_nds_gl_iosurface_acquire(out, outSlot) : nullptr;
 #else
     (void) out;
+    (void) outSlot;
     return nullptr;
+#endif
+}
+
+void pk_nds_iosurface_release(int32_t slot)
+{
+#ifdef PK_NDS_GL
+    pk_nds_gl_iosurface_release(slot);
+#else
+    (void) slot;
+#endif
+}
+
+void pk_nds_gpu_disable(void)
+{
+#ifdef PK_NDS_GL
+    if (!ds) return;
+    ds->scaleWant = 1;
+    ds->scalePending = false;
+    ds->presented = false;
+    pk_nds_gl_disable(ds->nds);
 #endif
 }
 #endif
