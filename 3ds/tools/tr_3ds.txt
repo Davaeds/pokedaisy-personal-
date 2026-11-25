@@ -390,7 +390,6 @@
 // --- the desktop game list (linux/library.c) ---
 "No games in this view yet." to Tr(fr = "Aucun jeu dans cette vue pour l'instant.", de = "Noch keine Spiele in dieser Ansicht.", it = "Ancora nessun gioco in questa vista.", es = "Aún no hay juegos en esta vista.", br = "Ainda não há jogos nesta visão.", pt = "Ainda não há jogos nesta vista."),
 "No Pokemon games found. Put them in roms/ beside PokeDaisy." to Tr(fr = "Aucun jeu Pokémon trouvé. Mettez-les dans roms/ à côté de PokeDaisy.", de = "Keine Pokémon-Spiele gefunden. Leg sie in roms/ neben PokeDaisy.", it = "Nessun gioco Pokémon trovato. Mettili in roms/ accanto a PokeDaisy.", es = "No se han encontrado juegos de Pokémon. Ponlos en roms/ junto a PokeDaisy.", br = "Nenhum jogo de Pokémon encontrado. Coloque-os em roms/ ao lado do PokeDaisy.", pt = "Nenhum jogo Pokémon encontrado. Coloca-os em roms/ ao lado do PokeDaisy."),
-"SAVES" to Tr(fr = "SAUVEGARDES", de = "SPIELSTÄNDE", it = "SALVATAGGI", es = "PARTIDAS GUARDADAS", br = "SAVES", pt = "JOGOS GUARDADOS"),
 "SHARED SAVES" to Tr(fr = "SAUVEGARDES PARTAGÉES", de = "GETEILTE SPIELSTÄNDE", it = "SALVATAGGI CONDIVISI", es = "PARTIDAS COMPARTIDAS", br = "SAVES COMPARTILHADOS", pt = "JOGOS GUARDADOS PARTILHADOS"),
 "LCD FILTER" to Tr(fr = "FILTRE LCD", de = "LCD-FILTER", it = "FILTRO LCD", es = "FILTRO LCD", br = "FILTRO LCD", pt = "FILTRO LCD"),
 "A/B BUTTONS" to Tr(fr = "BOUTONS A/B", de = "A/B-TASTEN", it = "TASTI A/B", es = "BOTONES A/B", br = "BOTÕES A/B", pt = "BOTÕES A/B"),
