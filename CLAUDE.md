@@ -69,7 +69,7 @@ what SHOW TO FRIENDS wrote, `users/{uid}/shared/{game}`) with **trades** between
 games' rules (`website/src/lib/saves/gen3-trade.js` = Gen3Trade.kt, keep in step; `cloudTrades` and its one-transaction steps,
 `functions/friends.js`); in the app too, CLOUD SYNC > FRIENDS (`CloudFriendsPages.kt`, `cloud/CloudTrades.kt` = the web's
 `src/lib/cloud/trades.js`, `Gen3CloudTrade` = gen3-trade.js; each step through `Cloud.trade`, which syncs the game before and
-after); DS saves (Gen 4 / 5, one generation at a time) trade in the app only, read with the device's own cart (`CloudTradeSave`, `Cloud.cartFinder`). SHARE CARD (`src/lib/cloud/share-card.js`; `GAME_ART` is the switch for the player's own sprites on it). Keep it friends-only: never a public pool, search, chat, public pages with game sprites, selling,
+after); DS saves (Gen 4 / 5, one generation at a time) trade in the app only, read with the device's own cart (`CloudTradeSave`, `Cloud.cartFinder`); a ROM hack's Gen 3 save trades with the same hack only (`E:<hack>`), by its own rules, in the app with its cart and on the web with its rules sheet. SHARE CARD (`src/lib/cloud/share-card.js`; `GAME_ART` is the switch for the player's own sprites on it). Keep it friends-only: never a public pool, search, chat, public pages with game sprites, selling,
 or Nintendo's service names (GTS, Wonder Trade...). docs/DEVELOPMENT.md's "Friends and trades".
 
 ## The user manual (`docs/manual/`): keep it current

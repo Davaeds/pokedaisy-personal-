@@ -1467,8 +1467,18 @@ const retailTitles = [...new Set([
     return ['escrow', 'declined', 'returning', 'accepted'].includes(t.state);
   }
 
-  /** The games that trade here: Gen 3 retail saves the page reads in full (a ROM hack's species are its own). */
-  const tradeGames = () => heads.filter((h) => h.platform === 'gba' && usesRetailNames(h.title, retail) && !/Randomized/.test(h.title ?? ''));
+  /**
+   * The games that trade here: Gen 3 retail saves the page reads in full, and a ROM hack whose rules sheet the app has sent
+   * (it trades with saves of the same hack only). A randomized cart's species are its own: not here.
+   */
+  async function tradeGames() {
+    const gba = heads.filter((h) => h.platform === 'gba' && !/Randomized/.test(h.title ?? ''));
+    const hacks = await Promise.all(gba.filter((h) => !usesRetailNames(h.title, retail)).map(async (h) => {
+      const sheet = await rulesOf(h).catch(() => null);
+      return sheet && sheet.rules.family !== 'retail' ? h : null;
+    }));
+    return [...gba.filter((h) => usesRetailNames(h.title, retail)), ...hacks.filter(Boolean)];
+  }
 
   /** [h]'s newest save, read, and opened for editing: { h, bytes, reading, editor, side }. */
   async function openForTrade(h) {
@@ -1477,7 +1487,8 @@ const retailTitles = [...new Set([
       throw `${h.title} is open on ${lease.deviceName}. Close it there and let it sync first.`;
     }
     try {
-      return T.openSave(h, await bytesOf(h.key, h.versionId));
+      const sheet = usesRetailNames(h.title, retail) ? null : await rulesOf(h).catch(() => null);
+      return T.openSave(h, await bytesOf(h.key, h.versionId), sheet);
     } catch (e) {
       throw e instanceof TypeError ? e.message : e;
     }
@@ -1486,7 +1497,7 @@ const retailTitles = [...new Set([
   /** Writes a trade's edit as the game's next save; refused if a device synced a newer save since it was read. */
   async function saveTrade(o) {
     const bytes = o.editor.bytes();
-    await pushHead(o.h, bytes, 'edited', summaryOf(readGen3(bytes)), o.h.versionId);
+    await pushHead(o.h, bytes, 'edited', summaryOf(readGen3(bytes, { sheet: o.sheet })), o.h.versionId);
     bytesCache.delete(`${o.h.key}/${o.h.versionId}`);
     teams.delete(o.h.key);
   }
@@ -1563,13 +1574,13 @@ const retailTitles = [...new Set([
     return [el('p', { class: 'small muted', text: 'Trades go from PC to PC. Put a party Pokémon in a box in the game first.' }), search, list];
   }
 
-  function gamePicker(title, onPick) {
-    const games = tradeGames();
+  async function gamePicker(title, onPick) {
+    const games = await tradeGames().catch(() => []);
     openDrawer(title, games.length
-      ? [el('p', { class: 'small muted', text: 'FireRed, LeafGreen, Ruby, Sapphire and Emerald saves trade here.' }),
+      ? [el('p', { class: 'small muted', text: 'FireRed, LeafGreen, Ruby, Sapphire and Emerald trade with each other, and a ROM hack with saves of the same hack.' }),
         el('div', { class: 'list' }, games.map((h) => el('button', { class: 'item', onclick: () => onPick(h).catch(tradeFail) },
           plat(h.platform), el('div', { class: 'grow' }, el('div', { class: 'title', text: h.title }), el('div', { class: 'meta', text: `Saved ${ago(ms(h.updatedAt))} on ${h.deviceName}` })))))]
-      : [el('p', { class: 'empty', text: 'None of your games trades here yet: FireRed, LeafGreen, Ruby, Sapphire and Emerald do.' })]);
+      : [el('p', { class: 'empty', text: 'None of your games trades here yet: FireRed, LeafGreen, Ruby, Sapphire, Emerald and the ROM hacks the app has synced do.' })]);
   }
 
   /** OFFER A TRADE: one of this account's PC Pokémon, held by the cloud until the friend answers. */
@@ -1622,10 +1633,11 @@ const retailTitles = [...new Set([
   /** ANSWER: pick a game and one of its PC Pokémon to send back; both directions checked by the games' rules first. */
   function answerTrade(t) {
     if (preview) return toast('Preview only.');
-    const offered = decodeBoxMon(T.fromB64(t.offer.record), 0);
-    const theirs = T.sideOfGame(t.offer.game);
     gamePicker(`Trade for ${t.offer.mon.nickname || t.offer.mon.name}`, async (h) => {
       const o = await openForTrade(h);
+      // Read as this game reads its records (a hack's are its own shape), and the other game by this one's rules when it's the same hack.
+      const offered = T.recordOf(o, T.fromB64(t.offer.record));
+      const theirs = T.sideOfGame(t.offer.game, o.side);
       const coming = tradeBlocker(offered, theirs, o.side);
       if (coming) throw coming;
       openDrawer(`Send back from ${h.title}`, pcPicker(o, (m) => tradeBlocker(m, o.side, theirs), (m, at) => acceptTrade(t, o, m, at, offered).catch(tradeFail)));
@@ -1634,7 +1646,7 @@ const retailTitles = [...new Set([
 
   async function acceptTrade(t, o, m, at, offered) {
     const evo = tradeEvolution(offered, o.side);
-    const evoText = evo ? ` It evolves into ${(speciesName(evo.into) || 'its next form').toUpperCase()} as it arrives.` : '';
+    const evoText = evo ? ` It evolves into ${(speciesName(evo.into, o.reading.rules) || 'its next form').toUpperCase()} as it arrives.` : '';
     if (!(await ask(`Trade ${m.nickname || m.name} for ${t.offer.mon.nickname || t.offer.mon.name}?`, `${t.offer.mon.nickname || t.offer.mon.name} lands in ${o.h.title}'s PC.${evoText} Your devices get the save the next time they sync.`, 'Trade'))) return;
     await T.accept(io, t, o, at);
     closeDrawer();

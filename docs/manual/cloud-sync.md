@@ -167,6 +167,10 @@ games only after the Sevii Islands, and Mail stays with its save.
    evolve by trading evolve as they arrive, as they would in the games.
 3. Back on your `Friends` page, `Take yours in` puts their Pokémon in your PC.
 
+ROM hacks trade too, a save only with saves of the same hack (Unbound with Unbound, Lazarus with Lazarus), by that
+hack's own Pokédex, items and trade evolutions. On the web a hack trades once the app has synced it (it sends what the
+page needs to read your save); in the app, make each step on a device that has the hack in its library.
+
 DS games trade too, in the app only: Diamond, Pearl, Platinum, HeartGold and SoulSilver with each other, and Black, White,
 Black 2 and White 2 with each other, by those games' own rules (a Pokémon holding an item the other game doesn't have
 stays home). The app reads these trades with the game itself, so make each step on a device that has the game in its

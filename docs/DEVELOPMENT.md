@@ -4718,6 +4718,17 @@ a step, so a take-back and an answer can't both happen, and a step a page didn't
 deleted 30 days later. Account deletion ends friendships on both sides and hands open offers back
 (`dropFriendships`). `firestore.indexes.json` has cloudTrades' (state, updatedAt) for cloudDaily.
 
+**ROM hacks trading between friends**: a hack's save trades with saves of the same hack only, its family in the offer
+as its shape's plus its rules' (`E:lazarus`, `FRLG:radical-red`: functions/friends.js' cleanGame already takes them). The
+rules are the hack's own (`Gen3CloudTrade.Side.rules`, gen3-trade.js' `side.rules`: its regional Pokédex, its mail,
+its trade evolutions with its own Everstone by name, EvolutionRenameMon by its own species names in the case the save
+has them); a randomized cart keeps retail's family. The app reads the hack with its cart (`CloudTrades.open`: retail
+by `GameTitles.isRetail`, else `SaveFileEdits.formatFor` on the cart), the website with its rules sheet
+(`trades.js`' `openSave(h, bytes, sheet)`, `recordOf`: a friend's record read as this game reads them). The app's own
+TRADE SAVES now uses the hack's regional Pokédex and mail too (`Gen3Trade.blocker`). `HackCloudTradeTest` trades two
+Lazarus saves and evolves one in Unbound; the website's `saves-gen3-hacks.test.js` trades each pair of saves of one hack
+it's given and evolves one in each hack, and `Gen3WebSheetTest` reads the website's trades back.
+
 **DS trades between friends (the app only)**: the website has no cart, so Gen 4 / 5 saves trade in the app
 (`shared/.../save/CloudTradeSave.kt`: one sealed type over Gen 3's `Gen3CloudTrade`, `Gen4SaveEditor` + `Gen4Trade.arrive`,
 `Gen5SaveEditor` + `Gen5Trade.arrive` with the partner for Gen 5's traded-for evolutions). `CloudTrades` opens an nds head with

@@ -8,20 +8,31 @@ import com.pokedaisy.app.companion.i18n.tr
  * player's device or browser writes only its own): the games' rules ([Gen3Trade]'s, by the facts the other side's offer
  * carries) and what a trade does to the save that receives ([Gen3Trade]'s arrival: the Pokédex told, the trade
  * evolution and its rename, Ruby / Sapphire's National Dex). The website's `src/lib/saves/gen3-trade.js` and
- * `gen3-edit.js` (receive / afterTrade) are this in JavaScript: keep them in step. Retail saves only.
+ * `gen3-edit.js` (receive / afterTrade) are this in JavaScript: keep them in step. A ROM hack's save trades only with
+ * saves of the same hack ([Side.rules]: its own regional Pokédex, mail, trade evolutions and names, read from its ROM).
  */
 object Gen3CloudTrade {
-    /** One side of a trade: its game's family, its National Dex, FireRed / LeafGreen's link with Hoenn, English or not. */
-    data class Side(val label: String, val format: Gen3SaveFormat, val national: Boolean, val linkRs: Boolean, val english: Boolean) {
-        /** The family the cloud's offers carry: RS / E / FRLG (functions/friends.js' cleanGame). */
-        val family: String get() = familyOf(format)
+    /**
+     * One side of a trade: its game's family, its National Dex, FireRed / LeafGreen's link with Hoenn, English or not, and
+     * a ROM hack's [rules] (null for retail: the generated tables).
+     */
+    data class Side(
+        val label: String, val format: Gen3SaveFormat, val national: Boolean, val linkRs: Boolean, val english: Boolean,
+        val rules: Gen3Rules? = null,
+    ) {
+        /** The family the cloud's offers carry: RS / E / FRLG, a hack's own after its shape's (E:unbound): functions/friends.js' cleanGame. */
+        val family: String get() = familyOf(format) + (rules?.let { ":${it.family}" } ?: "")
     }
 
-    fun familyOf(format: Gen3SaveFormat): String = when (format) {
-        Gen3SaveFormat.RUBY_SAPPHIRE -> "RS"
-        Gen3SaveFormat.FIRERED_LEAFGREEN -> "FRLG"
+    /** RS / E / FRLG; a hack's save by its shape (FireRed's SaveBlock1, or Emerald's). */
+    fun familyOf(format: Gen3SaveFormat): String = when {
+        format == Gen3SaveFormat.RUBY_SAPPHIRE -> "RS"
+        format == Gen3SaveFormat.FIRERED_LEAFGREEN || format.partyOff == 0x38 -> "FRLG"
         else -> "E"
     }
+
+    /** [editor]'s rules when they're a ROM hack's own (a randomized cart keeps retail's family: same species, items, names). */
+    fun hackRules(editor: Gen3SaveEditor): Gen3Rules? = editor.file.rules.takeIf { it.family != RETAIL }
 
     fun formatOf(family: String): Gen3SaveFormat? = when (family) {
         "RS" -> Gen3SaveFormat.RUBY_SAPPHIRE
@@ -53,11 +64,18 @@ object Gen3CloudTrade {
 
     fun sideOf(editor: Gen3SaveEditor, label: String, english: Boolean): Side {
         val f = editor.file.format
-        return Side(label, f, editor.nationalDex, f.linkRsFlag < 0 || editor.flag(f.linkRsFlag), english)
+        return Side(label, f, editor.nationalDex, f.linkRsFlag < 0 || editor.flag(f.linkRsFlag), english, hackRules(editor))
     }
+
+    /** [editor] read in [format] with a ROM hack's [rules] (its cart's: the app's SaveFileEdits), or null. */
+    fun openHack(bytes: ByteArray, format: Gen3SaveFormat, rules: Gen3Rules): Gen3SaveEditor? =
+        (Gen3SaveFile.parse(bytes, format, rules) as? Gen3SaveFile.Parsed.Ok)?.let { Gen3SaveEditor(it.save) }
+            ?.takeIf { runCatching { Gen3SaveData(it.file).mismatch() }.getOrNull() == null }
 
     /** Why the two games can't link at all, or null. */
     fun linkBlocker(a: Side, b: Side): String? {
+        // A ROM hack only with its own kind: its species, moves and items are its own.
+        if (a.family.contains(':') || b.family.contains(':')) return if (a.family == b.family) null else tr("{0} and {1} can't link", a.label, b.label)
         val frlg = listOf(a, b).filter { it.format == Gen3SaveFormat.FIRERED_LEAFGREEN }
         if (frlg.size != 1 || frlg.single().linkRs) return null
         return tr("{0} links with Ruby, Sapphire and Emerald only after the Sevii Islands", frlg.single().label)
@@ -68,25 +86,33 @@ object Gen3CloudTrade {
         if (mon.isEmpty) return tr("There's no Pokémon there")
         if (mon.isBadEgg) return tr("A Bad Egg can't be traded")
         linkBlocker(from, to)?.let { return it }
+        // Both sides are the same hack here (linkBlocker): its rules for both.
+        val hack = from.rules ?: to.rules
+        val label = (hack?.speciesName(mon.species) ?: speciesNames[mon.species])?.uppercase() ?: "#${mon.species}"
         for (side in listOf(from, to)) {
-            if (side.format == Gen3SaveFormat.RUBY_SAPPHIRE || side.national) continue
+            if ((side.format == Gen3SaveFormat.RUBY_SAPPHIRE && hack == null) || side.national) continue
             if (mon.isEgg) return tr("{0} has no National Dex yet, so no eggs", side.label)
-            if (!Gen3Trade.inRegionalDex(mon.species, side.format)) {
-                return tr("{0} has no National Dex yet, so no {1}", side.label, speciesNames[mon.species]?.uppercase() ?: "#${mon.species}")
-            }
+            val regional = hack?.inRegionalDex(mon.species) ?: Gen3Trade.inRegionalDex(mon.species, side.format)
+            if (!regional) return tr("{0} has no National Dex yet, so no {1}", side.label, label)
         }
-        if ((mon.species == SPECIES_MEW || mon.species == SPECIES_DEOXYS) && !mon.fatefulEncounter) {
-            return tr("This {0} isn't from an event, so the games won't trade it", speciesNames[mon.species]?.uppercase() ?: "#${mon.species}")
+        if (hack == null && (mon.species == SPECIES_MEW || mon.species == SPECIES_DEOXYS) && !mon.fatefulEncounter) {
+            return tr("This {0} isn't from an event, so the games won't trade it", label)
         }
-        if (mon.heldItem in MAIL_ITEMS || mon.heldItem == ITEM_ENIGMA_BERRY) {
-            return tr("Mail and Enigma Berries stay with their save: take it off in the game first")
-        }
+        val staysWithSave = if (hack != null) hack.isMail(mon.heldItem) else mon.heldItem in MAIL_ITEMS || mon.heldItem == ITEM_ENIGMA_BERRY
+        if (staysWithSave) return tr("Mail and Enigma Berries stay with their save: take it off in the game first")
         return null
     }
 
     /** The trade evolution [mon] goes through arriving in [to], or null. */
     fun evolution(mon: Gen3BoxMon, to: Side): TradeEvolution? {
-        if (mon.isEmpty || mon.isBadEgg || mon.isEgg || !to.english || mon.heldItem == ITEM_EVERSTONE) return null
+        if (mon.isEmpty || mon.isBadEgg || mon.isEgg) return null
+        val hack = to.rules
+        if (hack != null) {
+            // A hack's own list and its own Everstone (by name: its item ids are its own); it renames by its own names.
+            if (hack.itemName(mon.heldItem).equals("Everstone", ignoreCase = true)) return null
+            return (hack.tradeEvolutions ?: tradeEvolutions).firstOrNull { it.species == mon.species && (it.item == 0 || it.item == mon.heldItem) }
+        }
+        if (!to.english || mon.heldItem == ITEM_EVERSTONE) return null
         return tradeEvolutions.firstOrNull { it.species == mon.species && (it.item == 0 || it.item == mon.heldItem) }
     }
 
@@ -119,21 +145,38 @@ object Gen3CloudTrade {
         val mon = Gen3BoxMon.read(record, 0, editor.file.rules)
         if (mon.isEmpty || mon.isBadEgg) throw TradeRefused(tr("That Pokémon can't be read"))
         if (holds(editor, mon.personality, mon.otId)) throw TradeRefused(tr("This save already has that Pokémon"))
-        val at = (0 until Gen3SaveData.BOXES * Gen3SaveData.BOX_SLOTS).map { BoxSlot(it / Gen3SaveData.BOX_SLOTS, it % Gen3SaveData.BOX_SLOTS) }
+        val at = (0 until editor.file.format.boxes * Gen3SaveData.BOX_SLOTS).map { BoxSlot(it / Gen3SaveData.BOX_SLOTS, it % Gen3SaveData.BOX_SLOTS) }
             .firstOrNull { editor.data.mon(it).isEmpty } ?: throw TradeRefused(tr("The PC is full"))
         if (!mon.isEgg) editor.markCaught(mon.species, mon.personality)
         val landed = if (evolution == null || mon.isEgg) record else {
-            val oldName = Gen3Trade.englishName(mon.species)
-            val renamed = oldName != null && mon.nicknameBytes.takeWhile { it != 0xFF.toByte() } == oldName.takeWhile { it != 0xFF.toByte() }
+            val hack = hackRules(editor)
+            val newName = if (hack == null) {
+                val oldName = Gen3Trade.englishName(mon.species)
+                val renamed = oldName != null && mon.nicknameBytes.takeWhile { it != 0xFF.toByte() } == oldName.takeWhile { it != 0xFF.toByte() }
+                if (renamed) Gen3Trade.englishName(evolution.into) else null
+            } else hackRename(mon, evolution.into, hack)
             editor.markCaught(evolution.into, mon.personality)
             mon.withChanges(
                 species = evolution.into,
                 heldItem = if (evolution.item != 0) 0 else null,
-                nickname = if (renamed) Gen3Trade.englishName(evolution.into) else null,
+                nickname = newName,
             )
         }
         editor.putIncoming(MonRef.Pc(at), landed)
         return at
+    }
+
+    /**
+     * EvolutionRenameMon in a hack: a Pokémon still called by its species' name (its own names, in the case the save has it)
+     * takes the new species' name; null when it was nicknamed or the new name can't be written.
+     */
+    private fun hackRename(mon: Gen3BoxMon, into: Int, rules: Gen3Rules): ByteArray? {
+        val old = rules.speciesName(mon.species) ?: return null
+        val now = rules.speciesName(into) ?: return null
+        val shown = mon.nickname ?: return null
+        if (!shown.equals(old, ignoreCase = true)) return null
+        val name = if (shown == shown.uppercase() && shown != shown.lowercase()) now.uppercase() else now
+        return name.takeIf { it.length <= Gen3BoxMon.NICKNAME_BYTES && Gen3Names.encodable(it) }?.let { Gen3Names.encode(it, Gen3BoxMon.NICKNAME_BYTES) }
     }
 
     /** What any trade with [partnerFamily] does after: Ruby / Sapphire get their National Dex from the other games. */

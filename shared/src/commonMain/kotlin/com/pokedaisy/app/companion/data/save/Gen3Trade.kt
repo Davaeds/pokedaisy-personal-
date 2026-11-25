@@ -45,17 +45,20 @@ object Gen3Trade : TradeRules {
         mon as Gen3BoxMon
         if (mon.isBadEgg) return tr("A Bad Egg can't be traded")
         linkBlocker(from, to)?.let { return it }
+        // A ROM hack (both sides the same one: linkBlocker) by its own regional Pokédex, mail and species.
+        val hack = from.ed3.file.rules.takeIf { it.family != RETAIL }
+        val label = hack?.speciesName(mon.species)?.uppercase() ?: speciesLabel(mon.species)
         for (side in listOf(from, to)) {
-            if (side.format == Gen3SaveFormat.RUBY_SAPPHIRE || side.ed3.nationalDex) continue
+            if ((side.format == Gen3SaveFormat.RUBY_SAPPHIRE && hack == null) || side.ed3.nationalDex) continue
             if (mon.isEgg) return tr("{0} has no National Dex yet, so no eggs", side.label)
-            if (!inRegionalDex(mon.species, side.format)) {
-                return tr("{0} has no National Dex yet, so no {1}", side.label, speciesLabel(mon.species))
+            if (!(hack?.inRegionalDex(mon.species) ?: inRegionalDex(mon.species, side.format))) {
+                return tr("{0} has no National Dex yet, so no {1}", side.label, label)
             }
         }
-        if ((mon.species == SPECIES_MEW || mon.species == SPECIES_DEOXYS) && !mon.fatefulEncounter) {
+        if (hack == null && (mon.species == SPECIES_MEW || mon.species == SPECIES_DEOXYS) && !mon.fatefulEncounter) {
             return tr("This {0} isn't from an event, so the games won't trade it", speciesLabel(mon.species))
         }
-        if (mon.heldItem in MAIL_ITEMS || mon.heldItem == ITEM_ENIGMA_BERRY) {
+        if (if (hack != null) hack.isMail(mon.heldItem) else mon.heldItem in MAIL_ITEMS || mon.heldItem == ITEM_ENIGMA_BERRY) {
             return tr("Mail and Enigma Berries stay with their save: take it off in the game first")
         }
         return null

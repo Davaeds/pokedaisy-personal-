@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { readGen3, sheetRules } from '../src/lib/saves/gen3.js';
+import { readGen3, sheetRules, recordData, putRecordData, parseSave } from '../src/lib/saves/gen3.js';
 import { editGen3 } from '../src/lib/saves/gen3-edit.js';
 
 const DIR = process.env.GEN3_HACKS_DIR;
@@ -108,5 +108,82 @@ for (const name of names) {
     assert.deepEqual(pc(again), pc(readGen3(bytes, { sheet })));
     writeFileSync(join(DIR, `${name}.web.sav`), out);
     writeFileSync(join(DIR, `${name}.web.json`), JSON.stringify(change));
+  });
+}
+
+// ---- trades between friends' saves of one hack (trades.js / gen3-trade.js with the sheet) ----
+
+import { openSave, recordOf, sideOfGame, gameFact } from '../src/lib/cloud/trades.js';
+import { tradeBlocker, tradeEvolution } from '../src/lib/saves/gen3-trade.js';
+
+const byFamily = new Map();
+for (const name of names) {
+  const fam = JSON.parse(readFileSync(join(DIR, `${name}.sheet.json`), 'utf8')).rules.family;
+  if (!byFamily.has(fam)) byFamily.set(fam, []);
+  byFamily.get(fam).push(name);
+}
+const open = (name) => openSave({ key: name, title: name.toUpperCase() }, new Uint8Array(readFileSync(join(DIR, `${name}.sav`))),
+  JSON.parse(readFileSync(join(DIR, `${name}.sheet.json`), 'utf8')));
+
+for (const [fam, pair] of byFamily) {
+  if (pair.length < 2 || fam === 'retail') continue;
+  test(`${fam}: two saves of the hack trade, one side at a time`, () => {
+    const [a, b] = [open(pair[0]), open(pair[1])];
+    assert.ok(a.side.family.endsWith(`:${fam}`), a.side.family);
+    const theirs = sideOfGame(gameFact(b), a.side);
+    const toA = sideOfGame(gameFact(a), b.side);
+    // The first of B's PC Pokémon both games take (a save before its National Dex keeps to its regional dex) that A hasn't got.
+    let at = null;
+    b.reading.boxes.some((box, i) => box.mons.some((m, j) => (m && !tradeBlocker(m, b.side, toA) && !tradeBlocker(m, theirs, a.side)
+      && !a.editor.holds(m.personality, m.otId) ? (at = { box: i, slot: j, m }) : null)));
+    if (!at) return; // nothing these two saves could trade (Recharged's saves are one save converted)
+    const record = b.editor.pcRecord(at.box, at.slot);
+    assert.equal(tradeBlocker(recordOf(a, record), theirs, a.side), null);
+    b.editor.takeOut(at.box, at.slot);
+    a.editor.receive(record, tradeEvolution(recordOf(a, record), a.side));
+    assert.ok(a.editor.holds(at.m.personality, at.m.otId));
+    assert.ok(!b.editor.holds(at.m.personality, at.m.otId));
+    writeFileSync(join(DIR, `${pair[0]}.webtrade.sav`), a.editor.bytes());
+    writeFileSync(join(DIR, `${pair[0]}.webtrade.json`), JSON.stringify({ personality: at.m.personality, species: at.m.species }));
+    // Another hack, or a retail game: no link.
+    assert.ok(tradeBlocker(at.m, a.side, { label: 'X', family: 'E:another', national: true, linkRs: true }));
+    assert.ok(tradeBlocker(at.m, a.side, { label: 'X', family: 'E', national: true, linkRs: true }));
+  });
+}
+
+for (const name of names) {
+  test(`${name}: a trade evolution and rename by the hack's own list and names`, () => {
+    const o = open(name);
+    const rules = o.reading.rules;
+    if (rules.family === 'retail') return;
+    const evo = rules.tradeEvolutions().find((e) => e.item === 0 && /^[A-Za-z]{1,10}$/.test(rules.species(e.species) ?? '') && rules.species(e.into));
+    // A friend's Pokémon: a PC one made that species, called by its name, under another personality.
+    let at = null;
+    o.reading.boxes.some((box, i) => box.mons.some((m, j) => (m && !m.isEgg && !m.badEgg ? (at = { box: i, slot: j }) : null)));
+    if (!evo) return;
+    // A PC Pokémon's record, or the party lead's (CFRU's saves here have empty PCs).
+    const p0 = parseSave(o.bytes, null, o.sheet);
+    const rec = at ? o.editor.pcRecord(at.box, at.slot) : p0.sb1.slice(p0.format.party, p0.format.party + 80);
+    const { d } = recordData(rec, 0, rules);
+    const sp = rules.packed ? ((d[0] | (d[1] << 8)) & ~0x7FF) | evo.species : evo.species;
+    d[0] = sp & 0xFF; d[1] = (sp >> 8) & 0xFF;
+    const it = rules.packed ? (d[2] | (d[3] << 8)) & ~0x3FF : 0;
+    d[2] = it & 0xFF; d[3] = (it >> 8) & 0xFF;
+    const p = (((rec[0] | (rec[1] << 8) | (rec[2] << 16) | (rec[3] << 24)) >>> 0) + 1) >>> 0;
+    rec[0] = p & 0xFF; rec[1] = (p >>> 8) & 0xFF; rec[2] = (p >>> 16) & 0xFF; rec[3] = p >>> 24;
+    const nameNow = rules.species(evo.species).toUpperCase();
+    rec.fill(0xFF, 0x08, 0x12);
+    [...nameNow].forEach((c, i) => { rec[0x08 + i] = 0xBB + c.charCodeAt(0) - 65; });
+    if (rules.packed) { d[4 + 2] = d[4 + 2] | 0xE0; d[4 + 3] = d[4 + 3] | 0x1F; } // the 11th letter (above the EXP): the end
+    putRecordData(rec, 0, d, rules);
+    const mon = recordOf(o, rec);
+    assert.equal(mon.species, evo.species);
+    const e = tradeEvolution(mon, o.side);
+    assert.deepEqual(e, { into: evo.into, item: 0 });
+    const landed = o.editor.receive(rec, e);
+    const got = readGen3(o.editor.bytes(), { sheet: o.sheet }).boxes[landed.box].mons[landed.slot];
+    assert.equal(got.species, evo.into);
+    const want = rules.species(evo.into).toUpperCase();
+    if ([...want].length <= 10) assert.equal(got.nickname, want);
   });
 }

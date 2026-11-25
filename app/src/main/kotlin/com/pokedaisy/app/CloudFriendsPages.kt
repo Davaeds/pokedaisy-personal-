@@ -56,6 +56,8 @@ class CloudFriendsPages(
     private var friend by mutableStateOf<CloudFriend?>(null)
     private var shown by mutableStateOf<List<SharedGame>?>(null)
     private var heads by mutableStateOf<List<CloudHead>>(emptyList())
+    /** The games that may trade from this device ([canTrade]), worked out with [heads]. */
+    private var tradeKeys by mutableStateOf<Set<String>>(emptySet())
     private var code by mutableStateOf("")
     private var name by mutableStateOf("")
     private var note by mutableStateOf<String?>(null)
@@ -103,7 +105,10 @@ class CloudFriendsPages(
         Cloud.query({ it.api.friendInfo() }) { i, why -> info = i ?: info; if (i != null) name = i.name; why?.let { note = CloudSettingsPages.reasonText(it) } }
         Cloud.query({ it.api.friends() }) { f, _ -> friends = f ?: friends ?: emptyList() }
         Cloud.query({ it.api.trades() }) { t, _ -> trades = t ?: trades }
-        Cloud.query({ it.api.heads() }) { h, _ -> heads = h ?: heads }
+        val roms = library()
+        Cloud.query({ e -> e.api.heads().let { h -> val cart = Cloud.cartFinder(activity, roms); h to h.filter { canTrade(it, cart) }.map { it.gameKey }.toSet() } }) { r, _ ->
+            if (r != null) { heads = r.first; tradeKeys = r.second }
+        }
         Cloud.query({ it.api.accountUid }) { u, _ -> if (u != null) me = u }
     }
 
@@ -130,8 +135,17 @@ class CloudFriendsPages(
         }
     }
 
-    /** Retail GBA and DS games trade here (a DS game only on a device that has its cart: Cloud.cartFinder). */
-    private val tradeGames get() = heads.filter { (it.platform == "gba" || it.platform == "nds") && GameTitles.isRetail(it.gameKey) }
+    /**
+     * Retail GBA and DS games trade here (a DS game only on a device that has its cart: Cloud.cartFinder), and a ROM hack
+     * the save editor reads, from a device that has it (its rules come from its cart). Blocking: on the worker.
+     */
+    private fun canTrade(h: CloudHead, cart: (String) -> java.io.File?): Boolean = when {
+        h.platform != "gba" && h.platform != "nds" -> false
+        GameTitles.isRetail(h.gameKey) -> true
+        h.platform == "gba" -> cart(h.gameKey)?.let { runCatching { SaveFileEdits.formatFor(it) }.getOrNull() } != null
+        else -> false
+    }
+    private val tradeGames get() = heads.filter { it.gameKey in tradeKeys }
 
     @Composable
     fun Content(m: GbaTextMetrics, small: GbaTextMetrics) {
@@ -253,7 +267,7 @@ class CloudFriendsPages(
     private fun PickGamePage(m: GbaTextMetrics) {
         val games = tradeGames
         val decline = (flow as? Flow.Answer)?.let { a -> listOf(SettingRow(tk("NO THANKS"), null, subtitle = tr("It goes back to {0}.", a.t.fromName)) { confirm = Confirm.Decline(a.t) }) }.orEmpty()
-        val rows = decline + if (games.isEmpty()) listOf(SettingRow(tr("Only FireRed, LeafGreen, Ruby, Sapphire and Emerald trade here"), null) {})
+        val rows = decline + if (games.isEmpty()) listOf(SettingRow(tr("No game of yours can trade from this device"), null) {})
         else games.map { h ->
             SettingRow(h.title, null, opensPage = true, subtitle = tr("From {0}", h.deviceName)) {
                 busy = true

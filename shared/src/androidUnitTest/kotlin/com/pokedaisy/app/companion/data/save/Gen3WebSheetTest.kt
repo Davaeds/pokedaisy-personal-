@@ -139,6 +139,19 @@ class Gen3WebSheetTest {
                     want.optString("nickname").takeIf { it.isNotEmpty() }?.let { assertEquals(it, d.party[0].mon.nickname, "$name nickname") }
                     println("$name: the website's edit reads back in the app")
                 }
+                // A trade the website made into this save (its test's): the Pokémon is in its PC, the save the game's.
+                val traded = File(out, "$name.webtrade.sav")
+                if (traded.isFile) {
+                    val again = Gen3SaveFile.parse(traded.readBytes(), format, rules)
+                    assertTrue(again is Gen3SaveFile.Parsed.Ok, "$name: the website's trade doesn't read")
+                    val d = Gen3SaveData(again.save)
+                    assertEquals(null, d.mismatch(), name)
+                    val want = JSONObject(File(out, "$name.webtrade.json").readText())
+                    val got = d.boxes.flatMap { it.mons }.firstOrNull { !it.isEmpty && it.personality == want.getLong("personality") }
+                    assertEquals(want.getInt("species"), got?.species, "$name: the traded Pokémon")
+                    assertTrue(got!!.checksumOk, "$name: the traded record reads")
+                    println("$name: the website's trade reads back in the app")
+                }
             }
         }
         assumeTrue("no hack ROM and save here", ran > 0)

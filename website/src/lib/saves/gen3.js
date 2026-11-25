@@ -722,8 +722,11 @@ export function readGen3(bytes, { names = true, only = null, sheet = null } = {}
   };
   const badges = f.badgeFlag != null ? [0, 1, 2, 3, 4, 5, 6, 7].map((i) => flag(f.badgeFlag + i)) : null;
   // FireRed / LeafGreen link with Ruby / Sapphire / Emerald only after the Sevii Islands (FLAG_SYS_CAN_LINK_WITH_RS).
-  const game = { family: f.id, label: f.label, retail: f.retail, linkRs: f.linkRsFlag ? flag(f.linkRsFlag) : true };
-  if (!names && !sheet) return { ok: true, game, trainer, badges, party: null, boxes: null, bag: null, dex: null };
+  // The family trades go by (functions/friends.js' cleanGame): RS / E / FRLG, a ROM hack's own after its shape's
+  // (E:unbound: it trades with saves of the same hack only); a randomized cart keeps its game's.
+  const tradeFamily = f.retail ? f.id : rules.family === 'retail' ? f.shape : `${f.shape}:${rules.family}`;
+  const game = { family: f.id, label: f.label, retail: f.retail, tradeFamily, linkRs: f.linkRsFlag ? flag(f.linkRsFlag) : true };
+  if (!names && !sheet) return { ok: true, game, trainer, badges, rules, party: null, boxes: null, bag: null, dex: null };
 
   const partyCount = Math.min(sb1[f.partyCount], 6);
   const party = [];
@@ -786,7 +789,7 @@ export function readGen3(bytes, { names = true, only = null, sheet = null } = {}
     regionalSeen: reg.filter((e) => e.seen).length,
     regionalCaught: reg.filter((e) => e.caught).length,
   };
-  return { ok: true, game, trainer, badges, party, boxes, bag, dex };
+  return { ok: true, game, trainer, badges, rules, party, boxes, bag, dex };
 }
 
 /** Whether [title] (the library's name for the ROM, which the app puts on the cloud save) is a retail game, or a retail game
