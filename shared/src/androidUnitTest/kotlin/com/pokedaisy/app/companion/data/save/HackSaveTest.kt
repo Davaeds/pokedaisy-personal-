@@ -375,6 +375,44 @@ class HackSaveTest {
         assumeTrue("needs a CFRU ROM and save", ran > 0)
     }
 
+    /** Gaia: CFRU's chunks and parasite without sectors 30 / 31, vanilla's 14 boxes unencrypted, FireRed-shaped rules. */
+    @Test fun gaiaSaveReadsAndEdits() {
+        val rom = File(roms, "Pokemon Gaia (v3.2).gba")
+        val save = File(saves, "Pokemon Gaia (v3.2).sav")
+        assumeTrue("needs the Gaia ROM and save", rom.isFile && save.isFile)
+        val reader = com.pokedaisy.app.companion.data.RomIdentityReader.forPath(okio.Path.Companion.run { rom.absolutePath.toPath() })
+        val format = Gen3SaveReader.formatFor(reader) { rom.length() }
+        assertEquals(Gen3SaveFormat.GAIA, format)
+        format!!
+        val r = Gen3SaveReader.rulesFor(reader, format)
+        assertEquals("Bulbasaur", r.speciesName(1)); assertEquals("Chimchar", r.speciesName(443)); assertEquals("Tackle", r.moveName(33))
+        assertEquals(BagPocket.BALLS, r.pocketOf(4)); assertEquals(BagPocket.TMHM, r.pocketOf(289)); assertEquals(264, r.tmHmMove(289))
+        assertEquals(390, r.nationalDex(443)); assertEquals(721, r.nationalCount); assertTrue(33 in r.learnable(1, 1))
+        println("Gaia: lastMove ${r.lastMove}, TMs ${r.bagItems(BagPocket.TMHM).size}, balls ${r.bagItems(BagPocket.BALLS).size}")
+        cfruSaveEdits(format, r, save)
+    }
+
+    /** Let's Go (four builds): Gaia's save layout, FireRed's SaveBlock1, rules from the ROM. */
+    @Test fun letsGoSavesReadAndEdit() {
+        var ran = 0
+        for (name in listOf("Let's Go Pikachu", "Let's Go Pikachu (Translation Only)", "Let's Go Eevee", "Let's Go Eevee (Translation Only)")) {
+            val rom = File(roms, "Pokemon $name.gba")
+            val save = File(saves, "Pokemon $name.sav")
+            if (!rom.isFile || !save.isFile) continue
+            val reader = com.pokedaisy.app.companion.data.RomIdentityReader.forPath(okio.Path.Companion.run { rom.absolutePath.toPath() })
+            val format = Gen3SaveReader.formatFor(reader) { rom.length() }
+            assertEquals(Gen3SaveFormat.LETS_GO, format, name)
+            format!!
+            val r = Gen3SaveReader.rulesFor(reader, format)
+            assertEquals("BULBASAUR", r.speciesName(1)?.uppercase()); assertEquals("TACKLE", r.moveName(33)?.uppercase())
+            assertEquals(BagPocket.BALLS, r.pocketOf(4)); assertEquals(264, r.tmHmMove(289)); assertTrue(33 in r.learnable(1, 1))
+            println("$name: lastMove ${r.lastMove}, TMs ${r.bagItems(BagPocket.TMHM).size}, trade evolutions ${r.tradeEvolutions?.size}")
+            cfruSaveEdits(format, r, save)
+            ran++
+        }
+        assumeTrue("needs a Let's Go ROM and save", ran > 0)
+    }
+
     private fun cfruSaveEdits(format: Gen3SaveFormat, r: Gen3Rules, save: File) {
                 val bytes = save.readBytes()
                 val result = Gen3SaveReader.open(okio.Path.Companion.run { save.absolutePath.toPath() }, format, r)

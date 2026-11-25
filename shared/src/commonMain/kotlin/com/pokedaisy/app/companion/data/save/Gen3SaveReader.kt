@@ -39,6 +39,13 @@ object Gen3SaveReader {
 
     private val shaCache = HashMap<String, String?>()
 
+    private val LETS_GO_TABLES = Gen3RomTables(
+        family = "lets-go", speciesInfo = 0x08A02B50L, learnsets = 0x08A09744L, tmhmLearnsets = 0x08A9F374L,
+        tmhmMoves = 0x0845A5A4L, evolutions = 0x08AA19D0L, abilityNames = 0x08950000L, speciesToNational = 0x08A9E40CL,
+        regionalOrder = 0, regionalCount = 151, eggSpecies = 987, items = 0x083DB028L, speciesNames = 0x08A000E8L,
+        moveNames = 0x08901800L, battleMoves = 0x08900000L, itemLayout = ItemLayout.FIRERED_NO_ID, nationalCount = 855,
+    )
+
     /** A ROM hack whose saves the editor reads: its layout, the config naming its tables, its trade family. */
     private class Hack(
         val format: Gen3SaveFormat, val config: () -> com.pokedaisy.app.companion.data.NativeConfig, val family: String,
@@ -50,6 +57,8 @@ object Gen3SaveReader {
         val expansion: ((com.pokedaisy.app.companion.data.NativeConfig) -> ExpansionTables?)? = null,
         /** A CFRU game: its rules from these tables ([CfruGen3Rules]). */
         val cfru: CfruTables? = null,
+        /** Vanilla-shaped tables given outright (Gaia's: its config doesn't name its TM tables). */
+        val romTables: Gen3RomTables? = null,
     )
 
     private val HACKS: Map<String, Hack> by lazy {
@@ -123,6 +132,24 @@ object Gen3SaveReader {
                 UNBOUND_V2_1_1_1_FR_SHA1 to Hack(Gen3SaveFormat.UNBOUND, { com.pokedaisy.app.companion.data.NATIVE_UNBOUND_FR }, "unbound", cfru = CFRU_UNBOUND_FR),
                 UNBOUND_V2_1_1_1_IT_SHA1 to Hack(Gen3SaveFormat.UNBOUND, { com.pokedaisy.app.companion.data.NATIVE_UNBOUND_IT }, "unbound", cfru = CFRU_UNBOUND),
                 UNBOUND_V2_1_1_1_ES_SHA1 to Hack(Gen3SaveFormat.UNBOUND, { com.pokedaisy.app.companion.data.NATIVE_UNBOUND_ES }, "unbound", cfru = CFRU_UNBOUND_ES),
+                // Gaia v3.2: FireRed's shapes (two-byte learnsets, 28-byte base stats, 50 TMs + 8 HMs where FireRed keeps them),
+                // tables moved by FireRed rev 0's pools; 16 evolutions a species, its own 721 numbers, records unencrypted.
+                GAIA_V3_2_SHA1 to Hack(
+                    Gen3SaveFormat.GAIA, { com.pokedaisy.app.companion.data.NATIVE_GAIA_V3_2 }, "gaia",
+                    romTables = Gen3RomTables(
+                        family = "gaia", speciesInfo = 0x08ACD000L, learnsets = 0x082BDD70L, tmhmLearnsets = 0x08300F00L,
+                        tmhmMoves = 0x0845A5A4L, evolutions = 0x08A9556CL, abilityNames = 0x08A66000L, speciesToNational = 0x0993C1D0L,
+                        regionalOrder = 0, regionalCount = 721, eggSpecies = 935, items = 0x083DB028L, speciesNames = 0x08745850L,
+                        moveNames = 0x08905C00L, battleMoves = 0x08900000L, itemLayout = ItemLayout.FIRERED, evosPerMon = 16,
+                        nationalCount = 721, plainRecords = true,
+                    ),
+                ),
+                // Let's Go (both versions, each with its "Translation Only" build): FireRed's shapes, its tables where FireRed rev 0's
+                // pools point (the same in all four), 987 species, its own 855 numbers. One family: they trade with each other.
+                LETS_GO_PIKACHU_UNVERSIONED_SHA1 to Hack(Gen3SaveFormat.LETS_GO, { com.pokedaisy.app.companion.data.NATIVE_LETS_GO_PIKACHU }, "lets-go", romTables = LETS_GO_TABLES),
+                LETS_GO_PIKACHU_TRANSLATION_ONLY_UNVERSIONED_SHA1 to Hack(Gen3SaveFormat.LETS_GO, { com.pokedaisy.app.companion.data.NATIVE_LETS_GO_PIKACHU }, "lets-go", romTables = LETS_GO_TABLES),
+                LETS_GO_EEVEE_UNVERSIONED_SHA1 to Hack(Gen3SaveFormat.LETS_GO, { com.pokedaisy.app.companion.data.NATIVE_LETS_GO_EEVEE }, "lets-go", romTables = LETS_GO_TABLES),
+                LETS_GO_EEVEE_TRANSLATION_ONLY_UNVERSIONED_SHA1 to Hack(Gen3SaveFormat.LETS_GO, { com.pokedaisy.app.companion.data.NATIVE_LETS_GO_EEVEE }, "lets-go", romTables = LETS_GO_TABLES),
                 AMETHYST_V1_3_0_SHA1 to Hack(Gen3SaveFormat.AMETHYST, { com.pokedaisy.app.companion.data.NATIVE_AMETHYST }, "amethyst", cfru = CFRU_AMETHYST_V1_3_0),
                 AMETHYST_V1_4_1_SHA1 to Hack(Gen3SaveFormat.AMETHYST, { com.pokedaisy.app.companion.data.NATIVE_AMETHYST_V1_4_1 }, "amethyst", cfru = CFRU_AMETHYST_V1_4_1),
                 AMETHYST_V1_4_3_SHA1 to Hack(Gen3SaveFormat.AMETHYST, { com.pokedaisy.app.companion.data.NATIVE_AMETHYST_V1_4_3 }, "amethyst", cfru = CFRU_AMETHYST_V1_4_3),
@@ -154,6 +181,7 @@ object Gen3SaveReader {
     private fun readRules(hack: Hack, rom: RomIdentityReader): Gen3Rules? = runCatching {
         val bytes = rom.readAll() ?: return null
         hack.cfru?.let { t -> return RomBytes.compact(bytes) { CfruGen3Rules(it, t) } }
+        hack.romTables?.let { t -> return RomBytes.compact(bytes) { RomGen3Rules(it, t) } }
         hack.expansion?.let { tables ->
             val t = tables(hack.config()) ?: return null
             return RomBytes.compact(bytes) { ExpansionGen3Rules(it, t) }

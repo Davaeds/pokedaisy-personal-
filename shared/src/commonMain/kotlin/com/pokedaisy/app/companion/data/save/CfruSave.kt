@@ -55,6 +55,14 @@ object CfruSave {
     class Real(val sb2: ByteArray, val sb1: ByteArray, val storage: ByteArray, val parasite: ByteArray, val extra: ByteArray)
     class Virtual(val sb2: ByteArray, val sb1: ByteArray, val storage: ByteArray)
 
+    /** A [lite] save (Gaia's): CFRU's chunks and parasite, but no sectors 30 / 31 and vanilla's PC as it is. */
+    fun toVirtual(r: Real, rules: Gen3Rules, lite: Boolean): Virtual =
+        if (lite) Virtual(r.sb2.copyOf(), r.sb1 + r.parasite, r.storage.copyOf()) else toVirtual(r, rules)
+
+    fun toReal(v: Virtual, old: Real, rules: Gen3Rules, lite: Boolean): Real =
+        if (lite) Real(v.sb2.copyOf(), v.sb1.copyOfRange(0, SB1), v.storage.copyOf(), v.sb1.copyOfRange(PARASITE_AT, PARASITE_AT + PARASITE), ByteArray(0))
+        else toReal(v, old, rules)
+
     fun toVirtual(r: Real, rules: Gen3Rules): Virtual {
         fun region(p: Place) = when (p.region) { Region.STORAGE -> r.storage; Region.EXTRA -> r.extra; Region.SB1 -> r.sb1; Region.SB2 -> r.sb2 }
         val storage = ByteArray(VIRTUAL_STORAGE)
