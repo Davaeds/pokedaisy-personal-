@@ -27,23 +27,38 @@ private val IOS_FF_MUSIC_MODES = FfMusicMode.entries
 private val IOS_DS_GAME_SPEEDS = com.pokedaisy.app.companion.PlaybackPolicy.SPEED_STEPS.filter { it >= 0.5f }.sorted()
 
 /**
- * Crash-safe POSIX marker file for DS GPU 3D startup: unlike NSUserDefaults (flushed asynchronously
- * over XPC to cfprefsd), a POSIX file in Caches survives an immediate SIGSEGV inside Metal/ANGLE.
+ * Crash-safe POSIX marker file for DS GPU 3D sessions: unlike NSUserDefaults (flushed asynchronously
+ * over XPC to cfprefsd), an fsynced POSIX file in Caches survives an immediate SIGSEGV/SIGABRT inside
+ * Metal/ANGLE. Stays armed for the entire active DS GPU > 1x run and is cleared only on clean suspend,
+ * clean core stop, or switching back to 1x — never prematurely after a few 2D boot frames.
  */
 internal object DsGpuBootGuard {
-    private val markerPath: String by lazy {
-        val caches = platform.Foundation.NSSearchPathForDirectoriesInDomains(
+    private val defaultDir: String by lazy {
+        platform.Foundation.NSSearchPathForDirectoriesInDomains(
             platform.Foundation.NSCachesDirectory,
             platform.Foundation.NSUserDomainMask,
             true,
         ).firstOrNull() as? String ?: platform.Foundation.NSTemporaryDirectory()
-        "$caches/ds_gpu_booting"
     }
 
-    fun isArmed(): Boolean = platform.posix.access(markerPath, platform.posix.F_OK) == 0
+    internal var dirOverride: String? = null
 
+    private fun markerDir(): String = dirOverride ?: defaultDir
+
+    private fun markerPath(): String = "${markerDir()}/ds_gpu_booting"
+
+    fun isArmed(): Boolean = platform.posix.access(markerPath(), platform.posix.F_OK) == 0
+
+    @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
     fun arm() {
-        val fd = platform.posix.open(markerPath, platform.posix.O_CREAT or platform.posix.O_WRONLY or platform.posix.O_TRUNC, 0x180)
+        val dir = markerDir()
+        platform.Foundation.NSFileManager.defaultManager.createDirectoryAtPath(
+            dir,
+            withIntermediateDirectories = true,
+            attributes = null,
+            error = null,
+        )
+        val fd = platform.posix.open(markerPath(), platform.posix.O_CREAT or platform.posix.O_WRONLY or platform.posix.O_TRUNC, 0x180)
         if (fd >= 0) {
             platform.posix.fsync(fd)
             platform.posix.close(fd)
@@ -51,7 +66,19 @@ internal object DsGpuBootGuard {
     }
 
     fun clear() {
-        platform.posix.unlink(markerPath)
+        platform.posix.unlink(markerPath())
+    }
+
+    /** If a previous session crashed while DS GPU > 1x was armed, resets [prefs].dsResolution to 1x and clears the marker. */
+    fun recoverIfArmed(
+        prefs: com.pokedaisy.app.Prefs = iosPreferences,
+        flush: () -> Unit = { NSUserDefaults.standardUserDefaults.synchronize() },
+    ): Boolean {
+        if (!isArmed()) return false
+        prefs.dsResolution = 1
+        flush()
+        clear()
+        return true
     }
 }
 

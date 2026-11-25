@@ -333,22 +333,8 @@ bool ensureEgl()
     if (gl.ctx != EGL_NO_CONTEXT) return makeCurrent();
     gl.supported = 0;
 #ifdef PK_NDS_GL_IOS
-    static const char* kEnabledFeatures[] = {
-        "alwaysUseSharedStorageModeForBuffers",
-        "disableProgramBinary",
-        "forceD24S8AsUnsupported",
-        nullptr,
-    };
-    static const char* kDisabledFeatures[] = {
-        "enableParallelMtlLibraryCompilation",
-        "alwaysRunLinkSubJobsThreaded",
-        "enableInMemoryMtlLibraryCache",
-        nullptr,
-    };
     const EGLAttrib dpyAttrs[] = {
         EGL_PLATFORM_ANGLE_TYPE_ANGLE, EGL_PLATFORM_ANGLE_TYPE_METAL_ANGLE,
-        EGL_FEATURE_OVERRIDES_ENABLED_ANGLE, reinterpret_cast<EGLAttrib>(kEnabledFeatures),
-        EGL_FEATURE_OVERRIDES_DISABLED_ANGLE, reinterpret_cast<EGLAttrib>(kDisabledFeatures),
         EGL_NONE,
     };
     gl.dpy = eglGetPlatformDisplay(EGL_PLATFORM_ANGLE_ANGLE, (void*) EGL_DEFAULT_DISPLAY, dpyAttrs);

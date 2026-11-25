@@ -133,6 +133,7 @@ object PokeDaisyHost {
     fun start() {
         if (started) return
         started = true
+        DsGpuBootGuard.recoverIfArmed()
         IosHosts.install(appFilesDir())
         IosTouchPreferences.changed = touch::releaseKeys
         IosTouchPreferences.install()
@@ -417,7 +418,10 @@ object PokeDaisyHost {
                 if (fresh) StateResume.startFresh(it)
             }
         }.getOrElse { onFailed(); return UIViewController() }
-        val g = GameViewController(romPath, savePath, onFailed)
+        val g = GameViewController(romPath, savePath) {
+            if (nds) DsGpuBootGuard.clear()
+            onFailed()
+        }
         g.dsInput = nds
         game = g
         val lookRenderer = GamePlayerLook(PkApiCore)
@@ -426,7 +430,10 @@ object PokeDaisyHost {
         val currentCoop = IosCoopGame(romPath.toPath(), savePath.toPath(), appFilesDir(), currentLook,
             postToEmu = g::postToEmu, runBetweenFrames = g::runBetweenFrames) { g.frameGate = it }
             .also { coopGame = it }
-        g.onForeground = currentCoop::resumeGame
+        g.onForeground = {
+            if (nds && iosPreferences.dsResolution > 1) DsGpuBootGuard.arm()
+            currentCoop.resumeGame()
+        }
         g.rewindAllowed = { !nds && !currentCoop.blocksLoad }
         val defaults = platform.Foundation.NSUserDefaults.standardUserDefaults
         var currentRuntime: com.pokedaisy.app.companion.GameRuntime? = null
@@ -457,22 +464,18 @@ object PokeDaisyHost {
                 currentRuntime?.let { runtime -> stateLoaded(runtime, state) { restoredProgress = it } }
             })
         if (nds) {
-            if (DsGpuBootGuard.isArmed()) {
-                // Previous session crashed while starting/running DS GPU 3D: recover cleanly to 1x ORIGINAL.
-                iosPreferences.dsResolution = 1
-                DsGpuBootGuard.clear()
-            } else if (iosPreferences.dsResolution > 1) {
+            if (!DsGpuBootGuard.recoverIfArmed() && iosPreferences.dsResolution > 1) {
                 DsGpuBootGuard.arm()
             }
             g.ndsGameCode = code.orEmpty()
             g.ndsCpuBoost = iosPreferences.dsCpuBoost
             g.ndsScale = iosPreferences.dsResolution
-            g.onDsGpuHealthy = { DsGpuBootGuard.clear() }
         }
         g.beforeSuspend = {
             FeatureTips.scheduler?.save()
             val saved = currentCoop.saveForSuspend { g.withState { resume.save() } }
             if (!saved) resumeFailed()
+            if (nds) DsGpuBootGuard.clear()
             saved
         }
         settings = IosCompanionSettings(romPath, code, g,
@@ -845,6 +848,7 @@ object PokeDaisyHost {
             if (achievementsAttached) IosAchievements.unload()
         }
         g.afterCoreStop = {
+            if (nds) DsGpuBootGuard.clear()
             if (achievementsAttached) {
                 achievementsAttached = false
                 IosAchievements.detach()
