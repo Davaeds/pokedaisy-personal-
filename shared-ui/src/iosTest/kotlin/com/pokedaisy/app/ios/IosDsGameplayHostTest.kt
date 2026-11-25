@@ -350,7 +350,7 @@ class IosDsGameplayHostTest {
     }
 
     @Test
-    fun dsSettingsExposeCpuBoostCodeModsWildEncountersExpandAndLimitedFfMusicModes() {
+    fun dsSettingsExposeCpuBoostCodeModsWildEncountersExpandAndAllFfMusicModes() {
         val prevBoost = iosPreferences.dsCpuBoost
         val prevFfMusic = iosPreferences.ffMusicMode
         val prevAspect = iosPreferences.gameAspect
@@ -422,12 +422,10 @@ class IosDsGameplayHostTest {
                 runtime.options.setExpFound(dsExp)
                 assertTrue(settings.expShareSupported)
 
-                // Audio policy: DS ffMusicModes stays limited to SPED_UP and OFF (STEADY deferred).
-                assertEquals(listOf(FfMusicMode.SPED_UP, FfMusicMode.OFF), settings.ffMusicModes)
-                iosPreferences.ffMusicMode = FfMusicMode.STEADY
-                assertEquals(FfMusicMode.SPED_UP, settings.ffMusicMode)
+                // Audio policy: DS ffMusicModes includes STEADY, SPED_UP, and OFF.
+                assertEquals(FfMusicMode.entries, settings.ffMusicModes)
                 settings.setFfMusicMode(FfMusicMode.STEADY)
-                assertEquals(FfMusicMode.SPED_UP, settings.ffMusicMode)
+                assertEquals(FfMusicMode.STEADY, settings.ffMusicMode)
                 settings.setFfMusicMode(FfMusicMode.OFF)
                 assertEquals(FfMusicMode.OFF, settings.ffMusicMode)
 

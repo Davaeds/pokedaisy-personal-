@@ -12,6 +12,7 @@ import com.pokedaisy.app.companion.FfMusicMode
 import com.pokedaisy.app.companion.data.InProcessReader
 import com.pokedaisy.app.companion.data.Logs
 import com.pokedaisy.app.companion.data.RomIdentityReader
+import com.pokedaisy.app.core.PkApiCore
 import com.pokedaisy.app.core.openSoundRenderCore
 import com.pokedaisy.app.game.GameViewController
 import com.pokedaisy.app.game.steadyClockMillis
@@ -36,23 +37,138 @@ import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSUserDomainMask
 import kotlin.concurrent.Volatile
 
+/** Native DS STEADY music hooks (`pk_nds_music.h`), injectable for simulator unit tests. Emu thread only. */
+internal interface DsSteadyMusicBackend {
+    fun bgm(): Int
+    fun bgmState(): Int
+    fun start(): Boolean
+    fun fadeOut(frames: Int)
+    fun stop()
+}
+
+internal object PkApiDsSteadyMusicBackend : DsSteadyMusicBackend {
+    override fun bgm(): Int = PkApiCore.ndsBgm
+    override fun bgmState(): Int = PkApiCore.ndsBgmState
+    override fun start(): Boolean = PkApiCore.ndsMusicStart()
+    override fun fadeOut(frames: Int) = PkApiCore.ndsMusicFadeOut(frames)
+    override fun stop() = PkApiCore.ndsMusicStop()
+}
+
+/**
+ * DS STEADY FF music state machine (parity with Android `EmulatorEngine.musicStep`):
+ * manages the secondary ARM7-only melonDS copy, BGM ID / settle sync, fade-outs,
+ * flat-out menu hold music, and failure fallback to SPED-UP. Emu thread only.
+ */
+internal class DsSteadyMusic(
+    private val backend: DsSteadyMusicBackend = PkApiDsSteadyMusicBackend,
+    private val onClearBuffer: () -> Unit = {},
+    private val log: (String) -> Unit = Logs::i,
+) {
+    var playing: Boolean = false
+        private set
+    var ok: Boolean = true
+        private set
+    var holdMusic: Boolean = false
+        private set
+
+    private var bgm: Int = -1
+    private var wait: Int = -1
+    private var state: Int = -1
+    private var stateSeen: Int = -1
+    private var stateFrames: Int = 0
+
+    fun step(mode: FfMusicMode, wantsFf: Boolean, dsHeldFast: Boolean) {
+        holdMusic = dsHeldFast && !wantsFf
+        val dsBgm = if (ok && (mode == FfMusicMode.STEADY && wantsFf || holdMusic)) backend.bgm() else -1
+        if (dsBgm >= 0) {
+            val bgmState = backend.bgmState()
+            if (bgmState != stateSeen) {
+                stateSeen = bgmState
+                stateFrames = 0
+            } else {
+                stateFrames++
+            }
+            val settled = bgmState >= 0 && stateFrames >= SETTLE_FRAMES
+            if (!playing && wait < 0) {
+                wait = SETTLE_FRAMES
+            } else if (playing && dsBgm != bgm) {
+                if (dsBgm == 0) backend.fadeOut(FADE_FRAMES) else wait = 0
+            } else if (playing && wait < 0 && settled && bgmState != state) {
+                if ((bgmState and 0xFFFF) == 0) backend.fadeOut(FADE_FRAMES)
+                else wait = SETTLE_FRAMES
+                state = bgmState
+            }
+            bgm = dsBgm
+            if (wait >= 0 && ++wait > SETTLE_FRAMES && (settled || wait > MAX_WAIT_FRAMES)) {
+                wait = -1
+                state = bgmState
+                onClearBuffer()
+                playing = backend.start()
+                if (playing) {
+                    log("FF music: DS copy playing song $dsBgm")
+                } else {
+                    ok = false
+                    log("FF music: the DS music copy didn't start; SPED-UP for this run")
+                }
+            }
+        } else {
+            if (playing) {
+                backend.stop()
+                onClearBuffer()
+            }
+            playing = false
+            bgm = -1
+            wait = -1
+            state = -1
+            stateSeen = -1
+            stateFrames = 0
+        }
+    }
+
+    fun reset() {
+        playing = false
+        holdMusic = false
+        bgm = -1
+        wait = -1
+        state = -1
+        stateSeen = -1
+        stateFrames = 0
+        onClearBuffer()
+    }
+
+    companion object {
+        const val SETTLE_FRAMES = 4
+        const val MAX_WAIT_FRAMES = 300
+        const val FADE_FRAMES = 30
+    }
+}
+
 /** Retires the worker with its game and supplies iOS storage and the native player's song observations. */
 internal class IosSteadyMusic(
     private val game: GameViewController, private val rom: Path, private val crc: String, private val gba: Boolean,
-    private val click: RenderedGameSound,
+    private val click: RenderedGameSound, private val nds: Boolean = false,
 ) {
     private class Active(val owner: SteadyMusic, val worker: SongRenderer, val source: SteadyMusicSource)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val lock = SynchronizedObject()
     private val initialized = atomic(false)
+    private val dsMusic = if (nds) DsSteadyMusic(onClearBuffer = game::clearDsMusic) else null
     @Volatile private var active: Active? = null
     @Volatile private var closed = false
     private val needsClick = gba && !click.hasOwn
     private var pauseStarted: Long? = null
 
     /** Emulator thread, after each frame. */
-    fun frame(mode: FfMusicMode, wantsFf: Boolean, clickOn: Boolean) {
+    fun frame(mode: FfMusicMode, wantsFf: Boolean, clickOn: Boolean, dsHeldFast: Boolean = false) {
         if (closed) return
+        val ds = dsMusic
+        if (ds != null) {
+            ds.step(mode, wantsFf, dsHeldFast)
+            game.dsSteadyMusic = ds.playing
+            game.dsHoldMusic = ds.holdMusic
+            game.dsMusicOk = ds.ok
+            return
+        }
         val steady = mode == FfMusicMode.STEADY
         if ((steady || clickOn && needsClick) && initialized.compareAndSet(false, true)) {
             scope.launch {
@@ -103,8 +219,12 @@ internal class IosSteadyMusic(
             current
         }
         pipe?.worker?.stop()
+        dsMusic?.reset()
         game.steadyClip = null
         game.steadyAwaiting = false
+        game.dsSteadyMusic = false
+        game.dsHoldMusic = false
+        game.dsMusicOk = true
     }
 
     private fun prepare(prefetch: Boolean): Active? {

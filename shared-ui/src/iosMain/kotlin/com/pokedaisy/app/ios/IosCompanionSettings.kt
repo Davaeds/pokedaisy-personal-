@@ -24,7 +24,6 @@ import com.pokedaisy.app.gameAudioGain
 import com.pokedaisy.app.game.GameViewController
 
 private val IOS_FF_MUSIC_MODES = FfMusicMode.entries
-private val IOS_DS_FF_MUSIC_MODES = listOf(FfMusicMode.SPED_UP, FfMusicMode.OFF)
 private val IOS_DS_GAME_SPEEDS = com.pokedaisy.app.companion.PlaybackPolicy.SPEED_STEPS.filter { it >= 0.5f }.sorted()
 
 /**
@@ -352,7 +351,7 @@ internal class IosCompanionSettings(
         d.setFloat(target, "game_speed:$romPath"); applyPlayback()
     }
 
-    override val ffMusicModes get() = if (nds) IOS_DS_FF_MUSIC_MODES else IOS_FF_MUSIC_MODES
+    override val ffMusicModes get() = IOS_FF_MUSIC_MODES
     override val ffMusicMode get() = stored.ffMusicMode.takeIf { it in ffMusicModes } ?: FfMusicMode.SPED_UP
     override fun setFfMusicMode(mode: FfMusicMode) { if (mode in ffMusicModes) stored.setFfMusicMode(mode) }
     override val ffMusicBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_STEADY_MUSIC)

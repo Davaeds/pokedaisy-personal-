@@ -30,9 +30,8 @@ sharing are not connected on iOS.
 SETTINGS has FF (a persistent toggle), FF SPEED (including INFINITE), GAME SPEED (kept per game), GAME VOLUME and MUTE GAME.
 SMART mode and per-scene speeds use Android's shared playback policy and existing memory watchers. Sound is pitched
 and sped up; INFINITE is silent and yields between bounded batches so the main thread handles touch and the companion.
-`FF MUSIC` lets you choose `STEADY`, `SPED-UP` (the default) or `OFF` for Game Boy, Game Boy Color and GBA games. In
-Nintendo DS games, `FF MUSIC` offers `SPED-UP` and `OFF` (`STEADY` for DS games is deferred / Android-only). `SMART`
-restores game audio when it slows a menu to normal speed.
+`FF MUSIC` lets you choose `STEADY`, `SPED-UP` (the default) or `OFF` for Game Boy, Game Boy Color, GBA and Nintendo DS
+games. `SMART` restores game audio when it slows a menu to normal speed.
 
 REWIND is off by default. The existing native diff ring keeps the same 600 snapshots as Android, sampled every two
 frames. REWIND HOLD and the shared touch extra have independent hold owners. Rewind ignores FF pacing, flushes/mutes
@@ -151,7 +150,7 @@ use the original frame's bounds. State changes, rewind edges and drawable resizi
 The shared `ASPECT`, `ZOOM`, `AUTO ZOOM IN` and `LOOK AROUND` settings are available on iOS for supported GB, GBC, GBA
 and Nintendo DS games. Zoom is kept per ROM; the touch `ZOOM` button and hotkey cycle its steps, and the right stick
 looks around. Captured right-stick movement stays suppressed until centred after overlays close. `DS RESOLUTION`
-(2x–8x GPU 3D upscaling), DS `STEADY` FF music, `DS CORE` switching and fold/device-window features remain Android-only.
+(2x–8x GPU 3D upscaling), `DS CORE` switching and fold/device-window features remain Android-only.
 
 ## Nintendo DS
 
@@ -166,11 +165,11 @@ emulator thread:
   controls, live Gen 4/5 companion tabs and `DsBattleMenu` / `BATTLE BUTTONS`.
 - **Gameplay features**: `EXPAND` (3D widescreen with `ZOOM`, `AUTO ZOOM IN` and `LOOK AROUND`), `INSTANT TEXT`,
   `REUSABLE TMS`, `EXP SHARE` (`SPLIT` / `FULL EXP`), `WILD ENCOUNTERS`, `AUTO-RUN`, `DS CPU BOOST`, DS scene speeds
-  and `SMART` fast-forward, `PC` and `FLY` field actions, Action Replay DS cheats, save states with auto-resume, and
-  RetroAchievements (`RC_CONSOLE_NINTENDO_DS`, pausing when cheats or disallowed modifiers are active).
-- **Deferred / Android-only**: `DS RESOLUTION` (2x–8x 3D on GPU; iOS draws 1x software 3D for now), DS `STEADY` FF
-  music (`SPED-UP` and `OFF` are offered on DS), and `DS CORE` selection. `REWIND` is unavailable on DS on both
-  platforms.
+  and `SMART` fast-forward, DS `STEADY` FF music (secondary ARM7-only music instance), `PC` and `FLY` field actions,
+  Action Replay DS cheats, save states with auto-resume, and RetroAchievements (`RC_CONSOLE_NINTENDO_DS`, pausing when
+  cheats or disallowed modifiers are active).
+- **Deferred / Android-only**: `DS RESOLUTION` (2x–8x 3D on GPU; iOS draws 1x software 3D for now) and `DS CORE`
+  selection. `REWIND` is unavailable on DS on both platforms.
 
 ## Save tools (Gen 3, Gen 4 and Gen 5)
 

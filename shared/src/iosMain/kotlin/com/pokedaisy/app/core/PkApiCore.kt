@@ -86,12 +86,18 @@ import com.pokedaisy.app.core.pkapi.pk_nds_action_cancel
 import com.pokedaisy.app.core.pkapi.pk_nds_action_results
 import com.pokedaisy.app.core.pkapi.pk_nds_action_status
 import com.pokedaisy.app.core.pkapi.pk_nds_active
+import com.pokedaisy.app.core.pkapi.pk_nds_bgm
+import com.pokedaisy.app.core.pkapi.pk_nds_bgm_state
 import com.pokedaisy.app.core.pkapi.pk_nds_bottom
 import com.pokedaisy.app.core.pkapi.pk_nds_core
 import com.pokedaisy.app.core.pkapi.pk_nds_fade
 import com.pokedaisy.app.core.pkapi.pk_nds_frame_drawn
 import com.pokedaisy.app.core.pkapi.pk_nds_gpu_supported
 import com.pokedaisy.app.core.pkapi.pk_nds_is_rom
+import com.pokedaisy.app.core.pkapi.pk_nds_music_fade_out
+import com.pokedaisy.app.core.pkapi.pk_nds_music_read
+import com.pokedaisy.app.core.pkapi.pk_nds_music_start
+import com.pokedaisy.app.core.pkapi.pk_nds_music_stop
 import com.pokedaisy.app.core.pkapi.pk_nds_rom_is_mmap
 import com.pokedaisy.app.core.pkapi.pk_nds_rom_revision
 import com.pokedaisy.app.core.pkapi.pk_nds_scale
@@ -491,4 +497,21 @@ object PkApiCore : EmulatorCore, RomOptionPatcher, GameCalls, FlightCore, Follow
 
     /** Diagnostic: true when the active DS ROM is backed by MAP_PRIVATE mmap rather than heap copy. */
     val ndsRomIsMmap: Boolean get() = pk_nds_rom_is_mmap()
+
+    /** STEADY FF music for Nintendo DS (pk_nds_music.h). Emu thread, between frames. */
+    val ndsBgm: Int get() = if (pk_nds_active()) pk_nds_bgm() else -1
+    val ndsBgmState: Int get() = if (pk_nds_active()) pk_nds_bgm_state() else -1
+    fun ndsMusicStart(): Boolean = pk_nds_active() && pk_nds_music_start()
+    /** Fills [dst] (interleaved stereo shorts) with one frame of the music copy's audio; returns shorts written. */
+    fun ndsMusicRead(dst: ShortArray): Int {
+        if (!pk_nds_active() || dst.size < 2) return 0
+        val frames = dst.usePinned { pk_nds_music_read(it.addressOf(0), dst.size / 2) }
+        return if (frames > 0) frames * 2 else 0
+    }
+    fun ndsMusicFadeOut(frames: Int) {
+        if (pk_nds_active()) pk_nds_music_fade_out(frames)
+    }
+    fun ndsMusicStop() {
+        if (pk_nds_active()) pk_nds_music_stop()
+    }
 }

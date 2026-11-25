@@ -930,4 +930,48 @@ class PkApiCoreTest {
             unlink(romPath)
         }
     }
+
+    @Test
+    fun ndsMusicBindingsAreSafeIdleAndRunSecondaryAudioInstance() {
+        // Safe no-ops when no DS game is active.
+        assertEquals(-1, PkApiCore.ndsBgm)
+        assertEquals(-1, PkApiCore.ndsBgmState)
+        assertFalse(PkApiCore.ndsMusicStart())
+        val pcm = ShortArray(4096)
+        assertEquals(0, PkApiCore.ndsMusicRead(pcm))
+        PkApiCore.ndsMusicFadeOut(30)
+        PkApiCore.ndsMusicStop()
+
+        // Boot a minimal synthetic NDS ROM and verify the secondary ARM7-only music instance starts, produces
+        // stereo frames, fades, stops, and tears down cleanly.
+        val romPath = "$dir/test-nds-music.nds"
+        val rom = ByteArray(0x4000)
+        "POKEMON PL".encodeToByteArray().copyInto(rom, 0x00)
+        "CPUE".encodeToByteArray().copyInto(rom, 0x0C)
+        rom[0x15C] = 0x56.toByte()
+        rom[0x15D] = 0xCF.toByte()
+        val f = assertNotNull(fopen(romPath, "wb"))
+        try {
+            rom.usePinned { fwrite(it.addressOf(0), 1u, rom.size.toULong(), f) }
+        } finally {
+            fclose(f)
+        }
+        try {
+            assertTrue(PkApiCore.start(romPath, null))
+            assertTrue(PkApiCore.ndsActive)
+            PkApiCore.runFrame()
+            assertTrue(PkApiCore.ndsMusicStart(), "pk_nds_music_start should succeed on active NDS core")
+            val samples = PkApiCore.ndsMusicRead(pcm)
+            assertTrue(samples > 0 && samples % 2 == 0, "Expected interleaved stereo samples, got $samples")
+            PkApiCore.ndsMusicFadeOut(30)
+            assertTrue(PkApiCore.ndsMusicRead(pcm) >= 0)
+            PkApiCore.ndsMusicStop()
+            assertEquals(0, PkApiCore.ndsMusicRead(pcm))
+        } finally {
+            PkApiCore.stop()
+            unlink(romPath)
+        }
+        assertEquals(-1, PkApiCore.ndsBgm)
+        assertEquals(0, PkApiCore.ndsMusicRead(pcm))
+    }
 }

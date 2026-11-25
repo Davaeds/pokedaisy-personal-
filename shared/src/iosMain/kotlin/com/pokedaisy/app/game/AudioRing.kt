@@ -34,14 +34,14 @@ class AudioRing(val capacityFrames: Int) {
 
     internal val isFreed: Boolean get() = freed.value
 
-    /** Adds [count] samples (count / 2 stereo frames) of [src]; returns the frames kept. */
-    fun write(src: ShortArray, count: Int): Int {
+    /** Adds [count] samples (count / 2 stereo frames) of [src] starting at [offset]; returns the frames kept. */
+    fun write(src: ShortArray, count: Int, offset: Int = 0): Int {
         val w = written.value
         val frames = minOf(count / 2, capacityFrames - (w - readCount.value))
         for (i in 0 until frames) {
             val at = ((w + i) and mask) * 2
-            samples[at] = src[i * 2]
-            samples[at + 1] = src[i * 2 + 1]
+            samples[at] = src[offset + i * 2]
+            samples[at + 1] = src[offset + i * 2 + 1]
         }
         written.value = w + frames
         return frames

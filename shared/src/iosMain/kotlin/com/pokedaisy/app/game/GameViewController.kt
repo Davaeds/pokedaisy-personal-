@@ -500,12 +500,21 @@ class GameViewController(
     @Volatile var muted: Boolean = false
     @Volatile var steadyClip: SteadyMusicClip? = null
     @Volatile var steadyAwaiting = false
+    @Volatile var dsSteadyMusic = false
+    @Volatile var dsHoldMusic = false
+    @Volatile var dsMusicOk = true
     @Volatile var onMusicPause: (Boolean) -> Unit = {}
     @Volatile var muteAudioAtSpeed: (Double) -> Boolean = { false }
     val audioSilent: Boolean get() = shouldMuteAudio(effectiveSpeed())
 
-    private fun shouldMuteAudio(rate: Double) = rewinding || muted || volume == 0f || rate == 0.0 ||
-        muteAudioAtSpeed(rate) || audio.hasSteadyMusic || steadyAwaiting && rate > 1.0
+    fun clearDsMusic() = audio.clearDsMusic()
+
+    private fun shouldMuteAudio(rate: Double): Boolean {
+        if (rewinding || muted || volume == 0f) return true
+        if (dsSteadyMusic) return false
+        return rate == 0.0 || muteAudioAtSpeed(rate) || audio.hasSteadyMusic ||
+            steadyAwaiting && rate > 1.0 || dsHoldMusic && !dsMusicOk
+    }
 
     /** Keeps the rate that ran the frame muted on hold exit while muting immediately on uncapped hold entry. */
     internal fun shouldMuteFrameAudio(runRate: Double, postRate: Double = effectiveSpeed()): Boolean =
@@ -982,6 +991,10 @@ class GameViewController(
         afterFrame = {}
         onMusicPause = {}
         steadyClip = null
+        dsSteadyMusic = false
+        dsHoldMusic = false
+        dsMusicOk = true
+        audio.clearDsMusic()
         performanceObserver = null
         beforeStateChange = {}
         beforeStateTransaction = {}
@@ -1115,9 +1128,15 @@ class GameViewController(
             val postRate = effectiveSpeed()
             audio.volume = if (muted) 0f else volume
             audio.steadyClip(steadyClip.takeUnless { rewindingApplied })
-            val mutedFrame = shouldMuteFrameAudio(rate, postRate)
+            val dsMusicActive = dsSteadyMusic && !rewindingApplied && !muted && volume > 0f
+            val mutedFrame = if (dsMusicActive) false else shouldMuteFrameAudio(rate, postRate)
             audio.liveMuted = mutedFrame
-            audio.push(discard = mutedFrame)
+            if (dsMusicActive) {
+                audio.push(discard = true)
+                audio.pushDsMusic()
+            } else {
+                audio.push(discard = mutedFrame)
+            }
             performance?.frame(((CACurrentMediaTime() - workStarted) * 1e9).toLong())
             ran = true
             // A menu may open on the first uncapped frame. Do not spend the remaining fast batch inside it.

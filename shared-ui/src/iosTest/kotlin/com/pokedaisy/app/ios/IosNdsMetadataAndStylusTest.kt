@@ -154,10 +154,90 @@ class IosNdsMetadataAndStylusTest {
         )
         assertEquals(GbaControls.Group.DS, dsSettings.buttonGroup)
         assertFalse(dsSettings.rewindSupported)
-        assertFalse(FfMusicMode.STEADY in dsSettings.ffMusicModes)
+        assertTrue(FfMusicMode.STEADY in dsSettings.ffMusicModes)
         assertTrue(FfMusicMode.SPED_UP in dsSettings.ffMusicModes)
         assertTrue(FfMusicMode.OFF in dsSettings.ffMusicModes)
         assertNull(IosTouchSkins.selected(gameBoy = false, ds = true))
+    }
+
+    @Test
+    fun dsSteadyMusicLifecycleHandlesSettleSyncFadeHoldAndFailure() {
+        var bgm = 101
+        var bgmState = 0x1001
+        var startResult = true
+        var starts = 0
+        var stops = 0
+        var fades = 0
+        var clears = 0
+        val backend = object : DsSteadyMusicBackend {
+            override fun bgm(): Int = bgm
+            override fun bgmState(): Int = bgmState
+            override fun start(): Boolean { starts++; return startResult }
+            override fun fadeOut(frames: Int) { fades++ }
+            override fun stop() { stops++ }
+        }
+        val music = DsSteadyMusic(backend = backend, onClearBuffer = { clears++ }, log = {})
+
+        // Not active when FF is off and not held fast.
+        music.step(FfMusicMode.STEADY, wantsFf = false, dsHeldFast = false)
+        assertFalse(music.playing)
+        assertEquals(0, starts)
+
+        // Warm-up / settle: waits SETTLE_FRAMES before starting the secondary copy.
+        repeat(DsSteadyMusic.SETTLE_FRAMES) {
+            music.step(FfMusicMode.STEADY, wantsFf = true, dsHeldFast = false)
+            assertFalse(music.playing)
+        }
+        music.step(FfMusicMode.STEADY, wantsFf = true, dsHeldFast = false)
+        assertTrue(music.playing)
+        assertEquals(1, starts)
+        assertEquals(1, clears)
+
+        // BGM fading to 0 triggers fadeOut.
+        bgm = 0
+        music.step(FfMusicMode.STEADY, wantsFf = true, dsHeldFast = false)
+        assertEquals(1, fades)
+        assertTrue(music.playing)
+
+        // New BGM ID triggers a fresh copy after settle.
+        bgm = 202
+        bgmState = 0x2002
+        repeat(DsSteadyMusic.SETTLE_FRAMES + 1) {
+            music.step(FfMusicMode.STEADY, wantsFf = true, dsHeldFast = false)
+        }
+        assertEquals(2, starts)
+        assertTrue(music.playing)
+
+        // Turning FF off stops the music copy and clears buffered audio.
+        music.step(FfMusicMode.STEADY, wantsFf = false, dsHeldFast = false)
+        assertFalse(music.playing)
+        assertEquals(1, stops)
+
+        // Flat-out hold music works even when FF is off.
+        repeat(DsSteadyMusic.SETTLE_FRAMES + 1) {
+            music.step(FfMusicMode.SPED_UP, wantsFf = false, dsHeldFast = true)
+        }
+        assertTrue(music.holdMusic)
+        assertTrue(music.playing)
+        assertEquals(3, starts)
+
+        // Reset clears state cleanly.
+        music.reset()
+        assertFalse(music.playing)
+        assertFalse(music.holdMusic)
+
+        // Failure fallback: if start() returns false, ok becomes false and it never retries.
+        startResult = false
+        repeat(DsSteadyMusic.SETTLE_FRAMES + 2) {
+            music.step(FfMusicMode.STEADY, wantsFf = true, dsHeldFast = false)
+        }
+        assertFalse(music.playing)
+        assertFalse(music.ok)
+        val startsAtFailure = starts
+        repeat(10) {
+            music.step(FfMusicMode.STEADY, wantsFf = true, dsHeldFast = false)
+        }
+        assertEquals(startsAtFailure, starts)
     }
 
     @Test

@@ -24,6 +24,9 @@ class GameAudio {
     /** About 85 ms: room for a few frames' sound while the display's refreshes and the game's frames drift. */
     val ring = AudioRing(4096)
     private val scratch = ShortArray(8192)
+    private val dsMusicOut = ShortArray(4096)
+    private var dsMusicPos = 0
+    private var dsMusicLeft = 0
     private val lock = SynchronizedObject()
     private var released = false
     private var engine: AVAudioEngine? = null
@@ -123,6 +126,39 @@ class GameAudio {
         return n
     }
 
+    /**
+     * Feeds [ring] from the DS STEADY music copy (emulator thread), keeping it topped up to 1x regardless of game
+     * speed. A new copy frame runs only after the previous one's samples have all been written into [ring].
+     */
+    fun pushDsMusic(
+        read: (ShortArray) -> Int = PkApiCore::ndsMusicRead,
+        targetFrames: Int = ring.capacityFrames,
+        maxRuns: Int = 4,
+    ): Int {
+        var writtenTotal = 0
+        var runs = 0
+        while (ring.available < targetFrames) {
+            if (dsMusicLeft == 0) {
+                if (runs++ >= maxRuns) break
+                dsMusicLeft = read(dsMusicOut).coerceAtLeast(0)
+                dsMusicPos = 0
+                if (dsMusicLeft == 0) break
+            }
+            val writtenFrames = ring.write(dsMusicOut, dsMusicLeft, offset = dsMusicPos)
+            if (writtenFrames <= 0) break
+            dsMusicPos += writtenFrames * 2
+            dsMusicLeft -= writtenFrames * 2
+            writtenTotal += writtenFrames
+        }
+        return writtenTotal
+    }
+
+    /** Drops any buffered DS STEADY music samples (when a new copy starts, stops, or audio stops). */
+    fun clearDsMusic() {
+        dsMusicPos = 0
+        dsMusicLeft = 0
+    }
+
     fun stop() {
         synchronized(lock) {
             stopLocked()
@@ -142,6 +178,7 @@ class GameAudio {
         liveMixer = null
         musicNode = null
         ring.clear()
+        clearDsMusic()
     }
 
     /** Stops the sound and frees the ring; the object is done with. Idempotent. */

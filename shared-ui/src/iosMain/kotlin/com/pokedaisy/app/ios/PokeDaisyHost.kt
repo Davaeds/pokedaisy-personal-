@@ -577,7 +577,12 @@ object PokeDaisyHost {
                     wideScene = if (g.expanded) (if (nds) PkApiCore.ndsWideScene else PkApiCore.wideScene) else -1,
                     dsFieldBits = if (nds) g.ndsFieldState else 0,
                 )
-                steadyMusic?.frame(currentSettings.ffMusicMode, p.requestedSpeedNow() > 1f, currentSettings.clickSound)
+                steadyMusic?.frame(
+                    currentSettings.ffMusicMode,
+                    p.requestedSpeedNow() > 1f,
+                    currentSettings.clickSound,
+                    dsHeldFast = nds && g.dsHeldFast,
+                )
                 // Native flags identify a clear field even while the callback watcher is learning it.
                 val gameOwnsScreen = p.fieldState and (GameField.LOCKED or GameField.BATTLE or GameField.WINDOW) != 0
                 val field = gba && !p.session.mapOpen && !gameOwnsScreen &&
@@ -766,10 +771,8 @@ object PokeDaisyHost {
                 p.start(romPath.toPath(), if (gba) code else null, crc, gba = gba, areaMapCrc = if (nds) 0L else tables, nds = nds)
                 if (!blocked) {
                     val click = IosGameClickSound(g, key).also { gameClick = it }
-                    if (!nds) {
-                        steadyMusic = IosSteadyMusic(g, romPath.toPath(), key, gba, click).also {
-                            g.onMusicPause = it::pause
-                        }
+                    steadyMusic = IosSteadyMusic(g, romPath.toPath(), key, gba, click, nds = nds).also {
+                        g.onMusicPause = it::pause
                     }
                 }
                 ride.reset()
