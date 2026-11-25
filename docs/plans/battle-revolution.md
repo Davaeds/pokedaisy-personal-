@@ -213,8 +213,18 @@ through its menus on a weak device, so the steering's waits count the game's fra
 is INFO / SUGGESTIONS (the game's own menu is right there, as for a GBA game). Checked on the emulator with no overlay
 display: open, PARTY by R, closed by B.
 
+**Resume and FF** (2026-11-25): RESUME GAMES for Wii games. Leaving (CLOSE GAME, BACK held, BACK twice with a second
+screen) writes Dolphin's state to `wii/states/<game id>/resume.sav` first (Dolphin writes a temp file and renames it:
+the activity waits for the file, then finishes), and the app going to the background writes one too (onStop). Beside it
+`resume.sav.save`, the NAND save folder's SHA-1 (WiiFiles' backup digest, "none" before a first save): a start loads
+the state only while the save still matches, else it's set aside as `resume.replaced.sav` and the game boots from its
+save (a state holds the game's unsaved progress; loaded over a newer save, the next in-game save would wipe that).
+Not over the boot (the first 600 frames). Checked on the emulator: CLOSE GAME wrote it (57 MB), the next start opened in
+the battle, a changed digest set it aside. R2 held (a key, or the analog trigger past half way) runs the game at 300%:
+not tried yet (the emulator can't hold a trigger).
+
 Not yet: the female faces (the table has them; the icon path goes by species alone); the switch after a faint (the
-same screen, not tried); a real device; FF and states from the app's own controls (only debug broadcasts so far).
+same screen, not tried); a real device; save state slots.
 
 ## Milestones
 

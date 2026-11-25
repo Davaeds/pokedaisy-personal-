@@ -92,6 +92,11 @@ class WiiGameActivity : ComponentActivity() {
         private const val CURSOR_MS = 100L
         /** BACK held this long closes the game (one screen), as a GBA game's. */
         private const val BACK_HOLD_MS = 600L
+        /** R2 held: the game at this many percent of real time. */
+        private const val FF_PERCENT = 300
+        /** A resume state is written once the game has run this long (not over its boot), and waited for this long. */
+        private const val RESUME_MIN_FRAMES = 600L
+        private const val RESUME_WAIT_MS = 15_000L
         /** Battle Revolution's game ids (RPBE01 the US disc; the others' letters after RPB). */
         private const val PBR_ID = "RPB"
 
@@ -136,6 +141,13 @@ class WiiGameActivity : ComponentActivity() {
     private var lastBack = 0L
     private var stickKeys = 0
 
+    /** The disc's game id (RPBE01), its resume state's name. */
+    private var gameId: String? = null
+    /** CLOSE GAME / BACK held: the resume state being written before the activity finishes. */
+    @Volatile private var closing = false
+    /** R2 held: fast-forward ([FF_PERCENT]). */
+    private var fastForward = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -170,6 +182,7 @@ class WiiGameActivity : ComponentActivity() {
     private fun start(disc: File) {
         running = true
         val gameId = WiiDisc.gameId(disc)
+        this.gameId = gameId
         gameThread = thread(name = "pokedaisy-wii") {
             if (gameId != null) runCatching { WiiFiles.backupSave(this, gameId) }
                 .onFailure { Log.w(TAG, "save backup failed", it) }
@@ -185,6 +198,41 @@ class WiiGameActivity : ComponentActivity() {
         audioThread = thread(name = "pokedaisy-wii-audio") { playAudio() }
         sampleThread = thread(name = "pokedaisy-wii-sample") { sample() }
         if (gameId?.startsWith(PBR_ID) == true) extractArt(disc)
+    }
+
+    /** RESUME GAMES: the state the game was left in, if the save is still the one it was made over (else it's set aside,
+     * never loaded: [WiiFiles.resumeMatches]). */
+    private fun resumePath(): String? {
+        val id = gameId ?: return null
+        if (!Prefs(this).autoResume) return null
+        if (WiiFiles.resumeMatches(this, id)) return WiiFiles.resumeState(this, id).absolutePath
+        WiiFiles.setResumeAside(this, id)
+        return null
+    }
+
+    /** Writes the resume state ([WiiFiles.resumeState]) and the save's digest beside it; waits for Dolphin's writer (a
+     * temp file renamed into place), at most [RESUME_WAIT_MS]. Off the UI thread. */
+    private fun saveResume() {
+        val id = gameId ?: return
+        if (!running || WiiNative.frames() < RESUME_MIN_FRAMES) return
+        val state = WiiFiles.resumeState(this, id)
+        state.parentFile?.mkdirs()
+        state.delete()
+        WiiNative.saveState(state.absolutePath)
+        val until = SystemClock.uptimeMillis() + RESUME_WAIT_MS
+        while (!state.isFile && SystemClock.uptimeMillis() < until) SystemClock.sleep(50)
+        if (state.isFile) WiiFiles.noteResume(this, id) else Log.w(TAG, "resume state not written")
+    }
+
+    /** CLOSE GAME, BACK held: the resume state first, then out (the game stops in onDestroy). */
+    private fun closeGame() {
+        if (closing) return
+        closing = true
+        if (!running) { finish(); return }
+        thread(name = "pokedaisy-wii-close") {
+            runCatching { saveResume() }.onFailure { Log.w(TAG, "resume state failed", it) }
+            runOnUiThread { finish() }
+        }
     }
 
     /** Battle Revolution's Pokemon faces for the companion, rebuilt from the player's disc once ([PbrArt]). */
@@ -219,7 +267,7 @@ class WiiGameActivity : ComponentActivity() {
     private fun sample() {
         var lastFrames = 0L
         var lastAt = SystemClock.uptimeMillis()
-        var state = intent?.getStringExtra(EXTRA_STATE)?.takeIf { com.pokedaisy.app.BuildConfig.DEBUG }
+        var state = intent?.getStringExtra(EXTRA_STATE)?.takeIf { com.pokedaisy.app.BuildConfig.DEBUG } ?: resumePath()
         while (running) {
             repeat((SAMPLE_MS / CURSOR_MS).toInt()) {
                 SystemClock.sleep(CURSOR_MS)
@@ -309,6 +357,12 @@ class WiiGameActivity : ComponentActivity() {
         else -> WiiNative.Button.DOWN
     }
 
+    private fun setFastForward(on: Boolean) {
+        if (on == fastForward || !running) return
+        fastForward = on
+        WiiNative.setSpeed(if (on) FF_PERCENT else 100)
+    }
+
     private fun pushButtons() {
         val bits = keyBits or stickBits or steerBits or (if (tapA) WiiNative.Button.A else 0)
         if (com.pokedaisy.app.BuildConfig.DEBUG) Log.d(TAG, "buttons ${Integer.toBinaryString(bits)}")
@@ -323,7 +377,7 @@ class WiiGameActivity : ComponentActivity() {
         val dm = resources.displayMetrics
         PcCompanionWindow(
             open = windowOpen, snapshot = snapshot, back = companionBack, keys = companionKeys, battleInput = battleInput,
-            onOpen = ::openWindow, onClose = ::closeWindow, onCloseGame = { finish() },
+            onOpen = ::openWindow, onClose = ::closeWindow, onCloseGame = { closeGame() },
             focusKeys = { key, repeat, start -> com.pokedaisy.app.sendFocusKey(view, key, repeat, start) },
             // A big screen gets the companion's text a step smaller, as a GBA game's window does.
             compactText = minOf(view.width / dm.xdpi, view.height / dm.ydpi) >= com.pokedaisy.app.companion.ui.COMPACT_TEXT_INCHES,
@@ -378,7 +432,7 @@ class WiiGameActivity : ComponentActivity() {
                 // The companion on the other screen: BACK is its back, and twice closes the game.
                 if (event.action == KeyEvent.ACTION_UP && !companionBack.back()) {
                     val now = SystemClock.uptimeMillis()
-                    if (now - lastBack < 2000) finish() else {
+                    if (now - lastBack < 2000) closeGame() else {
                         lastBack = now
                         Toast.makeText(this, tr("Press BACK again to close the game"), Toast.LENGTH_SHORT).show()
                     }
@@ -394,7 +448,7 @@ class WiiGameActivity : ComponentActivity() {
                     backHeld = false
                 } else if (!backHeld && now - backDownAt >= BACK_HOLD_MS) {
                     backHeld = true
-                    finish()
+                    closeGame()
                 }
                 KeyEvent.ACTION_UP -> if (!backHeld) {
                     if (!windowOpen) openWindow() else if (!companionBack.back()) closeWindow()
@@ -405,6 +459,11 @@ class WiiGameActivity : ComponentActivity() {
         if (windowOpen) {
             val key = menuKeyFor(event.keyCode) ?: return super.dispatchKeyEvent(event)
             if (event.action == KeyEvent.ACTION_DOWN) menuKey(key, event.repeatCount > 0)
+            return true
+        }
+        // R2 held (a key on some pads, an axis on others: dispatchGenericMotionEvent): fast-forward.
+        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_R2) {
+            if (event.repeatCount == 0) setFastForward(event.action == KeyEvent.ACTION_DOWN)
             return true
         }
         // L1 + R1 together: the remote held sideways or upright (until the companion follows the game's own option).
@@ -429,6 +488,9 @@ class WiiGameActivity : ComponentActivity() {
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (!event.isFromSource(InputDevice.SOURCE_JOYSTICK) || event.action != MotionEvent.ACTION_MOVE)
             return super.dispatchGenericMotionEvent(event)
+        // An analog R2 (Retroid's sends no key): fast-forward past half way.
+        val trigger = maxOf(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS))
+        if ((trigger > 0.5f) != fastForward && (trigger > 0.5f || trigger < 0.3f)) setFastForward(trigger > 0.5f)
         // Left stick and hat: the D-pad.
         val x = event.getAxisValue(MotionEvent.AXIS_X).takeIf { abs(it) > 0.5f } ?: event.getAxisValue(MotionEvent.AXIS_HAT_X)
         val y = event.getAxisValue(MotionEvent.AXIS_Y).takeIf { abs(it) > 0.5f } ?: event.getAxisValue(MotionEvent.AXIS_HAT_Y)
@@ -505,6 +567,14 @@ class WiiGameActivity : ComponentActivity() {
     }
 
     // ---- lifecycle ----
+
+    override fun onStop() {
+        super.onStop()
+        // Left for another app or HOME: the resume state, in case Android ends the app meanwhile (CLOSE GAME writes its own).
+        if (running && !closing && !isFinishing) thread(name = "pokedaisy-wii-resume") {
+            runCatching { saveResume() }.onFailure { Log.w(TAG, "resume state failed", it) }
+        }
+    }
 
     override fun onPause() {
         super.onPause()

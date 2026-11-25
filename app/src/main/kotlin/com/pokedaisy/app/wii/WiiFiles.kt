@@ -13,7 +13,10 @@ import java.util.Locale
  *  - [userDir]: Dolphin's user folder, its emulated NAND with every game's save (`Wii/title/00010000/<id>/data/`),
  *    in the app's external files so a player can reach it;
  *  - [sysDir]: Dolphin's Sys data (game settings, shaders), copied out of the APK's `dolphin/Sys` once per app build;
- *  - [backupsDir]: a game's save folder copied before every start ([backupSave]), the newest [KEEP] distinct ones.
+ *  - [backupsDir]: a game's save folder copied before every start ([backupSave]), the newest [KEEP] distinct ones;
+ *  - [resumeState]: the state the game was left in, and beside it the save folder's digest when it was written
+ *    ([resumeMatches]): a state carries the game's unsaved progress, so it's loaded only while the save is the one it
+ *    was made over (save files are sacred: an old state saved over a newer save would wipe that progress).
  */
 object WiiFiles {
     private const val TAG = "pokedaisy/wii"
@@ -30,6 +33,40 @@ object WiiFiles {
     fun saveDir(context: Context, gameId: String): File {
         val low = gameId.take(4).toByteArray(Charsets.US_ASCII).joinToString("") { "%02x".format(it) }
         return File(userDir(context), "Wii/title/00010000/$low/data")
+    }
+
+    /** The game's resume state (Dolphin's), written when it's left, loaded when it opens again ([resumeMatches]). */
+    fun resumeState(context: Context, gameId: String) = File(root(context), "states/$gameId/resume.sav")
+
+    private fun resumeDigest(state: File) = File(state.path + ".save")
+
+    /** After [resumeState] is written: the save folder's digest beside it. */
+    fun noteResume(context: Context, gameId: String) {
+        resumeDigest(resumeState(context, gameId)).writeText(saveDigest(context, gameId))
+    }
+
+    /** The resume state may load: it exists and the save folder is what it was when the state was written. */
+    fun resumeMatches(context: Context, gameId: String): Boolean {
+        val state = resumeState(context, gameId)
+        val digest = resumeDigest(state)
+        return state.isFile && digest.isFile && digest.readText() == saveDigest(context, gameId)
+    }
+
+    /** A resume state the save moved on from is set aside (`resume.replaced.sav`), never loaded. */
+    fun setResumeAside(context: Context, gameId: String) {
+        val state = resumeState(context, gameId)
+        if (!state.isFile) return
+        val aside = File(state.parentFile, "resume.replaced.sav")
+        aside.delete()
+        state.renameTo(aside)
+        resumeDigest(state).delete()
+        Log.i(TAG, "resume state set aside: the save changed since ($gameId)")
+    }
+
+    /** The save folder's digest; "none" before the game's first save. */
+    fun saveDigest(context: Context, gameId: String): String {
+        val save = saveDir(context, gameId)
+        return if (save.isDirectory && save.walkTopDown().any { it.isFile }) digestOf(save) else "none"
     }
 
     /** Dolphin's Sys folder, copied out of the APK when this build hasn't done it yet. Blocking (~13 MB): off the UI thread. */
