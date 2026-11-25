@@ -33,6 +33,10 @@ class EditorRomSweepTest {
             if (rom.name.startsWith("Pokemon Elysium") || rom.name.startsWith("Pokemon Clover")) assertNull(format, "${rom.name} is turned away")
             format ?: continue
             val rules = Gen3SaveReader.rulesFor(reader, format, rom.path)
+            // Each game's own pocket numbers: a Poké Ball in BALLS, TM01 in the TM pocket (FireRed numbers them otherwise).
+            if (rules.itemName(4) != null) assertEquals(BagPocket.BALLS, rules.pocketOf(4), "${rom.name}: item 4's pocket")
+            val tm01 = (1 until 1000).firstOrNull { rules.itemName(it)?.uppercase() == "TM01" }
+            if (tm01 != null) assertEquals(BagPocket.TMHM, rules.pocketOf(tm01), "${rom.name}: TM01's pocket")
             val save = saveDirs.flatMap { d -> listOf("${rom.nameWithoutExtension}.sav", "${rom.nameWithoutExtension}.srm").map { File(d, it) } }
                 .firstOrNull { it.isFile } ?: continue
             val ready = Gen3SaveReader.open(save.absolutePath.toPath(), format, rules) as? Gen3SaveReader.Result.Ready ?: continue
@@ -47,7 +51,7 @@ class EditorRomSweepTest {
             BagPocket.entries.filter { pk -> format.pockets.any { it.pocket == pk } }.forEach { pk ->
                 d.pocket(pk).forEach { if (rules.itemName(it.item).isNullOrEmpty()) problems += "item ${it.item}" }
             }
-            (0 until Gen3SaveData.BOXES).flatMap { d.boxMons(it) }.filter { !it.isEmpty && !it.isBadEgg }
+            (0 until format.boxes).flatMap { d.boxMons(it) }.filter { !it.isEmpty && !it.isBadEgg }
                 .forEach { if (it.level !in 1..100) problems += "PC Lv ${it.level}" }
             if (problems.isNotEmpty()) failures += "${rom.name}: ${problems.distinct().take(6)}"
         }

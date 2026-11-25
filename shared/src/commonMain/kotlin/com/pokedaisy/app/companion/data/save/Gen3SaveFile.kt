@@ -63,6 +63,12 @@ enum class Gen3SaveFormat(
      * its own dex: [Gen3Rules.nationalCount] bits) instead of SaveBlock2's pokedex.owned / seen; -1 = SaveBlock2's. */
     val dexOwnedSb1Off: Int = -1,
     val dexSeenSb1Off: Int = -1,
+    /** The PC's boxes (CFRU's 25). */
+    val boxes: Int = 14,
+    /** CFRU's save ([CfruSave]): its blocks are the editor's shape of them, read and written through [CfruSave]. */
+    val cfru: Boolean = false,
+    /** Each sector's signature (Unbound's own; the others FireRed's). */
+    val signature: Long = Gen3SaveFile.SIGNATURE,
 ) {
     // Offsets from the decomps' global.h (pokeruby / pokeemerald / pokefirered), flag / var ids from their constants.
     RUBY_SAPPHIRE(
@@ -132,6 +138,42 @@ enum class Gen3SaveFormat(
         pockets = pockets(0x560, items = 80, key = 40, balls = 20, tmhm = 70, berries = 60), stackMax = 999, retail = false,
         dexOwnedSb1Off = 0x2932, dexSeenSb1Off = 0x28FC,
     ),
+    /**
+     * Pokémon Unbound v2.1.1.1 / Radical Red v4.1 (CFRU, [CfruSave]): FireRed's SaveBlock1 for the party, money, flags and
+     * vars; the Pokédex's bits in SaveBlock1 (seen + 0x310, caught after: Unbound's 1000, Radical Red's 1312); 25 boxes;
+     * the bag in the parasite / sectors 30 and 31 (Items 194, Key Items 75, Poké Balls 50, TMs 128, Berries 75, as the
+     * games' gBagPockets give them); no National Pokédex switch (always on). Both made headless: Pokémon sent into all
+     * 25 boxes by the game's SendMonToPC, then saved from its own menu, every block compared with RAM.
+     */
+    UNBOUND(
+        "UNBOUND", CfruSave.SB2, CfruSave.VIRTUAL_SB1, CfruSave.VIRTUAL_STORAGE, partyCountOff = 0x34, partyOff = 0x38,
+        moneyOff = 0x290, encryptionKeyOff = 0xF20, flagsOff = 0xEE0, varsOff = 0x1000, seen1Off = -1, seen2Off = -1,
+        nationalMagicOff = -1, nationalMagic = 0, nationalVar = 0, nationalVarValue = 0, nationalFlag = 0,
+        linkRsFlag = -1, kanto = false, coinsOff = 0x294,
+        pockets = listOf(
+            PocketLayout(BagPocket.ITEMS, CfruSave.PARASITE_AT + 0x9AC, 194),
+            PocketLayout(BagPocket.KEY, CfruSave.EXTRA_AT + 0x1F0, 75),
+            PocketLayout(BagPocket.BALLS, CfruSave.EXTRA_AT + 0x31C, 50),
+            PocketLayout(BagPocket.TMHM, CfruSave.EXTRA_AT + 0x3E4, 128),
+            PocketLayout(BagPocket.BERRIES, CfruSave.EXTRA_AT + 0x5E4, 75),
+        ),
+        stackMax = 999, retail = false, dexOwnedSb1Off = 0x38D, dexSeenSb1Off = 0x310, boxes = CfruSave.BOXES, cfru = true,
+        signature = 0x01121999L,
+    ),
+    RADICAL_RED(
+        "RADICAL RED", CfruSave.SB2, CfruSave.VIRTUAL_SB1, CfruSave.VIRTUAL_STORAGE, partyCountOff = 0x34, partyOff = 0x38,
+        moneyOff = 0x290, encryptionKeyOff = 0xF20, flagsOff = 0xEE0, varsOff = 0x1000, seen1Off = -1, seen2Off = -1,
+        nationalMagicOff = -1, nationalMagic = 0, nationalVar = 0, nationalVarValue = 0, nationalFlag = 0,
+        linkRsFlag = -1, kanto = false, coinsOff = 0x294,
+        pockets = listOf(
+            PocketLayout(BagPocket.ITEMS, CfruSave.PARASITE_AT + 0x9AC, 194),
+            PocketLayout(BagPocket.KEY, CfruSave.EXTRA_AT + 0x1F0, 75),
+            PocketLayout(BagPocket.BALLS, CfruSave.EXTRA_AT + 0x31C, 50),
+            PocketLayout(BagPocket.TMHM, CfruSave.EXTRA_AT + 0x3E4, 128),
+            PocketLayout(BagPocket.BERRIES, CfruSave.EXTRA_AT + 0x5E4, 75),
+        ),
+        stackMax = 999, retail = false, dexOwnedSb1Off = 0x3B4, dexSeenSb1Off = 0x310, boxes = CfruSave.BOXES, cfru = true,
+    ),
     // Hacks edited in place: their base game's layout, their own rules (species, moves, items, learnsets) from the ROM.
     EMERALD_KAIZO("EMERALD KAIZO", EMERALD),
     GLAZED("GLAZED", EMERALD),
@@ -165,7 +207,11 @@ enum class Gen3SaveFormat(
     val pokedexOff: Int get() = 0x18
 
     /** sSaveSlotLayout's size for sector [id]: SaveBlock2 in 0, SaveBlock1 in 1-4, PokemonStorage in 5-13. */
-    fun chunkSize(id: Int): Int = when (id) {
+    fun chunkSize(id: Int): Int = if (cfru) when (id) {
+        0 -> CfruSave.SB2
+        in 1..4 -> (CfruSave.SB1 - (id - 1) * CfruSave.CHUNK).coerceIn(0, CfruSave.CHUNK)
+        else -> (CfruSave.STORAGE - (id - 5) * CfruSave.CHUNK).coerceIn(0, CfruSave.CHUNK)
+    } else when (id) {
         0 -> saveBlock2Size + blockLead
         in 1..4 -> chunk(saveBlock1Size + blockLead, id - 1)
         else -> chunk(storageSize, id - 5)
@@ -226,6 +272,8 @@ class Gen3SaveFile private constructor(
     /** The [Gen3SaveFormat.blockLead] bytes in front of SaveBlock2 / SaveBlock1, as read (written back as they were). */
     private val lead2: ByteArray = ByteArray(0),
     private val lead1: ByteArray = ByteArray(0),
+    /** A CFRU save's blocks as they are in the file ([CfruSave]); its [saveBlock2] / [saveBlock1] / [storage] are the editor's shape. */
+    private val cfruReal: CfruSave.Real? = null,
 ) {
     enum class SlotStatus { OK, EMPTY, CORRUPT }
 
@@ -248,6 +296,35 @@ class Gen3SaveFile private constructor(
         val target = 1 - slot
         val newCounter = (counter + 1) and 0xFFFFFFFFL
         val newRotation = (rotation + 1) % SECTORS_PER_SLOT
+        if (format.cfru) {
+            val real = CfruSave.toReal(CfruSave.Virtual(saveBlock2, saveBlock1, storage), cfruReal!!, rules)
+            val tails = HashMap<Int, ByteArray>()
+            var p = 0
+            for ((id, at, len) in CfruSave.TAILS) { tails[id] = real.parasite.copyOfRange(p, p + len).also { p += len }; check(at + len == CfruSave.CHUNK) }
+            for (id in 0 until SECTORS_PER_SLOT) {
+                val base = (target * SECTORS_PER_SLOT + (id + newRotation) % SECTORS_PER_SLOT) * SECTOR
+                // The sector as the game left it in the slot it loads (anything this doesn't write stays), then the chunk.
+                val from = (slot * SECTORS_PER_SLOT + (id + rotation) % SECTORS_PER_SLOT) * SECTOR
+                raw.copyInto(out, base, from, from + SECTOR)
+                val size = format.chunkSize(id)
+                val (block, start) = when (id) {
+                    0 -> real.sb2 to 0
+                    in 1..4 -> real.sb1 to (id - 1) * CfruSave.CHUNK
+                    else -> real.storage to (id - 5) * CfruSave.CHUNK
+                }
+                block.copyInto(out, base, start, start + size)
+                tails[id]?.let { t -> t.copyInto(out, base + size) }
+                putU16(out, base + ID_OFF, id)
+                putU16(out, base + CHECKSUM_OFF, checksum(out, base, size))
+                putU32(out, base + SIGNATURE_OFF, format.signature)
+                putU32(out, base + COUNTER_OFF, newCounter)
+            }
+            // Sectors 30 and 31: written over in place, as the game does on every save.
+            real.extra.copyInto(out, CfruSave.EXTRA_SECTOR * SECTOR, 0, CfruSave.CHUNK)
+            real.extra.copyInto(out, (CfruSave.EXTRA_SECTOR + 1) * SECTOR, CfruSave.CHUNK, CfruSave.EXTRA)
+            verifyWritten(out, saveBlock2, saveBlock1, storage)?.let { error("save write check failed: $it") }
+            return out
+        }
         for (id in 0 until SECTORS_PER_SLOT) {
             val base = (target * SECTORS_PER_SLOT + (id + newRotation) % SECTORS_PER_SLOT) * SECTOR
             out.fill(0, base, base + SECTOR)
@@ -279,7 +356,8 @@ class Gen3SaveFile private constructor(
         }
         val slotStart = (1 - slot) * SECTORS_PER_SLOT * SECTOR
         val slotEnd = slotStart + SECTORS_PER_SLOT * SECTOR
-        for (i in raw.indices) if ((i < slotStart || i >= slotEnd) && raw[i] != written[i]) return "a byte outside the new slot changed (0x${i.toString(16)})"
+        val extra = if (format.cfru) CfruSave.EXTRA_SECTOR * SECTOR until (CfruSave.EXTRA_SECTOR + 2) * SECTOR else IntRange.EMPTY
+        for (i in raw.indices) if ((i < slotStart || i >= slotEnd) && i !in extra && raw[i] != written[i]) return "a byte outside the new slot changed (0x${i.toString(16)})"
         return null
     }
 
@@ -302,7 +380,7 @@ class Gen3SaveFile private constructor(
             var female: Boolean? = null
             for (sector in 0 until minOf(32, bytes.size / SECTOR)) {
                 val base = sector * SECTOR
-                if (u32(bytes, base + SIGNATURE_OFF) != SIGNATURE || u16(bytes, base + ID_OFF) != 0) continue
+                if (u32(bytes, base + SIGNATURE_OFF) !in setOf(SIGNATURE, Gen3SaveFormat.UNBOUND.signature) || u16(bytes, base + ID_OFF) != 0) continue
                 val counter = u32(bytes, base + COUNTER_OFF)
                 val gender = bytes[base + 8].toInt() and 0xFF
                 if (counter > bestCounter && gender <= 1) {
@@ -335,6 +413,31 @@ class Gen3SaveFile private constructor(
             val s = slots[pick]
             if (!s.sameCounter) return Parsed.Failed(tr("The save's sectors disagree on its save counter"))
             val other = slots[1 - pick].status
+            if (format.cfru) {
+                if (bytes.size < (CfruSave.EXTRA_SECTOR + 2) * SECTOR) return Parsed.Failed(tr("Too small for a Gen 3 save ({0} bytes)", bytes.size))
+                val sb2 = ByteArray(CfruSave.SB2)
+                val sb1 = ByteArray(CfruSave.SB1)
+                val storage = ByteArray(CfruSave.STORAGE)
+                val parasite = ByteArray(CfruSave.PARASITE)
+                var p = 0
+                val tails = CfruSave.TAILS.associate { (id, at, len) -> id to Triple(at, len, p).also { p += len } }
+                for (id in 0 until SECTORS_PER_SLOT) {
+                    val base = s.sectorBase[id]
+                    val size = format.chunkSize(id)
+                    when (id) {
+                        0 -> bytes.copyInto(sb2, 0, base, base + size)
+                        in 1..4 -> bytes.copyInto(sb1, (id - 1) * CfruSave.CHUNK, base, base + size)
+                        else -> bytes.copyInto(storage, (id - 5) * CfruSave.CHUNK, base, base + size)
+                    }
+                    tails[id]?.let { (at, len, into) -> bytes.copyInto(parasite, into, base + at, base + at + len) }
+                }
+                val extra = bytes.copyOfRange(CfruSave.EXTRA_SECTOR * SECTOR, CfruSave.EXTRA_SECTOR * SECTOR + CfruSave.CHUNK) +
+                    bytes.copyOfRange((CfruSave.EXTRA_SECTOR + 1) * SECTOR, (CfruSave.EXTRA_SECTOR + 1) * SECTOR + CfruSave.CHUNK)
+                val real = CfruSave.Real(sb2, sb1, storage, parasite, extra)
+                val v = runCatching { CfruSave.toVirtual(real, rules) }.getOrElse { return Parsed.Failed(it.message ?: "PC") }
+                val rotation = (s.sectorBase[0] / SECTOR) % SECTORS_PER_SLOT
+                return Parsed.Ok(Gen3SaveFile(format, bytes.copyOf(), pick, s.counter, rotation, other, v.sb2, v.sb1, v.storage, rules, cfruReal = real))
+            }
             val lead = format.blockLead
             val sb2 = ByteArray(format.saveBlock2Size + lead)
             val sb1 = ByteArray(format.saveBlock1Size + lead)
@@ -371,7 +474,7 @@ class Gen3SaveFile private constructor(
             val base = IntArray(SECTORS_PER_SLOT) { -1 }
             for (i in 0 until SECTORS_PER_SLOT) {
                 val off = (slot * SECTORS_PER_SLOT + i) * SECTOR
-                if (u32(b, off + SIGNATURE_OFF) != SIGNATURE) continue
+                if (u32(b, off + SIGNATURE_OFF) != format.signature) continue
                 anySignature = true
                 val id = u16(b, off + ID_OFF)
                 if (id >= SECTORS_PER_SLOT) continue

@@ -216,8 +216,10 @@ private fun MoreEditOverlays(state: PcBoxesState, e: PcBoxesState.Editing, m: Gb
         is PcBoxesState.Editing.Ability -> {
             val mon = data.mon(e.at)?.first ?: return
             val abilities = mon.game.abilities(mon.species)
+            // Each ability once (a CFRU species with one ability and a hidden one lists the first twice).
+            val choices = abilities.indices.filter { abilities.indexOf(abilities[it]) == it }
             OptionSelector(
-                tk("ABILITY"), abilities.indices.toList(), mon.abilityNum, { mon.game.abilityName(abilities[it]) }, m,
+                tk("ABILITY"), choices, abilities.indexOf(mon.ability).coerceAtLeast(0), { mon.game.abilityName(abilities[it]) }, m,
                 onPick = { n -> state.edit { reroll(e.at, abilityNum = n) } }, onDismiss = close,
             )
         }

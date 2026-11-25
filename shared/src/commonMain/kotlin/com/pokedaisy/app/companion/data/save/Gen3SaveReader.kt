@@ -44,9 +44,12 @@ object Gen3SaveReader {
         val format: Gen3SaveFormat, val config: () -> com.pokedaisy.app.companion.data.NativeConfig, val family: String,
         /** Edited in place: its tables at this retail cart's addresses. */
         val inPlace: InPlaceBase? = null,
-        val itemLayout: ItemLayout = ItemLayout.VANILLA,
+        /** Null: the base cart's ([gen3RomTables]' default). */
+        val itemLayout: ItemLayout? = null,
         /** A pokeemerald-expansion game: its rules from these tables ([ExpansionGen3Rules]), not [gen3RomTables]'. */
         val expansion: ((com.pokedaisy.app.companion.data.NativeConfig) -> ExpansionTables?)? = null,
+        /** A CFRU game: its rules from these tables ([CfruGen3Rules]). */
+        val cfru: CfruTables? = null,
     )
 
     private val HACKS: Map<String, Hack> by lazy {
@@ -70,6 +73,9 @@ object Gen3SaveReader {
                 RECHARGED_EMERALD_V2_2_5_SHA1 to Hack(Gen3SaveFormat.RECHARGED_EMERALD_V2_2_5, { com.pokedaisy.app.companion.data.NATIVE_RECHARGED_EMERALD_V2_2_5 }, "recharged-emerald", itemLayout = ItemLayout.RECHARGED),
                 RECHARGED_EMERALD_V2_2_8_SHA1 to Hack(Gen3SaveFormat.RECHARGED_EMERALD_V2_2_8, { com.pokedaisy.app.companion.data.NATIVE_RECHARGED_EMERALD_V2_2_8 }, "recharged-emerald", itemLayout = ItemLayout.RECHARGED),
                 RECHARGED_EMERALD_REBALANCED_V2_2_8_SHA1 to Hack(Gen3SaveFormat.RECHARGED_EMERALD_REBALANCED, { com.pokedaisy.app.companion.data.NATIVE_RECHARGED_EMERALD_REBALANCED_V2_2_8 }, "recharged-emerald", itemLayout = ItemLayout.RECHARGED),
+                // CFRU: a save of its own (CfruSave), 58-byte PC records, 25 boxes.
+                UNBOUND_V2_1_1_1_SHA1 to Hack(Gen3SaveFormat.UNBOUND, { com.pokedaisy.app.companion.data.NATIVE_UNBOUND_WITH_DEX }, "unbound", cfru = CFRU_UNBOUND),
+                RADICAL_RED_V4_1_SHA1 to Hack(Gen3SaveFormat.RADICAL_RED, { com.pokedaisy.app.companion.data.NATIVE_RADICAL_RED_V4_1 }, "radical-red", cfru = CFRU_RADICAL_RED),
             )
         }
     }
@@ -79,12 +85,17 @@ object Gen3SaveReader {
         if (Gen3Rules.isInstalled(hack.format)) return true
         return runCatching {
             val bytes = rom.readAll() ?: return false
+            hack.cfru?.let { t ->
+                Gen3Rules.install(hack.format, CfruGen3Rules(bytes, t).also { it.lastMove })
+                return true
+            }
             hack.expansion?.let { tables ->
                 val t = tables(hack.config()) ?: return false
                 Gen3Rules.install(hack.format, ExpansionGen3Rules(bytes, t).also { it.lastMove })
                 return true
             }
-            val tables = gen3RomTables(hack.config(), hack.family, hack.inPlace, hack.itemLayout)
+            val tables = (if (hack.itemLayout != null) gen3RomTables(hack.config(), hack.family, hack.inPlace, hack.itemLayout)
+                else gen3RomTables(hack.config(), hack.family, hack.inPlace))
                 ?.let { t -> hack.inPlace?.let { it.follow(bytes, t) ?: return false } ?: t } ?: return false
             Gen3Rules.install(hack.format, RomGen3Rules(bytes, tables).also { it.lastMove })
             true
