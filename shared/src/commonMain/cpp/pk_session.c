@@ -101,6 +101,16 @@ __attribute__((constructor)) static void pk_install_mgba_logger(void) {
     mLogSetDefaultLogger(&pk_mgbaLogger);
 }
 
+// mGBA's mLog asks mCoreThreadLogger for the calling thread's mCoreThread first, on every message - every SWI and DMA
+// logs one at DEBUG - and that goes through pthread_once. Nothing here runs an mCoreThread, so the answer is always
+// NULL; Android's build links log.c's call here instead (pk_api.cmake: -Wl,--wrap=mCoreThreadLogger). From 1.6.2 the emu
+// thread was found stuck for good in that pthread_once (Crashlytics: the ANRs in EmulatorEngine.start, the frozen game
+// players restarted): bionic's pthread_once waits forever once its word holds anything but "not started" / "done".
+struct mLogger* __wrap_mCoreThreadLogger(void);
+struct mLogger* __wrap_mCoreThreadLogger(void) {
+    return NULL;
+}
+
 /** The GB core's master volume (mGBA's full is 0x100): see pk_gb_config. */
 #define PK_GB_VOLUME 0x80
 
