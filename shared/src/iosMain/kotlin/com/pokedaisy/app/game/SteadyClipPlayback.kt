@@ -1,4 +1,4 @@
-@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+@file:OptIn(kotlinx.cinterop.BetaInteropApi::class, kotlinx.cinterop.ExperimentalForeignApi::class)
 
 package com.pokedaisy.app.game
 
@@ -10,9 +10,14 @@ import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.cinterop.FloatVar
+import kotlinx.cinterop.ObjCObjectVar
+import kotlinx.cinterop.alloc
 import kotlinx.cinterop.get
+import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.plus
+import kotlinx.cinterop.ptr
 import kotlinx.cinterop.sizeOf
+import kotlinx.cinterop.value
 import okio.FileSystem
 import okio.Path
 import okio.SYSTEM
@@ -21,6 +26,7 @@ import platform.AVFAudio.AVAudioPCMBuffer
 import platform.AVFAudio.AVAudioPCMFormatFloat32
 import platform.AVFAudio.AVAudioPlayerNode
 import platform.AVFAudio.AVAudioPlayerNodeBufferLoops
+import platform.Foundation.NSError
 import platform.Foundation.NSLog
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSURL
@@ -37,8 +43,9 @@ import platform.posix.memcpy
  *
  * Uses two dedicated serial GCD queues instead of bouncing through `Dispatchers.Main`:
  * - [nodeQueue] serializes all [AVAudioPlayerNode] calls (`stop`, `scheduleBuffer`, `play`) and fast LRU hits.
- * - [decodeQueue] decodes FLAC files off-main in chunks so cache misses start audio after ~0.5 s of PCM is ready,
- *   then stream the remaining intro/loop and promote the completed buffers into a small in-memory LRU cache.
+ * - [decodeQueue] decodes FLAC files off-main in chunks so cache misses start audio after ~0.5 s of PCM is ready
+ *   (seeking directly to late offsets when starting mid-song), then stream the remaining intro/loop and promote
+ *   the completed buffers into a small in-memory LRU cache.
  */
 internal class SteadyClipPlayback(
     private val node: AVAudioPlayerNode,
@@ -51,8 +58,11 @@ internal class SteadyClipPlayback(
 ) {
     private val nodeQueue = dispatch_queue_create("com.pokedaisy.steady-audio.node", null)
     private val decodeQueue = dispatch_queue_create("com.pokedaisy.steady-audio.decode", null)
-    private val requested = atomic<SteadyMusicClip?>(null)
-    private val errorOn = atomic<SteadyMusicClip?>(null)
+
+    // Linearizes select(), error recording, and close() so requestedClip / failedClip / generation / closed never skew.
+    private val stateLock = SynchronizedObject()
+    private var requestedClip: SteadyMusicClip? = null
+    private var failedClip: SteadyMusicClip? = null
     private val generation = atomic(0L)
     private val closed = atomic(false)
     private val decodeOpens = atomic(0)
@@ -69,7 +79,9 @@ internal class SteadyClipPlayback(
         ) { _ -> clearCache() }
 
     val hasMusic: Boolean
-        get() = !closed.value && requested.value.let { it != null && it != errorOn.value }
+        get() = synchronized(stateLock) {
+            !closed.value && requestedClip.let { it != null && it != failedClip }
+        }
 
     internal val decodeOpenCount: Int get() = decodeOpens.value
 
@@ -77,10 +89,12 @@ internal class SteadyClipPlayback(
 
     /** Safe from any thread (including the emulator thread); never bounces through Dispatchers.Main. */
     fun select(clip: SteadyMusicClip?) {
-        if (closed.value) return
-        if (requested.getAndSet(clip) == clip) return
-        errorOn.value = null
-        val gen = generation.incrementAndGet()
+        val gen = synchronized(stateLock) {
+            if (closed.value || requestedClip == clip) return
+            requestedClip = clip
+            failedClip = null
+            generation.incrementAndGet()
+        }
         dispatch_async(nodeQueue) {
             if (isStale(gen)) return@dispatch_async
             runCatching { node.stop() }
@@ -124,10 +138,16 @@ internal class SteadyClipPlayback(
      * so [GameAudio] can safely stop the engine and detach [node] immediately after [close] returns.
      */
     fun close() {
-        if (closed.getAndSet(true)) return
-        generation.incrementAndGet()
-        requested.value = null
-        errorOn.value = null
+        val shouldClose = synchronized(stateLock) {
+            if (closed.value) false else {
+                closed.value = true
+                generation.incrementAndGet()
+                requestedClip = null
+                failedClip = null
+                true
+            }
+        }
+        if (!shouldClose) return
         NSNotificationCenter.defaultCenter.removeObserver(memoryWarningObserver)
         clearCache()
         dispatch_sync(nodeQueue) {
@@ -138,10 +158,15 @@ internal class SteadyClipPlayback(
     private fun isStale(gen: Long): Boolean = closed.value || generation.value != gen
 
     private fun failIfCurrent(gen: Long, clip: SteadyMusicClip, error: Throwable) {
-        if (isStale(gen)) return
+        val active = synchronized(stateLock) {
+            if (closed.value || generation.value != gen) false else {
+                failedClip = clip
+                true
+            }
+        }
+        if (!active) return
         runCatching { node.stop() }
-        errorOn.value = clip
-        NSLog("PokeDaisy: couldn't play fast-forward music: %@", error.message ?: "")
+        NSLog("PokeDaisy: couldn't play fast-forward music: %s", error.message ?: "")
     }
 
     private fun dispatchOnNodeQueue(gen: Long, clip: SteadyMusicClip, block: () -> Unit) {
@@ -215,26 +240,51 @@ internal class SteadyClipPlayback(
             val fullLoop = AVAudioPCMBuffer(format, frameCapacity = loopTotal.toUInt())
             val fullIntro = if (introFile != null) AVAudioPCMBuffer(format, frameCapacity = introTotal.toUInt()) else null
 
-            var loopDecoded = 0
-            var introDecoded = 0
             var totalDecodedForHook = 0
             var started = false
 
-            fun readChunk(file: AVAudioFile, dest: AVAudioPCMBuffer, alreadyDecoded: Int, maxTotal: Int, maxToRead: Int): Int {
-                var cur = alreadyDecoded
-                var left = minOf(maxToRead, maxTotal - cur)
-                while (left > 0 && !isStale(gen)) {
-                    val step = minOf(left, readCapacity)
-                    val ok = file.readIntoBuffer(readBuf, frameCount = step.toUInt(), error = null)
-                    val got = readBuf.frameLength.toInt()
-                    if (!ok || got <= 0) break
-                    copyFrames(readBuf, 0L, dest, cur.toLong(), got)
-                    cur += got
-                    left -= got
+            /**
+             * Reads exactly [count] frames from [file] into [dest] starting at [destOffset], throwing on any
+             * decoder error or premature EOF so partial/corrupted buffers are never looped or cached.
+             */
+            fun readExact(file: AVAudioFile, dest: AVAudioPCMBuffer, destOffset: Int, count: Int): Boolean {
+                var written = 0
+                while (written < count) {
+                    if (isStale(gen)) return false
+                    val step = minOf(count - written, readCapacity)
+                    val got = readChecked(file, readBuf, step)
+                    if (got <= 0) {
+                        throw IllegalStateException("truncated music clip: expected $count frames, got $written")
+                    }
+                    copyFrames(readBuf, 0L, dest, (destOffset + written).toLong(), got)
+                    written += got
                     totalDecodedForHook += got
                     onDecodeChunk?.invoke(clip, totalDecodedForHook)
                 }
-                return cur
+                return !isStale(gen)
+            }
+
+            /**
+             * Seeks [file] directly to [targetFrame] before first-chunk decode so cold late-offset playback does not
+             * decode from frame 0. Returns the length of the un-decoded prefix [0..result) that must be backfilled
+             * asynchronously for full looping & LRU promotion.
+             */
+            fun seekToOffset(file: AVAudioFile, path: Path, targetFrame: Int, dest: AVAudioPCMBuffer): Pair<AVAudioFile, Int> {
+                if (targetFrame <= 0) return file to 0
+                file.framePosition = targetFrame.toLong()
+                val landed = file.framePosition.toInt()
+                if (landed == targetFrame) {
+                    return file to targetFrame
+                }
+                if (landed in 0 until targetFrame) {
+                    // Decoder snapped to a nearby block boundary: advance the small remainder into dest.
+                    if (!readExact(file, dest, landed, targetFrame - landed)) return file to landed
+                    return file to landed
+                }
+                // Seek landed past target or invalid: reopen at frame 0 and advance sequentially.
+                val reopened = openAudioFile(path)
+                if (!readExact(reopened, dest, 0, targetFrame)) return reopened to 0
+                return reopened to 0
             }
 
             fun startPlayback(oneShots: List<AVAudioPCMBuffer>, loopBuffer: AVAudioPCMBuffer? = null) {
@@ -261,147 +311,135 @@ internal class SteadyClipPlayback(
                 }
             }
 
-            if (offset.insideIntro && introFile != null && fullIntro != null) {
-                val startFrame = offset.frame.toInt().coerceIn(0, (introTotal - 1).coerceAtLeast(0))
-                val firstGoal = minOf(introTotal, startFrame + firstChunkFrames)
-                var introEof = false
-                while (introDecoded < firstGoal && !isStale(gen)) {
-                    val prev = introDecoded
-                    val step = minOf(streamChunkFrames, firstGoal - introDecoded)
-                    introDecoded = readChunk(introFile, fullIntro, introDecoded, introTotal, step)
-                    if (introDecoded == prev) {
-                        introEof = true
-                        break
-                    }
-                }
-                if (isStale(gen)) return
-
-                val introPlayable = (introDecoded - startFrame).coerceAtLeast(0)
-                val introDone = introDecoded >= introTotal || introEof
-                if (introPlayable > 0) {
-                    val firstIntroSlice = copySlice(fullIntro, startFrame.toLong(), introPlayable)
-                    if (introDone && introPlayable < firstChunkFrames) {
-                        val loopNeed = minOf(loopTotal, firstChunkFrames - introPlayable)
-                        var loopEof = false
-                        while (loopDecoded < loopNeed && !isStale(gen)) {
-                            val prev = loopDecoded
-                            val step = minOf(streamChunkFrames, loopNeed - loopDecoded)
-                            loopDecoded = readChunk(loopFile, fullLoop, loopDecoded, loopTotal, step)
-                            if (loopDecoded == prev) {
-                                loopEof = true
-                                break
-                            }
-                        }
-                        if (isStale(gen)) return
-                        if ((loopDecoded >= loopTotal || loopEof) && loopDecoded > 0) {
-                            fullLoop.frameLength = loopDecoded.toUInt()
-                            startPlayback(listOf(firstIntroSlice), loopBuffer = fullLoop)
-                        } else if (loopDecoded > 0) {
-                            startPlayback(listOf(firstIntroSlice, copySlice(fullLoop, 0L, loopDecoded)))
-                        } else {
-                            startPlayback(listOf(firstIntroSlice))
-                        }
-                    } else {
-                        startPlayback(listOf(firstIntroSlice))
-                    }
-                }
-
-                // Decode and stream any remaining intro frames.
-                var introCursor = maxOf(startFrame, introDecoded)
-                while (!introEof && introDecoded < introTotal && !isStale(gen)) {
-                    val prev = introDecoded
-                    introDecoded = readChunk(introFile, fullIntro, introDecoded, introTotal, streamChunkFrames)
-                    if (introDecoded == prev) break
-                    if (isStale(gen)) return
-                    if (introDecoded > introCursor) {
-                        val slice = copySlice(fullIntro, introCursor.toLong(), introDecoded - introCursor)
-                        introCursor = introDecoded
+            fun streamChunks(
+                file: AVAudioFile,
+                dest: AVAudioPCMBuffer,
+                fromFrame: Int,
+                endFrame: Int,
+                scheduleEach: Boolean,
+            ): Boolean {
+                var pos = fromFrame
+                while (pos < endFrame) {
+                    val step = minOf(streamChunkFrames, endFrame - pos)
+                    if (!readExact(file, dest, pos, step)) return false
+                    if (scheduleEach) {
+                        val slice = copySlice(dest, pos.toLong(), step)
                         if (!started) startPlayback(listOf(slice)) else enqueueOneShot(slice)
                     }
+                    pos += step
                 }
-                if (isStale(gen)) return
-                fullIntro.frameLength = introDecoded.toUInt()
+                return !isStale(gen)
+            }
 
-                // Decode and stream the loop (unless the entire loop was already decoded and scheduled above).
-                if (fullLoop.frameLength == 0u) {
-                    var loopCursor = loopDecoded
-                    while (loopDecoded < loopTotal && !isStale(gen)) {
-                        val prev = loopDecoded
-                        loopDecoded = readChunk(loopFile, fullLoop, loopDecoded, loopTotal, streamChunkFrames)
-                        if (loopDecoded == prev) break
-                        if (isStale(gen)) return
-                        val finished = loopDecoded >= loopTotal
-                        if (finished && loopCursor == 0) {
-                            fullLoop.frameLength = loopDecoded.toUInt()
-                            if (!started) startPlayback(emptyList(), loopBuffer = fullLoop) else enqueueLoop(fullLoop)
-                        } else if (loopDecoded > loopCursor) {
-                            val slice = copySlice(fullLoop, loopCursor.toLong(), loopDecoded - loopCursor)
-                            loopCursor = loopDecoded
-                            if (!started) startPlayback(listOf(slice)) else enqueueOneShot(slice)
-                        }
+            val introPath = clip.intro
+            if (offset.insideIntro && introFile != null && fullIntro != null && introPath != null) {
+                val startFrame = offset.frame.toInt().coerceIn(0, (introTotal - 1).coerceAtLeast(0))
+                val (activeIntro, introPrefixMissing) = seekToOffset(introFile, introPath, startFrame, fullIntro)
+                if (isStale(gen)) return
+
+                val introTailTotal = introTotal - startFrame
+                val firstIntroCount = minOf(introTailTotal, firstChunkFrames)
+                if (!readExact(activeIntro, fullIntro, startFrame, firstIntroCount)) return
+
+                val firstIntroSlice = copySlice(fullIntro, startFrame.toLong(), firstIntroCount)
+                var loopPos = 0
+                var loopScheduledAsLoop = false
+                if (firstIntroCount == introTailTotal && firstIntroCount < firstChunkFrames) {
+                    // Short remaining intro: bridge the opening of loop before node.play() so there is no seam underrun.
+                    val loopBridge = minOf(loopTotal, firstChunkFrames - firstIntroCount)
+                    if (!readExact(loopFile, fullLoop, 0, loopBridge)) return
+                    loopPos = loopBridge
+                    if (loopPos == loopTotal) {
+                        fullLoop.frameLength = loopTotal.toUInt()
+                        loopScheduledAsLoop = true
+                        startPlayback(listOf(firstIntroSlice), loopBuffer = fullLoop)
+                    } else {
+                        startPlayback(listOf(firstIntroSlice, copySlice(fullLoop, 0L, loopPos)))
                     }
-                    if (isStale(gen)) return
-                    check(loopDecoded > 0) { "empty music clip" }
-                    if (fullLoop.frameLength == 0u) {
-                        fullLoop.frameLength = loopDecoded.toUInt()
-                        if (!started) startPlayback(emptyList(), loopBuffer = fullLoop) else enqueueLoop(fullLoop)
+                } else {
+                    startPlayback(listOf(firstIntroSlice))
+                }
+
+                // Stream any remaining intro tail.
+                if (!streamChunks(activeIntro, fullIntro, startFrame + firstIntroCount, introTotal, scheduleEach = true)) return
+
+                // Stream remaining loop (or schedule directly as repeating loop if it fits in one chunk and wasn't bridged).
+                if (!loopScheduledAsLoop) {
+                    if (loopPos == 0 && loopTotal <= streamChunkFrames) {
+                        if (!readExact(loopFile, fullLoop, 0, loopTotal)) return
+                        fullLoop.frameLength = loopTotal.toUInt()
+                        enqueueLoop(fullLoop)
+                    } else {
+                        if (!streamChunks(loopFile, fullLoop, loopPos, loopTotal, scheduleEach = true)) return
+                        fullLoop.frameLength = loopTotal.toUInt()
+                        enqueueLoop(fullLoop)
                     }
                 }
+
+                // Backfill skipped intro prefix [0..introPrefixMissing) for LRU promotion.
+                if (introPrefixMissing > 0) {
+                    val prefixIntroFile = openAudioFile(introPath)
+                    if (!streamChunks(prefixIntroFile, fullIntro, 0, introPrefixMissing, scheduleEach = false)) return
+                }
+                fullIntro.frameLength = introTotal.toUInt()
             } else {
                 val startFrame = offset.frame.toInt().coerceIn(0, (loopTotal - 1).coerceAtLeast(0))
-                val firstGoal = minOf(loopTotal, startFrame + firstChunkFrames)
-                var loopEof = false
-                while (loopDecoded < firstGoal && !isStale(gen)) {
-                    val prev = loopDecoded
-                    val step = minOf(streamChunkFrames, firstGoal - loopDecoded)
-                    loopDecoded = readChunk(loopFile, fullLoop, loopDecoded, loopTotal, step)
-                    if (loopDecoded == prev) {
-                        loopEof = true
-                        break
-                    }
-                }
+                val (activeLoop, loopPrefixMissing) = seekToOffset(loopFile, clip.loop, startFrame, fullLoop)
                 if (isStale(gen)) return
 
-                var loopCursor = startFrame
-                if (loopDecoded >= loopTotal || loopEof) {
-                    check(loopDecoded > 0) { "empty music clip" }
-                    fullLoop.frameLength = loopDecoded.toUInt()
-                    val head = if (startFrame in 1 until loopDecoded) {
-                        listOf(copySlice(fullLoop, startFrame.toLong(), loopDecoded - startFrame))
+                val tailTotal = loopTotal - startFrame
+                val firstTailCount = minOf(tailTotal, firstChunkFrames)
+                if (!readExact(activeLoop, fullLoop, startFrame, firstTailCount)) return
+
+                if (firstTailCount < tailTotal) {
+                    // Start playback immediately after only firstChunkFrames from startFrame.
+                    startPlayback(listOf(copySlice(fullLoop, startFrame.toLong(), firstTailCount)))
+                    if (!streamChunks(activeLoop, fullLoop, startFrame + firstTailCount, loopTotal, scheduleEach = true)) return
+                    if (loopPrefixMissing > 0) {
+                        val prefixLoopFile = openAudioFile(clip.loop)
+                        // Stream prefix chunks onto node as they decode so playback never stalls on long prefixes,
+                        // then bridge [loopPrefixMissing..loopTotal) into the repeating fullLoop.
+                        if (!streamChunks(prefixLoopFile, fullLoop, 0, loopPrefixMissing, scheduleEach = true)) return
+                        fullLoop.frameLength = loopTotal.toUInt()
+                        enqueueOneShot(copySlice(fullLoop, loopPrefixMissing.toLong(), loopTotal - loopPrefixMissing))
+                        enqueueLoop(fullLoop)
+                    } else {
+                        fullLoop.frameLength = loopTotal.toUInt()
+                        enqueueLoop(fullLoop)
+                    }
+                } else if (loopPrefixMissing == 0) {
+                    // Entire loop is already in fullLoop.
+                    fullLoop.frameLength = loopTotal.toUInt()
+                    val head = if (startFrame in 1 until loopTotal) {
+                        listOf(copySlice(fullLoop, startFrame.toLong(), tailTotal))
                     } else emptyList()
                     startPlayback(head, loopBuffer = fullLoop)
                 } else {
-                    if (loopDecoded > loopCursor) {
-                        val firstSlice = copySlice(fullLoop, loopCursor.toLong(), loopDecoded - loopCursor)
-                        loopCursor = loopDecoded
-                        startPlayback(listOf(firstSlice))
+                    // Late offset near the end of loop: tail fit in firstChunkFrames, backfill prefix starting from 0.
+                    val prefixLoopFile = openAudioFile(clip.loop)
+                    val wrapBridge = minOf(loopPrefixMissing, (firstChunkFrames - firstTailCount).coerceAtLeast(0))
+                    if (wrapBridge > 0 && !readExact(prefixLoopFile, fullLoop, 0, wrapBridge)) return
+
+                    val tailSlice = copySlice(fullLoop, startFrame.toLong(), tailTotal)
+                    if (wrapBridge == loopPrefixMissing) {
+                        fullLoop.frameLength = loopTotal.toUInt()
+                        startPlayback(listOf(tailSlice), loopBuffer = fullLoop)
+                    } else {
+                        val initial = if (wrapBridge > 0) {
+                            listOf(tailSlice, copySlice(fullLoop, 0L, wrapBridge))
+                        } else listOf(tailSlice)
+                        startPlayback(initial)
+                        if (!streamChunks(prefixLoopFile, fullLoop, wrapBridge, loopPrefixMissing, scheduleEach = true)) return
+                        fullLoop.frameLength = loopTotal.toUInt()
+                        enqueueOneShot(copySlice(fullLoop, loopPrefixMissing.toLong(), loopTotal - loopPrefixMissing))
+                        enqueueLoop(fullLoop)
                     }
-                    while (loopDecoded < loopTotal && !isStale(gen)) {
-                        val prev = loopDecoded
-                        loopDecoded = readChunk(loopFile, fullLoop, loopDecoded, loopTotal, streamChunkFrames)
-                        if (loopDecoded == prev) break
-                        if (isStale(gen)) return
-                        if (loopDecoded > loopCursor) {
-                            val slice = copySlice(fullLoop, loopCursor.toLong(), loopDecoded - loopCursor)
-                            loopCursor = loopDecoded
-                            if (!started) startPlayback(listOf(slice)) else enqueueOneShot(slice)
-                        }
-                    }
-                    if (isStale(gen)) return
-                    check(loopDecoded > 0) { "empty music clip" }
-                    fullLoop.frameLength = loopDecoded.toUInt()
-                    if (!started) startPlayback(emptyList(), loopBuffer = fullLoop) else enqueueLoop(fullLoop)
                 }
 
                 // Decode intro after playback is running so the LRU entry is complete for future switches from t=0.
                 if (introFile != null && fullIntro != null) {
-                    while (introDecoded < introTotal && !isStale(gen)) {
-                        val prev = introDecoded
-                        introDecoded = readChunk(introFile, fullIntro, introDecoded, introTotal, streamChunkFrames)
-                        if (introDecoded == prev) break
-                    }
-                    if (isStale(gen)) return
-                    fullIntro.frameLength = introDecoded.toUInt()
+                    if (!streamChunks(introFile, fullIntro, 0, introTotal, scheduleEach = false)) return
+                    fullIntro.frameLength = introTotal.toUInt()
                 }
             }
 
@@ -503,26 +541,42 @@ internal class SteadyClipPlayback(
             )
         }
 
-        private fun openAudioFile(path: Path): AVAudioFile {
+        private fun openAudioFile(path: Path): AVAudioFile = memScoped {
+            val error = alloc<ObjCObjectVar<NSError?>>()
+            error.value = null
             val file = AVAudioFile(
                 forReading = NSURL.fileURLWithPath(path.toString()),
                 commonFormat = AVAudioPCMFormatFloat32,
                 interleaved = false,
-                error = null,
+                error = error.ptr,
             )
+            error.value?.let { throw IllegalStateException(it.localizedDescription) }
             val format = file.processingFormat
             val maximum = PkApiCore.SAMPLE_RATE.toLong() * FfMusicCache.CAPTURE_SECONDS
             check(file.length in 1L..maximum && format.sampleRate == PkApiCore.SAMPLE_RATE.toDouble() && format.channelCount == 2u) {
                 "music clip format doesn't match the game audio engine"
             }
-            return file
+            file
+        }
+
+        private fun readChecked(file: AVAudioFile, buffer: AVAudioPCMBuffer, frameCount: Int): Int = memScoped {
+            val error = alloc<ObjCObjectVar<NSError?>>()
+            error.value = null
+            buffer.frameLength = 0u
+            val ok = file.readIntoBuffer(buffer, frameCount = frameCount.toUInt(), error = error.ptr)
+            val nsError = error.value
+            if (!ok || nsError != null) {
+                throw IllegalStateException(nsError?.localizedDescription ?: "failed to decode music clip")
+            }
+            buffer.frameLength.toInt()
         }
 
         private fun decodeAll(path: Path): AVAudioPCMBuffer {
             val file = openAudioFile(path)
-            // AVAudioFile cannot seek to arbitrary offsets in FLAC, so keep seeking in decoded samples.
-            val pcm = AVAudioPCMBuffer(file.processingFormat, frameCapacity = file.length.toUInt())
-            check(file.readIntoBuffer(pcm, error = null) && pcm.frameLength > 0u) { "empty music clip" }
+            val total = file.length.toInt()
+            val pcm = AVAudioPCMBuffer(file.processingFormat, frameCapacity = total.toUInt())
+            val got = readChecked(file, pcm, total)
+            check(got == total && pcm.frameLength > 0u) { "empty or truncated music clip" }
             return pcm
         }
 

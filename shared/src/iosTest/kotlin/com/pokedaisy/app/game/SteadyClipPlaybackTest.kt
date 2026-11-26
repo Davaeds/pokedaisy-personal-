@@ -5,6 +5,8 @@ package com.pokedaisy.app.game
 import com.pokedaisy.app.FlacWriter
 import com.pokedaisy.app.SteadyMusicClip
 import com.pokedaisy.app.SteadyMusicPosition
+import com.pokedaisy.app.companion.data.readBytes
+import com.pokedaisy.app.companion.data.writeBytes
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -29,13 +31,20 @@ import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSUUID
 import platform.UIKit.UIApplicationDidReceiveMemoryWarningNotification
-import platform.darwin.DISPATCH_TIME_FOREVER
+import platform.darwin.DISPATCH_TIME_NOW
 import platform.darwin.dispatch_semaphore_create
 import platform.darwin.dispatch_semaphore_signal
+import platform.darwin.dispatch_semaphore_t
 import platform.darwin.dispatch_semaphore_wait
+import platform.darwin.dispatch_time
 
 class SteadyClipPlaybackTest {
     private val rate = 48000
+
+    private fun waitSemaphore(sem: dispatch_semaphore_t, label: String, timeoutSeconds: Long = 5L) {
+        val deadline = dispatch_time(DISPATCH_TIME_NOW, timeoutSeconds * 1_000_000_000L)
+        assertEquals(0L, dispatch_semaphore_wait(sem, deadline), "timed out waiting for $label")
+    }
 
     private fun withOfflineEngine(
         maxFrames: UInt = 64u,
@@ -217,7 +226,7 @@ class SteadyClipPlaybackTest {
     }
 
     @Test
-    fun chunkedFirstPlayStartsBeforeFullDecodeAndRendersSampleExactAudio() = withOfflineEngine { dir, engine, node, format ->
+    fun chunkedFirstPlayRendersLiveBeforeRemainderFinishesAndStaysSampleExact() = withOfflineEngine { dir, engine, node, format ->
         val introFrames = 160
         val loopFrames = 256
         val intro = writeClip(dir / "chunk.intro.flac", introFrames) { if (it < 80) 15000 else 7500 }
@@ -228,6 +237,11 @@ class SteadyClipPlaybackTest {
         val firstChunkPlayed = dispatch_semaphore_create(0)
         val allowRemainingDecode = dispatch_semaphore_create(0)
         val gated = atomic(false)
+        val releasedGate = atomic(false)
+
+        fun releaseGate() {
+            if (releasedGate.compareAndSet(false, true)) dispatch_semaphore_signal(allowRemainingDecode)
+        }
 
         val playback = SteadyClipPlayback(
             node = node,
@@ -237,9 +251,9 @@ class SteadyClipPlaybackTest {
             clockMillis = { 0L },
             onDecodeChunk = { _, total ->
                 decodedSoFar.value = total
-                // Block on the second chunk until node.play() from the first chunk has already run.
+                // Block on the second chunk until node.play() from chunk 1 has run AND live rendering has been verified.
                 if (total > 48 && gated.compareAndSet(false, true)) {
-                    dispatch_semaphore_wait(allowRemainingDecode, DISPATCH_TIME_FOREVER)
+                    dispatch_semaphore_wait(allowRemainingDecode, dispatch_time(DISPATCH_TIME_NOW, 5_000_000_000L))
                 }
             },
             onPlayStarted = { _, cacheHit ->
@@ -250,20 +264,26 @@ class SteadyClipPlaybackTest {
         )
         try {
             playback.select(SteadyMusicClip(loop, intro, songStartedAt = 0L))
-            // Wait for node.play() to fire while chunk 2 is still blocked — proves chunked first-play does not wait for full decode.
-            dispatch_semaphore_wait(firstChunkPlayed, DISPATCH_TIME_FOREVER)
-            dispatch_semaphore_signal(allowRemainingDecode)
-            playback.awaitIdle()
+            waitSemaphore(firstChunkPlayed, "first chunk play start")
 
             assertTrue(
                 decodedAtPlayStart.value in 48 until (introFrames + loopFrames),
                 "expected playback to start before full decode completed, decoded=${decodedAtPlayStart.value}",
             )
+
+            // Render the first chunk LIVE while the remaining decode is still blocked!
+            val earlySamples = renderSamples(engine, format, 32u, 1)
+            val earlyAudible = earlySamples.indexOfFirst { abs(it - 15000f / 32768) < 0.01f }
+            assertTrue(earlyAudible >= 0, "first chunk should already be rendering before remainder decodes")
+
+            // Now allow the remainder to finish decoding and verify seamless sample-exact continuation.
+            releaseGate()
+            playback.awaitIdle()
             assertEquals(1, playback.cacheSize)
 
-            // Verify sample-exact continuity across intro chunks -> intro/loop seam -> streamed loop -> repeating fullLoop.
-            val samples = renderSamples(engine, format, 64u, 14)
-            val start = samples.indexOfFirst { abs(it - 15000f / 32768) < 0.01f }
+            val restSamples = renderSamples(engine, format, 64u, 14)
+            val allSamples = earlySamples + restSamples
+            val start = allSamples.indexOfFirst { abs(it - 15000f / 32768) < 0.01f }
             assertTrue(start >= 0, "chunked intro is inaudible")
             for (offset in 0 until introFrames + 2 * loopFrames) {
                 val expected = when {
@@ -273,11 +293,12 @@ class SteadyClipPlaybackTest {
                     else -> 10000f
                 }
                 assertTrue(
-                    abs(samples[start + offset] - expected / 32768) < 0.01f,
-                    "sample $offset mismatch (got=${samples[start + offset]}, expected=${expected / 32768})",
+                    abs(allSamples[start + offset] - expected / 32768) < 0.01f,
+                    "sample $offset mismatch (got=${allSamples[start + offset]}, expected=${expected / 32768})",
                 )
             }
         } finally {
+            releaseGate()
             playback.close()
         }
     }
@@ -293,7 +314,12 @@ class SteadyClipPlaybackTest {
         val trackAMidDecode = dispatch_semaphore_create(0)
         val resumeTrackA = dispatch_semaphore_create(0)
         val trackAPausedOnce = atomic(false)
+        val resumedGate = atomic(false)
         val trackADecodedFrames = atomic(0)
+
+        fun releaseGate() {
+            if (resumedGate.compareAndSet(false, true)) dispatch_semaphore_signal(resumeTrackA)
+        }
 
         val playback = SteadyClipPlayback(
             node = node,
@@ -307,19 +333,19 @@ class SteadyClipPlaybackTest {
                     // Pause right after the second read (after chunk 1 has started playing) to simulate a rapid switch mid-decode.
                     if (total > 48 && trackAPausedOnce.compareAndSet(false, true)) {
                         dispatch_semaphore_signal(trackAMidDecode)
-                        dispatch_semaphore_wait(resumeTrackA, DISPATCH_TIME_FOREVER)
+                        dispatch_semaphore_wait(resumeTrackA, dispatch_time(DISPATCH_TIME_NOW, 5_000_000_000L))
                     }
                 }
             },
         )
         try {
             playback.select(clipA)
-            dispatch_semaphore_wait(trackAMidDecode, DISPATCH_TIME_FOREVER)
+            waitSemaphore(trackAMidDecode, "track A mid-decode gate")
 
             // Rapidly switch away from A -> null -> B while A is paused mid-decode.
             playback.select(null)
             playback.select(clipB)
-            dispatch_semaphore_signal(resumeTrackA)
+            releaseGate()
 
             playback.awaitIdle()
 
@@ -346,6 +372,125 @@ class SteadyClipPlaybackTest {
                 "stale track A samples leaked into playback after rapid switch",
             )
         } finally {
+            releaseGate()
+            playback.close()
+        }
+    }
+
+    @Test
+    fun midStreamDecodeErrorFailsCleanlyWithoutLoopingOrCachingPartialPrefix() = withOfflineEngine(maxFrames = 1024u) { dir, engine, node, format ->
+        // Write a multi-block non-constant FLAC so truncating the tail breaks decoding AFTER chunk 1 succeeds.
+        val totalFrames = FlacWriter.BLOCK * 4
+        val badLoop = writeClip(dir / "truncated.flac", totalFrames) { i ->
+            (((i * 37) % 16000) - 8000).toShort()
+        }
+        val bytes = badLoop.readBytes()
+        // Keep the FLAC header + first ~2 blocks, truncating the trailing blocks so later reads error or hit premature EOF.
+        badLoop.writeBytes(bytes.copyOf((bytes.size * 45) / 100))
+
+        val playback = SteadyClipPlayback(
+            node = node,
+            cacheCapacity = 4,
+            firstChunkFrames = 2048,
+            streamChunkFrames = 2048,
+            clockMillis = { 0L },
+        )
+        try {
+            playback.select(SteadyMusicClip(badLoop, null, songStartedAt = 0L))
+            playback.awaitIdle()
+
+            assertFalse(playback.hasMusic, "mid-stream decode error must route through failure path")
+            assertEquals(0, playback.cacheSize, "partial decoded prefix must never be promoted to LRU cache")
+
+            // Node must be stopped (silent), never looping the partial prefix.
+            val samples = renderSamples(engine, format, 1024u, 4)
+            assertTrue(samples.all { abs(it) < 0.0001f }, "stopped node after decode error must not loop partial prefix")
+        } finally {
+            playback.close()
+        }
+    }
+
+    @Test
+    fun coldLateOffsetSeeksDirectlySoFirstChunkDecodeWorkIsBounded() = withOfflineEngine(maxFrames = 1024u) { dir, engine, node, format ->
+        // 12 FLAC blocks (49,152 frames = 1.024 s at 48 kHz), with each 4096-frame block carrying a distinct amplitude.
+        val blockCount = 12
+        val totalFrames = FlacWriter.BLOCK * blockCount
+        fun blockSample(frame: Int): Short {
+            val block = (frame / FlacWriter.BLOCK) % blockCount
+            return ((block + 1) * 2000).toShort()
+        }
+        val loop = writeClip(dir / "late_offset.flac", totalFrames, ::blockSample)
+
+        // Start 700 ms in -> frame 33,600 (inside block 8: 8 * 4096 = 32,768).
+        val elapsedMs = 700L
+        val expectedStartFrame = (elapsedMs * rate / 1000L).toInt()
+        val firstChunk = 2048
+
+        val decodedSoFar = atomic(0)
+        val decodedAtPlayStart = atomic(-1)
+        val playStarted = dispatch_semaphore_create(0)
+        val allowRemainder = dispatch_semaphore_create(0)
+        val gated = atomic(false)
+        val released = atomic(false)
+
+        fun releaseGate() {
+            if (released.compareAndSet(false, true)) dispatch_semaphore_signal(allowRemainder)
+        }
+
+        val playback = SteadyClipPlayback(
+            node = node,
+            cacheCapacity = 2,
+            firstChunkFrames = firstChunk,
+            streamChunkFrames = 4096,
+            clockMillis = { elapsedMs },
+            onDecodeChunk = { _, total ->
+                decodedSoFar.value = total
+                if (total > firstChunk && gated.compareAndSet(false, true)) {
+                    dispatch_semaphore_wait(allowRemainder, dispatch_time(DISPATCH_TIME_NOW, 5_000_000_000L))
+                }
+            },
+            onPlayStarted = { _, hit ->
+                assertFalse(hit)
+                decodedAtPlayStart.value = decodedSoFar.value
+                dispatch_semaphore_signal(playStarted)
+            },
+        )
+        try {
+            playback.select(SteadyMusicClip(loop, null, songStartedAt = 0L))
+            waitSemaphore(playStarted, "late-offset play start")
+
+            // Direct seek must avoid decoding frames 0..expectedStartFrame (33,600) before starting playback!
+            val maxAllowedFirstDecode = firstChunk + FlacWriter.BLOCK
+            assertTrue(
+                decodedAtPlayStart.value in firstChunk..maxAllowedFirstDecode,
+                "expected bounded first-chunk decode <= $maxAllowedFirstDecode for late offset $expectedStartFrame, got ${decodedAtPlayStart.value}",
+            )
+
+            releaseGate()
+            playback.awaitIdle()
+            assertEquals(1, playback.cacheSize, "completed late-offset clip should backfill and promote to LRU")
+
+            // Verify rendered audio starts at expectedStartFrame (block 8), wraps cleanly to block 0, and loops seamlessly.
+            val tailFrames = totalFrames - expectedStartFrame
+            val neededFrames = tailFrames + totalFrames + 1024
+            val chunks = (neededFrames + 1023) / 1024
+            val samples = renderSamples(engine, format, 1024u, chunks)
+            val expectedFirst = blockSample(expectedStartFrame) / 32768f
+            val start = samples.indexOfFirst { abs(it - expectedFirst) < 0.01f }
+            assertTrue(start >= 0, "late-offset audio did not start at expected block 8 level")
+
+            // Spot-check across tail, wrap boundary (frame 0), and full loop continuation.
+            val checkOffsets = listOf(0, 100, tailFrames - 1, tailFrames, tailFrames + 100, tailFrames + FlacWriter.BLOCK, tailFrames + totalFrames - 1)
+            for (off in checkOffsets) {
+                val frame = (expectedStartFrame + off) % totalFrames
+                val expected = blockSample(frame) / 32768f
+                assertTrue(
+                    abs(samples[start + off] - expected) < 0.01f,
+                    "late-offset sample mismatch at offset $off (frame $frame): got=${samples[start + off]}, expected=$expected",
+                )
+            }
+        } finally {
+            releaseGate()
             playback.close()
         }
     }
