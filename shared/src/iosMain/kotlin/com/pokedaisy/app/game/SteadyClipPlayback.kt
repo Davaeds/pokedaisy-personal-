@@ -264,27 +264,30 @@ internal class SteadyClipPlayback(
                 return !isStale(gen)
             }
 
+            fun rewindToStart(file: AVAudioFile) {
+                file.framePosition = 0L
+                check(file.framePosition == 0L) { "couldn't rewind music clip" }
+            }
+
             /**
              * Seeks [file] directly to [targetFrame] before first-chunk decode so cold late-offset playback does not
              * decode from frame 0. Returns the length of the un-decoded prefix [0..result) that must be backfilled
-             * asynchronously for full looping & LRU promotion.
+             * asynchronously from the same [AVAudioFile] handle for full looping & LRU promotion.
              */
-            fun seekToOffset(file: AVAudioFile, path: Path, targetFrame: Int, dest: AVAudioPCMBuffer): Pair<AVAudioFile, Int> {
-                if (targetFrame <= 0) return file to 0
+            fun seekToOffset(file: AVAudioFile, targetFrame: Int, dest: AVAudioPCMBuffer): Int {
+                if (targetFrame <= 0) return 0
                 file.framePosition = targetFrame.toLong()
                 val landed = file.framePosition.toInt()
-                if (landed == targetFrame) {
-                    return file to targetFrame
-                }
+                if (landed == targetFrame) return targetFrame
                 if (landed in 0 until targetFrame) {
                     // Decoder snapped to a nearby block boundary: advance the small remainder into dest.
-                    if (!readExact(file, dest, landed, targetFrame - landed)) return file to landed
-                    return file to landed
+                    readExact(file, dest, landed, targetFrame - landed)
+                    return landed
                 }
-                // Seek landed past target or invalid: reopen at frame 0 and advance sequentially.
-                val reopened = openAudioFile(path)
-                if (!readExact(reopened, dest, 0, targetFrame)) return reopened to 0
-                return reopened to 0
+                // Seek landed past target or invalid: rewind the same handle to 0 and advance sequentially.
+                rewindToStart(file)
+                readExact(file, dest, 0, targetFrame)
+                return 0
             }
 
             fun startPlayback(oneShots: List<AVAudioPCMBuffer>, loopBuffer: AVAudioPCMBuffer? = null) {
@@ -331,15 +334,15 @@ internal class SteadyClipPlayback(
                 return !isStale(gen)
             }
 
-            val introPath = clip.intro
-            if (offset.insideIntro && introFile != null && fullIntro != null && introPath != null) {
+            var canPromote = true
+            if (offset.insideIntro && introFile != null && fullIntro != null) {
                 val startFrame = offset.frame.toInt().coerceIn(0, (introTotal - 1).coerceAtLeast(0))
-                val (activeIntro, introPrefixMissing) = seekToOffset(introFile, introPath, startFrame, fullIntro)
+                val introPrefixMissing = seekToOffset(introFile, startFrame, fullIntro)
                 if (isStale(gen)) return
 
                 val introTailTotal = introTotal - startFrame
                 val firstIntroCount = minOf(introTailTotal, firstChunkFrames)
-                if (!readExact(activeIntro, fullIntro, startFrame, firstIntroCount)) return
+                if (!readExact(introFile, fullIntro, startFrame, firstIntroCount)) return
 
                 val firstIntroSlice = copySlice(fullIntro, startFrame.toLong(), firstIntroCount)
                 var loopPos = 0
@@ -361,7 +364,7 @@ internal class SteadyClipPlayback(
                 }
 
                 // Stream any remaining intro tail.
-                if (!streamChunks(activeIntro, fullIntro, startFrame + firstIntroCount, introTotal, scheduleEach = true)) return
+                if (!streamChunks(introFile, fullIntro, startFrame + firstIntroCount, introTotal, scheduleEach = true)) return
 
                 // Stream remaining loop (or schedule directly as repeating loop if it fits in one chunk and wasn't bridged).
                 if (!loopScheduledAsLoop) {
@@ -376,30 +379,37 @@ internal class SteadyClipPlayback(
                     }
                 }
 
-                // Backfill skipped intro prefix [0..introPrefixMissing) for LRU promotion.
+                // Backfill skipped intro prefix [0..introPrefixMissing) from the same handle for LRU promotion only;
+                // never fail a healthy repeating loop if this optional cache-only read fails.
                 if (introPrefixMissing > 0) {
-                    val prefixIntroFile = openAudioFile(introPath)
-                    if (!streamChunks(prefixIntroFile, fullIntro, 0, introPrefixMissing, scheduleEach = false)) return
+                    val introBackfilled = runCatching {
+                        rewindToStart(introFile)
+                        streamChunks(introFile, fullIntro, 0, introPrefixMissing, scheduleEach = false)
+                    }.getOrElse {
+                        canPromote = false
+                        true
+                    }
+                    if (!introBackfilled) return
                 }
-                fullIntro.frameLength = introTotal.toUInt()
+                if (canPromote) fullIntro.frameLength = introTotal.toUInt()
             } else {
                 val startFrame = offset.frame.toInt().coerceIn(0, (loopTotal - 1).coerceAtLeast(0))
-                val (activeLoop, loopPrefixMissing) = seekToOffset(loopFile, clip.loop, startFrame, fullLoop)
+                val loopPrefixMissing = seekToOffset(loopFile, startFrame, fullLoop)
                 if (isStale(gen)) return
 
                 val tailTotal = loopTotal - startFrame
                 val firstTailCount = minOf(tailTotal, firstChunkFrames)
-                if (!readExact(activeLoop, fullLoop, startFrame, firstTailCount)) return
+                if (!readExact(loopFile, fullLoop, startFrame, firstTailCount)) return
 
                 if (firstTailCount < tailTotal) {
                     // Start playback immediately after only firstChunkFrames from startFrame.
                     startPlayback(listOf(copySlice(fullLoop, startFrame.toLong(), firstTailCount)))
-                    if (!streamChunks(activeLoop, fullLoop, startFrame + firstTailCount, loopTotal, scheduleEach = true)) return
+                    if (!streamChunks(loopFile, fullLoop, startFrame + firstTailCount, loopTotal, scheduleEach = true)) return
                     if (loopPrefixMissing > 0) {
-                        val prefixLoopFile = openAudioFile(clip.loop)
+                        rewindToStart(loopFile)
                         // Stream prefix chunks onto node as they decode so playback never stalls on long prefixes,
                         // then bridge [loopPrefixMissing..loopTotal) into the repeating fullLoop.
-                        if (!streamChunks(prefixLoopFile, fullLoop, 0, loopPrefixMissing, scheduleEach = true)) return
+                        if (!streamChunks(loopFile, fullLoop, 0, loopPrefixMissing, scheduleEach = true)) return
                         fullLoop.frameLength = loopTotal.toUInt()
                         enqueueOneShot(copySlice(fullLoop, loopPrefixMissing.toLong(), loopTotal - loopPrefixMissing))
                         enqueueLoop(fullLoop)
@@ -415,10 +425,10 @@ internal class SteadyClipPlayback(
                     } else emptyList()
                     startPlayback(head, loopBuffer = fullLoop)
                 } else {
-                    // Late offset near the end of loop: tail fit in firstChunkFrames, backfill prefix starting from 0.
-                    val prefixLoopFile = openAudioFile(clip.loop)
+                    // Late offset near the end of loop: tail fit in firstChunkFrames, backfill prefix from the same handle.
+                    rewindToStart(loopFile)
                     val wrapBridge = minOf(loopPrefixMissing, (firstChunkFrames - firstTailCount).coerceAtLeast(0))
-                    if (wrapBridge > 0 && !readExact(prefixLoopFile, fullLoop, 0, wrapBridge)) return
+                    if (wrapBridge > 0 && !readExact(loopFile, fullLoop, 0, wrapBridge)) return
 
                     val tailSlice = copySlice(fullLoop, startFrame.toLong(), tailTotal)
                     if (wrapBridge == loopPrefixMissing) {
@@ -429,25 +439,31 @@ internal class SteadyClipPlayback(
                             listOf(tailSlice, copySlice(fullLoop, 0L, wrapBridge))
                         } else listOf(tailSlice)
                         startPlayback(initial)
-                        if (!streamChunks(prefixLoopFile, fullLoop, wrapBridge, loopPrefixMissing, scheduleEach = true)) return
+                        if (!streamChunks(loopFile, fullLoop, wrapBridge, loopPrefixMissing, scheduleEach = true)) return
                         fullLoop.frameLength = loopTotal.toUInt()
                         enqueueOneShot(copySlice(fullLoop, loopPrefixMissing.toLong(), loopTotal - loopPrefixMissing))
                         enqueueLoop(fullLoop)
                     }
                 }
 
-                // Decode intro after playback is running so the LRU entry is complete for future switches from t=0.
+                // Decode elapsed intro for LRU promotion only; if it fails, keep the healthy loop playing and skip caching.
                 if (introFile != null && fullIntro != null) {
-                    if (!streamChunks(introFile, fullIntro, 0, introTotal, scheduleEach = false)) return
-                    fullIntro.frameLength = introTotal.toUInt()
+                    val introDecodedOk = runCatching {
+                        streamChunks(introFile, fullIntro, 0, introTotal, scheduleEach = false)
+                    }.getOrElse {
+                        canPromote = false
+                        true
+                    }
+                    if (!introDecodedOk) return
+                    if (canPromote) fullIntro.frameLength = introTotal.toUInt()
                 }
             }
 
-            if (isStale(gen)) return
+            if (isStale(gen) || !canPromote) return
             val readyIntro = fullIntro?.takeIf { it.frameLength > 0u }
-            val readyStamp = stamp ?: currentStamp(clip)
-            if (readyStamp != null) {
-                putCached(id, DecodedClip(fullLoop, readyIntro, readyStamp), startCacheEpoch)
+            val latestStamp = currentStamp(clip)
+            if (latestStamp != null && (stamp == null || latestStamp == stamp)) {
+                putCached(id, DecodedClip(fullLoop, readyIntro, latestStamp), startCacheEpoch)
             }
         } catch (error: Throwable) {
             if (!isStale(gen)) {

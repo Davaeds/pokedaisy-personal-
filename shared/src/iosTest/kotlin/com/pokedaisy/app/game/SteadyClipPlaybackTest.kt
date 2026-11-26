@@ -494,4 +494,115 @@ class SteadyClipPlaybackTest {
             playback.close()
         }
     }
+
+    @Test
+    fun atomicFileReplacementMidBackfillKeepsOriginalStreamConsistentAndSkipsStaleCachePromotion() = withOfflineEngine(maxFrames = 1024u) { dir, engine, node, format ->
+        // Version 1: 12 blocks with positive block-indexed amplitudes.
+        val v1Blocks = 12
+        val v1Frames = FlacWriter.BLOCK * v1Blocks
+        fun v1Sample(frame: Int): Short = (((frame / FlacWriter.BLOCK) % v1Blocks + 1) * 2000).toShort()
+        val loop = writeClip(dir / "replaced.flac", v1Frames, ::v1Sample)
+
+        val elapsedMs = 700L // frame 33,600 (inside block 8), forces prefix backfill [0..33,600)
+        val expectedStartFrame = (elapsedMs * rate / 1000L).toInt()
+        val firstChunk = 2048
+
+        val playStarted = dispatch_semaphore_create(0)
+        val allowBackfill = dispatch_semaphore_create(0)
+        val gated = atomic(false)
+        val released = atomic(false)
+
+        fun releaseGate() {
+            if (released.compareAndSet(false, true)) dispatch_semaphore_signal(allowBackfill)
+        }
+
+        val playback = SteadyClipPlayback(
+            node = node,
+            cacheCapacity = 2,
+            firstChunkFrames = firstChunk,
+            streamChunkFrames = 4096,
+            clockMillis = { elapsedMs },
+            onDecodeChunk = { _, total ->
+                if (total > firstChunk && gated.compareAndSet(false, true)) {
+                    dispatch_semaphore_wait(allowBackfill, dispatch_time(DISPATCH_TIME_NOW, 5_000_000_000L))
+                }
+            },
+            onPlayStarted = { _, _ -> dispatch_semaphore_signal(playStarted) },
+        )
+        try {
+            playback.select(SteadyMusicClip(loop, null, songStartedAt = 0L))
+            waitSemaphore(playStarted, "v1 play start")
+
+            // Atomically replace the FLAC on disk while the first AVAudioFile handle is still streaming/backfilling.
+            writeClip(loop, FlacWriter.BLOCK * 8) { -15000 }
+
+            releaseGate()
+            playback.awaitIdle()
+
+            // Original stream must stay healthy and play v1 consistently (no v2 splice), and must NOT cache v1 under v2's path.
+            assertTrue(playback.hasMusic, "replacing file on disk mid-backfill must not abort the active stream")
+            assertEquals(0, playback.cacheSize, "stale v1 buffers must not be promoted after file stamp changed")
+
+            val tailFrames = v1Frames - expectedStartFrame
+            val samples = renderSamples(engine, format, 1024u, (tailFrames + v1Frames + 1024) / 1024)
+            val start = samples.indexOfFirst { abs(it - v1Sample(expectedStartFrame) / 32768f) < 0.01f }
+            assertTrue(start >= 0, "v1 audio should be audible")
+            assertFalse(
+                samples.any { abs(it - (-15000f / 32768f)) < 0.01f },
+                "v2 samples must never splice into v1's in-flight stream",
+            )
+            // Verify wrapped prefix frame 0 came from v1 (block 0 = 2000), not v2 (-15000).
+            assertTrue(
+                abs(samples[start + tailFrames] - v1Sample(0) / 32768f) < 0.01f,
+                "wrapped prefix must come from original v1 handle",
+            )
+
+            // Next switch to the path decodes v2 and promotes v2 into the LRU cache.
+            playback.select(SteadyMusicClip(loop, null, songStartedAt = elapsedMs))
+            playback.awaitIdle()
+            assertEquals(2, playback.decodeOpenCount)
+            assertEquals(1, playback.cacheSize)
+        } finally {
+            releaseGate()
+            playback.close()
+        }
+    }
+
+    @Test
+    fun corruptOptionalIntroAfterElapsedOffsetKeepsLoopPlayingAndSkipsLruPromotion() = withOfflineEngine(maxFrames = 1024u) { dir, engine, node, format ->
+        // Multi-block intro (16,384 frames = ~341 ms), truncated mid-stream so open succeeds but full decode fails.
+        val introFrames = FlacWriter.BLOCK * 4
+        val badIntro = writeClip(dir / "bad.intro.flac", introFrames) { i ->
+            (((i * 53) % 16000) - 8000).toShort()
+        }
+        val introBytes = badIntro.readBytes()
+        badIntro.writeBytes(introBytes.copyOf((introBytes.size * 45) / 100))
+
+        val loop = writeClip(dir / "healthy.flac", 256) { 12000 }
+
+        // Elapsed time (1000 ms) is past the ~341 ms intro, so playback starts directly in the loop and
+        // intro decode is only an optional cache-promotion step.
+        val playback = SteadyClipPlayback(
+            node = node,
+            cacheCapacity = 2,
+            firstChunkFrames = 256,
+            streamChunkFrames = 2048,
+            clockMillis = { 1000L },
+        )
+        try {
+            playback.select(SteadyMusicClip(loop, badIntro, songStartedAt = 0L))
+            playback.awaitIdle()
+
+            assertTrue(playback.hasMusic, "optional cache-only intro failure must not stop a healthy playing loop")
+            assertEquals(0, playback.cacheSize, "clip with failed optional intro must not be promoted to LRU cache")
+
+            val samples = renderSamples(engine, format, 1024u, 2)
+            assertTrue(
+                samples.any { abs(it - 12000f / 32768f) < 0.01f },
+                "healthy repeating loop must keep playing despite optional intro failure",
+            )
+        } finally {
+            playback.close()
+        }
+    }
 }
