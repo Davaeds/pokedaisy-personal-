@@ -1,12 +1,21 @@
 #!/bin/bash
-# PUBLISH, run by hand on a tag's pipeline once its draft looks right (.gitlab-ci.yml's publish): the files to R2,
-# the website deployed from the tag, Cloudflare's cache cleared, and the GitLab release made, its files linking to
-# dl.pokedaisy.com. Uses the Mac's own logins (wrangler, firebase) and ~/.config/pokedaisy/cloudflare.env.
-# Afterwards commit website/src/data/release-files.json (this job's artifact) to main, or the next deploy lists the
-# release without its files (docs/RELEASING.md).
+# Puts a release out (docs/RELEASING.md): the files to R2, the website deployed from this checkout, Cloudflare's cache
+# cleared, and the GitLab release made, its files linking to dl.pokedaisy.com. Run by the tag pipeline's PUBLISH job, or
+# by hand on the Mac from a checkout of the tag:
+#   scripts/ci/publish.sh v<x.y.z>
+#   scripts/ci/publish.sh v<x.y.z> --release-only   # only the GitLab release (files and site already out)
+# The files must be in website/release-files/<tag>/ (stage_files.sh gathers the pipeline's; by hand, copy your builds
+# there). Uses the Mac's own logins (wrangler, firebase) and ~/.config/pokedaisy/cloudflare.env. The GitLab release
+# goes through the pipeline's job token, else a GITLAB_TOKEN you export first (a personal access token with the api
+# scope: `read -rs GITLAB_TOKEN && export GITLAB_TOKEN`); with neither, it prints what to fill in on GitLab's
+# Deploy > Releases page instead.
+# Afterwards commit website/src/data/release-files.json to main, or the next deploy lists the release without its files.
 set -euo pipefail
-tag="$1"
-cd website
+tag="${1:?usage: scripts/ci/publish.sh v<x.y.z> [--release-only]}"
+only="${2:-}"
+cd "$(dirname "$0")/../../website"
+if [ "$only" != --release-only ]; then
+[ -d "release-files/$tag" ] || { echo "no website/release-files/$tag: put the release's files there first"; exit 1; }
 npm ci --silent
 npm install --prefix functions --no-audit --no-fund --silent # its tests read functions/ (no lockfile there)
 grep -q "\"tag\": \"$tag\"" src/data/releases.json || { echo "src/data/releases.json has no notes for $tag: add them before tagging"; exit 1; }
@@ -31,6 +40,8 @@ if [ -f "$HOME/.config/pokedaisy/cloudflare.env" ]; then
     fi
 fi
 
+fi # --release-only
+
 # The GitLab release: the notes from releases.json, each file a link to the download counter.
 node --input-type=module - "$tag" > /tmp/pokedaisy-gitlab-release.json <<'JS'
 import { readFileSync } from 'node:fs';
@@ -43,12 +54,25 @@ process.stdout.write(JSON.stringify({
   assets: { links: files.map((f) => ({ name: f.name, url: `https://pokedaisy.com/dl/${tag}/${f.name}`, link_type: f.name.endsWith('.tar.gz') ? 'other' : 'package' })) },
 }));
 JS
-api="$CI_API_V4_URL/projects/$CI_PROJECT_ID/releases"
-if curl -fsS -H "JOB-TOKEN: $CI_JOB_TOKEN" "$api/$tag" >/dev/null 2>&1; then
+api="${CI_API_V4_URL:-https://gitlab.com/api/v4}/projects/${CI_PROJECT_ID:-pokedaisy%2Fpokedaisy}/releases"
+if [ -n "${CI_JOB_TOKEN:-}" ]; then
+    auth="JOB-TOKEN: $CI_JOB_TOKEN"
+elif [ -n "${GITLAB_TOKEN:-}" ]; then
+    auth="PRIVATE-TOKEN: $GITLAB_TOKEN"
+else
+    auth=""
+fi
+if [ -z "$auth" ]; then
+    echo "No GitLab token: make the release by hand on gitlab.com/pokedaisy/pokedaisy > Deploy > Releases > New release:"
+    echo "  tag $tag, these notes and links:"
+    python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["description"]);[print("  link:",l["name"],l["url"]) for l in d["assets"]["links"]]' /tmp/pokedaisy-gitlab-release.json
+elif curl -fsS -H "$auth" "$api/$tag" >/dev/null 2>&1; then
     echo "the GitLab release $tag exists already: left as it is"
 else
-    curl -fsS -X POST -H "JOB-TOKEN: $CI_JOB_TOKEN" -H "Content-Type: application/json" \
+    git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1 \
+        || { echo "$tag isn't on GitLab: push the tag first (git push origin $tag)"; rm -f /tmp/pokedaisy-gitlab-release.json; exit 1; }
+    curl -fsS -X POST -H "$auth" -H "Content-Type: application/json" \
         --data @/tmp/pokedaisy-gitlab-release.json "$api" >/dev/null
-    echo "GitLab release $tag made"
+    echo "GitLab release $tag made: https://gitlab.com/pokedaisy/pokedaisy/-/releases/$tag"
 fi
 rm -f /tmp/pokedaisy-gitlab-release.json
