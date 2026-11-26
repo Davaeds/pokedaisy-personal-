@@ -31,12 +31,18 @@ for core in build/gbc-arm/pokedaisy_gbc_libretro.so build/gba-arm/pokedaisy_gba_
     fi
 done
 
-# Boot DS through the AArch64 executable under QEMU.
-python3 linux/dsperate/make_diagnostic.py "$tmp/diagnostic.nds"
-SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy SDL_RENDER_DRIVER=software POCKET_CORE_DIR="$PWD/build/ds-arm" \
-    qemu-aarch64-static -L "$libc" linux/build-arm/pokedaisy-linux \
-    --data "$tmp/pd-ds-data" "$tmp/diagnostic.nds" --frames 75 --shot "$tmp/nds.png"
-test -s "$tmp/nds.png"
+# Boot DS through the AArch64 executable under QEMU. Not on the owner's Mac (.gitlab-ci.yml sets PD_SKIP_QEMU_DS_BOOT):
+# there QEMU runs inside an x86_64 container that Rosetta emulates, and DSperate's fixed memory map fails under the two
+# ("frontend refused the memory map", then SIGSEGV); every other QEMU test above runs there.
+if [ -n "${PD_SKIP_QEMU_DS_BOOT:-}" ]; then
+    echo "SKIPPED: the DS boot under QEMU ($PD_SKIP_QEMU_DS_BOOT)"
+else
+    python3 linux/dsperate/make_diagnostic.py "$tmp/diagnostic.nds"
+    SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy SDL_RENDER_DRIVER=software POCKET_CORE_DIR="$PWD/build/ds-arm" \
+        qemu-aarch64-static -L "$libc" linux/build-arm/pokedaisy-linux \
+        --data "$tmp/pd-ds-data" "$tmp/diagnostic.nds" --frames 75 --shot "$tmp/nds.png"
+    test -s "$tmp/nds.png"
+fi
 
 mkdir -p "$out"
 cores="--core build/gba-arm/pokedaisy_gba_libretro.so --core build/gbc-arm/pokedaisy_gbc_libretro.so --core build/ds-arm/pokedaisy_ds_libretro.so"

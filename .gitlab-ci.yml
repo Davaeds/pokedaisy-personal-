@@ -217,6 +217,9 @@ linux-aarch64:
   rules: *linux_rules
   needs: []
   timeout: 60m
+  variables:
+    # QEMU inside Rosetta's x86_64 can't boot DSperate (scripts/ci/linux_aarch64.sh): that one step is skipped here.
+    PD_SKIP_QEMU_DS_BOOT: "QEMU under Rosetta on the Mac runner"
   cache:
     key: trimui-sdk-v1
     paths: [.cache/trimui-sdk/]

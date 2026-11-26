@@ -4,8 +4,9 @@ import os,random,subprocess,sys,tempfile,zipfile,zlib
 from pathlib import Path
 
 binary=Path(sys.argv[1]).resolve()
+emulator=sys.argv[2:]  # a cross build's CMAKE_CROSSCOMPILING_EMULATOR (qemu + its sysroot), else nothing
 def run(cmd,*args):
-    r=subprocess.run([str(binary),cmd,*map(str,args)],capture_output=True,text=True,timeout=60)
+    r=subprocess.run([*emulator,str(binary),cmd,*map(str,args)],capture_output=True,text=True,timeout=60)
     assert r.returncode==0,(cmd,args,r.returncode,r.stderr)
     return r.stdout.rstrip('\n')
 def crc(data):return f'{zlib.crc32(data):08x}'
