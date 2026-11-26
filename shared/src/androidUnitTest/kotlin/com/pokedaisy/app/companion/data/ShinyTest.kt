@@ -12,7 +12,7 @@ import org.junit.Test
 class ShinyTest {
     private val lead = 0x02039024 - 0x02000000   // NATIVE_SOULGOLD_V1_2's playerParty, in the fixture's EWRAM
 
-    private fun ram() = requireNotNull(javaClass.getResourceAsStream("/fixtures/soulgold_v12/ewram.bin")).use { it.readBytes() }
+    private fun ram() = FixtureMemoryReader.bytes("soulgold_v12/ewram.bin")
 
     private fun cyndaquil(value: Int?, modifier: Boolean = false): Mon {
         val ram = ram()

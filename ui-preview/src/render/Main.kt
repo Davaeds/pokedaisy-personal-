@@ -828,7 +828,7 @@ class RomFile(private val rom: ByteArray) : MemoryReader {
     }
 }
 
-// Preview render tasks run from app/src/main/assets.
+// Preview render tasks run from app/src/main/assets. The fixtures are your own captures (test-fixtures/README.md).
 private val ramFixtures = File("../../../../test-fixtures/resources/fixtures")
 
 /** Serves RAM reads from a save fixture's ewram.bin / iwram.bin. */

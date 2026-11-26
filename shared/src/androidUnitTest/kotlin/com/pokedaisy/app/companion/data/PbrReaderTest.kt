@@ -13,7 +13,7 @@ import java.io.File
 class PbrReaderTest {
     /** A cut fixture: `regions.txt` lines `ADDRESS SIZE FILE`, each piece read where it was. */
     private class Regions(name: String) : MemoryReader {
-        private val dir = File(javaClass.classLoader!!.getResource("fixtures/$name")!!.toURI())
+        private val dir = FixtureMemoryReader.dir(name)
         private val pieces = File(dir, "regions.txt").readLines().filter { it.isNotBlank() }.map { line ->
             val (addr, _, file) = line.trim().split(Regex("\\s+"))
             addr.removePrefix("0x").toLong(16) to File(dir, file).readBytes()
