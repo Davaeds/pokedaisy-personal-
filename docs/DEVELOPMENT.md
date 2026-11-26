@@ -2554,6 +2554,12 @@ ZOOM's steps are whole Game Boy pixels: 7.5 -> 6 / 5 / 4 / 3 on 1080 rows). Addr
   "HP:" - Crystal's 0x60 0x61 at (2, 2) / 0x61 at (11, 9), Gen 1's one tile 0x71 before the bar's 0x62, yours by the bar's
   right end 0x6D at (18, 9) and the bracket's 0x77 at (18, 11) (the TYPE box covers its "HP:"). OPTION, SAVE and the START
   menu keep the map, as above; the field and `widecheck` don't change. Checked headless on Yellow, Red and Crystal.
+- **The START menu on the field** (the user's call, 2026-11-26; `gbFindStartBox` / `gbFieldMenuLayout`): its box ('┐' at
+  (19, 0), its '┌' found left along row 0, down to its '┘' or the row before another box's top - SAVE's) moves right to the
+  battle boxes' distance from the view's side; Crystal's item description (rows 13-17, columns 0-9, row 13 all spaces 0x7F)
+  moves with it, joined to the box, with a tile of white on its left. Where they were is the rebuilt map: while the box is
+  up `gbDraw` draws the world under the frame too (`gbDrawWhole`). Gen 1 hides the objects under the box, so a Pikachu
+  there stays hidden in the strip it leaves. Checked headless on Yellow and Crystal (German).
 - **OAM past the edges**: an NPC walking off the right edge keeps its objects at x 168-176 for the step, one walking off
   the left / top wraps; only Gen 1's cleared entries (y $A0) are skipped. An RAM-drawn NPC is left out only where OAM has
   all four of its objects less than a step from where it stands (any one object that near also matched the next NPC

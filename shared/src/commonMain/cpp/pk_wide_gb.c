@@ -1080,6 +1080,7 @@ static uint32_t gbRaw[GB_BUF];       // the last scene that checked out, for the
 static uint8_t gbBgIdx[GB_BUF];      // its BG colour index per pixel (| 0x80: the BG tile has priority), for objects
 static uint8_t gbObjMask[GB_BUF];    // an object already took this pixel
 static struct PkWideView gbRawView;
+static bool gbDrawWhole;             // draw the world under the frame too (the START menu moves off it: gbFieldMenuLayout)
 static uint32_t gbOver[GB_MAX_OBJS * 64];   // gbRaw's pixels (an `over` object's) that go over the game's own picture
 static int gbNOver;
 
@@ -1131,7 +1132,7 @@ static void gbDraw(const struct GbSnap* s, int ox, int oy, int x0, int y0, int w
                 }
             }
             int sy = y0 + j;
-            bool skip = sy >= 0 && sy < GBH && !rowWhole[j];
+            bool skip = sy >= 0 && sy < GBH && !rowWhole[j] && !gbDrawWhole;
             uint32_t* out = dst + j * stride;
             uint8_t* bgIdx = gbBgIdx + j * w;
             for (int i = 0; i < w;) {
@@ -1584,6 +1585,70 @@ static void gbBattleLayout(const uint32_t* frame, uint32_t* out, struct PkWideVi
     }
 }
 
+/** The START menu on the field, laid out like the battles' boxes (the user's call, 2026-11-26): its box (top right, from
+ * '┐' at (19, 0) down to its '┘', or to the row before another box's top) moves right to a box's distance from the view's
+ * side, the rebuilt field where it was. Crystal's item description under the map (rows 13-17, columns 0-9, spaces
+ * around its two lines) moves with it, joined to the box, and gets a tile of white on its left so its text isn't on
+ * the edge. Gen 1 has no description: only the box moves. */
+#define GB_SPACE 0x7F
+#define GB_DESC_ROW 13
+#define GB_DESC_COLS 10
+
+static int gbStartBl, gbStartRows;   // the START menu's box on the field this frame: its left column, its tile rows; 0 none
+static bool gbStartDesc;             // ... and Crystal's item description beside it
+
+static bool gbFindStartBox(void) {
+    gbStartRows = 0;
+    if (!(gbLcdc & 0x80) || (gbSrcX & 7) || (gbSrcY & 7) || gbScreen[0][19] != 0x7B) return false;
+    int bl = -1;
+    for (int i = 18; i > 0; i--) if (gbScreen[0][i] == 0x79) { bl = i; break; }
+    if (bl < 0) return false;
+    for (int i = bl + 1; i < 19; i++) if (gbScreen[0][i] != 0x7A) return false;   // '─' all along its top
+    int rows = 1;
+    for (int j = 1; j < 18; j++) {
+        int r = gbScreen[j][19], l = gbScreen[j][bl];
+        if (r == 0x7B) break;                                           // another box starts here (SAVE's text box)
+        if (r == 0x7C && l == 0x7C) { rows++; continue; }
+        if (r == 0x7E && l == 0x7D) { rows++; break; }
+        return false;                                                   // not a box after all
+    }
+    bool desc = gbGen == 2 && bl == GB_DESC_COLS;
+    if (desc)
+        for (int i = 0; i < GB_DESC_COLS; i++) if (gbScreen[GB_DESC_ROW][i] != GB_SPACE) { desc = false; break; }
+    gbStartBl = bl;
+    gbStartRows = rows;
+    gbStartDesc = desc;
+    return true;
+}
+
+static void gbFieldMenuLayout(const uint32_t* frame, uint32_t* out, struct PkWideView v) {
+    if (!gbStartRows) return;
+    if (gbMix < 256 || gbRawView.x != v.x || gbRawView.y != v.y || gbRawView.w != v.w || gbRawView.h != v.h) return;
+    int bl = gbStartBl, rows = gbStartRows;
+    int right = v.x + v.w - GBW, inset = v.w * 11 / 128, shift = right - inset;
+    if (shift < GB_TILE) return;
+    bool desc = gbStartDesc;
+    for (int j = 0; j < v.h; j++) {
+        int Y = v.y + j;
+        if (Y < 0 || Y >= GBH) continue;
+        const uint32_t* f = frame + Y * GBW;
+        const uint32_t* raw = gbRaw + j * v.w;
+        uint32_t* row = out + j * v.w;
+        if (Y < rows * GB_TILE) {
+            int a = bl * GB_TILE;
+            for (int X = a; X < a + shift && X < GBW; X++) if (X - v.x >= 0 && X - v.x < v.w) row[X - v.x] = raw[X - v.x];
+            for (int X = GBW - 1; X >= a; X--) if (X + shift - v.x >= 0 && X + shift - v.x < v.w) row[X + shift - v.x] = f[X];
+        }
+        if (desc && Y >= GB_DESC_ROW * GB_TILE) {
+            int w = GB_DESC_COLS * GB_TILE;
+            uint32_t paper = frame[GB_DESC_ROW * GB_TILE * GBW];
+            for (int X = 0; X < shift - GB_TILE; X++) if (X - v.x >= 0 && X - v.x < v.w) row[X - v.x] = raw[X - v.x];
+            for (int X = w - 1; X >= 0; X--) if (X + shift - v.x >= 0 && X + shift - v.x < v.w) row[X + shift - v.x] = f[X];
+            for (int X = shift - GB_TILE; X < shift; X++) if (X - v.x >= 0 && X - v.x < v.w) row[X - v.x] = paper;
+        }
+    }
+}
+
 /** A frame shown without its window (fast-forward): the frame over the ambient glow, no map read.
  * The RAM history is the caller's (pk_wide_skip). */
 int pk_wide_gb_glow(struct mCore* core, const uint32_t* frame, uint32_t* out, struct PkWideView v) {
@@ -1839,7 +1904,9 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
         if (gbGen == 2) gbObjsOffScreenCrystal(s, ox, oy);
         else gbObjsOffScreen(s, ox, oy);
         gbNOver = 0;
+        gbDrawWhole = gbFindStartBox();
         gbDraw(s, ox, oy, v.x, v.y, v.w, v.h, gbRaw, v.w, alpha, false);
+        gbDrawWhole = false;
         gbRawView = v;
         if (centre) {
             int n = gbNObjs;
@@ -1859,6 +1926,7 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
     } else if (gbMix < 256) gbAmbientPrepare(frame);
     else gbEdgeAccOk = false;   // the glow starts from the edges as they are when it is next needed
     gbCompose(frame, out, v, alpha, valid && gbLastScene == PK_WIDE_SCENE_FIELD);
+    if (valid) gbFieldMenuLayout(frame, out, v);
     if (!PK_WIDE_GB_GLOW) {
         gbFindBoxes(!valid);
         gbBattleLayout(frame, out, v);
