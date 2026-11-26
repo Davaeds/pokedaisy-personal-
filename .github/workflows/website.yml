@@ -127,3 +127,14 @@ jobs:
           channelId: live
           # The action installs firebase-tools when it runs: an exact version, not "latest", while the secret is in scope.
           firebaseToolsVersion: 15.31.0
+      # pokedaisy.com sits behind Cloudflare (its cache takes the hosting bandwidth Firebase bills for), which keeps
+      # pages and media up to their Cache-Control age: clear it so the release's site shows at once. Skipped while the
+      # `website` environment has no CLOUDFLARE_PURGE_TOKEN (a token with only Zone > Cache Purge) / CLOUDFLARE_ZONE_ID.
+      - name: Clear Cloudflare's cache
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+          CF_ZONE: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+        run: |
+          if [ -z "$CF_TOKEN" ] || [ -z "$CF_ZONE" ]; then echo "No Cloudflare secrets: nothing to clear."; exit 0; fi
+          curl -fsS -X POST "https://api.cloudflare.com/client/v4/zones/$CF_ZONE/purge_cache" \
+            -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" --data '{"purge_everything":true}'

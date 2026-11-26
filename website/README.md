@@ -84,6 +84,15 @@ the repo secret `FIREBASE_SERVICE_ACCOUNT_POKEDAISY`: a service account JSON key
 
 By hand (this skips the release rule - deploy from a release tag's checkout): `npm run build && npx firebase-tools deploy --only hosting` (or `hosting:channel:deploy <name>` for a preview).
 
+**Bandwidth** is what Firebase bills for (2026-11-18 on: ~20 GB a day once 1.6.0's homepage clips went up). So pictures and
+clips go out with a day's `Cache-Control` (`firebase.json`), every homepage clip has an AV1 copy the page offers first
+(`node scripts/av1-clips.mjs` after replacing one; a clip new to the page goes in its `CLIPS` list and gets
+Home.astro's two `<source>`s), clips wait for a tap under Data Saver, and the site is meant to sit behind Cloudflare's
+free plan (DNS at Cloudflare, the apex proxied, SSL "Full"). The deploy then clears Cloudflare's cache once the
+`website` environment has `CLOUDFLARE_PURGE_TOKEN` (a token with only Zone > Cache Purge) and `CLOUDFLARE_ZONE_ID`.
+Keep big files off the site: a PNG written with stored blocks (the 3DS docs shots were 5 MB each) goes through
+`python3 scripts/png_deflate.py` (pixels unchanged).
+
 ## Analytics
 
 Anonymous visit counts in the project's Google Analytics 4 (Firebase Analytics), all in `src/lib/analytics.js`:
