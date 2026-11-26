@@ -18,8 +18,8 @@ PokeDaisy is never sold, and nothing in it is locked behind a payment. Supportin
 
 ## Where we host anything
 
-- **The code**, on [GitLab](https://gitlab.com/pokedaisy/pokedaisy) (with a copy on Codeberg), under the GPL v3. GitLab
-  and Codeberg run their own copyright processes for what they host.
+- **The code**, on [GitLab](https://gitlab.com/pokedaisy/pokedaisy), under the GPL v3. GitLab runs its own copyright
+  process for what it hosts.
 - **This website**, pokedaisy.com: the manual, the release notes, every release's files and its source code, and the
   ROM check (which reads a ROM in your browser and never uploads it).
 - **The feedback form**, which stores what you write so the developer can read it. Nobody else can read it back.
