@@ -1579,7 +1579,24 @@ static void gbBattleLayout(const uint32_t* frame, uint32_t* out, struct PkWideVi
         if ((gbBoxRow[Y] & 2) && right - inset >= GB_TILE) {
             int end = v.w - inset - GB_TILE;                                            // where the corner goes
             uint32_t edge = f[gbBoxRow[Y] & 8 ? GBW - GB_TILE - 1 : GBW - GB_TILE];
-            for (int i = GBW - GB_TILE + left; i < end; i++) row[i] = edge;
+            int from = GBW - GB_TILE + left;
+            if (gbBoxRow[Y] & 8) {
+                // A corner row whose tile before the corner isn't the line: the text box's "more" arrow (▼, blinking) in
+                // its bottom line. The arrow goes with the corner and the line is read from a '─' further left - read
+                // from the arrow's tile, the whole stretched line blinked with it.
+                int ty = Y / GB_TILE, k = 18;
+                while (k > 1 && gbScreen[ty][k] != 0x7A) k--;
+                if (k < 18 && gbScreen[ty][k] == 0x7A && end - GB_TILE >= from) {
+                    edge = f[k * GB_TILE];
+                    from -= GB_TILE;
+                    end -= GB_TILE;
+                    memcpy(row + end, f + GBW - 2 * GB_TILE, GB_TILE * sizeof(uint32_t));
+                    for (int i = from; i < end; i++) row[i] = edge;
+                    end += GB_TILE;
+                    from = end;
+                }
+            }
+            for (int i = from; i < end; i++) row[i] = edge;
             memcpy(row + end, f + GBW - GB_TILE, GB_TILE * sizeof(uint32_t));
         }
     }
