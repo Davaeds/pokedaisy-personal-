@@ -90,7 +90,9 @@ android {
         // The two UI batches (FeatureFlags.settingsPlus / modernLook, companion.FlaggedFeatures): on for 1.7.0, with HOME.
         // -Ppokedaisy.settingsPlus=false / modernLook=false still builds without them.
         buildConfigField("boolean", "FEATURE_SETTINGS_PLUS", featureFlag("settingsPlus", default = true).toString())
-        buildConfigField("boolean", "FEATURE_MODERN_LOOK", featureFlag("modernLook", default = true).toString())
+        buildConfigField("boolean", "FEATURE_MODERN_LOOK", featureFlag("modernLook").toString())
+        buildConfigField("boolean", "FEATURE_GAME_SETTINGS", featureFlag("gameSettings").toString())
+        buildConfigField("boolean", "FEATURE_HOME_TAB", featureFlag("homeTab").toString())
         buildConfigField("boolean", "FEATURE_SHINY_HUNT", featureFlag("shinyHunt").toString())
         buildConfigField("boolean", "FEATURE_SPOILER_FREE", featureFlag("spoilerFree").toString())
         // CO-OP (the connection to a paired partner): off until the feature ships (FeatureFlags.coop).
@@ -100,7 +102,7 @@ android {
         // CLOUD SYNC (saves in Firebase, invite only): on (FeatureFlags.cloudSync; `-Ppokedaisy.cloudSync=false` hides it). Its
         // Firebase values come from local.properties / the release's secrets, never this repo; with no API key there's no
         // cloud at all (CloudConfig.enabled), so forks and PR builds stay off the project's quota.
-        buildConfigField("boolean", "FEATURE_CLOUDSYNC", featureFlag("cloudSync", default = true).toString())
+        buildConfigField("boolean", "FEATURE_CLOUDSYNC", featureFlag("cloudSync").toString())
         buildConfigField("String", "FIREBASE_API_KEY", "\"${buildSecret("firebase.apiKey", "FIREBASE_API_KEY")}\"")
         buildConfigField("String", "FIREBASE_PROJECT", "\"${buildSecret("firebase.project", "FIREBASE_PROJECT").ifEmpty { "pokedaisy" }}\"")
         buildConfigField("String", "FIREBASE_BUCKET", "\"${buildSecret("firebase.bucket", "FIREBASE_BUCKET")}\"")

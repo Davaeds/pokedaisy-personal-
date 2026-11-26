@@ -29,6 +29,12 @@ object FeatureFlags {
      * it; marker `modern-look`. */
     fun modernLook(context: Context): Boolean = BuildConfig.FEATURE_MODERN_LOOK || marker(context, "modern-look")
 
+    /** [com.pokedaisy.app.companion.FlaggedFeatures.gameSettings]: SETTINGS FOR; marker `game-settings`. */
+    fun gameSettings(context: Context): Boolean = BuildConfig.FEATURE_GAME_SETTINGS || marker(context, "game-settings")
+
+    /** [com.pokedaisy.app.companion.FlaggedFeatures.homeTab]: the companion's HOME tab; marker `home-tab`. */
+    fun homeTab(context: Context): Boolean = BuildConfig.FEATURE_HOME_TAB || marker(context, "home-tab")
+
     /** The third ([com.pokedaisy.app.companion.FlaggedFeatures.shinyHunt]): the HUNT tab; marker `shiny-hunt`. */
     fun shinyHunt(context: Context): Boolean = BuildConfig.FEATURE_SHINY_HUNT || marker(context, "shiny-hunt")
 
@@ -40,6 +46,8 @@ object FeatureFlags {
     fun applyBatches(context: Context) {
         com.pokedaisy.app.companion.FlaggedFeatures.settingsPlus = settingsPlus(context)
         com.pokedaisy.app.companion.FlaggedFeatures.modernLook = modernLook(context)
+        com.pokedaisy.app.companion.FlaggedFeatures.gameSettings = gameSettings(context)
+        com.pokedaisy.app.companion.FlaggedFeatures.homeTab = homeTab(context)
         com.pokedaisy.app.companion.FlaggedFeatures.shinyHunt = shinyHunt(context)
         com.pokedaisy.app.companion.FlaggedFeatures.spoilerFree = spoilerFree(context)
     }

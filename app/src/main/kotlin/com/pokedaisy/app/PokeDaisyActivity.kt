@@ -2063,7 +2063,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override val gameName get() = romBlocked?.title ?: com.pokedaisy.app.companion.data.activeGame.displayName()
         override val gameBlocked get() = romBlocked != null
         // SETTINGS FOR: this game's own settings (GameSettings.kt). Made only here, never in the top screen's Settings.
-        override val gameSettings get() = gameSettingsKey?.takeIf { com.pokedaisy.app.companion.FlaggedFeatures.settingsPlus }?.let {
+        override val gameSettings get() = gameSettingsKey?.takeIf { com.pokedaisy.app.companion.FlaggedFeatures.gameSettings }?.let {
             object : com.pokedaisy.app.companion.GameSettingsControl {
                 override val thisGame get() = ownSettings.thisGame()
                 override fun setThisGame(on: Boolean) = ownSettings.setThisGame(on)

@@ -5,6 +5,10 @@ import com.pokedaisy.app.companion.TouchControlsStyle
 import kotlin.test.*
 
 class PrefsTest {
+    // HOME is behind FlaggedFeatures.homeTab: on here, as when it ships.
+    @BeforeTest fun homeOn() { com.pokedaisy.app.companion.FlaggedFeatures.homeTab = true }
+    @AfterTest fun homeOff() { com.pokedaisy.app.companion.FlaggedFeatures.homeTab = false }
+
     private class Store(val values: MutableMap<String, Any?> = mutableMapOf()) : PreferenceStore {
         val batches = mutableListOf<Map<String, Any?>>()
         override fun contains(key: String) = values.containsKey(key)
@@ -41,6 +45,10 @@ class PrefsTest {
         p.companionTabs = listOf("PARTY", "DEX", "MAP", "ITEMS", "GUIDE")
         assertEquals(listOf("PARTY", "DEX", "MAP", "ITEMS", "GUIDE"), p.companionTabs)
         assertEquals(listOf("HOME", "PARTY", "DEX", "MAP", "ITEMS"), Prefs(Store()).companionTabs)
+        // Off: no HOME, the bar as before it.
+        com.pokedaisy.app.companion.FlaggedFeatures.homeTab = false
+        assertEquals(listOf("PARTY", "DEX", "MAP", "ITEMS", "GUIDE"), Prefs(Store()).companionTabs)
+        assertEquals(listOf("PARTY", "MAP"), Prefs(Store(mutableMapOf("companion_tabs" to "HOME,PARTY,MAP"))).companionTabs)
     }
 
     @Test fun hostDefaultsNeverOverrideExplicitFalseOrZero() {

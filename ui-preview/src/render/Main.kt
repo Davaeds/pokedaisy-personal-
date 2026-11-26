@@ -1238,6 +1238,8 @@ fun installPreviewHosts() {
     (System.getProperty("flagsOff") != "true").let {
         com.pokedaisy.app.companion.FlaggedFeatures.settingsPlus = it
         com.pokedaisy.app.companion.FlaggedFeatures.modernLook = it
+        com.pokedaisy.app.companion.FlaggedFeatures.gameSettings = it
+        com.pokedaisy.app.companion.FlaggedFeatures.homeTab = it
         com.pokedaisy.app.companion.FlaggedFeatures.shinyHunt = it
         com.pokedaisy.app.companion.FlaggedFeatures.spoilerFree = it
     }

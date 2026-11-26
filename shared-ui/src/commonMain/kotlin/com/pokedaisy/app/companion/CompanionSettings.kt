@@ -570,10 +570,11 @@ interface CompanionSettings : StoredCompanionSettings {
  * bar, under the MORE tab. HUNT (SHINY HUNT) only with its flag ([FlaggedFeatures.shinyHunt]). DUNGEON / JOBS:
  * Mystery Dungeon's alone (CompanionScreen keeps them off every other game). */
 val COMPANION_TABS: List<String> get() = listOfNotNull(
-    HomeTab.ID, "PARTY", "DUNGEON", "JOBS", "DEX", "MAP", "ITEMS", "BOXES", "GUIDE", "NUZLOCKE", "HUNT".takeIf { FlaggedFeatures.shinyHunt }, "CARD", "STATES", "ACHIEVEMENTS",
+    HomeTab.ID.takeIf { FlaggedFeatures.homeTab }, "PARTY", "DUNGEON", "JOBS", "DEX", "MAP", "ITEMS", "BOXES", "GUIDE", "NUZLOCKE", "HUNT".takeIf { FlaggedFeatures.shinyHunt }, "CARD", "STATES", "ACHIEVEMENTS",
 )
 /** HOME took GUIDE's place on the bar (GUIDE is under MORE and one of HOME's shortcuts). */
-val DEFAULT_COMPANION_TABS = listOf(HomeTab.ID, "PARTY", "DEX", "MAP", "ITEMS")
+val DEFAULT_COMPANION_TABS: List<String> get() =
+    if (FlaggedFeatures.homeTab) listOf(HomeTab.ID, "PARTY", "DEX", "MAP", "ITEMS") else listOf("PARTY", "DEX", "MAP", "ITEMS", "GUIDE")
 
 /** Tabs next to SETTINGS: six chips in all is as many as fit. During a
  * battle BATTLE takes the last chosen tab's place. */

@@ -216,8 +216,7 @@ fun CompanionSettingsScreen(
                         .let { rows ->
                             when {
                                 settings.shownRows != null -> rows
-                                com.pokedaisy.app.companion.FlaggedFeatures.modernLook -> regroupSettings(rows) { name -> page = if (name == BATTLE_PAGE) Page.BATTLE else Page.QOL }
-                                else -> withQolPageOnly(rows) { page = Page.QOL }
+                                else -> regroupSettings(rows) { name -> page = if (name == BATTLE_PAGE) Page.BATTLE else Page.QOL }
                             }
                         }
                         .let { rows -> settings.shownRows?.let { onlyRows(rows, it) } ?: rows } + homeExtras
@@ -717,20 +716,6 @@ private fun withoutGameRows(rows: List<SettingRow>): List<SettingRow> {
     }
 }
 
-/** HOME with the QUALITY OF LIFE rows taken out for one row that opens their page, where the first was ("3 ON"): SETTINGS
- * as it was before [regroupSettings], while that batch is off ([com.pokedaisy.app.companion.FlaggedFeatures.modernLook]). */
-private fun withQolPageOnly(rows: List<SettingRow>, open: () -> Unit): List<SettingRow> {
-    val members = settingsPageRows(rows, QOL_PAGE).toSet()
-    if (members.isEmpty()) return rows
-    val on = members.count(::qolInUse)
-    val opener = SettingRow(
-        tk(QOL_PAGE), tr("{0} ON", on), opensPage = true, subtitle = "Helpers that save you time",
-        labelBadge = members.firstNotNullOfOrNull { it.labelBadge?.takeIf { b -> b == tk("NEW") } },
-    ) { open() }
-    val at = rows.indexOfFirst { it in members }
-    return rows.filter { it !in members }.let { kept -> kept.take(at) + opener + kept.drop(at) }
-}
-
 /** The pages SETTINGS FOR applies to: the ones holding settings a game can have its own value of. */
 private val GAME_SCOPED_PAGES = setOf(Page.HOME, Page.SPEED, Page.DISPLAY, Page.SHADERS, Page.QOL, Page.BATTLE)
 
@@ -740,7 +725,7 @@ private val GAME_SCOPED_PAGES = setOf(Page.HOME, Page.SPEED, Page.DISPLAY, Page.
  * under each setting this game already has its own value of.
  */
 private fun gameScopedRows(g: GameSettingsControl?, page: Page, rows: List<SettingRow>, flip: () -> Unit, reset: () -> Unit): List<SettingRow> {
-    if (g == null || page !in GAME_SCOPED_PAGES || !com.pokedaisy.app.companion.FlaggedFeatures.settingsPlus) return rows
+    if (g == null || page !in GAME_SCOPED_PAGES || !com.pokedaisy.app.companion.FlaggedFeatures.gameSettings) return rows
     val own = g.overridden
     val thisGame = g.thisGame
     val marked = rows.map { r -> if (!r.header && r.setting in own) r.withSubtitle("Set for this game only") else r }
@@ -1380,7 +1365,7 @@ private fun homeRows(
         SettingRow(
             tk("HOME TAB"), tr("{0} CARDS", com.pokedaisy.app.companion.HomeTab.cards(s.homeCards).size), opensPage = true,
             labelBadge = NewFeatures.badge(NewFeatures.HOME_TAB), subtitle = "Its cards and shortcuts",
-        ) { navigate(Page.HOME_TAB) },
+        ) { navigate(Page.HOME_TAB) }.takeIf { com.pokedaisy.app.companion.FlaggedFeatures.homeTab },
         // The game's menu click on every companion button.
         SettingRow(tk("CLICK SOUND"), onOff(s.clickSound), setting = SharedSetting.CLICK_SOUND, labelBadge = s.clickSoundBadge) { s.setClickSound(!s.clickSound); changed() },
         // RetroAchievements' challenge badges and leaderboard values in the corner (GitHub discussion #620).

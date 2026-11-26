@@ -15,6 +15,12 @@ object FlaggedFeatures {
      * HUD and touch layouts, the library's immersive views and pill order, the regrouped settings, ScreenScraper. */
     @Volatile var modernLook = false
 
+    /** Per-game settings: companion SETTINGS > SETTINGS FOR (GameSettings.kt). */
+    @Volatile var gameSettings = false
+
+    /** The companion's HOME tab ([HomeTab]) and SETTINGS > HOME TAB. */
+    @Volatile var homeTab = false
+
     /** The shiny hunt counter: the HUNT tab, its HUD counter, LOAD STATE held over a shiny. */
     @Volatile var shinyHunt = false
 

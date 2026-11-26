@@ -728,7 +728,7 @@ class SettingsActivity : ComponentActivity() {
 
     /** HOME's groups as the companion's ([com.pokedaisy.app.companion.ui.regroupSettings]) with that batch on, else as built. */
     private fun regroupIfModern(rows: List<SettingRow>): List<SettingRow> =
-        if (com.pokedaisy.app.companion.FlaggedFeatures.modernLook) com.pokedaisy.app.companion.ui.regroupSettings(rows) else rows
+        com.pokedaisy.app.companion.ui.regroupSettings(rows)
 
     /** The newest savestate thumbnail of any game (a real frame for the ASPECT preview), or null. */
     private fun newestStateThumb(): File? =
