@@ -78,3 +78,6 @@ roms-to-add*.txt
 # RAM dumps captured from commercial ROMs: never committed (test-fixtures/README.md)
 /test-fixtures/resources/fixtures/
 /app/src/test/resources/fixtures/
+
+# CI downloads (XcodeGen, the TrimUI SDK): .gitlab-ci.yml
+.cache/
