@@ -1589,8 +1589,8 @@ static void gbBattleLayout(const uint32_t* frame, uint32_t* out, struct PkWideVi
  * '┐' at (19, 0) down to its '┘', or to the row before another box's top) moves right to a box's distance from the view's
  * side, the rebuilt field where it was. Crystal's item description under the map (rows 13-17, columns 0-9, spaces
  * around its two lines) moves with it, joined to the box, a tile of white on its left so its text isn't on the edge;
- * when the START box is whole on screen the description gets a box of its own from its tiles, a dialogue box's shape
- * (top line on row 12, bottom on 17). Gen 1 has no description: only the box moves. */
+ * when the START box is whole on screen the description gets a box from its tiles, a dialogue box's shape (top line on
+ * row 12, bottom on 17), open on the right: its lines run on to the START box's. Gen 1 has no description: only the box moves. */
 #define GB_SPACE 0x7F
 #define GB_DESC_ROW 13
 #define GB_DESC_COLS 10
@@ -1647,7 +1647,8 @@ static void gbFieldMenuLayout(const uint32_t* frame, uint32_t* out, struct PkWid
             for (int X = GBW - 1; X >= a; X--) if (X + shift - v.x >= 0 && X + shift - v.x < v.w) row[X + shift - v.x] = f[X];
         }
         if (desc && gbStartFramed && Y >= (GB_DESC_ROW - 1) * GB_TILE) {
-            // The box: left line, a tile of white, the description's 10 columns, right line, then the START box.
+            // The box: left line, a tile of white, the description's 10 columns, a tile of white, then the START box:
+            // no line of its own on the right, its top and bottom lines run on to the START box's (the user's call).
             int ty = Y / GB_TILE, yy = Y % GB_TILE, last = rows - 1;
             int c0 = shift - GB_TILE, lb = c0 - 2 * GB_TILE, rb = c0 + GB_DESC_COLS * GB_TILE;
             uint32_t paper = frame[GB_DESC_ROW * GB_TILE * GBW];
@@ -1659,11 +1660,10 @@ static void gbFieldMenuLayout(const uint32_t* frame, uint32_t* out, struct PkWid
                 int xx = (X - lb) % GB_TILE;
                 bool L = X < lb + GB_TILE, R = X >= rb;
                 uint32_t px;
-                if (ty == GB_DESC_ROW - 1) px = L ? GB_BOXPX(bl, 0, xx) : R ? GB_BOXPX(19, 0, xx) : GB_BOXPX(bl + 1, 0, xx);
-                else if (ty == 17) px = L ? GB_BOXPX(bl, last, xx) : R ? GB_BOXPX(19, last, xx) : GB_BOXPX(bl + 1, last, xx);
+                if (ty == GB_DESC_ROW - 1) px = L ? GB_BOXPX(bl, 0, xx) : GB_BOXPX(bl + 1, 0, xx);
+                else if (ty == 17) px = L ? GB_BOXPX(bl, last, xx) : GB_BOXPX(bl + 1, last, xx);
                 else if (L) px = GB_BOXPX(bl, 1, xx);
-                else if (R) px = GB_BOXPX(19, 1, xx);
-                else if (X < c0) px = paper;
+                else if (R || X < c0) px = paper;
                 else px = f[X - c0];
                 row[X - v.x] = px;
             }
@@ -1957,7 +1957,14 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
     gbCompose(frame, out, v, alpha, valid && gbLastScene == PK_WIDE_SCENE_FIELD);
     if (valid) gbFieldMenuLayout(frame, out, v);
     if (!PK_WIDE_GB_GLOW) {
-        gbFindBoxes(!valid);
+        // On the field too (the user's call, 2026-11-26): a dialogue box, the phone's, SAVE's run on into the bars like a
+        // battle's. Not the START menu's box (gbFieldMenuLayout moved it) and no battle HUDs there.
+        gbFindBoxes(true);
+        if (valid) {
+            gbHudFoe = false;
+            for (int j = 0; j < 5; j++) gbHudMine[j] = -1;
+            if (gbStartRows) memset(gbBoxRow, 0, (size_t) gbStartRows * GB_TILE);
+        }
         gbBattleLayout(frame, out, v);
     }
     gbPrev = cur;
