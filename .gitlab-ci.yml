@@ -100,7 +100,8 @@ app:
     - python3 scripts/check_translations.py
     - python3 scripts/gen_gamedata.py --check && python3 scripts/gen_nds_ports.py --check && python3 scripts/gen_area_maps.py --check
     # ROM-backed tests skip here (POKEDAISY_ROM_DIR unset): they're the release's rom-tests job.
-    - env -u POKEDAISY_ROM_DIR ./gradlew :app:testDebugUnitTest :shared:testDebugUnitTest :shared-ui:testDebugUnitTest --stacktrace
+    # Two workers: the Mac runs Docker jobs and other builds beside it (a test JVM was killed at 4, exit 137).
+    - env -u POKEDAISY_ROM_DIR ./gradlew :app:testDebugUnitTest :shared:testDebugUnitTest :shared-ui:testDebugUnitTest --max-workers=2 --stacktrace
     - ./gradlew :app:assembleDebug --stacktrace
   artifacts:
     when: on_failure
@@ -266,6 +267,22 @@ libretro:
     - git submodule update --init --depth 1 third_party/mgba third_party/armgba third_party/zlib
     - scripts/ci/libretro.sh
 
+libretro-previews: # libretro.yml's previews job: Ubuntu 24.04 (its Python has tomllib, 22.04's 3.10 doesn't)
+  stage: build
+  extends: .ubuntu24
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_COMMIT_BRANCH == "dev"
+      changes: [libretro/**/*, 3ds/**/*, gamedata/**/*, .gitlab-ci.yml]
+  needs: []
+  timeout: 30m
+  script:
+    - *apt_base
+    - apt-get install -y -qq --no-install-recommends libsdl2-dev libpng-dev zlib1g-dev >/dev/null
+    - git submodule update --init --depth 1 third_party/mgba third_party/armgba third_party/gpsp
+    - python3 libretro/gen_flight.py --check
+    - make -C 3ds preview
+
 windows:
   stage: build
   extends: .docker
@@ -306,15 +323,27 @@ windows:
   rules: *threeds_rules
   needs: []
   timeout: 60m
+  script:
+    - git config --global --add safe.directory '*'
+    - git submodule update --init --depth 1 third_party/mgba third_party/armgba third_party/gpsp
+    - scripts/ci/threeds.sh 3ds-out
+  artifacts:
+    expire_in: 14 days
+    paths: [3ds-out/]
+
+3ds-cia: # makerom needs glibc 2.38, past the devkitARM image's
+  stage: build
+  extends: .ubuntu24
+  rules: *threeds_rules
+  needs: [3ds]
+  timeout: 20m
   variables:
     MAKEROM_URL: https://github.com/3DSGuy/Project_CTR/releases/download/makerom-v0.19.0/makerom-v0.19.0-ubuntu_x86_64.zip
     MAKEROM_SHA256: 287b809dec064e0ad597e3d272c49ecb7eed41693d5ee6fef9d8a8aa24c2497e
     BANNERTOOL_URL: https://github.com/diasurgical/bannertool/releases/download/1.2.0/bannertool.zip
     BANNERTOOL_SHA256: 69768596f836acb3e3aeaa66e47c6ba560dde813c6dfcd33c8afc25fe29b7524
   script:
-    - git config --global --add safe.directory '*'
-    - git submodule update --init --depth 1 third_party/mgba third_party/armgba third_party/gpsp
-    - scripts/ci/threeds.sh 3ds-out
+    - scripts/ci/threeds_cia.sh 3ds-out
   artifacts:
     expire_in: 14 days
     paths: [3ds-out/]
@@ -370,7 +399,7 @@ rom-tests:
     - test -n "${POKEDAISY_ROM_DIR:-}" || { echo "POKEDAISY_ROM_DIR isn't set in the runner's environment (docs/RELEASING.md)"; exit 1; }
     - test -d "$POKEDAISY_ROM_DIR" || { echo "$POKEDAISY_ROM_DIR doesn't exist"; exit 1; }
     - *mac_submodules
-    - ./gradlew :app:testDebugUnitTest :shared:testDebugUnitTest --stacktrace
+    - ./gradlew :app:testDebugUnitTest :shared:testDebugUnitTest --max-workers=2 --stacktrace
   artifacts:
     when: on_failure
     expire_in: 7 days
@@ -431,7 +460,7 @@ stage-files:
     - linux-x86_64
     - linux-aarch64
     - windows
-    - 3ds
+    - 3ds-cia
     - source-archive
     - { job: ios-release, optional: true }
   interruptible: false

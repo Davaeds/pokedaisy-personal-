@@ -1,6 +1,6 @@
 #!/bin/bash
 # The libretro cores on x86 and aarch64 (exports, glibc 2.17 for armGBA's), then the 3DS / shared UI previews from
-# fixtures (.gitlab-ci.yml's libretro; was libretro.yml).
+# fixtures: .gitlab-ci.yml's libretro-previews (Ubuntu 24.04's Python: tomllib) (was libretro.yml).
 set -euxo pipefail
 # armGBA builds itself with LTO (-flto=auto): under make -jN GCC's lto-wrapper wants make's jobserver and loses its
 # pipes ("write jobserver: Bad file descriptor"), so its builds run without -j (GCC splits the link work itself).
@@ -23,5 +23,3 @@ NM=aarch64-linux-gnu-nm sh libretro/test/check_exports.sh build/gba-arm/pokedais
 newest=$(aarch64-linux-gnu-objdump -T build/gba-arm/pokedaisy_gba_libretro.so | grep -oE 'GLIBC_2\.[0-9]+' | sort -t. -k2 -n | tail -1)
 [ "${newest#GLIBC_2.}" -le 17 ] || { echo "pokedaisy_gba_libretro.so needs $newest (2.17 at most)"; exit 1; }
 
-python3 libretro/gen_flight.py --check
-make -C 3ds preview
