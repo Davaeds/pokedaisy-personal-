@@ -1588,14 +1588,16 @@ static void gbBattleLayout(const uint32_t* frame, uint32_t* out, struct PkWideVi
 /** The START menu on the field, laid out like the battles' boxes (the user's call, 2026-11-26): its box (top right, from
  * '┐' at (19, 0) down to its '┘', or to the row before another box's top) moves right to a box's distance from the view's
  * side, the rebuilt field where it was. Crystal's item description under the map (rows 13-17, columns 0-9, spaces
- * around its two lines) moves with it, joined to the box, and gets a tile of white on its left so its text isn't on
- * the edge. Gen 1 has no description: only the box moves. */
+ * around its two lines) moves with it, joined to the box, a tile of white on its left so its text isn't on the edge;
+ * when the START box is whole on screen the description gets a box of its own from its tiles, a dialogue box's shape
+ * (top line on row 12, bottom on 17). Gen 1 has no description: only the box moves. */
 #define GB_SPACE 0x7F
 #define GB_DESC_ROW 13
 #define GB_DESC_COLS 10
 
 static int gbStartBl, gbStartRows;   // the START menu's box on the field this frame: its left column, its tile rows; 0 none
 static bool gbStartDesc;             // ... and Crystal's item description beside it
+static bool gbStartFramed;           // ... framed: the START box's '└' '┘' on screen and the description's row 17 blank
 
 static bool gbFindStartBox(void) {
     gbStartRows = 0;
@@ -1615,9 +1617,14 @@ static bool gbFindStartBox(void) {
     bool desc = gbGen == 2 && bl == GB_DESC_COLS;
     if (desc)
         for (int i = 0; i < GB_DESC_COLS; i++) if (gbScreen[GB_DESC_ROW][i] != GB_SPACE) { desc = false; break; }
+    bool closed = gbScreen[rows - 1][19] == 0x7E;
+    bool framed = desc && closed;
+    if (framed)
+        for (int i = 0; i < GB_DESC_COLS; i++) if (gbScreen[17][i] != GB_SPACE) { framed = false; break; }
     gbStartBl = bl;
     gbStartRows = rows;
     gbStartDesc = desc;
+    gbStartFramed = framed;
     return true;
 }
 
@@ -1639,7 +1646,29 @@ static void gbFieldMenuLayout(const uint32_t* frame, uint32_t* out, struct PkWid
             for (int X = a; X < a + shift && X < GBW; X++) if (X - v.x >= 0 && X - v.x < v.w) row[X - v.x] = raw[X - v.x];
             for (int X = GBW - 1; X >= a; X--) if (X + shift - v.x >= 0 && X + shift - v.x < v.w) row[X + shift - v.x] = f[X];
         }
-        if (desc && Y >= GB_DESC_ROW * GB_TILE) {
+        if (desc && gbStartFramed && Y >= (GB_DESC_ROW - 1) * GB_TILE) {
+            // The box: left line, a tile of white, the description's 10 columns, right line, then the START box.
+            int ty = Y / GB_TILE, yy = Y % GB_TILE, last = rows - 1;
+            int c0 = shift - GB_TILE, lb = c0 - 2 * GB_TILE, rb = c0 + GB_DESC_COLS * GB_TILE;
+            uint32_t paper = frame[GB_DESC_ROW * GB_TILE * GBW];
+            #define GB_BOXPX(tx, tyy, xx) frame[((tyy) * GB_TILE + yy) * GBW + (tx) * GB_TILE + (xx)]
+            if (ty > GB_DESC_ROW - 1)
+                for (int X = 0; X < lb && X < GBW; X++) if (X - v.x >= 0 && X - v.x < v.w) row[X - v.x] = raw[X - v.x];
+            for (int X = lb; X < rb + GB_TILE; X++) {
+                if (X - v.x < 0 || X - v.x >= v.w) continue;
+                int xx = (X - lb) % GB_TILE;
+                bool L = X < lb + GB_TILE, R = X >= rb;
+                uint32_t px;
+                if (ty == GB_DESC_ROW - 1) px = L ? GB_BOXPX(bl, 0, xx) : R ? GB_BOXPX(19, 0, xx) : GB_BOXPX(bl + 1, 0, xx);
+                else if (ty == 17) px = L ? GB_BOXPX(bl, last, xx) : R ? GB_BOXPX(19, last, xx) : GB_BOXPX(bl + 1, last, xx);
+                else if (L) px = GB_BOXPX(bl, 1, xx);
+                else if (R) px = GB_BOXPX(19, 1, xx);
+                else if (X < c0) px = paper;
+                else px = f[X - c0];
+                row[X - v.x] = px;
+            }
+            #undef GB_BOXPX
+        } else if (desc && Y >= GB_DESC_ROW * GB_TILE) {
             int w = GB_DESC_COLS * GB_TILE;
             uint32_t paper = frame[GB_DESC_ROW * GB_TILE * GBW];
             for (int X = 0; X < shift - GB_TILE; X++) if (X - v.x >= 0 && X - v.x < v.w) row[X - v.x] = raw[X - v.x];
