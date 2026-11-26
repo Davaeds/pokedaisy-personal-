@@ -15,7 +15,7 @@ export const EVENTS = {
   download_apk: { where: ['hero', 'latest', 'releases', 'nav', 'footer', 'page', 'downloads', 'modal', 'beta'], version: /^\d{1,3}(\.\d{1,3}){2,3}$/, platform: ['android', 'linux', 'windows', '3ds'] },
   rom_check: { verdict: ['supported', 'in-progress', 'unsupported', 'error'], reason: ROM_REASONS },
   feedback_sent: { kind: ['game', 'bug', 'feature'], ok: ['yes', 'no'] },
-  link_click: { to: ['reddit', 'discord', 'kofi', 'patreon', 'coffee'], where: ['hero', 'latest', 'releases', 'nav', 'footer', 'page'] },
+  link_click: { to: ['gitlab', 'reddit', 'discord', 'kofi', 'patreon', 'coffee'], where: ['hero', 'latest', 'releases', 'nav', 'footer', 'page'] },
 };
 
 const allowed = (rule, value) =>
@@ -65,7 +65,8 @@ export function linkEvent(href, where) {
       : /windows/i.test(path) && path.endsWith('.zip') ? 'windows' : path.endsWith('.zip') ? 'linux' : null;
     return { name: 'download_apk', params: { where, ...(version && { version }), ...(platform && { platform }) } };
   }
-  const to = host === 'reddit.com' ? 'reddit'
+  const to = host === 'gitlab.com' && /^\/pokedaisy\/pokedaisy/i.test(path) ? 'gitlab'
+    : host === 'reddit.com' ? 'reddit'
     : host === 'discord.gg' || host === 'discord.com' ? 'discord'
     : host === 'ko-fi.com' ? 'kofi'
     : host === 'patreon.com' ? 'patreon'
