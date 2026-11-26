@@ -1,5 +1,7 @@
 package com.pokedaisy.app.companion.data.save
 
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import com.pokedaisy.app.companion.data.RomIdentityReader
 import com.pokedaisy.app.companion.data.TelemetrySampler
 import com.pokedaisy.app.companion.data.isFile
@@ -28,7 +30,7 @@ object Gen3SaveReader {
         // Full-size hacks under a retail header (or Ultra Violet's own) can move save offsets or change Pokémon records;
         // past 16 MB only the hacks the editor knows ([HACKS]) open.
         if (length >= MAX_ROM_SIZE && (code == "BPEE" || code == "BPRE" || code == "PUVV")) {
-            val sha = if (key == null) rom.sha1() else synchronized(shaCache) { shaCache.getOrPut(key) { rom.sha1() } }
+            val sha = if (key == null) rom.sha1() else synchronized(shaCacheLock) { shaCache.getOrPut(key) { rom.sha1() } }
             // A hack the editor knows: its own layout, its rules read from the ROM (once). Behind [SaveEditorHacks].
             if (sha != null) HACKS[sha]?.let { hack -> return hack.format.takeIf { SaveEditorHacks.enabled && loadRules(hack, rom, sha) } }
             if (length > MAX_ROM_SIZE || sha in NOT_RETAIL_SAVES) return null
@@ -36,6 +38,8 @@ object Gen3SaveReader {
         if (length > MAX_ROM_SIZE) return null
         return Gen3SaveFormat.forGameCode(code)
     }
+
+    private val shaCacheLock = SynchronizedObject()
 
     private val shaCache = HashMap<String, String?>()
 
@@ -189,12 +193,14 @@ object Gen3SaveReader {
      * editor then leaves it out).
      */
     private fun loadRules(hack: Hack, rom: RomIdentityReader, sha: String): Boolean {
-        if (synchronized(hackRules) { sha in hackRules }) return true
+        if (synchronized(hackRulesLock) { sha in hackRules }) return true
         val rules = readRules(hack, rom) ?: return false
-        synchronized(hackRules) { hackRules[sha] = rules }
+        synchronized(hackRulesLock) { hackRules[sha] = rules }
         if (!Gen3Rules.isInstalled(hack.format)) Gen3Rules.install(hack.format, rules)
         return true
     }
+
+    private val hackRulesLock = SynchronizedObject()
 
     private val hackRules = HashMap<String, Gen3Rules>()
 
@@ -232,17 +238,17 @@ object Gen3SaveReader {
      */
     fun rulesFor(rom: RomIdentityReader, format: Gen3SaveFormat, key: String? = null): Gen3Rules {
         if (!format.retail) {
-            val sha = if (key == null) rom.sha1() else synchronized(shaCache) { shaCache.getOrPut(key) { rom.sha1() } }
-            return sha?.let { synchronized(hackRules) { hackRules[it] } } ?: format.rules
+            val sha = if (key == null) rom.sha1() else synchronized(shaCacheLock) { shaCache.getOrPut(key) { rom.sha1() } }
+            return sha?.let { synchronized(hackRulesLock) { hackRules[it] } } ?: format.rules
         }
         val base = when (rom.gameCode()) {
             "BPEE" -> InPlaceBase.EMERALD
             "BPRE" -> if (rom.revision() == 1) InPlaceBase.FIRERED_REV1 else InPlaceBase.FIRERED_REV0
             else -> null
         } ?: return format.rules
-        val cached = key?.let { synchronized(inPlace) { inPlace[it] } }
+        val cached = key?.let { synchronized(inPlaceLock) { inPlace[it] } }
         if (cached != null) return cached
-        val sha = if (key == null) rom.sha1() else synchronized(shaCache) { shaCache.getOrPut(key) { rom.sha1() } }
+        val sha = if (key == null) rom.sha1() else synchronized(shaCacheLock) { shaCache.getOrPut(key) { rom.sha1() } }
         if (sha == null || com.pokedaisy.app.GameTitleCatalog.isRetail(sha)) return format.rules
         val cfg = if (base == InPlaceBase.EMERALD) com.pokedaisy.app.companion.data.NATIVE_EMERALD_RETAIL
             else if (base == InPlaceBase.FIRERED_REV1) com.pokedaisy.app.companion.data.NATIVE_FIRERED_REV1
@@ -253,9 +259,11 @@ object Gen3SaveReader {
             val tables = gen3RomTables(cfg, RETAIL, base)?.let { base.follow(bytes, it) } ?: return format.rules
             RomBytes.compact(bytes) { RomGen3Rules(it, tables) }
         }.getOrNull() ?: return format.rules
-        key?.let { synchronized(inPlace) { inPlace[it] = rules } }
+        key?.let { synchronized(inPlaceLock) { inPlace[it] = rules } }
         return rules
     }
+
+    private val inPlaceLock = SynchronizedObject()
 
     private val inPlace = HashMap<String, Gen3Rules>()
 

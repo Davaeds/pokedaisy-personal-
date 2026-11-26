@@ -176,7 +176,7 @@ class ThumbEval(
             op shr 8 == 0b10110000 -> { val imm = (op and 0x7F) * 4; r[SP] += if (op and 0x80 != 0) -imm else imm }
             op shr 9 == 0b1011010 -> { // push
                 val list = op and 0xFF; val lr = op and 0x100 != 0
-                var sp = r[SP] - 4 * (Integer.bitCount(list) + if (lr) 1 else 0)
+                var sp = r[SP] - 4 * (list.countOneBits() + if (lr) 1 else 0)
                 r[SP] = sp
                 for (i in 0..7) if (list shr i and 1 != 0) { w32(addr(sp), r[i]); sp += 4 }
                 if (lr) w32(addr(sp), r[LR])
