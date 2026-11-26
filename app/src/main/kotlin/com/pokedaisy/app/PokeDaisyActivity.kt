@@ -3443,6 +3443,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // The screen went off: the game holds on its frame with the core up and goes on from there on wake
         // (EmulatorEngine.sleep; startGame wakes it). HOME, another app or closing the game stop it as before.
         // Restore a joined battle before sleeping, or before tearing down a game that won't stay asleep.
+        // No engine: onCreate let go of the game before one was made (a ROM that couldn't load, loadRom's finish()) and
+        // Android pauses the activity anyway (Crashlytics: "lateinit property engine has not been initialized").
+        if (!::engine.isInitialized) { view.onPause(); return }
         val held = coopShutdown.saveIfRestored {
             val asleep = !(getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive
             asleep && states?.let { engine.sleep(it.resumeFile) } == true

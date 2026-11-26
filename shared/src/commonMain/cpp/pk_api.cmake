@@ -75,4 +75,7 @@ target_include_directories(pk_api PUBLIC
 target_link_libraries(pk_api PUBLIC mgba)
 if(ANDROID)
     target_link_libraries(pk_api PUBLIC log)
+    # mLog's thread-logger lookup answered by pk_session.c's __wrap_mCoreThreadLogger (always NULL: no mCoreThread runs
+    # here), never mGBA's, whose pthread_once the emu thread hung in (see there). GNU ld / lld only: not Apple's ld64.
+    target_link_options(pk_api INTERFACE "-Wl,--wrap=mCoreThreadLogger")
 endif()

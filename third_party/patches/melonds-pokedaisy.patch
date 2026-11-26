@@ -1433,6 +1433,38 @@ index 17e656e9..9cc810a5 100644
  protected:
      explicit NDS(NDSArgs&& args, int type, void* userdata) noexcept;
      virtual u32 GetSavestateConfig();
+diff --git a/src/NDSCart.cpp b/src/NDSCart.cpp
+index bfc07f9..8e97231 100644
+--- a/src/NDSCart.cpp
++++ b/src/NDSCart.cpp
+@@ -212,15 +212,22 @@ CartCommon::~CartCommon() = default;
+ u32 CartCommon::Checksum() const
+ {
+     const NDSHeader& header = GetHeader();
+-    u32 crc = CRC32(ROM.get(), 0x40);
++    // PokeDaisy: each part kept inside the ROM. A trimmed dump (a DSi-enhanced cart cut short) names binaries past its
++    // end, and the CRC read off the buffer: a SIGSEGV in every savestate (Crashlytics, Black 2 / White 2).
++    auto part = [this](u32 offset, u32 size, u32 crc) {
++        if (!ROM || offset >= ROMLength) return crc;
++        if (size > ROMLength - offset) size = ROMLength - offset;
++        return CRC32(&ROM[offset], (int) size, crc);
++    };
++    u32 crc = part(0, 0x40, 0);
+ 
+-    crc = CRC32(&ROM[header.ARM9ROMOffset], header.ARM9Size, crc);
+-    crc = CRC32(&ROM[header.ARM7ROMOffset], header.ARM7Size, crc);
++    crc = part(header.ARM9ROMOffset, header.ARM9Size, crc);
++    crc = part(header.ARM7ROMOffset, header.ARM7Size, crc);
+ 
+     if (IsDSi)
+     {
+-        crc = CRC32(&ROM[header.DSiARM9iROMOffset], header.DSiARM9iSize, crc);
+-        crc = CRC32(&ROM[header.DSiARM7iROMOffset], header.DSiARM7iSize, crc);
++        crc = part(header.DSiARM9iROMOffset, header.DSiARM9iSize, crc);
++        crc = part(header.DSiARM7iROMOffset, header.DSiARM7iSize, crc);
+     }
+ 
+     return crc;
 diff --git a/src/OpenGLSupport.cpp b/src/OpenGLSupport.cpp
 index 4cdff2c0..f383894d 100644
 --- a/src/OpenGLSupport.cpp

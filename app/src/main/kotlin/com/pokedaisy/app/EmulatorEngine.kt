@@ -728,13 +728,14 @@ class EmulatorEngine(
         // There's one core for the whole process, so this goes for another engine's loop
         // too (a second game activity while the last one's loop still ran: ARMRunLoop /
         // md5_process SIGSEGVs on Crashlytics, its frames and RA's hash on a freed ROM).
-        coreLoop?.let { old ->
-            runCatching { old.join(5000) }
-            if (old.isAlive) {
-                Log.e("pokedaisy", "emu thread still running, not starting another")
-                loadError = "The previous game is still closing, try again"
-                return
-            }
+        // The wait for it is the new emu thread's, never the caller's: start() runs on the UI thread (onResume, RESTART
+        // GAME), and a 5 s join there was an ANR on Crashlytics (EmulatorEngine.start, 13 players, mostly Unbound).
+        val old = coreLoop?.takeIf { it.isAlive }
+        // Another engine's loop still running its game (an earlier game activity that never stopped it) would never
+        // end by itself: it's told to stop, as its own close would have (its battery save finishes first, in the loop).
+        if (old != null) coreOwner?.get()?.takeIf { it !== this }?.let { other ->
+            Log.w("pokedaisy", "another game's emu thread is still running: stopping it")
+            other.requestStop()
         }
         thread = null
         pendingSuspend = null
@@ -742,7 +743,33 @@ class EmulatorEngine(
         loadError = null
         startNotice = null
         val r = resume
-        thread = Thread({ loop(rom, save, r) }, "pokedaisy-emu").also { coreLoop = it; it.start() }
+        thread = Thread({
+            if (old != null && !awaitLoop(old)) {
+                if (running) {
+                    Log.e("pokedaisy", "emu thread still running, not starting another")
+                    loadError = "The previous game is still closing, try again"
+                }
+                running = false
+                if (r != null) onResumeResult?.invoke(false)
+                return@Thread
+            }
+            loop(rom, save, r)
+        }, "pokedaisy-emu").also { coreLoop = it; coreOwner = java.lang.ref.WeakReference(this); it.start() }
+    }
+
+    /** New emu thread: waits for the last loop to let go of the core; false if it didn't in time or this start was
+     * stopped meanwhile. */
+    private fun awaitLoop(old: Thread): Boolean {
+        val end = System.nanoTime() + OLD_LOOP_WAIT_NANOS
+        while (old.isAlive && running && System.nanoTime() < end) runCatching { old.join(100) }
+        return !old.isAlive && running
+    }
+
+    /** Another engine's [start] found this loop still running its game: it ends after the frame it's on (a suspend
+     * state already asked for is written first: that loop ends by itself after it). */
+    private fun requestStop() {
+        if (pendingSuspend == null) running = false
+        nudgeSleep()
     }
 
     /** Hard stop, no state written. */
@@ -2225,6 +2252,10 @@ class EmulatorEngine(
 
         /** The last loop started on the native core, by any engine (there's one core, `g` in pokedaisy_jni.c). */
         @Volatile private var coreLoop: Thread? = null
+        /** The engine [coreLoop] is the loop of (weak: it holds its activity's callbacks). */
+        @Volatile private var coreOwner: java.lang.ref.WeakReference<EmulatorEngine>? = null
+        /** How long a new loop waits for the last one to end before giving up ([start]). */
+        const val OLD_LOOP_WAIT_NANOS = 10_000_000_000L
         private val coreLock = Any()
 
         /** [dsTouchWanted]: frames the game wants its touch screen before it floats in, and frames without before it goes. */
