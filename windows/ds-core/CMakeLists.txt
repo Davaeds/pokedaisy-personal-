@@ -11,7 +11,7 @@ endif()
 
 get_filename_component(ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 get_filename_component(MELONDS_DIR "${ROOT}/third_party/melonds" ABSOLUTE)
-set(APP ${ROOT}/app/src/main/cpp/nds)
+set(APP ${ROOT}/shared/src/commonMain/cpp/nds)
 
 # melonDS's core library alone: no Qt frontend, no OpenGL, no GDB stub.
 set(BUILD_QT_SDL OFF CACHE BOOL "" FORCE)

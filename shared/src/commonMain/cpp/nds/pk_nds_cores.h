@@ -5,6 +5,7 @@
 #pragma once
 
 #include "pk_nds.h"
+#include <stddef.h>
 
 // X(return type, name, (parameters), (arguments)): the calls that go to the running core. pk_nds_core.cpp defines the
 // public ones from it; both cores define theirs. The ones not here are the cores' own (pk_nds.h says which).
