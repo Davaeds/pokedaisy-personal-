@@ -50,6 +50,7 @@ test('link clicks map to their event', () => {
     { name: 'download_apk', params: { where: 'downloads', version: '1.5.0.1', platform: 'linux' } });
   assert.deepEqual(linkEvent('https://pokedaisy.com/downloads/v1.6.2.2/PokeDaisy-1.6.2.2-windows-x86_64.zip', 'downloads'),
     { name: 'download_apk', params: { where: 'downloads', version: '1.6.2.2', platform: 'windows' } });
+  assert.deepEqual(linkEvent('https://gitlab.com/pokedaisy/pokedaisy', 'nav'), { name: 'link_click', params: { to: 'gitlab', where: 'nav' } });
   assert.deepEqual(linkEvent('https://www.reddit.com/r/PokeDaisy/', 'nav'), { name: 'link_click', params: { to: 'reddit', where: 'nav' } });
   assert.deepEqual(linkEvent('https://buymeacoffee.com/lidor30g', 'page'), { name: 'link_click', params: { to: 'coffee', where: 'page' } });
   assert.equal(linkEvent('https://pokedaisy.com/docs/', 'nav'), null);
