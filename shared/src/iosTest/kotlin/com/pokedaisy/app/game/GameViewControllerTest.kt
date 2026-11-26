@@ -656,14 +656,16 @@ class GameViewControllerTest {
         val draw = NdsDrawController(com.pokedaisy.app.DsFrameSkip(budgetNanos = 14_000_000L))
         // Simulate a slow device where 1x catch-up batches repeatedly have frames == 2 or 3.
         var skippedInCatchUp = 0
-        for (tick in 0 until 20) {
+        var start = 1L
+        for (tick in 0 until 100) {
             val batch = if (tick % 2 == 0) 2 else 3
             var drew = false
             for (frame in 0 until batch) {
                 val plan = draw.plan(rate = 1.0, frame = frame, frames = batch, drewNdsFrame = drew)
                 assertTrue(plan.timed)
                 val cost = if (plan.draw) 19_000_000L else 10_000_000L
-                draw.complete(plan, cost, actuallyDrawn = plan.draw)
+                draw.complete(plan, start, cost, actuallyDrawn = plan.draw)
+                start += 21_000_000L
                 if (plan.draw) drew = true else skippedInCatchUp++
             }
         }
@@ -682,8 +684,9 @@ class GameViewControllerTest {
         val recovery = draw.plan(rate = 1.0, frame = 0, frames = 2, drewNdsFrame = false)
         assertTrue(recovery.draw)
         assertTrue(recovery.timed)
-        draw.complete(recovery, coreNanos = 8_000_000L, actuallyDrawn = false)
-        // Because the previous slow drawnAvg was preserved (not overwritten with 8ms), skip re-engages immediately.
-        assertTrue(draw.dsSkip.skip >= 1, "expected actuallyDrawn=false not to corrupt drawnAvg, got skip=${draw.dsSkip.skip}")
+        draw.complete(recovery, startNanos = start, coreNanos = 8_000_000L, actuallyDrawn = false)
+        // Recovery retains the previous drawn-frame average, but the pacing guard needs fresh samples.
+        assertTrue(draw.dsSkip.describe().startsWith("drawn 19.0 ms"), draw.dsSkip.describe())
+        assertEquals(0, draw.dsSkip.skip)
     }
 }

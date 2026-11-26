@@ -108,7 +108,7 @@ class DsFrameSkip(
         /** Half a second of frames that would fit with fewer skips before taking one away (no flicking back and forth). */
         const val SETTLE_FRAMES = 30
         /** A DS frame (59.83 a second). */
-        val DS_FRAME_NANOS = (1_000_000_000.0 / EmulatorEngine.NDS_FPS).toLong()
+        val DS_FRAME_NANOS = (1_000_000_000.0 / FramePacer.NDS_FPS).toLong()
         /** Behind: frames 5% further apart than the DS's (under ~57 a second). */
         const val BEHIND = 1.05
         /** The frames' spacing averaged over about a second. */

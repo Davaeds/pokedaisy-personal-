@@ -763,7 +763,7 @@ class GameViewController(
             PkApiCore.runFrame()
             val frameDrawn = ndsActive && PkApiCore.ndsFrameDrawn
             if (ndsPlan != null) {
-                dsDraw.complete(ndsPlan, ((CACurrentMediaTime() - coreStart) * 1e9).toLong(), frameDrawn)
+                dsDraw.complete(ndsPlan, (coreStart * 1e9).toLong(), ((CACurrentMediaTime() - coreStart) * 1e9).toLong(), frameDrawn)
             }
             if (frameDrawn) drewNdsFrame = true
             if (!PkApiCore.wideSkipped) pictureWindow = window.takeIf { PkApiCore.wideWidth > 0 }
@@ -848,9 +848,9 @@ internal class NdsDrawController(val dsSkip: DsFrameSkip = DsFrameSkip()) {
         }
     }
 
-    fun complete(plan: Plan, coreNanos: Long, actuallyDrawn: Boolean) {
+    fun complete(plan: Plan, startNanos: Long, coreNanos: Long, actuallyDrawn: Boolean) {
         if (plan.timed) {
-            dsSkip.frameDone(coreNanos, actuallyDrawn)
+            dsSkip.frameDone(startNanos, coreNanos, actuallyDrawn)
         }
     }
 

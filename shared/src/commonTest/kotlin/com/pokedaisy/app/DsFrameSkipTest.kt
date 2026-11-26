@@ -125,10 +125,10 @@ class DsFrameSkipTest {
 
     @Test fun describeFormatsMeasuredAndUnmeasuredState() {
         val s = DsFrameSkip(budget)
-        s.frameDone(10_000_000L, drawn = true)
+        s.frameDone(1L, 10_000_000L, drawn = true)
         assertTrue(s.describe().contains("10.0 ms"))
         assertTrue(s.describe().contains("not measured yet"))
-        s.frameDone(5_000_000L, drawn = false)
+        s.frameDone(20_000_001L, 5_000_000L, drawn = false)
         assertTrue(s.describe().contains("50% of that"))
     }
 }
