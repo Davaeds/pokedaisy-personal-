@@ -51,6 +51,17 @@ class FixtureMemoryReader private constructor(
             return stream!!.use { it.readBytes() }
         }
 
+        /** A fixture directory (e.g. "pbr_battle"); the test skips when it isn't there. */
+        fun dir(path: String): java.io.File {
+            val url = FixtureMemoryReader::class.java.classLoader.getResource("fixtures/$path")
+            Assume.assumeTrue("no fixture fixtures/$path - see test-fixtures/README.md", url != null)
+            return java.io.File(url!!.toURI())
+        }
+
+        /** The fixture directories present (empty without fixtures). */
+        fun keys(): List<String> =
+            FixtureMemoryReader::class.java.classLoader.getResource("fixtures")?.let { java.io.File(it.toURI()).list()?.toList() } ?: emptyList()
+
         /** A dump outside the fixtures: [dir]/ewram.bin + iwram.bin (scripts/verify_ports.py's); skips when absent. */
         fun fromDir(dir: java.io.File): FixtureMemoryReader {
             for (name in listOf("ewram.bin", "iwram.bin")) {
