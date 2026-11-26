@@ -2566,6 +2566,13 @@ ZOOM's steps are whole Game Boy pixels: 7.5 -> 6 / 5 / 4 / 3 on 1080 rows). Addr
 - **Boxes on the field** (the user's call, 2026-11-26): dialogue boxes, the phone's, SAVE's and any other box touching a side run
   on into the bars as in battles (`gbFindBoxes` / `gbBattleLayout` on the field too, without the battle HUDs and the START
   menu's rows). Checked headless on Crystal (a phone call, SAVE) and Yellow (SAVE).
+- **Gen 1's stacked menus** (`gbFindRightBoxesGen1`, 2026-11-26): Gen 1 puts its boxes over each other on the field (ITEM's
+  list over START, USE / TOSS over the list, a dialogue over all of them), so it doesn't take the START box alone: every tile
+  row whose last column is a box's right side moves from that box's left side on (`gbMoveCol`), the whole stack together, the
+  START box's tail under ITEM too; a box over another moves from the lower box's side where that side carries on from the rows
+  next to it. '│' is one tile on both sides: a column of them hanging from a '┐' is a right side. A stack that a box from the
+  left covers (SAVE's YES / NO over its info box) would show what that box hid once moved, so it stays and stretches like a
+  battle's. Checked headless on Yellow (START, ITEM, USE / TOSS, a key item's "not the time" text, SAVE); Crystal unchanged.
 - **OAM past the edges**: an NPC walking off the right edge keeps its objects at x 168-176 for the step, one walking off
   the left / top wraps; only Gen 1's cleared entries (y $A0) are skipped. An RAM-drawn NPC is left out only where OAM has
   all four of its objects less than a step from where it stands (any one object that near also matched the next NPC

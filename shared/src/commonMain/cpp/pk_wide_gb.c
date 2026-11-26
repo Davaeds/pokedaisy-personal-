@@ -1598,9 +1598,74 @@ static void gbBattleLayout(const uint32_t* frame, uint32_t* out, struct PkWideVi
 static int gbStartBl, gbStartRows;   // the START menu's box on the field this frame: its left column, its tile rows; 0 none
 static bool gbStartDesc;             // ... and Crystal's item description beside it
 static bool gbStartFramed;           // ... framed: the START box's '└' '┘' on screen and the description's row 17 blank
+static int8_t gbMoveCol[18];         // per tile row: the column from which it moves right, the box there; 0 none
+
+/** Gen 1's menus on the field stack their boxes (ITEM over START, USE / TOSS over ITEM, SAVE's over START, a YES / NO over a
+ * dialogue): each tile row whose last column is a box's right side moves from that box's left side on, so every box
+ * touching the right comes off it together, the START menu's tail under ITEM too. A box the whole width across stays:
+ * gbBattleLayout insets it. '│' is one tile on both sides: a column of them is a left side unless it hangs from a '┐'. */
+static int gbSideAt(int j, int i) {   // 1 a box's left side at (row j, column i), -1 a right side, 0 no border
+    int t = gbScreen[j][i];
+    if (t == 0x79 || t == 0x7D) return 1;
+    if (t == 0x7B || t == 0x7E) return -1;
+    if (t != 0x7C) return 0;
+    int k = j - 1;
+    while (k >= 0 && gbScreen[k][i] == 0x7C) k--;
+    return k >= 0 && gbScreen[k][i] == 0x7B ? -1 : 1;
+}
+
+/** The first border left of column `from` in row j: its column when a left side, -(column + 1) when a right side, 0 none. */
+static int gbBorderLeftOf(int j, int from) {
+    for (int i = from - 1; i > 0; i--) {
+        int side = gbSideAt(j, i);
+        if (side > 0) return i;
+        if (side < 0) return -(i + 1);
+    }
+    return 0;
+}
+
+static bool gbFindRightBoxesGen1(void) {
+    memset(gbMoveCol, 0, sizeof(gbMoveCol));
+    gbStartRows = 0;
+    gbStartDesc = gbStartFramed = false;
+    if (!(gbLcdc & 0x80) || (gbSrcX & 7) || (gbSrcY & 7)) return false;
+    bool any = false, covered[18] = {false};
+    for (int j = 0; j < 18; j++) {
+        int r = gbScreen[j][19];
+        if (r != 0x7B && r != 0x7C && r != 0x7E) continue;
+        int c = gbBorderLeftOf(j, 19);
+        if (c < 0) { c = -c; covered[j] = true; }   // a box from the left over this one (SAVE's YES / NO)
+        if (c > 0 && c < 19) { gbMoveCol[j] = (int8_t) c; any = true; }
+    }
+    // A box over another (USE / TOSS over ITEM's list): the rows it covers move from the lower box's side too, where that
+    // side carries on from the rows next to them.
+    for (bool changed = any; changed;) {
+        changed = false;
+        for (int j = 0; j < 18; j++) {
+            if (!gbMoveCol[j]) continue;
+            int c = gbBorderLeftOf(j, gbMoveCol[j]);
+            if (c <= 0) continue;
+            if ((j > 0 && gbMoveCol[j - 1] == c) || (j < 17 && gbMoveCol[j + 1] == c)) { gbMoveCol[j] = (int8_t) c; changed = true; }
+        }
+    }
+    // Boxes a box from the left covers: moved, what it hid would show, and that isn't on screen. Those rows (and the rest
+    // of their stack) stay where they are and stretch like a battle's instead.
+    any = false;
+    for (int j = 0; j < 18;) {
+        if (!gbMoveCol[j]) { j++; continue; }
+        int k = j;
+        bool hidden = false;
+        while (k < 18 && gbMoveCol[k]) hidden |= covered[k++];
+        if (hidden) memset(gbMoveCol + j, 0, (size_t) (k - j));
+        else any = true;
+        j = k;
+    }
+    return any;
+}
 
 static bool gbFindStartBox(void) {
     gbStartRows = 0;
+    memset(gbMoveCol, 0, sizeof(gbMoveCol));
     if (!(gbLcdc & 0x80) || (gbSrcX & 7) || (gbSrcY & 7) || gbScreen[0][19] != 0x7B) return false;
     int bl = -1;
     for (int i = 18; i > 0; i--) if (gbScreen[0][i] == 0x79) { bl = i; break; }
@@ -1623,13 +1688,16 @@ static bool gbFindStartBox(void) {
         for (int i = 0; i < GB_DESC_COLS; i++) if (gbScreen[17][i] != GB_SPACE) { framed = false; break; }
     gbStartBl = bl;
     gbStartRows = rows;
+    for (int j = 0; j < rows; j++) gbMoveCol[j] = (int8_t) bl;
     gbStartDesc = desc;
     gbStartFramed = framed;
     return true;
 }
 
 static void gbFieldMenuLayout(const uint32_t* frame, uint32_t* out, struct PkWideView v) {
-    if (!gbStartRows) return;
+    bool anyRow = false;
+    for (int j = 0; j < 18; j++) if (gbMoveCol[j]) anyRow = true;
+    if (!anyRow) return;
     if (gbMix < 256 || gbRawView.x != v.x || gbRawView.y != v.y || gbRawView.w != v.w || gbRawView.h != v.h) return;
     int bl = gbStartBl, rows = gbStartRows;
     int right = v.x + v.w - GBW, inset = v.w * 11 / 128, shift = right - inset;
@@ -1641,8 +1709,8 @@ static void gbFieldMenuLayout(const uint32_t* frame, uint32_t* out, struct PkWid
         const uint32_t* f = frame + Y * GBW;
         const uint32_t* raw = gbRaw + j * v.w;
         uint32_t* row = out + j * v.w;
-        if (Y < rows * GB_TILE) {
-            int a = bl * GB_TILE;
+        if (gbMoveCol[Y / GB_TILE]) {
+            int a = gbMoveCol[Y / GB_TILE] * GB_TILE;
             for (int X = a; X < a + shift && X < GBW; X++) if (X - v.x >= 0 && X - v.x < v.w) row[X - v.x] = raw[X - v.x];
             for (int X = GBW - 1; X >= a; X--) if (X + shift - v.x >= 0 && X + shift - v.x < v.w) row[X + shift - v.x] = f[X];
         }
@@ -1933,7 +2001,7 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
         if (gbGen == 2) gbObjsOffScreenCrystal(s, ox, oy);
         else gbObjsOffScreen(s, ox, oy);
         gbNOver = 0;
-        gbDrawWhole = gbFindStartBox();
+        gbDrawWhole = gbGen == 2 ? gbFindStartBox() : gbFindRightBoxesGen1();
         gbDraw(s, ox, oy, v.x, v.y, v.w, v.h, gbRaw, v.w, alpha, false);
         gbDrawWhole = false;
         gbRawView = v;
@@ -1964,6 +2032,8 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
             gbHudFoe = false;
             for (int j = 0; j < 5; j++) gbHudMine[j] = -1;
             if (gbStartRows) memset(gbBoxRow, 0, (size_t) gbStartRows * GB_TILE);
+            if (gbGen == 1)
+                for (int Y = 0; Y < GBH; Y++) if (gbMoveCol[Y / GB_TILE]) gbBoxRow[Y] &= (uint8_t) ~0x0A;
         }
         gbBattleLayout(frame, out, v);
     }
