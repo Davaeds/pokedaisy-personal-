@@ -334,7 +334,9 @@ internal class SteadyClipPlayback(
                 return !isStale(gen)
             }
 
-            var canPromote = true
+            // If clip.intro was requested but failed to open, keep playing the loop but skip LRU promotion so a
+            // loop-only buffer isn't cached under a ClipId/stamp that expects an intro.
+            var canPromote = clip.intro == null || introFile != null
             if (offset.insideIntro && introFile != null && fullIntro != null) {
                 val startFrame = offset.frame.toInt().coerceIn(0, (introTotal - 1).coerceAtLeast(0))
                 val introPrefixMissing = seekToOffset(introFile, startFrame, fullIntro)
@@ -462,7 +464,7 @@ internal class SteadyClipPlayback(
             if (isStale(gen) || !canPromote) return
             val readyIntro = fullIntro?.takeIf { it.frameLength > 0u }
             val latestStamp = currentStamp(clip)
-            if (latestStamp != null && (stamp == null || latestStamp == stamp)) {
+            if (stamp != null && latestStamp == stamp) {
                 putCached(id, DecodedClip(fullLoop, readyIntro, latestStamp), startCacheEpoch)
             }
         } catch (error: Throwable) {
