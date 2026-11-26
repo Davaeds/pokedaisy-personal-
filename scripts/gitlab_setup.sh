@@ -37,7 +37,13 @@ api() {
     local method="$1" path="$2"; shift 2
     local out code
     out="$(mktemp)"
-    code="$(curl -sS -o "$out" -w '%{http_code}' -X "$method" -H "PRIVATE-TOKEN: $GITLAB_TOKEN" "$API$path" "$@")"
+    code="$(curl -sS -o "$out" -D "$out.h" -w '%{http_code}' -X "$method" -H "PRIVATE-TOKEN: $GITLAB_TOKEN" "$API$path" "$@")"
+    if [ "$code" = 429 ]; then
+        # GitLab counts a request whose token it doesn't accept as unauthenticated traffic from this address.
+        echo "!! GitLab's rate limit ($(sed -n 's/^ratelimit-name: //Ip' "$out.h" | tr -d '\r'), resets $(sed -n 's/^ratelimit-resettime: //Ip' "$out.h" | tr -d '\r')). If it says unauthenticated, GitLab didn't take the token." >&2
+        rm -f "$out" "$out.h"; exit 1
+    fi
+    rm -f "$out.h"
     if [ "${code:0:1}" != 2 ] && [ "${TOLERATE:-0}" != 1 ]; then
         echo "!! $method $path: HTTP $code: $(head -c 300 "$out")" >&2
         rm -f "$out"; return 1
@@ -63,8 +69,25 @@ protect_branch() {
     fi
 }
 
-protect() {
+check_token() {
+    local who
+    local code
+    code="$(curl -s -o /dev/null -w '%{http_code}' -H "PRIVATE-TOKEN: $GITLAB_TOKEN" "$API/user")"
+    case "$code" in
+        200) ;;
+        401) echo "GitLab answered 401: it doesn't know this token (mistyped, revoked or expired). Make a personal access token"
+             echo "under Preferences > Access tokens, signed in as the project's owner, with the api scope."; exit 1 ;;
+        403) echo "GitLab answered 403: the token is valid but lacks the api scope. Make one with the api scope."; exit 1 ;;
+        429) echo "GitLab's rate limit (429): wait a few minutes and run this again."; exit 1 ;;
+        *) echo "GitLab answered $code to the token check"; exit 1 ;;
+    esac
+    case "$GITLAB_TOKEN" in glpat-*) ;; *) echo "(the token doesn't start with glpat-: it may not be a personal access token)";; esac
+    who="$(api GET /user)"
+    echo "signed in as $(printf '%s' "$who" | python3 -c 'import json,sys;print(json.load(sys.stdin)["username"])')"
     api GET "/projects/$pid" >/dev/null || { echo "can't read $PROJECT_PATH with this token"; exit 1; }
+}
+
+protect() {
     for b in main dev 'ci/*'; do protect_branch "$b"; done
 
     TOLERATE=1 api DELETE "/projects/$pid/protected_tags/%2A" >/dev/null || true
@@ -130,6 +153,7 @@ PY
     echo "or the ROM tests can't read $ROM_DIR (macOS keeps background services out of Downloads)."
 }
 
+check_token
 case "$what" in
     all) protect; runners ;;
     protect) protect ;;

@@ -2699,9 +2699,9 @@ forks / PR builds have `BuildConfig.CRASHLYTICS = false` and no row or ask. ui-p
 **CI / releases** (docs/RELEASING.md; on GitLab since 2026-11-26, gitlab.com/pokedaisy/pokedaisy, the GitHub account
 suspended): `.gitlab-ci.yml` runs every job on the owner's Mac, on two **protected** runners (`pokedaisy-mac`, the shell
 executor: Android, ui-preview, iOS, the ROM tests, releases; `pokedaisy-docker`: Linux / Windows / 3DS in x86_64 images),
-each refusing all but the owner's jobs on protected refs (`scripts/gitlab_runner_check.sh` as its pre_build_script). CI on
-pushes to `main` / `ci/*` and tags (push a branch to `ci/<name>` to test it), the platform jobs on `dev` when their files
-change, no nightly (the owner's call), no merge request pipelines. A `v<versionName>` tag from `make release` builds
+each refusing all but the owner's jobs on protected refs (`scripts/gitlab_runner_check.sh` as its pre_build_script). Full CI on
+`ci/*` and tags (push a branch to `ci/<name>` to test it), only the fast checks on `main` (the tag runs everything), the
+platform jobs on `dev` when their files change, no nightly (the owner's call), no merge request pipelines. A `v<versionName>` tag from `make release` builds
 everything into the draft (`stage-files`' artifacts) and waits for the manual **PUBLISH** job (`scripts/ci/publish.sh`: R2,
 the website, the GitLab release linking to dl.pokedaisy.com); the files stay on the website, never GitLab. Job steps live in
 `scripts/ci/*.sh` (runnable by hand). No secret is stored in GitLab: the release key, `google-services.json`, build secrets

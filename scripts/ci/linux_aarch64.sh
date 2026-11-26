@@ -2,6 +2,8 @@
 # The AArch64 host (TrimUI toolchain, tested under QEMU), its cores, then the TrimUI / PortMaster / libretro / NXRedux
 # zips into $2. $1 caches the checksum-pinned SDK (.gitlab-ci.yml's linux-aarch64; was linux.yml's trimui job).
 set -euxo pipefail
+# armGBA builds itself with LTO (-flto=auto): under make -jN GCC's lto-wrapper wants make's jobserver and loses its
+# pipes ("write jobserver: Bad file descriptor"), so its builds run without -j (GCC splits the link work itself).
 sdk="$1"; out="$2"
 tmp="$(mktemp -d)"
 python3 linux/setup_trimui_sdk.py "$sdk"
@@ -18,7 +20,7 @@ ctest --test-dir linux/build-arm --output-on-failure
 cmake -S libretro -B build/gbc-arm -DCMAKE_TOOLCHAIN_FILE="$PWD/linux/trimui-toolchain.cmake" -DCMAKE_BUILD_TYPE=Release
 cmake --build build/gbc-arm -j4 --target pokedaisy_gbc_libretro
 cmake -S libretro/armgba -B build/gba-arm -DCMAKE_TOOLCHAIN_FILE="$PWD/libretro/aarch64.cmake" -DCMAKE_BUILD_TYPE=Release
-cmake --build build/gba-arm -j4 --target pokedaisy_gba_libretro
+cmake --build build/gba-arm --target pokedaisy_gba_libretro
 cmake -S linux/libretro-ds -B build/ds-arm -DCMAKE_TOOLCHAIN_FILE="$PWD/linux/trimui-toolchain.cmake" \
     -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
 cmake --build build/ds-arm -j4 --target pokedaisy_ds_libretro

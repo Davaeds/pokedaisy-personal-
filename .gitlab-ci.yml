@@ -13,7 +13,9 @@
 # GitLab: the release jobs read the key and the Firebase / Cloudflare logins from the Mac.
 #
 # What runs when (as on GitHub):
-#   - a push to main or ci/<anything> (push a branch there to test it before merging), and every v* tag: everything.
+#   - a push to ci/<anything> (push a branch there to test it before merging), and every v* tag: everything.
+#   - a push to main: the fast checks only (translations, game data and generators, the core's C API, the manual and
+#     the website): main is merged into just before a release, and the tag runs everything again (the owner's call).
 #   - a push to dev: the platform jobs whose files changed (Linux, Windows, 3DS, libretro, the co-op relay).
 #   - a v* tag: also the ROM-backed tests, the signed APK and every platform's files, then a manual PUBLISH job (the
 #     owner's click: R2, the website, the GitLab release). There is no nightly pipeline (the owner's call, 2026-11-26).
@@ -41,7 +43,10 @@ default:
 # ---------------------------------------------------------------------------------------------------------------------
 # Rules
 
-.full: &full # main, ci/*, tags, a run from the web UI
+.full: &full # ci/*, tags, a run from the web UI
+  - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
+
+.fast: &fast # the full set's places, and main (a few minutes: main is tagged right after, and the tag runs everything)
   - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
 
 .tag_only: &tag_only
@@ -114,7 +119,7 @@ ui-preview:
 core-api:
   stage: check
   extends: .ubuntu24
-  rules: *full
+  rules: *fast
   timeout: 20m
   script:
     - *apt_base
@@ -126,15 +131,17 @@ core-api:
 generated:
   stage: check
   extends: .mac
-  rules: *full
+  rules: *fast
   timeout: 15m
   script:
+    - python3 scripts/check_translations.py
+    - python3 scripts/gen_gamedata.py --check && python3 scripts/gen_nds_ports.py --check && python3 scripts/gen_area_maps.py --check
     - make gen-check
 
 docs:
   stage: check
   extends: .mac_node
-  rules: *full
+  rules: *fast
   timeout: 20m
   script:
     - cd website && npm ci && npm install --prefix functions --no-audit --no-fund # functions/ has no lockfile; cloud.test.js reads it
@@ -184,7 +191,7 @@ ios-app:
   - .gitlab-ci.yml
 
 .linux_rules: &linux_rules
-  - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
+  - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
   - if: $CI_COMMIT_BRANCH == "dev"
     changes: *linux_changes
 
@@ -227,7 +234,7 @@ linux-ds-experiment:
   stage: build
   extends: .ubuntu24
   rules:
-    - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
     - if: $CI_COMMIT_BRANCH == "dev"
       changes: [linux/dsperate/**/*, third_party/dsperate, .gitlab-ci.yml]
   needs: []
@@ -245,7 +252,7 @@ libretro:
   stage: build
   extends: .ubuntu22
   rules:
-    - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
     - if: $CI_COMMIT_BRANCH == "dev"
       changes: [libretro/**/*, linux/**/*, 3ds/**/*, third_party/mgba, third_party/armgba, third_party/zlib, gamedata/**/*, .gitlab-ci.yml]
   needs: []
@@ -261,7 +268,7 @@ windows:
   extends: .docker
   image: { name: "fedora:41@sha256:f1a3fab47bcb3c3ddf3135d5ee7ba8b7b25f2e809a47440936212a3a50957f3d", docker: { platform: linux/amd64 } }
   rules:
-    - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
     - if: $CI_COMMIT_BRANCH == "dev"
       changes: [windows/**/*, linux/**/*, libretro/**/*, 3ds/core/**/*, 3ds/desktop/pd_png.*, app/src/main/cpp/**/*, shared/src/commonMain/cpp/**/*, third_party/mgba, third_party/armgba, third_party/melonds, third_party/zlib, third_party/dsperate-lr, third_party/patches/**/*, .gitlab-ci.yml]
   needs: []
@@ -279,7 +286,7 @@ windows:
   stage: check
   extends: .ubuntu24
   rules: &threeds_rules
-    - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
     - if: $CI_COMMIT_BRANCH == "dev"
       changes: [3ds/**/*, gamedata/**/*, shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/**/*, third_party/mgba, third_party/armgba, third_party/gpsp, .gitlab-ci.yml]
   timeout: 30m
@@ -313,7 +320,7 @@ coop-relay-test:
   stage: check
   extends: .mac
   rules:
-    - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
     - if: $CI_COMMIT_BRANCH == "dev"
       changes: [server/coop-relay/**/*, .gitlab-ci.yml]
   timeout: 20m
@@ -330,10 +337,11 @@ coop-relay-deploy:
     - if: $CI_COMMIT_BRANCH == "main"
       changes: [server/coop-relay/**/*]
       when: manual
-  needs: [coop-relay-test]
+  needs: []
   interruptible: false
   allow_failure: true
   script:
+    - ./gradlew --no-daemon -p server/coop-relay test
     - server/coop-relay/deploy/gcp/deploy.sh
 
 # ---------------------------------------------------------------------------------------------------------------------

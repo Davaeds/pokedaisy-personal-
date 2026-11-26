@@ -2,6 +2,8 @@
 # The x86_64 Linux host, its three cores and their tests, then the Linux / libretro zips into $1
 # (.gitlab-ci.yml's linux-x86_64; was linux.yml's native job).
 set -euxo pipefail
+# armGBA builds itself with LTO (-flto=auto): under make -jN GCC's lto-wrapper wants make's jobserver and loses its
+# pipes ("write jobserver: Bad file descriptor"), so its builds run without -j (GCC splits the link work itself).
 out="$1"
 tmp="$(mktemp -d)"
 make -C 3ds test-host-display test-configs-gen test-tr preview test-scroll
@@ -26,7 +28,7 @@ for rom in diagnostic.gb diagnostic.gba; do
 done
 PD_MODERN_THROTTLE=1 PD_LEGACY_FF=1 "$tmp/pd-core-test" "$tmp/pd-gb/pokedaisy_gbc_libretro.so" "$tmp/diagnostic.gba" "$tmp/pd-saves"
 cmake -S libretro/armgba -B "$tmp/pd-gba" -DCMAKE_BUILD_TYPE=Release
-cmake --build "$tmp/pd-gba" --target pokedaisy_gba_libretro -j4
+cmake --build "$tmp/pd-gba" --target pokedaisy_gba_libretro
 sh libretro/test/check_exports.sh "$tmp/pd-gba/pokedaisy_gba_libretro.so"
 PD_LEGACY_FF=1 "$tmp/pd-core-test" "$tmp/pd-gba/pokedaisy_gba_libretro.so" "$tmp/diagnostic.gba" "$tmp/pd-saves"
 
