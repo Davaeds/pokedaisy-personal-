@@ -13,7 +13,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.pokedaisy.app.Prefs
-import com.pokedaisy.app.achievements.RaSession
+import com.pokedaisy.app.companion.CompanionAchievements
 import com.pokedaisy.app.companion.FieldHudPart
 import com.pokedaisy.app.companion.FieldHudStyle
 import com.pokedaisy.app.companion.PokemonPicturesSwitch
@@ -52,7 +52,7 @@ fun MoveLearningOverlay(
 @Composable
 fun GameOverlayAlerts(
     snapshot: SnapshotView,
-    achievements: RaSession,
+    achievements: CompanionAchievements?,
     itemPopupsOn: Boolean,
     itemToastReset: Int,
     clearTopPx: Int,
