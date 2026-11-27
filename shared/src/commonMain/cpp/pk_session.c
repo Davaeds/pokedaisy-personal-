@@ -446,6 +446,13 @@ int64_t pk_api_call(uint32_t fn, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t
     return (int64_t) result;
 }
 
+int64_t pk_api_call6(uint32_t fn, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4, uint32_t a5) {
+    const uint32_t args[6] = {a0, a1, a2, a3, a4, a5};
+    uint32_t result;
+    if (!g.core || !pk_call_args(g.core, fn, args, 6, &result)) return -1;
+    return (int64_t) result;
+}
+
 bool pk_api_gb_call_at(uint32_t at, uint16_t fn, uint8_t a, uint8_t b, uint16_t hl) {
     return pk_gb_call_at(g.core, at, fn, a, b, hl, at > 0xFFFFu ? 4 : 2);
 }

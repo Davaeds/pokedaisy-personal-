@@ -66,21 +66,32 @@ object WildPin {
         val size: Int get() = raw.size
     }
 
-    /** A pin: [species] on map [group].[num] (its wild set [set]) for [slots]' method, every slot at [minLevel]..[maxLevel]. */
+    /** A pin: [species] on map [group].[num] (its wild set [set]) for [slotSets]' method, every slot across all active
+     * time-of-day tables ([slotSets]) at [minLevel]..[maxLevel]. Single-set games have one element in [slotSets] / [blocks]. */
     class Pin internal constructor(
         val species: Int, val group: Int, val num: Int, val set: Int,
-        val slots: Slots, val minLevel: Int, val maxLevel: Int,
+        val slotSets: List<Slots>, val minLevel: Int, val maxLevel: Int,
     ) {
+        /** The primary slot array (first of [slotSets]; the only one on single-set games). */
+        val slots: Slots get() = slotSets.first()
         val method: Method get() = slots.method
 
-        /** The block that puts it in: the method's slots rewritten, guarded by the file's bytes' CRC32. */
-        val block: RomBlock = RomBlock(slots.addr.toInt(), crc(slots.bytes), blockBytes(species, minLevel, maxLevel, slots.method.slots))
+        /** The blocks that put it in: each active table's slots rewritten, guarded by its file bytes' CRC32. */
+        val blocks: List<RomBlock> = run {
+            val data = blockBytes(species, minLevel, maxLevel, method.slots)
+            slotSets.map { s -> RomBlock(s.addr.toInt(), crc(s.bytes), data) }
+        }
+
+        /** The primary block (first of [blocks]; the only one on single-set games). */
+        val block: RomBlock get() = blocks.first()
 
         fun onMap(group: Int, num: Int): Boolean = group == this.group && num == this.num
 
-        /** mgba_dump's `romblocks` line (headless checks of exactly what the app puts in). */
-        fun toText(): String = "block ${hex8(block.addr)} ${hex8(block.crc)} " +
-            block.data.joinToString("") { (it.toInt() and 0xFF).toString(16).uppercase().padStart(2, '0') } + "\n"
+        /** mgba_dump's `romblocks` lines (headless checks of exactly what the app puts in). */
+        fun toText(): String = blocks.joinToString("") { b ->
+            "block ${hex8(b.addr)} ${hex8(b.crc)} " +
+                b.data.joinToString("") { (it.toInt() and 0xFF).toString(16).uppercase().padStart(2, '0') } + "\n"
+        }
     }
 
     /** The species' level range over its own slots in [bytes] (slots that can't be real are skipped, as HERE does), or
@@ -107,17 +118,38 @@ object WildPin {
     }
 
     /** [species] pinned on map [group].[num] from its [slots] (one method's), or null when they don't hold it. */
-    fun pin(species: Int, group: Int, num: Int, set: Int, slots: Slots): Pin? {
-        if (!romAddr(slots.addr, slots.method.blockBytes)) return null
-        val range = levelRange(slots.bytes, species, slots.method) ?: return null
-        return Pin(species, group, num, set, slots, range.first, range.last)
+    fun pin(species: Int, group: Int, num: Int, set: Int, slots: Slots): Pin? =
+        pin(species, group, num, set, listOf(slots))
+
+    /**
+     * [species] pinned on map [group].[num] across all active encounter tables [slotSets] for one method (e.g. every
+     * time-of-day set on `pokeemerald-expansion` ROMs), or null when none of them hold [species] or any table is invalid
+     * / overlaps another. Identical ROM addresses are deduplicated so the overlay never sees duplicate ranges.
+     */
+    fun pin(species: Int, group: Int, num: Int, set: Int, slotSets: List<Slots>): Pin? {
+        if (slotSets.isEmpty() || species <= 0) return null
+        val method = slotSets.first().method
+        val size = method.blockBytes
+        val unique = ArrayList<Slots>(slotSets.size)
+        val seen = HashSet<Long>(slotSets.size)
+        for (s in slotSets) {
+            if (s.method != method || !romAddr(s.addr, size) || s.bytes.size != size) return null
+            if (!seen.add(s.addr)) continue
+            if (unique.any { u -> s.addr < u.addr + size && u.addr < s.addr + size }) return null
+            unique += s
+        }
+        val ranges = unique.mapNotNull { levelRange(it.bytes, species, method) }
+        if (ranges.isEmpty()) return null
+        return Pin(species, group, num, set, unique, ranges.minOf { it.first }, ranges.maxOf { it.last })
     }
 
-    /** The games so far: retail English FireRed rev 1, LeafGreen rev 0 / 1 and Emerald, and Monomyth v1.0 / v1.1 (vanilla's
-     * 20-byte wild headers and 12 land slots; its ROUTE 1 slots end where the next WildPokemonInfo starts), by their GUIDE
-     * tables (the Poller drops them where the ROM doesn't match; other hacks have their own). */
-    fun offered(t: GuideTables?): Boolean = t != null && t.wildLayout == null && (
-        t === GUIDE_TABLES_FIRERED_REV1 || t === GUIDE_TABLES_LEAFGREEN_REV0 || t === GUIDE_TABLES_LEAFGREEN_REV1 ||
+    /** The games so far: retail English FireRed rev 1, LeafGreen rev 0 / 1 and Emerald, Monomyth v1.0 / v1.1 (vanilla's
+     * 20-byte wild headers and 12 land slots), and `pokeemerald-expansion` ROMs with standard multi-time-of-day tables
+     * (`wildSets > 1`, `wildLayout == null`, `wildHeaders != 0`), by their GUIDE tables (the Poller drops them where
+     * the ROM doesn't match). */
+    fun offered(t: GuideTables?): Boolean = t != null && t.wildLayout == null && t.wildHeaders != 0L && (
+        t.wildSets > 1 ||
+            t === GUIDE_TABLES_FIRERED_REV1 || t === GUIDE_TABLES_LEAFGREEN_REV0 || t === GUIDE_TABLES_LEAFGREEN_REV1 ||
             t === GUIDE_TABLES_EMERALD || t === GUIDE_TABLES_MONOMYTH || t === GUIDE_TABLES_MONOMYTH_V1_1
         )
 
@@ -130,8 +162,8 @@ object WildPin {
     }
 
     /** Every block to put in at once ([com.pokedaisy.app.MgbaCore.pkRomBlocks] replaces whatever was in): PLAYER LOOK's
-     * [look] blocks, then the pin's. */
-    fun withPin(look: List<RomBlock>, pin: Pin?): List<RomBlock> = if (pin == null) look else look + pin.block
+     * [look] blocks, then all of the pin's blocks. */
+    fun withPin(look: List<RomBlock>, pin: Pin?): List<RomBlock> = if (pin == null) look else look + pin.blocks
 
     /** A battle just started with [battleTypeFlags] (null = not readable): whether it ends the pin - a wild one does, a
      * trainer's doesn't (the land slots played no part); one that can't be read ends it (a pin is one encounter). */

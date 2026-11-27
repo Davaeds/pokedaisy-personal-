@@ -69,6 +69,8 @@ bool pk_api_call_safe(void);
 /** Call an existing GBA Thumb function, preserving the CPU context. Returns unsigned r0 as int64_t,
  * or -1 if unavailable/unsafe/timed out. Game thread between frames; memory effects are not rolled back. */
 int64_t pk_api_call(uint32_t fn, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
+/** Same as pk_api_call, passing two additional 32-bit stack arguments [sp+0]=a4, [sp+4]=a5 (AAPCS). */
+int64_t pk_api_call6(uint32_t fn, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4, uint32_t a5);
 /** Let a GB game reach [at], then arrange its call of [fn] with A/B/HL (at most two HALT waits).
  * Returns once scheduled, not when fn returns. Game thread between frames; false on GBA/no game. */
 bool pk_api_gb_call_at(uint32_t at, uint16_t fn, uint8_t a, uint8_t b, uint16_t hl);

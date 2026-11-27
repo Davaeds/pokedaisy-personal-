@@ -358,22 +358,35 @@ object GuideRomSource {
             .getOrNull()?.also { encounters[key or (set shl 16)] = it }
     }
 
-    /** WILD PIN ([WildPin]): map [group].[num]'s slot array for [method] as the file has it - where it is and its slots'
-     * bytes - from the header [encounters] reads; null when the map has none. */
-    fun pinSlots(t: GuideTables, method: WildPin.Method, group: Int, num: Int, set: Int = 0): WildPin.Slots? {
+    /** WILD PIN ([WildPin]): map [group].[num]'s primary slot array for [method] as the file has it - where it is and
+     * its slots' bytes - from the header [encounters] reads; null when the map has none. */
+    fun pinSlots(t: GuideTables, method: WildPin.Method, group: Int, num: Int, set: Int = 0): WildPin.Slots? =
+        pinSlotSets(t, method, group, num, set).firstOrNull()
+
+    /**
+     * WILD PIN ([WildPin]): every distinct slot array for [method] on map [group].[num] across its time-of-day sets
+     * ([GuideTables.wildSets]), starting from [GuideTables.wildSet]; empty when the map has none. Single-set tables
+     * return at most one element (identical to [pinSlots]).
+     */
+    fun pinSlotSets(t: GuideTables, method: WildPin.Method, group: Int, num: Int, set: Int = 0): List<WildPin.Slots> {
         sync(t)
         return runCatching {
-            val hdr = headerIndex(t)[group shl 8 or num]?.let { alternateHeader(t, it, set) } ?: return@runCatching null
+            val hdr = headerIndex(t)[group shl 8 or num]?.let { alternateHeader(t, it, set) } ?: return@runCatching emptyList()
             val h = rd(hdr, wildHeaderStride(t))
-            val sets = listOf(t.wildSet) + (0 until t.wildSets).filter { it != t.wildSet }
             val m = method.index
-            val info = t.wildLayout?.let { l -> u32le(h, 4 + 4 * l.place(m)) }
-                ?: sets.map { u32le(h, 4 + it * wildSetStride(t) + 4 * m) }.firstOrNull { it != 0L } ?: 0L
-            if (!Gfx.inRom(info)) return@runCatching null
-            val mons = u32le(rd(info + 4, 4), 0)
-            if (!Gfx.inRom(mons)) return@runCatching null
-            WildPin.Slots(mons, rd(mons, method.blockBytes), method)
-        }.onFailure { Logs.w("$method slots $group.$num failed", it) }.getOrNull()
+            val infos = t.wildLayout?.let { l -> listOf(u32le(h, 4 + 4 * l.place(m))) }
+                ?: (listOf(t.wildSet) + (0 until t.wildSets).filter { it != t.wildSet })
+                    .map { s -> u32le(h, 4 + s * wildSetStride(t) + 4 * m) }
+            val out = ArrayList<WildPin.Slots>(infos.size)
+            val seen = HashSet<Long>(infos.size)
+            for (info in infos) {
+                if (!Gfx.inRom(info)) continue
+                val mons = u32le(rd(info + 4, 4), 0)
+                if (!Gfx.inRom(mons) || !seen.add(mons)) continue
+                out += WildPin.Slots(mons, rd(mons, method.blockBytes), method)
+            }
+            out
+        }.onFailure { Logs.w("$method slots $group.$num failed", it) }.getOrDefault(emptyList())
     }
 
     /** The header [set] places after the map's first ([first]), as the game counts them - only while it's still

@@ -202,8 +202,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val set = t.wildSetOf(group, num, snap.progress)
         lookGender.launch {
             val pin = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                com.pokedaisy.app.companion.data.GuideRomSource.pinSlots(t, method, group, num, set)
-                    ?.let { com.pokedaisy.app.companion.data.WildPin.pin(species, group, num, set, it) }
+                com.pokedaisy.app.companion.data.WildPin.pin(
+                    species, group, num, set,
+                    com.pokedaisy.app.companion.data.GuideRomSource.pinSlotSets(t, method, group, num, set),
+                )
             }
             if (pin == null) {
                 Log.w("pokedaisy", "wild pin: species $species isn't in $group.$num's $method slots")

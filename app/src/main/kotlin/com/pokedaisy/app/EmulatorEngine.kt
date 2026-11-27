@@ -870,6 +870,8 @@ class EmulatorEngine(
 
     private val gameCalls = object : com.pokedaisy.app.companion.data.GameCalls {
         override fun call(fn: Long, a0: Int, a1: Int, a2: Int, a3: Int) = MgbaCore.pkCall(fn, a0, a1, a2, a3)
+        override fun call6(fn: Long, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5: Int) =
+            MgbaCore.pkCall6(fn, a0, a1, a2, a3, a4, a5)
         override fun read(addr: Long, len: Int) = InProcessReader.readCoreMemory(addr, len)
         override fun write(addr: Long, bytes: ByteArray) = MgbaCore.pkWriteBytes(addr, bytes)
         override fun rom(off: Long, len: Int) = MgbaCore.pkRomRead(off, len)
