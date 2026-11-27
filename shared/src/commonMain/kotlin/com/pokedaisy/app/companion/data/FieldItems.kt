@@ -128,11 +128,13 @@ data class PartyItemFns(
     /** What USE works on: medicine (one Pokémon), PP items for one move / for all of them. */
     val medicine: Set<Int> = MEDICINE_ITEMS,
     val ppOneMove: Set<Int> = PP_ONE_MOVE_ITEMS,
+    val ppBoost: Set<Int> = PP_BOOST_ITEMS,
     val ppAllMoves: Set<Int> = PP_ALL_MOVES_ITEMS,
     /** sizeof(struct Pokemon): 100, SoulGold's 96 (NativeConfig.monStride). */
     val monStride: Int = 100,
     val mail: Set<Int> = MAIL_ITEMS,
-    val hpUp: Int = 63,
+    /** HP EV items that cannot be used on Shedinja (HP Up; expansion also has Health Feather and Health Mochi). */
+    val hpEvItems: Set<Int> = setOf(63),
     val shedinja: Int = 303,
     /** The game's own field-use routines for medicine, PP items and Repels (FieldUseFunc_Medicine / _Ether /
      * _PpUp / _Repel, Emerald's ItemUseOutOfBattle_*): an item is offered only if its gItems entry points at one
@@ -308,9 +310,10 @@ val FIELD_ITEMS_HEART_AND_SOUL = FieldItemFns(
         codeCrcs = listOf(0x5AEB875BL, 0x181C95BFL, 0x44C6552BL, 0x2616D154L),
         medicine = HNS_MEDICINE_ITEMS,
         ppOneMove = setOf(49, 50, 519, 71, 72), // Ether, Max Ether, Leppa Berry, PP Up, PP Max
+        ppBoost = setOf(71, 72), // PP Up, PP Max
         ppAllMoves = setOf(51, 52), // Elixir, Max Elixir
         mail = (199..210).toSet(), // ITEM_ORANGE_MAIL .. ITEM_RETRO_MAIL
-        hpUp = 65, // ITEM_HP_UP
+        hpEvItems = setOf(65, 73, 806), // ITEM_HP_UP, ITEM_HEALTH_FEATHER, ITEM_HEALTH_MOCHI
         shedinja = 292, // SPECIES_SHEDINJA (National Dex)
         useFuncs = setOf(0x0816DF28L, 0x0816DFECL, 0x0816E008L, 0x0816E05CL), // Medicine, PP, PPUp, Repel
         monFieldShift = 7,
@@ -1064,6 +1067,8 @@ class FieldItemSupport(
     fun picksMon(itemId: Int): Boolean = party != null && itemId in usable && itemId !in fns.repelItems
     /** ... and then one of the Pokémon's moves. */
     fun picksMove(itemId: Int): Boolean = party != null && itemId in party.ppOneMove
+    /** Whether [itemId] raises max PP (PP Up / PP Max) rather than restoring current PP. */
+    fun boostsPp(itemId: Int): Boolean = party != null && itemId in party.ppBoost
     /** The bag row's mark: something to do with it here. */
     fun marked(itemId: Int): Boolean = party != null && (canUse(itemId) || canGive(itemId))
     /** TAKE on the summary. */
@@ -1215,7 +1220,7 @@ private fun PartyItemFns.get(g: GameCalls, slot: Int, field: Int): Long =
 
 /** Whether USE of [itemId] on [slot] would do something (move [move] for a PP item). */
 private fun PartyItemFns.helps(g: GameCalls, itemId: Int, slot: Int, move: Int): Boolean {
-    if (itemId == hpUp && get(g, slot, speciesField) == shedinja.toLong()) return false
+    if (itemId in hpEvItems && get(g, slot, speciesField) == shedinja.toLong()) return false
     itemNoEffect?.let { return g.call(it, mon(slot), itemId, slot, move) == 0L }
     // The effect itself, undone: the Pokémon's struct is all it touches on the field (HP, status, PP, EVs and
     // stats, friendship). Whatever happens, its bytes go back.

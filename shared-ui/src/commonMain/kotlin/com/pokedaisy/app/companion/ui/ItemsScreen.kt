@@ -1089,6 +1089,7 @@ fun ItemsScreen(
             p, party, m, modifier,
             itemName = caps?.get(p.item.itemId) ?: p.item.name,
             picksMove = !p.give && itemUse?.picksMove(p.item.itemId) == true,
+            boostsPp = !p.give && itemUse?.boostsPp(p.item.itemId) == true,
             onCancel = { pick = null },
             onPick = { target, move ->
                 val use = itemUse

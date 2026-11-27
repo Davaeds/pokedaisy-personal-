@@ -612,6 +612,8 @@ val LEGACY_NATIVE_HEART_AND_SOUL = LEGACY_NATIVE_EMERALD.copy(
     actionCursor = 0x020003A4L,
     moveCursor = 0x020003A8L,
     enemyParty = 0x020342B4L,
+    battlerPartyIndexes = 0x02000144L,
+    battleStructPtr = 0L,
     partyMenu = 0x020341FCL,
     summaryScreen = 0x02034A50L,
     moveToLearn = 0x020003C2L,
@@ -619,6 +621,7 @@ val LEGACY_NATIVE_HEART_AND_SOUL = LEGACY_NATIVE_EMERALD.copy(
     summaryCurMonOff = 0x40C3L,
     summaryNewMoveOff = 0x40CAL,
     summarySelectMode = 4,
+    summaryMainCb = 0x081DD5E1L,
     pokedex = POKEDEX_HEART_AND_SOUL,
     guideTables = GUIDE_TABLES_HEART_AND_SOUL,
 )

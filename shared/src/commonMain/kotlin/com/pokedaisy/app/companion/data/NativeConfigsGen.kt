@@ -3813,12 +3813,17 @@ val NATIVE_HEART_AND_SOUL = NATIVE_EMERALD.copy(
     actionCursor = 0x020003A4L,
     moveCursor = 0x020003A8L,
     // gEnemyParty: gPlayerParty - 2*0x258 (gPlayerPartyBackup sits between them; 274 ROM refs, paired with gPlayerParty
-    // in 7 pokemon.c functions).
+    // in 7 pokemon.c functions). gBattlerPartyIndexes: u16[4] at 0x02000144 (verified in battle_controller_player.c's
+    // HandleInputChooseAction pool at 0x0805D1B8 alongside gActionSelectionCursor 0x020003A4 and gBattleTextBuff1).
     enemyParty = 0x020342B4L,
+    battlerPartyIndexes = 0x02000144L,
+    battleStructPtr = 0,
     // Move-learning HUD card: gPartyMenu (0x020341FC, slotId at +9 = 0x02034205, data1 at +14), sMonSummaryScreen
     // (0x02034A50, 63 refs in pokemon_summary_screen.c), gMoveToLearn (0x020003C2, 11 refs including pokemon.c's 2 writes).
     // struct PokemonSummaryScreenData has mode at +0x40C0, curMonIndex at +0x40C3, newMove at +0x40CA, and
     // SUMMARY_MODE_SELECT_MOVE = 4 (SUMMARY_MODE_BOX_CURSOR = 3 sits before it; cmp r2, #4 verified in release ROM).
+    // FreeSummaryScreen calls Free(sMonSummaryScreen) without nulling the pointer, so summaryMainCb = MainCB2 (0x081DD5E1,
+    // referenced from CB2_InitSummaryScreen at 0x081E2C28) gates active state via gMain.callback2.
     partyMenu = 0x020341FCL,
     summaryScreen = 0x02034A50L,
     moveToLearn = 0x020003C2L,
@@ -3826,6 +3831,7 @@ val NATIVE_HEART_AND_SOUL = NATIVE_EMERALD.copy(
     summaryCurMonOff = 0x40C3L,
     summaryNewMoveOff = 0x40CAL,
     summarySelectMode = 4,
+    summaryMainCb = 0x081DD5E1L,
     pokedex = POKEDEX_HEART_AND_SOUL,
     guideTables = GUIDE_TABLES_HEART_AND_SOUL,
 )

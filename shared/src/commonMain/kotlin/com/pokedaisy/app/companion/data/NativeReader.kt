@@ -139,6 +139,9 @@ data class NativeConfig(
     val summaryCurMonOff: Long = 0x40BEL,
     val summaryNewMoveOff: Long = 0x40C4L,
     val summarySelectMode: Int = SUMMARY_MODE_SELECT_MOVE,
+    // MainCB2 of the summary screen (gMain.callback2 while open): when non-zero, sMonSummaryScreen is only treated as
+    // active while gMain.callback2 matches it (Heart and Soul calls Free(sMonSummaryScreen) without nulling the pointer).
+    val summaryMainCb: Long = 0,
     // Where SaveBlock1 keeps a PARTY MENU option that changes the battle party menu's shape (SoulGold's byte: 0 = its
     // own one-column list, 1 = BW, 2 = HGSS, both a two-column grid - BattleInputController.SwitchAddrs.gridOption);
     // -1 = none, the shape is fixed.
@@ -603,8 +606,11 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
     }.getOrDefault(emptyList()) else emptyList()
 
     // The summary screen's SELECT_MOVE mode: the game is asking which move to forget. Its state outlives the screen,
-    // so MoveLearningWatch pairs it with a fresh gMoveToLearn / gPartyMenu.data1 event and the callback it was seen on.
-    val summaryPtr = if (cfg.summaryScreen == 0L) 0L else
+    // so MoveLearningWatch pairs it with a fresh gMoveToLearn / gPartyMenu.data1 event and, where the game frees
+    // sMonSummaryScreen without nulling it (Heart and Soul), requires gMain.callback2 == summaryMainCb.
+    val summaryCbActive = cfg.summaryMainCb == 0L ||
+        runCatching { u32le(client.readCoreMemory(cfg.gMain + 4, 4), 0) }.getOrDefault(0L) == cfg.summaryMainCb
+    val summaryPtr = if (cfg.summaryScreen == 0L || !summaryCbActive) 0L else
         runCatching { u32le(client.readCoreMemory(cfg.summaryScreen, 4), 0) }.getOrDefault(-1L)
     val summary = if (summaryPtr <= 0L || summaryPtr < 0x02000000L || summaryPtr >= 0x02040000L || summaryPtr and 3L != 0L) {
         null
