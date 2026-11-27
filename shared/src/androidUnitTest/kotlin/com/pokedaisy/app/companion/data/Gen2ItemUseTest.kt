@@ -56,12 +56,12 @@ class Gen2ItemUseTest {
             "Pokemon - Silver Version (USA, Europe) (SGB Enhanced) (GB Compatible).gbc" to GEN2_ITEM_CALLS_SILVER,
             "Pokemon - Goldene Edition (Germany) (SGB Enhanced) (GB Compatible).gbc" to GEN2_ITEM_CALLS_GOLD_DE,
             "Pokemon - Silberne Edition (Germany) (SGB Enhanced) (GB Compatible).gbc" to GEN2_ITEM_CALLS_SILVER_DE,
-            "Pokemon - Version Or (France) (SGB Enhanced).gbc" to GEN2_ITEM_CALLS_GOLD_FR,
-            "Pokemon - Version Argent (France) (SGB Enhanced).gbc" to GEN2_ITEM_CALLS_SILVER_FR,
-            "Pokemon - Versione Oro (Italy) (SGB Enhanced).gbc" to GEN2_ITEM_CALLS_GOLD_IT,
-            "Pokemon - Versione Argento (Italy) (SGB Enhanced).gbc" to GEN2_ITEM_CALLS_SILVER_IT,
-            "Pokemon - Edicion Oro (Spain) (SGB Enhanced).gbc" to GEN2_ITEM_CALLS_GOLD_ES,
-            "Pokemon - Edicion Plata (Spain) (SGB Enhanced).gbc" to GEN2_ITEM_CALLS_SILVER_ES,
+            "Pokemon - Version Or (France) (SGB Enhanced) (GB Compatible).gbc" to GEN2_ITEM_CALLS_GOLD_FR,
+            "Pokemon - Version Argent (France) (SGB Enhanced) (GB Compatible).gbc" to GEN2_ITEM_CALLS_SILVER_FR,
+            "Pokemon - Versione Oro (Italy) (SGB Enhanced) (GB Compatible).gbc" to GEN2_ITEM_CALLS_GOLD_IT,
+            "Pokemon - Versione Argento (Italy) (SGB Enhanced) (GB Compatible).gbc" to GEN2_ITEM_CALLS_SILVER_IT,
+            "Pokemon - Edicion Oro (Spain) (SGB Enhanced) (GB Compatible).gbc" to GEN2_ITEM_CALLS_GOLD_ES,
+            "Pokemon - Edicion Plata (Spain) (SGB Enhanced) (GB Compatible).gbc" to GEN2_ITEM_CALLS_SILVER_ES,
         ).map { (name, calls) -> File(dir, name) to calls }
         assumeTrue("no Gold / Silver cart", carts.any { it.first.isFile })
         val all = carts.map { it.second } + GEN2_ITEM_CALLS_CRYSTAL + GEN2_ITEM_CALLS_CRYSTAL_DE

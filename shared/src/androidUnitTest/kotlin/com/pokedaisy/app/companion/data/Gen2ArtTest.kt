@@ -125,12 +125,12 @@ class Gen2ArtTest {
             "Pokemon - Silver Version (USA, Europe) (SGB Enhanced) (GB Compatible).gbc" to Gen2Art.SILVER,
             "Pokemon - Goldene Edition (Germany) (SGB Enhanced) (GB Compatible).gbc" to Gen2Art.GOLD_DE,
             "Pokemon - Silberne Edition (Germany) (SGB Enhanced) (GB Compatible).gbc" to Gen2Art.SILVER_DE,
-            "Pokemon - Version Or (France) (SGB Enhanced).gbc" to Gen2Art.GOLD_FR,
-            "Pokemon - Version Argent (France) (SGB Enhanced).gbc" to Gen2Art.SILVER_FR,
-            "Pokemon - Versione Oro (Italy) (SGB Enhanced).gbc" to Gen2Art.GOLD_IT,
-            "Pokemon - Versione Argento (Italy) (SGB Enhanced).gbc" to Gen2Art.SILVER_IT,
-            "Pokemon - Edicion Oro (Spain) (SGB Enhanced).gbc" to Gen2Art.GOLD_ES,
-            "Pokemon - Edicion Plata (Spain) (SGB Enhanced).gbc" to Gen2Art.SILVER_ES,
+            "Pokemon - Version Or (France) (SGB Enhanced) (GB Compatible).gbc" to Gen2Art.GOLD_FR,
+            "Pokemon - Version Argent (France) (SGB Enhanced) (GB Compatible).gbc" to Gen2Art.SILVER_FR,
+            "Pokemon - Versione Oro (Italy) (SGB Enhanced) (GB Compatible).gbc" to Gen2Art.GOLD_IT,
+            "Pokemon - Versione Argento (Italy) (SGB Enhanced) (GB Compatible).gbc" to Gen2Art.SILVER_IT,
+            "Pokemon - Edicion Oro (Spain) (SGB Enhanced) (GB Compatible).gbc" to Gen2Art.GOLD_ES,
+            "Pokemon - Edicion Plata (Spain) (SGB Enhanced) (GB Compatible).gbc" to Gen2Art.SILVER_ES,
         )) {
             val f = File(dir, name).takeIf { it.isFile } ?: continue
             val balls = Gen2Art.balls(f.readBytes(), t)

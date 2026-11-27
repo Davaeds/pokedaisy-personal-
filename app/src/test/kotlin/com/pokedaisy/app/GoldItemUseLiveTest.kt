@@ -72,22 +72,22 @@ class GoldItemUseLiveTest {
     @Test fun silverDe() = run(GbField.SilverDe, GEN2_SILVER_DE, "Pokemon - Silberne Edition (Germany) (SGB Enhanced) (GB Compatible).gbc",
         File(System.getProperty("user.home"), "Documents/RetroArch/saves/mGBA/Pokemon - Silberne Edition (Germany) (SGB Enhanced) (GB Compatible).sav"))
 
-    @Test fun goldFr() = run(GbField.GoldFr, GEN2_GOLD_FR, "Pokemon - Version Or (France) (SGB Enhanced).gbc",
+    @Test fun goldFr() = run(GbField.GoldFr, GEN2_GOLD_FR, "Pokemon - Version Or (France) (SGB Enhanced) (GB Compatible).gbc",
         File(System.getProperty("user.home"), "Documents/RetroArch/saves/mGBA/Pokemon - Version Or (France) (SGB Enhanced).sav"))
 
-    @Test fun silverFr() = run(GbField.SilverFr, GEN2_SILVER_FR, "Pokemon - Version Argent (France) (SGB Enhanced).gbc",
+    @Test fun silverFr() = run(GbField.SilverFr, GEN2_SILVER_FR, "Pokemon - Version Argent (France) (SGB Enhanced) (GB Compatible).gbc",
         File(System.getProperty("user.home"), "Documents/RetroArch/saves/mGBA/Pokemon - Version Argent (France) (SGB Enhanced).sav"))
 
-    @Test fun goldIt() = run(GbField.GoldIt, GEN2_GOLD_IT, "Pokemon - Versione Oro (Italy) (SGB Enhanced).gbc",
+    @Test fun goldIt() = run(GbField.GoldIt, GEN2_GOLD_IT, "Pokemon - Versione Oro (Italy) (SGB Enhanced) (GB Compatible).gbc",
         File(System.getProperty("user.home"), "Documents/RetroArch/saves/mGBA/Pokemon - Versione Oro (Italy) (SGB Enhanced).sav"))
 
-    @Test fun silverIt() = run(GbField.SilverIt, GEN2_SILVER_IT, "Pokemon - Versione Argento (Italy) (SGB Enhanced).gbc",
+    @Test fun silverIt() = run(GbField.SilverIt, GEN2_SILVER_IT, "Pokemon - Versione Argento (Italy) (SGB Enhanced) (GB Compatible).gbc",
         File(System.getProperty("user.home"), "Documents/RetroArch/saves/mGBA/Pokemon - Versione Argento (Italy) (SGB Enhanced).sav"))
 
-    @Test fun goldEs() = run(GbField.GoldEs, GEN2_GOLD_ES, "Pokemon - Edicion Oro (Spain) (SGB Enhanced).gbc",
+    @Test fun goldEs() = run(GbField.GoldEs, GEN2_GOLD_ES, "Pokemon - Edicion Oro (Spain) (SGB Enhanced) (GB Compatible).gbc",
         File(System.getProperty("user.home"), "Documents/RetroArch/saves/mGBA/Pokemon - Edicion Oro (Spain) (SGB Enhanced).sav"))
 
-    @Test fun silverEs() = run(GbField.SilverEs, GEN2_SILVER_ES, "Pokemon - Edicion Plata (Spain) (SGB Enhanced).gbc",
+    @Test fun silverEs() = run(GbField.SilverEs, GEN2_SILVER_ES, "Pokemon - Edicion Plata (Spain) (SGB Enhanced) (GB Compatible).gbc",
         File(System.getProperty("user.home"), "Documents/RetroArch/saves/mGBA/Pokemon - Edicion Plata (Spain) (SGB Enhanced).sav"))
 
     private fun run(field: GbField.CrystalEngine, cfg: Gen2Config, romName: String, save: File?) {

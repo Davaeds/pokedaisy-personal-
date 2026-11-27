@@ -80,7 +80,7 @@ class GbFieldTest {
             "Pokemon PureRed (v2.7.6).gb" to GB_FIELD_PURE_RGB,
             "Pokemon Brown (v6.1.2).gb" to GB_FIELD_BROWN,
             "Pokemon Brown (v6.0.1).gb" to GB_FIELD_BROWN,
-            "Pocket Monsters - Green Version (Japan) (En) (v1.0) (LandaR).gb" to GB_FIELD_GREEN_LANDAR,
+            "Pokemon Green Translated (v1.0) (LandaR).gb" to GB_FIELD_GREEN_LANDAR,
         )
         // The carts on this machine: one that's missing (German Red / Blue here) mustn't skip the others' checks.
         var checked = 0
@@ -219,7 +219,7 @@ class GbFieldTest {
         assertEquals(FlyTargets(FlyResult.OK, listOf(0, 1), 0), t)
         assertEquals(FlyResult.OK, GB_FIELD_GREEN_LANDAR.fly(0, t, m))
         assertEquals(listOf(0, 0x08, 0x80), listOf(m[0xD699], m[0xD6B1], m[0xD6B2]))
-        val rom = File(dir, "Pocket Monsters - Green Version (Japan) (En) (v1.0) (LandaR).gb").takeIf { it.isFile }?.readBytes()
+        val rom = File(dir, "Pokemon Green Translated (v1.0) (LandaR).gb").takeIf { it.isFile }?.readBytes()
             ?: return
         val w = Memory(rom)
         w[0xD2DD] = 0x0C                                   // Route 1

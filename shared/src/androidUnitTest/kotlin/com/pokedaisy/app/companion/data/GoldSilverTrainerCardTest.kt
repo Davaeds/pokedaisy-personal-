@@ -27,12 +27,12 @@ class GoldSilverTrainerCardTest {
             art("Pokemon - Silver Version (USA, Europe) (SGB Enhanced) (GB Compatible).gbc", Gen2TrainerCard.GOLD_SILVER_TABLES)?.let { "en-silver" to it },
             art("Pokemon - Goldene Edition (Germany) (SGB Enhanced) (GB Compatible).gbc", Gen2TrainerCard.GOLD_SILVER_DE_TABLES)?.let { "de" to it },
             art("Pokemon - Silberne Edition (Germany) (SGB Enhanced) (GB Compatible).gbc", Gen2TrainerCard.GOLD_SILVER_DE_TABLES)?.let { "de-silver" to it },
-            art("Pokemon - Version Or (France) (SGB Enhanced).gbc", Gen2TrainerCard.GOLD_SILVER_FR_TABLES)?.let { "fr" to it },
-            art("Pokemon - Version Argent (France) (SGB Enhanced).gbc", Gen2TrainerCard.GOLD_SILVER_FR_TABLES)?.let { "fr-silver" to it },
-            art("Pokemon - Versione Oro (Italy) (SGB Enhanced).gbc", Gen2TrainerCard.GOLD_SILVER_IT_TABLES)?.let { "it" to it },
-            art("Pokemon - Versione Argento (Italy) (SGB Enhanced).gbc", Gen2TrainerCard.GOLD_SILVER_IT_TABLES)?.let { "it-silver" to it },
-            art("Pokemon - Edicion Oro (Spain) (SGB Enhanced).gbc", Gen2TrainerCard.GOLD_SILVER_ES_TABLES)?.let { "es" to it },
-            art("Pokemon - Edicion Plata (Spain) (SGB Enhanced).gbc", Gen2TrainerCard.GOLD_SILVER_ES_TABLES)?.let { "es-silver" to it },
+            art("Pokemon - Version Or (France) (SGB Enhanced) (GB Compatible).gbc", Gen2TrainerCard.GOLD_SILVER_FR_TABLES)?.let { "fr" to it },
+            art("Pokemon - Version Argent (France) (SGB Enhanced) (GB Compatible).gbc", Gen2TrainerCard.GOLD_SILVER_FR_TABLES)?.let { "fr-silver" to it },
+            art("Pokemon - Versione Oro (Italy) (SGB Enhanced) (GB Compatible).gbc", Gen2TrainerCard.GOLD_SILVER_IT_TABLES)?.let { "it" to it },
+            art("Pokemon - Versione Argento (Italy) (SGB Enhanced) (GB Compatible).gbc", Gen2TrainerCard.GOLD_SILVER_IT_TABLES)?.let { "it-silver" to it },
+            art("Pokemon - Edicion Oro (Spain) (SGB Enhanced) (GB Compatible).gbc", Gen2TrainerCard.GOLD_SILVER_ES_TABLES)?.let { "es" to it },
+            art("Pokemon - Edicion Plata (Spain) (SGB Enhanced) (GB Compatible).gbc", Gen2TrainerCard.GOLD_SILVER_ES_TABLES)?.let { "es-silver" to it },
         )
     }
 

@@ -55,9 +55,9 @@ class GbGamePatchesTest {
             "Pokemon - Goldene Edition (Germany) (SGB Enhanced) (GB Compatible).gbc",
             "Pokemon - Silberne Edition (Germany) (SGB Enhanced) (GB Compatible).gbc",
             "Pokemon - Version Cristal (France).gbc", "Pokemon - Versione Cristallo (Italy).gbc", "Pokemon - Edicion Cristal (Spain).gbc",
-            "Pokemon - Version Or (France) (SGB Enhanced).gbc", "Pokemon - Version Argent (France) (SGB Enhanced).gbc",
-            "Pokemon - Versione Oro (Italy) (SGB Enhanced).gbc", "Pokemon - Versione Argento (Italy) (SGB Enhanced).gbc",
-            "Pokemon - Edicion Oro (Spain) (SGB Enhanced).gbc", "Pokemon - Edicion Plata (Spain) (SGB Enhanced).gbc")
+            "Pokemon - Version Or (France) (SGB Enhanced) (GB Compatible).gbc", "Pokemon - Version Argent (France) (SGB Enhanced) (GB Compatible).gbc",
+            "Pokemon - Versione Oro (Italy) (SGB Enhanced) (GB Compatible).gbc", "Pokemon - Versione Argento (Italy) (SGB Enhanced) (GB Compatible).gbc",
+            "Pokemon - Edicion Oro (Spain) (SGB Enhanced) (GB Compatible).gbc", "Pokemon - Edicion Plata (Spain) (SGB Enhanced) (GB Compatible).gbc")
         var seen = 0
         fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
         for (name in carts) {
@@ -118,7 +118,7 @@ class GbGamePatchesTest {
 
     @Test
     fun `Japanese Green (translated) - pret-pokegreen's own places, no RUNNING SHOES or EXP MODERN`() {
-        val r = rom("Pocket Monsters - Green Version (Japan) (En) (v1.0) (LandaR).gb")
+        val r = rom("Pokemon Green Translated (v1.0) (LandaR).gb")
         assumeTrue(r != null)
         val f = GbGamePatches.find(r!!)!!
         assertEquals(tag + 0x391D, f.text!!.writes.single().addr)                     // 00:391D PrintLetterDelay

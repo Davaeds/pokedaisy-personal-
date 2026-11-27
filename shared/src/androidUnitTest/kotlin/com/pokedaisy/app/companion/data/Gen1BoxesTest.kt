@@ -109,7 +109,7 @@ class Gen1BoxesTest {
             GEN1_BOX_CALLS_RED_BLUE_ES to listOf("Pokemon - Edicion Roja (Spain) (SGB Enhanced).gb", "Pokemon - Edicion Azul (Spain) (SGB Enhanced).gb"),
             GEN1_BOX_CALLS_YELLOW to listOf("Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).gb"),
             GEN1_BOX_CALLS_YELLOW_DE to listOf("Pokemon - Gelbe Edition - Special Pikachu Edition (Germany) (GBC,SGB Enhanced).gb"),
-            GEN1_BOX_CALLS_GREEN_LANDAR to listOf("Pocket Monsters - Green Version (Japan) (En) (v1.0) (LandaR).gb"),
+            GEN1_BOX_CALLS_GREEN_LANDAR to listOf("Pokemon Green Translated (v1.0) (LandaR).gb"),
         )
         var seen = 0
         for ((calls, names) in carts) for (name in names) {

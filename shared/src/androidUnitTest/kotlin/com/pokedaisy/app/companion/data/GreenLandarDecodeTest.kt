@@ -169,6 +169,6 @@ class GreenLandarDecodeTest {
 
     private companion object {
         val GB_DIR = File(RETAIL_ROM_DIR).parentFile!!.path + "/gbc/"
-        const val GREEN_ROM = "Pocket Monsters - Green Version (Japan) (En) (v1.0) (LandaR).gb"
+        const val GREEN_ROM = "Pokemon Green Translated (v1.0) (LandaR).gb"
     }
 }
