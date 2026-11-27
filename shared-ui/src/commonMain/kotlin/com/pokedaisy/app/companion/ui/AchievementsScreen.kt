@@ -137,6 +137,9 @@ fun AchievementBadge(url: String?, size: Dp, modifier: Modifier = Modifier, dim:
     }
 }
 
+/** The title RetroAchievements gives the placeholder game a ROM version it won't run a set on is filed under. */
+private const val RA_UNSUPPORTED_VERSION = "Unsupported Game Version"
+
 /** Which achievements the list shows (its filter button, a pick-list). */
 enum class AchievementFilter(val label: String, val short: String) {
     ALL("SHOW ALL", "ALL"),
@@ -233,7 +236,10 @@ fun AchievementsScreen(
                 m, small,
             ) { OptionButton(tk("TRY AGAIN"), m, onClick = { achievements?.retry() }, emphasis = true) }
             game == null -> Message(tr("LOOKING UP THIS ROM"), tr("Asking RetroAchievements which game this is..."), m, small, loading = true)
-            game.id == 0 -> Message(
+            // RetroAchievements files a ROM it knows but won't run a set on (an unsupported revision or build) under a
+            // placeholder game, "Unsupported Game Version (<the game>)": it's the same as a ROM it doesn't know, and its
+            // title is RetroAchievements' English, so the ROM's hash goes under it instead.
+            game.id == 0 || game.title.orEmpty().startsWith(RA_UNSUPPORTED_VERSION) -> Message(
                 tr("NO ACHIEVEMENTS FOR THIS ROM"),
                 tr("RetroAchievements matches a ROM by its exact hash. Retail games and some popular hacks have sets; a patched or rebuilt ROM usually doesn't."),
                 m, small, detail = game.hash?.let { tr("HASH {0}", it.uppercase()) },
