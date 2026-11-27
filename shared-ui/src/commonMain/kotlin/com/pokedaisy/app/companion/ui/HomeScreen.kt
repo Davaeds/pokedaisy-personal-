@@ -165,11 +165,22 @@ private fun HomeSlot(mon: MonView?, index: Int, mini: Boolean, small: GbaTextMet
     }
     val icon = u * HomeLayouts.ICON
     val line = small.lineHeight
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val pictures = LocalPokemonPictures.current != null
     BoxWithConstraints(base.homeClickable(u, onOpen).testTag("home-slot-$index").padding(horizontal = u * 3, vertical = u * 2)) {
         // A slot tall enough for it (the Thor's, the side panel's) stacks the icon and level over the name, the HP bar and
         // its numbers; a shorter one puts the icon beside them; [mini] is one row.
         val stacked = !mini && maxHeight >= icon + line * 2 + u * 13
         val numbers = maxHeight >= line * 3 + u * 8
+        // POKéMON PICTURES: the front picture as big as the slot leaves room for (whole screen pixels a picture pixel, its
+        // 56-pixel box), never smaller than the icon; at the icon's size it was a picture pixel a screen pixel, a speck.
+        fun pictureSide(room: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp {
+            if (!pictures || mon.isEgg) return icon
+            val k = kotlin.math.floor(with(density) { androidx.compose.ui.unit.min(room, maxWidth * 0.45f).toPx() } / 56f).toInt()
+            return if (k < 1) icon else androidx.compose.ui.unit.max(icon, with(density) { (56 * k).toDp() })
+        }
+        val stackedPicture = pictureSide(maxHeight - line * 2 - u * 13)
+        val besidePicture = pictureSide(maxHeight)
         when {
             mini -> Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 SlotIcon(mon, icon, u)
@@ -182,7 +193,7 @@ private fun HomeSlot(mon: MonView?, index: Int, mini: Boolean, small: GbaTextMet
             }
             stacked -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                    SlotIcon(mon, icon, u)
+                    SlotIcon(mon, stackedPicture, u)
                     Spacer(Modifier.weight(1f))
                     if (!mon.isEgg) GbaText(tr("Lv{0}", mon.level), OptionColors.value, OptionColors.valueShadow, small)
                 }
@@ -197,7 +208,7 @@ private fun HomeSlot(mon: MonView?, index: Int, mini: Boolean, small: GbaTextMet
             // The icon beside the name over the level and HP bar (and the HP numbers where there's room): the name has the width
             // to itself.
             else -> Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                SlotIcon(mon, icon, u)
+                SlotIcon(mon, besidePicture, u)
                 Spacer(Modifier.width(u * 2))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(u * 2)) {
                     GbaText(mon.shownName, OptionColors.label, OptionColors.labelShadow, small, modifier = Modifier.fillMaxWidth().narrowToFit(small))
@@ -219,7 +230,9 @@ private fun HomeSlot(mon: MonView?, index: Int, mini: Boolean, small: GbaTextMet
  * free to spill past a short slot, like the game's. */
 @Composable
 private fun SlotIcon(mon: MonView, icon: Dp, u: Dp) {
-    Box(Modifier.size(icon * 32 / 24, icon), contentAlignment = Alignment.Center) {
+    // A front picture (POKéMON PICTURES) fills its square itself: the icon's wider frame only took the HP bar's room.
+    val width = if (LocalPokemonPictures.current != null && !mon.isEgg) icon else icon * 32 / 24
+    Box(Modifier.size(width, icon), contentAlignment = Alignment.Center) {
         Box(Modifier.wrapContentSize(unbounded = true)) { HudMonIcon(mon, icon, u) }
     }
 }
