@@ -84,6 +84,8 @@ No jogo, os botões do GBA são os mesmos do 3DS (o botão deslizante funciona c
 | **ZR** | Avanço rápido enquanto segura (New 3DS) |
 | **ZL** | A aba anterior do companheiro (New 3DS) |
 
+Enquanto você avança rápido, ainda ouve o jogo, acelerado: a música toca mais rápida e mais aguda. Para avançar rápido em silêncio, coloque `FF MUSIC` nas `SETTINGS` do companheiro em `OFF`.
+
 Para sair de um jogo, use `CLOSE GAME` no fim das `SETTINGS` do companheiro. O botão **HOME** e fechar o console também funcionam.
 
 Os menus existem em inglês, francês, alemão, italiano, espanhol e português. `LANGUAGE` nas `SETTINGS` da biblioteca (e no fim das do companheiro) escolhe um; `AUTO` segue o idioma do jogo, senão o do seu 3DS.
