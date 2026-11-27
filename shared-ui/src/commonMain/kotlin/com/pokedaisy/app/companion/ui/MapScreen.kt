@@ -53,6 +53,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -240,11 +242,11 @@ fun MapScreen(
               // (the game's own label strip and the buttons over the map's corners looked out of place there).
               if (modern) {
                   val m = rememberGbaTextMetrics()
-                  OptionTitleWindow(
-                      title = gameCase(name).ifEmpty { regionName(model.images, shown) },
+                  MapTitleBar(
+                      name = gameCase(name).ifEmpty { regionName(model.images, shown) },
+                      dungeon = dungeon?.let(::gameCase),
                       m = m,
                       modifier = Modifier.fillMaxWidth().padding(bottom = m.u * 4),
-                      trailing = dungeon?.let(::gameCase),
                   ) { buttons(MapButtonsPlace.TITLE_BAR) }
               }
               BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -1230,3 +1232,43 @@ private fun PokegearMapView(
 
 /** How much nearer the map is zoomed in (ZOOM / X). */
 private fun zoomFactor(zoomed: Boolean) = if (zoomed) 2f else 1f
+
+/** VIEW MODERN's bar over the map: the place's name (a dungeon's on a line under it) and the map's buttons right of it.
+ * The buttons drop to a line of their own, right-aligned, when they don't fit beside the name (FireRed's region, PLACES,
+ * FLY, TAKE OFF and ME beside a long name ran out of room in a title window, which keeps its title whole). */
+@Composable
+private fun MapTitleBar(name: String, dungeon: String?, m: GbaTextMetrics, modifier: Modifier, buttons: @Composable () -> Unit) {
+    val u = m.u
+    Layout(
+        content = {
+            Column {
+                GbaText(name, OptionColors.headerText, OptionColors.headerShadow, m, maxLines = 1)
+                if (dungeon != null) GbaText(dungeon, OptionColors.headerText, OptionColors.headerShadow, m, maxLines = 1)
+            }
+            Box { buttons() }
+        },
+        modifier = modifier
+            .drawBehind { drawLayeredBox(OptionColors.headerLayers.inPx(u.toPx()), OptionColors.headerFill, radius = 2 * u.toPx()) }
+            .padding(horizontal = u * 12, vertical = u * 6),
+    ) { measurables, c ->
+        val gap = (u * 8).roundToPx()
+        val w = c.maxWidth
+        val keys = measurables[1].measure(Constraints(maxWidth = w))
+        val nameW = measurables[0].maxIntrinsicWidth(Constraints.Infinity)
+        if (nameW + gap + keys.width <= w) {
+            val title = measurables[0].measure(Constraints(maxWidth = (w - gap - keys.width).coerceAtLeast(0)))
+            val h = maxOf(title.height, keys.height)
+            layout(w, h) {
+                title.place(0, (h - title.height) / 2)
+                keys.place(w - keys.width, (h - keys.height) / 2)
+            }
+        } else {
+            val title = measurables[0].measure(Constraints(maxWidth = w))
+            val between = (u * 4).roundToPx()
+            layout(w, title.height + between + keys.height) {
+                title.place(0, 0)
+                keys.place((w - keys.width).coerceAtLeast(0), title.height + between)
+            }
+        }
+    }
+}
