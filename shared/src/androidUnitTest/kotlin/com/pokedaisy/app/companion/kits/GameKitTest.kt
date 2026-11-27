@@ -161,7 +161,9 @@ class GameKitTest {
         assertTrue(k.official)
         assertEquals("official.test-odyssey", k.info.id)
         assertEquals("1.7.0", k.minApp)
-        assertEquals(kitBaseConfig("odyssey"), k.config)
+        // What its kit.toml says (exported from Odyssey's config when it was signed; that config has moved on since).
+        assertEquals(GameKits.read(String(fixture().getValue("kit.toml")), official = true).config, k.config)
+        assertEquals(0x02023FF8L, k.config.actionCursor)
     }
 
     @Test

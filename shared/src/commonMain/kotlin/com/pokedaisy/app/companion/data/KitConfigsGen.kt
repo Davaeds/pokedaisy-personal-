@@ -176,6 +176,7 @@ internal fun kitBuildNativeConfig(t: KitNode, base: NativeConfig?): NativeConfig
         pokemonStoragePtr = t.long("pokemonStoragePtr", b.pokemonStoragePtr, null),
         pcStorage = t.ref("pcStorage", b.pcStorage, false, ::kitRefNativeConfigPcStorage),
         monIconPacked = t.bool("monIconPacked", b.monIconPacked, null),
+        missions = t.record("missions", b.missions, true, ::kitRefNativeConfigMissions) { node, base -> kitBuildMissionTable(node, base?.let { kitBaseMissionTable(it) }) },
     )
 }
 
@@ -270,6 +271,59 @@ internal fun kitBaseGuideTables(name: String): GuideTables = when (name) {
     "GUIDE_TABLES_LEAFGREEN_REV1" -> GUIDE_TABLES_LEAFGREEN_REV1
     "GUIDE_TABLES_RUBY" -> GUIDE_TABLES_RUBY
     "GUIDE_TABLES_SAPPHIRE" -> GUIDE_TABLES_SAPPHIRE
+    else -> kitUnknown("base", name)
+}
+
+/** A [MissionTable] from a kit's table (gen3_missions.toml), on [base] or, with none, from the table alone. */
+internal fun kitBuildMissionTable(t: KitNode, base: MissionTable?): MissionTable {
+    val b = base ?: MissionTable(
+        table = kitRequired(t.long<Long?>("table", null, null), "table"),
+        maxCount = kitRequired(t.int<Int?>("maxCount", null, null), "maxCount"),
+    )
+    return b.copy(
+        table = t.long("table", b.table, null),
+        maxCount = t.int("maxCount", b.maxCount, null),
+        layout = t.int("layout", b.layout, null),
+        flagsAddr = t.long("flagsAddr", b.flagsAddr, null),
+        flagsFirst = t.int("flagsFirst", b.flagsFirst, null),
+        flagsCount = t.int("flagsCount", b.flagsCount, null),
+        varsAddr = t.long("varsAddr", b.varsAddr, null),
+        varsFirst = t.int("varsFirst", b.varsFirst, null),
+        varsCount = t.int("varsCount", b.varsCount, null),
+        lowFlagsOff = t.long("lowFlagsOff", b.lowFlagsOff, null),
+        lowVarsOff = t.long("lowVarsOff", b.lowVarsOff, null),
+        gameStatsOff = t.long("gameStatsOff", b.gameStatsOff, null),
+        caughtOff = t.long("caughtOff", b.caughtOff, null),
+        rivalNameOff = t.long("rivalNameOff", b.rivalNameOff, null),
+        remainingText = t.long("remainingText", b.remainingText, null),
+        rewardText = t.long("rewardText", b.rewardText, null),
+        storyFn = t.long("storyFn", b.storyFn, null),
+        varGet = t.long("varGet", b.varGet, null),
+        flagGet = t.long("flagGet", b.flagGet, null),
+        questBitsOff = t.long("questBitsOff", b.questBitsOff, null),
+        subBitsOff = t.long("subBitsOff", b.subBitsOff, null),
+        recordStride = t.int("recordStride", b.recordStride, null),
+        nameOff = t.int("nameOff", b.nameOff, null),
+        textOff = t.int("textOff", b.textOff, null),
+        unlockOff = t.int("unlockOff", b.unlockOff, null),
+        doneOff = t.int("doneOff", b.doneOff, null),
+        moreTables = t.longList("moreTables", b.moreTables, null),
+        moreCounts = t.intList("moreCounts", b.moreCounts, null),
+        categoryNames = t.longList("categoryNames", b.categoryNames, null),
+    )
+}
+
+/** What a spelled-out [MissionTable]'s `base` may name. */
+internal fun kitBaseMissionTable(name: String): MissionTable = when (name) {
+    "MISSIONS_LAZARUS" -> MISSIONS_LAZARUS
+    "MISSIONS_MARIOMON_V1_2_1" -> MISSIONS_MARIOMON_V1_2_1
+    "MISSIONS_MARIOMON_V1_2_2" -> MISSIONS_MARIOMON_V1_2_2
+    "MISSIONS_MARIOMON_V1_3" -> MISSIONS_MARIOMON_V1_3
+    "MISSIONS_MARIOMON_V1_5_1" -> MISSIONS_MARIOMON_V1_5_1
+    "MISSIONS_MARIOMON_V1_5_2" -> MISSIONS_MARIOMON_V1_5_2
+    "MISSIONS_ODYSSEY" -> MISSIONS_ODYSSEY
+    "MISSIONS_RHYTHM" -> MISSIONS_RHYTHM
+    "MISSIONS_UNBOUND" -> MISSIONS_UNBOUND
     else -> kitUnknown("base", name)
 }
 
@@ -741,6 +795,19 @@ private fun kitRefNativeConfigPcStorage(name: String): PcStorageLayout = when (n
     else -> kitUnknown("pcStorage", name)
 }
 
+private fun kitRefNativeConfigMissions(name: String): MissionTable? = when (name) {
+    "MISSIONS_LAZARUS" -> MISSIONS_LAZARUS
+    "MISSIONS_MARIOMON_V1_2_1" -> MISSIONS_MARIOMON_V1_2_1
+    "MISSIONS_MARIOMON_V1_2_2" -> MISSIONS_MARIOMON_V1_2_2
+    "MISSIONS_MARIOMON_V1_3" -> MISSIONS_MARIOMON_V1_3
+    "MISSIONS_MARIOMON_V1_5_1" -> MISSIONS_MARIOMON_V1_5_1
+    "MISSIONS_MARIOMON_V1_5_2" -> MISSIONS_MARIOMON_V1_5_2
+    "MISSIONS_ODYSSEY" -> MISSIONS_ODYSSEY
+    "MISSIONS_RHYTHM" -> MISSIONS_RHYTHM
+    "MISSIONS_UNBOUND" -> MISSIONS_UNBOUND
+    else -> kitUnknown("missions", name)
+}
+
 private fun kitRefDexFlagsBlock(name: String): DexFlagBlock = when (name) {
     "DexFlagBlock.SAVE_BLOCK_2" -> DexFlagBlock.SAVE_BLOCK_2
     else -> kitUnknown("block", name)
@@ -858,5 +925,6 @@ internal fun kitConfigField(c: NativeConfig, name: String): Any? = when (name) {
     "pokemonStoragePtr" -> c.pokemonStoragePtr
     "pcStorage" -> c.pcStorage
     "monIconPacked" -> c.monIconPacked
+    "missions" -> c.missions
     else -> kitUnknown("field", name)
 }
