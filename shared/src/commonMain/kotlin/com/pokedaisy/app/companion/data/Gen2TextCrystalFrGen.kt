@@ -787,7 +787,7 @@ val landmarkNamesCrystalFr: Map<Int, String> = mapOf(
     13 to "PUITS RAMOLOSS",
     14 to "BOIS AUX CHENES",
     15 to "ROUTE 34",
-    16 to "DOUBLON-VILLE",
+    16 to "DOUBLONVILLE",
     17 to "TOUR RADIO",
     18 to "ROUTE 35",
     19 to "PARC NATUREL",
