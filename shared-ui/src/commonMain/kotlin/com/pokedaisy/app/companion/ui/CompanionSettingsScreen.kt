@@ -1361,7 +1361,7 @@ private fun homeRows(
             subtitle = "Hide what the game hasn't shown you yet", labelBadge = NewFeatures.badge(NewFeatures.SPOILER_FREE),
         ) { com.pokedaisy.app.companion.Spoilers.set(!com.pokedaisy.app.companion.Spoilers.hiding); changed() }
             .takeIf { com.pokedaisy.app.companion.FlaggedFeatures.spoilerFree },
-        SettingRow(tk("TAB BAR"), tr("{0} TABS", barTabs), setting = SharedSetting.TAB_BAR, labelBadge = NewFeatures.badge(NewFeatures.TAB_ICONS) ?: NewFeatures.badge(NewFeatures.MORE_TAB) ?: NewFeatures.badge(NewFeatures.BOXES_TAB) ?: NewFeatures.badge(NewFeatures.MISSIONS_TAB)?.takeIf { com.pokedaisy.app.companion.data.activeNativeConfig?.missions != null }, opensPage = true, subtitle = "Which tabs sit next to the gear") { navigate(Page.TABS) },
+        SettingRow(tk("TAB BAR"), tr("{0} TABS", barTabs), setting = SharedSetting.TAB_BAR, labelBadge = NewFeatures.badge(NewFeatures.TAB_ICONS) ?: NewFeatures.badge(NewFeatures.MORE_TAB) ?: NewFeatures.badge(NewFeatures.BOXES_TAB) ?: NewFeatures.badge(NewFeatures.MISSIONS_TAB)?.takeIf { com.pokedaisy.app.companion.FlaggedFeatures.missions && com.pokedaisy.app.companion.data.activeNativeConfig?.missions != null }, opensPage = true, subtitle = "Which tabs sit next to the gear") { navigate(Page.TABS) },
         // HOME's cards and shortcuts (docs/plans/companion-home.md).
         SettingRow(
             tk("HOME TAB"), tr("{0} CARDS", com.pokedaisy.app.companion.HomeTab.cards(s.homeCards).size), opensPage = true,

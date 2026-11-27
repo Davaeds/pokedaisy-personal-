@@ -353,7 +353,7 @@ fun CompanionScreen(
                 "CARD" -> card != null && cardArt?.style == card.style || id in cachedTabs
                 "BOXES" -> snapshot.pcBoxes != null || id in cachedTabs
                 // The game's own mission log (Unbound's), where its config has one.
-                "MISSIONS" -> snapshot.missions != null || id in cachedTabs
+                "MISSIONS" -> com.pokedaisy.app.companion.FlaggedFeatures.missions && (snapshot.missions != null || id in cachedTabs)
                 "ACHIEVEMENTS" -> achievements != null
                 // Always there for a game the tracker follows (under MORE); while it's off the tab says so and turns it on.
                 "NUZLOCKE" -> com.pokedaisy.app.companion.Nuzlocke.supports(game)

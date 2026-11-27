@@ -17,6 +17,7 @@ object BuildConfig {
     @JvmField var FEATURE_HOME_TAB = System.getProperty("flagsOff") != "true"
     @JvmField var FEATURE_SHINY_HUNT = System.getProperty("flagsOff") != "true"
     @JvmField var FEATURE_SPOILER_FREE = System.getProperty("flagsOff") != "true"
+    @JvmField var FEATURE_MISSIONS = System.getProperty("flagsOff") != "true"
     @JvmField var FEATURE_MYSTERY_DUNGEON = false
     /** Off as in a release: the blocked-game shots show the notice. */
     @JvmField var FEATURE_ALLOW_BLOCKED = false

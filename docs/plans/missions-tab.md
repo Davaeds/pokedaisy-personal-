@@ -1,6 +1,7 @@
 # MISSIONS tab (Unbound first) - plan
 
-Status (2026-11-25): built for Unbound, no feature flag, NEW tag `MISSIONS_TAB`. What changed from the plan below while
+Status (2026-11-25): built for Unbound, NEW tag `MISSIONS_TAB`. Since 2026-11-27 behind `FeatureFlags.missions` (off, the
+user's call: until it has been tried on a device; `-Ppokedaisy.missions=true` or the marker `missions`), its manual page a draft. What changed from the plan below while
 building it: the story line isn't a table but the game's own `GetStory` function (a switch on the chapter var 0x500C, then
 flag / var checks), run on the side by `ThumbEval` and checked against the game's call for every chapter; the log lists
 only started missions, as the game's own does, so it names nothing ahead and needs no SPOILERS gate; no Paparazzi test
