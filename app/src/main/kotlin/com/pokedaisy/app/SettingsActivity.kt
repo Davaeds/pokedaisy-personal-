@@ -298,7 +298,14 @@ class SettingsActivity : ComponentActivity() {
         when (intent?.getStringExtra(EXTRA_SCREEN)) {
             SCREEN_HELP -> { helpOnly = true; screen = Screen.HELP }
             SCREEN_ROMS_FOLDERS -> { romsFoldersOnly = true; screen = Screen.ROMS_FOLDERS }
-            SCREEN_GAME_KITS -> if (FeatureFlags.gameKits(this)) { gameKitsOnly = true; screen = Screen.GAME_KITS; gameKits.add() }
+            SCREEN_GAME_KITS -> if (FeatureFlags.gameKits(this)) {
+                gameKitsOnly = true
+                screen = Screen.GAME_KITS
+                // A .pdkit opened with the app (LibraryActivity's copy, never a path from outside): read and offered.
+                val opened = intent?.getStringExtra(EXTRA_KIT_FILE)?.let(::File)
+                    ?.takeIf { it.parentFile?.canonicalPath == File(AppStorage.root(this), "import").canonicalPath }
+                if (opened != null) gameKits.importFile(opened) else gameKits.add()
+            }
         }
         // An invite link (CoopLinkActivity is exported: its extra is parsed again here, and ignored with CO-OP off).
         if (FeatureFlags.coop(this)) {
@@ -2790,6 +2797,8 @@ class SettingsActivity : ComponentActivity() {
         const val SCREEN_ROMS_FOLDERS = "ROMS_FOLDERS"
         /** [EXTRA_SCREEN]: GAME KITS alone, adding one (the library's + > ADD A GAME KIT). */
         const val SCREEN_GAME_KITS = "GAME_KITS"
+        /** With [SCREEN_GAME_KITS]: a .pdkit opened with the app, copied into the library's import folder. */
+        const val EXTRA_KIT_FILE = "kit_file"
         /** Cheat files are text; anything bigger isn't one. */
         const val MAX_CHEAT_FILE = com.pokedaisy.app.companion.GameCheats.MAX_FILE_BYTES
         /** Retail Emerald is 16 MB: the only size worth hashing for co-op. */
