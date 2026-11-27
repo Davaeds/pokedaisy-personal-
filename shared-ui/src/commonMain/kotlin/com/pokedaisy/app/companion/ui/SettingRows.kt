@@ -122,6 +122,8 @@ val FLAGGED_SETTING_KEYWORDS: Map<String, String> = mapOf(
     "PLAY TOGETHER ONLY" to "co-op coop lock together story wait partner both players new game only",
     // GAME KITS (FeatureFlags.gameKits): to SETTING_KEYWORDS with docs/manual-drafts/game-kits.md when the flag goes.
     "GAME KITS" to "kit kits pdkit add support unsupported game hack rom hack mod community file official",
+    // CLOUD SYNC (FeatureFlags.cloudSync): to SETTING_KEYWORDS with docs/manual-drafts/cloud-sync.md when the flag goes.
+    "CLOUD SYNC" to "cloud sync backup online saves another device phone google account login sign in drive friends trade settings",
 )
 
 /**
@@ -130,7 +132,6 @@ val FLAGGED_SETTING_KEYWORDS: Map<String, String> = mapOf(
  * itself is matched in the language on screen too.
  */
 val SETTING_KEYWORDS: Map<String, String> = mapOf(
-    "CLOUD SYNC" to "cloud sync backup online saves another device phone google account login sign in drive friends trade settings",
     "MENU BAR" to "games tools settings rail nav navigation bar sidebar side bar position move left right top bottom",
     "MENU BAR SIZE" to "compact smaller icons only rail nav navigation",
     "ScreenScraper" to "scraper scraping media artwork art box art boxart covers screenshots logos wheel fanart videos synopsis",

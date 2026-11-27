@@ -126,7 +126,6 @@ The `SHADERS` page:
 
 | Setting | Choices | What it does | More |
 | --- | --- | --- | --- |
-| `CLOUD SYNC` | **`OFF`**, `ON` (a page) | Signed in to your PokeDaisy cloud (invite only): every game's save on all your devices, older saves kept, your settings sent to another device. | [Cloud sync](cloud-sync.md) |
 | `RetroAchievements` | your user name, or **`OFF`** (tagged `BETA`) | Sign in to earn achievements (softcore). Signed in means on; `SIGN OUT` turns it off. Its page's `NOTIFICATIONS` section has `ACHIEVEMENT POPUPS` and `PROGRESS POPUPS`. | [Achievements](achievements.md) |
 
 ### Library

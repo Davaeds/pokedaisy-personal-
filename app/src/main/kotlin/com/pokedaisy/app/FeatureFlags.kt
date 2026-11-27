@@ -75,7 +75,7 @@ object FeatureFlags {
 
     /**
      * CLOUD SYNC: every game's save in the project's Firebase, its Settings pages, the library's cloud tags and the check
-     * before a game starts. On by default since it shipped (`-Ppokedaisy.cloudSync=false` hides it); marker `cloudsync`.
+     * before a game starts. Off by default (the user's call for 1.7.0: `-Ppokedaisy.cloudSync=true`); marker `cloudsync`.
      * Only hides the screens: the server lets in only the accounts on its invite list ([com.pokedaisy.app.cloud.CloudConfig]).
      */
     fun cloudSync(context: Context): Boolean = BuildConfig.FEATURE_CLOUDSYNC || marker(context, "cloudsync")

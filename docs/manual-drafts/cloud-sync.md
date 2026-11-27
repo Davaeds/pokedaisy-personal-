@@ -6,6 +6,11 @@ order: 9
 keywords: [cloud, sync, backup, online, saves, another device, phone, google, account, sign in, conflict, friends, trade, trading, settings, download]
 ---
 
+> DRAFT, not published. Cloud sync is behind `FeatureFlags.cloudSync` (off by default, the user's call for 1.7.0).
+> When the flag goes, move this page back into `docs/manual/`, the `CLOUD SYNC` words from `FLAGGED_SETTING_KEYWORDS` into
+> `SETTING_KEYWORDS`, and put back what the commit that hid it took out (`git log -S"Cloud sync" -- README.md`): its row in
+> settings-reference.md (Achievements), its line and bullet in troubleshooting.md's privacy section and README's bullet and
+> Privacy lines. Then delete this note.
 
 Cloud sync keeps every game's save in your PokeDaisy cloud. Play on your handheld, put it down, and pick up the same save
 on another device. The cloud also keeps older saves of each game, so a mistake can be undone.
