@@ -102,6 +102,8 @@ fun CompanionSettingsScreen(
     statusBarShown: Boolean = false,
     /** A ROM the app doesn't know: the game it's read as (BEST EFFORT), a GAME row at the top; [onPlaysAs] opens the picker. */
     playsAs: String? = null,
+    /** The game kit the game is read with (docs/plans/game-kits.md): GAME > GAME KIT, its name and author. */
+    kit: com.pokedaisy.app.companion.data.KitView? = null,
     onPlaysAs: () -> Unit = {},
     /** The application uses the same page catalog with its searchable home and library header. */
     application: Boolean = false,
@@ -201,14 +203,18 @@ fun CompanionSettingsScreen(
             val quietOptions = if (page == Page.HOME) settings?.let { it.lowHpBeepSupported to it.fieldPoisonSupported } else null
             val nuzlockeSupported = if (page == Page.HOME) settings?.nuzlockeSupported else null
             val refillSupported = if (page == Page.HOME) settings?.repelRefillSupported else null
-            val pageRows = remember(settings, page, tick, availableTabs, playsAs, capturing, capturedKeys, touchRevision,
+            val pageRows = remember(settings, page, tick, availableTabs, playsAs, kit, capturing, capturedKeys, touchRevision,
                 overlayRevision, removingCheats, removingOverlays, lookOptions, selectedLook, textOptions, refillSupported, shinyAlertSupported, shinyHuntCount, quietOptions, nuzlockeSupported) {
                 if (settings == null) return@remember listOf(SettingRow(tk("NO GAME RUNNING"), null) {})
                 when (page) {
-                    Page.HOME -> playsAs?.let { game ->
+                    Page.HOME -> (playsAs?.let { game ->
                         listOf(groupTitle(tk("GAME")), SettingRow(tk("PLAYS AS"), game, subtitle = "Which game this ROM is read as",
                             opensPage = true, labelBadge = settings.gamePickBadge) { onPlaysAs() })
-                    }.orEmpty() + homeRows(settings, barCount(settings, availableTabs), { tick++ }, { page = it }, { selector = it },
+                    } ?: kit?.let { k ->
+                        // Under its author's name: a player's kit is theirs, never the app's support.
+                        listOf(groupTitle(tk("GAME")), SettingRow(tk("GAME KIT"), k.name.uppercase(),
+                            subtitle = if (k.official) tr("An official kit") else tr("Made by {0}, not by PokéDaisy", k.author)) {})
+                    }).orEmpty() + homeRows(settings, barCount(settings, availableTabs), { tick++ }, { page = it }, { selector = it },
                         { c -> confirm = Confirm(c.title, c.message, c.confirmLabel, c.onConfirm).also { it.cancelLabel = c.cancelLabel; it.onCancel = c.onCancel } },
                         { startLevelUp(settings) { levelUp = it } })
                         .let { if (settings.gameBlocked) withoutGameRows(it) else it }

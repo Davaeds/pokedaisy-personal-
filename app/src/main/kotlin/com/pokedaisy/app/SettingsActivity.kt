@@ -138,7 +138,7 @@ import okio.source
  */
 class SettingsActivity : ComponentActivity() {
 
-    private enum class Screen { HOME, SPEED, DISPLAY, MY_LOOK, THEME_EDIT, HOTKEYS, CONTROLS, SHADERS, FIELD_HUD, QUICK_MENU, TOUCH, OVERLAYS, FOLDERS, ROMS_FOLDERS, SAVES_FOLDER, SAVE_SEARCH, STATES_FOLDER, STATES_GAME, BACKUPS, SETTINGS_FILE, COVER_ART, SCREENSCRAPER, HIDDEN, ACHIEVEMENTS, CHEATS, CHEAT_ADD, LICENSES, HELP, COOP_PAIR, COOP_JOIN, COOP_PARTNERS, COOP_RELAY, CLOUD }
+    private enum class Screen { HOME, SPEED, DISPLAY, MY_LOOK, THEME_EDIT, HOTKEYS, CONTROLS, SHADERS, FIELD_HUD, QUICK_MENU, TOUCH, OVERLAYS, FOLDERS, ROMS_FOLDERS, SAVES_FOLDER, SAVE_SEARCH, STATES_FOLDER, STATES_GAME, BACKUPS, SETTINGS_FILE, COVER_ART, SCREENSCRAPER, HIDDEN, GAME_KITS, ACHIEVEMENTS, CHEATS, CHEAT_ADD, LICENSES, HELP, COOP_PAIR, COOP_JOIN, COOP_PARTNERS, COOP_RELAY, CLOUD }
 
     private lateinit var prefs: Prefs
     private var screen by mutableStateOf(Screen.HOME)
@@ -261,6 +261,8 @@ class SettingsActivity : ComponentActivity() {
 
     /** Opened straight on ROMS FOLDERS (the library's + > MANAGE ROMS FOLDERS): BACK from it leaves. */
     private var romsFoldersOnly = false
+    /** Opened straight on GAME KITS (the library's + > ADD A GAME KIT): BACK from it leaves. */
+    private var gameKitsOnly = false
 
     /** Opened from a game's library menu (CHEATS): BACK from its cheats leaves, not to the hub. */
     private var cheatsOnly = false
@@ -296,6 +298,7 @@ class SettingsActivity : ComponentActivity() {
         when (intent?.getStringExtra(EXTRA_SCREEN)) {
             SCREEN_HELP -> { helpOnly = true; screen = Screen.HELP }
             SCREEN_ROMS_FOLDERS -> { romsFoldersOnly = true; screen = Screen.ROMS_FOLDERS }
+            SCREEN_GAME_KITS -> if (FeatureFlags.gameKits(this)) { gameKitsOnly = true; screen = Screen.GAME_KITS; gameKits.add() }
         }
         // An invite link (CoopLinkActivity is exported: its extra is parsed again here, and ignored with CO-OP off).
         if (FeatureFlags.coop(this)) {
@@ -409,6 +412,7 @@ class SettingsActivity : ComponentActivity() {
                         Screen.COVER_ART -> tk("COVER ART")
                         Screen.SCREENSCRAPER -> "ScreenScraper"
                         Screen.HIDDEN -> tk("HIDDEN GAMES")
+                        Screen.GAME_KITS -> tk("GAME KITS")
                         Screen.ACHIEVEMENTS -> "RetroAchievements"
                         Screen.CHEATS -> tk("CHEATS")
                         Screen.CHEAT_ADD -> tk("ADD CODE")
@@ -452,6 +456,7 @@ class SettingsActivity : ComponentActivity() {
                     Screen.COVER_ART -> CoverArtScreen(m, small)
                     Screen.SCREENSCRAPER -> ScreenScraperScreen(m, small)
                     Screen.HIDDEN -> HiddenScreen(m, small)
+                    Screen.GAME_KITS -> gameKits.Screen(m, small)
                     Screen.ACHIEVEMENTS -> AchievementsScreen(m, small)
                     Screen.CHEATS -> CheatsScreen(m, small)
                     Screen.CHEAT_ADD -> CheatAddScreen(m, small)
@@ -590,6 +595,8 @@ class SettingsActivity : ComponentActivity() {
 
             coop.UnpairConfirm(m)
 
+            gameKits.Dialogs(m)
+
             cheatNotice?.let { (title, message) ->
                 OptionConfirm(title, message, tk("OK"), m, onConfirm = { cheatNotice = null }, onDismiss = { cheatNotice = null }, cancelLabel = null)
             }
@@ -715,7 +722,8 @@ class SettingsActivity : ComponentActivity() {
             screen == Screen.CLOUD && cloud.back() -> {}
             screen == Screen.CLOUD && cloudOnly -> finish()
             screen == Screen.HOME && tab -> finishTab(com.pokedaisy.app.companion.ui.LibrarySection.GAMES)
-            screen == Screen.HOME || (screen == Screen.CHEATS && cheatsOnly) || (screen == Screen.ROMS_FOLDERS && romsFoldersOnly) -> finish()
+            screen == Screen.HOME || (screen == Screen.CHEATS && cheatsOnly) || (screen == Screen.ROMS_FOLDERS && romsFoldersOnly) ||
+                (screen == Screen.GAME_KITS && gameKitsOnly) -> finish()
             // A game's states go back to every game's.
             screen == Screen.STATES_GAME -> { statesGame = null; screen = Screen.STATES_FOLDER }
             // FOLDERS' pages go back to it.
@@ -1416,6 +1424,11 @@ class SettingsActivity : ComponentActivity() {
             }.takeIf { ScreenScraperClient.enabled },
             SettingRow(tk("FOLDERS"), null, opensPage = true, subtitle = "Where ROMs, saves and states live", labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.ROMS_FOLDERS)) { screen = Screen.FOLDERS },
             SettingRow(tk("HIDDEN GAMES"), RomFolder.hiddenRoms(this@SettingsActivity, prefs).size.takeIf { it > 0 }?.toString() ?: tk("NONE"), opensPage = true) { screen = Screen.HIDDEN },
+            // Files that teach the app a game it doesn't support yet (docs/plans/game-kits.md), behind their flag.
+            SettingRow(
+                tk("GAME KITS"), gameKits.value(), opensPage = true, subtitle = "Add support for a game from a file",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.GAME_KITS),
+            ) { screen = Screen.GAME_KITS }.takeIf { FeatureFlags.gameKits(this@SettingsActivity) },
             // A game's GameShark / Action Replay / CodeBreaker codes, on their own page.
             SettingRow(tk("CHEATS"), onOff(prefs.cheatsEnabled), opensPage = true) { screen = Screen.CHEATS },
             // The tools (PATCH A ROM, LINK PLAY, SAVE EDITOR, TRADE SAVES) are the library's TOOLS tab, not rows here (the user's
@@ -1678,6 +1691,11 @@ class SettingsActivity : ComponentActivity() {
     }
     private val touchSkinUi = com.pokedaisy.app.companion.ui.TouchSkinUi()
     private val pickSkin = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { importSkin(it) } }
+
+    /** GAME KITS (docs/plans/game-kits.md): its page and windows; ADD A GAME KIT's file picker. */
+    private val pickGameKit: androidx.activity.result.ActivityResultLauncher<Array<String>> =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { gameKits.import(it) } }
+    internal val gameKits: GameKitsPage by lazy { GameKitsPage(this, { runOnUiThread(it) }) { pickGameKit.launch(arrayOf("*/*")) } }
 
     /** IMPORT SKIN: the picked .deltaskin (or a zip of them) into files/skins/; one new skin is picked for its system. */
     private fun importSkin(uri: Uri) {
@@ -2770,6 +2788,8 @@ class SettingsActivity : ComponentActivity() {
         const val EXTRA_SECTION = "section"
         /** [EXTRA_SCREEN]: FOLDERS > ROMS FOLDERS alone (the library's + > MANAGE ROMS FOLDERS). */
         const val SCREEN_ROMS_FOLDERS = "ROMS_FOLDERS"
+        /** [EXTRA_SCREEN]: GAME KITS alone, adding one (the library's + > ADD A GAME KIT). */
+        const val SCREEN_GAME_KITS = "GAME_KITS"
         /** Cheat files are text; anything bigger isn't one. */
         const val MAX_CHEAT_FILE = com.pokedaisy.app.companion.GameCheats.MAX_FILE_BYTES
         /** Retail Emerald is 16 MB: the only size worth hashing for co-op. */

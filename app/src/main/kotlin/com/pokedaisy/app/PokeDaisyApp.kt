@@ -82,6 +82,8 @@ class PokeDaisyApp : Application() {
         FeatureFlags.applyBlocked(this)
         FeatureFlags.applyMysteryDungeon(this)
         FeatureFlags.applySaveEditorHacks(this)
+        // Game kits (FeatureFlags.gameKits): the kept ones read into the registry the Poller and the library look in.
+        runCatching { GameKitFiles.load(this) }
         // LIGHT COMPANION: the player's pick, and AUTO's verdict (a device that looks weak, or whose buttons came late before).
         com.pokedaisy.app.companion.LightCompanion.mode = com.pokedaisy.app.companion.LightCompanionMode.of(prefs.lightCompanion)
         com.pokedaisy.app.companion.LightCompanion.deviceWeak = prefs.lightCompanionMeasured || DevicePerformance.looksWeak(this)

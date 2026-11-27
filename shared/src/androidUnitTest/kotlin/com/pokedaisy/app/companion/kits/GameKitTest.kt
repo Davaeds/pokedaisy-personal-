@@ -253,3 +253,83 @@ class GameKitTest {
     @Suppress("unused")
     private fun NativeConfig.describe() = toString()
 }
+
+/** The official kits' signed list and the registry's choice between kits. */
+class OfficialKitIndexTest {
+    private val testKey = KitKeys.Key(7, "6c0100211a5568a00c9003244f68aa6cfc9a51c3a6a75f4465266fee83ea0a71")
+    private fun res(n: String) = javaClass.getResourceAsStream("/kits/index/$n")!!.readBytes()
+
+    @Test
+    fun theSignedListReads() {
+        val i = OfficialKitIndex.read(res("index.toml"), res("index.sig"), listOf(testKey))
+        assertEquals(listOf("official.test-odyssey"), i.entries.map { it.id })
+        assertEquals("9.0.0", i.entries.single().retiredIn)
+        assertEquals(setOf("official.old-thing:1"), i.revoked)
+    }
+
+    @Test
+    fun aChangedListIsRefused() {
+        fun refused(index: ByteArray, sig: ByteArray = res("index.sig"), keys: List<KitKeys.Key> = listOf(testKey)) {
+            try { OfficialKitIndex.read(index, sig, keys); fail("read") } catch (_: KitError) {}
+        }
+        refused(String(res("index.toml")).replace("revoked = ['official.old-thing:1']", "revoked = []").toByteArray())
+        refused(String(res("index.toml")).replace("a864930f", "b864930f").toByteArray())
+        refused(res("index.toml"), keys = KitKeys.ALL)
+        refused(res("index.toml"), sig = "ed25519 7 AAAA".toByteArray())
+    }
+
+    @Test
+    fun officialKitsComeFirst() {
+        val base = GameKits.read("""
+            format = 1
+            [kit]
+            id = 'someone.a'
+            name = 'A'
+            author = 'X'
+            version = 5
+            [game]
+            title = 'G'
+            engine = 'firered'
+            sha1 = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+            [config]
+            base = 'firered_rev0'
+        """.trimIndent(), official = false)
+        val official = base.copy(info = base.info.copy(id = "official.a", version = 1), official = true)
+        val newer = base.copy(info = base.info.copy(id = "someone.b", version = 9))
+        GameKitRegistry.enabled = true
+        GameKitRegistry.kits = listOf(base, newer, official)
+        try {
+            assertEquals("official.a", GameKitRegistry.forRom("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", null, 0x2000000, "BPRE")?.info?.id)
+            GameKitRegistry.kits = listOf(base, newer)
+            assertEquals("someone.b", GameKitRegistry.forRom("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", null, 0x2000000, "BPRE")?.info?.id)
+            assertEquals(null, GameKitRegistry.forRom("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", null, 0x2000000, "BPRE"))
+            GameKitRegistry.enabled = false
+            assertEquals(null, GameKitRegistry.forRom("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", null, 0x2000000, "BPRE"))
+        } finally {
+            GameKitRegistry.enabled = false
+            GameKitRegistry.kits = emptyList()
+        }
+    }
+
+    @Test
+    fun aKitsKindComesFromItsBaseOrItsTable() {
+        fun kit(extra: String, base: String) = GameKits.read("""
+            format = 1
+            [kit]
+            id = 'someone.a'
+            name = 'A'
+            author = 'X'
+            version = 1
+            [game]
+            title = 'G'
+            engine = 'firered'
+            sha1 = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+            $extra
+            [config]
+            base = '$base'
+        """.trimIndent(), official = false)
+        assertEquals(com.pokedaisy.app.companion.data.GameKind.FIRERED, kit("", "firered_rev0").kind)
+        assertEquals(com.pokedaisy.app.companion.data.GameKind.UNBOUND, kit("kind = 'UNBOUND'", "unbound").kind)
+        try { kit("kind = 'PLATINUM'", "firered_rev0"); fail("a DS kind") } catch (_: KitError) {}
+    }
+}

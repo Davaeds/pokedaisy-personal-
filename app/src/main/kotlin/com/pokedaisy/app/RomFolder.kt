@@ -51,12 +51,16 @@ object RomFolder {
         /** A game on [com.pokedaisy.app.companion.data.BlockedGames]' list: its BLOCKED tag (written "B" while it plays
          * anyway, "X" while it's kept off). */
         val blocked: Boolean = false,
+        /** Read through a game kit ([CompanionSupport.Verdict.KIT]): supported, its KIT tag ("K"; an official one's "O"). */
+        val kit: Boolean = false,
+        val officialKit: Boolean = false,
     ) {
         val listed get() = supported || partial || tryable || pokemon
     }
 
     private fun entryOf(size: Long, modified: Long, f: File): Entry {
         val e = verdictEntry(size, modified, f)
+        if (e.kit) return e
         val blocked = runCatching { CompanionSupport.listed(f) }.getOrNull() != null
         return if (blocked) Entry(size, modified, e.supported, blocked = true) else e
     }
@@ -65,6 +69,8 @@ object RomFolder {
         when (runCatching { CompanionSupport.verdict(f) }.getOrDefault(CompanionSupport.Verdict.UNSUPPORTED)) {
             CompanionSupport.Verdict.SUPPORTED -> Entry(size, modified, true)
             CompanionSupport.Verdict.MATCHED -> Entry(size, modified, true, matched = true)
+            CompanionSupport.Verdict.KIT -> Entry(size, modified, true, kit = true)
+            CompanionSupport.Verdict.OFFICIAL_KIT -> Entry(size, modified, true, kit = true, officialKit = true)
             CompanionSupport.Verdict.PARTIAL -> Entry(size, modified, false, partial = true)
             CompanionSupport.Verdict.TRYABLE -> Entry(size, modified, false, tryable = true)
             CompanionSupport.Verdict.UNSUPPORTED ->
@@ -227,6 +233,25 @@ object RomFolder {
     fun blocked(context: Context): Set<String> =
         load(context).filterValues { it.blocked }.keys
 
+    /** Paths read through a game kit - the KIT tag. */
+    fun kits(context: Context): Set<String> =
+        load(context).filterValues { it.kit && !it.officialKit }.keys
+
+    /** Paths read through an official game kit - the OFFICIAL KIT tag. */
+    fun officialKits(context: Context): Set<String> =
+        load(context).filterValues { it.officialKit }.keys
+
+    /**
+     * The game kits changed (one added, turned off or deleted, GameKitFiles): every answer but the app's own SUPPORTED
+     * is read again on the next scan (a kit's game may now be one, or not any more). Blocking.
+     */
+    @Synchronized
+    fun forgetVerdicts(context: Context) {
+        val old = load(context)
+        val kept = old.filterValues { it.supported && !it.kit && !it.matched }
+        if (kept.size != old.size) save(context, kept)
+    }
+
     /** Paths read through a PARTIAL best-effort match - the PARTIALLY SUPPORTED tag. */
     fun partial(context: Context): Set<String> =
         load(context).filterValues { it.partial }.keys
@@ -304,14 +329,16 @@ object RomFolder {
             val size = p[1].toLongOrNull() ?: return@mapNotNull null
             val modified = p[2].toLongOrNull() ?: return@mapNotNull null
             if (stale && p[3] != "1") return@mapNotNull null
+            // A kit's answer stands only while kits are read (their list changing drops them: forgetVerdicts).
+            if ((p[3] == "K" || p[3] == "O") && !com.pokedaisy.app.companion.kits.GameKitRegistry.enabled) return@mapNotNull null
             if (blockedStale && com.pokedaisy.app.companion.data.BlockedGames.mayList(size)) return@mapNotNull null
             // An archive listed as another Pokémon game ("N") before such a listing needed a ROM of ours inside it (a
             // zipped N64 game showed under GBA) is checked once more; one checked since is "Z".
             val oldArchive = p[3] == "N" && RomArchive.isArchive(File(p[0]))
             p[0] to Entry(
-                size, modified, p[3] == "1" || p[3] == "M" || p[3] == "B", partial = p[3] == "P", matched = p[3] == "M",
+                size, modified, p[3] == "1" || p[3] == "M" || p[3] == "B" || p[3] == "K" || p[3] == "O", partial = p[3] == "P", matched = p[3] == "M",
                 tryable = p[3] == "T", pokemon = p[3] == "N" || p[3] == "Z", legacy = p[3] == "0" || oldArchive,
-                blocked = p[3] == "B" || p[3] == "X",
+                blocked = p[3] == "B" || p[3] == "X", kit = p[3] == "K" || p[3] == "O", officialKit = p[3] == "O",
             )
         }.toMap()
     }
@@ -321,7 +348,7 @@ object RomFolder {
         val tmp = File(f.parentFile, "${f.name}.tmp")
         runCatching {
             tmp.writeText(SUPPORTED + "\n" + BLOCKED + "\n" + entries.entries.joinToString("") { (path, e) ->
-                "$path\t${e.size}\t${e.modified}\t${if (e.blocked) (if (e.supported) "B" else "X") else if (e.matched) "M" else if (e.supported) "1" else if (e.partial) "P" else if (e.tryable) "T" else if (e.pokemon) (if (RomArchive.isArchive(File(path))) "Z" else "N") else "U"}\n"
+                "$path\t${e.size}\t${e.modified}\t${if (e.blocked) (if (e.supported) "B" else "X") else if (e.officialKit) "O" else if (e.kit) "K" else if (e.matched) "M" else if (e.supported) "1" else if (e.partial) "P" else if (e.tryable) "T" else if (e.pokemon) (if (RomArchive.isArchive(File(path))) "Z" else "N") else "U"}\n"
             })
             tmp.renameTo(f)
         }

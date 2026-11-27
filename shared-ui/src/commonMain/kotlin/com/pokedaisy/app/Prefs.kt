@@ -976,6 +976,31 @@ class Prefs(
         get() = p.getString("hidden_roms", null)?.split("\n")?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
         set(v) = p.edit().putString("hidden_roms", v.joinToString("\n")).apply()
 
+    /** Game kits the player turned off (by kit id): kept, not read (docs/plans/game-kits.md). */
+    var gameKitsOff: Set<String>
+        get() = p.getString("game_kits_off", null)?.split("\n")?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
+        set(v) = p.edit().putString("game_kits_off", v.joinToString("\n")).apply()
+
+    /** OFFICIAL KITS AUTO: the library fetches our signed kits now and then (OfficialKitSync); off, it doesn't. */
+    var officialKitsAuto: Boolean
+        get() = p.getBoolean("official_kits_auto", true)
+        set(v) = p.edit().putBoolean("official_kits_auto", v).apply()
+
+    /** When the official kits' list was last read (ms). */
+    var officialKitsCheckedAt: Long
+        get() = p.getLong("official_kits_checked", 0L)
+        set(v) = p.edit().putLong("official_kits_checked", v).apply()
+
+    /** The first-import notice about kits was accepted (I UNDERSTAND): shown once. */
+    var gameKitsNoticeSeen: Boolean
+        get() = p.getBoolean("game_kits_notice", false)
+        set(v) = p.edit().putBoolean("game_kits_notice", v).apply()
+
+    /** Blocked games the player chose to play with a kit anyway, by kit id (the block's notice is shown once a kit). */
+    var gameKitsBlockSeen: Set<String>
+        get() = p.getString("game_kits_block_seen", null)?.split("\n")?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
+        set(v) = p.edit().putString("game_kits_block_seen", v.joinToString("\n")).apply()
+
     /** The player's favorite games (by path): first in the library whatever its order, a star on each. */
     var favoriteRoms: Set<String>
         get() = libraryList(p.getString("favorite_roms", null)).toSet()

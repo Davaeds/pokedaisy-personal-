@@ -1,5 +1,7 @@
 package com.pokedaisy.app.companion.kits
 
+import com.pokedaisy.app.companion.data.BestEffort
+import com.pokedaisy.app.companion.data.GameKind
 import com.pokedaisy.app.companion.data.KitNode
 import com.pokedaisy.app.companion.data.NativeConfig
 import com.pokedaisy.app.companion.data.kitBaseConfig
@@ -38,6 +40,8 @@ data class GameKit(
     val config: NativeConfig,
     val baseKey: String?,
     val official: Boolean,
+    /** What the companion reads it as: [KitGame]'s `kind`, else the built-in game its base config is, else the engine. */
+    val kind: GameKind = if (game.engine == KitEngine.FIRERED) GameKind.FIRERED else GameKind.EMERALD,
     val pictures: Map<String, ByteArray> = emptyMap(),
     /** The lowest app version it's for ("1.7.0"), from its signed manifest; null for a player's kit. */
     val minApp: String? = null,
@@ -84,6 +88,7 @@ object GameKits {
             sizes = g.nums("size").onEach { if (it !in 0x100L..0x2000000L) throw KitError("The game's size isn't a GBA ROM's") }.toSet(),
         )
         if (game.sha1s.isEmpty() && game.crc32s.isEmpty()) throw KitError("The kit names its game by sha1 or crc32")
+        val kindName = g.strOrNull("kind")
         g.done()
 
         val cfgTable = doc.table("config") ?: throw KitError("The kit has no [config] table")
@@ -95,8 +100,25 @@ object GameKits {
         val visited = node.tablesRead().toSet()
         doc.tables.keys.firstOrNull { it.startsWith("config.") && it !in visited }
             ?.let { throw KitError("[$it] isn't a record a config spells out") }
-        return GameKit(info, game, config, baseKey, official)
+        val engineKind = if (game.engine == KitEngine.FIRERED) GameKind.FIRERED else GameKind.EMERALD
+        val kind = when {
+            kindName != null -> KIT_KINDS.firstOrNull { it.name == kindName }
+                ?: throw KitError("The game's kind can't be $kindName (one of the GBA games the app reads, like FIRERED or UNBOUND)")
+            else -> BestEffort.candidates.firstOrNull { it.cfg === base }?.kind ?: engineKind
+        }
+        return GameKit(info, game, config, baseKey, official, kind)
     }
+
+    /** The kinds a kit's game may be read as: the Gen 3 GBA games' (never a Game Boy, DS, 3DS or spin-off reader). */
+    val KIT_KINDS: List<GameKind> = listOf(
+        GameKind.FIRERED, GameKind.EMERALD, GameKind.UNBOUND, GameKind.GAIA, GameKind.RADICAL_RED, GameKind.ODYSSEY,
+        GameKind.HEART_AND_SOUL, GameKind.LAZARUS, GameKind.ROWE, GameKind.EMERALD_ROGUE, GameKind.AMETHYST,
+        GameKind.EMERALD_SEAGLASS, GameKind.CELIA, GameKind.TMT2, GameKind.SOULGOLD, GameKind.GLAZED, GameKind.IMPERIUM,
+        GameKind.QUETZAL, GameKind.ORANGE_ISLANDS, GameKind.RECHARGED_YELLOW, GameKind.MARIOMON, GameKind.SWORD_SHIELD,
+        GameKind.GS_CHRONICLES, GameKind.ELITE_REDUX, GameKind.TEAM_ROCKET, GameKind.WISHES, GameKind.DREAMSTONE,
+        GameKind.MONOMYTH, GameKind.RHYTHM, GameKind.OOPS_ALL_EEVEES, GameKind.CERULEUM, GameKind.RECORDKEEPERS,
+        GameKind.GEN3_EVOLVED, GameKind.HNS_LEGENDS,
+    )
 
     /** One of a kit's plain tables ([kit], [game], the file's top): known keys only, each read once. */
     private class Fields(val t: KitTomlTable, val name: String) {
@@ -182,7 +204,7 @@ object KitPackage {
         return kit.copy(pictures = pictures, minApp = signed?.minApp)
     }
 
-    private fun decode(b: ByteArray): String = try {
+    internal fun decode(b: ByteArray): String = try {
         b.decodeToString(throwOnInvalidSequence = true)
     } catch (_: CharacterCodingException) {
         throw KitError("The kit's $KIT isn't UTF-8 text")
@@ -190,12 +212,17 @@ object KitPackage {
 
     private class Manifest(val id: String, val version: Int, val minApp: String?)
 
-    private fun checkSignature(manifest: ByteArray, signature: ByteArray, files: Map<String, ByteArray>, keys: List<KitKeys.Key>): Manifest {
+    /** [signature] (`ed25519 <key id> <base64>`) over [signed] by one of [keys]: throws when it isn't. */
+    fun checkSigned(signed: ByteArray, signature: ByteArray, keys: List<KitKeys.Key>) {
         val parts = decode(signature).trim().split(' ')
         if (parts.size != 3 || parts[0] != "ed25519") throw KitError("The kit's signature isn't one this app reads")
         val key = keys.firstOrNull { it.id.toString() == parts[1] } ?: throw KitError("The kit is signed with a key this app doesn't know")
         val sig = parts[2].decodeBase64()?.toByteArray() ?: throw KitError("The kit's signature isn't one this app reads")
-        if (!Ed25519.verify(manifest, sig, key.bytes)) throw KitError("The kit was changed after it was signed")
+        if (!Ed25519.verify(signed, sig, key.bytes)) throw KitError("The kit was changed after it was signed")
+    }
+
+    private fun checkSignature(manifest: ByteArray, signature: ByteArray, files: Map<String, ByteArray>, keys: List<KitKeys.Key>): Manifest {
+        checkSigned(manifest, signature, keys)
         val doc = KitToml.parse(decode(manifest))
         val t = doc.table("") ?: throw KitError("The kit's manifest is empty")
         if (doc.tables.size != 1) throw KitError("The kit's manifest has tables it shouldn't")

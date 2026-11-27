@@ -97,6 +97,8 @@ android {
         buildConfigField("boolean", "FEATURE_SPOILER_FREE", featureFlag("spoilerFree").toString())
         // The MISSIONS tab (FeatureFlags.missions): off until it has been tried on a device.
         buildConfigField("boolean", "FEATURE_MISSIONS", featureFlag("missions").toString())
+        // Game kits (docs/plans/game-kits.md): files that teach the app a game, off until 1.7.0 (FeatureFlags.gameKits).
+        buildConfigField("boolean", "FEATURE_GAME_KITS", featureFlag("gameKits").toString())
         // CO-OP (the connection to a paired partner): off until the feature ships (FeatureFlags.coop).
         buildConfigField("boolean", "FEATURE_COOP", featureFlag("coop").toString())
         // PC fan games (the mkxp-z core, PcGameActivity): a prototype, off (FeatureFlags.pcGames).

@@ -54,7 +54,9 @@ import com.pokedaisy.app.companion.i18n.tk
 import com.pokedaisy.app.companion.i18n.tr
 import com.pokedaisy.app.companion.ui.theme.gbaFocusRing
 
-enum class LibrarySupport { FULL, PARTIAL, UNSUPPORTED, BLOCKED }
+enum class LibrarySupport { FULL, PARTIAL, UNSUPPORTED, BLOCKED,
+    /** Read through a game kit someone else made (docs/plans/game-kits.md); [OFFICIAL_KIT] one of ours. */
+    KIT, OFFICIAL_KIT }
 
 /** CLOUD SYNC's word on a game (hidden feature): nothing while in step (or no cloud), else what's left to do. */
 enum class LibraryCloud { NONE, WAITING, CONFLICT }
@@ -89,6 +91,8 @@ private fun cloudTag(c: LibraryCloud): Pair<String, Color>? = when (c) {
 object LibraryBadgeColors {
     val blocked = Color(0xFF202020)
     val blockedShadow = Color(0x99000000)
+    /** KIT / OFFICIAL KIT: a game read through a game kit. */
+    val kit = Color(0xFF6A4FC8)
 }
 
 @Composable
@@ -222,6 +226,9 @@ fun LibraryRomRow(
                     } else if (game.support == LibrarySupport.PARTIAL) {
                         Spacer(Modifier.width(m.u * 4))
                         OptionBadge(tk("PARTIALLY SUPPORTED"), m, fill = OptionColors.muted)
+                    } else if (game.support == LibrarySupport.KIT || game.support == LibrarySupport.OFFICIAL_KIT) {
+                        Spacer(Modifier.width(m.u * 4))
+                        OptionBadge(if (game.support == LibrarySupport.KIT) tk("KIT") else tk("OFFICIAL KIT"), m, fill = LibraryBadgeColors.kit)
                     }
                 }
                 // A short screen's rows are one line: the name alone (the path is in INFO).
@@ -261,6 +268,8 @@ fun LibraryRomTile(
                 LibrarySupport.BLOCKED -> tk("BLOCKED") to LibraryBadgeColors.blocked
                 LibrarySupport.UNSUPPORTED -> tk("NOT SUPPORTED") to OptionColors.value
                 LibrarySupport.PARTIAL -> tk("PARTIALLY SUPPORTED") to OptionColors.muted
+                LibrarySupport.KIT -> tk("KIT") to LibraryBadgeColors.kit
+                LibrarySupport.OFFICIAL_KIT -> tk("OFFICIAL KIT") to LibraryBadgeColors.kit
                 else -> null
             }
             Column {

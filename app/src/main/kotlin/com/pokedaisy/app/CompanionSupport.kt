@@ -22,7 +22,7 @@ import okio.source
 object CompanionSupport {
     /** MATCHED: supported through a FULL best-effort match - kept apart so forgetting it is noticed.
      * TRYABLE: not supported, but a Gen 3 Pokémon base game, so TRY BEST EFFORT may read it. */
-    enum class Verdict { SUPPORTED, MATCHED, PARTIAL, TRYABLE, UNSUPPORTED }
+    enum class Verdict { SUPPORTED, MATCHED, PARTIAL, TRYABLE, UNSUPPORTED, KIT, OFFICIAL_KIT }
 
     /**
      * [isSupported], then a BEST EFFORT match the player kept for this ROM ([BestEffortStore], by
@@ -31,6 +31,9 @@ object CompanionSupport {
      */
     fun verdict(rom: File): Verdict {
         if (isSupported(rom)) return Verdict.SUPPORTED
+        // A game kit for it (docs/plans/game-kits.md): after the app's own support, before the blocked list (a kit
+        // overrides it with its own data, Poller's useKit).
+        kitFor(rom)?.let { return if (it.official) Verdict.OFFICIAL_KIT else Verdict.KIT }
         // A game its makers asked PokéDaisy not to read: never TRYABLE (no picker, no best effort).
         if (blocked(rom) != null) return Verdict.UNSUPPORTED
         // Best effort only ever matches a Gen 3 base game's code: anything else (another console's ROM in a frontend's
@@ -112,6 +115,18 @@ object CompanionSupport {
     /** Header titles of Pokémon carts: the main games and their hacks (POKEMON ..., Crystal's PM_CRYSTAL), the card games
      * (POKECARD), Mystery Dungeon (POKEDUN). */
     private val POKEMON_TITLES = listOf("POKEMON", "PM_", "POKECARD", "POKEDUN", "POKE DUN")
+
+    /** The game kit [rom] would be read with ([com.pokedaisy.app.companion.kits.GameKitRegistry]): GBA carts only, hashed
+     * only when a kit could be one of its size. Blocking. */
+    fun kitFor(rom: File): com.pokedaisy.app.companion.kits.GameKit? {
+        val reg = com.pokedaisy.app.companion.kits.GameKitRegistry
+        if (!reg.enabled || reg.kits.isEmpty() || RomIdentity.isGameBoy(rom) || RomIdentity.isNds(rom)) return null
+        val code = RomIdentity.gameCode(rom) ?: return null
+        val size = RomArchive.romSize(rom)
+        if (!reg.mayMatch(size, code)) return null
+        val crc = if (reg.kits.any { it.game.crc32s.isNotEmpty() }) runCatching { SaveStates.crc32(rom) }.getOrNull() else null
+        return reg.forRom(RomIdentity.sha1(rom), crc, size, code)
+    }
 
     /** [rom] is a game its makers asked PokéDaisy not to read ([com.pokedaisy.app.companion.data.BlockedGames]), by its
      * SHA-1. Only a GBA cart's file is hashed here (a cheap header look first); blocking. */

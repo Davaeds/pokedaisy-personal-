@@ -185,6 +185,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** The running game is one its makers asked PokéDaisy not to read ([com.pokedaisy.app.companion.data.BlockedGames], by
      * CRC): it plays as a plain game, with none of PokéDaisy's game features. Set in [loadRom], before anything else asks. */
     @Volatile private var romBlocked: com.pokedaisy.app.companion.data.BlockedGame? = null
+    /** The running game's kit (GameKitRegistry.active) was noted for the crash check (GameKitFiles.gameStarting). */
+    private var kitMarked = false
     /** The field reads' game (SCENE SPEEDS' TEXT, AUTO-RUN, RUN INDOORS, WILD ENCOUNTERS): [WideScreen.fieldGameFor]. */
     private var fieldGame = WideScreen.OFF
     /** WILD PIN: [species] by [method] on the map the player is on - that method's slots read off the UI thread, the pin handed to the
@@ -2360,7 +2362,17 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         FeatureFlags.applyBlocked(this)
         FeatureFlags.applyMysteryDungeon(this)
         FeatureFlags.applySaveEditorHacks(this)
-        romBlocked = com.pokedaisy.app.companion.data.BlockedGames.forCrc(crc)
+        runCatching { GameKitFiles.load(this) }
+        com.pokedaisy.app.companion.kits.GameKitRegistry.romCrc = crc
+        com.pokedaisy.app.companion.kits.GameKitRegistry.active = null
+        kitMarked = false
+        // A game kit for a blocked game plays it with the kit's own data (docs/plans/game-kits.md): the game's features
+        // run, the companion reads it through the kit (Poller's useKit), none of the built-in support the block holds back.
+        romBlocked = com.pokedaisy.app.companion.data.BlockedGames.forCrc(crc)?.takeIf { b ->
+            com.pokedaisy.app.companion.kits.GameKitRegistry.kits.none { k ->
+                crc in k.game.crc32s || (k.game.sha1s.any { it in b.sha1s.map(String::lowercase) } && crc in b.crc32s)
+            }
+        }
         RetroAchievements.setFlightAnywhere(false)
         RetroAchievements.setLevelUpUsed(false)
         states = SaveStates.of(this, crc).also { it.noteGame(GameTitles.label(this, Prefs(this), romFile)) }
@@ -2589,6 +2601,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             ffMusicWillRender = { key -> ffMusicRenderer?.willRender(key) == true }
             // What a fresh sample feeds besides the companion: on the emu thread, once the sample is in (startSample).
             val afterSample: (com.pokedaisy.app.companion.data.SnapshotView) -> Unit = { snap ->
+                // A game read through a kit: noted as it starts, forgotten once it has played a while; a crash between leaves
+                // the note for the next launch (LibraryActivity asks whether to turn the kit off).
+                val kit = snap.kit
+                if (!kitMarked && kit != null) {
+                    kitMarked = true
+                    val id = kit.id
+                    GameKitFiles.gameStarting(this@PokeDaisyActivity, id)
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ GameKitFiles.gameSettled(this@PokeDaisyActivity) }, GameKitFiles.SETTLED_MS)
+                }
                 if (!playing && snap.connected) {
                     val moved = synchronized(playPositions) {
                         playPositions.add((snap.mapGroup.toLong() shl 48) or (snap.mapNum.toLong() shl 32) or (snap.x.toLong() shl 16) or (snap.y.toLong() and 0xFFFF))
@@ -3388,6 +3409,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     }
 
     override fun onStop() {
+        // Left on its own feet: a kit's game that didn't crash (GameKitFiles.gameStarting).
+        if (kitMarked) GameKitFiles.gameSettled(this)
         super.onStop()
         // The move's pause turned out to be a real one: stop the game as onPause would have.
         if (movePause) { movePause = false; pauseGame() }

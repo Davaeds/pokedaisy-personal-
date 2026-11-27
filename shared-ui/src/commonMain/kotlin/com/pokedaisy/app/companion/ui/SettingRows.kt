@@ -120,6 +120,8 @@ val FLAGGED_SETTING_KEYWORDS: Map<String, String> = mapOf(
     "RELAY" to "co-op coop server relay address url self hosted",
     "RELAY ONLY" to "co-op coop privacy hide ip address relay only",
     "PLAY TOGETHER ONLY" to "co-op coop lock together story wait partner both players new game only",
+    // GAME KITS (FeatureFlags.gameKits): to SETTING_KEYWORDS with docs/manual-drafts/game-kits.md when the flag goes.
+    "GAME KITS" to "kit kits pdkit add support unsupported game hack rom hack mod community file official",
 )
 
 /**

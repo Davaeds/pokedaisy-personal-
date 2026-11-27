@@ -101,6 +101,19 @@ def sign(kit_dir, key, min_app, out):
         z.writestr(zipfile.ZipInfo("signature", (2026, 1, 1, 0, 0, 0)),
                    f"ed25519 {key} {base64.b64encode(sig).decode()}\n")
     print(f"sign_kit: {kid} v{version} signed with key {key} -> {out}")
+    return out
+
+
+def sign_bytes(data, key):
+    """An Ed25519 signature line (`ed25519 <key> <base64>`) over [data], as the app's KitPackage.checkSigned reads it."""
+    with tempfile.TemporaryDirectory() as tmp:
+        m, s = os.path.join(tmp, "data"), os.path.join(tmp, "sig")
+        open(m, "wb").write(data)
+        subprocess.run([openssl(), "pkeyutl", "-sign", "-inkey", key_path(key), "-rawin", "-in", m, "-out", s], check=True)
+        sig = open(s, "rb").read()
+    if len(sig) != 64:
+        sys.exit("sign_kit: OpenSSL didn't give an Ed25519 signature")
+    return f"ed25519 {key} {base64.b64encode(sig).decode()}\n"
 
 
 def main():

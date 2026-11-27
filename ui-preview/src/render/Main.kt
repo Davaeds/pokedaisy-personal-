@@ -1084,6 +1084,39 @@ fun withHidden(make: () -> androidx.activity.ComponentActivity): androidx.activi
     return make()
 }
 
+/** GAME KITS' page: two kits a player added (one turned off) and one this app can't read. */
+fun withKits(make: () -> androidx.activity.ComponentActivity): androidx.activity.ComponentActivity {
+    val ctx = android.content.Context()
+    val dir = File(ctx.filesDir, "kits").apply { deleteRecursively(); mkdirs() }
+    fun kit(id: String, name: String, author: String, title: String) = """
+        format = 1
+
+        [kit]
+        id = '$id'
+        name = '$name'
+        author = '$author'
+        version = 2
+
+        [game]
+        title = '$title'
+        engine = 'emerald'
+        sha1 = '0123456789abcdef0123456789abcdef01234567'
+
+        [config]
+        base = 'emerald'
+    """.trimIndent()
+    fun zip(text: String) = java.io.ByteArrayOutputStream().also { bos ->
+        java.util.zip.ZipOutputStream(bos).use { z -> z.putNextEntry(java.util.zip.ZipEntry("kit.toml")); z.write(text.toByteArray()); z.closeEntry() }
+    }.toByteArray()
+    File(dir, "sam.emberlight.pdkit").writeBytes(zip(kit("sam.emberlight", "Emberlight", "Sam", "Emberlight Version")))
+    File(dir, "rio.tidewalker.pdkit").writeBytes(zip(kit("rio.tidewalker", "Tidewalker", "Rio", "Tidewalker 2")))
+    File(dir, "old.thing.pdkit").writeBytes(zip(kit("old.thing", "Old", "Someone", "Old").replace("format = 1", "format = 9")))
+    Prefs(ctx).gameKitsOff = setOf("rio.tidewalker")
+    Prefs(ctx).gameKitsNoticeSeen = false
+    com.pokedaisy.app.GameKitFiles.load(ctx)
+    return make()
+}
+
 /** Runs the activity's onCreate against a fake library and returns what it passed to setContent. */
 /** The preview library dated ([com.pokedaisy.app.RomAdded]): every game set up a week ago, but
  * Gaia and Lazarus added an hour and a day-and-a-half ago (only Gaia still NEW), Unbound just now. */
@@ -3992,6 +4025,18 @@ fun main(args: Array<String>) {
             onNodeWithText("HIDDEN GAMES").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         },
         Shot("library-hidden", tw, th, td, activity { withHidden { LibraryActivity() } }),
+        // GAME KITS: the page, a kit's window, and the notice before the first one is added.
+        Shot("settings-game-kits", tw, th, td, activity { withKits { SettingsActivity() } }) {
+            onNodeWithText("GAME KITS").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        },
+        Shot("settings-game-kits-kit", tw, th, td, activity { withKits { SettingsActivity() } }) {
+            onNodeWithText("GAME KITS").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            onNodeWithText("Emberlight").performClick()
+        },
+        Shot("settings-game-kits-notice", tw, th, td, activity { withKits { SettingsActivity() } }) {
+            onNodeWithText("GAME KITS").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            onNodeWithText("ADD A GAME KIT").performClick()
+        },
         // ASPECT's picker: the drawn stand-in (no savestates), then a real frame with the status bar.
         Shot("settings-aspect", tw, th, td, activity { SettingsActivity() }) { onNodeWithText("ASPECT").performScrollTo().performSemanticsAction(SemanticsActions.OnClick) },
         Shot("settings-aspect-stretch", tw, th, td, activity { withAspect(com.pokedaisy.app.companion.GameAspect.STRETCH) { SettingsActivity() } }) {

@@ -38,6 +38,13 @@ object FeatureFlags {
     /** The third ([com.pokedaisy.app.companion.FlaggedFeatures.shinyHunt]): the HUNT tab; marker `shiny-hunt`. */
     fun shinyHunt(context: Context): Boolean = BuildConfig.FEATURE_SHINY_HUNT || marker(context, "shiny-hunt")
 
+    /**
+     * Game kits (docs/plans/game-kits.md): Settings > LIBRARY > GAME KITS, the library's ADD A GAME KIT, kits read by the
+     * Poller ([com.pokedaisy.app.companion.kits.GameKitRegistry]) and official kits fetched. Off: none of it shows, kits
+     * already added are kept but not read. Marker `game-kits`.
+     */
+    fun gameKits(context: Context): Boolean = BuildConfig.FEATURE_GAME_KITS || marker(context, "game-kits")
+
     /** The fourth ([com.pokedaisy.app.companion.FlaggedFeatures.spoilerFree]): SPOILERS; marker `spoiler-free`. */
     fun spoilerFree(context: Context): Boolean = BuildConfig.FEATURE_SPOILER_FREE || marker(context, "spoiler-free")
 
