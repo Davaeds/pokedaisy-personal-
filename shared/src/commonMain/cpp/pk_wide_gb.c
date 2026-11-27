@@ -1599,14 +1599,16 @@ static void gbBattleLayout(const uint32_t* frame, uint32_t* out, struct PkWideVi
         int t = Y / GB_TILE - 7;
         if (t >= 0 && t < 5 && gbHudMine[t] >= 0 && myShift > 0)
             gbShiftRun(f, row, v, gbHudMine[t] * GB_TILE, GBW, myShift, fill);
-        if ((gbBoxRow[Y] & 1) && left - inset >= GB_TILE) {
+        // Each side only while the frame's edge tile is inside the view: looking around can put it past the view's
+        // other side, and the edge lines would then be written outside the row.
+        if ((gbBoxRow[Y] & 1) && left - inset >= GB_TILE && left + GB_TILE <= v.w) {
             memcpy(row + inset, f, GB_TILE * sizeof(uint32_t));                        // the corner, in from the side
             // The edge, over the old one: a corner row repeats the line tile next to it (Gen 1's corners bend in their
             // last column), a '│' row its own last column.
             uint32_t edge = f[gbBoxRow[Y] & 4 ? GB_TILE : GB_TILE - 1];
             for (int i = inset + GB_TILE; i < left + GB_TILE; i++) row[i] = edge;
         }
-        if ((gbBoxRow[Y] & 2) && right - inset >= GB_TILE) {
+        if ((gbBoxRow[Y] & 2) && right - inset >= GB_TILE && GBW - 2 * GB_TILE + left >= 0) {
             int end = v.w - inset - GB_TILE;                                            // where the corner goes
             uint32_t edge = f[gbBoxRow[Y] & 8 ? GBW - GB_TILE - 1 : GBW - GB_TILE];
             int from = GBW - GB_TILE + left;
