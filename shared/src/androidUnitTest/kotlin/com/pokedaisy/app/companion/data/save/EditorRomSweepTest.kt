@@ -16,6 +16,9 @@ import kotlin.test.assertTrue
  * can't read are turned away rather than opened; each DS cart gets its own tables and its trade family.
  */
 class EditorRomSweepTest {
+    // ROM hacks' saves are behind FeatureFlags.saveEditorHacks (off); these tests read them.
+    init { com.pokedaisy.app.companion.data.save.SaveEditorHacks.enabled = true }
+
     private val gba = File(RETAIL_ROM_DIR)
     private val nds = gba.parentFile.resolve("nds")
     private val saveDirs = listOf(

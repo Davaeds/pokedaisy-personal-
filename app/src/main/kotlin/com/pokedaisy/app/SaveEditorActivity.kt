@@ -151,6 +151,7 @@ class SaveEditorActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
         com.pokedaisy.app.companion.i18n.L10n.apply(prefs.appLanguage, null)
+        FeatureFlags.applySaveEditorHacks(this)
         val path = intent?.getStringExtra(EXTRA_ROM)
         tradeOnly = path == null && intent?.getBooleanExtra(EXTRA_TRADE, false) == true
         palParkOnly = path == null && intent?.getBooleanExtra(EXTRA_PAL_PARK, false) == true

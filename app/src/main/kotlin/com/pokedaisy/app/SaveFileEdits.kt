@@ -43,19 +43,26 @@ object SaveFileEdits {
 
     /** A DS cart whose save the editor reads ([com.pokedaisy.app.companion.data.save.Gen4SaveFile]) with tables from the
      * cart: HeartGold / SoulSilver in any language (IPK / IPG), Platinum USA rev 1 (CPUE, Renegade Platinum too), English
-     * Diamond / Pearl (ADAE / APAE). Hacks that
-     * changed the tables (Origin HeartGold) are turned away when the cart is read. */
+     * Diamond / Pearl (ADAE / APAE). The hacks among them (Renegade Platinum, Sacred Gold, Heartfelt Gold, Origin HeartGold)
+     * only while [com.pokedaisy.app.companion.data.save.SaveEditorHacks] is on. */
     fun isDsEditable(rom: File): Boolean {
         if (!com.pokedaisy.app.companion.data.TelemetrySampler.NDS_SUPPORT || !RomIdentity.isNds(rom)) return false
         val code = RomIdentity.ndsGameCode(rom) ?: return false
-        return code.take(3) in setOf("IPK", "IPG") || code == "CPUE" && RomIdentity.ndsRevision(rom) == 1 || code == "ADAE" || code == "APAE"
+        val known = code.take(3) in setOf("IPK", "IPG") || code == "CPUE" && RomIdentity.ndsRevision(rom) == 1 || code == "ADAE" || code == "APAE"
+        return known && !dsHackOff(code, rom)
     }
 
-    /** Black / White or Black 2 / White 2 (any language): POKé TRANSFER's receiving game. */
+    /** [rom] is a DS hack the editor reads only with [com.pokedaisy.app.companion.data.save.SaveEditorHacks] on, and it's off. */
+    private fun dsHackOff(code: String, rom: File): Boolean =
+        !com.pokedaisy.app.companion.data.save.SaveEditorHacks.enabled &&
+            com.pokedaisy.app.companion.data.save.SaveEditorHacks.isDsHack(code, rom.toOkioPath())
+
+    /** Black / White or Black 2 / White 2 (any language): POKé TRANSFER's receiving game (the Redux builds only with
+     * [com.pokedaisy.app.companion.data.save.SaveEditorHacks] on). */
     fun isGen5(rom: File): Boolean {
         if (!com.pokedaisy.app.companion.data.TelemetrySampler.NDS_SUPPORT || !RomIdentity.isNds(rom)) return false
         val code = RomIdentity.ndsGameCode(rom) ?: return false
-        return code.take(3) in setOf("IRB", "IRA", "IRE", "IRD")
+        return code.take(3) in setOf("IRB", "IRA", "IRE", "IRD") && !dsHackOff(code, rom)
     }
 
     /** Writes [edited] over [rom]'s save, which must still be [expected]. Blocking: off the UI thread. */

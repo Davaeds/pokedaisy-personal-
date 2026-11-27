@@ -13,6 +13,9 @@ import org.junit.Test
 
 /** Trades between two Black / White saves: the games' rules, the Pokédex told, Gen 5's trade evolutions. */
 class Gen5TradeTest {
+    // ROM hacks' saves are behind FeatureFlags.saveEditorHacks (off); these tests read them.
+    init { com.pokedaisy.app.companion.data.save.SaveEditorHacks.enabled = true }
+
     private fun black(game: Gen5GameData = SyntheticGen5.demoGame()) =
         Gen5SaveEditor((Gen5SaveFile.parse(SyntheticGen5.save()) as Gen5SaveFile.Parsed.Ok).save, game)
 

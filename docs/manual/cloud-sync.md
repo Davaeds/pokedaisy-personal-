@@ -106,15 +106,9 @@ Black, White, Black 2 and White 2) it also shows what's in the save: your traine
 card, your party (tap one for its stats, moves and where you met it), every PC box, your bag and your Pokédex. `Showing`
 switches to an older save, and `Open a save file` reads one from your computer without sending it anywhere.
 
-ROM hacks the app's save editor knows show the same way, with their own Pokémon, moves and items: Unbound, Radical Red,
-Lazarus, Seaglass, Glazed, Emerald Legacy, Recharged Emerald and the others it opens. The website has no copy of your
-game, so the app sends what it read from yours (names, items, how each Pokémon grows, never the game itself) the next
-time it syncs that game. Until it has, a hack's save shows its trainer only. Types are the hack's own (its new ones too);
-a move's type and Hidden Power show only where the hack keeps them the way the original games do.
-
-`Edit` changes a FireRed, LeafGreen, Ruby, Sapphire or Emerald save right there, and a ROM hack's from that list: your
+`Edit` changes a FireRed, LeafGreen, Ruby, Sapphire or Emerald save right there: your
 money and coins, how many of an item you carry, and a Pokémon's IVs, EVs and nickname. Only what the game itself could
-hold is allowed (a hack's own limits, like its bigger stacks), and eggs and key items
+hold is allowed, and eggs and key items
 stay as they are. `Save to cloud` makes your changes the newest save, which your devices get the next time they sync; the
 save it replaces stays in its history, so you can always go back. `Download file` gives you the changed save instead. Each
 Pokémon shows with its own picture once the app has synced that game: the pictures come from your own copy of the game.
@@ -167,14 +161,10 @@ games only after the Sevii Islands, and Mail stays with its save.
    evolve by trading evolve as they arrive, as they would in the games.
 3. Back on your `Friends` page, `Take yours in` puts their Pokémon in your PC.
 
-ROM hacks trade too, a save only with saves of the same hack (Unbound with Unbound, Lazarus with Lazarus), by that
-hack's own Pokédex, items and trade evolutions. On the web a hack trades once the app has synced it (it sends what the
-page needs to read your save); in the app, make each step on a device that has the hack in its library.
-
 DS games trade too, in the app only: Diamond, Pearl, Platinum, HeartGold and SoulSilver with each other, and Black, White,
 Black 2 and White 2 with each other, by those games' own rules (a Pokémon holding an item the other game doesn't have
 stays home). The app reads these trades with the game itself, so make each step on a device that has the game in its
-library. A ROM hack trades only with saves of the same hack. The web page lists DS trades but leaves their buttons to the
+library. The web page lists DS trades but leaves their buttons to the
 app.
 
 An offer nobody answers in 14 days comes back: `Take it back` returns it to your PC, any time before your friend answers.

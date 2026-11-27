@@ -76,6 +76,20 @@ object FeatureFlags {
      */
     fun mysteryDungeon(context: Context): Boolean = BuildConfig.FEATURE_MYSTERY_DUNGEON || marker(context, "mysterydungeon")
 
+    /**
+     * ROM hacks' saves in the SAVE EDITOR and what's built on it (TRADE SAVES, COLLECTION, MISSING, PAL PARK, POKé TRANSFER,
+     * cloud trades, the web's rules sheets): off, only retail carts (and carts edited in place under retail's layout) read.
+     * Off until they've been played more (2026-11-27, the user's call); `-Ppokedaisy.saveEditorHacks=true` or the marker
+     * `save-editor-hacks`. Read into [com.pokedaisy.app.companion.data.save.SaveEditorHacks.enabled] when the process, the
+     * library, the editor and a game start.
+     */
+    fun saveEditorHacks(context: Context): Boolean = BuildConfig.FEATURE_SAVE_EDITOR_HACKS || marker(context, "save-editor-hacks")
+
+    /** [saveEditorHacks] into [com.pokedaisy.app.companion.data.save.SaveEditorHacks.enabled]. */
+    fun applySaveEditorHacks(context: Context) {
+        com.pokedaisy.app.companion.data.save.SaveEditorHacks.enabled = saveEditorHacks(context)
+    }
+
     /** [mysteryDungeon] into [com.pokedaisy.app.companion.data.PmdRed.enabled]. */
     fun applyMysteryDungeon(context: Context) {
         com.pokedaisy.app.companion.data.PmdRed.enabled = mysteryDungeon(context)
