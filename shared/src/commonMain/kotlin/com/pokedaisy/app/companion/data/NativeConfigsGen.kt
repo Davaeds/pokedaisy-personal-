@@ -4090,6 +4090,8 @@ val NATIVE_LAZARUS = NATIVE_EMERALD.copy(
     itemIconStride = 0x50,
     pokedex = POKEDEX_LAZARUS,
     trainerCard = TRAINER_CARD_LAZARUS,
+    // MISSIONS: the quest menu (gamedata/gen3/records/missions_quest_menu.toml, scripts/gen_quest_menu_missions.py).
+    missions = MISSIONS_LAZARUS,
 )
 
 // ---- gamedata/gen3/hacks/mariomon.toml ----
@@ -4169,6 +4171,8 @@ val NATIVE_MARIOMON_V1_5_1 = NATIVE_EMERALD.copy(
     itemIconTable = 0x088C9420L,
     pokedex = POKEDEX_MARIOMON_V1_5_1,
     guideTables = GUIDE_TABLES_MARIOMON_V1_5_1,
+    // MISSIONS: the quest menu (gamedata/gen3/records/missions_quest_menu.toml, scripts/gen_quest_menu_missions.py).
+    missions = MISSIONS_MARIOMON_V1_5_1,
 )
 
 // v1.5.2-Anniversary: v1.5.1's RAM; its code and data sit a little later (+0xC4 for the battle
@@ -4186,6 +4190,8 @@ val NATIVE_MARIOMON_V1_5_2 = NATIVE_MARIOMON_V1_5_1.copy(
     itemIconTable = 0x088C98C8L,
     pokedex = POKEDEX_MARIOMON_V1_5_2,
     guideTables = GUIDE_TABLES_MARIOMON_V1_5_2,
+    // MISSIONS: the quest menu (gamedata/gen3/records/missions_quest_menu.toml, scripts/gen_quest_menu_missions.py).
+    missions = MISSIONS_MARIOMON_V1_5_2,
 )
 
 // v1.3: the older RAM layout (no Medicine pocket: Emerald's 5 pockets, ITEMS_COUNT 821).
@@ -4223,6 +4229,8 @@ val NATIVE_MARIOMON_V1_3 = NATIVE_MARIOMON_V1_5_1.copy(
     itemIconTable = 0x088A85A0L,
     pokedex = POKEDEX_MARIOMON_V1_3,
     guideTables = GUIDE_TABLES_MARIOMON_V1_3,
+    // MISSIONS: the quest menu (gamedata/gen3/records/missions_quest_menu.toml, scripts/gen_quest_menu_missions.py).
+    missions = MISSIONS_MARIOMON_V1_3,
 )
 
 // v1.2.2 and v1.2.1: v1.3's RAM; the battle handlers 0x9C later than v1.3's, the same in both.
@@ -4239,6 +4247,8 @@ val NATIVE_MARIOMON_V1_2_2 = NATIVE_MARIOMON_V1_3.copy(
     itemIconTable = 0x088A8598L,
     pokedex = POKEDEX_MARIOMON_V1_2_2,
     guideTables = GUIDE_TABLES_MARIOMON_V1_2_2,
+    // MISSIONS: the quest menu (gamedata/gen3/records/missions_quest_menu.toml, scripts/gen_quest_menu_missions.py).
+    missions = MISSIONS_MARIOMON_V1_2_2,
 )
 
 val NATIVE_MARIOMON_V1_2_1 = NATIVE_MARIOMON_V1_2_2.copy(
@@ -4249,6 +4259,8 @@ val NATIVE_MARIOMON_V1_2_1 = NATIVE_MARIOMON_V1_2_2.copy(
     itemIconTable = 0x088A85B8L,
     pokedex = POKEDEX_MARIOMON_V1_2_1,
     guideTables = GUIDE_TABLES_MARIOMON_V1_2_1,
+    // MISSIONS: the quest menu (gamedata/gen3/records/missions_quest_menu.toml, scripts/gen_quest_menu_missions.py).
+    missions = MISSIONS_MARIOMON_V1_2_1,
 )
 
 // ---- gamedata/gen3/hacks/modern_emerald.toml ----
@@ -4458,6 +4470,8 @@ val NATIVE_ODYSSEY = NATIVE_FIRERED_REV0.copy(
     // FireRed's battle menu cursors (CFRU), checked headless like Unbound's (odyssey_battle's README).
     actionCursor = 0x02023FF8L,
     moveCursor = 0x02023FFCL,
+    // MISSIONS: its QUESTS log (gamedata/gen3/records/missions_flag_quests.toml, scripts/gen_flag_quest_missions.py).
+    missions = MISSIONS_ODYSSEY,
 )
 
 // ---- gamedata/gen3/hacks/oops_all_eevees.toml ----
@@ -5126,6 +5140,9 @@ val NATIVE_RHYTHM = NATIVE_FIRERED_REV0.copy(
     itemIconTable = 0x09E51180L,
     actionCursor = 0x02023FF8L,
     moveCursor = 0x02023FFCL,
+    // MISSIONS: its Quest Menu's main, daily and raid quests (gamedata/gen3/records/missions_flag_quests.toml,
+    // scripts/gen_flag_quest_missions.py; v1.6.0 keeps the same tables).
+    missions = MISSIONS_RHYTHM,
 )
 
 // Pokémon Rhythm v1.6.0 (sha1 6df2b5dc…): v1.4.0's RAM, and v1.4.0's save loads in it (after a login reward: `rhythm_v1_6_0`);
@@ -6007,6 +6024,9 @@ val NATIVE_UNBOUND_WITH_DEX = NATIVE_UNBOUND.copy(
     // headless, a party Pokémon sent into boxes 1, 20, 23 and 25 and read back). gPokemonStoragePtr is FireRed rev 0's.
     pokemonStoragePtr = 0x03005010L,
     pcStorage = UNBOUND_PC_STORAGE,
+    // MISSIONS: the Mission Log (gamedata/gen3/records/missions.toml, scripts/gen_unbound_missions.py; the French / Italian /
+    // Spanish builds keep it at English's addresses, their words in place). Checked headless against the game's own log.
+    missions = MISSIONS_UNBOUND,
 )
 
 // Pokémon Unbound v2.1.1.1 FR - a French fan translation of the same release (32 MB, sha1

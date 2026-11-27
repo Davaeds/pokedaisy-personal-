@@ -307,6 +307,10 @@ fun docsShots(all: List<Shot>, bw: Int, bh: Int, bd: Float, tw: Int, th: Int, td
             content
         }) { onNodeWithText("Running").performClick(); onNodeWithText("Running").performClick() },
         Shot("companion-states", bw, bh, bd, docsCompanion("STATES")),
+        // MISSIONS over an invented log (InventedMissions.kt): no place names, a checklist mission open.
+        Shot("companion-missions", bw, bh, bd, docsCompanion("MISSIONS", snap = { com.pokedaisy.app.companion.data.InventedMissions.snapshot(snapshot().withBench(), mapsec = 0) })) {
+            onNodeWithText("Seed Collector").performClick()
+        },
         Shot("companion-achievements", bw, bh, bd, docsCompanion("ACHIEVEMENTS", achievements = DocsAchievements())),
         Shot("companion-achievement-popup", bw, bh, bd, docsCompanion(
             "PARTY", achievements = DocsAchievements(),

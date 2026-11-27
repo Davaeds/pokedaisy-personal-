@@ -352,6 +352,8 @@ fun CompanionScreen(
                 "GUIDE" -> guide != null || id in cachedTabs
                 "CARD" -> card != null && cardArt?.style == card.style || id in cachedTabs
                 "BOXES" -> snapshot.pcBoxes != null || id in cachedTabs
+                // The game's own mission log (Unbound's), where its config has one.
+                "MISSIONS" -> com.pokedaisy.app.companion.FlaggedFeatures.missions && (snapshot.missions != null || id in cachedTabs)
                 "ACHIEVEMENTS" -> achievements != null
                 // Always there for a game the tracker follows (under MORE); while it's off the tab says so and turns it on.
                 "NUZLOCKE" -> com.pokedaisy.app.companion.Nuzlocke.supports(game)
@@ -950,6 +952,8 @@ fun CompanionScreen(
                                 onConfigure = { settingsUi.page = Page.TABS; openTab("SETTINGS") },
                                 usable = { !snapshot.unsupported || snapshot.blocked != null || it == "ACHIEVEMENTS" },
                             )
+                        } else if (tab == "MISSIONS") {
+                            MissionsScreen(snapshot.missions)
                         } else if (tab == "HUNT") {
                             HuntScreen(snapshot, slots, restart = settings?.let { s -> { s.restartGame() } })
                         } else if (tab == "NUZLOCKE") {
@@ -1202,6 +1206,8 @@ internal fun companionTabLabel(id: String): String = when (id) {
     "GUIDE" -> tr("GUIDE")
     "NUZLOCKE" -> tr("NUZLOCKE")
     "HUNT" -> tr("HUNT")
+    // The game's own log, in its own word: Unbound's START menu MISSION LOG (its entries Missions), Odyssey's QUESTS, Rhythm's Quest Menu.
+    "MISSIONS" -> if (activeGame == GameKind.ODYSSEY || activeGame == GameKind.RHYTHM) tr("QUESTS") else tr("MISSIONS")
     "CARD" -> tr("CARD")
     "BOXES" -> tr("BOXES")
     "STATES" -> tr("STATES")

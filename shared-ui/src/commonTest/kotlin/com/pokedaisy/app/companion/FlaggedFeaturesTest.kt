@@ -20,7 +20,7 @@ class FlaggedFeaturesTest {
     }
 
     @AfterTest fun off() { FlaggedFeatures.modernLook = false; FlaggedFeatures.settingsPlus = false; FlaggedFeatures.shinyHunt = false
-        FlaggedFeatures.spoilerFree = false
+        FlaggedFeatures.spoilerFree = false; FlaggedFeatures.missions = false
         ShinyHunts.close(ShinyHunts.preview(com.pokedaisy.app.companion.data.HuntLog())) }
 
     @Test fun offTheHuntTabAndItsGuardAreNotThere() {
@@ -31,6 +31,15 @@ class FlaggedFeaturesTest {
         FlaggedFeatures.shinyHunt = true
         assertTrue("HUNT" in COMPANION_TABS)
         assertTrue(ShinyHunts.loadHeld())
+    }
+
+    @Test fun offTheMissionsTabAndItsReadAreNotThere() {
+        FlaggedFeatures.missions = false
+        assertFalse("MISSIONS" in COMPANION_TABS)
+        assertFalse(com.pokedaisy.app.companion.data.MissionLogs.enabled)
+        FlaggedFeatures.missions = true
+        assertTrue("MISSIONS" in COMPANION_TABS)
+        assertTrue(com.pokedaisy.app.companion.data.MissionLogs.enabled)
     }
 
     @Test fun offTheLookSettingsReadAsBeforeAndOnAsSaved() {

@@ -523,3 +523,10 @@ default = 'VANILLA_PC_STORAGE'
 kotlin = 'Boolean'
 type = 'bool'
 default = false
+
+# A mission log of the game's own (the MISSIONS tab, Missions.kt): Unbound's Mission Log; null = no tab.
+[field.missions]
+kotlin = 'MissionTable?'
+type = 'ref'
+record = 'gen3_missions'
+default = 'none'

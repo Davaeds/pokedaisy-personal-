@@ -1242,6 +1242,7 @@ fun installPreviewHosts() {
         com.pokedaisy.app.companion.FlaggedFeatures.homeTab = it
         com.pokedaisy.app.companion.FlaggedFeatures.shinyHunt = it
         com.pokedaisy.app.companion.FlaggedFeatures.spoilerFree = it
+        com.pokedaisy.app.companion.FlaggedFeatures.missions = it
     }
     val context = android.content.Context()
     com.pokedaisy.app.companion.data.RomArt.filesDir = okio.Path.Companion.run { context.filesDir.toOkioPath() }
@@ -2574,6 +2575,34 @@ fun main(args: Array<String>) {
             onNodeWithText(com.pokedaisy.app.companion.i18n.tr("OPTIONS")).performSemanticsAction(SemanticsActions.OnClick)
             waitForIdle()
         },
+        // MISSIONS (an invented log, InventedMissions.kt): the list, a checklist mission opened, the filter, none yet.
+        Shot("$g-missions", bw, bh, bd, companion("MISSIONS", snap = { com.pokedaisy.app.companion.data.InventedMissions.snapshot(snapshot()) })),
+        Shot("$g-missions-open", bw, bh, bd, companion("MISSIONS", snap = { com.pokedaisy.app.companion.data.InventedMissions.snapshot(snapshot()) })) {
+            onNodeWithText("Seed Collector").performClick()
+            waitForIdle()
+        },
+        Shot("$g-missions-reward", bw, bh, bd, companion("MISSIONS", snap = { com.pokedaisy.app.companion.data.InventedMissions.snapshot(snapshot()) })) {
+            onNodeWithText("Bakery Run").performClick()
+            waitForIdle()
+        },
+        Shot("$g-missions-filter", bw, bh, bd, companion("MISSIONS", snap = { com.pokedaisy.app.companion.data.InventedMissions.snapshot(snapshot()) })) {
+            onNodeWithText("ALL").performSemanticsAction(SemanticsActions.OnClick)
+            waitForIdle()
+        },
+        // A quest menu game's INACTIVE quest (Lazarus, Super Mariomon): the grey tag, listed after the active ones.
+        Shot("$g-missions-inactive", bw, bh, bd, companion("MISSIONS", snap = {
+            com.pokedaisy.app.companion.data.InventedMissions.snapshot(snapshot()).let { sv ->
+                sv.copy(missions = sv.missions!!.let { l -> l.copy(missions = l.missions.mapIndexed { i, m ->
+                    if (i == 1) m.copy(state = com.pokedaisy.app.companion.data.MissionState.INACTIVE) else m }) })
+            }
+        })),
+        // A game with several lists (Rhythm's Main / Daily / Raid Quests): a heading each, the game's own words.
+        Shot("$g-missions-lists", bw, bh, bd, companion("MISSIONS", snap = {
+            com.pokedaisy.app.companion.data.InventedMissions.snapshot(snapshot(), lists = true)
+        })),
+        Shot("$g-missions-empty", bw, bh, bd, companion("MISSIONS", snap = {
+            com.pokedaisy.app.companion.data.InventedMissions.snapshot(snapshot()).let { it.copy(missions = it.missions!!.copy(missions = emptyList())) }
+        })),
         Shot("$g-more-full", bw, bh, bd, companion("MORE", barTabs = listOf("PARTY", "MAP"))),
         // Every app icon at once (a game can't have all of them off the bar with a ROM-less preview).
         Shot("$g-more-icons", bw, bh, bd, {

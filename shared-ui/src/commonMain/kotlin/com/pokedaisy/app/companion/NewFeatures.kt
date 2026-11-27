@@ -310,6 +310,8 @@ object NewFeatures {
     /** Settings > SETTINGS FILE (and setup's first step): every setting exported to a file and imported back. */
     const val SETTINGS_FILE = "settings_file"
     const val SHINY_HUNT = "shiny_hunt"
+    /** The MISSIONS tab: a game's own mission log (Unbound's), docs/plans/missions-tab.md. */
+    const val MISSIONS_TAB = "missions_tab"
     const val SPOILER_FREE = "spoiler_free"
     /** Settings > FOLDERS > SAVE STATES: a folder of the player's own, the states listed by game with their pictures. */
     const val STATES_FOLDER = "states_folder"
@@ -449,7 +451,7 @@ object NewFeatures {
         GAME_LOOK, POKEMON_PICTURES, BETA_UPDATES, FOLLOWER_CRYSTAL, MORE_FONT_SIZES, MY_LOOK,
         THEME_EDITOR, MOVING_BACKGROUNDS, SIDE_BARS, TAB_ICONS, HUD_EDITOR, TOUCH_LAYOUTS, LIBRARY_VIEWS,
         TAB_BAR_PLACE, THEME_COLORS, SETTINGS_FILE, STATES_FOLDER, GAME_SETTINGS, SHINY_HUNT, SPOILER_FREE,
-        WILD_PIN, QUICK_HATCH, FOLLOWER_GOLD_SILVER, FOLLOWER_RED_BLUE, HOME_TAB,
+        WILD_PIN, QUICK_HATCH, FOLLOWER_GOLD_SILVER, FOLLOWER_RED_BLUE, HOME_TAB, MISSIONS_TAB,
         CLOUD_SYNC,
     )
 

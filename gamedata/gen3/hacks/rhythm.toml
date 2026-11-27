@@ -14,6 +14,9 @@ monIconPaletteIndices = 0x099B6C8C
 itemIconTable = 0x09E51180
 actionCursor = 0x02023FF8
 moveCursor = 0x02023FFC
+# MISSIONS: its Quest Menu's main, daily and raid quests (gamedata/gen3/records/missions_flag_quests.toml,
+# scripts/gen_flag_quest_missions.py; v1.6.0 keeps the same tables).
+missions = 'MISSIONS_RHYTHM'
 
 # Pokémon Rhythm v1.6.0 (sha1 6df2b5dc…): v1.4.0's RAM, and v1.4.0's save loads in it (after a login reward: `rhythm_v1_6_0`);
 # every table where v1.4.0 has it but the moves (gen_cfru_tables.py rhythm_v1_6_0: the same literal-pool slots, gMoveNames

@@ -95,6 +95,8 @@ android {
         buildConfigField("boolean", "FEATURE_HOME_TAB", featureFlag("homeTab").toString())
         buildConfigField("boolean", "FEATURE_SHINY_HUNT", featureFlag("shinyHunt").toString())
         buildConfigField("boolean", "FEATURE_SPOILER_FREE", featureFlag("spoilerFree").toString())
+        // The MISSIONS tab (FeatureFlags.missions): off until it has been tried on a device.
+        buildConfigField("boolean", "FEATURE_MISSIONS", featureFlag("missions").toString())
         // CO-OP (the connection to a paired partner): off until the feature ships (FeatureFlags.coop).
         buildConfigField("boolean", "FEATURE_COOP", featureFlag("coop").toString())
         // PC fan games (the mkxp-z core, PcGameActivity): a prototype, off (FeatureFlags.pcGames).

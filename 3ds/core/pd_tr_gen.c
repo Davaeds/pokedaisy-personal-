@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[805] = {
+const struct pd_tr_entry pd_tr_table[806] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM" } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE" } },
@@ -761,6 +761,7 @@ const struct pd_tr_entry pd_tr_table[805] = {
     { "WINDOW", { "WINDOW", "FENÊTRE", "FENSTER", "FINESTRA", "VENTANA", "JANELA", "JANELA" } },
     { "WITH %s · %s", { "WITH %s · %s", "AVEC %s · %s", "MIT %s · %s", "CON %s · %s", "CON %s · %s", "COM %s · %s", "COM %s · %s" } },
     { "WITHDRAW", { "WITHDRAW", "RETIRER", "MITNEHMEN", "PRENDI", "SACAR", "RETIRAR", "RETIRAR" } },
+    { "Waiting for the game...", { "Waiting for the game...", "En attente du jeu...", "Warte auf das Spiel...", "In attesa del gioco...", "Esperando al juego...", "Esperando o jogo...", "À espera do jogo..." } },
     { "Waiting for your turn...", { "Waiting for your turn...", "En attente de votre tour...", "Warten auf deinen Zug...", "In attesa del tuo turno...", "Esperando tu turno...", "Esperando sua vez...", "À espera da tua vez..." } },
     { "Where the dev tools reach this 3DS.", { "Where the dev tools reach this 3DS.", "Où les outils de dev joignent cette 3DS.", "Wo die Entwicklerwerkzeuge diesen 3DS erreichen.", "Dove gli strumenti di sviluppo trovano questo 3DS.", "Dónde llegan a esta 3DS las herramientas de desarrollo.", "Onde as ferramentas de dev acham este 3DS.", "Onde as ferramentas de dev encontram esta 3DS." } },
     { "With you from the start", { "With you from the start", "Avec vous depuis le début", "Von Anfang an dabei", "Con te dall'inizio", "Contigo desde el principio", "Com você desde o início", "Contigo desde o início" } },
@@ -809,4 +810,4 @@ const struct pd_tr_entry pd_tr_table[805] = {
     { "the game.", { "the game.", "dans le jeu.", "im Spiel ab.", "nel gioco.", "en el juego.", "no jogo.", "no jogo." } },
     { "x%d  (a stack holds %d)", { "x%d  (a stack holds %d)", "x%d  (une pile en contient %d)", "x%d  (ein Stapel fasst %d)", "x%d  (una pila ne tiene %d)", "x%d  (un montón lleva %d)", "x%d  (uma pilha tem %d)", "x%d  (uma pilha tem %d)" } },
 };
-const int pd_tr_table_count = 805;
+const int pd_tr_table_count = 806;

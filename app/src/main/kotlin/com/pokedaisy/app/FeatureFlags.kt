@@ -41,6 +41,10 @@ object FeatureFlags {
     /** The fourth ([com.pokedaisy.app.companion.FlaggedFeatures.spoilerFree]): SPOILERS; marker `spoiler-free`. */
     fun spoilerFree(context: Context): Boolean = BuildConfig.FEATURE_SPOILER_FREE || marker(context, "spoiler-free")
 
+    /** The MISSIONS tab ([com.pokedaisy.app.companion.FlaggedFeatures.missions]): a game's own mission log; marker
+     * `missions`. Off until it has been tried on a device (2026-11-27, the user's call). */
+    fun missions(context: Context): Boolean = BuildConfig.FEATURE_MISSIONS || marker(context, "missions")
+
     /** Both batches into [com.pokedaisy.app.companion.FlaggedFeatures]: at the process's start, before anything reads the
      * settings they change, and again as the library, Settings and a game start (a marker added meanwhile). */
     fun applyBatches(context: Context) {
@@ -50,6 +54,7 @@ object FeatureFlags {
         com.pokedaisy.app.companion.FlaggedFeatures.homeTab = homeTab(context)
         com.pokedaisy.app.companion.FlaggedFeatures.shinyHunt = shinyHunt(context)
         com.pokedaisy.app.companion.FlaggedFeatures.spoilerFree = spoilerFree(context)
+        com.pokedaisy.app.companion.FlaggedFeatures.missions = missions(context)
     }
 
     /** CO-OP: the link to a paired partner, its Settings group and invite links. Off until it ships; marker `coop`. */
