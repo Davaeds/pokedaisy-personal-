@@ -1,6 +1,7 @@
 package com.pokedaisy.app.companion.data
 
-import okio.FileSystem
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import okio.Path
 
 /**
@@ -12,6 +13,8 @@ object BestEffortShareQueue {
     private const val COLLECTION = "bestEffortReports"
     const val ENDPOINT = "https://firestore.googleapis.com/v1/projects/$PROJECT/databases/(default)/documents/$COLLECTION"
     private const val QUEUE_FILE = "best-effort-share-queue.jsonl"
+    private val fileLock = SynchronizedObject()
+    private val flushLock = SynchronizedObject()
 
     /** The Firestore document [BestEffortReport.shareFields] become. Every value is checked first (hex, digits, A-Z ids), so nothing else fits in. */
     fun body(r: BestEffortReport, appVersion: String): String? {
@@ -34,31 +37,55 @@ object BestEffortShareQueue {
 
     fun queueFile(filesDir: Path): Path = filesDir / QUEUE_FILE
 
-    fun hasQueued(filesDir: Path): Boolean = queueFile(filesDir).isFile
+    fun hasQueued(filesDir: Path): Boolean = synchronized(fileLock) { queueFile(filesDir).isFile }
 
     /** Appends [r]'s serialized Firestore document to the queue file. Returns false if [r] fails validation. */
     fun enqueue(filesDir: Path, r: BestEffortReport, appVersion: String): Boolean {
         val json = body(r, appVersion) ?: return false
-        val f = queueFile(filesDir)
-        val existing = if (f.isFile) runCatching { f.readText() }.getOrNull().orEmpty() else ""
-        val next = if (existing.isEmpty() || existing.endsWith('\n')) "$existing$json\n" else "$existing\n$json\n"
-        f.writeTextAtomically(next)
+        synchronized(fileLock) {
+            val f = queueFile(filesDir)
+            val existing = if (f.isFile) runCatching { f.readText() }.getOrNull().orEmpty() else ""
+            val next = if (existing.isEmpty() || existing.endsWith('\n')) "$existing$json\n" else "$existing\n$json\n"
+            f.writeTextAtomically(next)
+        }
         return true
     }
 
     /**
      * Drains queued records through [post], which returns null when done (2xx or permanent 4xx) or an error message
-     * to keep the record queued. Call off the UI thread with host-side synchronization.
+     * to keep the record queued. Serializes concurrent flushes and preserves records enqueued during network I/O.
      */
-    fun flush(filesDir: Path, post: (String) -> String?) {
+    fun flush(filesDir: Path, post: (String) -> String?) = synchronized(flushLock) {
         val f = queueFile(filesDir)
-        if (!f.isFile) return
-        val lines = runCatching { f.readText() }.getOrNull().orEmpty().lineSequence().filter { it.isNotBlank() }.toList()
-        if (lines.isEmpty()) {
-            f.delete()
-            return
+        val lines = synchronized(fileLock) {
+            if (!f.isFile) return@synchronized emptyList()
+            val read = readQueueLines(f)
+            if (read.isEmpty()) f.delete()
+            read
         }
-        val left = lines.filter { json -> post(json) != null }
-        if (left.isEmpty()) f.delete() else f.writeTextAtomically(left.joinToString("") { "$it\n" })
+        if (lines.isEmpty()) return@synchronized
+        val failed = lines.filter { json -> post(json) != null }
+        synchronized(fileLock) {
+            val current = if (f.isFile) readQueueLines(f) else emptyList()
+            val tail = if (current.size >= lines.size && current.subList(0, lines.size) == lines) {
+                current.subList(lines.size, current.size)
+            } else {
+                val remainingFailed = failed.toMutableList()
+                val removed = lines.toMutableList()
+                for (item in remainingFailed) removed.remove(item)
+                val kept = current.toMutableList()
+                for (sent in removed) kept.remove(sent)
+                kept
+            }
+            val next = if (current.size >= lines.size && current.subList(0, lines.size) == lines) {
+                failed + tail
+            } else {
+                tail
+            }
+            if (next.isEmpty()) f.delete() else f.writeTextAtomically(next.joinToString("") { "$it\n" })
+        }
     }
+
+    private fun readQueueLines(f: Path): List<String> =
+        runCatching { f.readText() }.getOrNull().orEmpty().lineSequence().filter { it.isNotBlank() }.toList()
 }

@@ -1,8 +1,7 @@
 package com.pokedaisy.app
 
 import com.pokedaisy.app.companion.data.BestEffortStore
-import com.pokedaisy.app.companion.data.OriginHeartGold
-import com.pokedaisy.app.companion.data.TelemetrySampler
+import com.pokedaisy.app.companion.data.RomSupportClassifier
 import java.io.File
 import okio.source
 
@@ -43,10 +42,6 @@ object CompanionSupport {
         return if (e.full) Verdict.MATCHED else Verdict.PARTIAL
     }
 
-    private val PMD_DS_CODES = setOf(
-        com.pokedaisy.app.companion.data.PmdSky.GAME_CODE,
-    ) + com.pokedaisy.app.companion.data.PmdTd.CODES
-
     fun isSupported(rom: File): Boolean {
         // A 3DS cart (FeatureFlags.n3ds): by its header's title id, decrypted only (never hashed: they're gigabytes).
         if (rom.extension.lowercase() in com.pokedaisy.app.n3ds.N3dsCart.EXTENSIONS)
@@ -54,41 +49,12 @@ object CompanionSupport {
         // A Wii disc (FeatureFlags.wii): by its header's game id (never hashed: gigabytes).
         if (rom.extension.lowercase() in com.pokedaisy.app.wii.WiiDisc.EXTENSIONS && com.pokedaisy.app.wii.WiiDisc.isDisc(rom))
             return FeatureFlags.wii() && com.pokedaisy.app.wii.WiiDisc.supported(rom)
-        // Game Boy / Color: the exact carts the GB reader knows (Pokémon Yellow).
-        if (RomIdentity.isGameBoy(rom)) return TelemetrySampler.GAME_BOY_SUPPORT && RomIdentity.sha1(rom) in TelemetrySampler.SUPPORTED_GB_SHA1S
-        // A DS cart: by its header's code and revision, as detect() takes it (a 128 MB+ ROM isn't hashed).
-        if (RomIdentity.isNds(rom)) return TelemetrySampler.ndsSupported(RomIdentity.ndsGameCode(rom), RomIdentity.ndsRevision(rom)) ||
-            // Mystery Dungeon: Explorers of Sky (US), behind its flag (Poller.detectDs takes it by code and revision too).
-            // Explorers of Time / Darkness (US and Europe) too.
-            com.pokedaisy.app.companion.data.PmdRed.enabled && RomIdentity.ndsGameCode(rom) in PMD_DS_CODES &&
-                RomIdentity.ndsRevision(rom) == 0 ||
-            // Origin HeartGold: a Japanese HeartGold's header, told apart by its code.
-            TelemetrySampler.NDS_SUPPORT && RomIdentity.ndsGameCode(rom) == OriginHeartGold.CODE &&
-                OriginHeartGold.matches { off, len -> RomArchive.readAt(rom, off, len) }
-        val code = RomIdentity.gameCode(rom) ?: return false
-        val size = RomArchive.romSize(rom)
-        if (code in TelemetrySampler.OTHER_RETAIL_CODES) {
-            // Retail only, and only the revisions detect() has addresses for.
-            return size <= 0x1000000L && TelemetrySampler.otherRetailConfig(code, RomIdentity.revision(rom) ?: -1) != null
-        }
-        // A hack under a game code of its own (Ultra Violet's PUVV): only the build detect() knows.
-        if (code in TelemetrySampler.HACK_GAME_CODES) return RomIdentity.sha1(rom).let {
-            it in TelemetrySampler.SUPPORTED_HACK_SHA1S && com.pokedaisy.app.companion.data.BlockedGames.forSha1(it) == null
-        }
-        // Mystery Dungeon: Red Rescue Team, the US and European carts detect() knows (its own reader).
-        if (code == com.pokedaisy.app.companion.data.PmdRed.GAME_CODE) return com.pokedaisy.app.companion.data.PmdRed.enabled && RomIdentity.sha1(rom) == com.pokedaisy.app.companion.data.PmdRed.SHA1
-        if (code == com.pokedaisy.app.companion.data.PmdRed.EU_CODE) return com.pokedaisy.app.companion.data.PmdRed.enabled && RomIdentity.sha1(rom) == com.pokedaisy.app.companion.data.PmdRed.EU_SHA1
-        if (code != "BPRE" && code != "BPEE") return false
-        val sha1 = RomIdentity.sha1(rom)
-        if (com.pokedaisy.app.companion.data.BlockedGames.forSha1(sha1) != null) return false
-        if (sha1 in TelemetrySampler.SUPPORTED_HACK_SHA1S) return true
-        if (size > 0x1000000L) return false
-        // Retail, a retail dump with its end trimmed / save code patched (RetailDumps), or retail randomized
-        // (RandomizedRetail), as detect() takes them.
-        val rev = RomIdentity.revision(rom)
-        return sha1 in TelemetrySampler.RETAIL_SHA1S ||
-            com.pokedaisy.app.companion.data.RetailDumps.matchStream(code, rev, size) { RomArchive.open(rom).source() } != null ||
-            com.pokedaisy.app.companion.data.RandomizedRetail.matchStream(code, rev, size) { RomArchive.open(rom).source() } != null
+        return RomSupportClassifier.isSupported(
+            reader = RomIdentity.reader(rom),
+            size = RomArchive.romSize(rom),
+            readAt = { off, len -> RomArchive.readAt(rom, off, len) },
+            openSource = { RomArchive.open(rom).source() },
+        )
     }
 
     /**
@@ -130,16 +96,10 @@ object CompanionSupport {
 
     /** [rom] is a game its makers asked PokéDaisy not to read ([com.pokedaisy.app.companion.data.BlockedGames]), by its
      * SHA-1. Only a GBA cart's file is hashed here (a cheap header look first); blocking. */
-    fun blocked(rom: File): com.pokedaisy.app.companion.data.BlockedGame? {
-        if (com.pokedaisy.app.companion.data.BlockedGames.ALL.isEmpty() || RomIdentity.isGameBoy(rom) || RomIdentity.isNds(rom)) return null
-        RomIdentity.gameCode(rom) ?: return null
-        return com.pokedaisy.app.companion.data.BlockedGames.forSha1(RomIdentity.sha1(rom))
-    }
+    fun blocked(rom: File): com.pokedaisy.app.companion.data.BlockedGame? =
+        RomSupportClassifier.blocked(RomIdentity.reader(rom))
 
     /** [rom] is on the blocked list, kept or not (the library's BLOCKED tag): hashed only at a listed game's size. */
-    fun listed(rom: File): com.pokedaisy.app.companion.data.BlockedGame? {
-        if (!com.pokedaisy.app.companion.data.BlockedGames.mayList(RomArchive.romSize(rom))) return null
-        if (RomIdentity.isGameBoy(rom) || RomIdentity.isNds(rom)) return null
-        return com.pokedaisy.app.companion.data.BlockedGames.listedSha1(RomIdentity.sha1(rom))
-    }
+    fun listed(rom: File): com.pokedaisy.app.companion.data.BlockedGame? =
+        RomSupportClassifier.listed(RomIdentity.reader(rom), RomArchive.romSize(rom))
 }

@@ -5,6 +5,7 @@ import com.pokedaisy.app.companion.data.Logs
 import com.pokedaisy.app.companion.data.SnapshotView
 import com.pokedaisy.app.companion.data.WildPin
 import com.pokedaisy.app.companion.data.wildSetOf
+import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +37,7 @@ class GameWildPin(
     ioDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
+    private val requestGen = atomic(0L)
     private var pinWasBattling = false
     private var pinInstalled = false
     private var pinBattleHold = false
@@ -51,6 +53,7 @@ class GameWildPin(
         val group = snap.mapGroup
         val num = snap.mapNum
         val set = t.wildSetOf(group, num, snap.progress)
+        val gen = requestGen.incrementAndGet()
         scope.launch {
             val pin = runCatching {
                 readSlots(t, method, group, num, set)?.let { WildPin.pin(species, group, num, set, it) }
@@ -60,6 +63,7 @@ class GameWildPin(
                 return@launch
             }
             deliver {
+                if (requestGen.value != gen) return@deliver
                 val now = snapshot()
                 if (!pin.onMap(now.mapGroup, now.mapNum) || now.inBattle) return@deliver
                 WildPins.setPinned(pin)
@@ -69,6 +73,7 @@ class GameWildPin(
     }
 
     fun unpin() {
+        requestGen.incrementAndGet()
         WildPins.setPinned(null)
         selectPin(null)
     }
@@ -104,6 +109,7 @@ class GameWildPin(
 
     /** Resets emulator-thread battle/install tracking across core restarts or state loads. */
     fun resetCoreState() {
+        requestGen.incrementAndGet()
         pinInstalled = false
         pinBattleHold = false
         pinWasBattling = false
@@ -111,6 +117,7 @@ class GameWildPin(
     }
 
     fun close() {
+        requestGen.incrementAndGet()
         scope.cancel()
         if (attachedHost != null && WildPins.host === attachedHost) {
             WildPins.host = null

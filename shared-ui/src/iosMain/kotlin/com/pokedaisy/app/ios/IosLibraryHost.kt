@@ -86,6 +86,8 @@ internal class IosLibraryHost(
     private var paths by mutableStateOf(PokeDaisyHost.games())
     private var savedGames by mutableStateOf<Set<String>>(emptySet())
     private var dsSaveMenuGames by mutableStateOf<Set<String>>(emptySet())
+    private data class RomStamp(val path: String, val size: Long, val mtime: Long)
+    private var supportCache: Map<RomStamp, LibrarySupport> = emptyMap()
     private var supportByPath by mutableStateOf<Map<String, LibrarySupport>>(emptyMap())
     private var saveRefresh by mutableIntStateOf(0)
     private var coverRevision by mutableIntStateOf(0)
@@ -208,18 +210,25 @@ internal class IosLibraryHost(
                     listed.filter { iosRomCategory(it) == RomCategory.NDS && isIosDsSaveMenuEligible(it) }.toSet()
                 }
             }
-            LaunchedEffect(paths) {
+            LaunchedEffect(paths, saveRefresh) {
                 val listed = paths
-                supportByPath = withContext(Dispatchers.Default) {
-                    listed.associateWith { path ->
-                        when (RomSupportClassifier.classify(path.toPath())) {
+                val prev = supportCache
+                val next = withContext(Dispatchers.Default) {
+                    listed.associate { path ->
+                        val okioPath = path.toPath()
+                        val meta = FileSystem.SYSTEM.metadataOrNull(okioPath)
+                        val stamp = RomStamp(path, meta?.size ?: -1L, meta?.lastModifiedAtMillis ?: -1L)
+                        val status = prev[stamp] ?: when (RomSupportClassifier.classify(okioPath)) {
                             RomSupportClassifier.Status.FULL -> LibrarySupport.FULL
                             RomSupportClassifier.Status.PARTIAL -> LibrarySupport.PARTIAL
                             RomSupportClassifier.Status.UNSUPPORTED -> LibrarySupport.UNSUPPORTED
                             RomSupportClassifier.Status.BLOCKED -> LibrarySupport.BLOCKED
                         }
+                        stamp to status
                     }
                 }
+                supportCache = next
+                supportByPath = next.entries.associate { (stamp, status) -> stamp.path to status }
             }
             DisposableEffect(Unit) { onDispose { saveImports.close(); patches.close(); setup?.close() } }
             val coopInvite by IosCoopHost.invite.collectAsState()
@@ -759,14 +768,19 @@ internal class IosLibraryHost(
                         m = m,
                         onDismiss = { deleting = null },
                         onConfirm = {
-                            val fileName = key(romPath)
-                            runCatching { romPath.toPath().delete() }
-                            prefs.forget(fileName)
-                            iosPreferences.setRomDisplayName(fileName, null)
-                            iosPreferences.setRomCoverManual(fileName, false)
-                            iosPreferences.setRomCoverSource(fileName, null)
-                            iosPreferences.hiddenRoms = iosPreferences.hiddenRoms - fileName - romPath
-                            runCatching { coverPathFor(romPath).delete() }
+                            val romFile = romPath.toPath()
+                            val deleted = runCatching { romFile.delete() }.getOrDefault(false) || !romFile.isFile
+                            if (deleted) {
+                                val fileName = key(romPath)
+                                prefs.forget(fileName)
+                                iosPreferences.setRomDisplayName(fileName, null)
+                                iosPreferences.setRomCoverManual(fileName, false)
+                                iosPreferences.setRomCoverSource(fileName, null)
+                                iosPreferences.hiddenRoms = iosPreferences.hiddenRoms - fileName - romPath
+                                runCatching { coverPathFor(romPath).delete() }
+                            } else {
+                                notice = tr("ERROR") to label(romPath)
+                            }
                             deleting = null
                             refreshGames()
                         },

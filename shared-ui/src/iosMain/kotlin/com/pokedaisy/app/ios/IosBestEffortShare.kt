@@ -20,16 +20,16 @@ import platform.Foundation.dataTaskWithRequest
 import platform.Foundation.setHTTPBody
 import platform.Foundation.setHTTPMethod
 import platform.Foundation.setValue
-import platform.darwin.DISPATCH_QUEUE_PRIORITY_DEFAULT
 import platform.darwin.DISPATCH_TIME_FOREVER
 import platform.darwin.dispatch_async
-import platform.darwin.dispatch_get_global_queue
+import platform.darwin.dispatch_queue_create
 import platform.darwin.dispatch_semaphore_create
 import platform.darwin.dispatch_semaphore_signal
 import platform.darwin.dispatch_semaphore_wait
 
 /** iOS transport for shared [BestEffortShareQueue]: posts queued Firestore documents via [NSURLSession]. */
 internal object IosBestEffortShare {
+    private val queue = dispatch_queue_create("com.pokedaisy.best-effort-share", null)
     private val appVersion: String
         get() = NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: "0.0.0"
 
@@ -45,7 +45,7 @@ internal object IosBestEffortShare {
 
     fun flush(filesDir: Path) {
         if (!BestEffortShareQueue.hasQueued(filesDir)) return
-        dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT.toLong(), 0u)) {
+        dispatch_async(queue) {
             BestEffortShareQueue.flush(filesDir, ::post)
         }
     }
