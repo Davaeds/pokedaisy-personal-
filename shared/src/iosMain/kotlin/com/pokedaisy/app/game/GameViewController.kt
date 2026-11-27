@@ -1188,8 +1188,13 @@ class GameViewController(
                 tickNdsTapsOnEmuThread()
                 syncDsOptionsOnEmuThread()
             }
-            val reset = if (softResetFrames > 0) { softResetFrames--; SOFT_RESET_KEYS } else 0
-            val keys = if (rewindingApplied || (ndsActive && dsField.dsHeld)) 0 else frameKeys(held) or reset
+            val suppressed = rewindingApplied || (ndsActive && dsField.dsHeld)
+            val keys = if (suppressed) {
+                0
+            } else {
+                val reset = if (softResetFrames > 0) { softResetFrames--; SOFT_RESET_KEYS } else 0
+                frameKeys(held) or reset
+            }
             if (shouldYield() || !active || uiPaused) break
             val window = computeWideWindowOnEmuThread(
                 cameraX = snapshot.cameraX,

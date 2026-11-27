@@ -511,7 +511,7 @@ object PokeDaisyHost {
             wildPin?.onPinResult(pin, installed)
         }
         val ride = GameRide(PkApiCore)
-        val currentLook = PlayerLookSession(iosPreferences, appFilesDir(), lookRenderer::select).also { playerLook = it }
+        val currentLook = PlayerLookSession(gamePrefs, appFilesDir(), lookRenderer::select).also { playerLook = it }
         val currentCoop = IosCoopGame(romPath.toPath(), savePath.toPath(), appFilesDir(), currentLook,
             postToEmu = g::postToEmu, runBetweenFrames = g::runBetweenFrames) { g.frameGate = it }
             .also { coopGame = it }
@@ -529,7 +529,7 @@ object PokeDaisyHost {
         com.pokedaisy.app.companion.WildPins.setPinned(null)
         com.pokedaisy.app.companion.WildPins.host = currentWildPin?.createHost()
         g.onForeground = {
-            if (nds && iosPreferences.dsResolution > 1) DsGpuBootGuard.arm()
+            if (nds && gamePrefs.dsResolution > 1) DsGpuBootGuard.arm()
             currentCoop.resumeGame()
         }
         g.rewindAllowed = { !nds && !currentCoop.blocksLoad }
@@ -545,8 +545,12 @@ object PokeDaisyHost {
         val dsCart = if (nds) com.pokedaisy.app.companion.data.DsWildRates.cartFeatures(romPath.toPath(), code.orEmpty(), revision)
             else com.pokedaisy.app.companion.data.DsCartFeatures()
         fun stateLoaded(runtime: com.pokedaisy.app.companion.GameRuntime, state: Path, applyProgress: (ByteArray?) -> Unit) {
+            lookRenderer.selectPin(null)
             currentWildPin?.resetCoreState()
-            onMain { itemToastReset++ }
+            onMain {
+                if (game === g) currentWildPin?.unpin()
+                itemToastReset++
+            }
             runtime.afterStateLoad(
                 restoreProgress = { applyProgress(StateFiles.readAchievementProgress(state)) },
                 settleAppearance = { if (currentLook.supported) lookRenderer.settle() },
@@ -565,14 +569,18 @@ object PokeDaisyHost {
                 currentRuntime?.let { runtime -> stateLoaded(runtime, state) { restoredProgress = it } }
             })
         if (nds) {
-            if (!DsGpuBootGuard.recoverIfArmed() && iosPreferences.dsResolution > 1) {
+            if (DsGpuBootGuard.recoverIfArmed(gamePrefs)) {
+                iosPreferences.dsResolution = 1
+            } else if (DsGpuBootGuard.recoveredAtLaunch && gamePrefs.dsResolution > 1) {
+                gamePrefs.dsResolution = 1
+            } else if (gamePrefs.dsResolution > 1) {
                 DsGpuBootGuard.arm()
             }
             g.ndsGameCode = code.orEmpty()
-            g.ndsCpuBoost = iosPreferences.dsCpuBoost
-            g.ndsScale = iosPreferences.dsResolution
+            g.ndsCpuBoost = gamePrefs.dsCpuBoost
+            g.ndsScale = gamePrefs.dsResolution
             g.onDsSoftwareModeApplied = {
-                if (g.ndsScale <= 1 && iosPreferences.dsResolution <= 1) DsGpuBootGuard.clear()
+                if (g.ndsScale <= 1 && gamePrefs.dsResolution <= 1) DsGpuBootGuard.clear()
             }
         }
         g.beforeSuspend = {
@@ -663,7 +671,14 @@ object PokeDaisyHost {
                     com.pokedaisy.app.companion.data.HmFree.dsActive = dsHmOn
                     g.dsHmFree = dsHmOn
                     g.ndsCpuBoost = gamePrefs.dsCpuBoost
-                    g.ndsScale = gamePrefs.dsResolution
+                    val dsScale = if (DsGpuBootGuard.recoveredAtLaunch && gamePrefs.dsResolution > 1) {
+                        gamePrefs.dsResolution = 1
+                        1
+                    } else {
+                        gamePrefs.dsResolution
+                    }
+                    if (dsScale > 1) DsGpuBootGuard.arm()
+                    g.ndsScale = dsScale
                 }
             }
             currentSettings.playbackChanged = { p.settingsChanged(currentSettings, currentSettings.ffActive, currentSettings.slowmoHeld) }
@@ -951,6 +966,10 @@ object PokeDaisyHost {
                 val crc = computedCrc ?: 0L
                 val key = crc.toString(16).padStart(8, '0')
                 romCrcKey.value = computedCrc?.let { key }
+                g.rewindEnabled = !nds && gamePrefs.rewind
+                p.autoRefill.refresh()
+                p.battleRetry.refresh()
+                onMain { if (game === g) currentSettings.syncFromPrefs() }
                 val blocked = com.pokedaisy.app.companion.data.BlockedGames.forCrc(key) != null
                 val tables = when {
                     blocked -> 0L

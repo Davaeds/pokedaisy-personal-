@@ -149,6 +149,7 @@ internal class IosCoopGame(
     private fun attach(id: CoopSaveId, paired: CoopPair, lock: CoopLock) {
         activePair = paired
         pair = paired
+        com.pokedaisy.app.companion.WildPins.host?.unpin()
         val channel = CoopPresenceChannel(link)
         presence = CoopPresence(IosPartnerCore, ::now, ::partnerArt).also { player ->
             player.link = channel

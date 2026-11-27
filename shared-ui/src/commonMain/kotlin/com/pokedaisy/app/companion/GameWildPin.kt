@@ -65,7 +65,8 @@ class GameWildPin(
             deliver {
                 if (requestGen.value != gen) return@deliver
                 val now = snapshot()
-                if (!pin.onMap(now.mapGroup, now.mapNum) || now.inBattle) return@deliver
+                if (WildPin.blocked(Nuzlocke.on, now.inBattle, coop = coop()) != null) return@deliver
+                if (!pin.onMap(now.mapGroup, now.mapNum)) return@deliver
                 WildPins.setPinned(pin)
                 selectPin(pin)
             }

@@ -69,12 +69,20 @@ internal object DsGpuBootGuard {
         platform.posix.unlink(markerPath())
     }
 
+    internal var recoveredAtLaunch: Boolean = false
+        private set
+
+    fun clearRecovered() {
+        recoveredAtLaunch = false
+    }
+
     /** If a previous session crashed while DS GPU > 1x was armed, resets [prefs].dsResolution to 1x and clears the marker. */
     fun recoverIfArmed(
         prefs: com.pokedaisy.app.Prefs = iosPreferences,
         flush: () -> Unit = { NSUserDefaults.standardUserDefaults.synchronize() },
     ): Boolean {
         if (!isArmed()) return false
+        recoveredAtLaunch = true
         prefs.dsResolution = 1
         flush()
         clear()
@@ -218,17 +226,23 @@ internal class IosCompanionSettings(
     override val shownRows get() = SharedSetting.available(
         running = game != null, cheats = cheatHost()?.supported == true, gba = romCode != null && !nds,
     )
-    override val gameSettings get() = gameSettingsStore?.takeIf {
-        game != null && com.pokedaisy.app.companion.FlaggedFeatures.gameSettings
-    }?.control {
+    fun syncFromPrefs() {
         stored.refresh()
         ffToggle = prefs.ffToggled
         itemPopupsState = prefs.itemPopups
         game?.rewindEnabled = !nds && rewind
+        playback()?.autoRefill?.refresh()
+        playback()?.battleRetry?.refresh()
         applyPlayback()
         optionsChanged()
         gameScreen()?.refreshPicture()
         gameScreen()?.refreshDsLayout()
+    }
+
+    override val gameSettings get() = gameSettingsStore?.takeIf {
+        game != null && com.pokedaisy.app.companion.FlaggedFeatures.gameSettings
+    }?.control {
+        syncFromPrefs()
         onResetGameSettings()
     }
 
@@ -477,6 +491,7 @@ internal class IosCompanionSettings(
     override fun setDsResolution(scale: Int) {
         if (!nds && game != null) return
         val clamped = scale.coerceIn(1, 8)
+        DsGpuBootGuard.clearRecovered()
         prefs.dsResolution = clamped
         if (clamped > 1 && game != null) {
             DsGpuBootGuard.arm()

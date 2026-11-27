@@ -20,6 +20,11 @@ class GameAutoRefill(private val prefs: Prefs, private val session: GameSession)
     private var generation = 0
     private var enabled = prefs.repelRefill
 
+    fun refresh() {
+        enabled = prefs.repelRefill
+        if (!enabled) reset()
+    }
+
     fun set(on: Boolean) {
         prefs.repelRefill = on
         synchronized(lock) {
