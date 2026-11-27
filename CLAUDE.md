@@ -2696,15 +2696,20 @@ there gets AOT code (`pm art dump`: `verify`): everything runs interpreted / JIT
 `firstInstallTime`; shown once ever, `Prefs.crashReportsAsked`). The Firebase plugins apply only when
 `app/google-services.json` exists (gitignored - public repo; the release workflow writes it from a secret), so
 forks / PR builds have `BuildConfig.CRASHLYTICS = false` and no row or ask. ui-preview stubs `CrashReports`.
-**CI / releases** (docs/RELEASING.md): `.github/workflows/ci.yml` = required PR checks (`make check`: unit tests,
-debug APK, ui-preview stress + docs search - no render: its PNGs are for looking at, `make preview`); ROM-backed tests skip there and run on the release's self-hosted
-`pokedaisy-roms` runner (`POKEDAISY_ROM_DIR`, forwarded to the test JVM as `romDir`). `release.yml` fires on a
-`v<versionName>` tag from `make release`, checks the signing cert against `RELEASE_CERT_SHA256` and publishes.
-Collaborators get write access, the only level a personal repo has, so everything else is held back (2026-10-25,
-RELEASING.md's "Collaborators with write access"): main / dev need the owner's review (CODEOWNERS), only the owner makes
-tags, the release waits for the owner's approval, the Firebase key sits in a `website` environment that only runs on `v*`
-tags (no PR previews), releases are immutable (every release goes up as a draft, which the owner publishes: notes and other platforms' files go on before), and the ROM runner's job check
-(`scripts/runner_job_check.sh`) refuses all but the owner's release. Never move a secret back to repo level.
+**CI / releases** (docs/RELEASING.md; on GitLab since 2026-11-26, gitlab.com/pokedaisy/pokedaisy, the GitHub account
+suspended): `.gitlab-ci.yml` runs every job on the owner's Mac, on two **protected** runners (`pokedaisy-mac`, the shell
+executor: Android, ui-preview, iOS, the ROM tests, releases; `pokedaisy-docker`: Linux / Windows / 3DS in x86_64 images),
+each refusing all but the owner's jobs on protected refs (`scripts/gitlab_runner_check.sh` as its pre_build_script). Full CI on
+`ci/*` and tags (push a branch to `ci/<name>` to test it), only the fast checks on `main` (the tag runs everything), the
+platform jobs on `dev` when their files change, no nightly (the owner's call), no merge request pipelines. A `v<versionName>` tag from `make release` builds
+everything into the draft (`stage-files`' artifacts) and waits for the manual **PUBLISH** job (`scripts/ci/publish.sh`: R2,
+the website, the GitLab release linking to dl.pokedaisy.com); the files stay on the website, never GitLab. Job steps live in
+`scripts/ci/*.sh` (runnable by hand). No secret is stored in GitLab: the release key, `google-services.json`, build secrets
+(`~/.config/pokedaisy/release/`), wrangler / firebase logins and Cloudflare's token are the Mac's, the key's certificate
+pinned in `scripts/ci/android_release.sh`. Collaborators get the Developer role: `main`, `dev`, `ci/*` push / merge by
+Maintainers only, every tag created by Maintainers only, shared runners off (`scripts/gitlab_setup.sh`, which the owner
+runs with their own token). Never put a secret in a GitLab CI/CD variable, and never give a runner unprotected refs.
+The old `.github/` workflows (and RELEASING.md's GitHub sections) are kept for if the account comes back; nothing runs them.
 **Collection dumps of retail** (`RetailDumps`, `RetailDumpsGen.kt` from `scripts/gen_retail_dumps.py`): English
 FireRed rev 0 / 1 and Emerald with the end's padding trimmed and / or a flash-cart patch (flash code + its chip descriptors,
 Emerald's siirtc, the save warnings reworded, AgbMain's WAITCNT value) and things of a repack's own in retail's empty space
