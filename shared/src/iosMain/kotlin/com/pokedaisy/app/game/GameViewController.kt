@@ -146,6 +146,8 @@ class GameViewController(
     /** DS EXP SHARE mode (0 off, 1 SPLIT, 2 FULL EXP) and non-egg party mask (`PkApiCore.ndsExpShare`). */
     @Volatile var dsExpShareMode: Int = 0
     @Volatile var dsExpShareMask: Int = 0
+    /** DS NO HMS NEEDED hooks (`PkApiCore.ndsHmFree`). */
+    @Volatile var dsHmFree: Boolean = false
     /** DS Gen 4 INSTANT TEXT & REUSABLE TMS (`DsInstantText` / `DsReusableTms` via `PkApiCore.ndsCodeWrite`). */
     internal val dsCodePatches = DsCodePatches()
     var dsInstantText: Boolean
@@ -164,6 +166,7 @@ class GameViewController(
     internal var ndsCpuBoostSink: (Boolean) -> Unit = PkApiCore::ndsCpuBoost
     internal var ndsWildOffSink: (Boolean) -> Unit = PkApiCore::ndsSetWildOff
     internal var ndsExpShareSink: (Int, Int) -> Unit = PkApiCore::ndsExpShare
+    internal var ndsHmFreeSink: (Boolean) -> Unit = PkApiCore::ndsHmFree
     internal var ndsCodeReadSource: (Long, Int) -> ByteArray = InProcessReader::readCoreMemory
     internal var ndsCodeWriteSink: (Long, ByteArray) -> Boolean = PkApiCore::ndsCodeWrite
 
@@ -174,6 +177,7 @@ class GameViewController(
     private var wildOffApplied: Boolean? = null
     private var expShareModeApplied: Int = -1
     private var expShareMaskApplied: Int = -1
+    private var hmFreeApplied: Boolean? = null
     private var ndsPendingWindow: WideCamera.Window? = null
     private var ndsWidePixels: IntArray = IntArray(0)
     private val ndsGpuInfo = IntArray(6)
@@ -209,6 +213,11 @@ class GameViewController(
             ndsExpShareSink(mode, mask)
             expShareModeApplied = mode
             expShareMaskApplied = mask
+        }
+        val hmFree = dsHmFree
+        if (hmFree != hmFreeApplied) {
+            ndsHmFreeSink(hmFree)
+            hmFreeApplied = hmFree
         }
         dsCodePatches.tick(ndsCodeReadSource, ndsCodeWriteSink)
     }
@@ -837,6 +846,7 @@ class GameViewController(
                     ndsTouch(false, 0, 0)
                     PkApiCore.ndsCheats(IntArray(0), IntArray(0))
                     ndsExpShareSink(0, 0)
+                    ndsHmFreeSink(false)
                     ndsWildOffSink(false)
                     ndsWideEnableSink(false)
                     ndsWideWindowSink(0, 0, 0, 0)
@@ -850,6 +860,7 @@ class GameViewController(
                 wildOffApplied = null
                 expShareModeApplied = -1
                 expShareMaskApplied = -1
+                hmFreeApplied = null
                 ndsPendingWindow = null
                 dsCodePatches.reset()
                 ndsBottomBuffer.clear()
@@ -900,6 +911,7 @@ class GameViewController(
             ndsTouch(false, 0, 0)
             PkApiCore.ndsCheats(IntArray(0), IntArray(0))
             ndsExpShareSink(0, 0)
+            ndsHmFreeSink(false)
             ndsWildOffSink(false)
             ndsWideEnableSink(false)
             ndsWideWindowSink(0, 0, 0, 0)
@@ -915,6 +927,7 @@ class GameViewController(
         wildOffApplied = null
         expShareModeApplied = -1
         expShareMaskApplied = -1
+        hmFreeApplied = null
         ndsPendingWindow = null
         dsCodePatches.reset()
         frameBuffer.clearReady()

@@ -420,10 +420,12 @@ class IosDsGameplayTest {
             val boosts = mutableListOf<Boolean>()
             val wilds = mutableListOf<Boolean>()
             val exps = mutableListOf<Pair<Int, Int>>()
+            val hms = mutableListOf<Boolean>()
             gvc.setNdsActiveForTest(true)
             gvc.ndsCpuBoostSink = { boosts += it }
             gvc.ndsWildOffSink = { wilds += it }
             gvc.ndsExpShareSink = { mode, mask -> exps += mode to mask }
+            gvc.ndsHmFreeSink = { hms += it }
             gvc.ndsCodeReadSource = { _, len -> ByteArray(len) }
             gvc.ndsCodeWriteSink = { _, _ -> true }
 
@@ -431,21 +433,25 @@ class IosDsGameplayTest {
             gvc.dsWildOff = false
             gvc.dsExpShareMode = 1
             gvc.dsExpShareMask = 0x1F
+            gvc.dsHmFree = true
             gvc.syncDsOptionsOnEmuThread()
             // Repeating with unchanged values must not spam native setters.
             gvc.syncDsOptionsOnEmuThread()
             assertEquals(listOf(true), boosts)
             assertEquals(listOf(false), wilds)
             assertEquals(listOf(1 to 0x1F), exps)
+            assertEquals(listOf(true), hms)
 
             gvc.ndsCpuBoost = false
             gvc.dsWildOff = true
             gvc.dsExpShareMode = 2
             gvc.dsExpShareMask = 0x3F
+            gvc.dsHmFree = false
             gvc.syncDsOptionsOnEmuThread()
             assertEquals(listOf(true, false), boosts)
             assertEquals(listOf(false, true), wilds)
             assertEquals(listOf(1 to 0x1F, 2 to 0x3F), exps)
+            assertEquals(listOf(true, false), hms)
         } finally {
             gvc.close()
         }

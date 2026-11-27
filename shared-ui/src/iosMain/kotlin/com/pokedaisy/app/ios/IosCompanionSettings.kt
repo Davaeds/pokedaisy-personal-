@@ -101,6 +101,9 @@ internal class IosCompanionSettings(
     private val presentFrom: () -> platform.UIKit.UIViewController? = { game?.view?.window?.rootViewController },
     private val looks: PlayerLookSession? = null,
     private val tradeSupported: () -> Boolean = { false },
+    private val dsHmSupported: () -> Boolean = { false },
+    private val quickHatchAvailable: () -> Boolean = { false },
+    private val levelUpAll: () -> com.pokedaisy.app.companion.FieldLevelUpAll? = { null },
     private val coop: IosCoopGame? = null,
     private val nds: Boolean = false,
     private val stored: com.pokedaisy.app.companion.PrefsCompanionSettings =
@@ -256,7 +259,20 @@ internal class IosCompanionSettings(
         if (playback()?.gameBoyFields?.available == true) com.pokedaisy.app.companion.NewFeatures.IOS_GB_ENCOUNTERS
         else com.pokedaisy.app.companion.NewFeatures.IOS_FIELD_OPTIONS)
     override val gameplayModifiersBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_GAMEPLAY_MODIFIERS)
-    override val hmFreeSupported get() = options()?.hmFreeSupported == true
+    override val hmFreeSupported get() = options()?.hmFreeSupported == true || dsHmSupported()
+    override val runningShoesSupported get() = options()?.runningShoesSupported == true
+    override val quickHatchSupported get() = quickHatchAvailable()
+    override val wildPinSupported get() = PokeDaisyHost.telemetry.snapshot.value.let {
+        !it.unsupported && com.pokedaisy.app.companion.data.WildPin.offered(it.guideTables)
+    }
+    override val levelUpAllSupported get() = levelUpAll()?.supported() == true
+    override fun levelUpOffer(done: (com.pokedaisy.app.companion.data.LevelUpOffer?) -> Unit) =
+        levelUpAll()?.offer(done) ?: done(null)
+    override fun levelUpApply(
+        planned: List<com.pokedaisy.app.companion.data.PlannedRaise>,
+        rules: com.pokedaisy.app.companion.data.LevelUpRules,
+        done: (com.pokedaisy.app.companion.data.LevelUpResult) -> Unit,
+    ) = levelUpAll()?.apply(planned, rules, done) ?: done(com.pokedaisy.app.companion.data.LevelUpResult.FAILED)
     override val expShareSupported get() = options()?.expShareSupported == true
     override val expShareModernSupported get() = options()?.expShareSupported == true && options()?.discovery?.exp?.modern != null
     override val levelCapSupported get() = options()?.levelCapSupported == true

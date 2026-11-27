@@ -97,6 +97,7 @@ import com.pokedaisy.app.core.pkapi.pk_nds_gpu_supported
 import com.pokedaisy.app.core.pkapi.pk_nds_iosurface_acquire
 import com.pokedaisy.app.core.pkapi.pk_nds_iosurface_release
 import com.pokedaisy.app.core.pkapi.pk_nds_is_rom
+import com.pokedaisy.app.core.pkapi.pk_nds_item5_effect
 import com.pokedaisy.app.core.pkapi.pk_nds_music_fade_out
 import com.pokedaisy.app.core.pkapi.pk_nds_music_read
 import com.pokedaisy.app.core.pkapi.pk_nds_music_start
@@ -109,6 +110,7 @@ import com.pokedaisy.app.core.pkapi.pk_nds_set_cheats
 import com.pokedaisy.app.core.pkapi.pk_nds_set_cpu_boost
 import com.pokedaisy.app.core.pkapi.pk_nds_set_draw
 import com.pokedaisy.app.core.pkapi.pk_nds_set_exp_share
+import com.pokedaisy.app.core.pkapi.pk_nds_set_hm_free
 import com.pokedaisy.app.core.pkapi.pk_nds_set_keep_start_menu
 import com.pokedaisy.app.core.pkapi.pk_nds_set_scale
 import com.pokedaisy.app.core.pkapi.pk_nds_set_wild_off
@@ -186,6 +188,8 @@ object PkApiCore : EmulatorCore, RomOptionPatcher, GameCalls, FlightCore, Follow
     const val NDS_ACTION_PC = 1
     const val NDS_ACTION_FLY_CHECK = 2
     const val NDS_ACTION_FLY = 3
+    const val NDS_ACTION_ITEM = 4
+    const val NDS_ACTION_TRADE_EVO = 5
 
     /** The rate [audio]'s samples come at, unless [setAudioRate] moves it. */
     const val SAMPLE_RATE = 48000
@@ -248,7 +252,11 @@ object PkApiCore : EmulatorCore, RomOptionPatcher, GameCalls, FlightCore, Follow
 
     override fun unpatch() = pk_api_rom_unpatch()
     override fun patch(expectAt: Long, expect: ByteArray, at: Long, value: ByteArray): Boolean {
-        if (expect.size !in 1..64 || value.size !in 1..4 || expectAt !in 0x08000000L..0x0DFFFFFFL || at !in 0x08000000L..0x0DFFFFFFL) return false
+        if (expect.size !in 1..64 || value.size !in 1..4) return false
+        val gbaRange = expectAt in 0x08000000L..0x0DFFFFFFL && at in 0x08000000L..0x0DFFFFFFL
+        val gbTag = com.pokedaisy.app.companion.data.GbGamePatches.TAG
+        val gbRange = expectAt in gbTag..(gbTag + 0x7FFFFFL) && at in gbTag..(gbTag + 0x7FFFFFL)
+        if (!gbaRange && !gbRange) return false
         return expect.usePinned { expected -> value.usePinned { replacement ->
             pk_api_rom_patch(expectAt.toUInt(), expected.addressOf(0).reinterpret(), expect.size,
                 at.toUInt(), replacement.addressOf(0).reinterpret(), value.size)
@@ -418,9 +426,21 @@ object PkApiCore : EmulatorCore, RomOptionPatcher, GameCalls, FlightCore, Follow
         }
     }
 
-    /** Gen 4 EXP SHARE (0 off, 1 SPLIT, 2 FULL EXP) with non-egg party slot bitmask. Emu thread. */
+    /** Gen 4/5 EXP SHARE (0 off, 1 SPLIT, 2 FULL EXP) with non-egg party slot bitmask. Emu thread. */
     fun ndsExpShare(mode: Int, mask: Int) {
         if (pk_nds_active()) pk_nds_set_exp_share(mode, mask.toUInt())
+    }
+
+    /** DS NO HMS NEEDED hooks (melonDS). Emu thread. */
+    fun ndsHmFree(on: Boolean) {
+        if (pk_nds_active()) pk_nds_set_hm_free(on)
+    }
+
+    /** Gen 5 USE item effect for the next [NDS_ACTION_ITEM] (`pk_nds_call.h` `PkNdsItem5Effect`). Emu thread. */
+    fun ndsItemEffect(heal: Int, healDiv: Int, revive: Int, statusMask: Int, pp: Int, ppAll: Int) {
+        if (!pk_nds_active()) return
+        val effect = intArrayOf(heal, healDiv, revive, statusMask, pp, ppAll)
+        effect.usePinned { pk_nds_item5_effect(it.addressOf(0).reinterpret()) }
     }
 
     /** Writes code bytes into DS Main RAM or spare ITCM (Instant Text / Reusable TMs). Emu thread. */

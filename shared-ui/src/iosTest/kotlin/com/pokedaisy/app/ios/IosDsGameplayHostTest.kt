@@ -392,11 +392,19 @@ class IosDsGameplayHostTest {
                     readTouchStage = { null },
                     gameScreen = { screen },
                     playback = { runtime },
+                    tradeSupported = { true },
+                    dsHmSupported = { true },
+                    quickHatchAvailable = { true },
                     nds = true,
                 )
 
-                // DS CPU BOOST row is present and toggles game.ndsCpuBoost.
+                // DS CPU BOOST, QUICK HATCH, RUNNING SHOES, DS NO HMS NEEDED, and DS TRADE EVOLUTIONS are wired.
                 assertTrue(SharedSetting.DS_CPU_BOOST in settings.shownRows)
+                assertTrue(SharedSetting.QUICK_HATCH in settings.shownRows)
+                assertTrue(SharedSetting.RUNNING_SHOES in settings.shownRows)
+                assertTrue(settings.hmFreeSupported)
+                assertTrue(settings.tradeEvolutionsSupported)
+                assertTrue(settings.quickHatchSupported)
                 settings.setDsCpuBoost(false)
                 assertEquals(false, settings.dsCpuBoost)
                 assertFalse(game.ndsCpuBoost)

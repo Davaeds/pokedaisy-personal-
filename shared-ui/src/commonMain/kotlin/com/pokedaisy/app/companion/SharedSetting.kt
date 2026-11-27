@@ -90,7 +90,7 @@ enum class SharedSetting {
 
     companion object {
         /** Rows only the Android companion draws: an iPad's SETTINGS (its shownRows) leaves them out as before. */
-        val ANDROID_ONLY = setOf(RUNNING_SHOES, DS_CORE, HIDE_BATTLE_MENU, QUICK_HATCH, SETTINGS_FOR)
+        val ANDROID_ONLY = setOf(DS_CORE, HIDE_BATTLE_MENU, SETTINGS_FOR)
 
         fun available(running: Boolean, cheats: Boolean, gba: Boolean): Set<SharedSetting> =
             entries.filterTo(mutableSetOf()) {
