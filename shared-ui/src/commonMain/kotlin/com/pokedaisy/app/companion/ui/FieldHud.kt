@@ -1615,7 +1615,14 @@ internal fun rememberMiniMap(snapshot: SnapshotView): MiniMap {
  * whole MAP). Nothing when [mm] has no map. The HUD's minimap and HOME's MAP card.
  */
 @Composable
-internal fun MiniMapPicture(snapshot: SnapshotView, mm: MiniMap, mapW: Int, mapH: Int, u: Dp) {
+internal fun MiniMapPicture(
+    snapshot: SnapshotView, mm: MiniMap, mapW: Int, mapH: Int, u: Dp,
+    /** The whole map when it fits at 2+ screen pixels a map pixel (HOME's card: a Game Boy map is taller than the
+     * card and lost its top), else the window round the player as the HUD's. */
+    wholeIfFits: Boolean = false,
+    /** The expand mark in the corner (the HUD's; HOME's card goes without, like its other cards). */
+    expandMark: Boolean = true,
+) {
     val model = mm.model
     val bitmap = mm.bitmap
     val head = mm.head
@@ -1625,7 +1632,7 @@ internal fun MiniMapPicture(snapshot: SnapshotView, mm: MiniMap, mapW: Int, mapH
     if (area != null) {
         Box {
             HudAreaMap(snapshot, mapW, mapH, u)
-            Box(
+            if (expandMark) Box(
                 Modifier.align(Alignment.BottomEnd).padding(u * 2).size(u * 11).background(Color(0x99000000), PixelRoundedShape(u * 2)),
                 contentAlignment = Alignment.Center,
             ) { PixelIcon(PixelIcons.expand, Color.White, Modifier.size(u * 7)) }
@@ -1637,18 +1644,29 @@ internal fun MiniMapPicture(snapshot: SnapshotView, mm: MiniMap, mapW: Int, mapH
         val image = bitmap
         val headImage = head
         val crop = remember(bitmap) { regionMapContentBounds(bitmap) }
-        Box(Modifier.size(u * mapW, u * mapH).clip(PixelRoundedShape(u * 2))) {
+        // [wholeIfFits]: the whole map, as big as the window allows, when that keeps 2+ screen pixels a map pixel; the
+        // window then shrinks to the map.
+        val px = with(LocalDensity.current) { u.toPx() }
+        val fit = if (wholeIfFits && (crop.width > mapW || crop.height > mapH)) {
+            minOf(mapW * px / crop.width, mapH * px / crop.height).takeIf { it >= 2f } ?: 0f
+        } else 0f
+        val boxW = if (fit > 0f) with(LocalDensity.current) { (crop.width * fit).toInt().toDp() } else u * mapW
+        val boxH = if (fit > 0f) with(LocalDensity.current) { (crop.height * fit).toInt().toDp() } else u * mapH
+        Box(Modifier.size(boxW, boxH).clip(PixelRoundedShape(u * 2))) {
             Canvas(Modifier.fillMaxSize()) {
-                val s = u.toPx()
+                val s = if (fit > 0f) fit else u.toPx()
+                // The window in map pixels at that scale.
+                val winW = if (fit > 0f) crop.width else mapW
+                val winH = if (fit > 0f) crop.height else mapH
                 val cx = (point?.first ?: tile?.let { it.first * TILE + TILE / 2 } ?: (crop.left + crop.width / 2)).toFloat()
                 val cy = (point?.second ?: tile?.let { it.second * TILE + TILE / 2 } ?: (crop.top + crop.height / 2)).toFloat()
-                val left = (cx - mapW / 2f).coerceIn(crop.left.toFloat(), maxOf(crop.left.toFloat(), crop.right - mapW.toFloat())).toInt()
-                val top = (cy - mapH / 2f).coerceIn(crop.top.toFloat(), maxOf(crop.top.toFloat(), crop.bottom - mapH.toFloat())).toInt()
-                val w = minOf(mapW, crop.right - left)
-                val h = minOf(mapH, crop.bottom - top)
+                val left = (cx - winW / 2f).coerceIn(crop.left.toFloat(), maxOf(crop.left.toFloat(), crop.right - winW.toFloat())).toInt()
+                val top = (cy - winH / 2f).coerceIn(crop.top.toFloat(), maxOf(crop.top.toFloat(), crop.bottom - winH.toFloat())).toInt()
+                val w = minOf(winW, crop.right - left)
+                val h = minOf(winH, crop.bottom - top)
                 // A map smaller than the window sits in its middle.
-                val ox = (mapW - w) / 2f
-                val oy = (mapH - h) / 2f
+                val ox = (winW - w) / 2f
+                val oy = (winH - h) / 2f
                 drawImage(
                     image, srcOffset = IntOffset(left, top), srcSize = IntSize(w, h),
                     dstOffset = IntOffset((ox * s).toInt(), (oy * s).toInt()),
@@ -1684,7 +1702,7 @@ internal fun MiniMapPicture(snapshot: SnapshotView, mm: MiniMap, mapW: Int, mapH
                 }
             }
             // A tap opens it bigger: the expand mark in the corner says so.
-            Box(
+            if (expandMark) Box(
                 Modifier.align(Alignment.BottomEnd).padding(u * 2).size(u * 11).background(Color(0x99000000), PixelRoundedShape(u * 2)),
                 contentAlignment = Alignment.Center,
             ) { PixelIcon(PixelIcons.expand, Color.White, Modifier.size(u * 7)) }

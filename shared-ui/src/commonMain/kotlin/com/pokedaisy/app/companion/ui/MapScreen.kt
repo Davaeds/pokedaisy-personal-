@@ -220,7 +220,34 @@ fun MapScreen(
                     null, rememberGbaTextMetrics(), onClick = toggleZoom, contentDescription = tr("ZOOM"),
                     pixelIcon = if (zoomed) PixelIcons.zoomOut else PixelIcons.zoomIn,
                 )
-            } else BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            } else Column(Modifier.fillMaxSize()) {
+              val modern = modernView
+              val buttons: @Composable (MapButtonsPlace) -> Unit = { place ->
+                MapButtons(
+                    place = place,
+                    map = mapFocus, group = buttonsFocus,
+                    regionLabel = if (model.images.size > 1) regionName(model.images, (shown + 1) % model.images.size) else null,
+                    awayFromPlayer = selection != null || (playerRegion != null && shown != playerRegion),
+                    onPlaces = { placesOpen = true },
+                    onFly = openFly, flyBadge = fly?.actionBadge,
+                    onTakeOff = takeOff, flying = flyingNow,
+                    onRegion = { selection = null; cursorTile = null; shownOverride = (shown + 1) % model.images.size },
+                    onMe = { selection = null; cursorTile = null; shownOverride = null },
+                    onArea = area?.let { a -> { AreaMapChoice.showArea(a) } },
+                )
+              }
+              // VIEW MODERN: the place's name and the buttons in a title bar over the map, which then has nothing on it
+              // (the game's own label strip and the buttons over the map's corners looked out of place there).
+              if (modern) {
+                  val m = rememberGbaTextMetrics()
+                  OptionTitleWindow(
+                      title = gameCase(name).ifEmpty { regionName(model.images, shown) },
+                      m = m,
+                      modifier = Modifier.fillMaxWidth().padding(bottom = m.u * 4),
+                      trailing = dungeon?.let(::gameCase),
+                  ) { buttons(MapButtonsPlace.TITLE_BAR) }
+              }
+              BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 val mapAspect = crop.width.toFloat() / crop.height
                 val boxAspect = maxWidth / maxHeight
                 // Never stretched (the user's call, 2026-11-20): the map keeps its shape, as big as fits, centred.
@@ -243,12 +270,13 @@ fun MapScreen(
                         cursor = sel?.tiles ?: if (playerRegion == shown) model.tilesOf(playerSection) else emptyList(),
                         label = gameCase(name),
                         dungeon = dungeon?.let(::gameCase),
+                        showLabel = !modern,
                         onTap = { tx, ty ->
                             cursorTile = tx to ty
                             selection = if (playerTile != null && tx to ty == playerTile) null else model.select(shown, tx, ty)
                         },
                         cursorFrom = cursorTile ?: sel?.tiles?.firstOrNull()?.let { it.x to it.y } ?: playerTile,
-                        self = mapFocus, buttons = buttonsFocus, buttonsBottom = bottomRow,
+                        self = mapFocus, buttons = buttonsFocus, buttonsBottom = bottomRow && !modern,
                         tile = model.tile, originX = model.originX, originY = model.originY, marks = marks,
                         cursorSprite = if (snapshot.game.isHgss) {
                             val small = regionMapBitmap(com.pokedaisy.app.companion.data.PokegearMap.cursor(0))
@@ -263,19 +291,9 @@ fun MapScreen(
                         cursorAt = (if (sel != null) model.points[sel.mapsec] else if (playerRegion == shown) model.points[playerSection] else null)
                             ?.let { (x, y) -> IntOffset(x, y) },
                     )
-                    MapButtons(
-                        bottomRow = bottomRow,
-                        map = mapFocus, group = buttonsFocus,
-                        regionLabel = if (model.images.size > 1) regionName(model.images, (shown + 1) % model.images.size) else null,
-                        awayFromPlayer = selection != null || (playerRegion != null && shown != playerRegion),
-                        onPlaces = { placesOpen = true },
-                        onFly = openFly, flyBadge = fly?.actionBadge,
-                        onTakeOff = takeOff, flying = flyingNow,
-                        onRegion = { selection = null; cursorTile = null; shownOverride = (shown + 1) % model.images.size },
-                        onMe = { selection = null; cursorTile = null; shownOverride = null },
-                        onArea = area?.let { a -> { AreaMapChoice.showArea(a) } },
-                    )
+                    if (!modern) buttons(if (bottomRow) MapButtonsPlace.BOTTOM_ROW else MapButtonsPlace.TOP_RIGHT)
                 }
+              }
             }
             flyTargets?.let { t ->
                 FlyList(
@@ -447,6 +465,8 @@ private fun RegionMap(
     label: String,
     dungeon: String?,
     onTap: (Int, Int) -> Unit,
+    /** The place's name over the map ([MapLabel]); false = shown elsewhere (VIEW MODERN's title bar). */
+    showLabel: Boolean = true,
     /** The tile a D-pad move starts from; null = the map's middle. */
     cursorFrom: Pair<Int, Int>? = null,
     /** The map's own focus, and its buttons' ([buttonsBottom]: along the bottom, else top right): off the map's edge on
@@ -603,7 +623,7 @@ private fun RegionMap(
                 )
             }
         }
-        MapLabel(style, label, dungeon, crop, sx, sy)
+        if (showLabel) MapLabel(style, label, dungeon, crop, sx, sy)
     }
 }
 
@@ -676,12 +696,23 @@ private fun MapLabel(style: MapLabelStyle, label: String, dungeon: String?, crop
  * Heart and Soul's Johto (its north-east routes run into the corner) and R.O.W.E.'s (its Sevii title strip and islands). */
 private val BOTTOM_ROW_MAPS = setOf(GameKind.HEART_AND_SOUL, GameKind.ROWE)
 
+/** Where [MapButtons] go. */
+private enum class MapButtonsPlace {
+    /** Over the map's top right, PLACES / region, FLY under them and ME (every map's, in RETRO / DEFAULT). */
+    TOP_RIGHT,
+    /** Over the map, one row along its bottom left ([BOTTOM_ROW_MAPS]). */
+    BOTTOM_ROW,
+    /** One row in VIEW MODERN's title bar over the map, all at the bar's text size. */
+    TITLE_BAR,
+}
+
 /** PLACES / region, FLY under them and ME, top right on every map. Emerald-style maps had them bottom left, across from
  * their bottom-right label - over the west of Hoenn's land, where the player looks; the top right is open sea there too.
- * [bottomRow] ([BOTTOM_ROW_MAPS]): one row along the bottom left instead, low enough to stay on the sea. */
+ * [MapButtonsPlace.BOTTOM_ROW] ([BOTTOM_ROW_MAPS]): one row along the bottom left instead, low enough to stay on the sea;
+ * [MapButtonsPlace.TITLE_BAR]: VIEW MODERN's bar above the map, off it. */
 @Composable
-private fun BoxScope.MapButtons(
-    bottomRow: Boolean,
+private fun MapButtons(
+    place: MapButtonsPlace,
     /** The map's focus and this group's (the D-pad, the companion's window): back to the map from the buttons. */
     map: FocusRequester,
     group: FocusRequester,
@@ -699,6 +730,25 @@ private fun BoxScope.MapButtons(
     /** Back to the AREA map (AreaMapView.kt) of the cave / building the player is in; null = none. */
     onArea: (() -> Unit)? = null,
 ) {
+    if (place == MapButtonsPlace.TITLE_BAR) {
+        // In the title bar's row, the map under it: DOWN goes back to it. All at the denser size, FLY too (its blue kept),
+        // so a long place name still has room beside them.
+        val big = rememberGbaTextMetrics(1f)
+        val toMap = Modifier.focusProperties { down = map }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(big.u * 4),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.focusRequester(group),
+        ) {
+            if (onArea != null) OptionButton(tr("AREA MAP"), big, onClick = onArea, emphasis = true, modifier = toMap)
+            if (regionLabel != null) OptionButton(regionLabel, big, onClick = onRegion, modifier = toMap)
+            OptionButton(tr("PLACES"), big, onClick = onPlaces, modifier = toMap)
+            if (onFly != null) FlyButton(onFly, toMap, badge = flyBadge, m = big)
+            if (onTakeOff != null) TakeOffButton(onTakeOff, flying, toMap, m = big)
+            if (awayFromPlayer) OptionButton(tr("ME"), big, onClick = onMe, emphasis = true, modifier = toMap)
+        }
+        return
+    }
     val m = rememberGbaTextMetrics(1f)
     // Toward the map from a button: UP from the bottom row; LEFT from the top right (but between a row's own buttons),
     // DOWN from its lowest.
@@ -707,7 +757,7 @@ private fun BoxScope.MapButtons(
         if (left) this.left = map
         if (down) this.down = map
     }
-    if (bottomRow) {
+    if (place == MapButtonsPlace.BOTTOM_ROW) Box(Modifier.fillMaxSize()) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(m.u * 4),
             verticalAlignment = Alignment.Bottom,
@@ -723,7 +773,7 @@ private fun BoxScope.MapButtons(
         return
     }
     // ME on its own row (nearer the edge), so the row beside the label stays short.
-    Column(
+    Box(Modifier.fillMaxSize()) { Column(
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(m.u * 4),
         modifier = Modifier.align(Alignment.TopEnd).padding(m.u * 8).focusRequester(group),
@@ -742,14 +792,14 @@ private fun BoxScope.MapButtons(
         if (onFly != null) FlyButton(onFly, toMap(left = true, down = lowest == "FLY"), badge = flyBadge)
         if (onTakeOff != null) TakeOffButton(onTakeOff, flying, toMap(left = true, down = lowest == "TAKE OFF"))
         if (awayFromPlayer) OptionButton(tr("ME"), m, onClick = onMe, emphasis = true, modifier = toMap(left = true, down = true))
-    }
+    } }
 }
 
 /** FLY in the party menu's field-move blue, at the companion's full text size (the other map buttons are the denser
  * 1x): the button that does something in the game. */
 @Composable
-private fun FlyButton(onFly: () -> Unit, modifier: Modifier = Modifier, badge: String? = null) {
-    val big = rememberGbaTextMetrics()
+private fun FlyButton(onFly: () -> Unit, modifier: Modifier = Modifier, badge: String? = null, m: GbaTextMetrics? = null) {
+    val big = m ?: rememberGbaTextMetrics()
     OptionButton(
         tr("FLY"), big, onClick = onFly, modifier = modifier.widthIn(min = big.u * 56), labelBadge = badge,
         labelColors = OptionColors.fieldMove to OptionColors.fieldMoveShadow, frameLayers = OptionColors.fieldMoveLayers,
@@ -758,8 +808,8 @@ private fun FlyButton(onFly: () -> Unit, modifier: Modifier = Modifier, badge: S
 
 /** FREE FLIGHT's TAKE OFF (LAND while up), FLY's blue at its size. */
 @Composable
-private fun TakeOffButton(onClick: () -> Unit, flying: Boolean, modifier: Modifier = Modifier) {
-    val big = rememberGbaTextMetrics()
+private fun TakeOffButton(onClick: () -> Unit, flying: Boolean, modifier: Modifier = Modifier, m: GbaTextMetrics? = null) {
+    val big = m ?: rememberGbaTextMetrics()
     OptionButton(
         if (flying) tr("LAND") else tr("TAKE OFF"), big, onClick = onClick, modifier = modifier.widthIn(min = big.u * 56),
         labelColors = OptionColors.fieldMove to OptionColors.fieldMoveShadow, frameLayers = OptionColors.fieldMoveLayers,

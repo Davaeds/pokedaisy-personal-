@@ -248,7 +248,7 @@ private fun HomeMap(snapshot: SnapshotView, mm: MiniMap, box: HomeLayouts.Box, s
             val mapW = (box.w - 2 * HomeLayouts.FRAME).toInt()
             val mapH = (box.h - 2 * HomeLayouts.FRAME - nameH).toInt()
             if (mm.drawn && mapW > 8 && mapH > 8) {
-                MiniMapPicture(snapshot, mm, mapW, mapH, u)
+                MiniMapPicture(snapshot, mm, mapW, mapH, u, wholeIfFits = true, expandMark = false)
                 Spacer(Modifier.height(u * 2))
             }
             if (name.isNotEmpty()) {
