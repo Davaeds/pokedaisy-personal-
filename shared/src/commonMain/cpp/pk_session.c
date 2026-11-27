@@ -582,6 +582,12 @@ int pk_api_finish_save(int maxFrames) {
 
 bool pk_api_wide_knows(uint32_t crc) { return pk_wide_knows(crc) != 0; }
 
+int pk_api_wide_addr_count(void) { return PK_WIDE_ADDRS; }
+
+bool pk_api_wide_row(uint32_t crc, int32_t* out, int count) {
+    return pk_wide_row(crc, out, count) != 0;
+}
+
 bool pk_api_wide_add_derived(uint32_t crc, uint32_t baseCrc, const int32_t* row, int count) {
     return row && count > 0 && pk_wide_add_derived(crc, baseCrc, row, count);
 }

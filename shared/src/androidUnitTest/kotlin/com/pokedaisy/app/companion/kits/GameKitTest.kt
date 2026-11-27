@@ -333,3 +333,45 @@ class OfficialKitIndexTest {
         try { kit("kind = 'PLATINUM'", "firered_rev0"); fail("a DS kind") } catch (_: KitError) {}
     }
 }
+
+/** A kit's [wide] table: only pk_wide.h's addresses, by their names there. */
+class KitWideTest {
+    @Test
+    fun theFieldsArePkWideHsAddresses() {
+        val h = listOf(java.io.File("../shared/src/commonMain/cpp/pk_wide.h"), java.io.File("src/commonMain/cpp/pk_wide.h")).first { it.isFile }
+        val body = h.readText().substringAfter("enum {\n    PK_WIDE_VMAP").let { "    PK_WIDE_VMAP$it" }.substringBefore("    PK_WIDE_ADDRS,")
+        val rows = Regex("""^\s+PK_WIDE_([A-Z0-9_]+),(.*)$""", RegexOption.MULTILINE).findAll(body).map { it.groupValues[1] to it.groupValues[2] }.toList()
+        assertEquals(rows.size, KitWide.FIELDS.size)
+        rows.forEachIndexed { i, (name, comment) ->
+            val address = "not an address" !in comment
+            assertEquals("$name", if (address) name.lowercase() else null, KitWide.FIELDS[i])
+        }
+    }
+
+    @Test
+    fun aWideTableMovesAddressesOnly() {
+        fun read(table: String) = GameKits.read("""
+            format = 1
+            [kit]
+            id = 'someone.a'
+            name = 'A'
+            author = 'X'
+            version = 1
+            [game]
+            title = 'G'
+            engine = 'emerald'
+            sha1 = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+            [config]
+            base = 'emerald'
+            [wide]
+            $table
+        """.trimIndent(), official = false)
+        val w = read("base = '1f1c08fb'\ngmain = 0x030022C0\nmap_groups = 0x08486578").wide!!
+        assertEquals(0x1F1C08FB, w.baseCrc)
+        assertEquals(0x030022C0, w.merge(IntArray(36))[10])
+        for (bad in listOf("base = '1f1c08fb'\nmetatile_size = 24", "base = '1f1c08fb'\ngmain = 0x04000000",
+            "base = '1f1c08fb'\ngmain = 0x02040000", "base = 'emerald'", "gmain = 0x030022C0")) {
+            try { read(bad); fail(bad) } catch (_: KitError) {}
+        }
+    }
+}

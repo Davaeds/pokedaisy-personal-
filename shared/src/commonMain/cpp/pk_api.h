@@ -127,6 +127,10 @@ enum {
  * CRC lookup needs no running core. Configure with a verified ROM's table CRC; zero disables it. */
 bool pk_api_wide_knows(uint32_t crc);
 bool pk_api_wide_add_derived(uint32_t crc, uint32_t baseCrc, const int32_t* row, int count);
+/** A built-in EXPAND row's addresses (PK_WIDE_ADDRS of them) into [out], for a game kit's to start from. */
+bool pk_api_wide_row(uint32_t crc, int32_t* out, int count);
+/** How many addresses an EXPAND row has (PK_WIDE_ADDRS). */
+int pk_api_wide_addr_count(void);
 bool pk_api_wide_configure(uint32_t crc);
 /** Window in original game pixels. Width/height clamp to the native 800x800 limit; zero means scene observation only. */
 void pk_api_wide_set_view(int x, int y, int width, int height);

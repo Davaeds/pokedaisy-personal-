@@ -443,7 +443,7 @@ class LibraryActivity : ComponentActivity() {
         com.pokedaisy.app.companion.i18n.L10n.apply(prefs.appLanguage, null)
         if (FeatureFlags.gameKits(this)) GameKitFiles.takeSuspect(this)?.let { suspectKit = it }
         // OFFICIAL KITS AUTO: our signed kits, now and then; a kit that came or went changes what the library reads.
-        OfficialKitSync.syncIfDue(this) { runOnUiThread { if (!isFinishing) rescanRomsFolder() } }
+        OfficialKitSync.syncIfDue(this) { runOnUiThread { rescanRomsFolder() } }
         unsupportedRoms = RomFolder.unsupported(this)
         blockedRoms = RomFolder.blocked(this)
         partialRoms = RomFolder.partial(this)

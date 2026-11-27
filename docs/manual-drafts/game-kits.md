@@ -42,8 +42,10 @@ A kit can't hold a game, its pictures or its text. Those always come from your o
 
 ## Games removed at their makers' request
 
-A kit can bring back a game that was removed from PokéDaisy at its developer's request. The first time you play it, the
-app shows that developer's message, and the game then plays with the kit's own data, never with PokéDaisy's support.
+A kit can bring back the companion for a game that was removed from PokéDaisy at its developer's request. The first
+time you play it, the app shows that developer's message, and the companion then reads the game with the kit's own data,
+never with PokéDaisy's support. The game's other extras (`EXPAND`, the quick menu's game actions, `FLY`, the gameplay
+switches) stay off for it.
 
 ## Making a kit
 
@@ -82,6 +84,12 @@ pokedex = 'POKEDEX_EMERALD'
   changes. Every field and its meaning is in the app's `gamedata/schema/gen3_config.toml`. A field that names a value
   (a Pokédex's tables, a layout) can only name one the app already has, and a record can be spelled out as a table of
   its own (`[config.pokedex]`). Addresses must be the GBA's, and numbers keep to the ranges real games use.
+
+- `[wide]` (optional): `EXPAND` and the field reads. `base` is the CRC32 of a game `EXPAND` already knows, and the rest
+  move its addresses (`gmain`, `map_header`, `object_events` and the others named in the app's `pk_wide.h`). Only
+  addresses: the engine's other values stay the base game's.
+- Pictures: a PNG named after a picture the app rebuilds from a ROM, with `/` written as `-`
+  (`partybg-firered.png` for the party screen's backdrop), takes its place while the kit's game runs.
 
 The app refuses a kit with a field it doesn't know, a number out of range, a table it doesn't read, a file it can't
 hold, or anything that looks like a game's data, and says which line.

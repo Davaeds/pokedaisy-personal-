@@ -80,6 +80,8 @@ object MgbaCore {
     /** WIDE and the field reads: know the ROM with CRC32 [crc] by [row] (a hack [com.pokedaisy.app.companion.data.RetailEngine]
      * proved to keep the retail build [baseCrc]'s engine). One at a time. Any thread, before the game is configured. */
     external fun pkWideAddDerived(crc: Int, baseCrc: Int, row: IntArray): Boolean
+    /** A built-in EXPAND row's addresses for the ROM with CRC32 [crc] (a game kit's EXPAND starts from one); null = none. */
+    external fun pkWideRow(crc: Int): IntArray?
     /** SCENE SPEEDS / AUTO-RUN / RUN INDOORS / WILD ENCOUNTERS: read the field with WIDE's tables for the ROM with
      * this CRC32, WIDE on or off (0 = none), and its wild-encounter switch at [wildFlag] ([WildEncounters.find]; 0 =
      * none). Emu thread. */

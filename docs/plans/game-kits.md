@@ -1,6 +1,6 @@
 # Game kits: support for a game from a file a player adds
 
-Status: phase 1 built on `feature/game-kits` (2026-11-27): the format, its reader, signatures. Ships in 1.7.0 behind a flag (`FeatureFlags.gameKits`, marker `game-kits`).
+Status: built on `feature/game-kits` (2026-11-27), behind `FeatureFlags.gameKits`: see "Built" for what is and isn't. Ships in 1.7.0 behind a flag (`FeatureFlags.gameKits`, marker `game-kits`).
 
 ## What it is
 
@@ -197,8 +197,9 @@ The block holds our **built-in** support back from a game whose developer asked.
   would just switch our own Ghost Grey support back on, and the block would mean nothing on our side.
 - The first time a blocked game starts with a kit, the block's reason and link are shown once ("The developer asked
   PokeDaisy not to support this game. You're using a kit from <author>."), with PLAY WITH THE KIT / CANCEL.
-- `romBlocked` becomes "blocked and no kit". The places that check it are the activity's gates, the library and
-  `BlockedView`. The support code for Ghost Grey stays as it is.
+- Built: only the companion reads it through the kit. The activity's `romBlocked` stays set, so EXPAND, the field reads,
+  FLY and the game-option patches stay off: they go by the app's own tables for that CRC, which is the support the block
+  holds back. The support code for Ghost Grey stays as it is.
 
 My worry here: Ghost Grey's developer may see a kit that turns everything back on as us working around their
 request. The rule above (nothing of ours is used, and the player is told) is what makes "a kit's support, not
@@ -265,16 +266,37 @@ record shapes as new named readers, and raw ROM patches (inside the emulator, wi
 3. The blocked-game rule above.
 4. Official kits are hosted on pokedaisy.com (`/api/kits/v1/`), and the site's game list shows games that have one.
 
-## Built so far (phase 1)
+## Built (2026-11-27, `feature/game-kits`)
 
-- `scripts/gen_gamedata.py` writes `KitConfigsGen.kt`: a builder per schema a config spells out, the values each
-  field may name, and `kitBaseConfig` / `KIT_BASE_KEYS` in `NativeConfigsGen.kt`.
-- `companion/kits/`: `KitToml` (the reader and `KitLimits`), `GameKit` (`GameKits.read`, `KitPackage.read`,
-  `KitKeys`), `Ed25519` (verify only). `data/KitNode.kt`: the accessors the builders call, `KitValueRules`.
-- `scripts/export_kit.py` (a built-in config as a kit.toml) and `scripts/sign_kit.py` (manifest, signature, .pdkit).
-  The keys: `~/.config/pokedaisy/kit-signing/official-1.pem` (in use) and `official-2.pem` (the spare).
-- `GameKitTest`: every built-in config reads back from its own TOML as a kit, equal field by field; about 30 bad
-  kits refused; a signed test kit is official, and changed, re-versioned, unsigned or wrong-key copies are refused;
-  RFC 8032's vectors.
-- Not yet: phases 2 to 7. A kit's `{ kotlin = ... }` / `{ ref = ... }` names only the layouts the built-in configs
-  use; spelling out new ones (WildLayout, BattleMonLayout, SaveBank, the bag layouts) as tables is a later schema step.
+- **Format and reader** (phase 1): `scripts/gen_gamedata.py` writes `KitConfigsGen.kt` (a builder per schema a config
+  spells out, the values each field may name, `kitBaseConfig` / `KIT_BASE_KEYS` in `NativeConfigsGen.kt`);
+  `companion/kits/`: `KitToml` + `KitLimits`, `GameKit` (`GameKits.read`, `KitPackage`, `KitKeys`), `Ed25519`, `KitWide`,
+  `GameKitRegistry`, `OfficialKitIndex`; `data/KitNode.kt` (the builders' accessors, `KitValueRules`).
+- **In the app** (phase 2): `GameKitFiles` (files/kits, unzip caps, the crash marker), `GameKitsPage` (Settings >
+  LIBRARY > GAME KITS), the library's ADD A GAME KIT and KIT / OFFICIAL KIT tags (`RomFolder`'s "K" / "O"), INFO's line,
+  the companion's GAME KIT row, the blocked game's notice and the "stopped its game" question (`LibraryActivity`),
+  Poller's `useKit`, `TrGameKits.kt`, NEW tag `GAME_KITS`, manual draft `docs/manual-drafts/game-kits.md`.
+- **Pictures** (phase 3, smaller than planned): a kit's PNG named after a RomArt path (`/` as `-`) replaces that art while
+  its game runs (`GameArt`). Kits don't carry RomBlob addresses: the art RomArt and RomRegionMap find by fingerprint and
+  by code in the player's ROM already reaches a hack that kept or repointed it.
+- **EXPAND** (phase 4): a kit's `[wide]` moves a built-in row's addresses only (`KitWide`, checked against pk_wide.h);
+  `WideScreen.kitRow` sets it through `pk_wide_add_derived` from `pk_wide_row` (new). pk_wide.c reads through `mem()`,
+  bounds-checked, so a wrong address reads nothing.
+- **Features** (phase 5, by what's already there): a kit's config can name the app's field-item / FLY / card records,
+  which check the game's code by CRC before anything runs; one-press battle picks stay off (`ramVerified` false).
+- **Official kits** (phase 6): `scripts/sign_kit.py`, `scripts/publish_kits.py` (kits/official/ -> R2
+  `pokedaisy-downloads/kits/v1/`, served at `https://dl.pokedaisy.com/kits/v1/`), `OfficialKitSync` (every 6 hours while
+  OFFICIAL KITS is AUTO; every listed kit, the revoked / retired ones dropped).
+- **Tests**: `GameKitTest` (every built-in config read back as a kit, bad kits, signatures, RFC 8032), `OfficialKitIndexTest`,
+  `KitWideTest`, app `GameKitFilesTest`; ui-preview `settings-game-kits*`.
+
+**Not done (follow-ups):**
+- The website's game list and ROM check don't show official kits yet: the site only deploys with a release, so showing a
+  kit published in between needs the ROM check to read `kits/v1/index.toml` in the browser (R2 CORS) and the index to
+  carry each game's title and hashes.
+- A kit's `[features]` switches (turning a QoL feature off for its game, or giving its address with a code CRC).
+- Spelling out new layouts (WildLayout, BattleMonLayout, SaveBank, bag layouts) as tables; a kit names the built-in
+  ones for now.
+- The 3DS / Linux companion reading kits; DS and Game Boy kits.
+- The site's legal page paragraph (with the flag going): we don't host or list other people's kits; they're the player's
+  and their author's responsibility.

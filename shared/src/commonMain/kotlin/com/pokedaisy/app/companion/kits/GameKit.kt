@@ -45,6 +45,8 @@ data class GameKit(
     val pictures: Map<String, ByteArray> = emptyMap(),
     /** The lowest app version it's for ("1.7.0"), from its signed manifest; null for a player's kit. */
     val minApp: String? = null,
+    /** Its EXPAND / field reads ([KitWide]); null = none. */
+    val wide: KitWide? = null,
 )
 
 object GameKits {
@@ -60,7 +62,7 @@ object GameKits {
     /** [text] (a kit.toml) as a kit; [official] = its package's signature held ([KitPackage]). */
     fun read(text: String, official: Boolean): GameKit {
         val doc = KitToml.parse(text)
-        val known = setOf("", "kit", "game", "config")
+        val known = setOf("", "kit", "game", "config", "wide")
         doc.tables.keys.firstOrNull { it !in known && !it.startsWith("config.") }?.let { throw KitError("A kit has no [$it] table") }
         val root = Fields(doc.table("")!!, "")
         if (root.num("format") != FORMAT.toLong()) throw KitError("This kit is format ${root.raw("format")}; this app reads format $FORMAT")
@@ -106,7 +108,8 @@ object GameKits {
                 ?: throw KitError("The game's kind can't be $kindName (one of the GBA games the app reads, like FIRERED or UNBOUND)")
             else -> BestEffort.candidates.firstOrNull { it.cfg === base }?.kind ?: engineKind
         }
-        return GameKit(info, game, config, baseKey, official, kind)
+        val wide = doc.table("wide")?.let { KitWide.read(it) }
+        return GameKit(info, game, config, baseKey, official, kind, wide = wide)
     }
 
     /** The kinds a kit's game may be read as: the Gen 3 GBA games' (never a Game Boy, DS, 3DS or spin-off reader). */

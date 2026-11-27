@@ -2366,13 +2366,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         com.pokedaisy.app.companion.kits.GameKitRegistry.romCrc = crc
         com.pokedaisy.app.companion.kits.GameKitRegistry.active = null
         kitMarked = false
-        // A game kit for a blocked game plays it with the kit's own data (docs/plans/game-kits.md): the game's features
-        // run, the companion reads it through the kit (Poller's useKit), none of the built-in support the block holds back.
-        romBlocked = com.pokedaisy.app.companion.data.BlockedGames.forCrc(crc)?.takeIf { b ->
-            com.pokedaisy.app.companion.kits.GameKitRegistry.kits.none { k ->
-                crc in k.game.crc32s || (k.game.sha1s.any { it in b.sha1s.map(String::lowercase) } && crc in b.crc32s)
-            }
-        }
+        // A blocked game stays blocked here even with a game kit (docs/plans/game-kits.md): EXPAND, the field reads, FLY and
+        // the game-option patches all go by the app's own tables for that CRC, which the block holds back. The kit reads
+        // the companion (Poller's useKit) with its own data, and nothing else.
+        romBlocked = com.pokedaisy.app.companion.data.BlockedGames.forCrc(crc)
         RetroAchievements.setFlightAnywhere(false)
         RetroAchievements.setLevelUpUsed(false)
         states = SaveStates.of(this, crc).also { it.noteGame(GameTitles.label(this, Prefs(this), romFile)) }
