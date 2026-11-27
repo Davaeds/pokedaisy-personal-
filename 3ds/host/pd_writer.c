@@ -221,8 +221,18 @@ static void enqueue(struct job* j, bool first) {
             break;
         }
     }
-    if (first) memmove(queue + 1, queue, queued * sizeof(struct job));
-    queue[first ? 0 : queued] = *j;
+    // [first] goes ahead of the other files' jobs, never of one for its own file or a CALL (which may read any file):
+    // a save moved past an older write of itself, or past the backup a CALL takes of it, would lose the newer one.
+    unsigned at = queued;
+    if (first) {
+        at = 0;
+        for (unsigned i = 0; i < queued; i++) {
+            const struct job* q = &queue[i];
+            if (q->kind == CALL || !strcmp(q->path, j->path) || !strcmp(q->from, j->path)) at = i + 1;
+        }
+    }
+    memmove(queue + at + 1, queue + at, (queued - at) * sizeof(struct job));
+    queue[at] = *j;
     queued++;
     queuedBytes += j->len;
     UNLOCK();

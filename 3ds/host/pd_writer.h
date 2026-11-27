@@ -11,7 +11,8 @@
 // for this one. *failed (may be NULL) is set to 1 if the write fails.
 void pd_writer_write(const char* path, uint8_t* buf, size_t len, volatile int* failed);
 // As pd_writer_write, and: [aside] (may be NULL) is where the file it replaces is renamed to first, replacing an older
-// one there; [first] puts it ahead of the other waiting jobs (a game's own save).
+// one there; [first] puts it ahead of the other files' waiting jobs (a game's own save), never ahead of one for [path]
+// itself or a pd_writer_call.
 void pd_writer_write_ex(const char* path, uint8_t* buf, size_t len, volatile int* failed, const char* aside, bool first);
 // The next write to [path] sets its old file aside as [aside] (NULL: cancels).
 void pd_writer_aside_next(const char* path, const char* aside);

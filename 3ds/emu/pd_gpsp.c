@@ -278,12 +278,18 @@ static void read_save(void) {
     G.loadedSize = 0;
     size_t size = 0;
     uint8_t* file = read_file(G.savePath, &size);
-    // A write cut off between the old file set aside and the new one's rename.
+    // A write cut off between the old file set aside and the new one's rename. pd_writer finishes .tmp before it moves
+    // anything, so with the save gone .tmp is the whole new file and .bak the one before it. A .tmp that isn't a save's
+    // size (a first save cut off mid-write) is passed over.
     for (int i = 0; !file && i < 2; i++) {
-        static const char* const suffixes[] = { ".bak", ".tmp" };
+        static const char* const suffixes[] = { ".tmp", ".bak" };
         char other[1100];
         snprintf(other, sizeof(other), "%s%s", G.savePath, suffixes[i]);
         file = read_file(other, &size);
+        if (file && i == 0 && (size < 0x200 || ((size & 0x1FF) != 0 && (size & 0x1FF) != GBA_RTC_TRAILER))) {
+            free(file);
+            file = NULL;
+        }
         if (file) emu_log("save: %s is missing, read its %s", G.savePath, suffixes[i]);
     }
     if (file) {
