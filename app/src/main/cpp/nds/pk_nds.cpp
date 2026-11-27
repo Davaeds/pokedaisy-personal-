@@ -2,8 +2,8 @@
 // hands it the calls while it runs; pk_nds_cores.h). See pk_nds.h for who calls what.
 //
 // Saves: the game writes its flash a sector at a time over many frames; each write marks the save dirty
-// (pk_nds_platform.cpp's onSave), and it reaches the file once the writes have been quiet for SAVE_QUIET_FRAMES
-// (or at pk_nds_flush_save: a state, a close). The whole file is rewritten each time - 512 KB for Gen 4.
+// (pk_nds_platform.cpp's onSave). Once writes settle, replace the battery file in one step.
+// If the replacement fails, keep the staged data and retry while the core is running.
 //
 // States: melonDS's own format behind a small header of ours carrying the save memory's CRC32 when the state was
 // made, so pk_nds_state_matches_save can tell (like the GBA's pkStateMatchesSave) whether loading it would put an
@@ -17,6 +17,7 @@
 #include "pk_nds_wide.h"
 #include "pk_nds_music.h"
 #include "pk_nds_gl.h"
+#include "pk_nds_save.h"
 
 #include <NDS.h>
 #include <NDSCart.h>
@@ -33,6 +34,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cerrno>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
@@ -54,7 +56,6 @@ static void expShareTick(void);   // EXP SHARE, after every frame (below; the de
 
 namespace {
 
-constexpr int SAVE_QUIET_FRAMES = 30;
 constexpr u32 STATE_MAGIC = PK_NDS_STATE_MAGIC_MELONDS;
 constexpr u32 STATE_VERSION = 1;
 constexpr u32 ROM_WINDOW = 0x08000000; // pk_nds_read: the cart's ROM file from here
@@ -62,11 +63,8 @@ constexpr u32 ROM_WINDOW = 0x08000000; // pk_nds_read: the cart's ROM file from 
 struct Ds {
     NDS* nds = nullptr;
     PkNdsHost host {};
-    std::string savePath;
-    bool saveReadOnly = false;
-    std::vector<u8> saveCopy;      // the save memory as the game last wrote it
-    bool saveDirty = false;
-    int saveQuiet = 0;             // frames since the last write
+    pk::nds::BatterySave battery;
+    bool loadingState = false;
     u32 keys = 0;
     u32 top[PK_NDS_W * PK_NDS_H] {};
     u32 bottom[PK_NDS_W * PK_NDS_H] {};
@@ -99,10 +97,8 @@ std::atomic<u32> touch {0};
 
 void onSave(PkNdsHost* host, const uint8_t* data, uint32_t len, uint32_t, uint32_t)
 {
-    if (!ds || host != &ds->host) return;
-    ds->saveCopy.assign(data, data + len);
-    ds->saveDirty = true;
-    ds->saveQuiet = 0;
+    if (!ds || host != &ds->host || ds->loadingState) return;
+    ds->battery.update(data, len);
 }
 
 void onStop(PkNdsHost*, int reason) { LOGI("DS stopped (reason %d)", reason); }
@@ -121,20 +117,6 @@ bool readFile(const char* path, std::vector<u8>& out)
     fseek(f, 0, SEEK_SET);
     out.resize(n > 0 ? n : 0);
     bool ok = n <= 0 || fread(out.data(), 1, n, f) == (size_t) n;
-    fclose(f);
-    return ok;
-}
-
-bool writeSaveFile()
-{
-    if (ds->savePath.empty() || ds->saveReadOnly || ds->saveCopy.empty()) return false;
-    FILE* f = fopen(ds->savePath.c_str(), "wb");
-    if (!f) {
-        LOGE("can't write the save %s", ds->savePath.c_str());
-        return false;
-    }
-    bool ok = fwrite(ds->saveCopy.data(), 1, ds->saveCopy.size(), f) == ds->saveCopy.size();
-    ok = fflush(f) == 0 && ok;
     fclose(f);
     return ok;
 }
@@ -220,13 +202,16 @@ bool pk_ndsm_init(const char* romPath, const char* savePath, int sampleRate)
     pkNdsSetLog(onLog);
 
     std::vector<u8> save;
-    if (savePath) {
-        ds->savePath = savePath;
-        readFile(savePath, save);
-        FILE* probe = fopen(savePath, save.empty() ? "ab" : "r+b");
-        ds->saveReadOnly = probe == nullptr;
-        if (probe) fclose(probe);
-        if (ds->saveReadOnly) LOGI("save opened read-only (new saves won't persist): %s", savePath);
+    if (savePath && *savePath) {
+        ds->battery.path = savePath;
+        if (readFile(savePath, save)) {
+            if (FILE* probe = fopen(savePath, "r+b")) {
+                fclose(probe);
+            } else if (errno == EACCES || errno == EPERM || errno == EROFS) {
+                ds->battery.readOnly = true;
+                LOGI("save opened read-only (new saves won't persist): %s", savePath);
+            }
+        }
     }
 
     NDSArgs args;
@@ -264,7 +249,6 @@ bool pk_ndsm_init(const char* romPath, const char* savePath, int sampleRate)
     setClock();
     setArm9Shift(boostShift());
     ds->nds->Start();
-    if (const u8* mem = ds->nds->GetNDSSave()) ds->saveCopy.assign(mem, mem + ds->nds->GetNDSSaveLength());
     ds->audio.resize(8192 * 2);
     {
         const auto* c = ds->nds->NDSCartSlot.GetCart();
@@ -328,7 +312,7 @@ void pk_ndsm_touch(bool down, int x, int y)
 static uint32_t mainRead32(uint32_t addr);
 static void mainWrite32(uint32_t addr, uint32_t v);
 
-void pk_ndsm_run_frame(void)
+static void runFrame(bool flushSave)
 {
     if (!ds) return;
     NDS* nds = ds->nds;
@@ -394,8 +378,10 @@ void pk_ndsm_run_frame(void)
             ds->topArgb[i] = 0xFF000000u | ((p & 0xFF) << 16) | (p & 0xFF00) | ((p >> 16) & 0xFF);
         }
     }
-    if (ds->saveDirty && ++ds->saveQuiet >= SAVE_QUIET_FRAMES) pk_ndsm_flush_save();
+    if (ds->battery.frameElapsed() && flushSave) pk_ndsm_flush_save();
 }
+
+void pk_ndsm_run_frame(void) { runFrame(true); }
 
 uint32_t* pk_ndsm_top(void) { return ds ? ds->top : nullptr; }
 uint32_t* pk_ndsm_bottom(void) { return ds ? ds->bottom : nullptr; }
@@ -417,10 +403,11 @@ void pk_ndsm_set_audio_rate(double rate)
 
 bool pk_ndsm_flush_save(void)
 {
-    if (!ds || !ds->saveDirty) return false;
-    ds->saveDirty = false;
-    writeSaveFile();
-    return true;
+    if (!ds || !ds->battery.pending()) return false;
+    const bool alreadyFailed = ds->battery.failed();
+    if (ds->battery.flush()) return true;
+    if (!alreadyFailed) LOGE("can't commit the save %s", ds->battery.path.c_str());
+    return false;
 }
 
 int pk_ndsm_finish_save(int maxFrames)
@@ -430,8 +417,8 @@ int pk_ndsm_finish_save(int maxFrames)
     u32 keys = ds->keys;
     u32 t = touch.exchange(0);
     ds->keys = 0;
-    while (ds->saveDirty && n < maxFrames) {
-        pk_ndsm_run_frame();
+    while (ds->battery.settling() && n < maxFrames) {
+        runFrame(false);
         n++;
     }
     pk_ndsm_flush_save();
@@ -491,12 +478,9 @@ static bool loadStateBytes(const u8* data, size_t len, bool keepSave)
     u32 header[4];
     memcpy(header, data, sizeof(header));
     if (header[0] != STATE_MAGIC) return false;
-    std::vector<u8> battery, copy;
-    bool dirty = false;
+    std::vector<u8> retainedBattery;
     if (keepSave) {
-        if (const u8* mem = ds->nds->GetNDSSave()) battery.assign(mem, mem + ds->nds->GetNDSSaveLength());
-        copy = ds->saveCopy;   // melonDS reports the state's save memory as a write while it loads (onSave): undone below
-        dirty = ds->saveDirty;
+        if (const u8* mem = ds->nds->GetNDSSave()) retainedBattery.assign(mem, mem + ds->nds->GetNDSSaveLength());
     }
     // melonDS's own length (its header's word at +8) over the bytes given: a libretro frontend hands back the size it
     // was told (retro_serialize_size), padded past the state, and melonDS refuses any other length.
@@ -509,20 +493,24 @@ static bool loadStateBytes(const u8* data, size_t len, bool keepSave)
     Savestate st(const_cast<u8*>(data) + 16, melonLen, false);
     pk_nds_wide_sync();
     setArm9Shift(1);
-    bool loaded = !st.Error && ds->nds->DoSavestate(&st) && !st.Error;
+    // The cart may report writes during state restoration. Keep the pending battery until the state is accepted.
+    ds->loadingState = true;
+    const bool loaded = !st.Error && ds->nds->DoSavestate(&st) && !st.Error;
     setArm9Shift(boostShift());
+    if (loaded && keepSave && !retainedBattery.empty()) {
+        u8* mem = ds->nds->GetNDSSave();
+        if (mem && retainedBattery.size() == ds->nds->GetNDSSaveLength()) {
+            memcpy(mem, retainedBattery.data(), retainedBattery.size());
+        } else {
+            ds->nds->SetNDSSave(retainedBattery.data(), (u32) retainedBattery.size());
+        }
+    }
+    ds->loadingState = false;
     if (!loaded) return false;
     pk_nds_call_reset();
-    if (keepSave) {
-        u8* mem = const_cast<u8*>(ds->nds->GetNDSSave());
-        if (mem && battery.size() == ds->nds->GetNDSSaveLength()) memcpy(mem, battery.data(), battery.size());
-        else if (!battery.empty()) ds->nds->SetNDSSave(battery.data(), (u32) battery.size());
-        ds->saveCopy = std::move(copy);
-        ds->saveDirty = dirty;
-    } else if (const u8* mem = ds->nds->GetNDSSave()) {
+    if (!keepSave) {
         // The state put its save memory back: the file follows, as on the GBA.
-        ds->saveCopy.assign(mem, mem + ds->nds->GetNDSSaveLength());
-        ds->saveDirty = true;
+        ds->battery.update(ds->nds->GetNDSSave(), ds->nds->GetNDSSaveLength());
         pk_ndsm_flush_save();
     }
     setClock();
@@ -556,9 +544,9 @@ int pk_ndsm_state_matches_save(const char* path)
     fclose(f);
     if (ok && (header[0] == PK_NDS_STATE_MAGIC_DSPERATE || header[0] == PK_NDS_STATE_MAGIC_BANANADS)) return 2;   // another core's: never loaded here
     if (!ok || header[0] != STATE_MAGIC || header[3] == 0) return -1;
-    if (ds->savePath.empty() || ds->saveReadOnly) return 1;
+    if (ds->battery.path.empty() || ds->battery.readOnly) return 1;
     std::vector<u8> file;
-    readFile(ds->savePath.c_str(), file);
+    readFile(ds->battery.path.c_str(), file);
     file.resize(header[3], 0xFF);   // flash the file hasn't got yet reads erased
     return saveCrc(file.data(), file.size()) == header[2] ? 1 : 0;
 }
