@@ -892,7 +892,9 @@ fun CompanionScreen(
                         } else if (tab == com.pokedaisy.app.companion.HomeTab.ID) {
                             // HOME (docs/plans/companion-home.md): the player's cards and shortcuts, each opening its tab.
                             val homeCards = com.pokedaisy.app.companion.HomeTab.cards(settings?.homeCards ?: com.pokedaisy.app.companion.HomeTab.DEFAULT_CARDS)
-                            val homeShortcuts = com.pokedaisy.app.companion.HomeTab.shortcuts(settings?.homeShortcuts ?: com.pokedaisy.app.companion.HomeTab.DEFAULT_SHORTCUTS, available)
+                            // NUZLOCKE switched off isn't a shortcut, as it isn't a filler on the bar.
+                            val homeShortcuts = com.pokedaisy.app.companion.HomeTab.shortcuts(settings?.homeShortcuts ?: com.pokedaisy.app.companion.HomeTab.DEFAULT_SHORTCUTS,
+                                available.filter { it != "NUZLOCKE" || com.pokedaisy.app.companion.Nuzlocke.on })
                             val fromHome = { id: String -> openTab(id); homeReturn = id }
                             HomeScreen(
                                 snapshot, homeCards, homeShortcuts, card, statusBarShown = statusBar != null, gameName = settings?.gameName.orEmpty(),

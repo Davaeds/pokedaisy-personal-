@@ -35,8 +35,9 @@ object HomeTab {
     val DEFAULT_CARDS: List<String> = HomeCard.entries.map { it.id }
 
     /** Tabs that start off the bar (and NUZLOCKE, while it's on), each only where the game has it. */
-    // No ACHIEVEMENTS out of the box (the user's call): every game has the tab, set or not, so it waits under MORE.
-    val DEFAULT_SHORTCUTS: List<String> = listOf("BOXES", "NUZLOCKE", "STATES", "CARD", "GUIDE")
+    // No ACHIEVEMENTS or NUZLOCKE out of the box (the user's call): every game has the achievements tab, set or not, and
+    // the tracker is off for most players; the bag takes a place instead.
+    val DEFAULT_SHORTCUTS: List<String> = listOf("BOXES", "ITEMS", "STATES", "CARD", "GUIDE")
 
     /** The tabs a shortcut can open: every tab but HOME itself (BATTLE, MORE and SETTINGS aren't in [COMPANION_TABS]). */
     val shortcutTargets: List<String> get() = COMPANION_TABS.filter { it != ID }

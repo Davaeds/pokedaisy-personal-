@@ -637,7 +637,8 @@ private fun homeTabRows(s: CompanionSettings, available: List<String>, changed: 
     val targets = home.shortcutTargets
     val shortcuts = places.mapIndexed { i, id ->
         SettingRow(tr("SHORTCUT {0}", i + 1), if (id.isEmpty()) tk("EMPTY") else if (id in available) companionTabLabel(id) else tk("N/A")) {
-            val labels = targets.associateBy { companionTabLabel(it) }
+            // Mystery Dungeon's own tabs only where the game has them, as in TAB BAR.
+            val labels = targets.filter { (it != "DUNGEON" && it != "JOBS") || it in available }.associateBy { companionTabLabel(it) }
             select(Selector(tr("SHORTCUT {0}", i + 1), listOf(tk("EMPTY")) + labels.keys, if (id.isEmpty()) tk("EMPTY") else companionTabLabel(id)) { pick ->
                 val to = labels[pick].orEmpty()
                 // A tab already in another place moves here (each tab once).

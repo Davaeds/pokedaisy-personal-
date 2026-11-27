@@ -39,7 +39,7 @@ Along its top runs a status bar like the one over the game: your game's name, yo
 - **Your party**: each Pokémon's icon, level and HP bar, with its status. Tap one for its summary.
 - **The map** around you, with your place's name under it. Tap it to open `MAP`.
 - **Trainer**: your play time, badges and how many Pokémon your Pokédex has caught and seen. Tap it to open `CARD` (or `DEX` in a game without a card).
-- **Shortcuts** along the bottom: up to six tabs one tap away. Out of the box they're `BOXES`, `NUZLOCKE`, `STATES`, `CARD` and `GUIDE`, each only where your game has it.
+- **Shortcuts** along the bottom: up to six tabs one tap away. Out of the box they're `BOXES`, `BAG`, `STATES`, `CARD` and `GUIDE`, each only where your game has it. A `NUZLOCKE` shortcut shows only while the tracker is on.
 
 HOME fits itself to your screen. On a small one (the RG DS, a phone held upright) the party becomes a column of icons and the shortcuts show icons alone; on a wide one the map gets a column of its own. Nothing scrolls: a card that doesn't fit your screen is left out there.
 
