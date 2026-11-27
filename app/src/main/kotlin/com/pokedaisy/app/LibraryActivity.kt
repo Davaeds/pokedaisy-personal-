@@ -314,6 +314,8 @@ class LibraryActivity : ComponentActivity() {
         unsupportedRoms = RomFolder.unsupported(this)
         blockedRoms = RomFolder.blocked(this)
         partialRoms = RomFolder.partial(this)
+        kitRoms = RomFolder.kits(this)
+        officialKitRoms = RomFolder.officialKits(this)
         revision++
         if (launcherOn) refreshLauncherGames()
     }
@@ -326,6 +328,8 @@ class LibraryActivity : ComponentActivity() {
 
     /** ROMs read through a PARTIAL best-effort match: their PARTIALLY SUPPORTED tag (internal for ui-preview). */
     internal var partialRoms by mutableStateOf(emptySet<String>())
+    internal var kitRoms by mutableStateOf(emptySet<String>())
+    internal var officialKitRoms by mutableStateOf(emptySet<String>())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -363,6 +367,7 @@ class LibraryActivity : ComponentActivity() {
         FeatureFlags.applyBlocked(this)
         FeatureFlags.applyMysteryDungeon(this)
         FeatureFlags.applySaveEditorHacks(this)
+        runCatching { GameKitFiles.load(this) }
         // The second screen (and so SWAP) is the game's media page: ScreenScraper's, off until its flag is on.
         launcher.swapped = prefs.launcherSwapped && ScreenScraperClient.enabled
         if (intent?.action != Intent.ACTION_VIEW && !prefs.setupDone && listRoms().isEmpty()) startSetup()
@@ -436,9 +441,14 @@ class LibraryActivity : ComponentActivity() {
         if (Screens.reopenOnMainDisplay(this)) return
         com.pokedaisy.app.companion.ui.OptionColors.inGame = false
         com.pokedaisy.app.companion.i18n.L10n.apply(prefs.appLanguage, null)
+        if (FeatureFlags.gameKits(this)) GameKitFiles.takeSuspect(this)?.let { suspectKit = it }
+        // OFFICIAL KITS AUTO: our signed kits, now and then; a kit that came or went changes what the library reads.
+        OfficialKitSync.syncIfDue(this) { runOnUiThread { rescanRomsFolder() } }
         unsupportedRoms = RomFolder.unsupported(this)
         blockedRoms = RomFolder.blocked(this)
         partialRoms = RomFolder.partial(this)
+        kitRoms = RomFolder.kits(this)
+        officialKitRoms = RomFolder.officialKits(this)
         // The support window, once its play time has come (back from a game, usually); never on WHAT'S NEW's visit.
         if (!supportAsk && whatsNew == null) {
             supportAsk = com.pokedaisy.app.companion.SupportAsk.due(prefs.playMillis, prefs.supportAskAt, prefs.supportAskDone)
@@ -625,6 +635,8 @@ class LibraryActivity : ComponentActivity() {
     /** The header's +: one ROM file, a ROMs folder (several can be linked), or the folders linked so far. */
     private enum class AddChoice(val label: String) {
         FILE(tk("ADD A ROM FILE")), FOLDER(tk("ADD A ROMS FOLDER")), MANAGE(tk("MANAGE ROMS FOLDERS")), PATCH(tk("PATCH A ROM")),
+        /** Game kits (FeatureFlags.gameKits): GAME KITS' page, adding one. */
+        KIT(tk("ADD A GAME KIT")),
     }
 
     /** The + menu is up (internal for ui-preview). */
@@ -639,6 +651,9 @@ class LibraryActivity : ComponentActivity() {
                 Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_ROMS_FOLDERS),
             )
             AddChoice.PATCH -> pickPatch.launch(arrayOf("*/*"))
+            AddChoice.KIT -> startActivity(
+                Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_GAME_KITS),
+            )
         }
     }
 
@@ -664,12 +679,50 @@ class LibraryActivity : ComponentActivity() {
         // The windows' D-pad: the focus moves in on open, stays in, and goes back to what opened it.
         androidx.compose.runtime.CompositionLocalProvider(com.pokedaisy.app.companion.ui.LocalOverlayStack provides libraryOverlays) {
         Box(Modifier.fillMaxSize()) {
+            kitBlockNotice?.let { (rom, b) ->
+                OptionConfirm(
+                    title = tr(b.title),
+                    message = tr(b.reason) + "\n\n" + tr("You're playing it with a game kit someone else made, not with PokéDaisy's own support."),
+                    confirmLabel = tk("PLAY WITH THE KIT"),
+                    m = m,
+                    onDismiss = { kitBlockNotice = null },
+                    onConfirm = {
+                        kitBlockNotice = null
+                        prefs.gameKitsBlockSeen = prefs.gameKitsBlockSeen + rom.absolutePath
+                        play(rom)
+                    },
+                )
+            }
+            suspectKit?.let { id ->
+                OptionConfirm(
+                    title = tk("A GAME KIT STOPPED ITS GAME"),
+                    message = tr("The game didn't keep running with the kit {0} last time. Turn the kit off? Its game then reads without it.", id),
+                    confirmLabel = tk("TURN IT OFF"),
+                    cancelLabel = tk("KEEP IT"),
+                    m = m,
+                    onDismiss = { suspectKit = null },
+                    onConfirm = {
+                        suspectKit = null
+                        kotlin.concurrent.thread(name = "pokedaisy-kit-off") {
+                            GameKitFiles.setOff(this@LibraryActivity, id, true)
+                            runOnUiThread { rescanRomsFolder() }
+                        }
+                    },
+                )
+            }
             if (addMenu) {
                 OptionSelector(
-                    tr("ADD GAMES"), AddChoice.entries.toList(), AddChoice.FILE, { tr(it.label) }, m,
+                    tr("ADD GAMES"), AddChoice.entries.filter { it != AddChoice.KIT || FeatureFlags.gameKits(this@LibraryActivity) },
+                    AddChoice.FILE, { tr(it.label) }, m,
                     onPick = ::pickAdd,
                     onDismiss = { addMenu = false },
-                    badge = { if (it == AddChoice.PATCH) com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.ROM_PATCH) else null },
+                    badge = {
+                        when (it) {
+                            AddChoice.PATCH -> com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.ROM_PATCH)
+                            AddChoice.KIT -> com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.GAME_KITS)
+                            else -> null
+                        }
+                    },
                 )
             }
             com.pokedaisy.app.companion.ui.LibraryNavigationDialogs(library, m, small)
@@ -1227,6 +1280,8 @@ class LibraryActivity : ComponentActivity() {
                 in blockedRoms -> com.pokedaisy.app.companion.ui.LibrarySupport.BLOCKED
                 in unsupportedRoms -> com.pokedaisy.app.companion.ui.LibrarySupport.UNSUPPORTED
                 in partialRoms -> com.pokedaisy.app.companion.ui.LibrarySupport.PARTIAL
+                in officialKitRoms -> com.pokedaisy.app.companion.ui.LibrarySupport.OFFICIAL_KIT
+                in kitRoms -> com.pokedaisy.app.companion.ui.LibrarySupport.KIT
                 else -> com.pokedaisy.app.companion.ui.LibrarySupport.FULL
             },
             cloud = when (com.pokedaisy.app.cloud.Cloud.tags[rom.absolutePath]) {
@@ -1297,12 +1352,30 @@ class LibraryActivity : ComponentActivity() {
 
     private fun coverFile(rom: File): File = File(coversDir, "${rom.name}.png")
 
+    /** A blocked game about to play with a game kit, and its block (the notice); a ROM checked and not blocked. */
+    internal var kitBlockNotice by mutableStateOf<Pair<File, com.pokedaisy.app.companion.data.BlockedGame>?>(null)
+    private var kitBlockChecked: String? = null
+    /** A game kit whose game didn't get going last time (GameKitFiles.takeSuspect): asked whether to turn it off. */
+    internal var suspectKit by mutableStateOf<String?>(null)
+
     /** A launch waiting on [RomCrcs.prepare] (its game): [GameLoadingCover] dims the library over it, and nothing else
      * can be pressed or started meanwhile. Internal for ui-preview. */
     internal var preparing by mutableStateOf<File?>(null)
 
     private fun play(rom: File) {
         if (preparing != null || saveImports.importing != null) return
+        // A blocked game with a kit (docs/plans/game-kits.md): its developer's message once, before it plays with the kit.
+        if (rom.absolutePath in kitRoms && rom.absolutePath !in prefs.gameKitsBlockSeen && kitBlockChecked != rom.absolutePath) {
+            preparing = rom
+            kotlin.concurrent.thread(name = "pokedaisy-kit-block") {
+                val b = runCatching { CompanionSupport.listed(rom) }.getOrNull()
+                runOnUiThread {
+                    preparing = null
+                    if (b != null) kitBlockNotice = rom to b else { kitBlockChecked = rom.absolutePath; play(rom) }
+                }
+            }
+            return
+        }
         // A 3DS cart is never read whole before it starts (no CRC: it's gigabytes); the game screen plays it.
         if (FeatureFlags.n3ds() && rom.extension.lowercase() in com.pokedaisy.app.n3ds.N3dsCart.EXTENSIONS) {
             launch(rom)

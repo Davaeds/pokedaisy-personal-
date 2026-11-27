@@ -39,7 +39,8 @@ internal class AndroidRomPatches(activity: ComponentActivity, onAdded: (File) ->
             if (imported) RomFolder.checkImported(activity) else RomFolder.scan(activity, prefs)
             GameTitles.identify(activity, listOf(file))
             val support = when (verdict) {
-                CompanionSupport.Verdict.SUPPORTED, CompanionSupport.Verdict.MATCHED -> RomPatchFlow.Support.LISTED
+                CompanionSupport.Verdict.SUPPORTED, CompanionSupport.Verdict.MATCHED, CompanionSupport.Verdict.KIT,
+                CompanionSupport.Verdict.OFFICIAL_KIT -> RomPatchFlow.Support.LISTED
                 CompanionSupport.Verdict.PARTIAL -> RomPatchFlow.Support.PARTIAL
                 CompanionSupport.Verdict.TRYABLE -> RomPatchFlow.Support.TRYABLE
                 CompanionSupport.Verdict.UNSUPPORTED -> RomPatchFlow.Support.UNLISTED

@@ -63,6 +63,8 @@ moveCursor = 0x02023FFC
 A config with `private = true` is a `private val` in Kotlin: a common base that nothing outside
 the generated file uses. `lazy = true` builds it on first use (`by lazy`), and `port = 'BPRD0'` lists
 it in `RETAIL_PORTS` under that game code + revision; the language ports use both.
+`blocked = true` marks a blocked game's config (BlockedGames.kt): no game kit may build on it, on a config built on
+it, or name a value only those use (`KitConfigsGen.kt`, docs/plans/game-kits.md).
 
 ### Records
 

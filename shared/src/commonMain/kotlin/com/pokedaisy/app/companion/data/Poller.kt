@@ -168,6 +168,37 @@ class TelemetrySampler {
     }
 
     /** A listed game: no config, no BEST EFFORT, no picker - only its notice ([SnapshotView.blocked]). */
+    // The game kit the game is read with (useKit), and what the companion says of it.
+    private var kitInUse: com.pokedaisy.app.companion.kits.GameKit? = null
+
+    /** A kit for this ROM ([com.pokedaisy.app.companion.kits.GameKitRegistry]): read with its config, as BEST EFFORT reads
+     * a match (its base config as [baseCfg], so the base game's own tables come with it). GBA only. */
+    private fun useKit(reader: MemoryReader): Boolean {
+        val registry = com.pokedaisy.app.companion.kits.GameKitRegistry
+        if (runCatching { EmulatorCore.current.platform() }.getOrDefault(-1) != EmulatorCore.PLATFORM_GBA) return false
+        val code = runCatching { EmulatorCore.current.romCode() }.getOrNull().orEmpty()
+        val size = runCatching { EmulatorCore.current.romSize() }.getOrDefault(0L)
+        if (!registry.mayMatch(size, code)) return false
+        val sha1 = romSha1 ?: runCatching { romHash(reader, size) }.getOrNull()
+        val kit = registry.forRom(sha1, registry.romCrc, size, code) ?: return false
+        blocked = null
+        unsupportedHackLabel = null
+        beCode = null
+        beMatch = null
+        beSha1 = null
+        kind = kit.kind
+        fireRedEngine = kit.game.engine == com.pokedaisy.app.companion.kits.KitEngine.FIRERED
+        nativeCfg = kit.config
+        baseCfg = kit.baseKey?.let(::kitBaseConfig)
+        ramVerified = false
+        retailRom = false
+        kitInUse = kit
+        registry.active = kit
+        itemTextChosen = false
+        resetNativeBagCache()
+        return true
+    }
+
     private fun block(b: BlockedGame) {
         blocked = b
         kind = kind ?: GameKind.FIRERED
@@ -334,6 +365,7 @@ class TelemetrySampler {
                 )
             },
             gamePicker = beCode?.let { code -> gamePicker(code) },
+            kit = kitInUse?.let { KitView(it.info.id, it.info.name, it.info.author, it.official) },
         )
     }
 
@@ -352,7 +384,10 @@ class TelemetrySampler {
         try {
             if (kind == null) {
                 detect(reader)
-                BlockedGames.forSha1(romSha1)?.let(::block)
+                // A game kit (docs/plans/game-kits.md) for a game the app's own support leaves out, or a blocked one: the
+                // kit's own data, never the built-in support the block holds back (kitBaseConfig has no blocked config).
+                val listed = BlockedGames.forSha1(romSha1)
+                if (!((listed != null || unsupportedHackLabel != null || beCode != null) && useKit(reader))) listed?.let(::block)
             }
             if (beCode != null) {
                 takeAnswers(reader)

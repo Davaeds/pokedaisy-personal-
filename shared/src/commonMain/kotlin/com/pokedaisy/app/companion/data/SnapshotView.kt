@@ -192,6 +192,9 @@ data class GamePickerView(
     val declined: Boolean = false,
 )
 
+/** The game kit a game is read with: shown on PLAYS AS and in INFO, under its author's name, never the app's. */
+data class KitView(val id: String, val name: String, val author: String, val official: Boolean)
+
 data class SnapshotView(
     val connected: Boolean,
     val error: String? = null,
@@ -203,6 +206,8 @@ data class SnapshotView(
     val bestEffort: BestEffortView? = null,
     /** WHICH GAME IS THIS? - set for every ROM the app doesn't know that's a Gen 3 base game. */
     val gamePicker: GamePickerView? = null,
+    /** Read through a game kit (docs/plans/game-kits.md): which one; null = the app's own support. */
+    val kit: KitView? = null,
     val frameCounter: Long = 0,
     val inBattle: Boolean = false,
     val isDoubleBattle: Boolean = false,

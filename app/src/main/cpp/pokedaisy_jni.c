@@ -369,6 +369,17 @@ Java_com_pokedaisy_app_MgbaCore_pkWideAddDerived(JNIEnv* env, jobject thiz, jint
     return ok ? JNI_TRUE : JNI_FALSE;
 }
 
+// A built-in EXPAND row's addresses (a game kit's start): null when the tables have no ROM with this CRC32. Any thread.
+JNIEXPORT jintArray JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkWideRow(JNIEnv* env, jobject thiz, jint crc) {
+    int32_t row[64];
+    int n = pk_api_wide_addr_count();
+    if (n <= 0 || n > 64 || !pk_api_wide_row((uint32_t) crc, row, n)) return NULL;
+    jintArray out = (*env)->NewIntArray(env, n);
+    if (out) (*env)->SetIntArrayRegion(env, out, 0, n, (const jint*) row);
+    return out;
+}
+
 // WIDE: the window to draw from the next frame on, in the frame's pixels (its top-left (0, 0)); w 0 = none.
 JNIEXPORT void JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkWideSetView(JNIEnv* env, jobject thiz, jint x, jint y, jint w, jint h) {

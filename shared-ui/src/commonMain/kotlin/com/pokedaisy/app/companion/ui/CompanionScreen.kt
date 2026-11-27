@@ -942,6 +942,7 @@ fun CompanionScreen(
                                     p.options.firstOrNull { it.id == p.current }?.title?.let(::shortGameTitle) ?: tk("NOT SET")
                                 },
                                 onPlaysAs = { pickerOpen = true },
+                                kit = snapshot.kit,
                             )
                             }
                         } else if (tab == "MORE") {

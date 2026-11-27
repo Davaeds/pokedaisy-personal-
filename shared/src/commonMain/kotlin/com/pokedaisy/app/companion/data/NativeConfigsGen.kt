@@ -5930,6 +5930,7 @@ val NATIVE_ELYSIUM_B = NATIVE_ULTRA_VIOLET.copy(
 // every other literal pool the config points through still naming rev 0's address. Its save (a 1.0.3 one, from
 // its Discord) loads in all three builds: the `ghost_grey*` fixtures decode with rev 0's RAM. Its region map's art
 // is its own grey (RomRegionMap).
+// Blocked (BlockedGames.GHOST_GREY): no game kit may build on it or name what only it uses.
 val NATIVE_GHOST_GREY = NATIVE_ULTRA_VIOLET.copy(
     pokedex = POKEDEX_GHOST_GREY,
     guideTables = GUIDE_TABLES_GHOST_GREY,
@@ -6177,4 +6178,282 @@ val RETAIL_PORTS: Map<String, () -> NativeConfig> = mapOf(
     "BPRJ0" to { NATIVE_PORT_BPRJ0 },
     "BPRJ1" to { NATIVE_PORT_BPRJ1 },
     "BPRS0" to { NATIVE_PORT_BPRS0 },
+)
+
+/**
+ * A config by its key here, as a game kit's `base` or `from` names it (KitConfigsGen.kt): never a
+ * blocked game's (`blocked = true` in its TOML, or on a config it builds on).
+ */
+internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
+    "firered_rev0" -> NATIVE_FIRERED_REV0
+    "firered_rev1" -> NATIVE_FIRERED_REV1
+    "firered_rev0_retail" -> NATIVE_FIRERED_REV0_RETAIL
+    "leafgreen_rev0" -> NATIVE_LEAFGREEN_REV0
+    "leafgreen_rev1" -> NATIVE_LEAFGREEN_REV1
+    "leafgreen_rev0_retail" -> NATIVE_LEAFGREEN_REV0_RETAIL
+    "leafgreen_rev1_retail" -> NATIVE_LEAFGREEN_REV1_RETAIL
+    "emerald" -> NATIVE_EMERALD
+    "emerald_retail" -> NATIVE_EMERALD_RETAIL
+    "emerald_es" -> NATIVE_EMERALD_ES
+    "emerald_de" -> NATIVE_EMERALD_DE
+    "emerald_fr" -> NATIVE_EMERALD_FR
+    "emerald_it" -> NATIVE_EMERALD_IT
+    "emerald_ja" -> NATIVE_EMERALD_JA
+    "ruby" -> NATIVE_RUBY
+    "sapphire" -> NATIVE_SAPPHIRE
+    "port_bprd0" -> NATIVE_PORT_BPRD0
+    "port_bprf0" -> NATIVE_PORT_BPRF0
+    "port_bpri0" -> NATIVE_PORT_BPRI0
+    "port_bprj0" -> NATIVE_PORT_BPRJ0
+    "port_bprj1" -> NATIVE_PORT_BPRJ1
+    "port_bprs0" -> NATIVE_PORT_BPRS0
+    "port_bpgd0" -> NATIVE_PORT_BPGD0
+    "port_bpgf0" -> NATIVE_PORT_BPGF0
+    "port_bpgi0" -> NATIVE_PORT_BPGI0
+    "port_bpgj0" -> NATIVE_PORT_BPGJ0
+    "port_bpgj1" -> NATIVE_PORT_BPGJ1
+    "port_bpgs0" -> NATIVE_PORT_BPGS0
+    "port_axvd0" -> NATIVE_PORT_AXVD0
+    "port_axvd1" -> NATIVE_PORT_AXVD1
+    "port_axve0" -> NATIVE_PORT_AXVE0
+    "port_axvf0" -> NATIVE_PORT_AXVF0
+    "port_axvf1" -> NATIVE_PORT_AXVF1
+    "port_axvi0" -> NATIVE_PORT_AXVI0
+    "port_axvi1" -> NATIVE_PORT_AXVI1
+    "port_axvj0" -> NATIVE_PORT_AXVJ0
+    "port_axvj1" -> NATIVE_PORT_AXVJ1
+    "port_axvs0" -> NATIVE_PORT_AXVS0
+    "port_axvs1" -> NATIVE_PORT_AXVS1
+    "port_axpd0" -> NATIVE_PORT_AXPD0
+    "port_axpd1" -> NATIVE_PORT_AXPD1
+    "port_axpe0" -> NATIVE_PORT_AXPE0
+    "port_axpf0" -> NATIVE_PORT_AXPF0
+    "port_axpf1" -> NATIVE_PORT_AXPF1
+    "port_axpi0" -> NATIVE_PORT_AXPI0
+    "port_axpi1" -> NATIVE_PORT_AXPI1
+    "port_axpj0" -> NATIVE_PORT_AXPJ0
+    "port_axpj1" -> NATIVE_PORT_AXPJ1
+    "port_axps0" -> NATIVE_PORT_AXPS0
+    "port_axps1" -> NATIVE_PORT_AXPS1
+    "amethyst" -> NATIVE_AMETHYST
+    "amethyst_v1_4_1" -> NATIVE_AMETHYST_V1_4_1
+    "amethyst_v1_4_3" -> NATIVE_AMETHYST_V1_4_3
+    "celia" -> NATIVE_CELIA
+    "ceruleum" -> NATIVE_CERULEUM
+    "ceruleum_alt" -> NATIVE_CERULEUM_ALT
+    "dreamstone" -> NATIVE_DREAMSTONE
+    "elite_redux_v2_65_4_1b" -> NATIVE_ELITE_REDUX_V2_65_4_1B
+    "elite_redux_v2_65_3b" -> NATIVE_ELITE_REDUX_V2_65_3B
+    "emerald_kaizo" -> NATIVE_EMERALD_KAIZO
+    "emerald_legacy" -> NATIVE_EMERALD_LEGACY
+    "emerald_rogue" -> NATIVE_EMERALD_ROGUE
+    "epsilon_emerald" -> NATIVE_EPSILON_EMERALD
+    "epsilon_emerald_v1_0_3" -> NATIVE_EPSILON_EMERALD_V1_0_3
+    "gaia_v3_2" -> NATIVE_GAIA_V3_2
+    "gen3_evolved" -> NATIVE_GEN3_EVOLVED
+    "gen3_evolved_v1_0_17" -> NATIVE_GEN3_EVOLVED_V1_0_17
+    "gen3_evolved_v1_0_26" -> NATIVE_GEN3_EVOLVED_V1_0_26
+    "glazed" -> NATIVE_GLAZED
+    "gs_chronicles" -> NATIVE_GS_CHRONICLES
+    "heart_and_soul" -> NATIVE_HEART_AND_SOUL
+    "hns_legends" -> NATIVE_HNS_LEGENDS
+    "imperium" -> NATIVE_IMPERIUM
+    "lazarus" -> NATIVE_LAZARUS
+    "mariomon_v1_5_1" -> NATIVE_MARIOMON_V1_5_1
+    "mariomon_v1_5_2" -> NATIVE_MARIOMON_V1_5_2
+    "mariomon_v1_3" -> NATIVE_MARIOMON_V1_3
+    "mariomon_v1_2_2" -> NATIVE_MARIOMON_V1_2_2
+    "mariomon_v1_2_1" -> NATIVE_MARIOMON_V1_2_1
+    "modern_emerald" -> NATIVE_MODERN_EMERALD
+    "monomyth" -> NATIVE_MONOMYTH
+    "monomyth_v1_1" -> NATIVE_MONOMYTH_V1_1
+    "monomyth_v1_2" -> NATIVE_MONOMYTH_V1_2
+    "odyssey" -> NATIVE_ODYSSEY
+    "oops_all_eevees" -> NATIVE_OOPS_ALL_EEVEES
+    "orange_islands" -> NATIVE_ORANGE_ISLANDS
+    "quetzal" -> NATIVE_QUETZAL
+    "quetzal_es" -> NATIVE_QUETZAL_ES
+    "quetzal_v1" -> NATIVE_QUETZAL_V1
+    "quetzal_es_v1" -> NATIVE_QUETZAL_ES_V1
+    "quetzal_v084" -> NATIVE_QUETZAL_V084
+    "quetzal_v084_es" -> NATIVE_QUETZAL_V084_ES
+    "quetzal_moemon_v084" -> NATIVE_QUETZAL_MOEMON_V084
+    "quetzal_moemon_v084_es" -> NATIVE_QUETZAL_MOEMON_V084_ES
+    "radical_red_v4_1" -> NATIVE_RADICAL_RED_V4_1
+    "recharged_emerald" -> NATIVE_RECHARGED_EMERALD
+    "recharged_emerald_v2_2_5" -> NATIVE_RECHARGED_EMERALD_V2_2_5
+    "recharged_emerald_v2_2_8" -> NATIVE_RECHARGED_EMERALD_V2_2_8
+    "recharged_emerald_rebalanced_v2_2_8" -> NATIVE_RECHARGED_EMERALD_REBALANCED_V2_2_8
+    "recharged_yellow_v1_8_0" -> NATIVE_RECHARGED_YELLOW_V1_8_0
+    "recharged_yellow_v1_9_0" -> NATIVE_RECHARGED_YELLOW_V1_9_0
+    "recharged_yellow_v1_9_4" -> NATIVE_RECHARGED_YELLOW_V1_9_4
+    "recharged_yellow_v1_9_7" -> NATIVE_RECHARGED_YELLOW_V1_9_7
+    "recordkeepers" -> NATIVE_RECORDKEEPERS
+    "rhythm" -> NATIVE_RHYTHM
+    "rhythm_v1_6_0" -> NATIVE_RHYTHM_V1_6_0
+    "rowe" -> NATIVE_ROWE
+    "emerald_seaglass" -> NATIVE_EMERALD_SEAGLASS
+    "soulgold" -> NATIVE_SOULGOLD
+    "soulgold_v1_2" -> NATIVE_SOULGOLD_V1_2
+    "soulgold_v1_2b" -> NATIVE_SOULGOLD_V1_2B
+    "soulgold_v1_2c" -> NATIVE_SOULGOLD_V1_2C
+    "soulgold_v1_2_1" -> NATIVE_SOULGOLD_V1_2_1
+    "sword_shield" -> NATIVE_SWORD_SHIELD
+    "team_rocket" -> NATIVE_TEAM_ROCKET
+    "team_rocket_v3" -> NATIVE_TEAM_ROCKET_V3
+    "team_rocket_v3_1" -> NATIVE_TEAM_ROCKET_V3_1
+    "tmt2" -> NATIVE_TMT2
+    "ultra_violet" -> NATIVE_ULTRA_VIOLET
+    "ash_gray" -> NATIVE_ASH_GRAY
+    "clover" -> NATIVE_CLOVER
+    "crystal_advance_redux" -> NATIVE_CRYSTAL_ADVANCE_REDUX
+    "elysium_a" -> NATIVE_ELYSIUM_A
+    "elysium_b" -> NATIVE_ELYSIUM_B
+    "lets_go_pikachu" -> NATIVE_LETS_GO_PIKACHU
+    "lets_go_eevee" -> NATIVE_LETS_GO_EEVEE
+    "rocket_edition" -> NATIVE_ROCKET_EDITION
+    "unbound" -> NATIVE_UNBOUND
+    "unbound_with_dex" -> NATIVE_UNBOUND_WITH_DEX
+    "unbound_fr" -> NATIVE_UNBOUND_FR
+    "unbound_it" -> NATIVE_UNBOUND_IT
+    "unbound_es" -> NATIVE_UNBOUND_ES
+    "wishes" -> NATIVE_WISHES
+    else -> null
+}
+
+/** Every key [kitBaseConfig] knows, in the order they're built. */
+internal val KIT_BASE_KEYS: List<String> = listOf(
+    "firered_rev0",
+    "firered_rev1",
+    "firered_rev0_retail",
+    "leafgreen_rev0",
+    "leafgreen_rev1",
+    "leafgreen_rev0_retail",
+    "leafgreen_rev1_retail",
+    "emerald",
+    "emerald_retail",
+    "emerald_es",
+    "emerald_de",
+    "emerald_fr",
+    "emerald_it",
+    "emerald_ja",
+    "ruby",
+    "sapphire",
+    "port_bprd0",
+    "port_bprf0",
+    "port_bpri0",
+    "port_bprj0",
+    "port_bprj1",
+    "port_bprs0",
+    "port_bpgd0",
+    "port_bpgf0",
+    "port_bpgi0",
+    "port_bpgj0",
+    "port_bpgj1",
+    "port_bpgs0",
+    "port_axvd0",
+    "port_axvd1",
+    "port_axve0",
+    "port_axvf0",
+    "port_axvf1",
+    "port_axvi0",
+    "port_axvi1",
+    "port_axvj0",
+    "port_axvj1",
+    "port_axvs0",
+    "port_axvs1",
+    "port_axpd0",
+    "port_axpd1",
+    "port_axpe0",
+    "port_axpf0",
+    "port_axpf1",
+    "port_axpi0",
+    "port_axpi1",
+    "port_axpj0",
+    "port_axpj1",
+    "port_axps0",
+    "port_axps1",
+    "amethyst",
+    "amethyst_v1_4_1",
+    "amethyst_v1_4_3",
+    "celia",
+    "ceruleum",
+    "ceruleum_alt",
+    "dreamstone",
+    "elite_redux_v2_65_4_1b",
+    "elite_redux_v2_65_3b",
+    "emerald_kaizo",
+    "emerald_legacy",
+    "emerald_rogue",
+    "epsilon_emerald",
+    "epsilon_emerald_v1_0_3",
+    "gaia_v3_2",
+    "gen3_evolved",
+    "gen3_evolved_v1_0_17",
+    "gen3_evolved_v1_0_26",
+    "glazed",
+    "gs_chronicles",
+    "heart_and_soul",
+    "hns_legends",
+    "imperium",
+    "lazarus",
+    "mariomon_v1_5_1",
+    "mariomon_v1_5_2",
+    "mariomon_v1_3",
+    "mariomon_v1_2_2",
+    "mariomon_v1_2_1",
+    "modern_emerald",
+    "monomyth",
+    "monomyth_v1_1",
+    "monomyth_v1_2",
+    "odyssey",
+    "oops_all_eevees",
+    "orange_islands",
+    "quetzal",
+    "quetzal_es",
+    "quetzal_v1",
+    "quetzal_es_v1",
+    "quetzal_v084",
+    "quetzal_v084_es",
+    "quetzal_moemon_v084",
+    "quetzal_moemon_v084_es",
+    "radical_red_v4_1",
+    "recharged_emerald",
+    "recharged_emerald_v2_2_5",
+    "recharged_emerald_v2_2_8",
+    "recharged_emerald_rebalanced_v2_2_8",
+    "recharged_yellow_v1_8_0",
+    "recharged_yellow_v1_9_0",
+    "recharged_yellow_v1_9_4",
+    "recharged_yellow_v1_9_7",
+    "recordkeepers",
+    "rhythm",
+    "rhythm_v1_6_0",
+    "rowe",
+    "emerald_seaglass",
+    "soulgold",
+    "soulgold_v1_2",
+    "soulgold_v1_2b",
+    "soulgold_v1_2c",
+    "soulgold_v1_2_1",
+    "sword_shield",
+    "team_rocket",
+    "team_rocket_v3",
+    "team_rocket_v3_1",
+    "tmt2",
+    "ultra_violet",
+    "ash_gray",
+    "clover",
+    "crystal_advance_redux",
+    "elysium_a",
+    "elysium_b",
+    "lets_go_pikachu",
+    "lets_go_eevee",
+    "rocket_edition",
+    "unbound",
+    "unbound_with_dex",
+    "unbound_fr",
+    "unbound_it",
+    "unbound_es",
+    "wishes",
 )

@@ -41,11 +41,24 @@ object WideScreen {
      * Emerald randomized by Universal Pokémon Randomizer ZX ([RandomizedRetail]), retail's - the randomizer leaves
      * the code, RAM, maps and sprites those tables describe alone. Blocking (hashes the ROM when it's unknown).
      */
-    fun tablesCrc(rom: java.io.File, crc: String): String =
-        com.pokedaisy.app.companion.data.WideTables(
+    fun tablesCrc(rom: java.io.File, crc: String): String {
+        kitRow(rom, crc)
+        return com.pokedaisy.app.companion.data.WideTables(
             MgbaCore::pkWideKnows, MgbaCore::pkFieldKnows, MgbaCore::pkWideAddDerived,
             log = { android.util.Log.i("pokedaisy", it) },
         ).resolve(rom.absolutePath.toPath(), crc)
+    }
+
+    /** A game kit's EXPAND ([com.pokedaisy.app.companion.kits.KitWide]): its base row with its addresses, for a ROM the
+     * tables don't have. Blocking (the kit's match hashes the ROM). */
+    private fun kitRow(rom: java.io.File, crc: String) {
+        val v = crc.toLongOrNull(16)?.toInt() ?: return
+        if (runCatching { MgbaCore.pkWideKnows(v) }.getOrDefault(true)) return
+        val wide = runCatching { CompanionSupport.kitFor(rom)?.wide }.getOrNull() ?: return
+        val base = runCatching { MgbaCore.pkWideRow(wide.baseCrc) }.getOrNull() ?: return
+        val ok = runCatching { MgbaCore.pkWideAddDerived(v, wide.baseCrc, wide.merge(base)) }.getOrDefault(false)
+        android.util.Log.i("pokedaisy", "game kit: EXPAND row on ${"%08x".format(wide.baseCrc)} ${if (ok) "set" else "refused"}")
+    }
 
     /** The same for the field reads behind SCENE SPEEDS' TEXT, AUTO-RUN, RUN INDOORS and WILD ENCOUNTERS
      * ([MgbaCore.pkFieldConfigure]): WIDE's games with the field's addresses, plus the hacks WIDE doesn't draw yet. */
