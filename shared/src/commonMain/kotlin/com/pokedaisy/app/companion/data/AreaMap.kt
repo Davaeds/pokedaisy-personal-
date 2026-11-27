@@ -24,8 +24,12 @@ import kotlinx.atomicfu.locks.synchronized
 object AreaMap {
     data class MapId(val group: Int, val num: Int)
 
-    /** One map of an area: its size in metatiles, the floor the header says (null = none), the label its chip shows. */
-    data class Floor(val id: MapId, val width: Int, val height: Int, val floorNum: Int?, val label: String) {
+    /** One map of an area: its size in metatiles (Gen 2: steps), the floor the header says (null = none), the label its
+     * chip shows, and the game's screen in the same units (the GBA's 15 x 10 metatiles, the Game Boy's 10 x 9 steps). */
+    data class Floor(
+        val id: MapId, val width: Int, val height: Int, val floorNum: Int?, val label: String,
+        val screenW: Int = SCREEN_W, val screenH: Int = SCREEN_H,
+    ) {
         /**
          * Big enough to need a map: at least two screens across (30 metatiles) or down (20), or more than three screens
          * of room (450). The line, from every indoor map of FireRed and Emerald: a Pokémon Center (15 x 10, Indigo
@@ -33,7 +37,7 @@ object AreaMap {
          * small gyms stay under it; caves, hideouts, Silph Co.'s floors (36 x 22), Pokémon Tower (24 x 20), the ship's
          * decks and the puzzle gyms (Fuchsia's 15 x 23, Saffron's 29 x 25, Sootopolis's 17 x 26) are over it.
          */
-        val large: Boolean get() = width >= 2 * SCREEN_W || height >= 2 * SCREEN_H || width * height > 3 * SCREEN_W * SCREEN_H
+        val large: Boolean get() = width >= 2 * screenW || height >= 2 * screenH || width * height > 3 * screenW * screenH
     }
 
     /** The maps of the area around [here], in the order their chips go (lowest floor first). */
@@ -49,7 +53,7 @@ object AreaMap {
          * (Silph Co.'s 10F, 17 x 19, with the rest of the building). A room of a screen or less (a ship's cabin, an
          * elevator, a cave's stair room) opens on the region map, the AREA map a button away. */
         fun opensOn(id: MapId): Boolean =
-            worthShowing && floors.getOrNull(indexOf(id))?.let { it.width > SCREEN_W || it.height > SCREEN_H } == true
+            worthShowing && floors.getOrNull(indexOf(id))?.let { it.width > it.screenW || it.height > it.screenH } == true
     }
 
     internal class MapInfo(
@@ -138,7 +142,7 @@ object AreaMap {
      * B1F, B2F - so the id order is the game's own), numbered 1, 2, 3. In an area with numbered floors, an unnumbered
      * room (an elevator, a side room) has no chip of its own unless the player is in it.
      */
-    internal fun floors(maps: List<MapInfo>, here: MapId): List<Floor> {
+    internal fun floors(maps: List<MapInfo>, here: MapId, screenW: Int = SCREEN_W, screenH: Int = SCREEN_H): List<Floor> {
         val byId = compareBy<MapInfo>({ it.id.group }, { it.id.num })
         val numbered = maps.filter { it.floorNum != null }.sortedWith(compareBy<MapInfo> { floorOrder(it.floorNum!!) }.then(byId))
         val plain = maps.filter { it.floorNum == null }.sortedWith(byId)
@@ -149,9 +153,9 @@ object AreaMap {
             val base = floorLabel(m.floorNum!!)
             val n = (seen[base] ?: 0) + 1
             seen[base] = n
-            out += Floor(m.id, m.width, m.height, m.floorNum, if (n == 1) base else "$base-$n")
+            out += Floor(m.id, m.width, m.height, m.floorNum, if (n == 1) base else "$base-$n", screenW, screenH)
         }
-        plain.forEachIndexed { i, m -> out += Floor(m.id, m.width, m.height, null, (i + 1).toString()) }
+        plain.forEachIndexed { i, m -> out += Floor(m.id, m.width, m.height, null, (i + 1).toString(), screenW, screenH) }
         return out
     }
 
@@ -308,8 +312,8 @@ object AreaMap {
     private const val MAX_SIDE = 512
     private const val MAX_WARPS = 64
     private const val MAX_MAPS = 64
-    private const val SCREEN_W = 15
-    private const val SCREEN_H = 10
+    internal const val SCREEN_W = 15
+    internal const val SCREEN_H = 10
     private const val TILES_TOTAL = 1024
     private const val METATILES_TOTAL = 1024
 }
@@ -395,16 +399,16 @@ object AreaMaps {
     /** The area [id] is in, or null (outdoors, no tables). Every map of it gets the same answer from then on. */
     fun area(id: AreaMap.MapId): AreaMap.Area? {
         areas[id]?.let { return it.value }
-        val t = tables() ?: return null
-        val a = AreaMap.area(t, id, read)
+        val g = Gen2AreaMap.tables()
+        val a = if (g != null) Gen2AreaMap.area(g, id) else AreaMap.area(tables() ?: return null, id, read)
         areas[id] = Optional(a)
         return a
     }
 
     fun image(id: AreaMap.MapId): RomArt.Image? {
         synchronized(lock) { images[id]?.let { return it.value } }
-        val t = tables() ?: return null
-        val img = AreaMap.render(t, id, read)
+        val g = Gen2AreaMap.tables()
+        val img = if (g != null) Gen2AreaMap.render(g, id, read) else AreaMap.render(tables() ?: return null, id, read)
         synchronized(lock) {
             images[id] = Optional(img)
             while (images.size > KEEP_IMAGES) images.remove(images.keys.first())
@@ -429,5 +433,6 @@ object AreaMaps {
     /** [PokedexSource.romChanged]. */
     fun romChanged() {
         synchronized(lock) { checked = null; ok = false; areas.clear(); images.clear(); minis.clear() }
+        Gen2AreaMap.romChanged()
     }
 }
