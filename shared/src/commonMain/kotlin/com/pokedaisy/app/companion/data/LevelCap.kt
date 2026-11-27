@@ -22,13 +22,20 @@ import okio.Path
  * Found in agbcc's getexp ([ExpShare.getexp], so only where the game runs it): FireRed / LeafGreen / Emerald / Ruby / Sapphire
  * in every language and the hacks on that code. Patched with the other game options ([com.pokedaisy.app.EmulatorEngine]'s
  * applyTmPatch), again whenever the cap moves. Played headless on FireRed rev 1 and Emerald.
+ *
+ * The Game Boy games ([Found.gb], found by [GbGamePatches.levelCap]) have no such checks per level: Gen 1's GainExperience and
+ * Gen 2's GiveExperiencePoints add the whole win and then cut the EXP down to MAX_LEVEL's. So a Pokémon at the cap or past it
+ * is skipped where the loop checks its HP (no EXP, no stat EXP, no message, as Gen 3's case 2), and the cut is at the cap's
+ * level instead of 100 (Gen 2's EXP bar too): one below the cap stops there with that level's EXP. Their NEXT BOSS comes from
+ * the guide's own world ([GameGuide.world]), not the GBA tables.
  */
 object LevelCap {
     /** A `cmp r0, #100` + its branch: where ([addr]), the 4 bytes now, and whether the branch skips (beq) or goes on (bne)
      * when the level is 100. */
     class Site(val addr: Long, val expect: ByteArray, val skipsOnEqual: Boolean)
 
-    class Found(val sites: List<Site>)
+    /** [sites]: Gen 3's two checks; [gb]: a Game Boy cart's writes for a cap (its hook, trampoline and MAX_LEVEL cuts). */
+    class Found(val sites: List<Site>, val gb: ((Int) -> List<InstantText.Write>)? = null)
 
     /** The cap now: [level], from [boss]'s team (its title as the guide has it). */
     data class Cap(val level: Int, val boss: String)
@@ -81,6 +88,7 @@ object LevelCap {
     /** [f]'s writes for a cap of [level] (1..99): each `cmp r0, #level` and its branch taken on "at or past it". */
     fun writes(f: Found, level: Int): List<InstantText.Write> {
         require(level in 1 until MAX_LEVEL)
+        f.gb?.let { return it(level) }
         return f.sites.map { s ->
             val v = s.expect.copyOf()
             v[0] = level.toByte()
@@ -97,12 +105,14 @@ object LevelCap {
      */
     fun next(snap: SnapshotView): Cap? {
         val p = snap.progress ?: return null
-        val live = snap.guideTables ?: return null
+        val live = snap.guideTables
         val guide = gameGuide(guideId(snap.game, live)) ?: return null
+        // A Game Boy game's teams come from its guide's world; a GBA game's from the ROM's trainer table.
+        if (live == null && guide.world == null) return null
         val bosses = guide.bossesFor?.invoke(snap.mapGroup) ?: guide.bosses
         val boss = bosses.firstOrNull { !it.isDone(p) } ?: return null
         val top = boss.trainers(p).mapNotNull { id ->
-            (guide.world?.party(id, p) ?: GuideRomSource.party(live, id))?.maxOfOrNull { it.level }
+            (guide.world?.party(id, p) ?: live?.let { GuideRomSource.party(it, id) })?.maxOfOrNull { it.level }
         }.maxOrNull() ?: return null
         return if (top in 1 until MAX_LEVEL) Cap(top, boss.title) else null
     }
@@ -111,7 +121,7 @@ object LevelCap {
     fun hasBosses(snap: SnapshotView): Boolean? {
         if (!snap.connected || snap.game == null) return null
         val guide = gameGuide(guideId(snap.game, snap.guideTables)) ?: return false
-        return snap.guideTables != null && (guide.bosses.isNotEmpty() || guide.bossesFor != null)
+        return (snap.guideTables != null || guide.world != null) && (guide.bosses.isNotEmpty() || guide.bossesFor != null)
     }
 
     private fun blTarget(rom: LittleEndianReader, at: Int): Int? {
