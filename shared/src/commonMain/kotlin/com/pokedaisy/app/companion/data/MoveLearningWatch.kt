@@ -49,6 +49,7 @@ class MoveLearningWatch {
         newMove: Int,
         monIndex: Int,
         partySize: Int,
+        selectMode: Int = SUMMARY_MODE_SELECT_MOVE,
     ): MoveLearningPrompt? {
         return synchronized(lock) {
             val promptMove = when {
@@ -56,7 +57,7 @@ class MoveLearningWatch {
                 menuMove > 0 && newMove == menuMove -> menuMove
                 else -> 0
             }
-            val summaryUp = mode == SUMMARY_MODE_SELECT_MOVE && promptMove > 0 && monIndex in 0 until partySize
+            val summaryUp = mode == selectMode && promptMove > 0 && monIndex in 0 until partySize
             if (!started) {
                 started = true
                 lastLevelMove = levelMove

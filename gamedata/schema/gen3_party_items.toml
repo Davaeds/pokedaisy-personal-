@@ -111,3 +111,10 @@ default = []
 kotlin = 'Int'
 type = 'int'
 default = 0
+
+# Explicit MON_DATA_IS_EGG when extra fields were added between MON_DATA_SPECIES and MON_DATA_IS_EGG (Heart and Soul:
+# shift is +7 for SPECIES/HELD_ITEM/MOVE1/PP/MAIL, but POKERUS_STRAIN / POKERUS_DAYS_LEFT push IS_EGG to 54).
+[field.isEggFieldOverride]
+kotlin = 'Int?'
+type = 'int'
+default = 'none'
