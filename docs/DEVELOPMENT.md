@@ -2800,6 +2800,19 @@ in the maps' order; floor sizes and the screen (10 x 9) are in steps, so `Floor.
 the picture is 16 pixels a step, like a GBA metatile. `make test-quick T='*Gen2AreaMapTest'` (the carts in `gbc/`, pictures in
 `app/build/gen2-area/`).
 
+### Red, Blue and Yellow (`Gen1AreaMap.kt`)
+
+`AreaMaps` asks `Gen1AreaMap` next, for a `GameKind.RED` / `BLUE` / `YELLOW` / `GREEN_JP` cart. MapHeaderPointers and
+MapHeaderBanks are pk_wide_gb.c's (Red / Blue 0x01AE / 0x03:423D in every language, Yellow 0x3F:41F2 / 0x3F:43E4, Green 0x1BCB /
+0x03:4883); a header gives the tileset, the size in blocks, the blocks and (after its connections, 11 bytes each) the warps. The
+Tilesets table is found in bank 3 by its 12-byte records, the town map's entries through LoadTownMapEntry's code (`cp
+FIRST_INDOOR_MAP`), the SuperPalettes in that bank as the longest run of palettes starting with the same white. Gen 1 has no
+landmark: an area is the indoor maps (0x25 and up) joined by warps that share their town map name or their tileset (Silph Co.'s
+lobby is named for Saffron, its floors aren't). Floors are named by map id (`FLOORS`, pret's map constants, the same in every
+cart); the palette is SetPal_Overworld's (CAVERN tileset or Cerulean Cave / Bruno: PAL_CAVE, CEMETERY: PAL_GREYMON, else the town
+the place is in). Pallet Town's header (tileset 0, 10 x 9) proves the tables. `make test-quick T='*Gen1AreaMapTest'` (pictures in
+`app/build/gen1-area/`), ui-preview `-Pgame=YELLOW -Ponly=area-map -Prom=<cart>`.
+
 ## FREE FLIGHT and the scenic FLY (`pk_flight.c`, `Flight.kt`, `ScenicFly.kt`)
 
 Retail FireRed rev 1 (`FLIGHT_FIRERED_REV1`, every address from pret's pokefirered built clean as firered_rev1 and its

@@ -1737,6 +1737,7 @@ fun areaMapSpot(game: GameKind): AreaSpot? {
         GameKind.FIRERED -> AreaSpot(1, 2, 34, 35, "3")
         GameKind.EMERALD -> AreaSpot(24, 8, 16, 13, "3")
         GameKind.UNBOUND -> AreaSpot(53, 2, 40, 30, "3F")
+        GameKind.YELLOW, GameKind.RED, GameKind.BLUE -> AreaSpot(0, 0x3B, 17, 22, "B1F")   // Mt. Moon 1F
         else -> null
     }
 }
@@ -1747,11 +1748,15 @@ fun areaSnapshot(spot: AreaSpot): SnapshotView {
     val bytes = File(System.getProperty("rom")).readBytes()
     PokedexSource.reader = RomFile(bytes)
     PokedexSource.romChanged()
+    val gen1 = activeGame == GameKind.YELLOW || activeGame == GameKind.RED || activeGame == GameKind.BLUE
+    if (gen1) com.pokedaisy.app.companion.data.Gen1Dex.rom = bytes
+    com.pokedaisy.app.companion.data.AreaMaps.romChanged()
     com.pokedaisy.app.companion.data.activeAreaMapCrc = java.util.zip.CRC32().apply { update(bytes) }.value
     val id = com.pokedaisy.app.companion.data.AreaMap.MapId(spot.group, spot.num)
     val area = com.pokedaisy.app.companion.data.AreaMaps.area(id)
     area?.floors?.forEach { com.pokedaisy.app.companion.data.AreaMaps.image(it.id) }
     com.pokedaisy.app.companion.ui.AreaMapChoice.reset()
+    if (gen1) return snapshot().copy(mapGroup = spot.group, mapNum = spot.num, x = spot.x, y = spot.y, location = snapshot().location.copy(mapSecName = "MT.MOON"))
     val sec = area?.mapsec ?: homeMapsec(activeGame)
     return snapshot().copy(
         mapGroup = spot.group, mapNum = spot.num, x = spot.x, y = spot.y, mapType = 4,
