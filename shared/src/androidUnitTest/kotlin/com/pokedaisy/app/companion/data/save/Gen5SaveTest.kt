@@ -18,6 +18,9 @@ import org.junit.Test
  * POKE_TRANSFER_EDIT_OUT=<file> writes the edited Black save for booting in nds_dump.
  */
 class Gen5SaveTest {
+    // ROM hacks' saves are behind FeatureFlags.saveEditorHacks (off); these tests read them.
+    init { com.pokedaisy.app.companion.data.save.SaveEditorHacks.enabled = true }
+
     private val nds = File(File(RETAIL_ROM_DIR).parentFile, "nds")
     private val blackRom = File(nds, "Pokemon - Black Version (USA, Europe) (NDSi Enhanced).nds")
     private val black2Rom = File(nds, "Pokemon - Black Version 2 (USA, Europe) (NDSi Enhanced) [b].nds")

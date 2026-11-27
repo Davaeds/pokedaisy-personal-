@@ -21,6 +21,9 @@ import kotlin.test.assertTrue
 private fun JSONArray.ints(): List<Int> = (0 until length()).map { getInt(it) }
 
 class Gen3WebSheetTest {
+    // ROM hacks' saves are behind FeatureFlags.saveEditorHacks (off); these tests read them.
+    init { com.pokedaisy.app.companion.data.save.SaveEditorHacks.enabled = true }
+
     private val roms = File(RETAIL_ROM_DIR)
     private val saves = File(System.getProperty("user.home"), "Documents/RetroArch/saves/mGBA")
     private val discord = File(roms.parentFile, "rom saves from discord")

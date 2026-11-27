@@ -2359,6 +2359,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         romKey = crc
         FeatureFlags.applyBlocked(this)
         FeatureFlags.applyMysteryDungeon(this)
+        FeatureFlags.applySaveEditorHacks(this)
         romBlocked = com.pokedaisy.app.companion.data.BlockedGames.forCrc(crc)
         RetroAchievements.setFlightAnywhere(false)
         RetroAchievements.setLevelUpUsed(false)

@@ -1356,9 +1356,13 @@ object NdsArt {
      * What the SAVE EDITOR and POKé TRANSFER need from a Black / White (or Black 2 / White 2) cart
      * ([com.pokedaisy.app.companion.data.save.Gen5GameData]), or null for another cart: its names ([readNames]), ability names
      * (a/0/0/2 bank 182; the sequels' 374), each species' personal record (a/0/1/6, 1..649, and the regional dex's member),
-     * level-up moves (a/0/1/8), evolutions (a/0/1/9), move PP (a/0/2/1) and item pockets (a/0/2/4).
+     * level-up moves (a/0/1/8), evolutions (a/0/1/9), move PP (a/0/2/1) and item pockets (a/0/2/4). A hack's (the Redux
+     * builds) only while [com.pokedaisy.app.companion.data.save.SaveEditorHacks] is on.
      */
-    fun readGen5SaveTables(rom: Path): com.pokedaisy.app.companion.data.save.Gen5GameData? {
+    fun readGen5SaveTables(rom: Path): com.pokedaisy.app.companion.data.save.Gen5GameData? = readGen5SaveTablesOf(rom)
+        ?.takeIf { it.family == com.pokedaisy.app.companion.data.save.RETAIL || com.pokedaisy.app.companion.data.save.SaveEditorHacks.enabled }
+
+    private fun readGen5SaveTablesOf(rom: Path): com.pokedaisy.app.companion.data.save.Gen5GameData? {
         val names = readNames(rom)?.takeIf { it.gen5 } ?: return null
         return withRomFile(rom) { f ->
             val header = f.read(0, 0x200)
@@ -1420,9 +1424,13 @@ object NdsArt {
      * What the SAVE EDITOR needs from a HeartGold / SoulSilver, Platinum or English Diamond / Pearl cart
      * ([com.pokedaisy.app.companion.data.save.Gen4GameData]), or null for another cart: the names (species, moves, items, abilities), each species' personal record (a/0/0/2),
      * level-up moves (a/0/3/3: level << 9 | move to 0xFFFF), pre-evolutions (a/0/3/4's targets) and each move's PP
-     * (a/0/1/1, byte 6 of its 16).
+     * (a/0/1/1, byte 6 of its 16). A hack's (Renegade Platinum, Sacred Gold, Heartfelt Gold, Origin HeartGold) only while
+     * [com.pokedaisy.app.companion.data.save.SaveEditorHacks] is on.
      */
-    fun readSaveTables(rom: Path): com.pokedaisy.app.companion.data.save.Gen4GameData? {
+    fun readSaveTables(rom: Path): com.pokedaisy.app.companion.data.save.Gen4GameData? = readSaveTablesOf(rom)
+        ?.takeIf { it.family == com.pokedaisy.app.companion.data.save.RETAIL || com.pokedaisy.app.companion.data.save.SaveEditorHacks.enabled }
+
+    private fun readSaveTablesOf(rom: Path): com.pokedaisy.app.companion.data.save.Gen4GameData? {
         val names = readNames(rom) ?: return null
         return withRomFile(rom) { f ->
             val header = f.read(0, 0x200)

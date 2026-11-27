@@ -19,6 +19,9 @@ import java.util.zip.GZIPInputStream
  * sheet with the hack's every species, within the server's limits (functions/art.js).
  */
 class CloudRulesTest {
+    // ROM hacks' saves are behind FeatureFlags.saveEditorHacks (off); these tests read them.
+    init { com.pokedaisy.app.companion.data.save.SaveEditorHacks.enabled = true }
+
     @get:Rule
     val tmp = TemporaryFolder()
 

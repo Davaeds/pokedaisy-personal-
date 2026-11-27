@@ -29,8 +29,8 @@ object Gen3SaveReader {
         // past 16 MB only the hacks the editor knows ([HACKS]) open.
         if (length >= MAX_ROM_SIZE && (code == "BPEE" || code == "BPRE" || code == "PUVV")) {
             val sha = if (key == null) rom.sha1() else synchronized(shaCache) { shaCache.getOrPut(key) { rom.sha1() } }
-            // A hack the editor knows: its own layout, its rules read from the ROM (once).
-            if (sha != null) HACKS[sha]?.let { hack -> return hack.format.takeIf { loadRules(hack, rom, sha) } }
+            // A hack the editor knows: its own layout, its rules read from the ROM (once). Behind [SaveEditorHacks].
+            if (sha != null) HACKS[sha]?.let { hack -> return hack.format.takeIf { SaveEditorHacks.enabled && loadRules(hack, rom, sha) } }
             if (length > MAX_ROM_SIZE || sha in NOT_RETAIL_SAVES) return null
         }
         if (length > MAX_ROM_SIZE) return null
