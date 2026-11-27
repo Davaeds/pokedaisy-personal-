@@ -236,10 +236,14 @@ fun AchievementsScreen(
                 m, small,
             ) { OptionButton(tk("TRY AGAIN"), m, onClick = { achievements?.retry() }, emphasis = true) }
             game == null -> Message(tr("LOOKING UP THIS ROM"), tr("Asking RetroAchievements which game this is..."), m, small, loading = true)
-            // RetroAchievements files a ROM it knows but won't run a set on (an unsupported revision or build) under a
-            // placeholder game, "Unsupported Game Version (<the game>)": it's the same as a ROM it doesn't know, and its
-            // title is RetroAchievements' English, so the ROM's hash goes under it instead.
-            game.id == 0 || game.title.orEmpty().startsWith(RA_UNSUPPORTED_VERSION) -> Message(
+            // RetroAchievements files a version of a game its sets don't run on (another language's cart, a revision)
+            // under a placeholder game, "Unsupported Game Version (<the game>)": said in our words, not its English title.
+            game.title.orEmpty().startsWith(RA_UNSUPPORTED_VERSION) -> Message(
+                tr("NO ACHIEVEMENTS FOR THIS VERSION"),
+                tr("RetroAchievements knows this game, but its achievements don't run on this version of it. Often only the English release has them."),
+                m, small,
+            )
+            game.id == 0 -> Message(
                 tr("NO ACHIEVEMENTS FOR THIS ROM"),
                 tr("RetroAchievements matches a ROM by its exact hash. Retail games and some popular hacks have sets; a patched or rebuilt ROM usually doesn't."),
                 m, small, detail = game.hash?.let { tr("HASH {0}", it.uppercase()) },
