@@ -1,8 +1,8 @@
 package com.pokedaisy.app.cloud
 
 /**
- * CLOUD SYNC's numbers, the same as the server's (website/functions/cloud-limits.js, firestore.rules, storage.rules:
- * website/test/cloud.test.js checks they agree).
+ * CLOUD SYNC's numbers, the same as the server's (the private cloud repo's functions/cloud-limits.js and
+ * rules: its test/cloud.test.js reads this file and checks they agree).
  */
 object CloudLimits {
     /** The most a save may weigh: a DS one, then any other (128 KB flash + RetroArch's 16-byte RTC footer, rounded up). */
@@ -20,7 +20,7 @@ object CloudLimits {
     /** The most BACKUPS PER GAME the server takes. */
     const val MAX_KEEP = 50
     /**
-     * The default plan's limits (website/functions/cloud-limits.js' PLANS), until the server says the account's own
+     * The default plan's limits (the cloud repo's functions/cloud-limits.js' PLANS), until the server says the account's own
      * ([CloudAccount]): cloud space, saves stored in all (every game's current save and older ones), devices.
      */
     const val DEFAULT_MAX_BYTES = 1_073_741_824L

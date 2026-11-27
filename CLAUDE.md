@@ -53,27 +53,30 @@ blacks out only when no Pokémon in the whole party can fight; PLAYER LOOK / TEX
 both (every save, also on the team-pick screen) and any other battle ends for both with no prize, the trainer not beaten, what was earned kept, no evolution from it. A stop
 always puts the game back before any resume / suspend state is written (a stop that can't be confirmed writes none). Its manual text is the "Battling together" part of the draft.
 
-**Cloud sync** (`cloud/`, `CloudSettingsPages.kt`; docs/DEVELOPMENT.md's "Cloud sync"; manual `docs/manual/cloud-sync.md`): every game's
-save (+ older versions) in the project's Firebase, **saves only, never games** (the user's call, 2026-11-24: cloud ROMs were removed to stay far from hosting
-games; `cloudDaily` deletes old uploads, don't bring them back), by tier (`PLANS` in `functions/cloud-limits.js`: Free and Basic; cloud space, saves stored
-in all, devices and days, Free's running out from the first sign-in: then nothing new goes up, every read stays; per member overrides on the admin page; past the total the oldest older versions go), on by default (`FeatureFlags.cloudSync`, shipped 2026-11-25; `-Ppokedaisy.cloudSync=false` hides it, marker
-`cloudsync`) in a build with `firebase.apiKey` / `firebase.bucket` / `google.webClientId` (never committed; empty = no cloud). REST only, no Firebase SDK in
-the app. **Invite only, enforced by the server** (the user's rule): `cloudAccess/{email}`, managed only from `pokedaisy.com/admin/cloud/` (the owner: admin
-claim + email + a sign-in with its TOTP from the last 30 days + App Check; a dashboard, `/admin/cloud/`); people on the list are **members** (paying ones
-later), never "testers"; `cloudMembers/{uid}` is each one's gate (functions/gate.js: Storage rules may read two Firestore documents a request); blocking functions refuse other accounts; every rule checks the uid, the device's `did` claim (not revoked),
-`cloudMembers/{uid}` and the kill switch. **A stale save never overwrites newer progress**: `SyncPlanner` (a per-game baseline: both changed = a conflict
-the player picks, nothing lost) and the rules (a head moves only rev -> rev + 1). Never write a save without a backup first (`SaveHooks.backup`), never
-while a core has it open, never count a blank save as progress; save files only, no states (the user's call). Sign-in: Google (Credential Manager) or a code
-(`/link/`, ADD A DEVICE). Players' web page `/cloud/` (a Gen 3 or DS save's trainer / party / PC / bag / Pokédex read in the browser: `website/src/lib/saves/gen3.js` / `nds.js`, keep in step with the app's save readers; its EDIT tab writes Gen 3 saves the game's way, `website/src/lib/saves/gen3-edit.js`, the app's Gen3SaveData edits in JavaScript, game-possible values only; a ROM hack's save reads and edits there with the rules sheet the app sends from the player's ROM, `Gen3WebSheet` / `cloud/CloudRules.kt`, kept like the sprite sheets, `rules/{sha256}`, docs/DEVELOPMENT.md's "ROM hacks on the web"; `gen3-data.json` from `scripts/gen-save-data.mjs`, `ds-data.json` from `scripts/gen_web_ds_data.py` and the player's carts; sprites: one sheet per game from the player's own ROM, `cloud/CloudArt.kt`, kept once server-side and readable only by accounts that sent it themselves, `functions/art.js`). Removed members: cut off at once, data deleted after 30 days.
-**More cloud** (2026-11-25, the user's picks of the low-risk ones): SETTINGS on the app's CLOUD SYNC page (the SETTINGS
-FILE's text in `users/{uid}/settings/current`; `cloud_*` prefs never travel), the web's SHOW WHAT CHANGED and DOWNLOAD
-EVERY SAVE, and **FRIENDS** (by code only: no search, no public profile, no free text between players; a friend reads only
-what SHOW TO FRIENDS wrote, `users/{uid}/shared/{game}`) with **trades** between friends' Gen 3 retail saves, PC to PC by the
-games' rules (`website/src/lib/saves/gen3-trade.js` = Gen3Trade.kt, keep in step; `cloudTrades` and its one-transaction steps,
-`functions/friends.js`); in the app too, CLOUD SYNC > FRIENDS (`CloudFriendsPages.kt`, `cloud/CloudTrades.kt` = the web's
-`src/lib/cloud/trades.js`, `Gen3CloudTrade` = gen3-trade.js; each step through `Cloud.trade`, which syncs the game before and
-after); DS saves (Gen 4 / 5, one generation at a time) trade in the app only, read with the device's own cart (`CloudTradeSave`, `Cloud.cartFinder`); a ROM hack's Gen 3 save trades with the same hack only (`E:<hack>`), by its own rules, in the app with its cart and on the web with its rules sheet. SHARE CARD (`src/lib/cloud/share-card.js`; `GAME_ART` is the switch for the player's own sprites on it). Keep it friends-only: never a public pool, search, chat, public pages with game sprites, selling,
-or Nintendo's service names (GTS, Wonder Trade...). docs/DEVELOPMENT.md's "Friends and trades".
+**Cloud sync** (the app's side: `cloud/`, `CloudSettingsPages.kt`, `CloudFriendsPages.kt`; docs/DEVELOPMENT.md's "Cloud sync"; manual
+`docs/manual/cloud-sync.md`): every game's save (+ older versions) in the project's Firebase, **saves only, never games** (the user's call,
+2026-11-24: don't bring cloud ROMs back), by tier (Free and Basic: `CloudLimits.kt` mirrors the server's numbers), on by default
+(`FeatureFlags.cloudSync`, shipped 2026-11-25; `-Ppokedaisy.cloudSync=false` hides it, marker `cloudsync`) in a build with `firebase.apiKey` /
+`firebase.bucket` / `google.webClientId` (never committed; empty = no cloud). REST only, no Firebase SDK in the app. **The server and the web
+pages are a private repo** (`pokedaisy-cloud` on gitlab.com/pokedaisy, since 2026-11-27, the user's call): Cloud Functions (codebase `cloud`),
+Firestore's and Storage's rules, the players' pages and the admin page on `cloud.pokedaisy.com` (`website/firebase.json` redirects `/cloud/`,
+`/link/`, `/admin/cloud/` there). Never add the server's code, rules or web pages back here, and never deploy Firestore's rules or `functions:cloud`
+from this repo: Firestore takes one rules file, which the cloud repo puts together from `website/firestore.rules` (its `// @cloud-rules` line)
+and deploys. **Invite only, enforced by the server** (the user's rule): people on the list are **members** (paying ones later), never "testers";
+nothing in the app is trusted (the repo is public and the key ships in every APK). **A stale save never overwrites newer progress**: `SyncPlanner`
+(a per-game baseline: both changed = a conflict the player picks, nothing lost) and the server (a head moves only rev -> rev + 1). Never write a
+save without a backup first (`SaveHooks.backup`), never while a core has it open, never count a blank save as progress; save files only, no
+states (the user's call). Sign-in: Google (Credential Manager) or a code (`/link/`, ADD A DEVICE). The web reads a ROM hack's save with the
+rules sheet the app sends from the player's ROM (`Gen3WebSheet` / `cloud/CloudRules.kt`) and draws sprites from the sheet the app sends
+(`cloud/CloudArt.kt`): what the app sends and how the cloud repo's JavaScript reads it change together (docs/DEVELOPMENT.md's "Cloud sync"
+lists what must stay in step).
+**More cloud** (2026-11-25, the user's picks of the low-risk ones): SETTINGS on the app's CLOUD SYNC page (the SETTINGS FILE's text;
+`cloud_*` prefs never travel), and **FRIENDS** (by code only: no search, no public profile, no free text between players) with **trades**
+between friends' Gen 3 saves, PC to PC by the games' rules; in the app, CLOUD SYNC > FRIENDS (`CloudFriendsPages.kt`, `cloud/CloudTrades.kt`,
+`Gen3CloudTrade`; each step through `Cloud.trade`, which syncs the game before and after); DS saves (Gen 4 / 5, one generation at a time) trade
+in the app only, read with the device's own cart (`CloudTradeSave`, `Cloud.cartFinder`); a ROM hack's Gen 3 save trades with the same hack only
+(`E:<hack>`), by its own rules. Keep it friends-only: never a public pool, search, chat, public pages with game sprites, selling, or Nintendo's
+service names (GTS, Wonder Trade...).
 
 ## The user manual (`docs/manual/`): keep it current
 

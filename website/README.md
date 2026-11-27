@@ -129,26 +129,17 @@ One-time setup (none of it goes through the website workflow, which deploys host
 3. Make a GitHub **fine-grained token**: repository access *only* `lidor30/pokedaisy`, permission
    *Issues: Read and write* and *Discussions: Read and write*, nothing else. Then, from `website/`:
    `npx firebase-tools functions:secrets:set GITHUB_TOKEN` (paste the token).
-4. Deploy the rules and the function: `npx firebase-tools deploy --only firestore:rules,functions`
-   (redo after changing `firestore.rules` or `functions/`).
+4. Deploy the function: `npx firebase-tools deploy --only functions:default` (redo after changing `functions/`).
+   Firestore's rules are deployed from the private cloud repo, which puts its own block in at `firestore.rules`'
+   `// @cloud-rules` line: after changing this file, bump its `pokedaisy` submodule and deploy the rules from there.
 
 Without step 2-4's function, submissions still land in Firestore (rules deployed) - read them in the console.
 Rotate the token by setting the secret again and redeploying the function. Test the rules locally with
 `npx firebase-tools emulators:exec --only firestore "<script>"` (no project needed).
 
-## Cloud pages on the dev server
+## The cloud's pages
 
-`/cloud/` and `/admin/cloud/` on `npm run dev` use the real project (`.env`'s `PUBLIC_FIREBASE_*`, git-ignored). Google's
-sign-in only reaches a page on the auth domain's own site, so the dev server is its own auth domain: it passes `/__/auth/*`
-and `/__/firebase/*` on to Firebase (`astro.config.mjs`), and Firebase opens that page over https, so make a localhost
-certificate once and open `https://localhost:<port>/cloud/` (Chrome asks once to accept it):
-
-```sh
-mkdir -p node_modules/.dev-cert && openssl req -x509 -newkey rsa:2048 -nodes -days 825 \
-  -keyout node_modules/.dev-cert/key.pem -out node_modules/.dev-cert/cert.pem \
-  -subj /CN=localhost -addext subjectAltName=DNS:localhost,IP:127.0.0.1
-```
-
-The Google sign-in client then needs `https://localhost:<port>/__/auth/handler` among its authorized redirect URIs (Google
-Cloud console, APIs & Services, Credentials, the web client), and `localhost` must stay in Authentication's authorized
-domains. Without the certificate the dev server stays on http and only `?preview` works.
+CLOUD SYNC's web pages (sign-in for a device, players' saves, the admin page), its Cloud Functions and its Firestore /
+Storage rules are in a private repo and served from `cloud.pokedaisy.com`, a hosting site of the same Firebase project
+(`firebase.json` here names this site, `pokedaisy`, and redirects `/cloud/`, `/link/` and `/admin/cloud/` there, the
+`#hash` kept). Deploys from here are `--only hosting,functions:default`: never Firestore's rules or the `cloud` codebase.
