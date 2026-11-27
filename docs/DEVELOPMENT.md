@@ -2623,6 +2623,34 @@ ZOOM's steps are whole Game Boy pixels: 7.5 -> 6 / 5 / 4 / 3 on 1080 rows). Addr
   EVENT_GOT_POKEDEX, flag 37), only after the START menu itself was on screen (`gbFromStart`: its box's corner tiles at
   (10, 0) / (19, 0) on a TEXT frame; the plain field or a battle clears it). The off-screen NPCs aren't drawn once a battle starts (its flashes hide the
   sprites) or with the sprite layer off.
+- **Boxes and HUDs, laid out like a GBA battle** (the user's call, 2026-11-25; `gbFindBoxes` / `gbBattleLayout`): off the
+  field (a battle, or a screen with too few map tiles: party, Crystal's PACK and Pokégear) a box touching a side of the screen
+  (found by its border tiles 0x79-0x7E, the same in every Gen 1 / Gen 2 cart, in the first and last column) runs on into the
+  bar, its corner 11/128 of the view from the side, the frame's edge repeated between (a corner row repeats the line tile
+  beside it: Gen 1's corner tiles bend in their last column). On the battle screen the foe's HUD (tile rows 0-3, columns 0-11)
+  moves out left and half a tile down, yours (rows 7-11 from column 9, right of the move list's TYPE box) out right; found by
+  "HP:" - Crystal's 0x60 0x61 at (2, 2) / 0x61 at (11, 9), Gen 1's one tile 0x71 before the bar's 0x62, yours by the bar's
+  right end 0x6D at (18, 9) and the bracket's 0x77 at (18, 11) (the TYPE box covers its "HP:"). OPTION, SAVE and the START
+  menu keep the map, as above; the field and `widecheck` don't change. Checked headless on Yellow, Red and Crystal.
+- **The START menu on the field** (the user's call, 2026-11-26; `gbFindStartBox` / `gbFieldMenuLayout`): its box ('┐' at
+  (19, 0), its '┌' found left along row 0, down to its '┘' or the row before another box's top - SAVE's) moves right to the
+  battle boxes' distance from the view's side; Crystal's item description (rows 13-17, columns 0-9, row 13 all spaces 0x7F)
+  moves with it, joined to the box, with a tile of white on its left; while the START box is whole on screen (its '┘') and
+  the description's row 17 is blank, the description gets a box of its own drawn from the START box's tiles, a dialogue box's
+  shape (top line on row 12, bottom on 17), with no line of its own on the right: its top and bottom lines run on to the
+  START box's. Where they were is the rebuilt map: while the box is
+  up `gbDraw` draws the world under the frame too (`gbDrawWhole`). Gen 1 hides the objects under the box, so a Pikachu
+  there stays hidden in the strip it leaves. Checked headless on Yellow and Crystal (German).
+- **Boxes on the field** (the user's call, 2026-11-26): dialogue boxes, the phone's, SAVE's and any other box touching a side run
+  on into the bars as in battles (`gbFindBoxes` / `gbBattleLayout` on the field too, without the battle HUDs and the START
+  menu's rows). Checked headless on Crystal (a phone call, SAVE) and Yellow (SAVE).
+- **Gen 1's stacked menus** (`gbFindRightBoxesGen1`, 2026-11-26): Gen 1 puts its boxes over each other on the field (ITEM's
+  list over START, USE / TOSS over the list, a dialogue over all of them), so it doesn't take the START box alone: every tile
+  row whose last column is a box's right side moves from that box's left side on (`gbMoveCol`), the whole stack together, the
+  START box's tail under ITEM too; a box over another moves from the lower box's side where that side carries on from the rows
+  next to it. '│' is one tile on both sides: a column of them hanging from a '┐' is a right side. A stack that a box from the
+  left covers (SAVE's YES / NO over its info box) would show what that box hid once moved, so it stays and stretches like a
+  battle's. Checked headless on Yellow (START, ITEM, USE / TOSS, a key item's "not the time" text, SAVE); Crystal unchanged.
 - **OAM past the edges**: an NPC walking off the right edge keeps its objects at x 168-176 for the step, one walking off
   the left / top wraps; only Gen 1's cleared entries (y $A0) are skipped. An RAM-drawn NPC is left out only where OAM has
   all four of its objects less than a step from where it stands (any one object that near also matched the next NPC
