@@ -525,6 +525,15 @@ class GameViewController(
         get() = input.touchTurbo
         set(value) { input.touchTurbo = value }
 
+    var turboLatch: Int
+        get() = input.turboLatch
+        set(value) { input.turboLatch = value }
+
+    @Volatile private var softResetFrames = 0
+
+    /** Holds A + B + SELECT + START for a few frames so the game resets itself cleanly. */
+    fun softReset() { softResetFrames = SOFT_RESET_FRAMES }
+
     var touchButtonKeys: Set<Int>
         get() = input.touchButtonKeys
         set(value) { input.touchButtonKeys = value }
@@ -1179,7 +1188,8 @@ class GameViewController(
                 tickNdsTapsOnEmuThread()
                 syncDsOptionsOnEmuThread()
             }
-            val keys = if (rewindingApplied || (ndsActive && dsField.dsHeld)) 0 else frameKeys(held)
+            val reset = if (softResetFrames > 0) { softResetFrames--; SOFT_RESET_KEYS } else 0
+            val keys = if (rewindingApplied || (ndsActive && dsField.dsHeld)) 0 else frameKeys(held) or reset
             if (shouldYield() || !active || uiPaused) break
             val window = computeWideWindowOnEmuThread(
                 cameraX = snapshot.cameraX,
@@ -1424,3 +1434,10 @@ internal class DsCodePatches {
         const val MAX_TRIES = 20
     }
 }
+
+private const val SOFT_RESET_FRAMES = 8
+private const val SOFT_RESET_KEYS =
+    com.pokedaisy.app.companion.data.CoreKey.A or
+    com.pokedaisy.app.companion.data.CoreKey.B or
+    com.pokedaisy.app.companion.data.CoreKey.SELECT or
+    com.pokedaisy.app.companion.data.CoreKey.START

@@ -54,6 +54,7 @@ object IosHosts {
         filesDir.mkdirs()
         RomArt.filesDir = filesDir
         BestEffortStore.dir = filesDir
+        IosBestEffortShare.flush(filesDir)
         ThemeStore.current = com.pokedaisy.app.companion.ui.theme.PrefsThemeStore(iosPreferences)
         val docs = com.pokedaisy.app.DocsCache.at(filesDir / "docs",
             NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: "dev")

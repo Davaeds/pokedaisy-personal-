@@ -6,6 +6,7 @@ package com.pokedaisy.app.ios
 import com.pokedaisy.app.companion.data.FfMenuWatch
 import com.pokedaisy.app.companion.data.GameField
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -14,7 +15,11 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.UIKitViewController
@@ -107,6 +112,10 @@ object PokeDaisyHost {
     private var companionBattleInput by mutableStateOf<com.pokedaisy.app.companion.BattleInput?>(null)
     private var slots by mutableStateOf<StateSlotController?>(null)
     private var stateError by mutableStateOf<String?>(null)
+    private var healShow by mutableStateOf<com.pokedaisy.app.companion.ui.HealShow?>(null)
+    private var itemToastReset by mutableIntStateOf(0)
+    private var activeRomPath by mutableStateOf<String?>(null)
+    @Volatile private var activeGamePrefs: com.pokedaisy.app.Prefs = iosPreferences
     private var restartFresh = false
     private var started = false
     @Volatile private var game: GameViewController? = null
@@ -152,7 +161,8 @@ object PokeDaisyHost {
         val nds = platform == IosRomPlatform.NDS
         val current = createGameController(romPath, platform, onFailed)
         val romHeaderCode = (current as? GameViewController)?.ndsGameCode.orEmpty()
-        val panels = IosGameScreen(game, touch, gameBoy, nds, romCode = romHeaderCode).also { screen = it }
+        val gamePrefs = activeGamePrefs
+        val panels = IosGameScreen(game, touch, gameBoy, nds, romCode = romHeaderCode, prefs = gamePrefs).also { screen = it }
         val currentSettings = settings
         val currentSlots = slots
         val currentCoop = coopGame
@@ -194,18 +204,25 @@ object PokeDaisyHost {
                 game === current && game?.isRunning == true && !currentRuntime.blocked && currentCoop?.overlay?.takesKeys != true
             }
             quickActions = com.pokedaisy.app.companion.ui.GameQuickActions(
-                panels.quickMenu, iosPreferences, currentSettings, { telemetry.snapshot.value }, { items }, { fly },
+                panels.quickMenu, gamePrefs, currentSettings, { telemetry.snapshot.value }, { items }, { fly },
                 shortcuts::hotkey, panels::showQuickNotice,
                 active = { game === current && game?.isRunning == true && !currentRuntime.blocked },
+                healed = { before -> onMain { healShow = com.pokedaisy.app.companion.ui.HealShow(before) } },
                 registeredItems = { currentRuntime.registeredItems }, flash = { flash },
                 extra = object : com.pokedaisy.app.companion.ui.QuickActions {
                     override fun offered(action: com.pokedaisy.app.companion.QuickAction) =
                         action == com.pokedaisy.app.companion.QuickAction.COMPANION && !panels.portrait ||
                             action == com.pokedaisy.app.companion.QuickAction.FLIGHT && fly?.canFreeFlight() == true ||
-                            action == com.pokedaisy.app.companion.QuickAction.TOUCH_SCREEN && panels.dsFloats
+                            action == com.pokedaisy.app.companion.QuickAction.TOUCH_SCREEN && panels.dsFloats ||
+                            action == com.pokedaisy.app.companion.QuickAction.TURBO
                     override fun run(action: com.pokedaisy.app.companion.QuickAction) {
                         if (action == com.pokedaisy.app.companion.QuickAction.COMPANION) panels.toggleCompanion()
                         if (action == com.pokedaisy.app.companion.QuickAction.TOUCH_SCREEN) panels.toggleDsTouch()
+                        if (action == com.pokedaisy.app.companion.QuickAction.TURBO) {
+                            controller.turboLatch = if (controller.turboLatch != 0) 0 else com.pokedaisy.app.companion.data.CoreKey.A
+                            panels.showItemNotice(0, tr("TURBO A") + ": " +
+                                tr(if (controller.turboLatch != 0) "ON" else "OFF"))
+                        }
                         if (action == com.pokedaisy.app.companion.QuickAction.FLIGHT) fly?.toggleFlight { result ->
                             if (result != null && result != com.pokedaisy.app.companion.data.FlyResult.OK)
                                 panels.showQuickNotice(com.pokedaisy.app.companion.ui.flyMessage(result))
@@ -213,12 +230,18 @@ object PokeDaisyHost {
                     }
                     override fun riding() = currentRuntime.riding
                     override fun flying() = currentRuntime.flight?.state?.let { it != 0 } == true
+                    override fun turbo() = controller.turboLatch != 0
                 })
             game?.onHotkey = {
                 if (it.action == com.pokedaisy.app.Hotkeys.Action.QUICK_MENU) panels.triggerQuickMenu(it.pressed)
                 else if (!it.pressed || !panels.quickMenu.open) {
                     when (it.action) {
                         com.pokedaisy.app.Hotkeys.Action.ZOOM -> if (it.pressed) currentSettings.cycleZoom()
+                        com.pokedaisy.app.Hotkeys.Action.SOFT_RESET -> if (it.pressed && currentCoop?.refuseBattle() != true) {
+                            controller.softReset()
+                            panels.showItemNotice(0, tr("Soft reset"))
+                        }
+                        com.pokedaisy.app.Hotkeys.Action.CLOSE_APP -> if (it.pressed) finishClose()
                         com.pokedaisy.app.Hotkeys.Action.FREE_FLIGHT -> if (it.pressed) quickActions.run(com.pokedaisy.app.companion.QuickAction.FLIGHT)
                         com.pokedaisy.app.Hotkeys.Action.TOUCH_SCREEN -> if (it.pressed) panels.toggleDsTouch()
                         com.pokedaisy.app.Hotkeys.Action.DS_LAYOUT -> if (it.pressed) panels.nextDsLayout()
@@ -273,22 +296,38 @@ object PokeDaisyHost {
                         },
                         gameOverlay = {
                             val snapshot by telemetry.snapshot.collectAsState()
+                            val clear = panels.hudClear()
+                            val hudAlpha by animateFloatAsState(if (panels.quickMenu.open) 0.25f else 1f, label = "hudAlpha")
+                            var battlePicking by remember { mutableStateOf(false) }
+                            val panelClosed = panels.state.side.closed || panels.state.side.enabled && panels.state.side.isWindow
+                            val hudShown = currentSettings != null && com.pokedaisy.app.companion.ui.fieldHudShown(
+                                currentSettings.fieldHud, panels.portrait, currentRuntime?.settledOnField == true, snapshot) &&
+                                !panels.state.side.windowOpen && !panels.dsWindowUp
+                            SideEffect {
+                                panels.state.tabInHud = hudShown && panelClosed || battlePicking
+                            }
                             currentSettings?.let { hudSettings ->
-                                val hudShown = com.pokedaisy.app.companion.ui.fieldHudShown(
-                                    hudSettings.fieldHud, panels.portrait, currentRuntime?.settledOnField == true, snapshot) &&
-                                    !panels.state.side.windowOpen && !panels.dsWindowUp
-                                com.pokedaisy.app.companion.ui.FieldHud(snapshot, hudShown, hudSettings.fieldHudStyle,
-                                    itemUse = items, fly = fly, frame = panels.hudFrame(), avoid = panels.hudAvoid(),
-                                    closePanels = panels.quickMenu.visit.toInt(),
-                                    openPanel = com.pokedaisy.app.companion.ui.FieldHudPanel.SUMMARY to 0,
-                                    openTick = tips?.summaryRequest ?: 0,
-                                    onTap = { FeatureTips.used(TipId.HUD) },
-                                    onInputCapture = { panels.captureOverlay(IosGameScreen.Overlay.FIELD_HUD, it) },
-                                    onTouchScreen = if (nds && panels.dsFloats) panels::toggleDsTouch else null,
-                                    dsCorner = panels.dsCornerTaken,
-                                    dsClearBottom = panels.dsHudClear,
-                                    onOpenCompanion = if (!panels.portrait && (!panels.state.side.shown || panels.state.side.isWindow))
-                                        ({ panels.toggleCompanion() }) else null)
+                                CompositionLocalProvider(
+                                    com.pokedaisy.app.companion.ui.LocalPokemonPictures provides
+                                        com.pokedaisy.app.companion.ui.fieldHudPokemonPictures(snapshot, gamePrefs),
+                                ) {
+                                    com.pokedaisy.app.companion.ui.FieldHud(snapshot, hudShown, hudSettings.fieldHudStyle,
+                                        modifier = Modifier.graphicsLayer { alpha = hudAlpha },
+                                        clearTop = clear.first, clearBottom = clear.second,
+                                        itemUse = items, fly = fly, frame = panels.hudFrame(), avoid = panels.hudAvoid(),
+                                        closePanels = panels.quickMenu.visit.toInt(),
+                                        openPanel = com.pokedaisy.app.companion.ui.FieldHudPanel.SUMMARY to 0,
+                                        openTick = tips?.summaryRequest ?: 0,
+                                        onTap = { FeatureTips.used(TipId.HUD) },
+                                        onInputCapture = { panels.captureOverlay(IosGameScreen.Overlay.FIELD_HUD, it) },
+                                        onTouchScreen = if (nds && panels.dsFloats) panels::toggleDsTouch else null,
+                                        dsCorner = panels.dsCornerTaken,
+                                        dsClearBottom = panels.dsHudClear,
+                                        onOpenCompanion = if (!panels.portrait && (!panels.state.side.shown || panels.state.side.isWindow))
+                                            ({ panels.toggleCompanion() }) else null)
+                                }
+                                com.pokedaisy.app.companion.ui.MoveLearningOverlay(
+                                    hudSettings.fieldHud, panels.portrait, snapshot, hudSettings.fieldHudStyle)
                             }
                             if (current is GameViewController && currentSettings?.showPerformance == true) {
                                 Box(Modifier.fillMaxSize()) {
@@ -300,22 +339,31 @@ object PokeDaisyHost {
                                     IosPerformanceOverlay(current, telemetry, inset)
                                 }
                             }
-                            val clear = panels.hudClear()
                             if (!nds) {
                                 val battleRead = com.pokedaisy.app.companion.ui.rememberBattleButtonsRead(snapshot)
                                 val buttons = com.pokedaisy.app.companion.battleButtonsWanted(
                                     currentSettings?.battleButtons == true, true, panels.portrait, snapshot) &&
                                     battleRead && !panels.state.side.windowOpen && !panels.quickMenu.open
                                 com.pokedaisy.app.companion.ui.BattleButtons(snapshot, buttons, companionBattleInput,
-                                    currentSettings?.showHints == true, core = panels.coreFrame(),
+                                    currentSettings?.showHints == true,
+                                    modifier = Modifier.graphicsLayer { alpha = hudAlpha },
+                                    core = panels.coreFrame(),
                                     clearTop = clear.first, clearBottom = clear.second, avoid = panels.hudAvoid(),
                                     allowPictureOverlap = true,
-                                    onWindow = { panels.captureOverlay(IosGameScreen.Overlay.BATTLE, it) })
+                                    onWindow = {
+                                        battlePicking = it
+                                        panels.captureOverlay(IosGameScreen.Overlay.BATTLE, it)
+                                    },
+                                    style = currentSettings?.battleStyle ?: com.pokedaisy.app.companion.BattleStyle.GEN4)
                             }
                             quickActions?.let { actions ->
                                 com.pokedaisy.app.companion.ui.QuickMenu(panels.quickMenu, snapshot, actions,
-                                    currentSettings!!.quickMenuActions, iosPreferences.fieldHudStyle.look)
+                                    currentSettings!!.quickMenuActions, gamePrefs.fieldHudStyle.look)
                             }
+                            com.pokedaisy.app.companion.ui.HealedAnimation(
+                                healShow,
+                                currentSettings?.fieldHudStyle?.look ?: com.pokedaisy.app.companion.FieldHudLook.GAME,
+                            ) { healShow = null }
                             tips?.Card()
                             com.pokedaisy.app.companion.ui.FlyStyleAskHost(
                                 active = true, roomy = panels.portrait,
@@ -337,9 +385,17 @@ object PokeDaisyHost {
                                 modifier = Modifier.padding(top = with(LocalDensity.current) {
                                     maxOf(48.dp, clear.first.toDp()) + 4.dp
                                 }),
-                                onAnswer = { retry ->
-                                    if (currentRuntime?.battleRetry?.answer(retry) == true) currentSlots?.loadRetry()
-                                })
+                                onAnswer = { retry -> currentSettings?.answerBattleRetry(retry) })
+                            com.pokedaisy.app.companion.ui.GameOverlayAlerts(
+                                snapshot = snapshot,
+                                achievements = IosAchievements.session,
+                                itemPopupsOn = currentSettings?.itemPopups == true,
+                                itemToastReset = itemToastReset,
+                                clearTopPx = clear.first,
+                                clearBottomPx = clear.second,
+                                spoilersActive = true,
+                                roomy = panels.portrait,
+                            )
                         })
                     touch.EditorOverlay()
                 }
@@ -350,9 +406,28 @@ object PokeDaisyHost {
     @Composable
     private fun Companion(panels: IosGameScreen, statusBar: (@Composable () -> Unit)?) {
         val snapshot by telemetry.snapshot.collectAsState()
+        val romPath = activeRomPath
+        val askForSupport = remember(romPath) {
+            romPath?.let { path ->
+                {
+                    platform.darwin.dispatch_async(
+                        platform.darwin.dispatch_get_global_queue(platform.darwin.DISPATCH_QUEUE_PRIORITY_DEFAULT.toLong(), 0u),
+                    ) {
+                        val url = com.pokedaisy.app.companion.data.RomSupportRequestUrl.forPath(path.toPath())
+                        onMain {
+                            platform.Foundation.NSURL.URLWithString(url)?.let {
+                                platform.UIKit.UIApplication.sharedApplication.openURL(it)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val shareBestEffort = remember { IosBestEffortShare.sharing(appFilesDir()) }
         Box(Modifier.fillMaxSize()) {
             CompanionScreen(snapshot, slots = slots, settings = settings, battleInput = companionBattleInput, gamePick = telemetry.gamePick,
-                back = panels.back, keys = panels.keys, clickSound = ::playGameClick, achievements = IosAchievements.session, statusBar = statusBar, itemUse = items, fly = fly)
+                back = panels.back, keys = panels.keys, clickSound = ::playGameClick, achievements = IosAchievements.session, statusBar = statusBar, itemUse = items, fly = fly,
+                askForSupport = askForSupport, shareBestEffort = shareBestEffort)
             stateError?.let { message ->
                 OptionConfirm(tr("SAVE STATES"), message, tr("OK"), rememberGbaTextMetrics(),
                     onConfirm = { stateError = null }, onDismiss = { stateError = null }, cancelLabel = null)
@@ -413,6 +488,11 @@ object PokeDaisyHost {
         restartFresh = false
         closeGame()
         telemetry.reset()
+        activeRomPath = romPath
+        val romCrcKey = kotlinx.atomicfu.atomic<String?>(null)
+        val ownSettings = iosGameSettingsStore { romCrcKey.value }
+        val gamePrefs = if (com.pokedaisy.app.companion.FlaggedFeatures.gameSettings) iosGamePreferences(ownSettings) else iosPreferences
+        activeGamePrefs = gamePrefs
         val savePath = RomPicker.savePathFor(romPath)
         val files = runCatching {
             check(recoverIosSaveTrades())
@@ -466,6 +546,7 @@ object PokeDaisyHost {
             else com.pokedaisy.app.companion.data.DsCartFeatures()
         fun stateLoaded(runtime: com.pokedaisy.app.companion.GameRuntime, state: Path, applyProgress: (ByteArray?) -> Unit) {
             currentWildPin?.resetCoreState()
+            onMain { itemToastReset++ }
             runtime.afterStateLoad(
                 restoreProgress = { applyProgress(StateFiles.readAchievementProgress(state)) },
                 settleAppearance = { if (currentLook.supported) lookRenderer.settle() },
@@ -514,7 +595,26 @@ object PokeDaisyHost {
             dsHmSupported = { game === g && g.isRunning && nds && dsCart.hmFree && currentRuntime?.blocked != true && telemetry.snapshot.value.blocked == null },
             quickHatchAvailable = { game === g && quickHatch?.supported() == true },
             levelUpAll = { levelUp.takeIf { game === g } },
-            coop = currentCoop.takeIf { IosCoopHost.enabled && !nds }, nds = nds)
+            coop = currentCoop.takeIf { IosCoopHost.enabled && !nds }, nds = nds,
+            prefs = gamePrefs,
+            gameSettingsStore = ownSettings,
+            onEditHud = {
+                if (game === g && !com.pokedaisy.app.companion.ui.HudEditor.open) {
+                    screen?.let { s ->
+                        s.quickMenu.close()
+                        if (s.state.side.windowOpen || s.state.side.shown) s.state.hide()
+                    }
+                    val current = settings
+                    if (current != null) {
+                        com.pokedaisy.app.companion.ui.HudEditor.begin(current.fieldHudStyle) { places ->
+                            current.setFieldHudStyle(current.fieldHudStyle.withPlaces(places))
+                        }
+                    }
+                }
+            },
+            onAnswerBattleRetry = { retry ->
+                if (game === g && currentRuntime?.battleRetry?.answer(retry) == true) slots?.loadRetry()
+            })
             .also { s ->
                 L10n.apply(s.appLanguage, if (romOrigin) "IPKE" else code)
                 g.rewindEnabled = !nds && s.rewind
@@ -541,7 +641,7 @@ object PokeDaisyHost {
         var syncDsOptions: () -> Unit = {}
         playback = com.pokedaisy.app.companion.GameRuntime(
             com.pokedaisy.app.game.GameSession(PkApiCore, PkApiCore::callSafe) { where, error -> com.pokedaisy.app.companion.data.Logs.i("$where: $error") },
-            telemetry, iosPreferences, battle!!, PkApiCore, { gba || gameBoy || nds },
+            telemetry, gamePrefs, battle!!, PkApiCore, { gba || gameBoy || nds },
             configureField = { if (gba) PkApiCore.configureField(fieldTablesCrc) else false },
             disableField = { if (gba) g.postToEmu { PkApiCore.configureField(0) } },
             restoreOptionPatchesOnClose = false,
@@ -562,8 +662,8 @@ object PokeDaisyHost {
                     val dsHmOn = allowed && dsCart.hmFree && currentSettings.hmFree
                     com.pokedaisy.app.companion.data.HmFree.dsActive = dsHmOn
                     g.dsHmFree = dsHmOn
-                    g.ndsCpuBoost = iosPreferences.dsCpuBoost
-                    g.ndsScale = iosPreferences.dsResolution
+                    g.ndsCpuBoost = gamePrefs.dsCpuBoost
+                    g.ndsScale = gamePrefs.dsResolution
                 }
             }
             currentSettings.playbackChanged = { p.settingsChanged(currentSettings, currentSettings.ffActive, currentSettings.slowmoHeld) }
@@ -759,7 +859,7 @@ object PokeDaisyHost {
                 else null
             },
             config = { com.pokedaisy.app.companion.data.activeNativeConfig },
-            enabled = { iosPreferences.quickHatch },
+            enabled = { gamePrefs.quickHatch },
             onField = { p.onField },
             handedOver = { onMain { if (screen?.state?.side?.windowOpen == true) screen?.state?.hide() } },
         ).also { quickHatch = it }
@@ -817,7 +917,6 @@ object PokeDaisyHost {
                 if (dsFields.canPc()) dsFields.openPc(done) else sharedPc.open(done)
         }
         val currentSettings = settings!!
-        val romCrcKey = kotlinx.atomicfu.atomic<String?>(null)
         val currentCheats = p.bindCheats(
             supported = gba || nds,
             openStore = { romCrcKey.value?.let { key -> com.pokedaisy.app.cheats.CheatStore.forCrc(appFilesDir(), key) } },
@@ -894,7 +993,7 @@ object PokeDaisyHost {
                     )
                 }
                 if (gba) p.bindFlight {
-                    com.pokedaisy.app.companion.GameFlight(p.session, PkApiCore, iosPreferences, readSupport,
+                    com.pokedaisy.app.companion.GameFlight(p.session, PkApiCore, gamePrefs, readSupport,
                         kind = { telemetry.snapshot.value.game }, retail = telemetry::retailRom,
                         inBattle = { telemetry.snapshot.value.inBattle }, standing = { p.settledOnField && p.fieldState and com.pokedaisy.app.companion.data.GameField.LOCKED == 0 },
                         riding = { p.riding },
@@ -1073,8 +1172,13 @@ object PokeDaisyHost {
     /** Writes the running game's save and closes it; the companion goes back to waiting. */
     fun closeGame() {
         com.pokedaisy.app.Hotkeys.dsActive = { false }
+        com.pokedaisy.app.companion.ui.HudEditor.close()
         FeatureTips.endGame()
         stateError = null
+        healShow = null
+        itemToastReset = 0
+        activeRomPath = null
+        activeGamePrefs = iosPreferences
         game?.pause()
         steadyMusic?.close()
         steadyMusic = null

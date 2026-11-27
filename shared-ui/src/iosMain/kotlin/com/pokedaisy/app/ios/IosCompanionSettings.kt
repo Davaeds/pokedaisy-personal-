@@ -106,8 +106,13 @@ internal class IosCompanionSettings(
     private val levelUpAll: () -> com.pokedaisy.app.companion.FieldLevelUpAll? = { null },
     private val coop: IosCoopGame? = null,
     private val nds: Boolean = false,
+    private val prefs: com.pokedaisy.app.Prefs = iosPreferences,
+    private val gameSettingsStore: com.pokedaisy.app.companion.GameSettingsStore? = null,
+    private val onResetGameSettings: () -> Unit = {},
+    private val onEditHud: (() -> Unit)? = null,
+    private val onAnswerBattleRetry: (Boolean) -> Unit = {},
     private val stored: com.pokedaisy.app.companion.PrefsCompanionSettings =
-        com.pokedaisy.app.companion.PrefsCompanionSettings(iosPreferences,
+        com.pokedaisy.app.companion.PrefsCompanionSettings(prefs,
             languageRomCode = { romCode }, allowDisableResume = onDisableResume),
 ) : CompanionSettings, com.pokedaisy.app.companion.StoredCompanionSettings by stored {
     override val playerLookSupported get() = looks?.supported == true
@@ -135,7 +140,7 @@ internal class IosCompanionSettings(
     override fun setPlayerLook(look: String?) { if (coop?.refuseBattle() != true) looks?.select(look) }
 
     var canAutoRefill: () -> Boolean = { false }
-    override val repelRefill get() = iosPreferences.repelRefill
+    override val repelRefill get() = prefs.repelRefill
     override val repelRefillSupported get() = canAutoRefill()
     override val repelRefillBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_AUTO_REFILL)
     override fun setRepelRefill(on: Boolean) { playback()?.autoRefill?.set(on) }
@@ -148,9 +153,9 @@ internal class IosCompanionSettings(
     private fun flight() = playback()?.flight
     override val flyStyleSupported get() = flight()?.support() != null
     override val flightBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_FLIGHT)
-    override val flyStyle get() = flight()?.style ?: iosPreferences.flyStyle
+    override val flyStyle get() = flight()?.style ?: prefs.flyStyle
     override fun setFlyStyle(style: com.pokedaisy.app.companion.FlyStyle) { flight()?.setStyle(style) }
-    override val flightArea get() = flight()?.areaMode ?: iosPreferences.flightArea
+    override val flightArea get() = flight()?.areaMode ?: prefs.flightArea
     override fun setFlightArea(mode: com.pokedaisy.app.companion.FlightAreaMode) { flight()?.setArea(mode) }
     override val flightVehicle get() = flight()?.vehicle ?: com.pokedaisy.app.companion.data.FlightVehicle.BIRD
     override fun setFlightVehicle(vehicle: com.pokedaisy.app.companion.data.FlightVehicle) { flight()?.setVehicle(vehicle) }
@@ -180,11 +185,18 @@ internal class IosCompanionSettings(
     override val lowHpBeepBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_LOW_HP_BEEP)
     override val fieldPoisonSupported get() = playback()?.options?.fieldPoisonSupported == true
     override val fieldPoisonBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_FIELD_POISON)
-    override val battleRetry get() = iosPreferences.battleRetry
+    override val battleRetry get() = prefs.battleRetry
     override val battleRetryAsking get() = playback()?.battleRetry?.asking == true
     override val battleRetryBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_BOSS_RETRY)
     override fun setBattleRetry(on: Boolean) { playback()?.battleRetry?.set(on) }
-    override val shinyAlert get() = iosPreferences.shinyAlert
+    override fun answerBattleRetry(retry: Boolean) = onAnswerBattleRetry(retry)
+    private var itemPopupsState by mutableStateOf(prefs.itemPopups)
+    override val itemPopups get() = itemPopupsState
+    override fun setItemPopups(on: Boolean) {
+        prefs.itemPopups = on
+        itemPopupsState = on
+    }
+    override val shinyAlert get() = prefs.shinyAlert
     override val shinyHuntCount get() = playback()?.shinyAlert?.count ?: 0
     override val shinyAlertSupported get() = playback()?.shinyAlertSupported(PokeDaisyHost.telemetry.snapshot.value.game) == true
     override val shinyAlertBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_SHINY_ALERT)
@@ -206,6 +218,19 @@ internal class IosCompanionSettings(
     override val shownRows get() = SharedSetting.available(
         running = game != null, cheats = cheatHost()?.supported == true, gba = romCode != null && !nds,
     )
+    override val gameSettings get() = gameSettingsStore?.takeIf {
+        game != null && com.pokedaisy.app.companion.FlaggedFeatures.gameSettings
+    }?.control {
+        stored.refresh()
+        ffToggle = prefs.ffToggled
+        itemPopupsState = prefs.itemPopups
+        game?.rewindEnabled = !nds && rewind
+        applyPlayback()
+        optionsChanged()
+        gameScreen()?.refreshPicture()
+        gameScreen()?.refreshDsLayout()
+        onResetGameSettings()
+    }
 
     override val cheats get() = cheatHost()?.list.orEmpty()
     override fun setCheatsEnabled(on: Boolean) {
@@ -326,6 +351,7 @@ internal class IosCompanionSettings(
     override fun setPortraitUnderGame(on: Boolean) = IosTouchPreferences.setUnderGame(on)
     override val uprightUnderGame get() = IosTouchPreferences.underGame
     override fun editTouchLayout() = onEditTouch()
+    override val editHudLayout: (() -> Unit)? get() = onEditHud.takeIf { game != null }
     override fun feelVibration(strength: Int) = IosTouchPreferences.feel(strength)
 
     override val resumeGamesEditable = true
@@ -361,11 +387,11 @@ internal class IosCompanionSettings(
     override fun closeGame() = onClose()
     override fun restartGame() = onRestart()
 
-    override val lastBallButton get() = iosPreferences.lastBallButton
+    override val lastBallButton get() = prefs.lastBallButton
     override val lastBallBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_LAST_BALL)
     override fun setLastBallButton(on: Boolean) {
         val ball = playback()?.lastBall
-        if (ball != null) ball.set(on) else iosPreferences.lastBallButton = on
+        if (ball != null) ball.set(on) else prefs.lastBallButton = on
     }
 
     override val battleButtonsBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_BATTLE_BUTTONS)
@@ -374,7 +400,7 @@ internal class IosCompanionSettings(
 
     override val playbackBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IPAD_PLAYBACK)
 
-    private var ffToggle by mutableStateOf(iosPreferences.ffToggled)
+    private var ffToggle by mutableStateOf(prefs.ffToggled)
     override val ffToggled get() = ffToggle
     private var ffHeld by mutableStateOf(false)
     var slowmoHeld by mutableStateOf(false)
@@ -444,34 +470,38 @@ internal class IosCompanionSettings(
     override fun clearGbaControlBinding(btn: GbaControls.Btn) {
         bindings.clearGameButton(btn)
     }
-    override val dsResolution: Int? get() = if (nds || game == null) iosPreferences.dsResolution else null
+    override fun resetGbaControls() = bindings.resetGameButtons()
+    override fun resetHotkeys() = bindings.resetHotkeys()
+    override val dsResolution: Int? get() = if (nds || game == null) prefs.dsResolution else null
     override val dsGpuAvailable: Boolean get() = com.pokedaisy.app.core.PkApiCore.ndsGpuSupported != 0
     override fun setDsResolution(scale: Int) {
         if (!nds && game != null) return
         val clamped = scale.coerceIn(1, 8)
-        iosPreferences.dsResolution = clamped
+        prefs.dsResolution = clamped
         if (clamped > 1 && game != null) {
             DsGpuBootGuard.arm()
         }
         game?.ndsScale = clamped
     }
-    override val dsCpuBoost: Boolean? get() = if (nds) iosPreferences.dsCpuBoost else null
+    override val dsCpuBoost: Boolean? get() = if (nds) prefs.dsCpuBoost else null
     override val dsCpuBoostBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_DS_CPU_BOOST)
     override fun setDsCpuBoost(on: Boolean) {
         if (!nds) return
-        iosPreferences.dsCpuBoost = on
+        prefs.dsCpuBoost = on
         game?.ndsCpuBoost = on
     }
-    override val dsLayout: com.pokedaisy.app.companion.DsLayout? get() = if (nds) iosPreferences.dsLayout else null
+    override val dsLayout: com.pokedaisy.app.companion.DsLayout? get() = if (nds) prefs.dsLayout else null
     override val dsLayoutBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_DS_LAYOUT)
     override fun setDsLayout(layout: com.pokedaisy.app.companion.DsLayout) {
         if (!nds) return
-        iosPreferences.dsLayout = layout
+        prefs.dsLayout = layout
         gameScreen()?.refreshDsLayout()
     }
     override val hotkeyActions get() = com.pokedaisy.app.companion.GameActions.BASIC_ACTIONS + listOf(
         com.pokedaisy.app.Hotkeys.Action.QUICK_MENU,
         com.pokedaisy.app.Hotkeys.Action.ZOOM,
+        com.pokedaisy.app.Hotkeys.Action.SOFT_RESET,
+        com.pokedaisy.app.Hotkeys.Action.CLOSE_APP,
         com.pokedaisy.app.Hotkeys.Action.FREE_FLIGHT,
         com.pokedaisy.app.Hotkeys.Action.TOUCH_SCREEN,
         com.pokedaisy.app.Hotkeys.Action.DS_LAYOUT,
@@ -482,7 +512,8 @@ internal class IosCompanionSettings(
         com.pokedaisy.app.companion.QuickAction.REPEL, com.pokedaisy.app.companion.QuickAction.WILD,
         com.pokedaisy.app.companion.QuickAction.BIKE, com.pokedaisy.app.companion.QuickAction.ROD,
         com.pokedaisy.app.companion.QuickAction.SAVE_STATE, com.pokedaisy.app.companion.QuickAction.LOAD_STATE,
-        com.pokedaisy.app.companion.QuickAction.FF, com.pokedaisy.app.companion.QuickAction.COMPANION,
+        com.pokedaisy.app.companion.QuickAction.FF, com.pokedaisy.app.companion.QuickAction.TURBO,
+        com.pokedaisy.app.companion.QuickAction.COMPANION,
         com.pokedaisy.app.companion.QuickAction.TOUCH_SCREEN)
     override val quickMenuBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.REGISTERED_ITEMS)
         ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_GB_FIELD_ACTIONS)
@@ -526,18 +557,18 @@ internal class IosCompanionSettings(
         if (game.expanded) game.camera.changeExpandedZoom(iosPreferences, cameraRomKey, step)
     }
 
-    override val lookAround get() = iosPreferences.lookAround
-    override fun setLookAround(on: Boolean) { iosPreferences.lookAround = on; gameScreen()?.refreshPicture() }
-    override val expandZoomOnText get() = iosPreferences.expandZoomOnText
-    override fun setExpandZoomOnText(on: Boolean) { iosPreferences.expandZoomOnText = on; gameScreen()?.refreshPicture() }
+    override val lookAround get() = prefs.lookAround
+    override fun setLookAround(on: Boolean) { prefs.lookAround = on; gameScreen()?.refreshPicture() }
+    override val expandZoomOnText get() = prefs.expandZoomOnText
+    override fun setExpandZoomOnText(on: Boolean) { prefs.expandZoomOnText = on; gameScreen()?.refreshPicture() }
     override val overlayChoices get() = IosOverlays.choices.map { (choice, label) -> choice.key to label }
-    override val overlay get() = iosPreferences.overlay
+    override val overlay get() = prefs.overlay
     override val overlayRevision get() = IosOverlays.revision
     override val overlayBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_OVERLAY_IMPORTS)
         ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_SCREEN_BORDERS)
     override fun setOverlay(key: String) {
         if (key.isNotEmpty() && com.pokedaisy.app.overlay.OverlayChoice.of(key) == com.pokedaisy.app.overlay.OverlayChoice.None) return
-        iosPreferences.overlay = key
+        prefs.overlay = key
         gameScreen()?.refreshPicture()
     }
     override val importOverlay: (((com.pokedaisy.app.companion.OverlayImport.Completed) -> Unit) -> Unit) get() = { done ->

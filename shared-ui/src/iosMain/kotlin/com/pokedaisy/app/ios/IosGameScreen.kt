@@ -166,8 +166,8 @@ internal class IosGameScreen(
     private val gameBoy: Boolean,
     private val nds: Boolean = false,
     private val romCode: String = "",
+    private val prefs: com.pokedaisy.app.Prefs = iosPreferences,
 ) {
-    private val prefs = iosPreferences
     private val repeatClock = TimeSource.Monotonic.markNow()
     private fun menuTime() = repeatClock.elapsedNow().toDouble(DurationUnit.SECONDS)
     val back = CompanionBack()
@@ -217,6 +217,7 @@ internal class IosGameScreen(
     val expanded get() = pictureAspect == GameAspect.WIDE && expandedSupported
     private val stretched get() = pictureAspect == GameAspect.STRETCH
     private var companionShaders by mutableStateOf(readCompanionShaders())
+    private var gameShaders by mutableStateOf(readGameShaders())
     private var companionCell by mutableStateOf(0f)
 
     // --- DS layout, floating window, transition hold & battle strip state ---
@@ -373,8 +374,11 @@ internal class IosGameScreen(
 
     private fun readCompanionShaders() = CompanionShaders.settings(
         prefs.gbaColors, prefs.screenFilter, prefs.gridStrength, prefs.companionShaders)
+    private fun readGameShaders() = CompanionShaders.settings(
+        prefs.gbaColors, prefs.screenFilter, prefs.gridStrength, true)
     fun refreshPicture() {
         companionShaders = readCompanionShaders()
+        gameShaders = readGameShaders()
         pictureAspect = prefs.gameAspect
         gameOverlays.key = prefs.overlay
         expandedSupported = game?.wideSupported == true
@@ -532,11 +536,15 @@ internal class IosGameScreen(
             val upright = maxHeight >= maxWidth
             density = LocalDensity.current.density
             portraitGripHeight = with(LocalDensity.current) { (rememberGbaTextMetrics().u.toPx() * 24).roundToInt() }
-            val effect = IosCompanionEffects.effect(companionShaders,
-                companionCell.takeIf { it > 0f } ?: CompanionShaders.cellSize(0f, density))
+            val lightCompanion = com.pokedaisy.app.companion.LightCompanion.on
+            val cellPx = companionCell.takeIf { it > 0f } ?: CompanionShaders.cellSize(0f, density)
+            val effect = if (lightCompanion) null else IosCompanionEffects.effect(companionShaders, cellPx)
+            val gameEffect = if (lightCompanion) null else IosCompanionEffects.effect(gameShaders, cellPx)
             // Tabs and grips clipped, as on Android: an unclipped shader effect smears its layer's edge pixels past it.
             val chrome = Modifier.graphicsLayer { renderEffect = effect }
             val chromeTabs = Modifier.graphicsLayer { renderEffect = effect; clip = effect != null }
+            val gameChrome = Modifier.graphicsLayer { renderEffect = gameEffect }
+            val gameScreenChrome = Modifier.graphicsLayer { renderEffect = gameEffect; clip = gameEffect != null }
             val compactText = minOf(maxWidth, maxHeight) >= 600.dp
             val visible = IosTouchPreferences.visible
             val barHeight = if (statusBar == null) 0 else with(LocalDensity.current) { statusBarHeight().roundToPx() }
@@ -598,7 +606,7 @@ internal class IosGameScreen(
                             bottomScreen = { mod, inlineInputAllowed ->
                                 NdsBottomScreen(
                                     buffer = game.ndsBottomBuffer,
-                                    modifier = mod,
+                                    modifier = mod.then(gameScreenChrome),
                                     stretch = true,
                                     centerVertically = true,
                                     inputEnabled = allowStylus && inlineInputAllowed && !dsHolding,
@@ -652,7 +660,8 @@ internal class IosGameScreen(
                                 dsWindowOpen = false
                                 clearDsBattleOverlayState()
                             },
-                            battleOverlay = { Box(chrome, propagateMinConstraints = true) { dsBattleOverlay() } },
+                            bottomScreenEffect = gameScreenChrome,
+                            battleOverlay = { Box(gameChrome, propagateMinConstraints = true) { dsBattleOverlay() } },
                         )
                     } else {
                         SideEffect {
@@ -682,7 +691,7 @@ internal class IosGameScreen(
                         val panelContent: @Composable () -> Unit = {
                             Box(chrome, propagateMinConstraints = true) {
                                 SidePanelHost(window = !upright && state.side.isWindow, onClose = state::hide, keys = keys,
-                                    compactText = compactText, content = companion)
+                                    compactText = compactText, fullScreen = state.side.fullScreen, content = companion)
                             }
                         }
                         if (nds && upright && game != null) {
@@ -693,7 +702,7 @@ internal class IosGameScreen(
                                 screen = { mod ->
                                     NdsBottomScreen(
                                         buffer = game.ndsBottomBuffer,
-                                        modifier = mod,
+                                        modifier = mod.then(gameScreenChrome),
                                         inputEnabled = allowStylus,
                                         isInputEnabled = { stylusEnabled },
                                         onTouch = game::ndsTouch,
@@ -1026,6 +1035,7 @@ private fun DsStageUnderlay(
     onDismiss: () -> Unit,
     onWindowOpenChanged: (Boolean) -> Unit,
     onDisposeUnderlay: () -> Unit,
+    bottomScreenEffect: Modifier,
     battleOverlay: @Composable () -> Unit,
 ) {
     DisposableEffect(Unit) {
@@ -1118,7 +1128,7 @@ private fun DsStageUnderlay(
     ) { modifier ->
         NdsBottomScreen(
             buffer = game.ndsBottomBuffer,
-            modifier = modifier,
+            modifier = modifier.then(bottomScreenEffect),
             stretch = true,
             centerVertically = true,
             inputEnabled = allowStylus && !holding,

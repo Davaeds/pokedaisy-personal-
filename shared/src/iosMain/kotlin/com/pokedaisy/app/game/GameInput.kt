@@ -26,6 +26,14 @@ class GameInput internal constructor(
         { GCController.controllers().mapNotNull { (it as? GCController)?.extendedGamepad } }, IosGameInputBindings::load)
     var touchKeys = 0
     var touchTurbo = 0
+    /** Latched turbo buttons (QUICK MENU > TURBO A): holding a latched button mashes it until toggled off. */
+    var turboLatch: Int
+        get() = buttons.input.turboLatch
+        set(value) {
+            if (buttons.input.turboLatch == value) return
+            buttons.input.turboLatch = value
+            publishSnapshot()
+        }
     /** On-screen X/Y are canonical controller keys, so the existing bindings and hotkeys decide their meaning. */
     var touchButtonKeys: Set<Int> = emptySet()
     /** A DS game runs: hardware keys follow GAME BUTTONS' DS map (X/Y -> CoreKey.X / CoreKey.Y). */

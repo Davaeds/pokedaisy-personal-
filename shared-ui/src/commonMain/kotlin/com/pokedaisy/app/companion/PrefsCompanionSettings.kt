@@ -15,6 +15,11 @@ class PrefsCompanionSettings(
 ) : StoredCompanionSettings {
     enum class Change { PLAYBACK, FIELD_OPTIONS, PICTURE }
     var changed: (Change) -> Unit = {}
+    fun refresh() {
+        hudRevision++
+        statusBarRevision++
+        performanceRevision++
+    }
     override val battleButtons get() = hudRevision.let { prefs.battleButtons }
     override fun setBattleButtons(on: Boolean) { prefs.battleButtons = on; hudRevision++ }
     private var hudRevision by mutableIntStateOf(0)

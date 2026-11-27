@@ -1749,14 +1749,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override fun clearGbaControlBinding(btn: GbaControls.Btn) {
             gameBindings.clearGameButton(btn)
         }
-        override fun resetGbaControls() {
-            GbaControls.resetBindings(controlsDir)
-            input.setControls(GbaControls.load(controlsDir))
-        }
-        override fun resetHotkeys() {
-            Hotkeys.resetBindings(controlsDir)
-            hotkeys = Hotkeys.load(controlsDir)
-        }
+        override fun resetGbaControls() = gameBindings.resetGameButtons()
+        override fun resetHotkeys() = gameBindings.resetHotkeys()
         override val buttonGroup get() = if (romIsNds) GbaControls.Group.DS else GbaControls.Group.GBA
         override val hotkeysEnabled get() = hotkeysOn
         override fun setHotkeysEnabled(on: Boolean) {
@@ -1975,15 +1969,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override val gameBlocked get() = romBlocked != null
         // SETTINGS FOR: this game's own settings (GameSettings.kt). Made only here, never in the top screen's Settings.
         override val gameSettings get() = gameSettingsKey?.takeIf { com.pokedaisy.app.companion.FlaggedFeatures.gameSettings }?.let {
-            object : com.pokedaisy.app.companion.GameSettingsControl {
-                override val thisGame get() = ownSettings.thisGame()
-                override fun setThisGame(on: Boolean) = ownSettings.setThisGame(on)
-                override val overridden get() = ownSettings.overridden()
-                override fun reset() {
-                    ownSettings.forgetAll()
-                    runOnUiThread { reapplyGameSettings() }
-                }
-            }
+            ownSettings.control { runOnUiThread { reapplyGameSettings() } }
         }
         override val romFileName get() = rom?.name ?: "(none)"
         override val coopEnabled get() = coopOn
@@ -4592,11 +4578,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 onPanel = { hudPanelOpen.value = it },
             ) else androidx.compose.runtime.CompositionLocalProvider(
                 // POKéMON PICTURES (the Game Boy games, `pokemonPicturesOffered`): the HUD's party shows the front pictures too.
-                com.pokedaisy.app.companion.ui.LocalPokemonPictures provides snap.pokedex?.tables?.takeIf {
-                    // The switch's version first: Prefs isn't Compose state, and a flip should show at once.
-                    com.pokedaisy.app.companion.PokemonPicturesSwitch.version >= 0 &&
-                        hudPrefs.pokemonPictures && com.pokedaisy.app.companion.ui.pokemonPicturesOffered(snap.game)
-                },
+                com.pokedaisy.app.companion.ui.LocalPokemonPictures provides
+                    com.pokedaisy.app.companion.ui.fieldHudPokemonPictures(snap, hudPrefs),
             ) { com.pokedaisy.app.companion.ui.FieldHud(
                 snap, shown && !dsWindowUp, hudStyle.value,
                 modifier = androidx.compose.ui.Modifier.graphicsLayer { alpha = hudAlpha },
@@ -4615,9 +4598,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             ) }
             // MOVE ADVICE: the card over the game while its summary asks which move to forget (also in a battle or a menu,
             // where the HUD itself is hidden).
-            if (hudOn.value && !hudUpright.value && snap.moveLearning != null && hudStyle.value.shows(com.pokedaisy.app.companion.FieldHudPart.MOVE_ADVICE)) {
-                com.pokedaisy.app.companion.ui.MoveLearningHudCard(snap, hudStyle.value)
-            }
+            com.pokedaisy.app.companion.ui.MoveLearningOverlay(hudOn.value, hudUpright.value, snap, hudStyle.value)
             // A DS game: the game's own buttons over the end of its text box, driven like Gen 3's menus.
             if (romIsNds) {
                 // A DS battle's menu is drawn by the floating window's view, under its dim ([buildDsStageViews]).
@@ -4679,36 +4660,17 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                     cardModifier = androidx.compose.ui.Modifier.width(maxWidth * if (narrow) 0.94f else 0.54f),
                     maxWidth = maxWidth, onAnswer = ::answerBattleRetry,
                 )
-                com.pokedaisy.app.companion.ui.SpoilerAskHost(
-                    active = !tipsOnCompanion.value, roomy = false, onCompanion = false,
-                    modifier = androidx.compose.ui.Modifier.padding(top = clearTop + 8.dp),
-                    cardModifier = androidx.compose.ui.Modifier.width(maxWidth * if (narrow) 0.94f else 0.54f),
-                    maxWidth = maxWidth,
-                )
-                // RetroAchievements' popups and challenge / tracker indicators, while no companion is on screen (a DS
-                // game's touch screen in its place, one screen's closed window): GitHub #500.
-                com.pokedaisy.app.companion.ui.AchievementPopupHost(
-                    RetroAchievements, androidx.compose.ui.Modifier.padding(top = clearTop + 8.dp), overGame = true,
-                )
-                val companionSeen by androidx.compose.runtime.produceState(true) {
-                    while (true) {
-                        value = com.pokedaisy.app.companion.ui.AchievementPopupRoute.companionSeen()
-                        kotlinx.coroutines.delay(500)
-                    }
-                }
-                // ITEM POPUPS: a bag gain, a small card top centre (clear of the HUD's corners and the area's name).
-                if (itemToastOn.value) com.pokedaisy.app.companion.ui.ItemToastHost(
-                    snap.items, snap.connected, snap.hasData, itemToastReset.intValue, snap.frameCounter,
-                    androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopCenter).padding(top = clearTop + 8.dp),
-                )
-                if (!companionSeen) {
-                    val clearBottom = with(androidx.compose.ui.platform.LocalDensity.current) { hudClear.value.second.toDp() }
-                    com.pokedaisy.app.companion.ui.AchievementIndicators(
-                        RetroAchievements,
-                        androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(end = 8.dp, bottom = clearBottom + 8.dp),
-                    )
-                }
             }
+            com.pokedaisy.app.companion.ui.GameOverlayAlerts(
+                snapshot = snap,
+                achievements = RetroAchievements,
+                itemPopupsOn = itemToastOn.value,
+                itemToastReset = itemToastReset.intValue,
+                clearTopPx = hudClear.value.first,
+                clearBottomPx = hudClear.value.second,
+                spoilersActive = !tipsOnCompanion.value,
+                roomy = false,
+            )
         }
         androidx.compose.runtime.LaunchedEffect(Unit) {
             gameTips.run(
