@@ -29,6 +29,7 @@ In the GBA games (FireRed, LeafGreen, Emerald, Ruby, Sapphire in every language,
 - A row of buttons under the map has one for each floor. Yours has a pin on it. Tap another floor to look around it, and `ME` to come back to yours. When you take the stairs, the map follows you. In a place with many floors, slide the row to reach the rest.
 - Floors are named the way the game names them (`B1F`, `1F`, `5F`, `RF` for a rooftop). Where the game doesn't name them, they're numbered in the game's own order. Some caves have more than one part on the same floor: those show as `3F`, `3F-2` and so on.
 - The magnifier shows the map at the game's own size around you. Drag it to look around, and tap the magnifier again to see the whole floor.
+- Pinch with two fingers to zoom in or out to any size in between, up to four times the game's size. Pinching all the way out shows the whole floor again.
 - `REGION MAP` takes you to the region map, and `AREA MAP` there takes you back. Your pick holds until you leave for somewhere else; the next cave or building starts on its own map again.
 
 The HUD's minimap follows the same pick: in a big cave or building it shows the floor around you, zoomed out to about three screens of it, with the floor's name next to the place's. Tap it for the whole floor.

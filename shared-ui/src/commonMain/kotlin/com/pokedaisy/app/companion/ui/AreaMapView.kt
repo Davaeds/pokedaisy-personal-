@@ -2,7 +2,7 @@ package com.pokedaisy.app.companion.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,8 +90,9 @@ private fun rememberAreaImage(id: AreaMap.MapId): ImageBitmap? {
 
 /**
  * The MAP tab's AREA map: the floor the player is on drawn whole (fitted to the tab, or at the game's own size around
- * the player with ZOOM, dragged to look around), their head where they stand; over it the place and floor with ME /
- * REGION MAP / ZOOM, under it a chip per floor.
+ * the player with ZOOM), their head where they stand; over it the place and floor with ME / REGION MAP / ZOOM, under it
+ * a chip per floor. Two fingers zoom from fitted to [MAX_ZOOM] times the game's size around where they pinch, one drags
+ * a map bigger than the tab; a zoomed map follows the player, the drag kept as an offset from them.
  */
 @Composable
 fun AreaMapPane(area: AreaMap.Area, snapshot: SnapshotView, onRegion: () -> Unit, modifier: Modifier = Modifier) {
@@ -100,14 +102,20 @@ fun AreaMapPane(area: AreaMap.Area, snapshot: SnapshotView, onRegion: () -> Unit
     var shown by remember(area) { mutableStateOf(area.indexOf(here).coerceAtLeast(0)) }
     // Back to the player's floor when they take the stairs.
     LaunchedEffect(here) { area.indexOf(here).takeIf { it >= 0 }?.let { shown = it } }
-    var zoomed by remember { mutableStateOf(false) }
-    var pan by remember(shown, zoomed) { mutableStateOf(Offset.Zero) }
+    // Screen pixels a map pixel; null = fitted to the tab. ZOOM flips fitted / the game's size, a pinch anything between
+    // fitted and [MAX_ZOOM] times that.
+    var scale by remember(shown) { mutableStateOf<Float?>(null) }
+    val zoomed = scale != null
+    var pan by remember(shown) { mutableStateOf(Offset.Zero) }
     val floor = area.floors[shown]
     val onFloor = floor.id == here
+    // The point the zoomed view centres on (in map pixels): the player, or the floor's middle on another floor.
+    val focus by rememberUpdatedState(if (onFloor) Offset(snapshot.x * 16 + 8f, snapshot.y * 16 + 8f) else null)
     val image = rememberAreaImage(floor.id)
     val style = MapLabelStyle.of(snapshot.game)
     val head = regionMapBitmap(style.headAsset(snapshot.playerGender, snapshot.game))
     val headImage = remember(head) { head }
+    val gbaPx = with(LocalDensity.current) { u.toPx() }
     Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(u * 4)) {
         // The place and floor, REGION MAP, ZOOM: a bar over the map (the map stays whole under it).
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 4)) {
@@ -115,32 +123,47 @@ fun AreaMapPane(area: AreaMap.Area, snapshot: SnapshotView, onRegion: () -> Unit
             if (!onFloor) OptionButton(tr("ME"), m, emphasis = true, onClick = { area.indexOf(here).takeIf { it >= 0 }?.let { shown = it } })
             OptionButton(tr("REGION MAP"), m, onClick = onRegion)
             OptionButton(
-                null, rememberGbaTextMetrics(), onClick = { zoomed = !zoomed }, contentDescription = tr("ZOOM"),
+                null, rememberGbaTextMetrics(), onClick = { scale = if (zoomed) null else gbaPx; pan = Offset.Zero },
+                contentDescription = tr("ZOOM"),
                 pixelIcon = if (zoomed) PixelIcons.zoomOut else PixelIcons.zoomIn,
             )
         }
         Box(Modifier.weight(1f).fillMaxWidth().clip(PixelRoundedShape(u * 2)).background(Color.Black)) {
             if (image != null) Canvas(
-                Modifier.fillMaxSize().pointerInput(zoomed, shown) {
-                    if (zoomed) detectDragGestures { _, drag -> pan += drag }
+                Modifier.fillMaxSize().pointerInput(image, shown) {
+                    detectTransformGestures { centroid, drag, zoom, _ ->
+                        val room = Offset(size.width.toFloat(), size.height.toFloat())
+                        val fit = minOf(room.x / image.width, room.y / image.height)
+                        val s0 = scale ?: fit
+                        val s1 = (s0 * zoom).coerceIn(fit, gbaPx * MAX_ZOOM)
+                        if (s1 <= fit * 1.001f && s0 * zoom <= fit) { scale = null; pan = Offset.Zero; return@detectTransformGestures }
+                        val f = focus ?: Offset(image.width / 2f, image.height / 2f)
+                        // Where the map's corner is now, then zoomed about the fingers and moved with them.
+                        val left0 = areaPlace(image.width * s0, room.x, f.x * s0, if (scale == null) 0f else pan.x, fitted = scale == null)
+                        val top0 = areaPlace(image.height * s0, room.y, f.y * s0, if (scale == null) 0f else pan.y, fitted = scale == null)
+                        val left1 = centroid.x - (centroid.x - left0) * (s1 / s0) + drag.x
+                        val top1 = centroid.y - (centroid.y - top0) * (s1 / s0) + drag.y
+                        scale = s1
+                        // Kept as an offset from centring on the focus (so the view follows the player), within the map.
+                        pan = Offset(
+                            areaPan(image.width * s1, room.x, f.x * s1, left1),
+                            areaPan(image.height * s1, room.y, f.y * s1, top1),
+                        )
+                    }
                 },
             ) {
-                val gba = u.toPx()
-                val s = if (zoomed) gba else minOf(size.width / image.width, size.height / image.height)
+                val s = scale ?: minOf(size.width / image.width, size.height / image.height)
                 val w = image.width * s
                 val h = image.height * s
-                // Fitted: centred. Zoomed: the player (or the floor's middle) in the middle, the map kept on screen.
-                val focusX = if (onFloor) (snapshot.x * 16 + 8) * s else w / 2
-                val focusY = if (onFloor) (snapshot.y * 16 + 8) * s else h / 2
-                fun place(len: Float, room: Float, focus: Float, p: Float) =
-                    if (len <= room) (room - len) / 2 else (room / 2 - focus + p).coerceIn(room - len, 0f)
-                val left = if (zoomed) place(w, size.width, focusX, pan.x) else (size.width - w) / 2
-                val top = if (zoomed) place(h, size.height, focusY, pan.y) else (size.height - h) / 2
+                // Fitted: centred. Zoomed: the player (or the floor's middle) in the middle and the drag, the map kept on screen.
+                val f = focus ?: Offset(image.width / 2f, image.height / 2f)
+                val left = areaPlace(w, size.width, f.x * s, pan.x, fitted = !zoomed)
+                val top = areaPlace(h, size.height, f.y * s, pan.y, fitted = !zoomed)
                 drawImage(
                     image, dstOffset = IntOffset(left.toInt(), top.toInt()), dstSize = IntSize(w.toInt(), h.toInt()),
                     filterQuality = FilterQuality.None,
                 )
-                if (onFloor) drawHead(headImage, left + (snapshot.x * 16 + 8) * s, top + (snapshot.y * 16 + 8) * s, maxOf(s, gba), style.cursorColor)
+                if (onFloor) drawHead(headImage, left + (snapshot.x * 16 + 8) * s, top + (snapshot.y * 16 + 8) * s, maxOf(s, gbaPx), style.cursorColor)
             }
         }
         // A button per floor: the one shown red, the player's with their pin. Big enough to hit: the buttons share the
@@ -172,6 +195,18 @@ fun AreaMapPane(area: AreaMap.Area, snapshot: SnapshotView, onRegion: () -> Unit
         }
     }
 }
+
+/** How far two fingers zoom an AREA map: this many times the game's own size. */
+private const val MAX_ZOOM = 4f
+
+/** Where a map [len] long starts in [room]: centred when it fits (or [fitted]), else [focus] in the middle moved by
+ * [pan], kept covering the room. */
+private fun areaPlace(len: Float, room: Float, focus: Float, pan: Float, fitted: Boolean): Float =
+    if (fitted || len <= room) (room - len) / 2 else (room / 2 - focus + pan).coerceIn(room - len, 0f)
+
+/** The pan that puts a map [len] long at [start] (within what [areaPlace] allows). */
+private fun areaPan(len: Float, room: Float, focus: Float, start: Float): Float =
+    if (len <= room) 0f else start.coerceIn(room - len, 0f) - (room / 2 - focus)
 
 /** A floor button's width (least, most) and least height in GBA pixels: a thumb's width on the Thor's bottom screen. */
 private const val FLOOR_MIN_W = 40
