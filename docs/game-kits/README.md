@@ -91,6 +91,50 @@ base = '1f1c08fb'            # the CRC32 of a game EXPAND knows
 gmain = 0x030022C0           # only addresses (pk_wide.h's names, lower case)
 ```
 
+### Several builds in one kit
+
+A game with several builds (versions, a QoL edition, a language) can be one kit. `[game]` holds what they share (title,
+engine, code, size), and each build gets a `[build.<name>]` table with its own `version` and hashes. A build where
+something moved gets its own `[build.<name>.config]` (and `[build.<name>.wide]` / `[build.<name>.names]`) with only what
+differs: it builds on the kit's `[config]`, and a record spelled out there without a `base` starts from the kit's.
+
+```toml
+[game]
+title = 'My Hack'
+engine = 'emerald'
+code = 'BPEE'
+
+[build.v2-0]
+version = '2.0'
+sha1 = '...'
+
+[build.v2-1]
+version = '2.1'
+sha1 = '...'
+
+[build.v2-1.config.pokedex]   # 2.1 moved its Pokedex entries; the rest is 2.0's
+entries = 0x09260000
+```
+
+### A game with its own Pokémon, moves or items
+
+A game that added species, moves or items past its base game's tells the app where its own tables are, in `[names]`.
+The kit holds only the addresses; the names are read from the player's ROM when the game starts.
+
+```toml
+[names]
+species = 0x08F2B790      # its species names (11 bytes each), and how many
+speciesCount = 1200
+baseStats = 0x08F186E0    # its base stats (28 bytes each): types, growth rates
+moves = 0x09D30258        # its move names (13 bytes each)
+moveCount = 1001
+battleMoves = 0x09D86419  # its move data (12 bytes each): power, type
+items = 0x08FC2C7C        # its item records (a 14-byte name first)
+itemCount = 900
+typeChart = 0x0831ACE8
+mixedCase = true          # its names are written "Bulbasaur", not "BULBASAUR"
+```
+
 `python3 scripts/kit_check.py --hash <ROM>` prints the `[game]` lines for your ROM. If it prints two SHA-1s, list both:
 the library hashes the file, the game hashes the ROM with bytes 0xC4 to 0xC9 cleared, and a few ROMs differ there.
 

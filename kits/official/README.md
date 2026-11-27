@@ -7,6 +7,8 @@ dl.pokedaisy.com/kits/v1/, where the app's OFFICIAL KITS AUTO reads them. Only t
 (`~/.config/pokedaisy/kit-signing/`). An official kit is our own support, so the rules for a game in the app apply: no
 blocked game (the signing refuses one), and no kit pitched to a ROM hack's team.
 
+Published so far: `hyper-emerald/` (Hyper Emerald Lost Artifacts v5.7, two builds).
+
 ```toml
 # kits/official/index.toml
 revoked = ['official.some-game:2']   # versions to take off every device

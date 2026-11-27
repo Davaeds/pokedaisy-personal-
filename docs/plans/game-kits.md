@@ -294,6 +294,16 @@ record shapes as new named readers, and raw ROM patches (inside the emulator, wi
   computer, `--hash` for a ROM's `[game]` lines), `scripts/kit_draft.py` (a hack edited in place: its moved ROM tables
   found through the code's pointers, checked on Odyssey against its real config), and a Claude Code skill,
   `docs/game-kits/make-game-kit/SKILL.md`.
+- **Builds and names** (2026-11-27): `[build.<name>]` tables (each matched by its own hashes, its
+  `[build.<name>.config]` built on the kit's with `KitNode(inherit = true)`: a record table without a base starts from the
+  inherited record; `GameKit.matchable()`, `GameKitRegistry` matches builds), and `[names]` (`KitNames`, read by
+  `KitText` into a `HackText` the Poller lays over the base game's: species / move / item names, base stats' types and
+  growth, move power and type, the type chart). `kit_check.py` checks both (`--official` for ours).
+- **The first official kit** (2026-11-27): Hyper Emerald, Lost Artifacts v5.7 bugfix 2 and EN+QoL
+  (`kits/official/hyper-emerald/`): drafted by `kit_draft.py`, its names tables found the same way, checked on a new
+  game played headless (`hyper_emerald` fixture, `HyperEmeraldKitTest`). Staged by `publish_kits.py` into
+  `build/kits/v1/`, not uploaded. EXPAND isn't in the kit: an in-place hack of retail gets it from `RetailEngine`'s
+  proof when that holds (not checked for this game).
 - **Tests**: `GameKitTest` (every built-in config read back as a kit, bad kits, signatures, RFC 8032), `OfficialKitIndexTest`,
   `KitWideTest`, app `GameKitFilesTest`; ui-preview `settings-game-kits*`.
 

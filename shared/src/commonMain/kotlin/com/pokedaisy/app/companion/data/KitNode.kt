@@ -13,7 +13,14 @@ import com.pokedaisy.app.companion.kits.KitValue
  * otherwise do nothing quietly). Numbers go through [KitValueRules]: a kit's values stay in the ranges the app's own
  * configs use.
  */
-class KitNode internal constructor(private val doc: KitTomlDoc, private val table: KitTomlTable, val path: String) {
+class KitNode internal constructor(
+    private val doc: KitTomlDoc,
+    private val table: KitTomlTable,
+    val path: String,
+    /** A build's table ([build.<name>.config]): a record spelled out without a `base` starts from the one the build
+     * inherits, not from nothing (gamedata's own rule, which the kit's main [config] keeps). */
+    private val inherit: Boolean = false,
+) {
     private val read = HashSet<String>()
     private val children = ArrayList<KitNode>()
 
@@ -217,14 +224,14 @@ class KitNode internal constructor(private val doc: KitTomlDoc, private val tabl
     }
 
     /** A record: named like [ref], or spelled out as the table under this one (`[config.pokedex]`). */
-    fun <T> record(name: String, def: T, nullable: Boolean, refs: ((String) -> T)?, build: (KitNode, String?) -> T): T {
+    fun <T> record(name: String, def: T, nullable: Boolean, refs: ((String) -> T)?, build: (KitNode, String?, T?) -> T): T {
         val sub = doc.table("${table.name}.$name")
         if (sub != null) {
             if (name in table.entries) fail(name, "is set here and spelled out in [${sub.name}]")
             read += name
-            val node = KitNode(doc, sub, "$path.$name")
+            val node = KitNode(doc, sub, "$path.$name", inherit)
             children += node
-            return build(node, node.baseName())
+            return build(node, node.baseName(), if (inherit) def else null)
         }
         return ref(name, def, nullable, refs)
     }

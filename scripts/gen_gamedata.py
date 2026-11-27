@@ -786,8 +786,8 @@ def kit_arg(s, n, refs, fns, required):
     nullable = "true" if f["nullable"] else "false"
     if "record" in f:
         rcls = load_schema(f["record"])["class"]
-        expr = (f"t.record{tparam}(\"{n}\", {default}, {nullable}, {ref_fn}) {{ node, base -> "
-                f"{kit_fn('kitBuild', rcls)}(node, base?.let {{ {kit_fn('kitBase', rcls)}(it) }}) }}")
+        expr = (f"t.record{tparam}(\"{n}\", {default}, {nullable}, {ref_fn}) {{ node, base, current -> "
+                f"{kit_fn('kitBuild', rcls)}(node, base?.let {{ {kit_fn('kitBase', rcls)}(it) }} ?: current) }}")
     elif f["type"] == "ref":
         expr = f"t.ref{tparam}(\"{n}\", {default}, {nullable}, {ref_fn})"
     else:

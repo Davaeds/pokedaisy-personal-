@@ -41,6 +41,9 @@ def main():
         d = os.path.join(SRC, name)
         if not os.path.isfile(os.path.join(d, "kit.toml")):
             continue
+        check = subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), "kit_check.py"), d, "--official"])
+        if check.returncode:
+            sys.exit(f"publish_kits: {name} doesn't pass kit_check.py")
         kit = tomllib.load(open(os.path.join(d, "kit.toml"), "rb"))["kit"]
         kid, version = kit["id"], kit["version"]
         file = f"{kid}-{version}.pdkit"

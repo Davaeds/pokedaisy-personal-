@@ -47,7 +47,18 @@ data class GameKit(
     val minApp: String? = null,
     /** Its EXPAND / field reads ([KitWide]); null = none. */
     val wide: KitWide? = null,
-)
+    /** Where its own names and data are in the ROM ([KitNames]); null = its base game's. */
+    val names: KitNames? = null,
+    /** Its other builds (`[build.<name>]`): each a whole kit for one build, its config / wide / names the kit's with the
+     * build's own on top. Empty for a one-build kit. */
+    val builds: List<GameKit> = emptyList(),
+    /** The build's name ("v5-7-bugfix-2"); null for the kit's own [game]. */
+    val buildName: String? = null,
+) {
+    /** Every build this kit can match: its own [game] (when that names a ROM) and each of [builds]. */
+    fun matchable(): List<GameKit> =
+        (if (game.sha1s.isNotEmpty() || game.crc32s.isNotEmpty()) listOf(copy(builds = emptyList())) else emptyList()) + builds
+}
 
 object GameKits {
     const val FORMAT = 1
@@ -62,8 +73,6 @@ object GameKits {
     /** [text] (a kit.toml) as a kit; [official] = its package's signature held ([KitPackage]). */
     fun read(text: String, official: Boolean): GameKit {
         val doc = KitToml.parse(text)
-        val known = setOf("", "kit", "game", "config", "wide")
-        doc.tables.keys.firstOrNull { it !in known && !it.startsWith("config.") }?.let { throw KitError("A kit has no [$it] table") }
         val root = Fields(doc.table("")!!, "")
         if (root.num("format") != FORMAT.toLong()) throw KitError("This kit is format ${root.raw("format")}; this app reads format $FORMAT")
         root.done()
@@ -79,37 +88,72 @@ object GameKits {
         k.done()
 
         val g = Fields(doc.table("game") ?: throw KitError("The kit has no [game] table"), "game")
-        val engineId = g.str("engine")
-        val game = KitGame(
-            title = g.label("title"),
-            gameVersion = g.labelOrNull("version"),
-            engine = KitEngine.entries.firstOrNull { it.id == engineId } ?: throw KitError("The game's engine is firered or emerald"),
-            code = g.strOrNull("code")?.also { if (!CODE.matches(it)) throw KitError("The game's code is 4 capitals or digits") },
-            sha1s = g.strs("sha1").map { it.lowercase() }.onEach { if (!SHA1.matches(it)) throw KitError("A sha1 is 40 hex digits") }.toSet(),
-            crc32s = g.strs("crc32").map { it.lowercase() }.onEach { if (!CRC.matches(it)) throw KitError("A crc32 is 8 hex digits") }.toSet(),
-            sizes = g.nums("size").onEach { if (it !in 0x100L..0x2000000L) throw KitError("The game's size isn't a GBA ROM's") }.toSet(),
-        )
-        if (game.sha1s.isEmpty() && game.crc32s.isEmpty()) throw KitError("The kit names its game by sha1 or crc32")
-        val kindName = g.strOrNull("kind")
+        val (game, kindName) = readGame(g, null)
         g.done()
 
+        val tablesUsed = hashSetOf("", "kit", "game")
         val cfgTable = doc.table("config") ?: throw KitError("The kit has no [config] table")
         val node = KitNode(doc, cfgTable, "config")
         val baseKey = node.baseName()
         val base = baseKey?.let { kitBaseConfig(it) ?: throw KitError("`config.base` can't be $it: no config by that name") }
         val config = kitBuildNativeConfig(node, base)
         node.unread().firstOrNull()?.let { throw KitError("`$it` isn't something a config has") }
-        val visited = node.tablesRead().toSet()
-        doc.tables.keys.firstOrNull { it.startsWith("config.") && it !in visited }
-            ?.let { throw KitError("[$it] isn't a record a config spells out") }
+        tablesUsed += node.tablesRead()
         val engineKind = if (game.engine == KitEngine.FIRERED) GameKind.FIRERED else GameKind.EMERALD
-        val kind = when {
-            kindName != null -> KIT_KINDS.firstOrNull { it.name == kindName }
-                ?: throw KitError("The game's kind can't be $kindName (one of the GBA games the app reads, like FIRERED or UNBOUND)")
-            else -> BestEffort.candidates.firstOrNull { it.cfg === base }?.kind ?: engineKind
+        val kind = kindName?.let(::kindOf) ?: BestEffort.candidates.firstOrNull { it.cfg === base }?.kind ?: engineKind
+        val wide = doc.table("wide")?.let { tablesUsed += "wide"; KitWide.read(it) }
+        val names = doc.table("names")?.let { tablesUsed += "names"; KitNames.read(it, "names") }
+
+        // [build.<name>]: another build of the game, matched by its own hashes, with its own [build.<name>.config] (and
+        // .wide / .names) on top of the kit's.
+        val builds = doc.tables.keys.mapNotNull { BUILD.matchEntire(it)?.groupValues?.get(1) }.map { b ->
+            val bf = Fields(doc.table("build.$b")!!, "build.$b")
+            val (bg, bk) = readGame(bf, game)
+            bf.done()
+            tablesUsed += "build.$b"
+            if (bg.sha1s.isEmpty() && bg.crc32s.isEmpty()) throw KitError("[build.$b] names its ROM by sha1 or crc32")
+            val bconfig = doc.table("build.$b.config")?.let { t ->
+                if ("base" in t.entries) throw KitError("Line ${t.lines["base"]}: a build's config builds on the kit's (no base)")
+                val bn = KitNode(doc, t, "build.$b.config", inherit = true)
+                kitBuildNativeConfig(bn, config).also {
+                    bn.unread().firstOrNull()?.let { u -> throw KitError("`$u` isn't something a config has") }
+                    tablesUsed += bn.tablesRead()
+                }
+            } ?: config
+            GameKit(
+                info, bg, bconfig, baseKey, official, bk?.let(::kindOf) ?: kind,
+                wide = doc.table("build.$b.wide")?.let { tablesUsed += "build.$b.wide"; KitWide.read(it) } ?: wide,
+                names = doc.table("build.$b.names")?.let { tablesUsed += "build.$b.names"; KitNames.read(it, "build.$b.names") } ?: names,
+                buildName = b,
+            )
         }
-        val wide = doc.table("wide")?.let { KitWide.read(it) }
-        return GameKit(info, game, config, baseKey, official, kind, wide = wide)
+        if (builds.size > MAX_BUILDS) throw KitError("A kit has $MAX_BUILDS builds at most")
+        if (game.sha1s.isEmpty() && game.crc32s.isEmpty() && builds.isEmpty()) throw KitError("The kit names its game by sha1 or crc32")
+        doc.tables.keys.firstOrNull { it !in tablesUsed }?.let { throw KitError("A kit has no [$it] table") }
+        return GameKit(info, game, config, baseKey, official, kind, wide = wide, names = names, builds = builds)
+    }
+
+    private const val MAX_BUILDS = 32
+    private val BUILD = Regex("build\\.([a-z0-9_-]{1,32})")
+
+    private fun kindOf(name: String): GameKind = KIT_KINDS.firstOrNull { it.name == name }
+        ?: throw KitError("The game's kind can't be $name (one of the GBA games the app reads, like FIRERED or UNBOUND)")
+
+    /** A [game] or [build.<name>] table: its title, engine, code and kind default to [parent]'s (a build's), its
+     * version and hashes are its own. */
+    private fun readGame(g: Fields, parent: KitGame?): Pair<KitGame, String?> {
+        val engineId = g.strOrNull("engine") ?: parent?.engine?.id ?: g.str("engine")
+        val game = KitGame(
+            title = g.labelOrNull("title") ?: parent?.title ?: g.label("title"),
+            gameVersion = g.labelOrNull("version"),
+            engine = KitEngine.entries.firstOrNull { it.id == engineId } ?: throw KitError("The game's engine is firered or emerald"),
+            code = (g.strOrNull("code") ?: parent?.code)?.also { if (!CODE.matches(it)) throw KitError("The game's code is 4 capitals or digits") },
+            sha1s = g.strs("sha1").map { it.lowercase() }.onEach { if (!SHA1.matches(it)) throw KitError("A sha1 is 40 hex digits") }.toSet(),
+            crc32s = g.strs("crc32").map { it.lowercase() }.onEach { if (!CRC.matches(it)) throw KitError("A crc32 is 8 hex digits") }.toSet(),
+            sizes = g.nums("size").onEach { if (it !in 0x100L..0x2000000L) throw KitError("The game's size isn't a GBA ROM's") }.toSet()
+                .ifEmpty { parent?.sizes ?: emptySet() },
+        )
+        return game to g.strOrNull("kind")
     }
 
     /** The kinds a kit's game may be read as: the Gen 3 GBA games' (never a Game Boy, DS, 3DS or spin-off reader). */
