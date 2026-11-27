@@ -118,7 +118,7 @@ If the companion has disappeared from its screen entirely, you may have tapped `
 
 ## What does PokeDaisy send over the internet?
 
-PokeDaisy has no ads and no tracking. Your games never leave your device, and your saves only do if you turn on cloud sync. It only goes online for these:
+PokeDaisy has no ads and no tracking. Your games and saves never leave your device. It only goes online for these:
 
 - **Update check.** It asks PokeDaisy's website for the newest release when you open the library (and when you tap `VERSION`), and downloads it only if you say so.
 - **The manual.** `HELP` loads this manual from the PokeDaisy website and keeps a copy for reading offline.
@@ -126,7 +126,6 @@ PokeDaisy has no ads and no tracking. Your games never leave your device, and yo
 - **ScreenScraper**, only if you sign in: each game's name, size and fingerprints (CRC, MD5, SHA-1), to find its media, sent with your screenscraper.fr username and password.
 - **RetroAchievements**, only if you sign in. Opening a game's `INFO` in the library also asks RetroAchievements whether there's an achievement set for that ROM, by its fingerprint.
 - **Crash reports**, only if you turn `CRASH REPORTS` on (it's off until you do; the app asks once, after a few days). A report holds the device model, Android version and where the app crashed.
-- **Cloud sync**, only if you sign in to it (invite only): your save files and their older copies, the settings you send with `SEND MY SETTINGS`, and for friends you add by code, what you choose to show them and the Pokémon you trade. Each save comes with its game's name and fingerprint, never the game itself; the device's name and model come along so you can tell your devices apart. See [Cloud sync](cloud-sync.md).
 - **Sharing a best effort match**, only if you tap `SHARE` when asked. The window lists every value sent: the ROM's SHA-1, size, game code and revision, the game it was read as and how well, and the app version. No file name, account or device details.
 
 The play time the library uses to ask for support once ([Supporting PokeDaisy](library.md#supporting-pokedaisy)) never leaves your device either.

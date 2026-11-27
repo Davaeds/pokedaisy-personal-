@@ -116,9 +116,6 @@ EXPAND works in every Gen 3 game, many hacks and the Game Boy's Red, Blue, Yello
 - **Tools**: link play (two to four games on one cable), a save editor (with what your Pokédex is missing), save trades (and trade and back for trade evolutions), Pal Park from a GBA game to a DS one, Poké Transfer on to Black and White, one collection of every save's Pokémon, BPS patching.
 - **Your files**: standard `.sav` / `.srm` saves shared with RetroArch and mGBA, a backup every start, zipped ROMs,
   launching from ES-DE, Cocoon and iiSU ([iiSU](docs/iisu/README.md), [ES-DE](docs/es-de/README.md) setup).
-- **Cloud sync** (invite only): every game's save on all your devices with older copies kept, your settings sent to another
-  device, and on the web your saves read and edited, friends, trades between your FireRed / LeafGreen / Ruby / Sapphire /
-  Emerald saves and theirs, and a card to share your progress.
 - **Nine languages**: English, Japanese, Korean, French, German, Italian, Spanish and both Portugueses.
 
 Everything is explained in the [manual](https://pokedaisy.com/docs/).
@@ -326,8 +323,7 @@ Want another game supported? Ask on the [feedback page](https://pokedaisy.com/fe
 
 ## Privacy
 
-The app has no ads or analytics, and your games never leave your device. Your saves leave it only if you turn on CLOUD SYNC
-(invite only): then they, their older copies and the settings you send are kept in your own private cloud. Otherwise it only goes online to
+The app has no ads or analytics, and your games and saves never leave your device. It only goes online to
 check for updates, fetch cover art or use RetroAchievements (only with your own key or sign-in), send a crash report
 (only if you turn CRASH REPORTS on) and share a BEST EFFORT match (only if you tap SHARE: the ROM's hash, size and
 game code, never the file). The website counts visits anonymously, with no cookies.

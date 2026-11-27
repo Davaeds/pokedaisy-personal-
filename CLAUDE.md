@@ -54,9 +54,10 @@ both (every save, also on the team-pick screen) and any other battle ends for bo
 always puts the game back before any resume / suspend state is written (a stop that can't be confirmed writes none). Its manual text is the "Battling together" part of the draft.
 
 **Cloud sync** (the app's side: `cloud/`, `CloudSettingsPages.kt`, `CloudFriendsPages.kt`; docs/DEVELOPMENT.md's "Cloud sync"; manual
-`docs/manual/cloud-sync.md`): every game's save (+ older versions) in the project's Firebase, **saves only, never games** (the user's call,
-2026-11-24: don't bring cloud ROMs back), by tier (Free and Basic: `CloudLimits.kt` mirrors the server's numbers), on by default
-(`FeatureFlags.cloudSync`, shipped 2026-11-25; `-Ppokedaisy.cloudSync=false` hides it, marker `cloudsync`) in a build with `firebase.apiKey` /
+draft `docs/manual-drafts/cloud-sync.md`): every game's save (+ older versions) in the project's Firebase, **saves only, never games** (the user's call,
+2026-11-24: don't bring cloud ROMs back), by tier (Free and Basic: `CloudLimits.kt` mirrors the server's numbers), **off by default
+again** (`FeatureFlags.cloudSync`, the user's call for 1.7.0, 2026-11-27: its manual page a draft, its keywords in `FLAGGED_SETTING_KEYWORDS`;
+`-Ppokedaisy.cloudSync=true` / marker `cloudsync` turn it on) in a build with `firebase.apiKey` /
 `firebase.bucket` / `google.webClientId` (never committed; empty = no cloud). REST only, no Firebase SDK in the app. **The server and the web
 pages are a private repo** (`pokedaisy-cloud` on gitlab.com/pokedaisy, since 2026-11-27, the user's call): Cloud Functions (codebase `cloud`),
 Firestore's and Storage's rules, the players' pages and the admin page on `cloud.pokedaisy.com` (`website/firebase.json` redirects `/cloud/`,
