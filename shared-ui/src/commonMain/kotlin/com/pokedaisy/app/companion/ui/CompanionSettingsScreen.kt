@@ -109,6 +109,8 @@ fun CompanionSettingsScreen(
     application: Boolean = false,
     homeExtras: List<SettingRow> = emptyList(),
     applicationFooter: @Composable () -> Unit = {},
+    /** Opens external links from the in-app manual (HELP); null leaves outside links as plain text. */
+    onOpenUrl: ((String) -> Unit)? = null,
 ) {
     val m = rememberGbaTextMetrics()
     var page by ui::page
@@ -446,7 +448,7 @@ fun CompanionSettingsScreen(
                 // HELP: the manual, read from the docs API (no search box: the bottom screen can't host a keyboard).
                 if (page == Page.HELP) {
                     val source = remember { DocsSources.get() }
-                    DocsReader(ui.docs, m, source, Modifier.fillMaxWidth().weight(1f), searchable = application)
+                    DocsReader(ui.docs, m, source, Modifier.fillMaxWidth().weight(1f), searchable = application, onOpenUrl = onOpenUrl)
                 } else if (page == Page.CHEAT_ADD && settings != null) {
                     CheatAddForm(m, rememberGbaTextMetrics(textScale = 1f), ds = settings.cheatsDs, nextNumber = settings.cheats.size + 1,
                         onCancel = { page = Page.CHEATS }, onAdd = { settings.addCheat(it); tick++; page = Page.CHEATS },

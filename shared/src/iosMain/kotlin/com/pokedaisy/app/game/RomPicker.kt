@@ -13,6 +13,7 @@ import platform.UIKit.UIDocumentPickerViewController
 import platform.UIKit.UIViewController
 import platform.UniformTypeIdentifiers.UTType
 import platform.UniformTypeIdentifiers.UTTypeData
+import platform.UniformTypeIdentifiers.UTTypeImage
 import platform.darwin.NSObject
 
 /**
@@ -40,6 +41,37 @@ object RomPicker {
     /** A copied data file, also used for cheat imports; read it during [onPicked]. Cancelled = null. */
     fun pickData(from: UIViewController, onPicked: (String?) -> Unit): Boolean {
         return present(from, listOf(UTTypeData), multiple = false) { urls -> onPicked(urls.firstOrNull()?.path) }
+    }
+
+    /** A copied image file from Files (e.g. custom cover art); read it during [onPicked]. Cancelled = null. */
+    fun pickImage(from: UIViewController, onPicked: (String?) -> Unit): Boolean {
+        return present(from, listOf(UTTypeImage), multiple = false) { urls -> onPicked(urls.firstOrNull()?.path) }
+    }
+
+    /** Exports [sourcePath] through the system document picker (e.g. settings JSON backup). */
+    fun exportFile(from: UIViewController, sourcePath: String, onDone: (Boolean) -> Unit): Boolean {
+        if (delegate != null) return false
+        val url = NSURL.fileURLWithPath(sourcePath)
+        val picker = UIDocumentPickerViewController(forExportingURLs = listOf(url), asCopy = true)
+        val d = object : NSObject(), UIDocumentPickerDelegateProtocol {
+            override fun documentPicker(controller: UIDocumentPickerViewController, didPickDocumentsAtURLs: List<*>) {
+                delegate = null
+                onDone(true)
+            }
+            override fun documentPickerWasCancelled(controller: UIDocumentPickerViewController) {
+                delegate = null
+                onDone(false)
+            }
+        }
+        delegate = d
+        picker.delegate = d
+        return try {
+            from.presentViewController(picker, animated = true, completion = null)
+            true
+        } catch (_: Throwable) {
+            delegate = null
+            false
+        }
     }
 
     private fun present(from: UIViewController, types: List<UTType>, multiple: Boolean, onPicked: (List<NSURL>) -> Unit): Boolean {

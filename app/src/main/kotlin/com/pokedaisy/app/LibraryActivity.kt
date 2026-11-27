@@ -612,24 +612,7 @@ class LibraryActivity : ComponentActivity() {
     @Composable
     private fun GameLoadingCover(m: GbaTextMetrics) {
         val rom = preparing ?: return
-        // Fades in, so a game that's ready at once never flashes it.
-        val shown = remember { androidx.compose.animation.core.Animatable(0f) }
-        LaunchedEffect(rom) { shown.animateTo(1f, androidx.compose.animation.core.tween(180)) }
-        val noTaps = remember { MutableInteractionSource() }
-        Box(
-            Modifier.fillMaxSize()
-                .graphicsLayer { alpha = shown.value }
-                .background(Color.Black.copy(alpha = 0.7f))
-                .clickable(interactionSource = noTaps, indication = null) {},
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                // The loader draws at three GBA pixels a ball pixel: its ball, shadow and dots are ~66 tall.
-                Box(Modifier.size(m.u * 60, m.u * 72)) { com.pokedaisy.app.companion.ui.DsLoader() }
-                Spacer(Modifier.height(m.u * 14))
-                GbaText(tr("Getting {0} ready…", romLabel(rom)), Color.White, Color.Black.copy(alpha = 0.5f), m)
-            }
-        }
+        com.pokedaisy.app.companion.ui.GameLoadingCover(romLabel(rom), m)
     }
 
     /** The header's +: one ROM file, a ROMs folder (several can be linked), or the folders linked so far. */
