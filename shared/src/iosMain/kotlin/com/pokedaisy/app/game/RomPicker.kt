@@ -13,6 +13,7 @@ import platform.UIKit.UIDocumentPickerViewController
 import platform.UIKit.UIViewController
 import platform.UniformTypeIdentifiers.UTType
 import platform.UniformTypeIdentifiers.UTTypeData
+import platform.UniformTypeIdentifiers.UTTypeImage
 import platform.darwin.NSObject
 
 /**
@@ -41,6 +42,9 @@ object RomPicker {
     fun pickData(from: UIViewController, onPicked: (String?) -> Unit): Boolean {
         return present(from, listOf(UTTypeData), multiple = false) { urls -> onPicked(urls.firstOrNull()?.path) }
     }
+
+    fun pickImage(from: UIViewController, onPicked: (NSURL?) -> Unit): Boolean =
+        present(from, listOf(UTTypeImage), multiple = false) { urls -> onPicked(urls.firstOrNull()) }
 
     private fun present(from: UIViewController, types: List<UTType>, multiple: Boolean, onPicked: (List<NSURL>) -> Unit): Boolean {
         if (delegate != null) return false

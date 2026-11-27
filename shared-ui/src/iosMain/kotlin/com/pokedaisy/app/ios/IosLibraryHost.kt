@@ -105,6 +105,7 @@ internal class IosLibraryHost(
     private var screen by mutableStateOf(DpSize.Zero)
     private var scale by mutableStateOf(1f)
     private lateinit var host: UIViewController
+    private val covers = IosLibraryCovers({ host }) { notice = tr("SET COVER") to it }
     private lateinit var appSettings: IosCompanionSettings
     private enum class CoopPage(val title: String) { HOME("CO-OP"), PAIR("PAIR"), PARTNERS("PARTNERS"), RELAY("RELAY") }
     private var coopPage by mutableStateOf<CoopPage?>(null)
@@ -279,13 +280,14 @@ internal class IosLibraryHost(
             }) { game, up ->
             var menu by remember(game.id) { mutableStateOf(false) }
             val openMenu = libraryLongPress { menu = true }
-            val cover: @Composable (Modifier) -> Unit = { LibraryCover(null, category(game.id), m, it) }
+            val cover: @Composable (Modifier) -> Unit = { covers.Thumb(game.id, category(game.id), m, it) }
             val items = listOfNotNull(
                 LibraryMenuItem(if (game.favorite) "UNFAVORITE" else "FAVORITE",
                     if (game.favorite) LibraryIcons.StarBorder else Icons.Filled.Star,
                     pixel = if (game.favorite) PixelIcons.starOutline else PixelIcons.star) { prefs.toggleFavorite(key(game.id)) },
                 LibraryMenuItem("INFO", Icons.Filled.Info, opens = true) { infoPath = game.id },
                 LibraryMenuItem("RENAME", Icons.Filled.Edit, opens = true) { renaming = game.id },
+                LibraryMenuItem(tr("SET COVER"), LibraryIcons.Image, opens = true) { covers.choose(game.id) },
                 LibraryMenuItem("LOAD SAVE", LibraryIcons.FileOpen, opens = true) { pickSave(game.id) },
                 LibraryMenuItem("RESTORE BACKUP", LibraryIcons.History, opens = true) { restorePath = game.id },
                 if (category(game.id) == RomCategory.GBA)
@@ -398,6 +400,7 @@ internal class IosLibraryHost(
         val small = rememberGbaTextMetrics(1f)
         val scope = rememberCoroutineScope()
         LibraryNavigationDialogs(library, m, small)
+        covers.Dialogs(m, small)
         if (choosingAdd) OptionSelector(tr("ADD GAMES"), AddChoice.entries, AddChoice.ROM, { tr(it.label) }, m,
             onPick = {
                 choosingAdd = false
