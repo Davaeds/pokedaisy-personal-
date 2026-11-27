@@ -31,7 +31,7 @@ data class MonView(
     val weaknesses: List<TypeMatchup> = emptyList(),
     val resistances: List<TypeMatchup> = emptyList(),
     val immunities: List<TypeMatchup> = emptyList(),
-    /** Party mons on FireRed/Emerald: EXP within the current level; null = unknown. */
+    /** Party mons: EXP within the current level; null = unknown. */
     val exp: ExpProgress? = null,
     /** Party mons: the personality value (see [Mon.personality]); 0 = unknown. */
     val personality: Long = 0,
@@ -80,7 +80,8 @@ fun expProgress(species: Int, level: Int, exp: Long?): ExpProgress? {
     if (activeGame != GameKind.FIRERED && activeGame != GameKind.EMERALD && !activeGame.isGen1 &&
         activeGame != GameKind.ORANGE_ISLANDS && activeGame != GameKind.RECHARGED_YELLOW &&
         activeGame != GameKind.MARIOMON && activeGame != GameKind.TEAM_ROCKET && activeGame != GameKind.WISHES && activeGame != GameKind.CERULEUM && activeGame != GameKind.GEN3_EVOLVED && activeGame != GameKind.HNS_LEGENDS && activeGame != GameKind.RECORDKEEPERS &&
-        activeGame != GameKind.DREAMSTONE && activeGame != GameKind.MONOMYTH &&
+        activeGame != GameKind.DREAMSTONE && activeGame != GameKind.MONOMYTH && activeGame != GameKind.MERCURY &&
+        !activeGame.usesMappedExpansion &&
         // Crystal's growth rates for its 251 are Gen 3's, byte for byte, and its curves the same formulas (CrystalDecodeTest);
         // Crystal Clear, Gold and Silver kept Crystal's base data (gen_gen2_tables.py checks it).
         !activeGame.isGen2) return null
@@ -130,6 +131,9 @@ fun expProgress(species: Int, level: Int, exp: Long?): ExpProgress? {
         else if (activeGame == GameKind.BROWN) gen1GrowthRatesBrown.getOrNull(species)
         // Dreamstone Mysteries too (expansion's curves are vanilla's; its rates from gSpeciesInfo, gen_expansion_tables.py).
         else if (activeGame == GameKind.DREAMSTONE) growthRatesDreamstone.getOrNull(species)?.takeIf { it <= 5 }
+        // Crestfall and Petalburg Dynasty keep the six Gen 3 curves. Only use rates from populated species records.
+        else if (activeGame.usesMappedExpansion) mappedExpansionText?.takeIf { species in it.species }
+            ?.growthRates?.getOrNull(species)?.toInt()
         // A randomized retail ROM's own (UPR can standardize the curves): read from its gBaseStats; and a FireRed hack's
         // that grew the species list (Let's Go: 987 ids).
         else (runningRandomized?.growthRates ?: runningFireRedHack?.growthRates ?: runningEmeraldHack?.growthRates ?: gen3GrowthRates)
@@ -325,13 +329,13 @@ private const val REGION_MAP_TILE_SIZE = 8
 /** Games with their own region but no map-section table yet: vanilla Kanto's
  * names and map would be wrong there, so the Map tab says so instead (until
  * [RomRegionMap] has read the ROM's own). */
-private val gamesWithoutRegionData = setOf(GameKind.ODYSSEY)
+private val gamesWithoutRegionData = setOf(GameKind.ODYSSEY, GameKind.MERCURY)
 
 fun lookupLocation(regionMapSectionId: Int): LocationView {
     // A FireRed-engine hack's own map, read from its ROM, over the bundled
     // tables; FireRed itself keeps those (they carry its title-cased names).
     val rom = if (readsRomRegionMap) RomRegionMap.current else null
-    if (rom == null && activeGame in gamesWithoutRegionData) return LocationView("", null, 0, 0, 0, 0)
+    if (rom == null && (activeGame in gamesWithoutRegionData || activeGame.usesMappedExpansion)) return LocationView("", null, 0, 0, 0, 0)
     val images = rom?.images ?: activeRegionMapImages
     val info = (rom?.sections ?: activeMapSecData)[regionMapSectionId]
         ?: return LocationView(
@@ -506,7 +510,7 @@ fun buildSnapshotView(t: Telemetry): SnapshotView {
                 if (moveId == 0) null
                 else {
                     val info = lookupMove(moveId)
-                    val vs = if (info.power == 0) emptyList() else opponents.map { foe ->
+                    val vs = if (info.power == 0 || activeGame == GameKind.MERCURY) emptyList() else opponents.map { foe ->
                         val pct = if (info.type != TYPE_NONE) moveMultiplierPct(info.name, info.type, foe.type1, foe.type2) else 100
                         MoveVsFoe(speciesName(foe.species), formatMultiplier(pct), pct)
                     }

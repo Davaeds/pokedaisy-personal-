@@ -67,7 +67,13 @@ class SiteDataExportTest {
                     append("v").append(digits.replace('_', '.')).append(letter.lowercase())
                     tags.split('_').filter { it.isNotEmpty() }.forEach { append("-").append(it) }
                 }
-            }.toMap()
+            }.toMap() + mapOf(
+                TelemetrySampler.HEART_AND_SOUL_DE_SHA1 to "German patch (CRC32 DCC4406E)",
+                TelemetrySampler.HNS_LEGENDS_M8_1B_SHA1 to "M8.1b",
+                TelemetrySampler.MERCURY_DE_B28_SHA1 to "DE Beta 28",
+                TelemetrySampler.QUETZAL_V9_1_ALPHA_DE_V017_SHA1 to "Alpha 9 v1 (DE v0.17)",
+                TelemetrySampler.SOULGOLD_V1_2_DE_ALPHA1_SHA1 to "v1.2 German Alpha 1",
+            )
     }
 
     /** README's "Supported games" table (the hand-checked feature matrix): its columns, then each row's

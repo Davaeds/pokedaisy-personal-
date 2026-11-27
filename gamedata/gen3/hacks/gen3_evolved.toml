@@ -111,3 +111,45 @@ handleInputChooseAction = 0x0806466D
 handleInputChooseMove = 0x080636AD
 completeWhenChoseItem = 0x0806217D
 waitForMonSelection = 0x080621C1
+
+# Generation 3 Evolved v1.0.0 (CRC32 33D4DB7B) uses a separate RAM layout.
+# Live field, movement and menu captures verified the party, gMain counters,
+# save block pointers, map section and seven bag pockets. Its ROM tables use
+# the same IDs for available species, items, moves and map sections.
+[config.gen3_evolved_v1_0_0]
+base = 'gen3_evolved'
+playerParty = 0x02000234
+playerPartyCount = 0x02020C40
+gMain = 0x03002560
+saveBlock1Ptr = 0x030024DC
+saveBlock2Ptr = 0x030024D4
+# 18 boxes of 80-byte encrypted records, verified with a native deposit.
+pokemonStoragePtr = 0x03003B40
+pcStorage = { kotlin = 'PcStorageLayout(boxes = 18, expansionSpecies = PcSpeciesInfo(0x08A335D0L, 0x108, 1577))' }
+objectEvents = 0x02000DC4
+mapHeader = 0x02020C44
+bagPockets = 0x02020C60
+monIconTable = 0x08A33638
+monIconPaletteIndices = 0x08A3365A
+monIconPaletteTable = 0x084981E8
+itemIconTable = 0x08A178CC
+itemDescs = { base = 0x08A178BC, stride = 0x30, descOff = -8, count = 901 }
+# Live wild battles verified the 0x8C battler layout, positions and party
+# indexes. A native switch changed the active party slot from 0 to 1.
+enemyParty = 0x0200048C
+battleMons = 0x02000B94
+battlerPositions = 0x02000054
+battlersCount = 0x02000014
+battleTypeFlags = 0x0200005C
+battlerPartyIndexes = 0x020000C8
+# Only map read-side fields for this revision.
+battleStructPtr = 0
+actionCursor = 0
+moveCursor = 0
+battlerControllerFuncs = 0
+handleInputChooseAction = 0
+handleInputChooseMove = 0
+completeWhenChoseItem = 0
+waitForMonSelection = 0
+partyMenu = 0
+shinyBelow = 0

@@ -62,6 +62,7 @@ The companion reads their party, bag, map, Pokédex and guide, with pictures, Po
 | Pokémon Gaia | 3.2 |
 | Pokémon Odyssey | 4.1.1 |
 | Pokémon Heart and Soul | 2.0.6 |
+| Pokémon Heart and Soul | German patch (CRC32 DCC4406E) (party, bag, battle information, place names and in-game PC) |
 | Pokémon Amethyst | 1.3.0, 1.4.1 and 1.4.3 |
 | Celia's Stupid Romhack | 1.1.4 |
 | Pokémon Orange Islands | Beta 5.7, and an older beta |
@@ -80,6 +81,7 @@ The companion reads their party, bag, map, Pokédex and guide, with pictures, Po
 | Pokémon Ceruleum | 1.1.1 (both of its builds) |
 | Pokémon RecordKeepers | 1.2.1 |
 | Pokémon Generation 3 Evolved | 1.0.17, 1.0.22 and 1.0.26 |
+| Pokémon Generation 3 Evolved | 1.0.0 (party, bag, battle information, place names and in-game PC) |
 | Pokémon Recharged Yellow | 1.8.0, 1.9.0, 1.9.4 and 1.9.7 |
 | Pokémon Lazarus | 2.0 |
 | Emerald Seaglass | 3.0 |
@@ -90,6 +92,7 @@ The companion reads their party, bag, map, Pokédex and guide, with pictures, Po
 | Pokémon Emerald, MWisBest's RTC + RNG fix (its 32-bit RTC and Timer RNG Fix) | 1.0 (plays like the original Emerald) |
 | Pokémon Emerald Legacy | 1.1.4 |
 | Pokémon Quetzal | English and Spanish Alpha 9 v1, English Alpha 9 v0, Spanish Alpha 9 v0, English and Spanish Alpha 0.8.4 |
+| Pokémon Quetzal | Alpha 9 v1 (DE v0.17) (party, bag, battle information, map and in-game PC) |
 | Moemon Quetzal | English and Spanish Alpha 0.8.4 Hotfix |
 | Super Mariomon | 1.2.1 to 1.3, 1.5.1 and 1.5.2 |
 | Pokémon Recharged Emerald | 2.2.5 and 2.2.8, and Rebalanced 2.2.8 |
@@ -98,11 +101,16 @@ The companion reads their party, bag, map, Pokédex and guide, with pictures, Po
 | Pokémon Elite Redux | 2.65.3b and 2.65.4.1b |
 | Pokémon Team Rocket Edition: Dragonsden Version | 1.5, and the 2026 edition's 3.0.9 and 3.1 in Spanish (its START menu shows the version) |
 | Pokémon Wishes of Tomorrow | 1.2.6 |
+| Pokémon Crestfall | 2.0.0 (party, bag, battle information and place names) |
+| Pokémon Petalburg Dynasty | 1.11.1 (party, bag, battle information and place names) |
+| Pokémon Mercury | DE Beta 28 (party, bag, battle information and place names) |
 | Pokémon Heart and Soul Legends | M9.16 (party, bag and map; battles not yet) |
+| Pokémon Heart and Soul Legends | M8.1b (party, bag and place names) |
 | Pokémon Dreamstone Mysteries | its one release (the game shows no version) |
 | Pokémon Monomyth | 1.0, 1.1 and 1.2 |
 | Emerald Rogue | 2.2.1-EX |
 | Pokémon SoulGold | 1.1.4, three builds of 1.2, and two of 1.2.1 |
+| Pokémon SoulGold | v1.2 German Alpha 1 (party, bag, battle information, place names and in-game PC) |
 | Pokémon R.O.W.E. | 2.1.9.1 Experimental |
 
 Not every game gets every tab yet. Some hacks have the guide's live pages only, a few have no guide, and battle panes in many hacks haven't been checked in every kind of battle. The full table, tab by tab, is on the [compatibility page](https://pokedaisy.com/compatibility/).
