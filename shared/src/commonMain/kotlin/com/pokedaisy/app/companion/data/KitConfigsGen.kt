@@ -249,6 +249,7 @@ internal fun kitBuildGuideTables(t: KitNode, base: GuideTables?): GuideTables {
         trainerMonHeader = t.int("trainerMonHeader", b.trainerMonHeader, null),
         wildSets = t.int("wildSets", b.wildSets, null),
         wildSet = t.int("wildSet", b.wildSet, null),
+        landSlots = t.int("landSlots", b.landSlots, null),
         learnsetCfru = t.bool("learnsetCfru", b.learnsetCfru, null),
         learnsetPairs = t.bool("learnsetPairs", b.learnsetPairs, null),
         altTrainers = t.longList("altTrainers", b.altTrainers, null),
