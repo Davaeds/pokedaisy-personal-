@@ -14,6 +14,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import okio.FileSystem
 import okio.Path
 import okio.SYSTEM
@@ -44,19 +45,23 @@ class FfMusicCacheIndexTest {
         assertTrue(cache.has(key))
         assertTrue(cache.complete(key))
 
-        // Delete the underlying files behind FfMusicCache's back to prove lookups use the in-memory index
-        // instead of stat()ing the filesystem on every emulator frame.
+        // Deleting underlying files behind FfMusicCache's back (e.g. iOS OS cache purge) must invalidate
+        // the stale index entries so complete() never suppresses re-recording.
         assertTrue(clipPath.delete())
         assertTrue(introPath.delete())
         assertFalse(clipPath.isFile)
         assertFalse(introPath.isFile)
 
-        assertEquals(clipPath, cache.fileIfCached(key))
-        assertEquals(introPath, cache.introIfCached(key))
-        assertTrue(cache.has(key))
+        assertNull(cache.fileIfCached(key))
+        assertNull(cache.introIfCached(key))
+        assertFalse(cache.has(key))
+        assertFalse(cache.complete(key))
+
+        // Re-writing repopulates the index, and clear() invalidates it cleanly.
+        cache.writeIntro(key, pcm(64, 1000), 128, 48000)
+        cache.writeClip(key, pcm(128, 2000), 0, 256, 48000)
         assertTrue(cache.complete(key))
 
-        // Clearing invalidates the in-memory index.
         cache.clear()
         assertNull(cache.fileIfCached(key))
         assertNull(cache.introIfCached(key))
@@ -65,7 +70,7 @@ class FfMusicCacheIndexTest {
     }
 
     @Test
-    fun emptyIntroMarkerIsCachedInMemoryAndInvalidatedOnClear() = withTempDir { dir ->
+    fun emptyIntroMarkerIsCachedInMemoryAndInvalidatedOnExternalPurgeOrClear() = withTempDir { dir ->
         val cache = FfMusicCache(dir, "aabbccde", freeBytes = { 1L shl 30 })
         val key = "song_whole"
         cache.writeIntro(key, ShortArray(0), 0, 48000)
@@ -75,12 +80,15 @@ class FfMusicCacheIndexTest {
         assertNull(cache.introIfCached(key))
         assertTrue(cache.complete(key))
 
+        // If the OS purges the empty intro marker, complete() must become false so the intro state is re-recorded.
         val introMarker = clipPath.parent!! / "$key.intro.flac"
         assertTrue(introMarker.delete())
         assertFalse(introMarker.isFile)
 
-        // Still served from the in-memory Empty marker without hitting disk.
         assertNull(cache.introIfCached(key))
+        assertFalse(cache.complete(key))
+
+        cache.writeIntro(key, ShortArray(0), 0, 48000)
         assertTrue(cache.complete(key))
 
         cache.clear()
@@ -119,9 +127,9 @@ class FfMusicCacheIndexTest {
 
         assertTrue(clipPath.delete())
         assertTrue(introPath.delete())
-        assertEquals(clipPath, fresh.fileIfCached(key))
-        assertEquals(introPath, fresh.introIfCached(key))
-        assertTrue(fresh.complete(key))
+        assertNull(fresh.fileIfCached(key))
+        assertNull(fresh.introIfCached(key))
+        assertFalse(fresh.complete(key))
     }
 
     @Test
@@ -166,39 +174,47 @@ class FfMusicCacheIndexTest {
         runBlocking {
             val cache = FfMusicCache(dir, "aabbcce3", freeBytes = { 1L shl 30 })
             val key = "song_race"
-            val clearLaunched = CompletableDeferred<Unit>()
+            // Right after FlacWriter writes the file to disk (before index publication), fire clear() concurrently
+            // and wait inside the hook until clear() has entered and is contending on mutationLock.
+            // Because disk mutation and index publication share mutationLock, clear() must stay blocked until
+            // writeClip publishes, then delete both disk and index cleanly without leaving a stale hit.
+            val clearAtLock = CompletableDeferred<Unit>()
             var clearJob: kotlinx.coroutines.Job? = null
-
-            // Right after FlacWriter writes the file to disk (before index publication), fire clear() concurrently.
-            // Because disk mutation and index publication share mutationLock, clear() must serialize after writeClip
-            // publishes, deleting both disk and index cleanly without leaving a stale hit.
+            cache.onBeforeClearLockForTest = { clearAtLock.complete(Unit) }
             cache.onAfterDiskWriteForTest = {
-                clearJob = launch(Dispatchers.Default) {
-                    clearLaunched.complete(Unit)
-                    cache.clear()
+                val job = launch(Dispatchers.Default) { cache.clear() }
+                clearJob = job
+                runBlocking {
+                    clearAtLock.await()
+                    withTimeoutOrNull(50) { job.join() }
                 }
+                assertFalse(job.isCompleted, "clear() must block on mutationLock until writeClip publishes")
             }
             cache.writeClip(key, pcm(128, 4321), 0, 256, 48000)
-            clearLaunched.await()
             clearJob?.join()
             cache.onAfterDiskWriteForTest = null
+            cache.onBeforeClearLockForTest = null
 
             assertNull(cache.fileIfCached(key), "clear() after writeClip must not leave a stale in-memory hit")
             assertFalse(cache.has(key))
 
-            // Same check for writeIntro vs clear().
-            val introClearLaunched = CompletableDeferred<Unit>()
+            // Same deterministic contention check for writeIntro vs clear().
+            val introClearAtLock = CompletableDeferred<Unit>()
             var introClearJob: kotlinx.coroutines.Job? = null
+            cache.onBeforeClearLockForTest = { introClearAtLock.complete(Unit) }
             cache.onAfterDiskWriteForTest = {
-                introClearJob = launch(Dispatchers.Default) {
-                    introClearLaunched.complete(Unit)
-                    cache.clear()
+                val job = launch(Dispatchers.Default) { cache.clear() }
+                introClearJob = job
+                runBlocking {
+                    introClearAtLock.await()
+                    withTimeoutOrNull(50) { job.join() }
                 }
+                assertFalse(job.isCompleted, "clear() must block on mutationLock until writeIntro publishes")
             }
             cache.writeIntro(key, pcm(64, 1234), 128, 48000)
-            introClearLaunched.await()
             introClearJob?.join()
             cache.onAfterDiskWriteForTest = null
+            cache.onBeforeClearLockForTest = null
 
             assertNull(cache.introIfCached(key), "clear() after writeIntro must not leave a stale intro hit")
             assertFalse(cache.complete(key))

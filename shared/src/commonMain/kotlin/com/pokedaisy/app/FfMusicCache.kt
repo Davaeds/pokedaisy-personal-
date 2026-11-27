@@ -39,12 +39,13 @@ class FfMusicCache(
     private var localEpoch = 0L
     private val clipIndex = HashMap<String, Path?>()
     private val introIndex = HashMap<String, IntroEntry>()
-    // Test-only hook invoked while holding rootState.mutationLock right after disk write, before index publication.
+    // Test-only hooks for deterministic concurrency tests.
     internal var onAfterDiskWriteForTest: (() -> Unit)? = null
+    internal var onBeforeClearLockForTest: (() -> Unit)? = null
 
     private sealed interface IntroEntry {
         class File(val path: Path) : IntroEntry
-        data object Empty : IntroEntry
+        class Empty(val path: Path) : IntroEntry
         data object Absent : IntroEntry
     }
 
@@ -106,10 +107,25 @@ class FfMusicCache(
     fun fileIfCached(key: String): Path? {
         var probeRootEpoch = 0L
         var probeLocalEpoch = 0L
+        var cachedHit: Path? = null
         synchronized(indexLock) {
             probeRootEpoch = syncRootLocked()
-            if (clipIndex.containsKey(key)) return clipIndex[key]
+            if (clipIndex.containsKey(key)) {
+                cachedHit = clipIndex[key] ?: return null
+            }
             probeLocalEpoch = localEpoch
+        }
+        if (cachedHit != null) {
+            if (cachedHit.isFile) return cachedHit
+            // File was purged externally (e.g. iOS OS cache eviction): invalidate stale entry and re-probe.
+            synchronized(indexLock) {
+                if (syncRootLocked() == probeRootEpoch && localEpoch == probeLocalEpoch) {
+                    clipIndex.remove(key)
+                    localEpoch++
+                }
+                probeRootEpoch = syncRootLocked()
+                probeLocalEpoch = localEpoch
+            }
         }
         val found = file(key).takeIf { it.isFile && it.length > 0 } ?: wavFile(key).takeIf { it.isFile && it.length > WAV_HEADER }
         synchronized(indexLock) {
@@ -132,10 +148,30 @@ class FfMusicCache(
     private fun introEntry(key: String): IntroEntry {
         var probeRootEpoch = 0L
         var probeLocalEpoch = 0L
+        var cachedEntry: IntroEntry? = null
         synchronized(indexLock) {
             probeRootEpoch = syncRootLocked()
-            introIndex[key]?.let { return it }
+            val cached = introIndex[key]
+            if (cached === IntroEntry.Absent) return cached
+            if (cached != null) cachedEntry = cached
             probeLocalEpoch = localEpoch
+        }
+        if (cachedEntry != null) {
+            val cachedPath = when (cachedEntry) {
+                is IntroEntry.File -> cachedEntry.path
+                is IntroEntry.Empty -> cachedEntry.path
+                IntroEntry.Absent -> null
+            }
+            if (cachedPath != null && cachedPath.isFile) return cachedEntry
+            // Intro file or empty marker was purged externally: invalidate stale entry and re-probe.
+            synchronized(indexLock) {
+                if (syncRootLocked() == probeRootEpoch && localEpoch == probeLocalEpoch) {
+                    introIndex.remove(key)
+                    localEpoch++
+                }
+                probeRootEpoch = syncRootLocked()
+                probeLocalEpoch = localEpoch
+            }
         }
         val flac = introFile(key)
         val wav = wavIntroFile(key)
@@ -144,7 +180,8 @@ class FfMusicCache(
         val entry = when {
             flacExists && flac.length > 0 -> IntroEntry.File(flac)
             wavExists && wav.length > WAV_HEADER -> IntroEntry.File(wav)
-            flacExists || wavExists -> IntroEntry.Empty
+            flacExists -> IntroEntry.Empty(flac)
+            wavExists -> IntroEntry.Empty(wav)
             else -> IntroEntry.Absent
         }
         synchronized(indexLock) {
@@ -185,7 +222,7 @@ class FfMusicCache(
                 IntroEntry.File(out)
             } else {
                 out.writeBytes(ByteArray(0))
-                IntroEntry.Empty
+                IntroEntry.Empty(out)
             }
             wavIntroFile(key).delete()
             onAfterDiskWriteForTest?.invoke()
@@ -279,6 +316,7 @@ class FfMusicCache(
     /** Deletes every cached clip for this ROM — a manual escape hatch if a
      * capture ever comes out wrong (e.g. captured mid-transition). */
     fun clear() {
+        onBeforeClearLockForTest?.invoke()
         synchronized(rootState.mutationLock) {
             dir.listFiles().forEach { it.delete() }
             invalidateRootIndex()

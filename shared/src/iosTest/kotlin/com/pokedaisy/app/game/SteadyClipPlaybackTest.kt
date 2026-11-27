@@ -605,4 +605,44 @@ class SteadyClipPlaybackTest {
             playback.close()
         }
     }
+
+    @Test
+    fun coldSwitchEvictsLruBeforeDecodingAndEnforcesByteBudget() = withOfflineEngine { dir, _, node, _ ->
+        val clipA = writeClip(dir / "evictA.flac", 192) { 4000 }
+        val clipB = writeClip(dir / "evictB.flac", 192) { 8000 }
+        val clipC = writeClip(dir / "evictC.flac", 192) { 12000 }
+
+        var cacheSizeDuringColdSwitch = -1
+        lateinit var playback: SteadyClipPlayback
+        playback = SteadyClipPlayback(
+            node = node,
+            cacheCapacity = 2,
+            // 192 frames * 2 channels * 4 bytes = 1536 bytes per clip; 3200 allows 2 clips, forces eviction before a 3rd.
+            maxCacheBytes = 3200L,
+            firstChunkFrames = 64,
+            streamChunkFrames = 64,
+            clockMillis = { 0L },
+            onDecodeChunk = { clip, _ ->
+                if (clip.loop == clipC && cacheSizeDuringColdSwitch < 0) {
+                    cacheSizeDuringColdSwitch = playback.cacheSize
+                }
+            },
+        )
+        try {
+            playback.select(SteadyMusicClip(clipA, null, songStartedAt = 0L))
+            playback.awaitIdle()
+            playback.select(SteadyMusicClip(clipB, null, songStartedAt = 0L))
+            playback.awaitIdle()
+            assertEquals(2, playback.cacheSize)
+
+            // Cold switch to clipC must evict LRU (clipA) BEFORE full-song PCM allocation/decoding begins.
+            playback.select(SteadyMusicClip(clipC, null, songStartedAt = 0L))
+            playback.awaitIdle()
+            assertEquals(1, cacheSizeDuringColdSwitch, "LRU entry must be evicted before decoding incoming clip")
+            assertEquals(2, playback.cacheSize)
+            assertTrue(playback.cacheBytes <= 3200L, "retained PCM bytes (${playback.cacheBytes}) must stay within budget")
+        } finally {
+            playback.close()
+        }
+    }
 }
