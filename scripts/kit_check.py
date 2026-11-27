@@ -37,6 +37,7 @@ KINDS = {"FIRERED", "EMERALD", "UNBOUND", "GAIA", "RADICAL_RED", "ODYSSEY", "HEA
          "ORANGE_ISLANDS", "RECHARGED_YELLOW", "MARIOMON", "SWORD_SHIELD", "GS_CHRONICLES", "ELITE_REDUX", "TEAM_ROCKET",
          "WISHES", "DREAMSTONE", "MONOMYTH", "RHYTHM", "OOPS_ALL_EEVEES", "CERULEUM", "RECORDKEEPERS", "GEN3_EVOLVED",
          "HNS_LEGENDS"}
+OFFICIAL = [False]   # --official: one of PokeDaisy's own kits (kits/official/), signed by scripts/sign_kit.py
 LOGO = bytes([0x24, 0xFF, 0xAE, 0x51, 0x69, 0x9A, 0xA2, 0x21])
 
 
@@ -178,8 +179,12 @@ def check_toml(text, p, rom):
         os.unlink(tf.name)
     by = {t["name"]: t for t in tables}
     ent = lambda name: {k: (v, line) for k, v, _, _, line in by[name]["entries"]} if name in by else {}
+    builds = sorted({m.group(1) for n in by for m in [re.fullmatch(r"build\.([a-z0-9_-]{1,32})(\..*)?", n)] if m})
     for name in by:
-        if name not in ("", "kit", "game", "config", "wide") and not name.startswith("config."):
+        ok = name in ("", "kit", "game", "config", "wide", "names") or name.startswith("config.") or any(
+            name == f"build.{b}" or name in (f"build.{b}.wide", f"build.{b}.names") or name == f"build.{b}.config"
+            or name.startswith(f"build.{b}.config.") for b in builds)
+        if not ok:
             p.add(f"[{name}]", "a kit has no such table")
     top = ent("")
     if top.get("format", (None,))[0] != 1:
@@ -193,8 +198,8 @@ def check_toml(text, p, rom):
     kid = kit.get("id", ("",))[0]
     if not ID.fullmatch(str(kid)):
         p.add("kit.id", "3 to 64 of a-z, 0-9, . _ -")
-    if str(kid).startswith("official."):
-        p.add("kit.id", "official. ids are for kits PokeDaisy signs")
+    if str(kid).startswith("official.") != OFFICIAL[0]:
+        p.add("kit.id", "official. ids are for kits PokeDaisy signs" if not OFFICIAL[0] else "an official kit's id starts with official.")
     label(p, "kit.name", kit.get("name", (None,))[0])
     label(p, "kit.author", kit.get("author", (None,))[0])
     if not isinstance(kit.get("version", (None,))[0], int) or not 1 <= kit["version"][0] <= 1_000_000:
@@ -216,7 +221,7 @@ def check_toml(text, p, rom):
     sha1s = [s.lower() for s in listed("sha1")]
     crcs = [c.lower() for c in listed("crc32")]
     sizes = listed("size")
-    if not sha1s and not crcs:
+    if not sha1s and not crcs and not builds:
         p.add("game", "name the game by sha1 or crc32 (kit_check.py --hash <ROM> prints them)")
     for s in sha1s:
         if not re.fullmatch(r"[0-9a-f]{40}", s):
@@ -227,6 +232,18 @@ def check_toml(text, p, rom):
     for k in game:
         if k not in ("title", "version", "engine", "kind", "code", "sha1", "crc32", "size"):
             p.add(f"game.{k}", "isn't something [game] has")
+    for b in builds:
+        bt = ent(f"build.{b}")
+        for k in bt:
+            if k not in ("title", "version", "engine", "kind", "code", "sha1", "crc32", "size"):
+                p.add(f"build.{b}.{k}", "isn't something a build has")
+        bl = lambda k: [bt[k][0]] if isinstance(bt.get(k, (None,))[0], str) else (bt.get(k, ([],))[0] or [])
+        if not bl("sha1") and not bl("crc32"):
+            p.add(f"[build.{b}]", "names its ROM by sha1 or crc32")
+        sha1s += [x.lower() for x in bl("sha1")]
+        crcs += [x.lower() for x in bl("crc32")]
+        if f"build.{b}.config" in by and any(e[0] == "base" for e in by[f"build.{b}.config"]["entries"]):
+            p.add(f"build.{b}.config.base", "a build's config builds on the kit's (no base)")
     if rom:
         f = rom_facts(rom)
         if not ({f["sha1"], f["game_sha1"]} & set(sha1s) or f["crc32"] in crcs):
@@ -235,7 +252,13 @@ def check_toml(text, p, rom):
             p.add("game.size", f"the ROM is {f['size']} bytes")
         if "code" in game and game["code"][0] != f["code"]:
             p.add("game.code", f"the ROM's is {f['code']}")
-    check_config(by, p)
+    check_config(by, p, "config")
+    for b in builds:
+        if f"build.{b}.config" in by:
+            check_config(by, p, f"build.{b}.config", inherit=True)
+    for t in ["names"] + [f"build.{b}.names" for b in builds]:
+        if t in by:
+            check_names(ent(t), p, t)
     if "wide" in by:
         fields = wide_fields()
         for k, (v, line) in ent("wide").items():
@@ -250,9 +273,39 @@ def check_toml(text, p, rom):
             p.add("[wide]", "needs base")
 
 
-def check_config(by, p):
-    if "config" not in by:
-        p.add("[config]", "missing")
+NAME_KEYS = {"species": "rom", "speciesCount": "count", "speciesNameLength": "len", "baseStats": "rom", "moves": "rom",
+             "moveCount": "count", "moveNameLength": "len", "battleMoves": "rom", "items": "rom", "itemCount": "count",
+             "itemStride": "stride", "typeChart": "rom", "mixedCase": "bool"}
+
+
+def check_names(t, p, where):
+    for k, (v, line) in t.items():
+        kind = NAME_KEYS.get(k)
+        w = f"{where}.{k} (line {line})"
+        if kind is None:
+            p.add(w, "isn't something [names] has")
+        elif kind == "bool":
+            if not isinstance(v, bool):
+                p.add(w, "true or false")
+        elif not isinstance(v, int) or isinstance(v, bool):
+            p.add(w, "a number")
+        elif kind == "rom" and v != 0 and not 0x08000000 <= v <= 0x09FFFFFF:
+            p.add(w, "isn't in the ROM")
+        elif kind == "count" and not 0 <= v <= 4096:
+            p.add(w, "0 to 4096")
+        elif kind == "len" and not 4 <= v <= 32:
+            p.add(w, "4 to 32")
+        elif kind == "stride" and not 16 <= v <= 64:
+            p.add(w, "16 to 64")
+    for table, count in (("species", "speciesCount"), ("baseStats", "speciesCount"), ("moves", "moveCount"),
+                         ("battleMoves", "moveCount"), ("items", "itemCount")):
+        if t.get(table, (0,))[0] and not t.get(count, (0,))[0]:
+            p.add(f"{where}.{count}", f"is needed with {table}")
+
+
+def check_config(by, p, root="config", inherit=False):
+    if root not in by:
+        p.add(f"[{root}]", "missing")
         return
     names, bases, keys = allowed_names()
     schema = g.load_schema(g.CONFIG_SCHEMA)
@@ -261,7 +314,9 @@ def check_config(by, p):
         t = by[tname]
         entries = [e for e in t["entries"] if e[0] != "base"]
         base = next((e[1] for e in t["entries"] if e[0] == "base"), None)
-        if tname == "config":
+        if tname == root and inherit:
+            pass
+        elif tname == "config":
             if base is not None and base not in keys:
                 p.add("config.base", f"{base!r} isn't a game the app has (or it's a blocked one)")
         elif base is not None and base not in bases.get(f"kitBase{cls}", set()):
@@ -299,8 +354,8 @@ def check_config(by, p):
                 rs = g.load_schema(f["record"])
                 walk(sub, rs, rs["class"])
 
-    walk("config", schema, schema["class"])
-    if next((e[1] for e in by["config"]["entries"] if e[0] == "base"), None) is None:
+    walk(root, schema, schema["class"])
+    if not inherit and next((e[1] for e in by[root]["entries"] if e[0] == "base"), None) is None:
         missing = [n for n, f in schema["fields"].items() if f["required"] and n not in {e[0] for e in by["config"]["entries"]}]
         if missing:
             p.add("config", f"has no base, so it must set {', '.join(missing)}")
@@ -311,7 +366,9 @@ def main():
     ap.add_argument("kit", nargs="?")
     ap.add_argument("--rom")
     ap.add_argument("--hash", metavar="ROM")
+    ap.add_argument("--official", action="store_true", help="one of PokeDaisy's own kits (kits/official/)")
     a = ap.parse_args()
+    OFFICIAL[0] = a.official
     if a.hash:
         print_hash(a.hash)
         return

@@ -20,15 +20,19 @@ object GameKitRegistry {
 
     /** Whether any kit could be [size] / [code]'s: a cheap look before the ROM is hashed. */
     fun mayMatch(size: Long, code: String?): Boolean =
-        enabled && kits.any { k -> (k.game.sizes.isEmpty() || size in k.game.sizes) && (k.game.code == null || k.game.code == code) }
+        enabled && builds().any { k -> (k.game.sizes.isEmpty() || size in k.game.sizes) && (k.game.code == null || k.game.code == code) }
 
+    /** Every build of every kit ([GameKit.matchable]): what a ROM is matched against. */
+    private fun builds(): List<GameKit> = kits.flatMap { it.matchable() }
+
+    /** The build of a kit [sha1] / [crc32] is: that build's kit (its own config, wide and names). */
     fun forRom(sha1: String?, crc32: String?, size: Long, code: String?): GameKit? =
-        if (!enabled) null else kits.filter { it.game.matches(sha1, crc32, size, code) }
+        if (!enabled) null else builds().filter { it.game.matches(sha1, crc32, size, code) }
             .sortedWith(compareByDescending<GameKit> { it.official }.thenByDescending { it.info.version }).firstOrNull()
 
     /** A kit for a ROM file the library knows only by its CRC32 and SHA-1 (no code to compare). */
     fun forFile(sha1: String?, crc32: String?, size: Long): GameKit? =
-        if (!enabled) null else kits.filter { k ->
+        if (!enabled) null else builds().filter { k ->
             (k.game.sizes.isEmpty() || size in k.game.sizes) && (sha1?.lowercase() in k.game.sha1s || crc32?.lowercase() in k.game.crc32s)
         }.sortedWith(compareByDescending<GameKit> { it.official }.thenByDescending { it.info.version }).firstOrNull()
 }

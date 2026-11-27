@@ -170,6 +170,7 @@ class TelemetrySampler {
     /** A listed game: no config, no BEST EFFORT, no picker - only its notice ([SnapshotView.blocked]). */
     // The game kit the game is read with (useKit), and what the companion says of it.
     private var kitInUse: com.pokedaisy.app.companion.kits.GameKit? = null
+    private var kitText: HackText? = null
 
     /** A kit for this ROM ([com.pokedaisy.app.companion.kits.GameKitRegistry]): read with its config, as BEST EFFORT reads
      * a match (its base config as [baseCfg], so the base game's own tables come with it). GBA only. */
@@ -193,6 +194,8 @@ class TelemetrySampler {
         ramVerified = false
         retailRom = false
         kitInUse = kit
+        // Its own names (Hyper Emerald's 1,200 species): read from the ROM once, laid over the base game's every sample.
+        kitText = kit.names?.let { n -> runCatching { KitText.read(reader, n) }.getOrNull() }
         registry.active = kit
         itemTextChosen = false
         resetNativeBagCache()
@@ -425,6 +428,8 @@ class TelemetrySampler {
             emeraldHack = if (base === NATIVE_MODERN_EMERALD) {
                 ModernEmerald.text(runCatching { ModernEmerald.read(reader, base) }.getOrDefault(ModernEmerald.Settings()))
             } else emeraldHackFor(base)
+            // A kit's own names ([kitText]) in place of the base game's hack text.
+            kitText?.let { if (fireRedEngine) fireRedHack = it else emeraldHack = it }
             randomizedRetail = randomizedText
             mariomonV13 = base === NATIVE_MARIOMON_V1_3 || base === NATIVE_MARIOMON_V1_2_2 || base === NATIVE_MARIOMON_V1_2_1
             quetzalV084 = base?.quetzalV084 == true
