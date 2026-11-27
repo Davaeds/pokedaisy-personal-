@@ -1636,6 +1636,20 @@ class LibraryActivity : ComponentActivity() {
      * A `.zip` / `.7z` is unpacked: its ROM joins the library under the
      * archive's name (`Emerald.zip` -> `Emerald.gba`).
      */
+    /** A .pdkit opened with the app ([startImport]): GAME KITS' window over it, which reads and deletes the copy. */
+    private fun openKit(file: File) {
+        if (!FeatureFlags.gameKits(this)) {
+            file.delete()
+            Toast.makeText(this, tr("This version of PokéDaisy can't add game kits"), Toast.LENGTH_LONG).show()
+            return
+        }
+        startActivity(
+            Intent(this, SettingsActivity::class.java)
+                .putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_GAME_KITS)
+                .putExtra(SettingsActivity.EXTRA_KIT_FILE, file.absolutePath),
+        )
+    }
+
     private fun startImport(uri: Uri, play: Boolean) {
         // VIEW is exported: any app can point it anywhere. Never this app's own files (RomIntake).
         if (RomIntake.isOwn(this, uri)) return
@@ -1649,6 +1663,13 @@ class LibraryActivity : ComponentActivity() {
                     throw t
                 }
                 var name = RomUris.sanitizeFileName(RomUris.displayName(this, uri) ?: "imported-${System.currentTimeMillis()}.gba")
+                // A game kit opened with the app: GAME KITS shows what it is and asks before adding it.
+                if (GameKitFiles.looksLikeKit(name, tmp)) {
+                    val kit = File(importDir, "kit-${System.currentTimeMillis()}.pdkit")
+                    if (!tmp.renameTo(kit)) tmp.delete()
+                    runOnUiThread { openKit(kit) }
+                    return@Thread
+                }
                 // A BPS patch picked as a ROM file (or opened with the app): PATCH A ROM takes it from here.
                 if (BpsPatch.looksLikeBps(tmp.inputStream().use { s -> ByteArray(4).also { s.read(it) } })) {
                     tmp.delete()

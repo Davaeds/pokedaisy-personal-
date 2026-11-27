@@ -287,6 +287,13 @@ record shapes as new named readers, and raw ROM patches (inside the emulator, wi
 - **Official kits** (phase 6): `scripts/sign_kit.py`, `scripts/publish_kits.py` (kits/official/ -> R2
   `pokedaisy-downloads/kits/v1/`, served at `https://dl.pokedaisy.com/kits/v1/`), `OfficialKitSync` (every 6 hours while
   OFFICIAL KITS is AUTO; every listed kit, the revoked / retired ones dropped).
+- **Opening a .pdkit** (2026-11-27): the library's VIEW filter takes `*.pdkit` (and a zip with a kit.toml opened with
+  the app); `LibraryActivity.openKit` hands its copy to GAME KITS, which reads it and asks ADD THIS KIT? (name, author,
+  game, and the one-time notice) before keeping it. The file picker's kit is asked about the same way.
+- **For kit authors** (2026-11-27): `docs/game-kits/README.md` (the guide), `scripts/kit_check.py` (the app's checks on a
+  computer, `--hash` for a ROM's `[game]` lines), `scripts/kit_draft.py` (a hack edited in place: its moved ROM tables
+  found through the code's pointers, checked on Odyssey against its real config), and a Claude Code skill,
+  `docs/game-kits/make-game-kit/SKILL.md`.
 - **Tests**: `GameKitTest` (every built-in config read back as a kit, bad kits, signatures, RFC 8032), `OfficialKitIndexTest`,
   `KitWideTest`, app `GameKitFilesTest`; ui-preview `settings-game-kits*`.
 

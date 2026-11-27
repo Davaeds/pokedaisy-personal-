@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import com.pokedaisy.app.companion.i18n.tk
 import com.pokedaisy.app.companion.i18n.tr
 import com.pokedaisy.app.companion.kits.KitError
+import com.pokedaisy.app.companion.kits.KitPackage
 import com.pokedaisy.app.companion.ui.GbaText
 import com.pokedaisy.app.companion.ui.GbaTextMetrics
 import com.pokedaisy.app.companion.ui.OptionButton
@@ -58,10 +59,34 @@ class GameKitsPage(
         if (prefs.gameKitsNoticeSeen) pick() else asking = true
     }
 
-    fun import(uri: Uri) {
+    /** The file picker's pick: read, then [offer]ed. */
+    fun import(uri: Uri) = read { GameKitFiles.read(activity, uri) }
+
+    /** A .pdkit opened with the app (LibraryActivity's copy in its import folder). */
+    fun importFile(file: java.io.File) = read { GameKitFiles.readOwnCopy(file) }
+
+    private fun read(files: () -> Map<String, ByteArray>) {
         Thread({
             val result = try {
-                val kit = GameKitFiles.add(activity, GameKitFiles.read(activity, uri))
+                val f = files()
+                Offer(f, KitPackage.read(f, BuildConfig.VERSION_NAME)) to null
+            } catch (e: KitError) {
+                null to (tk("THAT KIT CAN'T BE ADDED") to (e.message ?: ""))
+            } catch (e: Exception) {
+                null to (tk("THAT KIT CAN'T BE ADDED") to tr("That file couldn't be read"))
+            }
+            runOnUi { offer = result.first; notice = result.second }
+        }, "pokedaisy-kit-read").start()
+    }
+
+    /** A kit read and checked, waiting on ADD (what it is, who made it, and the notice the first time). */
+    private class Offer(val files: Map<String, ByteArray>, val kit: com.pokedaisy.app.companion.kits.GameKit)
+    private var offer by mutableStateOf<Offer?>(null)
+
+    private fun keep(o: Offer) {
+        Thread({
+            val result = try {
+                val kit = GameKitFiles.add(activity, o.files)
                 tk("KIT ADDED") to tr("{0} by {1}, for {2}. Its game reads with it from its next start.", kit.info.name, kit.info.author, kit.game.title)
             } catch (e: KitError) {
                 tk("THAT KIT CAN'T BE ADDED") to (e.message ?: "")
@@ -158,7 +183,23 @@ class GameKitsPage(
                 onConfirm = { deleting = null; GameKitFiles.delete(activity, id); revision++ },
             )
         }
-        notice?.let { (title, message) ->
+        offer?.let { o ->
+            val k = o.kit
+            OptionConfirm(
+                title = tk("ADD THIS KIT?"),
+                message = listOfNotNull(
+                    tr("{0} by {1}, for {2}.", k.info.name, k.info.author, k.game.title),
+                    if (k.official) tr("An official kit, signed by PokéDaisy.") else tr("Made by its author, not by PokéDaisy."),
+                    // Opened from a file, the one-time notice is here (the picker showed it before picking).
+                    if (prefs.gameKitsNoticeSeen || k.official) null else tr("Game kits are made by other people. PokéDaisy doesn't make, check, host or support them, and isn't responsible for what they do or hold. Add only kits you trust and have the right to use. A game played with a kit isn't a supported game: report its problems to the kit's author."),
+                ).joinToString("\n\n"),
+                confirmLabel = tk("ADD"),
+                m = m,
+                onDismiss = { offer = null },
+                onConfirm = { offer = null; prefs.gameKitsNoticeSeen = true; keep(o) },
+            )
+        }
+                notice?.let { (title, message) ->
             OptionConfirm(title, message, tk("OK"), m, onConfirm = { notice = null }, onDismiss = { notice = null }, cancelLabel = null)
         }
     }

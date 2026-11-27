@@ -38,6 +38,23 @@ object GameKitFiles {
         return unzip(raw)
     }
 
+    /** A file opened with the app that's a kit: its name says .pdkit, or it's a small zip with a kit.toml at its top. */
+    fun looksLikeKit(name: String, file: File): Boolean {
+        if (name.lowercase().endsWith(".pdkit")) return true
+        if (file.length() > KitLimits.PACKAGE_BYTES) return false
+        return runCatching {
+            java.util.zip.ZipFile(file).use { z -> z.getEntry(KitPackage.KIT) != null }
+        }.getOrDefault(false)
+    }
+
+    /** A kit file of the app's own ([LibraryActivity]'s copy of one opened with it), read and deleted. */
+    fun readOwnCopy(file: File): Map<String, ByteArray> = try {
+        if (file.length() > KitLimits.PACKAGE_BYTES) throw KitError("That kit is too big")
+        unzip(file.readBytes())
+    } finally {
+        file.delete()
+    }
+
     fun unzip(raw: ByteArray): Map<String, ByteArray> {
         if (raw.size > KitLimits.PACKAGE_BYTES) throw KitError("That kit is too big")
         if (!(raw.size >= 4 && raw[0] == 0x50.toByte() && raw[1] == 0x4B.toByte() && raw[2] == 3.toByte() && raw[3] == 4.toByte()))
