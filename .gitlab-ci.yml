@@ -145,7 +145,7 @@ docs:
   rules: *fast
   timeout: 20m
   script:
-    - cd website && npm ci && npm install --prefix functions --no-audit --no-fund # functions/ has no lockfile; cloud.test.js reads it
+    - cd website && npm ci && npm install --prefix functions --no-audit --no-fund # functions/ has no lockfile; its tests import it
     - node --test test/docs.test.js test/docsearch.test.js && npm test && npm run build
 
 ios-shared:

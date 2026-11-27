@@ -8,7 +8,8 @@
 // Needs the Blaze plan and a fine-grained GitHub token on that one repository with Issues: read and write
 // and Discussions: read and write:
 //   firebase functions:secrets:set GITHUB_TOKEN
-//   firebase deploy --only functions,firestore:rules
+//   firebase deploy --only functions:default   (this codebase alone: the cloud's functions are the private cloud
+//   repo's own codebase, `cloud`; Firestore's rules are deployed from there too)
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { onRequest } from 'firebase-functions/v2/https';
 import { defineSecret } from 'firebase-functions/params';
@@ -17,9 +18,6 @@ import { initializeApp } from 'firebase-admin/app';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { clean, validate, linkCount, toPost } from './feedback-form.js';
 import { SHARDS, filesOrigin, parseDownload, filePath, fileKey, sumShards } from './downloads.js';
-
-// CLOUD SYNC: invite-only saves (cloud.js; its limits in cloud-limits.js, link codes in link.js).
-export * from './cloud.js';
 
 initializeApp();
 
