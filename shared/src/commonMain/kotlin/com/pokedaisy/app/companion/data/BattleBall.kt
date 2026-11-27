@@ -54,7 +54,14 @@ object BattleBall {
 
     fun find(rom: LittleEndianReader, completeWhenChose: Long, controllerFuncs: Long): Fns? {
         val c = ((completeWhenChose and 0xFFFFFFFEL) - ROM_BASE).toInt()
-        if (c < 0x3C || c + 0x40 > rom.limit()) return null
+        if (c < 0 || c + 0x40 > rom.limit()) return null
+        val ctl = controllerFuncs and 0xFFFFFFFFL
+        return findAgbcc(rom, c, ctl) ?: findGcc(rom, c, ctl)
+    }
+
+    /** Original agbcc shape (retail FireRed / LeafGreen / Emerald / Ruby / Sapphire). */
+    private fun findAgbcc(rom: LittleEndianReader, c: Int, ctl: Long): Fns? {
+        if (c < 0x3C) return null
         // CompleteWhenChoseItem: push {lr}; ldr gMain; ldr r1,[r0,#4]; ldr BattleMainCB2; cmp; bne; ldr gPaletteFade; ...
         // ldr gSpecialVar_ItemId; ldrh r1,[r0].
         if (half(rom, c) != 0xB500 || half(rom, c + 0x1A) != 0x8801) return null
@@ -64,7 +71,7 @@ object BattleBall {
         // OpenBagAndChooseItem: push {lr}; ldr gPaletteFade; ... ldr gBattlerControllerFuncs; ... ldr CompleteWhenChoseItem|1.
         // 0x3C bytes before CompleteWhenChoseItem in FireRed / LeafGreen / Emerald, 0x38 in Ruby / Sapphire.
         val o = OPEN_BAG_BEFORE.map { c - it }.firstOrNull { o ->
-            half(rom, o) == 0xB500 && literal(rom, o + 2) == paletteFade && literal(rom, o + 0x0E) == (controllerFuncs and 0xFFFFFFFFL) &&
+            half(rom, o) == 0xB500 && literal(rom, o + 2) == paletteFade && literal(rom, o + 0x0E) == ctl &&
                 literal(rom, o + 0x18) == ROM_BASE + c + 1
         } ?: return null
         // PlayerHandleChooseItem: the one pool word OpenBagAndChooseItem|1; the function's first call is the fade.
@@ -81,7 +88,133 @@ object BattleBall {
         val call = start + 0x10
         if (half(rom, start + 4) != 0x2001 || half(rom, start + 0x0E) != 0x2310) return null
         val fade = blTarget(rom, call) ?: return null
-        return Fns(controllerFuncs and 0xFFFFFFFFL, ROM_BASE + o, ROM_BASE + c, itemId, paletteFade, ROM_BASE + fade)
+        return Fns(ctl, ROM_BASE + o, ROM_BASE + c, itemId, paletteFade, ROM_BASE + fade)
+    }
+
+    /** arm-none-eabi-gcc shape (pokeemerald-expansion hacks): derives OpenBagAndChooseItem, gPaletteFade,
+     * gSpecialVar_ItemId and BeginNormalPaletteFade structurally via literal-pool references and Thumb patterns. */
+    private fun findGcc(rom: LittleEndianReader, c: Int, ctl: Long): Fns? {
+        // 1. Scan CompleteWhenChoseItem for gPaletteFade (EWRAM -> ldrb [r, #imm]) and gSpecialVar_ItemId (EWRAM -> ldrh [r, #0]).
+        val cEnd = fnEnd(rom, c, 0x48)
+        var paletteFade: Long? = null
+        var itemId: Long? = null
+        var p = c
+        while (p < cEnd) {
+            val ins = half(rom, p)
+            val lit = literal(rom, p)
+            if (lit != null && ewram(lit)) {
+                val reg = (ins shr 8) and 7
+                var q = p + 2
+                while (q < minOf(cEnd, p + 14)) {
+                    val ni = half(rom, q)
+                    if (paletteFade == null && (ni and 0xF800) == 0x7800 && ((ni shr 3) and 7) == reg) {
+                        val off = (ni shr 6) and 0x1F
+                        if (off in 4..20) { paletteFade = lit; break }
+                    }
+                    if (itemId == null && lit != paletteFade && (ni and 0xFFC0) == 0x8800 && ((ni shr 3) and 7) == reg) {
+                        itemId = lit; break
+                    }
+                    q += 2
+                }
+            }
+            p += 2
+        }
+        val pf = paletteFade ?: return null
+        val item = itemId ?: return null
+
+        // 2. Find OpenBagAndChooseItem: its literal pool holds CompleteWhenChoseItem|1 alongside gPaletteFade and controllerFuncs.
+        val cwciPtr = (ROM_BASE + c + 1).toInt()
+        val cwciPool = findWordNearThenAll(rom, c, cwciPtr) { at ->
+            poolContains(rom, at, pf.toInt(), 0x20) && poolContains(rom, at, ctl.toInt(), 0x20)
+        }.singleOrNull() ?: return null
+
+        // Locate the ldr loading gPaletteFade in OpenBagAndChooseItem; gcc may hoist ldr/lsls before push {lr}.
+        val ldrFade = (cwciPool - 4 downTo maxOf(0, cwciPool - 0x48) step 2).firstOrNull { o ->
+            literal(rom, o) == pf
+        } ?: return null
+
+        // 3. Find PlayerHandleChooseItem: holds OpenBagAndChooseItem|1 in its pool alongside controllerFuncs.
+        // Try exact entry point candidates right at or just before ldrFade (gcc may emit push/lsls before or after ldrFade).
+        val candidates = (ldrFade downTo maxOf(0, ldrFade - 8) step 2).map { o -> o to (ROM_BASE + o + 1).toInt() }
+        var openBag = -1
+        var handlePool = -1
+        for ((o, ptr) in candidates) {
+            val hits = findWordNearThenAll(rom, c, ptr) { at -> poolContains(rom, at, ctl.toInt(), 0x20) }
+            if (hits.size == 1) {
+                if (openBag >= 0) return null
+                openBag = o
+                handlePool = hits[0]
+            }
+        }
+        if (openBag < 0 || handlePool < 0) return null
+
+        // 4. Find BeginNormalPaletteFade: the bl in PlayerHandleChooseItem (before loading OpenBagAndChooseItem|1)
+        // whose target function loads gPaletteFade.
+        val ldrOpenBag = (handlePool - 2 downTo maxOf(0, handlePool - 0x60) step 2).firstOrNull { o ->
+            literal(rom, o) == ROM_BASE + openBag + 1
+        } ?: return null
+        val fadeTarget = (ldrOpenBag - 4 downTo maxOf(0, ldrOpenBag - 0x38) step 2).firstNotNullOfOrNull { o ->
+            val tgt = blTarget(rom, o) ?: return@firstNotNullOfOrNull null
+            if (tgt in 0 until rom.limit() - 0x20 && loadsWord(rom, tgt, pf, 0x40)) tgt else null
+        } ?: return null
+
+        return Fns(ctl, ROM_BASE + openBag, ROM_BASE + c, item, pf, ROM_BASE + fadeTarget)
+    }
+
+    /** End of code before the function's literal pool (at most [maxLen] bytes from [start]). */
+    private fun fnEnd(rom: LittleEndianReader, start: Int, maxLen: Int): Int {
+        var end = minOf(rom.limit() - 2, start + maxLen)
+        var o = start
+        while (o < end) {
+            val ins = half(rom, o)
+            if (ins and 0xF800 == 0x4800) {
+                val addr = ((o + 4) and 3.inv()) + ((ins and 0xFF) shl 2)
+                if (addr in (o + 2) until end) end = addr
+            }
+            o += 2
+        }
+        return end
+    }
+
+    private fun poolContains(rom: LittleEndianReader, center: Int, word: Int, radius: Int): Boolean {
+        val lo = maxOf(0, (center - radius) and 3.inv())
+        val hi = minOf(rom.limit() - 4, center + radius)
+        var o = lo
+        while (o <= hi) {
+            if (rom.getInt(o) == word) return true
+            o += 4
+        }
+        return false
+    }
+
+    /** Search near [anchor] (±0x8000, same translation unit) first; fall back to full ROM if none found. */
+    private fun findWordNearThenAll(rom: LittleEndianReader, anchor: Int, word: Int, pred: (Int) -> Boolean): List<Int> {
+        val lo = maxOf(0, (anchor - 0x8000) and 3.inv())
+        val hi = minOf(rom.limit() - 4, anchor + 0x8000)
+        val near = ArrayList<Int>()
+        var o = lo
+        while (o <= hi) {
+            if (rom.getInt(o) == word && pred(o)) near += o
+            o += 4
+        }
+        if (near.isNotEmpty()) return near
+        val all = ArrayList<Int>()
+        o = 0
+        while (o + 4 <= rom.limit()) {
+            if (rom.getInt(o) == word && pred(o)) all += o
+            o += 4
+        }
+        return all
+    }
+
+    private fun loadsWord(rom: LittleEndianReader, start: Int, want: Long, maxLen: Int): Boolean {
+        val end = fnEnd(rom, start, maxLen)
+        var o = start
+        while (o < end) {
+            if (literal(rom, o) == want) return true
+            o += 2
+        }
+        return false
     }
 
     /** The bag's balls, in its order (the POKé BALLS pocket, any held). */

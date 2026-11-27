@@ -92,6 +92,10 @@ object PokemonCenter {
         if (rom.limit() < 0x1000) return null
         val code = asciiString(ByteArray(4) { rom.get(0xAC + it) })
         val fireRedSongs = code.startsWith("BPR") || code.startsWith("BPG") || code.startsWith("PUV")
+        return findAgbcc(rom, code, fireRedSongs) ?: findGcc(rom, fireRedSongs)
+    }
+
+    private fun findAgbcc(rom: LittleEndianReader, code: String, fireRedSongs: Boolean): Found? {
         // gSpecials: HealPlayerParty first, then a long run of Thumb ROM pointers.
         val tables = ArrayList<Pair<Int, Int>>()
         var o = 0
@@ -138,6 +142,313 @@ object PokemonCenter {
         )
     }
 
+    /** arm-none-eabi-gcc pokeemerald-expansion finder: locates gSpecials (HealPlayerParty at index 0) and derives
+     * MoveDeleterForgetMove, TeachMoveRelearnerMove (and its task), IsMonOTIDNotPlayers, ChangePokemonNickname,
+     * gSpecialVar_0x8004, and gSpecialVar_Result structurally from Thumb code patterns. */
+    private fun findGcc(rom: LittleEndianReader, fireRedSongs: Boolean): Found? {
+        data class TableMatch(val offset: Int, val entries: LongArray, val forget: Int, val boxmonHelper: Int?, val var8004: Long)
+        val matches = ArrayList<TableMatch>()
+        var o = 0
+        while (o + 4 <= rom.limit()) {
+            val w = word(rom, o)
+            if (isSpecialPtr(w)) {
+                var n = 0
+                while (n < 0x500 && o + 4 * n + 4 <= rom.limit() && isSpecialPtr(word(rom, o + 4 * n))) n++
+                if (n >= 200 && isThumbRom(w) && looksLikeGccHeal(rom, fn(w))) {
+                    val entries = LongArray(n) { word(rom, o + 4 * it) }
+                    val forgetHits = entries.indices.mapNotNull { i ->
+                        matchGccForget(rom, specialFn(entries[i]))?.let { (helper, v8004) -> Triple(i, helper, v8004) }
+                    }
+                    if (forgetHits.size == 1) {
+                        val (fi, helper, v8004) = forgetHits[0]
+                        if (v8004 != null) matches += TableMatch(o, entries, fi, helper, v8004)
+                    }
+                }
+                o += 4 * n
+            } else {
+                o += 4
+            }
+        }
+        val m = matches.singleOrNull() ?: return null
+        val entries = m.entries
+        val forget = m.forget
+        val var8004 = m.var8004
+
+        // TeachMoveRelearnerMove: usually forget + 3; check nearby window if shifted, never colliding with DoInGameTradeScene.
+        val relearn = matchGccRelearn(rom, forget + 3, entries)
+            ?: ((forget + 1)..minOf(entries.size - 1, forget + 8))
+                .filter { it != forget + 3 }
+                .mapNotNull { matchGccRelearn(rom, it, entries) }
+                .singleOrNull()
+
+        // IsMonOTIDNotPlayers -> otIdNotPlayers + gSpecialVar_Result
+        val otHit = entries.indices.mapNotNull { i ->
+            val f = specialFn(entries[i])
+            matchGccOtId(rom, f, m.boxmonHelper, var8004)?.let { vRes -> f to vRes }
+        }.singleOrNull()
+        val otId = otHit?.first
+        val varResult = otHit?.second ?: (var8004 + 0x10)
+
+        // ChangePokemonNickname: prefer wrapper form (ChangePokemonNicknameWithCallback(cb)), else inline form.
+        val nickname = entries.indices.filter { i ->
+            matchGccNicknameWrapper(rom, specialFn(entries[i]), var8004)
+        }.singleOrNull() ?: entries.indices.filter { i ->
+            matchGccNicknameInline(rom, specialFn(entries[i]), var8004)
+        }.singleOrNull()
+
+        return Found(
+            0x08000000L + m.offset, 0, nickname, forget, relearn, otId?.let { 0x08000000L + it },
+            null, var8004, varResult,
+            if (fireRedSongs) 256 else 368, if (fireRedSongs) 270 else 378, null,
+        )
+    }
+
+    /** HealPlayerParty (gcc): loads EWRAM gPlayerPartyCount & gPlayerParty and steps by sizeof(struct Pokemon) == 0x64. */
+    private fun looksLikeGccHeal(rom: LittleEndianReader, f: Int): Boolean {
+        val end = fnEnd(rom, f, 0x80)
+        if (end - f < 0x18) return false
+        var ewramCount = 0
+        var hasStride64 = false
+        var hasBl = false
+        var o = f
+        while (o < end) {
+            if (blTarget(rom, o) != null) { hasBl = true; o += 4; continue }
+            val h = half(rom, o)
+            if ((h and 0xF8FF) == 0x3064 || (h and 0xF8FF) == 0x2064) hasStride64 = true
+            val lit = literalOrNull(rom, o)
+            if (lit != null && isEwram(lit)) ewramCount++
+            o += 2
+        }
+        return hasBl && hasStride64 && ewramCount >= 2
+    }
+
+    /** MoveDeleterForgetMove (gcc): calls Set/Get(Box)MonData with MON_DATA_MOVE1 (m), MON_DATA_PP1 (m+4),
+     * MON_DATA_PP_BONUSES (m+8) and shifts move slots. Returns (boxmonHelper?, var8004?). */
+    private fun matchGccForget(rom: LittleEndianReader, f: Int): Pair<Int?, Long?>? {
+        val end = fnEnd(rom, f, 0xB0)
+        if (end - f < 0x2C || end - f > 0xB0) return null
+        val bls = ArrayList<Int>()
+        val imms = HashSet<Int>()
+        var hasEwram = false
+        var hasCmp2 = false
+        var directVar8004: Long? = null
+        var has64 = false
+        var o = f
+        while (o < end) {
+            val b = blTarget(rom, o)
+            if (b != null) { bls += b; o += 4; continue }
+            val h = half(rom, o)
+            if ((h and 0xF800) == 0x2000 || (h and 0xF800) == 0x3000) imms += (h and 0xFF)
+            if ((h and 0xF8FF) == 0x2802 || (h and 0xF8FF) == 0x2803) hasCmp2 = true
+            if ((h and 0xF8FF) == 0x2064) has64 = true
+            val lit = literalOrNull(rom, o)
+            if (lit != null && isEwram(lit)) {
+                hasEwram = true
+                if (directVar8004 == null) {
+                    val reg = (h shr 8) and 7
+                    if (o + 2 < end && (half(rom, o + 2) and 0xFFC0) == 0x8800 && ((half(rom, o + 2) shr 3) and 7) == reg) {
+                        directVar8004 = lit
+                    }
+                }
+            }
+            o += 2
+        }
+        if (bls.size < 4 || !hasEwram || !hasCmp2) return null
+        val hasMovePpTriple = (0x0C..0x24).any { m -> m in imms && (m + 4) in imms && (m + 8) in imms }
+        if (!hasMovePpTriple) return null
+        // Newer expansion: first bl is GetSelectedBoxMonFromPcOrParty, which loads var8004, compares with #0xFE, and multiplies by #0x64.
+        val firstBl = bls[0]
+        val helperVar = extractVar8004FromBoxMonHelper(rom, firstBl)
+        if (helperVar != null) return firstBl to helperVar
+        // Older expansion: indexes gPlayerParty[gSpecialVar_0x8004] directly.
+        if (has64 && directVar8004 != null) return null to directVar8004
+        return null
+    }
+
+    /** GetSelectedBoxMonFromPcOrParty: ldr rX, =var8004; ldrh; cmp #0xFE; movs #0x64; muls; ldr =gPlayerParty. */
+    private fun extractVar8004FromBoxMonHelper(rom: LittleEndianReader, f: Int): Long? {
+        if (f < 0 || f + 0x20 > rom.limit()) return null
+        val end = fnEnd(rom, f, 0x38)
+        if (end - f < 0x14 || end - f > 0x38) return null
+        var var8004: Long? = null
+        var hasFe = false
+        var has64 = false
+        var ewramCount = 0
+        var o = f
+        while (o < end) {
+            if (blTarget(rom, o) != null) { o += 4; continue }
+            val h = half(rom, o)
+            if ((h and 0xF8FF) == 0x28FE) hasFe = true
+            if ((h and 0xF8FF) == 0x2064) has64 = true
+            val lit = literalOrNull(rom, o)
+            if (lit != null && isEwram(lit)) {
+                ewramCount++
+                if (var8004 == null) {
+                    val reg = (h shr 8) and 7
+                    if (o + 2 < end && (half(rom, o + 2) and 0xFFC0) == 0x8800 && ((half(rom, o + 2) shr 3) and 7) == reg) {
+                        var8004 = lit
+                    }
+                }
+            }
+            o += 2
+        }
+        return if (hasFe && has64 && ewramCount >= 2) var8004 else null
+    }
+
+    /** TeachMoveRelearnerMove (gcc) + its Task_WaitForFadeOut. */
+    private fun matchGccRelearn(rom: LittleEndianReader, index: Int, entries: LongArray): Relearn? {
+        if (index !in entries.indices) return null
+        val f = specialFn(entries[index])
+        val end = fnEnd(rom, f, 0x40)
+        if (end - f < 0x16 || end - f > 0x3C) return null
+        var blCount = 0
+        var task = 0L
+        var has10 = false
+        var has0x10 = false
+        var hasNeg1 = false
+        var o = f
+        while (o < end) {
+            if (blTarget(rom, o) != null) { blCount++; o += 4; continue }
+            val h = half(rom, o)
+            if (h == 0x210A) has10 = true
+            if (h == 0x2310 || h == 0x3310) has0x10 = true
+            if (h == 0x4240 || (h and 0xFFC0) == 0x43C0) hasNeg1 = true
+            val lit = literalOrNull(rom, o)
+            if (lit != null && ((h shr 8) and 7) == 0 && isThumbRom(lit)) task = lit
+            o += 2
+        }
+        if (blCount != 3 || task == 0L || !has10 || !has0x10 || !hasNeg1) return null
+        // Task_WaitForFadeOut: checks !gPaletteFade.active, calls SetMainCallback2(CB2_InitLearnMove),
+        // writes gFieldCallback = FieldCB_ContinueScriptHandleMusic, calls DestroyTask(taskId).
+        val tf = fn(task)
+        val tend = fnEnd(rom, tf, 0x40)
+        if (tend - tf < 0x16 || tend - tf > 0x3C) return null
+        var tBlCount = 0
+        var hasPaletteFade = false
+        var init = 0L
+        var cb = 0L
+        var cont = 0L
+        o = tf
+        while (o < tend) {
+            if (blTarget(rom, o) != null) { tBlCount++; o += 4; continue }
+            val h = half(rom, o)
+            val lit = literalOrNull(rom, o)
+            if (lit != null) {
+                val reg = (h shr 8) and 7
+                when {
+                    isEwram(lit) && !hasPaletteFade -> hasPaletteFade = true
+                    isThumbRom(lit) && reg == 0 && init == 0L -> init = lit
+                    isIwram(lit) && cb == 0L -> cb = lit
+                    isThumbRom(lit) && cb != 0L && cont == 0L -> cont = lit
+                }
+            }
+            o += 2
+        }
+        if (tBlCount != 2 || !hasPaletteFade || init == 0L || cb == 0L || cont == 0L) return null
+        return Relearn(index, init, cb, cont)
+    }
+
+    /** IsMonOTIDNotPlayers (gcc): returns gSpecialVar_Result address if matched. */
+    private fun matchGccOtId(rom: LittleEndianReader, f: Int, boxmonHelper: Int?, var8004: Long): Long? {
+        val end = fnEnd(rom, f, 0x50)
+        if (end - f < 0x18 || end - f > 0x50) return null
+        val bls = ArrayList<Int>()
+        var hasTrainerIdLoads = 0
+        var hasVar8004 = false
+        var varResult: Long? = null
+        var o = f
+        while (o < end) {
+            val b = blTarget(rom, o)
+            if (b != null) { bls += b; o += 4; continue }
+            val h = half(rom, o)
+            if ((h and 0xFFC0) == 0x8940) hasTrainerIdLoads = hasTrainerIdLoads or 1 // ldrh [r, #10]
+            if ((h and 0xFFC0) == 0x8980) hasTrainerIdLoads = hasTrainerIdLoads or 2 // ldrh [r, #12]
+            val lit = literalOrNull(rom, o)
+            if (lit != null) {
+                if (lit == var8004) hasVar8004 = true
+                if (isEwram(lit)) {
+                    val reg = (h shr 8) and 7
+                    for (d in 2..6 step 2) {
+                        if (o + d < end) {
+                            val nh = half(rom, o + d)
+                            if ((nh and 0xFFC0) == 0x8000 && ((nh shr 3) and 7) == reg) {
+                                varResult = lit
+                                break
+                            }
+                        }
+                    }
+                }
+            }
+            o += 2
+        }
+        val res = varResult ?: return null
+        if (boxmonHelper != null && bls.size in 2..3 && bls[0] == boxmonHelper && (hasTrainerIdLoads == 3 || bls.size == 3)) {
+            return res
+        }
+        if (boxmonHelper == null && hasVar8004 && bls.size in 1..3 && (hasTrainerIdLoads == 3 || bls.size >= 2)) {
+            return res
+        }
+        return null
+    }
+
+    /** ChangePokemonNickname (modern expansion): 1-call wrapper to ChangePokemonNicknameWithCallback(cb). */
+    private fun matchGccNicknameWrapper(rom: LittleEndianReader, f: Int, var8004: Long): Boolean {
+        val end = fnEnd(rom, f, 0x20)
+        if (end - f < 0x0C || end - f > 0x16) return false
+        val bls = ArrayList<Int>()
+        var hasThumbArg0 = false
+        var o = f
+        while (o < end) {
+            val b = blTarget(rom, o)
+            if (b != null) { bls += b; o += 4; continue }
+            val h = half(rom, o)
+            val lit = literalOrNull(rom, o)
+            if (lit != null && ((h shr 8) and 7) == 0 && isThumbRom(lit)) hasThumbArg0 = true
+            o += 2
+        }
+        if (bls.size != 1 || !hasThumbArg0) return false
+        val inner = bls[0]
+        val iend = fnEnd(rom, inner, 0x90)
+        if (iend - inner < 0x30) return false
+        var iHasVar = false
+        var iHas64 = false
+        var iBlCount = 0
+        var io = inner
+        while (io < iend) {
+            if (blTarget(rom, io) != null) { iBlCount++; io += 4; continue }
+            val ih = half(rom, io)
+            if ((ih and 0xF8FF) == 0x2064) iHas64 = true
+            if (literalOrNull(rom, io) == var8004) iHasVar = true
+            io += 2
+        }
+        return iHasVar && iHas64 && iBlCount >= 3
+    }
+
+    /** ChangePokemonNickname (older expansion): inline body loading var8004, #0x64, a Thumb return callback, and >= 4 calls. */
+    private fun matchGccNicknameInline(rom: LittleEndianReader, f: Int, var8004: Long): Boolean {
+        val end = fnEnd(rom, f, 0x90)
+        if (end - f < 0x30) return false
+        var blCount = 0
+        var hasVar8004 = false
+        var has64 = false
+        var hasThumbCb = false
+        var hasNamingArg = false
+        var o = f
+        while (o < end) {
+            if (blTarget(rom, o) != null) { blCount++; o += 4; continue }
+            val h = half(rom, o)
+            if ((h and 0xF8FF) == 0x2064) has64 = true
+            if (h == 0x2002) hasNamingArg = true // movs r0, #NAMING_SCREEN_NICKNAME (2)
+            val lit = literalOrNull(rom, o)
+            if (lit != null) {
+                if (lit == var8004) hasVar8004 = true
+                if (isThumbRom(lit)) hasThumbCb = true
+            }
+            o += 2
+        }
+        return hasVar8004 && has64 && hasThumbCb && hasNamingArg && blCount >= 4
+    }
+
     /** Every ROM offset (2-byte steps) [s] matches at. */
     private fun scan(rom: LittleEndianReader, s: IntArray): List<Int> {
         val out = ArrayList<Int>()
@@ -159,13 +470,54 @@ object PokemonCenter {
     }
 
     private fun isThumbRom(w: Long) = w and 1L == 1L && w in 0x08000001L..0x09FFFFFFL
+    /** pokeemerald-expansion `def_special ..., requests_effects=1` adds ROM_SIZE (0x02000000) to the pointer. */
+    private fun isSpecialPtr(w: Long) = w and 1L == 1L && (w in 0x08000001L..0x09FFFFFFL || w in 0x0A000001L..0x0BFFFFFFL)
     private fun fn(w: Long) = ((w and 1L.inv()) - 0x08000000L).toInt()
+    private fun specialFn(w: Long) = ((w and 1L.inv()) - if (w >= 0x0A000000L) 0x0A000000L else 0x08000000L).toInt()
+    private fun isEwram(a: Long) = a in 0x02000000L until 0x02040000L
+    private fun isIwram(a: Long) = a in 0x03000000L..0x03007FFFL
+    private fun half(rom: LittleEndianReader, at: Int): Int = rom.getShort(at).toInt() and 0xFFFF
     private fun word(rom: LittleEndianReader, at: Int): Long = rom.getInt(at).toLong() and 0xFFFFFFFFL
 
     /** The word an `ldr rN, [pc, #imm]` at ROM offset [at] loads. */
     private fun literal(rom: LittleEndianReader, at: Int): Long {
         val ins = rom.getShort(at).toInt() and 0xFFFF
         return word(rom, ((at + 4) and 3.inv()) + ((ins and 0xFF) shl 2))
+    }
+
+    /** The word an `ldr rN, [pc, #imm]` at ROM offset [at] loads, or null if not a PC-relative load. */
+    private fun literalOrNull(rom: LittleEndianReader, at: Int): Long? {
+        val ins = half(rom, at)
+        if (ins and 0xF800 != 0x4800) return null
+        val addr = ((at + 4) and 3.inv()) + ((ins and 0xFF) shl 2)
+        if (addr < 0 || addr + 4 > rom.limit()) return null
+        return word(rom, addr)
+    }
+
+    private fun blTarget(rom: LittleEndianReader, at: Int): Int? {
+        if (at + 4 > rom.limit()) return null
+        val h1 = half(rom, at)
+        val h2 = half(rom, at + 2)
+        if (h1 and 0xF800 != 0xF000 || h2 and 0xF800 != 0xF800) return null
+        var hi = h1 and 0x7FF
+        if (hi and 0x400 != 0) hi -= 0x800
+        return at + 4 + (hi shl 12) + ((h2 and 0x7FF) shl 1)
+    }
+
+    /** End of code before the function's literal pool (at most [maxLen] bytes from [start]). */
+    private fun fnEnd(rom: LittleEndianReader, start: Int, maxLen: Int): Int {
+        if (start < 0 || start >= rom.limit()) return start
+        var end = minOf(rom.limit() - 2, start + maxLen)
+        var o = start
+        while (o < end) {
+            val ins = half(rom, o)
+            if (ins and 0xF800 == 0x4800) {
+                val addr = ((o + 4) and 3.inv()) + ((ins and 0xFF) shl 2)
+                if (addr in (o + 2) until end) end = addr
+            }
+            o += 2
+        }
+        return end
     }
 
     private fun sig(hex: String) = IntArray(hex.length / 2) { i ->
@@ -212,8 +564,8 @@ private fun centerMon(fns: FieldItemFns, slot: Int, personality: Long, g: GameCa
     val count = (g.read(p.partyCount, 1)[0].toInt() and 0xFF).coerceAtMost(6)
     if (slot !in 0 until count) return null to CenterResult.PARTY_CHANGED
     val mon = (p.party + slot * p.monStride).toInt()
-    if (g.call(p.getMonData, mon, MON_PERSONALITY) != personality) return null to CenterResult.PARTY_CHANGED
-    if (g.call(p.getMonData, mon, MON_IS_EGG) != 0L) return null to CenterResult.EGG
+    if (g.call(p.getMonData, mon, MON_PERSONALITY) and 0xFFFFFFFFL != personality) return null to CenterResult.PARTY_CHANGED
+    if (g.call(p.getMonData, mon, p.isEggField) != 0L) return null to CenterResult.EGG
     return mon to null
 }
 
@@ -255,14 +607,15 @@ fun centerForget(
     centerGate(fns, busy, g)?.let { return it }
     val (mon, why) = centerMon(fns, slot, personality, g)
     why?.let { return it }
-    val moves = (0 until 4).map { g.call(p.getMonData, mon!!, MON_MOVE1 + it) }
+    val move1 = MON_MOVE1 + p.monFieldShift
+    val moves = (0 until 4).map { g.call(p.getMonData, mon!!, move1 + it) }
     if (moveIndex !in 0 until 4 || moves[moveIndex] != move.toLong() || move == 0) return CenterResult.PARTY_CHANGED
     if (moves.count { it != 0L } <= 1) return CenterResult.LAST_MOVE
     if (move.toLong() == MOVE_SURF && !HmFree.active) {
         val count = (g.read(p.partyCount, 1)[0].toInt() and 0xFF).coerceAtMost(6)
         val others = (0 until count).filter { it != slot }.any { s ->
             val m = (p.party + s * p.monStride).toInt()
-            g.call(p.getMonData, m, MON_IS_EGG) == 0L && (0 until 4).any { g.call(p.getMonData, m, MON_MOVE1 + it) == MOVE_SURF }
+            g.call(p.getMonData, m, p.isEggField) == 0L && (0 until 4).any { g.call(p.getMonData, m, move1 + it) == MOVE_SURF }
         }
         if (!others) return CenterResult.LAST_SURFER
     }
