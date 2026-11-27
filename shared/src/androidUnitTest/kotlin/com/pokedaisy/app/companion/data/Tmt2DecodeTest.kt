@@ -31,6 +31,10 @@ class Tmt2DecodeTest {
         assertEquals(POCKET_BERRIES, byId.getValue(517).pocket)     // Rawst Berry
         assertEquals(POCKET_KEY_ITEMS, byId.getValue(844).pocket)   // Dexnav
         assertEquals("Dexnav", itemNamesTmt2[844])
+        // gItemsInfo runs past it: the hack's own items up to STRANGE FLUTE (845's name is blank in the ROM).
+        assertEquals("Type Chart", itemNamesTmt2[859])
+        assertEquals("Strange Flute", itemNamesTmt2[922])
+        assertEquals(null, itemNamesTmt2[923])
         assertEquals(1, byId.getValue(844).quantity)
         assertPocketsInRange(t)
 

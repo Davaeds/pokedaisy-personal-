@@ -1138,7 +1138,8 @@ TEXT_KINDS = {"species": "String", "items": "String", "moves": "MoveInfo", "type
 KT_MAP = re.compile(r"^(?:internal |private )?val (\w+)(?:: Map<Int, (String|MoveInfo|Int|SpeciesTypes|MapSecInfo)>)?(?: = mapOf\(| by lazy \{ mapOf\(| by lazy \{)$")
 KT_STR_ENTRY = re.compile(r'^\s*(\d+|0x[0-9A-Fa-f]+) to "((?:[^"\\]|\\.)*)",?\s*$')
 KT_INT_ENTRY = re.compile(r"^\s*(\d+|0x[0-9A-Fa-f]+) to (-?\d+),?\s*$")
-KT_TYPES_ENTRY = re.compile(r"^\s*(\d+|0x[0-9A-Fa-f]+) to SpeciesTypes\((\d+|TYPE_NONE), (\d+|TYPE_NONE)\),?\s*$")
+# An optional third type (Too Many Types 2's types[3]) is read and dropped: the 3DS tables keep two.
+KT_TYPES_ENTRY = re.compile(r"^\s*(\d+|0x[0-9A-Fa-f]+) to SpeciesTypes\((\d+|TYPE_NONE), (\d+|TYPE_NONE)(?:, (?:\d+|TYPE_NONE))?\),?\s*$")
 KT_MOVE_ENTRY = re.compile(r'^\s*(\d+|0x[0-9A-Fa-f]+) to MoveInfo\("((?:[^"\\]|\\.)*)", (\d+|TYPE_NONE), (\d+)\),?\s*$')
 # A map section's name: `N to MapSecInfo("Name", region, x, y, w, h)` (MapSecData*.kt).
 KT_MAPSEC_ENTRY = re.compile(r'^\s*(\d+|0x[0-9A-Fa-f]+) to MapSecInfo\("((?:[^"\\]|\\.)*)", -?\d+, \d+, \d+, \d+, \d+\),?\s*$')

@@ -618,7 +618,7 @@ private fun bossPage(
             if (i == 0) tr("NEXT: {0}", title) else title,
             team.mapIndexed { n, mon ->
                 val st = activeSpeciesTypeData[mon.species]
-                val types = monTypes(st?.type1 ?: TYPE_NONE, st?.type2 ?: TYPE_NONE).joinToString(" / ") { it.uppercase() }
+                val types = monTypes(st?.type1 ?: TYPE_NONE, st?.type2 ?: TYPE_NONE, st?.type3 ?: TYPE_NONE).joinToString(" / ") { it.uppercase() }
                 GuideEntry(
                     title = tr("POKéMON {0}", n + 1),
                     detail = tr("LV {0}", mon.level),

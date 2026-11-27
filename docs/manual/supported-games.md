@@ -83,7 +83,7 @@ The companion reads their party, bag, map, Pokédex and guide, with pictures, Po
 | Pokémon Recharged Yellow | 1.8.0, 1.9.0, 1.9.4 and 1.9.7 |
 | Pokémon Lazarus | 2.0 |
 | Emerald Seaglass | 3.0 |
-| Too Many Types 2 | 1.5.2 |
+| Too Many Types 2 | 1.5.2 (a Pokémon's third type shows with the others and counts in every matchup) |
 | Pokémon Glazed | 9.2.0 |
 | Emerald Imperium | 1.3.1 |
 | Pokémon Emerald Kaizo | 2.0 |

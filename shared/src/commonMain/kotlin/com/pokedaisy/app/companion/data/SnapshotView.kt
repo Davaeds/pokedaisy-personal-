@@ -308,14 +308,15 @@ fun MonView.withMovesVs(foe: MonView): MonView = withMovesVs(listOf(foe))
 
 /** [withMovesVs] against every one of [targets] (a double battle's two). */
 fun MonView.withMovesVs(targets: List<MonView>): MonView = copy(moves = moves.map { mv ->
-    val atk = typeIdOf(mv.type)
+    val atk = moveTypeFor(mv.name, typeIdOf(mv.type), types.map(::typeIdOf))
     // A status move's verdict says nothing: the chart only rates damage (GitHub #90).
     if (mv.power == 0) return@map mv.copy(vs = emptyList())
     mv.copy(vs = targets.map { foe ->
         val t = foe.types.map(::typeIdOf)
         val t1 = t.getOrElse(0) { TYPE_NONE }
         val t2 = t.getOrElse(1) { TYPE_NONE }
-        val pct = if (atk != TYPE_NONE && t1 != TYPE_NONE) moveMultiplierPct(mv.name, atk, t1, t2) else 100
+        val t3 = t.getOrElse(2) { TYPE_NONE }
+        val pct = if (atk != TYPE_NONE && t1 != TYPE_NONE) moveMultiplierPct(mv.name, atk, t1, t2, t3) else 100
         MoveVsFoe(foe.name, formatMultiplier(pct), pct)
     })
 })
@@ -385,7 +386,8 @@ fun partyMonView(m: Mon): MonView {
     val st = activeSpeciesTypeData[m.species]
     val type1 = st?.type1 ?: TYPE_NONE
     val type2 = st?.type2 ?: TYPE_NONE
-    val matchups = typeMatchups(type1, type2)
+    val type3 = st?.type3 ?: TYPE_NONE
+    val matchups = typeMatchups(type1, type2, type3)
     val moves = m.moves.toList().mapIndexedNotNull { idx, moveId ->
         if (moveId == 0) null
         else {
@@ -411,7 +413,7 @@ fun partyMonView(m: Mon): MonView {
         hp = m.hp,
         maxHp = m.maxHp,
         status = statusLabel(m.status),
-        types = monTypes(type1, type2),
+        types = monTypes(type1, type2, type3),
         iconAsset = if (isEgg) spriteAsset("pokemon", eggIcon) else monIconAsset(m.species, m.shiny, m.genderSymbol == GENDER_SYMBOL_FEMALE),
         genderSymbol = m.genderSymbol,
         moves = moves,
@@ -511,8 +513,9 @@ fun buildSnapshotView(t: Telemetry): SnapshotView {
                 if (moveId == 0) null
                 else {
                     val info = lookupMove(moveId)
+                    val atk = moveTypeFor(info.name, info.type, listOf(b.type1, b.type2, b.type3))
                     val vs = if (info.power == 0) emptyList() else opponents.map { foe ->
-                        val pct = if (info.type != TYPE_NONE) moveMultiplierPct(info.name, info.type, foe.type1, foe.type2) else 100
+                        val pct = if (atk != TYPE_NONE) moveMultiplierPct(info.name, atk, foe.type1, foe.type2, foe.type3) else 100
                         MoveVsFoe(speciesName(foe.species), formatMultiplier(pct), pct)
                     }
                     MoveView(info.name, typeName(info.type), b.pp[idx], info.power, vs, id = moveId)
@@ -522,7 +525,7 @@ fun buildSnapshotView(t: Telemetry): SnapshotView {
                 personality = b.personality,
                 species = b.species, name = speciesName(b.species), level = b.level,
                 hp = b.hp, maxHp = b.maxHp, status = statusLabel(b.status1),
-                types = monTypes(b.type1, b.type2),
+                types = monTypes(b.type1, b.type2, b.type3),
                 iconAsset = monIconAsset(b.species, b.shiny, female(b)),
                 moves = moves,
                 stats = statsFor(b, t.party, usedParty),
@@ -533,7 +536,7 @@ fun buildSnapshotView(t: Telemetry): SnapshotView {
 
         // Kept separate from battlePlayer so the normal INFO page doesn't change.
         fun focusCopy(b: BattleMon, mon: MonView): MonView {
-            val matchups = typeMatchups(b.type1, b.type2)
+            val matchups = typeMatchups(b.type1, b.type2, b.type3)
             return mon.copy(
                 abilityId = b.ability,
                 heldItem = if (b.stats == null) null else if (b.item == 0) "" else itemName(b.item),
@@ -547,12 +550,12 @@ fun buildSnapshotView(t: Telemetry): SnapshotView {
 
         fun buildOpponentMon(b: BattleMon, prefer: Int = -1): MonView? {
             if (b.species == 0) return null
-            val matchups = typeMatchups(b.type1, b.type2)
+            val matchups = typeMatchups(b.type1, b.type2, b.type3)
             return MonView(
                 personality = b.personality,
                 species = b.species, name = speciesName(b.species), level = b.level,
                 hp = b.hp, maxHp = b.maxHp, status = statusLabel(b.status1),
-                types = monTypes(b.type1, b.type2),
+                types = monTypes(b.type1, b.type2, b.type3),
                 iconAsset = monIconAsset(b.species, b.shiny, female(b)),
                 // The foe's moveset (battle INFO's FOE MOVES); verdicts against
                 // the player's battlers are worked out where they're shown.
@@ -631,11 +634,12 @@ fun buildSnapshotView(t: Telemetry): SnapshotView {
             val st = activeSpeciesTypeData[m.species]
             val type1 = st?.type1 ?: TYPE_NONE
             val type2 = st?.type2 ?: TYPE_NONE
-            val matchups = typeMatchups(type1, type2)
+            val type3 = st?.type3 ?: TYPE_NONE
+            val matchups = typeMatchups(type1, type2, type3)
             MonView(
                 species = m.species, name = speciesName(m.species), level = m.level,
                 hp = m.hp, maxHp = m.maxHp, status = statusLabel(m.status),
-                types = monTypes(type1, type2),
+                types = monTypes(type1, type2, type3),
                 iconAsset = spriteAsset("pokemon", m.species),
                 moves = moveViews(m.moves, m.pp),
                 weaknesses = matchups.weaknesses,

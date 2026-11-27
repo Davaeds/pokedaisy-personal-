@@ -1617,8 +1617,10 @@ data class DexEntry(
     /** Gen 1 keeps feet / inches and pounds x 10 exactly: shown as stored, not via [heightDm] / [weightHg]. */
     val heightIn: Int? = null,
     val weightLbs10: Int? = null,
+    /** Too Many Types 2's third type; TYPE_NONE elsewhere. */
+    val type3: Int = TYPE_NONE,
 ) {
-    val types: List<String> get() = monTypes(type1, type2)
+    val types: List<String> get() = monTypes(type1, type2, type3)
 }
 
 /**
@@ -2007,6 +2009,8 @@ object PokedexSource {
             description = if (Gfx.inRom(descPtr)) Gen3Text.decode(rd(descPtr, 200)) else "",
             type1 = b(6),
             type2 = b(7),
+            // Too Many Types 2's third type (types[3], +8 in its entries): the species table already holds it.
+            type3 = activeSpeciesTypeData[species]?.type3 ?: TYPE_NONE,
             baseStats = listOf(b(0), b(1), b(2), b(4), b(5), b(3)),
             abilities = ids.take(2).filter { it != 0 }.distinct().map { ability(t, it) },
             hiddenAbility = ids[2].takeIf { it != 0 }?.let { ability(t, it) },
