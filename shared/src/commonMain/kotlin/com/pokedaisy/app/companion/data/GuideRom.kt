@@ -51,6 +51,8 @@ data class GuideTables(
     val wildSets: Int = 1,
     /** Which set HERE shows (expansion's TIME_DAY); a missing table falls back to the others. */
     val wildSet: Int = 0,
+    /** Number of land encounter slots per table (12 in vanilla/expansion; 11 in Too Many Types 2). */
+    val landSlots: Int = 12,
     /** CFRU's 3-byte learnset entries (Radical Red, Unbound, Amethyst). */
     val learnsetCfru: Boolean = false,
     /** An old pokeemerald-expansion's {u16 move, u16 level} learnset entries, ending at move 0xFFFF
@@ -377,13 +379,19 @@ object GuideRomSource {
             val infos = t.wildLayout?.let { l -> listOf(u32le(h, 4 + 4 * l.place(m))) }
                 ?: (listOf(t.wildSet) + (0 until t.wildSets).filter { it != t.wildSet })
                     .map { s -> u32le(h, 4 + s * wildSetStride(t) + 4 * m) }
+            val maxSlots = if (method == WildPin.Method.LAND) t.landSlots.coerceIn(1, method.slots) else method.slots
             val out = ArrayList<WildPin.Slots>(infos.size)
             val seen = HashSet<Long>(infos.size)
             for (info in infos) {
                 if (!Gfx.inRom(info)) continue
                 val mons = u32le(rd(info + 4, 4), 0)
                 if (!Gfx.inRom(mons) || !seen.add(mons)) continue
-                out += WildPin.Slots(mons, rd(mons, method.blockBytes), method)
+                val raw = rd(mons, maxSlots * WildPin.SLOT_BYTES)
+                var count = maxSlots
+                while (count > 0 && !WildPin.isValidSlot(raw, count - 1)) count--
+                if (count == 0) continue
+                val trimmed = if (count == maxSlots) raw else raw.copyOf(count * WildPin.SLOT_BYTES)
+                out += WildPin.Slots(mons, trimmed, method, count)
             }
             out
         }.onFailure { Logs.w("$method slots $group.$num failed", it) }.getOrDefault(emptyList())
@@ -961,7 +969,7 @@ val GUIDE_TABLES_TMT2 = GuideTables(
     probeTrainer = 265, probeName = "ROXANNE", guide = GuideId.TMT2,
     trainerStride = 0x2C, trainerNameOff = 0x17, trainerNameLen = 11, trainerSizeOff = 0x24, trainerPartyOff = 8,
     trainerMon = TrainerMonLayout(stride = 0x24, movesOff = 0x0C, speciesOff = 0x14, itemOff = 0x16, levelOff = 0x1A),
-    wildSets = 4, wildSet = 0,
+    wildSets = 4, wildSet = 0, landSlots = 11,
     mapGroups = 0x09047730L,
 )
 

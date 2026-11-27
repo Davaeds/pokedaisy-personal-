@@ -29,6 +29,7 @@ object BattleBall {
         val itemIdVar: Long,
         val paletteFade: Long,
         val beginNormalPaletteFade: Long,
+        val paletteActiveOff: Int = 7,
     )
 
     private const val ROM_BASE = 0x08000000L
@@ -97,6 +98,7 @@ object BattleBall {
         // 1. Scan CompleteWhenChoseItem for gPaletteFade (EWRAM -> ldrb [r, #imm]) and gSpecialVar_ItemId (EWRAM -> ldrh [r, #0]).
         val cEnd = fnEnd(rom, c, 0x48)
         var paletteFade: Long? = null
+        var paletteActiveOff = 7
         var itemId: Long? = null
         var p = c
         while (p < cEnd) {
@@ -109,12 +111,13 @@ object BattleBall {
                     val ni = half(rom, q)
                     if (paletteFade == null && (ni and 0xF800) == 0x7800 && ((ni shr 3) and 7) == reg) {
                         val off = (ni shr 6) and 0x1F
-                        if (off in 4..20) { paletteFade = lit; break }
+                        if (off in 4..20) { paletteFade = lit; paletteActiveOff = off; break }
                     }
                     if (itemId == null && lit != paletteFade && (ni and 0xFFC0) == 0x8800 && ((ni shr 3) and 7) == reg) {
                         itemId = lit; break
                     }
-                    q += 2
+                    if (writesLowReg(ni, reg)) break
+                    q += if ((ni and 0xF800) == 0xF000) 4 else 2
                 }
             }
             p += 2
@@ -128,8 +131,8 @@ object BattleBall {
             poolContains(rom, at, pf.toInt(), 0x20) && poolContains(rom, at, ctl.toInt(), 0x20)
         }.singleOrNull() ?: return null
 
-        // Locate the ldr loading gPaletteFade in OpenBagAndChooseItem; gcc may hoist ldr/lsls before push {lr}.
-        val ldrFade = (cwciPool - 4 downTo maxOf(0, cwciPool - 0x48) step 2).firstOrNull { o ->
+        // Locate the first ldr loading gPaletteFade in OpenBagAndChooseItem; gcc may hoist ldr/lsls before push {lr}.
+        val ldrFade = (maxOf(0, cwciPool - 0x48)..(cwciPool - 4) step 2).firstOrNull { o ->
             literal(rom, o) == pf
         } ?: return null
 
@@ -148,17 +151,35 @@ object BattleBall {
         }
         if (openBag < 0 || handlePool < 0) return null
 
-        // 4. Find BeginNormalPaletteFade: the bl in PlayerHandleChooseItem (before loading OpenBagAndChooseItem|1)
+        // 4. Find BeginNormalPaletteFade: the first bl in PlayerHandleChooseItem (before loading OpenBagAndChooseItem|1)
         // whose target function loads gPaletteFade.
         val ldrOpenBag = (handlePool - 2 downTo maxOf(0, handlePool - 0x60) step 2).firstOrNull { o ->
             literal(rom, o) == ROM_BASE + openBag + 1
         } ?: return null
-        val fadeTarget = (ldrOpenBag - 4 downTo maxOf(0, ldrOpenBag - 0x38) step 2).firstNotNullOfOrNull { o ->
+        val fadeTarget = (maxOf(0, ldrOpenBag - 0x38)..(ldrOpenBag - 4) step 2).firstNotNullOfOrNull { o ->
             val tgt = blTarget(rom, o) ?: return@firstNotNullOfOrNull null
             if (tgt in 0 until rom.limit() - 0x20 && loadsWord(rom, tgt, pf, 0x40)) tgt else null
         } ?: return null
 
-        return Fns(ctl, ROM_BASE + openBag, ROM_BASE + c, item, pf, ROM_BASE + fadeTarget)
+        return Fns(ctl, ROM_BASE + openBag, ROM_BASE + c, item, pf, ROM_BASE + fadeTarget, paletteActiveOff)
+    }
+
+    /** Whether Thumb-1 instruction [ni] writes to low register [reg] (0..7) or clobbers it via `bl`. */
+    private fun writesLowReg(ni: Int, reg: Int): Boolean = when {
+        ni < 0x2000 -> (ni and 7) == reg
+        ni < 0x4000 -> (ni and 0xF800) != 0x2800 && ((ni shr 8) and 7) == reg
+        ni < 0x4400 -> (ni and 0x03C0) !in setOf(0x0200, 0x0280, 0x02C0) && (ni and 7) == reg
+        ni < 0x4800 -> (ni and 0x0300) in setOf(0x0000, 0x0200) && (ni and 0x0080) == 0 && (ni and 7) == reg
+        ni < 0x5000 -> ((ni shr 8) and 7) == reg
+        ni < 0x6000 -> ((ni and 0x0800) != 0 || (ni and 0x0600) == 0x0600) && (ni and 7) == reg
+        ni < 0x9000 -> (ni and 0x0800) != 0 && (ni and 7) == reg
+        ni < 0xA000 -> (ni and 0x0800) != 0 && ((ni shr 8) and 7) == reg
+        ni < 0xB000 -> ((ni shr 8) and 7) == reg
+        (ni and 0xFE00) == 0xBC00 -> (ni and (1 shl reg)) != 0
+        (ni and 0xFC00) == 0xB200 || (ni and 0xFC00) == 0xBA00 -> (ni and 7) == reg
+        (ni and 0xF800) == 0xC800 -> ((ni shr 8) and 7) == reg || (ni and (1 shl reg)) != 0
+        (ni and 0xF800) == 0xF000 -> reg <= 3
+        else -> false
     }
 
     /** End of code before the function's literal pool (at most [maxLen] bytes from [start]). */

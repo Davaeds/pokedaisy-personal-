@@ -129,12 +129,15 @@ int pk_call_args(struct mCore* core, uint32_t fn, const uint32_t* args, int narg
     }
     if (nargs > 4) {
         uint32_t extra = (uint32_t) (nargs - 4);
-        // Preserve 8-byte AAPCS stack alignment; cpu->regs = saved restores ARM_SP on return.
-        uint32_t sp = (uint32_t) cpu->gprs[ARM_SP] - ((extra + 1u) & ~1u) * 4u;
+        // Align SP down to an 8-byte AAPCS boundary even if interrupted at SP % 8 == 4;
+        // cpu->regs = saved restores the original SP on return.
+        uint32_t sp = ((uint32_t) cpu->gprs[ARM_SP] - extra * 4u) & ~7u;
         for (uint32_t i = 0; i < extra; i++) {
             core->busWrite32(core, sp + i * 4u, args[4 + i]);
         }
         cpu->gprs[ARM_SP] = (int32_t) sp;
+    } else {
+        cpu->gprs[ARM_SP] = (int32_t) ((uint32_t) cpu->gprs[ARM_SP] & ~7u);
     }
     cpu->gprs[ARM_LR] = (int32_t) (PK_CALL_SENTINEL | 1);
     cpu->gprs[ARM_PC] = (int32_t) (fn & ~1u);

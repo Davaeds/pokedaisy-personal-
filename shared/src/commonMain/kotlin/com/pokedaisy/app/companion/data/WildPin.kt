@@ -53,8 +53,9 @@ object WildPin {
     /** The reason PIN is greyed while co-op is on for this game (it changes the ROM, which co-op refuses like cheats). */
     val COOP_REASON = tk("OFF IN CO-OP")
 
-    /** A map's slot array for [method] as the file has it: [addr] (0x08xxxxxx) and its [Method.blockBytes] bytes. */
-    class Slots(val addr: Long, bytes: ByteArray, val method: Method = Method.LAND) {
+    /** A map's slot array for [method] as the file has it: [addr] (0x08xxxxxx) and its [slotCount] slots' bytes
+     * ([slotCount] defaults to [Method.slots], or fewer when a hack's table is shorter, e.g. TMT2's 11 land slots). */
+    class Slots(val addr: Long, bytes: ByteArray, val method: Method = Method.LAND, val slotCount: Int = method.slots) {
         private val raw = bytes.copyOf()
         val bytes: ByteArray get() = raw.copyOf()
     }
@@ -77,9 +78,8 @@ object WildPin {
         val method: Method get() = slots.method
 
         /** The blocks that put it in: each active table's slots rewritten, guarded by its file bytes' CRC32. */
-        val blocks: List<RomBlock> = run {
-            val data = blockBytes(species, minLevel, maxLevel, method.slots)
-            slotSets.map { s -> RomBlock(s.addr.toInt(), crc(s.bytes), data) }
+        val blocks: List<RomBlock> = slotSets.map { s ->
+            RomBlock(s.addr.toInt(), crc(s.bytes), blockBytes(species, minLevel, maxLevel, s.slotCount))
         }
 
         /** The primary block (first of [blocks]; the only one on single-set games). */
@@ -94,11 +94,15 @@ object WildPin {
         }
     }
 
+    /** Whether slot [index] in [bytes] is a real encounter entry (non-zero species, 1 <= min <= max <= 100). */
+    fun isValidSlot(bytes: ByteArray, index: Int): Boolean =
+        index >= 0 && (index + 1) * SLOT_BYTES <= bytes.size && slot(bytes, index).valid
+
     /** The species' level range over its own slots in [bytes] (slots that can't be real are skipped, as HERE does), or
      * null when it has none. */
-    fun levelRange(bytes: ByteArray, species: Int, method: Method = Method.LAND): IntRange? {
-        if (bytes.size != method.blockBytes || species <= 0) return null
-        val mine = (0 until method.slots).map { i -> slot(bytes, i) }.filter { it.valid && it.species == species }
+    fun levelRange(bytes: ByteArray, species: Int, method: Method = Method.LAND, slotCount: Int = method.slots): IntRange? {
+        if (slotCount !in 1..method.slots || bytes.size != slotCount * SLOT_BYTES || species <= 0) return null
+        val mine = (0 until slotCount).map { i -> slot(bytes, i) }.filter { it.valid && it.species == species }
         if (mine.isEmpty()) return null
         return mine.minOf { it.min }..mine.maxOf { it.max }
     }
@@ -129,16 +133,16 @@ object WildPin {
     fun pin(species: Int, group: Int, num: Int, set: Int, slotSets: List<Slots>): Pin? {
         if (slotSets.isEmpty() || species <= 0) return null
         val method = slotSets.first().method
-        val size = method.blockBytes
         val unique = ArrayList<Slots>(slotSets.size)
         val seen = HashSet<Long>(slotSets.size)
         for (s in slotSets) {
-            if (s.method != method || !romAddr(s.addr, size) || s.bytes.size != size) return null
+            val size = s.slotCount * SLOT_BYTES
+            if (s.method != method || s.slotCount !in 1..method.slots || s.bytes.size != size || !romAddr(s.addr, size)) return null
             if (!seen.add(s.addr)) continue
-            if (unique.any { u -> s.addr < u.addr + size && u.addr < s.addr + size }) return null
+            if (unique.any { u -> s.addr < u.addr + u.bytes.size && u.addr < s.addr + size }) return null
             unique += s
         }
-        val ranges = unique.mapNotNull { levelRange(it.bytes, species, method) }
+        val ranges = unique.mapNotNull { levelRange(it.bytes, species, method, it.slotCount) }
         if (ranges.isEmpty()) return null
         return Pin(species, group, num, set, unique, ranges.minOf { it.first }, ranges.maxOf { it.last })
     }

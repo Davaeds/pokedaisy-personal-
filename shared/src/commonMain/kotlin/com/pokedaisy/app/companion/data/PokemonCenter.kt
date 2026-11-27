@@ -154,14 +154,18 @@ object PokemonCenter {
             if (isSpecialPtr(w)) {
                 var n = 0
                 while (n < 0x500 && o + 4 * n + 4 <= rom.limit() && isSpecialPtr(word(rom, o + 4 * n))) n++
-                if (n >= 200 && isThumbRom(w) && looksLikeGccHeal(rom, fn(w))) {
-                    val entries = LongArray(n) { word(rom, o + 4 * it) }
-                    val forgetHits = entries.indices.mapNotNull { i ->
-                        matchGccForget(rom, specialFn(entries[i]))?.let { (helper, v8004) -> Triple(i, helper, v8004) }
-                    }
-                    if (forgetHits.size == 1) {
-                        val (fi, helper, v8004) = forgetHits[0]
-                        if (v8004 != null) matches += TableMatch(o, entries, fi, helper, v8004)
+                if (n >= 200) {
+                    val run = LongArray(n) { word(rom, o + 4 * it) }
+                    val healIdx = (0..(n - 200)).firstOrNull { i -> isThumbRom(run[i]) && looksLikeGccHeal(rom, fn(run[i])) }
+                    if (healIdx != null) {
+                        val entries = if (healIdx == 0) run else run.copyOfRange(healIdx, n)
+                        val forgetHits = entries.indices.mapNotNull { i ->
+                            matchGccForget(rom, specialFn(entries[i]))?.let { (helper, v8004) -> Triple(i, helper, v8004) }
+                        }
+                        if (forgetHits.size == 1) {
+                            val (fi, helper, v8004) = forgetHits[0]
+                            if (v8004 != null) matches += TableMatch(o + 4 * healIdx, entries, fi, helper, v8004)
+                        }
                     }
                 }
                 o += 4 * n
