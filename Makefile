@@ -142,7 +142,7 @@ symbols: ## Upload the release build's native symbols to Crashlytics (after rele
 	@test -f app/google-services.json || { echo "needs app/google-services.json"; exit 1; }
 	./gradlew :app:uploadCrashlyticsSymbolFileRelease
 
-release: ## Tag v<version> on an up-to-date main and push it: the Release workflow tests, builds and publishes
+release: ## Tag v<version> on an up-to-date main and push it: the tag's GitLab pipeline tests and builds it, PUBLISH puts it out
 	@test "$$(git rev-parse --abbrev-ref HEAD)" = main || { echo "release from main"; exit 1; }
 	@test -z "$$(git status --porcelain)" || { echo "the working tree isn't clean"; exit 1; }
 	git fetch origin main --tags
@@ -150,9 +150,9 @@ release: ## Tag v<version> on an up-to-date main and push it: the Release workfl
 	@! git rev-parse -q --verify "refs/tags/v$(VERSION)" >/dev/null || { echo "v$(VERSION) is already tagged: make bump V=... first"; exit 1; }
 	git tag -a "v$(VERSION)" -m "PokeDaisy $(VERSION)"
 	git push origin "v$(VERSION)"
-	@echo ">> pushed v$(VERSION): follow it in the repo's Actions tab (Release workflow); it ends with a draft release to publish"
+	@echo ">> pushed v$(VERSION): follow its pipeline on GitLab (Build > Pipelines); when it's green, check the stage-files job's artifacts and run PUBLISH"
 
-release-local: release-apk symbols ## Without CI: build, upload symbols, tag and put up a draft release with the gh CLI
+release-local: release-apk symbols ## (GitHub, suspended) Without CI: build, upload symbols, tag and put up a draft release with the gh CLI
 	@command -v gh >/dev/null || { echo "needs the GitHub CLI (gh)"; exit 1; }
 	git tag -a "v$(VERSION)" -m "PokeDaisy $(VERSION)"
 	git push origin "v$(VERSION)"
