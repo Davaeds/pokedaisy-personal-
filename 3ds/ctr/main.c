@@ -38,6 +38,7 @@
 #include "../core/pd_style.h"
 #include "../core/pd_tr.h"
 #include "../host/pd_session.h"
+#include "../host/pd_ffaudio.h"
 #include "../host/pd_mixer.h"
 #include "../host/pd_writer.h"
 #include "../emu/pd_armgba.h"
@@ -108,7 +109,7 @@ static struct mLogger silentLogger = { .log = noopLog, .filter = NULL };
 #define AUDIO_RATE_MAX 1.01f
 
 static bool hasSound;
-static bool audioMuted; // while fast-forwarding
+static bool audioMuted; // FF MUSIC OFF while fast-forwarding, and a save finishing
 static ndspWaveBuf dspBuffer[DSP_BUFFERS];
 static int16_t* audioBuf;
 static int bufferId;
@@ -187,8 +188,81 @@ void pd_blip_delta(blip_t* blip, unsigned clock, int delta) {
     if (delta) blip_add_delta(blip, clock, delta);
 }
 
+// Every core's sound ends up here: SPED-UP's box filter while fast-forwarding, then cut into the DSP's chunks. A chunk with
+// nowhere to go (muted, no sound, every buffer still queued) is dropped rather than waited for.
+static struct pd_ffaudio ffFilter = { .ratio = 1.0f };
+static int16_t audioChunk[AUDIO_SAMPLES * 2];
+static size_t audioHave;
+#define FEED_SLICE 256
+
+static void audio_feed(const int16_t* stereo, size_t frames) {
+    if (!hasSound || audioMuted) {
+        audioHave = 0;
+        pd_ffaudio_reset(&ffFilter);
+        return;
+    }
+    int16_t mid[(FEED_SLICE + 1) * 2];
+    while (frames) {
+        size_t n = frames < FEED_SLICE ? frames : FEED_SLICE, m = n;
+        const int16_t* src = stereo;
+        if (ffFilter.ratio != 1.0f) {
+            m = pd_ffaudio_push(&ffFilter, stereo, n, mid);
+            src = mid;
+        }
+        stereo += n * 2;
+        frames -= n;
+        while (m) {
+            size_t k = AUDIO_SAMPLES - audioHave < m ? AUDIO_SAMPLES - audioHave : m;
+            memcpy(audioChunk + audioHave * 2, src, k * 2 * sizeof(int16_t));
+            audioHave += k;
+            src += k * 2;
+            m -= k;
+            if (audioHave < AUDIO_SAMPLES) break;
+            audioHave = 0;
+            ndspWaveBuf* b = audio_next();
+            if (!b) continue;
+            memcpy(b->data_pcm16, audioChunk, sizeof(audioChunk));
+            audio_send(b);
+        }
+    }
+}
+
+// SPED-UP's ratio: how many game frames the loop really runs against the screen's refreshes, weighted over the last ~0.5 s.
+// SMART's 1x, or a core too slow for the set speed, bring it down; fast-forward off makes it 1 at once.
+static void audio_ratio(bool ff, unsigned frames) {
+    static u64 last;
+    static float framesSum, ticksSum;
+    u64 now = svcGetSystemTick();
+    u64 dt = last ? now - last : 0;
+    last = now;
+    if (!ff || !dt || dt > SYSCLOCK_ARM11 / 2) {
+        // mGBA's 1x path skips audio_feed, so a part chunk left now would play at the next fast-forward.
+        if (ffFilter.ratio != 1.0f) audioHave = 0;
+        framesSum = ticksSum = 0.0f;
+        pd_ffaudio_set_ratio(&ffFilter, 1.0f);
+        return;
+    }
+    float keep = 1.0f - (float) dt / (float) (SYSCLOCK_ARM11 / 2);
+    framesSum = framesSum * keep + (float) frames;
+    ticksSum = ticksSum * keep + (float) dt;
+    if (ticksSum > 0.0f)
+        pd_ffaudio_set_ratio(&ffFilter, framesSum * (float) SYSCLOCK_ARM11 / (ticksSum * (float) SCREEN_HZ));
+}
+
 static void post_audio(struct mAVStream* s, blip_t* left, blip_t* right) {
     (void) s;
+    if (hasSound && !audioMuted && ffFilter.ratio != 1.0f) {
+        int16_t buf[FEED_SLICE * 2];
+        for (;;) {
+            int avail = blip_samples_avail(left);
+            if (avail <= 0) break;
+            if (avail > FEED_SLICE) avail = FEED_SLICE;
+            blip_read_samples(left, buf, avail, true);
+            blip_read_samples(right, buf + 1, avail, true);
+            audio_feed(buf, (size_t) avail);
+        }
+        return;
+    }
     ndspWaveBuf* b = hasSound && !audioMuted ? audio_next() : NULL;
     if (!b) {
         // Muted, or no room: this chunk goes rather than wait.
@@ -201,44 +275,25 @@ static void post_audio(struct mAVStream* s, blip_t* left, blip_t* right) {
     audio_send(b);
 }
 
-// A Game Boy game's sound comes from pk_gb_audio (never its core's own audio channels): each full chunk into a free buffer.
+// A Game Boy game's sound comes from pk_gb_audio (never its core's own audio channels).
 static struct pk_gb_audio gbAudio;
 static bool gbAudioOn;
 
 static void gb_audio_pump(void) {
     if (!gbAudioOn) return;
-    static int16_t chunk[AUDIO_SAMPLES * 2];
-    static int have;
+    int16_t buf[FEED_SLICE * 2];
     for (;;) {
-        have += pk_gb_audio_read(&gbAudio, chunk + have * 2, AUDIO_SAMPLES - have);
-        if (have < AUDIO_SAMPLES) return;
-        have = 0;
-        ndspWaveBuf* b = hasSound && !audioMuted ? audio_next() : NULL;
-        if (!b) continue;
-        memcpy(b->data_pcm16, chunk, sizeof(chunk));
-        audio_send(b);
+        int n = pk_gb_audio_read(&gbAudio, buf, FEED_SLICE);
+        if (n <= 0) return;
+        audio_feed(buf, (size_t) n);
+        if (n < FEED_SLICE) return;
     }
 }
 
-// armGBA's sound as each frame makes it, cut into the DSP's chunks; a chunk with nowhere to go (muted in fast-forward,
-// no sound, every buffer still queued) is dropped rather than waited for.
+// armGBA's and gpSP's sound as each frame makes it.
 static void armgba_audio(void* ctx, const int16_t* stereo, size_t frames) {
     (void) ctx;
-    static int16_t chunk[AUDIO_SAMPLES * 2];
-    static size_t have;
-    while (frames) {
-        size_t n = AUDIO_SAMPLES - have < frames ? AUDIO_SAMPLES - have : frames;
-        memcpy(chunk + have * 2, stereo, n * 2 * sizeof(int16_t));
-        have += n;
-        stereo += n * 2;
-        frames -= n;
-        if (have < AUDIO_SAMPLES) break;
-        have = 0;
-        ndspWaveBuf* b = hasSound && !audioMuted ? audio_next() : NULL;
-        if (!b) continue;
-        memcpy(b->data_pcm16, chunk, sizeof(chunk));
-        audio_send(b);
-    }
+    audio_feed(stereo, frames);
 }
 
 static void audio_init(void) {
@@ -1131,7 +1186,8 @@ static bool run_game(const char* file) {
         if (paced && session.drawPlan != drawPlan) pd_draw_pace_reset(&drawPace);
         if (frames) pd_session_set_video(&session, gpu_frame_done());
         if (frames && !pd_draw_plan_holds(session.drawPlan) && !pd_session_holds_frame(&session)) newPictures++;
-        audioMuted = session.ff;
+        audio_ratio(session.ff, frames);
+        audioMuted = session.ff && settings.ffMusicOff;
         busyTicks += svcGetSystemTick() - busyStart;
         DEV_MARK(uiStart);
 

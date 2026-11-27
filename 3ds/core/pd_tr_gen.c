@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[803] = {
+const struct pd_tr_entry pd_tr_table[805] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM" } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE" } },
@@ -192,6 +192,7 @@ const struct pd_tr_entry pd_tr_table[803] = {
     { "FF", { "FF", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "FF / SPEED", { "FF / SPEED", "AVANCE / VITESSE", "VORSPULEN / TEMPO", "AVANTI / VELOCITÀ", "AVANCE / VELOCIDAD", "AVANÇO / VELOCIDADE", "AVANÇO / VELOCIDADE" } },
     { "FF MODE", { "FF MODE", "MODE FF", "VORSPUL-MODUS", "MODALITÀ FF", "MODO FF", "MODO FF", "MODO FF" } },
+    { "FF MUSIC", { "FF MUSIC", "MUSIQUE FF", "VORSPUL-MUSIK", "MUSICA FF", "MÚSICA FF", "MÚSICA FF", "MÚSICA FF" } },
     { "FF SPEED", { "FF SPEED", "VITESSE FF", "VORSPUL-TEMPO", "VELOCITÀ FF", "VELOCIDAD FF", "VELOCIDADE FF", "VELOCIDADE FF" } },
     { "FIELD", { "FIELD", "TERRAIN", "FELD", "CAMPO", "CAMPO", "CAMPO", "CAMPO" } },
     { "FIGHT", { "FIGHT", "ATTAQUE", "KAMPF", "LOTTA", "LUCHA", "LUTAR", "LUTAR" } },
@@ -610,6 +611,7 @@ const struct pd_tr_entry pd_tr_table[803] = {
     { "SP.ATK", { "SP.ATK", "ATQ.SP", "SP.ANG", "ATT.SP", "AT.ESP", "AT.ESP", "AT.ESP" } },
     { "SP.DEF", { "SP.DEF", "DÉF.SP", "SP.VER", "DIF.SP", "DEF.ESP", "DEF.ESP", "DEF.ESP" } },
     { "SPECIAL", { "SPECIAL", NULL, "SPEZIAL", "SPECIALE", "ESPECIAL", "ESPECIAL", "ESPECIAL" } },
+    { "SPED-UP", { "SPED-UP", "ACCÉLÉRÉE", "BESCHLEUNIGT", "ACCELERATA", "ACELERADA", "ACELERADA", "ACELERADA" } },
     { "SPEED", { "SPEED", "VITESSE", "INIT.", "VELOCITÀ", "VELOCIDAD", "VELOC.", "VELOC." } },
     { "SPEED|emulation", { "SPEED", "VITESSE", "TEMPO", "VELOCITÀ", "VELOCIDAD", "VELOCIDADE", "VELOCIDADE" } },
     { "START", { "START", NULL, NULL, NULL, NULL, NULL, NULL } },
@@ -807,4 +809,4 @@ const struct pd_tr_entry pd_tr_table[803] = {
     { "the game.", { "the game.", "dans le jeu.", "im Spiel ab.", "nel gioco.", "en el juego.", "no jogo.", "no jogo." } },
     { "x%d  (a stack holds %d)", { "x%d  (a stack holds %d)", "x%d  (une pile en contient %d)", "x%d  (ein Stapel fasst %d)", "x%d  (una pila ne tiene %d)", "x%d  (un montón lleva %d)", "x%d  (uma pilha tem %d)", "x%d  (uma pilha tem %d)" } },
 };
-const int pd_tr_table_count = 803;
+const int pd_tr_table_count = 805;

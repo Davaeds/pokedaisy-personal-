@@ -89,6 +89,7 @@ struct pd_settings {
     int hudSize;     // enum pd_hud_size (FieldHudSize)
     // plorpOS (its in-game menu writes these too):
     int scaling;     // enum pd_scaling, ASPECT ORIGINAL's picture
+    bool ffMusicOff; // FF MUSIC: false = SPED-UP (the default), true = OFF (silent under fast-forward)
     bool ffAudio;    // the game's sound sped up under fast-forward, else silent
     bool rewind;     // REWIND: the last ~20 s kept for the rewind hotkey
     bool runIndoors; // RUN INDOORS: every map lets the player run

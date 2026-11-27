@@ -82,6 +82,8 @@ In a game, the GBA's buttons are the 3DS's own (the circle pad works as the D-pa
 | **ZR** | Fast-forward while held (New 3DS) |
 | **ZL** | The companion's previous tab (New 3DS) |
 
+While you fast-forward, you still hear the game, sped up to match: the music plays faster and higher. To fast-forward in silence, set `FF MUSIC` in the companion's `SETTINGS` to `OFF`.
+
 To leave a game, use `CLOSE GAME` at the bottom of the companion's `SETTINGS`. The **HOME** button and closing the lid work too.
 
 The menus come in English, French, German, Italian, Spanish and Portuguese. `LANGUAGE` in the library's `SETTINGS` (and at the end of the companion's) picks one; `AUTO` follows the game's language, else your 3DS's.

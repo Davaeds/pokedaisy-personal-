@@ -84,6 +84,8 @@ Im Spiel sind die Tasten des GBA die gleichen Tasten des 3DS (das Schiebepad fun
 | **ZR** | Vorspulen, solange du sie hältst (New 3DS) |
 | **ZL** | Der vorige Tab des Assistenten (New 3DS) |
 
+Während du vorspulst, hörst du das Spiel weiterhin, schneller abgespielt: Die Musik wird schneller und höher. Um in Stille vorzuspulen, stelle `FF MUSIC` in den `SETTINGS` des Assistenten auf `OFF`.
+
 Um ein Spiel zu verlassen, nutze `CLOSE GAME` ganz unten in den `SETTINGS` des Assistenten. Die **HOME**-Taste und das Zuklappen der Konsole funktionieren auch.
 
 Die Menüs gibt es auf Englisch, Französisch, Deutsch, Italienisch, Spanisch und Portugiesisch. `LANGUAGE` in den `SETTINGS` der Bibliothek (und ganz unten in denen des Assistenten) wählt eine aus; `AUTO` folgt der Sprache des Spiels, sonst der deines 3DS.

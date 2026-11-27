@@ -56,7 +56,9 @@ Target the **New 3DS / New 3DS XL / New 2DS XL** first; the original 3DS / 3DS X
   Monomyth's ~20,000 blocks didn't fit in 24 and were all thrown away and compiled again every minute or so.
   `armGBA perf` in `log.txt` counts blocks compiled, how many came from the list, and the flushes.
 - **Fast-forward**: the ▶▶ chip on the companion toggles it, ZR (New 3DS) holds
-  it; 2x / 3x / 4x in SETTINGS. The game is muted meanwhile.
+  it; 2x / 3x / 4x in SETTINGS. The game's sound plays meanwhile as FF MUSIC says: SPED-UP (the default: the core's audio
+  box-filtered down to real time by `host/pd_ffaudio.h`, the ratio measured from the frames the loop really ran, so SMART's
+  1x or a core too slow for the set speed doesn't over-average) or OFF (muted).
 - **Save state**: one slot per game (`sdmc:/pokedaisy/states/`). Loading one keeps the save memory as it is, so it
   can't write an old copy over the save file; the save is backed up before every load anyway. A GBA game's states are
   armGBA's own: one made by an earlier (mGBA) build is turned away with a notice and left where it is. A GBA game whose
