@@ -4996,6 +4996,14 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 }
             }
         }
+        // Anything that replaces this activity's content while it's up (a screen swap) takes the wizard with it: close it
+        // then, so the game never stays paused under a wizard nobody can see.
+        v.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: View) {}
+            override fun onViewDetachedFromWindow(view: View) {
+                view.post { if (customizeView === v && !v.isAttachedToWindow) closeCustomize(keep = true) }
+            }
+        })
         addContentView(v, android.view.ViewGroup.LayoutParams(-1, -1))
         customizeView = v
         v.requestFocus()
@@ -5006,8 +5014,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** Leaves CUSTOMIZE ([keep]: with what's picked; each pick is saved already) and lets the game go on. */
     private fun closeCustomize(keep: Boolean) {
         val v = customizeView ?: return
+        customizeView = null   // first: the detach below must not close it again
         if (keep) customizeWizard?.keep()
-        customizeView = null
         customizeWizard = null
         (v.parent as? android.view.ViewGroup)?.removeView(v)
         v.disposeComposition()
