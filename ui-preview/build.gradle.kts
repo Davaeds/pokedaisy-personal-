@@ -36,7 +36,8 @@ val appIncludes = listOf(
     "CloudSettingsPages.kt", "CloudFriendsPages.kt", "cloud/**",
 )
 // Android-only pieces of what's included above; src/shims has stand-ins.
-val appExcludes = listOf("cloud/CloudTokenStore.kt", "cloud/GoogleSignIn.kt", "cloud/CloudNet.kt", "cloud/CloudFiles.kt")
+// RaOfflineProxy.kt asks another Android app: src/shims has its stand-in.
+val appExcludes = listOf("cloud/CloudTokenStore.kt", "cloud/GoogleSignIn.kt", "cloud/CloudNet.kt", "cloud/CloudFiles.kt", "achievements/RaOfflineProxy.kt")
 
 // Copied (not referenced in place) so the few Android-only APIs desktop
 // Compose 1.5 lacks can be rewritten on the way.

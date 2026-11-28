@@ -455,6 +455,10 @@ class LibraryActivity : ComponentActivity() {
         if (!supportAsk && whatsNew == null) {
             supportAsk = com.pokedaisy.app.companion.SupportAsk.due(prefs.playMillis, prefs.supportAskAt, prefs.supportAskDone)
         }
+        // RAOfflineProxy runs and the player hasn't said whether to use it (a provider call: off the UI thread).
+        if (!raProxyAsk) Thread {
+            if (com.pokedaisy.app.achievements.RaOfflineProxy.shouldAsk(this)) runOnUiThread { raProxyAsk = true }
+        }.apply { name = "pokedaisy-ra-proxy-ask"; isDaemon = true }.start()
         // A limited-time theme's dates have come (and an ended one gives way to the theme worn before it).
         com.pokedaisy.app.companion.ui.theme.loadTheme()
         if (seasonalTheme == null) {
@@ -866,6 +870,22 @@ class LibraryActivity : ComponentActivity() {
                     },
                     onLater = { prefs.customizeAsk = com.pokedaisy.app.companion.FirstLook.ASK_LATER; customizeIntro = false },
                     onNoThanks = { prefs.customizeAsk = com.pokedaisy.app.companion.FirstLook.ASK_DONE; customizeIntro = false },
+                )
+            }
+
+            // Last of the one-time windows: RAOfflineProxy runs on this device, use it for achievements? Either answer is
+            // kept (Settings > RetroAchievements changes it); BACK is a no.
+            if (raProxyAskShown) {
+                OptionConfirm(
+                    title = tr("USE {0}?", com.pokedaisy.app.companion.RaProxy.LABEL),
+                    message = tr(
+                        "RAOfflineProxy is running on this device. Through it, the achievements you earn without a connection are kept and sent to RetroAchievements once you're back online. You can change this any time in Settings > RetroAchievements.",
+                    ),
+                    confirmLabel = tk("USE IT"),
+                    cancelLabel = tk("NO THANKS"),
+                    m = m,
+                    onDismiss = { raProxyAsk = false; com.pokedaisy.app.achievements.RaOfflineProxy.set(this@LibraryActivity, false) },
+                    onConfirm = { raProxyAsk = false; com.pokedaisy.app.achievements.RaOfflineProxy.set(this@LibraryActivity, true) },
                 )
             }
 
@@ -1756,7 +1776,8 @@ class LibraryActivity : ComponentActivity() {
     private val libraryDialogOpen
         get() = searching || pickingSort || addMenu || renaming != null || deleting != null || gameInfo != null || coverPickerFor != null ||
             pendingImport != null || patcher.flow.step != null || saveImports.pending != null || saveImports.importing != null || backupPick != null || updates.release != null || crashAsk ||
-            (expandIntro && !crashAsk) || customizeIntroShown || battleStyleIntroShown || ssIntroShown || whatsNewShown || supportShown || seasonalShown
+            (expandIntro && !crashAsk) || customizeIntroShown || battleStyleIntroShown || ssIntroShown || whatsNewShown || supportShown || seasonalShown ||
+            raProxyAskShown
 
     /** BACK for the library's windows (OptionOverlay & co.): the newest open one closes. */
     private val libraryBack = com.pokedaisy.app.companion.ui.CompanionBack()
@@ -2283,6 +2304,12 @@ class LibraryActivity : ComponentActivity() {
     /** BATTLE STYLE's one-time pick ([com.pokedaisy.app.companion.ui.BattleStyleIntro]): wanted (set in onCreate), shown once nothing else is up. */
     internal var battleStyleIntro by mutableStateOf(false)
     private val battleStyleIntroShown get() = battleStyleIntro && !customizeIntroShown && setup == null && !crashAsk && updates.release == null && !expandIntro && !whatsNewShown && !supportShown && !seasonalShown
+
+    /** RAOfflineProxy's one-time "use it?" ([com.pokedaisy.app.achievements.RaOfflineProxy.shouldAsk], asked off the UI thread on
+     * resume): its proxy runs and the player hasn't chosen. Internal for ui-preview. */
+    internal var raProxyAsk by mutableStateOf(false)
+    private val raProxyAskShown get() = raProxyAsk && !customizeIntroShown && setup == null && !crashAsk && updates.release == null && !expandIntro &&
+        !battleStyleIntro && !ssIntro && !whatsNewShown && !supportShown && !seasonalShown
 
     /** A limited-time theme to announce ([com.pokedaisy.app.companion.ui.theme.seasonalThemeToAnnounce]; internal for ui-preview). */
     internal var seasonalTheme by mutableStateOf<com.pokedaisy.app.companion.ui.theme.ThemeSpec?>(null)

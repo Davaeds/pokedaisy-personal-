@@ -1857,6 +1857,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override fun setRaPopups(on: Boolean) { Prefs(this@PokeDaisyActivity).raPopups = on }
         override val raProgressPopups get() = Prefs(this@PokeDaisyActivity).raProgressPopups
         override fun setRaProgressPopups(on: Boolean) { Prefs(this@PokeDaisyActivity).raProgressPopups = on }
+        override val raProxy get() = com.pokedaisy.app.achievements.RaOfflineProxy.choice.value
+        override fun setRaProxy(on: Boolean) = com.pokedaisy.app.achievements.RaOfflineProxy.set(this@PokeDaisyActivity, on)
         override fun setStatusBarOnCompanion(on: Boolean) {
             stored.setStatusBarOnCompanion(on)
             runOnUiThread { syncGameScreen() }

@@ -13,9 +13,13 @@ import com.pokedaisy.app.companion.i18n.tr
 import kotlinx.coroutines.launch
 
 /** Sign in / out of session. Only the token the server returns is
- * kept (Prefs); the password goes straight to the login call. */
+ * kept (Prefs); the password goes straight to the login call. [proxy]: the RAOfflineProxy row
+ * ([com.pokedaisy.app.companion.RaProxy.Choice]), null = none (its app isn't installed); [onProxy] turns it on / off. */
 @Composable
-fun RaAccountScreen(session: RaSession, prefs: Prefs, m: GbaTextMetrics, small: GbaTextMetrics) {
+fun RaAccountScreen(
+    session: RaSession, prefs: Prefs, m: GbaTextMetrics, small: GbaTextMetrics,
+    proxy: com.pokedaisy.app.companion.RaProxy.Choice? = null, onProxy: (Boolean) -> Unit = {},
+) {
     var revision by remember { mutableIntStateOf(0) }
     @Suppress("UNUSED_EXPRESSION") revision
     val scope = rememberCoroutineScope()
@@ -100,6 +104,21 @@ fun RaAccountScreen(session: RaSession, prefs: Prefs, m: GbaTextMetrics, small: 
                 ) {
                     prefs.raProgressPopups = !prefs.raProgressPopups
                     revision++
+                }
+            }
+        }
+        // Achievements offline through RAOfflineProxy's local proxy (docs/plans/raofflineproxy.md); the companion's
+        // SETTINGS > ACHIEVEMENTS has the same row.
+        if (proxy != null) {
+            Spacer(Modifier.height(m.u * 4))
+            OptionListWindow(m, Modifier.fillMaxWidth()) {
+                Column {
+                    GroupTitleLine(tk("OFFLINE"), m, first = true)
+                    OptionLine(
+                        com.pokedaisy.app.companion.RaProxy.LABEL, proxy.value, selected = false, m,
+                        height = m.rowHeight * 1.2f + m.lineHeight, subtitle = proxy.subtitle,
+                        labelBadge = NewFeatures.badge(NewFeatures.RA_PROXY),
+                    ) { onProxy(!proxy.chosen) }
                 }
             }
         }

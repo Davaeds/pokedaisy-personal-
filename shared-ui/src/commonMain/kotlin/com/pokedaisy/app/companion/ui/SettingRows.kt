@@ -124,6 +124,8 @@ val FLAGGED_SETTING_KEYWORDS: Map<String, String> = mapOf(
     "GAME KITS" to "kit kits pdkit add support unsupported game hack rom hack mod community file official",
     // CLOUD SYNC (FeatureFlags.cloudSync): to SETTING_KEYWORDS with docs/manual-drafts/cloud-sync.md when the flag goes.
     "CLOUD SYNC" to "cloud sync backup online saves another device phone google account login sign in drive friends trade settings",
+    // RAOfflineProxy (FeatureFlags.raProxy, docs/manual-drafts/raofflineproxy.md).
+    "RAOfflineProxy" to "retroachievements cheevos achievements offline proxy no internet no connection airplane plane wifi queue sync pending unlocks",
 )
 
 /**
@@ -294,7 +296,7 @@ val SETTINGS_GROUPS: List<Pair<String, List<String>>> = listOf(
         "BATTLE INFO", "BATTLE HINTS", "BATTLE VIEW", "BATTLE STYLE", "ONE-TAP MOVES", "LAST BALL", "FOE IVS", "BATTLE FOCUS",
     ),
     "COMPANION" to listOf(BATTLE_PAGE, "SPOILERS", "TAB BAR", "HOME TAB", "CLICK SOUND", "POKéMON PICTURES", "ITEM POPUPS", "TWEAKS"),
-    "ACHIEVEMENTS" to listOf("RetroAchievements", "CHALLENGE ICONS", "ACHIEVEMENT POPUPS", "PROGRESS POPUPS"),
+    "ACHIEVEMENTS" to listOf("RetroAchievements", "CHALLENGE ICONS", "ACHIEVEMENT POPUPS", "PROGRESS POPUPS", "RAOfflineProxy"),
     "LIBRARY" to emptyList(),
     "CONTROLS" to emptyList(),
     "CO-OP" to emptyList(),

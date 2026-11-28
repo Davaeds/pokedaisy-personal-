@@ -408,6 +408,10 @@ interface CompanionSettings : StoredCompanionSettings {
     /** RetroAchievements PROGRESS popups only - see [Prefs.raProgressPopups]; [raPopups] off hides these too. */
     val raProgressPopups: Boolean get() = true
     fun setRaProgressPopups(on: Boolean) {}
+    /** The RAOfflineProxy row ([com.pokedaisy.app.companion.RaProxy.Choice]): null = no row (its app isn't installed, the
+     * flag is off, or no host has it). Read from Compose state the host refreshes off the UI thread: never a provider call. */
+    val raProxy: com.pokedaisy.app.companion.RaProxy.Choice? get() = null
+    fun setRaProxy(on: Boolean) {}
 
 
     /** Whether WIDE knows the running game (WideScreen.gameFor); it shows as ORIGINAL otherwise. */
