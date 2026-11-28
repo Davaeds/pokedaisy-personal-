@@ -778,6 +778,10 @@ class EmulatorEngine(
     // (and where a freed frame buffer was read, a crash). The suspend state is still written first, as on a close, in
     // case Android ends the app while the device sleeps.
 
+    /** True while something over the game pauses it (CUSTOMIZE in a game: the wizard covers it). The loop holds as co-op's
+     * hold does - no frame, the last picture stays, no sound - while saves, the suspend state, sleep and stop are still served. */
+    @Volatile var pausedByMenu = false
+
     @Volatile private var pendingSleep: File? = null
     /** The loop is holding for [sleep] until [wake]. */
     @Volatile var sleeping = false
@@ -1275,7 +1279,7 @@ class EmulatorEngine(
         fun beforeFrame(): Boolean {
             frameStart = System.nanoTime()
             if (rewindHold.active && !canRewind) rewindHold.revoke()
-            if (loopAction(coopStartupPending || CoopGuards.held, !running, pendingSave >= 0) != LoopAction.RUN) {
+            if (loopAction(coopStartupPending || CoopGuards.held || pausedByMenu, !running, pendingSave >= 0) != LoopAction.RUN) {
                 wasHeld = true
                 // Co-op holds the game: no frame, the last picture stays; saves, suspend, sleep and stop still served.
                 gameAudioPaused = true

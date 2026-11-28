@@ -5,11 +5,8 @@ import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,16 +14,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.pokedaisy.app.companion.ui.AppBackdrop
 import com.pokedaisy.app.companion.ui.CompanionBack
-import com.pokedaisy.app.companion.ui.CustomizeLayout
+import com.pokedaisy.app.companion.ui.CustomizeHost
 import com.pokedaisy.app.companion.ui.CustomizePreview
-import com.pokedaisy.app.companion.ui.CustomizeScreen
 import com.pokedaisy.app.companion.ui.CustomizeWizard
 import com.pokedaisy.app.companion.ui.InventedCompanion
-import com.pokedaisy.app.companion.ui.LocalCompanionBack
-import com.pokedaisy.app.companion.ui.LocalOverlayStack
 import com.pokedaisy.app.companion.ui.OptionColors
 import com.pokedaisy.app.companion.ui.OverlayStack
-import com.pokedaisy.app.companion.ui.SidePanelCompanion
 import com.pokedaisy.app.companion.ui.theme.AppTheme
 
 /**
@@ -101,23 +94,7 @@ class CustomizeActivity : ComponentActivity() {
     @Composable
     private fun Root() {
         BackHandler { if (!overlays.dismissTop() && !back.back()) finish() }
-        CompositionLocalProvider(LocalCompanionBack provides back, LocalOverlayStack provides overlays) {
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                AppBackdrop()
-                val layout = when {
-                    twoScreens -> CustomizeLayout.WIZARD_ONLY
-                    maxWidth >= maxHeight -> CustomizeLayout.SIDE
-                    else -> CustomizeLayout.STACKED
-                }
-                CustomizeScreen(wizard, layout, preview = { mod, zoom ->
-                    // The companion at the side panel's density: laid out as on a handheld's companion, sharp.
-                    Box(mod) {
-                        SidePanelCompanion {
-                            CustomizePreview(wizard, snapshot, Modifier.fillMaxSize(), zoom = zoom, itemNames = InventedCompanion.itemNames)
-                        }
-                    }
-                }, onClose = ::finish)
-            }
-        }
+        CustomizeHost(wizard, snapshot, previewElsewhere = twoScreens, back = back, overlays = overlays, onClose = ::finish,
+            itemNames = InventedCompanion.itemNames)
     }
 }

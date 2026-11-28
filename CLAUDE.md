@@ -547,7 +547,7 @@ option lists, `LookSnapshot` for SEE BEFORE / UNDO ALL), drawn by `CustomizeScre
 `CompanionScreen` on the step's tab, its spotlit parts reporting where they are through `Modifier.wizardTarget`). Hosted by
 `CustomizeActivity`: the preview on the second screen (`LauncherSecondScreen`), else side by side / stacked (`CustomizeLayout`). Outside a
 game the preview is `InventedCompanion` (the website's creatures, icons from docs/manual/art by `scripts/gen_invented_art.py` ->
-`InventedArtGen.kt`, read as `GameKind.ESSENTIALS`): never a game's names or art. A new look setting for 1.7.0 and later: a step or a
+`InventedArtGen.kt`, read as `GameKind.ESSENTIALS`): never a game's names or art. In a game (phase 2) it's the companion SETTINGS' LOOK > CUSTOMIZE (`CompanionSettings.customize`): `PokeDaisyActivity.openCustomize` adds `CustomizeHost` to its own window (keys through `customizeTakes`), the game held by `EmulatorEngine.pausedByMenu`; with the companion on the other screen that companion draws the preview over the live game (`CustomizeLive`), else the split. A new look setting for 1.7.0 and later: a step or a
 question in `WizardChoices`, its field in `LookSnapshot`. ui-preview `customize-*`, `library-customize-intro*`.
 **SETTINGS FILE** (Settings > APP, setup's first step; `SettingsBackup.kt` / `SettingsFile.kt`): every pref and the controls / hotkeys /
 cheat files in one JSON; sign-ins and keys never (`SECRET_KEYS`). **SAVE STATES folder** (FOLDERS > SAVE STATES, `Prefs.statesDirOverride`):

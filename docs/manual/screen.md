@@ -195,6 +195,8 @@ Overlays are switched off on a phone held upright, where the game sits across th
 
 `CUSTOMIZE`, first in the `LOOK` group of the top screen's Settings, walks you through how the app looks, one question at a time, with a companion that shows each answer as you pick it. The companion it shows has an invented team and bag, so you can try things out before you start a game.
 
+It's also in the companion's `SETTINGS`, in the `LOOK` group, while you play. The game pauses while it's open and goes on when you close it, and the companion you see is your own, with your team and your bag. On two screens the wizard covers the game and the companion on the other screen shows each pick; on one screen the two share the screen over the paused game.
+
 The steps:
 
 | Step | What it sets |

@@ -1239,6 +1239,13 @@ private fun homeRows(
             tk("SINGLE SCREEN"), onOff(s.singleScreen), subtitle = "Second screen free; companion over the game",
             labelBadge = NewFeatures.badge(NewFeatures.SINGLE_SCREEN),
         ) { s.setSingleScreen(!s.singleScreen); changed() }.takeIf { s.hasSecondScreen },
+        // CUSTOMIZE: the look's settings below one step at a time, over the game (paused), the companion itself the preview.
+        s.customize?.let { open ->
+            SettingRow(
+                tk("CUSTOMIZE"), null, subtitle = "Every look setting, step by step, with a preview", opensPage = true,
+                labelBadge = NewFeatures.badge(NewFeatures.CUSTOMIZE),
+            ) { open() }
+        },
         // The whole app's look, RETRO or MODERN (its font with it), both screens at once.
         viewRow(changed),
         // The app's and the companion's colours (the limited-time themes only in their dates): both screens at once.

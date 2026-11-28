@@ -147,6 +147,12 @@ private fun WizardPanel(
                         GbaText(tr("See it on the other screen."), OptionColors.muted, OptionColors.mutedShadow, small,
                             modifier = Modifier.padding(horizontal = m.u * 2))
                     }
+                    // In a game on GAME COLORS a theme doesn't reach the companion (THEME's row is greyed there): say so.
+                    themeSubtitle()?.takeIf { step == WizardStep.COLORS }?.let { why ->
+                        Spacer(Modifier.height(m.u * 2))
+                        GbaText(tr(why), OptionColors.muted, OptionColors.mutedShadow, small, maxLines = Int.MAX_VALUE,
+                            modifier = Modifier.padding(horizontal = m.u * 2))
+                    }
                     if (step == WizardStep.IN_GAME) {
                         Spacer(Modifier.height(m.u * 2))
                         GbaText(tr("Outside a game the companion always wears your theme."), OptionColors.muted, OptionColors.mutedShadow,

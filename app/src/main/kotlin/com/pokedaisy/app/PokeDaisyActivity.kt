@@ -1742,6 +1742,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override fun touchPreviewShot() = newestStateShot()
         override fun editTouchLayout() = runOnUiThread { openTouchEditor() }
         override val editHudLayout: (() -> Unit)? get() = { runOnUiThread { openHudEditor() } }
+        override val customize: (() -> Unit)? get() = { runOnUiThread { openCustomize() } }
         override val touchRevision get() = touchRev.intValue
         override val touchControlsShown get() = ::touchControls.isInitialized && touchControls.visibility == View.VISIBLE
         override fun gbaControlBindings() = gameBindings.gameButtons()
@@ -3318,6 +3319,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         movingSince = 0L
         if (moving) { movePause = true; return }
         setBottomFocus(false)
+        // CUSTOMIZE over the game closes with what's picked (each pick is saved already, like a SETTINGS row).
+        closeCustomize(keep = true)
         pauseGame()
         // An app covered on the second screen comes back while the game isn't up.
         SecondScreenHolder.uncoverApp()
@@ -4868,6 +4871,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
      * the fingers on the buttons ([TouchInputWindows]); else the drawn pad does, under whatever is open. */
     private fun touchWindowsAllowed(): Boolean {
         if (touchEditor.isOpen || keyCapture.request != null || quickMenu.open || hudPanelOpen.value || battlePicking.value) return false
+        if (customizeView != null) return false
         if (::sidePanel.isInitialized && sidePanel.overGame) return false
         if (coopOverlay.takesKeys || coopOverlay.linkWait != null) return false
         if (coopLockState.value?.ui?.value?.let { it.waiting != null || it.partnerProposed } == true) return false
@@ -4942,6 +4946,115 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
     }
 
+    // --- CUSTOMIZE over the game (docs/plans/customize-wizard.md's phase 2) ---------------------------------------------
+    // The wizard in this activity's own window (focusable, so keys and Compose focus work wherever the stage is), the game
+    // paused under it. With the companion on the other screen (two screens, not swapped) that companion is the preview
+    // (CustomizeLive); otherwise the live companion is drawn beside / over the wizard.
+
+    private val customizeBack = com.pokedaisy.app.companion.ui.CompanionBack()
+    private val customizeOverlays = com.pokedaisy.app.companion.ui.OverlayStack()
+    private var customizeView: androidx.compose.ui.platform.ComposeView? = null
+    private var customizeWizard: com.pokedaisy.app.companion.ui.CustomizeWizard? = null
+    private var customizeElsewhere = false
+
+    private fun openCustomize() {
+        if (customizeView != null || !::engine.isInitialized) return
+        if (::sidePanel.isInitialized) sidePanel.closeWindow()
+        closeCompanionWindow()
+        setBottomFocus(false)
+        if (quickMenu.open) quickMenu.close()
+        input.releaseAll()
+        if (::hotkeys.isInitialized) for (e in hotkeys.releaseAll()) handleHotkey(e)
+        engine.pausedByMenu = true
+        val wizard = com.pokedaisy.app.companion.ui.CustomizeWizard()
+        val elsewhere = presentation?.isShowing == true && mainCompanion == null && !twoScreenGame && !debugMirror
+        customizeWizard = wizard
+        customizeElsewhere = elsewhere
+        if (elsewhere) com.pokedaisy.app.companion.ui.CustomizeLive.begin(wizard)
+        val owner = stageOwner
+        val v = androidx.compose.ui.platform.ComposeView(this).apply {
+            if (owner != null) {
+                setViewTreeLifecycleOwner(owner)
+                setViewTreeSavedStateRegistryOwner(owner)
+                setViewTreeViewModelStoreOwner(owner)
+            }
+            compositionContext = stageRecomposer
+            isFocusable = true
+            isFocusableInTouchMode = true
+            // A tap on the dim around the wizard is the wizard's, never the game's.
+            isClickable = true
+            setContent {
+                com.pokedaisy.app.companion.ui.theme.AppTheme {
+                    val snap by telemetry.snapshot.collectAsState()
+                    com.pokedaisy.app.companion.ui.CustomizeHost(
+                        wizard, snap, previewElsewhere = elsewhere, back = customizeBack, overlays = customizeOverlays,
+                        onClose = { closeCustomize(keep = true) }, overGame = true,
+                    )
+                }
+            }
+        }
+        addContentView(v, android.view.ViewGroup.LayoutParams(-1, -1))
+        customizeView = v
+        v.requestFocus()
+        // The touch pad's own input windows let every finger through to the wizard now (touchWindowsAllowed).
+        if (::touchControls.isInitialized) touchControls.syncInputWindows()
+    }
+
+    /** Leaves CUSTOMIZE ([keep]: with what's picked; each pick is saved already) and lets the game go on. */
+    private fun closeCustomize(keep: Boolean) {
+        val v = customizeView ?: return
+        if (keep) customizeWizard?.keep()
+        customizeView = null
+        customizeWizard = null
+        (v.parent as? android.view.ViewGroup)?.removeView(v)
+        v.disposeComposition()
+        com.pokedaisy.app.companion.ui.CustomizeLive.end()
+        if (::engine.isInitialized) engine.pausedByMenu = false
+        input.releaseAll()
+        if (::touchControls.isInitialized) touchControls.syncInputWindows()
+    }
+
+    /** BACK in CUSTOMIZE: a pop-up first, then the wizard's own back (a step, or KEEP YOUR CHANGES?), else it closes. */
+    private fun customizeBackTap() {
+        if (!customizeOverlays.dismissTop() && !customizeBack.back()) closeCustomize(keep = true)
+    }
+
+    /**
+     * A key while CUSTOMIZE is open: the game's buttons as bound - the D-pad and A move Compose's focus over the tiles, B is
+     * BACK, L / R a step, Y SEE BEFORE, X FULL VIEW (one screen), START to ALL SET. Nothing reaches the game or the hotkeys.
+     * Null = not its business (closed, BACK, the volume keys).
+     */
+    private fun customizeTakes(event: KeyEvent): Boolean? {
+        val v = customizeView ?: return null
+        val wizard = customizeWizard ?: return null
+        val code = event.keyCode
+        if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN ||
+            code == KeyEvent.KEYCODE_VOLUME_MUTE) return null
+        if (event.action != KeyEvent.ACTION_DOWN) return true
+        val repeat = event.repeatCount > 0
+        val key = when (code) {
+            KeyEvent.KEYCODE_DPAD_UP -> MenuKey.UP
+            KeyEvent.KEYCODE_DPAD_DOWN -> MenuKey.DOWN
+            KeyEvent.KEYCODE_DPAD_LEFT -> MenuKey.LEFT
+            KeyEvent.KEYCODE_DPAD_RIGHT -> MenuKey.RIGHT
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> MenuKey.A
+            KeyEvent.KEYCODE_BUTTON_MODE -> MenuKey.B
+            else -> menuKeyFor(input.buttonFor(code) ?: 0)
+        } ?: return true
+        val popUp = customizeOverlays.isOpen
+        when (key) {
+            MenuKey.UP, MenuKey.DOWN, MenuKey.LEFT, MenuKey.RIGHT, MenuKey.A -> sendFocusKey(v, key, repeat) {}
+            MenuKey.B -> if (!repeat) customizeBackTap()
+            MenuKey.L -> if (!repeat && !popUp) { if (wizard.first) customizeBack.back() else wizard.back() }
+            MenuKey.R -> if (!repeat && !popUp) wizard.next()
+            MenuKey.Y -> if (!repeat && !popUp) wizard.toggleBefore()
+            MenuKey.X -> if (!repeat && !popUp && !customizeElsewhere) wizard.fullPreview = !wizard.fullPreview
+            MenuKey.START -> if (!repeat && !popUp) wizard.goTo(wizard.steps.lastIndex)
+            else -> {}
+        }
+        return true
+    }
+
     private fun openTouchEditor() {
         if (touchEditor.isOpen) return
         val measured = measuredTouchStage() ?: return
@@ -4961,6 +5074,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         noteKeyDelay(event)
         // The companion's rebind waiting for keys: they're its alone - not the game's, the hotkeys' or BACK's.
         if (keyCapture.onKey(event)) return true
+        // CUSTOMIZE over the game: every button is its (the game is paused under it).
+        customizeTakes(event)?.let { return it }
         if (event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_UP) {
             return super.dispatchKeyEvent(event)
         }
@@ -5348,6 +5463,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     }
 
     private fun companionBackTap() {
+        // CUSTOMIZE over the game: BACK is its (a pop-up, then a step back, then leaving).
+        if (customizeView != null) { customizeBackTap(); return }
         // EDIT LAYOUT over the game: BACK is its DONE.
         if (touchEditor.isOpen) { touchEditor.back.back(); return }
         // DS LAYOUT's touch screen opened by hand (and no companion window over it): BACK closes it first.

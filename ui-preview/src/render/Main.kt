@@ -154,6 +154,8 @@ class FakeSettings(showHintsInitially: Boolean = true, initialTabs: List<String>
                    style: com.pokedaisy.app.companion.BattleStyle = com.pokedaisy.app.companion.BattleStyle.GEN4,
                    private val dsperate: Boolean = false) : CompanionSettings {
     private var battleFocusOn = battleFocus
+    // LOOK > CUSTOMIZE over the game: its row shows (the shots of the wizard in a game draw it themselves).
+    override val customize: (() -> Unit)? get() = {}
     // SETTINGS FOR: a game with two settings of its own (FF SPEED, REWIND); a tap on the row flips it.
     override val gameSettings = object : com.pokedaisy.app.companion.GameSettingsControl {
         private var own = false
@@ -2574,6 +2576,12 @@ fun main(args: Array<String>) {
             onNodeWithText(com.pokedaisy.app.companion.i18n.tr("GROUP TABS")).performSemanticsAction(SemanticsActions.OnClick)
             waitForIdle()
         }),
+        // CUSTOMIZE in a game (phase 2): its row in SETTINGS' LOOK; the wizard over the paused game, the game's own companion as
+        // the preview beside it (one screen), or alone with the companion on the other screen as its preview (two screens).
+        Shot("$g-settings-customize", bw, bh, bd, companion("SETTINGS")) { onNodeWithText("CUSTOMIZE").performScrollTo() },
+        Shot("$g-customize-game-side", 1920, 1080, 2.625f, customizeGame(previewElsewhere = false, step = 1)),
+        Shot("$g-customize-game", 1920, 1080, 2.5f, customizeGame(previewElsewhere = true, step = 2)),
+        Shot("$g-customize-game-bottom", bw, bh, bd, customizeGameBottom(2)),
         Shot("$g-settings-day-night", bw, bh, bd, companion("SETTINGS")) {
             onNodeWithText("DAY AND NIGHT").performScrollTo()
         },
@@ -4707,6 +4715,37 @@ fun customize(
                     }
                 }, onClose = {})
             }
+        }
+    }
+    content
+}
+
+/** CUSTOMIZE over a game (the game's activity: [com.pokedaisy.app.companion.ui.CustomizeHost] with `overGame`), on step [step]:
+ * the preview is this game's companion over its own save, as in the app. */
+fun customizeGame(previewElsewhere: Boolean, step: Int): () -> (@Composable () -> Unit) = {
+    customizeBefore = com.pokedaisy.app.companion.ui.LookSnapshot.take()
+    com.pokedaisy.app.companion.ui.OptionColors.inGame = true
+    val wizard = com.pokedaisy.app.companion.ui.CustomizeWizard().also { it.goTo(step) }
+    val snap = snapshot()
+    val back = com.pokedaisy.app.companion.ui.CompanionBack()
+    val overlays = com.pokedaisy.app.companion.ui.OverlayStack()
+    val content: @Composable () -> Unit = {
+        com.pokedaisy.app.companion.ui.theme.AppTheme {
+            com.pokedaisy.app.companion.ui.CustomizeHost(wizard, snap, previewElsewhere, back, overlays, onClose = {}, overGame = true)
+        }
+    }
+    content
+}
+
+/** The companion on the other screen while CUSTOMIZE runs over the game: the wizard's preview over the live game. */
+fun customizeGameBottom(step: Int): () -> (@Composable () -> Unit) = {
+    customizeBefore = com.pokedaisy.app.companion.ui.LookSnapshot.take()
+    com.pokedaisy.app.companion.ui.OptionColors.inGame = true
+    val wizard = com.pokedaisy.app.companion.ui.CustomizeWizard().also { it.goTo(step) }
+    val snap = snapshot()
+    val content: @Composable () -> Unit = {
+        com.pokedaisy.app.companion.ui.theme.AppTheme {
+            com.pokedaisy.app.companion.ui.CustomizePreview(wizard, snap, androidx.compose.ui.Modifier.fillMaxSize())
         }
     }
     content
