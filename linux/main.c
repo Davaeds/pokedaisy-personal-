@@ -2077,7 +2077,9 @@ static void video_refresh(const void *data, unsigned w, unsigned h, size_t pitch
         fprintf(stderr, "GameCube: frame %ux%u\n", w, h);
         shownW = w, shownH = h;
       }
+#ifdef POCKET_PC_GAMES
       hw_frame((int)w, (int)h);
+#endif
       frameW = (int)w;
       frameH = (int)h;
       return;
