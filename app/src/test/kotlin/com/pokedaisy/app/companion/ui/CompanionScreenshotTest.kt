@@ -232,11 +232,17 @@ open class CompanionScreenshotTest {
     }
 
     /** HOME (docs/plans/companion-home.md): the party, map, trainer card and clock, the shortcuts; DuoLite / RgDs / Wide re-run it. */
-    @Test fun home() = snapshot {
-        CompanionScreen(
-            SampleCompanion.snapshot, SampleCompanion.Slots, SampleCompanion.Settings(), initialTab = "HOME",
-            achievements = SampleCompanion.Achievements(SampleCompanion.achievementsState),
-        )
+    @Test fun home() {
+        val was = com.pokedaisy.app.companion.FlaggedFeatures.homeTab
+        com.pokedaisy.app.companion.FlaggedFeatures.homeTab = true   // else HOME isn't a tab and this drew PARTY
+        try {
+            snapshot {
+                CompanionScreen(
+                    SampleCompanion.snapshot, SampleCompanion.Slots, SampleCompanion.Settings(), initialTab = "HOME",
+                    achievements = SampleCompanion.Achievements(SampleCompanion.achievementsState),
+                )
+            }
+        } finally { com.pokedaisy.app.companion.FlaggedFeatures.homeTab = was }
     }
 
     /** MORE, left of the gear: the tabs off the bar (CARD, STATES; CHEEVOS with RetroAchievements) as app icons. */
