@@ -143,6 +143,20 @@
           "functionId": "downloads",
           "region": "us-central1"
         }
+      },
+      {
+        "source": "/api/bug-reports/v1",
+        "function": {
+          "functionId": "bugReports",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/api/bug-reports/v1/",
+        "function": {
+          "functionId": "bugReports",
+          "region": "us-central1"
+        }
       }
     ],
     "site": "pokedaisy"

@@ -62,4 +62,4 @@ Anyone who keeps putting other people's copyrighted files on a PokeDaisy service
 
 ## Your privacy
 
-What the app sends over the internet, and when, is in [What does PokeDaisy send over the internet?](troubleshooting.md#what-does-pokedaisy-send-over-the-internet). The website has no accounts, ads or cookies, and only counts visits, anonymously.
+What the app sends over the internet, and when, is in [What does PokeDaisy send over the internet?](troubleshooting.md#what-does-pokedaisy-send-over-the-internet). A bug report goes only when you tap `SEND`, holds no saves, sign-ins or games, and is deleted after 90 days ([Bug reports](troubleshooting.md#bug-reports)). The website has no accounts, ads or cookies, and only counts visits, anonymously.

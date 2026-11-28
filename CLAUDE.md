@@ -2729,6 +2729,16 @@ there gets AOT code (`pm art dump`: `verify`): everything runs interpreted / JIT
 `firstInstallTime`; shown once ever, `Prefs.crashReportsAsked`). The Firebase plugins apply only when
 `app/google-services.json` exists (gitignored - public repo; the release workflow writes it from a secret), so
 forks / PR builds have `BuildConfig.CRASHLYTICS = false` and no row or ask. ui-preview stubs `CrashReports`.
+**Bug reports** (SETTINGS > SEND A BUG REPORT on both screens, NEW tag `BUG_REPORTS`; docs/plans/bug-reports.md, 2026-11-29):
+`Diagnostics.kt` streams this process's own log (`logcat --pid`, so native / melonDS / mGBA lines and crash stacks too) into
+`files/logs/<session>/app.log` (rotated, newest 6 sessions), and writes `pokedaisy/diag` lines: the session's device / displays
+/ GPU, each game's start and its settings, every setting change. `BugReports.kt` zips report.txt / report.json / the logs,
+redacted line by line at that moment (`diag/LogRedactor`: folders, emails, secrets; never saves, sign-ins, game RAM or ROM
+bytes), POSTs it to `https://pokedaisy.com/api/bug-reports/v1/` (`website/functions/bug-reports.js`, kept 90 days) for a
+`PD-XXXXXX` code, or SHARE FILE's share sheet; `scripts/bug_report.py <code>` reads one. EmulatorEngine logs a `frames` line
+beside the `fps=` one (where each window's frames went between the core and the screen) and `PictureWatch` writes a `!!`
+dump when the picture stops following a running game (the DS white screen's shape). New diagnostics: log them with tag
+`pokedaisy/diag` and keep anything private out of the line.
 **CI / releases** (docs/RELEASING.md; on GitLab since 2026-11-26, gitlab.com/pokedaisy/pokedaisy, the GitHub account
 suspended): `.gitlab-ci.yml` runs every job on the owner's Mac, on two **protected** runners (`pokedaisy-mac`, the shell
 executor: Android, ui-preview, iOS, the ROM tests, releases; `pokedaisy-docker`: Linux / Windows / 3DS in x86_64 images),

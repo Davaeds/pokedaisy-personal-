@@ -399,5 +399,8 @@
   "LEGAL": "権利について",
   "Scan it in FBI (Remote Install > Scan QR Code) to install the .cia on the HOME Menu.": "FBIでスキャンすると（Remote Install > Scan QR Code）、.ciaをHOMEメニューに入れられます。",
   "ADD TO OBTAINIUM": "OBTAINIUMに追加",
-  "Installs PokeDaisy through Obtainium, which keeps it up to date.": "Obtainiumを通してPokeDaisyを入れ、最新に保ちます。"
+  "Installs PokeDaisy through Obtainium, which keeps it up to date.": "Obtainiumを通してPokeDaisyを入れ、最新に保ちます。",
+  "Bug report code": "バグレポートのコード",
+  "PD- and 6 letters or digits, as the app shows it.": "PD-のあとに英数字6文字。アプリに出たとおりに入れてください。",
+  "The code the app gave you for a bug report it sent, if you sent one.": "アプリからバグレポートを送ったときに出たコード（送った場合のみ）。"
 }

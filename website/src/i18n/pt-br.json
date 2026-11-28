@@ -399,5 +399,8 @@
   "LEGAL": "AVISO LEGAL",
   "Scan it in FBI (Remote Install > Scan QR Code) to install the .cia on the HOME Menu.": "Escaneie no FBI (Remote Install > Scan QR Code) para instalar o .cia no menu HOME.",
   "ADD TO OBTAINIUM": "ADICIONAR AO OBTAINIUM",
-  "Installs PokeDaisy through Obtainium, which keeps it up to date.": "Instala o PokeDaisy pelo Obtainium, que o mantém atualizado."
+  "Installs PokeDaisy through Obtainium, which keeps it up to date.": "Instala o PokeDaisy pelo Obtainium, que o mantém atualizado.",
+  "Bug report code": "Código do relatório de bug",
+  "PD- and 6 letters or digits, as the app shows it.": "PD- e 6 letras ou números, como o app mostra.",
+  "The code the app gave you for a bug report it sent, if you sent one.": "O código que o app deu para um relatório de bug enviado, se você enviou um."
 }

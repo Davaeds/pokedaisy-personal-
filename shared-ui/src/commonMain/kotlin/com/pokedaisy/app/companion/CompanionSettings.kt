@@ -19,6 +19,8 @@ import com.pokedaisy.app.companion.i18n.tk
 interface CompanionSettings : StoredCompanionSettings {
     /** Application settings can use the shared pages without a running game or game-only actions. */
     val hasRunningGame: Boolean get() = true
+    /** SEND A BUG REPORT (docs/plans/bug-reports.md); null = this host has none (the row is left out). */
+    val bugReports: com.pokedaisy.app.diag.BugReportHost? get() = null
     /** Optional NEW tag when a host first gains battle buttons. */
     val battleButtonsBadge: String? get() = null
     /** Optional NEW tag when a host first gains the field HUD. */

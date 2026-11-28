@@ -138,7 +138,7 @@ import okio.source
  */
 class SettingsActivity : ComponentActivity() {
 
-    private enum class Screen { HOME, SPEED, DISPLAY, MY_LOOK, THEME_EDIT, HOTKEYS, CONTROLS, SHADERS, FIELD_HUD, QUICK_MENU, TOUCH, OVERLAYS, FOLDERS, ROMS_FOLDERS, SAVES_FOLDER, SAVE_SEARCH, STATES_FOLDER, STATES_GAME, BACKUPS, SETTINGS_FILE, COVER_ART, SCREENSCRAPER, HIDDEN, GAME_KITS, ACHIEVEMENTS, CHEATS, CHEAT_ADD, LICENSES, HELP, COOP_PAIR, COOP_JOIN, COOP_PARTNERS, COOP_RELAY, CLOUD }
+    private enum class Screen { HOME, SPEED, DISPLAY, MY_LOOK, THEME_EDIT, HOTKEYS, CONTROLS, SHADERS, FIELD_HUD, QUICK_MENU, TOUCH, OVERLAYS, FOLDERS, ROMS_FOLDERS, SAVES_FOLDER, SAVE_SEARCH, STATES_FOLDER, STATES_GAME, BACKUPS, SETTINGS_FILE, COVER_ART, SCREENSCRAPER, HIDDEN, GAME_KITS, ACHIEVEMENTS, CHEATS, CHEAT_ADD, LICENSES, HELP, COOP_PAIR, COOP_JOIN, COOP_PARTNERS, COOP_RELAY, CLOUD, BUG_REPORT }
 
     private lateinit var prefs: Prefs
     private var screen by mutableStateOf(Screen.HOME)
@@ -432,6 +432,7 @@ class SettingsActivity : ComponentActivity() {
                         Screen.COOP_PARTNERS -> tk("PARTNERS")
                         Screen.COOP_RELAY -> tk("RELAY")
                         Screen.CLOUD -> cloud.title()
+                        Screen.BUG_REPORT -> tk("SEND A BUG REPORT")
                     },
                     m = m,
                     onBack = {
@@ -476,6 +477,7 @@ class SettingsActivity : ComponentActivity() {
                     Screen.COOP_PARTNERS -> coop.PartnersPage(m, revision)
                     Screen.COOP_RELAY -> coop.RelayPage(m, small)
                     Screen.CLOUD -> cloud.Content(m, small)
+                    Screen.BUG_REPORT -> com.pokedaisy.app.companion.ui.BugReportPage(bugReportHost, bugReportUi, m, small)
                 }
             }
             if (screen == Screen.HOME) com.pokedaisy.app.companion.ui.AppAboutBar(BuildConfig.VERSION_NAME, m, ::openUrl)
@@ -731,6 +733,8 @@ class SettingsActivity : ComponentActivity() {
             screen == Screen.COOP_PAIR || screen == Screen.COOP_JOIN -> { coop.leave(); screen = Screen.HOME }
             screen == Screen.CLOUD && cloud.back() -> {}
             screen == Screen.CLOUD && cloudOnly -> finish()
+            // WHAT'S SENT's text goes back to the report's page.
+            screen == Screen.BUG_REPORT && bugReportUi.preview != null -> bugReportUi.preview = null
             screen == Screen.HOME && tab -> finishTab(com.pokedaisy.app.companion.ui.LibrarySection.GAMES)
             screen == Screen.HOME || (screen == Screen.CHEATS && cheatsOnly) || (screen == Screen.ROMS_FOLDERS && romsFoldersOnly) ||
                 (screen == Screen.MY_LOOK && myLookOnly) ||
@@ -1511,6 +1515,11 @@ class SettingsActivity : ComponentActivity() {
                 "DISCORD", null,
                 labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.DISCORD), labelIcon = { DiscordMark() },
             ) { openUrl(Discord.URL) },
+            // Something went wrong: the app's log, the device and the settings to us, for a code to paste (BugReports).
+            SettingRow(
+                tk("SEND A BUG REPORT"), null, opensPage = true, subtitle = "What the app noted, so we can fix what went wrong",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.BUG_REPORTS),
+            ) { screen = Screen.BUG_REPORT },
             // The manual (docs/manual, served by the website), readable offline once fetched.
             SettingRow(tk("HELP"), null, opensPage = true) { screen = Screen.HELP },
         )))
@@ -2506,6 +2515,10 @@ class SettingsActivity : ComponentActivity() {
             }
         }, "states-move").start()
     }
+
+    /** SEND A BUG REPORT ([BugReports]): no game open here, so no pictures; the last sessions' logs go. */
+    private val bugReportHost by lazy { AndroidBugReportHost(this, canType = true) }
+    private val bugReportUi = com.pokedaisy.app.companion.ui.BugReportUi()
 
     /** SETTINGS FILE: EXPORT writes [SettingsFile] where the player picks; IMPORT reads one back (asking first) and restarts. */
     private var settingsFileBusy by mutableStateOf(false)
