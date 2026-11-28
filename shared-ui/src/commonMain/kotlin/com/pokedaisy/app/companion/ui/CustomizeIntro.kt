@@ -80,6 +80,68 @@ fun CustomizeIntro(
     }
 }
 
+
+/**
+ * Shown once, on the Library, after the update that brought VIEW (and on a new install once setup is done): the two
+ * looks drawn side by side as little libraries, a button under each, and KEEP MY CURRENT LOOK under them. A pick puts the
+ * view on at once ([com.pokedaisy.app.companion.ui.theme.AppViews.set], its font with it); any answer marks it asked
+ * (Prefs.appViewAsked). SETTINGS > VIEW changes it later, on either screen. Android asks about CUSTOMIZE in its place
+ * ([CustomizeIntro]); iOS, which has no wizard yet, still asks this ([LibraryIntroModals]).
+ */
+@Composable
+fun AppViewIntro(
+    m: GbaTextMetrics,
+    small: GbaTextMetrics,
+    current: AppView,
+    onPick: (AppView) -> Unit,
+    onKeep: () -> Unit,
+) {
+    OptionOverlay(onKeep, Modifier.widthIn(max = 720.dp)) {
+      androidx.compose.foundation.layout.BoxWithConstraints {
+        // A short screen (the RG DS's 480 px) gets smaller miniatures, so every button fits without scrolling.
+        val short = constraints.hasBoundedHeight && maxHeight < 400.dp
+        Column {
+            OptionTitleWindow(tr("NEW: PICK A VIEW"), m, onBack = onKeep)
+            Spacer(Modifier.height(m.u * 4))
+            OptionListWindow(m, Modifier.fillMaxWidth()) {
+                // Scrolls on a short screen (the RG DS), so KEEP MY CURRENT LOOK is always there to reach.
+                Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(m.u * 4)) {
+                    GbaText(
+                        tr("PokéDaisy now comes in two looks: RETRO, the pixel look you know, and MODERN, smooth and round like the newer games.") +
+                            " " + tr("Change it any time in SETTINGS > VIEW."),
+                        OptionColors.label, OptionColors.labelShadow, small, maxLines = Int.MAX_VALUE,
+                        modifier = Modifier.padding(horizontal = m.u * 4),
+                    )
+                    Spacer(Modifier.height(m.u * if (short) 3 else 6))
+                    Row(horizontalArrangement = Arrangement.spacedBy(m.u * 8), modifier = Modifier.fillMaxWidth()) {
+                        for (view in AppView.entries) {
+                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                AppViewPreview(
+                                    view,
+                                    Modifier.fillMaxWidth(if (short) 0.32f else 0.86f).aspectRatio(16f / 10f)
+                                        .soundClickable { onPick(view) },
+                                )
+                                Spacer(Modifier.height(m.u * if (short) 2 else 4))
+                                OptionButton(
+                                    view.label, m, onClick = { onPick(view) }, emphasis = view == current,
+                                    modifier = Modifier.fillMaxWidth().height(m.rowHeight * if (short) 1.25f else 1.3f),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(m.u * if (short) 3 else 6))
+                    OptionButton(
+                        tr("KEEP MY CURRENT LOOK"), m, onClick = onKeep,
+                        modifier = Modifier.fillMaxWidth().height(m.rowHeight * if (short) 1.2f else 1.2f),
+                    )
+                }
+            }
+        }
+      }
+    }
+}
+
+
 /**
  * A little library in [view]'s look: header, three games, the nav rail. Drawn here by hand in each look's own colours
  * (both side by side, whatever the view now), not with the app's pieces, which draw in the current one.
