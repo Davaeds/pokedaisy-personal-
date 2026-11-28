@@ -72,6 +72,39 @@ struct pd_front_rows {
   int open_settings;                    /* out: 1 once, when the host's menu asked for the companion's SETTINGS */
 };
 
+/* The host's web companion is on: the core draws its companion screen for it every frame, whether or not the companion
+ * is open in the game, so the page is a second screen that is always there. [data] is a pd_web_companion, filled by the
+ * host: enabled, and the page's latest tap over the companion picture in 0..65535. The core sends the picture back with
+ * PD_ENV_SET_COMPANION_PANEL and takes the tap itself; it never reaches the game's buttons. */
+#define PD_ENV_WEB_COMPANION 0x20006
+struct pd_web_companion {
+  int enabled;  /* 1: the host's web server is running; draw and send the companion */
+  int x, y;     /* the page's tap, 0..65535 over the companion picture */
+  int down;
+};
+
+/* The companion picture for the web page: [pixels] is w x h XRGB8888 (0xRRGGBB, as a frame's pixels are), valid until
+ * the core's next frame. Sent only while PD_ENV_WEB_COMPANION is enabled. */
+#define PD_ENV_SET_COMPANION_PANEL 0x20007
+struct pd_companion_panel {
+  const uint32_t *pixels;
+  int w, h;
+};
+
+/* The companion's FF / SPEED and SOUND rows, and REWIND: the SDL hosts own the audio device, the frame loop and the
+ * rewind buffer, so the core tells them what the player set instead of keeping it in-house. Sent when one of them
+ * changes (not at load: the host's own host.ini values are its default). [data] is a pd_playback. */
+#define PD_ENV_SET_PLAYBACK 0x20008
+struct pd_playback {
+  int volume;  /* 0..100 */
+  int muted;
+  int ffSpeed; /* 2..10, 0 = MAX: the frames fast-forward runs a turn */
+  int rewind;  /* REWIND on */
+};
+/* The host's own values, so the companion's rows show what the host is set to when a game opens (the host's host.ini
+ * is the one copy both screens write). [data] is a struct pd_playback the host fills. */
+#define PD_ENV_GET_PLAYBACK 0x20009
+
 /* Where the host puts the companion's picture in a ow x oh window: the largest whole scale that keeps it within 94% of the
  * window's height and 97% of its width (at least 1), centred. Shared, so the core sizes the picture (pd_companion_size)
  * for exactly the scale the host draws it at. Returns the scale. */

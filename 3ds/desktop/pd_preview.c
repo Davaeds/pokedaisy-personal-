@@ -327,6 +327,22 @@ int main(int argc, char** argv) {
     // PD_PREVIEW_WINDOW: SETTINGS as the desktop cores list it (their AUTO-RUN, DARK MODE, FONT TYPE, RESET SETTINGS).
     if (bareShot) host.hasCoreRows = host.hasFontType = true;
 
+    // PD_PREVIEW_DESKTOP=1: the SDL hosts' full SETTINGS page (the app's groups, REWIND where they pace the loop
+    // themselves, CONTROLS and APP), for looking at that layout without a ROM.
+    if (getenv("PD_PREVIEW_DESKTOP")) {
+        host.fullSettings = true;
+        host.frontendOwnsPlayback = true;
+        host.hasQuickMenu = true;
+        host.hasButtonRows = true;
+        host.hasHud = true;
+        host.hasCoreRows = true;
+        host.hasExpand = true;
+        host.expandGame = true;
+        host.fieldSupported = true;
+        host.hasPerf = true;
+        ui.shoulderTabs = true; // the D-pad's own cursor over the list, as in the core
+    }
+
     struct preview p = { &ui, &c, &game, &snap, &host, out, name };
     draw(&p);
     // A battle fixture opens on BATTLE by itself.
@@ -395,17 +411,42 @@ int main(int argc, char** argv) {
         }
         draw(&p);
     }
-    tap(&p, HIT_SETTING + SETTING_SCREEN, 0);
+    if (host.fullSettings) { // the full page scrolls: VIEW sits further down
+        ui_settings_group(&ui, 4);
+        draw(&p);
+    }
+    tap(&p, HIT_SETTING + (host.fullSettings ? SETTING_VIEW : SETTING_SCREEN), 0);
     shot(out, name, "pick-screen", px);
     tap(&p, HIT_OPTION + PD_SCREEN_STRETCH, 0);
     printf("action %d, screen mode %d\n", pd_ui_take_action(&ui), settings.screenMode);
     // SAVE STATE sits at the list's end (the regrouped SETTINGS): scrolled to, as a player would.
-    ui.settingsScroll = 100000;
-    draw(&p);
-    tap(&p, HIT_SETTING + SETTING_SAVE_STATE, 0);
-    shot(out, name, "confirm-save", px);
-    tap(&p, HIT_YES, 0);
-    printf("action %d\n", pd_ui_take_action(&ui));
+    if (!host.fullSettings) { // states have their own tab in the full page
+        ui.settingsScroll = 100000;
+        draw(&p);
+        tap(&p, HIT_SETTING + SETTING_SAVE_STATE, 0);
+        shot(out, name, "confirm-save", px);
+        tap(&p, HIT_YES, 0);
+        printf("action %d\n", pd_ui_take_action(&ui));
+    }
+    if (host.fullSettings) {
+        ui.overlay = PD_OVERLAY_NONE;
+        ui_settings_group(&ui, 6);
+        draw(&p);
+        shot(out, name, "settings-controls", px);
+        ui_settings_group(&ui, 7);
+        draw(&p);
+        shot(out, name, "settings-app", px);
+        // The rail's cursor: LEFT from the rows, UP to the group above, A opens it.
+        pd_ui_settings_rail_control(&ui, -1, 0, false);
+        draw(&p);
+        shot(out, name, "settings-rail", px);
+        pd_ui_settings_rail_control(&ui, 0, -1, false);
+        draw(&p);
+        shot(out, name, "settings-rail-moved", px);
+        pd_ui_settings_rail_control(&ui, 0, 0, true);
+        draw(&p);
+        shot(out, name, "settings-rail-open", px);
+    }
     host.ffOn = false;
 
     // PD_PREVIEW_DEX_ONLY=1: just the POKéDEX shots (a hack's ROM has no MAP / GUIDE tables here yet).

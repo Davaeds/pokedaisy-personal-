@@ -184,6 +184,7 @@ void ui_toggle_act(struct pd_ui* ui, int i) {
 void pd_ui_init(struct pd_ui* ui, struct pd_settings* settings) {
     memset(ui, 0, sizeof(*ui));
     ui->settingsNavId = -1;
+    ui->settingsRail = -1;
     ui->tab = PD_TAB_PARTY;
     ui->summarySlot = -1;
     ui->bagSelected = -1;
@@ -547,6 +548,7 @@ bool ui_summary_learn(struct pd_ui* ui) {
 }
 
 static void act(struct pd_ui* ui, int id) {
+    ui->settingsRail = -1;
     if (ui_map_act(ui, id) || ui_dex_act(ui, id) || ui_nuzlocke_act(ui, id) || ui_guide_act(ui, id) || ui_battle_act(ui, id) || ui_card_act(ui, id) ||
         ui_battle_controls_act(ui, id, ui->drawn) || ui_states_act(ui, id) || ui_boxes_act(ui, id, ui->drawn) ||
         ui_bag_act(ui, id, ui->drawn)) {
@@ -655,7 +657,8 @@ static void act(struct pd_ui* ui, int id) {
                id == HIT_SETTING + SETTING_BATTLE_STYLE || id == HIT_SETTING + SETTING_BATTLE_INFO ||
                id == HIT_SETTING + SETTING_BATTLE_VIEW || id == HIT_SETTING + SETTING_FLY_STYLE ||
                id == HIT_SETTING + SETTING_FLIGHT_AREA || id == HIT_SETTING + SETTING_REUSABLE_TMS ||
-               id == HIT_SETTING + SETTING_INSTANT_TEXT || id == HIT_SETTING + SETTING_TRADE_EVOS) {
+               id == HIT_SETTING + SETTING_INSTANT_TEXT || id == HIT_SETTING + SETTING_TRADE_EVOS ||
+               id == HIT_SETTING + SETTING_REWIND) {
         struct pd_settings* st = ui->settings;
         bool* flag = id == HIT_SETTING + SETTING_MUTE ? &st->gameMuted : id == HIT_SETTING + SETTING_WILD ? &st->wildOff
             : id == HIT_SETTING + SETTING_AUTO_RUN ? &st->autoRun : id == HIT_SETTING + SETTING_RUN_INDOORS ? &st->runIndoors
@@ -664,6 +667,7 @@ static void act(struct pd_ui* ui, int id) {
             : id == HIT_SETTING + SETTING_FLY_STYLE ? &st->flyClassic : id == HIT_SETTING + SETTING_FLIGHT_AREA ? &st->flightAnywhere
             : id == HIT_SETTING + SETTING_REUSABLE_TMS ? &st->reusableTms
             : id == HIT_SETTING + SETTING_INSTANT_TEXT ? &st->instantText : id == HIT_SETTING + SETTING_TRADE_EVOS ? &st->tradeEvos
+            : id == HIT_SETTING + SETTING_REWIND ? &st->rewind
             : &st->battleGen5;
         *flag = !*flag;
         ui->action = PD_ACTION_SETTINGS_CHANGED;
@@ -754,6 +758,7 @@ bool pd_ui_settings_control(struct pd_ui* ui, int dy, bool accept) {
     // Nothing pressed: the list stays where the pointer left it (a host calls this every frame; following the cursor
     // then pulled the list back from the rail's tap, the wheel and a drag on the desktop).
     if (!dy && !accept) return ui->settingsNavCount > 0;
+    ui->settingsRail = -1;
     int count = ui->settingsNavCount, index = 0;
     while (index < count && ui->settingsNav[index].id != ui->settingsNavId) ++index;
     if (index == count) return false;
@@ -798,18 +803,6 @@ static bool scroll_area_at(struct pd_ui* ui, int x, int y) {
     ui->scrollAreaW = best->w;
     ui->scrollAreaH = best->h;
     return true;
-}
-
-bool pd_ui_wheel(struct pd_ui* ui, int x, int y, int notches) {
-    if (!notches || ui->touching) return false;
-    // The list under the pointer (a scroll hit there), as a drag of two rows a notch would move it.
-    if (!scroll_area_at(ui, x, y)) return false;
-    int* scroll = scroll_target(ui);
-    if (!scroll) return false;
-    int was = *scroll;
-    *scroll -= notches * 32;
-    if (*scroll < 0) *scroll = 0; // the far end is clamped by the list's own draw
-    return *scroll != was;
 }
 
 bool pd_ui_touch(struct pd_ui* ui, int x, int y, bool down) {
@@ -893,6 +886,24 @@ bool pd_ui_touch(struct pd_ui* ui, int x, int y, bool down) {
     if (id == -1) return false;
     act(ui, id);
     return true;
+}
+
+bool pd_ui_wheel(struct pd_ui* ui, int x, int y, int notches) {
+    // Only a list under the pointer scrolls (the same box a drag would); a notch is the D-pad's step through a list.
+    if (!notches || !scroll_area_at(ui, x, y)) return false;
+    // SETTINGS keeps its cursor's row in view every draw: a notch moves the cursor, as Up / Down do, and the list follows.
+    if (ui->tab == PD_TAB_SETTINGS && ui->overlay == PD_OVERLAY_NONE && !ui->optionSource && ui->settingsNavCount > 0) {
+        // The cursor's step is the D-pad's: +1 is down the list, -1 up.
+        pd_ui_settings_control(ui, -notches, false);
+        return true;
+    }
+    int* scroll = scroll_target(ui);
+    if (!scroll) return false;
+    const int was = *scroll;
+    *scroll -= notches * 36;
+    if (*scroll < 0) *scroll = 0;
+    // The far end is the list's own (its draw clamps the scroll to its content).
+    return *scroll != was;
 }
 
 void pd_ui_draw_scrolled(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,

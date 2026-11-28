@@ -60,6 +60,7 @@ int compW = 0, compH = 0;
 std::vector<uint32_t> compPixels, compInner;
 pd_companion compReply {};
 bool compTouchWas = false, compDimHeld = false;
+bool webOn = false;                        // the host's web companion is on: its page needs a companion panel every frame
 bool quickShown = false;                   // the quick menu has it
 int quickSelected = 0, quickW = 0, quickH = 0;
 int holdFrames = 0;
@@ -791,7 +792,8 @@ void overlay_load(const char* romPath, const char* saveDir)
     // The desktop's picture can EXPAND and ZOOM (the wide renderer): the companion's SETTINGS gain the app's ASPECT,
     // ZOOM and AUTO ZOOM IN rows (the Linux DS core doesn't set this and keeps its own list).
     shell.hasExpand = true;
-    shell.init(saveDir ? saveDir : "", 0, false);
+    // The field HUD starts on, like the GB / GBA cores and the manual. A DS settings file with hud=0 keeps it off.
+    shell.init(saveDir ? saveDir : "", 0, true);
     shell.set_game(companionGame, soulSilver);
     shell.dexArt = std::move(dexArt);
     pk_ndsm_set_wild_off(shell.settings.wildOff);
@@ -864,6 +866,26 @@ void overlay_reset()
 bool overlay_open() { return companionShown; }
 
 bool overlay_menu_open() { return companionShown || quickShown; }
+
+void overlay_web(bool on) { webOn = on; }
+
+bool overlay_web_panel(std::vector<uint32_t>& pixels, int& w, int& h)
+{
+    // The same 341 x 256 the Windows companion itself is laid out for: the page never changes shape when the PC opens
+    // or closes its own.
+    w = 341;
+    h = 256;
+    pixels.assign((size_t) w * h, 0xFF000000u);
+    pd_canvas c;
+    pd_canvas_init(&c, w, h, pixels.data());
+    shell.draw(&c, snapshot, companionGame != DsGame::Unsupported, map, icons);
+    return true;
+}
+
+void overlay_web_touch(int x, int y, bool down)
+{
+    if (!companionShown) shell.touch(x, y, down);
+}
 
 bool overlay_touch_screen()
 {
@@ -1020,8 +1042,8 @@ void overlay_tick(int fieldBits)
     scene.tick(fieldBits, one_colour(pk_ndsm_top()), one_colour(pk_ndsm_bottom()), true);
     ++tick;
     const bool hudUp = shell.settings.hud && scene.hud && !scene.dark && companionGame != DsGame::Unsupported;
-    if ((companionShown || quickShown || hudUp) && (tick % 12) == 0) refresh();
-    if (hudUp && !snapshot.valid) refresh();
+    if ((companionShown || quickShown || hudUp || webOn) && (tick % 12) == 0) refresh();
+    if ((hudUp || webOn) && !snapshot.valid) refresh();
     if (!hudUp) {
         hudFocus = -1;
         hudHits.n = 0;

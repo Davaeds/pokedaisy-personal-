@@ -48,8 +48,8 @@ void lib_draw_logo_24(struct pd_canvas *c, int x, int y);
 #define PILL_H 22
 #define GAP 8
 
-enum console { C_GB, C_GBC, C_GBA, C_DS };
-enum view { V_ALL, V_FAV, V_RECENT, V_GB, V_GBC, V_GBA, V_DS, V_HACKS, V_COUNT };
+enum console { C_GB, C_GBC, C_GBA, C_DS, C_GC };
+enum view { V_ALL, V_FAV, V_RECENT, V_GB, V_GBC, V_GBA, V_DS, V_GC, V_HACKS, V_COUNT };
 enum page { P_GAMES, P_TOOLS, P_SETTINGS, P_COUNT };
 enum focus { F_RAIL, F_HEADER, F_PILLS, F_GAMES };
 enum sort { S_NAME, S_RECENT, S_ADDED, S_COUNT }; // the app's NAME / LAST PLAYED / DATE ADDED
@@ -968,6 +968,7 @@ static bool in_view(const struct game *g, int v) {
   case V_GBC: return g->console == C_GBC;
   case V_GBA: return g->console == C_GBA;
   case V_DS: return g->console == C_DS;
+  case V_GC: return g->console == C_GC;
   case V_HACKS: return g->hack;
   default: return false;
   }
@@ -1092,7 +1093,12 @@ void library_open(char *const *paths, int count, const char *data, const char *s
     snprintf(g->file, sizeof g->file, "%s", file);
     snprintf(g->rom, sizeof g->rom, "%s", rom);
     const char *ext = strrchr(g->rom, '.');
-    g->console = !ext ? C_GBA : !strcasecmp(ext, ".nds") ? C_DS : !strcasecmp(ext, ".gbc") ? C_GBC : !strcasecmp(ext, ".gb") ? C_GB : C_GBA;
+    g->console = !ext ? C_GBA : !strcasecmp(ext, ".nds") ? C_DS
+                 : !strcasecmp(ext, ".iso") || !strcasecmp(ext, ".gcm") || !strcasecmp(ext, ".ciso") || !strcasecmp(ext, ".rvz") ||
+                   !strcasecmp(ext, ".gcz") || !strcasecmp(ext, ".wbfs") || !strcasecmp(ext, ".wia") || !strcasecmp(ext, ".tgc") ? C_GC
+                 : !strcasecmp(ext, ".gbc") ? C_GBC
+                 : !strcasecmp(ext, ".gb") ? C_GB
+                                           : C_GBA;
     g->size = file_size(g->path, &g->mtime);
     name_game(g);
     check_saves(g);
@@ -1583,9 +1589,10 @@ static const struct look LOOKS[V_COUNT] = {
     {0x4A5670, 0x404B63, 0xFFFFFF, 0x1C2233}, {0xE0A010, 0xCC9008, 0xFFFFFF, 0x6E4A00},
     {0x2F7FD8, 0x2670C4, 0xFFFFFF, 0x0C315E}, {0x8A8A94, 0x7A7A84, 0xFFFFFF, 0x3A3A42},
     {0xF5C524, 0xE6B312, 0xFFFFFF, 0x8A5A00}, {0x6A35A8, 0x5A2A94, 0xFFFFFF, 0x24093F},
-    {0x1FB8AA, 0x17A396, 0xFFFFFF, 0x0A4C46}, {0xD9302E, 0xC22422, 0xFFFFFF, 0x5C0A0A},
+    {0x1FB8AA, 0x17A396, 0xFFFFFF, 0x0A4C46}, {0x453C8E, 0x383074, 0xFFFFFF, 0x120C34},
+    {0xD9302E, 0xC22422, 0xFFFFFF, 0x5C0A0A},
 };
-static const char *const VIEW_NAMES[V_COUNT] = {"ALL", "FAVORITES", "RECENT", "GB", "GBC", "GBA", "DS", "HACKS"};
+static const char *const VIEW_NAMES[V_COUNT] = {"ALL", "FAVORITES", "RECENT", "GB", "GBC", "GBA", "DS", "GC", "HACKS"};
 static const char *const PAGE_NAMES[P_COUNT] = {"GAMES", "TOOLS", "SETTINGS"};
 
 static const char *const TOOLBOX_ROWS[] = {
@@ -1816,8 +1823,18 @@ static const char *glyph(char ch) {
 }
 
 static void category_art(struct pd_canvas *c, const struct game *g, int x, int y, int s) {
-  int v = g->hack ? V_HACKS : g->console == C_GB ? V_GB : g->console == C_GBC ? V_GBC : g->console == C_GBA ? V_GBA : V_DS;
-  const char *label = g->hack ? "HACK" : g->console == C_GB ? "GB" : g->console == C_GBC ? "GBC" : g->console == C_GBA ? "GBA" : "NDS";
+  int v = g->hack ? V_HACKS
+          : g->console == C_GB ? V_GB
+          : g->console == C_GBC ? V_GBC
+          : g->console == C_GBA ? V_GBA
+          : g->console == C_GC ? V_GC
+                               : V_DS;
+  const char *label = g->hack ? "HACK"
+                      : g->console == C_GB ? "GB"
+                      : g->console == C_GBC ? "GBC"
+                      : g->console == C_GBA ? "GBA"
+                      : g->console == C_GC ? "GC"
+                                           : "NDS";
   const struct look *k = &LOOKS[v];
   enum { GRID = 18 };
   int cell = s / GRID > 0 ? s / GRID : 1, left = x + (s - cell * GRID) / 2, top = y + (s - cell * GRID) / 2;
@@ -1937,7 +1954,11 @@ static void draw_games(struct pd_canvas *c) {
       cover_well(c, g, contentX + 6, y + 5, rh - 10, contentY, contentH);
       int tx = contentX + rh + 4;
       title_line(c, g, tx, y + 5, contentW - rh - 12);
-      int v = g->console == C_GB ? V_GB : g->console == C_GBC ? V_GBC : g->console == C_GBA ? V_GBA : V_DS;
+      int v = g->console == C_GB ? V_GB
+              : g->console == C_GBC ? V_GBC
+              : g->console == C_GBA ? V_GBA
+              : g->console == C_GC ? V_GC
+                                   : V_DS;
       const char *tags[2] = {pd_tr(VIEW_NAMES[v]), g->hack ? pd_tr("HACK") : NULL};
       int lv[2] = {v, V_HACKS};
       for (int k = 0; k < 2 && tags[k]; k++) {

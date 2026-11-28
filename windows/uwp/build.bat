@@ -94,6 +94,20 @@ cl /nologo /c /MD /O2 /W3 /std:c11 /utf-8 ^
 echo HOST_COMPILE_EXIT=%ERRORLEVEL%
 if errorlevel 1 goto :done
 
+rem web.c starts with winsock2.h, and the forced compat header above has already pulled in Winsock 1 through
+rem windows.h. Compile it alone with WIN32_LEAN_AND_MEAN (the objects glob picks up web.obj).
+echo === compile web companion (Winsock 2) ===
+cl /nologo /c /MD /O2 /W3 /std:c11 /utf-8 ^
+ /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_DEPRECATE /DNOMINMAX /DPD_UWP ^
+ /DWIN32_LEAN_AND_MEAN ^
+ /DWINAPI_FAMILY=WINAPI_FAMILY_APP /D_WIN32_WINNT=0x0A00 /DUNICODE /D_UNICODE ^
+ /I"%HOST%include" /I"%ROOT%\linux" /I"%ROOT%\3ds\core" /I"%ROOT%\3ds\desktop" ^
+ /I"%ROOT%\third_party\mgba\src\platform\libretro" /I"%ROOT%\third_party\zlib\contrib\puff" ^
+ /I"%SDL2_UWP_DIR%\SDL2-2.30.5\include" ^
+ /Fo"%OBJ%\\" /Fd"%OBJ%\host.pdb" "%ROOT%\linux\web.c"
+echo WEB_COMPILE_EXIT=%ERRORLEVEL%
+if errorlevel 1 goto :done
+
 rem MSVC 14.44's front end crashes on this generated table file (C1001, whatever the flags), though it is plain C data.
 rem MinGW, the toolchain the cores are built with, compiles it; link.exe takes its COFF object, whose symbols are C
 rem data with external linkage only.
@@ -114,7 +128,7 @@ echo === link ===
 > "%OBJ%\objects.rsp" echo "%OBJ%\winrtmain.obj"
 for %%f in ("%OBJ%\*.obj") do if not "%%~nxf"=="winrtmain.obj" >> "%OBJ%\objects.rsp" echo "%%~f"
 cl /nologo /MD /Fe"%LAYOUT%\PokeDaisy.exe" @"%OBJ%\objects.rsp" ^
- /link /SUBSYSTEM:WINDOWS /APPCONTAINER /LIBPATH:"%SDL2_UWP_DIR%\bin" SDL2.lib WindowsApp.lib runtimeobject.lib
+ /link /SUBSYSTEM:WINDOWS /APPCONTAINER /LIBPATH:"%SDL2_UWP_DIR%\bin" SDL2.lib WindowsApp.lib runtimeobject.lib ws2_32.lib
 echo LINK_EXIT=%ERRORLEVEL%
 if errorlevel 1 goto :done
 

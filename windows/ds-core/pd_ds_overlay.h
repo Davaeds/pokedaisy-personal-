@@ -52,6 +52,15 @@ void overlay_front_rows(const struct pd_front_rows& rows);
 // This frame's HUD for that host: its 256x192 picture (SMALL and NORMAL at half, in the box's corners) and the box. False
 // when no HUD is on the picture, and the core withdraws it.
 bool overlay_hud_native(struct pd_hud* msg);
+// The host's web companion is on: the companion is drawn into the page's own 341 x 256 panel every frame, and a tap
+// over it works that companion without opening it on the PC or reaching the game's touch screen. [on] is set once a
+// frame from PD_ENV_WEB_COMPANION; overlay_tick then keeps its snapshot as fresh as the PC companion's.
+void overlay_web(bool on);
+// The companion for the page, whether or not the PC shows it: [pixels] is filled at 341 x 256 and [w] / [h] set. The
+// caller sends it with PD_ENV_SET_COMPANION_PANEL. False when this backend has no companion to draw.
+bool overlay_web_panel(std::vector<uint32_t>& pixels, int& w, int& h);
+// A tap from the page in that 341 x 256 panel: the companion's own touch, never the game's.
+void overlay_web_touch(int x, int y, bool down);
 // A pointer press on the picture (the overlay's own size while it shows, canvas pixels): true when the companion, the
 // HUD or the quick menu takes it, so the game's touch screen doesn't. A click on a HUD part runs it; on a quick menu
 // tile, runs the tile; on the companion, its tab, row, button or gear.
