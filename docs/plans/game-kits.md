@@ -304,6 +304,25 @@ record shapes as new named readers, and raw ROM patches (inside the emulator, wi
   game played headless (`hyper_emerald` fixture, `HyperEmeraldKitTest`). Staged by `publish_kits.py` into
   `build/kits/v1/`, not uploaded. EXPAND isn't in the kit: an in-place hack of retail gets it from `RetailEngine`'s
   proof when that holds (not checked for this game).
+- **Feature switches** (2026-11-28): `[features]` (`KitFeatures`: `off`, and places `{ at, crc32 }` per feature,
+  `[build.<name>.features]` too). `KitFeatureFinds` runs each finder the kit's way: off finds nothing, a place is checked
+  by its CRC32 (32 bytes) and then by the finder's own shape there (`WildEncounters.findAt`, `InstantText.findAt`,
+  `ReusableTms.findAt`, `HmFree.locateAt`, `ExpShare` / `LevelCap.find(at)`, `QuietPatches.findAt`,
+  `PokemonCenter.findAt`), never searched elsewhere. `GameOptions.start(kit)` gets the kit's from the activity, only for
+  a game the kit reads (not one the app supports itself; a blocked game keeps them off). `kit_check.py` checks the table
+  and the CRCs (`--place` prints one). `KitFeaturesTest` (retail Emerald / FireRed / Ruby: each place gives what the
+  search does). Hyper Emerald needs none: the search finds the rest, and its own EXP code and reusable TMs are its own.
+- **DS kits** (2026-11-28): `engine` heartgold / platinum / black / black2, `revision`, `crc32` (no SHA-1: a DS cart
+  isn't hashed as it starts) and `[ds]`, a gamedata/nds/ports.toml row's words (`KitDs`, checked against
+  `NDS_PORT_BASES`, which gen_nds_ports.py now writes; builds with their own `[build.<name>.ds]`). A cart the app reads
+  is refused. The activity hands the row to the native side before the core starts (`MgbaCore.pkNdsKitPort` ->
+  `pk_nds_set_kit_port` -> `pk_nds_field_set_kit`, BananaDS's copy too) and sets `DsPorts.kit`, which `DsPorts.of` /
+  `byCode` / `codes` / `all` find after the built-in ports; Poller's detectDs reads it as that port. Native:
+  `pk_nds_field.cpp`'s port builders (`game4` / `game4p` / `game5`, `touch4` / `touch4p` / `touch5`) and
+  `pk_nds_call.cpp`'s (`fns4` / `fns4p` / `fns5`) make the kit's row's tables as a port's, callSet 100 / 300 / 200 +
+  `PK_NDS_KIT_PORT` (90). `DsKitTest` (every base: a ports.toml row as a kit is that port), pk_nds_field_test's
+  `testKitPortIsItsBasesPort`. Not checked on a cart yet: there's no DS cart in the app's reach that has no row of its
+  own. What a DS kit can't fix: a language whose text banks NdsArt doesn't know (its names come out wrong).
 - **Tests**: `GameKitTest` (every built-in config read back as a kit, bad kits, signatures, RFC 8032), `OfficialKitIndexTest`,
   `KitWideTest`, app `GameKitFilesTest`; ui-preview `settings-game-kits*`.
 
@@ -311,9 +330,9 @@ record shapes as new named readers, and raw ROM patches (inside the emulator, wi
 - The website's game list and ROM check don't show official kits yet: the site only deploys with a release, so showing a
   kit published in between needs the ROM check to read `kits/v1/index.toml` in the browser (R2 CORS) and the index to
   carry each game's title and hashes.
-- A kit's `[features]` switches (turning a QoL feature off for its game, or giving its address with a code CRC).
 - Spelling out new layouts (WildLayout, BattleMonLayout, SaveBank, bag layouts) as tables; a kit names the built-in
   ones for now.
-- The 3DS / Linux companion reading kits; DS and Game Boy kits.
+- The 3DS / Linux companion reading kits; Game Boy kits; DS hacks edited in place under a cart the app reads (they run as
+  that cart already; their own tables, like Renegade Platinum's, need code per hack).
 - The site's legal page paragraph (with the flag going): we don't host or list other people's kits; they're the player's
   and their author's responsibility.

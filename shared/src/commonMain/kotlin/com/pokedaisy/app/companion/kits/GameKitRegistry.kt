@@ -25,9 +25,9 @@ object GameKitRegistry {
     /** Every build of every kit ([GameKit.matchable]): what a ROM is matched against. */
     private fun builds(): List<GameKit> = kits.flatMap { it.matchable() }
 
-    /** The build of a kit [sha1] / [crc32] is: that build's kit (its own config, wide and names). */
-    fun forRom(sha1: String?, crc32: String?, size: Long, code: String?): GameKit? =
-        if (!enabled) null else builds().filter { it.game.matches(sha1, crc32, size, code) }
+    /** The build of a kit [sha1] / [crc32] is: that build's kit (its own config, wide and names). [revision]: a DS cart's. */
+    fun forRom(sha1: String?, crc32: String?, size: Long, code: String?, revision: Int? = null): GameKit? =
+        if (!enabled) null else builds().filter { it.game.matches(sha1, crc32, size, code, revision) }
             .sortedWith(compareByDescending<GameKit> { it.official }.thenByDescending { it.info.version }).firstOrNull()
 
     /** A kit for a ROM file the library knows only by its CRC32 and SHA-1 (no code to compare). */

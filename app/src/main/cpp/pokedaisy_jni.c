@@ -1170,6 +1170,26 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsWildRates(JNIEnv* env, jobject thiz, jintAr
     (*env)->ReleaseIntArrayElements(env, triples, t, JNI_ABORT);
 }
 
+// A game kit's DS cart (pk_nds_set_kit_port): its base (0 clears it), header code and revision, its port words. Before
+// the game starts. False = refused.
+JNIEXPORT jboolean JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkNdsKitPort(JNIEnv* env, jobject thiz, jint base, jstring code, jint revision, jintArray words) {
+    if (base == 0 || !code || !words) return pk_nds_set_kit_port(0, NULL, 0, NULL, 0) ? JNI_TRUE : JNI_FALSE;
+    const char* c = (*env)->GetStringUTFChars(env, code, NULL);
+    if (!c) return JNI_FALSE;
+    char head[4] = { 0 };
+    size_t n = strlen(c);
+    memcpy(head, c, n < 4 ? n : 4);
+    (*env)->ReleaseStringUTFChars(env, code, c);
+    if (n != 4) return JNI_FALSE;
+    jsize len = (*env)->GetArrayLength(env, words);
+    jint* w = (*env)->GetIntArrayElements(env, words, NULL);
+    if (!w) return JNI_FALSE;
+    int ok = pk_nds_set_kit_port(base, head, revision, (const uint32_t*) w, len);
+    (*env)->ReleaseIntArrayElements(env, words, w, JNI_ABORT);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT void JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkNdsSetDraw(JNIEnv* env, jobject thiz, jboolean draw, jboolean drawNext) {
     if (pk_nds_active()) pk_nds_set_draw(draw == JNI_TRUE, drawNext == JNI_TRUE);

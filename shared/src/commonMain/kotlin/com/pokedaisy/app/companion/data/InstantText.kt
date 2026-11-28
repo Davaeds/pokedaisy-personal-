@@ -96,24 +96,39 @@ object InstantText {
         }
     }
 
+    /**
+     * The patch with its code at a game kit's places ([com.pokedaisy.app.companion.kits.KitFeatures]), anywhere in the ROM:
+     * one = RenderFont, two = Ruby / Sapphire's PrintNextChar call and the delay after it. Null if the shapes aren't there.
+     */
+    fun findAt(rom: LittleEndianReader, at: List<Int>): Patch? = when (at.size) {
+        1 -> at[0].takeIf { matchesAt(rom, it, FONT) && it + FONT_CODE.size <= rom.limit() }?.let { fontPatch(rom, it) }
+        2 -> if (matchesAt(rom, at[0], RS_PRINT) && matchesAt(rom, at[1], RS_DELAY) && at[1] > at[0] && at[1] + 4 - at[0] <= 0x800)
+            rubyPatch(rom, at[0], at[1]) else null
+        else -> null
+    }
+
     private fun matches(rom: LittleEndianReader, sig: IntArray): List<Int> {
         val out = ArrayList<Int>()
         val end = minOf(rom.limit(), SEARCH) - sig.size - 4
         var o = 0
         while (o <= end) {
-            if (sig.indices.all { i ->
-                    val b = rom.get(o + i).toInt() and 0xFF
-                    when (sig[i]) {
-                        ANY -> true
-                        ANY_BL_HIGH -> b in 0xF0..0xF7
-                        ANY_BL_LOW -> b in 0xF8..0xFF
-                        else -> b == sig[i]
-                    }
-                }
-            ) out += o
+            if (matchesAt(rom, o, sig)) out += o
             o += 2
         }
         return out
+    }
+
+    private fun matchesAt(rom: LittleEndianReader, o: Int, sig: IntArray): Boolean {
+        if (o < 0 || o % 2 != 0 || o + sig.size + 4 > rom.limit()) return false
+        return sig.indices.all { i ->
+            val b = rom.get(o + i).toInt() and 0xFF
+            when (sig[i]) {
+                ANY -> true
+                ANY_BL_HIGH -> b in 0xF0..0xF7
+                ANY_BL_LOW -> b in 0xF8..0xFF
+                else -> b == sig[i]
+            }
+        }
     }
 
     private fun fontPatch(rom: LittleEndianReader, at: Int): Patch? {

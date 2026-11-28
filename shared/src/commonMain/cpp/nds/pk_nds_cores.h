@@ -88,6 +88,8 @@ void pk_ndsb_deinit(void);
 bool pk_ndsb_active(void);
 // BananaDS keeps its own copy of the field read (its library's): WILD ENCOUNTERS' rates go to it too.
 void pk_ndsb_set_wild_rates(const int32_t* triples, int n);
+// ... and a game kit's DS cart (pk_nds_field_set_kit).
+void pk_ndsb_set_kit_port(int base, const char* code, int revision, const uint32_t* words, int count);
 // DS RESOLUTION's window goes to BananaDS too (it puts its hires frames there itself); takes the reference.
 struct ANativeWindow;
 void pk_ndsb_set_window(struct ANativeWindow* window);

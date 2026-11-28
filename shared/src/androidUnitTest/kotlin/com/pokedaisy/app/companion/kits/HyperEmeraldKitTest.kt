@@ -67,7 +67,7 @@ class HyperEmeraldKitTest {
         PokedexSource.reader = reader
         emeraldHack = KitText.read(reader, kit.names!!)
         resetNativeBagCache()
-        val t = readNativeTelemetry(reader, kit.config)
+        val t = readNativeTelemetry(reader, kit.config!!)
         assertEquals(listOf("Pikachu" to 10, "Riolu" to 12, "Keldeo" to 20), t.party.map { speciesName(it.species) to it.level })
         assertEquals(listOf(25, 500, 700), t.party.map { it.species })
         // RIOLU is FIGHTING, KELDEO WATER / FIGHTING (the app's type ids: FIGHTING 1, WATER 11).

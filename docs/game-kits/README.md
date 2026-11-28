@@ -135,8 +135,67 @@ typeChart = 0x0831ACE8
 mixedCase = true          # its names are written "Bulbasaur", not "BULBASAUR"
 ```
 
+### Quality of life features
+
+The app finds the code each QoL feature changes (WILD ENCOUNTERS, INSTANT TEXT, REUSABLE TMS, NO HMS NEEDED, EXP SHARE,
+LEVEL CAP, LOW HP BEEP, FIELD POISON, the POKéMON CENTER) by its shape, in any game. A hack that kept that code gets them
+with no help from the kit. `[features]` is for the rest:
+
+```toml
+[features]
+off = ['lowHpBeep', 'expShare']                        # not offered for this game
+instantText = { at = 0x08004A10, crc32 = '1a2b3c4d' }  # where its code is, if the app's search missed it
+hmFree = [{ at = 0x08069AE0, crc32 = '...' }, { at = 0x080B4F10, crc32 = '...' }]
+```
+
+- `off` lists features your game shouldn't offer: one it does its own way, or one that misbehaves in it.
+- A feature with a place is looked for only there. Its `crc32` is the CRC32 of the 32 bytes at `at`, so the place only
+  counts in the ROM you checked: `python3 scripts/kit_check.py --place <ROM> 0x08004A10` prints the whole line. The app
+  checks the same code it looks for everywhere else, and writes its own change: a place only helps where that code
+  moved, or where the search found two of it.
+- The places, in order: `wildEncounters` StandardWildEncounter (gcc builds: the `ldr` of its switch), `instantText`
+  RenderFont (Ruby and Sapphire: UpdateWindowText's PrintNextChar call, then its delay), `reusableTms` each `movs r0,
+  #0xA9` before a TM's RemoveBagItem (FireRed has 3, Emerald 1), `hmFree` ScrCmd_checkpartymove then
+  PartyHasMonWithSurf, `expShare` / `levelCap` Cmd_getexp (one place for both), `lowHpBeep` the `movs r0,
+  #SE_LOW_HEALTH` before its PlaySE call, `fieldPoison` UpdatePoisonStepCounter's DoPoisonFieldEffect call,
+  `pokemonCenter` gSpecials.
+
+A build can have its own `[build.<name>.features]`; it replaces the kit's.
+
 `python3 scripts/kit_check.py --hash <ROM>` prints the `[game]` lines for your ROM. If it prints two SHA-1s, list both:
 the library hashes the file, the game hashes the ROM with bytes 0xC4 to 0xC9 cleared, and a few ROMs differ there.
+
+### A DS cart
+
+A kit can also add a DS cart the app doesn't read yet when it's another language or build of HeartGold / SoulSilver,
+Platinum, Black / White or Black 2 / White 2: the same game, with its code and data at other addresses. That's what the
+app's own language carts are (`gamedata/nds/ports.toml`), and a DS kit is one of those rows:
+
+```toml
+[game]
+title = 'My Platinum'
+engine = 'platinum'          # heartgold, platinum, black or black2: the cart it's a build of
+kind = 'PLATINUM'            # HEARTGOLD / SOULSILVER, BLACK / WHITE, BLACK2 / WHITE2 for the others
+code = 'CPUJ'                # the header's game code (0x0C) and revision (0x1E)
+revision = 0
+crc32 = '...'                # the cart's CRC32 (a DS cart is too big to hash with SHA-1 as it starts)
+
+[ds]                         # the row's words, named as in gamedata/nds/ports.toml
+sFieldSystem = 0x02000000    # your cart's own addresses, from port_nds_fns.py (these are placeholders)
+sSaveDataPtr = 0x02000000
+# ... every word a platinum row has
+```
+
+- `python3 scripts/kit_check.py --hash <cart.nds>` prints the `[game]` lines.
+- The words are found as the app's own were: `scripts/port_nds_fns.py <the US cart> <yours> --file ...` maps them from the
+  US cart (`docs/DEVELOPMENT.md`'s "Language ports" says how, and how each was checked in the game). Every word a base's
+  rows always have is needed; the menu ones (`PartyMenu_Init` and the like) are optional, and without them the cart's
+  touch screen isn't followed on one screen.
+- A cart the app already reads can't get a kit. The cart's names, pictures and Pokédex text are read from it as for any
+  DS game, but a language whose text the app doesn't read yet shows wrong: only carts whose language the app already
+  reads for that game come out right.
+- A DS kit has no `[config]`, `[wide]`, `[names]` or `[features]`. Builds work as above, each with its own `code`,
+  `revision` and `crc32`, and its own `[build.<name>.ds]` with only the words that differ.
 
 ### The fields
 

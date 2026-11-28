@@ -318,6 +318,11 @@ object MgbaCore {
      *  back on restores a map's from here. Emu thread, once the DS core is up. */
     external fun pkNdsWildRates(triples: IntArray)
 
+    /** A game kit's DS cart (docs/plans/game-kits.md): its port row for the native side's field read and calls, before
+     *  the game starts ([base] 0 clears it; com.pokedaisy.app.companion.data.NdsPortBase.native / nativeWords). False =
+     *  refused. */
+    external fun pkNdsKitPort(base: Int, code: String?, revision: Int, words: IntArray?): Boolean
+
     /** STEADY FF music for a DS game (nds/pk_nds_music.h): the song the game plays (its BGM id; 0 = none or fading to the
      * next, -1 = this cart's sound system isn't mapped), a copy of the game that plays on from now at 1x by itself, one
      * frame (1/60 s) of its audio into [out] (interleaved stereo; returns the shorts written), its fade-out over [frames]

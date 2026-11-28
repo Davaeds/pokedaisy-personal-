@@ -861,6 +861,15 @@ void pk_ndsm_set_cpu_boost(bool on)
     setArm9Shift(boostShift());
 }
 
+int pk_nds_set_kit_port(int base, const char code[4], int revision, const uint32_t* words, int count)
+{
+    int ok = pk_nds_field_set_kit(base, code, revision, words, count);
+#ifdef PK_NDS_MULTI_CORE
+    pk_ndsb_set_kit_port(ok ? base : 0, code, revision, words, count);   // BananaDS's own copy of the field read
+#endif
+    return ok;
+}
+
 void pk_nds_set_wild_rates(const int32_t* triples, int n)
 {
     pk_nds_field_set_rates(triples, n);

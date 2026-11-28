@@ -7,6 +7,7 @@
 #include "pk_nds_call_abi.h"
 #include "pk_nds_call_memory.h"
 #include "pk_nds_field.h"
+#include "pk_nds_ports_gen.h"
 
 namespace {
 
@@ -387,9 +388,52 @@ void testDisarmLoadedRestoresArmedHookFromSavestateOnFreshCore() {
     CHECK(!pk_nds_call_disarm_loaded(mem, black), "second Gen 5 disarm_loaded must be a no-op");
 }
 
+// A game kit's DS cart (pk_nds_field_set_kit) is its base's language port: a built-in port's row given again as a kit's,
+// under a code no cart has, gives the same table but for its name and its callSet (the kit's own port number).
+template <typename Row>
+void checkKitIsItsPort(int base, const Row& row, const uint32_t* first, int words, int callBase) {
+    const PkNdsFieldGame* port = pk_nds_field_game(row.code, row.revision);
+    CHECK(port != nullptr, "expected the built-in port %s", row.code);
+    CHECK(pk_nds_field_set_kit(base, "ZZZZ", 7, first, words), "expected %s's row taken as a kit's", row.code);
+    const PkNdsFieldGame* kit = pk_nds_field_game("ZZZZ", 7);
+    CHECK(kit != nullptr, "expected the kit's cart found by its header");
+    if (!port || !kit) return;
+    CHECK(kit->callSet == callBase + PK_NDS_KIT_PORT, "expected the kit's callSet %d, got %d", callBase + PK_NDS_KIT_PORT, kit->callSet);
+    PkNdsFieldGame a = *port, b = *kit;
+    a.name = b.name = nullptr;
+    a.callSet = b.callSet = 0;
+    CHECK(memcmp(&a, &b, sizeof a) == 0, "expected the kit's table to be %s's", row.code);
+    CHECK(pk_nds_field_game("ZZZZ", 6) == nullptr, "another revision isn't the kit's cart");
+    CHECK(pk_nds_field_set_kit(0, nullptr, 0, nullptr, 0), "clearing the kit's cart");
+    CHECK(pk_nds_field_game("ZZZZ", 7) == nullptr, "a cleared kit's cart is no cart");
+}
+
+void testKitPortIsItsBasesPort() {
+    checkKitIsItsPort(PK_NDS_KIT_HEARTGOLD, PK_NDS_PORTS4[2], &PK_NDS_PORTS4[2].fieldSystemPtr, PK_NDS_PORT4_WORDS, 100);
+    checkKitIsItsPort(PK_NDS_KIT_PLATINUM, PK_NDS_PORTS4P[0], &PK_NDS_PORTS4P[0].fieldSystemPtr, PK_NDS_PORT4P_WORDS, 300);
+    const PkNdsPort5& black = PK_NDS_PORTS5[0];
+    checkKitIsItsPort(black.sequel ? PK_NDS_KIT_BLACK2 : PK_NDS_KIT_BLACK, black, &black.gameSystem, PK_NDS_PORT5_WORDS, 200);
+    // A built-in cart always wins: a kit naming one doesn't change it.
+    const PkNdsPort4P& es = PK_NDS_PORTS4P[0];
+    const PkNdsFieldGame* before = pk_nds_field_game(es.code, es.revision);
+    CHECK(pk_nds_field_set_kit(PK_NDS_KIT_PLATINUM, es.code, es.revision, &PK_NDS_PORTS4P[1].fieldSystemPtr, PK_NDS_PORT4P_WORDS),
+          "a kit for a built-in cart is still taken (and never read)");
+    CHECK(pk_nds_field_game(es.code, es.revision) == before, "the built-in cart's table stays");
+    // Refused: a wrong count, a word outside main RAM, an unknown base.
+    uint32_t words[PK_NDS_PORT4P_WORDS];
+    memcpy(words, &es.fieldSystemPtr, sizeof words);
+    CHECK(!pk_nds_field_set_kit(PK_NDS_KIT_PLATINUM, "ZZZZ", 0, words, PK_NDS_PORT4P_WORDS - 1), "a short row is refused");
+    words[3] = 0x08000000u;
+    CHECK(!pk_nds_field_set_kit(PK_NDS_KIT_PLATINUM, "ZZZZ", 0, words, PK_NDS_PORT4P_WORDS), "a word outside main RAM is refused");
+    CHECK(pk_nds_field_game("ZZZZ", 0) == nullptr, "a refused row is no cart");
+    CHECK(!pk_nds_field_set_kit(9, "ZZZZ", 0, words, PK_NDS_PORT4P_WORDS), "an unknown base is refused");
+    pk_nds_field_set_kit(0, nullptr, 0, nullptr, 0);
+}
+
 } // namespace
 
 int main() {
+    testKitPortIsItsBasesPort();
     testGen4FullExpRestoredOnFreshCoreWhenOffOrSplit();
     testGen5FullExpRestoredOnFreshCoreWhenOff();
     testGen4WildRatesRestoredAfterStateLoadResetOnSameMap();

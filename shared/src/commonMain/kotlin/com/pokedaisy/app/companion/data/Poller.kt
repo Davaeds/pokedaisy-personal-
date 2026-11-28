@@ -181,7 +181,7 @@ class TelemetrySampler {
         val size = runCatching { EmulatorCore.current.romSize() }.getOrDefault(0L)
         if (!registry.mayMatch(size, code)) return false
         val sha1 = romSha1 ?: runCatching { romHash(reader, size) }.getOrNull()
-        val kit = registry.forRom(sha1, registry.romCrc, size, code) ?: return false
+        val kit = registry.forRom(sha1, registry.romCrc, size, code)?.takeIf { it.config != null } ?: return false
         blocked = null
         unsupportedHackLabel = null
         beCode = null
@@ -189,7 +189,7 @@ class TelemetrySampler {
         beSha1 = null
         kind = kit.kind
         fireRedEngine = kit.game.engine == com.pokedaisy.app.companion.kits.KitEngine.FIRERED
-        nativeCfg = kit.config
+        nativeCfg = kit.config!!
         baseCfg = kit.baseKey?.let(::kitBaseConfig)
         ramVerified = false
         retailRom = false
@@ -918,6 +918,15 @@ class TelemetrySampler {
                 "ADAE" -> { kind = GameKind.PLATINUM; gen4Cfg = GEN4_DIAMOND_US }
                 "APAE" -> { kind = GameKind.PLATINUM; gen4Cfg = GEN4_PEARL_US }
                 else -> { kind = GameKind.PLATINUM; gen4Cfg = if (dsRenegade) GEN4_RENEGADE_PLATINUM else GEN4_PLATINUM_US }
+            }
+            // A game kit's DS cart (docs/plans/game-kits.md): the port its [ds] gives, which the app set beside the built-in
+            // ones (DsPorts.kit) and on the native side before the game started.
+            NDS_SUPPORT && DsPorts.kit?.let { it.code == code && it.revision == rev } == true -> {
+                val port = DsPorts.kit!!
+                kind = port.kind
+                gen4Cfg = DsPorts.gen4Config(port)
+                gen5Cfg = DsPorts.gen5Config(port)
+                kitInUse = com.pokedaisy.app.companion.kits.GameKitRegistry.active
             }
             else -> {
                 kind = GameKind.FIRERED

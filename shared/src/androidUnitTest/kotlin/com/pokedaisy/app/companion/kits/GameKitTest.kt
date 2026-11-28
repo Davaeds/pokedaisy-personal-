@@ -128,11 +128,11 @@ class GameKitTest {
             frontPics = 0x09100000
         """.trimIndent(), official = false)
         val (v1, v2) = k.matchable()
-        assertEquals("1.0" to 0x494L, v1.game.gameVersion to v1.config.moneyOff)
-        assertEquals("2.0" to 0x498L, v2.game.gameVersion to v2.config.moneyOff)
+        assertEquals("1.0" to 0x494L, v1.game.gameVersion to v1.config!!.moneyOff)
+        assertEquals("2.0" to 0x498L, v2.game.gameVersion to v2.config!!.moneyOff)
         // v2's Pokedex is the kit's, with its own front pictures on top.
-        assertEquals(0x09000000L, v2.config.pokedex!!.entries)
-        assertEquals(0x09100000L, v2.config.pokedex!!.frontPics)
+        assertEquals(0x09000000L, v2.config!!.pokedex!!.entries)
+        assertEquals(0x09100000L, v2.config!!.pokedex!!.frontPics)
         assertEquals("BPEE", v2.game.code)
         refusedText(kit("base = 'emerald'") + "\n[build.x]\nversion = 'no hashes'\n")
         refusedText(kit("base = 'emerald'") + "\n[build.x]\nsha1 = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'\n[build.x.config]\nbase = 'emerald'\n")
@@ -205,7 +205,7 @@ class GameKitTest {
         assertEquals("1.7.0", k.minApp)
         // What its kit.toml says (exported from Odyssey's config when it was signed; that config has moved on since).
         assertEquals(GameKits.read(String(fixture().getValue("kit.toml")), official = true).config, k.config)
-        assertEquals(0x02023FF8L, k.config.actionCursor)
+        assertEquals(0x02023FF8L, k.config!!.actionCursor)
     }
 
     @Test

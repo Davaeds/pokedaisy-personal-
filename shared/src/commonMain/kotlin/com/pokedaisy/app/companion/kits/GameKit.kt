@@ -4,6 +4,9 @@ import com.pokedaisy.app.companion.data.BestEffort
 import com.pokedaisy.app.companion.data.GameKind
 import com.pokedaisy.app.companion.data.KitNode
 import com.pokedaisy.app.companion.data.NativeConfig
+import com.pokedaisy.app.companion.data.NdsPort
+import com.pokedaisy.app.companion.data.NdsPortBase
+import com.pokedaisy.app.companion.data.TelemetrySampler
 import com.pokedaisy.app.companion.data.kitBaseConfig
 import com.pokedaisy.app.companion.data.kitBuildNativeConfig
 import okio.ByteString.Companion.decodeBase64
@@ -12,8 +15,13 @@ import okio.ByteString.Companion.toByteString
 /** Who made a kit and which one it is ([GameKit.info]). */
 data class KitInfo(val id: String, val name: String, val author: String, val version: Int)
 
-/** The engine a kit's game is built on: what the app reads it as (GameKind FIRERED / EMERALD). */
-enum class KitEngine(val id: String) { FIRERED("firered"), EMERALD("emerald") }
+/** The engine a kit's game is built on: what the app reads it as (GameKind FIRERED / EMERALD), or for a DS cart ([ds]) the
+ * supported cart whose tables it runs on (gamedata/nds/ports.toml's bases: HeartGold / SoulSilver USA, Platinum USA rev 1,
+ * Black / White, Black 2 / White 2). */
+enum class KitEngine(val id: String, val ds: Boolean = false) {
+    FIRERED("firered"), EMERALD("emerald"),
+    HEARTGOLD("heartgold", true), PLATINUM("platinum", true), BLACK("black", true), BLACK2("black2", true),
+}
 
 /** The game a kit is for: matched by the masked SHA-1 the Poller hashes a ROM by, or the file's CRC32. */
 data class KitGame(
@@ -24,10 +32,41 @@ data class KitGame(
     val sha1s: Set<String>,
     val crc32s: Set<String>,
     val sizes: Set<Long>,
+    /** A DS cart's header revision (0x1E); null for a GBA game. */
+    val revision: Int? = null,
 ) {
-    fun matches(sha1: String?, crc32: String?, size: Long, code: String?): Boolean =
+    fun matches(sha1: String?, crc32: String?, size: Long, code: String?, revision: Int? = null): Boolean =
         (sizes.isEmpty() || size in sizes) && (this.code == null || this.code == code) &&
+            (this.revision == null || revision == null || this.revision == revision) &&
             (sha1?.lowercase() in sha1s || crc32?.lowercase() in crc32s)
+}
+
+/**
+ * A DS kit's `[ds]` (docs/plans/game-kits.md): its cart's words, as gamedata/nds/ports.toml's rows give a language
+ * port's, on [base]'s tables. The app runs it as that port: the native side's field read, touch-screen moments and PC /
+ * FLY calls from these words, the companion's readers from the base cart's configs with its globals ([NdsPortBase.port]).
+ */
+data class KitDs(val base: NdsPortBase, val words: Map<String, Long>) {
+    fun port(game: KitGame, kind: GameKind): NdsPort =
+        base.port(game.code!!, game.revision!!, kind, game.title, game.sha1s.firstOrNull().orEmpty(), words)
+
+    fun nativeWords(): IntArray = base.nativeWords(words)
+
+    companion object {
+        internal fun read(t: KitTomlTable?, path: String, base: NdsPortBase, parent: KitDs?): KitDs {
+            val words = LinkedHashMap(parent?.words.orEmpty())
+            if (t != null) for ((k, v) in t.entries) {
+                fun fail(what: String): Nothing = throw KitError("Line ${t.lines[k] ?: t.line}: `$path.$k` $what")
+                if (base.words.none { it.name == k }) fail("isn't a word a ${base.id} cart has (gamedata/nds/ports.toml's names)")
+                val n = (v as? KitValue.Num)?.value ?: fail("should be a number")
+                if (n != 0L && n !in 0x02000000L..0x023FFFFFL) fail("isn't in the DS's main RAM")
+                words[k] = n
+            }
+            base.words.firstOrNull { it.required && (words[it.name] ?: 0L) == 0L }
+                ?.let { throw KitError("[$path] needs ${it.name} (every ${base.id} cart has it)") }
+            return KitDs(base, words)
+        }
+    }
 }
 
 /**
@@ -37,7 +76,8 @@ data class KitGame(
 data class GameKit(
     val info: KitInfo,
     val game: KitGame,
-    val config: NativeConfig,
+    /** The config a GBA kit's game is read with; null for a DS kit ([ds]). */
+    val config: NativeConfig?,
     val baseKey: String?,
     val official: Boolean,
     /** What the companion reads it as: [KitGame]'s `kind`, else the built-in game its base config is, else the engine. */
@@ -49,6 +89,10 @@ data class GameKit(
     val wide: KitWide? = null,
     /** Where its own names and data are in the ROM ([KitNames]); null = its base game's. */
     val names: KitNames? = null,
+    /** Its QoL features switched off or pointed at ([KitFeatures]); null = the app's own search for each. */
+    val features: KitFeatures? = null,
+    /** A DS kit's cart ([KitDs]); null for a GBA one. */
+    val ds: KitDs? = null,
     /** Its other builds (`[build.<name>]`): each a whole kit for one build, its config / wide / names the kit's with the
      * build's own on top. Empty for a one-build kit. */
     val builds: List<GameKit> = emptyList(),
@@ -90,6 +134,7 @@ object GameKits {
         val g = Fields(doc.table("game") ?: throw KitError("The kit has no [game] table"), "game")
         val (game, kindName) = readGame(g, null)
         g.done()
+        if (game.engine.ds) return readDs(doc, info, game, kindName, official)
 
         val tablesUsed = hashSetOf("", "kit", "game")
         val cfgTable = doc.table("config") ?: throw KitError("The kit has no [config] table")
@@ -103,6 +148,7 @@ object GameKits {
         val kind = kindName?.let(::kindOf) ?: BestEffort.candidates.firstOrNull { it.cfg === base }?.kind ?: engineKind
         val wide = doc.table("wide")?.let { tablesUsed += "wide"; KitWide.read(it) }
         val names = doc.table("names")?.let { tablesUsed += "names"; KitNames.read(it, "names") }
+        val features = doc.table("features")?.let { tablesUsed += "features"; KitFeatures.read(it, "features") }
 
         // [build.<name>]: another build of the game, matched by its own hashes, with its own [build.<name>.config] (and
         // .wide / .names) on top of the kit's.
@@ -124,13 +170,54 @@ object GameKits {
                 info, bg, bconfig, baseKey, official, bk?.let(::kindOf) ?: kind,
                 wide = doc.table("build.$b.wide")?.let { tablesUsed += "build.$b.wide"; KitWide.read(it) } ?: wide,
                 names = doc.table("build.$b.names")?.let { tablesUsed += "build.$b.names"; KitNames.read(it, "build.$b.names") } ?: names,
+                features = doc.table("build.$b.features")?.let { tablesUsed += "build.$b.features"; KitFeatures.read(it, "build.$b.features") } ?: features,
                 buildName = b,
             )
         }
         if (builds.size > MAX_BUILDS) throw KitError("A kit has $MAX_BUILDS builds at most")
         if (game.sha1s.isEmpty() && game.crc32s.isEmpty() && builds.isEmpty()) throw KitError("The kit names its game by sha1 or crc32")
         doc.tables.keys.firstOrNull { it !in tablesUsed }?.let { throw KitError("A kit has no [$it] table") }
-        return GameKit(info, game, config, baseKey, official, kind, wide = wide, names = names, builds = builds)
+        return GameKit(info, game, config, baseKey, official, kind, wide = wide, names = names, features = features, builds = builds)
+    }
+
+    /**
+     * A DS kit: [game] / [build.<name>] name the cart (code, revision and its hashes), [ds] (and a build's own
+     * [build.<name>.ds], on top of it) its words. Nothing else: a DS cart has no GBA config, EXPAND table or names.
+     */
+    private fun readDs(doc: KitTomlDoc, info: KitInfo, game: KitGame, kindName: String?, official: Boolean): GameKit {
+        val base = NdsPortBase.byId(game.engine.id)!!
+        fun kind(name: String?): GameKind = if (name == null) base.kinds.first()
+            else base.kinds.firstOrNull { it.name == name } ?: throw KitError(
+                "A ${base.id} cart's kind is ${base.kinds.joinToString(" or ") { it.name }}, not $name")
+        val tablesUsed = hashSetOf("", "kit", "game", "ds")
+        val ds = KitDs.read(doc.table("ds"), "ds", base, null)
+        fun check(gm: KitGame, where: String) {
+            if (gm.code == null || gm.revision == null) throw KitError("$where names its cart's code and revision (a DS cart's header)")
+            if (gm.crc32s.isEmpty() && (gm.sha1s.isNotEmpty() || where == "[game]"))
+                throw KitError("$where names its cart by crc32 (a DS cart is too big to hash with SHA-1 as it starts)")
+            if (TelemetrySampler.ndsSupported(gm.code, gm.revision))
+                throw KitError("PokéDaisy already reads ${gm.code} revision ${gm.revision}: a kit can't change that cart")
+        }
+        val builds = doc.tables.keys.mapNotNull { BUILD.matchEntire(it)?.groupValues?.get(1) }.map { b ->
+            val bf = Fields(doc.table("build.$b")!!, "build.$b")
+            val (bg, bk) = readGame(bf, game)
+            bf.done()
+            tablesUsed += "build.$b"
+            if (bg.engine != game.engine) throw KitError("[build.$b]'s engine is the kit's (${game.engine.id})")
+            if (bg.sha1s.isEmpty() && bg.crc32s.isEmpty()) throw KitError("[build.$b] names its ROM by sha1 or crc32")
+            check(bg, "[build.$b]")
+            val bds = doc.table("build.$b.ds")?.let { tablesUsed += "build.$b.ds"; KitDs.read(it, "build.$b.ds", base, ds) } ?: ds
+            GameKit(info, bg, null, null, official, kind(bk ?: kindName), ds = bds, buildName = b)
+        }
+        if (builds.size > MAX_BUILDS) throw KitError("A kit has $MAX_BUILDS builds at most")
+        val named = game.sha1s.isNotEmpty() || game.crc32s.isNotEmpty()
+        if (!named && builds.isEmpty()) throw KitError("The kit names its game by sha1 or crc32")
+        if (named) check(game, "[game]")
+        doc.tables.keys.firstOrNull { it !in tablesUsed }?.let {
+            throw KitError(if (it == "config" || it == "wide" || it == "names" || it == "features") "A DS kit has no [$it] table (only [ds])"
+                else "A kit has no [$it] table")
+        }
+        return GameKit(info, game, null, null, official, kind(kindName), ds = ds, builds = builds)
     }
 
     private const val MAX_BUILDS = 32
@@ -143,15 +230,27 @@ object GameKits {
      * version and hashes are its own. */
     private fun readGame(g: Fields, parent: KitGame?): Pair<KitGame, String?> {
         val engineId = g.strOrNull("engine") ?: parent?.engine?.id ?: g.str("engine")
+        val engine = KitEngine.entries.firstOrNull { it.id == engineId }
+            ?: throw KitError("The game's engine is firered or emerald (GBA), or heartgold, platinum, black or black2 (DS)")
+        val revision = when (val v = g.get("revision")) {
+            null -> parent?.revision
+            is KitValue.Num -> v.value.toInt().also {
+                if (!engine.ds) throw KitError("${g.where("revision")} is a DS cart's (a GBA game is named by its hashes)")
+                if (v.value !in 0L..255L) throw KitError("${g.where("revision")} is 0 to 255")
+            }
+            else -> throw KitError("${g.where("revision")} should be a number")
+        }
+        val maxSize = if (engine.ds) 0x20000000L else 0x2000000L
         val game = KitGame(
             title = g.labelOrNull("title") ?: parent?.title ?: g.label("title"),
             gameVersion = g.labelOrNull("version"),
-            engine = KitEngine.entries.firstOrNull { it.id == engineId } ?: throw KitError("The game's engine is firered or emerald"),
+            engine = engine,
             code = (g.strOrNull("code") ?: parent?.code)?.also { if (!CODE.matches(it)) throw KitError("The game's code is 4 capitals or digits") },
             sha1s = g.strs("sha1").map { it.lowercase() }.onEach { if (!SHA1.matches(it)) throw KitError("A sha1 is 40 hex digits") }.toSet(),
             crc32s = g.strs("crc32").map { it.lowercase() }.onEach { if (!CRC.matches(it)) throw KitError("A crc32 is 8 hex digits") }.toSet(),
-            sizes = g.nums("size").onEach { if (it !in 0x100L..0x2000000L) throw KitError("The game's size isn't a GBA ROM's") }.toSet()
+            sizes = g.nums("size").onEach { if (it !in 0x100L..maxSize) throw KitError("The game's size isn't a ${if (engine.ds) "DS" else "GBA"} ROM's") }.toSet()
                 .ifEmpty { parent?.sizes ?: emptySet() },
+            revision = revision,
         )
         return game to g.strOrNull("kind")
     }

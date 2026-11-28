@@ -115,6 +115,26 @@ int pk_nds_bg3_tiles(melonDS::NDS* nds, int bg = 3);
 extern "C" {
 #endif
 
+/** A game kit's DS cart (docs/plans/game-kits.md): a language port row (gamedata/nds/ports.toml's) given at run time, for
+ * the cart with this header's [code] and [revision], looked up after every built-in cart. [base] its tables' cart
+ * (PK_NDS_KIT_*; 0 = no kit's cart: clears it), [words] its words in pk_nds_ports_gen.h's struct order (PkNdsPort4 /
+ * PkNdsPort4P / PkNdsPort5), [count] that struct's PK_NDS_PORT*_WORDS. 0 = refused (a count or a word that can't be one);
+ * nothing is kept then. Set before the game starts. */
+#define PK_NDS_KIT_HEARTGOLD 1
+#define PK_NDS_KIT_PLATINUM 2
+#define PK_NDS_KIT_BLACK 3
+#define PK_NDS_KIT_BLACK2 4
+/** The port number a kit's cart gets in its base's callSet range (100 / 300 / 200 + it). */
+#define PK_NDS_KIT_PORT 90
+int pk_nds_field_set_kit(int base, const char code[4], int revision, const uint32_t* words, int count);
+struct PkNdsPort4;
+struct PkNdsPort4P;
+struct PkNdsPort5;
+/** The kit's row of that base (pk_nds_call.cpp's functions for it), or NULL. */
+const struct PkNdsPort4* pk_nds_field_kit4(void);
+const struct PkNdsPort4P* pk_nds_field_kit4p(void);
+const struct PkNdsPort5* pk_nds_field_kit5(void);
+
 /** The table entry for this cart (its header's game code and revision), or NULL. */
 const PkNdsFieldGame* pk_nds_field_game(const char code[4], int revision);
 

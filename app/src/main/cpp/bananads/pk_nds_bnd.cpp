@@ -844,6 +844,10 @@ void pk_ndsb_set_wild_off(bool off)
 }
 
 void pk_ndsb_set_wild_rates(const int32_t* triples, int n) { pk_nds_field_set_rates(triples, n); }
+void pk_ndsb_set_kit_port(int base, const char* code, int revision, const uint32_t* words, int count)
+{
+    pk_nds_field_set_kit(base, code, revision, words, count);
+}
 
 void pk_ndsb_set_keep_start_menu(bool on)
 {

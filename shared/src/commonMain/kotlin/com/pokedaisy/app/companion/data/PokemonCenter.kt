@@ -100,10 +100,10 @@ object PokemonCenter {
         // A gcc build only where its find was checked ([GCC_PROVEN]): the structural search also matches builds
         // nobody has checked (Generation 3 Evolved, Heart and Soul Legends, Wishes of Tomorrow on 2026-11-28), where a wrong
         // special or var would run another special or write the wrong RAM. Unknown builds stay unmapped.
-        return findAgbcc(rom, code, fireRedSongs) ?: findGcc(rom, fireRedSongs)?.takeIf { (it.specials to it.var8004) in GCC_PROVEN }
+        return findAgbcc(rom, code) ?: findGcc(rom, fireRedSongs)?.takeIf { (it.specials to it.var8004) in GCC_PROVEN }
     }
 
-    private fun findAgbcc(rom: LittleEndianReader, code: String, fireRedSongs: Boolean): Found? {
+    private fun findAgbcc(rom: LittleEndianReader, code: String): Found? {
         // gSpecials: HealPlayerParty first, then a long run of Thumb ROM pointers.
         val tables = ArrayList<Pair<Int, Int>>()
         var o = 0
@@ -117,6 +117,24 @@ object PokemonCenter {
             o += 4
         }
         val (t, n) = tables.singleOrNull() ?: return null
+        return fromTable(rom, code, t, n)
+    }
+
+    /** What gSpecials at a game kit's place has ([com.pokedaisy.app.companion.kits.KitFeatures]): ROM offset [t], its first
+     * entry HealPlayerParty and 200 Thumb pointers or more after it, as [find] wants for agbcc builds (a gcc build is never
+     * taken from a kit's place: only [GCC_PROVEN] ones, found by [find]); else null. */
+    fun findAt(rom: LittleEndianReader, t: Int): Found? {
+        if (rom.limit() < 0x1000 || t < 0 || t % 4 != 0 || t + 4 > rom.limit()) return null
+        val code = asciiString(ByteArray(4) { rom.get(0xAC + it) })
+        val w = word(rom, t)
+        if (!isThumbRom(w) || !matches(rom, fn(w), HEAL)) return null
+        var n = 0
+        while (n < 0x300 && t + 4 * n + 4 <= rom.limit() && isThumbRom(word(rom, t + 4 * n))) n++
+        return if (n >= 200) fromTable(rom, code, t, n) else null
+    }
+
+    private fun fromTable(rom: LittleEndianReader, code: String, t: Int, n: Int): Found? {
+        val fireRedSongs = code.startsWith("BPR") || code.startsWith("BPG") || code.startsWith("PUV")
         val entries = (0 until n).map { word(rom, t + 4 * it) }
         fun only(s: IntArray) = entries.indices.filter { matches(rom, fn(entries[it]), s) }.singleOrNull()
         val forget = only(FORGET) ?: return null

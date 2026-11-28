@@ -22,7 +22,10 @@ checkout of that repository (the scripts live in `scripts/`, the app's game data
 
 1. **The ROM.** Ask for its path and run `python3 scripts/kit_check.py --hash "<ROM>"`. Read its title, game code and
    revision: `BPRE` FireRed, `BPGE` LeafGreen, `BPEE` Emerald, `AXVE` Ruby, `AXPE` Sapphire (other letters: other
-   languages). Not one of those: a kit can't help yet (only FireRed / Emerald-engine GBA games); say so and stop.
+   languages). A DS cart (`.nds`) can have a kit only as another language or build of HeartGold / SoulSilver (`IPK`,
+   `IPG`), Platinum (`CPU`), Black / White (`IRB`, `IRA`) or Black 2 / White 2 (`IRE`, `IRD`): follow the guide's "A DS
+   cart" (its words from `scripts/port_nds_fns.py`, never guessed), then go to step 6. Anything else: a kit can't help
+   yet; say so and stop.
 2. **Already supported?** If PokéDaisy already supports it, no kit is needed: check the README's Supported games table,
    and `grep -ri <the sha1> shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/Poller.kt`.
 3. **The base game.** Ask which game it was made from, or tell from the code and revision. The person needs that
@@ -38,6 +41,10 @@ checkout of that repository (the scripts live in `scripts/`, the app's game data
    addresses from its `.map` / `nm`. Without source: guide the person through mGBA's memory search (their first
    Pokémon's species and level, their money) and give them the numbers to look for. Every field is in
    `gamedata/schema/gen3_config.toml`; the app's own games in `gamedata/gen3/` show real values with their sources.
+   QoL features (INSTANT TEXT, EXP SHARE and the rest) need nothing in the kit when the hack kept their code. One the
+   game does its own way, or that misbehaves in it, goes in `[features]`' `off`; a feature's moved code gets a place
+   from `python3 scripts/kit_check.py --place "<ROM>" <address>` (the guide's "Quality of life features" lists which
+   function each one is). Only give a place you found in the code, never a guess.
 6. **Check** with `python3 scripts/kit_check.py <folder> --rom "<ROM>"` and fix every line it prints, until it says the
    app would take it. A field that names a value must name one the app has: the error says which; pick the closest from
    the games in `gamedata/gen3/`.

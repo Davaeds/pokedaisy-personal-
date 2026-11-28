@@ -648,60 +648,97 @@ uint32_t lastResults[PK_NDS_MAX_RESULTS];
 
 // The language ports' functions (pk_nds_ports_gen.h): HeartGold's and Black's tables with each port's addresses. Black 2's
 // structs and script ids are Black's, and every guard word below is the same instruction in all of them.
+CallFns fns4(const PkNdsPort4& r)
+{
+    CallFns f = HEARTGOLD;
+    f.scriptContextJump = r.scriptJump;
+    f.stringTemplateNew = r.messageFormatNew;
+    f.stringInit = r.stringNew;
+    f.fieldMovesSetUsableMoves = r.fieldMoveInit;
+    f.fieldMovesCheckFly = r.fieldMoveCheckFly;
+    f.saveDataGetParty = r.partyGet;
+    f.partyGetPokemonBySlotIndex = r.partyGetMon;
+    f.flyContextNew = r.flyNew;
+    f.fieldMovesFlyTask = r.flyTask;
+    f.fieldSystemCreateTask = r.createTask;
+    f.scriptEnvironmentNew = r.scriptEnvNew;
+    f.createScriptContext = r.createScriptContext;
+    f.taskRunScripts = r.taskRunScripts;
+    return f;
+}
+
+// The Platinum ports' functions: the US rev 1 table (its structs and script ids) with each port's addresses.
+CallFns fns4p(const PkNdsPort4P& r)
+{
+    CallFns f = PLATINUM;
+    f.scriptManagerSet = r.scriptManagerSet;
+    f.fieldTaskGetEnv = r.fieldTaskGetEnv;
+    f.scriptContextCreateAndStart = r.scriptContextCreateAndStart;
+    f.scriptContextJump = r.scriptContextJump;
+    f.stringTemplateNew = r.stringTemplateNew;
+    f.stringInit = r.stringInit;
+    f.scriptManagerGetMemberPtr = r.scriptManagerGetMemberPtr;
+    f.fieldMovesSetUsableMoves = r.fieldMovesSetUsableMoves;
+    f.fieldMovesCheckFly = r.fieldMovesCheckFly;
+    f.checkFlyLocationUnlocked = r.checkFlyLocationUnlocked;
+    f.saveDataGetParty = r.saveDataGetParty;
+    f.partyGetPokemonBySlotIndex = r.partyGetPokemonBySlotIndex;
+    f.flyContextNew = r.flyContextNew;
+    f.fieldMovesFlyTask = r.fieldMovesFlyTask;
+    f.fieldSystemCreateTask = r.fieldSystemCreateTask;
+    f.journalCreateEventUsedMove = r.journalCreateEventUsedMove;
+    f.journalSaveData = r.journalSaveData;
+    return f;
+}
+
+Gen5Fns fns5(const PkNdsPort5& r)
+{
+    Gen5Fns f = BLACK;
+    f.gameSystemPtr = r.gameSystem;
+    f.eventCheck = r.eventCheck;
+    f.returnZero = r.returnZero;
+    f.setEvent = r.setEvent;
+    f.scriptEvent = r.scriptEvent;
+    f.skillInitCheck = r.skillInitCheck;
+    f.skillCanUse = r.skillCanUse;
+    f.skillUse = r.skillUse;
+    const u32 at[6] = { r.eventCheck, r.scriptEvent, r.scriptEventCheck, r.skillInitCheck, r.skillCanUse, r.skillUse };
+    for (int k = 0; k < 6; k++) f.code[k].addr = at[k] & ~1u;
+    return f;
+}
+
+// A game kit's cart (pk_nds_field_set_kit): its port number, its row's functions (built again as it's asked for: the row
+// is set before each game).
+CallFns kitFns;
+Gen5Fns kitGen5Fns;
+
 const CallFns* portFns(int n)
 {
+    if (n == PK_NDS_KIT_PORT) {
+        const PkNdsPort4* r = pk_nds_field_kit4();
+        if (!r) return nullptr;
+        kitFns = fns4(*r);
+        return &kitFns;
+    }
     static const std::vector<CallFns> fns = [] {
         std::vector<CallFns> v;
-        for (int i = 0; i < PK_NDS_PORTS4_COUNT; i++) {
-            const PkNdsPort4& r = PK_NDS_PORTS4[i];
-            CallFns f = HEARTGOLD;
-            f.scriptContextJump = r.scriptJump;
-            f.stringTemplateNew = r.messageFormatNew;
-            f.stringInit = r.stringNew;
-            f.fieldMovesSetUsableMoves = r.fieldMoveInit;
-            f.fieldMovesCheckFly = r.fieldMoveCheckFly;
-            f.saveDataGetParty = r.partyGet;
-            f.partyGetPokemonBySlotIndex = r.partyGetMon;
-            f.flyContextNew = r.flyNew;
-            f.fieldMovesFlyTask = r.flyTask;
-            f.fieldSystemCreateTask = r.createTask;
-            f.scriptEnvironmentNew = r.scriptEnvNew;
-            f.createScriptContext = r.createScriptContext;
-            f.taskRunScripts = r.taskRunScripts;
-            v.push_back(f);
-        }
+        for (int i = 0; i < PK_NDS_PORTS4_COUNT; i++) v.push_back(fns4(PK_NDS_PORTS4[i]));
         return v;
     }();
     return n >= 0 && n < (int) fns.size() ? &fns[n] : nullptr;
 }
 
-// The Platinum ports' functions: the US rev 1 table (its structs and script ids) with each port's addresses.
 const CallFns* portPlatinumFns(int n)
 {
+    if (n == PK_NDS_KIT_PORT) {
+        const PkNdsPort4P* r = pk_nds_field_kit4p();
+        if (!r) return nullptr;
+        kitFns = fns4p(*r);
+        return &kitFns;
+    }
     static const std::vector<CallFns> fns = [] {
         std::vector<CallFns> v;
-        for (int i = 0; i < PK_NDS_PORTS4P_COUNT; i++) {
-            const PkNdsPort4P& r = PK_NDS_PORTS4P[i];
-            CallFns f = PLATINUM;
-            f.scriptManagerSet = r.scriptManagerSet;
-            f.fieldTaskGetEnv = r.fieldTaskGetEnv;
-            f.scriptContextCreateAndStart = r.scriptContextCreateAndStart;
-            f.scriptContextJump = r.scriptContextJump;
-            f.stringTemplateNew = r.stringTemplateNew;
-            f.stringInit = r.stringInit;
-            f.scriptManagerGetMemberPtr = r.scriptManagerGetMemberPtr;
-            f.fieldMovesSetUsableMoves = r.fieldMovesSetUsableMoves;
-            f.fieldMovesCheckFly = r.fieldMovesCheckFly;
-            f.checkFlyLocationUnlocked = r.checkFlyLocationUnlocked;
-            f.saveDataGetParty = r.saveDataGetParty;
-            f.partyGetPokemonBySlotIndex = r.partyGetPokemonBySlotIndex;
-            f.flyContextNew = r.flyContextNew;
-            f.fieldMovesFlyTask = r.fieldMovesFlyTask;
-            f.fieldSystemCreateTask = r.fieldSystemCreateTask;
-            f.journalCreateEventUsedMove = r.journalCreateEventUsedMove;
-            f.journalSaveData = r.journalSaveData;
-            v.push_back(f);
-        }
+        for (int i = 0; i < PK_NDS_PORTS4P_COUNT; i++) v.push_back(fns4p(PK_NDS_PORTS4P[i]));
         return v;
     }();
     return n >= 0 && n < (int) fns.size() ? &fns[n] : nullptr;
@@ -709,23 +746,15 @@ const CallFns* portPlatinumFns(int n)
 
 const Gen5Fns* portGen5Fns(int n)
 {
+    if (n == PK_NDS_KIT_PORT) {
+        const PkNdsPort5* r = pk_nds_field_kit5();
+        if (!r) return nullptr;
+        kitGen5Fns = fns5(*r);
+        return &kitGen5Fns;
+    }
     static const std::vector<Gen5Fns> fns = [] {
         std::vector<Gen5Fns> v;
-        for (int i = 0; i < PK_NDS_PORTS5_COUNT; i++) {
-            const PkNdsPort5& r = PK_NDS_PORTS5[i];
-            Gen5Fns f = BLACK;
-            f.gameSystemPtr = r.gameSystem;
-            f.eventCheck = r.eventCheck;
-            f.returnZero = r.returnZero;
-            f.setEvent = r.setEvent;
-            f.scriptEvent = r.scriptEvent;
-            f.skillInitCheck = r.skillInitCheck;
-            f.skillCanUse = r.skillCanUse;
-            f.skillUse = r.skillUse;
-            const u32 at[6] = { r.eventCheck, r.scriptEvent, r.scriptEventCheck, r.skillInitCheck, r.skillCanUse, r.skillUse };
-            for (int k = 0; k < 6; k++) f.code[k].addr = at[k] & ~1u;
-            v.push_back(f);
-        }
+        for (int i = 0; i < PK_NDS_PORTS5_COUNT; i++) v.push_back(fns5(PK_NDS_PORTS5[i]));
         return v;
     }();
     return n >= 0 && n < (int) fns.size() ? &fns[n] : nullptr;
