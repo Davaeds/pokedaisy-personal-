@@ -105,6 +105,17 @@ class Prefs(
         get() = p.getString("ra_token", null)
         set(v) = p.edit().putString("ra_token", v).apply()
 
+    /** RAOfflineProxy (achievements/RaOfflineProxy.kt): the proxy app the player chose to use, pinned as
+     * `package:signing certificate digest` ([com.pokedaisy.app.companion.RaProxy.parsePin]), so an app put in its
+     * place by someone else is never sent the login. Null = not chosen. */
+    var raProxyPin: String?
+        get() = p.getString("ra_proxy_pin", null)
+        set(v) = p.edit().putString("ra_proxy_pin", v).apply()
+    /** The player said no to using RAOfflineProxy: not asked again (until its app is replaced by another signer). */
+    var raProxyDeclined: Boolean
+        get() = p.getBoolean("ra_proxy_declined", false)
+        set(v) = p.edit().putBoolean("ra_proxy_declined", v).apply()
+
     /** Achievement popups (Settings > RetroAchievements): unlocks, game complete, leaderboards
      * and the connection notices. Off also mutes the unlock fanfare. */
     var raPopups: Boolean

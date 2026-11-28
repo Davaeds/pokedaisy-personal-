@@ -170,6 +170,9 @@ class FakeSettings(showHintsInitially: Boolean = true, initialTabs: List<String>
     override val dsCore get() = if (dsperate) com.pokedaisy.app.companion.DsCore.DSPERATE else null
     override val dsMelonDs get() = !dsperate
     override val battleFocus get() = battleFocusOn
+    // RAOfflineProxy's row: the stand-in's state (src/shims/RaOfflineProxy.kt), flipped by a tap.
+    override val raProxy get() = com.pokedaisy.app.achievements.RaOfflineProxy.choice.value
+    override fun setRaProxy(on: Boolean) { com.pokedaisy.app.achievements.RaOfflineProxy.choice.value = com.pokedaisy.app.achievements.RaOfflineProxy.choice.value?.copy(chosen = on) }
     override fun setBattleFocus(on: Boolean) { battleFocusOn = on }
     override val coopLock = lock
     override val coopLockActions = lock?.let {
@@ -2282,6 +2285,7 @@ fun main(args: Array<String>) {
         Shot("$g-settings-rideon", bw, bh, bd, companion("SETTINGS", settingsRow = "RIDE ON")),
         Shot("$g-settings-battleview", bw, bh, bd, companion("SETTINGS", settingsRow = "BATTLE VIEW")),
         Shot("$g-settings-hidemenu", bw, bh, bd, companion("SETTINGS", settingsRow = "HIDE BATTLE MENU")),
+        Shot("$g-settings-ra-proxy", bw, bh, bd, companion("SETTINGS", settingsRow = "RAOfflineProxy")),
         Shot("$g-settings-battery-low", bw, bh, bd, companion("SETTINGS", battery = BatteryStatus(9, charging = false))),
         Shot("$g-settings-battery-charging", bw, bh, bd, companion("SETTINGS", battery = BatteryStatus(100, charging = true))),
         Shot("$g-card", bw, bh, bd, companion("CARD", snap = ::card)),
@@ -3723,6 +3727,8 @@ fun main(args: Array<String>) {
         },
         // The one-time "send crash reports?" ask (CrashReports.shouldAsk).
         Shot("library-crash-ask", tw, th, td, activity { LibraryActivity().apply { crashAsk = true } }),
+        // RAOfflineProxy's one-time "use it?" (RaOfflineProxy.shouldAsk: its proxy runs, no choice yet).
+        Shot("library-ra-proxy-ask", tw, th, td, activity { LibraryActivity().apply { raProxyAsk = true } }),
         // Settings' APP group, CRASH REPORTS included.
         // Opened: D-pad focus on the first setting, not the search box.
         Shot("settings-home-focus", tw, th, td, activity { SettingsActivity() }),
@@ -4424,6 +4430,11 @@ fun main(args: Array<String>) {
         },
         Shot("cloud-conflict", tw, th, td, { { cloudConflictShot() } }),
         Shot("cloud-conflict-phone", 1080, 2400, 2.625f, { { cloudConflictShot() } }),
+        // RetroAchievements' page with RAOfflineProxy's row under OFFLINE (the stand-in: on, offline, 3 waiting).
+        Shot("settings-retroachievements-proxy", tw, th, td, activity { SettingsActivity() }) {
+            onNodeWithText("RetroAchievements").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            onNodeWithText("RAOfflineProxy").performScrollTo()
+        },
         Shot("settings-retroachievements-signedin", tw, th, td, activity {
             com.pokedaisy.app.achievements.RetroAchievements.previewSignedIn(
                 com.pokedaisy.app.achievements.RaUser("Lidor", "Lidor", null, 0, 1234),

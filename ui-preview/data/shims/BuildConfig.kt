@@ -22,6 +22,7 @@ object BuildConfig {
     @JvmField var FEATURE_GAME_KITS = System.getProperty("flagsOff") != "true"
     /** Off as in a default build (FeatureFlags.saveEditorHacks). */
     @JvmField var FEATURE_SAVE_EDITOR_HACKS = false
+    @JvmField var FEATURE_RA_PROXY = System.getProperty("flagsOff") != "true"
     /** Off as in a release: the blocked-game shots show the notice. */
     @JvmField var FEATURE_ALLOW_BLOCKED = false
     @JvmField var FEATURE_KEEP_BLOCKED = false

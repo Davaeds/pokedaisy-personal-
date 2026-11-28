@@ -64,6 +64,13 @@ object FeatureFlags {
         com.pokedaisy.app.companion.FlaggedFeatures.missions = missions(context)
     }
 
+    /**
+     * RAOfflineProxy (docs/plans/raofflineproxy.md, achievements/RaOfflineProxy.kt): RetroAchievements through that app's
+     * local proxy while it runs, so unlocks earned offline are queued there and sent later. Off until it's been tried with
+     * the proxy app; marker `ra-proxy`.
+     */
+    fun raProxy(context: Context): Boolean = BuildConfig.FEATURE_RA_PROXY || marker(context, "ra-proxy")
+
     /** CO-OP: the link to a paired partner, its Settings group and invite links. Off until it ships; marker `coop`. */
     fun coop(context: Context): Boolean = BuildConfig.FEATURE_COOP || marker(context, "coop")
 

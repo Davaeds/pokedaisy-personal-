@@ -1406,6 +1406,13 @@ private fun homeRows(
             tk("PROGRESS POPUPS"), onOff(s.raProgressPopups), enabled = s.raPopups,
             subtitle = "A notice when a counting achievement gets closer", labelBadge = NewFeatures.badge(NewFeatures.RA_POPUPS),
         ) { s.setRaProgressPopups(!s.raProgressPopups); changed() },
+        // Achievements offline through RAOfflineProxy (docs/plans/raofflineproxy.md): only while its app is installed.
+        s.raProxy?.let { proxy ->
+            SettingRow(
+                com.pokedaisy.app.companion.RaProxy.LABEL, proxy.value, subtitle = proxy.subtitle,
+                labelBadge = NewFeatures.badge(NewFeatures.RA_PROXY),
+            ) { s.setRaProxy(!proxy.chosen); changed() }
+        },
         // The OBTAINED card over the game when the bag gains an item (ItemToast.kt).
         SettingRow(
             tk("ITEM POPUPS"), onOff(s.itemPopups), subtitle = "A card over the game when you get an item",

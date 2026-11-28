@@ -190,6 +190,8 @@ object NewFeatures {
     const val RA_ICONS = "ra_icons"
     /** ACHIEVEMENT POPUPS / PROGRESS POPUPS: RetroAchievements' popups (and the unlock fanfare) on or off. */
     const val RA_POPUPS = "ra_popups"
+    /** RAOfflineProxy (companion SETTINGS > ACHIEVEMENTS, Settings > RetroAchievements): achievements offline through its proxy. */
+    const val RA_PROXY = "ra_proxy"
     /** SETTINGS > DS TOUCH SCREEN: a DS game's touch screen stretched over the second display. */
     const val DS_TOUCH_FILL = "ds_touch_fill"
 
@@ -469,7 +471,7 @@ object NewFeatures {
         THEME_EDITOR, CUSTOMIZE, MOVING_BACKGROUNDS, SIDE_BARS, TAB_ICONS, HUD_EDITOR, TOUCH_LAYOUTS, LIBRARY_VIEWS,
         TAB_BAR_PLACE, THEME_COLORS, SETTINGS_FILE, STATES_FOLDER, GAME_SETTINGS, SHINY_HUNT, SPOILER_FREE,
         WILD_PIN, QUICK_HATCH, FOLLOWER_GOLD_SILVER, FOLLOWER_RED_BLUE, HOME_TAB, MISSIONS_TAB,
-        CLOUD_SYNC, BUG_REPORTS,
+        CLOUD_SYNC, BUG_REPORTS, RA_PROXY,
     )
 
     private const val DAYS = 7

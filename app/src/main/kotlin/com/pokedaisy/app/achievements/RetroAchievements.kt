@@ -38,8 +38,14 @@ object RetroAchievements : CompanionAchievements by androidRa {
         get() = androidRa.onUnlockSound
         set(value) { androidRa.onUnlockSound = value }
 
+    @Volatile private var appContext: Context? = null
+
     @Synchronized
     fun init(context: Context) {
+        if (appContext == null) {
+            appContext = context.applicationContext
+            RaOfflineProxy.watch(context)
+        }
         if (androidPrefs == null) androidPrefs = Prefs(context)
         androidRa.init("PokeDaisy/${BuildConfig.VERSION_NAME} (Android ${Build.VERSION.RELEASE})")
     }
@@ -62,6 +68,8 @@ object RetroAchievements : CompanionAchievements by androidRa {
         val resume = resumedFrom?.let { state ->
             StateFiles.readAchievementProgress(state.toOkioPath()).also { progressFile(state).delete() }
         }
+        // Before the set's requests: through RAOfflineProxy for this game if the player chose it and it runs.
+        appContext?.let { RaOfflineProxy.applyForSession(it); RaOfflineProxy.refresh(it) }
         androidRa.onCoreStarted({ rom?.let(::romHash) }, resume)
     }
 

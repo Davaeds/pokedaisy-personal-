@@ -1,5 +1,6 @@
 package com.pokedaisy.app.achievements
 
+import com.pokedaisy.app.companion.RaProxy
 import com.pokedaisy.app.Prefs
 import com.pokedaisy.app.companion.AchievementGame
 import com.pokedaisy.app.companion.AchievementPopup
@@ -85,6 +86,12 @@ class RaSession(
     @Volatile private var loadInFlight = false
     /** This game's set couldn't load for want of the server: the notice went up once (GitHub #925). */
     @Volatile private var offlineNoticeShown = false
+    /**
+     * RAOfflineProxy's `host:port` while its host says to use it ([RaProxy]), else null: rcheevos' requests go there
+     * instead of retroachievements.org. A request it can't reach drops it (the proxy app stopped) and goes straight to
+     * the server, rc_client retrying as after any failed request; the host sets it again at the next game start.
+     */
+    @Volatile var proxyHost: String? = null
     /** Signed in but the set's download failed (no connection): try it again later. */
     private var reload: Job? = null
     private var reloadDelaySec = 15L
@@ -484,12 +491,17 @@ class RaSession(
 
     override fun serverCall(id: Int, url: String, postData: String?, contentType: String?) {
         scope.launch {
+            val proxy = proxyHost
             val reply = try {
-                requestSlots.withPermit { fetch(userAgent, url, postData, contentType) }
+                requestSlots.withPermit { fetch(userAgent, RaProxy.route(url, proxy), postData, contentType) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
                 report("request failed: ${e.message}")
+                if (proxy != null && RaProxy.route(url, proxy) != url && proxyHost == proxy) {
+                    report("RAOfflineProxy unreachable: straight to the server from now on")
+                    proxyHost = null
+                }
                 RaResponse(-2, null) // RC_API_SERVER_RESPONSE_RETRYABLE_CLIENT_ERROR
             }
             runCatching { deliver(id, reply.status, reply.body) }

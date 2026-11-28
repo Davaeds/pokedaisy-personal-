@@ -1834,7 +1834,13 @@ class SettingsActivity : ComponentActivity() {
 
     @Composable
     private fun AchievementsScreen(m: GbaTextMetrics, small: GbaTextMetrics) {
-        com.pokedaisy.app.companion.ui.RaAccountScreen(RetroAchievements.account, prefs, m, small)
+        // RAOfflineProxy's row reads its state as it is now (it may have been started since).
+        LaunchedEffect(Unit) { com.pokedaisy.app.achievements.RaOfflineProxy.refresh(this@SettingsActivity) }
+        com.pokedaisy.app.companion.ui.RaAccountScreen(
+            RetroAchievements.account, prefs, m, small,
+            proxy = com.pokedaisy.app.achievements.RaOfflineProxy.choice.value,
+            onProxy = { com.pokedaisy.app.achievements.RaOfflineProxy.set(this, it) },
+        )
     }
 
     // ---- co-op --------------------------------------------------------------
