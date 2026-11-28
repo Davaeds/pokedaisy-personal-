@@ -65,10 +65,7 @@ class BattleBallTest {
 
     @Test
     fun gccExpansionHeartAndSoulV206() {
-        val rom = File("/Users/gal/Desktop/heartandsoul2/Poke\u0301mon Heart and Soul (v2.0.6).gba")
-            .takeIf { it.isFile }
-            ?: File("/Users/gal/Desktop/heartandsoul2/Pokémon Heart and Soul (v2.0.6).gba").takeIf { it.isFile }
-            ?: return
+        val rom = File(RETAIL_ROM_DIR + "Pokemon Heart and Soul (v2.0.6).gba").takeIf { it.isFile } ?: return
         val f = BattleBall.find(rom.toOkioPath(), NATIVE_HEART_AND_SOUL.completeWhenChoseItem, NATIVE_HEART_AND_SOUL.battlerControllerFuncs)!!
         assertEquals("03002F54", hex(f.controllerFuncs))
         assertEquals("0805AA90", hex(f.openBag))

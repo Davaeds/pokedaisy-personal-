@@ -272,7 +272,6 @@ class WildPinTest {
     fun heartAndSoulReleaseRomRoute29MultiTimeOfDayPin() {
         val romPath = listOf(
             RETAIL_ROM_DIR + "Pokemon Heart and Soul (v2.0.6).gba",
-            "/Users/gal/Desktop/heartandsoul2/Pokémon Heart and Soul (v2.0.6).gba",
         ).firstOrNull { File(it).isFile }
         assumeTrue("Heart and Soul v2.0.6 ROM not on this machine", romPath != null)
         val rom = RomFileReader.load(romPath!!)!!

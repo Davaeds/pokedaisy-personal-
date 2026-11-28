@@ -65,21 +65,18 @@ class PokemonCenterTest {
             assertNull(c!!.nickname)
             assertNotNull(c.forget)
         }
-        // gcc pokeemerald-expansion builds: structurally matched.
+        // A gcc pokeemerald-expansion build nobody has checked stays unmapped (only GCC_PROVEN's builds get a gcc result).
         File(RETAIL_ROM_DIR + "Pokemon Lazarus (v2.0).gba").takeIf { it.isFile }?.let { rom ->
-            val c = PokemonCenter.find(rom.toOkioPath())
-            assertNotNull(c)
-            assertEquals(0, c!!.heal)
-            assertNotNull(c.forget)
+            assertNull(PokemonCenter.find(rom.toOkioPath()))
+        }
+        File(RETAIL_ROM_DIR + "Pokemon Wishes of Tomorrow (v1.2.6).gba").takeIf { it.isFile }?.let { rom ->
+            assertNull(PokemonCenter.find(rom.toOkioPath()))
         }
     }
 
     @Test
     fun gccExpansionHeartAndSoulV206() {
-        val rom = File("/Users/gal/Desktop/heartandsoul2/Poke\u0301mon Heart and Soul (v2.0.6).gba")
-            .takeIf { it.isFile }
-            ?: File("/Users/gal/Desktop/heartandsoul2/Pokémon Heart and Soul (v2.0.6).gba").takeIf { it.isFile }
-            ?: return
+        val rom = File(RETAIL_ROM_DIR + "Pokemon Heart and Soul (v2.0.6).gba").takeIf { it.isFile } ?: return
         val c = PokemonCenter.find(rom.toOkioPath())!!
         assertEquals("08294028", hex(c.specials))
         assertEquals(0, c.heal)
@@ -238,7 +235,9 @@ class PokemonCenterTest {
         put32(table + 4 * 190, 0x08000000L + forget + 1)
         put32(table + 4 * 193, 0x08000000L + relearn + 1)
 
-        val c = PokemonCenter.find(LittleEndianBytes(rom))!!
+        // The structural search itself: [PokemonCenter.find] keeps a gcc result only for a checked build (GCC_PROVEN).
+        assertNull(PokemonCenter.find(LittleEndianBytes(rom)))
+        val c = PokemonCenter.findGcc(LittleEndianBytes(rom), fireRedSongs = false)!!
         assertEquals(0x08000000L + table, c.specials)
         assertEquals(0, c.heal)
         assertEquals(150, c.nickname)

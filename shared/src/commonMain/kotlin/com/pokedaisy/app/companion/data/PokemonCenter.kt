@@ -88,11 +88,19 @@ object PokemonCenter {
         return found
     }
 
+    /** gcc builds whose [findGcc] result was checked against the build's own source and ROM (each special's index and
+     * gSpecialVar_0x8004): their gSpecials and gSpecialVar_0x8004. Heart and Soul v2.0.6 (pokehns-expansion Release-v2.0.6).
+     * Another build: check it the same way, then add its pair. */
+    private val GCC_PROVEN = setOf(0x08294028L to 0x0200177AL)
+
     fun find(rom: LittleEndianReader): Found? {
         if (rom.limit() < 0x1000) return null
         val code = asciiString(ByteArray(4) { rom.get(0xAC + it) })
         val fireRedSongs = code.startsWith("BPR") || code.startsWith("BPG") || code.startsWith("PUV")
-        return findAgbcc(rom, code, fireRedSongs) ?: findGcc(rom, fireRedSongs)
+        // A gcc build only where its find was checked ([GCC_PROVEN]): the structural search also matches builds
+        // nobody has checked (Generation 3 Evolved, Heart and Soul Legends, Wishes of Tomorrow on 2026-11-28), where a wrong
+        // special or var would run another special or write the wrong RAM. Unknown builds stay unmapped.
+        return findAgbcc(rom, code, fireRedSongs) ?: findGcc(rom, fireRedSongs)?.takeIf { (it.specials to it.var8004) in GCC_PROVEN }
     }
 
     private fun findAgbcc(rom: LittleEndianReader, code: String, fireRedSongs: Boolean): Found? {
@@ -145,7 +153,8 @@ object PokemonCenter {
     /** arm-none-eabi-gcc pokeemerald-expansion finder: locates gSpecials (HealPlayerParty at index 0) and derives
      * MoveDeleterForgetMove, TeachMoveRelearnerMove (and its task), IsMonOTIDNotPlayers, ChangePokemonNickname,
      * gSpecialVar_0x8004, and gSpecialVar_Result structurally from Thumb code patterns. */
-    private fun findGcc(rom: LittleEndianReader, fireRedSongs: Boolean): Found? {
+    /** [find]'s structural gcc search, ungated (tests: a synthetic build; [find] keeps only [GCC_PROVEN]'s). */
+    internal fun findGcc(rom: LittleEndianReader, fireRedSongs: Boolean): Found? {
         data class TableMatch(val offset: Int, val entries: LongArray, val forget: Int, val boxmonHelper: Int?, val var8004: Long)
         val matches = ArrayList<TableMatch>()
         var o = 0
