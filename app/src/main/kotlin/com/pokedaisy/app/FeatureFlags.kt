@@ -66,8 +66,8 @@ object FeatureFlags {
 
     /**
      * RAOfflineProxy (docs/plans/raofflineproxy.md, achievements/RaOfflineProxy.kt): RetroAchievements through that app's
-     * local proxy while it runs, so unlocks earned offline are queued there and sent later. Off until it's been tried with
-     * the proxy app; marker `ra-proxy`.
+     * local proxy while it runs, so unlocks earned offline are queued there and sent later. On by default since it was
+     * tried on the Thor (2026-11-29); `-Ppokedaisy.raProxy=false` builds without it, marker `ra-proxy`.
      */
     fun raProxy(context: Context): Boolean = BuildConfig.FEATURE_RA_PROXY || marker(context, "ra-proxy")
 

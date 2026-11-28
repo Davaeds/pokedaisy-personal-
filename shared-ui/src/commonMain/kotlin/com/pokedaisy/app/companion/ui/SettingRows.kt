@@ -124,8 +124,6 @@ val FLAGGED_SETTING_KEYWORDS: Map<String, String> = mapOf(
     "GAME KITS" to "kit kits pdkit add support unsupported game hack rom hack mod community file official",
     // CLOUD SYNC (FeatureFlags.cloudSync): to SETTING_KEYWORDS with docs/manual-drafts/cloud-sync.md when the flag goes.
     "CLOUD SYNC" to "cloud sync backup online saves another device phone google account login sign in drive friends trade settings",
-    // RAOfflineProxy (FeatureFlags.raProxy, docs/manual-drafts/raofflineproxy.md).
-    "RAOfflineProxy" to "retroachievements cheevos achievements offline proxy no internet no connection airplane plane wifi queue sync pending unlocks",
 )
 
 /**
@@ -216,6 +214,7 @@ val SETTING_KEYWORDS: Map<String, String> = mapOf(
     "BATTLE STYLE" to "battle screen look theme gen 4 gen 5 platinum black white buttons design",
     "BATTLE INFO" to "hide battle info suggestions ratings effectiveness buttons only clean",
     "ACHIEVEMENT POPUPS" to "retroachievements cheevos achievements notifications notices popup unlock fanfare sound quiet hide",
+    "RAOfflineProxy" to "retroachievements cheevos achievements offline proxy no internet no connection airplane plane wifi queue sync pending unlocks",
     "PROGRESS POPUPS" to "retroachievements cheevos achievements notifications notices popup progress counter quiet hide",
     "CHALLENGE ICONS" to "retroachievements cheevos achievements leaderboard tracker badge badges corner hide icons overlay",
     "BATTLE VIEW" to "battle tab default info buttons suggestions best picks first opens",
