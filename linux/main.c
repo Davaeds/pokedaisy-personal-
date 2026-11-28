@@ -1692,6 +1692,7 @@ static bool hw_render_request(void *data) {
   // would run its graphics startup before Dolphin has picked a backend.
   return true;
 }
+#ifdef POCKET_PC_GAMES
 // The core's frame in its framebuffer, read back and flipped into the host's texture (GL reads bottom-up).
 static void hw_frame(int w, int h) {
   if (!glContext || !glFbo || w <= 0 || h <= 0 || !frameTexture)
@@ -1722,6 +1723,7 @@ static void hw_frame(int w, int h) {
   SDL_Rect r = {0, 0, w, h};
   SDL_UpdateTexture(frameTexture, &r, glFlipped, w * 4);
 }
+#endif
 static void hw_resize(int w, int h) {
   if (!hwOn || !glContext || w <= 0 || h <= 0)
     return;
