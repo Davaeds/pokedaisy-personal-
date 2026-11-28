@@ -702,6 +702,7 @@ private class PreviewSettings(private val wizard: CustomizeWizard) :
     override val homeCards get() = wizard.homeCards
     override val battleStyle get() = wizard.battleStyle
     override val companionTabs get() = wizard.companionTabs
+    override val homeShortcuts get() = wizard.homeShortcuts
     override val gameName get() = ""
     override val romFileName get() = ""
     override fun gbaControlBindings(): Map<com.pokedaisy.app.GbaControls.Btn, List<String>> = emptyMap()

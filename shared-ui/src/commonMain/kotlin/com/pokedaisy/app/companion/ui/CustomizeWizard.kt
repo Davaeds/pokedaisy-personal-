@@ -71,7 +71,7 @@ enum class WizardStep(
         "HOME", WizardFocus.TAB_BAR, setOf(LookField.TAB_BAR),
     ),
     HOME(
-        tk("HOME"), tk("The companion's first tab: which cards it shows."),
+        tk("HOME"), tk("The companion's first tab: which cards it shows, and the shortcuts under them."),
         "HOME", WizardFocus.WHOLE, setOf(LookField.HOME),
     ),
     BATTLE(
@@ -220,9 +220,23 @@ object WizardChoices {
         }
         WizardStep.HOME -> {
             val on = wizard?.homeCards ?: HomeTab.DEFAULT_CARDS
-            listOf(WizardQuestion(tk("CARDS"), HomeCard.entries.map { c ->
-                WizardChoice(c.label, c.id in on, art = WizardArt.Home(c)) { wizard?.setHomeCards(HomeTab.toggle(on, c.id)) }
-            }, multi = true))
+            listOfNotNull(
+                WizardQuestion(tk("CARDS"), HomeCard.entries.map { c ->
+                    WizardChoice(c.label, c.id in on, art = WizardArt.Home(c)) { wizard?.setHomeCards(HomeTab.toggle(on, c.id)) }
+                }, multi = true),
+                // The shortcuts under the cards: six places, a tab turned on takes the first empty one.
+                wizard?.let { w ->
+                    val places = w.homeShortcuts
+                    val full = places.none { it.isEmpty() }
+                    WizardQuestion(tk("SHORTCUTS"), HomeTab.shortcutTargets.filter { it !in PMD_ONLY_TABS || it in places }.map { id ->
+                        WizardChoice(companionTabLabel(id), id in places, art = WizardArt.Tab(id)) {
+                            val i = places.indexOf(id)
+                            if (i >= 0) w.setHomeShortcuts(places.toMutableList().also { it[i] = "" })
+                            else if (!full) w.setHomeShortcuts(places.toMutableList().also { it[it.indexOf("")] = id })
+                        }
+                    }, multi = true, note = tk("Six at most: hide one to add another.").takeIf { full })
+                },
+            )
         }
         WizardStep.BATTLE -> {
             val now = wizard?.battleStyle ?: BattleStyle.GEN4
@@ -279,6 +293,7 @@ data class LookSnapshot(
     val battleStyle: BattleStyle? = null,
     val libraryLayout: LibraryLayout? = null,
     val companionTabs: List<String>? = null,
+    val homeShortcuts: List<String>? = null,
 ) {
     fun restore(fields: Set<LookField> = LookField.entries.toSet(), prefs: Prefs? = null) {
         val store = ThemeStore.current
@@ -316,7 +331,10 @@ data class LookSnapshot(
             CustomLook.changeMenuBar(menuPlace, menuCompact)
             libraryLayout?.let { prefs?.libraryViewMode = it.ordinal }
         }
-        if (LookField.HOME in fields) homeCards?.let { prefs?.homeCards = it }
+        if (LookField.HOME in fields) {
+            homeCards?.let { prefs?.homeCards = it }
+            homeShortcuts?.let { prefs?.homeShortcuts = it }
+        }
         if (LookField.BATTLE in fields) battleStyle?.let { prefs?.battleStyle = it.id }
     }
 
@@ -337,11 +355,17 @@ data class LookSnapshot(
         add(tk("COMPANION BACKGROUND"), companionBackground.label, now.companionBackground.label)
         add(tk("APP BACKGROUND"), appBackground.label, now.appBackground.label)
         if (homeCards != null && now.homeCards != null) add(tk("HOME TAB"), cardsLabel(homeCards), cardsLabel(now.homeCards))
+        if (homeShortcuts != null && now.homeShortcuts != null)
+            add(tk("SHORTCUTS"), shortcutsLabel(homeShortcuts), shortcutsLabel(now.homeShortcuts))
         if (battleStyle != null && now.battleStyle != null) add(tk("BATTLE STYLE"), battleStyle.label, now.battleStyle.label)
         if (libraryLayout != null && now.libraryLayout != null) add(tk("LIBRARY VIEW"), libraryLayout.label, now.libraryLayout.label)
         add(tk("MENU BAR"), menuPlace.label, now.menuPlace.label)
         add(tk("MENU BAR SIZE"), if (menuCompact) tk("COMPACT") else tk("NORMAL"), if (now.menuCompact) tk("COMPACT") else tk("NORMAL"))
     }
+
+    /** HOME's shortcuts for the DONE page: the tabs' names, or NONE. */
+    private fun shortcutsLabel(places: List<String>) =
+        HomeTab.places(places).filter { it.isNotEmpty() }.joinToString(", ") { companionTabLabel(it) }.ifEmpty { tk("NONE") }
 
     /** HOME's cards for the DONE page: their names, or NONE. */
     private fun cardsLabel(ids: List<String>) =
@@ -378,6 +402,7 @@ data class LookSnapshot(
                 battleStyle = prefs?.let { BattleStyle.of(it.battleStyle) },
                 libraryLayout = prefs?.let { LibraryLayout.of(it.libraryViewMode) },
                 companionTabs = prefs?.companionTabs,
+                homeShortcuts = prefs?.let { HomeTab.places(it.homeShortcuts) },
             )
         }
     }
@@ -419,6 +444,10 @@ class CustomizeWizard(
     /** TAB BAR's ON THE BAR ([Prefs.companionTabs]); without prefs, the defaults. */
     val companionTabs: List<String> get() { rev; return prefs?.companionTabs ?: DEFAULT_COMPANION_TABS }
     fun setCompanionTabs(tabs: List<String>) { prefs?.companionTabs = tabs; rev++ }
+
+    /** HOME's six shortcut places ("" = empty), as [HomeTab.places] reads them. */
+    val homeShortcuts: List<String> get() { rev; return HomeTab.places(prefs?.homeShortcuts ?: HomeTab.DEFAULT_SHORTCUTS) }
+    fun setHomeShortcuts(places: List<String>) { prefs?.homeShortcuts = places; rev++ }
 
     /** SAVE AS A THEME can keep files here (MY LOOK's folder is set). */
     val canSaveTheme: Boolean get() = prefs != null && CustomLook.themesDir != null

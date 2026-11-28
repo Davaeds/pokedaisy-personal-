@@ -155,6 +155,18 @@ class CustomizeWizardTest {
         assertTrue(w.changes().isEmpty())
     }
 
+    @Test fun homeShortcutsTakeTheFirstEmptyPlaceAndGiveItBack() {
+        val prefs = com.pokedaisy.app.Prefs(MapStore())
+        prefs.homeShortcuts = listOf("BOXES", "", "CARD", "", "", "GUIDE")
+        val w = CustomizeWizard(prefs = prefs)
+        pick(WizardStep.HOME, "SHORTCUTS", "MAP", w)
+        assertEquals(listOf("BOXES", "MAP", "CARD", "", "", "GUIDE"), prefs.homeShortcuts)
+        pick(WizardStep.HOME, "SHORTCUTS", "BOXES", w)
+        assertEquals(listOf("", "MAP", "CARD", "", "", "GUIDE"), prefs.homeShortcuts)
+        w.undoAll()
+        assertEquals(listOf("BOXES", "", "CARD", "", "", "GUIDE"), prefs.homeShortcuts)
+    }
+
     @Test fun inAGameTheLibrarysOwnStepsAreLeftOut() {
         val steps = WizardStep.forPlace(inGame = true)
         assertFalse(WizardStep.LIBRARY in steps)

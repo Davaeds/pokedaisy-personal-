@@ -207,7 +207,7 @@ The steps:
 | `TEXT` | `FONT TYPE` and `FONT SIZE`. |
 | `PICTURES` | `COMPANION BACKGROUND` and, from the library, `APP BACKGROUND`: the look's own, or a picture you added. `ADD A PICTURE` opens `MY LOOK` to add one and brings you back. |
 | `TAB BAR` | Where the companion's tabs sit, how big they are, names or icons, and which tabs are on the bar (tap each to put it on or take it off; five at most, the rest under `MORE`). |
-| `HOME` | Which cards the companion's `HOME` tab shows: tap each to show or hide it. |
+| `HOME` | Which cards the companion's `HOME` tab shows, and its `SHORTCUTS` under them (six at most): tap each to show or hide it. |
 | `BATTLE` | `BATTLE STYLE`: the companion's battle screen like the fourth or the fifth generation's. |
 | `LIBRARY` | From the library only: `LIBRARY VIEW`, where its `MENU BAR` sits and its `MENU BAR SIZE`. You see them in the library once you close `CUSTOMIZE`. |
 | `ALL SET` | A list of what you changed. `KEEP IT` to finish, or `UNDO ALL` to put everything back. `SAVE AS A THEME` keeps the colors you have on, with your added font and pictures, as a theme of your own in `THEME`'s list. |
