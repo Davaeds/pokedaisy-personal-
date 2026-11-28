@@ -603,6 +603,9 @@ fun eggSnapshot(): SnapshotView = snapshot().let { s -> s.copy(party = s.party.m
  * BagPalette shows the row mark, though the app has it on FireRed rev 1 only so far. The lead holds
  * nothing, the second a QUICK CLAW; a Potion helps whoever is below full HP.
  */
+/** MOVE on a box Pokémon's summary (Gold / Silver / Crystal's box to box move): set by the shots that show it. */
+var previewBoxMove = false
+
 class PreviewItemUse(private val party: List<MonView>, private val bagFull: Boolean = false, private val partyStorage: Boolean = false) : com.pokedaisy.app.companion.ItemUse {
     override fun canTake() = true
     override fun canReorderParty() = partyStorage
@@ -615,6 +618,9 @@ class PreviewItemUse(private val party: List<MonView>, private val bagFull: Bool
         done(com.pokedaisy.app.companion.data.BoxSwapResult.SWAPPED)
     override fun withdrawFromBox(box: Int, slot: Int, boxPersonality: Long, done: (com.pokedaisy.app.companion.data.BoxSwapResult) -> Unit) =
         done(com.pokedaisy.app.companion.data.BoxSwapResult.SWAPPED)
+    override fun canMoveBetweenBoxes() = previewBoxMove
+    override fun moveBetweenBoxes(from: Int, slot: Int, personality: Long, to: Int, done: (com.pokedaisy.app.companion.data.BoxMoveResult) -> Unit) =
+        done(com.pokedaisy.app.companion.data.BoxMoveResult.MOVED)
     // The POKéMON CENTER: every service; HEAL and FORGET go through, NICKNAME / RELEARN would open the game's screens.
     override fun center() = com.pokedaisy.app.companion.CenterSupport(heal = true, nickname = true, forget = true, relearn = true)
     override fun centerHeal(done: (com.pokedaisy.app.companion.data.CenterResult) -> Unit) = done(com.pokedaisy.app.companion.data.CenterResult.OK)
@@ -1439,6 +1445,7 @@ fun activity(expandIntro: Boolean = false, start: Boolean = false, battleStyleIn
         look.changeTabBar(com.pokedaisy.app.companion.ui.theme.TabBarPlace.BOTTOM, false)
         look.changeMenuBar(com.pokedaisy.app.companion.ui.theme.MenuBarPlace.AUTO, false)
         look.previewApp = null; look.previewCompanion = null; look.previewBars = null
+        previewBoxMove = false
     }
     if (com.pokedaisy.app.companion.ui.theme.AppFonts.setting == com.pokedaisy.app.companion.ui.theme.AppFont.CUSTOM) {
         com.pokedaisy.app.companion.ui.theme.AppFonts.set(com.pokedaisy.app.companion.ui.theme.AppFont.DEFAULT)
@@ -2161,6 +2168,31 @@ fun main(args: Array<String>) {
         Shot("$g-boxes", bw, bh, bd, companion("BOXES", snap = ::boxesSnapshot)),
         Shot("$g-boxes-detail", bw, bh, bd, companion("BOXES", snap = ::boxesSnapshot, items = true)) {
             onAllNodesWithContentDescription(speciesName(4), ignoreCase = true).onFirst().performClick()
+        },
+        // MOVE (Gold / Silver / Crystal): the summary's button, its box pick, and the message after the move.
+        Shot("$g-boxes-detail-move", bw, bh, bd, run {
+            val c = companion("BOXES", snap = ::boxesSnapshot, items = true)
+            ({ previewBoxMove = true; c() })
+        }) {
+            onAllNodesWithContentDescription(speciesName(4), ignoreCase = true).onFirst().performClick()
+        },
+        Shot("$g-boxes-move-pick", bw, bh, bd, run {
+            val c = companion("BOXES", snap = ::boxesSnapshot, items = true)
+            ({ previewBoxMove = true; c() })
+        }) {
+            onAllNodesWithContentDescription(speciesName(4), ignoreCase = true).onFirst().performClick()
+            waitForIdle()
+            onAllNodesWithText("MOVE", ignoreCase = true).onFirst().performClick()
+        },
+        Shot("$g-boxes-moved", bw, bh, bd, run {
+            val c = companion("BOXES", snap = ::boxesSnapshot, items = true)
+            ({ previewBoxMove = true; c() })
+        }) {
+            onAllNodesWithContentDescription(speciesName(4), ignoreCase = true).onFirst().performClick()
+            waitForIdle()
+            onAllNodesWithText("MOVE", ignoreCase = true).onFirst().performClick()
+            waitForIdle()
+            onAllNodesWithText("BOX2", substring = true).onFirst().performClick()
         },
         // WITHDRAW with a full party: the summary's button opens SWAP's party pick; a pick plays the swap, then says so.
         Shot("$g-boxes-swap", bw, bh, bd, companion("BOXES", snap = ::fullPartyBoxesSnapshot, items = true)) {

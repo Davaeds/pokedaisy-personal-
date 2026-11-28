@@ -98,6 +98,12 @@ sealed class GbField {
         return if (!pcFree(g)) BoxSwapResult.NOT_NOW else move(box)
     }
 
+    /** A move from box to box on [pcBox] where the bag's PC could open: NOT_NOW otherwise. */
+    fun pcMoveBetweenBoxes(g: GameCalls, from: Int, slot: Int, key: Long, to: Int): BoxMoveResult {
+        val box = pcBox ?: return BoxMoveResult.FAILED
+        return if (!pcFree(g)) BoxMoveResult.NOT_NOW else box.moveBetweenBoxes(g, from, slot, key, to)
+    }
+
     /** CHANGE BOX on [pcBox] (the game saves itself) where the bag's PC could open: NOT_NOW otherwise. */
     fun pcChangeBox(g: GameCalls, to: Int): BoxChangeResult {
         val box = pcBox ?: return BoxChangeResult.FAILED

@@ -692,6 +692,19 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         return field.takeIf { ok }
     }
 
+    @Volatile private var gbMoveCache: Pair<com.pokedaisy.app.companion.data.GbField, Boolean>? = null
+
+    /** The Game Boy game's move from box to box: the PC moves' code ([gbBoxField]) and InsertPokemonIntoBox's, checked on its own. */
+    private fun gbBoxMoveField(): com.pokedaisy.app.companion.data.GbField? {
+        val field = gbBoxField() ?: return null
+        val box = field.pcBox ?: return null
+        gbMoveCache?.let { (f, ok) -> if (f === field) return field.takeIf { ok } }
+        val ok = runCatching { box.moveMatches { off, len -> MgbaCore.pkRomRead(off, len) } }.getOrElse { return null }
+        Log.i("pokedaisy", "Game Boy box to box move: ${if (ok) "code found" else "code not found"}")
+        gbMoveCache = field to ok
+        return field.takeIf { ok }
+    }
+
     @Volatile private var gbItemCache: Pair<com.pokedaisy.app.companion.data.GbField, Boolean>? = null
 
     /** The Game Boy game's bag USE (Gen1ItemUse.kt, Gen2ItemUse.kt), its code checked in the cart once per game. */
@@ -940,6 +953,28 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                     // A rewind past it would put the old wCurBox back over the new box in SRAM (the next save loses a box).
                     if (!busy) MgbaCore.pkRewindDrop()
                     Log.i("pokedaisy", "Game Boy box change to $box: $res")
+                    runOnUiThread { done(res) }
+                }
+            }.start()
+        }
+
+        override fun canMoveBetweenBoxes() = gbBoxMoveField() != null
+
+        override fun moveBetweenBoxes(from: Int, slot: Int, personality: Long, to: Int, done: (com.pokedaisy.app.companion.data.BoxMoveResult) -> Unit) {
+            val field = gbBoxMoveField()
+            val r = rom
+            if (field == null || r == null || !::engine.isInitialized || !engine.running) return done(com.pokedaisy.app.companion.data.BoxMoveResult.FAILED)
+            if (telemetry.snapshot.value.inBattle) return done(com.pokedaisy.app.companion.data.BoxMoveResult.IN_BATTLE)
+            // The boxes are written in the battery RAM at once: the save file is backed up first, or nothing happens.
+            Thread {
+                if (!backUpSaveNow(r)) return@Thread runOnUiThread { done(com.pokedaisy.app.companion.data.BoxMoveResult.NO_BACKUP) }
+                engine.requestFieldItemJob(false) { calls, busy ->
+                    val res = if (busy) com.pokedaisy.app.companion.data.BoxMoveResult.NOT_NOW
+                    else runCatching { field.pcMoveBetweenBoxes(calls, from, slot, personality, to) }
+                        .getOrElse { Log.e("pokedaisy", "Game Boy box move failed", it); com.pokedaisy.app.companion.data.BoxMoveResult.FAILED }
+                    // A rewind past it would put wCurBox / sBox back in RAM but not the boxes in their places.
+                    if (!busy) MgbaCore.pkRewindDrop()
+                    Log.i("pokedaisy", "Game Boy box move $from:$slot -> $to: $res")
                     runOnUiThread { done(res) }
                 }
             }.start()

@@ -847,7 +847,25 @@ fun CompanionScreen(
                                         }
                                     }
                                 } else null,
+                                // MOVE to another box, the PC's MOVE PKMN W/O MAIL (Gold, Silver, Crystal).
+                                onMove = if (itemUse?.canMoveBetweenBoxes() == true && pcBoxes.boxes.size > 1) {
+                                    { inBox.getOrNull(lastBoxMon.value)?.let { boxesUi.moving = it } }
+                                } else null,
                             )
+                            val moveMon = boxesUi.moving
+                            if (itemUse != null && moveMon != null) {
+                                BoxMovePicker(pcBoxes, boxIndex, moveMon, onDismiss = { boxesUi.moving = null }, onPick = { to ->
+                                    boxesUi.moving = null
+                                    val slot = pcBoxes.boxes[boxIndex].mons.indexOf(moveMon)
+                                    val boxName = pcBoxes.boxes[to].name
+                                    if (slot >= 0) itemUse.moveBetweenBoxes(boxIndex, slot, moveMon.personality, to) { r ->
+                                        // Gone from this box: back on it, the message over it.
+                                        if (r == com.pokedaisy.app.companion.data.BoxMoveResult.MOVED) boxesUi.open = null
+                                        boxesUi.swapTitle = "MOVE"
+                                        boxesUi.swapMessage = boxMoveMessage(r, moveMon, boxName)
+                                    }
+                                })
+                            }
                             BoxSwapNotice(boxesUi)
                         } else if (paneKey == "BOXES/SWAP" && pcBoxes != null) {
                             val boxIndex = boxesUi.boxOf(pcBoxes)

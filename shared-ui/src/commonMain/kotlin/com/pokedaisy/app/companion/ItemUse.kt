@@ -89,6 +89,12 @@ interface ItemUse {
     /** Whether CHANGE BOX works here: another box made the current one, which saves the game (Crystal). */
     fun canChangeBox(): Boolean = false
 
+    /** MOVE on a box Pokémon's summary: from its box to another one's end (Gold, Silver, Crystal: the PC's MOVE PKMN). */
+    fun canMoveBetweenBoxes(): Boolean = false
+
+    fun moveBetweenBoxes(from: Int, slot: Int, personality: Long, to: Int, done: (com.pokedaisy.app.companion.data.BoxMoveResult) -> Unit) =
+        done(com.pokedaisy.app.companion.data.BoxMoveResult.FAILED)
+
     /** CHANGE BOX: box [box] becomes the current one and the game is saved, after a backup of the save file. */
     fun changeBox(box: Int, done: (com.pokedaisy.app.companion.data.BoxChangeResult) -> Unit) =
         done(com.pokedaisy.app.companion.data.BoxChangeResult.FAILED)
