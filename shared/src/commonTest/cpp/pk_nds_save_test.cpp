@@ -208,13 +208,43 @@ static bool testLinkedSavePreservesFileMode(const fs::path& folder)
     return true;
 }
 
+static bool testFolderWithoutNewFiles(const fs::path& folder)
+{
+    // A folder that takes no new file, the save in it writable: written in place, the folder left as it was.
+    if (geteuid() == 0) return true; // root writes anywhere
+    const auto locked = folder / "locked";
+    fs::create_directory(locked);
+    const auto path = locked / "inplace.sav";
+    CHECK(writeBaseline(path));
+    fs::permissions(locked, fs::perms::owner_read | fs::perms::owner_exec);
+    BatterySave save;
+    save.path = path.string();
+    save.update(newBattery.data(), newBattery.size());
+    const bool flushed = save.flush();
+    const auto after = readBattery(path);
+    const auto entries = std::distance(fs::directory_iterator(locked), fs::directory_iterator());
+    fs::permissions(locked, fs::perms::owner_all);
+    CHECK(flushed && !save.pending() && !save.failed());
+    CHECK(after == newBattery && entries == 1);
+    // No file yet there: nothing to write over, so it waits (pending) as before.
+    fs::permissions(locked, fs::perms::owner_read | fs::perms::owner_exec);
+    BatterySave fresh;
+    fresh.path = (locked / "new.sav").string();
+    fresh.update(newBattery.data(), newBattery.size());
+    const bool created = fresh.flush();
+    fs::permissions(locked, fs::perms::owner_all);
+    CHECK(!created && fresh.pending() && !fs::exists(fresh.path));
+    return true;
+}
+
 int main()
 {
     std::string pattern = (fs::temp_directory_path() / "pk-nds-save-test-XXXXXX").string();
     if (!mkdtemp(pattern.data())) return 1;
     const fs::path folder = pattern;
     const bool passed = testFaults(folder) && testDisabledAndEmptyWrites(folder) &&
-        testNewSaveAndDistinctTemporaryFiles(folder) && testLinkedSavePreservesFileMode(folder);
+        testNewSaveAndDistinctTemporaryFiles(folder) && testLinkedSavePreservesFileMode(folder) &&
+        testFolderWithoutNewFiles(folder);
     fs::remove_all(folder);
     if (passed) puts("pk_nds_save: all passed");
     return passed ? 0 : 1;

@@ -12,12 +12,35 @@
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
+// MoveFileExA only: no min / max macros, which would break melonDS's headers and std::min after this one.
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
 #include <windows.h>
 #else
 #include <unistd.h>
 #endif
 
 namespace pk::nds {
+
+// The folder takes no new file but the save itself can be written (some shared storage lets an app write a file it may
+// not create a neighbour of): the bytes go over the file where it is, never truncating it first, so a write that fails
+// part way leaves the old bytes after it rather than an empty file. Cut to the save's length only once it's all written.
+inline bool writeBatteryInPlace(const std::string& destination, const uint8_t* bytes, size_t count)
+{
+    FILE* file = fopen(destination.c_str(), "r+b");
+    if (!file) return false;
+    bool ok = fwrite(bytes, 1, count, file) == count && fflush(file) == 0;
+#ifdef _WIN32
+    ok = ok && _commit(_fileno(file)) == 0 && _chsize_s(_fileno(file), (long long) count) == 0;
+#else
+    ok = ok && ftruncate(fileno(file), (off_t) count) == 0 && fsync(fileno(file)) == 0;
+#endif
+    return fclose(file) == 0 && ok;
+}
 
 inline bool replaceBatteryFile(const std::string& path, const uint8_t* bytes, size_t count)
 {
@@ -37,6 +60,7 @@ inline bool replaceBatteryFile(const std::string& path, const uint8_t* bytes, si
     const std::string destination = resolved.string();
     // Replacing a directory entry can be allowed even if the existing file is write-protected.
 #ifdef _WIN32
+    const bool replacing = _access(destination.c_str(), 0) == 0;
     if (_access(destination.c_str(), 2) != 0 && errno != ENOENT) return false;
 #else
     struct stat existing {};
@@ -63,7 +87,7 @@ inline bool replaceBatteryFile(const std::string& path, const uint8_t* bytes, si
 #else
     const int fd = mkstemp(temporary.data());
 #endif
-    if (fd < 0) return false;
+    if (fd < 0) return replacing && writeBatteryInPlace(destination, bytes, count);
 
     // The original remains in place until the complete replacement is on disk and closed.
 #ifdef _WIN32
