@@ -836,6 +836,7 @@ void pk_ndsb_set_hm_free(bool) {}
 int pk_ndsb_action(int, const uint32_t[4]) { return 0; }
 int pk_ndsb_action_status(int) { return -1; }
 bool pk_ndsb_action_results(int, uint32_t*) { return false; }
+void pk_ndsb_action_cancel(void) {}
 
 void pk_ndsb_set_wild_off(bool off)
 {

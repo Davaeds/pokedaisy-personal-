@@ -1992,36 +1992,14 @@ class SettingsActivity : ComponentActivity() {
     private fun HiddenScreen(m: GbaTextMetrics, small: GbaTextMetrics) {
         @Suppress("UNUSED_EXPRESSION") revision
         val hidden = remember(revision) { RomFolder.hiddenRoms(this@SettingsActivity, prefs) }
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Hint(tr("Games hidden from the library with HIDE in their menu. Tap one to show it in the library again."), m, small)
-            OptionListWindow(m, Modifier.fillMaxWidth().weight(1f, fill = false)) {
-                if (hidden.isEmpty()) {
-                    GbaText(
-                        tr("NO HIDDEN GAMES"), OptionColors.muted, OptionColors.mutedShadow, m,
-                        modifier = Modifier.padding(horizontal = m.u * 8, vertical = m.u * 4),
-                    )
-                } else {
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
-                        hidden.forEachIndexed { i, rom ->
-                            OptionLine(
-                                GameTitles.label(this@SettingsActivity, prefs, rom), tk("SHOW"), selected = false, m,
-                                height = m.rowHeight * 1.2f, labelWeight = 0.8f, divider = i < hidden.lastIndex,
-                            ) {
-                                prefs.hiddenRoms = prefs.hiddenRoms - rom.absolutePath
-                                revision++
-                            }
-                        }
-                    }
-                }
-            }
-            if (hidden.size > 1) {
-                Spacer(Modifier.height(m.u * 4))
-                Row {
-                    Spacer(Modifier.weight(1f))
-                    OptionButton(tk("SHOW ALL"), m, onClick = { prefs.hiddenRoms = emptySet(); revision++ })
-                }
-            }
-        }
+        com.pokedaisy.app.companion.ui.HiddenGamesPage(
+            hidden = hidden,
+            label = { GameTitles.label(this@SettingsActivity, prefs, it) },
+            m = m,
+            small = small,
+            onUnhide = { rom -> prefs.hiddenRoms = prefs.hiddenRoms - rom.absolutePath; revision++ },
+            onShowAll = { prefs.hiddenRoms = emptySet(); revision++ },
+        )
     }
 
     /** A hard-wrapped paragraph as running text; a "- " / "(a)" / "1." line starts a new one. */

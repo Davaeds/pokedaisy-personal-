@@ -24,6 +24,71 @@ import com.pokedaisy.app.gameAudioGain
 import com.pokedaisy.app.game.GameViewController
 
 private val IOS_FF_MUSIC_MODES = FfMusicMode.entries
+private val IOS_DS_GAME_SPEEDS = com.pokedaisy.app.companion.PlaybackPolicy.SPEED_STEPS.filter { it >= 0.5f }.sorted()
+
+/**
+ * Crash-safe POSIX marker file for DS GPU 3D sessions: unlike NSUserDefaults (flushed asynchronously
+ * over XPC to cfprefsd), an fsynced POSIX file in Caches survives an immediate SIGSEGV/SIGABRT inside
+ * Metal/ANGLE. Stays armed for the entire active DS GPU > 1x run and is cleared only on clean suspend,
+ * clean core stop, or switching back to 1x — never prematurely after a few 2D boot frames.
+ */
+internal object DsGpuBootGuard {
+    private val defaultDir: String by lazy {
+        platform.Foundation.NSSearchPathForDirectoriesInDomains(
+            platform.Foundation.NSCachesDirectory,
+            platform.Foundation.NSUserDomainMask,
+            true,
+        ).firstOrNull() as? String ?: platform.Foundation.NSTemporaryDirectory()
+    }
+
+    internal var dirOverride: String? = null
+
+    private fun markerDir(): String = dirOverride ?: defaultDir
+
+    private fun markerPath(): String = "${markerDir()}/ds_gpu_booting"
+
+    fun isArmed(): Boolean = platform.posix.access(markerPath(), platform.posix.F_OK) == 0
+
+    @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+    fun arm() {
+        val dir = markerDir()
+        platform.Foundation.NSFileManager.defaultManager.createDirectoryAtPath(
+            dir,
+            withIntermediateDirectories = true,
+            attributes = null,
+            error = null,
+        )
+        val fd = platform.posix.open(markerPath(), platform.posix.O_CREAT or platform.posix.O_WRONLY or platform.posix.O_TRUNC, 0x180)
+        if (fd >= 0) {
+            platform.posix.fsync(fd)
+            platform.posix.close(fd)
+        }
+    }
+
+    fun clear() {
+        platform.posix.unlink(markerPath())
+    }
+
+    internal var recoveredAtLaunch: Boolean = false
+        private set
+
+    fun clearRecovered() {
+        recoveredAtLaunch = false
+    }
+
+    /** If a previous session crashed while DS GPU > 1x was armed, resets [prefs].dsResolution to 1x and clears the marker. */
+    fun recoverIfArmed(
+        prefs: com.pokedaisy.app.Prefs = iosPreferences,
+        flush: () -> Unit = { NSUserDefaults.standardUserDefaults.synchronize() },
+    ): Boolean {
+        if (!isArmed()) return false
+        recoveredAtLaunch = true
+        prefs.dsResolution = 1
+        flush()
+        clear()
+        return true
+    }
+}
 
 /**
  * The companion's SETTINGS on the iPad: shared battle and appearance options, playback and sound, kept in the
@@ -31,7 +96,7 @@ private val IOS_FF_MUSIC_MODES = FfMusicMode.entries
  */
 internal class IosCompanionSettings(
     private val romPath: String?,
-    /** The ROM header's game code (BPEE...), for LANGUAGE's AUTO; null for a Game Boy cart. */
+    /** The ROM header's game code (BPEE / CPUE...), for LANGUAGE's AUTO; null for a Game Boy cart. */
     private val romCode: String?,
     private val game: GameViewController?,
     private val onClose: () -> Unit,
@@ -44,9 +109,18 @@ internal class IosCompanionSettings(
     private val presentFrom: () -> platform.UIKit.UIViewController? = { game?.view?.window?.rootViewController },
     private val looks: PlayerLookSession? = null,
     private val tradeSupported: () -> Boolean = { false },
+    private val dsHmSupported: () -> Boolean = { false },
+    private val quickHatchAvailable: () -> Boolean = { false },
+    private val levelUpAll: () -> com.pokedaisy.app.companion.FieldLevelUpAll? = { null },
     private val coop: IosCoopGame? = null,
+    private val nds: Boolean = false,
+    private val prefs: com.pokedaisy.app.Prefs = iosPreferences,
+    private val gameSettingsStore: com.pokedaisy.app.companion.GameSettingsStore? = null,
+    private val onResetGameSettings: () -> Unit = {},
+    private val onEditHud: (() -> Unit)? = null,
+    private val onAnswerBattleRetry: (Boolean) -> Unit = {},
     private val stored: com.pokedaisy.app.companion.PrefsCompanionSettings =
-        com.pokedaisy.app.companion.PrefsCompanionSettings(iosPreferences,
+        com.pokedaisy.app.companion.PrefsCompanionSettings(prefs,
             languageRomCode = { romCode }, allowDisableResume = onDisableResume),
 ) : CompanionSettings, com.pokedaisy.app.companion.StoredCompanionSettings by stored {
     override val playerLookSupported get() = looks?.supported == true
@@ -74,7 +148,7 @@ internal class IosCompanionSettings(
     override fun setPlayerLook(look: String?) { if (coop?.refuseBattle() != true) looks?.select(look) }
 
     var canAutoRefill: () -> Boolean = { false }
-    override val repelRefill get() = iosPreferences.repelRefill
+    override val repelRefill get() = prefs.repelRefill
     override val repelRefillSupported get() = canAutoRefill()
     override val repelRefillBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_AUTO_REFILL)
     override fun setRepelRefill(on: Boolean) { playback()?.autoRefill?.set(on) }
@@ -87,9 +161,9 @@ internal class IosCompanionSettings(
     private fun flight() = playback()?.flight
     override val flyStyleSupported get() = flight()?.support() != null
     override val flightBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_FLIGHT)
-    override val flyStyle get() = flight()?.style ?: iosPreferences.flyStyle
+    override val flyStyle get() = flight()?.style ?: prefs.flyStyle
     override fun setFlyStyle(style: com.pokedaisy.app.companion.FlyStyle) { flight()?.setStyle(style) }
-    override val flightArea get() = flight()?.areaMode ?: iosPreferences.flightArea
+    override val flightArea get() = flight()?.areaMode ?: prefs.flightArea
     override fun setFlightArea(mode: com.pokedaisy.app.companion.FlightAreaMode) { flight()?.setArea(mode) }
     override val flightVehicle get() = flight()?.vehicle ?: com.pokedaisy.app.companion.data.FlightVehicle.BIRD
     override fun setFlightVehicle(vehicle: com.pokedaisy.app.companion.data.FlightVehicle) { flight()?.setVehicle(vehicle) }
@@ -119,13 +193,20 @@ internal class IosCompanionSettings(
     override val lowHpBeepBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_LOW_HP_BEEP)
     override val fieldPoisonSupported get() = playback()?.options?.fieldPoisonSupported == true
     override val fieldPoisonBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_FIELD_POISON)
-    override val battleRetry get() = iosPreferences.battleRetry
+    override val battleRetry get() = prefs.battleRetry
     override val battleRetryAsking get() = playback()?.battleRetry?.asking == true
     override val battleRetryBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_BOSS_RETRY)
     override fun setBattleRetry(on: Boolean) { playback()?.battleRetry?.set(on) }
-    override val shinyAlert get() = iosPreferences.shinyAlert
+    override fun answerBattleRetry(retry: Boolean) = onAnswerBattleRetry(retry)
+    private var itemPopupsState by mutableStateOf(prefs.itemPopups)
+    override val itemPopups get() = itemPopupsState
+    override fun setItemPopups(on: Boolean) {
+        prefs.itemPopups = on
+        itemPopupsState = on
+    }
+    override val shinyAlert get() = prefs.shinyAlert
     override val shinyHuntCount get() = playback()?.shinyAlert?.count ?: 0
-    override val shinyAlertSupported get() = playback()?.shiny?.supported == true
+    override val shinyAlertSupported get() = playback()?.shinyAlertSupported(PokeDaisyHost.telemetry.snapshot.value.game) == true
     override val shinyAlertBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_SHINY_ALERT)
     override fun setShinyAlert(on: Boolean) { playback()?.shinyAlert?.set(on) }
     override val raIcons get() = iosPreferences.raIcons
@@ -143,8 +224,27 @@ internal class IosCompanionSettings(
     override val dayNightBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_DAY_NIGHT)
     override val gamePickBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_GAME_PICKER)
     override val shownRows get() = SharedSetting.available(
-        running = game != null, cheats = cheatHost()?.supported == true, gba = romCode != null,
+        running = game != null, cheats = cheatHost()?.supported == true, gba = romCode != null && !nds,
     )
+    fun syncFromPrefs() {
+        stored.refresh()
+        ffToggle = prefs.ffToggled
+        itemPopupsState = prefs.itemPopups
+        game?.rewindEnabled = !nds && rewind
+        playback()?.autoRefill?.refresh()
+        playback()?.battleRetry?.refresh()
+        applyPlayback()
+        optionsChanged()
+        gameScreen()?.refreshPicture()
+        gameScreen()?.refreshDsLayout()
+    }
+
+    override val gameSettings get() = gameSettingsStore?.takeIf {
+        game != null && com.pokedaisy.app.companion.FlaggedFeatures.gameSettings
+    }?.control {
+        syncFromPrefs()
+        onResetGameSettings()
+    }
 
     override val cheats get() = cheatHost()?.list.orEmpty()
     override fun setCheatsEnabled(on: Boolean) {
@@ -154,6 +254,7 @@ internal class IosCompanionSettings(
     }
     override val cheatsBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_CHEATS)
     override val cheatsEditable get() = cheatHost()?.editable == true
+    override val cheatsDs get() = nds
     override fun setCheatEnabled(index: Int, on: Boolean) {
         if (coop?.refuseCheats(on) != true) cheatHost()?.setEnabled(index, on)
     }
@@ -172,11 +273,12 @@ internal class IosCompanionSettings(
     }
 
     var optionsChanged: () -> Unit = {}
+    override val rewindSupported get() = !nds
     override val rewindBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_REWIND)
     override fun setRewind(on: Boolean) {
         stored.setRewind(on)
         releaseRewind()
-        game?.rewindEnabled = rewind
+        game?.rewindEnabled = !nds && rewind
     }
     var actions: com.pokedaisy.app.companion.GameActions? = null
     var rewindUnavailable: () -> Unit = {}
@@ -189,20 +291,35 @@ internal class IosCompanionSettings(
         game?.revokeRewind()
     }
     override val autoRunBuiltIn get() = hasRunningGame && activeGame in com.pokedaisy.app.companion.data.GAMES_WITH_OWN_AUTO_RUN
-    override val runIndoorsSupported get() = fieldReadable && com.pokedaisy.app.companion.data.GameField.supportsRunIndoors(romCode.orEmpty())
+    override val runIndoorsSupported get() = !nds && fieldReadable && com.pokedaisy.app.companion.data.GameField.supportsRunIndoors(romCode.orEmpty())
     override val wildEncountersSupported get() = fieldReadable && options()?.wildFlagFound == true ||
-        playback()?.gameBoyFields?.available == true
+        playback()?.gameBoyFields?.available == true || (nds && fieldReadable)
     override val fieldOptionsBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(
         if (playback()?.gameBoyFields?.available == true) com.pokedaisy.app.companion.NewFeatures.IOS_GB_ENCOUNTERS
         else com.pokedaisy.app.companion.NewFeatures.IOS_FIELD_OPTIONS)
     override val gameplayModifiersBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_GAMEPLAY_MODIFIERS)
-    override val hmFreeSupported get() = options()?.hmFreeSupported == true
+    override val hmFreeSupported get() = options()?.hmFreeSupported == true || dsHmSupported()
+    override val runningShoesSupported get() = options()?.runningShoesSupported == true
+    override val quickHatchSupported get() = quickHatchAvailable()
+    override val wildPinSupported get() = PokeDaisyHost.telemetry.snapshot.value.let {
+        !it.unsupported && com.pokedaisy.app.companion.data.WildPin.offered(it.guideTables)
+    }
+    override val levelUpAllSupported get() = levelUpAll()?.supported() == true
+    override fun levelUpOffer(done: (com.pokedaisy.app.companion.data.LevelUpOffer?) -> Unit) =
+        levelUpAll()?.offer(done) ?: done(null)
+    override fun levelUpApply(
+        planned: List<com.pokedaisy.app.companion.data.PlannedRaise>,
+        rules: com.pokedaisy.app.companion.data.LevelUpRules,
+        done: (com.pokedaisy.app.companion.data.LevelUpResult) -> Unit,
+    ) = levelUpAll()?.apply(planned, rules, done) ?: done(com.pokedaisy.app.companion.data.LevelUpResult.FAILED)
     override val expShareSupported get() = options()?.expShareSupported == true
     override val expShareModernSupported get() = options()?.expShareSupported == true && options()?.discovery?.exp?.modern != null
     override val levelCapSupported get() = options()?.levelCapSupported == true
     override val levelCapLevel get() = options()?.levelCapNow?.level
-    override val instantTextSupported get() = options()?.instantTextSupported == true
-    override val reusableTmsSupported get() = options()?.reusableTmsSupported == true
+    private fun dsCodeModsSupported(): Boolean =
+        nds && playback()?.blocked != true && com.pokedaisy.app.companion.data.DsWildRates.supportsCodeMods(romCode)
+    override val instantTextSupported get() = options()?.instantTextSupported == true || dsCodeModsSupported()
+    override val reusableTmsSupported get() = options()?.reusableTmsSupported == true || dsCodeModsSupported()
     override val reusableTmsBuiltIn get() = hasRunningGame && com.pokedaisy.app.companion.data.ReusableTms.builtIn
     override val tradeEvolutionsSupported get() = tradeSupported()
     override val tradeEvolutionsBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_TRADE_EVOLUTION)
@@ -242,12 +359,13 @@ internal class IosCompanionSettings(
     override val touchStage get() = readTouchStage()
     override val touchStageInOtherOrientation get() = touchStage?.let {
         gameScreen()?.previewStage(otherOrientation = true) ?:
-            com.pokedaisy.app.companion.ui.gamePanelLayout(it.h, it.w, it.dp, gameBoy = it.gameBoy, underGame = IosTouchPreferences.underGame, style = IosTouchPreferences.style)
+            com.pokedaisy.app.companion.ui.gamePanelLayout(it.h, it.w, it.dp, gameBoy = it.gameBoy, underGame = IosTouchPreferences.underGame, style = IosTouchPreferences.style, ds = it.ds)
     }
     override val touchControlsShown get() = IosTouchPreferences.visible
     override fun setPortraitUnderGame(on: Boolean) = IosTouchPreferences.setUnderGame(on)
     override val uprightUnderGame get() = IosTouchPreferences.underGame
     override fun editTouchLayout() = onEditTouch()
+    override val editHudLayout: (() -> Unit)? get() = onEditHud.takeIf { game != null }
     override fun feelVibration(strength: Int) = IosTouchPreferences.feel(strength)
 
     override val resumeGamesEditable = true
@@ -283,11 +401,11 @@ internal class IosCompanionSettings(
     override fun closeGame() = onClose()
     override fun restartGame() = onRestart()
 
-    override val lastBallButton get() = iosPreferences.lastBallButton
+    override val lastBallButton get() = prefs.lastBallButton
     override val lastBallBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_LAST_BALL)
     override fun setLastBallButton(on: Boolean) {
         val ball = playback()?.lastBall
-        if (ball != null) ball.set(on) else iosPreferences.lastBallButton = on
+        if (ball != null) ball.set(on) else prefs.lastBallButton = on
     }
 
     override val battleButtonsBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_BATTLE_BUTTONS)
@@ -296,7 +414,7 @@ internal class IosCompanionSettings(
 
     override val playbackBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IPAD_PLAYBACK)
 
-    private var ffToggle by mutableStateOf(iosPreferences.ffToggled)
+    private var ffToggle by mutableStateOf(prefs.ffToggled)
     override val ffToggled get() = ffToggle
     private var ffHeld by mutableStateOf(false)
     var slowmoHeld by mutableStateOf(false)
@@ -320,7 +438,8 @@ internal class IosCompanionSettings(
     private fun applyPlayback() {
         val game = game ?: return
         val requested = com.pokedaisy.app.companion.PlaybackPolicy.requestedSpeed(ffActive, ffMaxSpeed, slowmoHeld, gameSpeed)
-        game.speed = if (requested.isInfinite()) 0.0 else requested.toDouble()
+        val clamped = if (nds && !requested.isInfinite() && requested > 0f && requested < 0.5f) 0.5f else requested
+        game.speed = if (clamped.isInfinite()) 0.0 else clamped.toDouble()
         game.volume = gameAudioGain(gameVolume, gameMuted)
         game.muted = gameMuted
         val music = ffMusicMode
@@ -329,10 +448,19 @@ internal class IosCompanionSettings(
     }
 
     override fun setFfToggled(on: Boolean) { ffToggle = on; stored.setFfToggled(on) }
-    override val gameSpeed: Float get() = if (romPath == null) 1f else d.floatForKey("game_speed:$romPath").takeIf { it in gameSpeeds } ?: 1f
+    override val gameSpeeds: List<Float> get() = if (nds) IOS_DS_GAME_SPEEDS else super.gameSpeeds
+    override val gameSpeed: Float get() {
+        if (romPath == null) return 1f
+        val raw = d.floatForKey("game_speed:$romPath")
+        if (raw in gameSpeeds) return raw
+        if (nds && raw > 0f && raw < 0.5f) return 0.5f
+        return 1f
+    }
     override fun setGameSpeed(v: Float) {
-        if (romPath == null || v !in gameSpeeds) return
-        d.setFloat(v, "game_speed:$romPath"); applyPlayback()
+        if (romPath == null) return
+        val target = if (nds && v > 0f && v < 0.5f) 0.5f else v
+        if (target !in gameSpeeds) return
+        d.setFloat(target, "game_speed:$romPath"); applyPlayback()
     }
 
     override val ffMusicModes get() = IOS_FF_MUSIC_MODES
@@ -344,7 +472,11 @@ internal class IosCompanionSettings(
     override val fieldReadable get() = playback()?.fieldReadable == true
     override val fieldMovesReadable get() = playback()?.fieldMovesReadable == true
     override val gameButtonsBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_GAME_BINDINGS)
-    override val buttonGroup = GbaControls.Group.GBA
+    override val buttonGroup: GbaControls.Group? get() = when {
+        game == null -> null
+        nds -> GbaControls.Group.DS
+        else -> GbaControls.Group.GBA
+    }
     override fun gbaControlBindings() = bindings.gameButtons()
     override fun setGbaControlBinding(btn: GbaControls.Btn, keyName: String) {
         bindings.setGameButton(btn, keyName)
@@ -352,14 +484,52 @@ internal class IosCompanionSettings(
     override fun clearGbaControlBinding(btn: GbaControls.Btn) {
         bindings.clearGameButton(btn)
     }
-    override val hotkeyActions get() = com.pokedaisy.app.companion.GameActions.BASIC_ACTIONS + listOf(com.pokedaisy.app.Hotkeys.Action.QUICK_MENU, com.pokedaisy.app.Hotkeys.Action.ZOOM, com.pokedaisy.app.Hotkeys.Action.FREE_FLIGHT)
+    override fun resetGbaControls() = bindings.resetGameButtons()
+    override fun resetHotkeys() = bindings.resetHotkeys()
+    override val dsResolution: Int? get() = if (nds || game == null) prefs.dsResolution else null
+    override val dsGpuAvailable: Boolean get() = com.pokedaisy.app.core.PkApiCore.ndsGpuSupported != 0
+    override fun setDsResolution(scale: Int) {
+        if (!nds && game != null) return
+        val clamped = scale.coerceIn(1, 8)
+        DsGpuBootGuard.clearRecovered()
+        prefs.dsResolution = clamped
+        if (clamped > 1 && game != null) {
+            DsGpuBootGuard.arm()
+        }
+        game?.ndsScale = clamped
+    }
+    override val dsCpuBoost: Boolean? get() = if (nds) prefs.dsCpuBoost else null
+    override val dsCpuBoostBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_DS_CPU_BOOST)
+    override fun setDsCpuBoost(on: Boolean) {
+        if (!nds) return
+        prefs.dsCpuBoost = on
+        game?.ndsCpuBoost = on
+    }
+    override val dsLayout: com.pokedaisy.app.companion.DsLayout? get() = if (nds) prefs.dsLayout else null
+    override val dsLayoutBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_DS_LAYOUT)
+    override fun setDsLayout(layout: com.pokedaisy.app.companion.DsLayout) {
+        if (!nds) return
+        prefs.dsLayout = layout
+        gameScreen()?.refreshDsLayout()
+    }
+    override val hotkeyActions get() = com.pokedaisy.app.companion.GameActions.BASIC_ACTIONS + listOf(
+        com.pokedaisy.app.Hotkeys.Action.QUICK_MENU,
+        com.pokedaisy.app.Hotkeys.Action.ZOOM,
+        com.pokedaisy.app.Hotkeys.Action.SOFT_RESET,
+        com.pokedaisy.app.Hotkeys.Action.CLOSE_APP,
+        com.pokedaisy.app.Hotkeys.Action.FREE_FLIGHT,
+        com.pokedaisy.app.Hotkeys.Action.TOUCH_SCREEN,
+        com.pokedaisy.app.Hotkeys.Action.DS_LAYOUT,
+    )
     override val quickMenuSupportedActions get() = setOf(
         com.pokedaisy.app.companion.QuickAction.PC, com.pokedaisy.app.companion.QuickAction.FLY, com.pokedaisy.app.companion.QuickAction.FLIGHT,
         com.pokedaisy.app.companion.QuickAction.HEAL, com.pokedaisy.app.companion.QuickAction.FLASH,
         com.pokedaisy.app.companion.QuickAction.REPEL, com.pokedaisy.app.companion.QuickAction.WILD,
         com.pokedaisy.app.companion.QuickAction.BIKE, com.pokedaisy.app.companion.QuickAction.ROD,
         com.pokedaisy.app.companion.QuickAction.SAVE_STATE, com.pokedaisy.app.companion.QuickAction.LOAD_STATE,
-        com.pokedaisy.app.companion.QuickAction.FF, com.pokedaisy.app.companion.QuickAction.COMPANION)
+        com.pokedaisy.app.companion.QuickAction.FF, com.pokedaisy.app.companion.QuickAction.TURBO,
+        com.pokedaisy.app.companion.QuickAction.COMPANION,
+        com.pokedaisy.app.companion.QuickAction.TOUCH_SCREEN)
     override val quickMenuBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.REGISTERED_ITEMS)
         ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_GB_FIELD_ACTIONS)
         ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_GB_ENCOUNTERS)
@@ -367,6 +537,11 @@ internal class IosCompanionSettings(
         ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_HEAL)
         ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_QUICK_MENU)
     override val hotkeysBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_GAME_HOTKEYS)
+    override fun hotkeyBadge(action: Hotkeys.Action): String? = when (action) {
+        Hotkeys.Action.TOUCH_SCREEN, Hotkeys.Action.DS_LAYOUT ->
+            com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_DS_LAYOUT)
+        else -> null
+    }
     // Preserve the old triggers as L/R until the player opts in to emulator shortcuts.
     override fun setHotkeysEnabled(on: Boolean) { stored.setHotkeysEnabled(on); reloadBindings() }
     override fun hotkeyBindings() = bindings.hotkeys()
@@ -386,7 +561,7 @@ internal class IosCompanionSettings(
     }
     override val wideSupported get() = game?.wideSupported == true && playback()?.blocked != true
     override val pictureBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_EXPAND)
-    var cameraRomKey = ""
+    @kotlin.concurrent.Volatile var cameraRomKey = ""
     override val zoomSteps get() = game?.camera?.zoomFactors().orEmpty()
     override val zoomLevel get() = game?.camera?.level ?: 0
     override fun setZoomLevel(level: Int) = changeZoom(level)
@@ -397,18 +572,18 @@ internal class IosCompanionSettings(
         if (game.expanded) game.camera.changeExpandedZoom(iosPreferences, cameraRomKey, step)
     }
 
-    override val lookAround get() = iosPreferences.lookAround
-    override fun setLookAround(on: Boolean) { iosPreferences.lookAround = on; gameScreen()?.refreshPicture() }
-    override val expandZoomOnText get() = iosPreferences.expandZoomOnText
-    override fun setExpandZoomOnText(on: Boolean) { iosPreferences.expandZoomOnText = on; gameScreen()?.refreshPicture() }
+    override val lookAround get() = prefs.lookAround
+    override fun setLookAround(on: Boolean) { prefs.lookAround = on; gameScreen()?.refreshPicture() }
+    override val expandZoomOnText get() = prefs.expandZoomOnText
+    override fun setExpandZoomOnText(on: Boolean) { prefs.expandZoomOnText = on; gameScreen()?.refreshPicture() }
     override val overlayChoices get() = IosOverlays.choices.map { (choice, label) -> choice.key to label }
-    override val overlay get() = iosPreferences.overlay
+    override val overlay get() = prefs.overlay
     override val overlayRevision get() = IosOverlays.revision
     override val overlayBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_OVERLAY_IMPORTS)
         ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_SCREEN_BORDERS)
     override fun setOverlay(key: String) {
         if (key.isNotEmpty() && com.pokedaisy.app.overlay.OverlayChoice.of(key) == com.pokedaisy.app.overlay.OverlayChoice.None) return
-        iosPreferences.overlay = key
+        prefs.overlay = key
         gameScreen()?.refreshPicture()
     }
     override val importOverlay: (((com.pokedaisy.app.companion.OverlayImport.Completed) -> Unit) -> Unit) get() = { done ->

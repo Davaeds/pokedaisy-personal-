@@ -11,8 +11,12 @@ internal object IosTouchSkins {
     private val imports by lazy {
         TouchSkinSession(store, { IosTouchPreferences.style }, { IosTouchPreferences.style = it })
     }
-    fun selected(gameBoy: Boolean, shown: Boolean = true) = if (!shown) null else
-        IosTouchPreferences.style.skinFor(if (gameBoy) SkinSystem.GB else SkinSystem.GBA)?.let(store::load)
+    fun selected(gameBoy: Boolean, shown: Boolean = true, ds: Boolean = false) = if (!shown) null else
+        IosTouchPreferences.style.skinFor(when {
+            ds -> SkinSystem.DS
+            gameBoy -> SkinSystem.GB
+            else -> SkinSystem.GBA
+        })?.let(store::load)
 
     fun pick(from: UIViewController, before: () -> Unit, done: (Pair<String, String>?) -> Unit) {
         IosFileImports.pick(from, before, read = imports::import, done = { result ->

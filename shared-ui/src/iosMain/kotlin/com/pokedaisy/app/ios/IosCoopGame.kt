@@ -41,7 +41,10 @@ import com.pokedaisy.app.companion.ui.CoopOverlayState
 import com.pokedaisy.app.companion.ui.MenuKey
 import com.pokedaisy.app.core.PkApiCore
 import com.pokedaisy.app.core.PkCoopCore
+import kotlin.concurrent.Volatile
 import kotlin.time.TimeSource
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -52,12 +55,14 @@ import kotlinx.coroutines.withContext
 import okio.FileSystem
 import okio.Path
 
-/** Binds the shared co-op game to the iOS controller, whose frame and UI callbacks run on main. */
+/** Binds the shared co-op game to the iOS controller, routing native work onto the dedicated emulator thread. */
 internal class IosCoopGame(
     private val rom: Path,
     private val save: Path,
     private val files: Path,
     private val look: PlayerLookSession,
+    private val postToEmu: (() -> Unit) -> Unit,
+    private val runBetweenFrames: (Long, () -> Unit) -> Boolean,
     private val setFrameGate: (((Int) -> Int?)?) -> Unit,
 ) {
     private val endpoint = IosCoopHost.session
@@ -67,8 +72,8 @@ internal class IosCoopGame(
     private fun now() = startedAt.elapsedNow().inWholeMilliseconds
     private val battle = CoopBattleSession(::now) { PkCoopCore }
     val overlay = CoopOverlayState()
-    private var hook: CoopFrameHook? = null
-    private var startupPending = false
+    @Volatile private var hook: CoopFrameHook? = null
+    @Volatile private var startupPending = false
     private val startup = CoopGameStartup { pending ->
         startupPending = pending
         setFrameGate(if (pending) ({ _: Int -> null }) else if (engaged) ::beforeFrame else null)
@@ -81,58 +86,70 @@ internal class IosCoopGame(
     )
     private val settings = CoopGameSettings(
         startup = startup,
-        ownSave = { pair?.ownSave },
+        ownSave = { activePair?.ownSave },
         refuseBattle = ::refuseBattle,
         pauseBattles = shutdown::stopBattle,
         resumeBattles = shutdown::resume,
         detach = shutdown::detachAfterEndpointStop,
     )
-    private var started = false
+    @Volatile private var started = false
+    @Volatile private var activePair: CoopPair? = null
     private var pair by mutableStateOf<CoopPair?>(null)
+    @Volatile private var activeLock: CoopLock? = null
     var storyLock by mutableStateOf<CoopLock?>(null)
         private set
-    val partnerName get() = pair?.partner?.name ?: tr("Partner")
-    val engaged get() = pair != null
+    val partnerName get() = activePair?.partner?.name ?: tr("Partner")
+    val engaged get() = activePair != null
     val battleActive get() = battle.busy
     val blocksLoad get() = startupPending || CoopGuards.statesBlocked
-    private var presence: CoopPresence? = null
+    @Volatile private var presence: CoopPresence? = null
+    private val artLock = SynchronizedObject()
     private val art = mutableMapOf<Pair<Boolean, LookChar?>, ByteArray?>()
     private var artJob: Job? = null
 
     private val emulation = object : CoopEmu {
-        override fun post(job: () -> Unit) { scope.launch { job() } }
-        override fun runBetweenFrames(waitMs: Long, job: () -> Unit): Boolean {
-            job() // The caller and frame callbacks share the main thread.
-            return true
-        }
+        override fun post(job: () -> Unit) { postToEmu(job) }
+        override fun runBetweenFrames(waitMs: Long, job: () -> Unit): Boolean =
+            this@IosCoopGame.runBetweenFrames(waitMs, job)
     }
 
     fun start(code: String?, revision: Int, cheatsLoaded: () -> Boolean) {
         if (started || shutdown.detached) return
         started = true
-        endpoint.bindGameSettings(settings)
         val fs = FileSystem.SYSTEM
         val size = fs.metadataOrNull(rom)?.size ?: 0L
-        if (!CoopEndpointSession.mayBeRetailEmerald(code, size)) {
-            endpoint.startUnsupportedGame()
-            return
+        val retail = CoopEndpointSession.mayBeRetailEmerald(code, size)
+        if (retail) {
+            // Gate frames immediately before the first emulator frame runs while async pairing resolution completes.
+            startupPending = true
+            setFrameGate { _: Int -> null }
         }
-        startup.start(scope, resolve = {
-            withContext(Dispatchers.Default) {
-                val hash = coopRetailSha1(code, revision, size, { RomIdentityReader.forPath(rom).sha1() }) { fs.source(rom) }
-                val selection = endpoint.lookupGame(hash, save)
-                selection to selection.decide(false).pair?.let { makeStoryLock(it.ownSave, it) }
+        scope.launch {
+            if (shutdown.detached) return@launch
+            endpoint.bindGameSettings(settings)
+            if (!retail) {
+                endpoint.startUnsupportedGame()
+                return@launch
             }
-        }) { (selection, lock) ->
-            val decision = selection.decide(cheatsLoaded())
-            val paired = decision.pair
-            if (paired != null && lock != null) attach(paired.ownSave, paired, lock)
-            endpoint.startForGame(decision)
+            startup.start(scope, resolve = {
+                withContext(Dispatchers.Default) {
+                    val hash = coopRetailSha1(code, revision, size, { RomIdentityReader.forPath(rom).sha1() }) { fs.source(rom) }
+                    val selection = endpoint.lookupGame(hash, save)
+                    selection to selection.decide(false).pair?.let { makeStoryLock(it.ownSave, it) }
+                }
+            }) { (selection, lock) ->
+                val decision = selection.decide(cheatsLoaded())
+                val paired = decision.pair
+                if (paired != null && lock != null) attach(paired.ownSave, paired, lock)
+                endpoint.startForGame(decision)
+            }
         }
     }
 
     private fun attach(id: CoopSaveId, paired: CoopPair, lock: CoopLock) {
+        activePair = paired
         pair = paired
+        com.pokedaisy.app.companion.WildPins.host?.unpin()
         val channel = CoopPresenceChannel(link)
         presence = CoopPresence(IosPartnerCore, ::now, ::partnerArt).also { player ->
             player.link = channel
@@ -147,6 +164,7 @@ internal class IosCoopGame(
             override fun setHook(hook: CoopFrameHook?) { this@IosCoopGame.hook = hook }
         }, link, EMERALD_COOP_SHA1)
 
+        activeLock = lock
         storyLock = lock
         lock.start()
         scope.launch { link.messages.collect(lock::onMessage) }
@@ -159,7 +177,7 @@ internal class IosCoopGame(
 
     private val battleField = EmeraldBattleField(
         PkApiCore::read, PkCoopCore::partnerPosition, { presence?.lastReceived },
-        { (storyLock?.ui?.value?.waiting as? LockWait.AtStory)?.eventId },
+        { (activeLock?.ui?.value?.waiting as? LockWait.AtStory)?.eventId },
     )
 
     private fun gameFacts(id: CoopSaveId, paired: CoopPair) = object : CoopGlueEnv, CoopBattleField by battleField {
@@ -169,7 +187,7 @@ internal class IosCoopGame(
         override fun beforeSave() = runCatching { StateFiles.backupBattery(save) != null }.getOrDefault(false)
         override fun busyChanged(busy: Boolean) { IosAchievements.session.coopBattle = busy }
 
-        override fun playTogetherOnly() = storyLock?.ui?.value?.locked == true
+        override fun playTogetherOnly() = activeLock?.ui?.value?.locked == true
         override fun pairKey() = id.key + ":" + paired.partner.peer.hex
         override fun catchStore() = FileCatchStore(IosCoopHost.directory() / "catches.txt")
         override fun log(text: String) = coopLog(text)
@@ -178,10 +196,13 @@ internal class IosCoopGame(
 
     private fun partnerArt(female: Boolean, look: LookChar?): ByteArray? {
         val key = female to look
-        if (key in art || artJob?.isActive == true) return art[key]
-        artJob = scope.launch {
-            art[key] = withContext(Dispatchers.Default) {
-                runCatching { PartnerArt.build(files, rom.readBytes(), female, look) }.getOrNull()
+        synchronized(artLock) {
+            if (key in art || artJob?.isActive == true) return art[key]
+            artJob = scope.launch {
+                val built = withContext(Dispatchers.Default) {
+                    runCatching { PartnerArt.build(files, rom.readBytes(), female, look) }.getOrNull()
+                }
+                synchronized(artLock) { art[key] = built }
             }
         }
         return null
@@ -190,7 +211,7 @@ internal class IosCoopGame(
     fun beforeFrame(keys: Int): Int? {
         val running = hook ?: return keys
         val allowed = running.beforeFrame(keys)
-        storyLock?.onFrame()
+        activeLock?.onFrame()
         return allowed.takeUnless { CoopGuards.held }
     }
 
@@ -235,12 +256,21 @@ internal class IosCoopGame(
         battle.detach()
         hook = null
         setFrameGate(null)
-        storyLock?.close()
+        val lockToClose = activeLock
+        val presenceToStop = presence
+        val wasEngaged = engaged
+        activeLock = null
         storyLock = null
-        presence?.stop()
         presence = null
-        if (engaged) PkCoopCore.disable()
+        activePair = null
         pair = null
+        if (lockToClose != null || presenceToStop != null || wasEngaged) {
+            emulation.runBetweenFrames(2_500L) {
+                lockToClose?.close()
+                presenceToStop?.stop()
+                if (wasEngaged) PkCoopCore.disable()
+            }
+        }
         endpoint.unbindGameSettings(settings)
         startup.cancel()
         scope.cancel()

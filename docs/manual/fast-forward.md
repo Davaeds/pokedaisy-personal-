@@ -73,7 +73,7 @@ Turn on `INSTANT TEXT` in the companion's `SETTINGS`, `GAMEPLAY` > `QUALITY OF L
 It changes the game while it runs, never your ROM file or your save, and you can switch it off at any time.
 
 > [!NOTE]
-> `INSTANT TEXT` works in FireRed, LeafGreen, Emerald, Ruby and Sapphire and in many hacks built on their code, and on the Game Boy in Red, Blue, Yellow, Gold, Silver and Crystal (every language PokeDaisy supports), Brown, Yellow Legacy, Crystal Clear, Crystal Legacy and Green (Translated). On the DS it works in HeartGold, SoulSilver and Platinum in every language, whatever text speed the game is set to, with the `MELONDS` DS core (not `DSPERATE`). Where it can't work the row shows `N/A`.
+> `INSTANT TEXT` works in FireRed, LeafGreen, Emerald, Ruby and Sapphire and in many hacks built on their code, and on the Game Boy in Red, Blue, Yellow, Gold, Silver and Crystal (every language PokeDaisy supports), Brown, Yellow Legacy, Crystal Clear, Crystal Legacy and Green (Translated). On the DS it works in HeartGold, SoulSilver and Platinum in every language, whatever text speed the game is set to, on iPhone and iPad and on Android with the `MELONDS` DS core (not `DSPERATE`). Where it can't work the row shows `N/A`.
 
 ## Slow motion
 
@@ -89,9 +89,11 @@ Sped-up game music turns into chipmunk noise. `FF MUSIC` picks what you hear whi
 - **`SPED-UP`** plays the game's own sound at the game's speed.
 - **`OFF`** is silence while fast-forwarding.
 
-`STEADY` works by preparing a clean recording of each song from your ROM, in the background. The first time you play a game, it goes through the game's songs once; a song that isn't ready yet is silent during fast-forward. Once a song is done, it's kept, so this only happens the first time you hear it.
+On iPhone and iPad, `SPED-UP` is the default. Choose `STEADY` to keep supported Game Boy, Game Boy Color, GBA and DS songs at their original tempo. Once ready, the music keeps playing through `SMART` menus. `OFF` restores game sound whenever `SMART` returns to normal speed.
 
-The recordings take at most 1.5 GB of your device's storage for all your games together, and less when the device is short on space. When they reach that, the songs you haven't heard for the longest time make room. A song that was removed is recorded again the next time the game plays it, so it can be silent once more for a moment.
+In Game Boy, Game Boy Color and GBA games, `STEADY` works by preparing a clean recording of each song from your ROM, in the background. The first time you play a game, it goes through the game's songs once; a song that isn't ready yet is silent during fast-forward. Once a song is done, it's kept, so this only happens the first time you hear it. In DS games, `STEADY` runs a live secondary audio instance instead, so no recordings are stored and songs play right away.
+
+The Game Boy, Game Boy Color and GBA recordings take at most 1.5 GB of your device's storage for all your games together, and less when the device is short on space. When they reach that, the songs you haven't heard for the longest time make room. A song that was removed is recorded again the next time the game plays it, so it can be silent once more for a moment.
 
 > [!NOTE]
 > If a song sounds wrong or stays silent with `STEADY`, switch to `SPED-UP`, and let us know which game and where.

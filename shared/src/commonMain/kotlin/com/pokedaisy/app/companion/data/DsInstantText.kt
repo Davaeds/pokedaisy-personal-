@@ -41,7 +41,9 @@ object DsInstantText {
         0x20, 0x1C, ANY, ANY, ANY, ANY, 0x00, 0x28, 0x04, 0xD0, 0x01, 0x28, 0x0E, 0xD0, 0x03, 0x28, 0x03, 0xD0, 0x10, 0xBD, 0x60, 0x68,
     )
 
-    /** The running game's printer task in its ARM9 (main RAM from 0x02000000), or null: not a Gen 4 printer, not found once. */
+    /** The running game's printer task in its ARM9 (main RAM from 0x02000000), or null: not a Gen 4 printer, not found once.
+     * Recognizes both unpatched (`bl RenderFont`) and already-patched (`bl ROUTINE`, e.g. from a state saved with Instant Text ON)
+     * sites, recovering the verified original `RenderFont` target from the ITCM stub when patched. */
     fun find(read: (Long, Int) -> ByteArray): Found? {
         val ram = runCatching { read(ARM9, SCAN) }.getOrNull() ?: return null
         if (ram.size < SCAN) return null
@@ -53,13 +55,31 @@ object DsInstantText {
         }
         val at = hits.singleOrNull() ?: return null
         val site = ARM9 + at + 2
-        val render = blTarget(ram, at + 2) ?: return null
-        val copy = blTarget(ram, at + SIG.size) ?: return null
-        if (render !in ARM9 until ARM9 + SCAN || copy !in ARM9 until ARM9 + SCAN) return null
+        val copy = blTargetAt(ARM9 + at + SIG.size, ram, at + SIG.size) ?: return null
+        if (copy !in ARM9 until ARM9 + SCAN) return null
+        val callTarget = blTargetAt(site, ram, at + 2) ?: return null
+        val render = if (callTarget == ROUTINE) {
+            recoverRenderFromRoutine(read, copy) ?: return null
+        } else {
+            callTarget
+        }
+        if (render !in ARM9 until ARM9 + SCAN) return null
         val routine = CODE.copyOf()
         bl(ROUTINE + CALL_RENDER, render).copyInto(routine, CALL_RENDER)
         bl(ROUTINE + CALL_COPY, copy).copyInto(routine, CALL_COPY)
-        return Found(site, ram.copyOfRange(at + 2, at + 6), bl(site, ROUTINE), routine)
+        return Found(site, bl(site, render), bl(site, ROUTINE), routine)
+    }
+
+    private fun recoverRenderFromRoutine(read: (Long, Int) -> ByteArray, expectedCopy: Long): Long? {
+        val stub = runCatching { read(ROUTINE, CODE.size) }.getOrNull() ?: return null
+        if (stub.size < CODE.size) return null
+        for (k in CODE.indices) {
+            if (k in CALL_RENDER until CALL_RENDER + 4 || k in CALL_COPY until CALL_COPY + 4) continue
+            if (stub[k] != CODE[k]) return null
+        }
+        val stubCopy = blTargetAt(ROUTINE + CALL_COPY, stub, CALL_COPY) ?: return null
+        if (stubCopy != expectedCopy) return null
+        return blTargetAt(ROUTINE + CALL_RENDER, stub, CALL_RENDER)
     }
 
     private fun matches(b: ByteArray, at: Int): Boolean {
@@ -71,13 +91,13 @@ object DsInstantText {
     private fun isBl(b: ByteArray, at: Int) =
         (b[at + 1].toInt() and 0xF8) == 0xF0 && (b[at + 3].toInt() and 0xF8) == 0xF8
 
-    private fun blTarget(b: ByteArray, at: Int): Long? {
+    private fun blTargetAt(siteAddr: Long, b: ByteArray, at: Int): Long? {
         if (!isBl(b, at)) return null
         val h1 = (b[at].toInt() and 0xFF) or ((b[at + 1].toInt() and 0xFF) shl 8)
         val h2 = (b[at + 2].toInt() and 0xFF) or ((b[at + 3].toInt() and 0xFF) shl 8)
         var off = ((h1 and 0x7FF) shl 12) or ((h2 and 0x7FF) shl 1)
         if (off and 0x400000 != 0) off -= 0x800000
-        return ARM9 + at + 4 + off
+        return siteAddr + 4 + off
     }
 
     /** A Thumb `bl` at [at] to [target]. */

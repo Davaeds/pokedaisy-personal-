@@ -75,6 +75,10 @@ internal class IosGameTips(
         tryOnlyWhenCalm = true,
         cycleZoom = settings::cycleZoom,
         openSummary = { summaryRequest++ },
+        dsTriggers = { screen.dsStageOn },
+        dsTouchFloats = { screen.dsFloats },
+        toggleDsTouch = screen::toggleDsTouch,
+        nextDsLayout = screen::nextDsLayout,
     )
 
     var summaryRequest by mutableIntStateOf(0)

@@ -20,9 +20,10 @@ object DsReusableTms {
     private const val SCAN = 0x100000
     private const val ANY = -1
 
-    /** After the `bl MoveIsHM`: `cmp r0, #0; bne; ldr r0, [pc]; movs r2, #1; ldr r1, [r5, r0]; movs r3, #12; ldr r0, [r1, #4]; ldrh`. */
-    private val SIG = intArrayOf(0x00, 0x28, ANY, 0xD1, ANY, 0x48, 0x01, 0x22, ANY, 0x58, 0x0C, 0x23, ANY, 0x68, ANY, ANY)
+    /** After the `bl MoveIsHM`: `cmp r0, #0; bne/b; ldr r0, [pc]; movs r2, #1; ldr r1, [r5, r0]; movs r3, #12; ldr r0, [r1, #4]; ldrh`. */
+    private val SIG = intArrayOf(0x00, 0x28, ANY, ANY, ANY, 0x48, 0x01, 0x22, ANY, 0x58, 0x0C, 0x23, ANY, 0x68, ANY, ANY)
 
+    /** Finds both unpatched (`bne`) and already-patched (`b`, e.g. from a state saved with Reusable TMs ON) sites. */
     fun find(read: (Long, Int) -> ByteArray): Found? {
         val ram = runCatching { read(ARM9, SCAN) }.getOrNull() ?: return null
         if (ram.size < SCAN) return null
@@ -35,11 +36,15 @@ object DsReusableTms {
         val at = hits.singleOrNull() ?: return null
         val off = ram[at + 2].toInt()   // the bne's own offset, signed
         val b = 0xE000 or (off and 0x7FF)
-        return Found(ARM9 + at + 2, byteArrayOf(ram[at + 2], ram[at + 3]), byteArrayOf(b.toByte(), (b shr 8).toByte()))
+        return Found(ARM9 + at + 2, byteArrayOf(ram[at + 2], 0xD1.toByte()), byteArrayOf(b.toByte(), (b shr 8).toByte()))
     }
 
     private fun matches(b: ByteArray, at: Int): Boolean {
         for (k in SIG.indices) if (SIG[k] != ANY && (b[at + k].toInt() and 0xFF) != SIG[k]) return false
+        val off = b[at + 2].toInt()
+        val hi = b[at + 3].toInt() and 0xFF
+        val patchedHi = ((0xE000 or (off and 0x7FF)) shr 8) and 0xFF
+        if (hi != 0xD1 && hi != patchedHi) return false
         // The ldrh's top byte (0x88-0x8F), a `bl` before (MoveIsHM) and after (Bag_TakeItem).
         return (b[at + 15].toInt() and 0xF8) == 0x88 && isBl(b, at - 4) && isBl(b, at + SIG.size)
     }

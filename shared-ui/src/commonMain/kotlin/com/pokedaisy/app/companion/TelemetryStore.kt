@@ -41,11 +41,14 @@ class TelemetryStore {
     /** A different ROM is about to run in this activity: forget the detected
      * game. Call while the emulator is stopped. */
     fun reset() {
-        generation++
-        sampler = TelemetrySampler()
-        cached = null
-        com.pokedaisy.app.companion.data.romHeaderCode = ""
-        _snapshot.value = SnapshotView(connected = false, error = tk("starting…"))
+        synchronized(refreshLock) {
+            generation++
+            publishedSeq = captureSeq
+            sampler = TelemetrySampler()
+            cached = null
+            com.pokedaisy.app.companion.data.romHeaderCode = ""
+            _snapshot.value = SnapshotView(connected = false, error = tk("starting…"))
+        }
     }
 
     // The launch's saved copy ([com.pokedaisy.app.companion.data.SnapshotCache]) while it's shown.
@@ -56,34 +59,40 @@ class TelemetryStore {
      * Call before the engine starts. */
     fun showCached(v: SnapshotView) {
         val game = v.game ?: return
-        // The per-game look reads activeGame; another game's icon tables would read this ROM wrong.
-        if (game != activeGame) DecompIconSource.tables = com.pokedaisy.app.companion.data.IconTables()
-        activeGame = game
-        // And its names' language: the item tags look names up as they draw (GitHub #227).
-        com.pokedaisy.app.companion.data.romGameCode = v.textCode
-        com.pokedaisy.app.companion.data.romLanguage = v.textLanguage
-        cachedSamples = 0
-        cached = v
-        _snapshot.value = v
+        synchronized(refreshLock) {
+            // The per-game look reads activeGame; another game's icon tables would read this ROM wrong.
+            if (game != activeGame) DecompIconSource.tables = com.pokedaisy.app.companion.data.IconTables()
+            activeGame = game
+            // And its names' language: the item tags look names up as they draw (GitHub #227).
+            com.pokedaisy.app.companion.data.romGameCode = v.textCode
+            com.pokedaisy.app.companion.data.romLanguage = v.textLanguage
+            cachedSamples = 0
+            cached = v
+            _snapshot.value = v
+        }
     }
 
     /** [v] as it is, from a game the sampler doesn't read (a 3DS game: [com.pokedaisy.app.n3ds.N3dsSession] samples it
      * itself). */
     fun publish(v: SnapshotView) {
-        cached = null
-        // The per-game look reads activeGame; a GBA game's icon tables would draw this game's species wrong.
-        v.game?.let { game ->
-            if (game != activeGame) DecompIconSource.tables = com.pokedaisy.app.companion.data.IconTables()
-            activeGame = game
+        synchronized(refreshLock) {
+            cached = null
+            // The per-game look reads activeGame; a GBA game's icon tables would draw this game's species wrong.
+            v.game?.let { game ->
+                if (game != activeGame) DecompIconSource.tables = com.pokedaisy.app.companion.data.IconTables()
+                activeGame = game
+            }
+            _snapshot.value = v
         }
-        _snapshot.value = v
     }
 
     /** The resume state didn't load after all (the save changed since): its copy is stale. */
     fun dropCached() {
-        if (cached == null) return
-        cached = null
-        _snapshot.value = SnapshotView(connected = false, error = tk("starting…"))
+        synchronized(refreshLock) {
+            if (cached == null) return
+            cached = null
+            _snapshot.value = SnapshotView(connected = false, error = tk("starting…"))
+        }
     }
 
     /** Bumped by [reset]: a sample of the last ROM that finishes after it isn't shown. */
@@ -116,28 +125,56 @@ class TelemetryStore {
         private set
 
     private val refreshLock = SynchronizedObject()
+    private var captureSeq = 0L
+    private var publishedSeq = 0L
+
+    /** Decoded snapshot waiting to be validated and published on the delivery dispatcher via [commit]. */
+    class PendingRefresh internal constructor(
+        internal val gen: Int,
+        internal val seq: Long,
+        internal val snapshot: SnapshotView,
+    )
 
     fun refresh(reader: MemoryReader = InProcessReader): SnapshotView = synchronized(refreshLock) {
-        refreshLocked(reader, generation, sampler)
+        val seq = ++captureSeq
+        samplesTaken++
+        val s = sampler.sample(reader)
+        publishLocked(s, seq)
     }
 
-    /** Bind a copied RAM image to this game's sampler before queueing its decode. A task from a replaced game
-     * must not configure the new sampler, even if its worker only starts after reset. */
-    fun deferredRefresh(reader: MemoryReader): () -> SnapshotView? {
-        val gen = generation
-        val source = sampler
+    /**
+     * Two-phase refresh for [GameSampler]: decodes [reader] without publishing `_snapshot`, returning a
+     * [PendingRefresh] to be validated and published on the delivery dispatcher via [commit].
+     */
+    fun deferredDecode(reader: MemoryReader): () -> PendingRefresh? {
+        val (gen, source, seq) = synchronized(refreshLock) { Triple(generation, sampler, ++captureSeq) }
         return {
             synchronized(refreshLock) {
-                if (gen != generation) null
-                else refreshLocked(reader, gen, source).takeIf { gen == generation }
+                if (gen != generation || seq < publishedSeq) null
+                else {
+                    samplesTaken++
+                    val s = source.sample(reader)
+                    if (gen != generation || seq < publishedSeq) null
+                    else PendingRefresh(gen, seq, s)
+                }
             }
         }
     }
 
-    private fun refreshLocked(reader: MemoryReader, gen: Int, source: TelemetrySampler): SnapshotView {
-        samplesTaken++
-        val s = source.sample(reader)
-        if (gen != generation) return s   // a new ROM started while this one was read: it's the last game's
+    /** Validates generation and capture order and publishes [pending] to `_snapshot`; returns null if stale. */
+    fun commit(pending: PendingRefresh): SnapshotView? = synchronized(refreshLock) {
+        if (pending.gen != generation || pending.seq < publishedSeq) return null
+        publishLocked(pending.snapshot, pending.seq)
+    }
+
+    /** Bind a copied RAM image to this game's sampler before queueing its decode. A task from a replaced game
+     * or an older capture overtaken by a newer publication must not overwrite live telemetry. */
+    fun deferredRefresh(reader: MemoryReader): () -> SnapshotView? {
+        val decode = deferredDecode(reader)
+        return { decode()?.let(::commit) }
+    }
+
+    private fun publishLocked(s: SnapshotView, seq: Long): SnapshotView {
         val c = cached
         if (c != null) {
             // Live replaces the saved copy once it has data (or won't get any); until then the copy stays.
@@ -152,6 +189,7 @@ class TelemetryStore {
             }
         }
         if (LightCompanion.on && !lightPublishes(s)) return s
+        publishedSeq = seq
         _snapshot.value = s
         lastPublish = TimeSource.Monotonic.markNow()
         if (logCount++ % 5 == 0) {

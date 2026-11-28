@@ -143,14 +143,18 @@ interface CompanionSettings : StoredCompanionSettings {
 
     /** DS CPU BOOST ([com.pokedaisy.app.Prefs.dsCpuBoost]): null when the game isn't a DS one (no row). */
     val dsCpuBoost: Boolean? get() = null
+    val dsCpuBoostBadge: String? get() = null
     fun setDsCpuBoost(on: Boolean) {}
 
     /** DS TOUCH SCREEN ([com.pokedaisy.app.Prefs.dsTouchFill]): null when there's no row (not a DS game on two screens). */
     val dsTouchFill: Boolean? get() = null
     fun setDsTouchFill(on: Boolean) {}
 
+    /** Host override for a specific hotkey action's NEW badge (e.g. iOS DS layout/touch hotkeys). */
+    fun hotkeyBadge(action: Hotkeys.Action): String? = null
     /** DS LAYOUT ([com.pokedaisy.app.Prefs.dsLayout]): null when there's no row (not a DS game, or one on two screens). */
     val dsLayout: DsLayout? get() = null
+    val dsLayoutBadge: String? get() = null
     fun setDsLayout(layout: DsLayout) {}
 
     /** NUZLOCKE ([Nuzlocke]): [nuzlockeSupported] = a game whose party and battles are read (GBA, Game Boy, DS); the switch is per game. */
@@ -527,6 +531,8 @@ interface CompanionSettings : StoredCompanionSettings {
     fun setCheatEnabled(index: Int, on: Boolean) {}
     val cheatsBadge: String? get() = null
     val cheatsEditable: Boolean get() = false
+    /** Whether the running game uses Action Replay DS codes (two 8-digit hex words per line, no GBA type picker). */
+    val cheatsDs: Boolean get() = false
     fun addCheat(cheat: com.pokedaisy.app.cheats.Cheat) {}
     fun removeCheat(index: Int) {}
     fun importCheats(onResult: (com.pokedaisy.app.cheats.CheatStore.Import?) -> Unit) {}

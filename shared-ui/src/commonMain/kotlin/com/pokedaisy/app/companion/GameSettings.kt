@@ -142,4 +142,15 @@ class GameSettingsStore(private val base: PreferenceStore, private val game: () 
         val g = game() ?: return
         base.write(PerGameSettings.ownKeys(g, base.keys()).associateWith { null })
     }
+
+    /** Builds the shared [GameSettingsControl] adapter for companion SETTINGS, running [onReset] after [forgetAll]. */
+    fun control(onReset: () -> Unit): GameSettingsControl = object : GameSettingsControl {
+        override val thisGame get() = this@GameSettingsStore.thisGame()
+        override fun setThisGame(on: Boolean) = this@GameSettingsStore.setThisGame(on)
+        override val overridden get() = this@GameSettingsStore.overridden()
+        override fun reset() {
+            forgetAll()
+            onReset()
+        }
+    }
 }

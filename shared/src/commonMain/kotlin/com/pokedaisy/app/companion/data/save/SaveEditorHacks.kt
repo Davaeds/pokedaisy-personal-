@@ -6,6 +6,7 @@ import com.pokedaisy.app.companion.data.OriginHeartGold
 import com.pokedaisy.app.companion.data.RenegadePlatinum
 import com.pokedaisy.app.companion.data.SacredGold
 import okio.Path
+import kotlin.concurrent.Volatile
 
 /**
  * The ROM hacks' saves in the save editor and everything built on it (TRADE, COLLECTION, MISSING, PAL PARK, POKé TRANSFER,

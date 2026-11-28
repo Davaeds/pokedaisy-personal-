@@ -109,6 +109,8 @@ fun CompanionSettingsScreen(
     application: Boolean = false,
     homeExtras: List<SettingRow> = emptyList(),
     applicationFooter: @Composable () -> Unit = {},
+    /** Opens external links from the in-app manual (HELP); null leaves outside links as plain text. */
+    onOpenUrl: ((String) -> Unit)? = null,
 ) {
     val m = rememberGbaTextMetrics()
     var page by ui::page
@@ -320,7 +322,7 @@ fun CompanionSettingsScreen(
                             },
                         ) + settings.hotkeyActions.map { action ->
                             val title = action.title
-                            SettingRow(title, bindingValue(capture, title, bindings[action]), enabled = settings.hotkeysEnabled, labelBadge = settings.hotkeysBadge ?: action.badge) {
+                            SettingRow(title, bindingValue(capture, title, bindings[action]), enabled = settings.hotkeysEnabled, labelBadge = settings.hotkeyBadge(action) ?: settings.hotkeysBadge ?: action.badge) {
                                 capture?.toggle(title) {
                                     KeyCapture.Request(
                                         title, chord = true,
@@ -446,9 +448,9 @@ fun CompanionSettingsScreen(
                 // HELP: the manual, read from the docs API (no search box: the bottom screen can't host a keyboard).
                 if (page == Page.HELP) {
                     val source = remember { DocsSources.get() }
-                    DocsReader(ui.docs, m, source, Modifier.fillMaxWidth().weight(1f), searchable = application)
+                    DocsReader(ui.docs, m, source, Modifier.fillMaxWidth().weight(1f), searchable = application, onOpenUrl = onOpenUrl)
                 } else if (page == Page.CHEAT_ADD && settings != null) {
-                    CheatAddForm(m, rememberGbaTextMetrics(textScale = 1f), ds = false, nextNumber = settings.cheats.size + 1,
+                    CheatAddForm(m, rememberGbaTextMetrics(textScale = 1f), ds = settings.cheatsDs, nextNumber = settings.cheats.size + 1,
                         onCancel = { page = Page.CHEATS }, onAdd = { settings.addCheat(it); tick++; page = Page.CHEATS },
                         modifier = Modifier.fillMaxWidth().weight(1f))
                 } else if (application && page == Page.HOME) {
@@ -1169,7 +1171,7 @@ private fun homeRows(
             val boost = DsCore.boosts(s.dsCoreRunning)
             SettingRow(
                 tk("DS CPU BOOST"), if (boost) onOff(on) else tk("N/A"), setting = SharedSetting.DS_CPU_BOOST, enabled = boost,
-                labelBadge = NewFeatures.badge(NewFeatures.DS_CPU_BOOST),
+                labelBadge = s.dsCpuBoostBadge ?: NewFeatures.badge(NewFeatures.DS_CPU_BOOST),
                 subtitle = if (boost) "Fewer slowdowns in DS games" else DsCore.unavailableOn(s.dsCoreRunning),
             ) { if (boost) { s.setDsCpuBoost(!on); changed() } }
         },
@@ -1183,7 +1185,7 @@ private fun homeRows(
         // A DS game on one screen held sideways: where its two screens go (DsLayout), picked from miniatures.
         s.dsLayout?.let { layout ->
             SettingRow(
-                tk("DS LAYOUT"), layout.label, setting = SharedSetting.DS_LAYOUT, labelBadge = NewFeatures.badge(NewFeatures.DS_LAYOUT),
+                tk("DS LAYOUT"), layout.label, setting = SharedSetting.DS_LAYOUT, labelBadge = s.dsLayoutBadge ?: NewFeatures.badge(NewFeatures.DS_LAYOUT),
                 subtitle = "Where a DS game's two screens go",
             ) {
                 select(Selector(tk("DS LAYOUT"), com.pokedaisy.app.companion.DsLayout.entries.map { it.label }, layout.label, dsLayouts = true) { l ->
@@ -1400,7 +1402,7 @@ private fun homeRows(
     ) + coopRows(s, changed, navigate, pick = { title, choices, current, onPick -> select(Selector(title, choices, current) { onPick(it); changed() }) }, askLock = askLock) + listOfNotNull(
         groupTitle(tk("CONTROLS")),
         SettingRow(tk("GAME BUTTONS"), null, setting = SharedSetting.GAME_BUTTONS, labelBadge = s.gameButtonsBadge, subtitle = "Key bindings: which button presses A, B, START...", opensPage = true) { navigate(Page.BUTTONS) },
-        SettingRow(tk("HOTKEYS"), onOff(s.hotkeysEnabled), setting = SharedSetting.HOTKEYS, labelBadge = s.hotkeysBadge, opensPage = true, subtitle = "Button combos for states, FF and more") { navigate(Page.HOTKEYS) },
+        SettingRow(tk("HOTKEYS"), onOff(s.hotkeysEnabled), setting = SharedSetting.HOTKEYS, labelBadge = s.hotkeysBadge ?: s.hotkeyActions.firstNotNullOfOrNull { s.hotkeyBadge(it) }, opensPage = true, subtitle = "Button combos for states, FF and more") { navigate(Page.HOTKEYS) },
         // PC, FLY, a Repel, the bike, a rod, states, FF... on a held button (L3 by default): its own page.
         SettingRow(tk("QUICK MENU"), null, setting = SharedSetting.QUICK_MENU, subtitle = "Actions on a held button", labelBadge = s.quickMenuBadge ?: quickMenuBadge(), opensPage = true) { navigate(Page.QUICK_MENU) },
         // The on-screen buttons: when they show, layouts, size, extras, EDIT LAYOUT - its own page, with a preview.

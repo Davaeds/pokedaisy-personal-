@@ -19,7 +19,9 @@ class GbaInput : Hotkeys.GameKeys, ScriptInput {
         private set
 
     @Volatile private var buttonBits = 0   // from key events: the bits of every key in heldKeys
-    private var turboBits = 0    // TURBO A / B held: pulsed by the engine ([turboMask])
+    /** Unclaimed hardware/keyboard button bits currently held, including Turbo A/B mapped to A/B (excludes hotkey-consumed keys, axes, and touch). */
+    val hardwareMask: Int get() = buttonBits or turboBits
+    @Volatile private var turboBits = 0    // TURBO A / B held: pulsed by the engine ([turboMask])
     private val turboKeys = HashMap<Int, Int>()
     // Per key, not per bit: START and X are two keys for one bit, and
     // letting go of one mustn't release the other.
@@ -80,30 +82,41 @@ class GbaInput : Hotkeys.GameKeys, ScriptInput {
     /** The player holds a game button (a key, the stick / D-pad or the touch controls). */
     override val holdsButtons: Boolean get() = heldKeys.isNotEmpty() || turboKeys.isNotEmpty() || hatBits != 0 || touchBits != 0
 
+    /** True if [keyCode] is currently forwarded as a held regular or turbo game key. */
+    internal fun isKeyHeld(keyCode: Int): Boolean = keyCode in heldKeys || keyCode in turboKeys
+
     /** A press that was held back from the game (SELECT / START of a hotkey chord, [Hotkeys.gameKey]) and let go:
      * pressed for [TAP_FRAMES] game frames from now ([tapMask]). */
     @Volatile private var tapBits = 0
     @Volatile private var tapFrames = 0
 
     override fun tap(keyCode: Int) {
-        tapBits = buttonFor(keyCode) ?: return
-        tapFrames = TAP_FRAMES
+        val bits = buttonFor(keyCode) ?: return
+        synchronized(lock) {
+            tapBits = bits
+            tapFrames = TAP_FRAMES
+        }
     }
 
     /** [tap]'s button for this frame, counting it down; the engine calls it once per game frame. None while a script
      * steers, like [turboMask]. */
     fun tapMask(): Int {
-        if (tapFrames <= 0) return 0
-        val bits = tapBits
-        if (--tapFrames == 0) tapBits = 0
+        val bits = synchronized(lock) {
+            if (tapFrames <= 0) return 0
+            val current = tapBits
+            if (--tapFrames == 0) tapBits = 0
+            current
+        }
         return if (scriptExclusive) 0 else bits
     }
 
     /** Lets go of every key the player holds (not a script's): the companion's window took the buttons, or a rebind
      *  the keys' releases. */
     fun releaseAll() {
-        tapFrames = 0
-        tapBits = 0
+        synchronized(lock) {
+            tapFrames = 0
+            tapBits = 0
+        }
         heldKeys.clear()
         turboKeys.clear()
         buttonBits = 0

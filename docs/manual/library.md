@@ -126,7 +126,7 @@ If the companion doesn't support the patched game, you're told so and it stays o
 
 ### File types
 
-- `.gba` files, and Game Boy / Game Boy Color `.gb` and `.gbc`.
+- `.gba` files, Nintendo DS `.nds` files, and Game Boy / Game Boy Color `.gb` and `.gbc`.
 - Zipped games, `.zip` or `.7z`. In your ROMs folder they stay zipped: PokeDaisy reads the game out of the archive when you play it. A zipped game's save is named after the game inside the archive, the way RetroArch does it.
 
 ## Game names

@@ -14,6 +14,7 @@ import com.pokedaisy.app.companion.ui.PerformanceCounters
 import com.pokedaisy.app.companion.ui.PerformanceOverlay
 import com.pokedaisy.app.game.GamePerformanceObserver
 import com.pokedaisy.app.game.GameViewController
+import kotlinx.atomicfu.atomic
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
@@ -66,27 +67,33 @@ internal fun IosPerformanceOverlay(game: GameViewController, telemetry: Telemetr
 
 private class IosPerformanceCounters : GamePerformanceObserver {
     private val clock = TimeSource.Monotonic.markNow()
-    private var frames = 0L
-    private var shown = 0L
-    private var refreshes = 0L
-    private var work = 0L
-    private var maxWork = 0L
+    private val frames = atomic(0L)
+    private val shown = atomic(0L)
+    private val refreshes = atomic(0L)
+    private val work = atomic(0L)
+    private val maxWork = atomic(0L)
 
     override fun frame(workNanos: Long) {
-        frames++
-        work += workNanos
-        maxWork = maxOf(maxWork, workNanos)
+        frames.incrementAndGet()
+        work.addAndGet(workNanos)
+        while (true) {
+            val prev = maxWork.value
+            if (workNanos <= prev) break
+            if (maxWork.compareAndSet(prev, workNanos)) break
+        }
     }
 
     override fun refresh(submittedPicture: Boolean) {
-        refreshes++
-        if (submittedPicture) shown++
+        refreshes.incrementAndGet()
+        if (submittedPicture) shown.incrementAndGet()
     }
 
-    fun snapshot(telemetry: TelemetryStore) = PerformanceCounters(clock.elapsedNow().inWholeNanoseconds, frames, shown,
-        work, telemetry.samplesTaken, telemetry.battleChecksTaken, refreshes)
+    fun snapshot(telemetry: TelemetryStore) = PerformanceCounters(
+        clock.elapsedNow().inWholeNanoseconds, frames.value, shown.value,
+        work.value, telemetry.samplesTaken, telemetry.battleChecksTaken, refreshes.value,
+    )
 
-    fun takeMaxWork(): Long = maxWork.also { maxWork = 0 }
+    fun takeMaxWork(): Long = maxWork.getAndSet(0L)
 }
 
 private fun cpuNanos(): Long? = memScoped {

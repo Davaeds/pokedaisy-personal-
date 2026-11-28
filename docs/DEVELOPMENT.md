@@ -3577,20 +3577,45 @@ frame, which then read 3D lines not drawn yet: black rows on the Thor, never on 
 patch's `EnableRenderThread` starts none on a skipped frame now, and `RenderFrame` drops and logs any left over -
 nds_dump prints `3D: dropped ...`), its OpenGL renderer ported to OpenGL ES (DS RESOLUTION, below) and the
 JIT with fast memory (since 2026-11-09; melonDS's own fault handler, set up with the JIT either way, takes the faults in
-compiled code and passes the rest on to crash reporting's). Our changes are one patch,
-`third_party/patches/melonds-pokedaisy.patch`, applied to the submodule's working tree at configure time by
-`apply_melonds_patch.cmake` (once; a tree that has it is left alone): EXPAND's GPU3D hooks (every polygon past culling,
-the lists' swap at VBlank, the clipper), the software renderer's column range, fast-forward's frame skip
-(`GPU::SkipDraw` / `SkipDrawNext`: no 2D lines or 3D render on a frame nobody sees, decided at line 215 where the next
-frame's 3D starts, never while display capture is on), the OpenGL renderer's port (below) and `NDS::Current` as a plain static (Android's emulated
-`thread_local` cost ~8% of the emulation thread). To change it: edit `third_party/melonds`, then
-`git -C third_party/melonds diff > third_party/patches/melonds-pokedaisy.patch`. `.gitmodules` sets `ignore = dirty` on
-the submodule, so the applied patch doesn't show in `git status`; `scripts/check_melonds_patch.py` (in `make check`) fails
-when it holds anything but the patch (an edit not copied into it, a stray file). Moving the submodule means re-making the
-patch. melonDS and its bundled pieces (FatFs, Teakra, xxHash, tiny-AES-c, blip_buf, Dolphin's code) are in NOTICE and
-the LICENSES page.
+compiled code and passes the rest on to crash reporting's). Our changes are three ordered patches,
+`third_party/patches/melonds-pokedaisy.patch`, `third_party/patches/melonds-pokedaisy-mmap.patch`, and
+`third_party/patches/melonds-pokedaisy-metal.patch`, applied independently in order to the submodule's working tree at
+configure time by `apply_melonds_patch.cmake` (already-applied patches are left alone, so existing checkouts with only
+the base or base+mmap patches upgrade cleanly):
+- `melonds-pokedaisy.patch`: EXPAND's GPU3D hooks (every polygon past culling, the lists' swap at VBlank, the clipper),
+  the software renderer's column range, fast-forward's frame skip (`GPU::SkipDraw` / `SkipDrawNext`: no 2D lines or 3D
+  render on a frame nobody sees, decided at line 215 where the next frame's 3D starts, never while display capture is on),
+  the OpenGL renderer's port (below) and `NDS::Current` as a plain static (Android's emulated `thread_local` cost ~8% of
+  the emulation thread).
+- `melonds-pokedaisy-mmap.patch`: custom-deleter / `MAP_PRIVATE` `mmap`-backed ROM buffers in `NDSCart` and overflow-safe
+  ROM bounds validation across `NDSCart`, `NDS`, and `DSi` direct boot.
+- `melonds-pokedaisy-metal.patch`: `GL_INT` for vertex attribute 3 (`vPolygonAttr`) in `GPU3D_OpenGL.cpp` to match
+  `in ivec3 vPolygonAttr` in `GPU3D_OpenGL_shaders.h` (Apple Metal / ANGLE strictly rejects `MTLAttributeFormatUInt3` -> `int3`).
 
-**The app side.** `app/src/main/cpp/nds/`: `pk_nds.cpp` (the core behind the same JNI shape as mGBA's: frames, audio,
+Keep the three patches separate — do not fold mmap/bounds or Metal hunks into `melonds-pokedaisy.patch`. To regenerate
+any patch without touching a dirty `third_party/melonds` working tree, use a disposable detached worktree at the pinned
+submodule commit (`TMP=$(mktemp -d) && git -C third_party/melonds worktree add --detach "$TMP" HEAD`):
+- To update `melonds-pokedaisy-metal.patch`: apply `melonds-pokedaisy.patch` and `melonds-pokedaisy-mmap.patch` in `"$TMP"`,
+  stage them (`git -C "$TMP" add -A`), apply `melonds-pokedaisy-metal.patch` and edit, export
+  `git -C "$TMP" diff > third_party/patches/melonds-pokedaisy-metal.patch`, then clean up with
+  `git -C third_party/melonds worktree remove --force "$TMP"`.
+- To update `melonds-pokedaisy-mmap.patch`: apply `melonds-pokedaisy.patch` in `"$TMP"`, stage it
+  (`git -C "$TMP" add -A`), apply `melonds-pokedaisy-mmap.patch` and make your mmap/bounds edits (or copy edited files
+  into `"$TMP"`), export `git -C "$TMP" diff > third_party/patches/melonds-pokedaisy-mmap.patch`, verify
+  `melonds-pokedaisy-metal.patch` still applies cleanly on top, then clean up with
+  `git -C third_party/melonds worktree remove --force "$TMP"`.
+- To update `melonds-pokedaisy.patch`: apply only `melonds-pokedaisy.patch` in `"$TMP"`, edit, export
+  `git -C "$TMP" diff > third_party/patches/melonds-pokedaisy.patch`, verify `melonds-pokedaisy-mmap.patch` and
+  `melonds-pokedaisy-metal.patch` still apply cleanly on top, then remove `"$TMP"`.
+
+`.gitmodules` sets `ignore = dirty` on the submodule, so the applied patches don't show in `git status`;
+`scripts/check_melonds_patch.py` (in `make check`) fails when the tree holds anything other than the ordered patch set
+(an unexported edit or a stray file). Moving the submodule means re-making all three patches. melonDS and its bundled pieces
+(FatFs, Teakra, xxHash, tiny-AES-c, blip_buf, Dolphin's code) are in NOTICE and the LICENSES page.
+
+**The app side.** Portable DS core files live in `shared/src/commonMain/cpp/nds/` (wired via
+`shared/src/commonMain/cpp/pk_nds.cmake` for both Android and iOS; Android-only OpenGL ES and alternate-core wrappers
+stay in `app/src/main/cpp/nds/`): `pk_nds.cpp` (the core behind the same session/JNI shape as mGBA's: frames, audio,
 saves, states, input, the stylus), `pk_nds_platform.cpp` (melonDS's Platform: files, threads, the save callback),
 `pk_nds_field.cpp` (the field read: field / text / menu / battle / bike / surf bits, the BGM id, WILD ENCOUNTERS' hold,
 the battle controller's command), `pk_nds_call.cpp` + `stub/pk_nds_hook.c` (running the game's own functions from its
@@ -4471,8 +4496,7 @@ The module links into one static framework, `PokeDaisyUI`.
 
 ### The iPad app (`iosApp/`)
 
-A SwiftUI shell over that framework: `xcodegen` in `iosApp/` makes `PokeDaisy.xcodeproj` from `project.yml` (the
-generated project stays out of git), whose build runs `:shared-ui:embedAndSignAppleFrameworkForXcode`. Swift switches
+A SwiftUI shell over that framework: run `shared/native/fetch_angle_ios.sh` (fetches the pinned Metal-backed ANGLE xcframeworks for `DS RESOLUTION`) and then `xcodegen` in `iosApp/` to make `PokeDaisy.xcodeproj` from `project.yml` (the generated project stays out of git), whose build runs `:shared-ui:embedAndSignAppleFrameworkForXcode`. Swift switches
 between the shared full-window library and shared game-screen controllers. `PokeDaisyHost.gameScreenViewController`
 embeds one native Metal `GameViewController` in the common `GameScreen`; rotating, hiding and resizing panels move
 that controller without replacing it. Files-based games/saves, the shared library/setup/settings, touch editor and

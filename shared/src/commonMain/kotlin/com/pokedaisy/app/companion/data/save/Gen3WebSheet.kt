@@ -81,7 +81,7 @@ object Gen3WebSheet {
                 // Growth: each distinct EXP table once (levels 0..100), species by index.
                 val tables = ArrayList<List<Long>>()
                 val tableOf = HashMap<List<Long>, Int>()
-                val abilityIds = sortedSetOf<Int>()
+                val abilityIds = mutableSetOf<Int>()
                 key("species"); o.arr {
                     for (s in 0..rules.eggSpecies) {
                         val name = runCatching { rules.speciesName(s) }.getOrNull()
@@ -104,7 +104,7 @@ object Gen3WebSheet {
                     }
                 }
                 key("expTables"); o.arr { for (t in tables) o.arr { t.forEach { o.value(it) } } }
-                key("abilityNames"); o.obj { for (a in abilityIds) field(a.toString(), runCatching { rules.abilityName(a) }.getOrDefault("")) }
+                key("abilityNames"); o.obj { for (a in abilityIds.sorted()) field(a.toString(), runCatching { rules.abilityName(a) }.getOrDefault("")) }
                 key("moves"); o.arr {
                     for (m in 0..rules.lastMove) {
                         val name = if (m == 0) null else runCatching { rules.moveName(m) }.getOrNull()
