@@ -99,8 +99,9 @@ android {
         buildConfigField("boolean", "FEATURE_MISSIONS", featureFlag("missions").toString())
         // Game kits (docs/plans/game-kits.md): files that teach the app a game, off until 1.7.0 (FeatureFlags.gameKits).
         buildConfigField("boolean", "FEATURE_GAME_KITS", featureFlag("gameKits").toString())
-        // RAOfflineProxy (achievements/RaOfflineProxy.kt): achievements through its local proxy, off until tried (FeatureFlags.raProxy).
-        buildConfigField("boolean", "FEATURE_RA_PROXY", featureFlag("raProxy").toString())
+        // RAOfflineProxy (achievements/RaOfflineProxy.kt): achievements through its local proxy, on for players since it was
+        // tried on the Thor (FeatureFlags.raProxy); -Ppokedaisy.raProxy=false builds without it.
+        buildConfigField("boolean", "FEATURE_RA_PROXY", featureFlag("raProxy", default = true).toString())
         // CO-OP (the connection to a paired partner): off until the feature ships (FeatureFlags.coop).
         buildConfigField("boolean", "FEATURE_COOP", featureFlag("coop").toString())
         // PC fan games (the mkxp-z core, PcGameActivity): a prototype, off (FeatureFlags.pcGames).

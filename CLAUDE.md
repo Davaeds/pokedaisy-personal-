@@ -1835,6 +1835,14 @@ has a RETROACHIEVEMENTS section: the ROM's MD5 looked up with the public `r=game
 player's unlocks from `rc_client_begin_fetch_all_user_progress` for all GBA games (cached a minute).
 A leaderboard with no entries can be a counter the set only shows as a tracker: its definition never
 submits (`SUB:1=2`) - FireRed's three bonus-set boards are all like that.
+**RAOfflineProxy** (2026-11-29, on; `FeatureFlags.raProxy`, docs/plans/raofflineproxy.md, achievements.md's "Playing offline with
+RAOfflineProxy"): achievements offline through that app's local proxy. `RaSession.proxyLookup` asks its automation API (`status` on
+`content://com.raofflineproxy.config`, `RaOfflineProxy.lookup`) before a request to the server, at most every 30 s, and `serverCall`
+sends rcheevos' requests to `http://127.0.0.1:<port>` while it runs (`RaProxy.route`: only retroachievements.org, only this
+device; `network_security_config.xml` allows plain HTTP to 127.0.0.1 alone). The player's choice is pinned to the proxy app's package
+and signing certificate (`Prefs.raProxyPin`). Row: Settings > RetroAchievements > OFFLINE and the companion's ACHIEVEMENTS group
+(`RaProxy.Choice`, Compose state `RaOfflineProxy.choice`, never a provider call in composition); the Library asks once (`raProxyAsk`).
+Their proxy starts only with an emulator it knows installed: the manual says to install RetroArch too until their release takes our PR.
 
 **Button clicks, no haptics**: companion buttons play the game's own menu click (SE_SELECT = song 5
 in every Gen 3 song table), rendered once per ROM by `FfMusicRenderer` (after MUS_DUMMY silences the

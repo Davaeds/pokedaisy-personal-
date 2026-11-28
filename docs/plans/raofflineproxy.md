@@ -1,7 +1,7 @@
 # RAOfflineProxy: achievements without a connection
 
-Status: phases 1 (the plumbing) and 2 (the rows and the ask) built 2026-11-25, behind `FeatureFlags.raProxy` (`-Ppokedaisy.raProxy=true`
-or marker `ra-proxy`), off: players see nothing yet. Not tried on a device or with the proxy app. For 1.7.0 or later.
+Status: built and tried on the Thor (2026-11-29); on for players since then (`FeatureFlags.raProxy` defaults on,
+`-Ppokedaisy.raProxy=false` builds without it). Its manual section is achievements.md's "Playing offline with RAOfflineProxy".
 
 ## What it is
 
@@ -43,8 +43,8 @@ no config file to patch, and rcheevos already lets the host change.
   makes the provider call.
 - Asked once on the Library (`raProxyAsk`, after every other one-time window): when `shouldAsk` (flag on, its app installed, signed in
   to RetroAchievements, its proxy running, no choice yet or the chosen app replaced by another signer). USE IT / NO THANKS; BACK is a no.
-- Search words in `FLAGGED_SETTING_KEYWORDS`; the manual's section is a draft, `docs/manual-drafts/raofflineproxy.md` (into
-  `achievements.md` when the flag goes). ui-preview: `settings-retroachievements-proxy`, `library-ra-proxy-ask`, `$g-settings-ra-proxy`
+- Search words in `SETTING_KEYWORDS`; the manual's section is in `achievements.md` (it says to install RetroArch too until
+  RAOfflineProxy starts with PokeDaisy alone: drop that line once their release takes phase 3's change). ui-preview: `settings-retroachievements-proxy`, `library-ra-proxy-ask`, `$g-settings-ra-proxy`
   (its stand-in, `src/shims/RaOfflineProxy.kt`: on, offline, three waiting).
 - Left for later: the ACHIEVEMENTS tab could say the proxy is in use, and the library's INFO lookups (`lookupGameId`, `progress`) stay
   on the server (asked once, cached by us).
