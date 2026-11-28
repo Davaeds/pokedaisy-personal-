@@ -46,3 +46,15 @@ val GEN5_DEX_REDUX = Gen4DexTables(
     machineMoves = { Black2Redux.data?.machines ?: tmMovesBlack },
 )
 val POKEDEX_REDUX = POKEDEX_BLACK2.copy(gen4 = GEN5_DEX_REDUX)
+
+/** Boundless Black 2's ([BoundlessBlack2]): Black 2's Unova Dex of 301, a National Dex of 1025 (the species it added are
+ * 650 .. 1025, their species ids 710 .. 1085: [BoundlessBlack2.speciesOf]), its pages and pictures from its own cart;
+ * retail's 101 machines (the 25 it added aren't listed). */
+val GEN5_DEX_BOUNDLESS = Gen4DexTables(
+    NdsArt.BOUNDLESS_DEX, NdsArt.BOUNDLESS_FRONT, tmMovesBlack, tmCount = 95, lastSpecies = BoundlessBlack2.LAST_NATIONAL,
+    gen5 = true, machineMoves = { BoundlessBlack2.data?.tables?.machines ?: tmMovesBlack },
+    speciesOf = BoundlessBlack2::speciesOf, dexOf = BoundlessBlack2::nationalOf, boundless = true,
+)
+val POKEDEX_BOUNDLESS = POKEDEX_BLACK2.copy(
+    speciesCount = BoundlessBlack2.LAST_SPECIES + 1, nationalCount = BoundlessBlack2.LAST_NATIONAL, gen4 = GEN5_DEX_BOUNDLESS,
+)

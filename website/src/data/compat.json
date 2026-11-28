@@ -373,7 +373,7 @@
       {"game": "Renegade Platinum (DS)", "version": "1.2.0, 1.3.0 (+ patches)", "cells": ["yes", "yes", "part", "yes", "yes", "no"]},
       {"game": "Blaze Black 2 Redux (DS)", "version": "1.4.1 (+ Classic, EVless)", "cells": ["yes", "yes", "part", "yes", "yes", "no"]},
       {"game": "Volt White 2 Redux (DS)", "version": "1.4.1 (+ Classic, EVless)", "cells": ["yes", "yes", "part", "yes", "yes", "no"]},
-      {"game": "Boundless Black 2 (DS)", "version": "1.0", "cells": ["yes", "yes", "part", "part", "no", "no"]},
+      {"game": "Boundless Black 2 (DS)", "version": "1.0", "cells": ["yes", "yes", "part", "yes", "yes", "no"]},
       {"game": "Unbound", "version": "2.1.1.1", "cells": ["yes", "yes", "part", "yes", "yes", "yes"]},
       {"game": "Unbound", "version": "2.1.1.1 French", "cells": ["yes", "yes", "part", "yes", "yes", "yes"]},
       {"game": "Unbound", "version": "2.1.1.1 Italian (patch v7)", "cells": ["yes", "yes", "part", "yes", "yes", "yes"]},

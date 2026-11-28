@@ -142,7 +142,7 @@ fun activeRegionMap(): RegionMapModel? {
     if (activeGame == GameKind.ESSENTIALS) return PcTownMap.model
     if (activeGame == GameKind.BLACK) return blackTownMap
     if (activeGame == GameKind.WHITE) return whiteTownMap
-    if (activeGame == GameKind.BLACK2) return black2TownMap
+    if (activeGame == GameKind.BLACK2) return if (boundlessBlack2) boundlessTownMap() else black2TownMap
     if (activeGame == GameKind.WHITE2) return white2TownMap
     if (activeGame == GameKind.PLATINUM) return platinumTownMap
     if (activeGame.isHgss) return PokegearMap.model()
@@ -221,9 +221,31 @@ internal val black2TownMap: RegionMapModel by lazy { gen5TownMap(townMapPlacesBl
 /** White 2's: Black 2's picture, its own places - White Forest where Black City is. */
 internal val white2TownMap: RegionMapModel by lazy { gen5TownMap(townMapPlacesWhite2, sequel = true) }
 
-private fun gen5TownMap(places: List<Gen5TownMapPlace>, sequel: Boolean = false): RegionMapModel {
+/**
+ * Boundless Black 2's ([BoundlessBlack2.TOWN_MAP_PICTURE]): one map 512 wide, Unova (Black 2's places) and the region it
+ * added east of it, its places read from the cart ([BoundlessBlack2.Data.townMapPlaces]); null until they're read. The
+ * added region's towns have arrival flags the reader doesn't reach, so they keep the map's grey rings.
+ */
+fun boundlessTownMap(): RegionMapModel? {
+    val data = BoundlessBlack2.data?.takeIf { it.townMapPlaces.isNotEmpty() } ?: return null
+    boundlessMap?.let { (d, model) -> if (d === data) return model }
+    val names = NdsArt.names?.places.orEmpty()
+    val model = gen5TownMap(
+        data.townMapPlaces.filter { it.flag <= BoundlessBlack2.LAST_READ_FLAG }, sequel = true, width = BoundlessBlack2.TOWN_MAP_WIDTH,
+        image = NdsArt.BOUNDLESS_MAP, placeNames = names.indices.associateWith { names[it] },
+        allPlaces = data.townMapPlaces,
+    )
+    boundlessMap = data to model
+    return model
+}
+@Volatile private var boundlessMap: Pair<BoundlessBlack2.Data, RegionMapModel>? = null
+
+private fun gen5TownMap(
+    places: List<Gen5TownMapPlace>, sequel: Boolean = false, width: Int = 256, image: String? = null,
+    placeNames: Map<Int, String>? = null, allPlaces: List<Gen5TownMapPlace> = places,
+): RegionMapModel {
     val tile = GEN5_TOWN_MAP_TILE
-    val w = 256 / tile
+    val w = width / tile
     val h = 168 / tile
     val none = 0xFFFF
     val cells = IntArray(w * h) { none }
@@ -232,20 +254,20 @@ private fun gen5TownMap(places: List<Gen5TownMapPlace>, sequel: Boolean = false)
         val cy = ty * tile + tile / 2
         var best = none
         var bestD = Int.MAX_VALUE
-        for (p in places) {
+        for (p in allPlaces) {
             val dy = when { cy < p.y - 4 -> p.y - 4 - cy; cy > p.y + 4 -> cy - p.y - 4; else -> 0 }
             val d = (cx - p.x) * (cx - p.x) + dy * dy
             if (d <= 8 * 8 && d < bestD) { bestD = d; best = p.place }
         }
         cells[ty * w + tx] = best
     }
-    for (p in places) cells[(p.y / tile) * w + p.x / tile] = p.place
+    for (p in allPlaces) cells[(p.y / tile) * w + p.x / tile] = p.place
     val grid = ByteArray(w * h * 2) { i -> (cells[i / 2] shr (8 * (i % 2))).toByte() }
     val town = if (sequel) NdsArt::black2Town else NdsArt::blackTown
     val shown = if (sequel) gen5ShownFlags(places) else emptyList()
     return RegionMapModel(
-        images = arrayOf(if (sequel) NdsArt.BLACK2_MAP else NdsArt.BLACK_MAP),
-        sections = (if (sequel) placeNamesBlack2 else placeNamesBlack)
+        images = arrayOf(image ?: if (sequel) NdsArt.BLACK2_MAP else NdsArt.BLACK_MAP),
+        sections = (placeNames ?: if (sequel) placeNamesBlack2 else placeNamesBlack)
             .mapValues { (id, name) -> MapSecInfo(NdsArt.names?.place(id) ?: name, 0, 0, 0, 0, 0) },
         layouts = listOf(RegionLayout(0, 0, w, h, none, listOf(grid), cellBytes = 2)),
         tile = tile,
@@ -258,7 +280,7 @@ private fun gen5TownMap(places: List<Gen5TownMapPlace>, sequel: Boolean = false)
             }
             RegionMapMark(p.x, p.y, town(p.kind), town(p.kind), bit, hiddenUntilVisited = true)
         },
-        points = places.associate { it.place to (it.x to it.y) },
+        points = allPlaces.associate { it.place to (it.x to it.y) },
     )
 }
 

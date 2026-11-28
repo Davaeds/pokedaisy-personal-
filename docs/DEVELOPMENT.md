@@ -3911,15 +3911,40 @@ tables are untouched; what they can't hold is in the added code, each found by d
   (graphics, palette) pair from `/a/0/2/5` member 0x401 on (`BoundlessBlack2.newItemIcon`);
 - the machines: retail's 101 kept, 25 more as 6-byte records (item, move, number, flags) at 0xB0ADA (TM96..TM119, HM07).
 `NdsArt.readBoundless` reads those and the cart's files as the Redux hacks' are read (`hackTables`), its art goes to
-`nds/boundless/` (icons and item icons only: `Gen5Files.mapAndDex` off). It runs as BLACK2 with `boundlessBlack2` and
-`GEN5_BLACK2_BOUNDLESS`: no DEX (its Pokédex for the added species is kept in storage of its own, marked `B2DEX` in the
-code, not mapped), no Town Map (its own regions: the MAP names the place), no GUIDE. Its save is 1 MB (two 0x37000
-copies and more past 512 KB): melonDS gives `IMWE` a 1 MB save by its own list, which is right - forcing Black 2's
-512 KB broke it. A retail Black 2 save is erased as corrupted. Checked headless on a new game (the fixtures' READMEs):
-the field read, EXPAND against retail's own `widecheck` counts, PC anywhere (`action 1`), the first trainer battle's
-reads and a FIGHT + move tap, an in-game save (about 1,900 frames the first time) and CONTINUE after a reboot. Its code
-is off every per-cart list (`DsBag`, `DsHmFree`, `DsTradeEvo`, `ExpShare`, shiny odds, WILD ENCOUNTERS' rates): none
-was tried on it. Not tried: a wild battle, BAG / RUN / the switch from the battle buttons, DSperate, BananaDS.
+`nds/boundless/`. It runs as BLACK2 with `boundlessBlack2` and `GEN5_BLACK2_BOUNDLESS` (`maxSpecies` 1085: the party,
+the battle and a trainer's party read past 649; the save's own Pokédex block stays 649 bits, `pokedexSpecies`). No
+GUIDE. Its save is 1 MB (two 0x37000 copies, then the hack's own blocks past 512 KB, each a header and a
+`...-COMMIT-v1!` mark: `B2DEXEXT` at 0x80000, `B2DEXNAV` at 0xC0000): melonDS gives `IMWE` a 1 MB save by its own list,
+which is right - forcing Black 2's 512 KB broke it. A retail Black 2 save is erased as corrupted.
+- **DEX** (`POKEDEX_BOUNDLESS`, `GEN5_DEX_BOUNDLESS`): Black 2's Unova Dex of 301 (its table, a/0/1/6 member 709, holds
+  only retail species still) and a National Dex of 1,025: the added species are National 650 .. 1025, one each, their
+  species ids from the table at 0xA3DD2 (`BoundlessBlack2.speciesOf` / `nationalOf`, Heartfelt Gold's way). Retail's
+  species keep the save's own block; the added ones' seen / caught bits are the hack's: a static buffer of its added code,
+  `B2DEXEXT` at 0x02208884, nine bit sets of 0x9A bytes from 0x02208904 (caught, seen male / female / shiny male / shiny
+  female, the four shown), **bit n = species id n** (no - 1; its get / set at 0x022029C8 / 0x022029D8, found by
+  `watch`ing a wild battle's sighting write it: `Gen5ExtraDex`). Pages: personal records, evolutions and learnsets by
+  species id as retail's; categories (bank 464) from line 650 and descriptions (bank 442) from line 733 for species 710
+  on, front pictures from a/0/0/4 member 15065 (20 a species, as retail's: `BoundlessBlack2.categoryLine` & co.). Its own
+  evolution methods from 32 (`Gen4Dex.boundlessEvoReqs`): 32 / 33 a level by day / night, 34 with a Dark Pokémon along
+  (the param's low byte the level), 35 in rain, 36 / 37 friendship by day / night, 38 steps, 39 friendship, 41 / 44 an
+  item used, 42 friendship and a move of a type (Sylveon), 45 TOXEL's natures (left a special condition).
+- **Town Map** (`boundlessTownMap`, `NdsArt.townMapWide`): one map 512 x 168, Unova on the left as Black 2's (the same
+  places at the same points) and Johto east of it, which the game scrolls to. `/a/0/8/4` member 23 is the picture (a
+  256-colour palette, then 512 x 256 8bpp pixels, one a byte), member 24 the routes and places drawn on it (a 64 x 21
+  screen, u16 entries) over member 22's tiles read as 8bpp (its header says 4) in member 21's palettes; the sprites are
+  Black 2's members. The places are `/a/0/8/5` member 1 (Black 2's 85 records, then 53 of its own), read when the game
+  starts (`Data.townMapPlaces` / `townMapZones`: the generator's rule for Black 2's, by zone, parent zone, place name).
+  Zones 355 .. 364 now fall on its own places; Johto's towns' arrival flags are 15801 on, past the save's 3,064, so they
+  aren't read and keep the map's grey rings. Checked against the game's own Town Map headless (both halves).
+- **WILD ENCOUNTERS**: its 615 retail zones keep Black 2's encounter tables (135 of 135) and it added 84; Black 2's hold
+  (the zone's rates in the event data) works as is, the cart's rates from `DsWildRates.resolver`. Walked headless on
+  Route 1: OFF 300 grass steps and no battle, the rates back exactly when on again, then a battle.
+Checked headless on a new game (the fixtures' READMEs): the field read, EXPAND against retail's own `widecheck` counts,
+PC anywhere (`action 1`), FLY's job (`action 3`, to Accumula Town), the first trainer battle's reads and a FIGHT + move
+tap, a wild battle with an added species (`boundless_black2_wild`), an in-game save (about 1,900 frames the first time)
+and CONTINUE after a reboot. Its code is off every other per-cart list (`DsBag`, `DsHmFree`, `DsTradeEvo`, `ExpShare`,
+shiny odds), and the app's FLY is off: none was tried. Not tried: BAG / RUN / the switch from the battle buttons,
+DSperate, BananaDS.
 
 **GUIDE.** `scripts/gen_gen4_guide.py` writes `GuideGen4PlatinumGen.kt` / `GuideGen4HeartGoldGen.kt` from the decomps,
 numbers only: every map header's wild set (Platinum's grass with its day / night pair, HG / SS's per time of day and

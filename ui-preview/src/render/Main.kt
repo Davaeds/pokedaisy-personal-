@@ -1909,6 +1909,11 @@ fun main(args: Array<String>) {
             com.pokedaisy.app.companion.data.originHeartGold = true
             com.pokedaisy.app.companion.data.OriginHeartGold.data = com.pokedaisy.app.companion.data.NdsArt.readOrigin(File(path).toOkioPath())
         }
+        // Boundless Black 2 (it runs as BLACK2): its tables, Town Map places and DEX mapping from the cart.
+        if (com.pokedaisy.app.companion.data.BoundlessBlack2.matches(File(path).toOkioPath())) {
+            com.pokedaisy.app.companion.data.boundlessBlack2 = true
+            com.pokedaisy.app.companion.data.BoundlessBlack2.data = com.pokedaisy.app.companion.data.NdsArt.readBoundless(File(path).toOkioPath())
+        }
     }
     // Mystery Dungeon's portraits from -Prom (PmdArt: only a Red Rescue Team cart has them).
     System.getProperty("rom").orEmpty().takeIf { it.isNotBlank() }?.let { path ->

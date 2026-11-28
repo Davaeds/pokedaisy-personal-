@@ -21,8 +21,10 @@ import okio.Path
  * - [ITEM_ICON_GAPS]: the item ids past retail's last (638) with no icon of their own, sorted; the others' icons follow
  *   retail's in `/a/0/2/5` as (graphics, palette) pairs from member [NEW_ITEM_ICONS], after two for items 534 and 535;
  * - [NEW_MACHINES]: 6-byte records (item u16, move u16, number, flags) for the machines past TM95.
- * Its save is 1 MB (Black 2's is 512 KB) and a retail Black 2 save is erased as corrupted: it needs a new game.
- * Another build fails [matches] and is not supported.
+ * Its DEX is a National Dex of 1,025 (the added species 650 .. 1025: [speciesOf] / [nationalOf]), their pages from the
+ * cart ([categoryLine] & co.) and their seen / caught bits from a block of its own ([DEX_DATA]); its Town Map one map 512
+ * wide, Unova and Johto ([TOWN_MAP_PICTURE]). Its save is 1 MB (Black 2's is 512 KB) and a retail Black 2 save is erased
+ * as corrupted: it needs a new game. Another build fails [matches] and is not supported.
  */
 object BoundlessBlack2 {
     const val CODE = "IMWE"
@@ -63,6 +65,33 @@ object BoundlessBlack2 {
     fun iconNumber(species: Int): Int = if (species >= FIRST_NEW_SPECIES) species + NEW_ICON_SHIFT else species
     const val NEW_ICON_SHIFT = 41
 
+    /** Where its cart keeps the added species' DEX pages: categories (a/0/0/2 bank 464) from line [NEW_CATEGORIES],
+     * descriptions (bank 442) from [NEW_DESCRIPTIONS] (both past retail's lines, forms included), front pictures
+     * (a/0/0/4, 20 members a species as retail's) from member [NEW_FRONTS], each in species id order. */
+    const val NEW_CATEGORIES = 650
+    const val NEW_DESCRIPTIONS = 733
+    const val NEW_FRONTS = 15065
+    fun categoryLine(species: Int): Int = if (species >= FIRST_NEW_SPECIES) NEW_CATEGORIES + species - FIRST_NEW_SPECIES else species
+    fun descriptionLine(species: Int): Int = if (species >= FIRST_NEW_SPECIES) NEW_DESCRIPTIONS + species - FIRST_NEW_SPECIES else species
+    fun frontMember(species: Int): Int = if (species >= FIRST_NEW_SPECIES) NEW_FRONTS + (species - FIRST_NEW_SPECIES) * 20 else species * 20
+
+    /**
+     * Its Town Map is one map 512 x 168 pixels wide, Unova on the left (Black 2's places, at Black 2's points) and the
+     * region it added on the right, which the game scrolls to: in `/a/0/8/4` member [TOWN_MAP_PICTURE] the picture (a
+     * 256-colour palette, then 512 x 256 8bpp pixels, one a byte), member [TOWN_MAP_SCREEN] the routes and places drawn
+     * on it (a 64 x 21 screen over member [TOWN_MAP_TILES]'s 8bpp tiles in member [TOWN_MAP_PALETTE]'s palettes); its
+     * places `/a/0/8/5` member [TOWN_MAP_PLACES] (Black 2's 54-byte records, Black 2's 85 then 53 of its own). Its
+     * sprites are Black 2's (members 2, 8, 12 unchanged). Checked against the game's own Town Map headless.
+     */
+    const val TOWN_MAP_PICTURE = 23
+    const val TOWN_MAP_SCREEN = 24
+    const val TOWN_MAP_TILES = 22
+    const val TOWN_MAP_PALETTE = 21
+    const val TOWN_MAP_PLACES = 1
+    const val TOWN_MAP_WIDTH = 512
+    /** The arrival flags of the added region's towns are past the save's 3,064 (15801 ..): not read, so they show grey. */
+    const val LAST_READ_FLAG = 0xBF8
+
     /** [matches] on a plain ROM file. */
     fun matches(rom: Path): Boolean = runCatching { withRomFile(rom) { matches(it.cartReader()) } }.getOrDefault(false)
 
@@ -91,7 +120,35 @@ object BoundlessBlack2 {
         val newMachines: Map<Int, Int>,
         /** Each zone's place name line (the cart's zone table; the game has more than 255 places). */
         val zonePlaces: Map<Int, Int>,
-    )
+        /** Its Town Map's places ([TOWN_MAP_PLACES]: Unova's as Black 2's, then the added region's, east of it) and each
+         * zone's place among them (-1 none), as Black 2's [townMapZonesBlack2]. */
+        val townMapPlaces: List<Gen5TownMapPlace> = emptyList(),
+        val townMapZones: IntArray = IntArray(0),
+    ) {
+        /** [national] the other way: the species id of each added National Dex number (650 .. 1025). */
+        val speciesByNational: Map<Int, Int> = national.entries.associate { (species, n) -> n to species }
+    }
+
+    /** Its Pokédex for the species it added ([Gen5ExtraDex]): "B2DEXEXT" at [DEX_HEADER], nine bit sets of
+     * [DEX_SET_BYTES] from [DEX_DATA] (a static buffer of its added code; headless, a wild battle with one of them). */
+    const val DEX_HEADER = 0x02208884L
+    const val DEX_DATA = 0x02208904L
+    const val DEX_SET_BYTES = 0x9A
+
+    /** The last National Dex number: the added species are 650 .. 1025, one each. */
+    const val LAST_NATIONAL = 1025
+
+    /** A National Dex number's species id: retail's own to 649, the added ones' from the cart's table ([Data.national]). */
+    fun speciesOf(national: Int): Int =
+        if (national < RETAIL_SPECIES_END) national else data?.speciesByNational?.get(national) ?: 0
+
+    /** A species id's National Dex number; 0 for the egg and retail's forms (650 .. 709). */
+    fun nationalOf(species: Int): Int = when {
+        species < RETAIL_SPECIES_END -> species
+        species >= FIRST_NEW_SPECIES -> data?.national?.get(species) ?: 0
+        else -> 0
+    }
+    private const val RETAIL_SPECIES_END = 650
 
     @Volatile var data: Data? = null
 }

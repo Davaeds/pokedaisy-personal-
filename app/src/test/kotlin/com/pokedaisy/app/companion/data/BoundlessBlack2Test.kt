@@ -3,6 +3,7 @@ package com.pokedaisy.app.companion.data
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -35,14 +36,18 @@ class BoundlessBlack2Test {
     }
 
     @Test
-    fun `the config - Black 2's addresses, no DEX and no Town Map`() {
+    fun `the config - Black 2's addresses, its own DEX, the Town Map from the cart`() {
         boundlessBlack2 = true
         assertEquals(GEN5_BLACK2_BOUNDLESS, gen5ConfigFor(GameKind.BLACK2))
         assertEquals(GEN5_BLACK2.saveControlPtr, GEN5_BLACK2_BOUNDLESS.saveControlPtr)
         assertEquals(GEN5_BLACK2.gameSystemPtr, GEN5_BLACK2_BOUNDLESS.gameSystemPtr)
         assertEquals(GEN5_BLACK2.battle, GEN5_BLACK2_BOUNDLESS.battle)
-        assertNull(GEN5_BLACK2_BOUNDLESS.pokedexTables)
-        assertTrue(GEN5_BLACK2_BOUNDLESS.townMapPlaces.isEmpty())
+        assertEquals(POKEDEX_BOUNDLESS, GEN5_BLACK2_BOUNDLESS.pokedexTables)
+        assertEquals(1025, POKEDEX_BOUNDLESS.nationalCount)
+        assertEquals(BoundlessBlack2.LAST_SPECIES, GEN5_BLACK2_BOUNDLESS.maxSpecies)
+        assertEquals(649, GEN5_BLACK2_BOUNDLESS.pokedexSpecies)
+        assertTrue(GEN5_BLACK2_BOUNDLESS.townMapPlaces.isEmpty())             // read from the cart (Data.townMapPlaces)
+        assertNull(boundlessTownMap())                                        // not before they're read
         assertNull(guideId(GameKind.BLACK2, null))
         boundlessBlack2 = false
         assertEquals(GEN5_BLACK2, gen5ConfigFor(GameKind.BLACK2))
@@ -60,8 +65,40 @@ class BoundlessBlack2Test {
         assertEquals(3000L, t.money)
         assertEquals(427, t.mapNum)
         assertEquals("Aspertia City", t.mapSecName)
-        assertNull(t.pokedex)
+        // The save's own Pokédex: the first Pokemon (before the rival's battle); nothing in the hack's own block yet.
+        val dex = t.pokedex!!
+        assertEquals(setOf(498), dex.caught)
+        assertEquals(setOf(498), dex.seen)
+        assertFalse(dex.national)
     }
+
+    @Test
+    fun `a wild battle with an added species - BATTLE and the hack's own Pokedex`() {
+        val t = read("boundless_black2_wild")
+        assertTrue(t.inBattle)
+        assertEquals(false, t.isTrainerBattle)
+        val foe = t.battleMons[BATTLE_POS_OPPONENT_LEFT]
+        assertEquals(870 to 75, foe.species to foe.level)                     // MABOSSTIFF: past retail's 649
+        assertEquals(foe.maxHp, foe.hp)
+        assertEquals(listOf(870), t.battleFoes.map { it.species })
+        val me = t.battleMons[BATTLE_POS_PLAYER_LEFT]
+        assertEquals(498 to 6, me.species to me.level)
+        assertEquals(25 to 25, me.hp to me.maxHp)
+        assertEquals(BATTLE_INPUT_ACTION_SELECT, t.battleInputState)
+        assertEquals(317, t.mapNum)
+        // Its sighting is in the hack's own block (bit 870); by Dex number once the cart's table is read.
+        assertFalse(943 in t.pokedex!!.seen)
+        BoundlessBlack2.data = BoundlessBlack2.Data(fakeTables, mapOf(870 to 943), emptyMap(), emptyMap())
+        val dex = read("boundless_black2_wild").pokedex!!
+        assertTrue(943 in dex.seen)
+        assertFalse(943 in dex.caught)
+        assertTrue(498 in dex.caught)
+        assertTrue(dex.national)                                              // seen outside the Unova Dex
+    }
+
+    private val fakeTables = Black2Redux.Data(
+        emptyMap(), emptyMap(), emptyMap(), emptyMap(), IntArray(0), ByteArray(0), emptyMap(), emptyList(),
+    )
 
     @Test
     fun `the first trainer battle - both sides at the command menu`() {
@@ -100,7 +137,7 @@ class BoundlessBlack2Test {
     fun `the battle touch panels are Black 2's`() {
         assertEquals(com.pokedaisy.app.NdsBattleTaps.GEN5, com.pokedaisy.app.NdsBattleTaps.layoutFor(BoundlessBlack2.CODE))
         assertTrue(WideTables.ndsKnows(BoundlessBlack2.CODE, 0))
-        assertNull(DsWildRates.resolver(null, BoundlessBlack2.CODE))              // WILD ENCOUNTERS: not tried on it
+        assertNull(DsWildRates.resolver(null, BoundlessBlack2.CODE))              // by its cart only (below)
         assertEquals(DsCartFeatures(), DsWildRates.cartFeatures(null, BoundlessBlack2.CODE, 0))
     }
 
@@ -156,6 +193,34 @@ class BoundlessBlack2Test {
         assertEquals("Ecruteak City", names.place(d.zonePlaces.getValue(1100)))
         assertEquals(4, t.wildRates.size)
         assertTrue(t.wildRates.all { it.size % 3 == 0 && it.isNotEmpty() })
+        // WILD ENCOUNTERS' rates: Route 1's as the game held in RAM headless (1, 3, 1, 10 / 1, 50, 1).
+        val rates = DsWildRates.resolve(path, BoundlessBlack2.CODE)!!
+        val route1 = (rates.indices step 3).first { rates[it] == 317 }
+        assertEquals(0x0A010301 to 0x013201, rates[route1 + 1] to rates[route1 + 2])
+        // The Town Map: Black 2's places at Black 2's points (White Forest's left out), then Johto's east of them.
+        assertEquals(137, d.townMapPlaces.size)
+        assertEquals(townMapPlacesBlack2.map { it.zone to (it.x to it.y) }, d.townMapPlaces.take(84).map { it.zone to (it.x to it.y) })
+        // Every retail zone where Black 2 puts it, but zone 356 and the zones under it (355 .. 364): places of the hack's
+        // own now, on Unova's north edge (its first two added records).
+        val retail = (0 until 615).filter { it !in 355..364 }
+        assertEquals(retail.map { townMapZonesBlack2[it] }, retail.map { d.townMapZones[it] })
+        assertEquals(356, d.townMapPlaces[84].zone)
+        assertEquals(84, d.townMapZones[356])
+        assertTrue((355..364).all { d.townMapZones[it] in 84..85 })
+        val aspertia = d.townMapPlaces[d.townMapZones[427]]
+        assertEquals("Aspertia City", names.place(aspertia.place))
+        val ecruteak = d.townMapPlaces[d.townMapZones[1100]]
+        assertEquals("Ecruteak City", names.place(ecruteak.place))
+        assertTrue(ecruteak.x > 256)
+        // The DEX's lines for an added species.
+        assertEquals(650, BoundlessBlack2.categoryLine(710))
+        assertEquals(733 + 375, BoundlessBlack2.descriptionLine(1085))
+        assertEquals(15065, BoundlessBlack2.frontMember(710))
+        BoundlessBlack2.data = d
+        assertEquals(710, BoundlessBlack2.speciesOf(656))
+        assertEquals(1085, BoundlessBlack2.speciesOf(1025))
+        assertEquals(1025, BoundlessBlack2.nationalOf(1085))
+        assertEquals(0, BoundlessBlack2.nationalOf(700))
     }
 
     @Test
@@ -170,6 +235,27 @@ class BoundlessBlack2Test {
         val items = File(out, NdsArt.BOUNDLESS_ITEMS)
         for (item in listOf(1, 534, 639, 1024)) assertTrue("$item", File(items, "$item.png").length() > 100)
         assertFalse(File(out, NdsArt.BLACK2_ICONS).exists())                  // nothing of a retail Black 2's written
-        assertFalse(File(out, "regionmap").exists())
+        // The Town Map: one picture 512 wide (Unova and Johto).
+        val map = RomArt.Image.decodePng(File(out, "regionmap/${NdsArt.BOUNDLESS_MAP}.png").readBytes())!!
+        assertEquals(512 to 168, map.width to map.height)
+        // The DEX: a line per species, retail's and the added ones', their pictures.
+        val lines = File(out, NdsArt.BOUNDLESS_DEX).readLines()
+        assertEquals(649 + BoundlessBlack2.NEW_SPECIES_COUNT, lines.size)
+        val froakie = lines.first { it.startsWith("710\t") }.split('\t')
+        assertEquals("Bubble Frog Pokémon", froakie[1])
+        assertTrue(froakie[2], froakie[2].contains("bubbles"))
+        val front = File(out, NdsArt.BOUNDLESS_FRONT)
+        for (species in listOf(1, 498, 649, 710, 1085)) assertTrue("$species", File(front, "$species.png").length() > 100)
+        NdsArt.dir = out.toOkioPath()
+        BoundlessBlack2.data = NdsArt.readBoundless(rom.toOkioPath())
+        val entry = Gen4Dex.entry(GEN5_DEX_BOUNDLESS, 656)!!                  // FROAKIE, No. 656
+        assertEquals(710 to "Bubble Frog", entry.species to entry.category)
+        assertEquals(11 to 11, entry.type1 to entry.type2)                  // Water
+        val evos = Gen4Dex.evolutions(GEN5_DEX_BOUNDLESS)!!
+        assertEquals(listOf(711), evos[710]!!.map { it.to })
+        // The hack's own methods: SYLVEON (friendship and a Fairy move), ESPEON (friendship by day).
+        assertEquals(listOf(EvoReq.LevelUp, EvoReq.Friendship, EvoReq.KnowsMoveType(9)), evos[133]!!.first { it.to == 923 }.reqs)
+        assertEquals(listOf(EvoReq.LevelUp, EvoReq.Friendship, EvoReq.Time(EvoTime.DAY)), evos[133]!!.first { it.to == 196 }.reqs)
+        assertTrue(evos.values.flatten().none { EvoReq.Special in it.reqs && it.from != BoundlessBlack2.speciesOf(848) })   // TOXEL only
     }
 }
