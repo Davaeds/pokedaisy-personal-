@@ -642,6 +642,8 @@ fun buildSnapshotView(t: Telemetry): SnapshotView {
                 resistances = matchups.resistances,
                 immunities = matchups.immunities,
                 stats = m.stats,
+                // POKéMON PICTURES / VIEW MODERN draw a shiny one in its shiny colours (FOE TEAM, the summary's column).
+                shiny = m.shiny && !m.isEgg,
             )
         },
         enemyActive = t.enemyActive,

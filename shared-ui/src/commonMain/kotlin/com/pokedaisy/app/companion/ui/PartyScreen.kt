@@ -962,6 +962,26 @@ internal fun rememberPokemonPicture(
     { tt, k -> pokemonPicture(tt, k and (SHINY_PICTURE - 1), cached = false, topLeft = topLeft, shiny = k and SHINY_PICTURE != 0) },
 )
 
+/**
+ * [species]' front picture from the ROM as the DEX reads it (no paper fill, no cut), in its [shiny] colours when it is one
+ * (Gen 2; a game without shiny pictures shows its usual one): VIEW MODERN's party stage and BOXES' pictures.
+ */
+@Composable
+internal fun rememberFrontSprite(
+    t: com.pokedaisy.app.companion.data.PokedexTables, species: Int, shiny: Boolean,
+): androidx.compose.ui.graphics.ImageBitmap? = rememberRomBitmap(
+    t, if (shiny) species or SHINY_PICTURE else species,
+    { tt, k ->
+        val s = k and (SHINY_PICTURE - 1)
+        if (k and SHINY_PICTURE == 0) PokedexSource.cachedFrontSprite(tt, s)
+        else PokedexSource.cachedShinyFrontSprite(tt, s) ?: PokedexSource.cachedFrontSprite(tt, s).takeIf { tt.gen2 == null }
+    },
+    { tt, k ->
+        val s = k and (SHINY_PICTURE - 1)
+        (if (k and SHINY_PICTURE != 0) PokedexSource.shinyFrontSprite(tt, s) else null) ?: PokedexSource.frontSprite(tt, s)
+    },
+)
+
 /** [img] cut down to its drawn pixels. */
 private fun toTopLeft(img: com.pokedaisy.app.companion.data.RomArt.Image): com.pokedaisy.app.companion.data.RomArt.Image {
     val w = img.width; val h = img.height; val px = img.argb

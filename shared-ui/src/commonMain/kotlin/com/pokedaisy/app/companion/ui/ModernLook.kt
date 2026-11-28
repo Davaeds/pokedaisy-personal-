@@ -290,7 +290,7 @@ fun ModernPartyStage(mon: MonView?, modifier: Modifier = Modifier) {
     Column(modifier.padding(m.u * 8), horizontalAlignment = Alignment.CenterHorizontally) {
         val species = mon.species.takeIf { !mon.isEgg && dex != null } ?: 0
         val sprite = if (dex != null && species > 0) {
-            rememberRomBitmap(dex, species, com.pokedaisy.app.companion.data.PokedexSource::cachedFrontSprite, com.pokedaisy.app.companion.data.PokedexSource::frontSprite)
+            rememberFrontSprite(dex, species, mon.shiny)
         } else null
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             // A Game Boy picture leaves its paper clear: on the dark stage its inside went dark too (Pikachu's yellow
