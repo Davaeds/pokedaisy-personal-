@@ -145,19 +145,23 @@ class GbGamePatchesTest {
             if ("Pokemon - " in file.name) { assertNotNull(file.name, f.poison); assertNotNull(file.name, f.exp) }
             if ("Pokemon - " in file.name) {
                 assertNotNull(file.name, f.text); assertNotNull(file.name, f.beep); assertEquals(file.name, 1, f.tms.size)
-                // NO HMS NEEDED: Gen 1's menu calls its trampoline (last); Gen 2's CheckPartyMove jumps to one, and its party
-                // menu's STATS (`ld a, 15; call`, 5 bytes) calls another (`call; nop; nop`, the last two pieces).
-                assertNotNull(file.name, f.hm)
-                val w = f.hm!!.writes.map { it.value.toList().map { b -> b.toInt() and 0xFF } }
-                val gen2 = w.any { it.size == 3 && it[0] == 0xC3 }
-                if (gen2) {
-                    assertEquals(file.name, listOf(0x00), w.last())
-                    assertTrue(file.name, w[w.size - 2].size == 4 && w[w.size - 2][0] == 0xCD && w[w.size - 2][3] == 0x00)
-                } else {
-                    assertTrue(file.name, w.last().size == 3 && w.last()[0] == 0xCD)
+                // NO HMS NEEDED: the English carts take HmFreeGb's patch, so none here. Elsewhere Gen 1's menu calls its
+                // trampoline (last); Gen 2's CheckPartyMove jumps to one, and its party menu's STATS (`ld a, 15; call`,
+                // 5 bytes) calls another (`call; nop; nop`, the last two pieces).
+                if ("USA" in file.name || "Australia" in file.name) assertNull(file.name, f.hm)
+                else {
+                    assertNotNull(file.name, f.hm)
+                    val w = f.hm!!.writes.map { it.value.toList().map { b -> b.toInt() and 0xFF } }
+                    val gen2 = w.any { it.size == 3 && it[0] == 0xC3 }
+                    if (gen2) {
+                        assertEquals(file.name, listOf(0x00), w.last())
+                        assertTrue(file.name, w[w.size - 2].size == 4 && w[w.size - 2][0] == 0xCD && w[w.size - 2][3] == 0x00)
+                    } else {
+                        assertTrue(file.name, w.last().size == 3 && w.last()[0] == 0xCD)
+                    }
                 }
                 n++
-            }
+            } else assertNull(file.name, f.hm)   // the hacks: their code matches, but nobody has tried it there
             if ("PureRed" in file.name || "PureBlue" in file.name) assertNull(file.name, f.text)   // three look-alikes
         }
         assertTrue("checked $n", n >= 12)
@@ -177,9 +181,10 @@ class GbGamePatchesTest {
                 listOfNotNull(f.text, f.beep, f.poison, f.run).flatMap { it.writes } + f.exp?.full.orEmpty() + f.exp?.modern.orEmpty() +
                 (f.cap?.let { LevelCap.writes(it, 30) }.orEmpty()))
             assertTrue(file.name, mine.none { it in others })
+            assertEquals(file.name, hm.writes.sumOf { it.value.size }, mine.size)   // nor over its own
             n++
         }
-        assertTrue("checked $n", n >= 12)
+        assertTrue("checked $n", n >= 4)
     }
     @Test
     fun `LEVEL CAP - GainExperience's party loop hooked and its MAX_LEVEL cuts, in every cart's battle bank`() {

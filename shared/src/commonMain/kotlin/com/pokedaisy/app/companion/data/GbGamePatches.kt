@@ -173,7 +173,20 @@ object GbGamePatches {
             if (flags !in 0xC000..0xDFFF) null
             else ExpShare.Found(addr, full, width = 1, battle = battle, modern = modern)
         }
-        return Found(tms, text, beep, poisonPatch, exp, runPatch(rom, ::one), levelCap(rom), hmGen1(rom, ::one) ?: hmGen2(rom, ::one))
+        // NO HMS NEEDED only on the carts it was tried in: the hacks on this code (PureRed / PureBlue, Yellow Legacy, Crystal
+        // Legacy, the Gen II Graphics builds) match its pieces too, but nobody has played them with it.
+        val hm = if (sha1(rom).hex() in HM_CARTS) hmGen1(rom, ::one) ?: hmGen2(rom, ::one) else null
+        return Found(tms, text, beep, poisonPatch, exp, runPatch(rom, ::one), levelCap(rom), hm)
+    }
+
+    /** The carts [Found.hm] is built for: the German, French, Italian and Spanish Red, Blue, Yellow, Gold, Silver and Crystal
+     * (the English ones take [HmFreeGb]'s generated patch). */
+    private val HM_CARTS: Set<String> by lazy {
+        with(TelemetrySampler) {
+            setOf(RED_DE_SHA1, BLUE_DE_SHA1, RED_FR_SHA1, BLUE_FR_SHA1, RED_IT_SHA1, BLUE_IT_SHA1, RED_ES_SHA1, BLUE_ES_SHA1,
+                YELLOW_DE_SHA1, YELLOW_FR_SHA1, YELLOW_IT_SHA1, YELLOW_ES_SHA1, CRYSTAL_DE_SHA1, GOLD_DE_SHA1, SILVER_DE_SHA1) +
+                GEN2_EUROPE_SHA1S
+        }
     }
 
     // A cart offset's CPU address while its bank is mapped (bank 0 at 0000-3FFF, the others at 4000-7FFF), and back.
@@ -274,7 +287,8 @@ object GbGamePatches {
         t += listOf(0x37, 0xC9)                                                         // .fail: scf; ret
         check(t.size == size)
         val check = hmPatch(rom, at, t, f, listOf(0xC3) + lohi(cpuOf(at)))
-        return hmMenu2(rom, one)?.let { HmFree.Patch(check.writes + it.writes) } ?: check
+        // Both trampolines take their bank's same last bytes: the menu's only where it's another bank (it always is so far).
+        return hmMenu2(rom, one, notInBank = f / 0x4000)?.let { HmFree.Patch(check.writes + it.writes) } ?: check
     }
 
     /**
@@ -285,11 +299,12 @@ object GbGamePatches {
      * its addresses read from the cart: wLinkMode from the routine, wMonSubmenuCount / wMonSubmenuItems from AddMonMenuItem,
      * wJohtoBadges from the engine flags' table (its eight bits, then wKantoBadges' eight).
      */
-    private fun hmMenu2(rom: ByteArray, one: (IntArray) -> Int?): HmFree.Patch? {
+    private fun hmMenu2(rom: ByteArray, one: (IntArray) -> Int?, notInBank: Int): HmFree.Patch? {
         fun u8(i: Int) = rom[i].toInt() and 0xFF
         fun u16(i: Int) = u8(i) or (u8(i + 1) shl 8)
         val m = one(HM2_MENU) ?: return null
         val bank = m / 0x4000
+        if (bank == notInBank) return null
         val add = u16(m + HM2_MENU_ADD)
         if (u16(m + HM2_MENU_STATS + 3) != add || add !in 0x4000..0x7FFF) return null
         val addAt = offIn(bank, add)
