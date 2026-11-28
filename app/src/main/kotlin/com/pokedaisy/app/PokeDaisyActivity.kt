@@ -288,7 +288,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     }
 
     /** SETTINGS > COMPANION BUTTON: the buttons on the game screen that open the companion - the HUD's COMPANION and the white
-     * edge tab ([SidePanel.openTabShown]) - shown at all (Compose state: the HUD reads it). */
+     * edge tab ([SidePanel.openTabShown]), and a DS game's COMPANION / GAME SCREEN switch ([NdsBottomHost.switchShown],
+     * [DsTouchPane]) - shown at all (Compose state: the HUD reads it). */
     private val companionButtonShown = androidx.compose.runtime.mutableStateOf(true)
 
     /** EXPAND's one-time offer is up on the companion ([CompanionSettings.expandOffer]). */
@@ -1923,7 +1924,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (::sidePanel.isInitialized && sidePanel.enabled) Prefs(this@PokeDaisyActivity).companionTab else null
         override fun setCompanionTab(on: Boolean) {
             Prefs(this@PokeDaisyActivity).companionTab = on
-            runOnUiThread { sidePanel.openTabShown = on; companionButtonShown.value = on }
+            runOnUiThread { sidePanel.openTabShown = on; companionButtonShown.value = on; dsBottom?.switchShown = on }
         }
         override fun setSwapScreens(on: Boolean) {
             Screens.setSwapped(this@PokeDaisyActivity, Prefs(this@PokeDaisyActivity), on)
@@ -2744,6 +2745,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         Prefs(this).companionTab.let { on ->
             companionButtonShown.value = on
             if (::sidePanel.isInitialized && sidePanel.openTabShown != on) sidePanel.openTabShown = on
+            dsBottom?.switchShown = on
         }
         presentation?.let {
             SecondScreenHolder.open(this, it.display)
@@ -3451,7 +3453,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     @androidx.compose.runtime.Composable
     private fun dsOrCompanion(companion: @androidx.compose.runtime.Composable () -> Unit) {
-        if (dsOneScreen.value) DsTouchPane(Prefs(this).dsBottomCompanion, { on -> Prefs(this).dsBottomCompanion = on }, companion)
+        if (dsOneScreen.value) DsTouchPane(Prefs(this).dsBottomCompanion, { on -> Prefs(this).dsBottomCompanion = on }, companionButtonShown.value, companion)
         else companion()
     }
 
@@ -3741,7 +3743,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
         return NdsBottomHost(
             ctx, companion, Prefs(this).dsBottomCompanion, onSwitch = { on -> Prefs(this).dsBottomCompanion = on },
-            fill = Prefs(this).dsTouchFill, screen = screen, releaseTouch = { n3ds?.releaseTouch() ?: MgbaCore.pkNdsTouch(false, 0, 0) },
+            fill = Prefs(this).dsTouchFill, switchShown = Prefs(this).companionTab, screen = screen, releaseTouch = { n3ds?.releaseTouch() ?: MgbaCore.pkNdsTouch(false, 0, 0) },
         ).also { dsBottom = it }
     }
 
