@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.util.Log
 import com.pokedaisy.app.BuildConfig
+import com.pokedaisy.app.FeatureFlags
 import com.pokedaisy.app.Prefs
 import com.pokedaisy.app.companion.CompanionAchievements
 import com.pokedaisy.app.companion.data.StateFiles
@@ -43,8 +44,11 @@ object RetroAchievements : CompanionAchievements by androidRa {
     @Synchronized
     fun init(context: Context) {
         if (appContext == null) {
-            appContext = context.applicationContext
+            val app = context.applicationContext
+            appContext = app
             RaOfflineProxy.watch(context)
+            // Before the sign-in below: it goes through RAOfflineProxy too when the player chose it and it runs.
+            if (FeatureFlags.raProxy(app)) androidRa.proxyLookup = { RaOfflineProxy.lookup(app) }
         }
         if (androidPrefs == null) androidPrefs = Prefs(context)
         androidRa.init("PokeDaisy/${BuildConfig.VERSION_NAME} (Android ${Build.VERSION.RELEASE})")
