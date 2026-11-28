@@ -1164,7 +1164,11 @@ EVOLVE runs the game's own GetEvolutionTargetSpecies(mon, EVO_MODE_TRADE) + Begi
 CB2_ReturnToField, controls locked first, from the field only. Which Pokémon get the button: the same call on each slot with its 100
 bytes put back (a held-item evolution's item would be spent otherwise). Records `TRADE_EVO_*` in gamedata (retail English FireRed
 rev 1, LeafGreen rev 0 / 1 - found in retail by the shifted `$DECOMPS` build's masked code - and Emerald), the rest of retail (FireRed rev 0,
-every language) `TRADE_EVO_PORTS` from `port_field_items.py`; hacks / Kaizo / Legacy off.
+every language) `TRADE_EVO_PORTS` from `port_field_items.py`; hacks / Kaizo / Legacy off. English Red / Blue / Yellow and Gold /
+Silver / Crystal (2026-11-28, `GbTradeEvolution.kt` on `GbField.tradeEvo`, run by `GameBoyFieldActions`): the evolution routine with the
+game's link flag set to trading - Gen 1 through a helper in wEnemyMon5 called from the overworld loop, inside a text display like the
+in-game trade NPC's; Gen 2 a queued map script in unallocated WRAM0 (`opentext` ... `reloadmap; end`) - the targets read from the
+cart's evolution table; docs/DEVELOPMENT.md's Game Boy field section.
 **QUICK HATCH** (2026-11-12, companion GAMEPLAY > QUALITY OF LIFE, `Prefs.quickHatch` OFF, NEW tag; `QuickHatch.kt`, `FieldQuickHatch`): an
 Egg's summary gets HATCH: the Egg's cycles (MON_DATA_FRIENDSHIP) to 0 through the game's SetMonData and SaveBlock1's daycare.stepCounter
 to 254, so the game's own TryProduceOrHatchEgg starts EventScript_EggHatch on the next step ("Huh?", the scene, the nickname question).

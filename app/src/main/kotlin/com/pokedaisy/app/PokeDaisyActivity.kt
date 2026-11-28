@@ -641,6 +641,19 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         return field.takeIf { ok }
     }
 
+    @Volatile private var gbTradeCache: Pair<com.pokedaisy.app.companion.data.GbField, Boolean>? = null
+
+    /** The Game Boy game's TRADE EVOLUTIONS ([com.pokedaisy.app.companion.data.GbTradeEvo]), their code checked in the cart once per game. */
+    private fun gbTradeField(): com.pokedaisy.app.companion.data.GbField? {
+        val field = gbField()?.takeIf { it.tradeEvo != null } ?: return null
+        gbTradeCache?.let { (f, ok) -> if (f === field) return field.takeIf { ok } }
+        if (!::engine.isInitialized || !engine.running) return null
+        val ok = runCatching { field.tradeCodeMatches { off, len -> MgbaCore.pkRomRead(off, len) } }.getOrElse { return null }
+        Log.i("pokedaisy", "Game Boy trade evolutions (${field.javaClass.simpleName}): ${if (ok) "code found" else "code not found"}")
+        gbTradeCache = field to ok
+        return field.takeIf { ok }
+    }
+
     @Volatile private var gbSwapCache: Pair<com.pokedaisy.app.companion.data.GbField, Boolean>? = null
 
     /** The Game Boy game's party SWITCH ([com.pokedaisy.app.companion.data.GbField.swapParty]): Red / Blue / Yellow's on the
@@ -950,14 +963,29 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         /** The DS games' TRADE EVOLUTIONS ([com.pokedaisy.app.companion.data.DsTradeEvo]): delegated to shared [dsFieldActions]. */
         private fun dsTradeEvo() = dsTradeEvoKnown() && dsCalls()
 
-        override fun canTradeEvolve() =
-            if (dsTradeEvo()) dsFieldActions.tradeEvoActive() else tradeEvolutions.canTradeEvolve()
+        /** The Game Boy games' TRADE EVOLUTIONS: delegated to the shared [gameBoyFields]. */
+        private fun gbTradeEvo() = gbTradeField() != null
 
-        override fun tradeEvolveTargets(done: (Map<Long, Int>) -> Unit) =
-            if (dsTradeEvo()) dsFieldActions.tradeEvolveTargets(done) else tradeEvolutions.tradeEvolveTargets(done)
+        override fun canTradeEvolve() = when {
+            dsTradeEvo() -> dsFieldActions.tradeEvoActive()
+            gbTradeEvo() -> Prefs(this@PokeDaisyActivity).tradeEvolutions
+            else -> tradeEvolutions.canTradeEvolve()
+        }
 
-        override fun tradeEvolve(slot: Int, personality: Long, done: (com.pokedaisy.app.companion.data.TradeEvoResult) -> Unit) =
-            if (dsTradeEvo()) dsFieldActions.tradeEvolve(slot, personality, done) else tradeEvolutions.tradeEvolve(slot, personality, done)
+        override fun tradeEvolveTargets(done: (Map<Long, Int>) -> Unit) = when {
+            dsTradeEvo() -> dsFieldActions.tradeEvolveTargets(done)
+            gbTradeEvo() -> if (Prefs(this@PokeDaisyActivity).tradeEvolutions) gameBoyFields()?.tradeTargets(done) ?: done(emptyMap())
+                else done(emptyMap())
+            else -> tradeEvolutions.tradeEvolveTargets(done)
+        }
+
+        override fun tradeEvolve(slot: Int, personality: Long, done: (com.pokedaisy.app.companion.data.TradeEvoResult) -> Unit) = when {
+            dsTradeEvo() -> dsFieldActions.tradeEvolve(slot, personality, done)
+            gbTradeEvo() -> if (Prefs(this@PokeDaisyActivity).tradeEvolutions) gameBoyFields()?.tradeEvolve(slot, personality, done)
+                ?: done(com.pokedaisy.app.companion.data.TradeEvoResult.FAILED)
+                else done(com.pokedaisy.app.companion.data.TradeEvoResult.FAILED)
+            else -> tradeEvolutions.tradeEvolve(slot, personality, done)
+        }
 
         /** A Game Boy PC move ([move], Gen1BoxSwap.kt / Gen2BoxSwap.kt) on the emu thread, where the bag's PC could open now.
          * Crystal's boxes are cart SRAM: a move reaches the save file within frames, the party only at the next in-game save;
@@ -1532,7 +1560,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override val runIndoorsSupported get() = fieldGame != WideScreen.OFF && com.pokedaisy.app.companion.data.GameField.supportsRunIndoors(romCode)
         override val wildEncountersSupported get() = (fieldGame != WideScreen.OFF && currentGameOptions()?.wildFlagFound == true) ||
             gbField() != null || romIsNds && ::engine.isInitialized && engine.fieldState and MgbaCore.FIELD_KNOWN != 0
-        override val tradeEvolutionsSupported get() = tradeEvoFns() != null || dsTradeEvoKnown()
+        override val tradeEvolutionsSupported get() = tradeEvoFns() != null || dsTradeEvoKnown() || gbTradeField() != null
         override val quickHatchSupported get() = quickHatchUse.supported()
         override val flightArea get() = Prefs(this@PokeDaisyActivity).flightArea
         override fun setFlightArea(mode: com.pokedaisy.app.companion.FlightAreaMode) {
@@ -2353,6 +2381,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (::engine.isInitialized) engine.shiny.observe(null)
         syncShinyAchievements()
         gbBoxCache = null
+        gbTradeCache = null
         gbSwapCache = null
         gbItemCache = null
         gbBoxesBackedUp = false
