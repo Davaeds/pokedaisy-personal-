@@ -36,3 +36,20 @@ copies, and a window's adler32 tells a guessed byte right.
 
 Several builds of one hack (RNGPLAT's "Classic Version" beside the normal one): try the first build's code word and tables
 on the second before anything else. They're often one config with two SHA-1s.
+
+**A `[b]` Black 2 / White 2 dump without its DSi part** (everything past the header's NTR ROM size reads 0xFF; Boundless
+Black 2, 2026-11-28): a patch made on the clean dump copies a few short strings out of the DSi binaries, so some windows
+fail. The DSi ARM7 binary (`arm7i`, 0x470F8 bytes) is the same file in Black / White and Black 2 / White 2: a clean
+Black 1 dump's, put at the Black 2 header's `arm7i` offset, made every window but one come out right, each proven by its
+Adler-32 (the last few bytes, from `arm9i`, were found among the same binary's strings by checksum). The window left over
+covers only the DSi area itself (RSA signature, `arm9i`), where no file, ARM9 or ARM7 of the game sits: check that against
+the result's FAT before trusting it. The other languages' `[b]` Black 2 / White 2 dumps on this machine hold a repeated
+4 KB block there, not the binaries. The app's own patcher stays strict: it refuses such a dump.
+
+**A hack with a game code of its own** (Boundless Black 2: `IMWE`, title still `POKEMON B2`): melonDS looks the save type up
+by game code, and the code may be another real game's (IMWE's entry gave a 1 MB save, so Black 2's 512 KB save booted as a
+new game). The cart's parameters must be the base game's before anything else is judged.
+Our melonDS patch does that for a `POKEMON B2` / `POKEMON W2` title under another code (`ParseROM`); BananaDS's melonDS
+and DSperate don't yet. With the right save type Boundless still calls a retail Black 2 save corrupted and erases it: its
+save isn't Black 2's, so it needs a new game played headless and its own save layout mapped.
+

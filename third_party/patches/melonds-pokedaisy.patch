@@ -1433,6 +1433,35 @@ index 17e656e9..9cc810a5 100644
  protected:
      explicit NDS(NDSArgs&& args, int type, void* userdata) noexcept;
      virtual u32 GetSavestateConfig();
+diff --git a/src/NDSCart.cpp b/src/NDSCart.cpp
+index bfc07f93..92864add 100644
+--- a/src/NDSCart.cpp
++++ b/src/NDSCart.cpp
+@@ -1630,8 +1630,23 @@ std::unique_ptr<CartCommon> ParseROM(std::unique_ptr<u8[]>&& romdata, u32 romlen
+     u32 arm9base = header.ARM9ROMOffset;
+     bool homebrew = header.IsHomebrew();
+ 
++    // PokeDaisy: a hack that keeps its base game's title under a game code of its own takes the base game's
++    // parameters (its save type above all). Boundless Black 2 is "POKEMON B2" under IMWE, which is another game's
++    // entry here: with that one's 1 MB save, a Black 2 save (512 KB) came up as a new game.
++    u32 paramscode = gamecode;
++    {
++        NDSHeader base = header;
++        const bool black2 = !memcmp(gametitle, "POKEMON B2\0\0", 12) && memcmp(header.GameCode, "IRE", 3);
++        const bool white2 = !memcmp(gametitle, "POKEMON W2\0\0", 12) && memcmp(header.GameCode, "IRD", 3);
++        if (black2 || white2)
++        {
++            memcpy(base.GameCode, black2 ? "IREO" : "IRDO", 4);
++            paramscode = base.GameCodeAsU32();
++        }
++    }
++
+     ROMListEntry romparams {};
+-    if (!ReadROMParams(gamecode, &romparams))
++    if (!ReadROMParams(paramscode, &romparams))
+     {
+         // set defaults
+         Log(LogLevel::Warn, "ROM entry not found for gamecode %d\n", gamecode);
 diff --git a/src/OpenGLSupport.cpp b/src/OpenGLSupport.cpp
 index 4cdff2c0..f383894d 100644
 --- a/src/OpenGLSupport.cpp
