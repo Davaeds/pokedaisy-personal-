@@ -2300,6 +2300,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             com.pokedaisy.app.companion.data.OriginHeartGold.matches(r.toOkioPath())
         // Retail only: the hacks that keep a retail header (and code) weren't tried with the jobs or the hooks.
         val ndsRev = RomIdentity.ndsRevision(r)
+        // A game kit's DS cart (docs/plans/game-kits.md): its port row on the native side and beside the built-in ports,
+        // before the core starts; the Poller reads it as that port. Cleared for every other game.
+        useDsKit(if (nds && romBlocked == null) CompanionSupport.kitFor(romFile, crc) else null)
         dsCart = if (nds) com.pokedaisy.app.companion.data.DsWildRates.cartFeatures(r.toOkioPath(), ndsCode, ndsRev)
             else com.pokedaisy.app.companion.data.DsCartFeatures()
         dsWildRates = if (!nds) null else if (romOrigin) {
@@ -2580,6 +2583,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 } else false
             }, ready = {
                 if (romData == r && engine === current) applyGameOptions(current.gameOptions)
+            }, kit = {
+                // Its game kit's [features] (off switches, places), when the kit is what reads it: a game the app supports
+                // by itself keeps the app's own search, as the Poller keeps its own config.
+                if (gameBoy) null
+                else CompanionSupport.kitFor(romFile)?.takeIf { !CompanionSupport.isSupported(romFile) }?.features
             })
         }
         // PLAYER LOOK: this ROM's scan and patches, in the background; the engine gets the pick once they're in.
@@ -2589,6 +2597,20 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         } else null
         lookSession.load(r.toOkioPath(), if (gba && romBlocked == null) gameCode else "", crc,
             initialFemale = initialFemale, prepareFollowers = true, library = ::appearanceLibrary)
+    }
+
+    /** [kit]'s DS cart ([com.pokedaisy.app.companion.kits.KitDs]) on the native side and as the running port
+     * ([com.pokedaisy.app.companion.data.DsPorts.kit]); null clears both. A row the native side refuses isn't used. */
+    private fun useDsKit(kit: com.pokedaisy.app.companion.kits.GameKit?) {
+        val ds = kit?.ds
+        val port = ds?.port(kit.game, kit.kind)
+        val ok = runCatching {
+            if (port == null) MgbaCore.pkNdsKitPort(0, null, 0, null)
+            else MgbaCore.pkNdsKitPort(ds.base.native, port.code, port.revision, ds.nativeWords())
+        }.getOrDefault(false)
+        com.pokedaisy.app.companion.data.DsPorts.kit = port?.takeIf { ok }
+        if (port != null && ok) com.pokedaisy.app.companion.kits.GameKitRegistry.active = kit
+        if (port != null && !ok) Log.w("pokedaisy", "game kit ${kit.info.id}: the DS core refused its cart's words")
     }
 
     /** The library may contain archives. Read each source through the same ROM entry used for play. */

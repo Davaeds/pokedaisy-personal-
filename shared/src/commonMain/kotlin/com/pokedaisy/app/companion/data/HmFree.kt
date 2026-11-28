@@ -126,8 +126,13 @@ object HmFree {
         val checks = matches(rom, CHECK)
         val surfs = matches(rom, SURF)
         if (checks.size != 1 || surfs.size != 1) return null
-        val c = checks[0]
-        val s = surfs[0]
+        return locateAt(rom, checks[0], surfs[0])
+    }
+
+    /** What's at a game kit's places ([com.pokedaisy.app.companion.kits.KitFeatures]): ScrCmd_checkpartymove at ROM
+     * offset [c], PartyHasMonWithSurf at [s]; null unless both are [find]'s shapes and agree as there. */
+    fun locateAt(rom: LittleEndianReader, c: Int, s: Int): Found? {
+        if (!matchesAt(rom, c, CHECK) || !matchesAt(rom, s, SURF)) return null
         if (c % 4 != 0) return null   // CHECK_CODE's `ldr`s count on it
         val readHalfword = blTarget(rom, c + C_READ_HALFWORD)
         val getMonData = blTarget(rom, c + C_GET_EGG)
@@ -170,6 +175,10 @@ object HmFree {
         }
         return out
     }
+
+    private fun matchesAt(rom: LittleEndianReader, o: Int, sig: IntArray): Boolean =
+        o >= 0 && o % 2 == 0 && o + sig.size <= rom.limit() &&
+            sig.indices.all { i -> sig[i] == ANY || (rom.get(o + i).toInt() and 0xFF) == sig[i] }
 
     /** Hex with `??` for a byte that may be anything (spaces ignored). */
     private fun sig(hex: String): IntArray {

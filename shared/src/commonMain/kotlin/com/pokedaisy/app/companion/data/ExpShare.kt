@@ -105,8 +105,9 @@ object ExpShare {
         return found
     }
 
-    fun find(rom: LittleEndianReader): Found? {
-        val c = getexp(rom) ?: return null
+    /** [at] = Cmd_getexp's ROM offset from a game kit ([com.pokedaisy.app.companion.kits.KitFeatures]), else searched. */
+    fun find(rom: LittleEndianReader, at: Int? = null): Found? {
+        val c = getexp(rom, at) ?: return null
         if (c + BODY > rom.limit()) return null
         val sent = literal(rom, c + if (matches(rom, c, GETEXP_RS)) SENT_POKES_LDR_RS else SENT_POKES_LDR)
         if (sent !in 0x02000000L..0x0203FFFFL) return null
@@ -133,10 +134,13 @@ object ExpShare {
      * Chronicles) keep the old function but run their own from a new table, and the old table is no longer loaded by
      * anything: null there. Scans the whole ROM twice (about 50 ms for 32 MB).
      */
-    internal fun getexp(rom: LittleEndianReader): Int? {
+    internal fun getexp(rom: LittleEndianReader, at: Int? = null): Int? {
         val hits = ArrayList<Int>()
         var o = 0
-        while (o + GETEXP.size <= rom.limit()) {
+        // A kit's place: the shape there, nothing else (the table check below still holds).
+        if (at != null) {
+            if (at % 4 == 0 && (matches(rom, at, GETEXP) || matches(rom, at, GETEXP_RS))) hits += at
+        } else while (o + GETEXP.size <= rom.limit()) {
             if (rom.get(o) == 0xF0.toByte() && rom.get(o + 1) == 0xB5.toByte() && (matches(rom, o, GETEXP) || matches(rom, o, GETEXP_RS))) hits += o
             o += 4
         }

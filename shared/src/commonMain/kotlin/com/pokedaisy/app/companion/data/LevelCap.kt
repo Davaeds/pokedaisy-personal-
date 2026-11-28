@@ -60,8 +60,9 @@ object LevelCap {
         return found
     }
 
-    fun find(rom: LittleEndianReader): Found? {
-        val c = ExpShare.getexp(rom) ?: return null
+    /** [at] = Cmd_getexp's ROM offset from a game kit ([com.pokedaisy.app.companion.kits.KitFeatures]), else searched. */
+    fun find(rom: LittleEndianReader, at: Int? = null): Found? {
+        val c = ExpShare.getexp(rom, at) ?: return null
         val end = minOf(rom.limit() - 10, c + BODY)
         // `movs r1, #MON_DATA_LEVEL; bl GetMonData; cmp r0, #100; b<eq|ne>`: the level checks, both calling one GetMonData.
         val hits = ArrayList<Pair<Int, Int>>()

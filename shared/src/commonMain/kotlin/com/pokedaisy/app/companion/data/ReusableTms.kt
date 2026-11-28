@@ -84,23 +84,32 @@ object ReusableTms {
         var o = 0
         val end = rom.limit() - SITE_LEN
         while (o <= end) {
-            // movs r0, #0xA9 = A9 20; lsls r0, r0, #1 = 40 00.
-            if (rom.get(o) == 0xA9.toByte() && rom.get(o + 1) == 0x20.toByte() && rom.getShort(o + 2) == 0x0040.toShort()) {
-                val cmp = rom.getShort(o + 4).toInt() and 0xFFFF
-                val n = cmp and 7
-                if (cmp == 0x4280 or n &&                                              // cmp rN, r0
-                    rom.getShort(o + 6) == 0xD803.toShort() &&                         // bhi past the call
-                    (rom.getShort(o + 8).toInt() and 0xFFFF) == (0x1C00 or (n shl 3)) && // adds r0, rN, #0
-                    rom.getShort(o + 10) == 0x2101.toShort() &&                        // movs r1, #1
-                    (rom.getShort(o + 12).toInt() and 0xF800) == 0xF000 &&             // bl
-                    (rom.getShort(o + 14).toInt() and 0xF800) == 0xF800
-                ) {
-                    sites += Site(0x08000000L + o, ByteArray(SITE_LEN) { rom.get(o + it) })
-                }
-            }
+            siteAt(rom, o)?.let { sites += it }
             o += 2
         }
         return sites.takeIf { it.size == want && it.map { s -> s.calls }.distinct().size == 1 } ?: emptyList()
+    }
+
+    /** The sites at a game kit's places ([com.pokedaisy.app.companion.kits.KitFeatures]): all of them sites calling one
+     * function, else none. */
+    fun findAt(rom: LittleEndianReader, at: List<Int>): List<Site> {
+        val sites = at.map { siteAt(rom, it) ?: return emptyList() }
+        return sites.takeIf { it.isNotEmpty() && it.map { s -> s.calls }.distinct().size == 1 } ?: emptyList()
+    }
+
+    private fun siteAt(rom: LittleEndianReader, o: Int): Site? {
+        if (o < 0 || o % 2 != 0 || o + SITE_LEN > rom.limit()) return null
+        // movs r0, #0xA9 = A9 20; lsls r0, r0, #1 = 40 00.
+        if (rom.get(o) != 0xA9.toByte() || rom.get(o + 1) != 0x20.toByte() || rom.getShort(o + 2) != 0x0040.toShort()) return null
+        val cmp = rom.getShort(o + 4).toInt() and 0xFFFF
+        val n = cmp and 7
+        val ok = cmp == 0x4280 or n &&                                              // cmp rN, r0
+            rom.getShort(o + 6) == 0xD803.toShort() &&                              // bhi past the call
+            (rom.getShort(o + 8).toInt() and 0xFFFF) == (0x1C00 or (n shl 3)) &&    // adds r0, rN, #0
+            rom.getShort(o + 10) == 0x2101.toShort() &&                             // movs r1, #1
+            (rom.getShort(o + 12).toInt() and 0xF800) == 0xF000 &&                  // bl
+            (rom.getShort(o + 14).toInt() and 0xF800) == 0xF800
+        return if (ok) Site(0x08000000L + o, ByteArray(SITE_LEN) { rom.get(o + it) }) else null
     }
 
     private fun blTarget(at: Long, b: ByteArray, off: Int): Long {

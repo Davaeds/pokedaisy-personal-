@@ -6,6 +6,7 @@
 #include "pk_nds_field.h"
 #include "pk_nds_ports_gen.h"
 
+#include <stddef.h>
 #include <string.h>
 
 #include <unordered_map>
@@ -560,6 +561,88 @@ struct PortTables {
     std::vector<PkNdsGen5Touch> touch5;
 };
 
+// One port's tables, each from its base cart's: HeartGold US, Platinum US rev 1, Black / Black 2 US.
+static PkNdsFieldGame game4(const PkNdsPort4& r, int callSet)
+{
+    PkNdsFieldGame g = HEARTGOLD_US;
+    g.name = r.name;
+    g.fieldSystemPtr = r.fieldSystemPtr;
+    g.battleTemplate = r.battleTemplate;
+    g.fieldMapMain = r.fieldMapMain;
+    g.currentBgm = r.soundWork + 0xBEBFC;
+    g.seqPlayers = r.seqPlayer;
+    g.callSet = callSet;
+    return g;
+}
+
+// Platinum builds: the US rev 1 table, callSet 300 + n (pk_nds_call.cpp's portPlatinumFns).
+static PkNdsFieldGame game4p(const PkNdsPort4P& r, int callSet)
+{
+    PkNdsFieldGame g = PLATINUM_US_REV1;
+    g.name = r.name;
+    g.fieldSystemPtr = r.fieldSystemPtr;
+    g.battleTemplate = r.battleTemplate;
+    g.fieldMapMain = r.fieldMapMain;
+    g.currentBgm = r.soundSystem + 0xBCD0C;
+    g.seqPlayers = r.seqPlayer;
+    g.callSet = callSet;
+    return g;
+}
+
+static PkNdsFieldGame game5(const PkNdsPort5& r, int callSet)
+{
+    PkNdsFieldGame g = r.sequel ? BLACK2_US : BLACK_US;
+    g.name = r.name;
+    g.fieldSystemPtr = r.gameSystem;
+    g.currentBgm = r.bgmStack;
+    g.seqPlayers = r.seqPlayer;
+    g.callSet = callSet;
+    g.bgmDepth = r.bgmStack - 0xC;
+    return g;
+}
+
+static bool touch4(const PkNdsPort4& r, const PkNdsFieldGame* g, PkNdsTouchRules* out)
+{
+    if (!r.startMenu || !r.partyInit || !r.optionsInit || !r.dexInit) return false;
+    PkNdsTouchRules t = {};
+    t.game = g;
+    t.startMenuTask = r.startMenu;
+    t.offBattleInput = 0x19C;
+    t.offPanelShown = 0x4D0;
+    t.touchOnly[0] = { r.partyInit, 0 };
+    t.touchOnly[1] = { r.optionsInit, 0, OPTIONS_OVERLAY_HGSS };
+    t.touchOnly[2] = { r.dexInit, (1u << 0) | (1u << 2) | (1u << 5) | (1u << 6), 0 };
+    t.offMenuInputState = 0x10C;
+    t.offFieldTouch = 0xD8;
+    *out = t;
+    return true;
+}
+
+// Platinum's: no X menu task to follow, HeartGold's battle panels, the party and options as top-screen pages.
+static bool touch4p(const PkNdsPort4P& r, const PkNdsFieldGame* g, PkNdsTouchRules* out)
+{
+    if (!r.partyInit || !r.optionsInit) return false;
+    PkNdsTouchRules t = {};
+    t.game = g;
+    t.offBattleInput = 0x19C;
+    t.offPanelShown = 0x4D0;
+    t.topOnly[0] = { r.partyInit, 0 };
+    t.topOnly[1] = { r.optionsInit, 0, OPTIONS_OVERLAY_PLATINUM };
+    *out = t;
+    return true;
+}
+
+static bool touch5(const PkNdsPort5& r, const PkNdsFieldGame* g, PkNdsGen5Touch* out)
+{
+    if (!r.startMenuEvent) return false;
+    PkNdsGen5Touch t = r.sequel ? PkNdsGen5Touch{ nullptr, 0, { 165, 186, 140, 0 }, 0x1C4, 0xBC, 0xA4 }
+                                : PkNdsGen5Touch{ nullptr, 0, { 91, 111, 68, 0 }, 0x180, 0xB0, 0x98 };
+    t.game = g;
+    t.startMenuEvent = r.startMenuEvent;
+    *out = t;
+    return true;
+}
+
 static const PortTables& ports()
 {
     static const PortTables t = [] {
@@ -567,83 +650,87 @@ static const PortTables& ports()
         p.games4.reserve(PK_NDS_PORTS4_COUNT);
         p.games4p.reserve(PK_NDS_PORTS4P_COUNT);
         p.games5.reserve(PK_NDS_PORTS5_COUNT);
-        for (int i = 0; i < PK_NDS_PORTS4_COUNT; i++) {
-            const PkNdsPort4& r = PK_NDS_PORTS4[i];
-            PkNdsFieldGame g = HEARTGOLD_US;
-            g.name = r.name;
-            g.fieldSystemPtr = r.fieldSystemPtr;
-            g.battleTemplate = r.battleTemplate;
-            g.fieldMapMain = r.fieldMapMain;
-            g.currentBgm = r.soundWork + 0xBEBFC;
-            g.seqPlayers = r.seqPlayer;
-            g.callSet = 100 + i;
-            p.games4.push_back(g);
-        }
-        // Platinum builds: the US rev 1 table, callSet 300 + n (pk_nds_call.cpp's portPlatinumFns).
-        for (int i = 0; i < PK_NDS_PORTS4P_COUNT; i++) {
-            const PkNdsPort4P& r = PK_NDS_PORTS4P[i];
-            PkNdsFieldGame g = PLATINUM_US_REV1;
-            g.name = r.name;
-            g.fieldSystemPtr = r.fieldSystemPtr;
-            g.battleTemplate = r.battleTemplate;
-            g.fieldMapMain = r.fieldMapMain;
-            g.currentBgm = r.soundSystem + 0xBCD0C;
-            g.seqPlayers = r.seqPlayer;
-            g.callSet = 300 + i;
-            p.games4p.push_back(g);
-        }
-        for (int i = 0; i < PK_NDS_PORTS5_COUNT; i++) {
-            const PkNdsPort5& r = PK_NDS_PORTS5[i];
-            PkNdsFieldGame g = r.sequel ? BLACK2_US : BLACK_US;
-            g.name = r.name;
-            g.fieldSystemPtr = r.gameSystem;
-            g.currentBgm = r.bgmStack;
-            g.seqPlayers = r.seqPlayer;
-            g.callSet = 200 + i;
-            g.bgmDepth = r.bgmStack - 0xC;
-            p.games5.push_back(g);
-        }
+        for (int i = 0; i < PK_NDS_PORTS4_COUNT; i++) p.games4.push_back(game4(PK_NDS_PORTS4[i], 100 + i));
+        for (int i = 0; i < PK_NDS_PORTS4P_COUNT; i++) p.games4p.push_back(game4p(PK_NDS_PORTS4P[i], 300 + i));
+        for (int i = 0; i < PK_NDS_PORTS5_COUNT; i++) p.games5.push_back(game5(PK_NDS_PORTS5[i], 200 + i));
         // After both reserves, so these pointers stay put.
-        for (int i = 0; i < PK_NDS_PORTS4_COUNT; i++) {
-            const PkNdsPort4& r = PK_NDS_PORTS4[i];
-            if (!r.startMenu || !r.partyInit || !r.optionsInit || !r.dexInit) continue;
-            PkNdsTouchRules t = {};
-            t.game = &p.games4[i];
-            t.startMenuTask = r.startMenu;
-            t.offBattleInput = 0x19C;
-            t.offPanelShown = 0x4D0;
-            t.touchOnly[0] = { r.partyInit, 0 };
-            t.touchOnly[1] = { r.optionsInit, 0, OPTIONS_OVERLAY_HGSS };
-            t.touchOnly[2] = { r.dexInit, (1u << 0) | (1u << 2) | (1u << 5) | (1u << 6), 0 };
-            t.offMenuInputState = 0x10C;
-            t.offFieldTouch = 0xD8;
-            p.touch4.push_back(t);
-        }
-        // Platinum's: no X menu task to follow, HeartGold's battle panels, the party and options as top-screen pages.
-        for (int i = 0; i < PK_NDS_PORTS4P_COUNT; i++) {
-            const PkNdsPort4P& r = PK_NDS_PORTS4P[i];
-            if (!r.partyInit || !r.optionsInit) continue;
-            PkNdsTouchRules t = {};
-            t.game = &p.games4p[i];
-            t.offBattleInput = 0x19C;
-            t.offPanelShown = 0x4D0;
-            t.topOnly[0] = { r.partyInit, 0 };
-            t.topOnly[1] = { r.optionsInit, 0, OPTIONS_OVERLAY_PLATINUM };
-            p.touch4.push_back(t);
-        }
-        for (int i = 0; i < PK_NDS_PORTS5_COUNT; i++) {
-            const PkNdsPort5& r = PK_NDS_PORTS5[i];
-            if (!r.startMenuEvent) continue;
-            PkNdsGen5Touch t = r.sequel ? PkNdsGen5Touch{ nullptr, 0, { 165, 186, 140, 0 }, 0x1C4, 0xBC, 0xA4 }
-                                        : PkNdsGen5Touch{ nullptr, 0, { 91, 111, 68, 0 }, 0x180, 0xB0, 0x98 };
-            t.game = &p.games5[i];
-            t.startMenuEvent = r.startMenuEvent;
-            p.touch5.push_back(t);
-        }
+        PkNdsTouchRules r;
+        PkNdsGen5Touch r5;
+        for (int i = 0; i < PK_NDS_PORTS4_COUNT; i++)
+            if (touch4(PK_NDS_PORTS4[i], &p.games4[i], &r)) p.touch4.push_back(r);
+        for (int i = 0; i < PK_NDS_PORTS4P_COUNT; i++)
+            if (touch4p(PK_NDS_PORTS4P[i], &p.games4p[i], &r)) p.touch4.push_back(r);
+        for (int i = 0; i < PK_NDS_PORTS5_COUNT; i++)
+            if (touch5(PK_NDS_PORTS5[i], &p.games5[i], &r5)) p.touch5.push_back(r5);
         return p;
     }();
     return t;
 }
+
+// A game kit's DS cart (pk_nds_field_set_kit, docs/plans/game-kits.md): one port row given at run time, looked up after
+// every built-in cart. callSet 100 / 300 / 200 + PK_NDS_KIT_PORT, a number no list of ports reaches.
+static_assert(PK_NDS_PORTS4_COUNT < PK_NDS_KIT_PORT && PK_NDS_PORTS4P_COUNT < PK_NDS_KIT_PORT && PK_NDS_PORTS5_COUNT < PK_NDS_KIT_PORT,
+              "a port's callSet runs into the game kit's");
+static_assert(offsetof(PkNdsPort4, taskRunScripts) - offsetof(PkNdsPort4, fieldSystemPtr) == 4 * (PK_NDS_PORT4_WORDS - 1), "PkNdsPort4's words");
+static_assert(offsetof(PkNdsPort4P, journalSaveData) - offsetof(PkNdsPort4P, fieldSystemPtr) == 4 * (PK_NDS_PORT4P_WORDS - 1), "PkNdsPort4P's words");
+static_assert(offsetof(PkNdsPort5, skillUse) - offsetof(PkNdsPort5, gameSystem) == 4 * (PK_NDS_PORT5_WORDS - 1), "PkNdsPort5's words");
+
+static struct {
+    int base;   // PK_NDS_KIT_*; 0 = none
+    PkNdsPort4 r4;
+    PkNdsPort4P r4p;
+    PkNdsPort5 r5;
+    PkNdsFieldGame game;
+    bool touch;
+    PkNdsTouchRules touch4;
+    PkNdsGen5Touch touch5;
+} kit;
+
+int pk_nds_field_set_kit(int base, const char code[4], int revision, const uint32_t* words, int count)
+{
+    kit.base = 0;
+    if (base == 0 || !code) return 1;
+    static const int WORDS[] = { 0, PK_NDS_PORT4_WORDS, PK_NDS_PORT4P_WORDS, PK_NDS_PORT5_WORDS, PK_NDS_PORT5_WORDS };
+    if (base < PK_NDS_KIT_HEARTGOLD || base > PK_NDS_KIT_BLACK2 || !words || count != WORDS[base]) return 0;
+    // Every word is a main RAM address or 0 (the app checks them as the kit is read; checked again here).
+    for (int i = 0; i < count; i++)
+        if (words[i] && !(words[i] >= 0x02000000u && words[i] < 0x02400000u)) return 0;
+    if (base == PK_NDS_KIT_HEARTGOLD) {
+        kit.r4 = {};
+        memcpy(kit.r4.code, code, 4);
+        kit.r4.revision = revision;
+        kit.r4.name = "game kit";
+        memcpy(&kit.r4.fieldSystemPtr, words, sizeof(uint32_t) * count);
+        kit.game = game4(kit.r4, 100 + PK_NDS_KIT_PORT);
+        kit.touch = touch4(kit.r4, &kit.game, &kit.touch4);
+    } else if (base == PK_NDS_KIT_PLATINUM) {
+        kit.r4p = {};
+        memcpy(kit.r4p.code, code, 4);
+        kit.r4p.revision = revision;
+        kit.r4p.name = "game kit";
+        memcpy(&kit.r4p.fieldSystemPtr, words, sizeof(uint32_t) * count);
+        kit.game = game4p(kit.r4p, 300 + PK_NDS_KIT_PORT);
+        kit.touch = touch4p(kit.r4p, &kit.game, &kit.touch4);
+    } else {
+        kit.r5 = {};
+        memcpy(kit.r5.code, code, 4);
+        kit.r5.revision = revision;
+        kit.r5.name = "game kit";
+        kit.r5.sequel = base == PK_NDS_KIT_BLACK2;
+        memcpy(&kit.r5.gameSystem, words, sizeof(uint32_t) * count);
+        kit.game = game5(kit.r5, 200 + PK_NDS_KIT_PORT);
+        kit.touch = touch5(kit.r5, &kit.game, &kit.touch5);
+    }
+    kit.base = base;
+    return 1;
+}
+
+const PkNdsPort4* pk_nds_field_kit4(void) { return kit.base == PK_NDS_KIT_HEARTGOLD ? &kit.r4 : nullptr; }
+const PkNdsPort4P* pk_nds_field_kit4p(void) { return kit.base == PK_NDS_KIT_PLATINUM ? &kit.r4p : nullptr; }
+const PkNdsPort5* pk_nds_field_kit5(void) { return kit.base >= PK_NDS_KIT_BLACK ? &kit.r5 : nullptr; }
+
+static const char* kitCode() { return kit.base == PK_NDS_KIT_HEARTGOLD ? kit.r4.code : kit.base == PK_NDS_KIT_PLATINUM ? kit.r4p.code : kit.r5.code; }
+static int kitRevision() { return kit.base == PK_NDS_KIT_HEARTGOLD ? kit.r4.revision : kit.base == PK_NDS_KIT_PLATINUM ? kit.r4p.revision : kit.r5.revision; }
 
 static const PkNdsFieldGame* portGame(const char code[4], int revision)
 {
@@ -654,6 +741,7 @@ static const PkNdsFieldGame* portGame(const char code[4], int revision)
         if (memcmp(code, PK_NDS_PORTS4P[i].code, 4) == 0 && revision == PK_NDS_PORTS4P[i].revision) return &p.games4p[i];
     for (int i = 0; i < PK_NDS_PORTS5_COUNT; i++)
         if (memcmp(code, PK_NDS_PORTS5[i].code, 4) == 0 && revision == PK_NDS_PORTS5[i].revision) return &p.games5[i];
+    if (kit.base && memcmp(code, kitCode(), 4) == 0 && revision == kitRevision()) return &kit.game;
     return 0;
 }
 
@@ -689,6 +777,7 @@ static const PkNdsGen5Touch* gen5Touch(const PkNdsFieldGame* g)
         if (t.game == g) return &t;
     for (const PkNdsGen5Touch& t : ports().touch5)
         if (t.game == g) return &t;
+    if (kit.base >= PK_NDS_KIT_BLACK && kit.touch && kit.touch5.game == g) return &kit.touch5;
     return nullptr;
 }
 
@@ -716,6 +805,7 @@ static const PkNdsTouchRules* touchRules(const PkNdsFieldGame* g)
         if (r.game == g) return &r;
     for (const PkNdsTouchRules& r : ports().touch4)
         if (r.game == g) return &r;
+    if (kit.base && kit.base <= PK_NDS_KIT_PLATINUM && kit.touch && kit.touch4.game == g) return &kit.touch4;
     return nullptr;
 }
 

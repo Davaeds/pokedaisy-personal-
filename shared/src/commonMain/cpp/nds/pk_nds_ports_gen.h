@@ -31,6 +31,11 @@ struct PkNdsPort5 {
     uint32_t gameSystem, bgmStack, seqPlayer, saveControl, startMenuEvent, eventCheck, returnZero, setEvent, scriptEvent, scriptEventCheck, skillInitCheck, skillCanUse, skillUse;
 };
 
+// How many words each struct has (a game kit's row comes as them in this order: pk_nds_field_set_kit).
+#define PK_NDS_PORT4_WORDS 23
+#define PK_NDS_PORT4P_WORDS 25
+#define PK_NDS_PORT5_WORDS 13
+
 static const PkNdsPort4 PK_NDS_PORTS4[] = {
     { "IPKE", 10, "HeartGold (Europe, rev 10)",
       0x021D4158, 0x020FA484, 0x02111958, 0x021DF984, 0x021D2228, 0x021E5BE5, 0x0203BEF1, 0x02078E31, 0x021E5901, 0x021E5AA1, 0x0203FE0D, 0x0200BD19, 0x02026355, 0x02067E11, 0x0206800D, 0x02074905, 0x02074645, 0x02067BF9, 0x02067C31, 0x020504F1, 0x0204001D, 0x020400AD, 0x0203FF45 },
