@@ -1909,6 +1909,11 @@ fun main(args: Array<String>) {
             com.pokedaisy.app.companion.data.originHeartGold = true
             com.pokedaisy.app.companion.data.OriginHeartGold.data = com.pokedaisy.app.companion.data.NdsArt.readOrigin(File(path).toOkioPath())
         }
+        // Boundless Black 2 (it runs as BLACK2): its tables, Town Map places and DEX mapping from the cart.
+        if (com.pokedaisy.app.companion.data.BoundlessBlack2.matches(File(path).toOkioPath())) {
+            com.pokedaisy.app.companion.data.boundlessBlack2 = true
+            com.pokedaisy.app.companion.data.BoundlessBlack2.data = com.pokedaisy.app.companion.data.NdsArt.readBoundless(File(path).toOkioPath())
+        }
     }
     // Mystery Dungeon's portraits from -Prom (PmdArt: only a Red Rescue Team cart has them).
     System.getProperty("rom").orEmpty().takeIf { it.isNotBlank() }?.let { path ->
@@ -3799,6 +3804,13 @@ fun main(args: Array<String>) {
         Shot("library-patch-not-found-unknown", tw, th, td, activity { LibraryActivity().apply { patcher.flow.step = fakePatch("unknown") } }),
         Shot("library-patch-looking", tw, th, td, activity { LibraryActivity().apply { patcher.flow.step = fakePatch("looking") } }),
         Shot("library-patch-failed", tw, th, td, activity { LibraryActivity().apply { patcher.flow.step = fakePatch("failed") } }),
+        // An .xdelta patch: its base matched block by block, and the closest ROM named when none fits.
+        Shot("library-patch-xdelta-ready", tw, th, td, activity { LibraryActivity().apply { patcher.flow.step = fakePatch("xdelta") } }),
+        Shot("library-patch-xdelta-not-found", tw, th, td, activity { LibraryActivity().apply { patcher.flow.step = fakePatch("xdelta-notfound") } }),
+        // A 3DS game's TEXTURE PACK window: none yet, one in use, one being unpacked.
+        Shot("library-texture-pack-none", tw, th, td, activity { LibraryActivity().apply { texturePack = com.pokedaisy.app.companion.ui.TexturePackView("Daisy Quest 3D", null) } }),
+        Shot("library-texture-pack", tw, th, td, activity { LibraryActivity().apply { texturePack = com.pokedaisy.app.companion.ui.TexturePackView("Daisy Quest 3D", 2057, 62L shl 20, "a fan", "1.0.0") } }),
+        Shot("library-texture-pack-working", tw, th, td, activity { LibraryActivity().apply { texturePack = com.pokedaisy.app.companion.ui.TexturePackView("Daisy Quest 3D", null, working = 0.4f) } }),
         // REPLACE COVER: a known game's icons, a search's game list, and no API key.
         Shot("library-cover-picker", tw, th, td, activity {
             LibraryActivity().apply { coverPickerFor = File("firered-hack.gba"); coverSourceOverride = FakeCoverSource(known = true) }
@@ -4613,6 +4625,13 @@ private fun fakePatch(state: String): RomPatchFlow.Step {
         "done" -> RomPatchFlow.Step.Done(RomPatchFlow.Result(out, false, RomPatchFlow.Support.TRYABLE, "Daisy Quest (v1.2)"))
         "unsupported" -> RomPatchFlow.Step.Done(RomPatchFlow.Result(out, false, RomPatchFlow.Support.UNLISTED, "Daisy Quest (v1.2)"))
         "notfound" -> RomPatchFlow.Step.NotFound(info)
+        "xdelta" -> RomPatchFlow.PatchInfo("Daisy Quest DS (v1.0).xdelta", 256L shl 20, 0, 512L shl 20, "", madeFor = "Daisy Quest DS (USA).nds").let {
+            RomPatchFlow.Step.Ready(it, RomPatchFlow.Plan(plan.base, plan.baseLabel, plan.dir, "Daisy Quest DS (v1.0).nds", check = "All 64 blocks match"))
+        }
+        "xdelta-notfound" -> RomPatchFlow.Step.NotFound(
+            RomPatchFlow.PatchInfo("Daisy Quest DS (v1.0).xdelta", 256L shl 20, 0, 512L shl 20, "", madeFor = "Daisy Quest DS (USA).nds"),
+            "The closest ROM in your library is Daisy Quest DS, but 7 of the patch's 64 blocks don't come out right with it: it's a different dump of the game. Add the exact ROM the patch was made from to your library or a ROMs folder, then try again. The patch was made from: Daisy Quest DS (USA).nds",
+        )
         "unknown" -> RomPatchFlow.Step.NotFound(unknown)
         "looking" -> RomPatchFlow.Step.Looking(info, 0.35f)
         else -> RomPatchFlow.Step.Failed(RomPatchFlow.messageFor(com.pokedaisy.app.BpsPatch.Reason.DAMAGED))

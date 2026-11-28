@@ -476,6 +476,16 @@ JNIEXPORT void JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_setResolution(JNIE
     Settings::values.resolution_factor = static_cast<u32>(std::clamp(factor, 0, 10));
 }
 
+// A texture pack for the game about to boot (N3dsTexturePack: PNGs under <user folder>/load/textures/<program id>/):
+// Azahar swaps in each texture whose hash a file there names. Loaded as the game asks for them, on worker threads, so
+// a boot doesn't wait on a pack of thousands of files. Takes effect on the next boot.
+JNIEXPORT void JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_setCustomTextures(JNIEnv*, jclass, jboolean on) {
+    Settings::values.custom_textures = on == JNI_TRUE;
+    Settings::values.preload_textures = false;
+    Settings::values.async_custom_loading = true;
+    Settings::values.dump_textures = false;
+}
+
 // The game's memory: ranges as (address, length) pairs, copied one after another between two frames; null without a game.
 // Blocks until the game thread has done it (a frame at most), so never from the UI thread.
 JNIEXPORT jbyteArray JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_readMemory(JNIEnv* env, jclass, jintArray jranges) {

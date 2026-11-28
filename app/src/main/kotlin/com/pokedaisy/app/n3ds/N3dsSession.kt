@@ -97,6 +97,8 @@ class N3dsSession(
         thread = Thread({
             N3dsNative.init(userDir)
             N3dsNative.setResolution(RESOLUTION)
+            // The game's own texture pack, when the player added one (the library's TEXTURE PACK).
+            N3dsNative.setCustomTextures(N3dsTexturePack.installed(java.io.File(userDir), titleId) != null)
             val result = N3dsNative.run(rom.absolutePath, ONE_SURFACE_LAYOUT)
             running = false
             Log.i(TAG, "game ended: $result")

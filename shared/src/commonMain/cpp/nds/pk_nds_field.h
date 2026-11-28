@@ -144,6 +144,8 @@ const PkNdsFieldGame* pk_nds_field_game_rom(const uint8_t* rom, uint32_t romLen)
 
 /** The cart is Origin HeartGold's build these tables were taken from (an IPKJ header with its code where it was mapped). */
 int pk_nds_origin_heartgold(const uint8_t* rom, uint32_t romLen);
+/* Boundless Black 2 v1.0 (game code IMWE; Black 2's table): by its header's title, ARM9 offset and size. */
+int pk_nds_boundless_black2(const uint8_t* rom, uint32_t romLen);
 
 /** The battle controller's step (BattleContext.command: CONTROLLER_COMMAND_*) while a battle runs, else -1. */
 int pk_nds_battle_command(const PkNdsFieldGame* game, uint32_t (*read32)(uint32_t addr));

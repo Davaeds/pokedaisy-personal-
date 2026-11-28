@@ -181,8 +181,10 @@ class NdsBattleTaps(private val touch: (down: Boolean, x: Int, y: Int) -> Unit) 
             cancel = 230 to 175,
         )
 
-        /** The panels of the DS game with this header code. */
-        fun layoutFor(gameCode: String) = if (gameCode.startsWith("IR")) GEN5 else GEN4
+        /** The panels of the DS game with this header code: Black, White and their sequels' start IR, and Boundless
+         * Black 2 is Black 2 under a code of its own. */
+        fun layoutFor(gameCode: String) =
+            if (gameCode.startsWith("IR") || gameCode == com.pokedaisy.app.companion.data.BoundlessBlack2.CODE) GEN5 else GEN4
 
         private const val TAP_FRAMES = 3
         private const val GAP_FRAMES = 2

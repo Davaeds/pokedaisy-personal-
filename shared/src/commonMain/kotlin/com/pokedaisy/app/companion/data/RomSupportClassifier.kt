@@ -63,7 +63,8 @@ object RomSupportClassifier {
             val rev = reader.ndsRevision()
             return TelemetrySampler.ndsSupported(code, rev) ||
                 (PmdRed.enabled && code in PMD_DS_CODES && rev == 0) ||
-                (TelemetrySampler.NDS_SUPPORT && code == OriginHeartGold.CODE && OriginHeartGold.matches(readAt))
+                (TelemetrySampler.NDS_SUPPORT && code == OriginHeartGold.CODE && OriginHeartGold.matches(readAt)) ||
+                (TelemetrySampler.NDS_SUPPORT && code == BoundlessBlack2.CODE && BoundlessBlack2.matches(readAt))
         }
         val code = reader.gameCode() ?: return false
         if (code in TelemetrySampler.OTHER_RETAIL_CODES) {

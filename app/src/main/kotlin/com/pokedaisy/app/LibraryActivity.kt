@@ -176,7 +176,7 @@ class LibraryActivity : ComponentActivity() {
         uri?.let { startImport(it, play = false) }
     }
 
-    /** PATCH A ROM: a .bps applied to a ROM the library has (internal for ui-preview). */
+    /** PATCH A ROM: a .bps / .xdelta applied to a ROM the library has (internal for ui-preview). */
     private val patcherDelegate = lazy {
         AndroidRomPatches(this) { out ->
             generateAutoCoverAsync(out)
@@ -196,6 +196,66 @@ class LibraryActivity : ComponentActivity() {
 
     private val pickPatch = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { patcher.start(it) }
+    }
+
+    /** TEXTURE PACK (a 3DS game's menu): the game it's open for, and what its window shows. */
+    private var texturePackRom: File? = null
+    internal var texturePack by mutableStateOf<com.pokedaisy.app.companion.ui.TexturePackView?>(null)
+
+    /** Azahar's user folder ([com.pokedaisy.app.n3ds.N3dsSaves.root]). */
+    private fun n3dsRoot() = File(AppStorage.root(this), "n3ds")
+
+    private fun showTexturePack(rom: File, working: Float? = null, error: String? = null) {
+        texturePackRom = rom
+        val label = romLabel(rom)
+        Thread({
+            val titleId = com.pokedaisy.app.n3ds.N3dsCart.header(rom)?.titleId
+            val info = titleId?.let { com.pokedaisy.app.n3ds.N3dsTexturePack.installed(n3dsRoot(), it) }
+            val view = com.pokedaisy.app.companion.ui.TexturePackView(label, info?.textures, info?.bytes ?: 0, info?.author.orEmpty(), info?.version.orEmpty(), working, error)
+            runOnUiThread { if (texturePackRom == rom) texturePack = view }
+        }, "pokedaisy-texture-pack").start()
+    }
+
+    private val pickTexturePack = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val rom = texturePackRom
+        if (uri != null && rom != null && !RomIntake.isOwn(this, uri)) installTexturePack(rom, uri)
+    }
+
+    /** The picked zip unpacked for [rom] (read where it is when it has a real path, else from a copy in the cache). */
+    private fun installTexturePack(rom: File, uri: Uri) {
+        texturePack = texturePack?.let { com.pokedaisy.app.companion.ui.TexturePackView(it.game, it.textures, it.bytes, it.author, it.version, working = 0f) }
+        Thread({
+            val pack = com.pokedaisy.app.n3ds.N3dsTexturePack
+            var copy: File? = null
+            val error = try {
+                val titleId = checkNotNull(com.pokedaisy.app.n3ds.N3dsCart.header(rom)).titleId
+                val zip = RomUris.originalPath(this, uri)?.let(::File)?.takeIf { it.isFile && it.canRead() }
+                    ?: File(cacheDir, "texture-pack.zip").also { f ->
+                        copy = f
+                        checkNotNull(contentResolver.openInputStream(uri)).use { input -> f.outputStream().use { RomIntake.copyCapped(input, it, 4L shl 30) } }
+                    }
+                var last = -1
+                pack.install(zip, n3dsRoot(), titleId) { p ->
+                    val percent = (p * 100).toInt()
+                    if (percent != last) {
+                        last = percent
+                        runOnUiThread { texturePack = texturePack?.let { com.pokedaisy.app.companion.ui.TexturePackView(it.game, it.textures, it.bytes, it.author, it.version, working = p) } }
+                    }
+                }
+                null
+            } catch (e: com.pokedaisy.app.n3ds.N3dsTexturePack.Refused) {
+                when (e.reason) {
+                    com.pokedaisy.app.n3ds.N3dsTexturePack.Reason.NOT_A_PACK -> tr("This zip has no textures in it. A pack's pictures are named like tex1_256x128_…_mip0.png.")
+                    com.pokedaisy.app.n3ds.N3dsTexturePack.Reason.TOO_BIG -> tr("This pack is too big to add.")
+                    com.pokedaisy.app.n3ds.N3dsTexturePack.Reason.DAMAGED -> tr("This pack's zip is damaged. Download it again and try once more.")
+                }
+            } catch (e: Exception) {
+                tr("The pack couldn't be unpacked. Check there's free space and try again.")
+            } finally {
+                copy?.delete()
+            }
+            runOnUiThread { if (texturePackRom == rom) showTexturePack(rom, error = error) }
+        }, "pokedaisy-texture-pack").start()
     }
 
     /** Picker/read/confirmation ownership is shared; URI reads and the save transaction stay native effects. */
@@ -520,7 +580,7 @@ class LibraryActivity : ComponentActivity() {
     private fun libraryTools(): List<com.pokedaisy.app.companion.ui.LibraryTool> {
         val nf = com.pokedaisy.app.companion.NewFeatures
         return listOf(
-            com.pokedaisy.app.companion.ui.LibraryTool("PATCH", "PATCH A ROM", "Turn a .bps patch into a game", nf.badge(nf.ROM_PATCH)) {
+            com.pokedaisy.app.companion.ui.LibraryTool("PATCH", "PATCH A ROM", "Turn a .bps or .xdelta patch into a game", nf.badge(nf.ROM_PATCH)) {
                 pickPatch.launch(arrayOf("*/*"))
             },
             com.pokedaisy.app.companion.ui.LibraryTool("LINK", "LINK PLAY", "Trade and battle between your games", nf.badge(nf.LINK_PLAY)) {
@@ -788,6 +848,22 @@ class LibraryActivity : ComponentActivity() {
                 onPlay = { play(it.toFile()) },
                 onAskSupport = { rom -> Thread({ val url = RomSupportRequest.url(rom.toFile()); runOnUiThread { openUrl(url) } }, "pokedaisy-support-url").start() },
             )
+
+            texturePack?.let { view ->
+                com.pokedaisy.app.companion.ui.TexturePackWindow(
+                    view, m, small,
+                    onAdd = { pickTexturePack.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+                    onRemove = {
+                        texturePackRom?.let { rom ->
+                            Thread({
+                                com.pokedaisy.app.n3ds.N3dsCart.header(rom)?.let { com.pokedaisy.app.n3ds.N3dsTexturePack.remove(n3dsRoot(), it.titleId) }
+                                runOnUiThread { showTexturePack(rom) }
+                            }, "pokedaisy-texture-pack").start()
+                        }
+                    },
+                    onClose = { texturePack = null; texturePackRom = null },
+                )
+            }
 
             UpdateDialog(updates, m, small)
 
@@ -1218,6 +1294,10 @@ class LibraryActivity : ComponentActivity() {
             })
             if (prefs.romSaveDir(rom) != null) {
                 add(RomMenuItem(tr("DEFAULT SAVE FOLDER"), LibraryIcons.FolderOff) { setGameSaveFolder(rom, null) })
+            }
+            // A 3DS game's replacement pictures (N3dsTexturePack).
+            if (FeatureFlags.n3ds() && rom.extension.lowercase() in com.pokedaisy.app.n3ds.N3dsCart.EXTENSIONS) {
+                add(RomMenuItem(tr("TEXTURE PACK"), LibraryIcons.Image, opens = true) { showTexturePack(rom) })
             }
             // The game's cheats, on Settings' CHEATS page.
             add(RomMenuItem(tr("CHEATS"), LibraryIcons.Code, opens = true) {
@@ -1681,10 +1761,16 @@ class LibraryActivity : ComponentActivity() {
                     runOnUiThread { openKit(kit) }
                     return@Thread
                 }
-                // A BPS patch picked as a ROM file (or opened with the app): PATCH A ROM takes it from here.
-                if (BpsPatch.looksLikeBps(tmp.inputStream().use { s -> ByteArray(4).also { s.read(it) } })) {
+                // A BPS or xdelta patch picked as a ROM file (or opened with the app): PATCH A ROM takes it from here.
+                val head = tmp.inputStream().use { s -> ByteArray(4).also { s.read(it) } }
+                if (BpsPatch.looksLikeBps(head) || XdeltaPatch.looksLikeXdelta(head)) {
                     tmp.delete()
                     runOnUiThread { patcher.start(uri, name) }
+                    return@Thread
+                }
+                // A 3DS game's patch set (a zip of patches, no ROM in it): PATCH A ROM builds the game from it.
+                if (com.pokedaisy.app.n3ds.XyLegacyPatch.looksLikePatch(tmp)) {
+                    runOnUiThread { patcher.startLegacy(tmp, name) }
                     return@Thread
                 }
                 RomArchive.sniff(tmp)?.let { format ->
@@ -1775,7 +1861,7 @@ class LibraryActivity : ComponentActivity() {
     /** Every window over the main screen (pass keys to them, not the launcher). */
     private val libraryDialogOpen
         get() = searching || pickingSort || addMenu || renaming != null || deleting != null || gameInfo != null || coverPickerFor != null ||
-            pendingImport != null || patcher.flow.step != null || saveImports.pending != null || saveImports.importing != null || backupPick != null || updates.release != null || crashAsk ||
+            pendingImport != null || patcher.flow.step != null || texturePack != null || saveImports.pending != null || saveImports.importing != null || backupPick != null || updates.release != null || crashAsk ||
             (expandIntro && !crashAsk) || customizeIntroShown || battleStyleIntroShown || ssIntroShown || whatsNewShown || supportShown || seasonalShown ||
             raProxyAskShown
 

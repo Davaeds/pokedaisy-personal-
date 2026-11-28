@@ -32,6 +32,8 @@ class Gen4DexTables(
      * rows, evolutions, moves and pictures go by species id, the entries by Dex number. */
     val speciesOf: ((Int) -> Int)? = null,
     val dexOf: ((Int) -> Int)? = null,
+    /** Boundless Black 2's: Gen 5's methods, its own from 32 ([Gen4Dex.boundlessEvoReqs]). */
+    val boundless: Boolean = false,
 ) {
     val moves: IntArray get() = machineMoves?.invoke() ?: tmMoves
     fun species(national: Int): Int = speciesOf?.invoke(national) ?: national
@@ -196,6 +198,7 @@ object Gen4Dex {
                 val (m, p, to) = e.split(',').map { it.toIntOrNull() ?: return@mapNotNull null }.takeIf { it.size == 3 } ?: return@mapNotNull null
                 if ((t?.national(to) ?: to) !in 1..lastSpecies || to == n) null
                 else EvoLink(n, to, when {
+                    gen5 && t?.boundless == true -> boundlessEvoReqs(m, p)
                     gen5 -> gen5EvoReqs(m, p)
                     origin -> originEvoReqs(m, p)
                     t?.heartfelt == true -> heartfeltEvoReqs(m, p)
@@ -254,6 +257,30 @@ object Gen4Dex {
             32 -> listOf(level, EvoReq.DarkInParty)
             34, 35 -> listOf(level, EvoReq.Special)
             36 -> listOf(EvoReq.Crits(p))
+            else -> listOf(EvoReq.Special)
+        }
+    }
+
+    /** Boundless Black 2's methods (read off its evolution data: the species and what they take): Gen 5's to 27, then 32 / 33
+     * a level by day / night, 34 a level ([p]'s low byte) with a Dark Pokémon along, 35 a level in the rain, 36 / 37
+     * friendship by day / night, 38 [p] steps, 39 friendship (its [p] the threshold), 41 and 44 an item used (the Peat
+     * Block, the scrolls), 42 friendship and a move of type [p]'s low byte (Gen 5's ids: Fairy 17); 45 (TOXEL's natures)
+     * and the rest a special condition. */
+    internal fun boundlessEvoReqs(m: Int, p: Int): List<EvoReq> {
+        val level = if (p in 1..100) EvoReq.Level(p) else EvoReq.LevelUp
+        return when (m) {
+            in 1..27 -> gen5EvoReqs(m, p)
+            32 -> listOf(level, EvoReq.Time(EvoTime.DAY))
+            33 -> listOf(level, EvoReq.Time(EvoTime.NIGHT))
+            34 -> listOf((p and 0xFF).let { if (it in 1..100) EvoReq.Level(it) else EvoReq.LevelUp }, EvoReq.DarkInParty)
+            35 -> listOf(level, EvoReq.Weather(EvoReq.WEATHER_RAIN))
+            36 -> listOf(EvoReq.LevelUp, EvoReq.Friendship, EvoReq.Time(EvoTime.DAY))
+            37 -> listOf(EvoReq.LevelUp, EvoReq.Friendship, EvoReq.Time(EvoTime.NIGHT))
+            38 -> listOf(EvoReq.LevelUp, EvoReq.Steps(p))
+            39 -> listOf(EvoReq.LevelUp, EvoReq.Friendship)
+            41, 44 -> listOf(EvoReq.UseItem(p))
+            42 -> listOf(EvoReq.LevelUp, EvoReq.Friendship, EvoReq.KnowsMoveType(gen5Type(p and 0xFF)))
+            45 -> listOf((p and 0xFF).let { if (it in 1..100) EvoReq.Level(it) else EvoReq.LevelUp }, EvoReq.Special)
             else -> listOf(EvoReq.Special)
         }
     }

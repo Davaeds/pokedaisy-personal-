@@ -2334,47 +2334,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         useDsKit(if (nds && romBlocked == null) CompanionSupport.kitFor(romFile, crc) else null)
         dsCart = if (nds) com.pokedaisy.app.companion.data.DsWildRates.cartFeatures(r.toOkioPath(), ndsCode, ndsRev)
             else com.pokedaisy.app.companion.data.DsCartFeatures()
-        dsWildRates = if (!nds) null else if (romOrigin) {
-            // Its tables are read in the background (NdsArt.prefetch); the core may start first, so read them here then.
-            { (com.pokedaisy.app.companion.data.OriginHeartGold.data ?: com.pokedaisy.app.companion.data.NdsArt.readOrigin(r.toOkioPath()))?.wildRates ?: IntArray(0) }
-        } else if (ndsCode == com.pokedaisy.app.companion.data.RenegadePlatinum.CODE &&
-            com.pokedaisy.app.companion.data.RenegadePlatinum.matches(r.toOkioPath())) {
-            // Renegade Platinum: retail Platinum's header, its own maps' rates (read from its cart, like Origin's).
-            { (com.pokedaisy.app.companion.data.RenegadePlatinum.data ?: com.pokedaisy.app.companion.data.NdsArt.readRenegade(r.toOkioPath()))?.wildRates ?: IntArray(0) }
-        } else if ((ndsCode == com.pokedaisy.app.companion.data.Black2Redux.CODE_BLACK2 ||
-                ndsCode == com.pokedaisy.app.companion.data.Black2Redux.CODE_WHITE2) &&
-            com.pokedaisy.app.companion.data.Black2Redux.matches(r.toOkioPath())) {
-            // Blaze Black 2 / Volt White 2 Redux: retail Black 2's / White 2's header, their own zones' rates (from the cart).
-            { (com.pokedaisy.app.companion.data.Black2Redux.data ?: com.pokedaisy.app.companion.data.NdsArt.readRedux(r.toOkioPath()))?.wildRateWords() ?: IntArray(0) }
-        } else if (ndsCode == com.pokedaisy.app.companion.data.HeartfeltGold.CODE &&
-            com.pokedaisy.app.companion.data.HeartfeltGold.matches(r.toOkioPath())) {
-            // Heartfelt Gold: the US HeartGold's header, its own maps' rates (from its cart).
-            { (com.pokedaisy.app.companion.data.HeartfeltGold.data ?: com.pokedaisy.app.companion.data.NdsArt.readHeartfelt(r.toOkioPath()))?.wildRates ?: IntArray(0) }
-        } else if ((ndsCode == com.pokedaisy.app.companion.data.SacredGold.CODE_SACRED_GOLD ||
-                ndsCode == com.pokedaisy.app.companion.data.SacredGold.CODE_STORM_SILVER) &&
-            com.pokedaisy.app.companion.data.SacredGold.matches(r.toOkioPath())) {
-            // Sacred Gold / Storm Silver: the retail headers, their own maps' rates (from their cart).
-            { (com.pokedaisy.app.companion.data.SacredGold.data ?: com.pokedaisy.app.companion.data.NdsArt.readSacredGold(r.toOkioPath()))?.wildRates ?: IntArray(0) }
-        } else when (ndsCode) {
-            "CPUE", "CPUF" -> com.pokedaisy.app.companion.data.PLATINUM_WORLD::wildRates
-            "IPKE", "IPKD", "IPKF" -> com.pokedaisy.app.companion.data.HEARTGOLD_WORLD::wildRates
-            "IPGE", "IPGD", "IPGF" -> com.pokedaisy.app.companion.data.SOULSILVER_WORLD::wildRates
-            "IRBO", "IRBF" -> { { com.pokedaisy.app.companion.data.BLACK_WORLD.wildRateWords() } }
-            "IRAO", "IRAF" -> { { com.pokedaisy.app.companion.data.WHITE_WORLD.wildRateWords() } }
-            "IREO" -> { { com.pokedaisy.app.companion.data.BLACK2_WORLD.wildRateWords() } }
-            "IRDO" -> { { com.pokedaisy.app.companion.data.WHITE2_WORLD.wildRateWords() } }
-            // A language port: its game's world (the same maps and encounter tables).
-            else -> when (com.pokedaisy.app.companion.data.DsPorts.byCode(ndsCode)?.kind) {
-                com.pokedaisy.app.companion.data.GameKind.PLATINUM -> com.pokedaisy.app.companion.data.PLATINUM_WORLD::wildRates
-                com.pokedaisy.app.companion.data.GameKind.HEARTGOLD ->com.pokedaisy.app.companion.data.HEARTGOLD_WORLD::wildRates
-                com.pokedaisy.app.companion.data.GameKind.SOULSILVER -> com.pokedaisy.app.companion.data.SOULSILVER_WORLD::wildRates
-                com.pokedaisy.app.companion.data.GameKind.BLACK -> { { com.pokedaisy.app.companion.data.BLACK_WORLD.wildRateWords() } }
-                com.pokedaisy.app.companion.data.GameKind.WHITE -> { { com.pokedaisy.app.companion.data.WHITE_WORLD.wildRateWords() } }
-                com.pokedaisy.app.companion.data.GameKind.BLACK2 -> { { com.pokedaisy.app.companion.data.BLACK2_WORLD.wildRateWords() } }
-                com.pokedaisy.app.companion.data.GameKind.WHITE2 -> { { com.pokedaisy.app.companion.data.WHITE2_WORLD.wildRateWords() } }
-                else -> null
-            }
-        }
+        // The cart's own rates (a hack's read from its cart in the background; the core may start first, so then here).
+        dsWildRates = if (!nds) null else com.pokedaisy.app.companion.data.DsWildRates.resolver(r.toOkioPath(), ndsCode, romOrigin)
         input.ds = nds
         val gba = !gameBoy && !nds
         // EXPAND: the GBA games pk_wide.c knows, and Game Boy ones pk_wide_gb.c does (Yellow, Crystal); the field reads are GBA only.

@@ -47,7 +47,7 @@ Down the left edge of the library are three buttons: `GAMES`, `TOOLS` and `SETTI
 
 | Tool | What it does |
 | --- | --- |
-| `PATCH A ROM` | Turns a `.bps` patch into a game (see [Patch a ROM hack](#patch-a-rom-hack)). |
+| `PATCH A ROM` | Turns a `.bps` or `.xdelta` patch into a game (see [Patch a ROM hack](#patch-a-rom-hack)). |
 | `LINK PLAY` | Runs two to four GBA games joined as if by a link cable, to trade and battle between them (see [Link play](link-play.md)). |
 | `SAVE EDITOR` | Opens a game's save (a GBA game, Diamond / Pearl / Platinum / HeartGold / SoulSilver, or Black / White and their sequels): move Pokémon between the party and the PC, change a Pokémon's nature, IVs, EVs, level and moves, the bag, money and Pokédex, and see what the Pokédex is missing (see [Save editor and save trades](save-trade.md)). |
 | `TRADE SAVES` | Trades Pokémon between two of your games' save files, from the party or the PC, or sends one away and back to evolve it (see [Save editor and save trades](save-trade.md)). |
@@ -111,16 +111,16 @@ Games copied straight into `Android/data/com.pokedaisy.app/files/roms/` on the d
 
 ### Patch a ROM hack
 
-Most ROM hacks come as a `.bps` patch: a file that turns a game you already have into the hack. PokeDaisy can apply it for you.
+Most ROM hacks come as a patch: a file that turns a game you already have into the hack. PokeDaisy can apply the two usual kinds for you, `.bps` (most GBA and Game Boy hacks) and `.xdelta` (most DS hacks).
 
-1. Tap `+` and pick `PATCH A ROM` (it's also under `TOOLS`), then pick the `.bps` file. Picking a `.bps` with `ADD A ROM FILE`, or opening one with PokeDaisy from a file manager, does the same.
-2. PokeDaisy reads the patch and looks through your library for the game it was made for. A patch names that game by its checksum (CRC32, a fingerprint of every byte), so it finds the right file whatever it's called, zipped ones too. You don't pick it yourself.
+1. Tap `+` and pick `PATCH A ROM` (it's also under `TOOLS`), then pick the patch file. Picking a patch with `ADD A ROM FILE`, or opening one with PokeDaisy from a file manager, does the same.
+2. PokeDaisy reads the patch and looks through your library for the game it was made for. A `.bps` patch names that game by its checksum (CRC32, a fingerprint of every byte), so it finds the right file whatever it's called, zipped ones too. An `.xdelta` patch has no such fingerprint of its game, only one of every block of the result, so PokeDaisy tries the patch against your games and takes the one where every block comes out right (zipped games are left out there). You don't pick it yourself.
 3. When it's found, you see the patch, the game it goes on and where the patched game will be saved. Tap `APPLY PATCH` and a bar shows how far along it is.
 4. When it's done, you're told where the new game is. If the companion can read it, it's in your library right away and `PLAY` starts it.
 
 Your original game is never changed: the patched game is a new file, named after the patch (`My Hack.bps` makes `My Hack.gba`). It goes with your other games of its kind: a linked folder called `gba`, `gb`, `gbc` or `nds`, else the folder the original game is in, else PokeDaisy's own games folder. If a file with that name is already there, the new one gets a number (`My Hack (2).gba`); the same patched game made before is just kept.
 
-If you see `BASE ROM NOT FOUND`, none of your games has the checksum the patch wants. The message says which game it is when PokeDaisy knows it (an exact version, such as the first or second release of FireRed). Add that game to your library or a ROMs folder, then try again. Most hacks want a clean, unmodified US FireRed or Emerald: a game that was already patched, or another language or version, has a different checksum.
+If you see `BASE ROM NOT FOUND`, none of your games is the one the patch wants. For an `.xdelta` patch the message names the closest game you have and how many blocks didn't fit: that means you have another dump of the right game (for example a DS game without the extra part newer dumps carry), and the patch needs the exact one it was made from. For a `.bps` patch, none of your games has the checksum the patch wants. The message says which game it is when PokeDaisy knows it (an exact version, such as the first or second release of FireRed). Add that game to your library or a ROMs folder, then try again. Most hacks want a clean, unmodified US FireRed or Emerald: a game that was already patched, or another language or version, has a different checksum.
 
 If the companion doesn't support the patched game, you're told so and it stays out of the library, but the file is still saved. `ASK FOR SUPPORT` asks for the game to be added. If it was saved in PokeDaisy's own games folder, Settings > `HIDDEN GAMES` can still show it in the library.
 

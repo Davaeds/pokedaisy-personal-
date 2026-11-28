@@ -166,6 +166,9 @@ def main() -> int:
         r.add("ok", "website", "compat.json names it")
     elif plat == "NDS" and any((d["code"], d["rev"]) == (rom["code"], rom["revision"]) for d in compat.get("ds", [])):
         r.add("ok", "website", "compat.json's ds list has its header")
+    elif plat == "NDS" and any((d["code"], d["rev"]) == (rom["code"], rom["revision"]) for d in compat.get("dsHacks", [])):
+        # A DS hack under a game code of its own (Origin HeartGold, Boundless Black 2): told by a word of its cart.
+        r.add("ok", "website", "compat.json's dsHacks has its code")
     else:
         r.add("MISSING", "website", "compat.json is stale: UPDATE_SITE_DATA=1 ./gradlew :app:testDebugUnitTest -Pquick "
               "--tests '*SiteDataExportTest'")

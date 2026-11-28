@@ -31,6 +31,9 @@ object N3dsSaves {
     private val FORMATS = mapOf(
         N3dsCart.POKEMON_X_USA to Format(0x40000, 1, 1, true),
         N3dsCart.POKEMON_Y_USA to Format(0x40000, 1, 1, true),
+        // X Legacy's own new save (headless, 2026-11-28, the game PATCH A ROM built): X's format under its own title id.
+        N3dsCart.POKEMON_X_LEGACY to Format(0x40000, 1, 1, true),
+        N3dsCart.POKEMON_Y_LEGACY to Format(0x40000, 1, 1, true),
         // Omega Ruby's own new save (headless, 2026-11-17): X's format; Alpha Sapphire's the same.
         N3dsCart.POKEMON_OR_USA to Format(0x40000, 1, 1, true),
         N3dsCart.POKEMON_AS_USA to Format(0x40000, 1, 1, true),

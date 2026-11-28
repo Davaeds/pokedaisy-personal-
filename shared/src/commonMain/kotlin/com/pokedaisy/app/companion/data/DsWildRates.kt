@@ -103,6 +103,10 @@ object DsWildRates {
             ) {
                 return { (SacredGold.data ?: NdsArt.readSacredGold(path))?.wildRates ?: IntArray(0) }
             }
+            // Boundless Black 2: its own game code, Black 2's zones (the 615 retail ones unchanged) and the ones it added.
+            if (code == BoundlessBlack2.CODE && BoundlessBlack2.matches(path)) {
+                return { (BoundlessBlack2.data ?: NdsArt.readBoundless(path))?.tables?.wildRateWords() ?: IntArray(0) }
+            }
         }
         return retailResolverForCode(code)
     }
