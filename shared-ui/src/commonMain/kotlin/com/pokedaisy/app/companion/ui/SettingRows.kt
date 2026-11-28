@@ -1069,33 +1069,57 @@ fun fontSizeSlider(changed: () -> Unit = {}) = com.pokedaisy.app.companion.ui.th
 fun fontOption(label: String): com.pokedaisy.app.companion.ui.theme.FontChoice? =
     com.pokedaisy.app.companion.ui.theme.AppFonts.menu().firstOrNull { it.label == label }
 
-/** THEME's pick-list: a disc in three slices of the theme's colours (its windows' band, its page's glow, its values), drawn
- * before its name; RAINBOW's in three of its colours. */
+/** THEME's pick-list: a tiny window in the theme's colours before its name - its title band across the top (the windows' band),
+ * the page's glow inside, two short lines of text in its value colour; RAINBOW's band, lines in three of its colours. A window
+ * rather than stripes: three upright stripes in a circle read as a country's flag (the user's call, 2026-11-28). */
 fun themeSwatch(label: String): (@androidx.compose.runtime.Composable () -> Unit)? {
     val spec = (com.pokedaisy.app.companion.ui.theme.APP_THEMES + com.pokedaisy.app.companion.ui.theme.SEASONAL_THEMES +
         com.pokedaisy.app.companion.ui.theme.CustomLook.themes)
         .firstOrNull { it.label == label } ?: return null
-    val colors = if (spec.rainbow) listOf(Color(0xFFE83838), Color(0xFF40B048), Color(0xFF3C88E0))
-    else {
-        val band = com.pokedaisy.app.companion.ui.theme.themedStylePalette(
+    val band: Color
+    val page: Color
+    val lines: List<Color>
+    if (spec.rainbow) {
+        band = Color(0xFFE83838)
+        page = Color(0xFFF8F8F8)
+        lines = listOf(Color(0xFF40B048), Color(0xFF3C88E0))
+    } else {
+        band = com.pokedaisy.app.companion.ui.theme.themedStylePalette(
             com.pokedaisy.app.companion.ui.theme.UiStyle.SUMMARY_MINT, false, spec.hue, accent = spec.accentHue,
         )?.titleFill ?: Color(0xFF3D6FE0)
-        listOf(band, spec.blobs.firstOrNull() ?: spec.page, spec.value)
+        page = spec.blobs.firstOrNull() ?: spec.page
+        lines = listOf(spec.value, spec.value)
     }
-    return {
-        val modern = modernView
-        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-            val d = size.minDimension
-            val tl = androidx.compose.ui.geometry.Offset((size.width - d) / 2f, (size.height - d) / 2f)
-            val box = androidx.compose.ui.geometry.Size(d, d)
-            // A disc (pixel-stepped in RETRO: corners are pixel art there), three stripes of the colours inside it.
-            val disc = if (modern) androidx.compose.ui.graphics.Path().apply { addOval(androidx.compose.ui.geometry.Rect(tl, box)) }
-            else pixelRoundRectPath(box, d / 2f, gbaPixelPx(), tl)
-            clipPath(disc) {
-                colors.forEachIndexed { i, c -> drawRect(c, tl + androidx.compose.ui.geometry.Offset(d * i / 3f, 0f), androidx.compose.ui.geometry.Size(d / 3f + 1f, d)) }
+    return { ThemeWindowSwatch(band, page, lines) }
+}
+
+/** [themeSwatch]'s drawing: a square window, rounded (pixel-stepped in RETRO, where corners are pixel art). */
+@androidx.compose.runtime.Composable
+private fun ThemeWindowSwatch(band: Color, page: Color, lines: List<Color>) {
+    val modern = modernView
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        val d = size.minDimension
+        val tl = androidx.compose.ui.geometry.Offset((size.width - d) / 2f, (size.height - d) / 2f)
+        val box = androidx.compose.ui.geometry.Size(d, d)
+        val radius = d * 0.2f
+        val window = if (modern) androidx.compose.ui.graphics.Path().apply {
+            addRoundRect(androidx.compose.ui.geometry.RoundRect(androidx.compose.ui.geometry.Rect(tl, box), radius, radius))
+        } else pixelRoundRectPath(box, radius, gbaPixelPx(), tl)
+        fun at(x: Float, y: Float) = tl + androidx.compose.ui.geometry.Offset(d * x, d * y)
+        fun sz(w: Float, h: Float) = androidx.compose.ui.geometry.Size(d * w, d * h)
+        drawPath(window, page)
+        clipPath(window) {
+            drawRect(band, at(0f, 0f), sz(1f, 0.3f))
+            // Two lines of "text", the second longer, like a label and its value.
+            val widths = listOf(0.4f, 0.58f)
+            widths.forEachIndexed { i, w ->
+                val c = lines[i.coerceAtMost(lines.lastIndex)]
+                if (modern) drawRoundRect(c, at(0.18f, 0.46f + i * 0.22f), sz(w, 0.12f),
+                    androidx.compose.ui.geometry.CornerRadius(d * 0.06f))
+                else drawRect(c, at(0.18f, 0.46f + i * 0.22f), sz(w, 0.12f))
             }
-            drawPath(disc, Color(0x33000000), style = androidx.compose.ui.graphics.drawscope.Stroke(maxOf(1f, d / 18f)))
         }
+        drawPath(window, Color(0x33000000), style = androidx.compose.ui.graphics.drawscope.Stroke(maxOf(1f, d / 18f)))
     }
 }
 
