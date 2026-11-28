@@ -2865,7 +2865,7 @@ default 22.1 can't build it: use `~/.nvm/versions/node/v22.23.5/bin`).
   starting with v1.3.1", never "now shows under GBC" or "is fixed".
 - **Name the next version** ("v1.3.1": `versionName` in `app/build.gradle.kts` once it's bumped; ask if it isn't).
 - **No follow-up promises.** Never "I'll post here when it's out": the user doesn't go back to closed issues. Point to
-  the repo's releases instead: "To get notified when it's out, watch the repo's releases (Watch > Custom > Releases)."
+  the site instead: "New releases are posted on https://pokedaisy.com" (releases left GitHub on 2026-11-26).
 - **Their words, their game names.** Call a game what the reporter called it (no added "Pokemon"); thank anyone who
   added useful details in the thread by @name.
 - **No "é", ever.** Pokemon, PokeDaisy, Pokedex, Poke Ball: anything with "Poke" in it is written without the accent in
