@@ -224,10 +224,10 @@ fun ModernPartySlot(mon: MonView?, selected: Boolean, onClick: () -> Unit, modif
             }
             val status = if (mon.isEgg) "" else if (mon.hp == 0) "FNT" else mon.status
             Row(Modifier.matchParentSize().padding(end = h * if (compact) 0.3f else 0.42f), verticalAlignment = Alignment.CenterVertically) {
-                // The icon at its left end, a little larger than the pill is tall, as the games set theirs.
+                // The icon (with POKéMON PICTURES its front picture) at its left end, a little larger than the pill is tall, as the games set theirs.
                 val icon = if (compact) h * 0.9f else h * 1.05f
                 Box(Modifier.width(icon * 1.07f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                    SpeciesIcon(mon.iconAsset, size = icon, modifier = if (fainted) Modifier.graphicsLayerAlpha(0.55f) else Modifier)
+                    MonIcon(mon, size = icon, modifier = if (fainted) Modifier.graphicsLayerAlpha(0.55f) else Modifier)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                     // Its name and gender, then (right) its status and level.
