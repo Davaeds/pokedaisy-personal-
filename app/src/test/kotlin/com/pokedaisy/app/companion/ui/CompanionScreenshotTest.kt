@@ -1657,6 +1657,13 @@ open class CompanionScreenshotTest {
     @Test fun yellowParty() = yellow("yellow", "PARTY")
     @Test fun yellowPokemonPictures() = yellow("yellow", "PARTY", pokemonPictures = true)
     @Test fun yellowBattlePictures() = yellow("yellow_battle", "BATTLE", pokemonPictures = true)
+    // POKéMON PICTURES on HOME (the pictures fill the slots in whole pixels) and in VIEW MODERN's team list.
+    @Test fun yellowHomePictures() {
+        val was = com.pokedaisy.app.companion.FlaggedFeatures.homeTab
+        com.pokedaisy.app.companion.FlaggedFeatures.homeTab = true   // HOME's chip (DEFAULT_COMPANION_TABS)
+        try { yellow("yellow", "HOME", pokemonPictures = true) } finally { com.pokedaisy.app.companion.FlaggedFeatures.homeTab = was }
+    }
+    @Test fun yellowPartyModernPictures() = modern { yellow("yellow", "PARTY", pokemonPictures = true) }
     // The GUIDE (a player's request): HERE in VERMILION CITY (its people and items), on ROUTE 1 and in VIRIDIAN FOREST
     // (the wild Pokémon, caught ones marked), NEXT BOSS, the generated WHERE IS; Red's HERE on ROUTE 1 too.
     @Test fun yellowGuide() = yellow("yellow", "GUIDE", guidePage = "HERE")
