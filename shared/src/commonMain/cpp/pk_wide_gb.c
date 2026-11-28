@@ -1517,11 +1517,15 @@ static void gbReadRegs(void) {
  * gbBoxRow: per row of the frame, bit 0 a box on the left edge, bit 1 on the right, bits 2 / 3 that side's tile a corner - found by the box border's tiles
  * ('┌' '│' '└' / '┐' '│' '┘', 0x79-0x7E in every Gen 1 / Gen 2 cart) in the screen's first and last columns. */
 static uint8_t gbBoxRow[GBH];
-// A screen shake (Crystal's when the foe's move hits you: SCY -2 / +2 for half a second; SCX the same in others, Sweet
-// Scent's) scrolls the battle off whole tiles. The boxes are then read from the screen at the nearest whole tile: frame row
-// Y shows its tile row (Y + gbBoxDy) / 8, frame column X that screen's pixel column X + gbBoxDx; both -3..4, 0 when the
-// scroll is on whole tiles.
-static int gbBoxDy, gbBoxDx;
+// A screen shake scrolls the battle off whole tiles: Crystal's when the foe's move hits you (SCY -2 / +2 for half a
+// second), Sweet Scent's (SCX the same), the foe's LEER / SCREECH and the like (SCX out to -6 / +6 and back). The boxes are
+// then read from the screen at the whole-tile scroll they stand on (gbBoxTy / gbBoxTx tiles from the screen's own): frame
+// row Y shows its tile row (Y + gbBoxDy) / 8, frame column X that screen's pixel column X + gbBoxDx; 0 when the scroll is
+// on whole tiles. Which whole-tile scroll is the one that frames the boxes - the shake can take the scroll past half a tile
+// either way - is found by trying the ones near it (gbFindBoxes), never assumed from the amplitude.
+static int gbBoxDy, gbBoxDx, gbBoxTy, gbBoxTx;
+static int gbBoxBaseX = -1, gbBoxBaseY = -1;   // the last whole-tile scroll boxes were found at, unshaken (-1 none yet)
+#define GB_SHAKE_MAX 32                        // the farthest a shake is taken to reach from that scroll, in pixels
 static bool gbHudFoe;           // the foe's HUD (tile rows 0-3, columns 0-11) moves left
 static int8_t gbHudMine[5];     // your HUD (tile rows 7-11, from column 9) moves right: per row its first column, -1 none
 
@@ -1539,10 +1543,10 @@ static int8_t gbHudMine[5];     // your HUD (tile rows 7-11, from column 9) move
 
 static bool gbBorderTile(int t) { return t >= 0x79 && t <= 0x7E; }
 
-/** The screen's tile (i, j) at the nearest whole tile (gbBoxDy, gbBoxDx): gbScreen's, or one past its last row / column. */
+/** The screen's tile (i, j) at the boxes' whole-tile scroll (gbBoxTy, gbBoxTx): gbScreen's, or one past its rows / columns. */
 static int gbBoxTile(int j, int i) {
-    int r = j + ((gbSrcY & 7) > 4), c = i + ((gbSrcX & 7) > 4);
-    return r < 18 && c < 20 ? gbScreen[r][c] : gbScreenTile(c, r, NULL);
+    int r = j + gbBoxTy, c = i + gbBoxTx;
+    return r >= 0 && r < 18 && c >= 0 && c < 20 ? gbScreen[r][c] : gbScreenTile(c, r, NULL);
 }
 
 /** Pixel A of a row of gbBoxTile's screen in the frame's row f (the nearest one in the frame past its sides). */
@@ -1562,10 +1566,41 @@ static void gbFindBoxes(bool offField) {
     gbHudFoe = false;
     for (int j = 0; j < 5; j++) gbHudMine[j] = -1;
     int fy = gbSrcY & 7, fx = gbSrcX & 7;
+    // The nearest whole tile first (and with nothing to go by, it stays): the scroll's own fine part, rounded.
     gbBoxDy = fy > 4 ? fy - 8 : fy;
     gbBoxDx = fx > 4 ? fx - 8 : fx;
+    gbBoxTy = (fy - gbBoxDy) / 8;
+    gbBoxTx = (fx - gbBoxDx) / 8;
     if (!offField || !(gbLcdc & 0x80)) return;
+    // The whole-tile scrolls to try: the last one boxes stood on unshaken (a battle's 0), then the scroll rounded down and up
+    // each way. The one that puts the most box sides on the screen's edge columns is where the boxes are: a LEER's +5 is the
+    // battle shaken right, not the next tile shaken back (rounded to the nearest, its boxes' sides were a column off and
+    // the layout fell back to the plain picture for those frames).
+    int bx[3] = { gbBoxBaseX, gbSrcX - fx + (fx > 4 ? 8 : 0), gbSrcX - fx + (fx > 4 ? 0 : 8) };
+    int by[3] = { gbBoxBaseY, gbSrcY - fy + (fy > 4 ? 8 : 0), gbSrcY - fy + (fy > 4 ? 0 : 8) };
     uint8_t rowBits[18];
+    int best = -1, bestDx = gbBoxDx, bestDy = gbBoxDy;
+    for (int a = 0; a < 3; a++) {
+        if (by[a] < 0) continue;
+        for (int b = 0; b < 3; b++) {
+            if (bx[b] < 0) continue;
+            int dy = (int8_t) (uint8_t) (gbSrcY - by[a]), dx = (int8_t) (uint8_t) (gbSrcX - bx[b]);
+            if (dy < -GB_SHAKE_MAX || dy > GB_SHAKE_MAX || dx < -GB_SHAKE_MAX || dx > GB_SHAKE_MAX) continue;
+            gbBoxTy = (fy - dy) / 8;
+            gbBoxTx = (fx - dx) / 8;
+            int found = 0;
+            for (int j = 0; j < 18; j++) {
+                int l = gbBoxTile(j, 0), r = gbBoxTile(j, 19);
+                found += (l == 0x79 || l == 0x7C || l == 0x7D) + (r == 0x7B || r == 0x7C || r == 0x7E);
+            }
+            if (found > best) { best = found; bestDx = dx; bestDy = dy; }
+        }
+    }
+    gbBoxDy = bestDy;
+    gbBoxDx = bestDx;
+    gbBoxTy = (fy - gbBoxDy) / 8;
+    gbBoxTx = (fx - gbBoxDx) / 8;
+    if (best > 0 && fx == 0 && fy == 0) { gbBoxBaseX = gbSrcX; gbBoxBaseY = gbSrcY; }
     for (int j = 0; j < 18; j++) {
         int l = gbBoxTile(j, 0), r = gbBoxTile(j, 19);
         rowBits[j] = (uint8_t) ((l == 0x79 || l == 0x7C || l == 0x7D) | (r == 0x7B || r == 0x7C || r == 0x7E) << 1
