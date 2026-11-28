@@ -1467,7 +1467,10 @@ static int pk_wide_gb_configure_polished(const uint32_t addresses[GB_CONFIG], pk
 
 void pk_wide_gb_snap(void) { gbMixSnap = true; }
 
+static int gbBoxBaseX = -1, gbBoxBaseY = -1;   // the last whole-tile scroll boxes were found at, unshaken (-1 none yet)
+
 void pk_wide_gb_reset(void) {
+    gbBoxBaseX = gbBoxBaseY = -1; // another game's or battle's scroll is no base for this one's boxes
     gbPrev = -1;
     gbLastWy = -1;
     gbSnaps[0].ok = gbSnaps[1].ok = gbGood.ok = false;
@@ -1562,7 +1565,6 @@ static uint8_t gbBoxRow[GBH];
 // on whole tiles. Which whole-tile scroll is the one that frames the boxes - the shake can take the scroll past half a tile
 // either way - is found by trying the ones near it (gbFindBoxes), never assumed from the amplitude.
 static int gbBoxDy, gbBoxDx, gbBoxTy, gbBoxTx;
-static int gbBoxBaseX = -1, gbBoxBaseY = -1;   // the last whole-tile scroll boxes were found at, unshaken (-1 none yet)
 #define GB_SHAKE_MAX 32                        // the farthest a shake is taken to reach from that scroll, in pixels
 static bool gbHudFoe;           // the foe's HUD (tile rows 0-3, columns 0-11) moves left
 static int8_t gbHudMine[5];     // your HUD (tile rows 7-11, from column 9) moves right: per row its first column, -1 none
@@ -1630,7 +1632,7 @@ static void gbFindBoxes(bool offField) {
     int bx[3] = { gbBoxBaseX, gbSrcX - fx + (fx > 4 ? 8 : 0), gbSrcX - fx + (fx > 4 ? 0 : 8) };
     int by[3] = { gbBoxBaseY, gbSrcY - fy + (fy > 4 ? 8 : 0), gbSrcY - fy + (fy > 4 ? 0 : 8) };
     uint8_t rowBits[18];
-    int best = -1, bestDx = gbBoxDx, bestDy = gbBoxDy;
+    int best = 0, bestDx = gbBoxDx, bestDy = gbBoxDy; // only a scroll with a box side on the edges moves it
     for (int a = 0; a < 3; a++) {
         if (by[a] < 0) continue;
         for (int b = 0; b < 3; b++) {
