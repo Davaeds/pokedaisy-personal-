@@ -3,7 +3,8 @@
 `pokedaisy-linux` is an SDL2 frontend for the PokeDaisy libretro cores. It links no emulator: it loads the core for
 the ROM from its own folder. It uses `pokedaisy_gba_libretro.so` for `.gba` (armGBA, `libretro/armgba/`),
 `pokedaisy_gbc_libretro.so` for `.gb` / `.gbc` (mGBA, `libretro/`), or `pokedaisy_ds_libretro.so` for `.nds`
-(DSperate, `linux/libretro-ds/`), and shows what the core draws. So the companion,
+(the app's melonDS engine, `linux/ds-core/`, on x86_64; DSperate, `linux/libretro-ds/`, on aarch64), and shows what the
+core draws. So the companion,
 the HUD, the quick menu (PC, FLY, TAKE OFF, FLASH, REPEL, BIKE, WILD ENCOUNTERS), EXPAND, ZOOM and every companion setting are the cores'
 own, the same as on any other frontend, and a change to them reaches this executable with the next core build.
 
@@ -18,16 +19,17 @@ manual's `docs/manual/linux-install.md` and its translations (also on pokedaisy.
 
 ## Native build
 
-Requires C11, CMake 3.18+, SDL2 development headers / library, libdl, Python 3 for tests. Put the three cores beside the binary, or point `POCKET_CORE_DIR` at them.
+Requires C11, CMake 3.18+, SDL2 development headers / library, libdl, Python 3 for tests. Put the cores beside the binary, or point `POCKET_CORE_DIR` at them.
 On Ubuntu 22.04:
 
 ```
 sudo apt-get install cmake build-essential libsdl2-dev zlib1g-dev python3
-git submodule update --init third_party/mgba third_party/armgba third_party/zlib
+git submodule update --init third_party/mgba third_party/armgba third_party/zlib third_party/melonds
 git submodule update --init --recursive third_party/dsperate-lr
 cmake -S libretro -B build/gbc -DCMAKE_BUILD_TYPE=Release && cmake --build build/gbc --target pokedaisy_gbc_libretro
 cmake -S libretro/armgba -B build/gba -DCMAKE_BUILD_TYPE=Release && cmake --build build/gba --target pokedaisy_gba_libretro
-cmake -S linux/libretro-ds -B build/ds -DCMAKE_BUILD_TYPE=Release && cmake --build build/ds --target pokedaisy_ds_libretro
+# The app's DS engine, with EXPAND, is the x86_64 DS core; aarch64 builds linux/libretro-ds instead (see below).
+cmake -S linux/ds-core -B build/ds -DCMAKE_BUILD_TYPE=Release && cmake --build build/ds --target pokedaisy_ds_libretro
 mkdir -p build/cores
 cp build/gbc/pokedaisy_gbc_libretro.so build/gba/pokedaisy_gba_libretro.so build/ds/pokedaisy_ds_libretro.so build/cores/
 cmake -S linux -B linux/build -DCMAKE_BUILD_TYPE=Release -DPOCKET_TEST_CORES=$PWD/build/cores
@@ -46,7 +48,10 @@ the firmware's emulators' (`shared_save.h`), the raw battery
 save, read into the core when the game
 opens and written back (to a temporary file, then renamed) within two seconds of the game changing it and on quit.
 States are DATA/states/ROM.ss on the GB/GBC and DS cores and ROM.armgba.ss on the armGBA core: the two can't read each
-other's. The companion's settings are the core's, in DATA/saves/pokedaisy/settings.ini (an older DATA/settings.ini is
+other's. The companion's STATES tab (the shared UI, on the GB and GBA cores) reads slot 0 from that file and slots 1-9
+from ROM[.armgba].N.ss beside it, and writes a 120x80 `<state>.thumb` picture from the game's own frame for each save from the tab;
+UNDO SAVE and UNDO LOAD keep `<slot 0 state>.undosave` / `.undoload`, as the 3DS port does. The host's hotkeys and
+menu use slot 0 only. The companion's settings are the core's, in DATA/saves/pokedaisy/settings.ini (an older DATA/settings.ini is
 copied there once). The host's own are DATA/host.ini.
 
 ## Controls and display
@@ -54,14 +59,17 @@ copied there once). The host's own are DATA/host.ini.
 Keyboard: arrows, Z=A, X=B, Enter=Start, Backspace=Select, Q/E=L/R, 1/2=L2/R2, Tab=X, F=Y, Space=fast-forward
 (held), R=rewind (held), F2=save state, F4=load state, Escape=the host menu. The core's own controls work as on any
 frontend: X opens the companion, L3 the quick menu (each can be rebound in the companion's SETTINGS; on a keyboard,
-F, the Y key, still opens the quick menu).
+F, the Y key, still opens the quick menu). In the companion a mouse click presses the tab, gear, row or button under it,
+and the wheel scrolls the list under the pointer (`pd_ui_touch` / `pd_ui_wheel`, fed by the core's pointer and mouse
+devices).
 
 START+SELECT (or the controller's Guide / Menu button, or Escape) opens the host menu over the game: RESUME, SAVE
-STATE, LOAD STATE, SETTINGS (the companion's SETTINGS, where the host's own rows are, from PD_ENV_FRONT_ROWS: a core
-that doesn't ask for them gets the old list here), QUIT. The host's rows: HOTKEYS, KEYBOARD, REWIND (keeps the last ~20 s while on, in a 32 MB budget: `POCKET_REWIND_MB`), FF SPEED
-(MAX, or 2x to 8x), LCD FILTER, A/B BUTTONS (NORMAL / SWAPPED: devices disagree on which physical button SDL calls A;
-SWAPPED trades A with B and X with Y on controllers). QUIT says QUIT TO GAME LIST when the game came from the list.
-Fast-forward is the FAST FORWARD hotkey's, while it is held. `POCKET_MENU_COMBO=off` reserves START+SELECT for PortMaster's exit without opening the host menu. The game pauses while it is open.
+STATE, LOAD STATE (both slot 0; the companion's STATES tab has ten slots), SETTINGS (the companion's full SETTINGS page,
+where the host's own rows are, from PD_ENV_FRONT_ROWS), HOTKEYS, REWIND (keeps the last ~20 s
+while on, in a 32 MB budget: `POCKET_REWIND_MB`), FF SPEED (MAX, or 2x to 8x), LCD FILTER, FULLSCREEN, A/B BUTTONS
+(NORMAL / SWAPPED: devices disagree on which physical button SDL calls A; SWAPPED trades A with B and X with Y on
+controllers) and QUIT (QUIT TO GAME LIST when the game came from the list).
+Fast-forward is the FAST FORWARD hotkey's, while it is held. `POCKET_MENU_COMBO=off` reserves START+SELECT for PortMaster's exit without opening the host menu. The game pauses while it is open. A mouse click picks the row under it and the wheel moves the highlight, on the menu and its pages; the click is carried by the overlay's own 320x240 canvas (`overlay_point`, `pd_menu_touch_canvas`), so it follows the window's scale and letterbox.
 
 Hold SELECT and press R2 to fast-forward, or L2 to rewind when enabled. A plain SELECT tap reaches the game
 on release. In HOTKEYS you can rebind FAST FORWARD, REWIND, SAVE STATE and LOAD STATE (save and load start off).
@@ -69,6 +77,10 @@ Pick a row, then press a shoulder, stick click, X, Y or a reported paddle. B can
 The MODIFIER row is shared by all cores. It accepts START and the same buttons as action bindings. Press SELECT
 in that row to choose SELECT or toggle the modifier off. With the modifier off, hotkeys use single buttons.
 Bindings are stored in DATA/host.ini. Fast-forward plays its sound sped up.
+
+`F11` switches between fullscreen and the window, in a game or in the game list. The menu's `FULLSCREEN` row does the
+same, and `KEYBOARD` can give it another key. The window goes back to the size it had; it fills the screen without
+changing the display's mode, so the desktop's resolution and refresh rate stay as they are.
 
 SDL GameController mappings take priority. The right face button acts as game A; the bottom button acts as game B.
 A controller can be plugged in or pulled out while the game runs: the first one SDL has a mapping for is used, from
@@ -158,12 +170,13 @@ cmake -S libretro/armgba -B build/gba-arm -DCMAKE_TOOLCHAIN_FILE=$PWD/libretro/a
 cmake --build build/gba-arm --target pokedaisy_gba_libretro
 cmake -S linux/libretro-ds -B build/ds-arm -DCMAKE_TOOLCHAIN_FILE=$PWD/linux/trimui-toolchain.cmake -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
 cmake --build build/ds-arm --target pokedaisy_ds_libretro
-python3 linux/package.py linux/build-arm/pokedaisy-linux /new/package-output \
+python3 linux/package.py linux/build-arm/pokedaisy-linux /new/package-output --ds-engine dsperate \
   --core build/gba-arm/pokedaisy_gba_libretro.so --core build/gbc-arm/pokedaisy_gbc_libretro.so --core build/ds-arm/pokedaisy_ds_libretro.so
 ```
 
-The three cores target glibc 2.33 (the Brick) and newer; the armGBA one on any aarch64 glibc from 2.17
-(`libretro/armgba/glibc_compat.*`). CI fails a core that needs more than 2.33.
+The aarch64 cores target glibc 2.33 (the Brick) and newer; the armGBA one on any aarch64 glibc from 2.17
+(`libretro/armgba/glibc_compat.*`). CI fails an aarch64 core that needs more than 2.33. The x86_64 program and its
+cores need glibc 2.35; its DS core is the app's melonDS engine with EXPAND, while the aarch64 package keeps DSperate.
 
 The package uses firmware-provided SDL2 and C libraries, with no replacement
 system libraries or root operations. The optional launch.sh sets fullscreen
@@ -186,8 +199,8 @@ the game list, saves a state, and checks that L2 opens the Companion. Unsupporte
 and EXPAND are the cores' and are tested there (`libretro/test/`, `libretro/armgba/README.md`).
 
 The workflow builds and tests x86_64 (Ubuntu 22.04, so the package needs glibc 2.35 at most) and AArch64 (the host
-under QEMU), builds all three cores for each, and uploads the packages with the cores, license notices and source
-revisions. No private ROM, save, capture or extracted artwork is included in commits or install artifacts.
+under QEMU). The x86_64 DS core is the app's melonDS engine and its package also gets Dolphin's pinned core; aarch64
+keeps DSperate. It uploads the packages with the cores, license notices and source revisions. No private ROM, save, capture or extracted artwork is included in commits or install artifacts.
 
 GPL-3.0, preserving Lidor Itzhari's attribution. Existing dependency/font notices
 are in NOTICE and the packaged licenses (mGBA, and armGBA and zlib for the GBA core). DS builds additionally use DSperate.

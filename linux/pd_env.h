@@ -44,7 +44,7 @@ struct pd_hud {
  * window at a whole scale of the window's pixels (pd_companion_place). The host answers with the mouse over it, in the
  * picture's pixels, in the same struct. [data] is a pd_companion; the pixels stay valid until the core's next frame.
  * active = 0 withdraws it. A frontend without the command: the core keeps its companion filling the canvas. */
-#define PD_ENV_SET_COMPANION 0x20004
+#define PD_ENV_SET_COMPANION 0x20009 /* new commands keep the old IDs free for cores built before this header */
 struct pd_companion {
   const uint32_t *pixels; /* src_w x src_h, ARGB8888: alpha 0 past the window's rounded corners, else 0xFF */
   int src_w, src_h;
@@ -60,7 +60,7 @@ struct pd_companion {
  * a value flips or steps, KEYBOARD / HOTKEYS open the host's own page over the game - and sets [open_settings] once
  * when its menu's SETTINGS was picked: the core then opens the companion on SETTINGS at these rows. A frontend without
  * the command: the companion shows no such rows. [data] is a pd_front_rows. */
-#define PD_ENV_FRONT_ROWS 0x20005
+#define PD_ENV_FRONT_ROWS 0x2000A
 #define PD_FRONT_ROWS_MAX 8
 struct pd_front_rows {
   int press;                            /* in: the row the player pressed this frame, -1 none */
@@ -71,6 +71,39 @@ struct pd_front_rows {
                                            "GAMEPLAY", "SCREEN", "COMPANION", "CONTROLS", "APP" */
   int open_settings;                    /* out: 1 once, when the host's menu asked for the companion's SETTINGS */
 };
+
+/* The host's web companion is on: the core draws its companion screen for it every frame, whether or not the companion
+ * is open in the game, so the page is a second screen that is always there. [data] is a pd_web_companion, filled by the
+ * host: enabled, and the page's latest tap over the companion picture in 0..65535. The core sends the picture back with
+ * PD_ENV_SET_COMPANION_PANEL and takes the tap itself; it never reaches the game's buttons. */
+#define PD_ENV_WEB_COMPANION 0x20005 /* the IDs old cores were built with: keep them, a packaged core is not rebuilt with the host */
+struct pd_web_companion {
+  int enabled;  /* 1: the host's web server is running; draw and send the companion */
+  int x, y;     /* the page's tap, 0..65535 over the companion picture */
+  int down;
+};
+
+/* The companion picture for the web page: [pixels] is w x h XRGB8888 (0xRRGGBB, as a frame's pixels are), valid until
+ * the core's next frame. Sent only while PD_ENV_WEB_COMPANION is enabled. */
+#define PD_ENV_SET_COMPANION_PANEL 0x20006
+struct pd_companion_panel {
+  const uint32_t *pixels;
+  int w, h;
+};
+
+/* The companion's FF / SPEED and SOUND rows, and REWIND: the SDL hosts own the audio device, the frame loop and the
+ * rewind buffer, so the core tells them what the player set instead of keeping it in-house. Sent when one of them
+ * changes (not at load: the host's own host.ini values are its default). [data] is a pd_playback. */
+#define PD_ENV_SET_PLAYBACK 0x20007
+struct pd_playback {
+  int volume;  /* 0..100 */
+  int muted;
+  int ffSpeed; /* 2..10, 0 = MAX: the frames fast-forward runs a turn */
+  int rewind;  /* REWIND on */
+};
+/* The host's own values, so the companion's rows show what the host is set to when a game opens (the host's host.ini
+ * is the one copy both screens write). [data] is a struct pd_playback the host fills. */
+#define PD_ENV_GET_PLAYBACK 0x20008
 
 /* Where the host puts the companion's picture in a ow x oh window: the largest whole scale that keeps it within 94% of the
  * window's height and 97% of its width (at least 1), centred. Shared, so the core sizes the picture (pd_companion_size)

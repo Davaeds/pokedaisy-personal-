@@ -3,7 +3,7 @@ title: Linux, Steam Deck and handhelds (beta)
 summary: Download, install and play the PokeDaisy Linux beta on a Steam Deck, a Linux desktop, TrimUI and PortMaster handhelds, or as libretro cores in your own frontend.
 section: start
 order: 90
-keywords: [linux, steam deck, steamos, game mode, desktop mode, desktop, handheld, trimui, brick, smart pro, crossmix, nextui, nxredux, portmaster, rocknix, knulli, muos, gkd, retroarch, libretro, core, cores, aarch64, arm, x86_64, beta, install, download, zip, hotkeys, host menu, sdl]
+keywords: [linux, steam deck, steamos, game mode, desktop mode, desktop, handheld, trimui, brick, smart pro, crossmix, nextui, nxredux, portmaster, rocknix, knulli, muos, gkd, retroarch, libretro, core, cores, aarch64, arm, x86_64, beta, install, download, zip, hotkeys, host menu, sdl, fullscreen, f11, window]
 ---
 
 PokeDaisy for Linux plays your Game Boy, Game Boy Color and Game Boy Advance games with the same companion, HUD,
@@ -31,14 +31,15 @@ Every release has these files. Pick the one for your device.
 | Your own frontend or RetroArch, on a PC | `pokedaisy-libretro-x86_64.zip` |
 | Your own frontend or RetroArch, on an ARM handheld | `pokedaisy-libretro-aarch64.zip` |
 
-The first three are the PokeDaisy program with its three cores beside it. The last three are the cores alone, for a
+The first three are the PokeDaisy program with its cores beside it. The last three are the cores alone, for a
 frontend that loads libretro cores.
 
 ## Steam Deck and Linux PCs
 
 `pokedaisy-linux-x86_64.zip` runs on SteamOS and on Linux PCs with glibc 2.35 or newer and SDL2 (SteamOS and most
 desktops have both). Inside its `pokedaisy-linux-x86_64` folder are the program (`pokedaisy-linux`), the GBA core
-(`pokedaisy_gba_libretro.so`), the Game Boy core (`pokedaisy_gbc_libretro.so`), the DS core (`pokedaisy_ds_libretro.so`) and their licenses.
+(`pokedaisy_gba_libretro.so`), the Game Boy core (`pokedaisy_gbc_libretro.so`), the DS core (`pokedaisy_ds_libretro.so`),
+the GameCube core (`dolphin_libretro.so`) with its `dolphin-emu` folder, and their licenses.
 
 1. Extract the zip somewhere in your home folder. On a Steam Deck, do this in Desktop Mode, for example into a
    `PokeDaisy` folder in your home folder.
@@ -61,7 +62,8 @@ keyboard shouldn't open at launch; if it does, you're on an older build, so down
 `pokedaisy-linux-aarch64.zip` is the program as a TrimUI app, built for firmwares like CrossMix or NextUI, but it
 should run other places too. Its `pokedaisy-linux-aarch64` folder holds the program, all three cores, `launch.sh` (what
 the firmware runs), `config.json` and `icon.png` (the menu entry's name and icon). On CrossMix, copy the folder
-into the SD card's `Apps` folder.
+into the SD card's `Apps` folder. Its DS core is DSperate, so the DS's `EXPAND` and `ZOOM` are not in the aarch64
+build; the x86_64 build uses the app's melonDS engine and has them.
 
 On [plorpOS](https://github.com/thwonp/plorpos) and on [spruceOS](https://github.com/spruceUI/spruceOS) nightly,
 the Game Boy Advance, Game Boy and Game Boy Color cores come installed already, so there you don't need these files:
@@ -121,9 +123,11 @@ open in the game's own floating panels. Doubles use the native battle controls.
 | --- | --- | --- |
 | `pokedaisy_gba_libretro.so` | Game Boy Advance | armGBA |
 | `pokedaisy_gbc_libretro.so` | Game Boy, Game Boy Color and Game Boy Advance | mGBA |
-| `pokedaisy_ds_libretro.so` | Nintendo DS | DSperate |
+| `pokedaisy_ds_libretro.so` | Nintendo DS | melonDS on x86_64 (the app's engine, with `EXPAND`); DSperate on aarch64 |
+| `dolphin_libretro.so` | GameCube and Wii | Dolphin, with its `dolphin-emu` folder (x86_64 program package) |
 
-The ARM cores load on glibc 2.33 and newer, which takes in the TrimUI Brick; the PC cores need glibc 2.35. In
+The x86_64 program package also holds `dolphin_libretro.so` and its `dolphin-emu` folder; the cores-only zip and the
+aarch64 package do not. The ARM cores load on glibc 2.33 and newer, which takes in the TrimUI Brick; the PC cores need glibc 2.35. In
 RetroArch, copy a core into RetroArch's cores folder and load it with your game: it shows up as PokeDaisy (the DS
 core as PokeDaisy DS). Keep the licenses with the cores if you pass them on.
 
@@ -186,7 +190,7 @@ pixels at every step, not resampled with the picture, so it stays as sharp at `1
 sits right under it, `ON` by default: battles, conversations, text boxes and menus ease back in to `1x`, and the
 field eases back out to your step. Each game keeps its own, and a window too small for a step doesn't offer it.
 
-DS games get the same on the Windows build, drawn by the app's own melonDS engine: the screen sits in the middle of the
+DS games get the same on the Windows and x86_64 Linux builds, drawn by the app's own melonDS engine: the screen sits in the middle of the
 window and the overworld is drawn out to the edges. Battles stay wide too. `ZOOM` steps the whole wide picture out by
 `1.25x`, `1.5x` and `2x` there, so both screens, the HUD and the touch window keep their places. The HUD is drawn after
 the picture is scaled to the window, so it stays as sharp at `1.25x` and `1.5x` as it is at `2x`. A text box or a sign
@@ -216,7 +220,8 @@ and `FONT TYPE`, which picks the companion's letters: `PIXEL SMALL`, the app's s
 ## Adding games
 
 The program's game list shows the `.gb`, `.gbc`, `.gba` and `.nds` files in the `roms` folder of its data folder (and, on
-PortMaster, the firmware's folders above). A `.zip` with a game inside is listed too and stays zipped: PokeDaisy unpacks a
+PortMaster, the firmware's folders above). On the x86_64 build it also shows GameCube discs (`.iso`, `.gcm`, `.ciso`,
+`.rvz`, `.gcz` and `.wbfs`). A `.zip` with a game inside is listed too and stays zipped: PokeDaisy unpacks a
 copy into the data folder's `unzipped` folder when you play it and keeps only the last one (the first time, a big game
 takes a moment, and the list says so). Its save goes by the name of the game inside, as in RetroArch and the Android app:
 `My Pack.zip` holding `My Game.gba` saves as `My Game.gba.sav`, and reads a `My Game.sav` you already have. A save under
@@ -249,9 +254,13 @@ The game list speaks the language you pick in the companion's `SETTINGS` > `LANG
 The header's first button opens `SORT BY`: `NAME`, `LAST PLAYED` or `DATE ADDED`; favorites always come first. A game
 that turned up in the last day carries a green `NEW` tag (the games already there the first time aren't tagged).
 `SETTINGS` holds `DARK MODE`, `THEME` and `ASPECT` (shared with the companion in your games) and the program's own
-`LCD FILTER`, `FF SPEED`, `REWIND`, [`SHARED SAVES`](#moving-a-save-you-already-have) and `A/B BUTTONS`. `BUTTON COLORS`
-paints the button legend like your device's buttons: `RED A` (the app's colours) or `GREEN A` (green A, red B, blue X,
-yellow Y). `TOOLS` lists the save tools that are coming to this version.
+`FULLSCREEN`, `LCD FILTER`, `FF SPEED`, `REWIND`, `SHARED SAVES`, `A/B BUTTONS`, `KEYBOARD`, `ROMS FOLDER`, `SAVES FOLDER` and
+`WEB COMPANION`. `FULLSCREEN` fills the screen; pressing `F11` does the same at any time, in the game list or in a
+game, and pressing it again goes back to the window at the size it had.
+`ROMS FOLDER` and `SAVES FOLDER` open a folder browser: `USE THIS FOLDER` keeps the folder you are in, `DEFAULT`
+returns to the data folder's `roms` or `saves`, and `..` goes up a folder. In `CONTROLS`, `BUTTON COLORS` paints the button
+legend: `RED A` (red A, green B, blue X, yellow Y) or `GREEN A` (green A, red B, blue X, yellow Y). `TOOLS` lists the
+save tools that are coming to this version.
 
 **Covers.** A game shows the box art your firmware's scraper saved for it (EmulationStation's `images` folder beside the
 games), and your favorites and last played games from that list come along too. A game without one gets its console's
@@ -263,6 +272,42 @@ Delete a file in `covers` to have that game looked up again.
 
 **Filling the screen.** Games start on `EXPAND`, the picture rebuilt out to the screen's edges. `ASPECT` in `SETTINGS`
 (or the companion's) switches back to `ORIGINAL`.
+
+## GameCube games
+
+On the x86_64 build, GameCube games play through Dolphin's core. Put the disc image (`.iso`, `.gcm`, `.ciso`, `.rvz`,
+`.gcz` or `.wbfs`) in the `roms` folder and pick it from the list. They need a graphics card whose driver supports
+OpenGL 3.3, and they are heavier than the handheld games: a slower PC may not keep up.
+
+The companion does not read GameCube games yet. `PARTY`, `BAG`, `MAP` and the other tabs have nothing to show for them,
+and `EXPAND` and the `HUD` stay off: the game draws its own picture.
+
+While a GameCube game runs, `START+SELECT` opens the menu. `L3` opens a quick menu over the game for `FAST FORWARD`
+on and off, `SAVE STATE` and `LOAD STATE`. Move with the D-pad or the left stick, press `A` to use the highlighted
+one, and `B` or `L3` to close it. `DOLPHIN CORE` sets `ASPECT` to `16:9`, the default, or `4:3`. `16:9` widens the
+3D view to fill a widescreen; the game's menus and text keep their 4:3 shape and are stretched across it. With `4:3`
+the game keeps its own shape and a widescreen window shows bars at the sides. `RESOLUTION` sets how finely the game is
+drawn: `1x` is the console's own, `2x` is the default, and `3x` is the sharpest and the hardest on the PC. A new
+resolution is used the next time the game starts.
+
+A GameCube game saves on Dolphin's memory card, inside the `saves` folder, under `User/GC`. Save states work as they do
+for the other games. To use a memory card from another Dolphin setup, copy its card file there under the same name.
+
+## RetroAchievements
+
+The x86_64 and aarch64 programs have RetroAchievements, as the app and the Windows build do. The game list's `RETRO`
+page signs in, shows the current game's set and its progress, and the game menu can toggle the notifications. They are
+softcore: save states and rewind are allowed. The password is not stored; the login token is kept in `ra.ini` in the
+data folder. The program reaches the site through the `curl` program, the same one it uses for SteamGridDB covers, so
+install `curl` if your distribution does not have it. `POCKET_RA_LOG=1` writes the server calls to the log.
+
+## Use the companion in a browser
+
+You can show the companion in a browser on a phone or tablet, and tap it there. Turn on `WEB COMPANION` in `SETTINGS`
+(or in the game menu) and open the address it shows, such as `http://192.168.1.20:8422/`, on a device on the same
+network. The page shows the companion while a game runs, whether or not it is open on the PC, and taps work it without
+touching the game. The page has no password, so turn `WEB COMPANION` off when you are done. On a distribution with a
+firewall, allow the program on the local network. If the page is blank, start a game.
 
 ## Moving a save you already have
 
@@ -305,8 +350,8 @@ get A on the button marked A, set it back to `NORMAL`. Controllers can be plugge
 
 On a keyboard: arrows move, Z is A, X is B, Enter is START, Backspace is SELECT, Q and E are L and R, Tab is X and F
 is Y. Hold Space to fast forward and R to rewind, F2 saves a state, F4 loads it, and Escape opens the menu. Every one
-of those keys can be changed in `SETTINGS` > `KEYBOARD`, or in the game list's `SETTINGS` > `KEYBOARD` before you start a game. A mouse or a touch screen reaches the companion and the HUD:
-clicking a tab, the gear, a row or a button presses it, as `ENTER` on it would.
+of those keys can be changed in the menu's `KEYBOARD` page, or in the game list's `SETTINGS` > `KEYBOARD` before you start a game. A mouse or a touch screen reaches the companion and the HUD:
+clicking a tab, the gear, a row or a button presses it, as `ENTER` on it would, and the wheel scrolls the list under the pointer in `BAG`, `DEX`, `GUIDE`, `SETTINGS` and the companion's other lists.
 
 The companion and the quick menu work as in the cores everywhere: X opens the [companion](companion.md), L3 opens the
 quick menu over the game (PC, FLY, the keep-away spray, BIKE, WILD ENCOUNTERS, COMPANION), and both buttons can be
@@ -328,8 +373,19 @@ is `ASPECT` in the companion's `SETTINGS`, with `ZOOM` for even more of the map.
 one you're on, and the HUD's panels have a battle-style shadow, with an HP bar and room for a status tag on each
 party Pokémon.
 
+The companion's `SETTINGS` is the app's page, with its group tabs down the side: `GAME`, `FF / SPEED`, `SOUND`,
+`GAMEPLAY`, `SCREEN`, `COMPANION`, `CONTROLS` and `APP`. `FF` and `FF SPEED` are the program's fast-forward,
+`GAME VOLUME` and `MUTE GAME` its sound, and `REWIND` its rewind buffer, so they do the same as the menu's rows and
+keep their values in `host.ini`. `CONTROLS` has the quick menu's style, the buttons that open the quick menu, the
+companion and the HUD's cursor, and `TAB BAR`; `APP` has `LANGUAGE` and `RESET SETTINGS`, which puts every companion
+setting back after you confirm. A core that runs inside a launcher which owns fast-forward, rewind and sound keeps
+the short list, with only what the core does itself.
+
+Click a group tab, or press Left to put the cursor on the tabs, Up and Down to pick one and A to open it: the list
+jumps to that group's first setting. Right goes back to the rows.
+
 In a DS game the DS has every face and shoulder button, so L2 opens the companion and R2 switches the screens, and the
-game starts on one screen. On the Windows build the DS core is the app's own melonDS engine rather than DSperate:
+game starts on one screen. On Windows and on x86_64 Linux the DS core is the app's own melonDS engine rather than DSperate:
 [EXPAND](screen.md#expand-more-of-the-map) fills a wide window with the map past the screen's edges, as it does on
 Android, and the companion opens over the running game: a tap of L2 opens it and closes it, and holding L2 for a
 moment opens the quick menu (PC, FLY, the keep-away spray, WILD ENCOUNTERS, SAVE STATE, LOAD STATE, FF and the companion),
@@ -350,27 +406,36 @@ button or the gear, as A does, a click on the map moves the selection to that sp
 ## The menu
 
 Press START and SELECT together (or the Guide or Menu button, or Escape) to open the menu over the game. The game
-pauses while it's open.
+pauses while it's open. Click a row to use it, and the mouse wheel moves the highlight through the rows; both work on
+the menu's pages too.
 
 | Row | What it does |
 | --- | --- |
 | `RESUME` | Back to the game. |
-| `SAVE STATE`, `LOAD STATE` | One save state for the game. `LOAD STATE` asks first. Game Boy Advance states made before this version don't load. |
+| `SAVE STATE`, `LOAD STATE` | `SLOT 0` of the companion's ten save-state slots. `LOAD STATE` asks first. Game Boy Advance states made before this version don't load. |
 | `SETTINGS` | Opens the companion's `SETTINGS`, at the program's own rows (below). |
-| `QUIT` | Leave the game (`QUIT TO GAME LIST` when you picked it from the list). It asks first. |
-
-Every setting is in one place, the companion's `SETTINGS`, in the same groups and order as on Android. The program's
-own rows sit in those groups too: `FF SPEED` and `REWIND` under `FF / SPEED`, `LCD FILTER` under `SCREEN`, and
-`A/B BUTTONS`, `KEYBOARD` and `HOTKEYS` under `CONTROLS`:
-
-| Row | What it does |
-| --- | --- |
-| `A/B BUTTONS` | `NORMAL` or `SWAPPED`, for devices whose A and B are the other way round. |
+| `HOTKEYS` | Buttons for fast-forward, rewind and states (below). |
+| `KEYBOARD` | Which key does what (below). |
 | `FF SPEED` | How fast fast-forward goes: `MAX`, or 2x to 8x. |
 | `REWIND` | `ON` keeps the last 20 seconds or so to rewind through. |
 | `LCD FILTER` | A screen texture like a handheld's. |
-| `KEYBOARD` | Which key does what (below). Opens its page over the game; B goes back to `SETTINGS`. |
-| `HOTKEYS` | Buttons for fast-forward, rewind and states (below). Opens its page the same way. |
+| `GAME VOLUME` | 20% to 100%, in steps of 20. |
+| `MUTE GAME` | `ON` or `OFF`. |
+| `FULLSCREEN` | `ON` or `OFF`. `F11` does the same at any time, in a game or in the game list; press it again to go back to the window. |
+| `A/B BUTTONS` | `NORMAL` or `SWAPPED`, for devices whose A and B are the other way round. |
+| `DOLPHIN CORE` | GameCube games only: the picture's aspect and its internal resolution. |
+| `WEB COMPANION` | `ON` or `OFF`: the companion in a browser on your network ([below](#use-the-companion-in-a-browser)). |
+| `QUIT` | Leave the game (`QUIT TO GAME LIST` when you picked it from the list). It asks first. |
+
+Every setting is also in the companion's `SETTINGS`, in the same groups and order as on Android. The program's own
+rows sit in those groups too: `FF SPEED` and `REWIND` under `FF / SPEED`, `LCD FILTER` under `SCREEN`, `GAME VOLUME` and
+`MUTE GAME` under `SOUND`, `A/B BUTTONS`, `KEYBOARD` and `HOTKEYS` under `CONTROLS`, and `WEB COMPANION` under `APP`.
+
+The companion's `STATES` tab shows all ten slots. It isn't in the tab bar at first: find it under `MORE`, left of
+the gear, or put it on the bar with `TAB BAR` in the companion's SETTINGS. Each slot shows when it was saved, with a
+picture of the moment for slots you save from the tab; `SAVE` under a slot saves the game into it, and `LOAD` goes back
+to it; `UNDO SAVE` puts the slot's previous contents back, and `UNDO LOAD` returns the game to where it was before the
+last load. The `SAVE STATE` and `LOAD STATE` rows and hotkeys always use `SLOT 0`.
 
 ### Hotkeys
 
@@ -383,7 +448,11 @@ button each:
 - `MODIFIER`: the button you hold for the hotkeys. SELECT to start with. Press START or a hotkey button to use that
   instead, or press SELECT to turn it off; then each hotkey is its button alone, and that button never reaches the game.
 
-A short press of SELECT on its own still reaches the game when you let go.
+- `FAST FORWARD`: the game runs fast while you hold the button. R2 to start with.
+- `REWIND`: the game runs backwards while you hold the button, with `REWIND` set to `ON`. L2 to start with.
+- `SAVE STATE` and `LOAD STATE`: one press each, into and from `SLOT 0` of the companion's `STATES` tab. Off to start with.
+- `MODIFIER`: off to start with. Press SELECT, START or another assignable button in that row to require holding it for
+  every hotkey; press SELECT again to turn it off. A modifier button never reaches the game.
 
 Pick a row, then press the button you want. B cancels and SELECT turns the hotkey off. L1, R1, L2, R2, X, Y, either
 stick's click and back buttons can be hotkeys; A, B, START, SELECT and the D-pad stay the game's. A button that
@@ -404,7 +473,7 @@ keys are kept in `host.ini` in the data folder, so they stay as you set them.
 
 The keys it starts with are the ones above: Z for A, X for B, Enter for START, Backspace for SELECT, the arrows for
 the D-pad, Q and E for L1 and R1, Tab for X, F for Y, 1 and 2 for L2 and R2, Escape for MENU, Space for fast forward,
-R for rewind, F2 for saving a state and F4 for loading it.
+R for rewind, F2 for saving a state, F4 for loading it and F11 for fullscreen.
 
 While you pick a key the game doesn't see it, so Escape doesn't open the menu again and Enter doesn't press START.
 
@@ -412,7 +481,7 @@ While you pick a key the game doesn't see it, so Escape doesn't open the menu ag
 
 The program reads a few settings from the environment:
 
-- `POCKET_FULLSCREEN=1` fills the screen.
+- `POCKET_FULLSCREEN=1` fills the screen, as `F11` and the `FULLSCREEN` row do.
 - `POCKET_WINDOW=1280x800` opens a window of that size, to try a handheld's screen on a PC.
 - `POCKET_ROM_DIRS` adds folders to the game list, separated by colons.
 - `POCKET_SAVE_DIRS` gives each of those folders a save folder for `SHARED SAVES`, in the same order, instead of looking
@@ -427,3 +496,4 @@ To build it yourself, follow `linux/README.md` in the source repository.
 - More devices
 - PortMaster firmwares other than ROCKNIX
 - DS games in the program on a TrimUI handheld
+- GameCube games on Linux

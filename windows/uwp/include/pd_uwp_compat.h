@@ -36,6 +36,7 @@
 #define strdup _strdup
 #define strtok_r strtok_s
 #define fileno _fileno
+#define realpath(path, resolved) _fullpath(resolved, path, PATH_MAX)
 #ifndef alloca
 #define alloca _alloca
 #endif
@@ -49,5 +50,11 @@ static inline struct tm *pd_uwp_gmtime_r(const time_t *t, struct tm *out) {
 }
 #define localtime_r pd_uwp_localtime_r
 #define gmtime_r pd_uwp_gmtime_r
+
+/* The Windows headers define FAR as far; zlib's zconf.h expects it empty on a flat 64-bit target. */
+#ifdef FAR
+#undef FAR
+#endif
+#define FAR
 
 #endif

@@ -185,8 +185,18 @@ with tempfile.TemporaryDirectory(prefix='pd-host-') as d:
     run(d,str(d/'roms/diagnostic.gb'),'--frames','150')
     del env['POCKET_KEYS']
     assert 'swap_ab=1' in (d/'host.ini').read_text(),(d/'host.ini').read_text()
-    # HOTKEYS (CONTROLS: A/B BUTTONS, KEYBOARD, HOTKEYS, so two rows down from where SETTINGS opens) opens the host's own
-    # page: REWIND takes L3; SAVE STATE takes R2, which FAST FORWARD then loses.
+    # F11 toggles fullscreen: the setting flips, and F11 again puts it back. (SDL's dummy display accepts it, and a
+    # run started fullscreen by POCKET_FULLSCREEN or gamescope goes the other way first.)
+    was_full='fullscreen=1' in (d/'host.ini').read_text()
+    env['POCKET_RAWKEY']='10:1073741892'  # SDLK_F11
+    run(d,str(d/'roms/diagnostic.gb'),'--frames','30')
+    del env['POCKET_RAWKEY']
+    assert ('fullscreen=1' in (d/'host.ini').read_text()) != was_full,(d/'host.ini').read_text()
+    env['POCKET_RAWKEY']='10:1073741892'
+    run(d,str(d/'roms/diagnostic.gb'),'--frames','30')
+    del env['POCKET_RAWKEY']
+    assert ('fullscreen=1' in (d/'host.ini').read_text()) == was_full,(d/'host.ini').read_text()
+    # HOTKEYS (three rows down): REWIND takes L3; SAVE STATE takes R2, which FAST FORWARD then loses.
     ini=(d/'host.ini').read_text();assert 'hk_ff=r2' in ini and 'hk_rewind=l2' in ini,ini
     steps=['menu']+['down']*3+['a']+['down']*2+['a','down','a','l3','down','a','r2']
     env['POCKET_KEYS']=','.join(f'{20+10*i}:{k}' for i,k in enumerate(steps))

@@ -158,6 +158,28 @@ static void test_handheld_navigation(void) {
     assert(pd_ui_back(&ui));
     assert(pd_ui_settings_control(&ui, -20, false) && ui.settingsScroll == 0);
 
+    // The full page's rail: LEFT from the rows takes the cursor onto the group tabs, DOWN moves it, A opens that
+    // group on its first setting, RIGHT goes back to the rows.
+    host.fullSettings = true;
+    host.hasCoreRows = true;
+    ui.settingsNavId = -1;
+    ui.settingsRail = -1;
+    ui.settingsScroll = 0;
+    pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+    assert(ui.settingsNavId >= 0);
+    assert(pd_ui_settings_rail_control(&ui, -1, 0, false));
+    assert(ui.settingsRail >= 0);
+    int rail = ui.settingsRail;
+    assert(pd_ui_settings_rail_control(&ui, 0, 0, false)); // an idle frame keeps it, the rows don't take it back
+    assert(ui.settingsRail == rail);
+    assert(pd_ui_settings_rail_control(&ui, 0, 1, false));
+    assert(ui.settingsRail == rail + 1);
+    assert(pd_ui_settings_rail_control(&ui, 0, 0, true));
+    assert(ui.settingsRail < 0);
+    assert(ui.settingsNavId == HIT_SETTING + SETTING_VOLUME && ui.settingsScroll > 0);
+    assert(pd_ui_settings_rail_control(&ui, -1, 0, false));
+    assert(pd_ui_settings_rail_control(&ui, 1, 0, false) && ui.settingsRail < 0);
+
     int button = -1;
     assert(pd_ui_map_control(&button, 2, 1, 0, false, false, false) == PD_MAP_MOVE);
     assert(pd_ui_map_control(&button, 2, 0, 0, false, true, false) == PD_MAP_IDLE && button == 0);

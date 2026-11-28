@@ -53,7 +53,7 @@ struct DsCompanionUi {
   DsDexPage dexPage;
   int setting=0,picker=-1,choice=0;
   std::string path,error;
-  void init(const std::string& directory,int legacyLayout=0,bool legacyHud=false);
+  void init(const std::string& directory,int legacyLayout=0,bool legacyHud=true);
   void set_game(DsGame game,bool soulSilverVersion=false);
   bool save();
   void update_battle();

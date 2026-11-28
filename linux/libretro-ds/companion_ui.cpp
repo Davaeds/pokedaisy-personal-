@@ -25,6 +25,14 @@ extern "C" {
 namespace {
 constexpr int dsTabs=(1<<PD_TAB_PARTY)|(1<<PD_TAB_BAG)|(1<<PD_TAB_MAP)|(1<<PD_TAB_GUIDE)|(1<<PD_TAB_DEX);
 using Companion=DsCompanionUi;
+// The band a row opens, as the app's SETTINGS has them. SCREEN is the DS layout and its ASPECT / ZOOM; COMPANION starts at
+// the HUD and covers its buttons, tabs and looks; GAMEPLAY starts at AUTO BATTLES.
+const char* group_of(int row){
+  if(row==DsCompanionUi::Layout)return "SCREEN";
+  if(row==DsCompanionUi::Hud)return "COMPANION";
+  if(row==DsCompanionUi::Battles)return "GAMEPLAY";
+  return nullptr;
+}
 // HUD opens the shared HUD page (pd_ui_settings.c's hud_page: on/off, LOOK, SIZE and each part), as on the GB/GBA cores;
 // HudSize, HudBalls, HudRepel and HudMap stay rows of the enum for settings files and apply(), not of the list.
 const char* const layoutNames[]={"ONE SCREEN","TOP","BOTTOM","SIDE BY SIDE","STACKED","LARGE + SMALL","PICTURE IN PICTURE"};
@@ -51,7 +59,7 @@ int count(int row){return row==DsCompanionUi::FontType?2:row==DsCompanionUi::Zoo
  row==DsCompanionUi::ScreenButton||row==DsCompanionUi::HudButton?5:row==DsCompanionUi::PenSpeed?3:2;}
 }
 void DsCompanionUi::defaults(){
-  pd_settings_defaults(&settings);settings.hud=false;
+  pd_settings_defaults(&settings);
   settings.tabBar=dsTabs;
   layout=0;autoBattles=1;companionButton=0;screenButton=1;penSpeed=1;battleStrip=true;hudMinimal=false;darkMode=false;autoRun=false;
 }
@@ -259,13 +267,13 @@ void DsCompanionUi::draw_settings(pd_canvas* c){
   int n=infoCount;
   for(const int row:order){
     if(row==setting)options.optionSelected=n;
-    if(row<0){rows[n++]={groupNames[-1-row],nullptr,true};continue;} // a group's heading
+    if(row<0){rows[n++]={groupNames[-1-row],nullptr,nullptr,true};continue;} // a group's heading
     if(row>=Rows){ // the frontend's own: a page of its own where it has no value
       const int f=row-Rows;
-      rows[n++]={frontLabel[f].c_str(),frontValue[f].empty()?">":frontValue[f].c_str()};
+      rows[n++]={frontLabel[f].c_str(),frontValue[f].empty()?">":frontValue[f].c_str(),nullptr,false};
       continue;
     }
-    rows[n++]={labels[row],values[row]};
+    rows[n++]={labels[row],values[row],group_of(row),false};
   }
   pd_option_source source{"SETTINGS",rows,n,infoCount};
   options.optionSource=&source;

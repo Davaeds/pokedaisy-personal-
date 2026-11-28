@@ -30,11 +30,11 @@ Open the [Linux downloads on PokeDaisy's site](https://pokedaisy.com/#download-l
 | RetroArch or another frontend, on a PC | `pokedaisy-libretro-x86_64.zip` |
 | RetroArch or another frontend, on an ARM handheld | `pokedaisy-libretro-aarch64.zip` |
 
-The first three hold the PokeDaisy program with its three cores beside it: one for Game Boy Advance, one for Game Boy and Game Boy Color, one for DS. The last two are the cores alone. Then follow the part of this page for your device.
+The first three hold the PokeDaisy program with its cores beside it: one for Game Boy Advance, one for Game Boy and Game Boy Color, one for DS, and, on the x86_64 build, one for GameCube and Wii with its `dolphin-emu` folder. The last two are the cores alone. Then follow the part of this page for your device.
 
 ## Steam Deck and Linux PCs
 
-1. Extract `pokedaisy-linux-x86_64.zip` somewhere in your home folder, for example into a `PokeDaisy` folder. On a Steam Deck, do this in Desktop Mode. You get a `pokedaisy-linux-x86_64` folder with the program, `pokedaisy-linux`, and the three cores.
+1. Extract `pokedaisy-linux-x86_64.zip` somewhere in your home folder, for example into a `PokeDaisy` folder. On a Steam Deck, do this in Desktop Mode. You get a `pokedaisy-linux-x86_64` folder with the program, `pokedaisy-linux`, the four cores and the `dolphin-emu` folder.
 2. In that folder, make a folder called `roms` and copy your games into it. (PokeDaisy makes it the first time it starts, if you'd rather start it once first.)
 3. Open a terminal in the `pokedaisy-linux-x86_64` folder and start it with `./pokedaisy-linux --data .`
 
@@ -110,7 +110,7 @@ Download the newer zip and extract it over the old folder (on NXRedux, at the to
 
 - **Permission denied when you start it:** the extractor lost the program's run permission. In the folder, run `chmod +x pokedaisy-linux`.
 - **An error naming `GLIBC_2.35` or `libSDL2`:** your Linux is older than PokeDaisy needs, or SDL2 isn't installed. Install SDL2 from your distribution (on Ubuntu, `sudo apt install libsdl2-2.0-0`), or try a newer system.
-- **A game isn't listed:** it has to be right in `roms` (not in a folder inside it) and end in `.gba`, `.gb`, `.gbc` or `.nds`, or be a `.zip` with one inside. `.7z` files have to be unpacked.
+- **A game isn't listed:** it has to be right in `roms` (not in a folder inside it) and end in `.gba`, `.gb`, `.gbc`, `.nds`, or, on the x86_64 build, a GameCube format such as `.iso`, `.gcm`, `.ciso` or `.rvz`, or be a `.zip` with one inside. `.7z` files have to be unpacked.
 - **A and B are the wrong way round:** open the menu (START and SELECT together, or the Guide or Menu button), pick `SETTINGS` and set `A/B BUTTONS` to `SWAPPED`.
 - **My save didn't load:** the save needs the ROM's whole file name with `.sav` added, or the ROM's name without its extension (the way other emulators name them), in `saves`. Check `saves/pokedaisy-backups` for an older copy.
 - **The controller does nothing:** SDL doesn't know it yet. Put a `gamecontrollerdb.txt` with its mapping in the data folder (next to `roms`).

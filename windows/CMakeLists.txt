@@ -3,8 +3,9 @@ project(pokedaisy_windows C)
 enable_language(RC) # pokedaisy.rc: the exe's icon
 # PokeDaisy on Windows: the same SDL2 libretro frontend as linux/ (its host is shared, unlocked: input, sound, pacing,
 # the battery save and its backups, states, fast-forward, rewind, the host menu), loading the cores' .dlls from beside
-# the executable: pokedaisy_gbc_libretro.dll (GB / GBC, mGBA), pokedaisy_gba_libretro.dll (GBA, armGBA) and
-# pokedaisy_ds_libretro.dll (DS, the app's melonDS engine). Build the cores first into the same folder.
+# the executable: pokedaisy_gbc_libretro.dll (GB / GBC, mGBA), pokedaisy_gba_libretro.dll (GBA, armGBA),
+# pokedaisy_ds_libretro.dll (DS, the app's melonDS engine) and dolphin_libretro.dll (GameCube, libretro's Dolphin core,
+# with its dolphin-emu/Sys folder; windows/fetch-dolphin.sh brings both). Build the cores first into the same folder.
 #
 # With MinGW-w64 from MSYS2 (C:/msys64/mingw64/bin on PATH), from the repo root:
 #   cmake -G "MinGW Makefiles" -S libretro         -B build/win-gbc
@@ -28,24 +29,32 @@ find_library(SDL2_LIBRARY NAMES SDL2 REQUIRED)
 
 file(GLOB PD_CORE CONFIGURE_DEPENDS ../3ds/core/*.c)
 # The host's new game library: the app's own list with covers (linux/library.c), and zlib's puff for its PNGs.
+# PD_HW_RENDER: the GameCube / Wii core (dolphin_libretro.dll) draws with OpenGL, so the host gives it a context of its
+# own and reads its framebuffer back (linux/main.c). No OpenGL import library is needed: every GL call is loaded by
+# SDL_GL_GetProcAddress.
 add_library(pd_puff STATIC ../third_party/zlib/contrib/puff/puff.c)
 target_include_directories(pd_puff PUBLIC ../third_party/zlib/contrib/puff)
 # Zipped ROMs: zlib's inflate (linux/rom_zip.c).
 add_library(pd_inflate STATIC ../third_party/zlib/adler32.c ../third_party/zlib/crc32.c ../third_party/zlib/inffast.c
   ../third_party/zlib/inflate.c ../third_party/zlib/inftrees.c ../third_party/zlib/zutil.c)
-target_include_directories(pd_inflate PUBLIC ../third_party/zlib)
+# zlib's configure normally writes zconf.h; the vendored tree carries only the included copy. Generate it in the build tree
+# so a clean checkout builds without touching the submodule.
+set(PD_ZLIB_GEN ${CMAKE_CURRENT_BINARY_DIR}/zlib)
+file(MAKE_DIRECTORY ${PD_ZLIB_GEN})
+configure_file(${CMAKE_CURRENT_SOURCE_DIR}/../third_party/zlib/zconf.h.included ${PD_ZLIB_GEN}/zconf.h COPYONLY)
+target_include_directories(pd_inflate PUBLIC ${PD_ZLIB_GEN} ../third_party/zlib)
 # SETTINGS > VERSION: the app's versionName.
 file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../app/build.gradle.kts POCKET_VERSION_LINE REGEX "versionName = ")
 string(REGEX MATCH "\"[^\"]+\"" POCKET_VERSION "${POCKET_VERSION_LINE}")
 # The resource script embeds the manifest (per-monitor DPI awareness): rebuild it when the manifest changes.
 set_source_files_properties(pokedaisy.rc PROPERTIES OBJECT_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/pokedaisy.manifest)
-add_executable(PokeDaisy ../linux/main.c ../linux/library.c ../linux/cover_png.c ../linux/rom_zip.c ../linux/shared_save.c ../3ds/desktop/pd_png.c ${PD_CORE} pokedaisy.rc)
+add_executable(PokeDaisy ../linux/main.c ../linux/library.c ../linux/cover_png.c ../linux/rom_zip.c ../linux/shared_save.c ../linux/web.c ../3ds/desktop/pd_png.c ${PD_CORE} pokedaisy.rc)
 target_include_directories(PokeDaisy PRIVATE
   ../3ds/core
   ../third_party/mgba/src/platform/libretro # libretro.h
   ${SDL2_INCLUDE_DIR})
 # The host keeps its own main(): SDL's WinMain shim isn't needed, and none of SDL_main applies to it.
-target_compile_definitions(PokeDaisy PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX SDL_MAIN_HANDLED)
+target_compile_definitions(PokeDaisy PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX SDL_MAIN_HANDLED PD_HW_RENDER=1)
 if(POCKET_VERSION)
   target_compile_definitions(PokeDaisy PRIVATE POCKET_VERSION=${POCKET_VERSION})
 endif()
@@ -55,7 +64,7 @@ if(MINGW)
   target_include_directories(PokeDaisy PRIVATE ../windows/include)
   target_compile_options(PokeDaisy PRIVATE -include ${CMAKE_CURRENT_SOURCE_DIR}/../windows/include/pd_win_compat.h)
 endif()
-target_link_libraries(PokeDaisy PRIVATE pd_puff pd_inflate ${SDL2_LIBRARY})
+target_link_libraries(PokeDaisy PRIVATE pd_puff pd_inflate ${SDL2_LIBRARY} ws2_32)
 set_target_properties(PokeDaisy PROPERTIES WIN32_EXECUTABLE OFF)
 
 # SDL2.dll has to sit beside the game's exe.

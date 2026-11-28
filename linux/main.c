@@ -19,6 +19,7 @@
 #include "pc_state.h"
 #include "pc_preloads.h"
 #endif
+#include "web.h"
 #include <SDL.h>
 #include <dirent.h>
 #ifdef _WIN32
@@ -74,9 +75,15 @@ static void texture_nearest(SDL_Texture *t) {
 #define PD_HOST_NAME "PokeDaisy Linux"
 #endif
 
-// The window's size without POCKET_FULLSCREEN / POCKET_WINDOW: the app's handheld panel, 4:3.
+// The window's size without POCKET_FULLSCREEN / POCKET_WINDOW. Windows / Xbox opens at 16:9 so EXPAND has room to widen
+// and a DS game can use its side-by-side layout (it needs at least 3:2); the 4:3 size is the Linux handhelds' screen.
+#ifdef _WIN32
+#define W 1280
+#define H 720
+#else
 #define W 512
 #define H 384
+#endif
 #define OVERLAY_MAX_W 1024
 #define OVERLAY_MAX_H 768
 #define KEY_COLOR 0xFF00FFu // the overlay's see-through colour
@@ -174,23 +181,24 @@ static int face(int k) {
 static unsigned held, pressed;
 static bool inputReset;
 static unsigned repeatAt[NKEYS];
-/* The keyboard's keys, one per action: the host menu's KEYBOARD page sets them, kept in host.ini (kb_*). A floor of a
- * keyboard can't follow a game pad's layout, so each action has its own key. SDL keycodes; SDLK_UNKNOWN = the row is off. */
+/* The keyboard's keys, one per action and the host's FULLSCREEN: the host menu's KEYBOARD page sets them, kept in
+ * host.ini (kb_*). A floor of a keyboard can't follow a game pad's layout, so each action has its own key. SDL
+ * keycodes; SDLK_UNKNOWN = the row is off. */
 enum {
   KB_A, KB_B, KB_X, KB_Y, KB_L, KB_R, KB_L2, KB_R2, KB_START, KB_SELECT,
-  KB_UP, KB_DOWN, KB_LEFT, KB_RIGHT, KB_MENU, KB_FF, KB_REWIND, KB_SAVE, KB_LOAD, KB_COUNT
+  KB_UP, KB_DOWN, KB_LEFT, KB_RIGHT, KB_MENU, KB_FF, KB_REWIND, KB_SAVE, KB_LOAD, KB_FULLSCREEN, KB_COUNT
 };
 static const char *const kbIds[KB_COUNT] = {"a",      "b",     "x",      "y",    "l1", "r1",     "l2",     "r2",
                                             "start",  "select", "up",    "down", "left", "right", "menu", "ff",
-                                            "rewind", "savestate", "loadstate"};
+                                            "rewind", "savestate", "loadstate", "fullscreen"};
 static const char *const kbLabels[KB_COUNT] = {"A",   "B",   "X",     "Y",    "L1",   "R1",     "L2",    "R2",
                                                "START", "SELECT", "UP", "DOWN", "LEFT", "RIGHT", "MENU",
-                                               "FAST FORWARD", "REWIND", "SAVE STATE", "LOAD STATE"};
+                                               "FAST FORWARD", "REWIND", "SAVE STATE", "LOAD STATE", "FULLSCREEN"};
 static const int kbTargets[KB_COUNT] = {A,    B,    X,   Y,    L,      R,      L2,     R2,      START,   SELECT,
-                                        UP,   DOWN, LEFT, RIGHT, MENU,  FFKEY,  RWKEY,  SAVEKEY, LOADKEY};
+                                        UP,   DOWN, LEFT, RIGHT, MENU,  FFKEY,  RWKEY,  SAVEKEY, LOADKEY, -1};
 static int kbKeys[KB_COUNT] = {SDLK_z,   SDLK_x,       SDLK_TAB,  SDLK_f,     SDLK_q,     SDLK_e,   SDLK_1,
                                SDLK_2,   SDLK_RETURN,  SDLK_BACKSPACE, SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT,
-                               SDLK_ESCAPE, SDLK_SPACE, SDLK_r,   SDLK_F2,    SDLK_F4};
+                               SDLK_ESCAPE, SDLK_SPACE, SDLK_r,   SDLK_F2,    SDLK_F4,  SDLK_F11};
 static int kbCapture = -1; // the KEYBOARD page's row waiting for a key, -1 none
 static const int kbDefaults[KB_COUNT] = {SDLK_z,   SDLK_x,       SDLK_TAB,  SDLK_f,     SDLK_q,     SDLK_e,   SDLK_1,
                                          SDLK_2,   SDLK_RETURN,  SDLK_BACKSPACE, SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT,
@@ -427,6 +435,8 @@ static bool frontOpenSettings;
 static bool libraryClick;              // a left press this frame
 static bool libraryMenuClick;          // a right press this frame: the game under it opens its menu
 static int libraryWheel;               // wheel notches this frame (+ up)
+static bool menuMouseDown, menuMouseUp; // the host menu's left click edges this frame
+static int menuWheel;                   // wheel notches this frame (+ up), the host menu's
 
 static void pointer_at(int x, int y) {
   if (frameRect.w <= 0 || frameRect.h <= 0)
@@ -513,6 +523,8 @@ static bool libraryText;
 static void events(void) {
   pressed = 0;
   lastKey = 0;
+  menuMouseDown = menuMouseUp = false;
+  menuWheel = 0;
   script_rawkeys();
   SDL_Event e;
   while (SDL_PollEvent(&e)) {
@@ -602,6 +614,7 @@ static void events(void) {
       int steps = e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -e.wheel.y : e.wheel.y;
       wheelSteps += steps;
       libraryWheel += steps;
+      menuWheel += steps;
     }
     if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
       inputReset = true;
@@ -656,11 +669,13 @@ static void script_mouse(void) {
       if (mscript[i].click) {
         pointerPulse = 1;
         libraryClick = true;
+        menuMouseDown = menuMouseUp = true; // a click is a press and a release
       }
       if (mscript[i].menu)
         libraryMenuClick = true;
       wheelSteps += mscript[i].wheel;
       libraryWheel += mscript[i].wheel;
+      menuWheel += mscript[i].wheel;
     }
 }
 /* POCKET_RESIZE="TICK:WxH,...": resizes the window at that tick, as a dragged edge or fullscreen would, for tests:
@@ -702,7 +717,8 @@ static void repeat_directions(void) {
 static bool down(int k) { return (pressed & (1u << k)) != 0; }
 
 /* Hotkeys: a button per action, set on the host menu's HOTKEYS page (host.ini hk_*). FF and rewind act while held,
- * the states on the press. A hotkey's button never reaches the game. The keyboard keeps its own (Space, R, F2, F4). */
+ * the states on the press. A hotkey's button never reaches the game. The keyboard keeps its own (Space, R, F2, F4;
+ * F11 switches fullscreen). */
 enum { HK_FF, HK_REWIND, HK_SAVE, HK_LOAD, HK_ACTIONS };
 static const char *const hotkeyIds[HK_ACTIONS] = {"ff", "rewind", "savestate", "loadstate"};
 static unsigned hotkeyMask;
@@ -738,6 +754,8 @@ static struct {
   int ffSpeed; // 0 = MAX (as many frames as fit), else 2..8
   bool rewind, lcd;
   bool swapAB; // the controller's A / B and X / Y the other way round (devices disagree on which is SDL's "A")
+  bool gcAspect; // DOLPHIN CORE > ASPECT: false 4:3 (the game's own), true 16:9 (the widescreen hack)
+  int gcScale;   // DOLPHIN CORE > RESOLUTION: 1x, 2x or 3x the console's own picture
   int hotkey[HK_ACTIONS]; // the HOTKEYS page's button per action, -1 none
   int dsHotkey[HK_ACTIONS];
   int modifier;
@@ -747,8 +765,17 @@ static struct {
   // The desktop window as it was left (windowedHost only): its size, its place (winPlaced), and whether it was maximized.
   int winW, winH, winX, winY;
   bool winPlaced, maximized;
+  bool web;        // WEB COMPANION: the core's picture in a browser on the local network
+  int volume;      // GAME VOLUME: 20..100, the core's samples scaled on their way to the device
+  bool muted;      // MUTE GAME
   char romDir[PATH_MAX], saveDir[PATH_MAX]; // a folder of the player's, from SETTINGS > FOLDERS (Windows)
-} hostSet = {0, false, false, false, {R2, L2, -1, -1}, {R2, L2, -1, -1}, SELECT, false, 0, false, 0, 0, 0, 0, false, false, {0}, {0}};
+} hostSet = {
+  .hotkey = {R2, L2, -1, -1},
+  .dsHotkey = {R2, L2, -1, -1},
+  .modifier = SELECT,
+  .gcScale = 2,
+  .volume = 100,
+};
 static char hostIni[PATH_MAX];
 /* A DS game's L2 / R2 are its companion and screen buttons: with no modifier held for them, its FAST FORWARD and REWIND
  * go back to the stick clicks (R3 / L3), and come back to R2 / L2 when a modifier is picked again. */
@@ -832,13 +859,17 @@ static void host_load(void) {
       continue;
     }
     if (sscanf(line, "ff_speed=%d", &v) == 1)
-      hostSet.ffSpeed = v == 0 || (v >= 2 && v <= 8) ? v : 0;
+      hostSet.ffSpeed = v == 0 || (v >= 2 && v <= 10) ? v : 0;
     if (sscanf(line, "rewind=%d", &v) == 1)
       hostSet.rewind = v != 0;
     if (sscanf(line, "lcd=%d", &v) == 1)
       hostSet.lcd = v != 0;
     if (sscanf(line, "swap_ab=%d", &v) == 1)
       hostSet.swapAB = v != 0;
+    if (sscanf(line, "gc_aspect=%d", &v) == 1)
+      hostSet.gcAspect = v != 0;
+    if (sscanf(line, "gc_scale=%d", &v) == 1 && v >= 1 && v <= 3)
+      hostSet.gcScale = v;
     if (sscanf(line, "fullscreen=%d", &v) == 1)
       hostSet.fullscreen = v != 0;
     if (sscanf(line, "shared_saves=%d", &v) == 1)
@@ -852,6 +883,12 @@ static void host_load(void) {
       hostSet.winX = a, hostSet.winY = b, hostSet.winPlaced = true;
     if (sscanf(line, "maximized=%d", &v) == 1)
       hostSet.maximized = v != 0;
+    if (sscanf(line, "web=%d", &v) == 1)
+      hostSet.web = v != 0;
+    if (sscanf(line, "volume=%d", &v) == 1 && v >= 20 && v <= 100)
+      hostSet.volume = v;
+    if (sscanf(line, "mute=%d", &v) == 1)
+      hostSet.muted = v != 0;
     char modifier[16];
     if (sscanf(line, "hk_modifier=%15s", modifier) == 1) {
       int k = key_named(modifier);
@@ -891,8 +928,10 @@ static void host_save(void) {
   FILE *f = fopen(hostIni, "w");
   if (!f)
     return;
-  fprintf(f, "ff_speed=%d\nrewind=%d\nlcd=%d\nswap_ab=%d\n", hostSet.ffSpeed, hostSet.rewind, hostSet.lcd, hostSet.swapAB);
-  fprintf(f, "fullscreen=%d\npanel=%d\nshared_saves=%d\n", hostSet.fullscreen, hostSet.panel, hostSet.sharedSaves);
+  fprintf(f, "ff_speed=%d\nrewind=%d\nlcd=%d\nswap_ab=%d\ngc_aspect=%d\ngc_scale=%d\n", hostSet.ffSpeed, hostSet.rewind, hostSet.lcd,
+          hostSet.swapAB, hostSet.gcAspect ? 1 : 0, hostSet.gcScale);
+  fprintf(f, "fullscreen=%d\npanel=%d\nweb=%d\nvolume=%d\nmute=%d\n", hostSet.fullscreen, hostSet.panel,
+          hostSet.web ? 1 : 0, hostSet.volume, hostSet.muted ? 1 : 0);
   if (hostSet.winW > 0)
     fprintf(f, "window=%dx%d\n", hostSet.winW, hostSet.winH);
   if (hostSet.winPlaced)
@@ -1212,6 +1251,7 @@ static struct {
   void (*set_audio_sample_batch)(retro_audio_sample_batch_t);
   void (*set_input_poll)(retro_input_poll_t);
   void (*set_input_state)(retro_input_state_t);
+  void (*set_controller_port_device)(unsigned, unsigned);
   void (*get_system_info)(struct retro_system_info *);
   void (*get_system_av_info)(struct retro_system_av_info *);
   bool (*load_game)(const struct retro_game_info *);
@@ -1222,6 +1262,8 @@ static struct {
   bool (*unserialize)(const void *, size_t);
   void *(*get_memory_data)(unsigned);
   size_t (*get_memory_size)(unsigned);
+  void (*cheat_reset)(void);
+  void (*cheat_set)(unsigned, bool, const char *);
 } core;
 static bool core_open(const char *path) {
   core.dl = dlopen(path, RTLD_NOW | RTLD_LOCAL);
@@ -1244,6 +1286,7 @@ static bool core_open(const char *path) {
   SYM(set_audio_sample_batch, "retro_set_audio_sample_batch")
   SYM(set_input_poll, "retro_set_input_poll")
   SYM(set_input_state, "retro_set_input_state")
+  SYM(set_controller_port_device, "retro_set_controller_port_device")
   SYM(get_system_info, "retro_get_system_info")
   SYM(get_system_av_info, "retro_get_system_av_info")
   SYM(load_game, "retro_load_game")
@@ -1254,6 +1297,8 @@ static bool core_open(const char *path) {
   SYM(unserialize, "retro_unserialize")
   SYM(get_memory_data, "retro_get_memory_data")
   SYM(get_memory_size, "retro_get_memory_size")
+  SYM(cheat_reset, "retro_cheat_reset")
+  SYM(cheat_set, "retro_cheat_set")
 #undef SYM
   return true;
 }
@@ -1378,16 +1423,94 @@ static int optionN;
 static char panelValue[32];
 static char windowValue[32];   // the window the picture is drawn in, whatever PANEL preset is held
 static bool optionsChanged;
+static bool coreIsDolphin; // the GameCube / Wii core, loaded for an .iso / .ciso / .rvz
+static bool gcGameIsXD;    // the USA XD disc, which has its own 16:9 code; the hack stretches its map transitions
+static bool gcActiveAspect; // the aspect the core was loaded with: XD's own code cannot be undone mid-game
+
+/* The disc's 6-letter id: a plain ISO has it at the start, a CISO at its first data block. Other compressed formats
+ * (rvz, gcz, wbfs) don't expose it here, so they keep the widescreen hack. */
+static void gc_detect_game(const char *path) {
+  gcGameIsXD = false;
+  const char *ext = path ? strrchr(path, '.') : NULL;
+  if (!ext) return;
+  long at = !strcasecmp(ext, ".iso") || !strcasecmp(ext, ".gcm") ? 0 : !strcasecmp(ext, ".ciso") ? 0x8000 : -1;
+  if (at < 0) return;
+  FILE *f = fopen(path, "rb");
+  if (!f) return;
+  unsigned char id[6];
+  if (fseek(f, at, SEEK_SET) == 0 && fread(id, 1, 6, f) == 6)
+    gcGameIsXD = !memcmp(id, "GXXE01", 6);
+  fclose(f);
+}
+/* XD's 16:9 Action Replay code (Dolphin's wiki: the projection, its culling fixes and the aspect constant). */
+static const char *xd_169_code(void) {
+  return "042EB168 00001783+042EB16C 000017EA+0400F614 60000000+0405C984 60000000+"
+         "040875BC 60000000+0405C8AC 60000000+04086A34 60000000+04086930 60000000+"
+         "044ED860 3FC962F9";
+}
+/* The core reads a game's local INI (User/GameSettings/<id>.ini) with its own code list: write XD's, so the code is
+ * there to switch on at load. The file is ours; a game without it (every other disc) never sees the code. */
+static void gc_write_xd_ini(void) {
+  if (!gcGameIsXD) return;
+  char dir[PATH_MAX * 2], path[PATH_MAX * 2 + 32];
+  snprintf(dir, sizeof dir, "%s/User/GameSettings", savesDir);
+  pd_mkdir(dir);
+  snprintf(path, sizeof path, "%s/GXXE01.ini", dir);
+  if (exists(path))
+    return; // a file the player added codes to stays theirs
+  FILE *f = fopen(path, "wb");
+  if (!f) return;
+  fprintf(f,
+          "[ActionReplay]\n$XD 16:9\n"
+          "042EB168 00001783\n042EB16C 000017EA\n0400F614 60000000\n0405C984 60000000\n"
+          "040875BC 60000000\n0405C8AC 60000000\n04086A34 60000000\n04086930 60000000\n"
+          "044ED860 3FC962F9\n");
+  fclose(f);
+  fprintf(stderr, "GameCube: XD 16:9 code written\n");
+}
+static double gc_aspect_value(void) { return gcActiveAspect ? 16.0 / 9.0 : 4.0 / 3.0; }
+/* A core option this host has to pin. Dolphin's Dual Core Mode would run its emulation on a thread of its own, where this
+ * host's OpenGL context isn't current; with it off, retro_run runs the whole frame on this thread. */
+/* DOLPHIN CORE > RESOLUTION: the player's pick, 1x (the console's own) to 3x. 2x is the default. */
+static const char *gc_efb_scale(void) {
+  static const char *const values[3] = {"1", "2", "3"};
+  const char *scale = values[hostSet.gcScale >= 1 && hostSet.gcScale <= 3 ? hostSet.gcScale - 1 : 1];
+  static const char *shown;
+  if (shown != scale) {
+    fprintf(stderr, "GameCube: internal %sx\n", scale);
+    shown = scale;
+  }
+  return scale;
+}
+static const char *option_value(const char *key, const char *value) {
+  if (coreIsDolphin && key) {
+    if (!strcmp(key, "dolphin_main_cpu_thread"))
+      return "disabled";
+    // Widescreen: XD uses its own 16:9 code (the hack stretches some map transitions); other games the hack, with the
+    // aspect forced. The host menu's DOLPHIN CORE page chooses.
+    if (!strcmp(key, "dolphin_widescreen_hack"))
+      return gcActiveAspect && !gcGameIsXD ? "enabled" : "disabled";
+    if (!strcmp(key, "dolphin_aspect_ratio"))
+      return gcActiveAspect ? "1" : "2";
+    if (!strcmp(key, "dolphin_cheats_enabled"))
+      return gcGameIsXD ? "enabled" : "disabled";
+    if (!strcmp(key, "dolphin_cheats_import"))
+      return "enabled";
+    if (!strcmp(key, "dolphin_efb_scale"))
+      return gc_efb_scale();
+  }
+  return value;
+}
 static void options_from(const struct retro_core_option_v2_definition *d) {
   for (optionN = 0; d && d->key && optionN < (int)(sizeof options / sizeof options[0]); d++, optionN++) {
     options[optionN].key = d->key;
-    options[optionN].value = d->default_value;
+    options[optionN].value = option_value(d->key, d->default_value);
   }
 }
 static void options_from_v1(const struct retro_core_option_definition *d) {
   for (optionN = 0; d && d->key && optionN < (int)(sizeof options / sizeof options[0]); d++, optionN++) {
     options[optionN].key = d->key;
-    options[optionN].value = d->default_value;
+    options[optionN].value = option_value(d->key, d->default_value);
   }
 }
 
@@ -1404,7 +1527,7 @@ static void options_from_variables(const struct retro_variable *v) {
     options[optionN].key = v->key;
     memcpy(options[optionN].legacyDefault, first, len);
     options[optionN].legacyDefault[len] = '\0';
-    options[optionN].value = options[optionN].legacyDefault;
+    options[optionN].value = option_value(v->key, options[optionN].legacyDefault);
     optionN++;
   }
 }
@@ -1414,9 +1537,227 @@ static struct retro_system_av_info av;
 static SDL_Texture *frameTexture;
 static int textureW, textureH, frameW, frameH;
 static enum retro_pixel_format textureFormat; // what frameTexture was made for: a core of another format needs a new one
+static bool textureHw;                        // frameTexture holds a hardware core's read-back frame
 static double srcRate = 32768, rateTrim = 1;   // the core's audio rate (SET_SYSTEM_AV_INFO can change it), the pacing's trim
+static double coreAspect; // how wide the core asks its frames to be shown (Dolphin's widescreen hack: 16:9); SET_GEOMETRY's own field doesn't carry it
 static bool ffNow, rewindingNow, ffQuick; // ffQuick: the quick menu's FF toggle, until it is turned off again
 static int ffSpeedNow = 1;
+static bool hwOn; // the core draws into an OpenGL framebuffer this host reads back (the Dolphin core)
+
+#if PD_HW_RENDER
+/* ---- hardware rendering (the Dolphin core) ----
+ * The GameCube / Wii core draws with OpenGL into a framebuffer, not into the software frame buffer the other cores fill.
+ * This host gives it a context of its own on a hidden window, reads each frame back and shows it through the same SDL
+ * texture as every other game, so the menu, the status bar and the library stay as they are. Dolphin's emulation runs
+ * inside retro_run (Dual Core Mode is turned off below), so its GL calls are on this thread, with the context current. */
+#ifndef PD_GLAPI
+#ifdef _WIN32
+#define PD_GLAPI __stdcall
+#else
+#define PD_GLAPI
+#endif
+#endif
+typedef unsigned int PDGLuint;
+typedef int PDGLint, PDGLsizei;
+typedef unsigned int PDGLenum;
+enum { PG_TEXTURE_2D = 0x0DE1, PG_RGBA = 0x1908, PG_RGBA8 = 0x8058, PG_UNSIGNED_BYTE = 0x1401,
+       PG_FRAMEBUFFER = 0x8D40, PG_COLOR_ATTACHMENT0 = 0x8CE0, PG_FRAMEBUFFER_COMPLETE = 0x8CD5,
+       PG_TEXTURE_MIN_FILTER = 0x2801, PG_TEXTURE_MAG_FILTER = 0x2800, PG_NEAREST = 0x2600,
+       PG_TEXTURE_WRAP_S = 0x2802, PG_TEXTURE_WRAP_T = 0x2803, PG_CLAMP_TO_EDGE = 0x812F,
+       PG_PACK_ALIGNMENT = 0x0D05 };
+static SDL_Window *glWindow;
+static SDL_GLContext glContext;
+static struct retro_hw_render_callback hwRender;
+static PDGLuint glFbo, glTex;
+static int glFboW, glFboH;
+static unsigned char *glPixels, *glFlipped;
+static size_t glPixelsSize;
+static void (PD_GLAPI *pgGenTextures)(PDGLsizei, PDGLuint *);
+static void (PD_GLAPI *pgBindTexture)(PDGLenum, PDGLuint);
+static void (PD_GLAPI *pgTexImage2D)(PDGLenum, PDGLint, PDGLint, PDGLsizei, PDGLsizei, PDGLint, PDGLenum, PDGLenum, const void *);
+static void (PD_GLAPI *pgTexParameteri)(PDGLenum, PDGLenum, PDGLint);
+static void (PD_GLAPI *pgGenFramebuffers)(PDGLsizei, PDGLuint *);
+static void (PD_GLAPI *pgBindFramebuffer)(PDGLenum, PDGLuint);
+static void (PD_GLAPI *pgFramebufferTexture2D)(PDGLenum, PDGLenum, PDGLenum, PDGLuint, PDGLint);
+static PDGLenum (PD_GLAPI *pgCheckFramebufferStatus)(PDGLenum);
+static void (PD_GLAPI *pgDeleteFramebuffers)(PDGLsizei, const PDGLuint *);
+static void (PD_GLAPI *pgDeleteTextures)(PDGLsizei, const PDGLuint *);
+static void (PD_GLAPI *pgReadPixels)(PDGLint, PDGLint, PDGLsizei, PDGLsizei, PDGLenum, PDGLenum, void *);
+static void (PD_GLAPI *pgPixelStorei)(PDGLenum, PDGLint);
+static void (PD_GLAPI *pgReadBuffer)(PDGLenum);
+
+#define LOADGL(fn, name) do { void *p_ = SDL_GL_GetProcAddress(name); memcpy(&fn, &p_, sizeof p_); } while (0)
+static bool gl_load(void) {
+  LOADGL(pgGenTextures, "glGenTextures");
+  LOADGL(pgBindTexture, "glBindTexture");
+  LOADGL(pgTexImage2D, "glTexImage2D");
+  LOADGL(pgTexParameteri, "glTexParameteri");
+  LOADGL(pgGenFramebuffers, "glGenFramebuffers");
+  LOADGL(pgBindFramebuffer, "glBindFramebuffer");
+  LOADGL(pgFramebufferTexture2D, "glFramebufferTexture2D");
+  LOADGL(pgCheckFramebufferStatus, "glCheckFramebufferStatus");
+  LOADGL(pgDeleteFramebuffers, "glDeleteFramebuffers");
+  LOADGL(pgDeleteTextures, "glDeleteTextures");
+  LOADGL(pgReadPixels, "glReadPixels");
+  LOADGL(pgPixelStorei, "glPixelStorei");
+  LOADGL(pgReadBuffer, "glReadBuffer");
+  return pgGenTextures && pgBindTexture && pgTexImage2D && pgTexParameteri && pgGenFramebuffers && pgBindFramebuffer &&
+         pgFramebufferTexture2D && pgCheckFramebufferStatus && pgDeleteFramebuffers && pgDeleteTextures && pgReadPixels &&
+         pgPixelStorei && pgReadBuffer;
+}
+#undef LOADGL
+static bool gl_context_make(int major, int minor, bool coreProfile) {
+  if (glContext)
+    return true;
+  SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, major);
+  SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, minor);
+  SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, coreProfile ? SDL_GL_CONTEXT_PROFILE_CORE : 0);
+  glWindow = SDL_CreateWindow("PokeDaisy GL", 0, 0, 16, 16, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
+  if (!glWindow) {
+    fprintf(stderr, "GL window: %s\n", SDL_GetError());
+    return false;
+  }
+  glContext = SDL_GL_CreateContext(glWindow);
+  if (!glContext || SDL_GL_MakeCurrent(glWindow, glContext) < 0 || !gl_load()) {
+    fprintf(stderr, "GL context: %s\n", SDL_GetError());
+    if (glContext)
+      SDL_GL_DeleteContext(glContext);
+    glContext = NULL;
+    SDL_DestroyWindow(glWindow);
+    glWindow = NULL;
+    return false;
+  }
+  return true;
+}
+static bool gl_fbo_make(int w, int h) {
+  if (w < 640)
+    w = 640;
+  if (h < 528)
+    h = 528;
+  if (glFbo && w <= glFboW && h <= glFboH)
+    return true;
+  if (glTex)
+    pgDeleteTextures(1, &glTex);
+  if (glFbo)
+    pgDeleteFramebuffers(1, &glFbo);
+  glTex = glFbo = 0;
+  pgGenTextures(1, &glTex);
+  pgBindTexture(PG_TEXTURE_2D, glTex);
+  pgTexParameteri(PG_TEXTURE_2D, PG_TEXTURE_MIN_FILTER, PG_NEAREST);
+  pgTexParameteri(PG_TEXTURE_2D, PG_TEXTURE_MAG_FILTER, PG_NEAREST);
+  pgTexParameteri(PG_TEXTURE_2D, PG_TEXTURE_WRAP_S, PG_CLAMP_TO_EDGE);
+  pgTexParameteri(PG_TEXTURE_2D, PG_TEXTURE_WRAP_T, PG_CLAMP_TO_EDGE);
+  pgTexImage2D(PG_TEXTURE_2D, 0, PG_RGBA8, w, h, 0, PG_RGBA, PG_UNSIGNED_BYTE, NULL);
+  pgGenFramebuffers(1, &glFbo);
+  pgBindFramebuffer(PG_FRAMEBUFFER, glFbo);
+  pgFramebufferTexture2D(PG_FRAMEBUFFER, PG_COLOR_ATTACHMENT0, PG_TEXTURE_2D, glTex, 0);
+  if (pgCheckFramebufferStatus(PG_FRAMEBUFFER) != PG_FRAMEBUFFER_COMPLETE) {
+    fprintf(stderr, "GL: framebuffer incomplete\n");
+    return false;
+  }
+  glFboW = w;
+  glFboH = h;
+  return true;
+}
+static uintptr_t PD_GLAPI hw_framebuffer(void) { return glFbo; }
+static retro_proc_address_t PD_GLAPI hw_proc_address(const char *name) {
+  void *p = SDL_GL_GetProcAddress(name);
+  retro_proc_address_t f = NULL;
+  memcpy(&f, &p, sizeof p < sizeof f ? sizeof p : sizeof f);
+  return f;
+}
+static bool hw_render_request(void *data) {
+  struct retro_hw_render_callback *cb = data;
+  if (!coreIsDolphin || !cb)
+    return false;
+  if (cb->context_type != RETRO_HW_CONTEXT_OPENGL_CORE && cb->context_type != RETRO_HW_CONTEXT_OPENGL)
+    return false;
+  const int major = cb->version_major > 0 ? cb->version_major : 3;
+  const int minor = cb->version_minor > 0 ? cb->version_minor : 3;
+  if (!gl_context_make(major, minor, cb->context_type == RETRO_HW_CONTEXT_OPENGL_CORE)) {
+    fprintf(stderr, "GL: no context\n");
+    fflush(stderr);
+    return false;
+  }
+  if (!gl_fbo_make(640, 528)) {
+    fprintf(stderr, "GL: no framebuffer\n");
+    fflush(stderr);
+    return false;
+  }
+  cb->get_current_framebuffer = hw_framebuffer;
+  cb->get_proc_address = hw_proc_address;
+  hwRender = *cb;
+  hwOn = true;
+  // The core resets its context once its own video backend exists, which is after retro_load_game returns: doing it here
+  // would run its graphics startup before Dolphin has picked a backend.
+  return true;
+}
+#ifdef POCKET_PC_GAMES
+// The core's frame in its framebuffer, read back and flipped into the host's texture (GL reads bottom-up).
+static void hw_frame(int w, int h) {
+  if (!glContext || !glFbo || w <= 0 || h <= 0 || !frameTexture)
+    return;
+  SDL_GL_MakeCurrent(glWindow, glContext);
+  if (!gl_fbo_make(w, h))
+    return;
+  const size_t need = (size_t)w * (size_t)h * 4;
+  if (need > glPixelsSize) {
+    unsigned char *a = realloc(glPixels, need), *b = realloc(glFlipped, need);
+    if (!a || !b) {
+      free(a ? a : glPixels);
+      free(b ? b : glFlipped);
+      glPixels = glFlipped = NULL;
+      glPixelsSize = 0;
+      return;
+    }
+    glPixels = a;
+    glFlipped = b;
+    glPixelsSize = need;
+  }
+  pgBindFramebuffer(PG_FRAMEBUFFER, glFbo);
+  pgReadBuffer(PG_COLOR_ATTACHMENT0);
+  pgPixelStorei(PG_PACK_ALIGNMENT, 1);
+  pgReadPixels(0, 0, w, h, PG_RGBA, PG_UNSIGNED_BYTE, glPixels);
+  for (int y = 0; y < h; y++)
+    memcpy(glFlipped + (size_t)y * w * 4, glPixels + (size_t)(h - 1 - y) * w * 4, (size_t)w * 4);
+  SDL_Rect r = {0, 0, w, h};
+  SDL_UpdateTexture(frameTexture, &r, glFlipped, w * 4);
+}
+#endif
+static void hw_resize(int w, int h) {
+  if (!hwOn || !glContext || w <= 0 || h <= 0)
+    return;
+  SDL_GL_MakeCurrent(glWindow, glContext);
+  gl_fbo_make(w, h);
+}
+static void hw_close(void) {
+  hwOn = false;
+  if (!glContext)
+    return;
+  SDL_GL_MakeCurrent(glWindow, glContext);
+  if (hwRender.context_destroy)
+    hwRender.context_destroy();
+  if (glTex)
+    pgDeleteTextures(1, &glTex);
+  if (glFbo)
+    pgDeleteFramebuffers(1, &glFbo);
+  glTex = glFbo = 0;
+  glFboW = glFboH = 0;
+  free(glPixels);
+  free(glFlipped);
+  glPixels = glFlipped = NULL;
+  glPixelsSize = 0;
+  SDL_GL_DeleteContext(glContext);
+  glContext = NULL;
+  if (glWindow)
+    SDL_DestroyWindow(glWindow);
+  glWindow = NULL;
+  memset(&hwRender, 0, sizeof hwRender);
+}
+#else
+static void hw_resize(int w, int h) { (void)w; (void)h; }
+static void hw_close(void) { hwOn = false; }
+#endif
 static void core_log(enum retro_log_level level, const char *fmt, ...) {
   if (level < RETRO_LOG_WARN && !getenv("POCKET_CORE_LOG"))
     return;
@@ -1427,18 +1768,22 @@ static void core_log(enum retro_log_level level, const char *fmt, ...) {
 }
 static void frame_texture(void) {
   int w = (int)av.geometry.max_width, h = (int)av.geometry.max_height;
-  if (frameTexture && w <= textureW && h <= textureH && pixelFormat == textureFormat)
+  if (frameTexture && w <= textureW && h <= textureH && pixelFormat == textureFormat && textureHw == hwOn)
     return;
   if (frameTexture)
     SDL_DestroyTexture(frameTexture);
+  // A hardware core's frame is read back as RGBA bytes, which SDL reads as ABGR8888; the software cores fill 0RGB1555 /
+  // RGB565 / XRGB8888 words.
   frameTexture = SDL_CreateTexture(renderer,
-                                   pixelFormat == RETRO_PIXEL_FORMAT_XRGB8888 ? SDL_PIXELFORMAT_ARGB8888
+                                   hwOn ? SDL_PIXELFORMAT_ABGR8888
+                                   : pixelFormat == RETRO_PIXEL_FORMAT_XRGB8888 ? SDL_PIXELFORMAT_ARGB8888
                                    : pixelFormat == RETRO_PIXEL_FORMAT_RGB565 ? SDL_PIXELFORMAT_RGB565
                                                                               : SDL_PIXELFORMAT_ARGB1555,
                                    SDL_TEXTUREACCESS_STREAMING, w, h);
   textureW = w;
   textureH = h;
   textureFormat = pixelFormat;
+  textureHw = hwOn;
   if (frameTexture) {
     SDL_SetTextureBlendMode(frameTexture, SDL_BLENDMODE_NONE);
     // Pixel art stays pixel art: the picture and the core's touch panel both scale nearest, so a fractional window size
@@ -1471,6 +1816,15 @@ static bool environment(unsigned cmd, void *data) {
     if (!strcmp(v->key, "mkxp-z_saveStateSize"))
       v->value = "512";
 #endif
+    // The DOLPHIN CORE page can change these while the game runs: answer with the current choice, not the one read at load.
+    if (coreIsDolphin && !strcmp(v->key, "dolphin_widescreen_hack"))
+      v->value = gcActiveAspect && !gcGameIsXD ? "enabled" : "disabled";
+    if (coreIsDolphin && !strcmp(v->key, "dolphin_aspect_ratio"))
+      v->value = gcActiveAspect ? "1" : "2";
+    if (coreIsDolphin && !strcmp(v->key, "dolphin_efb_scale"))
+      v->value = gc_efb_scale();
+    if (coreIsDolphin && !strcmp(v->key, "dolphin_cheats_enabled"))
+      v->value = gcGameIsXD ? "enabled" : "disabled";
     for (int i = 0; i < optionN && !v->value; i++)
       if (!strcmp(options[i].key, v->key))
         v->value = options[i].value;
@@ -1511,6 +1865,18 @@ static bool environment(unsigned cmd, void *data) {
     pixelFormat = f;
     return true;
   }
+  case RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER:
+    // Only the GameCube / Wii core draws in hardware; the others fill a software frame every frame.
+    if (!coreIsDolphin)
+      return false;
+    *(enum retro_hw_context_type *)data = RETRO_HW_CONTEXT_OPENGL_CORE;
+    return true;
+#if PD_HW_RENDER
+  case RETRO_ENVIRONMENT_SET_HW_RENDER:
+    return hw_render_request(data);
+  case RETRO_ENVIRONMENT_SET_HW_SHARED_CONTEXT:
+    return false;
+#endif
   case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:
     *(const char **)data = savesDir;
     return true;
@@ -1518,16 +1884,21 @@ static bool environment(unsigned cmd, void *data) {
     *(const char **)data = root;
     return true;
   case RETRO_ENVIRONMENT_SET_GEOMETRY:
+    // A geometry change keeps the aspect the core announced: Dolphin's widescreen hack's wider picture is reported in
+    // the AV info, not in this frame shape (reading it here turned 16:9 back into the 4:3 frame's bars).
     av.geometry = *(const struct retro_game_geometry *)data;
     if (renderer)
       frame_texture();
+    hw_resize((int)av.geometry.max_width, (int)av.geometry.max_height);
     return true;
   case RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO:
     av = *(const struct retro_system_av_info *)data;
+    coreAspect = coreIsDolphin ? gc_aspect_value() : av.geometry.aspect_ratio;
     if (av.timing.sample_rate > 0)
       srcRate = av.timing.sample_rate; // the audio resampler follows the core's new rate
     if (renderer)
       frame_texture();
+    hw_resize((int)av.geometry.max_width, (int)av.geometry.max_height);
     return true;
   case RETRO_ENVIRONMENT_GET_CAN_DUPE:
     *(bool *)data = true;
@@ -1551,6 +1922,35 @@ static bool environment(unsigned cmd, void *data) {
   case PD_ENV_SET_FAST_FORWARD:
     ffQuick = data && *(const bool *)data;
     return true;
+  case PD_ENV_SET_PLAYBACK: {
+    // The companion's FF / SPEED and SOUND rows, and REWIND: they set the host's own values, and host.ini keeps them.
+    const struct pd_playback *p = data;
+    if (!p)
+      return true; // a core's capability probe: this host answers
+    bool changed = false;
+    int volume = p->volume < 0 ? 0 : p->volume > 100 ? 100 : p->volume;
+    if (hostSet.volume != volume)
+      hostSet.volume = volume, changed = true;
+    if (hostSet.muted != (p->muted != 0))
+      hostSet.muted = p->muted != 0, changed = true;
+    if (hostSet.ffSpeed != p->ffSpeed)
+      hostSet.ffSpeed = p->ffSpeed, changed = true;
+    if (hostSet.rewind != (p->rewind != 0))
+      hostSet.rewind = p->rewind != 0, changed = true;
+    if (changed)
+      host_save();
+    return true;
+  }
+  case PD_ENV_GET_PLAYBACK: {
+    struct pd_playback *p = data;
+    if (!p)
+      return false;
+    p->volume = hostSet.volume;
+    p->muted = hostSet.muted;
+    p->ffSpeed = hostSet.ffSpeed;
+    p->rewind = hostSet.rewind;
+    return true;
+  }
   case PD_ENV_SET_TOUCH_PANEL: {
     const struct pd_touch_panel *p = data;
     panelPending = p && p->active && p->pixels && p->src_w > 0 && p->src_h > 0 && p->w > 0 && p->h > 0;
@@ -1628,6 +2028,20 @@ static bool environment(unsigned cmd, void *data) {
       hudMsg = *h;
     return true;
   }
+  case PD_ENV_WEB_COMPANION: {
+    struct pd_web_companion *w = data;
+    if (!w)
+      return false;
+    w->enabled = web_running() ? 1 : 0;
+    web_touch(&w->x, &w->y, &w->down);
+    return true;
+  }
+  case PD_ENV_SET_COMPANION_PANEL: {
+    const struct pd_companion_panel *p = data;
+    if (p)
+      web_panel(p->pixels, p->w, p->h);
+    return true;
+  }
   case RETRO_ENVIRONMENT_GET_THROTTLE_STATE: {
     struct retro_throttle_state *t = data;
     t->mode = rewindingNow ? RETRO_THROTTLE_REWINDING
@@ -1651,12 +2065,28 @@ static void video_refresh(const void *data, unsigned w, unsigned h, size_t pitch
   if (hudHave) // a frame the core only repeats keeps the HUD where it was
     hudActive = hudPending;
   hudPending = hudHave = false;
+  if (data == RETRO_HW_FRAME_BUFFER_VALID) {
 #ifdef POCKET_PC_GAMES
-  if (data == RETRO_HW_FRAME_BUFFER_VALID) { // read back now (our context is current); uploaded after the run
-    hwgl_capture(w, h);
-    return;
-  }
+    if (hwgl_active()) { // read back now (our context is current); uploaded after the run
+      hwgl_capture(w, h);
+      return;
+    }
 #endif
+    if (hwOn) { // a hardware core's frame, in this host's own framebuffer
+      (void)pitch;
+      static unsigned shownW, shownH;
+      if (w != shownW || h != shownH) { // the core's frame at its internal resolution (1x, 2x or 3x native)
+        fprintf(stderr, "GameCube: frame %ux%u\n", w, h);
+        shownW = w, shownH = h;
+      }
+#ifdef POCKET_PC_GAMES
+      hw_frame((int)w, (int)h);
+#endif
+      frameW = (int)w;
+      frameH = (int)h;
+      return;
+    }
+  }
   if (!data || !frameTexture) // a dupe: the last frame stays
     return;
   SDL_Rect r = {0, 0, (int)w, (int)h};
@@ -1671,15 +2101,24 @@ static void frame_upload(const void *data, unsigned w, unsigned h, size_t pitch)
 #endif
 /* The frame centred, at the largest scale the screen holds. The core sizes its canvas to the panel, so this is a whole
  * scale normally; where a whole one would leave the picture short of the screen (a canvas whose aspect isn't the
- * window's, or an odd panel) it fits instead, so the picture fills the screen rather than sitting in bars. */
+ * window's, or an odd panel) it fits instead, so the picture fills the screen rather than sitting in bars. The status
+ * bar draws over the top of this frame, never changing its place. */
+/* The width the core's picture should take at the frame's height. Dolphin's widescreen hack renders 16:9 into its 4:3
+ * framebuffer and reports that aspect, so the picture is stretched to it rather than shown in bars. */
+static double frame_pic_width(void) {
+  if (hwOn && coreAspect > 0.1)
+    return frameH * coreAspect;
+  return frameW;
+}
 static SDL_Rect frame_place(int ow, int oh) {
   SDL_Rect r = {0, 0, ow, oh};
   if (frameW <= 0 || frameH <= 0)
     return r;
-  double fit = ow / (double)frameW < oh / (double)frameH ? ow / (double)frameW : oh / (double)frameH;
+  double picW = frame_pic_width();
+  double fit = ow / picW < oh / (double)frameH ? ow / picW : oh / (double)frameH;
   int whole = (int)fit;
   double s = whole >= 1 && whole / fit >= 0.98 ? whole : fit; // whole pixels only when they fill the screen
-  r.w = (int)(frameW * s + 0.5);
+  r.w = (int)(picW * s + 0.5);
   r.h = (int)(frameH * s + 0.5);
   if (s == whole) {
     // A whole scale a pixel or three short of the screen would show as a thin bar down one side: cover it instead (the
@@ -1695,8 +2134,23 @@ static SDL_Rect frame_place(int ow, int oh) {
 }
 
 /* The overlay (notices, the host menu, the game list): a canvas at the largest whole scale that keeps it at least
- * 320x240 (as the companion's), KEY_COLOR see-through. */
-static uint32_t overlayPx[OVERLAY_MAX_W * OVERLAY_MAX_H];
+ * 320x240 (as the companion's), KEY_COLOR see-through. It grows to the window: the game list has no black bars. */
+static uint32_t *overlayPx;
+static int overlayBufW, overlayBufH;
+/* Room for a w x h canvas, never shrinking; false only when the allocation fails (then the caller keeps a smaller
+ * canvas, and the presenter letterboxes it as it did before). */
+static bool px_reserve(uint32_t **buf, int *bw, int *bh, int w, int h) {
+  if (w <= *bw && h <= *bh)
+    return true;
+  size_t cap = (size_t) (*bw) * (*bh), n = (size_t) w * h;
+  uint32_t *p = realloc(*buf, (n < cap ? cap : n) * sizeof *p);
+  if (!p)
+    return false;
+  *buf = p;
+  *bw = w;
+  *bh = h;
+  return true;
+}
 static struct pd_canvas overlay;
 static SDL_Texture *overlayTexture;
 static int overlayTexW, overlayTexH;
@@ -1706,9 +2160,13 @@ static void overlay_begin(void) {
   int s = ow / 320 < oh / 240 ? ow / 320 : oh / 240;
   if (s < 1)
     s = 1;
-  int w = ow / s, h = oh / s;
-  w = w > OVERLAY_MAX_W ? OVERLAY_MAX_W : w;
-  h = h > OVERLAY_MAX_H ? OVERLAY_MAX_H : h;
+  int w = (ow + s - 1) / s, h = (oh + s - 1) / s;
+  if (!px_reserve(&overlayPx, &overlayBufW, &overlayBufH, w, h)) {
+    w = w > overlayBufW ? overlayBufW : w;
+    h = h > overlayBufH ? overlayBufH : h;
+  }
+  if (w < 1) w = 1;
+  if (h < 1) h = 1;
   pd_canvas_init(&overlay, w, h, overlayPx);
   pd_fill(&overlay, 0, 0, w, h, KEY_COLOR);
 }
@@ -1732,7 +2190,11 @@ static void overlay_draw(bool opaque) {
   SDL_UpdateTexture(overlayTexture, NULL, overlayPx, overlay.w * 4);
   int ow = W, oh = H;
   SDL_GetRendererOutputSize(renderer, &ow, &oh);
-  int s = ow / overlay.w < oh / overlay.h ? ow / overlay.w : oh / overlay.h;
+  // Rounded up: the canvas is rounded up to cover the window, so its own step must cover it too (at most a pixel
+  // is cropped), or an odd width would drop the whole picture a step.
+  int s = (ow + overlay.w - 1) / overlay.w;
+  int sy = (oh + overlay.h - 1) / overlay.h;
+  if (sy < s) s = sy;
   if (s < 1)
     s = 1;
   SDL_Rect r = {(ow - overlay.w * s) / 2, (oh - overlay.h * s) / 2, overlay.w * s, overlay.h * s};
@@ -1744,6 +2206,42 @@ static bool overlay_notice(void) {
   pd_fill(&overlay, 4, overlay.h - 30, overlay.w - 8, 24, 0x181818);
   pd_text_fit(&overlay, 10, overlay.h - 26, overlay.w - 20, message, 0xffffff, PD_NO_SHADOW);
   return true;
+}
+
+/* The GameCube quick menu (L3): FAST FORWARD, SAVE STATE and LOAD STATE in a small window over the game. The GBA, Game
+ * Boy and DS cores draw their own quick menu; Dolphin has none, so the host keeps this one. */
+static bool quickOpen;
+static int quickSel;
+static const char *quickStatePath;
+static void quick_menu_draw(void) {
+  static char ffRow[32];
+  snprintf(ffRow, sizeof ffRow, "FAST FORWARD  %s", ffQuick ? "ON" : "OFF");
+  const char *rows[3] = {ffRow, "SAVE STATE", "LOAD STATE"};
+  const bool canLoad = quickStatePath && exists(quickStatePath);
+  enum { ROW = 18, PAD = 8 };
+  int w = 150;
+  for (int i = 0; i < 3; i++) {
+    int tw = pd_text_width(rows[i]) + 2 * PAD + 14;
+    if (tw > w)
+      w = tw;
+  }
+  if (w > overlay.w - 12)
+    w = overlay.w - 12;
+  int body = 3 * ROW + 18, h = 24 + body;
+  int x = (overlay.w - w) / 2, y = (overlay.h - h) / 2;
+  int f = pd_title_box(&overlay, x, y, w, 24, PD_TITLE_FILL);
+  pd_text(&overlay, x + f + 6, pd_text_y(y, 24), "QUICK MENU", PD_TITLE_TEXT, PD_TITLE_SHADOW);
+  pd_list_box(&overlay, x, y + 24, w, body);
+  int lx = x + 7, ly = y + 24 + 7 + 2;
+  for (int i = 0; i < 3; i++) {
+    int ry = ly + i * ROW;
+    bool dim = i == 2 && !canLoad;
+    if (i == quickSel)
+      pd_fill(&overlay, lx, ry, w - 14, ROW, PD_ROW_SELECTED);
+    pd_text_fit(&overlay, lx + 6, pd_text_y(ry, ROW), w - 28, rows[i],
+                dim ? PD_MUTED : i == quickSel ? PD_VALUE : PD_LABEL,
+                dim ? PD_MUTED_SHADOW : i == quickSel ? PD_VALUE_SHADOW : PD_LABEL_SHADOW);
+  }
 }
 
 /* LCD (the host menu's LCD FILTER): Keegan Whitacre's output-space aperture mask (pokedaisy-brick dfc62a0),
@@ -1896,6 +2394,9 @@ static void present_game(const struct pd_menu *menu) {
   if (menu) {
     pd_menu_draw((struct pd_menu *)menu, &overlay);
     any = true;
+  } else if (quickOpen) {
+    quick_menu_draw();
+    any = true;
   }
   any |= overlay_notice();
   if (any)
@@ -1958,8 +2459,9 @@ static unsigned long audioNonzero;
 #endif
 static size_t audio_batch(const int16_t *in, size_t frames) {
   static int16_t out[4096 * 2];
-  if (!audio || muted)
+  if (!audio || muted || hostSet.muted)
     return frames;
+  const double gain = hostSet.volume / 100.0; // GAME VOLUME
   size_t n = 0;
   double step = srcRate * rateTrim / OUT_RATE;
   const bool room = SDL_GetQueuedAudioSize(audio) < OUT_RATE * 4 / 5; // never more than 200 ms behind
@@ -1976,8 +2478,8 @@ static size_t audio_batch(const int16_t *in, size_t frames) {
           SDL_QueueAudio(audio, out, (Uint32)(n * 4));
         n = 0;
       }
-      out[2 * n] = (int16_t)(prevL + (l - prevL) * resamplePos);
-      out[2 * n + 1] = (int16_t)(prevR + (r - prevR) * resamplePos);
+      out[2 * n] = (int16_t)((prevL + (l - prevL) * resamplePos) * gain);
+      out[2 * n + 1] = (int16_t)((prevR + (r - prevR) * resamplePos) * gain);
       n++;
       resamplePos += step;
     }
@@ -2007,10 +2509,38 @@ static void audio_trim(double gameHz, double paceHz) {
 /* ---- input to the core ---- */
 static unsigned gameKeys; // this frame's joypad, in RETRO_DEVICE_ID_JOYPAD bits
 static void input_poll(void) {}
+/* The sticks, for the cores that want analog (Dolphin's GameCube pad): the controller's own, or the D-pad's direction
+ * when only a keyboard is there, so the arrows walk too. */
+static int16_t analog_state(unsigned index, unsigned id) {
+  bool left = index == RETRO_DEVICE_INDEX_ANALOG_LEFT;
+  bool right = index == RETRO_DEVICE_INDEX_ANALOG_RIGHT;
+  if ((!left && !right) || (id != RETRO_DEVICE_ID_ANALOG_X && id != RETRO_DEVICE_ID_ANALOG_Y))
+    return 0; // not a stick: the triggers are the pad's own buttons
+  if (controller) {
+    SDL_GameControllerAxis a = id != RETRO_DEVICE_ID_ANALOG_X
+                                   ? (right ? SDL_CONTROLLER_AXIS_RIGHTY : SDL_CONTROLLER_AXIS_LEFTY)
+                                   : (right ? SDL_CONTROLLER_AXIS_RIGHTX : SDL_CONTROLLER_AXIS_LEFTX);
+    int v = SDL_GameControllerGetAxis(controller, a);
+    if (v > 6000 || v < -6000)
+      return (int16_t)v;
+  }
+  if (!left)
+    return 0;
+  if (id == RETRO_DEVICE_ID_ANALOG_X)
+    return (gameKeys & (1u << RETRO_DEVICE_ID_JOYPAD_RIGHT))   ? 0x7fff
+           : (gameKeys & (1u << RETRO_DEVICE_ID_JOYPAD_LEFT)) ? -0x7fff
+                                                              : 0;
+  if (id == RETRO_DEVICE_ID_ANALOG_Y)
+    return (gameKeys & (1u << RETRO_DEVICE_ID_JOYPAD_DOWN)) ? 0x7fff
+           : (gameKeys & (1u << RETRO_DEVICE_ID_JOYPAD_UP)) ? -0x7fff
+                                                            : 0;
+  return 0;
+}
 static int16_t input_state(unsigned port, unsigned device, unsigned index, unsigned id) {
-  (void)index;
   if (port)
     return 0;
+  if (device == RETRO_DEVICE_ANALOG)
+    return analog_state(index, id);
   if (device == RETRO_DEVICE_JOYPAD)
     return id == RETRO_DEVICE_ID_JOYPAD_MASK ? (int16_t)gameKeys : (int16_t)((gameKeys >> id) & 1);
   if (device == RETRO_DEVICE_POINTER)
@@ -2043,42 +2573,68 @@ static unsigned joypad(unsigned keys) {
   return bits;
 }
 
-/* ---- rewind: a state every 2 frames, kept as the newest whole state plus the differences back from it (XOR,
- * zero runs packed), within a memory budget (POCKET_REWIND_MB, default 32): about 20 s on a GBA game. ---- */
+/* ---- rewind: a state every few frames, kept as the newest whole state plus the differences back from it (zero runs
+ * packed), within a memory budget (POCKET_REWIND_MB, default 32): about 20 s on a GBA game. A DS state is 20 MB, and
+ * copying and diffing one every other frame cost more than the game did (HeartGold fell from 60 to 45 fps), so the
+ * frames between two states follow what a state costs: never more than about a millisecond a frame. ---- */
 #define REWIND_CAP 4096
-static unsigned char *rewindNow, *rewindTmp;
+static unsigned char *rewindNow, *rewindNext, *rewindTmp;
 static size_t rewindSize, rewindBytes, rewindBudget;
 static struct {
   unsigned char *d;
   size_t n;
 } rewindRing[REWIND_CAP];
 static int rewindHead, rewindCount, rewindTick;
+static int rewindEvery = 2;   // frames between two states: grows with what one push costs
+static double rewindCost;     // a push's cost, ms, averaged
+static double rewindWindowMs; // this perf window's pushes, ms, for POCKET_PERF
 static void rewind_clear(void) {
   for (int i = 0; i < rewindCount; i++)
     free(rewindRing[(rewindHead + i) % REWIND_CAP].d);
   rewindHead = rewindCount = 0;
   rewindBytes = 0;
   free(rewindNow);
+  free(rewindNext);
   free(rewindTmp);
-  rewindNow = rewindTmp = NULL;
+  rewindNow = rewindNext = rewindTmp = NULL;
   rewindSize = 0;
+  rewindTick = 0;
+  rewindEvery = 2;
+  rewindCost = 0;
 }
-// a ^ b packed: (u32 zeros, u32 literal count, literal bytes)...
+// b back to a: (u32 equal bytes, u32 literal bytes, a's bytes there)... Whole 8-byte words while they match or differ,
+// so a 20 MB state is compared a word at a time; the literal bytes are the older state's, copied straight into place.
 static size_t delta_pack(const unsigned char *a, const unsigned char *b, size_t n, unsigned char *out) {
   size_t o = 0, i = 0;
   while (i < n) {
     size_t z = i;
-    while (z < n && a[z] == b[z])
+    while (z + 8 <= n) {
+      uint64_t x, y;
+      memcpy(&x, a + z, 8);
+      memcpy(&y, b + z, 8);
+      if (x != y)
+        break;
+      z += 8;
+    }
+    while (z < n && a[z] == b[z]) // the last few bytes of a state whose size isn't a multiple of 8
       z++;
     size_t lit = z;
-    while (lit < n && (a[lit] != b[lit] || (lit + 1 < n && a[lit + 1] != b[lit + 1])))
+    while (lit + 8 <= n) {
+      uint64_t x, y;
+      memcpy(&x, a + lit, 8);
+      memcpy(&y, b + lit, 8);
+      if (x == y)
+        break;
+      lit += 8;
+    }
+    while (lit < n && a[lit] != b[lit])
       lit++;
     uint32_t zeros = (uint32_t)(z - i), count = (uint32_t)(lit - z);
     memcpy(out + o, &zeros, 4);
     memcpy(out + o + 4, &count, 4);
     o += 8;
-    for (size_t k = z; k < lit; k++)
-      out[o++] = a[k] ^ b[k];
+    memcpy(out + o, a + z, count);
+    o += count;
     i = lit;
   }
   return o;
@@ -2091,50 +2647,53 @@ static void delta_apply(unsigned char *s, const unsigned char *d, size_t dn) {
     memcpy(&count, d + o + 4, 4);
     o += 8;
     i += zeros;
-    for (uint32_t k = 0; k < count; k++)
-      s[i++] ^= d[o++];
+    memcpy(s + i, d + o, count);
+    i += count;
+    o += count;
   }
 }
 static void rewind_push(void) {
+  uint64_t start = SDL_GetPerformanceCounter();
   size_t size = core.serialize_size();
   if (!size)
     return;
   if (size != rewindSize) {
     rewind_clear();
     rewindNow = malloc(size);
-    rewindTmp = malloc(size * 3 + 64); // the worst packing: 9 bytes per 3 (1 literal + its header)
-    if (!rewindNow || !rewindTmp || !core.serialize(rewindNow, size)) {
+    rewindNext = malloc(size);
+    rewindTmp = malloc(size * 2 + 64); // the worst packing: 8 literal bytes and their 8-byte header
+    if (!rewindNow || !rewindNext || !rewindTmp || !core.serialize(rewindNow, size)) {
       rewind_clear();
       return;
     }
     rewindSize = size;
     return;
   }
-  static unsigned char *next;
-  static size_t nextSize;
-  if (nextSize != size) {
-    free(next);
-    next = malloc(size);
-    nextSize = next ? size : 0;
-  }
-  if (!next || !core.serialize(next, size))
+  if (!rewindNext || !core.serialize(rewindNext, size))
     return;
-  size_t dn = delta_pack(rewindNow, next, size, rewindTmp);
+  size_t dn = delta_pack(rewindNow, rewindNext, size, rewindTmp);
   unsigned char *d = malloc(dn);
-  if (!d)
-    return;
-  memcpy(d, rewindTmp, dn);
-  while (rewindCount && (rewindCount == REWIND_CAP || rewindBytes + dn > rewindBudget)) {
-    free(rewindRing[rewindHead].d);
-    rewindBytes -= rewindRing[rewindHead].n;
-    rewindHead = (rewindHead + 1) % REWIND_CAP;
-    rewindCount--;
+  if (d) {
+    memcpy(d, rewindTmp, dn);
+    while (rewindCount && (rewindCount == REWIND_CAP || rewindBytes + dn > rewindBudget)) {
+      free(rewindRing[rewindHead].d);
+      rewindBytes -= rewindRing[rewindHead].n;
+      rewindHead = (rewindHead + 1) % REWIND_CAP;
+      rewindCount--;
+    }
+    int at = (rewindHead + rewindCount++) % REWIND_CAP;
+    rewindRing[at].d = d;
+    rewindRing[at].n = dn;
+    rewindBytes += dn;
+    unsigned char *was = rewindNow; // the state just made is the one the next difference is from
+    rewindNow = rewindNext;
+    rewindNext = was;
   }
-  int at = (rewindHead + rewindCount++) % REWIND_CAP;
-  rewindRing[at].d = d;
-  rewindRing[at].n = dn;
-  rewindBytes += dn;
-  memcpy(rewindNow, next, size);
+  double ms = (double)(SDL_GetPerformanceCounter() - start) * 1000.0 / SDL_GetPerformanceFrequency();
+  rewindWindowMs += ms;
+  rewindCost = rewindCost > 0 ? rewindCost * 0.75 + ms * 0.25 : ms;
+  int every = (int)(rewindCost + 0.999); // a millisecond a frame at most
+  rewindEvery = every < 2 ? 2 : every > 30 ? 30 : every;
 }
 // One state back: false when there's none left.
 static bool rewind_pop(void) {
@@ -2200,6 +2759,11 @@ static void perf_frame(uint64_t start, double hz) {
             "screen %d Hz, %s, audio queued %u B\n",
             n, (double)(end - windowStart) / f, emus / n, sum / n, presents / n, worst, late, screenHz,
             vsyncPaced ? "paced by the screen" : "paced by the timer", audio ? SDL_GetQueuedAudioSize(audio) : 0);
+    if (rewindWindowMs > 0) {
+      fprintf(stderr, "perf: rewind %.2f ms a frame (%d states, %.1f MB, one every %d frames)\n", rewindWindowMs / n,
+              rewindCount, rewindBytes / 1048576.0, rewindEvery);
+      rewindWindowMs = 0;
+    }
     n = late = 0;
     sum = worst = presents = emus = 0;
     windowStart = end;
@@ -2254,11 +2818,13 @@ static bool state_file(const char *ss, bool save) {
   Uint64 t0 = SDL_GetPerformanceCounter();
   size_t n;
   unsigned char *d;
+  if (hwOn)
+    d = read_file(ss, &n, 512u << 20); // a GameCube state runs past 64 MB
 #ifdef POCKET_PC_GAMES
-  if (big)
+  else if (big)
     d = pc_state_read(ss, &n, (size_t)1 << 30);
-  else
 #endif
+  else
     d = read_file(ss, &n, 64u << 20);
   Uint64 t1 = SDL_GetPerformanceCounter();
   bool ok = d && core.unserialize(d, n);
@@ -2405,6 +2971,10 @@ static const char *core_for(const char *path) {
   if (!strcasecmp(base, "Game.ini") || !strcasecmp(base, "mkxp.json") || (ext && !strcasecmp(ext, ".mkxpz")))
     return "mkxp-z_libretro" PD_CORE_EXT;
 #endif
+  // GameCube discs (Dolphin): a plain dump, or one of Dolphin's compressed forms.
+  if (ext && (!strcasecmp(ext, ".iso") || !strcasecmp(ext, ".gcm") || !strcasecmp(ext, ".ciso") || !strcasecmp(ext, ".rvz") ||
+              !strcasecmp(ext, ".gcz") || !strcasecmp(ext, ".wbfs") || !strcasecmp(ext, ".wia") || !strcasecmp(ext, ".tgc")))
+    return "dolphin_libretro" PD_CORE_EXT;
   return NULL;
 }
 /* The game list shows the main Pokemon games only (the firmware's folders hold every other game too), told by the cart's
@@ -2433,6 +3003,27 @@ static bool pokemon_rom(const char *path, const char *name) {
         return true;
     return false;
   }
+  if (!strcasecmp(ext, ".iso") || !strcasecmp(ext, ".gcm")) {
+    // A GameCube disc: the DVD magic, then XD's / Colosseum's game code at the header's start. The compressed forms
+    // (.ciso, .rvz, .gcz, ...) hold no readable header here: they are listed when their name says Pokemon.
+    if (n < 0x20 || h[0x1C] != 0xC2 || h[0x1D] != 0x33 || h[0x1E] != 0x9F || h[0x1F] != 0x3D)
+      return false;
+    return !memcmp(h, "GXX", 3) || !memcmp(h, "GC6", 3);
+  }
+  if (!strcasecmp(ext, ".ciso") || !strcasecmp(ext, ".rvz") || !strcasecmp(ext, ".gcz") || !strcasecmp(ext, ".wbfs") ||
+      !strcasecmp(ext, ".wia") || !strcasecmp(ext, ".tgc")) {
+    const char *base = strrchr(path, '/');
+#ifdef _WIN32
+    const char *back = strrchr(path, '\\');
+    if (back && (!base || back > base))
+      base = back;
+#endif
+    base = base ? base + 1 : path;
+    for (const char *p = base; *p; p++)
+      if (!strncasecmp(p, "pokemon", 7))
+        return true;
+    return false;
+  }
   if (n < 0x144)
     return false;
   char title[17] = {0};
@@ -2448,12 +3039,14 @@ extern int pd_ds_run(const char *, const char *, int, const char *, SDL_Renderer
 static bool ds_running(void) { return running != 0; }
 #endif
 // The host menu's rows, top to bottom (fast-forward is the FAST FORWARD hotkey's, held).
-enum { M_RESUME, M_SAVE, M_LOAD, M_HOTKEYS, M_KEYBOARD, M_REWIND, M_FFSPEED, M_LCD, M_SWAP, M_QUIT,
+enum { M_RESUME, M_SAVE, M_LOAD, M_HOTKEYS, M_KEYBOARD, M_DOLPHIN, M_REWIND, M_FFSPEED, M_VOLUME, M_MUTE, M_LCD,
+       M_FULLSCREEN, M_SWAP, M_WEB, M_QUIT,
        M_SETTINGS, // a core with the host's rows in its SETTINGS: the short menu's way there
        M_COUNT };
 /* The menu's rows by place: every row, or, for a core that shows the host's rows in its own SETTINGS
- * (PD_ENV_FRONT_ROWS), RESUME / SAVE / LOAD / SETTINGS / QUIT. */
-static const int MENU_FULL[] = {M_RESUME, M_SAVE, M_LOAD, M_HOTKEYS, M_KEYBOARD, M_REWIND, M_FFSPEED, M_LCD, M_SWAP, M_QUIT};
+ * (PD_ENV_FRONT_ROWS), RESUME / SAVE / LOAD / SETTINGS / QUIT. DOLPHIN CORE only shows for a GameCube game. */
+static const int MENU_FULL[] = {M_RESUME, M_SAVE, M_LOAD, M_HOTKEYS, M_KEYBOARD, M_DOLPHIN, M_REWIND, M_FFSPEED, M_VOLUME, M_MUTE,
+                                M_LCD, M_FULLSCREEN, M_SWAP, M_WEB, M_QUIT};
 static const int MENU_SHORT[] = {M_RESUME, M_SAVE, M_LOAD, M_SETTINGS, M_QUIT};
 /* A line over the game list while it waits on something: a zipped game being unpacked (a DS one runs to 512 MB). */
 static const char *libraryBusy;
@@ -2500,6 +3093,9 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     notice(coreName ? "Core missing: put it beside " PD_HOST_NAME : "Unsupported ROM");
     return;
   }
+  coreIsDolphin = !strcmp(coreName, "dolphin_libretro" PD_CORE_EXT);
+  gc_detect_game(path);
+  gcActiveAspect = hostSet.gcAspect;
   struct retro_system_info system = {0};
   core.get_system_info(&system);
   size_t romSize = 0;
@@ -2603,6 +3199,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     return;
   }
   settings_migrate();
+  gc_write_xd_ini();
   optionN = 0;
   pixelFormat = RETRO_PIXEL_FORMAT_0RGB1555;
   panel_follow();
@@ -2632,16 +3229,32 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
 #endif
   struct retro_game_info info = {path, rom, romSize, NULL};
   if (!core.load_game(&info)) {
+    hw_close(); // a hardware core may have made its context before the disc failed
     core.deinit();
 #ifdef POCKET_PC_GAMES
     hwgl_stop();
 #endif
     dlclose(core.dl);
+    coreIsDolphin = false;
     free(rom);
     appError = 1;
     notice("ROM load failed");
     return;
   }
+  if (coreIsDolphin && core.set_controller_port_device) {
+    // Dolphin's GameCube pad exists only once the frontend plugs it into the port; without this every button reads 0.
+    core.set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
+    fprintf(stderr, "GameCube: controller in port 1\n");
+    fflush(stderr);
+  }
+
+#if PD_HW_RENDER
+  if (hwOn && hwRender.context_reset) {
+    hwRender.context_reset();
+    fprintf(stderr, "GameCube: hardware rendering (OpenGL)\n");
+    fflush(stderr);
+  }
+#endif
   core.get_system_av_info(&av);
 #ifdef POCKET_PC_GAMES
   if (hwgl_active()) {
@@ -2670,6 +3283,8 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     pcOpen = getenv("POCKET_PC_COMPANION") != NULL;
   }
 #endif
+  coreAspect = coreIsDolphin ? gc_aspect_value() : av.geometry.aspect_ratio;
+  hw_resize((int)av.geometry.max_width, (int)av.geometry.max_height);
   srcRate = av.timing.sample_rate > 0 ? av.timing.sample_rate : 32768;
   double hz = av.timing.fps > 0 ? av.timing.fps : 59.7275;
   frameW = frameH = 0;
@@ -2706,8 +3321,11 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   static char rows[M_COUNT][40], hkRows[HK_ACTIONS + 1][40];
   static const char *rowPtrs[M_COUNT], *hkPtrs[HK_ACTIONS + 1];
   static const char *const hkNames[HK_ACTIONS] = {"FAST FORWARD", "REWIND", "SAVE STATE", "LOAD STATE"};
-  bool hkPage = false, kbPage = false;
+  bool hkPage = false, kbPage = false, gcPage = false;
   bool frontPage = false; // KEYBOARD / HOTKEYS opened from the companion's SETTINGS: leaving it goes back there
+  struct pd_menu gcMenu;
+  static const char *gcPtrs[5] = {"ASPECT  4:3", "ASPECT  16:9", "RESOLUTION  1x", "RESOLUTION  2x", "RESOLUTION  3x"};
+  int menuMap[M_COUNT], menuCount = 0;
   frontPress = -1;
   frontOpenSettings = frontRowsCore = false;
   unsigned latched = 0, menuConsumed = 0;
@@ -2721,6 +3339,8 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   int frames = 0;
   uint64_t due = SDL_GetPerformanceCounter(), lastStart = 0, lastFrame = due;
   ffQuick = false; // a new game starts at normal speed
+  quickOpen = false, quickSel = 0;
+  web_clear_frame(); // the game list's own state stays out of the page
   pacing_start(hz);
   while (running && !leave) {
     uint64_t frameStart = SDL_GetPerformanceCounter();
@@ -2747,15 +3367,24 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     else
       snprintf(rows[M_FFSPEED], 40, "%s  %s", pd_tr("FF SPEED"), pd_tr("MAX"));
     snprintf(rows[M_REWIND], 40, "%s  %s", pd_tr("REWIND"), pd_tr(hostSet.rewind ? "ON" : "OFF"));
+    snprintf(rows[M_VOLUME], 40, "%s  %d%%", pd_tr("GAME VOLUME"), hostSet.volume);
+    snprintf(rows[M_MUTE], 40, "%s  %s", pd_tr("MUTE GAME"), pd_tr(hostSet.muted ? "ON" : "OFF"));
     snprintf(rows[M_LCD], 40, "%s  %s", pd_tr("LCD FILTER"), pd_tr(hostSet.lcd ? "ON" : "OFF"));
+    snprintf(rows[M_FULLSCREEN], 40, "%s  %s", pd_tr("FULLSCREEN"), pd_tr(hostSet.fullscreen ? "ON" : "OFF"));
     snprintf(rows[M_SWAP], 40, "%s  %s", pd_tr("A/B BUTTONS"), pd_tr(hostSet.swapAB ? "SWAPPED" : "NORMAL"));
     snprintf(rows[M_HOTKEYS], 40, "HOTKEYS");
     snprintf(rows[M_KEYBOARD], 40, "KEYBOARD");
+    snprintf(rows[M_DOLPHIN], 40, "DOLPHIN CORE  %s %dx", hostSet.gcAspect ? "16:9" : "4:3", hostSet.gcScale);
+    snprintf(rows[M_WEB], 40, "WEB COMPANION  %s", hostSet.web ? "ON" : "OFF");
     snprintf(rows[M_QUIT], 40, fromList ? "QUIT TO GAME LIST" : "QUIT");
     snprintf(rows[M_SETTINGS], 40, "SETTINGS");
-    const int *menuMap = frontRowsCore ? MENU_SHORT : MENU_FULL;
-    const int menuN = frontRowsCore ? (int)(sizeof MENU_SHORT / sizeof *MENU_SHORT) : (int)(sizeof MENU_FULL / sizeof *MENU_FULL);
-    for (int i = 0; i < menuN; i++)
+    menuCount = 0;
+    const int *menuBase = frontRowsCore ? MENU_SHORT : MENU_FULL;
+    const int menuBaseN = frontRowsCore ? (int)(sizeof MENU_SHORT / sizeof *MENU_SHORT) : (int)(sizeof MENU_FULL / sizeof *MENU_FULL);
+    for (int i = 0; i < menuBaseN; i++)
+      if (menuBase[i] != M_DOLPHIN || coreIsDolphin)
+        menuMap[menuCount++] = menuBase[i];
+    for (int i = 0; i < menuCount; i++)
       rowPtrs[i] = rows[menuMap[i]];
     for (int i = 0; i < HK_ACTIONS; i++) {
       snprintf(hkRows[i], 40, "%s  %s", pd_tr(hkNames[i]), capturing == i ? "..." : hotkey_label(hotkeys[i]));
@@ -2772,6 +3401,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     kb_menu_build();
     menuConsumed &= held;
     if (inputReset || menuKey || menuChordDown) {
+      quickOpen = false;
       modifierPending = modifierUsed = false;
       pulseLeft = 0;
       inputReset = false;
@@ -2785,16 +3415,55 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
       capturing = -1;
       kbCapture = -1;
       if (menuOpen) {
-        pd_menu_init(&menu, "POKEDAISY", rowPtrs, menuN);
+        pd_menu_init(&menu, "POKEDAISY", rowPtrs, menuCount);
         menu.overlay = true;
       }
     }
+    // GameCube quick menu: L3, unless L3 is the MODIFIER or one of the host's hotkeys. The GBA / GB / DS cores have
+    // their own, so this is Dolphin's alone. It pauses the game like the host menu does.
+    bool quickHotkey = false;
+    for (int i = 0; i < HK_ACTIONS; i++)
+      if (hotkeys[i] == L3)
+        quickHotkey = true;
+    const bool quickKey = coreIsDolphin && !menuOpen && hostSet.modifier != L3 && !quickHotkey && down(L3);
+    bool quickFrame = quickOpen;
+    if (quickKey) {
+      quickOpen = !quickOpen;
+      quickSel = 0;
+      quickFrame = true;
+    }
+    if (quickOpen) {
+      quickFrame = true;
+      if (down(UP) || down(LEFT))
+        quickSel = (quickSel + 2) % 3;
+      if (down(DOWN) || down(RIGHT))
+        quickSel = (quickSel + 1) % 3;
+      if (down(B))
+        quickOpen = false;
+      else if (down(A)) {
+        if (quickSel == 0) {
+          ffQuick = !ffQuick;
+          notice(ffQuick ? "Fast forward on" : "Fast forward off");
+          quickOpen = false;
+        } else if (quickSel == 1) {
+          notice(state_file(ss, true) ? "State saved" : "State save failed");
+          quickOpen = false;
+        } else if (!exists(ss)) {
+          notice("No state saved yet");
+        } else {
+          notice(state_file(ss, false) ? "State loaded" : "State load failed");
+          quickOpen = false;
+        }
+      }
+    }
+    if (quickFrame)
+      menuConsumed |= (1u << L3) | (1u << A) | (1u << B) | (1u << UP) | (1u << DOWN) | (1u << LEFT) | (1u << RIGHT);
     unsigned hkFired = 0, hkOn = 0;
     hotkeyMask = 0;
     unsigned modifier = hostSet.modifier < 0 ? 0 : 1u << hostSet.modifier;
     latched &= held;
     unsigned modifierPulse = 0;
-    if (!menuOpen && !menuKey && !menuChordDown) {
+    if (!menuOpen && !quickFrame && !menuKey && !menuChordDown) {
       if (pressed & modifier & ~menuConsumed)
         modifierPending = true;
       if (!(menuConsumed & modifier))
@@ -2829,8 +3498,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
       notice(!exists(ss) ? "No state saved yet" : state_file(ss, false) ? "State loaded" : "State load failed");
     if ((hkFired & (1u << HK_REWIND)) && !hostSet.rewind)
       notice("REWIND is off: turn it on in the menu");
-    else if ((hkFired & (1u << HK_REWIND)) && noRewind)
-      notice("REWIND isn't available for this game");
+    int menuClicked = -1;
     const bool menuFrame = menuOpen; // the frame that closes the menu is still the menu's
     if (menuOpen && capturing >= 0) {
       // The next assignable button is the hotkey (taken from any other action that had it); B cancels, SELECT = OFF.
@@ -2875,7 +3543,9 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
         pd_menu_move(&confirmMenu, 1);
       if (down(B))
         confirming = 0;
-      if (down(A)) {
+      if (menuClicked >= 0)
+        confirmMenu.selected = menuClicked;
+      if (down(A) || menuClicked >= 0) {
         if (confirmMenu.selected == 1 && confirming == M_LOAD) {
           notice(state_file(ss, false) ? "State loaded" : "State load failed");
           menuOpen = false;
@@ -2891,10 +3561,10 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
         pd_menu_move(&hkMenu, 1);
       if (down(B)) {
         hkPage = false;
-        if (frontPage) // opened from the companion's SETTINGS: back to it
-          menuOpen = frontPage = false;
       }
-      if (down(A)) {
+      if (menuClicked >= 0)
+        hkMenu.selected = menuClicked;
+      if (down(A) || menuClicked >= 0) {
         capturing = hkMenu.selected;
         hkMenu.title = "PRESS A BUTTON";
         notice(capturing == HK_ACTIONS ? "SELECT: select / off   B: cancel" : "B: cancel   SELECT: off");
@@ -2933,15 +3603,51 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
         pd_menu_move(&kbMenu, 1);
       if (down(B)) {
         kbPage = false;
-        if (frontPage)
-          menuOpen = frontPage = false;
-      }
-      if (down(A)) {
+      if (menuClicked >= 0)
+        kbMenu.selected = menuClicked;
+      if (down(A) || menuClicked >= 0) {
         kbCapture = kbMenu.selected;
         held = pressed = 0; // the keys it took to get here don't assign themselves
         kbMenu.title = "PRESS A KEY";
         notice("Press a key. Esc: cancel   Backspace: off");
       }
+    } else if (menuOpen && gcPage) {
+      if (down(UP))
+        pd_menu_move(&gcMenu, -1);
+      if (down(DOWN))
+        pd_menu_move(&gcMenu, 1);
+      if (down(B) || down(MENU))
+        gcPage = false;
+      if (menuClicked >= 0)
+        gcMenu.selected = menuClicked;
+      if (down(A) || menuClicked >= 0) {
+        int pick = gcMenu.selected;
+        bool next = false; // XD's own 16:9 code cannot be undone mid-game: its aspect waits for the next start
+        if (pick < 2) {
+          hostSet.gcAspect = pick == 1;
+          const char *what = hostSet.gcAspect ? "Widescreen 16:9" : "Original 4:3";
+          if (coreIsDolphin && gcGameIsXD) {
+            char text[40];
+            snprintf(text, sizeof text, "%s: next start", what);
+            notice(text);
+            next = true;
+          } else {
+            gcActiveAspect = hostSet.gcAspect;
+            notice(what);
+          }
+        } else {
+          char text[40];
+          hostSet.gcScale = pick - 1;
+          snprintf(text, sizeof text, "Resolution %dx: next start", hostSet.gcScale);
+          notice(text);
+          next = true;
+        }
+        if (!next)
+          optionsChanged = true; // the core reads the new aspect on its next frame
+        host_save();
+        gcPage = false;
+      }
+    }
     } else if (menuOpen) {
       if (down(UP))
         pd_menu_move(&menu, -1);
@@ -2949,8 +3655,10 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
         pd_menu_move(&menu, 1);
       if (down(B))
         menuOpen = false;
-      if (down(A)) {
-        switch (menu.selected >= 0 && menu.selected < menuN ? menuMap[menu.selected] : M_RESUME) {
+      if (menuClicked >= 0)
+        menu.selected = menuClicked;
+      if (down(A) || menuClicked >= 0) {
+        switch (menuMap[menu.selected]) {
         case M_RESUME:
           menuOpen = false;
           break;
@@ -2975,7 +3683,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
           confirmMenu.overlay = true;
           break;
         case M_FFSPEED:
-          hostSet.ffSpeed = hostSet.ffSpeed == 0 ? 2 : hostSet.ffSpeed >= 8 ? 0 : hostSet.ffSpeed + 1;
+          hostSet.ffSpeed = hostSet.ffSpeed == 0 ? 2 : hostSet.ffSpeed >= 10 ? 0 : hostSet.ffSpeed + 1;
           host_save();
           break;
         case M_REWIND:
@@ -2984,9 +3692,20 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
             rewind_clear();
           host_save();
           break;
+        case M_VOLUME:
+          hostSet.volume = hostSet.volume >= 100 ? 20 : hostSet.volume + 20;
+          host_save();
+          break;
+        case M_MUTE:
+          hostSet.muted = !hostSet.muted;
+          host_save();
+          break;
         case M_LCD:
           hostSet.lcd = !hostSet.lcd;
           host_save();
+          break;
+        case M_FULLSCREEN:
+          window_set_fullscreen(!window_is_fullscreen());
           break;
         case M_SWAP:
           hostSet.swapAB = swapFace = !hostSet.swapAB;
@@ -3002,6 +3721,27 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
           kbPage = true, hkPage = false;
           kb_menu_open();
           break;
+        case M_DOLPHIN:
+          gcPage = true, hkPage = false, kbPage = false;
+          pd_menu_init(&gcMenu, "DOLPHIN CORE", gcPtrs, 5);
+          gcMenu.selected = hostSet.gcAspect ? 1 : 0;
+          gcMenu.overlay = true;
+          break;
+        case M_WEB:
+          hostSet.web = !hostSet.web;
+          if (hostSet.web) {
+            if (web_start())
+              notice(web_url());
+            else {
+              hostSet.web = false;
+              notice("Web companion: the port is busy");
+            }
+          } else {
+            web_stop();
+            notice("Web companion off");
+          }
+          host_save();
+          break;
         case M_QUIT:
           confirming = M_QUIT;
           confirmRows[0] = "CANCEL";
@@ -3015,7 +3755,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     if (menuFrame) {
       muted = true;
       gameKeys = 0;
-      present_game(menuOpen ? (confirming ? &confirmMenu : hkPage ? &hkMenu : kbPage ? &kbMenu : &menu) : NULL);
+      present_game(menuOpen ? (confirming ? &confirmMenu : gcPage ? &gcMenu : hkPage ? &hkMenu : kbPage ? &kbMenu : &menu) : NULL);
       if (maxFrames && ++frames >= maxFrames) { // a scripted run can end, and be captured, with the menu up
         if (shot && !capture(shot))
           appError = 1;
@@ -3061,6 +3801,18 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     } else
 #endif
       gameKeys = joypad((held & ~hotkeyMask & ~((1u << MENU) | (1u << FFKEY) | (1u << RWKEY))) | modifierPulse);
+    // The core's memory only exists once its emulation thread has started, so switch XD's code on at the first frame
+    // that can take it (the local game INI holds it; retro_cheat_set finds it by its lines).
+    static bool gcCheatApplied;
+    if (gcGameIsXD && !gcCheatApplied && core.get_memory_data &&
+        core.get_memory_data(RETRO_MEMORY_SYSTEM_RAM) != NULL) {
+      gcCheatApplied = true;
+      if (gcActiveAspect && core.cheat_set) {
+        core.cheat_set(0, true, xd_169_code());
+        fprintf(stderr, "GameCube: XD 16:9 code on\n");
+        fflush(stderr);
+      }
+    }
     uint64_t t = SDL_GetPerformanceCounter();
     if (rewinding) {
       muted = true;
@@ -3151,11 +3903,14 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   sram_write(sav, &sramCopy, true);
   free(sramCopy.data);
   rewind_clear();
+  web_clear_frame(); // no companion of this game's stays on the page after it closes
   core.unload_game();
+  hw_close();
   compActive = compPending = compHave = false;
   core.deinit();
   dlclose(core.dl);
   memset(&core, 0, sizeof core);
+  coreIsDolphin = false;
   free(rom);
   if (audio)
     SDL_ClearQueuedAudio(audio);
@@ -3173,7 +3928,7 @@ static bool libraryKeyboard; // the game list's KEYBOARD row was picked: its loo
 /* The host's own SETTINGS rows: the five every host has, SHARED SAVES only with folders to share with (sharedFound),
  * FULLSCREEN on a desktop (windowedHost) and the two folder rows on Windows. libRows maps the library's row number to
  * the row it is. */
-enum { HR_LCD, HR_FF, HR_REWIND, HR_SHARED, HR_AB, HR_KEYBOARD, HR_FULLSCREEN, HR_ROMS_FOLDER, HR_SAVES_FOLDER, HR_COUNT };
+enum { HR_LCD, HR_FF, HR_REWIND, HR_SHARED, HR_AB, HR_VOLUME, HR_MUTE, HR_WEB, HR_KEYBOARD, HR_FULLSCREEN, HR_ROMS_FOLDER, HR_SAVES_FOLDER, HR_COUNT };
 static bool sharedFound;
 static int libRows[HR_COUNT], libRowCount;
 static int lib_rows_build(void) {
@@ -3449,7 +4204,8 @@ static void folder_page_keys(void) {
 static const char *lib_label(int row) {
   static const char *const LABELS[] = {[HR_LCD] = "LCD FILTER",       [HR_FF] = "FF SPEED",
                                        [HR_REWIND] = "REWIND",        [HR_SHARED] = "SHARED SAVES",
-                                       [HR_AB] = "A/B BUTTONS",
+                                       [HR_AB] = "A/B BUTTONS",       [HR_VOLUME] = "GAME VOLUME",
+                                       [HR_MUTE] = "MUTE GAME",       [HR_WEB] = "WEB COMPANION",
                                        [HR_KEYBOARD] = "KEYBOARD",    [HR_FULLSCREEN] = "FULLSCREEN",
                                        [HR_ROMS_FOLDER] = "ROMS FOLDER", [HR_SAVES_FOLDER] = "SAVES FOLDER"};
   return LABELS[lib_row(row)];
@@ -3458,17 +4214,27 @@ static const char *lib_group(int row) {
   row = lib_row(row);
   if (row == HR_ROMS_FOLDER || row == HR_SAVES_FOLDER)
     return "FOLDERS";
+  if (row == HR_VOLUME || row == HR_MUTE)
+    return "SOUND";
+  if (row == HR_WEB)
+    return "APP";
   return row == HR_LCD || row == HR_FULLSCREEN ? "SCREEN" : row < HR_SHARED ? "FF / SPEED" : row == HR_SHARED ? "SAVES" : "CONTROLS";
 }
 static void lib_value(int row, char *out, int len) {
   row = lib_row(row);
-  if (row == 0)
+  if (row == HR_LCD)
     snprintf(out, (size_t)len, "%s", hostSet.lcd ? "ON" : "OFF");
-  else if (row == 1 && hostSet.ffSpeed)
+  else if (row == HR_VOLUME)
+    snprintf(out, (size_t)len, "%d%%", hostSet.volume);
+  else if (row == HR_MUTE)
+    snprintf(out, (size_t)len, "%s", hostSet.muted ? "ON" : "OFF");
+  else if (row == HR_WEB)
+    snprintf(out, (size_t)len, "%s", hostSet.web ? web_address() : "OFF");
+  else if (row == HR_FF && hostSet.ffSpeed)
     snprintf(out, (size_t)len, "%dx", hostSet.ffSpeed);
-  else if (row == 1)
+  else if (row == HR_FF)
     snprintf(out, (size_t)len, "MAX");
-  else if (row == 2)
+  else if (row == HR_REWIND)
     snprintf(out, (size_t)len, "%s", hostSet.rewind ? "ON" : "OFF");
   else if (row == 3)
     snprintf(out, (size_t)len, "%s", hostSet.sharedSaves ? "ON" : "OFF");
@@ -3494,14 +4260,31 @@ static void lib_value(int row, char *out, int len) {
 }
 static void lib_step(int row, int dir) {
   row = lib_row(row);
-  if (row == 0)
+  if (row == HR_LCD)
     hostSet.lcd = !hostSet.lcd;
-  else if (row == 1) {
+  else if (row == HR_VOLUME)
+    hostSet.volume = hostSet.volume >= 100 ? 20 : hostSet.volume + 20;
+  else if (row == HR_MUTE)
+    hostSet.muted = !hostSet.muted;
+  else if (row == HR_WEB) {
+    hostSet.web = !hostSet.web;
+    if (hostSet.web) {
+      if (web_start())
+        notice(web_url());
+      else {
+        hostSet.web = false;
+        notice("Web companion: the port is busy");
+      }
+    } else {
+      web_stop();
+      notice("Web companion off");
+    }
+  } else if (row == HR_FF) {
     // MAX, 2x ... 8x, round.
-    int v = hostSet.ffSpeed ? hostSet.ffSpeed - 1 : 0; // 0 MAX, 1..7 = 2x..8x
+    int v = hostSet.ffSpeed >= 8 ? 7 : hostSet.ffSpeed ? hostSet.ffSpeed - 1 : 0; // 0 MAX, 1..7 = 2x..8x
     v = (v + dir + 8) % 8;
     hostSet.ffSpeed = v ? v + 1 : 0;
-  } else if (row == 2)
+  } else if (row == HR_REWIND)
     hostSet.rewind = !hostSet.rewind;
   else if (row == 3) {
     hostSet.sharedSaves = !hostSet.sharedSaves;
@@ -3577,7 +4360,8 @@ static void library_reopen(void) {
 
 /* The library at a finer grain than the overlay (its 320x240 is the companion's): about 640x480 on a 1280x960 panel. Its
  * page, then the covers at the screen's own resolution, then a second canvas with the legend and the menus. */
-static uint32_t libraryTopPx[OVERLAY_MAX_W * OVERLAY_MAX_H];
+static uint32_t *libraryTopPx;
+static int libraryTopBufW, libraryTopBufH;
 static SDL_Texture *libraryTopTexture, *coverTextures[1024];
 static unsigned coverSerials[1024];
 static int libraryTopW, libraryTopH;
@@ -3588,9 +4372,19 @@ static void library_viewport(int *ow, int *oh, int *scale, int *w, int *h, int *
   int s = width / 560 < height / 400 ? width / 560 : height / 400;
   if (s < 1)
     s = 1;
-  int cw = width / s, ch = height / s;
-  cw = cw > OVERLAY_MAX_W ? OVERLAY_MAX_W : cw;
-  ch = ch > OVERLAY_MAX_H ? OVERLAY_MAX_H : ch;
+  // The whole window at that step, rounded up, so the page's background reaches every edge: no black bars.
+  int cw = (width + s - 1) / s, ch = (height + s - 1) / s;
+  if (!px_reserve(&overlayPx, &overlayBufW, &overlayBufH, cw, ch) ||
+      !px_reserve(&libraryTopPx, &libraryTopBufW, &libraryTopBufH, cw, ch)) {
+    int mw = overlayBufW < libraryTopBufW ? overlayBufW : libraryTopBufW;
+    int mh = overlayBufH < libraryTopBufH ? overlayBufH : libraryTopBufH;
+    cw = width / s;
+    ch = height / s;
+    if (cw > mw) cw = mw;
+    if (ch > mh) ch = mh;
+  }
+  if (cw < 1) cw = 1;
+  if (ch < 1) ch = 1;
   *ow = width;
   *oh = height;
   *scale = s;
@@ -3842,6 +4636,13 @@ int main(int argc, char **argv) {
   if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER)) {
     fprintf(stderr, "SDL: %s\n", SDL_GetError());
     return 1;
+  }
+  // The web companion follows host.ini; POCKET_WEB=1 tries it without saving the setting (a headless test).
+  if (getenv("POCKET_WEB") && !strcmp(getenv("POCKET_WEB"), "1"))
+    hostSet.web = true;
+  if (hostSet.web && !web_start()) {
+    hostSet.web = false;
+    fprintf(stderr, "Web companion: could not listen (is another program using the port?)\n");
   }
   SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
   SDL_DisplayMode display = {0};
@@ -4101,6 +4902,7 @@ int main(int argc, char **argv) {
     SDL_DestroyTexture(lcdTexture);
   if (windowedHost)
     host_save(); // the window's size, place and maximized state, as the player left them
+  web_stop();
   SDL_DestroyRenderer(renderer);
   SDL_DestroyWindow(window);
   SDL_Quit();

@@ -1,3 +1,5 @@
+#include <cstddef>
+
 // The three DS cores behind pk_nds.h: melonDS (pk_nds.cpp, pk_ndsm_*), DSperate (pk_nds_dsp.cpp, pk_ndsd_*) and BananaDS
 // (bananads/pk_nds_bnd.cpp in libpkbananads.so, pk_ndsb_*), each with
 // the same functions under its own prefix. pk_nds_core.cpp's pk_nds_* hand every call to the one that's up; the rest of
