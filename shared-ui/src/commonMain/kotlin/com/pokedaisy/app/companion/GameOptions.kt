@@ -216,11 +216,11 @@ class GameOptions internal constructor(
         if (closed.value || !allowed()) return
         val ticket = generation.value
         scan = scope.launch {
-            // A Game Boy cart: its own options (GbGamePatches, HmFreeGb), nothing of the GBA's finders.
+            // A Game Boy cart: its own options (GbGamePatches; NO HMS NEEDED from HmFreeGb on the English carts, else GbGamePatches), nothing of the GBA's finders.
             val gb = if (gameBoy) runCatching { GbGamePatches.find(path) }.getOrNull() else null
             // A GBA game: each finder the way its game kit's [features] says, if it has one (KitFeatureFinds).
             val finds = if (gameBoy) null else KitFeatureFinds(path, runCatching(kit).getOrNull())
-            val result = if (finds == null) Discovery(sites = gb?.tms.orEmpty(), text = gb?.text, hm = runCatching { HmFreeGb.find(path) }.getOrNull(), exp = gb?.exp, cap = gb?.cap, gbBeep = gb?.beep, gbPoison = gb?.poison, gbRun = gb?.run) else Discovery(
+            val result = if (finds == null) Discovery(sites = gb?.tms.orEmpty(), text = gb?.text, hm = runCatching { HmFreeGb.find(path) }.getOrNull() ?: gb?.hm, exp = gb?.exp, cap = gb?.cap, gbBeep = gb?.beep, gbPoison = gb?.poison, gbRun = gb?.run) else Discovery(
                 finds.wild(), finds.tms(), finds.text(), finds.hm(), finds.exp(), finds.cap(), finds.center(), quiet = finds.quiet())
             finds?.refused?.forEach { (f, why) -> Logs.i("game kit: ${f.key} not found at the kit's place: $why") }
             withContext(publish) {
