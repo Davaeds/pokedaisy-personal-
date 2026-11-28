@@ -102,6 +102,7 @@
                 <data android:mimeType="*/*" android:pathPattern=".*\\.nds" />
                 <!-- A ROM hack's BPS patch: PATCH A ROM (RomPatchFlow). -->
                 <data android:mimeType="*/*" android:pathPattern=".*\\.bps" />
+                <data android:mimeType="*/*" android:pathPattern=".*\\.xdelta" />
                 <!-- A game kit (docs/plans/game-kits.md): GAME KITS asks before adding it (FeatureFlags.gameKits). -->
                 <data android:mimeType="*/*" android:pathPattern=".*\\.pdkit" />
             </intent-filter>

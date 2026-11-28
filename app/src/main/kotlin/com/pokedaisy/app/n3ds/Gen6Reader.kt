@@ -154,6 +154,29 @@ object Gen6Reader {
     )
 
     /**
+     * X Legacy / Y Legacy v1.0 (the games PATCH A ROM builds, [XyLegacyPatch]): X's update 1.5 code with the hack's
+     * changes, so its code is longer (the static module's header 0x4000 later) and the save's blocks sit 0x10 later.
+     * Headless, 2026-11-28: vanilla X and X Legacy booted on one save and dumped on the same spot. The party's first
+     * record, MyStatus (the same name at +0x48), the key items pocket and the zone were each found once in X Legacy's
+     * memory, 0x10 past X's; the hold word reads X's 0x3D1 on the field there; the field object's root is X's address
+     * with X's pointer, and the camera's chain from it ends on the same settings. The battle's controller wasn't
+     * looked at in a battle yet, so it's left out: a battle plays as a plain screen (no BATTLE tab) until it is.
+     */
+    val POKEMON_X_LEGACY = Config(
+        party = POKEMON_X_USA.party + 0x10,
+        partyStride = POKEMON_X_USA.partyStride,
+        partyStatsAt = POKEMON_X_USA.partyStatsAt,
+        myStatus = POKEMON_X_USA.myStatus + 0x10,
+        bag = POKEMON_X_USA.bag + 0x10,
+        zone = POKEMON_X_USA.zone + 0x10,
+        pockets = POKEMON_X_USA.pockets,
+        staticModule = 0x012BA000,
+        fieldMenuRoot = POKEMON_X_USA.fieldMenuRoot,
+        fieldHold = POKEMON_X_USA.fieldHold + 0x10,
+        camera = POKEMON_X_USA.camera,
+    )
+
+    /**
      * Omega Ruby / Alpha Sapphire (USA, Rev 2 carts): X's structures at their own addresses, the same in both (headless,
      * 2026-11-17, n3ds_dump on the players' saves: an Omega Ruby one in Slateport's Pokemon Center, an Alpha Sapphire one
      * in Littleroot). The live party (Azelf Lv100 219 / 300 HP decoded with its stats at +0x158, as X's), the bag's five
@@ -387,6 +410,7 @@ object Gen6Reader {
     fun configFor(titleId: Long): Config? = when (titleId) {
         // Y: X's code and memory, every address X's (headless on one save, 2026-11-15).
         N3dsCart.POKEMON_X_USA, N3dsCart.POKEMON_Y_USA -> POKEMON_X_USA
+        N3dsCart.POKEMON_X_LEGACY, N3dsCart.POKEMON_Y_LEGACY -> POKEMON_X_LEGACY
         N3dsCart.POKEMON_OR_USA, N3dsCart.POKEMON_AS_USA -> POKEMON_ORAS_USA
         // Moon's addresses: Sun reads the Moon save at every one of them (headless, 2026-11-17).
         N3dsCart.POKEMON_SUN_USA, N3dsCart.POKEMON_MOON_USA -> POKEMON_SM_USA

@@ -303,6 +303,47 @@ were checked through this path (2026-11-15).
   - bag pockets: items 0x08C67554, key items 0x08C67B94, TMs 0x08C67D14, medicine 0x08C67EBC, berries 0x08C67FBC
     (u16 item, u16 count each).
 
+## X Legacy / Y Legacy (2026-11-28)
+
+Hacks of X / Y that ship as a patch set (`X_Legacy_V1.0_patches.zip`), never as a game. PATCH A ROM takes the zip (also
+through ADD A ROM FILE) and builds the game from the player's own decrypted X / Y as a new `.3ds` beside it
+(`XyLegacyPatch`, `N3dsImage`, `N3dsImageWriter`; about 24 s a game on the Mac, 1.8 GB written):
+
+- The zip: `_legacy_hardware_identity.json` (which game, the new title id), `_base_manifest.json` (the base's files and
+  sizes), `exheader.bin.bps` / `plain.bin.bps`, and `exefs.7z` / `romfs.7z` with one `.bps` per changed file (the code's
+  against the unpacked `.code`: the 3DS's backwards LZ, `N3dsImage.unpackCode`) plus two `.garcpatch` files.
+- A `.garcpatch` is a zip: `manifest.json` (`XY-GARC-PATCH-2`: per archive member `copy_packed`, or `rebuild_raw` with a
+  delta or an XOR against the unpacked member) and the blobs, zlib-packed. A delta is "RDP2" (copy from the source /
+  bytes of its own); a rebuilt LZ11 member comes with a "LZR2" recipe (the packed stream's flag bytes and back-reference
+  tokens), so the member packs back to the hack's exact bytes. The archive's header, FATB entries and FIMB size are
+  rewritten from the manifest; the whole archive's SHA-256 is in the manifest and is checked as it's written.
+- The result is one partition (the game) under the hack's own title id (X Legacy `000400000E4C3100`, Y Legacy
+  `000400000E4C3200`): its own save folder, states and settings, vanilla X / Y untouched. The code is stored unpacked
+  (the extended header's flag cleared). Every hash a console checks is worked out (extended header, ExeFS, the RomFS's
+  three levels), though Azahar checks none.
+- Checked: every BPS's CRCs and both archives' SHA-256 for X and for Y (`XyLegacyPatchTest`, opt-in:
+  `POKEDAISY_XY_LEGACY=1`); the built X Legacy booted in n3ds_dump to its language screen ("Ver. 1.5"), formatted its own
+  save (X's format), and loaded a vanilla X save to the field.
+- Memory (`Gen6Reader.POKEMON_X_LEGACY`): the hack is built on X's update 1.5 code, so the static module's header is at
+  0x012BA000 (X 0x012B6000) and the save's blocks sit 0x10 later (party 0x08CE1CF8, MyStatus 0x08C79C3C, bag 0x08C67164,
+  zone 0x08C670AE, the hold word 0x08D03410); the field object's root and the camera's chain are X's. Found by booting
+  vanilla X and X Legacy on one save and comparing dumps. **The battle's controller isn't mapped yet** (no battle was
+  played headless): a battle plays as a plain screen, no BATTLE tab.
+  Y Legacy read at the same addresses on the same save (modules at 0x012BA000, the party's first record, the name,
+  0x3D1, the zone, the root's pointer, the key items).
+- Its text, zones and icons are read from its own RomFS like X's (the hack changes text and zone files, not the icon
+  archive), so names follow the hack.
+
+## Texture packs (2026-11-28)
+
+A 3DS game's library menu has TEXTURE PACK: a Citra / Azahar pack's zip (`pack.json` + `tex1_<w>x<h>_<hash>_<format>_mip0.png`
+files in any folders) is unpacked into `n3ds/load/textures/<program id>/` for that game (`N3dsTexturePack`), and a game
+with textures there boots with Azahar's `custom_textures` on (`N3dsNative.setCustomTextures`; loaded as the game asks
+for them, never preloaded). Only the pictures and `pack.json` are taken (a pack's `<title id>.ini` is the desktop
+emulator's settings: left out); entries are checked for name, place, size and count. A pack is added per game: Azahar
+looks under the running program's id, so X Legacy needs the pack added to it, not to X. REMOVE deletes the folder.
+Not yet tried on a device: whether a pack's pictures show is the emulator's work and needs the Thor.
+
 ## Pokemon Y (2026-11-15)
 
 Y (USA, title 0004000000055E00, `CTR-P-EK2A`) plays as X does: `N3dsCart.POKEMON_Y_USA`, `GameKind.POKEMON_Y` (`isXy` for
