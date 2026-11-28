@@ -3,7 +3,7 @@ title: Map
 summary: The game's own region map with you on it, a map of the cave or building you're in with all its floors, tapping a spot to name it, and finding any town or route from the PLACES list.
 section: companion
 order: 6
-keywords: [town map, region map, area map, cave map, dungeon map, building map, floor, floors, basement, upstairs, downstairs, inside, location, where am i, places, route, city, fly, sevii, islands, find, free flight, take off, land, fly over, scenic, bird, flight area, visited, where you've been, anywhere]
+keywords: [town map, region map, area map, route map, town area, cave map, dungeon map, building map, floor, floors, basement, upstairs, downstairs, inside, location, where am i, places, route, city, fly, sevii, islands, find, free flight, take off, land, fly over, scenic, bird, flight area, visited, where you've been, anywhere]
 ---
 
 The `MAP` tab is the game's town map, always open. It answers "where am I?" at a glance and "where is that town the guide mentioned?" in two taps, without digging the map out of your bag.
@@ -31,6 +31,8 @@ In the GBA games (FireRed, LeafGreen, Emerald, Ruby, Sapphire in every language,
 - The magnifier shows the map at the game's own size around you. Drag it to look around, and tap the magnifier again to see the whole floor.
 - Pinch with two fingers to zoom in or out to any size in between, up to four times the game's size. Pinching all the way out shows the whole floor again.
 - `REGION MAP` takes you to the region map, and `AREA MAP` there takes you back. Your pick holds until you leave for somewhere else; the next cave or building starts on its own map again.
+
+In Red, Blue, Yellow, Gold, Silver and Crystal, towns and routes have an AREA map too. There the `MAP` tab stays on the region map, and `AREA MAP` opens the map you're on with your head on it, the maps joined to it drawn a little darker around its edges. Your pick holds on every town and route until you change it back with `REGION MAP`.
 
 The HUD's minimap follows the same pick: in a big cave or building it shows the floor around you, zoomed out to about three screens of it, with the floor's name next to the place's. Tap it for the whole floor.
 

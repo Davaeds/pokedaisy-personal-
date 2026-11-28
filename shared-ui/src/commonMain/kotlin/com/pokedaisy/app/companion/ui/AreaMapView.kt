@@ -50,23 +50,28 @@ import kotlinx.coroutines.withContext
  * Which map the MAP tab and the HUD's minimap show while the player is in an area with a map of its own (AreaMap.kt):
  * on a large floor the AREA map, on a small room of it the region map ([AreaMap.Area.opensOn]); REGION MAP / AREA MAP
  * switch, and the pick holds on every floor of the area. Shared by both screens; a new area starts on its default again.
+ * Outdoors (a Game Boy town or route) the region map comes first, and a pick holds on every town and route until the
+ * player picks again: walking from a route into a town keeps the AREA map.
  */
 object AreaMapChoice {
     /** The area the player picked a map in (its key) and whether that pick was the AREA map; null = none yet. */
     private var picked by mutableStateOf<Pair<AreaMap.MapId?, Boolean>?>(null)
+    /** Outdoors: the AREA map picked. */
+    private var outdoorArea by mutableStateOf(false)
 
     /** The area's key: its first floor (the same whichever floor the player is on). */
     private fun key(area: AreaMap.Area) = area.floors.firstOrNull()?.id
 
     fun showsArea(area: AreaMap.Area?, here: AreaMap.MapId): Boolean {
         if (area == null) return false
+        if (area.outdoor) return outdoorArea
         val p = picked
         return if (p != null && p.first == key(area)) p.second else area.opensOn(here)
     }
-    fun showRegion(area: AreaMap.Area) { picked = key(area) to false }
-    fun showArea(area: AreaMap.Area) { picked = key(area) to true }
+    fun showRegion(area: AreaMap.Area) { if (area.outdoor) outdoorArea = false else picked = key(area) to false }
+    fun showArea(area: AreaMap.Area) { if (area.outdoor) outdoorArea = true else picked = key(area) to true }
     /** Back to each floor's default (previews and tests). */
-    fun reset() { picked = null }
+    fun reset() { picked = null; outdoorArea = false }
 }
 
 /** The area the player is in, when it's worth a map ([AreaMap.Area.worthShowing]); null outdoors and in a small
@@ -110,7 +115,10 @@ fun AreaMapPane(area: AreaMap.Area, snapshot: SnapshotView, onRegion: () -> Unit
     val floor = area.floors[shown]
     val onFloor = floor.id == here
     // The point the zoomed view centres on (in map pixels): the player, or the floor's middle on another floor.
-    val focus by rememberUpdatedState(if (onFloor) Offset(snapshot.x * 16 + 8f, snapshot.y * 16 + 8f) else null)
+    // A town's or route's picture has its neighbours round it: the map starts at the floor's origin.
+    val px = (snapshot.x + floor.originX) * 16 + 8f
+    val py = (snapshot.y + floor.originY) * 16 + 8f
+    val focus by rememberUpdatedState(if (onFloor) Offset(px, py) else null)
     val image = rememberAreaImage(floor.id)
     val style = MapLabelStyle.of(snapshot.game)
     val head = regionMapBitmap(style.headAsset(snapshot.playerGender, snapshot.game))
@@ -119,7 +127,7 @@ fun AreaMapPane(area: AreaMap.Area, snapshot: SnapshotView, onRegion: () -> Unit
     Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(u * 4)) {
         // The place and floor, REGION MAP, ZOOM: a bar over the map (the map stays whole under it).
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 4)) {
-            OptionTitleWindow(gameCase(snapshot.location.mapSecName).ifEmpty { " " }, m, Modifier.weight(1f), trailing = floor.label)
+            OptionTitleWindow(gameCase(snapshot.location.mapSecName).ifEmpty { " " }, m, Modifier.weight(1f), trailing = floor.label.ifEmpty { null })
             if (!onFloor) OptionButton(tr("ME"), m, emphasis = true, onClick = { area.indexOf(here).takeIf { it >= 0 }?.let { shown = it } })
             OptionButton(tr("REGION MAP"), m, onClick = onRegion)
             OptionButton(
@@ -163,7 +171,7 @@ fun AreaMapPane(area: AreaMap.Area, snapshot: SnapshotView, onRegion: () -> Unit
                     image, dstOffset = IntOffset(left.toInt(), top.toInt()), dstSize = IntSize(w.toInt(), h.toInt()),
                     filterQuality = FilterQuality.None,
                 )
-                if (onFloor) drawHead(headImage, left + (snapshot.x * 16 + 8) * s, top + (snapshot.y * 16 + 8) * s, maxOf(s, gbaPx), style.cursorColor)
+                if (onFloor) drawHead(headImage, left + px * s, top + py * s, maxOf(s, gbaPx), style.cursorColor)
             }
         }
         // A button per floor: the one shown red, the player's with their pin. Big enough to hit: the buttons share the
@@ -240,6 +248,10 @@ internal fun HudAreaMap(snapshot: SnapshotView, mapW: Int, mapH: Int, u: Dp, mod
         value = withContext(Dispatchers.IO) { runCatching { AreaMaps.miniImage(id)?.imageBitmap() }.getOrNull() }
     }
     val img = image ?: return
+    // A town's or route's picture has its neighbours round it ([AreaMap.Floor.originX]).
+    val floor = AreaMaps.cachedArea(id)?.floors?.firstOrNull { it.id == id }
+    val ox = floor?.originX ?: 0
+    val oy = floor?.originY ?: 0
     val style = MapLabelStyle.of(snapshot.game)
     val head = regionMapBitmap(style.headAsset(snapshot.playerGender, snapshot.game))
     val headImage = remember(head) { head }
@@ -250,8 +262,8 @@ internal fun HudAreaMap(snapshot: SnapshotView, mapW: Int, mapH: Int, u: Dp, mod
             val w = img.width * s
             val h = img.height * s
             val cell = AreaMaps.MINI_SCALE
-            val px = (snapshot.x * cell + cell / 2f) * s
-            val py = (snapshot.y * cell + cell / 2f) * s
+            val px = ((snapshot.x + ox) * cell + cell / 2f) * s
+            val py = ((snapshot.y + oy) * cell + cell / 2f) * s
             fun place(len: Float, room: Float, focus: Float) =
                 if (len <= room) (room - len) / 2 else (room / 2 - focus).coerceIn(room - len, 0f)
             // Whole GBA pixels, so the map's pixels stay even.

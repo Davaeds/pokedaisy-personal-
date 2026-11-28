@@ -700,6 +700,10 @@ change to any of the places listed under "Where it's decided" updates its rows h
     area is the indoor maps joined by warps with the same town map name or tileset, floors named by map id (Mt. Moon 1F, B1F,
     B2F ... Silph Co. 1F-11F). Celadon Mart keeps the region map (a shop). French / Italian / Spanish Yellow likely read the
     same way but weren't tried (no cart here). `Gen1AreaMapTest`.
+    Towns and routes too on both (2026-11-28): the current map stitched with the maps its header connects (pret's
+    `connection` macro: the neighbour's scroll byte is -2 x the offset), each neighbour cut to a band of 5 blocks and dimmed,
+    one floor whose `originX` / `originY` place the player; `Area.outdoor` keeps the region map first (`opensOn` false) and
+    `AreaMapChoice` remembers AREA for every town and route.
 37. Heartfelt Gold (1.0.15, and its Zoomed In camera patch; 2026-11-16) is hg-engine over the US HeartGold, its header the
     retail cart's (`IPKE` rev 0), so the native side runs it as HeartGold: told apart by its header's ARM9 size and overlay
     count (`HeartfeltGold.matches`). Its RAM is the US cart's (sSaveDataPtr, sFieldSysPtr), each column checked headless on
