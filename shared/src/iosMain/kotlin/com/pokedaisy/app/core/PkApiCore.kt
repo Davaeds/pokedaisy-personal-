@@ -12,6 +12,7 @@ import com.pokedaisy.app.companion.data.InProcessReader
 import com.pokedaisy.app.companion.data.EmulatorCore
 import com.pokedaisy.app.companion.data.RomArt
 import com.pokedaisy.app.core.pkapi.pk_api_call
+import com.pokedaisy.app.core.pkapi.pk_api_call6
 import com.pokedaisy.app.core.pkapi.pk_api_look_blocks
 import com.pokedaisy.app.core.pkapi.pk_api_look_repalette
 import com.pokedaisy.app.core.pkapi.pk_api_look_refresh
@@ -148,6 +149,8 @@ object PkApiCore : EmulatorCore, RomOptionPatcher, GameCalls, FlightCore, Follow
     fun callSafe(): Boolean = pk_api_call_safe()
     override fun call(fn: Long, a0: Int, a1: Int, a2: Int, a3: Int): Long =
         pk_api_call(fn.toUInt(), a0.toUInt(), a1.toUInt(), a2.toUInt(), a3.toUInt())
+    override fun call6(fn: Long, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5: Int): Long =
+        pk_api_call6(fn.toUInt(), a0.toUInt(), a1.toUInt(), a2.toUInt(), a3.toUInt(), a4.toUInt(), a5.toUInt())
     override fun read(addr: Long, len: Int): ByteArray = InProcessReader.readCoreMemory(addr, len)
     override fun rom(off: Long, len: Int): ByteArray? = romRead(off, len)
     override fun write(addr: Long, bytes: ByteArray): Boolean {

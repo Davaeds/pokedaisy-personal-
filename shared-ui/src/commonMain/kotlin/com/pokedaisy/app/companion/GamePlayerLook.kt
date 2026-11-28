@@ -63,7 +63,7 @@ class GamePlayerLook(
             // Together refused (all or none): one of the two doesn't match. The look alone first; if that's the one
             // refused, the pin may still fit on its own.
             lookIn = replace(look) >= 0
-            if (!lookIn) pinIn = replace(listOf(pin.block)) >= 0
+            if (!lookIn) pinIn = replace(pin.blocks) >= 0
         }
         installed = patch.takeIf { lookIn }
         if (!lookIn) Logs.i("player look: the ROM didn't match, left as it is")

@@ -119,6 +119,28 @@ class GamePlayerLookTest {
         assertEquals(pin, look.pin)
     }
 
+    @Test fun multiBlockWildPinInstallsAllBlocksWithOrWithoutLook() {
+        val core = Core()
+        val results = mutableListOf<Pair<WildPin.Pin?, Boolean>>()
+        val look = GamePlayerLook(core) { pin, installed -> results += pin to installed }
+        val day = ByteArray(48).also { b -> for (i in 0 until 12) { b[i * 4] = 2; b[i * 4 + 1] = 3; b[i * 4 + 2] = 16 } }
+        val night = ByteArray(48).also { b -> for (i in 0 until 12) { b[i * 4] = 2; b[i * 4 + 1] = 4; b[i * 4 + 2] = 16 } }
+        val pin = WildPin.pin(16, 0, 11, 0, listOf(WildPin.Slots(0x0919063CL, day), WildPin.Slots(0x091905E8L, night)))!!
+        val hero = PlayerLook.Patch(listOf(PlayerLook.Block(0x20, -1, byteArrayOf(1, 2))), emptyList(), null)
+
+        look.select(hero)
+        look.selectPin(pin)
+        assertTrue(look.service())
+        assertContentEquals(intArrayOf(0x08000020, 0x0919063C, 0x091905E8), core.addresses)
+        assertEquals(pin to true, results.last())
+
+        // Look rejected -> all pin blocks still install alone.
+        core.rejectAddress = 0x08000020
+        assertTrue(look.service(force = true))
+        assertContentEquals(intArrayOf(0x0919063C, 0x091905E8), core.addresses)
+        assertEquals(pin to true, results.last())
+    }
+
     private class Core : PlayerLookCore {
         var reject = false
         /** Reject any call with more blocks than this. */

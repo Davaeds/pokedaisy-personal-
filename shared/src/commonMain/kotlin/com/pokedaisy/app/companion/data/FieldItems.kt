@@ -1030,6 +1030,8 @@ data class ItemUseOutcome(val result: ItemUseResult, val steps: Int = 0, val swa
  * never returned; [read] reads memory (ROM or RAM); [write] writes RAM. The emu thread, between frames. */
 interface GameCalls {
     fun call(fn: Long, a0: Int = 0, a1: Int = 0, a2: Int = 0, a3: Int = 0): Long
+    /** Calls a Thumb function with 6 arguments (r0-r3 plus two stack words `[sp+0]`, `[sp+4]`), or -1 if unsupported. */
+    fun call6(fn: Long, a0: Int = 0, a1: Int = 0, a2: Int = 0, a3: Int = 0, a4: Int = 0, a5: Int = 0): Long = -1L
     fun read(addr: Long, len: Int): ByteArray
     fun write(addr: Long, bytes: ByteArray): Boolean
 

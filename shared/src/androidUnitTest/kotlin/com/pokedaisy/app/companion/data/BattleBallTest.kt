@@ -63,6 +63,95 @@ class BattleBallTest {
         assertNull(BattleBall.find(LittleEndianBytes(ByteArray(0x40000)), 0x08030750L, 0x03004FE0L))
     }
 
+    @Test
+    fun gccExpansionHeartAndSoulV206() {
+        val rom = File("/Users/gal/Desktop/heartandsoul2/Poke\u0301mon Heart and Soul (v2.0.6).gba")
+            .takeIf { it.isFile }
+            ?: File("/Users/gal/Desktop/heartandsoul2/Pokémon Heart and Soul (v2.0.6).gba").takeIf { it.isFile }
+            ?: return
+        val f = BattleBall.find(rom.toOkioPath(), NATIVE_HEART_AND_SOUL.completeWhenChoseItem, NATIVE_HEART_AND_SOUL.battlerControllerFuncs)!!
+        assertEquals("03002F54", hex(f.controllerFuncs))
+        assertEquals("0805AA90", hex(f.openBag))
+        assertEquals("0805A95C", hex(f.completeWhenChose))
+        assertEquals("02006E2C", hex(f.itemIdVar))
+        assertEquals("020339DC", hex(f.paletteFade))
+        assertEquals("0819BFEC", hex(f.beginNormalPaletteFade))
+    }
+
+    @Test
+    fun gccExpansionSyntheticRom() {
+        val rom = ByteArray(0x4000)
+        fun put16(at: Int, v: Int) { rom[at] = v.toByte(); rom[at + 1] = (v shr 8).toByte() }
+        fun put32(at: Int, v: Long) { for (i in 0..3) rom[at + i] = (v shr (8 * i)).toByte() }
+        fun ldrPc(at: Int, reg: Int, pool: Int) = put16(at, 0x4800 or (reg shl 8) or ((pool - ((at + 4) and 3.inv())) shr 2))
+        fun putBl(at: Int, tgt: Int) {
+            val d = (tgt - (at + 4)) shr 1
+            put16(at, 0xF000 or ((d shr 11) and 0x7FF))
+            put16(at + 2, 0xF800 or (d and 0x7FF))
+        }
+
+        val ctl = 0x03002F54L
+        val gMain = 0x03005BD8L
+        val paletteFade = 0x020339DCL
+        val itemId = 0x02006E2CL
+        val battleMain = 0x08003001L
+
+        // BeginNormalPaletteFade at 0x2000: push {r4-r7, lr}; ldr r4, =gPaletteFade; ...
+        val bnpf = 0x2000
+        put16(bnpf, 0xB5F0)
+        ldrPc(bnpf + 2, 4, bnpf + 0x10)
+        put16(bnpf + 4, 0x7BE6)
+        put32(bnpf + 0x10, paletteFade)
+
+        // CompleteWhenChoseItem at 0x1000 (gcc hoists ldr before push {r4, lr})
+        val cwci = 0x1000
+        ldrPc(cwci + 0x00, 2, cwci + 0x30) // gMain
+        ldrPc(cwci + 0x02, 3, cwci + 0x34) // BattleMainCB2
+        put16(cwci + 0x04, 0x6852)
+        put16(cwci + 0x06, 0xB510)
+        ldrPc(cwci + 0x10, 3, cwci + 0x38) // gPaletteFade
+        put16(cwci + 0x12, 0x7BDB)         // ldrb r3, [r3, #15]
+        ldrPc(cwci + 0x18, 3, cwci + 0x3C) // gSpecialVar_ItemId
+        put16(cwci + 0x1A, 0x0020)
+        put16(cwci + 0x1C, 0x2101)
+        put16(cwci + 0x1E, 0x881A)         // ldrh r2, [r3, #0]
+        put32(cwci + 0x30, gMain)
+        put32(cwci + 0x34, battleMain)
+        put32(cwci + 0x38, paletteFade)
+        put32(cwci + 0x3C, itemId)
+
+        // OpenBagAndChooseItem at 0x1100 (AFTER CompleteWhenChoseItem, ldr hoisted before push {lr})
+        val openBag = 0x1100
+        ldrPc(openBag + 0x00, 3, openBag + 0x24) // gPaletteFade
+        put16(openBag + 0x02, 0x7BDB)
+        put16(openBag + 0x04, 0xB500)
+        ldrPc(openBag + 0x0C, 3, openBag + 0x28) // controllerFuncs
+        ldrPc(openBag + 0x0E, 2, openBag + 0x2C) // CompleteWhenChoseItem|1
+        put16(openBag + 0x10, 0x50C2)
+        put32(openBag + 0x24, paletteFade)
+        put32(openBag + 0x28, ctl)
+        put32(openBag + 0x2C, 0x08000000L + cwci + 1)
+
+        // PlayerHandleChooseItem at 0x0800
+        val handle = 0x0800
+        put16(handle + 0x00, 0xB510)
+        put16(handle + 0x02, 0x2001)
+        put16(handle + 0x04, 0x4240)
+        putBl(handle + 0x08, bnpf)
+        ldrPc(handle + 0x10, 3, handle + 0x24) // controllerFuncs
+        ldrPc(handle + 0x12, 1, handle + 0x28) // OpenBagAndChooseItem|1
+        put32(handle + 0x24, ctl)
+        put32(handle + 0x28, 0x08000000L + openBag + 1)
+
+        val f = BattleBall.find(LittleEndianBytes(rom), 0x08000000L + cwci + 1, ctl)!!
+        assertEquals(ctl, f.controllerFuncs)
+        assertEquals(0x08000000L + openBag, f.openBag)
+        assertEquals(0x08000000L + cwci, f.completeWhenChose)
+        assertEquals(itemId, f.itemIdVar)
+        assertEquals(paletteFade, f.paletteFade)
+        assertEquals(0x08000000L + bnpf, f.beginNormalPaletteFade)
+    }
+
     private fun ball(id: Int, n: Int) = ItemView(id, "B$id", n, null, pocket = POCKET_POKE_BALLS)
 
     @Test

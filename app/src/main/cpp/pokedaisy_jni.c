@@ -507,6 +507,13 @@ Java_com_pokedaisy_app_MgbaCore_pkCall(JNIEnv* env, jobject thiz, jlong fn, jint
     return (jlong) pk_api_call((uint32_t) fn, (uint32_t) a0, (uint32_t) a1, (uint32_t) a2, (uint32_t) a3);
 }
 
+JNIEXPORT jlong JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkCall6(JNIEnv* env, jobject thiz, jlong fn, jint a0, jint a1, jint a2, jint a3,
+                                        jint a4, jint a5) {
+    return (jlong) pk_api_call6((uint32_t) fn, (uint32_t) a0, (uint32_t) a1, (uint32_t) a2, (uint32_t) a3,
+                                (uint32_t) a4, (uint32_t) a5);
+}
+
 // FREE FLIGHT (pk_flight.h): the game's functions through pk_call.
 // The game's addresses (FlightFns.words(), PK_FLIGHT_WORDS of them), or null to switch it off. Emu thread.
 JNIEXPORT void JNICALL
