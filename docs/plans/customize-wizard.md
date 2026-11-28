@@ -1,6 +1,6 @@
 # CUSTOMIZE: a wizard for 1.7.0's look settings: plan
 
-Status: phase 1 built (2026-11-28): Settings > LOOK > CUSTOMIZE on the top screen, steps VIEW, COLORS, IN A GAME, TEXT, TAB BAR
+Status: phases 1-3 built (2026-11-28; see "Phases 2 and 3 as built" at the end). Phase 1: Settings > LOOK > CUSTOMIZE on the top screen, steps VIEW, COLORS, IN A GAME, TEXT, TAB BAR
 and ALL SET, the invented companion, two screens and both one-screen layouts (`CustomizeActivity`, `CustomizeScreen.kt`,
 `CustomizeWizard.kt`, `InventedCompanion.kt`; ui-preview `customize-*`). The user's answers to the plan's questions are under
 "Decisions" at the end. What phase 1 changed from the plan below is under "Built differently". For 1.7.0. The user's idea: one guided walk through everything 1.7.0 added to how the
@@ -214,3 +214,23 @@ font shows in the wizard by itself.
 3. **The one-time ask**: one CUSTOMIZE ask for players updating to 1.7.0 (and the last step of first-time setup) replaces
    `AppViewIntro` and `BattleStyleIntro`.
 4. **Library steps in a game**: left out (LIBRARY VIEW, MENU BAR, APP BACKGROUND). In a game the wizard changes the companion's look.
+
+## Phases 2 and 3 as built (2026-11-28)
+
+- **In a game** (phase 2): the companion SETTINGS' LOOK > CUSTOMIZE (`CompanionSettings.customize`). `PokeDaisyActivity.openCustomize`
+  adds `CustomizeHost` to the activity's own window (focusable wherever the stage is: keys and Compose focus work), the game held
+  by `EmulatorEngine.pausedByMenu` (co-op's hold: no frame, no sound; saves / suspend / sleep / stop still served). With the companion
+  on the other screen (two screens, not swapped, not a DS / 3DS game) that companion draws the preview over the live game
+  (`CustomizeLive`) and comes back on SETTINGS' CUSTOMIZE row after; otherwise the split (swapped, one screen, CLOSE COMPANION).
+  The game's buttons as bound (`customizeTakes`); leaving the game (pause) closes it with the picks kept. `previewTab` follows the
+  step through `CustomizePreview` as from the library.
+- **The rest** (phase 3): PICTURES (COMPANION BACKGROUND, + APP BACKGROUND from the library; ADD A PICTURE opens MY LOOK alone,
+  `SettingsActivity.SCREEN_MY_LOOK`; in a game a line points there), HOME (its cards, tiles that each toggle: `WizardQuestion.multi`),
+  BATTLE (BATTLE STYLE, the preview is `BattleStylePreview` since there's no battle), LIBRARY (from the library only: LIBRARY VIEW,
+  MENU BAR, MENU BAR SIZE, seen once CUSTOMIZE closes). Settings kept in Prefs go through `CustomizeWizard.prefs` (+ `rev` for
+  Compose) and `LookSnapshot`'s new fields; the preview's HOME / battle style read the wizard (`PreviewSettings`). ALL SET's SAVE AS A
+  THEME (`ThemeFiles.create` + the added font and pictures, not worn). First-time setup's last step MAKE IT YOURS (`SetupState.Step.LOOK`).
+  With `modernLook` on, the Library's BATTLE STYLE ask is gone (CUSTOMIZE's BATTLE step and setup's step ask instead; iOS keeps it).
+- **Not done**: which tabs are on the bar (TAB BAR's page), HOME's shortcuts, the invented region map for MAP, a foldable's split
+  (`FoldPosture`), the docs' screenshots of the wizard (`DocsShots`), a device run of the in-game host.
+

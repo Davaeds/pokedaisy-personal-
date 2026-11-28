@@ -26,7 +26,8 @@ import com.pokedaisy.app.companion.ui.theme.AppTheme
  * CUSTOMIZE from the top-screen Settings (docs/plans/customize-wizard.md): the wizard on this screen and the preview companion,
  * over the invented save ([InventedCompanion]), on the second one ([LauncherSecondScreen]); on one screen the two side by side
  * (sideways) or one over the other (upright) - [CustomizeLayout]. Every pick is put on and saved at once, so finishing is
- * just closing. The game's buttons: the D-pad and A on the tiles, B back a step, L / R a step, Y SEE BEFORE, X FULL VIEW.
+ * just closing. The game's buttons: the D-pad and A on the tiles, B back a step, L / R a step, Y SEE BEFORE, X FULL VIEW,
+ * START to ALL SET.
  */
 class CustomizeActivity : ComponentActivity() {
     private lateinit var wizard: CustomizeWizard
@@ -46,7 +47,13 @@ class CustomizeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         InventedCompanion.install()
-        wizard = CustomizeWizard()
+        wizard = CustomizeWizard(prefs = Prefs(this)).also { w ->
+            // ADD A PICTURE: MY LOOK on its own, BACK coming back to this step (the pictures are read again on resume).
+            w.openMyLook = {
+                startActivity(android.content.Intent(this, SettingsActivity::class.java)
+                    .putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_MY_LOOK))
+            }
+        }
         setContent { AppTheme { Root() } }
     }
 
@@ -77,7 +84,8 @@ class CustomizeActivity : ComponentActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val wizardKey = when (event.keyCode) {
-            KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y -> true
+            KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y,
+            KeyEvent.KEYCODE_BUTTON_START -> true
             else -> false
         }
         // A pop-up (KEEP YOUR CHANGES?) has the buttons to itself.
@@ -87,6 +95,7 @@ class CustomizeActivity : ComponentActivity() {
             KeyEvent.KEYCODE_BUTTON_R1 -> wizard.next()
             KeyEvent.KEYCODE_BUTTON_Y -> wizard.toggleBefore()
             KeyEvent.KEYCODE_BUTTON_X -> if (!twoScreens) wizard.fullPreview = !wizard.fullPreview
+            KeyEvent.KEYCODE_BUTTON_START -> wizard.goTo(wizard.steps.lastIndex)
         }
         return true
     }

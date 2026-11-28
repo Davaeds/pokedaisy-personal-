@@ -23,7 +23,7 @@ PokeDaisy isn't on the Play Store. You install it from [its website](https://pok
 If you keep your apps in Obtainium, it can install PokeDaisy and keep it up to date instead: see [Install and update with Obtainium](obtainium.md).
 ## First-time setup
 
-The first time you open PokeDaisy with an empty library, it shows `WELCOME TO POKéDAISY`: five short steps, numbered `1 / 5` to `5 / 5` in the corner. Every step is optional. The button at the bottom right says `SKIP` until you've chosen something, then `NEXT`, and `DONE` on the last step. `BACK` goes to the previous step.
+The first time you open PokeDaisy with an empty library, it shows `WELCOME TO POKéDAISY`: a few short steps, numbered in the corner (`1 / 7` and on). Every step is optional. The button at the bottom right says `SKIP` until you've chosen something, then `NEXT`, and `DONE` on the last step. `BACK` goes to the previous step.
 
 Everything you pick here can be changed later in Settings, so don't overthink it.
 
@@ -80,7 +80,11 @@ The library looks much better with box art. Covers come from two free services, 
 
 One key is enough. Tap `SAVE` and PokeDaisy fetches covers for your games (`FETCHING…`). Skip it now and add a key any time in Settings > `COVER ART`.
 
-![Setup's last step: COVER ART (OPTIONAL), with a key box for RetroAchievements and one for SteamGridDB](shots/setup-covers.png "Step 6: add cover art keys")
+![Setup's cover art step: COVER ART (OPTIONAL), with a key box for RetroAchievements and one for SteamGridDB](shots/setup-covers.png "Step 6: add cover art keys")
+
+### Step 7: make it yours
+
+`MAKE IT YOURS (OPTIONAL)` offers `CUSTOMIZE`, which walks you through how PokeDaisy looks, one question at a time, with a preview of each answer (see [Customize: the look, step by step](screen.md#customize-the-look-step-by-step)). When you're done there, setup is back on this step. Skip it now and find `CUSTOMIZE` any time in Settings, in the `LOOK` group.
 
 ### Move your settings to another device
 

@@ -4,6 +4,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.pokedaisy.app.Prefs
+import com.pokedaisy.app.companion.BattleStyle
+import com.pokedaisy.app.companion.HomeCard
+import com.pokedaisy.app.companion.HomeTab
+import com.pokedaisy.app.companion.LibraryLayout
 import com.pokedaisy.app.companion.i18n.tk
 import com.pokedaisy.app.companion.ui.theme.AppColors
 import com.pokedaisy.app.companion.ui.theme.AppFont
@@ -16,6 +21,11 @@ import com.pokedaisy.app.companion.ui.theme.CustomLook
 import com.pokedaisy.app.companion.ui.theme.DarkMode
 import com.pokedaisy.app.companion.ui.theme.DarkModeSetting
 import com.pokedaisy.app.companion.ui.theme.FontChoice
+import com.pokedaisy.app.companion.ui.theme.LookBackground
+import com.pokedaisy.app.companion.ui.theme.LookSlot
+import com.pokedaisy.app.companion.ui.theme.ThemeFiles
+import com.pokedaisy.app.companion.ui.theme.ThemeSpec
+import com.pokedaisy.app.companion.ui.theme.MenuBarPlace
 import com.pokedaisy.app.companion.ui.theme.TabBarPlace
 import com.pokedaisy.app.companion.ui.theme.ThemeStore
 import com.pokedaisy.app.companion.ui.theme.availableThemes
@@ -28,7 +38,11 @@ import com.pokedaisy.app.companion.ui.theme.themeById
  * choices are here; [CustomizeScreen] draws them, [CustomizePreview] the companion beside them, the app's
  * CustomizeActivity hosts both.
  */
-enum class WizardStep(val title: String, val line: String, val previewTab: String, val focus: WizardFocus, val fields: Set<LookField>) {
+enum class WizardStep(
+    val title: String, val line: String, val previewTab: String, val focus: WizardFocus, val fields: Set<LookField>,
+    /** Only from the library / Settings: what it changes is the top screen's, not the companion's (plan's decision 4). */
+    val libraryOnly: Boolean = false,
+) {
     VIEW(
         tk("VIEW"), tk("The whole app's look: pixel art, or smooth and round like the newer games."),
         "PARTY", WizardFocus.WHOLE, setOf(LookField.VIEW, LookField.FONT),
@@ -45,21 +59,42 @@ enum class WizardStep(val title: String, val line: String, val previewTab: Strin
         tk("TEXT"), tk("The letters everywhere in the app: their font and their size."),
         "PARTY", WizardFocus.WHOLE, setOf(LookField.FONT, LookField.SIZE),
     ),
+    PICTURES(
+        tk("PICTURES"), tk("A picture of your own behind the companion, and behind the app's screens."),
+        "PARTY", WizardFocus.WHOLE, setOf(LookField.BACKGROUND),
+    ),
     TAB_BAR(
         tk("TAB BAR"), tk("The companion's tabs: where they sit, how big, and names or icons."),
         "HOME", WizardFocus.TAB_BAR, setOf(LookField.TAB_BAR),
+    ),
+    HOME(
+        tk("HOME"), tk("The companion's first tab: which cards it shows."),
+        "HOME", WizardFocus.WHOLE, setOf(LookField.HOME),
+    ),
+    BATTLE(
+        tk("BATTLE"), tk("The look of the companion's battle screen. Both work the same way."),
+        "BATTLE", WizardFocus.WHOLE, setOf(LookField.BATTLE),
+    ),
+    LIBRARY(
+        tk("LIBRARY"), tk("How the library shows your games, and where its menu bar sits."),
+        "HOME", WizardFocus.WHOLE, setOf(LookField.LIBRARY), libraryOnly = true,
     ),
     DONE(tk("ALL SET"), tk("Here's what you changed. KEEP IT, or put everything back."), "HOME", WizardFocus.WHOLE, emptySet());
 
     /** The preview's summary page for this step: a lot of text to see the font on. */
     val previewMon: Int? get() = if (this == TEXT) 0 else null
+
+    companion object {
+        /** The steps for a run from the library ([inGame] false) or over a game. */
+        fun forPlace(inGame: Boolean): List<WizardStep> = entries.filter { !(inGame && it.libraryOnly) }
+    }
 }
 
 /** The part of the preview a step changes: [WHOLE], or a part it's spotlit on ([CustomizePreview]). */
 enum class WizardFocus { WHOLE, TAB_BAR }
 
 /** What a step changes, for [LookSnapshot.restore] (BEFORE, UNDO ALL) and the DONE page's list. */
-enum class LookField { VIEW, THEME, DARK, FONT, SIZE, TAB_BAR, GAME_COLORS }
+enum class LookField { VIEW, THEME, DARK, FONT, SIZE, TAB_BAR, GAME_COLORS, BACKGROUND, HOME, BATTLE, LIBRARY }
 
 /** One tile of a step: its [label] (an English table key, translated where drawn), whether it's what's on now, what a tap does. */
 class WizardChoice(
@@ -69,6 +104,8 @@ class WizardChoice(
     val font: FontChoice? = null,
     /** What the tile draws above its label; null = the label alone. */
     val art: WizardArt? = null,
+    /** A tile that does something (ADD A PICTURE) rather than set a value: never framed, never "on". */
+    val action: Boolean = false,
     val pick: () -> Unit,
 )
 
@@ -83,14 +120,21 @@ sealed interface WizardArt {
     data class TabSize(val compact: Boolean) : WizardArt
     data class TabShow(val icons: Boolean, val plain: Boolean) : WizardArt
     data class InGame(val gameColors: Boolean) : WizardArt
+    data class Background(val choice: LookBackground, val companion: Boolean) : WizardArt
+    data object AddPicture : WizardArt
+    data class Home(val card: HomeCard) : WizardArt
+    data class Battle(val style: BattleStyle) : WizardArt
+    data class Library(val layout: LibraryLayout) : WizardArt
+    data class MenuBar(val place: MenuBarPlace, val compact: Boolean) : WizardArt
 }
 
-/** A titled row of tiles in a step: THEME and DARK MODE in COLORS. */
-class WizardQuestion(val title: String, val choices: List<WizardChoice>)
+/** A titled row of tiles in a step: THEME and DARK MODE in COLORS. [multi]: each tile on or off by itself (HOME's cards). */
+class WizardQuestion(val title: String, val choices: List<WizardChoice>, val multi: Boolean = false, val note: String? = null)
 
 /** The steps' questions and their choices, read fresh from the look as it is now (Compose state: a pick redraws them). */
 object WizardChoices {
-    fun of(step: WizardStep): List<WizardQuestion> = when (step) {
+    /** [step]'s questions; [wizard] gives the settings kept in the app's prefs (HOME, BATTLE, LIBRARY) and where it runs. */
+    fun of(step: WizardStep, wizard: CustomizeWizard? = null): List<WizardQuestion> = when (step) {
         WizardStep.VIEW -> listOf(
             WizardQuestion(tk("VIEW"), AppView.entries.map { v ->
                 WizardChoice(v.label, AppViews.current == v, art = WizardArt.View(v)) { AppViews.set(v) }
@@ -136,6 +180,55 @@ object WizardChoices {
                 }
             }),
         )
+        WizardStep.PICTURES -> buildList {
+            val add = wizard?.openMyLook
+            fun background(companion: Boolean): WizardQuestion {
+                val now = if (companion) CustomLook.companionBackground else CustomLook.appBackground
+                val options = buildList {
+                    add(LookBackground.DEFAULT)
+                    if (CustomLook.hasPicture(companion)) add(LookBackground.PICTURE)
+                    if (companion && CustomLook.hasPicture(false)) add(LookBackground.SAME_AS_APP)
+                }
+                val tiles = options.map { b ->
+                    WizardChoice(b.label, now == b, art = WizardArt.Background(b, companion)) { CustomLook.setBackground(companion, b) }
+                } + listOfNotNull(add?.let { open ->
+                    WizardChoice(tk("ADD A PICTURE"), false, art = WizardArt.AddPicture, action = true) { open() }
+                })
+                return WizardQuestion(if (companion) tk("COMPANION BACKGROUND") else tk("APP BACKGROUND"), tiles,
+                    note = tk("Add pictures in the library's Settings > MY LOOK.").takeIf { add == null })
+            }
+            add(background(companion = true))
+            if (wizard?.inGame != true) add(background(companion = false))
+        }
+        WizardStep.HOME -> {
+            val on = wizard?.homeCards ?: HomeTab.DEFAULT_CARDS
+            listOf(WizardQuestion(tk("CARDS"), HomeCard.entries.map { c ->
+                WizardChoice(c.label, c.id in on, art = WizardArt.Home(c)) { wizard?.setHomeCards(HomeTab.toggle(on, c.id)) }
+            }, multi = true))
+        }
+        WizardStep.BATTLE -> {
+            val now = wizard?.battleStyle ?: BattleStyle.GEN4
+            listOf(WizardQuestion(tk("BATTLE STYLE"), BattleStyle.entries.map { b ->
+                WizardChoice(b.label, now == b, art = WizardArt.Battle(b)) { wizard?.setBattleStyle(b) }
+            }))
+        }
+        WizardStep.LIBRARY -> {
+            val now = wizard?.libraryLayout ?: LibraryLayout.LIST
+            listOf(
+                WizardQuestion(tk("LIBRARY VIEW"), LibraryLayout.entries.map { l ->
+                    WizardChoice(l.label, now == l, art = WizardArt.Library(l)) { wizard?.setLibraryLayout(l) }
+                }),
+                WizardQuestion(tk("MENU BAR"), MenuBarPlace.entries.map { p ->
+                    WizardChoice(p.label, CustomLook.menuBarPlace == p, art = WizardArt.MenuBar(p, CustomLook.menuBarCompact)) {
+                        CustomLook.changeMenuBar(place = p)
+                    }
+                }),
+                WizardQuestion(tk("MENU BAR SIZE"), listOf(false, true).map { compact ->
+                    WizardChoice(if (compact) tk("COMPACT") else tk("NORMAL"), CustomLook.menuBarCompact == compact,
+                        art = WizardArt.MenuBar(MenuBarPlace.LEFT, compact)) { CustomLook.changeMenuBar(compact = compact) }
+                }),
+            )
+        }
         WizardStep.DONE -> emptyList()
     }
 }
@@ -159,8 +252,16 @@ data class LookSnapshot(
     val tabIcons: Boolean,
     val tabPlain: Boolean,
     val gameColors: Boolean,
+    val appBackground: LookBackground = LookBackground.DEFAULT,
+    val companionBackground: LookBackground = LookBackground.DEFAULT,
+    val menuPlace: MenuBarPlace = MenuBarPlace.AUTO,
+    val menuCompact: Boolean = false,
+    /** Kept in the app's prefs ([CustomizeWizard.prefs]); null = not read (no prefs), left alone by [restore]. */
+    val homeCards: List<String>? = null,
+    val battleStyle: BattleStyle? = null,
+    val libraryLayout: LibraryLayout? = null,
 ) {
-    fun restore(fields: Set<LookField> = LookField.entries.toSet()) {
+    fun restore(fields: Set<LookField> = LookField.entries.toSet(), prefs: Prefs? = null) {
         val store = ThemeStore.current
         if (LookField.VIEW in fields) {
             store?.appView = view.ordinal
@@ -187,6 +288,16 @@ data class LookSnapshot(
             CustomLook.changeTabIcons(tabIcons, tabPlain)
         }
         if (LookField.GAME_COLORS in fields && CompanionSkins.enabled != gameColors) CompanionSkins.change(gameColors)
+        if (LookField.BACKGROUND in fields) {
+            CustomLook.setBackground(false, appBackground)
+            CustomLook.setBackground(true, companionBackground)
+        }
+        if (LookField.LIBRARY in fields) {
+            CustomLook.changeMenuBar(menuPlace, menuCompact)
+            libraryLayout?.let { prefs?.libraryViewMode = it.ordinal }
+        }
+        if (LookField.HOME in fields) homeCards?.let { prefs?.homeCards = it }
+        if (LookField.BATTLE in fields) battleStyle?.let { prefs?.battleStyle = it.id }
     }
 
     /** What's different in [now], as the DONE page lists it: a setting's label, its value here, its value there. */
@@ -201,7 +312,18 @@ data class LookSnapshot(
         add(tk("TAB BAR"), tabPlace.label, now.tabPlace.label)
         add(tk("SIZE"), if (tabCompact) tk("COMPACT") else tk("NORMAL"), if (now.tabCompact) tk("COMPACT") else tk("NORMAL"))
         add(tk("SHOW AS"), showLabel(), now.showLabel())
+        add(tk("COMPANION BACKGROUND"), companionBackground.label, now.companionBackground.label)
+        add(tk("APP BACKGROUND"), appBackground.label, now.appBackground.label)
+        if (homeCards != null && now.homeCards != null) add(tk("HOME TAB"), cardsLabel(homeCards), cardsLabel(now.homeCards))
+        if (battleStyle != null && now.battleStyle != null) add(tk("BATTLE STYLE"), battleStyle.label, now.battleStyle.label)
+        if (libraryLayout != null && now.libraryLayout != null) add(tk("LIBRARY VIEW"), libraryLayout.label, now.libraryLayout.label)
+        add(tk("MENU BAR"), menuPlace.label, now.menuPlace.label)
+        add(tk("MENU BAR SIZE"), if (menuCompact) tk("COMPACT") else tk("NORMAL"), if (now.menuCompact) tk("COMPACT") else tk("NORMAL"))
     }
+
+    /** HOME's cards for the DONE page: their names, or NONE. */
+    private fun cardsLabel(ids: List<String>) =
+        HomeTab.cards(ids).joinToString(" + ") { it.label }.ifEmpty { tk("NONE") }
 
     private fun gameColorsLabel(on: Boolean) = if (on) tk("GAME COLORS") else tk("MY THEME")
     private fun fontLabel() = if (font == AppFont.CUSTOM) customFont?.label ?: AppFont.DEFAULT.label else font.label
@@ -209,7 +331,7 @@ data class LookSnapshot(
     private fun showLabel() = if (!tabIcons) tk("NAMES") else if (tabPlain) tk("PLAIN ICONS") else tk("ICONS")
 
     companion object {
-        fun take(): LookSnapshot {
+        fun take(prefs: Prefs? = null): LookSnapshot {
             val store = ThemeStore.current
             return LookSnapshot(
                 view = AppViews.setting,
@@ -226,6 +348,13 @@ data class LookSnapshot(
                 tabIcons = CustomLook.tabIcons,
                 tabPlain = CustomLook.tabIconsPlain,
                 gameColors = CompanionSkins.enabled,
+                appBackground = CustomLook.appBackground,
+                companionBackground = CustomLook.companionBackground,
+                menuPlace = CustomLook.menuBarPlace,
+                menuCompact = CustomLook.menuBarCompact,
+                homeCards = prefs?.homeCards,
+                battleStyle = prefs?.let { BattleStyle.of(it.battleStyle) },
+                libraryLayout = prefs?.let { LibraryLayout.of(it.libraryViewMode) },
             )
         }
     }
@@ -238,9 +367,46 @@ data class LookChange(val label: String, val was: String, val now: String)
  * One run of the wizard: where it is, the look it started from (UNDO ALL), BEFORE, the full-size preview. Compose state, for
  * the wizard's screen and the preview on the other screen alike.
  */
-class CustomizeWizard(val steps: List<WizardStep> = WizardStep.entries) {
+class CustomizeWizard(
+    val steps: List<WizardStep> = WizardStep.entries,
+    /** The app's prefs, for the settings kept there (HOME's cards, BATTLE STYLE, LIBRARY VIEW); null = those steps show
+     * the defaults and change nothing (previews). */
+    val prefs: Prefs? = null,
+    /** Run over a game: the library's own settings (LIBRARY, APP BACKGROUND) are left out. */
+    val inGame: Boolean = false,
+) {
     /** The look when the wizard opened. */
-    val start: LookSnapshot = LookSnapshot.take()
+    val start: LookSnapshot = LookSnapshot.take(prefs)
+
+    /** Bumped on every write to [prefs] (which Compose can't watch): the tiles and the preview read it. */
+    var rev by mutableIntStateOf(0)
+        private set
+
+    /** ADD A PICTURE: the host opens MY LOOK and comes back (null = this host can't: in a game, a preview). */
+    var openMyLook: (() -> Unit)? = null
+
+    val homeCards: List<String> get() { rev; return prefs?.homeCards ?: HomeTab.DEFAULT_CARDS }
+    val battleStyle: BattleStyle get() { rev; return prefs?.let { BattleStyle.of(it.battleStyle) } ?: BattleStyle.GEN4 }
+    val libraryLayout: LibraryLayout get() { rev; return prefs?.let { LibraryLayout.of(it.libraryViewMode) } ?: LibraryLayout.LIST }
+
+    fun setHomeCards(cards: List<String>) { prefs?.homeCards = cards; rev++ }
+    fun setBattleStyle(style: BattleStyle) { prefs?.battleStyle = style.id; rev++ }
+    fun setLibraryLayout(layout: LibraryLayout) { prefs?.libraryViewMode = layout.ordinal; rev++ }
+
+    /** SAVE AS A THEME can keep files here (MY LOOK's folder is set). */
+    val canSaveTheme: Boolean get() = prefs != null && CustomLook.themesDir != null
+
+    /**
+     * SAVE AS A THEME (ALL SET): the colours worn now as a new theme of the player's, with the added font worn and the pictures
+     * picked as its own ([ThemeFiles]); not worn, so nothing changes on screen. It's in THEME's list from now on.
+     */
+    fun saveAsTheme(): ThemeSpec {
+        val spec = ThemeFiles.create(AppColors.chosen)
+        AppFonts.custom?.takeIf { AppFonts.setting == AppFont.CUSTOM }?.let { ThemeFiles.setFont(spec.id, it) }
+        if (CustomLook.appBackground == LookBackground.PICTURE) ThemeFiles.copyOwnPicture(spec.id, LookSlot.APP)
+        if (CustomLook.companionBackground == LookBackground.PICTURE) ThemeFiles.copyOwnPicture(spec.id, LookSlot.COMPANION)
+        return spec
+    }
 
     var index by mutableIntStateOf(0)
         private set
@@ -286,25 +452,28 @@ class CustomizeWizard(val steps: List<WizardStep> = WizardStep.entries) {
     fun toggleBefore() {
         if (before) { endBefore(); return }
         if (step.fields.isEmpty()) return
-        held = LookSnapshot.take()
-        start.restore(step.fields)
+        held = LookSnapshot.take(prefs)
+        start.restore(step.fields, prefs)
+        rev++
         before = true
     }
 
     private fun endBefore() {
         if (!before) return
-        held?.restore(step.fields)
+        held?.restore(step.fields, prefs)
         held = null
+        rev++
         before = false
     }
 
     /** What changed since the wizard opened (with BEFORE off). */
-    fun changes(): List<LookChange> = start.changes(LookSnapshot.take())
+    fun changes(): List<LookChange> { rev; return start.changes(LookSnapshot.take(prefs)) }
 
     /** UNDO ALL: everything back as it was when the wizard opened. */
     fun undoAll() {
         endBefore()
-        start.restore()
+        start.restore(prefs = prefs)
+        rev++
         pulse++
     }
 

@@ -45,11 +45,12 @@ internal class SetupState(
     entered: (SetupState, Step) -> Unit = { _, _ -> },
     exited: (SetupState, com.pokedaisy.app.companion.SetupFlow.Exit) -> Unit = { _, _ -> },
 ) {
-    enum class Step { RESTORE, ROMS, SAVES, BUTTONS, MEDIA, COVERS }
+    enum class Step { RESTORE, ROMS, SAVES, BUTTONS, MEDIA, COVERS, LOOK }
 
-    /** The steps shown: GAME MEDIA only while ScreenScraper is on. */
+    /** The steps shown: GAME MEDIA only while ScreenScraper is on, MAKE IT YOURS (CUSTOMIZE) only with its batch on. */
     val flow = com.pokedaisy.app.companion.SetupFlow(
-        Step.entries.filter { (it != Step.MEDIA || ScreenScraperClient.enabled) && (it != Step.RESTORE || com.pokedaisy.app.companion.FlaggedFeatures.settingsPlus) },
+        Step.entries.filter { (it != Step.MEDIA || ScreenScraperClient.enabled) && (it != Step.RESTORE || com.pokedaisy.app.companion.FlaggedFeatures.settingsPlus) &&
+            (it != Step.LOOK || com.pokedaisy.app.companion.FlaggedFeatures.modernLook) },
         entered = { entered(this, it) }, exited = { exited(this, it) })
     var step: Step
         get() = flow.step
@@ -114,6 +115,8 @@ internal fun SetupScreen(
     onScreenScraperSignOut: () -> Unit = {},
     /** SETTINGS FILE: pick a settings file to import. */
     onImportSettings: () -> Unit = {},
+    /** MAKE IT YOURS: CUSTOMIZE, setup coming back after it. */
+    onCustomize: () -> Unit = {},
 ) {
     val flow = s.flow
     val skipping = when (s.step) {
@@ -122,6 +125,7 @@ internal fun SetupScreen(
         SetupState.Step.SAVES, SetupState.Step.BUTTONS -> false
         SetupState.Step.MEDIA -> s.ssLogin.signedInAs == null
         SetupState.Step.COVERS -> !s.keySaved
+        SetupState.Step.LOOK -> false   // the last step: DONE, whether or not CUSTOMIZE was opened
     }
     com.pokedaisy.app.companion.ui.SetupFrame(flow.index, flow.steps.size, flow.canGoBack, flow.busy,
         last = flow.last, skipping = skipping, m, onBack, onNext) {
@@ -139,6 +143,7 @@ internal fun SetupScreen(
                 onSignIn = onScreenScraperSignIn, onSignOut = onScreenScraperSignOut,
                 onSignUp = { onOpenPage(ScreenScraperClient.SIGN_UP_PAGE) })
             SetupState.Step.COVERS -> CoversStep(s, m, small, onOpenPage, onSaveKey)
+            SetupState.Step.LOOK -> LookStep(m, small, onCustomize)
         }
     }
 }
@@ -172,6 +177,16 @@ private fun RestoreStep(s: SetupState, m: GbaTextMetrics, small: GbaTextMetrics,
         Spacer(Modifier.height(m.u * 4))
         GbaText(it, OptionColors.value, OptionColors.valueShadow, small, maxLines = Int.MAX_VALUE)
     }
+}
+
+/** MAKE IT YOURS (the last step, docs/plans/customize-wizard.md): CUSTOMIZE's walk through the look, offered once to a new
+ * player; the update's players get the Library's ask instead ([com.pokedaisy.app.companion.FirstLook]). */
+@Composable
+private fun LookStep(m: GbaTextMetrics, small: GbaTextMetrics, onCustomize: () -> Unit) {
+    Heading(tr("MAKE IT YOURS (OPTIONAL)"), m)
+    Para(tr("Pick how PokéDaisy looks: the view, the colors, the letters, the tab bar and more, each with a preview."), small)
+    Para(tr("Skip this if you like: CUSTOMIZE is in SETTINGS > LOOK any time."), small, muted = true)
+    Row { OptionButton(tk("CUSTOMIZE"), m, emphasis = true, onClick = onCustomize) }
 }
 
 @Composable

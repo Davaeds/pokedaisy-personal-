@@ -261,6 +261,8 @@ class SettingsActivity : ComponentActivity() {
 
     /** Opened straight on ROMS FOLDERS (the library's + > MANAGE ROMS FOLDERS): BACK from it leaves. */
     private var romsFoldersOnly = false
+    /** Opened on MY LOOK alone (CUSTOMIZE's ADD A PICTURE): BACK goes back there. */
+    private var myLookOnly = false
     /** Opened straight on GAME KITS (the library's + > ADD A GAME KIT): BACK from it leaves. */
     private var gameKitsOnly = false
 
@@ -298,6 +300,7 @@ class SettingsActivity : ComponentActivity() {
         when (intent?.getStringExtra(EXTRA_SCREEN)) {
             SCREEN_HELP -> { helpOnly = true; screen = Screen.HELP }
             SCREEN_ROMS_FOLDERS -> { romsFoldersOnly = true; screen = Screen.ROMS_FOLDERS }
+            SCREEN_MY_LOOK -> { myLookOnly = true; screen = Screen.MY_LOOK }
             SCREEN_GAME_KITS -> if (FeatureFlags.gameKits(this)) {
                 gameKitsOnly = true
                 screen = Screen.GAME_KITS
@@ -730,6 +733,7 @@ class SettingsActivity : ComponentActivity() {
             screen == Screen.CLOUD && cloudOnly -> finish()
             screen == Screen.HOME && tab -> finishTab(com.pokedaisy.app.companion.ui.LibrarySection.GAMES)
             screen == Screen.HOME || (screen == Screen.CHEATS && cheatsOnly) || (screen == Screen.ROMS_FOLDERS && romsFoldersOnly) ||
+                (screen == Screen.MY_LOOK && myLookOnly) ||
                 (screen == Screen.GAME_KITS && gameKitsOnly) -> finish()
             // A game's states go back to every game's.
             screen == Screen.STATES_GAME -> { statesGame = null; screen = Screen.STATES_FOLDER }
@@ -2778,6 +2782,8 @@ class SettingsActivity : ComponentActivity() {
         const val EXTRA_SECTION = "section"
         /** [EXTRA_SCREEN]: FOLDERS > ROMS FOLDERS alone (the library's + > MANAGE ROMS FOLDERS). */
         const val SCREEN_ROMS_FOLDERS = "ROMS_FOLDERS"
+        /** MY LOOK alone (CUSTOMIZE's ADD A PICTURE), BACK closing it. */
+        const val SCREEN_MY_LOOK = "MY_LOOK"
         /** [EXTRA_SCREEN]: GAME KITS alone, adding one (the library's + > ADD A GAME KIT). */
         const val SCREEN_GAME_KITS = "GAME_KITS"
         /** With [SCREEN_GAME_KITS]: a .pdkit opened with the app, copied into the library's import folder. */

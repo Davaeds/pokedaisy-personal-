@@ -205,16 +205,20 @@ The steps:
 | `COLORS` | Your `THEME` and `DARK MODE`. |
 | `IN A GAME` | `IN GAME`: the companion in each game's own colors while you play, or in your theme. |
 | `TEXT` | `FONT TYPE` and `FONT SIZE`. |
+| `PICTURES` | `COMPANION BACKGROUND` and, from the library, `APP BACKGROUND`: the look's own, or a picture you added. `ADD A PICTURE` opens `MY LOOK` to add one and brings you back. |
 | `TAB BAR` | Where the companion's tabs sit, how big they are, and names or icons. |
-| `ALL SET` | A list of what you changed. `KEEP IT` to finish, or `UNDO ALL` to put everything back. |
+| `HOME` | Which cards the companion's `HOME` tab shows: tap each to show or hide it. |
+| `BATTLE` | `BATTLE STYLE`: the companion's battle screen like the fourth or the fifth generation's. |
+| `LIBRARY` | From the library only: `LIBRARY VIEW`, where its `MENU BAR` sits and its `MENU BAR SIZE`. You see them in the library once you close `CUSTOMIZE`. |
+| `ALL SET` | A list of what you changed. `KEEP IT` to finish, or `UNDO ALL` to put everything back. `SAVE AS A THEME` keeps the colors you have on, with your added font and pictures, as a theme of your own in `THEME`'s list. |
 
 Each step shows its choices as tiles drawn in the look they give, with the one you have now framed. A tap puts it on straight away, everywhere: the wizard, the companion and the rest of the app. `NEXT` keeps what you have, so you can skip anything you're happy with. `SEE BEFORE` shows that step's settings as they were when you opened `CUSTOMIZE`; tap `SEE AFTER` to go back to your picks.
 
 On two screens the wizard is on the top screen and the companion on the bottom one. On one screen they share it: side by side when you hold the device sideways, the companion above the wizard when you hold it upright. When a step changes only part of the companion, like the tab bar, that part blinks in a frame after each pick and the companion leans in on it for a moment, so you can see what moved. Tap the companion (or `FULL VIEW`) to see it on the whole screen, with the step's choices along the bottom to try one after another; `CLOSE` goes back.
 
-The first time you open the library after the update that brought it, PokeDaisy offers it: `TRY IT` opens it, `LATER` asks once more the next time you start the app, and `NO THANKS` doesn't ask again. A new install doesn't ask; it starts on `MODERN`.
+The first time you open the library after the update that brought it, PokeDaisy offers it: `TRY IT` opens it, `LATER` asks once more the next time you start the app, and `NO THANKS` doesn't ask again. A new install doesn't ask; it starts on `MODERN`, and first-time setup offers `CUSTOMIZE` as its last step.
 
-With a controller: the D-pad and A pick, B goes back a step, L and R move a step, Y is `SEE BEFORE` and X is `FULL VIEW`.
+With a controller: the D-pad and A pick, B goes back a step, L and R move a step, Y is `SEE BEFORE`, X is `FULL VIEW` and START goes to `ALL SET`.
 
 Every pick is saved as you make it, like changing the setting itself, so leaving early keeps what you picked. If you leave from the first step with changes made, PokeDaisy asks whether to `KEEP` them or `UNDO ALL`. The rows themselves are all still in Settings, together with the ones `CUSTOMIZE` leaves out, like `MY LOOK` and `MORE SIZES`.
 

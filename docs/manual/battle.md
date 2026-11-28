@@ -83,7 +83,7 @@ In `GEN 5`, `FIGHT!` grows the band into a dark field with your four moves on it
 
 ![GEN 5's moves: four dark plates edged in their type's colour over a dark field, your party's balls under them and the arrow back](shots/companion-battle-gen5-moves.png "GEN 5's moves")
 
-The first time you open PokeDaisy after this update, it asks which look you want, with both side by side. Change it any time with `BATTLE STYLE` in the companion's SETTINGS (the `BATTLE` page, in the `COMPANION` group). On a device with one screen it also sets the look of the `BATTLE BUTTONS` beside the game (see below). `ONE-TAP MOVES` works with either look. Yellow keeps its own black and white text boxes whichever you pick.
+`CUSTOMIZE` asks which look you want in its `BATTLE` step, with both side by side (see [Customize: the look, step by step](screen.md#customize-the-look-step-by-step)). Change it any time with `BATTLE STYLE` in the companion's SETTINGS (the `BATTLE` page, in the `COMPANION` group). On a device with one screen it also sets the look of the `BATTLE BUTTONS` beside the game (see below). `ONE-TAP MOVES` works with either look. Yellow keeps its own black and white text boxes whichever you pick.
 
 ## INFO: the whole matchup on one page
 

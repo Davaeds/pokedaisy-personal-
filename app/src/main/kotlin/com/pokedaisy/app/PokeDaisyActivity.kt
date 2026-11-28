@@ -4966,7 +4966,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         input.releaseAll()
         if (::hotkeys.isInitialized) for (e in hotkeys.releaseAll()) handleHotkey(e)
         engine.pausedByMenu = true
-        val wizard = com.pokedaisy.app.companion.ui.CustomizeWizard()
+        // Its settings are every game's (none is in PerGameSettings.KEYS); the library's own steps are left out here.
+        val wizard = com.pokedaisy.app.companion.ui.CustomizeWizard(
+            com.pokedaisy.app.companion.ui.WizardStep.forPlace(inGame = true), Prefs(this), inGame = true,
+        )
         val elsewhere = presentation?.isShowing == true && mainCompanion == null && !twoScreenGame && !debugMirror
         customizeWizard = wizard
         customizeElsewhere = elsewhere

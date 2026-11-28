@@ -3466,21 +3466,29 @@ fun main(args: Array<String>) {
         Shot("customize-colors", tw, th, td, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.WIZARD_ONLY, 1)),
         Shot("customize-ingame", tw, th, td, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.WIZARD_ONLY, 2)),
         Shot("customize-text", tw, th, td, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.WIZARD_ONLY, 3)),
-        Shot("customize-tabbar", tw, th, td, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.WIZARD_ONLY, 4)),
-        Shot("customize-done", tw, th, td, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.WIZARD_ONLY, 5) { w ->
+        Shot("customize-tabbar", tw, th, td, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.WIZARD_ONLY, 5)),
+        Shot("customize-pictures", tw, th, td, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.WIZARD_ONLY, 4)),
+        Shot("customize-home", tw, th, td, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.WIZARD_ONLY, 6)),
+        Shot("customize-battle", tw, th, td, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.WIZARD_ONLY, 7)),
+        Shot("customize-library", tw, th, td, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.WIZARD_ONLY, 8)),
+        Shot("customize-done", tw, th, td, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.WIZARD_ONLY, 9) { w ->
             com.pokedaisy.app.companion.ui.theme.DarkMode.set(com.pokedaisy.app.companion.ui.theme.DarkModeSetting.ON)
             com.pokedaisy.app.companion.ui.theme.CustomLook.changeTabBar(place = com.pokedaisy.app.companion.ui.theme.TabBarPlace.LEFT)
         }),
         Shot("customize-bottom", 1240, 1080, 2.625f, customizeBottom(0)),
-        Shot("customize-bottom-tabbar", 1240, 1080, 2.625f, customizeBottom(4) {
+        Shot("customize-bottom-tabbar", 1240, 1080, 2.625f, customizeBottom(5) {
             com.pokedaisy.app.companion.ui.theme.CustomLook.changeTabBar(place = com.pokedaisy.app.companion.ui.theme.TabBarPlace.TOP)
         }),
         Shot("customize-side", 1920, 1080, 2.625f, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.SIDE, 1)),
-        Shot("customize-side-tabbar", 1920, 1080, 2.625f, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.SIDE, 4)),
+        Shot("customize-side-tabbar", 1920, 1080, 2.625f, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.SIDE, 5)),
+        Shot("customize-side-home", 1920, 1080, 2.625f, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.SIDE, 6) { w ->
+            w.pick(com.pokedaisy.app.companion.ui.WizardChoices.of(com.pokedaisy.app.companion.ui.WizardStep.HOME, w).first().choices.first { it.label == "MAP" })
+        }),
+        Shot("customize-side-battle", 1920, 1080, 2.625f, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.SIDE, 7)),
         Shot("customize-side-full", 1920, 1080, 2.625f, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.SIDE, 0) { it.fullPreview = true }),
         // MODERN picked once the screen is up (AppTheme reads VIEW from the store first, which keeps none here): the wizard and the
         // preview change together.
-        Shot("customize-side-modern", 1920, 1080, 2.625f, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.SIDE, 4)) {
+        Shot("customize-side-modern", 1920, 1080, 2.625f, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.SIDE, 5)) {
             runOnIdle { com.pokedaisy.app.companion.ui.theme.AppViews.set(com.pokedaisy.app.companion.ui.theme.AppView.MODERN) }
         },
         Shot("customize-rgds", 640, 480, 1.5f, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.SIDE, 1)),
@@ -3830,6 +3838,8 @@ fun main(args: Array<String>) {
             }
         }),
         Shot("setup-saves-none", tw, th, td, activity { LibraryActivity().apply { setup = SetupState().apply { step = SetupState.Step.SAVES } } }),
+        // MAKE IT YOURS: the last step, CUSTOMIZE offered to a new player.
+        Shot("setup-look", tw, th, td, activity { LibraryActivity().apply { setup = SetupState().apply { step = SetupState.Step.LOOK } } }),
         Shot("setup-buttons", tw, th, td, activity {
             LibraryActivity().apply {
                 setup = SetupState().apply {
@@ -4685,8 +4695,11 @@ fun huntPreview(content: @Composable () -> Unit, resets: Boolean = false): @Comp
 /** The look before a CUSTOMIZE shot changed it, put back by [customizeEnd] before the next shot. */
 private var customizeBefore: com.pokedaisy.app.companion.ui.LookSnapshot? = null
 
+/** The prefs CUSTOMIZE's shots write (HOME's cards, BATTLE STYLE, LIBRARY VIEW), put back by [customizeEnd]. */
+private val customizePrefs get() = com.pokedaisy.app.Prefs(android.content.Context())
+
 fun customizeEnd() {
-    customizeBefore?.restore()
+    customizeBefore?.restore(prefs = customizePrefs)
     customizeBefore = null
     com.pokedaisy.app.companion.ui.InventedCompanion.uninstall()
 }
@@ -4696,9 +4709,9 @@ fun customize(
     layout: com.pokedaisy.app.companion.ui.CustomizeLayout, step: Int,
     setup: (com.pokedaisy.app.companion.ui.CustomizeWizard) -> Unit = {},
 ): () -> (@Composable () -> Unit) = {
-    customizeBefore = com.pokedaisy.app.companion.ui.LookSnapshot.take()
+    customizeBefore = com.pokedaisy.app.companion.ui.LookSnapshot.take(customizePrefs)
     com.pokedaisy.app.companion.ui.InventedCompanion.install()
-    val wizard = com.pokedaisy.app.companion.ui.CustomizeWizard().also { it.goTo(step); setup(it) }
+    val wizard = com.pokedaisy.app.companion.ui.CustomizeWizard(prefs = customizePrefs).also { it.goTo(step); setup(it) }
     val snap = com.pokedaisy.app.companion.ui.InventedCompanion.snapshot()
     val content: @Composable () -> Unit = {
         com.pokedaisy.app.companion.ui.theme.AppTheme {
@@ -4753,9 +4766,9 @@ fun customizeGameBottom(step: Int): () -> (@Composable () -> Unit) = {
 
 /** CUSTOMIZE's preview on the second screen, on step [step] after [setup]. */
 fun customizeBottom(step: Int, setup: (com.pokedaisy.app.companion.ui.CustomizeWizard) -> Unit = {}): () -> (@Composable () -> Unit) = {
-    customizeBefore = com.pokedaisy.app.companion.ui.LookSnapshot.take()
+    customizeBefore = com.pokedaisy.app.companion.ui.LookSnapshot.take(customizePrefs)
     com.pokedaisy.app.companion.ui.InventedCompanion.install()
-    val wizard = com.pokedaisy.app.companion.ui.CustomizeWizard().also { it.goTo(step); setup(it) }
+    val wizard = com.pokedaisy.app.companion.ui.CustomizeWizard(prefs = customizePrefs).also { it.goTo(step); setup(it) }
     val snap = com.pokedaisy.app.companion.ui.InventedCompanion.snapshot()
     val content: @Composable () -> Unit = {
         com.pokedaisy.app.companion.ui.theme.AppTheme {

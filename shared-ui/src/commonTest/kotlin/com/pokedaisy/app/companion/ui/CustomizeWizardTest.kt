@@ -55,14 +55,14 @@ class CustomizeWizardTest {
     }
 
     private fun pick(step: WizardStep, question: String, label: String, wizard: CustomizeWizard) =
-        wizard.pick(WizardChoices.of(step).single { it.title == question }.choices.single { it.label == label })
+        wizard.pick(WizardChoices.of(step, wizard).single { it.title == question }.choices.single { it.label == label })
 
     @Test fun everyStepButDoneAsksSomethingWithOneChoiceOn() {
         for (step in WizardStep.entries) {
             val questions = WizardChoices.of(step)
             if (step == WizardStep.DONE) { assertTrue(questions.isEmpty()); continue }
             assertTrue(questions.isNotEmpty(), "$step asks nothing")
-            for (q in questions) assertEquals(1, q.choices.count { it.isOn }, "$step / ${q.title}: one choice on")
+            for (q in questions.filter { !it.multi }) assertEquals(1, q.choices.count { it.isOn }, "$step / ${q.title}: one choice on")
         }
     }
 
@@ -123,6 +123,43 @@ class CustomizeWizardTest {
         assertEquals(AppFontSize.MEDIUM, AppFonts.size)
         assertTrue(CompanionSkins.enabled)
         assertEquals(8, ThemeStore.current!!.appTheme)
+    }
+
+    /** A store over a map, for the settings the wizard keeps in the app's prefs. */
+    private class MapStore : com.pokedaisy.app.companion.PreferenceStore {
+        private val values = mutableMapOf<String, Any?>()
+        override fun contains(key: String) = values.containsKey(key)
+        override fun getBoolean(key: String, default: Boolean) = values[key] as? Boolean ?: default
+        override fun getInt(key: String, default: Int) = values[key] as? Int ?: default
+        override fun getLong(key: String, default: Long) = values[key] as? Long ?: default
+        override fun getFloat(key: String, default: Float) = values[key] as? Float ?: default
+        override fun getString(key: String, default: String?) = values[key] as? String ?: default
+        override fun write(values: Map<String, Any?>) {
+            for ((key, value) in values) if (value == null) this.values.remove(key) else this.values[key] = value
+        }
+    }
+
+    @Test fun prefsStepsWriteThePrefsAndUndoAllPutsThemBack() {
+        val prefs = com.pokedaisy.app.Prefs(MapStore())
+        val w = CustomizeWizard(prefs = prefs)
+        pick(WizardStep.BATTLE, "BATTLE STYLE", "GEN 5", w)
+        pick(WizardStep.HOME, "CARDS", "MAP", w)
+        pick(WizardStep.LIBRARY, "LIBRARY VIEW", "GRID", w)
+        assertEquals(com.pokedaisy.app.companion.BattleStyle.GEN5.id, prefs.battleStyle)
+        assertEquals(listOf("PARTY", "TRAINER"), prefs.homeCards, "MAP's tile hides it")
+        assertEquals(com.pokedaisy.app.companion.LibraryLayout.GRID.ordinal, prefs.libraryViewMode)
+        assertEquals(listOf("HOME TAB", "BATTLE STYLE", "LIBRARY VIEW"), w.changes().map { it.label })
+        w.undoAll()
+        assertEquals(com.pokedaisy.app.companion.BattleStyle.GEN4.id, prefs.battleStyle)
+        assertEquals(com.pokedaisy.app.companion.HomeTab.DEFAULT_CARDS, prefs.homeCards)
+        assertTrue(w.changes().isEmpty())
+    }
+
+    @Test fun inAGameTheLibrarysOwnStepsAreLeftOut() {
+        val steps = WizardStep.forPlace(inGame = true)
+        assertFalse(WizardStep.LIBRARY in steps)
+        val w = CustomizeWizard(steps, inGame = true)
+        assertEquals(listOf("COMPANION BACKGROUND"), WizardChoices.of(WizardStep.PICTURES, w).map { it.title })
     }
 
     @Test fun stepsMoveWithinTheirEnds() {
