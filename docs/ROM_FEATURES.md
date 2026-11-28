@@ -991,7 +991,12 @@ change to any of the places listed under "Where it's decided" updates its rows h
   sprites (menu_cursor.c), hidden for the frame with the menu (the shown OBJ entries whose top is inside the box), and their empty
   message box has no text tiles of its own, so the sign borrows the hidden menu's (off screen that frame); both menus hidden with the
   sign drawn on English Ruby rev 1. Ultra Violet too (2026-11-24): FireRed rev 0 under its own code PUVV, which the check now takes;
-  both menus hidden with the sign drawn on its own save.
+  both menus hidden with the sign drawn on its own save. English Crystal too (2026-11-28, `gbBattleMenuHideSupported`): no BG layer to
+  swap per line, so the finished frame is painted over (`pk_wide_gb.c`'s gbmFinish, the renderer's finishFrame wrapped): the action menu's
+  box (cols 8-18 of rows 12-17) becomes the empty text box from that box's own cells, the move menu (its box and the TYPE box over the
+  player's picture) gets rows 8-17 as the last hidden action menu left them, the sign in the box's ink and paper. The D-pad steers the
+  2 x 2 by presses (`BattleInputController.steerGbLocked`: a pick without the A). Both menus hidden with the sign drawn headless on rev 1
+  (mgba_dump `battlemenu`); the European carts aren't checked.
 - **One-press picks**: `NativeConfig.actionCursor` / `moveCursor`, handed out only for a hash-verified ROM
   (`TelemetrySampler.knownCursorAddrs`; a randomized retail ROM's masked hash counts, `RandomizedRetail`), or for a hack
   whose code proves retail's engine (`RetailEngine`, note 30). Configs made with `.copy()` inherit them: zero them where the RAM moved.
