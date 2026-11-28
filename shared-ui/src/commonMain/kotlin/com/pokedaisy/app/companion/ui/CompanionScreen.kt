@@ -372,8 +372,11 @@ fun CompanionScreen(
         // fills the bar. In the tabs' own order.
         // NUZLOCKE switched off isn't a filler: it waits under MORE unless the player put it on the bar.
         // Mystery Dungeon's STATES / ACHIEVEMENTS wait under MORE too: its four own tabs fill the bar (six chips, none squeezed).
+        // ACHIEVEMENTS never fills a gap (the user's call: many games have no set, and the tab is there for every one):
+        // it waits under MORE unless the player put it on the bar.
         val fillers = available.filter {
             (it != "NUZLOCKE" || com.pokedaisy.app.companion.Nuzlocke.on) && (it != "HUNT" || com.pokedaisy.app.companion.ShinyHunts.active != null) &&
+                it != "ACHIEVEMENTS" &&
                 !(game.isPmd && it in PMD_UNDER_MORE)
         }
         val picked = available.filter { it in chosenTabs }.take(room).let { c -> c + fillers.filter { it !in c }.take(room - c.size) }
@@ -891,7 +894,9 @@ fun CompanionScreen(
                         } else if (tab == com.pokedaisy.app.companion.HomeTab.ID) {
                             // HOME (docs/plans/companion-home.md): the player's cards and shortcuts, each opening its tab.
                             val homeCards = com.pokedaisy.app.companion.HomeTab.cards(settings?.homeCards ?: com.pokedaisy.app.companion.HomeTab.DEFAULT_CARDS)
-                            val homeShortcuts = com.pokedaisy.app.companion.HomeTab.shortcuts(settings?.homeShortcuts ?: com.pokedaisy.app.companion.HomeTab.DEFAULT_SHORTCUTS, available)
+                            // NUZLOCKE switched off isn't a shortcut, as it isn't a filler on the bar.
+                            val homeShortcuts = com.pokedaisy.app.companion.HomeTab.shortcuts(settings?.homeShortcuts ?: com.pokedaisy.app.companion.HomeTab.DEFAULT_SHORTCUTS,
+                                available.filter { it != "NUZLOCKE" || com.pokedaisy.app.companion.Nuzlocke.on })
                             val fromHome = { id: String -> openTab(id); homeReturn = id }
                             HomeScreen(
                                 snapshot, homeCards, homeShortcuts, card, statusBarShown = statusBar != null, gameName = settings?.gameName.orEmpty(),
