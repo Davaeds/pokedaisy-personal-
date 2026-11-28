@@ -222,18 +222,19 @@ internal val black2TownMap: RegionMapModel by lazy { gen5TownMap(townMapPlacesBl
 internal val white2TownMap: RegionMapModel by lazy { gen5TownMap(townMapPlacesWhite2, sequel = true) }
 
 /**
- * Boundless Black 2's ([BoundlessBlack2.TOWN_MAP_PICTURE]): one map 512 wide, Unova (Black 2's places) and the region it
- * added east of it, its places read from the cart ([BoundlessBlack2.Data.townMapPlaces]); null until they're read. The
- * added region's towns have arrival flags the reader doesn't reach, so they keep the map's grey rings.
+ * Boundless Black 2's ([BoundlessBlack2.TOWN_MAP_PICTURE]): one map 512 wide, Unova (Black 2's places) and Johto east of
+ * it, its places read from the cart ([BoundlessBlack2.Data.townMapPlaces]); null until they're read. Its marks' bits are
+ * its own ([BoundlessBlack2.markFlags]: Black 2's 64 are full), Johto's arrival flags read from the hack's own bank.
  */
 fun boundlessTownMap(): RegionMapModel? {
     val data = BoundlessBlack2.data?.takeIf { it.townMapPlaces.isNotEmpty() } ?: return null
     boundlessMap?.let { (d, model) -> if (d === data) return model }
     val names = NdsArt.names?.places.orEmpty()
+    val flags = BoundlessBlack2.markFlags(data.townMapPlaces)
     val model = gen5TownMap(
-        data.townMapPlaces.filter { it.flag <= BoundlessBlack2.LAST_READ_FLAG }, sequel = true, width = BoundlessBlack2.TOWN_MAP_WIDTH,
+        data.townMapPlaces, sequel = true, width = BoundlessBlack2.TOWN_MAP_WIDTH,
         image = NdsArt.BOUNDLESS_MAP, placeNames = names.indices.associateWith { names[it] },
-        allPlaces = data.townMapPlaces,
+        bitOf = { p -> flags.indexOf(if (p.kind == 4) p.shownBy else p.flag).takeIf { it in 0 until 64 } },
     )
     boundlessMap = data to model
     return model
@@ -242,7 +243,7 @@ fun boundlessTownMap(): RegionMapModel? {
 
 private fun gen5TownMap(
     places: List<Gen5TownMapPlace>, sequel: Boolean = false, width: Int = 256, image: String? = null,
-    placeNames: Map<Int, String>? = null, allPlaces: List<Gen5TownMapPlace> = places,
+    placeNames: Map<Int, String>? = null, bitOf: ((Gen5TownMapPlace) -> Int?)? = null,
 ): RegionMapModel {
     val tile = GEN5_TOWN_MAP_TILE
     val w = width / tile
@@ -254,14 +255,14 @@ private fun gen5TownMap(
         val cy = ty * tile + tile / 2
         var best = none
         var bestD = Int.MAX_VALUE
-        for (p in allPlaces) {
+        for (p in places) {
             val dy = when { cy < p.y - 4 -> p.y - 4 - cy; cy > p.y + 4 -> cy - p.y - 4; else -> 0 }
             val d = (cx - p.x) * (cx - p.x) + dy * dy
             if (d <= 8 * 8 && d < bestD) { bestD = d; best = p.place }
         }
         cells[ty * w + tx] = best
     }
-    for (p in allPlaces) cells[(p.y / tile) * w + p.x / tile] = p.place
+    for (p in places) cells[(p.y / tile) * w + p.x / tile] = p.place
     val grid = ByteArray(w * h * 2) { i -> (cells[i / 2] shr (8 * (i % 2))).toByte() }
     val town = if (sequel) NdsArt::black2Town else NdsArt::blackTown
     val shown = if (sequel) gen5ShownFlags(places) else emptyList()
@@ -272,7 +273,7 @@ private fun gen5TownMap(
         layouts = listOf(RegionLayout(0, 0, w, h, none, listOf(grid), cellBytes = 2)),
         tile = tile,
         marks = places.mapNotNull { p ->
-            val bit = when {
+            val bit = if (bitOf != null) bitOf(p) ?: return@mapNotNull null else when {
                 p.kind == 4 && !sequel -> GEN5_LIBERTY_PASS_BIT
                 p.kind == 4 -> shown.indexOf(p.shownBy).takeIf { it >= 0 }?.let { GEN5_BW2_SHOWN_BIT + it } ?: return@mapNotNull null
                 p.flag >= 0 && p.kind in intArrayOf(0, 3, 5) -> p.flag - if (sequel) GEN5_BW2_FIRST_ARRIVAL else GEN5_FIRST_ARRIVAL
@@ -280,7 +281,7 @@ private fun gen5TownMap(
             }
             RegionMapMark(p.x, p.y, town(p.kind), town(p.kind), bit, hiddenUntilVisited = true)
         },
-        points = allPlaces.associate { it.place to (it.x to it.y) },
+        points = places.associate { it.place to (it.x to it.y) },
     )
 }
 

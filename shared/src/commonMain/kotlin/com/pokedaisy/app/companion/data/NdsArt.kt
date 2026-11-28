@@ -1040,7 +1040,11 @@ object NdsArt {
         val zonePlaces = (0 until zones.size / 48).associateWith { u16(zones, it * 48 + 0x1A) and 0x1FF }
         val placeNames = readNames(rom)?.places.orEmpty()
         val (townPlaces, townZones) = boundlessTownMap(f, header, zones, zonePlaces) { placeNames.getOrNull(it) ?: "$it" }
-        BoundlessBlack2.Data(tables, national, newMachines, zonePlaces, townPlaces, townZones)
+        // FLY's towns: the places with an arrival flag, each at its zone's spawn (+0x24 / +0x2C), as gen_gen5_tables.py does.
+        val flySpots = townPlaces.filter { it.flag >= 0 && it.zone < zones.size / 48 }.map {
+            FlySpot(it.zone, u32(zones, it.zone * 48 + 0x24).toInt(), u32(zones, it.zone * 48 + 0x2C).toInt(), flag = it.flag)
+        }
+        BoundlessBlack2.Data(tables, national, newMachines, zonePlaces, townPlaces, townZones, flySpots)
     }
 
     /**

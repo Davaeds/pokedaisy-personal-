@@ -67,7 +67,19 @@ data class Gen5Config(
     val regionalDex: IntArray? = null,
     /** A hack's Pokédex for the species it added, apart from the save's own ([Gen5ExtraDex]); null = none. */
     val extraDex: Gen5ExtraDex? = null,
+    /** A hack's flags past the save's [numFlags], kept in RAM of its own ([Gen5FlagBank]). */
+    val flagBanks: List<Gen5FlagBank> = emptyList(),
 )
+
+/** Flags [first] .. [last] of a hack's, a bit each from [addr] (flag [first]'s byte, its bit [first] and 7 on, as the save's). */
+class Gen5FlagBank(val first: Int, val last: Int, val addr: Long)
+
+/** Whether [flag] past the save's flags is set in [cfg]'s [Gen5Config.flagBanks]; null when no bank holds it. */
+fun gen5BankFlag(r: (Long, Int) -> ByteArray, cfg: Gen5Config, flag: Int): Boolean? {
+    val bank = cfg.flagBanks.firstOrNull { flag in it.first..it.last } ?: return null
+    val b = r(bank.addr + (flag - bank.first) / 8, 1).getOrNull(0) ?: return null
+    return (b.toInt() shr (flag and 7)) and 1 != 0
+}
 
 /**
  * A Pokédex a hack keeps for the species it added (Boundless Black 2's "B2DEXEXT", a static buffer of its added code,
@@ -412,7 +424,15 @@ fun readGen5Telemetry(r: MemoryReader, cfg: Gen5Config): Telemetry {
     val boundless = if (cfg === GEN5_BLACK2_BOUNDLESS) BoundlessBlack2.data else null
     val townPlaces = boundless?.townMapPlaces ?: cfg.townMapPlaces
     val town = (boundless?.townMapZones ?: cfg.townMapZones)?.getOrNull(zone)?.let { townPlaces.getOrNull(it) }
-    val arrivals = progress?.let { p ->
+    val arrivals = if (boundless != null) progress?.let { p ->
+        // Boundless: a bit for each flag its Town Map marks (BoundlessBlack2.markFlags), Johto's past the save's.
+        var bits = 0L
+        for ((k, flag) in BoundlessBlack2.markFlags(townPlaces).withIndex()) {
+            val set = if (flag < cfg.numFlags) p.flag(flag) else gen5BankFlag({ a, n -> r.readCoreMemory(a, n) }, cfg, flag) == true
+            if (set && k < 64) bits = bits or (1L shl k)
+        }
+        bits
+    } else progress?.let { p ->
         var bits = 0L
         for (n in 0 until cfg.arrivalCount) if (p.flag(cfg.firstArrival + n)) bits = bits or (1L shl n)
         if (cfg.firstArrival == GEN5_BW2_FIRST_ARRIVAL) for ((k, flag) in gen5ShownFlags(townPlaces).withIndex()) {
@@ -428,7 +448,8 @@ fun readGen5Telemetry(r: MemoryReader, cfg: Gen5Config): Telemetry {
         battleInputState = if (battle != null) cfg.battle?.let { readGen5BattleInput(r, it) } ?: BATTLE_INPUT_NONE else BATTLE_INPUT_NONE,
         mapGroup = 0,
         mapNum = zone,
-        regionMapSectionId = cfg.zonePlaceIds[zone] ?: -1,
+        // Boundless's from its cart (nine bits, Johto's zones past Black 2's table).
+        regionMapSectionId = (if (boundless != null) boundless.zonePlaces[zone] else cfg.zonePlaceIds[zone]) ?: -1,
         x = (live?.let { u32(it, 4) } ?: u32(saved, 0x10)).toInt() shr 16,
         y = (live?.let { u32(it, 0xC) } ?: u32(saved, 0x18)).toInt() shr 16,
         facingDirection = u16(saved, 8),
@@ -563,6 +584,7 @@ val GEN5_BLACK2_BOUNDLESS = GEN5_BLACK2.copy(
         BoundlessBlack2.DEX_HEADER, "B2DEXEXT", BoundlessBlack2.DEX_DATA, BoundlessBlack2.DEX_SET_BYTES,
         BoundlessBlack2.FIRST_NEW_SPECIES..BoundlessBlack2.LAST_SPECIES, BoundlessBlack2::nationalOf,
     ),
+    flagBanks = BoundlessBlack2.FLAG_BANKS,
 )
 
 /** The Gen 5 config for [kind], or null. */
