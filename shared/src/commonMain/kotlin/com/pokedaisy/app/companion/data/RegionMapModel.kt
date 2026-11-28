@@ -1,5 +1,7 @@
 package com.pokedaisy.app.companion.data
 
+import kotlin.concurrent.Volatile
+
 /**
  * One region map's cursor grid: which map section each tile is - the table
  * the game's own map cursor reads the name under it from. [layers] are
