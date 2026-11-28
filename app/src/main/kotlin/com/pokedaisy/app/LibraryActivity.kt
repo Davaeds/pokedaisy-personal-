@@ -377,7 +377,8 @@ class LibraryActivity : ComponentActivity() {
         // EXPAND's introduction, once: to everyone not already on it (first-time setup goes first).
         expandIntro = !prefs.expandIntroSeen && prefs.gameAspect != com.pokedaisy.app.companion.GameAspect.WIDE
         // BATTLE STYLE's pick, once: to everyone (first-time setup and EXPAND's introduction go first).
-        battleStyleIntro = !prefs.battleStyleAsked
+        // With CUSTOMIZE (modernLook) its BATTLE step asks instead: the update's CUSTOMIZE ask, a new install's setup step.
+        battleStyleIntro = !prefs.battleStyleAsked && !com.pokedaisy.app.companion.FlaggedFeatures.modernLook
         // CUSTOMIZE's ask, once after the update that brought it (FirstLook; a new install starts on MODERN instead): first-time
         // setup and any update offer go first; the other windows wait for it.
         customizeIntro = com.pokedaisy.app.companion.FirstLook.askDue(prefs)
@@ -2351,6 +2352,7 @@ class LibraryActivity : ComponentActivity() {
             onBack = { s.flow.back(page) },
             onScreenScraperSignIn = { s.ssLogin.signIn(prefs, { r -> runOnUiThread { r() } }) { startMediaSync(s.covers) } },
             onScreenScraperSignOut = { s.ssLogin.signOut(prefs) },
+            onCustomize = { startActivity(Intent(this, CustomizeActivity::class.java)) },
             buttonRequest = { btn ->
                 val dir = controlsDir
                 KeyCapture.Request(

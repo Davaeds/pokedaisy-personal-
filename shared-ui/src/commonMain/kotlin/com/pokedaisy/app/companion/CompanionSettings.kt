@@ -261,6 +261,9 @@ interface CompanionSettings : StoredCompanionSettings {
     /** HUD > EDIT LAYOUT over the running game (the companion steps aside); null = this host can't (the row says why). */
     val editHudLayout: (() -> Unit)? get() = null
 
+    /** LOOK > CUSTOMIZE over the running game (the game paused, docs/plans/customize-wizard.md's phase 2); null = no row. */
+    val customize: (() -> Unit)? get() = null
+
     /** The touch controls are on the game's screen now (SHOW, a controller): EXPAND's UNDER GAME needs them. */
     val touchControlsShown: Boolean get() = true
 

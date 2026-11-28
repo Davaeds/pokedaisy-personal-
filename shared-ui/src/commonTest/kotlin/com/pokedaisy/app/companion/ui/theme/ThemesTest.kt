@@ -17,8 +17,21 @@ class ThemesTest {
         // 0-7 were FireRed, LeafGreen... (Prefs reads them as the default now).
         assertTrue(ids.none { it in 0..7 })
         assertEquals(DAISY_THEME_ID, APP_THEMES.first().id)
-        assertEquals(9, APP_THEMES.size)
+        assertEquals(10, APP_THEMES.size)
         assertTrue(SEASONAL_THEMES.all { it.season != null } && APP_THEMES.all { it.season == null })
+    }
+
+    /** NAVIGATOR: the one theme with its own tab bar, and its bands deep but saturated (the windows' tint would turn a greyer
+     * one to its orange). */
+    @Test fun navigatorHasItsTabsAndDeepPlumBands() {
+        val nav = APP_THEMES.single { it.label == "NAVIGATOR" }
+        assertEquals(TabLook.NAV, nav.tabLook)
+        assertTrue(APP_THEMES.filter { it !== nav }.all { it.tabLook == TabLook.DEFAULT })
+        val band = themedStylePalette(UiStyle.SUMMARY_MINT, false, nav.hue, accent = nav.accentHue, deepBands = true)!!.titleFill
+        val (h, s, l) = hslOf(band)
+        assertTrue(h in 270..320, "plum, not $h")
+        assertTrue(s > 50, "saturation $s")
+        assertTrue(l < 30, "lightness $l")
     }
 
     @Test fun easter() {

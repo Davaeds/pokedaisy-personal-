@@ -5,11 +5,8 @@ import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,23 +14,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.pokedaisy.app.companion.ui.AppBackdrop
 import com.pokedaisy.app.companion.ui.CompanionBack
-import com.pokedaisy.app.companion.ui.CustomizeLayout
+import com.pokedaisy.app.companion.ui.CustomizeHost
 import com.pokedaisy.app.companion.ui.CustomizePreview
-import com.pokedaisy.app.companion.ui.CustomizeScreen
 import com.pokedaisy.app.companion.ui.CustomizeWizard
 import com.pokedaisy.app.companion.ui.InventedCompanion
-import com.pokedaisy.app.companion.ui.LocalCompanionBack
-import com.pokedaisy.app.companion.ui.LocalOverlayStack
 import com.pokedaisy.app.companion.ui.OptionColors
 import com.pokedaisy.app.companion.ui.OverlayStack
-import com.pokedaisy.app.companion.ui.SidePanelCompanion
 import com.pokedaisy.app.companion.ui.theme.AppTheme
 
 /**
  * CUSTOMIZE from the top-screen Settings (docs/plans/customize-wizard.md): the wizard on this screen and the preview companion,
  * over the invented save ([InventedCompanion]), on the second one ([LauncherSecondScreen]); on one screen the two side by side
  * (sideways) or one over the other (upright) - [CustomizeLayout]. Every pick is put on and saved at once, so finishing is
- * just closing. The game's buttons: the D-pad and A on the tiles, B back a step, L / R a step, Y SEE BEFORE, X FULL VIEW.
+ * just closing. The game's buttons: the D-pad and A on the tiles, B back a step, L / R a step, Y SEE BEFORE, X FULL VIEW,
+ * START to ALL SET.
  */
 class CustomizeActivity : ComponentActivity() {
     private lateinit var wizard: CustomizeWizard
@@ -53,7 +47,13 @@ class CustomizeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         InventedCompanion.install()
-        wizard = CustomizeWizard()
+        wizard = CustomizeWizard(prefs = Prefs(this)).also { w ->
+            // ADD A PICTURE: MY LOOK on its own, BACK coming back to this step (the pictures are read again on resume).
+            w.openMyLook = {
+                startActivity(android.content.Intent(this, SettingsActivity::class.java)
+                    .putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_MY_LOOK))
+            }
+        }
         setContent { AppTheme { Root() } }
     }
 
@@ -84,7 +84,8 @@ class CustomizeActivity : ComponentActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val wizardKey = when (event.keyCode) {
-            KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y -> true
+            KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y,
+            KeyEvent.KEYCODE_BUTTON_START -> true
             else -> false
         }
         // A pop-up (KEEP YOUR CHANGES?) has the buttons to itself.
@@ -94,6 +95,7 @@ class CustomizeActivity : ComponentActivity() {
             KeyEvent.KEYCODE_BUTTON_R1 -> wizard.next()
             KeyEvent.KEYCODE_BUTTON_Y -> wizard.toggleBefore()
             KeyEvent.KEYCODE_BUTTON_X -> if (!twoScreens) wizard.fullPreview = !wizard.fullPreview
+            KeyEvent.KEYCODE_BUTTON_START -> wizard.goTo(wizard.steps.lastIndex)
         }
         return true
     }
@@ -101,23 +103,7 @@ class CustomizeActivity : ComponentActivity() {
     @Composable
     private fun Root() {
         BackHandler { if (!overlays.dismissTop() && !back.back()) finish() }
-        CompositionLocalProvider(LocalCompanionBack provides back, LocalOverlayStack provides overlays) {
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                AppBackdrop()
-                val layout = when {
-                    twoScreens -> CustomizeLayout.WIZARD_ONLY
-                    maxWidth >= maxHeight -> CustomizeLayout.SIDE
-                    else -> CustomizeLayout.STACKED
-                }
-                CustomizeScreen(wizard, layout, preview = { mod, zoom ->
-                    // The companion at the side panel's density: laid out as on a handheld's companion, sharp.
-                    Box(mod) {
-                        SidePanelCompanion {
-                            CustomizePreview(wizard, snapshot, Modifier.fillMaxSize(), zoom = zoom, itemNames = InventedCompanion.itemNames)
-                        }
-                    }
-                }, onClose = ::finish)
-            }
-        }
+        CustomizeHost(wizard, snapshot, previewElsewhere = twoScreens, back = back, overlays = overlays, onClose = ::finish,
+            itemNames = InventedCompanion.itemNames)
     }
 }

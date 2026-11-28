@@ -59,6 +59,12 @@ import com.pokedaisy.app.companion.ui.theme.AppFontSize
 import com.pokedaisy.app.companion.ui.theme.AppFonts
 import com.pokedaisy.app.companion.ui.theme.DarkModeSetting
 import com.pokedaisy.app.companion.ui.theme.TabBarPlace
+import com.pokedaisy.app.companion.ui.theme.CustomLook
+import com.pokedaisy.app.companion.ui.theme.LookBackground
+import com.pokedaisy.app.companion.ui.theme.LookPictureImage
+import com.pokedaisy.app.companion.ui.theme.LookSlot
+import com.pokedaisy.app.companion.ui.theme.MenuBarPlace
+import androidx.compose.ui.draw.clip
 import kotlinx.coroutines.delay
 
 /**
@@ -142,9 +148,15 @@ private fun WizardPanel(
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(m.u * 4)) {
                     GbaText(tr(step.line), OptionColors.label, OptionColors.labelShadow, small, maxLines = Int.MAX_VALUE,
                         modifier = Modifier.padding(horizontal = m.u * 2))
-                    if (layout == CustomizeLayout.WIZARD_ONLY && step != WizardStep.DONE) {
+                    if (layout == CustomizeLayout.WIZARD_ONLY && step != WizardStep.DONE && !step.libraryOnly) {
                         Spacer(Modifier.height(m.u * 2))
                         GbaText(tr("See it on the other screen."), OptionColors.muted, OptionColors.mutedShadow, small,
+                            modifier = Modifier.padding(horizontal = m.u * 2))
+                    }
+                    // In a game on GAME COLORS a theme doesn't reach the companion (THEME's row is greyed there): say so.
+                    themeSubtitle()?.takeIf { step == WizardStep.COLORS }?.let { why ->
+                        Spacer(Modifier.height(m.u * 2))
+                        GbaText(tr(why), OptionColors.muted, OptionColors.mutedShadow, small, maxLines = Int.MAX_VALUE,
                             modifier = Modifier.padding(horizontal = m.u * 2))
                     }
                     if (step == WizardStep.IN_GAME) {
@@ -152,12 +164,26 @@ private fun WizardPanel(
                         GbaText(tr("Outside a game the companion always wears your theme."), OptionColors.muted, OptionColors.mutedShadow,
                             small, maxLines = Int.MAX_VALUE, modifier = Modifier.padding(horizontal = m.u * 2))
                     }
-                    for (q in WizardChoices.of(step)) {
+                    if (step == WizardStep.LIBRARY) {
+                        Spacer(Modifier.height(m.u * 2))
+                        GbaText(tr("You'll see it in the library when you close CUSTOMIZE."), OptionColors.muted, OptionColors.mutedShadow,
+                            small, maxLines = Int.MAX_VALUE, modifier = Modifier.padding(horizontal = m.u * 2))
+                    }
+                    for (q in WizardChoices.of(step, wizard)) {
                         Spacer(Modifier.height(m.u * 4))
                         WizardHeading(q.title, m)
+                        if (q.multi) GbaText(tr("Tap each to show or hide it."), OptionColors.muted, OptionColors.mutedShadow, small,
+                            maxLines = Int.MAX_VALUE, modifier = Modifier.padding(horizontal = m.u * 2, vertical = m.u))
                         TileGrid(q, wizard, m, small)
+                        q.note?.let { note ->
+                            GbaText(tr(note), OptionColors.muted, OptionColors.mutedShadow, small, maxLines = Int.MAX_VALUE,
+                                modifier = Modifier.padding(horizontal = m.u * 2, vertical = m.u * 2))
+                        }
                     }
-                    if (step == WizardStep.DONE) ChangesList(wizard, m, small)
+                    if (step == WizardStep.DONE) {
+                        ChangesList(wizard, m, small)
+                        SaveAsTheme(wizard, m, small)
+                    }
                 }
             }
         }
@@ -218,8 +244,10 @@ private fun TileGrid(q: WizardQuestion, wizard: CustomizeWizard, m: GbaTextMetri
         val art = q.choices.firstOrNull()?.art
         val min: Dp = when (art) {
             is WizardArt.View -> 200.dp
-            is WizardArt.Font, is WizardArt.InGame -> 150.dp
+            is WizardArt.Battle -> 220.dp
+            is WizardArt.Font, is WizardArt.InGame, is WizardArt.Library -> 150.dp
             is WizardArt.Theme -> 120.dp
+            is WizardArt.Tab -> 96.dp
             else -> 108.dp
         }
         val columns = (maxWidth / min).toInt().coerceIn(2, maxOf(2, q.choices.size))
@@ -246,11 +274,12 @@ private fun WizardTile(c: WizardChoice, wizard: CustomizeWizard, m: GbaTextMetri
         if (art != null) {
             val aspect = when (art) {
                 is WizardArt.View -> 16f / 10f
+                is WizardArt.Battle -> 472f / 360f
                 is WizardArt.Font, is WizardArt.InGame -> 2.6f
                 else -> 1.6f
             }
             // Never so tall that the buttons go below the fold: a picture at most this high.
-            val most = if (art is WizardArt.View) 150.dp else 72.dp
+            val most = if (art is WizardArt.View || art is WizardArt.Battle) 150.dp else if (art is WizardArt.Tab) 44.dp else 72.dp
             val ring = OptionColors.value
             val u = m.u
             Box(
@@ -260,7 +289,7 @@ private fun WizardTile(c: WizardChoice, wizard: CustomizeWizard, m: GbaTextMetri
                     // The one on now: a frame in the values' colour round its picture.
                     .drawWithContent {
                         drawContent()
-                        if (c.isOn) drawPixelRoundFrame(ring, Offset.Zero, size, radius = u.toPx() * 3, width = u.toPx() * 2, step = u.toPx())
+                        if (c.isOn && !c.action) drawPixelRoundFrame(ring, Offset.Zero, size, radius = u.toPx() * 3, width = u.toPx() * 2, step = u.toPx())
                     }
                     .padding(m.u * 3),
                 contentAlignment = Alignment.Center,
@@ -304,6 +333,118 @@ private fun TileArt(art: WizardArt, m: GbaTextMetrics) {
         is WizardArt.TabShow -> Canvas(Modifier.fillMaxSize()) { drawTabShow(art, paper, ink, band, m.u.toPx()) }
         is WizardArt.InGame -> if (art.gameColors) Canvas(Modifier.fillMaxSize()) { drawGameHues(m.u.toPx()) }
         else Box(Modifier.fillMaxHeight().aspectRatio(1f)) { themeSwatch(AppColors.chosen.label)?.invoke() }
+        is WizardArt.Background -> {
+            val slot = when {
+                art.choice == LookBackground.PICTURE -> if (art.companion) LookSlot.COMPANION else LookSlot.APP
+                art.choice == LookBackground.SAME_AS_APP -> LookSlot.APP
+                else -> null
+            }
+            val picture = slot?.let { CustomLook.own[it] }
+            if (picture != null) Box(Modifier.fillMaxSize().clip(PixelRoundedShape(m.u * 3))) { LookPictureImage(picture, still = true) }
+            else Box(Modifier.fillMaxHeight().aspectRatio(1f)) { themeSwatch(AppColors.chosen.label)?.invoke() }
+        }
+        is WizardArt.Tab -> {
+            // The tab's icon as the bar draws it with SHOW AS ICONS (HOME: its house; no icon, its name alone).
+            val glyph = if (modernView) ModernGlyph.forTab(art.id) else null
+            val pixel = if (!modernView) TabIcons.forTab(art.id) else null
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                when {
+                    glyph != null -> ModernTile(glyph, Modifier.fillMaxHeight().aspectRatio(1f))
+                    pixel != null -> PixelArt(pixel.bitmap, pixel.palette, Modifier.fillMaxHeight().aspectRatio(1f))
+                    art.id == com.pokedaisy.app.companion.HomeTab.ID -> PixelIcon(PixelIcons.home, color = ink, modifier = Modifier.fillMaxHeight().aspectRatio(1f))
+                }
+            }
+        }
+        is WizardArt.AddPicture -> Canvas(Modifier.fillMaxSize()) { drawAddPicture(paper, ink, m.u.toPx()) }
+        is WizardArt.Home -> Canvas(Modifier.fillMaxSize()) { drawHomeCard(art.card, paper, well, band, m.u.toPx()) }
+        is WizardArt.Battle -> BattleStylePreview(art.style, Modifier.fillMaxSize().clip(PixelRoundedShape(m.u * 3)))
+        is WizardArt.Library -> Canvas(Modifier.fillMaxSize()) { drawLibrary(art.layout, paper, well, band, m.u.toPx()) }
+        is WizardArt.MenuBar -> Canvas(Modifier.fillMaxSize()) {
+            val place = when (art.place) {
+                MenuBarPlace.AUTO, MenuBarPlace.LEFT -> TabBarPlace.LEFT
+                MenuBarPlace.RIGHT -> TabBarPlace.RIGHT
+                MenuBarPlace.TOP -> TabBarPlace.TOP
+                MenuBarPlace.BOTTOM -> TabBarPlace.BOTTOM
+            }
+            drawTabPlace(place, art.compact, paper, well, band, m.u.toPx())
+        }
+    }
+}
+
+/** ADD A PICTURE: a framed landscape with a plus. */
+private fun DrawScope.drawAddPicture(paper: Color, ink: Color, p: Float) {
+    drawPixelRoundRect(paper, radius = p * 3, step = p)
+    val w = size.width
+    val h = size.height
+    // A hill and a sun, then the plus over its corner.
+    drawRect(ink.copy(alpha = 0.25f), Offset(w * 0.2f, h * 0.55f), Size(w * 0.6f, h * 0.25f))
+    drawRect(ink.copy(alpha = 0.35f), Offset(w * 0.6f, h * 0.25f), Size(p * 4, p * 4))
+    val c = Offset(w * 0.32f, h * 0.36f)
+    val arm = minOf(w, h) * 0.16f
+    drawRect(ink, Offset(c.x - arm, c.y - p), Size(arm * 2, p * 2))
+    drawRect(ink, Offset(c.x - p, c.y - arm), Size(p * 2, arm * 2))
+}
+
+/** HOME with [card]'s place lit: PARTY and MAP the two big places, TRAINER the strip under them. */
+private fun DrawScope.drawHomeCard(card: com.pokedaisy.app.companion.HomeCard, paper: Color, well: Color, band: Color, p: Float) {
+    drawPixelRoundRect(well, radius = p * 3, step = p)
+    val inset = p * 3
+    val w = size.width - inset * 2
+    val h = size.height - inset * 2
+    val big = h * 0.62f
+    val places = mapOf(
+        com.pokedaisy.app.companion.HomeCard.PARTY to Rect(inset, inset, inset + w * 0.49f, inset + big),
+        com.pokedaisy.app.companion.HomeCard.MAP to Rect(inset + w * 0.51f, inset, inset + w, inset + big),
+        com.pokedaisy.app.companion.HomeCard.TRAINER to Rect(inset, inset + big + p * 2, inset + w, inset + h),
+    )
+    for ((c, r) in places) drawRect(if (c == card) band else paper.copy(alpha = 0.5f), r.topLeft, r.size)
+}
+
+/** The library's [layout] in miniature. */
+private fun DrawScope.drawLibrary(layout: com.pokedaisy.app.companion.LibraryLayout, paper: Color, well: Color, band: Color, p: Float) {
+    drawPixelRoundRect(well, radius = p * 3, step = p)
+    val inset = p * 3
+    val w = size.width - inset * 2
+    val h = size.height - inset * 2
+    fun box(x: Float, y: Float, bw: Float, bh: Float, c: Color = paper) = drawRect(c, Offset(inset + x * w, inset + y * h), Size(bw * w, bh * h))
+    when (layout) {
+        com.pokedaisy.app.companion.LibraryLayout.LIST -> for (i in 0 until 4) {
+            box(0f, i * 0.26f, 0.18f, 0.2f, band); box(0.22f, i * 0.26f + 0.06f, 0.6f - i * 0.06f, 0.08f)
+        }
+        com.pokedaisy.app.companion.LibraryLayout.GRID -> for (r in 0 until 2) for (c in 0 until 4) box(c * 0.26f, r * 0.52f, 0.22f, 0.44f, if (r == 0 && c == 0) band else paper)
+        com.pokedaisy.app.companion.LibraryLayout.CARTRIDGES -> for (c in 0 until 5) {
+            val up = if (c == 2) 0f else 0.18f
+            box(0.02f + c * 0.2f, up, 0.16f, 0.8f, if (c == 2) band else paper)
+        }
+        com.pokedaisy.app.companion.LibraryLayout.CAROUSEL -> {
+            box(0f, 0.25f, 0.2f, 0.5f); box(0.8f, 0.25f, 0.2f, 0.5f)
+            box(0.25f, 0.05f, 0.5f, 0.9f, band)
+        }
+        com.pokedaisy.app.companion.LibraryLayout.SPOTLIGHT -> {
+            box(0f, 0f, 1f, 0.66f, band)
+            for (c in 0 until 5) box(c * 0.205f, 0.74f, 0.18f, 0.26f)
+        }
+    }
+}
+
+/** ALL SET's SAVE AS A THEME: the colours worn now, with the font and pictures picked, kept as a theme of your own. */
+@Composable
+private fun SaveAsTheme(wizard: CustomizeWizard, m: GbaTextMetrics, small: GbaTextMetrics) {
+    if (!wizard.canSaveTheme) return
+    var said by remember { mutableStateOf<String?>(null) }
+    Spacer(Modifier.height(m.u * 6))
+    WizardHeading(tk("SAVE AS A THEME"), m)
+    GbaText(tr("Keep this look as a theme of your own, to wear again or share."), OptionColors.muted, OptionColors.mutedShadow, small,
+        maxLines = Int.MAX_VALUE, modifier = Modifier.padding(horizontal = m.u * 2, vertical = m.u * 2))
+    OptionButton(tk("SAVE AS A THEME"), m, onClick = {
+        said = runCatching { wizard.saveAsTheme() }.fold(
+            onSuccess = { tr("Saved as {0}. It's in THEME's list.", tr(it.label)) },
+            onFailure = { e -> (e as? com.pokedaisy.app.companion.ui.theme.LookImportError)?.let { x -> x.arg?.let { a -> tr(x.en, a) } ?: tr(x.en) } ?: tr("Couldn't save it") },
+        )
+    }, modifier = Modifier.fillMaxWidth().height(m.rowHeight * 1.2f))
+    said?.let {
+        GbaText(it, OptionColors.value, OptionColors.valueShadow, small, maxLines = Int.MAX_VALUE,
+            modifier = Modifier.padding(horizontal = m.u * 2, vertical = m.u * 2))
     }
 }
 
@@ -439,7 +580,7 @@ private fun FullPreview(wizard: CustomizeWizard, m: GbaTextMetrics, small: GbaTe
         }
         OptionListWindow(m, Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(m.u * 3), horizontalArrangement = Arrangement.spacedBy(m.u * 3), verticalAlignment = Alignment.CenterVertically) {
-                val q = WizardChoices.of(wizard.step).firstOrNull()
+                val q = WizardChoices.of(wizard.step, wizard).firstOrNull()
                 Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(m.u * 3)) {
                     q?.choices?.forEach { c ->
                         OptionButton(tr(c.label), m, onClick = { wizard.pick(c) }, emphasis = c.isOn, modifier = Modifier.height(m.rowHeight * 1.2f))
@@ -529,8 +670,12 @@ fun CustomizePreview(
                 LocalWizardTargets provides targets, LocalItemNames provides itemNames,
                 LocalCompanionBack provides null, LocalOverlayStack provides null,
             ) {
-                key(step.previewTab, step.previewMon) {
-                    CompanionScreen(snapshot, initialTab = step.previewTab, initialMonIndex = step.previewMon)
+                if (step == WizardStep.BATTLE) {
+                    // No battle in the invented save (or the game, paused on the field): the battle screen as it looks.
+                    BattleStylePreview(wizard.battleStyle, Modifier.fillMaxSize())
+                } else key(step.previewTab, step.previewMon, wizard.companionTabs) {
+                    val settings = remember(wizard) { PreviewSettings(wizard) }
+                    CompanionScreen(snapshot, settings = settings, initialTab = step.previewTab, initialMonIndex = step.previewMon)
                 }
             }
         }
@@ -546,5 +691,38 @@ fun CustomizePreview(
             val br = Offset(r.right.coerceAtMost(size.width - w / 2), r.bottom.coerceAtMost(size.height - w / 2))
             drawRect(ring.copy(alpha = g), tl, Size(br.x - tl.x, br.y - tl.y), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
         }
+    }
+}
+
+/** The preview companion's settings: the defaults (over a store of its own, kept in memory), but HOME's cards and BATTLE STYLE
+ * as the wizard has them; nothing acts. */
+private class PreviewSettings(private val wizard: CustomizeWizard) :
+    com.pokedaisy.app.companion.CompanionSettings,
+    com.pokedaisy.app.companion.StoredCompanionSettings by com.pokedaisy.app.companion.PrefsCompanionSettings(com.pokedaisy.app.Prefs(MemoryStore())) {
+    override val homeCards get() = wizard.homeCards
+    override val battleStyle get() = wizard.battleStyle
+    override val companionTabs get() = wizard.companionTabs
+    override val homeShortcuts get() = wizard.homeShortcuts
+    override val gameName get() = ""
+    override val romFileName get() = ""
+    override fun gbaControlBindings(): Map<com.pokedaisy.app.GbaControls.Btn, List<String>> = emptyMap()
+    override fun setGbaControlBinding(btn: com.pokedaisy.app.GbaControls.Btn, keyName: String) {}
+    override fun hotkeyBindings(): Map<com.pokedaisy.app.Hotkeys.Action, List<String>> = emptyMap()
+    override fun setHotkeyBinding(action: com.pokedaisy.app.Hotkeys.Action, keyNames: List<String>?, takeFrom: List<com.pokedaisy.app.Hotkeys.Action>) {}
+    override fun restartGame() {}
+    override fun closeGame() {}
+}
+
+/** Prefs kept in memory only (the preview's). */
+private class MemoryStore : com.pokedaisy.app.companion.PreferenceStore {
+    private val values = mutableMapOf<String, Any?>()
+    override fun contains(key: String) = values.containsKey(key)
+    override fun getBoolean(key: String, default: Boolean) = values[key] as? Boolean ?: default
+    override fun getInt(key: String, default: Int) = values[key] as? Int ?: default
+    override fun getLong(key: String, default: Long) = values[key] as? Long ?: default
+    override fun getFloat(key: String, default: Float) = values[key] as? Float ?: default
+    override fun getString(key: String, default: String?) = values[key] as? String ?: default
+    override fun write(values: Map<String, Any?>) {
+        for ((key, value) in values) if (value == null) this.values.remove(key) else this.values[key] = value
     }
 }

@@ -193,7 +193,9 @@ Overlays are switched off on a phone held upright, where the game sits across th
 
 ## Customize: the look, step by step
 
-`CUSTOMIZE`, first in the `LOOK` group of the top screen's Settings, walks you through how the app looks, one question at a time, with a companion that shows each answer as you pick it. The companion it shows has an invented team and bag, so you can try things out before you start a game.
+`CUSTOMIZE`, first in the `LOOK` group of the top screen's Settings, walks you through how the app looks, one question at a time, with a companion that shows each answer as you pick it. The companion it shows has an invented team, bag and island, so you can try things out before you start a game.
+
+It's also in the companion's `SETTINGS`, in the `LOOK` group, while you play. The game pauses while it's open and goes on when you close it, and the companion you see is your own, with your team and your bag. On two screens the wizard covers the game and the companion on the other screen shows each pick; on one screen the two share the screen over the paused game.
 
 The steps:
 
@@ -203,16 +205,26 @@ The steps:
 | `COLORS` | Your `THEME` and `DARK MODE`. |
 | `IN A GAME` | `IN GAME`: the companion in each game's own colors while you play, or in your theme. |
 | `TEXT` | `FONT TYPE` and `FONT SIZE`. |
-| `TAB BAR` | Where the companion's tabs sit, how big they are, and names or icons. |
-| `ALL SET` | A list of what you changed. `KEEP IT` to finish, or `UNDO ALL` to put everything back. |
+| `PICTURES` | `COMPANION BACKGROUND` and, from the library, `APP BACKGROUND`: the look's own, or a picture you added. `ADD A PICTURE` opens `MY LOOK` to add one and brings you back. |
+| `TAB BAR` | Where the companion's tabs sit, how big they are, names or icons, and which tabs are on the bar (tap each to put it on or take it off; five at most, the rest under `MORE`). |
+| `HOME` | Which cards the companion's `HOME` tab shows, and its `SHORTCUTS` under them (six at most): tap each to show or hide it. |
+| `BATTLE` | `BATTLE STYLE`: the companion's battle screen like the fourth or the fifth generation's. |
+| `LIBRARY` | From the library only: `LIBRARY VIEW`, where its `MENU BAR` sits and its `MENU BAR SIZE`. You see them in the library once you close `CUSTOMIZE`. |
+| `ALL SET` | A list of what you changed. `KEEP IT` to finish, or `UNDO ALL` to put everything back. `SAVE AS A THEME` keeps the colors you have on, with your added font and pictures, as a theme of your own in `THEME`'s list. |
 
 Each step shows its choices as tiles drawn in the look they give, with the one you have now framed. A tap puts it on straight away, everywhere: the wizard, the companion and the rest of the app. `NEXT` keeps what you have, so you can skip anything you're happy with. `SEE BEFORE` shows that step's settings as they were when you opened `CUSTOMIZE`; tap `SEE AFTER` to go back to your picks.
 
 On two screens the wizard is on the top screen and the companion on the bottom one. On one screen they share it: side by side when you hold the device sideways, the companion above the wizard when you hold it upright. When a step changes only part of the companion, like the tab bar, that part blinks in a frame after each pick and the companion leans in on it for a moment, so you can see what moved. Tap the companion (or `FULL VIEW`) to see it on the whole screen, with the step's choices along the bottom to try one after another; `CLOSE` goes back.
 
-The first time you open the library after the update that brought it, PokeDaisy offers it: `TRY IT` opens it, `LATER` asks once more the next time you start the app, and `NO THANKS` doesn't ask again. A new install doesn't ask; it starts on `MODERN`.
+![CUSTOMIZE on the top screen: the COLORS step, its themes as tiles, with BACK, SEE BEFORE and NEXT](shots/customize-wizard.png "The wizard on the top screen")
 
-With a controller: the D-pad and A pick, B goes back a step, L and R move a step, Y is `SEE BEFORE` and X is `FULL VIEW`.
+![The companion on the bottom screen while CUSTOMIZE runs: the invented team and island, its tab bar framed](shots/customize-preview.png "Its preview on the bottom one")
+
+![CUSTOMIZE on one screen: the TAB BAR step on the left, the companion beside it](shots/customize-one-screen.png "On one screen, side by side")
+
+The first time you open the library after the update that brought it, PokeDaisy offers it: `TRY IT` opens it, `LATER` asks once more the next time you start the app, and `NO THANKS` doesn't ask again. A new install doesn't ask; it starts on `MODERN`, and first-time setup offers `CUSTOMIZE` as its last step.
+
+With a controller: the D-pad and A pick, B goes back a step, L and R move a step, Y is `SEE BEFORE`, X is `FULL VIEW` and START goes to `ALL SET`.
 
 Every pick is saved as you make it, like changing the setting itself, so leaving early keeps what you picked. If you leave from the first step with changes made, PokeDaisy asks whether to `KEEP` them or `UNDO ALL`. The rows themselves are all still in Settings, together with the ones `CUSTOMIZE` leaves out, like `MY LOOK` and `MORE SIZES`.
 
@@ -264,7 +276,9 @@ For a size in between, or bigger or smaller still, pick `MORE SIZES`: a slider o
 `THEME` gives the whole app a colour scheme: the library, Settings, setup and the companion while you play, on both screens at once. It works like `DARK MODE`: the windows take the theme's colour, the values in the lists take its accent, and the backdrop behind them gets its own colours. You can pick it in the top screen's Settings or in the companion's SETTINGS, under `LOOK`, and use it with `DARK MODE` on or off.
 
 - `POKéDAISY` (the default): the classic white and grey windows over the website's light page with soft blobs and floating logos.
-- `CHERRY`, `RAINBOW`, `OCEAN`, `MINT`, `LAVENDER`, `SUNSET`, `FOREST` and `LEMON`: always there. The list shows each theme's colours beside its name. `CHERRY` floats blossoms over the library, and `RAINBOW` keeps the usual windows but fills the tabs and buttons with the colours of the rainbow.
+- `CHERRY`, `RAINBOW`, `OCEAN`, `MINT`, `LAVENDER`, `SUNSET`, `FOREST`, `LEMON` and `NAVIGATOR`: always there. The list shows each theme's colours beside its name, as a little window. `CHERRY` floats blossoms over the library, and `RAINBOW` keeps the usual windows but fills the tabs and buttons with the colours of the rainbow. `NAVIGATOR` takes after the handheld map device of the Hoenn remakes: a warm orange page, deep plum title bands, and the companion's tabs as a row of coloured keys on a dark dock, the open one in a gold rim.
+
+![The companion's SETTINGS in NAVIGATOR: deep plum title bands over an orange frame, the tabs as coloured keys along the bottom](shots/companion-theme-navigator.png "NAVIGATOR")
 
 The game's own art stays as it is: party slots, the map, the trainer card and type colours keep the game's look. Behind them, the game's backdrop takes a soft wash of the theme's colour. While you play with `IN GAME` on `GAME COLORS` (the default), the theme stays out of the game's screens and `THEME` is greyed out in the companion; see [In game: the game's colors](#in-game-the-games-colors).
 

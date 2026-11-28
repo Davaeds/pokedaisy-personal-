@@ -388,7 +388,7 @@ its grey line (`fontSubtitle`, VIEW on a 3DS game) rather than doing nothing sil
 (`themeInGameOff`): `AppColors.theme` is then the default (`AppColors.chosen` is the pick), so nothing of a theme reaches a game's
 screens, and Unbound gets its colour from `GAME_HUES` (its own palette in RETRO). FONT TYPE (was FONT; its pick-list draws each name
 in itself, `fontOption`) and FONT SIZE (`AppFontSize` SMALL / MEDIUM / LARGE, `Prefs.fontSize`, a factor in `rememberGbaTextMetrics`,
-NEW tag `FONT_SIZE`); THEME's pick-list shows each theme's colours (`themeSwatch`). FONT SIZE's MORE SIZES (`AppFontSize.CUSTOM`, `AppFonts.customPercent`, `Prefs.fontSizePercent`, NEW tag `MORE_FONT_SIZES`): a
+NEW tag `FONT_SIZE`); THEME's pick-list shows each theme's colours as a tiny window (`themeSwatch`: never upright stripes, which read as flags). FONT SIZE's MORE SIZES (`AppFontSize.CUSTOM`, `AppFonts.customPercent`, `Prefs.fontSizePercent`, NEW tag `MORE_FONT_SIZES`): a
 slider 50% to 200% (`fontSizeSlider`), opened straight from the pick (both screens set `selector = null` *before* `onPick`, so an onPick can
 open the next pop-up). **MY LOOK** (2026-11-21, the user's request; top-screen Settings > LOOK, `Screen.MY_LOOK`, NEW tag `MY_LOOK`;
 `theme/CustomLook.kt`, files under `files/look/`): APP BACKGROUND / COMPANION BACKGROUND (`LookBackground`, a picture scaled by
@@ -468,7 +468,7 @@ DARK MODE does. `OptionColors`' window getters go through `tint()` (`Color.theme
 and whites take the hue, colours with saturation over 0.5 - HP, field-move blue, types - keep theirs), values / group titles take
 `ThemeSpec.value` (`valueNight` in dark), the top screen's `DaisyBackdrop` its `page` / `blobs` / `motif` (16x16 pixel art in
 `ThemeMotifs.kt` floating where the logo does; a `darkPage` theme - HALLOWEEN, NEW YEAR - makes `onBackdrop` text white), and a
-game's party backdrop in the companion a Multiply `gameWash` (`GameBackdrop`, `AppBackdrop`'s in-game stripes). RAINBOW keeps
+game's party backdrop in the companion a Multiply `gameWash` (`GameBackdrop`, `AppBackdrop`'s in-game stripes). NAVIGATOR (id 28, 2026-11-28, the user's ask: the Hoenn remakes' handheld map device, our own drawing) is the one theme with its own tab bar (`ThemeSpec.tabLook` = `TabLook.NAV`: `OptionColors.navKey` / `navTabs`, `drawNavKey` and `navDock` in CompanionScreen.kt) and deep bands (`themedStylePalette(deepBands)`: its accent's hue, dark, saturation kept over 0.5 so `tint()` leaves it alone). RAINBOW keeps
 the default's windows and fills each tab chip (by its place in the bar) and `OptionButton` (the next of seven, in the order
 they're first drawn) with a solid colour, white text; the open tab keeps its colour inside a white ring (`ThemeSpec.rainbow`,
 `OptionColors.rainbow` / `RainbowColors`; STATES' buttons stay plain, `OptionButton(rainbow = false)`). Gen 1 / Gen 2's black-on-white windows and game art stay the game's.
@@ -547,7 +547,7 @@ option lists, `LookSnapshot` for SEE BEFORE / UNDO ALL), drawn by `CustomizeScre
 `CompanionScreen` on the step's tab, its spotlit parts reporting where they are through `Modifier.wizardTarget`). Hosted by
 `CustomizeActivity`: the preview on the second screen (`LauncherSecondScreen`), else side by side / stacked (`CustomizeLayout`). Outside a
 game the preview is `InventedCompanion` (the website's creatures, icons from docs/manual/art by `scripts/gen_invented_art.py` ->
-`InventedArtGen.kt`, read as `GameKind.ESSENTIALS`): never a game's names or art. A new look setting for 1.7.0 and later: a step or a
+`InventedArtGen.kt`, read as `GameKind.ESSENTIALS`): never a game's names or art. In a game (phase 2) it's the companion SETTINGS' LOOK > CUSTOMIZE (`CompanionSettings.customize`): `PokeDaisyActivity.openCustomize` adds `CustomizeHost` to its own window (keys through `customizeTakes`), the game held by `EmulatorEngine.pausedByMenu`; with the companion on the other screen that companion draws the preview over the live game (`CustomizeLive`), else the split. Phase 3: PICTURES / HOME / BATTLE / LIBRARY (library only, `WizardStep.libraryOnly`) steps, the Prefs-kept ones through `CustomizeWizard.prefs`; ALL SET's SAVE AS A THEME; setup's MAKE IT YOURS step; with `modernLook` the Library's `BattleStyleIntro` is gone. A new look setting for 1.7.0 and later: a step or a
 question in `WizardChoices`, its field in `LookSnapshot`. ui-preview `customize-*`, `library-customize-intro*`.
 **SETTINGS FILE** (Settings > APP, setup's first step; `SettingsBackup.kt` / `SettingsFile.kt`): every pref and the controls / hotkeys /
 cheat files in one JSON; sign-ins and keys never (`SECRET_KEYS`). **SAVE STATES folder** (FOLDERS > SAVE STATES, `Prefs.statesDirOverride`):

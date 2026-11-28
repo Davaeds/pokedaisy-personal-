@@ -255,6 +255,7 @@ internal val trSettings: Map<String, Tr> = mapOf(
     "SUNSET" to Tr(ja = "ゆうやけ", fr = "CRÉPUSCULE", de = "ABENDROT", it = "TRAMONTO", es = "ATARDECER", br = "PÔR DO SOL", pt = "PÔR DO SOL", ko = "노을"),
     "FOREST" to Tr(ja = "もり", fr = "FORÊT", de = "WALD", it = "FORESTA", es = "BOSQUE", br = "FLORESTA", pt = "FLORESTA", ko = "숲"),
     "LEMON" to Tr(ja = "レモン", fr = "CITRON", de = "ZITRONE", it = "LIMONE", es = "LIMÓN", br = "LIMÃO", pt = "LIMÃO", ko = "레몬"),
+    "NAVIGATOR" to Tr(ja = "ナビ", fr = "NAVIGATEUR", de = "NAVIGATOR", it = "NAVIGATORE", es = "NAVEGADOR", br = "NAVEGADOR", pt = "NAVEGADOR", ko = "내비게이터"),
     "LUNAR NEW YEAR" to Tr(ja = "きゅうしょうがつ", fr = "NOUVEL AN LUNAIRE", de = "MONDNEUJAHR", it = "CAPODANNO LUNARE", es = "AÑO NUEVO LUNAR", br = "ANO NOVO LUNAR", pt = "ANO NOVO LUNAR", ko = "설날"),
     "VALENTINE'S DAY" to Tr(ja = "バレンタイン", fr = "SAINT-VALENTIN", de = "VALENTINSTAG", it = "SAN VALENTINO", es = "SAN VALENTÍN", br = "SÃO VALENTIM", pt = "SÃO VALENTIM", ko = "밸런타인데이"),
     "ST. PATRICK'S DAY" to Tr(ja = "セントパトリック", fr = "SAINT-PATRICK", de = "ST. PATRICK'S DAY", it = "SAN PATRIZIO", es = "SAN PATRICIO", br = "SÃO PATRÍCIO", pt = "SÃO PATRÍCIO", ko = "성 패트릭의 날"),
