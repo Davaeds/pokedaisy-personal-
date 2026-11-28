@@ -2612,6 +2612,19 @@ ZOOM's steps are whole Game Boy pixels: 7.5 -> 6 / 5 / 4 / 3 on 1080 rows). Addr
   while the field still matches (a wild battle sets it before its flashes and wipe); OFF in the battle; MENU for a menu
   screen (party, Pokédex: too few map tiles); FADE on a white / black frame, and for 30 frames after the field on a
   screen of map tiles that matches nothing (a door: the new map's VRAM goes up a third a frame - the zoom holds).
+- **The magnet train** (Crystal, Gold / Silver: `gbMagnetTrain`, 2026-11-29, the user's ask): the ride between Goldenrod
+  and Saffron is a screen of its own (hVBlank VBLANK_CUTSCENE, no map, so plain bars until now). engine/events/magnet_train.asm
+  draws one BG map - a 2 x 18 tile pattern repeated across all 32 columns, the train's 20 x 4 tiles over rows 6-9 - and the
+  LCD interrupt scrolls three bands by SCX per line from wLYOverrides (bushes / rails at the ride's speed, the train's band
+  where the train stands). The strips draw each line from that map at the line's own SCX; past the train's 20 columns the
+  band's pattern goes on (not the train's copy 256 px along: the scroll is read as -128..127, the ride keeps it within 96 px);
+  above / below the screen the bushes' two rows repeat. Found by the map's shape (`gbMtFound`: every row the pattern in every
+  column, rows 6-9 the train in the first 20), not an address, so every language works. Which SCX a line was drawn with is
+  decided by the frame's own pixels (`gbMtReadScroll`: the line above's, wLYOverrides[Y - 1] / [Y], SCX, hSCX, else a search
+  of all 256 on at most 4 lines a frame): the interrupt writes wLYOverrides[LY] after line LY, and what RAM holds by the time
+  the frame ends shifts with the timing. Gold / Silver's rows read Crystal's HRAM (hVBlank, hSCX...) and wStateFlags addresses before; they have pokegold's now (hVBlank FFA0, wStateFlags CFE5), and both games' rows carry wLYOverrides (`GB_LY_OVERRIDES`: Crystal 05:D100, Gold / Silver C700). Checked headless both ways in Crystal rev 1 (a map script queued in the Goldenrod
+  station: `special MagnetTrain` = 0x0F 0x23 at C010, wMapReentryScript* -> it, wScriptVar 0 / 1) and in the German Gold
+  (pokegold's .sym: wMapReentryScriptQueueFlag D183, wScriptVar D173); the field sweep stays as exact as before.
 - **Off the field: plain bars** (the user's call): battles and menu screens get the screen's own background, flat - per
   row, the most common colour in the outer 32 px of both sides over the rows 32 above and below (`gbBackgroundRows`;
   above / below the frame, its top / bottom row's): white in Yellow's menus, battles and trainer card (its thin red border
