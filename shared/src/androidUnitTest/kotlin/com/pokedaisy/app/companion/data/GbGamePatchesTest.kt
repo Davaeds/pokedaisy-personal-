@@ -151,4 +151,33 @@ class GbGamePatchesTest {
         }
         assertTrue("checked $n", n >= 12)
     }
+    @Test
+    fun `LEVEL CAP - GainExperience's party loop hooked and its MAX_LEVEL cuts, in every cart's battle bank`() {
+        assumeTrue(dir.isDirectory)
+        var n = 0
+        fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
+        dir.listFiles()!!.filter { "Pokemon - " in it.name }.sortedBy { it.name }.forEach { file ->
+            val cap = GbGamePatches.find(file.readBytes())?.cap
+            val found = assertNotNull(file.name, cap).let { cap!! }
+            val w = LevelCap.writes(found, 30)
+            val gen1 = file.extension == "gb"
+            // The trampoline (22 / 18 bytes in pieces), the 5-byte hook, the 100s: one cut in Gen 1, two in Gen 2.
+            assertEquals(file.name, (if (gen1) 6 else 5) + 2 + (if (gen1) 1 else 2), w.size)
+            val bank = (w.first().addr - tag) / 0x4000
+            assertTrue(file.name, w.all { (it.addr - tag) / 0x4000 == bank })
+            assertTrue(file.name, w.takeLast(if (gen1) 1 else 2).all { it.expect.single() == 100.toByte() && it.value.single() == 30.toByte() })
+            n++
+            for (c in listOf(5, 6)) File("build/level-cap").apply { mkdirs() }.resolve(file.name.substringBefore(" (") + "-$c.txt")
+                .writeText(LevelCap.writes(found, c).joinToString("") { "rompatch %x %s %x %s\n".format(it.addr, hex(it.expect), it.addr, hex(it.value)) })
+        }
+        assertTrue("checked $n", n >= 12)
+        rom("Pokemon - Crystal Version (USA, Europe) (Rev 1).gbc")?.let { r ->
+            val w = LevelCap.writes(GbGamePatches.find(r)!!.cap!!, 30)
+            // 0F:6E54, GiveExperiencePoints' HP check; the cuts in its CalcExpAtLevel call and AnimateExpBar's.
+            assertEquals(tag + 0x3EE54, w[5].addr)
+            assertEquals(listOf(0x3EF50, 0x3F187).map { tag + it }, w.takeLast(2).map { it.addr })
+        }
+        // Japanese Green keeps no padding at that bank's end: no LEVEL CAP.
+        rom("Pocket Monsters - Green Version (Japan) (En) (v1.0) (LandaR).gb")?.let { assertNull(GbGamePatches.find(it)!!.cap) }
+    }
 }
