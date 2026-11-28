@@ -2787,6 +2787,19 @@ drawn. `AreaMapTest` checks FireRed's, Emerald's and Unbound's floors and labels
 `-Ponly=area-map -Prom=<ROM>` draws the tab (`areaMapSpot`), Paparazzi `FieldHudScreenshotTest.cornersAreaMap` the
 minimap. A new ROM: put it in the folder and rerun the scan (an EXPAND row first makes it surer), then look at its picture.
 
+### Gold, Silver and Crystal (`Gen2AreaMap.kt`)
+
+The Game Boy games have no row: `AreaMaps` asks `Gen2AreaMap` first, which reads the running cart (`Gen1Dex.rom`) for a
+`GameKind.CRYSTAL` / `GOLD` / `SILVER` game in any language. MapGroupPointers sits at 0x25:4000 (Gold / Silver 0x25:40ED), a
+9-byte map header points at the attributes (height / width in 32 x 32 blocks, the blocks, the events with their warps), and the
+Tilesets table is found in its bank by shape (37 records of 15 bytes at 0x13:5596 in Crystal, 0x13:55A5 in Kristall; 29 at
+0x05:56BE in Gold). A tile id under 0x60 is the tileset graphics' tile, 0x80 and up the second half (VRAM bank 1), the palette
+map gives each its palette, and the colours are wBGPals1 (WRAM bank 5) as the game loaded them. An area is the maps joined by
+warps with the same landmark whose environment isn't a town or route. The games number no floors, so the floors are numbered
+in the maps' order; floor sizes and the screen (10 x 9) are in steps, so `Floor.large` / `opensOn` take the screen with them and
+the picture is 16 pixels a step, like a GBA metatile. `make test-quick T='*Gen2AreaMapTest'` (the carts in `gbc/`, pictures in
+`app/build/gen2-area/`).
+
 ## FREE FLIGHT and the scenic FLY (`pk_flight.c`, `Flight.kt`, `ScenicFly.kt`)
 
 Retail FireRed rev 1 (`FLIGHT_FIRERED_REV1`, every address from pret's pokefirered built clean as firered_rev1 and its

@@ -296,6 +296,12 @@ GAMES = {
         },
         # English Gold / Silver translated: only its names are written, the rest is checked equal to theirs (--base).
         names_over="gold_silver",
+        # Its town map splits these names with a real hyphen (0xE3) where Kristall's soft one (0x1E) joins them:
+        # written as Kristall writes them.
+        landmark_spelling={"STEINEI-CHENWALD": "STEINEICHENWALD", "EINHEITS-TUNNEL": "EINHEITSTUNNEL",
+                           "NATIONAL-PARK": "NATIONALPARK", "STRUDEL-INSELN": "STRUDELINSELN",
+                           "DRACHEN-HÖHLE": "DRACHENHÖHLE", "SEESCHAUM-INSELN": "SEESCHAUMINSELN",
+                           "ZINNOBER-INSEL": "ZINNOBERINSEL", "SIEGES-STRASSE": "SIEGESSTRASSE"},
         tm_names=("TM01", "TM50", "VM01"),
         species_names=(0x6C, 0x4B6B), name_len=10, species_count=251,
         base_data=(0x14, 0x5B00), base_size=32,
@@ -438,9 +444,16 @@ class Rom:
     def text(self, bank, addr, maxlen=40):
         out = []
         o = self.off(bank, addr)
+        prev = None
         for b in self.d[o:o + maxlen]:
             if b == 0x50:
                 return "".join(out)
+            # A name split over two lines on the town map: 0x1E is a hyphen with the line break (STEINEI-|CHENWALD,
+            # one word: dropped); a real hyphen (0xE3) before a break code (0x1F, 0x25) stays, the break goes.
+            if b not in self.words and (b == 0x1E or (prev == 0xE3 and b in (0x1F, 0x25))):
+                prev = b
+                continue
+            prev = b
             if b in self.words:
                 out.append(self.text(0, self.words[b]))
                 continue
@@ -684,8 +697,9 @@ def read_game(g, roms):
     for i in range(g["landmark_count"]):
         o = rom.off(lb, la + 4 * i)
         x, y, p = data[o] - 8, data[o + 1] - 16, struct.unpack_from("<H", data, o + 2)[0]
-        landmarks[i] = (rom.text(lb, p), x, y)
-        assert all(r.text(lb, p) == landmarks[i][0] for _, r in others), f"landmark {i}'s name"
+        name = rom.text(lb, p)
+        landmarks[i] = (g.get("landmark_spelling", {}).get(name, name), x, y)
+        assert all(g.get("landmark_spelling", {}).get(r.text(lb, p), r.text(lb, p)) == landmarks[i][0] for _, r in others), f"landmark {i}'s name"
     assert all(landmarks[k][0] == v for k, v in c["landmarks"].items()), "landmarks"
 
     # Map (group, number) -> landmark: the decomp's map list, checked against each ROM header's landmark byte;
