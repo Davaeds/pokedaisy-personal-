@@ -37,6 +37,8 @@ private const val DS_SCREEN_H = 192
 fun DsTouchPane(
     showCompanion: Boolean,
     onSwitch: (Boolean) -> Unit,
+    /** SETTINGS > COMPANION BUTTON: off, no switch and no bar for it, and the touch screen stays. */
+    switchShown: Boolean = true,
     companion: @Composable () -> Unit,
     screen: @Composable (Modifier) -> Unit,
     sideways: Boolean = false,
@@ -44,16 +46,16 @@ fun DsTouchPane(
 ) {
     var on by remember { mutableStateOf(showCompanion) }
     val m = rememberGbaTextMetrics()
-    BoxWithConstraints(Modifier.fillMaxSize().then(if (on) Modifier else Modifier.background(Color.Black))) {
+    BoxWithConstraints(Modifier.fillMaxSize().then(if (on && switchShown) Modifier else Modifier.background(Color.Black))) {
         // The switch's bar; the touch screen at full width, centred on the pane's middle (level with the game beside it)
         // as far as the bar still fits under it - at the top in the dock under an upright game. Held sideways the bar
         // goes above it: the touch controls run along the bottom there (SELECT / START), over where it was.
-        val bar = max(56.dp, m.lineHeight + m.u * 12)
+        val bar = if (switchShown) max(56.dp, m.lineHeight + m.u * 12) else 0.dp
         val screenH = minOf(maxWidth * DS_SCREEN_H / DS_SCREEN_W, (maxHeight - bar).coerceAtLeast(0.dp))
         val top = if (sideways) maxOf((maxHeight - screenH) / 2, bar)
             else minOf((maxHeight - screenH) / 2, maxHeight - bar - screenH).coerceAtLeast(0.dp)
         val switch = @Composable {
-            Box(Modifier.fillMaxWidth().height(bar), contentAlignment = Alignment.Center) {
+            if (switchShown) Box(Modifier.fillMaxWidth().height(bar), contentAlignment = Alignment.Center) {
                 OptionButton(if (on) tr("GAME SCREEN") else tr("COMPANION"), m, onClick = {
                     on = !on
                     // No stylus left down on a screen that's gone.
@@ -63,7 +65,8 @@ fun DsTouchPane(
             }
         }
         Column(Modifier.fillMaxSize()) {
-            if (on) {
+            // No switch, no way back from the companion here: the touch screen it is (the companion opens over the game).
+            if (on && switchShown) {
                 Box(Modifier.weight(1f).fillMaxWidth()) { companion() }
                 switch()
             } else if (sideways) {
