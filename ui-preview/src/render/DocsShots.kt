@@ -269,6 +269,9 @@ fun docsShots(all: List<Shot>, bw: Int, bh: Int, bd: Float, tw: Int, th: Int, td
         "overlay-bezel" to "overlay-bezel",
         "settings-touch-phone" to "settings-touch-phone", "settings-touch-edit" to "settings-touch-edit",
         "settings-folders-backups" to "settings-folders-backups",
+        // CUSTOMIZE: the wizard (two screens: its preview on the other one), the preview, the one-screen split, setup's step.
+        "customize-colors" to "customize-wizard", "customize-bottom-tabbar" to "customize-preview",
+        "customize-side-tabbar" to "customize-one-screen", "setup-look" to "setup-look",
     )
     val byName = all.associateBy { it.name }
     val top = reuse.mapNotNull { (from, to) ->
@@ -294,6 +297,11 @@ fun docsShots(all: List<Shot>, bw: Int, bh: Int, bd: Float, tw: Int, th: Int, td
             trainer().let { s -> s.copy(party = s.party.mapIndexed { i, m -> m.copy(personality = 0x1000L + i, hp = if (i == 1) 0 else m.hp) }) }
         }) { onNodeWithText("POKéMON").performClick() },
         Shot("companion-map", bw, bh, bd, docsCompanion("MAP")),
+        // THEME > NAVIGATOR: its tab bar of coloured keys on the dark dock, its plum bands.
+        Shot("companion-theme-navigator", bw, bh, bd, {
+            wearPreviewTheme(themeNamed("NAVIGATOR"))
+            docsCompanion("SETTINGS")()
+        }),
         Shot("companion-guide", bw, bh, bd, {
             val content: @Composable () -> Unit = {
                 AppTheme {

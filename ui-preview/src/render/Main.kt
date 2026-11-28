@@ -1306,7 +1306,7 @@ fun wearPreviewTheme(t: com.pokedaisy.app.companion.ui.theme.ThemeSpec) {
     com.pokedaisy.app.companion.ui.theme.AppColors.applyTheme(t)
 }
 
-private fun themeNamed(label: String) =
+internal fun themeNamed(label: String) =
     (com.pokedaisy.app.companion.ui.theme.APP_THEMES + com.pokedaisy.app.companion.ui.theme.SEASONAL_THEMES).first { it.label == label }
 
 /** The Library with a theme on: [label]'s (English) saved before it opens. */

@@ -216,6 +216,12 @@ Each step shows its choices as tiles drawn in the look they give, with the one y
 
 On two screens the wizard is on the top screen and the companion on the bottom one. On one screen they share it: side by side when you hold the device sideways, the companion above the wizard when you hold it upright. When a step changes only part of the companion, like the tab bar, that part blinks in a frame after each pick and the companion leans in on it for a moment, so you can see what moved. Tap the companion (or `FULL VIEW`) to see it on the whole screen, with the step's choices along the bottom to try one after another; `CLOSE` goes back.
 
+![CUSTOMIZE on the top screen: the COLORS step, its themes as tiles, with BACK, SEE BEFORE and NEXT](shots/customize-wizard.png "The wizard on the top screen")
+
+![The companion on the bottom screen while CUSTOMIZE runs: the invented team and island, its tab bar framed](shots/customize-preview.png "Its preview on the bottom one")
+
+![CUSTOMIZE on one screen: the TAB BAR step on the left, the companion beside it](shots/customize-one-screen.png "On one screen, side by side")
+
 The first time you open the library after the update that brought it, PokeDaisy offers it: `TRY IT` opens it, `LATER` asks once more the next time you start the app, and `NO THANKS` doesn't ask again. A new install doesn't ask; it starts on `MODERN`, and first-time setup offers `CUSTOMIZE` as its last step.
 
 With a controller: the D-pad and A pick, B goes back a step, L and R move a step, Y is `SEE BEFORE`, X is `FULL VIEW` and START goes to `ALL SET`.
@@ -271,6 +277,8 @@ For a size in between, or bigger or smaller still, pick `MORE SIZES`: a slider o
 
 - `POKéDAISY` (the default): the classic white and grey windows over the website's light page with soft blobs and floating logos.
 - `CHERRY`, `RAINBOW`, `OCEAN`, `MINT`, `LAVENDER`, `SUNSET`, `FOREST`, `LEMON` and `NAVIGATOR`: always there. The list shows each theme's colours beside its name, as a little window. `CHERRY` floats blossoms over the library, and `RAINBOW` keeps the usual windows but fills the tabs and buttons with the colours of the rainbow. `NAVIGATOR` takes after the handheld map device of the Hoenn remakes: a warm orange page, deep plum title bands, and the companion's tabs as a row of coloured keys on a dark dock, the open one in a gold rim.
+
+![The companion's SETTINGS in NAVIGATOR: deep plum title bands over an orange frame, the tabs as coloured keys along the bottom](shots/companion-theme-navigator.png "NAVIGATOR")
 
 The game's own art stays as it is: party slots, the map, the trainer card and type colours keep the game's look. Behind them, the game's backdrop takes a soft wash of the theme's colour. While you play with `IN GAME` on `GAME COLORS` (the default), the theme stays out of the game's screens and `THEME` is greyed out in the companion; see [In game: the game's colors](#in-game-the-games-colors).
 

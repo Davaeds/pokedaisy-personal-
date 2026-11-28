@@ -236,5 +236,7 @@ font shows in the wizard by itself.
 - **MAP**: the docs' invented island (Daisy Isle, docs-art.mjs) is the invented save's Town Map, through the PC fan games' path
   (`PcTownMap`, its picture in `InventedArtGen.kt`): its towns and routes named by us, DAISY TOWN where the save stands.
 - **Not done**: HOME's shortcuts, a foldable's split
-  (`FoldPosture`), the docs' screenshots of the wizard (`DocsShots`), a device run of the in-game host.
+  (`FoldPosture`) and a device run of the in-game host (the
+  Mac's disk was too full for a native build that night). The manual's shots are in (`DocsShots`: customize-wizard / -preview /
+  -one-screen, setup-look, companion-theme-navigator).
 

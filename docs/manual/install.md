@@ -86,6 +86,8 @@ One key is enough. Tap `SAVE` and PokeDaisy fetches covers for your games (`FETC
 
 `MAKE IT YOURS (OPTIONAL)` offers `CUSTOMIZE`, which walks you through how PokeDaisy looks, one question at a time, with a preview of each answer (see [Customize: the look, step by step](screen.md#customize-the-look-step-by-step)). When you're done there, setup is back on this step. Skip it now and find `CUSTOMIZE` any time in Settings, in the `LOOK` group.
 
+![Setup's last step: MAKE IT YOURS (OPTIONAL), with a CUSTOMIZE button](shots/setup-look.png "Step 7: make it yours")
+
 ### Move your settings to another device
 
 Your settings can go into one file to keep: handy before removing the app, or to set up a second device the same way. Open Settings > `SETTINGS FILE`:
