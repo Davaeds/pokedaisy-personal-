@@ -307,6 +307,25 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private val lookGender = kotlinx.coroutines.CoroutineScope(androidx.compose.ui.platform.AndroidUiDispatcher.Main)
     private lateinit var displayManager: DisplayManager
     private var presentation: DualScreenPresentation? = null
+
+    /**
+     * SEND A BUG REPORT from the companion's SETTINGS (no keyboard there): its pictures are the game's GL surface and the
+     * second screen's window, as they are when SEND is pressed.
+     */
+    private val bugReportHost: AndroidBugReportHost by lazy {
+        AndroidBugReportHost(this, canType = false) {
+            buildList {
+                if (::view.isInitialized && view.isAttachedToWindow) add("game" to AndroidBugReportHost.ScreenSource.Surface(view))
+                presentation?.takeIf { it.isShowing }?.window?.let { w ->
+                    val d = w.decorView
+                    if (d.width > 0 && d.height > 0) add("second-screen" to AndroidBugReportHost.ScreenSource.OfWindow(w, d.width, d.height))
+                }
+                if (!isFinishing) window?.decorView?.takeIf { it.width > 0 && it.height > 0 }?.let { d ->
+                    add("main-screen" to AndroidBugReportHost.ScreenSource.OfWindow(window, d.width, d.height))
+                }
+            }
+        }
+    }
     // BACK for the companion: one per companion copy (bottom screen, debug mirror).
     private val companionBack = com.pokedaisy.app.companion.ui.CompanionBack()
     private val mirrorBack = com.pokedaisy.app.companion.ui.CompanionBack()
@@ -1496,6 +1515,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
         return object : com.pokedaisy.app.companion.CompanionSettings,
             com.pokedaisy.app.companion.StoredCompanionSettings by stored {
+        override val bugReports get() = bugReportHost
         override fun setFfMaxSpeed(v: Float) {
             stored.setFfMaxSpeed(v)
             if (::engine.isInitialized) engine.ffMaxSpeed = ffMaxSpeed
@@ -2257,6 +2277,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // cart read here froze the window past Android's 5 s. Keyed by the file played, an archive's by the archive.
         val crc = "%08x".format(RomCrcs.of(this, romFile, r))
         romKey = crc
+        // Bug reports: the game, its file and the settings it starts with, in the log (Diagnostics).
+        Diagnostics.gameStarted(
+            this, romFile, r, crc,
+            intent?.getStringExtra(LibraryActivity.EXTRA_LAUNCHED_FROM) ?: if (fromFrontend) "frontend" else "library",
+        )
         FeatureFlags.applyBlocked(this)
         FeatureFlags.applyMysteryDungeon(this)
         FeatureFlags.applySaveEditorHacks(this)
@@ -2421,6 +2446,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             // The game screen's fastest mode, which no tick that waits for the refresh can outrun (VsyncCheck, GitHub #350).
             displayMaxHz = { view.display?.supportedModes?.maxOfOrNull { it.refreshRate } ?: 0f }
             drawStatsSource = { view.repeatedDraws to view.unshownFrames }
+            // Bug reports' frame path and the stuck-picture watch (docs/plans/bug-reports.md).
+            framePathSource = {
+                longArrayOf(view.framesShown, view.publishedPlain, view.publishedWide, view.publishedGpu, view.publishSkipped,
+                    if (view.gpuFrames) 1L else 0L)
+            }
+            onPictureProblem = { _, dump ->
+                Diagnostics.pictureProblem(dump)
+                runOnUiThread { if (!isFinishing) showHud(tr("The picture seems stuck. SETTINGS > SEND A BUG REPORT helps us fix it."), 6000) }
+            }
             if (BuildConfig.DEBUG) audioTapDir = getExternalFilesDir("debug")
             this.gba = gba
             if (gba) playback.bindLastBall(

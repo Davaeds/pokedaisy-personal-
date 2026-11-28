@@ -65,7 +65,7 @@ val STATUS_BAR_PLACES = listOf(tk("OFF"), tk("GAME"), tk("COMPANION"))
 
 fun statusBarLabel(on: Boolean, onCompanion: Boolean) = STATUS_BAR_PLACES[if (!on) 0 else if (onCompanion) 2 else 1]
 
-internal enum class Page(val title: String) { HOME(tk("SETTINGS")), TABS(tk("TAB BAR")), HOME_TAB(tk("HOME TAB")), BUTTONS(tk("GAME BUTTONS")), HOTKEYS(tk("HOTKEYS")), SHADERS(tk("SHADERS")), FIELD_HUD(tk("HUD")), QUICK_MENU(tk("QUICK MENU")), TOUCH(tk("TOUCH CONTROLS")), SPEED(tk("SPEED OPTIONS")), DISPLAY(tk("DISPLAY OPTIONS")), BATTLE(tk("BATTLE")), QOL(tk("QUALITY OF LIFE")), OVERLAYS(tk("OVERLAY")), CHEATS(tk("CHEATS")), CHEAT_ADD(tk("ADD CODE")), TWEAKS(tk("TWEAKS")), COOP_PARTNERS(tk("PARTNERS")), HELP(tk("HELP")) }
+internal enum class Page(val title: String) { HOME(tk("SETTINGS")), TABS(tk("TAB BAR")), HOME_TAB(tk("HOME TAB")), BUTTONS(tk("GAME BUTTONS")), HOTKEYS(tk("HOTKEYS")), SHADERS(tk("SHADERS")), FIELD_HUD(tk("HUD")), QUICK_MENU(tk("QUICK MENU")), TOUCH(tk("TOUCH CONTROLS")), SPEED(tk("SPEED OPTIONS")), DISPLAY(tk("DISPLAY OPTIONS")), BATTLE(tk("BATTLE")), QOL(tk("QUALITY OF LIFE")), OVERLAYS(tk("OVERLAY")), CHEATS(tk("CHEATS")), CHEAT_ADD(tk("ADD CODE")), TWEAKS(tk("TWEAKS")), COOP_PARTNERS(tk("PARTNERS")), HELP(tk("HELP")), BUG_REPORT(tk("SEND A BUG REPORT")) }
 
 /** Where BACK from a page goes: SHADERS opens from DISPLAY OPTIONS, the rest from HOME. */
 internal val Page.parent: Page get() = when (this) {
@@ -164,14 +164,14 @@ fun CompanionSettingsScreen(
             }
             if (application) {
                 AppPageTitle(page.title, m, home = page == Page.HOME,
-                    onBack = if (page != Page.HOME) ({ if (page != Page.HELP || !ui.docs.back()) page = page.parent }) else null,
+                    onBack = if (page != Page.HOME) ({ if (page == Page.BUG_REPORT && ui.bugReport.preview != null) ui.bugReport.preview = null else if (page != Page.HELP || !ui.docs.back()) page = page.parent }) else null,
                     onHelp = { page = Page.HELP })
             } else if (!(statusBarShown && page == Page.HOME)) {
                 // A sub-page's arrow (and BACK, through it) returns to the options.
                 val titleM = rememberGbaTextMetrics()
                 // In the window with no room beside it, its X at the title's end (SidePanelHost).
                 WithTopBarClose { mod ->
-                    OptionTitleWindow(page.title, titleM, mod, trailing = trailing, onBack = if (page != Page.HOME) ({ if (page != Page.HELP || !ui.docs.back()) page = page.parent }) else null) {
+                    OptionTitleWindow(page.title, titleM, mod, trailing = trailing, onBack = if (page != Page.HOME) ({ if (page == Page.BUG_REPORT && ui.bugReport.preview != null) ui.bugReport.preview = null else if (page != Page.HELP || !ui.docs.back()) page = page.parent }) else null) {
                         if (!statusBarShown && !application) {
                             Spacer(Modifier.width(titleM.u * 8))
                             BatteryIndicator(titleM, onHeader = true)
@@ -428,7 +428,7 @@ fun CompanionSettingsScreen(
                             settings.coopUnpair(p.ownSave); tick++
                         }
                     } + SettingRow(tk("CANCEL"), null) { page = Page.HOME }
-                    Page.HELP -> emptyList()
+                    Page.HELP, Page.BUG_REPORT -> emptyList()
                 }
             }
             // SETTINGS FOR (GameSettings.kt): the game's own settings, made only here.
@@ -449,6 +449,10 @@ fun CompanionSettingsScreen(
                 if (page == Page.HELP) {
                     val source = remember { DocsSources.get() }
                     DocsReader(ui.docs, m, source, Modifier.fillMaxWidth().weight(1f), searchable = application, onOpenUrl = onOpenUrl)
+                } else if (page == Page.BUG_REPORT && settings?.bugReports != null) {
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().weight(1f)) {
+                        BugReportPage(settings.bugReports!!, ui.bugReport, m, rememberGbaTextMetrics(textScale = 1f))
+                    }
                 } else if (page == Page.CHEAT_ADD && settings != null) {
                     CheatAddForm(m, rememberGbaTextMetrics(textScale = 1f), ds = settings.cheatsDs, nextNumber = settings.cheats.size + 1,
                         onCancel = { page = Page.CHEATS }, onAdd = { settings.addCheat(it); tick++; page = Page.CHEATS },
@@ -608,6 +612,8 @@ class SettingsUiState(initialPage: String? = null, initialRow: String? = null) {
     internal val homeList = androidx.compose.foundation.lazy.LazyListState()
     /** HELP's page and place in the manual. */
     internal val docs = DocsUiState()
+    /** SEND A BUG REPORT's choices and result, kept while another tab is open. */
+    internal val bugReport = BugReportUi()
 }
 
 /** How many chips the player's pick puts in this game's tab bar. */
@@ -1433,6 +1439,11 @@ private fun homeRows(
             "DISCORD", null,
             labelBadge = NewFeatures.badge(NewFeatures.DISCORD), labelIcon = { DiscordMark() },
         ) { s.openDiscord() },
+        // Something went wrong: what the app noted, to us, for a code to paste (docs/plans/bug-reports.md).
+        SettingRow(
+            tk("SEND A BUG REPORT"), null, opensPage = true, subtitle = "What the app noted, so we can fix what went wrong",
+            labelBadge = NewFeatures.badge(NewFeatures.BUG_REPORTS),
+        ) { navigate(Page.BUG_REPORT) }.takeIf { s.bugReports != null },
         // The manual: every tab and setting explained (served by the website, kept for offline reading).
         SettingRow(tk("HELP"), null, setting = SharedSetting.HELP, opensPage = true) { navigate(Page.HELP) },
     )

@@ -941,6 +941,19 @@ class EmulatorEngine(
     /** The GL thread's late draws so far (EmulatorView.lateFrames), for the fps log line; null = unknown. */
     @Volatile var lateFramesSource: (() -> Long)? = null
 
+    /**
+     * Bug reports' frame path (docs/plans/bug-reports.md): running totals of frames shown by the GL thread, then published
+     * plain / as EXPAND's window / through DS RESOLUTION's SurfaceTexture, then left out (EmulatorView's counters), plus
+     * whether the view takes DS RESOLUTION's frames. Read on the emu thread every two seconds; null = unknown.
+     */
+    @Volatile var framePathSource: (() -> LongArray)? = null
+
+    /** The picture stopped following the game ([PictureWatch]): the problem and the state dump just logged. Emu thread. */
+    @Volatile var onPictureProblem: ((com.pokedaisy.app.diag.PictureWatch.Problem, String) -> Unit)? = null
+    private val pictureWatch = com.pokedaisy.app.diag.PictureWatch()
+    /** Frames a DS core was asked to draw (pkNdsSetDraw's first argument) since the last `frames` line. Emu thread. */
+    private var fpsDrawAsked = 0
+
     /** Vsync pacing's refreshes per game frame (0 = timer pacing), and refreshes since the last frame. */
     @Volatile private var pacedPerFrame = 0
     @Volatile private var ticksSinceFrame = 0
@@ -1104,6 +1117,7 @@ class EmulatorEngine(
         runCatching { track?.setVolume(trackGain) }
         slowFrames = false
         audioFallback = false
+        pictureWatch.reset()
         val run = GameRun(sampleRate, track, trackGain)
         try {
             while (running) {
@@ -1393,22 +1407,27 @@ class EmulatorEngine(
                 // every frame was two thirds of a DS frame's cost, and at 3x the group outran the refresh (stutter).
                 val ff = ffPerTick > 0
                 dsSkipDrawn = true
+                val drawAsked: Boolean
                 if (dsHeld) {
                     // Held: nothing is seen, so most frames skip their drawing (the hold still reads every
                     // DsTransitionHold.DRAW_EVERY-th, to see the next screen lit).
                     val n = dsHold.frames + 1
                     dsSkip.reset()
-                    MgbaCore.pkNdsSetDraw(n % DsTransitionHold.DRAW_EVERY == 0, (n + 1) % DsTransitionHold.DRAW_EVERY == 0)
+                    drawAsked = n % DsTransitionHold.DRAW_EVERY == 0
+                    MgbaCore.pkNdsSetDraw(drawAsked, (n + 1) % DsTransitionHold.DRAW_EVERY == 0)
                 } else if (!ff && effectiveSpeed() == 1f) {
                     // 1x on a device that can't finish its frames in time: some skip their drawing (DsFrameSkip).
                     val (draw, drawNext) = dsSkip.plan()
                     dsSkipDrawn = draw
                     dsSkipTimed = true
+                    drawAsked = draw
                     MgbaCore.pkNdsSetDraw(draw, drawNext)
                 } else {
                     dsSkip.reset()
-                    MgbaCore.pkNdsSetDraw(!ff || ffGroup <= 1, !ff || (if (ffGroup > 1) ffGroup <= 2 else ffFit.size <= 1))
+                    drawAsked = !ff || ffGroup <= 1
+                    MgbaCore.pkNdsSetDraw(drawAsked, !ff || (if (ffGroup > 1) ffGroup <= 2 else ffFit.size <= 1))
                 }
+                if (drawAsked) fpsDrawAsked++
             }
             return true
         }
@@ -1853,6 +1872,61 @@ class EmulatorEngine(
             }
         }
 
+        private var pathLast = LongArray(5)
+        private var pathRan = 0L
+
+        /**
+         * Bug reports' `frames` line, every 120 frames beside the fps line: where this window's frames went between the
+         * core and the screen. ran = frames run, drawn = a DS core asked to draw (- elsewhere), then published plain /
+         * EXPAND's window / DS RESOLUTION's, left out, and uploaded by the GL thread (shown). The DS white screen
+         * (docs/plans/bug-reports.md) is a window where ran keeps going and one of the later ones stops.
+         */
+        private fun logFramePath(speed: Float) {
+            val now = framePathSource?.invoke()
+            val ran = framesRun - pathRan
+            pathRan = framesRun
+            val d = if (now != null && now.size >= 5) LongArray(5) { now[it] - pathLast[it] } else null
+            if (now != null && now.size >= 5) pathLast = now.copyOf(5)
+            val gpuView = now != null && now.size >= 6 && now[5] != 0L
+            Log.i("pokedaisy", "frames ran=%d drawn=%s plain=%s wide=%s gpu=%s left=%s shown=%s speed=%s ffPerTick=%d hold=%b dsHeld=%b gpuView=%b".format(
+                ran, if (nds) fpsDrawAsked.toString() else "-",
+                d?.get(1) ?: "-", d?.get(2) ?: "-", d?.get(3) ?: "-", d?.get(4) ?: "-", d?.get(0) ?: "-",
+                speedTag(speed), ffPerTick, battleInput.holdFrame, dsHeld, gpuView,
+            ))
+            fpsDrawAsked = 0
+        }
+
+        /** [PictureWatch] a few times a second: frames run against frames shown, and whether the picture is one colour. */
+        private fun watchPicture() {
+            val shown = framePathSource?.invoke()?.getOrNull(0) ?: return
+            val buf = videoBuf
+            val flat = if (buf != null && vw > 0 && vh > 0 && buf.capacity() >= vw * vh * 4)
+                com.pokedaisy.app.diag.PictureWatch.flatColor(vw, vh) { buf.get(it) } else null
+            val problem = pictureWatch.sample(System.currentTimeMillis(), framesRun, shown, flat) ?: return
+            val dump = pictureDump(problem, flat)
+            Log.w("pokedaisy/diag", dump)
+            runCatching { onPictureProblem?.invoke(problem, dump) }
+        }
+
+        /** The `!!` line [watchPicture] logs: everything that decides whether a frame reaches the screen. */
+        private fun pictureDump(problem: com.pokedaisy.app.diag.PictureWatch.Problem, flat: Int?): String {
+            val path = framePathSource?.invoke()
+            return buildString {
+                append("!! picture ")
+                append(if (problem == com.pokedaisy.app.diag.PictureWatch.Problem.FLAT) "one colour (#%06X) for 15 s".format((flat ?: 0) and 0xFFFFFF) else "not shown for 5 s")
+                append(" while the game runs: ran=$framesRun")
+                if (path != null && path.size >= 5) append(" shown=${path[0]} plain=${path[1]} wide=${path[2]} gpu=${path[3]} left=${path[4]}")
+                if (path != null && path.size >= 6) append(" gpuView=${path[5] != 0L}")
+                append(" speed=${speedTag(speed)} effective=${speedTag(effectiveSpeed())} requested=${speedTag(requestedSpeed())}")
+                append(" ffPerTick=$ffPerTick ffGroup=$ffGroup perFrame=$pacedPerFrame refresh=%.2fHz slowFrames=$slowFrames".format(refreshHz))
+                append(" vsyncUnreliable=${vsyncUnreliable ?: "no"} holdFrame=${battleInput.holdFrame} dsHeld=$dsHeld dsHeldFast=$dsHeldFast")
+                append(" nds=$nds")
+                if (nds) append(" dsCore=${MgbaCore.pkNdsCore()} dsScale=${MgbaCore.pkNdsScale()} presented=${MgbaCore.pkNdsGlPresented()} dsSkip=${dsSkip.skip} fade=0x%X".format(MgbaCore.pkNdsFade()))
+                append(" wide=$wideApplied wideScene=$wideScene scene=$scene field=0x%X".format(fieldState))
+                append(" video=${vw}x$vh")
+            }
+        }
+
         /** Work time, the fps log line every 120 frames and [slowFrames]. */
         fun frameStats() {
             val work = System.nanoTime() - frameStart
@@ -1913,9 +1987,11 @@ class EmulatorEngine(
                 fpsSampleWork = 0L
                 fpsMaxSample = 0L
                 if (speed.isInfinite()) measuredSpeed = (fps / 60.0).toFloat().coerceAtLeast(1f)
+                logFramePath(speed)
                 fpsFrames = 0
                 fpsSince = now
             }
+            if (fpsFrames % 30 == 0) watchPicture()
         }
 
         /** Waits for the next frame: the refresh (1x / FF on the refresh) or the timer. */

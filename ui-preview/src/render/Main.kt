@@ -156,6 +156,8 @@ class FakeSettings(showHintsInitially: Boolean = true, initialTabs: List<String>
     private var battleFocusOn = battleFocus
     // LOOK > CUSTOMIZE over the game: its row shows (the shots of the wizard in a game draw it themselves).
     override val customize: (() -> Unit)? get() = {}
+    // SEND A BUG REPORT's stand-in (src/shims/AndroidBugReportHost.kt): the companion's, no typing, pictures offered.
+    override val bugReports = com.pokedaisy.app.AndroidBugReportHost(Unit, canType = false)
     // SETTINGS FOR: a game with two settings of its own (FF SPEED, REWIND); a tap on the row flips it.
     override val gameSettings = object : com.pokedaisy.app.companion.GameSettingsControl {
         private var own = false
@@ -2759,6 +2761,11 @@ fun main(args: Array<String>) {
         Shot("$g-settings-fly-on-pick", bw, bh, bd, companion("SETTINGS")) {
             onNodeWithText("FLY ON").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         },
+        // APP > SEND A BUG REPORT on the companion: no typing there, PICTURES OF THE GAME instead.
+        Shot("$g-settings-bug-report", bw, bh, bd, companion("SETTINGS")) {
+            onNodeWithText("SEND A BUG REPORT").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            waitForIdle()
+        },
         // The COMPANION group, ONE-TAP MOVES under BATTLE HINTS.
         Shot("$g-settings-companion", bw, bh, bd, companion("SETTINGS")) {
             onNodeWithText("ONE-TAP MOVES").performScrollTo()
@@ -4329,6 +4336,23 @@ fun main(args: Array<String>) {
         // APP > SETTINGS FILE.
         Shot("settings-file", tw, th, td, activity { SettingsActivity() }) {
             onNodeWithText("SETTINGS FILE").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        },
+        // APP > SEND A BUG REPORT: the form, what's sent, and the code after SEND.
+        Shot("settings-bug-report", tw, th, td, activity { SettingsActivity() }) {
+            onNodeWithText("SEND A BUG REPORT").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            waitForIdle()
+        },
+        Shot("settings-bug-report-preview", tw, th, td, activity { SettingsActivity() }) {
+            onNodeWithText("SEND A BUG REPORT").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            waitForIdle()
+            onNodeWithText("WHAT'S SENT").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            waitForIdle()
+        },
+        Shot("settings-bug-report-sent", tw, th, td, activity { SettingsActivity() }) {
+            onNodeWithText("SEND A BUG REPORT").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            waitForIdle()
+            onNodeWithText("SEND").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            waitForIdle()
         },
         // CHEATS from the hub (no cheats yet), then as a game's library menu opens it.
         Shot("settings-cheats-empty", tw, th, td, activity { SettingsActivity() }) {

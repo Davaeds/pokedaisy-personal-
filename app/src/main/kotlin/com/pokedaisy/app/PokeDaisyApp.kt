@@ -23,6 +23,9 @@ class PokeDaisyApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Bug reports' log (Diagnostics): this process's log kept on the device from its first line.
+        Diagnostics.start(this)
+        BugReports.flushQueued(this)
         // Before anything reads the settings the next release's batches change.
         FeatureFlags.applyBatches(this)
         // The data code reads the emulator through MgbaCore (companion/data/EmulatorCore.kt).
@@ -80,7 +83,10 @@ class PokeDaisyApp : Application() {
         AudioEffects.load(prefs)
         // TOUCH CONTROLS > SKIN: Delta skins' PDF / PNG pictures.
         com.pokedaisy.app.companion.ui.SkinImages.decode = SkinBitmaps::decode
-        com.pokedaisy.app.companion.data.onGameIdentified = { kind, how -> CrashReports.gameIdentified(kind, how) }
+        com.pokedaisy.app.companion.data.onGameIdentified = { kind, how ->
+            CrashReports.gameIdentified(kind, how)
+            Diagnostics.gameIdentified(kind, how)
+        }
         SaveBackups.settings = SaveBackups.Settings.from(prefs)
         ScreenScraperClient.enabled = FeatureFlags.screenScraper(this)
         // CLOUD SYNC (hidden): its sign-in read back, if the flag is on and the build has the project's keys.
