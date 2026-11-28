@@ -48,7 +48,7 @@ cp "$licenses/mingw64-winpthreads/COPYING" "$l/winpthreads.txt"
 cp "$licenses/mingw64-libgcc/COPYING3" "$l/libgcc-GPL-3.0.txt"
 cp "$licenses/mingw64-libgcc/COPYING.RUNTIME" "$l/libgcc-runtime-exception.txt"
 echo 'Pixel Operator by Jayvee Enaguas. CC0. See NOTICE.' > "$l/PixelOperator.txt"
-printf 'Source: https://github.com/lidor30/pokedaisy\nVersion: %s\nCommit: %s\nBuild: windows/CMakeLists.txt at this commit (MinGW-w64)\n' \
+printf 'Source: https://gitlab.com/pokedaisy/pokedaisy\nVersion: %s\nCommit: %s\nBuild: windows/CMakeLists.txt at this commit (MinGW-w64)\n' \
   "$version" "$commit" > "$dest/SOURCE.txt"
 
 # Every imported DLL is Windows' own or one of the zip's.

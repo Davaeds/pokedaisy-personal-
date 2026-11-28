@@ -276,7 +276,7 @@ Co-op is off until it ships, as on Android: build with the Xcode setting `POKEDA
 In AltStore Classic, open **Browse → Sources → +** and add:
 
 ```text
-https://github.com/lidor30/pokedaisy/releases/latest/download/source.json
+https://pokedaisy.com/downloads/latest/source.json
 ```
 
 Install **PokeDaisy** from **PokeDaisy Builds**. AltStore Classic handles signing

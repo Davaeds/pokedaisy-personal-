@@ -4,8 +4,14 @@ The first Wii game. Working notes for the branch; they move into docs/DEVELOPMEN
 
 ## Decisions
 
-- **Dolphin, keys and all** (the user's call, 2026-11-25): Dolphin's IOS carries the Wii common key and SD key in its
-  source, as its own app ships them. That's accepted for Wii; the 3DS games' "no keys" rule (Azahar's key blob) stays.
+- **No console keys in anything we hand out** (the user's call, 2026-11-28, replacing 2026-11-25's "keys and all"):
+  Dolphin's IOS carries the Wii common key and SD key in its source (`Source/Core/Core/IOS/IOSC.cpp`), and shipping
+  them is the same risk the 3DS games' "no keys" rule (Azahar's key blob) avoids. `wii/src/main/cpp/hook.cmake` refuses
+  to build while they're there; `pokedaisy.wiiLocalKeys=true` lets a debug build that stays on this machine through
+  (never a release: `wii/build.gradle.kts`), and `scripts/check_dolphin_patch.py` keeps both guards in place. Before
+  the `wii` flag goes on for players, our Dolphin patch takes the keys out (leaving `PK_WII_NO_BUILTIN_KEYS` in that
+  file) and the game reads keys the player supplies from their own console. The headless `native-capture/wii_dump`
+  is a tool for this Mac only and is never packaged.
 - Dolphin at tag **2609b** (2026-11-07, the newest stable).
 
 ## What we have
