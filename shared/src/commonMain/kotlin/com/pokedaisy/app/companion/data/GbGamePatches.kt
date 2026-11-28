@@ -1,7 +1,7 @@
 package com.pokedaisy.app.companion.data
 
 /**
- * GAMEPLAY's ROM options on the Game Boy games (2026-11-18): INSTANT TEXT, REUSABLE TMS, FIELD POISON, EXP SHARE and LOW HP BEEP, each one small edit of
+ * GAMEPLAY's ROM options on the Game Boy games (2026-11-18): INSTANT TEXT, REUSABLE TMS, FIELD POISON, EXP SHARE, LOW HP BEEP and LEVEL CAP, each one small edit of
  * the cart's own code, found by its shape (pret's pokered / pokeyellow / pokegold / pokecrystal), every one unique in the cart
  * or none. Patched like the GBA's (`pk_cheats_patch`): only where the cart holds the shape, the cart's bytes kept for the
  * Poller's hash; addresses are [TAG] + the cart offset (bank * 0x4000 + the address in its bank).
@@ -28,6 +28,10 @@ package com.pokedaisy.app.companion.data
  *   (surfing above all), and says "bike" for walking only while the joypad byte (Gen 1's hJoyHeld from DoBikeSpeedup's
  *   Cycling Road check, Gen 2's hJoyDown from .GetDPad) has B. It goes at the very end of the hook's bank (bank 0 for
  *   Gen 1: its caller is home code), in the cart's padding, which its write checks is still there.
+ * - LEVEL CAP ([levelCap], 2026-11-27): GainExperience's / GiveExperiencePoints' party loop (`ld a, [hli]; or [hl]; jp z,
+ *   .next_mon`, the HP check) jumps to a trampoline 130 bytes before the battle bank's end that also skips a Pokémon at the
+ *   cap, and the `ld d, MAX_LEVEL` before CalcExperience / CalcExpAtLevel (Gen 2's AnimateExpBar's too) takes the cap: one
+ *   under it stops at the cap's EXP. Not in Japanese Green (no padding there).
  *
  * Found in Red, Blue, Yellow (every language), Gold, Silver, Crystal (rev 0, rev 1, Australia) and the hacks on that code
  * (Brown, Yellow Legacy, Crystal Clear, Crystal Legacy), and in Japanese Green's English translation (no RUNNING SHOES or EXP SHARE
@@ -38,7 +42,7 @@ object GbGamePatches {
     const val TAG = 0x10000000L
 
     class Found(val tms: List<ReusableTms.Site>, val text: InstantText.Patch?, val beep: InstantText.Patch?, val poison: InstantText.Patch? = null,
-                val exp: ExpShare.Found? = null, val run: InstantText.Patch? = null)
+                val exp: ExpShare.Found? = null, val run: InstantText.Patch? = null, val cap: LevelCap.Found? = null)
 
     private const val ANY = -1
     private val TEXT = sig("fa????cb??c0fa????cb??c8")
@@ -133,7 +137,74 @@ object GbGamePatches {
             if (flags !in 0xC000..0xDFFF) null
             else ExpShare.Found(addr, full, width = 1, battle = battle, modern = modern)
         }
-        return Found(tms, text, beep, poisonPatch, exp, runPatch(rom, ::one))
+        return Found(tms, text, beep, poisonPatch, exp, runPatch(rom, ::one), levelCap(rom))
+    }
+
+    // LEVEL CAP. Gen 1's GainExperience: `ld a, [wLinkState]; cp LINK_STATE_BATTLING; ret z; call DivideExpDataByNumMonsGainingExp;
+    // ld hl, wPartyMon1; xor a; ld [wWhichPokemon], a`, then .partyMonLoop's `inc hl; ld a, [hli]; or [hl]; jp z, .nextMon`.
+    private val CAP1_LOOP = sig("fa????fe04c8cd????21????afea????232ab6ca????")
+    // Its EXP cut: `call GetMonHeader; ld d, MAX_LEVEL; callfar CalcExperience` (ld hl; ld b; call Bankswitch), then hExperience
+    // into b, c, d and `pop hl`.
+    private val CAP1_MAX = sig("cd????166421????06??cd????f0??47f0??4ff0??57e1")
+    // Gen 2's GiveExperiencePoints: `call .EvenlyDivideExpAmongParticipants; xor a; ld [wCurPartyMon], a; ld bc, wPartyMon1Species`,
+    // then .loop's `ld hl, MON_HP; add hl, bc; ld a, [hli]; or [hl]; jp z, .next_mon`.
+    private val CAP2_LOOP = sig("cd????afea????01????212200092ab6ca????")
+    // Its EXP cut: `push bc; ld d, MAX_LEVEL; callfar CalcExpAtLevel` (ld hl; ld a; rst FarCall); `pop bc; ld hl, MON_EXP + 2; add hl, bc`.
+    private val CAP2_MAX = sig("c5166421????3e??cfc121??0009")
+    // AnimateExpBar's: `ld d, MAX_LEVEL; callfar CalcExpAtLevel`, then hProduct into b, c, d and `ld hl, wTempMonExp + 2`.
+    private val CAP2_BAR = sig("166421????3e??cff0??47f0??4ff0??5721????")
+    // The level read after CalcLevel: `pop bc; ld hl, MON_LEVEL; add hl, bc; ld a, [hl]` (twice in the bank, both MON_LEVEL).
+    private val CAP2_LEVEL = sig("c121??00097e")
+    /** Gen 1's party_struct level (MON_LEVEL, 0x21) from .partyMonLoop's hl after `ld a, [hli]` (the struct + 2). */
+    private const val GEN1_LEVEL_FROM_HL = 0x1F
+    /** The trampoline's place: this far from its bank's end, between NO HMS NEEDED's / RUNNING SHOES' last ~100 bytes and
+     * EXP SHARE MODERN's routine (160 bytes and more from the end), should either be in the same bank. */
+    private const val CAP_FROM_END = 130
+
+    /**
+     * LEVEL CAP ([LevelCap.Found.gb]): the loop's HP check (`ld a, [hli]; or [hl]; jp z, .next`, 5 bytes) made a `jp` to a
+     * trampoline that runs it and then skips a Pokémon at the cap or past it to .next too, and the EXP cut's MAX_LEVEL made
+     * the cap (Gen 2's EXP bar's with it). All in one bank (the loop's), the trampoline in its padding; null where a part
+     * isn't there once (Japanese Green: no padding in its bank).
+     */
+    internal fun levelCap(rom: ByteArray): LevelCap.Found? {
+        fun u8(i: Int) = rom[i].toInt() and 0xFF
+        fun one(s: IntArray): Int? = hits(rom, s).singleOrNull()
+        fun cpu(off: Int) = if (off < 0x4000) off else 0x4000 + off % 0x4000
+        fun b(vararg v: Int) = ByteArray(v.size) { v[it].toByte() }
+        val gen1 = one(CAP1_LOOP)
+        val loop = gen1?.let { it + 17 } ?: one(CAP2_LOOP)?.let { it + 14 } ?: return null
+        val bank = loop / 0x4000
+        val maxes = if (gen1 != null) listOfNotNull(one(CAP1_MAX)?.let { it + 4 })
+            else listOfNotNull(one(CAP2_MAX)?.let { it + 2 }, one(CAP2_BAR)?.let { it + 1 })
+        if (maxes.size != (if (gen1 != null) 1 else 2) || maxes.any { it / 0x4000 != bank || u8(it) != 100 }) return null
+        val level = if (gen1 != null) null else hits(rom, CAP2_LEVEL).filter { it / 0x4000 == bank }.map { u8(it + 2) }.distinct().singleOrNull() ?: return null
+        val end = (bank + 1) * 0x4000
+        val size = if (gen1 != null) 22 else 18
+        val at = end - CAP_FROM_END
+        if (end > rom.size || run(rom, bank) < CAP_FROM_END) return null
+        // .next's address, from the hook's own `jp z`; the way back is right after the hook.
+        val next = u8(loop + 3) or (u8(loop + 4) shl 8)
+        val back = cpu(loop + 5)
+        val hook = b(0xC3, cpu(at) and 0xFF, cpu(at) shr 8, 0, 0)
+        fun pieces(off: Int, value: ByteArray) = (value.indices step 4).map { i ->
+            val n = minOf(4, value.size - i)
+            InstantText.Write(TAG + off + i, rom.copyOfRange(off + i, off + i + n), value.copyOfRange(i, i + n))
+        }
+        return LevelCap.Found(emptyList()) { cap ->
+            // ld a, [hli]; or [hl]; jp z, .next - the game's own check - then the level against the cap.
+            val hp = b(0x2A, 0xB6, 0xCA, next and 0xFF, next shr 8)
+            val t = hp + if (gen1 != null)
+                // push de; push hl; ld de, MON_LEVEL - 2; add hl, de; ld a, [hl]; pop hl; pop de; cp cap; jp nc, .next; jp back
+                b(0xD5, 0xE5, 0x11, GEN1_LEVEL_FROM_HL, 0, 0x19, 0x7E, 0xE1, 0xD1, 0xFE, cap, 0xD2, next and 0xFF, next shr 8,
+                    0xC3, back and 0xFF, back shr 8)
+            else
+                // ld hl, MON_LEVEL; add hl, bc; ld a, [hl]; cp cap; jp nc, .next; jp back (hl is loaded again after the check)
+                b(0x21, level!!, 0, 0x09, 0x7E, 0xFE, cap, 0xD2, next and 0xFF, next shr 8, 0xC3, back and 0xFF, back shr 8)
+            check(t.size == size)
+            // The trampoline first, then the jump to it, then the cuts: never a jump to half a trampoline.
+            pieces(at, t) + pieces(loop, hook) + maxes.map { InstantText.Write(TAG + it, byteArrayOf(100), byteArrayOf(cap.toByte())) }
+        }
     }
 
     /**

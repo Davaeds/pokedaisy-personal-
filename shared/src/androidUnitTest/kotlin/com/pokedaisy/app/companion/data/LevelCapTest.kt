@@ -96,6 +96,25 @@ class LevelCapTest {
         }
     }
 
+    /** The Game Boy saves: no GBA tables, the teams from the guide's world (Red's and Crystal's first gym ahead). */
+    @Test
+    fun capFromTheGameBoySaves() {
+        for ((fixture, game, progress) in listOf(
+            Triple("red", GameKind.RED) { r: MemoryReader -> readGen1Telemetry(r, GEN1_RED).progress },
+            Triple("crystal", GameKind.CRYSTAL) { r: MemoryReader -> readGen2Telemetry(r, GEN2_CRYSTAL).progress },
+        )) {
+            activeGame = game
+            val p = progress(FixtureMemoryReader.load(fixture))!!
+            val snap = SnapshotView(connected = true, game = game, progress = p)
+            assertEquals(fixture, true, LevelCap.hasBosses(snap))
+            val guide = gameGuide(guideId(game, null))!!
+            val boss = guide.bosses.first { !it.isDone(p) }
+            val top = boss.trainers(p).maxOf { guide.world!!.party(it, p)!!.maxOf { m -> m.level } }
+            assertEquals(fixture, LevelCap.Cap(top, boss.title), LevelCap.next(snap))
+            println("$fixture: cap $top (${boss.title})")
+        }
+    }
+
     private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
 
     @Test
