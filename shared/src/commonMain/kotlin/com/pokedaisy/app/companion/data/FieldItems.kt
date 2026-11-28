@@ -60,6 +60,12 @@ data class FieldItemFns(
     /** The [repelVar] bit a Lure sets (newer expansion: 0x8000, its steps below it); a Repel can go on while a Lure
      * works, as the game's own ItemUseOutOfBattle_Repel allows. 0 = no Lures. */
     val repelLureBit: Int = 0,
+    /** fieldUseFunc's offset in struct ItemInfo where a build moved it off [itemNameLen] + 14 (Heart and Soul: +0x08);
+     * null = the usual place. */
+    val itemFieldUseOffset: Int? = null,
+    /** Offset in struct ItemInfo of the expansion's packed byte (importance:2 | notConsumed:1 | pocket:5, Heart and
+     * Soul: +0x1E); null = separate importance and pocket bytes at [itemImportanceOff] / [itemPocketOff]. */
+    val itemPackedPocketOff: Int? = null,
 ) {
     /** The steps of the Repel working now in [repelVar]'s value [v] (0 = none, or a Lure's). */
     fun repelSteps(v: Int): Int = if (repelLureBit != 0 && v and repelLureBit != 0) 0 else v and (if (repelLureBit != 0) repelLureBit - 1 else 0xFFFF)
@@ -70,7 +76,7 @@ data class FieldItemFns(
     val itemParamOff get() = itemParamOffset ?: (itemNameLen + 5)
     val itemImportanceOff get() = itemNameLen + 10
     val itemPocketOff get() = itemNameLen + 12
-    val itemFieldUseOff get() = itemNameLen + 14
+    val itemFieldUseOff get() = itemFieldUseOffset ?: (itemNameLen + 14)
 }
 
 /**
@@ -122,11 +128,13 @@ data class PartyItemFns(
     /** What USE works on: medicine (one Pokémon), PP items for one move / for all of them. */
     val medicine: Set<Int> = MEDICINE_ITEMS,
     val ppOneMove: Set<Int> = PP_ONE_MOVE_ITEMS,
+    val ppBoost: Set<Int> = PP_BOOST_ITEMS,
     val ppAllMoves: Set<Int> = PP_ALL_MOVES_ITEMS,
     /** sizeof(struct Pokemon): 100, SoulGold's 96 (NativeConfig.monStride). */
     val monStride: Int = 100,
     val mail: Set<Int> = MAIL_ITEMS,
-    val hpUp: Int = 63,
+    /** HP EV items that cannot be used on Shedinja (HP Up; expansion also has Health Feather and Health Mochi). */
+    val hpEvItems: Set<Int> = setOf(63),
     val shedinja: Int = 303,
     /** The game's own field-use routines for medicine, PP items and Repels (FieldUseFunc_Medicine / _Ether /
      * _PpUp / _Repel, Emerald's ItemUseOutOfBattle_*): an item is offered only if its gItems entry points at one
@@ -135,13 +143,16 @@ data class PartyItemFns(
     /** How far GetMonData's field ids from MON_DATA_SPECIES on sit past pokeemerald's: Recharged Emerald put 9 fields of
      * its own before MON_DATA_ENCRYPT_SEPARATOR (SPECIES 20, HELD_ITEM 21, MOVE1 22, IS_EGG 54). PERSONALITY stays 0. */
     val monFieldShift: Int = 0,
+    /** Explicit MON_DATA_IS_EGG when extra fields were added between MON_DATA_SPECIES and MON_DATA_IS_EGG (Heart and
+     * Soul: shift is +7 for SPECIES/HELD_ITEM/MOVE1/PP/MAIL, but POKERUS_STRAIN / POKERUS_DAYS_LEFT push IS_EGG to 54). */
+    val isEggFieldOverride: Int? = null,
 ) {
     val functions get() = listOfNotNull(getMonData, setMonData, itemNoEffect, itemEffect, addBagItem).filter { it != 0L }
     val usable get() = medicine + ppOneMove + ppAllMoves
     val speciesField get() = MON_DATA_SPECIES + monFieldShift
     val heldItemField get() = MON_DATA_HELD_ITEM + monFieldShift
     val move1Field get() = MON_DATA_MOVE1 + monFieldShift
-    val isEggField get() = MON_DATA_IS_EGG + monFieldShift
+    val isEggField get() = isEggFieldOverride ?: (MON_DATA_IS_EGG + monFieldShift)
     val mailField get() = MON_DATA_MAIL + monFieldShift
 }
 
@@ -267,27 +278,48 @@ val FIELD_ITEMS_GLAZED = FIELD_ITEMS_EMERALD.copy(
     flight = FLIGHT_GLAZED,
 )
 
+/** Heart and Soul v2.0.6 medicine items (ItemUseOutOfBattle_Medicine 0x0816DF28 in gItemsInfo, excluding Blue Flute):
+ * Potion .. Full Heal, Berry Juice, Sweet Heart .. Big Malasada, Vitamins, Feathers, Status/HP Berries, Mochis, Remedies. */
+private val HNS_MEDICINE_ITEMS: Set<Int> =
+    (28..48).toSet() + setOf(53) + (55..70) + (73..78) + (514..518) + setOf(520, 522, 523) + (806..811) + (816..819)
+
 /**
  * Heart and Soul 2.0.6 (pokeemerald-expansion, gcc - nothing maps from retail): every address from its source
- * (PokemonHnS-Development/pokehns-expansion at the 2.0.6 commit) built plain (-Og) with Debian's arm-none-eabi-gcc 12,
- * each function then found in the release by its code (exact, masked, or through its callers' BLs: FlagGet, FadeScreen,
- * the map warp), RAM and tables through the literal pools (gPartyMenu 0x020341FC = the battle switch's). PC anywhere and
- * FLY only ([FieldItemFns.bagActions] false: the expansion renumbered items and reshaped gItemsInfo). FLY's gate is
- * gFieldMoveInfo[FIELD_MOVE_FLY]'s own functions - IsFieldMoveUnlocked_Fly (badge 5 there, in place of a flag) and
- * SetUpFieldMove_Fly; MON_DATA_MOVE1 / IS_EGG are 20 / 54. Flown headless (New Bark Town three times, two Johto cities),
- * the PC opened and closed.
+ * (PokemonHnS-Development/pokehns-expansion at the 2.0.6 commit) and verified directly against the release ROM.
+ * Bag actions (USE medicine / PP / Repels, GIVE, TAKE) use ExecuteTableBasedItemEffect (0x081C6B08, verified via
+ * ItemUseCB_Medicine and item_use.c) on a copy (like Emerald, itemNoEffect = null), struct ItemInfo's 0x2C-byte
+ * layout (fieldUseFunc +0x08, holdEffectParam +0x1D, packed importance:2|notConsumed:1|pocket:5 at +0x1E), expansion
+ * item IDs (901 entries, Repels 114..116 with Lure bit 0x8000, unholdable pockets 3 = TM/HM and 5 = Key Items), and
+ * MON_DATA shift +7 with IS_EGG = 54. FLY's gate is gFieldMoveInfo[FIELD_MOVE_FLY]'s own functions -
+ * IsFieldMoveUnlocked_Fly (badge 5 there, in place of a flag) and SetUpFieldMove_Fly; MON_DATA_MOVE1 / IS_EGG are
+ * 20 / 54. Flown headless (New Bark Town three times, two Johto cities), the PC opened and closed.
  */
 val FIELD_ITEMS_HEART_AND_SOUL = FieldItemFns(
     varGet = 0x0811E678L, varSet = 0x0811E70CL, checkBagHasItem = 0x081665C0L, removeBagItem = 0x081671CCL,
     fieldControlsLocked = 0x08207FF8L, repelVar = 0x4021, items = 0x0878EFC0L,
     codeCrcs = listOf(0xAEDB0050L, 0xC6FC58DDL, 0x4ACC0486L, 0xE1BB9533L, 0xFB4F8620L),
+    itemParamOffset = 0x1D,
+    repelItems = SOULGOLD_REPEL_ITEMS,
+    repelLureBit = 0x8000,
+    itemFieldUseOffset = 0x08,
+    itemPackedPocketOff = 0x1E,
     party = PartyItemFns(
-        getMonData = 0x081BE7F8L, setMonData = 0x081BF848L, itemNoEffect = null, itemEffect = 0,
+        getMonData = 0x081BE7F8L, setMonData = 0x081BF848L, itemNoEffect = null, itemEffect = 0x081C6B08L,
         addBagItem = 0x08167000L, party = 0x02034764L, partyCount = 0x020342A4L, scratch = 0x0203FFF0L,
-        itemCount = 0, unholdablePockets = emptySet(),
-        codeCrcs = listOf(0x5AEB875BL, 0x181C95BFL, 0x2616D154L),
+        itemCount = 901, unholdablePockets = setOf(3, 5), // POCKET_TM_HM, POCKET_KEY_ITEMS
+        codeCrcs = listOf(0x5AEB875BL, 0x181C95BFL, 0x44C6552BL, 0x2616D154L),
+        medicine = HNS_MEDICINE_ITEMS,
+        ppOneMove = setOf(49, 50, 519, 71, 72), // Ether, Max Ether, Leppa Berry, PP Up, PP Max
+        ppBoost = setOf(71, 72), // PP Up, PP Max
+        ppAllMoves = setOf(51, 52), // Elixir, Max Elixir
+        mail = (199..210).toSet(), // ITEM_ORANGE_MAIL .. ITEM_RETRO_MAIL
+        hpEvItems = setOf(65, 73, 806), // ITEM_HP_UP, ITEM_HEALTH_FEATHER, ITEM_HEALTH_MOCHI
+        shedinja = 292, // SPECIES_SHEDINJA (National Dex)
+        useFuncs = setOf(0x0816DF28L, 0x0816DFECL, 0x0816E008L, 0x0816E05CL), // Medicine, PP, PPUp, Repel
+        monFieldShift = 7,
+        isEggFieldOverride = 54,
     ),
-    bagActions = false,
+    bagActions = true,
     pc = PcFns(0x08208094L, 63, 0x08294028L, 0x081DA8CDL, listOf(0x9917FF09L, 0x3519E8E6L)),
     fly = FlyFns(
         flagGet = 0x08140258L, badgeFlag = 0, setUpFieldMoveFly = 0x081A6038L, getMapsecType = 0x081F6E58L,
@@ -998,6 +1030,8 @@ data class ItemUseOutcome(val result: ItemUseResult, val steps: Int = 0, val swa
  * never returned; [read] reads memory (ROM or RAM); [write] writes RAM. The emu thread, between frames. */
 interface GameCalls {
     fun call(fn: Long, a0: Int = 0, a1: Int = 0, a2: Int = 0, a3: Int = 0): Long
+    /** Calls a Thumb function with 6 arguments (r0-r3 plus two stack words `[sp+0]`, `[sp+4]`), or -1 if unsupported. */
+    fun call6(fn: Long, a0: Int = 0, a1: Int = 0, a2: Int = 0, a3: Int = 0, a4: Int = 0, a5: Int = 0): Long = -1L
     fun read(addr: Long, len: Int): ByteArray
     fun write(addr: Long, bytes: ByteArray): Boolean
 
@@ -1035,6 +1069,8 @@ class FieldItemSupport(
     fun picksMon(itemId: Int): Boolean = party != null && itemId in usable && itemId !in fns.repelItems
     /** ... and then one of the Pokémon's moves. */
     fun picksMove(itemId: Int): Boolean = party != null && itemId in party.ppOneMove
+    /** Whether [itemId] raises max PP (PP Up / PP Max) rather than restoring current PP. */
+    fun boostsPp(itemId: Int): Boolean = party != null && itemId in party.ppBoost
     /** The bag row's mark: something to do with it here. */
     fun marked(itemId: Int): Boolean = party != null && (canUse(itemId) || canGive(itemId))
     /** TAKE on the summary. */
@@ -1075,10 +1111,21 @@ fun fieldItemSupport(
  * item, minus the TM case (left out here) and Mail. [items] is gItems. */
 fun holdableItems(fns: FieldItemFns, items: ByteArray): Set<Int> {
     val p = fns.party ?: return emptySet()
+    val packed = fns.itemPackedPocketOff
     return (1 until p.itemCount).filter { id ->
         val o = id * fns.itemSize
-        o + fns.itemSize <= items.size && items[o + fns.itemImportanceOff].toInt() == 0 &&
-            (items[o + fns.itemPocketOff].toInt() and 0xFF) !in p.unholdablePockets && id !in p.mail
+        if (o + fns.itemSize > items.size || id in p.mail) return@filter false
+        val imp: Int
+        val pocket: Int
+        if (packed != null) {
+            val b = items[o + packed].toInt() and 0xFF
+            imp = b and 0x03
+            pocket = (b ushr 3) and 0x1F
+        } else {
+            imp = items[o + fns.itemImportanceOff].toInt()
+            pocket = items[o + fns.itemPocketOff].toInt() and 0xFF
+        }
+        imp == 0 && pocket !in p.unholdablePockets
     }.toSet()
 }
 
@@ -1175,7 +1222,7 @@ private fun PartyItemFns.get(g: GameCalls, slot: Int, field: Int): Long =
 
 /** Whether USE of [itemId] on [slot] would do something (move [move] for a PP item). */
 private fun PartyItemFns.helps(g: GameCalls, itemId: Int, slot: Int, move: Int): Boolean {
-    if (itemId == hpUp && get(g, slot, speciesField) == shedinja.toLong()) return false
+    if (itemId in hpEvItems && get(g, slot, speciesField) == shedinja.toLong()) return false
     itemNoEffect?.let { return g.call(it, mon(slot), itemId, slot, move) == 0L }
     // The effect itself, undone: the Pokémon's struct is all it touches on the field (HP, status, PP, EVs and
     // stats, friendship). Whatever happens, its bytes go back.

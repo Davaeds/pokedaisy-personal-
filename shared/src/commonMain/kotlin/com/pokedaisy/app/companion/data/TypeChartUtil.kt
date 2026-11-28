@@ -17,12 +17,23 @@ fun singleTypeMultiplierPct(atkType: Int, defType: Int): Int {
     return activeTypeEffectiveness[atkType * 100 + defType] ?: 100
 }
 
-/** Combined effectiveness of an attacking type against a (possibly dual-typed) defender. */
-fun typeMultiplierPct(atkType: Int, defType1: Int, defType2: Int): Int {
-    var pct = singleTypeMultiplierPct(atkType, defType1)
-    if (defType2 != TYPE_NONE && defType2 != defType1) {
-        pct = pct * singleTypeMultiplierPct(atkType, defType2) / 100
-    }
+/**
+ * A defender's distinct types, in order: [defType1] always (TYPE_NONE included, as before), then [defType2] and
+ * [defType3] where set and not a repeat. Too Many Types 2 gives species a third type (gSpeciesInfo.types[3], unused
+ * slots repeating the first), so most games pass TYPE_NONE for [defType3].
+ */
+internal fun defendingTypes(defType1: Int, defType2: Int, defType3: Int = TYPE_NONE): List<Int> {
+    val out = ArrayList<Int>(3)
+    out.add(defType1)
+    if (defType2 != TYPE_NONE && defType2 !in out) out.add(defType2)
+    if (defType3 != TYPE_NONE && defType3 !in out) out.add(defType3)
+    return out
+}
+
+/** Combined effectiveness of an attacking type against a (possibly dual- or, in Too Many Types 2, triple-typed) defender. */
+fun typeMultiplierPct(atkType: Int, defType1: Int, defType2: Int, defType3: Int = TYPE_NONE): Int {
+    var pct = 100
+    for (def in defendingTypes(defType1, defType2, defType3)) pct = pct * singleTypeMultiplierPct(atkType, def) / 100
     return pct
 }
 
@@ -39,6 +50,18 @@ private const val UNACCENTED = "AAAAAACEEEEIIIINOOOOOUUUUYaaaaaaceeeeiiiinooooou
 private val FREEZE_DRY = setOf("FREEZEDRY", "LYOPHILISAT", "LYOPHILISATION", "LIOFILIZACION", "LIOFLIZACION")
 private val FLYING_PRESS = setOf("FLYINGPRESS", "PLANCHAVOLADORA", "PLVOLADORA")
 private val THOUSAND_ARROWS = setOf("THOUSANDARROWS", "MILFLECHAS")
+// Revelation Dance in the hacks' spellings: English, Spanish (Team Rocket Edition 3's cut "DANZA DESP.", Quetzal's two),
+// French Unbound's.
+private val REVELATION_DANCE = setOf("REVELATIONDANCE", "DANZADESP", "DANZADESPERTAR", "DANZAREVELACION", "DANSEEVEIL")
+
+/**
+ * The type [moveName] hits with when a Pokémon of [userTypes] uses it. Revelation Dance takes the user's first type
+ * (the next one where the first is unset), as the engines that have it do in battle: Too Many Types 2 lists it as
+ * DANCE, but a Water / Psychic user's hits as Water. Every other move keeps its own [moveType].
+ */
+fun moveTypeFor(moveName: String, moveType: Int, userTypes: List<Int>): Int =
+    if (moveKey(moveName) !in REVELATION_DANCE) moveType
+    else userTypes.firstOrNull { it != TYPE_NONE && it in activeTypeNames } ?: moveType
 
 private fun typeIdIgnoringCase(name: String): Int =
     activeTypeNames.entries.firstOrNull { it.value.equals(name, ignoreCase = true) }?.key ?: TYPE_NONE
@@ -49,35 +72,37 @@ private fun typeIdIgnoringCase(name: String): Int =
  * Flying at once, Thousand Arrows is 1x against anything Flying. They only exist in the hacks; by name, because every hack
  * numbers its moves its own way.
  */
-fun moveMultiplierPct(moveName: String, atkType: Int, defType1: Int, defType2: Int): Int {
+fun moveMultiplierPct(moveName: String, atkType: Int, defType1: Int, defType2: Int, defType3: Int = TYPE_NONE): Int {
     val key = moveKey(moveName)
     return when (key) {
         in FREEZE_DRY -> {
             val water = typeIdIgnoringCase("Water")
             fun vs(def: Int) = if (water != TYPE_NONE && def == water) 200 else singleTypeMultiplierPct(atkType, def)
-            if (defType2 != TYPE_NONE && defType2 != defType1) vs(defType1) * vs(defType2) / 100 else vs(defType1)
+            defendingTypes(defType1, defType2, defType3).fold(100) { pct, def -> pct * vs(def) / 100 }
         }
         in FLYING_PRESS -> {
             val fighting = typeIdIgnoringCase("Fighting")
             val flying = typeIdIgnoringCase("Flying")
-            if (fighting == TYPE_NONE || flying == TYPE_NONE) typeMultiplierPct(atkType, defType1, defType2)
-            else typeMultiplierPct(fighting, defType1, defType2) * typeMultiplierPct(flying, defType1, defType2) / 100
+            if (fighting == TYPE_NONE || flying == TYPE_NONE) typeMultiplierPct(atkType, defType1, defType2, defType3)
+            else typeMultiplierPct(fighting, defType1, defType2, defType3) *
+                typeMultiplierPct(flying, defType1, defType2, defType3) / 100
         }
         in THOUSAND_ARROWS -> {
             val flying = typeIdIgnoringCase("Flying")
-            if (flying != TYPE_NONE && (defType1 == flying || defType2 == flying)) 100
-            else typeMultiplierPct(atkType, defType1, defType2)
+            if (flying != TYPE_NONE && flying in defendingTypes(defType1, defType2, defType3)) 100
+            else typeMultiplierPct(atkType, defType1, defType2, defType3)
         }
-        else -> typeMultiplierPct(atkType, defType1, defType2)
+        else -> typeMultiplierPct(atkType, defType1, defType2, defType3)
     }
 }
 
 /** [typeName]'s inverse: the running game's type id for a displayed name, or TYPE_NONE. */
 fun typeIdOf(name: String): Int = activeTypeNames.entries.firstOrNull { it.value == name }?.key ?: TYPE_NONE
 
-fun monTypes(type1: Int, type2: Int): List<String> {
+fun monTypes(type1: Int, type2: Int, type3: Int = TYPE_NONE): List<String> {
     val names = mutableListOf(typeName(type1))
     if (type2 != TYPE_NONE && type2 != type1) names.add(typeName(type2))
+    if (type3 != TYPE_NONE && type3 != type1 && type3 != type2) names.add(typeName(type3))
     return names
 }
 
@@ -90,7 +115,7 @@ data class TypeMatchups(
 )
 
 /** Buckets every real attacking type into weaknesses (>1x), resistances (<1x but >0), immunities (0x). */
-fun typeMatchups(defType1: Int, defType2: Int): TypeMatchups {
+fun typeMatchups(defType1: Int, defType2: Int, defType3: Int = TYPE_NONE): TypeMatchups {
     val weaknesses = mutableListOf<TypeMatchup>()
     val resistances = mutableListOf<TypeMatchup>()
     val immunities = mutableListOf<TypeMatchup>()
@@ -102,7 +127,7 @@ fun typeMatchups(defType1: Int, defType2: Int): TypeMatchups {
         // A second type under a name already listed (PureRGB's BONEMERANG, which it calls GROUND): its one move is
         // shown as it is, the list keeps the real type.
         if (!named.add(activeTypeNames[atk].orEmpty())) continue
-        val pct = typeMultiplierPct(atk, defType1, defType2)
+        val pct = typeMultiplierPct(atk, defType1, defType2, defType3)
         val m = TypeMatchup(typeName(atk), formatMultiplier(pct), pct)
         when {
             pct == 100 -> {} // normal effectiveness, not worth listing

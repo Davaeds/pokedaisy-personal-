@@ -248,7 +248,11 @@ class FlyTest {
             assertTrue(pcCodeMatches(t.pc!!, r))
             val support = fieldItemSupport(t, r)!!
             assertTrue(support.canFly && support.canPc)
-            assertFalse(support.canTake || support.canUse(86) || support.canGive(13))
+            if (kind == GameKind.HEART_AND_SOUL) {
+                assertTrue(support.canTake && support.canUse(28) && support.canUse(114) && !support.canUse(86))
+            } else {
+                assertFalse(support.canTake || support.canUse(86) || support.canGive(13))
+            }
             // SoulGold: its Repels on the spot (GitHub #242), 100 / 200 / 250 steps from its own gItemsInfo.
             if (kind == GameKind.SOULGOLD) {
                 assertEquals(name, listOf(100, 200, 250), SOULGOLD_REPEL_ITEMS.sorted().map {

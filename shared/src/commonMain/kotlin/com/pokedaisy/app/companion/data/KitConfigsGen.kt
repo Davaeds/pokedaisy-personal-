@@ -148,6 +148,11 @@ internal fun kitBuildNativeConfig(t: KitNode, base: NativeConfig?): NativeConfig
         partyMenu = t.long("partyMenu", b.partyMenu, null),
         summaryScreen = t.long("summaryScreen", b.summaryScreen, null),
         moveToLearn = t.long("moveToLearn", b.moveToLearn, null),
+        summaryModeOff = t.long("summaryModeOff", b.summaryModeOff, null),
+        summaryCurMonOff = t.long("summaryCurMonOff", b.summaryCurMonOff, null),
+        summaryNewMoveOff = t.long("summaryNewMoveOff", b.summaryNewMoveOff, null),
+        summarySelectMode = t.int("summarySelectMode", b.summarySelectMode, null),
+        summaryMainCb = t.long("summaryMainCb", b.summaryMainCb, null),
         partyMenuStyleOff = t.int("partyMenuStyleOff", b.partyMenuStyleOff, null),
         fieldItems = t.ref("fieldItems", b.fieldItems, true, ::kitRefNativeConfigFieldItems),
         levelUpAll = t.ref("levelUpAll", b.levelUpAll, true, ::kitRefNativeConfigLevelUpAll),
@@ -244,6 +249,7 @@ internal fun kitBuildGuideTables(t: KitNode, base: GuideTables?): GuideTables {
         trainerMonHeader = t.int("trainerMonHeader", b.trainerMonHeader, null),
         wildSets = t.int("wildSets", b.wildSets, null),
         wildSet = t.int("wildSet", b.wildSet, null),
+        landSlots = t.int("landSlots", b.landSlots, null),
         learnsetCfru = t.bool("learnsetCfru", b.learnsetCfru, null),
         learnsetPairs = t.bool("learnsetPairs", b.learnsetPairs, null),
         altTrainers = t.longList("altTrainers", b.altTrainers, null),
@@ -897,6 +903,11 @@ internal fun kitConfigField(c: NativeConfig, name: String): Any? = when (name) {
     "partyMenu" -> c.partyMenu
     "summaryScreen" -> c.summaryScreen
     "moveToLearn" -> c.moveToLearn
+    "summaryModeOff" -> c.summaryModeOff
+    "summaryCurMonOff" -> c.summaryCurMonOff
+    "summaryNewMoveOff" -> c.summaryNewMoveOff
+    "summarySelectMode" -> c.summarySelectMode
+    "summaryMainCb" -> c.summaryMainCb
     "partyMenuStyleOff" -> c.partyMenuStyleOff
     "fieldItems" -> c.fieldItems
     "levelUpAll" -> c.levelUpAll

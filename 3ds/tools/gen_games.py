@@ -171,12 +171,14 @@ def main():
             uf = emit("uf_", [f"static const uint32_t @[{len(funcs)}] = {{ " + ", ".join(f"{f}u" for f in funcs) + " };", ""], ("uf", json.dumps(funcs)))
         pockets = sum(1 << int(v) for v in p["unholdablePockets"])
         crcs = ", ".join(f"{int(c)}u" for c in p["codeCrcs"])
+        hp_ev = sorted(int(v) for v in (p.get("hpEvItems") or []))
+        hp_up = p["hpUp"] if "hpUp" in p else (hp_ev[0] if hp_ev else 63)
         key = ("pf", json.dumps(p, sort_keys=True))
         return "&" + emit("pf_", [
             "static const struct pd_party_fns @ = {",
             f"    {p['getMonData']}u, {p['setMonData']}u, {p.get('itemNoEffect') or 0}u, {p['itemEffect']}u, {p['addBagItem']}u, {p['party']}u, {p['partyCount']}u, {p['scratch']}u,",
             f"    {p['itemCount']}, {pockets}u, {{ {crcs} }}, {med}, {nMed}, {one}, {nOne}, {al}, {nAll}, {mail}, {nMail}, {uf}, {len(funcs)},",
-            f"    {p['hpUp']}, {p['shedinja']}, {p['monFieldShift']},",
+            f"    {hp_up}, {p['shedinja']}, {p['monFieldShift']},",
             "};", ""], key)
 
     sig_text = open(os.path.join(ROOT, "shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/RomArtSigsGen.kt")).read()

@@ -3799,18 +3799,39 @@ val NATIVE_HEART_AND_SOUL = NATIVE_EMERALD.copy(
     itemIconStride = 0x2C,
     itemPalCompressed = false,
     // Found by diffing headless dumps of a Route 29 battle (the action menu, FIGHT's move menu, BAG, POKéMON): the
-    // IWRAM word that holds a different ROM pointer in each. No target handler yet (a single battle never shows the
-    // target screen; 0 never matches a live controller function). Checked: a written action cell + A lands on the
-    // handler written (1 the bag, 2 the party menu), a written move cell + A spends that move's PP.
+    // IWRAM word that holds a different ROM pointer in each. HandleInputChooseTarget (0x0805C9C5) is in
+    // HandleInputChooseMove's literal pool (0x0805C410) and its own pool references gBattleTypeFlags (0x020000AC),
+    // HandleInputChooseMove (0x0805C091) and gBattlerControllerFuncs (0x03002F54). Checked: a written action cell + A
+    // lands on the handler written (1 the bag, 2 the party menu), a written move cell + A spends that move's PP.
     battlerControllerFuncs = 0x03002F54L,
     handleInputChooseAction = 0x0805D1C5L,
     handleInputChooseMove = 0x0805C091L,
     completeWhenChoseItem = 0x0805A95DL,
     waitForMonSelection = 0x0805A9A1L,
-    handleInputChooseTarget = 0,
+    handleInputChooseTarget = 0x0805C9C5L,
     // gActionSelectionCursor / gMoveSelectionCursor (EWRAM bytes walking 0 -> 1 -> 3 / 0 -> 1 in those dumps).
     actionCursor = 0x020003A4L,
     moveCursor = 0x020003A8L,
+    // gEnemyParty: gPlayerParty - 2*0x258 (gPlayerPartyBackup sits between them; 274 ROM refs, paired with gPlayerParty
+    // in 7 pokemon.c functions). gBattlerPartyIndexes: u16[4] at 0x02000144 (verified in battle_controller_player.c's
+    // HandleInputChooseAction pool at 0x0805D1B8 alongside gActionSelectionCursor 0x020003A4 and gBattleTextBuff1).
+    enemyParty = 0x020342B4L,
+    battlerPartyIndexes = 0x02000144L,
+    battleStructPtr = 0,
+    // Move-learning HUD card: gPartyMenu (0x020341FC, slotId at +9 = 0x02034205, data1 at +14), sMonSummaryScreen
+    // (0x02034A50, 63 refs in pokemon_summary_screen.c), gMoveToLearn (0x020003C2, 11 refs including pokemon.c's 2 writes).
+    // struct PokemonSummaryScreenData has mode at +0x40C0, curMonIndex at +0x40C3, newMove at +0x40CA, and
+    // SUMMARY_MODE_SELECT_MOVE = 4 (SUMMARY_MODE_BOX_CURSOR = 3 sits before it; cmp r2, #4 verified in release ROM).
+    // FreeSummaryScreen calls Free(sMonSummaryScreen) without nulling the pointer, so summaryMainCb = MainCB2 (0x081DD5E1,
+    // referenced from CB2_InitSummaryScreen at 0x081E2C28) gates active state via gMain.callback2.
+    partyMenu = 0x020341FCL,
+    summaryScreen = 0x02034A50L,
+    moveToLearn = 0x020003C2L,
+    summaryModeOff = 0x40C0L,
+    summaryCurMonOff = 0x40C3L,
+    summaryNewMoveOff = 0x40CAL,
+    summarySelectMode = 4,
+    summaryMainCb = 0x081DD5E1L,
     pokedex = POKEDEX_HEART_AND_SOUL,
     guideTables = GUIDE_TABLES_HEART_AND_SOUL,
 )

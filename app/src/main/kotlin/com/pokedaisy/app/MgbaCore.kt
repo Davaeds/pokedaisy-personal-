@@ -31,6 +31,9 @@ object MgbaCore {
      * core and gives back its r0, or -1 if it never returned. Emu thread, between frames. */
     external fun pkCall(fn: Long, a0: Int, a1: Int, a2: Int, a3: Int): Long
 
+    /** Same as [pkCall], passing two additional 32-bit stack arguments [a4] (`[sp+0]`) and [a5] (`[sp+4]`). */
+    external fun pkCall6(fn: Long, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5: Int): Long
+
     /** FREE FLIGHT (pk_flight.h, companion.data.Flight.kt): the game's addresses ([com.pokedaisy.app.companion.data.FlightFns.words]),
      * or null to switch it off. Emu thread. */
     external fun pkFlightConfigure(words: IntArray?)
