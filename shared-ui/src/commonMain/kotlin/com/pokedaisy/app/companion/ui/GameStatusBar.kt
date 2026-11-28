@@ -49,8 +49,12 @@ fun GameStatusBar(
     time: String,
     modifier: Modifier = Modifier,
     battery: BatteryStatus? = null,
+    /** In the title band's colours (HOME's: filled like SETTINGS' title, the user's call, 2026-11-29), not the white window's. */
+    filled: Boolean = false,
 ) {
     val m = rememberGbaTextMetrics(1f)
+    val text = if (filled) OptionColors.headerText else OptionColors.titleText
+    val shadow = if (filled) OptionColors.headerShadow else OptionColors.titleShadow
     val u = m.u
     // One font pixel per cell, so the icons are as tall as the capitals.
     val cell = m.lineHeight / 16
@@ -58,43 +62,46 @@ fun GameStatusBar(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .drawBehind { drawLayeredBox(OptionColors.titleLayers.inPx(u.toPx()), OptionColors.titleFill, radius = 2 * u.toPx()) }
+            .drawBehind {
+                if (filled) drawLayeredBox(OptionColors.headerLayers.inPx(u.toPx()), OptionColors.headerFill, radius = 2 * u.toPx())
+                else drawLayeredBox(OptionColors.titleLayers.inPx(u.toPx()), OptionColors.titleFill, radius = 2 * u.toPx())
+            }
             .padding(horizontal = u * 8, vertical = u * 3),
     ) {
         // A long name gives way (ellipsis) before the location does.
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            GbaText(gameCaps(gameName), OptionColors.titleText, OptionColors.titleShadow, m, modifier = Modifier.weight(1f, fill = false))
+            GbaText(gameCaps(gameName), text, shadow, m, modifier = Modifier.weight(1f, fill = false))
             if (!location.isNullOrEmpty()) {
                 Spacer(Modifier.width(u * 10))
                 PixelArt(
                     MAP_PIN,
-                    mapOf('o' to OptionColors.value, 's' to OptionColors.valueShadow),
+                    if (filled) mapOf('o' to text, 's' to shadow) else mapOf('o' to OptionColors.value, 's' to OptionColors.valueShadow),
                     Modifier.size(cell * MAP_PIN[0].length, cell * MAP_PIN.size),
                 )
                 Spacer(Modifier.width(cell * 2))
-                GbaText(gameCaps(location), OptionColors.label, OptionColors.labelShadow, m)
+                GbaText(gameCaps(location), if (filled) text else OptionColors.label, if (filled) shadow else OptionColors.labelShadow, m)
             }
         }
         if (money != null) {
             Spacer(Modifier.width(u * 10))
             PixelArt(
                 POKE_DOLLAR,
-                mapOf('o' to OptionColors.titleText, 's' to OptionColors.titleShadow),
+                mapOf('o' to text, 's' to shadow),
                 Modifier.size(cell * POKE_DOLLAR[0].length, cell * POKE_DOLLAR.size),
             )
             Spacer(Modifier.width(cell))
-            StatusText(com.pokedaisy.app.companion.i18n.groupedNumber(money.toLong()), m)
+            StatusText(com.pokedaisy.app.companion.i18n.groupedNumber(money.toLong()), m, filled)
         }
         Spacer(Modifier.width(u * 10))
-        StatusText(time, m)
+        StatusText(time, m, filled)
         Spacer(Modifier.width(u * 10))
-        BatteryIndicator(m, status = battery)
+        BatteryIndicator(m, status = battery, onHeader = filled)
     }
 }
 
 @Composable
-private fun StatusText(text: String, m: GbaTextMetrics) =
-    GbaText(text, OptionColors.titleText, OptionColors.titleShadow, m)
+private fun StatusText(text: String, m: GbaTextMetrics, filled: Boolean = false) =
+    GbaText(text, if (filled) OptionColors.headerText else OptionColors.titleText, if (filled) OptionColors.headerShadow else OptionColors.titleShadow, m)
 
 /** Capitals like the OPTION screen's title, keeping the games' own "POKéMON". */
 private fun gameCaps(s: String) = s.uppercase().replace('É', 'é')

@@ -144,8 +144,11 @@ internal fun AppTile(
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             // MODERN: the tab's app-icon tile, as large as the pixel one would be.
+            // HOME's shortcuts: the tab bar's own icons, the glyph in its colours (the user's call, 2026-11-29); MORE keeps
+            // its app tiles.
             if (modernView) ModernGlyph.forTab(id)?.let { g ->
-                ModernTile(g, Modifier.size(with(density) { iconPx.toDp() }))
+                if (tag == "home") ModernColorIcon(g, Modifier.size(with(density) { iconPx.toDp() }))
+                else ModernTile(g, Modifier.size(with(density) { iconPx.toDp() }))
             } else TabIcons.forTab(id)?.let { icon ->
                 PixelArt(icon.bitmap, icon.palette, Modifier.size(with(density) { iconPx.toDp() }))
             }

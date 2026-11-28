@@ -30,6 +30,18 @@ object PmdRed {
      */
     const val EU_CODE = "B24P"
     const val EU_SHA1 = "afee3b060dd5fd4a68afb1b003456aef3a2af073"
+
+    /**
+     * The same carts as the running game reads them: mGBA gives an RTC to any cart titled POKEMON it doesn't know, and an
+     * RTC reads its GPIO registers (zero) at 0xC4-0xC9 in place of the cart's bytes there, so the Poller's hash of the
+     * bus was these, and both carts showed NOT SUPPORTED on the device (2026-11-29; the tests read the file).
+     */
+    const val SHA1_RTC = "33b2c7518d30a2194444db0342c444d516f45068"
+    const val EU_SHA1_RTC = "77e101d671ac194256c0654288934e7b22010656"
+
+    /** [hash] is the US cart's ([europe] false) or the European one's, read with or without mGBA's RTC. */
+    fun known(hash: String?, europe: Boolean): Boolean =
+        if (europe) hash == EU_SHA1 || hash == EU_SHA1_RTC else hash == SHA1 || hash == SHA1_RTC
     @Volatile
     var europe = false
 

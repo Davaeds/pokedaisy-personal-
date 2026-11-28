@@ -574,6 +574,14 @@ fun CompanionScreen(
                     visible = current == "ITEMS" && hasItemsBackdrop(game),
                     enter = fadeIn(tween(200)), exit = fadeOut(tween(200)), label = "tab-backdrop",
                 ) { ItemsBackdrop(game, Modifier.fillMaxSize()) }
+                // VIEW MODERN's PARTY: X / Y's striped backdrop over the whole tab, in the THEME's colours (the user's call,
+                // 2026-11-29: the party on the whole screen, not in a window).
+                val modernPartyBack = modernView && !game.isN3ds && !game.isGameBoyGame && !game.isPmd && current == "PARTY"
+                val xyBack = modernPartyTint()
+                AnimatedVisibility(
+                    visible = modernPartyBack,
+                    enter = fadeIn(tween(200)), exit = fadeOut(tween(200)), label = "party-backdrop",
+                ) { XyBackdrop(Modifier.fillMaxSize(), xyBack) }
                 // BOXES: the PC screen's peach backdrop, the same way.
                 AnimatedVisibility(
                     visible = current == "BOXES",

@@ -81,7 +81,7 @@ internal fun HomeScreen(
     // The status bar: where you are only when the MAP card doesn't say it.
     if (!statusBarShown) {
         val place = snapshot.location.mapSecName.takeIf { HomeCard.MAP !in shown && it.isNotEmpty() }?.let { gameCase(it) }
-        HomeStatusBar(gameName, place, money, Modifier.padding(start = u * HomeLayouts.GAP, end = u * HomeLayouts.GAP, top = u * HomeLayouts.GAP))
+        HomeStatusBar(gameName, place, money, Modifier.padding(bottom = u * HomeLayouts.GAP))
     }
     BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
         val short = LocalShortCompanion.current
@@ -368,7 +368,7 @@ private fun HomeStatusBar(gameName: String, location: String?, money: Long?, mod
         label = "home-clock-second",
     )
     val time = remember(second) { deviceTime() }
-    GameStatusBar(gameName, location, money, time, modifier.testTag("home-status"))
+    GameStatusBar(gameName, location, money, time, modifier.testTag("home-status"), filled = true)
 }
 
 private fun deviceTime(): String {
