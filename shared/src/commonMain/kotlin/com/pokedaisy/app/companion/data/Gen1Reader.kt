@@ -52,6 +52,9 @@ data class Gen1Config(
     val playerMonNumber: Long = 0,
     /** The bag's capacity (BAG_ITEM_CAPACITY: 20, PureRGB's 30). */
     val bagSlots: Int = 20,
+    /** wNumBoxItems, the PC's items (50 kinds, {item, qty} pairs): wNumBagItems + 0x21D in every retail cart, -1 where
+     * it isn't mapped (the hacks). */
+    val pcItems: Long = -1,
     /** wPartyMenuTypeOrMessageID's BATTLE_PARTY_MENU, the pick after a faint: 2 (PureRGB renumbered its menus: 1). */
     val battlePartyMenu: Int = 2,
     /** wEnemyMonUnmodifiedMaxHP and the four stats after it: the foe's stats before any stat stage (wEnemyMon's carry
@@ -74,6 +77,7 @@ val GEN1_YELLOW = Gen1Config(
     partyCount = 0xD162L,
     partyMons = 0xD16AL,
     bagCount = 0xD31CL,
+    pcItems = 0xD539L,
     money = 0xD346L,
     badges = 0xD355L,
     curMap = 0xD35DL,
@@ -106,6 +110,7 @@ private val GEN1_YELLOW_EUROPE = GEN1_YELLOW.copy(
     partyCount = 0xD167L,
     partyMons = 0xD16FL,
     bagCount = 0xD321L,
+    pcItems = 0xD53EL,
     money = 0xD34BL,
     badges = 0xD35AL,
     curMap = 0xD362L,
@@ -140,6 +145,7 @@ val GEN1_RED = GEN1_YELLOW.copy(
     partyCount = 0xD163L,
     partyMons = 0xD16BL,
     bagCount = 0xD31DL,
+    pcItems = 0xD53AL,
     money = 0xD347L,
     badges = 0xD356L,
     curMap = 0xD35EL,
@@ -170,6 +176,7 @@ val GEN1_RED_DE = GEN1_RED.copy(
     partyCount = 0xD168L,
     partyMons = 0xD170L,
     bagCount = 0xD322L,
+    pcItems = 0xD53FL,
     money = 0xD34CL,
     badges = 0xD35BL,
     curMap = 0xD363L,
@@ -215,6 +222,7 @@ val GEN1_GREEN_LANDAR = GEN1_RED.copy(
     partyCount = 0xD123L,
     partyMons = 0xD12BL,
     bagCount = 0xD2A1L,
+    pcItems = -1,
     money = 0xD2CBL,
     badges = 0xD2D5L,
     curMap = 0xD2DDL,
@@ -256,6 +264,7 @@ val GEN1_PURE_RED = GEN1_RED.copy(
     partyCount = wramx(1, 0xD16B),
     partyMons = wramx(1, 0xD173),
     bagCount = wramx(1, 0xD542),
+    pcItems = -1,
     money = wramx(1, 0xD34F),
     badges = wramx(1, 0xD35E),
     curMap = wramx(1, 0xD366),
@@ -288,6 +297,7 @@ val GEN1_PURE_BLUE = GEN1_PURE_RED.copy(pokedex = POKEDEX_PURE_BLUE)
  */
 val GEN1_YELLOW_LEGACY = GEN1_YELLOW.copy(
     bagCount = 0xD31CL,
+    pcItems = -1,
     money = 0xD394L,
     badges = 0xD3A3L,
     curMap = 0xD3ABL,
@@ -304,7 +314,7 @@ val GEN1_YELLOW_LEGACY = GEN1_YELLOW.copy(
  * fixtures), its own internal species order to Dex No. 252, its own POKéDEX ([POKEDEX_BROWN]; the Poller gives 6.0.1
  * [GEN1_BROWN_V601], so a dex cache never mixes the two carts' pages).
  */
-val GEN1_BROWN = GEN1_RED.copy(internalToDex = gen1InternalToDexBrown, pokedex = POKEDEX_BROWN)
+val GEN1_BROWN = GEN1_RED.copy(pcItems = -1, internalToDex = gen1InternalToDexBrown, pokedex = POKEDEX_BROWN)
 val GEN1_BROWN_V601 = GEN1_BROWN.copy(pokedex = POKEDEX_BROWN_V601)
 
 /** Pokémon Yellow, Red or Blue (every language), PureRed or PureBlue, Yellow Legacy, Brown, Japanese Green (translated): Gen 1's reader ([readGen1Telemetry]), tables and look. */
@@ -490,6 +500,10 @@ fun readGen1Telemetry(r: MemoryReader, cfg: Gen1Config): Telemetry {
     val items = (0 until bagN).map { bagRaw[2 * it].toInt() and 0xFF to (bagRaw[2 * it + 1].toInt() and 0xFF) }
         .takeWhile { it.first != 0xFF }
         .map { (id, qty) -> Item(id, qty) }   // one list, in the player's own order, like the game's bag
+    val pcItems = cfg.pcItems.takeIf { it >= 0 }?.let { a ->
+        gbItemPairs(r.readCoreMemory(a, 2 + 2 * GEN1_PC_ITEMS), GEN1_PC_ITEMS)
+            ?.takeIf { l -> l.all { it.first in 1..0xFE && it.second in 1..99 } }?.map { (id, qty) -> Item(id, qty) }
+    }
 
     val battle = u8(r.readCoreMemory(cfg.isInBattle, 1), 0)
     val inBattle = battle == 1 || battle == 2
@@ -541,7 +555,11 @@ fun readGen1Telemetry(r: MemoryReader, cfg: Gen1Config): Telemetry {
         // The GUIDE's flags, badges and the champion's team (GuideGen1.kt).
         progress = gen1GuideRam(cfg)?.let { runCatching { readGen1Progress(r, it) }.getOrNull() },
         pcBoxes = gen1BoxLayoutFor(cfg)?.let { readGen1Boxes(r, cfg, it) },
+        pcItems = pcItems,
         // The CARD tab: Red's, Blue's and Yellow's own card (Gen1TrainerCard), on the carts whose card is mapped.
         trainerCard = Gen1TrainerCard.read(r, cfg),
     )
 }
+
+/** PC_ITEM_CAPACITY: the PC's item kinds. */
+private const val GEN1_PC_ITEMS = 50

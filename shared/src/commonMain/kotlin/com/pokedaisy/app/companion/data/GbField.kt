@@ -67,6 +67,15 @@ sealed class GbField {
     /** USE on the ITEMS tab (Gen1ItemUse.kt, Gen2ItemUse.kt), where it's mapped: null otherwise. */
     open val bagUse: GbBagUse? get() = null
 
+    /** The PC's item storage, moved from the BAG (GbPcItems.kt), where it's mapped: null otherwise. */
+    open val pcItems: GbPcItems? get() = null
+
+    /** A move on [pcItems] where the bag's PC could open: NOT_NOW otherwise. */
+    fun pcItemMove(g: GameCalls, move: (GbPcItems) -> PcItemResult): PcItemResult {
+        val items = pcItems ?: return PcItemResult.FAILED
+        return if (!pcFree(g)) PcItemResult.NOT_NOW else move(items)
+    }
+
     /** USE's party pick on [bagUse] where the bag's PC could open: NOT_NOW otherwise. */
     open fun itemTargets(g: GameCalls, itemId: Int): PartyTargets {
         val use = bagUse ?: return PartyTargets(ItemUseResult.FAILED)
@@ -236,6 +245,8 @@ sealed class GbField {
 
         override val pcBox: GbBoxMoves? get() = boxCalls
         override val bagUse: GbBagUse? get() = itemCalls
+        /** The PC's items: wNumBoxItems is wNumBagItems + 0x21D in every retail cart (the carts with [itemCalls]). */
+        override val pcItems: GbPcItems? by lazy { itemCalls?.let { Gen1PcItems(it, it.numBagItems + 0x21D) } }
         override fun pcFree(g: GameCalls) = free(g)
 
         // wFontLoaded (right before wWalkCounter in every cart) bit 0: a text box is up. The games without an EXPAND
@@ -415,6 +426,7 @@ sealed class GbField {
         }
 
         override val bagUse: GbBagUse? by lazy { itemCalls?.let { Gen2BagUse(it, cfg) } }
+        override val pcItems: GbPcItems? by lazy { itemCalls?.takeIf { cfg.numPcItems >= 0 }?.let { Gen2PcItems(it, cfg) } }
 
         /** USE's party pick ([itemCalls]) where the bag's PC could open: NOT_NOW otherwise. */
         override fun itemTargets(g: GameCalls, itemId: Int): PartyTargets {

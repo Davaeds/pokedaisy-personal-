@@ -81,6 +81,21 @@ interface ItemUse {
     fun openPc(done: (ItemUseOutcome) -> Unit) = done(ItemUseOutcome(ItemUseResult.FAILED))
 
     /** Whether the PC's moves work here (BoxSwap.kt): a box Pokémon's WITHDRAW / SWAP, a party one's DEPOSIT. */
+    /** The BAG's PC button switches to the PC's item storage ([SnapshotView.pcItems]: WITHDRAW / DEPOSIT) rather than
+     * opening the game's PC (a Game Boy game whose PC items are mapped). */
+    fun canPcItems(): Boolean = false
+
+    /** [quantity] of [itemId]'s [stack]-th stack in the PC into the bag (GbPcItems.withdraw). */
+    fun withdrawPcItem(itemId: Int, quantity: Int, stack: Int, done: (com.pokedaisy.app.companion.data.PcItemResult) -> Unit) =
+        done(com.pokedaisy.app.companion.data.PcItemResult.FAILED)
+
+    /** Bag items of [pocket] the PC takes in. */
+    fun depositsPcItem(pocket: Int): Boolean = false
+
+    /** [quantity] of [itemId]'s [stack]-th stack in bag pocket [pocket] into the PC (GbPcItems.deposit). */
+    fun depositPcItem(itemId: Int, quantity: Int, pocket: Int, stack: Int, done: (com.pokedaisy.app.companion.data.PcItemResult) -> Unit) =
+        done(com.pokedaisy.app.companion.data.PcItemResult.FAILED)
+
     fun canSwapBox(): Boolean = false
 
     /** The PC's moves reach the current box only (the Game Boy games keep the others apart, written on a box change). */
