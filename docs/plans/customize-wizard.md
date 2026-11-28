@@ -233,6 +233,8 @@ font shows in the wizard by itself.
   With `modernLook` on, the Library's BATTLE STYLE ask is gone (CUSTOMIZE's BATTLE step and setup's step ask instead; iOS keeps it).
 - **TAB BAR's tabs** (later the same night): ON THE BAR, a tile per tab (`WizardArt.Tab`, the bar's own icons) that each go on (at the
   end) or off, five at most (`MAX_BAR_TABS`), the preview's bar following (`PreviewSettings.companionTabs`).
-- **Not done**: HOME's shortcuts, the invented region map for MAP, a foldable's split
+- **MAP**: the docs' invented island (Daisy Isle, docs-art.mjs) is the invented save's Town Map, through the PC fan games' path
+  (`PcTownMap`, its picture in `InventedArtGen.kt`): its towns and routes named by us, DAISY TOWN where the save stands.
+- **Not done**: HOME's shortcuts, a foldable's split
   (`FoldPosture`), the docs' screenshots of the wizard (`DocsShots`), a device run of the in-game host.
 
