@@ -719,6 +719,39 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         return field.takeIf { ok }
     }
 
+    @Volatile private var gbPcItemsCache: Pair<com.pokedaisy.app.companion.data.GbField, Boolean>? = null
+
+    /** The Game Boy game's PC items (GbPcItems.kt), their code checked in the cart once per game. */
+    private fun gbPcItemsField(): com.pokedaisy.app.companion.data.GbField? {
+        val field = gbField() ?: return null
+        val items = field.pcItems ?: return null
+        gbPcItemsCache?.let { (f, ok) -> if (f === field) return field.takeIf { ok } }
+        if (!::engine.isInitialized || !engine.running) return null
+        val ok = runCatching { items.codeMatches { off, len -> MgbaCore.pkRomRead(off, len) } }.getOrElse { return null }
+        Log.i("pokedaisy", "Game Boy PC items (${field.javaClass.simpleName}): ${if (ok) "code found" else "code not found"}")
+        gbPcItemsCache = field to ok
+        return field.takeIf { ok }
+    }
+
+    /** A move between the bag and the PC's items ([move]) on the emu thread, where the bag's PC could open now. Both lists are
+     * RAM, saved with the game: no save file is touched. */
+    private fun onGbPcItems(
+        done: (com.pokedaisy.app.companion.data.PcItemResult) -> Unit,
+        move: (com.pokedaisy.app.companion.data.GbPcItems, com.pokedaisy.app.companion.data.GameCalls) ->
+            com.pokedaisy.app.companion.data.PcItemResult,
+    ) {
+        val field = gbPcItemsField()
+        if (field == null || !::engine.isInitialized || !engine.running) return done(com.pokedaisy.app.companion.data.PcItemResult.FAILED)
+        if (telemetry.snapshot.value.inBattle) return done(com.pokedaisy.app.companion.data.PcItemResult.IN_BATTLE)
+        engine.requestFieldItemJob(false) { calls, busy ->
+            val res = if (busy) com.pokedaisy.app.companion.data.PcItemResult.NOT_NOW
+            else runCatching { field.pcItemMove(calls) { p -> move(p, calls) } }
+                .getOrElse { Log.e("pokedaisy", "Game Boy PC item move failed", it); com.pokedaisy.app.companion.data.PcItemResult.FAILED }
+            Log.i("pokedaisy", "Game Boy PC item move: $res")
+            runOnUiThread { done(res) }
+        }
+    }
+
     /** Runs [job] on the emu thread with the Game Boy bag USE's field, a battle's NOT_NOW as IN_BATTLE. */
     private fun <T> gbItemJob(failed: T, done: (T) -> Unit, job: (com.pokedaisy.app.companion.data.GbField, com.pokedaisy.app.companion.data.GameCalls) -> T) {
         val field = gbItemField()
@@ -1076,6 +1109,16 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
 
         override fun canPc() = dsCalls() || sharedPc.available()
+
+        override fun canPcItems() = romIsGameBoy && gbPcItemsField() != null
+
+        override fun withdrawPcItem(itemId: Int, quantity: Int, stack: Int, done: (com.pokedaisy.app.companion.data.PcItemResult) -> Unit) =
+            onGbPcItems(done) { p, g -> p.withdraw(g, itemId, quantity, stack) }
+
+        override fun depositsPcItem(pocket: Int) = romIsGameBoy && gbPcItemsField()?.pcItems?.deposits(pocket) == true
+
+        override fun depositPcItem(itemId: Int, quantity: Int, pocket: Int, stack: Int, done: (com.pokedaisy.app.companion.data.PcItemResult) -> Unit) =
+            onGbPcItems(done) { p, g -> p.deposit(g, itemId, quantity, pocket, stack) }
 
         override fun openPc(done: (com.pokedaisy.app.companion.data.ItemUseOutcome) -> Unit) {
             if (!dsCalls()) return sharedPc.open(done)
@@ -2414,6 +2457,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         gbTradeCache = null
         gbSwapCache = null
         gbItemCache = null
+        gbPcItemsCache = null
         gbBoxesBackedUp = false
         gbFollowerLead = null
         Prefs(this).let { p ->

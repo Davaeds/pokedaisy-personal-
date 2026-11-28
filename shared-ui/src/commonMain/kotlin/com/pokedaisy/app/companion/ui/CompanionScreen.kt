@@ -1013,6 +1013,7 @@ fun CompanionScreen(
                             }).orEmpty()
                             ItemsScreen(
                                 snapshot.items, modifier = Modifier.fillMaxSize(), itemUse = itemUse, tmMoves = tmMoves, party = snapshot.party,
+                                pcItems = snapshot.pcItems,
                                 itemExtra = learnContext?.let { ctx -> { item, text, shadow -> TmLearnersRow(ctx, snapshot.party, item, text, shadow, rememberGbaTextMetrics()) } },
                             )
                         } else if (tab == "BATTLE") {

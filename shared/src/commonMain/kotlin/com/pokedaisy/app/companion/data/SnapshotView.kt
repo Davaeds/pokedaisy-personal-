@@ -227,6 +227,8 @@ data class SnapshotView(
     val battlePlayer: List<MonView> = emptyList(),
     val battleOpponent: List<MonView> = emptyList(),
     val items: List<ItemView> = emptyList(),
+    /** The PC's item storage (the BAG's PC view); null = not read for this game. */
+    val pcItems: List<ItemView>? = null,
     // v3 telemetry only (0/NONE on an older ROM) - see BATTLE_INPUT_* in
     // Telemetry.kt. This ~1Hz snapshot is enough to gate the touch battle
     // UI's enabled/disabled look; actual sequencing timing uses the separate
@@ -591,17 +593,16 @@ fun buildSnapshotView(t: Telemetry): SnapshotView {
             .map(::foeIndex)
     }
 
-    val items = (0 until t.itemCount.coerceAtMost(t.items.size)).map { i ->
-        val it = t.items[i]
-        ItemView(
-            it.itemId,
-            itemName(it.itemId),
-            it.quantity,
-            spriteAsset("items", it.itemId),
-            it.pocket,
-            itemDescription(it.itemId),
-        )
-    }
+    fun itemView(it: Item) = ItemView(
+        it.itemId,
+        itemName(it.itemId),
+        it.quantity,
+        spriteAsset("items", it.itemId),
+        it.pocket,
+        itemDescription(it.itemId),
+    )
+    val items = (0 until t.itemCount.coerceAtMost(t.items.size)).map { itemView(t.items[it]) }
+    val pcItems = t.pcItems?.map(::itemView)
 
     return SnapshotView(
         connected = true,
@@ -619,6 +620,7 @@ fun buildSnapshotView(t: Telemetry): SnapshotView {
         battlePlayer = battlePlayer,
         battleOpponent = battleOpponent,
         items = items,
+        pcItems = pcItems,
         battleActiveBattler = t.battleActiveBattler,
         battleInputState = t.battleInputState,
         pokedex = t.pokedex,

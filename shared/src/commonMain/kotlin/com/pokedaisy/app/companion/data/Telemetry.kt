@@ -168,6 +168,8 @@ data class Telemetry(
     val pokegearState: Int? = null,
     /** The PC's boxes (the BOXES tab, [readPcBoxes]); null where the game's storage isn't mapped. */
     val pcBoxes: PcBoxes? = null,
+    /** The PC's item storage (the BAG's PC view: Gen 2's wNumPCItems, Gen 1's wNumBoxItems); null where it isn't read. */
+    val pcItems: List<Item>? = null,
     /** Where [pcBoxes] isn't read: each box's hatched species, from LEVEL UP ALL's storage read ([boxSpecies]); else null. */
     val boxSpecies: List<List<Int>>? = null,
     /** The game's move-learning summary, while it's up (see [MoveLearningPrompt]); null otherwise. */

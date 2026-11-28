@@ -46,6 +46,11 @@ class Gen1ItemCalls(
     val at: Int,
     /** RemoveItemFromInventory (home): hl = the inventory, [wWhichPokemon] = the item's place, [wItemQuantity] = how many. */
     val removeItem: Int,
+    /**
+     * AddItemToInventory (home), right after RemoveItemFromInventory: + 0x14 in Red / Blue, whose homecall writes the
+     * MBC itself; + 0x10 in Yellow, whose homecall goes through BankswitchCommon. The PC's items (GbPcItems.kt).
+     */
+    val addItem: Int = removeItem + 0x14,
     /** A `ret` in the home bank (Bankswitch's last byte): a call that does nothing. */
     val ret: Int,
     val whichPokemon: Long,
@@ -1004,7 +1009,7 @@ private const val YELLOW_HAPPINESS = "050302050302010100030201010100020101fdfdfb
 
 /** English Yellow: pokeyellow.sym. */
 val GEN1_ITEM_CALLS_YELLOW = Gen1ItemCalls(
-    at = 0x0248, removeItem = 0x2ABD, ret = 0x3E97,
+    at = 0x0248, removeItem = 0x2ABD, addItem = 0x2ACD, ret = 0x3E97,
     whichPokemon = 0xCF91L, itemQuantity = 0xCF95L, numBagItems = 0xD31CL, partyCount = 0xD162L, repelSteps = 0xD0DAL,
     pikachu = Gen1PikachuItems(playerName = 0xD157L, playerId = 0xD358L, happiness = 0xD46FL, mood = 0xD470L,
         emotionModifier = 0xD49BL, spawnState = 0xD430L),
@@ -1053,7 +1058,7 @@ val GEN1_ITEM_CALLS_YELLOW = Gen1ItemCalls(
 
 /** German Gelbe Edition: Yellow's code, its RAM + 5, the home bank moved. */
 val GEN1_ITEM_CALLS_YELLOW_DE = Gen1ItemCalls(
-    at = 0x0248, removeItem = 0x2AC2, ret = 0x3E9C,
+    at = 0x0248, removeItem = 0x2AC2, addItem = 0x2AD2, ret = 0x3E9C,
     whichPokemon = 0xCF96L, itemQuantity = 0xCF9AL, numBagItems = 0xD321L, partyCount = 0xD167L, repelSteps = 0xD0DFL,
     pikachu = Gen1PikachuItems(playerName = 0xD15CL, playerId = 0xD35DL, happiness = 0xD474L, mood = 0xD475L,
         emotionModifier = 0xD4A0L, spawnState = 0xD435L),

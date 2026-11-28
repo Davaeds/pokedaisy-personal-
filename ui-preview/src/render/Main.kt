@@ -570,6 +570,8 @@ fun companion(
     lock: com.pokedaisy.app.companion.coop.lock.CoopLockUi? = null,
     dsperate: Boolean = false,
     partyStorage: Boolean = false,
+    /** With [items]: the PC's items (a Game Boy game's): the bag's PC button switches the list to them. */
+    pcItems: Boolean = false,
     /** TAB BAR > SHOW AS ICONS, POSITION, SIZE COMPACT. */
     tabIcons: Boolean = false,
     /** SHOW AS PLAIN ICONS (with [tabIcons]). */
@@ -582,12 +584,12 @@ fun companion(
     com.pokedaisy.app.companion.ui.theme.CustomLook.changeTabIcons(tabIcons, plainIcons)
     com.pokedaisy.app.companion.ui.theme.CustomLook.changeTabBar(tabPlace, tabCompact)
     DeviceBattery.status.value = battery
-    val sv = snap()
+    val sv = snap().let { s -> if (pcItems) s.copy(pcItems = s.items.take(3).map { it.copy(quantity = 7) }) else s }
     val back = com.pokedaisy.app.companion.ui.CompanionBack().also { previewBack = it }
     val content: @Composable () -> Unit = {
         CompanionScreen(
             sv, FakeSlots(), FakeSettings(hints, initialTabs = barTabs, oneTap = oneTap, expandOffer = expandOffer, expand = expand, battleFocus = battleFocus, coop = coop, coopPairList = coopPairList, lock = lock, style = style, dsperate = dsperate), FakeBattleInput(busy), initialTab = tab,
-            initialMonIndex = mon, initialCardBack = cardBack, back = back, initialSettingsRow = settingsRow, itemUse = if (items) PreviewItemUse(sv.party, bagFull, partyStorage) else null,
+            initialMonIndex = mon, initialCardBack = cardBack, back = back, initialSettingsRow = settingsRow, itemUse = if (items) PreviewItemUse(sv.party, bagFull, partyStorage, pcItems) else null,
         )
     }
     content
@@ -598,15 +600,23 @@ fun centerSnapshot() = snapshot().let { s -> s.copy(party = s.party.mapIndexed {
 /** The preview save with its lead an Egg (QUICK HATCH's shots). */
 fun eggSnapshot(): SnapshotView = snapshot().let { s -> s.copy(party = s.party.mapIndexed { i, m -> if (i == 0) m.copy(isEgg = true) else m }) }
 
+/** MOVE on a box Pokémon's summary (Gold / Silver / Crystal's box to box move): set by the shots that show it. */
+var previewBoxMove = false
+
 /**
  * USE / GIVE as retail FireRed rev 1 answers them (FieldItems.kt), for every game's preview - so each
  * BagPalette shows the row mark, though the app has it on FireRed rev 1 only so far. The lead holds
  * nothing, the second a QUICK CLAW; a Potion helps whoever is below full HP.
  */
-/** MOVE on a box Pokémon's summary (Gold / Silver / Crystal's box to box move): set by the shots that show it. */
-var previewBoxMove = false
-
-class PreviewItemUse(private val party: List<MonView>, private val bagFull: Boolean = false, private val partyStorage: Boolean = false) : com.pokedaisy.app.companion.ItemUse {
+class PreviewItemUse(private val party: List<MonView>, private val bagFull: Boolean = false, private val partyStorage: Boolean = false,
+    private val pcItems: Boolean = false) : com.pokedaisy.app.companion.ItemUse {
+    // The PC's items (Game Boy): the PC button switches the list; a move goes through.
+    override fun canPcItems() = pcItems
+    override fun depositsPcItem(pocket: Int) = pcItems
+    override fun withdrawPcItem(itemId: Int, quantity: Int, stack: Int, done: (com.pokedaisy.app.companion.data.PcItemResult) -> Unit) =
+        done(com.pokedaisy.app.companion.data.PcItemResult.MOVED)
+    override fun depositPcItem(itemId: Int, quantity: Int, pocket: Int, stack: Int, done: (com.pokedaisy.app.companion.data.PcItemResult) -> Unit) =
+        done(com.pokedaisy.app.companion.data.PcItemResult.MOVED)
     override fun canTake() = true
     override fun canReorderParty() = partyStorage
     override val partyBadge get() = if (partyStorage) "NEW" else null
@@ -2570,6 +2580,17 @@ fun main(args: Array<String>) {
         },
         // USE / GIVE (FieldItems.kt): the row marks (the Potion and the Poké Ball; Oak's Parcel has none)...
         Shot("$g-items-marks", bw, bh, bd, companion("ITEMS", items = true)),
+        // The PC's items (Game Boy): the PC button switches the list to them, then a stored item's WITHDRAW asks how many.
+        Shot("$g-items-pcitems", bw, bh, bd, companion("ITEMS", items = true, pcItems = true)) {
+            onNodeWithText("PC").performClick()
+        },
+        Shot("$g-items-pcitems-withdraw", bw, bh, bd, companion("ITEMS", items = true, pcItems = true)) {
+            onNodeWithText("PC").performClick()
+            repeat(10) { mainClock.advanceTimeByFrame() }
+            onAllNodesWithText("7", substring = true)[0].performClick()
+            repeat(10) { mainClock.advanceTimeByFrame() }
+            onNodeWithText("WITHDRAW").performClick()
+        },
         // PC anywhere: the PC button over the sort button, then its "not now" popped up over the bag.
         Shot("$g-items-pc", bw, bh, bd, companion("ITEMS", items = true)) {
             onNodeWithText("PC").performClick()
