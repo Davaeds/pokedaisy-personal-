@@ -82,7 +82,7 @@ class GbTradeEvolutionTest {
             crystals++
         }
         assumeTrue("no Crystal cart on this machine", crystals > 0)
-        // The European Yellows and the Gen 1 / Gen 2 carts without the feature, where they're here.
+        // Neither Yellow's nor Crystal's code in the German Yellow, Red or Gold (each has its own config), where they're here.
         for (name in listOf(
             "Pokemon - Gelbe Edition - Special Pikachu Edition (Germany) (GBC,SGB Enhanced).gb",
             "Pokemon - Red Version (USA, Europe) (SGB Enhanced).gb",
