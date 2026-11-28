@@ -1129,7 +1129,7 @@ private fun homeRows(
         // SIDE BARS: beside a game that doesn't fill the screen (the pictures are picked on the top screen, MY LOOK).
         com.pokedaisy.app.companion.ui.theme.CustomLook.let { look ->
             val now = look.sideBars
-            SettingRow(tk("SIDE BARS"), tk(now.label), subtitle = "Beside a game that doesn't fill the screen",
+            SettingRow(tk("SIDE BARS"), tk(now.label), subtitle = "The black bars beside the game when it doesn't fill the screen", alwaysSubtitle = true,
                 labelBadge = NewFeatures.badge(NewFeatures.SIDE_BARS)) {
                 val choices = com.pokedaisy.app.companion.ui.theme.SideBars.entries
                 select(Selector(tk("SIDE BARS"), choices.map { it.label }, now.label) { l ->

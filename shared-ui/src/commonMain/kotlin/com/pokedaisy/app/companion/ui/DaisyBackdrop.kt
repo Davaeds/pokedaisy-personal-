@@ -65,7 +65,7 @@ fun DaisyBackdrop(logos: Boolean = false) {
     val plain = theme.hue == null && !theme.darkPage
     val page = when {
         theme.darkPage -> if (night) androidx.compose.ui.graphics.lerp(theme.page, NIGHT_PAGE, 0.4f) else theme.page
-        night -> if (plain) NIGHT_PAGE else OptionColors.tint(NIGHT_PAGE)
+        night -> if (plain) DAISY_NIGHT_PAGE else OptionColors.tint(NIGHT_PAGE)
         else -> theme.page
     }
     val colors = when {
@@ -141,6 +141,7 @@ private const val LOGO_ALPHA = 0.16f
 
 /** Dark mode's page: a blue-black ink, and the petals a little quieter on it. */
 private val NIGHT_PAGE = Color(0xFF12141C)
+private val DAISY_NIGHT_PAGE = Color(0xFF0E1628)
 private const val NIGHT_LOGO_ALPHA = 0.11f
 
 /** A blob: centre at [x] vw, [y] vh + [yw] of the longer side; radius [r] of the longer side. */
@@ -154,10 +155,11 @@ private val BLOBS = listOf(
 )
 
 // The same three blobs at night: plum, amber and indigo glows where the peach, yellow and blue are.
+// POKéDAISY's night: navy glows on a navy page (the user's call, 2026-11-29: the plum and amber ones were too colourful).
 private val NIGHT_BLOBS = listOf(
-    Blob(11f, 0f, 9f, 23f, Color(0xFF6A2F45), 0f),
-    Blob(90f, 18f, 20f, 20f, Color(0xFF6A4418), 10f),
-    Blob(45f, 100f, 5f, 25f, Color(0xFF233A7A), 20f),
+    Blob(11f, 0f, 9f, 23f, Color(0xFF1E2F58), 0f),
+    Blob(90f, 18f, 20f, 20f, Color(0xFF1A2A4E), 10f),
+    Blob(45f, 100f, 5f, 25f, Color(0xFF223668), 20f),
 )
 
 // Where a theme's blobs go: the site's three, then two more for themes with more colours (RAINBOW, EASTER).

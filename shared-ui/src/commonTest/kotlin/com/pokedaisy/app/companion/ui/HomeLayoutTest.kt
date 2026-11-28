@@ -76,6 +76,8 @@ class HomeLayoutTest {
             assertTrue(l.shortcutCount >= minOf(shortcuts, 4), "$what: only ${l.shortcutCount} shortcuts")
             val tile = l.shortcutTileW
             assertEquals(strip.w, l.shortcutCount * tile + (l.shortcutCount - 1) * HomeLayouts.GAP, 0.01f, what)
+            // Edge to edge, however many.
+            assertEquals(s.w - 2 * HomeLayouts.GAP, strip.w, 0.01f, what)
             assertTrue(tile >= if (l.shortcutLabels) HomeLayouts.TILE_MIN_W else HomeLayouts.TILE_MIN_W_ICON, "$what: tiles $tile wide")
         } else assertEquals(null, l.shortcuts, what)
     }

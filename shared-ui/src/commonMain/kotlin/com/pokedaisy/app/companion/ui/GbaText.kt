@@ -169,6 +169,9 @@ fun GbaText(
     /** This font instead of the app's (FONT TYPE's pick-list: each name in its own letters). */
     font: com.pokedaisy.app.companion.ui.theme.FontChoice? = null,
 ) {
+    // VIEW MODERN: a label in capitals reads as a sentence below the top level ([KeepCaps]).
+    @Suppress("NAME_SHADOWING")
+    val text = if (modernView && !LocalKeepCaps.current) com.pokedaisy.app.companion.i18n.ModernCase.of(text) else text
     val scaleX = scaleX ?: gameFontScaleX(m)
     val appFont: com.pokedaisy.app.companion.ui.theme.FontChoice = font ?: com.pokedaisy.app.companion.ui.theme.AppFonts.current
     val pixel = appFont.pixel
@@ -392,3 +395,11 @@ internal fun Modifier.narrowToFit(m: GbaTextMetrics): Modifier = layout { measur
         p.placeWithLayer((w - p.width) / 2, 0) { scaleX = scale }
     }
 }
+
+/** Labels inside keep their capitals in VIEW MODERN: the top level (page titles, section bands, group tabs, the tab bar,
+ * the library's nav and pills, tags). Everything else reads as a sentence there ([com.pokedaisy.app.companion.i18n.ModernCase]). */
+val LocalKeepCaps = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+@Composable
+fun KeepCaps(content: @Composable () -> Unit) =
+    androidx.compose.runtime.CompositionLocalProvider(LocalKeepCaps provides true, content = content)

@@ -387,7 +387,7 @@ draws its own: `ModernLook.kt` (`modernView`, `ModernBackdrop`, `ModernPartySlot
 our own drawings, a glyph or a gradient tile; `forPixel` swaps `PixelIcon` / `ShadowedPixelIcon`'s one-colour drawings), the library's
 pills, rail, header icons, covers (`CategoryArt`), tags (`GameTagBox`), `PlatinumButton` / `ButtonLabel`, the bag (`ModernBag`). The game's
 own art stays (region map, card, icons). Both views: the top screen's header is a band along the screen's top edge (`LibraryHeaderBar`,
-`AppPageTitle(docked)`); RETRO's library list is one window, a row a part of it (`LocalListSegment`), MODERN's cards apart. A new screen
+`AppPageTitle(docked)`); every library list's games are cards apart, in both views (2026-11-29, the user's call: RETRO's one window of rows went; `LocalListSegment` is left for other lists). A new screen
 that draws its own look: check `modernView`. ui-preview `-Pview=MODERN`, `modern-icons`, `library-view-intro*`.
 **The look settings apply everywhere** (2026-11-20, the user's call after VIEW IN GAME / COMPANION LOOK confused players): VIEW, THEME,
 FONT and DARK MODE are the same on both screens, in a game or not; the only in-game difference is LOOK > IN GAME (`inGameRow`,

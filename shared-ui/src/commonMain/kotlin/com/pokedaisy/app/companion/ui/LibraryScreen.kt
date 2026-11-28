@@ -408,7 +408,7 @@ fun LibraryHeaderBar(
     /** [actions] for when they'd cut the title short (the user's call: fewer, narrower buttons, the whole name kept). */
     compactActions: (@Composable RowScope.() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
-) {
+) { KeepCaps {
     val u = m.u
     val short = LocalShortScreen.current
     val sidePad = if (short) 8.dp else 12.dp
@@ -472,7 +472,7 @@ fun LibraryHeaderBar(
             if (compact) compactActions?.invoke(this) else actions()
         }
     }
-}
+}}
 
 @Composable
 fun LibraryHeaderIcon(icon: ImageVector, label: String, m: GbaTextMetrics, modifier: Modifier = Modifier,
@@ -607,12 +607,10 @@ fun <T> LibraryCollection(
             }
         }
     } else {
-        // RETRO: the rows one window, no gaps; MODERN: cards apart.
-        LazyColumn(modifier.fillMaxWidth(), contentPadding = padding, verticalArrangement = if (modernView) gap else Arrangement.Top) {
+        // Each game its own card, in both views (the user's call, 2026-11-29: RETRO's one window of rows went).
+        LazyColumn(modifier.fillMaxWidth(), contentPadding = padding, verticalArrangement = gap) {
             itemsIndexed(games, key = { _, game -> key(game) }) { index, game ->
-                androidx.compose.runtime.CompositionLocalProvider(LocalListSegment provides ListSegment(index, index == 0, index == games.lastIndex)) {
-                    item(game) { headerUp().takeIf { index == 0 } }
-                }
+                item(game) { headerUp().takeIf { index == 0 } }
             }
         }
     }

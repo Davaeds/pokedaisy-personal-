@@ -1590,7 +1590,7 @@ private fun FolderTab(
     tabWidth: Dp,
     panelFrame: Dp,
     onClick: () -> Unit,
-) {
+) { KeepCaps {
     val u = m.u
     val noRipple = remember { MutableInteractionSource() }
     // Both are open on the right: an unselected tab ends flush against the
@@ -1616,7 +1616,7 @@ private fun FolderTab(
         ) {
             GbaText(label, if (selected) OptionColors.headerText else pal.text, Color.Transparent, rememberGbaTextMetrics(1f), bold = true)
         }
-        return
+        return@KeepCaps
     }
     Box(
         contentAlignment = Alignment.CenterStart,
@@ -1672,7 +1672,7 @@ private fun FolderTab(
             },
         )
     }
-}
+}}
 
 /**
  * Deliberately not tab-shaped: a free-standing rounded button in the

@@ -801,6 +801,12 @@ class Prefs(
         get() = p.getBoolean("ds_bottom_companion", false)
         set(v) = p.edit().putBoolean("ds_bottom_companion", v).apply()
 
+    /** [dsBottomCompanion] for Mystery Dungeon: Explorers, kept apart: those games play on the DS's lower screen (the upper
+     * one is often black), so they start on the game whatever the Pokémon games were left on (the user's report, 2026-11-29). */
+    var dsBottomCompanionPmd: Boolean
+        get() = p.getBoolean("ds_bottom_companion_pmd", false)
+        set(v) = p.edit().putBoolean("ds_bottom_companion_pmd", v).apply()
+
     /** DS TOUCH SCREEN: a DS game's touch screen on the second display at its own 4:3 with the COMPANION bar under it
      *  (ORIGINAL, false), or stretched over the whole display with a tab for the switch (STRETCH, true). */
     var dsTouchFill: Boolean

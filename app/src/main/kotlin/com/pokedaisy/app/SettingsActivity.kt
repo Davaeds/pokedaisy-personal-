@@ -981,7 +981,7 @@ class SettingsActivity : ComponentActivity() {
         val look = com.pokedaisy.app.companion.ui.theme.CustomLook
         val now = look.sideBars
         return SettingRow(
-            tk("SIDE BARS"), tk(now.label), subtitle = "Beside a game that doesn't fill the screen",
+            tk("SIDE BARS"), tk(now.label), subtitle = "The black bars beside the game when it doesn't fill the screen", alwaysSubtitle = true,
             labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.SIDE_BARS),
         ) {
             selector = Selector(tk("SIDE BARS"), com.pokedaisy.app.companion.ui.theme.SideBars.entries.map { it.label }, now.label) { l ->

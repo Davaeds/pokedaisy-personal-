@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
@@ -282,14 +283,17 @@ private fun HomeSmallCard(p: HomeLayouts.Placed, modifier: Modifier, onOpen: (()
     val u = small.u
     // A LINE sits closer to its frame: one line of text in the smallest window.
     OptionListWindow(small, modifier.homeClickable(u, onOpen).testTag("home-${p.card.id}"), margin = if (p.form == Form.LINE) -1 else 0) {
-        Box(Modifier.fillMaxSize(), contentAlignment = if (p.form == Form.LINE) Alignment.CenterStart else Alignment.TopStart) { content() }
+        // VIEW MODERN's rounder corners: room at the sides, so a value at the end doesn't touch the frame.
+        Box(Modifier.fillMaxSize().padding(horizontal = if (modernView) u * 4 else 0.dp),
+            contentAlignment = if (p.form == Form.LINE) Alignment.CenterStart else Alignment.TopStart) { content() }
     }
 }
 
 /** A heading in the card's corner: the values' colour, like a settings group's title. */
 @Composable
-private fun CardHeading(text: String, small: GbaTextMetrics) =
+private fun CardHeading(text: String, small: GbaTextMetrics) = KeepCaps {
     GbaText(text, OptionColors.value, OptionColors.valueShadow, small, modifier = Modifier.narrowToFit(small))
+}
 
 @Composable
 private fun LabelValue(label: String, value: String, small: GbaTextMetrics, modifier: Modifier = Modifier) {

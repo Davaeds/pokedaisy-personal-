@@ -3545,6 +3545,8 @@ fun main(args: Array<String>) {
             com.pokedaisy.app.companion.ui.theme.CustomLook.changeTabBar(place = com.pokedaisy.app.companion.ui.theme.TabBarPlace.LEFT)
         }),
         Shot("customize-bottom", 1240, 1080, 2.625f, customizeBottom(0)),
+        // LIBRARY's step: the library itself in small on the preview screen.
+        Shot("customize-bottom-library", 1240, 1080, 2.625f, customizeBottom(8)),
         Shot("customize-bottom-tabbar", 1240, 1080, 2.625f, customizeBottom(5) {
             com.pokedaisy.app.companion.ui.theme.CustomLook.changeTabBar(place = com.pokedaisy.app.companion.ui.theme.TabBarPlace.TOP)
         }),

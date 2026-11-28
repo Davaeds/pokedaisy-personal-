@@ -205,7 +205,7 @@ The steps:
 | `COLORS` | Your `THEME` and `DARK MODE`. |
 | `IN A GAME` | `IN GAME`: the companion in each game's own colors while you play, or in your theme. |
 | `TEXT` | `FONT TYPE` and `FONT SIZE`. |
-| `PICTURES` | `COMPANION BACKGROUND` and, from the library, `APP BACKGROUND`: the look's own, or a picture you added. `ADD A PICTURE` opens `MY LOOK` to add one and brings you back. |
+| `PICTURES` | `COMPANION BACKGROUND` and, from the library, `APP BACKGROUND`: the look's own, or a picture you added. `ADD A PICTURE` opens your pictures: the one you pick becomes that background. |
 | `TAB BAR` | Where the companion's tabs sit, how big they are, names or icons, and which tabs are on the bar (tap each to put it on or take it off; five at most, the rest under `MORE`). |
 | `HOME` | Which cards the companion's `HOME` tab shows, and its `SHORTCUTS` under them (six at most): tap each to show or hide it. |
 | `BATTLE` | `BATTLE STYLE`: the companion's battle screen like the fourth or the fifth generation's. |

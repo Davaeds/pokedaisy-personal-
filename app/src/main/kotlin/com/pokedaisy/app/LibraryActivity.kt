@@ -167,6 +167,8 @@ class LibraryActivity : ComponentActivity() {
                 .putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_HELP))
             else launchSettings()
         }, changed = { change ->
+            // A LIBRARY VIEW picked: the launcher gives way to an immersive one, and comes back for LIST / GRID.
+            if (change == com.pokedaisy.app.companion.LibraryCoordinator.Change.GRID) syncLauncher()
             if (change == com.pokedaisy.app.companion.LibraryCoordinator.Change.VIEW ||
                 change == com.pokedaisy.app.companion.LibraryCoordinator.Change.SORT ||
                 change == com.pokedaisy.app.companion.LibraryCoordinator.Change.QUERY && launcherOn) refreshLauncherGames()
@@ -583,7 +585,7 @@ class LibraryActivity : ComponentActivity() {
         if (Screens.reopenOnMainDisplay(this)) return
         com.pokedaisy.app.companion.ui.OptionColors.inGame = false
         // Back from a game: the library's live screen again, under the picture it held while the game opened.
-        window.decorView.post { dropLaunchCover() }
+        launchCover.dropSoon()
         com.pokedaisy.app.companion.i18n.L10n.apply(prefs.appLanguage, null)
         if (FeatureFlags.gameKits(this)) GameKitFiles.takeSuspect(this)?.let { suspectKit = it }
         // OFFICIAL KITS AUTO: our signed kits, now and then; a kit that came or went changes what the library reads.
@@ -1623,46 +1625,10 @@ class LibraryActivity : ComponentActivity() {
         holdLookThen { startActivity(intent, onMain) }
     }
 
-    /** The library's own picture held over it while a game opens ([holdLookThen]); dropped in [onResume]. */
-    private var launchCover: android.widget.ImageView? = null
+    /** The library's own picture held over it while a game opens ([LaunchCover]); dropped in [onResume]. */
+    private val launchCover by lazy { LaunchCover(this) { isResumed } }
 
-    /**
-     * Runs [start] (a game's activity) with the library's last picture laid over the library: the game turns the shared
-     * in-game colours on as it resumes (OptionColors.inGame, GAME COLORS' hue), and the library, still on screen behind
-     * the opening game, redrew once in the game's colours (the user's report, 2026-11-29). The picture is a PixelCopy of
-     * the window, so it's exactly what was shown; with no picture the game starts all the same.
-     */
-    private fun holdLookThen(start: () -> Unit) {
-        val root = window.decorView as? android.view.ViewGroup
-        if (launchCover != null || root == null || root.width <= 0 || root.height <= 0) { start(); return }
-        val shot = runCatching { android.graphics.Bitmap.createBitmap(root.width, root.height, android.graphics.Bitmap.Config.ARGB_8888) }
-            .getOrNull() ?: run { start(); return }
-        var started = false
-        fun go() { if (!started) { started = true; start() } }
-        try {
-            android.view.PixelCopy.request(window, shot, { result ->
-                if (result == android.view.PixelCopy.SUCCESS && !isFinishing && launchCover == null) {
-                    val cover = android.widget.ImageView(this).apply {
-                        setImageBitmap(shot)
-                        scaleType = android.widget.ImageView.ScaleType.FIT_XY
-                        isClickable = true // nothing behind it takes a tap meanwhile
-                    }
-                    root.addView(cover, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
-                    launchCover = cover
-                    // A game that didn't open (the library still in front): the live library back, not a stuck picture.
-                    root.postDelayed({ if (isResumed && launchCover === cover) dropLaunchCover() }, 3000)
-                }
-                go()
-            }, android.os.Handler(mainLooper))
-        } catch (e: IllegalArgumentException) {
-            go()
-        }
-    }
-
-    private fun dropLaunchCover() {
-        launchCover?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }
-        launchCover = null
-    }
+    private fun holdLookThen(start: () -> Unit) = launchCover.holdThen(start)
 
     /** Blocking: fetches+caches [rom]'s cover over the network - its
      * RetroAchievements box art when a Web API key is set, else SteamGridDB's
@@ -1984,7 +1950,10 @@ class LibraryActivity : ComponentActivity() {
     /** Turns the launcher on or off by the displays and the setting, showing / hiding the second screen. */
     private fun syncLauncher() {
         // Only from the main display: on the second one the "other" screen would be this same one.
-        val want = prefs.dualScreenLauncher && setup == null && Screens.hasSecond(this) && Screens.isOnMainDisplay(this)
+        // Not under an immersive LIBRARY VIEW (CARTRIDGES, CAROUSEL, SPOTLIGHT): they show the game's art themselves, and the
+        // launcher's list drew them as the grid (the user's report, 2026-11-29: "the new options don't work").
+        val want = prefs.dualScreenLauncher && setup == null && Screens.hasSecond(this) && Screens.isOnMainDisplay(this) &&
+            !library.layout.immersive
         val was = launcherOn
         // The second screen only shows the game's media, which is ScreenScraper's: without it (its flag off) the list
         // stays on this one alone, and the second screen is left to the system rather than shown empty.
@@ -2448,15 +2417,11 @@ class LibraryActivity : ComponentActivity() {
                         state = state,
                         modifier = Modifier.fillMaxWidth().weight(1f),
                         contentPadding = padding,
-                        // RETRO: the rows one window (LibraryCard's segments); MODERN: cards apart.
-                        verticalArrangement = if (com.pokedaisy.app.companion.ui.modernView) Arrangement.spacedBy(m.u * if (shortScreen) 3 else 4) else Arrangement.Top,
+                        // Each game its own card, in both views (the user's call, 2026-11-29: RETRO's one window of rows went).
+                        verticalArrangement = Arrangement.spacedBy(m.u * if (shortScreen) 3 else 4),
                     ) {
-                        itemsIndexed(games, key = { _, rom -> rom.absolutePath }) { i, rom ->
-                            androidx.compose.runtime.CompositionLocalProvider(
-                                com.pokedaisy.app.companion.ui.LocalListSegment provides com.pokedaisy.app.companion.ui.ListSegment(i, i == 0, i == games.lastIndex),
-                            ) {
-                                RomRow(rom, m, small, onRename = { renaming = rom }, onDelete = { deleting = rom }, launcherCard = card(rom), showPath = onMain)
-                            }
+                        itemsIndexed(games, key = { _, rom -> rom.absolutePath }) { _, rom ->
+                            RomRow(rom, m, small, onRename = { renaming = rom }, onDelete = { deleting = rom }, launcherCard = card(rom), showPath = onMain)
                         }
                     }
                 }

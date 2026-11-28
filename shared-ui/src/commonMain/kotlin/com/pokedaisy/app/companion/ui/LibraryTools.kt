@@ -141,7 +141,7 @@ fun LibraryNav(
     /** MENU BAR's other edge: the rail down the right ([vertical]), the bar along the top (else). */
     far: Boolean = false,
     onPick: (LibrarySection) -> Unit,
-) {
+) { KeepCaps {
     val u = m.u
     // A short screen (the RG DS), or MENU BAR SIZE COMPACT: the icons alone, smaller, so the rail is a strip and the games
     // get the width.
@@ -202,7 +202,7 @@ fun LibraryNav(
             items(Modifier.weight(1f))
         }
     }
-}
+}}
 
 @Composable
 private fun NavItem(
@@ -734,7 +734,7 @@ internal object ToolIcons {
 fun ToolHeader(
     title: String, toolId: String?, m: GbaTextMetrics, trailing: String? = null, onBack: (() -> Unit)? = null,
     margin: androidx.compose.ui.unit.Dp = 16.dp,
-) {
+) { KeepCaps {
     val big = rememberGbaTextMetrics(1.5f)
     val gap = m.u * 4
     LibraryHeaderBar(
@@ -754,4 +754,4 @@ fun ToolHeader(
     ) {
         trailing?.let { GbaText(it, OptionColors.headerText, OptionColors.headerShadow, m, maxLines = 1) }
     }
-}
+}}

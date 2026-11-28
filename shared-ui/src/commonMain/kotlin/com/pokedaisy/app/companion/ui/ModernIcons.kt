@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.luminance
@@ -54,6 +55,9 @@ enum class ModernGlyph(val top: Color, val low: Color) {
     STATES(Color(0xFFCB96F4), Color(0xFF8A48D6)),
     ACHIEVEMENTS(Color(0xFFFFD866), Color(0xFFE09C14)),
     BATTLE(Color(0xFFFF8A6B), Color(0xFFD23A2A)),
+    /** Mystery Dungeon's DUNGEON and JOBS tabs. */
+    DUNGEON(Color(0xFFE0A468), Color(0xFF9C5A24)),
+    JOBS(Color(0xFF7FC8FF), Color(0xFF2E7FD8)),
     MORE(Color(0xFF97A3BC), Color(0xFF5C6780)),
     SORT(Color.Unspecified, Color.Unspecified),
     SEARCH(Color.Unspecified, Color.Unspecified),
@@ -89,7 +93,7 @@ enum class ModernGlyph(val top: Color, val low: Color) {
         fun forTab(id: String): ModernGlyph? = when (id) {
             "HOME" -> HOME; "PARTY" -> PARTY; "DEX" -> DEX; "MAP" -> MAP; "ITEMS" -> BAG; "BOXES" -> BOXES; "GUIDE" -> GUIDE
             "NUZLOCKE" -> NUZLOCKE; "HUNT" -> HUNT; "MISSIONS" -> MISSIONS; "CARD" -> CARD; "STATES" -> STATES; "ACHIEVEMENTS" -> ACHIEVEMENTS
-            "BATTLE" -> BATTLE; "SETTINGS" -> SETTINGS; "MORE" -> MORE
+            "BATTLE" -> BATTLE; "SETTINGS" -> SETTINGS; "MORE" -> MORE; "DUNGEON" -> DUNGEON; "JOBS" -> JOBS
             else -> null
         }
 
@@ -126,6 +130,16 @@ enum class ModernGlyph(val top: Color, val low: Color) {
 @Composable
 fun ModernIcon(glyph: ModernGlyph, tint: Color, modifier: Modifier = Modifier) {
     Canvas(modifier) { drawGlyph(glyph, tint) }
+}
+
+/** [glyph] itself in its colours, top to bottom, with no square behind it (the tab bar's icons: RETRO's coloured
+ * drawings, in MODERN's look; the user's call, 2026-11-29). */
+@Composable
+fun ModernColorIcon(glyph: ModernGlyph, modifier: Modifier = Modifier) {
+    Canvas(modifier.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {
+        drawGlyph(glyph, Color.White)
+        drawRect(Brush.verticalGradient(listOf(glyph.top, glyph.low)), blendMode = androidx.compose.ui.graphics.BlendMode.SrcIn)
+    }
 }
 
 /** [glyph] white on its gradient rounded square (TOOLS' cards, MORE's tiles). */
@@ -319,6 +333,16 @@ fun DrawScope.drawGlyph(glyph: ModernGlyph, c: Color) {
             rrect(9f, 2f, 6f, 4f, 1.2f)
             line(8f, 11f, 13f, 11f, 1.6f); line(8f, 16f, 11.5f, 16f, 1.6f)
             path { m(13.5f, 16f); l(15.2f, 17.8f); l(18f, 13.5f) }
+        }
+        ModernGlyph.DUNGEON -> {
+            // A cave's mouth, stairs going down into it.
+            path { m(3f, 21f); l(3f, 11f); q(3f, 3f, 12f, 3f); q(21f, 3f, 21f, 11f); l(21f, 21f) }
+            path(sw = 1.8f) { m(7f, 21f); l(7f, 18f); l(10f, 18f); l(10f, 15f); l(13f, 15f); l(13f, 12f); l(17f, 12f) }
+        }
+        ModernGlyph.JOBS -> {
+            // An envelope: the jobs come as mail.
+            rrect(3f, 5.5f, 18f, 13f, 2f, fill = false)
+            path { m(4f, 7f); l(12f, 13f); l(20f, 7f) }
         }
         ModernGlyph.BATTLE -> {
             // A spark: a clash.

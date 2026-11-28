@@ -112,6 +112,9 @@ class WizardChoice(
     val art: WizardArt? = null,
     /** A tile that does something (ADD A PICTURE) rather than set a value: never framed, never "on". */
     val action: Boolean = false,
+    /** Can't be picked right now (ON THE BAR is full): drawn faded, and a tap shakes it and flashes its question's note
+     * instead of picking. */
+    val blocked: Boolean = false,
     val pick: () -> Unit,
 )
 
@@ -192,14 +195,14 @@ object WizardChoices {
                 val on = w.companionTabs
                 val full = on.size >= MAX_BAR_TABS
                 WizardQuestion(tk("ON THE BAR"), COMPANION_TABS.filter { it !in PMD_ONLY_TABS || it in on }.map { id ->
-                    WizardChoice(companionTabLabel(id), id in on, art = WizardArt.Tab(id)) {
+                    WizardChoice(companionTabLabel(id), id in on, art = WizardArt.Tab(id), blocked = full && id !in on) {
                         if (id in on) w.setCompanionTabs(on - id) else if (!full) w.setCompanionTabs(on + id)
                     }
                 }, multi = true, note = tk("Five at most: hide one to show another. The rest are under MORE.").takeIf { full })
             },
         ).filterNotNull()
         WizardStep.PICTURES -> buildList {
-            val add = wizard?.openMyLook
+            val add = wizard?.addPicture
             fun background(companion: Boolean): WizardQuestion {
                 val now = if (companion) CustomLook.companionBackground else CustomLook.appBackground
                 val options = buildList {
@@ -210,7 +213,7 @@ object WizardChoices {
                 val tiles = options.map { b ->
                     WizardChoice(b.label, now == b, art = WizardArt.Background(b, companion)) { CustomLook.setBackground(companion, b) }
                 } + listOfNotNull(add?.let { open ->
-                    WizardChoice(tk("ADD A PICTURE"), false, art = WizardArt.AddPicture, action = true) { open() }
+                    WizardChoice(tk("ADD A PICTURE"), false, art = WizardArt.AddPicture, action = true) { open(companion) }
                 })
                 return WizardQuestion(if (companion) tk("COMPANION BACKGROUND") else tk("APP BACKGROUND"), tiles,
                     note = tk("Add pictures in the library's Settings > MY LOOK.").takeIf { add == null })
@@ -430,8 +433,12 @@ class CustomizeWizard(
     var rev by mutableIntStateOf(0)
         private set
 
-    /** ADD A PICTURE: the host opens MY LOOK and comes back (null = this host can't: in a game, a preview). */
-    var openMyLook: (() -> Unit)? = null
+    /** ADD A PICTURE: the host opens the device's picture picker for the companion's background ([companion]) or the app's,
+     * and a picked picture becomes that background (null = this host can't: in a game, a preview). */
+    var addPicture: ((companion: Boolean) -> Unit)? = null
+
+    /** A change the host made outside [prefs] (a picture added): the tiles and the preview read it again. */
+    fun changed() { rev++ }
 
     val homeCards: List<String> get() { rev; return prefs?.homeCards ?: HomeTab.DEFAULT_CARDS }
     val battleStyle: BattleStyle get() { rev; return prefs?.let { BattleStyle.of(it.battleStyle) } ?: BattleStyle.GEN4 }

@@ -113,13 +113,13 @@ object HomeLayouts {
         }
         val labels = shape != Shape.COMPACT
         val tileMin = if (labels) TILE_MIN_W else TILE_MIN_W_ICON
-        // Tiles as wide as six (or as many as fit) would be, so a few don't stretch; fewer than that are centred (the user's call).
+        // The shortcuts share the tab's whole width, however many there are (the user's call, 2026-11-29: a few centred at six's
+        // width looked lost).
         val capacity = min(com.pokedaisy.app.companion.HomeTab.MAX_SHORTCUTS, floor((w - 2 * GAP + GAP) / (tileMin + GAP)).toInt()).coerceAtLeast(1)
-        val tileW = (w - 2 * GAP - (capacity - 1) * GAP) / capacity
         val shortcutCount = min(shortcuts, capacity).coerceAtLeast(0)
+        val tileW = if (shortcutCount > 0) (w - 2 * GAP - (shortcutCount - 1) * GAP) / shortcutCount else 0f
         val stripH = if (shortcutCount > 0) shortcutHeight(labels, t) else 0f
-        val stripW = shortcutCount * tileW + (shortcutCount - 1) * GAP
-        val strip = if (shortcutCount > 0) Box(GAP + (w - 2 * GAP - stripW) / 2, h - GAP - stripH, stripW, stripH) else null
+        val strip = if (shortcutCount > 0) Box(GAP, h - GAP - stripH, w - 2 * GAP, stripH) else null
         // The cards' room: the tab, less its edge gap and the shortcuts.
         val room = Box(GAP, GAP, w - 2 * GAP, (strip?.y ?: (h - GAP)) - (if (strip != null) GAP else 0f) - GAP)
         val party = HomeCard.PARTY in cards

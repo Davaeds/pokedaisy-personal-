@@ -140,7 +140,7 @@ internal fun Modifier.headedBody(headed: Boolean, u: androidx.compose.ui.unit.Dp
  * white words; CLASSIC the title window's colours.
  */
 @Composable
-fun PanelHeader(text: String, m: GbaTextMetrics, modifier: Modifier = Modifier) {
+fun PanelHeader(text: String, m: GbaTextMetrics, modifier: Modifier = Modifier) { KeepCaps {
     val u = m.u
     val style = OptionColors.style
     val fill = style?.let { OptionColors.tint(it.sectionFill) } ?: OptionColors.headerFill
@@ -165,4 +165,4 @@ fun PanelHeader(text: String, m: GbaTextMetrics, modifier: Modifier = Modifier) 
             }
             .padding(horizontal = u * 6, vertical = u * 2),
     ) { GbaText(text, ink, shadow, m, maxLines = 1) }
-}
+}}

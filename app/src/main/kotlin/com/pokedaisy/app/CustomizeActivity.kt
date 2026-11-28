@@ -20,7 +20,9 @@ import com.pokedaisy.app.companion.ui.CustomizeWizard
 import com.pokedaisy.app.companion.ui.InventedCompanion
 import com.pokedaisy.app.companion.ui.OptionColors
 import com.pokedaisy.app.companion.ui.OverlayStack
+import com.pokedaisy.app.companion.i18n.tr
 import com.pokedaisy.app.companion.ui.theme.AppTheme
+import com.pokedaisy.app.companion.ui.theme.LookSlot
 
 /**
  * CUSTOMIZE from the top-screen Settings (docs/plans/customize-wizard.md): the wizard on this screen and the preview companion,
@@ -44,14 +46,38 @@ class CustomizeActivity : ComponentActivity() {
         }
     }
 
+    /** Which background ADD A PICTURE is picking for. */
+    private var pictureFor = LookSlot.APP
+    private val pickPicture = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(::addPicture)
+    }
+
+    /** A picked picture, checked and scaled off the UI thread ([LookPictures.pick]: MY LOOK's rules), then kept as [pictureFor]'s
+     * background; a file that isn't a picture says why. */
+    private fun addPicture(uri: android.net.Uri) {
+        val slot = pictureFor
+        Thread {
+            val picked = runCatching { LookPictures.pick(this, uri) }
+            runOnUiThread {
+                picked.mapCatching { p -> com.pokedaisy.app.companion.ui.theme.CustomLook.setPicture(slot, p.bytes, p.animated) }
+                    .onFailure { e ->
+                        val why = if (e is com.pokedaisy.app.companion.ui.theme.LookImportError) tr(e.en, e.arg ?: "") else tr("That file couldn't be read.")
+                        android.widget.Toast.makeText(this, why, android.widget.Toast.LENGTH_LONG).show()
+                    }
+                wizard.changed()
+            }
+        }.start()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         InventedCompanion.install()
         wizard = CustomizeWizard(prefs = Prefs(this)).also { w ->
-            // ADD A PICTURE: MY LOOK on its own, BACK coming back to this step (the pictures are read again on resume).
-            w.openMyLook = {
-                startActivity(android.content.Intent(this, SettingsActivity::class.java)
-                    .putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_MY_LOOK))
+            // ADD A PICTURE: the device's picker straight away, the picture that background once picked (MY LOOK's CHOOSE
+            // A PICTURE does the same). It used to open MY LOOK, which read as the button going to the wrong place.
+            w.addPicture = { companion ->
+                pictureFor = if (companion) LookSlot.COMPANION else LookSlot.APP
+                pickPicture.launch(arrayOf("image/*"))
             }
         }
         setContent { AppTheme { Root() } }
