@@ -54,4 +54,9 @@ class ModernCaseTest {
         assertEquals("Zurück zum Spiel", ModernCase.of("ZURÜCK ZUM SPIEL", AppLanguage.DE))
         assertEquals("ゲーム", ModernCase.of("ゲーム", AppLanguage.JA))
     }
+
+    @org.junit.Test fun namesKeepSmallWordsSmall() {
+        org.junit.Assert.assertEquals("Pokémon Heart and Soul", ModernCase.of("POKéMON HEART AND SOUL", AppLanguage.EN))
+        org.junit.Assert.assertEquals("Ruins of Alph", ModernCase.of("RUINS OF ALPH", AppLanguage.EN))
+    }
 }

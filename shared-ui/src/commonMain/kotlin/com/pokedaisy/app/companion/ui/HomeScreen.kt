@@ -26,6 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import com.pokedaisy.app.companion.data.isN3ds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -68,12 +70,14 @@ internal fun HomeScreen(
     val small = rememberGbaTextMetrics(1f)
     val u = m.u
     val mm = rememberMiniMap(snapshot)
+    // A 3DS game: its Town Map from the cart (the 3DS session's spot), and no MAP tab to open.
+    val xyMap = if (snapshot.game.isN3ds) XyMapNow.spot else null
     val money = snapshot.money ?: trainerCard?.money
     // What the game has something for: a card with nothing to show isn't drawn (and its room goes to the others).
     val shown = cards.filter { c ->
         when (c) {
             HomeCard.PARTY -> true
-            HomeCard.MAP -> mm.drawn || snapshot.location.mapSecName.isNotEmpty()
+            HomeCard.MAP -> xyMap != null || mm.drawn || snapshot.location.mapSecName.isNotEmpty()
             HomeCard.TRAINER -> trainerCard != null || snapshot.pokedex != null
         }
     }
@@ -94,7 +98,7 @@ internal fun HomeScreen(
         layout.party?.let { b ->
             HomeParty(snapshot.party, layout.partyColumns, layout.partyMini, m, small, Modifier.at(b), onOpenMon)
         }
-        layout.map?.let { b -> HomeMap(snapshot, mm, b, small, Modifier.at(b)) { onOpenTab("MAP") } }
+        layout.map?.let { b -> HomeMap(snapshot, mm, xyMap, b, small, Modifier.at(b), if (snapshot.game.isN3ds) null else ({ onOpenTab("MAP") })) }
         for (p in layout.cards) {
             val open = when (p.card) {
                 HomeCard.TRAINER -> trainerTab
@@ -253,7 +257,7 @@ private fun PlaceLine(name: String, small: GbaTextMetrics) {
 
 /** The minimap filling [box] (GBA pixels), the place's name under it; no map = the name alone. */
 @Composable
-private fun HomeMap(snapshot: SnapshotView, mm: MiniMap, box: HomeLayouts.Box, small: GbaTextMetrics, modifier: Modifier, onOpen: () -> Unit) {
+private fun HomeMap(snapshot: SnapshotView, mm: MiniMap, xyMap: XyMapSpot?, box: HomeLayouts.Box, small: GbaTextMetrics, modifier: Modifier, onOpen: (() -> Unit)?) {
     val u = small.u
     val name = snapshot.location.mapSecName
     OptionListWindow(small, modifier.homeClickable(u, onOpen).testTag("home-map")) {
@@ -261,7 +265,10 @@ private fun HomeMap(snapshot: SnapshotView, mm: MiniMap, box: HomeLayouts.Box, s
             val nameH = if (name.isNotEmpty()) small.lineHeight / u + 2f else 0f
             val mapW = (box.w - 2 * HomeLayouts.FRAME).toInt()
             val mapH = (box.h - 2 * HomeLayouts.FRAME - nameH).toInt()
-            if (mm.drawn && mapW > 8 && mapH > 8) {
+            if (xyMap != null && mapW > 8 && mapH > 8) {
+                XyMapWindow(xyMap, Modifier.size(u * mapW, u * mapH).clip(PixelRoundedShape(u * 2)))
+                Spacer(Modifier.height(u * 2))
+            } else if (mm.drawn && mapW > 8 && mapH > 8) {
                 MiniMapPicture(snapshot, mm, mapW, mapH, u, wholeIfFits = true, expandMark = false)
                 Spacer(Modifier.height(u * 2))
             }

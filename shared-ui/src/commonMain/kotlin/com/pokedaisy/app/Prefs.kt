@@ -79,6 +79,11 @@ class Prefs(
         set(v) = p.edit().putInt("library_view", v).apply()
 
     /** 0 = list, 1 = grid — Library screen's view-mode toggle. */
+    /** The library's size steps per LIBRARY VIEW (R3 cycles them, [com.pokedaisy.app.companion.LibrarySizes]): "view:step,...". */
+    var librarySizes: String
+        get() = p.getString("library_sizes", "") ?: ""
+        set(v) = p.edit().putString("library_sizes", v).apply()
+
     var libraryViewMode: Int
         get() = p.getInt("library_view_mode", 0).let { if (!com.pokedaisy.app.companion.FlaggedFeatures.modernLook && it > 1) 0 else it }
         set(v) = p.edit().putInt("library_view_mode", v).apply()

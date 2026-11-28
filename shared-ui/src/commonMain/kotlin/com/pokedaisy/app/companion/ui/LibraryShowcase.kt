@@ -146,9 +146,9 @@ private fun <T> CartridgeRack(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val d = LocalDensity.current
         val fullW = maxWidth
-        // A slot's width and the cartridges' height from the room: about five slots across, the rack in the lower half.
-        // Upright: fewer, bigger slots (two and a bit across).
-        val slotW = minOf(fullW / if (maxHeight > fullW) 2.4f else 3.8f, maxHeight * 0.5f)
+        // A slot's width and the cartridges' height from the room: about three and a half slots across, the rack in the
+        // lower half (a bit larger than the first five across: the user's call, 2026-11-29). Upright: two and a bit across.
+        val slotW = minOf(fullW / if (maxHeight > fullW) 2.2f else 3.3f, maxHeight * 0.56f)
         val cartH = slotW * 0.86f
         // A slot: the cart risen out of it at its tallest, and the socket.
         val rackH = cartH * 1.45f
@@ -398,8 +398,10 @@ private fun <T> Spotlight(
     BoxWithConstraints(modifier.fillMaxSize().clipToBounds()) {
         val d = LocalDensity.current
         val fullW = maxWidth
-        val tile = minOf(maxHeight * 0.24f, fullW / 5.5f)
+        // As many covers across as R3 picked (LibrarySizes: 5, 6, 7, 4 on the Thor), the row's ends peeking half a cover.
         val gap = m.u * 6
+        val across = com.pokedaisy.app.companion.LibrarySizes.across(fullW - libraryMargin * 2, LibraryLayout.SPOTLIGHT)
+        val tile = minOf(maxHeight * 0.4f, (fullW - gap * across) / (across + 0.5f))
         val itemPx = with(d) { (tile + gap).toPx() }
         CenterOn(list, selected, itemPx)
         val front = games[selected]

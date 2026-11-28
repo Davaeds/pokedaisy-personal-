@@ -381,6 +381,8 @@ fun XyTint.Companion.of(base: Color, dark: Boolean): XyTint {
 /** MODERN's party colours now: the header band's colour (THEME / GAME COLORS), dark mode's steps at night. */
 @Composable
 fun modernPartyTint(): XyTint {
+    // A 3DS game on GAME COLORS: the game's own party colours.
+    if (CompanionSkins.n3dsOwnLook) return XyTint.forGame(com.pokedaisy.app.companion.data.activeGame)
     val base = OptionColors.headerFill
     val dark = com.pokedaisy.app.companion.ui.theme.DarkMode.on
     return remember(base, dark) { XyTint.of(base, dark) }

@@ -7,6 +7,7 @@
 #include <android/log.h>
 #include <android/native_window.h>
 #include <android/native_window_jni.h>
+#include <media/NdkImageReader.h>
 #include <dlfcn.h>
 #include <jni.h>
 
@@ -18,6 +19,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "audio_core/sink_details.h"
@@ -107,6 +109,52 @@ std::mutex surfaceMutex;
 std::condition_variable surfaceCv;         // a surface came (setSurface)
 ANativeWindow* surfaces[2] = {};           // [0] main, [1] second
 std::unique_ptr<PkWindow> windows[2];     // live while a game runs
+// A stand-in surface for a window whose own went away while a game ran (stop()): Azahar's Vulkan presenter waits for a
+// new surface forever once a frame meets a dead one (vk_present_window.cpp's recreate_swapchain), and the game then
+// never shuts down (2026-11-29: the next 3DS game never started). Its frames are read and dropped so it never fills.
+AImageReader* standIns[2] = {};
+std::vector<AImageReader*> oldStandIns;    // replaced by a real surface mid-shutdown: deleted with the rest
+
+void dropStandInImage(void*, AImageReader* reader) {
+    AImage* image = nullptr;
+    while (AImageReader_acquireNextImage(reader, &image) == AMEDIA_OK && image) {
+        AImage_delete(image);
+        image = nullptr;
+    }
+}
+
+// With surfaceMutex held.
+void giveStandIn(int which) {
+    AImageReader* reader = nullptr;
+    if (AImageReader_new(64, 64, AIMAGE_FORMAT_RGBA_8888, 8, &reader) != AMEDIA_OK || !reader) return;
+    AImageReader_ImageListener listener{nullptr, dropStandInImage};
+    AImageReader_setImageListener(reader, &listener);
+    ANativeWindow* window = nullptr;
+    if (AImageReader_getWindow(reader, &window) != AMEDIA_OK || !window) {
+        AImageReader_delete(reader);
+        return;
+    }
+    ANativeWindow_acquire(window);
+    surfaces[which] = window;
+    standIns[which] = reader;
+    if (windows[which] && windows[which]->SetSurface(window)) {
+        auto& system = Core::System::GetInstance();
+        if (system.IsPoweredOn()) system.GPU().Renderer().NotifySurfaceChanged(which == 1);
+    }
+}
+
+// With surfaceMutex held: the stand-ins go once the game is down.
+void dropStandIns() {
+    for (auto* reader : oldStandIns) AImageReader_delete(reader);
+    oldStandIns.clear();
+    for (int i = 0; i < 2; i++) {
+        if (!standIns[i]) continue;
+        if (surfaces[i]) ANativeWindow_release(surfaces[i]);
+        surfaces[i] = nullptr;
+        AImageReader_delete(standIns[i]);
+        standIns[i] = nullptr;
+    }
+}
 
 // ---- Input: our own devices, read by the HID service every frame -------------------------------------------------
 
@@ -329,6 +377,7 @@ JNIEXPORT void JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_setSurface(JNIEnv*
     if (which < 0 || which > 1) return;
     std::scoped_lock lock(surfaceMutex);
     if (surfaces[which]) ANativeWindow_release(surfaces[which]);
+    if (standIns[which]) oldStandIns.push_back(std::exchange(standIns[which], nullptr));
     surfaces[which] = surface ? ANativeWindow_fromSurface(env, surface) : nullptr;
     surfaceCv.notify_all();
     if (windows[which] && windows[which]->SetSurface(surfaces[which])) {
@@ -421,12 +470,23 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_run(JNIEnv* env, j
     system.Shutdown();
     std::scoped_lock lock(surfaceMutex);
     windows[0].reset(), windows[1].reset();
+    dropStandIns();
     PKLOG("stopped");
     return result;
 }
 
 JNIEXPORT void JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_stop(JNIEnv*, jclass) {
     stopRun = true;
+    {
+        // A window left without its surface may hold the presenter (and so the shutdown): give it one to finish on.
+        std::scoped_lock lock(surfaceMutex);
+        for (int i = 0; i < 2; i++) {
+            if (windows[i] && !surfaces[i]) {
+                PKLOG("stop: surface %d is gone, a stand-in for the shutdown", i);
+                giveStandIn(i);
+            }
+        }
+    }
     surfaceCv.notify_all();
     pauseCv.notify_all();
     requestDone.notify_all();

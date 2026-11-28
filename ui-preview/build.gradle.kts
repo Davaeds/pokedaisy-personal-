@@ -130,6 +130,8 @@ tasks.register<JavaExec>("render") {
     systemProperty("style", (project.findProperty("style") as String?) ?: "")
     // -Pview=MODERN: every screen in VIEW MODERN (AppView), its font with it.
     systemProperty("view", (project.findProperty("view") as String?) ?: "")
+    // -PgameLook=GAME / THEME: a game up with LOOK > IN GAME on GAME COLORS / MY THEME.
+    systemProperty("gameLook", (project.findProperty("gameLook") as String?) ?: "")
     // -Pfont=SMOOTH: every screen in that FONT (AppFont).
     systemProperty("font", (project.findProperty("font") as String?) ?: "")
     // -PfontSize=LARGE: every screen at that FONT SIZE (AppFontSize).

@@ -11,7 +11,7 @@ import com.pokedaisy.app.companion.data.RomCategory
 
 /**
  * The library's cover for a game with no art: its kind ([RomCategory]) as its initials in a 3 x 5 pixel font over
- * diagonal stripes, in the category's colour - GB grey, GBC yellow, GBA purple, NDS turquoise, 3DS blue, HACK red. All on one
+ * diagonal stripes, in the category's colour - GB grey, GBC yellow, GBA purple, NDS turquoise, 3DS lime, Wii light blue, HACK red. All on one
  * grid, so every block is the same whole number of screen pixels at any size.
  */
 @Composable
@@ -69,7 +69,7 @@ private fun ModernCategoryArt(category: RomCategory, look: CategoryLook, modifie
             category.label, color = Color.White, fontSize = sp, maxLines = 1,
             fontFamily = com.pokedaisy.app.companion.ui.theme.FontSource.get().modern(),
             fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-            style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(look.shadow.copy(alpha = 0.35f), Offset(0f, 2f), 6f)),
+            style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(look.shadow.copy(alpha = look.shadowAlpha), Offset(0f, 2f), 6f)),
         )
     }
 }
@@ -78,7 +78,11 @@ private fun ModernCategoryArt(category: RomCategory, look: CategoryLook, modifie
 private const val GRID = 18
 
 /** A category's colours: the backdrop and its stripes, the letters and their shadow. */
-class CategoryLook(val back: Color, val stripe: Color, val text: Color, val shadow: Color)
+class CategoryLook(
+    val back: Color, val stripe: Color, val text: Color, val shadow: Color,
+    /** MODERN's letters' shadow: stronger on a light colour (Wii, 3DS), so the white still reads. */
+    val shadowAlpha: Float = 0.35f,
+)
 
 object CategoryLooks {
     private fun c(rgb: Long) = Color(0xFF000000 or rgb)
@@ -87,8 +91,9 @@ object CategoryLooks {
     private val GBC = CategoryLook(c(0xF5C524), c(0xE6B312), c(0xFFFFFF), c(0x8A5A00))
     private val GBA = CategoryLook(c(0x6A35A8), c(0x5A2A94), c(0xFFFFFF), c(0x24093F))
     private val NDS = CategoryLook(c(0x1FB8AA), c(0x17A396), c(0xFFFFFF), c(0x0A4C46))
-    private val N3DS = CategoryLook(c(0x2F6FD6), c(0x2561C2), c(0xFFFFFF), c(0x0B2552))
-    private val WII = CategoryLook(c(0x7C8FA6), c(0x6E8198), c(0xFFFFFF), c(0x27313D))
+    // 3DS lime, Wii light blue (the user's call, 2026-11-29), each as light as white letters still read on.
+    private val N3DS = CategoryLook(c(0x56A81E), c(0x4A9618), c(0xFFFFFF), c(0x1E4206), shadowAlpha = 0.6f)
+    private val WII = CategoryLook(c(0x2E9BDF), c(0x268BCB), c(0xFFFFFF), c(0x0A3A5E), shadowAlpha = 0.6f)
     private val HACK = CategoryLook(c(0xD9302E), c(0xC22422), c(0xFFFFFF), c(0x5C0A0A))
 
     fun of(category: RomCategory): CategoryLook = when (category) {

@@ -149,7 +149,7 @@ fun PartyGrid(
     // VIEW MODERN: the Switch games' party, a column of pills on a coloured band, the cursor's Pokémon on a stage beside
     // them when there's room (MODERN_STAGE_ASPECT).
     // A small screen (a short companion: the RG DS) or a narrow one gets the pills as a grid of two columns, no stage.
-    val modern = modernView && !activeGame.isN3ds
+    val modern = modernView
     val dark = DarkMode.on
     val smallScreen = LocalShortCompanion.current
     // MODERN: X / Y's party for every game (the user's call, 2026-11-29): two columns of its pills over the whole tab, in
@@ -192,7 +192,7 @@ fun PartyGrid(
                         .focusStart(i == selected && mon != null)
                         .onFocusChanged { if (it.hasFocus) focused = i else if (focused == i) focused = -1 },
                 ) {
-                    if (modernView && !activeGame.isN3ds) {
+                    if (modernView) {
                         ModernXySlot(mon, selected = isSelected, onClick = onClick, tint = xyTint, modifier = Modifier.fillMaxSize(), sound = sound)
                     } else if (gameStyle != null) {
                         GbaPartySlot(gameStyle, mon, selected = isSelected, onClick = onClick, modifier = Modifier.fillMaxSize(), sound = sound)

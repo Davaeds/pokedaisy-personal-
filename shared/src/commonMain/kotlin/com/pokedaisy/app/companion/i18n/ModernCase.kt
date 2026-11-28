@@ -39,6 +39,9 @@ object ModernCase {
         "nicht", "kein", "keine", "ist", "sind", "wird", "alle", "jedes", "jeden", "dieses", "diesen", "dieser", "als", "wie",
     )
 
+    /** English words a name keeps small after its first word. */
+    private val ENGLISH_SMALL = setOf("and", "or", "of", "the", "in", "on", "at", "to", "for", "a", "an", "by", "with")
+
     /** The app's own labels in [language] (the translation tables' texts): only these read as sentences. */
     private val labels = HashMap<AppLanguage, Set<String>>()
 
@@ -147,6 +150,8 @@ object ModernCase {
         val small = w.lowercase()
         return when {
             first -> capital(small)
+            // A name's small words stay small ("Heart and Soul", "Ruins of Alph"), as English titles write them.
+            title && language == AppLanguage.EN && small in ENGLISH_SMALL -> small
             (title || language == AppLanguage.DE) && !(language == AppLanguage.DE && small in GERMAN_SMALL) -> capital(small)
             language == AppLanguage.EN && small == "i" -> "I"
             else -> small

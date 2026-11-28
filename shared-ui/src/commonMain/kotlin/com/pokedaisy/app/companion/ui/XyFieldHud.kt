@@ -59,6 +59,42 @@ import com.pokedaisy.app.companion.i18n.tr
  * rom-art path and size, and the place's middle and size in its pixels. */
 data class XyMapSpot(val asset: String, val pin: String?, val mapW: Int, val mapH: Int, val x: Float, val y: Float, val w: Float, val h: Float)
 
+/** The running 3DS game's [XyMapSpot] now, for HOME's MAP card (the 3DS session sets it with each sample; null = none). */
+object XyMapNow {
+    var spot by mutableStateOf<XyMapSpot?>(null)
+}
+
+/** The Town Map round [map]'s place, filling its size: [across] map pixels wide, the place in the middle (moved in at the
+ * map's edges), the pin on it. HOME's MAP card on a 3DS game. */
+@Composable
+fun XyMapWindow(map: XyMapSpot, modifier: Modifier = Modifier, across: Float = 140f) {
+    val picture = rememberXyArt(map.asset)
+    val pin = rememberXyArt(map.pin)
+    Canvas(modifier) {
+        val k = size.width / minOf(across, map.mapW.toFloat())
+        val cw = size.width / k
+        val ch = size.height / k
+        val cx = (map.x - cw / 2).coerceIn(0f, (map.mapW - cw).coerceAtLeast(0f))
+        val cy = (map.y - ch / 2).coerceIn(0f, (map.mapH - ch).coerceAtLeast(0f))
+        drawRect(Color(0xFF3C7FC0))
+        picture?.let {
+            drawImage(
+                it, srcOffset = IntOffset(cx.toInt(), cy.toInt()),
+                srcSize = androidx.compose.ui.unit.IntSize(cw.toInt().coerceIn(1, map.mapW), ch.toInt().coerceIn(1, map.mapH)),
+                dstOffset = IntOffset.Zero, dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
+            )
+        }
+        val c = Offset((map.x - cx) * k, (map.y - cy) * k)
+        val ps = minOf(size.width, size.height) * 0.22f
+        if (pin != null) {
+            drawImage(
+                pin, dstOffset = IntOffset((c.x - ps / 2).toInt(), (c.y - ps * 0.92f).toInt()),
+                dstSize = androidx.compose.ui.unit.IntSize(ps.toInt(), ps.toInt()),
+            )
+        } else drawCircle(Color(0xFFE83030), ps * 0.2f, c)
+    }
+}
+
 /** A wild Pokemon of the zone the player is in, ready to draw: the 3DS session builds these from the cart (Gen6Wild). */
 data class XyWildRow(val method: String, val name: String, val iconAsset: String?, val minLevel: Int, val maxLevel: Int, val percent: Int)
 
