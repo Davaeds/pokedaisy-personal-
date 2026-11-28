@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Dolphin submodule holds nothing but our patch.
+"""The Dolphin submodule holds nothing but our patch, and no build we hand out takes its built-in Wii keys.
 
 Like check_azahar_patch.py: the wii module's build applies third_party/patches/dolphin-pokedaisy.patch to the
 submodule's working tree (apply_dolphin_patch.cmake, from wii/src/main/cpp/hook.cmake), .gitmodules sets
@@ -26,6 +26,36 @@ def git(*args: str, stdin: bytes | None = None) -> bytes:
 def patch_id(diff: bytes) -> str:
     out = git("patch-id", "--stable", stdin=diff).split()
     return out[0].decode() if out else ""
+
+
+# The lines that keep Dolphin's built-in Wii keys out of anything handed out (wii/src/main/cpp/hook.cmake refuses the
+# build while they're in the source; wii/build.gradle.kts lets only a local debug build past it).
+KEY_GUARD = {
+    ROOT / "wii" / "src" / "main" / "cpp" / "hook.cmake": (
+        'string(FIND "${PK_WII_IOSC}" "PK_WII_NO_BUILTIN_KEYS" PK_WII_KEYS_OUT)',
+        "if(NOT PK_WII_LOCAL_KEYS)",
+        "message(FATAL_ERROR \"Dolphin's built-in Wii keys are still in IOSC.cpp: PokeDaisy never ships console keys\")",
+    ),
+    ROOT / "wii" / "build.gradle.kts": (
+        'if (wiiLocalKeys) arguments += "-DPK_WII_LOCAL_KEYS=ON"',
+        "if (wiiLocalKeys && handedOut != null) {",
+    ),
+}
+
+
+def keys_guarded() -> int:
+    bad = 0
+    for path, lines in KEY_GUARD.items():
+        text = path.read_text()
+        missing = [line for line in lines if line not in text]
+        if missing:
+            bad = 1
+            print(f"Dolphin keys: {path.relative_to(ROOT)} must keep the built-in keys out of a release; missing:")
+            for line in missing:
+                print(f"  {line}")
+    if not bad:
+        print("Dolphin keys: a build with the built-in Wii keys is refused outside a local debug build")
+    return bad
 
 
 def main() -> int:
@@ -55,4 +85,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(keys_guarded() | main())

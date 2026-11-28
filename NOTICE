@@ -1,6 +1,6 @@
 PokeDaisy
 Copyright (C) 2026 Lidor Itzhari
-https://github.com/lidor30/pokedaisy
+https://pokedaisy.com - source: https://gitlab.com/pokedaisy/pokedaisy
 
 This program is free software: you can redistribute it and/or modify it under
 the terms of the GNU General Public License as published by the Free Software
@@ -15,7 +15,7 @@ ADDITIONAL TERM (GNU GPL version 3, section 7(b))
 Anyone who conveys this program, or any work based on it, in source or
 compiled form, must preserve the following attribution:
 
-    Based on PokeDaisy by Lidor Itzhari - https://github.com/lidor30/pokedaisy
+    Based on PokeDaisy by Lidor Itzhari - https://pokedaisy.com
 
 It must appear (1) in this NOTICE file, kept with the source; (2) in the
 work's README or equivalent documentation; and (3) where the work shows
@@ -180,6 +180,16 @@ The app shows every license below in full under Settings > LICENSES.
 - OkHttp and Okio, Copyright (c) Square, Inc., Apache License 2.0
   (third_party/licenses/Apache-2.0.txt) - https://square.github.io/okhttp/ - the
   co-op link's WebSocket to the relay.
+- Builds made with a flag only, in no release so far: Azahar (third_party/azahar, 3DS games, the n3ds module),
+  Copyright Citra Emulator Project and Azahar Emulator Project, GNU GPL 2.0 or later (used here under the
+  GPL 3.0) - https://github.com/azahar-emu/azahar, with third_party/patches/azahar-pokedaisy.patch; its
+  built-in console key blob is forced off (n3ds/src/main/cpp/CMakeLists.txt). Dolphin (third_party/dolphin, Wii
+  games, the wii module), Copyright Dolphin Emulator Project, GNU GPL 2.0 or later (used here under the GPL 3.0;
+  its Externals under their own licenses, listed in its LICENSES folder) - https://github.com/dolphin-emu/dolphin,
+  with third_party/patches/dolphin-pokedaisy.patch. mkxp-z's libretro core (PC fan games; fetched and built
+  apart, never in this repository or the APK), GNU GPL 2.0 or later - https://github.com/mkxp-z/mkxp-z (white-axe's libretro branch), with
+  third_party/patches/mkxp-z-libretro-pokedaisy.patch. A build that ships any of them adds its license texts
+  to the LICENSES page first.
 - Some decoders and layouts follow the community decompilations of the games
   (pret's pokered / pokeyellow / pokegold / pokecrystal / pokefirered /
   pokeemerald / pokeruby / pokeplatinum / pokeheartgold, pokeemerald-expansion,

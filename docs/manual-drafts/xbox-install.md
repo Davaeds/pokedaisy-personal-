@@ -24,7 +24,7 @@ PokeDaisy runs on an Xbox in Dev Mode. The game fills the TV and the companion s
 - Your own games: `.gba`, `.gb`, `.gbc` or `.nds` files, unzipped.
 - A controller.
 
-The exact certificate and signing commands are in [the host's build notes](https://github.com/lidor30/pokedaisy/blob/main/windows/uwp/README.md). If someone gave you the package, they should also give you the matching `.cer`.
+The exact certificate and signing commands are in [the host's build notes](https://gitlab.com/pokedaisy/pokedaisy/-/blob/main/windows/uwp/README.md). If someone gave you the package, they should also give you the matching `.cer`.
 
 ## Install it
 

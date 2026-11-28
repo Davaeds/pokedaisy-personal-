@@ -23,6 +23,11 @@ New bundled code / fonts / data go into NOTICE and the LICENSES page (`licensesA
 **Legal** (`docs/manual/legal.md`, the site's /docs/legal/, footer LEGAL): not affiliated, no games / BIOS / keys / art bundled
 or linked, the DMCA notice and counter notice at legal@pokedaisy.com (must stay reachable), repeat infringers lose access. Keep
 it true when something hosted changes (2026-11-24, the user's call: cloud saves only, no sprite packs).
+**No console keys or game RAM in anything pushed or handed out** (the user's calls, 2026-11-28): Azahar's key blob is forced off
+(`scripts/check_azahar_patch.py`) and a build with Dolphin's built-in Wii keys is refused outside a local debug build
+(`pokedaisy.wiiLocalKeys`, `wii/src/main/cpp/hook.cmake`, `scripts/check_dolphin_patch.py`). The release tags are single commits without
+the old fixtures (the originals, with the RAM dumps, only as local `refs/backup/pre-clean-tags/*`: never push those), and a release's
+source archive is made from its tag.
 **Blocked games** (`companion/data/BlockedGames.kt`, 2026-11-12; Ghost Grey, at its developer's request): a list by SHA-1 and CRC32,
 each with its reason and an optional link button. In a release a listed game plays as a plain game: the companion shows `BlockedView`
 (no picker, no BEST EFFORT, no ASK FOR SUPPORT), the activity turns off EXPAND, the field reads, the game-option patches, the makeover

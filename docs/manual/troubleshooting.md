@@ -130,6 +130,8 @@ PokeDaisy has no ads and no tracking. Your games and saves never leave your devi
 
 The play time the library uses to ask for support once ([Supporting PokeDaisy](library.md#supporting-pokedaisy)) never leaves your device either.
 
+On the PokeDaisy website: the ROM check reads your file in your browser and never uploads it. The site counts visits and downloads anonymously, with no cookies, accounts or ads. The feedback form stores what you write, and a way to reach you only if you give one, so the developer can read it and answer. Nobody else can read it back, and your contact is never posted anywhere.
+
 `ASK FOR SUPPORT` doesn't send anything by itself: it opens the game request form in your browser, which you can read before you send it.
 
 ## How do I report a bug or ask for a game?

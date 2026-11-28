@@ -389,7 +389,7 @@ Every license is in [NOTICE](NOTICE) and, in the app, under Settings > LICENSES.
 PokeDaisy is free software under the [GNU GPL v3](LICENSE), with one
 [additional term](NOTICE): if you share PokeDaisy or anything built from it,
 keep the credit **"Based on PokeDaisy by Lidor Itzhari -
-https://github.com/lidor30/pokedaisy"** in its documentation and credits.
+https://pokedaisy.com"** in its documentation and credits.
 Forks must stay open source under the same license.
 
 PokeDaisy is a fan project, not affiliated with or endorsed by Nintendo,
