@@ -1372,7 +1372,7 @@ fun demoLookPicture(w: Int = 1280, h: Int = 720): androidx.compose.ui.graphics.I
 /** The activity [activity] made last (a shot's action presses its keys). */
 var lastActivity: androidx.activity.ComponentActivity? = null
 
-fun activity(expandIntro: Boolean = false, start: Boolean = false, battleStyleIntro: Boolean = false, viewIntro: Boolean = false, make: () -> androidx.activity.ComponentActivity): () -> (@Composable () -> Unit) = {
+fun activity(expandIntro: Boolean = false, start: Boolean = false, battleStyleIntro: Boolean = false, customizeIntro: Int? = null, make: () -> androidx.activity.ComponentActivity): () -> (@Composable () -> Unit) = {
     val ctx = android.content.Context()
     val roms = File(ctx.filesDir, "roms").apply { mkdirs() }
     // Dump-style file names, as players have them; firered-hack stays unrecognised (a hack it doesn't know).
@@ -1403,8 +1403,8 @@ fun activity(expandIntro: Boolean = false, start: Boolean = false, battleStyleIn
     prefs.expandIntroSeen = !expandIntro
     // BATTLE STYLE's one-time pick, likewise.
     prefs.battleStyleAsked = !battleStyleIntro
-    // VIEW's one-time pick, likewise.
-    prefs.appViewAsked = !viewIntro
+    // CUSTOMIZE's one-time ask, likewise (its value: FirstLook's ASK_DUE, or ASK_LATER for the second ask without LATER).
+    prefs.customizeAsk = customizeIntro ?: com.pokedaisy.app.companion.FirstLook.ASK_DONE
     prefs.battleStyle = 0
     // The classic library, no ScreenScraper popup: the launcher / popup shots turn them on in their make().
     prefs.dualScreenLauncher = false
@@ -3440,12 +3440,38 @@ fun main(args: Array<String>) {
         Shot("pc-boxes-missing-phone", 1080, 2400, 2.625f, pcBoxes(missing = true)) { onNodeWithText("TRAINER").performClick(); onNodeWithText("MISSING").performClick() },
         Shot("library-expand-intro", tw, th, td, activity(expandIntro = true) { LibraryActivity() }),
         Shot("library-battle-style", tw, th, td, activity(battleStyleIntro = true) { LibraryActivity() }),
-        // VIEW's one-time pick: the two looks drawn side by side (Thor, RG DS, a phone upright).
-        Shot("library-view-intro", tw, th, td, activity(viewIntro = true) { LibraryActivity() }),
-        Shot("library-view-intro-rgds", 640, 480, 1.5f, activity(viewIntro = true) { LibraryActivity() }),
-        Shot("library-view-intro-phone", 1080, 2400, 2.625f, activity(viewIntro = true) { LibraryActivity() }),
+        // CUSTOMIZE's one-time ask after the update (Thor, RG DS, a phone upright; the second ask, without LATER).
+        Shot("library-customize-intro", tw, th, td, activity(customizeIntro = com.pokedaisy.app.companion.FirstLook.ASK_DUE) { LibraryActivity() }),
+        Shot("library-customize-intro-rgds", 640, 480, 1.5f, activity(customizeIntro = com.pokedaisy.app.companion.FirstLook.ASK_DUE) { LibraryActivity() }),
+        Shot("library-customize-intro-phone", 1080, 2400, 2.625f, activity(customizeIntro = com.pokedaisy.app.companion.FirstLook.ASK_DUE) { LibraryActivity() }),
+        Shot("library-customize-intro-again", tw, th, td, activity(customizeIntro = com.pokedaisy.app.companion.FirstLook.ASK_LATER) { LibraryActivity() }),
         // The modern icons, every one as a tile and as a glyph.
         Shot("modern-icons", 1240, 1080, 2.625f, { { ModernIconSheet() } }),
+        // CUSTOMIZE (docs/plans/customize-wizard.md): the wizard on the top screen, its preview on the bottom one (two screens),
+        // the two side by side (one screen sideways: the RP6, the RG DS) or stacked (a phone upright), FULL VIEW, the DONE list.
+        Shot("customize-view", tw, th, td, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.WIZARD_ONLY, 0)),
+        Shot("customize-colors", tw, th, td, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.WIZARD_ONLY, 1)),
+        Shot("customize-ingame", tw, th, td, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.WIZARD_ONLY, 2)),
+        Shot("customize-text", tw, th, td, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.WIZARD_ONLY, 3)),
+        Shot("customize-tabbar", tw, th, td, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.WIZARD_ONLY, 4)),
+        Shot("customize-done", tw, th, td, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.WIZARD_ONLY, 5) { w ->
+            com.pokedaisy.app.companion.ui.theme.DarkMode.set(com.pokedaisy.app.companion.ui.theme.DarkModeSetting.ON)
+            com.pokedaisy.app.companion.ui.theme.CustomLook.changeTabBar(place = com.pokedaisy.app.companion.ui.theme.TabBarPlace.LEFT)
+        }),
+        Shot("customize-bottom", 1240, 1080, 2.625f, customizeBottom(0)),
+        Shot("customize-bottom-tabbar", 1240, 1080, 2.625f, customizeBottom(4) {
+            com.pokedaisy.app.companion.ui.theme.CustomLook.changeTabBar(place = com.pokedaisy.app.companion.ui.theme.TabBarPlace.TOP)
+        }),
+        Shot("customize-side", 1920, 1080, 2.625f, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.SIDE, 1)),
+        Shot("customize-side-tabbar", 1920, 1080, 2.625f, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.SIDE, 4)),
+        Shot("customize-side-full", 1920, 1080, 2.625f, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.SIDE, 0) { it.fullPreview = true }),
+        // MODERN picked once the screen is up (AppTheme reads VIEW from the store first, which keeps none here): the wizard and the
+        // preview change together.
+        Shot("customize-side-modern", 1920, 1080, 2.625f, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.SIDE, 4)) {
+            runOnIdle { com.pokedaisy.app.companion.ui.theme.AppViews.set(com.pokedaisy.app.companion.ui.theme.AppView.MODERN) }
+        },
+        Shot("customize-rgds", 640, 480, 1.5f, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.SIDE, 1)),
+        Shot("customize-phone", 1080, 2400, 2.625f, customize(com.pokedaisy.app.companion.ui.CustomizeLayout.STACKED, 3)),
         // Picking GEN 5 closes it and saves the choice.
         Shot("library-battle-style-picked", tw, th, td, activity(battleStyleIntro = true) { LibraryActivity() }) {
             onNodeWithText("GEN 5").performClick()
@@ -4385,6 +4411,7 @@ fun main(args: Array<String>) {
             com.pokedaisy.app.companion.ui.SettingsLook.tabs = true
             Prefs(android.content.Context()).setBetaUpdates(false) // only settings-beta-updates-on turns it on
             com.pokedaisy.app.companion.WildPins.endPreview() // only the WILD PIN shots set it
+            customizeEnd() // the CUSTOMIZE shots' picks and invented game put back
             val content = shot.content()
             runSkikoComposeUiTest(Size(shot.w.toFloat(), shot.h.toFloat()), Density(shot.density)) {
                 // Manual clock: the party icons / map highlight animate forever,
@@ -4639,4 +4666,60 @@ fun huntPreview(content: @Composable () -> Unit, resets: Boolean = false): @Comp
         onDispose { com.pokedaisy.app.companion.ShinyHunts.close(game) }
     }
     content()
+}
+
+
+/** The look before a CUSTOMIZE shot changed it, put back by [customizeEnd] before the next shot. */
+private var customizeBefore: com.pokedaisy.app.companion.ui.LookSnapshot? = null
+
+fun customizeEnd() {
+    customizeBefore?.restore()
+    customizeBefore = null
+    com.pokedaisy.app.companion.ui.InventedCompanion.uninstall()
+}
+
+/** CUSTOMIZE's wizard in [layout] on step [step], after [setup] (picks made in it): the invented companion as its preview. */
+fun customize(
+    layout: com.pokedaisy.app.companion.ui.CustomizeLayout, step: Int,
+    setup: (com.pokedaisy.app.companion.ui.CustomizeWizard) -> Unit = {},
+): () -> (@Composable () -> Unit) = {
+    customizeBefore = com.pokedaisy.app.companion.ui.LookSnapshot.take()
+    com.pokedaisy.app.companion.ui.InventedCompanion.install()
+    val wizard = com.pokedaisy.app.companion.ui.CustomizeWizard().also { it.goTo(step); setup(it) }
+    val snap = com.pokedaisy.app.companion.ui.InventedCompanion.snapshot()
+    val content: @Composable () -> Unit = {
+        com.pokedaisy.app.companion.ui.theme.AppTheme {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                com.pokedaisy.app.companion.ui.AppBackdrop()
+                com.pokedaisy.app.companion.ui.CustomizeScreen(wizard, layout, preview = { mod, zoom ->
+                    androidx.compose.foundation.layout.Box(mod) {
+                        com.pokedaisy.app.companion.ui.SidePanelCompanion {
+                            com.pokedaisy.app.companion.ui.CustomizePreview(
+                                wizard, snap, androidx.compose.ui.Modifier.fillMaxSize(), zoom = zoom,
+                                itemNames = com.pokedaisy.app.companion.ui.InventedCompanion.itemNames,
+                            )
+                        }
+                    }
+                }, onClose = {})
+            }
+        }
+    }
+    content
+}
+
+/** CUSTOMIZE's preview on the second screen, on step [step] after [setup]. */
+fun customizeBottom(step: Int, setup: (com.pokedaisy.app.companion.ui.CustomizeWizard) -> Unit = {}): () -> (@Composable () -> Unit) = {
+    customizeBefore = com.pokedaisy.app.companion.ui.LookSnapshot.take()
+    com.pokedaisy.app.companion.ui.InventedCompanion.install()
+    val wizard = com.pokedaisy.app.companion.ui.CustomizeWizard().also { it.goTo(step); setup(it) }
+    val snap = com.pokedaisy.app.companion.ui.InventedCompanion.snapshot()
+    val content: @Composable () -> Unit = {
+        com.pokedaisy.app.companion.ui.theme.AppTheme {
+            com.pokedaisy.app.companion.ui.CustomizePreview(
+                wizard, snap, androidx.compose.ui.Modifier.fillMaxSize(),
+                itemNames = com.pokedaisy.app.companion.ui.InventedCompanion.itemNames,
+            )
+        }
+    }
+    content
 }

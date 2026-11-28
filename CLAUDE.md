@@ -363,8 +363,8 @@ TOOLS, Settings, every tool: `LibraryHeaderBar`, `ToolHeader`) and Settings HOME
 screen's edges; a panel's title inside a window is a band across its top (`PanelHeader`, `LocalWindowInset`). The library header drops
 HELP and narrows its buttons when they'd cut POKéDAISY short (`compactActions`).
 **VIEW: RETRO / MODERN** (2026-11-19, the user's call; SCREEN > VIEW on both screens, Android only, `AppViews` / `AppView` in
-`theme/AppView.kt`, `Prefs.appView`, NEW tag `APP_VIEW`; asked once on the Library, `AppViewIntro`, before the other one-time windows,
-KEEP MY CURRENT LOOK = RETRO): RETRO is everything below. MODERN (after X / Y and later games) is `UiStyle.MODERN`'s palette under
+`theme/AppView.kt`, `Prefs.appView`, NEW tag `APP_VIEW`; a new install starts on MODERN and an update keeps RETRO, decided once at app start by `FirstLook` (the
+user's call, 2026-11-28), which also makes the Library ask about CUSTOMIZE once after the update, `CustomizeIntro`, in VIEW's old pick's place): RETRO is everything below. MODERN (after X / Y and later games) is `UiStyle.MODERN`'s palette under
 `CompanionSkins.MODERN`, everywhere (a 3DS game's own smooth skin still wins in game): smooth corners `radiusScale`d, hairline frames
 (`frameScale` in `inPx`), soft drop shadows (`drawSoftShadow`), gradient keys, no text shadows, `AppFont.MODERN` (Nunito 600 / 800, OFL,
 cut to Latin; put on with the view, RETRO's font kept in `Prefs.appFontRetro`), bold = the font's weight. Its own pieces where a screen
@@ -536,6 +536,14 @@ LOAD STATE / RESTART GAME over a shiny (EmulatorEngine's pending load, `restartG
 check every screen asks - `seen` / `seenNational` (the Pokédex's mark, the species the companion read, what was tapped open: `reveal`), `moveAhead`,
 `hiding`. A screen that names a Pokémon, a move to come or a foe's hidden facts goes through it. Asked by `SpoilerAskHost` (FeatureTip.kt) on an early
 save's first moments in game, else on the first DEX / GUIDE open (`pageOpened`); unanswered = SHOW.
+**CUSTOMIZE** (2026-11-28, `docs/plans/customize-wizard.md`; top-screen Settings > LOOK, first; NEW tag `CUSTOMIZE`, behind `modernLook`):
+1.7.0's look settings one step at a time (`CustomizeWizard.kt`: `WizardStep`s, `WizardChoices` built from the rows' own setters and
+option lists, `LookSnapshot` for SEE BEFORE / UNDO ALL), drawn by `CustomizeScreen.kt` beside a preview (`CustomizePreview`: the real
+`CompanionScreen` on the step's tab, its spotlit parts reporting where they are through `Modifier.wizardTarget`). Hosted by
+`CustomizeActivity`: the preview on the second screen (`LauncherSecondScreen`), else side by side / stacked (`CustomizeLayout`). Outside a
+game the preview is `InventedCompanion` (the website's creatures, icons from docs/manual/art by `scripts/gen_invented_art.py` ->
+`InventedArtGen.kt`, read as `GameKind.ESSENTIALS`): never a game's names or art. A new look setting for 1.7.0 and later: a step or a
+question in `WizardChoices`, its field in `LookSnapshot`. ui-preview `customize-*`, `library-customize-intro*`.
 **SETTINGS FILE** (Settings > APP, setup's first step; `SettingsBackup.kt` / `SettingsFile.kt`): every pref and the controls / hotkeys /
 cheat files in one JSON; sign-ins and keys never (`SECRET_KEYS`). **SAVE STATES folder** (FOLDERS > SAVE STATES, `Prefs.statesDirOverride`):
 every states path goes through `SaveStates.root` / `SaveStates.of`, never `File(filesDir, "states")`.

@@ -378,8 +378,9 @@ class LibraryActivity : ComponentActivity() {
         expandIntro = !prefs.expandIntroSeen && prefs.gameAspect != com.pokedaisy.app.companion.GameAspect.WIDE
         // BATTLE STYLE's pick, once: to everyone (first-time setup and EXPAND's introduction go first).
         battleStyleIntro = !prefs.battleStyleAsked
-        // VIEW's pick, once: to everyone (first-time setup and any update offer go first; the other windows wait for it).
-        appViewIntro = !prefs.appViewAsked
+        // CUSTOMIZE's ask, once after the update that brought it (FirstLook; a new install starts on MODERN instead): first-time
+        // setup and any update offer go first; the other windows wait for it.
+        customizeIntro = com.pokedaisy.app.companion.FirstLook.askDue(prefs)
         // WHAT'S NEW, once after an update to a version with notes. A fresh install has nothing to tell: its version
         // counts as seen, so the next update's notes are the first.
         val updated = runCatching {
@@ -797,7 +798,7 @@ class LibraryActivity : ComponentActivity() {
             }
 
             // After any update offer, never over setup (this screen isn't composed then).
-            if (crashAsk && !appViewIntroShown && updates.release == null && !whatsNewShown && !supportShown) {
+            if (crashAsk && !customizeIntroShown && updates.release == null && !whatsNewShown && !supportShown) {
                 // Shown = asked, whatever the answer (or none, if the app goes away): only once.
                 LaunchedEffect(Unit) { prefs.crashReportsAsked = true }
                 OptionConfirm(
@@ -840,7 +841,7 @@ class LibraryActivity : ComponentActivity() {
             }
 
             // After the crash-reports question, one at a time.
-            if (expandIntro && !appViewIntroShown && setup == null && !crashAsk && updates.release == null && !whatsNewShown && !supportShown && !seasonalShown) {
+            if (expandIntro && !customizeIntroShown && setup == null && !crashAsk && updates.release == null && !whatsNewShown && !supportShown && !seasonalShown) {
                 com.pokedaisy.app.companion.ui.ExpandIntro(
                     m, small,
                     onTurnOn = {
@@ -852,12 +853,18 @@ class LibraryActivity : ComponentActivity() {
                 )
             }
 
-            // First of the one-time windows: which view (RETRO / MODERN).
-            if (appViewIntroShown) {
-                com.pokedaisy.app.companion.ui.AppViewIntro(
-                    m, small, com.pokedaisy.app.companion.ui.theme.AppViews.current,
-                    onPick = { com.pokedaisy.app.companion.ui.theme.AppViews.set(it); prefs.appViewAsked = true; appViewIntro = false },
-                    onKeep = { prefs.appViewAsked = true; appViewIntro = false },
+            // First of the one-time windows: try CUSTOMIZE? LATER asks once more, on the next start.
+            if (customizeIntroShown) {
+                val later = prefs.customizeAsk == com.pokedaisy.app.companion.FirstLook.ASK_LATER
+                com.pokedaisy.app.companion.ui.CustomizeIntro(
+                    m, small, canWait = !later,
+                    onTry = {
+                        prefs.customizeAsk = com.pokedaisy.app.companion.FirstLook.ASK_DONE
+                        customizeIntro = false
+                        startActivity(Intent(this@LibraryActivity, CustomizeActivity::class.java))
+                    },
+                    onLater = { prefs.customizeAsk = com.pokedaisy.app.companion.FirstLook.ASK_LATER; customizeIntro = false },
+                    onNoThanks = { prefs.customizeAsk = com.pokedaisy.app.companion.FirstLook.ASK_DONE; customizeIntro = false },
                 )
             }
 
@@ -1748,7 +1755,7 @@ class LibraryActivity : ComponentActivity() {
     private val libraryDialogOpen
         get() = searching || pickingSort || addMenu || renaming != null || deleting != null || gameInfo != null || coverPickerFor != null ||
             pendingImport != null || patcher.flow.step != null || saveImports.pending != null || saveImports.importing != null || backupPick != null || updates.release != null || crashAsk ||
-            (expandIntro && !crashAsk) || appViewIntroShown || battleStyleIntroShown || ssIntroShown || whatsNewShown || supportShown || seasonalShown
+            (expandIntro && !crashAsk) || customizeIntroShown || battleStyleIntroShown || ssIntroShown || whatsNewShown || supportShown || seasonalShown
 
     /** BACK for the library's windows (OptionOverlay & co.): the newest open one closes. */
     private val libraryBack = com.pokedaisy.app.companion.ui.CompanionBack()
@@ -2261,25 +2268,25 @@ class LibraryActivity : ComponentActivity() {
 
     /** The update's one-time "set up ScreenScraper?" window: wanted (set in onCreate), then shown once nothing else is up. */
     internal var ssIntro by mutableStateOf(false)
-    private val ssIntroShown get() = ssIntro && !appViewIntroShown && setup == null && !crashAsk && updates.release == null && !expandIntro && !battleStyleIntro && !whatsNewShown && !supportShown && !seasonalShown
+    private val ssIntroShown get() = ssIntro && !customizeIntroShown && setup == null && !crashAsk && updates.release == null && !expandIntro && !battleStyleIntro && !whatsNewShown && !supportShown && !seasonalShown
     /** WHAT'S NEW is up: after any update offer, never over setup. */
-    private val whatsNewShown get() = whatsNew != null && setup == null && updates.release == null && !appViewIntroShown
+    private val whatsNewShown get() = whatsNew != null && setup == null && updates.release == null && !customizeIntroShown
 
-    /** VIEW's one-time pick ([com.pokedaisy.app.companion.ui.AppViewIntro]): wanted (set in onCreate), shown first once setup and
-     * any update offer are done; every other window waits for it. */
-    internal var appViewIntro by mutableStateOf(false)
-    private val appViewIntroShown get() = appViewIntro && setup == null && updates.release == null
+    /** CUSTOMIZE's one-time ask ([com.pokedaisy.app.companion.ui.CustomizeIntro]): wanted (set in onCreate), shown first once setup
+     * and any update offer are done; every other window waits for it. */
+    internal var customizeIntro by mutableStateOf(false)
+    private val customizeIntroShown get() = customizeIntro && setup == null && updates.release == null
     /** The support window is up: after any update offer and WHAT'S NEW, never over setup. */
-    private val supportShown get() = supportAsk && setup == null && updates.release == null && !whatsNewShown && !appViewIntroShown
+    private val supportShown get() = supportAsk && setup == null && updates.release == null && !whatsNewShown && !customizeIntroShown
 
     /** BATTLE STYLE's one-time pick ([com.pokedaisy.app.companion.ui.BattleStyleIntro]): wanted (set in onCreate), shown once nothing else is up. */
     internal var battleStyleIntro by mutableStateOf(false)
-    private val battleStyleIntroShown get() = battleStyleIntro && !appViewIntroShown && setup == null && !crashAsk && updates.release == null && !expandIntro && !whatsNewShown && !supportShown && !seasonalShown
+    private val battleStyleIntroShown get() = battleStyleIntro && !customizeIntroShown && setup == null && !crashAsk && updates.release == null && !expandIntro && !whatsNewShown && !supportShown && !seasonalShown
 
     /** A limited-time theme to announce ([com.pokedaisy.app.companion.ui.theme.seasonalThemeToAnnounce]; internal for ui-preview). */
     internal var seasonalTheme by mutableStateOf<com.pokedaisy.app.companion.ui.theme.ThemeSpec?>(null)
     /** Its popup is up: after any update offer, WHAT'S NEW and the support window, never over setup or the crash question. */
-    private val seasonalShown get() = seasonalTheme != null && !appViewIntroShown && setup == null && updates.release == null && !whatsNewShown && !supportShown && !crashAsk
+    private val seasonalShown get() = seasonalTheme != null && !customizeIntroShown && setup == null && updates.release == null && !whatsNewShown && !supportShown && !crashAsk
 
     /** The popup's sign-in (internal for ui-preview). */
     internal val ssLogin by lazy { ScreenScraperLogin.of(prefs) }

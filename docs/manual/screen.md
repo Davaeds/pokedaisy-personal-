@@ -3,12 +3,12 @@ title: Screen, aspect and shaders
 summary: Change how the game sits on the top screen and how it looks, from widescreen EXPAND to LCD and CRT filters, frames, themes and dark mode.
 section: player
 order: 3
-keywords: [ds resolution, internal resolution, upscaling, hd, sharper 3d, jagged, lag, slow device, input delay, light companion, widescreen, fullscreen, 16:9, 3:2, ratio, bezel, border, frame, crt, lcd, scanlines, xbrz, scalefx, upscale, unlit, backlight, pixel transparency, night, appearance, framerate, fps, performance, graphics, look, theme, themes, colour scheme, color scheme, skin, holiday, seasonal, christmas, halloween, easter, lunar new year, valentine, cherry, rainbow, custom theme, my look, wallpaper, background picture, photo, own font, ttf, otf, text size, bigger text, theme editor, make a theme, create theme, export theme, share theme, import theme, theme pack, animated background, moving background, gif, live wallpaper, black bars, side bars, blurred bars, letterbox, pillarbox]
+keywords: [customize, customise, personalize, wizard, walkthrough, make it yours, ds resolution, internal resolution, upscaling, hd, sharper 3d, jagged, lag, slow device, input delay, light companion, widescreen, fullscreen, 16:9, 3:2, ratio, bezel, border, frame, crt, lcd, scanlines, xbrz, scalefx, upscale, unlit, backlight, pixel transparency, night, appearance, framerate, fps, performance, graphics, look, theme, themes, colour scheme, color scheme, skin, holiday, seasonal, christmas, halloween, easter, lunar new year, valentine, cherry, rainbow, custom theme, my look, wallpaper, background picture, photo, own font, ttf, otf, text size, bigger text, theme editor, make a theme, create theme, export theme, share theme, import theme, theme pack, animated background, moving background, gif, live wallpaper, black bars, side bars, blurred bars, letterbox, pillarbox]
 ---
 
 The top screen is wider than a GBA, so there's a choice to make about the space around the game. You can keep the GBA's own shape, stretch it, or let PokeDaisy draw more of the world into the gaps. On top of that you can run the picture through a filter, put a frame around it and give the app's windows a theme or a dark look.
 
-Everything on this page is on both screens: the top screen's Settings (from the library) and the companion's `SETTINGS` tab. `ASPECT`, the zoom and `FPS / CPU` are in the `GAME SCREEN` group, with `STATUS BAR`, `SHADERS`, `OVERLAY` and `LIGHT COMPANION` on its `DISPLAY OPTIONS` page. The DS games' settings are in the `DS` group, and `VIEW`, `THEME`, `IN GAME`, `DARK MODE`, `FONT TYPE` and `FONT SIZE` in the `LOOK` group (with `MY LOOK` on the top screen and `COMPANION BACKGROUND` on the companion). A change made on the companion shows on the game straight away.
+Everything on this page is on both screens: the top screen's Settings (from the library) and the companion's `SETTINGS` tab. `ASPECT`, the zoom and `FPS / CPU` are in the `GAME SCREEN` group, with `STATUS BAR`, `SHADERS`, `OVERLAY` and `LIGHT COMPANION` on its `DISPLAY OPTIONS` page. The DS games' settings are in the `DS` group, and `CUSTOMIZE`, `VIEW`, `THEME`, `IN GAME`, `DARK MODE`, `FONT TYPE` and `FONT SIZE` in the `LOOK` group (with `MY LOOK` on the top screen and `COMPANION BACKGROUND` on the companion). A change made on the companion shows on the game straight away.
 
 ## Aspect: how the game fills the screen
 
@@ -191,18 +191,43 @@ Imported overlays are listed under `IMPORTED`. Tap one to use it, or use `REMOVE
 
 Overlays are switched off on a phone held upright, where the game sits across the top. With `STRETCH`, the game fills the overlay's screen area.
 
+## Customize: the look, step by step
+
+`CUSTOMIZE`, first in the `LOOK` group of the top screen's Settings, walks you through how the app looks, one question at a time, with a companion that shows each answer as you pick it. The companion it shows has an invented team and bag, so you can try things out before you start a game.
+
+The steps:
+
+| Step | What it sets |
+| --- | --- |
+| `VIEW` | `RETRO` or `MODERN`. |
+| `COLORS` | Your `THEME` and `DARK MODE`. |
+| `IN A GAME` | `IN GAME`: the companion in each game's own colors while you play, or in your theme. |
+| `TEXT` | `FONT TYPE` and `FONT SIZE`. |
+| `TAB BAR` | Where the companion's tabs sit, how big they are, and names or icons. |
+| `ALL SET` | A list of what you changed. `KEEP IT` to finish, or `UNDO ALL` to put everything back. |
+
+Each step shows its choices as tiles drawn in the look they give, with the one you have now framed. A tap puts it on straight away, everywhere: the wizard, the companion and the rest of the app. `NEXT` keeps what you have, so you can skip anything you're happy with. `SEE BEFORE` shows that step's settings as they were when you opened `CUSTOMIZE`; tap `SEE AFTER` to go back to your picks.
+
+On two screens the wizard is on the top screen and the companion on the bottom one. On one screen they share it: side by side when you hold the device sideways, the companion above the wizard when you hold it upright. When a step changes only part of the companion, like the tab bar, that part blinks in a frame after each pick and the companion leans in on it for a moment, so you can see what moved. Tap the companion (or `FULL VIEW`) to see it on the whole screen, with the step's choices along the bottom to try one after another; `CLOSE` goes back.
+
+The first time you open the library after the update that brought it, PokeDaisy offers it: `TRY IT` opens it, `LATER` asks once more the next time you start the app, and `NO THANKS` doesn't ask again. A new install doesn't ask; it starts on `MODERN`.
+
+With a controller: the D-pad and A pick, B goes back a step, L and R move a step, Y is `SEE BEFORE` and X is `FULL VIEW`.
+
+Every pick is saved as you make it, like changing the setting itself, so leaving early keeps what you picked. If you leave from the first step with changes made, PokeDaisy asks whether to `KEEP` them or `UNDO ALL`. The rows themselves are all still in Settings, together with the ones `CUSTOMIZE` leaves out, like `MY LOOK` and `MORE SIZES`.
+
 ## View: retro or modern
 
 `VIEW` changes the look of the whole app on both screens at once: the library, `TOOLS`, Settings and the companion while you play. A tap on the row switches between the two:
 
-- `RETRO` (the default): the pixel look, with pixel corners, pixel icons and pixel letters.
-- `MODERN`: smooth and round, like the newer games. White cards with soft shadows, a blue bar along the top, rounded buttons and tags, and drawn icons in coloured tiles.
+- `RETRO`: the pixel look, with pixel corners, pixel icons and pixel letters. If you had PokeDaisy before `VIEW` came, you stay on it until you change it.
+- `MODERN` (where a new install starts): smooth and round, like the newer games. White cards with soft shadows, a blue bar along the top, rounded buttons and tags, and drawn icons in coloured tiles.
 
 `MODERN` also puts on its own rounded letters (`MODERN` in `FONT TYPE`). Going back to `RETRO` gives you the font you had before. You can still pick any `FONT TYPE` in either view.
 
 `VIEW`, `THEME`, `DARK MODE`, `FONT TYPE` and `FONT SIZE` work the same everywhere, on both screens, in a game or not, and you can change each one from either screen. The only thing that changes while you play is the colors, and `IN GAME` decides that (see [In game: the game's colors](#in-game-the-games-colors)).
 
-The first time you open the library after the update, a window shows both views side by side. Tap one to put it on, or `KEEP MY CURRENT LOOK` to stay as you are.
+The first time you open the library after the update, a window offers to walk you through the new look settings with `CUSTOMIZE` (see [Customize: the look, step by step](#customize-the-look-step-by-step)).
 
 The game's own art stays as the game draws it in both views: the region map, the trainer card and the Pokémon icons. In `MODERN`, the party, the bag and the type tags are drawn in the modern style instead of the game's: the party as the newer games set it out, a column of rounded bars beside a large picture of the Pokémon under the cursor.
 

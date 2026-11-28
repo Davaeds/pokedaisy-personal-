@@ -3,7 +3,7 @@ package com.pokedaisy.app.companion.ui
 import com.pokedaisy.app.companion.FlaggedFeatures
 
 /** [FlaggedFeatures.modernLook]'s rows on any list. */
-private val LOOK_ROWS = setOf("VIEW", "FONT SIZE", "MY LOOK", "SIDE BARS", "COMPANION BACKGROUND", "MENU BAR", "MENU BAR SIZE")
+private val LOOK_ROWS = setOf("CUSTOMIZE", "VIEW", "FONT SIZE", "MY LOOK", "SIDE BARS", "COMPANION BACKGROUND", "MENU BAR", "MENU BAR SIZE")
 
 /** [FlaggedFeatures.modernLook]'s rows on one page only (their labels mean something else elsewhere): by the page's name. */
 private val LOOK_PAGE_ROWS = mapOf(

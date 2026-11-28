@@ -581,7 +581,7 @@ fun CompanionScreen(
                 val gap = if (tight) 3.dp else 4.dp
                 CompositionLocalProvider(LocalTabBarCompact provides barCompact) {
                     Column(
-                        Modifier.fillMaxHeight().width(railW).padding(
+                        Modifier.fillMaxHeight().width(railW).wizardTarget(WizardFocus.TAB_BAR).padding(
                             start = if (barPlace == com.pokedaisy.app.companion.ui.theme.TabBarPlace.RIGHT) (if (tight) 4.dp else 8.dp) else 0.dp,
                             end = if (barPlace == com.pokedaisy.app.companion.ui.theme.TabBarPlace.LEFT) (if (tight) 4.dp else 8.dp) else 0.dp,
                         ),
@@ -611,7 +611,8 @@ fun CompanionScreen(
                 val barPad = if (tight) 4.dp else 8.dp
                 CompositionLocalProvider(LocalTabBarCompact provides barCompact) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(
+                    // CUSTOMIZE's preview spotlights it on the TAB BAR step.
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).wizardTarget(WizardFocus.TAB_BAR).padding(
                         top = if (barPlace == com.pokedaisy.app.companion.ui.theme.TabBarPlace.TOP) 0.dp else barPad,
                         bottom = if (barPlace == com.pokedaisy.app.companion.ui.theme.TabBarPlace.TOP) barPad else 0.dp,
                     ),

@@ -56,6 +56,11 @@ object GameArt {
         return bmp
     }
 
+    /** A picture made in code for [path] (CUSTOMIZE's invented creatures, [InventedCompanion]): no file behind it. */
+    fun put(path: String, bmp: ImageBitmap) {
+        cache[path] = bmp
+    }
+
     fun get(path: String): ImageBitmap? {
         kitPicture(path)?.let { return it }
         cache[path]?.let { return it }
