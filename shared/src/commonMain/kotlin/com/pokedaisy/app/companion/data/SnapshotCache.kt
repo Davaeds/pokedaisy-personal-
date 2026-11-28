@@ -20,7 +20,8 @@ object SnapshotCache {
     private const val MAGIC = 0x50445343   // "PDSC"
     // 2: move ids (the move advice reads them). 4: the names' game code and language, nicknames.
     // 5: the individual's ability slot. 6: the stats' kind (Gen 3's IVs / EVs or a Game Boy game's DVs) with it.
-    private const val VERSION = 6
+    // 7: shiny (its picture's colours).
+    private const val VERSION = 7
     private const val MAX_BYTES = 256 * 1024
 
     fun fileFor(state: Path) = "$state.companion".toPath()
@@ -158,6 +159,7 @@ object SnapshotCache {
         m.stats?.let { ints(it.ivs); ints(it.evs); writeInt(it.nature); ints(it.stats); writeInt(it.kind.ordinal); writeInt(it.abilityNum ?: -1) }
         writeInt(m.heldItemId)
         nullableUTF(m.nickname)
+        writeBoolean(m.shiny)
     }
 
     private fun BufferedSource.mon(): MonView {
@@ -174,9 +176,10 @@ object SnapshotCache {
             abilityNum = readInt().takeIf { it >= 0 }) else null
         val held = readInt()
         val nickname = nullableUTF()
+        val shiny = readBoolean()
         return MonView(
             species, name, level, hp, maxHp, status, types, icon, gender, egg, moves,
-            weak, resist, immune, exp, personality, stats, heldItemId = held, nickname = nickname,
+            weak, resist, immune, exp, personality, stats, heldItemId = held, nickname = nickname, shiny = shiny,
         )
     }
 

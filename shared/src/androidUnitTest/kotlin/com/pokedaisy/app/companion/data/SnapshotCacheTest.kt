@@ -72,6 +72,13 @@ class SnapshotCacheTest {
     }
 
     @Test
+    fun `a shiny one stays shiny`() {
+        val v = live().let { it.copy(party = it.party.mapIndexed { i, m -> if (i == 0) m.copy(shiny = true) else m }) }
+        val back = SnapshotCache.decode(SnapshotCache.encode(v))!!
+        assertEquals(listOf(true) + List(v.party.size - 1) { false }, back.party.map { it.shiny })
+    }
+
+    @Test
     fun `another version's file is ignored`() {
         val bytes = SnapshotCache.encode(live())
         bytes[7] = 99   // the version

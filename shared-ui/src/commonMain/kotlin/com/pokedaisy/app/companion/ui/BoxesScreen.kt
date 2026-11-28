@@ -485,7 +485,7 @@ private class SwapArt(val image: ImageBitmap, val trim: Trim, val paper: Color? 
 @Composable
 private fun swapPictureOf(mon: MonView, dex: PokedexTables?): ImageBitmap? {
     val species = mon.species.takeIf { !mon.isEgg && dex != null } ?: 0
-    return if (dex != null && species > 0) rememberRomBitmap(dex, species, PokedexSource::cachedFrontSprite, PokedexSource::frontSprite)
+    return if (dex != null && species > 0) rememberFrontSprite(dex, species, mon.shiny)
     else remember(mon.iconAsset) { peekMonIcon(mon.iconAsset)?.let(::cropToFirstFrame) }
 }
 
@@ -584,7 +584,7 @@ private fun MonPanel(
     val species = mon?.species?.takeIf { !mon.isEgg && dex != null } ?: 0
     val well = @Composable { wellModifier: Modifier ->
         Box(wellModifier.drawBehind { pictureWell(u.toPx(), night) }.padding(u * 5)) {
-            val sprite = if (dex != null && species > 0) rememberRomBitmap(dex, species, PokedexSource::cachedFrontSprite, PokedexSource::frontSprite) else null
+            val sprite = if (dex != null && species > 0) rememberFrontSprite(dex, species, mon?.shiny == true) else null
             // A Game Boy picture leaves its paper clear (Dratini's white belly): the PC shows it on the paper, so the
             // clear pixels the outline closes in get the paper's white back.
             val game = com.pokedaisy.app.companion.data.activeGame
