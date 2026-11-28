@@ -16,6 +16,7 @@ Any GBA, Game Boy or DS game plays in PokeDaisy. "Supported" is about the compan
 - The English (USA / Europe) releases and the Spanish, German, French, Italian and Japanese ones, every revision.
 - English FireRed (both revisions) and Emerald also count when you've run them through Universal Pokemon Randomizer ZX (version 4.6.1), with any settings and any seed. The library calls them "Pokémon FireRed (Randomized)" and "Pokémon Emerald (Randomized)". The companion reads what the randomizer changed from your ROM: each Pokémon's types, the moves' power and type, the type chart, the trainers' teams, the wild Pokémon, evolutions, learnsets and TMs, and the items lying around. The [guide](guide.md#randomized-games) leaves out what it can't know. A randomized copy of another game, or one made with another randomizer, isn't recognized.
 - English FireRed and Emerald also count when the file comes from a collection that changed it a little: the empty space at its end cut off or filled with something of its own, or patched to run on a flash cartridge (its save code changed so it saves without the original flash chip, often with the "internal battery has run dry" message reworded). Any change to the game itself makes it a hack the companion doesn't know.
+- Pokémon Mystery Dungeon: Red Rescue Team: the US and European carts, with a companion of its own (team, dungeon floor, jobs and items, see [Mystery Dungeon games](mystery-dungeon.md)).
 
 **Game Boy and Game Boy Color:**
 
@@ -43,6 +44,7 @@ Any GBA, Game Boy or DS game plays in PokeDaisy. "Supported" is about the compan
 - Pokémon White: the USA / Europe, French, German, Spanish, Italian, Japanese and Korean releases.
 - Pokémon Black 2: the USA / Europe, French, German, Spanish, Italian and Korean releases, and the Japanese one (revision 1).
 - Pokémon White 2: the USA / Europe, French, German, Spanish, Italian and Korean releases, and the Japanese one (revision 1).
+- Pokémon Mystery Dungeon: Explorers of Sky (the US cart) and Explorers of Time and Explorers of Darkness (the US and European carts), with the same companion of their own as Red Rescue Team (see [Mystery Dungeon games](mystery-dungeon.md)).
 
 The companion shows each game's Pokémon, moves, items and places in your cart's own language, read from the cart.
 - Pokémon Origin HeartGold, the hack: version 4.0.3 with its English patch 1.0.0.
@@ -53,6 +55,15 @@ The companion shows each game's Pokémon, moves, items and places in your cart's
 - Pokémon Boundless Black 2, the hack: version 1.0.
 
 The companion reads their party, bag, map, Pokédex and guide, with pictures, Pokédex pages and the map read from your cart. The battles of Platinum, Black, White, Black 2 and White 2 show in the `BATTLE` tab; HeartGold's and SoulSilver's don't yet. In Black, White, Black 2 and White 2 the `MAP` is the game's own Town Map: the towns you've arrived at marked as the game marks them, the others left plain. `PARTY`, `BAG` and `DEX` take each game's own colours: the cut-corner slots on a navy grid of Black, White and their sequels, Black's and White's green Pokédex grid, Black 2's and White 2's red one, Platinum's blue slots on slate stripes. Origin HeartGold has its own species (every region's, and their forms), moves, Fairy type and battle system: the companion reads its party, bag, map and Pokédex (all 1,025, with its own stats, evolutions and moves) with the names, types and pictures from your cart, and its battles show in the `BATTLE` tab (`INFO` and `SUGGESTIONS`), with battle buttons for its commands and moves. It has no guide yet. Heartfelt Gold plays as HeartGold does, with its own species (every region's), moves, items, Fairy type and type chart read from your cart: the companion reads its party, bag, map and Pokédex (all 1,025, with their pages, pictures, evolutions and level-up moves), and its battles, where the battle buttons press the game's own touch screen. Its Pokédex opens on the national list from the start, as the game's does. It has no guide yet. Sacred Gold and Storm Silver play as HeartGold and SoulSilver do, with their own species' types and moves read from your cart; a HeartGold or SoulSilver save keeps working in them. They have no guide yet. Renegade Platinum plays as Platinum does, with its own types (the Fairy type among them), moves and type chart read from your cart, so the `BATTLE` tab's advice and the `DEX` follow the hack's changes; it has no guide yet either. Blaze Black 2 Redux and Volt White 2 Redux play as Black 2 and White 2 do, with their own types (the Fairy type among them), moves, type chart and machines read from your cart, and no guide yet. A save from the original Black 2 or White 2 keeps working in them. Boundless Black 2 plays as Black 2 does, with everything it added read from your cart: its new species, moves and items, the Fairy type and its type chart. The companion reads its party, its bag, its Pokédex (all 1,025, the new ones' pages and pictures from your cart) and its Town Map, Unova and the region it added side by side as the game shows them, and its battles show in the `BATTLE` tab. `FLY` reaches its towns in both regions once you've arrived at them. It has no guide yet. A save from the original Black 2 doesn't work in it: start a new game, and give the first save about a minute. You make it with `PATCH A ROM` from a clean copy of Black 2 (see [Patch a ROM hack](library.md#patch-a-rom-hack)). [Screens and devices](devices.md#ds-games) has how a DS game uses your screens.
+
+**Nintendo 3DS** (the Android app only, see [3DS games](3ds-games.md)):
+
+- Pokémon X and Pokémon Y: the US carts.
+- Pokémon Omega Ruby and Pokémon Alpha Sapphire: the US carts (revision 2).
+- Pokémon Sun and Pokémon Moon: the US carts.
+- X Legacy and Y Legacy, the hacks: version 1.0, made from your own X or Y with `PATCH A ROM`.
+
+They play from a decrypted `.3ds` or `.cci` dump of your own cart. The companion reads their party (with summaries) and bag, and the HUD shows the party, a piece of the map and the wild Pokémon where you are; they have no guide, Pokédex or battle tab yet.
 
 **ROM hacks**, each in the versions listed:
 

@@ -16,7 +16,7 @@ import java.io.File
 object FeatureFlags {
     /**
      * ScreenScraper: game media for the library and the launcher, Settings > ScreenScraper, setup's GAME MEDIA step and
-     * the update's "set it up?" popup. Off until the app has its own developer login (every call needs one); marker
+     * the update's "set it up?" popup. On for 1.7.0 (every call needs the app's developer login, a build secret); marker
      * `screenscraper`. Read into [ScreenScraperClient.enabled] when the process and the library start.
      */
     fun screenScraper(context: Context): Boolean =
@@ -49,7 +49,7 @@ object FeatureFlags {
     fun spoilerFree(context: Context): Boolean = BuildConfig.FEATURE_SPOILER_FREE || marker(context, "spoiler-free")
 
     /** The MISSIONS tab ([com.pokedaisy.app.companion.FlaggedFeatures.missions]): a game's own mission log; marker
-     * `missions`. Off until it has been tried on a device (2026-11-27, the user's call). */
+     * `missions`. On for 1.7.0 (2026-11-29, the user's call). */
     fun missions(context: Context): Boolean = BuildConfig.FEATURE_MISSIONS || marker(context, "missions")
 
     /** Both batches into [com.pokedaisy.app.companion.FlaggedFeatures]: at the process's start, before anything reads the
@@ -89,8 +89,8 @@ object FeatureFlags {
 
     /**
      * Pokémon Mystery Dungeon (Red Rescue Team, Explorers of Sky / Time / Darkness): detected and read, with screens of its
-     * own (TEAM / DUNGEON / JOBS); off, the library calls them NOT SUPPORTED and nothing is read. Off until it ships;
-     * `-Ppokedaisy.mysteryDungeon=true` or the marker `mysterydungeon`. Read into
+     * own (TEAM / DUNGEON / JOBS); off, the library calls them NOT SUPPORTED and nothing is read. On for 1.7.0;
+     * `-Ppokedaisy.mysteryDungeon=false` builds without it, or the marker `mysterydungeon`. Read into
      * [com.pokedaisy.app.companion.data.PmdRed.enabled] when the process, the library and a game start.
      */
     fun mysteryDungeon(context: Context): Boolean = BuildConfig.FEATURE_MYSTERY_DUNGEON || marker(context, "mysterydungeon")
@@ -98,7 +98,7 @@ object FeatureFlags {
     /**
      * ROM hacks' saves in the SAVE EDITOR and what's built on it (TRADE SAVES, COLLECTION, MISSING, PAL PARK, POKé TRANSFER,
      * cloud trades, the web's rules sheets): off, only retail carts (and carts edited in place under retail's layout) read.
-     * Off until they've been played more (2026-11-27, the user's call); `-Ppokedaisy.saveEditorHacks=true` or the marker
+     * On for 1.7.0 (2026-11-29, the user's call); `-Ppokedaisy.saveEditorHacks=false` builds without it, or the marker
      * `save-editor-hacks`. Read into [com.pokedaisy.app.companion.data.save.SaveEditorHacks.enabled] when the process, the
      * library, the editor and a game start.
      */

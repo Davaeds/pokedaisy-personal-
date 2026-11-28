@@ -180,10 +180,12 @@ The app shows every license below in full under Settings > LICENSES.
 - OkHttp and Okio, Copyright (c) Square, Inc., Apache License 2.0
   (third_party/licenses/Apache-2.0.txt) - https://square.github.io/okhttp/ - the
   co-op link's WebSocket to the relay.
-- Builds made with a flag only, in no release so far: Azahar (third_party/azahar, 3DS games, the n3ds module),
+- Azahar (third_party/azahar, 3DS games in the Android app since 1.7.0, the n3ds module, libpk_n3ds.so),
   Copyright Citra Emulator Project and Azahar Emulator Project, GNU GPL 2.0 or later (used here under the
   GPL 3.0) - https://github.com/azahar-emu/azahar, with third_party/patches/azahar-pokedaisy.patch; its
-  built-in console key blob is forced off (n3ds/src/main/cpp/CMakeLists.txt). Dolphin (third_party/dolphin, Wii
+  built-in console key blob is forced off (n3ds/src/main/cpp/CMakeLists.txt). Its externals that the build
+  links keep their own licenses, each on the LICENSES page.
+- Builds made with a flag only, in no release so far: Dolphin (third_party/dolphin, Wii
   games, the wii module), Copyright Dolphin Emulator Project, GNU GPL 2.0 or later (used here under the GPL 3.0;
   its Externals under their own licenses, listed in its LICENSES folder) - https://github.com/dolphin-emu/dolphin,
   with third_party/patches/dolphin-pokedaisy.patch. mkxp-z's libretro core (PC fan games; fetched and built

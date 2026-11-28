@@ -126,7 +126,8 @@ export const downloads = onRequest({ region: 'us-central1', maxInstances: 10, co
       const snap = await getFirestore().collection('downloadCounts').get();
       const sum = sumShards(snap.docs.map((d) => d.data()));
       res.set('Cache-Control', 'public, max-age=60, s-maxage=300');
-      res.json({ site: sum.total, tags: sum.tags, files: sum.files });
+      // packs: the app's downloadable cores, by file (3DS / PC), outside the site's count.
+      res.json({ site: sum.total, tags: sum.tags, files: sum.files, packs: sum.packs });
     } catch (e) {
       logger.error('download count', e);
       res.set('Cache-Control', 'no-store').status(503).json({ error: 'unavailable' });
@@ -142,7 +143,9 @@ export const downloads = onRequest({ region: 'us-central1', maxInstances: 10, co
   if (req.method === 'GET' && dl.counts && await inBucket(path)) {
     const shard = getFirestore().collection('downloadCounts').doc(String(Math.floor(Math.random() * SHARDS)));
     try {
-      await shard.set({ total: FieldValue.increment(1), files: { [fileKey(dl)]: FieldValue.increment(1) } }, { merge: true });
+      await shard.set(dl.pack
+        ? { packs: { [fileKey(dl)]: FieldValue.increment(1) } }
+        : { total: FieldValue.increment(1), files: { [fileKey(dl)]: FieldValue.increment(1) } }, { merge: true });
     } catch (e) { logger.error('download count', e); }
   }
   res.redirect(302, files() + path);

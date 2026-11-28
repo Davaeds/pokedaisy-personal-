@@ -216,6 +216,86 @@ class LibraryActivity : ComponentActivity() {
         }, "pokedaisy-texture-pack").start()
     }
 
+    /** A core to download before its games run ([NativePacks]): the pack, what runs once it's here, and the window. */
+    private var packAsk: Pair<NativePacks.Pack, () -> Unit>? = null
+    internal var packView by mutableStateOf<com.pokedaisy.app.companion.ui.PackDownloadView?>(null)
+
+    private fun packText(pack: NativePacks.Pack): String {
+        val size = com.pokedaisy.app.companion.ui.RomPatchFlow.sizeText(pack.gzipSize)
+        return if (pack.id == NativePacks.N3DS) tr("3DS games need one more part of the app, a {0} download. It's downloaded once for this version of the app and kept.", size)
+        else tr("PC games need their core, a {0} download. It's downloaded once and kept.", size)
+    }
+
+    /** Asks to download [pack] under [title]; [then] runs once it's here. */
+    private fun askPack(pack: NativePacks.Pack, title: String, then: () -> Unit) {
+        packAsk = pack to then
+        packView = com.pokedaisy.app.companion.ui.PackDownloadView(title, packText(pack))
+    }
+
+    private fun downloadPack() {
+        val (pack, then) = packAsk ?: return
+        val title = packView?.title.orEmpty()
+        packView = com.pokedaisy.app.companion.ui.PackDownloadView(title, packText(pack), working = 0f)
+        Thread({
+            val error = try {
+                var last = -1
+                NativePacks.download(this, pack) { p ->
+                    val percent = (p * 100).toInt()
+                    if (percent != last) {
+                        last = percent
+                        runOnUiThread { if (packAsk?.first === pack) packView = com.pokedaisy.app.companion.ui.PackDownloadView(title, packText(pack), working = p) }
+                    }
+                }
+                null
+            } catch (e: NativePacks.Failed) { e.reason }
+            runOnUiThread {
+                if (packAsk?.first !== pack) return@runOnUiThread
+                if (error == null) {
+                    packAsk = null
+                    packView = null
+                    then()
+                } else {
+                    packView = com.pokedaisy.app.companion.ui.PackDownloadView(title, packText(pack), error = tr(error))
+                }
+            }
+        }, "pokedaisy-pack").start()
+    }
+
+    /** WII KEYS: the Wii disc waiting for the player's keys.bin ([com.pokedaisy.app.wii.WiiKeys]), and why the last pick
+     * was refused. */
+    internal var wiiKeysFor by mutableStateOf<File?>(null)
+    internal var wiiKeysError by mutableStateOf<String?>(null)
+
+    private val pickWiiKeys = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val rom = wiiKeysFor
+        if (uri == null || rom == null || RomIntake.isOwn(this, uri)) return@registerForActivityResult
+        Thread({
+            val keys = com.pokedaisy.app.wii.WiiKeys
+            // At most a little past the real size: anything bigger isn't a keys.bin, and is never read whole.
+            val bytes = runCatching {
+                checkNotNull(contentResolver.openInputStream(uri)).use { input ->
+                    val buf = java.io.ByteArrayOutputStream()
+                    val chunk = ByteArray(4096)
+                    while (buf.size() <= keys.SIZE) { val n = input.read(chunk); if (n < 0) break; buf.write(chunk, 0, n) }
+                    buf.toByteArray()
+                }
+            }.getOrNull()
+            val problem = bytes?.let { runCatching { keys.install(this, it) }.getOrElse { com.pokedaisy.app.wii.WiiKeys.Problem.NOT_KEYS_BIN } }
+            runOnUiThread {
+                when {
+                    bytes == null -> wiiKeysError = tr("Couldn't read that file.")
+                    problem == com.pokedaisy.app.wii.WiiKeys.Problem.NOT_KEYS_BIN -> wiiKeysError = tr("That file isn't a keys.bin: BootMii's is exactly 1 KB.")
+                    problem == com.pokedaisy.app.wii.WiiKeys.Problem.NOT_RETAIL -> wiiKeysError = tr("These aren't a retail Wii's keys. Pick the keys.bin from your own Wii's BootMii backup.")
+                    else -> {
+                        wiiKeysFor = null
+                        wiiKeysError = null
+                        play(rom)
+                    }
+                }
+            }
+        }, "pokedaisy-wii-keys").start()
+    }
+
     private val pickTexturePack = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val rom = texturePackRom
         if (uri != null && rom != null && !RomIntake.isOwn(this, uri)) installTexturePack(rom, uri)
@@ -502,6 +582,8 @@ class LibraryActivity : ComponentActivity() {
         // Brought back on the bottom screen (its icon tapped there while open): over to the top one again.
         if (Screens.reopenOnMainDisplay(this)) return
         com.pokedaisy.app.companion.ui.OptionColors.inGame = false
+        // Back from a game: the library's live screen again, under the picture it held while the game opened.
+        window.decorView.post { dropLaunchCover() }
         com.pokedaisy.app.companion.i18n.L10n.apply(prefs.appLanguage, null)
         if (FeatureFlags.gameKits(this)) GameKitFiles.takeSuspect(this)?.let { suspectKit = it }
         // OFFICIAL KITS AUTO: our signed kits, now and then; a kit that came or went changes what the library reads.
@@ -609,7 +691,11 @@ class LibraryActivity : ComponentActivity() {
         if (!FeatureFlags.pcGames(this)) return emptyList()
         return PcGames.list(this).map { game ->
             com.pokedaisy.app.companion.ui.LibraryTool("PC", game.title.uppercase(), "A PC fan game", null) {
-                startActivity(Intent(this, PcGameActivity::class.java).putExtra(PcGameActivity.EXTRA_GAME, game.ini.path))
+                val start = { holdLookThen { startActivity(Intent(this, PcGameActivity::class.java).putExtra(PcGameActivity.EXTRA_GAME, game.ini.path)) } }
+                // No core of the player's own: the hosted one, downloaded once (NativePacks.PC_CORE).
+                val core = NativePacks.pack(this, NativePacks.PC_CORE)
+                if (!PcGames.hasOwnCore(this) && core != null && !NativePacks.ready(this, core)) askPack(core, tr("PC GAMES"), start)
+                else start()
             }
         }
     }
@@ -862,6 +948,22 @@ class LibraryActivity : ComponentActivity() {
                         }
                     },
                     onClose = { texturePack = null; texturePackRom = null },
+                )
+            }
+
+            packView?.let { view ->
+                com.pokedaisy.app.companion.ui.PackDownloadWindow(
+                    view, m, small,
+                    onDownload = ::downloadPack,
+                    onClose = { packAsk = null; packView = null },
+                )
+            }
+
+            wiiKeysFor?.let { rom ->
+                com.pokedaisy.app.companion.ui.WiiKeysWindow(
+                    romLabel(rom), wiiKeysError, m, small,
+                    onAdd = { pickWiiKeys.launch(arrayOf("application/octet-stream", "*/*")) },
+                    onClose = { wiiKeysFor = null; wiiKeysError = null },
                 )
             }
 
@@ -1469,19 +1571,27 @@ class LibraryActivity : ComponentActivity() {
         }
         // A 3DS cart is never read whole before it starts (no CRC: it's gigabytes); the game screen plays it.
         if (FeatureFlags.n3ds() && rom.extension.lowercase() in com.pokedaisy.app.n3ds.N3dsCart.EXTENSIONS) {
+            // A release build downloads the 3DS core on the first 3DS game (NativePacks).
+            com.pokedaisy.app.n3ds.N3dsNative.missingPack(this)?.let { askPack(it, tr("3DS GAMES")) { launch(rom) }; return }
             launch(rom)
             return
         }
         // A Wii disc (FeatureFlags.wii): its own game screen, played in place (never read whole).
         if (FeatureFlags.wii() && rom.extension.lowercase() in com.pokedaisy.app.wii.WiiDisc.EXTENSIONS &&
             com.pokedaisy.app.wii.WiiDisc.isDisc(rom)) {
+            // No console keys are built in: the player's own keys.bin first (WiiKeys).
+            if (!com.pokedaisy.app.wii.WiiKeys.present(this)) {
+                wiiKeysError = null
+                wiiKeysFor = rom
+                return
+            }
             secondScreen.dismiss()
             libraryPreferences.recordPlay(rom.absolutePath)
             val onMain = Screens.mainDisplayLaunch(this)
             val intent = Intent(this, com.pokedaisy.app.wii.WiiGameActivity::class.java)
                 .putExtra(com.pokedaisy.app.wii.WiiGameActivity.EXTRA_DISC, rom.absolutePath)
             if (onMain != null) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            startActivity(intent, onMain)
+            holdLookThen { startActivity(intent, onMain) }
             return
         }
         // A ROM whose CRC isn't known (or an archive) is read / unpacked first, off the UI thread: the game's window did
@@ -1510,7 +1620,48 @@ class LibraryActivity : ComponentActivity() {
         val intent = Intent(this, PokeDaisyActivity::class.java).putExtra(EXTRA_ROM, rom.absolutePath)
             .putExtra(EXTRA_LAUNCHED_FROM, CrashReports.LAUNCHED_FROM_LIBRARY)
         if (onMain != null) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        startActivity(intent, onMain)
+        holdLookThen { startActivity(intent, onMain) }
+    }
+
+    /** The library's own picture held over it while a game opens ([holdLookThen]); dropped in [onResume]. */
+    private var launchCover: android.widget.ImageView? = null
+
+    /**
+     * Runs [start] (a game's activity) with the library's last picture laid over the library: the game turns the shared
+     * in-game colours on as it resumes (OptionColors.inGame, GAME COLORS' hue), and the library, still on screen behind
+     * the opening game, redrew once in the game's colours (the user's report, 2026-11-29). The picture is a PixelCopy of
+     * the window, so it's exactly what was shown; with no picture the game starts all the same.
+     */
+    private fun holdLookThen(start: () -> Unit) {
+        val root = window.decorView as? android.view.ViewGroup
+        if (launchCover != null || root == null || root.width <= 0 || root.height <= 0) { start(); return }
+        val shot = runCatching { android.graphics.Bitmap.createBitmap(root.width, root.height, android.graphics.Bitmap.Config.ARGB_8888) }
+            .getOrNull() ?: run { start(); return }
+        var started = false
+        fun go() { if (!started) { started = true; start() } }
+        try {
+            android.view.PixelCopy.request(window, shot, { result ->
+                if (result == android.view.PixelCopy.SUCCESS && !isFinishing && launchCover == null) {
+                    val cover = android.widget.ImageView(this).apply {
+                        setImageBitmap(shot)
+                        scaleType = android.widget.ImageView.ScaleType.FIT_XY
+                        isClickable = true // nothing behind it takes a tap meanwhile
+                    }
+                    root.addView(cover, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
+                    launchCover = cover
+                    // A game that didn't open (the library still in front): the live library back, not a stuck picture.
+                    root.postDelayed({ if (isResumed && launchCover === cover) dropLaunchCover() }, 3000)
+                }
+                go()
+            }, android.os.Handler(mainLooper))
+        } catch (e: IllegalArgumentException) {
+            go()
+        }
+    }
+
+    private fun dropLaunchCover() {
+        launchCover?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }
+        launchCover = null
     }
 
     /** Blocking: fetches+caches [rom]'s cover over the network - its
@@ -1861,7 +2012,7 @@ class LibraryActivity : ComponentActivity() {
     /** Every window over the main screen (pass keys to them, not the launcher). */
     private val libraryDialogOpen
         get() = searching || pickingSort || addMenu || renaming != null || deleting != null || gameInfo != null || coverPickerFor != null ||
-            pendingImport != null || patcher.flow.step != null || texturePack != null || saveImports.pending != null || saveImports.importing != null || backupPick != null || updates.release != null || crashAsk ||
+            pendingImport != null || patcher.flow.step != null || texturePack != null || wiiKeysFor != null || packView != null || saveImports.pending != null || saveImports.importing != null || backupPick != null || updates.release != null || crashAsk ||
             (expandIntro && !crashAsk) || customizeIntroShown || battleStyleIntroShown || ssIntroShown || whatsNewShown || supportShown || seasonalShown ||
             raProxyAskShown
 

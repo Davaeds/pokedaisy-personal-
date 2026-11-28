@@ -1,6 +1,8 @@
 import com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
+import java.security.MessageDigest
+import java.util.zip.GZIPOutputStream
 import java.net.URI
 import java.nio.file.FileSystems
 import java.nio.file.Files
@@ -84,21 +86,21 @@ android {
         buildConfigField("String", "SCREENSCRAPER_DEV_PASSWORD", "\"${buildSecret("screenscraper.devPassword", "SCREENSCRAPER_DEV_PASSWORD")}\"")
         // The co-op relay this build starts on (empty = no relay: LAN and BY IP only); Settings can override it.
         buildConfigField("String", "COOP_RELAY_URL", "\"${buildSecret("coop.relayUrl", "COOP_RELAY_URL")}\"")
-        // ScreenScraper (game media, its setup step and the update's popup): off until the app has its developer login
-        // (FeatureFlags.screenScraper).
-        buildConfigField("boolean", "FEATURE_SCREENSCRAPER", featureFlag("screenScraper").toString())
-        // The two UI batches (FeatureFlags.settingsPlus / modernLook, companion.FlaggedFeatures): on for 1.7.0, with HOME.
-        // -Ppokedaisy.settingsPlus=false / modernLook=false still builds without them.
+        // ScreenScraper (game media, its setup step and the update's popup): on for 1.7.0 (FeatureFlags.screenScraper); its
+        // calls need the developer login from build secrets (screenscraper.devId / devPassword).
+        buildConfigField("boolean", "FEATURE_SCREENSCRAPER", featureFlag("screenScraper", default = true).toString())
+        // 1.7.0's batches (FeatureFlags, companion.FlaggedFeatures): on for 1.7.0 (2026-11-29, the user's call).
+        // -Ppokedaisy.<name>=false still builds without one.
         buildConfigField("boolean", "FEATURE_SETTINGS_PLUS", featureFlag("settingsPlus", default = true).toString())
-        buildConfigField("boolean", "FEATURE_MODERN_LOOK", featureFlag("modernLook").toString())
-        buildConfigField("boolean", "FEATURE_GAME_SETTINGS", featureFlag("gameSettings").toString())
-        buildConfigField("boolean", "FEATURE_HOME_TAB", featureFlag("homeTab").toString())
-        buildConfigField("boolean", "FEATURE_SHINY_HUNT", featureFlag("shinyHunt").toString())
-        buildConfigField("boolean", "FEATURE_SPOILER_FREE", featureFlag("spoilerFree").toString())
-        // The MISSIONS tab (FeatureFlags.missions): off until it has been tried on a device.
-        buildConfigField("boolean", "FEATURE_MISSIONS", featureFlag("missions").toString())
-        // Game kits (docs/plans/game-kits.md): files that teach the app a game, off until 1.7.0 (FeatureFlags.gameKits).
-        buildConfigField("boolean", "FEATURE_GAME_KITS", featureFlag("gameKits").toString())
+        buildConfigField("boolean", "FEATURE_MODERN_LOOK", featureFlag("modernLook", default = true).toString())
+        buildConfigField("boolean", "FEATURE_GAME_SETTINGS", featureFlag("gameSettings", default = true).toString())
+        buildConfigField("boolean", "FEATURE_HOME_TAB", featureFlag("homeTab", default = true).toString())
+        buildConfigField("boolean", "FEATURE_SHINY_HUNT", featureFlag("shinyHunt", default = true).toString())
+        buildConfigField("boolean", "FEATURE_SPOILER_FREE", featureFlag("spoilerFree", default = true).toString())
+        // The MISSIONS tab (FeatureFlags.missions): on for 1.7.0.
+        buildConfigField("boolean", "FEATURE_MISSIONS", featureFlag("missions", default = true).toString())
+        // Game kits (docs/plans/game-kits.md): files that teach the app a game, on for 1.7.0 (FeatureFlags.gameKits).
+        buildConfigField("boolean", "FEATURE_GAME_KITS", featureFlag("gameKits", default = true).toString())
         // RAOfflineProxy (achievements/RaOfflineProxy.kt): achievements through its local proxy, on for players since it was
         // tried on the Thor (FeatureFlags.raProxy); -Ppokedaisy.raProxy=false builds without it.
         buildConfigField("boolean", "FEATURE_RA_PROXY", featureFlag("raProxy", default = true).toString())
@@ -114,12 +116,13 @@ android {
         buildConfigField("String", "FIREBASE_PROJECT", "\"${buildSecret("firebase.project", "FIREBASE_PROJECT").ifEmpty { "pokedaisy" }}\"")
         buildConfigField("String", "FIREBASE_BUCKET", "\"${buildSecret("firebase.bucket", "FIREBASE_BUCKET")}\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${buildSecret("google.webClientId", "GOOGLE_WEB_CLIENT_ID")}\"")
-        buildConfigField("boolean", "FEATURE_MYSTERY_DUNGEON", featureFlag("mysteryDungeon").toString())
-        // ROM hacks' saves in the save editor, its trades and the cloud: off until they've been played more (FeatureFlags.saveEditorHacks).
-        buildConfigField("boolean", "FEATURE_SAVE_EDITOR_HACKS", featureFlag("saveEditorHacks").toString())
-        // 3DS games (Azahar, the n3ds module): only built in with the flag (settings.gradle.kts), off until they ship
-        // (FeatureFlags.n3ds).
-        buildConfigField("boolean", "FEATURE_N3DS", featureFlag("n3ds").toString())
+        // Mystery Dungeon games (FeatureFlags.mysteryDungeon): on for 1.7.0.
+        buildConfigField("boolean", "FEATURE_MYSTERY_DUNGEON", featureFlag("mysteryDungeon", default = true).toString())
+        // ROM hacks' saves in the save editor, its trades and the cloud: on for 1.7.0 (FeatureFlags.saveEditorHacks).
+        buildConfigField("boolean", "FEATURE_SAVE_EDITOR_HACKS", featureFlag("saveEditorHacks", default = true).toString())
+        // 3DS games (Azahar, the n3ds module): on since 1.7.0, Android only; `-Ppokedaisy.n3ds=false` builds without the
+        // module (settings.gradle.kts) and the games (FeatureFlags.n3ds).
+        buildConfigField("boolean", "FEATURE_N3DS", featureFlag("n3ds", default = true).toString())
         // Wii games (Dolphin, the wii module): only built in with the flag (settings.gradle.kts), off until they ship
         // (FeatureFlags.wii).
         buildConfigField("boolean", "FEATURE_WII", featureFlag("wii").toString())
@@ -265,6 +268,38 @@ val licensesAsset by tasks.registering {
         "XZ for Java - BSD Zero Clause" to "third_party/licenses/XZ-Java-0BSD.txt",
         "Bouncy Castle (co-op) - MIT" to "third_party/licenses/BouncyCastle-MIT.txt",
         "ANGLE (iOS build) - BSD 3-Clause" to "third_party/licenses/ANGLE-BSD-3-Clause.txt",
+    ).plus(
+        // 3DS games (the n3ds module, on since 1.7.0): Azahar and every external of it libpk_n3ds.so links or includes.
+        if (!featureFlag("n3ds", default = true)) emptyList() else listOf(
+            "Azahar (3DS games) - GNU GPL 2.0 or later" to "third_party/azahar/license.txt",
+            "Boost (in Azahar) - Boost Software License 1.0" to "third_party/azahar/externals/boost/LICENSE_1_0.txt",
+            "Crypto++ (in Azahar) - Boost Software License 1.0" to "third_party/azahar/externals/cryptopp/LICENSE",
+            "cubeb (in Azahar) - ISC" to "third_party/azahar/externals/cubeb/LICENSE",
+            "dynarmic (in Azahar) - 0BSD" to "third_party/azahar/externals/dynarmic/LICENSE.txt",
+            "mcl (in Azahar) - MIT" to "third_party/azahar/externals/dynarmic/externals/mcl/LICENSE",
+            "oaknut (in Azahar) - MIT" to "third_party/azahar/externals/oaknut/LICENSE",
+            "ENet (in Azahar) - MIT" to "third_party/azahar/externals/enet/LICENSE",
+            "FAAD2 (in Azahar) - GNU GPL 2.0 or later" to "third_party/azahar/externals/faad2/faad2/COPYING",
+            "fmt (in Azahar) - MIT" to "third_party/azahar/externals/fmt/LICENSE",
+            "glslang (in Azahar) - BSD 3-Clause and others" to "third_party/azahar/externals/glslang/LICENSE.txt",
+            "LibreSSL (in Azahar) - OpenSSL / SSLeay / ISC" to "third_party/azahar/externals/libressl/COPYING",
+            "LodePNG (in Azahar) - zlib" to "third_party/azahar/externals/lodepng/lodepng/LICENSE",
+            "sirit (in Azahar) - BSD 3-Clause" to "third_party/azahar/externals/sirit/sirit/LICENSE.txt",
+            "SoundTouch (in Azahar) - GNU LGPL 2.1" to "third_party/azahar/externals/soundtouch/COPYING.TXT",
+            "SPIRV-Tools (in Azahar) - Apache License 2.0" to "third_party/azahar/externals/spirv-tools/LICENSE",
+            "SPIRV-Headers (in Azahar) - MIT" to "third_party/azahar/externals/spirv-headers/LICENSE",
+            "Teakra (in Azahar) - MIT" to "third_party/azahar/externals/teakra/LICENSE",
+            "xxHash (in Azahar) - BSD 2-Clause" to "third_party/azahar/externals/xxHash/LICENSE",
+            "Zstandard (in Azahar) - BSD" to "third_party/azahar/externals/zstd/LICENSE",
+            "Vulkan Memory Allocator (in Azahar) - MIT" to "third_party/azahar/externals/vma/LICENSE.txt",
+            "Vulkan-Headers (in Azahar) - Apache License 2.0 / MIT" to "third_party/azahar/externals/vulkan-headers/LICENSE.md",
+            "nihstro (in Azahar) - BSD 3-Clause" to "third_party/azahar/externals/nihstro/license.txt",
+            "libyuv (in Azahar) - BSD 3-Clause" to "third_party/azahar/externals/libyuv/LICENSE",
+            "libadrenotools (in Azahar) - BSD 2-Clause" to "third_party/azahar/externals/libadrenotools/LICENSE",
+            "dds-ktx (in Azahar) - BSD 2-Clause" to "third_party/azahar/externals/dds-ktx/LICENSE",
+            "inih (in Azahar) - BSD 3-Clause" to "third_party/azahar/externals/inih/inih/LICENSE.txt",
+            "gamemode, JSON for Modern C++, glad (in Azahar)" to "third_party/licenses/Azahar-externals-notes.txt",
+        ),
     ).map { (name, path) -> name to rootProject.file(path) }
     inputs.files(parts.map { it.second })
     val out = layout.buildDirectory.file("generated/licenses/licenses.txt")
@@ -285,6 +320,51 @@ val pcPreloadsAsset by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("generated/pcPreloads/pc_preload"))
 }
 tasks.named("preBuild") { dependsOn(pcPreloadsAsset) }
+
+// 3DS games' core as a download (NativePacks.kt, the user's call for 1.7.0): release and benchmark builds leave
+// libpk_n3ds.so (35 MB) out of the APK and carry its name, size and SHA-256 instead (assets/native-packs/
+// n3ds.properties); the gzip goes beside the release's files (build/outputs/native-packs/, scripts/ci/android_release.sh
+// copies it into dist/) and is fetched through the site's counter, pokedaisy.com/dl/v<versionName>/<file>. Debug builds
+// keep it in. `-Ppokedaisy.n3dsDownload=false` keeps it in every build; `pokedaisy.packBaseUrl` points the download
+// elsewhere (a local server while testing).
+abstract class N3dsPackTask : DefaultTask() {
+    @get:InputFile abstract val library: RegularFileProperty
+    @get:Input abstract val baseUrl: Property<String>
+    @get:OutputDirectory abstract val assetsDir: DirectoryProperty
+    @get:OutputDirectory abstract val packDir: DirectoryProperty
+
+    @TaskAction fun write() {
+        val lib = library.get().asFile
+        val bytes = lib.readBytes()
+        val sha = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        val name = "libpk_n3ds-arm64-${sha.take(12)}.so.gz"
+        val out = packDir.get().asFile.apply { deleteRecursively(); mkdirs() }
+        val gz = File(out, name)
+        GZIPOutputStream(gz.outputStream()).use { it.write(bytes) } // no name or time in the header
+        val assets = File(assetsDir.get().asFile, "native-packs").apply { deleteRecursively(); mkdirs() }
+        File(assets, "n3ds.properties").writeText(
+            "file=libpk_n3ds.so\nurl=${baseUrl.get()}/$name\nsha256=$sha\nsize=${bytes.size}\ngzipSize=${gz.length()}\n",
+        )
+    }
+}
+val n3dsDownload = featureFlag("n3ds", default = true) && featureFlag("n3dsDownload", default = true)
+val n3dsPack = tasks.register<N3dsPackTask>("n3dsPack") {
+    dependsOn(":n3ds:stripReleaseDebugSymbols")
+    library.set(rootProject.layout.projectDirectory.file(
+        "n3ds/build/intermediates/stripped_native_libs/release/stripReleaseDebugSymbols/out/lib/arm64-v8a/libpk_n3ds.so"))
+    val version = android.defaultConfig.versionName
+    baseUrl.set(((findProperty("pokedaisy.packBaseUrl") ?: localProps?.getProperty("pokedaisy.packBaseUrl"))?.toString()
+        ?: "https://pokedaisy.com/dl") + "/v$version")
+    assetsDir.set(layout.buildDirectory.dir("generated/native-packs/assets"))
+    packDir.set(layout.buildDirectory.dir("outputs/native-packs"))
+}
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        if (!n3dsDownload || variant.buildType !in setOf("release", "benchmark")) return@onVariants
+        variant.packaging.jniLibs.excludes.add("**/libpk_n3ds.so")
+        variant.sources.assets?.addGeneratedSourceDirectory(n3dsPack, N3dsPackTask::assetsDir)
+    }
+}
 
 tasks.withType<Test> {
     // readNativeTelemetry's bag-read throttle (NativeReader.kt) caches its
@@ -339,7 +419,7 @@ dependencies {
     // The companion's screens (shared-ui/build.gradle.kts).
     implementation(project(":shared-ui"))
     // 3DS games' native library (libpk_n3ds.so), only with the n3ds flag: see settings.gradle.kts.
-    if (featureFlag("n3ds")) implementation(project(":n3ds"))
+    if (featureFlag("n3ds", default = true)) implementation(project(":n3ds"))
     // Wii games' native library (libpk_wii.so) and Dolphin's Sys data, only with the wii flag: see settings.gradle.kts.
     if (featureFlag("wii")) implementation(project(":wii"))
     implementation("androidx.core:core-ktx:1.13.1")

@@ -6,10 +6,6 @@ order: 12
 keywords: [game kit, kit, pdkit, unsupported game, rom hack, add support, official kit, community]
 ---
 
-> DRAFT, not published. Game kits are behind `FeatureFlags.gameKits` (off by default, for 1.7.0). When the flag goes,
-> move this page into `docs/manual/`, the `GAME KITS` words from `FLAGGED_SETTING_KEYWORDS` into `SETTING_KEYWORDS`, and
-> delete this note. The format part at the end is for kit authors; docs/plans/game-kits.md has how it's built.
-
 A game kit is a small file (it ends in `.pdkit`) that teaches PokéDaisy a game it doesn't support yet: a new ROM hack,
 a new version of one, or a game in another language. With its kit, the game gets the companion (party, bag, battle,
 Pokédex, map) like a game the app knows. Kits are for Game Boy Advance games, and for DS carts in another language (or

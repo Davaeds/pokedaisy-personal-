@@ -60,7 +60,8 @@ a dual-screen handheld it gets the bottom screen; on one screen it opens over th
 
 It opens on **HOME**: your party, the map, money, play time, badges, the clock and the battery on one page, with shortcuts to
 the tabs you use most, laid out for your screen. Also **BAG** (use and give items), **NUZLOCKE** (keeps score of a run), **CARD**,
-**STATES** (10 save-state slots) and **ACHIEVEMENTS** (RetroAchievements). You pick which tabs sit on the bar and what HOME shows.
+**STATES** (10 save-state slots), **ACHIEVEMENTS** (RetroAchievements) and, in Unbound, Lazarus, Super Mariomon, Odyssey and
+Rhythm, **MISSIONS** (the game's own mission log: every mission you've taken on, and Unbound's next story step). You pick which tabs sit on the bar and what HOME shows.
 
 ## On the game screen
 
@@ -188,7 +189,8 @@ In the works.
 
 ## Supported games
 
-Any Game Boy, Game Boy Color, GBA or DS game plays. The companion knows Red to Crystal, FireRed, LeafGreen, Emerald,
+Any Game Boy, Game Boy Color, GBA or DS game plays, and in the Android app the 3DS's Pokémon X, Y, Omega Ruby, Alpha
+Sapphire, Sun and Moon (US carts, decrypted dumps) too. The companion knows Red to Crystal, FireRed, LeafGreen, Emerald,
 Ruby and Sapphire in every language, Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2, and dozens of
 ROM hacks, **in the exact version listed** (another version shows a "not supported" notice). Drop your ROM into the
 [ROM check](https://pokedaisy.com/#check) to see what works with it: it never leaves your browser.
@@ -231,6 +233,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Ruby                           | ES/DE/FR/IT/JP, rev 0-1    |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Sapphire                       | USA, rev 0, 1 and 2        |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Sapphire                       | ES/DE/FR/IT/JP, rev 0-1    |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
+| Mystery Dungeon: Red Rescue Team | USA, Europe                |  ✅   | ✅  |   —    | ◐  |   —    |   —   |
 | Platinum (DS)                  | USA rev 0 / 1, Europe rev 10, FR/ES/DE rev 0 |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Diamond / Pearl (DS)           | USA rev 5                  |  ✅   | ✅  |   —    | ◐  |   —    |   —   |
 | HeartGold (DS)                 | USA, EU, every language    |  ✅   | ✅  |   —    | ✅  |   ✅    |  ✅   |
@@ -239,6 +242,8 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | White (DS)                     | USA/Europe, every language |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Black 2 (DS)                   | USA/Europe, every language |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | White 2 (DS)                   | USA/Europe, every language |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
+| Mystery Dungeon: Explorers of Sky (DS) | USA                        |  ✅   | ✅  |   —    | ◐  |   —    |   —   |
+| Mystery Dungeon: Explorers of Time / Darkness (DS) | USA, Europe                |  ✅   | ✅  |   —    | ◐  |   —    |   —   |
 | Origin HeartGold (DS)          | 4.0.3 English 1.0.0        |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Heartfelt Gold (DS)            | 1.0.15 (+ Zoomed In)       |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Sacred Gold (DS)               | 1.05 (+ Classic)           |  ✅   | ✅  |   —    | ✅  |   ✅    |   —   |
@@ -247,6 +252,10 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Blaze Black 2 Redux (DS)       | 1.4.1 (+ Classic, EVless)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Volt White 2 Redux (DS)        | 1.4.1 (+ Classic, EVless)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Boundless Black 2 (DS)         | 1.0                        |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
+| X / Y (3DS, Android only) | USA |  ✅   | ✅  |   —    | ◐  |   —    |   —   |
+| Omega Ruby / Alpha Sapphire (3DS, Android only) | USA rev 2 |  ✅   | ✅  |   —    | ◐  |   —    |   —   |
+| Sun / Moon (3DS, Android only) | USA |  ✅   | ✅  |   —    | ◐  |   —    |   —   |
+| X Legacy / Y Legacy (3DS, Android only) | 1.0 |  ✅   | ✅  |   —    | ◐  |   —    |   —   |
 | Unbound                        | 2.1.1.1                    |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Unbound                        | 2.1.1.1 French             |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Unbound                        | 2.1.1.1 Italian (patch v7) |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |

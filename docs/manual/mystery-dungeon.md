@@ -1,18 +1,10 @@
 ---
 title: Mystery Dungeon games
-summary: What the companion shows while you play Pokémon Mystery Dungeon: your team, the floor you're on, your jobs and your items.
+summary: "What the companion shows while you play Pokémon Mystery Dungeon: your team, the floor you're on, your jobs and your items."
 section: player
-order: 21
+order: 13
 keywords: [mystery dungeon, pmd, rescue team, explorers, dungeon, floor, belly, iq, jobs, job list, bulletin board, outlaw, toolbox, treasure bag]
 ---
-
-> DRAFT, not published. Mystery Dungeon support is behind `FeatureFlags.mysteryDungeon` (off by default), so this page
-> lives in `docs/manual-drafts/` and the manual doesn't list it. When the flag goes: move this file into `docs/manual/`,
-> set `order` to one after the Playing section's last page, add the four games to the supported games page and README's
-> table, add the search words to `synonyms.yml`, and add `Shot`s to `ui-preview/src/render/DocsShots.kt` for TEAM, DUNGEON
-> and JOBS. Those shots need an invented team (the invented creatures, no faces from a cart, invented dungeon names): the
-> real screens show the game's own names and faces, which the manual never does. No shots exist yet, so this page
-> references none. Delete this note when it moves.
 
 The Mystery Dungeon games aren't played like the main series: you lead a small rescue or exploration team through
 dungeons whose floors change every visit. The companion follows that. Instead of a party and battles it shows your team,

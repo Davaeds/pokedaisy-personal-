@@ -34,7 +34,8 @@ make release               # tags v1.2.0 on main and pushes the tag
 Then follow the tag's pipeline on GitLab (**Build > Pipelines**). Everything runs on your Mac, so it takes the Mac for
 a while (about an hour: CI, the ROM tests, every platform). When it's green, the release is a **draft**: the
 `stage-files` job's artifacts (**Browse**) hold `website/release-files/v1.2.0/` with every file
-(`PokeDaisy-1.2.0.apk`, the six Linux zips, the Windows zip, the 3DS app, CIA and QR code, the source archive, for a
+(`PokeDaisy-1.2.0.apk`, since 1.7.0 the 3DS games' core it downloads, `libpk_n3ds-arm64-<hash>.so.gz`, which must sit beside
+it under this exact tag and name or no 3DS game starts, the six Linux zips, the Windows zip, the 3DS app, CIA and QR code, the source archive, for a
 release the iOS IPA and `source.json`) and the `release-files.json` that lists them. Nothing is public yet. Look at them,
 then press **PUBLISH** (the `publish` job's play button). It:
 

@@ -4037,6 +4037,14 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
      */
     private fun load3ds(romFile: File) {
         val header = com.pokedaisy.app.n3ds.N3dsCart.header(romFile)
+        // Started from a frontend before the 3DS core was downloaded: the library offers the download.
+        if (com.pokedaisy.app.n3ds.N3dsNative.missingPack(this) != null) {
+            // A toast outlives the screen, which closes rather than stay black over a game that can't start.
+            android.widget.Toast.makeText(this, com.pokedaisy.app.companion.i18n.tr("Start this 3DS game from the library once first: 3DS games need a download."),
+                android.widget.Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
         if (header == null || !header.decrypted || !com.pokedaisy.app.n3ds.N3dsNative.available) {
             showHud(com.pokedaisy.app.companion.i18n.tr("This 3DS game can't start here."))
             return

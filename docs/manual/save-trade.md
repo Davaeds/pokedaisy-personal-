@@ -6,7 +6,7 @@ order: 8
 keywords: [3ds, nintendo 3ds, heartgold, soulsilver, platinum, diamond, pearl, ds save, nds save, save editor, edit save, editor, pc boxes, boxes, trade saves, trade, trading, transfer, move pokemon between games, bag, money, coins, held item, moves, save file, ivs, evs, nature, ability, shiny, gender, level, nickname, rename, friendship, pokedex, event, ticket, mystery gift, release, sort, search, party, pal park, migrate, migration, gba to ds, missing, what am i missing, complete pokedex, living dex, pokedex helper, trade back, trade and back, trade evolution, evolve by trade, collection, all my pokemon, every save, find a pokemon, poke transfer, poketransfer, black, white, black 2, white 2, gen 5, transfer lab]
 ---
 
-PokeDaisy can open a game's save file while the game is closed: you can tidy its PC, change your Pokémon, or move Pokémon between two of your games, the way a trade would. It works with FireRed, LeafGreen, Emerald, Ruby and Sapphire saves (and a randomized FireRed or Emerald, see [Randomized games](#randomized-games)), in English and the other Western languages, and with HeartGold, SoulSilver, Platinum, Black, White, Black 2 and White 2 saves on the DS (see [On the DS](#on-the-ds)). The 3DS app has it too (see [On the 3DS](#on-the-3ds)).
+PokeDaisy can open a game's save file while the game is closed: you can tidy its PC, change your Pokémon, or move Pokémon between two of your games, the way a trade would. It works with FireRed, LeafGreen, Emerald, Ruby and Sapphire saves (and some ROM hacks, see [ROM hacks](#rom-hacks)), in English and the other Western languages, and with HeartGold, SoulSilver, Platinum, Black, White, Black 2 and White 2 saves on the DS (see [On the DS](#on-the-ds)). The 3DS app has it too (see [On the 3DS](#on-the-3ds)).
 
 Everything the editor offers is something the game itself could have: a nature, a level or a move your Pokémon could really have, never a value the game would never make.
 
@@ -60,7 +60,7 @@ On iPhone and iPad, `MISSING` scans your supported GBA, Gen 4 and Gen 5 saves an
 
 ## On the DS
 
-A Diamond, Pearl, Platinum, HeartGold or SoulSilver save (the US carts of Diamond, Pearl and Platinum) opens the same way, with the same three pages. On `POKéMON` you get your party and all 18 boxes: move Pokémon between them, search, sort, rename boxes and release, and open a Pokémon's page to change its nickname, nature, ability, gender, shininess, IVs, EVs, level, friendship, moves and held item, with the same rules as above. The moves offered are the ones it could learn by level, TM or HM in your copy of the game (PokeDaisy reads them from it).
+A Diamond, Pearl, Platinum, HeartGold or SoulSilver save (the US carts of Diamond, Pearl and Platinum, and the hacks Renegade Platinum, Sacred Gold and Storm Silver) opens the same way, with the same three pages. On `POKéMON` you get your party and all 18 boxes: move Pokémon between them, search, sort, rename boxes and release, and open a Pokémon's page to change its nickname, nature, ability, gender, shininess, IVs, EVs, level, friendship, moves and held item, with the same rules as above. The moves offered are the ones it could learn by level, TM or HM in your copy of the game (PokeDaisy reads them from it).
 
 A held item works like the game's `GIVE` and `TAKE`: the item comes out of the bag, and the one it held goes back in. So you can only give an item the bag has, and the bag needs room for the one coming back.
 
@@ -96,9 +96,13 @@ Black, White, Black 2 and White 2 trade with each other the same way. A Pokémon
 
 The games' own trade rules apply. FireRed and LeafGreen only trade with Ruby, Sapphire and Emerald after the island part of their story, a game without its National Pokédex yet only takes Pokémon from its own regional one, and a party has to keep at least one Pokémon that isn't an egg. A Pokémon that evolves when traded evolves when it arrives, as it would with a cable. If you'd rather trade inside the games themselves, see [Link play](link-play.md).
 
-### Randomized games
+### ROM hacks
 
-The editor also opens the save of a randomized FireRed or Emerald. It reads the rules from the ROM it's played with (its Pokémon, moves, items and who learns what), so it only offers what that game could really have. A randomized game is still the original game underneath, so it trades with the others as before.
+The editor also opens saves of these ROM hacks: Unbound (and its French, Italian and Spanish translations), Radical Red, Amethyst, GS Chronicles, Sword and Shield Ultimate Plus, Gaia, Let's Go, Elysium, Clover, SoulGold (v1.1.4 and v1.2), Lazarus, Heart and Soul, Wishes of Tomorrow, Dreamstone Mysteries, Too Many Types 2, Emerald Legacy, Emerald Kaizo, Emerald Seaglass, Recharged Emerald (Rebalanced too), Glazed, Orange Islands, Ultra Violet, Ash Gray and FireRed Rocket Edition, and a randomized FireRed or Emerald. It reads each one's own rules from the ROM it's played with (its Pokémon, moves, items and who learns what), so it only offers what that hack could really have. A hack's save trades only with another save of the same hack, its `MISSING` follows the hack's own Pokédex, and Pal Park only takes Pokémon from the five original games. A randomized game is still the original game underneath, so it trades with the others as before.
+
+A hack's `BAG` has the pockets the hack has: Medicine in Recharged Emerald and Heart and Soul, Medicine and Battle Items in Dreamstone Mysteries and Too Many Types 2, Medicine, Held Items and Mega Stones in SoulGold. In the newer hacks a Pokémon's page also offers its hidden ability where the species has one, and the Pokédex is the hack's own. Unbound, Radical Red, Amethyst, GS Chronicles and Sword and Shield Ultimate Plus show all 25 of their PC boxes. Their boxes keep less than a party Pokémon does, so a Pokémon you put in a box loses its contest stats and ribbons and comes back with full PP, as it does in the game. Emerald Imperium, Team Rocket Edition 2026 and Generation 3 Evolved keep their whole save in one block with no backup copy, so the editor leaves them alone for now, and so do hacks that keep their Pokémon their own way (Elite Redux, Emerald Rogue and the like) and SoulGold v1.2.1.
+
+On the DS, Renegade Platinum, Sacred Gold, Storm Silver and the Redux games trade only with a save of the same hack (Sacred Gold with Storm Silver, Blaze Black 2 with Volt White 2), and Pal Park and Poké Transfer are for the original games. Heartfelt Gold and Origin HeartGold open too, with their bigger PC (30 and 24 boxes) and the newer Pokémon they add, and each trades only with another save of the same game.
 
 ### Trade and back
 

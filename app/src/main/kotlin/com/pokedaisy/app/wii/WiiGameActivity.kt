@@ -180,6 +180,12 @@ class WiiGameActivity : ComponentActivity() {
     }
 
     private fun start(disc: File) {
+        // No console keys are built in: without the player's keys.bin the disc can't be read (the library asks for it).
+        if (!WiiKeys.present(this)) {
+            Log.w(TAG, "no keys.bin: back to the library")
+            finish()
+            return
+        }
         running = true
         val gameId = WiiDisc.gameId(disc)
         this.gameId = gameId

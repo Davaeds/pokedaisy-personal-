@@ -13,6 +13,8 @@ on two screens and on one. Moves into docs/DEVELOPMENT.md (and the manual) once 
   it's on. Only decrypted dumps play (NCCH NoCrypto, which Pokemon X's is); an encrypted one gets a plain message.
 - **Behind a feature flag** (`FeatureFlags.n3ds`, off; `-Ppokedaisy.n3ds=true` / local.properties / marker
   `files/features/n3ds`), like co-op, until it's ready for players. No NEW tags / manual / website until then.
+  Shipped in 1.7.0's beta (2026-11-29, the user's call): on by default, the manual's `3ds-games.md` (Android only),
+  README's and the site's game list.
 - **Screens**: two screens = 3DS top on the top display, the touch screen on the bottom one, the companion swapping in
   over it (DS games' way). One screen = DS LAYOUT, default ONE SCREEN: the top screen fills the display and the touch
   screen floats in when the game wants it (rules per game, later) or by hand (HUD TOUCH, L2).
