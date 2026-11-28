@@ -24,8 +24,12 @@ companion in `SETTINGS` under `ACHIEVEMENTS`. The `RAOfflineProxy` row only show
 line tells you what's going on: whether the proxy is running, whether you're offline, and how many unlocks are waiting
 to be sent.
 
-PokeDaisy asks RAOfflineProxy where its proxy is each time a game starts, and only uses it while it's running. If you
-stop the proxy in the middle of a game, PokeDaisy goes back to talking to RetroAchievements itself. The choice is tied
+PokeDaisy checks whether RAOfflineProxy's proxy is running as it starts and every half minute or so after, and only
+uses it while it is. If you stop the proxy in the middle of a game, PokeDaisy goes back to talking to RetroAchievements
+itself, and picks the proxy up again once you start it.
+
+Don't swipe RAOfflineProxy away in your recent apps: on many devices that stops its proxy until you open it again, and
+then nothing is kept while you're offline. Press HOME to leave it instead. The choice is tied
 to the RAOfflineProxy app you have installed: if it's ever replaced by one from someone else, PokeDaisy stops using it
 and asks you again.
 

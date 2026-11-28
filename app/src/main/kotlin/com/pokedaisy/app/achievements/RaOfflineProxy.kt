@@ -105,7 +105,7 @@ object RaOfflineProxy {
     /** Stop using it (and don't ask again); requests go straight to the server from the next one on. */
     fun decline(context: Context) {
         Prefs(context).apply { raProxyPin = null; raProxyDeclined = true }
-        RetroAchievements.account.proxyHost = null
+        RetroAchievements.account.proxyChecked(null)
     }
 
     /**
@@ -126,13 +126,20 @@ object RaOfflineProxy {
      * Set [RaSession.proxyHost] for the game about to start: the chosen proxy's host while it runs, else none. Never
      * throws and waits at most [QUERY_TIMEOUT_MS]: a missing or broken proxy must not stop a game. Off the UI thread.
      */
-    fun applyForSession(context: Context) {
+    fun applyForSession(context: Context) = RetroAchievements.account.proxyChecked(lookup(context))
+
+    /**
+     * The chosen proxy's host while it runs, else null ([RaSession.proxyLookup]: also asked before the sign-in at the
+     * app's start and every 30 s before a request). Never throws; waits at most [QUERY_TIMEOUT_MS]. Off the UI thread.
+     */
+    fun lookup(context: Context): String? {
         val host = runCatching {
             if (FeatureFlags.raProxy(context) && isChosen(context)) queryHost(context) else null
         }.onFailure { Log.w(TAG, "status failed: ${it.message}") }.getOrNull()
-        val session = RetroAchievements.account
-        if (session.proxyHost != host) Log.i(TAG, if (host != null) "achievements through RAOfflineProxy at $host" else "straight to RetroAchievements")
-        session.proxyHost = host
+        if (RetroAchievements.account.proxyHost != host) {
+            Log.i(TAG, if (host != null) "achievements through RAOfflineProxy at $host" else "straight to RetroAchievements")
+        }
+        return host
     }
 
     private fun queryHost(context: Context): String? = RaProxy.hostFromStatus(queryStatus(context))

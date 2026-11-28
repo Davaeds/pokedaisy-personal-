@@ -18,4 +18,5 @@ object RaOfflineProxy {
     fun set(context: Context, on: Boolean) { choice.value = RaProxy.Choice(on, running) }
     fun shouldAsk(context: Context): Boolean = false
     fun applyForSession(context: Context) {}
+    fun lookup(context: Context): String? = null
 }

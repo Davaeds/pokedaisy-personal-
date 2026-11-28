@@ -57,13 +57,21 @@ no config file to patch, and rcheevos already lets the host change.
 - Its game cache hashes ROMs in its watched folders with rcheevos' own methods, so a GBA / GB / DS game cached there is the one we ask
   for. A zipped ROM: we hash the ROM inside (`RomIdentity.raHash`), as RetroArch does; check the proxy does the same.
 
-## To check on a device
+## Tried on the Thor (2026-11-29)
 
-- Online through the proxy: sign-in, a set loads, an unlock, a leaderboard, badges (they come back as `http://127.0.0.1:8080/Badge/...`).
-- Offline (Wi-Fi off) after one online run: the set loads from the proxy, an unlock pops, the proxy lists it pending, and it reaches
-  RetroAchievements after Wi-Fi is back.
-- The proxy stopped mid-game: PokeDaisy goes back to the server (or shows its usual offline notice) without a hang.
-- A cold start offline: the token login waits on the game start (`onCoreStarted` asks again), which now goes through the proxy.
+RAOfflineProxy 3.1.0-alpha1 beside RetroArch, Dolphin and PPSSPP (so its start check passed), the dev app with the flag on:
+
+- Online: the sign-in, FireRed's sets (1.7 MB) and the session start go through the proxy, which keeps copies.
+- Offline, the app still open: the set comes from the proxy's copy (`Cache HIT`), the session start is the proxy's own,
+  its pings answered offline; no failed request, no offline notice.
+- Offline from a cold start: first try showed the gap: the sign-in at the app's start went to the server before the proxy
+  was looked up, so the proxy never had a sign-in to answer with. Fixed: `RaSession.proxyLookup` asks before each request
+  to the server, at most every 30 s (`RaProxyRoutingTest`). Then: the sign-in and the set came from the proxy offline,
+  and a proxy started after PokeDaisy was picked up by its next retry.
+- Swiping RAOfflineProxy away in the Thor's recents force-stops it, and its proxy doesn't come back by itself
+  (`shouldBeRunning` true, `running` false): the manual draft says to press HOME instead.
+- Not tried: an unlock made offline, held by the proxy and sent once back online (the proxy's own part; PokeDaisy sends
+  the same `awardachievement` RetroArch does).
 
 ## Other ports
 
