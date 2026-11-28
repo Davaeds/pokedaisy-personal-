@@ -24,6 +24,21 @@ data class PcFns(
     /** CRC32 of [setupScript]'s and [pcFn]'s first 32 bytes. */
     val codeCrcs: List<Long>,
     val script: Long = 0x0203FFF4L,
+    /** Where the game inlines its one-byte field lock rather than exposing a callable check. */
+    val fieldLockFlag: Long = 0,
+    /** Verify the injected script's scratch space on the exact builds that use a guarded profile. */
+    val requireFreeScratch: Boolean = false,
+    /** The game's own portable-PC menu setup, where it does not use an injected script. */
+    val nativeMenu: NativePcMenu? = null,
+)
+
+data class NativePcMenu(
+    val callback2Address: Long,
+    val fieldCallback2: Long,
+    val battleFlagAddress: Long,
+    val mapTypeAddress: Long,
+    val mapAllowed: Long,
+    val unlocked: Long,
 )
 
 // PC_FIRERED_REV1 / _LEAFGREEN_REV0 / _REV1 / _EMERALD are records in gamedata/gen3/records/ (GameDataRecordsGen.kt).
@@ -38,6 +53,9 @@ val PC_EMERALD_LEGACY = PcFns(0x0809A294L, 63, 0x081E1168L, 0x080CACA1L, listOf(
 /** Whether the running ROM has [pc]'s code and its specials entry where expected. */
 fun pcCodeMatches(pc: PcFns, read: (addr: Long, len: Int) -> ByteArray): Boolean {
     fun crc(a: Long) = crc32(read(a and 1L.inv(), 32))
+    pc.nativeMenu?.let { menu ->
+        return listOf(crc(pc.pcFn), crc(menu.fieldCallback2), crc(menu.mapAllowed), crc(menu.unlocked)) == pc.codeCrcs
+    }
     val entry = read(pc.specials + 4L * pc.special, 4).let { b -> (0..3).fold(0L) { v, i -> v or ((b[i].toLong() and 0xFF) shl (8 * i)) } }
     return entry == pc.pcFn && listOf(crc(pc.setupScript), crc(pc.pcFn)) == pc.codeCrcs
 }
@@ -60,17 +78,34 @@ fun openPc(fns: FieldItemFns, busy: Boolean, g: GameCalls): ItemUseResult {
     val pc = fns.pc ?: return ItemUseResult.FAILED
     return runCatching {
         if (!fieldItemCodeMatches(fns, g::read) || !pcCodeMatches(pc, g::read)) return ItemUseResult.FAILED
-        if (busy || g.call(fns.fieldControlsLocked) != 0L) return ItemUseResult.NOT_NOW
+        if (busy) return ItemUseResult.NOT_NOW
+        val nativeMenu = pc.nativeMenu
+        if (nativeMenu != null &&
+            (u32le(g.read(nativeMenu.callback2Address, 4), 0) != nativeMenu.fieldCallback2 ||
+                g.read(nativeMenu.battleFlagAddress, 1).single().toInt() and 2 != 0)
+        ) return ItemUseResult.NOT_NOW
+        val locked = if (pc.fieldLockFlag != 0L) g.read(pc.fieldLockFlag, 1).singleOrNull() != 0.toByte()
+            else fns.fieldControlsLocked == 0L || g.call(fns.fieldControlsLocked) != 0L
+        if (locked) return ItemUseResult.NOT_NOW
+        if (nativeMenu != null) {
+            val mapType = g.read(nativeMenu.mapTypeAddress, 1).single().toInt() and 0xFF
+            if (g.call(nativeMenu.mapAllowed, mapType) <= 0 || g.call(nativeMenu.unlocked) <= 0) return ItemUseResult.NOT_NOW
+            return if (g.call(pc.pcFn) < 0) ItemUseResult.FAILED else ItemUseResult.USED
+        }
         // The game's whole PC menu (PcMenuScript), where its RAM is known to be free; else the storage alone.
         pcMenuScript(pc, g)?.let { menu ->
             if (!g.write(PcMenuScript.RAM, menu)) return ItemUseResult.FAILED
-            g.call(pc.setupScript, PcMenuScript.RAM.toInt())
-            return ItemUseResult.USED
+            return if (g.call(pc.setupScript, PcMenuScript.RAM.toInt()) < 0L) ItemUseResult.FAILED else ItemUseResult.USED
         }
         // lockall; special N; waitstate; releaseall; end (Gen 3's script opcodes, the same in both engines).
         val script = byteArrayOf(0x69, 0x25, pc.special.toByte(), (pc.special shr 8).toByte(), 0x27, 0x6B, 0x02)
+        if (pc.requireFreeScratch) {
+            val there = g.read(pc.script, script.size)
+            if (!there.contentEquals(script) && (there.size != script.size || there.any { it != 0.toByte() })) {
+                return ItemUseResult.NOT_NOW
+            }
+        }
         if (!g.write(pc.script, script)) return ItemUseResult.FAILED
-        g.call(pc.setupScript, pc.script.toInt())
-        ItemUseResult.USED
+        if (g.call(pc.setupScript, pc.script.toInt()) < 0L) ItemUseResult.FAILED else ItemUseResult.USED
     }.getOrElse { ItemUseResult.FAILED }
 }

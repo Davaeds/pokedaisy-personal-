@@ -27,7 +27,9 @@ class RomIdentityReader(
     } == true
     fun looksLikeRom(): Boolean = readAt(0xB2, 1)?.firstOrNull() == 0x96.toByte() ||
         (TelemetrySampler.GAME_BOY_SUPPORT && isGameBoy()) || (TelemetrySampler.NDS_SUPPORT && isNds())
-    fun headerTitle(): String? = readAt(0xA0, 12)?.takeIf { it.size == 12 }?.let {
+    fun headerTitle(): String? = cartridgeTitle(0xA0)
+    fun ndsTitle(): String? = cartridgeTitle(0x00)
+    private fun cartridgeTitle(at: Long): String? = readAt(at, 12)?.takeIf { it.size == 12 }?.let {
         asciiString(it).trimEnd('\u0000', ' ').takeIf { title -> title.all { c -> c in ' '..'~' } }
     }
     fun ndsHeaderTitle(): String? = readAt(0x00, 12)?.takeIf { it.size == 12 }?.let {

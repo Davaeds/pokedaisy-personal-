@@ -42,7 +42,7 @@ enum class GameKind { FIRERED, EMERALD, UNBOUND, GAIA, RADICAL_RED, ODYSSEY, HEA
     /** Pokemon Mystery Dungeon: Explorers of Sky (DS): [readPmdSkyTelemetry], PmdSky*Gen.kt (from the player's cart). */
     PMD_SKY,
     /** Explorers of Time / Darkness (DS, US): Sky's reader at their own addresses ([readPmdTdTelemetry]), PmdTd*Gen.kt. */
-    PMD_TIME, PMD_DARKNESS }
+    PMD_TIME, PMD_DARKNESS, CRESTFALL, PETALBURG_DYNASTY, MERCURY }
 
 /** A Pokemon Mystery Dungeon game: a rescue team and dungeon floors, not a party and battles. */
 val GameKind?.isPmd: Boolean get() = this == GameKind.PMD_RED || this == GameKind.PMD_SKY || isPmdTd
@@ -304,7 +304,7 @@ fun fireRedHackFor(cfg: NativeConfig?): HackText? = when {
 var fireRedHack: HackText? = null
 
 /** The running game is a FireRed hack edited in place ([fireRedHack]), its text laid over FireRed's. */
-val runningFireRedHack: HackText? get() = fireRedHack?.takeIf { activeGame == GameKind.FIRERED }
+val runningFireRedHack: HackText? get() = fireRedHack?.takeIf { activeGame == GameKind.FIRERED || activeGame == GameKind.MERCURY }
 
 /** The running game's bag counts its items (Elite Redux's keeps one "owned" bit per item: [ItemFlagsBag]). */
 val bagHasCounts: Boolean get() = activeGame != GameKind.ELITE_REDUX
@@ -325,6 +325,12 @@ var emeraldHack: HackText? = null
 
 /** The running game is an Emerald hack with its own text ([emeraldHack]), laid over Emerald's. */
 val runningEmeraldHack: HackText? get() = emeraldHack?.takeIf { activeGame == GameKind.EMERALD }
+
+internal val GameKind?.usesMappedExpansion: Boolean
+    get() = this == GameKind.CRESTFALL || this == GameKind.PETALBURG_DYNASTY ||
+        (this == GameKind.HEART_AND_SOUL && activeNativeConfig === NATIVE_HEART_AND_SOUL_DE)
+
+internal val mappedExpansionText: HackText? get() = emeraldHack?.takeIf { activeGame.usesMappedExpansion }
 
 /** Recharged Emerald is running: its own party menu, backdrop, region map and map heads (RomArt's RE_*). Modern Emerald,
  * the other Emerald rebuild with its own text, kept Emerald's art. */
@@ -359,7 +365,7 @@ val readsRomRegionMap: Boolean get() = when {
     // Game Boy and DS games: never a GBA ROM's map (Crystal Clear after Unbound drew Unbound's).
     activeGame.isGameBoyGame || activeGame.isDsGame -> false
     // Recharged Yellow is a rebuild: FireRed 1.0's literal pools RomRegionMap follows aren't its code.
-    activeGame == GameKind.RECHARGED_YELLOW -> false
+    activeGame == GameKind.RECHARGED_YELLOW || activeGame == GameKind.MERCURY || activeGame.usesMappedExpansion -> false
     activeGame == GameKind.FIRERED -> runningFireRedHack?.ownRegionMap == true
     else -> true
 }
@@ -370,6 +376,7 @@ private inline val gaia get() = activeGame == GameKind.GAIA
 private inline val radicalRed get() = activeGame == GameKind.RADICAL_RED
 private inline val amethyst get() = activeGame == GameKind.AMETHYST
 private inline val odyssey get() = activeGame == GameKind.ODYSSEY
+private inline val mercury get() = activeGame == GameKind.MERCURY
 // Pokémon Sword and Shield Ultimate Plus: Galar on CFRU, its own names (gen_cfru_tables.py sword_shield).
 private inline val swordShield get() = activeGame == GameKind.SWORD_SHIELD
 // A FireRed or Emerald hack's own text over the shared tables (their species / move / item ids are the same).
@@ -433,6 +440,7 @@ var teamRocketV3 = false
 
 val activeSpeciesNames: Map<Int, String> get() = localText?.species ?: when {
     pmd -> if (pmdSky) speciesNamesPmdSky else if (pmdTd) speciesNamesPmdTd else speciesNamesPmdRed
+    mercury -> runningFireRedHack?.species.orEmpty()
     black -> NdsArt.names?.speciesMerged ?: speciesNamesBlack
     gen4 -> NdsArt.names?.speciesMerged ?: speciesNamesPlatinum   // the cart's own words (GitHub #230)
     pureRgb -> speciesNamesPureRgb
@@ -452,12 +460,13 @@ val activeSpeciesNames: Map<Int, String> get() = localText?.species ?: when {
     amethyst -> if (amethystV141) speciesNamesAmethystV141 else speciesNamesAmethyst
     celia -> speciesNamesCelia
     tmt2 -> speciesNamesTmt2
+    activeGame.usesMappedExpansion -> mappedExpansionText?.species.orEmpty()
     hns -> speciesNamesHns
     lazarus -> speciesNamesLazarus
     soulGold -> speciesNamesSoulGold
     glazed -> speciesNamesGlazed
     imperium -> speciesNamesImperium
-    quetzal -> if (quetzalNames.species != 0) speciesNamesQuetzalSpanish else speciesNamesQuetzal
+    quetzal -> if (quetzalNames.species != 0) speciesNamesQuetzalSpanish else runningQuetzalGermanText?.species ?: speciesNamesQuetzal
     rowe -> speciesNamesRowe
     orangeIslands -> speciesNamesOrangeIslands
     swordShield -> speciesNamesSwordShield
@@ -478,8 +487,11 @@ val activeSpeciesNames: Map<Int, String> get() = localText?.species ?: when {
     monomyth -> speciesNamesMonomyth
     else -> frHack?.speciesMerged ?: speciesNames
 }
+internal var soulGoldGermanMoves: Map<Int, MoveInfo>? = null
+
 val activeMoveData: Map<Int, MoveInfo> get() = localText?.moveData ?: when {
     pmd -> if (pmdSky) moveDataPmdSky else if (pmdTd) moveDataPmdTd else moveDataPmdRed
+    mercury -> runningFireRedHack?.moves.orEmpty()
     redux -> b2Hack?.moveData ?: NdsArt.names?.movesMerged ?: moveDataBlack
     black -> NdsArt.names?.movesMerged ?: moveDataBlack
     origin -> OriginHeartGold.data?.moveData ?: NdsArt.names?.movesMerged ?: moveDataPlatinum
@@ -498,10 +510,11 @@ val activeMoveData: Map<Int, MoveInfo> get() = localText?.moveData ?: when {
     unbound -> moveDataUnbound
     celia -> moveDataCelia
     tmt2 -> moveDataTmt2
+    activeGame.usesMappedExpansion -> mappedExpansionText?.moves.orEmpty()
     hns -> moveDataHns
     lazarus -> moveDataLazarus
     seaglass -> moveDataSeaglass
-    soulGold -> moveDataSoulGold
+    soulGold -> soulGoldGermanMoves.takeIf { activeNativeConfig === NATIVE_SOULGOLD_V1_2_DE_ALPHA1 } ?: moveDataSoulGold
     rogue -> moveDataRogue
     radicalRed -> moveDataRadicalRed
     glazed -> moveDataGlazed
@@ -530,6 +543,7 @@ val activeMoveData: Map<Int, MoveInfo> get() = localText?.moveData ?: when {
 }
 val activeItemNames: Map<Int, String> get() = localText?.items ?: when {
     pmd -> if (pmdSky) itemNamesPmdSky else if (pmdTd) itemNamesPmdTd else itemNamesPmdRed
+    mercury -> runningFireRedHack?.items.orEmpty()
     black2 -> NdsArt.names?.itemsMerged(false) ?: (itemNamesBlack + itemNamesBlack2Added)
     black -> NdsArt.names?.itemsMerged(false) ?: itemNamesBlack
     heartGold -> NdsArt.names?.itemsMerged(true) ?: itemNamesHeartGold
@@ -548,6 +562,7 @@ val activeItemNames: Map<Int, String> get() = localText?.items ?: when {
     seaglass -> itemNamesSeaglass
     celia -> itemNamesCelia
     tmt2 -> itemNamesTmt2
+    activeGame.usesMappedExpansion -> mappedExpansionText?.items.orEmpty()
     hns -> itemNamesHns
     lazarus -> itemNamesLazarus
     soulGold -> if (soulGoldV12) itemNamesSoulGoldV12 else itemNamesSoulGold
@@ -578,6 +593,7 @@ val activeItemNames: Map<Int, String> get() = localText?.items ?: when {
 }
 val activeSpeciesTypeData: Map<Int, SpeciesTypes> get() = when {
     pmd -> if (pmdSky) speciesTypeDataPmdSky else if (pmdTd) speciesTypeDataPmdTd else speciesTypeDataPmdRed
+    mercury -> runningFireRedHack?.types.orEmpty()
     redux -> b2Hack?.speciesTypes ?: speciesTypesBlack
     black -> speciesTypesBlack
     origin -> OriginHeartGold.data?.speciesTypes ?: speciesTypesPlatinum
@@ -593,6 +609,7 @@ val activeSpeciesTypeData: Map<Int, SpeciesTypes> get() = when {
     crystal -> speciesTypeDataCrystal
     unbound -> speciesTypeDataUnbound
     tmt2 -> speciesTypeDataTmt2
+    activeGame.usesMappedExpansion -> mappedExpansionText?.types.orEmpty()
     hns -> speciesTypeDataHns
     lazarus -> speciesTypeDataLazarus
     seaglass -> speciesTypeDataSeaglass
@@ -630,6 +647,7 @@ private val speciesTypeDataEmeraldLegacy: Map<Int, SpeciesTypes> by lazy {
 }
 private const val SPECIES_DEOXYS = 410
 val activeTypeEffectiveness: Map<Int, Int> get() = when {
+    mercury -> emptyMap() // The cartridge's active matchup table has not been mapped.
     // A PC fan game: the chart its own data sends.
     pcGame -> PcGameTypes.chart
     // Origin HeartGold: Gen 6's chart, Fairy as 9, read from its cart.
@@ -666,7 +684,7 @@ val activeTypeEffectiveness: Map<Int, Int> get() = when {
     wishes -> typeEffectivenessWishes
     ceruleum -> typeEffectivenessCeruleum
     recordKeepers -> typeEffectivenessRecordKeepers
-    gen3Evolved -> typeEffectivenessGen3Evolved
+    gen3Evolved || activeGame.usesMappedExpansion -> typeEffectivenessGen3Evolved
     hnsLegends -> typeEffectivenessHnsLegends
     dreamstone -> typeEffectivenessDreamstone
     monomyth -> typeEffectivenessMonomyth
@@ -706,7 +724,7 @@ val activeTypeNames: Map<Int, String> get() = when {
     wishes -> typeNamesWishes
     ceruleum -> typeNamesCeruleum
     recordKeepers -> typeNamesRecordKeepers
-    gen3Evolved -> typeNamesGen3Evolved
+    gen3Evolved || activeGame.usesMappedExpansion -> typeNamesGen3Evolved
     hnsLegends -> typeNamesHnsLegends
     dreamstone -> typeNamesDreamstone
     monomyth -> typeNamesMonomyth
@@ -714,6 +732,7 @@ val activeTypeNames: Map<Int, String> get() = when {
 }
 val activeMapSecData: Map<Int, MapSecInfo> get() = localText?.mapSecData ?: when {
     pmd -> emptyMap()   // no region map: the place is the dungeon floor (Telemetry.mapSecName)
+    mercury -> emptyMap()
     gen4 -> emptyMap()   // no region map yet: the place comes from the map header (Telemetry.mapSecName)
     pureRgb -> mapSecDataPureRgb
     brown -> if (brownV601) mapSecDataBrownV601 else mapSecDataBrown
@@ -728,6 +747,7 @@ val activeMapSecData: Map<Int, MapSecInfo> get() = localText?.mapSecData ?: when
     emerald -> runningEmeraldHack?.emeraldMapSecsMerged ?: mapSecDataEmerald
     seaglass || tmt2 -> mapSecDataEmerald
     // Own regions' names, text-only (no region-map image yet).
+    activeGame.usesMappedExpansion -> emptyMap()
     hns -> mapSecDataHns
     lazarus -> mapSecDataLazarus
     soulGold -> mapSecDataSoulGold
@@ -791,6 +811,10 @@ internal val regionLayoutsQuetzal: List<RegionLayout> by lazy {
 @Volatile
 var quetzalNames = QuetzalNames()
 
+@Volatile
+internal var quetzalGermanText: QuetzalGermanText? = null
+private val runningQuetzalGermanText get() = quetzalGermanText.takeIf { activeNativeConfig === NATIVE_QUETZAL_DE_V1 }
+
 private val speciesNamesQuetzalSpanish by lazy { speciesNamesQuetzal + speciesNamesQuetzalEs }
 private val moveDataQuetzalEs by lazy { moveDataQuetzal.renamed(moveNamesQuetzalEs) }
 private val moveDataQuetzalLa by lazy { moveDataQuetzal.renamed(moveNamesQuetzalLa) }
@@ -807,11 +831,11 @@ private fun Map<Int, MapSecInfo>.renamedSecs(names: Map<Int, String>) = mapValue
 private val mapSecDataRechargedYellow by lazy { mapSecData.renamedSecs(mapSecNamesRechargedYellow) }
 
 private fun quetzalMoves(lang: Int) = if (quetzalV084) when (lang) { 1 -> moveDataQuetzalV084Es; 2 -> moveDataQuetzalV084La; else -> moveDataQuetzalV084 }
-    else when (lang) { 1 -> moveDataQuetzalEs; 2 -> moveDataQuetzalLa; else -> moveDataQuetzal }
+    else when (lang) { 1 -> moveDataQuetzalEs; 2 -> moveDataQuetzalLa; else -> runningQuetzalGermanText?.moves ?: moveDataQuetzal }
 private fun quetzalItems(lang: Int) = when (lang) {
     1 -> itemNamesQuetzalSpanish
     2 -> if (quetzalV1) itemNamesQuetzalLatamV1 else itemNamesQuetzalLatam
-    else -> itemNamesQuetzal
+    else -> runningQuetzalGermanText?.items ?: itemNamesQuetzal
 }
 private val itemNamesQuetzalLatamV1 by lazy { itemNamesQuetzalLatam + itemNamesQuetzalLaV1Changes }
 
@@ -844,6 +868,7 @@ private val regionMapImagesSeaglass = arrayOf("seaglass")
 private val regionMapImagesRechargedEmerald = arrayOf("recharged_emerald")
 
 val activeRegionMapImages: Array<String> get() = when {
+    mercury || activeGame.usesMappedExpansion -> emptyArray()
     redBlue && gen1Gen2Graphics -> arrayOf(Gen1Art.RED_GEN2_GRAPHICS_TOWN_MAP_NAME)
     redBlue -> arrayOf(Gen1Art.RED_BLUE_TOWN_MAP_NAME)   // Red's / Blue's town map, in their own colours (Gen1Art)
     greenJp -> arrayOf(Gen1Art.GREEN_TOWN_MAP_NAME)   // Green's own, from its ROM (Gen1Art)
@@ -956,6 +981,7 @@ fun GameKind.displayName(): String = when (this) {
     GameKind.GAIA -> "Pokémon Gaia"
     GameKind.RADICAL_RED -> "Pokémon Radical Red"
     GameKind.ODYSSEY -> "Pokémon Odyssey"
+    GameKind.MERCURY -> "Pokémon Mercury"
     GameKind.HEART_AND_SOUL -> "Pokémon Heart and Soul"
     GameKind.LAZARUS -> "Pokémon Lazarus"
     GameKind.ROWE -> "Pokémon R.O.W.E."
@@ -978,6 +1004,8 @@ fun GameKind.displayName(): String = when (this) {
     GameKind.OOPS_ALL_EEVEES -> "Pokémon Oops All Eevees!"
     GameKind.ELITE_REDUX -> "Pokémon Elite Redux"
     GameKind.TEAM_ROCKET -> "Pokémon Team Rocket Edition: Dragonsden Version"
+    GameKind.CRESTFALL -> "Pokémon Crestfall"
+    GameKind.PETALBURG_DYNASTY -> "Pokémon Petalburg Dynasty"
     GameKind.WISHES -> "Pokémon Wishes of Tomorrow"
     GameKind.CERULEUM -> "Pokémon Ceruleum"
     GameKind.RECORDKEEPERS -> "Pokémon RecordKeepers"

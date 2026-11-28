@@ -47,9 +47,9 @@ private const val ACCENTED = "ÀÁÂÃÄÅÇÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜ
 private const val UNACCENTED = "AAAAAACEEEEIIIINOOOOOUUUUYaaaaaaceeeeiiiinooooouuuuyyAaAaAaCcCcCcCcDdEeEeEeEeEeGgGgGgGgHhIiIiIiIiIJjKkLlLlLlNnNnNnOoOoOoRrRrRrSsSsSsSsTtTtUuUuUuUuUuUuWwYyYZzZzZzOoUuAaIiOoUuUuUuUuUuAaAaGgKkOoOojGgNnAaAaAaEeEeIiIiOoOoRrRrUuUuSsTtHhAaEeOoOoOoOoYy"
 
 // As the games spell them: Unbound FR cuts its name short, Team Rocket Edition 2026's ROM has "Lioflización".
-private val FREEZE_DRY = setOf("FREEZEDRY", "LYOPHILISAT", "LYOPHILISATION", "LIOFILIZACION", "LIOFLIZACION")
+private val FREEZE_DRY = setOf("FREEZEDRY", "LYOPHILISAT", "LYOPHILISATION", "LIOFILIZACION", "LIOFLIZACION", "GEFRIERTROCKNER")
 private val FLYING_PRESS = setOf("FLYINGPRESS", "PLANCHAVOLADORA", "PLVOLADORA")
-private val THOUSAND_ARROWS = setOf("THOUSANDARROWS", "MILFLECHAS")
+private val THOUSAND_ARROWS = setOf("THOUSANDARROWS", "MILFLECHAS", "TAUSENDPFEILE")
 // Revelation Dance in the hacks' spellings: English, Spanish (Team Rocket Edition 3's cut "DANZA DESP.", Quetzal's two),
 // French Unbound's.
 private val REVELATION_DANCE = setOf("REVELATIONDANCE", "DANZADESP", "DANZADESPERTAR", "DANZAREVELACION", "DANSEEVEIL")

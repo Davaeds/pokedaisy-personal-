@@ -115,3 +115,36 @@ summarySelectMode = 4
 summaryMainCb = 0x081DD5E1
 pokedex = 'POKEDEX_HEART_AND_SOUL'
 guideTables = 'GUIDE_TABLES_HEART_AND_SOUL'
+
+# Heart & Soul Deutsch (CRC32 DCC4406E), an expansion 1.15.2 build.
+# Runtime captures of the field, native menus and movement confirmed the
+# party, gMain counters, save coordinates, map header and six bag pockets.
+# The English v2.0.6 gMain address lands in changing audio memory here.
+# The separate battle layout below was checked in a native wild fight.
+[config.heart_and_soul_de]
+base = 'hns_legends'
+language = 'D'
+playerParty = 0x020002D4
+playerPartyCount = 0x02021444
+gMain = 0x03002F94
+saveBlock1Ptr = 0x03002F0C
+saveBlock2Ptr = 0x03002F08
+# 14 boxes of 80-byte encrypted records. The storage moves between boots.
+pokemonStoragePtr = 0x0300387C
+pcStorage = { kotlin = 'PcStorageLayout(expansionSpecies = PcSpeciesInfo(0x089C83D0L, 0x10C, 1573))' }
+objectEvents = 0x020009A4
+mapHeader = 0x02020220
+bagPockets = 0x02021324
+# Corasonn-G and Sheinux in the native fight, including Tackle's PP decrement.
+enemyParty = 0x0200052C
+battleMons = 0x02000784
+battleMonLayout = { kotlin = 'EXPANSION_BATTLE_MON.copy(size = 0x88)' }
+battlersCount = 0x0200004C
+battlerPositions = 0x02000050
+battleTypeFlags = 0x0200005C
+battlerPartyIndexes = 0x020000C0
+monIconTable = 0x089C843C
+monIconPaletteIndices = 0x089C845E
+monIconPaletteTable = 0x08994260
+itemIconTable = 0x089BE4D8
+itemDescs = { base = 0x089BE4C8, stride = 0x2C, descOff = -8, count = 901 }

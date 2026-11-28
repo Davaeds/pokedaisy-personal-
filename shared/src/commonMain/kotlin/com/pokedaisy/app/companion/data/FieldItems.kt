@@ -335,6 +335,24 @@ val FIELD_ITEMS_HEART_AND_SOUL = FieldItemFns(
     flight = FLIGHT_HEART_AND_SOUL,
 )
 
+/** Heart & Soul Deutsch: the native storage menu opened and closed headless with this script and field lock. */
+private val FIELD_ITEMS_HEART_AND_SOUL_DE_PC = FieldItemFns(
+    varGet = 0, varSet = 0, checkBagHasItem = 0, removeBagItem = 0,
+    fieldControlsLocked = 0, repelVar = 0, items = 0, codeCrcs = emptyList(),
+    bagActions = false, repelItems = emptySet(),
+    pc = PcFns(0x08218500L, 63, 0x082D1E28L, 0x081D90F5L, listOf(0x13D04B12L, 0x34CB4DE8L),
+        script = 0x0203FFC0L, fieldLockFlag = 0x030001A3L, requireFreeScratch = true),
+)
+
+/** Generation 3 Evolved v1.0.0: the game's storage menu opened, closed and returned control in Viridian Forest. */
+private val FIELD_ITEMS_GEN3_EVOLVED_V1_0_0_PC = FieldItemFns(
+    varGet = 0, varSet = 0, checkBagHasItem = 0, removeBagItem = 0,
+    fieldControlsLocked = 0, repelVar = 0, items = 0, codeCrcs = emptyList(),
+    bagActions = false, repelItems = emptySet(),
+    pc = PcFns(0x082185BCL, 69, 0x082C1650L, 0x081DFF19L, listOf(0x41C171D2L, 0xC8665E43L),
+        fieldLockFlag = 0x030008ABL, requireFreeScratch = true),
+)
+
 /**
  * Monomyth v1.0 (its own closed pokeemerald build): PC anywhere only. VarGet / VarSet (0x08096068 / 0x080960A0, StandardWildEncounter
  * calls the first with 0x40B1), its ArePlayerFieldControlsLocked (0x080907E4, reading sLockFieldControls 0x0203BF67),
@@ -686,6 +704,23 @@ val FIELD_ITEMS_QUETZAL = FieldItemFns(
     flight = FLIGHT_QUETZAL,
 )
 
+/** German v017: START > SONSTIGES > PC calls the game's portable-PC menu setup, with its map and unlock checks. */
+private val FIELD_ITEMS_QUETZAL_DE_V1_PC = FieldItemFns(
+    varGet = 0, varSet = 0, checkBagHasItem = 0, removeBagItem = 0,
+    fieldControlsLocked = 0x080DE2B4L, repelVar = 0, items = 0,
+    codeCrcs = listOf(0xE9BE9306L),
+    bagActions = false,
+    pc = PcFns(
+        setupScript = 0, special = 0, specials = 0, pcFn = 0x08126001L,
+        codeCrcs = listOf(0x9ACC22ACL, 0x50AE86F0L, 0x63510B91L, 0xD67B1771L),
+        nativeMenu = NativePcMenu(
+            callback2Address = 0x03002664L, fieldCallback2 = 0x080C2989L,
+            battleFlagAddress = 0x03002A99L, mapTypeAddress = 0x02038CC7L,
+            mapAllowed = 0x080C251DL, unlocked = 0x0809FBCDL,
+        ),
+    ),
+)
+
 /** Quetzal Alpha 9.0 (Spanish) and Alpha 9v1 (English / Spanish): Alpha 9.0 English's table ported (masked code, callers, pool
  * words); 9v1 creates the bird through a field-effect helper of its own, so its template is read from that helper's table. */
 val FIELD_ITEMS_QUETZAL_ES = FieldItemFns(
@@ -853,6 +888,15 @@ val FIELD_ITEMS_SOULGOLD_V1_2B = FieldItemFns(
     ),
     flight = FLIGHT_SOULGOLD_V1_2B,
 )
+
+/** The German alpha's field-lock function and storage script match v1.2B, including their code CRCs. */
+private val FIELD_ITEMS_SOULGOLD_DE_PC = FieldItemFns(
+    varGet = 0, varSet = 0, checkBagHasItem = 0, removeBagItem = 0,
+    fieldControlsLocked = FIELD_ITEMS_SOULGOLD_V1_2B.fieldControlsLocked, repelVar = 0, items = 0,
+    codeCrcs = listOf(0x41C9CB9EL), bagActions = false, repelItems = emptySet(),
+    pc = FIELD_ITEMS_SOULGOLD_V1_2B.pc?.copy(requireFreeScratch = true),
+)
+
 val FIELD_ITEMS_SOULGOLD_V1_2C = FieldItemFns(
     varGet = 0x081346C8L, varSet = 0x0813475CL, checkBagHasItem = 0x0818A6F0L, removeBagItem = 0x0818B244L,
     fieldControlsLocked = 0x08236D18L, repelVar = 0x4021, items = 0x08753928L,
@@ -945,7 +989,11 @@ private fun fieldItemsByKind(kind: GameKind?, gameCode: String, revision: Int): 
     GameKind.GLAZED -> FIELD_ITEMS_GLAZED.takeIf { gameCode == "BPEE" }
     GameKind.ORANGE_ISLANDS -> FIELD_ITEMS_PORTS["BPRE0"]?.u16Mapsecs()?.copy(flight = FLIGHT_ORANGE_ISLANDS)
         .takeIf { gameCode == "BPRE" && revision == 0 }
-    GameKind.HEART_AND_SOUL -> FIELD_ITEMS_HEART_AND_SOUL.takeIf { gameCode == "BPEE" }
+    GameKind.HEART_AND_SOUL -> if (gameCode != "BPEE") null else
+        if (activeNativeConfig === NATIVE_HEART_AND_SOUL_DE) FIELD_ITEMS_HEART_AND_SOUL_DE_PC else FIELD_ITEMS_HEART_AND_SOUL
+    GameKind.GEN3_EVOLVED -> FIELD_ITEMS_GEN3_EVOLVED_V1_0_0_PC.takeIf {
+        gameCode == "BPRE" && activeNativeConfig === NATIVE_GEN3_EVOLVED_V1_0_0
+    }
     GameKind.IMPERIUM -> FIELD_ITEMS_IMPERIUM.takeIf { gameCode == "BPEE" }
     GameKind.LAZARUS -> FIELD_ITEMS_LAZARUS.takeIf { gameCode == "BPEE" }
     GameKind.EMERALD_SEAGLASS -> FIELD_ITEMS_SEAGLASS.takeIf { gameCode == "BPEE" }
@@ -981,11 +1029,17 @@ private fun fieldItemsByKind(kind: GameKind?, gameCode: String, revision: Int): 
  * code CRCs pick the build ([fieldItemSupport] returns null for the others). Otherwise [fieldItemsForGame]'s one. */
 fun fieldItemsCandidatesForGame(kind: GameKind?, gameCode: String, revision: Int, configured: FieldItemFns? = null): List<FieldItemFns> = when (kind) {
     GameKind.MARIOMON -> if (gameCode == "BPEE") listOf(FIELD_ITEMS_MARIOMON_V1_5, FIELD_ITEMS_MARIOMON_V1_5_2) else emptyList()
-    GameKind.QUETZAL -> if (gameCode == "BPEE") listOf(FIELD_ITEMS_QUETZAL, FIELD_ITEMS_QUETZAL_ES, FIELD_ITEMS_QUETZAL_V1, FIELD_ITEMS_QUETZAL_ES_V1) else emptyList()
-    GameKind.SOULGOLD -> if (gameCode == "BPEE") listOf(
-        FIELD_ITEMS_SOULGOLD, FIELD_ITEMS_SOULGOLD_V1_2, FIELD_ITEMS_SOULGOLD_V1_2B, FIELD_ITEMS_SOULGOLD_V1_2C,
-        FIELD_ITEMS_SOULGOLD_V1_2_1,
-    ) else emptyList()
+    GameKind.QUETZAL -> when {
+        gameCode != "BPEE" -> emptyList()
+        activeNativeConfig === NATIVE_QUETZAL_DE_V1 -> listOf(FIELD_ITEMS_QUETZAL_DE_V1_PC)
+        else -> listOf(FIELD_ITEMS_QUETZAL, FIELD_ITEMS_QUETZAL_ES, FIELD_ITEMS_QUETZAL_V1, FIELD_ITEMS_QUETZAL_ES_V1)
+    }
+    GameKind.SOULGOLD -> when {
+        gameCode != "BPEE" -> emptyList()
+        activeNativeConfig === NATIVE_SOULGOLD_V1_2_DE_ALPHA1 -> listOf(FIELD_ITEMS_SOULGOLD_DE_PC)
+        else -> listOf(FIELD_ITEMS_SOULGOLD, FIELD_ITEMS_SOULGOLD_V1_2, FIELD_ITEMS_SOULGOLD_V1_2B,
+            FIELD_ITEMS_SOULGOLD_V1_2C, FIELD_ITEMS_SOULGOLD_V1_2_1)
+    }
     else -> listOfNotNull(fieldItemsForGame(kind, gameCode, revision, configured))
 }
 

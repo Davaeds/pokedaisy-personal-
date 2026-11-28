@@ -105,6 +105,7 @@ internal fun kitBuildNativeConfig(t: KitNode, base: NativeConfig?): NativeConfig
         bagPockets = t.long("bagPockets", b.bagPockets, null),
         bagPocketCount = t.int("bagPocketCount", b.bagPocketCount, null),
         encryptionKeyOff = t.long("encryptionKeyOff", b.encryptionKeyOff, null),
+        bagCapacity16 = t.bool("bagCapacity16", b.bagCapacity16, null),
         bagPocketOrder = t.ref("bagPocketOrder", b.bagPocketOrder, false, ::kitRefNativeConfigBagPocketOrder),
         monIconTable = t.long("monIconTable", b.monIconTable, null),
         monIconPaletteTable = t.long("monIconPaletteTable", b.monIconPaletteTable, null),
@@ -127,6 +128,7 @@ internal fun kitBuildNativeConfig(t: KitNode, base: NativeConfig?): NativeConfig
         speciesMask = t.int("speciesMask", b.speciesMask, null),
         moveMask = t.int("moveMask", b.moveMask, null),
         ppMask = t.int("ppMask", b.ppMask, null),
+        heldItemMask = t.int("heldItemMask", b.heldItemMask, null),
         battlerControllerFuncs = t.long("battlerControllerFuncs", b.battlerControllerFuncs, null),
         handleInputChooseAction = t.long("handleInputChooseAction", b.handleInputChooseAction, null),
         handleInputChooseMove = t.long("handleInputChooseMove", b.handleInputChooseMove, null),
@@ -141,6 +143,7 @@ internal fun kitBuildNativeConfig(t: KitNode, base: NativeConfig?): NativeConfig
         battleMonLayout = t.ref("battleMonLayout", b.battleMonLayout, false, ::kitRefNativeConfigBattleMonLayout),
         partyMonLayout = t.ref("partyMonLayout", b.partyMonLayout, false, ::kitRefNativeConfigPartyMonLayout),
         mapSecWide = t.bool("mapSecWide", b.mapSecWide, null),
+        mapTypeOff = t.int("mapTypeOff", b.mapTypeOff, null),
         pokedex = t.record("pokedex", b.pokedex, true, ::kitRefNativeConfigPokedex) { node, base, current -> kitBuildPokedexTables(node, base?.let { kitBasePokedexTables(it) } ?: current) },
         guideTables = t.record("guideTables", b.guideTables, true, ::kitRefNativeConfigGuideTables) { node, base, current -> kitBuildGuideTables(node, base?.let { kitBaseGuideTables(it) } ?: current) },
         itemDescs = t.itemDescsOrNull("itemDescs", b.itemDescs, null),
@@ -516,6 +519,7 @@ private fun kitRefNativeConfigBattleMonLayout(name: String): BattleMonLayout = w
     "BattleMonLayout( size = 0x88, moves = 0x0C, type1 = 0x22, type2 = 0x23, pp = 0x25, hp = 0x2A, level = 0x2C, maxHp = 0x2E, status1 = 0x50, ability = 0x20, abilityU16 = true, item = 0x30, )" -> BattleMonLayout( size = 0x88, moves = 0x0C, type1 = 0x22, type2 = 0x23, pp = 0x25, hp = 0x2A, level = 0x2C, maxHp = 0x2E, status1 = 0x50, ability = 0x20, abilityU16 = true, item = 0x30, )
     "ELITE_REDUX_BATTLE_MON" -> ELITE_REDUX_BATTLE_MON
     "EXPANSION_BATTLE_MON" -> EXPANSION_BATTLE_MON
+    "EXPANSION_BATTLE_MON.copy(size = 0x88)" -> EXPANSION_BATTLE_MON.copy(size = 0x88)
     "GEN3_EVOLVED_BATTLE_MON" -> GEN3_EVOLVED_BATTLE_MON
     "MONOMYTH_BATTLE_MON" -> MONOMYTH_BATTLE_MON
     "RECORDKEEPERS_BATTLE_MON" -> RECORDKEEPERS_BATTLE_MON
@@ -530,12 +534,14 @@ private fun kitRefNativeConfigBattleMonLayout(name: String): BattleMonLayout = w
 
 private fun kitRefNativeConfigPartyMonLayout(name: String): PartyMonLayout = when (name) {
     "ELITE_REDUX_PARTY_MON" -> ELITE_REDUX_PARTY_MON
+    "EXPANSION_LONG_NAME_PARTY_MON" -> EXPANSION_LONG_NAME_PARTY_MON
     "MONOMYTH_PARTY_MON" -> MONOMYTH_PARTY_MON
     "QUETZAL_PARTY_MON" -> QUETZAL_PARTY_MON
     "ROWE_PARTY_MON" -> ROWE_PARTY_MON
     "SOULGOLD_PARTY_MON" -> SOULGOLD_PARTY_MON
     "SOULGOLD_V1_2_1_PARTY_MON" -> SOULGOLD_V1_2_1_PARTY_MON
     "TEAM_ROCKET_PARTY_MON" -> TEAM_ROCKET_PARTY_MON
+    "VANILLA_PARTY_MON.copy(plainExp = true)" -> VANILLA_PARTY_MON.copy(plainExp = true)
     else -> kitUnknown("partyMonLayout", name)
 }
 
@@ -793,6 +799,8 @@ private fun kitRefNativeConfigPcStorage(name: String): PcStorageLayout = when (n
     "AMETHYST_V143_PC_STORAGE" -> AMETHYST_V143_PC_STORAGE
     "GS_CHRONICLES_PC_STORAGE" -> GS_CHRONICLES_PC_STORAGE
     "PLAIN_PC_STORAGE" -> PLAIN_PC_STORAGE
+    "PcStorageLayout(boxes = 18, expansionSpecies = PcSpeciesInfo(0x08A335D0L, 0x108, 1577))" -> PcStorageLayout(boxes = 18, expansionSpecies = PcSpeciesInfo(0x08A335D0L, 0x108, 1577))
+    "PcStorageLayout(expansionSpecies = PcSpeciesInfo(0x089C83D0L, 0x10C, 1573))" -> PcStorageLayout(expansionSpecies = PcSpeciesInfo(0x089C83D0L, 0x10C, 1573))
     "RADICAL_RED_PC_STORAGE" -> RADICAL_RED_PC_STORAGE
     "SOULGOLD_PC_STORAGE" -> SOULGOLD_PC_STORAGE
     "STATIC_PC_STORAGE" -> STATIC_PC_STORAGE
@@ -860,6 +868,7 @@ internal fun kitConfigField(c: NativeConfig, name: String): Any? = when (name) {
     "bagPockets" -> c.bagPockets
     "bagPocketCount" -> c.bagPocketCount
     "encryptionKeyOff" -> c.encryptionKeyOff
+    "bagCapacity16" -> c.bagCapacity16
     "bagPocketOrder" -> c.bagPocketOrder
     "monIconTable" -> c.monIconTable
     "monIconPaletteTable" -> c.monIconPaletteTable
@@ -882,6 +891,7 @@ internal fun kitConfigField(c: NativeConfig, name: String): Any? = when (name) {
     "speciesMask" -> c.speciesMask
     "moveMask" -> c.moveMask
     "ppMask" -> c.ppMask
+    "heldItemMask" -> c.heldItemMask
     "battlerControllerFuncs" -> c.battlerControllerFuncs
     "handleInputChooseAction" -> c.handleInputChooseAction
     "handleInputChooseMove" -> c.handleInputChooseMove
@@ -896,6 +906,7 @@ internal fun kitConfigField(c: NativeConfig, name: String): Any? = when (name) {
     "battleMonLayout" -> c.battleMonLayout
     "partyMonLayout" -> c.partyMonLayout
     "mapSecWide" -> c.mapSecWide
+    "mapTypeOff" -> c.mapTypeOff
     "pokedex" -> c.pokedex
     "guideTables" -> c.guideTables
     "itemDescs" -> c.itemDescs
