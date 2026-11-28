@@ -27,7 +27,20 @@ sealed class GbField {
     /** Cart offsets and the bytes the code there must have (RAM addresses it uses included). */
     protected abstract val signatures: List<Pair<Long, String>>
 
-    fun codeMatches(rom: (Long, Int) -> ByteArray?): Boolean = signatures.all { (off, hex) ->
+    fun codeMatches(rom: (Long, Int) -> ByteArray?): Boolean = matches(signatures, rom)
+
+    /** TRADE EVOLUTIONS here (GbTradeEvolution.kt); null = none. Its code is checked apart ([tradeCodeMatches]). */
+    open val tradeEvo: GbTradeEvo? get() = null
+
+    fun tradeCodeMatches(rom: (Long, Int) -> ByteArray?): Boolean = tradeEvo?.let { matches(it.signatures, rom) } == true
+
+    /** The party Pokémon a trade would evolve, by their key ([gbMonKey]): the species each becomes. */
+    open fun tradeTargets(g: GameCalls): Map<Long, Int> = emptyMap()
+
+    /** Evolves party slot [slot] (its key [key]) as a trade would: EVOLVING = started (Gen 2: queued, [taken] says). */
+    open fun tradeEvolve(slot: Int, key: Long, g: GameCalls): TradeEvoResult = TradeEvoResult.FAILED
+
+    private fun matches(sigs: List<Pair<Long, String>>, rom: (Long, Int) -> ByteArray?) = sigs.all { (off, hex) ->
         val want = hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
         rom(off, want.size)?.contentEquals(want) == true
     }
@@ -198,6 +211,8 @@ sealed class GbField {
         private val joyIgnore: Long = 0xCD6BL,
         /** NAME_LENGTH: an OT name's / nickname's bytes in the party lists (11; the Japanese RAM's 6). */
         private val nameLength: Int = NAME_LENGTH,
+        /** TRADE EVOLUTIONS' addresses; null = none on this cart. */
+        override val tradeEvo: GbTradeEvo.Gen1? = null,
     ) : GbField() {
         private val flags7 = flags6 + 1
 
@@ -319,6 +334,18 @@ sealed class GbField {
             return true
         }
 
+        override fun tradeTargets(g: GameCalls): Map<Long, Int> = tradeEvo?.targets(g, partyCount).orEmpty()
+
+        override fun tradeEvolve(slot: Int, key: Long, g: GameCalls): TradeEvoResult {
+            val t = tradeEvo ?: return TradeEvoResult.FAILED
+            if (!free(g)) return TradeEvoResult.NOT_NOW
+            if (slot !in 0 until u8(g, partyCount).coerceAtMost(6)) return TradeEvoResult.MOVED
+            if (gen1MonKey(g.read(partyCount + 8 + slot * PARTY_MON_SIZE, PARTY_MON_SIZE), 0) != key) return TradeEvoResult.MOVED
+            if (t.targets(g, partyCount)[key] == null) return TradeEvoResult.NO_EVOLUTION
+            if (!g.write(t.stub, t.helper(slot, bankswitch))) return TradeEvoResult.FAILED
+            return if (g.gbCallAt(loopAfterWait, t.stub.toInt(), 0, 0, 0)) TradeEvoResult.EVOLVING else TradeEvoResult.NOT_NOW
+        }
+
         private companion object {
             const val PARTY_MON_SIZE = 44
             const val PARTY_MAX = 6
@@ -365,6 +392,8 @@ sealed class GbField {
          */
         private val STATUS_FLAGS2: Long? = null,
         private val LINK_MODE: Long? = null,
+        /** TRADE EVOLUTIONS' addresses; null = none in this game. */
+        override val tradeEvo: GbTradeEvo.Gen2? = null,
     ) : GbField() {
         private val BATTLE_MODE = cfg.battleMode
         private val PARTY_COUNT = cfg.partyCount          // then wPartySpecies
@@ -487,6 +516,19 @@ sealed class GbField {
         }
 
         // A step meets nothing while the cooldown is still 2 or more when it's counted down.
+        override fun tradeTargets(g: GameCalls): Map<Long, Int> = tradeEvo?.targets(g, PARTY_COUNT).orEmpty()
+
+        override fun tradeEvolve(slot: Int, key: Long, g: GameCalls): TradeEvoResult {
+            val t = tradeEvo ?: return TradeEvoResult.FAILED
+            if (!free(g)) return TradeEvoResult.NOT_NOW
+            if (slot !in 0 until u8(g, PARTY_COUNT).coerceAtMost(6)) return TradeEvoResult.MOVED
+            if (gen2MonKey(g.read(PARTY_COUNT + 8 + slot * PARTY_MON_SIZE, PARTY_MON_SIZE), 0) != key) return TradeEvoResult.MOVED
+            if (t.targets(g, PARTY_COUNT)[key] == null) return TradeEvoResult.NO_EVOLUTION
+            if (!g.write(t.script.toLong(), t.queuedScript(slot))) return TradeEvoResult.FAILED
+            queue(g, 0x01, t.script)   // the script is in WRAM: any bank reads it
+            return TradeEvoResult.EVOLVING
+        }
+
         override fun holdWild(g: GameCalls) {
             if (u8(g, COOLDOWN) < 3) put(g, COOLDOWN, 5)
         }
@@ -509,6 +551,7 @@ sealed class GbField {
         boxCalls = GEN2_BOX_CALLS_CRYSTAL,
         itemCalls = GEN2_ITEM_CALLS_CRYSTAL,
         STATUS_FLAGS2 = wramx(1, 0xD84D), LINK_MODE = 0xC2DCL,
+        tradeEvo = GB_TRADE_EVO_CRYSTAL,
     )
 
     /** German Crystal (Kristall): English Crystal's RAM and scripts, its Flypoints table 0x1E later. */
@@ -539,6 +582,7 @@ sealed class GbField {
     open class GoldSilver(
         cfg: Gen2Config, flyScript: Int, runMemScript: Int = 0x7A61, flypoints: Int = 0x5BCC,
         runMemScriptCall: String = "48", flyText: String = "0a", boxCalls: Gen2BoxCalls? = null, itemCalls: Gen2ItemCalls? = null,
+        tradeEvo: GbTradeEvo.Gen2? = null,
     ) : CrystalEngine(
         cfg = cfg,
         QUEUE = wramx(1, 0xD183), PC_SCRIPT = 0x4145, FLY_SCRIPT = flyScript, SCRIPT_RUNNING = wramx(1, 0xD15F),
@@ -553,11 +597,13 @@ sealed class GbField {
             0x24 * 0x4000L + (flypoints - 0x4000) to "010e030f",                         // Flypoints: NEW BARK, CHERRYGROVE
         ),
         DEFAULT_SPAWN = 0xCEEC, PC_SCRIPT_BANK = 0x40, KANTO_LANDMARK = 46, boxCalls = boxCalls, itemCalls = itemCalls,
-        STATUS_FLAGS2 = wramx(1, 0xD572), LINK_MODE = wramx(1, 0xD042),
+        STATUS_FLAGS2 = wramx(1, 0xD572), LINK_MODE = wramx(1, 0xD042), tradeEvo = tradeEvo,
     )
 
-    object Gold : GoldSilver(GEN2_GOLD, 0x4AC2, boxCalls = GEN2_BOX_CALLS_GOLD, itemCalls = GEN2_ITEM_CALLS_GOLD)
-    object Silver : GoldSilver(GEN2_SILVER, 0x4AC0, boxCalls = GEN2_BOX_CALLS_SILVER, itemCalls = GEN2_ITEM_CALLS_SILVER)
+    object Gold : GoldSilver(GEN2_GOLD, 0x4AC2, boxCalls = GEN2_BOX_CALLS_GOLD, itemCalls = GEN2_ITEM_CALLS_GOLD,
+        tradeEvo = GB_TRADE_EVO_GOLD_SILVER)
+    object Silver : GoldSilver(GEN2_SILVER, 0x4AC0, boxCalls = GEN2_BOX_CALLS_SILVER, itemCalls = GEN2_ITEM_CALLS_SILVER,
+        tradeEvo = GB_TRADE_EVO_GOLD_SILVER)
 
     /** German Gold / Silver (Goldene / Silberne Edition): English's RAM, scripts and Fly script, RunMemScript 0x1F later and
      * the Flypoints table 0x31 later (bank 0x24). */
@@ -660,6 +706,7 @@ val GB_FIELD_YELLOW = GbField.Gen1(
     partyCount = 0xD162L, partyMoves = 0xD172L, curMap = 0xD35DL, grassRate = 0xD886L,
     waterRate = 0xD8A3L, wildDataPointers = 0x4B95,
     boxCalls = GEN1_BOX_CALLS_YELLOW,
+    tradeEvo = GB_TRADE_EVO_YELLOW,
     partySwap = true,
     itemCalls = GEN1_ITEM_CALLS_YELLOW,
     signatures = listOf(
@@ -773,6 +820,7 @@ val GB_FIELD_RED_BLUE = GbField.Gen1(
     waterRate = 0xD8A4L, wildDataPointers = 0x4EEB,
     boxCalls = GEN1_BOX_CALLS_RED,
     partySwap = true,
+    tradeEvo = GB_TRADE_EVO_RED_BLUE,
     itemCalls = GEN1_ITEM_CALLS_RED,
     signatures = listOf(
         0x402L to "cdaf20cdba20fa36d7cb77c49e03fac5cfa7c2b5",

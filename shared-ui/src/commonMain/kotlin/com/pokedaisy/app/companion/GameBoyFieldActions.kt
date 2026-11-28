@@ -81,6 +81,22 @@ class GameBoyFieldActions(
             started = { it == FlyResult.OK }, accepted = { if (it) FlyResult.OK else FlyResult.NOT_NOW })
     }
 
+    /** TRADE EVOLUTIONS' party preview ([GbField.tradeTargets]); empty where it can't be read. */
+    fun tradeTargets(done: (Map<Long, Int>) -> Unit) {
+        val visit = generation.value
+        session.requestField(inBattle()) { calls, _ ->
+            if (closed.value || visit != generation.value) return@requestField
+            val out = runCatching { field?.tradeTargets(calls) }.getOrNull().orEmpty()
+            send(visit) { done(out) }
+        }
+    }
+
+    fun tradeEvolve(slot: Int, key: Long, done: (TradeEvoResult) -> Unit) {
+        action(inBattle(), TradeEvoResult.FAILED, TradeEvoResult.NOT_NOW, done,
+            start = { fields, calls -> fields.tradeEvolve(slot, key, calls) },
+            started = { it == TradeEvoResult.EVOLVING }, accepted = { if (it) TradeEvoResult.EVOLVING else TradeEvoResult.NOT_NOW })
+    }
+
     private fun <T> action(battling: Boolean, failed: T, busyResult: T, done: (T) -> Unit,
                            start: (GbField, GameCalls) -> T, started: (T) -> Boolean, accepted: (Boolean) -> T) {
         val visit = generation.value

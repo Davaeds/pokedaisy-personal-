@@ -3074,6 +3074,36 @@ config and no other).
   `wildBank` 0x2C) and WRAM bank 1 addresses. Its overworld loop has no frame wait of its own at OverworldLoopLessDelay (the
   wait is OverworldLoop's `rst DelayFrame` just before it), so the PC is called at 0x03D7: `gbcallat 03d7 3297 0 33 46b5`.
   FLY is Red's flags (its town map's pick sets the same: wDestinationMap, BIT_FLY_WARP, BIT_USED_FLY).
+- **TRADE EVOLUTIONS** (`GbTradeEvolution.kt`, `GbField.tradeEvo` / `tradeTargets` / `tradeEvolve`; English Red, Blue, Yellow,
+  Gold, Silver and Crystal rev 0 / rev 1 / Australia so far, their code checked apart by `tradeCodeMatches`, `GbTradeEvolutionTest`:
+  each cart its own config's code and no other's; addresses from pret/pokered, pokeyellow, pokegold and pokecrystal built
+  byte for byte). Both games evolve a
+  traded Pokémon with their ordinary evolution routine while a link flag says "trading", which takes only the trade entries (and,
+  in Crystal, checks and uses up the held item and refuses an Everstone). Neither has a routine that says what a Pokémon would
+  become without running the scene, so the summary's EVOLVE comes from the cart's evolution table (EvosMovesPointerTable /
+  EvosAttacksPointers).
+  - Red / Blue / Yellow: the in-game trade NPC's path (`in_game_trades.asm`), which runs inside a text display. Red / Blue
+    are Yellow's routines at their own addresses (Blue's code is Red's at every address used; helper at D954, called from
+    0x0405). A 73-byte helper is written
+    into wEnemyMon5 (D953: only battles fill it, nothing on the field reads it; the unions round wTileMapBackup / the serial
+    buffers are used by the screen restore itself) and called from the overworld loop (`gbcallat 0248 d953 0 0 0`): push
+    hLoadedROMBank, hTextID 1, callfar DisplayTextIDInit, SaveScreenTilesToBuffer2, wWhichPokemon / wForceEvolution 1 /
+    wLinkState LINK_STATE_TRADING, callfar TryEvolvingMon, both flags back to 0, PlayDefaultMusic, ClearScreen, callfar
+    InGameTrade_RestoreScreen, callfar RedrawMapView, `jp CloseTextDisplay` (it pops the bank and returns to the loop). Without the
+    text display the scene was drawn over the scrolled field: no text box, the picture in the map's tiles.
+  - Gold / Silver / Crystal: a queued map script in WRAM0 the game never allocated (Crystal's CFD8-CFFF, Gold / Silver's
+    C1D9-C1FF): `opentext; loadmem wCurPartyMon, slot; loadmem wLinkMode, LINK_TRADECENTER; callasm EvolvePokemon; loadmem
+    wLinkMode, 0; reloadmap; end`. `opentext` loads the font: Gold / Silver's field uses those VRAM tiles for the map, and the
+    scene's text came out garbled without it. `reloadmap` only pauses a script for the reload (the game's own scripts go on
+    after it): without the `end` the script engine read on into whatever followed and the player stayed frozen. Gold / Silver
+    number `reloadmap` / `end` $7A / $90, one below Crystal's (`Gen2.reloadmapCommand` / `endCommand`).
+  - Checked headless (2026-11-28): Yellow (the player's save) and Red / Blue (a new game played to the bedroom with Yellow's
+    party block copied in, Red / Blue's RAM is Yellow's + 1) KADABRA to ALAKAZAM; Crystal (the player's save) and Gold / Silver
+    (a new game, Crystal's party block copied in: same layout) ONIX with a METAL COAT to STEELIX (coat gone), ONIX holding an
+    Everstone or nothing left alone; the field back after, walking, START; an in-game save, and the save booted again with
+    the evolved Pokémon (Yellow, Red, Crystal, Gold). The player's Yellow save booted in Red hangs on the field (Yellow's map
+    data), so it's no stand-in for a Red save. Crystal's save prompt and its "OK to overwrite?" each need
+    a fresh one-frame press headless (a held A was taken by the prompt before).
 
 ## Overlays
 
