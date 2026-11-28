@@ -3,8 +3,12 @@
  * http://<this PC>:8422/ and sees the companion. It is a second screen: the core draws the companion for the page every
  * frame, whether or not the player has it open in the game, and a tap on the page works that same companion without
  * pressing a game button or changing the PC's picture. The core takes the tap through PD_ENV_WEB_COMPANION, not the
- * frontend pointer. This is for a network the player trusts: it has no password, and any device that can reach the port
- * can tap. */
+ * frontend pointer. Every path starts with a code made anew each time the server starts (/<code>/...), so only a device
+ * that was given the address can read or tap: a web page in some browser on the network can't guess it. Requests name the
+ * server by its IP address (a Host that is a name could be a DNS rebinding page), and a tap is a POST. */
+#ifdef _WIN32
+#define _CRT_RAND_S // rand_s: the system's random numbers
+#endif
 #include "web.h"
 
 #ifdef _WIN32
@@ -13,11 +17,15 @@
 #endif
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#ifdef __MINGW32__
+int __cdecl rand_s(unsigned int *randomValue); // the C runtime exports it; MinGW's stdlib.h doesn't always declare it
+#endif
 typedef SOCKET pd_sock;
 #define PD_INVALID_SOCKET INVALID_SOCKET
 #define pd_close_socket closesocket
 #else
 #include <arpa/inet.h>
+#include <fcntl.h>
 #include <ifaddrs.h>
 #include <net/if.h>
 #include <netinet/in.h>
@@ -30,6 +38,11 @@ typedef int pd_sock;
 #endif
 
 #include <SDL.h>
+#ifdef _MSC_VER
+#define strncasecmp _strnicmp
+#elif !defined(_WIN32)
+#include <strings.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -43,6 +56,10 @@ static SDL_mutex *lock;
 static int port = WEB_DEFAULT_PORT;
 static char address[96] = "127.0.0.1:8422";
 static char url[128] = "http://127.0.0.1:8422/";
+/* The address's code: letters and digits that read apart on a phone's keyboard (no 0 / o, 1 / l / i). */
+#define CODE_LEN 8
+static char code[CODE_LEN + 1];
+static const char CODE_ALPHABET[] = "abcdefghjkmnpqrstuvwxyz23456789";
 
 /* The companion picture the core last sent, copied here so the server thread can build a BMP without touching the
  * core's pixels. */
@@ -79,13 +96,13 @@ static const char PAGE[] =
 "<div id=\"wrap\"><img id=\"v\" alt=\"PokeDaisy companion\"></div>\n"
 "<script>\n"
 "var img=document.getElementById('v'),busy=false;\n"
-"function grab(){if(busy)return;busy=true;img.src='/frame.bmp?t='+Date.now();}\n"
+"function grab(){if(busy)return;busy=true;img.src='frame.bmp?t='+Date.now();}\n"
 "img.onload=function(){busy=false;setTimeout(grab,60);};\n"
 "img.onerror=function(){busy=false;setTimeout(grab,1000);};\n"
 "grab();\n"
 "var down=false,last=0;\n"
 "function at(e){var r=img.getBoundingClientRect();return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];}\n"
-"function tap(x,y,d){var u='/tap?x='+x.toFixed(4)+'&y='+y.toFixed(4)+'&d='+(d?1:0);fetch(u,{keepalive:true}).catch(function(){});}\n"
+"function tap(x,y,d){var u='tap?x='+x.toFixed(4)+'&y='+y.toFixed(4)+'&d='+(d?1:0);fetch(u,{method:'POST',keepalive:true}).catch(function(){});}\n"
 "img.addEventListener('pointerdown',function(e){e.preventDefault();down=true;if(img.setPointerCapture){try{img.setPointerCapture(e.pointerId);}catch(_){}}var p=at(e);tap(p[0],p[1],1);});\n"
 "img.addEventListener('pointermove',function(e){if(!down)return;e.preventDefault();var n=Date.now();if(n-last<40)return;last=n;var p=at(e);tap(p[0],p[1],1);});\n"
 "function up(e){if(!down)return;down=false;var p=at(e);tap(p[0],p[1],0);}\n"
@@ -111,7 +128,8 @@ static void send_all(pd_sock c, const void *data, size_t len) {
 }
 
 static void reply(pd_sock c, int code, const char *type, const void *body, size_t len) {
-  const char *why = code == 200 ? "OK" : code == 204 ? "No Content" : code == 404 ? "Not Found" : "Service Unavailable";
+  const char *why = code == 200 ? "OK" : code == 204 ? "No Content" : code == 400 ? "Bad Request" : code == 404 ? "Not Found"
+                    : code == 405 ? "Method Not Allowed" : "Service Unavailable";
   char head[256];
   int n = snprintf(head, sizeof head,
                    "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\nCache-Control: no-store\r\n"
@@ -222,6 +240,58 @@ static bool query_value(const char *query, const char *key, char *out, size_t ca
   return false;
 }
 
+/* The request's Host names this server by an IPv4 address or localhost (with a port or not): a name might be another
+ * site's, pointed here by DNS to reach the page from a browser. */
+static bool host_ok(const char *req) {
+  const char *h = NULL;
+  for (const char *p = strstr(req, "\r\n"); p && p[2]; p = strstr(p + 2, "\r\n"))
+    if (!strncasecmp(p + 2, "Host:", 5)) {
+      h = p + 7;
+      break;
+    }
+  if (!h)
+    return false;
+  while (*h == ' ' || *h == '\t')
+    h++;
+  size_t n = strcspn(h, ":\r\n");
+  if (n == 9 && !strncasecmp(h, "localhost", 9))
+    return true;
+  int dots = 0;
+  for (size_t i = 0; i < n; i++) {
+    if (h[i] == '.')
+      dots++;
+    else if (h[i] < '0' || h[i] > '9')
+      return false;
+  }
+  return n >= 7 && dots == 3;
+}
+
+/* A new code from the system's random numbers; false (the server stays off) when there are none to be had. */
+static bool make_code(void) {
+  unsigned char r[CODE_LEN];
+#ifdef _WIN32
+  for (int i = 0; i < CODE_LEN; i++) {
+    unsigned v;
+    if (rand_s(&v))
+      return false;
+    r[i] = (unsigned char)v;
+  }
+#else
+  int fd = open("/dev/urandom", O_RDONLY);
+  if (fd < 0)
+    return false;
+  ssize_t got = read(fd, r, sizeof r);
+  close(fd);
+  if (got != (ssize_t)sizeof r)
+    return false;
+#endif
+  const size_t k = sizeof CODE_ALPHABET - 1;
+  for (int i = 0; i < CODE_LEN; i++)
+    code[i] = CODE_ALPHABET[r[i] % k]; // 256 % 31 leaves a slight lean to the first letters; 31^8 codes either way
+  code[CODE_LEN] = 0;
+  return true;
+}
+
 static void handle_request(pd_sock c) {
   /* A browser that opens the port and says nothing must not hold the thread (and the stop) forever. */
 #ifdef _WIN32
@@ -241,14 +311,40 @@ static void handle_request(pd_sock c) {
   char method[8], path[1024];
   if (sscanf(req, "%7s %1023s", method, path) != 2)
     return;
-  if (strcmp(method, "GET")) {
-    static const char denied[] = "GET only\n";
-    reply(c, 404, "text/plain", denied, sizeof denied - 1);
+  static const char missing[] = "Not found\n";
+  if (!host_ok(req)) {
+    static const char bad[] = "Open the address PokeDaisy shows\n";
+    reply(c, 400, "text/plain", bad, sizeof bad - 1);
+    return;
+  }
+  const bool get = !strcmp(method, "GET"), post = !strcmp(method, "POST");
+  if (!get && !post) {
+    static const char denied[] = "GET or POST only\n";
+    reply(c, 405, "text/plain", denied, sizeof denied - 1);
     return;
   }
   char *query = strchr(path, '?');
   if (query)
     *query++ = 0;
+  // Every path is under the code: /<code>/, /<code>/frame.bmp, ... Anything else is a 404 that says nothing.
+  if (path[0] != '/' || strncmp(path + 1, code, CODE_LEN) || (path[1 + CODE_LEN] && path[1 + CODE_LEN] != '/')) {
+    reply(c, 404, "text/plain", missing, sizeof missing - 1);
+    return;
+  }
+  if (!path[1 + CODE_LEN]) { // the address without its last slash: the page's relative paths need it
+    char head[160];
+    int hn = snprintf(head, sizeof head, "HTTP/1.1 301 Moved Permanently\r\nLocation: /%s/\r\nContent-Length: 0\r\n"
+                                         "Connection: close\r\n\r\n", code);
+    if (hn > 0)
+      send_all(c, head, (size_t)hn);
+    return;
+  }
+  memmove(path, path + 1 + CODE_LEN, strlen(path + 1 + CODE_LEN) + 1);
+  if (post != !strcmp(path, "/tap")) { // a tap is a POST, nothing else is
+    static const char denied[] = "Wrong method\n";
+    reply(c, 405, "text/plain", denied, sizeof denied - 1);
+    return;
+  }
 
   if (!strcmp(path, "/") || !strcmp(path, "/index.html")) {
     reply(c, 200, "text/html; charset=utf-8", PAGE, sizeof PAGE - 1);
@@ -316,7 +412,6 @@ static void handle_request(pd_sock c) {
       reply(c, 200, "text/plain; charset=utf-8", body, (size_t)n);
     return;
   }
-  static const char missing[] = "Not found\n";
   reply(c, 404, "text/plain", missing, sizeof missing - 1);
 }
 
@@ -427,7 +522,13 @@ bool web_start(void) {
 #endif
   char ip[INET_ADDRSTRLEN];
   lan_address(ip, sizeof ip);
-  snprintf(address, sizeof address, "%s:%d", ip, port);
+  if (!make_code()) {
+#ifdef _WIN32
+    WSACleanup();
+#endif
+    return false;
+  }
+  snprintf(address, sizeof address, "%s:%d/%s", ip, port, code);
   snprintf(url, sizeof url, "http://%s/", address);
 
   listener = socket(AF_INET, SOCK_STREAM, 0);

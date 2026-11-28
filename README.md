@@ -170,8 +170,8 @@ offers each new version by itself. Guide: [Install and first setup](https://poke
 | Cores for RetroArch, on a PC | [`pokedaisy-libretro-x86_64.zip`](https://pokedaisy.com/downloads/latest/pokedaisy-libretro-x86_64.zip) |
 | Cores for RetroArch, on an ARM handheld | [`pokedaisy-libretro-aarch64.zip`](https://pokedaisy.com/downloads/latest/pokedaisy-libretro-aarch64.zip) |
 
-Guide: [Install on Linux, Steam Deck and handhelds](https://pokedaisy.com/docs/linux-install/). The x86_64 build also plays
-GameCube discs through Dolphin's core and has RetroAchievements, as the Windows build does.
+Guide: [Install on Linux, Steam Deck and handhelds](https://pokedaisy.com/docs/linux-install/). The x86_64 build has
+RetroAchievements, as the Windows build does, and plays GameCube discs once you add Dolphin's libretro core.
 
 ### Nintendo 3DS
 
@@ -191,8 +191,8 @@ In the works.
 ## Supported games
 
 Any Game Boy, Game Boy Color, GBA or DS game plays, in the Android app the 3DS's Pokémon X, Y, Omega Ruby, Alpha
-Sapphire, Sun and Moon (US carts, decrypted dumps) too, and on Windows and x86_64 Linux the GameCube discs (the
-companion does not read them). The companion knows Red to Crystal, FireRed, LeafGreen, Emerald,
+Sapphire, Sun and Moon (US carts, decrypted dumps) too, and on Windows and x86_64 Linux the GameCube discs with Dolphin's
+libretro core added (the companion does not read them). The companion knows Red to Crystal, FireRed, LeafGreen, Emerald,
 Ruby and Sapphire in every language, Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2, and dozens of
 ROM hacks, **in the exact version listed** (another version shows a "not supported" notice). Drop your ROM into the
 [ROM check](https://pokedaisy.com/#check) to see what works with it: it never leaves your browser.

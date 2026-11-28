@@ -39,13 +39,11 @@ The game list opens: pick a game with the arrow keys or a controller's D-pad and
 it. By default PokeDaisy keeps `roms`, `saves`, `states` and its settings in its own folder, next to `PokeDaisy.exe`.
 You can choose other folders in `SETTINGS`: see [Choose folders on another drive](#choose-folders-on-another-drive).
 
-The folder holds the program, its four cores and SDL2:
+The folder holds the program, its three cores and SDL2:
 
 - `pokedaisy_gba_libretro.dll` plays Game Boy Advance games.
 - `pokedaisy_gbc_libretro.dll` plays Game Boy and Game Boy Color games.
 - `pokedaisy_ds_libretro.dll` plays DS games.
-- `dolphin_libretro.dll` plays GameCube games. It needs the `dolphin-emu` folder beside it, which holds Dolphin's own
-  `Sys` data; leave that folder where it is.
 
 Keep them all together: PokeDaisy loads the cores from beside itself.
 
@@ -55,7 +53,9 @@ past 3:2.
 
 ## GameCube games
 
-GameCube games play through Dolphin's core. Put the disc image (`.iso`, `.gcm`, `.ciso`, `.rvz`, `.gcz` or `.wbfs`) in
+GameCube games play through Dolphin's libretro core, which isn't in the download: add it yourself. Put
+`dolphin_libretro.dll` next to `PokeDaisy.exe`, and Dolphin's `Sys` folder from the same Dolphin build in a `dolphin-emu`
+folder next to it (`dolphin-emu\Sys`). Then put the disc image (`.iso`, `.gcm`, `.ciso`, `.rvz`, `.gcz` or `.wbfs`) in
 the ROM folder like any other game and pick it from the list. They need a graphics card whose driver supports OpenGL
 3.3, and they are heavier than the handheld games: a slower PC may not keep up.
 
@@ -112,16 +112,20 @@ Changing a folder does not move or delete the games and saves already in the old
 them on the new drive. If the drive is not connected, the app cannot read the folder; connect it and choose the folder
 again from `SETTINGS`.
 
+Your companion settings (`THEME`, `LANGUAGE`, the HUD and the rest) are kept in a `pokedaisy` folder inside the save
+folder. When the new save folder has none yet, PokeDaisy copies the old one there, so your settings come along. A save
+folder that already has its own keeps it.
+
 ## Use the companion on another device
 
 You can show the companion in a browser on a phone or tablet, and tap it there. The page is a second screen: it shows the companion while `WEB COMPANION` is on, whether or not the companion is open on the PC, and taps work it without touching the game. The other device only needs to be on the same network as the PC.
 
 1. Open the `START+SELECT` menu and turn on `WEB COMPANION`. On the game list you can also turn it on in `SETTINGS`, at `WEB COMPANION` in the `APP` group.
-2. PokeDaisy shows an address such as `http://192.168.1.20:8422/`. While it is on, the `SETTINGS` row shows the same address.
+2. PokeDaisy shows an address such as `http://192.168.1.20:8422/k7mq3xpd/`. While it is on, the `SETTINGS` row shows the same address. Type all of it: the letters at the end are a code that's new each time you turn `WEB COMPANION` on.
 3. On the other device, open that address in any browser.
 4. That is all: the page is live as soon as the game starts, and it fills the browser window with the companion alone. You do not have to open the companion on the PC. The PC keeps the game, and a tap on the page works the companion without pressing a game button.
 
-The page has no password. Anyone on your network who knows the address can use the companion while it is on, so turn `WEB COMPANION` off when you are done. The first time, Windows may ask whether to let PokeDaisy through the firewall: allow it on private networks. If the page is blank, start a game.
+The code in the address keeps other devices and web pages out, but anyone you give the whole address to can use the companion while it is on, so turn `WEB COMPANION` off when you are done (the next time you turn it on, the code changes). The first time, Windows may ask whether to let PokeDaisy through the firewall: allow it on private networks. If the page is blank, start a game.
 
 ## Updating
 

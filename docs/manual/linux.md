@@ -38,8 +38,8 @@ frontend that loads libretro cores.
 
 `pokedaisy-linux-x86_64.zip` runs on SteamOS and on Linux PCs with glibc 2.35 or newer and SDL2 (SteamOS and most
 desktops have both). Inside its `pokedaisy-linux-x86_64` folder are the program (`pokedaisy-linux`), the GBA core
-(`pokedaisy_gba_libretro.so`), the Game Boy core (`pokedaisy_gbc_libretro.so`), the DS core (`pokedaisy_ds_libretro.so`),
-the GameCube core (`dolphin_libretro.so`) with its `dolphin-emu` folder, and their licenses.
+(`pokedaisy_gba_libretro.so`), the Game Boy core (`pokedaisy_gbc_libretro.so`), the DS core (`pokedaisy_ds_libretro.so`)
+and their licenses. GameCube games need one more core that you add yourself: see [GameCube games](#gamecube-games).
 
 1. Extract the zip somewhere in your home folder. On a Steam Deck, do this in Desktop Mode, for example into a
    `PokeDaisy` folder in your home folder.
@@ -62,8 +62,8 @@ keyboard shouldn't open at launch; if it does, you're on an older build, so down
 `pokedaisy-linux-aarch64.zip` is the program as a TrimUI app, built for firmwares like CrossMix or NextUI, but it
 should run other places too. Its `pokedaisy-linux-aarch64` folder holds the program, all three cores, `launch.sh` (what
 the firmware runs), `config.json` and `icon.png` (the menu entry's name and icon). On CrossMix, copy the folder
-into the SD card's `Apps` folder. Its DS core is DSperate, so the DS's `EXPAND` and `ZOOM` are not in the aarch64
-build; the x86_64 build uses the app's melonDS engine and has them.
+into the SD card's `Apps` folder. Its DS core is DSperate, so the DS's `EXPAND` and `ZOOM` are not in it (the Windows
+build has them).
 
 On [plorpOS](https://github.com/thwonp/plorpos) and on [spruceOS](https://github.com/spruceUI/spruceOS) nightly,
 the Game Boy Advance, Game Boy and Game Boy Color cores come installed already, so there you don't need these files:
@@ -123,11 +123,9 @@ open in the game's own floating panels. Doubles use the native battle controls.
 | --- | --- | --- |
 | `pokedaisy_gba_libretro.so` | Game Boy Advance | armGBA |
 | `pokedaisy_gbc_libretro.so` | Game Boy, Game Boy Color and Game Boy Advance | mGBA |
-| `pokedaisy_ds_libretro.so` | Nintendo DS | melonDS on x86_64 (the app's engine, with `EXPAND`); DSperate on aarch64 |
-| `dolphin_libretro.so` | GameCube and Wii | Dolphin, with its `dolphin-emu` folder (x86_64 program package) |
+| `pokedaisy_ds_libretro.so` | Nintendo DS | DSperate |
 
-The x86_64 program package also holds `dolphin_libretro.so` and its `dolphin-emu` folder; the cores-only zip and the
-aarch64 package do not. The ARM cores load on glibc 2.33 and newer, which takes in the TrimUI Brick; the PC cores need glibc 2.35. In
+The ARM cores load on glibc 2.33 and newer, which takes in the TrimUI Brick; the PC cores need glibc 2.35. In
 RetroArch, copy a core into RetroArch's cores folder and load it with your game: it shows up as PokeDaisy (the DS
 core as PokeDaisy DS). Keep the licenses with the cores if you pass them on.
 
@@ -190,7 +188,7 @@ pixels at every step, not resampled with the picture, so it stays as sharp at `1
 sits right under it, `ON` by default: battles, conversations, text boxes and menus ease back in to `1x`, and the
 field eases back out to your step. Each game keeps its own, and a window too small for a step doesn't offer it.
 
-DS games get the same on the Windows and x86_64 Linux builds, drawn by the app's own melonDS engine: the screen sits in the middle of the
+DS games get the same on the Windows build, drawn by the app's own melonDS engine: the screen sits in the middle of the
 window and the overworld is drawn out to the edges. Battles stay wide too. `ZOOM` steps the whole wide picture out by
 `1.25x`, `1.5x` and `2x` there, so both screens, the HUD and the touch window keep their places. The HUD is drawn after
 the picture is scaled to the window, so it stays as sharp at `1.25x` and `1.5x` as it is at `2x`. A text box or a sign
@@ -275,7 +273,10 @@ Delete a file in `covers` to have that game looked up again.
 
 ## GameCube games
 
-On the x86_64 build, GameCube games play through Dolphin's core. Put the disc image (`.iso`, `.gcm`, `.ciso`, `.rvz`,
+On the x86_64 build, GameCube games play through Dolphin's libretro core, which isn't in the download: add it yourself.
+Put `dolphin_libretro.so` next to `pokedaisy-linux`, and Dolphin's `Sys` folder from the same Dolphin build in a
+`dolphin-emu` folder next to it (`dolphin-emu/Sys`). If you build PokeDaisy from its source, `linux/fetch-dolphin.sh`
+downloads the build it was tried with and checks it. Then put the disc image (`.iso`, `.gcm`, `.ciso`, `.rvz`,
 `.gcz` or `.wbfs`) in the `roms` folder and pick it from the list. They need a graphics card whose driver supports
 OpenGL 3.3, and they are heavier than the handheld games: a slower PC may not keep up.
 
@@ -304,9 +305,11 @@ install `curl` if your distribution does not have it. `POCKET_RA_LOG=1` writes t
 ## Use the companion in a browser
 
 You can show the companion in a browser on a phone or tablet, and tap it there. Turn on `WEB COMPANION` in `SETTINGS`
-(or in the game menu) and open the address it shows, such as `http://192.168.1.20:8422/`, on a device on the same
-network. The page shows the companion while a game runs, whether or not it is open on the PC, and taps work it without
-touching the game. The page has no password, so turn `WEB COMPANION` off when you are done. On a distribution with a
+(or in the game menu) and open the address it shows, such as `http://192.168.1.20:8422/k7mq3xpd/`, on a device on the
+same network. Type all of it: the letters at the end are a code that's new each time you turn `WEB COMPANION` on, and
+the page doesn't open without it. The page shows the companion while a game runs, whether or not it is open on the PC,
+and taps work it without touching the game. Anyone you give the whole address to can use it, so turn `WEB COMPANION`
+off when you are done. On a distribution with a
 firewall, allow the program on the local network. If the page is blank, start a game.
 
 ## Moving a save you already have
@@ -385,7 +388,7 @@ Click a group tab, or press Left to put the cursor on the tabs, Up and Down to p
 jumps to that group's first setting. Right goes back to the rows.
 
 In a DS game the DS has every face and shoulder button, so L2 opens the companion and R2 switches the screens, and the
-game starts on one screen. On Windows and on x86_64 Linux the DS core is the app's own melonDS engine rather than DSperate:
+game starts on one screen. On Windows the DS core is the app's own melonDS engine rather than DSperate:
 [EXPAND](screen.md#expand-more-of-the-map) fills a wide window with the map past the screen's edges, as it does on
 Android, and the companion opens over the running game: a tap of L2 opens it and closes it, and holding L2 for a
 moment opens the quick menu (PC, FLY, the keep-away spray, WILD ENCOUNTERS, SAVE STATE, LOAD STATE, FF and the companion),

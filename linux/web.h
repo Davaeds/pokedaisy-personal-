@@ -13,7 +13,8 @@ bool web_start(void);
 void web_stop(void);
 bool web_running(void);
 
-/* "http://192.168.1.20:8422/" and "192.168.1.20:8422": what the player types on the other device. */
+/* "http://192.168.1.20:8422/abcd2345/" and "192.168.1.20:8422/abcd2345": what the player types on the other device. The
+ * code after the port is new each time the server starts: without it the server answers nothing. */
 const char *web_url(void);
 const char *web_address(void);
 

@@ -74,7 +74,12 @@ del /q "%OBJ%\*.obj" 2>nul
 if exist "%LAYOUT%" rmdir /s /q "%LAYOUT%"
 mkdir "%LAYOUT%\Assets"
 if not exist "%ROOT%\build\uwp\zlibinc" mkdir "%ROOT%\build\uwp\zlibinc"
-copy /y "%ROOT%\third_party\zlib\zconf.h.included" "%ROOT%\build\uwp\zlibinc\zconf.h" >nul
+rem zconf.h, or zconf.h.included once zlib's own CMake has renamed it
+if exist "%ROOT%\third_party\zlib\zconf.h" (
+  copy /y "%ROOT%\third_party\zlib\zconf.h" "%ROOT%\build\uwp\zlibinc\zconf.h" >nul
+) else (
+  copy /y "%ROOT%\third_party\zlib\zconf.h.included" "%ROOT%\build\uwp\zlibinc\zconf.h" >nul
+)
 
 rem The host's own sources, then every part of the companion the library draws with.
 > "%OBJ%\sources.rsp" echo "%ROOT%\linux\main.c"

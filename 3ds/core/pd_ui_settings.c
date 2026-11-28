@@ -270,6 +270,13 @@ static void front_rows(struct pd_ui* ui, struct pd_canvas* c, int x, int* y, int
     }
 }
 
+/* Whether the frontend has rows of its own for [grp]. */
+static bool has_front(const struct pd_host_info* host, const char* grp) {
+    for (int i = 0; host && i < host->frontCount && i < 8; i++)
+        if (host->frontGroups[i] && !strcmp(host->frontGroups[i], grp)) return true;
+    return false;
+}
+
 /* The short list (the libretro cores' companion, and the desktop host's rows with it) in the app's groups and order:
  * MAKEOVER, FF / SPEED, GAMEPLAY, SCREEN, COMPANION, CONTROLS, APP; a group with nothing to show draws no heading.
  * SAVE / LOAD / LEAVE under a line at the end, as the app's CLOSE GAME / RESTART GAME. */
@@ -480,6 +487,7 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
     char buf[40];
     struct pd_settings* st = ui->settings;
     bool full = host && host->fullSettings;
+    frontScrolled = false; // the host's menu's SETTINGS scrolls to its rows once per draw at most
     ui->viewExpand = host && host->hasExpand && host->expandGame;
     ui->zoomCount = host ? host->zoomCount : 0;
     ui->zoomLabels = host ? host->zoomLabels : NULL;
@@ -622,6 +630,9 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
                 if (pd_themes[i].id == st->theme) themeName = pd_themes[i].label;
             setting(ui, c, ix, &y, iw, SETTING_THEME, "THEME", themeName);
             if (host->hasFontType) font_type_row(ui, c, ix, &y, iw, st);
+            // The host's own SCREEN rows (LCD FILTER, FULLSCREEN). Its FF / SPEED ones are the core's FF SPEED and REWIND
+            // above when the host takes PD_ENV_SET_PLAYBACK (which a full page means), so only these two groups get them.
+            front_rows(ui, c, ix, &y, iw, host, "SCREEN");
             group(c, ix, &y, "COMPANION");
             setting(ui, c, ix, &y, iw, SETTING_BATTLE_INFO, "BATTLE INFO", st->noBattleInfo ? "OFF" : "ON");
             if (!st->noBattleInfo) {
@@ -633,8 +644,11 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
         }
         // QUICK MENU and the buttons that open it are the companion's own controls: the app's CONTROLS group, at the end
         // of the full list.
-        if (host && (host->hasQuickMenu || host->hasButtonRows)) {
+        if (host && (host->hasQuickMenu || host->hasButtonRows || (full && has_front(host, "CONTROLS")))) {
             group(c, ix, &y, "CONTROLS");
+            // The host's own controls first (A/B BUTTONS, KEYBOARD, HOTKEYS: the app's GAME BUTTONS and HOTKEYS lead it);
+            // the short list draws them in its own CONTROLS.
+            if (full) front_rows(ui, c, ix, &y, iw, host, "CONTROLS");
             if (host->hasQuickMenu)
                 setting(ui, c, ix, &y, iw, SETTING_QUICK_MENU, "QUICK MENU", st->quickGrid ? "GRID" : "RING");
             if (host->hasButtonRows) {

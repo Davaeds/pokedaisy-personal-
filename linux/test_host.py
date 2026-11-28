@@ -185,17 +185,19 @@ with tempfile.TemporaryDirectory(prefix='pd-host-') as d:
     run(d,str(d/'roms/diagnostic.gb'),'--frames','150')
     del env['POCKET_KEYS']
     assert 'swap_ab=1' in (d/'host.ini').read_text(),(d/'host.ini').read_text()
-    # F11 toggles fullscreen: the setting flips, and F11 again puts it back. (SDL's dummy display accepts it, and a
-    # run started fullscreen by POCKET_FULLSCREEN or gamescope goes the other way first.)
-    was_full='fullscreen=1' in (d/'host.ini').read_text()
-    env['POCKET_RAWKEY']='10:1073741892'  # SDLK_F11
-    run(d,str(d/'roms/diagnostic.gb'),'--frames','30')
-    del env['POCKET_RAWKEY']
-    assert ('fullscreen=1' in (d/'host.ini').read_text()) != was_full,(d/'host.ini').read_text()
-    env['POCKET_RAWKEY']='10:1073741892'
-    run(d,str(d/'roms/diagnostic.gb'),'--frames','30')
-    del env['POCKET_RAWKEY']
-    assert ('fullscreen=1' in (d/'host.ini').read_text()) == was_full,(d/'host.ini').read_text()
+    # F11 toggles fullscreen: the setting flips, and F11 again puts it back. Only on a desktop's display: the host takes
+    # F11 for a window (x11, wayland, windows, cocoa), never on SDL's dummy driver, which CI runs on. (A run started
+    # fullscreen by POCKET_FULLSCREEN or gamescope goes the other way first.)
+    if env.get('SDL_VIDEODRIVER') in ('x11','wayland'):
+        was_full='fullscreen=1' in (d/'host.ini').read_text()
+        env['POCKET_RAWKEY']='10:1073741892'  # SDLK_F11
+        run(d,str(d/'roms/diagnostic.gb'),'--frames','30')
+        del env['POCKET_RAWKEY']
+        assert ('fullscreen=1' in (d/'host.ini').read_text()) != was_full,(d/'host.ini').read_text()
+        env['POCKET_RAWKEY']='10:1073741892'
+        run(d,str(d/'roms/diagnostic.gb'),'--frames','30')
+        del env['POCKET_RAWKEY']
+        assert ('fullscreen=1' in (d/'host.ini').read_text()) == was_full,(d/'host.ini').read_text()
     # HOTKEYS (three rows down): REWIND takes L3; SAVE STATE takes R2, which FAST FORWARD then loses.
     ini=(d/'host.ini').read_text();assert 'hk_ff=r2' in ini and 'hk_rewind=l2' in ini,ini
     steps=['menu']+['down']*3+['a']+['down']*2+['a','down','a','l3','down','a','r2']

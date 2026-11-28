@@ -773,6 +773,7 @@ static struct {
   .hotkey = {R2, L2, -1, -1},
   .dsHotkey = {R2, L2, -1, -1},
   .modifier = SELECT,
+  .gcAspect = true, // 16:9, the manual's default (a 4:3 picked in host.ini stays)
   .gcScale = 2,
   .volume = 100,
 };
@@ -930,8 +931,8 @@ static void host_save(void) {
     return;
   fprintf(f, "ff_speed=%d\nrewind=%d\nlcd=%d\nswap_ab=%d\ngc_aspect=%d\ngc_scale=%d\n", hostSet.ffSpeed, hostSet.rewind, hostSet.lcd,
           hostSet.swapAB, hostSet.gcAspect ? 1 : 0, hostSet.gcScale);
-  fprintf(f, "fullscreen=%d\npanel=%d\nweb=%d\nvolume=%d\nmute=%d\n", hostSet.fullscreen, hostSet.panel,
-          hostSet.web ? 1 : 0, hostSet.volume, hostSet.muted ? 1 : 0);
+  fprintf(f, "fullscreen=%d\npanel=%d\nshared_saves=%d\nweb=%d\nvolume=%d\nmute=%d\n", hostSet.fullscreen, hostSet.panel,
+          hostSet.sharedSaves, hostSet.web ? 1 : 0, hostSet.volume, hostSet.muted ? 1 : 0);
   if (hostSet.winW > 0)
     fprintf(f, "window=%dx%d\n", hostSet.winW, hostSet.winH);
   if (hostSet.winPlaced)
@@ -1185,7 +1186,7 @@ static bool same_save(const unsigned char *a, size_t an, const unsigned char *b,
   return !memcmp(a, b, n);
 }
 static int newest_first(const void *a, const void *b) { return -strcmp(*(char *const *)a, *(char *const *)b); }
-static bool save_backup(const char *sav, const char *name, const char *dir) {
+static bool save_backup_as(const char *sav, const char *name, const char *dir, bool exact) {
   size_t n;
   unsigned char *d = read_file(sav, &n, 64u << 20);
   if (!d)
@@ -1219,7 +1220,7 @@ static bool save_backup(const char *sav, const char *name, const char *dir) {
     size_t m;
     snprintf(path, sizeof path, "%s/%s", dir, list[0]);
     unsigned char *last = read_file(path, &m, 64u << 20);
-    write = !last || !same_save(last, m, d, n);
+    write = !last || (exact ? m != n || memcmp(last, d, n) : !same_save(last, m, d, n));
     free(last);
   }
   if (write) {
@@ -1238,6 +1239,51 @@ static bool save_backup(const char *sav, const char *name, const char *dir) {
     free(list[i]);
   free(d);
   return ok;
+}
+static bool save_backup(const char *sav, const char *name, const char *dir) { return save_backup_as(sav, name, dir, false); }
+/* The GameCube memory cards before a disc opens, as the battery saves are: Dolphin keeps them under the saves folder's
+ * User/GC (a card file, or a folder of .gci saves per card), and each file there gets save_backup's copy into the same
+ * place under DIR/GC, the newest 10 distinct, compared byte for byte (a card has no clock footer). A card that can't be
+ * backed up keeps the game closed, as a battery save does. */
+static bool gc_cards_backup_in(const char *from, const char *into, int depth) {
+  DIR *d = opendir(from);
+  if (!d)
+    return true; // no cards yet
+  bool ok = true;
+  for (struct dirent *e; ok && (e = readdir(d));) {
+    if (e->d_name[0] == '.')
+      continue;
+    char src[PATH_MAX * 2], dest[PATH_MAX * 2];
+    if (snprintf(src, sizeof src, "%s/%s", from, e->d_name) >= (int)sizeof src ||
+        snprintf(dest, sizeof dest, "%s/%s", into, e->d_name) >= (int)sizeof dest) {
+      ok = false;
+      break;
+    }
+    DIR *sub = opendir(src);
+    if (sub) { // a region's folder, or a card's folder of .gci saves
+      closedir(sub);
+      ok = depth < 3 && (exists(dest) || pd_mkdir(dest) == 0) ? gc_cards_backup_in(src, dest, depth + 1) : depth >= 3;
+    } else {
+      ok = save_backup_as(src, NULL, into, true);
+    }
+  }
+  closedir(d);
+  return ok;
+}
+static bool gc_cards_backup(const char *saves, const char *backups) {
+  char gc[PATH_MAX * 2], into[PATH_MAX * 2];
+  if (snprintf(gc, sizeof gc, "%s/User/GC", saves) >= (int)sizeof gc ||
+      snprintf(into, sizeof into, "%s/GC", backups) >= (int)sizeof into)
+    return false;
+  DIR *d = opendir(gc);
+  if (!d)
+    return true;
+  closedir(d);
+  if (!exists(backups) && pd_mkdir(backups) != 0)
+    return false;
+  if (!exists(into) && pd_mkdir(into) != 0)
+    return false;
+  return gc_cards_backup_in(gc, into, 0);
 }
 
 /* ---- the core ---- */
@@ -1692,7 +1738,6 @@ static bool hw_render_request(void *data) {
   // would run its graphics startup before Dolphin has picked a backend.
   return true;
 }
-#ifdef POCKET_PC_GAMES
 // The core's frame in its framebuffer, read back and flipped into the host's texture (GL reads bottom-up).
 static void hw_frame(int w, int h) {
   if (!glContext || !glFbo || w <= 0 || h <= 0 || !frameTexture)
@@ -1723,7 +1768,6 @@ static void hw_frame(int w, int h) {
   SDL_Rect r = {0, 0, w, h};
   SDL_UpdateTexture(frameTexture, &r, glFlipped, w * 4);
 }
-#endif
 static void hw_resize(int w, int h) {
   if (!hwOn || !glContext || w <= 0 || h <= 0)
     return;
@@ -2079,7 +2123,7 @@ static void video_refresh(const void *data, unsigned w, unsigned h, size_t pitch
         fprintf(stderr, "GameCube: frame %ux%u\n", w, h);
         shownW = w, shownH = h;
       }
-#ifdef POCKET_PC_GAMES
+#if PD_HW_RENDER // the GameCube core's frame: every build that can run it, PC games or not
       hw_frame((int)w, (int)h);
 #endif
       frameW = (int)w;
@@ -3191,6 +3235,13 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     return;
   }
 #endif
+  if (coreIsDolphin && !gc_cards_backup(savesDir, backups)) {
+    free(rom);
+    dlclose(core.dl);
+    appError = 1;
+    notice("Memory card backup failed; game not opened");
+    return;
+  }
   if (!save_backup(sav, sharedSave ? name : NULL, backups)) {
     free(rom);
     dlclose(core.dl);
@@ -3603,6 +3654,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
         pd_menu_move(&kbMenu, 1);
       if (down(B)) {
         kbPage = false;
+      }
       if (menuClicked >= 0)
         kbMenu.selected = menuClicked;
       if (down(A) || menuClicked >= 0) {
@@ -3647,7 +3699,6 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
         host_save();
         gcPage = false;
       }
-    }
     } else if (menuOpen) {
       if (down(UP))
         pd_menu_move(&menu, -1);
@@ -3828,8 +3879,10 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
           gameKeys &= ~joypad(modifierPulse);
           modifierPulse = 0;
         }
-        if (hostSet.rewind && !noRewind && !(++rewindTick & 1))
+        if (hostSet.rewind && !noRewind && ++rewindTick >= rewindEvery) { // rewind_push sets the spacing from its cost
+          rewindTick = 0;
           rewind_push();
+        }
       }
     }
     emuMs = (double)(SDL_GetPerformanceCounter() - t) * 1000.0 / SDL_GetPerformanceFrequency() / runs;

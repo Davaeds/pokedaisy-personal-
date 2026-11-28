@@ -78,26 +78,13 @@ The app shows every license below in full under Settings > LICENSES.
   tables have the Noto Sans OFL 1.1 and WenQuanYi Micro Hei GPL-3+
   font-exception notices under src/core/io/dsi_font. The app's LICENSES page
   and the experiment packages include these license texts.
-- The Linux aarch64 DS libretro core (linux/libretro-ds: the NXRedux
-  collection, the libretro cores' zips and the aarch64 Linux packages, never
-  the APK): dsperate-lr (third_party/dsperate-lr), DSperate's libretro wrapper,
+- The Linux DS libretro core (linux/libretro-ds: the NXRedux collection, the
+  libretro cores' zips and the Linux program's packages, never the APK):
+  dsperate-lr (third_party/dsperate-lr), DSperate's libretro wrapper,
   Copyright (C) 2026 dsperate-lr contributors, GNU GPL 3.0 or later -
   https://github.com/thwonp/dsperate-lr. It carries DSperate v3.3.0 as its own
   submodule, under the DSperate terms above; the collection package includes
-  every license text in that tree. The x86_64 Linux program package's DS core
-  is the app's melonDS engine instead (windows/ds-core built as linux/ds-core),
-  under the melonDS terms above; it is not in the aarch64 packages.
-- GameCube games on Windows and Linux: Dolphin (dolphin_libretro.dll on
-  Windows, dolphin_libretro.so on Linux, and the dolphin-emu/Sys data folder
-  beside it), Copyright (c) 2003-2026 Dolphin
-  Emulator Project, GNU GPL 2.0 or later - https://dolphin-emu.org. The core is
-  libretro's build (https://github.com/libretro/dolphin, GPL 2.0 or later,
-  used here under the GPL 3.0), version 2609.0.159+a91b1d311d (the core's
-  Dolphin commit), played through the same libretro frontend as
-  the other cores; its Sys folder carries Dolphin's own per-game settings,
-  fonts (font-licenses.txt there) and the licenses/README.txt notices of the
-  libraries it bundles. The Windows and x86_64 Linux program packages carry it;
-  it is not in the APK, the aarch64 packages or the cores-only zips.
+  every license text in that tree.
 - The Windows package (PokeDaisy-<version>-windows-x86_64.zip, never the APK)
   carries, beside the program and its cores: SDL2 (SDL2.dll), Copyright (C)
   1997-2025 Sam Lantinga, zlib license - https://libsdl.org; the MinGW-w64
