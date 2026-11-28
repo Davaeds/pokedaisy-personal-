@@ -121,6 +121,8 @@ fun MonDetailScreen(
     onDeposit: (() -> Unit)? = null,
     /** WITHDRAW (a box Pokémon's summary: into the party, or SWAP's pick when it's full); null = no button. */
     onWithdraw: (() -> Unit)? = null,
+    /** MOVE (a box Pokémon's summary: into another box, Gold / Silver / Crystal); null = no button. */
+    onMove: (() -> Unit)? = null,
     /** Open with TRADE EVOLUTIONS' question up (screenshot tests). */
     initialEvolveAsk: Boolean = false,
     /** It's the party on show, not a box: SWITCH trades two of its Pokémon. */
@@ -312,7 +314,7 @@ fun MonDetailScreen(
         val evolve = evolves != null && evoTarget != null && !showLearn
         val centers = center != null && centerMon != null && !showLearn
         val hatch = hatches != null && party.getOrNull(index)?.isEgg == true && !showLearn
-        if (stats || learns || evolve || hatch || centers || reorders != null || onDeposit != null || onWithdraw != null) {
+        if (stats || learns || evolve || hatch || centers || reorders != null || onDeposit != null || onWithdraw != null || onMove != null) {
             val actions = buildList {
                 if (stats) add(SummaryAction(if (showStats) tr("MOVES") else tr("STATS"), StatsPurple, StatsPurpleDark) { showStats = !showStats })
                 if (learns) add(SummaryAction(if (showLearn) tr("MOVES") else tr("LEARN"), SuggestGold, SuggestGoldDark) { showLearn = !showLearn; learnPick = 0 })
@@ -322,6 +324,8 @@ fun MonDetailScreen(
                 if (centers) add(SummaryAction(tr("CENTER"), CenterPink, CenterPinkDark) { centerMenu = true })
                 if (onDeposit != null) add(SummaryAction(tr("DEPOSIT"), PcGreen, PcGreenDark, partyBadge, onDeposit))
                 if (onWithdraw != null) add(SummaryAction(tr("WITHDRAW"), PcGreen, PcGreenDark, partyBadge, onWithdraw))
+                if (onMove != null) add(SummaryAction(tr("MOVE"), PcGreen, PcGreenDark,
+                    com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.BOX_TO_BOX), onMove))
             }
             SummaryButtons(actions, SummaryButtonSize, m, Modifier.fillMaxWidth().height(SummaryButtonSize))
         }

@@ -84,6 +84,8 @@ class BoxesUiState {
     var swapping by mutableStateOf<MonView?>(null)
     /** DEPOSIT's box pick is up for this party Pokémon (its party slot); null = not. */
     var depositing by mutableStateOf<Int?>(null)
+    /** MOVE's box pick is up for this box Pokémon (from the shown box); null = not. */
+    var moving by mutableStateOf<MonView?>(null)
     /** Why the last PC move didn't go through, in a window until OK, under [swapTitle]; null = none. */
     var swapMessage by mutableStateOf<String?>(null)
     var swapTitle by mutableStateOf("SWAP")
@@ -100,7 +102,7 @@ class BoxesUiState {
     /** The BOXES chip tapped: back to the box the PC opens on, its first Pokémon, nothing open over it. A move, a sort or
      * a box change running keeps its message. */
     fun reset() {
-        box = -1; looked = null; open = null; picking = false; swapping = null; depositing = null
+        box = -1; looked = null; open = null; picking = false; swapping = null; depositing = null; moving = null
         confirmSort = false; confirmChange = null
     }
 
@@ -307,6 +309,35 @@ fun boxWithdrawMessage(r: com.pokedaisy.app.companion.data.BoxSwapResult, mon: M
     com.pokedaisy.app.companion.data.BoxSwapResult.PARTY_FULL -> tr("Your party is full!")
     com.pokedaisy.app.companion.data.BoxSwapResult.FAILED -> tr("That didn't work. Nothing was changed.")
     else -> boxSwapMessage(r, mon, mon, boxName)
+}
+
+/** What a MOVE of [mon] into box [boxName] did, in the companion's words. */
+fun boxMoveMessage(r: com.pokedaisy.app.companion.data.BoxMoveResult, mon: MonView, boxName: String): String = when (r) {
+    com.pokedaisy.app.companion.data.BoxMoveResult.MOVED -> tr("{0} moved to {1}.", mon.shownName, boxName)
+    com.pokedaisy.app.companion.data.BoxMoveResult.NOT_NOW -> tr("Not now: close the game's menus and battles first.")
+    com.pokedaisy.app.companion.data.BoxMoveResult.IN_BATTLE -> tr("You can't do that during a battle.")
+    com.pokedaisy.app.companion.data.BoxMoveResult.CHANGED -> tr("The box changed. Look again and try once more.")
+    com.pokedaisy.app.companion.data.BoxMoveResult.HOLDS_MAIL -> tr("Take the MAIL from {0} first.", mon.shownName)
+    com.pokedaisy.app.companion.data.BoxMoveResult.BOX_FULL -> tr("{0} is full.", boxName)
+    com.pokedaisy.app.companion.data.BoxMoveResult.OTHER_SAVE -> tr("Save in the game first, then try again.")
+    com.pokedaisy.app.companion.data.BoxMoveResult.NO_BACKUP -> tr("Your save couldn't be backed up. Nothing was changed.")
+    com.pokedaisy.app.companion.data.BoxMoveResult.FAILED -> tr("That didn't work. Nothing was changed.")
+}
+
+/** MOVE's box pick: every other box with how full it is; a full one says FULL. */
+@Composable
+fun BoxMovePicker(boxes: BoxesView, from: Int, mon: MonView?, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+    val others = boxes.boxes.indices.filter { it != from }
+    OptionSelector(
+        title = tr("Move {0} to which BOX?", mon?.shownName.orEmpty()),
+        options = others,
+        selected = others.firstOrNull { boxes.boxes[it].count < boxes.boxes[it].mons.size } ?: others.firstOrNull() ?: 0,
+        label = { i -> boxes.boxes[i].let { b -> "${b.name}   ${b.count}/${b.mons.size}" } },
+        m = rememberGbaTextMetrics(),
+        onPick = onPick,
+        onDismiss = onDismiss,
+        badge = { i -> if (boxes.boxes[i].count >= boxes.boxes[i].mons.size) tr("FULL") else null },
+    )
 }
 
 /** DEPOSIT's box pick: every box with how full it is, the save's current box first lit; a full one says FULL. */

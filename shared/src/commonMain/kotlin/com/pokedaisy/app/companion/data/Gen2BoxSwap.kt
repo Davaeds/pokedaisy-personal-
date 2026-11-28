@@ -42,11 +42,24 @@ class Gen2BoxCalls(
     val switchFrom: Long = wramx(1, 0xD1EC),
     /** SwapMonAndMail's cart offset and bytes: checked on its own ([switchMatches]), so a miss there leaves the PC's moves on. */
     val switchSignature: Pair<Long, String>? = null,
+    /** InsertPokemonIntoBox, bank 0x14: MOVE PKMN W/O MAIL's way into a box, from wBufferMon / wBufferMonNickname / wBufferMonOT. */
+    val insert: Int = 0x5322,
+    val bufferNickname: Long = wramx(1, 0xD002),
+    val bufferOt: Long = wramx(1, 0xD00D),
+    val bufferMon: Long = wramx(1, 0xD018),
+    /** Where every box is in the battery RAM (Gen2Boxes.kt). */
+    val boxes: Gen2BoxLayout = GEN2_CRYSTAL_BOXES,
+    /** InsertPokemonIntoBox's cart offset and bytes: checked on its own ([moveMatches]), so a miss there leaves the other moves on. */
+    val moveSignature: Pair<Long, String>? = null,
 ) {
     fun codeMatches(rom: (Long, Int) -> ByteArray?): Boolean = signatures.all { matches(rom, it) }
 
     /** The party menu's SWITCH ([swapParty]) is where [switchSignature] says. */
     fun switchMatches(rom: (Long, Int) -> ByteArray?): Boolean = switchSignature?.let { matches(rom, it) } == true
+
+    /** The move between boxes ([moveBetweenBoxes]) is here: its own InsertPokemonIntoBox where [moveSignature] says, the rest
+     * the PC's moves' and CHANGE BOX's. */
+    fun moveMatches(rom: (Long, Int) -> ByteArray?): Boolean = moveSignature?.let { matches(rom, it) } == true && codeMatches(rom)
 
     private fun matches(rom: (Long, Int) -> ByteArray?, sig: Pair<Long, String>): Boolean {
         val want = sig.second.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
@@ -77,6 +90,10 @@ class Gen2BoxCalls(
         /** The save takes about a dozen frames: the loop comes by again only then. */
         const val SAVE_SETTLE_TRIES = 40
         const val SAVE_TRIES = 5
+        const val NAME_LENGTH = 11
+        const val BOX_OTS = BOX_MONS + BOX_SLOTS * BOX_MON_SIZE
+        const val BOX_NICKNAMES = BOX_OTS + BOX_SLOTS * NAME_LENGTH
+        const val BOX_BYTES = BOX_NICKNAMES + BOX_SLOTS * NAME_LENGTH
     }
 
     private fun u8(g: GameCalls, addr: Long) = g.read(addr, 1)[0].toInt() and 0xFF
@@ -214,6 +231,123 @@ class Gen2BoxCalls(
         if (out != BoxSwapResult.SWAPPED) return out
         return moveIn(g, cfg, state(g, cfg), slot)
     }
+
+    /**
+     * MOVE PKMN W/O MAIL from one box to another: box [from]'s slot [slot] ([key]) to the end of box [to], whichever box the PC
+     * is on, the way the game's own move does it (bills_pc.asm's MovePKMNWithoutMail_InsertMon, .BoxToBox): the source box
+     * into sBox (SaveBox, wCurBox, LoadBox: save.asm's MoveMonWOMail_SaveGame), the Pokémon copied out as CopyMonToTemp
+     * leaves it (its species, box_struct, OT and nickname in wCurPartySpecies / wBufferMon...) and taken out
+     * (RemoveMonFromPartyOrBox, REMOVE_BOX), the box it goes to into sBox the same way, InsertPokemonIntoBox, then the PC's
+     * own box back into sBox. The game saves the whole game at the end (MoveMonWOMail_InsertMon_SaveGame); here nothing else
+     * is saved: every box is in the battery RAM at once (SaveBox wrote them to their places, no checksum covers them) and the
+     * save still names the PC's box, which is in sBox again, so the cart is whole whenever the game is next saved or not.
+     * Refused like the game's MOVE PKMN would: with no save, or another player's on the cart ([BoxMoveResult.OTHER_SAVE]).
+     */
+    fun moveBetweenBoxes(g: GameCalls, cfg: Gen2Config, from: Int, slot: Int, key: Long, to: Int): BoxMoveResult {
+        val current = u8(g, curBox)
+        if (from == to || from !in 0 until NUM_BOXES || to !in 0 until NUM_BOXES || current !in 0 until NUM_BOXES) return BoxMoveResult.FAILED
+        if (u8(g, saveCheck) != SAVE_CHECK_VALUE || !g.read(playerId, 2).contentEquals(g.read(savedPlayerId, 2))) return BoxMoveResult.OTHER_SAVE
+        // Both boxes as the companion showed them, before anything moves.
+        val src = g.read(boxes.boxAt(from, current), BOX_BYTES)
+        val count = src[0].toInt() and 0xFF
+        if (count > BOX_SLOTS || slot !in 0 until count || gen2MonKey(src, BOX_MONS + slot * BOX_MON_SIZE) != key) return BoxMoveResult.CHANGED
+        if ((src[BOX_MONS + slot * BOX_MON_SIZE + ITEM].toInt() and 0xFF) in cfg.mailItems) return BoxMoveResult.HOLDS_MAIL
+        val destCount = u8(g, boxes.boxAt(to, current))
+        if (destCount > BOX_SLOTS) return BoxMoveResult.FAILED
+        if (destCount == BOX_SLOTS) return BoxMoveResult.BOX_FULL
+        val species = src[1 + slot].toInt() and 0xFF
+        val record = src.copyOfRange(BOX_MONS + slot * BOX_MON_SIZE, BOX_MONS + (slot + 1) * BOX_MON_SIZE)
+        val ot = src.copyOfRange(BOX_OTS + slot * NAME_LENGTH, BOX_OTS + (slot + 1) * NAME_LENGTH)
+        val nickname = src.copyOfRange(BOX_NICKNAMES + slot * NAME_LENGTH, BOX_NICKNAMES + (slot + 1) * NAME_LENGTH)
+
+        // 1. The source box into sBox. The loop not coming by for the first SaveBox = not on the field: nothing changed.
+        if (from != current) {
+            if (!g.gbCallAt(at, FARCALL, SAVE_BANK, 0, saveBox)) return BoxMoveResult.NOT_NOW
+            // Not loaded: the PC's box is still in sBox (and in its place too), wCurBox naming it: nothing changed.
+            if (!settle(g) || !loadInto(g, current, from)) return BoxMoveResult.FAILED
+        }
+        var held = from
+        if (!g.read(box, BOX_BYTES).contentEquals(src)) return BoxMoveResult.FAILED.also { backTo(g, held, current) }
+        // 2. Out of it.
+        if (!(0 until SAVE_TRIES).any { call(g, remove, slot, species, FROM_BOX) } || !settle(g) || u8(g, box) != count - 1)
+            return BoxMoveResult.FAILED.also { backTo(g, held, current) }
+        // 3. The box it goes to into sBox, 4. in at its end, as the game's PC deposits.
+        if (!swapIn(g, held, to)) {
+            // sBox still holds the source box: the Pokémon back in there, at its end.
+            insertInto(g, species, record, ot, nickname, count - 1, key)
+            return BoxMoveResult.FAILED.also { backTo(g, held, current) }
+        }
+        held = to
+        val inserted = insertInto(g, species, record, ot, nickname, destCount, key)
+        // 5. The PC's own box back into sBox.
+        if (to != current && !swapIn(g, held, current)) return BoxMoveResult.FAILED
+        if (!inserted) return BoxMoveResult.FAILED
+        val after = g.read(boxes.boxAt(to, current), BOX_BYTES)
+        return if ((after[0].toInt() and 0xFF) == destCount + 1 && gen2MonKey(after, BOX_MONS + destCount * BOX_MON_SIZE) == key)
+            BoxMoveResult.MOVED else BoxMoveResult.FAILED
+    }
+
+    /**
+     * wCurBox = [b] and its box into sBox (LoadBox), sBox's box [held] already in its place. True once sBox holds what
+     * [b]'s place does; else wCurBox names [held] again, the box sBox still holds, so a later SaveBox can't write it over [b].
+     */
+    private fun loadInto(g: GameCalls, held: Int, b: Int): Boolean {
+        val want = g.read(boxes.storedBox(b), BOX_BYTES)
+        g.write(curBox, byteArrayOf(b.toByte()))
+        if ((0 until SAVE_TRIES).any { g.gbCallAt(at, FARCALL, SAVE_BANK, 0, loadBox) }) settle(g)
+        if (g.read(box, BOX_BYTES).contentEquals(want)) return true
+        g.write(curBox, byteArrayOf(held.toByte()))
+        return false
+    }
+
+    /** sBox's box [held] into its place (SaveBox, under its own number), then box [next] into sBox. False = sBox still
+     * holds [held], wCurBox naming it. */
+    private fun swapIn(g: GameCalls, held: Int, next: Int): Boolean {
+        g.write(curBox, byteArrayOf(held.toByte()))
+        if (!(0 until SAVE_TRIES).any { g.gbCallAt(at, FARCALL, SAVE_BANK, 0, saveBox) } || !settle(g)) return false
+        return loadInto(g, held, next)
+    }
+
+    /** A move that stopped half way: the PC's box [current] back in sBox, if sBox holds another one ([held]). If that
+     * can't run, sBox's box stays the PC's, wCurBox naming it: the save is whole that way too. */
+    private fun backTo(g: GameCalls, held: Int, current: Int) {
+        if (held != current) swapIn(g, held, current)
+    }
+
+    /** InsertPokemonIntoBox: the Pokémon CopyMonToTemp left (here written back) in at sBox's slot [slot]; read back by
+     * [key] (RestorePPOfDepositedPokemon may change its PP). */
+    private fun insertInto(g: GameCalls, species: Int, record: ByteArray, ot: ByteArray, nickname: ByteArray, slot: Int, key: Long): Boolean {
+        if (!(0 until SAVE_TRIES).any { g.gbCallAt(at, FARCALL, SWITCH_BANK, 0, insert) }) return false
+        // After SaveBox / LoadBox, which go through wBoxPartialData: these buffers may share its bytes.
+        g.write(bufferMon, record)
+        g.write(bufferOt, ot)
+        g.write(bufferNickname, nickname)
+        g.write(curPartyMon, byteArrayOf(slot.toByte()))
+        g.write(curPartySpecies, byteArrayOf(species.toByte()))
+        if (!settle(g)) return false
+        val now = g.read(box, BOX_BYTES)
+        return (now[0].toInt() and 0xFF) == slot + 1 && (now[1 + slot].toInt() and 0xFF) == species &&
+            gen2MonKey(now, BOX_MONS + slot * BOX_MON_SIZE) == key
+    }
+}
+
+/** What [Gen2BoxCalls.moveBetweenBoxes] did. */
+enum class BoxMoveResult {
+    /** The Pokémon is in the other box, at its end, and the PC is on its box again. */
+    MOVED,
+    /** Not on the field with the controls free: nothing changed. */
+    NOT_NOW,
+    IN_BATTLE,
+    /** The box isn't what the companion showed any more: nothing changed. */
+    CHANGED,
+    HOLDS_MAIL,
+    /** The box it would go to has no free slot. */
+    BOX_FULL,
+    /** The game was never saved, or the save on the cart is another player's: its boxes aren't this game's. */
+    OTHER_SAVE,
+    /** The save couldn't be backed up first: nothing was changed. */
+    NO_BACKUP,
+    FAILED,
 }
 
 /** What [Gen2BoxCalls.changeBox] did. */
@@ -250,6 +384,7 @@ val GEN2_BOX_CALLS_CRYSTAL = Gen2BoxCalls(
         0x25 * 0x4000L + (0x6773 - 0x4000) to "cdb067cdc1673e2521087e", // HandleMap
     ) + SAVE_SIGNATURES,
     switchSignature = 0x14 * 0x4000L + (0x4F62 - 0x4000) to CRYSTAL_SWITCH_CODE,  // SwapMonAndMail
+    moveSignature = 0x14 * 0x4000L + (0x5322 - 0x4000) to "3e01cdcb2f2110adcdcb53fa",       // InsertPokemonIntoBox
 )
 
 /** German Kristall: Crystal's, RemoveMonFromPartyOrBox a byte earlier, SwapMonAndMail 0x16 bytes earlier. */
@@ -262,6 +397,8 @@ val GEN2_BOX_CALLS_CRYSTAL_DE = Gen2BoxCalls(
         0x25 * 0x4000L + (0x6773 - 0x4000) to "cdb067cdc1673e2521097e",
     ) + SAVE_SIGNATURES,
     switchSignature = 0x14 * 0x4000L + (0x4F4C - 0x4000) to CRYSTAL_SWITCH_CODE,
+    insert = 0x530C,
+    moveSignature = 0x14 * 0x4000L + (0x530C - 0x4000) to "3e01cdb52f2110adcdb553fa",
 )
 
 /**
@@ -271,7 +408,7 @@ val GEN2_BOX_CALLS_CRYSTAL_DE = Gen2BoxCalls(
  * Each checked headless on its cart (the `gold_boxes` ... fixtures, a box change saved and rebooted).
  */
 private fun goldSilverBoxCalls(send: Int, remove: Int, sendCode: String, handleMap: String, saveBox: Int, loadBox: Int, saveGame: Int,
-                               saveCode: List<String>, switchMons: Int) = Gen2BoxCalls(
+                               saveCode: List<String>, switchMons: Int, insert: Int, insertCode: String) = Gen2BoxCalls(
     send = send,
     remove = remove,
     signatures = listOf(
@@ -296,15 +433,21 @@ private fun goldSilverBoxCalls(send: Int, remove: Int, sendCode: String, handleM
     switchMons = switchMons,
     switchTo = wramx(1, 0xD0D4),
     switchFrom = wramx(1, 0xD0D5),
+    insert = insert,
+    bufferNickname = 0xCEEDL,
+    bufferOt = 0xCEF8L,
+    bufferMon = 0xCF03L,
+    boxes = GEN2_GOLD_SILVER_BOXES,
+    moveSignature = 0x14 * 0x4000L + (insert - 0x4000) to insertCode,  // InsertPokemonIntoBox
 )
 
 private val GOLD_SILVER_SAVE_CODE = listOf("cd4651cd6751c9", "cd4651cdeb51c9", "cdcc4cc9")
 private val GOLD_SILVER_DE_SAVE_CODE = listOf("cd5b51cd7c51c9", "cd5b51cd0052c9", "cdc94cc9")
 
-val GEN2_BOX_CALLS_GOLD = goldSilverBoxCalls(0x5B45, 0x603F, "3e01cde130fa08d0a7", "cdf566cd06673e2521397c", 0x4DF6, 0x5065, 0x4C23, GOLD_SILVER_SAVE_CODE, 0x566B)
-val GEN2_BOX_CALLS_SILVER = goldSilverBoxCalls(0x5B43, 0x603D, "3e01cde130fa08d0a7", "cdf566cd06673e2521397c", 0x4DF6, 0x5065, 0x4C23, GOLD_SILVER_SAVE_CODE, 0x566B)
-val GEN2_BOX_CALLS_GOLD_DE = goldSilverBoxCalls(0x5B45, 0x603E, "3e01cd0e31fa08d0a7", "cdf566cd06673e2521587c", 0x4E05, 0x507A, 0x4C20, GOLD_SILVER_DE_SAVE_CODE, 0x5660)
-val GEN2_BOX_CALLS_SILVER_DE = goldSilverBoxCalls(0x5B43, 0x603C, "3e01cd0e31fa08d0a7", "cdf566cd06673e2521587c", 0x4E05, 0x507A, 0x4C20, GOLD_SILVER_DE_SAVE_CODE, 0x5660)
+val GEN2_BOX_CALLS_GOLD = goldSilverBoxCalls(0x5B45, 0x603F, "3e01cde130fa08d0a7", "cdf566cd06673e2521397c", 0x4DF6, 0x5065, 0x4C23, GOLD_SILVER_SAVE_CODE, 0x566B, 0x5A09, "3e01cde130216cadcdb25afa")
+val GEN2_BOX_CALLS_SILVER = goldSilverBoxCalls(0x5B43, 0x603D, "3e01cde130fa08d0a7", "cdf566cd06673e2521397c", 0x4DF6, 0x5065, 0x4C23, GOLD_SILVER_SAVE_CODE, 0x566B, 0x5A09, "3e01cde130216cadcdb25afa")
+val GEN2_BOX_CALLS_GOLD_DE = goldSilverBoxCalls(0x5B45, 0x603E, "3e01cd0e31fa08d0a7", "cdf566cd06673e2521587c", 0x4E05, 0x507A, 0x4C20, GOLD_SILVER_DE_SAVE_CODE, 0x5660, 0x59FE, "3e01cd0e31216cadcda75afa")
+val GEN2_BOX_CALLS_SILVER_DE = goldSilverBoxCalls(0x5B43, 0x603C, "3e01cd0e31fa08d0a7", "cdf566cd06673e2521587c", 0x4E05, 0x507A, 0x4C20, GOLD_SILVER_DE_SAVE_CODE, 0x5660, 0x59FE, "3e01cd0e31216cadcda75afa")
 
 /** French, Italian and Spanish Crystal / Gold / Silver: German's code and English's RAM at each cart's own addresses (each found by its code, checked headless). */
 val GEN2_BOX_CALLS_CRYSTAL_FR = Gen2BoxCalls(
@@ -317,6 +460,8 @@ val GEN2_BOX_CALLS_CRYSTAL_FR = Gen2BoxCalls(
         0x25 * 0x4000L + (0x6773 - 0x4000) to "cdb067cdc1673e2521097e",
     ) + SAVE_SIGNATURES,
     switchSignature = 0x14 * 0x4000L + (0x4F55 - 0x4000) to CRYSTAL_SWITCH_CODE,
+    insert = 0x5315,
+    moveSignature = 0x14 * 0x4000L + (0x5315 - 0x4000) to "3e01cdb82f2110adcdbe53fa",
 )
 val GEN2_BOX_CALLS_CRYSTAL_IT = Gen2BoxCalls(
     send = 0x5B40,
@@ -328,6 +473,8 @@ val GEN2_BOX_CALLS_CRYSTAL_IT = Gen2BoxCalls(
         0x25 * 0x4000L + (0x6773 - 0x4000) to "cdb067cdc1673e2521077e",
     ) + SAVE_SIGNATURES,
     switchSignature = 0x14 * 0x4000L + (0x4F71 - 0x4000) to CRYSTAL_SWITCH_CODE,
+    insert = 0x5331,
+    moveSignature = 0x14 * 0x4000L + (0x5331 - 0x4000) to "3e01cdb92f2110adcdda53fa",
 )
 val GEN2_BOX_CALLS_CRYSTAL_ES = Gen2BoxCalls(
     send = 0x5B0D,
@@ -339,10 +486,12 @@ val GEN2_BOX_CALLS_CRYSTAL_ES = Gen2BoxCalls(
         0x25 * 0x4000L + (0x6773 - 0x4000) to "cdb067cdc1673e2521017e",
     ) + SAVE_SIGNATURES,
     switchSignature = 0x14 * 0x4000L + (0x4F6B - 0x4000) to CRYSTAL_SWITCH_CODE,
+    insert = 0x532B,
+    moveSignature = 0x14 * 0x4000L + (0x532B - 0x4000) to "3e01cdb52f2110adcdd453fa",
 )
-val GEN2_BOX_CALLS_GOLD_FR = goldSilverBoxCalls(0x5B45, 0x6040, "3e01cdf330fa08d0a7", "cdf566cd06673e2521587c", 0x4E05, 0x507A, 0x4C20, GOLD_SILVER_DE_SAVE_CODE, 0x5670)
-val GEN2_BOX_CALLS_SILVER_FR = goldSilverBoxCalls(0x5B43, 0x603E, "3e01cdf330fa08d0a7", "cdf566cd06673e2521587c", 0x4E05, 0x507A, 0x4C20, GOLD_SILVER_DE_SAVE_CODE, 0x5670)
-val GEN2_BOX_CALLS_GOLD_IT = goldSilverBoxCalls(0x5B46, 0x6041, "3e01cd0631fa08d0a7", "cdf566cd06673e2521567c", 0x4E05, 0x507A, 0x4C20, GOLD_SILVER_DE_SAVE_CODE, 0x5679)
-val GEN2_BOX_CALLS_SILVER_IT = goldSilverBoxCalls(0x5B42, 0x603D, "3e01cd0631fa08d0a7", "cdf566cd06673e2521567c", 0x4E05, 0x507A, 0x4C20, GOLD_SILVER_DE_SAVE_CODE, 0x5679)
-val GEN2_BOX_CALLS_GOLD_ES = goldSilverBoxCalls(0x5B44, 0x6040, "3e01cd0531fa08d0a7", "cdf566cd06673e2521507c", 0x4E05, 0x507A, 0x4C20, GOLD_SILVER_DE_SAVE_CODE, 0x5679)
-val GEN2_BOX_CALLS_SILVER_ES = goldSilverBoxCalls(0x5B42, 0x603E, "3e01cd0531fa08d0a7", "cdf566cd06673e2521507c", 0x4E05, 0x507A, 0x4C20, GOLD_SILVER_DE_SAVE_CODE, 0x5679)
+val GEN2_BOX_CALLS_GOLD_FR = goldSilverBoxCalls(0x5B45, 0x6040, "3e01cdf330fa08d0a7", "cdf566cd06673e2521587c", 0x4E05, 0x507A, 0x4C20, GOLD_SILVER_DE_SAVE_CODE, 0x5670, 0x5A0E, "3e01cdf330216cadcdb75afa")
+val GEN2_BOX_CALLS_SILVER_FR = goldSilverBoxCalls(0x5B43, 0x603E, "3e01cdf330fa08d0a7", "cdf566cd06673e2521587c", 0x4E05, 0x507A, 0x4C20, GOLD_SILVER_DE_SAVE_CODE, 0x5670, 0x5A0E, "3e01cdf330216cadcdb75afa")
+val GEN2_BOX_CALLS_GOLD_IT = goldSilverBoxCalls(0x5B46, 0x6041, "3e01cd0631fa08d0a7", "cdf566cd06673e2521567c", 0x4E05, 0x507A, 0x4C20, GOLD_SILVER_DE_SAVE_CODE, 0x5679, 0x5A17, "3e01cd0631216cadcdc05afa")
+val GEN2_BOX_CALLS_SILVER_IT = goldSilverBoxCalls(0x5B42, 0x603D, "3e01cd0631fa08d0a7", "cdf566cd06673e2521567c", 0x4E05, 0x507A, 0x4C20, GOLD_SILVER_DE_SAVE_CODE, 0x5679, 0x5A17, "3e01cd0631216cadcdc05afa")
+val GEN2_BOX_CALLS_GOLD_ES = goldSilverBoxCalls(0x5B44, 0x6040, "3e01cd0531fa08d0a7", "cdf566cd06673e2521507c", 0x4E05, 0x507A, 0x4C20, GOLD_SILVER_DE_SAVE_CODE, 0x5679, 0x5A17, "3e01cd0531216cadcdc05afa")
+val GEN2_BOX_CALLS_SILVER_ES = goldSilverBoxCalls(0x5B42, 0x603E, "3e01cd0531fa08d0a7", "cdf566cd06673e2521507c", 0x4E05, 0x507A, 0x4C20, GOLD_SILVER_DE_SAVE_CODE, 0x5679, 0x5A17, "3e01cd0531216cadcdc05afa")

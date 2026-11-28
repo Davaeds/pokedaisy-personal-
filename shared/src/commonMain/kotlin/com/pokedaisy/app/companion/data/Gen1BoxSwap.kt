@@ -349,6 +349,10 @@ interface GbBoxMoves {
     fun deposit(g: GameCalls, partySlot: Int, key: Long): BoxSwapResult
     fun swap(g: GameCalls, slot: Int, boxKey: Long, partySlot: Int, partyKey: Long): BoxSwapResult
     fun changeBox(g: GameCalls, to: Int): BoxChangeResult
+
+    /** A Pokémon from one box to another ([Gen2BoxCalls.moveBetweenBoxes]): its own code in the cart. Gen 1's PC has no such move. */
+    fun moveMatches(rom: (Long, Int) -> ByteArray?): Boolean = false
+    fun moveBetweenBoxes(g: GameCalls, from: Int, slot: Int, key: Long, to: Int): BoxMoveResult = BoxMoveResult.FAILED
 }
 
 /** Crystal's / Gold and Silver's [Gen2BoxCalls] as [GbBoxMoves], with the cart's config. */
@@ -359,4 +363,7 @@ class Gen2BoxMoves(private val calls: Gen2BoxCalls, private val cfg: Gen2Config)
     override fun swap(g: GameCalls, slot: Int, boxKey: Long, partySlot: Int, partyKey: Long) =
         calls.swap(g, cfg, slot, boxKey, partySlot, partyKey)
     override fun changeBox(g: GameCalls, to: Int) = calls.changeBox(g, to)
+    override fun moveMatches(rom: (Long, Int) -> ByteArray?) = calls.moveMatches(rom)
+    override fun moveBetweenBoxes(g: GameCalls, from: Int, slot: Int, key: Long, to: Int) =
+        calls.moveBetweenBoxes(g, cfg, from, slot, key, to)
 }
