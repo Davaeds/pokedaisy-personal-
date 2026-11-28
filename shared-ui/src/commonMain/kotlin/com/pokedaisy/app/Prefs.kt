@@ -1162,6 +1162,16 @@ class Prefs(
         get() = if (!com.pokedaisy.app.companion.FlaggedFeatures.modernLook) 0 else p.getInt("app_view", 0)
         set(v) = p.edit().putInt("app_view", v).apply()
 
+    /** [com.pokedaisy.app.companion.FirstLook] has run: this install's starting view and one-time asks are decided. */
+    var lookSettled: Boolean
+        get() = p.getBoolean("look_settled", false)
+        set(v) = p.edit().putBoolean("look_settled", v).apply()
+
+    /** CUSTOMIZE's one-time ask on the Library ([com.pokedaisy.app.companion.FirstLook]): ASK_DUE, ASK_LATER or ASK_DONE. */
+    var customizeAsk: Int
+        get() = p.getInt("customize_ask", com.pokedaisy.app.companion.FirstLook.ASK_DONE)
+        set(v) = p.edit().putInt("customize_ask", v).apply()
+
     /** The VIEW picker (AppViewIntro) was answered, or this install never needed it. */
     var appViewAsked: Boolean
         get() = !com.pokedaisy.app.companion.FlaggedFeatures.modernLook || p.getBoolean("app_view_asked", false)

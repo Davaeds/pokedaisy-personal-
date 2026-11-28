@@ -112,7 +112,8 @@ The `SHADERS` page:
 
 | Setting | Choices | What it does | More |
 | --- | --- | --- | --- |
-| `VIEW` | **`RETRO`**, `MODERN` | The whole app's look on both screens: pixel art, or smooth and round like the newer games. `MODERN` puts on its own font. | [Screen](screen.md#view-retro-or-modern) |
+| `CUSTOMIZE` | a page | The look's settings one step at a time (`VIEW`, `THEME` and `DARK MODE`, `IN GAME`, `FONT TYPE` and `FONT SIZE`, the companion's tab bar), with a companion that shows each pick. Top screen only. | [Screen](screen.md#customize-the-look-step-by-step) |
+| `VIEW` | `RETRO`, `MODERN` (**`MODERN`** on a new install, **`RETRO`** if you had the app before) | The whole app's look on both screens: pixel art, or smooth and round like the newer games. `MODERN` puts on its own font. | [Screen](screen.md#view-retro-or-modern) |
 | `THEME` | **`POKéDAISY`**, `CHERRY`, `RAINBOW`, `OCEAN`, `MINT`, `LAVENDER`, `SUNSET`, `FOREST`, `LEMON`, a holiday theme around its dates, and the themes you added | Colours of the app and the companion, on both screens. | [Screen](screen.md#theme) |
 | `IN GAME` | **`GAME COLORS`**, `MY THEME` | While you play: the companion in the game's colors and the HUD in its style, or everything in your `THEME` like the library. On `GAME COLORS`, `THEME` is greyed out in the companion while you play. | [Screen](screen.md#in-game-the-games-colors) |
 | `DARK MODE` | **`OFF`**, `ON`, `AUTO` | Dark windows on both screens. `AUTO` follows the device. | [Screen](screen.md) |

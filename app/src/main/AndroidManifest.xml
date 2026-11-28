@@ -153,6 +153,14 @@
             android:exported="false"
             android:theme="@style/Theme.PokeDaisy" />
 
+        <!-- CUSTOMIZE: the look's settings step by step, a preview companion beside them (or on the second screen).
+             Rotation and a controller connecting keep the wizard where it is. -->
+        <activity
+            android:name=".CustomizeActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"
+            android:theme="@style/Theme.PokeDaisy" />
+
         <!-- PC BOXES: a game's save read and edited from the library, with the game closed. -->
         <activity
             android:name=".SaveEditorActivity"

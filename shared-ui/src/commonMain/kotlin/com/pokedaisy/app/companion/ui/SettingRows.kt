@@ -187,6 +187,7 @@ val SETTING_KEYWORDS: Map<String, String> = mapOf(
     "DARK MODE" to "dark night black theme light colors appearance auto system",
     "FONT TYPE" to "font text letters typeface readable reading pixel smooth bold system small legible modern",
     "FONT SIZE" to "font size text size bigger smaller larger small medium large zoom readable scale letters more sizes custom percent slider tiny huge",
+    "CUSTOMIZE" to "customize customise personalize personalise wizard guide tour walkthrough make it yours look setup set up appearance style preview step by step",
     "MY LOOK" to "my look customize customise personalize custom theme themes json create theme make theme theme editor export share theme pack zip animated moving gif webp live wallpaper own font fonts ttf otf upload import background wallpaper picture photo image app background companion background",
     "COMPANION BACKGROUND" to "companion background wallpaper picture photo image custom my picture behind tabs",
     "VIEW" to "view look style modern retro smooth pixel design ui interface appearance new rounded",
@@ -287,7 +288,7 @@ val SETTINGS_GROUPS: List<Pair<String, List<String>>> = listOf(
     "ON THE GAME" to listOf("HUD", "BATTLE BUTTONS", "HIDE BATTLE MENU"),
     "SCREENS" to listOf("COMPANION VIEW", "COMPANION BUTTON", "SWAP SCREENS", "SINGLE SCREEN", "FOLD LAYOUT", "TABLETOP CONTROLS"),
     "DS" to listOf("DS LAYOUT", "DS TOUCH SCREEN", "DS RESOLUTION", "DS CPU BOOST", "DS CORE"),
-    "LOOK" to listOf("VIEW", "THEME", "IN GAME", "DARK MODE", "FONT TYPE", "FONT SIZE", "MY LOOK", "MENU BAR", "MENU BAR SIZE", "COMPANION BACKGROUND"),
+    "LOOK" to listOf("CUSTOMIZE", "VIEW", "THEME", "IN GAME", "DARK MODE", "FONT TYPE", "FONT SIZE", "MY LOOK", "MENU BAR", "MENU BAR SIZE", "COMPANION BACKGROUND"),
     "BATTLE" to listOf(
         "BATTLE INFO", "BATTLE HINTS", "BATTLE VIEW", "BATTLE STYLE", "ONE-TAP MOVES", "LAST BALL", "FOE IVS", "BATTLE FOCUS",
     ),

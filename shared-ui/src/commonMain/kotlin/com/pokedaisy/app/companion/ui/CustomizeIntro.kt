@@ -25,32 +25,35 @@ import com.pokedaisy.app.companion.i18n.tr
 import com.pokedaisy.app.companion.ui.theme.AppView
 
 /**
- * Shown once, on the Library, after the update that brought VIEW (and on a new install once setup is done): the two
- * looks drawn side by side as little libraries, a button under each, and KEEP MY CURRENT LOOK under them. A pick puts the
- * view on at once ([com.pokedaisy.app.companion.ui.theme.AppViews.set], its font with it); any answer marks it asked
- * (Prefs.appViewAsked). SETTINGS > VIEW changes it later, on either screen.
+ * Shown once, on the Library, after the update that brought CUSTOMIZE (a new install starts on MODERN instead:
+ * [com.pokedaisy.app.companion.FirstLook]): the two views drawn side by side as little libraries, what's new in a line, and
+ * TRY IT (opens CUSTOMIZE), LATER (asks once more, on the next start: [canWait] false then) and NO THANKS. It took the place
+ * of VIEW's own pick; Settings > LOOK > CUSTOMIZE opens the wizard any time.
  */
 @Composable
-fun AppViewIntro(
+fun CustomizeIntro(
     m: GbaTextMetrics,
     small: GbaTextMetrics,
-    current: AppView,
-    onPick: (AppView) -> Unit,
-    onKeep: () -> Unit,
+    canWait: Boolean,
+    onTry: () -> Unit,
+    onLater: () -> Unit,
+    onNoThanks: () -> Unit,
 ) {
-    OptionOverlay(onKeep, Modifier.widthIn(max = 720.dp)) {
+    // BACK (or a tap outside) is LATER while there's a later; after that, NO THANKS.
+    val dismiss = if (canWait) onLater else onNoThanks
+    OptionOverlay(dismiss, Modifier.widthIn(max = 720.dp)) {
       androidx.compose.foundation.layout.BoxWithConstraints {
-        // A short screen (the RG DS's 480 px) gets smaller miniatures, so every button fits without scrolling.
+        // A short screen (the RG DS's 480 px) gets smaller miniatures, so every button fits.
         val short = constraints.hasBoundedHeight && maxHeight < 400.dp
         Column {
-            OptionTitleWindow(tr("NEW: PICK A VIEW"), m, onBack = onKeep)
+            OptionTitleWindow(tr("NEW: MAKE IT YOURS"), m, onBack = dismiss)
             Spacer(Modifier.height(m.u * 4))
             OptionListWindow(m, Modifier.fillMaxWidth()) {
-                // Scrolls on a short screen (the RG DS), so KEEP MY CURRENT LOOK is always there to reach.
+                // Scrolls on a short screen, so the buttons are always there to reach.
                 Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(m.u * 4)) {
                     GbaText(
-                        tr("PokéDaisy now comes in two looks: RETRO, the pixel look you know, and MODERN, smooth and round like the newer games.") +
-                            " " + tr("Change it any time in SETTINGS > VIEW."),
+                        tr("This update brings new ways to change how PokéDaisy looks: a smooth MODERN view, more themes, fonts and text sizes, and a tab bar you can move.") +
+                            " " + tr("CUSTOMIZE walks you through them, with a preview of each. It's in SETTINGS > LOOK too."),
                         OptionColors.label, OptionColors.labelShadow, small, maxLines = Int.MAX_VALUE,
                         modifier = Modifier.padding(horizontal = m.u * 4),
                     )
@@ -58,24 +61,18 @@ fun AppViewIntro(
                     Row(horizontalArrangement = Arrangement.spacedBy(m.u * 8), modifier = Modifier.fillMaxWidth()) {
                         for (view in AppView.entries) {
                             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                AppViewPreview(
-                                    view,
-                                    Modifier.fillMaxWidth(if (short) 0.32f else 0.86f).aspectRatio(16f / 10f)
-                                        .soundClickable { onPick(view) },
-                                )
-                                Spacer(Modifier.height(m.u * if (short) 2 else 4))
-                                OptionButton(
-                                    view.label, m, onClick = { onPick(view) }, emphasis = view == current,
-                                    modifier = Modifier.fillMaxWidth().height(m.rowHeight * if (short) 1.25f else 1.3f),
-                                )
+                                AppViewPreview(view, Modifier.fillMaxWidth(if (short) 0.32f else 0.8f).aspectRatio(16f / 10f))
                             }
                         }
                     }
                     Spacer(Modifier.height(m.u * if (short) 3 else 6))
-                    OptionButton(
-                        tr("KEEP MY CURRENT LOOK"), m, onClick = onKeep,
-                        modifier = Modifier.fillMaxWidth().height(m.rowHeight * if (short) 1.2f else 1.2f),
-                    )
+                    val h = Modifier.height(m.rowHeight * if (short) 1.2f else 1.3f)
+                    OptionButton(tr("TRY IT"), m, onClick = onTry, emphasis = true, modifier = h.fillMaxWidth())
+                    Spacer(Modifier.height(m.u * 3))
+                    Row(horizontalArrangement = Arrangement.spacedBy(m.u * 4), modifier = Modifier.fillMaxWidth()) {
+                        if (canWait) OptionButton(tr("LATER"), m, onClick = onLater, modifier = h.weight(1f))
+                        OptionButton(tr("NO THANKS"), m, onClick = onNoThanks, modifier = h.weight(1f))
+                    }
                 }
             }
         }

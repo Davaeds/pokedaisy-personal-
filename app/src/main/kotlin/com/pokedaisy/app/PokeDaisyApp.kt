@@ -36,6 +36,12 @@ class PokeDaisyApp : Application() {
         // THEME and DARK MODE are saved in the app's Prefs.
         com.pokedaisy.app.companion.ui.theme.ThemeStore.current =
             com.pokedaisy.app.companion.ui.theme.PrefsThemeStore(Prefs(this))
+        // The look a player starts on, decided once: a new install on VIEW MODERN, an update keeps its view and is asked about
+        // CUSTOMIZE on the Library (FirstLook). Before anything reads the look.
+        val freshInstall = runCatching {
+            packageManager.getPackageInfo(packageName, 0).let { it.firstInstallTime == it.lastUpdateTime }
+        }.getOrDefault(false)
+        com.pokedaisy.app.companion.FirstLook.settle(Prefs(this), freshInstall)
         com.pokedaisy.app.companion.ui.DocsSources.current = StoreDocsSource(this)
         // The screens' fonts (Pixel Operator and its fallbacks, the manual's, a game's own) from the app's assets.
         com.pokedaisy.app.companion.ui.theme.FontSource.current = AndroidFonts(this)

@@ -1304,6 +1304,11 @@ class SettingsActivity : ComponentActivity() {
                 prefs.singleScreen = !prefs.singleScreen
                 revision++
             }.takeIf { hasSecondScreen },
+            // CUSTOMIZE: the look's settings below one step at a time, a preview companion beside them (or on the second screen).
+            SettingRow(
+                tk("CUSTOMIZE"), null, subtitle = "Every look setting, step by step, with a preview", opensPage = true,
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.CUSTOMIZE),
+            ) { startActivity(Intent(this, CustomizeActivity::class.java)) },
             // The whole app's look, RETRO or MODERN (its font with it), both screens at once.
             com.pokedaisy.app.companion.ui.viewRow { revision++ },
             // Changes the colors immediately, everywhere - the companion screen too.
