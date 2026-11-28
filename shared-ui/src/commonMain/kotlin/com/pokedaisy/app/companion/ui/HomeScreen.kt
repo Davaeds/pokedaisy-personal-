@@ -306,6 +306,12 @@ private fun TrainerCardContent(form: Form, card: TrainerCardInfo?, snapshot: Sna
     val time = card?.let { "${it.hours}:${it.minutes.toString().padStart(2, '0')}" }
     val badges = card?.badges
     if (form == Form.LINE) {
+        // A game with no trainer card (the DS games): the line is the POKéDEX's count, not an empty frame.
+        val dex = snapshot.pokedex
+        if (badges == null && time == null && dex != null) {
+            LabelValue(tr("POKéDEX"), "${dex.caught.size} / ${dex.seen.size}", small)
+            return
+        }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 6)) {
             badges?.let { BadgePips(it, small, Modifier.weight(1f).height(u * 6)) } ?: Spacer(Modifier.weight(1f))
             time?.let { GbaText(it, OptionColors.label, OptionColors.labelShadow, small) }

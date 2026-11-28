@@ -103,8 +103,15 @@ object RomFolder {
 
     private fun importedRoms(context: Context): List<File> =
         File(AppStorage.root(context), "roms").listFiles { f ->
-            f.isFile && f.name.substringAfterLast('.', "").lowercase() in EXTENSIONS
+            f.isFile && listsName(f.name)
         }?.toList().orEmpty()
+
+    /**
+     * Whether a file called [name] can be a game the library lists: a ROM extension, and never a dot file - macOS leaves a
+     * "._<name>" beside every file it copies to a card (its metadata, a few KB), which read as an unsupported game.
+     */
+    internal fun listsName(name: String): Boolean =
+        !name.startsWith(".") && name.substringAfterLast('.', "").lowercase() in EXTENSIONS
 
     /** Supported, not hidden, still-present ROMs of the linked folders (or of [folder] alone), per the last scan. */
     fun found(context: Context, prefs: Prefs, folder: String? = null): List<File> {
@@ -172,7 +179,7 @@ object RomFolder {
             root.walkTopDown().maxDepth(MAX_DEPTH)
                 .onEnter { it == root || !it.name.startsWith(".") }
                 .filter { f ->
-                    f.isFile && f.name.substringAfterLast('.', "").lowercase() in EXTENSIONS &&
+                    f.isFile && listsName(f.name) &&
                         f.length() in 0x200L..maxBytes(f)
                 }
                 .toList()

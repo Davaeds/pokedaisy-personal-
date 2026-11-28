@@ -2316,6 +2316,7 @@ class LibraryActivity : ComponentActivity() {
             lastPlayed = played,
             hasSave = SavesLocation.saveFor(this, prefs, rom).exists(),
             signedIn = prefs.screenScraperAccount != null,
+            platform = GameTitles.platform(this, rom)?.label,
         )
     }
 
