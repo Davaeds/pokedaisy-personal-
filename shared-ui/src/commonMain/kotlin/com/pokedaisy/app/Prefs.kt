@@ -257,6 +257,11 @@ class Prefs(
         get() = p.getBoolean("settings_tabs", true)
         set(v) = p.edit().putBoolean("settings_tabs", v).apply()
 
+    /** SETTINGS > MAP OPENS ON (both screens, AreaMapChoice.mode): a MapOpensOn id, 0 = AUTO. */
+    var mapOpensOn: Int
+        get() = p.getInt("map_opens_on", 0)
+        set(v) = p.edit().putInt("map_opens_on", v).apply()
+
     /** LOW HP BEEP / FIELD POISON: the game's own (ON) or turned off by a patch (QuietPatches.kt). */
     var lowHpBeep: Boolean
         get() = p.getBoolean("low_hp_beep", true)

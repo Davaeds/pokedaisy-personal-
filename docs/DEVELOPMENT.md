@@ -2821,8 +2821,9 @@ Gen 2: flags at +11, 12-byte ones from +12). pret's `connection` macro stores th
 north / south and its y scroll the same for west / east, so the offset is -scroll / 2. `AreaMap.stitch` draws each neighbour
 cut to a band of 5 blocks along the shared edge, dimmed to 60%, the map itself on top, the rest see-through; the floor's
 `originX` / `originY` (steps) say where the map starts in the picture, which the pane and the HUD add to the player's
-position. Gen 1's neighbours take the current map's palette. Outdoors the region map stays first (`opensOn` false) and
-`AreaMapChoice.outdoorArea` keeps AREA for every town and route once picked. Roof signs are each language's own tiles, so the
+position. Gen 1's neighbours take the current map's palette. Outdoors the region map stays first (`opensOn` false) under
+SETTINGS > MAP OPENS ON's AUTO (`AreaMapChoice.mode`, `MapOpensOn`, `Prefs.mapOpensOn`; AREA / REGION win everywhere); a
+REGION MAP / AREA MAP tap holds until the player leaves the area, a town or route being its own. Roof signs are each language's own tiles, so the
 language tests compare outdoor pictures by size only. ui-preview `-Ponly=area-town`.
 
 ## FREE FLIGHT and the scenic FLY (`pk_flight.c`, `Flight.kt`, `ScenicFly.kt`)

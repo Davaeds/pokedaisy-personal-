@@ -63,6 +63,8 @@ class PokeDaisyApp : Application() {
             com.pokedaisy.app.companion.ui.SettingsLook.onChange = { d, t -> p.settingsDescriptions = d; p.settingsTabs = t }
             com.pokedaisy.app.companion.ui.CompanionSkins.enabled = p.gameLook
             com.pokedaisy.app.companion.ui.CompanionSkins.onChange = { p.gameLook = it }
+            com.pokedaisy.app.companion.ui.AreaMapChoice.load(com.pokedaisy.app.companion.ui.MapOpensOn.of(p.mapOpensOn))
+            com.pokedaisy.app.companion.ui.AreaMapChoice.onChange = { p.mapOpensOn = it.id }
         }
         // No L3 / R3 on the device's controller: QUICK MENU on Y, COMPANION on X (read before any hotkeys file is).
         Hotkeys.noStickClicks = noStickClicks()

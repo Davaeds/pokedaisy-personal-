@@ -1428,6 +1428,12 @@ class SettingsActivity : ComponentActivity() {
             ) { screen = Screen.ACHIEVEMENTS },
             *coopRows().toTypedArray(),
             *cloud.homeRows { screen = Screen.CLOUD }.toTypedArray(),
+            // Which map the companion's MAP and the HUD's minimap start on (AreaMapChoice.mode; regrouped under COMPANION).
+            com.pokedaisy.app.companion.ui.mapOpensOnRow {
+                val modes = com.pokedaisy.app.companion.ui.MapOpensOn.entries
+                val choice = com.pokedaisy.app.companion.ui.AreaMapChoice
+                selector = Selector(tk("MAP OPENS ON"), modes.map { it.label }, choice.mode.label) { l -> choice.pick(modes.first { it.label == l }) }
+            },
             groupTitle(tk("CONTROLS")),
             SettingRow(tk("GAME BUTTONS"), null, subtitle = "Key bindings: which button presses A, B, START...", opensPage = true) { screen = Screen.CONTROLS },
             SettingRow(tk("HOTKEYS"), onOff(prefs.hotkeysEnabled), opensPage = true, subtitle = "Button combos for states, FF and more") { screen = Screen.HOTKEYS },

@@ -41,37 +41,58 @@ import com.pokedaisy.app.companion.data.AreaMap
 import com.pokedaisy.app.companion.data.AreaMaps
 import com.pokedaisy.app.companion.data.SnapshotView
 import com.pokedaisy.app.companion.data.gameCase
+import com.pokedaisy.app.companion.i18n.tk
 import com.pokedaisy.app.companion.i18n.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 
 /**
+ * SETTINGS > MAP OPENS ON, on both screens (Prefs.mapOpensOn, loaded by the app): which map the MAP tab and the HUD's
+ * minimap start on where the player's place has a map of its own. AUTO = the place's own default ([AreaMap.Area.opensOn]:
+ * a large cave or building floor its AREA map, a small room of it and a town or route the region map); AREA = the AREA map
+ * wherever there is one; REGION = always the region map, the AREA map a button away. [label] stays English.
+ */
+enum class MapOpensOn(val id: Int, val label: String) {
+    AUTO(0, tk("AUTO")), AREA(1, tk("AREA MAP")), REGION(2, tk("REGION MAP"));
+    companion object { fun of(id: Int) = entries.firstOrNull { it.id == id } ?: AUTO }
+}
+
+/**
  * Which map the MAP tab and the HUD's minimap show while the player is in an area with a map of its own (AreaMap.kt):
- * on a large floor the AREA map, on a small room of it the region map ([AreaMap.Area.opensOn]); REGION MAP / AREA MAP
- * switch, and the pick holds on every floor of the area. Shared by both screens; a new area starts on its default again.
- * Outdoors (a Game Boy town or route) the region map comes first, and a pick holds on every town and route until the
- * player picks again: walking from a route into a town keeps the AREA map.
+ * [MapOpensOn]'s pick ([mode]), or REGION MAP / AREA MAP's, which holds on every floor of the area until the player leaves
+ * it (a town or route is its own area). Shared by both screens; Compose state, so both follow a change at once.
  */
 object AreaMapChoice {
+    /** SETTINGS > MAP OPENS ON. Set it through [pick], which keeps it ([onChange]). */
+    var mode by mutableStateOf(MapOpensOn.AUTO)
+        private set
+    /** Keeps [mode] (the app writes Prefs). */
+    var onChange: ((MapOpensOn) -> Unit)? = null
+    fun pick(m: MapOpensOn) { mode = m; onChange?.invoke(m) }
+    /** The kept pick, at start (and in previews): nothing written. */
+    fun load(m: MapOpensOn) { mode = m }
+
     /** The area the player picked a map in (its key) and whether that pick was the AREA map; null = none yet. */
     private var picked by mutableStateOf<Pair<AreaMap.MapId?, Boolean>?>(null)
-    /** Outdoors: the AREA map picked. */
-    private var outdoorArea by mutableStateOf(false)
 
     /** The area's key: its first floor (the same whichever floor the player is on). */
     private fun key(area: AreaMap.Area) = area.floors.firstOrNull()?.id
 
     fun showsArea(area: AreaMap.Area?, here: AreaMap.MapId): Boolean {
         if (area == null) return false
-        if (area.outdoor) return outdoorArea
         val p = picked
-        return if (p != null && p.first == key(area)) p.second else area.opensOn(here)
+        if (p != null && p.first == key(area)) return p.second
+        return when (mode) {
+            MapOpensOn.AUTO -> area.opensOn(here)
+            MapOpensOn.AREA -> true
+            MapOpensOn.REGION -> false
+        }
     }
-    fun showRegion(area: AreaMap.Area) { if (area.outdoor) outdoorArea = false else picked = key(area) to false }
-    fun showArea(area: AreaMap.Area) { if (area.outdoor) outdoorArea = true else picked = key(area) to true }
-    /** Back to each floor's default (previews and tests). */
-    fun reset() { picked = null; outdoorArea = false }
+    fun showRegion(area: AreaMap.Area) { picked = key(area) to false }
+    fun showArea(area: AreaMap.Area) { picked = key(area) to true }
+    /** Back to each floor's default (previews and tests); [mode] is left alone. */
+    fun reset() { picked = null }
 }
 
 /** The area the player is in, when it's worth a map ([AreaMap.Area.worthShowing]); null outdoors and in a small
