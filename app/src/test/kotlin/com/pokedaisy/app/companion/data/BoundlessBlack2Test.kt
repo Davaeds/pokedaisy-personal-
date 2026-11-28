@@ -96,6 +96,40 @@ class BoundlessBlack2Test {
         assertTrue(dex.national)                                              // seen outside the Unova Dex
     }
 
+    @Test
+    fun `Johto - FLY's landing, its arrival flag in the hack's own bank, the Town Map and FLY`() {
+        assumeTrue("no Boundless Black 2 ROM at $rom", rom.isFile)
+        NdsArt.names = NdsArt.readNames(rom.toOkioPath())
+        BoundlessBlack2.data = NdsArt.readBoundless(rom.toOkioPath())
+        val d = BoundlessBlack2.data!!
+        val t = read("boundless_black2_johto")
+        assertEquals(1028, t.mapNum)
+        assertEquals("New Bark Town", t.mapSecName)
+        val newBark = d.townMapPlaces[d.townMapZones[1028]]
+        assertEquals(newBark.x / 8 to newBark.y / 8, t.regionMapTile)
+        assertEquals(newBark.place, t.regionMapSectionId)                     // the cart's place, not Black 2's table's
+        assertTrue(newBark.x > 256)                                           // Johto's half of the map
+        // townsVisited: a bit for each flag the map marks; Aspertia's, Accumula's (the save's) and New Bark's (the bank's).
+        val flags = BoundlessBlack2.markFlags(d.townMapPlaces)
+        val visited = flags.filterIndexed { k, _ -> (t.townsVisited!! shr k) and 1L != 0L }
+        assertTrue(visited.toString(), 15803 in visited)
+        fun flagOf(zone: Int) = d.townMapPlaces[d.townMapZones[zone]].flag
+        assertEquals(listOf(flagOf(397), flagOf(427), 15803), visited)        // Accumula Town, Aspertia City, New Bark
+        assertFalse(15809 in visited)                                         // Olivine City: not yet
+        val reader = FixtureMemoryReader.load("boundless_black2_johto")
+        val ram = { a: Long, n: Int -> reader.readCoreMemory(a, n) }
+        assertEquals(true, gen5BankFlag(ram, GEN5_BLACK2_BOUNDLESS, 15803))
+        assertEquals(false, gen5BankFlag(ram, GEN5_BLACK2_BOUNDLESS, 15804))
+        assertNull(gen5BankFlag(ram, GEN5_BLACK2_BOUNDLESS, 2471))            // the save's own
+        // FLY offers the three towns arrived at, New Bark Town by its place.
+        val open = gen5OpenFlySpots(ram, GEN5_BLACK2_BOUNDLESS, gen5FlySpots(GameKind.BLACK2))
+        assertEquals(listOf("Accumula Town", "Aspertia City", "New Bark Town"), open.map { NdsArt.names!!.place(it) })
+        // The Town Map's mark for New Bark Town lights with that bit.
+        val model = boundlessTownMap()!!
+        val mark = model.marks.first { it.x == newBark.x && it.y == newBark.y }
+        assertEquals(flags.indexOf(15803), mark.visitedFlag)
+    }
+
     private val fakeTables = Black2Redux.Data(
         emptyMap(), emptyMap(), emptyMap(), emptyMap(), IntArray(0), ByteArray(0), emptyMap(), emptyList(),
     )
@@ -212,6 +246,11 @@ class BoundlessBlack2Test {
         val ecruteak = d.townMapPlaces[d.townMapZones[1100]]
         assertEquals("Ecruteak City", names.place(ecruteak.place))
         assertTrue(ecruteak.x > 256)
+        // FLY's towns: Black 2's 24 as its own table has them, then Johto's 16 (their flags past the save's).
+        assertEquals(flySpotsBlack2, d.flySpots.take(24))
+        assertEquals(40, d.flySpots.size)
+        assertEquals(15803, d.flySpots.first { it.mapHeader == 1028 }.flag)                 // New Bark Town
+        assertEquals(42, BoundlessBlack2.markFlags(d.townMapPlaces).size)                    // fits townsVisited's 64
         // The DEX's lines for an added species.
         assertEquals(650, BoundlessBlack2.categoryLine(710))
         assertEquals(733 + 375, BoundlessBlack2.descriptionLine(1085))

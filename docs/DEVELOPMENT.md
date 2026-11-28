@@ -3934,16 +3934,24 @@ which is right - forcing Black 2's 512 KB broke it. A retail Black 2 save is era
   screen, u16 entries) over member 22's tiles read as 8bpp (its header says 4) in member 21's palettes; the sprites are
   Black 2's members. The places are `/a/0/8/5` member 1 (Black 2's 85 records, then 53 of its own), read when the game
   starts (`Data.townMapPlaces` / `townMapZones`: the generator's rule for Black 2's, by zone, parent zone, place name).
-  Zones 355 .. 364 now fall on its own places; Johto's towns' arrival flags are 15801 on, past the save's 3,064, so they
-  aren't read and keep the map's grey rings. Checked against the game's own Town Map headless (both halves).
+  Zones 355 .. 364 now fall on its own places. Its marks have bits of their own in `townsVisited`
+  (`BoundlessBlack2.markFlags`: the 42 flags its map marks by; Black 2's 64 bits are full). Checked against the game's
+  own Town Map headless (both halves).
+- **Flags past 3,064**: its flag lookup (0x02203C1C) sends 0x3000 .. 0x33FF to a buffer at 0x0220B680 and 0x3400 ..
+  0x3FFF to one at 0x0220B3E8, a bit each (`Gen5FlagBank`, `gen5BankFlag`). Johto's arrival flags are 15801 .. 15827:
+  FLY's job to New Bark Town set 15803, byte 0x0220B51F bit 3, as computed.
+- **FLY**: Black 2's way (`pk_nds_call`'s jobs, unchanged), its 40 towns read from the cart (`Data.flySpots`: the Town
+  Map's places with an arrival flag, the zone's spawn, as the generator reads Black 2's), places by its own nine-bit
+  table (`gen5FlyPlace`), Johto's flags from the bank (`gen5OpenFlySpots`). Headless: flown to New Bark Town, the check
+  passed there, flown back to Aspertia City (`boundless_black2_johto`).
 - **WILD ENCOUNTERS**: its 615 retail zones keep Black 2's encounter tables (135 of 135) and it added 84; Black 2's hold
   (the zone's rates in the event data) works as is, the cart's rates from `DsWildRates.resolver`. Walked headless on
   Route 1: OFF 300 grass steps and no battle, the rates back exactly when on again, then a battle.
 Checked headless on a new game (the fixtures' READMEs): the field read, EXPAND against retail's own `widecheck` counts,
-PC anywhere (`action 1`), FLY's job (`action 3`, to Accumula Town), the first trainer battle's reads and a FIGHT + move
+PC anywhere (`action 1`), FLY (`action 2` / `3`, to Accumula and New Bark Town), the first trainer battle's reads and a FIGHT + move
 tap, a wild battle with an added species (`boundless_black2_wild`), an in-game save (about 1,900 frames the first time)
 and CONTINUE after a reboot. Its code is off every other per-cart list (`DsBag`, `DsHmFree`, `DsTradeEvo`, `ExpShare`,
-shiny odds), and the app's FLY is off: none was tried. Not tried: BAG / RUN / the switch from the battle buttons,
+shiny odds): none was tried. Not tried: BAG / RUN / the switch from the battle buttons,
 DSperate, BananaDS.
 
 **GUIDE.** `scripts/gen_gen4_guide.py` writes `GuideGen4PlatinumGen.kt` / `GuideGen4HeartGoldGen.kt` from the decomps,

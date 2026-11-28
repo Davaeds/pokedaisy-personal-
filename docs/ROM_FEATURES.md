@@ -77,7 +77,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Renegade Platinum (DS) | 1.3.0 (+ Classic, shiny rate, Speed Up), 1.2.0 | ✅ ³² | ✅ ³² | — | — | — | ✅ ³² | — | ✅ ³² | ◐ ³² | ◐ ³² | ✅ ³² | — | n/a | — | — | — | — ³⁶ | — |
 | Blaze Black 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | — | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Volt White 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | — | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
-| Boundless Black 2 (DS) | 1.0 | ✅ ⁷¹ | ◐ ⁷¹ | — | — | — | — | — | ✅ ⁷¹ | — | ✅ ⁷¹ | ✅ ⁷¹ | — | n/a | — | — | — | — | — |
+| Boundless Black 2 (DS) | 1.0 | ✅ ⁷¹ | ◐ ⁷¹ | — | — | — | ✅ ⁷¹ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | ✅ ⁷¹ | — | n/a | — | — | — | — | — |
 | Amethyst | 1.3.0, 1.4.1 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | — ³³ | ✅ ³³ | ✅ | — |
 | Amethyst | 1.4.3 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | — | — | — | — ³³ | ✅ ³³ | ✅ | — |
 | Ash Gray | 4.5.3, Fork Bug Fix 1.0 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | — | — | ✅ ¹⁹ | ✅ | — ³³ | ✅ | — |
@@ -1361,7 +1361,9 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     ENCOUNTERS (2026-11-29): its 615 retail zones keep Black 2's encounter tables (135 of 135 the same) and it added 84;
     the rates come from its cart (`DsWildRates.resolver`). Walked headless on Route 1 (`boundless_black2_wild`'s game,
     after FLY's job flew it to Accumula Town): OFF 300 grass steps without a battle, the zone's rates zeroed in RAM and
-    put back exactly when turned on again, then a wild battle. Not tried, so off: FLY (the job itself flew there, but
-    Johto's towns keep their arrival flags past the save's, 15801 on), the bag's USE, SHINY ODDS and the other game
-    options. Its first save takes about a minute; saved and booted again headless,
+    put back exactly when turned on again, then a wild battle. FLY (2026-11-29): its 40 towns from the cart (Black 2's
+    24, Johto's 16), Johto's arrival flags (15801 on, past the save's 3,064) from the hack's own flag bank in RAM
+    (`BoundlessBlack2.FLAG_BANKS`); headless, the job flew to New Bark Town (its flag set at the computed bit), the
+    check passed there and it flew back to Aspertia City (`boundless_black2_johto`). Not tried, so off: the bag's USE,
+    SHINY ODDS and the other game options. Its first save takes about a minute; saved and booted again headless,
     CONTINUE loads it. melonDS only: DSperate and BananaDS weren't tried with its 1 MB save.

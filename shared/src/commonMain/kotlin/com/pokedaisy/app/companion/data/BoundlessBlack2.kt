@@ -89,8 +89,22 @@ object BoundlessBlack2 {
     const val TOWN_MAP_PALETTE = 21
     const val TOWN_MAP_PLACES = 1
     const val TOWN_MAP_WIDTH = 512
-    /** The arrival flags of the added region's towns are past the save's 3,064 (15801 ..): not read, so they show grey. */
-    const val LAST_READ_FLAG = 0xBF8
+    /**
+     * Its flags past the save's 3,064 (its flag lookup at 0x02203C1C): 0x3000 .. 0x33FF from 0x0220B680, 0x3400 .. 0x3FFF
+     * from 0x0220B3E8, a bit each, static buffers of its added code (saved in its own blocks). Johto's arrival flags are
+     * 15801 on (headless: FLY's job to New Bark Town set 15803, byte 0x0220B51F bit 3).
+     */
+    val FLAG_BANKS = listOf(Gen5FlagBank(0x3000, 0x33FF, 0x0220B680L), Gen5FlagBank(0x3400, 0x3FFF, 0x0220B3E8L))
+
+    /** The flags its Town Map marks places by, in [places]' order: a town's arrival flag (kinds 0, 3, 5), what shows a
+     * kind 4 place (below 0xF000: a story flag). [Telemetry.townsVisited]'s bit n is the n-th. */
+    fun markFlags(places: List<Gen5TownMapPlace>): List<Int> = places.mapNotNull { p ->
+        when {
+            p.kind == 4 -> p.shownBy.takeIf { it in 0 until 0xF000 }
+            p.flag >= 0 && p.kind in intArrayOf(0, 3, 5) -> p.flag
+            else -> null
+        }
+    }.distinct()
 
     /** [matches] on a plain ROM file. */
     fun matches(rom: Path): Boolean = runCatching { withRomFile(rom) { matches(it.cartReader()) } }.getOrDefault(false)
@@ -124,6 +138,8 @@ object BoundlessBlack2 {
          * zone's place among them (-1 none), as Black 2's [townMapZonesBlack2]. */
         val townMapPlaces: List<Gen5TownMapPlace> = emptyList(),
         val townMapZones: IntArray = IntArray(0),
+        /** FLY's towns: its Town Map's places with an arrival flag (Black 2's 24, then Johto's 16), as [flySpotsBlack2]. */
+        val flySpots: List<FlySpot> = emptyList(),
     ) {
         /** [national] the other way: the species id of each added National Dex number (650 .. 1025). */
         val speciesByNational: Map<Int, Int> = national.entries.associate { (species, n) -> n to species }
