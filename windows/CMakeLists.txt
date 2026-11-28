@@ -37,7 +37,12 @@ target_include_directories(pd_puff PUBLIC ../third_party/zlib/contrib/puff)
 # Zipped ROMs: zlib's inflate (linux/rom_zip.c).
 add_library(pd_inflate STATIC ../third_party/zlib/adler32.c ../third_party/zlib/crc32.c ../third_party/zlib/inffast.c
   ../third_party/zlib/inflate.c ../third_party/zlib/inftrees.c ../third_party/zlib/zutil.c)
-target_include_directories(pd_inflate PUBLIC ../third_party/zlib)
+# zlib's configure normally writes zconf.h; the vendored tree carries only the included copy. Generate it in the build tree
+# so a clean checkout builds without touching the submodule.
+set(PD_ZLIB_GEN ${CMAKE_CURRENT_BINARY_DIR}/zlib)
+file(MAKE_DIRECTORY ${PD_ZLIB_GEN})
+configure_file(${CMAKE_CURRENT_SOURCE_DIR}/../third_party/zlib/zconf.h.included ${PD_ZLIB_GEN}/zconf.h COPYONLY)
+target_include_directories(pd_inflate PUBLIC ${PD_ZLIB_GEN} ../third_party/zlib)
 # SETTINGS > VERSION: the app's versionName.
 file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../app/build.gradle.kts POCKET_VERSION_LINE REGEX "versionName = ")
 string(REGEX MATCH "\"[^\"]+\"" POCKET_VERSION "${POCKET_VERSION_LINE}")
