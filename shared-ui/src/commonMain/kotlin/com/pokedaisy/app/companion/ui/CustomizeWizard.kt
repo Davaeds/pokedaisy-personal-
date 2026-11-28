@@ -6,6 +6,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.pokedaisy.app.Prefs
 import com.pokedaisy.app.companion.BattleStyle
+import com.pokedaisy.app.companion.COMPANION_TABS
+import com.pokedaisy.app.companion.DEFAULT_COMPANION_TABS
+import com.pokedaisy.app.companion.MAX_BAR_TABS
 import com.pokedaisy.app.companion.HomeCard
 import com.pokedaisy.app.companion.HomeTab
 import com.pokedaisy.app.companion.LibraryLayout
@@ -64,7 +67,7 @@ enum class WizardStep(
         "PARTY", WizardFocus.WHOLE, setOf(LookField.BACKGROUND),
     ),
     TAB_BAR(
-        tk("TAB BAR"), tk("The companion's tabs: where they sit, how big, and names or icons."),
+        tk("TAB BAR"), tk("The companion's tabs: where they sit, how big, names or icons, and which ones."),
         "HOME", WizardFocus.TAB_BAR, setOf(LookField.TAB_BAR),
     ),
     HOME(
@@ -93,6 +96,9 @@ enum class WizardStep(
 /** The part of the preview a step changes: [WHOLE], or a part it's spotlit on ([CustomizePreview]). */
 enum class WizardFocus { WHOLE, TAB_BAR }
 
+/** Mystery Dungeon's own tabs: offered only where they're already on (no other game has them). */
+private val PMD_ONLY_TABS = setOf("DUNGEON", "JOBS")
+
 /** What a step changes, for [LookSnapshot.restore] (BEFORE, UNDO ALL) and the DONE page's list. */
 enum class LookField { VIEW, THEME, DARK, FONT, SIZE, TAB_BAR, GAME_COLORS, BACKGROUND, HOME, BATTLE, LIBRARY }
 
@@ -120,6 +126,8 @@ sealed interface WizardArt {
     data class TabSize(val compact: Boolean) : WizardArt
     data class TabShow(val icons: Boolean, val plain: Boolean) : WizardArt
     data class InGame(val gameColors: Boolean) : WizardArt
+    /** A tab's icon (TAB BAR's ON THE BAR). */
+    data class Tab(val id: String) : WizardArt
     data class Background(val choice: LookBackground, val companion: Boolean) : WizardArt
     data object AddPicture : WizardArt
     data class Home(val card: HomeCard) : WizardArt
@@ -179,7 +187,17 @@ object WizardChoices {
                     CustomLook.changeTabIcons(on = icons, plain = plain)
                 }
             }),
-        )
+            // Which tabs sit next to the gear (five at most; the rest are under MORE), shown in the order picked.
+            wizard?.let { w ->
+                val on = w.companionTabs
+                val full = on.size >= MAX_BAR_TABS
+                WizardQuestion(tk("ON THE BAR"), COMPANION_TABS.filter { it !in PMD_ONLY_TABS || it in on }.map { id ->
+                    WizardChoice(companionTabLabel(id), id in on, art = WizardArt.Tab(id)) {
+                        if (id in on) w.setCompanionTabs(on - id) else if (!full) w.setCompanionTabs(on + id)
+                    }
+                }, multi = true, note = tk("Five at most: hide one to show another. The rest are under MORE.").takeIf { full })
+            },
+        ).filterNotNull()
         WizardStep.PICTURES -> buildList {
             val add = wizard?.openMyLook
             fun background(companion: Boolean): WizardQuestion {
@@ -260,6 +278,7 @@ data class LookSnapshot(
     val homeCards: List<String>? = null,
     val battleStyle: BattleStyle? = null,
     val libraryLayout: LibraryLayout? = null,
+    val companionTabs: List<String>? = null,
 ) {
     fun restore(fields: Set<LookField> = LookField.entries.toSet(), prefs: Prefs? = null) {
         val store = ThemeStore.current
@@ -286,6 +305,7 @@ data class LookSnapshot(
         if (LookField.TAB_BAR in fields) {
             CustomLook.changeTabBar(tabPlace, tabCompact)
             CustomLook.changeTabIcons(tabIcons, tabPlain)
+            companionTabs?.let { prefs?.companionTabs = it }
         }
         if (LookField.GAME_COLORS in fields && CompanionSkins.enabled != gameColors) CompanionSkins.change(gameColors)
         if (LookField.BACKGROUND in fields) {
@@ -312,6 +332,8 @@ data class LookSnapshot(
         add(tk("TAB BAR"), tabPlace.label, now.tabPlace.label)
         add(tk("SIZE"), if (tabCompact) tk("COMPACT") else tk("NORMAL"), if (now.tabCompact) tk("COMPACT") else tk("NORMAL"))
         add(tk("SHOW AS"), showLabel(), now.showLabel())
+        if (companionTabs != null && now.companionTabs != null)
+            add(tk("ON THE BAR"), companionTabs.joinToString(", ") { companionTabLabel(it) }, now.companionTabs.joinToString(", ") { companionTabLabel(it) })
         add(tk("COMPANION BACKGROUND"), companionBackground.label, now.companionBackground.label)
         add(tk("APP BACKGROUND"), appBackground.label, now.appBackground.label)
         if (homeCards != null && now.homeCards != null) add(tk("HOME TAB"), cardsLabel(homeCards), cardsLabel(now.homeCards))
@@ -355,6 +377,7 @@ data class LookSnapshot(
                 homeCards = prefs?.homeCards,
                 battleStyle = prefs?.let { BattleStyle.of(it.battleStyle) },
                 libraryLayout = prefs?.let { LibraryLayout.of(it.libraryViewMode) },
+                companionTabs = prefs?.companionTabs,
             )
         }
     }
@@ -392,6 +415,10 @@ class CustomizeWizard(
     fun setHomeCards(cards: List<String>) { prefs?.homeCards = cards; rev++ }
     fun setBattleStyle(style: BattleStyle) { prefs?.battleStyle = style.id; rev++ }
     fun setLibraryLayout(layout: LibraryLayout) { prefs?.libraryViewMode = layout.ordinal; rev++ }
+
+    /** TAB BAR's ON THE BAR ([Prefs.companionTabs]); without prefs, the defaults. */
+    val companionTabs: List<String> get() { rev; return prefs?.companionTabs ?: DEFAULT_COMPANION_TABS }
+    fun setCompanionTabs(tabs: List<String>) { prefs?.companionTabs = tabs; rev++ }
 
     /** SAVE AS A THEME can keep files here (MY LOOK's folder is set). */
     val canSaveTheme: Boolean get() = prefs != null && CustomLook.themesDir != null

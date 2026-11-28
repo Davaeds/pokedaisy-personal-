@@ -247,6 +247,7 @@ private fun TileGrid(q: WizardQuestion, wizard: CustomizeWizard, m: GbaTextMetri
             is WizardArt.Battle -> 220.dp
             is WizardArt.Font, is WizardArt.InGame, is WizardArt.Library -> 150.dp
             is WizardArt.Theme -> 120.dp
+            is WizardArt.Tab -> 96.dp
             else -> 108.dp
         }
         val columns = (maxWidth / min).toInt().coerceIn(2, maxOf(2, q.choices.size))
@@ -278,7 +279,7 @@ private fun WizardTile(c: WizardChoice, wizard: CustomizeWizard, m: GbaTextMetri
                 else -> 1.6f
             }
             // Never so tall that the buttons go below the fold: a picture at most this high.
-            val most = if (art is WizardArt.View || art is WizardArt.Battle) 150.dp else 72.dp
+            val most = if (art is WizardArt.View || art is WizardArt.Battle) 150.dp else if (art is WizardArt.Tab) 44.dp else 72.dp
             val ring = OptionColors.value
             val u = m.u
             Box(
@@ -341,6 +342,18 @@ private fun TileArt(art: WizardArt, m: GbaTextMetrics) {
             val picture = slot?.let { CustomLook.own[it] }
             if (picture != null) Box(Modifier.fillMaxSize().clip(PixelRoundedShape(m.u * 3))) { LookPictureImage(picture, still = true) }
             else Box(Modifier.fillMaxHeight().aspectRatio(1f)) { themeSwatch(AppColors.chosen.label)?.invoke() }
+        }
+        is WizardArt.Tab -> {
+            // The tab's icon as the bar draws it with SHOW AS ICONS (HOME: its house; no icon, its name alone).
+            val glyph = if (modernView) ModernGlyph.forTab(art.id) else null
+            val pixel = if (!modernView) TabIcons.forTab(art.id) else null
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                when {
+                    glyph != null -> ModernTile(glyph, Modifier.fillMaxHeight().aspectRatio(1f))
+                    pixel != null -> PixelArt(pixel.bitmap, pixel.palette, Modifier.fillMaxHeight().aspectRatio(1f))
+                    art.id == com.pokedaisy.app.companion.HomeTab.ID -> PixelIcon(PixelIcons.home, color = ink, modifier = Modifier.fillMaxHeight().aspectRatio(1f))
+                }
+            }
         }
         is WizardArt.AddPicture -> Canvas(Modifier.fillMaxSize()) { drawAddPicture(paper, ink, m.u.toPx()) }
         is WizardArt.Home -> Canvas(Modifier.fillMaxSize()) { drawHomeCard(art.card, paper, well, band, m.u.toPx()) }
@@ -660,7 +673,7 @@ fun CustomizePreview(
                 if (step == WizardStep.BATTLE) {
                     // No battle in the invented save (or the game, paused on the field): the battle screen as it looks.
                     BattleStylePreview(wizard.battleStyle, Modifier.fillMaxSize())
-                } else key(step.previewTab, step.previewMon) {
+                } else key(step.previewTab, step.previewMon, wizard.companionTabs) {
                     val settings = remember(wizard) { PreviewSettings(wizard) }
                     CompanionScreen(snapshot, settings = settings, initialTab = step.previewTab, initialMonIndex = step.previewMon)
                 }
@@ -688,6 +701,7 @@ private class PreviewSettings(private val wizard: CustomizeWizard) :
     com.pokedaisy.app.companion.StoredCompanionSettings by com.pokedaisy.app.companion.PrefsCompanionSettings(com.pokedaisy.app.Prefs(MemoryStore())) {
     override val homeCards get() = wizard.homeCards
     override val battleStyle get() = wizard.battleStyle
+    override val companionTabs get() = wizard.companionTabs
     override val gameName get() = ""
     override val romFileName get() = ""
     override fun gbaControlBindings(): Map<com.pokedaisy.app.GbaControls.Btn, List<String>> = emptyMap()

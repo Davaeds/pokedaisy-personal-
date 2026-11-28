@@ -231,6 +231,8 @@ font shows in the wizard by itself.
   Compose) and `LookSnapshot`'s new fields; the preview's HOME / battle style read the wizard (`PreviewSettings`). ALL SET's SAVE AS A
   THEME (`ThemeFiles.create` + the added font and pictures, not worn). First-time setup's last step MAKE IT YOURS (`SetupState.Step.LOOK`).
   With `modernLook` on, the Library's BATTLE STYLE ask is gone (CUSTOMIZE's BATTLE step and setup's step ask instead; iOS keeps it).
-- **Not done**: which tabs are on the bar (TAB BAR's page), HOME's shortcuts, the invented region map for MAP, a foldable's split
+- **TAB BAR's tabs** (later the same night): ON THE BAR, a tile per tab (`WizardArt.Tab`, the bar's own icons) that each go on (at the
+  end) or off, five at most (`MAX_BAR_TABS`), the preview's bar following (`PreviewSettings.companionTabs`).
+- **Not done**: HOME's shortcuts, the invented region map for MAP, a foldable's split
   (`FoldPosture`), the docs' screenshots of the wizard (`DocsShots`), a device run of the in-game host.
 
