@@ -9,6 +9,32 @@ import androidx.compose.ui.graphics.Color
 class ThemeMotif(val rows: List<String>, val palette: Map<Char, Color>)
 
 object ThemeMotifs {
+    /** NAVIGATOR's handheld: an orange case, its screen, three two-tone keys (ours, not the device's art). */
+    val NAVIGATOR = ThemeMotif(
+        listOf(
+            "................",
+            ".KKKKKKKKKKKKKK.",
+            ".KOOOOOOOOOOOOK.",
+            ".KOkkkkkkkkkkOK.",
+            ".KOkSSSSSSSSkOK.",
+            ".KOkSsSSSSSSkOK.",
+            ".KOkSSSSSSSSkOK.",
+            ".KOkSSSSSSSSkOK.",
+            ".KOkkkkkkkkkkOK.",
+            ".KOOOOOOOOOOOOK.",
+            ".KOgGOOrROOyYOK.",
+            ".KOGdOORdOOYdOK.",
+            ".KOOOOOOOOOOOOK.",
+            "..KKKKKKKKKKKK..",
+            "................",
+            "................",
+        ),
+        mapOf(
+            'K' to Color(0xFF3A1030), 'O' to Color(0xFFF79A32), 'k' to Color(0xFF2A2830), 'S' to Color(0xFF7CC8F0),
+            's' to Color(0xFFE8F8FF), 'g' to Color(0xFF7CE070), 'G' to Color(0xFF1AA428), 'r' to Color(0xFFFF8A8A),
+            'R' to Color(0xFFD8222A), 'y' to Color(0xFFFFE680), 'Y' to Color(0xFFE3AF0D), 'd' to Color(0xFF222026),
+        ),
+    )
     /** CHERRY's blossom. */
     val BLOSSOM = ThemeMotif(
         listOf(

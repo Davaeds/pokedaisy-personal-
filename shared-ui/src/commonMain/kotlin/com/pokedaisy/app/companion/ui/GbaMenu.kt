@@ -179,7 +179,8 @@ object OptionColors {
                 unboundRetro -> com.pokedaisy.app.companion.ui.theme.unboundStylePalette(dark)
                 // IN GAME GAME COLORS: the app's menus in the game's colours.
                 gameHue != null -> com.pokedaisy.app.companion.ui.theme.themedStylePalette(current, dark, gameHue, calmed = false)
-                else -> com.pokedaisy.app.companion.ui.theme.themedStylePalette(current, dark, AppColors.theme.hue, accent = AppColors.theme.accentHue)
+                else -> com.pokedaisy.app.companion.ui.theme.themedStylePalette(current, dark, AppColors.theme.hue, accent = AppColors.theme.accentHue,
+                    deepBands = AppColors.theme.tabLook == com.pokedaisy.app.companion.ui.theme.TabLook.NAV)
             }
         }
     /** Unbound's own SUMMARY MINT palette is up (RETRO, its game on GAME COLORS, or a preview of it). */
@@ -290,6 +291,15 @@ object OptionColors {
     /** RAINBOW ([com.pokedaisy.app.companion.ui.theme.ThemeSpec.rainbow]): a tab chip's or button's own colour,
      * [slot] picking one of seven (a tab by its place in the bar: a full bar is seven chips, a button by
      * [nextRainbowSlot]); null = the usual look (any other theme, and the Game Boy games' black-on-white). */
+    /** NAVIGATOR ([com.pokedaisy.app.companion.ui.theme.TabLook.NAV]): a tab key's colour by its [slot] in the bar; null = the
+     * usual look (any other theme, and the Game Boy games' black-on-white). */
+    fun navKey(slot: Int): Color? = if (!navTabs) null else NAV_KEYS[slot.mod(NAV_KEYS.size)]
+    /** The tab bar sits on NAVIGATOR's dark dock. */
+    val navTabs: Boolean get() = !gen1 && AppColors.theme.tabLook == com.pokedaisy.app.companion.ui.theme.TabLook.NAV
+    private val NAV_KEYS = listOf(
+        Color(0xFF1AA428), Color(0xFFD8222A), Color(0xFFE3A20D), Color(0xFF1C86F0), Color(0xFF9C6CD8), Color(0xFFEE6CB8),
+    )
+
     fun rainbow(slot: Int): RainbowColors? =
         if (gen1 || !AppColors.theme.rainbow) null else RainbowColors.of(RAINBOW[slot.mod(RAINBOW.size)], dark)
     private val RAINBOW = listOf(0xFFE83838, 0xFFF88A20, 0xFFE0A800, 0xFF40B048, 0xFF3C88E0, 0xFF8E58D0, 0xFFE8509A).map { Color(it) }

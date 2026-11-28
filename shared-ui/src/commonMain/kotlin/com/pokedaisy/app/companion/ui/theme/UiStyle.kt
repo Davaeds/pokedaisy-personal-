@@ -117,12 +117,18 @@ private val themedPalettes = HashMap<List<Any?>, UiStylePalette?>()
  * ([retroStylePalette], the user's call 2026-11-22), VIEW MODERN's in its own ([modernStylePalette]), a theme with a hue
  * moving either to it. Cached: OptionColors asks on every colour.
  */
-fun themedStylePalette(style: UiStyle, dark: Boolean, hue: Float?, calmed: Boolean = true, accent: Float? = null): UiStylePalette? =
-    themedPalettes.getOrPut(listOf(style, dark, hue, calmed, accent)) {
+fun themedStylePalette(
+    style: UiStyle, dark: Boolean, hue: Float?, calmed: Boolean = true, accent: Float? = null,
+    /** NAVIGATOR ([TabLook.NAV]): the title and section bands deep, near black in [accent]'s hue, like the device's title tabs;
+     * the buttons stay the windows' colour. */
+    deepBands: Boolean = false,
+): UiStylePalette? =
+    themedPalettes.getOrPut(listOf(style, dark, hue, calmed, accent, deepBands)) {
         // A theme's second colour (EDIT THEME > SECOND COLOR): its bands, keys and tabs in that hue, the windows in the first.
         if (accent != null && hue != null) {
             val windows = themedStylePalette(style, dark, hue, calmed) ?: return@getOrPut null
             val bands = themedStylePalette(style, dark, accent, calmed) ?: return@getOrPut windows
+            if (deepBands) return@getOrPut windows.withBands(bands.deep(), keepKeys = true)
             return@getOrPut windows.withBands(bands)
         }
         val base = uiStylePalette(style, dark)
@@ -134,13 +140,32 @@ fun themedStylePalette(style: UiStyle, dark: Boolean, hue: Float?, calmed: Boole
         }
     }
 
-/** This palette with [from]'s title band, section bands, buttons and tabs. */
-private fun UiStylePalette.withBands(from: UiStylePalette) = UiStylePalette(
+/** This palette with [from]'s title band, section bands, buttons and tabs ([keepKeys]: its own buttons and tabs). */
+private fun UiStylePalette.withBands(from: UiStylePalette, keepKeys: Boolean = false) = UiStylePalette(
     from.titleFill, from.titleText, from.titleShadow, from.titleLayers,
     listFill, listLayers, stripe, rule, selected, label, labelShadow,
     from.sectionFill, from.sectionText, from.sectionShadow, arrow, separatorDark, separatorLight, well,
-    from.button, from.tab, from.tabOpen, foeFill, foeShadow, cells, foeCells,
+    if (keepKeys) button else from.button, if (keepKeys) tab else from.tab, if (keepKeys) tabOpen else from.tabOpen,
+    foeFill, foeShadow, cells, foeCells,
 )
+
+/**
+ * [themedStylePalette]'s deep bands: each band colour a dark one of its own hue, the text white. Saturation stays high (HSL
+ * 0.6+): the windows' tint re-hues anything under 0.5 to the theme's own hue ([Color.themed]), which made them brown.
+ */
+private fun UiStylePalette.deep(): UiStylePalette {
+    fun Color.d(): Color {
+        val (h, _, l) = hsl(red, green, blue)
+        // Darker colours stay darker than the fill (a frame's outline), lighter ones lighter (a band's top edge).
+        return hslColor(h, 0.62f, (0.08f + l * 0.2f).coerceIn(0.08f, 0.26f)).copy(alpha = alpha)
+    }
+    return UiStylePalette(
+        titleFill.d(), Color.White, Color(0xFF0A0408), titleLayers.map { (c, w) -> c.d() to w },
+        listFill, listLayers, stripe, rule, selected, label, labelShadow,
+        sectionFill.d(), Color.White, Color(0xFF0A0408), arrow, separatorDark, separatorLight, well,
+        button, tab, tabOpen, foeFill, foeShadow, cells, foeCells,
+    )
+}
 
 private fun UiStylePalette.rehued(from: ClosedFloatingPointRange<Float>, to: Float, calmed: Boolean = true): UiStylePalette {
     fun Color.r() = rehued(from, to, calmed)

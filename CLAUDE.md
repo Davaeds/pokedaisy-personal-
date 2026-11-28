@@ -468,7 +468,7 @@ DARK MODE does. `OptionColors`' window getters go through `tint()` (`Color.theme
 and whites take the hue, colours with saturation over 0.5 - HP, field-move blue, types - keep theirs), values / group titles take
 `ThemeSpec.value` (`valueNight` in dark), the top screen's `DaisyBackdrop` its `page` / `blobs` / `motif` (16x16 pixel art in
 `ThemeMotifs.kt` floating where the logo does; a `darkPage` theme - HALLOWEEN, NEW YEAR - makes `onBackdrop` text white), and a
-game's party backdrop in the companion a Multiply `gameWash` (`GameBackdrop`, `AppBackdrop`'s in-game stripes). RAINBOW keeps
+game's party backdrop in the companion a Multiply `gameWash` (`GameBackdrop`, `AppBackdrop`'s in-game stripes). NAVIGATOR (id 28, 2026-11-28, the user's ask: the Hoenn remakes' handheld map device, our own drawing) is the one theme with its own tab bar (`ThemeSpec.tabLook` = `TabLook.NAV`: `OptionColors.navKey` / `navTabs`, `drawNavKey` and `navDock` in CompanionScreen.kt) and deep bands (`themedStylePalette(deepBands)`: its accent's hue, dark, saturation kept over 0.5 so `tint()` leaves it alone). RAINBOW keeps
 the default's windows and fills each tab chip (by its place in the bar) and `OptionButton` (the next of seven, in the order
 they're first drawn) with a solid colour, white text; the open tab keeps its colour inside a white ring (`ThemeSpec.rainbow`,
 `OptionColors.rainbow` / `RainbowColors`; STATES' buttons stay plain, `OptionButton(rainbow = false)`). Gen 1 / Gen 2's black-on-white windows and game art stay the game's.

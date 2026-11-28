@@ -182,7 +182,7 @@ val SETTING_KEYWORDS: Map<String, String> = mapOf(
     "SINGLE SCREEN" to "one screen single screen dual screen multitask multitasking second screen free other apps window modal popup",
     "SPEED OPTIONS" to "scene speeds battle speed text speed menu speed ff mode ff music fast forward smart steady",
     "DISPLAY OPTIONS" to "status bar shaders filter overlay border frame companion position portrait",
-    "THEME" to "colors colours look background skin style themes cherry rainbow ocean mint lavender sunset forest lemon holiday seasonal christmas halloween easter valentine lunar new year limited",
+    "THEME" to "colors colours look background skin style themes cherry rainbow ocean mint lavender sunset forest lemon navigator nav orange holiday seasonal christmas halloween easter valentine lunar new year limited",
     "FPS / CPU" to "fps frame rate framerate cpu usage performance speed overlay counter 60",
     "DARK MODE" to "dark night black theme light colors appearance auto system",
     "FONT TYPE" to "font text letters typeface readable reading pixel smooth bold system small legible modern",
@@ -1086,6 +1086,7 @@ fun themeSwatch(label: String): (@androidx.compose.runtime.Composable () -> Unit
     } else {
         band = com.pokedaisy.app.companion.ui.theme.themedStylePalette(
             com.pokedaisy.app.companion.ui.theme.UiStyle.SUMMARY_MINT, false, spec.hue, accent = spec.accentHue,
+            deepBands = spec.tabLook == com.pokedaisy.app.companion.ui.theme.TabLook.NAV,
         )?.titleFill ?: Color(0xFF3D6FE0)
         page = spec.blobs.firstOrNull() ?: spec.page
         lines = listOf(spec.value, spec.value)

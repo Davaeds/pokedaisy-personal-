@@ -63,6 +63,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.composed
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -584,7 +594,7 @@ fun CompanionScreen(
                         Modifier.fillMaxHeight().width(railW).wizardTarget(WizardFocus.TAB_BAR).padding(
                             start = if (barPlace == com.pokedaisy.app.companion.ui.theme.TabBarPlace.RIGHT) (if (tight) 4.dp else 8.dp) else 0.dp,
                             end = if (barPlace == com.pokedaisy.app.companion.ui.theme.TabBarPlace.LEFT) (if (tight) 4.dp else 8.dp) else 0.dp,
-                        ),
+                        ).navDock(),
                         verticalArrangement = Arrangement.spacedBy(gap),
                     ) {
                         tabs.forEachIndexed { i, title ->
@@ -615,7 +625,7 @@ fun CompanionScreen(
                     modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).wizardTarget(WizardFocus.TAB_BAR).padding(
                         top = if (barPlace == com.pokedaisy.app.companion.ui.theme.TabBarPlace.TOP) 0.dp else barPad,
                         bottom = if (barPlace == com.pokedaisy.app.companion.ui.theme.TabBarPlace.TOP) barPad else 0.dp,
-                    ),
+                    ).navDock(),
                     horizontalArrangement = Arrangement.spacedBy(if (tight) 3.dp else 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1377,8 +1387,10 @@ private fun ShoulderHint(letter: String, shown: Float, onClick: () -> Unit) {
 @Composable
 internal fun TabChip(label: String, selected: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, slot: Int = 0, id: String? = null, onClick: () -> Unit) {
     val m = rememberTabMetrics()
-    val rainbow = OptionColors.rainbow(slot)
-    val key = if (rainbow == null) OptionColors.tabKey(selected) else null
+    // NAVIGATOR: a key of the tab's own colour, white letters (it takes the place of RAINBOW's and the style's keys).
+    val nav = OptionColors.navKey(slot)
+    val rainbow = if (nav != null) null else OptionColors.rainbow(slot)
+    val key = if (rainbow == null && nav == null) OptionColors.tabKey(selected) else null
     // TAB BAR > SHOW AS ICONS: the tab's icon (MORE's pixel tile in RETRO, its glyph in MODERN) where it has one.
     if (id != null && com.pokedaisy.app.companion.ui.theme.CustomLook.tabIcons) {
         val modern = modernView
@@ -1386,8 +1398,8 @@ internal fun TabChip(label: String, selected: Boolean, modifier: Modifier = Modi
         val glyph = if (modern) ModernGlyph.forTab(id) else null
         val pixel = if (!modern) TabIcons.forTab(id) else null
         if (glyph != null || pixel != null) {
-            val tint = if (rainbow != null) rainbow.text else key?.text ?: if (selected) OptionColors.value else OptionColors.label
-            TabChipShell(selected, m, modifier.fillMaxHeight().alpha(if (enabled) 1f else 0.4f).semantics { contentDescription = label }, onClick, enabled, rainbow) {
+            val tint = if (nav != null) NAV_TEXT else if (rainbow != null) rainbow.text else key?.text ?: if (selected) OptionColors.value else OptionColors.label
+            TabChipShell(selected, m, modifier.fillMaxHeight().alpha(if (enabled) 1f else 0.4f).semantics { contentDescription = label }, onClick, enabled, rainbow, nav) {
                 // A GBA pixel an icon pixel in RETRO (crisp); MODERN's glyph a little larger than a capital: its coloured app tile,
                 // or PLAIN ICONS: the glyph / the pixel drawing in the label's one colour.
                 val side = m.u * if (LocalTabBarCompact.current) 15 else 22
@@ -1401,11 +1413,11 @@ internal fun TabChip(label: String, selected: Boolean, modifier: Modifier = Modi
             return
         }
     }
-    TabChipShell(selected, m, modifier.fillMaxHeight().alpha(if (enabled) 1f else 0.4f), onClick, enabled, rainbow) {
+    TabChipShell(selected, m, modifier.fillMaxHeight().alpha(if (enabled) 1f else 0.4f), onClick, enabled, rainbow, nav) {
         GbaText(
             label,
-            if (rainbow != null) rainbow.text else key?.text ?: if (selected) OptionColors.value else OptionColors.label,
-            if (rainbow != null) rainbow.shadow else key?.shadow ?: if (selected) OptionColors.valueShadow else OptionColors.labelShadow,
+            if (nav != null) NAV_TEXT else if (rainbow != null) rainbow.text else key?.text ?: if (selected) OptionColors.value else OptionColors.label,
+            if (nav != null) NAV_SHADOW else if (rainbow != null) rainbow.shadow else key?.shadow ?: if (selected) OptionColors.valueShadow else OptionColors.labelShadow,
             m,
             bold = gameBoldLabels(),
             // A long label (NUZLOCKE on a full bar) narrows its letters rather than being cut short.
@@ -1438,14 +1450,15 @@ private val plainPalettes = HashMap<Pair<Map<Char, androidx.compose.ui.graphics.
 @Composable
 private fun IconTabChip(icon: List<String>, description: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, slot: Int = 0, side: Boolean = false) {
     val m = rememberTabMetrics()
-    val rainbow = OptionColors.rainbow(slot)
-    val key = if (rainbow == null) OptionColors.tabKey(selected) else null
+    val nav = OptionColors.navKey(slot)
+    val rainbow = if (nav != null) null else OptionColors.rainbow(slot)
+    val key = if (rainbow == null && nav == null) OptionColors.tabKey(selected) else null
     // A side rail's: as wide as the rail (its height its share); the bar's: a fixed width, its height the bar's.
     val shape = if (side) modifier else modifier.width(SETTINGS_CHIP_WIDTH).fillMaxHeight()
-    TabChipShell(selected, m, shape.semantics { contentDescription = description }, onClick, rainbow = rainbow) {
+    TabChipShell(selected, m, shape.semantics { contentDescription = description }, onClick, rainbow = rainbow, nav = nav) {
         PixelIcon(
             icon,
-            color = if (rainbow != null) rainbow.text else key?.text ?: if (selected) OptionColors.value else OptionColors.label,
+            color = if (nav != null) NAV_TEXT else if (rainbow != null) rainbow.text else key?.text ?: if (selected) OptionColors.value else OptionColors.label,
             modifier = Modifier.size(m.u * if (LocalTabBarCompact.current) 15 else 20),
         )
     }
@@ -1460,13 +1473,16 @@ private fun TabChipShell(
     enabled: Boolean = true,
     /** RAINBOW's colour for this chip; null = the OPTION look. */
     rainbow: RainbowColors? = null,
+    /** NAVIGATOR's key colour for this chip ([OptionColors.navKey]); null = not that look. */
+    nav: Color? = null,
     content: @Composable () -> Unit,
 ) {
     val u = m.u
     val noRipple = remember { MutableInteractionSource() }
     val focused by noRipple.collectIsFocusedAsState()
+    val smooth = modernView
     // A style's keys: idle ones stand on an edge, the open one sits down on it (its label a pixel lower).
-    val key = if (rainbow == null) OptionColors.tabKey(selected) else null
+    val key = if (rainbow == null && nav == null) OptionColors.tabKey(selected) else null
     val sink = if (key == null) 0 else if (key.pressed) 1 else 0
     val edge = if (key == null) 0 else if (key.pressed) 1 else 2
     Box(
@@ -1477,7 +1493,8 @@ private fun TabChipShell(
                 // Idle tabs take the list window's frame + grey; the selected
                 // one the title window's white, like the OPTION screen's cursor row.
                 val px = u.toPx()
-                if (key != null) drawKey(key, px, 3 * px)
+                if (nav != null) drawNavKey(nav, selected, px, smooth)
+                else if (key != null) drawKey(key, px, 3 * px)
                 else if (rainbow != null) drawLayeredBox((if (selected) rainbow.selectedFrame else rainbow.frame).inPx(px), rainbow.fill, radius = 3 * px, twoTone = true)
                 else drawLayeredBox(OptionColors.chipLayers.inPx(px), if (selected) OptionColors.tabSelectedFill else OptionColors.tabIdleFill, radius = 3 * px, twoTone = true)
             }
@@ -1674,3 +1691,50 @@ private fun Modifier.bleed(side: androidx.compose.ui.unit.Dp, top: androidx.comp
         val p = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(w, ht))
         layout(c.maxWidth, c.maxHeight) { p.place(-h, -t) }
     })
+
+/** NAVIGATOR's tab letters: white over the key's colour and its dark corner alike, a dark shadow under them. */
+private val NAV_TEXT = Color(0xFFFFFFFF)
+private val NAV_SHADOW = Color(0xFF1A1418)
+
+/** NAVIGATOR's dark dock behind the tab bar (or rail): a charcoal band a little wider than the keys, its top edge lit. */
+private fun Modifier.navDock(): Modifier = composed {
+    if (!OptionColors.navTabs) return@composed this
+    drawBehind {
+        val px = gbaPixelPx()
+        val pad = px * 3
+        val r = Rect(-pad, -pad, size.width + pad, size.height + pad)
+        drawRect(Color(0xFF4E4B48), r.topLeft, r.size)
+        drawRect(Color(0xFF8E8984), r.topLeft, Size(r.width, px * 2))
+        drawRect(Color(0xFFC4BEB6), r.topLeft, Size(r.width, px))
+        drawRect(Color(0xFF2C2A28), Offset(r.left, r.bottom - px), Size(r.width, px))
+    }
+}
+
+/**
+ * NAVIGATOR's tab key: a dark outline, a rim (gold on the open tab, white on the others), the tab's own colour with a shine
+ * over its top, and a dark lower corner cut on a slant. Pixel-stepped corners in RETRO, smooth in MODERN ([smooth]).
+ */
+private fun DrawScope.drawNavKey(color: Color, selected: Boolean, px: Float, smooth: Boolean) {
+    fun box(inset: Float, radius: Float): Path = if (smooth) Path().apply {
+        addRoundRect(RoundRect(Rect(inset, inset, size.width - inset, size.height - inset), CornerRadius(radius)))
+    } else pixelRoundRectPath(Size(size.width - 2 * inset, size.height - 2 * inset), radius, px, Offset(inset, inset))
+    val r = 3 * px
+    drawPath(box(0f, r), NAV_SHADOW)
+    drawPath(box(px, r - px), if (selected) Color(0xFFFFD23C) else Color(0xFFF4F2EC))
+    val face = box(if (selected) 3 * px else 2 * px, (r - 2 * px).coerceAtLeast(px))
+    clipPath(face) {
+        drawRect(if (selected) color else lerp(color, Color.Black, 0.2f))
+        drawRect(Color.White.copy(alpha = if (selected) 0.24f else 0.14f), size = Size(size.width, size.height * 0.42f))
+        val w = size.width
+        val h = size.height
+        val slant = h * 0.9f
+        drawPath(Path().apply {
+            moveTo(w, h * 0.4f)
+            lineTo(w, h)
+            lineTo(w - slant - w * 0.12f, h)
+            lineTo(w - w * 0.12f, h * 0.4f)
+            close()
+        }, Color(0xFF221E24).copy(alpha = 0.92f))
+    }
+}
+
