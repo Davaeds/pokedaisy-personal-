@@ -327,8 +327,15 @@ through ADD A ROM FILE) and builds the game from the player's own decrypted X / 
 - Memory (`Gen6Reader.POKEMON_X_LEGACY`): the hack is built on X's update 1.5 code, so the static module's header is at
   0x012BA000 (X 0x012B6000) and the save's blocks sit 0x10 later (party 0x08CE1CF8, MyStatus 0x08C79C3C, bag 0x08C67164,
   zone 0x08C670AE, the hold word 0x08D03410); the field object's root and the camera's chain are X's. Found by booting
-  vanilla X and X Legacy on one save and comparing dumps. **The battle's controller isn't mapped yet** (no battle was
-  played headless): a battle plays as a plain screen, no BATTLE tab.
+  vanilla X and X Legacy on one save and comparing dumps.
+- The battle's controller is at 0x08515B00 (X 0x08515980): a post-game save walked headless from the player's house to
+  Route 2 (a live n3ds_dump fed from `tail -f`), a wild battle there. X's address held other data; the controller was
+  found from the battlers' records (the player's Lv6 24 / 24 and the foe's Lv4 18 / 18, their species at +0xC), the
+  panel pointing at both (+0xDC / +0xE4) and the one word pointing at the panel with +0x17 = 1. Then, as X's: +0x17 2
+  and +0xC the move panel after a tap on FIGHT, 1 again after the return arrow, the panels zeroed and +0x10 = 1 in the
+  bag; the player's moves at +0x116 with their PP. `N3dsBattleTaps`' X places hit FIGHT, the return arrow and BAG.
+  Y Legacy, the same walk replayed: the controller at the same address, 1 at the command menu and 2 after FIGHT, its
+  panel's two records the battlers (`Gen6Test.legacyConfigAndItsBattleBytes` pins X Legacy's bytes).
   Y Legacy read at the same addresses on the same save (modules at 0x012BA000, the party's first record, the name,
   0x3D1, the zone, the root's pointer, the key items).
 - Its text, zones and icons are read from its own RomFS like X's (the hack changes text and zone files, not the icon

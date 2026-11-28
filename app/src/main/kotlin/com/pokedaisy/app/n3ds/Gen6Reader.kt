@@ -159,8 +159,10 @@ object Gen6Reader {
      * Headless, 2026-11-28: vanilla X and X Legacy booted on one save and dumped on the same spot. The party's first
      * record, MyStatus (the same name at +0x48), the key items pocket and the zone were each found once in X Legacy's
      * memory, 0x10 past X's; the hold word reads X's 0x3D1 on the field there; the field object's root is X's address
-     * with X's pointer, and the camera's chain from it ends on the same settings. The battle's controller wasn't
-     * looked at in a battle yet, so it's left out: a battle plays as a plain screen (no BATTLE tab) until it is.
+     * with X's pointer, and the camera's chain from it ends on the same settings.
+     * The battle's controller is 0x180 past X's (a wild battle on Route 2, headless: found from the battlers' records
+     * and the panel pointing at them; +0x17 1 at the command menu and 2 at the moves, the bag's 1 at +0x10, the
+     * player's moves and PP at +0x116, each as X's).
      */
     val POKEMON_X_LEGACY = Config(
         party = POKEMON_X_USA.party + 0x10,
@@ -173,6 +175,7 @@ object Gen6Reader {
         staticModule = 0x012BA000,
         fieldMenuRoot = POKEMON_X_USA.fieldMenuRoot,
         fieldHold = POKEMON_X_USA.fieldHold + 0x10,
+        battleUi = 0x08515B00,
         camera = POKEMON_X_USA.camera,
     )
 
