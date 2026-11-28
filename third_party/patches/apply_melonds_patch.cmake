@@ -19,6 +19,14 @@ foreach(PK_MELONDS_PATCH IN LISTS PK_MELONDS_PATCHES)
     if(NOT PK_MELONDS_PATCHED EQUAL 0)
         execute_process(COMMAND git apply "${PK_MELONDS_PATCH}"
             WORKING_DIRECTORY "${MELONDS_DIR}" RESULT_VARIABLE PK_MELONDS_APPLY ERROR_VARIABLE PK_MELONDS_ERR)
+        if(NOT PK_MELONDS_APPLY EQUAL 0 AND PK_PATCH_NAME STREQUAL "melonds-pokedaisy-mmap.patch")
+            # A checkout patched before the split carries the old single patch's Checksum() hunk in NDSCart.cpp, which
+            # the mmap patch now holds (the base patch no longer touches that file): put the file back and retry once.
+            execute_process(COMMAND git checkout -- src/NDSCart.cpp
+                WORKING_DIRECTORY "${MELONDS_DIR}" OUTPUT_QUIET ERROR_QUIET)
+            execute_process(COMMAND git apply "${PK_MELONDS_PATCH}"
+                WORKING_DIRECTORY "${MELONDS_DIR}" RESULT_VARIABLE PK_MELONDS_APPLY ERROR_VARIABLE PK_MELONDS_ERR)
+        endif()
         if(NOT PK_MELONDS_APPLY EQUAL 0)
             message(FATAL_ERROR "melonDS patch didn't apply (${PK_PATCH_NAME}): ${PK_MELONDS_ERR}")
         endif()

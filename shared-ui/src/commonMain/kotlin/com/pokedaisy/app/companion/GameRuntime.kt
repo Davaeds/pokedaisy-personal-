@@ -309,7 +309,7 @@ class GameRuntime(
         shinyAlert.start(romKey)
         blocked = BlockedGames.forCrc(romKey) != null
         nuzlockeGame?.let(Nuzlocke::close)
-        nuzlockeGame = if ((gba || nds) && !blocked) Nuzlocke.start(prefs, romKey) else null
+        nuzlockeGame = if (!blocked) Nuzlocke.start(prefs, romKey) else null
         huntGame?.let(ShinyHunts::close)
         huntGame = if (!blocked && FlaggedFeatures.shinyHunt) ShinyHunts.start(prefs, romKey) else null
         spoilerGame?.let(Spoilers::close)

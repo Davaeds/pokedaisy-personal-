@@ -187,7 +187,7 @@ ios-app:
   - third_party/armgba
   - third_party/zlib
   - third_party/dsperate-lr
-  - app/src/main/cpp/nds/pk_nds_field.*
+  - shared/src/commonMain/cpp/nds/pk_nds_field.*
   - gamedata/**/*
   - .gitlab-ci.yml
 

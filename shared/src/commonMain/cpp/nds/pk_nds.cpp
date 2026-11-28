@@ -233,12 +233,15 @@ bool pk_ndsm_init(const char* romPath, const char* savePath, int sampleRate)
         LOGE("can't read the ROM");
         return false;
     }
-    // Map MAP_PRIVATE so 128-512 MB DS ROMs stay clean, kernel-evictable pages on iOS/Android (copy-on-write only
-    // for the 2 KB secure area if SetCart re-encrypts it), falling back to a heap read if mmap fails.
+    // Map MAP_PRIVATE so 128-512 MB DS ROMs stay clean, kernel-evictable pages on iOS (copy-on-write only for the
+    // 2 KB secure area if SetCart re-encrypts it), falling back to a heap read if mmap fails. Not on Android: ROMs
+    // there often sit in a linked folder on the SD card, read through FUSE, so the emu thread would page-fault on
+    // storage mid-frame, and a pulled card or a file rewritten in place would end the app with SIGBUS (the heap copy
+    // keeps playing).
     NDSCart::ROMBuffer rom {nullptr, NDSCart::ROMDeleter{}};
     u32 romLen = 0;
     bool romIsMmap = false;
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__ANDROID__)
     const char* disableMmap = std::getenv("PK_NDS_DISABLE_MMAP");
     if (!disableMmap || strcmp(disableMmap, "1") != 0) {
         int fd = open(romPath, O_RDONLY);

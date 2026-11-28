@@ -863,15 +863,10 @@ class PkApiCoreTest {
             secTrunc[0x15D] = 0xCF.toByte()
             assertRejected("truncated secure area", secTrunc)
 
-            // 5. DSi cart with ARM9i span past ROMLength.
-            val dsiOob = retailCartProbeNds(0x6000)
-            dsiOob[0x12] = 0x02 // UnitCode = DSi
-            putU32(dsiOob, 0x1B0, 0xFFFFFFFF.toInt()) // DSiRegionMask = RegionFree
-            putU32(dsiOob, 0x1C0, 0x5000) // DSiARM9iROMOffset
-            putU32(dsiOob, 0x1CC, 0x2000) // DSiARM9iSize > remaining
-            assertRejected("DSi ARM9i out of bounds", dsiOob)
+            // No DSi ARM9i / ARM7i span cases: melonDS runs in DS mode here, which never reads those binaries, and a trimmed
+            // dump of a DSi-enhanced cart (Black 2 / White 2) names them past its end yet plays (Checksum() clamps them).
 
-            // 6. Short DSi-flagged ROM (< 0x1000) with zero region mask must not bypass full DSi header bounds.
+            // 5. Short DSi-flagged ROM (< 0x1000) with zero region mask must not bypass full DSi header bounds.
             val shortDsiZeroRegion = ByteArray(0x800)
             "DSPT".encodeToByteArray().copyInto(shortDsiZeroRegion, 0x0C)
             shortDsiZeroRegion[0x12] = 0x02 // UnitCode = DSi
@@ -882,15 +877,6 @@ class PkApiCoreTest {
             shortDsiZeroRegion[0x15C] = 0x56.toByte()
             shortDsiZeroRegion[0x15D] = 0xCF.toByte()
             assertRejected("short DSi region-zero header", shortDsiZeroRegion)
-
-            // 7. DSi-flagged ROM with zero region mask and DSiCryptoFlags bit 0 must still validate ARM9i/ARM7i spans.
-            val dsiZeroRegionOob = retailCartProbeNds(0x6000)
-            dsiZeroRegionOob[0x12] = 0x02 // UnitCode = DSi
-            putU32(dsiZeroRegionOob, 0x1B0, 0) // DSiRegionMask = NoRegion
-            dsiZeroRegionOob[0x1C] = 0x01 // DSiCryptoFlags bit 0
-            putU32(dsiZeroRegionOob, 0x1C0, 0x5000)
-            putU32(dsiZeroRegionOob, 0x1CC, 0x2000)
-            assertRejected("DSi region-zero ARM9i out of bounds", dsiZeroRegionOob)
         } finally {
             PkApiCore.stop()
             unlink(badPath)
