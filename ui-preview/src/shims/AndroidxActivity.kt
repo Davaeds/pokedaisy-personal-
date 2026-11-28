@@ -13,6 +13,8 @@ open class ComponentActivity : Context() {
     val packageManager = android.content.pm.PackageManager()
     /** No views here: nothing ever has the focus (SettingsActivity's tap focus check). */
     val window = PreviewWindow()
+    val mainLooper: android.os.Looper = android.os.Looper.getMainLooper()
+    val isFinishing = false
     open fun onCreate(savedInstanceState: android.os.Bundle?) {}
     open fun onResume() {}
     open fun onPause() {}
@@ -37,5 +39,9 @@ open class ComponentActivity : Context() {
 }
 
 /** The activity's window as far as the app asks it: its focused view, never one here. */
-class PreviewWindow { val currentFocus: PreviewFocusedView? = null }
+class PreviewWindow {
+    val currentFocus: PreviewFocusedView? = null
+    /** A plain view, not a ViewGroup: the library's launch cover (holdLookThen) then starts the game without a picture. */
+    val decorView = android.view.View()
+}
 class PreviewFocusedView { fun hasFocus(): Boolean = false }
