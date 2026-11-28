@@ -94,6 +94,8 @@ import com.pokedaisy.app.companion.data.showsBattle
 import com.pokedaisy.app.companion.data.hasData
 import com.pokedaisy.app.companion.AchievementPopup
 import com.pokedaisy.app.companion.data.activeGame
+import com.pokedaisy.app.companion.data.isGen1
+import com.pokedaisy.app.companion.data.isGen2
 import com.pokedaisy.app.companion.data.withMovesVs
 import com.pokedaisy.app.companion.COMPANION_TABS
 import com.pokedaisy.app.companion.DEFAULT_COMPANION_TABS
@@ -984,8 +986,12 @@ fun CompanionScreen(
                             // Draws its own bag-screen panels (folder tabs + list
                             // window) straight over the game backdrop, like PARTY.
                             val tmTables = learnContext?.tables
-                            val tmMoves = rememberLoaded(tmTables, cached = { null }, load = {
-                                tmTables?.let { com.pokedaisy.app.companion.data.MoveLearning.tmMoveNames(it) }
+                            // A Game Boy game's TMs: its TechnicalMachines / TMHMMoves (GbTmMoves), not the GBA tables.
+                            val gb = activeGame.isGen1 || activeGame.isGen2
+                            val gbRom = if (gb) com.pokedaisy.app.companion.data.Gen1Dex.rom else null
+                            val tmMoves = rememberLoaded(gb, activeGame, gbRom, tmTables, cached = { null }, load = {
+                                if (gb) com.pokedaisy.app.companion.data.GbTmMoves.names()
+                                else tmTables?.let { com.pokedaisy.app.companion.data.MoveLearning.tmMoveNames(it) }
                             }).orEmpty()
                             ItemsScreen(
                                 snapshot.items, modifier = Modifier.fillMaxSize(), itemUse = itemUse, tmMoves = tmMoves, party = snapshot.party,

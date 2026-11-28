@@ -32,6 +32,8 @@ Tap an item to open its description at the bottom of the screen, with the item's
 
 Descriptions are read from your own ROM, in your game's words and language. That means a hack's changed items describe themselves correctly. If an item has no text here, the game's description couldn't be found in that ROM. In Gold, Silver, Crystal, Crystal Legacy, Crystal Clear, Prism and Polished Crystal a TM shows the description of the move it teaches, as those games' own TM pocket does.
 
+In the Game Boy games (Red, Blue, Yellow, Gold, Silver, Crystal and the hacks on them) each TM and HM in the list shows the move it teaches after its number, as the game's own bag does, so you can tell them apart without opening each one.
+
 ## Favorites
 
 Some items you reach for all the time: your best healing item, the balls you throw most. Star them and they're always at hand.
