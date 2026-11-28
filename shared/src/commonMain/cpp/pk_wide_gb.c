@@ -247,6 +247,7 @@ struct GbSnap {
 
 static struct GbSnap gbSnaps[2];
 static int gbPrev = -1;
+static int gbLastWy = -1;   // WY as the last frame ended (gbReadRegs)
 // The last snapshot that matched the screen, and where: walking across a map connection, RAM holds the new map a few
 // frames before its border has the old view in it - the screen still shows the old one, which this one has.
 static struct GbSnap gbGood;
@@ -1468,6 +1469,7 @@ void pk_wide_gb_snap(void) { gbMixSnap = true; }
 
 void pk_wide_gb_reset(void) {
     gbPrev = -1;
+    gbLastWy = -1;
     gbSnaps[0].ok = gbSnaps[1].ok = gbGood.ok = false;
     gbMix = 0;
     gbMixSnap = false;
@@ -1490,19 +1492,55 @@ int pk_wide_gb_last_mode(void) { return gbLastMode; }
 int pk_wide_gb_last_score(void) { return gbLastScore; }
 
 
+/** How many of a sample of the frame's pixels the window shows drawn from row `wy` (WX `wx`, its map at gbWinBase). */
+static int gbWinScore(const uint32_t* frame, int wy, int wx, int fromY) {
+    uint32_t alpha = frame[0] & 0xFF000000u;
+    int n = 0;
+    gbVram = gbB->video.vram;
+    for (int y = fromY; y < GBH; y += 3)
+        for (int x = wx > 7 ? wx - 7 : 0; x < GBW; x += 5) {
+            int sx = x - (wx - 7), sy = y - wy, at = gbWinBase + ((sy >> 3) & 31) * 32 + ((sx >> 3) & 31);
+            uint8_t attr = gbCgb ? gbVram[0x2000 + at] : 0;
+            int px = sx & 7, py = sy & 7;
+            if (gbCgb && (attr & 0x20)) px = 7 - px;
+            if (gbCgb && (attr & 0x40)) py = 7 - py;
+            int idx = gbTilePixel(gbBgTileBase(gbVram[at], attr), px, py), i = gbCgb ? (attr & 7) * 4 + idx : idx;
+            n += gbOpaque(gbLiveRaw(i), alpha) == frame[y * GBW + x];
+        }
+    return n;
+}
+
 /** The LCD registers the screen is read through (gbScreenTile). */
-static void gbReadRegs(void) {
+static void gbReadRegs(const uint32_t* frame) {
     gbLcdc = gbB->memory.io[GB_REG_LCDC];
     gbScx = gbB->memory.io[GB_REG_SCX];
     gbScy = gbB->memory.io[GB_REG_SCY];
     gbCgb = gbR->model >= GB_MODEL_CGB;
     int wy = gbB->memory.io[GB_REG_WY], wx = gbB->memory.io[GB_REG_WX];
+    gbWinBase = (gbLcdc & 0x40) ? 0x1C00 : 0x1800;
+    // A WY written while the screen is drawn moves the window from the next frame on (mGBA keeps it where it started),
+    // and Gen 1's vertical shake writes it so: the register as the frame ends can be the next frame's. When it changed
+    // since the last frame, the one the frame's own pixels match is the one it was drawn with.
+    int regWy = wy;
+    if (gbLastWy >= 0 && gbLastWy != wy && gbLastWy < GBH && wy < GBH && (gbLcdc & 0x80) && (gbLcdc & 0x20) && wx < GBW + 7) {
+        int from = wy > gbLastWy ? wy : gbLastWy;
+        if (gbWinScore(frame, gbLastWy, wx, from) > gbWinScore(frame, wy, wx, from)) wy = gbLastWy;
+    }
+    gbLastWy = regWy;
     bool window = (gbLcdc & 0x20) && wy < GBH && wx < GBW + 7;
     bool fullWindow = window && wy == 0 && wx <= 7;
-    gbWinBase = (gbLcdc & 0x40) ? 0x1C00 : 0x1800;
+    // Gen 1's battle is the window over the whole screen, and its screen shake (the foe's LEER, a hit) moves the window
+    // right by WX 8..15 or down by WY 1..8 and back: read as the full window scrolled by that much (the strip it uncovers
+    // is the only difference), so the boxes are found the way a shaken scroll's are (gbFindBoxes).
+    int winShiftX = 0, winShiftY = 0;
+    if (window && !fullWindow && wx >= 7 && wx <= 7 + 8 && wy <= 8 && (wx == 7 || wy == 0)) {
+        winShiftX = wx - 7;
+        winShiftY = wy;
+        fullWindow = true;
+    }
     gbMapBase = fullWindow ? gbWinBase : (gbLcdc & 0x08) ? 0x1C00 : 0x1800;
-    gbSrcX = fullWindow ? 0 : gbScx;
-    gbSrcY = fullWindow ? 0 : gbScy;
+    gbSrcX = fullWindow ? (uint8_t) -winShiftX : gbScx;
+    gbSrcY = fullWindow ? (uint8_t) -winShiftY : gbScy;
     gbWinPart = window && !fullWindow;
     gbWinX = wx - 7;
     gbWinY = wy;
@@ -1549,10 +1587,23 @@ static int gbBoxTile(int j, int i) {
     return r >= 0 && r < 18 && c >= 0 && c < 20 ? gbScreen[r][c] : gbScreenTile(c, r, NULL);
 }
 
-/** Pixel A of a row of gbBoxTile's screen in the frame's row f (the nearest one in the frame past its sides). */
+static int gbBoxPxY;   // the frame row gbBoxPx reads (gbBattleLayout sets it per row)
+
+/** Pixel A of a row of gbBoxTile's screen in the frame's row f. Past the frame's sides (a shake has moved a box's edge
+ * tile partly off the screen) it is drawn from the tile itself, its corner kept whole; else the frame's own pixel. */
 static inline uint32_t gbBoxPx(const uint32_t* f, int A) {
     int X = A - gbBoxDx;
-    return f[X < 0 ? 0 : X >= GBW ? GBW - 1 : X];
+    if (X >= 0 && X < GBW) return f[X];
+    if (!(gbLcdc & 0x80) || gbWinPart) return f[X < 0 ? 0 : GBW - 1];
+    int sx = (gbSrcX & 7) + X, sy = (gbSrcY & 7) + gbBoxPxY;
+    uint8_t attr = 0;
+    gbVram = gbB->video.vram;
+    int t = gbScreenTile(sx >> 3, sy >> 3, &attr) & 0xFF;
+    int px = sx & 7, py = sy & 7;
+    if (gbCgb && (attr & 0x20)) px = 7 - px;
+    if (gbCgb && (attr & 0x40)) py = 7 - py;
+    int idx = gbTilePixel(gbBgTileBase(t, attr), px, py), i = gbCgb ? (attr & 7) * 4 + idx : idx;
+    return gbOpaque(gbLiveRaw(i), f[0] & 0xFF000000u);
 }
 
 /** Frame row Y's tile row in gbBoxTile's screen, -1 / 18 above / below it. */
@@ -1664,6 +1715,7 @@ static void gbBattleLayout(const uint32_t* frame, uint32_t* out, struct PkWideVi
         const uint32_t* f = frame + Y * GBW;
         uint32_t* row = out + j * v.w;
         uint32_t fill = gbFillRow[Y] | alpha;
+        gbBoxPxY = Y;
         int t = gbBoxTileRow(Y) - 7;
         if (t >= 0 && t < 5 && gbHudMine[t] >= 0 && myShift > 0)
             gbShiftRun(f, row, v, gbHudMine[t] * GB_TILE - gbBoxDx < 0 ? 0 : gbHudMine[t] * GB_TILE - gbBoxDx, GBW, myShift, fill);
@@ -1882,7 +1934,7 @@ int pk_wide_gb_glow(struct mCore* core, const uint32_t* frame, uint32_t* out, st
     if (!PK_WIDE_GB_GLOW && gbPrev >= 0) {
         gbB = (struct GB*) core->board;
         gbR = (struct GBVideoSoftwareRenderer*) gbB->video.renderer;
-        gbReadRegs();
+        gbReadRegs(frame);
         if (gbLcdc & 0x80) gbReadScreen();
         gbFindBoxes(gbScreenMap < GB_MIN_MAP_TILES);
         gbBattleLayout(frame, out, v);
@@ -1966,7 +2018,7 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
     if (v.w < 1 || v.h < 1) return 0;
     uint32_t alpha = frame[0] & 0xFF000000u;
 
-    gbReadRegs();
+    gbReadRegs(frame);
 
     // Where the screen is: the snapshot the frame was drawn from (the one before, else this one) and the world tile
     // around RAM's guess whose tiles match the screen's BG map.
