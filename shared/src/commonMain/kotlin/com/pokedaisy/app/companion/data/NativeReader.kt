@@ -133,6 +133,15 @@ data class NativeConfig(
     // gMoveToLearn: the move a level-up is teaching (it stays set after the screen), and gPartyMenu.data1 for a TM /
     // tutor / party-menu learn. Together they say which move a SELECT_MOVE summary is asking about; 0 = not mapped.
     val moveToLearn: Long = 0,
+    // Offsets in struct PokemonSummaryScreenData (mode, curMonIndex, newMove) and SUMMARY_MODE_SELECT_MOVE's enum value.
+    // Retail Emerald / FireRed defaults; expansion builds with extra fields or SUMMARY_MODE_BOX_CURSOR override these.
+    val summaryModeOff: Long = 0x40BCL,
+    val summaryCurMonOff: Long = 0x40BEL,
+    val summaryNewMoveOff: Long = 0x40C4L,
+    val summarySelectMode: Int = SUMMARY_MODE_SELECT_MOVE,
+    // MainCB2 of the summary screen (gMain.callback2 while open): when non-zero, sMonSummaryScreen is only treated as
+    // active while gMain.callback2 matches it (Heart and Soul calls Free(sMonSummaryScreen) without nulling the pointer).
+    val summaryMainCb: Long = 0,
     // Where SaveBlock1 keeps a PARTY MENU option that changes the battle party menu's shape (SoulGold's byte: 0 = its
     // own one-column list, 1 = BW, 2 = HGSS, both a two-column grid - BattleInputController.SwitchAddrs.gridOption);
     // -1 = none, the shape is fixed.
@@ -597,17 +606,22 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
     }.getOrDefault(emptyList()) else emptyList()
 
     // The summary screen's SELECT_MOVE mode: the game is asking which move to forget. Its state outlives the screen,
-    // so MoveLearningWatch pairs it with a fresh gMoveToLearn / gPartyMenu.data1 event and the callback it was seen on.
-    val summaryPtr = if (cfg.summaryScreen == 0L) 0L else
+    // so MoveLearningWatch pairs it with a fresh gMoveToLearn / gPartyMenu.data1 event and, where the game frees
+    // sMonSummaryScreen without nulling it (Heart and Soul), requires gMain.callback2 == summaryMainCb.
+    val summaryCbActive = cfg.summaryMainCb == 0L ||
+        runCatching { u32le(client.readCoreMemory(cfg.gMain + 4, 4), 0) }.getOrDefault(0L) == cfg.summaryMainCb
+    val summaryPtr = if (cfg.summaryScreen == 0L || !summaryCbActive) 0L else
         runCatching { u32le(client.readCoreMemory(cfg.summaryScreen, 4), 0) }.getOrDefault(-1L)
     val summary = if (summaryPtr <= 0L || summaryPtr < 0x02000000L || summaryPtr >= 0x02040000L || summaryPtr and 3L != 0L) {
         null
     } else runCatching {
-        val raw = client.readCoreMemory(summaryPtr + SUMMARY_MODE_OFF, 0x0A)
+        val base = minOf(cfg.summaryModeOff, cfg.summaryCurMonOff, cfg.summaryNewMoveOff)
+        val end = maxOf(cfg.summaryModeOff + 1, cfg.summaryCurMonOff + 1, cfg.summaryNewMoveOff + 2)
+        val raw = client.readCoreMemory(summaryPtr + base, (end - base).toInt())
         SummarySelect(
-            mode = raw[0].toInt() and 0xFF,
-            mon = raw[SUMMARY_CUR_MON_OFF - SUMMARY_MODE_OFF].toInt() and 0xFF,
-            newMove = u16le(raw, SUMMARY_NEW_MOVE_OFF - SUMMARY_MODE_OFF),
+            mode = raw[(cfg.summaryModeOff - base).toInt()].toInt() and 0xFF,
+            mon = raw[(cfg.summaryCurMonOff - base).toInt()].toInt() and 0xFF,
+            newMove = u16le(raw, (cfg.summaryNewMoveOff - base).toInt()),
         )
     }.getOrNull()
     val levelMove = if (cfg.moveToLearn == 0L) 0 else
@@ -622,6 +636,7 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
         newMove = summary?.newMove?.takeIf { it in 1..0x7FF } ?: 0,
         monIndex = summary?.mon ?: -1,
         partySize = party.size,
+        selectMode = cfg.summarySelectMode,
     )
 
     return Telemetry(

@@ -50,6 +50,9 @@ interface ItemUse {
     /** ... and then one of its moves (Ether, PP Up). */
     fun picksMove(itemId: Int): Boolean = false
 
+    /** Whether [itemId] raises max PP (PP Up / PP Max) rather than restoring current PP. */
+    fun boostsPp(itemId: Int): Boolean = false
+
     /** Uses one [itemId] in the game, on the spot (a Repel). */
     fun use(itemId: Int, done: (ItemUseOutcome) -> Unit)
 

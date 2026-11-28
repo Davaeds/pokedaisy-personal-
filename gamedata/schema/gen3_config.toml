@@ -338,6 +338,36 @@ kotlin = 'Long'
 type = 'long'
 default = 0
 
+# Offsets in struct PokemonSummaryScreenData (mode, curMonIndex, newMove) and SUMMARY_MODE_SELECT_MOVE's enum value.
+# Defaults are retail Emerald / FireRed (0x40BC, 0x40BE, 0x40C4, mode 3); expansion builds with extra PokeSummary fields
+# or SUMMARY_MODE_BOX_CURSOR override these (Heart and Soul: 0x40C0, 0x40C3, 0x40CA, mode 4).
+[field.summaryModeOff]
+kotlin = 'Long'
+type = 'long'
+default = 0x40BC
+
+[field.summaryCurMonOff]
+kotlin = 'Long'
+type = 'long'
+default = 0x40BE
+
+[field.summaryNewMoveOff]
+kotlin = 'Long'
+type = 'long'
+default = 0x40C4
+
+[field.summarySelectMode]
+kotlin = 'Int'
+type = 'int'
+default = 3
+
+# MainCB2 of the summary screen (gMain.callback2 while open): when non-zero, sMonSummaryScreen is only treated as
+# active while gMain.callback2 matches it (Heart and Soul calls Free(sMonSummaryScreen) without nulling the pointer).
+[field.summaryMainCb]
+kotlin = 'Long'
+type = 'long'
+default = 0
+
 # Where SaveBlock1 keeps a PARTY MENU option that changes the battle party menu's shape (SoulGold's byte: 0 = its
 # own one-column list, 1 = BW, 2 = HGSS, both a two-column grid - BattleInputController.SwitchAddrs.gridOption);
 # -1 = none, the shape is fixed.

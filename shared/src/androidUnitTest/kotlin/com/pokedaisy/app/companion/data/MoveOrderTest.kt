@@ -110,8 +110,8 @@ class MoveOrderTest {
 
     @Test
     fun `never on a table with the expansion's MON_DATA numbers`() {
-        // Heart and Soul's table: party functions for TAKE / FLY's checks, but MOVE1 is 20 there, not 13.
-        val g = FakeGame(FIELD_ITEMS_HEART_AND_SOUL)
+        // Lazarus's table: bagActions false, party functions for FLY's checks only (MOVE1 is 20 there, not 13).
+        val g = FakeGame(FIELD_ITEMS_LAZARUS)
         assertEquals(MoveOrderResult.FAILED, reorderMoves(g.fns, 0, g.personality, from = 0, to = 1, busy = false, g = g))
         assertArrayEquals(intArrayOf(10, 20, 30, 0), g.moves)
     }
