@@ -34,6 +34,10 @@ interface GbPcItems {
     fun deposit(g: GameCalls, itemId: Int, quantity: Int, pocket: Int, stack: Int): PcItemResult
 }
 
+/** How a call into the game went: [REFUSED] = never set up (the game ran nothing), [DONE] = it ran and returned,
+ * [STUCK] = set up but not back yet (it may still run). */
+internal enum class GbRun { REFUSED, DONE, STUCK }
+
 /** The bytes after a count: {item, quantity} pairs up to 0xFF, as (item, quantity). */
 internal fun gbItemPairs(raw: ByteArray, max: Int): List<Pair<Int, Int>>? {
     val n = raw[0].toInt() and 0xFF
@@ -96,13 +100,35 @@ class Gen2PcItems(private val calls: Gen2ItemCalls, private val cfg: Gen2Config)
 
     private fun inPc(g: GameCalls, itemId: Int) = pcList(g)?.filter { it.first == itemId }?.sumOf { it.second }
 
-    /** [fn] on list [hl], wCurItem = [itemId], wItemQuantityChange = [quantity], wCurItemQuantity = [index]; true once the loop
-     * comes by again (the call has returned). */
-    private fun run(g: GameCalls, fn: Int, hl: Long, itemId: Int, quantity: Int, index: Int): Boolean {
-        if (!g.gbCallAt(calls.at, fn, 0, 0, (hl and 0xFFFF).toInt())) return false
+    /** [fn] on list [hl], wCurItem = [itemId], wItemQuantityChange = [quantity], wCurItemQuantity = [index]: [GbRun.DONE] once
+     * the loop comes by again (the call has returned). */
+    private fun run(g: GameCalls, fn: Int, hl: Long, itemId: Int, quantity: Int, index: Int): GbRun {
+        if (!g.gbCallAt(calls.at, fn, 0, 0, (hl and 0xFFFF).toInt())) return GbRun.REFUSED
         g.write(calls.curItem, byteArrayOf(itemId.toByte(), index.toByte()))
         g.write(calls.quantityChange, byteArrayOf(quantity.toByte()))
-        return (0 until SETTLE_TRIES).any { g.gbCallAt(calls.at, SETTLE, 0, 0, 0) }
+        return if ((0 until SETTLE_TRIES).any { g.gbCallAt(calls.at, SETTLE, 0, 0, 0) }) GbRun.DONE else GbRun.STUCK
+    }
+
+    /** The index of a stack of [itemId] holding [quantity] or more in the bag pocket it sits in, else past every stack
+     * (RemoveItemFromPocket then finds it itself; TossKeyItem / TossTMHM go by the item). */
+    private fun bagIndex(g: GameCalls, itemId: Int, quantity: Int): Int {
+        for ((addr, max) in listOf(cfg.numItems to cfg.itemsMax, cfg.numBalls to cfg.ballsMax)) {
+            val l = list(g, addr, max) ?: continue
+            val i = l.indexOfFirst { it.first == itemId && it.second >= quantity }
+            if (i >= 0) return i
+        }
+        return KEY_ITEM_SEARCH
+    }
+
+    /**
+     * The second half of a move didn't take ([second]: the source still holds it, the game ran nothing or turned it down):
+     * the half that did is taken back, TossItem on [hl] (the list that was given it), so the item is never in both. True
+     * when it's back as it was ([countNow] = [before]).
+     */
+    private fun undo(g: GameCalls, second: GbRun, sourceUnchanged: Boolean, hl: Long, itemId: Int, quantity: Int, index: Int,
+                     countNow: () -> Int?, before: Int): Boolean {
+        if (second == GbRun.STUCK || !sourceUnchanged) return false
+        return run(g, calls.tossItem, hl, itemId, quantity, index) == GbRun.DONE && countNow() == before
     }
 
     override fun withdraw(g: GameCalls, itemId: Int, quantity: Int, stack: Int): PcItemResult {
@@ -111,15 +137,16 @@ class Gen2PcItems(private val calls: Gen2ItemCalls, private val cfg: Gen2Config)
         if (at < 0 || quantity !in 1..pc[at].second) return PcItemResult.CHANGED
         val bagBefore = inBag(g, itemId) ?: return PcItemResult.FAILED
         val pcBefore = inPc(g, itemId) ?: return PcItemResult.FAILED
-        if (!run(g, receiveItem, cfg.numItems, itemId, quantity, at)) return PcItemResult.NOT_NOW
+        if (run(g, receiveItem, cfg.numItems, itemId, quantity, at) != GbRun.DONE) return PcItemResult.NOT_NOW
         val bagAfter = inBag(g, itemId) ?: return PcItemResult.FAILED
         if (bagAfter == bagBefore) return PcItemResult.PACK_FULL
         if (bagAfter != bagBefore + quantity) return PcItemResult.FAILED
         // The bag has it: the PC lets go of it (the game does this right away too, no frame between).
-        if (!run(g, calls.tossItem, cfg.numPcItems, itemId, quantity, at) || inPc(g, itemId) != pcBefore - quantity) {
-            return PcItemResult.FAILED
-        }
-        return PcItemResult.MOVED
+        val second = run(g, calls.tossItem, cfg.numPcItems, itemId, quantity, at)
+        val pcAfter = inPc(g, itemId)
+        if (second == GbRun.DONE && pcAfter == pcBefore - quantity) return PcItemResult.MOVED
+        return if (undo(g, second, pcAfter == pcBefore, cfg.numItems, itemId, quantity, bagIndex(g, itemId, quantity),
+                { inBag(g, itemId) }, bagBefore)) PcItemResult.NOT_NOW else PcItemResult.FAILED
     }
 
     override fun deposit(g: GameCalls, itemId: Int, quantity: Int, pocket: Int, stack: Int): PcItemResult {
@@ -137,14 +164,16 @@ class Gen2PcItems(private val calls: Gen2ItemCalls, private val cfg: Gen2Config)
         val bagBefore = inBag(g, itemId) ?: return PcItemResult.FAILED
         if (bagBefore < quantity) return PcItemResult.CHANGED
         val pcBefore = inPc(g, itemId) ?: return PcItemResult.FAILED
-        if (!run(g, receiveItem, cfg.numPcItems, itemId, quantity, index)) return PcItemResult.NOT_NOW
+        if (run(g, receiveItem, cfg.numPcItems, itemId, quantity, index) != GbRun.DONE) return PcItemResult.NOT_NOW
         val pcAfter = inPc(g, itemId) ?: return PcItemResult.FAILED
         if (pcAfter == pcBefore) return PcItemResult.PC_FULL
         if (pcAfter != pcBefore + quantity) return PcItemResult.FAILED
-        if (!run(g, calls.tossItem, cfg.numItems, itemId, quantity, index) || inBag(g, itemId) != bagBefore - quantity) {
-            return PcItemResult.FAILED
-        }
-        return PcItemResult.MOVED
+        val second = run(g, calls.tossItem, cfg.numItems, itemId, quantity, index)
+        val bagAfter = inBag(g, itemId)
+        if (second == GbRun.DONE && bagAfter == bagBefore - quantity) return PcItemResult.MOVED
+        val pcAt = pcList(g)?.indexOfFirst { it.first == itemId && it.second >= quantity } ?: -1
+        return if (pcAt >= 0 && undo(g, second, bagAfter == bagBefore, cfg.numPcItems, itemId, quantity, pcAt,
+                { inPc(g, itemId) }, pcBefore)) PcItemResult.NOT_NOW else PcItemResult.FAILED
     }
 
     private companion object {
@@ -204,13 +233,13 @@ class Gen1PcItems(private val calls: Gen1ItemCalls, private val numBoxItems: Lon
     private fun pc(g: GameCalls) = gbItemPairs(g.read(numBoxItems, 2 + 2 * PC_KINDS), PC_KINDS)
     private fun count(l: List<Pair<Int, Int>>?, itemId: Int) = l?.filter { it.first == itemId }?.sumOf { it.second }
 
-    /** [fn] on list [hl] with wCurItem / wItemQuantity / wWhichPokemon written; true once it has returned. */
-    private fun run(g: GameCalls, fn: Int, hl: Long, itemId: Int, quantity: Int, index: Int): Boolean {
-        if (!g.gbCallAt(calls.at, fn, 0, 0, (hl and 0xFFFF).toInt())) return false
+    /** [fn] on list [hl] with wCurItem / wItemQuantity / wWhichPokemon written; [GbRun.DONE] once it has returned. */
+    private fun run(g: GameCalls, fn: Int, hl: Long, itemId: Int, quantity: Int, index: Int): GbRun {
+        if (!g.gbCallAt(calls.at, fn, 0, 0, (hl and 0xFFFF).toInt())) return GbRun.REFUSED
         g.write(calls.game.curItem, byteArrayOf(itemId.toByte()))
         g.write(calls.itemQuantity, byteArrayOf(quantity.toByte()))
         g.write(calls.whichPokemon, byteArrayOf(index.toByte()))
-        return (0 until SETTLE_TRIES).any { g.gbCallAt(calls.at, calls.ret, 0, 0, 0) }
+        return if ((0 until SETTLE_TRIES).any { g.gbCallAt(calls.at, calls.ret, 0, 0, 0) }) GbRun.DONE else GbRun.STUCK
     }
 
     /** [quantity] of [itemId]'s [stack] from list [from] to list [to]: [full] when [to] took none of it. */
@@ -222,17 +251,23 @@ class Gen1PcItems(private val calls: Gen1ItemCalls, private val numBoxItems: Lon
         val list = { bagSide: Boolean -> if (bagSide) bag(g) else pc(g) }
         val toBefore = count(list(!fromBag), itemId) ?: return PcItemResult.FAILED
         val fromBefore = count(src, itemId) ?: return PcItemResult.FAILED
-        if (!run(g, addItem, toList, itemId, quantity, at)) return PcItemResult.NOT_NOW
+        if (run(g, addItem, toList, itemId, quantity, at) != GbRun.DONE) return PcItemResult.NOT_NOW
         val toAfter = count(list(!fromBag), itemId) ?: return PcItemResult.FAILED
         if (toAfter == toBefore) return full
         if (toAfter != toBefore + quantity) return PcItemResult.FAILED
         // RemoveItemFromInventory takes from the place whatever is there: still the item's stack (AddItemToInventory
         // changed the other list only).
-        if (list(fromBag)?.getOrNull(at)?.first != itemId) return PcItemResult.FAILED
-        if (!run(g, calls.removeItem, fromList, itemId, quantity, at) || count(list(fromBag), itemId) != fromBefore - quantity) {
-            return PcItemResult.FAILED
-        }
-        return PcItemResult.MOVED
+        val second = if (list(fromBag)?.getOrNull(at)?.first != itemId) GbRun.REFUSED
+            else run(g, calls.removeItem, fromList, itemId, quantity, at)
+        val fromAfter = count(list(fromBag), itemId)
+        if (second == GbRun.DONE && fromAfter == fromBefore - quantity) return PcItemResult.MOVED
+        // That half didn't take: the other list gives back what it was given (from a stack that holds it all), so the item
+        // is never in both.
+        if (second == GbRun.STUCK || fromAfter != fromBefore) return PcItemResult.FAILED
+        val back = list(!fromBag)?.indexOfFirst { it.first == itemId && it.second >= quantity } ?: -1
+        val undone = back >= 0 && run(g, calls.removeItem, toList, itemId, quantity, back) == GbRun.DONE &&
+            count(list(!fromBag), itemId) == toBefore
+        return if (undone) PcItemResult.NOT_NOW else PcItemResult.FAILED
     }
 
     override fun withdraw(g: GameCalls, itemId: Int, quantity: Int, stack: Int) =

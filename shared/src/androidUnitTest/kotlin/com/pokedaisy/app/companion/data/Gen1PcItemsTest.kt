@@ -20,8 +20,8 @@ class Gen1PcItemsTest {
         romLanguage = 'E'
         for ((fixture, cfg) in listOf("red" to GEN1_RED, "blue" to GEN1_BLUE, "yellow" to GEN1_YELLOW, "red_de" to GEN1_RED_DE,
             "red_fr" to GEN1_RED_FR, "blue_it" to GEN1_BLUE_IT, "red_es" to GEN1_RED_ES, "yellow_de" to GEN1_YELLOW_DE,
-            "yellow_fr" to GEN1_YELLOW_FR)) {
-            // Every fixture's PC holds the one item the game puts there.
+            "yellow_fr" to GEN1_YELLOW_FR).filter { it.first in FixtureMemoryReader.keys() }.also { assumeTrue("no Gen 1 fixture", it.isNotEmpty()) }) {
+            // Every fixture's PC holds the one item the game puts there (each one there is: not every language's is here).
             assertEquals(fixture, listOf(0x12 to 1), readGen1Telemetry(FixtureMemoryReader.load(fixture), cfg).pcItems?.map { it.itemId to it.quantity })
         }
         for (cfg in listOf(GEN1_PURE_RED, GEN1_YELLOW_LEGACY, GEN1_BROWN, GEN1_GREEN_LANDAR)) assertEquals(-1L, cfg.pcItems)
@@ -39,7 +39,7 @@ class Gen1PcItemsTest {
             GEN1_ITEM_CALLS_RED_DE to listOf("Pokemon - Rote Edition (Germany) (SGB Enhanced).gb", "Pokemon - Blaue Edition (Germany) (SGB Enhanced).gb"),
             // Yellow's homecall goes through BankswitchCommon: AddItemToInventory is 0x10 after RemoveItemFromInventory there.
             GEN1_ITEM_CALLS_YELLOW to listOf("Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).gb"),
-            GEN1_ITEM_CALLS_YELLOW_DE to listOf("Pokemon - Gelbe Edition - Special Pikachu Edition (Germany) (CGB+SGB Enhanced).gb"),
+            GEN1_ITEM_CALLS_YELLOW_DE to listOf("Pokemon - Gelbe Edition - Special Pikachu Edition (Germany) (GBC,SGB Enhanced).gb"),
         ).mapKeys { (calls, _) -> Gen1PcItems(calls, calls.numBagItems + 0x21D) }
         var seen = 0
         for ((items, names) in carts) for (name in names) {
@@ -58,6 +58,9 @@ class Gen1PcItemsTest {
         val box = calls.numBagItems + 0x21D
         private var pending: Pair<Int, Int>? = null
         var refuse = false
+        /** The game turns down this call (1 = the first) and no other: the second half of a move. */
+        var refuseCall = 0
+        private var calls_ = 0
 
         fun put(addr: Long, vararg v: Int) = v.forEachIndexed { i, b -> ram[addr + i] = b.toByte() }
         fun u8(addr: Long) = (ram[addr] ?: 0).toInt() and 0xFF
@@ -75,7 +78,7 @@ class Gen1PcItemsTest {
         override fun write(addr: Long, bytes: ByteArray): Boolean { bytes.forEachIndexed { i, b -> ram[addr + i] = b }; return true }
 
         override fun gbCallAt(at: Int, fn: Int, a: Int, b: Int, hl: Int): Boolean {
-            if (refuse) return false
+            if (refuse || ++calls_ == refuseCall) return false
             pending?.let { (f, h) -> run(f, h) }
             pending = if (fn == calls.ret) null else fn to hl
             return true
@@ -136,5 +139,18 @@ class Gen1PcItemsTest {
         val h = FakeRed().also { it.list(it.box, 0x14 to 1); it.refuse = true }
         assertEquals(PcItemResult.NOT_NOW, items.withdraw(h, 0x14, 1, 0))
         assertFalse(h.read(h.box).isEmpty())
+    }
+
+    @Test
+    fun `a move whose second half doesn't take is undone, never the item in both`() {
+        // The add (1) and its settle (2) run, the take (3) is turned down: the bag gives the item back.
+        val g = FakeRed().also { it.list(it.box, 0x14 to 5); it.list(GEN1_ITEM_CALLS_RED.numBagItems, 0x04 to 2); it.refuseCall = 3 }
+        assertEquals(PcItemResult.NOT_NOW, items.withdraw(g, 0x14, 2, 0))
+        assertEquals(listOf(0x14 to 5), g.read(g.box))
+        assertEquals(listOf(0x04 to 2), g.read(GEN1_ITEM_CALLS_RED.numBagItems))
+        val h = FakeRed().also { it.list(it.box, 0x14 to 5); it.list(GEN1_ITEM_CALLS_RED.numBagItems, 0x04 to 2); it.refuseCall = 3 }
+        assertEquals(PcItemResult.NOT_NOW, items.deposit(h, 0x04, 1, POCKET_ITEMS, 0))
+        assertEquals(listOf(0x14 to 5), h.read(h.box))
+        assertEquals(listOf(0x04 to 2), h.read(GEN1_ITEM_CALLS_RED.numBagItems))
     }
 }

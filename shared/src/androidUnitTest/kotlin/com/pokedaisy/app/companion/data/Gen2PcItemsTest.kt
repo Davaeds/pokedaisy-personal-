@@ -64,6 +64,9 @@ class Gen2PcItemsTest {
         val ram = HashMap<Long, Byte>()
         private var pending: Pair<Int, Int>? = null
         var refuse = false
+        /** The game turns down this call (1 = the first) and no other: the second half of a move. */
+        var refuseCall = 0
+        private var calls_ = 0
 
         fun put(addr: Long, vararg v: Int) = v.forEachIndexed { i, b -> ram[addr + i] = b.toByte() }
         fun u8(addr: Long) = (ram[addr] ?: 0).toInt() and 0xFF
@@ -83,7 +86,7 @@ class Gen2PcItemsTest {
         override fun write(addr: Long, bytes: ByteArray): Boolean { bytes.forEachIndexed { i, b -> ram[addr + i] = b }; return true }
 
         override fun gbCallAt(at: Int, fn: Int, a: Int, b: Int, hl: Int): Boolean {
-            if (refuse) return false
+            if (refuse || ++calls_ == refuseCall) return false
             pending?.let { (f, h) -> run(f, h) }
             pending = if (fn == 0x0015) null else fn to hl
             return true
@@ -182,6 +185,19 @@ class Gen2PcItemsTest {
         assertEquals(PcItemResult.CHANGED, items.withdraw(g, 0x12, 1, 0))
         val h = FakeCrystal().also { it.list(GEN2_CRYSTAL.numPcItems, 0x12 to 1); it.refuse = true }
         assertEquals(PcItemResult.NOT_NOW, items.withdraw(h, 0x12, 1, 0))
+        assertEquals(listOf(0x12 to 1), h.read(GEN2_CRYSTAL.numPcItems))
+    }
+
+    @Test
+    fun `a move whose second half doesn't take is undone, never the item in both`() {
+        // ReceiveItem (1) and its settle (2) run, TossItem (3) is turned down: the list that got it tosses it again.
+        val g = FakeCrystal().also { it.list(GEN2_CRYSTAL.numPcItems, 0x12 to 5); it.list(GEN2_CRYSTAL.numItems, 0x12 to 1); it.refuseCall = 3 }
+        assertEquals(PcItemResult.NOT_NOW, items.withdraw(g, 0x12, 2, 0))
+        assertEquals(listOf(0x12 to 5), g.read(GEN2_CRYSTAL.numPcItems))
+        assertEquals(listOf(0x12 to 1), g.read(GEN2_CRYSTAL.numItems))
+        val h = FakeCrystal().also { it.list(GEN2_CRYSTAL.numItems, 0x12 to 4); it.list(GEN2_CRYSTAL.numPcItems, 0x12 to 1); it.refuseCall = 3 }
+        assertEquals(PcItemResult.NOT_NOW, items.deposit(h, 0x12, 4, POCKET_ITEMS, 0))
+        assertEquals(listOf(0x12 to 4), h.read(GEN2_CRYSTAL.numItems))
         assertEquals(listOf(0x12 to 1), h.read(GEN2_CRYSTAL.numPcItems))
     }
 }
