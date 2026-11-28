@@ -217,6 +217,8 @@ Don't like the cover a game got? Open its menu and tap `REPLACE COVER`. The pick
 
 To use your own image instead, tap `SET COVER` in the menu and pick a picture from your device.
 
+On iPhone or iPad, touch and hold a game and choose `SET COVER`, then pick `PHOTOS` or `FILES`. Drag or zoom to frame your cover and tap `SAVE`. Pick another image to replace it, or choose `RESET COVER` in the same menu to go back to the automatic cover.
+
 ## Game media from ScreenScraper
 
 ScreenScraper.fr is a free site with box art, screenshots, title screens, logos, background pictures, videos and each game's story for almost every game. Sign in with your free account (in first-time setup's `GAME MEDIA` step, or Settings > `ScreenScraper`) and PokeDaisy fetches them for your whole library, a game at a time, and keeps them on the device. Its box art comes first for covers (a cover you picked yourself stays), the immersive [views](#views) use its pictures and logos, and with two screens the second one shows them (see [The dual-screen launcher](#the-dual-screen-launcher)). `SIGN UP` opens its site to make an account; the page shows how many of your daily requests are used. Your password is kept on the device and only sent to ScreenScraper.

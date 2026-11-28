@@ -164,6 +164,12 @@ internal class IosLibraryHost(
     private var screen by mutableStateOf(DpSize.Zero)
     private var scale by mutableStateOf(1f)
     private lateinit var host: UIViewController
+    // SET COVER: Photos or Files, then the crop editor (IosLibraryCovers); written where the library's covers are.
+    private val covers = IosLibraryCovers({ host }, { notice = tr("SET COVER") to it }, { coverPathFor(it) }) { rom ->
+        iosPreferences.setRomCoverManual(key(rom), true)
+        iosPreferences.setRomCoverSource(key(rom), null)
+        coverRevision++
+    }
     private lateinit var appSettings: IosCompanionSettings
     private enum class CoopPage(val title: String) { HOME("CO-OP"), PAIR("PAIR"), PARTNERS("PARTNERS"), RELAY("RELAY") }
     private var coopPage by mutableStateOf<CoopPage?>(null)
@@ -367,7 +373,7 @@ internal class IosLibraryHost(
         LibraryMenuItem("INFO", Icons.Filled.Info, opens = true) { infoPath = game.id },
         LibraryMenuItem("RENAME", Icons.Filled.Edit, opens = true) { renaming = game.id },
         LibraryMenuItem("REPLACE COVER", Icons.Filled.Search, opens = true) { coverError = null; coverPickerFor = game.id },
-        LibraryMenuItem("SET COVER", LibraryIcons.Image, opens = true) { pickManualCover(game.id, scope) },
+        LibraryMenuItem("SET COVER", LibraryIcons.Image, opens = true) { covers.choose(game.id) },
         if (iosPreferences.romCoverManual(key(game.id))) {
             LibraryMenuItem("RESET COVER", Icons.Filled.Refresh) { resetCover(game.id, scope) }
         } else null,
@@ -728,6 +734,7 @@ internal class IosLibraryHost(
         CompositionLocalProvider(LocalOverlayStack provides libraryOverlays) {
             Box(Modifier.fillMaxSize()) {
                 LibraryNavigationDialogs(library, m, small)
+                covers.Dialogs(m, small)
                 if (choosingAdd) OptionSelector(tr("ADD GAMES"), AddChoice.entries, AddChoice.ROM, { tr(it.label) }, m,
                     onPick = {
                         choosingAdd = false
@@ -947,28 +954,6 @@ internal class IosLibraryHost(
         iosPreferences.hiddenRoms = iosPreferences.hiddenRoms + key(romPath)
         hiddenRevision++
         notice = tr("HIDE") to tr("Hidden - show it again in Settings > Hidden games")
-    }
-
-    private fun pickManualCover(romPath: String, scope: kotlinx.coroutines.CoroutineScope) {
-        RomPicker.pickImage(host) { picked ->
-            if (picked == null) return@pickImage
-            scope.launch {
-                val ok = withContext(Dispatchers.IO) {
-                    runCatching {
-                        val bytes = picked.toPath().readBytes()
-                        if (bytes.isEmpty() || PictureCodec.get().decode(bytes) == null) return@runCatching false
-                        val out = coverPathFor(romPath)
-                        out.parent?.mkdirs()
-                        out.writeAtomically(bytes)
-                        iosPreferences.setRomCoverManual(key(romPath), true)
-                        iosPreferences.setRomCoverSource(key(romPath), null)
-                        true
-                    }.getOrDefault(false)
-                }
-                if (ok) coverRevision++
-                else notice = tr("SET COVER") to tr("Couldn't read that image")
-            }
-        }
     }
 
     private fun savePickedCover(romPath: String, icon: SharedSteamGridDbClient.Icon, scope: kotlinx.coroutines.CoroutineScope) {
