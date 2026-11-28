@@ -1723,6 +1723,7 @@ open class CompanionScreenshotTest {
     @Test fun goldDexEntry() = crystal("gold", "DEX", dexEntry = 155, gold = true)
     @Test fun goldPokemonPictures() = crystal("gold", "PARTY", gold = true, pokemonPictures = true)
     @Test fun goldPokemonPicturesShiny() = crystal("gold", "PARTY", gold = true, pokemonPictures = true, shinySlot = 0)
+    @Test fun goldPartyModernPicturesShiny() = modern { crystal("gold", "PARTY", gold = true, pokemonPictures = true, shinySlot = 0) }
     @Test fun goldBattlePictures() = crystal("gold_battle", "BATTLE", gold = true, pokemonPictures = true)
     @Test fun silverPokemonPictures() = crystal("gold", "PARTY", silver = true, pokemonPictures = true)
     @Test fun silverParty() = crystal("silver", "PARTY", silver = true)
