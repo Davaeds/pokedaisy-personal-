@@ -837,7 +837,7 @@ val landmarkNamesCrystalIt: Map<Int, String> = mapOf(
     63 to "PERCORSO 7",
     64 to "PERCORSO 8",
     65 to "PERCORSO 9",
-    66 to "TUNNELROCCIOSO",
+    66 to "TUNNEL ROCCIOSO",
     67 to "PERCORSO 10",
     68 to "CENTRALE ELETT.",
     69 to "LAVANDONIA",
