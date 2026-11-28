@@ -1452,7 +1452,7 @@ static const char *xd_169_code(void) {
  * there to switch on at load. The file is ours; a game without it (every other disc) never sees the code. */
 static void gc_write_xd_ini(void) {
   if (!gcGameIsXD) return;
-  char dir[PATH_MAX * 2], path[PATH_MAX * 2];
+  char dir[PATH_MAX * 2], path[PATH_MAX * 2 + 32];
   snprintf(dir, sizeof dir, "%s/User/GameSettings", savesDir);
   pd_mkdir(dir);
   snprintf(path, sizeof path, "%s/GXXE01.ini", dir);
@@ -2195,24 +2195,6 @@ static void overlay_draw(bool opaque) {
     s = 1;
   SDL_Rect r = {(ow - overlay.w * s) / 2, (oh - overlay.h * s) / 2, overlay.w * s, overlay.h * s};
   SDL_RenderCopy(renderer, overlayTexture, NULL, &r);
-}
-/* A window point on the host menu's canvas: overlay_begin's largest whole 320x240 step, centred. */
-static bool overlay_point(int wx, int wy, int *x, int *y) {
-  int ow = W, oh = H;
-  if (renderer)
-    SDL_GetRendererOutputSize(renderer, &ow, &oh);
-  int s = ow / 320 < oh / 240 ? ow / 320 : oh / 240;
-  if (s < 1)
-    s = 1;
-  int cw = ow / s, ch = oh / s;
-  if (cw > OVERLAY_MAX_W) cw = OVERLAY_MAX_W;
-  if (ch > OVERLAY_MAX_H) ch = OVERLAY_MAX_H;
-  int rx = (ow - cw * s) / 2, ry = (oh - ch * s) / 2;
-  if (wx < rx || wy < ry || wx >= rx + cw * s || wy >= ry + ch * s)
-    return false;
-  *x = (wx - rx) / s;
-  *y = (wy - ry) / s;
-  return true;
 }
 static bool overlay_notice(void) {
   if (SDL_GetTicks() >= messageUntil)

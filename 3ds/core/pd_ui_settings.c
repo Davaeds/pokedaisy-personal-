@@ -215,6 +215,39 @@ static void group_rail(struct pd_ui* ui, struct pd_canvas* c, int x, int y, int 
     }
 }
 
+// LEFT from the rows takes the cursor onto the rail, on the group the list is showing (or the row's own group); UP / DOWN
+// move it, A opens that group (ui_settings_group, so the rows jump to its first setting), RIGHT goes back to the rows.
+bool pd_ui_settings_rail_control(struct pd_ui* ui, int dx, int dy, bool accept) {
+    if (!railed || groupCount <= 0) return false;
+    if (ui->settingsRail < 0) {
+        if (dx >= 0) return false; // only LEFT leaves the rows
+        int g = rail_current(ui);
+        for (int j = 0; j < ui->settingsNavCount; j++)
+            if (ui->settingsNav[j].id == ui->settingsNavId) {
+                if (ui->settingsNav[j].group >= 0) g = ui->settingsNav[j].group;
+                break;
+            }
+        ui->settingsRail = g < 0 ? 0 : g;
+        return true;
+    }
+    if (dx > 0) {
+        ui->settingsRail = -1;
+        return true;
+    }
+    if (dy) {
+        int g = ui->settingsRail + dy;
+        ui->settingsRail = g < 0 ? 0 : g >= groupCount ? groupCount - 1 : g;
+        return true;
+    }
+    if (accept) {
+        int g = ui->settingsRail;
+        ui->settingsRail = -1;
+        ui_settings_group(ui, g);
+        return true;
+    }
+    return true; // the rail has the focus: the rows are not stepped even on an idle frame
+}
+
 /* The frontend's own rows (pd_host_info.front*) that belong in [grp] (the host names it: "FF / SPEED", "SCREEN",
  * "CONTROLS"), where Android has them. Brought here from the host's menu (settingsToFront), the list scrolls to the
  * host's first row, its group's heading above it, the cursor on it. */
