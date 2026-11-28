@@ -47,9 +47,18 @@ the result's FAT before trusting it. The other languages' `[b]` Black 2 / White 
 4 KB block there, not the binaries. The app's own patcher stays strict: it refuses such a dump.
 
 **A hack with a game code of its own** (Boundless Black 2: `IMWE`, title still `POKEMON B2`): melonDS looks the save type up
-by game code, and the code may be another real game's (IMWE's entry gave a 1 MB save, so Black 2's 512 KB save booted as a
-new game). The cart's parameters must be the base game's before anything else is judged.
-Our melonDS patch does that for a `POKEMON B2` / `POKEMON W2` title under another code (`ParseROM`); BananaDS's melonDS
-and DSperate don't yet. With the right save type Boundless still calls a retail Black 2 save corrupted and erases it: its
-save isn't Black 2's, so it needs a new game played headless and its own save layout mapped.
+by game code, and `IMWE` is another game's entry there (a 1 MB save, Black 2's is 512 KB). **Leave it alone**: the hack's
+save is bigger than Black 2's and it relies on that entry. Forced to Black 2's 512 KB, the game wrote a save it then
+called corrupted at the next boot (tried and taken back, 2026-11-28); a retail Black 2 save is erased as corrupted either
+way, so the hack needs a new game.
 
+**Boundless Black 2 v1.0, where it stands** (2026-11-28): Black 2 edited in place. Its ARM9 is retail's with about 440
+words of hooks and 167 KB of code added past its end (stored again at the cart's end), every overlay at retail's RAM
+address, so Black 2's statics hold: on a new game played headless, `fieldinfo` read the field and battle overlays and
+`GEN5_BLACK2`'s reader gave the place, money, bag and party once the native side took the cart for Black 2
+(`pk_nds_field_game_rom`). But the ROM built from the completed `[b]` dump **crashes as the first battle's menu comes up**
+(ARM9 data abort at 0x021B5DB8): three stubs in battle overlay 167 that jump into overlay 169 (loaded at 0x06898020) hold
+bytes that aren't code, where the `[b]` retail dump has plain stubs. The likely reason: the `[b]` dump is a copy with the
+game's copy protection already taken out, a clean dump keeps those stubs packed for the game to unpack at run time, and
+that step fails on a ROM whose DSi part isn't the real one. Not proven. It needs the clean dump the hack names (CRC32
+D4427FD1) before anything else; don't add support on the completed `[b]` build.
