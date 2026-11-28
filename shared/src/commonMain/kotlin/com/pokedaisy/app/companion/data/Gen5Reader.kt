@@ -222,7 +222,9 @@ fun readGen5LivePartySlot(read: (Long, Int) -> ByteArray, cfg: Gen5Config, slot:
 }
 
 /** Zone [zone]'s place name in the cart's own words, else the US game's. */
-fun Gen5Config.placeName(zone: Int): String? = zonePlaceIds[zone]?.let { NdsArt.names?.place(it) } ?: zonePlaces[zone]
+fun Gen5Config.placeName(zone: Int): String? =
+    (if (this === GEN5_BLACK2_BOUNDLESS) BoundlessBlack2.data?.zonePlaces?.get(zone) else zonePlaceIds[zone])
+        ?.let { NdsArt.names?.place(it) } ?: zonePlaces[zone]
 
 /** Each party slot's last read that decoded ([readGen5Telemetry]). */
 private val lastGoodParty = arrayOfNulls<Mon>(PARTY_SIZE)
@@ -520,8 +522,13 @@ val GEN5_WHITE2 = GEN5_BLACK2.copy(
 val GEN5_BLACK2_REDUX = GEN5_BLACK2.copy(pokedexTables = POKEDEX_REDUX)
 val GEN5_WHITE2_REDUX = GEN5_WHITE2.copy(pokedexTables = POKEDEX_REDUX)
 
+/** Boundless Black 2 ([BoundlessBlack2]): Black 2's RAM, save pointers and code. Its Pokédex (the species it added,
+ * kept past the save's own) and its Town Map (its own regions) aren't read yet: no DEX, the MAP names the place. */
+val GEN5_BLACK2_BOUNDLESS = GEN5_BLACK2.copy(pokedexTables = null, townMapPlaces = emptyList(), townMapZones = null)
+
 /** The Gen 5 config for [kind], or null. */
 fun gen5ConfigFor(kind: GameKind?, code: String = romGameCode): Gen5Config? = when {
+    boundlessBlack2 && kind == GameKind.BLACK2 -> GEN5_BLACK2_BOUNDLESS
     black2Redux && kind == GameKind.BLACK2 -> GEN5_BLACK2_REDUX
     black2Redux && kind == GameKind.WHITE2 -> GEN5_WHITE2_REDUX
     else -> gen5ConfigForRetail(kind, code)

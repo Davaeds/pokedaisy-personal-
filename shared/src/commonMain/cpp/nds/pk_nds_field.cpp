@@ -363,9 +363,24 @@ int pk_nds_origin_heartgold(const uint8_t* rom, uint32_t romLen)
     return (uint32_t) (w[0] | w[1] << 8 | w[2] << 16 | (uint32_t) w[3] << 24) == ORIGIN_HEARTGOLD_SIG;
 }
 
+// Boundless Black 2 v1.0 (BoundlessBlack2.kt): Black 2 edited in place under the game code IMWE, its ARM9 stored again at
+// the cart's end with 167 KB of added code. Retail's ARM9 with hooks, every overlay and static where Black 2 has it (a
+// new game played headless: the field, a trainer battle's commands, PC anywhere, EXPAND's counts as retail's), so it
+// runs on Black 2's table. Told by the header's title, ARM9 offset and size: another build gets no table.
+int pk_nds_boundless_black2(const uint8_t* rom, uint32_t romLen)
+{
+    if (!rom || romLen < 0x30 || memcmp(rom + 0xC, "IMWE", 4) != 0 || rom[0x1E] != 0) return 0;
+    if (memcmp(rom, "POKEMON B2", 10) != 0) return 0;
+    const uint8_t* o = rom + 0x20;
+    const uint8_t* z = rom + 0x2C;
+    return (uint32_t) (o[0] | o[1] << 8 | o[2] << 16 | (uint32_t) o[3] << 24) == 0x1D0DA000u &&
+        (uint32_t) (z[0] | z[1] << 8 | z[2] << 16 | (uint32_t) z[3] << 24) == 0x900A4u;
+}
+
 const PkNdsFieldGame* pk_nds_field_game_rom(const uint8_t* rom, uint32_t romLen)
 {
     if (pk_nds_origin_heartgold(rom, romLen)) return &ORIGIN_HEARTGOLD;
+    if (pk_nds_boundless_black2(rom, romLen)) return &BLACK2_US;
     if (!rom || romLen < 0x20) return 0;
     return pk_nds_field_game((const char*) rom + 0xC, rom[0x1E]);
 }

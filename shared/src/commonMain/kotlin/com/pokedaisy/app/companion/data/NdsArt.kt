@@ -51,6 +51,10 @@ object NdsArt {
     const val REDUX_ITEMS = "nds/redux/items"
     const val REDUX_DEX = "nds/redux/dex.tsv"
     const val REDUX_FRONT = "nds/redux/front"
+    /** Boundless Black 2 ([BoundlessBlack2]): its icons (the species it added too) and item icons, apart from a retail
+     * Black 2's. No DEX pages or Town Map from it yet. */
+    const val BOUNDLESS_ICONS = "nds/boundless/pokemon"
+    const val BOUNDLESS_ITEMS = "nds/boundless/items"
     /** HeartGold / SoulSilver's bag pocket buttons ([bagPockets]): pocket 0-7 in the game's order, open or not. */
     fun heartGoldPocket(pocket: Int, open: Boolean) = "nds/heartgold/bag/pocket_${pocket}_${if (open) "on" else "off"}"
     /** The DEX pages from the cart ([dex]): a line a species, tab-separated (see [Gen4Dex]). */
@@ -140,6 +144,7 @@ object NdsArt {
         HeartfeltGold.data = null
         SacredGold.data = null
         Black2Redux.data = null
+        BoundlessBlack2.data = null
         background("pokedaisy-nds-art") {
             // The names first (a few text banks): the companion's first samples use them.
             runCatching { names = readNames(rom) }.onFailure { Logs.w("NdsArt: names failed", it) }
@@ -153,6 +158,8 @@ object NdsArt {
                 .onFailure { Logs.w("NdsArt: Sacred Gold / Storm Silver's tables failed", it) }
             runCatching { Black2Redux.data = if (Black2Redux.matches(rom)) readRedux(rom) else null }
                 .onFailure { Logs.w("NdsArt: the Redux hacks' tables failed", it) }
+            runCatching { BoundlessBlack2.data = if (BoundlessBlack2.matches(rom)) readBoundless(rom) else null }
+                .onFailure { Logs.w("NdsArt: Boundless Black 2's tables failed", it) }
             names?.let { n ->
                 if (activeGame.isDsGame) {
                     romLanguage = n.language
@@ -277,9 +284,11 @@ object NdsArt {
         val renegade = platinum && RenegadePlatinum.matches { off, len -> f.read(off, len) }
         val heartfelt = heartGold && HeartfeltGold.matches { off, len -> f.read(off, len) }
         val redux = black2 && Black2Redux.matches { off, len -> f.read(off, len) }
+        val boundless = code == BoundlessBlack2.CODE && BoundlessBlack2.matches { off, len -> f.read(off, len) }
         val diamondPearl = isDiamondPearl(code)
-        if (!platinum && !heartGold && !black && !black2 && !origin && !diamondPearl) return false
+        if (!platinum && !heartGold && !black && !black2 && !origin && !diamondPearl && !boundless) return false
         val marker = dir / when {
+            boundless -> "nds/boundless-built"
             origin -> "nds/originhg-built"
             heartfelt -> "nds/heartfelt-built"
             renegade -> "nds/renegade-built"
@@ -305,6 +314,12 @@ object NdsArt {
         }
         if (heartfelt) {
             if (!extractHeartfelt(f, header, dir)) return false
+            marker.writeText(stamp)
+            return true
+        }
+        if (boundless) {
+            val arm9 = Gen5Lz.arm9(f, header)?.bytes ?: return false
+            if (!extractGen5(f, header, dir, boundlessFiles(arm9) ?: return false)) return false
             marker.writeText(stamp)
             return true
         }
@@ -783,9 +798,24 @@ object NdsArt {
     fun readRedux(rom: Path): Black2Redux.Data? = withRomFile(rom) { f ->
         val header = f.read(0, 0x200)
         val white2 = Black2Redux.which { off, len -> f.read(off, len) }?.let { it == Black2Redux.CODE_WHITE2 } ?: return null
+        val overlay167 = overlay(f, header, 167) ?: return null
+        val n = Black2Redux.CHART_TYPES
+        if (overlay167.size < n * n) return null
+        val tms = f.read(Black2Redux.tmMovesOffset(white2), Black2Redux.TM_MOVE_COUNT * 2)
+        val machines = IntArray(Black2Redux.TM_MOVE_COUNT) { u16(tms, it * 2) }
+        hackTables(rom, f, header, overlay167.copyOf(n * n), BLACK_EGG - 1, machines, readReduxIconPalettes(f, white2),
+            readReduxItemIcons(f, white2))
+    }
+
+    /** A Black 2 / White 2 hack's tables ([readRedux], [readBoundless]): the species' types to [lastSpecies], the moves,
+     * the 18 x 18 [chart] and the zones' wild rates from the cart's files, with what its ARM9 gave. */
+    private fun hackTables(
+        rom: Path, f: FileHandle, header: ByteArray, chartBytes: ByteArray, lastSpecies: Int, machines: IntArray,
+        iconPalettes: ByteArray, itemIcons: Map<Int, Int>,
+    ): Black2Redux.Data? {
         val personal = Narc(file(f, header, "/a/0/1/6") ?: return null)
         val types = HashMap<Int, SpeciesTypes>()
-        for (id in 1..BLACK_EGG - 1) {
+        for (id in 1..lastSpecies) {
             val p = personal.member(id) ?: continue
             if (p.size >= 8) types[id] = SpeciesTypes(Black2Redux.type(u8(p, 6)), Black2Redux.type(u8(p, 7)))
         }
@@ -801,18 +831,12 @@ object NdsArt {
             // Gen 5 keeps 0 status, 1 physical, 2 special; the app's (Gen 4's) order is physical, special, status.
             categories[id] = when (u8(m, 2)) { 1 -> 0; 2 -> 1; else -> 2 }
         }
-        val overlay167 = overlay(f, header, 167) ?: return null
         val n = Black2Redux.CHART_TYPES
-        if (overlay167.size < n * n) return null
         val chart = HashMap<Int, Int>()
         for (atk in 0 until n) for (def in 0 until n) {
-            val pct = u8(overlay167, atk * n + def) * 25
+            val pct = u8(chartBytes, atk * n + def) * 25
             if (pct != 100) chart[Black2Redux.type(atk) * 100 + Black2Redux.type(def)] = pct
         }
-        val tms = f.read(Black2Redux.tmMovesOffset(white2), Black2Redux.TM_MOVE_COUNT * 2)
-        val machines = IntArray(Black2Redux.TM_MOVE_COUNT) { u16(tms, it * 2) }
-        val iconPalettes = readReduxIconPalettes(f, white2)
-        val itemIcons = readReduxItemIcons(f, white2)
         val zones = file(f, header, "/a/0/1/2")?.let { Narc(it).member(0) } ?: ByteArray(0)
         val encounters = file(f, header, "/a/1/2/7")?.let { Narc(it) }
         val seasons = List(4) { ArrayList<Int>() }
@@ -826,7 +850,7 @@ object NdsArt {
                 seasons[season] += listOf(zone, r(0) or (r(1) shl 8) or (r(2) shl 16) or (r(3) shl 24), r(4) or (r(5) shl 8) or (r(6) shl 16))
             }
         }
-        Black2Redux.Data(types, moves, categories, chart, machines, iconPalettes, itemIcons, seasons.map { it.toIntArray() })
+        return Black2Redux.Data(types, moves, categories, chart, machines, iconPalettes, itemIcons, seasons.map { it.toIntArray() })
     }
 
     /** ARM9 overlay [id] of the cart, unpacked (the overlay table at the header's 0x50; its file in the FAT). */
@@ -896,6 +920,12 @@ object NdsArt {
         /** The party icon archive's first icon (a/0/0/7: Black's 7, after its palette and three cell / animation pairs;
          * Black 2's 8, after a second palette). */
         val iconBase: Int = 7,
+        /** The icons written, by icon number (the species' own, then the egg's); a hack with more species adds theirs. */
+        val iconIds: List<IntRange> = listOf(1..BLACK_EGG),
+        /** A written icon's number in the archive (retail: its own id). */
+        val iconNumber: (Int) -> Int = { it },
+        /** Whether the Town Map and the DEX's pages are taken from this cart (a hack whose own aren't read yet: no). */
+        val mapAndDex: Boolean = true,
     )
 
     private val GEN5_BLACK_FILES = Gen5Files(
@@ -947,6 +977,53 @@ object NdsArt {
     }
 
     /**
+     * Boundless Black 2's ([BoundlessBlack2]) icons, from its unpacked [arm9]: retail's species in retail's palettes
+     * (its ARM9 keeps that table), the species it added ([BoundlessBlack2.iconNumber]) in the palette its own table's top
+     * two bits name; retail's item icons (items 534 and 535 redrawn) and the added items' by its own rule
+     * ([BoundlessBlack2.newItemIcon]). Null when the tables don't fit the ARM9.
+     */
+    private fun boundlessFiles(arm9: ByteArray): Gen5Files? {
+        val b = BoundlessBlack2
+        if (arm9.size < maxOf(b.NEW_SPECIES + b.NEW_SPECIES_COUNT * 2, b.ITEM_ICON_GAPS + b.ITEM_ICON_GAP_COUNT * 2)) return null
+        val palettes = ByteArray(b.LAST_SPECIES + 1)
+        iconPalettesBlack2.copyInto(palettes, 0, 0, minOf(iconPalettesBlack2.size, b.FIRST_NEW_SPECIES))
+        for (i in 0 until b.NEW_SPECIES_COUNT) palettes[b.FIRST_NEW_SPECIES + i] = (u16(arm9, b.NEW_SPECIES + i * 2) ushr 14).toByte()
+        val gaps = IntArray(b.ITEM_ICON_GAP_COUNT) { u16(arm9, b.ITEM_ICON_GAPS + it * 2) }
+        val itemIcons = itemIconsBlack2 + (1..b.LAST_ITEM).mapNotNull { item -> b.newItemIcon(item, gaps)?.let { item to it } }
+        return GEN5_BLACK2_FILES.copy(
+            icons = BOUNDLESS_ICONS, items = BOUNDLESS_ITEMS, iconPalettes = palettes, itemIcons = itemIcons,
+            iconIds = listOf(1..BLACK_EGG, b.FIRST_NEW_SPECIES..b.LAST_SPECIES), iconNumber = b::iconNumber, mapAndDex = false,
+        )
+    }
+
+    /**
+     * Boundless Black 2's tables from its cart ([BoundlessBlack2.Data]): what the Redux hacks' carts give ([hackTables],
+     * its chart in the code it added, its machines retail's first 101), each added species' National Dex number, the
+     * machines past TM95 and each zone's place name (the zone record's +0x1A as nine bits: it has more than 255 places).
+     */
+    fun readBoundless(rom: Path): BoundlessBlack2.Data? = withRomFile(rom) { f ->
+        val header = f.read(0, 0x200)
+        val b = BoundlessBlack2
+        if (!b.matches { off, len -> f.read(off, len) }) return null
+        val arm9 = Gen5Lz.arm9(f, header)?.bytes ?: return null
+        val n = b.CHART_TYPES
+        if (arm9.size < maxOf(b.CHART + n * n, b.NEW_MACHINES + b.NEW_MACHINE_COUNT * 6)) return null
+        val files = boundlessFiles(arm9) ?: return null
+        val machines = gen5TmMoves(f, header) ?: return null
+        val tables = hackTables(rom, f, header, arm9.copyOfRange(b.CHART, b.CHART + n * n), b.LAST_SPECIES, machines,
+            files.iconPalettes, files.itemIcons) ?: return null
+        val national = (0 until b.NEW_SPECIES_COUNT).associate {
+            b.FIRST_NEW_SPECIES + it to (u16(arm9, b.NEW_SPECIES + it * 2) and 0x3FFF)
+        }
+        val newMachines = (0 until b.NEW_MACHINE_COUNT).associate {
+            u16(arm9, b.NEW_MACHINES + it * 6) to u16(arm9, b.NEW_MACHINES + it * 6 + 2)
+        }
+        val zones = file(f, header, "/a/0/1/2")?.let { Narc(it).member(0) } ?: ByteArray(0)
+        val zonePlaces = (0 until zones.size / 48).associateWith { u16(zones, it * 48 + 0x1A) and 0x1FF }
+        BoundlessBlack2.Data(tables, national, newMachines, zonePlaces)
+    }
+
+    /**
      * A Gen 5 cart's art and DEX ([files]). The party icons are a/0/0/7: member 0 the palette file (the same three
      * 16-colour palettes as Gen 4's), member 7 + 2 x n icon n (32 x 64, two frames, as Gen 4's; 650 the egg's), 8 + 2 x n
      * its female one (empty where there's none); which palette is [Gen5Files.iconPalettes] (the cart's ARM9 table, a byte
@@ -957,9 +1034,9 @@ object NdsArt {
     private fun extractGen5(f: FileHandle, header: ByteArray, dir: Path, files: Gen5Files): Boolean {
         val narc = Narc(file(f, header, "/a/0/0/7") ?: return false)
         val palettes = palettes(narc.member(0))
-        for (species in 1..BLACK_EGG) {
+        for (species in files.iconIds.flatten()) {
             val pal = palettes.getOrNull(files.iconPalettes.getOrNull(species)?.toInt() ?: 0) ?: continue
-            val icon = icon(narc.member(files.iconBase + 2 * species), pal) ?: continue
+            val icon = icon(narc.member(files.iconBase + 2 * files.iconNumber(species)), pal) ?: continue
             write(dir, "${files.icons}/$species.png", icon.png())
         }
         file(f, header, "/a/0/2/5")?.let { Narc(it) }?.let { items ->
@@ -969,8 +1046,10 @@ object NdsArt {
                 write(dir, "${files.items}/$item.png", icon.png())
             }
         }
-        file(f, header, files.townMap)?.let { townMapBlack(Narc(it), dir, files) }
-        dexBlack(f, header, dir, files)
+        if (files.mapAndDex) {
+            file(f, header, files.townMap)?.let { townMapBlack(Narc(it), dir, files) }
+            dexBlack(f, header, dir, files)
+        }
         return true
     }
 
@@ -1329,7 +1408,8 @@ object NdsArt {
         val header = f.read(0, 0x200)
         val code = asciiString(header, 0x0C, 4)
         val rev = header[0x1E].toInt() and 0xFF
-        val sequel = (code == "IREO" || code == "IRDO") && rev == 0 || portIs(code, rev, GameKind.BLACK2, GameKind.WHITE2)
+        val sequel = (code == "IREO" || code == "IRDO") && rev == 0 || portIs(code, rev, GameKind.BLACK2, GameKind.WHITE2) ||
+            code == BoundlessBlack2.CODE && BoundlessBlack2.matches { off, len -> f.read(off, len) }
         if (code in setOf("IRBO", "IRAO", "IRBF", "IRAF") && rev == 0 || portIs(code, rev, GameKind.BLACK, GameKind.WHITE) || sequel) {
             val banks = if (sequel) NAMES_BLACK2 else if (code[3] == 'J') NAMES_BLACK_JA else NAMES_BLACK
             val msg = Narc(file(f, header, banks.msg) ?: return null)

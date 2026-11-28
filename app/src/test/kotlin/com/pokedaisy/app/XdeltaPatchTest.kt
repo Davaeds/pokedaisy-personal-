@@ -107,5 +107,9 @@ class XdeltaPatchTest {
         assertEquals(64, parsed.windows.size)
         assertEquals(536870912L, parsed.targetSize)
         assertEquals(emptyList<Int>(), parsed.verify(rom.toOkioPath()))
+        // And the game it makes is the build the app supports (BoundlessBlack2), byte for byte.
+        val sha1 = MessageDigest.getInstance("SHA-1")
+        parsed.apply(rom.toOkioPath(), XdeltaLzma.forPatch(parsed)) { sha1.update(it) }
+        assertEquals(com.pokedaisy.app.companion.data.BoundlessBlack2.V1_0_SHA1, sha1.digest().joinToString("") { "%02x".format(it) })
     }
 }

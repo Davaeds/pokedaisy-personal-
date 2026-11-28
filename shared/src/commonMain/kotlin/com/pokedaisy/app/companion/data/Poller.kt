@@ -74,6 +74,7 @@ class TelemetrySampler {
     /** The Game Boy cart is a Gen II Graphics hack ([gen1Gen2Graphics]). */
     private var gbGen2Graphics = false
     private var dsRedux = false
+    private var dsBoundless = false
     /** The DS cart's language letter before its text is read: its header's, but English for Origin HeartGold. */
     private val dsLanguage: Char? get() = if (dsOrigin) 'E' else dsGameCode.getOrNull(3)
     private var gen5Cfg: Gen5Config? = null
@@ -423,6 +424,7 @@ class TelemetrySampler {
             heartfeltGold = dsHeartfelt
             sacredGold = dsSacredGold
             black2Redux = dsRedux
+            boundlessBlack2 = dsBoundless
             fireRedHack = fireRedHackFor(base)
             // Modern Emerald's tables follow the save's settings (a few bytes a sample).
             emeraldHack = if (base === NATIVE_MODERN_EMERALD) {
@@ -886,7 +888,11 @@ class TelemetrySampler {
             SacredGold.matches { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }
         dsRedux = (code == Black2Redux.CODE_BLACK2 || code == Black2Redux.CODE_WHITE2) &&
             Black2Redux.matches { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }
+        dsBoundless = code == BoundlessBlack2.CODE &&
+            BoundlessBlack2.matches { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }
         when {
+            // Boundless Black 2 (its own game code, told by its header's ARM9 words): Black 2's reader, its cart's tables.
+            dsBoundless && NDS_SUPPORT -> { kind = GameKind.BLACK2; gen5Cfg = GEN5_BLACK2_BOUNDLESS }
             // Pokémon Mystery Dungeon: Explorers of Sky (US): its own reader ([readPmdSkyTelemetry]), behind its flag.
             code == PmdSky.GAME_CODE && rev == 0 && PmdRed.enabled -> kind = GameKind.PMD_SKY
             // Explorers of Time / Darkness (US and Europe), the same way; the region picks the addresses (PmdTd.europe).
@@ -1049,7 +1055,7 @@ class TelemetrySampler {
      * nor Renegade Platinum / the Redux builds, whose shiny rules are their own). */
     private val dsShinyTarget: ShinyOdds.DsTarget?
         get() {
-            if (dsOrigin || dsHeartfelt || dsSacredGold || dsRenegade || dsRedux || "$dsGameCode$dsRevision" !in ShinyOdds.DS_VERIFIED) return null
+            if (dsOrigin || dsHeartfelt || dsSacredGold || dsRenegade || dsRedux || dsBoundless || "$dsGameCode$dsRevision" !in ShinyOdds.DS_VERIFIED) return null
             // By the game's kind: the other generation's config can be left over from an earlier cart.
             return if (kind.isGen5) gen5Cfg?.battle?.let { ShinyOdds.DsTarget(gen5 = true, systemPtr = it.gameSystemPtr, battleOverlay = it.battleOverlay) }
                 else gen4Cfg?.battle?.let { ShinyOdds.DsTarget(gen5 = false, systemPtr = it.fieldSystemPtr, battleTemplate = it.battleTemplate) }

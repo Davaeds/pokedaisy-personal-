@@ -52,13 +52,19 @@ save is bigger than Black 2's and it relies on that entry. Forced to Black 2's 5
 called corrupted at the next boot (tried and taken back, 2026-11-28); a retail Black 2 save is erased as corrupted either
 way, so the hack needs a new game.
 
-**Boundless Black 2 v1.0, where it stands** (2026-11-28): Black 2 edited in place. Its ARM9 is retail's with about 440
-words of hooks and 167 KB of code added past its end (stored again at the cart's end), every overlay at retail's RAM
-address, so Black 2's statics hold: on a new game played headless, `fieldinfo` read the field and battle overlays and
-`GEN5_BLACK2`'s reader gave the place, money, bag and party once the native side took the cart for Black 2
-(`pk_nds_field_game_rom`). But the ROM built from the completed `[b]` dump **crashes as the first battle's menu comes up**
-(ARM9 data abort at 0x021B5DB8): three stubs in battle overlay 167 that jump into overlay 169 (loaded at 0x06898020) hold
-bytes that aren't code, where the `[b]` retail dump has plain stubs. The likely reason: the `[b]` dump is a copy with the
-game's copy protection already taken out, a clean dump keeps those stubs packed for the game to unpack at run time, and
-that step fails on a ROM whose DSi part isn't the real one. Not proven. It needs the clean dump the hack names (CRC32
-D4427FD1) before anything else; don't add support on the completed `[b]` build.
+**Boundless Black 2 v1.0** (2026-11-29, supported: `BoundlessBlack2`): the template for a DS hack that hooks retail's
+ARM9 into added code. What worked, in order:
+1. The right base dump first. The ROM built from the completed `[b]` dump crashed as the first battle's menu came up
+   (ARM9 data abort at 0x021B5DB8, three stubs in battle overlay 167); the clean dump the hack names (CRC32 D4427FD1)
+   built a game that plays. Don't debug a crash on a dump the patch wasn't made for.
+2. Compare every file with retail's (FAT walk) and the unpacked ARM9 word by word: the overlays' sizes and RAM addresses
+   unchanged meant retail's statics hold, and Black 2's reader and native table read a new game at once.
+3. Bigger tables live in the added code. Each hooked function says where: `bx pc` + an ARM `b`, or `ldr r3, [pc]; bx r3`,
+   lands on a trampoline (`ldr r12, [pc]; bx r12; address`) into the added code; find its load address by searching a RAM
+   dump for its bytes, then disassemble (`llvm-objcopy -I binary -O elf32-littlearm`, `llvm-objdump -d
+   --triple=thumbv5te --adjust-vma=`). An unhooked retail table (its bytes unchanged) is still used for retail's ids.
+4. Prove a table by drawing from it: the added species' icons were other species' until the icon number rule (species
+   + 41) came out of the hooked function.
+5. Its own game code is on no per-cart feature list: turn a feature on only after trying it headless.
+6. A hack's first save can take a minute of game time (about 1,900 frames here): wait for "Saving..." to end before
+   reading the save file, or the next boot starts a new game and looks like a save-type problem.

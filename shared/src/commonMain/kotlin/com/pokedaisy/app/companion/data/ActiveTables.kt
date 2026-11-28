@@ -213,7 +213,15 @@ var battleRevolution = false
  * [Black2Redux.data]). Set with [activeGame] by the Poller. */
 @Volatile
 var black2Redux = false
-private inline val redux get() = black2Redux && activeGame.isBw2
+
+/** Boundless Black 2 is running ([BoundlessBlack2]: it runs as BLACK2, its tables from its cart). Set with [activeGame]
+ * by the Poller. */
+@Volatile
+var boundlessBlack2 = false
+private inline val boundless get() = boundlessBlack2 && activeGame == GameKind.BLACK2
+/** A Black 2 / White 2 hack whose tables come from its cart: the Redux builds, Boundless Black 2. */
+private inline val redux get() = (black2Redux || boundlessBlack2) && activeGame.isBw2
+private inline val b2Hack: Black2Redux.Data? get() = if (boundlessBlack2) BoundlessBlack2.data?.tables else Black2Redux.data
 
 /** SoulGold v1.2 runs on v1.1.4's tables (byte for byte the same) but for one TM: its
  * TM75 teaches Agility, not Swords Dance. Set with [activeGame] by the Poller. */
@@ -472,7 +480,7 @@ val activeSpeciesNames: Map<Int, String> get() = localText?.species ?: when {
 }
 val activeMoveData: Map<Int, MoveInfo> get() = localText?.moveData ?: when {
     pmd -> if (pmdSky) moveDataPmdSky else if (pmdTd) moveDataPmdTd else moveDataPmdRed
-    redux -> Black2Redux.data?.moveData ?: NdsArt.names?.movesMerged ?: moveDataBlack
+    redux -> b2Hack?.moveData ?: NdsArt.names?.movesMerged ?: moveDataBlack
     black -> NdsArt.names?.movesMerged ?: moveDataBlack
     origin -> OriginHeartGold.data?.moveData ?: NdsArt.names?.movesMerged ?: moveDataPlatinum
     heartfelt -> HeartfeltGold.data?.moveData ?: NdsArt.names?.movesMerged ?: moveDataPlatinum
@@ -570,7 +578,7 @@ val activeItemNames: Map<Int, String> get() = localText?.items ?: when {
 }
 val activeSpeciesTypeData: Map<Int, SpeciesTypes> get() = when {
     pmd -> if (pmdSky) speciesTypeDataPmdSky else if (pmdTd) speciesTypeDataPmdTd else speciesTypeDataPmdRed
-    redux -> Black2Redux.data?.speciesTypes ?: speciesTypesBlack
+    redux -> b2Hack?.speciesTypes ?: speciesTypesBlack
     black -> speciesTypesBlack
     origin -> OriginHeartGold.data?.speciesTypes ?: speciesTypesPlatinum
     heartfelt -> HeartfeltGold.data?.speciesTypes ?: speciesTypesPlatinum
@@ -630,7 +638,7 @@ val activeTypeEffectiveness: Map<Int, Int> get() = when {
     // Renegade Platinum: Gen 6's chart too, Fairy as 9, read from its cart.
     renegade -> RenegadePlatinum.data?.typeChart ?: typeEffectivenessGlazed
     // Blaze Black 2 / Volt White 2 Redux: Gen 6's chart, Fairy as 9, read from their cart.
-    redux -> Black2Redux.data?.typeChart ?: typeEffectivenessGlazed
+    redux -> b2Hack?.typeChart ?: typeEffectivenessGlazed
     pureRgb -> typeEffectivenessPureRgb
     brown -> typeEffectivenessBrown
     yellowLegacy -> typeEffectivenessYellowLegacy
@@ -902,6 +910,7 @@ val activeMonSpriteDir: String get() = when {
     yellow && gen1Gen2Graphics -> Gen1Art.YELLOW_GEN2_GRAPHICS_ICONS
     yellow -> Gen1Art.YELLOW_ICONS   // its own party icons, rebuilt from the ROM
     polished -> Gen2Art.POLISHED_ICONS
+    boundless -> NdsArt.BOUNDLESS_ICONS
     redux -> NdsArt.REDUX_ICONS
     black2 -> NdsArt.BLACK2_ICONS
     black -> NdsArt.BLACK_ICONS
@@ -924,6 +933,7 @@ val activeItemSpriteDir: String? get() = when {
     pmd -> null   // not read from its cart yet
     unbound -> "items-unbound"
     yellow -> null   // Gen 1 has no item icons
+    boundless -> NdsArt.BOUNDLESS_ITEMS
     redux -> NdsArt.REDUX_ITEMS
     black2 -> NdsArt.BLACK2_ITEMS
     black -> NdsArt.BLACK_ITEMS

@@ -37,7 +37,8 @@ enum class DsLayout(val id: Int, val label: String, val subtitle: String) {
             gameCode in FOLLOWED || com.pokedaisy.app.companion.data.DsPorts.all.any { it.code == gameCode && it.followed }
 
         private val FOLLOWED =
-            setOf("IPKE", "IPKD", "IPKF", "IPGE", "IPGD", "IPGF", "CPUE", "CPUF", "IRBO", "IRBF", "IRAO", "IRAF", "IREO", "IRDO")
+            setOf("IPKE", "IPKD", "IPKF", "IPGE", "IPGD", "IPGF", "CPUE", "CPUF", "IRBO", "IRBF", "IRAO", "IRAF", "IREO", "IRDO",
+                com.pokedaisy.app.companion.data.BoundlessBlack2.CODE)
     }
 }
 

@@ -3889,6 +3889,38 @@ come from the cart's text as every DS cart's (Power-Up Punch in Comet Punch's sl
 GUIDE: their wild Pokémon and trainers are their own. The White 2 dump on this machine (`[b]`) has its DSi ARM9i's last
 byte (0x11824C37) at 0xFF; Volt White 2's patch reads it as 0x00 (its checksums only pass with that byte put back).
 
+**Boundless Black 2** (v1.0, SHA-1 `1db491164c7d9475bfd19dfcf328a710489a1981`; `BoundlessBlack2`, 2026-11-29): an xdelta
+patch on the *clean* US / Europe Black 2 (CRC32 `D4427FD1`; the `[b]` dump without its DSi part can't make it: with the
+DSi binaries filled in from Black's, all windows but one pass and the game crashes at its first battle, where the clean
+dump keeps three stubs of overlay 167 that the `[b]` one has plain). The app builds it itself (PATCH A ROM, `XdeltaPatch`).
+Black 2 edited in place under the game code **IMWE** (title still `POKEMON B2`): the ARM9 is retail's with about 440
+changed words (hooks: `bx pc` + an ARM branch, or `ldr r3; bx r3`, into trampolines) and 167 KB of code added past its
+end, stored again at the cart's end (header ARM9 offset 0x1D0DA000, size 0x900A4: what `matches` and the native
+`pk_nds_boundless_black2` check) and loaded so that unpacked ARM9 offset 0x9AC00 sits at RAM 0x021FD0C0. Every overlay
+keeps retail's RAM address and size, so Black 2's statics hold (`GEN5_BLACK2`'s save pointer and GameSystem, the native
+`BLACK2_US`): the heap moved, which nothing reads by address. It grew the game to 1,085 species ids (1..649 retail's, 650
+the egg, 651..709 the forms' records, 710..1085 the added species in the hack's own order), 919 moves, 1,178 items, 18
+types (Fairy = 17) and 1,268 zones (Johto's among them: a zone's place name is nine bits of its +0x1A). Retail's ARM9
+tables are untouched; what they can't hold is in the added code, each found by disassembling the hooked function
+(`llvm-objdump` on the unpacked ARM9, offsets below are into it):
+- the type chart, 18 x 18 at 0xADCB2 (retail's 17 x 17 in overlay 167 is left behind);
+- the party icons: the function at 0x0202103C's replacement gives member `(species - 710 + 755) * 2` for an added
+  species (icon number species + 41) and its palette from a u16 table at 0xA3DD2 (top 2 bits; the low 14 are the
+  National Dex number), forms through a 14-byte table of (species, form, ...);
+- the item icons: items 534 / 535 and every item past 638 not in a sorted list of 288 ids at 0xB074A take the next
+  (graphics, palette) pair from `/a/0/2/5` member 0x401 on (`BoundlessBlack2.newItemIcon`);
+- the machines: retail's 101 kept, 25 more as 6-byte records (item, move, number, flags) at 0xB0ADA (TM96..TM119, HM07).
+`NdsArt.readBoundless` reads those and the cart's files as the Redux hacks' are read (`hackTables`), its art goes to
+`nds/boundless/` (icons and item icons only: `Gen5Files.mapAndDex` off). It runs as BLACK2 with `boundlessBlack2` and
+`GEN5_BLACK2_BOUNDLESS`: no DEX (its Pokédex for the added species is kept in storage of its own, marked `B2DEX` in the
+code, not mapped), no Town Map (its own regions: the MAP names the place), no GUIDE. Its save is 1 MB (two 0x37000
+copies and more past 512 KB): melonDS gives `IMWE` a 1 MB save by its own list, which is right - forcing Black 2's
+512 KB broke it. A retail Black 2 save is erased as corrupted. Checked headless on a new game (the fixtures' READMEs):
+the field read, EXPAND against retail's own `widecheck` counts, PC anywhere (`action 1`), the first trainer battle's
+reads and a FIGHT + move tap, an in-game save (about 1,900 frames the first time) and CONTINUE after a reboot. Its code
+is off every per-cart list (`DsBag`, `DsHmFree`, `DsTradeEvo`, `ExpShare`, shiny odds, WILD ENCOUNTERS' rates): none
+was tried on it. Not tried: a wild battle, BAG / RUN / the switch from the battle buttons, DSperate, BananaDS.
+
 **GUIDE.** `scripts/gen_gen4_guide.py` writes `GuideGen4PlatinumGen.kt` / `GuideGen4HeartGoldGen.kt` from the decomps,
 numbers only: every map header's wild set (Platinum's grass with its day / night pair, HG / SS's per time of day and
 each version's own branch, surf, rock smash, rods and HG / SS's night fish), the bosses' teams, and HERE's item balls

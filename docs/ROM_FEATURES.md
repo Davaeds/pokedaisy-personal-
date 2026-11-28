@@ -77,6 +77,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Renegade Platinum (DS) | 1.3.0 (+ Classic, shiny rate, Speed Up), 1.2.0 | ✅ ³² | ✅ ³² | — | — | — | ✅ ³² | — | ✅ ³² | ◐ ³² | ◐ ³² | ✅ ³² | — | n/a | — | — | — | — ³⁶ | — |
 | Blaze Black 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | — | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Volt White 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | — | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
+| Boundless Black 2 (DS) | 1.0 | ✅ ⁷¹ | ◐ ⁷¹ | — | — | — | — | — | ✅ ⁷¹ | — | — | ✅ ⁷¹ | — | n/a | — | — | — | — | — |
 | Amethyst | 1.3.0, 1.4.1 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | — ³³ | ✅ ³³ | ✅ | — |
 | Amethyst | 1.4.3 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | — | — | — | — ³³ | ✅ ³³ | ✅ | — |
 | Ash Gray | 4.5.3, Fork Bug Fix 1.0 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | — | — | ✅ ¹⁹ | ✅ | — ³³ | ✅ | — |
@@ -1348,3 +1349,15 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
       Japanese RAM has no wFieldMovesLeftmostXCoord).
     - STEADY music (`GEN1_MUSIC_GREEN_LANDAR`): Red's songs, park and loop points, its own PlayMusic (0x0E35).
     Not done: bag USE (its item routines aren't mapped) and the TRAINER CARD (the Japanese card is laid out apart).
+71. Boundless Black 2 (v1.0, 2026-11-29; `BoundlessBlack2`): US / Europe Black 2 edited in place under a game code of its
+    own (`IMWE`), its ARM9 retail's with hooks into 167 KB of added code, every overlay and static where Black 2 has it. The
+    app and the native side tell it by its header (title, ARM9 offset and size) and run it on Black 2's reader and field
+    table; its species (1,085 ids), moves, items, types (Fairy), chart, icon palettes and item icons are read from the cart
+    (`NdsArt.readBoundless`: the offsets came from reading each hooked function). No save existed and a retail Black 2 save
+    is erased by it, so a new game was played headless (`boundless_black2`, `boundless_black2_battle`): EXPAND's `widecheck`
+    counts as retail Black 2's own do (about a fifth of the overlap within a texel on both), the field read and DS LAYOUT's
+    touch rules are Black 2's, PC anywhere opened the game's PC, and in the first trainer battle a tap on FIGHT and on a
+    move (`NdsBattleTaps.GEN5`) played the turn. Battle buttons ◐: BAG, RUN and the POKéMON switch weren't tried. Not
+    tried either, so off: WILD ENCOUNTERS (the hack has encounter code of its own), FLY (its Town Map isn't read), the
+    bag's USE, SHINY ODDS and the other game options. Its first save takes about a minute; saved and booted again headless,
+    CONTINUE loads it. melonDS only: DSperate and BananaDS weren't tried with its 1 MB save.
