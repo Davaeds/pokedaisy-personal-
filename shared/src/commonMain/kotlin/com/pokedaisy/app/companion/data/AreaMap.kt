@@ -308,7 +308,7 @@ object AreaMap {
      * expansion hacks give some of theirs (Wishes of Tomorrow's towns). */
     private val OUTDOOR = setOf(0, 1, 2, 3, 5, 6)
     private const val DYNAMIC = 0x7F
-    private const val ROOF = 127
+    internal const val ROOF = 127
     private const val MAX_SIDE = 512
     private const val MAX_WARPS = 64
     private const val MAX_MAPS = 64
@@ -400,7 +400,12 @@ object AreaMaps {
     fun area(id: AreaMap.MapId): AreaMap.Area? {
         areas[id]?.let { return it.value }
         val g = Gen2AreaMap.tables()
-        val a = if (g != null) Gen2AreaMap.area(g, id) else AreaMap.area(tables() ?: return null, id, read)
+        val g1 = if (g == null) Gen1AreaMap.tables() else null
+        val a = when {
+            g != null -> Gen2AreaMap.area(g, id)
+            g1 != null -> Gen1AreaMap.area(g1, id)
+            else -> AreaMap.area(tables() ?: return null, id, read)
+        }
         areas[id] = Optional(a)
         return a
     }
@@ -408,7 +413,12 @@ object AreaMaps {
     fun image(id: AreaMap.MapId): RomArt.Image? {
         synchronized(lock) { images[id]?.let { return it.value } }
         val g = Gen2AreaMap.tables()
-        val img = if (g != null) Gen2AreaMap.render(g, id, read) else AreaMap.render(tables() ?: return null, id, read)
+        val g1 = if (g == null) Gen1AreaMap.tables() else null
+        val img = when {
+            g != null -> Gen2AreaMap.render(g, id, read)
+            g1 != null -> Gen1AreaMap.render(g1, id)
+            else -> AreaMap.render(tables() ?: return null, id, read)
+        }
         synchronized(lock) {
             images[id] = Optional(img)
             while (images.size > KEEP_IMAGES) images.remove(images.keys.first())
@@ -434,5 +444,6 @@ object AreaMaps {
     fun romChanged() {
         synchronized(lock) { checked = null; ok = false; areas.clear(); images.clear(); minis.clear() }
         Gen2AreaMap.romChanged()
+        Gen1AreaMap.romChanged()
     }
 }
