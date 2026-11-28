@@ -32,6 +32,7 @@ import com.pokedaisy.app.companion.data.MoveVsFoe
 import com.pokedaisy.app.companion.data.TYPE_NONE
 import com.pokedaisy.app.companion.data.formatMultiplier
 import com.pokedaisy.app.companion.data.moveMultiplierPct
+import com.pokedaisy.app.companion.data.moveTypeFor
 import com.pokedaisy.app.companion.data.activeTypeIdByName
 import com.pokedaisy.app.companion.ui.theme.AppColors
 
@@ -128,10 +129,15 @@ fun SuggestionsScreen(
     }
 }
 
-/** "VS", then the foe on one line: icon, name, level, status, types, state and HP. */
+/**
+ * "VS", then the foe on one line: icon, name, level, status, types, state and HP. A foe with three types (Too Many
+ * Types 2) on a short companion (the RG DS) shows its HP as the bar alone: its numbers had no room left there.
+ */
 @Composable
 private fun FoeLine(foe: MonView, state: String, m: GbaTextMetrics, small: GbaTextMetrics) {
     val u = m.u
+    val types = foe.types.filter { it.isNotEmpty() }.distinct()
+    val hpText = if (types.size > 2 && LocalShortCompanion.current) "" else "${foe.hp}/${foe.maxHp}"
     Row(verticalAlignment = Alignment.CenterVertically) {
         GbaText(tr("VS"), OptionColors.value, OptionColors.valueShadow, small)
         Spacer(Modifier.width(u * 4))
@@ -147,7 +153,7 @@ private fun FoeLine(foe: MonView, state: String, m: GbaTextMetrics, small: GbaTe
         if (foe.status.isNotEmpty()) StatusBadge(foe.status, Modifier.padding(start = u * 4))
         Spacer(Modifier.width(u * 5))
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            foe.types.filter { it.isNotEmpty() }.distinct().forEach { TypeBadge(it) }
+            types.forEach { TypeBadge(it) }
         }
         if (state.isNotEmpty()) {
             Spacer(Modifier.width(4.dp))
@@ -155,7 +161,7 @@ private fun FoeLine(foe: MonView, state: String, m: GbaTextMetrics, small: GbaTe
         }
         Spacer(Modifier.width(u * 6))
         Box(Modifier.weight(1f)) {
-            SummaryBar(tr("HP"), "${foe.hp}/${foe.maxHp}", foe.hp, foe.maxHp, AppColors.hpColor(foe.hp, foe.maxHp), small)
+            SummaryBar(tr("HP"), hpText, foe.hp, foe.maxHp, AppColors.hpColor(foe.hp, foe.maxHp), small)
         }
     }
 }
@@ -234,23 +240,24 @@ private fun rankSuggestions(party: List<MonView>, foe: MonView): List<Suggestion
         if (mon.hp <= 0) return@mapNotNull null
         val best = mon.moves
             .filter { it.power > 0 && it.pp > 0 }
-            .maxByOrNull { mv -> mv.power * matchupPct(mv, foeTypes) }
+            .maxByOrNull { mv -> mv.power * matchupPct(mv, mon, foeTypes) }
             ?: return@mapNotNull null
-        val pct = matchupPct(best, foeTypes)
+        val pct = matchupPct(best, mon, foeTypes)
         val risk = foeTypes.maxOfOrNull { ft -> defenseRiskFor(mon, ft) } ?: 100
         Suggestion(mon, best, pct, best.power * pct / 100, risk)
     }.sortedByDescending { it.effectivePower - it.defenseRiskPct }
 }
 
-/** A move vs a (possibly dual-typed) defender, the types given as the
+/** A move vs a (possibly dual- or triple-typed) defender, the types given as the
  * display names this app already carries end to end (MonView.types,
  * MoveView.type) - resolved back to the int type ids [moveMultiplierPct]
- * wants via [activeTypeNames]' reverse lookup. */
-private fun matchupPct(move: MoveView, defTypeNames: List<String>): Int {
-    val atk = typeIdByName[move.type] ?: return 100
+ * wants via [activeTypeNames]' reverse lookup. [user]'s types decide a move that takes them (Revelation Dance). */
+private fun matchupPct(move: MoveView, user: MonView, defTypeNames: List<String>): Int {
+    val atk = moveTypeFor(move.name, typeIdByName[move.type] ?: return 100, user.types.mapNotNull { typeIdByName[it] })
     val def1 = defTypeNames.getOrNull(0)?.let { typeIdByName[it] } ?: TYPE_NONE
     val def2 = defTypeNames.getOrNull(1)?.let { typeIdByName[it] } ?: TYPE_NONE
-    return moveMultiplierPct(move.name, atk, def1, def2)
+    val def3 = defTypeNames.getOrNull(2)?.let { typeIdByName[it] } ?: TYPE_NONE
+    return moveMultiplierPct(move.name, atk, def1, def2, def3)
 }
 
 /** How hard `attackerTypeName` (one of the foe's own types) could hit `mon` -

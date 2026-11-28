@@ -469,6 +469,10 @@ internal fun BattlerCard(
     val u = m.u
     val icon = if (compact) 22 else 36
     val nameLine = battlerNameLine(compact, m, small)
+    val types = mon.types.filter { it.isNotEmpty() }.distinct()
+    // Three types (Too Many Types 2) fill the types' line, and on a small screen pushed the level off the card:
+    // the level goes on the name's line then, as in the compact card.
+    val levelOnName = compact || types.size > 2
     Row(verticalAlignment = Alignment.Top) {
         // At least the icon's width; wider when the side's word is (GEGNER, ENEMIGO).
         Column(Modifier.widthIn(min = u * icon)) {
@@ -486,7 +490,7 @@ internal fun BattlerCard(
                     GenderMark(mon.genderSymbol, if (compact) small else m, Modifier.padding(start = u * 2))
                     if (mon.shiny) ShinySparkle(if (compact) small else m, Modifier.padding(start = u * 3))
                     if (caught) PixelArt(PixelIcons.pokeBall, caughtBall, Modifier.padding(start = u * 3).size(u * 9))
-                    if (compact) {
+                    if (levelOnName) {
                         Spacer(Modifier.width(u * 4))
                         Stat(tr("Lv"), "${mon.level}", small)
                     }
@@ -496,9 +500,11 @@ internal fun BattlerCard(
             }
             if (!compact) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    mon.types.filter { it.isNotEmpty() }.distinct().forEach { TypeBadge(it) }
-                    Spacer(Modifier.width(u * 2))
-                    Stat(tr("Lv"), "${mon.level}", small)
+                    types.forEach { TypeBadge(it) }
+                    if (!levelOnName) {
+                        Spacer(Modifier.width(u * 2))
+                        Stat(tr("Lv"), "${mon.level}", small)
+                    }
                     Spacer(Modifier.weight(1f))
                     ThreatPill(mon, threats)
                 }
@@ -905,9 +911,10 @@ private fun typesVs(attackers: List<String>, defenders: List<String>): List<Type
     val d1 = d.getOrElse(0) { TYPE_NONE }
     if (d1 == TYPE_NONE) return emptyList()
     val d2 = d.getOrElse(1) { TYPE_NONE }
+    val d3 = d.getOrElse(2) { TYPE_NONE }
     return attackers.filter { it.isNotEmpty() }.distinct().mapNotNull { name ->
         val atk = typeIdOf(name).takeIf { it != TYPE_NONE } ?: return@mapNotNull null
-        val pct = typeMultiplierPct(atk, d1, d2)
+        val pct = typeMultiplierPct(atk, d1, d2, d3)
         TypeMatchup(name, formatMultiplier(pct), pct)
     }
 }

@@ -578,6 +578,11 @@ data class BattleMonLayout(
     /** personality and otId (u32 each), for the SHINY marks; -1 = not mapped. */
     val personality: Int = -1,
     val otId: Int = -1,
+    /**
+     * A third species type (Too Many Types 2's types[3]); -1 = the game has none. [decodeBattleMon] keeps it only when
+     * [activeTypeNames] names it, so the running game (`activeGame`) must be set first: a test that skips that reads none.
+     */
+    val type3: Int = -1,
 )
 
 val VANILLA_BATTLE_MON = BattleMonLayout(
@@ -599,8 +604,12 @@ val EXPANSION_BATTLE_MON = BattleMonLayout(
     personality = 0x4C, otId = 0x58,
 )
 
-/** Too Many Types 2's: expansion's, but PP a byte later (a third type byte at +0x24). */
-val TMT2_BATTLE_MON = EXPANSION_BATTLE_MON.copy(pp = 0x26)
+/**
+ * Too Many Types 2's: expansion's, but types[4] at +0x22: the species' three (+0x22..+0x24, gSpeciesInfo.types[3]
+ * copied as is - its battle fixture's Chimchar reads 11 / 61 / 11, Pikachu 63 / 63 / 63) and expansion's added type
+ * (Forest's Curse, Mystery when unused) at +0x25, so PP a byte later.
+ */
+val TMT2_BATTLE_MON = EXPANSION_BATTLE_MON.copy(pp = 0x26, type3 = 0x24)
 
 /**
  * Elite Redux 2.65's 0x68-byte struct BattlePokemon, its own order (its source's, checked on both builds' battle dumps):
@@ -686,6 +695,9 @@ fun decodeBattleMon(raw: ByteArray, off: Int, layout: BattleMonLayout = VANILLA_
         level = raw[off + layout.level].toInt() and 0xFF,
         type1 = raw[off + layout.type1].toInt() and 0xFF,
         type2 = raw[off + layout.type2].toInt() and 0xFF,
+        // Only a type the game names: an unset slot (None, Mystery) isn't a type to show or weigh.
+        type3 = if (layout.type3 < 0) TYPE_NONE
+            else (raw[off + layout.type3].toInt() and 0xFF).takeIf { it in activeTypeNames } ?: TYPE_NONE,
         hp = u16(raw, off + layout.hp),
         maxHp = u16(raw, off + layout.maxHp),
         status1 = u32(raw, off + layout.status1),

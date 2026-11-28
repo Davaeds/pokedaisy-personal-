@@ -94,6 +94,8 @@ data class BattleMon(
     val shiny: Boolean = false,
     /** The battler's original personality, where mapped; 0 keeps readers without identity compatible. */
     val personality: Long = 0,
+    /** A third type (Too Many Types 2's), TYPE_NONE in every other game. */
+    val type3: Int = TYPE_NONE,
 )
 
 data class Item(val itemId: Int, val quantity: Int, val pocket: Int = POCKET_ITEMS)

@@ -160,7 +160,7 @@ class DexUiState(val list: LazyListState) {
     }
 }
 
-private fun dexTypes(species: Int): List<String> = activeSpeciesTypeData[species]?.let { monTypes(it.type1, it.type2) }.orEmpty()
+private fun dexTypes(species: Int): List<String> = activeSpeciesTypeData[species]?.let { monTypes(it.type1, it.type2, it.type3) }.orEmpty()
 
 /** Dex number -> the name the list shows, through [species] (0 = no species there); null for an entry SPOILERS on HIDE
  * keeps "-----", so NAME never finds it and the letter grid's keys don't tell which names exist. */
