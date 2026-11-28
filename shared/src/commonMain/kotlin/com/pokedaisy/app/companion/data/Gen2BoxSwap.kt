@@ -278,10 +278,27 @@ class Gen2BoxCalls(
             return BoxMoveResult.FAILED.also { backTo(g, held, current) }
         }
         held = to
-        val inserted = insertInto(g, species, record, ot, nickname, destCount, key)
+        var inserted = insertInto(g, species, record, ot, nickname, destCount, key)
+        if (!inserted) {
+            // Taken out of its box but not in this one: never leave it in neither. A call that ran late counts as in.
+            settle(g)
+            val now = g.read(box, BOX_BYTES)
+            val destNow = now[0].toInt() and 0xFF
+            inserted = destNow == destCount + 1 && gen2MonKey(now, BOX_MONS + destCount * BOX_MON_SIZE) == key
+            if (!inserted) {
+                // Not there and the box as it was: back to the end of the box it came from (the backup taken first has
+                // it either way). Anything else is left as it is rather than risk a copy.
+                if (destNow == destCount && swapIn(g, held, from)) {
+                    held = from
+                    val back = insertInto(g, species, record, ot, nickname, count - 1, key)
+                    backTo(g, held, current)
+                    return if (back) BoxMoveResult.RETURNED else BoxMoveResult.FAILED
+                }
+                return BoxMoveResult.FAILED.also { backTo(g, held, current) }
+            }
+        }
         // 5. The PC's own box back into sBox.
         if (to != current && !swapIn(g, held, current)) return BoxMoveResult.FAILED
-        if (!inserted) return BoxMoveResult.FAILED
         val after = g.read(boxes.boxAt(to, current), BOX_BYTES)
         return if ((after[0].toInt() and 0xFF) == destCount + 1 && gen2MonKey(after, BOX_MONS + destCount * BOX_MON_SIZE) == key)
             BoxMoveResult.MOVED else BoxMoveResult.FAILED
@@ -347,6 +364,8 @@ enum class BoxMoveResult {
     OTHER_SAVE,
     /** The save couldn't be backed up first: nothing was changed. */
     NO_BACKUP,
+    /** It couldn't go in: it's back in the box it came from, at its end. */
+    RETURNED,
     FAILED,
 }
 

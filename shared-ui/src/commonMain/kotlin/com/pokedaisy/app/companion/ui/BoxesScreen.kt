@@ -321,6 +321,7 @@ fun boxMoveMessage(r: com.pokedaisy.app.companion.data.BoxMoveResult, mon: MonVi
     com.pokedaisy.app.companion.data.BoxMoveResult.BOX_FULL -> tr("{0} is full.", boxName)
     com.pokedaisy.app.companion.data.BoxMoveResult.OTHER_SAVE -> tr("Save in the game first, then try again.")
     com.pokedaisy.app.companion.data.BoxMoveResult.NO_BACKUP -> tr("Your save couldn't be backed up. Nothing was changed.")
+    com.pokedaisy.app.companion.data.BoxMoveResult.RETURNED -> tr("That didn't work. {0} is back at the end of its box.", mon.shownName)
     com.pokedaisy.app.companion.data.BoxMoveResult.FAILED -> tr("That didn't work. Nothing was changed.")
 }
 
