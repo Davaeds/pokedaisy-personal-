@@ -1517,6 +1517,11 @@ static void gbReadRegs(void) {
  * gbBoxRow: per row of the frame, bit 0 a box on the left edge, bit 1 on the right, bits 2 / 3 that side's tile a corner - found by the box border's tiles
  * ('┌' '│' '└' / '┐' '│' '┘', 0x79-0x7E in every Gen 1 / Gen 2 cart) in the screen's first and last columns. */
 static uint8_t gbBoxRow[GBH];
+// A screen shake (Crystal's when the foe's move hits you: SCY -2 / +2 for half a second; SCX the same in others, Sweet
+// Scent's) scrolls the battle off whole tiles. The boxes are then read from the screen at the nearest whole tile: frame row
+// Y shows its tile row (Y + gbBoxDy) / 8, frame column X that screen's pixel column X + gbBoxDx; both -3..4, 0 when the
+// scroll is on whole tiles.
+static int gbBoxDy, gbBoxDx;
 static bool gbHudFoe;           // the foe's HUD (tile rows 0-3, columns 0-11) moves left
 static int8_t gbHudMine[5];     // your HUD (tile rows 7-11, from column 9) moves right: per row its first column, -1 none
 
@@ -1534,33 +1539,58 @@ static int8_t gbHudMine[5];     // your HUD (tile rows 7-11, from column 9) move
 
 static bool gbBorderTile(int t) { return t >= 0x79 && t <= 0x7E; }
 
+/** The screen's tile (i, j) at the nearest whole tile (gbBoxDy, gbBoxDx): gbScreen's, or one past its last row / column. */
+static int gbBoxTile(int j, int i) {
+    int r = j + ((gbSrcY & 7) > 4), c = i + ((gbSrcX & 7) > 4);
+    return r < 18 && c < 20 ? gbScreen[r][c] : gbScreenTile(c, r, NULL);
+}
+
+/** Pixel A of a row of gbBoxTile's screen in the frame's row f (the nearest one in the frame past its sides). */
+static inline uint32_t gbBoxPx(const uint32_t* f, int A) {
+    int X = A - gbBoxDx;
+    return f[X < 0 ? 0 : X >= GBW ? GBW - 1 : X];
+}
+
+/** Frame row Y's tile row in gbBoxTile's screen, -1 / 18 above / below it. */
+static int gbBoxTileRow(int Y) {
+    int y = Y + gbBoxDy;
+    return y < 0 ? -1 : y / GB_TILE;
+}
+
 static void gbFindBoxes(bool offField) {
     memset(gbBoxRow, 0, sizeof(gbBoxRow));
     gbHudFoe = false;
     for (int j = 0; j < 5; j++) gbHudMine[j] = -1;
-    if (!offField || !(gbLcdc & 0x80) || (gbSrcX & 7) || (gbSrcY & 7)) return;
+    int fy = gbSrcY & 7, fx = gbSrcX & 7;
+    gbBoxDy = fy > 4 ? fy - 8 : fy;
+    gbBoxDx = fx > 4 ? fx - 8 : fx;
+    if (!offField || !(gbLcdc & 0x80)) return;
+    uint8_t rowBits[18];
     for (int j = 0; j < 18; j++) {
-        int l = gbScreen[j][0], r = gbScreen[j][19];
-        uint8_t m = (uint8_t) ((l == 0x79 || l == 0x7C || l == 0x7D) | (r == 0x7B || r == 0x7C || r == 0x7E) << 1
-                               | (l == 0x79 || l == 0x7D) << 2 | (r == 0x7B || r == 0x7E) << 3);
-        for (int y = 0; y < GB_TILE; y++) gbBoxRow[j * GB_TILE + y] = m;
+        int l = gbBoxTile(j, 0), r = gbBoxTile(j, 19);
+        rowBits[j] = (uint8_t) ((l == 0x79 || l == 0x7C || l == 0x7D) | (r == 0x7B || r == 0x7C || r == 0x7E) << 1
+                                | (l == 0x79 || l == 0x7D) << 2 | (r == 0x7B || r == 0x7E) << 3);
+    }
+    for (int Y = 0; Y < GBH; Y++) {
+        int j = gbBoxTileRow(Y);
+        gbBoxRow[Y] = j >= 0 && j < 18 ? rowBits[j] : 0;
     }
     bool mine;
     if (gbGen == 2) {
-        gbHudFoe = gbScreen[2][2] == GB_HP_L && gbScreen[2][3] == GB_HP_R;
-        mine = gbScreen[9][11] == GB_HP_R;
+        gbHudFoe = gbBoxTile(2, 2) == GB_HP_L && gbBoxTile(2, 3) == GB_HP_R;
+        mine = gbBoxTile(9, 11) == GB_HP_R;
     } else {
         // Gen 1: "HP:" is one tile (0x71) before the bar's left end (0x62), the bar's right ends 0x6C (the foe's) / 0x6D
         // (yours, its numbers under it and the bracket's end 0x77 at column 18). The move list's TYPE box covers your
         // "HP:", so yours goes by the bar's right end and the bracket.
-        gbHudFoe = gbScreen[2][2] == GB1_HP && gbScreen[2][3] == GB1_BAR_L && gbScreen[2][10] == GB1_BAR_FOE_R;
-        mine = gbScreen[9][18] == GB1_BAR_MINE_R && gbScreen[11][18] == GB1_BRACKET_R;
+        gbHudFoe = gbBoxTile(2, 2) == GB1_HP && gbBoxTile(2, 3) == GB1_BAR_L && gbBoxTile(2, 10) == GB1_BAR_FOE_R;
+        mine = gbBoxTile(9, 18) == GB1_BAR_MINE_R && gbBoxTile(11, 18) == GB1_BRACKET_R;
     }
     if (mine) {
         // The move list's TYPE box covers its left part (tile rows 8-12 up to column 10): only what is right of it moves.
         for (int j = 0; j < 5; j++) {
             int from = 9;
-            for (int i = 9; i < 20; i++) if (gbBorderTile(gbScreen[7 + j][i])) from = i + 1;
+            for (int i = 9; i < 20; i++) if (gbBorderTile(gbBoxTile(7 + j, i))) from = i + 1;
             gbHudMine[j] = (int8_t) (from < 20 ? from : -1);
         }
     }
@@ -1580,14 +1610,17 @@ static void gbBattleLayout(const uint32_t* frame, uint32_t* out, struct PkWideVi
     uint32_t alpha = frame[0] & 0xFF000000u;
     if (gbHudFoe && foeShift > 0) {
         // The foe's HUD, out to the left and a tile down from the top edge (over the frame's empty rows 32-39 there).
-        for (int Y = 0; Y < GB_FOE_ROWS; Y++)
-            for (int X = 0; X < GB_FOE_COLS; X++)
-                if (Y - v.y >= 0 && Y - v.y < v.h && X - v.x >= 0 && X - v.x < v.w)
+        // In a shake its rows are gbBoxDy off and it shakes along.
+        int y0 = -gbBoxDy, x0 = -gbBoxDx;
+        for (int Y = y0; Y < y0 + GB_FOE_ROWS; Y++)
+            for (int X = x0; X < x0 + GB_FOE_COLS; X++)
+                if (Y >= 0 && Y < GBH && X >= 0 && X < GBW && Y - v.y >= 0 && Y - v.y < v.h && X - v.x >= 0 && X - v.x < v.w)
                     out[(Y - v.y) * v.w + X - v.x] = gbFillRow[Y] | alpha;
-        for (int Y = 0; Y < GB_FOE_ROWS; Y++)
-            for (int X = 0; X < GB_FOE_COLS; X++) {
+        for (int Y = y0; Y < y0 + GB_FOE_ROWS; Y++)
+            for (int X = x0; X < x0 + GB_FOE_COLS; X++) {
                 int i = X - foeShift - v.x, j = Y + GB_FOE_DROP - v.y;
-                if (i >= 0 && i < v.w && j >= 0 && j < v.h) out[j * v.w + i] = frame[Y * GBW + X];
+                if (Y >= 0 && Y < GBH && X >= 0 && X < GBW && i >= 0 && i < v.w && j >= 0 && j < v.h)
+                    out[j * v.w + i] = frame[Y * GBW + X];
             }
     }
     for (int j = 0; j < v.h; j++) {
@@ -1596,40 +1629,42 @@ static void gbBattleLayout(const uint32_t* frame, uint32_t* out, struct PkWideVi
         const uint32_t* f = frame + Y * GBW;
         uint32_t* row = out + j * v.w;
         uint32_t fill = gbFillRow[Y] | alpha;
-        int t = Y / GB_TILE - 7;
+        int t = gbBoxTileRow(Y) - 7;
         if (t >= 0 && t < 5 && gbHudMine[t] >= 0 && myShift > 0)
-            gbShiftRun(f, row, v, gbHudMine[t] * GB_TILE, GBW, myShift, fill);
+            gbShiftRun(f, row, v, gbHudMine[t] * GB_TILE - gbBoxDx < 0 ? 0 : gbHudMine[t] * GB_TILE - gbBoxDx, GBW, myShift, fill);
         // Each side only while the frame's edge tile is inside the view: looking around can put it past the view's
         // other side, and the edge lines would then be written outside the row.
-        if ((gbBoxRow[Y] & 1) && left - inset >= GB_TILE && left + GB_TILE <= v.w) {
-            memcpy(row + inset, f, GB_TILE * sizeof(uint32_t));                        // the corner, in from the side
+        // In a sideways shake the corners stay and the line runs to where the frame's edge tile is now (gbBoxDx).
+        int dx = gbBoxDx;
+        if ((gbBoxRow[Y] & 1) && left - inset >= GB_TILE && left + GB_TILE - dx <= v.w) {
+            for (int i = 0; i < GB_TILE; i++) row[inset + i] = gbBoxPx(f, i);        // the corner, in from the side
             // The edge, over the old one: a corner row repeats the line tile next to it (Gen 1's corners bend in their
             // last column), a '│' row its own last column.
-            uint32_t edge = f[gbBoxRow[Y] & 4 ? GB_TILE : GB_TILE - 1];
-            for (int i = inset + GB_TILE; i < left + GB_TILE; i++) row[i] = edge;
+            uint32_t edge = gbBoxPx(f, gbBoxRow[Y] & 4 ? GB_TILE : GB_TILE - 1);
+            for (int i = inset + GB_TILE; i < left + GB_TILE - dx; i++) row[i] = edge;
         }
-        if ((gbBoxRow[Y] & 2) && right - inset >= GB_TILE && GBW - 2 * GB_TILE + left >= 0) {
+        if ((gbBoxRow[Y] & 2) && right - inset >= GB_TILE && GBW - 2 * GB_TILE + left - dx >= 0) {
             int end = v.w - inset - GB_TILE;                                            // where the corner goes
-            uint32_t edge = f[gbBoxRow[Y] & 8 ? GBW - GB_TILE - 1 : GBW - GB_TILE];
-            int from = GBW - GB_TILE + left;
+            uint32_t edge = gbBoxPx(f, gbBoxRow[Y] & 8 ? GBW - GB_TILE - 1 : GBW - GB_TILE);
+            int from = GBW - GB_TILE + left - dx;
             if (gbBoxRow[Y] & 8) {
                 // A corner row whose tile before the corner isn't the line: the text box's "more" arrow (▼, blinking) in
                 // its bottom line. The arrow goes with the corner and the line is read from a '─' further left - read
                 // from the arrow's tile, the whole stretched line blinked with it.
-                int ty = Y / GB_TILE, k = 18;
-                while (k > 1 && gbScreen[ty][k] != 0x7A) k--;
-                if (k < 18 && gbScreen[ty][k] == 0x7A && end - GB_TILE >= from) {
-                    edge = f[k * GB_TILE];
+                int ty = gbBoxTileRow(Y), k = 18;
+                while (k > 1 && gbBoxTile(ty, k) != 0x7A) k--;
+                if (k < 18 && gbBoxTile(ty, k) == 0x7A && end - GB_TILE >= from) {
+                    edge = gbBoxPx(f, k * GB_TILE);
                     from -= GB_TILE;
                     end -= GB_TILE;
-                    memcpy(row + end, f + GBW - 2 * GB_TILE, GB_TILE * sizeof(uint32_t));
+                    for (int i = 0; i < GB_TILE; i++) row[end + i] = gbBoxPx(f, GBW - 2 * GB_TILE + i);
                     for (int i = from; i < end; i++) row[i] = edge;
                     end += GB_TILE;
                     from = end;
                 }
             }
             for (int i = from; i < end; i++) row[i] = edge;
-            memcpy(row + end, f + GBW - GB_TILE, GB_TILE * sizeof(uint32_t));
+            for (int i = 0; i < GB_TILE; i++) row[end + i] = gbBoxPx(f, GBW - GB_TILE + i);
         }
     }
 }
