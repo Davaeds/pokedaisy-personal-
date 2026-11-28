@@ -68,8 +68,8 @@ default:
     - export NVM_DIR="$HOME/.nvm" && . "$NVM_DIR/nvm.sh" && nvm use "$(cat website/.nvmrc)" >/dev/null && node --version
 
 .mac_submodules: &mac_submodules
-  # Everything but Azahar (n3ds is off by default), as the GitHub workflows did.
-  - git -c submodule.third_party/azahar.update=none submodule update --init --recursive
+  # Every submodule, Azahar too (n3ds is on since 1.7.0).
+  - git submodule update --init --recursive
 
 .docker:
   tags: [pokedaisy-docker]

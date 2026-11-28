@@ -6,21 +6,11 @@ order: 8.7
 keywords: [missions, mission log, quests, quest log, quest menu, quest book, side quests, sidequests, tasks, objectives, to do, story, next step, what next, reward, rewards, checklist, remaining, unbound, lazarus, mariomon, odyssey, rhythm, side quest, daily quests, raid quests, main quests]
 ---
 
-> DRAFT, not published. The MISSIONS tab is behind `FeatureFlags.missions` (off by default, 2026-11-27: until it's been
-> tried on a device), so this text lives in `docs/manual-drafts/` and the manual doesn't say it. When the flag goes: move
-> this file back to `docs/manual/missions.md` (the picture's path back to `shots/companion-missions.png`), put "missions,
-> mission log," back into `docs/manual/companion.md`'s keywords after "home," and this sentence back at the end of its
-> `MORE` paragraph: "In Unbound, Lazarus, Super Mariomon, Odyssey and Rhythm there's also `MISSIONS` (`QUESTS` in Odyssey
-> and Rhythm), the game's own [mission log](missions.md).", these lines back into `docs/manual/synonyms.yml`:
-> `quest: [missions]`, `quests: [missions]`, `questlog: [missions]`, `sidequest: [missions]`, `sidequests: [missions]`,
-> and README's tab list its "and, in Unbound, Lazarus, Super Mariomon, Odyssey and Rhythm, **MISSIONS** (the game's own
-> mission log: every mission you've taken on, and Unbound's next story step)". Delete this note when it moves.
-
 Some games keep a log of the jobs people ask you to do. In Pokémon Unbound it's the Mission Log, the fifth icon on the START menu; Lazarus and Super Mariomon have a quest menu of their own, Odyssey lists its side quests under QUESTS, and Rhythm keeps main, daily and raid quests in its Quest Menu. The `MISSIONS` tab shows that log on the companion, so you can see what's open without opening the game's menu.
 
 The tab appears only in a game that has a log of its own: Unbound (its English, French, Italian and Spanish versions), Lazarus, every Super Mariomon version, Odyssey and Rhythm. In Odyssey and Rhythm the tab is called `QUESTS`, like the games' own menus, and in Rhythm the quests come under the game's own headings: main, daily and raid quests. It starts under `MORE`; put it on the bar in SETTINGS > `TAB BAR`, or add it to [HOME](companion.md#home)'s shortcuts.
 
-![The MISSIONS tab with a mission open: its text, what's left and its checklist](../manual/shots/companion-missions.png "MISSIONS")
+![The MISSIONS tab with a mission open: its text, what's left and its checklist](shots/companion-missions.png "MISSIONS")
 
 ## The story
 

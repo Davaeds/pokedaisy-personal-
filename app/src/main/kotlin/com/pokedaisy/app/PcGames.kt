@@ -46,11 +46,19 @@ object PcGames {
             ?.substringAfter('=')?.trim()?.takeIf { it.isNotEmpty() }
     }.getOrNull()
 
-    /** The core where it can load (copied from `pc/cores` when that one changed), or null if there is none. */
+    /** A core the player put in `pc/cores` themselves (or one copied from there before). */
+    fun hasOwnCore(context: Context): Boolean =
+        File(coresDir(context), CORE_NAME).isFile || File(context.filesDir, "pc/$CORE_NAME").isFile
+
+    /**
+     * The core where it can load: the player's own from `pc/cores` (copied when that one changed), else the hosted one
+     * once downloaded ([NativePacks.PC_CORE]), or null if there is none.
+     */
     fun installCore(context: Context): File? {
         val src = File(coresDir(context).apply { mkdirs() }, CORE_NAME)
         val dst = File(context.filesDir, "pc/$CORE_NAME")
-        if (!src.isFile) return dst.takeIf { it.isFile }
+        if (!src.isFile) return dst.takeIf { it.isFile } ?: NativePacks.pack(context, NativePacks.PC_CORE)
+            ?.takeIf { NativePacks.ready(context, it) }?.let { NativePacks.file(context, it) }
         if (dst.isFile && dst.length() == src.length() && dst.lastModified() >= src.lastModified()) return dst
         dst.parentFile?.mkdirs()
         val tmp = File(dst.path + ".tmp")

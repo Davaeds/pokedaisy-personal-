@@ -26,6 +26,8 @@ class PokeDaisyApp : Application() {
         // Bug reports' log (Diagnostics): this process's log kept on the device from its first line.
         Diagnostics.start(this)
         BugReports.flushQueued(this)
+        // The 3DS core may be a download (NativePacks): where to look for it.
+        com.pokedaisy.app.n3ds.N3dsNative.attach(this)
         // Before anything reads the settings the next release's batches change.
         FeatureFlags.applyBatches(this)
         // The data code reads the emulator through MgbaCore (companion/data/EmulatorCore.kt).

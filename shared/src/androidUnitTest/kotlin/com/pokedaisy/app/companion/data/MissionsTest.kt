@@ -86,10 +86,11 @@ class MissionsTest {
 
     /** GetStory run on the side for chapters 0-90 gives what the game's own call gave headless (story_calls.txt). */
     @Test fun storyLineMatchesTheGamesOwnCall() {
+        // The fixture first: without it (a checkout with no RAM dumps) the test skips rather than failing on its file.
+        val base = rom.withRam(FixtureMemoryReader.load("unbound_missions"))
         val rows = FixtureMemoryReader::class.java.classLoader!!.getResourceAsStream("fixtures/unbound_missions/story_calls.txt")!!
             .bufferedReader().readLines().filter { it.isNotBlank() }
         assertEquals(91, rows.size)
-        val base = rom.withRam(FixtureMemoryReader.load("unbound_missions"))
         rows.forEachIndexed { chapter, row ->
             val words = Regex("0203ff0[048]: ([0-9a-f]{8})").findAll(row).map { it.groupValues[1].toLong(16) }.toList()
             val ram = poked(base, t.varsAddr + (0x500C - t.varsFirst) * 2, chapter)

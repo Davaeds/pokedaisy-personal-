@@ -214,7 +214,7 @@ ours" true. Keep it.
 - **`scripts/kit_check.py <kit> <rom>`** checks a kit on the desktop: the same parser rules, the CRCs against the ROM,
   and the name tables found.
 - **The in-app KIT CHECK** (the game's INFO) runs BestEffort's checks live and lists each part as WORKS / OFF and why.
-- **The format guide** goes in `docs/manual-drafts/game-kits.md`: the fields, with examples taken from the add-rom
+- **The format guide** goes in `docs/manual/game-kits.md`: the fields, with examples taken from the add-rom
   skill's methods (literal pools, `nm` on an expansion build, headless dumps), in the manual's plain voice. It moves
   to `docs/manual/` when the flag goes.
 
@@ -275,7 +275,7 @@ record shapes as new named readers, and raw ROM patches (inside the emulator, wi
 - **In the app** (phase 2): `GameKitFiles` (files/kits, unzip caps, the crash marker), `GameKitsPage` (Settings >
   LIBRARY > GAME KITS), the library's ADD A GAME KIT and KIT / OFFICIAL KIT tags (`RomFolder`'s "K" / "O"), INFO's line,
   the companion's GAME KIT row, the blocked game's notice and the "stopped its game" question (`LibraryActivity`),
-  Poller's `useKit`, `TrGameKits.kt`, NEW tag `GAME_KITS`, manual draft `docs/manual-drafts/game-kits.md`.
+  Poller's `useKit`, `TrGameKits.kt`, NEW tag `GAME_KITS`, manual `docs/manual/game-kits.md`.
 - **Pictures** (phase 3, smaller than planned): a kit's PNG named after a RomArt path (`/` as `-`) replaces that art while
   its game runs (`GameArt`). Kits don't carry RomBlob addresses: the art RomArt and RomRegionMap find by fingerprint and
   by code in the player's ROM already reaches a hack that kept or repointed it.

@@ -8,9 +8,15 @@ The first Wii game. Working notes for the branch; they move into docs/DEVELOPMEN
   Dolphin's IOS carries the Wii common key and SD key in its source (`Source/Core/Core/IOS/IOSC.cpp`), and shipping
   them is the same risk the 3DS games' "no keys" rule (Azahar's key blob) avoids. `wii/src/main/cpp/hook.cmake` refuses
   to build while they're there; `pokedaisy.wiiLocalKeys=true` lets a debug build that stays on this machine through
-  (never a release: `wii/build.gradle.kts`), and `scripts/check_dolphin_patch.py` keeps both guards in place. Before
-  the `wii` flag goes on for players, our Dolphin patch takes the keys out (leaving `PK_WII_NO_BUILTIN_KEYS` in that
-  file) and the game reads keys the player supplies from their own console. The headless `native-capture/wii_dump`
+  (never a release: `wii/build.gradle.kts`), and `scripts/check_dolphin_patch.py` keeps both guards in place.
+  **Keys out (2026-11-29):** our patch leaves out every built-in key under `POKEDAISY` (the retail, development and
+  Korean common keys, the SD key, the default console's key pair; `PK_WII_NO_BUILTIN_KEYS` in IOSC.cpp), and
+  IOSC::LoadEntries takes the common and Korean keys from the player's own `keys.bin` (BootMii's NAND backup) too. The
+  patch is made with `diff -U0` and applied with `--unidiff-zero`, so it holds no key bytes, not even as context
+  (`check_dolphin_patch.py` refuses context or a removed IOSC.cpp line). The app asks for the file before a Wii disc
+  starts (`WiiKeys.kt`: 1 KB, the common key told by its SHA-256, kept at `<user>/Wii/keys.bin`; `WiiKeysWindow`). The
+  SD key isn't in a keys.bin: Dolphin's SD save export stays off. A test keys.bin made from Dolphin's old defaults lives
+  only in a session's scratchpad, never in the repo. The headless `native-capture/wii_dump`
   is a tool for this Mac only and is never packaged.
 - Dolphin at tag **2609b** (2026-11-07, the newest stable).
 

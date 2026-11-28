@@ -22,6 +22,9 @@ const TAG = /^v\d{1,3}(\.\d{1,3}){2,3}(-[a-z]{1,10}\.\d{1,3})?$/;
 const FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/;
 /** What counts as a download: the app's builds and the source, never a picture (the 3DS QR code). */
 const DOWNLOAD = /\.(apk|zip|3dsx|cia|tar\.gz)$/i;
+/** The app's downloadable cores (NativePacks.kt: the 3DS core, the PC games' core): counted on their own, in a shard's
+ *  `packs`, never in `total` (the site's download count is the app's, and a core is fetched by an app already counted). */
+const PACK = /\.so\.gz$/i;
 
 /** /dl/<tag>/<file>(/) -> { tag, file } when both are a release file's shape, else null. */
 export function parseDownload(path) {
@@ -30,7 +33,8 @@ export function parseDownload(path) {
   let tag, file;
   try { tag = decodeURIComponent(m[1]); file = decodeURIComponent(m[2]); } catch { return null; }
   if (!TAG.test(tag) || !FILE.test(file) || file.includes('..')) return null;
-  return { tag, file, counts: DOWNLOAD.test(file) };
+  const pack = PACK.test(file);
+  return { tag, file, counts: DOWNLOAD.test(file) || pack, pack };
 }
 
 /** The file's path under FILES_ORIGIN. */
@@ -39,11 +43,12 @@ export const filePath = ({ tag, file }) => `/${tag}/${encodeURIComponent(file)}`
 /** The key a file is counted under in a shard's `files` map. */
 export const fileKey = ({ tag, file }) => `${tag}/${file}`;
 
-/** The shards' documents summed: { total, files: { '<tag>/<file>': n }, tags: { '<tag>': n } }. */
+/** The shards' documents summed: { total, files: { '<tag>/<file>': n }, tags: { '<tag>': n }, packs: { '<tag>/<file>': n } }. */
 export function sumShards(docs) {
-  const out = { total: 0, files: {}, tags: {} };
+  const out = { total: 0, files: {}, tags: {}, packs: {} };
   for (const d of docs) {
     out.total += Number(d?.total) || 0;
+    for (const [k, n] of Object.entries(d?.packs ?? {})) out.packs[k] = (out.packs[k] ?? 0) + (Number(n) || 0);
     for (const [k, n] of Object.entries(d?.files ?? {})) {
       const v = Number(n) || 0;
       out.files[k] = (out.files[k] ?? 0) + v;

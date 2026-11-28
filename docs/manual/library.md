@@ -19,7 +19,7 @@ The buttons in the header, from left to right:
 | Sort | Picks the order of your games (see [Sorting](#sorting-and-favorites)). |
 | Search | Finds a game by its name or file name (see [Searching](#searching)). |
 | View | Picks how your games are shown (see [Views](#views)). |
-| `+` | Adds games: `ADD A ROM FILE`, `ADD A ROMS FOLDER`, `MANAGE ROMS FOLDERS` or `PATCH A ROM` (see [Adding games](#adding-games)). |
+| `+` | Adds games: `ADD A ROM FILE`, `ADD A ROMS FOLDER`, `MANAGE ROMS FOLDERS`, `PATCH A ROM` or `ADD A GAME KIT` (see [Adding games](#adding-games) and [Game kits](game-kits.md)). |
 | Refresh | Looks through your ROMs folders again and tells you what it found. |
 | `?` | Opens this manual. |
 
@@ -122,11 +122,14 @@ Your original game is never changed: the patched game is a new file, named after
 
 If you see `BASE ROM NOT FOUND`, none of your games is the one the patch wants. For an `.xdelta` patch the message names the closest game you have and how many blocks didn't fit: that means you have another dump of the right game (for example a DS game without the extra part newer dumps carry), and the patch needs the exact one it was made from. For a `.bps` patch, none of your games has the checksum the patch wants. The message says which game it is when PokeDaisy knows it (an exact version, such as the first or second release of FireRed). Add that game to your library or a ROMs folder, then try again. Most hacks want a clean, unmodified US FireRed or Emerald: a game that was already patched, or another language or version, has a different checksum.
 
+X Legacy and Y Legacy, the 3DS hacks, come as a `.zip` of patches: pick that zip the same way and PokeDaisy builds the hack from your own decrypted Pokémon X or Y (see [3DS games](3ds-games.md#x-legacy-and-y-legacy)).
+
 If the companion doesn't support the patched game, you're told so and it stays out of the library, but the file is still saved. `ASK FOR SUPPORT` asks for the game to be added. If it was saved in PokeDaisy's own games folder, Settings > `HIDDEN GAMES` can still show it in the library.
 
 ### File types
 
 - `.gba` files, Nintendo DS `.nds` files, and Game Boy / Game Boy Color `.gb` and `.gbc`.
+- Nintendo 3DS `.3ds` and `.cci` files, decrypted, in the Android app (see [3DS games](3ds-games.md)). They're played where they are and never unzipped for you: keep them unzipped in a linked folder.
 - Zipped games, `.zip` or `.7z`. In your ROMs folder they stay zipped: PokeDaisy reads the game out of the archive when you play it. A zipped game's save is named after the game inside the archive, the way RetroArch does it.
 
 ## Game names
@@ -178,6 +181,7 @@ Long-press a game, in the list or the grid, to open its menu. In list view, the 
 | `SAVE FOLDER` | Gives this game its own save folder, such as another emulator's. |
 | `DEFAULT SAVE FOLDER` | Goes back to the usual save folders. Only shows after you set a `SAVE FOLDER`. |
 | `CHEATS` | Opens the game's cheat codes in Settings. See [Cheats](cheats.md). |
+| `TEXTURE PACK` | A 3DS game's replacement pictures: add, replace or remove a texture pack. See [Texture packs](3ds-games.md#texture-packs). |
 | `ADD TO HOME` | Puts a shortcut to the game on your device's home screen. A tap on it starts the game straight away. |
 | `HIDE` | Takes the game off the library without touching any files. |
 | `DELETE` | Deletes the game file. Saves and save states are kept. Only for imported games, never your linked folder's. |
