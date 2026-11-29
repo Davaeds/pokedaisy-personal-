@@ -52,7 +52,7 @@ const guide = (p: { guide: string; localGuide?: boolean }) => (p.localGuide && l
               <div class="group">
                 <div class="g-head">
                   <span class="g-name pf"><Pixel name={p.icon} scale={0.334} /> {p.name}</span>
-                  <a class="g-guide tiny" href={guide(p)}><Pixel name="guide" scale={0.334} /> {tr('HOW TO INSTALL')}</a>
+                  <a class="g-guide" href={guide(p)}><Pixel name="guide" scale={0.5} /> {tr('HOW TO INSTALL')}</a>
                 </div>
                 <ul>
                   {p.files.map((f) => (
@@ -119,7 +119,7 @@ const guide = (p: { guide: string; localGuide?: boolean }) => (p.localGuide && l
   .group + .group { border-top: 1px solid var(--line); }
   .g-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 10px; background: var(--surface); }
   .g-name { display: inline-flex; align-items: center; gap: 8px; font-size: var(--t-xs); }
-  .g-guide { font-family: var(--font-pixel); display: inline-flex; align-items: center; gap: 6px; }
+  .g-guide { font-family: var(--font-pixel); font-size: var(--t-xs); display: inline-flex; align-items: center; gap: 8px; }
   .group ul { list-style: none; margin: 0; padding: 0; }
   .group li { display: grid; grid-template-columns: minmax(0, auto) 1fr auto; align-items: center; gap: 4px 12px; padding: 6px 10px; }
   .group li + li { border-top: 1px solid var(--line); }
