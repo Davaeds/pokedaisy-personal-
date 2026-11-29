@@ -113,6 +113,7 @@ class GameRuntime(
         if (closed.value) return
         restoreProgress()
         huntGame?.let(ShinyHunts::stateLoaded)
+        shinyOwner.value?.stateLoaded()
         if (!retryAlreadyReset) battleRetry.reset()
         settleAppearance()
         reinstallStoryLock()

@@ -1073,7 +1073,16 @@ class TelemetrySampler {
             else if (kind.isGen2) gbShinyTarget
             else (nativeCfg ?: unboundCfg.takeIf { kind == GameKind.UNBOUND })?.takeIf { it.shinyBelow > 0 && beMatch == null }
                 ?.let { ShinyOdds.targetFor(it, fireRedFamily = fireRedEngine, plaintext = romSha1 in ShinyOdds.PLAINTEXT_SHA1S,
-                    national = romSha1 in ShinyOdds.NATIONAL_SHA1S) }
+                    national = romSha1 in ShinyOdds.NATIONAL_SHA1S, daycare = retailDaycare(it), gifts = retailRom) }
+
+    /** Where a retail cart's SaveBlock1 keeps the daycare's Pokémon (SHINY ODDS' starters and gifts tell them from new
+     * ones by it): the Western carts only, not a hack (several grew SaveBlock1) nor a Japanese cart (its own layout). */
+    private fun retailDaycare(cfg: NativeConfig): Pair<Int, Int>? = when {
+        !retailRom || romHeaderCode.length < 4 || romHeaderCode.endsWith("J") -> null
+        kind == GameKind.FIRERED -> ShinyOdds.DAYCARE_FIRERED
+        cfg.staticSaveBlocks -> ShinyOdds.DAYCARE_RUBY
+        else -> ShinyOdds.DAYCARE_EMERALD
+    }
 
     /** Gold / Silver / Crystal's SHINY ODDS ([ShinyOdds.GbRoller]): the English and German carts, by the config their hash
      * picked (the German ones keep English's RAM; the hacks keep RAM of their own). */

@@ -1025,7 +1025,8 @@ private fun homeRows(
             tk("LEVEL UP ALL"), null, labelBadge = NewFeatures.badge(NewFeatures.LEVEL_UP_ALL),
             subtitle = "Bring your party and PC up to one level",
         ) { levelUpAll() } else null,
-        // A new wild foe made shiny at these odds before its battle draws it (ShinyOdds.kt; the versions it knows by hash).
+        // A new wild foe made shiny at these odds before its battle draws it, and in the retail GBA games a starter or a
+        // gift as it lands in the party (ShinyOdds.kt; the versions it knows by hash).
         SettingRow(
             tk("SHINY ODDS"), if (s.shinyOddsSupported) shinyOddsLabel(s.shinyOdds) else tk("N/A"), setting = SharedSetting.SHINY_ODDS,
             enabled = s.shinyOddsSupported, labelBadge = s.shinyOddsBadge,
