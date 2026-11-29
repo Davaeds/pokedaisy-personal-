@@ -145,9 +145,39 @@ class GbGamePatchesTest {
             if ("Pokemon - " in file.name) { assertNotNull(file.name, f.poison); assertNotNull(file.name, f.exp) }
             if ("Pokemon - " in file.name) {
                 assertNotNull(file.name, f.text); assertNotNull(file.name, f.beep); assertEquals(file.name, 1, f.tms.size)
+                // NO HMS NEEDED: Gen 1's menu calls its trampoline (last); Gen 2's CheckPartyMove jumps to one, and its party
+                // menu's STATS (`ld a, 15; call`, 5 bytes) calls another (`call; nop; nop`, the last two pieces).
+                assertNotNull(file.name, f.hm)
+                val w = f.hm!!.writes.map { it.value.toList().map { b -> b.toInt() and 0xFF } }
+                val gen2 = w.any { it.size == 3 && it[0] == 0xC3 }
+                if (gen2) {
+                    assertEquals(file.name, listOf(0x00), w.last())
+                    assertTrue(file.name, w[w.size - 2].size == 4 && w[w.size - 2][0] == 0xCD && w[w.size - 2][3] == 0x00)
+                } else {
+                    assertTrue(file.name, w.last().size == 3 && w.last()[0] == 0xCD)
+                }
                 n++
             }
             if ("PureRed" in file.name || "PureBlue" in file.name) assertNull(file.name, f.text)   // three look-alikes
+        }
+        assertTrue("checked $n", n >= 12)
+    }
+
+    @Test
+    fun `NO HMS NEEDED - never over another option's bytes`() {
+        assumeTrue(dir.isDirectory)
+        var n = 0
+        dir.listFiles()!!.filter { it.extension == "gb" || it.extension == "gbc" }.forEach { file ->
+            val bytes = file.readBytes()
+            val f = GbGamePatches.find(bytes) ?: return@forEach
+            val hm = f.hm ?: return@forEach
+            fun bytesOf(w: List<InstantText.Write>) = w.flatMap { x -> (0 until x.value.size).map { x.addr + it } }.toSet()
+            val mine = bytesOf(hm.writes)
+            val others = bytesOf(f.tms.map { InstantText.Write(it.branch, ByteArray(it.value.size), it.value) } +
+                listOfNotNull(f.text, f.beep, f.poison, f.run).flatMap { it.writes } + f.exp?.full.orEmpty() + f.exp?.modern.orEmpty() +
+                (f.cap?.let { LevelCap.writes(it, 30) }.orEmpty()))
+            assertTrue(file.name, mine.none { it in others })
+            n++
         }
         assertTrue("checked $n", n >= 12)
     }
