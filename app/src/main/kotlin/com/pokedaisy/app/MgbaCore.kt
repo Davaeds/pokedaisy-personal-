@@ -322,6 +322,10 @@ object MgbaCore {
      *  [addr] as its cart has them: put back after every job and over a loaded state's. Empty = none. Emu thread. */
     external fun pkNdsKeepItcm(addr: Int, bytes: ByteArray)
 
+    /** OTHER VERSION (HeartGold / SoulSilver): [map, offset, own species, other species] quads (Gen4World.otherVersionSlots),
+     *  empty = off. Emu thread, once the DS core is up. */
+    external fun pkNdsOtherVersion(quads: IntArray)
+
     /** A game kit's DS cart (docs/plans/game-kits.md): its port row for the native side's field read and calls, before
      *  the game starts ([base] 0 clears it; com.pokedaisy.app.companion.data.NdsPortBase.native / nativeWords). False =
      *  refused. */

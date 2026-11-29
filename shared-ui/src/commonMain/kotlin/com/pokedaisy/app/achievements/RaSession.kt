@@ -148,6 +148,8 @@ class RaSession(
     @Volatile private var flightActive = false
     /** WILD PIN is on (WildPin.kt): the next wild Pokémon is the player's pick, so achievements idle the same way. */
     @Volatile private var wildPinActive = false
+    /** OTHER VERSION is on in a HeartGold / SoulSilver game: the wild Pokémon aren't the cart's own. */
+    @Volatile private var otherVersionActive = false
     /** LEVEL UP ALL raised the party or PC (LevelUpAll.kt): a set's level goals could be reached that way, so paused the
      * same way until another game opens. */
     @Volatile private var levelUpActive = false
@@ -367,7 +369,7 @@ class RaSession(
             resumeProgress?.let { native.raDeserializeProgress(it) }
             resumeProgress = null
         }
-        if (achievementsIdle(cheatsActive || flightActive || expShareActive || levelUpActive, shinyOddsActive, coopBattle, wildPinActive)) native.raIdle() else native.raDoFrame()
+        if (achievementsIdle(cheatsActive || flightActive || expShareActive || levelUpActive || otherVersionActive, shinyOddsActive, coopBattle, wildPinActive)) native.raIdle() else native.raDoFrame()
         // Debug builds: what rc_client sees, every ~10 s of emulated time.
         if (debug && ++debugFrames >= 600) {
             debugFrames = 0
@@ -444,6 +446,19 @@ class RaSession(
         if ((_state.value.game?.total ?: 0) > 0) emitPopup(wildPinPopup(active))
     }
 
+    /** OTHER VERSION went on or off: pauses / resumes, and says so when the game has a set. */
+    fun setOtherVersionActive(active: Boolean) {
+        if (active == otherVersionActive) return
+        otherVersionActive = active
+        _state.update { it.copy(otherVersionPaused = active) }
+        if (!ready || !coreAttached) return
+        if ((_state.value.game?.total ?: 0) > 0) emitPopup(otherVersionPopup(active))
+    }
+
+    private fun otherVersionPopup(active: Boolean) =
+        if (active) AchievementPopup(AchievementPopup.Kind.NOTICE, tr("OTHER VERSION") + ": " + tr("ON"), tr("Achievements are paused while OTHER VERSION is on."))
+        else AchievementPopup(AchievementPopup.Kind.NOTICE, tr("OTHER VERSION") + ": " + tr("OFF"), tr("Achievements are back on."))
+
     private fun wildPinPopup(active: Boolean) =
         if (active) AchievementPopup(AchievementPopup.Kind.NOTICE, tr("WILD PIN ON"), tr("Achievements are paused while a WILD PIN is on."))
         else AchievementPopup(AchievementPopup.Kind.NOTICE, tr("WILD PIN OFF"), tr("Achievements are back on."))
@@ -469,7 +484,8 @@ class RaSession(
     fun onCoreStopped() {
         // A WILD PIN ends with its game (only a GBA game services one, so the next GB / DS game would keep the pause).
         wildPinActive = false
-        _state.update { it.copy(wildPinPaused = false) }
+        otherVersionActive = false
+        _state.update { it.copy(wildPinPaused = false, otherVersionPaused = false) }
         if (!ready) return
         coreAttached = false
         romHash = null
@@ -609,6 +625,7 @@ class RaSession(
                     if (shinyOddsActive) emitPopup(shinyOddsPopup(true))
                     if (flightActive) emitPopup(flightPopup(true))
                     if (wildPinActive) emitPopup(wildPinPopup(true))
+                    if (otherVersionActive) emitPopup(otherVersionPopup(true))
                     if (levelUpActive) emitPopup(levelUpPopup())
                 }
             }

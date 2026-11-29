@@ -1030,7 +1030,10 @@ fun CompanionScreen(
                             ItemsScreen(
                                 snapshot.items, modifier = Modifier.fillMaxSize(), itemUse = itemUse, tmMoves = tmMoves, party = snapshot.party,
                                 pcItems = snapshot.pcItems,
-                                itemExtra = learnContext?.let { ctx -> { item, text, shadow -> TmLearnersRow(ctx, snapshot.party, item, text, shadow, rememberGbaTextMetrics()) } },
+                                itemExtra = { item, text, shadow ->
+                                    learnContext?.let { ctx -> TmLearnersRow(ctx, snapshot.party, item, text, shadow, rememberGbaTextMetrics()) }
+                                    ItemPlacesRow(guide?.id, item, text, shadow, rememberGbaTextMetrics(1f))
+                                },
                             )
                         } else if (tab == "BATTLE") {
                             // Three full-tab panes: the touch controls, and the

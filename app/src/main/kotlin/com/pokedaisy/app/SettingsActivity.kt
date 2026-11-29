@@ -1404,6 +1404,20 @@ class SettingsActivity : ComponentActivity() {
                 prefs.autoResume = !prefs.autoResume
                 revision++
             },
+            // A resume snapshot every few minutes of play too, for a crash or a flat battery: off unless picked.
+            SettingRow(
+                tk("AUTO STATE"), if (prefs.autoStateMinutes <= 0) tk("OFF") else tr("EVERY {0} MIN", prefs.autoStateMinutes),
+                enabled = prefs.autoResume, subtitle = "A resume snapshot while you play, in case the app closes",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.AUTO_STATE),
+            ) {
+                val choices = listOf(0, 1, 5, 10)
+                val labels = choices.map { if (it <= 0) tk("OFF") else tr("EVERY {0} MIN", it) }
+                val now = prefs.autoStateMinutes
+                selector = Selector(tk("AUTO STATE"), labels, labels[choices.indexOf(now).coerceAtLeast(0)]) { picked ->
+                    prefs.autoStateMinutes = choices[labels.indexOf(picked).coerceAtLeast(0)]
+                    revision++
+                }
+            },
             // The library's names: the game's own, or the file's.
             SettingRow(
                 tk("GAME NAMES"), if (prefs.libraryFileNames) tk("FILE NAME") else tk("GAME TITLE"), subtitle = "How the library names your games",
@@ -1938,7 +1952,11 @@ class SettingsActivity : ComponentActivity() {
             cheatCrc = crc
             cheatSession = crc?.let { c -> withContext(Dispatchers.IO) {
                 com.pokedaisy.app.companion.GameCheats(true,
-                    openStore = { CheatStore.forCrc(filesDir.toOkioPath(), c) }, enabled = { false }, submit = {}).also { it.start() }
+                    openStore = { CheatStore.forCrc(filesDir.toOkioPath(), c) }, enabled = { false }, submit = {}).also {
+                    // A DS game: a cheat database (usrcheat.dat) imports this game's codes.
+                    if (cheatDs) it.dsCode = runCatching { RomIdentity.ndsGameCode(rom!!) }.getOrNull()?.takeIf { c2 -> c2.length == 4 }
+                    it.start()
+                }
             } }
         }
         val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -2593,11 +2611,24 @@ class SettingsActivity : ComponentActivity() {
         }
         val on = prefs.saveBackups
         val keep = prefs.saveBackupsKeep
+        val every = prefs.saveBackupsEvery
         val folder = remember(tick) { prefs.saveBackupsDir }
         val rows = listOf(
             SettingRow(tk("BACKUPS"), if (on) tk("ON") else tk("OFF"), subtitle = "A copy of the save each time a game starts") {
                 prefs.saveBackups = !on
                 backupsChanged()
+            },
+            SettingRow(
+                tk("WHILE PLAYING"), if (every <= 0) tk("OFF") else tr("EVERY {0} MIN", every), enabled = on,
+                subtitle = "Another copy every so many minutes of play",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.BACKUPS_WHILE_PLAYING),
+            ) {
+                val choices = SaveBackups.EVERY_CHOICES
+                val labels = choices.map { if (it <= 0) tk("OFF") else tr("EVERY {0} MIN", it) }
+                selector = Selector(tk("WHILE PLAYING"), labels, labels[choices.indexOf(every).coerceAtLeast(0)]) { picked ->
+                    prefs.saveBackupsEvery = choices[labels.indexOf(picked).coerceAtLeast(0)]
+                    backupsChanged()
+                }
             },
             SettingRow(tk("KEEP PER GAME"), keep.toString(), enabled = on, subtitle = "The oldest go when a new one is made") {
                 selector = Selector(tk("KEEP PER GAME"), SaveBackups.KEEP_CHOICES.map { it.toString() }, keep.toString()) {

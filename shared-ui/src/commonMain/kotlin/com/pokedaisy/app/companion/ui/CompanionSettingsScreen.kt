@@ -1020,6 +1020,11 @@ private fun homeRows(
         ) {
             if (s.wildPinSupported) { s.setWildPin(!s.wildPin); changed() }
         },
+        // HeartGold / SoulSilver: the other version's wild Pokémon too, half the time (Gen4World.otherVersionSlots). Only there.
+        if (s.otherVersionSupported) SettingRow(
+            tk("OTHER VERSION"), onOff(s.otherVersion), labelBadge = NewFeatures.badge(NewFeatures.OTHER_VERSION),
+            subtitle = "The other version's wild POKéMON too",
+        ) { s.setOtherVersion(!s.otherVersion); changed() } else null,
         // The whole party and PC brought up to one level (LevelUpAll.kt), only in a game whose records it knows.
         if (s.levelUpAllSupported) SettingRow(
             tk("LEVEL UP ALL"), null, labelBadge = NewFeatures.badge(NewFeatures.LEVEL_UP_ALL),
@@ -1541,8 +1546,18 @@ private fun cheatRows(s: CompanionSettings, changed: () -> Unit, removing: Boole
     fun onOff(on: Boolean) = if (on) tk("ON") else tk("OFF")
     val master = s.cheatsEnabled
     val cheats = s.cheats
+    // BUILT IN: cheats with no code to find (BuiltInCheats), then the player's own codes.
+    val builtIn = s.builtInCheats
     return listOf(SettingRow(tk("CHEATS"), onOff(master), labelBadge = s.cheatsBadge,
         subtitle = "GameShark, Action Replay and CodeBreaker codes") { s.setCheatsEnabled(!master); changed() }) +
+        (if (builtIn.isEmpty()) emptyList() else listOf(groupTitle(tk("BUILT IN"))) + builtIn.map { (kind, on) ->
+            SettingRow(tk(kind.label), onOff(on), enabled = master, labelBadge = NewFeatures.badge(NewFeatures.BUILT_IN_CHEATS),
+                subtitle = when (kind) {
+                    com.pokedaisy.app.companion.data.BuiltInCheats.Kind.INFINITE_HP -> "Your POKéMON's HP stays full in battle"
+                    com.pokedaisy.app.companion.data.BuiltInCheats.Kind.INFINITE_PP -> "Moves never run out of PP in battle"
+                    com.pokedaisy.app.companion.data.BuiltInCheats.Kind.MAX_MONEY -> "Your money stays at the most the game allows"
+                }) { s.setBuiltInCheat(kind, !on); changed() }
+        } + listOf(groupTitle(tk("YOUR CODES")))) +
         (if (cheats.isEmpty()) {
             listOfNotNull(
                 SettingRow(tk("NO CHEATS FOR THIS GAME"), null, enabled = false) {},

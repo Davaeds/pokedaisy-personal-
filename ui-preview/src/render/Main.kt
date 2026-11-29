@@ -733,11 +733,12 @@ fun lastBallPreview(): com.pokedaisy.app.companion.data.ItemView =
 
 fun battle(state: Int): SnapshotView {
     val s = snapshot()
-    val foe = s.party[1].copy(moves = emptyList())
+    // Battle stats (Attack, Defense, Speed, Sp. Atk, Sp. Def) as gBattleMons has them: INFO's damage ranges.
+    val foe = s.party[1].copy(moves = emptyList(), battleStats = listOf(15, 14, 19, 13, 13), statStages = List(7) { 0 })
     val me = s.party[0].let { m ->
         m.copy(moves = m.moves.map { mv ->
             if (mv.power == 0) mv else mv.copy(vs = listOf(MoveVsFoe(foe.name, "1x", 100)))
-        })
+        }, battleStats = listOf(19, 17, 22, 21, 19), statStages = List(7) { 0 })
     }
     return s.copy(
         inBattle = true, battleInputState = state, battlePlayer = listOf(me), battleOpponent = listOf(foe),
@@ -3076,6 +3077,9 @@ fun main(args: Array<String>) {
         },
         Shot("$g-guide-boss", bw, bh, bd, companion("GUIDE") { live?.invoke(snapshot()) ?: snapshot() }) {
             if (live != null) onNodeWithText("NEXT BOSS").performClick() // a live page: -Prom only
+        },
+        Shot("$g-guide-all-bosses", bw, bh, bd, companion("GUIDE") { live?.invoke(snapshot()) ?: snapshot() }) {
+            if (live != null) onNodeWithText("ALL BOSSES").performClick() // a live page: -Prom only
         },
         Shot("$g-guide-stuck", bw, bh, bd, companion("GUIDE") { live?.invoke(snapshot()) ?: snapshot() }) {
             onNodeWithText("STUCK?").performClick()

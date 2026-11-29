@@ -1607,6 +1607,20 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** A hack's own ITCM code under the PC / FLY jobs' hook (MgbaCore.pkNdsKeepItcm; Boundless Black 2's). */
     @Volatile private var dsItcmKeep: (() -> ByteArray)? = null
 
+    /** OTHER VERSION's slots for the loaded HeartGold / SoulSilver (retail only: a hack's wild tables are its own), or null. */
+    @Volatile private var dsOtherVersion: IntArray? = null
+    /** A DS game's 4-letter code, for a cheat database imported in a game (GameCheats.dsCode); null for the rest. */
+    @Volatile private var dsCheatCode: String? = null
+
+    /** OTHER VERSION on or off for the running game: the slots to the core (none = off) and achievements paused while on. */
+    private fun applyOtherVersion() {
+        if (!::engine.isInitialized || !romIsNds) return
+        val slots = dsOtherVersion
+        val on = slots != null && !dsperate && dsCoreId == DsCore.CORE_MELONDS && Prefs(this).otherVersion
+        engine.postToEmu { MgbaCore.pkNdsOtherVersion(if (on) slots!! else IntArray(0)) }
+        com.pokedaisy.app.achievements.RetroAchievements.setOtherVersionActive(on)
+    }
+
     /** The loaded ROM's header code / revision byte, for battle input and language selection. */
     @Volatile private var romCode = ""
     @Volatile private var romRev = -1
@@ -1715,6 +1729,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (!coopRefuses()) stored.setLowHpBeep(on)
         }
         override val lowHpBeepSupported get() = currentGameOptions()?.lowHpBeepSupported == true
+        override val otherVersionSupported get() = dsOtherVersion != null && !dsperate && dsCoreId == DsCore.CORE_MELONDS
+        override fun setOtherVersion(on: Boolean) {
+            if (coopRefuses()) return
+            stored.setOtherVersion(on)
+            applyOtherVersion()
+        }
         override fun setFieldPoison(on: Boolean) {
             if (!coopRefuses()) stored.setFieldPoison(on)
         }
@@ -2106,6 +2126,19 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             stored.setBattleStyle(style)
             this@PokeDaisyActivity.battleStyle.value = style
         }
+        override val builtInCheats get(): List<Pair<com.pokedaisy.app.companion.data.BuiltInCheats.Kind, Boolean>> {
+            if (romKey.isEmpty() || romIsNds || romIsGameBoy) return emptyList()
+            val on = Prefs(this@PokeDaisyActivity).builtInCheatsFor(romKey)
+            return com.pokedaisy.app.companion.data.BuiltInCheats.supported(com.pokedaisy.app.companion.data.activeNativeConfig)
+                .map { it to (it.name in on) }
+        }
+        override fun setBuiltInCheat(kind: com.pokedaisy.app.companion.data.BuiltInCheats.Kind, on: Boolean) {
+            if (coopRefuses() || romKey.isEmpty()) return
+            if (coopCheatsRefuse(on)) return
+            val p = Prefs(this@PokeDaisyActivity)
+            p.setBuiltInCheats(romKey, p.builtInCheatsFor(romKey).let { if (on) it + kind.name else it - kind.name })
+            syncCheats()
+        }
         override val cheats get() = gameCheats()?.list.orEmpty()
         override fun setCheatsEnabled(on: Boolean) {
             if (coopRefuses()) return
@@ -2470,6 +2503,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         romIsNds = nds
         if (::portraitPanel.isInitialized) portraitPanel.ds = nds
         val ndsCode = if (nds) RomIdentity.ndsGameCode(r).orEmpty() else ""
+        dsCheatCode = ndsCode.takeIf { it.length == 4 }
         // Mystery Dungeon: Explorers (Sky C2S*, Time YFT*, Darkness YFY*): played on the DS's lower screen.
         romPmdExplorers = nds && ndsCode.take(3) in setOf("C2S", "YFT", "YFY")
         romOrigin = nds && ndsCode == com.pokedaisy.app.companion.data.OriginHeartGold.CODE &&
@@ -2484,6 +2518,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // The cart's own rates (a hack's read from its cart in the background; the core may start first, so then here).
         dsWildRates = if (!nds) null else com.pokedaisy.app.companion.data.DsWildRates.resolver(r.toOkioPath(), ndsCode, romOrigin)
         dsItcmKeep = if (!nds) null else com.pokedaisy.app.companion.data.DsWildRates.itcmKeep(r.toOkioPath(), ndsCode)
+        // OTHER VERSION: retail HeartGold / SoulSilver (US) only, both versions' tables from the generated guide data.
+        dsOtherVersion = if (!nds || romOrigin || romBlocked != null || com.pokedaisy.app.companion.data.HeartfeltGold.matches(r.toOkioPath())) null else when (ndsCode) {
+            "IPKE" -> com.pokedaisy.app.companion.data.HEARTGOLD_WORLD.otherVersionSlots(com.pokedaisy.app.companion.data.SOULSILVER_WORLD)
+            "IPGE" -> com.pokedaisy.app.companion.data.SOULSILVER_WORLD.otherVersionSlots(com.pokedaisy.app.companion.data.HEARTGOLD_WORLD)
+            else -> null
+        }?.takeIf { it.isNotEmpty() }
         input.ds = nds
         val gba = !gameBoy && !nds
         // EXPAND: the GBA games pk_wide.c knows, and Game Boy ones pk_wide_gb.c does (Yellow, Crystal); the field reads are GBA only.
@@ -2592,6 +2632,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 if (romIsNds) MgbaCore.pkNdsKeepItcm(
                     com.pokedaisy.app.companion.data.BoundlessBlack2.ITCM_KEEP_ADDR, dsItcmKeep?.invoke() ?: ByteArray(0),
                 )
+                // OTHER VERSION, as it's set (on the emu thread already: the core's up).
+                if (romIsNds) dsOtherVersion?.let { slots ->
+                    val on = !dsperate && dsCoreId == DsCore.CORE_MELONDS && Prefs(this@PokeDaisyActivity).otherVersion
+                    MgbaCore.pkNdsOtherVersion(if (on) slots else IntArray(0))
+                    com.pokedaisy.app.achievements.RetroAchievements.setOtherVersionActive(on)
+                }
                 MgbaCore.pkVideoBuffer()?.let { buf ->
                     // Here on the emu thread, before the first frame (see EmulatorView.bindCore).
                     view.bindCore(buf, MgbaCore.pkWideBuffer(), w, h)
@@ -2954,8 +3000,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     private fun gameCheats(): com.pokedaisy.app.companion.GameCheats? {
         if (romKey.isEmpty() || !::engine.isInitialized) return null
-        return engine.playback.cheats ?: engine.playback.bindCheats(true, ::cheatStore,
-            enabled = { Prefs(this).cheatsEnabled }, submit = ::submitCheats)
+        return (engine.playback.cheats ?: engine.playback.bindCheats(true, ::cheatStore,
+            enabled = { Prefs(this).cheatsEnabled }, submit = ::submitCheats)).also { it.dsCode = dsCheatCode }
     }
 
     /** Hands the engine this ROM's enabled cheats (none with the master switch off); it loads
@@ -2983,6 +3029,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (enabled && coopOn) {
             if (!coopCheatNoticed) { coopCheatNoticed = true; showHud(com.pokedaisy.app.companion.i18n.tr("Not while co-op is on.")) }
         } else coopCheatNoticed = false
+        // BUILT IN: the ones on for this ROM, with CHEATS on and no co-op (BuiltInCheats; GBA games only).
+        engine.builtInCheats = if (!enabled || coopOn || romKey.isEmpty() || romIsNds || romIsGameBoy) emptySet() else {
+            val names = Prefs(this).builtInCheatsFor(romKey)
+            com.pokedaisy.app.companion.data.BuiltInCheats.supported(com.pokedaisy.app.companion.data.activeNativeConfig)
+                .filter { it.name in names }.toSet()
+        }
         engine.setCheats(text)
     }
 
@@ -3358,6 +3410,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
         AudioEffects.load(Prefs(this))
         AudioEffectsTrack.open(this)
+        // AUTO STATE: only with RESUME GAMES on (the snapshot is what a launch resumes from).
+        Prefs(this).let { p -> engine.autoStateEveryMs = if (p.autoResume) p.autoStateMinutes * 60_000L else 0L }
         val save = SavesLocation.saveFor(this, Prefs(this), r)
         engine.ndsCore = dsCoreId   // DS CORE (pickDsCore)
         // Cheats may have changed in the library's Settings since the game was last up.

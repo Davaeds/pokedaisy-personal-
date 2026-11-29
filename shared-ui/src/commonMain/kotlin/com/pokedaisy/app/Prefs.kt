@@ -283,6 +283,18 @@ class Prefs(
         get() = p.getFloat("area_map_zoom", 0f)
         set(v) = p.edit().putFloat("area_map_zoom", v).apply()
 
+    /** CHEATS > BUILT IN: the built-in cheats on for the ROM with this CRC key (BuiltInCheats.Kind names); off by default. */
+    fun builtInCheatsFor(romKey: String): Set<String> =
+        p.getString("builtin_cheats_$romKey", null)?.split(',')?.filter { it.isNotBlank() }?.toSet().orEmpty()
+    fun setBuiltInCheats(romKey: String, names: Set<String>) =
+        p.edit().putString("builtin_cheats_$romKey", names.sorted().joinToString(",")).apply()
+
+    /** QUALITY OF LIFE > OTHER VERSION (HeartGold / SoulSilver): the other version's wild Pokémon too (Gen4World.otherVersionSlots,
+     *  pk_nds_field.cpp). Off unless picked; achievements pause while it's on. */
+    var otherVersion: Boolean
+        get() = p.getBoolean("other_version", false)
+        set(v) = p.edit().putBoolean("other_version", v).apply()
+
     /** LOW HP BEEP / FIELD POISON: the game's own (ON) or turned off by a patch (QuietPatches.kt). */
     var lowHpBeep: Boolean
         get() = p.getBoolean("low_hp_beep", true)
@@ -985,6 +997,18 @@ class Prefs(
     var saveBackupsKeep: Int
         get() = p.getInt("save_backups_keep", 10)   // SaveBackups.KEEP
         set(v) = p.edit().putInt("save_backups_keep", v).apply()
+
+    /** Settings > LIBRARY > AUTO STATE: the resume snapshot written every this many minutes of play too (so a crash or
+     *  a dead battery loses at most that much), 0 = only when the game closes or sleeps (the default; opt-in only). */
+    var autoStateMinutes: Int
+        get() = p.getInt("auto_state_minutes", 0)
+        set(v) = p.edit().putInt("auto_state_minutes", v).apply()
+
+    /** SAVE BACKUPS > WHILE PLAYING: a backup every this many minutes of play too, 0 = only at a game's start (the
+     *  player's choice, off unless picked). */
+    var saveBackupsEvery: Int
+        get() = p.getInt("save_backups_every", 0)
+        set(v) = p.edit().putInt("save_backups_every", v).apply()
 
     /** [file]'s own save folder (the library menu's SAVE FOLDER); null = [SavesLocation.saveFor]'s search. */
     fun romSaveDir(fileName: String): String? = p.getString("romsavedir_${fileName}", null)

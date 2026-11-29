@@ -340,6 +340,52 @@ static std::unordered_map<uint32_t, std::pair<uint32_t, uint32_t>> cartRates;
 static uint32_t checkedData, checkedMap;
 static int checked;
 
+// OTHER VERSION (pk_nds_field_set_other_version): by map header id, the loaded EncounterData's slots that differ between
+// the two versions, (offset, this game's species, the other's); the frames until the next roll.
+struct OtherSlot { uint32_t offset; uint16_t own, other; };
+static std::unordered_map<uint32_t, std::vector<OtherSlot>> otherSlots;
+static int otherRollIn;
+static uint32_t otherRng = 0x9E3779B9u;
+
+void pk_nds_field_set_other_version(const int32_t* quads, int n)
+{
+    otherSlots.clear();
+    for (int i = 0; i < n; i++)
+        otherSlots[(uint32_t) quads[4 * i]].push_back({ (uint32_t) quads[4 * i + 1], (uint16_t) quads[4 * i + 2], (uint16_t) quads[4 * i + 3] });
+    otherRollIn = 0;
+}
+
+// A u16 in RAM, through the aligned word.
+static uint16_t read16(uint32_t (*read32)(uint32_t), uint32_t a)
+{
+    return (uint16_t) (read32(a & ~3u) >> ((a & 2) * 8));
+}
+
+static void write16(uint32_t (*read32)(uint32_t), void (*write32)(uint32_t, uint32_t), uint32_t a, uint16_t v)
+{
+    int shift = (a & 2) * 8;
+    uint32_t w = read32(a & ~3u);
+    write32(a & ~3u, (w & ~(0xFFFFu << shift)) | ((uint32_t) v << shift));
+}
+
+// Every ~2 s on the free field: each differing slot of the loaded table set to one version's species or the other's, a
+// coin flip each, so an encounter's slot is either game's about half the time. Only a slot holding one of the two is
+// touched (the table is that map's), and a new map loads its own table anyway.
+static void rollOtherVersion(uint32_t (*read32)(uint32_t), void (*write32)(uint32_t, uint32_t), uint32_t table, uint32_t map)
+{
+    if (otherSlots.empty() || --otherRollIn > 0) return;
+    otherRollIn = 120;
+    auto it = otherSlots.find(map);
+    if (it == otherSlots.end()) return;
+    for (const OtherSlot& s : it->second) {
+        uint16_t now = read16(read32, table + s.offset);
+        if (now != s.own && now != s.other) continue;
+        otherRng = otherRng * 1664525u + 1013904223u;
+        uint16_t want = (otherRng >> 31) ? s.other : s.own;
+        if (now != want) write16(read32, write32, table + s.offset, want);
+    }
+}
+
 void pk_nds_field_set_rates(const int32_t* triples, int n)
 {
     cartRates.clear();
@@ -1391,6 +1437,8 @@ int pk_nds_field_state(const PkNdsFieldGame* g, uint32_t (*read32)(uint32_t), vo
             }
         }
         if (holding) bits |= PK_NDS_FIELD_WILD_HELD;
+        // OTHER VERSION: the loaded table (HeartGold / SoulSilver's EncounterData, its walking rate first).
+        else if (g->rateBytes) rollOtherVersion(read32, write32, data + g->offGrassRate, map);
     }
     uint32_t avatar = read32(fs + g->offPlayerAvatar);
     if (inMainRam(avatar)) {

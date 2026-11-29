@@ -667,7 +667,7 @@ class LibraryActivity : ComponentActivity() {
     private fun libraryTools(): List<com.pokedaisy.app.companion.ui.LibraryTool> {
         val nf = com.pokedaisy.app.companion.NewFeatures
         return listOf(
-            com.pokedaisy.app.companion.ui.LibraryTool("PATCH", "PATCH A ROM", "Turn a .bps or .xdelta patch into a game", nf.badge(nf.ROM_PATCH)) {
+            com.pokedaisy.app.companion.ui.LibraryTool("PATCH", "PATCH A ROM", "Turn a .bps, .ips, .ups or .xdelta patch into a game", nf.badge(nf.ROM_PATCH)) {
                 pickPatch.launch(arrayOf("*/*"))
             },
             com.pokedaisy.app.companion.ui.LibraryTool("LINK", "LINK PLAY", "Trade and battle between your games", nf.badge(nf.LINK_PLAY)) {
@@ -1895,7 +1895,8 @@ class LibraryActivity : ComponentActivity() {
                 }
                 // A BPS or xdelta patch picked as a ROM file (or opened with the app): PATCH A ROM takes it from here.
                 val head = tmp.inputStream().use { s -> ByteArray(4).also { s.read(it) } }
-                if (BpsPatch.looksLikeBps(head) || XdeltaPatch.looksLikeXdelta(head)) {
+                if (BpsPatch.looksLikeBps(head) || XdeltaPatch.looksLikeXdelta(head) || UpsPatch.looksLikeUps(head) ||
+                    head.size >= 4 && head.copyOfRange(0, 4).decodeToString() == "PATC") {
                     tmp.delete()
                     runOnUiThread { patcher.start(uri, name) }
                     return@Thread

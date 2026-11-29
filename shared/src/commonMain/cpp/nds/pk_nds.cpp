@@ -403,6 +403,8 @@ static void runFrame(bool flushSave)
     const bool gpu = false;
 #endif
     nds->SetKeyMask(~ds->keys & 0xFFF);
+    // L and R held together: the player blows into the microphone (pk_nds_platform.h).
+    pkNdsSetBlowing((ds->keys & 0x300) == 0x300);
     u32 t = touch.load();
     if (t & 0x80000000u) nds->TouchScreen((u16) ((t >> 8) & 0xFF), (u16) (t & 0xFF));
     else nds->ReleaseScreen();
@@ -869,6 +871,12 @@ void pk_nds_set_wild_rates(const int32_t* triples, int n)
 #ifdef PK_NDS_MULTI_CORE
     pk_ndsb_set_wild_rates(triples, n);   // BananaDS's own copy of the field read
 #endif
+}
+
+void pk_nds_set_other_version(const int32_t* quads, int n)
+{
+    // melonDS's field read only: BananaDS keeps its own copy, which doesn't take it (yet).
+    pk_nds_field_set_other_version(quads, n);
 }
 
 int pk_ndsm_set_cheats(const uint32_t* words, int nWords, const int32_t* lengths, int nCheats)
