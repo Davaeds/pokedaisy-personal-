@@ -189,6 +189,10 @@ class HuntCounter {
             battleShinyReported = false
             if (sinceBattle < Int.MAX_VALUE) sinceBattle++
         }
+        // RESETS, back before the gift (a starter's bag, a save from before it): no party at all is a real reading then,
+        // so the Pokémon that joins next is the try. Only while a try is due, so a read of no party mid-game can't make
+        // the whole party look new.
+        if (!inBattle && partyNow.isEmpty() && armed) party = emptyMap()
         // The party: hatches and new members. Read only out of battle (a battle's party is the battle's order).
         if (!inBattle && partyNow.isNotEmpty() && partyNow.all { it.personality != 0L }) {
             val before = party
@@ -210,6 +214,12 @@ class HuntCounter {
 
     companion object {
         private val NONE = Step(0, null)
+        /** Frames the counter may step back without it being a reset (samples aren't in step with frames). */
+        private const val RESET_FRAMES = 120
+
+        /** The game reset itself between two samples: its frame counter (the GBA's gMain one, Gen 1 / 2's play time) went
+         * back by more than [RESET_FRAMES]. 0 = not read (the DS games), never a reset. */
+        fun resetBetween(before: Long, now: Long): Boolean = before > 0 && now > 0 && now + RESET_FRAMES < before
         /** Samples (about a second each) after a battle in which a new party member is taken as caught there. */
         const val JUST_CAUGHT_SAMPLES = 20
     }

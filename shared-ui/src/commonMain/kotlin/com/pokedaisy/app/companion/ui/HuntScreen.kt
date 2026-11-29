@@ -60,10 +60,12 @@ internal fun HuntScreen(
     var picking by remember { mutableStateOf<HuntPick?>(null) }
     var confirm by remember { mutableStateOf<Triple<String, String, () -> Unit>?>(null) }
     val wildHere = rememberWildHere(snapshot)
-    // What a target can be: any shiny, the foes out now, this map's wild Pokémon (SPOILERS on HIDE: the ones seen).
+    // What a target can be: any shiny, the foes out now, this map's wild Pokémon (SPOILERS on HIDE: the ones seen), the
+    // party's (a starter or a gift reset for: it can't be met wild, a beta 1 report) and the one picked before.
     val hiding = com.pokedaisy.app.companion.Spoilers.hiding
-    val targets = remember(snapshot.battleOpponent, wildHere, hiding) {
-        (listOf(0) + snapshot.battleOpponent.map { it.species } + wildHere.orEmpty().filter { !hiding || it.seen }.map { it.species }).distinct()
+    val targets = remember(snapshot.battleOpponent, wildHere, hiding, snapshot.party, hunt?.target) {
+        (listOf(0) + snapshot.battleOpponent.map { it.species } + wildHere.orEmpty().filter { !hiding || it.seen }.map { it.species } +
+            snapshot.party.filter { !it.isEgg && it.species > 0 }.map { it.species } + listOfNotNull(hunt?.target?.takeIf { it != 0 })).distinct()
     }
     val gameOdds = ShinyHunts.gameOdds
     Box(modifier.fillMaxSize()) {
