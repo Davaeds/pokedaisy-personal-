@@ -6,7 +6,7 @@ gen_guide_areas_rom.py writes:
 
     python3 scripts/gen_guide_areas_monomyth.py "<Pokemon Monomyth (v1.2).gba>" [--out FILE] [--rows]
 
-Writes app/src/main/kotlin/com/pokedaisy/app/companion/data/GuideAreasMonomythV12Gen.kt (--out another file, --rows prints
+Writes shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/GuideAreasMonomythV12Gen.kt (--out another file, --rows prints
 the lines instead). gen_guide_areas_rom.py's logic on Emerald's engine with Monomyth's own numbers, every table and
 rule found in the ROM (no address is written here):
 
@@ -46,7 +46,7 @@ import sys
 SHA1 = "742e62ffa5a8d607171fdb8477eb1f417dc36086"
 NAME = "MONOMYTH_V1_2"
 BASE = 0x08000000
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", "src", "main", "kotlin", "com",
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "shared", "src", "commonMain", "kotlin", "com",
                    "pokedaisy", "app", "companion", "data", "GuideAreasMonomythV12Gen.kt")
 MAX_SPECIES = 0x4000  # a var's id (0x4000+) is no species
 MAX_GIFTS_PER_SCRIPT = 5
