@@ -79,6 +79,11 @@ class Prefs(
         set(v) = p.edit().putInt("library_view", v).apply()
 
     /** 0 = list, 1 = grid — Library screen's view-mode toggle. */
+    /** The library's size steps per LIBRARY VIEW (R3 cycles them, [com.pokedaisy.app.companion.LibrarySizes]): "view:step,...". */
+    var librarySizes: String
+        get() = p.getString("library_sizes", "") ?: ""
+        set(v) = p.edit().putString("library_sizes", v).apply()
+
     var libraryViewMode: Int
         get() = p.getInt("library_view_mode", 0).let { if (!com.pokedaisy.app.companion.FlaggedFeatures.modernLook && it > 1) 0 else it }
         set(v) = p.edit().putInt("library_view_mode", v).apply()
@@ -800,6 +805,12 @@ class Prefs(
     var dsBottomCompanion: Boolean
         get() = p.getBoolean("ds_bottom_companion", false)
         set(v) = p.edit().putBoolean("ds_bottom_companion", v).apply()
+
+    /** [dsBottomCompanion] for Mystery Dungeon: Explorers, kept apart: those games play on the DS's lower screen (the upper
+     * one is often black), so they start on the game whatever the Pokémon games were left on (the user's report, 2026-11-29). */
+    var dsBottomCompanionPmd: Boolean
+        get() = p.getBoolean("ds_bottom_companion_pmd", false)
+        set(v) = p.edit().putBoolean("ds_bottom_companion_pmd", v).apply()
 
     /** DS TOUCH SCREEN: a DS game's touch screen on the second display at its own 4:3 with the COMPANION bar under it
      *  (ORIGINAL, false), or stretched over the whole display with a tab for the switch (STRETCH, true). */

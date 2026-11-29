@@ -73,8 +73,8 @@ object RomSupportClassifier {
         if (code in TelemetrySampler.HACK_GAME_CODES) {
             return reader.sha1().let { it in TelemetrySampler.SUPPORTED_HACK_SHA1S && BlockedGames.forSha1(it) == null }
         }
-        if (code == PmdRed.GAME_CODE) return PmdRed.enabled && reader.sha1() == PmdRed.SHA1
-        if (code == PmdRed.EU_CODE) return PmdRed.enabled && reader.sha1() == PmdRed.EU_SHA1
+        if (code == PmdRed.GAME_CODE) return PmdRed.enabled && PmdRed.known(reader.sha1(), europe = false)
+        if (code == PmdRed.EU_CODE) return PmdRed.enabled && PmdRed.known(reader.sha1(), europe = true)
         if (code != "BPRE" && code != "BPEE") return false
         val sha1 = reader.sha1()
         if (BlockedGames.forSha1(sha1) != null) return false

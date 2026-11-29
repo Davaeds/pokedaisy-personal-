@@ -586,7 +586,7 @@ class TelemetrySampler {
             kind = GameKind.PMD_RED
             PmdRed.europe = code == PmdRed.EU_CODE
             if (!PmdRed.enabled) unsupportedRom(reader, code, size, hash, "game code $code isn't a supported Pokémon game")
-            else if (hash != (if (PmdRed.europe) PmdRed.EU_SHA1 else PmdRed.SHA1))
+            else if (!PmdRed.known(hash, PmdRed.europe))
                 unsupportedRom(reader, code, size, hash, "unrecognized Red Rescue Team build (sha1 ${hash?.take(12) ?: "unknown"}…)")
             return
         }

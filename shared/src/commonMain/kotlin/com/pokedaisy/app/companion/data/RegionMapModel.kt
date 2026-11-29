@@ -241,7 +241,7 @@ fun boundlessTownMap(): RegionMapModel? {
     boundlessMap = data to model
     return model
 }
-@Volatile private var boundlessMap: Pair<BoundlessBlack2.Data, RegionMapModel>? = null
+@kotlin.concurrent.Volatile private var boundlessMap: Pair<BoundlessBlack2.Data, RegionMapModel>? = null
 
 private fun gen5TownMap(
     places: List<Gen5TownMapPlace>, sequel: Boolean = false, width: Int = 256, image: String? = null,

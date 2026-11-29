@@ -22,6 +22,7 @@ class KeyEvent(val action: Int = ACTION_DOWN, val keyCode: Int = 0, val repeatCo
         const val KEYCODE_BUTTON_B = 97
         const val KEYCODE_BUTTON_X = 99
         const val KEYCODE_BUTTON_Y = 100
+        const val KEYCODE_BUTTON_THUMBR = 107
         const val KEYCODE_BUTTON_L1 = 102
         const val KEYCODE_BUTTON_R1 = 103
         const val KEYCODE_BUTTON_START = 108

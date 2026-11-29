@@ -224,8 +224,8 @@ font shows in the wizard by itself.
   (`CustomizeLive`) and comes back on SETTINGS' CUSTOMIZE row after; otherwise the split (swapped, one screen, CLOSE COMPANION).
   The game's buttons as bound (`customizeTakes`); leaving the game (pause) closes it with the picks kept. `previewTab` follows the
   step through `CustomizePreview` as from the library.
-- **The rest** (phase 3): PICTURES (COMPANION BACKGROUND, + APP BACKGROUND from the library; ADD A PICTURE opens MY LOOK alone,
-  `SettingsActivity.SCREEN_MY_LOOK`; in a game a line points there), HOME (its cards, tiles that each toggle: `WizardQuestion.multi`),
+- **The rest** (phase 3): PICTURES (COMPANION BACKGROUND, + APP BACKGROUND from the library; ADD A PICTURE opens the picture picker (2026-11-29: MY LOOK alone confused the user),
+  `CustomizeActivity.addPicture`; in a game a line points to MY LOOK), HOME (its cards, tiles that each toggle: `WizardQuestion.multi`),
   BATTLE (BATTLE STYLE, the preview is `BattleStylePreview` since there's no battle), LIBRARY (from the library only: LIBRARY VIEW,
   MENU BAR, MENU BAR SIZE, seen once CUSTOMIZE closes). Settings kept in Prefs go through `CustomizeWizard.prefs` (+ `rev` for
   Compose) and `LookSnapshot`'s new fields; the preview's HOME / battle style read the wizard (`PreviewSettings`). ALL SET's SAVE AS A

@@ -402,5 +402,8 @@
   "Installs PokeDaisy through Obtainium, which keeps it up to date.": "Obtainiumを通してPokeDaisyを入れ、最新に保ちます。",
   "Bug report code": "バグレポートのコード",
   "PD- and 6 letters or digits, as the app shows it.": "PD-のあとに英数字6文字。アプリに出たとおりに入れてください。",
-  "The code the app gave you for a bug report it sent, if you sent one.": "アプリからバグレポートを送ったときに出たコード（送った場合のみ）。"
+  "The code the app gave you for a bug report it sent, if you sent one.": "アプリからバグレポートを送ったときに出たコード（送った場合のみ）。",
+  "iPhone and iPad on iOS 16 or newer, installed with AltStore or SideStore.": "iOS 16以降のiPhoneとiPad。AltStoreかSideStoreでインストールします。",
+  "The app (IPA)": "アプリ（IPA）",
+  "PRE-RELEASE": "プレリリース"
 }

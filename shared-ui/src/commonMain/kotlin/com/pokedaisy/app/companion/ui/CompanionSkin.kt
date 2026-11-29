@@ -1,5 +1,6 @@
 package com.pokedaisy.app.companion.ui
 
+import com.pokedaisy.app.companion.data.isN3ds
 import kotlin.concurrent.Volatile
 
 import androidx.compose.ui.graphics.Color
@@ -625,7 +626,10 @@ object CompanionSkins {
     val gameHue: Float?
         get() {
             val skin = gameSkin
-            if (skin.smooth) return null
+            // A 3DS game's smooth skin keeps its own look in MODERN; in RETRO the pixel menus wear the game's colour
+            // (the user's call, 2026-11-29: RETRO did nothing on a 3DS game with GAME COLORS on).
+            if (skin.smooth) return if (com.pokedaisy.app.companion.ui.theme.AppViews.modern) null
+                else com.pokedaisy.app.companion.ui.theme.hueOf(XyTint.forHud(activeGame).rimBottom)
             if (skin === PIXEL) {
                 // A game with menu colours of its own but no skin: Unbound's purple (its style palette's, in RETRO).
                 if (override == null && (!OptionColors.inGame || !enabled)) return null
@@ -660,8 +664,14 @@ object CompanionSkins {
         get() = run {
             // [override] (previews) goes through [gameSkin], so a preview in VIEW MODERN shows MODERN in the game's colours.
             val game = gameSkin
-            if (!com.pokedaisy.app.companion.ui.theme.AppViews.modern) game else if (game.smooth) game else MODERN
+            if (!com.pokedaisy.app.companion.ui.theme.AppViews.modern) { if (game.smooth) PIXEL else game }
+            else if (game.smooth) game else MODERN
         }
+
+    /** A 3DS game is up with IN GAME on GAME COLORS: its own backdrop and party colours. On MY THEME it has the app's
+     * (the user's call, 2026-11-29: MY THEME still showed X's green backdrop and party). */
+    val n3dsOwnLook: Boolean
+        get() = gameSkin.smooth && activeGame.isN3ds
 
     /** VIEW MODERN: after Pokemon X / Y and the games since - white cards on a soft page, hairline rims and soft shadows,
      * large smooth corners, gradient keys, Nunito, no text shadows. Its menus' build is [UiStyle.MODERN]'s palette (keys,

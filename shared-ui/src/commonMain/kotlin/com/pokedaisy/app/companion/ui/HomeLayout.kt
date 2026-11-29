@@ -56,6 +56,9 @@ object HomeLayouts {
 
     /** Room between two things, and round the whole. */
     const val GAP = 4f
+    /** Round the whole tab: none, the tab's own padding is the other tabs' (the user's call, 2026-11-29: HOME's own 4
+     * on top of it looked too big). */
+    const val EDGE = 0f
     /** A window's frame and padding, each side (OptionListWindow's, a little over). */
     const val FRAME = 6f
     /** Past this width / height the room is WIDE (the Duo's 4:3 companion, ~1.6, stays STANDARD). */
@@ -113,15 +116,15 @@ object HomeLayouts {
         }
         val labels = shape != Shape.COMPACT
         val tileMin = if (labels) TILE_MIN_W else TILE_MIN_W_ICON
-        // Tiles as wide as six (or as many as fit) would be, so a few don't stretch; fewer than that are centred (the user's call).
-        val capacity = min(com.pokedaisy.app.companion.HomeTab.MAX_SHORTCUTS, floor((w - 2 * GAP + GAP) / (tileMin + GAP)).toInt()).coerceAtLeast(1)
-        val tileW = (w - 2 * GAP - (capacity - 1) * GAP) / capacity
+        // The shortcuts share the tab's whole width, however many there are (the user's call, 2026-11-29: a few centred at six's
+        // width looked lost).
+        val capacity = min(com.pokedaisy.app.companion.HomeTab.MAX_SHORTCUTS, floor((w - 2 * EDGE + GAP) / (tileMin + GAP)).toInt()).coerceAtLeast(1)
         val shortcutCount = min(shortcuts, capacity).coerceAtLeast(0)
+        val tileW = if (shortcutCount > 0) (w - 2 * EDGE - (shortcutCount - 1) * GAP) / shortcutCount else 0f
         val stripH = if (shortcutCount > 0) shortcutHeight(labels, t) else 0f
-        val stripW = shortcutCount * tileW + (shortcutCount - 1) * GAP
-        val strip = if (shortcutCount > 0) Box(GAP + (w - 2 * GAP - stripW) / 2, h - GAP - stripH, stripW, stripH) else null
-        // The cards' room: the tab, less its edge gap and the shortcuts.
-        val room = Box(GAP, GAP, w - 2 * GAP, (strip?.y ?: (h - GAP)) - (if (strip != null) GAP else 0f) - GAP)
+        val strip = if (shortcutCount > 0) Box(EDGE, h - EDGE - stripH, w - 2 * EDGE, stripH) else null
+        // The cards' room: the tab, less its edge and the shortcuts.
+        val room = Box(EDGE, EDGE, w - 2 * EDGE, (strip?.y ?: (h - EDGE)) - (if (strip != null) GAP else 0f) - EDGE)
         val party = HomeCard.PARTY in cards
         val map = HomeCard.MAP in cards && mapPicture
         val smalls = cards.filter { !it.big || it == HomeCard.MAP && !mapPicture }

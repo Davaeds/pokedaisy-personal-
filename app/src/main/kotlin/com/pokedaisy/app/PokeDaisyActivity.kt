@@ -1573,6 +1573,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private fun dayNightSupported() = ::engine.isInitialized && engine.playback.dayNightSupported
     /** The game running is a DS cart (melonDS): two screens, touch, X / Y ([loadRom]). */
     @Volatile private var romIsNds = false
+    /** A Mystery Dungeon: Explorers cart: its lower screen is where it's played ([Prefs.dsBottomCompanionPmd]). */
+    @Volatile private var romPmdExplorers = false
     /** The game running is a 3DS cart (Azahar, [n3ds]): no EmulatorEngine game (the engine stays idle), DS LAYOUT for
      * its two screens ([load3ds], docs/3DS_GAMES_PLAN.md). */
     @Volatile private var romIs3ds = false
@@ -2344,7 +2346,23 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         fromFrontend = intent?.getBooleanExtra(EXTRA_FROM_FRONTEND, false) ?: false
         pendingFixtureDump = intent?.getStringExtra(EXTRA_DUMP_FIXTURE)?.let { File(it).apply { mkdirs() } }
         forceFixtureDump = intent?.getBooleanExtra(EXTRA_DUMP_FIXTURE_FORCE, false) ?: false
+        showStartCover(r)
         loadRom(r)
+    }
+
+    /** The game's name and a spinner over its screen until it draws ([GameStartCover]). */
+    private val startCover by lazy { GameStartCover(this) }
+
+    private fun showStartCover(romFile: File?) {
+        val name = romFile?.let { runCatching { GameTitles.label(this, Prefs(this), it) }.getOrNull() }
+        startCover.show(name) { gameFrames() }
+    }
+
+    /** Frames the running game has drawn: the 3DS core's, else the engine's. */
+    private fun gameFrames(): Long = when {
+        n3ds != null -> runCatching { com.pokedaisy.app.n3ds.N3dsNative.frames() }.getOrDefault(0L)
+        ::engine.isInitialized -> engine.framesRun
+        else -> 0L
     }
 
     /**
@@ -2431,6 +2449,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         romIsNds = nds
         if (::portraitPanel.isInitialized) portraitPanel.ds = nds
         val ndsCode = if (nds) RomIdentity.ndsGameCode(r).orEmpty() else ""
+        // Mystery Dungeon: Explorers (Sky C2S*, Time YFT*, Darkness YFY*): played on the DS's lower screen.
+        romPmdExplorers = nds && ndsCode.take(3) in setOf("C2S", "YFT", "YFY")
         romOrigin = nds && ndsCode == com.pokedaisy.app.companion.data.OriginHeartGold.CODE &&
             com.pokedaisy.app.companion.data.OriginHeartGold.matches(r.toOkioPath())
         // Retail only: the hacks that keep a retail header (and code) weren't tried with the jobs or the hooks.
@@ -2831,6 +2851,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             fromFrontend = intent.getBooleanExtra(EXTRA_FROM_FRONTEND, false)
             val next = intent.getStringExtra(LibraryActivity.EXTRA_ROM)?.let(::File)?.takeIf { it.isFile }
             if (next != null && next.absolutePath != rom?.absolutePath) {
+                showStartCover(next)
                 val running = ::engine.isInitialized && engine.running
                 if (running) {
                     view.unbindCoreBlocking()   // see restartGame
@@ -3561,7 +3582,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     @androidx.compose.runtime.Composable
     private fun dsOrCompanion(companion: @androidx.compose.runtime.Composable () -> Unit) {
-        if (dsOneScreen.value) DsTouchPane(Prefs(this).dsBottomCompanion, { on -> Prefs(this).dsBottomCompanion = on }, companionButtonShown.value, companion)
+        if (dsOneScreen.value) DsTouchPane(
+            if (romPmdExplorers) Prefs(this).dsBottomCompanionPmd else Prefs(this).dsBottomCompanion,
+            { on -> if (romPmdExplorers) Prefs(this).dsBottomCompanionPmd = on else Prefs(this).dsBottomCompanion = on },
+            companionButtonShown.value, companion,
+        )
         else companion()
     }
 
@@ -3850,7 +3875,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             v.post { n3ds?.surfacesChanged() }
         }
         return NdsBottomHost(
-            ctx, companion, Prefs(this).dsBottomCompanion, onSwitch = { on -> Prefs(this).dsBottomCompanion = on },
+            ctx, companion,
+            if (romPmdExplorers) Prefs(this).dsBottomCompanionPmd else Prefs(this).dsBottomCompanion,
+            onSwitch = { on -> if (romPmdExplorers) Prefs(this).dsBottomCompanionPmd = on else Prefs(this).dsBottomCompanion = on },
             fill = Prefs(this).dsTouchFill, switchShown = Prefs(this).companionTab, screen = screen, releaseTouch = { n3ds?.releaseTouch() ?: MgbaCore.pkNdsTouch(false, 0, 0) },
         ).also { dsBottom = it }
     }
@@ -4094,7 +4121,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             return
         }
         when (val ready = com.pokedaisy.app.n3ds.N3dsSaves.prepare(this, header.titleId)) {
-            is com.pokedaisy.app.n3ds.N3dsSaves.Ready.Refused -> { showHud(ready.reason); return }
+            is com.pokedaisy.app.n3ds.N3dsSaves.Ready.Refused -> { startCover.hide(); showHud(ready.reason); return }
             com.pokedaisy.app.n3ds.N3dsSaves.Ready.Ok -> Unit
         }
         romData = romFile
@@ -4114,7 +4141,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val session = com.pokedaisy.app.n3ds.N3dsSession(
             this, romFile, header.titleId, input,
             onSnapshot = { telemetry.publish(it) },
-            onEnded = { status -> if (status != 0 && n3ds != null) showHud(com.pokedaisy.app.companion.i18n.tr("The 3DS game stopped.")) },
+            onEnded = { status -> if (status != 0 && n3ds != null) { startCover.hide(); showHud(com.pokedaisy.app.companion.i18n.tr("The 3DS game stopped.")) } },
             // The touch screen's surface is laid out where DS LAYOUT places it or on the second display; elsewhere
             // (upright phones, for now) Azahar draws both screens on the one surface.
             wantsTouchSurface = { dsStageOn || n3dsTouchOnSecond },
@@ -4161,9 +4188,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         n3dsOnField.value = false
         n3dsFieldHeld.value = false
         n3dsTopRect.value = null
-        session.stop()
-        (session.topView.parent as? android.view.ViewGroup)?.removeView(session.topView)
-        (session.touchView.parent as? android.view.ViewGroup)?.removeView(session.touchView)
+        // The views go once Azahar has let go of their surfaces (stop waits for it off the UI thread).
+        session.stop {
+            (session.topView.parent as? android.view.ViewGroup)?.removeView(session.topView)
+            (session.touchView.parent as? android.view.ViewGroup)?.removeView(session.touchView)
+        }
         if (::stage.isInitialized) stage.viewport.gameCover = null
         if (::dsTouchView.isInitialized) dsTouchView.getChildAt(0)?.visibility = View.VISIBLE
         view.visibility = View.VISIBLE

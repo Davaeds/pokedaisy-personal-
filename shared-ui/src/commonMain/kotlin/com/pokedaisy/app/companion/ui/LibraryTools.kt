@@ -141,7 +141,7 @@ fun LibraryNav(
     /** MENU BAR's other edge: the rail down the right ([vertical]), the bar along the top (else). */
     far: Boolean = false,
     onPick: (LibrarySection) -> Unit,
-) {
+) { KeepCaps {
     val u = m.u
     // A short screen (the RG DS), or MENU BAR SIZE COMPACT: the icons alone, smaller, so the rail is a strip and the games
     // get the width.
@@ -202,7 +202,7 @@ fun LibraryNav(
             items(Modifier.weight(1f))
         }
     }
-}
+}}
 
 @Composable
 private fun NavItem(
@@ -229,7 +229,8 @@ private fun NavItem(
             .keyDrivenFocus()
             .soundClickable(interactionSource = interaction, indication = null, onClick = onClick)
             .semantics { contentDescription = label }
-            .padding(vertical = u * if (short) 4 else 5, horizontal = u * 3),
+            // COMPACT (not a short screen): a little more room round its larger icon (the user's call, 2026-11-29).
+            .padding(vertical = u * if (LocalShortScreen.current) 4 else 5, horizontal = u * if (short && !LocalShortScreen.current) 4 else 3),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -262,13 +263,15 @@ private fun ModernNavItem(
 ) {
     val u = m.u
     val accent = OptionColors.value
+    // MENU BAR SIZE COMPACT: the pill narrower round its glyph, the rail with it (the user's call, 2026-11-29).
+    val compact = com.pokedaisy.app.companion.ui.theme.CustomLook.menuBarCompact
     Box(
         modifier
             .gbaFocusRing(focused, androidx.compose.foundation.shape.RoundedCornerShape(u * 6))
             .keyDrivenFocus()
             .soundClickable(interactionSource = interaction, indication = null, onClick = onClick)
             .semantics { contentDescription = label }
-            .padding(vertical = u * 4, horizontal = u * 3),
+            .padding(vertical = u * 4, horizontal = u * if (compact) 1 else 3),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -278,12 +281,12 @@ private fun ModernNavItem(
                 LibrarySection.SETTINGS -> ModernGlyph.SETTINGS
             }
             Box(
-                Modifier.size(u * NAV_ICON * 1.5f, u * NAV_ICON * 0.95f).drawBehind {
+                Modifier.size(u * NAV_ICON * (if (compact) 1.1f else 1.5f), u * NAV_ICON * 0.95f).drawBehind {
                     if (on) drawRoundRect(OptionColors.rowSelected, cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f))
                 },
                 contentAlignment = Alignment.Center,
             ) { ModernIcon(glyph, if (on) accent else OptionColors.muted, Modifier.size(u * NAV_ICON * 0.68f)) }
-            if (!com.pokedaisy.app.companion.ui.theme.CustomLook.menuBarCompact) {
+            if (!compact) {
                 Spacer(Modifier.height(u * 3))
                 GbaText(label, if (on) accent else OptionColors.muted, Color.Transparent, small, bold = true)
             }
@@ -302,7 +305,7 @@ private val TOOL_CARD_MIN: Dp = 300.dp
 private const val NAV_ICON = 36
 
 /** MENU BAR SIZE COMPACT's icons (not a short screen), in GBA pixels. */
-private const val COMPACT_ICON = 24
+private const val COMPACT_ICON = 29
 
 /** The rail's and tool cards' icons on a short screen ([LocalShortScreen]), in GBA pixels: the 32-pixel drawings a screen
  * pixel each on the RG DS. */
@@ -734,7 +737,7 @@ internal object ToolIcons {
 fun ToolHeader(
     title: String, toolId: String?, m: GbaTextMetrics, trailing: String? = null, onBack: (() -> Unit)? = null,
     margin: androidx.compose.ui.unit.Dp = 16.dp,
-) {
+) { KeepCaps {
     val big = rememberGbaTextMetrics(1.5f)
     val gap = m.u * 4
     LibraryHeaderBar(
@@ -754,4 +757,4 @@ fun ToolHeader(
     ) {
         trailing?.let { GbaText(it, OptionColors.headerText, OptionColors.headerShadow, m, maxLines = 1) }
     }
-}
+}}

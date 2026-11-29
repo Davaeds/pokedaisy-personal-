@@ -2,6 +2,7 @@
 
 package render
 
+import com.pokedaisy.app.companion.data.isN3ds
 import com.pokedaisy.app.companion.ui.RomPatchFlow
 import okio.Path.Companion.toPath
 import kotlinx.datetime.plus
@@ -1953,6 +1954,13 @@ fun main(args: Array<String>) {
     val only = args.getOrElse(1) { "" }.split(",").filter { it.isNotBlank() }
     val game = GameKind.valueOf(System.getProperty("game") ?: "FIRERED")
     activeGame = game
+    // -PgameLook=GAME / THEME: a game up with LOOK > IN GAME on GAME COLORS / MY THEME (the 3DS games' skins and party).
+    System.getProperty("gameLook").orEmpty().takeIf { it.isNotBlank() }?.let {
+        com.pokedaisy.app.companion.ui.OptionColors.inGame = true
+        com.pokedaisy.app.companion.ui.CompanionSkins.enabled = it == "GAME"
+    }
+    // A 3DS game's HOME MAP card: a Town Map spot as the 3DS session gives one (no cart art here: its blue and the dot).
+    if (game.isN3ds) com.pokedaisy.app.companion.ui.XyMapNow.spot = com.pokedaisy.app.companion.ui.XyMapSpot("missing.png", null, 320, 210, 212f, 145f, 15f, 8f)
     // -PgameText=EMERALD_LEGACY: Emerald Legacy runs as EMERALD under its own text key (its names, config, fixture).
     System.getProperty("gameText").orEmpty().takeIf { it.isNotBlank() }?.let { com.pokedaisy.app.companion.data.romGameCode = it }
     // -Plang=FR: the app's text in another language (saved like the LANGUAGE setting, which the activities re-apply).
@@ -3234,6 +3242,10 @@ fun main(args: Array<String>) {
         },
         Shot("library-tools", tw, th, td, activity { platformLibrary(); LibraryActivity() }) { pickLibraryView("GRID") },
         Shot("library-tools-open", tw, th, td, activity { platformLibrary(); LibraryActivity().apply { toolsOpen = true } }),
+        // MENU BAR SIZE COMPACT: the rail's icons alone.
+        Shot("library-tools-compact", tw, th, td, activity { platformLibrary(); LibraryActivity().apply { toolsOpen = true } }) {
+            com.pokedaisy.app.companion.ui.theme.CustomLook.changeMenuBar(compact = true)
+        },
         Shot("library-tools-phone", 1080, 2400, 2.625f, activity { platformLibrary(); LibraryActivity() }),
         Shot("library-tools-phone-open", 1080, 2400, 2.625f, activity { platformLibrary(); LibraryActivity().apply { toolsOpen = true } }),
         // LINK PLAY's setup list (LinkActivity can't render here): one game picked, ADD A GAME as a button under it.
@@ -3545,6 +3557,8 @@ fun main(args: Array<String>) {
             com.pokedaisy.app.companion.ui.theme.CustomLook.changeTabBar(place = com.pokedaisy.app.companion.ui.theme.TabBarPlace.LEFT)
         }),
         Shot("customize-bottom", 1240, 1080, 2.625f, customizeBottom(0)),
+        // LIBRARY's step: the library itself in small on the preview screen.
+        Shot("customize-bottom-library", 1240, 1080, 2.625f, customizeBottom(8)),
         Shot("customize-bottom-tabbar", 1240, 1080, 2.625f, customizeBottom(5) {
             com.pokedaisy.app.companion.ui.theme.CustomLook.changeTabBar(place = com.pokedaisy.app.companion.ui.theme.TabBarPlace.TOP)
         }),
@@ -3800,6 +3814,15 @@ fun main(args: Array<String>) {
         }) { onNodeWithText("DS CPU BOOST").performScrollTo() },
         Shot("library-grid", tw, th, td, activity { LibraryActivity() }) {
             pickLibraryView("GRID")
+        },
+        // R3's sizes (LibrarySizes): the grid 7 across, the list a size up and a size down, SPOTLIGHT 4 across.
+        Shot("library-grid-r3", tw, th, td, activity { Prefs(android.content.Context()).librarySizes = "1:2"; LibraryActivity() }) {
+            pickLibraryView("GRID")
+        },
+        Shot("library-list-r3", tw, th, td, activity { Prefs(android.content.Context()).librarySizes = "0:1"; LibraryActivity() }),
+        Shot("library-list-r3-small", tw, th, td, activity { Prefs(android.content.Context()).librarySizes = "0:-1"; LibraryActivity() }),
+        Shot("library-spotlight-r3", tw, th, td, activity { platformLibrary(); Prefs(android.content.Context()).librarySizes = "4:-1"; LibraryActivity() }) {
+            pickLibraryView("SPOTLIGHT"); mainClock.advanceTimeBy(800)
         },
         // Long-pressing a library tile opens its options. Taller than the screen so the first row of tiles is whole.
         Shot("library-grid-menu", tw, th * 2, td, activity { LibraryActivity() }) {
@@ -4531,6 +4554,7 @@ fun main(args: Array<String>) {
             com.pokedaisy.app.companion.data.randomizedRetail = null // only the randomized shots set it
             // SETTINGS' DESCRIPTIONS / GROUP TABS are process-wide: each shot starts with both shown.
             com.pokedaisy.app.companion.ui.SettingsLook.descriptions = true
+            Prefs(android.content.Context()).librarySizes = ""; com.pokedaisy.app.companion.LibrarySizes.load("")
             com.pokedaisy.app.companion.ui.SettingsLook.tabs = true
             Prefs(android.content.Context()).setBetaUpdates(false) // only settings-beta-updates-on turns it on
             com.pokedaisy.app.companion.WildPins.endPreview() // only the WILD PIN shots set it

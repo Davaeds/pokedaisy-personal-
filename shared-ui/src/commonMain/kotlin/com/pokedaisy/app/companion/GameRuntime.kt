@@ -397,7 +397,10 @@ class GameRuntime(
         if (nds && unblocked && !fieldReadable && bits and GameField.KNOWN != 0) fieldReadable = true
         // START, dialogue and cutscenes retain the overworld callback. Native field reads know when the game
         // owns its controls or text layer; presentation can step aside without changing queued field-job ownership.
-        val fieldWindow = gba && bits and (GameField.LOCKED or GameField.BATTLE or GameField.WINDOW) != 0
+        // A DS game's text box or script menu (the field read's TEXT: an event with the text layer drawn; a warp or a door
+        // alone isn't one) too: the HUD stayed over Black 2's PC text and menu (the user's report, 2026-11-29).
+        val fieldWindow = gba && bits and (GameField.LOCKED or GameField.BATTLE or GameField.WINDOW) != 0 ||
+            nds && bits and (GameField.TEXT or GameField.BATTLE or GameField.MENU) != 0
         val nextSettled = unblocked && session.onField && !fieldWindow
         if (settledOnField != nextSettled) settledOnField = nextSettled
         if (!fieldMovesReadable && bits and GameField.AVATAR != 0) fieldMovesReadable = true

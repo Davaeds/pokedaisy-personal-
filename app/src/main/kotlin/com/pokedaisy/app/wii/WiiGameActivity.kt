@@ -63,6 +63,8 @@ import kotlin.math.abs
 class WiiGameActivity : ComponentActivity() {
 
     companion object {
+        /** The last disc's shutdown (onDestroy), which the next disc's game thread waits for. */
+        @Volatile private var stopping: Thread? = null
         /** The disc image's path. */
         const val EXTRA_DISC = "disc"
         /** Debug builds: a Dolphin state loaded once the game runs (a battle from native-capture/wii_dump). */
@@ -176,8 +178,14 @@ class WiiGameActivity : ComponentActivity() {
             addView(ComposeView(this@WiiGameActivity).also { windowView = it }.apply { setContent { AppTheme { Window() } } })
         })
         if (com.pokedaisy.app.BuildConfig.DEBUG) registerDebugInput()
+        // The disc's name and a spinner until Dolphin draws (a disc takes a few seconds to boot).
+        startCover.show(runCatching { com.pokedaisy.app.GameTitles.label(this, com.pokedaisy.app.Prefs(this), disc) }.getOrNull()) {
+            if (running) runCatching { WiiNative.frames() }.getOrDefault(0L) else 0L
+        }
         start(disc)
     }
+
+    private val startCover by lazy { com.pokedaisy.app.GameStartCover(this) }
 
     private fun start(disc: File) {
         // No console keys are built in: without the player's keys.bin the disc can't be read (the library asks for it).
@@ -190,6 +198,8 @@ class WiiGameActivity : ComponentActivity() {
         val gameId = WiiDisc.gameId(disc)
         this.gameId = gameId
         gameThread = thread(name = "pokedaisy-wii") {
+            // The disc before this one may still be shutting down (onDestroy): Dolphin is one per process.
+            runCatching { stopping?.join(10_000) }
             if (gameId != null) runCatching { WiiFiles.backupSave(this, gameId) }
                 .onFailure { Log.w(TAG, "save backup failed", it) }
             if (!initialised) {
@@ -582,9 +592,18 @@ class WiiGameActivity : ComponentActivity() {
         }
     }
 
+    /** Dolphin's pause waits for its CPU thread to stop at a safe point, which can take longer than Android lets the UI
+     * thread wait (2026-11-29: an ANR leaving Battle Revolution for another game). One thread, so pause and resume keep
+     * their order. */
+    private val pauseThread = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "pokedaisy-wii-pause") }
+
+    private fun pauseGame(paused: Boolean) {
+        pauseThread.execute { runCatching { if (running) WiiNative.setPaused(paused) } }
+    }
+
     override fun onPause() {
         super.onPause()
-        if (running) WiiNative.setPaused(true)
+        if (running) pauseGame(true)
         presentation?.dismiss()
         presentation = null
     }
@@ -595,16 +614,22 @@ class WiiGameActivity : ComponentActivity() {
         activeGame = GameKind.PLATINUM
         battleRevolution = true
         OptionColors.inGame = true
-        if (running) WiiNative.setPaused(false)
+        if (running) pauseGame(false)
         showSecondScreen()
     }
 
     override fun onDestroy() {
-        if (running) WiiNative.stop()
+        val wasRunning = running
         running = false
-        gameThread?.join(5000)
-        audioThread?.join(1000)
-        sampleThread?.join(1000)
+        // Dolphin's shutdown off the UI thread (it can take seconds); the next disc's game thread waits for it.
+        val game = gameThread
+        val audio = audioThread
+        val sample = sampleThread
+        stopping = thread(name = "pokedaisy-wii-stop") {
+            if (wasRunning) WiiNative.stop()
+            runCatching { game?.join(8000); audio?.join(1000); sample?.join(1000) }
+        }
+        pauseThread.shutdown()
         battleRevolution = false
         debugInput?.let { unregisterReceiver(it) }
         super.onDestroy()

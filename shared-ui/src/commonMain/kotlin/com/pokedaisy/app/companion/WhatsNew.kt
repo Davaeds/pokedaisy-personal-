@@ -38,6 +38,7 @@ object WhatsNew {
     /** Newest first. */
     val RELEASES: List<Notes> by lazy {
         listOf(
+            NOTES_1_7_0,
             hotfix(
                 "1.6.2.2", NOTES_1_6_2,
                 "1.6.2.2 HOTFIX: updates now come from pokedaisy.com, and games open again on the Anbernic RG Rotate.",
@@ -48,6 +49,37 @@ object WhatsNew {
             hotfix("1.5.0.1", NOTES_1_5_0, "1.5.0.1 HOTFIX: turning a Samsung Galaxy sideways no longer closes the game."),
         ) + OLDER
     }
+
+    private val NOTES_1_7_0 = Notes(
+        "1.7.0",
+        listOf(
+            Section(
+                NEW,
+                listOf(
+                    "3DS games: Pokémon X, Y, Omega Ruby, Alpha Sapphire, Sun and Moon, with their party, bag and map on the companion.",
+                    "Mystery Dungeon: Red Rescue Team and Explorers of Sky, Time and Darkness, with TEAM, DUNGEON and JOBS.",
+                    "New games: Boundless Black 2, Generation 3 Evolved, Heart and Soul Legends and Green in English.",
+                    "VIEW MODERN: a new look after the newer games, on every screen.",
+                    "CUSTOMIZE: set up your look step by step, with a live preview.",
+                    "MY LOOK: your own themes, pictures, moving backgrounds and fonts.",
+                    "HOME tab: your party, map and trainer at a glance, with shortcuts to every tab.",
+                    "SHINY HUNT and SPOILERS: count your hunts, and keep what's ahead hidden.",
+                    "MISSIONS: Unbound's mission log and the quest menus of other hacks.",
+                    "Save editor: ROM hacks' saves, PAL PARK, POKé TRANSFER and your whole COLLECTION.",
+                    "PATCH A ROM: .xdelta patches too, and X and Y Legacy made from your own games.",
+                    "Bug reports and offline achievements: SEND A BUG REPORT in SETTINGS, and RetroAchievements offline through RAOfflineProxy.",
+                ),
+            ),
+            Section(
+                FIXES,
+                listOf(
+                    "Starting a game: its name and a spinner show until it's up, instead of a frozen screen.",
+                    "3DS games: switching from one to another no longer gets stuck or freezes the app.",
+                    "Library: R3 changes the size of the games, and 3DS games have their own colour.",
+                ),
+            ),
+        ),
+    )
 
     private val NOTES_1_6_2 = Notes(
         "1.6.2",

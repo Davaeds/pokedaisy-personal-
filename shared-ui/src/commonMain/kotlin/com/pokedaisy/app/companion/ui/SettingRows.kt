@@ -74,11 +74,13 @@ class SettingRow(
     val labelWeight: Float? = null,
     val setting: SharedSetting? = null,
     val requiresGameSupport: Boolean = false,
+    /** The [subtitle] stays with DESCRIPTIONS hidden: a row that can't be understood without it (MY LOOK's SIDE BARS). */
+    val alwaysSubtitle: Boolean = false,
     val onClick: () -> Unit,
 ) {
     /** The same row with another [subtitle] (SETTINGS FOR's "Set for this game only"). */
     fun withSubtitle(subtitle: String?) = SettingRow(label, value, badge, header, enabled, labelBadge, labelIcon, iconPixels,
-        subtitle, keywords, opensPage, featured, slider, labelWeight, setting, requiresGameSupport, onClick)
+        subtitle, keywords, opensPage, featured, slider, labelWeight, setting, requiresGameSupport, alwaysSubtitle, onClick)
 }
 
 /**
@@ -628,7 +630,7 @@ fun TabRail(
     /** The tabs' text size against a GBA pixel. */
     textScale: Float = 1f,
     onSelect: (Int) -> Unit,
-) {
+) { KeepCaps {
     val small = rememberGbaTextMetrics(textScale)
     // A MENU STYLE: folder tabs on the window's left side, touching, the open one running into the window (MODERN: its own
     // smooth folder tabs, square where they meet the window, a hair apart).
@@ -664,7 +666,7 @@ fun TabRail(
             else GroupTab(label, i == selected, small, tabMin) { onSelect(i) }
         }
     }
-}
+}}
 
 /** Explanatory text in its own small window, above a page's list (top-screen Settings' pages). */
 @Composable
@@ -685,9 +687,9 @@ fun PageHint(text: String, m: GbaTextMetrics, small: GbaTextMetrics) {
 @Composable
 private fun FolderTab(
     label: String, selected: Boolean, m: GbaTextMetrics, minHeight: androidx.compose.ui.unit.Dp, focusable: Boolean, onClick: () -> Unit,
-) {
+) { KeepCaps {
     val u = m.u
-    val style = OptionColors.style ?: return GroupTab(label, selected, m, minHeight, onClick)
+    val style = OptionColors.style ?: return@KeepCaps GroupTab(label, selected, m, minHeight, onClick)
     val layers = OptionColors.listLayers
     val frame = layers.sumOf { it.second }
     // The open tab solid in the header's colour (the user's call, 2026-11-19), the others the section bands' lighter one.
@@ -724,7 +726,7 @@ private fun FolderTab(
         if (selected) GbaText(label, OptionColors.headerText, OptionColors.headerShadow, m, bold = gameBoldLabels())
         else GbaText(label, OptionColors.label, OptionColors.labelShadow, m, bold = gameBoldLabels())
     }
-}
+}}
 
 /** VIEW MODERN's [TabRail] tab: a folder tab on the window's side ([drawModernFolderTab]), the open one the window's paper
  * with blue words, the others a pale blue with the list's. */
@@ -817,7 +819,7 @@ private fun GroupedRowsList(
     val subtitleLine = if (gameScale == 1f) m.lineHeight else subtitleMetrics(m).lineHeight + m.u * 2
     // DESCRIPTIONS hidden ([SettingsLook]): rows go without their grey line.
     val descriptions = SettingsLook.descriptions
-    fun subtitleOf(row: SettingRow) = row.subtitle?.takeIf { descriptions }
+    fun subtitleOf(row: SettingRow) = row.subtitle?.takeIf { descriptions || row.alwaysSubtitle }
     fun heightOf(row: SettingRow) = (if (subtitleOf(row) != null) rowHeight + subtitleLine else rowHeight + m.u * ONE_LINE_ROW_EXTRA)
         // A big icon: its size and a few pixels over and under it.
         .let { if (row.iconPixels > 0) maxOf(it, m.u * (row.iconPixels + 8)) else it }
@@ -914,7 +916,7 @@ fun GroupTitleLine(label: String, m: GbaTextMetrics, first: Boolean, modifier: M
 @Composable
 internal fun StyledGroupTitle(
     label: String, m: GbaTextMetrics, first: Boolean, style: com.pokedaisy.app.companion.ui.theme.UiStylePalette, modifier: Modifier,
-) {
+) { KeepCaps {
     val u = m.u
     val fill = OptionColors.tint(style.sectionFill)
     val small = rememberGbaTextMetrics(1f)
@@ -926,7 +928,7 @@ internal fun StyledGroupTitle(
             .drawBehind { drawPixelRoundRect(fill, radius = u.toPx() * 3, step = u.toPx()) }
             .padding(horizontal = u * 6, vertical = u * 2),
     )
-}
+}}
 
 /** GBA pixels added under a [GroupedRows] row without a subtitle. */
 private const val ONE_LINE_ROW_EXTRA = 2

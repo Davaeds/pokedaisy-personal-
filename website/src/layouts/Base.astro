@@ -122,7 +122,7 @@ const petals = [[4, 22, 1, 0, 22], [91, 10, 2, 4, 26], [70, 62, 1, 9, 24], [10, 
       (function () {
         var root = document.documentElement;
         root.classList.add('js');
-        var DESKTOP = { xs: 16, s: 22, m: 26, l: 36, xl: 52, xxl: 80, px: 3 };
+        var DESKTOP = { xs: 16, s: 19, m: 22, l: 30, xl: 44, xxl: 68, px: 3 };
         var PHONE = { xs: 16, s: 19, m: 20, l: 28, xl: 34, xxl: 64, px: 2 };
         function snap() {
           var r = window.devicePixelRatio || 1;
@@ -318,16 +318,16 @@ const petals = [[4, 22, 1, 0, 22], [91, 10, 2, 4, 26], [70, 62, 1, 9, 24], [10, 
        pixels for the zoom in use; these are its targets (and what shows without JS). */
     --px: 3px;
     --t-xs: 16px;
-    --t-s: 22px;
-    --t-m: 26px;
-    --t-l: 36px;
-    --t-xl: 52px;
-    --t-xxl: 80px;
+    --t-s: 19px;
+    --t-m: 22px;
+    --t-l: 30px;
+    --t-xl: 44px;
+    --t-xxl: 68px;
     /* The reading font's sizes: paragraphs (m), their small print (s, xs) and a hero's lead (l). */
-    --r-l: 21px;
-    --r-m: 18px;
-    --r-s: 16px;
-    --r-xs: 14px;
+    --r-l: 19px;
+    --r-m: 17px;
+    --r-s: 15px;
+    --r-xs: 13px;
     --font-pixel: 'Pixel Operator', 'PixelMplus JP', 'Galmuri KO', monospace;
     --font-ui: 'Rubik', 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Apple SD Gothic Neo', sans-serif;
     --font-read: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Apple SD Gothic Neo', sans-serif;
@@ -369,7 +369,7 @@ const petals = [[4, 22, 1, 0, 22], [91, 10, 2, 4, 26], [70, 62, 1, 9, 24], [10, 
     :root { --px: 2px; --t-s: 19px; --t-m: 20px; --t-l: 28px; --t-xl: 34px; --t-xxl: 64px; --r-l: 19px; --r-m: 17px; --r-s: 15px; --r-xs: 13px; }
   }
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; scroll-padding-top: 96px; }
+  html { scroll-behavior: smooth; scroll-padding-top: 80px; }
   html, body { margin: 0; }
   body {
     min-height: 100vh;
@@ -429,7 +429,7 @@ const petals = [[4, 22, 1, 0, 22], [91, 10, 2, 4, 26], [70, 62, 1, 9, 24], [10, 
     -webkit-backdrop-filter: blur(14px) saturate(1.4);
     border-bottom: var(--px) solid var(--ink);
   }
-  .bar { display: flex; align-items: center; gap: 16px; min-height: 72px; }
+  .bar { display: flex; align-items: center; gap: 14px; min-height: 60px; }
   .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; font-size: var(--t-l); text-shadow: var(--bold); letter-spacing: 0.0625em; }
   .brand-mark { display: inline-flex; transition: transform 0.4s var(--step); }
   .brand:hover .brand-mark { transform: rotate(-90deg); }
@@ -494,7 +494,7 @@ const petals = [[4, 22, 1, 0, 22], [91, 10, 2, 4, 26], [70, 62, 1, 9, 24], [10, 
     display: inline-flex; align-items: center; gap: 12px;
     font: inherit; font-family: var(--font-ui); font-weight: 500; font-size: var(--r-m); line-height: 1.1; letter-spacing: 0.02em;
     color: var(--ink); text-decoration: none;
-    padding: calc(var(--px) * 3) calc(var(--px) * 5);
+    padding: calc(var(--px) * 2.5) calc(var(--px) * 4);
     cursor: pointer; background: none;
     filter: drop-shadow(0 calc(var(--px) * 2) 0 var(--ink));
     transition: transform 0.12s steps(2), filter 0.12s steps(2);
@@ -504,20 +504,20 @@ const petals = [[4, 22, 1, 0, 22], [91, 10, 2, 4, 26], [70, 62, 1, 9, 24], [10, 
   .btn:focus-visible { outline: var(--px) dashed var(--red); outline-offset: calc(var(--px) * 2); }
   .btn.small { font-size: var(--r-s); padding: calc(var(--px) * 2) calc(var(--px) * 3); gap: 8px; }
   .btn.primary { color: #fff; text-shadow: var(--px) var(--px) 0 #8a1410; }
-  .btn.big { font-size: calc(var(--r-m) + 1px); padding: calc(var(--px) * 5) calc(var(--px) * 7); }
+  .btn.big { font-size: calc(var(--r-m) + 1px); padding: calc(var(--px) * 4) calc(var(--px) * 6); }
 
   /* Cards: white, ink-outlined, a hard pixel shadow. */
-  .card { filter: var(--hard-shadow); padding: calc(var(--px) * 6); }
+  .card { filter: var(--hard-shadow); padding: calc(var(--px) * 5); }
   .chip { display: inline-flex; align-items: center; gap: 8px; font-size: var(--t-s); line-height: 1; padding: calc(var(--px) * 2) calc(var(--px) * 3); white-space: nowrap; }
 
   /* Sections */
-  section.block { padding: 72px 0; }
-  .eyebrow { display: inline-flex; align-items: center; gap: 12px; font-size: var(--t-s); color: var(--red); letter-spacing: 0.0625em; margin-bottom: 14px; text-shadow: var(--bold); }
+  section.block { padding: 48px 0; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 12px; font-size: var(--t-s); color: var(--red); letter-spacing: 0.0625em; margin-bottom: 10px; text-shadow: var(--bold); }
   .eyebrow::before { content: ''; width: calc(var(--px) * 4); height: calc(var(--px) * 4); background: var(--red); }
   .heading { font-size: var(--t-xl); letter-spacing: 0.0625em; text-shadow: var(--bold), var(--px) var(--px) 0 rgba(29, 27, 38, 0.12), calc(var(--px) + 0.0625em) var(--px) 0 rgba(29, 27, 38, 0.12); }
-  .lead { color: var(--ink-2); max-width: 52ch; margin-top: 16px; line-height: 1.6; font-size: var(--r-l); }
+  .lead { color: var(--ink-2); max-width: 56ch; margin-top: 12px; line-height: 1.55; font-size: var(--r-l); }
   .lead.small { font-size: var(--r-m); }
-  .section-head { margin-bottom: 40px; }
+  .section-head { margin-bottom: 28px; }
   @media (max-width: 760px) {
     section.block { padding: 32px 0; }
     .section-head { margin-bottom: 24px; }
@@ -543,9 +543,9 @@ const petals = [[4, 22, 1, 0, 22], [91, 10, 2, 4, 26], [70, 62, 1, 9, 24], [10, 
   }
 
   /* Footer */
-  .footer { margin-top: 48px; padding: 48px 0 64px; border-top: var(--px) solid var(--ink); background: rgba(255, 255, 255, 0.6); }
+  .footer { margin-top: 32px; padding: 32px 0 40px; border-top: var(--px) solid var(--ink); background: rgba(255, 255, 255, 0.6); }
   .foot-links { font-size: var(--t-xs); }
-  .foot { display: grid; gap: 24px; }
+  .foot { display: grid; gap: 16px; }
   .foot-brand { display: flex; align-items: center; gap: 16px; }
   .foot-name { font-size: var(--t-l); text-shadow: var(--bold); letter-spacing: 0.0625em; }
   .foot-links { display: flex; flex-wrap: wrap; gap: 8px 24px; }

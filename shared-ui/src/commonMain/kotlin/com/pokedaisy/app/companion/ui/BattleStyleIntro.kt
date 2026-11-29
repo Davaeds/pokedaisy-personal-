@@ -119,14 +119,19 @@ private class PreviewBattleInput : BattleInput {
 private val PreviewBackdrop = Color(0xFF2C7068)
 
 // The website's invented creatures and moves (no real names in the app's own pictures).
-private val PREVIEW_MON = MonView(
-    species = 0, name = "EMBERPUP", level = 14, hp = 38, maxHp = 44, status = "", types = listOf("FIRE"), iconAsset = null,
+// Their icons the invented save's (InventedArtGen.kt): FIGHT shows the battler's, the party its own.
+private val PREVIEW_MON by lazy { MonView(
+    species = 0, name = "EMBERPUP", level = 14, hp = 38, maxHp = 44, status = "", types = listOf("FIRE"),
+    iconAsset = InventedCompanion.icon("emberpup"),
     moves = listOf(
         MoveView("PAW SWIPE", "NORMAL", 30, 40),
         MoveView("CINDER SPIT", "FIRE", 20, 45),
         MoveView("WARY GLARE", "NORMAL", 25, 0),
         MoveView("IRON NIP", "STEEL", 15, 50),
     ),
-)
-private val PREVIEW_PARTY = listOf(PREVIEW_MON, PREVIEW_MON.copy(name = "SPROUTLING"), PREVIEW_MON.copy(name = "PEBBLON", hp = 0))
-private val PREVIEW_FOES = listOf(PREVIEW_MON.copy(name = "CRAGMAW"), PREVIEW_MON.copy(name = "CRAGMAW"))
+) }
+private val PREVIEW_PARTY by lazy {
+    listOf(PREVIEW_MON, PREVIEW_MON.copy(name = "SPROUTLING", iconAsset = InventedCompanion.icon("sproutling")),
+        PREVIEW_MON.copy(name = "PEBBLON", hp = 0, iconAsset = InventedCompanion.icon("pebblon")))
+}
+private val PREVIEW_FOES by lazy { List(2) { PREVIEW_MON.copy(name = "CRAGMAW", iconAsset = InventedCompanion.icon("cragmaw")) } }

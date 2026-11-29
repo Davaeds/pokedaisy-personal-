@@ -12,3 +12,9 @@ object NativePacks {
     fun ready(context: android.content.Context, pack: Pack): Boolean = true
     fun download(context: android.content.Context, pack: Pack, onProgress: (Float) -> Unit): Unit = throw Failed("preview")
 }
+
+/** Stand-in for the library's launch cover (the app's LaunchCover.kt, a PixelCopy over the window): starts the game at once. */
+class LaunchCover(activity: Any, inFront: () -> Boolean) {
+    fun holdThen(start: () -> Unit) = start()
+    fun dropSoon() {}
+}

@@ -202,6 +202,13 @@ object InventedCompanion {
 
     private fun iconPath(id: String) = "invented/$id.png"
 
+    /** [id]'s icon ("emberpup"), loaded into [GameArt] if it isn't yet: for pictures drawn outside the invented save
+     * (BATTLE STYLE's preview). */
+    fun icon(id: String): String {
+        loadIcons()
+        return iconPath(id)
+    }
+
     @OptIn(ExperimentalEncodingApi::class)
     private fun loadIcons() {
         for ((id, png) in INVENTED_ICONS_PNG) {

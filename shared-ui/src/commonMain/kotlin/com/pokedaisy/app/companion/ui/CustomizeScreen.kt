@@ -2,6 +2,7 @@ package com.pokedaisy.app.companion.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
@@ -174,10 +175,26 @@ private fun WizardPanel(
                         WizardHeading(q.title, m)
                         if (q.multi) GbaText(tr("Tap each to show or hide it."), OptionColors.muted, OptionColors.mutedShadow, small,
                             maxLines = Int.MAX_VALUE, modifier = Modifier.padding(horizontal = m.u * 2, vertical = m.u))
-                        TileGrid(q, wizard, m, small)
+                        // A blocked tile's tap (ON THE BAR full) flashes the note that says why.
+                        val refused = remember(q.title) { Animatable(0f) }
+                        val scope = androidx.compose.runtime.rememberCoroutineScope()
+                        TileGrid(q, wizard, m, small) {
+                            scope.launch {
+                                refused.snapTo(1f)
+                                refused.animateTo(0f, tween(1400))
+                            }
+                        }
                         q.note?.let { note ->
-                            GbaText(tr(note), OptionColors.muted, OptionColors.mutedShadow, small, maxLines = Int.MAX_VALUE,
-                                modifier = Modifier.padding(horizontal = m.u * 2, vertical = m.u * 2))
+                            val flash = OptionColors.value
+                            val u = m.u
+                            Box(Modifier.padding(horizontal = m.u * 2, vertical = m.u * 2).drawBehind {
+                                val a = refused.value
+                                if (a > 0f) drawPixelRoundRect(flash.copy(alpha = 0.18f * a), Offset(-u.toPx() * 2, -u.toPx()),
+                                    Size(size.width + u.toPx() * 4, size.height + u.toPx() * 2), radius = u.toPx() * 3, step = u.toPx())
+                            }) {
+                                GbaText(tr(note), if (refused.value > 0.05f) flash else OptionColors.muted,
+                                    if (refused.value > 0.05f) OptionColors.valueShadow else OptionColors.mutedShadow, small, maxLines = Int.MAX_VALUE)
+                            }
                         }
                     }
                     if (step == WizardStep.DONE) {
@@ -239,7 +256,7 @@ private fun WizardHeading(title: String, m: GbaTextMetrics) {
 
 /** A question's tiles, as many to a row as fit their kind. */
 @Composable
-private fun TileGrid(q: WizardQuestion, wizard: CustomizeWizard, m: GbaTextMetrics, small: GbaTextMetrics) {
+private fun TileGrid(q: WizardQuestion, wizard: CustomizeWizard, m: GbaTextMetrics, small: GbaTextMetrics, onRefused: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = m.u * 2)) {
         val art = q.choices.firstOrNull()?.art
         val min: Dp = when (art) {
@@ -254,7 +271,7 @@ private fun TileGrid(q: WizardQuestion, wizard: CustomizeWizard, m: GbaTextMetri
         Column(verticalArrangement = Arrangement.spacedBy(m.u * 4)) {
             for (row in q.choices.chunked(columns)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(m.u * 4)) {
-                    for (c in row) WizardTile(c, wizard, m, small, Modifier.weight(1f))
+                    for (c in row) WizardTile(c, wizard, m, small, Modifier.weight(1f), onRefused)
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
@@ -264,8 +281,23 @@ private fun TileGrid(q: WizardQuestion, wizard: CustomizeWizard, m: GbaTextMetri
 
 /** A choice: its picture (a tap picks it too; no focus stop of its own) over its button, which the D-pad moves between. */
 @Composable
-private fun WizardTile(c: WizardChoice, wizard: CustomizeWizard, m: GbaTextMetrics, small: GbaTextMetrics, modifier: Modifier) {
-    BoxWithConstraints(modifier) {
+private fun WizardTile(c: WizardChoice, wizard: CustomizeWizard, m: GbaTextMetrics, small: GbaTextMetrics, modifier: Modifier,
+    onRefused: () -> Unit = {}) {
+    // A blocked tile shakes on a tap (and its question's note flashes, [onRefused]) rather than picking.
+    val shake = remember { Animatable(0f) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val tap: () -> Unit = {
+        if (c.blocked) {
+            onRefused()
+            scope.launch {
+                for (x in listOf(1f, -1f, 0.7f, -0.7f, 0.35f, 0f)) shake.animateTo(x, tween(45))
+            }
+        } else wizard.pick(c)
+    }
+    BoxWithConstraints(modifier.graphicsLayer {
+        translationX = shake.value * 6.dp.toPx()
+        alpha = if (c.blocked) 0.5f else 1f
+    }) {
       val tileWidth = maxWidth
       // Narrow tiles (a theme's) take the smaller words, so a long name fits.
       val words = if (tileWidth < 150.dp) small else m
@@ -285,7 +317,7 @@ private fun WizardTile(c: WizardChoice, wizard: CustomizeWizard, m: GbaTextMetri
             Box(
                 Modifier.width(minOf(tileWidth, most * aspect)).aspectRatio(aspect)
                     .focusProperties { canFocus = false }
-                    .soundClickable { wizard.pick(c) }
+                    .soundClickable(onClick = tap)
                     // The one on now: a frame in the values' colour round its picture.
                     .drawWithContent {
                         drawContent()
@@ -297,7 +329,7 @@ private fun WizardTile(c: WizardChoice, wizard: CustomizeWizard, m: GbaTextMetri
             Spacer(Modifier.height(m.u * 2))
         }
         OptionButton(
-            tr(c.label), words, onClick = { wizard.pick(c) }, emphasis = c.isOn,
+            tr(c.label), words, onClick = tap, emphasis = c.isOn,
             modifier = Modifier.fillMaxWidth().height(m.rowHeight * 1.2f),
         )
       }
@@ -673,6 +705,9 @@ fun CustomizePreview(
                 if (step == WizardStep.BATTLE) {
                     // No battle in the invented save (or the game, paused on the field): the battle screen as it looks.
                     BattleStylePreview(wizard.battleStyle, Modifier.fillMaxSize())
+                } else if (step == WizardStep.LIBRARY) {
+                    // The library itself, in small: its LIBRARY VIEW and MENU BAR as picked.
+                    LibraryMiniPreview(wizard.libraryLayout, Modifier.fillMaxSize())
                 } else key(step.previewTab, step.previewMon, wizard.companionTabs) {
                     val settings = remember(wizard) { PreviewSettings(wizard) }
                     CompanionScreen(snapshot, settings = settings, initialTab = step.previewTab, initialMonIndex = step.previewMon)

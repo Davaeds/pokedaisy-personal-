@@ -67,7 +67,7 @@ fun QuickViewPills(
     cursor: Boolean = false,
     /** A long press on a pill, then a drag, moves it along the row; the new order when it's let go (null: fixed order). */
     onReorder: ((List<LibraryView>) -> Unit)? = null,
-) {
+) { KeepCaps {
     val scroll = rememberScrollState()
     var viewport by remember { mutableIntStateOf(0) }
     // Each pill's left and right edge in the row's content (inside its padding).
@@ -161,7 +161,7 @@ fun QuickViewPills(
             ) { onPick(view) }
         }
     }
-}
+}}
 
 @Composable
 private fun QuickViewPill(

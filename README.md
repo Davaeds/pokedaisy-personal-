@@ -146,7 +146,7 @@ Any Android 8.0+ device runs the games. PokeDaisy also runs on Linux (Steam Deck
   <a href="#linux"><img src="https://img.shields.io/badge/Linux-Steam%20Deck%20%C2%B7%20handhelds-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux"></a>
   <a href="#nintendo-3ds"><img src="https://img.shields.io/badge/Nintendo%203DS-preview-D12228?style=for-the-badge&logo=nintendo3ds&logoColor=white" alt="Nintendo 3DS"></a>
   <a href="#windows"><img src="https://img.shields.io/badge/Windows-beta-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows"></a>
-  <img src="https://img.shields.io/badge/iOS-soon-8a8a98?style=for-the-badge&logo=apple&logoColor=white" alt="iOS: coming soon">
+  <img src="https://img.shields.io/badge/iOS-beta-3d6fe0?style=for-the-badge&logo=apple&logoColor=white" alt="iOS: beta">
 </p>
 
 Every file is on [PokeDaisy's website](https://pokedaisy.com/#download). **No games are included:**
@@ -186,7 +186,9 @@ Windows 10 or 11, on a 64-bit PC: `PokeDaisy-<version>-windows-x86_64.zip` on
 
 ### iOS
 
-In the works.
+iPhone and iPad on iOS 16 or newer: `PokeDaisy.ipa` on each release's page on
+[PokeDaisy's website](https://pokedaisy.com/releases/), installed with AltStore, SideStore or Sideloadly (it isn't on the
+App Store). Guide: [Install on iPhone and iPad](docs/manual/ios-install.md).
 
 ## Supported games
 
