@@ -104,7 +104,7 @@ In Origin HeartGold, `ONE SCREEN` floats the touch screen in for its X menu and 
 On a handheld with one screen, like the Retroid Pocket 6, the companion shares the game's screen. The `COMPANION VIEW` setting (in the `SCREENS` group of Settings and of the companion's `SETTINGS`) picks how:
 
 - `WINDOW` (the default): the companion opens as a window in the middle of the screen, over the game.
-- `SIDE PANEL`: the companion is a panel on the right side of the screen, which you can lock beside the game.
+- `SIDE PANEL`: the companion is a panel on the right side of the screen, which you can lock beside the game. Your buttons keep playing the game beside it: touch the panel to use it, and press the `COMPANION` hotkey again (or `BACK` with nothing left to go back from) to close it.
 
 Flipped from the companion, it switches right away.
 

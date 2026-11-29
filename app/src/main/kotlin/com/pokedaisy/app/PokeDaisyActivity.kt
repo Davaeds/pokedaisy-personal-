@@ -5818,7 +5818,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             dsBottom?.show(on)
             setBottomFocus(on)
         }
-        else if (::sidePanel.isInitialized && sidePanel.enabled) sidePanel.openPanel()
+        else if (::sidePanel.isInitialized && sidePanel.enabled) sidePanel.togglePanel()
         else if (::portraitPanel.isInitialized && portraitPanel.enabled && !romIsNds) {
             portraitPanel.toggleHidden()
             if (portraitPanel.hidden) setBottomFocus(false)
