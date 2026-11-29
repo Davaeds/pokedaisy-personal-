@@ -68,19 +68,19 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | White (DS) | USA/Europe | ✅ ¹⁴ | ✅ ²⁷ | — | — | ✅ ⁶¹ | ✅ ¹⁴ | — | ✅ ¹⁴ | ◐ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁶ | n/a | ✅ ⁵⁴ | — | — | — ³⁶ | — |
 | White (DS) | France | ✅ ¹⁴ | ✅ ²⁷ | — | — | — | ✅ ¹⁴ | — | ✅ ¹⁴ | ◐ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | White (DS) | Germany, Spain, Italy, Japan, Korea ³¹ | ✅ ¹⁴ | ✅ ²⁷ | — | — | — | ✅ ¹⁴ | — | ✅ ¹⁴ | ◐ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
-| Black 2 (DS) | USA/Europe | ✅ ¹⁴ | ✅ ²⁷ | — | — | ✅ ⁶¹ | ✅ ¹⁴ | — | ✅ ¹⁴ | ◐ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁶ | n/a | ✅ ⁵⁴ | — | — | — ³⁶ | — |
-| Black 2 (DS) | France, Germany, Spain, Italy, Korea; Japan rev 1 ³¹ | ✅ ¹⁴ | ✅ ²⁷ | — | — | — | ✅ ¹⁴ | — | ✅ ¹⁴ | ◐ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
-| White 2 (DS) | USA/Europe | ✅ ¹⁴ | ✅ ²⁷ | — | — | ✅ ⁶¹ | ✅ ¹⁴ | — | ✅ ¹⁴ | ◐ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁶ | n/a | ✅ ⁵⁴ | — | — | — ³⁶ | — |
-| White 2 (DS) | France, Germany, Spain, Italy, Korea; Japan rev 1 ³¹ | ✅ ¹⁴ | ✅ ²⁷ | — | — | — | ✅ ¹⁴ | — | ✅ ¹⁴ | ◐ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
+| Black 2 (DS) | USA/Europe | ✅ ¹⁴ | ✅ ²⁷ | — | ✅ ⁷⁵ | ✅ ⁶¹ | ✅ ¹⁴ | — | ✅ ¹⁴ | ◐ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁶ | n/a | ✅ ⁵⁴ | — | — | — ³⁶ | — |
+| Black 2 (DS) | France, Germany, Spain, Italy, Korea; Japan rev 1 ³¹ | ✅ ¹⁴ | ✅ ²⁷ | — | ✅ ⁷⁵ | — | ✅ ¹⁴ | — | ✅ ¹⁴ | ◐ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
+| White 2 (DS) | USA/Europe | ✅ ¹⁴ | ✅ ²⁷ | — | ✅ ⁷⁵ | ✅ ⁶¹ | ✅ ¹⁴ | — | ✅ ¹⁴ | ◐ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁶ | n/a | ✅ ⁵⁴ | — | — | — ³⁶ | — |
+| White 2 (DS) | France, Germany, Spain, Italy, Korea; Japan rev 1 ³¹ | ✅ ¹⁴ | ✅ ²⁷ | — | ✅ ⁷⁵ | — | ✅ ¹⁴ | — | ✅ ¹⁴ | ◐ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Mystery Dungeon: Explorers of Sky (DS) | USA | — | n/a | n/a | n/a | n/a | n/a | n/a | — | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
 | Mystery Dungeon: Explorers of Time / Darkness (DS) | USA, Europe | — | n/a | n/a | n/a | n/a | n/a | n/a | — | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
 | Origin HeartGold (DS) | 4.0.3 English 1.0.0 | ✅ ¹⁴ | ✅ ²⁹ | — | — | — | ✅ ²⁹ | — | ✅ ²⁹ | ✅ ¹⁴ | ✅ ²⁹ | ✅ ²⁹ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Heartfelt Gold (DS) | 1.0.15 (+ Zoomed In) | ✅ ³⁷ | ✅ ³⁷ | — | — | — | ✅ ³⁷ | — | ✅ ³⁷ | — | ✅ ³⁷ | ✅ ³⁷ | — | n/a | — | — | — | — ³⁶ | — |
 | Sacred Gold (DS), Storm Silver (DS) | 1.05 (Sacred Gold's Classic too) | ✅ ⁴³ | ◐ ⁴³ | — | — | — | ◐ ⁴³ | — | ✅ ⁴³ | ◐ ⁴³ | ◐ ⁴³ | ◐ ⁴³ | — | n/a | — | — | — | — ³⁶ | — |
 | Renegade Platinum (DS) | 1.3.0 (+ Classic, shiny rate, Speed Up), 1.2.0 | ✅ ³² | ✅ ³² | — | — | — | ✅ ³² | — | ✅ ³² | ◐ ³² | ◐ ³² | ✅ ³² | — | n/a | — | — | — | — ³⁶ | — |
-| Blaze Black 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | — | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
-| Volt White 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | — | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
-| Boundless Black 2 (DS) | 1.0 | ✅ ⁷¹ | ◐ ⁷¹ | — | — | — | ✅ ⁷¹ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | ✅ ⁷¹ | — | n/a | — | — | — | — | — |
+| Blaze Black 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
+| Volt White 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
+| Boundless Black 2 (DS) | 1.0 | ✅ ⁷¹ | ✅ ⁷¹ | — | ✅ ⁷⁵ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | ✅ ⁷¹ | — | n/a | — | — | — | — | — |
 | X / Y (3DS, Android only) | USA | — | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
 | Omega Ruby / Alpha Sapphire (3DS, Android only) | USA rev 2 | — | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
 | Sun / Moon (3DS, Android only) | USA | — | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
@@ -1379,7 +1379,16 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     is erased by it, so a new game was played headless (`boundless_black2`, `boundless_black2_battle`): EXPAND's `widecheck`
     counts as retail Black 2's own do (about a fifth of the overlap within a texel on both), the field read and DS LAYOUT's
     touch rules are Black 2's, PC anywhere opened the game's PC, and in the first trainer battle a tap on FIGHT and on a
-    move (`NdsBattleTaps.GEN5`) played the turn. Battle buttons ◐: BAG, RUN and the POKéMON switch weren't tried. WILD
+    move (`NdsBattleTaps.GEN5`) played the turn. BAG, RUN and POKéMON (2026-11-30, the wild battle on Route 1): each tap
+    opened the game's own bag / ran ("Couldn't get away!" at Lv 6 against Lv 75) / opened its party screen, as on Black 2.
+    They first hung the battle: its own code fills the ITCM to 0x01FFFDA0 (retail Black 2's ends at 0x01FF9400), our PC /
+    FLY hook and its job were written over part of it (from 0x01FFC000) and left there, and the battle's bag and party
+    screens then jumped into the job's arguments (a data abort in the interpreter, the battle waiting on a screen that
+    never opened; retail Black 2 after the same FLY opened its party screen fine). The cart's own bytes (its ARM9 holds
+    the ITCM's image) now go to the core, which puts them back after every job and over a loaded state
+    (`pk_nds_call_keep_itcm`, `BoundlessBlack2.ITCM_KEEP_*`): the damaged state's battle opened both screens again, and
+    after PC anywhere and FLY with it on, the ITCM matched the cart byte for byte and the next wild battle's party opened.
+    The POKéMON switch is Black 2's (note 75). WILD
     ENCOUNTERS (2026-11-29): its 615 retail zones keep Black 2's encounter tables (135 of 135 the same) and it added 84;
     the rates come from its cart (`DsWildRates.resolver`). Walked headless on Route 1 (`boundless_black2_wild`'s game,
     after FLY's job flew it to Accumula Town): OFF 300 grass steps without a battle, the zone's rates zeroed in RAM and
@@ -1409,3 +1418,13 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     Heart and Soul Legends M8.1b shows the party, bag and place names. Generation 3 Evolved 1.0.0 and the German builds
     of Heart and Soul, Quetzal and SoulGold use their own in-game PC menus. The German Quetzal build shares Alpha 9 v1
     map support. See the compatibility table for the companion tabs.
+75. The POKéMON switch on Black 2 / White 2 (every language) and the hacks on them (Blaze Black 2 / Volt White 2 Redux,
+    Boundless Black 2), 2026-11-30: the companion's pick taps the game's own touch screen as HeartGold's does
+    (`NdsBattleTaps.GEN5`: POKéMON, the party screen's panel, the SHIFT it opens; their places are HeartGold's).
+    `gen5SwitchSlot` finds the panel: the battle's member list is the party screen's order, each member's +0x19 the
+    save's slot it came from (BATTLE_SETUP_PARAM's party). Headless on the player's Black 2 save (a wild WATCHOG on
+    Route 1): the third panel and SHIFT sent APPLE in, and the party screen then showed the battle's order
+    (`black2_switched`). The screen is reported up 11 frames after POKéMON, but a panel tapped at 65 / 66 frames was lost
+    or opened another Pokémon's page; from 72 on each took, so Gen 5 waits 75 frames (`Layout.partySettle`). Singles only
+    (a double's screen has two sides). White 2, the ports, the Redux builds and Boundless weren't switched headless: their
+    battle and party code is Black 2's (Boundless's new game has one Pokémon). Black / White: not yet.

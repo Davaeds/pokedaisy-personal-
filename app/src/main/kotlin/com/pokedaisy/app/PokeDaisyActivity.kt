@@ -32,6 +32,7 @@ import android.widget.Toast
 import com.pokedaisy.app.companion.i18n.tk
 import com.pokedaisy.app.companion.i18n.tr
 import com.pokedaisy.app.companion.data.showsBattle
+import com.pokedaisy.app.companion.data.isBw2
 import com.pokedaisy.app.companion.data.isHgss
 import com.pokedaisy.app.companion.data.wildSetOf
 import com.pokedaisy.app.companion.data.isGen2
@@ -528,9 +529,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             closeCompanionWindow()
             if (!::engine.isInitialized) return
             if (romIsNds) {
-                val b = dsSwitchBattle() ?: return
+                val r = com.pokedaisy.app.companion.data.InProcessReader
                 val place = runCatching {
-                    com.pokedaisy.app.companion.data.gen4SwitchSlot(com.pokedaisy.app.companion.data.InProcessReader, b, personality)
+                    dsSwitchBattle()?.let { com.pokedaisy.app.companion.data.gen4SwitchSlot(r, it, personality) }
+                        ?: dsSwitchBattle5()?.let { com.pokedaisy.app.companion.data.gen5SwitchSlot(r, it, personality) }
                 }.getOrNull() ?: return
                 engine.battleDsSwitchTo(place)
             } else engine.battleSwitchTo(personality)
@@ -1286,8 +1288,16 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             ?.takeIf { it.offBattleInput != 0 && !com.pokedaisy.app.companion.data.originHeartGold }
     }
 
+    /** Black 2 / White 2's (and the hacks on them: the Redux builds, Boundless Black 2): their party screen played headless
+     * on Black 2 and Boundless (NdsBattleTaps.GEN5). Black / White's battle structs are read with other offsets: not tried. */
+    private fun dsSwitchBattle5(): com.pokedaisy.app.companion.data.Gen5Battle? {
+        val game = telemetry.snapshot.value.game
+        if (!game.isBw2) return null
+        return com.pokedaisy.app.companion.data.gen5ConfigFor(game)?.battle?.takeIf { it.offView != 0 }
+    }
+
     private fun dsSwitchWorks(): Boolean =
-        romIsNds && ::engine.isInitialized && engine.dsSwitchMapped && dsSwitchBattle() != null
+        romIsNds && ::engine.isInitialized && engine.dsSwitchMapped && (dsSwitchBattle() != null || dsSwitchBattle5() != null)
 
     /** INSTANT TEXT and REUSABLE TMS on a DS game: the Gen 4 carts on melonDS (DsInstantText / DsReusableTms: code of ours,
      * none on DSperate). */
@@ -1594,6 +1604,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** The DS game's generated world (its wild rates for WILD ENCOUNTERS), or null. */
     /** The cart's own encounter rates, by map, for WILD ENCOUNTERS back on (MgbaCore.pkNdsWildRates). */
     @Volatile private var dsWildRates: (() -> IntArray)? = null
+    /** A hack's own ITCM code under the PC / FLY jobs' hook (MgbaCore.pkNdsKeepItcm; Boundless Black 2's). */
+    @Volatile private var dsItcmKeep: (() -> ByteArray)? = null
 
     /** The loaded ROM's header code / revision byte, for battle input and language selection. */
     @Volatile private var romCode = ""
@@ -2471,6 +2483,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             else com.pokedaisy.app.companion.data.DsCartFeatures()
         // The cart's own rates (a hack's read from its cart in the background; the core may start first, so then here).
         dsWildRates = if (!nds) null else com.pokedaisy.app.companion.data.DsWildRates.resolver(r.toOkioPath(), ndsCode, romOrigin)
+        dsItcmKeep = if (!nds) null else com.pokedaisy.app.companion.data.DsWildRates.itcmKeep(r.toOkioPath(), ndsCode)
         input.ds = nds
         val gba = !gameBoy && !nds
         // EXPAND: the GBA games pk_wide.c knows, and Game Boy ones pk_wide_gb.c does (Yellow, Crystal); the field reads are GBA only.
@@ -2574,6 +2587,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 NdsBottomFrame.bind(if (romIsNds) MgbaCore.pkNdsBottomBuffer() else null)
                 // WILD ENCOUNTERS back on: the cart's own rates, whatever a resume state left in RAM.
                 if (romIsNds) dsWildRates?.let { MgbaCore.pkNdsWildRates(it()) }
+                // Boundless Black 2's own ITCM code under the PC / FLY hook, put back after each job (and over a
+                // resume state an older build left written over); none for every other cart.
+                if (romIsNds) MgbaCore.pkNdsKeepItcm(
+                    com.pokedaisy.app.companion.data.BoundlessBlack2.ITCM_KEEP_ADDR, dsItcmKeep?.invoke() ?: ByteArray(0),
+                )
                 MgbaCore.pkVideoBuffer()?.let { buf ->
                     // Here on the emu thread, before the first frame (see EmulatorView.bindCore).
                     view.bindCore(buf, MgbaCore.pkWideBuffer(), w, h)

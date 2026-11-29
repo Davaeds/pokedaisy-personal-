@@ -1159,6 +1159,17 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsBottomBuffer(JNIEnv* env, jobject thiz) {
     return (*env)->NewDirectByteBuffer(env, pk_nds_bottom(), (jlong) PK_NDS_W * PK_NDS_H * 4);
 }
 
+// A hack's own ITCM code under the PC / FLY jobs' hook (Boundless Black 2's), as its cart has it: put back after every
+// job (pk_nds_keep_itcm). Empty = none. Emu thread.
+JNIEXPORT void JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkNdsKeepItcm(JNIEnv* env, jobject thiz, jint addr, jbyteArray bytes) {
+    if (!pk_nds_active()) return;
+    jsize len = bytes ? (*env)->GetArrayLength(env, bytes) : 0;
+    jbyte* b = len ? (*env)->GetByteArrayElements(env, bytes, NULL) : NULL;
+    pk_nds_keep_itcm((uint32_t) addr, (const uint8_t*) b, (uint32_t) len);
+    if (b) (*env)->ReleaseByteArrayElements(env, bytes, b, JNI_ABORT);
+}
+
 // A DS game's frames no one will see (fast-forward's): this one / the next skip their drawing (pk_nds_set_draw).
 // The cart's wild encounter rates by map header id ([map, grass, surf] triples), for WILD ENCOUNTERS back on. Emu thread.
 JNIEXPORT void JNICALL

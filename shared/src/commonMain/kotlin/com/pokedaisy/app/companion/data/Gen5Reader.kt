@@ -357,6 +357,37 @@ private class Gen5BattleRead(val mons: List<BattleMon>, val foes: List<Mon>, val
  * 12-17 in the captures). The battle's own array reorders on a switch; this doesn't. */
 private const val GEN5_POKE_ID = 0x19
 
+/**
+ * POKéMON on a Gen 5 battle's touch screen: where its party screen shows the Pokémon with [personality] (0 top left, 1 top
+ * right, then down), or null - no battle, not a single battle, a personality not in the player's party, or the one out
+ * (place 0). The battle's own party (the main module's member list) is that screen's order (headless on Black 2: after a
+ * switch the screen showed it, the save's order unchanged); each member's [GEN5_POKE_ID] says which of the save's party
+ * (BATTLE_SETUP_PARAM's) it is.
+ */
+fun gen5SwitchSlot(r: MemoryReader, b: Gen5Battle, personality: Long): Int? {
+    fun p(a: Long) = u32(r.readCoreMemory(a, 4), 0)
+    val gs = p(b.gameSystemPtr)
+    val ps = if (inMain(gs)) p(gs + b.offProcSys) else 0
+    val proc = if (inMain(ps)) p(ps + b.offCurrentProc) else 0
+    if (!inMain(proc) || p(proc + b.offProcOverlay) != b.battleOverlay.toLong()) return null
+    val param = p(proc + b.offProcParam)
+    val main = p(proc + b.offProcWork)
+    if (!inMain(param) || !inMain(main)) return null
+    val head = r.readCoreMemory(param, b.offFoeParty + 4)
+    if (u32(head, b.offRule) != 0L) return null
+    val party = u32(head, b.offPlayerParty)
+    if (!inMain(party)) return null
+    val count = u32(r.readCoreMemory(party + 4, 4), 0).toInt().coerceIn(0, PARTY_SIZE)
+    val raw = r.readCoreMemory(party + 8, PARTY_SIZE * GEN5_MON_SIZE)
+    val index = (0 until count).firstOrNull { u32(raw, it * GEN5_MON_SIZE) == personality } ?: return null
+    val members = r.readCoreMemory(main + b.offParties, PARTY_SIZE * 4)
+    val place = (0 until PARTY_SIZE).firstOrNull { i ->
+        val m = u32(members, i * 4)
+        inMain(m) && u8(r.readCoreMemory(m + GEN5_POKE_ID, 1), 0) == index
+    } ?: return null
+    return place.takeIf { it > 0 }
+}
+
 /** Null outside a battle (the field, a menu, the moments before the battle's proc runs). */
 private fun readGen5Battle(r: MemoryReader, b: Gen5Battle, maxSpecies: Int): Gen5BattleRead? {
     fun p(a: Long) = u32(r.readCoreMemory(a, 4), 0)

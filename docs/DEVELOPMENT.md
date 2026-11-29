@@ -4068,8 +4068,17 @@ Checked headless on a new game (the fixtures' READMEs): the field read, EXPAND a
 PC anywhere (`action 1`), FLY (`action 2` / `3`, to Accumula and New Bark Town), the first trainer battle's reads and a FIGHT + move
 tap, a wild battle with an added species (`boundless_black2_wild`), an in-game save (about 1,900 frames the first time)
 and CONTINUE after a reboot. Its code is off every other per-cart list (`DsBag`, `DsHmFree`, `DsTradeEvo`, `ExpShare`,
-shiny odds): none was tried. Not tried: BAG / RUN / the switch from the battle buttons,
-DSperate, BananaDS.
+shiny odds): none was tried. BAG / RUN / POKéMON from the battle buttons work as Black 2's (2026-11-30, see below). Not
+tried: DSperate, BananaDS.
+- **Its ITCM** is its own code up to 0x01FFFDA0 (retail Black 2's ends at 0x01FF9400; the same in every state, so code,
+  the last 0x260 bytes free), where `pk_nds_call`'s hook, job and Gen 5 helper go (`pk_nds_call_abi.h`, from 0x01FFC000).
+  Written over and left there, it hung the next battle's BAG and POKéMON (the screen picked, never opened: the ARM9
+  aborted in the job's arguments, `nds_dump` without `--jit` prints the abort). The unpacked ARM9 holds the ITCM's image at
+  0xBB8DC (every byte of 0x01FF9400 .. 0x01FFFDA0 checked), so `NdsArt.readBoundless` keeps its 8 KB from 0x01FFC000
+  (`Data.itcm`), the app hands them to the core when it starts (`DsWildRates.itcmKeep`, `MgbaCore.pkNdsKeepItcm`), and
+  `pk_nds_call_keep_itcm` writes them back on the first frame no job is in there (after each job, a reset, a loaded
+  state: an older build's damaged resume state heals too). `nds_dump`'s `itcmkeep FILE ADDR` does the same headless. A
+  job of ours that writes past 0x01FFE000 (the Gen 5 bag helper, NO HMS NEEDED) would need the kept range widened.
 
 **GUIDE.** `scripts/gen_gen4_guide.py` writes `GuideGen4PlatinumGen.kt` / `GuideGen4HeartGoldGen.kt` from the decomps,
 numbers only: every map header's wild set (Platinum's grass with its day / night pair, HG / SS's per time of day and
@@ -4400,6 +4409,10 @@ masked, from Black's RAM to Black 2's - and checked headless on the player's thr
   0x960, IRIS's done flag); the Elite Four's room flags are 0x967-0x96A, GHETSIS's 0x375, the leaders go by badge. The two
   versions differ in their wild sets only.
 - Its party and bag screens are Black's; its Pokédex is red (`DsPattern.BLACK2_DEX`, sampled headless).
+- The POKéMON switch (2026-11-30, ROM_FEATURES' note 75): POKéMON, the party screen's panel and its SHIFT at HeartGold's
+  places (`NdsBattleTaps.GEN5`), the panel from `gen5SwitchSlot` (the main module's member list is the screen's order, a
+  member's +0x19 its slot in BATTLE_SETUP_PARAM's party). The screen reads as up 11 frames after POKéMON but takes a
+  panel only from about 72, so Gen 5 waits 75 (`Layout.partySettle`). Headless on the player's save: `black2_switched`.
 
 ## Frame pacing (`EmulatorEngine`)
 

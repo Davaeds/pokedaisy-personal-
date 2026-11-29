@@ -263,6 +263,21 @@ class BoundlessBlack2Test {
     }
 
     @Test
+    fun `the cart - its own ITCM code under the PC and FLY hook, for the core to put back`() {
+        assumeTrue("no Boundless Black 2 ROM at $rom", rom.isFile)
+        val path = rom.toOkioPath()
+        val d = NdsArt.readBoundless(path)!!
+        assertEquals(BoundlessBlack2.ITCM_KEEP_LEN, d.itcm.size)
+        // The running game's ITCM (headless, before any job of ours): its first words at 0x01FFC000 and its last two.
+        fun word(at: Int) = (0..3).fold(0L) { v, i -> v or ((d.itcm[at + i].toLong() and 0xFF) shl (8 * i)) }
+        assertEquals(listOf(0x200447B8L, 0x47B87E71L, 0x20410021L, 0x47984B0BL), (0 until 4).map { word(it * 4) })
+        assertEquals(listOf(0x47A02003L, 0x20120029L), listOf(word(0x1FF8), word(0x1FFC)))
+        BoundlessBlack2.data = d
+        assertTrue(DsWildRates.itcmKeep(path, BoundlessBlack2.CODE)!!().contentEquals(d.itcm))
+        assertNull(DsWildRates.itcmKeep(path, "IREO"))
+    }
+
+    @Test
     fun `the cart - its icons, the added species' and items' too`() {
         assumeTrue("no Boundless Black 2 ROM at $rom", rom.isFile)
         val out = File("build/boundless-art").apply { deleteRecursively() }
