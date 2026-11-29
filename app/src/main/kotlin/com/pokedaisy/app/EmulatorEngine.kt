@@ -1046,7 +1046,8 @@ class EmulatorEngine(
     private var vh = 0
 
     private fun loop(rom: File, save: File, resume: File?) {
-        gameSession.reset()
+        // The last run's queue was cleared when it stopped: a companion sample waiting in it starts over.
+        playback.coreStarted()
         onField.value = false
         playback.fieldChanged(0)
         SaveBackups.snapshot(save)
