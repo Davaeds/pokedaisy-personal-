@@ -262,6 +262,11 @@ class Prefs(
         get() = p.getInt("map_opens_on", 0)
         set(v) = p.edit().putInt("map_opens_on", v).apply()
 
+    /** The MAP tab's AREA map zoom (AreaMapChoice.zoom): the game's pixels times this, 0 = fitted to the tab. */
+    var areaMapZoom: Float
+        get() = p.getFloat("area_map_zoom", 0f)
+        set(v) = p.edit().putFloat("area_map_zoom", v).apply()
+
     /** LOW HP BEEP / FIELD POISON: the game's own (ON) or turned off by a patch (QuietPatches.kt). */
     var lowHpBeep: Boolean
         get() = p.getBoolean("low_hp_beep", true)

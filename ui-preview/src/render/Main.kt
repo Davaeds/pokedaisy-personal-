@@ -1766,7 +1766,7 @@ fun areaSnapshot(spot: AreaSpot, pickArea: Boolean = false): SnapshotView {
     val id = com.pokedaisy.app.companion.data.AreaMap.MapId(spot.group, spot.num)
     val area = com.pokedaisy.app.companion.data.AreaMaps.area(id)
     area?.floors?.forEach { com.pokedaisy.app.companion.data.AreaMaps.image(it.id) }
-    com.pokedaisy.app.companion.ui.AreaMapChoice.reset()
+    com.pokedaisy.app.companion.ui.AreaMapChoice.reset(); com.pokedaisy.app.companion.ui.AreaMapChoice.loadZoom(null)
     if (pickArea && area != null) com.pokedaisy.app.companion.ui.AreaMapChoice.showArea(area)
     if (gen1) return snapshot().copy(mapGroup = spot.group, mapNum = spot.num, x = spot.x, y = spot.y, location = snapshot().location.copy(mapSecName = spot.name))
     val sec = area?.mapsec ?: homeMapsec(activeGame)

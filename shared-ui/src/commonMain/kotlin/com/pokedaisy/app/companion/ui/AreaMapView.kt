@@ -45,6 +45,7 @@ import com.pokedaisy.app.companion.i18n.tk
 import com.pokedaisy.app.companion.i18n.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
@@ -72,6 +73,16 @@ object AreaMapChoice {
     fun pick(m: MapOpensOn) { mode = m; onChange?.invoke(m) }
     /** The kept pick, at start (and in previews): nothing written. */
     fun load(m: MapOpensOn) { mode = m }
+
+    /**
+     * The AREA map's zoom, kept from map to map (and, through [onZoomChange], across starts): the game's own pixels
+     * times this, null = fitted to the tab. A map that doesn't fill the tab at it is drawn fitted instead.
+     */
+    var zoom by mutableStateOf<Float?>(null)
+    /** Keeps [zoom] (the app writes Prefs), called once a pinch has settled, not on every step. */
+    var onZoomChange: ((Float?) -> Unit)? = null
+    /** The kept zoom, at start: nothing written. */
+    fun loadZoom(z: Float?) { zoom = z }
 
     /** The area the player picked a map in (its key) and whether that pick was the AREA map; null = none yet. */
     private var picked by mutableStateOf<Pair<AreaMap.MapId?, Boolean>?>(null)
@@ -128,11 +139,12 @@ fun AreaMapPane(area: AreaMap.Area, snapshot: SnapshotView, onRegion: () -> Unit
     var shown by remember(area) { mutableStateOf(area.indexOf(here).coerceAtLeast(0)) }
     // Back to the player's floor when they take the stairs.
     LaunchedEffect(here) { area.indexOf(here).takeIf { it >= 0 }?.let { shown = it } }
-    // Screen pixels a map pixel; null = fitted to the tab. ZOOM flips fitted / the game's size, a pinch anything between
-    // fitted and [MAX_ZOOM] times that.
-    var scale by remember(shown) { mutableStateOf<Float?>(null) }
-    val zoomed = scale != null
-    var pan by remember(shown) { mutableStateOf(Offset.Zero) }
+    // The zoom is the same on every map ([AreaMapChoice.zoom]): ZOOM flips fitted / the game's size, a pinch anything
+    // between fitted and [MAX_ZOOM] times that. Kept once a pinch has settled.
+    val zoom = AreaMapChoice.zoom
+    val zoomed = zoom != null
+    LaunchedEffect(zoom) { delay(600); AreaMapChoice.onZoomChange?.invoke(zoom) }
+    var pan by remember(area, shown) { mutableStateOf(Offset.Zero) }
     val floor = area.floors[shown]
     val onFloor = floor.id == here
     // The point the zoomed view centres on (in map pixels): the player, or the floor's middle on another floor.
@@ -145,6 +157,8 @@ fun AreaMapPane(area: AreaMap.Area, snapshot: SnapshotView, onRegion: () -> Unit
     val head = regionMapBitmap(style.headAsset(snapshot.playerGender, snapshot.game))
     val headImage = remember(head) { head }
     val gbaPx = with(LocalDensity.current) { u.toPx() }
+    // Screen pixels a map pixel at [zoom] for a view of this size: never smaller than fitted. null = fitted.
+    fun scaleIn(fit: Float): Float? = AreaMapChoice.zoom?.let { maxOf(it * gbaPx, fit) }
     Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(u * 4)) {
         // The place and floor, REGION MAP, ZOOM: a bar over the map (the map stays whole under it).
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(u * 4)) {
@@ -152,7 +166,7 @@ fun AreaMapPane(area: AreaMap.Area, snapshot: SnapshotView, onRegion: () -> Unit
             if (!onFloor) OptionButton(tr("ME"), m, emphasis = true, onClick = { area.indexOf(here).takeIf { it >= 0 }?.let { shown = it } })
             OptionButton(tr("REGION MAP"), m, onClick = onRegion)
             OptionButton(
-                null, rememberGbaTextMetrics(), onClick = { scale = if (zoomed) null else gbaPx; pan = Offset.Zero },
+                null, rememberGbaTextMetrics(), onClick = { AreaMapChoice.zoom = if (zoomed) null else 1f; pan = Offset.Zero },
                 contentDescription = tr("ZOOM"),
                 pixelIcon = if (zoomed) PixelIcons.zoomOut else PixelIcons.zoomIn,
             )
@@ -163,16 +177,17 @@ fun AreaMapPane(area: AreaMap.Area, snapshot: SnapshotView, onRegion: () -> Unit
                     detectTransformGestures { centroid, drag, zoom, _ ->
                         val room = Offset(size.width.toFloat(), size.height.toFloat())
                         val fit = minOf(room.x / image.width, room.y / image.height)
+                        val scale = scaleIn(fit)
                         val s0 = scale ?: fit
                         val s1 = (s0 * zoom).coerceIn(fit, gbaPx * MAX_ZOOM)
-                        if (s1 <= fit * 1.001f && s0 * zoom <= fit) { scale = null; pan = Offset.Zero; return@detectTransformGestures }
+                        if (s1 <= fit * 1.001f && s0 * zoom <= fit) { AreaMapChoice.zoom = null; pan = Offset.Zero; return@detectTransformGestures }
                         val f = focus ?: Offset(image.width / 2f, image.height / 2f)
                         // Where the map's corner is now, then zoomed about the fingers and moved with them.
                         val left0 = areaPlace(image.width * s0, room.x, f.x * s0, if (scale == null) 0f else pan.x, fitted = scale == null)
                         val top0 = areaPlace(image.height * s0, room.y, f.y * s0, if (scale == null) 0f else pan.y, fitted = scale == null)
                         val left1 = centroid.x - (centroid.x - left0) * (s1 / s0) + drag.x
                         val top1 = centroid.y - (centroid.y - top0) * (s1 / s0) + drag.y
-                        scale = s1
+                        AreaMapChoice.zoom = s1 / gbaPx
                         // Kept as an offset from centring on the focus (so the view follows the player), within the map.
                         pan = Offset(
                             areaPan(image.width * s1, room.x, f.x * s1, left1),
@@ -181,7 +196,8 @@ fun AreaMapPane(area: AreaMap.Area, snapshot: SnapshotView, onRegion: () -> Unit
                     }
                 },
             ) {
-                val s = scale ?: minOf(size.width / image.width, size.height / image.height)
+                val fit = minOf(size.width / image.width, size.height / image.height)
+                val s = scaleIn(fit) ?: fit
                 val w = image.width * s
                 val h = image.height * s
                 // Fitted: centred. Zoomed: the player (or the floor's middle) in the middle and the drag, the map kept on screen.

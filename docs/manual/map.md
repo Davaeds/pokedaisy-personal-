@@ -30,6 +30,7 @@ In the GBA games (FireRed, LeafGreen, Emerald, Ruby, Sapphire in every language,
 - Floors are named the way the game names them (`B1F`, `1F`, `5F`, `RF` for a rooftop). Where the game doesn't name them, they're numbered in the game's own order. Some caves have more than one part on the same floor: those show as `3F`, `3F-2` and so on.
 - The magnifier shows the map at the game's own size around you. Drag it to look around, and tap the magnifier again to see the whole floor.
 - Pinch with two fingers to zoom in or out to any size in between, up to four times the game's size. Pinching all the way out shows the whole floor again.
+- Your zoom stays when you take the stairs or walk on to the next place, and the next time you open the map. A place small enough to fit at that size is shown whole.
 - `REGION MAP` takes you to the region map, and `AREA MAP` there takes you back. Your pick holds until you leave for somewhere else; the next place starts on the map `MAP OPENS ON` says.
 
 In Red, Blue, Yellow, Gold, Silver and Crystal, towns and routes have an AREA map too: the map you're on with your head on it, the maps joined to it drawn a little darker around its edges. There the `MAP` tab starts on the region map, and `AREA MAP` opens the town's or route's own map.
