@@ -1831,6 +1831,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 if (::touchControls.isInitialized) touchControls.ffOn = on
             } else if (::engine.isInitialized) engine.setFastForwardToggled(on)
         }
+        // A DS game on DSperate has no STEADY (no second core to render the music: it plays SPED-UP), so it isn't offered
+        // there and the row shows what plays (a 1.6.2 report: STEADY picked, sped-up heard). The saved pick stays.
+        private val noSteady get() = romIsNds && dsperate
+        override val ffMusicModes get() = if (noSteady) FfMusicMode.entries - FfMusicMode.STEADY else FfMusicMode.entries
+        override val ffMusicMode get() = stored.ffMusicMode.let { if (noSteady && it == FfMusicMode.STEADY) FfMusicMode.SPED_UP else it }
         override fun setFfMusicMode(mode: FfMusicMode) {
             stored.setFfMusicMode(mode)
             if (::engine.isInitialized) engine.ffMusicMode = mode
