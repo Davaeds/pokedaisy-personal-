@@ -97,23 +97,23 @@ static const struct GbGame { uint32_t crc; int gen; uint32_t a[GB_CONFIG]; } GB_
     { 0x5B4CDEBBu, 1, { 0xC100, 0xC200, 0xC6E8, 0xD2DE, 0xD2E0, 0xD2E2, 0xD2E6, 0xD2E7, 0xD2EF, 0xD4AA, 0xD32C, 0xD034,
                         0xCFAB, 0xD525, 0xD54D, 0x1BCBu, GB_LINEAR(0x03, 0x4883), 0xCC2D, 0xD6C6 } },
     // Pokémon Gold / Silver (USA, Europe): pret/pokegold's symbols, the same in both builds (widecheck: every field frame exact).
-#define GB_GOLD_SILVER { 0, 0, 0xC700, 0xD07D, 0xDA02, 0xD07F, 0xD082, 0xD087, 0xD091, 0xD0C5, 0xD086, 0xD116, 0xD182, 0, 0, \
+#define GB_GOLD_SILVER { 0, 0, 0xC700, 0xD07D, 0xDA02, 0xD07F, 0xD082, 0xD087, 0xD091, 0xD0C5, 0xD086, 0xD116, 0xCFE5, 0, 0, \
                          GB_LINEAR(0x25, 0x40ED), 0, 0xCEBF, 0xD7B7, 0xD0CF, 0x02, 0xD1FD, 0xD445, 0xD545, 0xD05D, 0xD555, \
-                         GB_LINEAR(0x05, 0x43C1), GB_LINEAR(0x01, 0x4274), 0xFF9E, 0xFFCF, 0xD157, 0xFF94 }
+                         GB_LINEAR(0x05, 0x43C1), GB_LINEAR(0x01, 0x4274), 0xFFA0, 0xFFD1, 0xD157, 0xFF96, 0, 0xC700 }
     { 0x6BDE3C3Eu, 2, GB_GOLD_SILVER },
     { 0x8AD48636u, 2, GB_GOLD_SILVER },
 #undef GB_GOLD_SILVER
     // Pokémon Goldene / Silberne Edition (Germany): English Gold's RAM, SpriteMovementData a byte later (found by its bytes).
-#define GB_GOLD_SILVER_DE { 0, 0, 0xC700, 0xD07D, 0xDA02, 0xD07F, 0xD082, 0xD087, 0xD091, 0xD0C5, 0xD086, 0xD116, 0xD182, 0, 0, \
+#define GB_GOLD_SILVER_DE { 0, 0, 0xC700, 0xD07D, 0xDA02, 0xD07F, 0xD082, 0xD087, 0xD091, 0xD0C5, 0xD086, 0xD116, 0xCFE5, 0, 0, \
                             GB_LINEAR(0x25, 0x40ED), 0, 0xCEBF, 0xD7B7, 0xD0CF, 0x02, 0xD1FD, 0xD445, 0xD545, 0xD05D, 0xD555, \
-                            GB_LINEAR(0x05, 0x43C1), GB_LINEAR(0x01, 0x4275), 0xFF9E, 0xFFCF, 0xD157, 0xFF94 }
+                            GB_LINEAR(0x05, 0x43C1), GB_LINEAR(0x01, 0x4275), 0xFFA0, 0xFFD1, 0xD157, 0xFF96, 0, 0xC700 }
     { 0x4889DFAAu, 2, GB_GOLD_SILVER_DE },   // Goldene Edition
     { 0x96C9DB95u, 2, GB_GOLD_SILVER_DE },   // Silberne Edition
 #undef GB_GOLD_SILVER_DE
     // French, Italian and Spanish Gold / Silver: English Gold's RAM, SpriteMovementData where each cart has it (found by its bytes).
-#define GB_GOLD_SILVER_EU(movement) { 0, 0, 0xC700, 0xD07D, 0xDA02, 0xD07F, 0xD082, 0xD087, 0xD091, 0xD0C5, 0xD086, 0xD116, 0xD182, 0, 0, \
+#define GB_GOLD_SILVER_EU(movement) { 0, 0, 0xC700, 0xD07D, 0xDA02, 0xD07F, 0xD082, 0xD087, 0xD091, 0xD0C5, 0xD086, 0xD116, 0xCFE5, 0, 0, \
                             GB_LINEAR(0x25, 0x40ED), 0, 0xCEBF, 0xD7B7, 0xD0CF, 0x02, 0xD1FD, 0xD445, 0xD545, 0xD05D, 0xD555, \
-                            GB_LINEAR(0x05, 0x43C1), GB_LINEAR(0x01, movement), 0xFF9E, 0xFFCF, 0xD157, 0xFF94 }
+                            GB_LINEAR(0x05, 0x43C1), GB_LINEAR(0x01, movement), 0xFFA0, 0xFFD1, 0xD157, 0xFF96, 0, 0xC700 }
     { 0x37A70702u, 2, GB_GOLD_SILVER_EU(0x4274) },   // Version Or
     { 0xE0C216EAu, 2, GB_GOLD_SILVER_EU(0x4274) },   // Version Argent
     { 0x4C184CE3u, 2, GB_GOLD_SILVER_EU(0x4273) },   // Versione Oro
@@ -124,7 +124,7 @@ static const struct GbGame { uint32_t crc; int gen; uint32_t a[GB_CONFIG]; } GB_
     // Pokémon Crystal rev 1, rev 0, Australia: pret/pokecrystal's symbols, the same in all three builds.
 #define GB_CRYSTAL { 0, 0, 0xC800, 0xD194, 0xDCB7, 0xD196, 0xD199, 0xD19E, 0xD1A8, 0xD1DC, 0xD19D, 0xD22D, 0xD0ED, 0, 0, \
                      GB_LINEAR(0x25, 0x4000), 0, 0xCF74, 0xDA72, 0xD1E6, 0x13, 0xD4D6, 0xD71E, 0xD81E, 0xD154, 0xD82E, \
-                     GB_LINEAR(0x05, 0x4736), GB_LINEAR(0x01, 0x4273), 0xFF9E, 0xFFCF, 0xD269, 0xFF94 }
+                     GB_LINEAR(0x05, 0x4736), GB_LINEAR(0x01, 0x4273), 0xFF9E, 0xFFCF, 0xD269, 0xFF94, 0, 0x5D100 }
     { 0x3358E30Au, 2, GB_CRYSTAL },
     { 0xEE6F5188u, 2, GB_CRYSTAL },
     { 0xBB6DD80Cu, 2, GB_CRYSTAL },
@@ -132,11 +132,11 @@ static const struct GbGame { uint32_t crc; int gen; uint32_t a[GB_CONFIG]; } GB_
     // Pokémon Kristall-Edition (Germany): Crystal's, SpriteMovementData 3 bytes later.
     { 0x616D85DEu, 2, { 0, 0, 0xC800, 0xD194, 0xDCB7, 0xD196, 0xD199, 0xD19E, 0xD1A8, 0xD1DC, 0xD19D, 0xD22D, 0xD0ED, 0, 0,
                         GB_LINEAR(0x25, 0x4000), 0, 0xCF74, 0xDA72, 0xD1E6, 0x13, 0xD4D6, 0xD71E, 0xD81E, 0xD154, 0xD82E,
-                        GB_LINEAR(0x05, 0x4736), GB_LINEAR(0x01, 0x4276), 0xFF9E, 0xFFCF, 0xD269, 0xFF94 } },
+                        GB_LINEAR(0x05, 0x4736), GB_LINEAR(0x01, 0x4276), 0xFF9E, 0xFFCF, 0xD269, 0xFF94, 0, 0x5D100 } },
     // French, Italian and Spanish Crystal: Crystal's, SpriteMovementData where each cart has it (found by its bytes).
 #define GB_CRYSTAL_EU(movement) { 0, 0, 0xC800, 0xD194, 0xDCB7, 0xD196, 0xD199, 0xD19E, 0xD1A8, 0xD1DC, 0xD19D, 0xD22D, 0xD0ED, 0, 0, \
                         GB_LINEAR(0x25, 0x4000), 0, 0xCF74, 0xDA72, 0xD1E6, 0x13, 0xD4D6, 0xD71E, 0xD81E, 0xD154, 0xD82E, \
-                        GB_LINEAR(0x05, 0x4736), GB_LINEAR(0x01, movement), 0xFF9E, 0xFFCF, 0xD269, 0xFF94 }
+                        GB_LINEAR(0x05, 0x4736), GB_LINEAR(0x01, movement), 0xFF9E, 0xFFCF, 0xD269, 0xFF94, 0, 0x5D100 }
     { 0x878B2AA7u, 2, GB_CRYSTAL_EU(0x4273) },   // Version Cristal
     { 0xD45AC039u, 2, GB_CRYSTAL_EU(0x4272) },   // Versione Cristallo
     { 0xFF0A6F8Au, 2, GB_CRYSTAL_EU(0x4272) },   // Edicion Cristal
@@ -1990,6 +1990,108 @@ static void gbCompose(const uint32_t* frame, uint32_t* out, struct PkWideView v,
 
 
 
+// --- the magnet train ----------------------------------------------------------------------------------------------
+// Crystal's and Gold / Silver's ride between Goldenrod and Saffron (engine/events/magnet_train.asm) is a screen of its own
+// (hVBlank VBLANK_CUTSCENE, no map): a BG map drawn once - a 2 x 18 tile pattern repeated across all 32 columns (bushes,
+// rails), the train's 20 x 4 tiles over rows 6-9 - shown in three bands, each scrolled by the LCD interrupt's SCX per
+// line (wLYOverrides): the bushes and rails at the ride's speed, the train's band where the train is. The strips used to
+// be plain bars; now every line runs on at its own scroll, the way a wider screen would show that map, except that the
+// train is one train (past its 20 columns the band's pattern goes on, not the train's copy 256 px along). Found by the BG
+// map's shape, not by an address: every row the pattern in every column, rows 6-9 the train in the first 20.
+#define GB_MT_TRAIN_ROW 6
+#define GB_MT_TRAIN_ROWS 4
+#define GB_MT_TRAIN_COLS 20
+static int gbMtBase;            // the BG map the ride is drawn on
+static uint8_t gbMtScx[GBH];    // each line's SCX, as the frame was drawn (gbMtReadScroll)
+
+static bool gbMtFound(void) {
+    if (gbGen != 2 || !(gbLcdc & 0x80) || !gbCfg[GB_VBLANK_MODE] || gbHram(gbCfg[GB_VBLANK_MODE]) != 1) return false;
+    if (gbScy || ((gbLcdc & 0x20) && gbB->memory.io[GB_REG_WY] < GBH)) return false;   // the ride shows no window, no SCY
+    gbMtBase = (gbLcdc & 0x08) ? 0x1C00 : 0x1800;
+    const uint8_t* map = gbVram + gbMtBase;
+    bool trainSeen = false;
+    for (int r = 0; r < 18; r++) {
+        const uint8_t* row = map + r * 32;
+        bool train = r >= GB_MT_TRAIN_ROW && r < GB_MT_TRAIN_ROW + GB_MT_TRAIN_ROWS;
+        for (int c = train ? GB_MT_TRAIN_COLS : 0; c < 32; c++)
+            if (row[c] != row[GB_MT_TRAIN_COLS + (c & 1)]) return false;
+        for (int c = 0; train && c < GB_MT_TRAIN_COLS && !trainSeen; c++)
+            trainSeen = row[c] != row[GB_MT_TRAIN_COLS + (c & 1)];
+    }
+    return trainSeen;
+}
+
+/** The ride's BG pixel at map column `col` (any: 0-19 the train's rows as drawn, 20 / 21 the pattern), pixel (px, y). */
+static inline uint32_t gbMtPixel(int col, int px, int y, uint32_t alpha) {
+    int at = gbMtBase + (y >> 3) * 32 + col, py = y & 7;
+    uint8_t attr = gbCgb ? gbVram[0x2000 + at] : 0;
+    if (gbCgb && (attr & 0x20)) px = 7 - px;
+    if (gbCgb && (attr & 0x40)) py = 7 - py;
+    return gbBgColor(attr, gbTilePixel(gbBgTileBase(gbVram[at], attr), px, py), alpha, false);
+}
+
+/** Column X of map line y (0-143) at scroll `scx`: on screen what the hardware shows, past it the train's band carried on
+ * from the train where it stands (the scroll read as -128..127: the ride keeps it within 96 px of the screen's edge). */
+static inline uint32_t gbMtAt(int X, int scx, int y, uint32_t alpha) {
+    int u = X + (int8_t) scx;
+    int c = u >= 0 ? u / 8 : (u - 7) / 8;
+    int px = u - c * 8;
+    if (u < 0 || u >= GB_MT_TRAIN_COLS * 8) c = GB_MT_TRAIN_COLS + (c & 1);
+    return gbMtPixel(c, px, y, alpha);
+}
+
+/** How many of line Y's pixels the frame shows otherwise than scroll `scx` draws (the player's sprite is a few), up to `stop`. */
+static int gbMtMisses(const uint32_t* frame, int Y, int scx, uint32_t alpha, int stop) {
+    int miss = 0;
+    for (int X = 0; X < GBW && miss < stop; X++) miss += gbMtAt(X, scx, Y, alpha) != frame[Y * GBW + X];
+    return miss;
+}
+
+/** Each line's SCX as the frame was drawn: the LCD interrupt writes wLYOverrides[LY] after line LY, so line Y shows the
+ * value before it, line 0 what VBlank left - but which values RAM holds by now depends on where the frame ended, so the
+ * frame's own pixels decide among them (and, failing those, among all 256). */
+static void gbMtReadScroll(const uint32_t* frame, uint32_t alpha) {
+    uint32_t ly = gbCfg[GB_LY_OVERRIDES];
+    int searches = 4;   // a frame none of them fits (a palette written mid-frame) searches a few lines, not all 144
+    for (int Y = 0; Y < GBH; Y++) {
+        int cand[6], n = 0;
+        if (Y) cand[n++] = gbMtScx[Y - 1];   // the band above: the same scroll, most lines
+        if (ly) {
+            if (Y) cand[n++] = gbRam(ly + (uint32_t) Y - 1);
+            cand[n++] = gbRam(ly + (uint32_t) Y);
+        }
+        cand[n++] = gbScx;
+        cand[n++] = gbHram(gbCfg[GB_HSCX]);
+        int best = -1, bestMiss = GBW + 1;
+        for (int k = 0; k < n && bestMiss; k++) {
+            int m = gbMtMisses(frame, Y, cand[k], alpha, bestMiss);
+            if (m < bestMiss) { bestMiss = m; best = cand[k]; }
+        }
+        if (bestMiss > GBW / 8 && searches-- > 0)
+            for (int s = 0; s < 256 && bestMiss > GBW / 8; s++) {
+                int m = gbMtMisses(frame, Y, s, alpha, bestMiss);
+                if (m < bestMiss) { bestMiss = m; best = s; }
+            }
+        gbMtScx[Y] = (uint8_t) best;
+    }
+}
+
+/** The ride across the view: each line of the strips at its own scroll; above and below the screen, the bushes' two rows
+ * repeated at the top / bottom line's scroll. */
+static void gbMagnetTrain(const uint32_t* frame, uint32_t* out, struct PkWideView v, uint32_t alpha) {
+    gbMtReadScroll(frame, alpha);
+    for (int j = 0; j < v.h; j++) {
+        int Y = v.y + j;
+        int y = Y < 0 ? ((Y % 16) + 16) % 16 : Y >= GBH ? GBH - 16 + (Y - GBH) % 16 : Y;
+        int scx = gbMtScx[gbClamp(Y, 0, GBH - 1)];
+        uint32_t* row = out + j * v.w;
+        for (int i = 0; i < v.w; i++) {
+            int X = v.x + i;
+            if (!gbOnFrame(X, Y)) row[i] = gbMtAt(X, scx, y, alpha);
+        }
+    }
+}
+
 int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, struct PkWideView v, uint32_t* centre) {
     if (!core || core->platform(core) != mPLATFORM_GB || !gbCfg) {
         if (out) {
@@ -2197,6 +2299,11 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
     else gbEdgeAccOk = false;   // the glow starts from the edges as they are when it is next needed
     gbCompose(frame, out, v, alpha, valid && gbLastScene == PK_WIDE_SCENE_FIELD);
     if (valid) gbFieldMenuLayout(frame, out, v);
+    if (!valid && gbMtFound()) {
+        gbMagnetTrain(frame, out, v, alpha);
+        gbPrev = cur;
+        return gbMix;
+    }
     if (!PK_WIDE_GB_GLOW) {
         // On the field too (the user's call, 2026-11-26): a dialogue box, the phone's, SAVE's run on into the bars like a
         // battle's. Not the START menu's box (gbFieldMenuLayout moved it) and no battle HUDs there.
