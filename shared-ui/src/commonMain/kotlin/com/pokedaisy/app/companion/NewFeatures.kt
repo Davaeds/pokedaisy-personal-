@@ -179,6 +179,8 @@ object NewFeatures {
 
     /** SETTINGS > SHINY ODDS: a wild foe shiny at the odds picked (companion.data.ShinyOdds). */
     const val SHINY_ODDS = "shiny_odds"
+    /** SHINY ODDS counting starters and gifts too, in the retail GBA games (ShinyOdds.GiftWatch). */
+    const val SHINY_ODDS_GIFTS = "shiny_odds_gifts"
 
     /** SETTINGS > SHADERS > UNLIT SCREEN: the GBA's screen with no light of its own (ScreenShaders.UNLIT). */
     const val UNLIT_SCREEN = "unlit_screen"
@@ -486,6 +488,7 @@ object NewFeatures {
         TAB_BAR_PLACE, THEME_COLORS, SETTINGS_FILE, STATES_FOLDER, GAME_SETTINGS, SHINY_HUNT, SPOILER_FREE,
         WILD_PIN, QUICK_HATCH, FOLLOWER_GOLD_SILVER, FOLLOWER_RED_BLUE, HOME_TAB, MISSIONS_TAB,
         CLOUD_SYNC, BUG_REPORTS, RA_PROXY, PC_ITEMS, MAP_OPENS_ON, QUICK_SOFT_RESET, HUNT_STEP, PC_GAMES,
+        SHINY_ODDS_GIFTS,
     )
 
     private const val DAYS = 7

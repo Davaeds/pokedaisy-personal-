@@ -293,9 +293,9 @@ Once you've used it, achievements pause until you open another game.
 - **`NORMAL`** (the default) leaves the game's own odds, 1 in 8192 in the original games.
 - **`1 IN 4096`**, **`1 IN 1024`**, **`1 IN 512`** and **`1 IN 128`** make shinies more and more common.
 
-It counts for every wild Pokémon you meet, in grass, caves, water and from a rod, and for the special ones the story puts in your path. Trainers' Pokémon, gifts, eggs and trades stay as they are. The change applies to the next Pokémon you meet, no restart needed.
+It counts for every wild Pokémon you meet, in grass, caves, water and from a rod, and for the special ones the story puts in your path. In the original FireRed, LeafGreen, Ruby, Sapphire and Emerald it counts for the Pokémon you're given too: your starter, a fossil brought back to life, a gift egg or a Pokémon someone hands you, and an egg from the Day Care. Trainers' Pokémon and trades stay as they are, and so does a gift sent straight to your PC because your party is full, so make room in your party first. The change applies to the next Pokémon you meet or get, no restart needed.
 
-A shiny one you catch stays shiny when you set the odds back to `NORMAL`, and the Pokémon you caught before are never touched. A shiny made this way keeps its nature, gender, ability, IVs and moves. The one thing that gives it away is a link between its hidden values that the game's own shinies have and save checkers look for, so a checker may flag it if you move it on to a newer game.
+A shiny one you catch or get stays shiny when you set the odds back to `NORMAL`, and the Pokémon you had before are never touched, even when you take one back from the Day Care or your PC. A shiny made this way keeps its nature, gender, ability, IVs and moves. The one thing that gives it away is a link between its hidden values that the game's own shinies have and save checkers look for, so a checker may flag it if you move it on to a newer game.
 
 While the odds are raised, [achievements](achievements.md) are paused, since some sets reward catching a shiny.
 

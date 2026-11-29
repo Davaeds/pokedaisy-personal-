@@ -375,7 +375,15 @@ change to any of the places listed under "Where it's decided" updates its rows h
     trainers' never match) on the frames between its creation and the battle (nothing once gMain.inBattle is set), once
     its record reads the same two frames running (a frame can end mid-CreateMon: on the RP6 every new foe did): a
     personality shiny for the player's ID keeping the nature, the low byte (gender, ability bit), UNOWN's letter and
-    WURMPLE's branch, the substructs reordered and encrypted again (`Gen3BoxMon.withPersonality`). By the Poller's retail
+    WURMPLE's branch, the substructs reordered and encrypted again (`Gen3BoxMon.withPersonality`). Starters and gifts
+    (`ShinyOdds.GiftWatch`, retail carts only: `targetFor(gifts = retailRom)`): ScriptGiveMon puts them straight into
+    gPlayerParty, so the party is watched too and a new record rolled the same way - one whose personality + OT ID was
+    never seen this session (party, foes, the daycare's two at SaveBlock1 0x2F80 / 0x3030 / 0x2F9C on the Western carts,
+    the PC re-read every 5 s), the player's OT, no EVs, met at its level (an egg at 0), out of a battle, alone, and either
+    turned up with the field up (gMain.callback2 = the learned field's) or after the party was seen empty on the field
+    (Emerald's starter screen); a state load or turning it on looks at everything again. Checked by
+    `scripts/verify_shiny_gifts.py` (headless `givemon`, then a battle led by the gift, with and without the rewrite).
+    By the Poller's retail
     hash only (`knownShinyTarget`; English FireRed / Emerald the Poller's own, the other 45 retail versions
     `ShinyOdds.RETAIL_SHA1S`): hacks on retail's RAM keep other box formats (CFRU's plaintext). Every retail version was
     checked by `scripts/verify_shiny.py` (headless: a scripted wild battle with and without the rewrite, the foe found

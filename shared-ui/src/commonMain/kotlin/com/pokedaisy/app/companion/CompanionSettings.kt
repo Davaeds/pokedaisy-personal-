@@ -177,7 +177,7 @@ interface CompanionSettings : StoredCompanionSettings {
     fun setShinyOdds(odds: Int) {}
     val shinyOddsChoices: List<Int> get() = com.pokedaisy.app.companion.data.ShinyOdds.CHOICES
     val shinyOddsSupported: Boolean get() = false
-    val shinyOddsBadge: String? get() = NewFeatures.badge(NewFeatures.SHINY_ODDS)
+    val shinyOddsBadge: String? get() = NewFeatures.badge(NewFeatures.SHINY_ODDS_GIFTS) ?: NewFeatures.badge(NewFeatures.SHINY_ODDS)
     val shinyOddsPausesAchievements: Boolean get() = true
 
     /** LEVEL UP ALL ([com.pokedaisy.app.companion.data.LevelUpOffer]): [levelUpOffer] answers null when the field isn't free;
