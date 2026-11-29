@@ -816,12 +816,14 @@ internal fun ButtonLabel(
     text: String, fontSize: TextUnit, bold: Boolean = false,
     /** HeartGold's lettering: cream with a dark line all round. */
     outlined: Boolean = false,
+    /** Narrower letters (the summary's buttons when a row is a little short, [SummaryButtons]): their width times this. */
+    narrow: Float = 1f,
 ) {
     val density = LocalDensity.current
     val shadow = with(density) { (fontSize.toPx() / 14f).coerceAtLeast(2f) }
     // Gen 1: the game's font, condensed like every GbaText, and bold (a copy half a font pixel right).
     val fontPixel = with(density) { fontSize.toPx() / 16f }
-    val scaleX = if (gen1Buttons) gameFontScaleX(fontPixel) else 1f
+    val scaleX = (if (gen1Buttons) gameFontScaleX(fontPixel) else 1f) * narrow
     val style = TextStyle(
         // (An explicit style replaces the theme's, font included - so name the pixel font.)
         fontFamily = pixelFontFamily(),
@@ -833,7 +835,7 @@ internal fun ButtonLabel(
     if (modernView && !gen1Buttons) {
         Text(
             text, color = Color.White, fontSize = fontSize * (if (text.length > 5) 0.66f else 0.8f), maxLines = 1, fontWeight = FontWeight.Bold,
-            style = style.copy(shadow = Shadow(Color(0x55000000), Offset(0f, shadow), shadow * 2.5f)),
+            style = style.copy(textGeometricTransform = if (narrow == 1f) null else androidx.compose.ui.text.style.TextGeometricTransform(scaleX = narrow), shadow = Shadow(Color(0x55000000), Offset(0f, shadow), shadow * 2.5f)),
         )
         return
     }
