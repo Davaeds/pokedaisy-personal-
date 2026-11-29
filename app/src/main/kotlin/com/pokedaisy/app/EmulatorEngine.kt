@@ -835,6 +835,9 @@ class EmulatorEngine(
      * next frame boundary whenever it changes. */
     @Volatile private var cheatText = ""
     @Volatile private var cheatsDirty = false
+    /** CHEATS > BUILT IN (BuiltInCheats), set with the cheats; run between frames ([builtInSession]). */
+    @Volatile var builtInCheats: Set<com.pokedaisy.app.companion.data.BuiltInCheats.Kind> = emptySet()
+    private val builtInSession = com.pokedaisy.app.companion.data.BuiltInCheats.Session()
 
     fun setCheats(text: String) {
         cheatText = text
@@ -2112,7 +2115,7 @@ class EmulatorEngine(
         } else MgbaCore.pkCheatsApply(text)
         if (n < 0) Log.w("pokedaisy", "cheats didn't load")
         else if (text.isNotEmpty()) Log.i("pokedaisy", "cheats loaded: $n")
-        runCatching { RetroAchievements.setCheatsActive(n > 0) }
+        runCatching { RetroAchievements.setCheatsActive(n > 0 || builtInCheats.isNotEmpty()) }
     }
 
     private val optionPatcher = object : com.pokedaisy.app.companion.data.RomOptionPatcher {
@@ -2174,6 +2177,12 @@ class EmulatorEngine(
         }
         backupWhilePlaying()
         autoState()
+        // CHEATS > BUILT IN: between frames, a GBA game the companion maps (its battle by gMain.inBattle, FfMenuWatch).
+        val builtIn = builtInCheats
+        if (gba && builtIn.isNotEmpty()) com.pokedaisy.app.companion.data.activeNativeConfig?.let { cfg ->
+            builtInSession.step(cfg, builtIn, com.pokedaisy.app.companion.data.FfMenuWatch.battling,
+                { a, n -> MgbaCore.pkReadBytes(a, n) }, { a, b -> MgbaCore.pkWriteBytes(a, b) })
+        }
         pendingSuspend?.let { target ->
             pendingSuspend = null
             finishSave()

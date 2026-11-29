@@ -283,6 +283,12 @@ class Prefs(
         get() = p.getFloat("area_map_zoom", 0f)
         set(v) = p.edit().putFloat("area_map_zoom", v).apply()
 
+    /** CHEATS > BUILT IN: the built-in cheats on for the ROM with this CRC key (BuiltInCheats.Kind names); off by default. */
+    fun builtInCheatsFor(romKey: String): Set<String> =
+        p.getString("builtin_cheats_$romKey", null)?.split(',')?.filter { it.isNotBlank() }?.toSet().orEmpty()
+    fun setBuiltInCheats(romKey: String, names: Set<String>) =
+        p.edit().putString("builtin_cheats_$romKey", names.sorted().joinToString(",")).apply()
+
     /** QUALITY OF LIFE > OTHER VERSION (HeartGold / SoulSilver): the other version's wild Pokémon too (Gen4World.otherVersionSlots,
      *  pk_nds_field.cpp). Off unless picked; achievements pause while it's on. */
     var otherVersion: Boolean

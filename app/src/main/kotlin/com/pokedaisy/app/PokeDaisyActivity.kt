@@ -1609,6 +1609,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     /** OTHER VERSION's slots for the loaded HeartGold / SoulSilver (retail only: a hack's wild tables are its own), or null. */
     @Volatile private var dsOtherVersion: IntArray? = null
+    /** A DS game's 4-letter code, for a cheat database imported in a game (GameCheats.dsCode); null for the rest. */
+    @Volatile private var dsCheatCode: String? = null
 
     /** OTHER VERSION on or off for the running game: the slots to the core (none = off) and achievements paused while on. */
     private fun applyOtherVersion() {
@@ -2124,6 +2126,19 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             stored.setBattleStyle(style)
             this@PokeDaisyActivity.battleStyle.value = style
         }
+        override val builtInCheats get(): List<Pair<com.pokedaisy.app.companion.data.BuiltInCheats.Kind, Boolean>> {
+            if (romKey.isEmpty() || romIsNds || romIsGameBoy) return emptyList()
+            val on = Prefs(this@PokeDaisyActivity).builtInCheatsFor(romKey)
+            return com.pokedaisy.app.companion.data.BuiltInCheats.supported(com.pokedaisy.app.companion.data.activeNativeConfig)
+                .map { it to (it.name in on) }
+        }
+        override fun setBuiltInCheat(kind: com.pokedaisy.app.companion.data.BuiltInCheats.Kind, on: Boolean) {
+            if (coopRefuses() || romKey.isEmpty()) return
+            if (coopCheatsRefuse(on)) return
+            val p = Prefs(this@PokeDaisyActivity)
+            p.setBuiltInCheats(romKey, p.builtInCheatsFor(romKey).let { if (on) it + kind.name else it - kind.name })
+            syncCheats()
+        }
         override val cheats get() = gameCheats()?.list.orEmpty()
         override fun setCheatsEnabled(on: Boolean) {
             if (coopRefuses()) return
@@ -2488,6 +2503,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         romIsNds = nds
         if (::portraitPanel.isInitialized) portraitPanel.ds = nds
         val ndsCode = if (nds) RomIdentity.ndsGameCode(r).orEmpty() else ""
+        dsCheatCode = ndsCode.takeIf { it.length == 4 }
         // Mystery Dungeon: Explorers (Sky C2S*, Time YFT*, Darkness YFY*): played on the DS's lower screen.
         romPmdExplorers = nds && ndsCode.take(3) in setOf("C2S", "YFT", "YFY")
         romOrigin = nds && ndsCode == com.pokedaisy.app.companion.data.OriginHeartGold.CODE &&
@@ -2984,8 +3000,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     private fun gameCheats(): com.pokedaisy.app.companion.GameCheats? {
         if (romKey.isEmpty() || !::engine.isInitialized) return null
-        return engine.playback.cheats ?: engine.playback.bindCheats(true, ::cheatStore,
-            enabled = { Prefs(this).cheatsEnabled }, submit = ::submitCheats)
+        return (engine.playback.cheats ?: engine.playback.bindCheats(true, ::cheatStore,
+            enabled = { Prefs(this).cheatsEnabled }, submit = ::submitCheats)).also { it.dsCode = dsCheatCode }
     }
 
     /** Hands the engine this ROM's enabled cheats (none with the master switch off); it loads
@@ -3013,6 +3029,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (enabled && coopOn) {
             if (!coopCheatNoticed) { coopCheatNoticed = true; showHud(com.pokedaisy.app.companion.i18n.tr("Not while co-op is on.")) }
         } else coopCheatNoticed = false
+        // BUILT IN: the ones on for this ROM, with CHEATS on and no co-op (BuiltInCheats; GBA games only).
+        engine.builtInCheats = if (!enabled || coopOn || romKey.isEmpty() || romIsNds || romIsGameBoy) emptySet() else {
+            val names = Prefs(this).builtInCheatsFor(romKey)
+            com.pokedaisy.app.companion.data.BuiltInCheats.supported(com.pokedaisy.app.companion.data.activeNativeConfig)
+                .filter { it.name in names }.toSet()
+        }
         engine.setCheats(text)
     }
 

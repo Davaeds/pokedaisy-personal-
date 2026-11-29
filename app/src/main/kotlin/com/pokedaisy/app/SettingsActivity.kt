@@ -1952,7 +1952,11 @@ class SettingsActivity : ComponentActivity() {
             cheatCrc = crc
             cheatSession = crc?.let { c -> withContext(Dispatchers.IO) {
                 com.pokedaisy.app.companion.GameCheats(true,
-                    openStore = { CheatStore.forCrc(filesDir.toOkioPath(), c) }, enabled = { false }, submit = {}).also { it.start() }
+                    openStore = { CheatStore.forCrc(filesDir.toOkioPath(), c) }, enabled = { false }, submit = {}).also {
+                    // A DS game: a cheat database (usrcheat.dat) imports this game's codes.
+                    if (cheatDs) it.dsCode = runCatching { RomIdentity.ndsGameCode(rom!!) }.getOrNull()?.takeIf { c2 -> c2.length == 4 }
+                    it.start()
+                }
             } }
         }
         val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->

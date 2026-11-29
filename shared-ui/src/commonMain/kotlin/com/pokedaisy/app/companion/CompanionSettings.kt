@@ -534,6 +534,9 @@ interface CompanionSettings : StoredCompanionSettings {
     val swapScreens: Boolean get() = false
     fun setSwapScreens(on: Boolean) {}
 
+    /** CHEATS > BUILT IN: the running game's built-in cheats with each one's switch (none where it has none). */
+    val builtInCheats: List<Pair<com.pokedaisy.app.companion.data.BuiltInCheats.Kind, Boolean>> get() = emptyList()
+    fun setBuiltInCheat(kind: com.pokedaisy.app.companion.data.BuiltInCheats.Kind, on: Boolean) {}
     /** The running game's cheats (added in the top screen's Settings > CHEATS), for SETTINGS > CHEATS. */
     val cheats: List<com.pokedaisy.app.cheats.Cheat> get() = emptyList()
 

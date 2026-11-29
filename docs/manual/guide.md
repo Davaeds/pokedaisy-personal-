@@ -76,6 +76,11 @@ When every boss is beaten, the page says `ALL DONE`.
 
 Some hacks give a boss more than one team, for example one per difficulty in Unbound. Those get a section for each team, so look at the one you're playing on. In Crystal Legacy three gym leaders you can reach in any order bring a stronger team the more badges you hold, and NEXT BOSS shows the one your save will meet. In Red, Blue and Yellow your rival's team as champion depends on what happened at the start of the game. Once your save has settled it, NEXT BOSS shows that team; before then it shows each team the game could pick. In Polished Crystal the Elite Four and the champion bring stronger teams once you hold all 16 badges, and NEXT BOSS lists that rematch after the Kanto gyms. In Black 2 and White 2 every leader, the Elite Four and the champion show two teams: the normal game's and Challenge Mode's. Once you've entered the Hall of Fame, the Elite Four and the champion switch to their stronger second-round teams. In Black and White the Elite Four do the same after the ending: once the National Pokédex is yours, NEXT BOSS shows the stronger teams they bring to a rematch. In Platinum, HeartGold and SoulSilver, once the game starts the League's rematches (in Platinum after the post-game story at Stark Mountain, in HeartGold and SoulSilver later in Kanto), the Elite Four and the champion are listed again at the end of NEXT BOSS with their stronger teams, until you've beaten each of them once.
 
+
+### ALL BOSSES
+
+`ALL BOSSES` lists every boss NEXT BOSS knows in the game's order, the ones you've beaten too (marked `BEATEN`), each with its whole team, moves and held items shown straight away. It's for planning ahead or a rematch. With `SPOILERS` on `HIDE` it isn't shown, since the game itself only tells you who's next.
+
 ## EVOLUTIONS
 
 EVOLUTIONS answers "how does this one evolve?" from the game's own data. Your party is listed first. Under it, `SPECIAL EVOLUTIONS` lists every Pokémon that evolves some way other than levelling up (an item, a trade, friendship and so on). The hint tells you the kind of evolution; the answer tells you what it becomes and exactly how.

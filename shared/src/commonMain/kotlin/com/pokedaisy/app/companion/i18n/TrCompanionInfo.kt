@@ -71,6 +71,8 @@ internal val trCompanionInfo: Map<String, Tr> = mapOf(
     "Hidden {0}." to Tr(ja = "{0}に かくれている。", fr = "Caché {0}.", de = "Versteckt {0}.", it = "Nascosto {0}.", es = "Escondido {0}.", br = "Escondido {0}.", pt = "Escondido {0}.", ko = "{0}에 숨겨져 있어요."),
     "Lying {0}." to Tr(ja = "{0}に おちている。", fr = "Posé {0}.", de = "Liegt {0}.", it = "Si trova {0}.", es = "Está {0}.", br = "Está {0}.", pt = "Está {0}.", ko = "{0}에 놓여 있어요."),
     // GUIDE: NEXT BOSS
+    "ALL BOSSES" to Tr(ja = "ボス いちらん", fr = "TOUS LES BOSS", de = "ALLE BOSSE", it = "TUTTI I BOSS", es = "TODOS LOS JEFES", br = "TODOS OS CHEFES", pt = "TODOS OS CHEFES", ko = "보스 전체"),
+    "BEATEN" to Tr(ja = "たおした", fr = "BATTU", de = "BESIEGT", it = "SCONFITTO", es = "VENCIDO", br = "VENCIDO", pt = "VENCIDO", ko = "이김"),
     "NEXT: {0}" to Tr(ja = "つぎ: {0}", fr = "PROCHAIN : {0}", de = "NÄCHSTER: {0}", it = "PROSSIMO: {0}", es = "SIGUIENTE: {0}", br = "PRÓXIMO: {0}", pt = "PRÓXIMO: {0}", ko = "다음: {0}"),
     "{0} POKéMON" to Tr(ja = "ポケモン {0}ひき", fr = "{0} POKéMON", de = "{0} POKéMON", it = "{0} POKéMON", es = "{0} POKéMON", br = "{0} POKéMON", pt = "{0} POKéMON", ko = "포켓몬 {0}마리"),
     "UP TO LV {0}" to Tr(ja = "さいだい Lv{0}", fr = "JUSQU'À N.{0}", de = "BIS LV.{0}", it = "FINO A LV.{0}", es = "HASTA NV.{0}", br = "ATÉ NV.{0}", pt = "ATÉ NV.{0}", ko = "최대 Lv.{0}"),
