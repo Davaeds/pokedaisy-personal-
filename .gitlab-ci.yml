@@ -124,6 +124,7 @@ core-api:
   timeout: 20m
   script:
     - *apt_base
+    - apt-get install -y -qq --no-install-recommends zlib1g-dev >/dev/null # pk_nds.cmake links zlib off Android / iOS
     - git submodule update --init third_party/mgba third_party/rcheevos
     - cmake -S shared/src/commonTest/cpp -B /tmp/pk_api -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5
     - cmake --build /tmp/pk_api -j4
