@@ -115,6 +115,9 @@ object NewFeatures {
     /** The BAG's PC button on Crystal / Gold / Silver and Red / Blue / Yellow: the PC's items, WITHDRAW / DEPOSIT (GbPcItems.kt). */
     const val PC_ITEMS = "pc_items"
 
+    /** PC fan games (PcGameActivity): a card per game under the library's TOOLS, the companion and the HUD over them. */
+    const val PC_GAMES = "pc_games"
+
     /** MOVE on a box Pokémon's summary (BOXES): from one box to another, Gold / Silver / Crystal. */
     const val BOX_TO_BOX = "box_to_box"
 
@@ -476,7 +479,7 @@ object NewFeatures {
         THEME_EDITOR, CUSTOMIZE, MOVING_BACKGROUNDS, SIDE_BARS, TAB_ICONS, HUD_EDITOR, TOUCH_LAYOUTS, LIBRARY_VIEWS,
         TAB_BAR_PLACE, THEME_COLORS, SETTINGS_FILE, STATES_FOLDER, GAME_SETTINGS, SHINY_HUNT, SPOILER_FREE,
         WILD_PIN, QUICK_HATCH, FOLLOWER_GOLD_SILVER, FOLLOWER_RED_BLUE, HOME_TAB, MISSIONS_TAB,
-        CLOUD_SYNC, BUG_REPORTS, RA_PROXY, PC_ITEMS,
+        CLOUD_SYNC, BUG_REPORTS, RA_PROXY, PC_ITEMS, PC_GAMES,
     )
 
     private const val DAYS = 7

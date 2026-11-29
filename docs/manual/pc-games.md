@@ -2,34 +2,29 @@
 title: PC fan games
 summary: How to play fan games made for computers with Pokémon Essentials, where their files go, and how your progress is kept.
 section: player
-order: 21
-keywords: [pc games, fan games, essentials, rpg maker, mkxp, mkxp-z, joiplay, game.ini, computer games]
+order: 15
+keywords: [pc games, fan games, essentials, rpg maker, mkxp, mkxp-z, joiplay, game.ini, computer games, reborn, rejuvenation, insurgence, infinite fusion, vitro]
 ---
 
-> DRAFT, not published. PC fan games are a prototype behind `FeatureFlags.pcGames` (off by default), so this page
-> lives in `docs/manual-drafts/` and the manual doesn't list it. When the flag goes: move this file into `docs/manual/`,
-> set `order` to fit the Playing section, add its search words to `synonyms.yml`, name the TOOLS card in "Games, tools
-> and settings", give it a NEW tag and add a `Shot` to `ui-preview/src/render/DocsShots.kt`. Write in how players get
-> the core then: for now it has to be built by hand (`native-capture/pc_probe/README.md`), which no player should need.
-> Delete this note when it moves.
-
 Some fan games are made for computers rather than for a console. Most of them are built with Pokémon Essentials, a kit
-for making these games. PokeDaisy can play the ones made with Essentials version 19 or newer, Pokémon Reborn and Pokémon Rejuvenation,
+for making these games. PokeDaisy can play the ones made with Essentials version 19 or newer (such as Pokémon Infinite Fusion), Pokémon Reborn and Pokémon Rejuvenation,
 and ones made with versions 16 and 17, such as Pokémon GS Vitro and Pokémon Insurgence.
 
 ## What you need
 
-- The game's folder, as its makers ship it. It holds a file called `Game.ini` next to folders such as `Data`,
-  `Graphics` and `Audio`.
-- The game core, a file called `mkxp-z_libretro_android.so`.
+The game's folder, as its makers ship it. It holds a file called `Game.ini` next to folders such as `Data`, `Graphics`
+and `Audio`. Get it from the game's own website; PokeDaisy doesn't come with any game.
+
+PokeDaisy also needs the part that runs these games, the game core. It downloads it the first time you open a PC game
+(about 20 MB, once). If you'd rather use a core of your own, put `mkxp-z_libretro_android.so` in the `cores` folder
+beside `games` (the folder in [Adding a game](#adding-a-game)) and PokeDaisy uses that one instead.
 
 ## Adding a game
 
 1. Connect your device to a computer, or use a file manager on the device.
 2. Open `Android/data/com.pokedaisy.app/files/pc/` on the device.
-3. Put the core in the `cores` folder.
-4. Put the game's whole folder in the `games` folder. One folder per game.
-5. Open PokeDaisy and go to **TOOLS**. Each game you added has a card there. Tap it to play.
+3. Put the game's whole folder in the `games` folder. One folder per game.
+4. Open PokeDaisy and go to **TOOLS**. Each game you added has a card there. Tap it to play.
 
 The first start of a game takes a while, as the game gets its own code ready. After that it starts much faster.
 
@@ -48,6 +43,11 @@ The first start of a game takes a while, as the game gets its own code ready. Af
   closes it again. To close the game, hold BACK, or tap `CLOSE GAME` while the companion is open. The battle buttons
   are only on a second screen; with one, the companion's BATTLE tab tells you about the battle and the game's own menu
   picks.
+- The HUD shows over the game as it does over your other games (`HUD` in Settings: its layout, look, size and parts):
+  your team (tap one for its summary), the game's own Town Map around you (tap it for the MAP), your Poké Balls, `BAG`
+  and `WILD`, the wild Pokémon where you are. It shows while you walk around and steps aside for a battle, the game's
+  own menu, a message or a scene. With one screen, its `COMPANION` button opens the companion.
+- `B` opens the game's own menu, as `X` or `Esc` would on a computer.
 - The companion has your team (tap one for its summary, its moves and its stats), your
   bag and the MAP, every name and type as the game has them. The MAP is the game's own Town Map with where you are on it:
   tap a spot to see what it's called, or pick a place from `PLACES`. The GUIDE's HERE lists the wild Pokémon where you

@@ -691,11 +691,11 @@ class LibraryActivity : ComponentActivity() {
         ) + pcGameTools()
     }
 
-    /** PC fan games (FeatureFlags.pcGames, a prototype): a card per game in `pc/games` ([PcGames]). */
+    /** PC fan games (FeatureFlags.pcGames): a card per game in `pc/games` ([PcGames]), NEW for a week like a tool. */
     private fun pcGameTools(): List<com.pokedaisy.app.companion.ui.LibraryTool> {
         if (!FeatureFlags.pcGames(this)) return emptyList()
         return PcGames.list(this).map { game ->
-            com.pokedaisy.app.companion.ui.LibraryTool("PC", game.title.uppercase(), "A PC fan game", null) {
+            com.pokedaisy.app.companion.ui.LibraryTool("PC", game.title.uppercase(), "A PC fan game", com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.PC_GAMES)) {
                 val start = { holdLookThen { startActivity(Intent(this, PcGameActivity::class.java).putExtra(PcGameActivity.EXTRA_GAME, game.ini.path)) } }
                 // No core of the player's own: the hosted one, downloaded once (NativePacks.PC_CORE).
                 val core = NativePacks.pack(this, NativePacks.PC_CORE)

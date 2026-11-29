@@ -38,10 +38,12 @@ fun PcCompanionWindow(
     /** The D-pad and A the companion left, for Compose's focus (sendFocusKey); null = moved inside here. */
     focusKeys: ((MenuKey, Boolean, () -> Unit) -> Boolean)? = null,
     compactText: Boolean = false,
+    /** The edge tab while the window is closed: off while the HUD's own COMPANION button is up (as a GBA game's steps aside). */
+    tabShown: Boolean = true,
 ) {
     if (!open) {
         // Halfway up the right edge: clear of the touch controls' shoulder buttons above and A / B below.
-        Box(Modifier.fillMaxSize()) { Box(Modifier.align(Alignment.CenterEnd)) { SidePanelOpenTab(onOpen) } }
+        if (tabShown) Box(Modifier.fillMaxSize()) { Box(Modifier.align(Alignment.CenterEnd)) { SidePanelOpenTab(onOpen) } }
         return
     }
     Box(Modifier.fillMaxSize()) {
