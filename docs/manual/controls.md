@@ -3,7 +3,7 @@ title: Controls, hotkeys and touch
 summary: Remap the game's buttons, set up turbo, change or turn off the hotkeys, set up the touch controls or an external controller, and what the BACK button does.
 section: player
 order: 2
-keywords: [flash, dark cave, light up cave, remap, rebind, keybind, reset controls, reset buttons, default buttons, reset hotkeys, key bindings, buttons, mapping, controller, gamepad, joystick, bluetooth, 8bitdo, gamesir, xbox, keyboard, shortcut, chord, combo, turbo, autofire, rapid fire, triggers, l2, r2, on screen controls, virtual pad, touch pad, touch controls, layout editor, move buttons, resize buttons, left handed, lefty, button colors, button style, skin, skins, deltaskin, delta, controller skin, opacity, haptics, vibration, wild encounters, encounter rate, random battles, shiny, shiny odds, shiny hunting, rare colors, hm, hms, hm slave, hidden machine, field moves, no hms, without hms, exp share, exp all, experience, share exp, party exp, grinding, level up faster, level cap, max level, hard mode, overleveled]
+keywords: [flash, dark cave, light up cave, remap, rebind, keybind, reset controls, reset buttons, default buttons, reset hotkeys, key bindings, buttons, mapping, controller, gamepad, joystick, bluetooth, 8bitdo, gamesir, xbox, keyboard, shortcut, chord, combo, turbo, autofire, rapid fire, triggers, l2, r2, on screen controls, virtual pad, touch pad, touch controls, layout editor, move buttons, resize buttons, left handed, lefty, button colors, button style, skin, skins, deltaskin, delta, controller skin, opacity, haptics, vibration, wild encounters, encounter rate, random battles, shiny, shiny odds, shiny hunting, rare colors, hm, hms, hm slave, hidden machine, field moves, no hms, without hms, exp share, exp all, experience, share exp, party exp, grinding, level up faster, level cap, max level, hard mode, overleveled, several layouts, multiple layouts, save layout, keep layout, custom layouts, layout lost, layout reset]
 ---
 
 PokeDaisy works out of the box on handhelds like the AYN Thor: the face buttons, shoulders, START and SELECT are the GBA's, and a few button combinations do emulator things like saving a state. Everything here is about changing that: which button presses what, which shortcuts exist, and what happens when you plug in a controller or play by touch.
@@ -100,6 +100,8 @@ When SELECT or START is part of a chord, the game gets it when you let go rather
 
 `RESTART GAME`, `CLOSE APP`, `COMPANION`, `FREE FLIGHT` and `MUTE` have no buttons until you give them some. `TOUCH SCREEN` and `DS LAYOUT` share L2 and R2 with `SPEED CYCLE` and `FF HOLD`: in a DS game on one screen the triggers are theirs, and everywhere else they're speed's, so changing one never asks you to move the other.
 
+On a handheld whose sticks can't be pushed in, or that has no sticks at all (like the Retroid Pocket Classic), L3 is a button you can't press, so `QUICK MENU` starts on Y and `COMPANION` on X instead, and `START 2` and `SELECT 2` start with no button. In a DS game, X and Y stay the game's own.
+
 The speed hotkeys are explained in [Fast-forward and game speed](fast-forward.md), states and rewind in [Saves](saves.md), and zoom in [Screen](screen.md).
 
 ![The top screen's HOTKEYS page: the HOTKEYS switch, then each hotkey with its buttons](shots/settings-hotkeys.png "HOTKEYS on the top screen")
@@ -180,11 +182,12 @@ You can open it with the `QUICK MENU` touch button, even with `HOTKEYS` off. Wit
   - `COMPACT`: like `CLASSIC`, smaller and tucked into the corners, with `SELECT` above the D-pad and `START` above A and B.
   - `MIRRORED`: `SIDES` (or `CLASSIC`, where `SIDES` doesn't fit) the other way round, for left hands: A and B on the left, the D-pad on the right. L and R stay on their own sides.
   - `RAISED`: like `CLASSIC`, but held sideways the D-pad and A and B sit higher, where your thumbs rest, with L and R right above them instead of in the top corners.
-  - `CUSTOM`: the one you made in `EDIT LAYOUT`. It shows up once you've made one, and picking a ready-made layout keeps it for later.
-- **`EDIT LAYOUT`**: move the buttons yourself (see below).
+  - Your own layouts, `MY LAYOUT 1`, `MY LAYOUT 2` and so on: the ones you made in `EDIT LAYOUT`. They show up after the ready-made ones once you've made one, and each keeps its places whatever else you pick.
+- **`EDIT LAYOUT`**: move the buttons yourself (see below). On one of your layouts it changes that one; on a ready-made layout it makes a new layout of your own from it, so a ready-made layout or another of yours is never changed.
+- **`NEW LAYOUT`**: one more layout of your own, starting where the buttons are now, and straight into `EDIT LAYOUT`. Only there once you've made one.
 
 In a DS game the buttons get X and Y too, around A and B the way the DS has them: X on top, Y on the left.
-- **`POSITION`**: with the phone held upright, where the buttons sit in their space: `TOP`, `MIDDLE` (the default) or `BOTTOM`. With the companion `UNDER GAME`, their space is below the companion. With `AT BOTTOM`, it is the gap between the game and the companion, or the game itself when there's no gap. It doesn't move a `CUSTOM` layout, which keeps your own places. With `EXPAND` and `UNDER GAME` the buttons get a space that fits them exactly, so it's greyed out then.
+- **`POSITION`**: with the phone held upright, where the buttons sit in their space: `TOP`, `MIDDLE` (the default) or `BOTTOM`. With the companion `UNDER GAME`, their space is below the companion. With `AT BOTTOM`, it is the gap between the game and the companion, or the game itself when there's no gap. It doesn't move a layout of your own, which keeps your own places. With `EXPAND` and `UNDER GAME` the buttons get a space that fits them exactly, so it's greyed out then.
 - **`COMPANION`**: with the phone held upright, the companion right `UNDER GAME` (the default), which leaves the space at the bottom of the screen for the buttons (when there's no room to spare, the companion and then the game get a little smaller to make that space), or `AT BOTTOM` of the screen. It's the same setting as the one in `DISPLAY OPTIONS`, and only on phones and other one-screen devices. With `EXPAND` on, the game fills everything above the companion, so `UNDER GAME` gives the buttons a strip of their own along the bottom of the screen instead, under the companion, where they never cover the game. With no touch controls on screen there's nothing to choose then, and the setting is greyed out.
 - **`SIZE`**: `SMALL`, `NORMAL`, `LARGE` or `X-LARGE`, for every button at once.
 - **`LOOK`**: how the buttons are drawn. `GLASS` (the default) is see-through with a light edge, `SOLID` fills them in, `OUTLINE` draws only their edges and words (a press fills one in), `CONSOLE` makes them look like a handheld's: raised, sinking a little when you press them, and `MODERN` draws smooth round buttons with plain lettering instead of pixels.
@@ -193,7 +196,7 @@ In a DS game the buttons get X and Y too, around A and B the way the DS has them
 - **`D-PAD`**: `8-WAY` (the default) lets you press diagonals; `4-WAY` presses one direction at a time, which helps if you keep walking the wrong way in a menu.
 - **`FADE WHEN IDLE`**: the buttons fade to a faint outline a few seconds after you stop touching them, and come back with your next touch.
 - **`VIBRATION`**: a buzz each time you press something, `OFF` to start with. Turn it on and **`STRENGTH`** shows under it: `LIGHT`, `MEDIUM` (the default) or `STRONG`. Each tap on `STRENGTH` buzzes once, so you feel what you picked.
-- **`RESET LAYOUT`**: forgets `CUSTOM` and goes back to the ready-made layout. Only there once you've made one.
+- **`DELETE LAYOUT`**: forgets the layout of yours in use and goes back to the ready-made layout. Only there while one of yours is in use.
 
 On a phone held upright the buttons sit between the game and the companion when there's room; see [Devices](devices.md). Your thumb can slide from one button to the next without lifting: from one direction to another on the D-pad, or from B onto A. Touching between A and B presses both.
 
@@ -244,24 +247,47 @@ A phone held upright and held sideways each get their own layout: you edit the o
 
 Both show `N/A` on a game PokeDaisy can't read the field of yet.
 
-`RUNNING SHOES` is for the Game Boy games, which have no running of their own: hold B while you walk on the field and you move as fast as on the bike. Let go and you walk again. It only speeds up walking: surfing stays at its own pace, and the bike and the ice work as they always do. It works in Red, Blue, Yellow, Gold, Silver and Crystal (the English releases) and the hacks that kept their code; elsewhere it shows `N/A`. The game's own files never change: PokeDaisy changes the game only while it runs.
+`RUNNING SHOES` is for the Game Boy games, which have no running of their own: hold B while you walk on the field and you move as fast as on the bike. Let go and you walk again. It only speeds up walking: surfing stays at its own pace, and the bike and the ice work as they always do. It works in Red, Blue, Gold, Silver and Crystal (the English and German releases), Yellow (the English and Italian releases) and the hacks that kept their code; elsewhere it shows `N/A`. The game's own files never change: PokeDaisy changes the game only while it runs.
 
 If you turn indoor running off while inside a building, leave and re-enter to restore that map's normal rule.
 
 ## WILD ENCOUNTERS
 
-`WILD ENCOUNTERS` turns wild Pokémon jumping out at you in grass, caves and water on or off. It's in the companion's `GAMEPLAY` group:
+`WILD ENCOUNTERS` turns wild Pokémon jumping out at you in grass, caves and water on or off. It's in the companion's `GAMEPLAY` > `QUALITY OF LIFE`:
 
 - **`ON`** (the default) leaves the game's own rate.
 - **`OFF`** turns them off completely.
 
 Only random encounters change. Fishing, moves that lure wild Pokémon out and battles the story sets up still happen, and items that keep wild Pokémon away work as usual on top. The change applies at once, no restart needed.
 
-It works on the Game Boy Advance originals in every language and on almost every supported hack, including the ones rebuilt from newer source code like SoulGold, Lazarus and Recharged Yellow. On the Game Boy it works in Red, Blue, Yellow (in every language), Yellow Legacy, PureRed, PureBlue, Brown, Gold, Silver, Crystal and Crystal Legacy. On Emerald Rogue, Quetzal, Monomyth and the other Game Boy games it shows `N/A`.
+It works on the Game Boy Advance originals in every language and on almost every supported hack, including the ones rebuilt from newer source code like SoulGold, Lazarus and Recharged Yellow. On the DS it works in supported Gen 4 and Gen 5 games on Android, iPhone and iPad, alongside `AUTO-RUN`, `REUSABLE TMS`, `EXP SHARE`, `PC` and `FLY`. On the Game Boy it works in Red, Blue, Yellow (in every language), Yellow Legacy, PureRed, PureBlue, Brown, Green (Translated), Gold, Silver, Crystal and Crystal Legacy. On Emerald Rogue, Quetzal, Monomyth and the other Game Boy games it shows `N/A`.
+
+## LEVEL UP ALL
+
+`LEVEL UP ALL` brings every Pokémon in your party and PC up to one level. It's on the companion's `QUALITY OF LIFE` page (in the `GAMEPLAY` group), in the games it works in (Monomyth for now), and it opens from the field: finish any battle, menu or text box first.
+
+First pick whose Pokémon go up: `PARTY AND PC`, `PARTY ONLY` or `PC ONLY`. A choice with nobody to raise reads `N/A`.
+
+Then pick how high to go:
+
+- `HIGHEST`: the level of your strongest Pokémon, party and PC alike.
+- `NEXT BOSS`: the level of the strongest Pokémon on the next team you haven't beaten. Once every boss is beaten this one reads `N/A`.
+- `PICK A LEVEL`: any level you like, up to the higher of those two. Slide the bar or press `-` and `+`, then `DONE`. It starts at the top. With `LEVEL CAP` on, it stops at the cap.
+
+Last, pick what happens to new moves:
+
+- `SKIP THEM ALL`, the default, leaves every Pokémon's moves as they are.
+- `ASK FOR EACH` asks about each new move a full Pokémon could learn, and fills an empty move slot without asking. Pick a move to forget, `DON'T LEARN IT`, or `SKIP THE REST`.
+
+Pokémon that evolve by reaching a level evolve on the way up, without the animation, and a Pokémon still using its species name takes the new one. Evolutions that need an item, a trade or friendship stay yours to do. A held item that stops evolutions still stops this one. Eggs, and Pokémon already at that level or above it, don't change.
+
+The change is in your running game until you save, so save in the game to keep it. If you change your mind, restart the game before saving.
+
+Once you've used it, achievements pause until you open another game.
 
 ## SHINY ODDS
 
-`SHINY ODDS` sets how often a wild Pokémon is shiny. It's in the companion's `GAMEPLAY` group and opens a list:
+`SHINY ODDS` sets how often a wild Pokémon is shiny. It's in the companion's `GAMEPLAY` > `QUALITY OF LIFE` and opens a list:
 
 - **`NORMAL`** (the default) leaves the game's own odds, 1 in 8192 in the original games.
 - **`1 IN 4096`**, **`1 IN 1024`**, **`1 IN 512`** and **`1 IN 128`** make shinies more and more common.
@@ -276,26 +302,26 @@ It works in the original FireRed, LeafGreen, Ruby, Sapphire and Emerald, in ever
 
 On the DS it works in Platinum (the US release), HeartGold and SoulSilver (the US and European releases), and Black, White, Black 2 and White 2 (the US and European release). There it counts for wild Pokémon in grass, caves, water and from a rod, the Safari Zone, the Bug-Catching Contest and the special ones the story puts in your path. In Platinum, HeartGold and SoulSilver the roaming ones stay as they are: the game makes one again each time you meet it, so a shiny one that ran away would come back plain. Other languages of the DS games and the DS hacks show `N/A` for now.
 
-On the Game Boy it works in Gold, Silver and Crystal (the English releases). There a Pokémon's shininess comes from its hidden strength values, so a shiny made this way gets new ones: its stats come out a little different, as any shiny's would, and it keeps its gender. It counts for wild Pokémon in grass, caves, water, from a rod or a shaken tree, in the Bug-Catching Contest and the special ones the story puts in your path. The roaming ones and the letter-shaped Pokémon of the ruins stay as they are, and so does a female of a kind that's nearly always male, since the game can't make one of those shiny. Red, Blue and Yellow have no shinies, so they show `N/A`.
+On the Game Boy it works in Gold, Silver and Crystal (the English and German releases). There a Pokémon's shininess comes from its hidden strength values, so a shiny made this way gets new ones: its stats come out a little different, as any shiny's would, and it keeps its gender. It counts for wild Pokémon in grass, caves, water, from a rod or a shaken tree, in the Bug-Catching Contest and the special ones the story puts in your path. The roaming ones and the letter-shaped Pokémon of the ruins stay as they are, and so does a female of a kind that's nearly always male, since the game can't make one of those shiny. Red, Blue and Yellow have no shinies, so they show `N/A`.
 
 ## LOW HP BEEP and FIELD POISON
 
-Two of the games' old habits, each a switch in the companion's `GAMEPLAY` group. Both are `ON` (the game's own way) until you turn them off.
+Two of the games' old habits, each a switch in the companion's `GAMEPLAY` > `QUALITY OF LIFE`. Both are `ON` (the game's own way) until you turn them off.
 
 - **`LOW HP BEEP`** `OFF`: no more beeping in battle while your Pokémon's health bar is in the red. Every other sound stays.
 - **`FIELD POISON`** `OFF`: a poisoned Pokémon no longer loses health while you walk around, and never faints from it on the way. In battle poison works as ever, and it stays poisoned until you heal it.
 
-They work in FireRed, LeafGreen, Emerald, Ruby and Sapphire (every language and release PokeDaisy supports) and in many hacks built on their code. On the Game Boy they work too, in Red, Blue, Yellow, Gold, Silver and Crystal and the hacks built on them. Elsewhere they show `N/A`. The change applies at once, no restart needed.
+They work in FireRed, LeafGreen, Emerald, Ruby and Sapphire (every language and release PokeDaisy supports) and in many hacks built on their code. On the Game Boy they work too, in Red, Blue, Yellow, Gold, Silver and Crystal, Green (Translated) and the hacks built on them. Elsewhere they show `N/A`. The change applies at once, no restart needed.
 
 ## BOSS RETRY
 
-`BOSS RETRY` lets you take another go at a trainer battle you lost, without walking back from the Pokémon Center. Turn it on in the companion's `GAMEPLAY` group, and each time a trainer battle starts PokeDaisy keeps a save state of that moment, apart from your `STATES` slots. If you lose, a card asks whether to try that battle again: `RETRY` puts you back at its start, as if it never happened (your money and your Pokémon as they were then). `NO THANKS`, or letting the card's bar run out, leaves the game as it is.
+`BOSS RETRY` lets you take another go at a trainer battle you lost, without walking back from the Pokémon Center. Turn it on in the companion's `GAMEPLAY` > `QUALITY OF LIFE`, and each time a trainer battle starts PokeDaisy keeps a save state of that moment, apart from your `STATES` slots. If you lose, a card asks whether to try that battle again: `RETRY` puts you back at its start, as if it never happened (your money and your Pokémon as they were then). `NO THANKS`, or letting the card's bar run out, leaves the game as it is.
 
 The battle starts over the same way, so try something different. Going back is a state load like any other: [`UNDO LOAD`](controls.md#hotkeys) takes you back to after the loss. It works in the GBA games and in Black, White, Black 2 and White 2, wherever the companion can tell a trainer's battle from a wild one.
 
 ## SHINY ALERT
 
-`SHINY ALERT` is for shiny hunting. Turn it on in the companion's `GAMEPLAY` group and it counts your wild battles in this game, and the moment a shiny one shows up it says so: fast-forward and turbo stop, the game's level-up tune plays and a line on the game screen names the Pokémon and how many battles it took. The battle waits at its menu, so you can't miss your chance to catch it.
+`SHINY ALERT` is for shiny hunting. Turn it on in the companion's `GAMEPLAY` > `QUALITY OF LIFE` and it counts your wild battles in this game, and the moment a shiny one shows up it says so: fast-forward and turbo stop, the game's level-up tune plays and a line on the game screen names the Pokémon and how many battles it took. The battle waits at its menu, so you can't miss your chance to catch it.
 
 While it's on, the row shows the count so far. It starts from 0 when you turn it on and again after each shiny, and each game keeps its own. Trainers' battles don't count. It works in the Game Boy Advance games the companion knows the shiny rule of, and in Gold, Silver, Crystal and the DS games too.
 
@@ -303,37 +329,45 @@ It goes well with `SHINY ODDS`. Elsewhere it shows `N/A`.
 
 ## EXP SHARE
 
-Normally only the Pokémon that fought gain EXP when you win, so the rest of your team falls behind unless you swap them in. `EXP SHARE`, in the companion's `GAMEPLAY` group, opens a list:
+Normally only the Pokémon that fought gain EXP when you win, so the rest of your team falls behind unless you swap them in. `EXP SHARE`, in the companion's `GAMEPLAY` > `QUALITY OF LIFE`, opens a list:
 
 - **`OFF`** (the default) leaves the game's own rules.
 - **`SPLIT`** counts every Pokémon in your party as having fought: a win's EXP is shared out across the whole team, as the first games' version of this did. Each gets a smaller share, but nobody gets nothing.
 - **`FULL EXP`** gives every Pokémon in your party the EXP the one that fought would have had on its own. The game's own boosts still count: a held item that shares or boosts EXP, and the bonus for a Pokémon from a trade.
+- **`MODERN`** works like the newer games: the Pokémon that fought get all of the EXP and the rest of your team half of it. You see the message and level ups for the ones that fought first, then one line saying the others gained EXP too, then the others' level ups, instead of a message you have to press past for every Pokémon. Only in Red, Blue, Yellow, Gold, Silver and Crystal for now; elsewhere the list doesn't offer it.
 
 Eggs and fainted Pokémon are left out. The game shows each Pokémon's EXP as it comes, level ups and new moves included, and evolves the ones that leveled up once the battle is over. Battles that give no EXP in the game (link battles, the Battle Frontier) still give none.
 
 While it's on, [achievements](achievements.md) are paused, since some sets reward reaching a level.
 
-It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire, in every language and release PokeDaisy supports, and in many hacks built on their code. On the Game Boy it works in Red, Blue, Yellow, Gold, Silver and Crystal and the hacks built on them; in Gold, Silver and Crystal it steps aside while one of your Pokémon holds the game's own item that shares EXP, which then shares it the game's way. On the DS it works in the US Platinum, HeartGold and SoulSilver and the English Black, White, Black 2 and White 2, with the DS core set to melonDS (`DS CORE`). There the game's own held item that shares EXP keeps working with it: with `SPLIT` its holder still gets its extra share on top of the party's, and with `FULL EXP` every Pokémon gets the whole amount and the holder its extra share on top, so holding it never costs the others anything. Where it can't work (hacks that changed how EXP is paid, like Unbound and Radical Red) the row shows `N/A`.
+It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire, in every language and release PokeDaisy supports, and in many hacks built on their code. On the Game Boy it works in Red, Blue, Yellow, Gold, Silver and Crystal, Green (Translated) (without `MODERN`) and the hacks built on them; in Gold, Silver and Crystal it steps aside while one of your Pokémon holds the game's own item that shares EXP, which then shares it the game's way. On the DS it works in Platinum (the USA, French and Spanish releases), HeartGold and SoulSilver (every release PokeDaisy supports) and the English Black, White, Black 2 and White 2, with the DS core set to melonDS (`DS CORE`). There the game's own held item that shares EXP keeps working with it: with `SPLIT` its holder still gets its extra share on top of the party's, and with `FULL EXP` every Pokémon gets the whole amount and the holder its extra share on top, so holding it never costs the others anything. Where it can't work (hacks that changed how EXP is paid, like Unbound and Radical Red) the row shows `N/A`.
 
 ## LEVEL CAP
 
-A level cap keeps your team from outgrowing the story, the way many hard-mode hacks do. Turn on `LEVEL CAP` in the companion's `GAMEPLAY` group and no Pokémon goes past the highest level on the next boss's team: the same boss the guide's [NEXT BOSS](guide.md#next-boss-the-next-gym-leader) page shows. The row says the cap now, like `LV 14`.
+A level cap keeps your team from outgrowing the story, the way many hard-mode hacks do. Turn on `LEVEL CAP` in the companion's `GAMEPLAY` > `QUALITY OF LIFE` and no Pokémon goes past the highest level on the next boss's team: the same boss the guide's [NEXT BOSS](guide.md#next-boss-the-next-gym-leader) page shows. The row says the cap now, like `LV 14`.
 
 A Pokémon at the cap gains nothing from a win until you beat that boss. One that reaches the cap during a win stops there, and the rest of that win's EXP is lost. Beat the boss and the cap moves up to the next one's top level by itself. Once every boss is beaten there's no cap.
 
 Only EXP from battles is capped: items that raise a level and the day care still work. Pair it with `EXP SHARE` to keep the whole team at the cap.
 
-It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire, in every language and release PokeDaisy supports, and in many hacks built on their code. Where it can't work, or the game has no NEXT BOSS page to follow, the row shows `N/A`. Turning it off puts the game back as it was.
+It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire, in every language and release PokeDaisy supports, and in many hacks built on their code. On the Game Boy it works in Red, Blue, Yellow and Crystal, the games with a NEXT BOSS page. Where it can't work, or the game has no NEXT BOSS page to follow, the row shows `N/A`. Turning it off puts the game back as it was.
 
 ## NO HMS NEEDED
 
 In the games, the moves you use out on the field (cutting down a small tree, smashing a cracked rock, pushing a boulder, crossing water, climbing a waterfall, diving) need two things: the right badge, and a Pokémon in your party that knows the move. That second part means teaching those moves to Pokémon you'd rather keep for battles, or carrying one around just for them.
 
-Turn on `NO HMS NEEDED` in the companion's `SETTINGS`, `GAMEPLAY` group, and the badge is enough. Walk up to the tree, the rock, the boulder or the water and press A as usual: the game asks, and your first Pokémon (the first one that isn't an egg) does the move, with its own picture and all. If a Pokémon in your party does know the move, that one still goes.
+Turn on `NO HMS NEEDED` in the companion's `SETTINGS`, `GAMEPLAY` > `QUALITY OF LIFE`, and the badge is enough. Walk up to the tree, the rock, the boulder or the water and press A as usual: the game asks, and your first Pokémon (the first one that isn't an egg) does the move, with its own picture and all. If a Pokémon in your party does know the move, that one still goes.
 
 The companion's own `FLY`, `TAKE OFF` and `FLASH` (on the [map](map.md) and in the [quick menu](#the-quick-menu)) follow it too: with the badge, they no longer need someone who knows the move. The badges stay: a move the game would refuse without its badge is still refused.
 
-It works in the original FireRed, LeafGreen, Emerald, Ruby and Sapphire, in every language and revision, and in many hacks built on their code. Where it can't work the row shows `N/A`. Turning it off puts the game back as it was: nothing in your save changes either way.
+It works in the original FireRed, LeafGreen, Emerald, Ruby and Sapphire, in every language and revision, and in many hacks built on their code. On the Game Boy it works in Red, Blue, Yellow, Gold, Silver and Crystal, in English, French, German, Italian and Spanish:
+
+- In Red, Blue and Yellow you only ever use these moves from the party menu. With the badge, they show in every Pokémon's menu there, after its own (four at most), and work as if it knew them.
+- In Gold, Silver and Crystal, press A at the tree, the boulder, the water, the whirlpool or the waterfall as above. The party menu also gets the moves for flying and for lighting up a cave, when there's room for them. Butting a tree and breaking a rock come from TMs in these games, so they still need a Pokémon that knows them.
+
+Where it can't work the row shows `N/A`. Turning it off puts the game back as it was: nothing in your save changes either way.
+
+On the DS it works in the US Platinum, HeartGold and SoulSilver and the English Black, White, Black 2 and White 2, when the game runs on melonDS (`DS CORE`). Walk up to the tree, the rock, the boulder, the water or the waterfall and press A, as above. A move a game lists in its party menu only for a Pokémon that knows it stays that way there; the companion's `FLY` takes anyone.
 
 ## External controllers
 

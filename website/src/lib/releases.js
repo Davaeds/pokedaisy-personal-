@@ -92,6 +92,30 @@ export async function getReleases() {
   return cached;
 }
 
+let pages;
+
+/** Every published release, pre-releases (betas, release candidates) too, newest first: the releases list and each
+ *  release's own page, marked PRE-RELEASE the way GitHub marks them. The download cards and the updater keep to
+ *  [getReleases] (stable only). */
+export async function getReleasePages() {
+  if (pages) return pages;
+  pages = data.releases.map((r) => {
+    const assets = filesOf(r.tag);
+    return {
+      tag: r.tag,
+      version: r.tag.replace(/^v/, ''),
+      name: r.name || r.tag,
+      date: r.date,
+      url: releasePath(r.tag),
+      body: r.body ?? '',
+      prerelease: !!r.prerelease,
+      apk: assets.find((a) => a.name.endsWith('.apk'))?.url,
+      assets,
+    };
+  });
+  return pages;
+}
+
 /** Every file's downloads across [list] (GitHub's release JSON: pre-releases too, never drafts), summed. */
 export function releaseDownloads(list) {
   return list

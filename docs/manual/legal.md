@@ -18,9 +18,14 @@ PokeDaisy is never sold, and nothing in it is locked behind a payment. Supportin
 
 ## Where we host anything
 
+- **The code**, on [GitLab](https://gitlab.com/pokedaisy/pokedaisy), under the GPL v3. GitLab runs its own copyright
+  process for what it hosts.
 - **This website**, pokedaisy.com: the manual, the release notes, every release's files and its source code, and the
   ROM check (which reads a ROM in your browser and never uploads it).
 - **The feedback form**, which stores what you write so the developer can read it. Nobody else can read it back.
+- **The cloud**, for invited players: their own save files and older copies, a settings file, and between friends added
+  by code, what each one chooses to show and the Pokémon they trade. Never games, and nothing public: each player's
+  files are readable only by them, and a friend sees only what was shown to them.
 
 ## Reporting content you own
 
@@ -57,4 +62,4 @@ Anyone who keeps putting other people's copyrighted files on a PokeDaisy service
 
 ## Your privacy
 
-What the app sends over the internet, and when, is in [What does PokeDaisy send over the internet?](troubleshooting.md#what-does-pokedaisy-send-over-the-internet). The website has no accounts, ads or cookies, and only counts visits, anonymously.
+What the app sends over the internet, and when, is in [What does PokeDaisy send over the internet?](troubleshooting.md#what-does-pokedaisy-send-over-the-internet). A bug report goes only when you tap `SEND`, holds no saves, sign-ins or games, and is deleted after 90 days ([Bug reports](troubleshooting.md#bug-reports)). The website has no accounts, ads or cookies, and only counts visits, anonymously.

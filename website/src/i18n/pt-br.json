@@ -171,6 +171,7 @@
   "REPEL IN ONE PRESS": "REPELENTE EM UM TOQUE",
   "REPELS IN ONE PRESS": "REPELENTES EM UM TOQUE",
   "REPORT A BUG": "RELATAR UM BUG",
+  "LEGAL": "AVISO LEGAL",
   "REQUEST A GAME": "PEDIR UM JOGO",
   "REUSABLE TMS": "MT ILIMITADOS",
   "REV {n}": "REV. {n}",
@@ -325,6 +326,8 @@
   "USE on a TM or HM in the companion's bag opens the game's own screen for teaching it.": "USAR num MT ou MO da Mochila do companheiro abre a tela do próprio jogo para ensiná-lo.",
   "QUICK FLASH": "FLASH RÁPIDO",
   "Light up a dark cave from the quick menu.": "Ilumine uma caverna escura pelo menu rápido.",
+  "WILD PIN": "PIN SELVAGEM",
+  "Pin a wild Pokémon in the area's list and it's the next one you meet.": "Fixe um Pokémon selvagem na lista da área e ele será o próximo que você encontrar.",
   "Your trainer card, drawn like the game's, front and back.": "Seu cartão de treinador, desenhado como o do jogo, frente e verso.",
   "AREA MAP": "MAPA LOCAL",
   "A cave's or a big building's own map, floor by floor, on the MAP tab and the HUD.": "O mapa de uma caverna ou de um prédio grande, andar por andar, na aba MAP e no HUD.",
@@ -396,5 +399,11 @@
   "LEGAL": "AVISO LEGAL",
   "Scan it in FBI (Remote Install > Scan QR Code) to install the .cia on the HOME Menu.": "Escaneie no FBI (Remote Install > Scan QR Code) para instalar o .cia no menu HOME.",
   "ADD TO OBTAINIUM": "ADICIONAR AO OBTAINIUM",
-  "Installs PokeDaisy through Obtainium, which keeps it up to date.": "Instala o PokeDaisy pelo Obtainium, que o mantém atualizado."
+  "Installs PokeDaisy through Obtainium, which keeps it up to date.": "Instala o PokeDaisy pelo Obtainium, que o mantém atualizado.",
+  "Bug report code": "Código do relatório de bug",
+  "PD- and 6 letters or digits, as the app shows it.": "PD- e 6 letras ou números, como o app mostra.",
+  "The code the app gave you for a bug report it sent, if you sent one.": "O código que o app deu para um relatório de bug enviado, se você enviou um.",
+  "iPhone and iPad on iOS 16 or newer, installed with AltStore or SideStore.": "iPhone e iPad com iOS 16 ou mais recente, instalado com AltStore ou SideStore.",
+  "The app (IPA)": "O app (IPA)",
+  "PRE-RELEASE": "PRÉ-LANÇAMENTO"
 }

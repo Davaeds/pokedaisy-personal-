@@ -58,6 +58,8 @@ const more = [
   ['clock', msg('STATUS BAR'), msg('Game, place, money, clock and battery in a strip above the game.')],
 ];
 const media = (name: string) => `/media/${name}`;
+// The clips' AV1 copies come first (scripts/av1-clips.mjs); a browser that can't play them takes the H.264 file.
+const AV1 = 'video/mp4; codecs="av01.0.05M.08"';
 // The hero's shots, scaled down ahead (scripts/hero-shots.mjs, lanczos) so the browser never shrinks them more than
 // ~1.5x itself: its own bilinear step from 1240 px to a 120-350 px screen left text and edges jagged. `sizes` follows
 // the screens' measured widths: stacked (960px and under), a small window, a wide one (the screens stop growing ~1440px). The Thor's top screen plays
@@ -131,7 +133,7 @@ const [thanksBefore, thanksAfter] = tr('THANK YOU FOR {n} DOWNLOADS!', { n: mile
         <div class="duo-dual">
           <HeroDevice>
             <div slot="top" class="screen-shots">
-              <video class="on" src={media('hero/free-flight-720.mp4')} poster={media('hero/free-flight-poster-720.webp')} autoplay muted loop playsinline aria-label={tr('Take off and fly anywhere')} data-autoplay></video>
+              <video class="on" poster={media('hero/free-flight-poster-720.webp')} muted loop playsinline preload="none" aria-label={tr('Take off and fly anywhere')} data-autoplay><source src={media('hero/free-flight-720.av1.mp4')} type={AV1} /><source src={media('hero/free-flight-720.mp4')} type="video/mp4" /></video>
             </div>
             <div slot="bottom" class="screen-shots" data-cycle="3200">
               {companion.slice(0, 5).map(([shot, name], i) => <img src={media(`hero/companion-${shot}-480.webp`)} srcset={heroSrcset(`companion-${shot}`)} sizes={HERO_SIZES.bottom} alt={tr('The companion\'s {tab}', { tab: tr(name) })} class:list={[i === 0 && 'on']} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" />)}
@@ -201,7 +203,7 @@ const [thanksBefore, thanksAfter] = tr('THANK YOU FOR {n} DOWNLOADS!', { n: mile
   <section class="block container demo-block">
     <div class="demo-art clip f-card" data-reveal="fade">
       <!-- Emerald on the Thor: the quick menu (FLY, TAKE OFF, BIKE, ROD, fast-forward) and the HUD's WILD, BAG and MAP. -->
-      <video src={media('on-the-game-screen.mp4')} poster={media('on-the-game-screen-poster.webp')} muted loop playsinline preload="none" aria-label={tr('Everything at hand, right on the game')} data-autoplay></video>
+      <video poster={media('on-the-game-screen-poster.webp')} muted loop playsinline preload="none" aria-label={tr('Everything at hand, right on the game')} data-autoplay><source src={media('on-the-game-screen.av1.mp4')} type={AV1} /><source src={media('on-the-game-screen.mp4')} type="video/mp4" /></video>
     </div>
     <div class="demo-copy" data-reveal="fade" style="--i:1">
       <span class="eyebrow">{tr('ON THE GAME SCREEN')}</span>
@@ -219,7 +221,7 @@ const [thanksBefore, thanksAfter] = tr('THANK YOU FOR {n} DOWNLOADS!', { n: mile
       <p class="lead">{tr('TAKE OFF from the map or the quick menu and fly over the whole region on your Pokémon\'s bird, the map drawn past the screen\'s edges. FLY then takes you to a town over the real map, not a cut.')}</p>
     </div>
     <div class="demo-art clip f-card" data-reveal="fade" style="--i:1">
-      <video src={media('free-flight.mp4')} poster={media('free-flight-poster.webp')} muted loop playsinline preload="none" aria-label={tr('Take off and fly anywhere')} data-autoplay></video>
+      <video poster={media('free-flight-poster.webp')} muted loop playsinline preload="none" aria-label={tr('Take off and fly anywhere')} data-autoplay><source src={media('free-flight.av1.mp4')} type={AV1} /><source src={media('free-flight.mp4')} type="video/mp4" /></video>
     </div>
   </section>
 
@@ -227,10 +229,10 @@ const [thanksBefore, thanksAfter] = tr('THANK YOU FOR {n} DOWNLOADS!', { n: mile
   <section class="block container demo-block">
     <div class="demo-art makeover" data-reveal="fade">
       <div class="clip f-card">
-        <video src={media('fly-on.mp4')} poster={media('fly-on-poster.webp')} muted loop playsinline preload="none" aria-label={tr('Ride in style')} data-autoplay></video>
+        <video poster={media('fly-on-poster.webp')} muted loop playsinline preload="none" aria-label={tr('Ride in style')} data-autoplay><source src={media('fly-on.av1.mp4')} type={AV1} /><source src={media('fly-on.mp4')} type="video/mp4" /></video>
       </div>
       <div class="clip inset f-card" aria-hidden="true">
-        <video src={media('follower.mp4')} poster={media('follower-poster.webp')} muted loop playsinline preload="none" data-autoplay></video>
+        <video poster={media('follower-poster.webp')} muted loop playsinline preload="none" data-autoplay><source src={media('follower.av1.mp4')} type={AV1} /><source src={media('follower.mp4')} type="video/mp4" /></video>
       </div>
     </div>
     <div class="demo-copy" data-reveal="fade" style="--i:1">
@@ -594,9 +596,11 @@ const [thanksBefore, thanksAfter] = tr('THANK YOU FOR {n} DOWNLOADS!', { n: mile
     }
   }
 
-  // The clips play while they're on screen, silent and looping; with reduced motion they wait for a tap on play.
+  // The clips play while they're on screen, silent and looping; with reduced motion, or a phone asking to save data
+  // (Data Saver, `navigator.connection.saveData`), they wait for a tap on play and nothing is downloaded before it.
   const clips = [...document.querySelectorAll<HTMLVideoElement>('video[data-autoplay]')];
-  if (reduce) {
+  const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
+  if (reduce || saveData) {
     for (const v of clips) { v.removeAttribute('autoplay'); v.pause(); v.controls = true; }
   } else {
     const watch = new IntersectionObserver((entries) => {

@@ -171,6 +171,7 @@
   "REPEL IN ONE PRESS": "한 번에 스프레이",
   "REPELS IN ONE PRESS": "한 번에 스프레이",
   "REPORT A BUG": "버그 신고",
+  "LEGAL": "법적 고지",
   "REQUEST A GAME": "게임 요청",
   "REUSABLE TMS": "기술머신 재사용",
   "REV {n}": "REV {n}",
@@ -325,6 +326,8 @@
   "USE on a TM or HM in the companion's bag opens the game's own screen for teaching it.": "컴패니언 가방에서 기술머신이나 비전머신에 사용을 누르면 게임의 기술 가르치기 화면이 열려요.",
   "QUICK FLASH": "빠른 플래시",
   "Light up a dark cave from the quick menu.": "퀵 메뉴에서 어두운 동굴을 밝혀요.",
+  "WILD PIN": "야생 핀",
+  "Pin a wild Pokémon in the area's list and it's the next one you meet.": "지역 목록에서 야생 포켓몬에 핀을 꽂으면 다음에 만나는 포켓몬이 돼요.",
   "Your trainer card, drawn like the game's, front and back.": "게임처럼 그린 트레이너 카드, 앞면과 뒷면.",
   "AREA MAP": "구역 지도",
   "A cave's or a big building's own map, floor by floor, on the MAP tab and the HUD.": "동굴이나 큰 건물의 지도를 플로어별로, MAP 탭과 HUD에서 봐요.",
@@ -396,5 +399,11 @@
   "LEGAL": "법적 고지",
   "Scan it in FBI (Remote Install > Scan QR Code) to install the .cia on the HOME Menu.": "FBI의 Remote Install > Scan QR Code로 읽으면 .cia를 HOME 메뉴에 설치할 수 있어요.",
   "ADD TO OBTAINIUM": "OBTAINIUM에 추가",
-  "Installs PokeDaisy through Obtainium, which keeps it up to date.": "Obtainium으로 PokeDaisy를 설치하고 최신 상태로 유지해요."
+  "Installs PokeDaisy through Obtainium, which keeps it up to date.": "Obtainium으로 PokeDaisy를 설치하고 최신 상태로 유지해요.",
+  "Bug report code": "버그 리포트 코드",
+  "PD- and 6 letters or digits, as the app shows it.": "PD-와 영문자나 숫자 6개, 앱에 나온 그대로 써 주세요.",
+  "The code the app gave you for a bug report it sent, if you sent one.": "앱에서 버그 리포트를 보낸 적이 있다면 그때 받은 코드예요.",
+  "iPhone and iPad on iOS 16 or newer, installed with AltStore or SideStore.": "iOS 16 이상의 iPhone과 iPad. AltStore나 SideStore로 설치해요.",
+  "The app (IPA)": "앱 (IPA)",
+  "PRE-RELEASE": "사전 출시"
 }
