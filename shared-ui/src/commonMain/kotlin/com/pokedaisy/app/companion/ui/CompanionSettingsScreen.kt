@@ -1020,6 +1020,11 @@ private fun homeRows(
         ) {
             if (s.wildPinSupported) { s.setWildPin(!s.wildPin); changed() }
         },
+        // HeartGold / SoulSilver: the other version's wild Pokémon too, half the time (Gen4World.otherVersionSlots). Only there.
+        if (s.otherVersionSupported) SettingRow(
+            tk("OTHER VERSION"), onOff(s.otherVersion), labelBadge = NewFeatures.badge(NewFeatures.OTHER_VERSION),
+            subtitle = "The other version's wild POKéMON too",
+        ) { s.setOtherVersion(!s.otherVersion); changed() } else null,
         // The whole party and PC brought up to one level (LevelUpAll.kt), only in a game whose records it knows.
         if (s.levelUpAllSupported) SettingRow(
             tk("LEVEL UP ALL"), null, labelBadge = NewFeatures.badge(NewFeatures.LEVEL_UP_ALL),

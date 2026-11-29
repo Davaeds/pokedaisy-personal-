@@ -1181,6 +1181,16 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsWildRates(JNIEnv* env, jobject thiz, jintAr
     (*env)->ReleaseIntArrayElements(env, triples, t, JNI_ABORT);
 }
 
+// OTHER VERSION: [map, offset, own, other] quads (empty: off). Emu thread.
+JNIEXPORT void JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkNdsOtherVersion(JNIEnv* env, jobject thiz, jintArray quads) {
+    if (!pk_nds_active() || !quads) return;
+    jsize len = (*env)->GetArrayLength(env, quads);
+    jint* q = (*env)->GetIntArrayElements(env, quads, NULL);
+    pk_nds_set_other_version((const int32_t*) q, len / 4);
+    (*env)->ReleaseIntArrayElements(env, quads, q, JNI_ABORT);
+}
+
 // A game kit's DS cart (pk_nds_set_kit_port): its base (0 clears it), header code and revision, its port words. Before
 // the game starts. False = refused.
 JNIEXPORT jboolean JNICALL

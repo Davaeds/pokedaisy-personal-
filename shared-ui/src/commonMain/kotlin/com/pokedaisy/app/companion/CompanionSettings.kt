@@ -107,6 +107,8 @@ interface CompanionSettings : StoredCompanionSettings {
     /** LOW HP BEEP / FIELD POISON - see [com.pokedaisy.app.Prefs.lowHpBeep]; supported = the ROM's code is known
      * ([com.pokedaisy.app.companion.data.QuietPatches]). */
     val lowHpBeepSupported: Boolean get() = false
+    /** OTHER VERSION - see [com.pokedaisy.app.Prefs.otherVersion]; supported = HeartGold / SoulSilver on melonDS. */
+    val otherVersionSupported: Boolean get() = false
     val lowHpBeepBadge: String? get() = null
     val fieldPoisonSupported: Boolean get() = false
     val fieldPoisonBadge: String? get() = null

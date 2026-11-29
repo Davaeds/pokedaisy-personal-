@@ -283,6 +283,12 @@ class Prefs(
         get() = p.getFloat("area_map_zoom", 0f)
         set(v) = p.edit().putFloat("area_map_zoom", v).apply()
 
+    /** QUALITY OF LIFE > OTHER VERSION (HeartGold / SoulSilver): the other version's wild Pokémon too (Gen4World.otherVersionSlots,
+     *  pk_nds_field.cpp). Off unless picked; achievements pause while it's on. */
+    var otherVersion: Boolean
+        get() = p.getBoolean("other_version", false)
+        set(v) = p.edit().putBoolean("other_version", v).apply()
+
     /** LOW HP BEEP / FIELD POISON: the game's own (ON) or turned off by a patch (QuietPatches.kt). */
     var lowHpBeep: Boolean
         get() = p.getBoolean("low_hp_beep", true)

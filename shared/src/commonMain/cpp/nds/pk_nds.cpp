@@ -873,6 +873,12 @@ void pk_nds_set_wild_rates(const int32_t* triples, int n)
 #endif
 }
 
+void pk_nds_set_other_version(const int32_t* quads, int n)
+{
+    // melonDS's field read only: BananaDS keeps its own copy, which doesn't take it (yet).
+    pk_nds_field_set_other_version(quads, n);
+}
+
 int pk_ndsm_set_cheats(const uint32_t* words, int nWords, const int32_t* lengths, int nCheats)
 {
     if (!ds) return -1;

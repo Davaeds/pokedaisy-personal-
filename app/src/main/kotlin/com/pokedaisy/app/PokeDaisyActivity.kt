@@ -1607,6 +1607,18 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** A hack's own ITCM code under the PC / FLY jobs' hook (MgbaCore.pkNdsKeepItcm; Boundless Black 2's). */
     @Volatile private var dsItcmKeep: (() -> ByteArray)? = null
 
+    /** OTHER VERSION's slots for the loaded HeartGold / SoulSilver (retail only: a hack's wild tables are its own), or null. */
+    @Volatile private var dsOtherVersion: IntArray? = null
+
+    /** OTHER VERSION on or off for the running game: the slots to the core (none = off) and achievements paused while on. */
+    private fun applyOtherVersion() {
+        if (!::engine.isInitialized || !romIsNds) return
+        val slots = dsOtherVersion
+        val on = slots != null && !dsperate && dsCoreId == DsCore.CORE_MELONDS && Prefs(this).otherVersion
+        engine.postToEmu { MgbaCore.pkNdsOtherVersion(if (on) slots!! else IntArray(0)) }
+        com.pokedaisy.app.achievements.RetroAchievements.setOtherVersionActive(on)
+    }
+
     /** The loaded ROM's header code / revision byte, for battle input and language selection. */
     @Volatile private var romCode = ""
     @Volatile private var romRev = -1
@@ -1715,6 +1727,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (!coopRefuses()) stored.setLowHpBeep(on)
         }
         override val lowHpBeepSupported get() = currentGameOptions()?.lowHpBeepSupported == true
+        override val otherVersionSupported get() = dsOtherVersion != null && !dsperate && dsCoreId == DsCore.CORE_MELONDS
+        override fun setOtherVersion(on: Boolean) {
+            if (coopRefuses()) return
+            stored.setOtherVersion(on)
+            applyOtherVersion()
+        }
         override fun setFieldPoison(on: Boolean) {
             if (!coopRefuses()) stored.setFieldPoison(on)
         }
@@ -2484,6 +2502,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // The cart's own rates (a hack's read from its cart in the background; the core may start first, so then here).
         dsWildRates = if (!nds) null else com.pokedaisy.app.companion.data.DsWildRates.resolver(r.toOkioPath(), ndsCode, romOrigin)
         dsItcmKeep = if (!nds) null else com.pokedaisy.app.companion.data.DsWildRates.itcmKeep(r.toOkioPath(), ndsCode)
+        // OTHER VERSION: retail HeartGold / SoulSilver (US) only, both versions' tables from the generated guide data.
+        dsOtherVersion = if (!nds || romOrigin || romBlocked != null || com.pokedaisy.app.companion.data.HeartfeltGold.matches(r.toOkioPath())) null else when (ndsCode) {
+            "IPKE" -> com.pokedaisy.app.companion.data.HEARTGOLD_WORLD.otherVersionSlots(com.pokedaisy.app.companion.data.SOULSILVER_WORLD)
+            "IPGE" -> com.pokedaisy.app.companion.data.SOULSILVER_WORLD.otherVersionSlots(com.pokedaisy.app.companion.data.HEARTGOLD_WORLD)
+            else -> null
+        }?.takeIf { it.isNotEmpty() }
         input.ds = nds
         val gba = !gameBoy && !nds
         // EXPAND: the GBA games pk_wide.c knows, and Game Boy ones pk_wide_gb.c does (Yellow, Crystal); the field reads are GBA only.
@@ -2592,6 +2616,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 if (romIsNds) MgbaCore.pkNdsKeepItcm(
                     com.pokedaisy.app.companion.data.BoundlessBlack2.ITCM_KEEP_ADDR, dsItcmKeep?.invoke() ?: ByteArray(0),
                 )
+                // OTHER VERSION, as it's set (on the emu thread already: the core's up).
+                if (romIsNds) dsOtherVersion?.let { slots ->
+                    val on = !dsperate && dsCoreId == DsCore.CORE_MELONDS && Prefs(this@PokeDaisyActivity).otherVersion
+                    MgbaCore.pkNdsOtherVersion(if (on) slots else IntArray(0))
+                    com.pokedaisy.app.achievements.RetroAchievements.setOtherVersionActive(on)
+                }
                 MgbaCore.pkVideoBuffer()?.let { buf ->
                     // Here on the emu thread, before the first frame (see EmulatorView.bindCore).
                     view.bindCore(buf, MgbaCore.pkWideBuffer(), w, h)

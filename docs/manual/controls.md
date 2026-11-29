@@ -288,6 +288,12 @@ The change is in your running game until you save, so save in the game to keep i
 
 Once you've used it, achievements pause until you open another game.
 
+## OTHER VERSION
+
+HeartGold and SoulSilver each have wild Pokémon the other doesn't, in the same places. `OTHER VERSION` (in the companion's `GAMEPLAY` > `QUALITY OF LIFE`, only in those two games) brings the other version's into yours: wherever the two differ, a wild Pokémon is the one from either version, about as often as each other, at that place's own levels and rates. It's off unless you turn it on.
+
+It covers grass and caves (morning, day and night), surfing, rock smash and the three rods. Legendary Pokémon, gifts and trades stay with their own version. Both versions' wild Pokémon are already in every HeartGold and SoulSilver cartridge, so nothing is added to your game. It works in the US releases on the `MELONDS` DS core. While it's on, [achievements](achievements.md) are paused.
+
 ## SHINY ODDS
 
 `SHINY ODDS` sets how often a wild Pokémon is shiny. It's in the companion's `GAMEPLAY` > `QUALITY OF LIFE` and opens a list:

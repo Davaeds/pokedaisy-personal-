@@ -733,11 +733,12 @@ fun lastBallPreview(): com.pokedaisy.app.companion.data.ItemView =
 
 fun battle(state: Int): SnapshotView {
     val s = snapshot()
-    val foe = s.party[1].copy(moves = emptyList())
+    // Battle stats (Attack, Defense, Speed, Sp. Atk, Sp. Def) as gBattleMons has them: INFO's damage ranges.
+    val foe = s.party[1].copy(moves = emptyList(), battleStats = listOf(15, 14, 19, 13, 13), statStages = List(7) { 0 })
     val me = s.party[0].let { m ->
         m.copy(moves = m.moves.map { mv ->
             if (mv.power == 0) mv else mv.copy(vs = listOf(MoveVsFoe(foe.name, "1x", 100)))
-        })
+        }, battleStats = listOf(19, 17, 22, 21, 19), statStages = List(7) { 0 })
     }
     return s.copy(
         inBattle = true, battleInputState = state, battlePlayer = listOf(me), battleOpponent = listOf(foe),
