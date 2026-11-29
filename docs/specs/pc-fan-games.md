@@ -618,3 +618,18 @@ at (its sidecar's `wide`): made at another, it isn't loaded and the game boots f
 Reborn, Rejuvenation and Infinite Fusion's fields wide to 16:9 with the HUD in the picture's corners; their menus, party
 screens, title and file screens in the middle; Insurgence's title and menus in the middle (no save of it to see its field
 yet). Known: on Rejuvenation's Route 1 the water's shading changes at the game's old edges.
+
+## START, SELECT and SETTINGS (2026-11-30)
+
+The core turns the RetroPad into a PC keyboard (found with a per-frame logger in the probe): A Enter / Space / C, B X +
+Escape, START Alt (+ E), SELECT nothing, L Q (AUX1), R W (AUX2), X Left Shift (ACTION), Y A (JUMPUP), L2 Ctrl, R2 Shift,
+L3 S (JUMPDOWN), R3 D (SPECIAL). The app now sends START as B's keys (the game's menu, as on a console) and SELECT as
+START's Alt (the speed-up): `pcGameMask` (PcCore.kt), `PcInputTest`. Reborn and Rejuvenation toggle their turbo on Alt;
+games with Marin's "Better Fast-forward Mode" (Infinite Fusion: `SPEEDUP_STAGES`) read `Input::AUX1`, so the companion
+preload's `hook_speedup` lets Alt count as AUX1 there (`press?` and `trigger?`; a tap steps `$GameSpeed`, checked in the
+probe).
+
+The companion's SETTINGS: `PcGameActivity.pcSettings`, `PrefsCompanionSettings` with `shownRows` = the rows that work
+here (ASPECT, HUD, THEME, DARK MODE, BATTLE HINTS, BATTLE STYLE, TAB BAR, CLICK SOUND, TOUCH CONTROLS, LANGUAGE, HELP);
+HUD and TOUCH CONTROLS are read again 4 times a second (`refreshPrefs`), so a change shows at once. RESTART GAME stops
+the core, drops the resume state and starts the activity again once the core is down (one core at a time).

@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.opengl.GLSurfaceView
+import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
@@ -119,6 +120,7 @@ class PcGameActivity : ComponentActivity() {
     // ---- the HUD over the game (SETTINGS > HUD, as the other games') ----
     private var hudOn by mutableStateOf(true)
     private var hudStyle by mutableStateOf(com.pokedaisy.app.companion.FieldHudStyle())
+    private var touchStyle by mutableStateOf(com.pokedaisy.app.companion.TouchControlsStyle())
     /** The player walks the map with nothing in the way ([PcCompanion.onField]): the HUD shows only then. */
     private var onField by mutableStateOf(false)
     /** The map's wild Pokémon, the HUD's WILD ([PcCompanion.hudWild]). */
@@ -261,6 +263,7 @@ class PcGameActivity : ComponentActivity() {
                             }
                         }
                     }
+                    runOnUiThread { if (!isDestroyed) refreshPrefs() }
                     val p = PcCore.pcPicture()
                     if (p.size == 4 && p[2] > 0 && p[3] > 0) {
                         val r = androidx.compose.ui.geometry.Rect(p[0].toFloat(), p[1].toFloat(), (p[0] + p[2]).toFloat(), (p[1] + p[3]).toFloat())
@@ -304,12 +307,15 @@ class PcGameActivity : ComponentActivity() {
         view.queueEvent { if (started) PcCore.pcSaveState(state.path, PcGames.sidecarFor(state).path, text) }
     }
 
-    private fun closeGame(saveState: Boolean = true) {
+    private fun closeGame(saveState: Boolean = true, thenRestart: Boolean = false) {
         if (closing) return
         closing = true
         PcCore.pcInput(0)
+        // The game again from its save once this one's core has stopped (one core at a time): RESTART GAME.
+        val again = { if (thenRestart) startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)) }
         val view = gl
         if (view == null || !started) {
+            again()
             finish()
             return
         }
@@ -317,8 +323,54 @@ class PcGameActivity : ComponentActivity() {
         view.queueEvent {
             PcCore.pcStop()
             started = false
-            runOnUiThread { finish() }
+            runOnUiThread {
+                again()
+                finish()
+            }
         }
+    }
+
+    /** RESTART GAME: the game booted again from its save, the resume state dropped (it would bring the old run back). */
+    private fun restartGame() {
+        ini?.let { game ->
+            val state = PcGames.resumeState(this, game)
+            state.delete()
+            PcGames.sidecarFor(state).delete()
+        }
+        closeGame(saveState = false, thenRestart = true)
+    }
+
+    /**
+     * The companion's SETTINGS in a PC game: the app's own settings (Prefs, as the GBA games' companion keeps them),
+     * only the rows that do something here ([PC_SETTINGS]); HUD and TOUCH CONTROLS show at once ([refreshPrefs]), ASPECT
+     * (EXPAND) from the game's next start. No game buttons or hotkeys to rebind: the pad goes to the game as a PC
+     * keyboard ([pcGameMask]).
+     */
+    private val pcSettings: com.pokedaisy.app.companion.CompanionSettings by lazy {
+        val stored = com.pokedaisy.app.companion.PrefsCompanionSettings(Prefs(this))
+        object : com.pokedaisy.app.companion.CompanionSettings, com.pokedaisy.app.companion.StoredCompanionSettings by stored {
+            override val shownRows get() = PC_SETTINGS
+            override val gameName get() = ini?.let { PcGames.displayTitle(PcGames.titleOf(it) ?: it.parentFile?.name.orEmpty()) }.orEmpty()
+            override val romFileName get() = ini?.parentFile?.name.orEmpty()
+            override val wideSupported get() = true
+            override fun gbaControlBindings(): Map<GbaControls.Btn, List<String>> = emptyMap()
+            override fun setGbaControlBinding(btn: GbaControls.Btn, keyName: String) {}
+            override fun hotkeyBindings(): Map<Hotkeys.Action, List<String>> = emptyMap()
+            override fun setHotkeyBinding(
+                action: Hotkeys.Action, keyNames: List<String>?,
+                takeFrom: List<Hotkeys.Action>,
+            ) {}
+            override fun restartGame() = runOnUiThread { this@PcGameActivity.restartGame() }
+            override fun closeGame() = runOnUiThread { this@PcGameActivity.closeGame() }
+        }
+    }
+
+    /** HUD and TOUCH CONTROLS as Prefs has them now: SETTINGS changes them while the game runs. */
+    private fun refreshPrefs() {
+        val p = Prefs(this)
+        if (hudOn != p.fieldHud) hudOn = p.fieldHud
+        p.fieldHudStyle.let { if (it != hudStyle) hudStyle = it }
+        p.touchControlsStyle.let { if (it != touchStyle) touchStyle = it }
     }
 
     override fun onResume() {
@@ -328,10 +380,7 @@ class PcGameActivity : ComponentActivity() {
         activeGame = GameKind.ESSENTIALS
         OptionColors.inGame = true
         OwnItemNames.lookup = itemNames
-        Prefs(this).let {
-            hudOn = it.fieldHud
-            hudStyle = it.fieldHudStyle
-        }
+        refreshPrefs()
         goImmersive()
         gl?.onResume()
         audio?.play()
@@ -377,7 +426,7 @@ class PcGameActivity : ComponentActivity() {
         if (presentation != null) return
         val display = (if (Prefs(this).singleScreen) null else Screens.second(this)) ?: return
         presentation = DualScreenPresentation(this, display) { ctx: Context ->
-            ComposeView(ctx).apply { setContent { AppTheme { CompanionScreen(snapshot = snapshot, back = companionBack, battleInput = battleInput) } } }
+            ComposeView(ctx).apply { setContent { AppTheme { CompanionScreen(snapshot = snapshot, settings = pcSettings, back = companionBack, battleInput = battleInput) } } }
         }.also { runCatching { it.show() } }
         secondScreen = true
         closeWindow()
@@ -526,7 +575,7 @@ class PcGameActivity : ComponentActivity() {
         }
     }
 
-    private fun sendInput() = PcCore.pcInput(keyMask or stickMask or touchMask)
+    private fun sendInput() = PcCore.pcInput(pcGameMask(keyMask or stickMask or touchMask))
 
     /** The on-screen controls' GBA / DS buttons ([com.pokedaisy.app.companion.data.CoreKey]) as the core's RetroPad bits. */
     private fun touchBits(gba: Int): Int {
@@ -550,7 +599,7 @@ class PcGameActivity : ComponentActivity() {
      */
     @Composable
     private fun Touch() {
-        val style = androidx.compose.runtime.remember { Prefs(this).touchControlsStyle }
+        val style = touchStyle
         val shown = when (style.show) {
             com.pokedaisy.app.companion.TouchShow.ALWAYS -> true
             com.pokedaisy.app.companion.TouchShow.NEVER -> false
@@ -583,6 +632,16 @@ class PcGameActivity : ComponentActivity() {
             unavailable = PC_UNAVAILABLE,
         )
     }
+
+    /** SETTINGS' rows in a PC game ([pcSettings]): those that do something here. */
+    private val PC_SETTINGS = setOf(
+            com.pokedaisy.app.companion.SharedSetting.THEME, com.pokedaisy.app.companion.SharedSetting.DARK_MODE,
+            com.pokedaisy.app.companion.SharedSetting.TAB_BAR, com.pokedaisy.app.companion.SharedSetting.HUD,
+            com.pokedaisy.app.companion.SharedSetting.TOUCH_CONTROLS, com.pokedaisy.app.companion.SharedSetting.ASPECT,
+            com.pokedaisy.app.companion.SharedSetting.BATTLE_HINTS, com.pokedaisy.app.companion.SharedSetting.BATTLE_STYLE,
+            com.pokedaisy.app.companion.SharedSetting.RESUME_GAMES, com.pokedaisy.app.companion.SharedSetting.CLICK_SOUND,
+            com.pokedaisy.app.companion.SharedSetting.LANGUAGE, com.pokedaisy.app.companion.SharedSetting.HELP,
+        )
 
     private val PC_UNAVAILABLE = com.pokedaisy.app.companion.TouchButton.entries.filter { it.extra }.toSet()
 
@@ -632,6 +691,7 @@ class PcGameActivity : ComponentActivity() {
         val view = windowView ?: return
         val dm = resources.displayMetrics
         PcCompanionWindow(
+            settings = pcSettings,
             open = windowOpen, snapshot = snapshot, back = companionBack, keys = companionKeys, battleInput = battleInput,
             onOpen = ::openWindow, onClose = ::closeWindow, onCloseGame = { closeGame() },
             focusKeys = { key, repeat, start -> sendFocusKey(view, key, repeat, start) },

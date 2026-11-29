@@ -35,8 +35,9 @@ The first start of a game takes a while, as the game gets its own code ready. Af
   you, to the screen's edges. The game's menus, messages and battles stay in the middle in their own shape. It's set
   as the game starts: change it, then close the game and open it again. A spot to come back to (`RESUME GAMES`) made
   the other way isn't used then; the game starts from its own save.
-- The buttons and the stick work as in the game itself: A to pick, B to go back. In Pokémon Reborn and Pokémon
-  Rejuvenation, START turns their speed-up on and off.
+- The buttons and the stick work as in the game itself: A to pick, B to go back. `START` opens the game's own menu,
+  as on a console, and `SELECT` is the game's own speed-up: a tap turns it on and off (in Pokémon Infinite Fusion, the
+  way its own options set it up).
 - Pokémon Insurgence shows a few of its places tilted in 3D, such as the flights over its regions. Here they show flat,
   seen from above like the rest of the game.
 - On a screen with no controller, the on-screen controls show, the same ones (and the same `TOUCH CONTROLS` settings)
@@ -51,7 +52,10 @@ The first start of a game takes a while, as the game gets its own code ready. Af
   your team (tap one for its summary), the game's own Town Map around you (tap it for the MAP), your Poké Balls, `BAG`
   and `WILD`, the wild Pokémon where you are. It shows while you walk around and steps aside for a battle, the game's
   own menu, a message or a scene. With one screen, its `COMPANION` button opens the companion.
-- `B` opens the game's own menu, as `X` or `Esc` would on a computer.
+- `B` opens the game's own menu too, as `X` or `Esc` would on a computer.
+- The companion's `SETTINGS` has the rows that work in these games: `ASPECT`, `HUD`, `THEME`, `DARK MODE`, the battle
+  rows, `TAB BAR`, `CLICK SOUND`, `TOUCH CONTROLS`, `LANGUAGE` and `HELP`, with `CLOSE GAME` and `RESTART GAME` under
+  them. `RESTART GAME` starts the game again from its own save.
 - The companion has your team (tap one for its summary, its moves and its stats), your
   bag and the MAP, every name and type as the game has them. The MAP is the game's own Town Map with where you are on it:
   tap a spot to see what it's called, or pick a place from `PLACES`. The GUIDE's HERE lists the wild Pokémon where you
@@ -73,7 +77,8 @@ The first start of a game takes a while, as the game gets its own code ready. Af
 
 ## What doesn't work yet
 
-- The GUIDE's other pages (the next boss, where things are) and the companion's settings.
+- The GUIDE's other pages (the next boss, where things are), and the companion's settings that only the other games
+  have (speeds, rewind, cheats, the game's buttons).
 - The MAP only shows once the game's Town Map has a spot for where you are.
 - With `EXPAND`, a game's own pictures (a scene drawn for its 4:3 screen) don't reach past it, and on a few maps the
   water or a shadow looks a little different past the game's own edges.
