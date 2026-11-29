@@ -1237,12 +1237,13 @@ val GUIDE_TABLES_MONOMYTH_V1_1 = GUIDE_TABLES_MONOMYTH.copy(
     mapGroups = 0x0886F3A8L,
 )
 
-/** Monomyth v1.2: v1.1's tables moved back. */
+/** Monomyth v1.2: v1.1's tables moved back. Its own area data (MONOMYTH_V1_2, scripts/gen_guide_areas_monomyth.py). */
 val GUIDE_TABLES_MONOMYTH_V1_2 = GUIDE_TABLES_MONOMYTH.copy(
     trainers = 0x084B6C60L,
     learnsets = 0x08506630L,
     wildHeaders = 0x089C2E40L,
     mapGroups = 0x0886EF64L,
+    guide = GuideId.MONOMYTH_V1_2,
 )
 
 /**

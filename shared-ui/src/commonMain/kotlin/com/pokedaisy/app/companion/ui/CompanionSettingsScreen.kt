@@ -1384,6 +1384,11 @@ private fun homeRows(
         ) { com.pokedaisy.app.companion.Spoilers.set(!com.pokedaisy.app.companion.Spoilers.hiding); changed() }
             .takeIf { com.pokedaisy.app.companion.FlaggedFeatures.spoilerFree },
         SettingRow(tk("TAB BAR"), tr("{0} TABS", barTabs), setting = SharedSetting.TAB_BAR, labelBadge = NewFeatures.badge(NewFeatures.TAB_ICONS) ?: NewFeatures.badge(NewFeatures.MORE_TAB) ?: NewFeatures.badge(NewFeatures.BOXES_TAB) ?: NewFeatures.badge(NewFeatures.MISSIONS_TAB)?.takeIf { com.pokedaisy.app.companion.FlaggedFeatures.missions && com.pokedaisy.app.companion.data.activeNativeConfig?.missions != null }, opensPage = true, subtitle = "Which tabs sit next to the gear") { navigate(Page.TABS) },
+        // Which map MAP and the HUD's minimap start on (AreaMapChoice.mode, kept by the app).
+        mapOpensOnRow {
+            val modes = MapOpensOn.entries
+            select(Selector(tk("MAP OPENS ON"), modes.map { it.label }, AreaMapChoice.mode.label) { l -> AreaMapChoice.pick(modes.first { it.label == l }) })
+        },
         // HOME's cards and shortcuts (docs/plans/companion-home.md).
         SettingRow(
             tk("HOME TAB"), tr("{0} CARDS", com.pokedaisy.app.companion.HomeTab.cards(s.homeCards).size), opensPage = true,

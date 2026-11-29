@@ -432,6 +432,9 @@ change to any of the places listed under "Where it's decided" updates its rows h
     player's objects, the bag, the field lock and gPartyMenu sit 4 bytes later, the battle globals don't. v1.0's save loads in
     it; the same checks headless (the handlers, the switch, a move's PP 19 -> 18, BAG, the PC through `FIELD_ITEMS_MONOMYTH_V1_2`,
     verify_wide.py map 440/440, battle 1079/1079 exact). Its tables are v1.0's but LIFTOFF's power (150, `moveDataMonomythV1_2`).
+    GUIDE > HERE on v1.2 also lists each area's item balls, hidden items and gifts, ticked by their flags, and WHERE IS is
+    built from them (`GuideId.MONOMYTH_V1_2`, from the ROM by `scripts/gen_guide_areas_monomyth.py`: docs/DEVELOPMENT.md);
+    v1.0 and v1.1 keep HERE's wild Pokémon only. The 3DS build lists them too.
 
 23. Retail FireRed / Emerald run through Universal Pokémon Randomizer ZX 4.6.1 (`RandomizedRetail.kt`, docs/DEVELOPMENT.md's
     "Randomized ROMs"): retail's code and RAM, so retail's row. EXPAND and the field reads look it up by retail's CRC
@@ -716,6 +719,10 @@ change to any of the places listed under "Where it's decided" updates its rows h
     area is the indoor maps joined by warps with the same town map name or tileset, floors named by map id (Mt. Moon 1F, B1F,
     B2F ... Silph Co. 1F-11F). Celadon Mart keeps the region map (a shop). French / Italian / Spanish Yellow likely read the
     same way but weren't tried (no cart here). `Gen1AreaMapTest`.
+    Towns and routes too on both (2026-11-28): the current map stitched with the maps its header connects (pret's
+    `connection` macro: the neighbour's scroll byte is -2 x the offset), each neighbour cut to a band of 5 blocks and dimmed,
+    one floor whose `originX` / `originY` place the player; `Area.outdoor` keeps the region map first (`opensOn` false) under
+    MAP OPENS ON's AUTO.
 37. Heartfelt Gold (1.0.15, and its Zoomed In camera patch; 2026-11-16) is hg-engine over the US HeartGold, its header the
     retail cart's (`IPKE` rev 0), so the native side runs it as HeartGold: told apart by its header's ARM9 size and overlay
     count (`HeartfeltGold.matches`). Its RAM is the US cart's (sSaveDataPtr, sFieldSysPtr), each column checked headless on

@@ -404,5 +404,7 @@
   "The code the app gave you for a bug report it sent, if you sent one.": "Der Code, den dir die App für einen gesendeten Fehlerbericht gegeben hat, falls du einen gesendet hast.",
   "iPhone and iPad on iOS 16 or newer, installed with AltStore or SideStore.": "iPhone und iPad ab iOS 16, installiert mit AltStore oder SideStore.",
   "The app (IPA)": "Die App (IPA)",
-  "PRE-RELEASE": "VORABVERSION"
+  "PRE-RELEASE": "VORABVERSION",
+  "ADD TO ALTSTORE": "ZU ALTSTORE HINZUFÜGEN",
+  "Installs PokeDaisy through AltStore Classic, which keeps it up to date.": "Installiert PokeDaisy über AltStore Classic, das es aktuell hält."
 }

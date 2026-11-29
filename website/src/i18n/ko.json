@@ -404,5 +404,7 @@
   "The code the app gave you for a bug report it sent, if you sent one.": "앱에서 버그 리포트를 보낸 적이 있다면 그때 받은 코드예요.",
   "iPhone and iPad on iOS 16 or newer, installed with AltStore or SideStore.": "iOS 16 이상의 iPhone과 iPad. AltStore나 SideStore로 설치해요.",
   "The app (IPA)": "앱 (IPA)",
-  "PRE-RELEASE": "사전 출시"
+  "PRE-RELEASE": "사전 출시",
+  "ADD TO ALTSTORE": "ALTSTORE에 추가",
+  "Installs PokeDaisy through AltStore Classic, which keeps it up to date.": "AltStore Classic으로 PokeDaisy를 설치하고 최신 상태로 유지해요."
 }

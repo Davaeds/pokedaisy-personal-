@@ -134,6 +134,10 @@ const petals = [[4, 22, 1, 0, 22], [91, 10, 2, 4, 26], [70, 62, 1, 9, 24], [10, 
             if (fits.length) size = fits.reduce(function (a, c) { return Math.abs(c - t[k]) < Math.abs(a - t[k]) ? c : a; });
             root.style.setProperty('--t-' + k, size + 'px');
           }
+          // The header's links: the crisp size nearest 22 px between 18 and 26 (24 on a 2x screen, 21.33 on 1.5x
+          // and 3x), else 16, the only crisp one near it on a 1x screen.
+          var nav = [Math.floor((22 * r) / 16) * 16 / r, Math.ceil((22 * r) / 16) * 16 / r].filter(function (c) { return c >= 18 && c <= 26; });
+          root.style.setProperty('--t-nav', (nav.length ? nav.reduce(function (a, c) { return Math.abs(c - 22) < Math.abs(a - 22) ? c : a; }) : 16) + 'px');
         }
         // Sprites the same way: each sprite pixel a whole number of device pixels. (Not inside an app
         // screen, which is scaled as one, or a hero handheld, drawn in its own unit.)
@@ -181,7 +185,13 @@ const petals = [[4, 22, 1, 0, 22], [91, 10, 2, 4, 26], [70, 62, 1, 9, 24], [10, 
             <a href={tr.path(href)} aria-current={here === href || (href === '/docs/' && path.startsWith('/docs/')) ? 'page' : undefined}>{tr(label)}</a>
           ))}
         </nav>
-        <!-- The code and the page's look, beside the links (on phones: on the first row, the links under it). -->
+        <a class="btn f-primary h-primaryHot primary small dl-nav" href={tr.path('/releases/')} data-download-open>
+          <Pixel name="download" scale={0.5} /> <span class="dl-nav-label">{tr('DOWNLOAD')}</span>
+        </a>
+        <a class="btn f-coffee h-coffeeHot small coffee-nav" href={COFFEE_URL} aria-label={tr('BUY ME A COFFEE')}>
+          <Pixel name="cup" scale={0.5} /> <span class="coffee-label">{tr('COFFEE')}</span>
+        </a>
+        <!-- The code and the page's look, beside the language picker (on phones: on the first row, the links under it). -->
         <div class="bar-tools">
           <a href={GITLAB_URL} class="icon-link" aria-label="GitLab" title="GitLab"><Pixel name="gitlab" scale={0.6} /></a>
           <button type="button" class="icon-link scheme-btn" data-scheme-toggle aria-label={tr('Dark mode')} title={tr('Dark mode')} aria-pressed="false">
@@ -189,9 +199,6 @@ const petals = [[4, 22, 1, 0, 22], [91, 10, 2, 4, 26], [70, 62, 1, 9, 24], [10, 
             <span class="to-light"><Pixel name="sun" scale={0.6} /></span>
           </button>
         </div>
-        <a class="btn f-coffee h-coffeeHot small coffee-nav" href={COFFEE_URL} aria-label={tr('BUY ME A COFFEE')}>
-          <Pixel name="cup" scale={0.5} /> <span class="coffee-label">{tr('COFFEE')}</span>
-        </a>
         <!-- The language picker: a pick is remembered in this browser (the redirect in <head> reads it). -->
         <details class="lang-pick" data-lang-pick>
           <summary class="lang-btn" aria-label={tr('Language')} title={tr('Language')}>
@@ -325,6 +332,7 @@ const petals = [[4, 22, 1, 0, 22], [91, 10, 2, 4, 26], [70, 62, 1, 9, 24], [10, 
     --t-l: 30px;
     --t-xl: 44px;
     --t-xxl: 68px;
+    --t-nav: 16px;
     /* The reading font's sizes: paragraphs (m), their small print (s, xs) and a hero's lead (l). */
     --r-l: 19px;
     --r-m: 17px;
@@ -358,10 +366,15 @@ const petals = [[4, 22, 1, 0, 22], [91, 10, 2, 4, 26], [70, 62, 1, 9, 24], [10, 
     .topbar .links { font-size: var(--t-xs); gap: 0; }
     .topbar .links a { padding: 6px 7px; }
   }
-  /* Narrow phones: COFFEE's word goes, so the first row holds everything. */
+  /* Phones: DOWNLOAD's word goes, then COFFEE's, so the first row holds everything. */
+  @media (max-width: 640px) {
+    .dl-nav-label { display: none; }
+  }
+  @media (max-width: 600px) {
+    .coffee-label { display: none; }
+  }
   @media (max-width: 480px) {
     .topbar .bar { column-gap: 8px; }
-    .coffee-label { display: none; }
   }
   @media (max-width: 560px) {
     .topbar .links { font-size: var(--t-xs); }
@@ -435,7 +448,7 @@ const petals = [[4, 22, 1, 0, 22], [91, 10, 2, 4, 26], [70, 62, 1, 9, 24], [10, 
   .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; font-size: var(--t-l); text-shadow: var(--bold); letter-spacing: 0.0625em; }
   .brand-mark { display: inline-flex; transition: transform 0.4s var(--step); }
   .brand:hover .brand-mark { transform: rotate(-90deg); }
-  .links { display: flex; align-items: center; gap: 4px; margin-left: auto; font-size: var(--t-s); }
+  .links { display: flex; align-items: center; gap: 4px; margin-left: auto; font-size: var(--t-nav); }
   .links a { text-decoration: none; padding: 6px 8px; position: relative; white-space: nowrap; }
   .links a::after {
     content: ''; position: absolute; left: 8px; right: 8px; bottom: 2px; height: var(--px);
@@ -469,12 +482,13 @@ const petals = [[4, 22, 1, 0, 22], [91, 10, 2, 4, 26], [70, 62, 1, 9, 24], [10, 
   .lang-list a:hover, .lang-list a:focus-visible { color: var(--red); outline: none; }
   .lang-list a[aria-current] { padding-left: 22px; }
   .lang-cur { position: absolute; left: 4px; display: inline-flex; }
-  .coffee-nav { white-space: nowrap; }
+  /* One height for both: their icons are a sprite pixel apart. */
+  .topbar .btn.coffee-nav, .topbar .btn.dl-nav { white-space: nowrap; font-size: 14px; height: calc(var(--px) * 14.5); padding: 0 calc(var(--px) * 2.5); gap: 6px; }
   @media (max-width: 1100px) {
     .bar { flex-wrap: wrap; gap: 4px 12px; padding: 8px 0; }
     .links { order: 3; width: 100%; margin: 0; overflow-x: auto; scrollbar-width: none; justify-content: space-between; }
     .links a { white-space: nowrap; }
-    .bar-tools { margin-left: auto; }
+    .dl-nav { margin-left: auto; }
   }
   /* Phones: the name, GitLab, the light switch, the coffee cup and the language on one row. */
   @media (max-width: 440px) {
