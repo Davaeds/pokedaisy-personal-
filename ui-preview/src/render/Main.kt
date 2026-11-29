@@ -1787,7 +1787,7 @@ fun wearing(game: GameKind, content: () -> (@Composable () -> Unit)): () -> (@Co
 
 /** The game's home town, which its own region map shows (Emerald has no Pallet Town rect). */
 /** Where the AREA map shots stand ([areaMapSpot]): a map, a square on it, a floor chip to tap. */
-class AreaSpot(val group: Int, val num: Int, val x: Int, val y: Int, val otherFloor: String)
+class AreaSpot(val group: Int, val num: Int, val x: Int, val y: Int, val otherFloor: String, val name: String = "MT.MOON")
 
 /** The AREA map shots' spot for [game], with -Prom; null otherwise. */
 fun areaMapSpot(game: GameKind): AreaSpot? {
@@ -1801,21 +1801,33 @@ fun areaMapSpot(game: GameKind): AreaSpot? {
     }
 }
 
+/** A Game Boy town's AREA map shots' spot (-Prom): Viridian City, Violet City. */
+fun outdoorAreaSpot(game: GameKind): AreaSpot? {
+    if (System.getProperty("rom").isNullOrBlank()) return null
+    return when (game) {
+        GameKind.YELLOW, GameKind.RED, GameKind.BLUE -> AreaSpot(0, 0x01, 21, 28, "", "VIRIDIAN CITY")
+        GameKind.CRYSTAL, GameKind.GOLD, GameKind.SILVER -> AreaSpot(10, 5, 20, 18, "", "VIOLET CITY")
+        else -> null
+    }
+}
+
 /** The snapshot for an AREA map shot: [spot]'s map, read from -Prom by its CRC's row (areas and pictures loaded first, as
  * a player who walked in would have them), the AREA map chosen. */
-fun areaSnapshot(spot: AreaSpot): SnapshotView {
+fun areaSnapshot(spot: AreaSpot, pickArea: Boolean = false): SnapshotView {
     val bytes = File(System.getProperty("rom")).readBytes()
     PokedexSource.reader = RomFile(bytes)
     PokedexSource.romChanged()
-    val gen1 = activeGame == GameKind.YELLOW || activeGame == GameKind.RED || activeGame == GameKind.BLUE
+    val gen1 = activeGame == GameKind.YELLOW || activeGame == GameKind.RED || activeGame == GameKind.BLUE ||
+        activeGame == GameKind.CRYSTAL || activeGame == GameKind.GOLD || activeGame == GameKind.SILVER
     if (gen1) com.pokedaisy.app.companion.data.Gen1Dex.rom = bytes
     com.pokedaisy.app.companion.data.AreaMaps.romChanged()
     com.pokedaisy.app.companion.data.activeAreaMapCrc = java.util.zip.CRC32().apply { update(bytes) }.value
     val id = com.pokedaisy.app.companion.data.AreaMap.MapId(spot.group, spot.num)
     val area = com.pokedaisy.app.companion.data.AreaMaps.area(id)
     area?.floors?.forEach { com.pokedaisy.app.companion.data.AreaMaps.image(it.id) }
-    com.pokedaisy.app.companion.ui.AreaMapChoice.reset()
-    if (gen1) return snapshot().copy(mapGroup = spot.group, mapNum = spot.num, x = spot.x, y = spot.y, location = snapshot().location.copy(mapSecName = "MT.MOON"))
+    com.pokedaisy.app.companion.ui.AreaMapChoice.reset(); com.pokedaisy.app.companion.ui.AreaMapChoice.loadZoom(null)
+    if (pickArea && area != null) com.pokedaisy.app.companion.ui.AreaMapChoice.showArea(area)
+    if (gen1) return snapshot().copy(mapGroup = spot.group, mapNum = spot.num, x = spot.x, y = spot.y, location = snapshot().location.copy(mapSecName = spot.name))
     val sec = area?.mapsec ?: homeMapsec(activeGame)
     return snapshot().copy(
         mapGroup = spot.group, mapNum = spot.num, x = spot.x, y = spot.y, mapType = 4,
@@ -2340,6 +2352,8 @@ fun main(args: Array<String>) {
         Shot("$g-settings-rideon", bw, bh, bd, companion("SETTINGS", settingsRow = "RIDE ON")),
         Shot("$g-settings-battleview", bw, bh, bd, companion("SETTINGS", settingsRow = "BATTLE VIEW")),
         Shot("$g-settings-hidemenu", bw, bh, bd, companion("SETTINGS", settingsRow = "HIDE BATTLE MENU")),
+        Shot("$g-settings-mapopens", bw, bh, bd, companion("SETTINGS", settingsRow = "MAP OPENS ON")),
+        Shot("$g-settings-mapopens-pick", bw, bh, bd, companion("SETTINGS")) { onNodeWithText("MAP OPENS ON").performScrollTo().performSemanticsAction(SemanticsActions.OnClick) },
         Shot("$g-settings-ra-proxy", bw, bh, bd, companion("SETTINGS", settingsRow = "RAOfflineProxy")),
         Shot("$g-settings-battery-low", bw, bh, bd, companion("SETTINGS", battery = BatteryStatus(9, charging = false))),
         Shot("$g-settings-battery-charging", bw, bh, bd, companion("SETTINGS", battery = BatteryStatus(100, charging = true))),
@@ -2387,6 +2401,17 @@ fun main(args: Array<String>) {
                     onNodeWithText(spot.otherFloor).performClick()
                 },
                 Shot("$g-area-map-zoom", bw, bh, bd, companion("MAP") { areaSnapshot(spot) }) { onNodeWithContentDescription("ZOOM").performClick() },
+            )
+        } ?: emptyArray()),
+        // A Game Boy town's AREA map (-Prom): the region map with AREA MAP, then the town with the maps it joins, ZOOM.
+        *(outdoorAreaSpot(game)?.let { spot ->
+            arrayOf(
+                Shot("$g-area-town-region", bw, bh, bd, companion("MAP") { areaSnapshot(spot) }),
+                // AREA MAP picked (a Game Boy town map isn't drawn here: no button to tap).
+                Shot("$g-area-town", bw, bh, bd, companion("MAP") { areaSnapshot(spot, pickArea = true) }),
+                Shot("$g-area-town-zoom", bw, bh, bd, companion("MAP") { areaSnapshot(spot, pickArea = true) }) {
+                    onNodeWithContentDescription("ZOOM").performClick()
+                },
             )
         } ?: emptyArray()),
         *(if (activeRegionMap() != null) arrayOf(
@@ -3707,6 +3732,8 @@ fun main(args: Array<String>) {
             onNodeWithText("SPEED OPTIONS").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         },
         Shot("settings-hide-battle-menu", tw, th, td, activity { SettingsActivity() }) { onNodeWithText("HIDE BATTLE MENU").performScrollTo() },
+        Shot("settings-map-opens-on", tw, th, td, activity { SettingsActivity() }) { onNodeWithText(com.pokedaisy.app.companion.i18n.tr("MAP OPENS ON")).performScrollTo() },
+        Shot("settings-map-opens-on-pick", tw, th, td, activity { SettingsActivity() }) { onNodeWithText(com.pokedaisy.app.companion.i18n.tr("MAP OPENS ON")).performScrollTo().performSemanticsAction(SemanticsActions.OnClick) },
         Shot("settings-display", tw, th, td, activity { SettingsActivity() }) {
             onNodeWithText("DISPLAY OPTIONS").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         },

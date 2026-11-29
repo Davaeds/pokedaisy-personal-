@@ -2852,6 +2852,19 @@ cart); the palette is SetPal_Overworld's (CAVERN tileset or Cerulean Cave / Brun
 the place is in). Pallet Town's header (tileset 0, 10 x 9) proves the tables. `make test-quick T='*Gen1AreaMapTest'` (pictures in
 `app/build/gen1-area/`), ui-preview `-Pgame=YELLOW -Ponly=area-map -Prom=<cart>`.
 
+### Towns and routes on the Game Boy
+
+Both readers also give an outdoor map (Gen 1: map ids under 0x25; Gen 2: environment town / route) as an `Area` with
+`outdoor = true` and one floor: the map with the maps its header connects (Gen 1: flags at +9, 11-byte connections from +10;
+Gen 2: flags at +11, 12-byte ones from +12). pret's `connection` macro stores the neighbour's x scroll as -2 x the offset for
+north / south and its y scroll the same for west / east, so the offset is -scroll / 2. `AreaMap.stitch` draws each neighbour
+cut to a band of 5 blocks along the shared edge, dimmed to 60%, the map itself on top, the rest see-through; the floor's
+`originX` / `originY` (steps) say where the map starts in the picture, which the pane and the HUD add to the player's
+position. Gen 1's neighbours take the current map's palette. Outdoors the region map stays first (`opensOn` false) under
+SETTINGS > MAP OPENS ON's AUTO (`AreaMapChoice.mode`, `MapOpensOn`, `Prefs.mapOpensOn`; AREA / REGION win everywhere); a
+REGION MAP / AREA MAP tap holds until the player leaves the area, a town or route being its own. Roof signs are each language's own tiles, so the
+language tests compare outdoor pictures by size only. ui-preview `-Ponly=area-town`.
+
 ## FREE FLIGHT and the scenic FLY (`pk_flight.c`, `Flight.kt`, `ScenicFly.kt`)
 
 Retail FireRed rev 1 (`FLIGHT_FIRERED_REV1`, every address from pret's pokefirered built clean as firered_rev1 and its
