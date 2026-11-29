@@ -432,6 +432,9 @@ change to any of the places listed under "Where it's decided" updates its rows h
     player's objects, the bag, the field lock and gPartyMenu sit 4 bytes later, the battle globals don't. v1.0's save loads in
     it; the same checks headless (the handlers, the switch, a move's PP 19 -> 18, BAG, the PC through `FIELD_ITEMS_MONOMYTH_V1_2`,
     verify_wide.py map 440/440, battle 1079/1079 exact). Its tables are v1.0's but LIFTOFF's power (150, `moveDataMonomythV1_2`).
+    GUIDE > HERE on v1.2 also lists each area's item balls, hidden items and gifts, ticked by their flags, and WHERE IS is
+    built from them (`GuideId.MONOMYTH_V1_2`, from the ROM by `scripts/gen_guide_areas_monomyth.py`: docs/DEVELOPMENT.md);
+    v1.0 and v1.1 keep HERE's wild Pokémon only. The 3DS build lists them too.
 
 23. Retail FireRed / Emerald run through Universal Pokémon Randomizer ZX 4.6.1 (`RandomizedRetail.kt`, docs/DEVELOPMENT.md's
     "Randomized ROMs"): retail's code and RAM, so retail's row. EXPAND and the field reads look it up by retail's CRC

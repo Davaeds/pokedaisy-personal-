@@ -1266,7 +1266,7 @@ fact comes from the game's own data, in our own words; all but FireRed are
 | Team Rocket Dragonsden 1.5        | two TIPS (this guide, why no NEXT BOSS)                          | HERE's wild Pokémon only (vanilla 20-byte headers, 443 of them)      | none yet: its story isn't the badge order (gTrainers is vanilla-shaped, BROCK 415, 24-byte TrainerMons) |
 | Wishes of Tomorrow 1.2.6          | three TIPS (this guide, the randomizer, why no NEXT BOSS)        | HERE's wild Pokémon only (84-byte headers, four time-of-day sets, only the first filled), swapped like the game when the save's randomizer is on | none yet: its story isn't a badge order (gTrainers[3][896] of 0x38-byte records, EASY empty; GENERAL EDWARDS 885) |
 | Dreamstone Mysteries              | one TIP (this guide)                                             | HERE's wild Pokémon only (24-byte headers, 165 of them)              | the eight badge holders, by the badge flag (0x867 + n) their scripts set after the battle, at their maps' sections; then VICTORY CAPE's four CONTENDERS and KOHLA by trainer flags (0x500 + id); teams follow the difficulty var 0x40A8 (0 reads the first of gTrainers' three tables) |
-| Monomyth 1.0, 1.1, 1.2            | one TIP (this guide)                                             | HERE's wild Pokémon only (vanilla 20-byte headers, 211 of them)      | the eight leaders by the badge flag their scripts set (0x887 + n; HEM and LOCKE together for the eighth), then the Elite Four and CHAMPION STENVARD by trainer flags (0x500 + id); Heroic mode (flag 0x8A3) fights trainers 551-564 instead |
+| Monomyth 1.0, 1.1, 1.2            | one TIP (this guide); WHERE IS generated on 1.2                  | 1.2: read from the ROM (`gen_guide_areas_monomyth.py`); 1.0 and 1.1: HERE's wild Pokémon only (vanilla 20-byte headers, 211 of them) | the eight leaders by the badge flag their scripts set (0x887 + n; HEM and LOCKE together for the eighth), then the Elite Four and CHAMPION STENVARD by trainer flags (0x500 + id); Heroic mode (flag 0x8A3) fights trainers 551-564 instead |
 | Imperium v1.3.1                   | —                                                                | HERE's wild Pokémon only                                             | 8 gyms, Elite Four, champion |
 | Quetzal Alpha 9                   | —                                                                | HERE's wild Pokémon only                                             | per region (by the map group you're in), NORMAL + HARD |
 | Quetzal Spanish Alpha 9           | —                                                                | HERE's wild Pokémon only                                             | as English (its trainers' Spanish names: 265 is PETRA) |
@@ -1295,6 +1295,41 @@ Unbound / Radical Red / Amethyst teams without custom moves their moves. Unbound
 difficulty teams were read by running its own leader-picking routine headlessly
 (`mgba_dump call`) for every gym x difficulty. Tests: `*GuideTest`, Paparazzi
 `*Guide*` shots.
+
+Monomyth 1.2 is an Emerald-engine build with script commands of its own, so it
+has its own generator, `scripts/gen_guide_areas_monomyth.py` (stdlib only; it
+checks the ROM's SHA-1 and finds every table and routine in the ROM itself).
+Its own area data goes to `GuideId.MONOMYTH_V1_2` (`GUIDE_TABLES_MONOMYTH_V1_2`'s
+guide), so 1.0 and 1.1, whose ROMs weren't read, keep HERE's wild Pokémon only.
+The 3DS build lists them too (`PD_GUIDE_MONOMYTH_V1_2`, `pd_areas_monomyth_v1_2`).
+What it reads:
+- gMapGroups by shape (720 map headers once the shared lists are counted once);
+  an area is the header's map section (+0x14).
+- gStdScripts from the (start, end) literal pair its callstd handlers load: the
+  obtain-item entry starts `additem 0x8000, 0x8001`, the find-item one
+  `lock; faceplayer` before its `checkitemspace 0x8000, 0x8001`; entries that
+  run into one of them count as it (find-item is 1, 13 and 14).
+- Item balls: an object whose script starts with `setorcopyvar 0x8000 / 0x8001`
+  and a find-item callstd (only `callnative`, `lock`, `faceplayer`, `call` and
+  `goto` before it), flagged by the object's flag (+0x14). Most share one script
+  whose native copies the object's +0xE field into VAR_RESULT; that offset is
+  read off the native's `ldrh`. Balls that draw a random item from a pool, and
+  trees and rock walls that talk first and grow back, are left out.
+- Hidden items: GetInteractedBackgroundEventScript's switch, found by its code.
+  Bg kinds 5, 6 and 7 share one case: flag = ((word >> 16) + 0x1F4) & 0xFFFF,
+  item = word & 0xFFFF, quantity from the `additem 0x8005, N` of the script it
+  returns. The id half can wrap (ids 0xFExx and 0xFFxx land under 0x1F4, 0x07xx
+  past 0x8F4); none of these collides with another item's, a trainer's or a
+  badge's flag.
+- Gifts: obtain-item and `additem` anywhere in a map's scripts (a find too when
+  only one event uses its script), `givemon` in both its forms and `giveegg`,
+  each with the setflag after it or the checkflag before it. KEY is an item
+  whose gItems pocket is the last one.
+
+On an early save (no badges) no hidden item's flag is set and the start
+town's gifts' is. 17 item balls, a key item and a gift in later areas read as
+taken from the start: the new-game script sets their flags (it hides them until
+the story clears them), so HERE shows them done until then.
 
 ### How a new ROM gets supported
 
