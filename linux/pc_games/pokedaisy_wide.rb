@@ -16,13 +16,19 @@
 
 module PokeDaisyWide
   ASPECT = nil # the app writes the screen's aspect here (16.0 / 9 ...)
+  # The game's own native tilemap (Reborn, Rejuvenation, Insurgence) draws a fixed 22 columns of 32 px from up to a
+  # tile left of the screen (mkxp-z's tilemap.cpp, viewpW 21): 21 tiles is all it always covers. A wider screen lost
+  # its last few pixels on some frames of a step, a flicker at the right edge. Newer Essentials' TilemapRenderer
+  # (Infinite Fusion) sizes its own grid and isn't held to it.
+  NATIVE_TILEMAP_W = 21 * 32
 
   @m = 0
   @full_scope = 0
   class << self
     attr_reader :m, :base_w, :base_h, :full_w
 
-    # Graphics.width inside the block: the whole wide screen (a map renderer sizing its tile grid), not the game's.
+    # Graphics.width inside the block: the whole wide screen (a map renderer sizing its tile grid, the game setting its
+    # map viewports each frame), not the game's.
     def full_width
       @full_scope += 1
       yield
@@ -31,11 +37,23 @@ module PokeDaisyWide
     end
 
     def width_now
-      @full_scope > 0 && @m > 0 ? @full_w : @base_w
+      full_now? ? full_w : @base_w
+    end
+
+    def full_now?
+      @full_scope > 0 && @m > 0
     end
 
     def on?
       !ASPECT.nil?
+    end
+
+    # Essentials' SpriteResizer (Reborn, Rejuvenation, Insurgence) replaces Viewport#initialize and Sprite#x: their rects
+    # and x keep the game's own numbers, which the games read back (Reborn's battle opening sets each sprite's ox to its
+    # viewport's rect.x), and it writes the real ones through _recteq_SpriteResizer / _xeq_SpriteResizer, adding its
+    # screen border ($ResizeOffsetX, which Insurgence sets back to 0 itself). There the margin goes in at those two.
+    def resizer?
+      ::Viewport.private_method_defined?(:_recteq_SpriteResizer) || ::Viewport.method_defined?(:_recteq_SpriteResizer)
     end
 
     # The game's own size -> the wide one: @m pixels added each side, the whole width even.
@@ -43,6 +61,7 @@ module PokeDaisyWide
       @base_w = w
       @base_h = h
       full = ((h * ASPECT).round / 2) * 2
+      full = [full, NATIVE_TILEMAP_W].min unless defined?(::TilemapRenderer)
       @m = full > w ? (full - w) / 2 : 0
       @full_w = w + 2 * @m
     end
@@ -51,6 +70,36 @@ module PokeDaisyWide
     def install
       return if @installed
       @installed = true
+      # Graphics.width on top of a game's own (Insurgence's SpriteResizer defines one), for [full_width].
+      ::Graphics.singleton_class.class_eval do
+        alias_method :pd_wide_game_width, :width
+        def width
+          PokeDaisyWide.full_now? ? PokeDaisyWide.full_w : pd_wide_game_width
+        end
+      end
+      if resizer?
+        ::Viewport.class_eval do
+          alias_method :pd_wide_real_rect=, :_recteq_SpriteResizer
+          def _recteq_SpriteResizer(r)
+            m = PokeDaisyWide.m
+            self.pd_wide_real_rect = m > 0 && !@pd_wide_open ? Rect.new(r.x + m, r.y, r.width, r.height) : r
+          end
+        end
+        ::Sprite.class_eval do
+          alias_method :pd_wide_real_x=, :_xeq_SpriteResizer
+          def _xeq_SpriteResizer(v)
+            self.pd_wide_real_x = viewport || PokeDaisyWide.m <= 0 ? v : v + PokeDaisyWide.m
+          end
+
+          alias_method :pd_wide_rinit, :initialize
+          def initialize(*a)
+            pd_wide_rinit(*a)
+            self.x = x if !viewport && PokeDaisyWide.m > 0
+          end
+        end
+        install_window
+        return
+      end
       ::Viewport.class_eval do
         alias_method :pd_wide_vinit, :initialize
         def initialize(*a)
@@ -63,7 +112,12 @@ module PokeDaisyWide
           pd_wide_vinit(*a)
         end
       end
-      [::Sprite, ::Window].each do |k|
+      install_window(::Sprite)
+    end
+
+    # The screen's own windows (the native Window; Essentials' SpriteWindow places its own sprites): moved by the margin.
+    def install_window(*more)
+      ([::Window] + more).each do |k|
         k.class_eval do
           alias_method :pd_raw_x, :x
           alias_method :pd_raw_x=, :x=
@@ -111,23 +165,21 @@ module PokeDaisyWide
       return if @map_done || !defined?(::Spriteset_Map)
       @map_done = true
       ::Spriteset_Map.class_eval do
+        # Made with Graphics.width the whole screen too: the game's native tilemap fixes how far it draws when it's
+        # made, from the viewport it gets (made the game's width, the map stopped short of the right edge).
+        alias_method :pd_wide_sinit, :initialize
+        def initialize(*a)
+          PokeDaisyWide.full_width { pd_wide_sinit(*a) }
+          PokeDaisyWide.open_spriteset(self)
+        end
+
         alias_method :pd_wide_update, :update
         def update(*a)
           # Graphics.width the whole screen while it runs: the game sizes the map's viewports from it every frame
           # (left at the game's width, the tilemap was rebuilt at that width each frame) and skips characters it
           # thinks are off the screen.
           r = PokeDaisyWide.full_width { pd_wide_update(*a) }
-          # Every viewport the map's spriteset has (tiles, weather, pictures, the screen's tone and flash): over the
-          # whole width, their contents where the game put them, so a tint or a flash covers the margins too.
-          instance_variables.each do |iv|
-            v = instance_variable_get(iv)
-            PokeDaisyWide.open_map(v) if v.is_a?(Viewport)
-          end
-          k = self.class
-          k.class_variables.each do |cv|
-            v = k.class_variable_get(cv)
-            PokeDaisyWide.open_map(v) if v.is_a?(Viewport)
-          end
+          PokeDaisyWide.open_spriteset(self)
           r
         end
       end
@@ -168,13 +220,35 @@ module PokeDaisyWide
       end
     end
 
+    # Every viewport a map spriteset has (tiles, weather, pictures, the screen's tone and flash): over the whole width,
+    # their contents where the game put them, so a tint or a flash covers the margins too.
+    def open_spriteset(ss)
+      ss.instance_variables.each do |iv|
+        v = ss.instance_variable_get(iv)
+        open_map(v) if v.is_a?(Viewport)
+      end
+      k = ss.class
+      k.class_variables.each do |cv|
+        v = k.class_variable_get(cv)
+        open_map(v) if v.is_a?(Viewport)
+      end
+    end
+
     # A map viewport over the whole width, its contents moved by the margin. Games set its rect and ox every
     # frame (Reborn: the rect from Graphics.width, ox from the screen's shake) or never: the game's own ox is the one
     # this didn't set last.
     def open_map(v)
       return if @m <= 0 || v.nil? || v.disposed?
       r = v.rect
-      v.rect = Rect.new(0, r.y, @full_w, r.height) if r.x != 0 || r.width != @full_w
+      w = @full_w
+      if v.respond_to?(:pd_wide_real_rect=)
+        # SpriteResizer's viewport: the real rect set straight (the game's own keeps its numbers), and kept so.
+        v.instance_variable_set(:@pd_wide_open, true)
+        real = v.send(:_rect_ViewportResizer)
+        v.pd_wide_real_rect = Rect.new(0, real.y, w, real.height) if real.x != 0 || real.width != w
+      else
+        v.rect = Rect.new(0, r.y, w, r.height) if r.x != 0 || r.width != w
+      end
       own = v.ox
       own = v.instance_variable_get(:@pd_wide_own) if own == v.instance_variable_get(:@pd_wide_set)
       set = own - @m

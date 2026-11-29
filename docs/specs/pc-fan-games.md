@@ -633,3 +633,20 @@ The companion's SETTINGS: `PcGameActivity.pcSettings`, `PrefsCompanionSettings` 
 here (ASPECT, HUD, THEME, DARK MODE, BATTLE HINTS, BATTLE STYLE, TAB BAR, CLICK SOUND, TOUCH CONTROLS, LANGUAGE, HELP);
 HUD and TOUCH CONTROLS are read again 4 times a second (`refreshPrefs`), so a change shows at once. RESTART GAME stops
 the core, drops the resume state and starts the activity again once the core is down (one core at a time).
+
+### EXPAND: battles and the right edge (2026-11-30)
+
+- **Battles cut and shifted left** (Reborn): its battle opening sets each sprite's `ox` to its viewport's `rect.x`, so a
+  margin put into the rect moved every battle sprite left by it. In games with Essentials' SpriteResizer (Reborn,
+  Rejuvenation, Insurgence) the margin now goes in where it writes the real position (`_recteq_SpriteResizer`,
+  `_xeq_SpriteResizer`), and the rects and x the game reads keep its own numbers. `$ResizeOffsetX` isn't used for it:
+  Insurgence sets it back to 0 when its load screen opens. `Graphics.width` is wrapped again over a game's own at the
+  first update (Insurgence defines one), for the full-width scope.
+- **A flicker at the right edge while walking** (Reborn): mkxp-z's native tilemap draws a fixed 22 columns (`viewpW`
+  21 in `tilemap.cpp`, an inclusive loop) from up to 31 px left of the screen, so it always covers 21 tiles (672 px)
+  and no more; at 682 px the last few pixels went black on some frames of a step. Games on the native tilemap are
+  widened to 672 px at most (`NATIVE_TILEMAP_W`; on a 16:9 screen a thin bar is left each side); newer Essentials'
+  `TilemapRenderer` (Infinite Fusion) sizes its own grid and keeps the full width. A wider viewport, a wider core
+  screen or the spriteset made at the full width changed nothing: the column count is a constant.
+- Resume states hold the preload's code (the whole Ruby heap): one made before a preload change brings the old
+  behaviour back until it's left behind.
