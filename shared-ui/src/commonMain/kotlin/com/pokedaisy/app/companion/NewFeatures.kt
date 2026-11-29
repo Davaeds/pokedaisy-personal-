@@ -284,6 +284,10 @@ object NewFeatures {
     const val SAVE_EDITOR_DP = "save_editor_dp"
     /** The QUICK MENU's TURBO A tile: holding A mashes it until it's tapped again (GbaInput.turboLatch). */
     const val QUICK_TURBO = "quick_turbo"
+    /** The QUICK MENU's SOFT RESET tile (the SOFT RESET hotkey's, asked first): a touch or Steam Deck player's way. */
+    const val QUICK_SOFT_RESET = "quick_soft_reset"
+    /** SHINY HUNT's OPTIONS > STEP: + and - count 2 to 6 at a time. */
+    const val HUNT_STEP = "hunt_step"
 
     /** SETTINGS > DS LAYOUT: a DS game's two screens on one (companion.DsLayout), its touch screen floating in over the
      * game when wanted; the TOUCH SCREEN hotkey and the HUD's TOUCH button open it by hand. */
@@ -478,7 +482,7 @@ object NewFeatures {
         THEME_EDITOR, CUSTOMIZE, MOVING_BACKGROUNDS, SIDE_BARS, TAB_ICONS, HUD_EDITOR, TOUCH_LAYOUTS, LIBRARY_VIEWS,
         TAB_BAR_PLACE, THEME_COLORS, SETTINGS_FILE, STATES_FOLDER, GAME_SETTINGS, SHINY_HUNT, SPOILER_FREE,
         WILD_PIN, QUICK_HATCH, FOLLOWER_GOLD_SILVER, FOLLOWER_RED_BLUE, HOME_TAB, MISSIONS_TAB,
-        CLOUD_SYNC, BUG_REPORTS, RA_PROXY, PC_ITEMS, MAP_OPENS_ON,
+        CLOUD_SYNC, BUG_REPORTS, RA_PROXY, PC_ITEMS, MAP_OPENS_ON, QUICK_SOFT_RESET, HUNT_STEP,
     )
 
     private const val DAYS = 7

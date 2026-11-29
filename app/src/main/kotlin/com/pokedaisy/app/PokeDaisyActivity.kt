@@ -1192,6 +1192,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                     com.pokedaisy.app.companion.QuickAction.TOUCH_SCREEN -> dsFloats.value || n3dsFloats
                     // One screen held sideways: the companion's window or side panel (upright, it's always open).
                     com.pokedaisy.app.companion.QuickAction.COMPANION -> hudSingleScreen.value && !hudUpright.value
+                    // The game's own A + B + START + SELECT: the GBA and Game Boy games' (a DS / 3DS game resets with others).
+                    com.pokedaisy.app.companion.QuickAction.SOFT_RESET -> !romIsNds && !romIs3ds
                     else -> false
                 }
 
@@ -1831,6 +1833,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 if (::touchControls.isInitialized) touchControls.ffOn = on
             } else if (::engine.isInitialized) engine.setFastForwardToggled(on)
         }
+        // A DS game on DSperate has no STEADY (no second core to render the music: it plays SPED-UP), so it isn't offered
+        // there and the row shows what plays (a 1.6.2 report: STEADY picked, sped-up heard). The saved pick stays.
+        private val noSteady get() = romIsNds && dsperate
+        override val ffMusicModes get() = if (noSteady) FfMusicMode.entries - FfMusicMode.STEADY else FfMusicMode.entries
+        override val ffMusicMode get() = stored.ffMusicMode.let { if (noSteady && it == FfMusicMode.STEADY) FfMusicMode.SPED_UP else it }
         override fun setFfMusicMode(mode: FfMusicMode) {
             stored.setFfMusicMode(mode)
             if (::engine.isInitialized) engine.ffMusicMode = mode
@@ -2179,6 +2186,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { applyGbFollower() }
             }
         }
+        // Two screens, a DS game: its battle's bag / party is on the touch screen, under the companion.
+        lookGender.launch { telemetry.snapshot.collect { snap -> if (!romIs3ds) syncDsBottomForBattle(snap.battleInputState) } }
         // HIDE BATTLE MENU follows the game being detected, the companion and the second screen.
         lookGender.launch {
             while (true) {
@@ -3865,6 +3874,22 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
      * would, the companion behind its COMPANION switch ([NdsBottomHost]). */
     private val twoScreenGame get() = romIsNds || romIs3ds
 
+    /** [syncDsBottomForBattle]'s state: whether it turned the second display to the touch screen. */
+    private var dsBottomBattle = DsBottomBattle()
+
+    /**
+     * Two screens, a DS / 3DS game with the companion on the second display: a battle's bag or party is the game's own
+     * screen, on the touch screen the companion covers ([DsBottomBattle]). Not for a party the companion picks from
+     * itself ([BattleInput.canSwitch]). UI thread.
+     */
+    private fun syncDsBottomForBattle(input: Int) {
+        val host = dsBottom ?: return
+        if (!twoScreenGame) return
+        val up = input == com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN ||
+            (input == com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN && !battleInput.canSwitch)
+        dsBottomBattle.next(up, host.showingCompanion)?.let(host::showForNow)
+    }
+
     /** [NdsBottomHost] for the running game: a 3DS game's touch surface moved into it (out of the stage's DS window). */
     private fun dsBottomHost(ctx: Context, companion: () -> View): NdsBottomHost {
         val screen = n3ds?.touchView?.also { v ->
@@ -3879,7 +3904,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (romPmdExplorers) Prefs(this).dsBottomCompanionPmd else Prefs(this).dsBottomCompanion,
             onSwitch = { on -> if (romPmdExplorers) Prefs(this).dsBottomCompanionPmd = on else Prefs(this).dsBottomCompanion = on },
             fill = Prefs(this).dsTouchFill, switchShown = Prefs(this).companionTab, screen = screen, releaseTouch = { n3ds?.releaseTouch() ?: MgbaCore.pkNdsTouch(false, 0, 0) },
-        ).also { dsBottom = it }
+        ).also { dsBottom = it; dsBottomBattle = DsBottomBattle() }
     }
 
     /** The companion as this activity's content (the stage then goes to the second screen); for a DS game its touch
@@ -4281,6 +4306,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** The battle's menu changed ([com.pokedaisy.app.n3ds.N3dsSession.battle]): its bag and party are the game's own
      * screens, so the touch screen floats in for them (and goes once they close); the strip stands for the rest. */
     private fun onN3dsBattle(battle: com.pokedaisy.app.n3ds.Gen6Reader.Battle?) {
+        if (n3ds != null) syncDsBottomForBattle(battle?.input ?: com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE)
         if (n3ds == null || !n3dsBattle.value) return
         val input = battle?.input ?: com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE
         val screen = input == com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN || input == com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN
@@ -5799,7 +5825,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             dsBottom?.show(on)
             setBottomFocus(on)
         }
-        else if (::sidePanel.isInitialized && sidePanel.enabled) sidePanel.openPanel()
+        else if (::sidePanel.isInitialized && sidePanel.enabled) sidePanel.togglePanel()
         else if (::portraitPanel.isInitialized && portraitPanel.enabled && !romIsNds) {
             portraitPanel.toggleHidden()
             if (portraitPanel.hidden) setBottomFocus(false)

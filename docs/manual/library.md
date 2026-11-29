@@ -30,7 +30,7 @@ The game you have open says `PLAYING`, and a small save icon next to a name mean
 The view button in the header opens `LIBRARY VIEW`:
 
 - `LIST`: one game per row, with its cover, its name and where its file is.
-- `GRID`: covers side by side, the name under each.
+- `GRID`: covers side by side, the name under each. A name too long for its tile scrolls once the cursor rests on it.
 - `CARTRIDGES`: each game a cartridge standing in a rack, the game's cover as its label, the cartridge shaped for its console (a Game Boy cart, an Advance cart, a DS card). The one you pick rises out of its slot with its name and facts above the rack; tap it again (or press A) and it slides into its slot and the game starts.
 - `CAROUSEL`: the covers in a row turned like you're flipping through them, the one in front big and the others angled away, with its art blurred behind and its name under it.
 - `SPOTLIGHT`: the game you pick across the whole view (its art slowly drifting, its logo or name, its facts, `PLAY` and its menu), the others in a row along the bottom.
