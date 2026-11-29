@@ -482,7 +482,8 @@ const petals = [[4, 22, 1, 0, 22], [91, 10, 2, 4, 26], [70, 62, 1, 9, 24], [10, 
   .lang-list a:hover, .lang-list a:focus-visible { color: var(--red); outline: none; }
   .lang-list a[aria-current] { padding-left: 22px; }
   .lang-cur { position: absolute; left: 4px; display: inline-flex; }
-  .topbar .btn.coffee-nav, .topbar .btn.dl-nav { white-space: nowrap; font-size: 14px; padding: calc(var(--px) * 1.5) calc(var(--px) * 2.5); gap: 6px; }
+  /* One height for both: their icons are a sprite pixel apart. */
+  .topbar .btn.coffee-nav, .topbar .btn.dl-nav { white-space: nowrap; font-size: 14px; height: calc(var(--px) * 14.5); padding: 0 calc(var(--px) * 2.5); gap: 6px; }
   @media (max-width: 1100px) {
     .bar { flex-wrap: wrap; gap: 4px 12px; padding: 8px 0; }
     .links { order: 3; width: 100%; margin: 0; overflow-x: auto; scrollbar-width: none; justify-content: space-between; }
