@@ -14,7 +14,7 @@ module PokeDaisyCompanion
   CAPACITY = 256 * 1024
   HEADER = 24
   EVERY = 15 # frames between snapshots (4 a second at 60 fps)
-  VERSION = 8
+  VERSION = 9
   # Essentials' stat keys, in the order "stats" sends them.
   STAT_KEYS = [:HP, :ATTACK, :DEFENSE, :SPECIAL_ATTACK, :SPECIAL_DEFENSE, :SPEED]
   # A battler's stat stages, in the order the companion keeps them (its battle stats, then accuracy and evasion).
@@ -166,6 +166,25 @@ module PokeDaisyCompanion
       ::Input.singleton_class.send(:define_method, m) do |key, *rest|
         next false if key == 0x58 && send(orig, 0x1B)
         send(orig, key, *rest)
+      end
+    end
+  end
+
+  # The pad's SELECT is the games' speed-up (the app sends it to the core as START's Alt, which Reborn and Rejuvenation
+  # toggle their turbo with). Games with Marin's "Better Fast-forward Mode" (Infinite Fusion: SPEEDUP_STAGES) read
+  # Input::AUX1 instead, which the pad only has on L: there Alt counts as AUX1 too, held or tapped.
+  def self.hook_speedup
+    return if @speedup_hooked || !defined?(::SPEEDUP_STAGES)
+    return unless ::Input.const_defined?(:AUX1) && ::Input.const_defined?(:ALT)
+    @speedup_hooked = true
+    [:press?, :trigger?].each do |m|
+      orig = :"__pokedaisy_speedup_#{m}"
+      next if ::Input.singleton_class.method_defined?(orig)
+      ::Input.singleton_class.send(:alias_method, orig, m)
+      ::Input.singleton_class.send(:define_method, m) do |button, *rest|
+        r = send(orig, button, *rest)
+        r = send(orig, ::Input::ALT, *rest) if !r && button == ::Input::AUX1
+        r
       end
     end
   end
@@ -649,6 +668,7 @@ module PokeDaisyCompanion
     hook_scene
     hook_map_menu
     hook_pad_cancel
+    hook_speedup
     return if @frame % EVERY != 0
     publish(j(snapshot))
   rescue Exception => e

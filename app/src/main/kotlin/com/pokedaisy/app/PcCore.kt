@@ -55,6 +55,9 @@ object PcCore {
     /** True while a state write runs. */
     @JvmStatic external fun pcStateWriting(): Boolean
 
+    /** ZOOM: 0 = the whole picture, 1 / 2 = the next whole-number scales, the middle of the picture over the view. */
+    @JvmStatic external fun pcSetZoom(level: Int)
+
     /** Loads the state at [path]: GL thread, after at least one [pcFrame]. */
     @JvmStatic external fun pcLoadState(path: String): Boolean
 
@@ -62,4 +65,18 @@ object PcCore {
     @JvmStatic external fun pcRuby(code: String): Boolean
 
     @JvmStatic external fun pcStop()
+}
+
+/**
+ * The pad's buttons as the games get them. The core turns the RetroPad into a PC keyboard (A Enter, B X + Escape,
+ * START Alt, L Q...), where START is Reborn / Rejuvenation's turbo and SELECT nothing at all: here START opens the
+ * game's menu as on a console (B's keys) and SELECT is the speed-up (Alt; the companion preload's hook_speedup makes
+ * it Infinite Fusion's too). [mask] has a bit per button (1 shl [PcCore.B]...). A top-level
+ * function: [PcCore] loads the native library when first touched.
+ */
+fun pcGameMask(mask: Int): Int {
+    var m = mask and ((1 shl PcCore.START) or (1 shl PcCore.SELECT)).inv()
+    if (mask and (1 shl PcCore.START) != 0) m = m or (1 shl PcCore.B)
+    if (mask and (1 shl PcCore.SELECT) != 0) m = m or (1 shl PcCore.START)
+    return m
 }
