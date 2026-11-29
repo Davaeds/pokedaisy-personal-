@@ -2709,6 +2709,32 @@ ZOOM's steps are whole Game Boy pixels: 7.5 -> 6 / 5 / 4 / 3 on 1080 rows). Addr
     VBLANK_CUTSCENE (1): DoBattleTransition's flashes and wipe run on the field before `wBattleMode` is set. OPTION:
     `wMenuSelection` = STARTMENUITEM_OPTION (5) after the START menu (same box corner tiles). OPTION loads palettes of its
     own, so the field is drawn in the colours it last had on the plain field (`gbFieldPal`; the START menu fades them).
+  - The battle transition across the strips (2026-11-29; `GB_TRANSITION` / `GB_LY_OVERRIDES` / `GB_TRAINER_CLASS`:
+    `gbReadTransition`, `gbTransitionOverlay`). DoBattleTransition's step is `wJumptableIndex` (0xCF63, the counter after it) while `hVBlank` is 1: the flashes (palettes: the strips follow by themselves), then one of four ways to black,
+    the last step of each kind - 0x08 the cave's sine wave (SCX per line from `wLYOverrides`, 05:D100, which the LCD
+    interrupt reads), 0x0F the zoom (nine boxes from the middle, all in one step with WaitBGMap), 0x17 the spin (20 wedges
+    clockwise from 9 o'clock, the counter = wedges done), 0x1F the speckle (12 random tiles a step), 0x20 FINISH, bit 7 =
+    exit. A trainer (`wOtherTrainerClass` set) turns every tile to palette 7 and draws a Poké Ball of $FE tiles: the strips
+    are drawn in palette 7 too (`gbBgPal7`) once the ball is on screen. While a transition runs the field doesn't move, so a
+    screen covered past matching keeps the field where it was last matched (`held`); then the same way to black over the
+    whole view: the spin by angle round the screen's middle, the zoom's box k (read off the screen) at the same share of
+    the view's half size, the speckle by a hash at the screen's share of black tiles, the wave moving each strip line by
+    its SCX (the middle's columns scrolled past the game's 20 tiles, black since ReanchorBGMap, filled from the field
+    too). On exit the strips go black at once (`gbTrBlackout`) instead of the field fading out. The magnet train shares
+    `hVBlank` 1 and the jumptable (steps 0-6): nothing there counts as a trainer's without the ball's tiles. Checked headless
+    on Route 29 (a wild battle's spin; the others by poking the step in the last flash, a trainer by poking the class):
+    every field frame still exact. Gold / Silver (`GB_GOLD_TRANSITION`) run the same steps at their own addresses
+    (pret/pokegold: `wJumptableIndex` 0xCE63, `wOtherTrainerClass` 0xD118, `hVBlank` 0xFFA0). Their `wLYOverrides` (0xC700) is a union with
+    `wOverworldMapBlocks`, so the wave writes over the blocks the field is read from: while a transition runs on a row whose
+    two are one (`trShared`) the field is always the last one matched (`gbGood`). Checked headless on the German Gold:
+    spin, wave, zoom, speckle and a trainer's, every field frame exact.
+  - Red / Blue / Yellow (every Gen 1 row, `GB_TR_EDGES`): their transitions run in one go and keep no step in RAM.
+    LoadBattleTransitionTile puts a solid black tile at vChars1 $7F (tile $FF; the font's otherwise), and every kind
+    (double circle, circle, spiral, stripes, shrink / split) writes $FF tiles into the tile map. So a transition is that
+    tile solid in VRAM with one of it on screen, on a field matched just before; the strips then take the black of the
+    screen's nearest tile (a row's edge tile beside it, a column's above / below), so the sweep runs on to the view's
+    edges. Checked headless on the German Red (a wild battle in a Pokemon Center, the grass rate poked): the field's
+    frames the same as without it (one frame off before and after, at frame 1982).
   - Checked headless (fast-forward's skipped frames too: `wideskip 3`) on rev 1's save at night, and on a state pulled off
     the Thor: Route 29 east into New Bark Town (the sign up, 118 frames), a house in and
     out (FIELD / FADE only), the START menu, OPTION, SAVE's prompt, a wild battle from the grass to RUN and back - every
