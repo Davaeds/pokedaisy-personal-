@@ -194,6 +194,7 @@ val SETTING_KEYWORDS: Map<String, String> = mapOf(
     "COMPANION BACKGROUND" to "companion background wallpaper picture photo image custom my picture behind tabs",
     "VIEW" to "view look style modern retro smooth pixel design ui interface appearance new rounded",
     "RESUME GAMES" to "auto resume continue launch boot",
+    "AUTO STATE" to "auto save state autosave periodic every minute crash battery snapshot resume",
     "FOLDERS" to "roms folder folders multiple add link saves directory path location storage retroarch syncthing save states backup backups restore",
     "COVER ART" to "box art boxart covers steamgriddb images thumbnails api key",
     "HIDDEN GAMES" to "hide unhide library show",

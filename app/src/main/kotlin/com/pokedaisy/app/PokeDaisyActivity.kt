@@ -3358,6 +3358,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
         AudioEffects.load(Prefs(this))
         AudioEffectsTrack.open(this)
+        // AUTO STATE: only with RESUME GAMES on (the snapshot is what a launch resumes from).
+        Prefs(this).let { p -> engine.autoStateEveryMs = if (p.autoResume) p.autoStateMinutes * 60_000L else 0L }
         val save = SavesLocation.saveFor(this, Prefs(this), r)
         engine.ndsCore = dsCoreId   // DS CORE (pickDsCore)
         // Cheats may have changed in the library's Settings since the game was last up.
