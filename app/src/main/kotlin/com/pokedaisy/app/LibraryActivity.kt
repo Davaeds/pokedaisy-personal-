@@ -1094,12 +1094,19 @@ class LibraryActivity : ComponentActivity() {
 
             saveImports.pending?.let { p ->
                 val name = romLabel(p.target)
-                val current = remember(p) { SavesLocation.saveFor(this@LibraryActivity, prefs, p.target) }
+                // A 3DS game's save is its `main`, copied to n3ds/backups/ before it's replaced (N3dsSaves.load).
+                val n3dsId = remember(p) { n3dsTitleId(p.target) }
+                val current = remember(p) {
+                    n3dsId?.let { File(com.pokedaisy.app.n3ds.N3dsSaves.saveFolder(this@LibraryActivity, it), "main") }
+                        ?: SavesLocation.saveFor(this@LibraryActivity, prefs, p.target)
+                }
                 val size = p.bytes.size.toLong()
                 val what = "${p.fileName} (${AndroidGameInfo.sizeLabel(size)}${GameSaves.kind(size)?.let { " · $it" } ?: ""})"
                 LibraryLoadSaveDialog(
-                    name, what, current.takeIf { it.isFile }?.let { GameSaves.backupName(it) }, m,
-                    warnAboutGbaSize = GameSaves.kind(size) == null,
+                    name, what, current.takeIf { it.isFile }?.let {
+                        if (n3dsId != null) "n3ds/backups/${java.lang.Long.toHexString(n3dsId)}/" else GameSaves.backupName(it)
+                    }, m,
+                    warnAboutGbaSize = n3dsId == null && GameSaves.kind(size) == null, keptInFolder = n3dsId != null,
                     onDismiss = { saveImports.dismiss(p) },
                     onConfirm = { saveImports.confirm(p)?.let(::loadSave) },
                 )
