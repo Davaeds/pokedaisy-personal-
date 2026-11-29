@@ -188,7 +188,10 @@ const petals = [[4, 22, 1, 0, 22], [91, 10, 2, 4, 26], [70, 62, 1, 9, 24], [10, 
         <a class="btn f-primary h-primaryHot primary small dl-nav" href={tr.path('/releases/')} data-download-open>
           <Pixel name="download" scale={0.5} /> <span class="dl-nav-label">{tr('DOWNLOAD')}</span>
         </a>
-        <!-- The code and the page's look, beside the links (on phones: on the first row, the links under it). -->
+        <a class="btn f-coffee h-coffeeHot small coffee-nav" href={COFFEE_URL} aria-label={tr('BUY ME A COFFEE')}>
+          <Pixel name="cup" scale={0.5} /> <span class="coffee-label">{tr('COFFEE')}</span>
+        </a>
+        <!-- The code and the page's look, beside the language picker (on phones: on the first row, the links under it). -->
         <div class="bar-tools">
           <a href={GITLAB_URL} class="icon-link" aria-label="GitLab" title="GitLab"><Pixel name="gitlab" scale={0.6} /></a>
           <button type="button" class="icon-link scheme-btn" data-scheme-toggle aria-label={tr('Dark mode')} title={tr('Dark mode')} aria-pressed="false">
@@ -196,9 +199,6 @@ const petals = [[4, 22, 1, 0, 22], [91, 10, 2, 4, 26], [70, 62, 1, 9, 24], [10, 
             <span class="to-light"><Pixel name="sun" scale={0.6} /></span>
           </button>
         </div>
-        <a class="btn f-coffee h-coffeeHot small coffee-nav" href={COFFEE_URL} aria-label={tr('BUY ME A COFFEE')}>
-          <Pixel name="cup" scale={0.5} /> <span class="coffee-label">{tr('COFFEE')}</span>
-        </a>
         <!-- The language picker: a pick is remembered in this browser (the redirect in <head> reads it). -->
         <details class="lang-pick" data-lang-pick>
           <summary class="lang-btn" aria-label={tr('Language')} title={tr('Language')}>
@@ -482,12 +482,12 @@ const petals = [[4, 22, 1, 0, 22], [91, 10, 2, 4, 26], [70, 62, 1, 9, 24], [10, 
   .lang-list a:hover, .lang-list a:focus-visible { color: var(--red); outline: none; }
   .lang-list a[aria-current] { padding-left: 22px; }
   .lang-cur { position: absolute; left: 4px; display: inline-flex; }
-  .coffee-nav, .dl-nav { white-space: nowrap; }
+  .topbar .btn.coffee-nav, .topbar .btn.dl-nav { white-space: nowrap; font-size: 14px; padding: calc(var(--px) * 1.5) calc(var(--px) * 2.5); gap: 6px; }
   @media (max-width: 1100px) {
     .bar { flex-wrap: wrap; gap: 4px 12px; padding: 8px 0; }
     .links { order: 3; width: 100%; margin: 0; overflow-x: auto; scrollbar-width: none; justify-content: space-between; }
     .links a { white-space: nowrap; }
-    .bar-tools { margin-left: auto; }
+    .dl-nav { margin-left: auto; }
   }
   /* Phones: the name, GitLab, the light switch, the coffee cup and the language on one row. */
   @media (max-width: 440px) {
