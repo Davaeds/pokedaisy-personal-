@@ -563,8 +563,12 @@ class TelemetrySampler {
         if (code == ULTRA_VIOLET_CODE) {
             val hash = runCatching { romHash(reader, size) }.getOrNull()
             kind = GameKind.FIRERED
-            if (hash == ULTRA_VIOLET_V1_22_SHA1) nativeCfg = NATIVE_ULTRA_VIOLET
-            else unsupportedRom(reader, code, size, hash, "unrecognized Ultra Violet build (sha1 ${hash?.take(12) ?: "unknown"}…)")
+            if (hash == ULTRA_VIOLET_V1_22_SHA1) {
+                nativeCfg = NATIVE_ULTRA_VIOLET
+                // Hash-matched like the hacks in SUPPORTED_HACK_SHA1S: its battle cursors (checked headless) go out, so
+                // the battle buttons pick in one press and HIDE BATTLE MENU is offered. It was never set: they walked.
+                ramVerified = true
+            } else unsupportedRom(reader, code, size, hash, "unrecognized Ultra Violet build (sha1 ${hash?.take(12) ?: "unknown"}…)")
             return
         }
 
