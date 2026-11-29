@@ -3059,7 +3059,7 @@ and add its eight translations in the area's table.
 
 When changing shared code, moving native C/C++ files, or adding `shared-ui` sources:
 
-- **Verify Android, `ui-preview`, and `shared` together**: run `:app:testDebugUnitTest`, `:ui-preview:compileKotlin`, and `:shared:testDebugUnitTest`. If a new `shared-ui` file uses companion UI pieces or Ktor, add it to `previewScreenSources` in `ui-preview/build.gradle.kts` so `ui-preview`'s `:data` module still compiles.
+- **Verify Android, `ui-preview`, and `shared` together**: compile `:ui-preview:compileKotlin` and run the touched tests in both modules by name, then `make test-quick` (the full `:app:testDebugUnitTest` / `:shared:testDebugUnitTest` runs still need the user's OK: "Testing" above). If a new `shared-ui` file uses companion UI pieces or Ktor, add it to `previewScreenSources` in `ui-preview/build.gradle.kts` so `ui-preview`'s `:data` module still compiles.
 - **Update all moved-file references**: grep `.gitlab-ci.yml` and `app/src/test` (e.g. `DsCoreCallsTest.kt`) whenever native files move between `app/` and `shared/`.
 - **Gate OS-specific optimizations**: keep iOS-only memory/OS tricks (such as ROM `mmap` in `pk_nds.cpp`) restricted to iOS. On Android, ROMs often live on SD cards behind FUSE, where `mmap` causes emu-thread page faults and `SIGBUS` on card removal or file rewrite.
 - **Keep shared runtime features platform-neutral**: do not gate shared features like Nuzlocke (`GameRuntime.kt`) on platform-specific flags that another host never sets.
