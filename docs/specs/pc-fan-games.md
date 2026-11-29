@@ -585,3 +585,36 @@ route: Pokémon Insurgence 2.0.2 / 2.0.1, Reborn 19.5, Rejuvenation 14.0 and Inf
   the intro's interpreter emptied (`@list = nil`, never `clear` while its command runs), `message_window_showing` cleared,
   `Graphics.transition(0)`, then the game's own save (`Kernel.pbSave`; Infinite Fusion `SaveData.save_to_file` after its
   `migrateOldSavesToCharacterCustomization`). Continue from the title afterwards: a state taken mid-fix kept stale loops.
+
+## EXPAND (2026-11-30)
+
+`ASPECT` on `EXPAND` widens the PC games too, as they boot: `linux/pc_games/pokedaisy_wide.rb`, a preload that is inert
+as shipped (`ASPECT = nil`; the Linux host builds every preload in) and that the app writes with the screen's aspect
+(`PcGames.installPreloads(context, wideAspect)`, `wideAspectFor`: the display's real size, 4:3 to 21:9) or leaves out.
+Found headless with `pc_probe` on the Thor (its framebuffer now at least 1920 x 1080, for a game that resizes):
+
+- `Graphics.resize_screen(w, h)` is wrapped: the core is asked for `w + 2m` (`m` each side), and `Graphics.width`
+  keeps answering `w`, so the games lay everything out as before. A game that never asks keeps Game.ini's size, made
+  wide at the preload's end. The core takes the wider screen and draws all of it; `Graphics.resize_window` (Insurgence's
+  Platform script sets the window to the game's size) makes it send that size as its picture, so the wide one is put
+  back after it.
+- Everything the game puts on the screen moves right by `m`: `Viewport#initialize`, and `Sprite` / `Window`'s `x` (and
+  their first place) when they have no viewport. These go on top of the game's own methods (Essentials'
+  SpriteResizer replaces `Viewport#initialize` and `Sprite#x`), so they're installed at the first `Graphics.update`.
+  Walking `ObjectSpace` to move objects made before is out: the sandbox aborts on a type check
+  (`check_object_type`), which Ruby can't rescue.
+- `Spriteset_Map#update` runs with `Graphics.width` at the whole width (the games size the map's viewports from it
+  every frame and skip characters they think are off the screen), then every viewport of the spriteset (instance and
+  class variables: newer Essentials keeps `@@viewport0/1/3`, made as its scripts load) is set to the whole width with
+  its `ox` moved by `-m` from the game's own (the one it didn't set itself last frame).
+- Newer Essentials' `TilemapRenderer` (Infinite Fusion) is made with the whole width's grid and updated with every
+  map's camera `m` further left, its tiles put back by `m`. `LargePlane` (fog, panoramas, menu backdrops) is drawn over
+  the whole width from the left margin, its tiling shifted to match.
+- `Graphics.snap_to_bitmap` gives the game's own picture (the middle), as its transitions expect.
+
+The host: `pk_pc.c`'s framebuffer grows when the core reports a bigger screen (`growFramebuffer`, same object, the core's
+GL bindings put back), the touch controls lay out for the wide picture, and a resume state records the width it was made
+at (its sidecar's `wide`): made at another, it isn't loaded and the game boots from its save. Checked on the Thor:
+Reborn, Rejuvenation and Infinite Fusion's fields wide to 16:9 with the HUD in the picture's corners; their menus, party
+screens, title and file screens in the middle; Insurgence's title and menus in the middle (no save of it to see its field
+yet). Known: on Rejuvenation's Route 1 the water's shading changes at the game's old edges.

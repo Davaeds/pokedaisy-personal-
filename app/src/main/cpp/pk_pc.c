@@ -48,6 +48,9 @@ static GLuint fbo, tex, rb;
 static GLuint upFbo, upTex;
 static int upW, upH, maxTex;
 static int fbw = 640, fbh = 480, frameW, frameH;
+/* A size the core asked for before the framebuffer existed (during its load): made at least this big. */
+static int pendingW, pendingH;
+static void growFramebuffer(int w, int h);
 static double fps = 60.0, nextFrame;
 static retro_audio_callback_t audioCb;
 static atomic_uint inputMask;
@@ -166,9 +169,16 @@ static bool env(unsigned cmd, void *data) {
     case RETRO_ENVIRONMENT_GET_TARGET_REFRESH_RATE:
         *(float *) data = 60.0f;
         return true;
-    case RETRO_ENVIRONMENT_SET_GEOMETRY:
-    case RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO:
+    case RETRO_ENVIRONMENT_SET_GEOMETRY: {
+        const struct retro_game_geometry *g = data;
+        growFramebuffer((int) g->max_width, (int) g->max_height);
         return true;
+    }
+    case RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO: {
+        const struct retro_system_av_info *a = data;
+        growFramebuffer((int) a->geometry.max_width, (int) a->geometry.max_height);
+        return true;
+    }
     case RETRO_ENVIRONMENT_SET_MESSAGE:
         LOGI("core message: %s", ((struct retro_message *) data)->msg);
         return true;
@@ -241,6 +251,37 @@ static void makeFramebuffer(void) {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
+/*
+ * The core asked for a bigger screen than the framebuffer has (EXPAND: the preload widens the game's screen as it
+ * boots, pokedaisy_wide.rb): its texture and depth buffer remade bigger, the same framebuffer object, so the core keeps
+ * drawing into what it was given. Called from the core's own calls on this (GL) thread: its bindings are put back.
+ */
+static void growFramebuffer(int w, int h) {
+    if (!fbo) {
+        if (w > pendingW) pendingW = w;
+        if (h > pendingH) pendingH = h;
+        return;
+    }
+    if (w <= fbw && h <= fbh) return;
+    if (w > 4096 || h > 4096) return;
+    fbw = w > fbw ? w : fbw;
+    fbh = h > fbh ? h : fbh;
+    GLint oldTex = 0, oldRb = 0, oldFb = 0;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &oldTex);
+    glGetIntegerv(GL_RENDERBUFFER_BINDING, &oldRb);
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &oldFb);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, fbw, fbh, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    glBindRenderbuffer(GL_RENDERBUFFER, rb);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, fbw, fbh);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) LOGW("framebuffer incomplete after growing");
+    glBindFramebuffer(GL_FRAMEBUFFER, (GLuint) oldFb);
+    glBindRenderbuffer(GL_RENDERBUFFER, (GLuint) oldRb);
+    glBindTexture(GL_TEXTURE_2D, (GLuint) oldTex);
+    LOGI("framebuffer grown to %dx%d", fbw, fbh);
+}
+
 static void unloadLocked(void) {
     if (!lib) return;
     if (running || hwSet) {
@@ -252,6 +293,7 @@ static void unloadLocked(void) {
     if (tex) glDeleteTextures(1, &tex);
     if (rb) glDeleteRenderbuffers(1, &rb);
     fbo = tex = rb = 0;
+    pendingW = pendingH = 0;
     if (upFbo) glDeleteFramebuffers(1, &upFbo);
     if (upTex) glDeleteTextures(1, &upTex);
     upFbo = upTex = 0;
@@ -313,6 +355,8 @@ JNIEXPORT jboolean JNICALL Java_com_pokedaisy_app_PcCore_pcStart(JNIEnv *jenv, j
     core.av(&av);
     fbw = (int) av.geometry.max_width;
     fbh = (int) av.geometry.max_height;
+    if (pendingW > fbw && pendingW <= 4096) fbw = pendingW;
+    if (pendingH > fbh && pendingH <= 4096) fbh = pendingH;
     frameW = (int) av.geometry.base_width;
     frameH = (int) av.geometry.base_height;
     fps = av.timing.fps > 1 ? av.timing.fps : 60.0;

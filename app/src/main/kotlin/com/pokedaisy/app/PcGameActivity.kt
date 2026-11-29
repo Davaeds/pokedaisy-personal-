@@ -103,6 +103,9 @@ class PcGameActivity : ComponentActivity() {
     private var ini: File? = null
     /** The state to load after the first frame (GL thread), or null. */
     @Volatile private var pendingResume: File? = null
+    /** EXPAND's aspect for this run (PcGames.wideAspectFor), null = the game's own 4:3. Set once, as the game starts:
+     * the preload makes the game's screen this wide as it boots. */
+    private var wideAspect: Float? = null
 
     /** What the overlay says (loading, an error), null once the game shows. */
     private var notice by mutableStateOf<String?>(tr("LOADING..."))
@@ -147,9 +150,16 @@ class PcGameActivity : ComponentActivity() {
             notice = tr("NO GAME FOUND")
             return
         }
+        // The whole screen (the game runs immersive): displayMetrics leaves the navigation bar out, 1920 x 1025 on the
+        // Thor, which made the game wider than the screen and left bars round it.
+        val screen = android.util.DisplayMetrics().also { @Suppress("DEPRECATION") windowManager.defaultDisplay.getRealMetrics(it) }
+        wideAspect = if (screen.widthPixels > screen.heightPixels)
+            PcGames.wideAspectFor(Prefs(this).gameAspect == com.pokedaisy.app.companion.GameAspect.WIDE, screen.widthPixels, screen.heightPixels)
+        else null
+        val wide = wideAspect
         thread(name = "pc-prepare") {
             val core = runCatching { PcGames.installCore(this) }.getOrNull()
-            val sys = runCatching { PcGames.installPreloads(this) }.getOrNull()
+            val sys = runCatching { PcGames.installPreloads(this, wide) }.getOrNull()
             val saves = PcGames.saveDir(this).apply { mkdirs() }
             val backedUp = PcGames.backupSaves(this)
             pendingResume = if (backedUp) resumeToLoad(ini) else null
@@ -267,8 +277,15 @@ class PcGameActivity : ComponentActivity() {
         val state = PcGames.resumeState(this, ini)
         val sidecar = PcGames.sidecarFor(state)
         if (!state.isFile || !Prefs(this).autoResume) return null
-        val made = runCatching { JSONObject(sidecar.readText()).optString("saves") }.getOrNull()
+        val json = runCatching { JSONObject(sidecar.readText()) }.getOrNull()
+        val made = json?.optString("saves")
         val now = PcGames.savesFingerprint(this)
+        // A state holds the screen it was made on (EXPAND's width is the game's own, as it booted): another one
+        // doesn't load, and the game boots from its save. The state stays for when EXPAND is back as it was.
+        if (kotlin.math.abs((json?.optDouble("wide", 0.0) ?: 0.0) - (wideAspect ?: 0f)) > 0.001) {
+            Log.i(TAG, "resume state skipped: made with another EXPAND width")
+            return null
+        }
         if (made == now) return state
         // The saves changed since (played elsewhere, a save copied in): the state would bring older progress back.
         Log.w(TAG, "resume state set aside: the saves changed since it was made ($made -> $now)")
@@ -282,7 +299,8 @@ class PcGameActivity : ComponentActivity() {
         val game = ini ?: return
         if (!started || pendingResume != null) return // not running yet, or the resume hasn't even loaded
         val state = PcGames.resumeState(this, game)
-        val text = JSONObject().put("saves", PcGames.savesFingerprint(this)).put("game", game.path).toString()
+        val text = JSONObject().put("saves", PcGames.savesFingerprint(this)).put("game", game.path)
+            .put("wide", (wideAspect ?: 0f).toDouble()).toString()
         view.queueEvent { if (started) PcCore.pcSaveState(state.path, PcGames.sidecarFor(state).path, text) }
     }
 
@@ -560,7 +578,7 @@ class PcGameActivity : ComponentActivity() {
             onPlaced = { placed ->
                 touchRects = placed.items.map { androidx.compose.ui.geometry.Rect(it.left, it.top, it.right, it.bottom) }
             },
-            gameAspect = 4f / 3f,
+            gameAspect = wideAspect ?: (4f / 3f),
             ds = true,
             unavailable = PC_UNAVAILABLE,
         )

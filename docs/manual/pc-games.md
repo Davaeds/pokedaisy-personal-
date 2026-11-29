@@ -3,7 +3,7 @@ title: PC fan games
 summary: How to play fan games made for computers with Pokémon Essentials, where their files go, and how your progress is kept.
 section: player
 order: 15
-keywords: [pc games, fan games, essentials, rpg maker, mkxp, mkxp-z, joiplay, game.ini, computer games, reborn, rejuvenation, insurgence, infinite fusion, vitro]
+keywords: [pc games, fan games, widescreen, wide screen, essentials, rpg maker, mkxp, mkxp-z, joiplay, game.ini, computer games, reborn, rejuvenation, insurgence, infinite fusion, vitro]
 ---
 
 Some fan games are made for computers rather than for a console. Most of them are built with Pokémon Essentials, a kit
@@ -31,6 +31,10 @@ The first start of a game takes a while, as the game gets its own code ready. Af
 ## Playing
 
 - The game fills the screen in its own shape, its pixels kept sharp.
+- With `ASPECT` on `EXPAND` (Settings, the same as for your other games), a wide screen shows more of the map round
+  you, to the screen's edges. The game's menus, messages and battles stay in the middle in their own shape. It's set
+  as the game starts: change it, then close the game and open it again. A spot to come back to (`RESUME GAMES`) made
+  the other way isn't used then; the game starts from its own save.
 - The buttons and the stick work as in the game itself: A to pick, B to go back. In Pokémon Reborn and Pokémon
   Rejuvenation, START turns their speed-up on and off.
 - Pokémon Insurgence shows a few of its places tilted in 3D, such as the flights over its regions. Here they show flat,
@@ -71,6 +75,8 @@ The first start of a game takes a while, as the game gets its own code ready. Af
 
 - The GUIDE's other pages (the next boss, where things are) and the companion's settings.
 - The MAP only shows once the game's Town Map has a spot for where you are.
+- With `EXPAND`, a game's own pictures (a scene drawn for its 4:3 screen) don't reach past it, and on a few maps the
+  water or a shadow looks a little different past the game's own edges.
 - Double battles: their picks stay in the game's own menu.
 - Games made with versions of Essentials older than 16.
 - Anything a game does online. Its update check, online play and Discord status act as on a computer with no internet,
