@@ -404,6 +404,9 @@ static bool upscaled(int w, int h) {
     return true;
 }
 
+/** pcFrame's picture: x, y from the view's top left, w, h (written on the GL thread, read on any). */
+static volatile int lastPic[4];
+
 /**
  * One screen refresh: the frames due by the clock (at most two, so a slow frame never turns into a burst), then the
  * picture blitted into the view's framebuffer at the largest size that keeps its shape, sharp (pk_pc_fit.h). Returns how many frames ran,
@@ -438,6 +441,11 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_PcCore_pcFrame(JNIEnv *jenv, jclas
     int w = frameW > 0 ? frameW : fbw, h = frameH > 0 ? frameH : fbh;
     if (!maxTex) glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTex);
     PkPcFit f = pk_pc_fit(w, h, viewW, viewH, maxTex > 0 ? maxTex : 2048);
+    // Where it lands, from the view's top left (the HUD keeps to it: pcPicture).
+    lastPic[0] = f.x;
+    lastPic[1] = viewH - f.y - f.h;
+    lastPic[2] = f.w;
+    lastPic[3] = f.h;
     glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo);
     if (f.exact || f.prescale <= 1 || !upscaled(w * f.prescale, h * f.prescale)) {
         // A whole-number scale: hard pixels straight on; under 1x (or no room for the copy), smoothed.
@@ -454,6 +462,15 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_PcCore_pcFrame(JNIEnv *jenv, jclas
     glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
     if (scissor) glEnable(GL_SCISSOR_TEST);
     return ran;
+}
+
+/** The last frame's picture in the view: x, y (from the top left), width, height in pixels; zeros before one. */
+JNIEXPORT jintArray JNICALL Java_com_pokedaisy_app_PcCore_pcPicture(JNIEnv *jenv, jclass cls) {
+    (void) cls;
+    jint pic[4] = {lastPic[0], lastPic[1], lastPic[2], lastPic[3]};
+    jintArray out = (*jenv)->NewIntArray(jenv, 4);
+    if (out) (*jenv)->SetIntArrayRegion(jenv, out, 0, 4, pic);
+    return out;
 }
 
 /** Copies up to buf.length queued stereo samples into buf; returns how many. */

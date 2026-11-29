@@ -3135,6 +3135,49 @@ fun main(args: Array<String>) {
                 content
             })
         }.toTypedArray(),
+        // A PC fan game's HUD (PcGameActivity): the invented PC game's party, Town Map and bag over a 4:3 stand-in for the
+        // game's picture, its WILD from the game's own names and icons (HudWild.name / icon), then its panels.
+        *listOf("pc-hud" to null, "pc-hud-wild" to com.pokedaisy.app.companion.ui.FieldHudPanel.WILD,
+            "pc-hud-map" to com.pokedaisy.app.companion.ui.FieldHudPanel.MAP, "pc-hud-bag" to com.pokedaisy.app.companion.ui.FieldHudPanel.BAG,
+        ).map { (name, panel) ->
+            Shot(name, tw, th, td, {
+                com.pokedaisy.app.companion.ui.InventedCompanion.install()
+                val s = com.pokedaisy.app.companion.ui.InventedCompanion.snapshot()
+                val party = s.party
+                val wild = listOf(
+                    com.pokedaisy.app.companion.ui.HudWild("GRASS / CAVE", 1, 3, 5, 40, seen = true, caught = true, name = party.getOrNull(0)?.name, icon = party.getOrNull(0)?.iconAsset),
+                    com.pokedaisy.app.companion.ui.HudWild("GRASS / CAVE", 2, 3, 6, 35, seen = true, caught = false, name = party.getOrNull(1)?.name, icon = party.getOrNull(1)?.iconAsset),
+                    com.pokedaisy.app.companion.ui.HudWild("GRASS / CAVE", 3, 4, 4, 25, seen = false, caught = false, name = party.getOrNull(2)?.name, icon = party.getOrNull(2)?.iconAsset),
+                    com.pokedaisy.app.companion.ui.HudWild("SURFING", 4, 10, 20, 100, seen = true, caught = false, name = party.getOrNull(3)?.name, icon = party.getOrNull(3)?.iconAsset),
+                )
+                val content: @Composable () -> Unit = {
+                    com.pokedaisy.app.companion.ui.theme.AppTheme {
+                        androidx.compose.foundation.layout.BoxWithConstraints(
+                            androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black),
+                        ) {
+                            val dens = androidx.compose.ui.platform.LocalDensity.current
+                            val w = with(dens) { maxWidth.toPx() }
+                            val h = with(dens) { maxHeight.toPx() }
+                            val gw = minOf(w, h * 4f / 3f)
+                            val frame = androidx.compose.ui.geometry.Rect((w - gw) / 2, 0f, (w + gw) / 2, h)
+                            androidx.compose.foundation.layout.Box(
+                                androidx.compose.ui.Modifier.padding(start = with(dens) { frame.left.toDp() })
+                                    .size(with(dens) { gw.toDp() }, maxHeight).background(androidx.compose.ui.graphics.Color(0xFF3A6A48)),
+                            )
+                            androidx.compose.runtime.CompositionLocalProvider(
+                                com.pokedaisy.app.companion.ui.LocalItemNames provides com.pokedaisy.app.companion.ui.InventedCompanion.itemNames,
+                            ) {
+                                com.pokedaisy.app.companion.ui.FieldHud(
+                                    s, shown = true, com.pokedaisy.app.companion.FieldHudStyle(), frame = frame, wild = wild,
+                                    initialPanel = panel, onOpenCompanion = {},
+                                )
+                            }
+                        }
+                    }
+                }
+                content
+            })
+        }.toTypedArray(),
         // A randomized FireRed / Emerald (RandomizedRetail): TIPS with its RANDOMIZED section, WHERE IS without the gifts and
         // legendaries (Randomized.HIDE). The tables are retail's here; only the guide's lines change.
         *(if (game != GameKind.FIRERED && game != GameKind.EMERALD) emptyArray() else arrayOf(

@@ -1,5 +1,6 @@
 package com.pokedaisy.app.companion.ui
 
+import com.pokedaisy.app.companion.data.isPcGame
 import com.pokedaisy.app.companion.data.guideId
 import com.pokedaisy.app.companion.data.gameGuide
 import com.pokedaisy.app.companion.data.isDsGame
@@ -141,6 +142,9 @@ data class HudWild(
     val percent: Int,
     val seen: Boolean,
     val caught: Boolean,
+    /** A PC fan game's own name and party icon for it (its species aren't Dex numbers); null = [species]'. */
+    val name: String? = null,
+    val icon: String? = null,
 )
 
 /** The player's map's wild Pokémon ([hudWild]), read off the UI thread; null = no tables for this game. The HUD's WILD and
@@ -1597,13 +1601,18 @@ internal class MiniMap(
 @Composable
 internal fun rememberMiniMap(snapshot: SnapshotView): MiniMap {
     val gen = rememberArtGeneration()
-    val model = remember(snapshot.game, gen) { activeRegionMap() }
+    // A PC fan game's Town Map follows the region its player is in (PcTownMap.version).
+    val pcVersion = if (snapshot.game.isPcGame) com.pokedaisy.app.companion.data.PcTownMap.version else 0
+    val model = remember(snapshot.game, gen, pcVersion) { activeRegionMap() }
     val region = model?.sections?.get(snapshot.regionMapSectionId)?.region?.takeIf { it in model.images.indices }
     val bitmap = regionMapBitmap(region?.let { model.images[it] })
     val labelStyle = MapLabelStyle.of(snapshot.game)
     // Black's and White's Town Map: the player's figure, on their place's point (the reader's cell, [blackTownMap]'s points).
     val black = snapshot.game.isGen5
-    val head = regionMapBitmap(if (black) com.pokedaisy.app.companion.data.NdsArt.gen5Player(snapshot.game) else labelStyle.headAsset(snapshot.playerGender, snapshot.game))
+    val head = regionMapBitmap(
+        if (snapshot.game.isPcGame) com.pokedaisy.app.companion.data.PcTownMap.head
+        else if (black) com.pokedaisy.app.companion.data.NdsArt.gen5Player(snapshot.game) else labelStyle.headAsset(snapshot.playerGender, snapshot.game),
+    )
     // In a cave / building with its own map (AreaMapView.kt), that map unless the player chose the region's.
     val area = rememberPlayerArea(snapshot)?.takeIf { AreaMapChoice.showsArea(it, com.pokedaisy.app.companion.data.AreaMap.MapId(snapshot.mapGroup, snapshot.mapNum)) }
     return MiniMap(model, bitmap, head, labelStyle.cursorColor, black, area)
@@ -1638,7 +1647,12 @@ internal fun MiniMapPicture(
             ) { PixelIcon(PixelIcons.expand, Color.White, Modifier.size(u * 7)) }
         }
     } else if (model != null && bitmap != null) {
-        val tile = (if (black) snapshot.regionMapTile else null)
+        // A PC fan game's Town Map: the game's own tile size and offset, and the tile its preload read.
+        val pc = snapshot.game.isPcGame
+        val tSize = if (pc) model.tile else TILE
+        val tX = if (pc) model.originX else 0
+        val tY = if (pc) model.originY else 0
+        val tile = (if (black || pc) snapshot.regionMapTile else null)
             ?: PlayerMapTile.of(model, snapshot.regionMapSectionId, snapshot.x, snapshot.y, snapshot.mapWidth, snapshot.mapHeight, snapshot.mapType)
         val point = if (black && tile != null) model.pick(0, tile.first, tile.second)?.mapsec?.let { model.points[it] } else null
         val image = bitmap
@@ -1658,8 +1672,8 @@ internal fun MiniMapPicture(
                 // The window in map pixels at that scale.
                 val winW = if (fit > 0f) crop.width else mapW
                 val winH = if (fit > 0f) crop.height else mapH
-                val cx = (point?.first ?: tile?.let { it.first * TILE + TILE / 2 } ?: (crop.left + crop.width / 2)).toFloat()
-                val cy = (point?.second ?: tile?.let { it.second * TILE + TILE / 2 } ?: (crop.top + crop.height / 2)).toFloat()
+                val cx = (point?.first ?: tile?.let { tX + it.first * tSize + tSize / 2 } ?: (crop.left + crop.width / 2)).toFloat()
+                val cy = (point?.second ?: tile?.let { tY + it.second * tSize + tSize / 2 } ?: (crop.top + crop.height / 2)).toFloat()
                 val left = (cx - winW / 2f).coerceIn(crop.left.toFloat(), maxOf(crop.left.toFloat(), crop.right - winW.toFloat())).toInt()
                 val top = (cy - winH / 2f).coerceIn(crop.top.toFloat(), maxOf(crop.top.toFloat(), crop.bottom - winH.toFloat())).toInt()
                 val w = minOf(winW, crop.right - left)
@@ -1676,7 +1690,7 @@ internal fun MiniMapPicture(
                     // No head for this game (Lazarus): the map's own cursor marks the tile instead.
                     translate(ox * s, oy * s) {
                         drawMapCursor(
-                            tile.first * TILE - left, tile.second * TILE - top, (tile.first + 1) * TILE - left, (tile.second + 1) * TILE - top,
+                            tX + tile.first * tSize - left, tY + tile.second * tSize - top, tX + (tile.first + 1) * tSize - left, tY + (tile.second + 1) * tSize - top,
                             s, s, big = false, color = cursor,
                         )
                     }
@@ -1691,13 +1705,16 @@ internal fun MiniMapPicture(
                         dstSize = IntSize((headImage.width * s).toInt(), (headImage.height * s).toInt()), filterQuality = FilterQuality.None,
                     )
                 } else if (headImage != null && tile != null) {
+                    // A PC game's mark is its own picture, any size: centred on the tile as the game draws it.
+                    val hw = if (pc) headImage.width else HEAD
+                    val hh = if (pc) headImage.height else HEAD
                     drawImage(
                         headImage,
                         dstOffset = IntOffset(
-                            ((tile.first * TILE + TILE / 2 - HEAD / 2 - left + ox) * s).toInt(),
-                            ((tile.second * TILE + TILE / 2 - HEAD / 2 - top + oy) * s).toInt(),
+                            ((tX + tile.first * tSize + tSize / 2 - hw / 2 - left + ox) * s).toInt(),
+                            ((tY + tile.second * tSize + tSize / 2 - hh / 2 - top + oy) * s).toInt(),
                         ),
-                        dstSize = IntSize((HEAD * s).toInt(), (HEAD * s).toInt()), filterQuality = FilterQuality.None,
+                        dstSize = IntSize((hw * s).toInt(), (hh * s).toInt()), filterQuality = FilterQuality.None,
                     )
                 }
             }
@@ -1944,6 +1961,9 @@ private fun HudBagPanel(
 ) {
     val u = m.u
     val small = rememberGbaTextMetrics(0.75f)
+    // A game whose items the app's tables don't name (a PC fan game: its own names, as the ITEMS tab gives them).
+    val ownNames = ownItemNames()
+    val nameOf = { id: Int -> ownNames?.invoke(id) ?: bagItemName(id) }
     val pockets = listOf(POCKET_ITEMS, POCKET_POKE_BALLS, POCKET_BERRIES, POCKET_TM_HM, POCKET_KEY_ITEMS)
         .filter { pk -> snapshot.items.any { basePocket(it.pocket) == pk } }
     var pocket by remember { mutableStateOf(startPocket.takeIf { it in pockets } ?: pockets.firstOrNull() ?: POCKET_ITEMS) }
@@ -1980,7 +2000,7 @@ private fun HudBagPanel(
                                 .padding(horizontal = u * 5, vertical = u * 3),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            GbaText(bagItemName(item.itemId), c.text, c.shadow, m, Modifier.weight(1f))
+                            GbaText(nameOf(item.itemId), c.text, c.shadow, m, Modifier.weight(1f))
                             if (item.pocket != POCKET_KEY_ITEMS && com.pokedaisy.app.companion.data.bagHasCounts) {
                                 GbaText("x${item.quantity}", c.text, c.shadow, m)
                             }
@@ -2013,7 +2033,7 @@ private fun HudBagPanel(
             Column(Modifier.fillMaxWidth().background(c.cell, PixelRoundedShape(u * 3)).padding(u * 4), verticalArrangement = Arrangement.spacedBy(u * 2)) {
                 Row(Modifier.fillMaxWidth().height(maxOf(m.rowHeight, m.lineHeight + u * 8)), verticalAlignment = Alignment.CenterVertically) {
                     picked?.let { item ->
-                        GbaText(bagItemName(item.itemId), c.accent, c.accentShadow, m, Modifier.weight(1f))
+                        GbaText(nameOf(item.itemId), c.accent, c.accentShadow, m, Modifier.weight(1f))
                         if (use != null) HudPanelButton(tr("USE"), m, onClick = {
                             if (use.picksMon(item.itemId)) {
                                 use.targets(item.itemId, give = false) { t ->
@@ -2096,10 +2116,10 @@ private fun HudWildPanel(snapshot: SnapshotView, wild: List<HudWild>, m: GbaText
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().then(tap)) {
                             // An unseen Pokémon stays hidden until tapped, like GUIDE > HERE's.
                             Box(Modifier.size(icon), contentAlignment = Alignment.Center) {
-                                if (shown) { if (LocalPokemonPictures.current != null) SpeciesPicture(w.species, null, icon, fit = true) else HudSpecies(spriteAsset("pokemon", w.species), icon) } else GbaText("?", c.muted, c.shadow, m)
+                                if (shown) { if (w.icon != null) HudSpecies(w.icon, icon) else if (LocalPokemonPictures.current != null) SpeciesPicture(w.species, null, icon, fit = true) else HudSpecies(spriteAsset("pokemon", w.species), icon) } else GbaText("?", c.muted, c.shadow, m)
                             }
                             Spacer(Modifier.width(u * 2))
-                            GbaText(if (shown) speciesName(w.species) else "???", c.text, c.shadow, m, Modifier.weight(1f))
+                            GbaText(if (shown) w.name ?: speciesName(w.species) else "???", c.text, c.shadow, m, Modifier.weight(1f))
                             if (w.caught) {
                                 PixelArt(PixelIcons.pokeBall, CAUGHT_BALL, Modifier.size(u * 9))
                                 Spacer(Modifier.width(u * 4))

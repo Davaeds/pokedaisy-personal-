@@ -113,6 +113,21 @@ class PcGameActivity : ComponentActivity() {
     /** The companion's battle buttons: picks sent to the game's own menus ([PcBattleInput]). */
     private val battleInput = PcBattleInput()
 
+    // ---- the HUD over the game (SETTINGS > HUD, as the other games') ----
+    private var hudOn by mutableStateOf(true)
+    private var hudStyle by mutableStateOf(com.pokedaisy.app.companion.FieldHudStyle())
+    /** The player walks the map with nothing in the way ([PcCompanion.onField]): the HUD shows only then. */
+    private var onField by mutableStateOf(false)
+    /** The map's wild Pokémon, the HUD's WILD ([PcCompanion.hudWild]). */
+    private var hudWild by mutableStateOf<List<com.pokedaisy.app.companion.ui.HudWild>?>(null)
+    /** Where the game's picture is in the view (px; [PcCore.pcPicture]): the HUD keeps to it. */
+    private var picture by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
+    /** The on-screen controls' buttons (px): the HUD's corners move off them. */
+    private var touchRects by mutableStateOf<List<androidx.compose.ui.geometry.Rect>>(emptyList())
+    /** A HUD panel (BAG, MAP, WILD, a summary) is open: BACK closes it first, the game's buttons wait. */
+    private var hudPanelOpen by mutableStateOf(false)
+    private val hudBack = CompanionBack()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -122,6 +137,8 @@ class PcGameActivity : ComponentActivity() {
         val root = FrameLayout(this)
         // The app's own touch controls over the game (TOUCH CONTROLS' style and layout), then the notice over both.
         root.addView(ComposeView(this).apply { setContent { AppTheme { Touch() } } })
+        // The HUD over both (its parts step off the touch controls' buttons); untouched spots fall through to them.
+        root.addView(CompanionColors.track(ComposeView(this)).apply { setContent { AppTheme { Hud() } } })
         // One screen: the companion's window over the game, and the tab that opens it.
         root.addView(CompanionColors.track(ComposeView(this)).also { windowView = it }.apply { setContent { AppTheme { Window() } } })
         root.addView(ComposeView(this).apply { setContent { AppTheme { Notice() } } })
@@ -215,17 +232,32 @@ class PcGameActivity : ComponentActivity() {
             .also { if (resumed) it.play() }
     }
 
-    /** The companion's data, about once a second while the game is in front. */
+    /** The companion's data, 4 times a second while the game is in front (the preload's rate: the HUD comes and goes
+     * with the field). The companion redraws only when something besides the frame count changed. */
     private fun startMailbox() {
         thread(name = "pc-mailbox", isDaemon = true) {
             while (!closing && !isDestroyed) {
                 if (resumed && started) {
                     val c = companion
                     PcCore.pcMailbox()?.let { bytes ->
-                        c?.snapshot(String(bytes, Charsets.UTF_8))?.let { view -> runOnUiThread { if (!isDestroyed) snapshot = view } }
+                        c?.snapshot(String(bytes, Charsets.UTF_8))?.let { view ->
+                            val field = c.onField
+                            val wild = c.hudWild
+                            runOnUiThread {
+                                if (isDestroyed) return@runOnUiThread
+                                if (view.copy(frameCounter = 0) != snapshot.copy(frameCounter = 0)) snapshot = view
+                                onField = field
+                                if (wild != hudWild) hudWild = wild
+                            }
+                        }
+                    }
+                    val p = PcCore.pcPicture()
+                    if (p.size == 4 && p[2] > 0 && p[3] > 0) {
+                        val r = androidx.compose.ui.geometry.Rect(p[0].toFloat(), p[1].toFloat(), (p[0] + p[2]).toFloat(), (p[1] + p[3]).toFloat())
+                        runOnUiThread { if (r != picture) picture = r }
                     }
                 }
-                SystemClock.sleep(1000)
+                SystemClock.sleep(250)
             }
         }
     }
@@ -278,6 +310,10 @@ class PcGameActivity : ComponentActivity() {
         activeGame = GameKind.ESSENTIALS
         OptionColors.inGame = true
         OwnItemNames.lookup = itemNames
+        Prefs(this).let {
+            hudOn = it.fieldHud
+            hudStyle = it.fieldHudStyle
+        }
         goImmersive()
         gl?.onResume()
         audio?.play()
@@ -370,6 +406,11 @@ class PcGameActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (hudPanelOpen && !windowOpen && (event.keyCode == KeyEvent.KEYCODE_BACK || bitFor(event.keyCode) == PcCore.B)) {
+            // A HUD panel over the game: BACK (or B) closes it, nothing else.
+            if (event.action == KeyEvent.ACTION_UP) hudBack.back()
+            return true
+        }
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
             if (secondScreen || !started) {
                 // The companion on the other screen: BACK is its back, and twice closes the game.
@@ -405,6 +446,8 @@ class PcGameActivity : ComponentActivity() {
         }
         val bit = bitFor(event.keyCode)
         if (bit < 0) return super.dispatchKeyEvent(event)
+        // A HUD panel is up: the D-pad and A move in it (Compose focus), the game waits.
+        if (hudPanelOpen) return super.dispatchKeyEvent(event)
         when (event.action) {
             KeyEvent.ACTION_DOWN -> keyMask = keyMask or (1 shl bit)
             KeyEvent.ACTION_UP -> keyMask = keyMask and (1 shl bit).inv()
@@ -495,17 +538,28 @@ class PcGameActivity : ComponentActivity() {
             com.pokedaisy.app.companion.TouchShow.NEVER -> false
             com.pokedaisy.app.companion.TouchShow.AUTO -> !physicalPadUsed && !Controllers.anyConnected()
         }
+        androidx.compose.runtime.SideEffect { shownTouch = shown && notice == null }
         if (!shown || notice != null) return
         TouchControls(
             style = style,
             portrait = false,
             input = androidx.compose.runtime.remember {
                 TouchInput(onKeys = { gba, turbo ->
-                    touchMask = touchBits(gba or turbo)
+                    val bits = touchBits(gba or turbo)
+                    if (hudPanelOpen) {
+                        // A HUD panel is up: B closes it, as BACK does; the game waits.
+                        if (bits and (1 shl PcCore.B) != 0 && touchMask and (1 shl PcCore.B) == 0) runOnUiThread { hudBack.back() }
+                        touchMask = bits
+                        return@TouchInput
+                    }
+                    touchMask = bits
                     sendInput()
                 })
             },
             modifier = Modifier.fillMaxSize(),
+            onPlaced = { placed ->
+                touchRects = placed.items.map { androidx.compose.ui.geometry.Rect(it.left, it.top, it.right, it.bottom) }
+            },
             gameAspect = 4f / 3f,
             ds = true,
             unavailable = PC_UNAVAILABLE,
@@ -513,6 +567,45 @@ class PcGameActivity : ComponentActivity() {
     }
 
     private val PC_UNAVAILABLE = com.pokedaisy.app.companion.TouchButton.entries.filter { it.extra }.toSet()
+
+    /**
+     * The HUD over the game, as the GBA and DS games have it (SETTINGS > HUD: its LAYOUT, LOOK, SIZE and parts): the
+     * party (a tap opens its summary), the Town Map round the player (a tap opens the MAP), the balls and the bag, WILD
+     * from the map's own encounters. Only while the player walks the map ([onField]); not in a battle, a menu, a
+     * message or the companion's window. One screen: its COMPANION button opens the window.
+     */
+    @Composable
+    private fun Hud() {
+        if (notice != null) return
+        val shown = com.pokedaisy.app.companion.ui.fieldHudShown(hudOn, false, onField, snapshot) && !windowOpen
+        androidx.compose.runtime.SideEffect { hudShown = shown }
+        androidx.compose.runtime.CompositionLocalProvider(
+            com.pokedaisy.app.companion.ui.LocalCompanionBack provides hudBack,
+        ) {
+            com.pokedaisy.app.companion.ui.FieldHud(
+                snapshot, shown, hudStyle,
+                frame = picture,
+                avoid = if (shownTouch) touchRects else emptyList(),
+                wild = hudWild,
+                onOpenCompanion = if (!secondScreen) ({ openWindow() }) else null,
+                onPanel = { open ->
+                    hudPanelOpen = open
+                    // Nothing stays held in the game under a panel.
+                    if (open) {
+                        keyMask = 0
+                        stickMask = 0
+                        sendInput()
+                    }
+                },
+            )
+        }
+    }
+
+    /** The HUD is up (with its COMPANION button on one screen): the window's edge tab steps aside meanwhile. */
+    private var hudShown by mutableStateOf(false)
+
+    /** The on-screen controls are up ([Touch] says), so the HUD steps off them. */
+    private var shownTouch by mutableStateOf(false)
 
     /** One screen: [PcCompanionWindow] once the game shows (nothing on a second-screen device: the companion is there). */
     @Composable
@@ -526,6 +619,7 @@ class PcGameActivity : ComponentActivity() {
             focusKeys = { key, repeat, start -> sendFocusKey(view, key, repeat, start) },
             // A big screen gets the companion's text a step smaller, as a GBA game's window does.
             compactText = minOf(view.width / dm.xdpi, view.height / dm.ydpi) >= com.pokedaisy.app.companion.ui.COMPACT_TEXT_INCHES,
+            tabShown = !hudShown,
         )
     }
 

@@ -289,7 +289,7 @@ icons from its folder (`pc_png.c`); `pc-companion-shot` draws its pages from a s
 `POCKET_PC_COMPANION=1`, `POCKET_PC_LOG` (with `POCKET_KEYS`; `save` / `load` press the state keys). A PC game's state is the 512 MB heap:
 `pc_state.c` writes it zstd-compressed (libzstd optional; ~100 MB), reads up to 1 GB, and REWIND is off for it; before it opens,
 `<saves>/mkxp-z/Saves/<game>/` is backed up into `pokedaisy-backups/mkxp-z/` (newest 10 distinct; a failed copy keeps it closed).
-**PC fan games in the app** (prototype, `FeatureFlags.pcGames` off: `-Ppokedaisy.pcGames=true` / marker `pc-games`; 2026-11-17):
+**PC fan games in the app** (2026-11-17; `FeatureFlags.pcGames` on since 1.7.0 beta 2, the user's call 2026-11-30: `-Ppokedaisy.pcGames=false` builds without them, marker `pc-games`; the core downloads once, `NativePacks.PC_CORE`, hosted with beta 2's files):
 `PcGameActivity` (its own screen, like LINK PLAY: no EmulatorEngine or HUD yet) runs the core on its GLSurfaceView's
 thread through `cpp/pk_pc.c` (libretro host, GLES 3.2 into our FBO, blitted to the view sharp: whole-number hard pixels, then smoothed the last step, `pk_pc_fit.h`; the mailbox read under the core lock) and `PcCore`.
 `PcGames`: the core from `<external files>/pc/cores/` copied into private files before `dlopen` (never bundled), games in `pc/games/`
@@ -303,8 +303,12 @@ over `PcCompanion`'s `SnapshotView` from the mailbox: the game's own strings, it
 into `rom-art/pc/`. In a battle the BATTLE tab (INFO / SUGGESTIONS, read-only) is fed by the preload's wrapper round
 `pbStartBattle`, which keeps the battle object while it runs; its buttons pick through `PcBattleInput` (one line of Ruby, `pcRuby`, run
 by the core's cheat call) and the preload's battle-scene hooks, which steer the game's own menus. The app's `TouchControls` sit over
-the game (RetroPad bits). Texts in `TrPcGames.kt`; manual draft
-`docs/manual-drafts/pc-games.md` (into `docs/manual/` with a NEW tag when the flag goes).
+the game (RetroPad bits). The HUD (`FieldHud`, 2026-11-30) sits over the game's picture (`PcCore.pcPicture`) while the preload's `field`
+says the player walks free (Scene_Map, no battle / message / running event, Scene_Map#call_menu not running: `hook_map_menu`; a state
+from an older preload falls back to the scene's name), its WILD from the mailbox's `wild` (`HudWild.name` / `icon`), its minimap the
+game's Town Map (`PcTownMap`'s tile size and origin); the mailbox is read 4 times a second. The pad's B presses Windows' X and Escape at
+once: older engines (`PokeDaisyClassic`) read X as up while Escape is down (`hook_pad_cancel`; Insurgence's menu never opened from a pad).
+Texts in `TrPcGames.kt`; manual `docs/manual/pc-games.md` (NEW tag `PC_GAMES` on the TOOLS cards).
 
 ## Testing: quick by default, full runs only with the user's OK
 

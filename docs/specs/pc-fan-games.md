@@ -557,3 +557,31 @@ Behind a feature flag (`FeatureFlags.pcGames`, off) when it reaches the app, lik
 - JoiPlay and mkxp-z for v19+: <https://www.pokecommunity.com/showthread.php?p=10620794>,
   <https://joiplay.net/forum/d/88-various-pokémon-essentials-issues>
 - Empo (mkxp-z on iOS): <https://awesome.ecosyste.ms/projects/github.com%2Fmateo-m%2Fempo-app>
+
+## The HUD, and on for players (2026-11-30)
+
+For 1.7.0 beta 2 (the user's call): `FeatureFlags.pcGames` on by default, the core hosted with beta 2's files
+(`NativePacks.PC_CORE`: `pokedaisy.com/dl/v1.7.0-beta.2/mkxp-z_libretro_android.so.gz`, the `dist/pc-core/` build), the manual
+page out of drafts. Checked in an arm64 Android emulator (API 32, SwiftShader GLES 3.1) on four games, each with a save on a
+route: Pokémon Insurgence 2.0.2 / 2.0.1, Reborn 19.5, Rejuvenation 14.0 and Infinite Fusion 6.4.5 (its repo's main branch), in
+`pc_probe` and in the app itself.
+
+- **The HUD** (`FieldHud` in `PcGameActivity`): party, the game's Town Map round the player (`PcTownMap`'s tile and origin in
+  the minimap), the balls, BAG (the game's own item names: the HUD's bag now asks `ownItemNames()` like the ITEMS tab), WILD from
+  the snapshot's `wild` (`HudWild.name` / `icon`: the game's names and party icons), COMPANION on one screen (the window's edge tab
+  steps aside meanwhile). It keeps to the picture (`PcCore.pcPicture`) and off the touch controls' buttons; a panel holds the game's
+  buttons back, BACK or the on-screen B closes it.
+- **When it shows**: the snapshot's `field` (VERSION 8): `$scene` is a Scene_Map, no battle, no `$game_temp.in_menu` /
+  `menu_calling` / `message_window_showing`, no transfer or transition, the map's interpreter not running, no forced move route,
+  and not inside `Scene_Map#call_menu` (wrapped by `hook_map_menu`: v16 / v17's pause menu runs inside it and sets none of the
+  flags). A state made before VERSION 8 carries the old preload (a state is the whole Ruby heap): the app falls back to the scene's
+  name there. The mailbox is read every 250 ms (the preload writes every 15 frames).
+- **Pad B and Insurgence's menu**: the core presses both of B's Windows keys (X and Escape); Insurgence gives X its own job ahead of
+  the pause menu, so the menu never opened from a pad. `hook_pad_cancel` (older engines only) reads X as up while Escape is down.
+- **The head on the Town Map**: Insurgence's trainer type is 2 but its heads are `mapPlayer000` / `001`; `PokeDaisyClassic.head`
+  tries the player's id and gender next, then the first head.
+- **Getting test saves headless** (none of it in the app): Reborn's and Rejuvenation's intros stall the pad on their password /
+  update prompts and Infinite Fusion's quits on its unofficial-copy notice's link, so each save was made from Ruby: a party, a route,
+  the intro's interpreter emptied (`@list = nil`, never `clear` while its command runs), `message_window_showing` cleared,
+  `Graphics.transition(0)`, then the game's own save (`Kernel.pbSave`; Infinite Fusion `SaveData.save_to_file` after its
+  `migrateOldSavesToCharacterCustomization`). Continue from the title afterwards: a state taken mid-fix kept stale loops.

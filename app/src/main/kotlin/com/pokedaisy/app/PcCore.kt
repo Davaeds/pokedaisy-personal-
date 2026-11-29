@@ -37,6 +37,9 @@ object PcCore {
     /** The frames due, then the picture into the view's framebuffer; -1 once the game has asked to close. */
     @JvmStatic external fun pcFrame(viewWidth: Int, viewHeight: Int): Int
 
+    /** Where the last [pcFrame] put the picture in the view: x, y from its top left, width, height (px; zeros before one). */
+    @JvmStatic external fun pcPicture(): IntArray
+
     /** Up to [buf].size queued stereo samples; how many. */
     @JvmStatic external fun pcAudio(buf: ShortArray): Int
 
