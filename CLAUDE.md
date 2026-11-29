@@ -1049,7 +1049,9 @@ its own (`BoundlessBlack2.FLAG_BANKS`: Johto's arrivals). 1,085 species ids (the
 650 .. 1025 by its table: `speciesOf` / `nationalOf`), tables in the code it added (offsets in `BoundlessBlack2`); its DEX keeps the added
 species' bits in a buffer of its own (`Gen5ExtraDex`, bit = species id), its Town Map is one 512-wide map (Unova + Johto, places and FLY's towns read
 from the cart at start, marks on bits of their own: `markFlags`); no GUIDE; a 1 MB save melonDS picks by itself (never force Black 2's size); the
-patch needs the clean Black 2 dump (CRC32 D4427FD1), the `[b]` one builds a game that crashes at its first battle. docs/DEVELOPMENT.md's "Boundless Black 2".
+patch needs the clean Black 2 dump (CRC32 D4427FD1), the `[b]` one builds a game that crashes at its first battle. Its own code fills the ITCM to 0x01FFFDA0,
+under `pk_nds_call`'s hook: the core puts the cart's bytes back after every job (`pk_nds_call_keep_itcm`, `BoundlessBlack2.ITCM_KEEP_*`, 8 KB
+from 0x01FFC000; left written over, its battle BAG / POKéMON hung), so a job writing past 0x01FFE000 needs that range widened first. docs/DEVELOPMENT.md's "Boundless Black 2".
 **DS LAYOUT (one screen held sideways, 2026-11-01; SETTINGS > SCREEN on both screens, `Prefs.dsLayout`, NEW tag)**: ONE SCREEN
 (default) / SIDE BY SIDE / LARGE + SMALL / PICTURE IN PICTURE / STACKED, picked from drawn miniatures (`DsLayoutPicker`); the
 stage places the screens (`GameStageLayout.dsArrange`, `DsLayouts.arrange`, edge to edge) over the game's own picture (`DsShots`:

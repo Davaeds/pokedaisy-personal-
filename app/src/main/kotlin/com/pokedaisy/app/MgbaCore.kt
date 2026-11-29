@@ -318,6 +318,10 @@ object MgbaCore {
      *  back on restores a map's from here. Emu thread, once the DS core is up. */
     external fun pkNdsWildRates(triples: IntArray)
 
+    /** A hack's own ITCM code under the PC / FLY jobs' hook (DsWildRates.itcmKeep: Boundless Black 2's), [bytes] from
+     *  [addr] as its cart has them: put back after every job and over a loaded state's. Empty = none. Emu thread. */
+    external fun pkNdsKeepItcm(addr: Int, bytes: ByteArray)
+
     /** A game kit's DS cart (docs/plans/game-kits.md): its port row for the native side's field read and calls, before
      *  the game starts ([base] 0 clears it; com.pokedaisy.app.companion.data.NdsPortBase.native / nativeWords). False =
      *  refused. */

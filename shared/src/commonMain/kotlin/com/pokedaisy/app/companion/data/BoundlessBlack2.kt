@@ -96,6 +96,18 @@ object BoundlessBlack2 {
      */
     val FLAG_BANKS = listOf(Gen5FlagBank(0x3000, 0x33FF, 0x0220B680L), Gen5FlagBank(0x3400, 0x3FFF, 0x0220B3E8L))
 
+    /**
+     * Its own code fills the ITCM to 0x01FFFDA0 (retail Black 2's ends at 0x01FF9400), over where the PC and FLY jobs'
+     * hook and arguments go (pk_nds_call_abi.h: from 0x01FFC000). The [ITCM_KEEP_LEN] bytes from [ITCM_KEEP_ADDR] as
+     * its cart has them ([Data.itcm]) go to the core (pk_nds_call_keep_itcm), which puts them back after every job:
+     * left written over, its battle bag and party screens jumped into our job's arguments (headless, a data abort and a
+     * hung battle). The ITCM's image is the unpacked ARM9's from [ITCM_IN_ARM9] (0x01FF8000 there; every byte of
+     * 0x01FF9400 .. 0x01FFFDA0 checked against the running game's).
+     */
+    const val ITCM_KEEP_ADDR = 0x01FFC000
+    const val ITCM_KEEP_LEN = 0x2000
+    const val ITCM_IN_ARM9 = 0xBB8DC
+
     /** The flags its Town Map marks places by, in [places]' order: a town's arrival flag (kinds 0, 3, 5), what shows a
      * kind 4 place (below 0xF000: a story flag). [Telemetry.townsVisited]'s bit n is the n-th. */
     fun markFlags(places: List<Gen5TownMapPlace>): List<Int> = places.mapNotNull { p ->
@@ -140,6 +152,8 @@ object BoundlessBlack2 {
         val townMapZones: IntArray = IntArray(0),
         /** FLY's towns: its Town Map's places with an arrival flag (Black 2's 24, then Johto's 16), as [flySpotsBlack2]. */
         val flySpots: List<FlySpot> = emptyList(),
+        /** Its own ITCM code under our jobs' hook ([ITCM_KEEP_ADDR], [ITCM_KEEP_LEN] bytes); empty if it didn't fit. */
+        val itcm: ByteArray = ByteArray(0),
     ) {
         /** [national] the other way: the species id of each added National Dex number (650 .. 1025). */
         val speciesByNational: Map<Int, Int> = national.entries.associate { (species, n) -> n to species }

@@ -80,7 +80,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Renegade Platinum (DS) | 1.3.0 (+ Classic, shiny rate, Speed Up), 1.2.0 | ✅ ³² | ✅ ³² | — | — | — | ✅ ³² | — | ✅ ³² | ◐ ³² | ◐ ³² | ✅ ³² | — | n/a | — | — | — | — ³⁶ | — |
 | Blaze Black 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | — | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Volt White 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | — | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
-| Boundless Black 2 (DS) | 1.0 | ✅ ⁷¹ | ◐ ⁷¹ | — | — | — | ✅ ⁷¹ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | ✅ ⁷¹ | — | n/a | — | — | — | — | — |
+| Boundless Black 2 (DS) | 1.0 | ✅ ⁷¹ | ✅ ⁷¹ | — | — | — | ✅ ⁷¹ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | ✅ ⁷¹ | — | n/a | — | — | — | — | — |
 | X / Y (3DS, Android only) | USA | — | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
 | Omega Ruby / Alpha Sapphire (3DS, Android only) | USA rev 2 | — | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
 | Sun / Moon (3DS, Android only) | USA | — | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
@@ -1379,7 +1379,16 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     is erased by it, so a new game was played headless (`boundless_black2`, `boundless_black2_battle`): EXPAND's `widecheck`
     counts as retail Black 2's own do (about a fifth of the overlap within a texel on both), the field read and DS LAYOUT's
     touch rules are Black 2's, PC anywhere opened the game's PC, and in the first trainer battle a tap on FIGHT and on a
-    move (`NdsBattleTaps.GEN5`) played the turn. Battle buttons ◐: BAG, RUN and the POKéMON switch weren't tried. WILD
+    move (`NdsBattleTaps.GEN5`) played the turn. BAG, RUN and POKéMON (2026-11-30, the wild battle on Route 1): each tap
+    opened the game's own bag / ran ("Couldn't get away!" at Lv 6 against Lv 75) / opened its party screen, as on Black 2.
+    They first hung the battle: its own code fills the ITCM to 0x01FFFDA0 (retail Black 2's ends at 0x01FF9400), our PC /
+    FLY hook and its job were written over part of it (from 0x01FFC000) and left there, and the battle's bag and party
+    screens then jumped into the job's arguments (a data abort in the interpreter, the battle waiting on a screen that
+    never opened; retail Black 2 after the same FLY opened its party screen fine). The cart's own bytes (its ARM9 holds
+    the ITCM's image) now go to the core, which puts them back after every job and over a loaded state
+    (`pk_nds_call_keep_itcm`, `BoundlessBlack2.ITCM_KEEP_*`): the damaged state's battle opened both screens again, and
+    after PC anywhere and FLY with it on, the ITCM matched the cart byte for byte and the next wild battle's party opened.
+    The POKéMON switch is Black 2's: none of ours for a Gen 5 game yet. WILD
     ENCOUNTERS (2026-11-29): its 615 retail zones keep Black 2's encounter tables (135 of 135 the same) and it added 84;
     the rates come from its cart (`DsWildRates.resolver`). Walked headless on Route 1 (`boundless_black2_wild`'s game,
     after FLY's job flew it to Accumula Town): OFF 300 grass steps without a battle, the zone's rates zeroed in RAM and

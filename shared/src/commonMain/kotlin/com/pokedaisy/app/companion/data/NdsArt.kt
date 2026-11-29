@@ -1044,7 +1044,10 @@ object NdsArt {
         val flySpots = townPlaces.filter { it.flag >= 0 && it.zone < zones.size / 48 }.map {
             FlySpot(it.zone, u32(zones, it.zone * 48 + 0x24).toInt(), u32(zones, it.zone * 48 + 0x2C).toInt(), flag = it.flag)
         }
-        BoundlessBlack2.Data(tables, national, newMachines, zonePlaces, townPlaces, townZones, flySpots)
+        // Its ITCM code under our PC / FLY hook (BoundlessBlack2.ITCM_KEEP_ADDR), put back by the core after each job.
+        val itcmAt = b.ITCM_IN_ARM9 + (b.ITCM_KEEP_ADDR - 0x01FF8000)
+        val itcm = if (arm9.size >= itcmAt + b.ITCM_KEEP_LEN) arm9.copyOfRange(itcmAt, itcmAt + b.ITCM_KEEP_LEN) else ByteArray(0)
+        BoundlessBlack2.Data(tables, national, newMachines, zonePlaces, townPlaces, townZones, flySpots, itcm)
     }
 
     /**
