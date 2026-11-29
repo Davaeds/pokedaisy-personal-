@@ -402,5 +402,7 @@
   "Installs PokeDaisy through Obtainium, which keeps it up to date.": "Instala o PokeDaisy pelo Obtainium, que o mantém atualizado.",
   "Bug report code": "Código do relatório de bug",
   "PD- and 6 letters or digits, as the app shows it.": "PD- e 6 letras ou números, como o app mostra.",
-  "The code the app gave you for a bug report it sent, if you sent one.": "O código que o app deu para um relatório de bug enviado, se você enviou um."
+  "The code the app gave you for a bug report it sent, if you sent one.": "O código que o app deu para um relatório de bug enviado, se você enviou um.",
+  "iPhone and iPad on iOS 16 or newer, installed with AltStore or SideStore.": "iPhone e iPad com iOS 16 ou mais recente, instalado com AltStore ou SideStore.",
+  "The app (IPA)": "O app (IPA)"
 }
