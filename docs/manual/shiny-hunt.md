@@ -26,7 +26,7 @@ Start a hunt during a battle and its wild Pokémon becomes the hunt's target. Hu
 Everything you need while hunting is on one screen, nothing to scroll:
 
 - On the left, the Pokémon you're after as it looks shiny (from your game, in the games that keep shiny colours), with its name. Tap it to pick another target: one from the battle you're in, the wild Pokémon of the place you're in, one in your party (a starter or a gift once you've had it), or `ANY SHINY`.
-- On the right, the count in big numbers with your odds under it, and `+1` and `-1` beside it.
+- On the right, the count in big numbers with your odds under it, and `+1` and `-1` beside it (or whatever `STEP` is set to).
 - Under the count, your numbers: `BY NOW` (the chance of having met a shiny in this many tries; going "over odds" is normal, at 8,192 tries it's only about 63%), the next of 50%, 75%, 90% and 99% and the count it comes at, `TIME` (play time while the hunt was going, not counting pauses), `PER HOUR`, and `PHASES` once you've met a shiny of another Pokémon on the way. A phase doesn't end the hunt: the count goes on.
 - A `RESETS` hunt has two more buttons, so you can reset from the companion without reaching for a hotkey: `LOAD SLOT` loads the save state slot you're on (the one the `STATES` tab has picked), and `RESTART GAME` starts the game again from its save, asking first. In the DS games a fresh start is usually what gives you a new Pokémon.
 - `FOUND IT` ends the hunt, marked found at its count. `OPTIONS` opens the rest.
@@ -36,6 +36,7 @@ Everything you need while hunting is on one screen, nothing to scroll:
 - `TARGET` and `METHOD` (above).
 - `ODDS`: the game's own (1 in 8,192, or what `SHINY ODDS` is set to), or one you pick: for a charm that raises the odds, a breeding method, or a ROM hack's own odds.
 - `COUNT`: add or take away many at once, for a hunt you'd counted somewhere else before.
+- `STEP`: what the `+` and `-` buttons count, from 1 to 6 at a time: 5 for a horde, 2 for a double battle, 3 for a starter hunt where you check all three. The button shows it (`+5`, `-5`), and so does the `HUD`'s tap on a `BY HAND` hunt.
 - The `PHASES`, each with the count it came at.
 - `PUT ON HOLD` (the hunt keeps its count for later) and `NEW HUNT`.
 - `EARLIER HUNTS`: this game's other hunts, found or on hold. Tap one to continue it or delete it.

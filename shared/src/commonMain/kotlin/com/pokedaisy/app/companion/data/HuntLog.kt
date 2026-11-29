@@ -44,6 +44,8 @@ data class Hunt(
     val found: HuntShiny? = null,
     val status: HuntStatus = HuntStatus.ACTIVE,
     val ended: Long = 0,
+    /** What + and - add (OPTIONS > STEP, [HuntOdds.STEPS]): a horde of 5, a double battle's 2, HeartGold's three starters. */
+    val step: Int = 1,
 ) {
     /** Encounters an hour of play, null before a minute of it. */
     val perHour: Int? get() = if (playMillis < 60_000) null else (count * 3_600_000.0 / playMillis).toInt()
@@ -71,7 +73,7 @@ data class HuntLog(val hunts: List<Hunt> = emptyList()) {
         append("v1\n")
         hunts.forEach { h ->
             append("hunt\t${h.id}\t${h.method.name}\t${h.target}\t${clean(h.targetName)}\t${h.count}\t${h.odds}\t")
-            append("${h.playMillis}\t${h.status.name}\t${h.ended}\n")
+            append("${h.playMillis}\t${h.status.name}\t${h.ended}\t${h.step}\n")
             h.phases.forEach { append("phase\t${shiny(it)}\n") }
             h.found?.let { append("found\t${shiny(it)}\n") }
         }
@@ -97,6 +99,8 @@ data class HuntLog(val hunts: List<Hunt> = emptyList()) {
                             id = f[1].toLong(), method = HuntMethod.valueOf(f[2]), target = f[3].toInt(), targetName = f[4],
                             count = f[5].toInt().coerceAtLeast(0), odds = f[6].toInt().coerceAtLeast(0),
                             playMillis = f[7].toLong().coerceAtLeast(0), status = HuntStatus.valueOf(f[8]), ended = f[9].toLong(),
+                            // A hunt kept before STEP (ten fields) counts one at a time.
+                            step = f.getOrNull(10)?.toIntOrNull()?.takeIf { it in HuntOdds.STEPS } ?: 1,
                         )
                         "phase" -> hunts[hunts.lastIndex] = hunts.last().let { it.copy(phases = it.phases + shinyOf(f)) }
                         "found" -> hunts[hunts.lastIndex] = hunts.last().copy(found = shinyOf(f))
@@ -116,6 +120,9 @@ data class HuntLog(val hunts: List<Hunt> = emptyList()) {
 object HuntOdds {
     /** What the ODDS row offers: the games' own, then the usual bonuses (Gen 5's Shiny Charm, Masuda Gen 4 / 5, hacks' 1 in 4096). */
     val CHOICES = listOf(0, 8192, 4096, 2731, 1638, 1365, 1024, 512)
+
+    /** What the STEP row offers: + and - one at a time, a double battle's 2, HeartGold / SoulSilver's three starters, a horde. */
+    val STEPS = listOf(1, 2, 3, 4, 5, 6)
 
     /** The game's own odds: SHINY ODDS when it's set, else 1 in 8192 (Gen 2 to 5). */
     fun forGame(shinyOdds: Int?): Int = shinyOdds?.takeIf { it > 0 } ?: ShinyOdds.NORMAL

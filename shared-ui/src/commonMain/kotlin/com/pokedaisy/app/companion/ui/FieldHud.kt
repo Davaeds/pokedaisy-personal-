@@ -1442,7 +1442,7 @@ private fun HuntCount(p: HudParts, framed: Boolean = true, narrow: Boolean = fal
     val byHand = hunt.method == com.pokedaisy.app.companion.data.HuntMethod.BY_HAND
     Row(
         (if (framed) Modifier.hudPanel(u) else Modifier)
-            .soundClickable { if (byHand) com.pokedaisy.app.companion.ShinyHunts.add(1) else p.companion?.invoke() }
+            .soundClickable { if (byHand) com.pokedaisy.app.companion.ShinyHunts.add(hunt.step) else p.companion?.invoke() }
             .padding(start = if (framed) u * 2 else 0.dp, end = if (framed) u * 5 else 0.dp, top = if (framed) u * 3 else 0.dp, bottom = if (framed) u * 3 else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(u * if (narrow) 2 else 3),

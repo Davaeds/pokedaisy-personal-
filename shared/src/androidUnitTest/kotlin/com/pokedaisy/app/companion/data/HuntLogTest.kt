@@ -87,6 +87,16 @@ class HuntLogTest {
     }
 
     @Test
+    fun aHuntKeepsItsStepAndOneKeptBeforeCountsOne() {
+        val log = HuntLog().with(Hunt(id = 7, method = HuntMethod.BY_HAND, count = 30, step = 5))
+        assertEquals(5, HuntLog.decode(log.encode()).active?.step)
+        // A hunt written before STEP: its line has ten fields.
+        val old = "v1\nhunt\t8\tENCOUNTERS\t0\t\t12\t0\t0\tACTIVE\t0\n"
+        assertEquals(1, HuntLog.decode(old).active?.step)
+        assertEquals(12, HuntLog.decode(old).active?.count)
+    }
+
+    @Test
     fun aStarterPickedFromNoPartyIsATryEveryReset() {
         // A RESETS hunt for a starter (a beta 1 report, Sapphire): reset to a save with no party, then the pick.
         val c = HuntCounter()
