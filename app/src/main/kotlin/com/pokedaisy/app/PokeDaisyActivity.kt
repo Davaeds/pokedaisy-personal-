@@ -1192,6 +1192,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                     com.pokedaisy.app.companion.QuickAction.TOUCH_SCREEN -> dsFloats.value || n3dsFloats
                     // One screen held sideways: the companion's window or side panel (upright, it's always open).
                     com.pokedaisy.app.companion.QuickAction.COMPANION -> hudSingleScreen.value && !hudUpright.value
+                    // The game's own A + B + START + SELECT: the GBA and Game Boy games' (a DS / 3DS game resets with others).
+                    com.pokedaisy.app.companion.QuickAction.SOFT_RESET -> !romIsNds && !romIs3ds
                     else -> false
                 }
 

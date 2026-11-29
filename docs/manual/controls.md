@@ -153,6 +153,7 @@ The quick menu puts the things you'd otherwise dig through menus for under one b
 | `TURBO A` | Makes your A button a turbo button: hold it and A is pressed over and over, like [`TURBO A`](#turbo-a-and-b) without binding a button. Tap it again to switch it off; it's off each time you open a game. |
 | `TOUCH SCREEN` | In a DS game on one screen: brings its touch screen up over the game, or closes it, like L2. Handy on a phone, which has no L2. |
 | `COMPANION` | Opens the companion (on a device with one screen). |
+| `SOFT RESET` | Restarts the game the way pressing A, B, START and SELECT together does, after asking first (`NO` is picked to begin with). Anything you haven't saved in the game is lost. It's there in GBA and Game Boy games. |
 
 Press L3 and the menu stays open: move with the D-pad or the left stick (on the ring, point the stick at an action), press `A` to use it, and `B` (or L3 again) closes it. You can also tap an action on the screen. While the menu is open your buttons work it, not the game, and the game keeps running underneath.
 
