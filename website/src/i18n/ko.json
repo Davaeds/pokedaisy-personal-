@@ -404,5 +404,6 @@
   "PD- and 6 letters or digits, as the app shows it.": "PD-와 영문자나 숫자 6개, 앱에 나온 그대로 써 주세요.",
   "The code the app gave you for a bug report it sent, if you sent one.": "앱에서 버그 리포트를 보낸 적이 있다면 그때 받은 코드예요.",
   "iPhone and iPad on iOS 16 or newer, installed with AltStore or SideStore.": "iOS 16 이상의 iPhone과 iPad. AltStore나 SideStore로 설치해요.",
-  "The app (IPA)": "앱 (IPA)"
+  "The app (IPA)": "앱 (IPA)",
+  "PRE-RELEASE": "사전 출시"
 }

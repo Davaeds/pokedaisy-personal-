@@ -404,5 +404,6 @@
   "PD- and 6 letters or digits, as the app shows it.": "PD- puis 6 lettres ou chiffres, comme l'appli l'affiche.",
   "The code the app gave you for a bug report it sent, if you sent one.": "Le code que l'appli vous a donné pour un rapport de bug qu'elle a envoyé, si vous en avez envoyé un.",
   "iPhone and iPad on iOS 16 or newer, installed with AltStore or SideStore.": "iPhone et iPad sous iOS 16 ou plus récent, installés avec AltStore ou SideStore.",
-  "The app (IPA)": "L'appli (IPA)"
+  "The app (IPA)": "L'appli (IPA)",
+  "PRE-RELEASE": "PRÉVERSION"
 }
