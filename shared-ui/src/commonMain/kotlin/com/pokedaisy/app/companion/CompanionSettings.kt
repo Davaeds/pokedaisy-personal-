@@ -19,6 +19,8 @@ import com.pokedaisy.app.companion.i18n.tk
 interface CompanionSettings : StoredCompanionSettings {
     /** Application settings can use the shared pages without a running game or game-only actions. */
     val hasRunningGame: Boolean get() = true
+    /** SEND A BUG REPORT (docs/plans/bug-reports.md); null = this host has none (the row is left out). */
+    val bugReports: com.pokedaisy.app.diag.BugReportHost? get() = null
     /** Optional NEW tag when a host first gains battle buttons. */
     val battleButtonsBadge: String? get() = null
     /** Optional NEW tag when a host first gains the field HUD. */
@@ -143,14 +145,18 @@ interface CompanionSettings : StoredCompanionSettings {
 
     /** DS CPU BOOST ([com.pokedaisy.app.Prefs.dsCpuBoost]): null when the game isn't a DS one (no row). */
     val dsCpuBoost: Boolean? get() = null
+    val dsCpuBoostBadge: String? get() = null
     fun setDsCpuBoost(on: Boolean) {}
 
     /** DS TOUCH SCREEN ([com.pokedaisy.app.Prefs.dsTouchFill]): null when there's no row (not a DS game on two screens). */
     val dsTouchFill: Boolean? get() = null
     fun setDsTouchFill(on: Boolean) {}
 
+    /** Host override for a specific hotkey action's NEW badge (e.g. iOS DS layout/touch hotkeys). */
+    fun hotkeyBadge(action: Hotkeys.Action): String? = null
     /** DS LAYOUT ([com.pokedaisy.app.Prefs.dsLayout]): null when there's no row (not a DS game, or one on two screens). */
     val dsLayout: DsLayout? get() = null
+    val dsLayoutBadge: String? get() = null
     fun setDsLayout(layout: DsLayout) {}
 
     /** NUZLOCKE ([Nuzlocke]): [nuzlockeSupported] = a game whose party and battles are read (GBA, Game Boy, DS); the switch is per game. */
@@ -256,6 +262,9 @@ interface CompanionSettings : StoredCompanionSettings {
 
     /** HUD > EDIT LAYOUT over the running game (the companion steps aside); null = this host can't (the row says why). */
     val editHudLayout: (() -> Unit)? get() = null
+
+    /** LOOK > CUSTOMIZE over the running game (the game paused, docs/plans/customize-wizard.md's phase 2); null = no row. */
+    val customize: (() -> Unit)? get() = null
 
     /** The touch controls are on the game's screen now (SHOW, a controller): EXPAND's UNDER GAME needs them. */
     val touchControlsShown: Boolean get() = true
@@ -399,6 +408,10 @@ interface CompanionSettings : StoredCompanionSettings {
     /** RetroAchievements PROGRESS popups only - see [Prefs.raProgressPopups]; [raPopups] off hides these too. */
     val raProgressPopups: Boolean get() = true
     fun setRaProgressPopups(on: Boolean) {}
+    /** The RAOfflineProxy row ([com.pokedaisy.app.companion.RaProxy.Choice]): null = no row (its app isn't installed, the
+     * flag is off, or no host has it). Read from Compose state the host refreshes off the UI thread: never a provider call. */
+    val raProxy: com.pokedaisy.app.companion.RaProxy.Choice? get() = null
+    fun setRaProxy(on: Boolean) {}
 
 
     /** Whether WIDE knows the running game (WideScreen.gameFor); it shows as ORIGINAL otherwise. */
@@ -527,6 +540,8 @@ interface CompanionSettings : StoredCompanionSettings {
     fun setCheatEnabled(index: Int, on: Boolean) {}
     val cheatsBadge: String? get() = null
     val cheatsEditable: Boolean get() = false
+    /** Whether the running game uses Action Replay DS codes (two 8-digit hex words per line, no GBA type picker). */
+    val cheatsDs: Boolean get() = false
     fun addCheat(cheat: com.pokedaisy.app.cheats.Cheat) {}
     fun removeCheat(index: Int) {}
     fun importCheats(onResult: (com.pokedaisy.app.cheats.CheatStore.Import?) -> Unit) {}
@@ -567,10 +582,11 @@ interface CompanionSettings : StoredCompanionSettings {
  * battle runs) and SETTINGS (the way to the hidden ones) are always there.
  * HOME ([HomeTab]) comes first, so the companion opens on it.
  * CARD (the TRAINER CARD) and ACHIEVEMENTS (RetroAchievements) start off the
- * bar, under the MORE tab. HUNT (SHINY HUNT) only with its flag ([FlaggedFeatures.shinyHunt]). DUNGEON / JOBS:
+ * bar, under the MORE tab. HUNT (SHINY HUNT) only with its flag ([FlaggedFeatures.shinyHunt]),
+ * MISSIONS with its own ([FlaggedFeatures.missions]). DUNGEON / JOBS:
  * Mystery Dungeon's alone (CompanionScreen keeps them off every other game). */
 val COMPANION_TABS: List<String> get() = listOfNotNull(
-    HomeTab.ID.takeIf { FlaggedFeatures.homeTab }, "PARTY", "DUNGEON", "JOBS", "DEX", "MAP", "ITEMS", "BOXES", "GUIDE", "NUZLOCKE", "HUNT".takeIf { FlaggedFeatures.shinyHunt }, "CARD", "STATES", "ACHIEVEMENTS",
+    HomeTab.ID.takeIf { FlaggedFeatures.homeTab }, "PARTY", "DUNGEON", "JOBS", "DEX", "MAP", "ITEMS", "BOXES", "GUIDE", "MISSIONS".takeIf { FlaggedFeatures.missions }, "NUZLOCKE", "HUNT".takeIf { FlaggedFeatures.shinyHunt }, "CARD", "STATES", "ACHIEVEMENTS",
 )
 /** HOME took GUIDE's place on the bar (GUIDE is under MORE and one of HOME's shortcuts). */
 val DEFAULT_COMPANION_TABS: List<String> get() =

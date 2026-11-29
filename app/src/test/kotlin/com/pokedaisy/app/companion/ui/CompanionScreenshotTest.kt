@@ -232,11 +232,17 @@ open class CompanionScreenshotTest {
     }
 
     /** HOME (docs/plans/companion-home.md): the party, map, trainer card and clock, the shortcuts; DuoLite / RgDs / Wide re-run it. */
-    @Test fun home() = snapshot {
-        CompanionScreen(
-            SampleCompanion.snapshot, SampleCompanion.Slots, SampleCompanion.Settings(), initialTab = "HOME",
-            achievements = SampleCompanion.Achievements(SampleCompanion.achievementsState),
-        )
+    @Test fun home() {
+        val was = com.pokedaisy.app.companion.FlaggedFeatures.homeTab
+        com.pokedaisy.app.companion.FlaggedFeatures.homeTab = true   // else HOME isn't a tab and this drew PARTY
+        try {
+            snapshot {
+                CompanionScreen(
+                    SampleCompanion.snapshot, SampleCompanion.Slots, SampleCompanion.Settings(), initialTab = "HOME",
+                    achievements = SampleCompanion.Achievements(SampleCompanion.achievementsState),
+                )
+            }
+        } finally { com.pokedaisy.app.companion.FlaggedFeatures.homeTab = was }
     }
 
     /** MORE, left of the gear: the tabs off the bar (CARD, STATES; CHEEVOS with RetroAchievements) as app icons. */
@@ -272,6 +278,22 @@ open class CompanionScreenshotTest {
     /** An ENCOUNTERS hunt with a phase on the way (no reset buttons, a PHASES cell). */
     @Test fun huntEncounters() = huntShot(com.pokedaisy.app.companion.data.Hunt(id = 1, target = 16, targetName = "SKYLARK", count = 12_480,
         playMillis = 30_120_000, phases = listOf(com.pokedaisy.app.companion.data.HuntShiny(19, "NIBBLER", 2875, 2))))
+
+    /** MISSIONS over an invented log (InventedMissions): the story's line, then the missions, a reward first. */
+    @Test fun missions() = missionsShot()
+
+    /** MISSIONS with a checklist mission opened: its text, what's left, the items found and the ?????? still to find. */
+    @Test fun missionsOpen() = missionsShot(open = 2)
+
+    private fun missionsShot(open: Int? = null) {
+        val snap = com.pokedaisy.app.companion.data.InventedMissions.snapshot(SampleCompanion.snapshot)
+        try {
+            snapshot { MissionsScreen(snap.missions, initialOpen = open) }
+        } finally {
+            com.pokedaisy.app.companion.data.RomMissionText.source = null
+            com.pokedaisy.app.companion.data.RomMissionText.clear()
+        }
+    }
 
     private fun huntShot(h: com.pokedaisy.app.companion.data.Hunt) {
         com.pokedaisy.app.companion.FlaggedFeatures.shinyHunt = true
@@ -1641,6 +1663,13 @@ open class CompanionScreenshotTest {
     @Test fun yellowParty() = yellow("yellow", "PARTY")
     @Test fun yellowPokemonPictures() = yellow("yellow", "PARTY", pokemonPictures = true)
     @Test fun yellowBattlePictures() = yellow("yellow_battle", "BATTLE", pokemonPictures = true)
+    // POKéMON PICTURES on HOME (the pictures fill the slots in whole pixels) and in VIEW MODERN's team list.
+    @Test fun yellowHomePictures() {
+        val was = com.pokedaisy.app.companion.FlaggedFeatures.homeTab
+        com.pokedaisy.app.companion.FlaggedFeatures.homeTab = true   // HOME's chip (DEFAULT_COMPANION_TABS)
+        try { yellow("yellow", "HOME", pokemonPictures = true) } finally { com.pokedaisy.app.companion.FlaggedFeatures.homeTab = was }
+    }
+    @Test fun yellowPartyModernPictures() = modern { yellow("yellow", "PARTY", pokemonPictures = true) }
     // The GUIDE (a player's request): HERE in VERMILION CITY (its people and items), on ROUTE 1 and in VIRIDIAN FOREST
     // (the wild Pokémon, caught ones marked), NEXT BOSS, the generated WHERE IS; Red's HERE on ROUTE 1 too.
     @Test fun yellowGuide() = yellow("yellow", "GUIDE", guidePage = "HERE")
@@ -1694,6 +1723,7 @@ open class CompanionScreenshotTest {
     @Test fun goldDexEntry() = crystal("gold", "DEX", dexEntry = 155, gold = true)
     @Test fun goldPokemonPictures() = crystal("gold", "PARTY", gold = true, pokemonPictures = true)
     @Test fun goldPokemonPicturesShiny() = crystal("gold", "PARTY", gold = true, pokemonPictures = true, shinySlot = 0)
+    @Test fun goldPartyModernPicturesShiny() = modern { crystal("gold", "PARTY", gold = true, pokemonPictures = true, shinySlot = 0) }
     @Test fun goldBattlePictures() = crystal("gold_battle", "BATTLE", gold = true, pokemonPictures = true)
     @Test fun silverPokemonPictures() = crystal("gold", "PARTY", silver = true, pokemonPictures = true)
     @Test fun silverParty() = crystal("silver", "PARTY", silver = true)

@@ -38,9 +38,31 @@ object GameArt {
     private val missing = LockedMap<String, Int>()
 
     /** [path] if it's already decoded (no disk read). */
-    fun peek(path: String): ImageBitmap? = cache[path]
+    fun peek(path: String): ImageBitmap? = kitKey(path)?.let { cache[it] } ?: cache[path]
+
+    // A game kit's own picture for [path] (its name: the path with / as -, docs/plans/game-kits.md), while its game runs:
+    // drawn by the kit's author, in place of what RomArt rebuilt (or nothing). Cached under the kit's id.
+    private fun kitKey(path: String): String? {
+        val kit = com.pokedaisy.app.companion.kits.GameKitRegistry.active ?: return null
+        return if (kit.pictures.containsKey(path.replace('/', '-'))) "kit:${kit.info.id}:${kit.info.version}:$path" else null
+    }
+
+    private fun kitPicture(path: String): ImageBitmap? {
+        val key = kitKey(path) ?: return null
+        cache[key]?.let { return it }
+        val bytes = com.pokedaisy.app.companion.kits.GameKitRegistry.active?.pictures?.get(path.replace('/', '-')) ?: return null
+        val bmp = runCatching { decodeImage(bytes) }.getOrNull() ?: return null
+        cache[key] = bmp
+        return bmp
+    }
+
+    /** A picture made in code for [path] (CUSTOMIZE's invented creatures, [InventedCompanion]): no file behind it. */
+    fun put(path: String, bmp: ImageBitmap) {
+        cache[path] = bmp
+    }
 
     fun get(path: String): ImageBitmap? {
+        kitPicture(path)?.let { return it }
         cache[path]?.let { return it }
         val gen = RomArt.updates.value
         if (missing[path] == gen) return null

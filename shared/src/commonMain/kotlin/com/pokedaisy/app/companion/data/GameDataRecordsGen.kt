@@ -2420,6 +2420,141 @@ val FLIGHT_LEAFGREEN_REV1: FlightFns by lazy {
     )
 }
 
+// ---- gamedata/gen3/records/missions.toml ----
+
+val MISSIONS_UNBOUND: MissionTable by lazy {
+    MissionTable(
+        table = 0x09FB41B4L,
+        maxCount = 84,
+        flagsAddr = 0x0203B174L,
+        flagsFirst = 0x900,
+        flagsCount = 0x1000,
+        varsAddr = 0x0203B374L,
+        varsFirst = 0x5000,
+        varsCount = 0x200,
+        lowFlagsOff = 0xEE0L,
+        lowVarsOff = 0x1000L,
+        gameStatsOff = 0x1200L,
+        caughtOff = 0x38DL,
+        rivalNameOff = 0x3A4CL,
+        remainingText = 0x09F560BEL,
+        rewardText = 0x09F560DAL,
+        storyFn = 0x09EBF831L,
+        varGet = 0x0806E569L,
+        flagGet = 0x0806E6D1L,
+    )
+}
+
+// ---- gamedata/gen3/records/missions_flag_quests.toml ----
+
+// Pokemon Odyssey (v4.1.1).gba: 38 quests.
+val MISSIONS_ODYSSEY: MissionTable by lazy {
+    MissionTable(
+        table = 0x09FC3E30L,
+        maxCount = 38,
+        layout = 2,
+        flagsAddr = 0x0202652CL,
+        flagsFirst = 0x900,
+        flagsCount = 0x1000,
+        lowFlagsOff = 0xEE0L,
+    )
+}
+
+// Pokemon Rhythm (v1.4.0).gba: 82 quests.
+val MISSIONS_RHYTHM: MissionTable by lazy {
+    MissionTable(
+        table = 0x0875E080L,
+        maxCount = 37,
+        layout = 2,
+        flagsAddr = 0x0203B174L,
+        flagsFirst = 0x900,
+        flagsCount = 0x1000,
+        lowFlagsOff = 0xEE0L,
+        recordStride = 20,
+        nameOff = 8,
+        textOff = 12,
+        unlockOff = 0,
+        doneOff = 2,
+        moreTables = listOf(0x087E8AC0L, 0x0882E600L),
+        moreCounts = listOf(35, 10),
+        categoryNames = listOf(0x09E454F6L, 0x0875F340L, 0x087F3780L),
+    )
+}
+
+// ---- gamedata/gen3/records/missions_quest_menu.toml ----
+
+// Pokemon Lazarus (v2.0).gba: 68 quests.
+val MISSIONS_LAZARUS: MissionTable by lazy {
+    MissionTable(
+        table = 0x08CE0B8CL,
+        maxCount = 68,
+        layout = 1,
+        rewardText = 0x08CE0838L,
+        questBitsOff = 0xF31L,
+        subBitsOff = 0xF5EL,
+    )
+}
+
+// Super Mariomon (v1.5.2 Anniversary).gba: 30 quests.
+val MISSIONS_MARIOMON_V1_5_2: MissionTable by lazy {
+    MissionTable(
+        table = 0x08E98A4CL,
+        maxCount = 30,
+        layout = 1,
+        rewardText = 0x08E98545L,
+        questBitsOff = 0xF44L,
+        subBitsOff = 0xF58L,
+    )
+}
+
+// Super Mariomon (v1.5.1 Anniversary).gba: 30 quests.
+val MISSIONS_MARIOMON_V1_5_1: MissionTable by lazy {
+    MissionTable(
+        table = 0x08E985A4L,
+        maxCount = 30,
+        layout = 1,
+        rewardText = 0x08E9809DL,
+        questBitsOff = 0xF44L,
+        subBitsOff = 0xF58L,
+    )
+}
+
+// Super Mariomon (v1.3).gba: 30 quests.
+val MISSIONS_MARIOMON_V1_3: MissionTable by lazy {
+    MissionTable(
+        table = 0x08E74BC8L,
+        maxCount = 30,
+        layout = 1,
+        rewardText = 0x08E745E9L,
+        questBitsOff = 0xF44L,
+        subBitsOff = 0xF58L,
+    )
+}
+
+// Super Mariomon (v1.2.2).gba: 30 quests.
+val MISSIONS_MARIOMON_V1_2_2: MissionTable by lazy {
+    MissionTable(
+        table = 0x08E74BC0L,
+        maxCount = 30,
+        layout = 1,
+        rewardText = 0x08E745E1L,
+        questBitsOff = 0xF44L,
+        subBitsOff = 0xF58L,
+    )
+}
+
+// Super Mariomon (v1.2.1).gba: 30 quests.
+val MISSIONS_MARIOMON_V1_2_1: MissionTable by lazy {
+    MissionTable(
+        table = 0x08E74BE0L,
+        maxCount = 30,
+        layout = 1,
+        rewardText = 0x08E74601L,
+        questBitsOff = 0xF44L,
+        subBitsOff = 0xF58L,
+    )
+}
+
 // ---- gamedata/gen3/records/ported.toml ----
 
 // FLASH (Flash.kt): retail Ruby rev 1 and rev 2 (the same addresses and code), pret's pokeruby built as ruby_rev1 /

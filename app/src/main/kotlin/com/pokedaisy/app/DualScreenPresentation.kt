@@ -1,5 +1,6 @@
 package com.pokedaisy.app
 
+import androidx.compose.foundation.layout.fillMaxSize
 import android.app.Activity
 import android.app.Presentation
 import android.content.Context
@@ -162,16 +163,28 @@ class DualScreenPresentation(
         ): View = CompanionColors.track(ComposeView(context)).apply {
             setContent {
                 val snap by store.snapshot.collectAsState()
+                // CUSTOMIZE over the game on the other screen: this companion is its preview while it runs, then comes back
+                // on SETTINGS' CUSTOMIZE row, where the run started.
+                val wizard = com.pokedaisy.app.companion.ui.CustomizeLive.wizard
+                val ended = com.pokedaisy.app.companion.ui.CustomizeLive.ended
+                if (wizard != null) {
+                    com.pokedaisy.app.companion.ui.CustomizePreview(wizard, snap, androidx.compose.ui.Modifier.fillMaxSize())
+                } else {
                 val screen = @androidx.compose.runtime.Composable {
-                    CompanionScreen(
-                        snap, slots, settings, battleInput, initialTab = initialTab, initialSettingsRow = initialSettingsRow,
-                        back = back, keys = keys, clickSound = clickSound, achievements = achievements, statusBar = statusBar,
-                        itemUse = itemUse, fly = fly, askForSupport = askForSupport, gamePick = gamePick,
-                        shareBestEffort = shareBestEffort, topStrip = topStrip,
-                    )
+                    androidx.compose.runtime.key(ended) {
+                        CompanionScreen(
+                            snap, slots, settings, battleInput,
+                            initialTab = if (ended > 0) "SETTINGS" else initialTab,
+                            initialSettingsRow = if (ended > 0) "CUSTOMIZE" else initialSettingsRow,
+                            back = back, keys = keys, clickSound = clickSound, achievements = achievements, statusBar = statusBar,
+                            itemUse = itemUse, fly = fly, askForSupport = askForSupport, gamePick = gamePick,
+                            shareBestEffort = shareBestEffort, topStrip = topStrip,
+                        )
+                    }
                 }
                 if (keys != null && focus != null) CompanionFocusHost(focus(), keys, screen)
                 else screen()
+                }
             }
         }
     }

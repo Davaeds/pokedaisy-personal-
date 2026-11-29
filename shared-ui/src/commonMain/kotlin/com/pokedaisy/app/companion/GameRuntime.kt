@@ -30,7 +30,7 @@ class GameRuntime(
 ) {
     private val closed = atomic(false)
     private val tint = DayNight.Transition()
-    private var desiredTint = DayNight.NONE
+    @Volatile private var desiredTint = DayNight.NONE
     val dayNightSupported get() = !closed.value && DayNight.supported(gba,
         blocked || telemetry.snapshot.value.blocked != null, activeGame)
 
@@ -43,7 +43,7 @@ class GameRuntime(
         tint.step(if (dayNightSupported) desiredTint else DayNight.NONE,
             onField && !map && !FfMenuWatch.battling && battle.gameState == BATTLE_INPUT_NONE, applyTint)
     }
-    private var sampler: GameSampler? = null
+    @Volatile private var sampler: GameSampler? = null
     private val shinyOwner = atomic<GameShinyOdds?>(null)
     val shiny get() = shinyOwner.value
     private val flightOwner = atomic<GameFlight?>(null)
@@ -200,18 +200,19 @@ class GameRuntime(
         }
 
     fun bindCheats(supported: Boolean, openStore: () -> CheatStore?, enabled: () -> Boolean,
-                   submit: (String) -> Unit): GameCheats =
-        cheats ?: GameCheats(supported, openStore, enabled, submit).also {
+                   submit: (String) -> Unit, ds: Boolean = false, refreshOnBind: Boolean = true): GameCheats =
+        cheats ?: GameCheats(supported, openStore, enabled, submit, ds = ds).also {
             cheats = it
-            if (closed.value) it.close() else it.refresh()
+            if (closed.value) it.close() else if (refreshOnBind) it.refresh()
         }
 
-    /** Configure once per loaded game. Capture/delivery use [game]; decode remains on the sampler worker. */
+    /** Configure once per loaded game. Capture uses [game], decode runs on the sampler worker, delivery uses [deliver]. */
     fun startSampling(gameBoy: Boolean, nds: Boolean = false, game: CoroutineDispatcher,
                       current: () -> Boolean, after: (SnapshotView) -> Unit = {}, periodMillis: Long? = null,
                       onShinyFound: (GameShinyAlert.Alert) -> Unit = {},
                       onHuntShiny: (ShinyHunts.Found) -> Unit = {},
-                      onNuzlockeNotices: (List<String>) -> Unit = {}) {
+                      onNuzlockeNotices: (List<String>) -> Unit = {},
+                      deliver: CoroutineDispatcher = game) {
         if (closed.value) return
         check(sampler == null) { "Sampling is already configured for this game" }
         require(periodMillis == null || periodMillis > 0)
@@ -232,7 +233,7 @@ class GameRuntime(
                 after(snapshot)
                 val notices = observeNuzlocke(snapshot)
                 if (notices.isNotEmpty()) onNuzlockeNotices(notices)
-            }).also { if (periodMillis != null) it.startPeriodic(periodMillis) }
+            }, deliver = deliver).also { if (periodMillis != null) it.startPeriodic(periodMillis) }
         battle.changed = ::sample
     }
 
@@ -240,10 +241,10 @@ class GameRuntime(
         nuzlockeGame?.let { Nuzlocke.onSample(it, snapshot) }.orEmpty()
 
     fun shinyAlertSupported(kind: GameKind?): Boolean =
-        !closed.value && optionsAllowed() && !blocked && telemetry.snapshot.value.blocked == null &&
-            (shiny?.supported == true || kind.isDsGame || kind.isGen2 && kind != GameKind.POLISHED_CRYSTAL)
+        !closed.value && !blocked && telemetry.snapshot.value.blocked == null &&
+            (kind.isDsGame || optionsAllowed() && (shiny?.supported == true || kind.isGen2 && kind != GameKind.POLISHED_CRYSTAL))
 
-    fun sample() { if (!closed.value) sampler?.request() }
+    fun sample() { if (!closed.value) sampler?.requestOnGame() }
 
     /** LOAD STATE / RESTART wait while a shiny is on screen (SHINY HUNT's guard). */
     fun loadHeldForShiny(): Boolean = huntGame != null && ShinyHunts.loadHeld()
@@ -256,18 +257,19 @@ class GameRuntime(
         options.cancelDiscovery()
     }
 
-    private var gba = false
+    @Volatile private var gba = false
+    @Volatile private var nds = false
     private var learnedCallback: ((Long, Long) -> Unit)? = null
     private val menu get() = session.menuOpen
     private val map get() = session.mapOpen
-    private var field = 0
+    @Volatile private var field = 0
     val fieldState get() = field
     val riding get() = field and (GameField.AVATAR or GameField.BIKE) == (GameField.AVATAR or GameField.BIKE)
     var settledOnField by mutableStateOf(false)
         private set
     val onField get() = gba && !blocked && FfMenuWatch.onField
-    var readField: () -> Int = { 0 }
-    var blocked = false
+    @Volatile var readField: () -> Int = { 0 }
+    @Volatile var blocked = false
         private set
     @Volatile var baseSpeed = 1f
     @Volatile var fastForward = false
@@ -291,9 +293,10 @@ class GameRuntime(
         bikeSpeed = s.bikeSpeed; surfSpeed = s.surfSpeed
     }
 
-    fun start(romPath: Path, code: String?, crc: Long, gba: Boolean = code != null, areaMapCrc: Long = crc) {
+    fun start(romPath: Path, code: String?, crc: Long, gba: Boolean = code != null, areaMapCrc: Long = crc, nds: Boolean = false) {
         if (closed.value) return
         this.gba = gba
+        this.nds = nds
         shiny?.observe(null)
         resetTint()
         follower?.reset()
@@ -365,11 +368,22 @@ class GameRuntime(
         session.servicePending(work, gba, { true }, applyPatches)
     }
 
-    fun tick(reader: MemoryReader = InProcessReader, wideScene: Int = -1) {
-        val readable = gba && !blocked && telemetry.snapshot.value.blocked == null
-        session.observeScreens(readable, reader = reader)
-        session.observeField(readable && FfMenuWatch.onField && !map, wideScene, battle.gameState, battle.holdPicture)
-        fieldChanged(if (readable && fieldReadable) readField() else 0)
+    fun tick(reader: MemoryReader = InProcessReader, wideScene: Int = -1, dsFieldBits: Int = 0) {
+        val unblocked = !blocked && telemetry.snapshot.value.blocked == null
+        val readable = gba && unblocked
+        val dsReadable = nds && unblocked
+        session.observeScreens(readable, dsMenu = dsReadable && dsFieldBits and GameField.MENU != 0, reader = reader)
+        val onFieldScreen = when {
+            readable -> FfMenuWatch.onField && !map
+            dsReadable -> dsFieldBits and GameField.SCREEN != 0 && dsFieldBits and GameField.TEXT == 0
+            else -> false
+        }
+        session.observeField(onFieldScreen, wideScene, battle.gameState, battle.holdPicture)
+        fieldChanged(when {
+            readable && fieldReadable -> readField()
+            dsReadable -> dsFieldBits
+            else -> 0
+        })
         shiny?.tick()
         stepFollower()
         stepTint()
@@ -378,10 +392,17 @@ class GameRuntime(
     fun fieldChanged(bits: Int) {
         if (closed.value) return
         field = bits
+        val unblocked = !blocked && telemetry.snapshot.value.blocked == null
+        // DS field reads announce cart support through GameField.KNOWN once running.
+        if (nds && unblocked && !fieldReadable && bits and GameField.KNOWN != 0) fieldReadable = true
         // START, dialogue and cutscenes retain the overworld callback. Native field reads know when the game
         // owns its controls or text layer; presentation can step aside without changing queued field-job ownership.
-        val fieldWindow = gba && bits and (GameField.LOCKED or GameField.BATTLE or GameField.WINDOW) != 0
-        settledOnField = !blocked && telemetry.snapshot.value.blocked == null && session.onField && !fieldWindow
+        // A DS game's text box or script menu (the field read's TEXT: an event with the text layer drawn; a warp or a door
+        // alone isn't one) too: the HUD stayed over Black 2's PC text and menu (the user's report, 2026-11-29).
+        val fieldWindow = gba && bits and (GameField.LOCKED or GameField.BATTLE or GameField.WINDOW) != 0 ||
+            nds && bits and (GameField.TEXT or GameField.BATTLE or GameField.MENU) != 0
+        val nextSettled = unblocked && session.onField && !fieldWindow
+        if (settledOnField != nextSettled) settledOnField = nextSettled
         if (!fieldMovesReadable && bits and GameField.AVATAR != 0) fieldMovesReadable = true
     }
     fun resetFieldMoves() { fieldMovesReadable = false }
@@ -397,7 +418,7 @@ class GameRuntime(
 
     /** Common uncapped value is infinity; each renderer converts its own pacing sentinel. */
     fun speed(): Float = if (battle.holdPicture) Float.POSITIVE_INFINITY else
-        smartSpeed(requestedSpeedNow(), battle.gameState, menu, map)
+        smartSpeed(requestedSpeedNow(), battle.gameState, menu, map, waiting = nds && field and GameField.BATTLE_INPUT != 0)
 
     /** Native hosts call after stopping the core or between frames; patch cleanup may touch the core. */
     fun close() {

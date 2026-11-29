@@ -11,7 +11,7 @@ endif()
 
 get_filename_component(ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 get_filename_component(MELONDS_DIR "${ROOT}/third_party/melonds" ABSOLUTE)
-set(APP ${ROOT}/app/src/main/cpp/nds)
+set(APP ${ROOT}/shared/src/commonMain/cpp/nds)
 
 # melonDS's core library alone: no Qt frontend, no OpenGL, no GDB stub.
 set(BUILD_QT_SDL OFF CACHE BOOL "" FORCE)
@@ -94,12 +94,15 @@ target_include_directories(pokedaisy_ds_libretro PRIVATE
     ${ROOT}/linux/dsperate
     ${ROOT}/linux                                             # hud.h / quick_menu.h
     ${MELONDS_DIR}/src                                      # sha1/sha1.h (the ROM's digest names the companion)
-    ${ROOT}/windows/include                                   # android/log.h
     ${ROOT}/third_party/dsperate-lr/include                   # libretro.h
     ${ROOT}/third_party/armgba/libretro/deps/libretro-common/include)
 target_link_libraries(pokedaisy_ds_libretro PRIVATE core pd_ds_presentation ZLIB::ZLIB)
 set_target_properties(pokedaisy_ds_libretro PROPERTIES PREFIX "" OUTPUT_NAME "pokedaisy_ds_libretro")
 
+if(WIN32)
+    # android/log.h and the Windows stand-ins for the POSIX calls the app's engine sources use.
+    target_include_directories(pokedaisy_ds_libretro PRIVATE ${ROOT}/windows/include)
+endif()
 if(MINGW)
     # The app's engine sources are POSIX-flavoured (localtime_r, ...): windows/include's shims, as the DSperate core gets.
     target_compile_options(pokedaisy_ds_libretro PRIVATE -include ${ROOT}/windows/include/pd_win_compat_cxx.h)
@@ -108,4 +111,9 @@ if(MINGW)
     target_compile_options(pd_ds_presentation PRIVATE -include ${ROOT}/windows/include/pd_win_compat_cxx.h)
     # A core the host loads with SDL_LoadObject: no libgcc/libstdc++ DLLs to carry beside it.
     target_link_options(pokedaisy_ds_libretro PRIVATE -static-libgcc -static-libstdc++)
+endif()
+if(NOT WIN32)
+    # The shared DS engine sources' android/log.h shim; the host's own sources use the portable 3ds/core headers.
+    target_include_directories(pokedaisy_ds_libretro PRIVATE ${ROOT}/linux/include)
+    target_include_directories(pd_ds_presentation PRIVATE ${ROOT}/linux/include)
 endif()

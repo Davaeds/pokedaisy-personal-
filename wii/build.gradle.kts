@@ -8,6 +8,21 @@ plugins {
 
 val dolphin = rootProject.file("third_party/dolphin")
 
+// Never the console's keys in a build we hand out: Dolphin carries the Wii common key in its source, and hook.cmake
+// refuses to build while it's there. `pokedaisy.wiiLocalKeys=true` (a Gradle property or local.properties) lets a
+// build that stays on this machine through, and no release / benchmark build takes it (docs/plans/battle-revolution.md;
+// scripts/check_dolphin_patch.py checks these lines stay).
+val wiiLocalKeys = (providers.gradleProperty("pokedaisy.wiiLocalKeys").orNull
+    ?: rootProject.file("local.properties").takeIf { it.exists() }?.readLines()
+        ?.firstOrNull { it.trim().startsWith("pokedaisy.wiiLocalKeys=") }?.substringAfter("="))
+    ?.trim()?.toBoolean() ?: false
+gradle.taskGraph.whenReady {
+    val handedOut = allTasks.firstOrNull { Regex("(?i)release|benchmark|bundle").containsMatchIn(it.name) && !it.name.startsWith("buildCMake") }
+    if (wiiLocalKeys && handedOut != null) {
+        throw GradleException("pokedaisy.wiiLocalKeys is for local debug builds only: ${handedOut.path} would carry Dolphin's built-in Wii keys")
+    }
+}
+
 // Dolphin's Sys folder, less what an app without Dolphin's UI or other languages' title lists never reads.
 val dolphinSys = tasks.register<Sync>("dolphinSys") {
     from(dolphin.resolve("Data/Sys")) {
@@ -37,6 +52,7 @@ android {
                     "-DUSE_DISCORD_PRESENCE=OFF", "-DUSE_UPNP=OFF", "-DUSE_RETRO_ACHIEVEMENTS=OFF",
                     "-DENABLE_LLVM=OFF", "-DENCODE_FRAMEDUMPS=OFF", "-DENABLE_CUBEB=OFF",
                 )
+                if (wiiLocalKeys) arguments += "-DPK_WII_LOCAL_KEYS=ON"
                 // Only ours: Dolphin's own Android library (`main`) and its hooks aren't wanted.
                 targets += "pk_wii"
             }

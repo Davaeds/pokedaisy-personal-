@@ -41,6 +41,11 @@ int main(int argc, char** argv) {
     CHECK(pk_api_call_safe());
     CHECK(pk_api_call(0x03004001, 1, 2, 3, 4) == 10);
     CHECK(!memcmp(regs, arm->gprs, sizeof regs));
+    // 6-argument AAPCS call (r0-r3 + [sp+0], [sp+4]): sum all six args and verify SP/registers restored.
+    const uint8_t sum6[] = {0x40,0x18,0x80,0x18,0xC0,0x18,0x00,0x99,0x40,0x18,0x01,0x99,0x40,0x18,0x70,0x47};
+    CHECK(pk_api_write(0x03004000, sum6, sizeof sum6));
+    CHECK(pk_api_call6(0x03004001, 1, 2, 3, 4, 5, 6) == 21);
+    CHECK(!memcmp(regs, arm->gprs, sizeof regs));
     // Unsigned r0 is distinct from the failure sentinel -1.
     const uint8_t maximum[] = {0,0x20,0xC0,0x43,0x70,0x47};
     CHECK(pk_api_write(0x03004000, maximum, sizeof maximum));

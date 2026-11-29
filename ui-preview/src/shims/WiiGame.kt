@@ -6,3 +6,4 @@ class WiiGameActivity : androidx.activity.ComponentActivity() {
         const val EXTRA_DISC = "disc"
     }
 }
+

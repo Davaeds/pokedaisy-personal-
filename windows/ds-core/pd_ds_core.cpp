@@ -72,6 +72,9 @@ bool wideEnabled = false;
 bool haveFrame = false;
 bool hudHost = false;   // the frontend draws the field HUD itself (PD_ENV_SET_HUD), at the window's pixels
 bool companionHost = false;   // the frontend shows the companion as a window over the game (PD_ENV_SET_COMPANION)
+bool webOn = false;     // the host's web companion is on: it takes a companion panel every frame (PD_ENV_WEB_COMPANION)
+bool webWasDown = false;
+std::vector<uint32_t> webPanel; // the page's companion, 341 x 256, while the PC shows the game
 int presentedW = PK_NDS_W, presentedH = PK_NDS_H * 2;   // the frame the frontend has (the overlay's size while it shows)
 std::vector<uint32_t> canvas;   // the frame as it goes out (XRGB8888)
 std::vector<uint32_t> scratch;  // a wide view asked for while the camera may have stopped
@@ -374,6 +377,20 @@ void compose()
         overlay_hud_native(&hud);
         env_cb(PD_ENV_SET_HUD, &hud);
     }
+    // The web page's companion: the PC's own frame while the companion has it, else the companion drawn into the page's
+    // fixed 341 x 256 panel. Either way the page never sees the game.
+    if (webOn && env_cb) {
+        if (overlay_open()) {
+            pd_companion_panel panel {canvas.data(), outW, outH};
+            env_cb(PD_ENV_SET_COMPANION_PANEL, &panel);
+        } else if ((frameNo & 1) == 0) {
+            int pw = 0, ph = 0;
+            if (overlay_web_panel(webPanel, pw, ph) && !webPanel.empty()) {
+                pd_companion_panel panel {webPanel.data(), pw, ph};
+                env_cb(PD_ENV_SET_COMPANION_PANEL, &panel);
+            }
+        }
+    }
     presentedW = outW;
     presentedH = outH;
     video_cb(canvas.data(), outW, outH, outW * (int) sizeof(uint32_t));
@@ -606,6 +623,20 @@ RETRO_API void retro_run(void)
     const uint32_t eaten = overlay_keys(heldInput & ~lastInputMask, heldInput);
     lastInputMask = heldInput;
     pk_ndsm_set_keys(read_keys() & ~overlay_to_ds(eaten));
+    // The web page's second screen: its taps work the companion itself, never the game's touch screen or buttons, and
+    // the companion it shows is drawn whether or not the PC has it open.
+    pd_web_companion web {};
+    bool webFf = false;
+    if (env_cb) env_cb(RETRO_ENVIRONMENT_GET_FASTFORWARDING, &webFf);
+    webOn = env_cb && env_cb(PD_ENV_WEB_COMPANION, &web) && web.enabled && !webFf;
+    overlay_web(webOn);
+    if (webOn && !overlay_open()) {
+        overlay_web_touch(web.x * 341 / 65535, web.y * 256 / 65535, web.down != 0);
+        webWasDown = web.down != 0;
+    } else if (webWasDown) {
+        overlay_web_touch(0, 0, false); // the PC took the companion, the page went away, or a fast-forward: let the tap go
+        webWasDown = false;
+    }
     overlay_tick(pk_ndsm_field_bits());
     const bool showing = overlay_open();
     // R2: the bottom screen on show, at its own size, until pressed again (the touch screen, for a game that asks for it).
@@ -736,6 +767,8 @@ RETRO_API void retro_unload_game(void)
         pd_companion none {};
         env_cb(PD_ENV_SET_COMPANION, &none);
     }
+    webOn = false;
+    overlay_web(false);
     quickFf = false;
     // A save the game is still writing ("SAVING...") finishes first, as the app does before it stops a DS game: else
     // the newer slot is left half written.

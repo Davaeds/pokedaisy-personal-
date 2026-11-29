@@ -74,11 +74,13 @@ class SettingRow(
     val labelWeight: Float? = null,
     val setting: SharedSetting? = null,
     val requiresGameSupport: Boolean = false,
+    /** The [subtitle] stays with DESCRIPTIONS hidden: a row that can't be understood without it (MY LOOK's SIDE BARS). */
+    val alwaysSubtitle: Boolean = false,
     val onClick: () -> Unit,
 ) {
     /** The same row with another [subtitle] (SETTINGS FOR's "Set for this game only"). */
     fun withSubtitle(subtitle: String?) = SettingRow(label, value, badge, header, enabled, labelBadge, labelIcon, iconPixels,
-        subtitle, keywords, opensPage, featured, slider, labelWeight, setting, requiresGameSupport, onClick)
+        subtitle, keywords, opensPage, featured, slider, labelWeight, setting, requiresGameSupport, alwaysSubtitle, onClick)
 }
 
 /**
@@ -120,6 +122,8 @@ val FLAGGED_SETTING_KEYWORDS: Map<String, String> = mapOf(
     "RELAY" to "co-op coop server relay address url self hosted",
     "RELAY ONLY" to "co-op coop privacy hide ip address relay only",
     "PLAY TOGETHER ONLY" to "co-op coop lock together story wait partner both players new game only",
+    // CLOUD SYNC (FeatureFlags.cloudSync): to SETTING_KEYWORDS with docs/manual-drafts/cloud-sync.md when the flag goes.
+    "CLOUD SYNC" to "cloud sync backup online saves another device phone google account login sign in drive friends trade settings",
 )
 
 /**
@@ -128,7 +132,7 @@ val FLAGGED_SETTING_KEYWORDS: Map<String, String> = mapOf(
  * itself is matched in the language on screen too.
  */
 val SETTING_KEYWORDS: Map<String, String> = mapOf(
-    "CLOUD SYNC" to "cloud sync backup online saves another device phone google account login sign in drive friends trade settings",
+    "GAME KITS" to "kit kits pdkit add support unsupported game hack rom hack mod community file official",
     "MENU BAR" to "games tools settings rail nav navigation bar sidebar side bar position move left right top bottom",
     "MENU BAR SIZE" to "compact smaller icons only rail nav navigation",
     "ScreenScraper" to "scraper scraping media artwork art box art boxart covers screenshots logos wheel fanart videos synopsis",
@@ -137,6 +141,7 @@ val SETTING_KEYWORDS: Map<String, String> = mapOf(
     "NEW LAYOUT" to "several layouts multiple layouts another layout save layout custom",
     "DELETE LAYOUT" to "remove layout forget layout reset layout custom",
     "HELP" to "manual docs documentation guide how to faq instructions",
+    "SEND A BUG REPORT" to "bug report log logs logcat diagnostics problem issue crash freeze white screen black screen send support code",
     "DISCORD" to "discord server community chat support help contact report bug feedback ideas suggestions developers dev",
     "FF" to "fast forward turbo speed up",
     "DUAL-SCREEN LAUNCHER" to "frontend launcher two screens dual screen media game list swap",
@@ -179,11 +184,12 @@ val SETTING_KEYWORDS: Map<String, String> = mapOf(
     "SINGLE SCREEN" to "one screen single screen dual screen multitask multitasking second screen free other apps window modal popup",
     "SPEED OPTIONS" to "scene speeds battle speed text speed menu speed ff mode ff music fast forward smart steady",
     "DISPLAY OPTIONS" to "status bar shaders filter overlay border frame companion position portrait",
-    "THEME" to "colors colours look background skin style themes cherry rainbow ocean mint lavender sunset forest lemon holiday seasonal christmas halloween easter valentine lunar new year limited",
+    "THEME" to "colors colours look background skin style themes cherry rainbow ocean mint lavender sunset forest lemon navigator nav orange holiday seasonal christmas halloween easter valentine lunar new year limited",
     "FPS / CPU" to "fps frame rate framerate cpu usage performance speed overlay counter 60",
     "DARK MODE" to "dark night black theme light colors appearance auto system",
     "FONT TYPE" to "font text letters typeface readable reading pixel smooth bold system small legible modern",
     "FONT SIZE" to "font size text size bigger smaller larger small medium large zoom readable scale letters more sizes custom percent slider tiny huge",
+    "CUSTOMIZE" to "customize customise personalize personalise wizard guide tour walkthrough make it yours look setup set up appearance style preview step by step",
     "MY LOOK" to "my look customize customise personalize custom theme themes json create theme make theme theme editor export share theme pack zip animated moving gif webp live wallpaper own font fonts ttf otf upload import background wallpaper picture photo image app background companion background",
     "COMPANION BACKGROUND" to "companion background wallpaper picture photo image custom my picture behind tabs",
     "VIEW" to "view look style modern retro smooth pixel design ui interface appearance new rounded",
@@ -210,6 +216,7 @@ val SETTING_KEYWORDS: Map<String, String> = mapOf(
     "BATTLE STYLE" to "battle screen look theme gen 4 gen 5 platinum black white buttons design",
     "BATTLE INFO" to "hide battle info suggestions ratings effectiveness buttons only clean",
     "ACHIEVEMENT POPUPS" to "retroachievements cheevos achievements notifications notices popup unlock fanfare sound quiet hide",
+    "RAOfflineProxy" to "retroachievements cheevos achievements offline proxy no internet no connection airplane plane wifi queue sync pending unlocks",
     "PROGRESS POPUPS" to "retroachievements cheevos achievements notifications notices popup progress counter quiet hide",
     "CHALLENGE ICONS" to "retroachievements cheevos achievements leaderboard tracker badge badges corner hide icons overlay",
     "BATTLE VIEW" to "battle tab default info buttons suggestions best picks first opens",
@@ -285,12 +292,12 @@ val SETTINGS_GROUPS: List<Pair<String, List<String>>> = listOf(
     "ON THE GAME" to listOf("HUD", "BATTLE BUTTONS", "HIDE BATTLE MENU"),
     "SCREENS" to listOf("COMPANION VIEW", "COMPANION BUTTON", "SWAP SCREENS", "SINGLE SCREEN", "FOLD LAYOUT", "TABLETOP CONTROLS"),
     "DS" to listOf("DS LAYOUT", "DS TOUCH SCREEN", "DS RESOLUTION", "DS CPU BOOST", "DS CORE"),
-    "LOOK" to listOf("VIEW", "THEME", "IN GAME", "DARK MODE", "FONT TYPE", "FONT SIZE", "MY LOOK", "MENU BAR", "MENU BAR SIZE", "COMPANION BACKGROUND"),
+    "LOOK" to listOf("CUSTOMIZE", "VIEW", "THEME", "IN GAME", "DARK MODE", "FONT TYPE", "FONT SIZE", "MY LOOK", "MENU BAR", "MENU BAR SIZE", "COMPANION BACKGROUND"),
     "BATTLE" to listOf(
         "BATTLE INFO", "BATTLE HINTS", "BATTLE VIEW", "BATTLE STYLE", "ONE-TAP MOVES", "LAST BALL", "FOE IVS", "BATTLE FOCUS",
     ),
     "COMPANION" to listOf(BATTLE_PAGE, "SPOILERS", "TAB BAR", "HOME TAB", "MAP OPENS ON", "CLICK SOUND", "POKéMON PICTURES", "ITEM POPUPS", "TWEAKS"),
-    "ACHIEVEMENTS" to listOf("RetroAchievements", "CHALLENGE ICONS", "ACHIEVEMENT POPUPS", "PROGRESS POPUPS"),
+    "ACHIEVEMENTS" to listOf("RetroAchievements", "CHALLENGE ICONS", "ACHIEVEMENT POPUPS", "PROGRESS POPUPS", "RAOfflineProxy"),
     "LIBRARY" to emptyList(),
     "CONTROLS" to emptyList(),
     "CO-OP" to emptyList(),
@@ -624,7 +631,7 @@ fun TabRail(
     /** The tabs' text size against a GBA pixel. */
     textScale: Float = 1f,
     onSelect: (Int) -> Unit,
-) {
+) { KeepCaps {
     val small = rememberGbaTextMetrics(textScale)
     // A MENU STYLE: folder tabs on the window's left side, touching, the open one running into the window (MODERN: its own
     // smooth folder tabs, square where they meet the window, a hair apart).
@@ -660,7 +667,7 @@ fun TabRail(
             else GroupTab(label, i == selected, small, tabMin) { onSelect(i) }
         }
     }
-}
+}}
 
 /** Explanatory text in its own small window, above a page's list (top-screen Settings' pages). */
 @Composable
@@ -681,9 +688,9 @@ fun PageHint(text: String, m: GbaTextMetrics, small: GbaTextMetrics) {
 @Composable
 private fun FolderTab(
     label: String, selected: Boolean, m: GbaTextMetrics, minHeight: androidx.compose.ui.unit.Dp, focusable: Boolean, onClick: () -> Unit,
-) {
+) { KeepCaps {
     val u = m.u
-    val style = OptionColors.style ?: return GroupTab(label, selected, m, minHeight, onClick)
+    val style = OptionColors.style ?: return@KeepCaps GroupTab(label, selected, m, minHeight, onClick)
     val layers = OptionColors.listLayers
     val frame = layers.sumOf { it.second }
     // The open tab solid in the header's colour (the user's call, 2026-11-19), the others the section bands' lighter one.
@@ -720,7 +727,7 @@ private fun FolderTab(
         if (selected) GbaText(label, OptionColors.headerText, OptionColors.headerShadow, m, bold = gameBoldLabels())
         else GbaText(label, OptionColors.label, OptionColors.labelShadow, m, bold = gameBoldLabels())
     }
-}
+}}
 
 /** VIEW MODERN's [TabRail] tab: a folder tab on the window's side ([drawModernFolderTab]), the open one the window's paper
  * with blue words, the others a pale blue with the list's. */
@@ -813,7 +820,7 @@ private fun GroupedRowsList(
     val subtitleLine = if (gameScale == 1f) m.lineHeight else subtitleMetrics(m).lineHeight + m.u * 2
     // DESCRIPTIONS hidden ([SettingsLook]): rows go without their grey line.
     val descriptions = SettingsLook.descriptions
-    fun subtitleOf(row: SettingRow) = row.subtitle?.takeIf { descriptions }
+    fun subtitleOf(row: SettingRow) = row.subtitle?.takeIf { descriptions || row.alwaysSubtitle }
     fun heightOf(row: SettingRow) = (if (subtitleOf(row) != null) rowHeight + subtitleLine else rowHeight + m.u * ONE_LINE_ROW_EXTRA)
         // A big icon: its size and a few pixels over and under it.
         .let { if (row.iconPixels > 0) maxOf(it, m.u * (row.iconPixels + 8)) else it }
@@ -910,7 +917,7 @@ fun GroupTitleLine(label: String, m: GbaTextMetrics, first: Boolean, modifier: M
 @Composable
 internal fun StyledGroupTitle(
     label: String, m: GbaTextMetrics, first: Boolean, style: com.pokedaisy.app.companion.ui.theme.UiStylePalette, modifier: Modifier,
-) {
+) { KeepCaps {
     val u = m.u
     val fill = OptionColors.tint(style.sectionFill)
     val small = rememberGbaTextMetrics(1f)
@@ -922,7 +929,7 @@ internal fun StyledGroupTitle(
             .drawBehind { drawPixelRoundRect(fill, radius = u.toPx() * 3, step = u.toPx()) }
             .padding(horizontal = u * 6, vertical = u * 2),
     )
-}
+}}
 
 /** GBA pixels added under a [GroupedRows] row without a subtitle. */
 private const val ONE_LINE_ROW_EXTRA = 2
@@ -1073,33 +1080,58 @@ fun fontSizeSlider(changed: () -> Unit = {}) = com.pokedaisy.app.companion.ui.th
 fun fontOption(label: String): com.pokedaisy.app.companion.ui.theme.FontChoice? =
     com.pokedaisy.app.companion.ui.theme.AppFonts.menu().firstOrNull { it.label == label }
 
-/** THEME's pick-list: a disc in three slices of the theme's colours (its windows' band, its page's glow, its values), drawn
- * before its name; RAINBOW's in three of its colours. */
+/** THEME's pick-list: a tiny window in the theme's colours before its name - its title band across the top (the windows' band),
+ * the page's glow inside, two short lines of text in its value colour; RAINBOW's band, lines in three of its colours. A window
+ * rather than stripes: three upright stripes in a circle read as a country's flag (the user's call, 2026-11-28). */
 fun themeSwatch(label: String): (@androidx.compose.runtime.Composable () -> Unit)? {
     val spec = (com.pokedaisy.app.companion.ui.theme.APP_THEMES + com.pokedaisy.app.companion.ui.theme.SEASONAL_THEMES +
         com.pokedaisy.app.companion.ui.theme.CustomLook.themes)
         .firstOrNull { it.label == label } ?: return null
-    val colors = if (spec.rainbow) listOf(Color(0xFFE83838), Color(0xFF40B048), Color(0xFF3C88E0))
-    else {
-        val band = com.pokedaisy.app.companion.ui.theme.themedStylePalette(
+    val band: Color
+    val page: Color
+    val lines: List<Color>
+    if (spec.rainbow) {
+        band = Color(0xFFE83838)
+        page = Color(0xFFF8F8F8)
+        lines = listOf(Color(0xFF40B048), Color(0xFF3C88E0))
+    } else {
+        band = com.pokedaisy.app.companion.ui.theme.themedStylePalette(
             com.pokedaisy.app.companion.ui.theme.UiStyle.SUMMARY_MINT, false, spec.hue, accent = spec.accentHue,
+            deepBands = spec.tabLook == com.pokedaisy.app.companion.ui.theme.TabLook.NAV,
         )?.titleFill ?: Color(0xFF3D6FE0)
-        listOf(band, spec.blobs.firstOrNull() ?: spec.page, spec.value)
+        page = spec.blobs.firstOrNull() ?: spec.page
+        lines = listOf(spec.value, spec.value)
     }
-    return {
-        val modern = modernView
-        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-            val d = size.minDimension
-            val tl = androidx.compose.ui.geometry.Offset((size.width - d) / 2f, (size.height - d) / 2f)
-            val box = androidx.compose.ui.geometry.Size(d, d)
-            // A disc (pixel-stepped in RETRO: corners are pixel art there), three stripes of the colours inside it.
-            val disc = if (modern) androidx.compose.ui.graphics.Path().apply { addOval(androidx.compose.ui.geometry.Rect(tl, box)) }
-            else pixelRoundRectPath(box, d / 2f, gbaPixelPx(), tl)
-            clipPath(disc) {
-                colors.forEachIndexed { i, c -> drawRect(c, tl + androidx.compose.ui.geometry.Offset(d * i / 3f, 0f), androidx.compose.ui.geometry.Size(d / 3f + 1f, d)) }
+    return { ThemeWindowSwatch(band, page, lines) }
+}
+
+/** [themeSwatch]'s drawing: a square window, rounded (pixel-stepped in RETRO, where corners are pixel art). */
+@androidx.compose.runtime.Composable
+private fun ThemeWindowSwatch(band: Color, page: Color, lines: List<Color>) {
+    val modern = modernView
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        val d = size.minDimension
+        val tl = androidx.compose.ui.geometry.Offset((size.width - d) / 2f, (size.height - d) / 2f)
+        val box = androidx.compose.ui.geometry.Size(d, d)
+        val radius = d * 0.2f
+        val window = if (modern) androidx.compose.ui.graphics.Path().apply {
+            addRoundRect(androidx.compose.ui.geometry.RoundRect(androidx.compose.ui.geometry.Rect(tl, box), radius, radius))
+        } else pixelRoundRectPath(box, radius, gbaPixelPx(), tl)
+        fun at(x: Float, y: Float) = tl + androidx.compose.ui.geometry.Offset(d * x, d * y)
+        fun sz(w: Float, h: Float) = androidx.compose.ui.geometry.Size(d * w, d * h)
+        drawPath(window, page)
+        clipPath(window) {
+            drawRect(band, at(0f, 0f), sz(1f, 0.3f))
+            // Two lines of "text", the second longer, like a label and its value.
+            val widths = listOf(0.4f, 0.58f)
+            widths.forEachIndexed { i, w ->
+                val c = lines[i.coerceAtMost(lines.lastIndex)]
+                if (modern) drawRoundRect(c, at(0.18f, 0.46f + i * 0.22f), sz(w, 0.12f),
+                    androidx.compose.ui.geometry.CornerRadius(d * 0.06f))
+                else drawRect(c, at(0.18f, 0.46f + i * 0.22f), sz(w, 0.12f))
             }
-            drawPath(disc, Color(0x33000000), style = androidx.compose.ui.graphics.drawscope.Stroke(maxOf(1f, d / 18f)))
         }
+        drawPath(window, Color(0x33000000), style = androidx.compose.ui.graphics.drawscope.Stroke(maxOf(1f, d / 18f)))
     }
 }
 

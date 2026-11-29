@@ -142,8 +142,8 @@ Java_com_pokedaisy_app_MgbaCore_pkFinishSave(JNIEnv* env, jobject thiz, jint max
     return pk_api_finish_save(maxFrames);
 }
 
-/** CLOUD SYNC's copy while a game runs: only a save the game isn't writing. A DS game always says yes (melonDS
- * rewrites its whole file non-atomically, so its save goes up when the game closes or sleeps). */
+/** CLOUD SYNC's copy while a game runs: only a save the game isn't writing.
+ * DS saves sync when the game closes or sleeps. */
 JNIEXPORT jboolean JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkSaveDirty(JNIEnv* env, jobject thiz) {
     if (pk_nds_active()) return JNI_TRUE;
@@ -369,6 +369,17 @@ Java_com_pokedaisy_app_MgbaCore_pkWideAddDerived(JNIEnv* env, jobject thiz, jint
     return ok ? JNI_TRUE : JNI_FALSE;
 }
 
+// A built-in EXPAND row's addresses (a game kit's start): null when the tables have no ROM with this CRC32. Any thread.
+JNIEXPORT jintArray JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkWideRow(JNIEnv* env, jobject thiz, jint crc) {
+    int32_t row[64];
+    int n = pk_api_wide_addr_count();
+    if (n <= 0 || n > 64 || !pk_api_wide_row((uint32_t) crc, row, n)) return NULL;
+    jintArray out = (*env)->NewIntArray(env, n);
+    if (out) (*env)->SetIntArrayRegion(env, out, 0, n, (const jint*) row);
+    return out;
+}
+
 // WIDE: the window to draw from the next frame on, in the frame's pixels (its top-left (0, 0)); w 0 = none.
 JNIEXPORT void JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkWideSetView(JNIEnv* env, jobject thiz, jint x, jint y, jint w, jint h) {
@@ -494,6 +505,13 @@ Java_com_pokedaisy_app_MgbaCore_pkCallSafe(JNIEnv* env, jobject thiz) {
 JNIEXPORT jlong JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkCall(JNIEnv* env, jobject thiz, jlong fn, jint a0, jint a1, jint a2, jint a3) {
     return (jlong) pk_api_call((uint32_t) fn, (uint32_t) a0, (uint32_t) a1, (uint32_t) a2, (uint32_t) a3);
+}
+
+JNIEXPORT jlong JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkCall6(JNIEnv* env, jobject thiz, jlong fn, jint a0, jint a1, jint a2, jint a3,
+                                        jint a4, jint a5) {
+    return (jlong) pk_api_call6((uint32_t) fn, (uint32_t) a0, (uint32_t) a1, (uint32_t) a2, (uint32_t) a3,
+                                (uint32_t) a4, (uint32_t) a5);
 }
 
 // FREE FLIGHT (pk_flight.h): the game's functions through pk_call.
@@ -1150,6 +1168,26 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsWildRates(JNIEnv* env, jobject thiz, jintAr
     jint* t = (*env)->GetIntArrayElements(env, triples, NULL);
     pk_nds_set_wild_rates((const int32_t*) t, len / 3);
     (*env)->ReleaseIntArrayElements(env, triples, t, JNI_ABORT);
+}
+
+// A game kit's DS cart (pk_nds_set_kit_port): its base (0 clears it), header code and revision, its port words. Before
+// the game starts. False = refused.
+JNIEXPORT jboolean JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkNdsKitPort(JNIEnv* env, jobject thiz, jint base, jstring code, jint revision, jintArray words) {
+    if (base == 0 || !code || !words) return pk_nds_set_kit_port(0, NULL, 0, NULL, 0) ? JNI_TRUE : JNI_FALSE;
+    const char* c = (*env)->GetStringUTFChars(env, code, NULL);
+    if (!c) return JNI_FALSE;
+    char head[4] = { 0 };
+    size_t n = strlen(c);
+    memcpy(head, c, n < 4 ? n : 4);
+    (*env)->ReleaseStringUTFChars(env, code, c);
+    if (n != 4) return JNI_FALSE;
+    jsize len = (*env)->GetArrayLength(env, words);
+    jint* w = (*env)->GetIntArrayElements(env, words, NULL);
+    if (!w) return JNI_FALSE;
+    int ok = pk_nds_set_kit_port(base, head, revision, (const uint32_t*) w, len);
+    (*env)->ReleaseIntArrayElements(env, words, w, JNI_ABORT);
+    return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT void JNICALL

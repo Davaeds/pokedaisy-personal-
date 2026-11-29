@@ -23,6 +23,11 @@ class PokeDaisyApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Bug reports' log (Diagnostics): this process's log kept on the device from its first line.
+        Diagnostics.start(this)
+        BugReports.flushQueued(this)
+        // The 3DS core may be a download (NativePacks): where to look for it.
+        com.pokedaisy.app.n3ds.N3dsNative.attach(this)
         // Before anything reads the settings the next release's batches change.
         FeatureFlags.applyBatches(this)
         // The data code reads the emulator through MgbaCore (companion/data/EmulatorCore.kt).
@@ -36,6 +41,12 @@ class PokeDaisyApp : Application() {
         // THEME and DARK MODE are saved in the app's Prefs.
         com.pokedaisy.app.companion.ui.theme.ThemeStore.current =
             com.pokedaisy.app.companion.ui.theme.PrefsThemeStore(Prefs(this))
+        // The look a player starts on, decided once: a new install on VIEW MODERN, an update keeps its view and is asked about
+        // CUSTOMIZE on the Library (FirstLook). Before anything reads the look.
+        val freshInstall = runCatching {
+            packageManager.getPackageInfo(packageName, 0).let { it.firstInstallTime == it.lastUpdateTime }
+        }.getOrDefault(false)
+        com.pokedaisy.app.companion.FirstLook.settle(Prefs(this), freshInstall)
         com.pokedaisy.app.companion.ui.DocsSources.current = StoreDocsSource(this)
         // The screens' fonts (Pixel Operator and its fallbacks, the manual's, a game's own) from the app's assets.
         com.pokedaisy.app.companion.ui.theme.FontSource.current = AndroidFonts(this)
@@ -78,13 +89,19 @@ class PokeDaisyApp : Application() {
         AudioEffects.load(prefs)
         // TOUCH CONTROLS > SKIN: Delta skins' PDF / PNG pictures.
         com.pokedaisy.app.companion.ui.SkinImages.decode = SkinBitmaps::decode
-        com.pokedaisy.app.companion.data.onGameIdentified = { kind, how -> CrashReports.gameIdentified(kind, how) }
+        com.pokedaisy.app.companion.data.onGameIdentified = { kind, how ->
+            CrashReports.gameIdentified(kind, how)
+            Diagnostics.gameIdentified(kind, how)
+        }
         SaveBackups.settings = SaveBackups.Settings.from(prefs)
         ScreenScraperClient.enabled = FeatureFlags.screenScraper(this)
         // CLOUD SYNC (hidden): its sign-in read back, if the flag is on and the build has the project's keys.
         com.pokedaisy.app.cloud.Cloud.init(this)
         FeatureFlags.applyBlocked(this)
         FeatureFlags.applyMysteryDungeon(this)
+        FeatureFlags.applySaveEditorHacks(this)
+        // Game kits (FeatureFlags.gameKits): the kept ones read into the registry the Poller and the library look in.
+        runCatching { GameKitFiles.load(this) }
         // LIGHT COMPANION: the player's pick, and AUTO's verdict (a device that looks weak, or whose buttons came late before).
         com.pokedaisy.app.companion.LightCompanion.mode = com.pokedaisy.app.companion.LightCompanionMode.of(prefs.lightCompanion)
         com.pokedaisy.app.companion.LightCompanion.deviceWeak = prefs.lightCompanionMeasured || DevicePerformance.looksWeak(this)

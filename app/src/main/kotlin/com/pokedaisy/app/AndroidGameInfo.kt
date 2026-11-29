@@ -25,6 +25,8 @@ object AndroidGameInfo {
         val linked = RomFolder.isLinked(prefs, rom)
         val blocked = com.pokedaisy.app.companion.data.BlockedGames.forSha1(sha1)
         val supported = if (hashes) CompanionSupport.isSupported(rom) else null
+        // A game kit (docs/plans/game-kits.md): under its author's name, and the game isn't ours to support.
+        val kit = if (hashes && supported == false) runCatching { CompanionSupport.kitFor(rom) }.getOrNull() else null
         val bestEffort = if (supported == false && blocked == null) com.pokedaisy.app.companion.data.BestEffortStore.load(sha1) else null
         val bestEffortAs = bestEffort?.let { com.pokedaisy.app.companion.data.BestEffort.candidate(it.id)?.title }
 
@@ -33,6 +35,8 @@ object AndroidGameInfo {
             add(tr("GAME") to (game ?: tr("Unknown")))
             add(tr("SECOND SCREEN") to when {
                 !hashes -> pending
+                kit != null && kit.official -> tr("With an official game kit: {0}", kit.info.name)
+                kit != null -> tr("With a game kit: {0} by {1}", kit.info.name, kit.info.author)
                 blocked != null -> tr("Removed at its developer's request")
                 supported == true -> tr("Supported")
                 bestEffort != null && bestEffort.full -> tr("Supported (best effort, as {0})", bestEffortAs ?: "?")
@@ -72,11 +76,11 @@ object AndroidGameInfo {
                 GameInfoDetails.states(states, ::dateLabel),
                 Section("RetroAchievements", achievementRows(rom, hashes)),
             ),
-            supportUrl = if (supported == false && bestEffort?.full != true && blocked == null) RomSupportRequest.url(rom, sha1) else null,
+            supportUrl = if (supported == false && bestEffort?.full != true && blocked == null && kit == null) RomSupportRequest.url(rom, sha1) else null,
             bestEffortSha1 = sha1.takeIf { bestEffort != null },
             gamePick = sha1?.takeIf { supported == false && blocked == null && code != null && com.pokedaisy.app.companion.data.BestEffort.canTry(code) }
                 ?.let { GamePick(it, code!!, bestEffort?.id) },
-            blocked = blocked,
+            blocked = blocked.takeIf { kit == null },
         )
     }
 

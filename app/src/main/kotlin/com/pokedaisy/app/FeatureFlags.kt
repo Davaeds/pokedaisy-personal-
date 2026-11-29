@@ -16,7 +16,7 @@ import java.io.File
 object FeatureFlags {
     /**
      * ScreenScraper: game media for the library and the launcher, Settings > ScreenScraper, setup's GAME MEDIA step and
-     * the update's "set it up?" popup. Off until the app has its own developer login (every call needs one); marker
+     * the update's "set it up?" popup. On for 1.7.0 (every call needs the app's developer login, a build secret); marker
      * `screenscraper`. Read into [ScreenScraperClient.enabled] when the process and the library start.
      */
     fun screenScraper(context: Context): Boolean =
@@ -38,8 +38,19 @@ object FeatureFlags {
     /** The third ([com.pokedaisy.app.companion.FlaggedFeatures.shinyHunt]): the HUNT tab; marker `shiny-hunt`. */
     fun shinyHunt(context: Context): Boolean = BuildConfig.FEATURE_SHINY_HUNT || marker(context, "shiny-hunt")
 
+    /**
+     * Game kits (docs/plans/game-kits.md): Settings > LIBRARY > GAME KITS, the library's ADD A GAME KIT, kits read by the
+     * Poller ([com.pokedaisy.app.companion.kits.GameKitRegistry]) and official kits fetched. Off: none of it shows, kits
+     * already added are kept but not read. Marker `game-kits`.
+     */
+    fun gameKits(context: Context): Boolean = BuildConfig.FEATURE_GAME_KITS || marker(context, "game-kits")
+
     /** The fourth ([com.pokedaisy.app.companion.FlaggedFeatures.spoilerFree]): SPOILERS; marker `spoiler-free`. */
     fun spoilerFree(context: Context): Boolean = BuildConfig.FEATURE_SPOILER_FREE || marker(context, "spoiler-free")
+
+    /** The MISSIONS tab ([com.pokedaisy.app.companion.FlaggedFeatures.missions]): a game's own mission log; marker
+     * `missions`. On for 1.7.0 (2026-11-29, the user's call). */
+    fun missions(context: Context): Boolean = BuildConfig.FEATURE_MISSIONS || marker(context, "missions")
 
     /** Both batches into [com.pokedaisy.app.companion.FlaggedFeatures]: at the process's start, before anything reads the
      * settings they change, and again as the library, Settings and a game start (a marker added meanwhile). */
@@ -50,7 +61,15 @@ object FeatureFlags {
         com.pokedaisy.app.companion.FlaggedFeatures.homeTab = homeTab(context)
         com.pokedaisy.app.companion.FlaggedFeatures.shinyHunt = shinyHunt(context)
         com.pokedaisy.app.companion.FlaggedFeatures.spoilerFree = spoilerFree(context)
+        com.pokedaisy.app.companion.FlaggedFeatures.missions = missions(context)
     }
+
+    /**
+     * RAOfflineProxy (docs/plans/raofflineproxy.md, achievements/RaOfflineProxy.kt): RetroAchievements through that app's
+     * local proxy while it runs, so unlocks earned offline are queued there and sent later. On by default since it was
+     * tried on the Thor (2026-11-29); `-Ppokedaisy.raProxy=false` builds without it, marker `ra-proxy`.
+     */
+    fun raProxy(context: Context): Boolean = BuildConfig.FEATURE_RA_PROXY || marker(context, "ra-proxy")
 
     /** CO-OP: the link to a paired partner, its Settings group and invite links. Off until it ships; marker `coop`. */
     fun coop(context: Context): Boolean = BuildConfig.FEATURE_COOP || marker(context, "coop")
@@ -63,18 +82,32 @@ object FeatureFlags {
 
     /**
      * CLOUD SYNC: every game's save in the project's Firebase, its Settings pages, the library's cloud tags and the check
-     * before a game starts. On by default since it shipped (`-Ppokedaisy.cloudSync=false` hides it); marker `cloudsync`.
+     * before a game starts. Off by default (the user's call for 1.7.0: `-Ppokedaisy.cloudSync=true`); marker `cloudsync`.
      * Only hides the screens: the server lets in only the accounts on its invite list ([com.pokedaisy.app.cloud.CloudConfig]).
      */
     fun cloudSync(context: Context): Boolean = BuildConfig.FEATURE_CLOUDSYNC || marker(context, "cloudsync")
 
     /**
      * Pokémon Mystery Dungeon (Red Rescue Team, Explorers of Sky / Time / Darkness): detected and read, with screens of its
-     * own (TEAM / DUNGEON / JOBS); off, the library calls them NOT SUPPORTED and nothing is read. Off until it ships;
-     * `-Ppokedaisy.mysteryDungeon=true` or the marker `mysterydungeon`. Read into
+     * own (TEAM / DUNGEON / JOBS); off, the library calls them NOT SUPPORTED and nothing is read. On for 1.7.0;
+     * `-Ppokedaisy.mysteryDungeon=false` builds without it, or the marker `mysterydungeon`. Read into
      * [com.pokedaisy.app.companion.data.PmdRed.enabled] when the process, the library and a game start.
      */
     fun mysteryDungeon(context: Context): Boolean = BuildConfig.FEATURE_MYSTERY_DUNGEON || marker(context, "mysterydungeon")
+
+    /**
+     * ROM hacks' saves in the SAVE EDITOR and what's built on it (TRADE SAVES, COLLECTION, MISSING, PAL PARK, POKé TRANSFER,
+     * cloud trades, the web's rules sheets): off, only retail carts (and carts edited in place under retail's layout) read.
+     * On for 1.7.0 (2026-11-29, the user's call); `-Ppokedaisy.saveEditorHacks=false` builds without it, or the marker
+     * `save-editor-hacks`. Read into [com.pokedaisy.app.companion.data.save.SaveEditorHacks.enabled] when the process, the
+     * library, the editor and a game start.
+     */
+    fun saveEditorHacks(context: Context): Boolean = BuildConfig.FEATURE_SAVE_EDITOR_HACKS || marker(context, "save-editor-hacks")
+
+    /** [saveEditorHacks] into [com.pokedaisy.app.companion.data.save.SaveEditorHacks.enabled]. */
+    fun applySaveEditorHacks(context: Context) {
+        com.pokedaisy.app.companion.data.save.SaveEditorHacks.enabled = saveEditorHacks(context)
+    }
 
     /** [mysteryDungeon] into [com.pokedaisy.app.companion.data.PmdRed.enabled]. */
     fun applyMysteryDungeon(context: Context) {

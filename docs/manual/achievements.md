@@ -3,7 +3,7 @@ title: RetroAchievements
 summary: Earn RetroAchievements while you play, see the game's set and leaderboards on the companion, and why it's softcore only.
 section: companion
 order: 10
-keywords: [cheevos, ra, achievements, trophies, login, account, sign in, points, hardcore, softcore, leaderboard, shiny odds]
+keywords: [cheevos, ra, achievements, trophies, login, account, sign in, points, hardcore, softcore, leaderboard, shiny odds, offline, proxy, raofflineproxy, no internet]
 ---
 
 [RetroAchievements](https://retroachievements.org) is a free community site that adds achievements to old games: "beat the first gym without a healing item", "catch every Pokémon on this route" and so on. PokeDaisy has it built in. Sign in once, and achievements unlock as you play, pop up on the companion and count towards your account on the site, like they would in RetroArch.
@@ -28,7 +28,7 @@ You sign in on the top screen because typing needs a keyboard, and the bottom sc
 
 RetroAchievements recognises a ROM by its exact contents, so only ROMs it knows have achievements. The retail games (FireRed, Emerald and the others) have sets, as do some popular hacks like Unbound. A patched or rebuilt ROM usually doesn't, even if it's based on a game that does.
 
-This works with any game, not only the ones the companion supports, and with Game Boy and DS games too. A DS game has the same achievements whether you keep its ROM loose or in an archive.
+This works with any game, not only the ones the companion supports, and with Game Boy and DS games too, on Android, iPhone and iPad. A DS game has the same achievements whether you keep its ROM loose or in an archive.
 
 To check a game before playing it, long-press it in the library and open `INFO`. Its RetroAchievements section says whether there's a set for that exact ROM and, when you're signed in, how many achievements you've unlocked in it. See [Library](library.md).
 
@@ -54,6 +54,8 @@ The title shows how many you've unlocked and your points out of the total. The l
 The funnel button opens a filter: `SHOW ALL`, `LOCKED ONLY` or `UNLOCKED ONLY`.
 
 If the tab says `NO ACHIEVEMENTS FOR THIS ROM`, RetroAchievements doesn't know this exact file. It shows the ROM's hash, which you can look up on the site.
+
+If it says `NO ACHIEVEMENTS FOR THIS VERSION`, RetroAchievements knows the game, but its achievements don't run on your version of it (often only the English release has them).
 
 If it says `NO ACHIEVEMENTS YET`, RetroAchievements knows the game, but nobody has made achievements for it so far.
 
@@ -102,3 +104,22 @@ A wild Pokémon pinned from the GUIDE pauses them too, until the battle with it 
 ## When the site can't be reached
 
 If you're offline when a game starts, you stay signed in. A notice says the achievements are off for now, so you know nothing unlocks until the site is back. The app keeps trying again by itself (more and more slowly, up to every few minutes) and turns them on once it gets through, and the companion's tab says it can't reach RetroAchievements. Tap `TRY AGAIN` on the tab or in Settings to try right away.
+
+## Playing offline with RAOfflineProxy
+
+[RAOfflineProxy](https://raofflineproxy.com) is a free app that lets you earn achievements without a connection. It runs a small helper on your device that keeps a copy of each game's achievements, so the set still loads when you're offline, and it holds on to what you unlock until you're back online, then sends it to RetroAchievements for you. It's softcore only, like PokeDaisy.
+
+1. Install RAOfflineProxy. For now it only starts its proxy when an emulator it already knows is installed too, such as RetroArch: if you don't have one, install RetroArch as well (you don't have to use it).
+2. Open RAOfflineProxy and tap Start proxy.
+3. Open PokeDaisy, signed in to RetroAchievements. The first time it sees the proxy running, it asks whether to use it. Tap `USE IT`.
+4. Play a game once while you're online, so RAOfflineProxy keeps a copy of its achievements and your sign-in. After that, the game's achievements work offline too.
+
+You can turn it on or off any time: on the top screen in Settings > `RetroAchievements`, under `OFFLINE`, or on the companion in `SETTINGS` under `ACHIEVEMENTS`. The `RAOfflineProxy` row only shows while the app is installed. Its grey line tells you what's going on: whether the proxy is running, whether you're offline, and how many unlocks are waiting to be sent.
+
+PokeDaisy checks for the proxy as it starts and every half minute or so after, and only uses it while it's running. If you stop the proxy in the middle of a game, PokeDaisy goes back to talking to RetroAchievements itself, and picks the proxy up again once you start it.
+
+Don't swipe RAOfflineProxy away in your recent apps: on many devices that stops its proxy until you open it again, and then nothing is kept while you're offline. Press HOME to leave it instead.
+
+Your choice is tied to the RAOfflineProxy app you have installed. If it's ever replaced by one from someone else, PokeDaisy stops using it and asks you again.
+
+While you play offline, the site doesn't see your play time, and your unlocks and leaderboard entries show up on your profile only once they've been sent.

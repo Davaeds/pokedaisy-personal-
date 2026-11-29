@@ -6,7 +6,9 @@ import org.junit.Assert.assertFalse
 
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
+import java.io.File
 import java.util.zip.CRC32
 
 /**
@@ -209,6 +211,82 @@ class WildPinTest {
         val fish = must(WildPin.pin(41, 1, 2, 0, WildPin.Slots(0x08570000L, fishBytes, WildPin.Method.FISHING)))
         assertEquals(WildPin.Method.FISHING, fish.method)
         assertEquals(WildPin.Method.LAND, must(WildPin.pin(10, 3, 19, 0, slots)).method)
+    }
+
+    @Test
+    fun offeredOnPokeemeraldExpansionMultiSetTables() {
+        assertTrue(WildPin.offered(GUIDE_TABLES_HEART_AND_SOUL))
+        assertTrue(WildPin.offered(GUIDE_TABLES_TMT2))
+        assertTrue(WildPin.offered(GUIDE_TABLES_TEAM_ROCKET_V3))
+        assertTrue(WildPin.offered(GUIDE_TABLES_WISHES))
+        // Custom wildLayout hacks remain excluded even if wildSets were set.
+        assertFalse(WildPin.offered(GUIDE_TABLES_IMPERIUM))
+        assertFalse(WildPin.offered(GUIDE_TABLES_HEART_AND_SOUL.copy(wildLayout = WildLayout(stride = 24))))
+        assertFalse(WildPin.offered(GUIDE_TABLES_HEART_AND_SOUL.copy(wildHeaders = 0L)))
+    }
+
+    @Test
+    fun multiTimeOfDayPinPatchesAllDistinctTablesAndSpansLevels() {
+        // Day table: species 16 (Lv 2-3) and 163 (Lv 2-3); Night table: species 163 (Lv 4-6) and 19 (Lv 3-4).
+        val dayBytes = ByteArray(48).also { b ->
+            for (i in 0 until 12) {
+                val sp = if (i < 6) 16 else 163
+                b[i * 4] = 2; b[i * 4 + 1] = 3; b[i * 4 + 2] = (sp and 0xFF).toByte(); b[i * 4 + 3] = (sp shr 8).toByte()
+            }
+        }
+        val nightBytes = ByteArray(48).also { b ->
+            for (i in 0 until 12) {
+                val sp = if (i < 6) 163 else 19
+                val mn = if (sp == 163) 4 else 3
+                val mx = if (sp == 163) 6 else 4
+                b[i * 4] = mn.toByte(); b[i * 4 + 1] = mx.toByte(); b[i * 4 + 2] = (sp and 0xFF).toByte(); b[i * 4 + 3] = (sp shr 8).toByte()
+            }
+        }
+        val day = WildPin.Slots(0x0919063CL, dayBytes)
+        val night = WildPin.Slots(0x091905E8L, nightBytes)
+
+        // Species present in both tables: level range spans both (2..6), both tables patched with their own CRCs.
+        val both = must(WildPin.pin(163, 0, 11, 0, listOf(day, night)))
+        assertEquals(2..6, both.minLevel..both.maxLevel)
+        assertEquals(listOf(0x0919063C, 0x091905E8), both.blocks.map { it.addr })
+        assertEquals(CRC32().apply { update(dayBytes) }.value.toInt(), both.blocks[0].crc)
+        assertEquals(CRC32().apply { update(nightBytes) }.value.toInt(), both.blocks[1].crc)
+        assertEquals(2, both.toText().trimEnd().lines().size)
+        assertEquals(listOf(0x08300000, 0x0919063C, 0x091905E8),
+            WildPin.withPin(listOf(WildPin.RomBlock(0x08300000, 1, ByteArray(4))), both).map { it.addr })
+
+        // Daytime-only species still patches both tables so the pin works regardless of in-game clock.
+        val dayOnly = must(WildPin.pin(16, 0, 11, 0, listOf(day, night)))
+        assertEquals(2..3, dayOnly.minLevel..dayOnly.maxLevel)
+        assertEquals(listOf(0x0919063C, 0x091905E8), dayOnly.blocks.map { it.addr })
+
+        // Identical addresses are deduplicated; overlapping distinct addresses and absent species are rejected.
+        val dedup = must(WildPin.pin(16, 0, 11, 0, listOf(day, day, night)))
+        assertEquals(2, dedup.blocks.size)
+        assertNull(WildPin.pin(16, 0, 11, 0, listOf(day, WildPin.Slots(0x09190640L, nightBytes))))
+        assertNull(WildPin.pin(999, 0, 11, 0, listOf(day, night)))
+        assertNull(WildPin.pin(16, 0, 11, 0, emptyList()))
+    }
+
+    @Test
+    fun heartAndSoulReleaseRomRoute29MultiTimeOfDayPin() {
+        val romPath = listOf(
+            RETAIL_ROM_DIR + "Pokemon Heart and Soul (v2.0.6).gba",
+        ).firstOrNull { File(it).isFile }
+        assumeTrue("Heart and Soul v2.0.6 ROM not on this machine", romPath != null)
+        val rom = RomFileReader.load(romPath!!)!!
+        PokedexSource.reader = rom
+        val slotSets = GuideRomSource.pinSlotSets(GUIDE_TABLES_HEART_AND_SOUL, WildPin.Method.LAND, 0, 11)
+        assertEquals(listOf(0x0919063CL, 0x091905E8L), slotSets.map { it.addr })
+        // PIDGEY (16): Day-only on Route 29, patches both Day and Night slot arrays.
+        val pidgey = must(WildPin.pin(16, 0, 11, 0, slotSets))
+        assertEquals(listOf(0x0919063C, 0x091905E8), pidgey.blocks.map { it.addr })
+        assertTrue(pidgey.minLevel in 2..4 && pidgey.maxLevel in pidgey.minLevel..5)
+        // HOOTHOOT (163): present in both Day and Night.
+        val hoothoot = must(WildPin.pin(163, 0, 11, 0, slotSets))
+        assertEquals(2, hoothoot.blocks.size)
+        // Unrelated species (CHIKORITA = 152) is refused.
+        assertNull(WildPin.pin(152, 0, 11, 0, slotSets))
     }
 
     private fun <T> must(v: T?): T = requireNotNull(v)

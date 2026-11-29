@@ -26,6 +26,7 @@ class FieldItemUse(
     override fun marked(itemId: Int) = canTeach(itemId) || support()?.marked(itemId) == true
     override fun picksMon(itemId: Int) = support()?.picksMon(itemId) == true
     override fun picksMove(itemId: Int) = support()?.picksMove(itemId) == true
+    override fun boostsPp(itemId: Int) = support()?.boostsPp(itemId) == true
     override fun canTake() = support()?.canTake == true
     override fun canPc() = support()?.canPc == true
     override fun center(): CenterSupport? {

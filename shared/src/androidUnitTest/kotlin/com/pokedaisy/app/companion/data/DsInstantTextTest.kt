@@ -63,7 +63,7 @@ class DsInstantTextTest {
 
     /** The routine's place is the native call helpers' map's INSTANT TEXT range, so no helper is written over it. */
     @Test fun theRoutineSitsInTheRangeTheCallHelpersKeepClear() {
-        val abi = listOf(File("../app/src/main/cpp/nds/pk_nds_call_abi.h"), File("app/src/main/cpp/nds/pk_nds_call_abi.h"))
+        val abi = listOf(File("../shared/src/commonMain/cpp/nds/pk_nds_call_abi.h"), File("shared/src/commonMain/cpp/nds/pk_nds_call_abi.h"))
             .first { it.isFile }.readText()
         fun define(name: String): Long =
             Regex("""#define $name (0x[0-9A-Fa-f]+)u""").find(abi)?.groupValues?.get(1)?.removePrefix("0x")?.toLong(16)

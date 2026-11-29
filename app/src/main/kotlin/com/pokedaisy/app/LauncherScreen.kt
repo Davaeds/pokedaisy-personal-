@@ -304,7 +304,11 @@ class LoadedMedia(
 }
 
 /** The local facts the media screen adds to ScreenScraper's (or shows alone without them). */
-class LauncherFacts(val label: String, val lastPlayed: String?, val hasSave: Boolean, val signedIn: Boolean)
+/** [platform]: the console's short name for the box art's place when there's no art ("3DS", "GBC"; null = GBA's). */
+class LauncherFacts(
+    val label: String, val lastPlayed: String?, val hasSave: Boolean, val signedIn: Boolean,
+    val platform: String? = null,
+)
 
 /**
  * The swap's motion on one screen: out toward the other screen (down on the main one - the top
@@ -392,7 +396,7 @@ private fun MediaPage(
             if (wide) {
                 // A wide screen (the top one): box art down the left, the rest beside it.
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(m.u * 6)) {
-                    BoxArt(media, m, Modifier.fillMaxHeight().weight(0.4f))
+                    BoxArt(media, facts, m, Modifier.fillMaxHeight().weight(0.4f))
                     Column(Modifier.weight(0.6f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gap)) {
                         Logo(media, facts, m, Modifier.fillMaxWidth().height(logoHeight))
                         Row(Modifier.fillMaxWidth().weight(0.55f), horizontalArrangement = Arrangement.spacedBy(gap)) {
@@ -407,7 +411,7 @@ private fun MediaPage(
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
                     Logo(media, facts, m, Modifier.fillMaxWidth().height(logoHeight))
                     Row(Modifier.fillMaxWidth().weight(0.56f), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                        BoxArt(media, m, Modifier.fillMaxHeight().weight(0.42f))
+                        BoxArt(media, facts, m, Modifier.fillMaxHeight().weight(0.42f))
                         FactsWindow(media?.info, facts, m, small, Modifier.weight(0.58f).fillMaxHeight())
                     }
                     Row(Modifier.fillMaxWidth().weight(0.44f), horizontalArrangement = Arrangement.spacedBy(gap)) {
@@ -433,9 +437,9 @@ private fun Logo(media: LoadedMedia?, facts: LauncherFacts, m: GbaTextMetrics, m
     }
 }
 
-/** Box art (or the library cover), whole, in a frame; a drawn cartridge without either. */
+/** Box art (or the library cover), whole, in a frame; the console's name in a well without either. */
 @Composable
-private fun BoxArt(media: LoadedMedia?, m: GbaTextMetrics, modifier: Modifier) {
+private fun BoxArt(media: LoadedMedia?, facts: LauncherFacts, m: GbaTextMetrics, modifier: Modifier) {
     val art = media?.box ?: media?.cover ?: media?.cart
     Box(modifier, contentAlignment = Alignment.Center) {
         if (art != null) {
@@ -451,7 +455,7 @@ private fun BoxArt(media: LoadedMedia?, m: GbaTextMetrics, modifier: Modifier) {
                 Modifier.fillMaxWidth(0.7f).aspectRatio(1f).framed(m).background(OptionColors.imageWell),
                 contentAlignment = Alignment.Center,
             ) {
-                GbaText("GBA", OptionColors.muted, OptionColors.mutedShadow, m)
+                GbaText(facts.platform ?: "GBA", OptionColors.muted, OptionColors.mutedShadow, m)
             }
         }
     }

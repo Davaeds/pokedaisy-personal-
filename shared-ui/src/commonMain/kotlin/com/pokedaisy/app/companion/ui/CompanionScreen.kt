@@ -63,6 +63,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.composed
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -84,6 +94,8 @@ import com.pokedaisy.app.companion.data.showsBattle
 import com.pokedaisy.app.companion.data.hasData
 import com.pokedaisy.app.companion.AchievementPopup
 import com.pokedaisy.app.companion.data.activeGame
+import com.pokedaisy.app.companion.data.isGen1
+import com.pokedaisy.app.companion.data.isGen2
 import com.pokedaisy.app.companion.data.withMovesVs
 import com.pokedaisy.app.companion.COMPANION_TABS
 import com.pokedaisy.app.companion.DEFAULT_COMPANION_TABS
@@ -352,6 +364,8 @@ fun CompanionScreen(
                 "GUIDE" -> guide != null || id in cachedTabs
                 "CARD" -> card != null && cardArt?.style == card.style || id in cachedTabs
                 "BOXES" -> snapshot.pcBoxes != null || id in cachedTabs
+                // The game's own mission log (Unbound's), where its config has one.
+                "MISSIONS" -> com.pokedaisy.app.companion.FlaggedFeatures.missions && (snapshot.missions != null || id in cachedTabs)
                 "ACHIEVEMENTS" -> achievements != null
                 // Always there for a game the tracker follows (under MORE); while it's off the tab says so and turns it on.
                 "NUZLOCKE" -> com.pokedaisy.app.companion.Nuzlocke.supports(game)
@@ -370,18 +384,27 @@ fun CompanionScreen(
         // fills the bar. In the tabs' own order.
         // NUZLOCKE switched off isn't a filler: it waits under MORE unless the player put it on the bar.
         // Mystery Dungeon's STATES / ACHIEVEMENTS wait under MORE too: its four own tabs fill the bar (six chips, none squeezed).
+        // ACHIEVEMENTS never fills a gap (the user's call: many games have no set, and the tab is there for every one):
+        // it waits under MORE unless the player put it on the bar.
         val fillers = available.filter {
             (it != "NUZLOCKE" || com.pokedaisy.app.companion.Nuzlocke.on) && (it != "HUNT" || com.pokedaisy.app.companion.ShinyHunts.active != null) &&
+                it != "ACHIEVEMENTS" &&
                 !(game.isPmd && it in PMD_UNDER_MORE)
         }
-        val picked = available.filter { it in chosenTabs }.take(room).let { c -> c + fillers.filter { it !in c }.take(room - c.size) }
+        // Fillers only stand in for chosen tabs this game lacks: a bar the player picked shorter stays shorter (the wizard's
+        // ON THE BAR showed no change otherwise: a tab taken off came straight back as a filler; the user's report, 2026-11-29).
+        val want = chosenTabs.size.coerceAtMost(room)
+        val picked = available.filter { it in chosenTabs }.take(room).let { c -> c + fillers.filter { it !in c }.take(want - c.size) }
         val bar = available.filter { it in picked }
         // The rest open from MORE, left of the gear (still tabs, just without a chip); no MORE chip with none.
         // Tabs go by id ("ITEMS"); the bar shows each game's own word (companionTabLabel).
         val hiddenTabs = available.filter { it !in bar }
         val tabs = buildList {
+            // HOME always first, BATTLE right after it (the user's call, 2026-11-29: BATTLE used to push HOME along).
+            val home = com.pokedaisy.app.companion.HomeTab.ID
+            if (home in bar) add(home)
             if (battle) add("BATTLE")
-            addAll(bar)
+            addAll(bar - home)
             if (hiddenTabs.isNotEmpty()) add("MORE")
             // The gear always ends the bar - but for a screen that has no settings to show (a PC fan game's).
             if (settings != null || !(game.isPcGame || com.pokedaisy.app.companion.data.battleRevolution)) add("SETTINGS")
@@ -533,7 +556,7 @@ fun CompanionScreen(
                 // The game's party art only behind the game's own screens (party, bag, boxes, battle, map, card, the waiting
                 // party); the app's own screens (HOME, SETTINGS, DEX, GUIDE, STATES, MORE...) sit on the theme's backdrop
                 // (the user's call, 2026-11-24: the party art didn't fit them). A Game Boy or 3DS game keeps its own look.
-                val gameArt = game.isGameBoyGame || game.isN3ds || com.pokedaisy.app.companion.data.battleRevolution || current in GAME_ART_TABS || GameStart.waiting && current in WAITING_TABS
+                val gameArt = game.isGameBoyGame || game.isN3ds && CompanionSkins.n3dsOwnLook || com.pokedaisy.app.companion.data.battleRevolution || current in GAME_ART_TABS || GameStart.waiting && current in WAITING_TABS
                 val themeShown by androidx.compose.animation.core.animateFloatAsState(if (gameArt) 0f else 1f, tween(200), label = "theme-backdrop")
                 if (themeShown < 1f) GameBackdrop(game)
                 if (themeShown > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = themeShown }) { ThemeBackdrop() }
@@ -551,6 +574,14 @@ fun CompanionScreen(
                     visible = current == "ITEMS" && hasItemsBackdrop(game),
                     enter = fadeIn(tween(200)), exit = fadeOut(tween(200)), label = "tab-backdrop",
                 ) { ItemsBackdrop(game, Modifier.fillMaxSize()) }
+                // VIEW MODERN's PARTY: X / Y's striped backdrop over the whole tab, in the THEME's colours (the user's call,
+                // 2026-11-29: the party on the whole screen, not in a window).
+                val modernPartyBack = modernView && !game.isGameBoyGame && !game.isPmd && current == "PARTY"
+                val xyBack = modernPartyTint()
+                AnimatedVisibility(
+                    visible = modernPartyBack,
+                    enter = fadeIn(tween(200)), exit = fadeOut(tween(200)), label = "party-backdrop",
+                ) { XyBackdrop(Modifier.fillMaxSize(), xyBack) }
                 // BOXES: the PC screen's peach backdrop, the same way.
                 AnimatedVisibility(
                     visible = current == "BOXES",
@@ -576,10 +607,10 @@ fun CompanionScreen(
                 val gap = if (tight) 3.dp else 4.dp
                 CompositionLocalProvider(LocalTabBarCompact provides barCompact) {
                     Column(
-                        Modifier.fillMaxHeight().width(railW).padding(
+                        Modifier.fillMaxHeight().width(railW).wizardTarget(WizardFocus.TAB_BAR).padding(
                             start = if (barPlace == com.pokedaisy.app.companion.ui.theme.TabBarPlace.RIGHT) (if (tight) 4.dp else 8.dp) else 0.dp,
                             end = if (barPlace == com.pokedaisy.app.companion.ui.theme.TabBarPlace.LEFT) (if (tight) 4.dp else 8.dp) else 0.dp,
-                        ),
+                        ).navDock(),
                         verticalArrangement = Arrangement.spacedBy(gap),
                     ) {
                         tabs.forEachIndexed { i, title ->
@@ -606,10 +637,11 @@ fun CompanionScreen(
                 val barPad = if (tight) 4.dp else 8.dp
                 CompositionLocalProvider(LocalTabBarCompact provides barCompact) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(
+                    // CUSTOMIZE's preview spotlights it on the TAB BAR step.
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).wizardTarget(WizardFocus.TAB_BAR).padding(
                         top = if (barPlace == com.pokedaisy.app.companion.ui.theme.TabBarPlace.TOP) 0.dp else barPad,
                         bottom = if (barPlace == com.pokedaisy.app.companion.ui.theme.TabBarPlace.TOP) barPad else 0.dp,
-                    ),
+                    ).navDock(),
                     horizontalArrangement = Arrangement.spacedBy(if (tight) 3.dp else 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -829,7 +861,25 @@ fun CompanionScreen(
                                         }
                                     }
                                 } else null,
+                                // MOVE to another box, the PC's MOVE PKMN W/O MAIL (Gold, Silver, Crystal).
+                                onMove = if (itemUse?.canMoveBetweenBoxes() == true && pcBoxes.boxes.size > 1) {
+                                    { inBox.getOrNull(lastBoxMon.value)?.let { boxesUi.moving = it } }
+                                } else null,
                             )
+                            val moveMon = boxesUi.moving
+                            if (itemUse != null && moveMon != null) {
+                                BoxMovePicker(pcBoxes, boxIndex, moveMon, onDismiss = { boxesUi.moving = null }, onPick = { to ->
+                                    boxesUi.moving = null
+                                    val slot = pcBoxes.boxes[boxIndex].mons.indexOf(moveMon)
+                                    val boxName = pcBoxes.boxes[to].name
+                                    if (slot >= 0) itemUse.moveBetweenBoxes(boxIndex, slot, moveMon.personality, to) { r ->
+                                        // Gone from this box: back on it, the message over it.
+                                        if (r == com.pokedaisy.app.companion.data.BoxMoveResult.MOVED) boxesUi.open = null
+                                        boxesUi.swapTitle = "MOVE"
+                                        boxesUi.swapMessage = boxMoveMessage(r, moveMon, boxName)
+                                    }
+                                })
+                            }
                             BoxSwapNotice(boxesUi)
                         } else if (paneKey == "BOXES/SWAP" && pcBoxes != null) {
                             val boxIndex = boxesUi.boxOf(pcBoxes)
@@ -889,7 +939,11 @@ fun CompanionScreen(
                         } else if (tab == com.pokedaisy.app.companion.HomeTab.ID) {
                             // HOME (docs/plans/companion-home.md): the player's cards and shortcuts, each opening its tab.
                             val homeCards = com.pokedaisy.app.companion.HomeTab.cards(settings?.homeCards ?: com.pokedaisy.app.companion.HomeTab.DEFAULT_CARDS)
-                            val homeShortcuts = com.pokedaisy.app.companion.HomeTab.shortcuts(settings?.homeShortcuts ?: com.pokedaisy.app.companion.HomeTab.DEFAULT_SHORTCUTS, available)
+                            // NUZLOCKE switched off isn't a shortcut, as it isn't a filler on the bar.
+                            // CUSTOMIZE's preview shows every shortcut picked: its invented game has few of the tabs they open.
+                            val stored = settings?.homeShortcuts ?: com.pokedaisy.app.companion.HomeTab.DEFAULT_SHORTCUTS
+                            val homeShortcuts = if (LocalWizardTargets.current != null) com.pokedaisy.app.companion.HomeTab.places(stored).filter { it.isNotEmpty() }
+                                else com.pokedaisy.app.companion.HomeTab.shortcuts(stored, available.filter { it != "NUZLOCKE" || com.pokedaisy.app.companion.Nuzlocke.on })
                             val fromHome = { id: String -> openTab(id); homeReturn = id }
                             HomeScreen(
                                 snapshot, homeCards, homeShortcuts, card, statusBarShown = statusBar != null, gameName = settings?.gameName.orEmpty(),
@@ -911,9 +965,9 @@ fun CompanionScreen(
                             // behind them, and the full tab area for bigger slots.
                             var swapNotice by remember { mutableStateOf<ItemNotice?>(null) }
                             // Pokemon X: its own party screen's slots (the game's smooth look, not the pixel ones).
-                            if (game.isN3ds) XyPartyScreen(snapshot.party, onMonClick = { detailIndex = snapshot.party.indexOf(it) }, tint = XyTint.forGame(game))
-                            // Battle Revolution: its battle's Pokemon panels in glass.
-                            else if (com.pokedaisy.app.companion.data.battleRevolution) PbrPartyScreen(snapshot.party, onMonClick = { detailIndex = snapshot.party.indexOf(it) })
+                            // A 3DS game: the app's party like every game's (VIEW MODERN: X / Y's pills, in the game's colours on
+                            // GAME COLORS, the theme's on MY THEME; RETRO: the pixel slots). Battle Revolution: its panels in glass.
+                            if (com.pokedaisy.app.companion.data.battleRevolution) PbrPartyScreen(snapshot.party, onMonClick = { detailIndex = snapshot.party.indexOf(it) })
                             else PartyScreen(
                                 snapshot.party, onMonClick = { detailIndex = snapshot.party.indexOf(it) },
                                 onSwap = itemUse?.takeIf { it.canReorderParty() }?.let { use ->
@@ -940,6 +994,7 @@ fun CompanionScreen(
                                     p.options.firstOrNull { it.id == p.current }?.title?.let(::shortGameTitle) ?: tk("NOT SET")
                                 },
                                 onPlaysAs = { pickerOpen = true },
+                                kit = snapshot.kit,
                             )
                             }
                         } else if (tab == "MORE") {
@@ -950,6 +1005,8 @@ fun CompanionScreen(
                                 onConfigure = { settingsUi.page = Page.TABS; openTab("SETTINGS") },
                                 usable = { !snapshot.unsupported || snapshot.blocked != null || it == "ACHIEVEMENTS" },
                             )
+                        } else if (tab == "MISSIONS") {
+                            MissionsScreen(snapshot.missions)
                         } else if (tab == "HUNT") {
                             HuntScreen(snapshot, slots, restart = settings?.let { s -> { s.restartGame() } })
                         } else if (tab == "NUZLOCKE") {
@@ -963,11 +1020,16 @@ fun CompanionScreen(
                             // Draws its own bag-screen panels (folder tabs + list
                             // window) straight over the game backdrop, like PARTY.
                             val tmTables = learnContext?.tables
-                            val tmMoves = rememberLoaded(tmTables, cached = { null }, load = {
-                                tmTables?.let { com.pokedaisy.app.companion.data.MoveLearning.tmMoveNames(it) }
+                            // A Game Boy game's TMs: its TechnicalMachines / TMHMMoves (GbTmMoves), not the GBA tables.
+                            val gb = activeGame.isGen1 || activeGame.isGen2
+                            val gbRom = if (gb) com.pokedaisy.app.companion.data.Gen1Dex.rom else null
+                            val tmMoves = rememberLoaded(gb, activeGame, gbRom, tmTables, cached = { null }, load = {
+                                if (gb) com.pokedaisy.app.companion.data.GbTmMoves.names()
+                                else tmTables?.let { com.pokedaisy.app.companion.data.MoveLearning.tmMoveNames(it) }
                             }).orEmpty()
                             ItemsScreen(
                                 snapshot.items, modifier = Modifier.fillMaxSize(), itemUse = itemUse, tmMoves = tmMoves, party = snapshot.party,
+                                pcItems = snapshot.pcItems,
                                 itemExtra = learnContext?.let { ctx -> { item, text, shadow -> TmLearnersRow(ctx, snapshot.party, item, text, shadow, rememberGbaTextMetrics()) } },
                             )
                         } else if (tab == "BATTLE") {
@@ -1202,6 +1264,8 @@ internal fun companionTabLabel(id: String): String = when (id) {
     "GUIDE" -> tr("GUIDE")
     "NUZLOCKE" -> tr("NUZLOCKE")
     "HUNT" -> tr("HUNT")
+    // The game's own log, in its own word: Unbound's START menu MISSION LOG (its entries Missions), Odyssey's QUESTS, Rhythm's Quest Menu.
+    "MISSIONS" -> if (activeGame == GameKind.ODYSSEY || activeGame == GameKind.RHYTHM) tr("QUESTS") else tr("MISSIONS")
     "CARD" -> tr("CARD")
     "BOXES" -> tr("BOXES")
     "STATES" -> tr("STATES")
@@ -1362,10 +1426,12 @@ private fun ShoulderHint(letter: String, shown: Float, onClick: () -> Unit) {
  * grey when idle, white with the value-red label when selected. RAINBOW gives each a colour by its [slot] in the bar.
  */
 @Composable
-internal fun TabChip(label: String, selected: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, slot: Int = 0, id: String? = null, onClick: () -> Unit) {
+internal fun TabChip(label: String, selected: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, slot: Int = 0, id: String? = null, onClick: () -> Unit) { KeepCaps {
     val m = rememberTabMetrics()
-    val rainbow = OptionColors.rainbow(slot)
-    val key = if (rainbow == null) OptionColors.tabKey(selected) else null
+    // NAVIGATOR: a key of the tab's own colour, white letters (it takes the place of RAINBOW's and the style's keys).
+    val nav = OptionColors.navKey(slot)
+    val rainbow = if (nav != null) null else OptionColors.rainbow(slot)
+    val key = if (rainbow == null && nav == null) OptionColors.tabKey(selected) else null
     // TAB BAR > SHOW AS ICONS: the tab's icon (MORE's pixel tile in RETRO, its glyph in MODERN) where it has one.
     if (id != null && com.pokedaisy.app.companion.ui.theme.CustomLook.tabIcons) {
         val modern = modernView
@@ -1373,33 +1439,35 @@ internal fun TabChip(label: String, selected: Boolean, modifier: Modifier = Modi
         val glyph = if (modern) ModernGlyph.forTab(id) else null
         val pixel = if (!modern) TabIcons.forTab(id) else null
         if (glyph != null || pixel != null) {
-            val tint = if (rainbow != null) rainbow.text else key?.text ?: if (selected) OptionColors.value else OptionColors.label
-            TabChipShell(selected, m, modifier.fillMaxHeight().alpha(if (enabled) 1f else 0.4f).semantics { contentDescription = label }, onClick, enabled, rainbow) {
-                // A GBA pixel an icon pixel in RETRO (crisp); MODERN's glyph a little larger than a capital: its coloured app tile,
-                // or PLAIN ICONS: the glyph / the pixel drawing in the label's one colour.
+            val tint = if (nav != null) NAV_TEXT else if (rainbow != null) rainbow.text else key?.text ?: if (selected) OptionColors.value else OptionColors.label
+            TabChipShell(selected, m, modifier.fillMaxHeight().alpha(if (enabled) 1f else 0.4f).semantics { contentDescription = label }, onClick, enabled, rainbow, nav) {
+                // A GBA pixel an icon pixel in RETRO (crisp); MODERN's glyph a little larger than a capital, in its own colours
+                // with no tile behind it, or PLAIN ICONS: the glyph / the pixel drawing in the label's one colour.
                 val side = m.u * if (LocalTabBarCompact.current) 15 else 22
+                // The open tab's icon in its chip's own text colour (white on the blue key): the colours turned over, so it
+                // stands out of the coloured chip (the user's call, 2026-11-29).
                 when {
-                    glyph != null && plain -> ModernIcon(glyph, tint, Modifier.size(side))
-                    glyph != null -> ModernTile(glyph, Modifier.size(side))
-                    plain -> PixelArt(pixel!!.bitmap, plainPalette(pixel.palette, tint), Modifier.size(m.u * if (LocalTabBarCompact.current) 12 else TabIcons.SIZE))
+                    glyph != null && (plain || selected) -> ModernIcon(glyph, tint, Modifier.size(side))
+                    glyph != null -> ModernColorIcon(glyph, Modifier.size(side))
+                    plain || selected -> PixelArt(pixel!!.bitmap, plainPalette(pixel.palette, tint), Modifier.size(m.u * if (LocalTabBarCompact.current) 12 else TabIcons.SIZE))
                     else -> PixelArt(pixel!!.bitmap, pixel.palette, Modifier.size(m.u * if (LocalTabBarCompact.current) 12 else TabIcons.SIZE))
                 }
             }
-            return
+            return@KeepCaps
         }
     }
-    TabChipShell(selected, m, modifier.fillMaxHeight().alpha(if (enabled) 1f else 0.4f), onClick, enabled, rainbow) {
+    TabChipShell(selected, m, modifier.fillMaxHeight().alpha(if (enabled) 1f else 0.4f), onClick, enabled, rainbow, nav) {
         GbaText(
             label,
-            if (rainbow != null) rainbow.text else key?.text ?: if (selected) OptionColors.value else OptionColors.label,
-            if (rainbow != null) rainbow.shadow else key?.shadow ?: if (selected) OptionColors.valueShadow else OptionColors.labelShadow,
+            if (nav != null) NAV_TEXT else if (rainbow != null) rainbow.text else key?.text ?: if (selected) OptionColors.value else OptionColors.label,
+            if (nav != null) NAV_SHADOW else if (rainbow != null) rainbow.shadow else key?.shadow ?: if (selected) OptionColors.valueShadow else OptionColors.labelShadow,
             m,
             bold = gameBoldLabels(),
             // A long label (NUZLOCKE on a full bar) narrows its letters rather than being cut short.
             modifier = Modifier.narrowToFit(m),
         )
     }
-}
+}}
 
 /**
  * TAB BAR > SHOW AS PLAIN ICONS: a [TabIcons] drawing in one colour, [tint]: its dark outline solid, each other colour
@@ -1425,14 +1493,16 @@ private val plainPalettes = HashMap<Pair<Map<Char, androidx.compose.ui.graphics.
 @Composable
 private fun IconTabChip(icon: List<String>, description: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, slot: Int = 0, side: Boolean = false) {
     val m = rememberTabMetrics()
-    val rainbow = OptionColors.rainbow(slot)
-    val key = if (rainbow == null) OptionColors.tabKey(selected) else null
-    // A side rail's: as wide as the rail (its height its share); the bar's: a fixed width, its height the bar's.
-    val shape = if (side) modifier else modifier.width(SETTINGS_CHIP_WIDTH).fillMaxHeight()
-    TabChipShell(selected, m, shape.semantics { contentDescription = description }, onClick, rainbow = rainbow) {
+    val nav = OptionColors.navKey(slot)
+    val rainbow = if (nav != null) null else OptionColors.rainbow(slot)
+    val key = if (rainbow == null && nav == null) OptionColors.tabKey(selected) else null
+    // A side rail's: as wide as the rail (its height its share); the bar's: square, as wide as the bar is tall (the user's
+    // call, 2026-11-29: HOME, MORE and the gear never stretched).
+    val shape = if (side) modifier else modifier.fillMaxHeight().squareByHeight(SETTINGS_CHIP_WIDTH)
+    TabChipShell(selected, m, shape.semantics { contentDescription = description }, onClick, rainbow = rainbow, nav = nav) {
         PixelIcon(
             icon,
-            color = if (rainbow != null) rainbow.text else key?.text ?: if (selected) OptionColors.value else OptionColors.label,
+            color = if (nav != null) NAV_TEXT else if (rainbow != null) rainbow.text else key?.text ?: if (selected) OptionColors.value else OptionColors.label,
             modifier = Modifier.size(m.u * if (LocalTabBarCompact.current) 15 else 20),
         )
     }
@@ -1447,13 +1517,16 @@ private fun TabChipShell(
     enabled: Boolean = true,
     /** RAINBOW's colour for this chip; null = the OPTION look. */
     rainbow: RainbowColors? = null,
+    /** NAVIGATOR's key colour for this chip ([OptionColors.navKey]); null = not that look. */
+    nav: Color? = null,
     content: @Composable () -> Unit,
 ) {
     val u = m.u
     val noRipple = remember { MutableInteractionSource() }
     val focused by noRipple.collectIsFocusedAsState()
+    val smooth = modernView
     // A style's keys: idle ones stand on an edge, the open one sits down on it (its label a pixel lower).
-    val key = if (rainbow == null) OptionColors.tabKey(selected) else null
+    val key = if (rainbow == null && nav == null) OptionColors.tabKey(selected) else null
     val sink = if (key == null) 0 else if (key.pressed) 1 else 0
     val edge = if (key == null) 0 else if (key.pressed) 1 else 2
     Box(
@@ -1464,7 +1537,8 @@ private fun TabChipShell(
                 // Idle tabs take the list window's frame + grey; the selected
                 // one the title window's white, like the OPTION screen's cursor row.
                 val px = u.toPx()
-                if (key != null) drawKey(key, px, 3 * px)
+                if (nav != null) drawNavKey(nav, selected, px, smooth)
+                else if (key != null) drawKey(key, px, 3 * px)
                 else if (rainbow != null) drawLayeredBox((if (selected) rainbow.selectedFrame else rainbow.frame).inPx(px), rainbow.fill, radius = 3 * px, twoTone = true)
                 else drawLayeredBox(OptionColors.chipLayers.inPx(px), if (selected) OptionColors.tabSelectedFill else OptionColors.tabIdleFill, radius = 3 * px, twoTone = true)
             }
@@ -1661,3 +1735,60 @@ private fun Modifier.bleed(side: androidx.compose.ui.unit.Dp, top: androidx.comp
         val p = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(w, ht))
         layout(c.maxWidth, c.maxHeight) { p.place(-h, -t) }
     })
+
+/** NAVIGATOR's tab letters: white over the key's colour and its dark corner alike, a dark shadow under them. */
+private val NAV_TEXT = Color(0xFFFFFFFF)
+private val NAV_SHADOW = Color(0xFF1A1418)
+
+/** NAVIGATOR's dark dock behind the tab bar (or rail): a charcoal band a little wider than the keys, its top edge lit. */
+private fun Modifier.navDock(): Modifier = composed {
+    if (!OptionColors.navTabs) return@composed this
+    drawBehind {
+        val px = gbaPixelPx()
+        val pad = px * 3
+        val r = Rect(-pad, -pad, size.width + pad, size.height + pad)
+        drawRect(Color(0xFF4E4B48), r.topLeft, r.size)
+        drawRect(Color(0xFF8E8984), r.topLeft, Size(r.width, px * 2))
+        drawRect(Color(0xFFC4BEB6), r.topLeft, Size(r.width, px))
+        drawRect(Color(0xFF2C2A28), Offset(r.left, r.bottom - px), Size(r.width, px))
+    }
+}
+
+/**
+ * NAVIGATOR's tab key: a dark outline, a rim (gold on the open tab, white on the others), the tab's own colour with a shine
+ * over its top, and a dark lower corner cut on a slant. Pixel-stepped corners in RETRO, smooth in MODERN ([smooth]).
+ */
+private fun DrawScope.drawNavKey(color: Color, selected: Boolean, px: Float, smooth: Boolean) {
+    fun box(inset: Float, radius: Float): Path = if (smooth) Path().apply {
+        addRoundRect(RoundRect(Rect(inset, inset, size.width - inset, size.height - inset), CornerRadius(radius)))
+    } else pixelRoundRectPath(Size(size.width - 2 * inset, size.height - 2 * inset), radius, px, Offset(inset, inset))
+    val r = 3 * px
+    drawPath(box(0f, r), NAV_SHADOW)
+    drawPath(box(px, r - px), if (selected) Color(0xFFFFD23C) else Color(0xFFF4F2EC))
+    val face = box(if (selected) 3 * px else 2 * px, (r - 2 * px).coerceAtLeast(px))
+    clipPath(face) {
+        drawRect(if (selected) color else lerp(color, Color.Black, 0.2f))
+        drawRect(Color.White.copy(alpha = if (selected) 0.24f else 0.14f), size = Size(size.width, size.height * 0.42f))
+        val w = size.width
+        val h = size.height
+        val slant = h * 0.9f
+        drawPath(Path().apply {
+            moveTo(w, h * 0.4f)
+            lineTo(w, h)
+            lineTo(w - slant - w * 0.12f, h)
+            lineTo(w - w * 0.12f, h * 0.4f)
+            close()
+        }, Color(0xFF221E24).copy(alpha = 0.92f))
+    }
+}
+
+
+/** As wide as it's tall: the height the row gives it (else [fallback] squared). */
+private fun Modifier.squareByHeight(fallback: androidx.compose.ui.unit.Dp): Modifier = this.then(
+    Modifier.layout { measurable, constraints ->
+        val h = if (constraints.hasBoundedHeight) constraints.maxHeight else fallback.roundToPx()
+        val side = h.coerceIn(constraints.minWidth, if (constraints.hasBoundedWidth) constraints.maxWidth else h)
+        val p = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(side, h))
+        layout(side, h) { p.place(0, 0) }
+    },
+)

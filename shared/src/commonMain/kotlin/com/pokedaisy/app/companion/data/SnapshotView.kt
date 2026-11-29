@@ -31,7 +31,7 @@ data class MonView(
     val weaknesses: List<TypeMatchup> = emptyList(),
     val resistances: List<TypeMatchup> = emptyList(),
     val immunities: List<TypeMatchup> = emptyList(),
-    /** Party mons on FireRed/Emerald: EXP within the current level; null = unknown. */
+    /** Party mons: EXP within the current level; null = unknown. */
     val exp: ExpProgress? = null,
     /** Party mons: the personality value (see [Mon.personality]); 0 = unknown. */
     val personality: Long = 0,
@@ -80,7 +80,8 @@ fun expProgress(species: Int, level: Int, exp: Long?): ExpProgress? {
     if (activeGame != GameKind.FIRERED && activeGame != GameKind.EMERALD && !activeGame.isGen1 &&
         activeGame != GameKind.ORANGE_ISLANDS && activeGame != GameKind.RECHARGED_YELLOW &&
         activeGame != GameKind.MARIOMON && activeGame != GameKind.TEAM_ROCKET && activeGame != GameKind.WISHES && activeGame != GameKind.CERULEUM && activeGame != GameKind.GEN3_EVOLVED && activeGame != GameKind.HNS_LEGENDS && activeGame != GameKind.RECORDKEEPERS &&
-        activeGame != GameKind.DREAMSTONE && activeGame != GameKind.MONOMYTH &&
+        activeGame != GameKind.DREAMSTONE && activeGame != GameKind.MONOMYTH && activeGame != GameKind.MERCURY &&
+        !activeGame.usesMappedExpansion &&
         // Crystal's growth rates for its 251 are Gen 3's, byte for byte, and its curves the same formulas (CrystalDecodeTest);
         // Crystal Clear, Gold and Silver kept Crystal's base data (gen_gen2_tables.py checks it).
         !activeGame.isGen2) return null
@@ -130,6 +131,9 @@ fun expProgress(species: Int, level: Int, exp: Long?): ExpProgress? {
         else if (activeGame == GameKind.BROWN) gen1GrowthRatesBrown.getOrNull(species)
         // Dreamstone Mysteries too (expansion's curves are vanilla's; its rates from gSpeciesInfo, gen_expansion_tables.py).
         else if (activeGame == GameKind.DREAMSTONE) growthRatesDreamstone.getOrNull(species)?.takeIf { it <= 5 }
+        // Crestfall and Petalburg Dynasty keep the six Gen 3 curves. Only use rates from populated species records.
+        else if (activeGame.usesMappedExpansion) mappedExpansionText?.takeIf { species in it.species }
+            ?.growthRates?.getOrNull(species)?.toInt()
         // A randomized retail ROM's own (UPR can standardize the curves): read from its gBaseStats; and a FireRed hack's
         // that grew the species list (Let's Go: 987 ids).
         else (runningRandomized?.growthRates ?: runningFireRedHack?.growthRates ?: runningEmeraldHack?.growthRates ?: gen3GrowthRates)
@@ -192,6 +196,9 @@ data class GamePickerView(
     val declined: Boolean = false,
 )
 
+/** The game kit a game is read with: shown on PLAYS AS and in INFO, under its author's name, never the app's. */
+data class KitView(val id: String, val name: String, val author: String, val official: Boolean)
+
 data class SnapshotView(
     val connected: Boolean,
     val error: String? = null,
@@ -203,6 +210,8 @@ data class SnapshotView(
     val bestEffort: BestEffortView? = null,
     /** WHICH GAME IS THIS? - set for every ROM the app doesn't know that's a Gen 3 base game. */
     val gamePicker: GamePickerView? = null,
+    /** Read through a game kit (docs/plans/game-kits.md): which one; null = the app's own support. */
+    val kit: KitView? = null,
     val frameCounter: Long = 0,
     val inBattle: Boolean = false,
     val isDoubleBattle: Boolean = false,
@@ -222,6 +231,8 @@ data class SnapshotView(
     val battlePlayer: List<MonView> = emptyList(),
     val battleOpponent: List<MonView> = emptyList(),
     val items: List<ItemView> = emptyList(),
+    /** The PC's item storage (the BAG's PC view); null = not read for this game. */
+    val pcItems: List<ItemView>? = null,
     // v3 telemetry only (0/NONE on an older ROM) - see BATTLE_INPUT_* in
     // Telemetry.kt. This ~1Hz snapshot is enough to gate the touch battle
     // UI's enabled/disabled look; actual sequencing timing uses the separate
@@ -244,6 +255,8 @@ data class SnapshotView(
     val mapNum: Int = 0,
     /** Event flags / vars and the ROM tables behind HERE / NEXT BOSS; null = not for this game. */
     val progress: SaveProgress? = null,
+    /** The game's own mission log (the MISSIONS tab); null = the game has none (or it isn't read yet). */
+    val missions: MissionLog? = null,
     /** A Repel's steps left where the reader has them itself (a DS game, [Telemetry.repelSteps]); null = see [progress]. */
     val repelSteps: Int? = null,
     /** [Telemetry.regionMapTile]: the player's region-map tile where the reader has it (a DS game's Town Map block). */
@@ -301,14 +314,15 @@ fun MonView.withMovesVs(foe: MonView): MonView = withMovesVs(listOf(foe))
 
 /** [withMovesVs] against every one of [targets] (a double battle's two). */
 fun MonView.withMovesVs(targets: List<MonView>): MonView = copy(moves = moves.map { mv ->
-    val atk = typeIdOf(mv.type)
+    val atk = moveTypeFor(mv.name, typeIdOf(mv.type), types.map(::typeIdOf))
     // A status move's verdict says nothing: the chart only rates damage (GitHub #90).
     if (mv.power == 0) return@map mv.copy(vs = emptyList())
     mv.copy(vs = targets.map { foe ->
         val t = foe.types.map(::typeIdOf)
         val t1 = t.getOrElse(0) { TYPE_NONE }
         val t2 = t.getOrElse(1) { TYPE_NONE }
-        val pct = if (atk != TYPE_NONE && t1 != TYPE_NONE) moveMultiplierPct(mv.name, atk, t1, t2) else 100
+        val t3 = t.getOrElse(2) { TYPE_NONE }
+        val pct = if (atk != TYPE_NONE && t1 != TYPE_NONE) moveMultiplierPct(mv.name, atk, t1, t2, t3) else 100
         MoveVsFoe(foe.name, formatMultiplier(pct), pct)
     })
 })
@@ -323,13 +337,13 @@ private const val REGION_MAP_TILE_SIZE = 8
 /** Games with their own region but no map-section table yet: vanilla Kanto's
  * names and map would be wrong there, so the Map tab says so instead (until
  * [RomRegionMap] has read the ROM's own). */
-private val gamesWithoutRegionData = setOf(GameKind.ODYSSEY)
+private val gamesWithoutRegionData = setOf(GameKind.ODYSSEY, GameKind.MERCURY)
 
 fun lookupLocation(regionMapSectionId: Int): LocationView {
     // A FireRed-engine hack's own map, read from its ROM, over the bundled
     // tables; FireRed itself keeps those (they carry its title-cased names).
     val rom = if (readsRomRegionMap) RomRegionMap.current else null
-    if (rom == null && activeGame in gamesWithoutRegionData) return LocationView("", null, 0, 0, 0, 0)
+    if (rom == null && (activeGame in gamesWithoutRegionData || activeGame.usesMappedExpansion)) return LocationView("", null, 0, 0, 0, 0)
     val images = rom?.images ?: activeRegionMapImages
     val info = (rom?.sections ?: activeMapSecData)[regionMapSectionId]
         ?: return LocationView(
@@ -378,7 +392,8 @@ fun partyMonView(m: Mon): MonView {
     val st = activeSpeciesTypeData[m.species]
     val type1 = st?.type1 ?: TYPE_NONE
     val type2 = st?.type2 ?: TYPE_NONE
-    val matchups = typeMatchups(type1, type2)
+    val type3 = st?.type3 ?: TYPE_NONE
+    val matchups = typeMatchups(type1, type2, type3)
     val moves = m.moves.toList().mapIndexedNotNull { idx, moveId ->
         if (moveId == 0) null
         else {
@@ -404,7 +419,7 @@ fun partyMonView(m: Mon): MonView {
         hp = m.hp,
         maxHp = m.maxHp,
         status = statusLabel(m.status),
-        types = monTypes(type1, type2),
+        types = monTypes(type1, type2, type3),
         iconAsset = if (isEgg) spriteAsset("pokemon", eggIcon) else monIconAsset(m.species, m.shiny, m.genderSymbol == GENDER_SYMBOL_FEMALE),
         genderSymbol = m.genderSymbol,
         moves = moves,
@@ -504,8 +519,9 @@ fun buildSnapshotView(t: Telemetry): SnapshotView {
                 if (moveId == 0) null
                 else {
                     val info = lookupMove(moveId)
-                    val vs = if (info.power == 0) emptyList() else opponents.map { foe ->
-                        val pct = if (info.type != TYPE_NONE) moveMultiplierPct(info.name, info.type, foe.type1, foe.type2) else 100
+                    val atk = moveTypeFor(info.name, info.type, listOf(b.type1, b.type2, b.type3))
+                    val vs = if (info.power == 0 || activeGame == GameKind.MERCURY) emptyList() else opponents.map { foe ->
+                        val pct = if (atk != TYPE_NONE) moveMultiplierPct(info.name, atk, foe.type1, foe.type2, foe.type3) else 100
                         MoveVsFoe(speciesName(foe.species), formatMultiplier(pct), pct)
                     }
                     MoveView(info.name, typeName(info.type), b.pp[idx], info.power, vs, id = moveId)
@@ -515,7 +531,7 @@ fun buildSnapshotView(t: Telemetry): SnapshotView {
                 personality = b.personality,
                 species = b.species, name = speciesName(b.species), level = b.level,
                 hp = b.hp, maxHp = b.maxHp, status = statusLabel(b.status1),
-                types = monTypes(b.type1, b.type2),
+                types = monTypes(b.type1, b.type2, b.type3),
                 iconAsset = monIconAsset(b.species, b.shiny, female(b)),
                 moves = moves,
                 stats = statsFor(b, t.party, usedParty),
@@ -526,7 +542,7 @@ fun buildSnapshotView(t: Telemetry): SnapshotView {
 
         // Kept separate from battlePlayer so the normal INFO page doesn't change.
         fun focusCopy(b: BattleMon, mon: MonView): MonView {
-            val matchups = typeMatchups(b.type1, b.type2)
+            val matchups = typeMatchups(b.type1, b.type2, b.type3)
             return mon.copy(
                 abilityId = b.ability,
                 heldItem = if (b.stats == null) null else if (b.item == 0) "" else itemName(b.item),
@@ -540,12 +556,12 @@ fun buildSnapshotView(t: Telemetry): SnapshotView {
 
         fun buildOpponentMon(b: BattleMon, prefer: Int = -1): MonView? {
             if (b.species == 0) return null
-            val matchups = typeMatchups(b.type1, b.type2)
+            val matchups = typeMatchups(b.type1, b.type2, b.type3)
             return MonView(
                 personality = b.personality,
                 species = b.species, name = speciesName(b.species), level = b.level,
                 hp = b.hp, maxHp = b.maxHp, status = statusLabel(b.status1),
-                types = monTypes(b.type1, b.type2),
+                types = monTypes(b.type1, b.type2, b.type3),
                 iconAsset = monIconAsset(b.species, b.shiny, female(b)),
                 // The foe's moveset (battle INFO's FOE MOVES); verdicts against
                 // the player's battlers are worked out where they're shown.
@@ -581,17 +597,16 @@ fun buildSnapshotView(t: Telemetry): SnapshotView {
             .map(::foeIndex)
     }
 
-    val items = (0 until t.itemCount.coerceAtMost(t.items.size)).map { i ->
-        val it = t.items[i]
-        ItemView(
-            it.itemId,
-            itemName(it.itemId),
-            it.quantity,
-            spriteAsset("items", it.itemId),
-            it.pocket,
-            itemDescription(it.itemId),
-        )
-    }
+    fun itemView(it: Item) = ItemView(
+        it.itemId,
+        itemName(it.itemId),
+        it.quantity,
+        spriteAsset("items", it.itemId),
+        it.pocket,
+        itemDescription(it.itemId),
+    )
+    val items = (0 until t.itemCount.coerceAtMost(t.items.size)).map { itemView(t.items[it]) }
+    val pcItems = t.pcItems?.map(::itemView)
 
     return SnapshotView(
         connected = true,
@@ -609,12 +624,14 @@ fun buildSnapshotView(t: Telemetry): SnapshotView {
         battlePlayer = battlePlayer,
         battleOpponent = battleOpponent,
         items = items,
+        pcItems = pcItems,
         battleActiveBattler = t.battleActiveBattler,
         battleInputState = t.battleInputState,
         pokedex = t.pokedex,
         mapGroup = t.mapGroup,
         mapNum = t.mapNum,
         progress = t.progress,
+        missions = t.missions,
         repelSteps = t.repelSteps,
         regionMapTile = t.regionMapTile,
         townsVisited = t.townsVisited,
@@ -623,17 +640,20 @@ fun buildSnapshotView(t: Telemetry): SnapshotView {
             val st = activeSpeciesTypeData[m.species]
             val type1 = st?.type1 ?: TYPE_NONE
             val type2 = st?.type2 ?: TYPE_NONE
-            val matchups = typeMatchups(type1, type2)
+            val type3 = st?.type3 ?: TYPE_NONE
+            val matchups = typeMatchups(type1, type2, type3)
             MonView(
                 species = m.species, name = speciesName(m.species), level = m.level,
                 hp = m.hp, maxHp = m.maxHp, status = statusLabel(m.status),
-                types = monTypes(type1, type2),
+                types = monTypes(type1, type2, type3),
                 iconAsset = spriteAsset("pokemon", m.species),
                 moves = moveViews(m.moves, m.pp),
                 weaknesses = matchups.weaknesses,
                 resistances = matchups.resistances,
                 immunities = matchups.immunities,
                 stats = m.stats,
+                // POKéMON PICTURES / VIEW MODERN draw a shiny one in its shiny colours (FOE TEAM, the summary's column).
+                shiny = m.shiny && !m.isEgg,
             )
         },
         enemyActive = t.enemyActive,

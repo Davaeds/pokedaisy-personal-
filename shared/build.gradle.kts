@@ -1,3 +1,5 @@
+import java.nio.file.Files
+import java.nio.file.LinkOption
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 
@@ -16,10 +18,30 @@ val sharedJvmFixtures = rootDir.resolve("test-fixtures")
 // So the iOS compile needs a Mac; the Android build never runs it.
 val pkCoreDir = layout.buildDirectory.dir("pkcore")
 val buildIosCore by tasks.registering(Exec::class) {
-    description = "Builds the emulator core (pk_api.h) for the iPad and the iPad simulator."
+    description = "Builds the emulator core (pk_api.h + melonDS) for the iPhone/iPad and simulator."
     val cpp = rootDir.resolve("shared/src/commonMain/cpp")
-    inputs.files(fileTree(cpp) { include("pk_*.c", "pk_*.h", "pk_*.cmake", "pk_*.patch", "pk_*.inc") })
+    inputs.files(fileTree(cpp) {
+        include("pk_*.c", "pk_*.h", "pk_*.cmake", "pk_*.patch", "pk_*.inc", "nds/**/*.cpp", "nds/**/*.h", "nds/**/*.c")
+    })
     inputs.files(fileTree(projectDir.resolve("native")))
+    inputs.files(
+        rootDir.resolve("third_party/patches/melonds-pokedaisy.patch"),
+        rootDir.resolve("third_party/patches/melonds-pokedaisy-mmap.patch"),
+        rootDir.resolve("third_party/patches/melonds-pokedaisy-metal.patch"),
+        rootDir.resolve("third_party/patches/apply_melonds_patch.cmake"),
+    )
+    inputs.files(fileTree(rootDir.resolve("third_party/melonds")) {
+        include(
+            "CMakeLists.txt",
+            "cmake/**",
+            "src/**/*.cpp",
+            "src/**/*.c",
+            "src/**/*.h",
+            "src/**/*.hpp",
+            "src/**/*.in",
+            "src/**/CMakeLists.txt",
+        )
+    })
     outputs.dir(pkCoreDir)
     commandLine(projectDir.resolve("native/build_ios_core.sh").path, pkCoreDir.get().asFile.path)
 }
@@ -42,8 +64,21 @@ kotlin {
     listOf(iosArm64() to "ios-arm64", iosSimulatorArm64() to "ios-arm64-simulator").forEach { (target, slice) ->
         target.compilations.getByName("main").cinterops.create("pkapi") {
             definitionFile.set(project.file("src/nativeInterop/cinterop/pkapi.def"))
-            includeDirs(rootDir.resolve("shared/src/commonMain/cpp"))
+            includeDirs(
+                rootDir.resolve("shared/src/commonMain/cpp"),
+                rootDir.resolve("shared/src/commonMain/cpp/nds"),
+            )
             extraOpts("-libraryPath", pkCoreDir.get().dir(slice).asFile.path)
+        }
+        val angleSlice = if (slice == "ios-arm64") "ios-arm64" else "ios-arm64_x86_64-simulator"
+        val angleRoot = pkCoreDir.get().dir("angle").asFile
+        val eglDir = angleRoot.resolve("libEGL.xcframework/$angleSlice").path
+        val glesDir = angleRoot.resolve("libGLESv2.xcframework/$angleSlice").path
+        target.binaries.all {
+            linkerOpts("-F", eglDir, "-F", glesDir, "-framework", "libEGL", "-framework", "libGLESv2")
+            if (slice != "ios-arm64") {
+                linkerOpts("-rpath", eglDir, "-rpath", glesDir)
+            }
         }
     }
 
@@ -108,6 +143,18 @@ tasks.matching { it.name.startsWith("cinteropPkapi") }.configureEach {
 tasks.withType<KotlinNativeSimulatorTest>().configureEach {
     dependsOn(diagnosticRoms)
     val dir = diagnosticDir.get().asFile.path
+    val angleSim = pkCoreDir.get().dir("angle").asFile
+    doFirst {
+        val frameworksDir = executable.parentFile.resolve("Frameworks")
+        frameworksDir.mkdirs()
+        for (name in listOf("libEGL", "libGLESv2")) {
+            val link = frameworksDir.resolve("$name.framework").toPath()
+            val target = angleSim.resolve("$name.xcframework/ios-arm64_x86_64-simulator/$name.framework").toPath()
+            if (!Files.exists(link, LinkOption.NOFOLLOW_LINKS)) {
+                Files.createSymbolicLink(link, target)
+            }
+        }
+    }
     // The simulator passes a SIMCTL_CHILD_ variable on to the test without its prefix.
     environment("SIMCTL_CHILD_PK_DIAGNOSTIC_DIR", dir)
     environment("PK_DIAGNOSTIC_DIR", dir)

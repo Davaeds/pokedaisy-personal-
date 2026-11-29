@@ -491,7 +491,7 @@ val GameKind?.isDsGame: Boolean get() = this == GameKind.PLATINUM || isHgss || i
 /** A retail DS cart running (Gen 4 / 5 kept Gen 3's Hidden Power rule, [hiddenPowerPower]): not Origin HeartGold, Renegade
  * Platinum or the Redux builds, whose engines may use Gen 6's flat 60. */
 internal val retailDsGame: Boolean
-    get() = activeGame.isDsGame && !originHeartGold && !renegadePlatinum && !black2Redux
+    get() = activeGame.isDsGame && !originHeartGold && !renegadePlatinum && !black2Redux && !boundlessBlack2
 
 /** Gen 5 (Black, White, Black 2, White 2): [readGen5Telemetry], their own tables (Black's for the species and moves of
  * all four; the sequels' places, items and Town Map their own: [isBw2]). */
@@ -943,6 +943,21 @@ private fun readGen4TownMap(r: MemoryReader, t: Gen4TownMap, body: Long, locatio
 private fun gen4Body(r: MemoryReader, cfg: Gen4Config): Long {
     val ptr = u32(r.readCoreMemory(cfg.saveDataPtr, 4), 0)
     return if (ptr in MAIN_RAM until MAIN_RAM_END - 0x20000) ptr + cfg.bodyOff else -1
+}
+
+/** Reads a single live Gen 4 party slot directly from main RAM (for emu-thread action validation). */
+fun readGen4LivePartySlot(read: (Long, Int) -> ByteArray, cfg: Gen4Config, slot: Int): Mon? {
+    if (slot !in 0 until PARTY_SIZE) return null
+    val ptr = u32(read(cfg.saveDataPtr, 4), 0)
+    if (ptr !in MAIN_RAM until MAIN_RAM_END - 0x20000) return null
+    val body = ptr + cfg.bodyOff
+    val partyHead = read(body + cfg.partyOff, 8)
+    if (partyHead.size < 8) return null
+    val count = u32(partyHead, 4).toInt().takeIf { it in 0..PARTY_SIZE } ?: return null
+    if (slot >= count) return null
+    val raw = read(body + cfg.partyOff + 8 + slot * GEN4_MON_SIZE, GEN4_MON_SIZE)
+    if (raw.size < GEN4_MON_SIZE) return null
+    return decodeGen4PartyMon(raw, 0, cfg.maxSpecies, GEN4_MON_SIZE, cfg.formSpecies)
 }
 
 fun readGen4Bag(r: MemoryReader, cfg: Gen4Config, body: Long): List<Item> {

@@ -3,12 +3,12 @@ title: Screen, aspect and shaders
 summary: Change how the game sits on the top screen and how it looks, from widescreen EXPAND to LCD and CRT filters, frames, themes and dark mode.
 section: player
 order: 3
-keywords: [ds resolution, internal resolution, upscaling, hd, sharper 3d, jagged, lag, slow device, input delay, light companion, widescreen, fullscreen, 16:9, 3:2, ratio, bezel, border, frame, crt, lcd, scanlines, xbrz, scalefx, upscale, unlit, backlight, pixel transparency, night, appearance, framerate, fps, performance, graphics, look, theme, themes, colour scheme, color scheme, skin, holiday, seasonal, christmas, halloween, easter, lunar new year, valentine, cherry, rainbow, custom theme, my look, wallpaper, background picture, photo, own font, ttf, otf, text size, bigger text, theme editor, make a theme, create theme, export theme, share theme, import theme, theme pack, animated background, moving background, gif, live wallpaper, black bars, side bars, blurred bars, letterbox, pillarbox]
+keywords: [customize, customise, personalize, wizard, walkthrough, make it yours, ds resolution, internal resolution, upscaling, hd, sharper 3d, jagged, lag, slow device, input delay, light companion, widescreen, fullscreen, 16:9, 3:2, ratio, bezel, border, frame, crt, lcd, scanlines, xbrz, scalefx, upscale, unlit, backlight, pixel transparency, night, appearance, framerate, fps, performance, graphics, look, theme, themes, colour scheme, color scheme, skin, holiday, seasonal, christmas, halloween, easter, lunar new year, valentine, cherry, rainbow, custom theme, my look, wallpaper, background picture, photo, own font, ttf, otf, text size, bigger text, theme editor, make a theme, create theme, export theme, share theme, import theme, theme pack, animated background, moving background, gif, live wallpaper, black bars, side bars, blurred bars, letterbox, pillarbox]
 ---
 
 The top screen is wider than a GBA, so there's a choice to make about the space around the game. You can keep the GBA's own shape, stretch it, or let PokeDaisy draw more of the world into the gaps. On top of that you can run the picture through a filter, put a frame around it and give the app's windows a theme or a dark look.
 
-Everything on this page is on both screens: the top screen's Settings (from the library) and the companion's `SETTINGS` tab. `ASPECT`, the zoom and `FPS / CPU` are in the `GAME SCREEN` group, with `STATUS BAR`, `SHADERS`, `OVERLAY` and `LIGHT COMPANION` on its `DISPLAY OPTIONS` page. The DS games' settings are in the `DS` group, and `VIEW`, `THEME`, `IN GAME`, `DARK MODE`, `FONT TYPE` and `FONT SIZE` in the `LOOK` group (with `MY LOOK` on the top screen and `COMPANION BACKGROUND` on the companion). A change made on the companion shows on the game straight away.
+Everything on this page is on both screens: the top screen's Settings (from the library) and the companion's `SETTINGS` tab. `ASPECT`, the zoom and `FPS / CPU` are in the `GAME SCREEN` group, with `STATUS BAR`, `SHADERS`, `OVERLAY` and `LIGHT COMPANION` on its `DISPLAY OPTIONS` page. The DS games' settings are in the `DS` group, and `CUSTOMIZE`, `VIEW`, `THEME`, `IN GAME`, `DARK MODE`, `FONT TYPE` and `FONT SIZE` in the `LOOK` group (with `MY LOOK` on the top screen and `COMPANION BACKGROUND` on the companion). A change made on the companion shows on the game straight away.
 
 ## Aspect: how the game fills the screen
 
@@ -26,6 +26,8 @@ On the top screen, `ASPECT` opens a preview: each choice is drawn as a little to
 
 ## EXPAND: more of the map
 
+On iPhone and iPad, use `SETTINGS` > `ASPECT` to pick `ORIGINAL`, `STRETCH` or `EXPAND`. Supported GB, GBC, GBA and DS games use the same expanded picture and camera as Android. Pick `ZOOM` in Settings or tap its touch button to see more of the map, turn `AUTO ZOOM IN` on or off, and use a controller’s right stick to look around when `LOOK AROUND` is on. Your zoom choice is kept for each game.
+
 With `EXPAND` you see more of the route around you instead of black bars. The strips beside the game aren't stretched or made up: they're rebuilt every frame from the game's own map, tiles and characters, so people walk in from the edges, water moves and the lighting matches. On a phone held upright the extra map goes above and below the game instead.
 
 A few things worth knowing:
@@ -35,7 +37,7 @@ A few things worth knowing:
 - **Menus and the title screen** can't be extended, so there the strips glow softly with the colours at the game's edges, and fade back into the map when you return to it.
 - **Supported games:** FireRed, LeafGreen, Emerald, Ruby and Sapphire (every language and revision), plus Unbound, Radical Red, Lazarus, SoulGold, Heart and Soul, Gaia, Odyssey, Amethyst 1.3.0, Glazed, Seaglass, Emerald Imperium, Emerald Legacy, Emerald Rogue, Too Many Types 2, Recharged Yellow, Super Mariomon, Ultra Violet, FireRed Rocket Edition, Ash Gray, Let's Go, Elite Redux, Monomyth, Epsilon Emerald, Sword and Shield Ultimate Plus, GS Chronicles and Celia's hack.
 - **DS games:** Platinum, HeartGold, SoulSilver, Black, White, Black 2, White 2, Origin HeartGold and Heartfelt Gold. Their 3D world goes on past the screen, and so do their battles: the whole battle scene of Black, White and their sequels, sky, ground and all, and the others' battle backgrounds with the health boxes carried to the edges.
-- **On the Game Boy:** Red and Blue (the English, German, French, Italian and Spanish carts), Yellow (in every language), Yellow Legacy, Green (Translated), Gold, Silver, Crystal, Crystal Legacy, Crystal Clear and Polished Crystal (version 3.2.3, the normal build) have it too. The town or route goes on past the small screen, with the people standing in it, and zoom and looking around work the same way. People in the next town or route show up in the strips before you cross over. Text boxes, the start menu, the save prompt and the options screen keep the map around them. Battles and the other menu screens aren't widened: the strips there are plain, in the colours along the screen's sides (white in most of them, Yellow's trainer card too; black beside a screen whose top part is black).
+- **On the Game Boy:** Red and Blue (the English, German, French, Italian and Spanish carts), Yellow (in every language), Yellow Legacy, Green (Translated), Gold, Silver, Crystal, Crystal Legacy, Crystal Clear and Polished Crystal (version 3.2.3, the normal build) have it too. The town or route goes on past the small screen, with the people standing in it, and zoom and looking around work the same way. People in the next town or route show up in the strips before you cross over. Text boxes, the start menu, the save prompt and the options screen keep the map around them. So does the train ride in Gold, Silver and Crystal: the bushes, the rails and the train go on past the screen. Battles and the other menu screens aren't widened: the strips there are plain, in the colours along the screen's sides (white in most of them, Yellow's trainer card too; black beside a screen whose top part is black).
 
 `EXPAND` is tagged `BETA` in Settings: it works in every game listed above, but it isn't perfect yet, and now and then you may spot something at the edges that the game itself doesn't show. If you do, [tell us](https://pokedaisy.com/feedback/) where it happened.
 
@@ -55,7 +57,7 @@ The **right stick** looks around (turn off `LOOK AROUND` in the `GAME SCREEN` gr
 
 ## DS core: DS games on weaker devices
 
-PokeDaisy has three DS emulators. melonDS has every DS feature. DSperate needs far less from your device, so it keeps DS games at full speed on budget handhelds, older phones and tablets, and devices running 32-bit Android, where melonDS can be slow. BananaDS is the DS emulator from BananaOS, the custom firmware for the Anbernic RG DS handhelds: melonDS's core with BananaOS's speed work and its own way of drawing the screens, with `EXPAND` too. `DS CORE` picks which one runs your DS games.
+PokeDaisy has three DS emulators. melonDS has every DS feature. DSperate needs far less from your device, so it keeps DS games at full speed on budget handhelds, older phones and tablets, and devices running 32-bit Android, where melonDS can be slow. BananaDS is the DS emulator from BananaOS, the custom firmware for the Anbernic RG DS handhelds: melonDS's core with BananaOS's speed work and its own way of drawing the screens, with `EXPAND` too. `DS CORE` picks which one runs your DS games. `DS CORE` switching is Android only; iPhone and iPad run DS games on melonDS.
 
 | Choice | What you get |
 | --- | --- |
@@ -86,7 +88,7 @@ With `2x` or more and `ASPECT` on `EXPAND`, the world past the screen's edges is
 A few things worth knowing:
 
 - **It works the graphics chip harder.** If a game slows down or your device runs warm, pick a lower choice.
-- **Not every device can do it.** It needs a fairly recent graphics chip (OpenGL ES 3.2, which most handhelds of the last few years have). On a device without one the row shows `N/A` and the game uses `ORIGINAL`.
+- **Not every device can do it.** It needs OpenGL ES 3.2 on Android, or Metal (through ANGLE) on iPhone and iPad. On a device without one the row shows `N/A` and the game uses `ORIGINAL`.
 - **Some shaders step aside.** `SMOOTHING` and `UNLIT SCREEN` work on the DS's own pixels, so they're off at `2x` and up. `FILTER` and `GBA COLORS` still apply.
 - On the companion, the row only shows while a DS game is running, and a change shows on the game straight away.
 
@@ -96,7 +98,7 @@ The DS games sometimes can't finish a frame in time and hold the last picture a 
 
 The overworld in these games runs at 30 frames a second on a DS as well, so that's as smooth as walking gets; the boost removes the hiccups on top of it.
 
-It costs your device more work, so it starts on only where the device has the speed for it. On a handheld with a slower processor (no core faster than 2.3 GHz, or less than 3 GB of memory) it starts off, because there the boost takes more time than it saves. Whatever it started as, you can switch it: if a DS game runs slower with it on, or your device runs warm, turn it off. On the companion, the row only shows while a DS game is running.
+It costs your device more work, so it starts on only where the device has the speed for it. On a handheld with a slower processor (no core faster than 2.3 GHz, or less than 3 GB of memory) it starts off, because there the boost takes more time than it saves. Whatever it started as, you can switch it: if a DS game runs slower with it on, or your device runs warm, turn it off. On the companion, the row only shows while a DS game is running. `DS CPU BOOST` is also available on iPhone and iPad while a DS game is running.
 
 ### When your device can't keep up
 
@@ -189,18 +191,55 @@ Imported overlays are listed under `IMPORTED`. Tap one to use it, or use `REMOVE
 
 Overlays are switched off on a phone held upright, where the game sits across the top. With `STRETCH`, the game fills the overlay's screen area.
 
+## Customize: the look, step by step
+
+`CUSTOMIZE`, first in the `LOOK` group of the top screen's Settings, walks you through how the app looks, one question at a time, with a companion that shows each answer as you pick it. The companion it shows has an invented team, bag and island, so you can try things out before you start a game.
+
+It's also in the companion's `SETTINGS`, in the `LOOK` group, while you play. The game pauses while it's open and goes on when you close it, and the companion you see is your own, with your team and your bag. On two screens the wizard covers the game and the companion on the other screen shows each pick; on one screen the two share the screen over the paused game.
+
+The steps:
+
+| Step | What it sets |
+| --- | --- |
+| `VIEW` | `RETRO` or `MODERN`. |
+| `COLORS` | Your `THEME` and `DARK MODE`. |
+| `IN A GAME` | `IN GAME`: the companion in each game's own colors while you play, or in your theme. |
+| `TEXT` | `FONT TYPE` and `FONT SIZE`. |
+| `PICTURES` | `COMPANION BACKGROUND` and, from the library, `APP BACKGROUND`: the look's own, or a picture you added. `ADD A PICTURE` opens your pictures: the one you pick becomes that background. |
+| `TAB BAR` | Where the companion's tabs sit, how big they are, names or icons, and which tabs are on the bar (tap each to put it on or take it off; five at most, the rest under `MORE`). |
+| `HOME` | Which cards the companion's `HOME` tab shows, and its `SHORTCUTS` under them (six at most): tap each to show or hide it. |
+| `BATTLE` | `BATTLE STYLE`: the companion's battle screen like the fourth or the fifth generation's. |
+| `LIBRARY` | From the library only: `LIBRARY VIEW`, where its `MENU BAR` sits and its `MENU BAR SIZE`. You see them in the library once you close `CUSTOMIZE`. |
+| `ALL SET` | A list of what you changed. `KEEP IT` to finish, or `UNDO ALL` to put everything back. `SAVE AS A THEME` keeps the colors you have on, with your added font and pictures, as a theme of your own in `THEME`'s list. |
+
+Each step shows its choices as tiles drawn in the look they give, with the one you have now framed. A tap puts it on straight away, everywhere: the wizard, the companion and the rest of the app. `NEXT` keeps what you have, so you can skip anything you're happy with. `SEE BEFORE` shows that step's settings as they were when you opened `CUSTOMIZE`; tap `SEE AFTER` to go back to your picks.
+
+On two screens the wizard is on the top screen and the companion on the bottom one. On one screen they share it: side by side when you hold the device sideways, the companion above the wizard when you hold it upright. When a step changes only part of the companion, like the tab bar, that part blinks in a frame after each pick and the companion leans in on it for a moment, so you can see what moved. Tap the companion (or `FULL VIEW`) to see it on the whole screen, with the step's choices along the bottom to try one after another; `CLOSE` goes back.
+
+![CUSTOMIZE on the top screen: the COLORS step, its themes as tiles, with BACK, SEE BEFORE and NEXT](shots/customize-wizard.png "The wizard on the top screen")
+
+![The companion on the bottom screen while CUSTOMIZE runs: the invented team and island, its tab bar framed](shots/customize-preview.png "Its preview on the bottom one")
+
+![CUSTOMIZE on one screen: the TAB BAR step on the left, the companion beside it](shots/customize-one-screen.png "On one screen, side by side")
+
+The first time you open the library after the update that brought it, PokeDaisy offers it: `TRY IT` opens it, `LATER` asks once more the next time you start the app, and `NO THANKS` doesn't ask again. A new install doesn't ask; it starts on `MODERN`, and first-time setup offers `CUSTOMIZE` as its last step.
+
+With a controller: the D-pad and A pick, B goes back a step, L and R move a step, Y is `SEE BEFORE`, X is `FULL VIEW` and START goes to `ALL SET`.
+
+Every pick is saved as you make it, like changing the setting itself, so leaving early keeps what you picked. If you leave from the first step with changes made, PokeDaisy asks whether to `KEEP` them or `UNDO ALL`. The rows themselves are all still in Settings, together with the ones `CUSTOMIZE` leaves out, like `MY LOOK` and `MORE SIZES`.
+
 ## View: retro or modern
 
 `VIEW` changes the look of the whole app on both screens at once: the library, `TOOLS`, Settings and the companion while you play. A tap on the row switches between the two:
 
-- `RETRO` (the default): the pixel look, with pixel corners, pixel icons and pixel letters.
-- `MODERN`: smooth and round, like the newer games. White cards with soft shadows, a blue bar along the top, rounded buttons and tags, and drawn icons in coloured tiles.
+- `RETRO`: the pixel look, with pixel corners, pixel icons and pixel letters. If you had PokeDaisy before `VIEW` came, you stay on it until you change it.
+- `MODERN` (where a new install starts): smooth and round, like the newer games. White cards with soft shadows, a blue bar along the top, rounded buttons and tags, and drawn icons in coloured tiles.
 
 `MODERN` also puts on its own rounded letters (`MODERN` in `FONT TYPE`). Going back to `RETRO` gives you the font you had before. You can still pick any `FONT TYPE` in either view.
 
 `VIEW`, `THEME`, `DARK MODE`, `FONT TYPE` and `FONT SIZE` work the same everywhere, on both screens, in a game or not, and you can change each one from either screen. The only thing that changes while you play is the colors, and `IN GAME` decides that (see [In game: the game's colors](#in-game-the-games-colors)).
 
-The first time you open the library after the update, a window shows both views side by side. Tap one to put it on, or `KEEP MY CURRENT LOOK` to stay as you are.
+The first time you open the library after the update, a window offers to walk you through the new look settings with `CUSTOMIZE` (see [Customize: the look, step by step](#customize-the-look-step-by-step)).
 
 The game's own art stays as the game draws it in both views: the region map, the trainer card and the Pokémon icons. In `MODERN`, the party, the bag and the type tags are drawn in the modern style instead of the game's: the party as the newer games set it out, a column of rounded bars beside a large picture of the Pokémon under the cursor.
 
@@ -237,7 +276,9 @@ For a size in between, or bigger or smaller still, pick `MORE SIZES`: a slider o
 `THEME` gives the whole app a colour scheme: the library, Settings, setup and the companion while you play, on both screens at once. It works like `DARK MODE`: the windows take the theme's colour, the values in the lists take its accent, and the backdrop behind them gets its own colours. You can pick it in the top screen's Settings or in the companion's SETTINGS, under `LOOK`, and use it with `DARK MODE` on or off.
 
 - `POKéDAISY` (the default): the classic white and grey windows over the website's light page with soft blobs and floating logos.
-- `CHERRY`, `RAINBOW`, `OCEAN`, `MINT`, `LAVENDER`, `SUNSET`, `FOREST` and `LEMON`: always there. The list shows each theme's colours beside its name. `CHERRY` floats blossoms over the library, and `RAINBOW` keeps the usual windows but fills the tabs and buttons with the colours of the rainbow.
+- `CHERRY`, `RAINBOW`, `OCEAN`, `MINT`, `LAVENDER`, `SUNSET`, `FOREST`, `LEMON` and `NAVIGATOR`: always there. The list shows each theme's colours beside its name, as a little window. `CHERRY` floats blossoms over the library, and `RAINBOW` keeps the usual windows but fills the tabs and buttons with the colours of the rainbow. `NAVIGATOR` takes after the handheld map device of the Hoenn remakes: a warm orange page, deep plum title bands, and the companion's tabs as a row of coloured keys on a dark dock, the open one in a gold rim.
+
+![The companion's SETTINGS in NAVIGATOR: deep plum title bands over an orange frame, the tabs as coloured keys along the bottom](shots/companion-theme-navigator.png "NAVIGATOR")
 
 The game's own art stays as it is: party slots, the map, the trainer card and type colours keep the game's look. Behind them, the game's backdrop takes a soft wash of the theme's colour. While you play with `IN GAME` on `GAME COLORS` (the default), the theme stays out of the game's screens and `THEME` is greyed out in the companion; see [In game: the game's colors](#in-game-the-games-colors).
 

@@ -22,20 +22,21 @@ extern "C" {
 #define PK_API_PLATFORM_NONE (-1)
 #define PK_API_PLATFORM_GBA 0
 #define PK_API_PLATFORM_GB 1
+#define PK_API_PLATFORM_NDS 2
 
-/** The GBA's keys as pk_api_set_keys' bits (a Game Boy game ignores L / R). */
+/** The GBA/DS keys as pk_api_set_keys' bits (a Game Boy game ignores L / R / X / Y; GBA ignores X / Y). */
 enum {
     PK_API_KEY_A = 1 << 0, PK_API_KEY_B = 1 << 1, PK_API_KEY_SELECT = 1 << 2, PK_API_KEY_START = 1 << 3,
     PK_API_KEY_RIGHT = 1 << 4, PK_API_KEY_LEFT = 1 << 5, PK_API_KEY_UP = 1 << 6, PK_API_KEY_DOWN = 1 << 7,
-    PK_API_KEY_R = 1 << 8, PK_API_KEY_L = 1 << 9
+    PK_API_KEY_R = 1 << 8, PK_API_KEY_L = 1 << 9, PK_API_KEY_X = 1 << 10, PK_API_KEY_Y = 1 << 11
 };
 
-/** Starts the game at [romPath] (a .gba, .gb or .gbc), any game before it closed first. [savePath] (may be NULL) is
+/** Starts the game at [romPath] (a .gba, .gb, .gbc or .nds), any game before it closed first. [savePath] (may be NULL) is
  * its battery save, created if missing and written as the game saves; a file it can't write still loads. */
 bool pk_api_init(const char* romPath, const char* savePath);
 /** Closes the game: its save written and closed, everything it held freed. Nothing up = nothing to do. */
 void pk_api_deinit(void);
-/** PK_API_PLATFORM_GBA / _GB, or _NONE with no game up. */
+/** PK_API_PLATFORM_GBA / _GB / _NDS, or _NONE with no game up. */
 int pk_api_platform(void);
 
 /** The last frame, pk_api_video_width() x pk_api_video_height() pixels of 4 bytes (R, G, B, unused), rows packed;
@@ -64,11 +65,16 @@ int pk_api_cheats_apply(const char* text);
 /** Game thread between frames: write scratch data in GBA EWRAM/IWRAM or GB WRAM only.
  * CGB bank B uses (B << 16) | D000-DFFF. Rejects empty, crossing or non-RAM ranges without writing. */
 bool pk_api_write(uint32_t addr, const uint8_t* src, int len);
+/** Game thread between frames: write code bytes into DS Main RAM or spare ITCM (Instant Text / Reusable TMs).
+ * Synchronized with DS memory readers via pk_coreLock -> pk_ndsMemLock. False when no DS core is active. */
+bool pk_api_nds_code_write(uint32_t addr, const uint8_t* src, int len);
 /** Whether the running GBA core is at a safe depth for a game-function call; false on GB/no game. */
 bool pk_api_call_safe(void);
 /** Call an existing GBA Thumb function, preserving the CPU context. Returns unsigned r0 as int64_t,
  * or -1 if unavailable/unsafe/timed out. Game thread between frames; memory effects are not rolled back. */
 int64_t pk_api_call(uint32_t fn, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3);
+/** Same as pk_api_call, passing two additional 32-bit stack arguments [sp+0]=a4, [sp+4]=a5 (AAPCS). */
+int64_t pk_api_call6(uint32_t fn, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4, uint32_t a5);
 /** Let a GB game reach [at], then arrange its call of [fn] with A/B/HL (at most two HALT waits).
  * Returns once scheduled, not when fn returns. Game thread between frames; false on GBA/no game. */
 bool pk_api_gb_call_at(uint32_t at, uint16_t fn, uint8_t a, uint8_t b, uint16_t hl);
@@ -127,6 +133,10 @@ enum {
  * CRC lookup needs no running core. Configure with a verified ROM's table CRC; zero disables it. */
 bool pk_api_wide_knows(uint32_t crc);
 bool pk_api_wide_add_derived(uint32_t crc, uint32_t baseCrc, const int32_t* row, int count);
+/** A built-in EXPAND row's addresses (PK_WIDE_ADDRS of them) into [out], for a game kit's to start from. */
+bool pk_api_wide_row(uint32_t crc, int32_t* out, int count);
+/** How many addresses an EXPAND row has (PK_WIDE_ADDRS). */
+int pk_api_wide_addr_count(void);
 bool pk_api_wide_configure(uint32_t crc);
 /** Window in original game pixels. Width/height clamp to the native 800x800 limit; zero means scene observation only. */
 void pk_api_wide_set_view(int x, int y, int width, int height);

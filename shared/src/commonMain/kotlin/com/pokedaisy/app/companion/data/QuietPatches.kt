@@ -47,6 +47,21 @@ object QuietPatches {
         return if (beep == null && poison == null) null else Found(beep, poison)
     }
 
+    /**
+     * At a game kit's places ([com.pokedaisy.app.companion.kits.KitFeatures]): [beepAt] the `movs r0, #SE_LOW_HEALTH` of
+     * the low-HP PlaySE call, [poisonAt] UpdatePoisonStepCounter's DoPoisonFieldEffect `bl` (its switch after it); either
+     * one not given is searched for as [find] does.
+     */
+    fun findAt(rom: LittleEndianReader, beepAt: Int?, poisonAt: Int?): Found? {
+        val beep = if (beepAt == null) beep(rom) else beepAt.takeIf { o ->
+            o >= 0 && o % 2 == 0 && o + 6 <= rom.limit() && LOW_HEALTH_SE.any { half(rom, o) == 0x2000 or it } && blTarget(rom, o + 2) != null
+        }?.let { o -> InstantText.Patch(listOf(InstantText.Write(ROM_BASE + o + 2, ByteArray(4) { rom.get(o + 2 + it) }, NOP2))) }
+        val poison = if (poisonAt == null) poison(rom) else poisonAt.takeIf { o ->
+            o >= 0 && o % 2 == 0 && o + 14 <= rom.limit() && blTarget(rom, o) != null && poisonSwitch(rom, o)
+        }?.let { o -> InstantText.Patch(listOf(InstantText.Write(ROM_BASE + o, ByteArray(4) { rom.get(o + it) }, NO_POISON))) }
+        return if (beep == null && poison == null) null else Found(beep, poison)
+    }
+
     /** The one `movs r0, #SE_LOW_HEALTH; bl X` whose X no other such call shares (the rest: m4aSongNumStop, 4 or more). */
     private fun beep(rom: LittleEndianReader): InstantText.Patch? {
         for (se in LOW_HEALTH_SE) {
@@ -78,9 +93,7 @@ object QuietPatches {
             if (half(rom, i) == 0x7DC0 && half(rom, i + 2) == 0x2809 && (half(rom, i + 4) and 0xFF00) == 0xD000) {
                 for (o in i + 6 until i + 0x40 step 2) {
                     if (blTarget(rom, o) == null) continue
-                    if (half(rom, o + 4) == 0x2801 && (half(rom, o + 6) and 0xFF00) == 0xD000 && half(rom, o + 8) == 0x2801 &&
-                        (half(rom, o + 10) and 0xFF00) == 0xDD00 && half(rom, o + 12) == 0x2802
-                    ) {
+                    if (poisonSwitch(rom, o)) {
                         if (at >= 0) return null
                         at = o
                         break
@@ -92,6 +105,11 @@ object QuietPatches {
         if (at < 0) return null
         return InstantText.Patch(listOf(InstantText.Write(ROM_BASE + at, ByteArray(4) { rom.get(at + it) }, NO_POISON)))
     }
+
+    /** The switch after the `bl` at [o]: `cmp r0, #1; beq; cmp r0, #1; ble; cmp r0, #2`. */
+    private fun poisonSwitch(rom: LittleEndianReader, o: Int) =
+        half(rom, o + 4) == 0x2801 && (half(rom, o + 6) and 0xFF00) == 0xD000 && half(rom, o + 8) == 0x2801 &&
+            (half(rom, o + 10) and 0xFF00) == 0xDD00 && half(rom, o + 12) == 0x2802
 
     private fun half(rom: LittleEndianReader, at: Int) = rom.getShort(at).toInt() and 0xFFFF
 

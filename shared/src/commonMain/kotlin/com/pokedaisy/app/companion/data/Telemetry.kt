@@ -94,6 +94,8 @@ data class BattleMon(
     val shiny: Boolean = false,
     /** The battler's original personality, where mapped; 0 keeps readers without identity compatible. */
     val personality: Long = 0,
+    /** A third type (Too Many Types 2's), TYPE_NONE in every other game. */
+    val type3: Int = TYPE_NONE,
 )
 
 data class Item(val itemId: Int, val quantity: Int, val pocket: Int = POCKET_ITEMS)
@@ -126,6 +128,8 @@ data class Telemetry(
     val pokedex: PokedexState? = null,
     /** Event flags / vars, for games with [NativeConfig.guideTables]. */
     val progress: SaveProgress? = null,
+    /** The game's own mission log, for games with [NativeConfig.missions] (the MISSIONS tab). */
+    val missions: MissionLog? = null,
     val guideTables: GuideTables? = null,
     /** A trainer battle's whole opposing party ([NativeConfig.enemyParty]). */
     val enemyParty: List<Mon> = emptyList(),
@@ -164,6 +168,8 @@ data class Telemetry(
     val pokegearState: Int? = null,
     /** The PC's boxes (the BOXES tab, [readPcBoxes]); null where the game's storage isn't mapped. */
     val pcBoxes: PcBoxes? = null,
+    /** The PC's item storage (the BAG's PC view: Gen 2's wNumPCItems, Gen 1's wNumBoxItems); null where it isn't read. */
+    val pcItems: List<Item>? = null,
     /** Where [pcBoxes] isn't read: each box's hatched species, from LEVEL UP ALL's storage read ([boxSpecies]); else null. */
     val boxSpecies: List<List<Int>>? = null,
     /** The game's move-learning summary, while it's up (see [MoveLearningPrompt]); null otherwise. */

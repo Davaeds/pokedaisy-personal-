@@ -147,6 +147,8 @@ GAMES = {
         suffix="CrystalIt",
         label="Pokemon - Versione Cristallo (Italy)",
         decomp="pokecrystal",
+        # Its town map breaks ROCK TUNNEL's two words with the soft hyphen (0x1E) that joins a word elsewhere: a space here.
+        landmark_spelling={"TUNNELROCCIOSO": "TUNNEL ROCCIOSO"},
         sha1s={"6cee05e5b95beeae74b8365ad18ec4a07a8c4af8": "Italy"},
         # English Crystal translated, in the Italian / Spanish letters: only its names are written (--base).
         names_over="crystal", charset="is",
@@ -170,6 +172,8 @@ GAMES = {
         suffix="GoldSilverIt",
         label="Pokemon - Versione Oro / Argento (Italy)",
         decomp="pokegold",
+        # Its town map breaks ROCK TUNNEL's two words with the soft hyphen (0x1E) that joins a word elsewhere: a space here.
+        landmark_spelling={"TUNNELROCCIOSO": "TUNNEL ROCCIOSO"},
         sha1s={"032608fe8947b627584a4a0eccc7bf9ad3588426": "Gold", "c9eca9d0a837beb9137bb7d779e469c54e9f8d77": "Silver"},
         # English Gold / Silver translated, in the Italian / Spanish letters: only its names are written (--base).
         names_over="gold_silver", charset="is",

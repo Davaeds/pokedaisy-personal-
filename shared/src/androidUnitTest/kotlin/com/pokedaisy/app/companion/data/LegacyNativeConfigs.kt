@@ -135,7 +135,7 @@ val LEGACY_NATIVE_UNBOUND_WITH_DEX = LEGACY_NATIVE_UNBOUND.copy(
     // CFRU repointed gItems (FireRed 1.0's literal pools load it from here).
     itemDescs = vanillaItems(0x08876200L),
     pokedex = POKEDEX_UNBOUND, guideTables = GUIDE_TABLES_UNBOUND, trainerCard = TRAINER_CARD_UNBOUND,
-    pokemonStoragePtr = 0x03005010L, pcStorage = UNBOUND_PC_STORAGE,
+    pokemonStoragePtr = 0x03005010L, pcStorage = UNBOUND_PC_STORAGE, missions = MISSIONS_UNBOUND,
 )
 
 // Pokémon Unbound v2.1.1.1 FR - a French fan translation of the same release (32 MB, sha1
@@ -280,6 +280,7 @@ val LEGACY_NATIVE_ODYSSEY = LEGACY_NATIVE_FIRERED_REV0.copy(
     pokedex = POKEDEX_ODYSSEY, guideTables = GUIDE_TABLES_ODYSSEY, itemDescs = vanillaItems(0x083DB028L),
     // FireRed's battle menu cursors (CFRU), checked headless like Unbound's (odyssey_battle's README).
     actionCursor = 0x02023FF8L, moveCursor = 0x02023FFCL,
+    missions = MISSIONS_ODYSSEY,
 )
 
 // Retail Emerald (BPEE). Same struct layouts as FireRed (gMain +0x439 inBattle,
@@ -606,10 +607,21 @@ val LEGACY_NATIVE_HEART_AND_SOUL = LEGACY_NATIVE_EMERALD.copy(
     handleInputChooseMove = 0x0805C091L,
     completeWhenChoseItem = 0x0805A95DL,
     waitForMonSelection = 0x0805A9A1L,
-    handleInputChooseTarget = 0,
+    handleInputChooseTarget = 0x0805C9C5L,
     // gActionSelectionCursor / gMoveSelectionCursor (EWRAM bytes walking 0 -> 1 -> 3 / 0 -> 1 in those dumps).
     actionCursor = 0x020003A4L,
     moveCursor = 0x020003A8L,
+    enemyParty = 0x020342B4L,
+    battlerPartyIndexes = 0x02000144L,
+    battleStructPtr = 0L,
+    partyMenu = 0x020341FCL,
+    summaryScreen = 0x02034A50L,
+    moveToLearn = 0x020003C2L,
+    summaryModeOff = 0x40C0L,
+    summaryCurMonOff = 0x40C3L,
+    summaryNewMoveOff = 0x40CAL,
+    summarySelectMode = 4,
+    summaryMainCb = 0x081DD5E1L,
     pokedex = POKEDEX_HEART_AND_SOUL,
     guideTables = GUIDE_TABLES_HEART_AND_SOUL,
 )
@@ -660,6 +672,7 @@ val LEGACY_NATIVE_LAZARUS = LEGACY_NATIVE_EMERALD.copy(
     itemIconStride = 0x50,
     pokedex = POKEDEX_LAZARUS,
     trainerCard = TRAINER_CARD_LAZARUS,
+    missions = MISSIONS_LAZARUS,
 )
 
 val LEGACY_NATIVE_SOULGOLD = LEGACY_NATIVE_EMERALD.copy(
@@ -1626,6 +1639,7 @@ val LEGACY_NATIVE_RHYTHM = LEGACY_NATIVE_FIRERED_REV0.copy(
     itemIconTable = 0x09E51180L,
     actionCursor = 0x02023FF8L,
     moveCursor = 0x02023FFCL,
+    missions = MISSIONS_RHYTHM,
 )
 
 // Pokémon Ash Gray v4.5.3 (16 MB, BPRE rev 0, sha1 1ee1557d…; its Fork Bug Fix v1.0 build, 92ed8214…,
@@ -2104,6 +2118,7 @@ val LEGACY_NATIVE_MARIOMON_V1_5_1 = LEGACY_NATIVE_EMERALD.copy(
     itemIconTable = 0x088C9420L,
     pokedex = POKEDEX_MARIOMON_V1_5_1,
     guideTables = GUIDE_TABLES_MARIOMON_V1_5_1,
+    missions = MISSIONS_MARIOMON_V1_5_1,
 )
 
 // v1.5.2-Anniversary: v1.5.1's RAM; its code and data sit a little later (+0xC4 for the battle
@@ -2121,6 +2136,7 @@ val LEGACY_NATIVE_MARIOMON_V1_5_2 = LEGACY_NATIVE_MARIOMON_V1_5_1.copy(
     itemIconTable = 0x088C98C8L,
     pokedex = POKEDEX_MARIOMON_V1_5_2,
     guideTables = GUIDE_TABLES_MARIOMON_V1_5_2,
+    missions = MISSIONS_MARIOMON_V1_5_2,
 )
 
 // v1.3: the older RAM layout (no Medicine pocket: Emerald's 5 pockets, ITEMS_COUNT 821).
@@ -2158,6 +2174,7 @@ val LEGACY_NATIVE_MARIOMON_V1_3 = LEGACY_NATIVE_MARIOMON_V1_5_1.copy(
     itemIconTable = 0x088A85A0L,
     pokedex = POKEDEX_MARIOMON_V1_3,
     guideTables = GUIDE_TABLES_MARIOMON_V1_3,
+    missions = MISSIONS_MARIOMON_V1_3,
 )
 
 // v1.2.2 and v1.2.1: v1.3's RAM; the battle handlers 0x9C later than v1.3's, the same in both.
@@ -2174,6 +2191,7 @@ val LEGACY_NATIVE_MARIOMON_V1_2_2 = LEGACY_NATIVE_MARIOMON_V1_3.copy(
     itemIconTable = 0x088A8598L,
     pokedex = POKEDEX_MARIOMON_V1_2_2,
     guideTables = GUIDE_TABLES_MARIOMON_V1_2_2,
+    missions = MISSIONS_MARIOMON_V1_2_2,
 )
 
 val LEGACY_NATIVE_MARIOMON_V1_2_1 = LEGACY_NATIVE_MARIOMON_V1_2_2.copy(
@@ -2184,6 +2202,7 @@ val LEGACY_NATIVE_MARIOMON_V1_2_1 = LEGACY_NATIVE_MARIOMON_V1_2_2.copy(
     itemIconTable = 0x088A85B8L,
     pokedex = POKEDEX_MARIOMON_V1_2_1,
     guideTables = GUIDE_TABLES_MARIOMON_V1_2_1,
+    missions = MISSIONS_MARIOMON_V1_2_1,
 )
 
 // Pokémon Oops All Eevees! v1.3.2: CFRU on FireRed rev 0, its icon tables and gItems repointed, FireRed's battle cursors.

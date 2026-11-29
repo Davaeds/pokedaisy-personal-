@@ -121,6 +121,8 @@ fun MonDetailScreen(
     onDeposit: (() -> Unit)? = null,
     /** WITHDRAW (a box Pokémon's summary: into the party, or SWAP's pick when it's full); null = no button. */
     onWithdraw: (() -> Unit)? = null,
+    /** MOVE (a box Pokémon's summary: into another box, Gold / Silver / Crystal); null = no button. */
+    onMove: (() -> Unit)? = null,
     /** Open with TRADE EVOLUTIONS' question up (screenshot tests). */
     initialEvolveAsk: Boolean = false,
     /** It's the party on show, not a box: SWITCH trades two of its Pokémon. */
@@ -312,7 +314,7 @@ fun MonDetailScreen(
         val evolve = evolves != null && evoTarget != null && !showLearn
         val centers = center != null && centerMon != null && !showLearn
         val hatch = hatches != null && party.getOrNull(index)?.isEgg == true && !showLearn
-        if (stats || learns || evolve || hatch || centers || reorders != null || onDeposit != null || onWithdraw != null) {
+        if (stats || learns || evolve || hatch || centers || reorders != null || onDeposit != null || onWithdraw != null || onMove != null) {
             val actions = buildList {
                 if (stats) add(SummaryAction(if (showStats) tr("MOVES") else tr("STATS"), StatsPurple, StatsPurpleDark) { showStats = !showStats })
                 if (learns) add(SummaryAction(if (showLearn) tr("MOVES") else tr("LEARN"), SuggestGold, SuggestGoldDark) { showLearn = !showLearn; learnPick = 0 })
@@ -322,6 +324,8 @@ fun MonDetailScreen(
                 if (centers) add(SummaryAction(tr("CENTER"), CenterPink, CenterPinkDark) { centerMenu = true })
                 if (onDeposit != null) add(SummaryAction(tr("DEPOSIT"), PcGreen, PcGreenDark, partyBadge, onDeposit))
                 if (onWithdraw != null) add(SummaryAction(tr("WITHDRAW"), PcGreen, PcGreenDark, partyBadge, onWithdraw))
+                if (onMove != null) add(SummaryAction(tr("MOVE"), PcGreen, PcGreenDark,
+                    com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.BOX_TO_BOX), onMove))
             }
             SummaryButtons(actions, SummaryButtonSize, m, Modifier.fillMaxWidth().height(SummaryButtonSize))
         }
@@ -655,7 +659,9 @@ class SummaryAction(val label: String, val fill: Color, val frame: Color, val ba
 
 /**
  * The summary's buttons in a row: as many as fit, the rest under a MORE button at the end that opens them as a small
- * pick-list (the user's call, 2026-11-22: a narrow screen cut the last ones off).
+ * pick-list (the user's call, 2026-11-22: a narrow screen cut the last ones off). A row a little short first draws every
+ * button tighter, then with narrower letters ([TextNavButton]'s squeeze); MORE never holds a single button (the user's
+ * call, 2026-11-29: German VERSCHIEBEN went under MORE alone).
  */
 @Composable
 fun SummaryButtons(actions: List<SummaryAction>, size: Dp, m: GbaTextMetrics, modifier: Modifier = Modifier) {
@@ -666,17 +672,23 @@ fun SummaryButtons(actions: List<SummaryAction>, size: Dp, m: GbaTextMetrics, mo
     androidx.compose.ui.layout.SubcomposeLayout(modifier) { constraints ->
         val gap = 8.dp.roundToPx()
         val loose = androidx.compose.ui.unit.Constraints(maxHeight = constraints.maxHeight)
-        val buttons = actions.mapIndexed { i, a ->
-            subcompose(i) { TextNavButton(a.label, a.fill, a.frame, size, badge = a.badge, onClick = a.onClick) }.first().measure(loose)
+        fun measured(squeeze: Int) = actions.mapIndexed { i, a ->
+            subcompose("$squeeze-$i") { TextNavButton(a.label, a.fill, a.frame, size, badge = a.badge, squeeze = squeeze, onClick = a.onClick) }
+                .first().measure(loose)
         }
-        val all = buttons.sumOf { it.width } + gap * (buttons.size - 1).coerceAtLeast(0)
+        fun width(row: List<androidx.compose.ui.layout.Placeable>) = row.sumOf { it.width } + gap * (row.size - 1).coerceAtLeast(0)
+        // The first look that fits them all; else the tightest, with MORE.
+        var buttons = measured(0)
+        for (squeeze in 1..2) { if (width(buttons) <= constraints.maxWidth) break; buttons = measured(squeeze) }
         var shown = buttons.size
         var more: androidx.compose.ui.layout.Placeable? = null
-        if (all > constraints.maxWidth && buttons.size > 1) {
-            more = subcompose("more") { TextNavButton(tr("MORE"), MoreGrey, MoreGreyDark, size) { menu = true } }.first().measure(loose)
+        if (width(buttons) > constraints.maxWidth && buttons.size > 1) {
+            more = subcompose("more") { TextNavButton(tr("MORE"), MoreGrey, MoreGreyDark, size, squeeze = 2) { menu = true } }.first().measure(loose)
             var used = more.width
             shown = 0
             while (shown < buttons.size && used + gap + buttons[shown].width <= constraints.maxWidth) { used += gap + buttons[shown].width; shown++ }
+            // A MORE for one button would take that button's place: two go under it then.
+            if (buttons.size - shown == 1 && shown > 0) shown--
         }
         val left = actions.drop(shown)
         if (hidden.value.map { it.label } != left.map { it.label } || hidden.value.size != left.size) hidden.value = left
@@ -1168,16 +1180,21 @@ internal fun Stat(label: String, value: String, small: GbaTextMetrics) {
 
 /** A labelled button for the summary screens' bottom row, as tall as [NavButton] (or [size]; the label scales with it). */
 @Composable
-internal fun TextNavButton(label: String, fill: Color, frame: Color, size: Dp = NavButtonSize, badge: String? = null, onClick: () -> Unit) {
+internal fun TextNavButton(
+    label: String, fill: Color, frame: Color, size: Dp = NavButtonSize, badge: String? = null,
+    /** 0 = as drawn; 1 = less room beside the label; 2 = that and narrower letters ([SummaryButtons] on a short row). */
+    squeeze: Int = 0,
+    onClick: () -> Unit,
+) {
     val scale = size / NavButtonSize
     PlatinumButton(
         fill = fill, frame = frame,
         modifier = Modifier.height(size),
-        contentPadding = PaddingValues(horizontal = 20.dp * scale),
+        contentPadding = PaddingValues(horizontal = (if (squeeze == 0) 20.dp else 10.dp) * scale),
         onClick = onClick,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp * scale)) {
-            ButtonLabel(label, 24.sp * scale, bold = true)
+            ButtonLabel(label, 24.sp * scale, bold = true, narrow = if (squeeze >= 2) 0.75f else 1f)
             badge?.let { OptionBadge(it, rememberGbaTextMetrics(0.7f * scale), fill = OptionColors.newBadge, shadow = OptionColors.newBadgeShadow) }
         }
     }

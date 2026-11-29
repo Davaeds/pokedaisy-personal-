@@ -97,23 +97,23 @@ static const struct GbGame { uint32_t crc; int gen; uint32_t a[GB_CONFIG]; } GB_
     { 0x5B4CDEBBu, 1, { 0xC100, 0xC200, 0xC6E8, 0xD2DE, 0xD2E0, 0xD2E2, 0xD2E6, 0xD2E7, 0xD2EF, 0xD4AA, 0xD32C, 0xD034,
                         0xCFAB, 0xD525, 0xD54D, 0x1BCBu, GB_LINEAR(0x03, 0x4883), 0xCC2D, 0xD6C6 } },
     // Pokémon Gold / Silver (USA, Europe): pret/pokegold's symbols, the same in both builds (widecheck: every field frame exact).
-#define GB_GOLD_SILVER { 0, 0, 0xC700, 0xD07D, 0xDA02, 0xD07F, 0xD082, 0xD087, 0xD091, 0xD0C5, 0xD086, 0xD116, 0xD182, 0, 0, \
+#define GB_GOLD_SILVER { 0, 0, 0xC700, 0xD07D, 0xDA02, 0xD07F, 0xD082, 0xD087, 0xD091, 0xD0C5, 0xD086, 0xD116, 0xCFE5, 0, 0, \
                          GB_LINEAR(0x25, 0x40ED), 0, 0xCEBF, 0xD7B7, 0xD0CF, 0x02, 0xD1FD, 0xD445, 0xD545, 0xD05D, 0xD555, \
-                         GB_LINEAR(0x05, 0x43C1), GB_LINEAR(0x01, 0x4274), 0xFF9E, 0xFFCF, 0xD157, 0xFF94 }
+                         GB_LINEAR(0x05, 0x43C1), GB_LINEAR(0x01, 0x4274), 0xFFA0, 0xFFD1, 0xD157, 0xFF96, 0, 0xC700 }
     { 0x6BDE3C3Eu, 2, GB_GOLD_SILVER },
     { 0x8AD48636u, 2, GB_GOLD_SILVER },
 #undef GB_GOLD_SILVER
     // Pokémon Goldene / Silberne Edition (Germany): English Gold's RAM, SpriteMovementData a byte later (found by its bytes).
-#define GB_GOLD_SILVER_DE { 0, 0, 0xC700, 0xD07D, 0xDA02, 0xD07F, 0xD082, 0xD087, 0xD091, 0xD0C5, 0xD086, 0xD116, 0xD182, 0, 0, \
+#define GB_GOLD_SILVER_DE { 0, 0, 0xC700, 0xD07D, 0xDA02, 0xD07F, 0xD082, 0xD087, 0xD091, 0xD0C5, 0xD086, 0xD116, 0xCFE5, 0, 0, \
                             GB_LINEAR(0x25, 0x40ED), 0, 0xCEBF, 0xD7B7, 0xD0CF, 0x02, 0xD1FD, 0xD445, 0xD545, 0xD05D, 0xD555, \
-                            GB_LINEAR(0x05, 0x43C1), GB_LINEAR(0x01, 0x4275), 0xFF9E, 0xFFCF, 0xD157, 0xFF94 }
+                            GB_LINEAR(0x05, 0x43C1), GB_LINEAR(0x01, 0x4275), 0xFFA0, 0xFFD1, 0xD157, 0xFF96, 0, 0xC700 }
     { 0x4889DFAAu, 2, GB_GOLD_SILVER_DE },   // Goldene Edition
     { 0x96C9DB95u, 2, GB_GOLD_SILVER_DE },   // Silberne Edition
 #undef GB_GOLD_SILVER_DE
     // French, Italian and Spanish Gold / Silver: English Gold's RAM, SpriteMovementData where each cart has it (found by its bytes).
-#define GB_GOLD_SILVER_EU(movement) { 0, 0, 0xC700, 0xD07D, 0xDA02, 0xD07F, 0xD082, 0xD087, 0xD091, 0xD0C5, 0xD086, 0xD116, 0xD182, 0, 0, \
+#define GB_GOLD_SILVER_EU(movement) { 0, 0, 0xC700, 0xD07D, 0xDA02, 0xD07F, 0xD082, 0xD087, 0xD091, 0xD0C5, 0xD086, 0xD116, 0xCFE5, 0, 0, \
                             GB_LINEAR(0x25, 0x40ED), 0, 0xCEBF, 0xD7B7, 0xD0CF, 0x02, 0xD1FD, 0xD445, 0xD545, 0xD05D, 0xD555, \
-                            GB_LINEAR(0x05, 0x43C1), GB_LINEAR(0x01, movement), 0xFF9E, 0xFFCF, 0xD157, 0xFF94 }
+                            GB_LINEAR(0x05, 0x43C1), GB_LINEAR(0x01, movement), 0xFFA0, 0xFFD1, 0xD157, 0xFF96, 0, 0xC700 }
     { 0x37A70702u, 2, GB_GOLD_SILVER_EU(0x4274) },   // Version Or
     { 0xE0C216EAu, 2, GB_GOLD_SILVER_EU(0x4274) },   // Version Argent
     { 0x4C184CE3u, 2, GB_GOLD_SILVER_EU(0x4273) },   // Versione Oro
@@ -124,7 +124,7 @@ static const struct GbGame { uint32_t crc; int gen; uint32_t a[GB_CONFIG]; } GB_
     // Pokémon Crystal rev 1, rev 0, Australia: pret/pokecrystal's symbols, the same in all three builds.
 #define GB_CRYSTAL { 0, 0, 0xC800, 0xD194, 0xDCB7, 0xD196, 0xD199, 0xD19E, 0xD1A8, 0xD1DC, 0xD19D, 0xD22D, 0xD0ED, 0, 0, \
                      GB_LINEAR(0x25, 0x4000), 0, 0xCF74, 0xDA72, 0xD1E6, 0x13, 0xD4D6, 0xD71E, 0xD81E, 0xD154, 0xD82E, \
-                     GB_LINEAR(0x05, 0x4736), GB_LINEAR(0x01, 0x4273), 0xFF9E, 0xFFCF, 0xD269, 0xFF94 }
+                     GB_LINEAR(0x05, 0x4736), GB_LINEAR(0x01, 0x4273), 0xFF9E, 0xFFCF, 0xD269, 0xFF94, 0, 0x5D100 }
     { 0x3358E30Au, 2, GB_CRYSTAL },
     { 0xEE6F5188u, 2, GB_CRYSTAL },
     { 0xBB6DD80Cu, 2, GB_CRYSTAL },
@@ -132,11 +132,11 @@ static const struct GbGame { uint32_t crc; int gen; uint32_t a[GB_CONFIG]; } GB_
     // Pokémon Kristall-Edition (Germany): Crystal's, SpriteMovementData 3 bytes later.
     { 0x616D85DEu, 2, { 0, 0, 0xC800, 0xD194, 0xDCB7, 0xD196, 0xD199, 0xD19E, 0xD1A8, 0xD1DC, 0xD19D, 0xD22D, 0xD0ED, 0, 0,
                         GB_LINEAR(0x25, 0x4000), 0, 0xCF74, 0xDA72, 0xD1E6, 0x13, 0xD4D6, 0xD71E, 0xD81E, 0xD154, 0xD82E,
-                        GB_LINEAR(0x05, 0x4736), GB_LINEAR(0x01, 0x4276), 0xFF9E, 0xFFCF, 0xD269, 0xFF94 } },
+                        GB_LINEAR(0x05, 0x4736), GB_LINEAR(0x01, 0x4276), 0xFF9E, 0xFFCF, 0xD269, 0xFF94, 0, 0x5D100 } },
     // French, Italian and Spanish Crystal: Crystal's, SpriteMovementData where each cart has it (found by its bytes).
 #define GB_CRYSTAL_EU(movement) { 0, 0, 0xC800, 0xD194, 0xDCB7, 0xD196, 0xD199, 0xD19E, 0xD1A8, 0xD1DC, 0xD19D, 0xD22D, 0xD0ED, 0, 0, \
                         GB_LINEAR(0x25, 0x4000), 0, 0xCF74, 0xDA72, 0xD1E6, 0x13, 0xD4D6, 0xD71E, 0xD81E, 0xD154, 0xD82E, \
-                        GB_LINEAR(0x05, 0x4736), GB_LINEAR(0x01, movement), 0xFF9E, 0xFFCF, 0xD269, 0xFF94 }
+                        GB_LINEAR(0x05, 0x4736), GB_LINEAR(0x01, movement), 0xFF9E, 0xFFCF, 0xD269, 0xFF94, 0, 0x5D100 }
     { 0x878B2AA7u, 2, GB_CRYSTAL_EU(0x4273) },   // Version Cristal
     { 0xD45AC039u, 2, GB_CRYSTAL_EU(0x4272) },   // Versione Cristallo
     { 0xFF0A6F8Au, 2, GB_CRYSTAL_EU(0x4272) },   // Edicion Cristal
@@ -247,6 +247,7 @@ struct GbSnap {
 
 static struct GbSnap gbSnaps[2];
 static int gbPrev = -1;
+static int gbLastWy = -1;   // WY as the last frame ended (gbReadRegs)
 // The last snapshot that matched the screen, and where: walking across a map connection, RAM holds the new map a few
 // frames before its border has the old view in it - the screen still shows the old one, which this one has.
 static struct GbSnap gbGood;
@@ -1466,8 +1467,12 @@ static int pk_wide_gb_configure_polished(const uint32_t addresses[GB_CONFIG], pk
 
 void pk_wide_gb_snap(void) { gbMixSnap = true; }
 
+static int gbBoxBaseX = -1, gbBoxBaseY = -1;   // the last whole-tile scroll boxes were found at, unshaken (-1 none yet)
+
 void pk_wide_gb_reset(void) {
+    gbBoxBaseX = gbBoxBaseY = -1; // another game's or battle's scroll is no base for this one's boxes
     gbPrev = -1;
+    gbLastWy = -1;
     gbSnaps[0].ok = gbSnaps[1].ok = gbGood.ok = false;
     gbMix = 0;
     gbMixSnap = false;
@@ -1490,19 +1495,55 @@ int pk_wide_gb_last_mode(void) { return gbLastMode; }
 int pk_wide_gb_last_score(void) { return gbLastScore; }
 
 
+/** How many of a sample of the frame's pixels the window shows drawn from row `wy` (WX `wx`, its map at gbWinBase). */
+static int gbWinScore(const uint32_t* frame, int wy, int wx, int fromY) {
+    uint32_t alpha = frame[0] & 0xFF000000u;
+    int n = 0;
+    gbVram = gbB->video.vram;
+    for (int y = fromY; y < GBH; y += 3)
+        for (int x = wx > 7 ? wx - 7 : 0; x < GBW; x += 5) {
+            int sx = x - (wx - 7), sy = y - wy, at = gbWinBase + ((sy >> 3) & 31) * 32 + ((sx >> 3) & 31);
+            uint8_t attr = gbCgb ? gbVram[0x2000 + at] : 0;
+            int px = sx & 7, py = sy & 7;
+            if (gbCgb && (attr & 0x20)) px = 7 - px;
+            if (gbCgb && (attr & 0x40)) py = 7 - py;
+            int idx = gbTilePixel(gbBgTileBase(gbVram[at], attr), px, py), i = gbCgb ? (attr & 7) * 4 + idx : idx;
+            n += gbOpaque(gbLiveRaw(i), alpha) == frame[y * GBW + x];
+        }
+    return n;
+}
+
 /** The LCD registers the screen is read through (gbScreenTile). */
-static void gbReadRegs(void) {
+static void gbReadRegs(const uint32_t* frame) {
     gbLcdc = gbB->memory.io[GB_REG_LCDC];
     gbScx = gbB->memory.io[GB_REG_SCX];
     gbScy = gbB->memory.io[GB_REG_SCY];
     gbCgb = gbR->model >= GB_MODEL_CGB;
     int wy = gbB->memory.io[GB_REG_WY], wx = gbB->memory.io[GB_REG_WX];
+    gbWinBase = (gbLcdc & 0x40) ? 0x1C00 : 0x1800;
+    // A WY written while the screen is drawn moves the window from the next frame on (mGBA keeps it where it started),
+    // and Gen 1's vertical shake writes it so: the register as the frame ends can be the next frame's. When it changed
+    // since the last frame, the one the frame's own pixels match is the one it was drawn with.
+    int regWy = wy;
+    if (gbLastWy >= 0 && gbLastWy != wy && gbLastWy < GBH && wy < GBH && (gbLcdc & 0x80) && (gbLcdc & 0x20) && wx < GBW + 7) {
+        int from = wy > gbLastWy ? wy : gbLastWy;
+        if (gbWinScore(frame, gbLastWy, wx, from) > gbWinScore(frame, wy, wx, from)) wy = gbLastWy;
+    }
+    gbLastWy = regWy;
     bool window = (gbLcdc & 0x20) && wy < GBH && wx < GBW + 7;
     bool fullWindow = window && wy == 0 && wx <= 7;
-    gbWinBase = (gbLcdc & 0x40) ? 0x1C00 : 0x1800;
+    // Gen 1's battle is the window over the whole screen, and its screen shake (the foe's LEER, a hit) moves the window
+    // right by WX 8..15 or down by WY 1..8 and back: read as the full window scrolled by that much (the strip it uncovers
+    // is the only difference), so the boxes are found the way a shaken scroll's are (gbFindBoxes).
+    int winShiftX = 0, winShiftY = 0;
+    if (window && !fullWindow && wx >= 7 && wx <= 7 + 8 && wy <= 8 && (wx == 7 || wy == 0)) {
+        winShiftX = wx - 7;
+        winShiftY = wy;
+        fullWindow = true;
+    }
     gbMapBase = fullWindow ? gbWinBase : (gbLcdc & 0x08) ? 0x1C00 : 0x1800;
-    gbSrcX = fullWindow ? 0 : gbScx;
-    gbSrcY = fullWindow ? 0 : gbScy;
+    gbSrcX = fullWindow ? (uint8_t) -winShiftX : gbScx;
+    gbSrcY = fullWindow ? (uint8_t) -winShiftY : gbScy;
     gbWinPart = window && !fullWindow;
     gbWinX = wx - 7;
     gbWinY = wy;
@@ -1517,6 +1558,14 @@ static void gbReadRegs(void) {
  * gbBoxRow: per row of the frame, bit 0 a box on the left edge, bit 1 on the right, bits 2 / 3 that side's tile a corner - found by the box border's tiles
  * ('┌' '│' '└' / '┐' '│' '┘', 0x79-0x7E in every Gen 1 / Gen 2 cart) in the screen's first and last columns. */
 static uint8_t gbBoxRow[GBH];
+// A screen shake scrolls the battle off whole tiles: Crystal's when the foe's move hits you (SCY -2 / +2 for half a
+// second), Sweet Scent's (SCX the same), the foe's LEER / SCREECH and the like (SCX out to -6 / +6 and back). The boxes are
+// then read from the screen at the whole-tile scroll they stand on (gbBoxTy / gbBoxTx tiles from the screen's own): frame
+// row Y shows its tile row (Y + gbBoxDy) / 8, frame column X that screen's pixel column X + gbBoxDx; 0 when the scroll is
+// on whole tiles. Which whole-tile scroll is the one that frames the boxes - the shake can take the scroll past half a tile
+// either way - is found by trying the ones near it (gbFindBoxes), never assumed from the amplitude.
+static int gbBoxDy, gbBoxDx, gbBoxTy, gbBoxTx;
+#define GB_SHAKE_MAX 32                        // the farthest a shake is taken to reach from that scroll, in pixels
 static bool gbHudFoe;           // the foe's HUD (tile rows 0-3, columns 0-11) moves left
 static int8_t gbHudMine[5];     // your HUD (tile rows 7-11, from column 9) moves right: per row its first column, -1 none
 
@@ -1534,33 +1583,102 @@ static int8_t gbHudMine[5];     // your HUD (tile rows 7-11, from column 9) move
 
 static bool gbBorderTile(int t) { return t >= 0x79 && t <= 0x7E; }
 
+/** The screen's tile (i, j) at the boxes' whole-tile scroll (gbBoxTy, gbBoxTx): gbScreen's, or one past its rows / columns. */
+static int gbBoxTile(int j, int i) {
+    int r = j + gbBoxTy, c = i + gbBoxTx;
+    return r >= 0 && r < 18 && c >= 0 && c < 20 ? gbScreen[r][c] : gbScreenTile(c, r, NULL);
+}
+
+static int gbBoxPxY;   // the frame row gbBoxPx reads (gbBattleLayout sets it per row)
+
+/** Pixel A of a row of gbBoxTile's screen in the frame's row f. Past the frame's sides (a shake has moved a box's edge
+ * tile partly off the screen) it is drawn from the tile itself, its corner kept whole; else the frame's own pixel. */
+static inline uint32_t gbBoxPx(const uint32_t* f, int A) {
+    int X = A - gbBoxDx;
+    if (X >= 0 && X < GBW) return f[X];
+    if (!(gbLcdc & 0x80) || gbWinPart) return f[X < 0 ? 0 : GBW - 1];
+    int sx = (gbSrcX & 7) + X, sy = (gbSrcY & 7) + gbBoxPxY;
+    uint8_t attr = 0;
+    gbVram = gbB->video.vram;
+    int t = gbScreenTile(sx >> 3, sy >> 3, &attr) & 0xFF;
+    int px = sx & 7, py = sy & 7;
+    if (gbCgb && (attr & 0x20)) px = 7 - px;
+    if (gbCgb && (attr & 0x40)) py = 7 - py;
+    int idx = gbTilePixel(gbBgTileBase(t, attr), px, py), i = gbCgb ? (attr & 7) * 4 + idx : idx;
+    return gbOpaque(gbLiveRaw(i), f[0] & 0xFF000000u);
+}
+
+/** Frame row Y's tile row in gbBoxTile's screen, -1 / 18 above / below it. */
+static int gbBoxTileRow(int Y) {
+    int y = Y + gbBoxDy;
+    return y < 0 ? -1 : y / GB_TILE;
+}
+
 static void gbFindBoxes(bool offField) {
     memset(gbBoxRow, 0, sizeof(gbBoxRow));
     gbHudFoe = false;
     for (int j = 0; j < 5; j++) gbHudMine[j] = -1;
-    if (!offField || !(gbLcdc & 0x80) || (gbSrcX & 7) || (gbSrcY & 7)) return;
+    int fy = gbSrcY & 7, fx = gbSrcX & 7;
+    // The nearest whole tile first (and with nothing to go by, it stays): the scroll's own fine part, rounded.
+    gbBoxDy = fy > 4 ? fy - 8 : fy;
+    gbBoxDx = fx > 4 ? fx - 8 : fx;
+    gbBoxTy = (fy - gbBoxDy) / 8;
+    gbBoxTx = (fx - gbBoxDx) / 8;
+    if (!offField || !(gbLcdc & 0x80)) return;
+    // The whole-tile scrolls to try: the last one boxes stood on unshaken (a battle's 0), then the scroll rounded down and up
+    // each way. The one that puts the most box sides on the screen's edge columns is where the boxes are: a LEER's +5 is the
+    // battle shaken right, not the next tile shaken back (rounded to the nearest, its boxes' sides were a column off and
+    // the layout fell back to the plain picture for those frames).
+    int bx[3] = { gbBoxBaseX, gbSrcX - fx + (fx > 4 ? 8 : 0), gbSrcX - fx + (fx > 4 ? 0 : 8) };
+    int by[3] = { gbBoxBaseY, gbSrcY - fy + (fy > 4 ? 8 : 0), gbSrcY - fy + (fy > 4 ? 0 : 8) };
+    uint8_t rowBits[18];
+    int best = 0, bestDx = gbBoxDx, bestDy = gbBoxDy; // only a scroll with a box side on the edges moves it
+    for (int a = 0; a < 3; a++) {
+        if (by[a] < 0) continue;
+        for (int b = 0; b < 3; b++) {
+            if (bx[b] < 0) continue;
+            int dy = (int8_t) (uint8_t) (gbSrcY - by[a]), dx = (int8_t) (uint8_t) (gbSrcX - bx[b]);
+            if (dy < -GB_SHAKE_MAX || dy > GB_SHAKE_MAX || dx < -GB_SHAKE_MAX || dx > GB_SHAKE_MAX) continue;
+            gbBoxTy = (fy - dy) / 8;
+            gbBoxTx = (fx - dx) / 8;
+            int found = 0;
+            for (int j = 0; j < 18; j++) {
+                int l = gbBoxTile(j, 0), r = gbBoxTile(j, 19);
+                found += (l == 0x79 || l == 0x7C || l == 0x7D) + (r == 0x7B || r == 0x7C || r == 0x7E);
+            }
+            if (found > best) { best = found; bestDx = dx; bestDy = dy; }
+        }
+    }
+    gbBoxDy = bestDy;
+    gbBoxDx = bestDx;
+    gbBoxTy = (fy - gbBoxDy) / 8;
+    gbBoxTx = (fx - gbBoxDx) / 8;
+    if (best > 0 && fx == 0 && fy == 0) { gbBoxBaseX = gbSrcX; gbBoxBaseY = gbSrcY; }
     for (int j = 0; j < 18; j++) {
-        int l = gbScreen[j][0], r = gbScreen[j][19];
-        uint8_t m = (uint8_t) ((l == 0x79 || l == 0x7C || l == 0x7D) | (r == 0x7B || r == 0x7C || r == 0x7E) << 1
-                               | (l == 0x79 || l == 0x7D) << 2 | (r == 0x7B || r == 0x7E) << 3);
-        for (int y = 0; y < GB_TILE; y++) gbBoxRow[j * GB_TILE + y] = m;
+        int l = gbBoxTile(j, 0), r = gbBoxTile(j, 19);
+        rowBits[j] = (uint8_t) ((l == 0x79 || l == 0x7C || l == 0x7D) | (r == 0x7B || r == 0x7C || r == 0x7E) << 1
+                                | (l == 0x79 || l == 0x7D) << 2 | (r == 0x7B || r == 0x7E) << 3);
+    }
+    for (int Y = 0; Y < GBH; Y++) {
+        int j = gbBoxTileRow(Y);
+        gbBoxRow[Y] = j >= 0 && j < 18 ? rowBits[j] : 0;
     }
     bool mine;
     if (gbGen == 2) {
-        gbHudFoe = gbScreen[2][2] == GB_HP_L && gbScreen[2][3] == GB_HP_R;
-        mine = gbScreen[9][11] == GB_HP_R;
+        gbHudFoe = gbBoxTile(2, 2) == GB_HP_L && gbBoxTile(2, 3) == GB_HP_R;
+        mine = gbBoxTile(9, 11) == GB_HP_R;
     } else {
         // Gen 1: "HP:" is one tile (0x71) before the bar's left end (0x62), the bar's right ends 0x6C (the foe's) / 0x6D
         // (yours, its numbers under it and the bracket's end 0x77 at column 18). The move list's TYPE box covers your
         // "HP:", so yours goes by the bar's right end and the bracket.
-        gbHudFoe = gbScreen[2][2] == GB1_HP && gbScreen[2][3] == GB1_BAR_L && gbScreen[2][10] == GB1_BAR_FOE_R;
-        mine = gbScreen[9][18] == GB1_BAR_MINE_R && gbScreen[11][18] == GB1_BRACKET_R;
+        gbHudFoe = gbBoxTile(2, 2) == GB1_HP && gbBoxTile(2, 3) == GB1_BAR_L && gbBoxTile(2, 10) == GB1_BAR_FOE_R;
+        mine = gbBoxTile(9, 18) == GB1_BAR_MINE_R && gbBoxTile(11, 18) == GB1_BRACKET_R;
     }
     if (mine) {
         // The move list's TYPE box covers its left part (tile rows 8-12 up to column 10): only what is right of it moves.
         for (int j = 0; j < 5; j++) {
             int from = 9;
-            for (int i = 9; i < 20; i++) if (gbBorderTile(gbScreen[7 + j][i])) from = i + 1;
+            for (int i = 9; i < 20; i++) if (gbBorderTile(gbBoxTile(7 + j, i))) from = i + 1;
             gbHudMine[j] = (int8_t) (from < 20 ? from : -1);
         }
     }
@@ -1580,14 +1698,17 @@ static void gbBattleLayout(const uint32_t* frame, uint32_t* out, struct PkWideVi
     uint32_t alpha = frame[0] & 0xFF000000u;
     if (gbHudFoe && foeShift > 0) {
         // The foe's HUD, out to the left and a tile down from the top edge (over the frame's empty rows 32-39 there).
-        for (int Y = 0; Y < GB_FOE_ROWS; Y++)
-            for (int X = 0; X < GB_FOE_COLS; X++)
-                if (Y - v.y >= 0 && Y - v.y < v.h && X - v.x >= 0 && X - v.x < v.w)
+        // In a shake its rows are gbBoxDy off and it shakes along.
+        int y0 = -gbBoxDy, x0 = -gbBoxDx;
+        for (int Y = y0; Y < y0 + GB_FOE_ROWS; Y++)
+            for (int X = x0; X < x0 + GB_FOE_COLS; X++)
+                if (Y >= 0 && Y < GBH && X >= 0 && X < GBW && Y - v.y >= 0 && Y - v.y < v.h && X - v.x >= 0 && X - v.x < v.w)
                     out[(Y - v.y) * v.w + X - v.x] = gbFillRow[Y] | alpha;
-        for (int Y = 0; Y < GB_FOE_ROWS; Y++)
-            for (int X = 0; X < GB_FOE_COLS; X++) {
+        for (int Y = y0; Y < y0 + GB_FOE_ROWS; Y++)
+            for (int X = x0; X < x0 + GB_FOE_COLS; X++) {
                 int i = X - foeShift - v.x, j = Y + GB_FOE_DROP - v.y;
-                if (i >= 0 && i < v.w && j >= 0 && j < v.h) out[j * v.w + i] = frame[Y * GBW + X];
+                if (Y >= 0 && Y < GBH && X >= 0 && X < GBW && i >= 0 && i < v.w && j >= 0 && j < v.h)
+                    out[j * v.w + i] = frame[Y * GBW + X];
             }
     }
     for (int j = 0; j < v.h; j++) {
@@ -1596,40 +1717,43 @@ static void gbBattleLayout(const uint32_t* frame, uint32_t* out, struct PkWideVi
         const uint32_t* f = frame + Y * GBW;
         uint32_t* row = out + j * v.w;
         uint32_t fill = gbFillRow[Y] | alpha;
-        int t = Y / GB_TILE - 7;
+        gbBoxPxY = Y;
+        int t = gbBoxTileRow(Y) - 7;
         if (t >= 0 && t < 5 && gbHudMine[t] >= 0 && myShift > 0)
-            gbShiftRun(f, row, v, gbHudMine[t] * GB_TILE, GBW, myShift, fill);
+            gbShiftRun(f, row, v, gbHudMine[t] * GB_TILE - gbBoxDx < 0 ? 0 : gbHudMine[t] * GB_TILE - gbBoxDx, GBW, myShift, fill);
         // Each side only while the frame's edge tile is inside the view: looking around can put it past the view's
         // other side, and the edge lines would then be written outside the row.
-        if ((gbBoxRow[Y] & 1) && left - inset >= GB_TILE && left + GB_TILE <= v.w) {
-            memcpy(row + inset, f, GB_TILE * sizeof(uint32_t));                        // the corner, in from the side
+        // In a sideways shake the corners stay and the line runs to where the frame's edge tile is now (gbBoxDx).
+        int dx = gbBoxDx;
+        if ((gbBoxRow[Y] & 1) && left - inset >= GB_TILE && left + GB_TILE - dx <= v.w) {
+            for (int i = 0; i < GB_TILE; i++) row[inset + i] = gbBoxPx(f, i);        // the corner, in from the side
             // The edge, over the old one: a corner row repeats the line tile next to it (Gen 1's corners bend in their
             // last column), a '│' row its own last column.
-            uint32_t edge = f[gbBoxRow[Y] & 4 ? GB_TILE : GB_TILE - 1];
-            for (int i = inset + GB_TILE; i < left + GB_TILE; i++) row[i] = edge;
+            uint32_t edge = gbBoxPx(f, gbBoxRow[Y] & 4 ? GB_TILE : GB_TILE - 1);
+            for (int i = inset + GB_TILE; i < left + GB_TILE - dx; i++) row[i] = edge;
         }
-        if ((gbBoxRow[Y] & 2) && right - inset >= GB_TILE && GBW - 2 * GB_TILE + left >= 0) {
+        if ((gbBoxRow[Y] & 2) && right - inset >= GB_TILE && GBW - 2 * GB_TILE + left - dx >= 0) {
             int end = v.w - inset - GB_TILE;                                            // where the corner goes
-            uint32_t edge = f[gbBoxRow[Y] & 8 ? GBW - GB_TILE - 1 : GBW - GB_TILE];
-            int from = GBW - GB_TILE + left;
+            uint32_t edge = gbBoxPx(f, gbBoxRow[Y] & 8 ? GBW - GB_TILE - 1 : GBW - GB_TILE);
+            int from = GBW - GB_TILE + left - dx;
             if (gbBoxRow[Y] & 8) {
                 // A corner row whose tile before the corner isn't the line: the text box's "more" arrow (▼, blinking) in
                 // its bottom line. The arrow goes with the corner and the line is read from a '─' further left - read
                 // from the arrow's tile, the whole stretched line blinked with it.
-                int ty = Y / GB_TILE, k = 18;
-                while (k > 1 && gbScreen[ty][k] != 0x7A) k--;
-                if (k < 18 && gbScreen[ty][k] == 0x7A && end - GB_TILE >= from) {
-                    edge = f[k * GB_TILE];
+                int ty = gbBoxTileRow(Y), k = 18;
+                while (k > 1 && gbBoxTile(ty, k) != 0x7A) k--;
+                if (k < 18 && gbBoxTile(ty, k) == 0x7A && end - GB_TILE >= from) {
+                    edge = gbBoxPx(f, k * GB_TILE);
                     from -= GB_TILE;
                     end -= GB_TILE;
-                    memcpy(row + end, f + GBW - 2 * GB_TILE, GB_TILE * sizeof(uint32_t));
+                    for (int i = 0; i < GB_TILE; i++) row[end + i] = gbBoxPx(f, GBW - 2 * GB_TILE + i);
                     for (int i = from; i < end; i++) row[i] = edge;
                     end += GB_TILE;
                     from = end;
                 }
             }
             for (int i = from; i < end; i++) row[i] = edge;
-            memcpy(row + end, f + GBW - GB_TILE, GB_TILE * sizeof(uint32_t));
+            for (int i = 0; i < GB_TILE; i++) row[end + i] = gbBoxPx(f, GBW - GB_TILE + i);
         }
     }
 }
@@ -1812,7 +1936,7 @@ int pk_wide_gb_glow(struct mCore* core, const uint32_t* frame, uint32_t* out, st
     if (!PK_WIDE_GB_GLOW && gbPrev >= 0) {
         gbB = (struct GB*) core->board;
         gbR = (struct GBVideoSoftwareRenderer*) gbB->video.renderer;
-        gbReadRegs();
+        gbReadRegs(frame);
         if (gbLcdc & 0x80) gbReadScreen();
         gbFindBoxes(gbScreenMap < GB_MIN_MAP_TILES);
         gbBattleLayout(frame, out, v);
@@ -1866,6 +1990,108 @@ static void gbCompose(const uint32_t* frame, uint32_t* out, struct PkWideView v,
 
 
 
+// --- the magnet train ----------------------------------------------------------------------------------------------
+// Crystal's and Gold / Silver's ride between Goldenrod and Saffron (engine/events/magnet_train.asm) is a screen of its own
+// (hVBlank VBLANK_CUTSCENE, no map): a BG map drawn once - a 2 x 18 tile pattern repeated across all 32 columns (bushes,
+// rails), the train's 20 x 4 tiles over rows 6-9 - shown in three bands, each scrolled by the LCD interrupt's SCX per
+// line (wLYOverrides): the bushes and rails at the ride's speed, the train's band where the train is. The strips used to
+// be plain bars; now every line runs on at its own scroll, the way a wider screen would show that map, except that the
+// train is one train (past its 20 columns the band's pattern goes on, not the train's copy 256 px along). Found by the BG
+// map's shape, not by an address: every row the pattern in every column, rows 6-9 the train in the first 20.
+#define GB_MT_TRAIN_ROW 6
+#define GB_MT_TRAIN_ROWS 4
+#define GB_MT_TRAIN_COLS 20
+static int gbMtBase;            // the BG map the ride is drawn on
+static uint8_t gbMtScx[GBH];    // each line's SCX, as the frame was drawn (gbMtReadScroll)
+
+static bool gbMtFound(void) {
+    if (gbGen != 2 || !(gbLcdc & 0x80) || !gbCfg[GB_VBLANK_MODE] || gbHram(gbCfg[GB_VBLANK_MODE]) != 1) return false;
+    if (gbScy || ((gbLcdc & 0x20) && gbB->memory.io[GB_REG_WY] < GBH)) return false;   // the ride shows no window, no SCY
+    gbMtBase = (gbLcdc & 0x08) ? 0x1C00 : 0x1800;
+    const uint8_t* map = gbVram + gbMtBase;
+    bool trainSeen = false;
+    for (int r = 0; r < 18; r++) {
+        const uint8_t* row = map + r * 32;
+        bool train = r >= GB_MT_TRAIN_ROW && r < GB_MT_TRAIN_ROW + GB_MT_TRAIN_ROWS;
+        for (int c = train ? GB_MT_TRAIN_COLS : 0; c < 32; c++)
+            if (row[c] != row[GB_MT_TRAIN_COLS + (c & 1)]) return false;
+        for (int c = 0; train && c < GB_MT_TRAIN_COLS && !trainSeen; c++)
+            trainSeen = row[c] != row[GB_MT_TRAIN_COLS + (c & 1)];
+    }
+    return trainSeen;
+}
+
+/** The ride's BG pixel at map column `col` (any: 0-19 the train's rows as drawn, 20 / 21 the pattern), pixel (px, y). */
+static inline uint32_t gbMtPixel(int col, int px, int y, uint32_t alpha) {
+    int at = gbMtBase + (y >> 3) * 32 + col, py = y & 7;
+    uint8_t attr = gbCgb ? gbVram[0x2000 + at] : 0;
+    if (gbCgb && (attr & 0x20)) px = 7 - px;
+    if (gbCgb && (attr & 0x40)) py = 7 - py;
+    return gbBgColor(attr, gbTilePixel(gbBgTileBase(gbVram[at], attr), px, py), alpha, false);
+}
+
+/** Column X of map line y (0-143) at scroll `scx`: on screen what the hardware shows, past it the train's band carried on
+ * from the train where it stands (the scroll read as -128..127: the ride keeps it within 96 px of the screen's edge). */
+static inline uint32_t gbMtAt(int X, int scx, int y, uint32_t alpha) {
+    int u = X + (int8_t) scx;
+    int c = u >= 0 ? u / 8 : (u - 7) / 8;
+    int px = u - c * 8;
+    if (u < 0 || u >= GB_MT_TRAIN_COLS * 8) c = GB_MT_TRAIN_COLS + (c & 1);
+    return gbMtPixel(c, px, y, alpha);
+}
+
+/** How many of line Y's pixels the frame shows otherwise than scroll `scx` draws (the player's sprite is a few), up to `stop`. */
+static int gbMtMisses(const uint32_t* frame, int Y, int scx, uint32_t alpha, int stop) {
+    int miss = 0;
+    for (int X = 0; X < GBW && miss < stop; X++) miss += gbMtAt(X, scx, Y, alpha) != frame[Y * GBW + X];
+    return miss;
+}
+
+/** Each line's SCX as the frame was drawn: the LCD interrupt writes wLYOverrides[LY] after line LY, so line Y shows the
+ * value before it, line 0 what VBlank left - but which values RAM holds by now depends on where the frame ended, so the
+ * frame's own pixels decide among them (and, failing those, among all 256). */
+static void gbMtReadScroll(const uint32_t* frame, uint32_t alpha) {
+    uint32_t ly = gbCfg[GB_LY_OVERRIDES];
+    int searches = 4;   // a frame none of them fits (a palette written mid-frame) searches a few lines, not all 144
+    for (int Y = 0; Y < GBH; Y++) {
+        int cand[6], n = 0;
+        if (Y) cand[n++] = gbMtScx[Y - 1];   // the band above: the same scroll, most lines
+        if (ly) {
+            if (Y) cand[n++] = gbRam(ly + (uint32_t) Y - 1);
+            cand[n++] = gbRam(ly + (uint32_t) Y);
+        }
+        cand[n++] = gbScx;
+        cand[n++] = gbHram(gbCfg[GB_HSCX]);
+        int best = -1, bestMiss = GBW + 1;
+        for (int k = 0; k < n && bestMiss; k++) {
+            int m = gbMtMisses(frame, Y, cand[k], alpha, bestMiss);
+            if (m < bestMiss) { bestMiss = m; best = cand[k]; }
+        }
+        if (bestMiss > GBW / 8 && searches-- > 0)
+            for (int s = 0; s < 256 && bestMiss > GBW / 8; s++) {
+                int m = gbMtMisses(frame, Y, s, alpha, bestMiss);
+                if (m < bestMiss) { bestMiss = m; best = s; }
+            }
+        gbMtScx[Y] = (uint8_t) best;
+    }
+}
+
+/** The ride across the view: each line of the strips at its own scroll; above and below the screen, the bushes' two rows
+ * repeated at the top / bottom line's scroll. */
+static void gbMagnetTrain(const uint32_t* frame, uint32_t* out, struct PkWideView v, uint32_t alpha) {
+    gbMtReadScroll(frame, alpha);
+    for (int j = 0; j < v.h; j++) {
+        int Y = v.y + j;
+        int y = Y < 0 ? ((Y % 16) + 16) % 16 : Y >= GBH ? GBH - 16 + (Y - GBH) % 16 : Y;
+        int scx = gbMtScx[gbClamp(Y, 0, GBH - 1)];
+        uint32_t* row = out + j * v.w;
+        for (int i = 0; i < v.w; i++) {
+            int X = v.x + i;
+            if (!gbOnFrame(X, Y)) row[i] = gbMtAt(X, scx, y, alpha);
+        }
+    }
+}
+
 int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, struct PkWideView v, uint32_t* centre) {
     if (!core || core->platform(core) != mPLATFORM_GB || !gbCfg) {
         if (out) {
@@ -1896,7 +2122,7 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
     if (v.w < 1 || v.h < 1) return 0;
     uint32_t alpha = frame[0] & 0xFF000000u;
 
-    gbReadRegs();
+    gbReadRegs(frame);
 
     // Where the screen is: the snapshot the frame was drawn from (the one before, else this one) and the world tile
     // around RAM's guess whose tiles match the screen's BG map.
@@ -2073,6 +2299,11 @@ int pk_wide_gb_view(struct mCore* core, const uint32_t* frame, uint32_t* out, st
     else gbEdgeAccOk = false;   // the glow starts from the edges as they are when it is next needed
     gbCompose(frame, out, v, alpha, valid && gbLastScene == PK_WIDE_SCENE_FIELD);
     if (valid) gbFieldMenuLayout(frame, out, v);
+    if (!valid && gbMtFound()) {
+        gbMagnetTrain(frame, out, v, alpha);
+        gbPrev = cur;
+        return gbMix;
+    }
     if (!PK_WIDE_GB_GLOW) {
         // On the field too (the user's call, 2026-11-26): a dialogue box, the phone's, SAVE's run on into the bars like a
         // battle's. Not the START menu's box (gbFieldMenuLayout moved it) and no battle HUDs there.

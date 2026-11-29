@@ -1,5 +1,6 @@
 package com.pokedaisy.app.achievements
 
+import com.pokedaisy.app.companion.RaProxy
 import com.pokedaisy.app.Prefs
 import com.pokedaisy.app.companion.AchievementGame
 import com.pokedaisy.app.companion.AchievementPopup
@@ -85,6 +86,44 @@ class RaSession(
     @Volatile private var loadInFlight = false
     /** This game's set couldn't load for want of the server: the notice went up once (GitHub #925). */
     @Volatile private var offlineNoticeShown = false
+    /**
+     * RAOfflineProxy's `host:port` while its host says to use it ([RaProxy]), else null: rcheevos' requests go there
+     * instead of retroachievements.org. A request it can't reach drops it (the proxy app stopped) and goes straight to
+     * the server, rc_client retrying as after any failed request; [proxyLookup] finds it again.
+     */
+    @Volatile var proxyHost: String? = null
+
+    /**
+     * Where RAOfflineProxy listens, asked by [serverCall] before a request to the server, at most every
+     * [PROXY_RECHECK] (blocking: a provider call of at most ~1.5 s, on the HTTP coroutine). The Android host sets it
+     * before [init], so the sign-in at the app's start goes through the proxy too: offline, the proxy answers it from its
+     * copy, which it only has if it saw one. Null = no proxy on this host.
+     */
+    @Volatile var proxyLookup: (() -> String?)? = null
+    @Volatile private var proxyCheckedAt: kotlin.time.TimeSource.Monotonic.ValueTimeMark? = null
+    private val proxyLock = SynchronizedObject()
+
+    /** The proxy host to send [url] to now, asking [proxyLookup] again when the last answer is old. */
+    private fun proxyFor(url: String): String? {
+        val lookup = proxyLookup ?: return proxyHost
+        if (!url.startsWith(RaProxy.RA_ORIGIN)) return proxyHost
+        synchronized(proxyLock) {
+            val checked = proxyCheckedAt
+            if (checked == null || checked.elapsedNow() >= PROXY_RECHECK) {
+                proxyCheckedAt = kotlin.time.TimeSource.Monotonic.markNow()
+                proxyHost = runCatching { lookup() }.getOrNull()
+            }
+        }
+        return proxyHost
+    }
+
+    /** The host's own answer (a game's start, the row's tap): used from now, and the next check counts from it. */
+    fun proxyChecked(host: String?) {
+        synchronized(proxyLock) {
+            proxyHost = host
+            proxyCheckedAt = kotlin.time.TimeSource.Monotonic.markNow()
+        }
+    }
     /** Signed in but the set's download failed (no connection): try it again later. */
     private var reload: Job? = null
     private var reloadDelaySec = 15L
@@ -484,12 +523,17 @@ class RaSession(
 
     override fun serverCall(id: Int, url: String, postData: String?, contentType: String?) {
         scope.launch {
+            val proxy = proxyFor(url)
             val reply = try {
-                requestSlots.withPermit { fetch(userAgent, url, postData, contentType) }
+                requestSlots.withPermit { fetch(userAgent, RaProxy.route(url, proxy), postData, contentType) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
                 report("request failed: ${e.message}")
+                if (proxy != null && RaProxy.route(url, proxy) != url && proxyHost == proxy) {
+                    report("RAOfflineProxy unreachable: straight to the server until it's checked again")
+                    proxyHost = null
+                }
                 RaResponse(-2, null) // RC_API_SERVER_RESPONSE_RETRYABLE_CLIENT_ERROR
             }
             runCatching { deliver(id, reply.status, reply.body) }
@@ -642,6 +686,9 @@ class RaSession(
 
     fun fetchAllProgress(token: Int, console: Int) = native.raFetchAllProgress(token, console)
 }
+
+/** How long [RaSession.proxyLookup]'s answer is trusted before the next request to the server asks again. */
+private val PROXY_RECHECK = kotlin.time.Duration.parse("30s")
 
 data class RaResponse(val status: Int, val body: ByteArray?)
 

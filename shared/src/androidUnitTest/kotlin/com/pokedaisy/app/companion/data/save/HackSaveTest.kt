@@ -10,6 +10,9 @@ import kotlin.test.assertTrue
 
 /** ROM hacks' saves in the SAVE EDITOR, over the player's own ROMs and saves (skipped where they're missing). */
 class HackSaveTest {
+    // ROM hacks' saves are behind FeatureFlags.saveEditorHacks (off); these tests read them.
+    init { com.pokedaisy.app.companion.data.save.SaveEditorHacks.enabled = true }
+
     private val roms = File(RETAIL_ROM_DIR)
     private val saves = File(System.getProperty("user.home"), "Documents/RetroArch/saves/mGBA")
 

@@ -4,7 +4,7 @@ on:
     paths:
       - 'linux/**'
       - '3ds/core/**'
-      - 'app/src/main/cpp/nds/pk_nds_field.*'
+      - 'shared/src/commonMain/cpp/nds/pk_nds_field.*'
       - 'shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/**'
       - 'shared/src/commonMain/kotlin/com/pokedaisy/app/GameTitleCatalog.kt'
       - 'third_party/mgba'

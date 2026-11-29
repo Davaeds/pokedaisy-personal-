@@ -28,6 +28,12 @@ data class TradeEvoFns(
     val lockControls: Long,
     /** CRC32 of each function's first 32 bytes: getEvolutionTarget, beginEvolutionScene, returnToField, lockControls. */
     val codeCrcs: List<Long>,
+    /**
+     * `pokeemerald-expansion`'s 6-argument `GetEvolutionTargetSpecies(mon, mode, evolutionItem, tradePartner,
+     * canStopEvo, evoState)`: called via [GameCalls.call6] with `tradePartner = 0`, `canStopEvo = 0`, and
+     * `evoState = CHECK_EVO (0)` for preview / `DO_EVO (1)` when evolving. False = retail's 3-argument signature.
+     */
+    val expansionGetEvo: Boolean = false,
 ) {
     val functions get() = listOf(getEvolutionTarget, beginEvolutionScene, returnToField, lockControls)
 }
@@ -35,10 +41,25 @@ data class TradeEvoFns(
 // TRADE_EVO_FIRERED_REV1, _LEAFGREEN_REV0 / _REV1 and TRADE_EVO_EMERALD are records in gamedata/gen3/records/
 // (GameDataRecordsGen.kt).
 
+/**
+ * Heart and Soul v2.0.6 (`pokeemerald-expansion`): 6-arg GetEvolutionTargetSpecies (0x081C5C08), BeginEvolutionScene
+ * (0x08133C7C), gCB2_AfterEvolution (0x03003030), CB2_ReturnToField (0x0813CEF0), LockPlayerFieldControls (0x08207FD8),
+ * all verified against the release ROM.
+ */
+val TRADE_EVO_HEART_AND_SOUL = TradeEvoFns(
+    getEvolutionTarget = 0x081C5C08L,
+    beginEvolutionScene = 0x08133C7CL,
+    afterEvolution = 0x03003030L,
+    returnToField = 0x0813CEF0L,
+    lockControls = 0x08207FD8L,
+    codeCrcs = listOf(0xCBC51D5FL, 0x412EF13AL, 0x61E354B6L, 0x3A5DE8F0L),
+    expansionGetEvo = true,
+)
+
 /** The trade evolution calls for a ROM, by what the companion detected it as: retail FireRed / LeafGreen / Emerald in every
- * language and revision (not Emerald Kaizo: its map reload after a CB2_ReturnToField from the live field crashed
- * FLY there; not the rebuilds - Legacy, Recharged - whose code is elsewhere). The code CRCs still decide. */
+ * language and revision, plus supported `pokeemerald-expansion` ROMs (Heart and Soul v2.0.6). The code CRCs still decide. */
 fun tradeEvoFor(kind: GameKind?, gameCode: String, revision: Int, hack: Boolean): TradeEvoFns? = when {
+    kind == GameKind.HEART_AND_SOUL && gameCode == "BPEE" -> TRADE_EVO_HEART_AND_SOUL
     hack -> null
     kind == GameKind.FIRERED && gameCode == "BPRE" && revision == 1 -> TRADE_EVO_FIRERED_REV1
     kind == GameKind.FIRERED && gameCode == "BPGE" && revision == 0 -> TRADE_EVO_LEAFGREEN_REV0
@@ -70,6 +91,18 @@ enum class TradeEvoResult {
 private const val MON_SIZE = 100
 private const val EVO_MODE_TRADE = 1
 private const val MON_DATA_PERSONALITY = 0
+private const val EVO_STATE_CHECK = 0
+private const val EVO_STATE_DO = 1
+
+private fun getEvolutionTarget(evo: TradeEvoFns, mon: Int, doEvo: Boolean, g: GameCalls): Int {
+    val raw = if (evo.expansionGetEvo) {
+        g.call6(evo.getEvolutionTarget, mon, EVO_MODE_TRADE, 0, 0, 0, if (doEvo) EVO_STATE_DO else EVO_STATE_CHECK)
+    } else {
+        g.call(evo.getEvolutionTarget, mon, EVO_MODE_TRADE, 0)
+    }
+    if (raw < 0L) return 0
+    return raw.toInt() and 0xFFFF
+}
 
 /**
  * The party Pokémon that would evolve by trade right now, by personality: what each becomes. The game's own answer
@@ -84,7 +117,7 @@ fun tradeEvolveTargets(fns: FieldItemFns, evo: TradeEvoFns, g: GameCalls): Map<L
         val mon = p.party + slot * MON_SIZE
         if (g.call(p.getMonData, mon.toInt(), p.isEggField) != 0L) continue
         val saved = g.read(mon, MON_SIZE)
-        val target = runCatching { g.call(evo.getEvolutionTarget, mon.toInt(), EVO_MODE_TRADE, 0).toInt() and 0xFFFF }.getOrDefault(0)
+        val target = runCatching { getEvolutionTarget(evo, mon.toInt(), doEvo = false, g) }.getOrDefault(0)
         g.write(mon, saved)
         if (target != 0) out[g.call(p.getMonData, mon.toInt(), MON_DATA_PERSONALITY) and 0xFFFFFFFFL] = target
     }
@@ -106,7 +139,7 @@ fun tradeEvolve(fns: FieldItemFns, evo: TradeEvoFns, slot: Int, personality: Lon
         if (g.call(p.getMonData, mon, MON_DATA_PERSONALITY) and 0xFFFFFFFFL != personality) return TradeEvoResult.MOVED
         if (g.call(p.getMonData, mon, p.isEggField) != 0L) return TradeEvoResult.NO_EVOLUTION
         // The real thing from here: a held-item evolution's item is used up, as in a trade.
-        val target = g.call(evo.getEvolutionTarget, mon, EVO_MODE_TRADE, 0).toInt() and 0xFFFF
+        val target = getEvolutionTarget(evo, mon, doEvo = true, g)
         if (target == 0) return TradeEvoResult.NO_EVOLUTION
         val back = evo.returnToField or 1L
         if (!g.write(evo.afterEvolution, ByteArray(4) { (back shr (8 * it)).toByte() })) return TradeEvoResult.FAILED

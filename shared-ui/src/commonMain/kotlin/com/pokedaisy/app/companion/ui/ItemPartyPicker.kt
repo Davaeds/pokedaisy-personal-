@@ -53,6 +53,7 @@ fun ItemPartyPicker(
     modifier: Modifier = Modifier,
     itemName: String,
     picksMove: Boolean,
+    boostsPp: Boolean = pick.item.itemId in PP_BOOST_ITEMS && !activeGame.isGen2 && !activeGame.isGen1,
     onCancel: () -> Unit,
     onPick: (PartyTarget, Int) -> Unit,
     /** The move pick open first, for this slot - for screenshot tests, which can't tap. */
@@ -98,7 +99,7 @@ fun ItemPartyPicker(
             t, party.getOrNull(t.slot), m,
             title = when {
                 teachesMove -> "Forget which move?"
-                pick.item.itemId in PP_BOOST_ITEMS && !activeGame.isGen2 && !activeGame.isGen1 -> "Boost PP of which move?"
+                boostsPp -> "Boost PP of which move?"
                 pick.item.itemId == Gen2ItemCalls.PP_UP && activeGame.isGen2 -> "Boost PP of which move?"
                 pick.item.itemId == Gen1ItemCalls.PP_UP && activeGame.isGen1 -> "Boost PP of which move?"
                 else -> "Restore which move?"

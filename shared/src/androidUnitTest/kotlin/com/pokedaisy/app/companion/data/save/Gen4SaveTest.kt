@@ -19,6 +19,9 @@ import org.junit.Test
  * independently of [Gen4SaveFile]), and, when they're on this machine, the player's real save with tables from the cart.
  */
 class Gen4SaveTest {
+    // ROM hacks' saves are behind FeatureFlags.saveEditorHacks (off); these tests read them.
+    init { com.pokedaisy.app.companion.data.save.SaveEditorHacks.enabled = true }
+
 
     // ---- A synthetic save ----
 

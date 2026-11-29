@@ -1,6 +1,16 @@
 package com.pokedaisy.app.companion.data
 
-data class SpeciesTypes(val type1: Int, val type2: Int)
+/**
+ * A species' types. [type3] is Too Many Types 2's third type (its gSpeciesInfo has types[3]); every other game leaves it
+ * TYPE_NONE.
+ *
+ * Two constructors, not a default argument: a default makes every two-type call go through the synthetic
+ * defaults constructor (three more arguments each), which pushed the big generated tables' static initializers
+ * (Gen4TablesPlatinum's 495 entries) past the JVM's 64 KB method limit.
+ */
+data class SpeciesTypes(val type1: Int, val type2: Int, val type3: Int) {
+    constructor(type1: Int, type2: Int) : this(type1, type2, TYPE_NONE)
+}
 
 val speciesTypeData: Map<Int, SpeciesTypes> = mapOf(
     1 to SpeciesTypes(12, 3),

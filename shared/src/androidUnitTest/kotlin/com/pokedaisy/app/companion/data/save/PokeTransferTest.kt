@@ -18,6 +18,9 @@ import org.junit.Test
  * converted the way the Poké Transfer Lab does it, both files written and read back.
  */
 class PokeTransferTest {
+    // ROM hacks' saves are behind FeatureFlags.saveEditorHacks (off); these tests read them.
+    init { com.pokedaisy.app.companion.data.save.SaveEditorHacks.enabled = true }
+
     private val today = LocalDate(2026, 11, 16)
     private val nds = File(File(RETAIL_ROM_DIR).parentFile, "nds")
     private val hgRom = File(nds, "Pokemon - HeartGold Version (USA).nds")

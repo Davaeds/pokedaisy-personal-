@@ -1,5 +1,7 @@
 package com.pokedaisy.app.companion.data
 
+import kotlin.concurrent.Volatile
+
 /**
  * One region map's cursor grid: which map section each tile is - the table
  * the game's own map cursor reads the name under it from. [layers] are
@@ -142,7 +144,7 @@ fun activeRegionMap(): RegionMapModel? {
     if (activeGame == GameKind.ESSENTIALS) return PcTownMap.model
     if (activeGame == GameKind.BLACK) return blackTownMap
     if (activeGame == GameKind.WHITE) return whiteTownMap
-    if (activeGame == GameKind.BLACK2) return black2TownMap
+    if (activeGame == GameKind.BLACK2) return if (boundlessBlack2) boundlessTownMap() else black2TownMap
     if (activeGame == GameKind.WHITE2) return white2TownMap
     if (activeGame == GameKind.PLATINUM) return platinumTownMap
     if (activeGame.isHgss) return PokegearMap.model()
@@ -221,9 +223,32 @@ internal val black2TownMap: RegionMapModel by lazy { gen5TownMap(townMapPlacesBl
 /** White 2's: Black 2's picture, its own places - White Forest where Black City is. */
 internal val white2TownMap: RegionMapModel by lazy { gen5TownMap(townMapPlacesWhite2, sequel = true) }
 
-private fun gen5TownMap(places: List<Gen5TownMapPlace>, sequel: Boolean = false): RegionMapModel {
+/**
+ * Boundless Black 2's ([BoundlessBlack2.TOWN_MAP_PICTURE]): one map 512 wide, Unova (Black 2's places) and Johto east of
+ * it, its places read from the cart ([BoundlessBlack2.Data.townMapPlaces]); null until they're read. Its marks' bits are
+ * its own ([BoundlessBlack2.markFlags]: Black 2's 64 are full), Johto's arrival flags read from the hack's own bank.
+ */
+fun boundlessTownMap(): RegionMapModel? {
+    val data = BoundlessBlack2.data?.takeIf { it.townMapPlaces.isNotEmpty() } ?: return null
+    boundlessMap?.let { (d, model) -> if (d === data) return model }
+    val names = NdsArt.names?.places.orEmpty()
+    val flags = BoundlessBlack2.markFlags(data.townMapPlaces)
+    val model = gen5TownMap(
+        data.townMapPlaces, sequel = true, width = BoundlessBlack2.TOWN_MAP_WIDTH,
+        image = NdsArt.BOUNDLESS_MAP, placeNames = names.indices.associateWith { names[it] },
+        bitOf = { p -> flags.indexOf(if (p.kind == 4) p.shownBy else p.flag).takeIf { it in 0 until 64 } },
+    )
+    boundlessMap = data to model
+    return model
+}
+@kotlin.concurrent.Volatile private var boundlessMap: Pair<BoundlessBlack2.Data, RegionMapModel>? = null
+
+private fun gen5TownMap(
+    places: List<Gen5TownMapPlace>, sequel: Boolean = false, width: Int = 256, image: String? = null,
+    placeNames: Map<Int, String>? = null, bitOf: ((Gen5TownMapPlace) -> Int?)? = null,
+): RegionMapModel {
     val tile = GEN5_TOWN_MAP_TILE
-    val w = 256 / tile
+    val w = width / tile
     val h = 168 / tile
     val none = 0xFFFF
     val cells = IntArray(w * h) { none }
@@ -244,13 +269,13 @@ private fun gen5TownMap(places: List<Gen5TownMapPlace>, sequel: Boolean = false)
     val town = if (sequel) NdsArt::black2Town else NdsArt::blackTown
     val shown = if (sequel) gen5ShownFlags(places) else emptyList()
     return RegionMapModel(
-        images = arrayOf(if (sequel) NdsArt.BLACK2_MAP else NdsArt.BLACK_MAP),
-        sections = (if (sequel) placeNamesBlack2 else placeNamesBlack)
+        images = arrayOf(image ?: if (sequel) NdsArt.BLACK2_MAP else NdsArt.BLACK_MAP),
+        sections = (placeNames ?: if (sequel) placeNamesBlack2 else placeNamesBlack)
             .mapValues { (id, name) -> MapSecInfo(NdsArt.names?.place(id) ?: name, 0, 0, 0, 0, 0) },
         layouts = listOf(RegionLayout(0, 0, w, h, none, listOf(grid), cellBytes = 2)),
         tile = tile,
         marks = places.mapNotNull { p ->
-            val bit = when {
+            val bit = if (bitOf != null) bitOf(p) ?: return@mapNotNull null else when {
                 p.kind == 4 && !sequel -> GEN5_LIBERTY_PASS_BIT
                 p.kind == 4 -> shown.indexOf(p.shownBy).takeIf { it >= 0 }?.let { GEN5_BW2_SHOWN_BIT + it } ?: return@mapNotNull null
                 p.flag >= 0 && p.kind in intArrayOf(0, 3, 5) -> p.flag - if (sequel) GEN5_BW2_FIRST_ARRIVAL else GEN5_FIRST_ARRIVAL

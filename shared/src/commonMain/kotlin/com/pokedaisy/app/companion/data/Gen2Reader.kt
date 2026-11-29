@@ -58,6 +58,10 @@ data class Gen2Config(
     val itemsMax: Int = 20,
     val ballsMax: Int = 12,
     val keyItemsMax: Int = 25,
+    /** wNumPCItems: the PC's item storage, a count then {item, quantity} pairs ([pcItemsMax]: MAX_PC_ITEMS); -1 = not
+     * mapped (the hacks keep it elsewhere or haven't been checked). Read where the bag's PC items move ([readGen2PcItems]). */
+    val numPcItems: Long = -1,
+    val pcItemsMax: Int = 50,
     /** wTMsHMs holds a bit per TM / HM (Prism: reusable TMs, no quantities) rather than a quantity each. */
     val tmBits: Boolean = false,
     /** The Mail items (the party menu marks a mon holding one with Mail's icon). */
@@ -102,6 +106,7 @@ val GEN2_CRYSTAL = Gen2Config(
     numItems = wramx(1, 0xD892),
     numKeyItems = wramx(1, 0xD8BC),
     numBalls = wramx(1, 0xD8D7),
+    numPcItems = wramx(1, 0xD8F1),
     tmsHms = wramx(1, 0xD859),
     money = wramx(1, 0xD84E),
     mapGroup = wramx(1, 0xDCB5),
@@ -148,6 +153,7 @@ val GEN2_CRYSTAL_ES = GEN2_CRYSTAL_DE.copy(pokedex = POKEDEX_CRYSTAL_ES, languag
  * save rewritten by scripts/convert_save_legacy.py (the `crystal_legacy*` fixtures).
  */
 val GEN2_CRYSTAL_LEGACY = GEN2_CRYSTAL.copy(
+    numPcItems = -1,
     partyCount = wramx(1, 0xDCE2),
     partyMons = wramx(1, 0xDCEA),
     numItems = wramx(1, 0xD89D),
@@ -188,6 +194,7 @@ val GEN2_GOLD = Gen2Config(
     numItems = wramx(1, 0xD5B7),
     numKeyItems = wramx(1, 0xD5E1),
     numBalls = wramx(1, 0xD5FC),
+    numPcItems = wramx(1, 0xD616),
     tmsHms = wramx(1, 0xD57E),
     money = wramx(1, 0xD573),
     mapGroup = wramx(1, 0xDA00),
@@ -250,6 +257,7 @@ val GEN2_GOLD_SILVER_EU: Set<Gen2Config> by lazy {
  * where some ROM tables sit ([GEN2_DEX_CRYSTAL_CLEAR_V2_5_11]).
  */
 val GEN2_CRYSTAL_CLEAR_V2_6_0 = GEN2_CRYSTAL.copy(
+    numPcItems = -1,
     mapGroup = wramx(1, 0xDA3A),
     coords = wramx(1, 0xDCB7),
     dexCaught = wramx(1, 0xDA0E),
@@ -269,6 +277,7 @@ val GEN2_CRYSTAL_CLEAR_V2_5_11 = GEN2_CRYSTAL_CLEAR_V2_6_0.copy(pokedex = POKEDE
  * descriptions are packed by its own text engine ([POKEDEX_PRISM], [Gen2PackedText]).
  */
 val GEN2_PRISM = GEN2_CRYSTAL.copy(
+    numPcItems = -1,
     numItems = wramx(1, 0xD866),
     numKeyItems = wramx(1, 0xD8B8),
     numBalls = wramx(1, 0xD8EC),
@@ -293,6 +302,7 @@ val GEN2_PRISM = GEN2_CRYSTAL.copy(
  * key items (their own ids, a 0-terminated list), TMs / HMs (a bit each). Its tables: gen_polished_crystal_tables.py.
  */
 val GEN2_POLISHED_CRYSTAL = GEN2_CRYSTAL.copy(
+    numPcItems = -1,
     enemyStats = -1,
     partyCount = wramx(1, 0xDCCE),
     partyMons = wramx(1, 0xDCD6),
@@ -423,7 +433,7 @@ var activeGen2: Gen2Config = GEN2_CRYSTAL
 const val GEN2_PARTY_MON_SIZE = 48
 const val GEN2_BATTLE_MON_SIZE = 32
 private const val GEN2_EGG = 0xFD
-private const val GEN2_TMS_HMS = 57
+internal const val GEN2_TMS_HMS = 57
 /** wPartyMonNicknames' 11-byte names, right after wPartyMonOT (6 x 11): see [readGen2Telemetry]. */
 private const val GEN2_NAME_LEN = 11
 private const val GEN2_NICKNAMES_AFTER_MONS = PARTY_SIZE * GEN2_PARTY_MON_SIZE + PARTY_SIZE * GEN2_NAME_LEN
@@ -596,6 +606,17 @@ fun gen2Landmark(cfg: Gen2Config, group: Int, num: Int, backupGroup: Int, backup
 
 private val EMPTY_BATTLE_MON = BattleMon(0, 0, 0, 0, 0, 0, 0, IntArray(4), IntArray(4))
 
+/** The PC's item storage (wNumPCItems), in its own order; null where it isn't mapped or isn't well formed (no save loaded).
+ * Every entry carries [POCKET_ITEMS]: the PC keeps one list. */
+fun readGen2PcItems(r: MemoryReader, cfg: Gen2Config): List<Item>? {
+    if (cfg.numPcItems < 0) return null
+    val raw = r.readCoreMemory(cfg.numPcItems, 2 + 2 * cfg.pcItemsMax)
+    val n = u8(raw, 0)
+    if (n > cfg.pcItemsMax || u8(raw, 1 + 2 * n) != 0xFF) return null
+    val items = (0 until n).map { Item(u8(raw, 1 + 2 * it), u8(raw, 2 + 2 * it), POCKET_ITEMS) }
+    return items.takeIf { list -> list.all { it.itemId in 1..0xFE && it.quantity in 1..99 } }
+}
+
 /** The four pockets in the game's own order: ITEMS, BALLS, KEY ITEMS, TM / HM. */
 fun readGen2Bag(r: MemoryReader, cfg: Gen2Config): List<Item> {
     // Each list ends in 0xFF right after its count; before a save is loaded (the title screen) WRAM holds
@@ -723,6 +744,8 @@ fun readGen2Telemetry(r: MemoryReader, cfg: Gen2Config): Telemetry {
         pokedex = cfg.pokedex?.let { runCatching { readGen2PokedexState(r, cfg, it) }.getOrNull() },
         // The BOXES tab: retail English and German Crystal, Gold and Silver's cart RAM (Gen2Boxes.kt).
         pcBoxes = gen2BoxLayoutFor(cfg)?.let { readGen2Boxes(r, cfg, it) },
+        // The BAG's PC view: the PC's item storage.
+        pcItems = readGen2PcItems(r, cfg),
         // The GUIDE's flags, badges and clock (Polished Crystal's: GuidePolishedCrystal.kt; Crystal's: GuideCrystal.kt).
         progress = when {
             cfg.polished -> runCatching { readPolishedProgress(r) }.getOrNull()

@@ -58,3 +58,23 @@ itemIconStride = 0x2C
 itemPalCompressed = false
 pokedex = 'none'
 guideTables = 'none'
+
+# Legends M8.1b (CRC32 8F727140) has a separate runtime layout. Its species,
+# item, move and map names agree by ID with M9.16's where present.
+# The party, bag, player object, map header and gMain counters were checked
+# against live field and menu captures of this build.
+[config.hns_legends_m8_1b]
+base = 'hns_legends'
+playerParty = 0x020002D0
+playerPartyCount = 0x02020E08
+gMain = 0x03003CD0
+saveBlock1Ptr = 0x03003C48
+saveBlock2Ptr = 0x03003C44
+objectEvents = 0x020009A0
+mapHeader = 0x0201FBC4
+bagPockets = 0x02020CE0
+monIconTable = 0x0879E164
+monIconPaletteIndices = 0x0879E186
+monIconPaletteTable = 0x0876A0E8
+itemIconTable = 0x08794200
+itemDescs = { base = 0x087941F0, stride = 0x2C, descOff = -8, count = 901 }

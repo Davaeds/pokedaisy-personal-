@@ -24,6 +24,16 @@ class GameBindings(
             else Hotkeys.setBindingNamed(directory, action, keys, takeFrom))
     }
 
+    fun resetGameButtons() {
+        GbaControls.resetBindings(directory)
+        changed()
+    }
+
+    fun resetHotkeys() {
+        Hotkeys.resetBindings(directory)
+        changed()
+    }
+
     private fun publish(saved: Boolean): Boolean {
         if (saved) changed()
         return saved

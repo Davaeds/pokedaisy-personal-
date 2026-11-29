@@ -15,12 +15,15 @@ import kotlin.test.assertTrue
  * The website's sheets ([Gen3WebSheet]): their shape, and - over the player's own hack ROMs and saves (skipped where
  * they're missing) - what the website's gen3.js must read from each save with its sheet. WEB_SHEET_OUT=<dir> writes, per
  * hack, `<name>.sheet.json`, the save as `<name>.sav` and the app's readout as `<name>.expect.json`, which the website's
- * `test/saves-gen3-hacks.test.js` reads (GEN3_HACKS_DIR=<dir>); it writes its edit of each as `<name>.web.sav`, which this
+ * the cloud repo's `test/saves-gen3-hacks.test.js` reads (GEN3_HACKS_DIR=<dir>); it writes its edit of each as `<name>.web.sav`, which this
  * test then reads back with the app's own reader.
  */
 private fun JSONArray.ints(): List<Int> = (0 until length()).map { getInt(it) }
 
 class Gen3WebSheetTest {
+    // ROM hacks' saves are behind FeatureFlags.saveEditorHacks (off); these tests read them.
+    init { com.pokedaisy.app.companion.data.save.SaveEditorHacks.enabled = true }
+
     private val roms = File(RETAIL_ROM_DIR)
     private val saves = File(System.getProperty("user.home"), "Documents/RetroArch/saves/mGBA")
     private val discord = File(roms.parentFile, "rom saves from discord")

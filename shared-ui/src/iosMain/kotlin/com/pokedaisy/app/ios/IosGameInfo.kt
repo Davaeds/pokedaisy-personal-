@@ -19,14 +19,28 @@ internal fun readIosGameInfo(path: String, title: String, recent: Int): GameInfo
     val save = RomPicker.savePathFor(path).toPath()
     val reader = RomIdentityReader.forPath(rom)
     val metadata = FileSystem.SYSTEM.metadataOrNull(rom)
-    val gameBoy = reader.isGameBoy()
-    val headerTitle = if (gameBoy) reader.gameBoyTitle() else reader.headerTitle()?.takeIf { it.isNotBlank() }
-    val code = if (gameBoy) null else reader.gameCode()?.takeIf { it.all { c -> c in '0'..'9' || c in 'A'..'Z' } }
+    val nds = reader.isNds()
+    val gameBoy = !nds && reader.isGameBoy()
+    val headerTitle = when {
+        nds -> reader.ndsHeaderTitle()?.takeIf { it.isNotBlank() }
+        gameBoy -> reader.gameBoyTitle()
+        else -> reader.headerTitle()?.takeIf { it.isNotBlank() }
+    }
+    val code = when {
+        nds -> reader.ndsGameCode()?.takeIf { it.all { c -> c in '0'..'9' || c in 'A'..'Z' } }
+        gameBoy -> null
+        else -> reader.gameCode()?.takeIf { it.all { c -> c in '0'..'9' || c in 'A'..'Z' } }
+    }
+    val revision = when {
+        nds -> reader.ndsRevision()
+        gameBoy -> reader.gameBoyRevision()
+        else -> reader.revision()
+    }
     val sha1 = reader.sha1()
     val crc = runCatching { romCrc32(rom).toString(16).padStart(8, '0') }.getOrNull()
     val blocked = BlockedGames.forSha1(sha1) ?: BlockedGames.forCrc(crc)
     val states = runCatching { RomPicker.statesDir.toPath() / StateFiles.romKey(rom) }.getOrNull()
-    val game = GameInfoDetails.baseGame(code) ?: sha1?.let { GameTitleCatalog.BY_SHA1[it] } ?: headerTitle
+    val game = sha1?.let { GameTitleCatalog.BY_SHA1[it] } ?: GameInfoDetails.baseGame(code) ?: headerTitle
     val backups = iosSaveBackups(save)
     val date = FoundationDates::shortDateTime
 
@@ -43,9 +57,9 @@ internal fun readIosGameInfo(path: String, title: String, recent: Int): GameInfo
             GameInfoDetails.rom(
                 rom.name, "PokeDaisy/roms", tr("Imported"), metadata?.size?.let(GameInfoDetails::sizeLabel),
                 metadata?.lastModifiedAtMillis?.let(date), headerTitle, code,
-                if (gameBoy) reader.gameBoyRevision() else reader.revision(), crc, sha1,
+                revision, crc, sha1,
             ),
-            GameInfoDetails.save(save, backups, date, showChip = !gameBoy),
+            GameInfoDetails.save(save, backups, date, showChip = !gameBoy && !nds),
             GameInfoDetails.states(states, date),
         ),
         blocked = blocked,

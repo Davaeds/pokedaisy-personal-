@@ -33,6 +33,8 @@ data class NativeConfig(
     val bagPockets: Long,
     val bagPocketCount: Int,
     val encryptionKeyOff: Long,
+    /** Mercury's CFRU bag keeps a u16 capacity per pocket. */
+    val bagCapacity16: Boolean = false,
     // bagPocketOrder[p] is the stable POCKET_* id (see Telemetry.kt) that
     // native gBagPockets[p] holds for THIS game's engine - the array's
     // index-to-pocket assignment is compiled-in per game and FireRed/Emerald
@@ -77,6 +79,7 @@ data class NativeConfig(
     val speciesMask: Int = 0xFFFF,
     val moveMask: Int = 0xFFFF,
     val ppMask: Int = 0xFF,
+    val heldItemMask: Int = 0xFFFF,
     // Bottom-screen touch battle control (PLAN.md Phase 5): addresses for the
     // gBattlerControllerFuncs[] scan (readNativeBattleInputFast says why a scan,
     // not a single index read). 0 = not known for this game -> touch battle
@@ -114,6 +117,8 @@ data class NativeConfig(
     // gMapHeader.regionMapSectionId is a u16 (SoulGold: 314 sections), which
     // moves cave / weather / mapType a byte later (mapType at +0x18).
     val mapSecWide: Boolean = false,
+    /** Offset of map type in builds that moved this byte. -1 uses the standard layout. */
+    val mapTypeOff: Int = -1,
     // The POKéDEX tab's ROM tables + flag offsets (Pokedex.kt); null = no tab.
     val pokedex: PokedexTables? = null,
     // The GUIDE's ROM tables + save flag/var offsets (GuideRom.kt); null = no HERE / NEXT BOSS.
@@ -133,6 +138,15 @@ data class NativeConfig(
     // gMoveToLearn: the move a level-up is teaching (it stays set after the screen), and gPartyMenu.data1 for a TM /
     // tutor / party-menu learn. Together they say which move a SELECT_MOVE summary is asking about; 0 = not mapped.
     val moveToLearn: Long = 0,
+    // Offsets in struct PokemonSummaryScreenData (mode, curMonIndex, newMove) and SUMMARY_MODE_SELECT_MOVE's enum value.
+    // Retail Emerald / FireRed defaults; expansion builds with extra fields or SUMMARY_MODE_BOX_CURSOR override these.
+    val summaryModeOff: Long = 0x40BCL,
+    val summaryCurMonOff: Long = 0x40BEL,
+    val summaryNewMoveOff: Long = 0x40C4L,
+    val summarySelectMode: Int = SUMMARY_MODE_SELECT_MOVE,
+    // MainCB2 of the summary screen (gMain.callback2 while open): when non-zero, sMonSummaryScreen is only treated as
+    // active while gMain.callback2 matches it (Heart and Soul calls Free(sMonSummaryScreen) without nulling the pointer).
+    val summaryMainCb: Long = 0,
     // Where SaveBlock1 keeps a PARTY MENU option that changes the battle party menu's shape (SoulGold's byte: 0 = its
     // own one-column list, 1 = BW, 2 = HGSS, both a two-column grid - BattleInputController.SwitchAddrs.gridOption);
     // -1 = none, the shape is fixed.
@@ -205,6 +219,8 @@ data class NativeConfig(
     val pcStorage: PcStorageLayout = VANILLA_PC_STORAGE,
     /** gMonIconTable points at Monomyth's packed icon blobs ([MonomythIcons]), not raw tiles. */
     val monIconPacked: Boolean = false,
+    /** A mission log of the game's own (the MISSIONS tab, [MissionLogs]): Unbound's Mission Log; null = no tab. */
+    val missions: MissionTable? = null,
 ) {
     /** [partyMonLayout] with [shinyBelow] as its shiny check, where the layout has none of its own. */
     val monLayout: PartyMonLayout
@@ -546,6 +562,14 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
 
     val pokedex = cfg.pokedex?.let { runCatching { readPokedexState(client, cfg, it) }.getOrNull() }
     val progress = cfg.guideTables?.let { runCatching { readSaveProgress(client, cfg, it) }.getOrNull() }
+    // MISSIONS: the game's own mission log (Unbound's), its words left in the ROM.
+    val missions = cfg.missions?.takeIf { MissionLogs.enabled }?.let { t ->
+        runCatching {
+            readMissionSave(client, cfg, t)?.let { save ->
+                MissionLogs.read(client, t, save) { sp -> cfg.pokedex?.let { PokedexSource.nationalOf(it, sp) } ?: sp }
+            }
+        }.getOrNull()
+    }
     // A save that plays randomized wild Pokémon (Wishes of Tomorrow's randomizer): the GUIDE swaps them the same way.
     GuideRandomizer.update(cfg.guideTables, progress)
     // gEnemyParty: a trainer's whole party (the FOE TEAM strip), or the wild
@@ -587,17 +611,22 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
     }.getOrDefault(emptyList()) else emptyList()
 
     // The summary screen's SELECT_MOVE mode: the game is asking which move to forget. Its state outlives the screen,
-    // so MoveLearningWatch pairs it with a fresh gMoveToLearn / gPartyMenu.data1 event and the callback it was seen on.
-    val summaryPtr = if (cfg.summaryScreen == 0L) 0L else
+    // so MoveLearningWatch pairs it with a fresh gMoveToLearn / gPartyMenu.data1 event and, where the game frees
+    // sMonSummaryScreen without nulling it (Heart and Soul), requires gMain.callback2 == summaryMainCb.
+    val summaryCbActive = cfg.summaryMainCb == 0L ||
+        runCatching { u32le(client.readCoreMemory(cfg.gMain + 4, 4), 0) }.getOrDefault(0L) == cfg.summaryMainCb
+    val summaryPtr = if (cfg.summaryScreen == 0L || !summaryCbActive) 0L else
         runCatching { u32le(client.readCoreMemory(cfg.summaryScreen, 4), 0) }.getOrDefault(-1L)
     val summary = if (summaryPtr <= 0L || summaryPtr < 0x02000000L || summaryPtr >= 0x02040000L || summaryPtr and 3L != 0L) {
         null
     } else runCatching {
-        val raw = client.readCoreMemory(summaryPtr + SUMMARY_MODE_OFF, 0x0A)
+        val base = minOf(cfg.summaryModeOff, cfg.summaryCurMonOff, cfg.summaryNewMoveOff)
+        val end = maxOf(cfg.summaryModeOff + 1, cfg.summaryCurMonOff + 1, cfg.summaryNewMoveOff + 2)
+        val raw = client.readCoreMemory(summaryPtr + base, (end - base).toInt())
         SummarySelect(
-            mode = raw[0].toInt() and 0xFF,
-            mon = raw[SUMMARY_CUR_MON_OFF - SUMMARY_MODE_OFF].toInt() and 0xFF,
-            newMove = u16le(raw, SUMMARY_NEW_MOVE_OFF - SUMMARY_MODE_OFF),
+            mode = raw[(cfg.summaryModeOff - base).toInt()].toInt() and 0xFF,
+            mon = raw[(cfg.summaryCurMonOff - base).toInt()].toInt() and 0xFF,
+            newMove = u16le(raw, (cfg.summaryNewMoveOff - base).toInt()),
         )
     }.getOrNull()
     val levelMove = if (cfg.moveToLearn == 0L) 0 else
@@ -612,6 +641,7 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
         newMove = summary?.newMove?.takeIf { it in 1..0x7FF } ?: 0,
         monIndex = summary?.mon ?: -1,
         partySize = party.size,
+        selectMode = cfg.summarySelectMode,
     )
 
     return Telemetry(
@@ -634,6 +664,7 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
         battleInputState = battleInput?.second ?: BATTLE_INPUT_NONE,
         pokedex = pokedex,
         progress = progress,
+        missions = missions,
         guideTables = cfg.guideTables,
         enemyParty = enemyParty,
         battleFoes = battleFoes,
@@ -646,7 +677,8 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
         enemyPartySlots = if (isTrainer) foeRead.map { it.first } else emptyList(),
         money = readMoney(client, cfg),
         moveLearning = moveLearning,
-    ).withMapShape(readMapShape(client, cfg.mapHeader, if (cfg.mapSecWide) MAP_HEADER_MAP_TYPE_OFF + 1 else MAP_HEADER_MAP_TYPE_OFF)).copy(
+    ).withMapShape(readMapShape(client, cfg.mapHeader,
+        cfg.mapTypeOff.takeIf { it >= 0 } ?: (MAP_HEADER_MAP_TYPE_OFF + if (cfg.mapSecWide) 1 else 0))).copy(
         playerGender = readPlayerGender(client, cfg),
         mapSecName = if (regionMapSectionId == 0) readHubName(client, cfg) else null,
         trainerCard = readTrainerCard(client, cfg),
@@ -675,10 +707,14 @@ data class PcStorageLayout(
     val format: BoxRecordFormat = BoxRecordFormat.ENCRYPTED,
     val cfru: CfruStorage? = null,
     val direct: Boolean = false,
+    val expansionSpecies: PcSpeciesInfo? = null,
 ) {
     /** The struct's bytes: current box, the records, the names, the wallpapers (CFRU's stays vanilla's size). */
     val size: Int get() = if (cfru != null) CFRU_STORAGE_SIZE else PC_STORAGE_MONS_OFF + boxes * PC_BOX_SLOTS * recordSize + boxes * (PC_BOX_NAME_LEN + 1)
 }
+
+/** gSpeciesInfo for packed expansion boxes, where the full Pokédex layout is unavailable. */
+data class PcSpeciesInfo(val base: Long, val stride: Int, val count: Int)
 
 /**
  * CFRU's PC (Complete-Fire-Red-Upgrade's src/pokemon_storage_system.c): 25 boxes of 58-byte CompressedPokemon. Boxes
@@ -777,7 +813,9 @@ internal fun readPcBoxes(c: MemoryReader, cfg: NativeConfig): PcBoxes? = runCatc
     val cfru = layout.cfru
     val rec = layout.recordSize
     val at = if (layout.direct) cfg.pokemonStoragePtr else u32le(c.readCoreMemory(cfg.pokemonStoragePtr, 4), 0)
-    if (at !in 0x02000000L until 0x04000000L - layout.size) return null
+    val expansion = layout.expansionSpecies
+    val ramEnd = if (expansion == null) 0x04000000L else 0x02040000L
+    if (at !in 0x02000000L until ramEnd - layout.size) return null
     if (cfru != null && at != cfru.storage) return null
     // The struct, then (CFRU) its boxes kept elsewhere, one after another.
     val boxBytes = PC_BOX_SLOTS * rec
@@ -788,8 +826,21 @@ internal fun readPcBoxes(c: MemoryReader, cfg: NativeConfig): PcBoxes? = runCatc
         if (raw.contentEquals(lastStorageRaw)) lastStorage?.let { return it }
     }
     val dex = cfg.pokedex
-    val base = { species: Int -> dex?.let { PokedexSource.baseStats(it, species) } }
-    val growth = { species: Int -> dex?.let { PokedexSource.growthRate(it, species) } }
+    val records = HashMap<Int, ByteArray?>()
+    fun expansionRecord(species: Int): ByteArray? = expansion
+        ?.takeIf { species in 1 until it.count }
+        ?.let { table -> records.getOrPut(species) {
+            runCatching { c.readCoreMemory(table.base + species.toLong() * table.stride, 0x16) }
+                .getOrNull()?.takeIf { it.size == 0x16 && (it[0].toInt() and 0xFF) in 1..255 }
+        } }
+    val base = { species: Int ->
+        expansionRecord(species)?.let { data -> IntArray(6) { data[it].toInt() and 0xFF } }
+            ?: dex?.let { PokedexSource.baseStats(it, species) }
+    }
+    val growth = { species: Int ->
+        expansionRecord(species)?.let { it[0x15].toInt() and 0xFF }
+            ?: dex?.let { PokedexSource.growthRate(it, species) }
+    }
     val expTables = cfru?.let { cfruExpTables(c, it.expTables) } ?: gen3ExperienceTables
     val pp = HashMap<Int, Int?>()
     val movePp = { move: Int ->
@@ -818,8 +869,11 @@ internal fun readPcBoxes(c: MemoryReader, cfg: NativeConfig): PcBoxes? = runCatc
             wallpaper = raw[wallpaper(b)].toInt() and 0xFF,
             mons = List(PC_BOX_SLOTS) { s ->
                 val o = slot(b, s)
-                decodeBoxMon(raw, o, cfg.monLayout, base, layout.format, growth, movePp, expTables)
-                    ?.masked(cfg)?.withNativeGender(raw, o, cfg.partyMonLayout, cfg.eggSpecies)
+                decodeBoxMon(
+                    raw, o, cfg.monLayout, base, layout.format, growth, movePp, expTables,
+                    speciesMask = if (expansion == null) 0xFFFF else cfg.speciesMask,
+                    expMask = if (expansion == null) 0xFFFFFFFFL else 0x1FFFFFL,
+                )?.masked(cfg)?.withNativeGender(raw, o, cfg.partyMonLayout, cfg.eggSpecies)
             },
         )
     }
@@ -989,7 +1043,7 @@ private fun readPackedBag(c: MemoryReader, cfg: NativeConfig, b: PackedBagLayout
     return out
 }
 
-// gBagPockets: 5 pockets of { *itemSlots, u8 capacity }. Quantities XOR
+// gBagPockets: 5 pockets of { *itemSlots, capacity }. Quantities XOR
 // SaveBlock2.encryptionKey (retail FireRed obfuscates them; Unbound leaves it 0).
 private fun readNativeBag(c: MemoryReader, cfg: NativeConfig): List<Item> {
     cfg.bag4?.let { b -> readBag4(c, cfg, b)?.let { return it } }
@@ -1005,16 +1059,19 @@ private fun readNativeBag(c: MemoryReader, cfg: NativeConfig): List<Item> {
     }
     cfg.packedBag?.let { return readPackedBag(c, cfg, it, key) }
     val pockets = c.readCoreMemory(cfg.bagPockets, cfg.bagPocketCount * BAG_POCKET_STRIDE)
+    val slotLimit = if (cfg.bagCapacity16) 512 else BAG_POCKET_SLOTS
+    val itemLimit = if (cfg.bagCapacity16) cfg.bagPocketCount * slotLimit else BAG_MAX_ITEMS
     val out = mutableListOf<Item>()
     for (p in 0 until cfg.bagPocketCount) {
-        val slotsPtr = u32le(pockets, p * BAG_POCKET_STRIDE)
-        val capacity = pockets[p * BAG_POCKET_STRIDE + 4].toInt() and 0xFF
+        val entry = p * BAG_POCKET_STRIDE
+        val slotsPtr = u32le(pockets, entry)
+        val capacity = if (cfg.bagCapacity16) u16le(pockets, entry + 4) else pockets[entry + 4].toInt() and 0xFF
         if (slotsPtr < 0x02000000L || slotsPtr >= 0x04000000L || capacity == 0) continue
-        val readSlots = minOf(capacity, BAG_POCKET_SLOTS)
+        val readSlots = minOf(capacity, slotLimit)
         val raw = c.readCoreMemory(slotsPtr, readSlots * 4)
         val pocket = cfg.bagPocketOrder.getOrElse(p) { POCKET_ITEMS }
         var i = 0
-        while (i < readSlots && out.size < BAG_MAX_ITEMS) {
+        while (i < readSlots && out.size < itemLimit) {
             val id = u16le(raw, i * 4)
             if (id != 0) out.add(Item(id, u16le(raw, i * 4 + 2) xor key, pocket))
             i++
@@ -1039,6 +1096,7 @@ private fun Mon.withNativeGender(raw: ByteArray, off: Int, layout: PartyMonLayou
         // Emerald shares FireRed's internal Gen3 species ids and base-stat gender ratios; so does
         // Recharged Yellow (gen_recharged_yellow_tables.py checks its gBaseStats against FireRed's).
         GameKind.FIRERED -> runningFireRedHack?.genderRatios ?: genderRatiosFireRed
+        GameKind.MERCURY -> runningFireRedHack?.genderRatios ?: return this
         // Modern Emerald grew the list to 461 (its gSpeciesInfo's own, ModernEmeraldGen.kt).
         GameKind.EMERALD -> runningEmeraldHack?.genderRatios ?: genderRatiosFireRed
         GameKind.RECHARGED_YELLOW -> genderRatiosFireRed
@@ -1046,7 +1104,7 @@ private fun Mon.withNativeGender(raw: ByteArray, off: Int, layout: PartyMonLayou
         GameKind.RADICAL_RED -> genderRatiosRadicalRed
         GameKind.ODYSSEY -> genderRatiosOdyssey
         GameKind.AMETHYST -> if (amethystV141) genderRatiosAmethystV141 else genderRatiosAmethyst
-        GameKind.HEART_AND_SOUL -> genderRatiosHns
+        GameKind.HEART_AND_SOUL -> mappedExpansionText?.genderRatios ?: genderRatiosHns
         GameKind.LAZARUS -> genderRatiosLazarus
         GameKind.SOULGOLD -> genderRatiosSoulGold
         GameKind.EMERALD_SEAGLASS -> genderRatiosSeaglass
@@ -1069,6 +1127,7 @@ private fun Mon.withNativeGender(raw: ByteArray, off: Int, layout: PartyMonLayou
         GameKind.RECORDKEEPERS -> genderRatiosRecordKeepers
         GameKind.MONOMYTH -> genderRatiosMonomyth
         GameKind.DREAMSTONE -> genderRatiosDreamstone
+        GameKind.CRESTFALL, GameKind.PETALBURG_DYNASTY -> mappedExpansionText?.genderRatios ?: return this
         else -> return this
     }
     // BoxPokemon +0x13 flags byte (isBadEgg:1, hasSpecies:1, isEgg:1): an egg
@@ -1102,7 +1161,7 @@ private fun Mon.withNativeGender(raw: ByteArray, off: Int, layout: PartyMonLayou
 }
 
 private fun Mon.masked(cfg: NativeConfig): Mon =
-    if (cfg.speciesMask == 0xFFFF && cfg.moveMask == 0xFFFF && cfg.ppMask == 0xFF) this
+    if (cfg.speciesMask == 0xFFFF && cfg.moveMask == 0xFFFF && cfg.ppMask == 0xFF && cfg.heldItemMask == 0xFFFF) this
     else copy(
         species = species and cfg.speciesMask,
         moves = IntArray(moves.size) { moves[it] and cfg.moveMask },
@@ -1110,6 +1169,7 @@ private fun Mon.masked(cfg: NativeConfig): Mon =
         // The same packing puts experience in 21 bits, the nickname's 11th character above
         // them (Imperium's Charmander: 0x1FE00087, 135 exp).
         exp = exp?.let { it and 0x1FFFFFL },
+        heldItem = heldItem and cfg.heldItemMask,
     )
 
 private fun emptyBattleMon() = BattleMon(0, 0, 0, 0, 0, 0, 0L, IntArray(NUM_MOVES), IntArray(NUM_MOVES))

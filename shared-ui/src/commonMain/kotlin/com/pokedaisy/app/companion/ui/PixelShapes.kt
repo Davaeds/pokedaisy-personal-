@@ -108,8 +108,14 @@ class PixelRoundedShape(private val radius: Dp) : Shape {
     override fun equals(other: Any?) = other is PixelRoundedShape && other.radius == radius
     override fun hashCode() = radius.hashCode()
 
-    /** The same corners smooth: a rounded rectangle, which every renderer clips to on the GPU ([pixelClip]). */
-    val smooth: Shape get() = if (radius == Dp.Infinity) androidx.compose.foundation.shape.RoundedCornerShape(50) else androidx.compose.foundation.shape.RoundedCornerShape(radius)
+    /** The same corners smooth: a rounded rectangle, which every renderer clips to on the GPU ([pixelClip]). A smooth skin
+     * (VIEW MODERN) scales its corners ([CompanionSkin.radiusScale]) as [pixelCornersPath] does, else the clip's corner
+     * was smaller than its frame's and a picture's corners showed past it (the MAP on the Thor, 2026-11-29). */
+    val smooth: Shape get() {
+        if (radius == Dp.Infinity) return androidx.compose.foundation.shape.RoundedCornerShape(50)
+        val skin = CompanionSkins.current
+        return androidx.compose.foundation.shape.RoundedCornerShape(if (skin.smooth) radius * skin.radiusScale else radius)
+    }
 }
 
 /**

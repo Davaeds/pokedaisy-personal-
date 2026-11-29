@@ -185,6 +185,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** The running game is one its makers asked PokéDaisy not to read ([com.pokedaisy.app.companion.data.BlockedGames], by
      * CRC): it plays as a plain game, with none of PokéDaisy's game features. Set in [loadRom], before anything else asks. */
     @Volatile private var romBlocked: com.pokedaisy.app.companion.data.BlockedGame? = null
+    /** The running game's kit (GameKitRegistry.active) was noted for the crash check (GameKitFiles.gameStarting). */
+    private var kitMarked = false
     /** The field reads' game (SCENE SPEEDS' TEXT, AUTO-RUN, RUN INDOORS, WILD ENCOUNTERS): [WideScreen.fieldGameFor]. */
     private var fieldGame = WideScreen.OFF
     /** WILD PIN: [species] by [method] on the map the player is on - that method's slots read off the UI thread, the pin handed to the
@@ -200,8 +202,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val set = t.wildSetOf(group, num, snap.progress)
         lookGender.launch {
             val pin = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                com.pokedaisy.app.companion.data.GuideRomSource.pinSlots(t, method, group, num, set)
-                    ?.let { com.pokedaisy.app.companion.data.WildPin.pin(species, group, num, set, it) }
+                com.pokedaisy.app.companion.data.WildPin.pin(
+                    species, group, num, set,
+                    com.pokedaisy.app.companion.data.GuideRomSource.pinSlotSets(t, method, group, num, set),
+                )
             }
             if (pin == null) {
                 Log.w("pokedaisy", "wild pin: species $species isn't in $group.$num's $method slots")
@@ -272,13 +276,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             val support = if (ds == null) fieldItemSupport()?.takeIf { it.canUse(item) } else null
             when {
                 ds != null -> { calls, _ ->
-                    val f = current.fieldState
-                    val free = f and MgbaCore.FIELD_SCREEN != 0 &&
-                        f and (MgbaCore.FIELD_LOCKED or MgbaCore.FIELD_MENU or MgbaCore.FIELD_BATTLE) == 0
-                    com.pokedaisy.app.companion.data.gen5ConfigFor(ds)?.let {
-                        com.pokedaisy.app.companion.data.useGen5Repel(it, calls, item, added, free, topUp = true)
-                    } ?: com.pokedaisy.app.companion.data.useGen4Repel(
-                        com.pokedaisy.app.companion.data.gen4ConfigFor(ds)!!, calls, item, added, free, topUp = true)
+                    com.pokedaisy.app.companion.data.DsWildRates.useRepel(ds, calls, item, added, current.fieldState, topUp = true)
                 }
                 support != null -> { calls, busy -> com.pokedaisy.app.companion.data.refillRepel(support.fns, item, busy, calls) }
                 else -> null
@@ -290,7 +288,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     }
 
     /** SETTINGS > COMPANION BUTTON: the buttons on the game screen that open the companion - the HUD's COMPANION and the white
-     * edge tab ([SidePanel.openTabShown]) - shown at all (Compose state: the HUD reads it). */
+     * edge tab ([SidePanel.openTabShown]), and a DS game's COMPANION / GAME SCREEN switch ([NdsBottomHost.switchShown],
+     * [DsTouchPane]) - shown at all (Compose state: the HUD reads it). */
     private val companionButtonShown = androidx.compose.runtime.mutableStateOf(true)
 
     /** EXPAND's one-time offer is up on the companion ([CompanionSettings.expandOffer]). */
@@ -308,6 +307,25 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private val lookGender = kotlinx.coroutines.CoroutineScope(androidx.compose.ui.platform.AndroidUiDispatcher.Main)
     private lateinit var displayManager: DisplayManager
     private var presentation: DualScreenPresentation? = null
+
+    /**
+     * SEND A BUG REPORT from the companion's SETTINGS (no keyboard there): its pictures are the game's GL surface and the
+     * second screen's window, as they are when SEND is pressed.
+     */
+    private val bugReportHost: AndroidBugReportHost by lazy {
+        AndroidBugReportHost(this, canType = false) {
+            buildList {
+                if (::view.isInitialized && view.isAttachedToWindow) add("game" to AndroidBugReportHost.ScreenSource.Surface(view))
+                presentation?.takeIf { it.isShowing }?.window?.let { w ->
+                    val d = w.decorView
+                    if (d.width > 0 && d.height > 0) add("second-screen" to AndroidBugReportHost.ScreenSource.OfWindow(w, d.width, d.height))
+                }
+                if (!isFinishing) window?.decorView?.takeIf { it.width > 0 && it.height > 0 }?.let { d ->
+                    add("main-screen" to AndroidBugReportHost.ScreenSource.OfWindow(window, d.width, d.height))
+                }
+            }
+        }
+    }
     // BACK for the companion: one per companion copy (bottom screen, debug mirror).
     private val companionBack = com.pokedaisy.app.companion.ui.CompanionBack()
     private val mirrorBack = com.pokedaisy.app.companion.ui.CompanionBack()
@@ -552,44 +570,23 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     private val fieldSupport = com.pokedaisy.app.companion.data.FieldItemSupportCache()
 
-    /** LEVEL UP ALL's roster from the emu thread on a free field, its plans worked out off it. */
-    private fun levelUpOffer(done: (com.pokedaisy.app.companion.data.LevelUpOffer?) -> Unit) {
-        val cfg = com.pokedaisy.app.companion.data.activeNativeConfig
-        val tables = cfg?.levelUpAll
-        val support = fieldItemSupport()
-        if (cfg == null || tables == null || support == null || !::engine.isInitialized || !engine.running || !engine.onField.value) return done(null)
-        val progress = telemetry.snapshot.value.progress
-        engine.requestFieldItemJob(telemetry.snapshot.value.inBattle) { calls, busy ->
-            val roster = runCatching {
-                if (com.pokedaisy.app.companion.data.levelUpFieldFree(support.fns, busy, calls)) com.pokedaisy.app.companion.data.readRoster(cfg, tables, calls) else null
-            }.getOrNull()
-            if (roster == null) runOnUiThread { done(null) } else kotlin.concurrent.thread(name = "pokedaisy-level-up") {
-                val offer = runCatching { com.pokedaisy.app.companion.data.buildLevelUpOffer(roster, cfg, tables, progress) }
-                    .onFailure { Log.e("pokedaisy", "level up offer failed", it) }.getOrNull()
-                runOnUiThread { done(offer) }
-            }
-        }
-    }
+    /** LEVEL UP ALL's roster from the emu thread on a free field, its plans worked out off it (shared with iOS). */
+    private val fieldLevelUpAll = com.pokedaisy.app.companion.FieldLevelUpAll(
+        support = ::fieldItemSupport,
+        session = { if (::engine.isInitialized && engine.running) engine.gameSession else null },
+        snapshot = { telemetry.snapshot.value },
+        onField = { ::engine.isInitialized && engine.onField.value },
+        deliver = { result -> runOnUiThread(result) },
+        onApplied = { RetroAchievements.setLevelUpUsed(true) },
+    )
+
+    private fun levelUpOffer(done: (com.pokedaisy.app.companion.data.LevelUpOffer?) -> Unit) = fieldLevelUpAll.offer(done)
 
     private fun levelUpApply(
         planned: List<com.pokedaisy.app.companion.data.PlannedRaise>,
         rules: com.pokedaisy.app.companion.data.LevelUpRules,
         done: (com.pokedaisy.app.companion.data.LevelUpResult) -> Unit,
-    ) {
-        val cfg = com.pokedaisy.app.companion.data.activeNativeConfig
-        val flags = cfg?.pokedex?.flags
-        val support = fieldItemSupport()
-        if (cfg == null || flags == null || support == null || !::engine.isInitialized || !engine.running) return done(com.pokedaisy.app.companion.data.LevelUpResult.FAILED)
-        engine.requestFieldItemJob(telemetry.snapshot.value.inBattle) { calls, busy ->
-            val out = runCatching {
-                if (!com.pokedaisy.app.companion.data.levelUpFieldFree(support.fns, busy, calls)) com.pokedaisy.app.companion.data.LevelUpResult.NOT_NOW
-                else com.pokedaisy.app.companion.data.applyLevelUps(planned, rules, cfg, flags, calls)
-            }.getOrElse { Log.e("pokedaisy", "level up failed", it); com.pokedaisy.app.companion.data.LevelUpResult.FAILED }
-            Log.i("pokedaisy", "level up all: $out, ${planned.size} Pokémon")
-            if (out == com.pokedaisy.app.companion.data.LevelUpResult.DONE) RetroAchievements.setLevelUpUsed(true)
-            runOnUiThread { done(out) }
-        }
-    }
+    ) = fieldLevelUpAll.apply(planned, rules, done)
 
     private fun fieldItemSupport(): com.pokedaisy.app.companion.data.FieldItemSupport? {
         val snapshot = telemetry.snapshot.value
@@ -666,6 +663,19 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         return field.takeIf { ok }
     }
 
+    @Volatile private var gbTradeCache: Pair<com.pokedaisy.app.companion.data.GbField, Boolean>? = null
+
+    /** The Game Boy game's TRADE EVOLUTIONS ([com.pokedaisy.app.companion.data.GbTradeEvo]), their code checked in the cart once per game. */
+    private fun gbTradeField(): com.pokedaisy.app.companion.data.GbField? {
+        val field = gbField()?.takeIf { it.tradeEvo != null } ?: return null
+        gbTradeCache?.let { (f, ok) -> if (f === field) return field.takeIf { ok } }
+        if (!::engine.isInitialized || !engine.running) return null
+        val ok = runCatching { field.tradeCodeMatches { off, len -> MgbaCore.pkRomRead(off, len) } }.getOrElse { return null }
+        Log.i("pokedaisy", "Game Boy trade evolutions (${field.javaClass.simpleName}): ${if (ok) "code found" else "code not found"}")
+        gbTradeCache = field to ok
+        return field.takeIf { ok }
+    }
+
     @Volatile private var gbSwapCache: Pair<com.pokedaisy.app.companion.data.GbField, Boolean>? = null
 
     /** The Game Boy game's party SWITCH ([com.pokedaisy.app.companion.data.GbField.swapParty]): Red / Blue / Yellow's on the
@@ -682,6 +692,19 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         return field.takeIf { ok }
     }
 
+    @Volatile private var gbMoveCache: Pair<com.pokedaisy.app.companion.data.GbField, Boolean>? = null
+
+    /** The Game Boy game's move from box to box: the PC moves' code ([gbBoxField]) and InsertPokemonIntoBox's, checked on its own. */
+    private fun gbBoxMoveField(): com.pokedaisy.app.companion.data.GbField? {
+        val field = gbBoxField() ?: return null
+        val box = field.pcBox ?: return null
+        gbMoveCache?.let { (f, ok) -> if (f === field) return field.takeIf { ok } }
+        val ok = runCatching { box.moveMatches { off, len -> MgbaCore.pkRomRead(off, len) } }.getOrElse { return null }
+        Log.i("pokedaisy", "Game Boy box to box move: ${if (ok) "code found" else "code not found"}")
+        gbMoveCache = field to ok
+        return field.takeIf { ok }
+    }
+
     @Volatile private var gbItemCache: Pair<com.pokedaisy.app.companion.data.GbField, Boolean>? = null
 
     /** The Game Boy game's bag USE (Gen1ItemUse.kt, Gen2ItemUse.kt), its code checked in the cart once per game. */
@@ -694,6 +717,39 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         Log.i("pokedaisy", "Game Boy bag USE (${field.javaClass.simpleName}): ${if (ok) "code found" else "code not found"}")
         gbItemCache = field to ok
         return field.takeIf { ok }
+    }
+
+    @Volatile private var gbPcItemsCache: Pair<com.pokedaisy.app.companion.data.GbField, Boolean>? = null
+
+    /** The Game Boy game's PC items (GbPcItems.kt), their code checked in the cart once per game. */
+    private fun gbPcItemsField(): com.pokedaisy.app.companion.data.GbField? {
+        val field = gbField() ?: return null
+        val items = field.pcItems ?: return null
+        gbPcItemsCache?.let { (f, ok) -> if (f === field) return field.takeIf { ok } }
+        if (!::engine.isInitialized || !engine.running) return null
+        val ok = runCatching { items.codeMatches { off, len -> MgbaCore.pkRomRead(off, len) } }.getOrElse { return null }
+        Log.i("pokedaisy", "Game Boy PC items (${field.javaClass.simpleName}): ${if (ok) "code found" else "code not found"}")
+        gbPcItemsCache = field to ok
+        return field.takeIf { ok }
+    }
+
+    /** A move between the bag and the PC's items ([move]) on the emu thread, where the bag's PC could open now. Both lists are
+     * RAM, saved with the game: no save file is touched. */
+    private fun onGbPcItems(
+        done: (com.pokedaisy.app.companion.data.PcItemResult) -> Unit,
+        move: (com.pokedaisy.app.companion.data.GbPcItems, com.pokedaisy.app.companion.data.GameCalls) ->
+            com.pokedaisy.app.companion.data.PcItemResult,
+    ) {
+        val field = gbPcItemsField()
+        if (field == null || !::engine.isInitialized || !engine.running) return done(com.pokedaisy.app.companion.data.PcItemResult.FAILED)
+        if (telemetry.snapshot.value.inBattle) return done(com.pokedaisy.app.companion.data.PcItemResult.IN_BATTLE)
+        engine.requestFieldItemJob(false) { calls, busy ->
+            val res = if (busy) com.pokedaisy.app.companion.data.PcItemResult.NOT_NOW
+            else runCatching { field.pcItemMove(calls) { p -> move(p, calls) } }
+                .getOrElse { Log.e("pokedaisy", "Game Boy PC item move failed", it); com.pokedaisy.app.companion.data.PcItemResult.FAILED }
+            Log.i("pokedaisy", "Game Boy PC item move: $res")
+            runOnUiThread { done(res) }
+        }
     }
 
     /** Runs [job] on the emu thread with the Game Boy bag USE's field, a battle's NOT_NOW as IN_BATTLE. */
@@ -720,11 +776,24 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     }
 
     /** A DS game whose Repel steps the reader knows (Platinum, HeartGold / SoulSilver, Black). */
-    private fun dsRepelKnown(): Boolean {
-        val game = telemetry.snapshot.value.game
-        return romIsNds && (com.pokedaisy.app.companion.data.gen4ConfigFor(game)?.repelStepsOff
-            ?: com.pokedaisy.app.companion.data.gen5ConfigFor(game)?.repelStepsOff) != null
-    }
+    private fun dsRepelKnown(): Boolean =
+        romIsNds && com.pokedaisy.app.companion.data.DsWildRates.repelKnown(telemetry.snapshot.value.game)
+
+    /** Shared DS field actions (bag USE/GIVE/TAKE, Repel, Trade Evolutions) over melonDS `pk_nds_call.h`. */
+    private val dsFieldActions = com.pokedaisy.app.companion.DsFieldActions(
+        active = { romIsNds && !dsperate && ::engine.isInitialized && engine.running },
+        session = { if (::engine.isInitialized && engine.running) engine.gameSession else null },
+        snapshot = { telemetry.snapshot.value },
+        fieldState = { if (::engine.isInitialized) engine.fieldState else 0 },
+        cartFeatures = { dsCart },
+        tradeEvoEnabled = { Prefs(this).tradeEvolutions },
+        handedOver = ::closeCompanionWindow,
+        deliver = { result -> runOnUiThread(result) },
+        postAction = MgbaCore::pkNdsAction,
+        actionStatus = MgbaCore::pkNdsActionStatus,
+        actionResults = MgbaCore::pkNdsActionResults,
+        setItemEffect = MgbaCore::pkNdsItemEffect,
+    )
 
     private val sharedItemUse = com.pokedaisy.app.companion.FieldItemUse(
         support = ::fieldItemSupport,
@@ -772,19 +841,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     )
 
     private val itemUse = object : com.pokedaisy.app.companion.ItemUse by quickHatchUse {
-        /** A DS game's Repels ([com.pokedaisy.app.companion.data.useGen4Repel], Black's [com.pokedaisy.app.companion.data.useGen5Repel]);
-         * nothing else yet. */
         private fun dsRepel(itemId: Int) = dsRepelKnown() && com.pokedaisy.app.companion.data.GEN4_REPEL_KINDS.any { it.first == itemId }
-        /** The DS games' bag on a Pokémon ([com.pokedaisy.app.companion.data.DsBag]): melonDS, a proved cart. */
-        private fun dsBag() = dsBagCart && dsCalls()
-        private fun dsUse(itemId: Int) = dsBag() && com.pokedaisy.app.companion.data.DsBag.canUse(itemId, dsBagGen5)
-        private fun dsGive(itemId: Int) = dsBag() && com.pokedaisy.app.companion.data.DsBag.canGive(
-            itemId,
-            // Gen 4's pocket from its item table; Gen 5's from the bag as the companion read it (the pockets it was found in)
-            if (dsBagGen5) telemetry.snapshot.value.items.firstOrNull { it.itemId == itemId }?.pocket
-            else com.pokedaisy.app.companion.data.gen4ConfigFor(telemetry.snapshot.value.game)?.itemPockets?.get(itemId),
-            dsBagGen5,
-        )
+        private fun dsBag() = dsFieldActions.canBag() && dsCalls()
+        private fun dsUse(itemId: Int) = dsCalls() && dsFieldActions.canUseBag(itemId)
+        private fun dsGive(itemId: Int) = dsCalls() && dsFieldActions.canGiveBag(itemId)
         /** The Game Boy game's bag USE ([gbItemField]) takes [itemId]. */
         private fun gbUse(itemId: Int) = romIsGameBoy && gbItemField()?.bagUse?.usable(itemId) == true
         override fun canUse(itemId: Int) = gbUse(itemId) || dsRepel(itemId) || dsUse(itemId) || sharedItemUse.canUse(itemId)
@@ -794,39 +854,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (romIsGameBoy) gbItemField()?.bagUse?.picksMon(itemId) == true else dsUse(itemId) || sharedItemUse.picksMon(itemId)
         override fun picksMove(itemId: Int) =
             if (romIsGameBoy) gbItemField()?.bagUse?.picksMove(itemId) == true
-            else (dsUse(itemId) && com.pokedaisy.app.companion.data.DsBag.picksMove(itemId, dsBagGen5)) || sharedItemUse.picksMove(itemId)
-
-        /** A DS bag job ([com.pokedaisy.app.companion.data.DsBag]): its answer (result PK_NDS_ITEM_RESULT, the held item
-         * after it) made into [map]'s; NOT_NOW when the field isn't free, as the PC's. */
-        private fun <T> dsBagJob(itemId: Int, args: IntArray, notNow: (com.pokedaisy.app.companion.data.ItemUseResult) -> T,
-                                 done: (T) -> Unit, map: (Long, Int) -> T) {
-            var out: T? = null
-            // Gen 5's USE effect goes to the native side first, on the emu thread with the job
-            val effect = if (dsBagGen5) (com.pokedaisy.app.companion.data.DsBag.effect(itemId) ?: com.pokedaisy.app.companion.data.DsBag.Effect()).words() else null
-            dsAction(MgbaCore.NDS_ACTION_ITEM, args, before = effect?.let { e -> { MgbaCore.pkNdsItemEffect(e[0], e[1], e[2], e[3], e[4], e[5]) } }, ran = { res ->
-                val r = res ?: return@dsAction com.pokedaisy.app.companion.data.ItemUseResult.FAILED
-                out = map(r[com.pokedaisy.app.companion.data.DsBag.RESULT].toLong() and 0xFFFFFFFFL, r[com.pokedaisy.app.companion.data.DsBag.RESULT + 1])
-                com.pokedaisy.app.companion.data.ItemUseResult.USED
-            }) { o -> done(out?.takeIf { o.result == com.pokedaisy.app.companion.data.ItemUseResult.USED } ?: notNow(o.result)) }
-        }
-
-        private fun dsTargets(itemId: Int, give: Boolean, done: (com.pokedaisy.app.companion.data.PartyTargets) -> Unit) {
-            val party = telemetry.snapshot.value.party
-            if (give) return done(com.pokedaisy.app.companion.data.DsBag.targets(itemId, true, 0, party, dsBagGen5))
-            dsBagJob(itemId, com.pokedaisy.app.companion.data.DsBag.checkArgs(itemId, party.size, dsBagGen5),
-                { com.pokedaisy.app.companion.data.PartyTargets(it) }, done) { mask, _ ->
-                com.pokedaisy.app.companion.data.DsBag.targets(itemId, false, mask, party, dsBagGen5)
-            }
-        }
-
-        private fun dsOnMon(mode: Int, itemId: Int, target: com.pokedaisy.app.companion.data.PartyTarget, move: Int,
-                            done: (com.pokedaisy.app.companion.data.ItemUseOutcome) -> Unit) {
-            val count = telemetry.snapshot.value.party.size
-            dsBagJob(itemId, com.pokedaisy.app.companion.data.DsBag.args(mode, itemId, target.slot, move, target.personality, count),
-                { com.pokedaisy.app.companion.data.ItemUseOutcome(it) }, done) { code, held ->
-                com.pokedaisy.app.companion.data.DsBag.outcome(mode, code.toInt(), held)
-            }
-        }
+            else (dsCalls() && dsFieldActions.picksMove(itemId)) || sharedItemUse.picksMove(itemId)
 
         private val failed = com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.FAILED)
 
@@ -848,14 +876,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 val inBattle = telemetry.snapshot.value.inBattle
                 val steps = com.pokedaisy.app.companion.data.GEN4_REPEL_KINDS.first { it.first == itemId }.second
                 engine.requestFieldItemJob(inBattle) { calls, _ ->
-                    val f = engine.fieldState
-                    val free = f and MgbaCore.FIELD_SCREEN != 0 &&
-                        f and (MgbaCore.FIELD_LOCKED or MgbaCore.FIELD_MENU or MgbaCore.FIELD_BATTLE) == 0
-                    val game = telemetry.snapshot.value.game
                     val out = runCatching {
-                        com.pokedaisy.app.companion.data.gen5ConfigFor(game)?.let { com.pokedaisy.app.companion.data.useGen5Repel(it, calls, itemId, steps, free) }
-                            ?: com.pokedaisy.app.companion.data.useGen4Repel(
-                                com.pokedaisy.app.companion.data.gen4ConfigFor(game)!!, calls, itemId, steps, free)
+                        com.pokedaisy.app.companion.data.DsWildRates.useRepel(telemetry.snapshot.value.game, calls, itemId, steps, engine.fieldState)
                     }.getOrElse { Log.e("pokedaisy", "repel failed", it); failed }
                     Log.i("pokedaisy", "item use (DS): $out")
                     runOnUiThread { done(if (inBattle) com.pokedaisy.app.companion.fieldActionBattleResult(out) else out) }
@@ -872,7 +894,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                     f.itemTargets(calls, itemId)
                 }
             }
-            if (if (give) dsGive(itemId) else dsUse(itemId)) dsTargets(itemId, give, done) else sharedItemUse.targets(itemId, give, done)
+            if (if (give) dsGive(itemId) else dsUse(itemId)) dsFieldActions.bagTargets(itemId, give, done) else sharedItemUse.targets(itemId, give, done)
         }
 
         override fun useOn(itemId: Int, target: com.pokedaisy.app.companion.data.PartyTarget, moveIndex: Int, done: (com.pokedaisy.app.companion.data.ItemUseOutcome) -> Unit) {
@@ -886,19 +908,19 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                     f.useItem(calls, itemId, target, moveIndex)
                 }
             }
-            if (dsUse(itemId)) dsOnMon(com.pokedaisy.app.companion.data.DsBag.USE, itemId, target, moveIndex, done) else sharedItemUse.useOn(itemId, target, moveIndex, done)
+            if (dsUse(itemId)) dsFieldActions.bagOnMon(com.pokedaisy.app.companion.data.DsBag.USE, itemId, target, moveIndex, done) else sharedItemUse.useOn(itemId, target, moveIndex, done)
         }
 
         override fun give(itemId: Int, target: com.pokedaisy.app.companion.data.PartyTarget, done: (com.pokedaisy.app.companion.data.ItemUseOutcome) -> Unit) =
-            if (dsGive(itemId)) dsOnMon(com.pokedaisy.app.companion.data.DsBag.GIVE, itemId, target, 0, done) else sharedItemUse.give(itemId, target, done)
+            if (dsGive(itemId)) dsFieldActions.bagOnMon(com.pokedaisy.app.companion.data.DsBag.GIVE, itemId, target, 0, done) else sharedItemUse.give(itemId, target, done)
 
         override fun canTake() = dsBag() || sharedItemUse.canTake()
 
         override fun heldItems(done: (com.pokedaisy.app.companion.data.PartyTargets) -> Unit) =
-            if (dsBag()) done(com.pokedaisy.app.companion.data.DsBag.held(telemetry.snapshot.value.party, dsBagGen5)) else sharedItemUse.heldItems(done)
+            if (dsBag()) dsFieldActions.heldItems(done) else sharedItemUse.heldItems(done)
 
         override fun take(target: com.pokedaisy.app.companion.data.PartyTarget, done: (com.pokedaisy.app.companion.data.ItemUseOutcome) -> Unit) =
-            if (dsBag()) dsOnMon(com.pokedaisy.app.companion.data.DsBag.TAKE, 0, target, 0, done) else sharedItemUse.take(target, done)
+            if (dsBag()) dsFieldActions.bagOnMon(com.pokedaisy.app.companion.data.DsBag.TAKE, 0, target, 0, done) else sharedItemUse.take(target, done)
 
         // The summary's moves: SetMonData on the party record, so the game re-encrypts it and its checksum follows.
         override fun canReorderMoves() = !romIsNds && !romIsGameBoy && ::engine.isInitialized && engine.running &&
@@ -969,6 +991,28 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             }.start()
         }
 
+        override fun canMoveBetweenBoxes() = gbBoxMoveField() != null
+
+        override fun moveBetweenBoxes(from: Int, slot: Int, personality: Long, to: Int, done: (com.pokedaisy.app.companion.data.BoxMoveResult) -> Unit) {
+            val field = gbBoxMoveField()
+            val r = rom
+            if (field == null || r == null || !::engine.isInitialized || !engine.running) return done(com.pokedaisy.app.companion.data.BoxMoveResult.FAILED)
+            if (telemetry.snapshot.value.inBattle) return done(com.pokedaisy.app.companion.data.BoxMoveResult.IN_BATTLE)
+            // The boxes are written in the battery RAM at once: the save file is backed up first, or nothing happens.
+            Thread {
+                if (!backUpSaveNow(r)) return@Thread runOnUiThread { done(com.pokedaisy.app.companion.data.BoxMoveResult.NO_BACKUP) }
+                engine.requestFieldItemJob(false) { calls, busy ->
+                    val res = if (busy) com.pokedaisy.app.companion.data.BoxMoveResult.NOT_NOW
+                    else runCatching { field.pcMoveBetweenBoxes(calls, from, slot, personality, to) }
+                        .getOrElse { Log.e("pokedaisy", "Game Boy box move failed", it); com.pokedaisy.app.companion.data.BoxMoveResult.FAILED }
+                    // A rewind past it would put wCurBox / sBox back in RAM but not the boxes in their places.
+                    if (!busy) MgbaCore.pkRewindDrop()
+                    Log.i("pokedaisy", "Game Boy box move $from:$slot -> $to: $res")
+                    runOnUiThread { done(res) }
+                }
+            }.start()
+        }
+
         override fun canSortBoxes() = !romIsGameBoy && partyActions.canSwapBox()
 
         override fun sortBoxes(done: (com.pokedaisy.app.companion.data.BoxSortResult) -> Unit) {
@@ -1006,40 +1050,31 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         ) = if (romIsGameBoy) onGbBoxes(done) { b, g -> b.withdraw(g, slot, boxPersonality) }
         else partyActions.withdrawFromBox(box, slot, boxPersonality, done)
 
-        /** The DS games' TRADE EVOLUTIONS ([com.pokedaisy.app.companion.data.DsTradeEvo]): a job, the game's own rules;
-         * every other game's is [tradeEvolutions]'. */
+        /** The DS games' TRADE EVOLUTIONS ([com.pokedaisy.app.companion.data.DsTradeEvo]): delegated to shared [dsFieldActions]. */
         private fun dsTradeEvo() = dsTradeEvoKnown() && dsCalls()
 
-        override fun canTradeEvolve() =
-            if (dsTradeEvo()) Prefs(this@PokeDaisyActivity).tradeEvolutions else tradeEvolutions.canTradeEvolve()
+        /** The Game Boy games' TRADE EVOLUTIONS: delegated to the shared [gameBoyFields]. */
+        private fun gbTradeEvo() = gbTradeField() != null
 
-        override fun tradeEvolveTargets(done: (Map<Long, Int>) -> Unit) {
-            if (!dsTradeEvo()) return tradeEvolutions.tradeEvolveTargets(done)
-            if (!Prefs(this@PokeDaisyActivity).tradeEvolutions) return done(emptyMap())
-            val party = telemetry.snapshot.value.party
-            var out = emptyMap<Long, Int>()
-            dsAction(MgbaCore.NDS_ACTION_TRADE_EVO, com.pokedaisy.app.companion.data.DsTradeEvo.args(
-                com.pokedaisy.app.companion.data.DsTradeEvo.CHECK, 0, 0, party.size), ran = { res ->
-                out = res?.let { com.pokedaisy.app.companion.data.DsTradeEvo.targets(it, party) } ?: emptyMap()
-                com.pokedaisy.app.companion.data.ItemUseResult.USED
-            }) { done(out) }
+        override fun canTradeEvolve() = when {
+            dsTradeEvo() -> dsFieldActions.tradeEvoActive()
+            gbTradeEvo() -> Prefs(this@PokeDaisyActivity).tradeEvolutions
+            else -> tradeEvolutions.canTradeEvolve()
         }
 
-        override fun tradeEvolve(slot: Int, personality: Long, done: (com.pokedaisy.app.companion.data.TradeEvoResult) -> Unit) {
-            if (!dsTradeEvo()) return tradeEvolutions.tradeEvolve(slot, personality, done)
-            if (!Prefs(this@PokeDaisyActivity).tradeEvolutions) return done(com.pokedaisy.app.companion.data.TradeEvoResult.FAILED)
-            var r = com.pokedaisy.app.companion.data.TradeEvoResult.NOT_NOW
-            // The job runs only on the free field (a menu, text or battle: NOT_NOW), and the scene then takes both screens.
-            dsAction(MgbaCore.NDS_ACTION_TRADE_EVO, com.pokedaisy.app.companion.data.DsTradeEvo.args(
-                com.pokedaisy.app.companion.data.DsTradeEvo.START, slot, personality, telemetry.snapshot.value.party.size), ran = { res ->
-                r = res?.getOrNull(com.pokedaisy.app.companion.data.DsTradeEvo.RESULT)?.let { com.pokedaisy.app.companion.data.DsTradeEvo.result(it) }
-                    ?: com.pokedaisy.app.companion.data.TradeEvoResult.FAILED
-                com.pokedaisy.app.companion.data.ItemUseResult.USED
-            }) { o ->
-                if (o.result == com.pokedaisy.app.companion.data.ItemUseResult.FAILED) r = com.pokedaisy.app.companion.data.TradeEvoResult.FAILED
-                if (r == com.pokedaisy.app.companion.data.TradeEvoResult.EVOLVING) closeCompanionWindow()
-                done(r)
-            }
+        override fun tradeEvolveTargets(done: (Map<Long, Int>) -> Unit) = when {
+            dsTradeEvo() -> dsFieldActions.tradeEvolveTargets(done)
+            gbTradeEvo() -> if (Prefs(this@PokeDaisyActivity).tradeEvolutions) gameBoyFields()?.tradeTargets(done) ?: done(emptyMap())
+                else done(emptyMap())
+            else -> tradeEvolutions.tradeEvolveTargets(done)
+        }
+
+        override fun tradeEvolve(slot: Int, personality: Long, done: (com.pokedaisy.app.companion.data.TradeEvoResult) -> Unit) = when {
+            dsTradeEvo() -> dsFieldActions.tradeEvolve(slot, personality, done)
+            gbTradeEvo() -> if (Prefs(this@PokeDaisyActivity).tradeEvolutions) gameBoyFields()?.tradeEvolve(slot, personality, done)
+                ?: done(com.pokedaisy.app.companion.data.TradeEvoResult.FAILED)
+                else done(com.pokedaisy.app.companion.data.TradeEvoResult.FAILED)
+            else -> tradeEvolutions.tradeEvolve(slot, personality, done)
         }
 
         /** A Game Boy PC move ([move], Gen1BoxSwap.kt / Gen2BoxSwap.kt) on the emu thread, where the bag's PC could open now.
@@ -1074,6 +1109,16 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
 
         override fun canPc() = dsCalls() || sharedPc.available()
+
+        override fun canPcItems() = romIsGameBoy && gbPcItemsField() != null
+
+        override fun withdrawPcItem(itemId: Int, quantity: Int, stack: Int, done: (com.pokedaisy.app.companion.data.PcItemResult) -> Unit) =
+            onGbPcItems(done) { p, g -> p.withdraw(g, itemId, quantity, stack) }
+
+        override fun depositsPcItem(pocket: Int) = romIsGameBoy && gbPcItemsField()?.pcItems?.deposits(pocket) == true
+
+        override fun depositPcItem(itemId: Int, quantity: Int, pocket: Int, stack: Int, done: (com.pokedaisy.app.companion.data.PcItemResult) -> Unit) =
+            onGbPcItems(done) { p, g -> p.deposit(g, itemId, quantity, pocket, stack) }
 
         override fun openPc(done: (com.pokedaisy.app.companion.data.ItemUseOutcome) -> Unit) {
             if (!dsCalls()) return sharedPc.open(done)
@@ -1528,6 +1573,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private fun dayNightSupported() = ::engine.isInitialized && engine.playback.dayNightSupported
     /** The game running is a DS cart (melonDS): two screens, touch, X / Y ([loadRom]). */
     @Volatile private var romIsNds = false
+    /** A Mystery Dungeon: Explorers cart: its lower screen is where it's played ([Prefs.dsBottomCompanionPmd]). */
+    @Volatile private var romPmdExplorers = false
     /** The game running is a 3DS cart (Azahar, [n3ds]): no EmulatorEngine game (the engine stays idle), DS LAYOUT for
      * its two screens ([load3ds], docs/3DS_GAMES_PLAN.md). */
     @Volatile private var romIs3ds = false
@@ -1551,21 +1598,14 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     @Volatile private var romRev = -1
     /** The loaded cart is Origin HeartGold's ([com.pokedaisy.app.companion.data.OriginHeartGold]: a Japanese header). */
     @Volatile private var romOrigin = false
-    /** A DS cart the bag's USE / GIVE / TAKE on a Pokémon were proved on (companion/data/DsBag.kt). */
-    @Volatile private var dsBagCart = false
-    /** ... and it's Black / White / Black 2 / White 2 (USE by DsBag's effects). */
-    @Volatile private var dsBagGen5 = false
-    /** A DS cart TRADE EVOLUTIONS was proved on (companion/data/DsTradeEvo.kt): US Platinum, HeartGold, SoulSilver, Black, White, Black 2, White 2. */
-    @Volatile private var dsEvoCart = false
-
-    /** A DS cart NO HMS NEEDED was proved on (companion/data/DsHmFree.kt). */
-    @Volatile private var dsHmCart = false
+    /** Proved melonDS features for the loaded DS cart (shared with iOS via [DsWildRates.cartFeatures]). */
+    @Volatile private var dsCart = com.pokedaisy.app.companion.data.DsCartFeatures()
 
     /** NO HMS NEEDED on the loaded DS game: a proved cart on melonDS (its code hooks; DSperate shows the row N/A). */
-    private fun dsHmKnown() = dsHmCart && romIsNds && !dsperate
+    private fun dsHmKnown() = dsCart.hmFree && romIsNds && !dsperate
 
     /** TRADE EVOLUTIONS on the loaded DS game: a proved cart on melonDS (DSperate has no job calls). */
-    private fun dsTradeEvoKnown() = dsEvoCart && romIsNds && !dsperate
+    private fun dsTradeEvoKnown() = dsCart.tradeEvo && romIsNds && !dsperate
 
     /** Backs the bottom-screen "Settings" tab. Unlike SettingsActivity (which
      * only writes Prefs, picked up next launch), this also live-applies to the
@@ -1583,6 +1623,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
         return object : com.pokedaisy.app.companion.CompanionSettings,
             com.pokedaisy.app.companion.StoredCompanionSettings by stored {
+        override val bugReports get() = bugReportHost
         override fun setFfMaxSpeed(v: Float) {
             stored.setFfMaxSpeed(v)
             if (::engine.isInitialized) engine.ffMaxSpeed = ffMaxSpeed
@@ -1622,7 +1663,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override val runIndoorsSupported get() = fieldGame != WideScreen.OFF && com.pokedaisy.app.companion.data.GameField.supportsRunIndoors(romCode)
         override val wildEncountersSupported get() = (fieldGame != WideScreen.OFF && currentGameOptions()?.wildFlagFound == true) ||
             gbField() != null || romIsNds && ::engine.isInitialized && engine.fieldState and MgbaCore.FIELD_KNOWN != 0
-        override val tradeEvolutionsSupported get() = tradeEvoFns() != null || dsTradeEvoKnown()
+        override val tradeEvolutionsSupported get() = tradeEvoFns() != null || dsTradeEvoKnown() || gbTradeField() != null
         override val quickHatchSupported get() = quickHatchUse.supported()
         override val flightArea get() = Prefs(this@PokeDaisyActivity).flightArea
         override fun setFlightArea(mode: com.pokedaisy.app.companion.FlightAreaMode) {
@@ -1829,6 +1870,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override fun touchPreviewShot() = newestStateShot()
         override fun editTouchLayout() = runOnUiThread { openTouchEditor() }
         override val editHudLayout: (() -> Unit)? get() = { runOnUiThread { openHudEditor() } }
+        override val customize: (() -> Unit)? get() = { runOnUiThread { openCustomize() } }
         override val touchRevision get() = touchRev.intValue
         override val touchControlsShown get() = ::touchControls.isInitialized && touchControls.visibility == View.VISIBLE
         override fun gbaControlBindings() = gameBindings.gameButtons()
@@ -1839,14 +1881,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override fun clearGbaControlBinding(btn: GbaControls.Btn) {
             gameBindings.clearGameButton(btn)
         }
-        override fun resetGbaControls() {
-            GbaControls.resetBindings(controlsDir)
-            input.setControls(GbaControls.load(controlsDir))
-        }
-        override fun resetHotkeys() {
-            Hotkeys.resetBindings(controlsDir)
-            hotkeys = Hotkeys.load(controlsDir)
-        }
+        override fun resetGbaControls() = gameBindings.resetGameButtons()
+        override fun resetHotkeys() = gameBindings.resetHotkeys()
         override val buttonGroup get() = if (romIsNds) GbaControls.Group.DS else GbaControls.Group.GBA
         override val hotkeysEnabled get() = hotkeysOn
         override fun setHotkeysEnabled(on: Boolean) {
@@ -1929,6 +1965,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override fun setRaPopups(on: Boolean) { Prefs(this@PokeDaisyActivity).raPopups = on }
         override val raProgressPopups get() = Prefs(this@PokeDaisyActivity).raProgressPopups
         override fun setRaProgressPopups(on: Boolean) { Prefs(this@PokeDaisyActivity).raProgressPopups = on }
+        override val raProxy get() = com.pokedaisy.app.achievements.RaOfflineProxy.choice.value
+        override fun setRaProxy(on: Boolean) = com.pokedaisy.app.achievements.RaOfflineProxy.set(this@PokeDaisyActivity, on)
         override fun setStatusBarOnCompanion(on: Boolean) {
             stored.setStatusBarOnCompanion(on)
             runOnUiThread { syncGameScreen() }
@@ -2017,7 +2055,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (::sidePanel.isInitialized && sidePanel.enabled) Prefs(this@PokeDaisyActivity).companionTab else null
         override fun setCompanionTab(on: Boolean) {
             Prefs(this@PokeDaisyActivity).companionTab = on
-            runOnUiThread { sidePanel.openTabShown = on; companionButtonShown.value = on }
+            runOnUiThread { sidePanel.openTabShown = on; companionButtonShown.value = on; dsBottom?.switchShown = on }
         }
         override fun setSwapScreens(on: Boolean) {
             Screens.setSwapped(this@PokeDaisyActivity, Prefs(this@PokeDaisyActivity), on)
@@ -2065,15 +2103,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override val gameBlocked get() = romBlocked != null
         // SETTINGS FOR: this game's own settings (GameSettings.kt). Made only here, never in the top screen's Settings.
         override val gameSettings get() = gameSettingsKey?.takeIf { com.pokedaisy.app.companion.FlaggedFeatures.gameSettings }?.let {
-            object : com.pokedaisy.app.companion.GameSettingsControl {
-                override val thisGame get() = ownSettings.thisGame()
-                override fun setThisGame(on: Boolean) = ownSettings.setThisGame(on)
-                override val overridden get() = ownSettings.overridden()
-                override fun reset() {
-                    ownSettings.forgetAll()
-                    runOnUiThread { reapplyGameSettings() }
-                }
-            }
+            ownSettings.control { runOnUiThread { reapplyGameSettings() } }
         }
         override val romFileName get() = rom?.name ?: "(none)"
         override val coopEnabled get() = coopOn
@@ -2316,7 +2346,23 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         fromFrontend = intent?.getBooleanExtra(EXTRA_FROM_FRONTEND, false) ?: false
         pendingFixtureDump = intent?.getStringExtra(EXTRA_DUMP_FIXTURE)?.let { File(it).apply { mkdirs() } }
         forceFixtureDump = intent?.getBooleanExtra(EXTRA_DUMP_FIXTURE_FORCE, false) ?: false
+        showStartCover(r)
         loadRom(r)
+    }
+
+    /** The game's name and a spinner over its screen until it draws ([GameStartCover]). */
+    private val startCover by lazy { GameStartCover(this) }
+
+    private fun showStartCover(romFile: File?) {
+        val name = romFile?.let { runCatching { GameTitles.label(this, Prefs(this), it) }.getOrNull() }
+        startCover.show(name) { gameFrames() }
+    }
+
+    /** Frames the running game has drawn: the 3DS core's, else the engine's. */
+    private fun gameFrames(): Long = when {
+        n3ds != null -> runCatching { com.pokedaisy.app.n3ds.N3dsNative.frames() }.getOrDefault(0L)
+        ::engine.isInitialized -> engine.framesRun
+        else -> 0L
     }
 
     /**
@@ -2357,8 +2403,21 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // cart read here froze the window past Android's 5 s. Keyed by the file played, an archive's by the archive.
         val crc = "%08x".format(RomCrcs.of(this, romFile, r))
         romKey = crc
+        // Bug reports: the game, its file and the settings it starts with, in the log (Diagnostics).
+        Diagnostics.gameStarted(
+            this, romFile, r, crc,
+            intent?.getStringExtra(LibraryActivity.EXTRA_LAUNCHED_FROM) ?: if (fromFrontend) "frontend" else "library",
+        )
         FeatureFlags.applyBlocked(this)
         FeatureFlags.applyMysteryDungeon(this)
+        FeatureFlags.applySaveEditorHacks(this)
+        runCatching { GameKitFiles.load(this) }
+        com.pokedaisy.app.companion.kits.GameKitRegistry.romCrc = crc
+        com.pokedaisy.app.companion.kits.GameKitRegistry.active = null
+        kitMarked = false
+        // A blocked game stays blocked here even with a game kit (docs/plans/game-kits.md): EXPAND, the field reads, FLY and
+        // the game-option patches all go by the app's own tables for that CRC, which the block holds back. The kit reads
+        // the companion (Poller's useKit) with its own data, and nothing else.
         romBlocked = com.pokedaisy.app.companion.data.BlockedGames.forCrc(crc)
         RetroAchievements.setFlightAnywhere(false)
         RetroAchievements.setLevelUpUsed(false)
@@ -2390,56 +2449,19 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         romIsNds = nds
         if (::portraitPanel.isInitialized) portraitPanel.ds = nds
         val ndsCode = if (nds) RomIdentity.ndsGameCode(r).orEmpty() else ""
+        // Mystery Dungeon: Explorers (Sky C2S*, Time YFT*, Darkness YFY*): played on the DS's lower screen.
+        romPmdExplorers = nds && ndsCode.take(3) in setOf("C2S", "YFT", "YFY")
         romOrigin = nds && ndsCode == com.pokedaisy.app.companion.data.OriginHeartGold.CODE &&
             com.pokedaisy.app.companion.data.OriginHeartGold.matches(r.toOkioPath())
         // Retail only: the hacks that keep a retail header (and code) weren't tried with the jobs or the hooks.
         val ndsRev = RomIdentity.ndsRevision(r)
-        val dsRetail = nds && !dsRetailHeaderHack(ndsCode, r.toOkioPath())
-        dsBagCart = dsRetail && com.pokedaisy.app.companion.data.DsBag.proved(ndsCode, ndsRev)
-        dsBagGen5 = dsBagCart && com.pokedaisy.app.companion.data.DsBag.gen5(ndsCode)
-        dsHmCart = dsRetail && com.pokedaisy.app.companion.data.DsHmFree.proved(ndsCode, ndsRev)
-        dsEvoCart = dsRetail && com.pokedaisy.app.companion.data.DsTradeEvo.proved(ndsCode, ndsRev)
-        dsWildRates = if (!nds) null else if (romOrigin) {
-            // Its tables are read in the background (NdsArt.prefetch); the core may start first, so read them here then.
-            { (com.pokedaisy.app.companion.data.OriginHeartGold.data ?: com.pokedaisy.app.companion.data.NdsArt.readOrigin(r.toOkioPath()))?.wildRates ?: IntArray(0) }
-        } else if (ndsCode == com.pokedaisy.app.companion.data.RenegadePlatinum.CODE &&
-            com.pokedaisy.app.companion.data.RenegadePlatinum.matches(r.toOkioPath())) {
-            // Renegade Platinum: retail Platinum's header, its own maps' rates (read from its cart, like Origin's).
-            { (com.pokedaisy.app.companion.data.RenegadePlatinum.data ?: com.pokedaisy.app.companion.data.NdsArt.readRenegade(r.toOkioPath()))?.wildRates ?: IntArray(0) }
-        } else if ((ndsCode == com.pokedaisy.app.companion.data.Black2Redux.CODE_BLACK2 ||
-                ndsCode == com.pokedaisy.app.companion.data.Black2Redux.CODE_WHITE2) &&
-            com.pokedaisy.app.companion.data.Black2Redux.matches(r.toOkioPath())) {
-            // Blaze Black 2 / Volt White 2 Redux: retail Black 2's / White 2's header, their own zones' rates (from the cart).
-            { (com.pokedaisy.app.companion.data.Black2Redux.data ?: com.pokedaisy.app.companion.data.NdsArt.readRedux(r.toOkioPath()))?.wildRateWords() ?: IntArray(0) }
-        } else if (ndsCode == com.pokedaisy.app.companion.data.HeartfeltGold.CODE &&
-            com.pokedaisy.app.companion.data.HeartfeltGold.matches(r.toOkioPath())) {
-            // Heartfelt Gold: the US HeartGold's header, its own maps' rates (from its cart).
-            { (com.pokedaisy.app.companion.data.HeartfeltGold.data ?: com.pokedaisy.app.companion.data.NdsArt.readHeartfelt(r.toOkioPath()))?.wildRates ?: IntArray(0) }
-        } else if ((ndsCode == com.pokedaisy.app.companion.data.SacredGold.CODE_SACRED_GOLD ||
-                ndsCode == com.pokedaisy.app.companion.data.SacredGold.CODE_STORM_SILVER) &&
-            com.pokedaisy.app.companion.data.SacredGold.matches(r.toOkioPath())) {
-            // Sacred Gold / Storm Silver: the retail headers, their own maps' rates (from their cart).
-            { (com.pokedaisy.app.companion.data.SacredGold.data ?: com.pokedaisy.app.companion.data.NdsArt.readSacredGold(r.toOkioPath()))?.wildRates ?: IntArray(0) }
-        } else when (ndsCode) {
-            "CPUE", "CPUF" -> com.pokedaisy.app.companion.data.PLATINUM_WORLD::wildRates
-            "IPKE", "IPKD", "IPKF" -> com.pokedaisy.app.companion.data.HEARTGOLD_WORLD::wildRates
-            "IPGE", "IPGD", "IPGF" -> com.pokedaisy.app.companion.data.SOULSILVER_WORLD::wildRates
-            "IRBO", "IRBF" -> { { com.pokedaisy.app.companion.data.BLACK_WORLD.wildRateWords() } }
-            "IRAO", "IRAF" -> { { com.pokedaisy.app.companion.data.WHITE_WORLD.wildRateWords() } }
-            "IREO" -> { { com.pokedaisy.app.companion.data.BLACK2_WORLD.wildRateWords() } }
-            "IRDO" -> { { com.pokedaisy.app.companion.data.WHITE2_WORLD.wildRateWords() } }
-            // A language port: its game's world (the same maps and encounter tables).
-            else -> when (com.pokedaisy.app.companion.data.DsPorts.byCode(ndsCode)?.kind) {
-                com.pokedaisy.app.companion.data.GameKind.PLATINUM -> com.pokedaisy.app.companion.data.PLATINUM_WORLD::wildRates
-                com.pokedaisy.app.companion.data.GameKind.HEARTGOLD ->com.pokedaisy.app.companion.data.HEARTGOLD_WORLD::wildRates
-                com.pokedaisy.app.companion.data.GameKind.SOULSILVER -> com.pokedaisy.app.companion.data.SOULSILVER_WORLD::wildRates
-                com.pokedaisy.app.companion.data.GameKind.BLACK -> { { com.pokedaisy.app.companion.data.BLACK_WORLD.wildRateWords() } }
-                com.pokedaisy.app.companion.data.GameKind.WHITE -> { { com.pokedaisy.app.companion.data.WHITE_WORLD.wildRateWords() } }
-                com.pokedaisy.app.companion.data.GameKind.BLACK2 -> { { com.pokedaisy.app.companion.data.BLACK2_WORLD.wildRateWords() } }
-                com.pokedaisy.app.companion.data.GameKind.WHITE2 -> { { com.pokedaisy.app.companion.data.WHITE2_WORLD.wildRateWords() } }
-                else -> null
-            }
-        }
+        // A game kit's DS cart (docs/plans/game-kits.md): its port row on the native side and beside the built-in ports,
+        // before the core starts; the Poller reads it as that port. Cleared for every other game.
+        useDsKit(if (nds && romBlocked == null) CompanionSupport.kitFor(romFile, crc) else null)
+        dsCart = if (nds) com.pokedaisy.app.companion.data.DsWildRates.cartFeatures(r.toOkioPath(), ndsCode, ndsRev)
+            else com.pokedaisy.app.companion.data.DsCartFeatures()
+        // The cart's own rates (a hack's read from its cart in the background; the core may start first, so then here).
+        dsWildRates = if (!nds) null else com.pokedaisy.app.companion.data.DsWildRates.resolver(r.toOkioPath(), ndsCode, romOrigin)
         input.ds = nds
         val gba = !gameBoy && !nds
         // EXPAND: the GBA games pk_wide.c knows, and Game Boy ones pk_wide_gb.c does (Yellow, Crystal); the field reads are GBA only.
@@ -2452,8 +2474,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (::engine.isInitialized) engine.shiny.observe(null)
         syncShinyAchievements()
         gbBoxCache = null
+        gbTradeCache = null
         gbSwapCache = null
         gbItemCache = null
+        gbPcItemsCache = null
         gbBoxesBackedUp = false
         gbFollowerLead = null
         Prefs(this).let { p ->
@@ -2513,6 +2537,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             // The game screen's fastest mode, which no tick that waits for the refresh can outrun (VsyncCheck, GitHub #350).
             displayMaxHz = { view.display?.supportedModes?.maxOfOrNull { it.refreshRate } ?: 0f }
             drawStatsSource = { view.repeatedDraws to view.unshownFrames }
+            // Bug reports' frame path and the stuck-picture watch (docs/plans/bug-reports.md).
+            framePathSource = {
+                longArrayOf(view.framesShown, view.publishedPlain, view.publishedWide, view.publishedGpu, view.publishSkipped,
+                    if (view.gpuFrames) 1L else 0L)
+            }
+            onPictureProblem = { _, dump ->
+                Diagnostics.pictureProblem(dump)
+                runOnUiThread { if (!isFinishing) showHud(tr("The picture seems stuck. SETTINGS > SEND A BUG REPORT helps us fix it."), 6000) }
+            }
             if (BuildConfig.DEBUG) audioTapDir = getExternalFilesDir("debug")
             this.gba = gba
             if (gba) playback.bindLastBall(
@@ -2588,6 +2621,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             ffMusicWillRender = { key -> ffMusicRenderer?.willRender(key) == true }
             // What a fresh sample feeds besides the companion: on the emu thread, once the sample is in (startSample).
             val afterSample: (com.pokedaisy.app.companion.data.SnapshotView) -> Unit = { snap ->
+                // A game read through a kit: noted as it starts, forgotten once it has played a while; a crash between leaves
+                // the note for the next launch (LibraryActivity asks whether to turn the kit off).
+                val kit = snap.kit
+                if (!kitMarked && kit != null) {
+                    kitMarked = true
+                    val id = kit.id
+                    GameKitFiles.gameStarting(this@PokeDaisyActivity, id)
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ GameKitFiles.gameSettled(this@PokeDaisyActivity) }, GameKitFiles.SETTLED_MS)
+                }
                 if (!playing && snap.connected) {
                     val moved = synchronized(playPositions) {
                         playPositions.add((snap.mapGroup.toLong() shl 48) or (snap.mapNum.toLong() shl 32) or (snap.x.toLong() shl 16) or (snap.y.toLong() and 0xFFFF))
@@ -2668,6 +2710,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 } else false
             }, ready = {
                 if (romData == r && engine === current) applyGameOptions(current.gameOptions)
+            }, kit = {
+                // Its game kit's [features] (off switches, places), when the kit is what reads it: a game the app supports
+                // by itself keeps the app's own search, as the Poller keeps its own config.
+                if (gameBoy) null
+                else CompanionSupport.kitFor(romFile)?.takeIf { !CompanionSupport.isSupported(romFile) }?.features
             })
         }
         // PLAYER LOOK: this ROM's scan and patches, in the background; the engine gets the pick once they're in.
@@ -2677,6 +2724,20 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         } else null
         lookSession.load(r.toOkioPath(), if (gba && romBlocked == null) gameCode else "", crc,
             initialFemale = initialFemale, prepareFollowers = true, library = ::appearanceLibrary)
+    }
+
+    /** [kit]'s DS cart ([com.pokedaisy.app.companion.kits.KitDs]) on the native side and as the running port
+     * ([com.pokedaisy.app.companion.data.DsPorts.kit]); null clears both. A row the native side refuses isn't used. */
+    private fun useDsKit(kit: com.pokedaisy.app.companion.kits.GameKit?) {
+        val ds = kit?.ds
+        val port = ds?.port(kit.game, kit.kind)
+        val ok = runCatching {
+            if (port == null) MgbaCore.pkNdsKitPort(0, null, 0, null)
+            else MgbaCore.pkNdsKitPort(ds.base.native, port.code, port.revision, ds.nativeWords())
+        }.getOrDefault(false)
+        com.pokedaisy.app.companion.data.DsPorts.kit = port?.takeIf { ok }
+        if (port != null && ok) com.pokedaisy.app.companion.kits.GameKitRegistry.active = kit
+        if (port != null && !ok) Log.w("pokedaisy", "game kit ${kit.info.id}: the DS core refused its cart's words")
     }
 
     /** The library may contain archives. Read each source through the same ROM entry used for play. */
@@ -2790,6 +2851,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             fromFrontend = intent.getBooleanExtra(EXTRA_FROM_FRONTEND, false)
             val next = intent.getStringExtra(LibraryActivity.EXTRA_ROM)?.let(::File)?.takeIf { it.isFile }
             if (next != null && next.absolutePath != rom?.absolutePath) {
+                showStartCover(next)
                 val running = ::engine.isInitialized && engine.running
                 if (running) {
                     view.unbindCoreBlocking()   // see restartGame
@@ -2810,6 +2872,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         Prefs(this).companionTab.let { on ->
             companionButtonShown.value = on
             if (::sidePanel.isInitialized && sidePanel.openTabShown != on) sidePanel.openTabShown = on
+            dsBottom?.switchShown = on
         }
         presentation?.let {
             SecondScreenHolder.open(this, it.display)
@@ -3347,6 +3410,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         endN3ds()
         com.pokedaisy.app.companion.WildPins.host = null
         com.pokedaisy.app.companion.WildPins.setPinned(null)
+        fieldLevelUpAll.close()
         // Gone while the game slept (onPause held it): stop it now, as a close would have.
         if (::engine.isInitialized && engine.running) {
             view.unbindCoreBlocking()
@@ -3381,12 +3445,16 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         movingSince = 0L
         if (moving) { movePause = true; return }
         setBottomFocus(false)
+        // CUSTOMIZE over the game closes with what's picked (each pick is saved already, like a SETTINGS row).
+        closeCustomize(keep = true)
         pauseGame()
         // An app covered on the second screen comes back while the game isn't up.
         SecondScreenHolder.uncoverApp()
     }
 
     override fun onStop() {
+        // Left on its own feet: a kit's game that didn't crash (GameKitFiles.gameStarting).
+        if (kitMarked) GameKitFiles.gameSettled(this)
         super.onStop()
         // The move's pause turned out to be a real one: stop the game as onPause would have.
         if (movePause) { movePause = false; pauseGame() }
@@ -3514,7 +3582,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     @androidx.compose.runtime.Composable
     private fun dsOrCompanion(companion: @androidx.compose.runtime.Composable () -> Unit) {
-        if (dsOneScreen.value) DsTouchPane(Prefs(this).dsBottomCompanion, { on -> Prefs(this).dsBottomCompanion = on }, companion)
+        if (dsOneScreen.value) DsTouchPane(
+            if (romPmdExplorers) Prefs(this).dsBottomCompanionPmd else Prefs(this).dsBottomCompanion,
+            { on -> if (romPmdExplorers) Prefs(this).dsBottomCompanionPmd = on else Prefs(this).dsBottomCompanion = on },
+            companionButtonShown.value, companion,
+        )
         else companion()
     }
 
@@ -3803,8 +3875,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             v.post { n3ds?.surfacesChanged() }
         }
         return NdsBottomHost(
-            ctx, companion, Prefs(this).dsBottomCompanion, onSwitch = { on -> Prefs(this).dsBottomCompanion = on },
-            fill = Prefs(this).dsTouchFill, screen = screen, releaseTouch = { n3ds?.releaseTouch() ?: MgbaCore.pkNdsTouch(false, 0, 0) },
+            ctx, companion,
+            if (romPmdExplorers) Prefs(this).dsBottomCompanionPmd else Prefs(this).dsBottomCompanion,
+            onSwitch = { on -> if (romPmdExplorers) Prefs(this).dsBottomCompanionPmd = on else Prefs(this).dsBottomCompanion = on },
+            fill = Prefs(this).dsTouchFill, switchShown = Prefs(this).companionTab, screen = screen, releaseTouch = { n3ds?.releaseTouch() ?: MgbaCore.pkNdsTouch(false, 0, 0) },
         ).also { dsBottom = it }
     }
 
@@ -4034,12 +4108,20 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
      */
     private fun load3ds(romFile: File) {
         val header = com.pokedaisy.app.n3ds.N3dsCart.header(romFile)
+        // Started from a frontend before the 3DS core was downloaded: the library offers the download.
+        if (com.pokedaisy.app.n3ds.N3dsNative.missingPack(this) != null) {
+            // A toast outlives the screen, which closes rather than stay black over a game that can't start.
+            android.widget.Toast.makeText(this, com.pokedaisy.app.companion.i18n.tr("Start this 3DS game from the library once first: 3DS games need a download."),
+                android.widget.Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
         if (header == null || !header.decrypted || !com.pokedaisy.app.n3ds.N3dsNative.available) {
             showHud(com.pokedaisy.app.companion.i18n.tr("This 3DS game can't start here."))
             return
         }
         when (val ready = com.pokedaisy.app.n3ds.N3dsSaves.prepare(this, header.titleId)) {
-            is com.pokedaisy.app.n3ds.N3dsSaves.Ready.Refused -> { showHud(ready.reason); return }
+            is com.pokedaisy.app.n3ds.N3dsSaves.Ready.Refused -> { startCover.hide(); showHud(ready.reason); return }
             com.pokedaisy.app.n3ds.N3dsSaves.Ready.Ok -> Unit
         }
         romData = romFile
@@ -4059,7 +4141,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val session = com.pokedaisy.app.n3ds.N3dsSession(
             this, romFile, header.titleId, input,
             onSnapshot = { telemetry.publish(it) },
-            onEnded = { status -> if (status != 0 && n3ds != null) showHud(com.pokedaisy.app.companion.i18n.tr("The 3DS game stopped.")) },
+            onEnded = { status -> if (status != 0 && n3ds != null) { startCover.hide(); showHud(com.pokedaisy.app.companion.i18n.tr("The 3DS game stopped.")) } },
             // The touch screen's surface is laid out where DS LAYOUT places it or on the second display; elsewhere
             // (upright phones, for now) Azahar draws both screens on the one surface.
             wantsTouchSurface = { dsStageOn || n3dsTouchOnSecond },
@@ -4106,9 +4188,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         n3dsOnField.value = false
         n3dsFieldHeld.value = false
         n3dsTopRect.value = null
-        session.stop()
-        (session.topView.parent as? android.view.ViewGroup)?.removeView(session.topView)
-        (session.touchView.parent as? android.view.ViewGroup)?.removeView(session.touchView)
+        // The views go once Azahar has let go of their surfaces (stop waits for it off the UI thread).
+        session.stop {
+            (session.topView.parent as? android.view.ViewGroup)?.removeView(session.topView)
+            (session.touchView.parent as? android.view.ViewGroup)?.removeView(session.touchView)
+        }
         if (::stage.isInitialized) stage.viewport.gameCover = null
         if (::dsTouchView.isInitialized) dsTouchView.getChildAt(0)?.visibility = View.VISIBLE
         view.visibility = View.VISIBLE
@@ -4665,11 +4749,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 onPanel = { hudPanelOpen.value = it },
             ) else androidx.compose.runtime.CompositionLocalProvider(
                 // POKéMON PICTURES (the Game Boy games, `pokemonPicturesOffered`): the HUD's party shows the front pictures too.
-                com.pokedaisy.app.companion.ui.LocalPokemonPictures provides snap.pokedex?.tables?.takeIf {
-                    // The switch's version first: Prefs isn't Compose state, and a flip should show at once.
-                    com.pokedaisy.app.companion.PokemonPicturesSwitch.version >= 0 &&
-                        hudPrefs.pokemonPictures && com.pokedaisy.app.companion.ui.pokemonPicturesOffered(snap.game)
-                },
+                com.pokedaisy.app.companion.ui.LocalPokemonPictures provides
+                    com.pokedaisy.app.companion.ui.fieldHudPokemonPictures(snap, hudPrefs),
             ) { com.pokedaisy.app.companion.ui.FieldHud(
                 snap, shown && !dsWindowUp, hudStyle.value,
                 modifier = androidx.compose.ui.Modifier.graphicsLayer { alpha = hudAlpha },
@@ -4688,9 +4769,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             ) }
             // MOVE ADVICE: the card over the game while its summary asks which move to forget (also in a battle or a menu,
             // where the HUD itself is hidden).
-            if (hudOn.value && !hudUpright.value && snap.moveLearning != null && hudStyle.value.shows(com.pokedaisy.app.companion.FieldHudPart.MOVE_ADVICE)) {
-                com.pokedaisy.app.companion.ui.MoveLearningHudCard(snap, hudStyle.value)
-            }
+            com.pokedaisy.app.companion.ui.MoveLearningOverlay(hudOn.value, hudUpright.value, snap, hudStyle.value)
             // A DS game: the game's own buttons over the end of its text box, driven like Gen 3's menus.
             if (romIsNds) {
                 // A DS battle's menu is drawn by the floating window's view, under its dim ([buildDsStageViews]).
@@ -4752,36 +4831,17 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                     cardModifier = androidx.compose.ui.Modifier.width(maxWidth * if (narrow) 0.94f else 0.54f),
                     maxWidth = maxWidth, onAnswer = ::answerBattleRetry,
                 )
-                com.pokedaisy.app.companion.ui.SpoilerAskHost(
-                    active = !tipsOnCompanion.value, roomy = false, onCompanion = false,
-                    modifier = androidx.compose.ui.Modifier.padding(top = clearTop + 8.dp),
-                    cardModifier = androidx.compose.ui.Modifier.width(maxWidth * if (narrow) 0.94f else 0.54f),
-                    maxWidth = maxWidth,
-                )
-                // RetroAchievements' popups and challenge / tracker indicators, while no companion is on screen (a DS
-                // game's touch screen in its place, one screen's closed window): GitHub #500.
-                com.pokedaisy.app.companion.ui.AchievementPopupHost(
-                    RetroAchievements, androidx.compose.ui.Modifier.padding(top = clearTop + 8.dp), overGame = true,
-                )
-                val companionSeen by androidx.compose.runtime.produceState(true) {
-                    while (true) {
-                        value = com.pokedaisy.app.companion.ui.AchievementPopupRoute.companionSeen()
-                        kotlinx.coroutines.delay(500)
-                    }
-                }
-                // ITEM POPUPS: a bag gain, a small card top centre (clear of the HUD's corners and the area's name).
-                if (itemToastOn.value) com.pokedaisy.app.companion.ui.ItemToastHost(
-                    snap.items, snap.connected, snap.hasData, itemToastReset.intValue, snap.frameCounter,
-                    androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopCenter).padding(top = clearTop + 8.dp),
-                )
-                if (!companionSeen) {
-                    val clearBottom = with(androidx.compose.ui.platform.LocalDensity.current) { hudClear.value.second.toDp() }
-                    com.pokedaisy.app.companion.ui.AchievementIndicators(
-                        RetroAchievements,
-                        androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(end = 8.dp, bottom = clearBottom + 8.dp),
-                    )
-                }
             }
+            com.pokedaisy.app.companion.ui.GameOverlayAlerts(
+                snapshot = snap,
+                achievements = RetroAchievements,
+                itemPopupsOn = itemToastOn.value,
+                itemToastReset = itemToastReset.intValue,
+                clearTopPx = hudClear.value.first,
+                clearBottomPx = hudClear.value.second,
+                spoilersActive = !tipsOnCompanion.value,
+                roomy = false,
+            )
         }
         androidx.compose.runtime.LaunchedEffect(Unit) {
             gameTips.run(
@@ -4953,6 +5013,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
      * the fingers on the buttons ([TouchInputWindows]); else the drawn pad does, under whatever is open. */
     private fun touchWindowsAllowed(): Boolean {
         if (touchEditor.isOpen || keyCapture.request != null || quickMenu.open || hudPanelOpen.value || battlePicking.value) return false
+        if (customizeView != null) return false
         if (::sidePanel.isInitialized && sidePanel.overGame) return false
         if (coopOverlay.takesKeys || coopOverlay.linkWait != null) return false
         if (coopLockState.value?.ui?.value?.let { it.waiting != null || it.partnerProposed } == true) return false
@@ -5027,6 +5088,126 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
     }
 
+    // --- CUSTOMIZE over the game (docs/plans/customize-wizard.md's phase 2) ---------------------------------------------
+    // The wizard in this activity's own window (focusable, so keys and Compose focus work wherever the stage is), the game
+    // paused under it. With the companion on the other screen (two screens, not swapped) that companion is the preview
+    // (CustomizeLive); otherwise the live companion is drawn beside / over the wizard.
+
+    private val customizeBack = com.pokedaisy.app.companion.ui.CompanionBack()
+    private val customizeOverlays = com.pokedaisy.app.companion.ui.OverlayStack()
+    private var customizeView: androidx.compose.ui.platform.ComposeView? = null
+    private var customizeWizard: com.pokedaisy.app.companion.ui.CustomizeWizard? = null
+    private var customizeElsewhere = false
+
+    private fun openCustomize() {
+        if (customizeView != null || !::engine.isInitialized) return
+        if (::sidePanel.isInitialized) sidePanel.closeWindow()
+        closeCompanionWindow()
+        setBottomFocus(false)
+        if (quickMenu.open) quickMenu.close()
+        input.releaseAll()
+        if (::hotkeys.isInitialized) for (e in hotkeys.releaseAll()) handleHotkey(e)
+        engine.pausedByMenu = true
+        // Its settings are every game's (none is in PerGameSettings.KEYS); the library's own steps are left out here.
+        val wizard = com.pokedaisy.app.companion.ui.CustomizeWizard(
+            com.pokedaisy.app.companion.ui.WizardStep.forPlace(inGame = true), Prefs(this), inGame = true,
+        )
+        val elsewhere = presentation?.isShowing == true && mainCompanion == null && !twoScreenGame && !debugMirror
+        customizeWizard = wizard
+        customizeElsewhere = elsewhere
+        if (elsewhere) com.pokedaisy.app.companion.ui.CustomizeLive.begin(wizard)
+        val owner = stageOwner
+        val v = androidx.compose.ui.platform.ComposeView(this).apply {
+            if (owner != null) {
+                setViewTreeLifecycleOwner(owner)
+                setViewTreeSavedStateRegistryOwner(owner)
+                setViewTreeViewModelStoreOwner(owner)
+            }
+            compositionContext = stageRecomposer
+            isFocusable = true
+            isFocusableInTouchMode = true
+            // A tap on the dim around the wizard is the wizard's, never the game's.
+            isClickable = true
+            setContent {
+                com.pokedaisy.app.companion.ui.theme.AppTheme {
+                    val snap by telemetry.snapshot.collectAsState()
+                    com.pokedaisy.app.companion.ui.CustomizeHost(
+                        wizard, snap, previewElsewhere = elsewhere, back = customizeBack, overlays = customizeOverlays,
+                        onClose = { closeCustomize(keep = true) }, overGame = true,
+                    )
+                }
+            }
+        }
+        // Anything that replaces this activity's content while it's up (a screen swap) takes the wizard with it: close it
+        // then, so the game never stays paused under a wizard nobody can see.
+        v.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: View) {}
+            override fun onViewDetachedFromWindow(view: View) {
+                view.post { if (customizeView === v && !v.isAttachedToWindow) closeCustomize(keep = true) }
+            }
+        })
+        addContentView(v, android.view.ViewGroup.LayoutParams(-1, -1))
+        customizeView = v
+        v.requestFocus()
+        // The touch pad's own input windows let every finger through to the wizard now (touchWindowsAllowed).
+        if (::touchControls.isInitialized) touchControls.syncInputWindows()
+    }
+
+    /** Leaves CUSTOMIZE ([keep]: with what's picked; each pick is saved already) and lets the game go on. */
+    private fun closeCustomize(keep: Boolean) {
+        val v = customizeView ?: return
+        customizeView = null   // first: the detach below must not close it again
+        if (keep) customizeWizard?.keep()
+        customizeWizard = null
+        (v.parent as? android.view.ViewGroup)?.removeView(v)
+        v.disposeComposition()
+        com.pokedaisy.app.companion.ui.CustomizeLive.end()
+        if (::engine.isInitialized) engine.pausedByMenu = false
+        input.releaseAll()
+        if (::touchControls.isInitialized) touchControls.syncInputWindows()
+    }
+
+    /** BACK in CUSTOMIZE: a pop-up first, then the wizard's own back (a step, or KEEP YOUR CHANGES?), else it closes. */
+    private fun customizeBackTap() {
+        if (!customizeOverlays.dismissTop() && !customizeBack.back()) closeCustomize(keep = true)
+    }
+
+    /**
+     * A key while CUSTOMIZE is open: the game's buttons as bound - the D-pad and A move Compose's focus over the tiles, B is
+     * BACK, L / R a step, Y SEE BEFORE, X FULL VIEW (one screen), START to ALL SET. Nothing reaches the game or the hotkeys.
+     * Null = not its business (closed, BACK, the volume keys).
+     */
+    private fun customizeTakes(event: KeyEvent): Boolean? {
+        val v = customizeView ?: return null
+        val wizard = customizeWizard ?: return null
+        val code = event.keyCode
+        if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN ||
+            code == KeyEvent.KEYCODE_VOLUME_MUTE) return null
+        if (event.action != KeyEvent.ACTION_DOWN) return true
+        val repeat = event.repeatCount > 0
+        val key = when (code) {
+            KeyEvent.KEYCODE_DPAD_UP -> MenuKey.UP
+            KeyEvent.KEYCODE_DPAD_DOWN -> MenuKey.DOWN
+            KeyEvent.KEYCODE_DPAD_LEFT -> MenuKey.LEFT
+            KeyEvent.KEYCODE_DPAD_RIGHT -> MenuKey.RIGHT
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> MenuKey.A
+            KeyEvent.KEYCODE_BUTTON_MODE -> MenuKey.B
+            else -> menuKeyFor(input.buttonFor(code) ?: 0)
+        } ?: return true
+        val popUp = customizeOverlays.isOpen
+        when (key) {
+            MenuKey.UP, MenuKey.DOWN, MenuKey.LEFT, MenuKey.RIGHT, MenuKey.A -> sendFocusKey(v, key, repeat) {}
+            MenuKey.B -> if (!repeat) customizeBackTap()
+            MenuKey.L -> if (!repeat && !popUp) { if (wizard.first) customizeBack.back() else wizard.back() }
+            MenuKey.R -> if (!repeat && !popUp) wizard.next()
+            MenuKey.Y -> if (!repeat && !popUp) wizard.toggleBefore()
+            MenuKey.X -> if (!repeat && !popUp && !customizeElsewhere) wizard.fullPreview = !wizard.fullPreview
+            MenuKey.START -> if (!repeat && !popUp) wizard.goTo(wizard.steps.lastIndex)
+            else -> {}
+        }
+        return true
+    }
+
     private fun openTouchEditor() {
         if (touchEditor.isOpen) return
         val measured = measuredTouchStage() ?: return
@@ -5046,6 +5227,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         noteKeyDelay(event)
         // The companion's rebind waiting for keys: they're its alone - not the game's, the hotkeys' or BACK's.
         if (keyCapture.onKey(event)) return true
+        // CUSTOMIZE over the game: every button is its (the game is paused under it).
+        customizeTakes(event)?.let { return it }
         if (event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_UP) {
             return super.dispatchKeyEvent(event)
         }
@@ -5433,6 +5616,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     }
 
     private fun companionBackTap() {
+        // CUSTOMIZE over the game: BACK is its (a pop-up, then a step back, then leaving).
+        if (customizeView != null) { customizeBackTap(); return }
         // EDIT LAYOUT over the game: BACK is its DONE.
         if (touchEditor.isOpen) { touchEditor.back.back(); return }
         // DS LAYOUT's touch screen opened by hand (and no companion window over it): BACK closes it first.
@@ -5842,22 +6027,6 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (::engine.isInitialized) engine.ndsCore = dsCoreId
     }
 
-    /**
-     * A DS hack that keeps a retail cart's header (code and revision), so anything proved on retail by header must turn it
-     * away by its layout: Renegade Platinum (US Platinum rev 1), Blaze Black 2 / Volt White 2 Redux (US Black 2 / White 2),
-     * Heartfelt Gold (US HeartGold) and Sacred Gold / Storm Silver (US HeartGold / SoulSilver). Origin HeartGold has the
-     * Japanese header, which nothing proved here shares. Reads the cart's header (and a word or two): not on the UI thread.
-     */
-    private fun dsRetailHeaderHack(code: String, rom: okio.Path): Boolean = when (code) {
-        com.pokedaisy.app.companion.data.RenegadePlatinum.CODE -> com.pokedaisy.app.companion.data.RenegadePlatinum.matches(rom)
-        com.pokedaisy.app.companion.data.Black2Redux.CODE_BLACK2, com.pokedaisy.app.companion.data.Black2Redux.CODE_WHITE2 ->
-            com.pokedaisy.app.companion.data.Black2Redux.matches(rom)
-        // IPKE: Heartfelt Gold or Sacred Gold; IPGE: Storm Silver.
-        com.pokedaisy.app.companion.data.HeartfeltGold.CODE, com.pokedaisy.app.companion.data.SacredGold.CODE_STORM_SILVER ->
-            com.pokedaisy.app.companion.data.HeartfeltGold.matches(rom) || com.pokedaisy.app.companion.data.SacredGold.matches(rom)
-        else -> false
-    }
-
     /** EXP SHARE on the DS: Gen 4's and Gen 5's US carts on melonDS (ExpShare.dsFind; none = N/A), into this game's
      * options; again when DS CORE changes. */
     private fun syncDsExpShare() {
@@ -5865,7 +6034,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (!romIsNds || romBlocked != null) return
         // Hacks that keep retail's header: their battle code isn't checked (Heartfelt Gold's hg-engine and Sacred Gold /
         // Storm Silver have a battle engine of their own, where SPLIT would write HeartGold's BattleContext).
-        val hack = runCatching { dsRetailHeaderHack(romCode, romData!!.toOkioPath()) }.getOrDefault(true)
+        val hack = romData?.let { com.pokedaisy.app.companion.data.DsWildRates.isBattleHack(it.toOkioPath(), romCode) } ?: true
         val found = com.pokedaisy.app.companion.data.ExpShare.dsFind(romCode, romRev, dsperate, hack)
         options.setExpFound(found)
         Log.i("pokedaisy", "exp share: ${if (found != null) "found (DS)" else "not found"}")

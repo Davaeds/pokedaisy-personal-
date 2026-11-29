@@ -140,6 +140,7 @@ enum setting_row {
     SETTING_DARK,
     SETTING_FF_MODE,
     SETTING_FF_MUSIC,
+    SETTING_REWIND,   // hosts with frontendOwnsPlayback: the host's rewind buffer on / off
     SETTING_CHEATS,
     SETTING_THEME,
     SETTING_WILD,

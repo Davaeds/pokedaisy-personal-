@@ -117,12 +117,18 @@ private val themedPalettes = HashMap<List<Any?>, UiStylePalette?>()
  * ([retroStylePalette], the user's call 2026-11-22), VIEW MODERN's in its own ([modernStylePalette]), a theme with a hue
  * moving either to it. Cached: OptionColors asks on every colour.
  */
-fun themedStylePalette(style: UiStyle, dark: Boolean, hue: Float?, calmed: Boolean = true, accent: Float? = null): UiStylePalette? =
-    themedPalettes.getOrPut(listOf(style, dark, hue, calmed, accent)) {
+fun themedStylePalette(
+    style: UiStyle, dark: Boolean, hue: Float?, calmed: Boolean = true, accent: Float? = null,
+    /** NAVIGATOR ([TabLook.NAV]): the title and section bands deep, near black in [accent]'s hue, like the device's title tabs;
+     * the buttons stay the windows' colour. */
+    deepBands: Boolean = false,
+): UiStylePalette? =
+    themedPalettes.getOrPut(listOf(style, dark, hue, calmed, accent, deepBands)) {
         // A theme's second colour (EDIT THEME > SECOND COLOR): its bands, keys and tabs in that hue, the windows in the first.
         if (accent != null && hue != null) {
             val windows = themedStylePalette(style, dark, hue, calmed) ?: return@getOrPut null
             val bands = themedStylePalette(style, dark, accent, calmed) ?: return@getOrPut windows
+            if (deepBands) return@getOrPut windows.withBands(bands.deep(), keepKeys = true)
             return@getOrPut windows.withBands(bands)
         }
         val base = uiStylePalette(style, dark)
@@ -134,13 +140,32 @@ fun themedStylePalette(style: UiStyle, dark: Boolean, hue: Float?, calmed: Boole
         }
     }
 
-/** This palette with [from]'s title band, section bands, buttons and tabs. */
-private fun UiStylePalette.withBands(from: UiStylePalette) = UiStylePalette(
+/** This palette with [from]'s title band, section bands, buttons and tabs ([keepKeys]: its own buttons and tabs). */
+private fun UiStylePalette.withBands(from: UiStylePalette, keepKeys: Boolean = false) = UiStylePalette(
     from.titleFill, from.titleText, from.titleShadow, from.titleLayers,
     listFill, listLayers, stripe, rule, selected, label, labelShadow,
     from.sectionFill, from.sectionText, from.sectionShadow, arrow, separatorDark, separatorLight, well,
-    from.button, from.tab, from.tabOpen, foeFill, foeShadow, cells, foeCells,
+    if (keepKeys) button else from.button, if (keepKeys) tab else from.tab, if (keepKeys) tabOpen else from.tabOpen,
+    foeFill, foeShadow, cells, foeCells,
 )
+
+/**
+ * [themedStylePalette]'s deep bands: each band colour a dark one of its own hue, the text white. Saturation stays high (HSL
+ * 0.6+): the windows' tint re-hues anything under 0.5 to the theme's own hue ([Color.themed]), which made them brown.
+ */
+private fun UiStylePalette.deep(): UiStylePalette {
+    fun Color.d(): Color {
+        val (h, _, l) = hsl(red, green, blue)
+        // Darker colours stay darker than the fill (a frame's outline), lighter ones lighter (a band's top edge).
+        return hslColor(h, 0.62f, (0.08f + l * 0.2f).coerceIn(0.08f, 0.26f)).copy(alpha = alpha)
+    }
+    return UiStylePalette(
+        titleFill.d(), Color.White, Color(0xFF0A0408), titleLayers.map { (c, w) -> c.d() to w },
+        listFill, listLayers, stripe, rule, selected, label, labelShadow,
+        sectionFill.d(), Color.White, Color(0xFF0A0408), arrow, separatorDark, separatorLight, well,
+        button, tab, tabOpen, foeFill, foeShadow, cells, foeCells,
+    )
+}
 
 private fun UiStylePalette.rehued(from: ClosedFloatingPointRange<Float>, to: Float, calmed: Boolean = true): UiStylePalette {
     fun Color.r() = rehued(from, to, calmed)
@@ -394,34 +419,35 @@ fun retroStylePalette(dark: Boolean): UiStylePalette = if (!dark) UiStylePalette
         head = Color(0xFFC05A70), headText = Color(0xFFFFFFFF), headShadow = Color(0xFF6A2234),
     ),
 ) else UiStylePalette(
-    titleFill = Color(0xFF3560D0), titleText = Color(0xFFFFFFFF), titleShadow = Color(0xFF0E1A40),
-    titleLayers = listOf(Color(0xFF050A18) to 1, Color(0xFF5A7FD8) to 1),
-    listFill = Color(0xFF1C2333),
-    listLayers = listOf(Color(0xFF05070D) to 1, Color(0xFF2E4A8A) to 2, Color(0xFF233A6A) to 1),
-    stripe = Color(0xFF20283A), rule = null, selected = Color(0xFF2B3A62),
-    label = Color(0xFFE8ECF5), labelShadow = Color(0xFF2A3348),
-    sectionFill = Color(0xFF2F55B8), sectionText = Color(0xFFFFFFFF), sectionShadow = Color(0xFF0E1A40),
-    arrow = Color(0xFFE8ECF5),
-    separatorDark = Color(0xFF05070D), separatorLight = Color(0xFF2E374C), well = Color(0xFF232B3E),
+    // Dark (the user's call, 2026-11-29: the old one was slate with loud bands): navy windows, dimmer bands, softer text.
+    titleFill = Color(0xFF2A4A99), titleText = Color(0xFFEAF0FF), titleShadow = Color(0xFF0C1630),
+    titleLayers = listOf(Color(0xFF060B18) to 1, Color(0xFF4A69B4) to 1),
+    listFill = Color(0xFF172238),
+    listLayers = listOf(Color(0xFF060B18) to 1, Color(0xFF2A4478) to 2, Color(0xFF203760) to 1),
+    stripe = Color(0xFF1A2740), rule = null, selected = Color(0xFF243561),
+    label = Color(0xFFDCE4F5), labelShadow = Color(0xFF223050),
+    sectionFill = Color(0xFF26438F), sectionText = Color(0xFFEAF0FF), sectionShadow = Color(0xFF0C1630),
+    arrow = Color(0xFFDCE4F5),
+    separatorDark = Color(0xFF060B18), separatorLight = Color(0xFF2A3A5C), well = Color(0xFF1B2742),
     button = KeyColors(
-        outline = Color(0xFF05070D), face = Color(0xFF2E3850), low = Color(0xFF262F44), depth = Color(0xFF151B28),
-        text = Color(0xFFE8ECF5), shadow = Color(0xFF141A26), shine = Color(0xFF3E4A66),
+        outline = Color(0xFF060B18), face = Color(0xFF22304F), low = Color(0xFF1E2B47), depth = Color(0xFF111A2E),
+        text = Color(0xFFDCE4F5), shadow = Color(0xFF101828), shine = Color(0xFF34466E),
     ),
     tab = KeyColors(
-        outline = Color(0xFF05070D), face = Color(0xFF283147), low = Color(0xFF222A3D), depth = Color(0xFF151B28),
-        text = Color(0xFFB8C2D8), shadow = Color(0xFF10141E), shine = Color(0xFF364260),
+        outline = Color(0xFF060B18), face = Color(0xFF1F2C48), low = Color(0xFF1B2740), depth = Color(0xFF111A2E),
+        text = Color(0xFFAFC0E0), shadow = Color(0xFF0E1424), shine = Color(0xFF30415F),
     ),
     tabOpen = KeyColors(
-        outline = Color(0xFF05070D), face = Color(0xFF4A70D8), low = Color(0xFF3560D0), depth = Color(0xFF1A3A90),
-        text = Color(0xFFFFFFFF), shadow = Color(0xFF0E1A40), shine = Color(0xFF6A8CE8), pressed = true,
+        outline = Color(0xFF060B18), face = Color(0xFF34539F), low = Color(0xFF2A4A99), depth = Color(0xFF162B60),
+        text = Color(0xFFEAF0FF), shadow = Color(0xFF0C1630), shine = Color(0xFF5372BC), pressed = true,
     ),
-    foeFill = Color(0xFF8A3E50), foeShadow = Color(0xFF3A141E),
+    foeFill = Color(0xFF7A3E50), foeShadow = Color(0xFF3A141E),
     cells = CellColors(
-        line = Color(0xFF2E4A8A), a = Color(0xFF1C2333), b = Color(0xFF212A3C),
-        head = Color(0xFF2F55B8), headText = Color(0xFFFFFFFF), headShadow = Color(0xFF0E1A40),
+        line = Color(0xFF2A4478), a = Color(0xFF172238), b = Color(0xFF1B2843),
+        head = Color(0xFF26438F), headText = Color(0xFFEAF0FF), headShadow = Color(0xFF0C1630),
     ),
     foeCells = CellColors(
-        line = Color(0xFF7A3A4A), a = Color(0xFF2A1E22), b = Color(0xFF34252A),
-        head = Color(0xFF7E3A4C), headText = Color(0xFFFFFFFF), headShadow = Color(0xFF2A0E16),
+        line = Color(0xFF6E3A4A), a = Color(0xFF261E26), b = Color(0xFF30242C),
+        head = Color(0xFF6E3A4C), headText = Color(0xFFFFFFFF), headShadow = Color(0xFF2A0E16),
     ),
 )

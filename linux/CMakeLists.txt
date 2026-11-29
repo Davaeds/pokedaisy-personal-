@@ -36,17 +36,31 @@ target_include_directories(pd_puff PUBLIC ../third_party/zlib/contrib/puff)
 # Zipped ROMs: zlib's inflate, which streams (a DS ROM is too big to unpack in memory).
 add_library(pd_inflate STATIC ../third_party/zlib/adler32.c ../third_party/zlib/crc32.c ../third_party/zlib/inffast.c
   ../third_party/zlib/inflate.c ../third_party/zlib/inftrees.c ../third_party/zlib/zutil.c)
-target_include_directories(pd_inflate PUBLIC ../third_party/zlib)
+# zconf.h: a clean zlib checkout has it; once zlib's own CMake has run in the tree (another core's build) it's renamed
+# zconf.h.included. Either is copied into the build tree, so this build never depends on which state the submodule is in.
+set(PD_ZLIB_GEN ${CMAKE_CURRENT_BINARY_DIR}/zlib)
+file(MAKE_DIRECTORY ${PD_ZLIB_GEN})
+set(PD_ZCONF ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/zlib/zconf.h)
+if(NOT EXISTS ${PD_ZCONF})
+  set(PD_ZCONF ${PD_ZCONF}.included)
+endif()
+configure_file(${PD_ZCONF} ${PD_ZLIB_GEN}/zconf.h COPYONLY)
+target_include_directories(pd_inflate PUBLIC ${PD_ZLIB_GEN} ../third_party/zlib)
 # SETTINGS > VERSION: the app's versionName.
 file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../app/build.gradle.kts POCKET_VERSION_LINE REGEX "versionName = ")
 string(REGEX MATCH "\"[^\"]+\"" POCKET_VERSION "${POCKET_VERSION_LINE}")
-add_executable(pokedaisy-linux main.c library.c cover_png.c rom_zip.c shared_save.c)
+add_executable(pokedaisy-linux main.c library.c cover_png.c rom_zip.c shared_save.c web.c)
 if(POCKET_VERSION)
   target_compile_definitions(pokedaisy-linux PRIVATE POCKET_VERSION=${POCKET_VERSION})
 endif()
-target_include_directories(pokedaisy-linux PRIVATE ../third_party/mgba/src/platform/libretro ${SDL2_INCLUDE_DIR})
+target_include_directories(pokedaisy-linux PRIVATE
+  ../third_party/mgba/src/platform/libretro # libretro.h
+  ${SDL2_INCLUDE_DIR})
+# PD_HW_RENDER: the GameCube / Wii core (dolphin_libretro.so) draws with OpenGL, so the host gives it a context of its
+# own and reads its framebuffer back. Every GL call is loaded through SDL_GL_GetProcAddress, so no GL library is linked.
+target_compile_definitions(pokedaisy-linux PRIVATE PD_HW_RENDER=1)
 target_compile_options(pokedaisy-linux PRIVATE -Wall -Wextra -Werror)
-target_link_libraries(pokedaisy-linux PRIVATE pd_host_ui pd_puff pd_inflate ${SDL2_LIBRARY} m ${CMAKE_DL_LIBS})
+target_link_libraries(pokedaisy-linux PRIVATE pd_host_ui pd_puff pd_inflate ${SDL2_LIBRARY} m Threads::Threads ${CMAKE_DL_LIBS})
 # PC fan games (Pokemon Essentials) on the mkxp-z libretro core, which draws with OpenGL: an offscreen EGL context
 # (hw_gl.c). Off by default while it's a spike (docs/specs/pc-fan-games.md).
 option(POCKET_PC_GAMES "PC fan games on the mkxp-z core (needs EGL)" OFF)

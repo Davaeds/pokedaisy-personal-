@@ -13,6 +13,11 @@ import kotlinx.atomicfu.locks.synchronized
 class GameBattleRetry(private val prefs: Prefs) {
     private val lock = SynchronizedObject()
     private var enabled = prefs.battleRetry
+
+    fun refresh() {
+        enabled = prefs.battleRetry
+        if (!enabled) reset()
+    }
     private var generation = 0
     private var attempted = false
     private var captured = false

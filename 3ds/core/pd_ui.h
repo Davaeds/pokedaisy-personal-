@@ -232,7 +232,9 @@ struct pd_host_info {
     const char* frontValues[8];
     const char* frontGroups[8]; // the app's group each goes in ("FF / SPEED", "SCREEN", "CONTROLS" ...)
     bool hasFontType;    // FONT TYPE (PIXEL SMALL / PIXEL) by THEME or DARK MODE: the desktop cores (the 3DS is always PIXEL SMALL)
-    bool hasCoreRows;    // the compact list adds AUTO-RUN (with fieldSupported), DARK MODE and RESET SETTINGS (the libretro cores)
+    bool hasCoreRows;    // the compact list bands its rows with the app's SCREEN / GAMEPLAY / COMPANION headings and adds
+                         // AUTO-RUN / RUN INDOORS (N/A without fieldSupported), the game patches (N/A where tmsSupported /
+                         // textSupported are 0), the battle rows, DARK MODE and RESET SETTINGS (the libretro cores)
     int batteryPct;     // -1 = unknown
     bool charging;      // the battery is charging (a bolt by it)
     bool flyReady;      // MAP's FLY button: someone in the party can
@@ -380,7 +382,8 @@ struct pd_map_source {
 // Host-owned option rows use the established Settings frame and row widgets.
 // heading: a group's title over the rows after it (the app's groupTitle), not a row: no value, no hit, but it keeps its
 // place in the list (a tap's HIT_OPTION + i counts it).
-struct pd_option_row { const char* label; const char* value; bool heading; };
+// A host-owned row: [group], when set, is the heading band drawn above it (the app's GAMEPLAY / SCREEN / COMPANION).
+struct pd_option_row { const char* label; const char* value; const char* group; bool heading; };
 struct pd_option_source { const char* title; const struct pd_option_row* rows; int count, infoCount; };
 struct pd_guide_row {
     const char *title, *detail, *hint, *answer;
@@ -569,7 +572,8 @@ struct pd_ui {
     enum pd_overlay overlay;
     bool moreOpened; // the open tab came from MORE (BACK doesn't send the CARD to SETTINGS then)
     int settingsNavId, settingsNavCount, settingsNavHeight;
-    struct { int id, top; } settingsNav[PD_UI_MAX_HITS];
+    int settingsRail; // SETTINGS' rail cursor: -1 the list's rows, else the group tab it is on
+    struct { int id, top, group; } settingsNav[PD_UI_MAX_HITS];
     int settingsScroll; // SETTINGS' list, in canvas pixels
     struct pd_settings* settings;
     enum pd_action action;
@@ -608,6 +612,9 @@ enum pd_map_input {
 enum pd_map_input pd_ui_map_control(int* action, int count, int dx, int dy, bool accept, bool back, bool places);
 int pd_ui_list_step(int selected, int count, int step);
 bool pd_ui_settings_control(struct pd_ui*, int dy, bool accept);
+// SETTINGS' rail: LEFT from the rows takes the cursor onto the group tabs, UP / DOWN move it, A opens the group
+// (like a tap: the list jumps to its first setting), RIGHT goes back to the rows.
+bool pd_ui_settings_rail_control(struct pd_ui*, int dx, int dy, bool accept);
 void pd_ui_format_money(long, char*, size_t);
 void pd_ui_options_view(struct pd_ui*,struct pd_canvas*,const struct pd_game*,const struct pd_snapshot*);
 void pd_ui_guide_view(struct pd_ui*, struct pd_canvas*, const struct pd_guide_source*);
@@ -635,6 +642,8 @@ void pd_ui_draw(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
 // A mouse wheel's [notches] (+ up) over (x, y): the list under it scrolls, two rows a notch. True when it moved (redraw).
 bool pd_ui_wheel(struct pd_ui* ui, int x, int y, int notches);
 bool pd_ui_touch(struct pd_ui* ui, int x, int y, bool down);
+// Mouse wheel: notches (+ away from the player / up) scroll the list under (x, y); its draw clamps the far end.
+bool pd_ui_wheel(struct pd_ui* ui, int x, int y, int notches);
 // When nothing but pd_ui_touch's scroll-only changes (touchScrollOnly) came since the last draw, over the picture it left:
 // the list's box alone (the same pixels a whole redraw gives there; the rest of the canvas is left as it was). The host
 // keeps track of that; with no list box known it's a whole pd_ui_draw.

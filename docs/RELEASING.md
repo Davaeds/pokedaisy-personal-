@@ -34,7 +34,8 @@ make release               # tags v1.2.0 on main and pushes the tag
 Then follow the tag's pipeline on GitLab (**Build > Pipelines**). Everything runs on your Mac, so it takes the Mac for
 a while (about an hour: CI, the ROM tests, every platform). When it's green, the release is a **draft**: the
 `stage-files` job's artifacts (**Browse**) hold `website/release-files/v1.2.0/` with every file
-(`PokeDaisy-1.2.0.apk`, the six Linux zips, the Windows zip, the 3DS app, CIA and QR code, the source archive, for a
+(`PokeDaisy-1.2.0.apk`, since 1.7.0 the 3DS games' core it downloads, `libpk_n3ds-arm64-<hash>.so.gz`, which must sit beside
+it under this exact tag and name or no 3DS game starts, the six Linux zips, the Windows zip, the 3DS app, CIA and QR code, the source archive, for a
 release the iOS IPA and `source.json`) and the `release-files.json` that lists them. Nothing is public yet. Look at them,
 then press **PUBLISH** (the `publish` job's play button). It:
 
@@ -220,7 +221,7 @@ gh release upload v$V linux-v$V/*/*.zip
 
 | File | For |
 | --- | --- |
-| `pokedaisy-linux-x86_64.zip` | Steam Deck and desktop Linux (glibc 2.35 or newer): the executable and its two cores |
+| `pokedaisy-linux-x86_64.zip` | Steam Deck and desktop Linux (glibc 2.35 or newer): the executable and its three cores (GameCube's Dolphin core isn't shipped: players add it, `linux/fetch-dolphin.sh`) |
 | `pokedaisy-linux-aarch64.zip` | TrimUI devices, as an app |
 | `pokedaisy-portmaster-aarch64.zip` | PortMaster handhelds (`PokeDaisy.sh` + `pokedaisy/`) |
 | `pokedaisy-libretro-x86_64.zip`, `pokedaisy-libretro-aarch64.zip` | the three libretro cores (GBA on armGBA, GB/GBC on mGBA, DS on DSperate) and their licenses, for other frontends |
@@ -246,7 +247,7 @@ git zip`: the workflow's build step, then `windows/package.sh build/win out`.
 
 | File | For |
 | --- | --- |
-| `PokeDaisy-<version>-windows-x86_64.zip` | 64-bit Windows 10 / 11: `PokeDaisy.exe`, its three cores' `.dll`s, `SDL2.dll`, the MinGW runtime DLLs (`libgcc_s_seh-1.dll`, `libwinpthread-1.dll`, `zlib1.dll`), `LICENSE`, `NOTICE`, `licenses/` and `SOURCE.txt` |
+| `PokeDaisy-<version>-windows-x86_64.zip` | 64-bit Windows 10 / 11: `PokeDaisy.exe`, its three cores' `.dll`s, `SDL2.dll`, the MinGW runtime DLLs (`libgcc_s_seh-1.dll`, `libwinpthread-1.dll`, `zlib1.dll`), `LICENSE`, `NOTICE`, `licenses/` and `SOURCE.txt` (no Dolphin core: players add it) |
 
 The install guide is the manual's `windows-install.md`. A real Windows PC is the only full check: Wine runs the host
 but not the DS core's JIT. Never ship a DS core built with its JIT off (a Wine-only test build).

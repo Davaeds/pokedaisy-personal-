@@ -123,7 +123,7 @@ internal val LocalPartyDex = androidx.compose.runtime.staticCompositionLocalOf<c
 internal fun modernPillInset(rowHeight: Float) = rowHeight * 0.42f
 
 /** A pill's height in its row, the gap above and below it. */
-private fun pillHeight(rowHeight: Float) = rowHeight * 0.84f
+private fun pillHeight(rowHeight: Float) = rowHeight * 0.92f
 
 /**
  * VIEW MODERN's party behind its slots, after the Switch games' party screen: one rounded window, the list's side the
@@ -157,10 +157,12 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawModernPartyWindow(listS
         fun band(dx: Float) = androidx.compose.ui.graphics.Path().apply {
             moveTo(0f, 0f); lineTo(right + dx, 0f); lineTo(right + dx - lean, size.height); lineTo(0f, size.height); close()
         }
-        // DARK MODE's accent is a light one (for text): the band takes it down towards the night.
+        // DARK MODE's accent is a light one (for text): the band takes it down towards the night. A soft gradient, lighter at
+        // the top, and a thin light edge along the slant (the user's call, 2026-11-29: the dark stripe looked heavy).
         val fill = if (dark) lerp(accent, Color(0xFF151B2B), 0.5f) else accent
-        drawPath(band(0f), lerp(fill, Color.Black, 0.22f))
-        drawPath(band(-size.height * 0.035f), fill)
+        drawPath(band(0f), Brush.verticalGradient(listOf(lerp(fill, Color.White, if (dark) 0.06f else 0.16f), lerp(fill, Color.Black, 0.06f))))
+        drawPath(band(0f), Color.White.copy(alpha = if (dark) 0.10f else 0.35f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(maxOf(1.dp.toPx(), size.height * 0.004f)))
     }
 }
 
@@ -191,12 +193,13 @@ fun ModernPartySlot(mon: MonView?, selected: Boolean, onClick: () -> Unit, modif
         }
         val soft = ink.copy(alpha = 0.72f)
         // The cursor's chevron, white with a dark edge, left of the pill.
-        if (selected) Canvas(Modifier.align(Alignment.CenterStart).padding(start = inset * 0.12f).size(inset * 0.66f, pillH * 0.5f)) {
+        // A small one (the user's call, 2026-11-29: the old one was as big as the icon).
+        if (selected) Canvas(Modifier.align(Alignment.CenterStart).padding(start = inset * 0.28f).size(inset * 0.4f, pillH * 0.32f)) {
             val p = androidx.compose.ui.graphics.Path().apply {
                 moveTo(0f, 0f); lineTo(size.width, size.height / 2f); lineTo(0f, size.height)
             }
-            val stroke = size.width * 0.34f
-            drawPath(p, Color(0xFF22262F), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke * 1.9f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            val stroke = size.width * 0.3f
+            drawPath(p, Color(0xFF22262F), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke * 1.8f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
             drawPath(p, Color.White, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
         }
         Box(
@@ -204,15 +207,23 @@ fun ModernPartySlot(mon: MonView?, selected: Boolean, onClick: () -> Unit, modif
                 .slotClickable(sound, enabled = true, onClick = onClick)
                 .drawBehind {
                     val cr = CornerRadius(size.height / 2f)
+                    // Its shadow under it and a hairline round it, so it stands off the band (the user's call, 2026-11-29).
+                    drawRoundRect(Color.Black.copy(alpha = if (dark) 0.35f else 0.22f), Offset(0f, 3.dp.toPx()), size, cr)
                     CompanionSkins.MODERN.dropShadow?.let { drawSoftShadow(it, cr.x) }
                     drawRoundRect(fill, cornerRadius = cr)
+                    val line = 1.dp.toPx()
+                    drawRoundRect(
+                        if (selected) Color.White.copy(alpha = 0.18f) else Color(0xFF1E2230).copy(alpha = if (dark) 0.5f else 0.14f),
+                        Offset(line / 2, line / 2), androidx.compose.ui.geometry.Size(size.width - line, size.height - line),
+                        CornerRadius(cr.x - line / 2), style = androidx.compose.ui.graphics.drawscope.Stroke(line),
+                    )
                 },
         ) {
             val big = rememberGbaTextMetrics()
             val small = rememberGbaTextMetrics(1f)
             val h = pillH
             // A short pill (a grid's on a small screen): its name alone on the first line, the level and HP bar under it.
-            val compact = pillW < h * 4.4f
+            val compact = pillW < h * 3.9f
             // Two lines in the pill: a short one (the RG DS) takes the name a size down, and the HP numbers only with room.
             val room = h * 0.86f
             val m = if (big.lineHeight + small.lineHeight + big.u * 2 <= room) big else small
@@ -224,10 +235,10 @@ fun ModernPartySlot(mon: MonView?, selected: Boolean, onClick: () -> Unit, modif
             }
             val status = if (mon.isEgg) "" else if (mon.hp == 0) "FNT" else mon.status
             Row(Modifier.matchParentSize().padding(end = h * if (compact) 0.3f else 0.42f), verticalAlignment = Alignment.CenterVertically) {
-                // The icon at its left end, a little larger than the pill is tall, as the games set theirs.
+                // The icon (with POKéMON PICTURES its front picture) at its left end, a little larger than the pill is tall, as the games set theirs.
                 val icon = if (compact) h * 0.9f else h * 1.05f
                 Box(Modifier.width(icon * 1.07f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                    SpeciesIcon(mon.iconAsset, size = icon, modifier = if (fainted) Modifier.graphicsLayerAlpha(0.55f) else Modifier)
+                    MonIcon(mon, size = icon, modifier = if (fainted) Modifier.graphicsLayerAlpha(0.55f) else Modifier)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                     // Its name and gender, then (right) its status and level.
@@ -290,7 +301,7 @@ fun ModernPartyStage(mon: MonView?, modifier: Modifier = Modifier) {
     Column(modifier.padding(m.u * 8), horizontalAlignment = Alignment.CenterHorizontally) {
         val species = mon.species.takeIf { !mon.isEgg && dex != null } ?: 0
         val sprite = if (dex != null && species > 0) {
-            rememberRomBitmap(dex, species, com.pokedaisy.app.companion.data.PokedexSource::cachedFrontSprite, com.pokedaisy.app.companion.data.PokedexSource::frontSprite)
+            rememberFrontSprite(dex, species, mon.shiny)
         } else null
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             // A Game Boy picture leaves its paper clear: on the dark stage its inside went dark too (Pikachu's yellow

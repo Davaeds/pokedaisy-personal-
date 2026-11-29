@@ -22,17 +22,22 @@ val previewScreenSources by extra(listOf(
     "com/pokedaisy/app/Docs*.kt",
     "com/pokedaisy/app/GameInfo*.kt",
     "com/pokedaisy/app/achievements/**",
+    // Shared with iOS since the DS stack: drawn with the companion's pieces / fetched with Ktor, so compiled here, not in :data.
+    "com/pokedaisy/app/DsTouchPane.kt",
+    "com/pokedaisy/app/SharedCoverArt.kt",
 ))
 val appIncludes = listOf(
     "SettingsActivity.kt", "KeyEvents.kt", "AndroidCoopSettings.kt", "LibraryActivity.kt", "SavesLocation.kt",
     "CoverArtSync.kt", "CoverSync.kt", "DocsStore.kt", "RomFolder.kt", "StorageAccess.kt", "SetupScreen.kt", "AppUpdater.kt", "AppUpdate.kt", "GameSavesAndroid.kt", "RzipSave.kt", "SaveBackups.kt", "AndroidGameInfo.kt", "LibraryOrder.kt", "RomSupportRequest.kt", "RomIntake.kt", "BestEffortShare.kt", "SaveStates.kt", "RomIdentity.kt", "RomArchive.kt", "CompanionSupport.kt", "CoverPicker.kt", "SteamGridDbGames.kt", "SteamGridDbClient.kt", "GameTitles.kt", "SaveEditorActivity.kt", "SaveFileEdits.kt",
-    "RomPatcher.kt", "AndroidRomPatches.kt", "RomCrcs.kt", "n3ds/N3dsCart.kt", "wii/WiiDisc.kt",
+    "RomPatcher.kt", "AndroidRomPatches.kt", "XdeltaLzma.kt", "RomCrcs.kt", "n3ds/N3dsCart.kt", "n3ds/N3dsImage.kt", "n3ds/N3dsImageWriter.kt", "n3ds/XyLegacyPatch.kt", "n3ds/N3dsTexturePack.kt", "wii/WiiDisc.kt",
     "ScreenScraperClient.kt", "ScreenScraperUi.kt", "GameMedia.kt", "LauncherScreen.kt", "ThemePackFiles.kt",
+    "GameKitFiles.kt", "GameKitsPage.kt",
     "achievements/**", "AndroidPictures.kt", "SettingsFile.kt", "StatesBrowser.kt", "StatesPages.kt", "JvmDeviceDates.kt", "overlay/OverlayFiles.kt",
     "CloudSettingsPages.kt", "CloudFriendsPages.kt", "cloud/**",
 )
 // Android-only pieces of what's included above; src/shims has stand-ins.
-val appExcludes = listOf("cloud/CloudTokenStore.kt", "cloud/GoogleSignIn.kt", "cloud/CloudNet.kt", "cloud/CloudFiles.kt")
+// RaOfflineProxy.kt asks another Android app: src/shims has its stand-in.
+val appExcludes = listOf("cloud/CloudTokenStore.kt", "cloud/GoogleSignIn.kt", "cloud/CloudNet.kt", "cloud/CloudFiles.kt", "achievements/RaOfflineProxy.kt")
 
 // Copied (not referenced in place) so the few Android-only APIs desktop
 // Compose 1.5 lacks can be rewritten on the way.
@@ -43,6 +48,11 @@ val prepSrc = tasks.register<Sync>("prepSrc") {
     val saveFixtures = "com/pokedaisy/app/companion/data/save"
     from(rootDir.resolve("../test-fixtures/kotlin/$saveFixtures")) {
         include("SyntheticSave.kt")
+        into("synthetic")
+    }
+    // MISSIONS' invented log (the previews and the manual's shot).
+    from(rootDir.resolve("../test-fixtures/kotlin/com/pokedaisy/app/companion/data")) {
+        include("InventedMissions.kt")
         into("synthetic")
     }
     from(rootDir.resolve("../shared/src/androidUnitTest/kotlin/$saveFixtures")) {
@@ -120,6 +130,8 @@ tasks.register<JavaExec>("render") {
     systemProperty("style", (project.findProperty("style") as String?) ?: "")
     // -Pview=MODERN: every screen in VIEW MODERN (AppView), its font with it.
     systemProperty("view", (project.findProperty("view") as String?) ?: "")
+    // -PgameLook=GAME / THEME: a game up with LOOK > IN GAME on GAME COLORS / MY THEME.
+    systemProperty("gameLook", (project.findProperty("gameLook") as String?) ?: "")
     // -Pfont=SMOOTH: every screen in that FONT (AppFont).
     systemProperty("font", (project.findProperty("font") as String?) ?: "")
     // -PfontSize=LARGE: every screen at that FONT SIZE (AppFontSize).

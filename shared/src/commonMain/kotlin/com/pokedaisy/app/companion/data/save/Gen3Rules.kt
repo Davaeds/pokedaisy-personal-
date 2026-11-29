@@ -1,5 +1,7 @@
 package com.pokedaisy.app.companion.data.save
 
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import com.pokedaisy.app.companion.data.Gen3Text
 import com.pokedaisy.app.companion.data.gen3ExperienceTables
 
@@ -67,20 +69,23 @@ interface Gen3Rules : SaveGameData {
         /** The five retail games' species data (the same in all of them): what a record reads with when nothing else is said. */
         val RETAIL: Gen3Rules get() = retail(Gen3SaveFormat.EMERALD)
 
+        private val retailRulesLock = SynchronizedObject()
+
         private val retailRules = HashMap<Gen3SaveFormat, Gen3Rules>()
+        private val installedLock = SynchronizedObject()
         private val installed = HashMap<Gen3SaveFormat, Gen3Rules>()
 
         /** [format]'s rules: retail's tables, or a hack's read from its ROM ([install]). */
-        fun of(format: Gen3SaveFormat): Gen3Rules = synchronized(installed) {
+        fun of(format: Gen3SaveFormat): Gen3Rules = synchronized(installedLock) {
             installed[format] ?: if (format.retail) retail(format) else error("${format.label}'s rules aren't loaded")
         }
 
         /** A hack's rules, read from its ROM once: every save of [format] reads and edits with them. */
-        fun install(format: Gen3SaveFormat, rules: Gen3Rules) = synchronized(installed) { installed[format] = rules }
+        fun install(format: Gen3SaveFormat, rules: Gen3Rules) = synchronized(installedLock) { installed[format] = rules }
 
-        fun isInstalled(format: Gen3SaveFormat): Boolean = format.retail || synchronized(installed) { format in installed }
+        fun isInstalled(format: Gen3SaveFormat): Boolean = format.retail || synchronized(installedLock) { format in installed }
 
-        fun retail(format: Gen3SaveFormat): Gen3Rules = synchronized(retailRules) {
+        fun retail(format: Gen3SaveFormat): Gen3Rules = synchronized(retailRulesLock) {
             retailRules.getOrPut(format) { RetailGen3Rules(format) }
         }
     }

@@ -76,6 +76,8 @@ data class PartyMonLayout(
     val nicknameLen: Int = 10,
     val language: Int = 0x12,
     val nicknameOff: Int = 0x08,
+    /** Expansion stores the last two nickname bytes in the encrypted Growth record. */
+    val packedExpansionNickname: Boolean = false,
     /** R.O.W.E.'s bit-packed struct ([ROWE_PARTY_MON], [decodeRoweMon]) rather than a box of substructs. */
     val rowe: Boolean = false,
     /** Elite Redux's bit-packed struct ([ELITE_REDUX_PARTY_MON], [decodeEliteReduxMon]). */
@@ -96,6 +98,7 @@ data class PartyMonLayout(
 )
 
 val VANILLA_PARTY_MON = PartyMonLayout()
+val EXPANSION_LONG_NAME_PARTY_MON = VANILLA_PARTY_MON.copy(packedExpansionNickname = true)
 
 /**
  * R.O.W.E. v2.x's 0x4C-byte struct Pokemon: plaintext and bit-packed, no substructs, checksum or
@@ -288,6 +291,7 @@ fun decodePartyMon(raw: ByteArray, off: Int, layout: PartyMonLayout = VANILLA_PA
         evs = dec.evs
         ivWord = dec.ivWord
     } else {
+        if (layout.packedExpansionNickname) return null
         val box = off + layout.plainBox
         species = u16(raw, box) and layout.plainSpeciesMask
         if (species == 0 || species > 4000) return null
@@ -314,7 +318,7 @@ fun decodePartyMon(raw: ByteArray, off: Int, layout: PartyMonLayout = VANILLA_PA
         personality = u32(raw, off),
         stats = if (layout.hasStats) monStats(raw, off, layout, evs, ivWord) else null,
         heldItem = heldItem,
-        nickname = gen3Nickname(raw, off, layout),
+        nickname = gen3Nickname(raw, off, layout, dec?.nicknameTail),
         shiny = layout.shinyBelow > 0 &&
             (shinyValue(u32(raw, off), u32(raw, off + 4)) < layout.shinyBelow) !=
             (layout.shinyModifier > 0 && raw[off + layout.shinyModifier].toInt() and 0x40 != 0),
@@ -346,42 +350,44 @@ enum class BoxRecordFormat {
 fun decodeBoxMon(
     raw: ByteArray, off: Int, layout: PartyMonLayout = VANILLA_PARTY_MON, baseStats: (Int) -> IntArray? = { null },
     format: BoxRecordFormat = BoxRecordFormat.ENCRYPTED, growthRate: (Int) -> Int? = { null }, movePp: (Int) -> Int? = { null },
-    expTables: Array<IntArray> = gen3ExperienceTables,
+    expTables: Array<IntArray> = gen3ExperienceTables, speciesMask: Int = 0xFFFF, expMask: Long = 0xFFFFFFFFL,
 ): Mon? {
     val dec = when (format) {
         BoxRecordFormat.ENCRYPTED -> if (raw.size < off + BOX_MON_SIZE) null else decryptGen3Substructs(raw, off)
         BoxRecordFormat.PLAIN -> plainBoxSubstructs(raw, off, layout)
         BoxRecordFormat.CFRU -> cfruBoxSubstructs(raw, off, movePp)
     } ?: return null
-    if (dec.species == 0) return null
+    val species = dec.species and speciesMask
+    if (species == 0) return null
+    val exp = dec.exp and expMask
     // Vanilla keeps the flag in the header byte too; CFRU's compressed record keeps only the IV word's bit, and so do
     // the plain structs that keep their egg there (Quetzal: its header byte isn't vanilla's flags).
     val egg = (dec.ivWord shr 30) and 1L == 1L ||
         (format != BoxRecordFormat.CFRU && !layout.eggInIvWord && (raw[off + layout.flags].toInt() and layout.eggMask) != 0)
-    val rate = growthRate(dec.species)?.takeIf { it in expTables.indices } ?: gen3GrowthRates.getOrNull(dec.species)?.toInt()
-    val level = boxMonLevel(expTables, rate, dec.exp)
+    val rate = growthRate(species)?.takeIf { it in expTables.indices } ?: gen3GrowthRates.getOrNull(species)?.toInt()
+    val level = boxMonLevel(expTables, rate, exp)
     val ivs = List(6) { ((dec.ivWord shr (5 * it)) and 0x1F).toInt() }
     val nature = (u32(raw, off) % 25).toInt()
     // An egg's own stats at the level it hatches at (5 in Gen 3), so its STATS page can show what it will become.
-    val stats = baseStats(dec.species)?.takeIf { it.size >= 6 }?.let { gen3Stats(dec.species, it, ivs, dec.evs, nature, if (egg) 5 else level) }
+    val stats = baseStats(species)?.takeIf { it.size >= 6 }?.let { gen3Stats(species, it, ivs, dec.evs, nature, if (egg) 5 else level) }
     val monStats = when {
         stats != null -> MonStats(ivs = ivs, evs = dec.evs, nature = nature, stats = stats, abilityNum = ((dec.ivWord shr 31) and 1L).toInt())
         egg -> MonStats(ivs = ivs, evs = dec.evs, nature = nature, stats = List(6) { 0 }, abilityNum = ((dec.ivWord shr 31) and 1L).toInt())
         else -> null
     }
     return Mon(
-        species = dec.species,
+        species = species,
         level = level,
         hp = stats?.get(STAT_HP) ?: 0,
         maxHp = stats?.get(STAT_HP) ?: 0,
         status = 0,
         moves = dec.moves,
         pp = dec.pp,
-        exp = dec.exp,
+        exp = exp,
         personality = u32(raw, off),
         stats = monStats,
         heldItem = dec.heldItem,
-        nickname = gen3Nickname(raw, off, layout),
+        nickname = gen3Nickname(raw, off, layout, dec.nicknameTail),
         shiny = layout.shinyBelow > 0 &&
             (shinyValue(u32(raw, off), u32(raw, off + 4)) < layout.shinyBelow) !=
             (format == BoxRecordFormat.PLAIN && layout.shinyModifier > 0 && raw[off + layout.shinyModifier].toInt() and 0x40 != 0),
@@ -469,13 +475,20 @@ fun shinyValue(personality: Long, otId: Long): Int =
  * Japanese Pokémon (language 1) in a Western game or the other way round (kana and letters share bytes),
  * or a byte the table doesn't know.
  */
-internal fun gen3Nickname(raw: ByteArray, off: Int, layout: PartyMonLayout): String? {
+internal fun gen3Nickname(raw: ByteArray, off: Int, layout: PartyMonLayout, nicknameTail: Int? = null): String? {
     if (layout.language >= 0) {
-        val japanese = (raw[off + layout.language].toInt() and 0xFF) == 1
+        val languageMask = if (layout.packedExpansionNickname) 7 else 0xFF
+        val japanese = (raw[off + layout.language].toInt() and languageMask) == 1
         if (japanese != (romLanguage == 'J')) return null
     }
-    val s = Gen3Text.decode(raw, off + layout.nicknameOff, layout.nicknameLen).trim()
-    return s.takeIf { it.isNotEmpty() && Gen3Text.UNKNOWN !in it }
+    val start = off + layout.nicknameOff
+    val s = if (layout.packedExpansionNickname && nicknameTail != null) {
+        val name = raw.copyOfRange(start, start + layout.nicknameLen).copyOf(layout.nicknameLen + 2)
+        name[layout.nicknameLen] = nicknameTail.toByte()
+        name[layout.nicknameLen + 1] = (nicknameTail ushr 8).toByte()
+        Gen3Text.decode(name)
+    } else Gen3Text.decode(raw, start, layout.nicknameLen)
+    return s.trim().takeIf { it.isNotEmpty() && Gen3Text.UNKNOWN !in it }
 }
 
 /**
@@ -501,7 +514,7 @@ private fun monStats(raw: ByteArray, off: Int, layout: PartyMonLayout, evs: List
 
 private class Gen3Substructs(
     val species: Int, val exp: Long, val moves: IntArray, val pp: IntArray,
-    val evs: List<Int>, val ivWord: Long, val heldItem: Int,
+    val evs: List<Int>, val ivWord: Long, val heldItem: Int, val nicknameTail: Int = 0xFFFF,
 )
 
 private fun decryptGen3Substructs(raw: ByteArray, off: Int, monomyth: Boolean = false): Gen3Substructs? {
@@ -539,12 +552,14 @@ private fun decryptGen3Substructs(raw: ByteArray, off: Int, monomyth: Boolean = 
     val species = u16(block, growthOff)
     val heldItem = u16(block, growthOff + 2)
     val exp = u32(block, growthOff + 4)
+    val nicknameTail = ((exp ushr 21).toInt() and 0xFF) or
+        (((u16(block, growthOff + 10) ushr 6) and 0xFF) shl 8)
     val moves = IntArray(NUM_MOVES) { u16(block, attacksOff + it * 2) }
     val pp = IntArray(NUM_MOVES) { block[attacksOff + 8 + it].toInt() and 0xFF }
     // EVs: HP, ATK, DEF, SPEED, SP.ATK, SP.DEF bytes. Misc: pokerus, met location, origin, then the IV word.
     val evs = List(6) { block[evsOff + it].toInt() and 0xFF }
     val ivWord = u32(block, miscOff + 4)
-    return Gen3Substructs(species, exp, moves, pp, evs, ivWord, heldItem)
+    return Gen3Substructs(species, exp, moves, pp, evs, ivWord, heldItem, nicknameTail)
 }
 
 /**
@@ -578,6 +593,11 @@ data class BattleMonLayout(
     /** personality and otId (u32 each), for the SHINY marks; -1 = not mapped. */
     val personality: Int = -1,
     val otId: Int = -1,
+    /**
+     * A third species type (Too Many Types 2's types[3]); -1 = the game has none. [decodeBattleMon] keeps it only when
+     * [activeTypeNames] names it, so the running game (`activeGame`) must be set first: a test that skips that reads none.
+     */
+    val type3: Int = -1,
 )
 
 val VANILLA_BATTLE_MON = BattleMonLayout(
@@ -599,8 +619,12 @@ val EXPANSION_BATTLE_MON = BattleMonLayout(
     personality = 0x4C, otId = 0x58,
 )
 
-/** Too Many Types 2's: expansion's, but PP a byte later (a third type byte at +0x24). */
-val TMT2_BATTLE_MON = EXPANSION_BATTLE_MON.copy(pp = 0x26)
+/**
+ * Too Many Types 2's: expansion's, but types[4] at +0x22: the species' three (+0x22..+0x24, gSpeciesInfo.types[3]
+ * copied as is - its battle fixture's Chimchar reads 11 / 61 / 11, Pikachu 63 / 63 / 63) and expansion's added type
+ * (Forest's Curse, Mystery when unused) at +0x25, so PP a byte later.
+ */
+val TMT2_BATTLE_MON = EXPANSION_BATTLE_MON.copy(pp = 0x26, type3 = 0x24)
 
 /**
  * Elite Redux 2.65's 0x68-byte struct BattlePokemon, its own order (its source's, checked on both builds' battle dumps):
@@ -686,6 +710,9 @@ fun decodeBattleMon(raw: ByteArray, off: Int, layout: BattleMonLayout = VANILLA_
         level = raw[off + layout.level].toInt() and 0xFF,
         type1 = raw[off + layout.type1].toInt() and 0xFF,
         type2 = raw[off + layout.type2].toInt() and 0xFF,
+        // Only a type the game names: an unset slot (None, Mystery) isn't a type to show or weigh.
+        type3 = if (layout.type3 < 0) TYPE_NONE
+            else (raw[off + layout.type3].toInt() and 0xFF).takeIf { it in activeTypeNames } ?: TYPE_NONE,
         hp = u16(raw, off + layout.hp),
         maxHp = u16(raw, off + layout.maxHp),
         status1 = u32(raw, off + layout.status1),

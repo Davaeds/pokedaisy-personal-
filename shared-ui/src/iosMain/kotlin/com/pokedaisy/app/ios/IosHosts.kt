@@ -52,8 +52,10 @@ import kotlin.math.roundToInt
 object IosHosts {
     fun install(filesDir: Path) {
         filesDir.mkdirs()
+        com.pokedaisy.app.companion.FlaggedFeatures.gameSettings = true
         RomArt.filesDir = filesDir
         BestEffortStore.dir = filesDir
+        IosBestEffortShare.flush(filesDir)
         ThemeStore.current = com.pokedaisy.app.companion.ui.theme.PrefsThemeStore(iosPreferences)
         val docs = com.pokedaisy.app.DocsCache.at(filesDir / "docs",
             NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: "dev")

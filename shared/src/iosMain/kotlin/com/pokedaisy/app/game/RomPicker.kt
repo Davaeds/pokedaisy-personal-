@@ -13,17 +13,18 @@ import platform.UIKit.UIDocumentPickerViewController
 import platform.UIKit.UIViewController
 import platform.UniformTypeIdentifiers.UTType
 import platform.UniformTypeIdentifiers.UTTypeData
+import platform.UniformTypeIdentifiers.UTTypeImage
 import platform.darwin.NSObject
 
 /**
  * Adds games from Files (the iPad's own storage, iCloud Drive, a USB drive...): the system's document picker for
- * .gba, .gb and .gbc files, each picked file copied into the app's `Documents/roms/` (in Files too, once the app's
+ * .gba, .gb, .gbc and .nds files, each picked file copied into the app's `Documents/roms/` (in Files too, once the app's
  * Info.plist shares its documents), where a game plays from and keeps its save beside it in `Documents/saves/` ([savePathFor]). A file of the
  * same name is replaced. [pick] presents it over [from] and hands back the copies' paths (none if cancelled).
  */
 object RomPicker {
     /** The ROM files the picker offers. */
-    val EXTENSIONS = listOf("gba", "gb", "gbc")
+    val EXTENSIONS = listOf("gba", "gb", "gbc", "nds")
 
     private var delegate: NSObject? = null
 
@@ -40,6 +41,37 @@ object RomPicker {
     /** A copied data file, also used for cheat imports; read it during [onPicked]. Cancelled = null. */
     fun pickData(from: UIViewController, onPicked: (String?) -> Unit): Boolean {
         return present(from, listOf(UTTypeData), multiple = false) { urls -> onPicked(urls.firstOrNull()?.path) }
+    }
+
+    /** A copied image file from Files (e.g. custom cover art); read it during [onPicked]. Cancelled = null. */
+    fun pickImage(from: UIViewController, onPicked: (String?) -> Unit): Boolean {
+        return present(from, listOf(UTTypeImage), multiple = false) { urls -> onPicked(urls.firstOrNull()?.path) }
+    }
+
+    /** Exports [sourcePath] through the system document picker (e.g. settings JSON backup). */
+    fun exportFile(from: UIViewController, sourcePath: String, onDone: (Boolean) -> Unit): Boolean {
+        if (delegate != null) return false
+        val url = NSURL.fileURLWithPath(sourcePath)
+        val picker = UIDocumentPickerViewController(forExportingURLs = listOf(url), asCopy = true)
+        val d = object : NSObject(), UIDocumentPickerDelegateProtocol {
+            override fun documentPicker(controller: UIDocumentPickerViewController, didPickDocumentsAtURLs: List<*>) {
+                delegate = null
+                onDone(true)
+            }
+            override fun documentPickerWasCancelled(controller: UIDocumentPickerViewController) {
+                delegate = null
+                onDone(false)
+            }
+        }
+        delegate = d
+        picker.delegate = d
+        return try {
+            from.presentViewController(picker, animated = true, completion = null)
+            true
+        } catch (_: Throwable) {
+            delegate = null
+            false
+        }
     }
 
     private fun present(from: UIViewController, types: List<UTType>, multiple: Boolean, onPicked: (List<NSURL>) -> Unit): Boolean {

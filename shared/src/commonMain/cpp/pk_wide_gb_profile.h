@@ -38,6 +38,8 @@ enum {
     GB_TIME_OF_DAY,       // Crystal: wTimeOfDay (0 morning, 1 day, 2 night)
     GB_HOURS,             // Crystal: hHours (HRAM)
     GB_CLEAR,             // Crystal Clear: per-tile attributes and compressed connected maps
+    GB_LY_OVERRIDES,      // Crystal, Gold / Silver: wLYOverrides (bank << 16 | address), the SCX per line the LCD interrupt
+                          // sets (the magnet train's three bands); 0 = unknown
     PC_METATILES, PC_ATTRIBUTES, PC_SCRATCH, PC_MAP_ATTR_BANK, PC_LOADED_PALS,
     GB_CONFIG
 };

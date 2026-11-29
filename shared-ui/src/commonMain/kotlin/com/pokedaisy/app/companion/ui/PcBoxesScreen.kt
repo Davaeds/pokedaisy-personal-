@@ -553,7 +553,7 @@ private val boxAccent: Color get() = OptionColors.style?.let { OptionColors.tint
 
 /** [BoxGrid]'s header: an arrow button, the box's name in a pill on the band with a pointer under it, an arrow button. */
 @Composable
-private fun BoxHeader(name: String, m: GbaTextMetrics, modifier: Modifier, onPrev: () -> Unit, onNext: () -> Unit) {
+private fun BoxHeader(name: String, m: GbaTextMetrics, modifier: Modifier, onPrev: () -> Unit, onNext: () -> Unit) { KeepCaps {
     val u = m.u
     val modern = modernView
     val band = boxBand
@@ -595,7 +595,7 @@ private fun BoxHeader(name: String, m: GbaTextMetrics, modifier: Modifier, onPre
         ) { GbaText(name, OptionColors.label, OptionColors.labelShadow, m, maxLines = 1) }
         BoxArrow(left = false, m, accent, paper, onNext, Modifier.semantics { contentDescription = tr("Next box") })
     }
-}
+}}
 
 /** One of [BoxHeader]'s arrow buttons: a rounded key in the paper's white with the arrow in the band's colour. */
 @Composable

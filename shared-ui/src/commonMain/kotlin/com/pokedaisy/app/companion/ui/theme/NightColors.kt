@@ -96,7 +96,7 @@ private inline fun Color.remap(f: (Float) -> Pair<Float, Float>): Color {
     return Color(r, g, b, alpha)
 }
 
-private fun hsl(r: Float, g: Float, b: Float): Triple<Float, Float, Float> {
+internal fun hsl(r: Float, g: Float, b: Float): Triple<Float, Float, Float> {
     val mx = max(r, max(g, b))
     val mn = min(r, min(g, b))
     val l = (mx + mn) / 2f

@@ -179,7 +179,8 @@ object OptionColors {
                 unboundRetro -> com.pokedaisy.app.companion.ui.theme.unboundStylePalette(dark)
                 // IN GAME GAME COLORS: the app's menus in the game's colours.
                 gameHue != null -> com.pokedaisy.app.companion.ui.theme.themedStylePalette(current, dark, gameHue, calmed = false)
-                else -> com.pokedaisy.app.companion.ui.theme.themedStylePalette(current, dark, AppColors.theme.hue, accent = AppColors.theme.accentHue)
+                else -> com.pokedaisy.app.companion.ui.theme.themedStylePalette(current, dark, AppColors.theme.hue, accent = AppColors.theme.accentHue,
+                    deepBands = AppColors.theme.tabLook == com.pokedaisy.app.companion.ui.theme.TabLook.NAV)
             }
         }
     /** Unbound's own SUMMARY MINT palette is up (RETRO, its game on GAME COLORS, or a preview of it). */
@@ -231,10 +232,10 @@ object OptionColors {
     } ?: style?.let { tint(it.labelShadow) } ?: w(0xFFBCBBB4, 0xFF3A404B))
     /** A theme's own text colour (EDIT THEME > TEXT COLOR) for this mode; none in a game on GAME COLORS ([AppColors.theme]). */
     private val themeText: Color? get() = AppColors.theme.let { if (dark) it.textNight else it.text }
-    /** FireRed's red; a theme's own colour (THEME). */
-    val value get() = sk?.value ?: (if (gen1) G1_INK else if (plainTheme) c(0xFFCB0707, 0xFFFF6A5C)
+    /** FireRed's red (at night a soft coral: the user's call, 2026-11-29, less contrast); a theme's own colour (THEME). */
+    val value get() = sk?.value ?: (if (gen1) G1_INK else if (plainTheme) c(0xFFCB0707, 0xFFF2A49B)
         else gameValue ?: AppColors.theme.let { if (dark) it.valueNight else it.value })
-    val valueShadow get() = sk?.valueShadow ?: (if (gen1) Color.Transparent else if (plainTheme) c(0xFFE0A564, 0xFF6E2A22)
+    val valueShadow get() = sk?.valueShadow ?: (if (gen1) Color.Transparent else if (plainTheme) c(0xFFE0A564, 0xFF3E2430)
         else (gameValue ?: AppColors.theme.let { if (dark) it.valueNight else it.value }).let {
             if (dark) lerp(it, Color.Black, 0.62f) else lerp(it, Color.White, 0.6f)
         })
@@ -290,6 +291,15 @@ object OptionColors {
     /** RAINBOW ([com.pokedaisy.app.companion.ui.theme.ThemeSpec.rainbow]): a tab chip's or button's own colour,
      * [slot] picking one of seven (a tab by its place in the bar: a full bar is seven chips, a button by
      * [nextRainbowSlot]); null = the usual look (any other theme, and the Game Boy games' black-on-white). */
+    /** NAVIGATOR ([com.pokedaisy.app.companion.ui.theme.TabLook.NAV]): a tab key's colour by its [slot] in the bar; null = the
+     * usual look (any other theme, and the Game Boy games' black-on-white). */
+    fun navKey(slot: Int): Color? = if (!navTabs) null else NAV_KEYS[slot.mod(NAV_KEYS.size)]
+    /** The tab bar sits on NAVIGATOR's dark dock. */
+    val navTabs: Boolean get() = !gen1 && AppColors.theme.tabLook == com.pokedaisy.app.companion.ui.theme.TabLook.NAV
+    private val NAV_KEYS = listOf(
+        Color(0xFF1AA428), Color(0xFFD8222A), Color(0xFFE3A20D), Color(0xFF1C86F0), Color(0xFF9C6CD8), Color(0xFFEE6CB8),
+    )
+
     fun rainbow(slot: Int): RainbowColors? =
         if (gen1 || !AppColors.theme.rainbow) null else RainbowColors.of(RAINBOW[slot.mod(RAINBOW.size)], dark)
     private val RAINBOW = listOf(0xFFE83838, 0xFFF88A20, 0xFFE0A800, 0xFF40B048, 0xFF3C88E0, 0xFF8E58D0, 0xFFE8509A).map { Color(it) }
@@ -450,7 +460,7 @@ fun OptionTitleWindow(
     /** A window sits right under it ([WindowGap]): under a MENU STYLE its bottom stays open, a strip on that window. */
     joined: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
-) {
+) { KeepCaps {
     val open = joined && OptionColors.joined
     val u = m.u
     Row(
@@ -488,7 +498,7 @@ fun OptionTitleWindow(
         }
         actions()
     }
-}
+}}
 
 /** The room between a title window and the window under it: none under a MENU STYLE, whose windows join. */
 @Composable
@@ -744,9 +754,9 @@ fun subtitleMetrics(m: GbaTextMetrics): GbaTextMetrics =
 fun OptionBadge(
     text: String, m: GbaTextMetrics, modifier: Modifier = Modifier, fill: Color = OptionColors.value,
     shadow: Color = if (OptionColors.gen1) Color.Transparent else TAG_SHADOW,
-) {
+) { KeepCaps {
     GameTagBox(tr(text), fill, m.px, modifier, OptionColors.badgeText, shadow = shadow)
-}
+}}
 
 /**
  * [OptionLine] rows that share out the available height (big touch targets)
@@ -1174,7 +1184,8 @@ fun GameBackdrop(game: GameKind, modifier: Modifier = Modifier.fillMaxSize()) {
     // MY LOOK > COMPANION BACKGROUND: the player's picture, whatever the game.
     if (com.pokedaisy.app.companion.ui.theme.LookBackdrop(companion = true, modifier, OptionColors.backdropScrim)) return
     // VIEW MODERN: its own page, but a 3DS game keeps its own (its smooth skin is the game's).
-    if (modernView && !game.isN3ds && !com.pokedaisy.app.companion.data.battleRevolution) { ModernBackdrop(modifier); return }
+    val own3ds = game.isN3ds && CompanionSkins.n3dsOwnLook
+    if (modernView && !own3ds && !com.pokedaisy.app.companion.data.battleRevolution) { ModernBackdrop(modifier); return }
     // Dark mode: the game's art at night, under a blue-black scrim (Gen 1's white nearly all the way).
     val scrim = OptionColors.backdropScrim.let { if (it > 0f && game.isGameBoyGame) 0.9f else it }
     // THEME: the art multiplied by the theme's wash first (its darks stay, its lights take the colour).
@@ -1191,7 +1202,7 @@ fun GameBackdrop(game: GameKind, modifier: Modifier = Modifier.fillMaxSize()) {
         return
     }
     // Pokemon X: its party screen's striped green, drawn smooth (XyBackdrop).
-    if (game.isN3ds) {
+    if (own3ds) {
         Box(modifier) { XyBackdrop(tint = XyTint.forGame(game)) }
         return
     }

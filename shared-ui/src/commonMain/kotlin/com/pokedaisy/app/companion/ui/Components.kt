@@ -104,12 +104,12 @@ fun TypeBadge(type: String, modifier: Modifier = Modifier, fontSize: TextUnit = 
 internal fun GameTag(
     text: String, color: Color, modifier: Modifier = Modifier, fontSize: TextUnit = 12.sp, textColor: Color = Color.White,
     minWidth: Int = 0,
-) {
+) { KeepCaps {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val scale = (fontSize.value / TYPE_TAG_SP).toInt().coerceAtLeast(1)
     val k = with(density) { kotlin.math.round(20.dp.toPx() / 16f).toInt().coerceAtLeast(2) } * scale
     GameTagBox(text, color, k, modifier, textColor, minWidth = minWidth)
-}
+}}
 
 /**
  * [GameTag] at [k] screen pixels a tag pixel: the app's other tags (a settings row's NEW, the library's NEW / BLOCKED / NOT
@@ -119,7 +119,7 @@ internal fun GameTag(
 internal fun GameTagBox(
     text: String, color: Color, k: Int, modifier: Modifier = Modifier, textColor: Color = Color.White, minWidth: Int = 0,
     shadow: Color = TAG_SHADOW,
-) {
+) { KeepCaps {
     val density = androidx.compose.ui.platform.LocalDensity.current
     // The nearest whole font pixel to 7/9 of a GBA pixel that still fits the capitals and their shadow (10 font pixels) in the
     // box with a screen pixel to spare.
@@ -148,7 +148,7 @@ internal fun GameTagBox(
             Modifier.wrapContentHeight(unbounded = true).offset { androidx.compose.ui.unit.IntOffset(0, if (modernView) 0 else -f) }, maxLines = 1,
             bold = modernView)
     }
-}
+}}
 
 /** The games' tag lettering's shadow (every type tag's, whatever its colour). */
 internal val TAG_SHADOW = Color(0xFF424242)

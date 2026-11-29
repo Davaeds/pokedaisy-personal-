@@ -31,6 +31,9 @@ object MgbaCore {
      * core and gives back its r0, or -1 if it never returned. Emu thread, between frames. */
     external fun pkCall(fn: Long, a0: Int, a1: Int, a2: Int, a3: Int): Long
 
+    /** Same as [pkCall], passing two additional 32-bit stack arguments [a4] (`[sp+0]`) and [a5] (`[sp+4]`). */
+    external fun pkCall6(fn: Long, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5: Int): Long
+
     /** FREE FLIGHT (pk_flight.h, companion.data.Flight.kt): the game's addresses ([com.pokedaisy.app.companion.data.FlightFns.words]),
      * or null to switch it off. Emu thread. */
     external fun pkFlightConfigure(words: IntArray?)
@@ -80,6 +83,8 @@ object MgbaCore {
     /** WIDE and the field reads: know the ROM with CRC32 [crc] by [row] (a hack [com.pokedaisy.app.companion.data.RetailEngine]
      * proved to keep the retail build [baseCrc]'s engine). One at a time. Any thread, before the game is configured. */
     external fun pkWideAddDerived(crc: Int, baseCrc: Int, row: IntArray): Boolean
+    /** A built-in EXPAND row's addresses for the ROM with CRC32 [crc] (a game kit's EXPAND starts from one); null = none. */
+    external fun pkWideRow(crc: Int): IntArray?
     /** SCENE SPEEDS / AUTO-RUN / RUN INDOORS / WILD ENCOUNTERS: read the field with WIDE's tables for the ROM with
      * this CRC32, WIDE on or off (0 = none), and its wild-encounter switch at [wildFlag] ([WildEncounters.find]; 0 =
      * none). Emu thread. */
@@ -160,24 +165,24 @@ object MgbaCore {
     const val FIELD_AVATAR = com.pokedaisy.app.companion.data.GameField.AVATAR
     /** A DS game's own: the overworld is on screen (its field map runs, nothing over it) - what FfMenuWatch.onField
      * tells for a GBA game. */
-    const val FIELD_SCREEN = 256
+    const val FIELD_SCREEN = com.pokedaisy.app.companion.data.GameField.SCREEN
     /** A DS game's own: a menu screen (party, bag, Pokédex, ...) runs over the field. */
     const val FIELD_MENU = com.pokedaisy.app.companion.data.GameField.MENU
     /** A DS game's own: a battle waits for the player's command (FIGHT / BAG / POKéMON / RUN, a move, a target). */
-    const val FIELD_BATTLE_INPUT = 1024
+    const val FIELD_BATTLE_INPUT = com.pokedaisy.app.companion.data.GameField.BATTLE_INPUT
     /** A DS game's own: the game wants its touch screen now (DS LAYOUT floats it in; nds/pk_nds_field.cpp's touch rules). */
-    const val FIELD_TOUCH = 2048
+    const val FIELD_TOUCH = com.pokedaisy.app.companion.data.GameField.TOUCH
     /** A DS game's own: a battle's command or move panel is on the touch screen (BATTLE BUTTONS stand in for it). */
-    const val FIELD_TOUCH_BATTLE_MENU = 4096
+    const val FIELD_TOUCH_BATTLE_MENU = com.pokedaisy.app.companion.data.GameField.TOUCH_BATTLE_MENU
     /** A DS game's own: a menu screen's page is all on the touch screen (it floats in alone, not beside the top one). */
-    const val FIELD_TOUCH_ONLY = 8192
+    const val FIELD_TOUCH_ONLY = com.pokedaisy.app.companion.data.GameField.TOUCH_ONLY
     /** A DS game's own: the touch screen [FIELD_TOUCH] wants is a new one the game fades in first (a battle's bag / party). */
-    const val FIELD_TOUCH_FADES = 16384
+    const val FIELD_TOUCH_FADES = com.pokedaisy.app.companion.data.GameField.TOUCH_FADES
     /** A DS game's own: the top screen / the touch screen is one colour (black between scenes). */
-    const val FIELD_DARK_TOP = 32768
-    const val FIELD_DARK_BOTTOM = 65536
+    const val FIELD_DARK_TOP = com.pokedaisy.app.companion.data.GameField.DARK_TOP
+    const val FIELD_DARK_BOTTOM = com.pokedaisy.app.companion.data.GameField.DARK_BOTTOM
     /** A DS game's own: a menu screen all on the top screen, its touch screen a picture (Platinum's party): the game alone. */
-    const val FIELD_TOP_ONLY = 131072
+    const val FIELD_TOP_ONLY = com.pokedaisy.app.companion.data.GameField.TOP_ONLY
     /** A GBA game: a window up on the field's text layer while its controls are free (a START menu that doesn't lock them,
      *  Recharged Yellow's): AUTO-RUN keeps its B out of it (GitHub #610). */
     const val FIELD_WINDOW = com.pokedaisy.app.companion.data.GameField.WINDOW
@@ -312,6 +317,11 @@ object MgbaCore {
     /** The cart's wild encounter rates by map header id, [map, grass, surf] triples (Gen4World.wildRates): WILD ENCOUNTERS
      *  back on restores a map's from here. Emu thread, once the DS core is up. */
     external fun pkNdsWildRates(triples: IntArray)
+
+    /** A game kit's DS cart (docs/plans/game-kits.md): its port row for the native side's field read and calls, before
+     *  the game starts ([base] 0 clears it; com.pokedaisy.app.companion.data.NdsPortBase.native / nativeWords). False =
+     *  refused. */
+    external fun pkNdsKitPort(base: Int, code: String?, revision: Int, words: IntArray?): Boolean
 
     /** STEADY FF music for a DS game (nds/pk_nds_music.h): the song the game plays (its BGM id; 0 = none or fading to the
      * next, -1 = this cart's sound system isn't mapped), a copy of the game that plays on from now at 1x by itself, one

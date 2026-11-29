@@ -50,6 +50,9 @@ interface ItemUse {
     /** ... and then one of its moves (Ether, PP Up). */
     fun picksMove(itemId: Int): Boolean = false
 
+    /** Whether [itemId] raises max PP (PP Up / PP Max) rather than restoring current PP. */
+    fun boostsPp(itemId: Int): Boolean = false
+
     /** Uses one [itemId] in the game, on the spot (a Repel). */
     fun use(itemId: Int, done: (ItemUseOutcome) -> Unit)
 
@@ -78,6 +81,21 @@ interface ItemUse {
     fun openPc(done: (ItemUseOutcome) -> Unit) = done(ItemUseOutcome(ItemUseResult.FAILED))
 
     /** Whether the PC's moves work here (BoxSwap.kt): a box Pokémon's WITHDRAW / SWAP, a party one's DEPOSIT. */
+    /** The BAG's PC button switches to the PC's item storage ([SnapshotView.pcItems]: WITHDRAW / DEPOSIT) rather than
+     * opening the game's PC (a Game Boy game whose PC items are mapped). */
+    fun canPcItems(): Boolean = false
+
+    /** [quantity] of [itemId]'s [stack]-th stack in the PC into the bag (GbPcItems.withdraw). */
+    fun withdrawPcItem(itemId: Int, quantity: Int, stack: Int, done: (com.pokedaisy.app.companion.data.PcItemResult) -> Unit) =
+        done(com.pokedaisy.app.companion.data.PcItemResult.FAILED)
+
+    /** Bag items of [pocket] the PC takes in. */
+    fun depositsPcItem(pocket: Int): Boolean = false
+
+    /** [quantity] of [itemId]'s [stack]-th stack in bag pocket [pocket] into the PC (GbPcItems.deposit). */
+    fun depositPcItem(itemId: Int, quantity: Int, pocket: Int, stack: Int, done: (com.pokedaisy.app.companion.data.PcItemResult) -> Unit) =
+        done(com.pokedaisy.app.companion.data.PcItemResult.FAILED)
+
     fun canSwapBox(): Boolean = false
 
     /** The PC's moves reach the current box only (the Game Boy games keep the others apart, written on a box change). */
@@ -85,6 +103,12 @@ interface ItemUse {
 
     /** Whether CHANGE BOX works here: another box made the current one, which saves the game (Crystal). */
     fun canChangeBox(): Boolean = false
+
+    /** MOVE on a box Pokémon's summary: from its box to another one's end (Gold, Silver, Crystal: the PC's MOVE PKMN). */
+    fun canMoveBetweenBoxes(): Boolean = false
+
+    fun moveBetweenBoxes(from: Int, slot: Int, personality: Long, to: Int, done: (com.pokedaisy.app.companion.data.BoxMoveResult) -> Unit) =
+        done(com.pokedaisy.app.companion.data.BoxMoveResult.FAILED)
 
     /** CHANGE BOX: box [box] becomes the current one and the game is saved, after a backup of the save file. */
     fun changeBox(box: Int, done: (com.pokedaisy.app.companion.data.BoxChangeResult) -> Unit) =

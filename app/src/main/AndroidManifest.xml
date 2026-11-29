@@ -55,6 +55,8 @@
              the Play Store is there, and without seeing it says SERVICE_INVALID ("requires the Google Play Store"). -->
         <package android:name="com.google.android.gms" />
         <package android:name="com.android.vending" />
+        <!-- RAOfflineProxy's automation API (achievements/RaOfflineProxy.kt): asked for its host at a game's start. -->
+        <provider android:authorities="com.raofflineproxy.config" />
     </queries>
 
     <application
@@ -65,7 +67,14 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:supportsRtl="false"
-        android:theme="@style/Theme.PokeDaisy">
+        android:theme="@style/Theme.PokeDaisy"
+        android:networkSecurityConfig="@xml/network_security_config">
+
+        <!-- Tells RAOfflineProxy that PokeDaisy asks it for its host itself (RaOfflineProxy.kt), so it never patches
+             a config of ours: we have none for it to patch. -->
+        <meta-data
+            android:name="com.raofflineproxy.PULLS_AUTOMATION_API"
+            android:value="true" />
 
         <!-- Crash reports are opt-in (CrashReports.kt): nothing is collected or sent
              until the player turns them on in Settings or says yes to the one-time ask. -->
@@ -93,6 +102,9 @@
                 <data android:mimeType="*/*" android:pathPattern=".*\\.nds" />
                 <!-- A ROM hack's BPS patch: PATCH A ROM (RomPatchFlow). -->
                 <data android:mimeType="*/*" android:pathPattern=".*\\.bps" />
+                <data android:mimeType="*/*" android:pathPattern=".*\\.xdelta" />
+                <!-- A game kit (docs/plans/game-kits.md): GAME KITS asks before adding it (FeatureFlags.gameKits). -->
+                <data android:mimeType="*/*" android:pathPattern=".*\\.pdkit" />
             </intent-filter>
         </activity>
 
@@ -149,6 +161,14 @@
         <activity
             android:name=".SettingsActivity"
             android:exported="false"
+            android:theme="@style/Theme.PokeDaisy" />
+
+        <!-- CUSTOMIZE: the look's settings step by step, a preview companion beside them (or on the second screen).
+             Rotation and a controller connecting keep the wizard where it is. -->
+        <activity
+            android:name=".CustomizeActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"
             android:theme="@style/Theme.PokeDaisy" />
 
         <!-- PC BOXES: a game's save read and edited from the library, with the game closed. -->

@@ -85,7 +85,16 @@ data class ThemeSpec(
     val textNight: Color? = null,
     /** A second colour's hue (EDIT THEME > SECOND COLOR): the title and section bands, buttons and tabs; null = [hue]. */
     val accentHue: Float? = null,
+    /** How the companion's tab bar is drawn: the look's own keys, or [TabLook.NAV]'s. */
+    val tabLook: TabLook = TabLook.DEFAULT,
 )
+
+/**
+ * A theme's tab bar ([ThemeSpec.tabLook]). [NAV] (NAVIGATOR): after the handheld map device of the Hoenn remakes (the user's
+ * pick, 2026-11-28; our own drawing, its colours sampled): each tab a key in a colour of its own (by its place in the bar), a
+ * white rim and a dark lower corner, on a dark dock with a light edge; the open one lifted in a gold rim.
+ */
+enum class TabLook { DEFAULT, NAV }
 
 /** [ThemeSpec.id] of the PokéDaisy theme, the default: FireRed's OPTION windows over the website's backdrop. */
 const val DAISY_THEME_ID = 8
@@ -147,6 +156,13 @@ val APP_THEMES = listOf(
         value = Color(0xFFB86E00), valueNight = Color(0xFFFFCC4A),
         page = Color(0xFFFFFCEA), blobs = listOf(Color(0xFFFFEE98), Color(0xFFFFF6C4), Color(0xFFE6F2A4)),
         gameWash = Color(0xFFFFF2B8),
+    ),
+    // NAVIGATOR: the warm orange of a handheld map device, its title tabs' plum for the bands, its keys for the tabs.
+    ThemeSpec(
+        28, tk("NAVIGATOR"), hue = 30f, wash = 0.55f,
+        value = Color(0xFFC2410C), valueNight = Color(0xFFFFB060),
+        page = Color(0xFFFFE2BC), blobs = listOf(Color(0xFFFFA945), Color(0xFFFFC47E), Color(0xFFF58E3A)),
+        gameWash = Color(0xFFFFD8A8), motif = ThemeMotifs.NAVIGATOR, accentHue = 292f, tabLook = TabLook.NAV,
     ),
 )
 

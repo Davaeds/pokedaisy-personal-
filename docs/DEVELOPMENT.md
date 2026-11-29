@@ -1434,10 +1434,10 @@ Emerald's own Brendan / May (the ROM keeps both; a female save shows May's), so 
 
 ## Pokémon Mystery Dungeon (behind a flag)
 
-**Red Rescue Team (US, `B24E`)** is detected and read, behind `FeatureFlags.mysteryDungeon` (`-Ppokedaisy.mysteryDungeon=true`, or
-the marker `files/features/mysterydungeon`; off = NOT SUPPORTED, as before), with screens of its own (`PmdScreens.kt`: TEAM,
-DUNGEON, JOBS, the toolbox under ITEMS). Explorers of Sky and Time / Darkness are below. The manual's page is a draft until the
-flag goes: `docs/manual-drafts/mystery-dungeon.md` (its note says what to do then).
+**Red Rescue Team (US, `B24E`)** is detected and read, behind `FeatureFlags.mysteryDungeon` (on since 2026-11-29; `-Ppokedaisy.mysteryDungeon=false` builds without it,
+the marker `files/features/mysterydungeon` turns it on in such a build; off = NOT SUPPORTED, as before), with screens of its own (`PmdScreens.kt`: TEAM,
+DUNGEON, JOBS, the toolbox under ITEMS). Explorers of Sky and Time / Darkness are below. The manual's page is
+`docs/manual/mystery-dungeon.md` (no pictures yet: DocsShots needs an invented team first).
 
 - **Source:** pret/pmd-red, pinned at `69fd3c11cb8d` in `$DECOMPS/pmd-red`: its build is the US cart byte for byte (`red.sha1`).
   `scripts/gen_pmd_tables.py` writes `PmdRedTablesGen.kt` from its data files: species (the game's own 424 ids, with
@@ -2612,6 +2612,19 @@ ZOOM's steps are whole Game Boy pixels: 7.5 -> 6 / 5 / 4 / 3 on 1080 rows). Addr
   while the field still matches (a wild battle sets it before its flashes and wipe); OFF in the battle; MENU for a menu
   screen (party, Pokédex: too few map tiles); FADE on a white / black frame, and for 30 frames after the field on a
   screen of map tiles that matches nothing (a door: the new map's VRAM goes up a third a frame - the zoom holds).
+- **The magnet train** (Crystal, Gold / Silver: `gbMagnetTrain`, 2026-11-29, the user's ask): the ride between Goldenrod
+  and Saffron is a screen of its own (hVBlank VBLANK_CUTSCENE, no map, so plain bars until now). engine/events/magnet_train.asm
+  draws one BG map - a 2 x 18 tile pattern repeated across all 32 columns, the train's 20 x 4 tiles over rows 6-9 - and the
+  LCD interrupt scrolls three bands by SCX per line from wLYOverrides (bushes / rails at the ride's speed, the train's band
+  where the train stands). The strips draw each line from that map at the line's own SCX; past the train's 20 columns the
+  band's pattern goes on (not the train's copy 256 px along: the scroll is read as -128..127, the ride keeps it within 96 px);
+  above / below the screen the bushes' two rows repeat. Found by the map's shape (`gbMtFound`: every row the pattern in every
+  column, rows 6-9 the train in the first 20), not an address, so every language works. Which SCX a line was drawn with is
+  decided by the frame's own pixels (`gbMtReadScroll`: the line above's, wLYOverrides[Y - 1] / [Y], SCX, hSCX, else a search
+  of all 256 on at most 4 lines a frame): the interrupt writes wLYOverrides[LY] after line LY, and what RAM holds by the time
+  the frame ends shifts with the timing. Gold / Silver's rows read Crystal's HRAM (hVBlank, hSCX...) and wStateFlags addresses before; they have pokegold's now (hVBlank FFA0, wStateFlags CFE5), and both games' rows carry wLYOverrides (`GB_LY_OVERRIDES`: Crystal 05:D100, Gold / Silver C700). Checked headless both ways in Crystal rev 1 (a map script queued in the Goldenrod
+  station: `special MagnetTrain` = 0x0F 0x23 at C010, wMapReentryScript* -> it, wScriptVar 0 / 1) and in the German Gold
+  (pokegold's .sym: wMapReentryScriptQueueFlag D183, wScriptVar D173); the field sweep stays as exact as before.
 - **Off the field: plain bars** (the user's call): battles and menu screens get the screen's own background, flat - per
   row, the most common colour in the outer 32 px of both sides over the rows 32 above and below (`gbBackgroundRows`;
   above / below the frame, its top / bottom row's): white in Yellow's menus, battles and trainer card (its thin red border
@@ -3087,6 +3100,36 @@ config and no other).
   `wildBank` 0x2C) and WRAM bank 1 addresses. Its overworld loop has no frame wait of its own at OverworldLoopLessDelay (the
   wait is OverworldLoop's `rst DelayFrame` just before it), so the PC is called at 0x03D7: `gbcallat 03d7 3297 0 33 46b5`.
   FLY is Red's flags (its town map's pick sets the same: wDestinationMap, BIT_FLY_WARP, BIT_USED_FLY).
+- **TRADE EVOLUTIONS** (`GbTradeEvolution.kt`, `GbField.tradeEvo` / `tradeTargets` / `tradeEvolve`; English Red, Blue, Yellow,
+  Gold, Silver and Crystal rev 0 / rev 1 / Australia so far, their code checked apart by `tradeCodeMatches`, `GbTradeEvolutionTest`:
+  each cart its own config's code and no other's; addresses from pret/pokered, pokeyellow, pokegold and pokecrystal built
+  byte for byte). Both games evolve a
+  traded Pokémon with their ordinary evolution routine while a link flag says "trading", which takes only the trade entries (and,
+  in Crystal, checks and uses up the held item and refuses an Everstone). Neither has a routine that says what a Pokémon would
+  become without running the scene, so the summary's EVOLVE comes from the cart's evolution table (EvosMovesPointerTable /
+  EvosAttacksPointers).
+  - Red / Blue / Yellow: the in-game trade NPC's path (`in_game_trades.asm`), which runs inside a text display. Red / Blue
+    are Yellow's routines at their own addresses (Blue's code is Red's at every address used; helper at D954, called from
+    0x0405). A 73-byte helper is written
+    into wEnemyMon5 (D953: only battles fill it, nothing on the field reads it; the unions round wTileMapBackup / the serial
+    buffers are used by the screen restore itself) and called from the overworld loop (`gbcallat 0248 d953 0 0 0`): push
+    hLoadedROMBank, hTextID 1, callfar DisplayTextIDInit, SaveScreenTilesToBuffer2, wWhichPokemon / wForceEvolution 1 /
+    wLinkState LINK_STATE_TRADING, callfar TryEvolvingMon, both flags back to 0, PlayDefaultMusic, ClearScreen, callfar
+    InGameTrade_RestoreScreen, callfar RedrawMapView, `jp CloseTextDisplay` (it pops the bank and returns to the loop). Without the
+    text display the scene was drawn over the scrolled field: no text box, the picture in the map's tiles.
+  - Gold / Silver / Crystal: a queued map script in WRAM0 the game never allocated (Crystal's CFD8-CFFF, Gold / Silver's
+    C1D9-C1FF): `opentext; loadmem wCurPartyMon, slot; loadmem wLinkMode, LINK_TRADECENTER; callasm EvolvePokemon; loadmem
+    wLinkMode, 0; reloadmap; end`. `opentext` loads the font: Gold / Silver's field uses those VRAM tiles for the map, and the
+    scene's text came out garbled without it. `reloadmap` only pauses a script for the reload (the game's own scripts go on
+    after it): without the `end` the script engine read on into whatever followed and the player stayed frozen. Gold / Silver
+    number `reloadmap` / `end` $7A / $90, one below Crystal's (`Gen2.reloadmapCommand` / `endCommand`).
+  - Checked headless (2026-11-28): Yellow (the player's save) and Red / Blue (a new game played to the bedroom with Yellow's
+    party block copied in, Red / Blue's RAM is Yellow's + 1) KADABRA to ALAKAZAM; Crystal (the player's save) and Gold / Silver
+    (a new game, Crystal's party block copied in: same layout) ONIX with a METAL COAT to STEELIX (coat gone), ONIX holding an
+    Everstone or nothing left alone; the field back after, walking, START; an in-game save, and the save booted again with
+    the evolved Pokémon (Yellow, Red, Crystal, Gold). The player's Yellow save booted in Red hangs on the field (Yellow's map
+    data), so it's no stand-in for a Red save. Crystal's save prompt and its "OK to overwrite?" each need
+    a fresh one-frame press headless (a held A was taken by the prompt before).
 
 ## Overlays
 
@@ -3616,20 +3659,45 @@ frame, which then read 3D lines not drawn yet: black rows on the Thor, never on 
 patch's `EnableRenderThread` starts none on a skipped frame now, and `RenderFrame` drops and logs any left over -
 nds_dump prints `3D: dropped ...`), its OpenGL renderer ported to OpenGL ES (DS RESOLUTION, below) and the
 JIT with fast memory (since 2026-11-09; melonDS's own fault handler, set up with the JIT either way, takes the faults in
-compiled code and passes the rest on to crash reporting's). Our changes are one patch,
-`third_party/patches/melonds-pokedaisy.patch`, applied to the submodule's working tree at configure time by
-`apply_melonds_patch.cmake` (once; a tree that has it is left alone): EXPAND's GPU3D hooks (every polygon past culling,
-the lists' swap at VBlank, the clipper), the software renderer's column range, fast-forward's frame skip
-(`GPU::SkipDraw` / `SkipDrawNext`: no 2D lines or 3D render on a frame nobody sees, decided at line 215 where the next
-frame's 3D starts, never while display capture is on), the OpenGL renderer's port (below) and `NDS::Current` as a plain static (Android's emulated
-`thread_local` cost ~8% of the emulation thread). To change it: edit `third_party/melonds`, then
-`git -C third_party/melonds diff > third_party/patches/melonds-pokedaisy.patch`. `.gitmodules` sets `ignore = dirty` on
-the submodule, so the applied patch doesn't show in `git status`; `scripts/check_melonds_patch.py` (in `make check`) fails
-when it holds anything but the patch (an edit not copied into it, a stray file). Moving the submodule means re-making the
-patch. melonDS and its bundled pieces (FatFs, Teakra, xxHash, tiny-AES-c, blip_buf, Dolphin's code) are in NOTICE and
-the LICENSES page.
+compiled code and passes the rest on to crash reporting's). Our changes are three ordered patches,
+`third_party/patches/melonds-pokedaisy.patch`, `third_party/patches/melonds-pokedaisy-mmap.patch`, and
+`third_party/patches/melonds-pokedaisy-metal.patch`, applied independently in order to the submodule's working tree at
+configure time by `apply_melonds_patch.cmake` (already-applied patches are left alone, so existing checkouts with only
+the base or base+mmap patches upgrade cleanly):
+- `melonds-pokedaisy.patch`: EXPAND's GPU3D hooks (every polygon past culling, the lists' swap at VBlank, the clipper),
+  the software renderer's column range, fast-forward's frame skip (`GPU::SkipDraw` / `SkipDrawNext`: no 2D lines or 3D
+  render on a frame nobody sees, decided at line 215 where the next frame's 3D starts, never while display capture is on),
+  the OpenGL renderer's port (below) and `NDS::Current` as a plain static (Android's emulated `thread_local` cost ~8% of
+  the emulation thread).
+- `melonds-pokedaisy-mmap.patch`: custom-deleter / `MAP_PRIVATE` `mmap`-backed ROM buffers in `NDSCart` and overflow-safe
+  ROM bounds validation across `NDSCart`, `NDS`, and `DSi` direct boot.
+- `melonds-pokedaisy-metal.patch`: `GL_INT` for vertex attribute 3 (`vPolygonAttr`) in `GPU3D_OpenGL.cpp` to match
+  `in ivec3 vPolygonAttr` in `GPU3D_OpenGL_shaders.h` (Apple Metal / ANGLE strictly rejects `MTLAttributeFormatUInt3` -> `int3`).
 
-**The app side.** `app/src/main/cpp/nds/`: `pk_nds.cpp` (the core behind the same JNI shape as mGBA's: frames, audio,
+Keep the three patches separate — do not fold mmap/bounds or Metal hunks into `melonds-pokedaisy.patch`. To regenerate
+any patch without touching a dirty `third_party/melonds` working tree, use a disposable detached worktree at the pinned
+submodule commit (`TMP=$(mktemp -d) && git -C third_party/melonds worktree add --detach "$TMP" HEAD`):
+- To update `melonds-pokedaisy-metal.patch`: apply `melonds-pokedaisy.patch` and `melonds-pokedaisy-mmap.patch` in `"$TMP"`,
+  stage them (`git -C "$TMP" add -A`), apply `melonds-pokedaisy-metal.patch` and edit, export
+  `git -C "$TMP" diff > third_party/patches/melonds-pokedaisy-metal.patch`, then clean up with
+  `git -C third_party/melonds worktree remove --force "$TMP"`.
+- To update `melonds-pokedaisy-mmap.patch`: apply `melonds-pokedaisy.patch` in `"$TMP"`, stage it
+  (`git -C "$TMP" add -A`), apply `melonds-pokedaisy-mmap.patch` and make your mmap/bounds edits (or copy edited files
+  into `"$TMP"`), export `git -C "$TMP" diff > third_party/patches/melonds-pokedaisy-mmap.patch`, verify
+  `melonds-pokedaisy-metal.patch` still applies cleanly on top, then clean up with
+  `git -C third_party/melonds worktree remove --force "$TMP"`.
+- To update `melonds-pokedaisy.patch`: apply only `melonds-pokedaisy.patch` in `"$TMP"`, edit, export
+  `git -C "$TMP" diff > third_party/patches/melonds-pokedaisy.patch`, verify `melonds-pokedaisy-mmap.patch` and
+  `melonds-pokedaisy-metal.patch` still apply cleanly on top, then remove `"$TMP"`.
+
+`.gitmodules` sets `ignore = dirty` on the submodule, so the applied patches don't show in `git status`;
+`scripts/check_melonds_patch.py` (in `make check`) fails when the tree holds anything other than the ordered patch set
+(an unexported edit or a stray file). Moving the submodule means re-making all three patches. melonDS and its bundled pieces
+(FatFs, Teakra, xxHash, tiny-AES-c, blip_buf, Dolphin's code) are in NOTICE and the LICENSES page.
+
+**The app side.** Portable DS core files live in `shared/src/commonMain/cpp/nds/` (wired via
+`shared/src/commonMain/cpp/pk_nds.cmake` for both Android and iOS; Android-only OpenGL ES and alternate-core wrappers
+stay in `app/src/main/cpp/nds/`): `pk_nds.cpp` (the core behind the same session/JNI shape as mGBA's: frames, audio,
 saves, states, input, the stylus), `pk_nds_platform.cpp` (melonDS's Platform: files, threads, the save callback),
 `pk_nds_field.cpp` (the field read: field / text / menu / battle / bike / surf bits, the BGM id, WILD ENCOUNTERS' hold,
 the battle controller's command), `pk_nds_call.cpp` + `stub/pk_nds_hook.c` (running the game's own functions from its
@@ -3876,6 +3944,71 @@ Their art and DEX go to `nds/redux/` with the build's personal-records CRC in th
 come from the cart's text as every DS cart's (Power-Up Punch in Comet Punch's slot, Dual Wingbeat in ViceGrip's...). No
 GUIDE: their wild Pokémon and trainers are their own. The White 2 dump on this machine (`[b]`) has its DSi ARM9i's last
 byte (0x11824C37) at 0xFF; Volt White 2's patch reads it as 0x00 (its checksums only pass with that byte put back).
+
+**Boundless Black 2** (v1.0, SHA-1 `1db491164c7d9475bfd19dfcf328a710489a1981`; `BoundlessBlack2`, 2026-11-29): an xdelta
+patch on the *clean* US / Europe Black 2 (CRC32 `D4427FD1`; the `[b]` dump without its DSi part can't make it: with the
+DSi binaries filled in from Black's, all windows but one pass and the game crashes at its first battle, where the clean
+dump keeps three stubs of overlay 167 that the `[b]` one has plain). The app builds it itself (PATCH A ROM, `XdeltaPatch`).
+Black 2 edited in place under the game code **IMWE** (title still `POKEMON B2`): the ARM9 is retail's with about 440
+changed words (hooks: `bx pc` + an ARM branch, or `ldr r3; bx r3`, into trampolines) and 167 KB of code added past its
+end, stored again at the cart's end (header ARM9 offset 0x1D0DA000, size 0x900A4: what `matches` and the native
+`pk_nds_boundless_black2` check) and loaded so that unpacked ARM9 offset 0x9AC00 sits at RAM 0x021FD0C0. Every overlay
+keeps retail's RAM address and size, so Black 2's statics hold (`GEN5_BLACK2`'s save pointer and GameSystem, the native
+`BLACK2_US`): the heap moved, which nothing reads by address. It grew the game to 1,085 species ids (1..649 retail's, 650
+the egg, 651..709 the forms' records, 710..1085 the added species in the hack's own order), 919 moves, 1,178 items, 18
+types (Fairy = 17) and 1,268 zones (Johto's among them: a zone's place name is nine bits of its +0x1A). Retail's ARM9
+tables are untouched; what they can't hold is in the added code, each found by disassembling the hooked function
+(`llvm-objdump` on the unpacked ARM9, offsets below are into it):
+- the type chart, 18 x 18 at 0xADCB2 (retail's 17 x 17 in overlay 167 is left behind);
+- the party icons: the function at 0x0202103C's replacement gives member `(species - 710 + 755) * 2` for an added
+  species (icon number species + 41) and its palette from a u16 table at 0xA3DD2 (top 2 bits; the low 14 are the
+  National Dex number), forms through a 14-byte table of (species, form, ...);
+- the item icons: items 534 / 535 and every item past 638 not in a sorted list of 288 ids at 0xB074A take the next
+  (graphics, palette) pair from `/a/0/2/5` member 0x401 on (`BoundlessBlack2.newItemIcon`);
+- the machines: retail's 101 kept, 25 more as 6-byte records (item, move, number, flags) at 0xB0ADA (TM96..TM119, HM07).
+`NdsArt.readBoundless` reads those and the cart's files as the Redux hacks' are read (`hackTables`), its art goes to
+`nds/boundless/`. It runs as BLACK2 with `boundlessBlack2` and `GEN5_BLACK2_BOUNDLESS` (`maxSpecies` 1085: the party,
+the battle and a trainer's party read past 649; the save's own Pokédex block stays 649 bits, `pokedexSpecies`). No
+GUIDE. Its save is 1 MB (two 0x37000 copies, then the hack's own blocks past 512 KB, each a header and a
+`...-COMMIT-v1!` mark: `B2DEXEXT` at 0x80000, `B2DEXNAV` at 0xC0000): melonDS gives `IMWE` a 1 MB save by its own list,
+which is right - forcing Black 2's 512 KB broke it. A retail Black 2 save is erased as corrupted.
+- **DEX** (`POKEDEX_BOUNDLESS`, `GEN5_DEX_BOUNDLESS`): Black 2's Unova Dex of 301 (its table, a/0/1/6 member 709, holds
+  only retail species still) and a National Dex of 1,025: the added species are National 650 .. 1025, one each, their
+  species ids from the table at 0xA3DD2 (`BoundlessBlack2.speciesOf` / `nationalOf`, Heartfelt Gold's way). Retail's
+  species keep the save's own block; the added ones' seen / caught bits are the hack's: a static buffer of its added code,
+  `B2DEXEXT` at 0x02208884, nine bit sets of 0x9A bytes from 0x02208904 (caught, seen male / female / shiny male / shiny
+  female, the four shown), **bit n = species id n** (no - 1; its get / set at 0x022029C8 / 0x022029D8, found by
+  `watch`ing a wild battle's sighting write it: `Gen5ExtraDex`). Pages: personal records, evolutions and learnsets by
+  species id as retail's; categories (bank 464) from line 650 and descriptions (bank 442) from line 733 for species 710
+  on, front pictures from a/0/0/4 member 15065 (20 a species, as retail's: `BoundlessBlack2.categoryLine` & co.). Its own
+  evolution methods from 32 (`Gen4Dex.boundlessEvoReqs`): 32 / 33 a level by day / night, 34 with a Dark Pokémon along
+  (the param's low byte the level), 35 in rain, 36 / 37 friendship by day / night, 38 steps, 39 friendship, 41 / 44 an
+  item used, 42 friendship and a move of a type (Sylveon), 45 TOXEL's natures (left a special condition).
+- **Town Map** (`boundlessTownMap`, `NdsArt.townMapWide`): one map 512 x 168, Unova on the left as Black 2's (the same
+  places at the same points) and Johto east of it, which the game scrolls to. `/a/0/8/4` member 23 is the picture (a
+  256-colour palette, then 512 x 256 8bpp pixels, one a byte), member 24 the routes and places drawn on it (a 64 x 21
+  screen, u16 entries) over member 22's tiles read as 8bpp (its header says 4) in member 21's palettes; the sprites are
+  Black 2's members. The places are `/a/0/8/5` member 1 (Black 2's 85 records, then 53 of its own), read when the game
+  starts (`Data.townMapPlaces` / `townMapZones`: the generator's rule for Black 2's, by zone, parent zone, place name).
+  Zones 355 .. 364 now fall on its own places. Its marks have bits of their own in `townsVisited`
+  (`BoundlessBlack2.markFlags`: the 42 flags its map marks by; Black 2's 64 bits are full). Checked against the game's
+  own Town Map headless (both halves).
+- **Flags past 3,064**: its flag lookup (0x02203C1C) sends 0x3000 .. 0x33FF to a buffer at 0x0220B680 and 0x3400 ..
+  0x3FFF to one at 0x0220B3E8, a bit each (`Gen5FlagBank`, `gen5BankFlag`). Johto's arrival flags are 15801 .. 15827:
+  FLY's job to New Bark Town set 15803, byte 0x0220B51F bit 3, as computed.
+- **FLY**: Black 2's way (`pk_nds_call`'s jobs, unchanged), its 40 towns read from the cart (`Data.flySpots`: the Town
+  Map's places with an arrival flag, the zone's spawn, as the generator reads Black 2's), places by its own nine-bit
+  table (`gen5FlyPlace`), Johto's flags from the bank (`gen5OpenFlySpots`). Headless: flown to New Bark Town, the check
+  passed there, flown back to Aspertia City (`boundless_black2_johto`).
+- **WILD ENCOUNTERS**: its 615 retail zones keep Black 2's encounter tables (135 of 135) and it added 84; Black 2's hold
+  (the zone's rates in the event data) works as is, the cart's rates from `DsWildRates.resolver`. Walked headless on
+  Route 1: OFF 300 grass steps and no battle, the rates back exactly when on again, then a battle.
+Checked headless on a new game (the fixtures' READMEs): the field read, EXPAND against retail's own `widecheck` counts,
+PC anywhere (`action 1`), FLY (`action 2` / `3`, to Accumula and New Bark Town), the first trainer battle's reads and a FIGHT + move
+tap, a wild battle with an added species (`boundless_black2_wild`), an in-game save (about 1,900 frames the first time)
+and CONTINUE after a reboot. Its code is off every other per-cart list (`DsBag`, `DsHmFree`, `DsTradeEvo`, `ExpShare`,
+shiny odds): none was tried. Not tried: BAG / RUN / the switch from the battle buttons,
+DSperate, BananaDS.
 
 **GUIDE.** `scripts/gen_gen4_guide.py` writes `GuideGen4PlatinumGen.kt` / `GuideGen4HeartGoldGen.kt` from the decomps,
 numbers only: every map header's wild set (Platinum's grass with its day / night pair, HG / SS's per time of day and
@@ -4510,8 +4643,7 @@ The module links into one static framework, `PokeDaisyUI`.
 
 ### The iPad app (`iosApp/`)
 
-A SwiftUI shell over that framework: `xcodegen` in `iosApp/` makes `PokeDaisy.xcodeproj` from `project.yml` (the
-generated project stays out of git), whose build runs `:shared-ui:embedAndSignAppleFrameworkForXcode`. Swift switches
+A SwiftUI shell over that framework: run `shared/native/fetch_angle_ios.sh` (fetches the pinned Metal-backed ANGLE xcframeworks for `DS RESOLUTION`) and then `xcodegen` in `iosApp/` to make `PokeDaisy.xcodeproj` from `project.yml` (the generated project stays out of git), whose build runs `:shared-ui:embedAndSignAppleFrameworkForXcode`. Swift switches
 between the shared full-window library and shared game-screen controllers. `PokeDaisyHost.gameScreenViewController`
 embeds one native Metal `GameViewController` in the common `GameScreen`; rotating, hiding and resizing panels move
 that controller without replacing it. Files-based games/saves, the shared library/setup/settings, touch editor and
@@ -4759,172 +4891,17 @@ ROM slots once; the rules have no ROM path now and `cloudDaily` deletes whatever
 - Screens: `CloudSettingsPages` (Settings > ONLINE > CLOUD SYNC), `CloudWindows` (the conflict / older-save / checking
   windows over the game), the library's CONFLICT / NOT SYNCED tags. ui-preview: `gradle render -Ponly=cloud`.
 
-**The server** (`website/`): `firestore.rules` (the CLOUD SYNC block) and `storage.rules` check on every request the uid,
-the `did` claim, that device not revoked, `cloudMembers/{uid}` active and `cloudConfig/global.enabled` (Storage rules may
-read only two Firestore documents a request, so they read the member's gate, `cloudMembers/{uid}` written by
-`functions/gate.js`: on / revoked devices / plan / limits / usedBytes / gameCount / saveCount, plus a sprite sheet's access record; the
-Storage service agent needs `roles/firebaserules.firestoreServiceAgent` for that, which only an interactive deploy grants
-by itself); a head moves only
-rev -> rev + 1 from the rev it replaces (a stale upload is refused, never applied). `functions/cloud.js`: the blocking
-functions (no account for an email not on the list), devices and link codes, pruning, download-token stripping, the
-budget kill switch, removal (cut off at once, data deleted 30 days later), the admin calls. `functions/cloud-limits.js`
-holds the numbers, checked against the rules and `CloudLimits.kt` by `test/cloud.test.js`; the rules run against the
-emulators in `npm run test:rules` (Java and firebase-tools needed; not part of `npm test`). Web pages: `/link/`, `/cloud/`
-(your saves: a dashboard in the admin page's look, `src/styles/dash.css`; a Gen 3 save is read in the browser by
-`src/lib/saves/gen3.js`, the app's Gen3SaveFile / Gen3SaveData / Gen3BoxMon in JavaScript, over `gen3-data.json`, which
-`scripts/gen-save-data.mjs` writes from the app's generated Kotlin (names and numbers only; `test/saves-gen3.test.js` builds
-saves the games' way and fails while the JSON is stale). The family comes from the sector checksums plus which layout makes
-sense (FireRed's and Ruby's blocks checksum as Emerald's when the extra bytes are blank); names only for retail titles and
-their randomized runs, hacks get the trainer card. DS saves the same way: `src/lib/saves/nds.js` is the app's Gen4Save /
-Gen5Save in JavaScript (Diamond / Pearl / Platinum / HeartGold / SoulSilver / Black / White / Black 2 / White 2, loaded only
-when a DS game is opened) over `ds-data.json`, which `scripts/gen_web_ds_data.py` writes from the player's own Black 2, Black,
-Platinum and HeartGold carts (base stats, growth rates, abilities, moves with Gen 4's own PP / power from Platinum, the
-regional Pokédex orders) plus the app's Gen 4 charmap, items and machine tables; `test/saves-nds.test.js`. Game Boy saves
-aren't read yet; sprites below), `/admin/cloud/` (the owner only: admin claim + owner email + a sign-in with the authenticator from the last 30
-days + App Check; a dashboard of its own, not the site's look: members table, a drawer per member with their saves, devices,
-tier and limits, "remember this browser" after the code). Both pages share one look, `src/styles/dash.css` (a sidebar,
-stat tiles, pill tabs, sprites on plain square tiles; light / dark follows the site's switch through `DashHead.astro`).
-The players' page adds a little of PokeDaisy on top (`body.daisy` in `cloud.astro`): Pixel Operator for titles, names and
-numbers (never menus, tabs or buttons) at whole multiples of 16 px (24 / 40), the site's colours and red title rule, and a quieter copy of the site's
-backdrop (glows, the pixel dot grid, four drifting daisies). The admin page stays plain.
-The admin page opens on `#overview` / `#members` / `#plans` / `#audit`: figures, a "needs a look" list (near a limit, a Free
-tier ending, invited and never signed in), app versions on devices; the members table sorts by any column and filters by
-status or tier.
-
-**ROM hacks on the web** (2026-11-25): the website has no ROM, and a hack's save editor rules come from its ROM, so the app
-sends them: `Gen3WebSheet` (shared/.../save/) writes the save editor's `Gen3SaveFormat` and `Gen3Rules` for a game as JSON
-(names, national numbers, abilities, gender ratios, base stats, EXP tables, moves' names and PP, items' names / pockets /
-mail / HM / TM moves, the regional dex, trade evolutions, and types: `Gen3Rules.types` / `moveType` / `typeNames`, the
-species' types after their base stats, a move's in gBattleMoves where the rules read that shape (not the expansion's
-bit fields), the names found by their table, `Gen3TypeNames`: the fullest of the tables found, the expansion's "None"
-making its ids one later, trimmed to the highest type in use; Hidden Power where `Gen3WebSheet.hiddenPower` says the
-hack keeps the decomps' formula and numbers) and `CloudRules` sends it gzipped
-once per device and ROM, the way `CloudArt` sends sprite sheets: `users/{uid}/rules-incoming/{sha256}`, checked by
-`cloudArtIncoming` (functions/art.js' `rulesRefusal`), kept once as `rules/{sha256}`, read only by accounts with
-`users/{uid}/rules/{sha256}`, named by `users/{uid}/gameRules/{gameKey}`. A retail cart sends none; a randomized one does
-(its own learnsets and abilities). `gen3.js` reads a save with a sheet (`sheetFormat` / `sheetRules`: CFRU's save and
-25 boxes as `CfruSave.kt`, pokeemerald-expansion's packed records, plain records, a block lead, the Pokédex in SaveBlock1)
-and `gen3-edit.js` writes it back the game's way. Keep the three in step with the app: `Gen3WebSheetTest`
-(WEB_SHEET_OUT=<dir>) writes every hack save on this Mac with its sheet and the app's reading of it, and the website's
-`test/saves-gen3-hacks.test.js` (GEN3_HACKS_DIR=<dir>) reads each the same way and writes an edit back, which the app's
-test then reads with its own reader. A hack's sprite sheet holds its every species (up to 2048 cells, `SpriteSheet.VERSION`
-2). Gaia / Let's Go's lighter CFRU save (`cfruLite`) is handled in gen3.js; the sheet sends it once the app has that format.
-
-**The save editor on the web** (`/cloud/`'s EDIT tab, Gen 3 retail saves and the hacks with a rules sheet): `src/lib/saves/gen3-edit.js` is the app's
-Gen3SaveData edits and Gen3SaveFile.withBlocks in JavaScript (keep them in step): money, coins, a bag stack's quantity, a
-Pokémon's IVs / EVs / nickname, each only within the game's own limits (the app's rule), eggs / Bad Eggs / key items / HMs
-untouched, a party Pokémon's stats and HP following. The file is written the game's way (other slot, counter + 1,
-rotation + 1) and read back before it's handed out (`test/saves-gen3-edit.test.js`). SAVE TO CLOUD makes it the game's new
-head as kind `edited` (refused when a device synced a newer save meanwhile); DOWNLOAD FILE gives the `.sav` (the only way
-for a file opened from the computer). Devices pull it like a RESTORE; the app shows it EDITED in the history.
-
-**Dev preview**: `astro dev` with `?preview` on `/cloud/` or `/admin/cloud/` loads `node_modules/.cloud-preview/preview.js` /
-`admin.js` (git-ignored, never committed: your own saves and sprite sheet, or made-up members) through the pages'
-`__cloudPreview` / `__adminPreview` hooks, so the pages can be looked at without signing in.
-
-**Sprites on the website**: the app sends each game's party icons as one PNG (`cloud/CloudArt.kt`'s `SpriteSheet`: 32 x 32
-cells, 32 to a row, cell n = species n as the save keeps it, Gen 3's internal ids or the DS games' National Dex numbers, the
-egg in its own cell), built from the player's own ROM by the save editor's icon readers (`RomMonIcons`, `NdsArt.monIcons`),
-once per device and ROM after a library sync (`SyncState.Game.art`). It's named by its SHA-256 and goes to
-`users/{uid}/art-incoming/{sha256}` unless the account already has it (`users/{uid}/art/{sha256}`); the game names its sheet in
-`users/{uid}/gameArt/{gameKey}`. `cloudArtIncoming` (functions/art.js) checks the name is the file's SHA-256 and the file a
-sheet-shaped PNG, keeps ONE copy as `art/{sha256}` however many accounts send it, gives the sender access and deletes the
-upload; storage.rules let an account read `art/{sha256}` only with its own access record, so nobody gets art they didn't
-send. `artSheets/{sha256}.refs` counts the accounts; `cloudArtAccessDeleted` drops the copy with the last one. The page
-draws a Pokémon from the sheet over its types' colours, else the coloured tile with its Dex number.
-
-**Local dev with real data**: `npm run dev` uses the real project (`website/.env`'s `PUBLIC_FIREBASE_*`). The dev server is
-its own auth domain over https (`astro.config.mjs` passes `/__/auth` / `/__/firebase` on to Firebase; a localhost
-certificate in `website/node_modules/.dev-cert/`, website/README.md's "Cloud pages on the dev server"), which needs
-`https://localhost:<port>/__/auth/handler` among the web OAuth client's redirect URIs and the https localhost origins in
-`storage-cors.json`. On the dev server a sign-in failure names its code; `/cloud/` asks for the authenticator code twice
-for an account that has one (Google, then the browser's device sign-in, which Identity Platform also gates).
-
-**Settings from the cloud** (the app's CLOUD SYNC > SETTINGS): SEND MY SETTINGS writes `SettingsFile.exportText` (the
-SETTINGS FILE's text) to `users/{uid}/settings/current` (`CloudApi.putSettings`, at most `CloudLimits.MAX_SETTINGS`
-characters, the rules check the size, the device and the time); USE CLOUD SETTINGS reads it and puts it back through
-`SettingsFile.importText`, then restarts. `cloud_*` prefs are `SettingsBackup.DEVICE_PREFIXES`: a device's own cloud setup
-never travels, in the cloud or in a file.
-
-**On the web, more**: SAVE HISTORY's SHOW WHAT CHANGED compares each version with the one before it
-(`src/lib/cloud/changes.js`: play time, money, badges, new Pokédex entries, Pokémon that joined / evolved / leveled / left,
-matched by personality + OT id); ACCOUNT's DOWNLOAD EVERY SAVE zips every game's newest save in the page
-(`src/lib/cloud/zip.js`, stored, ASCII names).
-
-**Friends and trades** (`functions/friends.js` pure, the calls in `functions/cloud.js`; `/cloud/#friends`): added by a
-10-character code only (`friendCodes/{code}` -> uid, `cloudFriendProfiles/{uid}` = code + the name friends see, both
-functions-only), `users/{uid}/friends/{fuid}` written on both sides by `addFriend` / `removeFriend` / `reportFriend`
-(`cloudReports`, the audit). A friend reads `users/{uid}/shared/{game}` (firestore.rules: the reader's own `cloudOk` + a
-friends doc), what the owner's page wrote from its save with SHOW TO FRIENDS (trainer, badges, play time, Pokédex count,
-party facts; refreshed when the page sees a newer head); sprites come from the viewer's own sheet for a game of the same
-title. Trades (`cloudTrades/{id}`, read by the two friends, written by `tradeOffer` / `tradeStep` only) are Gen 3 retail
-saves PC to PC, `src/lib/saves/gen3-trade.js` = Gen3Trade.kt's rules in JavaScript (keep in step) and
-`gen3-edit.js`'s `pcRecord` / `takeOut` / `receive` / `afterTrade` (UpdatePokedexForReceivedMon, the trade evolution and
-its rename, R/S's National Dex). Each page writes only its own save (`pushHead` over the head it read); the offer's
-state machine (`TRADE_STEPS`: escrow, offered, declined, returning, closed, accepting, accepted, done) is one transaction
-a step, so a take-back and an answer can't both happen, and a step a page didn't finish is settled by looking at the save
-(`holds`: the Pokémon is there or not). Unanswered offers go back after `TRADE_DAYS` (cloudDaily), finished ones are
-deleted 30 days later. Account deletion ends friendships on both sides and hands open offers back
-(`dropFriendships`). `firestore.indexes.json` has cloudTrades' (state, updatedAt) for cloudDaily.
-
-**ROM hacks trading between friends**: a hack's save trades with saves of the same hack only, its family in the offer
-as its shape's plus its rules' (`E:lazarus`, `FRLG:radical-red`: functions/friends.js' cleanGame already takes them). The
-rules are the hack's own (`Gen3CloudTrade.Side.rules`, gen3-trade.js' `side.rules`: its regional Pokédex, its mail,
-its trade evolutions with its own Everstone by name, EvolutionRenameMon by its own species names in the case the save
-has them); a randomized cart keeps retail's family. The app reads the hack with its cart (`CloudTrades.open`: retail
-by `GameTitles.isRetail`, else `SaveFileEdits.formatFor` on the cart), the website with its rules sheet
-(`trades.js`' `openSave(h, bytes, sheet)`, `recordOf`: a friend's record read as this game reads them). The app's own
-TRADE SAVES now uses the hack's regional Pokédex and mail too (`Gen3Trade.blocker`). `HackCloudTradeTest` trades two
-Lazarus saves and evolves one in Unbound; the website's `saves-gen3-hacks.test.js` trades each pair of saves of one hack
-it's given and evolves one in each hack, and `Gen3WebSheetTest` reads the website's trades back.
-
-**DS trades between friends (the app only)**: the website has no cart, so Gen 4 / 5 saves trade in the app
-(`shared/.../save/CloudTradeSave.kt`: one sealed type over Gen 3's `Gen3CloudTrade`, `Gen4SaveEditor` + `Gen4Trade.arrive`,
-`Gen5SaveEditor` + `Gen5Trade.arrive` with the partner for Gen 5's traded-for evolutions). `CloudTrades` opens an nds head with
-the cart found by `Cloud.cartFinder` (the library ROM whose key is the head's), `NdsArt.readSaveTables` / `readGen5SaveTables`.
-An offer's game carries its family (`DP` / `PT` / `HGSS` / `BW` / `B2W2`, a hack as `<family>:<hack>`) and `maxItem` (the
-game's last item id, so a held item the other game lacks is refused on the sending side); functions/friends.js takes
-136-byte records for them and `tradeStep`'s accepting checks both games are one generation (`generationOf`). The web's
-trade rows show "In the app" for them. `CloudTradeSaveTest` over the synthetic DS saves.
-
-**Tests of friends and trades end to end**: `npm run test:e2e` (website/; Java and the firebase CLI) starts the auth,
-Firestore, Storage and functions emulators and runs `test/e2e/`: three invited accounts signed in as devices, built Gen 3
-saves (`test/gen3-synthetic.js`), friends by code, SHOW TO FRIENDS, a trade both ways (evolutions on arrival included), a
-take-back, the races between a take-back and an answer, a page closed halfway, removing / reporting a friend and a new
-code, through the page's own steps (`src/lib/cloud/trades.js`) and the real rules and functions. It writes
-`functions/.env.demo-pokedaisy` (a stand-in CLOUD_OWNER_EMAIL) so the emulators don't stop to ask for it.
-
-**Plans from Patreon** (`functions/patreon.js`, `patreonWebhook`): Patreon's member webhook (triggers members:create /
-update / delete and members:pledge:*, URL `https://us-central1-pokedaisy.cloudfunctions.net/patreonWebhook`) is checked
-against `cloudConfig/patreon.webhookSecret` (the webhook's secret, put in the Firestore console; functions-only like the
-rest of cloudConfig) and its `plans` map (`{ "<tier title or tier id>": "basic" }`). A pledge at a mapped tier puts the
-patron's Patreon email on the member list at that plan (their cloud sign-in must use that email; the admin page can fix
-anyone by hand); leaving moves an entry Patreon made to `free` (saves kept, the free time counted from the first
-sign-in). An entry the admin removed is never let back in by a pledge. Without the document the webhook answers 503 and
-changes nothing.
-
-**Setup (once, the owner)**:
-1. Firebase console: Authentication on, upgraded to Identity Platform (blocking functions, TOTP); providers Google and
-   Email link only (no email / password, no anonymous); authorized domain `pokedaisy.com`.
-2. Google Cloud: Android OAuth clients for `com.pokedaisy.app` (release key SHA-1) and `com.pokedaisy.app.dev` (debug key);
-   the web client id goes in `google.webClientId`. API keys: an Android one restricted to the app and to Identity Toolkit +
-   Token Service, a web one restricted to pokedaisy.com.
-3. Storage: the default bucket in us-central1, with `website/storage-cors.json` as its CORS (the website's downloads need it:
-   `gcloud storage buckets update gs://<bucket> --cors-file=website/storage-cors.json`; without it /cloud/ can't read a save).
-   Firestore TTL policies on `linkRequests.expireAt`, `rateLimits.expireAt`
-   and the `versions` collection group's `expireAt`.
-4. IAM: `iamcredentials.googleapis.com` on, the functions' service account given *Service Account Token Creator* (custom
-   tokens), and the Storage service agent (`service-<number>@gcp-sa-firebasestorage.iam.gserviceaccount.com`) given
-   `roles/firebaserules.firestoreServiceAgent` (Storage rules reading Firestore; without it every upload is refused). App Check: a reCAPTCHA Enterprise key for pokedaisy.com (`PUBLIC_RECAPTCHA_SITE_KEY`).
-5. Set the `CLOUD_OWNER_EMAIL` param (the deploy asks for it), then
-   `firebase deploy --only firestore:rules,firestore:indexes,storage,functions`.
-6. A Cloud Billing budget ($10 / $25) publishing to the Pub/Sub topic `cloud-budget` (the kill switch).
-7. `cd website/functions && GOOGLE_CLOUD_QUOTA_PROJECT=pokedaisy node set-admin.mjs you@example.com` (Node 22.23+) (puts you on the list), sign in once on
-   pokedaisy.com/admin/cloud/ (enrol the authenticator there), run it again with `--enable`. Add members on the admin page.
-8. Patreon (when the paid plan opens): the webhook above on the creator page, then `cloudConfig/patreon` =
-   `{ webhookSecret: "<the webhook's secret>", plans: { "<tier title>": "basic" } }` in the Firestore console.
-9. GitHub: the app secrets above for releases; the website's `PUBLIC_FIREBASE_API_KEY`, `PUBLIC_FIREBASE_STORAGE_BUCKET`,
-   `PUBLIC_FIREBASE_APP_ID`, `PUBLIC_RECAPTCHA_SITE_KEY` as variables of the `website` environment.
+**The server and the web pages** live in a private repo (`pokedaisy-cloud`, gitlab.com/pokedaisy, since 2026-11-27): the
+Cloud Functions (their own codebase, `cloud`), Firestore's and Storage's rules (Firestore takes one rules file: the cloud repo
+puts its block in at `website/firestore.rules`' `// @cloud-rules` line and deploys the whole file, so never deploy
+Firestore's rules from here), the admin page and the players' pages on `cloud.pokedaisy.com` (a hosting site of the same
+project; `website/firebase.json` redirects `/cloud/`, `/link/` and `/admin/cloud/` there, the `#hash` kept). This repo is
+that one's submodule. What the app must keep in step with it: the REST calls and Firestore paths in `FirebaseCloudApi`
+(and `FakeCloud`'s copy of the rules), `CloudLimits` (the cloud repo's test reads this file and fails when its
+`cloud-limits.js` differs), the rules sheet (`Gen3WebSheet.VERSION`; its JavaScript readers are tested there against
+`Gen3WebSheetTest`'s output, `WEB_SHEET_OUT`), the sprite sheets (`CloudArt`) and the trades' steps (`CloudTrades`,
+`Gen3CloudTrade`, `CloudTradeSave`). A change to any of them goes in both repos, the server's first (it must still take
+the released apps' calls).
 
 **Also in the app**: FIRST SYNC (`SyncState.confirmed`: nothing syncs on a device until the player saw the dry run,
 `CloudSync.preview`, and pressed START SYNC); one synced copy per game per device (`SyncState.Game.path`, SYNC THIS COPY);

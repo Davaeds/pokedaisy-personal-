@@ -45,6 +45,15 @@ class FramePacerTest {
     }
 
     @Test
+    fun pacesNdsGamesAtNdsFps() {
+        val pacer = FramePacer(FramePacer.NDS_FPS)
+        val frames = run(60.0, 60.0, pacer)
+        assertTrue(frames.all { it in 0..1 }, "never two DS frames a 60 Hz refresh")
+        val total = frames.sum()
+        assertTrue(kotlin.math.abs(total - FramePacer.NDS_FPS * 60) <= 2, "$total DS frames in a minute")
+    }
+
+    @Test
     fun aLongGapIsNotOwed() {
         val pacer = FramePacer()
         pacer.framesAt(0.0)

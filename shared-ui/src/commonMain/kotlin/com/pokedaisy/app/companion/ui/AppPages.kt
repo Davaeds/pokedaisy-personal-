@@ -77,7 +77,7 @@ fun SetupRomsPage(s: SetupRomsModel, m: GbaTextMetrics, small: GbaTextMetrics, o
     Heading(tr(if (s.linked) "YOUR ROMS FOLDERS" else "ADD GAMES"), m)
     Para(
         if (s.linked) tr("Pick the folders you keep your games in. PokéDaisy adds every game from them that the second screen supports, plays them right where they are (nothing is copied), and looks for new ones each time you open the app.")
-        else tr("Add your own GBA or Game Boy ROMs from Files. Copies are kept in PokeDaisy's folder."),
+        else tr("Add your own GBA, DS or Game Boy ROMs from Files. Copies are kept in PokeDaisy's folder."),
         small,
     )
     if (s.linked) Para(
@@ -278,14 +278,14 @@ val PAGE_GAP = 16.dp
 fun AppPageTitle(title: String, m: GbaTextMetrics, onBack: (() -> Unit)? = null,
                  home: Boolean = false, onHelp: () -> Unit = {},
                  /** Along the screen's top edge (the top-screen Settings: [LibraryHeaderBar]), not a window in the page. */
-                 docked: Boolean = false) {
+                 docked: Boolean = false) { KeepCaps {
     if (docked) {
         if (home) LibraryHeaderBar("POKéDAISY", m) {
             LibraryHeaderIcon(LibraryIcons.HelpOutline, tr("Help"), m, onClick = onHelp)
         } else LibraryHeaderBar(title, m, onBack = onBack, logo = false)
         // The library's and TOOLS' gap under the header (LibraryFrame's headerGap), so the pages line up.
         Spacer(Modifier.height(m.u * 8))
-        return
+        return@KeepCaps
     }
     if (home) {
         OptionTitleWindow("POKéDAISY", m,
@@ -298,7 +298,7 @@ fun AppPageTitle(title: String, m: GbaTextMetrics, onBack: (() -> Unit)? = null,
         OptionTitleWindow(title, m, onBack = onBack)
         Spacer(Modifier.height(m.u * 4))
     }
-}
+}}
 
 object AppLinks {
     /** The project's home (the source and every release are there since GitHub's went, 2026-11-26). */

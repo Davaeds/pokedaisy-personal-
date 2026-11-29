@@ -79,6 +79,11 @@ class Prefs(
         set(v) = p.edit().putInt("library_view", v).apply()
 
     /** 0 = list, 1 = grid — Library screen's view-mode toggle. */
+    /** The library's size steps per LIBRARY VIEW (R3 cycles them, [com.pokedaisy.app.companion.LibrarySizes]): "view:step,...". */
+    var librarySizes: String
+        get() = p.getString("library_sizes", "") ?: ""
+        set(v) = p.edit().putString("library_sizes", v).apply()
+
     var libraryViewMode: Int
         get() = p.getInt("library_view_mode", 0).let { if (!com.pokedaisy.app.companion.FlaggedFeatures.modernLook && it > 1) 0 else it }
         set(v) = p.edit().putInt("library_view_mode", v).apply()
@@ -104,6 +109,17 @@ class Prefs(
     var raToken: String?
         get() = p.getString("ra_token", null)
         set(v) = p.edit().putString("ra_token", v).apply()
+
+    /** RAOfflineProxy (achievements/RaOfflineProxy.kt): the proxy app the player chose to use, pinned as
+     * `package:signing certificate digest` ([com.pokedaisy.app.companion.RaProxy.parsePin]), so an app put in its
+     * place by someone else is never sent the login. Null = not chosen. */
+    var raProxyPin: String?
+        get() = p.getString("ra_proxy_pin", null)
+        set(v) = p.edit().putString("ra_proxy_pin", v).apply()
+    /** The player said no to using RAOfflineProxy: not asked again (until its app is replaced by another signer). */
+    var raProxyDeclined: Boolean
+        get() = p.getBoolean("ra_proxy_declined", false)
+        set(v) = p.edit().putBoolean("ra_proxy_declined", v).apply()
 
     /** Achievement popups (Settings > RetroAchievements): unlocks, game complete, leaderboards
      * and the connection notices. Off also mutes the unlock fanfare. */
@@ -800,6 +816,12 @@ class Prefs(
         get() = p.getBoolean("ds_bottom_companion", false)
         set(v) = p.edit().putBoolean("ds_bottom_companion", v).apply()
 
+    /** [dsBottomCompanion] for Mystery Dungeon: Explorers, kept apart: those games play on the DS's lower screen (the upper
+     * one is often black), so they start on the game whatever the Pokémon games were left on (the user's report, 2026-11-29). */
+    var dsBottomCompanionPmd: Boolean
+        get() = p.getBoolean("ds_bottom_companion_pmd", false)
+        set(v) = p.edit().putBoolean("ds_bottom_companion_pmd", v).apply()
+
     /** DS TOUCH SCREEN: a DS game's touch screen on the second display at its own 4:3 with the COMPANION bar under it
      *  (ORIGINAL, false), or stretched over the whole display with a tab for the switch (STRETCH, true). */
     var dsTouchFill: Boolean
@@ -986,6 +1008,31 @@ class Prefs(
         get() = p.getString("hidden_roms", null)?.split("\n")?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
         set(v) = p.edit().putString("hidden_roms", v.joinToString("\n")).apply()
 
+    /** Game kits the player turned off (by kit id): kept, not read (docs/plans/game-kits.md). */
+    var gameKitsOff: Set<String>
+        get() = p.getString("game_kits_off", null)?.split("\n")?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
+        set(v) = p.edit().putString("game_kits_off", v.joinToString("\n")).apply()
+
+    /** OFFICIAL KITS AUTO: the library fetches our signed kits now and then (OfficialKitSync); off, it doesn't. */
+    var officialKitsAuto: Boolean
+        get() = p.getBoolean("official_kits_auto", true)
+        set(v) = p.edit().putBoolean("official_kits_auto", v).apply()
+
+    /** When the official kits' list was last read (ms). */
+    var officialKitsCheckedAt: Long
+        get() = p.getLong("official_kits_checked", 0L)
+        set(v) = p.edit().putLong("official_kits_checked", v).apply()
+
+    /** The first-import notice about kits was accepted (I UNDERSTAND): shown once. */
+    var gameKitsNoticeSeen: Boolean
+        get() = p.getBoolean("game_kits_notice", false)
+        set(v) = p.edit().putBoolean("game_kits_notice", v).apply()
+
+    /** Blocked games the player chose to play with a kit anyway, by kit id (the block's notice is shown once a kit). */
+    var gameKitsBlockSeen: Set<String>
+        get() = p.getString("game_kits_block_seen", null)?.split("\n")?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
+        set(v) = p.edit().putString("game_kits_block_seen", v.joinToString("\n")).apply()
+
     /** The player's favorite games (by path): first in the library whatever its order, a star on each. */
     var favoriteRoms: Set<String>
         get() = libraryList(p.getString("favorite_roms", null)).toSet()
@@ -1146,6 +1193,16 @@ class Prefs(
     var appView: Int
         get() = if (!com.pokedaisy.app.companion.FlaggedFeatures.modernLook) 0 else p.getInt("app_view", 0)
         set(v) = p.edit().putInt("app_view", v).apply()
+
+    /** [com.pokedaisy.app.companion.FirstLook] has run: this install's starting view and one-time asks are decided. */
+    var lookSettled: Boolean
+        get() = p.getBoolean("look_settled", false)
+        set(v) = p.edit().putBoolean("look_settled", v).apply()
+
+    /** CUSTOMIZE's one-time ask on the Library ([com.pokedaisy.app.companion.FirstLook]): ASK_DUE, ASK_LATER or ASK_DONE. */
+    var customizeAsk: Int
+        get() = p.getInt("customize_ask", com.pokedaisy.app.companion.FirstLook.ASK_DONE)
+        set(v) = p.edit().putInt("customize_ask", v).apply()
 
     /** The VIEW picker (AppViewIntro) was answered, or this install never needed it. */
     var appViewAsked: Boolean

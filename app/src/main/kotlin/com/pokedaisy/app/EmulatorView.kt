@@ -307,20 +307,29 @@ class EmulatorView(context: Context) : GLSurfaceView(context) {
         }
     }
 
+    /** Bug reports' frame path (EmulatorEngine's `path` line): frames handed to the GL thread as the plain frame, as
+     * EXPAND's window, through DS RESOLUTION's SurfaceTexture, and frames left out (EXPAND: not drawn). Emu thread. */
+    @Volatile var publishedPlain = 0L
+    @Volatile var publishedWide = 0L
+    @Volatile var publishedGpu = 0L
+    @Volatile var publishSkipped = 0L
+
     /** Emu thread, right after a frame has run: hands the finished frame to the GL thread - the
      * wide one when the core drew it ([MgbaCore.pkWideWidth]), with the window it shows. */
     fun publishFrame() {
         try {
             // A fast-forward frame the window wasn't drawn for: the screen keeps the last one (never a plain frame between).
-            if (wide && MgbaCore.pkWideSkipped()) return
+            if (wide && MgbaCore.pkWideSkipped()) { publishSkipped++; return }
             if (gpuFrames && MgbaCore.pkNdsGlPresented()) {
                 // The core put it into the SurfaceTexture: the window it shows (EXPAND's), or the plain screen.
                 renderer.publishGpu(if (wide) camera.current else null)
+                publishedGpu++
                 return
             }
             val w = MgbaCore.pkWideWidth()
             val win = camera.current
-            if (w > 0 && win != null) renderer.publish(w, MgbaCore.pkWideHeight(), win) else renderer.publish(0, 0, null)
+            if (w > 0 && win != null) { renderer.publish(w, MgbaCore.pkWideHeight(), win); publishedWide++ }
+            else { renderer.publish(0, 0, null); publishedPlain++ }
         } catch (t: Exception) {
             // Whatever went wrong with the window, the game's own frame still goes up.
             Log.e("pokedaisy", "WIDE frame not published", t)
@@ -580,6 +589,11 @@ class EmulatorView(context: Context) : GLSurfaceView(context) {
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) = synchronized(lock) {
             // A new context: everything made in the old one is gone with it.
             GLES20.glClearColor(0f, 0f, 0f, 1f)
+            // For bug reports: which GPU and driver drew the game (a new context per SWAP SCREENS / resume).
+            Diagnostics.glContext(
+                GLES20.glGetString(GLES20.GL_RENDERER), GLES20.glGetString(GLES20.GL_VERSION),
+                GLES20.glGetString(GLES20.GL_SHADING_LANGUAGE_VERSION),
+            )
             plain = Program(ScreenShaders.PLAIN)
             pixels = Program(ScreenShaders.PIXELS)
             colorProgram = Program(ScreenShaders.GBA_COLOR)

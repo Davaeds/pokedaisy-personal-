@@ -19,12 +19,13 @@ fun gamePanelLayout(
     style: TouchControlsStyle? = null,
     sidePanel: SidePanelState = SidePanelState(enabled = true, open = true, window = false, docked = true),
     portraitRatio: Float = PortraitLayout.DEFAULT_RATIO, portraitHidden: Boolean = false,
+    ds: Boolean = false,
 ): TouchStage {
     val w = width.coerceAtLeast(0f)
     val h = height.coerceAtLeast(0f)
     // Book mode uses left/right pages even when the enclosing window is taller than wide, as on Android.
     val portrait = h >= w && !(sidePanel.enabled && sidePanel.book != null)
-    val aspect = if (gameBoy) 160f / 144 else 1.5f
+    val aspect = if (ds) com.pokedaisy.app.companion.DsLayouts.ASPECT else if (gameBoy) 160f / 144 else 1.5f
     if (portrait) {
         val strip = if (controlsVisible && underGame && style != null && w > 0f) TouchGeometry.naturalHeight(style, w, dp, gameBoy) else 0
         val a = PortraitLayout.arrange(w.roundToInt(), h.roundToInt(), (w / aspect).roundToInt(),
@@ -33,7 +34,7 @@ fun gamePanelLayout(
         val gw = gh * aspect
         val area = if (controlsVisible) Rect(0f, a.padTop.toFloat(), w, a.padBottom.toFloat()) else Rect(0f, h, w, h)
         return TouchStage(w, h, dp, true, Rect((w - gw) / 2, 0f, (w + gw) / 2, gh), area,
-            if (portraitHidden) null else Rect(0f, a.companionTop.toFloat(), w, (a.companionTop + a.companionHeight).toFloat()), aspect, gameBoy)
+            if (portraitHidden) null else Rect(0f, a.companionTop.toFloat(), w, (a.companionTop + a.companionHeight).toFloat()), aspect, gameBoy, ds)
     }
     val side = sidePanel.arrange(w.roundToInt())
     val column = (w - side.gameRightMargin).coerceAtLeast(0f)
@@ -46,5 +47,5 @@ fun gamePanelLayout(
     }
     return TouchStage(w, h, dp, false, Rect((column - gw) / 2, (h - gh) / 2, (column + gw) / 2, (h + gh) / 2),
         Rect(0f, 0f, (w - side.controlsRightMargin).coerceAtLeast(0f), if (controlsVisible) h else 0f),
-        companion, aspect, gameBoy)
+        companion, aspect, gameBoy, ds)
 }

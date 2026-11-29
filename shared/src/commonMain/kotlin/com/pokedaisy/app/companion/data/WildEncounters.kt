@@ -85,6 +85,19 @@ object WildEncounters {
     }
 
     /**
+     * The switch the code at ROM offset [o] reads, by any of [find]'s shapes starting there: agbcc's StandardWildEncounter,
+     * or gcc's / CFRU's `ldr` of the switch. A game kit's place ([com.pokedaisy.app.companion.kits.KitFeatures]); 0 = none.
+     */
+    fun findAt(rom: LittleEndianReader, o: Int): Long {
+        matchAt(rom, o, FIRERED)?.let { return it }
+        matchAt(rom, o, EMERALD)?.let { return it }
+        if (o < 0 || o + 2 * 28 > rom.limit() || u16(rom, o) shr 11 != 0b01001) return 0L
+        gccRead(rom, o)?.let { return it }
+        val p = pool(rom, o) ?: return 0L
+        return if (p in 0x02000000L until 0x02040000L && cfruRead(rom, o)) p else 0L
+    }
+
+    /**
      * gcc's StandardWildEncounter at [o]: `ldr rA, =switch; ldrb rB, [rA]`, up to six lines of argument shuffling,
      * `cmp rB, #1` and its branch, the header lookup's call within the next eleven lines (Elite Redux 2.65.4.1b reads the
      * player's coordinates first: nine lines), 0xFFFF (HEADER_NONE) loaded within three after it and compared with the

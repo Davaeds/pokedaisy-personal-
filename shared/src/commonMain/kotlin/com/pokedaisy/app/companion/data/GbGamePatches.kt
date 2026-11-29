@@ -1,7 +1,7 @@
 package com.pokedaisy.app.companion.data
 
 /**
- * GAMEPLAY's ROM options on the Game Boy games (2026-11-18): INSTANT TEXT, REUSABLE TMS, FIELD POISON, EXP SHARE and LOW HP BEEP, each one small edit of
+ * GAMEPLAY's ROM options on the Game Boy games (2026-11-18): INSTANT TEXT, REUSABLE TMS, FIELD POISON, EXP SHARE, LOW HP BEEP and LEVEL CAP, each one small edit of
  * the cart's own code, found by its shape (pret's pokered / pokeyellow / pokegold / pokecrystal), every one unique in the cart
  * or none. Patched like the GBA's (`pk_cheats_patch`): only where the cart holds the shape, the cart's bytes kept for the
  * Poller's hash; addresses are [TAG] + the cart offset (bank * 0x4000 + the address in its bank).
@@ -28,6 +28,18 @@ package com.pokedaisy.app.companion.data
  *   (surfing above all), and says "bike" for walking only while the joypad byte (Gen 1's hJoyHeld from DoBikeSpeedup's
  *   Cycling Road check, Gen 2's hJoyDown from .GetDPad) has B. It goes at the very end of the hook's bank (bank 0 for
  *   Gen 1: its caller is home code), in the cart's padding, which its write checks is still there.
+ * - LEVEL CAP ([levelCap], 2026-11-27): GainExperience's / GiveExperiencePoints' party loop (`ld a, [hli]; or [hl]; jp z,
+ *   .next_mon`, the HP check) jumps to a trampoline 130 bytes before the battle bank's end that also skips a Pokémon at the
+ *   cap, and the `ld d, MAX_LEVEL` before CalcExperience / CalcExpAtLevel (Gen 2's AnimateExpBar's too) takes the cap: one
+ *   under it stops at the cap's EXP. Not in Japanese Green (no padding there).
+ * - NO HMS NEEDED ([Found.hm], the other languages' carts: the English ones take [HmFreeGb]'s generated patch first): a
+ *   field move with the badge alone. Gen 1's DisplayFieldMoveMonMenu calls GetMonFieldMoves through a trampoline that,
+ *   after the Pokémon's own field moves, lists each HM whose badge is in (CUT Cascade, FLY Thunder, SURF Soul, STRENGTH
+ *   Rainbow, FLASH Boulder), up to the menu's four rows, with the cart's own names and columns (FieldMoveDisplayData); the
+ *   game's handlers then run as for a Pokémon that knows it. Gen 2's CheckPartyMove, which every A press at a tree, a
+ *   boulder, the water, a whirlpool or a waterfall asks after its badge check, answers the first Pokémon that isn't an egg
+ *   when nobody knows an HM; Headbutt and Rock Smash are TMs there and keep the game's rule; its party menu also gets FLY
+ *   and FLASH once their badges are in, as the English carts' does. Neither asks for the HM in the bag.
  *
  * Found in Red, Blue, Yellow (every language), Gold, Silver, Crystal (rev 0, rev 1, Australia) and the hacks on that code
  * (Brown, Yellow Legacy, Crystal Clear, Crystal Legacy), and in Japanese Green's English translation (no RUNNING SHOES or EXP SHARE
@@ -38,7 +50,8 @@ object GbGamePatches {
     const val TAG = 0x10000000L
 
     class Found(val tms: List<ReusableTms.Site>, val text: InstantText.Patch?, val beep: InstantText.Patch?, val poison: InstantText.Patch? = null,
-                val exp: ExpShare.Found? = null, val run: InstantText.Patch? = null)
+                val exp: ExpShare.Found? = null, val run: InstantText.Patch? = null, val cap: LevelCap.Found? = null,
+                val hm: HmFree.Patch? = null)
 
     private const val ANY = -1
     private val TEXT = sig("fa????cb??c0fa????cb??c8")
@@ -95,6 +108,33 @@ object GbGamePatches {
     // Gen 2's .BikeCheck and .GetDPad (`ldh a, [hJoyDown]; ld [wCurInput], a`, then the downhill bike's own code).
     private val RUN_GS = sig("fa????fe01c8fe02c9")
     private val RUN_GS_DPAD = sig("f0??ea????21????cb??c84fe6f0c079f680ea????c9")
+    // NO HMS NEEDED, Gen 1. DisplayFieldMoveMonMenu's start: `xor a; ld hl, wFieldMoves; ld [hli], a` five times (the four
+    // moves and wNumFieldMoves), `ld [hl], n` (wFieldMovesLeftmostXCoord), `call GetMonFieldMoves; ld a, [wNumFieldMoves]`.
+    private val HM1_MENU = sig("af21????222222222236??cd????fa????")
+    // GetMonFieldMoves' look-up: `inc de; ld hl, FieldMoveDisplayData; ld a, [hli]; cp $ff; jr z; cp b; jr z`.
+    private val HM1_TABLE = sig("1321????2afeff28??b828")
+    // StartMenu_Pokemon.choseOutOfBattleMove: `ld a, [hli]; ld h, [hl]; ld l, a; ld a, [wObtainedBadges]; jp hl`.
+    private val HM1_BADGES = sig("2a666ffa????e9")
+    /** The HMs (move id) and each one's badge bit in wObtainedBadges (start_sub_menus.asm's checks), the game's order. */
+    private val GEN1_HMS = listOf(0x0F to 0x02, 0x13 to 0x04, 0x39 to 0x10, 0x46 to 0x08, 0x94 to 0x01)
+    // Gen 2's CheckPartyMove: `ld e, 0; xor a; ld [wCurPartyMon], a`, the party loop (wPartySpecies, EGG, wPartyMon1Moves,
+    // AddNTimes, the four moves against d), .yes (`ld a, e; ld [wCurPartyMon], a; xor a; ret`) and .no (`scf; ret`).
+    private val HM2 = sig("1e00afea????4b060021????097ea728??feff28??fe??28??01300021????7bcd????06042aba28??0520f91c18??7bea????afc937c9")
+    private const val HM2_SPECIES = 10
+    private const val HM2_EGG = 22
+    private const val HM2_YES = 47
+    /** pokecrystal's HMs (constants/move_constants.asm): CUT, FLY, SURF, STRENGTH, WATERFALL, FLASH, WHIRLPOOL. */
+    private val GEN2_HMS = intArrayOf(0x0F, 0x13, 0x39, 0x46, 0x7F, 0x94, 0xFA)
+    // Gen 2's GetMonSubmenuItems: `ld a, [wCurPartySpecies]; cp EGG; jr z, .egg; ld a, [wLinkMode]; and a; jr nz, .skip_moves`,
+    // the moves loop (`ld a, MON_MOVES; call GetPartyParamLocation; ...; call AddMonMenuItem`), then .skip_moves'
+    // `ld a, MONMENUITEM_STATS; call AddMonMenuItem; ld a, MONMENUITEM_SWITCH; call AddMonMenuItem`.
+    private val HM2_MENU = sig("fa????fefd28??fa????a720??3e02cd????545d0e04c5d51aa728??e5cd????e130??cd????d113c10d20??3e0fcd????3e10cd????")
+    private const val HM2_MENU_LINK = 8
+    private const val HM2_MENU_ADD = 36
+    private const val HM2_MENU_STATS = 44
+    // AddMonMenuItem: `push hl; push de; push af; ld a, [wMonSubmenuCount]; ld e, a; inc a; ld [wMonSubmenuCount], a;
+    // ld d, 0; ld hl, wMonSubmenuItems; add hl, de; pop af; ld [hl], a; pop de`.
+    private val HM2_ADD = sig("e5d5f5fa????5f3cea????160021????19f177d1")
 
     /** What [rom] (a whole Game Boy cart) has; null for anything that isn't one. */
     fun find(rom: ByteArray): Found? {
@@ -133,7 +173,242 @@ object GbGamePatches {
             if (flags !in 0xC000..0xDFFF) null
             else ExpShare.Found(addr, full, width = 1, battle = battle, modern = modern)
         }
-        return Found(tms, text, beep, poisonPatch, exp, runPatch(rom, ::one))
+        // NO HMS NEEDED only on the carts it was tried in: the hacks on this code (PureRed / PureBlue, Yellow Legacy, Crystal
+        // Legacy, the Gen II Graphics builds) match its pieces too, but nobody has played them with it.
+        val hm = if (sha1(rom).hex() in HM_CARTS) hmGen1(rom, ::one) ?: hmGen2(rom, ::one) else null
+        return Found(tms, text, beep, poisonPatch, exp, runPatch(rom, ::one), levelCap(rom), hm)
+    }
+
+    /** The carts [Found.hm] is built for: the German, French, Italian and Spanish Red, Blue, Yellow, Gold, Silver and Crystal
+     * (the English ones take [HmFreeGb]'s generated patch). */
+    private val HM_CARTS: Set<String> by lazy {
+        with(TelemetrySampler) {
+            setOf(RED_DE_SHA1, BLUE_DE_SHA1, RED_FR_SHA1, BLUE_FR_SHA1, RED_IT_SHA1, BLUE_IT_SHA1, RED_ES_SHA1, BLUE_ES_SHA1,
+                YELLOW_DE_SHA1, YELLOW_FR_SHA1, YELLOW_IT_SHA1, YELLOW_ES_SHA1, CRYSTAL_DE_SHA1, GOLD_DE_SHA1, SILVER_DE_SHA1) +
+                GEN2_EUROPE_SHA1S
+        }
+    }
+
+    // A cart offset's CPU address while its bank is mapped (bank 0 at 0000-3FFF, the others at 4000-7FFF), and back.
+    private fun cpuOf(off: Int) = if (off < 0x4000) off else 0x4000 + off % 0x4000
+    private fun offIn(bank: Int, cpu: Int) = if (cpu < 0x4000) cpu else bank * 0x4000 + cpu - 0x4000
+    private fun lohi(v: Int) = listOf(v and 0xFF, v shr 8)
+
+    /** The trampoline at [at] first, then the hook to it, so the hook never lands on a half-written trampoline; 4 bytes at
+     * most a piece (pk_cheats_patch), each checking its own bytes. */
+    private fun hmPatch(rom: ByteArray, at: Int, t: List<Int>, hook: Int, hookBytes: List<Int>): HmFree.Patch {
+        fun pieces(off: Int, v: List<Int>) = (v.indices step 4).map { i ->
+            val n = minOf(4, v.size - i)
+            InstantText.Write(TAG + off + i, rom.copyOfRange(off + i, off + i + n), ByteArray(n) { v[i + it].toByte() })
+        }
+        return HmFree.Patch(pieces(at, t) + pieces(hook, hookBytes))
+    }
+
+    /** Where a [size]-byte trampoline goes in [bank]'s padding: 32 bytes clear of its end (RUNNING SHOES' trampoline takes
+     * the last 21 at most), in a run of at least size + 48; null where the cart has less. */
+    private fun placeHm(rom: ByteArray, bank: Int, size: Int): Int? {
+        val end = (bank + 1) * 0x4000
+        if (end > rom.size || run(rom, bank) < size + 48) return null
+        return end - 32 - size
+    }
+
+    /**
+     * NO HMS NEEDED, Gen 1 ([Found.hm]): DisplayFieldMoveMonMenu calls a trampoline in its bank's padding instead of
+     * GetMonFieldMoves. It calls GetMonFieldMoves, then adds each HM whose badge is in and that isn't listed yet while the
+     * list has room (wFieldMoves' four), with FieldMoveDisplayData's name index and leftmost column for it: the menu's box,
+     * cursor and handlers then take it as one of the Pokémon's own.
+     */
+    private fun hmGen1(rom: ByteArray, one: (IntArray) -> Int?): HmFree.Patch? {
+        fun u8(i: Int) = rom[i].toInt() and 0xFF
+        fun u16(i: Int) = u8(i) or (u8(i + 1) shl 8)
+        val menu = one(HM1_MENU) ?: return null
+        val moves = u16(menu + 2)
+        val num = u16(menu + 15)
+        if (num != moves + 4 || moves !in 0xC000..0xDFFF) return null
+        val getMoves = u16(menu + 12)
+        val bank = menu / 0x4000
+        val badges = one(HM1_BADGES)?.let { u16(it + 4) }?.takeIf { it in 0xC000..0xDFFF } ?: return null
+        // The look-up sits in GetMonFieldMoves, which the menu calls without a bank switch: its bank or bank 0.
+        val hit = one(HM1_TABLE)?.takeIf { it / 0x4000 == bank || it < 0x4000 } ?: return null
+        val table = offIn(hit / 0x4000, u16(hit + 2))
+        // FieldMoveDisplayData: move id, name index, leftmost column, to the $ff.
+        val display = HashMap<Int, Pair<Int, Int>>()
+        var i = table
+        while (i + 2 < rom.size && u8(i) != 0xFF && display.size < 32) { display[u8(i)] = u8(i + 1) to u8(i + 2); i += 3 }
+        val entries = GEN1_HMS.map { (move, badge) -> display[move]?.let { (name, x) -> listOf(badge, name, x) } ?: return null }
+        val size = 54 + entries.size * 3 + 1
+        val at = placeHm(rom, bank, size) ?: return null
+        val t = ArrayList<Int>()
+        t += listOf(0xCD) + lohi(getMoves)                                  // call GetMonFieldMoves
+        t += listOf(0xFA) + lohi(badges) + 0x4F                             // ld a, [wObtainedBadges]; ld c, a
+        t += listOf(0x21) + lohi(cpuOf(at + 54))                            // ld hl, the HMs below
+        t += listOf(0xFA) + lohi(num) + listOf(0xFE, 0x04, 0xD0)            // .next: ld a, [wNumFieldMoves]; cp 4; ret nc
+        t += listOf(0x2A, 0xA7, 0xC8, 0xA1)                                 // ld a, [hli]; and a; ret z (the end); and c (its badge)
+        t += listOf(0x2A, 0x46, 0x23, 0x28, (10 - 25) and 0xFF)             // ld a, [hli]; ld b, [hl]; inc hl; jr z, .next
+        t += listOf(0xE5, 0x57, 0x21) + lohi(moves)                         // push hl; ld d, a; ld hl, wFieldMoves
+        t += listOf(0x2A, 0xA7, 0x28, 5, 0xBA, 0x28, 14, 0x18, (30 - 39) and 0xFF) // .dup: the first free one, or listed already
+        t += listOf(0x2B, 0x72, 0x21) + lohi(num)                           // .free: dec hl; ld [hl], d; ld hl, wNumFieldMoves
+        t += listOf(0x34, 0x23, 0x7E, 0xB8, 0x38, 1, 0x70)                  // inc [hl]; inc hl; the leftmost column = min(it, b)
+        t += listOf(0xE1, 0x18, (10 - 54) and 0xFF)                         // .skip: pop hl; jr .next
+        check(t.size == 54)
+        entries.forEach { t += it }                                         // badge bit, name index, leftmost column
+        t += 0
+        check(t.size == size)
+        return hmPatch(rom, at, t, menu + 11, listOf(0xCD) + lohi(cpuOf(at)))
+    }
+
+    /**
+     * NO HMS NEEDED, Gen 2 ([Found.hm]): CheckPartyMove's first three bytes (`ld e, 0; xor a`) jump to a trampoline near
+     * the end of its bank, which runs the game's own check (from its `ld [wCurPartyMon], a`, with e and a set as it would)
+     * and keeps its answer when someone knows the move. Else, for an HM, it walks the party as the game does and hands the
+     * first Pokémon that isn't an egg to the game's own .yes (wCurPartyMon = it, no carry); a TM or a party of eggs gets the
+     * game's carry. d (the move) comes back from the game's check untouched.
+     */
+    private fun hmGen2(rom: ByteArray, one: (IntArray) -> Int?): HmFree.Patch? {
+        val f = one(HM2) ?: return null
+        fun u8(i: Int) = rom[i].toInt() and 0xFF
+        val size = 8 + GEN2_HMS.size * 4 + 2 + 25 + 2
+        val at = placeHm(rom, f / 0x4000, size) ?: return null
+        val t = ArrayList<Int>()
+        t += listOf(0x1E, 0x00, 0xAF, 0xCD) + lohi(cpuOf(f + 3)) + listOf(0xD0, 0x7A)  // ld e, 0; xor a; call the check; ret nc; ld a, d
+        val hm = t.size + GEN2_HMS.size * 4 + 2
+        GEN2_HMS.forEach { id -> t += listOf(0xFE, id, 0x28, hm - (t.size + 4)) }      // cp HM; jr z, .hm
+        t += listOf(0x37, 0xC9)                                                         // scf; ret
+        check(t.size == hm)
+        val loop = hm + 2
+        val fail = loop + 23
+        t += listOf(0x1E, 0x00)                                                         // .hm: ld e, 0
+        t += listOf(0x4B, 0x06, 0x00, 0x21, u8(f + HM2_SPECIES), u8(f + HM2_SPECIES + 1), 0x09, 0x7E, 0xA7)
+        t += listOf(0x28, fail - (t.size + 2))                                          // and a; jr z, .fail
+        t += listOf(0xFE, 0xFF, 0x28, fail - (t.size + 4))                              // cp -1; jr z, .fail
+        t += listOf(0xFE, u8(f + HM2_EGG), 0xC2) + lohi(cpuOf(f + HM2_YES))             // cp EGG; jp nz, .yes
+        t += listOf(0x1C, 0x18, (loop - (t.size + 3)) and 0xFF)                         // inc e; jr .loop
+        check(t.size == fail)
+        t += listOf(0x37, 0xC9)                                                         // .fail: scf; ret
+        check(t.size == size)
+        val check = hmPatch(rom, at, t, f, listOf(0xC3) + lohi(cpuOf(at)))
+        // Both trampolines take their bank's same last bytes: the menu's only where it's another bank (it always is so far).
+        return hmMenu2(rom, one, notInBank = f / 0x4000)?.let { HmFree.Patch(check.writes + it.writes) } ?: check
+    }
+
+    /**
+     * NO HMS NEEDED, Gen 2's party menu: GetMonSubmenuItems' `ld a, MONMENUITEM_STATS; call AddMonMenuItem` becomes a call
+     * to a trampoline that adds FLY (STORMBADGE) and FLASH (ZEPHYRBADGE) when they aren't listed yet and leave room for
+     * the rest and CANCEL (fewer than 3 items so far), not in a link, then adds STATS as the game would. The menu's own
+     * handlers run them with their badge checks. The same code as the English carts' (scripts/hm_free_gb.asm's HmMenu2),
+     * its addresses read from the cart: wLinkMode from the routine, wMonSubmenuCount / wMonSubmenuItems from AddMonMenuItem,
+     * wJohtoBadges from the engine flags' table (its eight bits, then wKantoBadges' eight).
+     */
+    private fun hmMenu2(rom: ByteArray, one: (IntArray) -> Int?, notInBank: Int): HmFree.Patch? {
+        fun u8(i: Int) = rom[i].toInt() and 0xFF
+        fun u16(i: Int) = u8(i) or (u8(i + 1) shl 8)
+        val m = one(HM2_MENU) ?: return null
+        val bank = m / 0x4000
+        if (bank == notInBank) return null
+        val add = u16(m + HM2_MENU_ADD)
+        if (u16(m + HM2_MENU_STATS + 3) != add || add !in 0x4000..0x7FFF) return null
+        val addAt = offIn(bank, add)
+        if (addAt + HM2_ADD.size > rom.size || HM2_ADD.indices.any { HM2_ADD[it] != ANY && u8(addAt + it) != HM2_ADD[it] }) return null
+        val count = u16(addAt + 4)
+        val items = u16(addAt + 14)
+        if (u16(addAt + 9) != count || items != count + 1) return null
+        val link = u16(m + HM2_MENU_LINK)
+        val badges = johtoBadges(rom) ?: return null
+        val size = 55
+        val at = placeHm(rom, bank, size) ?: return null
+        val addFn = cpuOf(at + 31)
+        val t = ArrayList<Int>()
+        t += listOf(0xFA) + lohi(link) + listOf(0xA7, 0x20, 0x14)                       // ld a, [wLinkMode]; and a; jr nz, .done
+        t += listOf(0xFA) + lohi(badges) + listOf(0xCB, 0x6F, 0x3E, 0x02, 0xC4) + lohi(addFn) // bit STORMBADGE; FLY; call nz, .add
+        t += listOf(0xFA) + lohi(badges) + listOf(0xCB, 0x47, 0x3E, 0x06, 0xC4) + lohi(addFn) // bit ZEPHYRBADGE; FLASH; call nz, .add
+        t += listOf(0x3E, 0x0F, 0xC3) + lohi(add)                                       // .done: ld a, STATS; jp AddMonMenuItem
+        check(t.size == 31)
+        t += listOf(0x5F, 0xFA) + lohi(count) + listOf(0xFE, 0x03, 0xD0, 0x47)           // .add: ld e, a; 3 items or more: ret
+        t += listOf(0x21) + lohi(items) + listOf(0xA7, 0x28, 0x06)                       // ld hl, wMonSubmenuItems; none yet: .put
+        t += listOf(0x2A, 0xBB, 0xC8, 0x05, 0x20, 0xFA)                                 // listed already: ret
+        t += listOf(0x7B, 0xC3) + lohi(add)                                             // .put: ld a, e; jp AddMonMenuItem
+        check(t.size == size)
+        return hmPatch(rom, at, t, m + HM2_MENU_STATS, listOf(0xCD) + lohi(cpuOf(at)) + listOf(0x00, 0x00))
+    }
+
+    /** wJohtoBadges: the first engine-flags run of eight `dwb` entries on one address, bits 1 to 128, followed by the
+     * same on the next address (wKantoBadges). */
+    private fun johtoBadges(rom: ByteArray): Int? {
+        fun u8(i: Int) = rom[i].toInt() and 0xFF
+        fun u16(i: Int) = u8(i) or (u8(i + 1) shl 8)
+        fun run(i: Int, a: Int) = (0 until 8).all { u16(i + 3 * it) == a && u8(i + 3 * it + 2) == 1 shl it }
+        for (i in 0 until rom.size - 48) {
+            val a = u16(i)
+            if (a in 0xC000..0xDFFF && run(i, a) && run(i + 24, a + 1)) return a
+        }
+        return null
+    }
+
+    // LEVEL CAP. Gen 1's GainExperience: `ld a, [wLinkState]; cp LINK_STATE_BATTLING; ret z; call DivideExpDataByNumMonsGainingExp;
+    // ld hl, wPartyMon1; xor a; ld [wWhichPokemon], a`, then .partyMonLoop's `inc hl; ld a, [hli]; or [hl]; jp z, .nextMon`.
+    private val CAP1_LOOP = sig("fa????fe04c8cd????21????afea????232ab6ca????")
+    // Its EXP cut: `call GetMonHeader; ld d, MAX_LEVEL; callfar CalcExperience` (ld hl; ld b; call Bankswitch), then hExperience
+    // into b, c, d and `pop hl`.
+    private val CAP1_MAX = sig("cd????166421????06??cd????f0??47f0??4ff0??57e1")
+    // Gen 2's GiveExperiencePoints: `call .EvenlyDivideExpAmongParticipants; xor a; ld [wCurPartyMon], a; ld bc, wPartyMon1Species`,
+    // then .loop's `ld hl, MON_HP; add hl, bc; ld a, [hli]; or [hl]; jp z, .next_mon`.
+    private val CAP2_LOOP = sig("cd????afea????01????212200092ab6ca????")
+    // Its EXP cut: `push bc; ld d, MAX_LEVEL; callfar CalcExpAtLevel` (ld hl; ld a; rst FarCall); `pop bc; ld hl, MON_EXP + 2; add hl, bc`.
+    private val CAP2_MAX = sig("c5166421????3e??cfc121??0009")
+    // AnimateExpBar's: `ld d, MAX_LEVEL; callfar CalcExpAtLevel`, then hProduct into b, c, d and `ld hl, wTempMonExp + 2`.
+    private val CAP2_BAR = sig("166421????3e??cff0??47f0??4ff0??5721????")
+    // The level read after CalcLevel: `pop bc; ld hl, MON_LEVEL; add hl, bc; ld a, [hl]` (twice in the bank, both MON_LEVEL).
+    private val CAP2_LEVEL = sig("c121??00097e")
+    /** Gen 1's party_struct level (MON_LEVEL, 0x21) from .partyMonLoop's hl after `ld a, [hli]` (the struct + 2). */
+    private const val GEN1_LEVEL_FROM_HL = 0x1F
+    /** The trampoline's place: this far from its bank's end, between NO HMS NEEDED's / RUNNING SHOES' last ~100 bytes and
+     * EXP SHARE MODERN's routine (160 bytes and more from the end), should either be in the same bank. */
+    private const val CAP_FROM_END = 130
+
+    /**
+     * LEVEL CAP ([LevelCap.Found.gb]): the loop's HP check (`ld a, [hli]; or [hl]; jp z, .next`, 5 bytes) made a `jp` to a
+     * trampoline that runs it and then skips a Pokémon at the cap or past it to .next too, and the EXP cut's MAX_LEVEL made
+     * the cap (Gen 2's EXP bar's with it). All in one bank (the loop's), the trampoline in its padding; null where a part
+     * isn't there once (Japanese Green: no padding in its bank).
+     */
+    internal fun levelCap(rom: ByteArray): LevelCap.Found? {
+        fun u8(i: Int) = rom[i].toInt() and 0xFF
+        fun one(s: IntArray): Int? = hits(rom, s).singleOrNull()
+        fun cpu(off: Int) = if (off < 0x4000) off else 0x4000 + off % 0x4000
+        fun b(vararg v: Int) = ByteArray(v.size) { v[it].toByte() }
+        val gen1 = one(CAP1_LOOP)
+        val loop = gen1?.let { it + 17 } ?: one(CAP2_LOOP)?.let { it + 14 } ?: return null
+        val bank = loop / 0x4000
+        val maxes = if (gen1 != null) listOfNotNull(one(CAP1_MAX)?.let { it + 4 })
+            else listOfNotNull(one(CAP2_MAX)?.let { it + 2 }, one(CAP2_BAR)?.let { it + 1 })
+        if (maxes.size != (if (gen1 != null) 1 else 2) || maxes.any { it / 0x4000 != bank || u8(it) != 100 }) return null
+        val level = if (gen1 != null) null else hits(rom, CAP2_LEVEL).filter { it / 0x4000 == bank }.map { u8(it + 2) }.distinct().singleOrNull() ?: return null
+        val end = (bank + 1) * 0x4000
+        val size = if (gen1 != null) 22 else 18
+        val at = end - CAP_FROM_END
+        if (end > rom.size || run(rom, bank) < CAP_FROM_END) return null
+        // .next's address, from the hook's own `jp z`; the way back is right after the hook.
+        val next = u8(loop + 3) or (u8(loop + 4) shl 8)
+        val back = cpu(loop + 5)
+        val hook = b(0xC3, cpu(at) and 0xFF, cpu(at) shr 8, 0, 0)
+        fun pieces(off: Int, value: ByteArray) = (value.indices step 4).map { i ->
+            val n = minOf(4, value.size - i)
+            InstantText.Write(TAG + off + i, rom.copyOfRange(off + i, off + i + n), value.copyOfRange(i, i + n))
+        }
+        return LevelCap.Found(emptyList()) { cap ->
+            // ld a, [hli]; or [hl]; jp z, .next - the game's own check - then the level against the cap.
+            val hp = b(0x2A, 0xB6, 0xCA, next and 0xFF, next shr 8)
+            val t = hp + if (gen1 != null)
+                // push de; push hl; ld de, MON_LEVEL - 2; add hl, de; ld a, [hl]; pop hl; pop de; cp cap; jp nc, .next; jp back
+                b(0xD5, 0xE5, 0x11, GEN1_LEVEL_FROM_HL, 0, 0x19, 0x7E, 0xE1, 0xD1, 0xFE, cap, 0xD2, next and 0xFF, next shr 8,
+                    0xC3, back and 0xFF, back shr 8)
+            else
+                // ld hl, MON_LEVEL; add hl, bc; ld a, [hl]; cp cap; jp nc, .next; jp back (hl is loaded again after the check)
+                b(0x21, level!!, 0, 0x09, 0x7E, 0xFE, cap, 0xD2, next and 0xFF, next shr 8, 0xC3, back and 0xFF, back shr 8)
+            check(t.size == size)
+            // The trampoline first, then the jump to it, then the cuts: never a jump to half a trampoline.
+            pieces(at, t) + pieces(loop, hook) + maxes.map { InstantText.Write(TAG + it, byteArrayOf(100), byteArrayOf(cap.toByte())) }
+        }
     }
 
     /**

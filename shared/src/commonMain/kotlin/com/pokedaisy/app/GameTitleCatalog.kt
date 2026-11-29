@@ -37,6 +37,7 @@ object GameTitleCatalog {
     ) + com.pokedaisy.app.companion.data.RenegadePlatinum.V1_3_0_PATCH_SHA1S + com.pokedaisy.app.companion.data.HeartfeltGold.SHA1S +
         com.pokedaisy.app.companion.data.SacredGold.SACRED_GOLD_SHA1S + com.pokedaisy.app.companion.data.SacredGold.STORM_SILVER_SHA1S +
         com.pokedaisy.app.companion.data.Black2Redux.BLAZE_BLACK2_SHA1S + com.pokedaisy.app.companion.data.Black2Redux.VOLT_WHITE2_SHA1S +
+        com.pokedaisy.app.companion.data.BoundlessBlack2.V1_0_SHA1 +
         com.pokedaisy.app.companion.data.NDS_PORTS.map { it.sha1 }
 
     private val RETAIL: Map<String, String> = mapOf(
@@ -78,6 +79,8 @@ object GameTitleCatalog {
         // Blaze Black 2 / Volt White 2 Redux v1.4.1 (and their Classic / EVless patches), Black 2 / White 2 edited in place (Black2Redux).
         com.pokedaisy.app.companion.data.Black2Redux.BLAZE_BLACK2_SHA1S.associateWith { "Pokémon Blaze Black 2 Redux" } +
         com.pokedaisy.app.companion.data.Black2Redux.VOLT_WHITE2_SHA1S.associateWith { "Pokémon Volt White 2 Redux" } + mapOf(
+        // Boundless Black 2 v1.0: Black 2 edited in place under its own game code (BoundlessBlack2).
+        com.pokedaisy.app.companion.data.BoundlessBlack2.V1_0_SHA1 to "Pokémon Boundless Black 2",
         // Black and White (USA, Europe): the No-Intro dumps (no decomp builds them).
         "26ad0b9967aa279c4a266ee69f52b9b2332399a5" to "Pokémon Black",
         "bc696a0dfb448c7b3a8a206f0f8214411a039208" to "Pokémon White",
@@ -141,6 +144,7 @@ object GameTitleCatalog {
         "b43db8fec159324f8eef63d779a19d618d30d3c1" to "Pokémon Amethyst",
         "3cbd5a2e72ce60cfae1e0c28d83e01f855c51537" to "Pokémon Celia's Stupid Romhack",
         "79ee6df0869c1773c8c6a5f764afc1f8d833d8bb" to "Pokémon Heart & Soul",
+        TelemetrySampler.HEART_AND_SOUL_DE_SHA1 to "Pokémon Heart & Soul (Deutsch)",
         "7dcdc7e280bc4631487e13dd37e6e0cea04adea6" to "Pokémon Lazarus",
         "81bd0f4bfa1c04ab2c6faab1bddd10e8a390ea77" to "Pokémon R.O.W.E.",
         "7600af1fe08444c850c3c1227fd7dfd81336ae8e" to "Pokémon Emerald Rogue",
@@ -149,6 +153,7 @@ object GameTitleCatalog {
         "ea5d369cc8a31cbf1cfacb7c9470ea670f08957b" to "Pokémon SoulGold",
         "805d880ee229fb6dc3ce03d7b03baf48f0d759d0" to "Pokémon SoulGold",
         "5d6a036260fdbde96f85b5c1b92d0256d3aebafb" to "Pokémon SoulGold",
+        TelemetrySampler.SOULGOLD_V1_2_DE_ALPHA1_SHA1 to "Pokémon SoulGold (Deutsch Alpha 1)",
         "2be7c99aa473308debe1d03ff2015bab7d9addb5" to "Pokémon SoulGold",
         "32988f918ca09923466ae3bc5bbfe5f2a771c728" to "Pokémon SoulGold",
         "dacb6e40e7f572ddefd2dfa10e99c0da6835b062" to "Pokémon SoulGold",
@@ -160,6 +165,7 @@ object GameTitleCatalog {
         "d0658315da1e8827f66f15c3d3a000fe747e163e" to "Pokémon Quetzal",
         "fe346b5b0eb022e3a103f81e7dcefba6f1dc542f" to "Pokémon Quetzal",
         "c108cec750a35775084c0806cc704d8abd1994e7" to "Pokémon Quetzal",
+        TelemetrySampler.QUETZAL_V9_1_ALPHA_DE_V017_SHA1 to "Pokémon Quetzal (Deutsch v0.17)",
         "ff008b70b6f2b330da9ffa8a405fc951a9e54147" to "Pokémon Quetzal",
         "6806c7146aff457a4be85ef2030e9ddcdb17b665" to "Pokémon Quetzal",
         "b6542c7dbb40cf6ea96714a7a0e30cb468102861" to "Pokémon Quetzal",
@@ -192,10 +198,15 @@ object GameTitleCatalog {
         "ae1c4be9be8d706bb989602bc05731203d42860d" to "Pokémon Monomyth",
         "eb660caffbc26e1f09f86714d03af4c3eccd9e4d" to "Pokémon Monomyth",
         "742e62ffa5a8d607171fdb8477eb1f417dc36086" to "Pokémon Monomyth",
+        "42ea70a45ab67dd4c4ed5629eff7f13404b7650d" to "Pokémon Crestfall",
+        TelemetrySampler.MERCURY_DE_B28_SHA1 to "Pokémon Mercury",
+        "9c0100b78a76b1e71a14571239ff369cd8a6aeea" to "Pokémon Petalburg Dynasty",
         "60182b934d2e8eb3eef226a9bbc25e5df6becd4f" to "Pokémon Wishes of Tomorrow",
         "18624b59e398eb1406d236150bfac2c685e84c45" to "Pokémon Heart and Soul Legends",
+        TelemetrySampler.HNS_LEGENDS_M8_1B_SHA1 to "Pokémon Heart and Soul Legends (M8.1b)",
         "2b0b608666cc2d553ce08d88fa76dce1fa577e51" to "Pokémon Ceruleum",
         "1e27af00f8969375428a4393faccc87eebb93dca" to "Pokémon Ceruleum",
+        TelemetrySampler.GEN3_EVOLVED_V1_0_0_SHA1 to "Pokémon Generation 3 Evolved (v1.0.0)",
         "558de0902cc92f67d10f0524724a46a37afbe003" to "Pokémon Generation 3 Evolved",
         "35dd71e1831e39ca6ac5ec1f76a49eaab9812095" to "Pokémon Generation 3 Evolved",
         "26d9feea3e8dde937a6f43ebb24758e515be8a61" to "Pokémon Generation 3 Evolved",
@@ -266,7 +277,7 @@ object GameTitleCatalog {
 
     /** DS carts worth hashing (128 MB each, once per file): the DS games above. */
     private val NDS_CODES = setOf(
-        "CPUE", "CPUF", "IPKE", "IPKD", "IPKF", "IPGE", "IPGD", "IPGF", "IRBO", "IRBF", "IRAO", "IRAF", "IREO", "IRDO", "IPKJ",
+        "CPUE", "CPUF", "IPKE", "IPKD", "IPKF", "IPGE", "IPGD", "IPGF", "IRBO", "IRBF", "IRAO", "IRAF", "IREO", "IRDO", "IPKJ", "IMWE",
         "C2SE", "YFTE", "YFYE", "YFTP", "YFYP",   // Mystery Dungeon: Explorers of Sky / Time / Darkness
     ) + com.pokedaisy.app.companion.data.DsPorts.codes
 

@@ -1,5 +1,6 @@
 package com.pokedaisy.app.companion.ui
 
+import kotlin.math.roundToInt
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -54,7 +55,9 @@ import com.pokedaisy.app.companion.i18n.tk
 import com.pokedaisy.app.companion.i18n.tr
 import com.pokedaisy.app.companion.ui.theme.gbaFocusRing
 
-enum class LibrarySupport { FULL, PARTIAL, UNSUPPORTED, BLOCKED }
+enum class LibrarySupport { FULL, PARTIAL, UNSUPPORTED, BLOCKED,
+    /** Read through a game kit someone else made (docs/plans/game-kits.md); [OFFICIAL_KIT] one of ours. */
+    KIT, OFFICIAL_KIT }
 
 /** CLOUD SYNC's word on a game (hidden feature): nothing while in step (or no cloud), else what's left to do. */
 enum class LibraryCloud { NONE, WAITING, CONFLICT }
@@ -89,6 +92,8 @@ private fun cloudTag(c: LibraryCloud): Pair<String, Color>? = when (c) {
 object LibraryBadgeColors {
     val blocked = Color(0xFF202020)
     val blockedShadow = Color(0x99000000)
+    /** KIT / OFFICIAL KIT: a game read through a game kit. */
+    val kit = Color(0xFF6A4FC8)
 }
 
 @Composable
@@ -222,6 +227,9 @@ fun LibraryRomRow(
                     } else if (game.support == LibrarySupport.PARTIAL) {
                         Spacer(Modifier.width(m.u * 4))
                         OptionBadge(tk("PARTIALLY SUPPORTED"), m, fill = OptionColors.muted)
+                    } else if (game.support == LibrarySupport.KIT || game.support == LibrarySupport.OFFICIAL_KIT) {
+                        Spacer(Modifier.width(m.u * 4))
+                        OptionBadge(if (game.support == LibrarySupport.KIT) tk("KIT") else tk("OFFICIAL KIT"), m, fill = LibraryBadgeColors.kit)
                     }
                 }
                 // A short screen's rows are one line: the name alone (the path is in INFO).
@@ -261,6 +269,8 @@ fun LibraryRomTile(
                 LibrarySupport.BLOCKED -> tk("BLOCKED") to LibraryBadgeColors.blocked
                 LibrarySupport.UNSUPPORTED -> tk("NOT SUPPORTED") to OptionColors.value
                 LibrarySupport.PARTIAL -> tk("PARTIALLY SUPPORTED") to OptionColors.muted
+                LibrarySupport.KIT -> tk("KIT") to LibraryBadgeColors.kit
+                LibrarySupport.OFFICIAL_KIT -> tk("OFFICIAL KIT") to LibraryBadgeColors.kit
                 else -> null
             }
             Column {
@@ -399,7 +409,7 @@ fun LibraryHeaderBar(
     /** [actions] for when they'd cut the title short (the user's call: fewer, narrower buttons, the whole name kept). */
     compactActions: (@Composable RowScope.() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
-) {
+) { KeepCaps {
     val u = m.u
     val short = LocalShortScreen.current
     val sidePad = if (short) 8.dp else 12.dp
@@ -463,7 +473,7 @@ fun LibraryHeaderBar(
             if (compact) compactActions?.invoke(this) else actions()
         }
     }
-}
+}}
 
 @Composable
 fun LibraryHeaderIcon(icon: ImageVector, label: String, m: GbaTextMetrics, modifier: Modifier = Modifier,
@@ -591,23 +601,48 @@ fun <T> LibraryCollection(
     val gap = Arrangement.spacedBy(m.u * if (LocalShortScreen.current) 3 else 4)
     if (grid) {
         val state = rememberLazyGridState()
-        LazyVerticalGrid(GridCells.Adaptive(libraryTileMin), state = state, modifier = modifier.fillMaxWidth(),
-            contentPadding = padding, horizontalArrangement = gap, verticalArrangement = gap) {
-            gridItemsIndexed(games, key = { _, game -> key(game) }) { index, game ->
-                item(game) { headerUp()?.takeIf { state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.row == 0 } }
+        // As many across as LibrarySizes says (R3 cycles it: 5, 6, 7, 4 on the Thor).
+        androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
+            val across = com.pokedaisy.app.companion.LibrarySizes.across(maxWidth - margin * 2, com.pokedaisy.app.companion.LibraryLayout.GRID)
+            LazyVerticalGrid(GridCells.Fixed(across), state = state, modifier = Modifier.fillMaxSize(),
+                contentPadding = padding, horizontalArrangement = gap, verticalArrangement = gap) {
+                gridItemsIndexed(games, key = { _, game -> key(game) }) { index, game ->
+                    item(game) { headerUp()?.takeIf { state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.row == 0 } }
+                }
             }
         }
     } else {
-        // RETRO: the rows one window, no gaps; MODERN: cards apart.
-        LazyColumn(modifier.fillMaxWidth(), contentPadding = padding, verticalArrangement = if (modernView) gap else Arrangement.Top) {
+        // Each game its own card, in both views (the user's call, 2026-11-29: RETRO's one window of rows went).
+        val step = com.pokedaisy.app.companion.LibrarySizes.step(com.pokedaisy.app.companion.LibraryLayout.LIST)
+        LazyColumn(modifier.fillMaxWidth(), contentPadding = padding, verticalArrangement = gap) {
             itemsIndexed(games, key = { _, game -> key(game) }) { index, game ->
-                androidx.compose.runtime.CompositionLocalProvider(LocalListSegment provides ListSegment(index, index == 0, index == games.lastIndex)) {
-                    item(game) { headerUp().takeIf { index == 0 } }
-                }
+                LibraryRowScale(step) { item(game) { headerUp().takeIf { index == 0 } } }
             }
         }
     }
 }
+
+/** The list's rows a size up or down (R3, [com.pokedaisy.app.companion.LibrarySizes]): [step] GBA pixels' worth of screen
+ * pixels more or less, everything in the row with it, the pixel font still whole screen pixels. A row's host takes its
+ * text sizes from [libraryRowMetrics] inside. */
+@Composable
+fun LibraryRowScale(step: Int, content: @Composable () -> Unit) {
+    if (step == 0) { content(); return }
+    val d = androidx.compose.ui.platform.LocalDensity.current
+    val k = (20f * d.density / 16f).roundToInt().coerceAtLeast(2)
+    val to = (k + step).coerceAtLeast(2)
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density * to / k, d.fontScale),
+        LocalLibraryRowStep provides step,
+    ) { content() }
+}
+
+private val LocalLibraryRowStep = androidx.compose.runtime.compositionLocalOf { 0 }
+
+/** A library row's text sizes: the host's own ([m], [small]), or worked out again inside a [LibraryRowScale]. */
+@Composable
+fun libraryRowMetrics(m: GbaTextMetrics, small: GbaTextMetrics): Pair<GbaTextMetrics, GbaTextMetrics> =
+    if (LocalLibraryRowStep.current == 0) m to small else rememberGbaTextMetrics() to rememberGbaTextMetrics(1f)
 
 /** Display state for one library screen, independent of each host's file and preference types. */
 data class LibraryPresentation<T>(

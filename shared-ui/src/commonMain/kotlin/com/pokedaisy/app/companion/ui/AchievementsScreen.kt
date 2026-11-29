@@ -137,6 +137,9 @@ fun AchievementBadge(url: String?, size: Dp, modifier: Modifier = Modifier, dim:
     }
 }
 
+/** The title RetroAchievements gives the placeholder game a ROM version it won't run a set on is filed under. */
+private const val RA_UNSUPPORTED_VERSION = "Unsupported Game Version"
+
 /** Which achievements the list shows (its filter button, a pick-list). */
 enum class AchievementFilter(val label: String, val short: String) {
     ALL("SHOW ALL", "ALL"),
@@ -233,6 +236,13 @@ fun AchievementsScreen(
                 m, small,
             ) { OptionButton(tk("TRY AGAIN"), m, onClick = { achievements?.retry() }, emphasis = true) }
             game == null -> Message(tr("LOOKING UP THIS ROM"), tr("Asking RetroAchievements which game this is..."), m, small, loading = true)
+            // RetroAchievements files a version of a game its sets don't run on (another language's cart, a revision)
+            // under a placeholder game, "Unsupported Game Version (<the game>)": said in our words, not its English title.
+            game.title.orEmpty().startsWith(RA_UNSUPPORTED_VERSION) -> Message(
+                tr("NO ACHIEVEMENTS FOR THIS VERSION"),
+                tr("RetroAchievements knows this game, but its achievements don't run on this version of it. Often only the English release has them."),
+                m, small,
+            )
             game.id == 0 -> Message(
                 tr("NO ACHIEVEMENTS FOR THIS ROM"),
                 tr("RetroAchievements matches a ROM by its exact hash. Retail games and some popular hacks have sets; a patched or rebuilt ROM usually doesn't."),

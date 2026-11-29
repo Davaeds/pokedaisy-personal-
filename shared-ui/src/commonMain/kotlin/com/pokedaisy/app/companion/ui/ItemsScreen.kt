@@ -15,6 +15,8 @@ import com.pokedaisy.app.companion.ui.theme.nightSurface
 import com.pokedaisy.app.companion.ui.theme.nightShadow
 import com.pokedaisy.app.companion.ui.theme.nightInk
 import com.pokedaisy.app.companion.FavoriteItems
+import com.pokedaisy.app.companion.NewFeatures
+import com.pokedaisy.app.companion.data.PcItemResult
 import com.pokedaisy.app.companion.i18n.tk
 import com.pokedaisy.app.companion.i18n.tr
 import androidx.compose.foundation.Canvas
@@ -953,10 +955,22 @@ fun ItemsScreen(
     party: List<MonView> = emptyList(),
     /** Opens [initialItemId]'s party pick first - false USE, true GIVE - for screenshot tests, which can't tap. */
     initialPick: Boolean? = null,
+    /** The PC's item storage ([SnapshotView.pcItems]): where [itemUse] moves it ([com.pokedaisy.app.companion.ItemUse.canPcItems]),
+     * the PC button switches the list between the bag and these, with WITHDRAW / DEPOSIT on an open item. */
+    pcItems: List<ItemView>? = null,
+    /** Opens on the PC's items - for screenshot tests, which can't tap. */
+    initialPcView: Boolean = false,
+    /** Opens [initialItemId]'s WITHDRAW / DEPOSIT quantity pick first - for screenshot tests. */
+    initialPcAsk: Boolean = false,
 ) {
+    // The PC's items in place of the bag's (the PC button flips them), where the game's PC items move from here.
+    val pcItemsHere = pcItems != null && itemUse?.canPcItems() == true
+    var pcViewWanted by remember { mutableStateOf(initialPcView) }
+    val pcView = pcViewWanted && pcItemsHere
+    val listed = if (pcView) pcItems.orEmpty() else items
     var selectedCategory by remember { mutableStateOf<Int?>(null) } // null = All, FAVORITES_TAB = the starred items
     var sort by remember { mutableStateOf(ItemSort.DEFAULT) }
-    var selectedItem by remember { mutableStateOf(items.firstOrNull { it.itemId == initialItemId }) }
+    var selectedItem by remember { mutableStateOf(listed.firstOrNull { it.itemId == initialItemId }) }
     var selectedKey by remember { mutableStateOf(selectedItem?.let { "${it.itemId}#0" }) }
     // A D-pad's A and a tap mean different things on the selected item (USE / GIVE vs closing it).
     val inputModes = androidx.compose.ui.platform.LocalInputModeManager.current
@@ -965,7 +979,7 @@ fun ItemsScreen(
     val pal = bagPaletteFor(activeGame, hgssState.pocket)
     val ownNames = ownItemNames()
     val caps = if (ownNames != null) null else gameItemNames(activeGame)
-    val shown = items.map { item ->
+    val shown = listed.map { item ->
         val name = caps?.get(item.itemId) ?: item.name
         item.copy(name = (if (ownNames != null) null else tmMoves[item.itemId])?.let { "$name $it" } ?: name)
     }
@@ -997,14 +1011,15 @@ fun ItemsScreen(
     // In the first composition, before anything reads the pick: a screenshot draws one frame.
     remember { if (initialPick != null) selectedItem?.let { startPick(it, initialPick) }; true }
 
+
     // Only categories the bag actually has something in - an empty pocket
     // (e.g. no Key Items exported by a pre-v4 ROM) shouldn't show as a dead
     // tab with nothing behind it.
     val pocketTabs = activePocketOrder
-    val categoriesPresent = pocketTabs.filter { p -> items.any { it.pocket == p } }
+    val categoriesPresent = if (pcView) emptyList() else pocketTabs.filter { p -> items.any { it.pocket == p } }
     val favorites = FavoriteItems.ids
-    // FAVORITES under ALL, only while the bag holds a starred item.
-    val hasFavorites = items.any { it.itemId in favorites }
+    // FAVORITES under ALL, only while the bag holds a starred item (the PC's one list has no tabs).
+    val hasFavorites = !pcView && items.any { it.itemId in favorites }
     // Unstarring the last one closes the tab: back to ALL.
     LaunchedEffect(hasFavorites) { if (!hasFavorites && selectedCategory == FAVORITES_TAB) selectedCategory = null }
     // HeartGold / SoulSilver: the game's eight pockets, always, opening on ITEMS - no ALL (HgssBagBody).
@@ -1016,10 +1031,10 @@ fun ItemsScreen(
     else listOf<Int?>(null) + listOfNotNull(FAVORITES_TAB.takeIf { hasFavorites }) +
         categoriesPresent.takeIf { it.size > 1 }.orEmpty()
     val capsLabels = capsBagLabels(activeGame)
-    val tabLabels = tabs.map { if (capsLabels) capsPocketLabel(it) else titlePocketLabel(it) }
+    val tabLabels = if (pcView) listOf(tr("PC")) else tabs.map { if (capsLabels) capsPocketLabel(it) else titlePocketLabel(it) }
     val sortLabel = { s: ItemSort -> tr(s.label).let { if (capsLabels) it.uppercase() else it } }
 
-    val filtered = when (category) {
+    val filtered = when (category.takeUnless { pcView }) {
         null -> shown
         FAVORITES_TAB -> shown.filter { it.itemId in favorites }
         else -> shown.filter { it.pocket == category }
@@ -1084,11 +1099,38 @@ fun ItemsScreen(
     // A new order starts from the top of the list.
     LaunchedEffect(sort) { listState.scrollToItem(0) }
 
+    // WITHDRAW / DEPOSIT: how many first (the game asks too) when the stack holds more than one, then the move; it pops up
+    // over the bag like a USE, and the open item closes (the lists change under it).
+    var pcAsk by remember { mutableStateOf<PcItemAsk?>(null) }
+    fun runPcMove(a: PcItemAsk, quantity: Int) {
+        val use = itemUse ?: return
+        val name = bagItemName(a.item.itemId)
+        val done = { r: PcItemResult ->
+            val text = pcItemMessage(r, a.withdraw, name, quantity)
+            if (r == PcItemResult.MOVED) selectedItem = null else say(text)
+            notice = ItemNotice(a.item.itemId, text, ok = r == PcItemResult.MOVED)
+        }
+        if (a.withdraw) use.withdrawPcItem(a.item.itemId, quantity, a.stack, done)
+        else use.depositPcItem(a.item.itemId, quantity, a.item.pocket, a.stack, done)
+    }
+    fun startPcMove(withdraw: Boolean) {
+        // The open row as this frame lists it, and which stack of it this is, counted in its own list (the PC's, or its bag
+        // pocket) in the game's order.
+        val item = keys.indexOf(selectedKey).takeIf { it >= 0 }?.let { sorted[it] } ?: return
+        val i = shown.indexOfFirst { it === item }.takeIf { it >= 0 } ?: return
+        val stack = (0 until i).count { listed[it].itemId == item.itemId && (withdraw || listed[it].pocket == item.pocket) }
+        val a = PcItemAsk(item, withdraw, stack)
+        // Key items move one at a time (the game never asks how many of them).
+        if (item.quantity > 1 && item.pocket != POCKET_KEY_ITEMS) pcAsk = a else runPcMove(a, 1)
+    }
+    remember { if (initialPcAsk) startPcMove(pcView); true }
+
     pick?.let { p ->
         ItemPartyPicker(
             p, party, m, modifier,
             itemName = caps?.get(p.item.itemId) ?: p.item.name,
             picksMove = !p.give && itemUse?.picksMove(p.item.itemId) == true,
+            boostsPp = !p.give && itemUse?.boostsPp(p.item.itemId) == true,
             onCancel = { pick = null },
             onPick = { target, move ->
                 val use = itemUse
@@ -1114,7 +1156,7 @@ fun ItemsScreen(
             tabs = tabs, category = category, onTab = { selectedCategory = it; selectedItem = null },
             items = sorted, keys = keys, empty = if (items.isEmpty()) tr("No items") else tr("No items in this pocket"),
             selectedKey = selectedKey.takeIf { selectedItem != null }, favorites = favorites,
-            marked = { itemUse?.marked(it) == true }, pal = pal, m = m,
+            marked = { !pcView && itemUse?.marked(it) == true }, pal = pal, m = m,
             sortLabel = sortLabel(sort), onSort = { sort = ItemSort.entries[(sort.ordinal + 1) % ItemSort.entries.size] },
             onPc = itemUse?.takeIf { it.canPc() }?.let { use ->
                 { use.openPc { o -> if (o.result != ItemUseResult.USED) notice = ItemNotice(0, itemUseMessage(o), ok = false) } }
@@ -1139,9 +1181,13 @@ fun ItemsScreen(
                     .drawBehind { drawLayeredBox(pal.panelLayers.inPx(u.toPx()), pal.fill, radius = pal.corner * u.toPx()) }
                     .padding(panelFrame + u * 3),
             ) {
-                if (items.isEmpty() || sorted.isEmpty()) {
+                if (listed.isEmpty() || sorted.isEmpty()) {
                     GbaText(
-                        if (items.isEmpty()) tr("No items") else tr("No items in this pocket"),
+                        when {
+                            pcView -> tr("No items in the PC")
+                            items.isEmpty() -> tr("No items")
+                            else -> tr("No items in this pocket")
+                        },
                         pal.text, pal.textShadow, m,
                         modifier = Modifier.padding(start = u * 8, top = u * 2),
                     )
@@ -1153,8 +1199,8 @@ fun ItemsScreen(
                         itemsIndexed(sorted, key = { i, _ -> keys[i] }) { i, item ->
                             val key = keys[i]
                             ItemRow(
-                                item, pal, m, selected = selectedItem != null && key == selectedKey, favorite = item.itemId in favorites,
-                                marked = itemUse?.marked(item.itemId) == true,
+                                item, pal, m, selected = selectedItem != null && key == selectedKey, favorite = !pcView && item.itemId in favorites,
+                                marked = !pcView && itemUse?.marked(item.itemId) == true,
                                 // With none picked, the D-pad starts on the first item, like the game's bag cursor.
                                 start = selectedItem == null && i == 0,
                                 // The D-pad (the companion's window): the cursor picks the item as it moves, as in
@@ -1180,7 +1226,7 @@ fun ItemsScreen(
                         }
                     }
                     // What the Poké Ball beside a count means, whenever the list has one.
-                    if (itemUse != null && sorted.any { itemUse.marked(it.itemId) }) MarkLegend(pal)
+                    if (itemUse != null && !pcView && sorted.any { itemUse.marked(it.itemId) }) MarkLegend(pal)
                 }
             }
 
@@ -1208,8 +1254,16 @@ fun ItemsScreen(
                 for (i in 1 until tabs.size) tab(i)
             }
             Column(verticalArrangement = Arrangement.spacedBy(u * 4), modifier = Modifier.padding(top = u * 2)) {
-                // PC anywhere (GitHub #85): the game's own PC over the field; a "not now" pops up over the bag.
-                if (itemUse?.canPc() == true) {
+                // The PC's items here (the button flips the list back and forth, BAG in the PC's), else PC anywhere (GitHub
+                // #85): the game's own PC over the field; a "not now" pops up over the bag.
+                if (pcItemsHere) {
+                    PcButton(pal, m, width = tabWidth - u * 4, label = tr(if (pcView) "BAG" else "PC"), inGame = false,
+                        badge = NewFeatures.badge(NewFeatures.PC_ITEMS)) {
+                        pcViewWanted = !pcView
+                        selectedItem = null
+                        selectedCategory = null
+                    }
+                } else if (itemUse?.canPc() == true) {
                     PcButton(pal, m, width = tabWidth - u * 4, badge = itemUse.actionBadge) {
                         itemUse.openPc { o -> if (o.result != ItemUseResult.USED) notice = ItemNotice(0, itemUseMessage(o), ok = false) }
                     }
@@ -1224,24 +1278,39 @@ fun ItemsScreen(
         // Full width of the tab, over the bottom of the folder tabs / sort
         // button when it has to be.
         ItemNoticeHost(notice, m, Modifier.align(Alignment.TopCenter).padding(top = u * 6, start = u * 8, end = u * 8)) { notice = null }
+        pcAsk?.let { a ->
+            var count by remember(a) { mutableStateOf(a.item.quantity) }
+            OptionSliderPopup(
+                tr(if (a.withdraw) "WITHDRAW" else "DEPOSIT"), "×$count",
+                SettingSlider(count, 1..a.item.quantity, 1) { count = it }, m,
+                onDismiss = { pcAsk = null },
+                onDone = { pcAsk = null; runPcMove(a, count) },
+            )
+        }
         selectedItem?.let { item ->
             CompanionBackHandler { selectedItem = null }
             ItemDescriptionBar(
                 item, pal, m,
                 onDismiss = { selectedItem = null },
                 favorite = item.itemId in favorites,
-                onFavorite = { FavoriteItems.toggle(item.itemId) },
+                onFavorite = if (pcView) null else ({ FavoriteItems.toggle(item.itemId) }),
                 actionFocus = actionFocus,
                 message = message,
                 useBadge = itemUse?.useBadge(item.itemId),
                 // An item used or given away to the last leaves the bag: nothing left to tap.
-                onUse = itemUse?.takeIf { it.canUse(item.itemId) && items.any { i -> i.itemId == item.itemId } }?.let { use ->
+                onUse = itemUse?.takeIf { !pcView && it.canUse(item.itemId) && items.any { i -> i.itemId == item.itemId } }?.let { use ->
                     {
                         if (use.picksMon(item.itemId)) startPick(item, give = false)
                         else use.use(item.itemId) { report(it, item.itemId, itemUseMessage(it)) }
                     }
                 },
-                onGive = itemUse?.takeIf { it.canGive(item.itemId) && items.any { i -> i.itemId == item.itemId } }?.let { { startPick(item, give = true) } },
+                onGive = itemUse?.takeIf { !pcView && it.canGive(item.itemId) && items.any { i -> i.itemId == item.itemId } }?.let { { startPick(item, give = true) } },
+                pcMove = when {
+                    !pcItemsHere -> null
+                    pcView -> tr("WITHDRAW") to { startPcMove(withdraw = true) }
+                    itemUse?.depositsPcItem(item.pocket) == true -> tr("DEPOSIT") to { startPcMove(withdraw = false) }
+                    else -> null
+                },
                 extra = itemExtra,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -1521,7 +1590,7 @@ private fun FolderTab(
     tabWidth: Dp,
     panelFrame: Dp,
     onClick: () -> Unit,
-) {
+) { KeepCaps {
     val u = m.u
     val noRipple = remember { MutableInteractionSource() }
     // Both are open on the right: an unselected tab ends flush against the
@@ -1547,7 +1616,7 @@ private fun FolderTab(
         ) {
             GbaText(label, if (selected) OptionColors.headerText else pal.text, Color.Transparent, rememberGbaTextMetrics(1f), bold = true)
         }
-        return
+        return@KeepCaps
     }
     Box(
         contentAlignment = Alignment.CenterStart,
@@ -1603,7 +1672,7 @@ private fun FolderTab(
             },
         )
     }
-}
+}}
 
 /**
  * Deliberately not tab-shaped: a free-standing rounded button in the
@@ -1636,7 +1705,13 @@ private fun SortButton(label: String, pal: BagPalette, m: GbaTextMetrics, width:
 
 /** PC: the game's own PC (WITHDRAW, DEPOSIT...) opened on the field, styled like [SortButton]. */
 @Composable
-private fun PcButton(pal: BagPalette, m: GbaTextMetrics, width: Dp, badge: String? = null, onClick: () -> Unit) {
+private fun PcButton(
+    pal: BagPalette, m: GbaTextMetrics, width: Dp, badge: String? = null,
+    label: String = tr("PC"),
+    /** It opens the game's own PC (the corner mark); false: the companion's own view of the PC's items. */
+    inGame: Boolean = true,
+    onClick: () -> Unit,
+) {
     val u = m.u
     val noRipple = remember { MutableInteractionSource() }
     val focused by noRipple.collectIsFocusedAsState()
@@ -1654,10 +1729,12 @@ private fun PcButton(pal: BagPalette, m: GbaTextMetrics, width: Dp, badge: Strin
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             badge?.let { OptionBadge(it, m, fill = OptionColors.newBadge) }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                GbaText(tr("PC"), pal.descText, pal.descTextShadow, m)
+                GbaText(label, pal.descText, pal.descTextShadow, m)
                 // It opens the game's own PC, not a companion page (the HUD's PC has the same mark).
-                Spacer(Modifier.width(u * 3))
-                ShadowedPixelIcon(PixelIcons.inGame, pal.descText, pal.descTextShadow, m, cell = m.fontPixel.let { with(LocalDensity.current) { it.toDp() } })
+                if (inGame) {
+                    Spacer(Modifier.width(u * 3))
+                    ShadowedPixelIcon(PixelIcons.inGame, pal.descText, pal.descTextShadow, m, cell = m.fontPixel.let { with(LocalDensity.current) { it.toDp() } })
+                }
             }
         }
     }
@@ -1793,8 +1870,10 @@ private fun ItemDescriptionBar(
     /** USE / GIVE buttons; null = none for this item here. */
     onUse: (() -> Unit)? = null,
     onGive: (() -> Unit)? = null,
+    /** WITHDRAW (the PC's items) or DEPOSIT (the bag's) and what it does; null = none here. */
+    pcMove: Pair<String, () -> Unit>? = null,
     extra: (@Composable (item: ItemView, text: Color, shadow: Color) -> Unit)? = null,
-    /** Where A on the list's selected item sends the D-pad: USE, else GIVE, else the star. */
+    /** Where A on the list's selected item sends the D-pad: USE, else GIVE, else the PC move, else the star. */
     actionFocus: FocusRequester? = null,
 ) {
     val u = m.u
@@ -1836,7 +1915,7 @@ private fun ItemDescriptionBar(
             maxLines = Int.MAX_VALUE,
             modifier = Modifier.padding(start = if (hasIcon) u * 8 else 0.dp).weight(1f),
         )
-        if (onFavorite != null || onUse != null || onGive != null) {
+        if (onFavorite != null || onUse != null || onGive != null || pcMove != null) {
             // The star in the card's top-right corner, USE / GIVE in its bottom-right one.
             Column(
                 horizontalAlignment = Alignment.End,
@@ -1851,14 +1930,15 @@ private fun ItemDescriptionBar(
                         onClick = onFavorite,
                         pixelIcon = PixelIcons.star,
                         pixelIconColor = if (favorite) OptionColors.favorite else OptionColors.muted,
-                        modifier = Modifier.action(onUse == null && onGive == null).semantics { contentDescription = label },
+                        modifier = Modifier.action(onUse == null && onGive == null && pcMove == null).semantics { contentDescription = label },
                     )
                 }
-                if (onUse != null || onGive != null) {
+                if (onUse != null || onGive != null || pcMove != null) {
                     Spacer(Modifier.weight(1f))
                     Row(horizontalArrangement = Arrangement.spacedBy(u * 6)) {
                         if (onUse != null) OptionButton("USE", m, onClick = onUse, modifier = Modifier.action(true), labelBadge = useBadge)
                         if (onGive != null) OptionButton("GIVE", m, onClick = onGive, modifier = Modifier.action(onUse == null))
+                        if (pcMove != null) OptionButton(pcMove.first, m, onClick = pcMove.second, modifier = Modifier.action(onUse == null && onGive == null))
                     }
                 }
             }
@@ -1896,6 +1976,20 @@ fun itemUseMessage(o: ItemUseOutcome, mon: String = "", item: String = "", held:
 
 /** What a USE / GIVE did, popped up over the bag ([ItemNoticeWindow]). */
 data class ItemNotice(val itemId: Int, val text: String, val ok: Boolean = true)
+
+/** A WITHDRAW ([withdraw]) or DEPOSIT waiting on how many: [item]'s [stack]-th stack in its list. */
+private data class PcItemAsk(val item: ItemView, val withdraw: Boolean, val stack: Int)
+
+/** What a WITHDRAW ([withdraw]) or DEPOSIT of [quantity] [item] did, in the companion's words. */
+fun pcItemMessage(r: PcItemResult, withdraw: Boolean, item: String, quantity: Int): String = when (r) {
+    PcItemResult.MOVED -> if (withdraw) tr("Withdrew {0} ×{1}.", item, quantity) else tr("Deposited {0} ×{1}.", item, quantity)
+    PcItemResult.NOT_NOW -> itemUseMessage(ItemUseOutcome(ItemUseResult.NOT_NOW))
+    PcItemResult.IN_BATTLE -> itemUseMessage(ItemUseOutcome(ItemUseResult.IN_BATTLE))
+    PcItemResult.PACK_FULL -> tr("There's no room in the bag for it.")
+    PcItemResult.PC_FULL -> tr("There's no room in the PC for it.")
+    PcItemResult.CHANGED -> tr("The items have changed. Try again.")
+    PcItemResult.FAILED -> tr("It can't be moved here.")
+}
 
 internal const val ITEM_NOTICE_MILLIS = 2600L
 

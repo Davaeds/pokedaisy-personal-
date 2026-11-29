@@ -836,7 +836,7 @@ val landmarkNamesGoldSilverIt: Map<Int, String> = mapOf(
     62 to "PERCORSO 7",
     63 to "PERCORSO 8",
     64 to "PERCORSO 9",
-    65 to "TUNNELROCCIOSO",
+    65 to "TUNNEL ROCCIOSO",
     66 to "PERCORSO 10",
     67 to "CENTRALE ELETT.",
     68 to "LAVANDONIA",

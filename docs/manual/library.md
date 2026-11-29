@@ -3,7 +3,7 @@ title: Your game library
 summary: Add games, sort and favorite them, set covers, and use each game's menu for saves, info, cheats and more.
 section: start
 order: 4
-keywords: [shortcut, home screen, launcher icon, search, find a game, filter, support, donate, donation, tip, patreon, ko-fi, kofi, buy me a coffee, games list, add rom, import, folder, folders, multiple folders, several folders, add folder, zip, 7z, archive, cover, box art, artwork, icon, steamgriddb, rename, delete, hide, favourite, star, sort, grid, list view, frontend, es-de, esde, iisu, cocoon, launcher, filter, tabs, recently played, history, hacks, game boy, gbc, gba, console, platform, patch, patching, bps, apply patch, base rom, checksum, crc32, rom hack patch, tools, toolbox, rail, bottom bar, where is settings, small screen, rg ds, cartridges, cartridge view, carousel, cover flow, coverflow, spotlight, immersive, library view, screenscraper, screen scraper, scraper, fanart, wheel, game media, videos]
+keywords: [shortcut, home screen, launcher icon, search, find a game, filter, support, donate, donation, tip, patreon, ko-fi, kofi, buy me a coffee, games list, add rom, import, folder, folders, multiple folders, several folders, add folder, zip, 7z, archive, cover, box art, artwork, icon, steamgriddb, rename, delete, hide, favourite, star, sort, grid, list view, frontend, es-de, esde, iisu, cocoon, launcher, filter, tabs, recently played, history, hacks, game boy, gbc, gba, console, platform, patch, patching, bps, apply patch, base rom, checksum, crc32, rom hack patch, tools, toolbox, rail, bottom bar, where is settings, small screen, rg ds, cartridges, cartridge view, carousel, cover flow, coverflow, spotlight, immersive, library view, size, bigger, smaller, r3, zoom, columns, screenscraper, screen scraper, scraper, fanart, wheel, game media, videos]
 ---
 
 The library is the first thing you see when you open PokeDaisy: every game you've added, in the order you pick. Tap a game to play it.
@@ -19,7 +19,7 @@ The buttons in the header, from left to right:
 | Sort | Picks the order of your games (see [Sorting](#sorting-and-favorites)). |
 | Search | Finds a game by its name or file name (see [Searching](#searching)). |
 | View | Picks how your games are shown (see [Views](#views)). |
-| `+` | Adds games: `ADD A ROM FILE`, `ADD A ROMS FOLDER`, `MANAGE ROMS FOLDERS` or `PATCH A ROM` (see [Adding games](#adding-games)). |
+| `+` | Adds games: `ADD A ROM FILE`, `ADD A ROMS FOLDER`, `MANAGE ROMS FOLDERS`, `PATCH A ROM` or `ADD A GAME KIT` (see [Adding games](#adding-games) and [Game kits](game-kits.md)). |
 | Refresh | Looks through your ROMs folders again and tells you what it found. |
 | `?` | Opens this manual. |
 
@@ -37,6 +37,10 @@ The view button in the header opens `LIBRARY VIEW`:
 
 In `CARTRIDGES`, `CAROUSEL` and `SPOTLIGHT` one game is in front: tap another (or move the D-pad onto it) to bring it forward, tap the one in front to play it, and long-press any of them for its menu. The art behind is the game's background picture and logo from [ScreenScraper](#game-media-from-screenscraper) when you're signed in, else its cover. On the dual-screen launcher these three show as the grid, since the second screen already shows the game.
 
+Press R3 (click the right stick) to change the size of what the view shows. In `LIST` it makes the rows bigger, then smaller, then back. In `GRID` and `SPOTLIGHT` it shows one more game across, then two more, then one fewer, then back to the start (5 across on the AYN Thor, more or fewer on other screens to suit their size). Each view keeps the size you left it at.
+
+While a game starts (or you switch to another one), its name and a spinner cover the screen until its first picture is up. 3DS and Wii games can take a few seconds there.
+
 ## Games, tools and settings
 
 Down the left edge of the library are three buttons: `GAMES`, `TOOLS` and `SETTINGS`. On a phone held upright they sit in a bar along the bottom edge instead. `MENU BAR` in Settings (the `LOOK` group) puts them where you like: `AUTO` (that way), `LEFT`, `RIGHT`, `TOP` (under the header) or `BOTTOM`, and `MENU BAR SIZE` `COMPACT` shows their icons alone, smaller. The dual-screen launcher keeps them on the left or the bottom, where its buttons reach them. They stay on screen whichever one is open, and the page beside them changes. On a small screen, like the RG DS's, they show their icons alone (the controller, the toolbox and the gear) and the rest of the library packs in tighter: a lower header, smaller covers, one line per game, so more of your games fit.
@@ -47,7 +51,7 @@ Down the left edge of the library are three buttons: `GAMES`, `TOOLS` and `SETTI
 
 | Tool | What it does |
 | --- | --- |
-| `PATCH A ROM` | Turns a `.bps` patch into a game (see [Patch a ROM hack](#patch-a-rom-hack)). |
+| `PATCH A ROM` | Turns a `.bps` or `.xdelta` patch into a game (see [Patch a ROM hack](#patch-a-rom-hack)). |
 | `LINK PLAY` | Runs two to four GBA games joined as if by a link cable, to trade and battle between them (see [Link play](link-play.md)). |
 | `SAVE EDITOR` | Opens a game's save (a GBA game, Diamond / Pearl / Platinum / HeartGold / SoulSilver, or Black / White and their sequels): move Pokémon between the party and the PC, change a Pokémon's nature, IVs, EVs, level and moves, the bag, money and Pokédex, and see what the Pokédex is missing (see [Save editor and save trades](save-trade.md)). |
 | `TRADE SAVES` | Trades Pokémon between two of your games' save files, from the party or the PC, or sends one away and back to evolve it (see [Save editor and save trades](save-trade.md)). |
@@ -111,22 +115,25 @@ Games copied straight into `Android/data/com.pokedaisy.app/files/roms/` on the d
 
 ### Patch a ROM hack
 
-Most ROM hacks come as a `.bps` patch: a file that turns a game you already have into the hack. PokeDaisy can apply it for you.
+Most ROM hacks come as a patch: a file that turns a game you already have into the hack. PokeDaisy can apply the two usual kinds for you, `.bps` (most GBA and Game Boy hacks) and `.xdelta` (most DS hacks).
 
-1. Tap `+` and pick `PATCH A ROM` (it's also under `TOOLS`), then pick the `.bps` file. Picking a `.bps` with `ADD A ROM FILE`, or opening one with PokeDaisy from a file manager, does the same.
-2. PokeDaisy reads the patch and looks through your library for the game it was made for. A patch names that game by its checksum (CRC32, a fingerprint of every byte), so it finds the right file whatever it's called, zipped ones too. You don't pick it yourself.
+1. Tap `+` and pick `PATCH A ROM` (it's also under `TOOLS`), then pick the patch file. Picking a patch with `ADD A ROM FILE`, or opening one with PokeDaisy from a file manager, does the same.
+2. PokeDaisy reads the patch and looks through your library for the game it was made for. A `.bps` patch names that game by its checksum (CRC32, a fingerprint of every byte), so it finds the right file whatever it's called, zipped ones too. An `.xdelta` patch has no such fingerprint of its game, only one of every block of the result, so PokeDaisy tries the patch against your games and takes the one where every block comes out right (zipped games are left out there). You don't pick it yourself.
 3. When it's found, you see the patch, the game it goes on and where the patched game will be saved. Tap `APPLY PATCH` and a bar shows how far along it is.
 4. When it's done, you're told where the new game is. If the companion can read it, it's in your library right away and `PLAY` starts it.
 
 Your original game is never changed: the patched game is a new file, named after the patch (`My Hack.bps` makes `My Hack.gba`). It goes with your other games of its kind: a linked folder called `gba`, `gb`, `gbc` or `nds`, else the folder the original game is in, else PokeDaisy's own games folder. If a file with that name is already there, the new one gets a number (`My Hack (2).gba`); the same patched game made before is just kept.
 
-If you see `BASE ROM NOT FOUND`, none of your games has the checksum the patch wants. The message says which game it is when PokeDaisy knows it (an exact version, such as the first or second release of FireRed). Add that game to your library or a ROMs folder, then try again. Most hacks want a clean, unmodified US FireRed or Emerald: a game that was already patched, or another language or version, has a different checksum.
+If you see `BASE ROM NOT FOUND`, none of your games is the one the patch wants. For an `.xdelta` patch the message names the closest game you have and how many blocks didn't fit: that means you have another dump of the right game (for example a DS game without the extra part newer dumps carry), and the patch needs the exact one it was made from. For a `.bps` patch, none of your games has the checksum the patch wants. The message says which game it is when PokeDaisy knows it (an exact version, such as the first or second release of FireRed). Add that game to your library or a ROMs folder, then try again. Most hacks want a clean, unmodified US FireRed or Emerald: a game that was already patched, or another language or version, has a different checksum.
+
+X Legacy and Y Legacy, the 3DS hacks, come as a `.zip` of patches: pick that zip the same way and PokeDaisy builds the hack from your own decrypted Pokémon X or Y (see [3DS games](3ds-games.md#x-legacy-and-y-legacy)).
 
 If the companion doesn't support the patched game, you're told so and it stays out of the library, but the file is still saved. `ASK FOR SUPPORT` asks for the game to be added. If it was saved in PokeDaisy's own games folder, Settings > `HIDDEN GAMES` can still show it in the library.
 
 ### File types
 
-- `.gba` files, and Game Boy / Game Boy Color `.gb` and `.gbc`.
+- `.gba` files, Nintendo DS `.nds` files, and Game Boy / Game Boy Color `.gb` and `.gbc`.
+- Nintendo 3DS `.3ds` and `.cci` files, decrypted, in the Android app (see [3DS games](3ds-games.md)). They're played where they are and never unzipped for you: keep them unzipped in a linked folder.
 - Zipped games, `.zip` or `.7z`. In your ROMs folder they stay zipped: PokeDaisy reads the game out of the archive when you play it. A zipped game's save is named after the game inside the archive, the way RetroArch does it.
 
 ## Game names
@@ -178,6 +185,7 @@ Long-press a game, in the list or the grid, to open its menu. In list view, the 
 | `SAVE FOLDER` | Gives this game its own save folder, such as another emulator's. |
 | `DEFAULT SAVE FOLDER` | Goes back to the usual save folders. Only shows after you set a `SAVE FOLDER`. |
 | `CHEATS` | Opens the game's cheat codes in Settings. See [Cheats](cheats.md). |
+| `TEXTURE PACK` | A 3DS game's replacement pictures: add, replace or remove a texture pack. See [Texture packs](3ds-games.md#texture-packs). |
 | `ADD TO HOME` | Puts a shortcut to the game on your device's home screen. A tap on it starts the game straight away. |
 | `HIDE` | Takes the game off the library without touching any files. |
 | `DELETE` | Deletes the game file. Saves and save states are kept. Only for imported games, never your linked folder's. |
@@ -212,6 +220,8 @@ Don't like the cover a game got? Open its menu and tap `REPLACE COVER`. The pick
 ![The REPLACE COVER picker: a search box above a grid of cover icons, each with its uploader's name](shots/library-cover-picker.png "Picking a cover")
 
 To use your own image instead, tap `SET COVER` in the menu and pick a picture from your device.
+
+On iPhone or iPad, touch and hold a game and choose `SET COVER`, then pick `PHOTOS` or `FILES`. Drag or zoom to frame your cover and tap `SAVE`. Pick another image to replace it, or choose `RESET COVER` in the same menu to go back to the automatic cover.
 
 ## Game media from ScreenScraper
 

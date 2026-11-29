@@ -33,6 +33,11 @@ object NewFeatures {
     const val IOS_SAVE_EDITOR = "ios_save_editor"
     const val IOS_SAVE_TRADE = "ios_save_trade"
     const val IOS_SAVE_COLLECTION = "ios_save_collection"
+    const val IOS_DS_LAYOUT = "ios_ds_layout"
+    const val IOS_DS_CPU_BOOST = "ios_ds_cpu_boost"
+    const val IOS_DS_SAVE_TOOLS = "ios_ds_save_tools"
+    const val IOS_PAL_PARK = "ios_pal_park"
+    const val IOS_POKE_TRANSFER = "ios_poke_transfer"
     const val IOS_COOP = "ios_coop"
     const val IOS_SCALEFX_SMOOTHING = "ios_scalefx_smoothing"
     const val IOS_DAY_NIGHT = "ios_day_night"
@@ -107,6 +112,11 @@ object NewFeatures {
 
     /** The BOXES tab (companion.ui.BoxesScreen): the PC's boxes, retail FireRed first. Its rows are SETTINGS > TAB BAR's. */
     const val BOXES_TAB = "boxes_tab"
+    /** The BAG's PC button on Crystal / Gold / Silver and Red / Blue / Yellow: the PC's items, WITHDRAW / DEPOSIT (GbPcItems.kt). */
+    const val PC_ITEMS = "pc_items"
+
+    /** MOVE on a box Pokémon's summary (BOXES): from one box to another, Gold / Silver / Crystal. */
+    const val BOX_TO_BOX = "box_to_box"
 
     /** Crystal's TRAINER CARD (the CARD tab, Gen2TrainerCard): its row in SETTINGS > TAB BAR, while Crystal runs. */
     const val CRYSTAL_CARD = "crystal_card"
@@ -185,6 +195,8 @@ object NewFeatures {
     const val RA_ICONS = "ra_icons"
     /** ACHIEVEMENT POPUPS / PROGRESS POPUPS: RetroAchievements' popups (and the unlock fanfare) on or off. */
     const val RA_POPUPS = "ra_popups"
+    /** RAOfflineProxy (companion SETTINGS > ACHIEVEMENTS, Settings > RetroAchievements): achievements offline through its proxy. */
+    const val RA_PROXY = "ra_proxy"
     /** SETTINGS > DS TOUCH SCREEN: a DS game's touch screen stretched over the second display. */
     const val DS_TOUCH_FILL = "ds_touch_fill"
 
@@ -310,11 +322,15 @@ object NewFeatures {
     /** Settings > SETTINGS FILE (and setup's first step): every setting exported to a file and imported back. */
     const val SETTINGS_FILE = "settings_file"
     const val SHINY_HUNT = "shiny_hunt"
+    /** The MISSIONS tab: a game's own mission log (Unbound's), docs/plans/missions-tab.md. */
+    const val MISSIONS_TAB = "missions_tab"
     const val SPOILER_FREE = "spoiler_free"
     /** Settings > FOLDERS > SAVE STATES: a folder of the player's own, the states listed by game with their pictures. */
     const val STATES_FOLDER = "states_folder"
     /** Settings > SUPPORTED ONLY: the library without the games the companion can't read. */
     const val SUPPORTED_ONLY = "supported_only"
+    /** Settings > LIBRARY > GAME KITS (docs/plans/game-kits.md; FeatureFlags.gameKits). */
+    const val GAME_KITS = "game_kits"
     /** SETTINGS > INSTANT TEXT: a text box's words at once (companion.data.InstantText). */
     const val INSTANT_TEXT = "instant_text"
     /** SETTINGS > LOOK AROUND: EXPAND's right stick switched off. */
@@ -357,6 +373,8 @@ object NewFeatures {
     const val TOUCH_LAYOUTS = "touch_layouts"
     /** The library's new views: CARTRIDGES, CAROUSEL, SPOTLIGHT. */
     const val LIBRARY_VIEWS = "library_views"
+    /** Settings > LOOK > CUSTOMIZE: the look's settings step by step, with a preview companion (docs/plans/customize-wizard.md). */
+    const val CUSTOMIZE = "customize"
     /** SCREEN > VIEW: RETRO / MODERN (AppView). */
     const val APP_VIEW = "app_view"
     /** FREE FLIGHT: TAKE OFF / LAND (the QUICK MENU's tile and its row, the MAP tab, the FREE FLIGHT hotkey). */
@@ -379,6 +397,9 @@ object NewFeatures {
     const val TOUCH_MORE_BUTTONS = "touch_more_buttons"
     /** GAME LOOK: the companion and the HUD in each game's own look (CompanionSkins), and HUD > LOOK GAME. */
     const val GAME_LOOK = "game_look"
+
+    /** SETTINGS > SEND A BUG REPORT: the app's log, the device and the settings to us, for a code (docs/plans/bug-reports.md). */
+    const val BUG_REPORTS = "bug_reports"
 
     /** The iPad game loop now supports fast-forward and per-game speed. */
     const val IPAD_PLAYBACK = "ipad_playback"
@@ -413,6 +434,11 @@ object NewFeatures {
         IOS_SAVE_EDITOR,
         IOS_SAVE_TRADE,
         IOS_SAVE_COLLECTION,
+        IOS_DS_LAYOUT,
+        IOS_DS_CPU_BOOST,
+        IOS_DS_SAVE_TOOLS,
+        IOS_PAL_PARK,
+        IOS_POKE_TRANSFER,
         IOS_COOP,
         IOS_SCREEN_EFFECTS, IOS_COMPANION_EFFECTS, IOS_GAME_SMOOTHING, IOS_XBR_SMOOTHING, IOS_SCALEFX_SMOOTHING, IOS_DAY_NIGHT, IOS_SHINY_ODDS, IOS_FLIGHT, IOS_FOLLOWER, IOS_PLAYER_LOOK, IOS_RIVAL_LOOK, IOS_TEXT_LOOK, IOS_RIDE_ON, IOS_POKEMON_COSTUMES, IOS_AUTO_REFILL, IOS_SHINY_ALERT, IOS_LAST_BALL, IOS_BOSS_RETRY, IOS_LOW_HP_BEEP, IOS_FIELD_POISON, IOS_NUZLOCKE,
         IOS_CHEATS,
@@ -442,17 +468,17 @@ object NewFeatures {
         IPAD_PLAYBACK,
         HUD, BATTLE_BUTTONS, GAME_HOTKEYS, COMPANION_WINDOW, HUD_PC, QUICK_MENU, HUD_REPEL, SINGLE_SCREEN, MORE_TAB, TOUCH_CONTROLS,
         COMPANION_TAB, REUSABLE_TMS, SHINY_ODDS, UNLIT_SCREEN, LIGHT_COMPANION, X_COMPANION, PLAYER_LOOK, RIVAL_LOOK, TEXT_LOOK, DAY_NIGHT,
-        FOLLOWER, COMPANION_HOTKEY, NUZLOCKE, GBA_BUTTONS, DS_RESOLUTION, TIPS, ROMS_FOLDERS, SAVE_BACKUPS, DISCORD, BOXES_TAB,
+        FOLLOWER, COMPANION_HOTKEY, NUZLOCKE, GBA_BUTTONS, DS_RESOLUTION, TIPS, ROMS_FOLDERS, SAVE_BACKUPS, DISCORD, BOXES_TAB, BOX_TO_BOX,
         GAME_VOLUME, ROM_PATCH, TRADE_EVOLUTIONS, LEVEL_UP_ALL, DS_LAYOUT, DS_CPU_BOOST, LINK_PLAY, BATTLE_FOCUS, THEMES, SAVE_TRADE, SAVE_EDITOR_PLUS, RESET_CONTROLS, FOLD_LAYOUT, TABLETOP_CONTROLS, TOUCH_STYLES, TOUCH_SKINS,
-        AUDIO_EFFECTS, BATTLE_INFO, BATTLE_VIEW, GAME_NAMES, GAME_PATHS, SUPPORTED_ONLY, LOOK_AROUND, INSTANT_TEXT, BATTLE_STYLE,
+        AUDIO_EFFECTS, BATTLE_INFO, BATTLE_VIEW, GAME_NAMES, GAME_PATHS, SUPPORTED_ONLY, GAME_KITS, LOOK_AROUND, INSTANT_TEXT, BATTLE_STYLE,
         QUICK_FLASH, ZOOM_SETTING, TOUCH_VIBRATION, TOUCH_MORE_BUTTONS, FREE_FLIGHT, SCENIC_FLY, FLIGHT_AREA, FLY_ON, RIDE_ON,
         DPAD_KEYS, RA_ICONS, DS_TOUCH_FILL, DS_CORE, DS_CORE_BANANADS, RA_POPUPS, HIDE_BATTLE_MENU, HM_FREE, POKEMON_CENTER, EXP_SHARE, LEVEL_CAP, REPEL_REFILL, SHINY_ALERT, LAST_BALL, ITEM_POPUPS, HUD_MOVE_ADVICE, BOSS_RETRY, LOW_HP_BEEP, FIELD_POISON, RUNNING_SHOES, SETTINGS_LOOK,
         QUICK_TOUCH, APP_FONT, PIXEL_SMALL, FONT_SIZE, APP_VIEW, PAL_PARK, SAVE_MISSING, TRADE_BACK, SAVE_COLLECTION, POKE_TRANSFER, SAVE_EDITOR_GEN5, SAVE_EDITOR_DP, QUICK_TURBO, CRYSTAL_CARD, GOLD_SILVER_CARD, GEN1_CARD,
         GAME_LOOK, POKEMON_PICTURES, BETA_UPDATES, FOLLOWER_CRYSTAL, MORE_FONT_SIZES, MY_LOOK,
-        THEME_EDITOR, MOVING_BACKGROUNDS, SIDE_BARS, TAB_ICONS, HUD_EDITOR, TOUCH_LAYOUTS, LIBRARY_VIEWS,
+        THEME_EDITOR, CUSTOMIZE, MOVING_BACKGROUNDS, SIDE_BARS, TAB_ICONS, HUD_EDITOR, TOUCH_LAYOUTS, LIBRARY_VIEWS,
         TAB_BAR_PLACE, THEME_COLORS, SETTINGS_FILE, STATES_FOLDER, GAME_SETTINGS, SHINY_HUNT, SPOILER_FREE,
-        WILD_PIN, QUICK_HATCH, FOLLOWER_GOLD_SILVER, FOLLOWER_RED_BLUE, HOME_TAB,
-        CLOUD_SYNC, MAP_OPENS_ON,
+        WILD_PIN, QUICK_HATCH, FOLLOWER_GOLD_SILVER, FOLLOWER_RED_BLUE, HOME_TAB, MISSIONS_TAB,
+        CLOUD_SYNC, BUG_REPORTS, RA_PROXY, PC_ITEMS, MAP_OPENS_ON,
     )
 
     private const val DAYS = 7

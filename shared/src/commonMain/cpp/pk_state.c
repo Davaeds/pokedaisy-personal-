@@ -6,12 +6,20 @@
 #include <mgba-util/vfs.h>
 #include <fcntl.h>
 #include <string.h>
+#ifdef PK_NDS_ENABLED
+#include "nds/pk_nds.h"
+#endif
 #include "pk_session.h"   // last: g is a macro
 
 bool pk_api_save_state(const char* path) {
     if (!path || !*path) return false;
     pthread_rwlock_wrlock(&pk_coreLock);
     bool ok = false;
+#ifdef PK_NDS_ENABLED
+    if (pk_nds_active()) {
+        ok = pk_nds_save_state(path);
+    } else
+#endif
     if (g.core) {
         struct VFile* vf = VFileOpen(path, O_RDWR | O_CREAT | O_TRUNC);
         if (vf) {
@@ -58,6 +66,13 @@ int pk_api_state_matches_save(const char* path) {
     if (!path || !*path) return -1;
     pthread_rwlock_wrlock(&pk_coreLock);
     int result = -1;
+#ifdef PK_NDS_ENABLED
+    if (pk_nds_active()) {
+        result = pk_nds_state_matches_save(path);
+        pthread_rwlock_unlock(&pk_coreLock);
+        return result;
+    }
+#endif
     struct VFile* vf = g.core ? VFileOpen(path, O_RDONLY) : NULL;
     if (vf) {
         struct mStateExtdata extdata;
@@ -79,6 +94,14 @@ bool pk_api_load_state(const char* path) {
     if (!path || !*path) return false;
     pthread_rwlock_wrlock(&pk_coreLock);
     bool ok = false;
+#ifdef PK_NDS_ENABLED
+    if (pk_nds_active()) {
+        ok = pk_nds_load_state(path);
+        if (ok) g.audioAvail = 0;
+        pthread_rwlock_unlock(&pk_coreLock);
+        return ok;
+    }
+#endif
     struct VFile* vf = g.core ? VFileOpen(path, O_RDONLY) : NULL;
     if (vf) {
         ok = mCoreLoadStateNamed(g.core, vf, SAVESTATE_SAVEDATA | SAVESTATE_RTC);

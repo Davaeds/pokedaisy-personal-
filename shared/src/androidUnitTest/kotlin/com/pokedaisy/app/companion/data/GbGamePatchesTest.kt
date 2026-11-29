@@ -145,10 +145,74 @@ class GbGamePatchesTest {
             if ("Pokemon - " in file.name) { assertNotNull(file.name, f.poison); assertNotNull(file.name, f.exp) }
             if ("Pokemon - " in file.name) {
                 assertNotNull(file.name, f.text); assertNotNull(file.name, f.beep); assertEquals(file.name, 1, f.tms.size)
+                // NO HMS NEEDED: the English carts take HmFreeGb's patch, so none here. Elsewhere Gen 1's menu calls its
+                // trampoline (last); Gen 2's CheckPartyMove jumps to one, and its party menu's STATS (`ld a, 15; call`,
+                // 5 bytes) calls another (`call; nop; nop`, the last two pieces).
+                if ("USA" in file.name || "Australia" in file.name) assertNull(file.name, f.hm)
+                else {
+                    assertNotNull(file.name, f.hm)
+                    val w = f.hm!!.writes.map { it.value.toList().map { b -> b.toInt() and 0xFF } }
+                    val gen2 = w.any { it.size == 3 && it[0] == 0xC3 }
+                    if (gen2) {
+                        assertEquals(file.name, listOf(0x00), w.last())
+                        assertTrue(file.name, w[w.size - 2].size == 4 && w[w.size - 2][0] == 0xCD && w[w.size - 2][3] == 0x00)
+                    } else {
+                        assertTrue(file.name, w.last().size == 3 && w.last()[0] == 0xCD)
+                    }
+                }
                 n++
-            }
+            } else assertNull(file.name, f.hm)   // the hacks: their code matches, but nobody has tried it there
             if ("PureRed" in file.name || "PureBlue" in file.name) assertNull(file.name, f.text)   // three look-alikes
         }
         assertTrue("checked $n", n >= 12)
+    }
+
+    @Test
+    fun `NO HMS NEEDED - never over another option's bytes`() {
+        assumeTrue(dir.isDirectory)
+        var n = 0
+        dir.listFiles()!!.filter { it.extension == "gb" || it.extension == "gbc" }.forEach { file ->
+            val bytes = file.readBytes()
+            val f = GbGamePatches.find(bytes) ?: return@forEach
+            val hm = f.hm ?: return@forEach
+            fun bytesOf(w: List<InstantText.Write>) = w.flatMap { x -> (0 until x.value.size).map { x.addr + it } }.toSet()
+            val mine = bytesOf(hm.writes)
+            val others = bytesOf(f.tms.map { InstantText.Write(it.branch, ByteArray(it.value.size), it.value) } +
+                listOfNotNull(f.text, f.beep, f.poison, f.run).flatMap { it.writes } + f.exp?.full.orEmpty() + f.exp?.modern.orEmpty() +
+                (f.cap?.let { LevelCap.writes(it, 30) }.orEmpty()))
+            assertTrue(file.name, mine.none { it in others })
+            assertEquals(file.name, hm.writes.sumOf { it.value.size }, mine.size)   // nor over its own
+            n++
+        }
+        assertTrue("checked $n", n >= 4)
+    }
+    @Test
+    fun `LEVEL CAP - GainExperience's party loop hooked and its MAX_LEVEL cuts, in every cart's battle bank`() {
+        assumeTrue(dir.isDirectory)
+        var n = 0
+        fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
+        dir.listFiles()!!.filter { "Pokemon - " in it.name }.sortedBy { it.name }.forEach { file ->
+            val cap = GbGamePatches.find(file.readBytes())?.cap
+            val found = assertNotNull(file.name, cap).let { cap!! }
+            val w = LevelCap.writes(found, 30)
+            val gen1 = file.extension == "gb"
+            // The trampoline (22 / 18 bytes in pieces), the 5-byte hook, the 100s: one cut in Gen 1, two in Gen 2.
+            assertEquals(file.name, (if (gen1) 6 else 5) + 2 + (if (gen1) 1 else 2), w.size)
+            val bank = (w.first().addr - tag) / 0x4000
+            assertTrue(file.name, w.all { (it.addr - tag) / 0x4000 == bank })
+            assertTrue(file.name, w.takeLast(if (gen1) 1 else 2).all { it.expect.single() == 100.toByte() && it.value.single() == 30.toByte() })
+            n++
+            for (c in listOf(5, 6)) File("build/level-cap").apply { mkdirs() }.resolve(file.name.substringBefore(" (") + "-$c.txt")
+                .writeText(LevelCap.writes(found, c).joinToString("") { "rompatch %x %s %x %s\n".format(it.addr, hex(it.expect), it.addr, hex(it.value)) })
+        }
+        assertTrue("checked $n", n >= 12)
+        rom("Pokemon - Crystal Version (USA, Europe) (Rev 1).gbc")?.let { r ->
+            val w = LevelCap.writes(GbGamePatches.find(r)!!.cap!!, 30)
+            // 0F:6E54, GiveExperiencePoints' HP check; the cuts in its CalcExpAtLevel call and AnimateExpBar's.
+            assertEquals(tag + 0x3EE54, w[5].addr)
+            assertEquals(listOf(0x3EF50, 0x3F187).map { tag + it }, w.takeLast(2).map { it.addr })
+        }
+        // Japanese Green keeps no padding at that bank's end: no LEVEL CAP.
+        rom("Pocket Monsters - Green Version (Japan) (En) (v1.0) (LandaR).gb")?.let { assertNull(GbGamePatches.find(it)!!.cap) }
     }
 }

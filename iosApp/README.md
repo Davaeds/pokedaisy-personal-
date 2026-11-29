@@ -1,13 +1,15 @@
-# PokeDaisy for iPad
+# PokeDaisy for iPhone and iPad
 
 The Home Screen icon uses the existing PokeDaisy flower and blue lattice. Its opaque 1024px asset is copied from
 `docs/brand/avatar.png` by `node scripts/gen_brand_images.mjs`; Xcode supplies the icon sizes and corner mask.
 
-The iPad app hosts the native Metal game surface, audio, controllers and keyboard with the same Compose library,
-setup, settings and companion screens Android uses. The library fills the window when no game is running. Games
-picked from Files are copied into Documents/roms, with battery saves in Documents/saves; both are visible in Files.
-LOAD SAVE uses a shared confirmation and keeps the previous save as a dated backup. The on-screen pad and its editor
-are shared too; there is no separate UIKit pad or Swift game list.
+The iOS app hosts the native Metal game surface (backed by a dedicated background emulator thread), audio, controllers
+and keyboard with the same Compose library, setup, settings and companion screens Android uses. It runs GBA, Game Boy,
+Game Boy Color (via mGBA) and Nintendo DS (via melonDS interpreter with `MAP_PRIVATE` `mmap` ROM backing) games. The
+library fills the window when no game is running. Games picked from Files (`.gba`, `.gb`, `.gbc`, `.nds`) are copied
+into `Documents/roms`, with battery saves in `Documents/saves`; both are visible in Files. `LOAD SAVE` uses a shared
+confirmation and keeps the previous save as a dated backup. The on-screen pad and its editor are shared too; there is no
+separate UIKit pad or Swift game list.
 
 ## Battles
 
@@ -27,8 +29,9 @@ sharing are not connected on iOS.
 
 SETTINGS has FF (a persistent toggle), FF SPEED (including INFINITE), GAME SPEED (kept per game), GAME VOLUME and MUTE GAME.
 SMART mode and per-scene speeds use Android's shared playback policy and existing memory watchers. Sound is pitched
-and sped up; INFINITE is silent and yields between bounded batches so the main thread handles touch and the companion.
-`FF MUSIC` lets you choose `SPED-UP` (the default) or `OFF`. `SMART` restores game audio when it slows a menu to normal speed.
+and sped up; INFINITE is silent (except with `STEADY` music) and yields between bounded batches so the main thread handles touch and the companion.
+`FF MUSIC` lets you choose `STEADY`, `SPED-UP` (the default) or `OFF` for Game Boy, Game Boy Color, GBA and Nintendo DS
+games. DS `STEADY` keeps playing at 1x through `INFINITE` and `SMART` fast-forward. `SMART` restores game audio when it slows a menu to normal speed.
 
 REWIND is off by default. The existing native diff ring keeps the same 600 snapshots as Android, sampled every two
 frames. REWIND HOLD and the shared touch extra have independent hold owners. Rewind ignores FF pacing, flushes/mutes
@@ -71,7 +74,8 @@ On a Mac with Xcode 16, a JDK 17 and the Android SDK (Gradle configures the shar
 
 ```sh
 brew install xcodegen
-git submodule update --init third_party/mgba third_party/rcheevos
+git submodule update --init third_party/mgba third_party/rcheevos third_party/melonds
+shared/native/fetch_angle_ios.sh
 cd iosApp
 xcodegen
 open PokeDaisy.xcodeproj
@@ -90,11 +94,12 @@ xcodebuild -project iosApp/PokeDaisy.xcodeproj -scheme PokeDaisy -sdk iphonesimu
 
 ## Cheats
 
-A running GBA game offers CHEATS with a master switch, per-code toggles, ADD CODE, IMPORT FILE and confirmed removal.
-The entry form is the same Compose form Android Settings uses. The shared models normalize and validate codes,
-parse RetroArch/mGBA files and store by original ROM CRC; the existing native engine applies only enabled codes.
-Files imports are bounded to 1 MiB, start disabled and pause the game/pad while the native picker is open. Code
-entry uses shared keyboard-focus ownership, so typing does not trigger gameplay or hotkeys. GB cheats stay hidden.
+Running GBA and Nintendo DS games offer `CHEATS` with a master switch, per-code toggles, `ADD CODE`, `IMPORT FILE` and
+confirmed removal (GameShark / Action Replay / CodeBreaker on GBA; Action Replay DS on Nintendo DS). The entry form is
+the same Compose form Android Settings uses. The shared models normalize and validate codes, parse RetroArch `.cht` and
+mGBA `.cheats` files and store by original ROM CRC; the existing native engines apply only enabled codes. Files imports
+are bounded to 1 MiB, start disabled and pause the game/pad while the native picker is open. Code entry uses shared
+keyboard-focus ownership, so typing does not trigger gameplay or hotkeys. GB cheats stay hidden.
 
 ## Shared touch customization
 
@@ -143,9 +148,50 @@ EXPAND uses the same `WideTables`, native C renderer and `WideCamera` as Android
 Portrait expansion uses the shared `PortraitLayout`; HUD bounds cover the expanded picture, while battle buttons
 use the original frame's bounds. State changes, rewind edges and drawable resizing reset the shared camera.
 
-The shared ASPECT, ZOOM, AUTO ZOOM IN and LOOK AROUND settings are available on iOS. Zoom is kept per ROM; the touch
-ZOOM button and hotkey cycle its steps, and the right stick looks around. Captured right-stick movement stays
-suppressed until centred after overlays close. DS, filters, skins and fold/device-window features remain Android-only.
+The shared `ASPECT`, `ZOOM`, `AUTO ZOOM IN`, `LOOK AROUND` and `DS RESOLUTION` (1x to 8x GPU 3D via Metal-backed ANGLE
+and zero-copy `IOSurface` textures) settings are available on iOS for supported GB, GBC, GBA and Nintendo DS games. Zoom
+is kept per ROM; the touch `ZOOM` button and hotkey cycle its steps, and the right stick looks around. Captured
+right-stick movement stays suppressed until centred after overlays close. `DS CORE` switching and fold/device-window
+features remain Android-only.
+
+## Nintendo DS
+
+Nintendo DS games (`.nds`, imported from Files into `Documents/roms` with 512 KB flash saves in `Documents/saves`) run
+on the embedded melonDS interpreter core with threaded software 3D and `MAP_PRIVATE` `mmap` ROM backing on a dedicated
+emulator thread:
+
+- **Screens, layouts and stylus**: Portrait hosts the top screen with `DsTouchPane` (touch screen / companion toggle).
+  Landscape supports all five `DS LAYOUT` modes (`ONE SCREEN`, `SIDE BY SIDE`, `LARGE + SMALL`, `PICTURE IN PICTURE`,
+  `STACKED`), the auto-floating `DsTouchWindow`, `DsTransitionHold`, `DsShotBackdrop`, `DS LAYOUT` and `TOUCH SCREEN`
+  hotkeys, Quick Menu `TOUCH SCREEN`, Compose stylus touch on the 256x192 bottom screen, X/Y hardware and touch
+  controls, live Gen 4/5 companion tabs and `DsBattleMenu` / `BATTLE BUTTONS`.
+- **Gameplay features**: `EXPAND` (3D widescreen with `ZOOM`, `AUTO ZOOM IN` and `LOOK AROUND`), `DS RESOLUTION`
+  (2x to 8x GPU 3D via Metal-backed ANGLE + `IOSurface` zero-copy into `GameRenderer`, falling back to 1x software 3D at
+  `ORIGINAL` or if GL init fails), `INSTANT TEXT`, `REUSABLE TMS`, `EXP SHARE` (`SPLIT` / `FULL EXP`),
+  `WILD ENCOUNTERS`, `AUTO-RUN`, `DS CPU BOOST`, DS scene speeds and `SMART` fast-forward, DS `STEADY` FF music
+  (secondary ARM7-only music instance), `PC` and `FLY` field actions, Action Replay DS cheats, save states with
+  auto-resume, and RetroAchievements (`RC_CONSOLE_NINTENDO_DS`, pausing when cheats or disallowed modifiers are active).
+- **Android-only**: `DS CORE` selection. `REWIND` is unavailable on DS on both platforms.
+
+## Save tools (Gen 3, Gen 4 and Gen 5)
+
+Library `TOOLS` and each editable game's context menu support Gen 3 (FireRed, LeafGreen, Emerald, Ruby, Sapphire),
+Gen 4 (Diamond, Pearl, Platinum, HeartGold, SoulSilver) and Gen 5 (Black, White, Black 2, White 2) battery saves,
+including ROM-extracted GBA and DS party icons:
+
+- **`SAVE EDITOR`**: Party, PC boxes, Pokémon stats/moves/traits, bag, money, Pokédex and `MISSING` (scanning
+  same-generation trade partners plus cross-generation Pal Park and Poké Transfer sources).
+- **`TRADE SAVES`**: Same-generation trades (`Gen3Trade`, `Gen4Trade`, `Gen5Trade`) including trade evolutions and
+  `TRADE AND BACK`.
+- **`PAL PARK`**: Migrates six Pokémon at a time from a Gen 3 GBA PC into a Gen 4 DS PC via the shared `PalParkScreen`.
+- **`POKé TRANSFER`**: Transfers six Pokémon at a time from a Gen 4 DS PC into a Gen 5 DS PC via the shared
+  `PokeTransferScreen`.
+- **`COLLECTION`**: Lists every Pokémon across all readable Gen 3, Gen 4 and Gen 5 saves with `OPEN`, `TRADE` and
+  `PAL PARK` actions.
+
+Single-save edits and two-save trades/transfers preserve atomic journaled writes (`SaveTradeJournal` / `SaveEditFiles`),
+battery backups in `Documents/saves/pokedaisy-backups`, and `StateResume` fresh-boot invalidation so stale resume
+states cannot overwrite edited saves.
 
 For XCUITest, launch with `POKEDAISY_UI_TEST=1` in the app's environment to synchronize Compose accessibility
 semantics without enabling VoiceOver. Normal launches keep Compose's service-driven accessibility synchronization.
@@ -230,7 +276,7 @@ Co-op is off until it ships, as on Android: build with the Xcode setting `POKEDA
 In AltStore Classic, open **Browse → Sources → +** and add:
 
 ```text
-https://github.com/lidor30/pokedaisy/releases/latest/download/source.json
+https://pokedaisy.com/downloads/latest/source.json
 ```
 
 Install **PokeDaisy** from **PokeDaisy Builds**. AltStore Classic handles signing

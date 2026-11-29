@@ -80,7 +80,16 @@ Core::System& Sys() { return Core::System::GetInstance(); }
 bool OnAlert(const char* caption, const char* text, bool yes_no, Common::MsgType)
 {
   LOGW("%s: %s", caption, text);
-  return true;  // a question is answered yes: nobody is there to ask
+  // A question is answered yes (nobody is there to ask), but not "try again?": a file that can't be opened asked it
+  // in a loop for good, the game thread with it, and the app froze (2026-11-29, a save Dolphin couldn't open).
+  if (yes_no && text && std::strstr(text, "another attempt")) return false;
+  // Nor the same question over and over.
+  static std::string last;
+  static int repeats = 0;
+  const std::string now = text ? text : "";
+  repeats = now == last ? repeats + 1 : 0;
+  last = now;
+  return !(yes_no && repeats >= 3);
 }
 
 // WiiNative.Button's bits, the remote's own D-pad (the app turns it for sideways play).

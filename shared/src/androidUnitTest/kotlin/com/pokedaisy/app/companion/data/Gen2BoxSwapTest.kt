@@ -388,4 +388,36 @@ class Gen2BoxSwapTest {
         g[wramx(1, 0xD572)] = 0x04   // wStatusFlags2: the Bug-Catching Contest
         assertEquals(BoxSwapResult.NOT_NOW, move())
     }
+
+    @Test
+    fun `the box to box move's code - in every Gold, Silver and Crystal cart, each only its own`() {
+        val carts = listOf(
+            "Pokemon - Crystal Version (USA, Europe) (Rev 1).gbc" to GEN2_BOX_CALLS_CRYSTAL,
+            "Pokemon - Kristall-Edition (Germany).gbc" to GEN2_BOX_CALLS_CRYSTAL_DE,
+            "Pokemon - Version Cristal (France).gbc" to GEN2_BOX_CALLS_CRYSTAL_FR,
+            "Pokemon - Versione Cristallo (Italy).gbc" to GEN2_BOX_CALLS_CRYSTAL_IT,
+            "Pokemon - Edicion Cristal (Spain).gbc" to GEN2_BOX_CALLS_CRYSTAL_ES,
+            "Pokemon - Gold Version (USA, Europe) (SGB Enhanced) (GB Compatible).gbc" to GEN2_BOX_CALLS_GOLD,
+            "Pokemon - Silver Version (USA, Europe) (SGB Enhanced) (GB Compatible).gbc" to GEN2_BOX_CALLS_SILVER,
+            "Pokemon - Goldene Edition (Germany) (SGB Enhanced) (GB Compatible).gbc" to GEN2_BOX_CALLS_GOLD_DE,
+            "Pokemon - Silberne Edition (Germany) (SGB Enhanced) (GB Compatible).gbc" to GEN2_BOX_CALLS_SILVER_DE,
+            "Pokemon - Version Or (France) (SGB Enhanced).gbc" to GEN2_BOX_CALLS_GOLD_FR,
+            "Pokemon - Version Argent (France) (SGB Enhanced).gbc" to GEN2_BOX_CALLS_SILVER_FR,
+            "Pokemon - Versione Oro (Italy) (SGB Enhanced).gbc" to GEN2_BOX_CALLS_GOLD_IT,
+            "Pokemon - Versione Argento (Italy) (SGB Enhanced).gbc" to GEN2_BOX_CALLS_SILVER_IT,
+            "Pokemon - Edicion Oro (Spain) (SGB Enhanced).gbc" to GEN2_BOX_CALLS_GOLD_ES,
+            "Pokemon - Edicion Plata (Spain) (SGB Enhanced).gbc" to GEN2_BOX_CALLS_SILVER_ES,
+        )
+        val here = carts.filter { File(dir, it.first).isFile }
+        assumeTrue("no Gold / Silver / Crystal cart", here.isNotEmpty())
+        for ((name, own) in here) {
+            val rom = File(dir, name).readBytes()
+            fun Gen2BoxCalls.on() = moveMatches { off, len -> rom.copyOfRange(off.toInt(), (off + len).toInt()) }
+            assertTrue(name, own.on())
+            // Another language's calls never match (the same code in Gold and Silver of one language, and Italian / Spanish
+            // Gold / Silver share the function's place but not its calls).
+            for ((other, calls) in carts) if (calls.moveSignature != own.moveSignature) assertFalse("$name with $other", calls.on())
+        }
+    }
+
 }

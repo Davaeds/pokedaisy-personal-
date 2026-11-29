@@ -35,7 +35,7 @@ fun moveKind(mv: MoveView): MoveKind? = when {
             when (it) { 0 -> MoveKind.PHYSICAL; 1 -> MoveKind.SPECIAL; 2 -> MoveKind.STATUS; else -> null }
         }
         // So did the Redux hacks (Black 2 / White 2).
-        black2Redux && activeGame.isBw2 -> Black2Redux.data?.moveCategories?.get(mv.id)?.let {
+        (black2Redux || boundlessBlack2) && activeGame.isBw2 -> (if (boundlessBlack2) BoundlessBlack2.data?.tables else Black2Redux.data)?.moveCategories?.get(mv.id)?.let {
             when (it) { 0 -> MoveKind.PHYSICAL; 1 -> MoveKind.SPECIAL; 2 -> MoveKind.STATUS; else -> null }
         }
         // Heartfelt Gold (hg-engine): every move's own, from its cart.

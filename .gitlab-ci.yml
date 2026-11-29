@@ -68,8 +68,8 @@ default:
     - export NVM_DIR="$HOME/.nvm" && . "$NVM_DIR/nvm.sh" && nvm use "$(cat website/.nvmrc)" >/dev/null && node --version
 
 .mac_submodules: &mac_submodules
-  # Everything but Azahar (n3ds is off by default), as the GitHub workflows did.
-  - git -c submodule.third_party/azahar.update=none submodule update --init --recursive
+  # Every submodule, Azahar too (n3ds is on since 1.7.0).
+  - git submodule update --init --recursive
 
 .docker:
   tags: [pokedaisy-docker]
@@ -124,6 +124,7 @@ core-api:
   timeout: 20m
   script:
     - *apt_base
+    - apt-get install -y -qq --no-install-recommends zlib1g-dev >/dev/null # pk_nds.cmake links zlib off Android / iOS
     - git submodule update --init third_party/mgba third_party/rcheevos
     - cmake -S shared/src/commonTest/cpp -B /tmp/pk_api -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5
     - cmake --build /tmp/pk_api -j4
@@ -145,7 +146,7 @@ docs:
   rules: *fast
   timeout: 20m
   script:
-    - cd website && npm ci && npm install --prefix functions --no-audit --no-fund # functions/ has no lockfile; cloud.test.js reads it
+    - cd website && npm ci && npm install --prefix functions --no-audit --no-fund # functions/ has no lockfile; its tests import it
     - node --test test/docs.test.js test/docsearch.test.js && npm test && npm run build
 
 ios-shared:
@@ -187,7 +188,7 @@ ios-app:
   - third_party/armgba
   - third_party/zlib
   - third_party/dsperate-lr
-  - app/src/main/cpp/nds/pk_nds_field.*
+  - shared/src/commonMain/cpp/nds/pk_nds_field.*
   - gamedata/**/*
   - .gitlab-ci.yml
 

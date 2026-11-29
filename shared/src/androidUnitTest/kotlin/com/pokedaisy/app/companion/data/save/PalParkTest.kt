@@ -19,6 +19,9 @@ import org.junit.Test
  * saves and, when they're on this machine, the player's own Emerald and HeartGold saves.
  */
 class PalParkTest {
+    // ROM hacks' saves are behind FeatureFlags.saveEditorHacks (off); these tests read them.
+    init { com.pokedaisy.app.companion.data.save.SaveEditorHacks.enabled = true }
+
     private val today = LocalDate(2026, 11, 16)
 
     private fun ds(national: Boolean = true) =

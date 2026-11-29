@@ -73,7 +73,7 @@ Some Pokémon only evolve when traded, some of them while holding an item. If yo
 The game decides, by its own rules: a Pokémon holding the item that stops evolution doesn't get the button, and one that needs a held item uses it up, as in a real trade. In Black and White and their sequels, the two Pokémon that only evolve by trading with each other don't get it. It works on the field, with no menu, text or battle open. **Save in the game** to keep it.
 
 > [!NOTE]
-> `TRADE EVOS` works in FireRed, LeafGreen and Emerald, in every language and release, and in the US Platinum, HeartGold and SoulSilver and the English Black, White, Black 2 and White 2. On the DS the screen fades out, the game's evolution plays on both screens, and the field fades back in after. In other games it shows `N/A`. To trade for real between two of your games, see [Link play](link-play.md).
+> `TRADE EVOS` works in FireRed, LeafGreen and Emerald, in every language and release, and in the US Platinum, HeartGold and SoulSilver, the English Black, White, Black 2 and White 2, and the English Red, Blue, Yellow, Gold, Silver and Crystal. On the DS the screen fades out, the game's evolution plays on both screens, and the field fades back in after. In other games it shows `N/A`. To trade for real between two of your games, see [Link play](link-play.md).
 
 ## Quick hatch
 

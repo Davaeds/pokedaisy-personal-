@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[805] = {
+const struct pd_tr_entry pd_tr_table[808] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM" } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE" } },
@@ -236,6 +236,7 @@ const struct pd_tr_entry pd_tr_table[805] = {
     { "GEN 4", { "GEN 4", "GÉN. 4", "GEN. 4", "GEN. 4", "GEN. 4", "GER. 4", "GER. 4" } },
     { "GEN 5", { "GEN 5", "GÉN. 5", "GEN. 5", "GEN. 5", "GEN. 5", "GER. 5", "GER. 5" } },
     { "GENDER", { "GENDER", "SEXE", "GESCHLECHT", "SESSO", "SEXO", "GÊNERO", "GÉNERO" } },
+    { "GET", { "GET", "OBTENIR", "HOLEN", "OTTIENI", "OBTENER", "PEGAR", "OBTER" } },
     { "GET OFF", { "GET OFF", "DESCENDRE", "ABSTEIGEN", "SCENDI", "BAJAR", "DESCER", "DESCER" } },
     { "GIFT POKéMON", { "GIFT POKéMON", "POKéMON OFFERTS", "GESCHENK-POKéMON", "POKéMON IN DONO", "POKéMON REGALADOS", "POKéMON DE PRESENTE", "POKéMON OFERECIDOS" } },
     { "GIVE", { "GIVE", "DONNER", "GEBEN", "DAI", "DAR", "DAR", "DAR" } },
@@ -468,6 +469,7 @@ const struct pd_tr_entry pd_tr_table[805] = {
     { "Not saved yet", { "Not saved yet", "Pas encore sauvegardé", "Noch nicht gespeichert", "Non ancora salvato", "Aún sin guardar", "Ainda não salvo", "Ainda não guardado" } },
     { "Not saved yet.", { "Not saved yet.", "Pas encore sauvé.", "Noch nicht gesichert.", "Non ancora salvato.", "Aún sin guardar.", "Ainda não salvo.", "Ainda não guardado." } },
     { "Nothing listed for this area.", { "Nothing listed for this area.", "Rien de noté pour cette zone.", "Hier ist nichts verzeichnet.", "Niente da segnalare qui.", "Nada anotado en esta zona.", "Nada listado nesta área.", "Nada listado nesta área." } },
+    { "Nothing to undo", { "Nothing to undo", "Rien à annuler", "Nichts rückgängig zu machen", "Niente da annullare", "Nada que deshacer", "Nada para desfazer", "Nada para desfazer" } },
     { "Notices on the game screen as the run goes", { "Notices on the game screen as the run goes", "Des messages sur l'écran du jeu pendant le défi", "Hinweise auf dem Spielbildschirm", "Messaggi sullo schermo del gioco durante la sfida", "Avisos en la pantalla del juego durante el reto", "Avisos na tela do jogo durante o desafio", "Avisos no ecrã do jogo durante o desafio" } },
     { "OFF", { "OFF", "NON", "AUS", "NO", "NO", "NÃO", "NÃO" } },
     { "OK", { "OK", NULL, NULL, NULL, NULL, NULL, NULL } },
@@ -761,6 +763,7 @@ const struct pd_tr_entry pd_tr_table[805] = {
     { "WINDOW", { "WINDOW", "FENÊTRE", "FENSTER", "FINESTRA", "VENTANA", "JANELA", "JANELA" } },
     { "WITH %s · %s", { "WITH %s · %s", "AVEC %s · %s", "MIT %s · %s", "CON %s · %s", "CON %s · %s", "COM %s · %s", "COM %s · %s" } },
     { "WITHDRAW", { "WITHDRAW", "RETIRER", "MITNEHMEN", "PRENDI", "SACAR", "RETIRAR", "RETIRAR" } },
+    { "Waiting for the game...", { "Waiting for the game...", "En attente du jeu...", "Warte auf das Spiel...", "In attesa del gioco...", "Esperando al juego...", "Esperando o jogo...", "À espera do jogo..." } },
     { "Waiting for your turn...", { "Waiting for your turn...", "En attente de votre tour...", "Warten auf deinen Zug...", "In attesa del tuo turno...", "Esperando tu turno...", "Esperando sua vez...", "À espera da tua vez..." } },
     { "Where the dev tools reach this 3DS.", { "Where the dev tools reach this 3DS.", "Où les outils de dev joignent cette 3DS.", "Wo die Entwicklerwerkzeuge diesen 3DS erreichen.", "Dove gli strumenti di sviluppo trovano questo 3DS.", "Dónde llegan a esta 3DS las herramientas de desarrollo.", "Onde as ferramentas de dev acham este 3DS.", "Onde as ferramentas de dev encontram esta 3DS." } },
     { "With you from the start", { "With you from the start", "Avec vous depuis le début", "Von Anfang an dabei", "Con te dall'inizio", "Contigo desde el principio", "Com você desde o início", "Contigo desde o início" } },
@@ -809,4 +812,4 @@ const struct pd_tr_entry pd_tr_table[805] = {
     { "the game.", { "the game.", "dans le jeu.", "im Spiel ab.", "nel gioco.", "en el juego.", "no jogo.", "no jogo." } },
     { "x%d  (a stack holds %d)", { "x%d  (a stack holds %d)", "x%d  (une pile en contient %d)", "x%d  (ein Stapel fasst %d)", "x%d  (una pila ne tiene %d)", "x%d  (un montón lleva %d)", "x%d  (uma pilha tem %d)", "x%d  (uma pilha tem %d)" } },
 };
-const int pd_tr_table_count = 805;
+const int pd_tr_table_count = 808;

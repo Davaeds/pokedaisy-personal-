@@ -222,7 +222,8 @@ fun guideId(game: GameKind?, live: GuideTables?): GuideId? = live?.guide ?: when
     GameKind.BLACK -> GuideId.BLACK
     GameKind.WHITE -> GuideId.WHITE
     // Blaze Black 2 / Volt White 2 Redux run as BLACK2 / WHITE2, but their wild Pokémon and trainers are their own: no guide.
-    GameKind.BLACK2 -> if (black2Redux) null else GuideId.BLACK2
+    // Nor has Boundless Black 2 (its own, and regions of its own).
+    GameKind.BLACK2 -> if (black2Redux || boundlessBlack2) null else GuideId.BLACK2
     GameKind.WHITE2 -> if (black2Redux) null else GuideId.WHITE2
     else -> null
 }

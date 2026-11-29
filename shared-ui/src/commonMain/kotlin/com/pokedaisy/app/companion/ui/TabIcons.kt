@@ -374,6 +374,30 @@ internal object TabIcons {
         mapOf('k' to OUTLINE, 'w' to Color(0xFFF0E8D0), 'p' to Color(0xFFD8CCA8), 'r' to Color(0xFFD83030)),
     )
 
+    // MISSIONS: a clipboard, its list ticked.
+    val missions = TabIcon(
+        listOf(
+            "................",
+            ".....kkkkkk.....",
+            "..kkkkSSSSkkkk..",
+            ".kBBkSSSSSSkBBk.",
+            ".kBWkkkkkkkkWBk.",
+            ".kBWWWWWWWWWWBk.",
+            ".kBWllllWWWWWBk.",
+            ".kBWWWWWWWWWgBk.",
+            ".kBWlllllWWgWBk.",
+            ".kBWWWWWgWgWWBk.",
+            ".kBWllllWgWWWBk.",
+            ".kBWWWWWWWWWWBk.",
+            ".kBWllllllWWWBk.",
+            ".kBWWWWWWWWWWBk.",
+            ".kBBBBBBBBBBBBk.",
+            "..kkkkkkkkkkkk..",
+        ),
+        mapOf('k' to OUTLINE, 'B' to Color(0xFFB07840), 'W' to Color(0xFFF8F8F0), 'S' to Color(0xFFC0C8D0),
+            'l' to Color(0xFF8890A0), 'g' to Color(0xFF38B048)),
+    )
+
     /** A tab id's icon; null for a tab without one (BATTLE and SETTINGS never sit on the MORE grid). */
     fun forTab(id: String): TabIcon? = when (id) {
         "HOME" -> home
@@ -387,6 +411,7 @@ internal object TabIcons {
         "GUIDE" -> guide
         "NUZLOCKE" -> grave
         "HUNT" -> sparkles
+        "MISSIONS" -> missions
         "CARD" -> card
         "STATES" -> states
         "ACHIEVEMENTS" -> achievements

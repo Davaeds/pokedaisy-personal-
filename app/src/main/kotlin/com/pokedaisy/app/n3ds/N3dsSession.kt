@@ -68,15 +68,20 @@ class N3dsSession(
     private fun surfaceCallback(which: Int, ready: (Boolean) -> Unit) = object : SurfaceHolder.Callback {
         override fun surfaceCreated(holder: SurfaceHolder) = Unit
         override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+            // A stopped session's views go after it's down, while the next game may already own the native surfaces.
+            if (retired) return
             N3dsNative.setSurface(which, holder.surface)
             ready(true)
             maybeStart()
         }
         override fun surfaceDestroyed(holder: SurfaceHolder) {
             ready(false)
-            N3dsNative.setSurface(which, null)
+            if (!retired) N3dsNative.setSurface(which, null)
         }
     }
+
+    /** Stopped for good: its surface callbacks no longer touch the native surfaces (the next game's by then). */
+    @Volatile private var retired = false
 
     /** Asked for by the activity once the game should play; it starts when both surfaces are there. */
     @Volatile private var wanted = false
@@ -95,8 +100,12 @@ class N3dsSession(
         if (!wanted || thread != null || !topReady || (wantsTouchSurface() && !touchReady)) return
         running = true
         thread = Thread({
+            // The game before this one may still be shutting down ([stop]): Azahar is one per process.
+            runCatching { stopping?.join(STOP_WAIT_MS) }
             N3dsNative.init(userDir)
             N3dsNative.setResolution(RESOLUTION)
+            // The game's own texture pack, when the player added one (the library's TEXTURE PACK).
+            N3dsNative.setCustomTextures(N3dsTexturePack.installed(java.io.File(userDir), titleId) != null)
             val result = N3dsNative.run(rom.absolutePath, ONE_SURFACE_LAYOUT)
             running = false
             Log.i(TAG, "game ended: $result")
@@ -114,14 +123,22 @@ class N3dsSession(
     }
 
     /** Stops the game for good (the activity leaves it); blocks until Azahar has shut down, a few seconds at most. */
-    fun stop() {
+    fun stop(after: () -> Unit = {}) {
+        retired = true
         wanted = false
         running = false
         OwnItemNames.lookup = null
-        if (thread == null) return
-        N3dsNative.stop()
-        runCatching { thread?.join(5000) }
+        ui.post { com.pokedaisy.app.companion.ui.XyMapNow.spot = null }
+        val game = thread ?: run { after(); return }
         thread = null
+        // Off the UI thread (2026-11-29: a switch to another 3DS game froze the UI up to 5 s while Azahar shut down,
+        // and a key press meanwhile was an ANR). The next game's thread waits for it ([stopping]); [after] (dropping
+        // the views it draws into) runs on the UI thread once it's down.
+        stopping = Thread({
+            N3dsNative.stop()
+            runCatching { game.join(STOP_WAIT_MS) }
+            ui.post(after)
+        }, "pokedaisy-n3ds-stop").also { it.start() }
     }
 
     // ---- input ---------------------------------------------------------------------------------------------------
@@ -738,7 +755,8 @@ class N3dsSession(
                     )
                     lastView = view
                     val shown = withBattle(view)
-                    ui.post { onSnapshot(shown) }
+                    val spot = mapHere
+                    ui.post { com.pokedaisy.app.companion.ui.XyMapNow.spot = spot; onSnapshot(shown) }
                 }
             }
             try { Thread.sleep(SAMPLE_MS) } catch (_: InterruptedException) { break }
@@ -747,6 +765,9 @@ class N3dsSession(
 
     companion object {
         private const val TAG = "pokedaisy/n3ds"
+        /** The last game's shutdown, which the next game's thread waits for. */
+        @Volatile private var stopping: Thread? = null
+        private const val STOP_WAIT_MS = 5000L
         /** Free reads (100 ms each) before the HUD's bottom row comes back. */
         private const val FIELD_FREE_READS = 3
         /** The camera's ease: this much of the factor a frame (about a quarter second from 1x to the farthest step). */

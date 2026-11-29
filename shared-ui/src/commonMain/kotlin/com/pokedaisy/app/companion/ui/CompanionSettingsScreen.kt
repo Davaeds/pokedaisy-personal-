@@ -65,7 +65,7 @@ val STATUS_BAR_PLACES = listOf(tk("OFF"), tk("GAME"), tk("COMPANION"))
 
 fun statusBarLabel(on: Boolean, onCompanion: Boolean) = STATUS_BAR_PLACES[if (!on) 0 else if (onCompanion) 2 else 1]
 
-internal enum class Page(val title: String) { HOME(tk("SETTINGS")), TABS(tk("TAB BAR")), HOME_TAB(tk("HOME TAB")), BUTTONS(tk("GAME BUTTONS")), HOTKEYS(tk("HOTKEYS")), SHADERS(tk("SHADERS")), FIELD_HUD(tk("HUD")), QUICK_MENU(tk("QUICK MENU")), TOUCH(tk("TOUCH CONTROLS")), SPEED(tk("SPEED OPTIONS")), DISPLAY(tk("DISPLAY OPTIONS")), BATTLE(tk("BATTLE")), QOL(tk("QUALITY OF LIFE")), OVERLAYS(tk("OVERLAY")), CHEATS(tk("CHEATS")), CHEAT_ADD(tk("ADD CODE")), TWEAKS(tk("TWEAKS")), COOP_PARTNERS(tk("PARTNERS")), HELP(tk("HELP")) }
+internal enum class Page(val title: String) { HOME(tk("SETTINGS")), TABS(tk("TAB BAR")), HOME_TAB(tk("HOME TAB")), BUTTONS(tk("GAME BUTTONS")), HOTKEYS(tk("HOTKEYS")), SHADERS(tk("SHADERS")), FIELD_HUD(tk("HUD")), QUICK_MENU(tk("QUICK MENU")), TOUCH(tk("TOUCH CONTROLS")), SPEED(tk("SPEED OPTIONS")), DISPLAY(tk("DISPLAY OPTIONS")), BATTLE(tk("BATTLE")), QOL(tk("QUALITY OF LIFE")), OVERLAYS(tk("OVERLAY")), CHEATS(tk("CHEATS")), CHEAT_ADD(tk("ADD CODE")), TWEAKS(tk("TWEAKS")), COOP_PARTNERS(tk("PARTNERS")), HELP(tk("HELP")), BUG_REPORT(tk("SEND A BUG REPORT")) }
 
 /** Where BACK from a page goes: SHADERS opens from DISPLAY OPTIONS, the rest from HOME. */
 internal val Page.parent: Page get() = when (this) {
@@ -102,11 +102,15 @@ fun CompanionSettingsScreen(
     statusBarShown: Boolean = false,
     /** A ROM the app doesn't know: the game it's read as (BEST EFFORT), a GAME row at the top; [onPlaysAs] opens the picker. */
     playsAs: String? = null,
+    /** The game kit the game is read with (docs/plans/game-kits.md): GAME > GAME KIT, its name and author. */
+    kit: com.pokedaisy.app.companion.data.KitView? = null,
     onPlaysAs: () -> Unit = {},
     /** The application uses the same page catalog with its searchable home and library header. */
     application: Boolean = false,
     homeExtras: List<SettingRow> = emptyList(),
     applicationFooter: @Composable () -> Unit = {},
+    /** Opens external links from the in-app manual (HELP); null leaves outside links as plain text. */
+    onOpenUrl: ((String) -> Unit)? = null,
 ) {
     val m = rememberGbaTextMetrics()
     var page by ui::page
@@ -160,14 +164,14 @@ fun CompanionSettingsScreen(
             }
             if (application) {
                 AppPageTitle(page.title, m, home = page == Page.HOME,
-                    onBack = if (page != Page.HOME) ({ if (page != Page.HELP || !ui.docs.back()) page = page.parent }) else null,
+                    onBack = if (page != Page.HOME) ({ if (page == Page.BUG_REPORT && ui.bugReport.preview != null) ui.bugReport.preview = null else if (page != Page.HELP || !ui.docs.back()) page = page.parent }) else null,
                     onHelp = { page = Page.HELP })
             } else if (!(statusBarShown && page == Page.HOME)) {
                 // A sub-page's arrow (and BACK, through it) returns to the options.
                 val titleM = rememberGbaTextMetrics()
                 // In the window with no room beside it, its X at the title's end (SidePanelHost).
                 WithTopBarClose { mod ->
-                    OptionTitleWindow(page.title, titleM, mod, trailing = trailing, onBack = if (page != Page.HOME) ({ if (page != Page.HELP || !ui.docs.back()) page = page.parent }) else null) {
+                    OptionTitleWindow(page.title, titleM, mod, trailing = trailing, onBack = if (page != Page.HOME) ({ if (page == Page.BUG_REPORT && ui.bugReport.preview != null) ui.bugReport.preview = null else if (page != Page.HELP || !ui.docs.back()) page = page.parent }) else null) {
                         if (!statusBarShown && !application) {
                             Spacer(Modifier.width(titleM.u * 8))
                             BatteryIndicator(titleM, onHeader = true)
@@ -201,14 +205,18 @@ fun CompanionSettingsScreen(
             val quietOptions = if (page == Page.HOME) settings?.let { it.lowHpBeepSupported to it.fieldPoisonSupported } else null
             val nuzlockeSupported = if (page == Page.HOME) settings?.nuzlockeSupported else null
             val refillSupported = if (page == Page.HOME) settings?.repelRefillSupported else null
-            val pageRows = remember(settings, page, tick, availableTabs, playsAs, capturing, capturedKeys, touchRevision,
+            val pageRows = remember(settings, page, tick, availableTabs, playsAs, kit, capturing, capturedKeys, touchRevision,
                 overlayRevision, removingCheats, removingOverlays, lookOptions, selectedLook, textOptions, refillSupported, shinyAlertSupported, shinyHuntCount, quietOptions, nuzlockeSupported) {
                 if (settings == null) return@remember listOf(SettingRow(tk("NO GAME RUNNING"), null) {})
                 when (page) {
-                    Page.HOME -> playsAs?.let { game ->
+                    Page.HOME -> (playsAs?.let { game ->
                         listOf(groupTitle(tk("GAME")), SettingRow(tk("PLAYS AS"), game, subtitle = "Which game this ROM is read as",
                             opensPage = true, labelBadge = settings.gamePickBadge) { onPlaysAs() })
-                    }.orEmpty() + homeRows(settings, barCount(settings, availableTabs), { tick++ }, { page = it }, { selector = it },
+                    } ?: kit?.let { k ->
+                        // Under its author's name: a player's kit is theirs, never the app's support.
+                        listOf(groupTitle(tk("GAME")), SettingRow(tk("GAME KIT"), k.name.uppercase(),
+                            subtitle = if (k.official) tr("An official kit") else tr("Made by {0}, not by PokéDaisy", k.author)) {})
+                    }).orEmpty() + homeRows(settings, barCount(settings, availableTabs), { tick++ }, { page = it }, { selector = it },
                         { c -> confirm = Confirm(c.title, c.message, c.confirmLabel, c.onConfirm).also { it.cancelLabel = c.cancelLabel; it.onCancel = c.onCancel } },
                         { startLevelUp(settings) { levelUp = it } })
                         .let { if (settings.gameBlocked) withoutGameRows(it) else it }
@@ -260,6 +268,7 @@ fun CompanionSettingsScreen(
                             labelBadge = when (id) {
                                 "BOXES" -> NewFeatures.badge(NewFeatures.BOXES_TAB)
                                 "HUNT" -> NewFeatures.badge(NewFeatures.SHINY_HUNT)
+                                "MISSIONS" -> NewFeatures.badge(NewFeatures.MISSIONS_TAB)
                                 "STATES" -> settings.statesBadge
                                 "CARD" -> when (com.pokedaisy.app.companion.data.activeGame) {
                                     com.pokedaisy.app.companion.data.GameKind.CRYSTAL -> NewFeatures.badge(NewFeatures.CRYSTAL_CARD)
@@ -313,7 +322,7 @@ fun CompanionSettingsScreen(
                             },
                         ) + settings.hotkeyActions.map { action ->
                             val title = action.title
-                            SettingRow(title, bindingValue(capture, title, bindings[action]), enabled = settings.hotkeysEnabled, labelBadge = settings.hotkeysBadge ?: action.badge) {
+                            SettingRow(title, bindingValue(capture, title, bindings[action]), enabled = settings.hotkeysEnabled, labelBadge = settings.hotkeyBadge(action) ?: settings.hotkeysBadge ?: action.badge) {
                                 capture?.toggle(title) {
                                     KeyCapture.Request(
                                         title, chord = true,
@@ -419,7 +428,7 @@ fun CompanionSettingsScreen(
                             settings.coopUnpair(p.ownSave); tick++
                         }
                     } + SettingRow(tk("CANCEL"), null) { page = Page.HOME }
-                    Page.HELP -> emptyList()
+                    Page.HELP, Page.BUG_REPORT -> emptyList()
                 }
             }
             // SETTINGS FOR (GameSettings.kt): the game's own settings, made only here.
@@ -439,9 +448,13 @@ fun CompanionSettingsScreen(
                 // HELP: the manual, read from the docs API (no search box: the bottom screen can't host a keyboard).
                 if (page == Page.HELP) {
                     val source = remember { DocsSources.get() }
-                    DocsReader(ui.docs, m, source, Modifier.fillMaxWidth().weight(1f), searchable = application)
+                    DocsReader(ui.docs, m, source, Modifier.fillMaxWidth().weight(1f), searchable = application, onOpenUrl = onOpenUrl)
+                } else if (page == Page.BUG_REPORT && settings?.bugReports != null) {
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().weight(1f)) {
+                        BugReportPage(settings.bugReports!!, ui.bugReport, m, rememberGbaTextMetrics(textScale = 1f))
+                    }
                 } else if (page == Page.CHEAT_ADD && settings != null) {
-                    CheatAddForm(m, rememberGbaTextMetrics(textScale = 1f), ds = false, nextNumber = settings.cheats.size + 1,
+                    CheatAddForm(m, rememberGbaTextMetrics(textScale = 1f), ds = settings.cheatsDs, nextNumber = settings.cheats.size + 1,
                         onCancel = { page = Page.CHEATS }, onAdd = { settings.addCheat(it); tick++; page = Page.CHEATS },
                         modifier = Modifier.fillMaxWidth().weight(1f))
                 } else if (application && page == Page.HOME) {
@@ -599,6 +612,8 @@ class SettingsUiState(initialPage: String? = null, initialRow: String? = null) {
     internal val homeList = androidx.compose.foundation.lazy.LazyListState()
     /** HELP's page and place in the manual. */
     internal val docs = DocsUiState()
+    /** SEND A BUG REPORT's choices and result, kept while another tab is open. */
+    internal val bugReport = BugReportUi()
 }
 
 /** How many chips the player's pick puts in this game's tab bar. */
@@ -637,7 +652,8 @@ private fun homeTabRows(s: CompanionSettings, available: List<String>, changed: 
     val targets = home.shortcutTargets
     val shortcuts = places.mapIndexed { i, id ->
         SettingRow(tr("SHORTCUT {0}", i + 1), if (id.isEmpty()) tk("EMPTY") else if (id in available) companionTabLabel(id) else tk("N/A")) {
-            val labels = targets.associateBy { companionTabLabel(it) }
+            // Mystery Dungeon's own tabs only where the game has them, as in TAB BAR.
+            val labels = targets.filter { (it != "DUNGEON" && it != "JOBS") || it in available }.associateBy { companionTabLabel(it) }
             select(Selector(tr("SHORTCUT {0}", i + 1), listOf(tk("EMPTY")) + labels.keys, if (id.isEmpty()) tk("EMPTY") else companionTabLabel(id)) { pick ->
                 val to = labels[pick].orEmpty()
                 // A tab already in another place moves here (each tab once).
@@ -1113,7 +1129,7 @@ private fun homeRows(
         // SIDE BARS: beside a game that doesn't fill the screen (the pictures are picked on the top screen, MY LOOK).
         com.pokedaisy.app.companion.ui.theme.CustomLook.let { look ->
             val now = look.sideBars
-            SettingRow(tk("SIDE BARS"), tk(now.label), subtitle = "Beside a game that doesn't fill the screen",
+            SettingRow(tk("SIDE BARS"), tk(now.label), subtitle = "The black bars beside the game when it doesn't fill the screen", alwaysSubtitle = true,
                 labelBadge = NewFeatures.badge(NewFeatures.SIDE_BARS)) {
                 val choices = com.pokedaisy.app.companion.ui.theme.SideBars.entries
                 select(Selector(tk("SIDE BARS"), choices.map { it.label }, now.label) { l ->
@@ -1162,7 +1178,7 @@ private fun homeRows(
             val boost = DsCore.boosts(s.dsCoreRunning)
             SettingRow(
                 tk("DS CPU BOOST"), if (boost) onOff(on) else tk("N/A"), setting = SharedSetting.DS_CPU_BOOST, enabled = boost,
-                labelBadge = NewFeatures.badge(NewFeatures.DS_CPU_BOOST),
+                labelBadge = s.dsCpuBoostBadge ?: NewFeatures.badge(NewFeatures.DS_CPU_BOOST),
                 subtitle = if (boost) "Fewer slowdowns in DS games" else DsCore.unavailableOn(s.dsCoreRunning),
             ) { if (boost) { s.setDsCpuBoost(!on); changed() } }
         },
@@ -1176,7 +1192,7 @@ private fun homeRows(
         // A DS game on one screen held sideways: where its two screens go (DsLayout), picked from miniatures.
         s.dsLayout?.let { layout ->
             SettingRow(
-                tk("DS LAYOUT"), layout.label, setting = SharedSetting.DS_LAYOUT, labelBadge = NewFeatures.badge(NewFeatures.DS_LAYOUT),
+                tk("DS LAYOUT"), layout.label, setting = SharedSetting.DS_LAYOUT, labelBadge = s.dsLayoutBadge ?: NewFeatures.badge(NewFeatures.DS_LAYOUT),
                 subtitle = "Where a DS game's two screens go",
             ) {
                 select(Selector(tk("DS LAYOUT"), com.pokedaisy.app.companion.DsLayout.entries.map { it.label }, layout.label, dsLayouts = true) { l ->
@@ -1229,6 +1245,13 @@ private fun homeRows(
             tk("SINGLE SCREEN"), onOff(s.singleScreen), subtitle = "Second screen free; companion over the game",
             labelBadge = NewFeatures.badge(NewFeatures.SINGLE_SCREEN),
         ) { s.setSingleScreen(!s.singleScreen); changed() }.takeIf { s.hasSecondScreen },
+        // CUSTOMIZE: the look's settings below one step at a time, over the game (paused), the companion itself the preview.
+        s.customize?.let { open ->
+            SettingRow(
+                tk("CUSTOMIZE"), null, subtitle = "Every look setting, step by step, with a preview", opensPage = true,
+                labelBadge = NewFeatures.badge(NewFeatures.CUSTOMIZE),
+            ) { open() }
+        },
         // The whole app's look, RETRO or MODERN (its font with it), both screens at once.
         viewRow(changed),
         // The app's and the companion's colours (the limited-time themes only in their dates): both screens at once.
@@ -1360,7 +1383,7 @@ private fun homeRows(
             subtitle = "Hide what the game hasn't shown you yet", labelBadge = NewFeatures.badge(NewFeatures.SPOILER_FREE),
         ) { com.pokedaisy.app.companion.Spoilers.set(!com.pokedaisy.app.companion.Spoilers.hiding); changed() }
             .takeIf { com.pokedaisy.app.companion.FlaggedFeatures.spoilerFree },
-        SettingRow(tk("TAB BAR"), tr("{0} TABS", barTabs), setting = SharedSetting.TAB_BAR, labelBadge = NewFeatures.badge(NewFeatures.TAB_ICONS) ?: NewFeatures.badge(NewFeatures.MORE_TAB) ?: NewFeatures.badge(NewFeatures.BOXES_TAB), opensPage = true, subtitle = "Which tabs sit next to the gear") { navigate(Page.TABS) },
+        SettingRow(tk("TAB BAR"), tr("{0} TABS", barTabs), setting = SharedSetting.TAB_BAR, labelBadge = NewFeatures.badge(NewFeatures.TAB_ICONS) ?: NewFeatures.badge(NewFeatures.MORE_TAB) ?: NewFeatures.badge(NewFeatures.BOXES_TAB) ?: NewFeatures.badge(NewFeatures.MISSIONS_TAB)?.takeIf { com.pokedaisy.app.companion.FlaggedFeatures.missions && com.pokedaisy.app.companion.data.activeNativeConfig?.missions != null }, opensPage = true, subtitle = "Which tabs sit next to the gear") { navigate(Page.TABS) },
         // Which map MAP and the HUD's minimap start on (AreaMapChoice.mode, kept by the app).
         mapOpensOnRow {
             val modes = MapOpensOn.entries
@@ -1388,6 +1411,13 @@ private fun homeRows(
             tk("PROGRESS POPUPS"), onOff(s.raProgressPopups), enabled = s.raPopups,
             subtitle = "A notice when a counting achievement gets closer", labelBadge = NewFeatures.badge(NewFeatures.RA_POPUPS),
         ) { s.setRaProgressPopups(!s.raProgressPopups); changed() },
+        // Achievements offline through RAOfflineProxy (docs/plans/raofflineproxy.md): only while its app is installed.
+        s.raProxy?.let { proxy ->
+            SettingRow(
+                com.pokedaisy.app.companion.RaProxy.LABEL, proxy.value, subtitle = proxy.subtitle,
+                labelBadge = NewFeatures.badge(NewFeatures.RA_PROXY),
+            ) { s.setRaProxy(!proxy.chosen); changed() }
+        },
         // The OBTAINED card over the game when the bag gains an item (ItemToast.kt).
         SettingRow(
             tk("ITEM POPUPS"), onOff(s.itemPopups), subtitle = "A card over the game when you get an item",
@@ -1398,7 +1428,7 @@ private fun homeRows(
     ) + coopRows(s, changed, navigate, pick = { title, choices, current, onPick -> select(Selector(title, choices, current) { onPick(it); changed() }) }, askLock = askLock) + listOfNotNull(
         groupTitle(tk("CONTROLS")),
         SettingRow(tk("GAME BUTTONS"), null, setting = SharedSetting.GAME_BUTTONS, labelBadge = s.gameButtonsBadge, subtitle = "Key bindings: which button presses A, B, START...", opensPage = true) { navigate(Page.BUTTONS) },
-        SettingRow(tk("HOTKEYS"), onOff(s.hotkeysEnabled), setting = SharedSetting.HOTKEYS, labelBadge = s.hotkeysBadge, opensPage = true, subtitle = "Button combos for states, FF and more") { navigate(Page.HOTKEYS) },
+        SettingRow(tk("HOTKEYS"), onOff(s.hotkeysEnabled), setting = SharedSetting.HOTKEYS, labelBadge = s.hotkeysBadge ?: s.hotkeyActions.firstNotNullOfOrNull { s.hotkeyBadge(it) }, opensPage = true, subtitle = "Button combos for states, FF and more") { navigate(Page.HOTKEYS) },
         // PC, FLY, a Repel, the bike, a rod, states, FF... on a held button (L3 by default): its own page.
         SettingRow(tk("QUICK MENU"), null, setting = SharedSetting.QUICK_MENU, subtitle = "Actions on a held button", labelBadge = s.quickMenuBadge ?: quickMenuBadge(), opensPage = true) { navigate(Page.QUICK_MENU) },
         // The on-screen buttons: when they show, layouts, size, extras, EDIT LAYOUT - its own page, with a preview.
@@ -1421,6 +1451,11 @@ private fun homeRows(
             "DISCORD", null,
             labelBadge = NewFeatures.badge(NewFeatures.DISCORD), labelIcon = { DiscordMark() },
         ) { s.openDiscord() },
+        // Something went wrong: what the app noted, to us, for a code to paste (docs/plans/bug-reports.md).
+        SettingRow(
+            tk("SEND A BUG REPORT"), null, opensPage = true, subtitle = "What the app noted, so we can fix what went wrong",
+            labelBadge = NewFeatures.badge(NewFeatures.BUG_REPORTS),
+        ) { navigate(Page.BUG_REPORT) }.takeIf { s.bugReports != null },
         // The manual: every tab and setting explained (served by the website, kept for offline reading).
         SettingRow(tk("HELP"), null, setting = SharedSetting.HELP, opensPage = true) { navigate(Page.HELP) },
     )

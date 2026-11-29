@@ -387,7 +387,6 @@
   "PokeDaisy {version} reads {n} more games and versions, before it goes out to everyone. A beta can still have rough edges.": "PokeDaisy {version} lee {n} juegos y versiones más, antes de llegar a todos. Una beta aún puede tener fallos.",
   "That's it. From then on Settings > <b>BETA UPDATES</b> is on, so the app offers you each new beta and then the full version. Turn it off to wait for the full version instead.": "Listo. A partir de ahí, Ajustes > <b>ACTUALIZACIONES BETA</b> está activado: la app te ofrece cada beta nueva y luego la versión final. Desactívalo si prefieres esperar a la versión final.",
   "The companion reads {title} from the beta on ({beta}). The version everyone gets doesn't yet, so install the beta to use it.": "El compañero lee {title} desde la beta ({beta}). La versión para todos aún no, así que instala la beta para usarlo.",
-  "THANK YOU FOR {n} DOWNLOADS!": "¡GRACIAS POR LAS {n} DESCARGAS!",
   "+{n} MORE GAMES WITH EXPAND": "+{n} JUEGOS MÁS CON EXPAND",
   "Request a game, report a bug or suggest a feature for PokeDaisy. No account needed.": "Pide un juego, informa de un error o sugiere una función para PokeDaisy. No necesitas cuenta.",
   "Ask for a game, report a bug or share an idea. No account needed: what you send here goes straight to PokeDaisy. Want a quick answer or to chat? Ask on <a href=\"{discord}\">PokeDaisy's Discord</a>.": "Pide un juego, informa de un error o comparte una idea. No necesitas cuenta: lo que envíes aquí llega directamente a PokeDaisy. ¿Quieres una respuesta rápida o charlar? Pregunta en <a href=\"{discord}\">el Discord de PokeDaisy</a>.",
@@ -399,5 +398,11 @@
   "LEGAL": "AVISO LEGAL",
   "Scan it in FBI (Remote Install > Scan QR Code) to install the .cia on the HOME Menu.": "Escanéalo en FBI (Remote Install > Scan QR Code) para instalar el .cia en el menú HOME.",
   "ADD TO OBTAINIUM": "AÑADIR A OBTAINIUM",
-  "Installs PokeDaisy through Obtainium, which keeps it up to date.": "Instala PokeDaisy con Obtainium, que lo mantiene al día."
+  "Installs PokeDaisy through Obtainium, which keeps it up to date.": "Instala PokeDaisy con Obtainium, que lo mantiene al día.",
+  "Bug report code": "Código del informe de error",
+  "PD- and 6 letters or digits, as the app shows it.": "PD- y 6 letras o cifras, tal como lo muestra la app.",
+  "The code the app gave you for a bug report it sent, if you sent one.": "El código que te dio la app por un informe de error que envió, si enviaste uno.",
+  "iPhone and iPad on iOS 16 or newer, installed with AltStore or SideStore.": "iPhone y iPad con iOS 16 o posterior, instalada con AltStore o SideStore.",
+  "The app (IPA)": "La app (IPA)",
+  "PRE-RELEASE": "PRELANZAMIENTO"
 }

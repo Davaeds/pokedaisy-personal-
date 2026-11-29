@@ -673,8 +673,9 @@ private fun MapLabel(style: MapLabelStyle, label: String, dungeon: String?, crop
                             MapLabelStyle.EMERALD -> drawLayeredBox(OptionColors.listLayers.map { (c, lw) -> c to lw * sy }, OptionColors.titleFill, radius = sy)
                         }
                     }
-                    // FireRed's text sits 2px in, but the tab's frame covers the map's edge here.
-                    .padding(start = ((if (style == MapLabelStyle.EMERALD) 7 else 4) * sx).toDp()),
+                    // FireRed's text sits 2px in, but the tab's frame covers the map's edge here; a wide map drawn small
+                    // (Boundless Black 2's, 512 across) keeps it a map pixel clear of the frame.
+                    .padding(start = (if (style == MapLabelStyle.EMERALD) 7 * sx else maxOf(4 * sx, MAP_FRAME.toPx() + sx)).toDp()),
             ) {
                 when (style) {
                     MapLabelStyle.FIRERED -> GbaText(text, Color.White, FR_SHADOW, m)

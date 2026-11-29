@@ -58,6 +58,9 @@ void pd_view_set(struct pd_settings* s, int view, bool expand) {
 static int listTop, listBottom, lastTotal = -1;
 // Where the value column starts in a row: the app's labelWeight 0.58 beside the rail (a narrower list), else 42%.
 static int valuePct = 42;
+#define MAX_GROUPS 10
+// The rail's groups: their headings' scroll positions and the one the player picked (-1: the cursor's own).
+static int groupCount, groupTop[MAX_GROUPS], picked = -1, pickedScroll;
 
 int pd_ui_list_step(int selected, int count, int step) {
     if (count <= 0) return -1;
@@ -70,6 +73,7 @@ static void settings_nav_row(struct pd_ui* ui, int id, int y) {
     int i = ui->settingsNavCount++;
     ui->settingsNav[i].id = id;
     ui->settingsNav[i].top = y;
+    ui->settingsNav[i].group = groupCount - 1; // the tab it belongs to (-1: the title's card chip)
     if (ui->settingsNavId < 0) ui->settingsNavId = id;
 }
 
@@ -96,6 +100,13 @@ void ui_list_row_back(struct pd_canvas* c, int x, int y, int w, int index, bool 
     if (cursor) pd_fill(c, x - 4, y, w + 8, ROW_H, PD_ROW_SELECTED);
     else if (index & 1) pd_fill(c, x - 4, y, w + 8, ROW_H, pd_style ? pd_style->stripe : pd_mix(PD_LIST_FILL, PD_LABEL, 20));
     if (cursor) pd_triangle(c, x - 1, y + ROW_H / 2 - 4, 4, PD_RIGHT, PD_VALUE);
+}
+
+static void settings_outline(struct pd_canvas* c, int x, int y, int w, int h) {
+    pd_fill(c, x, y, w, 2, PD_VALUE);
+    pd_fill(c, x, y + h - 2, w, 2, PD_VALUE);
+    pd_fill(c, x, y, 2, h, PD_VALUE);
+    pd_fill(c, x + w - 2, y, 2, h, PD_VALUE);
 }
 
 static void setting(struct pd_ui* ui, struct pd_canvas* c, int x, int* y, int w, enum setting_row row,
@@ -130,9 +141,6 @@ static void muted_row(struct pd_canvas* c, int x, int* y, int w, const char* lab
 
 // The rail's groups as last drawn: each title's top in the list (content pixels) and its label; the one a tab picked, kept
 // while the list stays where that tap put it (a drag or the D-pad hands the choice back to the scroll, as in GroupTabs).
-#define MAX_GROUPS 10
-static int groupCount, groupTop[MAX_GROUPS], picked = -1, pickedScroll;
-
 static const char* groupName[MAX_GROUPS];
 static bool railed;
 
@@ -142,6 +150,15 @@ void ui_settings_group(struct pd_ui* ui, int i) {
     ui->settingsScroll = ui_clamp_scroll(i == groupCount - 1 ? lastTotal : groupTop[i], lastTotal, listBottom - listTop);
     picked = i;
     pickedScroll = ui->settingsScroll;
+    ui->settingsRail = -1;
+    // It also picks the group's first setting: a tap on a tab takes the list's cursor with it, so the rows start where
+    // the tab did rather than at whatever was selected before.
+    for (int j = 0; j < ui->settingsNavCount; j++) {
+        if (ui->settingsNav[j].group != i) continue;
+        ui->settingsNavId = ui->settingsNav[j].id;
+        ui->settingsScroll = ui_settings_follow(ui->settingsScroll, ui->settingsNav[j].top, ui->settingsNavHeight);
+        break;
+    }
 }
 
 // FLIGHT AREA (the app's GAMEPLAY row): where TAKE OFF may fly. Two values, so it flips in place.
@@ -165,17 +182,22 @@ static void group(struct pd_canvas* c, int x, int* y, const char* title) {
     *y += ROW_H;
 }
 
+// The group the list is showing: the tab a pick put it on, else the one at the list's top.
+static int rail_current(struct pd_ui* ui) {
+    if (picked >= 0 && picked < groupCount && ui->settingsScroll != pickedScroll) picked = -1;
+    if (picked >= 0 && picked < groupCount) return picked;
+    int view = listBottom - listTop, selected = 0;
+    if (lastTotal > view && ui->settingsScroll >= lastTotal - view - 1) selected = groupCount - 1;
+    else for (int i = 0; i < groupCount; i++) if (groupTop[i] <= ui->settingsScroll + 4) selected = i;
+    return groupCount > 0 ? selected : -1;
+}
+
 // SETTINGS' group tabs (TabRail, outside the card - the user's call): a tab chip's frame each, the open group's white with a
-// red label like the bar's, sharing the rail's height out; a tap scrolls the list to that group.
+// red label like the bar's, sharing the rail's height out; a tap scrolls the list to that group. The D-pad's rail cursor
+// (LEFT from the rows) has a red frame of its own.
 static void group_rail(struct pd_ui* ui, struct pd_canvas* c, int x, int y, int w, int h, int scroll) {
-    int selected = picked >= 0 && picked < groupCount && scroll == pickedScroll ? picked : -1;
-    if (selected < 0) {
-        picked = -1;
-        int view = listBottom - listTop;
-        selected = 0;
-        if (lastTotal > view && scroll >= lastTotal - view - 1) selected = groupCount - 1;
-        else for (int i = 0; i < groupCount; i++) if (groupTop[i] <= scroll + 4) selected = i;
-    }
+    int selected = ui->settingsRail >= 0 && ui->settingsRail < groupCount ? ui->settingsRail : rail_current(ui);
+    (void) scroll;
     // The tabs share the window's height out, the rounding spread a pixel at a time so the last ends flush with it.
     const int gap = 3, n = groupCount > 0 ? groupCount : 1;
     int room = h - gap * (n - 1), th0 = room / n;
@@ -188,8 +210,42 @@ static void group_rail(struct pd_ui* ui, struct pd_canvas* c, int x, int y, int 
                     pd_text_y(ty, th), w - 8, groupName[i], pd_style ? pd_chip_text(on) : on ? PD_VALUE : PD_LABEL,
                     pd_style ? pd_chip_shadow(on) : on ? PD_VALUE_SHADOW : PD_LABEL_SHADOW);
         ui_add_hit(ui, x, ty, w, th, HIT_SETTINGS_GROUP + i);
+        if (ui->settingsRail == i) settings_outline(c, x - 1, ty - 1, w + 2, th + 2);
         ty += th + gap;
     }
+}
+
+// LEFT from the rows takes the cursor onto the rail, on the group the list is showing (or the row's own group); UP / DOWN
+// move it, A opens that group (ui_settings_group, so the rows jump to its first setting), RIGHT goes back to the rows.
+bool pd_ui_settings_rail_control(struct pd_ui* ui, int dx, int dy, bool accept) {
+    if (!railed || groupCount <= 0) return false;
+    if (ui->settingsRail < 0) {
+        if (dx >= 0) return false; // only LEFT leaves the rows
+        int g = rail_current(ui);
+        for (int j = 0; j < ui->settingsNavCount; j++)
+            if (ui->settingsNav[j].id == ui->settingsNavId) {
+                if (ui->settingsNav[j].group >= 0) g = ui->settingsNav[j].group;
+                break;
+            }
+        ui->settingsRail = g < 0 ? 0 : g;
+        return true;
+    }
+    if (dx > 0) {
+        ui->settingsRail = -1;
+        return true;
+    }
+    if (dy) {
+        int g = ui->settingsRail + dy;
+        ui->settingsRail = g < 0 ? 0 : g >= groupCount ? groupCount - 1 : g;
+        return true;
+    }
+    if (accept) {
+        int g = ui->settingsRail;
+        ui->settingsRail = -1;
+        ui_settings_group(ui, g);
+        return true;
+    }
+    return true; // the rail has the focus: the rows are not stepped even on an idle frame
 }
 
 /* The frontend's own rows (pd_host_info.front*) that belong in [grp] (the host names it: "FF / SPEED", "SCREEN",
@@ -212,6 +268,13 @@ static void front_rows(struct pd_ui* ui, struct pd_canvas* c, int x, int* y, int
         setting(ui, c, x, y, w, (enum setting_row) (SETTING_FRONT + i), host->frontLabels[i],
                 host->frontValues[i] && *host->frontValues[i] ? host->frontValues[i] : ">");
     }
+}
+
+/* Whether the frontend has rows of its own for [grp]. */
+static bool has_front(const struct pd_host_info* host, const char* grp) {
+    for (int i = 0; host && i < host->frontCount && i < 8; i++)
+        if (host->frontGroups[i] && !strcmp(host->frontGroups[i], grp)) return true;
+    return false;
 }
 
 /* The short list (the libretro cores' companion, and the desktop host's rows with it) in the app's groups and order:
@@ -327,11 +390,12 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
     // The full companion's long list gets its group tabs down the left, on the backdrop beside the list's window.
     // The desktop cores' grouped list (hasCoreRows) gets them too in the app's RETRO look, as the app's SETTINGS has.
     railed = host && (host->fullSettings || (host->hasCoreRows && pd_style)) && !ui->optionSource;
+    if (!railed) ui->settingsRail = -1;
     valuePct = railed ? 58 : 42;
     groupCount = 0;
     int railX = x, railW = 0;
     if (railed) {
-        static const char* const LABELS[] = { "GAME", "FF / SPEED", "SOUND", "GAMEPLAY", "SCREEN", "LOOK", "COMPANION", "CONTROLS" };
+        static const char* const LABELS[] = { "GAME", "FF / SPEED", "SOUND", "GAMEPLAY", "SCREEN", "LOOK", "COMPANION", "CONTROLS", "APP" };
         for (unsigned i = 0; i < sizeof(LABELS) / sizeof(*LABELS); i++)
             if (pd_text_width(LABELS[i]) + 12 > railW) railW = pd_text_width(LABELS[i]) + 12;
     }
@@ -361,7 +425,14 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
     // The bar takes its column off the rows while there's more than fits.
     const int infoCount = ui->optionSource ? ui->optionSource->infoCount : 0;
     const int separator = infoCount ? 4 : 0;
-    const int totalOptions = ui->optionSource ? ui->optionSource->count * ROW_H + separator : lastTotal;
+    // A row's group heading (the app's bands over a host's own list) takes 3 px and a row above that row.
+    const int groupExtra = 3 + ROW_H;
+    int totalOptions = lastTotal;
+    if (ui->optionSource) {
+        totalOptions = separator;
+        for (int i = 0; i < ui->optionSource->count; i++)
+            totalOptions += ROW_H + (ui->optionSource->rows[i].group ? groupExtra : 0);
+    }
     bool hasBar = totalOptions > lh - 2 * lf;
     int ix = x + lf + 4, iw = w - 2 * (lf + 4) - (hasBar ? SCROLL_BAR_W + 2 : 0);
     // The rows scroll where they don't all fit (a drag, or the D-pad past the last one shown).
@@ -372,29 +443,37 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
     if (ui->optionSource) {
         const int n = ui->optionSource->count, view = listBottom - listTop;
         const int selected = ui->optionSelected;
+        int selectedY = separator;
+        for (int i = 0; i < n && i < selected; i++)
+            selectedY += ROW_H + (ui->optionSource->rows[i].group ? groupExtra : 0);
         if (selected >= infoCount && selected < n)
             ui->settingsScroll = ui_settings_follow(ui->settingsScroll,
-                selected == infoCount ? 0 : selected * ROW_H + separator, view);
+                selected == infoCount ? 0 : selectedY, view);
         ui->settingsScroll = ui_clamp_scroll(ui->settingsScroll, totalOptions, view);
         pd_clip(c, x + lf, listTop, w - 2 * lf, view);
         if (separator) pd_fill(c, ix, listTop + infoCount * ROW_H - ui->settingsScroll + 1, iw, 1, PD_DIVIDER);
-        int parity = 0;
+        int parity = 0, ry = listTop - ui->settingsScroll;
         for (int i = 0; i < n; i++) {
-            const int ry = listTop + i * ROW_H + (i >= infoCount ? separator : 0) - ui->settingsScroll;
+            if (i == infoCount) ry += separator;
             const struct pd_option_row* row = &ui->optionSource->rows[i];
+            if (row->group) {
+                int gy = ry;
+                group(c, ix, &gy, row->group); // draws the band and leaves gy under it
+                ry = gy;
+            }
             if (row->heading) parity = 0;
-            if (ry + ROW_H <= listTop || ry >= listBottom) {
-                if (!row->heading) parity++;
-                continue;
+            if (ry + ROW_H > listTop && ry < listBottom) {
+                if (row->heading) { // a group's title, as group() draws it
+                    pd_section_title(c, ix - 4, ry, iw + 8, ROW_H, pd_tr(row->label));
+                } else {
+                    ui_list_row_back(c, ix, ry, iw, parity, i == selected);
+                    ui_row(c, ix + ROW_ARROW, ry, iw - ROW_ARROW, row->label, row->value, false);
+                    // A host-owned list's rows: a tap is the row (its info rows take none).
+                    if (i >= infoCount) ui_add_hit(ui, ix - 4, ry, iw + 8, ROW_H, HIT_OPTION + (i - infoCount));
+                }
             }
-            if (row->heading) { // a group's title, as group() draws it
-                pd_section_title(c, ix - 4, ry, iw + 8, ROW_H, pd_tr(row->label));
-                continue;
-            }
-            ui_list_row_back(c, ix, ry, iw, parity++, i == selected);
-            ui_row(c, ix + ROW_ARROW, ry, iw - ROW_ARROW, row->label, row->value, false);
-            // A host-owned list's rows: a tap is the row (its info rows take none).
-            if (i >= infoCount) ui_add_hit(ui, ix - 4, ry, iw + 8, ROW_H, HIT_OPTION + (i - infoCount));
+            if (!row->heading) parity++;
+            ry += ROW_H;
         }
         pd_unclip(c);
         if (hasBar)
@@ -408,6 +487,7 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
     char buf[40];
     struct pd_settings* st = ui->settings;
     bool full = host && host->fullSettings;
+    frontScrolled = false; // the host's menu's SETTINGS scrolls to its rows once per draw at most
     ui->viewExpand = host && host->hasExpand && host->expandGame;
     ui->zoomCount = host ? host->zoomCount : 0;
     ui->zoomLabels = host ? host->zoomLabels : NULL;
@@ -443,13 +523,19 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
         if (full) {
             setting(ui, c, ix, &y, iw, SETTING_FF_MODE, "FF MODE", st->ffNormal ? "NORMAL" : "SMART");
             setting(ui, c, ix, &y, iw, SETTING_FF_MUSIC, "FF MUSIC", st->ffMusicOff ? "OFF" : "SPED-UP");
-            setting(ui, c, ix, &y, iw, SETTING_GAME_SPEED, "GAME SPEED", PD_GAME_SPEEDS[st->gameSpeed]);
-            // SCENE SPEEDS (the app's SPEED OPTIONS page): what each kind of scene runs at while FF is off. TEXT, BIKE and SURF
-            // need the field read (the game's own player state).
-            for (int i = 0; i < PD_SCENES; i++) {
-                if (host->fieldSupported || i == PD_SCENE_BATTLE || i == PD_SCENE_MENU)
-                    setting(ui, c, ix, &y, iw, (enum setting_row) (SETTING_SCENE + i), SCENE_NAMES[i], PD_SCENE_SPEEDS[st->sceneSpeed[i]]);
-                else muted_row(c, ix, &y, iw, SCENE_NAMES[i], "N/A");
+            // The SDL hosts run the frame loop themselves: their REWIND sits here, and GAME SPEED / SCENE SPEEDS (which they
+            // don't pace) stay out. A host that does pace them (the 3DS) keeps the app's rows.
+            if (host->frontendOwnsPlayback)
+                setting(ui, c, ix, &y, iw, SETTING_REWIND, "REWIND", st->rewind ? "ON" : "OFF");
+            else {
+                setting(ui, c, ix, &y, iw, SETTING_GAME_SPEED, "GAME SPEED", PD_GAME_SPEEDS[st->gameSpeed]);
+                // SCENE SPEEDS (the app's SPEED OPTIONS page): what each kind of scene runs at while FF is off. TEXT, BIKE and
+                // SURF need the field read (the game's own player state).
+                for (int i = 0; i < PD_SCENES; i++) {
+                    if (host->fieldSupported || i == PD_SCENE_BATTLE || i == PD_SCENE_MENU)
+                        setting(ui, c, ix, &y, iw, (enum setting_row) (SETTING_SCENE + i), SCENE_NAMES[i], PD_SCENE_SPEEDS[st->sceneSpeed[i]]);
+                    else muted_row(c, ix, &y, iw, SCENE_NAMES[i], "N/A");
+                }
             }
             group(c, ix, &y, "SOUND");
             snprintf(buf, sizeof(buf), "%d%%", st->gameVolume);
@@ -528,8 +614,6 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
         if (host && host->hasPerf) setting(ui, c, ix, &y, iw, SETTING_PERF, "FPS / CPU", st->showPerf ? "ON" : "OFF");
         if (host && host->hasDisplayFilter)
             setting(ui, c, ix, &y, iw, SETTING_FILTER, "FILTER", st->lcdFilter ? "LCD" : "OFF");
-        if (host && host->hasQuickMenu)
-            setting(ui, c, ix, &y, iw, SETTING_QUICK_MENU, "QUICK MENU", st->quickGrid ? "GRID" : "RING");
         // The app keeps them in GAMEPLAY; a host without the groups has them by the QUICK MENU, where TAKE OFF is: FLIGHT
         // AREA alone, or with FLY STYLE and FLY ON where the host flies FREE FLIGHT's scenic FLY and vehicles too.
         if (host && host->hasFlightArea && !full) {
@@ -539,12 +623,6 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
             if (host->flightSupported)
                 setting(ui, c, ix, &y, iw, SETTING_FLY_ON, "FLY ON", flight_vehicle_label(st->flightVehicle));
         }
-        if (host && host->hasButtonRows) {
-            static const char* const NAMES[PD_BUTTONS] = {"X", "Y", "L2", "R2", "NONE", "L3"};
-            setting(ui, c, ix, &y, iw, SETTING_QUICK_BTN, "QUICK MENU BUTTON", NAMES[st->quickBtn]);
-            setting(ui, c, ix, &y, iw, SETTING_COMPANION_BTN, "COMPANION BUTTON", NAMES[st->companionBtn]);
-            if (host->hasHud) setting(ui, c, ix, &y, iw, SETTING_HUD_BTN, "HUD CURSOR BUTTON", NAMES[st->hudBtn]);
-        }
         if (full) {
             setting(ui, c, ix, &y, iw, SETTING_DARK, "DARK MODE", st->darkMode ? "ON" : "OFF");
             const char* themeName = pd_themes[0].label;
@@ -552,6 +630,9 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
                 if (pd_themes[i].id == st->theme) themeName = pd_themes[i].label;
             setting(ui, c, ix, &y, iw, SETTING_THEME, "THEME", themeName);
             if (host->hasFontType) font_type_row(ui, c, ix, &y, iw, st);
+            // The host's own SCREEN rows (LCD FILTER, FULLSCREEN). Its FF / SPEED ones are the core's FF SPEED and REWIND
+            // above when the host takes PD_ENV_SET_PLAYBACK (which a full page means), so only these two groups get them.
+            front_rows(ui, c, ix, &y, iw, host, "SCREEN");
             group(c, ix, &y, "COMPANION");
             setting(ui, c, ix, &y, iw, SETTING_BATTLE_INFO, "BATTLE INFO", st->noBattleInfo ? "OFF" : "ON");
             if (!st->noBattleInfo) {
@@ -560,6 +641,22 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
             }
             setting(ui, c, ix, &y, iw, SETTING_ONE_TAP, "ONE-TAP MOVES", st->oneTapMoves ? "ON" : "OFF");
             setting(ui, c, ix, &y, iw, SETTING_BATTLE_STYLE, "BATTLE STYLE", st->battleGen5 ? "GEN 5" : "GEN 4");
+        }
+        // QUICK MENU and the buttons that open it are the companion's own controls: the app's CONTROLS group, at the end
+        // of the full list.
+        if (host && (host->hasQuickMenu || host->hasButtonRows || (full && has_front(host, "CONTROLS")))) {
+            group(c, ix, &y, "CONTROLS");
+            // The host's own controls first (A/B BUTTONS, KEYBOARD, HOTKEYS: the app's GAME BUTTONS and HOTKEYS lead it);
+            // the short list draws them in its own CONTROLS.
+            if (full) front_rows(ui, c, ix, &y, iw, host, "CONTROLS");
+            if (host->hasQuickMenu)
+                setting(ui, c, ix, &y, iw, SETTING_QUICK_MENU, "QUICK MENU", st->quickGrid ? "GRID" : "RING");
+            if (host->hasButtonRows) {
+                static const char* const NAMES[PD_BUTTONS] = {"X", "Y", "L2", "R2", "NONE", "L3"};
+                setting(ui, c, ix, &y, iw, SETTING_QUICK_BTN, "QUICK MENU BUTTON", NAMES[st->quickBtn]);
+                setting(ui, c, ix, &y, iw, SETTING_COMPANION_BTN, "COMPANION BUTTON", NAMES[st->companionBtn]);
+                if (host->hasHud) setting(ui, c, ix, &y, iw, SETTING_HUD_BTN, "HUD CURSOR BUTTON", NAMES[st->hudBtn]);
+            }
         }
         // A host without the groups (the libretro cores): AUTO-RUN and DARK MODE here, the full list has them in GAMEPLAY
         // and by THEME.
@@ -574,6 +671,7 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
         if (full) {
             group(c, ix, &y, "APP");
             setting(ui, c, ix, &y, iw, SETTING_LANGUAGE, "LANGUAGE", pd_lang_label(st->language, buf, sizeof buf));
+            if (host && host->hasCoreRows) setting(ui, c, ix, &y, iw, SETTING_RESET, "RESET SETTINGS", "...");
         }
         if (!full && host && host->hasCoreRows) setting(ui, c, ix, &y, iw, SETTING_RESET, "RESET SETTINGS", "...");
         if (full) {

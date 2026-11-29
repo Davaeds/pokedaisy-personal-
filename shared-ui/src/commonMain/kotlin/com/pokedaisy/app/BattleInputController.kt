@@ -760,10 +760,10 @@ class BattleInputController(
         val removed = call(throwRemove, throwItem, 1, 0, 0)
         if (removed == CALL_NOT_NOW) return   // mid-interrupt: the next frame (the bag's fade takes ~16)
         if (removed != 1L) return endThrowLocked("RemoveBagItem said no: the bag opens")
-        val fade = runCatching { reader.readCoreMemory(f.paletteFade + 7, 1)[0].toInt() and 0xFF }.getOrDefault(0)
+        val fade = runCatching { reader.readCoreMemory(f.paletteFade + f.paletteActiveOff, 1)[0].toInt() and 0xFF }.getOrDefault(0)
         val ok = write(f.itemIdVar, byteArrayOf(throwItem.toByte(), (throwItem shr 8).toByte())) &&
             write(f.controllerFuncs + battler * 4, le32bytes((f.completeWhenChose or 1L).toInt())) &&
-            write(f.paletteFade + 7, byteArrayOf((fade and 0x7F).toByte()))
+            write(f.paletteFade + f.paletteActiveOff, byteArrayOf((fade and 0x7F).toByte()))
         // A fade from 0 to 0: the palettes as they were before BAG's fade began (its blend colour, on the stack, is
         // never applied at 0).
         if (ok) call(f.beginNormalPaletteFade, -1, 0, 0, 0)

@@ -1,6 +1,7 @@
 package com.pokedaisy.app.game
 
 import com.pokedaisy.app.companion.data.*
+import kotlin.concurrent.Volatile
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 
@@ -22,11 +23,11 @@ class GameSession(
     private val posted = ArrayDeque<PostedJob>()
     private val fields = ArrayDeque<FieldJob>()
     private var open = true
-    var mapOpen = false
+    @Volatile var mapOpen = false
         private set
-    var menuOpen = false
+    @Volatile var menuOpen = false
         private set
-    var onField = false
+    @Volatile var onField = false
         private set
     private var fieldFrames = 0
 

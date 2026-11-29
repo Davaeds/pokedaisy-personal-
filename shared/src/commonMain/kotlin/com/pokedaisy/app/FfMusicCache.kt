@@ -2,6 +2,7 @@ package com.pokedaisy.app
 
 import com.pokedaisy.app.companion.data.*
 import kotlin.time.TimeSource
+import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import okio.Path
@@ -23,12 +24,30 @@ class FfMusicCache(
     private val log: (String) -> Unit = {},
 ) {
     private val failureLock = SynchronizedObject()
+    private val indexLock = SynchronizedObject()
     // CACHE_VERSION as a path segment: bump it whenever anything about what
     // gets written changes, so old clips in the
     // previous format are simply never found — rather than being read as
     // valid — and get freshly re-recorded instead of silently kept stale.
     private val root = filesDir / "ffmusic" / "v$CACHE_VERSION"
     private val dir = (root / romCrc).apply { mkdirs() }
+    private val rootState = rootStateFor(root)
+    // In-memory index of clip/intro lookups so SteadyMusic.observe() doesn't stat() the filesystem every emu frame.
+    // Kept in sync by writeClip / writeIntro / prepare / trim / clear; shared rootState.epoch invalidates across
+    // instances sharing the same root, while localEpoch guards lazy disk probes against concurrent updates.
+    private var seenRootEpoch = rootState.epoch.value
+    private var localEpoch = 0L
+    private val clipIndex = HashMap<String, Path?>()
+    private val introIndex = HashMap<String, IntroEntry>()
+    // Test-only hooks for deterministic concurrency tests.
+    internal var onAfterDiskWriteForTest: (() -> Unit)? = null
+    internal var onBeforeClearLockForTest: (() -> Unit)? = null
+
+    private sealed interface IntroEntry {
+        class File(val path: Path) : IntroEntry
+        class Empty(val path: Path) : IntroEntry
+        data object Absent : IntroEntry
+    }
 
     init {
         // Older versions are never read again (v3 keyed clips by a per-game
@@ -73,35 +92,147 @@ class FfMusicCache(
         }?.toMap()
     }.getOrNull().orEmpty()
 
+    private fun syncRootLocked(): Long {
+        val current = rootState.epoch.value
+        if (seenRootEpoch != current) {
+            seenRootEpoch = current
+            localEpoch++
+            clipIndex.clear()
+            introIndex.clear()
+        }
+        return current
+    }
+
     /** The cached clip for [key], or null if nothing's been captured yet. */
-    fun fileIfCached(key: String): Path? =
-        file(key).takeIf { it.isFile && it.length > 0 } ?: wavFile(key).takeIf { it.isFile && it.length > WAV_HEADER }
+    fun fileIfCached(key: String): Path? {
+        var probeRootEpoch = 0L
+        var probeLocalEpoch = 0L
+        var cachedHit: Path? = null
+        synchronized(indexLock) {
+            probeRootEpoch = syncRootLocked()
+            if (clipIndex.containsKey(key)) {
+                cachedHit = clipIndex[key] ?: return null
+            }
+            probeLocalEpoch = localEpoch
+        }
+        if (cachedHit != null) {
+            if (cachedHit.isFile) return cachedHit
+            // File was purged externally (e.g. iOS OS cache eviction): invalidate stale entry and re-probe.
+            synchronized(indexLock) {
+                if (syncRootLocked() == probeRootEpoch && localEpoch == probeLocalEpoch) {
+                    clipIndex.remove(key)
+                    localEpoch++
+                }
+                probeRootEpoch = syncRootLocked()
+                probeLocalEpoch = localEpoch
+            }
+        }
+        val found = file(key).takeIf { it.isFile && it.length > 0 } ?: wavFile(key).takeIf { it.isFile && it.length > WAV_HEADER }
+        synchronized(indexLock) {
+            if (syncRootLocked() == probeRootEpoch && localEpoch == probeLocalEpoch) {
+                clipIndex[key] = found
+            }
+        }
+        return found
+    }
 
     /** What plays once before [key]'s loop: the song from its first note up to
      * where the clip starts (empty for a song kept whole). Null for a clip
      * recorded before intros were kept - it then plays loop-only until the
      * song is heard and recorded again. */
-    fun introIfCached(key: String): Path? =
-        introFile(key).takeIf { it.isFile && it.length > 0 } ?: wavIntroFile(key).takeIf { it.isFile && it.length > WAV_HEADER }
+    fun introIfCached(key: String): Path? = (introEntry(key) as? IntroEntry.File)?.path
 
     /** Both parts there: the loop and its intro (an empty file for a song with none). */
-    fun complete(key: String): Boolean = has(key) && (introFile(key).isFile || wavIntroFile(key).isFile)
+    fun complete(key: String): Boolean = has(key) && introEntry(key) !== IntroEntry.Absent
+
+    private fun introEntry(key: String): IntroEntry {
+        var probeRootEpoch = 0L
+        var probeLocalEpoch = 0L
+        var cachedEntry: IntroEntry? = null
+        synchronized(indexLock) {
+            probeRootEpoch = syncRootLocked()
+            val cached = introIndex[key]
+            if (cached === IntroEntry.Absent) return cached
+            if (cached != null) cachedEntry = cached
+            probeLocalEpoch = localEpoch
+        }
+        if (cachedEntry != null) {
+            val cachedPath = when (cachedEntry) {
+                is IntroEntry.File -> cachedEntry.path
+                is IntroEntry.Empty -> cachedEntry.path
+                IntroEntry.Absent -> null
+            }
+            if (cachedPath != null && cachedPath.isFile) return cachedEntry
+            // Intro file or empty marker was purged externally: invalidate stale entry and re-probe.
+            synchronized(indexLock) {
+                if (syncRootLocked() == probeRootEpoch && localEpoch == probeLocalEpoch) {
+                    introIndex.remove(key)
+                    localEpoch++
+                }
+                probeRootEpoch = syncRootLocked()
+                probeLocalEpoch = localEpoch
+            }
+        }
+        val flac = introFile(key)
+        val wav = wavIntroFile(key)
+        val flacExists = flac.isFile
+        val wavExists = wav.isFile
+        val entry = when {
+            flacExists && flac.length > 0 -> IntroEntry.File(flac)
+            wavExists && wav.length > WAV_HEADER -> IntroEntry.File(wav)
+            flacExists -> IntroEntry.Empty(flac)
+            wavExists -> IntroEntry.Empty(wav)
+            else -> IntroEntry.Absent
+        }
+        synchronized(indexLock) {
+            if (syncRootLocked() == probeRootEpoch && localEpoch == probeLocalEpoch) {
+                introIndex[key] = entry
+            }
+        }
+        return entry
+    }
 
     /** Writes [len] shorts of [pcm] from [from] as [key]'s clip, a FLAC that
      * FfMusicPlayer loops as is (FfMusicRenderer cuts it at the song's own
      * loop, see M4aLoopSplice), then brings the cache under its budget. */
     fun writeClip(key: String, pcm: ShortArray, from: Int, len: Int, sampleRate: Int) {
-        FlacWriter.write(file(key), pcm, len, sampleRate, from)
-        wavFile(key).delete()
-        trim(keep = key)
+        synchronized(rootState.mutationLock) {
+            val out = file(key)
+            FlacWriter.write(out, pcm, len, sampleRate, from)
+            wavFile(key).delete()
+            onAfterDiskWriteForTest?.invoke()
+            synchronized(indexLock) {
+                syncRootLocked()
+                seenRootEpoch = rootState.epoch.incrementAndGet()
+                localEpoch++
+                clipIndex[key] = out
+            }
+            trimLocked(keep = key)
+        }
     }
 
     /** Writes the song's first [len] shorts of [pcm] as [key]'s intro: played once,
      * it runs straight into the clip (the clip starts where it ends). A song with
      * none gets an empty file, which says so. */
     fun writeIntro(key: String, pcm: ShortArray, len: Int, sampleRate: Int) {
-        if (len > 0) FlacWriter.write(introFile(key), pcm, len, sampleRate, 0) else introFile(key).writeBytes(ByteArray(0))
-        wavIntroFile(key).delete()
+        synchronized(rootState.mutationLock) {
+            val out = introFile(key)
+            val entry = if (len > 0) {
+                FlacWriter.write(out, pcm, len, sampleRate, 0)
+                IntroEntry.File(out)
+            } else {
+                out.writeBytes(ByteArray(0))
+                IntroEntry.Empty(out)
+            }
+            wavIntroFile(key).delete()
+            onAfterDiskWriteForTest?.invoke()
+            synchronized(indexLock) {
+                syncRootLocked()
+                seenRootEpoch = rootState.epoch.incrementAndGet()
+                localEpoch++
+                introIndex[key] = entry
+            }
+        }
     }
 
     /** The game started [key]'s song (FF MUSIC on STEADY): it's kept over songs played longer ago. */
@@ -111,9 +242,35 @@ class FfMusicCache(
     fun roomForBackground(): Boolean = FfMusicBudget.hasRoom(root, freeBytes = freeBytes())
 
     /** Brings the clips under budget, keeping [keep]'s song (just recorded). */
-    private fun trim(keep: String? = null) {
+    private fun trim(keep: String? = null) = synchronized(rootState.mutationLock) { trimLocked(keep) }
+
+    private fun trimLocked(keep: String? = null) {
         val freed = runCatching { FfMusicBudget.trim(root, setOfNotNull(keep?.let { "$romCrc/$it" }), freeBytes = freeBytes()) }.getOrDefault(0L)
-        if (freed > 0) log("FF music: over the cache's budget, freed ${freed shr 20} MB of songs played longest ago")
+        if (freed > 0) {
+            invalidateRootIndex()
+            log("FF music: over the cache's budget, freed ${freed shr 20} MB of songs played longest ago")
+        }
+    }
+
+    private fun invalidateRootIndex() = synchronized(indexLock) {
+        seenRootEpoch = rootState.epoch.incrementAndGet()
+        localEpoch++
+        clipIndex.clear()
+        introIndex.clear()
+    }
+
+    private fun invalidateKey(key: String?) {
+        if (key == null) {
+            invalidateRootIndex()
+            return
+        }
+        synchronized(indexLock) {
+            syncRootLocked()
+            seenRootEpoch = rootState.epoch.incrementAndGet()
+            localEpoch++
+            clipIndex.remove(key)
+            introIndex.remove(key)
+        }
     }
 
     /**
@@ -133,14 +290,20 @@ class FfMusicCache(
             if (waiting()) break
             val began = TimeSource.Monotonic.markNow()
             runCatching {
-                val flac = dir / (wav.name.removeSuffix(".wav") + ".flac")
-                val pcm = readWav(wav)
-                if (pcm == null) wav.delete()
-                else {
-                    if (pcm.second.isEmpty()) flac.writeBytes(ByteArray(0)) else FlacWriter.write(flac, pcm.second, pcm.second.size, pcm.first)
-                    keepLegacyTime(wav, flac)   // keeps its place among the never-played (best effort)
-                    wav.delete()
-                    converted++
+                synchronized(rootState.mutationLock) {
+                    if (!wav.isFile) return@synchronized
+                    val flac = dir / (wav.name.removeSuffix(".wav") + ".flac")
+                    val pcm = readWav(wav)
+                    if (pcm == null) {
+                        wav.delete()
+                        invalidateKey(FfMusicBudget.songKey(wav.name))
+                    } else {
+                        if (pcm.second.isEmpty()) flac.writeBytes(ByteArray(0)) else FlacWriter.write(flac, pcm.second, pcm.second.size, pcm.first)
+                        keepLegacyTime(wav, flac)   // keeps its place among the never-played (best effort)
+                        wav.delete()
+                        invalidateKey(FfMusicBudget.songKey(wav.name))
+                        converted++
+                    }
                 }
             }.onFailure { log("FF music: couldn't convert ${wav.name}: ${it.message}") }
             val took = began.elapsedNow().inWholeMilliseconds
@@ -153,10 +316,26 @@ class FfMusicCache(
     /** Deletes every cached clip for this ROM — a manual escape hatch if a
      * capture ever comes out wrong (e.g. captured mid-transition). */
     fun clear() {
-        dir.listFiles().forEach { it.delete() }
+        onBeforeClearLockForTest?.invoke()
+        synchronized(rootState.mutationLock) {
+            dir.listFiles().forEach { it.delete() }
+            invalidateRootIndex()
+        }
     }
 
     companion object {
+        private class RootState {
+            val mutationLock = SynchronizedObject()
+            val epoch = atomic(0L)
+        }
+
+        private val rootStatesLock = SynchronizedObject()
+        private val rootStates = HashMap<Path, RootState>()
+
+        private fun rootStateFor(root: Path): RootState = synchronized(rootStatesLock) {
+            rootStates.getOrPut(root) { RootState() }
+        }
+
         /** Bump whenever the cache format changes (e.g. [CAPTURE_SECONDS] or
          * the loop-detection logic) so stale clips from a previous version
          * are never mistaken for current ones — see the constructor's `dir`.

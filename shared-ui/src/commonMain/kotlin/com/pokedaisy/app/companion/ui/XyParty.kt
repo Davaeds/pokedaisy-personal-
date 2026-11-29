@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -214,28 +215,42 @@ fun XyPartyScreen(party: List<MonView>, onMonClick: (MonView) -> Unit, tint: XyT
 
 /** One party slot as the game draws it, [w] x [h] px: the icon, name and gender, the level on its tab, HP. */
 @Composable
-fun XyPartySlot(mon: MonView, w: Float, h: Float, modifier: Modifier = Modifier, tint: XyTint = XyTint.GREEN) {
+fun XyPartySlot(
+    mon: MonView, w: Float, h: Float, modifier: Modifier = Modifier, tint: XyTint = XyTint.GREEN,
+    /** VIEW MODERN's party (the user's calls, 2026-11-29): smaller words and icon, the HP bar right of the icon with its
+     * label on the bar's grey end. The 3DS games keep the game's own proportions. */
+    modern: Boolean = false,
+) {
+    // Text and icon scale (1 = the game's), and the HP bar's left edge as a share of the width.
+    val t = if (modern) 0.82f else 1f
+    val icon = if (modern) 0.78f else 0.92f
+    val barLeft = if (modern) 0.31f else 0.22f
     val density = LocalDensity.current
     fun dp(px: Float) = with(density) { px.toDp() }
+    // Sizes by the game's shape (158 x 58): a taller cell (the Thor's companion) keeps its icon and words that size
+    // and only gains room, else they grew into each other. Places stay shares of the cell.
+    val sh = minOf(h, w * 0.37f)
+    val sFace = sh * 0.88f
     Box(modifier) {
-        Canvas(Modifier.fillMaxSize()) { drawXyPill(Rect(0f, h * 0.12f, w, h), h, tint) }
+        Canvas(Modifier.fillMaxSize()) { drawXyPill(Rect(0f, h * 0.12f, w, h), sh, tint) }
         // The level's tab on the top rim, right of the middle.
         Box(
-            Modifier.offset { IntOffset((w * 0.56f).toInt(), 0) }.size(dp(w * 0.36f), dp(h * 0.28f)),
+            Modifier.offset { IntOffset((w * 0.56f).toInt(), (h * 0.14f - sh * if (modern) 0.1f else 0.14f).toInt()) }.size(dp(minOf(w * 0.36f, sh * 0.97f)), dp(sh * 0.28f)),
             contentAlignment = Alignment.Center,
         ) {
             Canvas(Modifier.fillMaxSize()) { drawXyTab(tint) }
-            if (!mon.isEgg) XyText(tr("LV {0}", mon.level), h * 0.2f, Color.White, Color.Black, h * 0.025f)
+            if (!mon.isEgg) XyText(tr("LV {0}", mon.level), sh * if (modern) 0.15f else 0.2f, Color.White, Color.Black, sh * 0.025f)
         }
         val faceTop = h * 0.12f
         val faceH = h - faceTop
         // (The icon stands at the bottom of its square frame, as a GBA icon does: lifted to the slot's middle.)
         SpeciesIcon(
-            mon.iconAsset, size = dp(faceH * 0.92f),
-            modifier = Modifier.offset { IntOffset((w * 0.035f).toInt(), (faceTop - faceH * 0.12f).toInt()) },
+            mon.iconAsset, size = dp(sFace * icon),
+            modifier = Modifier.offset { IntOffset((w * 0.035f).toInt(), (faceTop + faceH * 0.5f - sFace * icon * 0.67f).toInt()) },
         )
-        Box(Modifier.offset { IntOffset((w * 0.29f).toInt(), (faceTop + faceH * 0.12f).toInt()) }.width(dp(w * 0.52f))) {
-            XyText(mon.shownName, faceH * 0.3f, XyColors.name, Color.Transparent, 0f, weight = FontWeight.Medium)
+        Box(Modifier.offset { IntOffset((w * barLeft.coerceAtLeast(0.29f)).toInt(), (faceTop + faceH * 0.12f).toInt()) }.width(dp(w * 0.5f))) {
+            XyText(if (modernView) com.pokedaisy.app.companion.i18n.ModernCase.of(mon.shownName) else mon.shownName,
+                sFace * 0.3f * t, XyColors.name, Color.Transparent, 0f, weight = FontWeight.Medium)
         }
         val gender = when (mon.genderSymbol) {
             GENDER_SYMBOL_MALE -> "♂" to XyColors.male
@@ -243,21 +258,30 @@ fun XyPartySlot(mon: MonView, w: Float, h: Float, modifier: Modifier = Modifier,
             else -> null
         }
         if (gender != null && !mon.isEgg) Box(Modifier.offset { IntOffset((w * 0.84f).toInt(), (faceTop + faceH * 0.1f).toInt()) }) {
-            XyText(gender.first, faceH * 0.32f, gender.second, Color.White, faceH * 0.02f)
+            XyText(gender.first, sFace * 0.32f * t, gender.second, Color.White, sFace * 0.02f)
         }
         if (!mon.isEgg) {
+            // The bar: the game's height (by its shape), from right of the icon in MODERN.
+            val barH = minOf(faceH * 0.14f, sFace * 0.17f)
+            val barTop = faceTop + faceH * (if (modern) 0.55f else 0.63f) - barH / 2f
+            val bar = Rect(w * barLeft, barTop, w * 0.72f, barTop + barH)
             Canvas(Modifier.fillMaxSize()) {
-                drawXyHpBar(Rect(w * 0.22f, faceTop + faceH * 0.56f, w * 0.72f, faceTop + faceH * 0.7f), mon.hp, mon.maxHp)
+                drawXyHpBar(bar, mon.hp, mon.maxHp)
             }
-            Box(Modifier.offset { IntOffset((w * 0.225f).toInt(), (faceTop + faceH * 0.535f).toInt()) }) {
-                XyText(tr("HP"), faceH * 0.13f, Color.Black, Color.Transparent, 0f)
-            }
-            Box(Modifier.offset { IntOffset((w * 0.27f).toInt(), (faceTop + faceH * 0.71f).toInt()) }) {
-                XyText("${mon.hp}/${mon.maxHp}", faceH * 0.25f, Color.White, Color.Black, faceH * 0.03f)
+            // "HP" on the bar's grey end ([drawXyHpBar]'s label: the bar's height x 1.6), centred on it.
+            Box(
+                Modifier.offset { IntOffset(bar.left.toInt(), bar.top.toInt()) }.size(dp(bar.height * 1.6f), dp(bar.height)),
+                contentAlignment = Alignment.Center,
+            ) { XyText(tr("HP"), bar.height * 0.62f, Color.Black, Color.Transparent, 0f) }
+            // MODERN: the numbers small, dark, just under the bar (the user's call); the game's: white and outlined, lower.
+            if (modern) Box(Modifier.offset { IntOffset((bar.left + bar.height * 1.8f).toInt(), (bar.bottom + bar.height * 0.15f).toInt()) }) {
+                XyText("${mon.hp}/${mon.maxHp}", sFace * 0.17f, XyColors.name, Color.Transparent, 0f, weight = FontWeight.Medium)
+            } else Box(Modifier.offset { IntOffset((bar.left + bar.height * 0.4f).toInt(), (faceTop + faceH * 0.71f).toInt()) }) {
+                XyText("${mon.hp}/${mon.maxHp}", sFace * 0.25f, Color.White, Color.Black, sFace * 0.03f)
             }
             val status = if (mon.hp == 0) "FNT" else mon.status
-            if (status.isNotEmpty()) Box(Modifier.offset { IntOffset((w * 0.76f).toInt(), (faceTop + faceH * 0.55f).toInt()) }) {
-                XyStatusTag(status, faceH * 0.2f)
+            if (status.isNotEmpty()) Box(Modifier.offset { IntOffset((w * 0.74f).toInt(), (faceTop + faceH * 0.55f).toInt()) }) {
+                XyStatusTag(status, sFace * 0.2f * t)
             }
         }
     }
@@ -334,3 +358,82 @@ internal fun DrawScope.drawXyHpBar(r: Rect, hp: Int, maxHp: Int) {
         drawRoundRect(Brush.verticalGradient(listOf(light, dark), bar.top, bar.bottom), bar.topLeft, filled, CornerRadius(bar.height / 2))
     }
 }
+
+/**
+ * VIEW MODERN's party colours (the user's call, 2026-11-29: X / Y's party screen for every game): X / Y's lightness steps
+ * round [base], the header band's colour, so the THEME (or IN GAME's GAME COLORS) gives the slots and the backdrop.
+ */
+fun XyTint.Companion.of(base: Color, dark: Boolean): XyTint {
+    fun mix(a: Color, b: Color, t: Float) = androidx.compose.ui.graphics.lerp(a, b, t)
+    val night = Color(0xFF151B2B)
+    return XyTint(
+        outline = mix(base, Color.Black, 0.45f),
+        rimTop = mix(base, Color.White, 0.55f),
+        rimBottom = base,
+        tabTop = mix(base, Color.White, 0.4f),
+        tabBottom = mix(base, Color.Black, 0.25f),
+        backTop = if (dark) mix(base, night, 0.72f) else mix(base, Color.White, 0.74f),
+        backBottom = if (dark) mix(base, night, 0.82f) else mix(base, Color.White, 0.56f),
+        stripe = if (dark) mix(base, night, 0.55f) else mix(base, Color.White, 0.3f),
+    )
+}
+
+/** MODERN's party colours now: the header band's colour (THEME / GAME COLORS), dark mode's steps at night. */
+@Composable
+fun modernPartyTint(): XyTint {
+    // A 3DS game on GAME COLORS: the game's own party colours.
+    if (CompanionSkins.n3dsOwnLook) return XyTint.forGame(com.pokedaisy.app.companion.data.activeGame)
+    val base = OptionColors.headerFill
+    val dark = com.pokedaisy.app.companion.ui.theme.DarkMode.on
+    return remember(base, dark) { XyTint.of(base, dark) }
+}
+
+/**
+ * VIEW MODERN's party slot: X / Y's pill ([XyPartySlot]) in [tint], filling its cell; the selected one in red corner
+ * markers round the pill's ends, as the game marks its cursor (no arrow). An empty slot draws nothing, as in the game.
+ */
+@Composable
+fun ModernXySlot(
+    mon: MonView?, selected: Boolean, onClick: () -> Unit, tint: XyTint, modifier: Modifier = Modifier, sound: Boolean = true,
+) {
+    if (mon == null) { Box(modifier); return }
+    BoxWithConstraints(modifier.slotClickable(sound, enabled = true, onClick = onClick)) {
+        val w = constraints.maxWidth.toFloat()
+        val h = constraints.maxHeight.toFloat()
+        // Room round the pill for the markers (as little as they need: the pill as tall as the cell allows).
+        val m = h * 0.045f
+        val density = LocalDensity.current
+        Box(
+            Modifier.offset { IntOffset(m.toInt(), m.toInt()) }
+                .size(with(density) { (w - 2 * m).toDp() }, with(density) { (h - 2 * m).toDp() }),
+        ) { XyPartySlot(mon, w - 2 * m, h - 2 * m, tint = tint, modern = true) }
+        if (selected) Canvas(Modifier.fillMaxSize()) {
+            // The pill sits [m] in, under its level tab (12% of its height).
+            val ph = h - 2 * m
+            val top = m + ph * 0.12f
+            val pill = Rect(m, top, w - m, h - m)
+            val r = pill.height / 2f + m * 0.55f
+            val stroke = androidx.compose.ui.graphics.drawscope.Stroke(m * 0.75f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            val red = Color(0xFFE8423C)
+            val left = Offset(pill.left + pill.height / 2f, pill.center.y)
+            val right = Offset(pill.right - pill.height / 2f, pill.center.y)
+            fun arc(c: Offset, start: Float) =
+                drawArc(red, start, 55f, false, Offset(c.x - r, c.y - r), Size(2 * r, 2 * r), style = stroke)
+            arc(left, 192f); arc(left, 113f); arc(right, 293f); arc(right, 12f)
+        }
+    }
+}
+
+/** Where a MODERN party slot's tags go ([ModernXySlot]): on the rim's top edge, left of the level's tab. */
+internal fun Modifier.xyBadgeRoom(): Modifier = this.then(
+    Modifier.layout { measurable, constraints ->
+        val w = constraints.maxWidth
+        val h = constraints.maxHeight
+        val m = h * 0.045f
+        val sh = minOf(h - 2 * m, (w - 2 * m) * 0.37f)
+        val start = (m + (w - 2 * m) * 0.12f).toInt()
+        val end = (m + (w - 2 * m) * 0.56f).toInt()
+        val p = measurable.measure(constraints.copy(minWidth = 0, maxWidth = (end - start).coerceAtLeast(0), minHeight = 0, maxHeight = (sh * 0.3f).toInt()))
+        layout(w, h) { p.place(start, m.toInt()) }
+    },
+)

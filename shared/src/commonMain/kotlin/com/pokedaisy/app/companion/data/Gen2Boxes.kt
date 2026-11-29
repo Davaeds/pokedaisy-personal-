@@ -22,7 +22,16 @@ data class Gen2BoxLayout(
     val activeBox: Long,    // sBox, as a cartRam address
     val firstBox: Long,     // sBox1
     val boxesPerBank: Int,  // 7: sBox8 opens the next bank
-)
+) {
+    /** Box [b]'s own place in SRAM bank 2 / 3 (sBox1 ...): where SaveBox puts it and LoadBox takes it from. */
+    fun storedBox(b: Int): Long {
+        val bank = (firstBox shr 16).toInt() - 0x10 + b / boxesPerBank
+        return cartRam(bank, (firstBox and 0xFFFF).toInt() + (b % boxesPerBank) * GEN2_BOX_SIZE)
+    }
+
+    /** Where box [b] is while box [current] is the PC's: sBox for that one, its own place for the others. */
+    fun boxAt(b: Int, current: Int): Long = if (b == current) activeBox else storedBox(b)
+}
 
 /** The cart's battery RAM, bank [bank]'s A000-BFFF, as the companion's readers address it: the native reader
  * (pk_session.c's pk_gb_read_banked) and FixtureMemoryReader take bank (B + 0x10) << 16. */
@@ -54,7 +63,7 @@ fun gen2BoxLayoutFor(cfg: Gen2Config): Gen2BoxLayout? = when {
 
 private const val GEN2_NUM_BOXES = 14
 private const val GEN2_BOX_SLOTS = 20
-private const val GEN2_BOX_SIZE = 0x450
+internal const val GEN2_BOX_SIZE = 0x450
 private const val GEN2_BOX_NAME_LEN = 9
 private const val GEN2_BOX_MON_SIZE = 32
 private const val GEN2_BOX_MONS = 0x16
@@ -71,11 +80,7 @@ private fun readGen2BoxesRaw(r: MemoryReader, cfg: Gen2Config, layout: Gen2BoxLa
     val names = r.readCoreMemory(layout.boxNames, GEN2_NUM_BOXES * GEN2_BOX_NAME_LEN)
     val raw = ByteArray(GEN2_NUM_BOXES * GEN2_BOX_SIZE)
     for (b in 0 until GEN2_NUM_BOXES) {
-        val at = if (b == current) layout.activeBox else {
-            val bank = (layout.firstBox shr 16).toInt() - 0x10 + b / layout.boxesPerBank
-            cartRam(bank, (layout.firstBox and 0xFFFF).toInt() + (b % layout.boxesPerBank) * GEN2_BOX_SIZE)
-        }
-        r.readCoreMemory(at, GEN2_BOX_SIZE).copyInto(raw, b * GEN2_BOX_SIZE)
+        r.readCoreMemory(layout.boxAt(b, current), GEN2_BOX_SIZE).copyInto(raw, b * GEN2_BOX_SIZE)
     }
     val key = byteArrayOf(current.toByte()) + names + raw
     synchronized(pcBoxesLock) { lastGen2Boxes.takeIf { key.contentEquals(lastGen2Raw) } }?.let { return it }

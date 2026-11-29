@@ -4,6 +4,7 @@ package com.pokedaisy.app
 object PcGames {
     class Game(val title: String, val ini: java.io.File)
     fun list(context: android.content.Context): List<Game> = emptyList()
+    fun hasOwnCore(context: android.content.Context): Boolean = false
 }
 
 class PcGameActivity : androidx.activity.ComponentActivity() {
