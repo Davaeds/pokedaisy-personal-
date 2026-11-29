@@ -32,6 +32,7 @@ import android.widget.Toast
 import com.pokedaisy.app.companion.i18n.tk
 import com.pokedaisy.app.companion.i18n.tr
 import com.pokedaisy.app.companion.data.showsBattle
+import com.pokedaisy.app.companion.data.isBw2
 import com.pokedaisy.app.companion.data.isHgss
 import com.pokedaisy.app.companion.data.wildSetOf
 import com.pokedaisy.app.companion.data.isGen2
@@ -528,9 +529,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             closeCompanionWindow()
             if (!::engine.isInitialized) return
             if (romIsNds) {
-                val b = dsSwitchBattle() ?: return
+                val r = com.pokedaisy.app.companion.data.InProcessReader
                 val place = runCatching {
-                    com.pokedaisy.app.companion.data.gen4SwitchSlot(com.pokedaisy.app.companion.data.InProcessReader, b, personality)
+                    dsSwitchBattle()?.let { com.pokedaisy.app.companion.data.gen4SwitchSlot(r, it, personality) }
+                        ?: dsSwitchBattle5()?.let { com.pokedaisy.app.companion.data.gen5SwitchSlot(r, it, personality) }
                 }.getOrNull() ?: return
                 engine.battleDsSwitchTo(place)
             } else engine.battleSwitchTo(personality)
@@ -1286,8 +1288,16 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             ?.takeIf { it.offBattleInput != 0 && !com.pokedaisy.app.companion.data.originHeartGold }
     }
 
+    /** Black 2 / White 2's (and the hacks on them: the Redux builds, Boundless Black 2): their party screen played headless
+     * on Black 2 and Boundless (NdsBattleTaps.GEN5). Black / White's battle structs are read with other offsets: not tried. */
+    private fun dsSwitchBattle5(): com.pokedaisy.app.companion.data.Gen5Battle? {
+        val game = telemetry.snapshot.value.game
+        if (!game.isBw2) return null
+        return com.pokedaisy.app.companion.data.gen5ConfigFor(game)?.battle?.takeIf { it.offView != 0 }
+    }
+
     private fun dsSwitchWorks(): Boolean =
-        romIsNds && ::engine.isInitialized && engine.dsSwitchMapped && dsSwitchBattle() != null
+        romIsNds && ::engine.isInitialized && engine.dsSwitchMapped && (dsSwitchBattle() != null || dsSwitchBattle5() != null)
 
     /** INSTANT TEXT and REUSABLE TMS on a DS game: the Gen 4 carts on melonDS (DsInstantText / DsReusableTms: code of ours,
      * none on DSperate). */

@@ -4409,6 +4409,10 @@ masked, from Black's RAM to Black 2's - and checked headless on the player's thr
   0x960, IRIS's done flag); the Elite Four's room flags are 0x967-0x96A, GHETSIS's 0x375, the leaders go by badge. The two
   versions differ in their wild sets only.
 - Its party and bag screens are Black's; its Pokédex is red (`DsPattern.BLACK2_DEX`, sampled headless).
+- The POKéMON switch (2026-11-30, ROM_FEATURES' note 75): POKéMON, the party screen's panel and its SHIFT at HeartGold's
+  places (`NdsBattleTaps.GEN5`), the panel from `gen5SwitchSlot` (the main module's member list is the screen's order, a
+  member's +0x19 its slot in BATTLE_SETUP_PARAM's party). The screen reads as up 11 frames after POKéMON but takes a
+  panel only from about 72, so Gen 5 waits 75 (`Layout.partySettle`). Headless on the player's save: `black2_switched`.
 
 ## Frame pacing (`EmulatorEngine`)
 
