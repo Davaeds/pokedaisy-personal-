@@ -1938,12 +1938,15 @@ private object HudWindowLook : OptionLook by OptionLook.Live {
 /** The HUD's summary: more room inside its window at the left and right than the companion's tab gives it. */
 private const val SUMMARY_PAD_SIDES = 6
 
-/** Where BAG and WILD open: over the buttons (bottom right, CORNERS 2's top right), or above the DOCK's bar. */
+/** Where BAG and WILD open: over the buttons (bottom right, CORNERS 2's top right), or above the DOCK's bar - in its middle,
+ * or at the picture's left ([aside]: WILD, which KEEP OPEN leaves up while the player walks; in the middle it sat over
+ * the player, a player's report on 1.7.0 beta 1, and the right is DOCK's minimap). */
 @Composable
-private fun panelPlace(dock: Boolean, top: Boolean, u: Dp, inset: PaddingValues): Pair<Alignment, Modifier> = when {
+private fun panelPlace(dock: Boolean, top: Boolean, u: Dp, inset: PaddingValues, aside: Boolean = false): Pair<Alignment, Modifier> = when {
     // The compact HUD's buttons sit bottom left: the panel opens over them there.
     FieldHudFit.tight -> Alignment.BottomStart to Modifier.padding(inset).padding(u * 6)
-    dock -> Alignment.BottomCenter to Modifier.padding(inset).padding(start = u * 6, end = u * 6, top = u * 6, bottom = u * 60)
+    dock -> (if (aside) Alignment.BottomStart else Alignment.BottomCenter) to
+        Modifier.padding(inset).padding(start = u * 6, end = u * 6, top = u * 6, bottom = u * 60)
     top -> Alignment.TopEnd to Modifier.padding(inset).padding(u * 6)
     else -> Alignment.BottomEnd to Modifier.padding(inset).padding(u * 6)
 }
@@ -2087,7 +2090,7 @@ private fun HudWildPanel(snapshot: SnapshotView, wild: List<HudWild>, m: GbaText
     val u = m.u
     val small = rememberGbaTextMetrics(0.75f)
     val icon = hudIconSize(m)
-    val (align, place) = panelPlace(dock, top, u, inset)
+    val (align, place) = panelPlace(dock, top, u, inset, aside = true)
     val c = ink
     // Unseen species tapped open on this map (a tap again hides it); a new map starts hidden again.
     val revealed = remember(snapshot.mapGroup, snapshot.mapNum) { mutableStateListOf<Int>() }
