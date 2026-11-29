@@ -3054,3 +3054,14 @@ terms (가방, 도감, 기술), labels as nouns, sentences in 해요체, no part
 localized games' own words and stay about as short as the English (chips and buttons are sized
 for it - `LocalizedScreenshotTest` renders the main screens per language). New UI text: wrap it
 and add its eight translations in the area's table.
+
+## Cross-platform changes (Android, iOS, ui-preview, CI)
+
+When changing shared code, moving native C/C++ files, or adding `shared-ui` sources:
+
+- **Verify Android, `ui-preview`, and `shared` together**: run `:app:testDebugUnitTest`, `:ui-preview:compileKotlin`, and `:shared:testDebugUnitTest`. If a new `shared-ui` file uses companion UI pieces or Ktor, add it to `previewScreenSources` in `ui-preview/build.gradle.kts` so `ui-preview`'s `:data` module still compiles.
+- **Update all moved-file references**: grep `.gitlab-ci.yml` and `app/src/test` (e.g. `DsCoreCallsTest.kt`) whenever native files move between `app/` and `shared/`.
+- **Gate OS-specific optimizations**: keep iOS-only memory/OS tricks (such as ROM `mmap` in `pk_nds.cpp`) restricted to iOS. On Android, ROMs often live on SD cards behind FUSE, where `mmap` causes emu-thread page faults and `SIGBUS` on card removal or file rewrite.
+- **Keep shared runtime features platform-neutral**: do not gate shared features like Nuzlocke (`GameRuntime.kt`) on platform-specific flags that another host never sets.
+- **Test CMake patch scripts on dirty checkouts**: changes to `third_party/patches/*.cmake` or split patches must apply cleanly on both a fresh checkout and an existing checkout that already had the previous patch applied.
+- **No contributor home paths in tests**: read ROMs from the repo's ROM folder convention, never hardcoded `/Users/...` paths, and add all 8 translations in `Tr*.kt` for any new `tr()` UI strings.
