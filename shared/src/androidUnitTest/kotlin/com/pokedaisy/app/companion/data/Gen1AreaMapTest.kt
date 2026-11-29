@@ -28,12 +28,12 @@ class Gen1AreaMapTest {
         "Pokemon - Red Version (USA, Europe) (SGB Enhanced).gb" to GameKind.RED,
         "Pokemon - Rote Edition (Germany) (SGB Enhanced).gb" to GameKind.RED,
         "Pokemon - Version Rouge (France) (SGB Enhanced).gb" to GameKind.RED,
-        "Pocket Monsters - Green Version (Japan) (En) (v1.0) (LandaR).gb" to GameKind.GREEN_JP,
+        "Pokemon Green Translated (v1.0) (LandaR).gb" to GameKind.GREEN_JP,
     ).firstOrNull { File(dir, it.first).isFile }?.let { tables(it.first, it.second) }
         ?: run { assumeTrue("no Red / Blue cart on this machine", false); error("") }
     private val yellowIfHere: Gen1AreaMap.Tables? get() = listOf(
         "Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).gb",
-        "Pokemon - Gelbe Edition - Special Pikachu Edition (Germany) (CGB+SGB Enhanced).gb",
+        "Pokemon - Gelbe Edition - Special Pikachu Edition (Germany) (GBC,SGB Enhanced).gb",
     ).firstOrNull { File(dir, it).isFile }?.let { tables(it, GameKind.YELLOW) }
     private val yellow get() = tables("Pokemon - Yellow Version - Special Pikachu Edition (USA, Europe) (CGB+SGB Enhanced).gb", GameKind.YELLOW)
 
@@ -121,7 +121,7 @@ class Gen1AreaMapTest {
 
     @Test
     fun `green`() {
-        val t = tables("Pocket Monsters - Green Version (Japan) (En) (v1.0) (LandaR).gb", GameKind.GREEN_JP)
+        val t = tables("Pokemon Green Translated (v1.0) (LandaR).gb", GameKind.GREEN_JP)
         assertEquals(listOf("B2F", "B1F", "1F"), labels(t, 0x3B))
         assertNotNull(Gen1AreaMap.render(t, id(0x3B)))
     }
@@ -139,7 +139,7 @@ class Gen1AreaMapTest {
             "Pokemon - Versione Blu (Italy) (SGB Enhanced).gb" to GameKind.BLUE,
             "Pokemon - Edicion Roja (Spain) (SGB Enhanced).gb" to GameKind.RED,
             "Pokemon - Edicion Azul (Spain) (SGB Enhanced).gb" to GameKind.BLUE,
-            "Pokemon - Gelbe Edition - Special Pikachu Edition (Germany) (CGB+SGB Enhanced).gb" to GameKind.YELLOW,
+            "Pokemon - Gelbe Edition - Special Pikachu Edition (Germany) (GBC,SGB Enhanced).gb" to GameKind.YELLOW,
         ).map { File(dir, it.first) to it.second }.filter { it.first.isFile }
         assumeTrue("no other Gen 1 cart on this machine", others.isNotEmpty())
         val yen = yellow
