@@ -144,6 +144,10 @@ object PcGames {
 
     fun sidecarFor(state: File) = File(state.path + ".json")
 
+    /** The QUICK MENU's SAVE STATE / LOAD STATE slot for [ini]'s game, beside its resume state. */
+    fun quickState(context: Context, ini: File): File =
+        File(root(context), "states/${ini.parentFile?.name ?: "game"}.quick.gz").apply { parentFile?.mkdirs() }
+
     /**
      * The games' save folders as they are now: every file's path, size and CRC32. A resume state remembers it, and is
      * loaded only while it still matches, as the GBA side's pkStateMatchesSave: a state holds the game's progress, and

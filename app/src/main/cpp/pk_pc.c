@@ -50,6 +50,9 @@ static int upW, upH, maxTex;
 static int fbw = 640, fbh = 480, frameW, frameH;
 /* A size the core asked for before the framebuffer existed (during its load): made at least this big. */
 static int pendingW, pendingH;
+/* ZOOM: the level asked for (pcSetZoom) and the scale drawn now, eased toward it (0 = not drawn yet). */
+static volatile int zoomLevel;
+static double zoomScale;
 static void growFramebuffer(int w, int h);
 static double fps = 60.0, nextFrame;
 static retro_audio_callback_t audioCb;
@@ -294,6 +297,7 @@ static void unloadLocked(void) {
     if (rb) glDeleteRenderbuffers(1, &rb);
     fbo = tex = rb = 0;
     pendingW = pendingH = 0;
+    zoomScale = 0;
     if (upFbo) glDeleteFramebuffers(1, &upFbo);
     if (upTex) glDeleteTextures(1, &upTex);
     upFbo = upTex = 0;
@@ -485,12 +489,30 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_PcCore_pcFrame(JNIEnv *jenv, jclas
     int w = frameW > 0 ? frameW : fbw, h = frameH > 0 ? frameH : fbh;
     if (!maxTex) glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTex);
     PkPcFit f = pk_pc_fit(w, h, viewW, viewH, maxTex > 0 ? maxTex : 2048);
+    // ZOOM (pcSetZoom): the scale eased toward the level's, a few frames a step.
+    double fitScale = (double) f.w / w;
+    double target = pk_pc_zoom_scale(fitScale, zoomLevel);
+    if (zoomScale <= 0) zoomScale = fitScale;
+    zoomScale += (target - zoomScale) * 0.25;
+    if (zoomScale - target < 0.01 && target - zoomScale < 0.01) zoomScale = target;
+    if (zoomScale < fitScale) zoomScale = fitScale;
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo);
+    if (zoomScale > fitScale + 0.001) {
+        // Zoomed: the middle of the picture over the whole view (hard pixels at a whole-number scale).
+        PkPcCrop c = pk_pc_zoom_crop(w, h, viewW, viewH, zoomScale);
+        lastPic[0] = 0;
+        lastPic[1] = 0;
+        lastPic[2] = viewW;
+        lastPic[3] = viewH;
+        int exact = zoomScale == (int) zoomScale;
+        glBlitFramebuffer(c.sx, c.sy, c.sx + c.sw, c.sy + c.sh, c.dx, c.dy + c.dh, c.dx + c.dw, c.dy,
+                          GL_COLOR_BUFFER_BIT, exact ? GL_NEAREST : GL_LINEAR);
+    } else {
     // Where it lands, from the view's top left (the HUD keeps to it: pcPicture).
     lastPic[0] = f.x;
     lastPic[1] = viewH - f.y - f.h;
     lastPic[2] = f.w;
     lastPic[3] = f.h;
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo);
     if (f.exact || f.prescale <= 1 || !upscaled(w * f.prescale, h * f.prescale)) {
         // A whole-number scale: hard pixels straight on; under 1x (or no room for the copy), smoothed.
         glBlitFramebuffer(0, 0, w, h, f.x, f.y + f.h, f.x + f.w, f.y, GL_COLOR_BUFFER_BIT, f.exact ? GL_NEAREST : GL_LINEAR);
@@ -503,9 +525,17 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_PcCore_pcFrame(JNIEnv *jenv, jclas
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
         glBlitFramebuffer(0, 0, uw, uh, f.x, f.y, f.x + f.w, f.y + f.h, GL_COLOR_BUFFER_BIT, GL_LINEAR);
     }
+    }
     glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
     if (scissor) glEnable(GL_SCISSOR_TEST);
     return ran;
+}
+
+/** ZOOM: 0 = the whole picture, 1 / 2 = the next whole-number scales over the view (pk_pc_zoom_scale); any thread. */
+JNIEXPORT void JNICALL Java_com_pokedaisy_app_PcCore_pcSetZoom(JNIEnv *jenv, jclass cls, jint level) {
+    (void) jenv;
+    (void) cls;
+    zoomLevel = level < 0 ? 0 : level > PK_PC_ZOOM_LEVELS ? PK_PC_ZOOM_LEVELS : level;
 }
 
 /** The last frame's picture in the view: x, y (from the top left), width, height in pixels; zeros before one. */

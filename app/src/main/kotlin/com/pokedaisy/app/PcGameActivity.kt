@@ -133,6 +133,26 @@ class PcGameActivity : ComponentActivity() {
     private var hudPanelOpen by mutableStateOf(false)
     private val hudBack = CompanionBack()
 
+    // ---- ZOOM (R3) and the QUICK MENU (L3) ----
+    /** ZOOM's level (R3 steps it: off, then the next whole-number scales); shown on the field only ([applyZoom]). */
+    private var zoomLevel = 0
+    /** A button the QUICK MENU presses for a moment (FF: the game's speed-up). */
+    private var pulseMask = 0
+    private val quickMenu = com.pokedaisy.app.companion.ui.QuickMenuState().also { q ->
+        q.onRun = { action -> runQuick(action) }
+    }
+    private val quickActions = object : com.pokedaisy.app.companion.ui.QuickActions {
+        override fun offered(action: com.pokedaisy.app.companion.QuickAction) = when (action) {
+            com.pokedaisy.app.companion.QuickAction.FF, com.pokedaisy.app.companion.QuickAction.SAVE_STATE -> true
+            com.pokedaisy.app.companion.QuickAction.LOAD_STATE -> ini?.let { PcGames.quickState(this@PcGameActivity, it).isFile } == true
+            com.pokedaisy.app.companion.QuickAction.COMPANION -> !secondScreen
+            else -> false
+        }
+
+        override fun run(action: com.pokedaisy.app.companion.QuickAction) = runQuick(action)
+    }
+    private var quickShown by mutableStateOf<Set<com.pokedaisy.app.companion.QuickAction>>(emptySet())
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -258,7 +278,7 @@ class PcGameActivity : ComponentActivity() {
                             runOnUiThread {
                                 if (isDestroyed) return@runOnUiThread
                                 if (view.copy(frameCounter = 0) != snapshot.copy(frameCounter = 0)) snapshot = view
-                                onField = field
+                                if (onField != field) { onField = field; applyZoom() }
                                 if (wild != hudWild) hudWild = wild
                             }
                         }
@@ -371,7 +391,63 @@ class PcGameActivity : ComponentActivity() {
         if (hudOn != p.fieldHud) hudOn = p.fieldHud
         p.fieldHudStyle.let { if (it != hudStyle) hudStyle = it }
         p.touchControlsStyle.let { if (it != touchStyle) touchStyle = it }
+        quickMenu.ring = p.quickMenuStyle == com.pokedaisy.app.companion.QuickMenuStyle.RING
+        quickMenu.labels = p.quickMenuLabels
+        p.quickMenuActions.let { if (it != quickShown) quickShown = it }
+        applyZoom()
     }
+
+    /** ZOOM on the field only: menus, messages and battles get the whole picture back (as EXPAND's camera does). */
+    private fun applyZoom() {
+        if (started) PcCore.pcSetZoom(if (onField && !windowOpen && !hudPanelOpen && !quickMenu.open) zoomLevel else 0)
+    }
+
+    private fun stepZoom() {
+        zoomLevel = (zoomLevel + 1) % 3
+        applyZoom()
+    }
+
+    /** The QUICK MENU's tiles in a PC game. */
+    private fun runQuick(action: com.pokedaisy.app.companion.QuickAction) {
+        val game = ini ?: return
+        val view = gl ?: return
+        when (action) {
+            com.pokedaisy.app.companion.QuickAction.COMPANION -> openWindow()
+            // The game's own speed-up, as SELECT: pressed for a few frames.
+            com.pokedaisy.app.companion.QuickAction.FF -> {
+                pulseMask = 1 shl PcCore.SELECT
+                sendInput()
+                window.decorView.postDelayed({ pulseMask = 0; sendInput() }, 150)
+            }
+            com.pokedaisy.app.companion.QuickAction.SAVE_STATE -> {
+                if (!started) return
+                val state = PcGames.quickState(this, game)
+                val text = JSONObject().put("saves", PcGames.savesFingerprint(this)).put("game", game.path)
+                    .put("wide", (wideAspect ?: 0f).toDouble()).toString()
+                view.queueEvent {
+                    val ok = started && PcCore.pcSaveState(state.path, PcGames.sidecarFor(state).path, text)
+                    runOnUiThread { quickNotice(if (ok) tr("STATE SAVED") else tr("THE STATE WASN'T SAVED")) }
+                }
+            }
+            com.pokedaisy.app.companion.QuickAction.LOAD_STATE -> {
+                if (!started) return
+                val state = PcGames.quickState(this, game)
+                val made = runCatching { JSONObject(PcGames.sidecarFor(state).readText()).optDouble("wide", 0.0) }.getOrDefault(0.0)
+                // A state holds the screen it was made on: one made with EXPAND set another way doesn't fit this run.
+                if (kotlin.math.abs(made - (wideAspect ?: 0f)) > 0.001) {
+                    quickNotice(tr("This state was saved with EXPAND set another way"))
+                    return
+                }
+                view.queueEvent {
+                    val ok = started && PcCore.pcLoadState(state.path)
+                    runOnUiThread { quickNotice(if (ok) tr("STATE LOADED") else tr("THE STATE WASN'T LOADED")) }
+                }
+            }
+            else -> {}
+        }
+    }
+
+    private fun quickNotice(text: String) = android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_SHORT).show()
 
     override fun onResume() {
         super.onResume()
@@ -511,6 +587,23 @@ class PcGameActivity : ComponentActivity() {
             if (event.action == KeyEvent.ACTION_DOWN) menuKeyFor(event.keyCode)?.let { menuKey(it, event.repeatCount > 0) }
             return bitFor(event.keyCode) >= 0 || super.dispatchKeyEvent(event)
         }
+        // L3 opens and closes the QUICK MENU, R3 steps ZOOM: the app's, not the game's (none of these games used them).
+        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBL || event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBR) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && !hudPanelOpen) {
+                if (event.keyCode == KeyEvent.KEYCODE_BUTTON_THUMBR) stepZoom()
+                else {
+                    if (!quickMenu.open) { keyMask = 0; stickMask = 0; sendInput() }
+                    quickMenu.trigger(true)
+                    applyZoom()
+                }
+            }
+            return true
+        }
+        if (quickMenu.open) {
+            if (event.action == KeyEvent.ACTION_DOWN) menuKeyFor(event.keyCode)?.let { quickMenu.key(it) }
+            if (!quickMenu.open) applyZoom()
+            return bitFor(event.keyCode) >= 0 || super.dispatchKeyEvent(event)
+        }
         val bit = bitFor(event.keyCode)
         if (bit < 0) return super.dispatchKeyEvent(event)
         // A HUD panel is up: the D-pad and A move in it (Compose focus), the game waits.
@@ -527,6 +620,13 @@ class PcGameActivity : ComponentActivity() {
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (event.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK || event.action != MotionEvent.ACTION_MOVE) {
             return super.dispatchGenericMotionEvent(event)
+        }
+        if (quickMenu.open) {
+            // The ring follows the left stick (pushed out past the dead zone).
+            val sx = event.getAxisValue(MotionEvent.AXIS_X)
+            val sy = event.getAxisValue(MotionEvent.AXIS_Y)
+            if (sx * sx + sy * sy > 0.36f) quickMenu.aim(sx, sy)
+            return true
         }
         val x = event.getAxisValue(MotionEvent.AXIS_X).takeIf { kotlin.math.abs(it) > 0.5f } ?: event.getAxisValue(MotionEvent.AXIS_HAT_X)
         val y = event.getAxisValue(MotionEvent.AXIS_Y).takeIf { kotlin.math.abs(it) > 0.5f } ?: event.getAxisValue(MotionEvent.AXIS_HAT_Y)
@@ -575,7 +675,7 @@ class PcGameActivity : ComponentActivity() {
         }
     }
 
-    private fun sendInput() = PcCore.pcInput(pcGameMask(keyMask or stickMask or touchMask))
+    private fun sendInput() = PcCore.pcInput(pcGameMask(keyMask or stickMask or touchMask or pulseMask))
 
     /** The on-screen controls' GBA / DS buttons ([com.pokedaisy.app.companion.data.CoreKey]) as the core's RetroPad bits. */
     private fun touchBits(gba: Int): Int {
@@ -673,8 +773,10 @@ class PcGameActivity : ComponentActivity() {
                         stickMask = 0
                         sendInput()
                     }
+                    applyZoom()
                 },
             )
+            com.pokedaisy.app.companion.ui.QuickMenu(quickMenu, snapshot, quickActions, quickShown, hudStyle.look)
         }
     }
 

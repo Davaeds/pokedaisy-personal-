@@ -55,6 +55,9 @@ object PcCore {
     /** True while a state write runs. */
     @JvmStatic external fun pcStateWriting(): Boolean
 
+    /** ZOOM: 0 = the whole picture, 1 / 2 = the next whole-number scales, the middle of the picture over the view. */
+    @JvmStatic external fun pcSetZoom(level: Int)
+
     /** Loads the state at [path]: GL thread, after at least one [pcFrame]. */
     @JvmStatic external fun pcLoadState(path: String): Boolean
 

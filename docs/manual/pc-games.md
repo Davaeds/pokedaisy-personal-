@@ -3,7 +3,7 @@ title: PC fan games
 summary: How to play fan games made for computers with Pokémon Essentials, where their files go, and how your progress is kept.
 section: player
 order: 15
-keywords: [pc games, fan games, widescreen, wide screen, essentials, rpg maker, mkxp, mkxp-z, joiplay, game.ini, computer games, reborn, rejuvenation, insurgence, infinite fusion, vitro]
+keywords: [pc games, fan games, widescreen, wide screen, zoom, quick menu, save state, essentials, rpg maker, mkxp, mkxp-z, joiplay, game.ini, computer games, reborn, rejuvenation, insurgence, infinite fusion, vitro]
 ---
 
 Some fan games are made for computers rather than for a console. Most of them are built with Pokémon Essentials, a kit
@@ -53,6 +53,11 @@ The first start of a game takes a while, as the game gets its own code ready. Af
   and `WILD`, the wild Pokémon where you are. It shows while you walk around and steps aside for a battle, the game's
   own menu, a message or a scene. With one screen, its `COMPANION` button opens the companion.
 - `B` opens the game's own menu too, as `X` or `Esc` would on a computer.
+- `R3` (pressing the right stick) zooms in on the field, in two steps that keep the pixels sharp, and a third press
+  goes back. Menus, messages and battles always show the whole picture.
+- `L3` (pressing the left stick) opens the `QUICK MENU`: `SAVE STATE` and `LOAD STATE` (one spot to come back to),
+  `FF` (the game's speed-up) and, with one screen, `COMPANION`. Its look and which tiles show are the same `QUICK MENU`
+  settings as in your other games.
 - The companion's `SETTINGS` has the rows that work in these games: `ASPECT`, `HUD`, `THEME`, `DARK MODE`, the battle
   rows, `TAB BAR`, `CLICK SOUND`, `TOUCH CONTROLS`, `LANGUAGE` and `HELP`, with `CLOSE GAME` and `RESTART GAME` under
   them. `RESTART GAME` starts the game again from its own save.
