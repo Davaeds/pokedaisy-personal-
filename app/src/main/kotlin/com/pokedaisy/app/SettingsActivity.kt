@@ -1197,6 +1197,12 @@ class SettingsActivity : ComponentActivity() {
                 prefs.expandZoomOnText = !prefs.expandZoomOnText
                 revision++
             }.takeIf { prefs.gameAspect == com.pokedaisy.app.companion.GameAspect.WIDE },
+            // EXPAND only: the game's menu screens wide too, or (off, the default) plain bars beside them.
+            SettingRow(tk("EXPAND MENUS"), onOff(prefs.expandMenus), subtitle = "Off: plain bars beside the game's menus",
+                       labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.EXPAND_MENUS)) {
+                prefs.expandMenus = !prefs.expandMenus
+                revision++
+            }.takeIf { prefs.gameAspect == com.pokedaisy.app.companion.GameAspect.WIDE },
             // EXPAND only: the right stick moves the view.
             SettingRow(
                 tk("LOOK AROUND"), onOff(prefs.lookAround), subtitle = "The right stick moves the view",

@@ -2035,6 +2035,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             Prefs(this@PokeDaisyActivity).expandZoomOnText = on
             view.camera.zoomOnText = on
         }
+        override val expandMenusOffered get() = true
+        override val expandMenus get() = Prefs(this@PokeDaisyActivity).expandMenus
+        override fun setExpandMenus(on: Boolean) {
+            Prefs(this@PokeDaisyActivity).expandMenus = on
+            MgbaCore.pkWideMenuWide(on)
+        }
         override val expandOffer get() = expandOfferUp.value
         override fun answerExpandOffer(turnOn: Boolean) {
             val prefs = Prefs(this@PokeDaisyActivity)
@@ -2615,6 +2621,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             playback.bindFollower(followerCore, this@PokeDaisyActivity.filesDir.toOkioPath())
             this.nds = nds
             ndsGameCode = ndsCode
+            MgbaCore.pkWideMenuWide(Prefs(this@PokeDaisyActivity).expandMenus)
             wideCamera = view.camera.also {
                 it.zoomOnText = Prefs(this@PokeDaisyActivity).expandZoomOnText
                 it.lookAround = Prefs(this@PokeDaisyActivity).lookAround

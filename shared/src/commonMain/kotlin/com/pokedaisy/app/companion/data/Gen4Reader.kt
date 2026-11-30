@@ -897,7 +897,9 @@ private fun readManagedBattle(r: MemoryReader, b: Gen4ManagedBattle, cfg: Gen4Co
     } else emptyList()
     return Gen4BattleRead(
         battlers.map { it?.first ?: EMPTY_BATTLE_MON }, battlers.map { it?.second ?: 0L }, foeMons,
-        type and GEN4_BATTLE_TRAINER != 0L, second != null,
+        // A double by its battle type too: the second battler's slot can read empty (a player's Origin HeartGold report:
+        // the one-screen strip stayed up in a double, the first Pokemon's moves offered twice).
+        type and GEN4_BATTLE_TRAINER != 0L, second != null || type and GEN4_BATTLE_DOUBLES != 0L,
     )
 }
 

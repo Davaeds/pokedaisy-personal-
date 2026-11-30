@@ -412,6 +412,12 @@ Java_com_pokedaisy_app_MgbaCore_pkWideSetDraw(JNIEnv* env, jobject thiz, jboolea
     pk_api_wide_set_draw(draw == JNI_TRUE);
 }
 
+// EXPAND MENUS: a menu screen's sides wide (true) or plain black (false, the default). Any thread.
+JNIEXPORT void JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkWideMenuWide(JNIEnv* env, jobject thiz, jboolean wide) {
+    pk_api_wide_menu_wide(wide == JNI_TRUE);
+}
+
 // WIDE: the last frame wasn't drawn (pkWideSetDraw(false)): nothing new to publish. Emu thread.
 JNIEXPORT jboolean JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkWideSkipped(JNIEnv* env, jobject thiz) {
