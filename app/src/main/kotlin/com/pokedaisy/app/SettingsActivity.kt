@@ -317,7 +317,7 @@ class SettingsActivity : ComponentActivity() {
         setContent {
             // Settings' text a step smaller everywhere (the user's call: the Thor's top screen read it large), not only on
             // small windows (CompactTextOnSmallWindows): a font pixel down, so it stays crisp.
-            AppTheme { com.pokedaisy.app.companion.ui.CompactTextOnSmallWindows {
+            AppTheme { com.pokedaisy.app.companion.ui.SnowOver { com.pokedaisy.app.companion.ui.CompactTextOnSmallWindows {
                 val libraryStep = com.pokedaisy.app.companion.ui.LocalTextStep.current
                 SideEffect { navTextStep = libraryStep }
                 androidx.compose.runtime.CompositionLocalProvider(
@@ -325,7 +325,7 @@ class SettingsActivity : ComponentActivity() {
                     com.pokedaisy.app.companion.ui.LocalOverlayStack provides overlays,
                     com.pokedaisy.app.companion.ui.LocalGroupStep provides groupStep,
                 ) { Root() }
-            } }
+            } } }
         }
     }
 

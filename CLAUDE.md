@@ -495,7 +495,11 @@ Lunar New Year's dates are a table to 2035 (extend it then), Easter is computed.
 window (`seasonalThemeToAnnounce`, `Prefs.seasonalThemesShown` keyed `id:windowStart`; `SeasonalThemeWindow`: TRY IT / NO THANKS,
 after any update offer / WHAT'S NEW / support window). TRY IT or a pick remembers the theme before (`pickTheme`,
 `Prefs.themeBeforeSeasonal`); `loadTheme` (AppTheme, Library resume) puts it back once the dates are over (`themeToWear`).
-`ThemesTest`; ui-preview `-Ptheme=CHERRY` (any theme by English name) and `library-theme-*`, `library-seasonal-popup*`,
+CHRISTMAS (2026-12-01, the user's calls: more Christmasy, light by day) is a snowy page (DARK MODE's night at night) with red bands (`accentHue`), more pictures
+floating in turn (`ThemeSpec.moreMotifs`: tree, present, snowflake, ornament) and snow (`ThemeSpec.snow` -> `SnowFall`: pixel snowflake sprites made once with a soft shadow, in front of the
+content through `SnowOver`, which the library / Settings / save editor / CUSTOMIZE / launcher wrap their content in: never in a game,
+off with LIGHT COMPANION, no pointer input so taps go through; its own layer at 15 steps a second); `snow` also wears the logo as a
+snowflake (`AppLogo` -> `SnowLogo.kt`: `SNOW_LOGO_ROWS` in `SNOW_LOGO_PALETTE`, the logo's reds made ice blue, the user's pick; `drawModernSnowLogo`). `ThemesTest`; ui-preview `-Ptheme=CHERRY` (any theme by English name) and `library-theme-*`, `library-seasonal-popup*`,
 `settings-theme*` shots. A new theme: a `ThemeSpec` with a new id, its name's eight translations (TrSettings), the manual's
 THEME section and SETTING_KEYWORDS' "THEME" words.
 New screens should reuse these rather than

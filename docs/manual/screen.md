@@ -290,7 +290,7 @@ The game's own art stays as it is: party slots, the map, the trainer card and ty
 
 ### Holiday themes
 
-A few themes show up only around a holiday, from a few days before it to a few days after: `LUNAR NEW YEAR`, `VALENTINE'S DAY`, `ST. PATRICK'S DAY`, `EASTER`, `HALLOWEEN`, `CHRISTMAS` and `NEW YEAR`. Each has its own picture floating over the library (a pumpkin, snowflakes, lanterns and so on) and carries a `LIMITED` tag in the `THEME` list.
+A few themes show up only around a holiday, from a few days before it to a few days after: `LUNAR NEW YEAR`, `VALENTINE'S DAY`, `ST. PATRICK'S DAY`, `EASTER`, `HALLOWEEN`, `CHRISTMAS` and `NEW YEAR`. Each has its own picture floating over the library (a pumpkin, lanterns and so on) and carries a `LIMITED` tag in the `THEME` list. `CHRISTMAS` goes further: a snowy page (a winter night in `DARK MODE`), red bands over green windows, a tree, a present and an ornament floating, the PokeDaisy flower made a snowflake, and snowflakes falling in front of the library and Settings. The snow never falls over your game, and it stays off when `LIGHT COMPANION` is on.
 
 When one of them arrives, the library tells you once with a small window. `TRY IT` puts it on right away; `NO THANKS` leaves your theme alone, and the holiday theme stays in the `THEME` list until its dates are over. When they end, the app goes back to the theme you had before.
 
