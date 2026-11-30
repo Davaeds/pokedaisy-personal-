@@ -4071,10 +4071,14 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         syncDsStage(aspect)
     }
 
-    /** The DS layouts are on: a DS game on one screen (or SINGLE SCREEN), held sideways, the game in this activity. */
+    /** The DS layouts are on: a DS game on one screen (or SINGLE SCREEN), held sideways, the game in this activity. Not a
+     * 3DS game that started with one surface (opened upright, then turned): Azahar draws both its screens on that one
+     * for good, so they stay one picture, stacked, at the screen's height ([n3dsStacked]) - laid out as DS LAYOUT's two
+     * boxes, they came out small in the first one with the second empty (a player's report, 1.7.0 beta 1). */
     private val dsStageOn: Boolean
         get() = (romIsNds || romIs3ds) && secondScreen() == null && !debugMirror && !companionOverGame.value && foldActive == null &&
-            resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_PORTRAIT
+            resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_PORTRAIT &&
+            !(romIs3ds && n3ds?.let { it.started && it.oneSurface } == true)
 
     /**
      * SETTINGS > DS LAYOUT onto the stage ([GameScreenView.dsArrange]): where the game and its touch screen go, the
@@ -4417,7 +4421,16 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     }
 
     /** [syncDsStage]'s part for a 3DS game: its touch screen's view always laid out (see [n3dsArrange]), no DS window. */
+    /** The 3DS game draws both screens on its main surface ([com.pokedaisy.app.n3ds.N3dsSession.oneSurface]; before it
+     * starts: it will, with no touch surface laid out - a phone held upright). */
+    private val n3dsStacked: Boolean
+        get() = n3ds?.let { if (it.started) it.oneSurface else !(dsStageOn || n3dsTouchOnSecond) } ?: false
+
     private fun syncN3dsStage(on: Boolean, layout: com.pokedaisy.app.companion.DsLayout) {
+        // Both screens on the one surface: its box shaped for them stacked, the width of an upright phone (in the top
+        // screen's 5:3 they came out a third of it, at the top: a player's report, 1.7.0 beta 1).
+        stage.viewport.aspect = if (n3dsStacked) com.pokedaisy.app.companion.DsLayouts.N3DS_STACKED_ASPECT
+            else com.pokedaisy.app.companion.DsLayouts.N3DS_TOP_ASPECT
         // ONE SCREEN's floating touch screen in a frame of the game's smooth look (side by side and the other layouts: none).
         val floating = on && layout == com.pokedaisy.app.companion.DsLayout.ONE_SCREEN && !n3dsBothScreens
         val frame = if (floating) (com.pokedaisy.app.n3ds.N3dsWindowFrame.FRAME_DP * resources.displayMetrics.density).toInt() else 0

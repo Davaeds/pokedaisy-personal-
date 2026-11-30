@@ -253,10 +253,13 @@ fun DsBattleMenu(
     if (look == DsLook.XY) {
         // Pokemon X / Y: the game's own buttons in the picture's bottom-right corner, nothing behind them - gone while the
         // bag or the party floats in (the corner is drawn over that window).
-        if (holding || !active) return
+        if (holding || !active) { SideEffect { reportArea(null) }; return }
         // (Its cursor breathes smoothly: the pulse eased, 0 .. 1.)
         val breath = (0.5f - 0.5f * kotlin.math.cos(kotlin.math.PI.toFloat() * pulse / (PULSE_PX + 0.99f)))
-        XyBattleCorner(state, picture, shownMode, idle, moves, snapshot.battlePlayer.getOrNull(0)?.iconAsset, breath, power = hints)
+        // Its box to the touch controls, as the DS strip's: their buttons under it step aside (on a phone FIGHT / BAG / RUN /
+        // POKEMON sat over A, B, X, Y and START: a player's report, 1.7.0 beta 1).
+        XyBattleCorner(state, picture, shownMode, idle, moves, snapshot.battlePlayer.getOrNull(0)?.iconAsset, breath, power = hints,
+            modifier = if (tapping) Modifier.onGloballyPositioned { reportArea(it.boundsInWindow()) } else Modifier)
         return
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {

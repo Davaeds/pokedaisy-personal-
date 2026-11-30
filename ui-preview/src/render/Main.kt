@@ -3108,7 +3108,7 @@ fun main(args: Array<String>) {
         }.toTypedArray(),
         // The HUD's WILD (WildPins.preview): its panel with a PIN on every grass, surfing and rod row, one pinned (a grass
         // one, then a fishing one: both rods' rows), NUZLOCKE greyed (its reason once); and the WILD button wearing the pin.
-        *listOf("pin" to 0, "pinned" to 1, "pin-nuzlocke" to 2, "pinned-button" to 3, "pinned-rod" to 4).map { (name, mode) ->
+        *listOf("pin" to 0, "pinned" to 1, "pin-nuzlocke" to 2, "pinned-button" to 3, "pinned-rod" to 4, "dock" to 5).map { (name, mode) ->
             Shot("hud-wild-$name", tw, th, td, {
                 val wild = listOf(
                     com.pokedaisy.app.companion.ui.HudWild("GRASS / CAVE", 16, 2, 4, 45, seen = true, caught = true),
@@ -3130,7 +3130,10 @@ fun main(args: Array<String>) {
                             androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF3A6A48)),
                         ) {
                             com.pokedaisy.app.companion.ui.FieldHud(
-                                s, shown = true, com.pokedaisy.app.companion.FieldHudStyle(), wild = wild,
+                                s, shown = true,
+                                // DOCK: WILD opens at the picture's left (not in the middle, over the player; the right is the minimap's).
+                                if (mode == 5) com.pokedaisy.app.companion.FieldHudStyle(layout = com.pokedaisy.app.companion.FieldHudLayout.DOCK)
+                                else com.pokedaisy.app.companion.FieldHudStyle(), wild = wild,
                                 initialPanel = if (mode == 3) null else com.pokedaisy.app.companion.ui.FieldHudPanel.WILD,
                             )
                         }

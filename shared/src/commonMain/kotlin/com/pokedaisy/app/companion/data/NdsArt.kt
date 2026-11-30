@@ -125,10 +125,18 @@ object NdsArt {
         val gen5: Boolean = false,
         /** Black 2's / White 2's: Black's tables plus the key items they added ([itemNamesBlack2Added]). */
         val bw2: Boolean = false,
+        /** The bag's text for each item and the moves' (a TM's), in the cart's own words; empty where its bank isn't the
+         * one the names' say ([NameBanks.itemText]). */
+        val itemTexts: List<String> = emptyList(),
+        val moveTexts: List<String> = emptyList(),
     ) {
         fun species(id: Int) = species.getOrNull(id)?.takeIf { it.isNotBlank() }
         fun move(id: Int) = moves.getOrNull(id)?.takeIf { it.isNotBlank() }
         fun item(id: Int) = items.getOrNull(id)?.takeIf { it.isNotBlank() }
+        /** Item [id]'s bag text (one line, as the bag rewraps it), or null. */
+        fun itemText(id: Int) = itemTexts.getOrNull(id)?.let(::oneLine)
+        /** Move [id]'s text (a TM's in the bag), or null. */
+        fun moveText(id: Int) = moveTexts.getOrNull(id)?.let(::oneLine)
         fun place(id: Int) = places.getOrNull(id)?.takeIf { it.isNotBlank() }
 
         // The app's tables with the cart's words over them (ActiveTables), built once.
@@ -141,6 +149,10 @@ object NdsArt {
         fun itemsMerged(heartGold: Boolean) = if (heartGold) itemsHg else itemsPt
     }
     @Volatile var names: Names? = null
+
+    /** A bag text as one line: the cart's line breaks (and page breaks) become spaces, the apostrophe straight. */
+    private fun oneLine(s: String): String? =
+        s.replace('’', '\'').split(Regex("\\s+")).joinToString(" ").trim().takeIf { it.isNotEmpty() && it != "?" }
 
     /** In the background, once per cart build (a marker keeps its header's game code, revision and [VERSION]). */
     fun prefetch(filesDir: Path, rom: Path) {
@@ -1467,8 +1479,12 @@ object NdsArt {
     }
 
     /** The cart's name banks (pret/pokeplatinum's text_banks.h, pret/pokeheartgold's msgdata): species, moves, items,
-     * places, types. */
-    private class NameBanks(val msg: String, val species: Int, val moves: Int, val items: Int, val places: Int, val types: Int)
+     * places, types. The item and move texts are the bank before each's names in every cart read so far (pret's
+     * item_description / move_description), taken only where the line counts agree with the names'. */
+    private class NameBanks(val msg: String, val species: Int, val moves: Int, val items: Int, val places: Int, val types: Int) {
+        val itemText get() = items - 1
+        val moveText get() = moves - 1
+    }
     private val NAMES_PLATINUM = NameBanks("/msgdata/pl_msg.narc", 412, 647, 392, 433, 624)
     private val NAMES_DIAMOND = NameBanks("/msgdata/msg.narc", 362, 588, 344, 382, 565)
     /** Diamond / Pearl's items: ids 0..464. */
@@ -1508,8 +1524,11 @@ object NdsArt {
             val msg = Narc(file(f, header, banks.msg) ?: return null)
             fun lines(bank: Int) = msg.member(bank)?.let { Gen5Text.lines(it) }.orEmpty()
             val types = lines(banks.types)
-            return Names(lines(banks.species), lines(banks.moves), lines(banks.items),
-                lines(banks.places), FIGHTING[types.getOrNull(1)?.trim()?.uppercase()] ?: 'E', gen5 = true, bw2 = sequel)
+            val items = lines(banks.items); val moves = lines(banks.moves)
+            return Names(lines(banks.species), moves, items,
+                lines(banks.places), FIGHTING[types.getOrNull(1)?.trim()?.uppercase()] ?: 'E', gen5 = true, bw2 = sequel,
+                itemTexts = lines(banks.itemText).takeIf { it.size == items.size }.orEmpty(),
+                moveTexts = lines(banks.moveText).takeIf { it.size == moves.size }.orEmpty())
         }
         val banks = when {
             code == OriginHeartGold.CODE && OriginHeartGold.matches { off, len -> f.read(off, len) } -> NAMES_ORIGIN
@@ -1521,8 +1540,11 @@ object NdsArt {
         val msg = Narc(file(f, header, banks.msg) ?: return null)
         fun lines(bank: Int) = msg.member(bank)?.let { Gen4Text.lines(it) }.orEmpty()
         val types = lines(banks.types)
-        Names(lines(banks.species), lines(banks.moves), lines(banks.items), lines(banks.places),
-            FIGHTING[types.getOrNull(1)?.trim()?.uppercase()] ?: 'E')
+        val items = lines(banks.items); val moves = lines(banks.moves)
+        Names(lines(banks.species), moves, items, lines(banks.places),
+            FIGHTING[types.getOrNull(1)?.trim()?.uppercase()] ?: 'E',
+            itemTexts = lines(banks.itemText).takeIf { it.size == items.size }.orEmpty(),
+            moveTexts = lines(banks.moveText).takeIf { it.size == moves.size }.orEmpty())
     }
 
     /**
