@@ -4071,10 +4071,14 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         syncDsStage(aspect)
     }
 
-    /** The DS layouts are on: a DS game on one screen (or SINGLE SCREEN), held sideways, the game in this activity. */
+    /** The DS layouts are on: a DS game on one screen (or SINGLE SCREEN), held sideways, the game in this activity. Not a
+     * 3DS game that started with one surface (opened upright, then turned): Azahar draws both its screens on that one
+     * for good, so they stay one picture, stacked, at the screen's height ([n3dsStacked]) - laid out as DS LAYOUT's two
+     * boxes, they came out small in the first one with the second empty (a player's report, 1.7.0 beta 1). */
     private val dsStageOn: Boolean
         get() = (romIsNds || romIs3ds) && secondScreen() == null && !debugMirror && !companionOverGame.value && foldActive == null &&
-            resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_PORTRAIT
+            resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_PORTRAIT &&
+            !(romIs3ds && n3ds?.let { it.started && it.oneSurface } == true)
 
     /**
      * SETTINGS > DS LAYOUT onto the stage ([GameScreenView.dsArrange]): where the game and its touch screen go, the
