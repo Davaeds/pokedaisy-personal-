@@ -153,7 +153,8 @@ struct pd_battle_layout {
 };
 extern const struct pd_battle_layout pd_battle_layout_vanilla, pd_battle_layout_expansion, pd_battle_layout_tmt2,
     pd_battle_layout_team_rocket, pd_battle_layout_wishes, pd_battle_layout_rowe, pd_battle_layout_soulgold,
-    pd_battle_layout_elite_redux, pd_battle_layout_monomyth;
+    pd_battle_layout_elite_redux, pd_battle_layout_monomyth, pd_battle_layout_team_rocket_v3, pd_battle_layout_gen3_evolved,
+    pd_battle_layout_recordkeepers;
 
 struct pd_gb_config;
 struct pd_game_entry;

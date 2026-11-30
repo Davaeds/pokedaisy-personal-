@@ -5331,7 +5331,9 @@ val NATIVE_RECHARGED_YELLOW_V1_9_7 = NATIVE_RECHARGED_YELLOW_V1_9_4.copy(
 // - Battle (a scripted wild RATTATA): gBattleTypeFlags 0x020000BC, gBattlersCount 0x020000C2, gBattlerPositions 0x02000164,
 //   gBattlerPartyIndexes 0x02000168, gBattleMons 0x0200073C ([RECORDKEEPERS_BATTLE_MON]: 0x6C bytes). Its battle screen is its
 //   own (the moves at once, L / R switch the active battler): no battle input, and gBattleStruct isn't mapped (no NEXT pill).
-// - Icons: gSpeciesInfo 0x086BCFE8 (0x128-byte entries: iconSprite +0x6C, its own icon palette +0x100, the shiny one +0x104),
+// - Icons: gSpeciesInfo 0x086BCFE8 (0x128-byte entries: iconSprite +0x6C, iconPalIndex in +0x96's low 3 bits - Bulbasaur 4,
+//   Charmander 0, Wartortle 2, Caterpie 1: the expansion's - into gMonIconPaletteTable 0x090C4450, six SpritePalettes, tags
+//   56000-56005; +0x100 / +0x104 are the battle palettes, which drew the icons black and white),
 //   gItemsInfo 0x0866C608 (0x50-byte entries: icon +0x48 LZ77, its palette +0x4C plain).
 // Names / types / moves / chart / map sections: scripts/gen_expansion_tables.py recordkeepers.
 val NATIVE_RECORDKEEPERS = NATIVE_EMERALD.copy(
@@ -5367,10 +5369,10 @@ val NATIVE_RECORDKEEPERS = NATIVE_EMERALD.copy(
     eggSpecies = 1530,
     monIconTable = 0x086BD054L, // gSpeciesInfo[0].iconSprite
     monIconStride = 0x128,
-    monIconPaletteIndices = 0x086BD054L, // (unused: each species has its own palette, monIconPalettes)
+    monIconPaletteIndices = 0x086BD07EL, // gSpeciesInfo[0].iconPalIndex (+0x96, low 3 bits)
     monPalIdxStride = 0x128,
-    monPalIdxMask = 0x00,
-    monIconPalettes = 0x086BD0E8L, // gSpeciesInfo[0]'s own icon palette (+0x100; shiny +0x104)
+    monPalIdxMask = 0x07,
+    monIconPaletteTable = 0x090C4450L, // gMonIconPaletteTable
     itemIconTable = 0x0866C650L, // gItemsInfo[0].iconPic
     itemIconStride = 0x50,
     itemPalCompressed = false,
