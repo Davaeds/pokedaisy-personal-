@@ -861,12 +861,31 @@ static inline uint16_t tint555(uint16_t c) {
     return (uint16_t) (r | g << 5 | b << 10);
 }
 
+/** The OBJ palette slots only priority-0 sprites show this frame (none of 1-3): a menu's icons drawn as sprites over its
+ * windows (Monomyth's pause menu: a player's report, 2026-11-24, its icons came out dark at night). The field's people
+ * and effects sit at priority 1-2 (Gen 3's elevations; 0 only on a rare top elevation), so they're tinted as before. */
+static void menuObjPalettes(const uint16_t* oam, bool out[16]) {
+    bool top[16] = { false }, under[16] = { false };
+    for (int k = 0; oam && k < 128; k++) {
+        uint16_t a0 = oam[k * 4], a2 = oam[k * 4 + 2];
+        if ((a0 & 0x0300) == 0x0200 || (a0 & 0x2000)) continue;   // hidden, or 8bpp (one 256-colour palette)
+        int y = a0 & 0xFF;
+        if (y >= 160 && y < 192) continue;                          // parked below the screen
+        int slot = a2 >> 12;
+        if (((a2 >> 10) & 3) == 0) top[slot] = true; else under[slot] = true;
+    }
+    for (int i = 0; i < 16; i++) out[i] = top[i] && !under[i];
+}
+
 static void tintPalettes(struct GBAVideoRenderer* r, const uint16_t* pal) {
     bool on = tintR != 256 || tintG != 256 || tintB != 256;
     if ((!on && !tintShown) || !r->writePalette) return;
+    bool menuObj[16] = { false };
+    if (on && hookGba) menuObjPalettes(hookGba->video.oam.raw, menuObj);
     for (int i = 0; i < 512; i++) {
         if (i >= 13 * 16 && i < 256) continue;
-        r->writePalette(r, (uint32_t) (i * 2), on ? tint555(pal[i]) : pal[i]);
+        bool keep = i >= 256 && menuObj[(i - 256) >> 4];
+        r->writePalette(r, (uint32_t) (i * 2), on && !keep ? tint555(pal[i]) : pal[i]);
     }
     tintShown = on;
 }
