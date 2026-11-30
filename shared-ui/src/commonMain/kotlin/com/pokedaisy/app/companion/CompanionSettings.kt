@@ -83,6 +83,9 @@ interface CompanionSettings : StoredCompanionSettings {
     /** EXP SHARE - see [com.pokedaisy.app.Prefs.expShare]; [expShareSupported]: the game's getexp is known
      * ([com.pokedaisy.app.companion.data.ExpShare]). */
     val expShareSupported: Boolean get() = false
+    /** The running DS game's QoL rows that work on the melonDS core but not on the DS CORE it runs on now (DSperate,
+     * BananaDS: no code patches or game calls there). Those rows say so in their grey line instead of a bare N/A. */
+    val dsMelonDsOnly: Set<SharedSetting> get() = emptySet()
     /** EXP SHARE's MODERN works here ([com.pokedaisy.app.companion.data.ExpShare.Found.modern]); else the pick-list leaves it
      * out and a stored MODERN shows and runs as FULL EXP. */
     val expShareModernSupported: Boolean get() = false
