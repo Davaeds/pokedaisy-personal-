@@ -1457,7 +1457,7 @@ class SettingsActivity : ComponentActivity() {
                 screen = Screen.SCREENSCRAPER
             }.takeIf { ScreenScraperClient.enabled },
             SettingRow(tk("FOLDERS"), null, opensPage = true, subtitle = "Where ROMs, saves and states live", labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.ROMS_FOLDERS)) { screen = Screen.FOLDERS },
-            SettingRow(tk("HIDDEN GAMES"), RomFolder.hiddenRoms(this@SettingsActivity, prefs).size.takeIf { it > 0 }?.toString() ?: tk("NONE"), opensPage = true) { screen = Screen.HIDDEN },
+            SettingRow(tk("HIDDEN GAMES"), prefs.hiddenRoms.count { File(it).isFile }.takeIf { it > 0 }?.toString() ?: tk("NONE"), opensPage = true) { screen = Screen.HIDDEN },
             // Files that teach the app a game it doesn't support yet (docs/plans/game-kits.md), behind their flag.
             SettingRow(
                 tk("GAME KITS"), gameKits.value(), opensPage = true, subtitle = "Add support for a game from a file",
@@ -2338,11 +2338,29 @@ class SettingsActivity : ComponentActivity() {
                 subtitle = "Every game's states and their pictures",
                 labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.STATES_FOLDER),
             ) { screen = Screen.STATES_FOLDER }
-            else SettingRow(tk("SAVE STATES"), humanSize(statesDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }), opensPage = true) {
+            else SettingRow(tk("SAVE STATES"), statesSize()?.let(::humanSize).orEmpty(), opensPage = true) {
                 screen = Screen.STATES_FOLDER
             },
         )
     }
+
+    /** Every state's bytes, added up off the UI thread (one file stat each: FOLDERS froze on a big folder once), worked out
+     * again when FOLDERS changes ([folderTick]); null until then (the row's value blank). */
+    private var statesBytes by mutableStateOf<Pair<Int, Long>?>(null)
+    private fun statesSize(): Long? {
+        val tick = folderTick
+        val known = statesBytes
+        if (known == null || known.first != tick) {
+            if (statesSizing != tick) {
+                statesSizing = tick
+                UiWork.run({ statesDir.walkTopDown().filter { it.isFile }.sumOf { it.length() } }) { r ->
+                    r.getOrNull()?.let { statesBytes = tick to it }
+                }
+            }
+        }
+        return known?.second
+    }
+    private var statesSizing = -1
 
     /** The states folder in use (Settings > FOLDERS > SAVE STATES). */
     private val statesDir get() = SaveStates.root(this, prefs).apply { mkdirs() }

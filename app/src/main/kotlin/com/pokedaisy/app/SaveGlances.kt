@@ -24,7 +24,8 @@ object SaveGlances {
     private class Entry(val stamp: String, val glance: SaveGlance?)
     private val cache = java.util.concurrent.ConcurrentHashMap<String, Entry>()
 
-    /** The save tools [rom]'s save opens in, or none (a game the editor doesn't read). Cheap: the ROM's header only. */
+    /** The save tools [rom]'s save opens in, or none (a game the editor doesn't read). Blocking, off the main thread: a
+     * FireRed / Emerald-sized cart is hashed whole, and a hack's rules read from it, the first time. */
     fun tools(rom: File): List<SaveTool> = when {
         SaveFileEdits.isDsEditable(rom) -> listOf(SaveTool.EDITOR, SaveTool.TRADE, SaveTool.COLLECTION, SaveTool.POKE_TRANSFER)
         SaveFileEdits.isGen5(rom) -> listOf(SaveTool.EDITOR, SaveTool.TRADE, SaveTool.COLLECTION)

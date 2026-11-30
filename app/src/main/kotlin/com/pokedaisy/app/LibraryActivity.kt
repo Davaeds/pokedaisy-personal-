@@ -99,6 +99,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -346,6 +347,15 @@ class LibraryActivity : ComponentActivity() {
     /** RESTORE BACKUP: [rom]'s save backups to pick one from, newest first. */
     internal class BackupPick(val rom: File, val files: List<File>)
     internal var backupPick by mutableStateOf<BackupPick?>(null)
+
+    /** Taps whose read is still going ([whileWorking]): [com.pokedaisy.app.companion.ui.LoadingWindow] over the library. */
+    internal var working by mutableStateOf(0)
+
+    /** [work] off the UI thread ([UiWork]), the library's loader up meanwhile, then [done] back on it. */
+    private fun <T> whileWorking(work: () -> T, done: (Result<T>) -> Unit) {
+        working++
+        UiWork.run(work) { result -> working--; done(result) }
+    }
     /** Setup's SETTINGS FILE step: a settings file imported (SettingsFile), then the app starts again. */
     private val pickSettingsFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val s = setup ?: return@registerForActivityResult
@@ -413,8 +423,8 @@ class LibraryActivity : ComponentActivity() {
     private val pickCoverImage = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         val rom = pendingCoverTarget
         pendingCoverTarget = null
-        if (uri != null && rom != null) setManualCover(rom, uri)
-        bump()
+        // The picked photo decoded, cropped and written off the UI thread (a phone photo is tens of MB of pixels).
+        if (uri != null && rom != null) whileWorking({ setManualCover(rom, uri) }) { bump() } else bump()
     }
 
     private var revision by mutableStateOf(0)
@@ -1092,6 +1102,8 @@ class LibraryActivity : ComponentActivity() {
                 )
             }
 
+            if (working > 0) com.pokedaisy.app.companion.ui.LoadingWindow()
+
             backupPick?.let { b ->
                 LibraryRestoreBackupDialog(b.files, ::backupLabel, m,
                     onPick = { backupPick = null; readBackup(b.rom, it) },
@@ -1347,8 +1359,38 @@ class LibraryActivity : ComponentActivity() {
         onRename: () -> Unit,
         onDelete: () -> Unit,
     ) {
-        val items = romMenuItems(rom, onRename, onDelete)
+        // Built only while open: every tile in the list draws this menu closed, and the items read files (SAVE TOOLS').
+        // Closing keeps the last list, so the popup's closing animation still has its rows.
+        val held = remember { arrayOf<List<RomMenuItem>>(emptyList()) }
+        LaunchedEffect(expanded, rom) { if (expanded) checkSaveTools(rom) }
+        val items = if (expanded) romMenuItems(rom, onRename, onDelete).also { held[0] = it } else held[0]
         com.pokedaisy.app.companion.ui.LibraryGameMenu(expanded, onDismiss, items, m, screenSize)
+    }
+
+    /**
+     * The save tools each game's save opens in (none: no SAVE TOOLS in its menu), by path, as last worked out by
+     * [checkSaveTools]. Never worked out on the UI thread: for a FireRed / Emerald-sized cart it hashes the whole ROM and
+     * reads a hack's rules from it, and the library froze doing that for every tile it drew (an ANR on the Thor, 2026-11-30).
+     */
+    private val menuSaveTools = mutableStateMapOf<String, List<SaveTool>>()
+
+    /** [rom]'s SAVE TOOLS worked out again off the UI thread (its menu just opened: a save may have come or gone), the
+     * open menu updated when it changes. */
+    private fun checkSaveTools(rom: File) {
+        val key = rom.absolutePath
+        UiWork.run({ if (SavesLocation.saveFor(this, prefs, rom).isFile) SaveGlances.tools(rom) else emptyList() }, heavy = true) { result ->
+            val tools = result.getOrDefault(emptyList())
+            if (menuSaveTools[key] != tools) {
+                menuSaveTools[key] = tools
+                // The launcher's menu is a list made when it opened: made again, its cursor kept on the same entry.
+                val open = launcher.menu
+                if (launcherOn && open != null && launcher.current?.absolutePath == key && open.title == romLabel(rom)) {
+                    val label = open.items.getOrNull(open.cursor)?.label
+                    openLauncherMenu(check = false)
+                    launcher.menu?.let { menu -> menu.items.indexOfFirst { it.label == label }.takeIf { it >= 0 }?.let { menu.cursor = it } }
+                }
+            }
+        }
     }
 
     /** What a game's menu offers, in order (DELETE last). */
@@ -1408,8 +1450,9 @@ class LibraryActivity : ComponentActivity() {
                     startActivity(Intent(this@LibraryActivity, SaveEditorActivity::class.java).putExtra(SaveEditorActivity.EXTRA_ROM, rom.absolutePath))
                 })
                 // With a save: every tool that opens it (TRADE SAVES, COLLECTION, PAL PARK / POKé TRANSFER) from here.
-                if (SavesLocation.saveFor(this@LibraryActivity, prefs, rom).isFile && SaveGlances.tools(rom).isNotEmpty()) {
-                    add(RomMenuItem(tr("SAVE TOOLS"), LibraryIcons.Inventory2, opens = true) { showSaveTools(rom) })
+                // Known only once [checkSaveTools] has looked (the menu's first opening adds it a moment later).
+                menuSaveTools[rom.absolutePath]?.takeIf { it.isNotEmpty() }?.let { tools ->
+                    add(RomMenuItem(tr("SAVE TOOLS"), LibraryIcons.Inventory2, opens = true) { showSaveTools(rom, tools) })
                 }
             }
             // This game's saves in a folder of its own (another emulator's), or back to the usual search.
@@ -1485,7 +1528,8 @@ class LibraryActivity : ComponentActivity() {
             com.pokedaisy.app.companion.LibraryPathMode.FULL -> game.path
             com.pokedaisy.app.companion.LibraryPathMode.MATCHING -> {
                 if (sameNamesRevision != revision) {
-                    sameNames = listRoms().groupingBy { factsFor(it).label.lowercase() }.eachCount().filterValues { it > 1 }.keys
+                    // The names alone: a whole card's facts for every game (its save looked for, its cover...) froze the list.
+                    sameNames = listRoms().groupingBy { romLabel(it).lowercase() }.eachCount().filterValues { it > 1 }.keys
                     sameNamesRevision = revision
                 }
                 if (game.label.lowercase() in sameNames) File(game.path).name else null
@@ -1733,11 +1777,14 @@ class LibraryActivity : ComponentActivity() {
 
     /** INFO: the quick facts at once, then again with the hashes (a whole-ROM read). */
     private fun showInfo(rom: File) {
-        gameInfo = AndroidGameInfo.read(this, prefs, rom, hashes = false)
-        Thread({
-            val full = AndroidGameInfo.read(this, prefs, rom, hashes = true)
-            runOnUiThread { if (gameInfo?.title == full.title) gameInfo = full }
-        }, "pokedaisy-game-info").apply { isDaemon = true; start() }
+        // The quick facts read the header and list the saves folder for backups: off the UI thread too.
+        whileWorking({ AndroidGameInfo.read(this, prefs, rom, hashes = false) }) { result ->
+            gameInfo = result.getOrNull() ?: return@whileWorking
+            Thread({
+                val full = AndroidGameInfo.read(this, prefs, rom, hashes = true)
+                runOnUiThread { if (gameInfo?.title == full.title) gameInfo = full }
+            }, "pokedaisy-game-info").apply { isDaemon = true; start() }
+        }
     }
 
     /** Native URI access feeds the common bounded reader and request ownership. */
@@ -1762,18 +1809,23 @@ class LibraryActivity : ComponentActivity() {
 
     /** Every backup of [rom]'s save: the ones each start takes ([SaveBackups]) and LOAD SAVE's. */
     private fun showBackups(rom: File) {
-        val save = SavesLocation.saveFor(this, prefs, rom)
-        val dir = save.parentFile ?: SavesLocation.dir(this, prefs)
-        val files = GameSaves.restoreBackups(
-            dir.absoluteFile.toOkioPath(),
-            RomArchive.saveNames(rom),
-            SaveBackups.list(save).map { it.absoluteFile.toOkioPath() },
-            GameSaves.RestoreBackupOrder.DATED_NAME,
-        ).map { File(it.toString()) }
-        if (files.isEmpty()) {
-            Toast.makeText(this, tr("No backups of this game's save yet"), Toast.LENGTH_LONG).show()
-        } else {
-            backupPick = BackupPick(rom, files)
+        // Off the UI thread: it lists the whole saves folder (a RetroArch one can hold thousands of files).
+        whileWorking({
+            val save = SavesLocation.saveFor(this, prefs, rom)
+            val dir = save.parentFile ?: SavesLocation.dir(this, prefs)
+            GameSaves.restoreBackups(
+                dir.absoluteFile.toOkioPath(),
+                RomArchive.saveNames(rom),
+                SaveBackups.list(save).map { it.absoluteFile.toOkioPath() },
+                GameSaves.RestoreBackupOrder.DATED_NAME,
+            ).map { File(it.toString()) }
+        }) { result ->
+            val files = result.getOrDefault(emptyList())
+            if (files.isEmpty()) {
+                Toast.makeText(this, tr("No backups of this game's save yet"), Toast.LENGTH_LONG).show()
+            } else {
+                backupPick = BackupPick(rom, files)
+            }
         }
     }
 
@@ -1821,6 +1873,7 @@ class LibraryActivity : ComponentActivity() {
         bump()
     }
 
+    /** Blocking: off the UI thread. */
     private fun setManualCover(rom: File, uri: Uri) {
         runCatching {
             val src = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: return
@@ -2210,8 +2263,9 @@ class LibraryActivity : ComponentActivity() {
         return true
     }
 
-    private fun openLauncherMenu() {
+    private fun openLauncherMenu(check: Boolean = true) {
         val rom = launcher.current ?: return
+        if (check) checkSaveTools(rom)
         launcher.menu = LauncherMenu(
             romLabel(rom),
             romMenuItems(rom, onRename = { renaming = rom }, onDelete = { deleting = rom }).mapIndexed { i, item ->
@@ -2331,8 +2385,7 @@ class LibraryActivity : ComponentActivity() {
     }
 
     /** SAVE TOOLS (a game's menu, when it has a save the tools read): its own list of [SaveTool]s, then the tool. */
-    private fun showSaveTools(rom: File) {
-        val tools = SaveGlances.tools(rom)
+    private fun showSaveTools(rom: File, tools: List<SaveTool>) {
         if (launcherOn) {
             // The launcher's keys drive its own menus: SAVE TOOLS is one more of them.
             launcher.menu = LauncherMenu(tr("SAVE TOOLS"), tools.map { tool: SaveTool ->

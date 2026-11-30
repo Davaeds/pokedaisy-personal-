@@ -25,6 +25,8 @@ class PokeDaisyApp : Application() {
         super.onCreate()
         // Bug reports' log (Diagnostics): this process's log kept on the device from its first line.
         Diagnostics.start(this)
+        // Debug builds: the main thread's stack logged whenever it stops for 300 ms or more.
+        UiStallWatch.start(this)
         BugReports.flushQueued(this)
         // The 3DS core may be a download (NativePacks): where to look for it.
         com.pokedaisy.app.n3ds.N3dsNative.attach(this)
