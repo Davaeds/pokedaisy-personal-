@@ -847,6 +847,19 @@ class LibraryActivity : ComponentActivity() {
                     },
                 )
             }
+            encryptedDs?.let { rom ->
+                OptionConfirm(
+                    title = tk("ENCRYPTED DS ROM"),
+                    message = tr("This DS ROM is still encrypted, so it would stop on a white screen. Use a decrypted copy of the game: the usual DS ROM tools decrypt one, and every ROM hack comes decrypted already."),
+                    confirmLabel = tk("PLAY ANYWAY"),
+                    m = m,
+                    onDismiss = { encryptedDs = null },
+                    onConfirm = {
+                        encryptedDs = null
+                        play(rom)
+                    },
+                )
+            }
             suspectKit?.let { id ->
                 OptionConfirm(
                     title = tk("A GAME KIT STOPPED ITS GAME"),
@@ -1620,6 +1633,10 @@ class LibraryActivity : ComponentActivity() {
     /** A blocked game about to play with a game kit, and its block (the notice); a ROM checked and not blocked. */
     internal var kitBlockNotice by mutableStateOf<Pair<File, com.pokedaisy.app.companion.data.BlockedGame>?>(null)
     private var kitBlockChecked: String? = null
+    /** A DS cart whose secure area is still encrypted (RomIdentity.ndsSecureAreaEncrypted): it would start on a white
+     * screen, so the library says why first; a ROM checked and fine, or played anyway. */
+    internal var encryptedDs by mutableStateOf<File?>(null)
+    private var encryptedDsChecked: String? = null
     /** A game kit whose game didn't get going last time (GameKitFiles.takeSuspect): asked whether to turn it off. */
     internal var suspectKit by mutableStateOf<String?>(null)
 
@@ -1637,6 +1654,19 @@ class LibraryActivity : ComponentActivity() {
                 runOnUiThread {
                     preparing = null
                     if (b != null) kitBlockNotice = rom to b else { kitBlockChecked = rom.absolutePath; play(rom) }
+                }
+            }
+            return
+        }
+        // An encrypted DS dump never starts (no BIOS key here to decrypt it): say so before the white screen.
+        if (encryptedDsChecked != rom.absolutePath && (rom.extension.equals("nds", ignoreCase = true) || RomArchive.isArchive(rom))) {
+            preparing = rom
+            kotlin.concurrent.thread(name = "pokedaisy-ds-secure-area") {
+                val encrypted = runCatching { RomIdentity.ndsSecureAreaEncrypted(rom) }.getOrDefault(false)
+                runOnUiThread {
+                    preparing = null
+                    encryptedDsChecked = rom.absolutePath
+                    if (encrypted) encryptedDs = rom else play(rom)
                 }
             }
             return
@@ -2068,7 +2098,7 @@ class LibraryActivity : ComponentActivity() {
     /** Every window over the main screen (pass keys to them, not the launcher). */
     private val libraryDialogOpen
         get() = searching || pickingSort || addMenu || renaming != null || deleting != null || gameInfo != null || coverPickerFor != null ||
-            pendingImport != null || patcher.flow.step != null || texturePack != null || wiiKeysFor != null || packView != null || saveImports.pending != null || saveImports.importing != null || backupPick != null || updates.release != null || crashAsk ||
+            pendingImport != null || patcher.flow.step != null || texturePack != null || wiiKeysFor != null || encryptedDs != null || packView != null || saveImports.pending != null || saveImports.importing != null || backupPick != null || updates.release != null || crashAsk ||
             (expandIntro && !crashAsk) || customizeIntroShown || battleStyleIntroShown || ssIntroShown || whatsNewShown || supportShown || seasonalShown ||
             raProxyAskShown || saveToolsFor != null
 

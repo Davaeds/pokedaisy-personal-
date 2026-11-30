@@ -2521,6 +2521,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         romIsNds = nds
         if (::portraitPanel.isInitialized) portraitPanel.ds = nds
         val ndsCode = if (nds) RomIdentity.ndsGameCode(r).orEmpty() else ""
+        // An encrypted DS dump stops on a white screen (no BIOS key to decrypt it): the library asks first, a frontend's
+        // launch gets the reason here.
+        if (nds && runCatching { RomIdentity.ndsSecureAreaEncrypted(r) }.getOrDefault(false))
+            showHud(com.pokedaisy.app.companion.i18n.tr("This DS ROM is encrypted: use a decrypted copy"), millis = 8000)
         dsCheatCode = ndsCode.takeIf { it.length == 4 }
         // Mystery Dungeon: Explorers (Sky C2S*, Time YFT*, Darkness YFY*): played on the DS's lower screen.
         romPmdExplorers = nds && ndsCode.take(3) in setOf("C2S", "YFT", "YFY")

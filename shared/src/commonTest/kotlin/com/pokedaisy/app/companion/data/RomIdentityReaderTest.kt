@@ -28,6 +28,21 @@ class RomIdentityReaderTest {
         assertNull(reader(gba.copyOf(0xB0)).header())
     }
 
+    @Test fun anEncryptedDsSecureAreaIsToldFromADecryptedOne() {
+        fun nds(arm9: Int, secure: ByteArray) = ByteArray(0x4010).also { rom ->
+            rom[0x15C] = 0x56; rom[0x15D] = 0xCF.toByte()
+            for (i in 0 until 4) rom[0x20 + i] = (arm9 shr (8 * i)).toByte()
+            if (arm9 + secure.size <= rom.size) secure.copyInto(rom, arm9)
+        }
+        val decrypted = byteArrayOf(0xFF.toByte(), 0xDE.toByte(), 0xFF.toByte(), 0xE7.toByte(), 0xFF.toByte(), 0xDE.toByte(), 0xFF.toByte(), 0xE7.toByte())
+        assertFalse(reader(nds(0x4000, decrypted)).ndsSecureAreaEncrypted())
+        assertTrue(reader(nds(0x4000, byteArrayOf(0x12, 0x34, 0x56, 0x78, 0x9A.toByte(), 0xBC.toByte(), 0xDE.toByte(), 0xF0.toByte()))).ndsSecureAreaEncrypted())
+        // No secure area (a hack whose ARM9 moved past it): nothing to tell.
+        assertFalse(reader(nds(0x1D0DA000, ByteArray(0))).ndsSecureAreaEncrypted())
+        // Not a DS cart at all.
+        assertFalse(reader(ByteArray(0x4010)).ndsSecureAreaEncrypted())
+    }
+
     @Test fun gameBoyTitleOmitsColorFlagsAndStopsAtPadding() {
         val gb = ByteArray(0x160)
         "FULL LENGTH GAME".encodeToByteArray().copyInto(gb, 0x134)

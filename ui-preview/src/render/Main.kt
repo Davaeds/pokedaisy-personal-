@@ -3960,6 +3960,13 @@ fun main(args: Array<String>) {
         Shot("library-update", tw, th, td, activity {
             LibraryActivity().apply { updates.release = fakeRelease() }
         }),
+        // An encrypted DS dump's warning before it would start on a white screen.
+        Shot("library-encrypted-ds", tw, th, td, activity {
+            LibraryActivity().apply { encryptedDs = java.io.File("Pokemon - White Version (USA, Europe) (NDSi Enhanced).nds") }
+        }),
+        Shot("library-encrypted-ds-rgds", 640, 480, 1.5f, activity {
+            LibraryActivity().apply { encryptedDs = java.io.File("game.nds") }
+        }),
         Shot("library-update-downloading", tw, th, td, activity {
             LibraryActivity().apply { updates.release = fakeRelease(); updates.progress = 0.45f }
         }),

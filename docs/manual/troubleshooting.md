@@ -3,7 +3,7 @@ title: Troubleshooting and FAQ
 summary: Answers to the questions people ask most, from missing games and lost saves to silent music, achievements and what the app sends online.
 section: help
 order: 3
-keywords: [help, faq, problem, issue, bug, broken, fix, not working, missing, privacy, data, network, internet, offline, contact, report, discord, community, chat, support, log, logs, logcat, diagnostics, bug report, report code]
+keywords: [help, faq, white screen, encrypted, decrypted, decrypt, problem, issue, bug, broken, fix, not working, missing, privacy, data, network, internet, offline, contact, report, discord, community, chat, support, log, logs, logcat, diagnostics, bug report, report code]
 ---
 
 Something not working the way you expect? Start here. If your question isn't answered, see [the last section](#how-do-i-report-a-bug-or-ask-for-a-game) for how to reach us.
@@ -36,6 +36,12 @@ If it stays on LOADING:
 - Get past the title screen and into your save. Some games have nothing to read until then.
 - Give it a moment longer. If something's wrong, a short message appears under LOADING after a while saying what it's waiting for.
 - Check the game is supported (see above). A game the companion can't read shows NOT SUPPORTED, not LOADING, once it's sure.
+
+## A DS game stays on a white screen
+
+The DS ROM is most likely still **encrypted**. Many DS dumps keep the start of the game's code encrypted, and PokeDaisy has no console BIOS or keys to decrypt it, so the game never gets going. When you start one from the library, PokeDaisy warns you first (`ENCRYPTED DS ROM`).
+
+Use a decrypted copy of your game instead: the usual DS ROM tools decrypt one in a moment, and every ROM hack comes decrypted already, which is why hacks play when the original game doesn't.
 
 ## My saves didn't carry over after updating from an old version
 
