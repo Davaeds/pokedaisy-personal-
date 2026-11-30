@@ -2851,10 +2851,22 @@ static inline int sgn(int v) { return v > 0 ? 1 : v < 0 ? -1 : 0; }
 static const int OAM_W[3][4] = { { 8, 16, 32, 64 }, { 16, 32, 32, 64 }, { 8, 8, 16, 32 } };
 static const int OAM_H[3][4] = { { 8, 16, 32, 64 }, { 8, 8, 16, 32 }, { 16, 32, 32, 64 } };
 
-/** The player's sprite on screen: the shown OAM entries whose tiles are the player's (subsprites split it), their box,
- * the last of them, its priority; [used] = which palette slots any shown entry has. last -1 = not shown. */
+/** How many tiles the player's sprite [s] (gSprites' record) takes: its OAM shape and size (16x32 walking: 8, 32x32 on
+ * a bike: 16). Only those are the player's: the tiles after them are the next sprite's - an NPC's, by load order - and
+ * counting 16 put that NPC in the player's box (a player's FireRed report in Cinnabar: the follower stood by her). */
+static int playerTileSpan(uint32_t s) {
+    uint16_t a0 = r16(s), a1 = r16(s + 2);
+    int shape = a0 >> 14, size = a1 >> 14;
+    if (shape > 2) return 16;
+    int n = OAM_W[shape][size] * OAM_H[shape][size] / 64;
+    return n < 1 ? 16 : n > 64 ? 64 : n;
+}
+
+/** The player's sprite on screen: the shown OAM entries whose tiles are the player's ([base] and the [span] after it;
+ * subsprites split it), their box, the last of them, its priority; [used] = which palette slots any shown entry has.
+ * last -1 = not shown. */
 struct PlayerBox { int x0, y0, x1, y1, prio, last; bool used[16]; };
-static void playerBox(const uint16_t* oam, int base, struct PlayerBox* b) {
+static void playerBox(const uint16_t* oam, int base, int span, struct PlayerBox* b) {
     b->x0 = 999; b->y0 = 999; b->x1 = -999; b->y1 = -999; b->prio = 2; b->last = -1;
     memset(b->used, 0, sizeof(b->used));
     for (int k = 0; k < 128; k++) {
@@ -2863,7 +2875,7 @@ static void playerBox(const uint16_t* oam, int base, struct PlayerBox* b) {
         b->used[a2 >> 12] = true;
         int t = a2 & 0x3FF, shape = a0 >> 14, size = a1 >> 14;
         if (shape > 2) continue;
-        if (t < base || t >= base + 16) continue;
+        if (t < base || t >= base + span) continue;
         int x = a1 & 0x1FF, yy = a0 & 0xFF;
         if (x >= 256) x -= 512;
         if (yy >= 160) yy -= 256;
@@ -3004,10 +3016,10 @@ static void followBegin(struct GBAVideoRenderer* r) {
     if (!followMoving) p = 256;
     // The player's sprite on screen: the OAM entries showing its tiles (subsprites split it), their box.
     uint32_t s = F.sprites + 0x44 * spriteId;
-    int base = (int) (r16(s + 4) & 0x3FF);
+    int base = (int) (r16(s + 4) & 0x3FF), span = playerTileSpan(s);
     const uint16_t* oam = hookGba->video.oam.raw;
     struct PlayerBox pb;
-    playerBox(oam, base, &pb);
+    playerBox(oam, base, span, &pb);
     int x0 = pb.x0, y0 = pb.y0, x1 = pb.x1, y1 = pb.y1, prio = pb.prio, last = pb.last;
     const bool* used = pb.used;
     if (last < 0) { followWhy = 4; return; }
@@ -3031,7 +3043,7 @@ static void followBegin(struct GBAVideoRenderer* r) {
     if (front) {
         for (int k = 0; k <= last && pfirst < 0; k++) {
             int t = oam[k * 4 + 2] & 0x3FF;
-            if (!oamHidden(oam[k * 4]) && t >= base && t < base + 16) pfirst = k;
+            if (!oamHidden(oam[k * 4]) && t >= base && t < base + span) pfirst = k;
         }
         for (int k = pfirst + 1; pfirst >= 0 && k < 128; k++) if (oamHidden(oam[k * 4])) { hole = k; break; }
         if (hole < 0) front = false;
@@ -3605,10 +3617,10 @@ static void rideBegin(struct GBAVideoRenderer* r) {
     int view = facing == 2 ? 1 : facing == 3 || facing == 4 ? 2 : 0;
     bool flip = facing == 4;
     uint32_t s = F.sprites + 0x44 * spriteId;
-    int base = (int) (r16(s + 4) & 0x3FF);
+    int base = (int) (r16(s + 4) & 0x3FF), span = playerTileSpan(s);
     const uint16_t* oam = hookGba->video.oam.raw;
     struct PlayerBox pb;
-    playerBox(oam, base, &pb);
+    playerBox(oam, base, span, &pb);
     if (pb.last < 0) { rideWhy = 4; return; }   // the player not shown (FREE FLIGHT, a warp's fade)
     // Moving: the object's current tile isn't its previous one (a step under way).
     bool moving = le16(oe + 0x10) != le16(oe + 0x14) || le16(oe + 0x12) != le16(oe + 0x16);
@@ -3672,7 +3684,7 @@ static void rideBegin(struct GBAVideoRenderer* r) {
     if (bob) for (int e = 0; e < 128 && rideBobbedN < 8; e++) {
         uint16_t a0 = oam[e * 4], a2 = oam[e * 4 + 2];
         int t = a2 & 0x3FF;
-        if (oamHidden(a0) || t < base || t >= base + 16) continue;
+        if (oamHidden(a0) || t < base || t >= base + span) continue;
         rideBobbed[rideBobbedN] = e;
         rideBobSaved[rideBobbedN++] = a0;
         hookGba->video.oam.raw[e * 4] = (uint16_t) ((a0 & 0xFF00) | ((a0 - bob) & 0xFF));
@@ -3908,7 +3920,7 @@ static void partnerBegin(struct GBAVideoRenderer* r) {
     if (!followPlayer(&cx, &cy, &px, &py, &spriteId) || spriteId >= 64) { partnerWhy = PK_PARTNER_NO_PLAYER; return; }
     const uint16_t* oam = hookGba->video.oam.raw;
     struct PlayerBox pb;
-    playerBox(oam, (int) (r16(F.sprites + 0x44 * spriteId + 4) & 0x3FF), &pb);
+    playerBox(oam, (int) (r16(F.sprites + 0x44 * spriteId + 4) & 0x3FF), playerTileSpan(F.sprites + 0x44 * spriteId), &pb);
     if (pb.last < 0) { partnerWhy = PK_PARTNER_NO_PLAYER; return; }
     // The sprite's top-left, from the player's feet and middle, moved by the difference of the two fine positions.
     int ox = (pb.x0 + pb.x1) / 2 + (partnerReq.fx - selfFine.fx) - 16, oy = pb.y1 + (partnerReq.fy - selfFine.fy) - 32;
