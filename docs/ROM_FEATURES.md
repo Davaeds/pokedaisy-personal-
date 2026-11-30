@@ -382,7 +382,9 @@ change to any of the places listed under "Where it's decided" updates its rows h
     the PC re-read every 5 s), the player's OT, no EVs, met at its level (an egg at 0), out of a battle, alone, and either
     turned up with the field up (gMain.callback2 = the learned field's) or after the party was seen empty on the field
     (Emerald's starter screen); a state load or turning it on looks at everything again. Checked by
-    `scripts/verify_shiny_gifts.py` (headless `givemon`, then a battle led by the gift, with and without the rewrite).
+    `scripts/verify_shiny_gifts.py` (headless `givemon`, then a battle led by the gift, with and without the rewrite): English
+    FireRed rev 0 / 1, LeafGreen rev 1, Ruby rev 1 and Emerald, and with `--languages` all 37 other carts (2026-11-30: every
+    Japanese / German / French / Italian / Spanish FireRed, LeafGreen, Ruby, Sapphire and Emerald, all passed).
     By the Poller's retail
     hash only (`knownShinyTarget`; English FireRed / Emerald the Poller's own, the other 45 retail versions
     `ShinyOdds.RETAIL_SHA1S`): hacks on retail's RAM keep other box formats (CFRU's plaintext). Every retail version was

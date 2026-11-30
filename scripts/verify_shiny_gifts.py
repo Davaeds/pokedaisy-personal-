@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """SHINY ODDS on starters and gifts, headlessly - no device.
 
-    scripts/verify_shiny_gifts.py [--only KEY[,KEY]] [--all]
+    scripts/verify_shiny_gifts.py [--only KEY[,KEY]] [--all | --languages]
 
 The same inputs as scripts/verify_shiny.py (build/ports' json, scripts/host_roms.conf's saves, the pokedaisy-capture
 image). By default English FireRed rev 0 / rev 1, LeafGreen rev 1, Ruby rev 1 and Emerald; --all: every retail version
-verify_shiny.py knows. For each it boots the game's save and:
+verify_shiny.py knows (every language's carts too: their party from build/ports). For each it boots the game's save and:
 
   given   dumps the RAM on the field, pokes `givemon PIKACHU 5; end` into EWRAM, calls ScriptContext_SetupScript on it
           and dumps it again 30 frames later, with a savestate (the gift in the party, nothing else changed)
@@ -31,8 +31,20 @@ DEFAULT = ["BPRE0", "BPRE1", "BPGE1", "AXVE1", "BPEE0"]
 # gPlayerParty and gPlayerPartyCount by engine (the configs' playerParty / playerPartyCount): the last slot is freed before
 # the gift, since a full party would send it to the PC.
 PARTY = {"BPR": (0x02024284, 0x02024029), "BPG": (0x02024284, 0x02024029), "BPE": (0x020244EC, 0x020244E9),
-         "AXV": (0x03004360, 0x03004350), "AXP": (0x03004360, 0x03004350)}
+         "AXV": (0x03004360, 0x03004350), "AXP": (0x03004360, 0x03004350),
+         "BPEJ0": (0x02024190, 0x0202418D)}   # Japanese Emerald: its own build (gamedata's emerald_ja)
 # givemon SPECIES_PIKACHU, 5, ITEM_NONE, 0, 0, 0; end (ScrCmd_givemon in pokefirered / pokeemerald / pokeruby).
+# The language carts' own, from scripts/port_retail.py's build/ports/ports.json (fields playerParty / playerPartyCount).
+def port_party():
+    import json
+    out = {}
+    for p in json.load(open(os.path.join(vs.PORTS, "ports.json"), encoding="utf-8")):
+        f = p.get("fields", {})
+        if "playerParty" in f and "playerPartyCount" in f:
+            out[p["key"]] = (f["playerParty"][0], f["playerPartyCount"][0])
+    return out
+
+
 GIVE = [0x79, 0x19, 0x00, 0x05, 0x00, 0x00] + [0] * 9 + [0x02]
 
 
@@ -47,6 +59,8 @@ def main():
     if "--only" in sys.argv:
         only = set(sys.argv[sys.argv.index("--only") + 1].split(","))
         todo = [r for r in todo if r["key"] in only]
+    elif "--languages" in sys.argv:   # every cart but the English ones
+        todo = [r for r in todo if r["code"][3] != "E"]
     elif "--all" not in sys.argv:
         todo = [r for r in todo if r["key"] in DEFAULT]
     shutil.rmtree(OUT, ignore_errors=True)
@@ -55,6 +69,7 @@ def main():
         for r in todo:
             f.write(f"{r['key']}\t{r['code']}\t{r['rev']}\t{r['path']}\n")
 
+    ports = port_party()
     given = []
     for r in todo:
         key, fn, ram = r["key"], r["fn"], r["ram"]
@@ -63,7 +78,7 @@ def main():
             os.makedirs(os.path.join(d, sub))
         shutil.copy(r["path"], os.path.join(OUT, "roms", key + ".gba"))
         shutil.copy(r["save"], os.path.join(d, "game.sav"))
-        party, count = PARTY[r["code"][:3]]
+        party, count = ports.get(key) or PARTY.get(key) or PARTY[r["code"][:3]]
         free = vs.pokes(party + 5 * 100, [0] * 100) + [f"poke8 0x{count:X} 0x05"]
         lines = r["boot"].rstrip("\n").split("\n") + free + ["wait 2", f"dump /work/{key}/before"] + vs.pokes(ram, GIVE)
         lines += [f"call 0x{fn:08X} 0x{ram:08X}", "wait 30", f"savestate /work/{key}/given.ss", f"dump /work/{key}/given"]
