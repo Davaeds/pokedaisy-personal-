@@ -708,12 +708,25 @@ static bool quick_key(void) {
   return down(quickBtn) || (quickBtn == L3 && companionBtn != Y && hudBtn != Y && down(Y));
 }
 
+/* The core's own buttons never reach the game: armGBA maps X / Y to Turbo A / B, so the companion button (X by default)
+ * used to press A as it closed the companion - a battle's action menu opened by it. L3 / L2 / R2 never reach a GBA game
+ * anyway; X, Y and any other shortcut button that does are kept out here. */
+static unsigned shortcut_mask(void) {
+  unsigned m = 0;
+  if (companionBtn >= 0) m |= 1u << companionBtn;
+  if (quickBtn >= 0) m |= 1u << quickBtn;
+  if (hudBtn >= 0) m |= 1u << hudBtn;
+  // Y is the quick menu's key on a pad without an L3 click, under the same rule as quick_key().
+  if (quickBtn == L3 && companionBtn != Y && hudBtn != Y) m |= 1u << Y;
+  return m;
+}
+
 /* What mGBA reads while its frame runs. */
 static int16_t masked_input(unsigned port, unsigned device, unsigned index, unsigned id) {
   if (port != 0 || device != RETRO_DEVICE_JOYPAD)
     return 0;
   const unsigned keys = shortcutExclusive ? shortcutKeys :
-      (((maskGame ? 0 : held & ~shortcutBlocked) | (gameKeyFrames > 0 ? gameKeys : 0)) ^ autoRunFlip);
+      (((maskGame ? 0 : held & ~(shortcutBlocked | shortcut_mask())) | (gameKeyFrames > 0 ? gameKeys : 0)) ^ autoRunFlip);
   if (id == RETRO_DEVICE_ID_JOYPAD_MASK) {
     int16_t m = 0;
     for (int k = A; k <= L; k++)
