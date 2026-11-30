@@ -1612,7 +1612,11 @@ private fun displayRows(s: CompanionSettings, changed: () -> Unit, navigate: (Pa
         // A frame around the game: NONE, the built-in ones, the player's imports (added on the top screen). Live.
         s.overlayChoices.takeIf { it.isNotEmpty() }?.let { choices ->
             val current = choices.firstOrNull { it.first == s.overlay }?.second ?: choices.first().second
-            SettingRow(tk("OVERLAY"), current, setting = SharedSetting.OVERLAY, subtitle = "A frame around the game", labelBadge = s.overlayBadge, opensPage = s.importOverlay != null) {
+            // Off where the game screen has no room for a frame: the row says why rather than doing nothing (players picked
+            // one on a DS game and saw the blurred sides stay).
+            val off = s.overlayOff
+            SettingRow(tk("OVERLAY"), current, setting = SharedSetting.OVERLAY, subtitle = off ?: "A frame around the game", alwaysSubtitle = off != null,
+                labelBadge = s.overlayBadge, opensPage = s.importOverlay != null, enabled = off == null) {
                 if (s.importOverlay != null) navigate(Page.OVERLAYS) else select(Selector(tk("OVERLAY"), choices.map { it.second }, current) { l ->
                     choices.firstOrNull { it.second == l }?.let { s.setOverlay(it.first) }
                 })
