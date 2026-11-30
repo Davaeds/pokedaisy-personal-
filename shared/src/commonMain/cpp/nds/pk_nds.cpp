@@ -504,7 +504,8 @@ int pk_ndsm_finish_save(int maxFrames)
     u32 keys = ds->keys;
     u32 t = touch.exchange(0);
     ds->keys = 0;
-    while (ds->battery.settling() && n < maxFrames) {
+    const auto start = std::chrono::steady_clock::now();
+    while (ds->battery.settling() && n < maxFrames && pk_nds_finish_save_in_time(start)) {
         runFrame(false);
         n++;
     }
