@@ -206,6 +206,13 @@ class BoundlessBlack2Test {
         assertEquals(200, t.typeChart[3 * 100 + 9])
         assertEquals(0, t.typeChart[0 * 100 + 7])
         assertNull(t.typeChart[7 * 100 + 8])                                  // Ghost on Steel: 1x since Gen 6
+        // Fire (the app's 10) defending: Water, Ground, Rock 2x, Normal 1x, Fire, Grass ½x (a player's Tepig read as Rock).
+        assertEquals(200, t.typeChart[11 * 100 + 10])
+        assertEquals(200, t.typeChart[4 * 100 + 10])
+        assertEquals(200, t.typeChart[5 * 100 + 10])
+        assertNull(t.typeChart[0 * 100 + 10])
+        assertEquals(50, t.typeChart[10 * 100 + 10])
+        assertEquals(50, t.typeChart[12 * 100 + 10])
         // Retail's machines kept, 25 more past TM95 by item.
         assertEquals(tmMovesBlack.toList(), t.machines.toList())
         assertEquals(BoundlessBlack2.NEW_MACHINE_COUNT, d.newMachines.size)
