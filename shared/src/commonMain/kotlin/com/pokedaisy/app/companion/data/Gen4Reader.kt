@@ -818,8 +818,15 @@ private fun gen4BattleSystem(r: MemoryReader, b: Gen4Battle): Long? {
     val child = u32(r.readCoreMemory(pm + b.offChild, 4), 0)
     if (!inMain(child)) return null
     if (u32(r.readCoreMemory(child, 4), 0) != u32(r.readCoreMemory(b.battleTemplate, 4), 0)) return null
+    if (gen4BattleEvolving(r, child)) return null
     return u32(r.readCoreMemory(child + b.offAppData, 4), 0).takeIf { inMain(it) }
 }
+
+/** The battle's app on to evolution (its OverlayManager state, +0x14, 13 or 14: Platinum's CHECK / WAIT_FOR_EVOLUTION,
+ * HeartGold's EVOLUTION_INIT / MAIN): its BattleSystem is freed by then, so there's no battle to read (pk_nds_field.cpp's
+ * battleEvolving, the same rule). */
+private fun gen4BattleEvolving(r: MemoryReader, child: Long): Boolean =
+    u32(r.readCoreMemory(child + 0x14, 4), 0).let { it == 13L || it == 14L }
 
 /** Null when there's no battle (the field, a menu, the moments before its BattleSystem exists). */
 private fun readGen4Battle(r: MemoryReader, b: Gen4Battle): Gen4BattleRead? {
@@ -847,6 +854,7 @@ private fun readManagedBattle(r: MemoryReader, b: Gen4ManagedBattle, cfg: Gen4Co
     if (!inMain(fs)) return null
     val child = u32(r.readCoreMemory(u32(r.readCoreMemory(fs, 4), 0) + 4, 4), 0)
     if (!inMain(child) || u32(r.readCoreMemory(child, 4), 0) != u32(r.readCoreMemory(b.battleTemplate, 4), 0)) return null
+    if (gen4BattleEvolving(r, child)) return null
     val mgr = u32(r.readCoreMemory(b.managerPtr, 4), 0)
     if (!inMain(mgr)) return null
     val head = r.readCoreMemory(mgr, b.offParties + 8)
@@ -897,7 +905,9 @@ private fun readManagedBattle(r: MemoryReader, b: Gen4ManagedBattle, cfg: Gen4Co
     } else emptyList()
     return Gen4BattleRead(
         battlers.map { it?.first ?: EMPTY_BATTLE_MON }, battlers.map { it?.second ?: 0L }, foeMons,
-        type and GEN4_BATTLE_TRAINER != 0L, second != null,
+        // A double by its battle type too: the second battler's slot can read empty (a player's Origin HeartGold report:
+        // the one-screen strip stayed up in a double, the first Pokemon's moves offered twice).
+        type and GEN4_BATTLE_TRAINER != 0L, second != null || type and GEN4_BATTLE_DOUBLES != 0L,
     )
 }
 

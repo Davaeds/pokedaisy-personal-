@@ -5,7 +5,7 @@
 import Pixel from '../components/Pixel.astro';
 import BetaModal from '../components/BetaModal.astro';
 import DownloadModal from '../components/DownloadModal.astro';
-import { frameCss, spriteSvg } from '../lib/pixel.js';
+import { frameCss } from '../lib/pixel.js';
 import { THEMES, themeCss, siteDarkCss, SITE_DARK } from '../lib/themes.js';
 import { getReleases } from '../lib/releases.js';
 import { GITLAB_URL, REDDIT_URL, DISCORD_URL, KOFI_URL, PATREON_URL, COFFEE_URL } from '../lib/links.js';
@@ -25,7 +25,6 @@ const lang = language(tr.lang);
 const themed = theme ? THEMES[theme] : undefined;
 const site = Astro.site ?? new URL('https://pokedaisy.com');
 const ogImage = new URL(image, site).href;
-const favicon = `data:image/svg+xml,${encodeURIComponent(spriteSvg('logo').svg)}`;
 const path = Astro.url.pathname;
 const canonical = new URL(path, site).href;
 // The page in every language (hreflang alternates, the picker, the redirect below). A page that isn't translated
@@ -58,7 +57,11 @@ const petals = [[4, 22, 1, 0, 22], [91, 10, 2, 4, 26], [70, 62, 1, 9, 24], [10, 
     {alternates.map((l) => <link rel="alternate" hreflang={l.hreflang} href={new URL(l.href, site).href} />)}
     {alternates.length > 0 && <link rel="alternate" hreflang="x-default" href={new URL(alternates[0].href, site).href} />}
     <meta name="theme-color" content={themed?.themeColor ?? '#f7f6fb'} />
-    <link rel="icon" href={favicon} />
+    <!-- The logo as files at their own addresses (scripts/favicons.mjs): Google Search takes no inline data: icon. -->
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preload" href="/fonts/PixelOperator.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="preload" href="/fonts/AtkinsonHyperlegible-Regular.ttf" as="font" type="font/ttf" crossorigin />
     <meta property="og:type" content="website" />
@@ -246,7 +249,7 @@ const petals = [[4, 22, 1, 0, 22], [91, 10, 2, 4, 26], [70, 62, 1, 9, 24], [10, 
           <a href={PATREON_URL}>PATREON</a>
           <a href={COFFEE_URL}>{tr('BUY ME A COFFEE')}</a>
         </div>
-        <p class="legal tiny muted" set:html={tr('PokeDaisy is a fan project, not affiliated with or endorsed by Nintendo, Game Freak, Creatures or The Pokémon Company. Pokémon and all related names are trademarks of their respective owners; Game Boy, Game Boy Color, Game Boy Advance and Nintendo DS are trademarks of Nintendo. Device names belong to their makers, and ScreenScraper, RetroAchievements and SteamGridDB are independent services. ROM hacks belong to their creators. No games are included: use your own legally dumped ROMs. Games run on <a href="https://mgba.io">mGBA</a> and <a href="https://melonds.kuribo64.net">melonDS</a>; fonts: Pixel Operator by Jayvee Enaguas (CC0), PixelMplus by Itouhiro (M+ FONT LICENSE), Galmuri by Lee Minseo (OFL), Atkinson Hyperlegible by the Braille Institute (OFL) and Rubik by the Rubik Project Authors (OFL).')} />
+        <p class="legal tiny muted" set:html={tr('PokeDaisy is a fan project, not affiliated with or endorsed by Nintendo, Game Freak, Creatures Inc. or The Pokémon Company. Pokémon and all related names are trademarks of their respective owners; Game Boy, Game Boy Color, Game Boy Advance and Nintendo DS are trademarks of Nintendo. Device names belong to their makers, and ScreenScraper, RetroAchievements and SteamGridDB are independent services. ROM hacks belong to their creators. No games are included: use your own legally dumped ROMs. Games run on <a href="https://mgba.io">mGBA</a> and <a href="https://melonds.kuribo64.net">melonDS</a>; fonts: Pixel Operator by Jayvee Enaguas (CC0), PixelMplus by Itouhiro (M+ FONT LICENSE), Galmuri by Lee Minseo (OFL), Atkinson Hyperlegible by the Braille Institute (OFL) and Rubik by the Rubik Project Authors (OFL).')} />
       </div>
     </footer>
 

@@ -255,7 +255,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Renegade Platinum (DS)         | 1.2.0, 1.3.0 (+ patches)   |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Blaze Black 2 Redux (DS)       | 1.4.1 (+ Classic, EVless)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Volt White 2 Redux (DS)        | 1.4.1 (+ Classic, EVless)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
-| Boundless Black 2 (DS)         | 1.0                        |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
+| Boundless Black 2 (DS)         | 1.0, 1.0.8                 |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | X / Y (3DS, Android only) | USA |  ✅   | ✅  |   —    | ◐  |   —    |   —   |
 | Omega Ruby / Alpha Sapphire (3DS, Android only) | USA rev 2 |  ✅   | ✅  |   —    | ◐  |   —    |   —   |
 | Sun / Moon (3DS, Android only) | USA |  ✅   | ✅  |   —    | ◐  |   —    |   —   |
@@ -418,7 +418,7 @@ https://pokedaisy.com"** in its documentation and credits.
 Forks must stay open source under the same license.
 
 PokeDaisy is a fan project, not affiliated with or endorsed by Nintendo,
-Game Freak, Creatures or The Pokemon Company. Pokemon and all related names are
+Game Freak, Creatures Inc. or The Pokemon Company. Pokemon and all related names are
 trademarks of their respective owners; Game Boy, Game Boy Color and Game Boy Advance
 are trademarks of Nintendo. Device names (AYN Thor, Retroid, Anbernic) belong to their
 makers, and RetroAchievements and SteamGridDB are independent services; none of them
