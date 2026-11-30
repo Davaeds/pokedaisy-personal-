@@ -5,7 +5,7 @@
 import Pixel from '../components/Pixel.astro';
 import BetaModal from '../components/BetaModal.astro';
 import DownloadModal from '../components/DownloadModal.astro';
-import { frameCss, spriteSvg } from '../lib/pixel.js';
+import { frameCss } from '../lib/pixel.js';
 import { THEMES, themeCss, siteDarkCss, SITE_DARK } from '../lib/themes.js';
 import { getReleases } from '../lib/releases.js';
 import { GITLAB_URL, REDDIT_URL, DISCORD_URL, KOFI_URL, PATREON_URL, COFFEE_URL } from '../lib/links.js';
@@ -25,7 +25,6 @@ const lang = language(tr.lang);
 const themed = theme ? THEMES[theme] : undefined;
 const site = Astro.site ?? new URL('https://pokedaisy.com');
 const ogImage = new URL(image, site).href;
-const favicon = `data:image/svg+xml,${encodeURIComponent(spriteSvg('logo').svg)}`;
 const path = Astro.url.pathname;
 const canonical = new URL(path, site).href;
 // The page in every language (hreflang alternates, the picker, the redirect below). A page that isn't translated
@@ -58,7 +57,11 @@ const petals = [[4, 22, 1, 0, 22], [91, 10, 2, 4, 26], [70, 62, 1, 9, 24], [10, 
     {alternates.map((l) => <link rel="alternate" hreflang={l.hreflang} href={new URL(l.href, site).href} />)}
     {alternates.length > 0 && <link rel="alternate" hreflang="x-default" href={new URL(alternates[0].href, site).href} />}
     <meta name="theme-color" content={themed?.themeColor ?? '#f7f6fb'} />
-    <link rel="icon" href={favicon} />
+    <!-- The logo as files at their own addresses (scripts/favicons.mjs): Google Search takes no inline data: icon. -->
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preload" href="/fonts/PixelOperator.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="preload" href="/fonts/AtkinsonHyperlegible-Regular.ttf" as="font" type="font/ttf" crossorigin />
     <meta property="og:type" content="website" />
