@@ -1326,13 +1326,23 @@ bool pk_nds_exp_share_tick(const PkNdsFieldGame* g, int mode, uint32_t mask, boo
     return mode == 2 && ours;
 }
 
+/** The battle's app is past its battle and on to evolution: its state (OverlayManager +0x14) is 13 or 14 - Platinum's
+ * BATTLE_STATE_CHECK_EVOLUTION / WAIT_FOR_EVOLUTION, HeartGold's BSTATE_EVOLUTION_INIT / MAIN (the same numbers). The
+ * evolution scene runs in the battle's app after its BattleSystem is freed: read as a battle, EXPAND carried the battle's
+ * background out beside it (a player's Platinum report, 1.7.0 beta 1) and the battle reads went through the freed data. */
+static bool battleEvolving(uint32_t (*read32)(uint32_t), uint32_t child)
+{
+    uint32_t st = read32(child + 0x14);
+    return st == 13 || st == 14;
+}
+
 uint32_t pk_nds_battle_context(const PkNdsFieldGame* g, uint32_t (*read32)(uint32_t))
 {
     if (!g || g->gen == 5 || g->battleManagerPtr || !g->offBattleContext) return 0;
     uint32_t fs = read32(g->fieldSystemPtr);
     uint32_t pm = inMainRam(fs) ? read32(fs + g->offProcessManager) : 0;
     uint32_t child = inMainRam(pm) ? read32(pm + 4) : 0;
-    if (!inMainRam(child) || read32(child) != read32(g->battleTemplate)) return 0;
+    if (!inMainRam(child) || read32(child) != read32(g->battleTemplate) || battleEvolving(read32, child)) return 0;
     uint32_t bs = read32(child + 0x1C);   // the battle's OverlayManager: its data is the BattleSystem
     uint32_t ctx = inMainRam(bs) ? read32(bs + g->offBattleContext) : 0;
     return inMainRam(ctx) ? ctx : 0;
@@ -1354,7 +1364,7 @@ int pk_nds_battle_command(const PkNdsFieldGame* g, uint32_t (*read32)(uint32_t))
     uint32_t pm = read32(fs + g->offProcessManager);
     if (!inMainRam(pm)) return -1;
     uint32_t child = read32(pm + 4);
-    if (!inMainRam(child) || read32(child) != read32(g->battleTemplate)) return -1;
+    if (!inMainRam(child) || read32(child) != read32(g->battleTemplate) || battleEvolving(read32, child)) return -1;
     // The battle's OverlayManager: its data (+0x1C) is the BattleSystem.
     uint32_t bs = read32(child + 0x1C);
     if (!inMainRam(bs)) return -1;
@@ -1380,7 +1390,7 @@ int pk_nds_field_state(const PkNdsFieldGame* g, uint32_t (*read32)(uint32_t), vo
     const PkNdsTouchRules* touch = touchRules(g);
     if (inMainRam(child)) {
         // The battle's child process starts from gBattleApplicationTemplate (its template is copied in whole).
-        int battle = read32(child) == read32(g->battleTemplate);
+        int battle = read32(child) == read32(g->battleTemplate) && !battleEvolving(read32, child);
         bits |= battle ? PK_NDS_FIELD_BATTLE : PK_NDS_FIELD_MENU;
         // (A top-screen page wants no touch screen: the game alone, not side by side.)
         if (touch) bits |= battle ? battleTouch(g, touch, read32, child)
