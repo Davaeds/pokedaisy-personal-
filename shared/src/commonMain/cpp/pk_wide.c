@@ -2490,6 +2490,22 @@ static int menuPeriod(int y, int from, int dir, uint32_t alpha) {
     return 0;
 }
 
+/** EXPAND MENUS off (the default): beside a menu screen (the bag, the Pokedex, the trainer card, a battle's party) the
+ * window is plain black, not the menu's back layer carried on - its edge tiles repeated read as stripes and glitches
+ * there (players' reports, 2026-11-30). The field and battles stay wide either way. */
+static bool menuBars = true;
+void pk_wide_menu_bars(int on) { menuBars = on != 0; }
+
+/** [menuBars]' black over [x0, x1) x [y0, y1) (the frame's own pixels skipped, as drawMenuRegion does). */
+static void drawMenuBars(int x0, int y0, int x1, int y1, uint32_t* dst, int stride, uint32_t alpha) {
+    for (int j = 0; j < y1 - y0; j++) {
+        for (int x = 0; x < x1 - x0; x++) {
+            dst[j * stride + x] = alpha;
+            holeBuf[j][x] = 0;
+        }
+    }
+}
+
 /** The menu's back layer over [x0, x1) x [y0, y1), past the frame continued from its own edges: each row repeats the
  * pattern found along its edge (menuPeriod), rows above / below the frame its top / bottom row's. No sprites (cursors,
  * icons stay put); transparent = the backdrop colour - unless the back layer is transparent at that row's edge and
@@ -4566,7 +4582,9 @@ int pk_wide_glow(struct mCore* core, const uint32_t* frame, uint32_t* out, struc
     if (v.h > PK_WIDE_MAX_VIEW_H) v.h = PK_WIDE_MAX_VIEW_H;
     if (v.w < 1 || v.h < 1) return 0;
     uint32_t alpha = frame[0] & 0xFF000000;
-    ambientPrepare(frame);
+    // A menu screen fast-forwarded: its black bars (EXPAND MENUS off), as the frames drawn in full have.
+    bool bars = menuBars && lastMode == PK_WIDE_MODE_MENU;
+    if (!bars) ambientPrepare(frame);
     int reach[4] = { -v.x, v.x + v.w - PK_WIDE_W, -v.y, v.y + v.h - PK_WIDE_H };
     for (int j = 0; j < v.h; j++) {
         int Y = v.y + j;
@@ -4578,7 +4596,7 @@ int pk_wide_glow(struct mCore* core, const uint32_t* frame, uint32_t* out, struc
                 memcpy(row + i, frame + Y * PK_WIDE_W + X, (size_t) n * sizeof(uint32_t));
                 i += n - 1;
             } else {
-                row[i] = glowAt(frame, X, Y, reach, alpha);
+                row[i] = bars ? alpha : glowAt(frame, X, Y, reach, alpha);
             }
         }
     }
@@ -4905,6 +4923,8 @@ static void fullDraw(const struct FullView* f) {
             if (!overlay) markBarRows(v.x, v.y, v.w, v.h);   // FireRed's map preview keeps its dimmed map around it
         } else if (battle) {
             drawBattleRegion(v.x, v.y, v.x + v.w, v.y + v.h, true, &raw[0][0], BUF_W, alpha);
+        } else if (menuBars) {
+            drawMenuBars(v.x, v.y, v.x + v.w, v.y + v.h, &raw[0][0], BUF_W, alpha);
         } else {
             drawMenuRegion(v.x, v.y, v.x + v.w, v.y + v.h, true, &raw[0][0], BUF_W, alpha, frame);
         }

@@ -754,6 +754,13 @@ class Prefs(
         get() = p.getBoolean("expand_zoom_on_text", true)
         set(v) = p.edit().putBoolean("expand_zoom_on_text", v).apply()
 
+    /** EXPAND > EXPAND MENUS: a GBA game's menu screens (the bag, the Pokedex, the trainer card) wide too, their back
+     * layer carried on past the frame. Off by default: plain black bars beside them (players found the carried-on edges
+     * glitchy, 2026-11-30); the field and battles stay wide either way. */
+    var expandMenus: Boolean
+        get() = p.getBoolean("expand_menus", false)
+        set(v) = p.edit().putBoolean("expand_menus", v).apply()
+
     /** SCREEN > OVERLAY: the frame around the game, an [com.pokedaisy.app.overlay.OverlayChoice.key] - "" (none, the
      * default), a built-in frame ("builtin:DAISY") or an imported overlay ("user:<its folder>"). */
     var overlay: String
