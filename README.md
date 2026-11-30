@@ -255,7 +255,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Renegade Platinum (DS)         | 1.2.0, 1.3.0 (+ patches)   |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Blaze Black 2 Redux (DS)       | 1.4.1 (+ Classic, EVless)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Volt White 2 Redux (DS)        | 1.4.1 (+ Classic, EVless)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
-| Boundless Black 2 (DS)         | 1.0                        |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
+| Boundless Black 2 (DS)         | 1.0, 1.0.8                 |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | X / Y (3DS, Android only) | USA |  ✅   | ✅  |   —    | ◐  |   —    |   —   |
 | Omega Ruby / Alpha Sapphire (3DS, Android only) | USA rev 2 |  ✅   | ✅  |   —    | ◐  |   —    |   —   |
 | Sun / Moon (3DS, Android only) | USA |  ✅   | ✅  |   —    | ◐  |   —    |   —   |

@@ -80,7 +80,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Renegade Platinum (DS) | 1.3.0 (+ Classic, shiny rate, Speed Up), 1.2.0 | ✅ ³² | ✅ ³² | — | — | — | ✅ ³² | — | ✅ ³² | ◐ ³² | ◐ ³² | ✅ ³² | — | n/a | — | — | — | — ³⁶ | — |
 | Blaze Black 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Volt White 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
-| Boundless Black 2 (DS) | 1.0 | ✅ ⁷¹ | ✅ ⁷¹ | — | ✅ ⁷⁵ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | ✅ ⁷¹ | — | n/a | — | — | — | — | — |
+| Boundless Black 2 (DS) | 1.0, 1.0.8 | ✅ ⁷¹ | ✅ ⁷¹ | — | ✅ ⁷⁵ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | ✅ ⁷¹ | — | n/a | — | — | — | — | — |
 | X / Y (3DS, Android only) | USA | — | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
 | Omega Ruby / Alpha Sapphire (3DS, Android only) | USA rev 2 | — | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
 | Sun / Moon (3DS, Android only) | USA | — | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
@@ -1408,6 +1408,14 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     check passed there and it flew back to Aspertia City (`boundless_black2_johto`). Not tried, so off: the bag's USE,
     SHINY ODDS and the other game options. Its first save takes about a minute; saved and booted again headless,
     CONTINUE loads it. melonDS only: DSperate and BananaDS weren't tried with its 1 MB save.
+    v1.0.8 (2026-12-01, `BoundlessBlack2.V1_0_8`): the same header with its added code rebuilt (told apart by its
+    ARM9's CRC32), every table and buffer at its own place (`BoundlessBlack2.Build`). v1.0's save loaded in it with
+    CONTINUE and was played on headless (`boundless_black2_v108*`): the field read; EXPAND's `widecheck` counts the same
+    as v1.0's at the same spot; the rival's battle read and a tap on FIGHT and on a move played the turn; PC anywhere
+    opened the game's PC and the ITCM window held v1.0.8's own bytes after it; FLY flew to Accumula Town; WILD ENCOUNTERS
+    OFF walked 300 grass steps on Route 1 without a battle (the same walk on met one at the 13th step); an in-game save.
+    Not tried on v1.0.8: BAG, RUN and the POKéMON switch from the battle buttons (v1.0's checks run Black 2's code,
+    unchanged here), Johto's FLY.
 72. The 3DS games (Azahar, the `n3ds` module; Android only, not the Linux, Windows, iOS or 3DS homebrew builds;
     on for players in 1.7.0's beta, 2026-11-29; docs/3DS_GAMES_PLAN.md): Battle buttons = ONE SCREEN's corner buttons,
     which tap the game's own touch screen (`N3dsBattleTaps`: X / Y and the Legacy hacks, ORAS, Sun / Moon's column of

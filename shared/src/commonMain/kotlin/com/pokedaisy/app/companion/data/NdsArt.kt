@@ -302,7 +302,8 @@ object NdsArt {
         val renegade = platinum && RenegadePlatinum.matches { off, len -> f.read(off, len) }
         val heartfelt = heartGold && HeartfeltGold.matches { off, len -> f.read(off, len) }
         val redux = black2 && Black2Redux.matches { off, len -> f.read(off, len) }
-        val boundless = code == BoundlessBlack2.CODE && BoundlessBlack2.matches { off, len -> f.read(off, len) }
+        val boundlessBuild = if (code == BoundlessBlack2.CODE) BoundlessBlack2.buildOf { off, len -> f.read(off, len) } else null
+        val boundless = boundlessBuild != null
         val diamondPearl = isDiamondPearl(code)
         if (!platinum && !heartGold && !black && !black2 && !origin && !diamondPearl && !boundless) return false
         val marker = dir / when {
@@ -322,9 +323,10 @@ object NdsArt {
         // The Redux builds share a code and revision but not their species' records (Classic, EVless): the DEX's types
         // and stats are theirs, so the marker keeps a CRC of those too.
         // Heartfelt Gold's art built before its DEX and its icons' own palettes is built again (" dex"), Boundless Black
-        // 2's before its DEX and Town Map (" dex map").
+        // 2's before its DEX and Town Map (" dex map"), and once more for a build other than v1.0 (another build's item icons).
         val stamp = "v$VERSION $code $rev" + (if (redux) " " + (file(f, header, "/a/0/1/6")?.let { crc32(it) } ?: 0L) else "") +
-            (if (heartfelt) " dex" else "") + (if (boundless) " dex map" else "")
+            (if (heartfelt) " dex" else "") + (if (boundless) " dex map" else "") +
+            (if (boundlessBuild != null && boundlessBuild !== BoundlessBlack2.V1_0) " " + boundlessBuild.version else "")
         if (marker.isFile && runCatching { marker.readText() }.getOrNull() == stamp) return false
         if (origin) {
             if (!extractOrigin(f, header, dir)) return false
@@ -338,7 +340,7 @@ object NdsArt {
         }
         if (boundless) {
             val arm9 = Gen5Lz.arm9(f, header)?.bytes ?: return false
-            if (!extractGen5(f, header, dir, boundlessFiles(arm9) ?: return false)) return false
+            if (!extractGen5(f, header, dir, boundlessFiles(arm9, boundlessBuild!!) ?: return false)) return false
             marker.writeText(stamp)
             return true
         }
@@ -1009,13 +1011,13 @@ object NdsArt {
      * two bits name; retail's item icons (items 534 and 535 redrawn) and the added items' by its own rule
      * ([BoundlessBlack2.newItemIcon]). Null when the tables don't fit the ARM9.
      */
-    private fun boundlessFiles(arm9: ByteArray): Gen5Files? {
+    private fun boundlessFiles(arm9: ByteArray, build: BoundlessBlack2.Build): Gen5Files? {
         val b = BoundlessBlack2
-        if (arm9.size < maxOf(b.NEW_SPECIES + b.NEW_SPECIES_COUNT * 2, b.ITEM_ICON_GAPS + b.ITEM_ICON_GAP_COUNT * 2)) return null
+        if (arm9.size < maxOf(build.newSpecies + b.NEW_SPECIES_COUNT * 2, build.itemIconGaps + build.itemIconGapCount * 2)) return null
         val palettes = ByteArray(b.LAST_SPECIES + 1)
         iconPalettesBlack2.copyInto(palettes, 0, 0, minOf(iconPalettesBlack2.size, b.FIRST_NEW_SPECIES))
-        for (i in 0 until b.NEW_SPECIES_COUNT) palettes[b.FIRST_NEW_SPECIES + i] = (u16(arm9, b.NEW_SPECIES + i * 2) ushr 14).toByte()
-        val gaps = IntArray(b.ITEM_ICON_GAP_COUNT) { u16(arm9, b.ITEM_ICON_GAPS + it * 2) }
+        for (i in 0 until b.NEW_SPECIES_COUNT) palettes[b.FIRST_NEW_SPECIES + i] = (u16(arm9, build.newSpecies + i * 2) ushr 14).toByte()
+        val gaps = IntArray(build.itemIconGapCount) { u16(arm9, build.itemIconGaps + it * 2) }
         val itemIcons = itemIconsBlack2 + (1..b.LAST_ITEM).mapNotNull { item -> b.newItemIcon(item, gaps)?.let { item to it } }
         return GEN5_BLACK2_FILES.copy(
             icons = BOUNDLESS_ICONS, items = BOUNDLESS_ITEMS, iconPalettes = palettes, itemIcons = itemIcons,
@@ -1034,19 +1036,19 @@ object NdsArt {
     fun readBoundless(rom: Path): BoundlessBlack2.Data? = withRomFile(rom) { f ->
         val header = f.read(0, 0x200)
         val b = BoundlessBlack2
-        if (!b.matches { off, len -> f.read(off, len) }) return null
+        val build = b.buildOf { off, len -> f.read(off, len) } ?: return null
         val arm9 = Gen5Lz.arm9(f, header)?.bytes ?: return null
         val n = b.CHART_TYPES
-        if (arm9.size < maxOf(b.CHART + n * n, b.NEW_MACHINES + b.NEW_MACHINE_COUNT * 6)) return null
-        val files = boundlessFiles(arm9) ?: return null
+        if (arm9.size < maxOf(build.chart + n * n, build.newMachines + b.NEW_MACHINE_COUNT * 6)) return null
+        val files = boundlessFiles(arm9, build) ?: return null
         val machines = gen5TmMoves(f, header) ?: return null
-        val tables = hackTables(rom, f, header, arm9.copyOfRange(b.CHART, b.CHART + n * n), b.LAST_SPECIES, machines,
+        val tables = hackTables(rom, f, header, arm9.copyOfRange(build.chart, build.chart + n * n), b.LAST_SPECIES, machines,
             files.iconPalettes, files.itemIcons) ?: return null
         val national = (0 until b.NEW_SPECIES_COUNT).associate {
-            b.FIRST_NEW_SPECIES + it to (u16(arm9, b.NEW_SPECIES + it * 2) and 0x3FFF)
+            b.FIRST_NEW_SPECIES + it to (u16(arm9, build.newSpecies + it * 2) and 0x3FFF)
         }
         val newMachines = (0 until b.NEW_MACHINE_COUNT).associate {
-            u16(arm9, b.NEW_MACHINES + it * 6) to u16(arm9, b.NEW_MACHINES + it * 6 + 2)
+            u16(arm9, build.newMachines + it * 6) to u16(arm9, build.newMachines + it * 6 + 2)
         }
         val zones = file(f, header, "/a/0/1/2")?.let { Narc(it).member(0) } ?: ByteArray(0)
         val zonePlaces = (0 until zones.size / 48).associateWith { u16(zones, it * 48 + 0x1A) and 0x1FF }
@@ -1057,9 +1059,9 @@ object NdsArt {
             FlySpot(it.zone, u32(zones, it.zone * 48 + 0x24).toInt(), u32(zones, it.zone * 48 + 0x2C).toInt(), flag = it.flag)
         }
         // Its ITCM code under our PC / FLY hook (BoundlessBlack2.ITCM_KEEP_ADDR), put back by the core after each job.
-        val itcmAt = b.ITCM_IN_ARM9 + (b.ITCM_KEEP_ADDR - 0x01FF8000)
+        val itcmAt = build.itcmInArm9 + (b.ITCM_KEEP_ADDR - 0x01FF8000)
         val itcm = if (arm9.size >= itcmAt + b.ITCM_KEEP_LEN) arm9.copyOfRange(itcmAt, itcmAt + b.ITCM_KEEP_LEN) else ByteArray(0)
-        BoundlessBlack2.Data(tables, national, newMachines, zonePlaces, townPlaces, townZones, flySpots, itcm)
+        BoundlessBlack2.Data(build, tables, national, newMachines, zonePlaces, townPlaces, townZones, flySpots, itcm)
     }
 
     /**
