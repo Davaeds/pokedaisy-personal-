@@ -3878,6 +3878,10 @@ fun main(args: Array<String>) {
         Shot("library-list-menu-phone", 1080, 2400, 2.625f, activity { favoriteLibrary(); LibraryActivity() }) {
             onAllNodesWithText("Pokémon Radical Red")[0].performSemanticsAction(SemanticsActions.OnLongClick)
         },
+        // A tap's read still going (INFO, RESTORE BACKUP, SET COVER): the loader's window over the library.
+        Shot("library-loading", tw, th, td, activity { favoriteLibrary(); LibraryActivity().apply { working = 1 } }) {
+            mainClock.advanceTimeBy(600)
+        },
         // D-pad focus on a row: the orange ring around it, the row's own size and place unchanged.
         Shot("library-list-focus", tw, th, td, activity { favoriteLibrary(); LibraryActivity() }) {
             onAllNodesWithText("Pokémon Radical Red")[0].performSemanticsAction(SemanticsActions.RequestFocus)
