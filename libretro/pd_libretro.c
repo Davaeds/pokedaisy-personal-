@@ -2307,6 +2307,10 @@ RETRO_API void retro_run(void) {
     companion = !companion;
     quickOpen = flyList = repelList = false;
     flyAsk = 0;
+    // The frame the companion closes, none of the keys held for it reach the game: a frontend may report the close
+    // button as a game button too (armGBA's X is Turbo A), and the game has been paused, so an edge is not expected.
+    if (wasCompanion && !companion)
+      shortcutBlocked |= held;
   }
   // The HUD button: the cursor goes onto the HUD, the D-pad moves it, A presses what it is on, B / the button leave.
   if (hudFocus && (companion || !hudShown)) {
