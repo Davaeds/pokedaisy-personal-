@@ -1060,21 +1060,23 @@ class Gen4SaveEditor(val file: Gen4SaveFile, val game: Gen4GameData) : MonSaveEd
         Gen4BoxMon.cryptParty(general, partyOff(i) + Gen4BoxMon.SIZE, p.mon.personality).copyOfRange(MAIL, MAIL + MAIL_SIZE)
     }
 
-    /** Party_RemoveMon: the rest moved up with their aprijuice bytes, the last slot ZeroMonData'd, the count down. */
+    /** Party_RemoveMon: the rest moved up with their aprijuice bytes (HG / SS only: Platinum and Diamond / Pearl have
+     * none, [Gen4Layout.aprijuice] -1 - moving them there threw as a Platinum Pokemon left the party in TRADE AND BACK,
+     * Crashlytics 1.6.2.1), the last slot ZeroMonData'd, the count down. */
     private fun removePartyMon(index: Int) {
         val count = partyCount
         val aj = l.aprijuice
         val ajs = Gen4SaveData.APRIJUICE_SIZE
         for (i in index until count - 1) {
             general.copyInto(general, partyOff(i), partyOff(i + 1), partyOff(i + 1) + Gen4BoxMon.PARTY_SIZE)
-            general.copyInto(general, aj + i * ajs, aj + (i + 1) * ajs, aj + (i + 2) * ajs)
+            if (aj >= 0) general.copyInto(general, aj + i * ajs, aj + (i + 1) * ajs, aj + (i + 2) * ajs)
         }
         val last = count - 1
         val empty = ByteArray(Gen4BoxMon.PARTY_SIZE)
         Gen4BoxMon.emptyRecord().copyInto(empty)
         Gen4BoxMon.crypt(ByteArray(Gen4BoxMon.PARTY_SIZE - Gen4BoxMon.SIZE), 0, Gen4BoxMon.PARTY_SIZE - Gen4BoxMon.SIZE, 0).copyInto(empty, Gen4BoxMon.SIZE)
         empty.copyInto(general, partyOff(last))
-        for (b in 0 until ajs) general[aj + last * ajs + b] = 0
+        if (aj >= 0) for (b in 0 until ajs) general[aj + last * ajs + b] = 0
         putU32(general, l.party + 4, (count - 1).toLong())
     }
 
