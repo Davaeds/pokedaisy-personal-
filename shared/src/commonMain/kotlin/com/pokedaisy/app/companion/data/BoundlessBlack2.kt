@@ -24,7 +24,10 @@ import okio.Path
  * Its DEX is a National Dex of 1,025 (the added species 650 .. 1025: [speciesOf] / [nationalOf]), their pages from the
  * cart ([categoryLine] & co.) and their seen / caught bits from a block of its own ([DEX_DATA]); its Town Map one map 512
  * wide, Unova and Johto ([TOWN_MAP_PICTURE]). Its save is 1 MB (Black 2's is 512 KB) and a retail Black 2 save is erased
- * as corrupted: it needs a new game. Another build fails [matches] and is not supported.
+ * as corrupted: it needs a new game. Another build fails [matches] and is not supported: [matches] checks the ARM9 the
+ * header points at by its CRC32 ([ARM9_CRC]), so a later build whose code moved is never read with v1.0's offsets (its
+ * chart, species and machines read from the wrong place, its ITCM bytes put back wrong after every job), while one that
+ * changed only the game's data, ARM9 untouched, still is.
  */
 object BoundlessBlack2 {
     const val CODE = "IMWE"
@@ -35,6 +38,8 @@ object BoundlessBlack2 {
     const val SIG_OFFSET = 0x20L
     const val SIG_ARM9_OFFSET = 0x1D0DA000L
     const val SIG_ARM9_SIZE = 0x900A4L
+    /** CRC32 of those [SIG_ARM9_SIZE] bytes in v1.0 (the hack's code: every ARM9 offset below is that build's). */
+    const val ARM9_CRC = 0xA36811EFL
     private const val TITLE = "POKEMON B2"
 
     const val CHART = 0xADCB2
@@ -55,9 +60,11 @@ object BoundlessBlack2 {
     /** Whether [read] (cart offset, length) is this build. */
     fun matches(read: (Long, Int) -> ByteArray?): Boolean {
         val head = read(0, 0x30)?.takeIf { it.size == 0x30 } ?: return false
-        return asciiString(head, 0x0C, 4) == CODE && (head[0x1E].toInt() and 0xFF) == REV &&
-            asciiString(head, 0, TITLE.length) == TITLE &&
-            u32le(head, SIG_OFFSET.toInt()) == SIG_ARM9_OFFSET && u32le(head, 0x2C) == SIG_ARM9_SIZE
+        if (asciiString(head, 0x0C, 4) != CODE || (head[0x1E].toInt() and 0xFF) != REV ||
+            asciiString(head, 0, TITLE.length) != TITLE ||
+            u32le(head, SIG_OFFSET.toInt()) != SIG_ARM9_OFFSET || u32le(head, 0x2C) != SIG_ARM9_SIZE) return false
+        val arm9 = read(SIG_ARM9_OFFSET, SIG_ARM9_SIZE.toInt())?.takeIf { it.size == SIG_ARM9_SIZE.toInt() } ?: return false
+        return crc32(arm9) == ARM9_CRC
     }
 
     /** A species' party icon in `/a/0/0/7` (member 8 + 2 x this): retail's species their own id, the added ones theirs

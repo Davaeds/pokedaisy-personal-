@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
 import { readFileSync } from 'node:fs';
-import { checkFile, dsHackOf, maskRanges, randomizedRetailOf, readHeader, retailDumpOf, sha1Hex, verdict } from '../src/lib/compat.js';
+import { checkFile, crc32, dsHackOf, maskRanges, randomizedRetailOf, readHeader, retailDumpOf, sha1Hex, verdict } from '../src/lib/compat.js';
 
 const data = JSON.parse(readFileSync(new URL('../src/data/compat.json', import.meta.url)));
 const MB = 1024 * 1024;
@@ -122,6 +122,27 @@ test('DS: Blaze Black 2 / Volt White 2 Redux by their code word, retail Black 2 
     assert.deepEqual(check(cart(hack.word)), { status: 'supported', title, version: 'v1.4.1', family: 'Nintendo DS' });
     assert.deepEqual(check(cart(0)), { status: 'supported', title: retail, family: 'Nintendo DS' });
   }
+});
+
+test('DS: Boundless Black 2 by its code word and its ARM9\'s CRC-32', () => {
+  assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926);
+  const boundless = data.dsHacks.find((h) => h.code === 'IMWE');
+  assert.ok(boundless.crc && boundless.crc.size > 0);
+  // The real ARM9 is half a gigabyte into the cart: a small stand-in entry checks the rule.
+  const code = new Uint8Array(64).map((_, i) => i * 7);
+  const hack = { ...boundless, crc: { offset: 0x200, size: code.length, value: crc32(code) } };
+  const small = { ...data, dsHacks: [hack] };
+  const cart = (arm9) => {
+    const b = new Uint8Array(hack.crc.offset + arm9.length);
+    b.set(nds('IMWE', 0));
+    new DataView(b.buffer).setUint32(hack.offset, hack.word, true);
+    b.set(arm9, hack.crc.offset);
+    return b;
+  };
+  assert.equal(dsHackOf(small, readHeader(cart(code)), cart(code)), hack);
+  const other = code.slice();
+  other[10] ^= 1;
+  assert.equal(dsHackOf(small, readHeader(cart(other)), cart(other)), undefined);
 });
 
 test('Game Boy: Yellow only', () => {

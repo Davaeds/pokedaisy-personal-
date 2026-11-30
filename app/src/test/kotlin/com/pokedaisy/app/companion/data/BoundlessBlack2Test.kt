@@ -185,6 +185,16 @@ class BoundlessBlack2Test {
             val f = File(nds, other)
             if (f.isFile) assertFalse(other, BoundlessBlack2.matches(f.toOkioPath()))
         }
+        // A build with the same header but other code (a hotfix that moved it) is not v1.0: one ARM9 byte changed.
+        java.io.RandomAccessFile(rom, "r").use { f ->
+            val read = { off: Long, len: Int ->
+                ByteArray(len).also { f.seek(off); f.readFully(it) }.also {
+                    val hit = BoundlessBlack2.SIG_ARM9_OFFSET + 0x1000 - off
+                    if (hit in 0 until len) it[hit.toInt()] = (it[hit.toInt()] + 1).toByte()
+                }
+            }
+            assertFalse(BoundlessBlack2.matches(read))
+        }
         val names = NdsArt.readNames(path)!!
         assertEquals('E', names.language)
         assertEquals("Cutiefly", names.species(721))
