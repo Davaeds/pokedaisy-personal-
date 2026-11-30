@@ -860,6 +860,12 @@ class Gen4SaveEditor(val file: Gen4SaveFile, val game: Gen4GameData) : MonSaveEd
     override val money: Long get() = u32(general, l.trainer + 0x14)
     override val maxMoney: Long get() = MAX_MONEY
     override val playTime: String? get() = null
+    // The trainer card's badges: a bit each in the trainer's +0x1A (Sinnoh's, Johto's), and HeartGold / SoulSilver's
+    // Kanto ones in +0x1F (pret's PlayerProfile: name, id, money, gender, language, badges, avatar, version, flags, kanto).
+    override val badges: Pair<Int, Int> get() {
+        fun bits(o: Int) = (general[l.trainer + o].toInt() and 0xFF).countOneBits()
+        return if (l.region == "JOHTO") (bits(0x1A) + bits(0x1F)) to 16 else bits(0x1A) to 8
+    }
 
     override fun setMoney(amount: Long) {
         require(amount in 0..MAX_MONEY) { "money $amount" }

@@ -184,6 +184,7 @@ Long-press a game, in the list or the grid, to open its menu. In list view, the 
 | `RESET COVER` | Goes back to the automatic cover. Only shows after you picked one yourself. |
 | `LINK PLAY` | Runs this GBA game with up to three others, joined as if by a link cable. See [Link play](link-play.md). |
 | `SAVE EDITOR` | Opens the game's save: move Pokémon, change them, the bag and the Pokédex, or trade with another game's save. See [Save editor and save trades](save-trade.md). |
+| `SAVE TOOLS` | Opens the game's save in one of the tools: `SAVE EDITOR`, `TRADE SAVES` (with this game as the first one), `COLLECTION`, and `PAL PARK` for a GBA game or `POKé TRANSFER` for Diamond, Pearl, Platinum, HeartGold or SoulSilver. Only shows when the game has a save the tools can read. |
 | `LOAD SAVE` | Puts another save file into the game. Your current save is kept as a dated copy. |
 | `RESTORE BACKUP` | Brings back one of the automatic save backups. |
 | `SAVE FOLDER` | Gives this game its own save folder, such as another emulator's. |
@@ -246,6 +247,8 @@ On a screen held upright the legend floats just above the bar of `GAMES`, `TOOLS
 With the touch screen, a tap on a game opens it straight away, and a long press opens its menu.
 
 Signed in to [ScreenScraper](#game-media-from-screenscraper), the other screen shows the game under the cursor: its box art, its logo, a screenshot or its video (after a moment), its facts and its story scrolling by. **X** swaps the two screens, the list and the game's media trading places.
+
+When the game has a save the [save tools](save-trade.md) can read, a save card takes the story's place, read from the save file itself: your trainer's name and ID, play time, money, badges, how many Pokémon your Pokédex has caught, and your party with their levels. Its buttons open the save in `SAVE EDITOR`, `TRADE SAVES`, `COLLECTION`, and `PAL PARK` or `POKé TRANSFER` where the game has them. With the buttons, B's menu has the same under `SAVE TOOLS`.
 
 Prefer the library without the cursor and legend? Turn off `DUAL-SCREEN LAUNCHER` in Settings, in the `LIBRARY` group.
 
