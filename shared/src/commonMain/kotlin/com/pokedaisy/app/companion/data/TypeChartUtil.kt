@@ -235,7 +235,9 @@ fun itemDescription(id: Int): String = when (activeGame) {
     GameKind.CRYSTAL_LEGACY -> activeGen2.pokedex?.gen2?.let { Gen2Dex.itemDescription(it, id) }.orEmpty()
     // Mystery Dungeon: the cart's own words, read once and cached (PmdArt.loadItemText).
     GameKind.PMD_RED, GameKind.PMD_SKY, GameKind.PMD_TIME, GameKind.PMD_DARKNESS -> PmdArt.itemDescription(id)
-    else -> RomItemText.description(id)
+    // The DS games': the cart's own bag text, read with its names (NdsArt.Names.itemText; a TM's is its move's). Until
+    // 1.7.0 beta 2 they had none: the bag showed "TM27" and nothing else (a player's report, Platinum).
+    else -> if (activeGame.isDsGame) NdsArt.names?.itemText(id).orEmpty() else RomItemText.description(id)
 }
 
 // Display order/labels for Item.pocket (POCKET_* in Telemetry.kt), matching

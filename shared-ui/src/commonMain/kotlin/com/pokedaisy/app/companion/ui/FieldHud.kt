@@ -1412,7 +1412,7 @@ private fun RepelSteps(p: HudParts, framed: Boolean = true, narrow: Boolean = fa
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(u * if (narrow) 2 else 3),
     ) {
-        HudItemIcon(spriteAsset("items", REPEL_ICON_ITEM), hudItemSize(p.m) * if (narrow) 1f else 1.25f)
+        HudItemIcon(spriteAsset("items", repelIconItem()), hudItemSize(p.m) * if (narrow) 1f else 1.25f)
         Column(verticalArrangement = Arrangement.spacedBy(u)) {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(u * 2)) {
                 GbaText("${p.repel}", if (low) ink.accent else ink.text, if (low) ink.accentShadow else ink.shadow, count)
@@ -1467,8 +1467,9 @@ private fun HuntCount(p: HudParts, framed: Boolean = true, narrow: Boolean = fal
 private fun huntShown(p: HudParts) = com.pokedaisy.app.companion.FlaggedFeatures.shinyHunt && p.style.shows(FieldHudPart.HUNT) &&
     com.pokedaisy.app.companion.ShinyHunts.active != null
 
-/** The plain REPEL's icon for the counter (the game doesn't keep which kind is working). */
-private const val REPEL_ICON_ITEM = 86
+/** The plain REPEL's icon for the counter (the game doesn't keep which kind is working): item 86 in the GBA games, 79
+ * in the DS games (their 86 is TinyMushroom, which the counter showed in Platinum: a player's report, 1.7.0 beta 1). */
+private fun repelIconItem() = if (com.pokedaisy.app.companion.data.activeGame.isDsGame) 79 else 86
 
 @Composable
 private fun BallCount(item: ItemView, m: GbaTextMetrics, text: GbaTextMetrics) {
