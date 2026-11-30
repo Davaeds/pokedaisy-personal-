@@ -255,6 +255,7 @@ internal val trCompanion: Map<String, Tr> = mapOf(
     "Key Items" to Tr(ja = "たいせつなもの", fr = "Objets rares", de = "Basis-Items", it = "Strum. base", es = "Obj. clave", br = "Itens-chave", pt = "Itens-chave", ko = "소중한 물건"),
     // Team Rocket Edition 2026's own pockets (pocketLabel).
     "Medicine" to Tr(ja = "くすり", fr = "Soins", de = "Medizin", it = "Medicine", es = "Medicinas", br = "Remédios", pt = "Remédios", ko = "회복약"),
+    "Mail" to Tr(ja = "メール", fr = "Lettres", de = "Briefe", it = "Lettere", es = "Cartas", br = "Cartas", pt = "Cartas", ko = "메일"),
     "Battle Items" to Tr(ja = "せんとうよう", fr = "Objets combat", de = "Kampf-Items", it = "Strum. lotta", es = "Obj. batalla", br = "Itens batalha", pt = "Itens batalha", ko = "배틀용 도구"),
     "Mega Stones" to Tr(ja = "メガストーン", fr = "Méga-Gemmes", de = "Mega-Steine", it = "Megapietre", es = "Megapiedras", br = "Megapedras", pt = "Megapedras", ko = "메가스톤"),
     "MEDICINE" to Tr(ja = "くすり", fr = "SOINS", de = "MEDIZIN", it = "MEDICINE", es = "MEDICINAS", br = "REMÉDIOS", pt = "REMÉDIOS", ko = "회복약"),
