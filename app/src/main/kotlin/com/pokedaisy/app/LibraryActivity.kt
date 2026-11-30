@@ -869,6 +869,13 @@ class LibraryActivity : ComponentActivity() {
                     },
                 )
             }
+            saveToolsFor?.let { (rom, tools) ->
+                OptionSelector(
+                    tr("SAVE TOOLS"), tools, tools.first(), { tr(it.label) }, m,
+                    onPick = { saveToolsFor = null; openSaveTool(rom, it) },
+                    onDismiss = { saveToolsFor = null },
+                )
+            }
             com.pokedaisy.app.companion.ui.LibraryNavigationDialogs(library, m, small)
 
             renaming?.let { rom ->
@@ -1400,6 +1407,10 @@ class LibraryActivity : ComponentActivity() {
                 add(RomMenuItem(tr("SAVE EDITOR"), LibraryIcons.Inventory2, opens = true) {
                     startActivity(Intent(this@LibraryActivity, SaveEditorActivity::class.java).putExtra(SaveEditorActivity.EXTRA_ROM, rom.absolutePath))
                 })
+                // With a save: every tool that opens it (TRADE SAVES, COLLECTION, PAL PARK / POKé TRANSFER) from here.
+                if (SavesLocation.saveFor(this@LibraryActivity, prefs, rom).isFile && SaveGlances.tools(rom).isNotEmpty()) {
+                    add(RomMenuItem(tr("SAVE TOOLS"), LibraryIcons.Inventory2, opens = true) { showSaveTools(rom) })
+                }
             }
             // This game's saves in a folder of its own (another emulator's), or back to the usual search.
             add(RomMenuItem(tr("SAVE FOLDER"), LibraryIcons.Folder, opens = true) {
@@ -1999,7 +2010,7 @@ class LibraryActivity : ComponentActivity() {
         get() = searching || pickingSort || addMenu || renaming != null || deleting != null || gameInfo != null || coverPickerFor != null ||
             pendingImport != null || patcher.flow.step != null || texturePack != null || wiiKeysFor != null || packView != null || saveImports.pending != null || saveImports.importing != null || backupPick != null || updates.release != null || crashAsk ||
             (expandIntro && !crashAsk) || customizeIntroShown || battleStyleIntroShown || ssIntroShown || whatsNewShown || supportShown || seasonalShown ||
-            raProxyAskShown
+            raProxyAskShown || saveToolsFor != null
 
     /** BACK for the library's windows (OptionOverlay & co.): the newest open one closes. */
     private val libraryBack = com.pokedaisy.app.companion.ui.CompanionBack()
@@ -2297,8 +2308,43 @@ class LibraryActivity : ComponentActivity() {
         LauncherMediaPane(
             launcher, GameMedia.root(this), ::coverFile, ::launcherFacts, m, small,
             video = launcherVideo,
+            glanceFor = launcherGlance,
+            onTool = ::openSaveTool,
         )
     }
+
+    /** The launcher's save card for a game (SaveGlances; ui-preview gives its own). */
+    internal var launcherGlance: (File) -> SaveGlance? = { SaveGlances.read(this, prefs, it) }
+
+    /** [tool] opened on [rom]'s save (SaveEditorActivity: that game already picked). */
+    private fun openSaveTool(rom: File, tool: SaveTool) {
+        val intent = Intent(this, SaveEditorActivity::class.java)
+        if (tool != SaveTool.COLLECTION) intent.putExtra(SaveEditorActivity.EXTRA_ROM, rom.absolutePath)
+        when (tool) {
+            SaveTool.EDITOR -> Unit
+            SaveTool.TRADE -> intent.putExtra(SaveEditorActivity.EXTRA_TRADE, true)
+            SaveTool.COLLECTION -> intent.putExtra(SaveEditorActivity.EXTRA_COLLECTION, true)
+            SaveTool.PAL_PARK -> intent.putExtra(SaveEditorActivity.EXTRA_PAL_PARK, true)
+            SaveTool.POKE_TRANSFER -> intent.putExtra(SaveEditorActivity.EXTRA_POKE_TRANSFER, true)
+        }
+        startActivity(intent)
+    }
+
+    /** SAVE TOOLS (a game's menu, when it has a save the tools read): its own list of [SaveTool]s, then the tool. */
+    private fun showSaveTools(rom: File) {
+        val tools = SaveGlances.tools(rom)
+        if (launcherOn) {
+            // The launcher's keys drive its own menus: SAVE TOOLS is one more of them.
+            launcher.menu = LauncherMenu(tr("SAVE TOOLS"), tools.map { tool: SaveTool ->
+                LauncherMenu.Item(tr(tool.label), LibraryIcons.Inventory2, false, true, null) { openSaveTool(rom, tool) }
+            })
+        } else {
+            saveToolsFor = rom to tools
+        }
+    }
+
+    /** SAVE TOOLS' pick-list in the classic library (the game, its tools). */
+    private var saveToolsFor by mutableStateOf<Pair<File, List<SaveTool>>?>(null)
 
     /** Plays a game's video in the media screen (null in ui-preview: no player there). */
     internal var launcherVideo: (@Composable (File, Modifier) -> Unit)? = { f, mod -> LauncherVideo(f, mod) }

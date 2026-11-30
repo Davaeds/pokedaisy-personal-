@@ -1634,7 +1634,8 @@ private fun coopSteps(): Map<String, com.pokedaisy.app.companion.coop.CoopPairin
 
 /** The launcher (a second screen, Settings > DUAL-SCREEN LAUNCHER on): [swapped] = the list on the
  * second screen; [media] = stand-in ScreenScraper media for two games; [signedIn] = an account. */
-fun launcher(swapped: Boolean = false, media: Boolean = true, signedIn: Boolean = true, second: Boolean = false, grid: Boolean = false): () -> (@Composable () -> Unit) {
+fun launcher(swapped: Boolean = false, media: Boolean = true, signedIn: Boolean = true, second: Boolean = false, grid: Boolean = false,
+             save: Boolean = false): () -> (@Composable () -> Unit) {
     val main = activity(start = true) {
         val ctx = android.content.Context()
         val prefs = Prefs(ctx)
@@ -1644,10 +1645,23 @@ fun launcher(swapped: Boolean = false, media: Boolean = true, signedIn: Boolean 
         if (signedIn) { prefs.screenScraperUser = "preview"; prefs.screenScraperPassword = "x" }
         if (media) fakeMedia(ctx)
         // Media or an account only mean something with ScreenScraper on; without either, the launcher players get now.
-        if (media || signedIn) withScreenScraper { LibraryActivity() }.apply { launcherVideo = null }
-        else LibraryActivity().apply { launcherVideo = null }
+        (if (media || signedIn) withScreenScraper { LibraryActivity() } else LibraryActivity()).apply {
+            launcherVideo = null
+            if (save) launcherGlance = { fakeGlance() }
+        }
     }
     return if (!second) main else ({ main(); com.pokedaisy.app.CapturedSecond.content!! })
+}
+
+/** A stand-in save card (the launcher's SaveGlance): a made-up trainer and the docs' invented creatures, never a real game's. */
+fun fakeGlance(): com.pokedaisy.app.SaveGlance {
+    fun icon(species: Int) = creatureIcon(species)?.let { File(it) }?.takeIf { it.isFile }
+        ?.let { com.pokedaisy.app.companion.ui.decodeImage(it.readBytes()) }
+    return com.pokedaisy.app.SaveGlance(
+        trainer = "DAISY", trainerId = 4821, playTime = "23:47", money = 48_210, badges = 5 to 8, dexCaught = 87,
+        party = listOf(4 to 36, 25 to 33, 7 to 34, 1 to 31, 133 to 29, 16 to 30).map { (s, lv) -> com.pokedaisy.app.GlanceMon(icon(s), lv, false) },
+        tools = listOf(com.pokedaisy.app.SaveTool.EDITOR, com.pokedaisy.app.SaveTool.TRADE, com.pokedaisy.app.SaveTool.COLLECTION, com.pokedaisy.app.SaveTool.PAL_PARK),
+    )
 }
 
 /**
@@ -3361,6 +3375,10 @@ fun main(args: Array<String>) {
         // The dual-screen launcher: the list on the top screen, the selected game's media on the bottom.
         Shot("launcher-main", tw, th, td, launcher()),
         Shot("launcher-second", bw, bh, bd, launcher(second = true)),
+        // A game with a save: its card (the trainer, the party, the save tools) in the story's place.
+        Shot("launcher-second-save", bw, bh, bd, launcher(second = true, save = true)),
+        // ... and on the wide top screen (SWAP): the card in the story's place.
+        Shot("launcher-main-swapped-save", tw, th, td, launcher(swapped = true, save = true)),
         Shot("launcher-second-down", bw, bh, bd, launcher(second = true)) { pressKey(android.view.KeyEvent.KEYCODE_DPAD_DOWN) },
         // Signed out, no media: the cover, the library's facts and how to get the rest.
         // ScreenScraper off (the release): the list alone on the main screen, no second screen and no SWAP.
