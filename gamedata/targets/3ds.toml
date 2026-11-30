@@ -950,6 +950,7 @@ parts = ['ram', 'foes', 'icons', 'dex', 'card', 'guide', 'battle', 'engine', 'bo
 
 [text.gaia_v3_2]
 species = 'speciesNamesGaia'
+moves = 'moveDataGaia'
 mapsecsRom = true
 
 [text.sword_shield]
