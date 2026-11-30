@@ -11,6 +11,9 @@
 
 #include "pd_tables.h"
 
+// The most map sections past FLY's table a game offers (pd_config.flyExtra).
+#define PD_FLY_EXTRA 24
+
 enum pd_game_kind {
     PD_GAME_NONE = 0,
     PD_GAME_FIRERED,  // FireRed and LeafGreen (LeafGreen runs as FireRed, like the app)
@@ -373,7 +376,8 @@ struct pd_config {
     uint32_t flyPartySlot, flyDestinations;
     int flyFirstMapsec, flyCount;
     uint32_t flyCrcs[9];
-    int flyTypes[4], flyExtra[4];
+    // flyExtra: the sections past the table's (Emerald's Battle Frontier; R.O.W.E. has 22), 0-terminated.
+    int flyTypes[4], flyExtra[PD_FLY_EXTRA];
     uint32_t flyHealTo, flyMapWarp, flyReturn, flySaveBlock2Ptr; // gSaveBlock2Ptr: playerGender at +8
     int flySpecial[4][2]; // {map section, heal location} taken before the table's
     int flyGenderMapsec, flyMaleHeal, flyFemaleHeal; // the home town: by the player's gender
