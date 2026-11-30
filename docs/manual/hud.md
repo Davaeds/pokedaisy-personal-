@@ -12,8 +12,6 @@ It's on by default. Turn it off, or change how it looks, in `HUD`, in the `ON TH
 
 On the Game Boy it shows in Red and Blue (the English, German, French, Italian and Spanish carts), Yellow (in every language), Yellow Legacy, Green (Translated), Gold, Silver, Crystal, Crystal Legacy, Crystal Clear and Polished Crystal (3.2.3, the normal build) too, with or without `EXPAND`. Those games have no pictures for their items, so the bag lists your items by name, the way their own bag does. In Gold, Silver and Crystal each kind of ball shows as the game throws it in battle, in its own colour (the blue ones a little lighter, so they stand out on the HUD). Red, Blue and Yellow throw every kind alike, so there the HUD colours each kind the way Crystal does, and the one ball Crystal doesn't have gets a camouflage pattern. In the others your balls show as a plain drawn ball with the count.
 
-PC fan games have it too (see [PC fan games](pc-games.md)): your team, the game's own Town Map around you, the bag and the wild Pokémon of the map you're on, every name and picture the game's own. There it shows while you walk around and steps aside while the game's menu, a message or a scene is up.
-
 ## What it shows
 
 | Part | What you see | Tap it to |
