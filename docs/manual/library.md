@@ -59,8 +59,6 @@ Down the left edge of the library are three buttons: `GAMES`, `TOOLS` and `SETTI
 | `POKé TRANSFER` | Sends six Pokémon from Diamond, Pearl, Platinum, HeartGold or SoulSilver to Black, White or their sequels, the way the Poké Transfer Lab does (see [Transfer to Black and White](save-trade.md#transfer-to-black-and-white)). |
 | `COLLECTION` | Every Pokémon in all your saves in one list, to search, sort and open, trade or send to Pal Park (see [Collection](save-trade.md#collection)). |
 
-Each PC fan game you've added has a card of its own among the tools: tap it to play (see [PC fan games](pc-games.md)).
-
 A green dot on `TOOLS` means one of them is new. `BACK` on the tools takes you back to your games.
 
 ![TOOLS open: a card for each tool, with its icon, its name and a line on what it does](shots/library-tools.png "The tools")

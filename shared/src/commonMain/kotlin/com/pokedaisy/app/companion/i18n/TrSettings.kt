@@ -609,8 +609,7 @@ internal val trSettings: Map<String, Tr> = mapOf(
     "More of the map around the game (not every game yet)" to Tr(ja = "まわりの マップも みえる(まだ いちぶの ゲームのみ)", fr = "Plus de carte autour du jeu (pas encore tous les jeux)", de = "Mehr Karte rund ums Spiel (noch nicht alle Spiele)", it = "Più mappa intorno al gioco (non ancora tutti i giochi)", es = "Más mapa alrededor del juego (aún no todos los juegos)", br = "Mais mapa em volta do jogo (ainda não em todos os jogos)", pt = "Mais mapa em volta do jogo (ainda não em todos os jogos)", ko = "게임 주변 지도를 더 보여 줘요 (아직 일부 게임만)"),
 
     // Footer
-    "POKéDAISY {0}  ·  by {1}" to Tr(ja = "POKéDAISY {0}  ·  さくしゃ {1}", fr = "POKéDAISY {0}  ·  par {1}", de = "POKéDAISY {0}  ·  von {1}", it = "POKéDAISY {0}  ·  di {1}", es = "POKéDAISY {0}  ·  por {1}", br = "POKéDAISY {0}  ·  por {1}", pt = "POKéDAISY {0}  ·  por {1}", ko = "POKéDAISY {0}  ·  제작 {1}"),
-    "Buy me a coffee" to Tr(ja = "コーヒーを ごちそうして", fr = "Offrez-moi un café", de = "Spendier mir einen Kaffee", it = "Offrimi un caffè", es = "Invítame a un café", br = "Me pague um café", pt = "Pague-me um café", ko = "커피 한 잔 사 주기"),
+    "Coffee" to Tr(ja = "コーヒー", fr = "Café", de = "Kaffee", it = "Caffè", es = "Café", br = "Café", pt = "Café", ko = "커피"),
     "No browser to open {0}" to Tr(ja = "{0} を ひらける ブラウザが ありません", fr = "Aucun navigateur pour ouvrir {0}", de = "Kein Browser zum Öffnen von {0}", it = "Nessun browser per aprire {0}", es = "No hay navegador para abrir {0}", br = "Nenhum navegador para abrir {0}", pt = "Nenhum navegador para abrir {0}", ko = "열 수 있는 브라우저가 없어요: {0}"),
 
     // RetroAchievements sign-in

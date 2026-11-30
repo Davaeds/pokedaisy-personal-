@@ -546,7 +546,7 @@ class LibraryActivity : ComponentActivity() {
         if (!updated) prefs.whatsNewSeen = BuildConfig.VERSION_NAME
 
         setContent {
-            AppTheme { com.pokedaisy.app.companion.ui.CompactTextOnSmallWindows {
+            AppTheme { com.pokedaisy.app.companion.ui.SnowOver { com.pokedaisy.app.companion.ui.CompactTextOnSmallWindows {
                 // The library's windows (INFO, RENAME, the pick-lists...) register their BACK here, as on the companion.
                 androidx.compose.runtime.CompositionLocalProvider(com.pokedaisy.app.companion.ui.LocalCompanionBack provides libraryBack) {
                     val s = setup
@@ -556,7 +556,7 @@ class LibraryActivity : ComponentActivity() {
                         else -> LibraryScreen()
                     }
                 }
-            } }
+            } } }
         }
 
         // Once ever, from the third open on and two days after the install: may we send crash reports?

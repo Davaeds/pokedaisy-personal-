@@ -289,7 +289,7 @@ icons from its folder (`pc_png.c`); `pc-companion-shot` draws its pages from a s
 `POCKET_PC_COMPANION=1`, `POCKET_PC_LOG` (with `POCKET_KEYS`; `save` / `load` press the state keys). A PC game's state is the 512 MB heap:
 `pc_state.c` writes it zstd-compressed (libzstd optional; ~100 MB), reads up to 1 GB, and REWIND is off for it; before it opens,
 `<saves>/mkxp-z/Saves/<game>/` is backed up into `pokedaisy-backups/mkxp-z/` (newest 10 distinct; a failed copy keeps it closed).
-**PC fan games in the app** (2026-11-17; `FeatureFlags.pcGames` on since 1.7.0 beta 2, the user's call 2026-11-30: `-Ppokedaisy.pcGames=false` builds without them, marker `pc-games`; the core downloads once, `NativePacks.PC_CORE`, hosted with beta 2's files):
+**PC fan games in the app** (2026-11-17; `FeatureFlags.pcGames` **off**: not launched yet, the user's call 2026-12-01, after it was on for beta 2 a day; `-Ppokedaisy.pcGames=true` / marker `pc-games`; the core downloads once, `NativePacks.PC_CORE`, which points at beta 2's files: move it to the release that launches them):
 `PcGameActivity` (its own screen, like LINK PLAY: no EmulatorEngine or HUD yet) runs the core on its GLSurfaceView's
 thread through `cpp/pk_pc.c` (libretro host, GLES 3.2 into our FBO, blitted to the view sharp: whole-number hard pixels, then smoothed the last step, `pk_pc_fit.h`; the mailbox read under the core lock) and `PcCore`.
 `PcGames`: the core from `<external files>/pc/cores/` copied into private files before `dlopen` (never bundled), games in `pc/games/`
@@ -308,7 +308,7 @@ says the player walks free (Scene_Map, no battle / message / running event, Scen
 from an older preload falls back to the scene's name), its WILD from the mailbox's `wild` (`HudWild.name` / `icon`), its minimap the
 game's Town Map (`PcTownMap`'s tile size and origin); the mailbox is read 4 times a second. The pad's B presses Windows' X and Escape at
 once: older engines (`PokeDaisyClassic`) read X as up while Escape is down (`hook_pad_cancel`; Insurgence's menu never opened from a pad).
-Texts in `TrPcGames.kt`; manual `docs/manual/pc-games.md` (NEW tag `PC_GAMES` on the TOOLS cards). EXPAND (`ASPECT` on it, set as the game starts) is the preload `linux/pc_games/pokedaisy_wide.rb`: inert as shipped (`ASPECT = nil`, the Linux host builds every preload in), written with the screen's aspect by `PcGames.installPreloads(wideAspect)`; it widens the game's screen while `Graphics.width` stays the game's, moves everything right by the margin and opens only the map's viewports (docs/specs/pc-fan-games.md's EXPAND). A resume state made at another width isn't loaded. The pad reaches the core as a PC keyboard: the app sends START as B's keys (the game's menu) and SELECT as Alt (the speed-up; `pcGameMask`, the companion preload's `hook_speedup` for Infinite Fusion's AUX1); the companion's SETTINGS is `PcGameActivity.pcSettings` (`shownRows`: the rows that work in a PC game).
+Texts in `TrPcGames.kt`; manual draft `docs/manual-drafts/pc-games.md` (back in drafts 2026-12-01: into `docs/manual/` with the HUD / library / EXPAND lines again when the flag goes; NEW tag `PC_GAMES` on the TOOLS cards). EXPAND (`ASPECT` on it, set as the game starts) is the preload `linux/pc_games/pokedaisy_wide.rb`: inert as shipped (`ASPECT = nil`, the Linux host builds every preload in), written with the screen's aspect by `PcGames.installPreloads(wideAspect)`; it widens the game's screen while `Graphics.width` stays the game's, moves everything right by the margin and opens only the map's viewports (docs/specs/pc-fan-games.md's EXPAND). A resume state made at another width isn't loaded. The pad reaches the core as a PC keyboard: the app sends START as B's keys (the game's menu) and SELECT as Alt (the speed-up; `pcGameMask`, the companion preload's `hook_speedup` for Infinite Fusion's AUX1); the companion's SETTINGS is `PcGameActivity.pcSettings` (`shownRows`: the rows that work in a PC game).
 
 ## Testing: quick by default, full runs only with the user's OK
 
@@ -495,7 +495,11 @@ Lunar New Year's dates are a table to 2035 (extend it then), Easter is computed.
 window (`seasonalThemeToAnnounce`, `Prefs.seasonalThemesShown` keyed `id:windowStart`; `SeasonalThemeWindow`: TRY IT / NO THANKS,
 after any update offer / WHAT'S NEW / support window). TRY IT or a pick remembers the theme before (`pickTheme`,
 `Prefs.themeBeforeSeasonal`); `loadTheme` (AppTheme, Library resume) puts it back once the dates are over (`themeToWear`).
-`ThemesTest`; ui-preview `-Ptheme=CHERRY` (any theme by English name) and `library-theme-*`, `library-seasonal-popup*`,
+CHRISTMAS (2026-12-01, the user's calls: more Christmasy, light by day) is a snowy page (DARK MODE's night at night) with red bands (`accentHue`), more pictures
+floating in turn (`ThemeSpec.moreMotifs`: tree, present, snowflake, ornament) and snow (`ThemeSpec.snow` -> `SnowFall`: pixel snowflake sprites made once with a soft shadow, in front of the
+content through `SnowOver`, which the library / Settings / save editor / CUSTOMIZE / launcher wrap their content in: never in a game,
+off with LIGHT COMPANION, no pointer input so taps go through; its own layer at 15 steps a second); `snow` also wears the logo as a
+snowflake (`AppLogo` -> `SnowLogo.kt`: `SNOW_LOGO_ROWS` in `SNOW_LOGO_PALETTE`, the logo's reds made ice blue, the user's pick; `drawModernSnowLogo`). `ThemesTest`; ui-preview `-Ptheme=CHERRY` (any theme by English name) and `library-theme-*`, `library-seasonal-popup*`,
 `settings-theme*` shots. A new theme: a `ThemeSpec` with a new id, its name's eight translations (TrSettings), the manual's
 THEME section and SETTING_KEYWORDS' "THEME" words.
 New screens should reuse these rather than

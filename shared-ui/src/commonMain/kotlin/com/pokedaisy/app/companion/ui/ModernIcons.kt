@@ -517,7 +517,10 @@ fun DrawScope.drawDiscordMark(ink: Color) {
 /** The PokeDaisy flower: the pixel one ([LOGO_ROWS]) in RETRO, its smooth twin ([drawModernLogo]) in MODERN. */
 @Composable
 fun AppLogo(modifier: Modifier = Modifier) {
-    if (modernView) Canvas(modifier) { drawModernLogo() } else PixelArt(LOGO_ROWS, LOGO_PALETTE, modifier)
+    // A snowy theme (CHRISTMAS) wears the flower as a snowflake (SnowLogo.kt).
+    val snow = com.pokedaisy.app.companion.ui.theme.AppColors.theme.snow
+    if (modernView) Canvas(modifier) { if (snow) drawModernSnowLogo() else drawModernLogo() }
+    else if (snow) PixelArt(SNOW_LOGO_ROWS, SNOW_LOGO_PALETTE, modifier) else PixelArt(LOGO_ROWS, LOGO_PALETTE, modifier)
 }
 
 /**
