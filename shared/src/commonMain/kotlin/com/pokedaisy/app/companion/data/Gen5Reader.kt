@@ -251,7 +251,7 @@ fun readGen5LivePartySlot(read: (Long, Int) -> ByteArray, cfg: Gen5Config, slot:
 
 /** Zone [zone]'s place name in the cart's own words, else the US game's. */
 fun Gen5Config.placeName(zone: Int): String? =
-    (if (this === GEN5_BLACK2_BOUNDLESS) BoundlessBlack2.data?.zonePlaces?.get(zone) else zonePlaceIds[zone])
+    (if (isBoundless) BoundlessBlack2.data?.zonePlaces?.get(zone) else zonePlaceIds[zone])
         ?.let { NdsArt.names?.place(it) } ?: zonePlaces[zone]
 
 /** Each party slot's last read that decoded ([readGen5Telemetry]). */
@@ -452,7 +452,7 @@ fun readGen5Telemetry(r: MemoryReader, cfg: Gen5Config): Telemetry {
     // The Town Map: the zone's place on it (a house or a cave's floor: its parent zone's), and which of its towns the
     // player has arrived at (the arrival flags from 2480; the game colours those).
     // Boundless Black 2's places are its cart's ([BoundlessBlack2.Data.townMapPlaces]), read when the game starts.
-    val boundless = if (cfg === GEN5_BLACK2_BOUNDLESS) BoundlessBlack2.data else null
+    val boundless = if (cfg.isBoundless) BoundlessBlack2.data else null
     val townPlaces = boundless?.townMapPlaces ?: cfg.townMapPlaces
     val town = (boundless?.townMapZones ?: cfg.townMapZones)?.getOrNull(zone)?.let { townPlaces.getOrNull(it) }
     val arrivals = if (boundless != null) progress?.let { p ->
@@ -608,19 +608,29 @@ val GEN5_WHITE2_REDUX = GEN5_WHITE2.copy(pokedexTables = POKEDEX_REDUX)
 
 /** Boundless Black 2 ([BoundlessBlack2]): Black 2's RAM, save pointers and code, species to 1085. Its DEX: the save's
  * own for retail's species, its own block for the ones it added ([Gen5ExtraDex]); its Town Map's places come from its
- * cart when the game starts ([BoundlessBlack2.Data.townMapPlaces]), so the config's stay empty. */
-val GEN5_BLACK2_BOUNDLESS = GEN5_BLACK2.copy(
+ * cart when the game starts ([BoundlessBlack2.Data.townMapPlaces]), so the config's stay empty. One config a build: its
+ * added code's buffers moved between them ([BoundlessBlack2.Build.ramShift]). */
+private fun gen5Boundless(build: BoundlessBlack2.Build) = GEN5_BLACK2.copy(
     pokedexTables = POKEDEX_BOUNDLESS, townMapPlaces = emptyList(), townMapZones = null, maxSpecies = BoundlessBlack2.LAST_SPECIES,
     extraDex = Gen5ExtraDex(
-        BoundlessBlack2.DEX_HEADER, "B2DEXEXT", BoundlessBlack2.DEX_DATA, BoundlessBlack2.DEX_SET_BYTES,
+        build.dexHeader, "B2DEXEXT", build.dexData, BoundlessBlack2.DEX_SET_BYTES,
         BoundlessBlack2.FIRST_NEW_SPECIES..BoundlessBlack2.LAST_SPECIES, BoundlessBlack2::nationalOf,
     ),
-    flagBanks = BoundlessBlack2.FLAG_BANKS,
+    flagBanks = build.flagBanks,
 )
+val GEN5_BLACK2_BOUNDLESS = gen5Boundless(BoundlessBlack2.V1_0)
+val GEN5_BLACK2_BOUNDLESS_V1_0_8 = gen5Boundless(BoundlessBlack2.V1_0_8)
+
+/** The config for Boundless Black 2's [build]. */
+fun gen5BoundlessConfig(build: BoundlessBlack2.Build?): Gen5Config =
+    if (build === BoundlessBlack2.V1_0_8) GEN5_BLACK2_BOUNDLESS_V1_0_8 else GEN5_BLACK2_BOUNDLESS
+
+/** Whether this is one of Boundless Black 2's configs. */
+val Gen5Config.isBoundless: Boolean get() = this === GEN5_BLACK2_BOUNDLESS || this === GEN5_BLACK2_BOUNDLESS_V1_0_8
 
 /** The Gen 5 config for [kind], or null. */
 fun gen5ConfigFor(kind: GameKind?, code: String = romGameCode): Gen5Config? = when {
-    boundlessBlack2 && kind == GameKind.BLACK2 -> GEN5_BLACK2_BOUNDLESS
+    boundlessBlack2 && kind == GameKind.BLACK2 -> gen5BoundlessConfig(BoundlessBlack2.build ?: BoundlessBlack2.data?.build)
     black2Redux && kind == GameKind.BLACK2 -> GEN5_BLACK2_REDUX
     black2Redux && kind == GameKind.WHITE2 -> GEN5_WHITE2_REDUX
     else -> gen5ConfigForRetail(kind, code)

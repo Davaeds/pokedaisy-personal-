@@ -924,11 +924,15 @@ class TelemetrySampler {
             SacredGold.matches { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }
         dsRedux = (code == Black2Redux.CODE_BLACK2 || code == Black2Redux.CODE_WHITE2) &&
             Black2Redux.matches { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }
-        dsBoundless = code == BoundlessBlack2.CODE &&
-            BoundlessBlack2.matches { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }
+        val boundlessBuild = if (code == BoundlessBlack2.CODE) {
+            BoundlessBlack2.buildOf { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }
+        } else null
+        dsBoundless = boundlessBuild != null
+        BoundlessBlack2.build = boundlessBuild
         when {
-            // Boundless Black 2 (its own game code, told by its header's ARM9 words): Black 2's reader, its cart's tables.
-            dsBoundless && NDS_SUPPORT -> { kind = GameKind.BLACK2; gen5Cfg = GEN5_BLACK2_BOUNDLESS }
+            // Boundless Black 2 (its own game code, told by its header's ARM9 words and their CRC: each build's own
+            // offsets): Black 2's reader, its cart's tables.
+            dsBoundless && NDS_SUPPORT -> { kind = GameKind.BLACK2; gen5Cfg = gen5BoundlessConfig(boundlessBuild) }
             // Pokémon Mystery Dungeon: Explorers of Sky (US): its own reader ([readPmdSkyTelemetry]), behind its flag.
             code == PmdSky.GAME_CODE && rev == 0 && PmdRed.enabled -> kind = GameKind.PMD_SKY
             // Explorers of Time / Darkness (US and Europe), the same way; the region picks the addresses (PmdTd.europe).

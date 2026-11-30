@@ -182,11 +182,13 @@ class SiteDataExportTest {
                     "\"word\": ${Black2Redux.SIG_WHITE2}, \"title\": ${q(GameTitles.BY_SHA1.getValue(Black2Redux.VOLT_WHITE2_V1_4_1_SHA1))}, " +
                     "\"version\": \"v1.4.1\"},\n" +
                     // Boundless Black 2 (BoundlessBlack2): a game code of its own, told by its header's ARM9 offset and
-                    // that ARM9's CRC32 (a later build with other code isn't v1.0).
-                    "    {\"code\": ${q(BoundlessBlack2.CODE)}, \"rev\": ${BoundlessBlack2.REV}, \"offset\": ${BoundlessBlack2.SIG_OFFSET}, " +
-                    "\"word\": ${BoundlessBlack2.SIG_ARM9_OFFSET}, \"crc\": {\"offset\": ${BoundlessBlack2.SIG_ARM9_OFFSET}, " +
-                    "\"size\": ${BoundlessBlack2.SIG_ARM9_SIZE}, \"value\": ${BoundlessBlack2.ARM9_CRC}}, " +
-                    "\"title\": ${q(GameTitles.BY_SHA1.getValue(BoundlessBlack2.V1_0_SHA1))}, \"version\": \"v1.0\"}",
+                    // that ARM9's CRC32, an entry a build (each build's code is its own).
+                    BoundlessBlack2.BUILDS.joinToString(",\n") { b ->
+                        "    {\"code\": ${q(BoundlessBlack2.CODE)}, \"rev\": ${BoundlessBlack2.REV}, \"offset\": ${BoundlessBlack2.SIG_OFFSET}, " +
+                            "\"word\": ${BoundlessBlack2.SIG_ARM9_OFFSET}, \"crc\": {\"offset\": ${BoundlessBlack2.SIG_ARM9_OFFSET}, " +
+                            "\"size\": ${BoundlessBlack2.SIG_ARM9_SIZE}, \"value\": ${b.arm9Crc}}, " +
+                            "\"title\": ${q(GameTitles.BY_SHA1.getValue(b.sha1))}, \"version\": ${q(b.version)}}"
+                    },
             )
             append("\n  ],\n")
             append("  \"titles\": {\n")

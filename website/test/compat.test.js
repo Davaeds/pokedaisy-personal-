@@ -143,6 +143,14 @@ test('DS: Boundless Black 2 by its code word and its ARM9\'s CRC-32', () => {
   const other = code.slice();
   other[10] ^= 1;
   assert.equal(dsHackOf(small, readHeader(cart(other)), cart(other)), undefined);
+  // Two builds under one header (v1.0, v1.0.8): each its own entry, told apart by the CRC alone.
+  const builds = data.dsHacks.filter((h) => h.code === 'IMWE');
+  assert.deepEqual(builds.map((h) => h.version), ['v1.0', 'v1.0.8']);
+  assert.equal(new Set(builds.map((h) => h.crc.value)).size, 2);
+  const newer = { ...hack, version: 'v1.0.8', crc: { ...hack.crc, value: crc32(other) } };
+  const both = { ...data, dsHacks: [hack, newer] };
+  assert.equal(dsHackOf(both, readHeader(cart(code)), cart(code)).version, boundless.version);
+  assert.equal(dsHackOf(both, readHeader(cart(other)), cart(other)).version, 'v1.0.8');
 });
 
 test('Game Boy: Yellow only', () => {

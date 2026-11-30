@@ -4006,7 +4006,8 @@ come from the cart's text as every DS cart's (Power-Up Punch in Comet Punch's sl
 GUIDE: their wild Pokémon and trainers are their own. The White 2 dump on this machine (`[b]`) has its DSi ARM9i's last
 byte (0x11824C37) at 0xFF; Volt White 2's patch reads it as 0x00 (its checksums only pass with that byte put back).
 
-**Boundless Black 2** (v1.0, SHA-1 `1db491164c7d9475bfd19dfcf328a710489a1981`; `BoundlessBlack2`, 2026-11-29): an xdelta
+**Boundless Black 2** (v1.0, SHA-1 `1db491164c7d9475bfd19dfcf328a710489a1981`; `BoundlessBlack2`, 2026-11-29; the offsets
+below are v1.0's, v1.0.8's are in its own part after them): an xdelta
 patch on the *clean* US / Europe Black 2 (CRC32 `D4427FD1`; the `[b]` dump without its DSi part can't make it: with the
 DSi binaries filled in from Black's, all windows but one pass and the game crashes at its first battle, where the clean
 dump keeps three stubs of overlay 167 that the `[b]` one has plain). The app builds it itself (PATCH A ROM, `XdeltaPatch`).
@@ -4079,6 +4080,34 @@ tried: DSperate, BananaDS.
   `pk_nds_call_keep_itcm` writes them back on the first frame no job is in there (after each job, a reset, a loaded
   state: an older build's damaged resume state heals too). `nds_dump`'s `itcmkeep FILE ADDR` does the same headless. A
   job of ours that writes past 0x01FFE000 (the Gen 5 bag helper, NO HMS NEEDED) would need the kept range widened.
+
+**Boundless Black 2 v1.0.8** (SHA-1 `381dba947f2f8b9429ac31a816cd5e72313e2550`, 2026-12-01; `BoundlessBlack2.V1_0_8`): the same
+patch kind on the same clean dump, the same header (title, code, ARM9 offset 0x1D0DA000 and size 0x900A4: the native
+`pk_nds_boundless_black2` takes it as is), but its added code rebuilt: the unpacked ARM9 is 0xD8 longer and everything in the
+added part moved. Each build is a `BoundlessBlack2.Build` told by its ARM9's CRC32 (`buildOf`; v1.0 `A36811EF`, v1.0.8
+`5790C029`) with its own offsets and its static buffers' shift; the reader's config is the build's (`gen5BoundlessConfig`;
+`Gen5Config.isBoundless` for the identity checks), the Poller sets `BoundlessBlack2.build` and the cart's tables keep theirs
+(`Data.build`). How it was mapped, the two unpacked ARM9s side by side:
+- every v1.0 table found again byte for byte, alone in the file: chart 0xADCB2 -> 0xADD26, added species 0xA3DD2 -> 0xA3E46,
+  machines 0xB0ADA -> 0xB0B52;
+- the item icons' list of ids without one is the exception: item 887 got an icon, so the list starts at 0xB07C4 and the
+  function walking it counts 287 (`movs #0x20; adds #0xFF` where v1.0 had `0x21B - 0xFB` = 288, read in the disassembly);
+- the static buffers moved 0x74 (the Pokédex block, both flag banks): every literal-pool word pointing at a v1.0 buffer has
+  the same count of words pointing at it + 0x74 in v1.0.8, the flag lookup (0x02203C90 now) is the same instructions with
+  those pool words changed, and the running game put Tepig's bits where they were computed;
+- the ITCM image is the ARM9's last 0x7E00 bytes in both (0xBB8DC -> 0xBB9B4); its 8 KB keep window matched the running
+  game's ITCM byte for byte, and again after PC anywhere's job.
+Retail's ARM9 part, the overlays' sizes and RAM addresses, the Town Map files, the text banks the DEX reads and the front
+pictures are unchanged; a few scripts, item 887's data and some encounter files changed (all read from the cart anyway).
+**The Pokédex block's header** (both builds): there are two "B2DEXEXT" headers, 0x100 and 0x80 before the bits. The second is
+written only by the save code, so after CONTINUE it's missing until the player saves in that session (checked on both builds;
+v1.0's fixtures had it because their game had just saved), and the added species' marks read blank meanwhile. The reader now
+checks the first (`Build.dexHeader`), which the game fills as it loads its block.
+v1.0's save loads in v1.0.8 with CONTINUE (its Pokédex block taken over). Checked headless on that save played on
+(`boundless_black2_v108*`): the field read, EXPAND's `widecheck` (the same counts as v1.0's at the same spot), the rival's battle
+and a FIGHT + move tap, PC anywhere with the ITCM put back, FLY to Accumula Town, WILD ENCOUNTERS OFF for 300 grass steps, an
+in-game save. Not tried on it: BAG / RUN / the switch from the battle buttons, Johto's FLY. The app's own patcher is checked by
+`XdeltaPatchTest.aRealDsPatchV108` when the patch is in `~/Downloads` and the clean dump in the `nds/` ROM folder.
 
 **GUIDE.** `scripts/gen_gen4_guide.py` writes `GuideGen4PlatinumGen.kt` / `GuideGen4HeartGoldGen.kt` from the decomps,
 numbers only: every map header's wild set (Platinum's grass with its day / night pair, HG / SS's per time of day and
