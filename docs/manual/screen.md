@@ -171,6 +171,8 @@ The first GBA had no light behind its screen. Light from the room went in throug
 
 They're drawn at the game's own pixel size and the game is shown at a whole-number scale inside them, so everything stays crisp (the game is a little smaller than without a frame).
 
+A frame needs room beside the game, so it isn't drawn while `ASPECT` is `EXPAND`, while the device is held upright, or in a DS game, whose screens fill the space themselves (`SIDE BARS` picks what's beside them). The companion's `OVERLAY` row is greyed out then and says why.
+
 ![The game inside the DAISY frame: a blue border with a dot pattern and the PokeDaisy flower beside the screen](shots/overlay-daisy.png)
 
 ### Your own RetroArch overlays

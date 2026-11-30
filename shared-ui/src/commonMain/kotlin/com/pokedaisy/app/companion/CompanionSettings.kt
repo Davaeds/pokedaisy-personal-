@@ -464,6 +464,8 @@ interface CompanionSettings : StoredCompanionSettings {
      * Imported in the top screen's Settings (a file picker); picked here, live. */
     val overlayChoices: List<Pair<String, String>> get() = emptyList()
     val overlay: String get() = ""
+    /** Why OVERLAY draws nothing right now (an English key: a DS game's layouts, EXPAND, a phone upright); null = it does. */
+    val overlayOff: String? get() = null
     val shadersBadge: String? get() = null
     val companionShadersBadge: String? get() = null
     val overlayBadge: String? get() = null

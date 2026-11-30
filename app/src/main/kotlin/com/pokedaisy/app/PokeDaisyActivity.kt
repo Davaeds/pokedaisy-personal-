@@ -2055,6 +2055,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override fun tryTip(tip: TipId) = this@PokeDaisyActivity.tryTip(tip)
         override val overlayChoices get() = com.pokedaisy.app.overlay.overlayChoices(overlayStore).map { (c, label) -> c.key to label }
         override val overlay get() = Prefs(this@PokeDaisyActivity).overlay
+        override val overlayOff get() = this@PokeDaisyActivity.overlayOff(stage.viewport)
         override fun setOverlay(key: String) {
             Prefs(this@PokeDaisyActivity).overlay = key
             runOnUiThread { syncGameScreen() }
@@ -4043,7 +4044,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // SCREEN > OVERLAY: not on a phone held upright, where the game is its own shape across the top, nor with
         // EXPAND, whose map fills the screen.
         // Nor on a DS game's layouts (DS LAYOUT), which put the game's own backdrop round it.
-        view.overlay = if (stageLayout.topAligned == true || aspect == GameAspect.WIDE || dsStageOn) null else when (val c = OverlayChoice.of(prefs.overlay)) {
+        view.overlay = if (overlayOff(stageLayout, aspect) != null) null else when (val c = OverlayChoice.of(prefs.overlay)) {
             OverlayChoice.None -> null
             is OverlayChoice.BuiltIn -> EmulatorView.OverlaySource.BuiltIn(c.style)
             is OverlayChoice.Imported -> overlayStore.get(c.id)?.let { EmulatorView.OverlaySource.Imported(it) }
@@ -4082,6 +4083,18 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
      * 3DS game that started with one surface (opened upright, then turned): Azahar draws both its screens on that one
      * for good, so they stay one picture, stacked, at the screen's height ([n3dsStacked]) - laid out as DS LAYOUT's two
      * boxes, they came out small in the first one with the second empty (a player's report, 1.7.0 beta 1). */
+    /** Why SCREEN > OVERLAY isn't drawn now (an English key for its row), null = it is: see [syncGameScreen]. */
+    private fun overlayOff(stageLayout: GameViewportView, aspect: GameAspect = effectiveAspect()): String? = when {
+        dsStageOn -> "Not on DS games yet: SIDE BARS sets what's beside the screens"
+        aspect == GameAspect.WIDE -> "Off while ASPECT is EXPAND"
+        stageLayout.topAligned == true -> "Off while the device is upright"
+        else -> null
+    }
+
+    /** ASPECT as the stage takes it: WIDE on a game EXPAND doesn't know is ORIGINAL. */
+    private fun effectiveAspect(): GameAspect =
+        Prefs(this).gameAspect.let { if (it == GameAspect.WIDE && wideGame == WideScreen.OFF) GameAspect.ORIGINAL else it }
+
     private val dsStageOn: Boolean
         get() = (romIsNds || romIs3ds) && secondScreen() == null && !debugMirror && !companionOverGame.value && foldActive == null &&
             resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_PORTRAIT &&
