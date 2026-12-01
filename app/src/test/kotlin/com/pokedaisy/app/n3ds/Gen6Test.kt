@@ -3,6 +3,7 @@ package com.pokedaisy.app.n3ds
 import com.pokedaisy.app.companion.data.RETAIL_ROM_DIR
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -273,5 +274,29 @@ class Gen6Test {
         assertEquals(24, mon.hp)
         assertEquals(24, mon.maxHp)
         assertEquals(listOf(Gen6Reader.BattleMove(33, 35, 35), Gen6Reader.BattleMove(45, 40, 40), Gen6Reader.BattleMove(22, 25, 25)), mon.moves)
+    }
+
+    /** The battle controller found by its shape at a menu ([Gen6Reader.battleUiAtMenu] / [Gen6Reader.battleUiCandidates]):
+     * the bytes n3ds_dump read at Y Legacy's 0x08515B00 in a New 3DS mode battle (2026-12-02), put in a window of other
+     * heap words; the bytes X's address holds there (other data) and an unopened controller don't count. */
+    @Test fun battleControllerFoundByItsShape() {
+        fun bytes(hex: String) = hex.split(' ').map { it.toInt(16).toByte() }.toByteArray()
+        val command = bytes("7c c1 56 08 d8 c2 56 08 00 00 00 00 7c c1 56 08 00 00 00 00 00 00 00 01")
+        val moves = bytes("7c c1 56 08 d8 c2 56 08 00 00 00 00 d8 c2 56 08 00 00 00 00 00 00 00 02")
+        assertTrue(Gen6Reader.battleUiAtMenu(command))
+        assertTrue(Gen6Reader.battleUiAtMenu(moves))
+        assertFalse(Gen6Reader.battleUiAtMenu(ByteArray(0x18)))
+        assertFalse(Gen6Reader.battleUiAtMenu(bytes("04 05 06 07 51 00 0f 00 12 13 14 1f 52 00 0f 00 08 09 0a 0b 53 00 0f 00")))
+        assertFalse(Gen6Reader.battleUiAtMenu(bytes("7c c1 56 08 d8 c2 56 08 00 00 00 00 7c c1 56 08 00 00 00 00 00 00 00 03")))
+        val from = 0x08515B00 - Gen6Reader.BATTLE_UI_SEARCH
+        val window = ByteArray(2 * Gen6Reader.BATTLE_UI_SEARCH)
+        // Heap pointers and small numbers everywhere else, as a heap has.
+        for (i in window.indices step 4) java.nio.ByteBuffer.wrap(window).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            .putInt(i, if (i % 8 == 0) 0x08500000 + i else i and 0xFF)
+        val at = 0x08515B00 + 0x1240 - from
+        command.copyInto(window, at)
+        assertEquals(listOf(0x08515B00 + 0x1240), Gen6Reader.battleUiCandidates(window, from))
+        moves.copyInto(window, at)
+        assertEquals(listOf(0x08515B00 + 0x1240), Gen6Reader.battleUiCandidates(window, from))
     }
 }

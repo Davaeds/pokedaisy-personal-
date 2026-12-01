@@ -369,6 +369,42 @@ object Gen6Reader {
         }
     }
 
+    /**
+     * [ui] (from [at]) is the battle's controller at a menu, as nothing else in the heap reads: the command and move
+     * panels two heap pointers apart, +8 zero, +0xC the one up (or none), +0x10 to +0x16 zero and +0x17 1 or 2. Until a
+     * battle has shown this at [Config.battleUi], the address isn't trusted ([findBattleUi]).
+     */
+    fun battleUiAtMenu(ui: ByteArray?, at: Int = 0): Boolean {
+        if (ui == null || ui.size < at + BATTLE_UI_BYTES) return false
+        val b = ByteBuffer.wrap(ui).order(ByteOrder.LITTLE_ENDIAN)
+        val command = b.getInt(at)
+        val moves = b.getInt(at + 4)
+        val up = b.getInt(at + 0xC)
+        val menu = ui[at + 0x17].toInt()
+        return inHeap(command) && inHeap(moves) && command != moves && b.getInt(at + 8) == 0 &&
+            (up == 0 || up == command || up == moves) && b.getInt(at + 0x10) == 0 &&
+            ui[at + 0x14].toInt() == 0 && ui[at + 0x15].toInt() == 0 && ui[at + 0x16].toInt() == 0 && (menu == 1 || menu == 2)
+    }
+
+    /** How far each way from [Config.battleUi] [findBattleUi] looks. */
+    const val BATTLE_UI_SEARCH = 0x40000
+
+    /**
+     * Where in [window] (the game's memory from [from]) a battle controller at a menu sits ([battleUiAtMenu]): the
+     * addresses. X / Y Legacy players' battles (1.7.0 beta 2, one of them a German game) showed no battle buttons with
+     * the controller mapped headless from an English one; in two Y Legacy battle dumps (headless, New 3DS mode, two
+     * wild battles on Route 2) this shape is found once within [BATTLE_UI_SEARCH] of the mapped address: at it.
+     */
+    fun battleUiCandidates(window: ByteArray, from: Int): List<Int> {
+        val out = ArrayList<Int>()
+        var i = (4 - (from and 3)) and 3
+        while (i + BATTLE_UI_BYTES <= window.size) {
+            if (window[i + 0x17].toInt().let { it == 1 || it == 2 } && battleUiAtMenu(window, i)) out += from + i
+            i += 4
+        }
+        return out
+    }
+
     /** Sun / Moon's battle state from [Config.battleMenu]'s and [Config.battleSubmenu]'s bytes. */
     fun battleInputSm(menu: Int, submenu: Int): Int = when (menu) {
         5 -> com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT

@@ -338,6 +338,13 @@ through ADD A ROM FILE) and builds the game from the player's own decrypted X / 
   bag; the player's moves at +0x116 with their PP. `N3dsBattleTaps`' X places hit FIGHT, the return arrow and BAG.
   Y Legacy, the same walk replayed: the controller at the same address, 1 at the command menu and 2 after FIGHT, its
   panel's two records the battlers (`Gen6Test.legacyConfigAndItsBattleBytes` pins X Legacy's bytes).
+  Players on 1.7.0 beta 2 still saw no battle buttons in X / Y Legacy (one a German game; English New 3DS mode runs,
+  headless 2026-12-02, found it at 0x08515B00 on two battles, so the language is the likely difference, not confirmed).
+  So a battle trusts the mapped address only once it shows a controller at a menu there
+  (`Gen6Reader.battleUiAtMenu`); until then the session looks for that shape within 256 KB each way, once a second,
+  each match checked by its panel pointing at two battlers' records (`N3dsSession.findBattleUi`), keeps the one place
+  that passes for the session's later battles and logs it (`battle controller at ...`). In both dumps the shape
+  occurs once in that window (`Gen6Test.battleControllerFoundByItsShape`).
   Y Legacy read at the same addresses on the same save (modules at 0x012BA000, the party's first record, the name,
   0x3D1, the zone, the root's pointer, the key items).
 - Its text, zones and icons are read from its own RomFS like X's (the hack changes text and zone files, not the icon

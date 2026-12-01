@@ -560,10 +560,22 @@ class N3dsSession(
     /** The scene thread's battle read: its controller, then (with a command panel) the two battlers' records; Sun /
      * Moon's from their menu bytes and their battler pointers ([Gen6Reader.Config.battleMenu]). */
     private fun readBattle(config: Gen6Reader.Config, battleModules: String?) {
+        if (battleModules == null) battleUiSure = false
+        if (battleUiAt == 0) battleUiAt = config.battleUi
         val now = when {
             battleModules == null -> null
             config.battleUi != 0 -> {
-                val ui = N3dsNative.readMemory(intArrayOf(config.battleUi, Gen6Reader.BATTLE_UI_BYTES))
+                var ui = N3dsNative.readMemory(intArrayOf(battleUiAt, Gen6Reader.BATTLE_UI_BYTES))
+                if (!battleUiSure) {
+                    if (Gen6Reader.battleUiAtMenu(ui)) battleUiSure = true
+                    else findBattleUi(config)?.let { found ->
+                        battleUiAt = found
+                        battleUiSure = true
+                        ui = N3dsNative.readMemory(intArrayOf(found, Gen6Reader.BATTLE_UI_BYTES))
+                    }
+                }
+                // Until the controller has shown a menu, what's at the address may be anything: no input read from it.
+                if (!battleUiSure) ui = null
                 val panel = Gen6Reader.commandPanel(ui)
                 val (player, foe) = if (panel != 0) battlers(config, panel + config.panelPlayer, panel + config.panelFoe)
                     else battle?.player to battle?.foe
@@ -587,6 +599,38 @@ class N3dsSession(
         battle = now
         ui.post { onBattle(now) }
         publishBattle()
+    }
+
+    /** Where the battle's controller is read ([Gen6Reader.Config.battleUi], or where [findBattleUi] found it: kept for the
+     * session's later battles), and whether this battle has shown a menu there yet. */
+    private var battleUiAt = 0
+    private var battleUiSure = false
+    private var battleUiSearchedAt = 0L
+
+    /**
+     * The controller looked for around [Gen6Reader.Config.battleUi] by its shape at a menu
+     * ([Gen6Reader.battleUiCandidates]), each place checked by its command panel pointing at two battlers' records: the
+     * one place that passes, else null. At most once a second (a battle's intro shows no menu for a few seconds).
+     */
+    private fun findBattleUi(config: Gen6Reader.Config): Int? {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - battleUiSearchedAt < BATTLE_UI_SEARCH_MS) return null
+        battleUiSearchedAt = now
+        val from = config.battleUi - Gen6Reader.BATTLE_UI_SEARCH
+        val window = N3dsNative.readMemory(intArrayOf(from, 2 * Gen6Reader.BATTLE_UI_SEARCH)) ?: return null
+        val size = Gen6Reader.battleMonBytes(config)
+        val found = Gen6Reader.battleUiCandidates(window, from).filter { at ->
+            val panel = Gen6Reader.commandPanel(window.copyOfRange(at - from, at - from + 4))
+            val ptrs = N3dsNative.readMemory(intArrayOf(panel + config.panelPlayer, 4, panel + config.panelFoe, 4))
+            if (ptrs == null || ptrs.size < 8) return@filter false
+            val b = java.nio.ByteBuffer.wrap(ptrs).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            listOf(b.getInt(0), b.getInt(4)).all { rec ->
+                Gen6Reader.inHeap(rec) && Gen6Reader.battleMon(N3dsNative.readMemory(intArrayOf(rec, size)), config.battleMovesAt) != null
+            }
+        }
+        if (found.size != 1) return null
+        Log.i(TAG, "battle controller at 0x%08X (mapped 0x%08X)".format(found[0], config.battleUi))
+        return found[0]
     }
 
     /** The battlers' records through the words at [playerAt] / [foeAt] (the last ones read where a word isn't one). */
@@ -808,6 +852,8 @@ class N3dsSession(
         private const val STICK_DEAD = 0.12f
         private const val SAMPLE_MS = 1000L
         private const val SCENE_MS = 100L
+        /** [findBattleUi] at most this often while a battle hasn't shown its controller. */
+        private const val BATTLE_UI_SEARCH_MS = 1000L
         /** The field's picture every this many scene reads (a second), at the 3DS's own top-screen size. */
         private const val FIELD_SHOT_EVERY = 10
         /** Scene reads the field must hold coming out of one of the game's screens (see the scene thread). */
