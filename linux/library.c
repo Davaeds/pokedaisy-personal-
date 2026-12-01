@@ -1199,6 +1199,13 @@ void library_tick(void) {
 
 /* ---- input ---- */
 
+// TOOLS' pages aren't in the desktop hosts yet: the notice names the one running (Windows builds this file too).
+#ifdef _WIN32
+#define TOOLS_SOON "Coming to the Windows version soon"
+#else
+#define TOOLS_SOON "Coming to the Linux version soon"
+#endif
+
 static void say(const char *text) {
   snprintf(notice, sizeof notice, "%s", pd_tr(text));
   noticeUntil = SDL_GetTicks() + 2500;
@@ -1545,7 +1552,7 @@ void library_keys(unsigned down) {
     if (down & LIB_DOWN)
       toolCursor = 1;
     if (down & LIB_A)
-      say("Coming to the Linux version soon");
+      say(TOOLS_SOON);
     if (down & LIB_LEFT)
       focus = F_RAIL, railCursor = P_TOOLS;
     if (down & LIB_B)
@@ -2439,7 +2446,7 @@ void library_pointer(int x, int y, bool click, int wheel) {
     } else if (h->action == LIB_HIT_TOOL) {
       toolCursor = h->arg;
       focus = F_GAMES;
-      say("Coming to the Linux version soon");
+      say(TOOLS_SOON);
     }
     return;
   }

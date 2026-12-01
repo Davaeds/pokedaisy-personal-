@@ -404,6 +404,7 @@
 "Sorted by last played" to Tr(fr = "Trié par dernière partie", de = "Nach zuletzt gespielt sortiert", it = "Ordinati per ultima partita", es = "Ordenados por última partida", br = "Ordenados por último jogado", pt = "Ordenados por último jogado"),
 "Sorted by date added" to Tr(fr = "Trié par date d'ajout", de = "Nach Hinzufügedatum sortiert", it = "Ordinati per data di aggiunta", es = "Ordenados por fecha de adición", br = "Ordenados por data de adição", pt = "Ordenados por data de adição"),
 "Coming to the Linux version soon" to Tr(fr = "Bientôt dans la version Linux", de = "Kommt bald in die Linux-Version", it = "In arrivo nella versione Linux", es = "Pronto en la versión de Linux", br = "Em breve na versão Linux", pt = "Em breve na versão Linux"),
+"Coming to the Windows version soon" to Tr(fr = "Bientôt dans la version Windows", de = "Kommt bald in die Windows-Version", it = "In arrivo nella versione Windows", es = "Pronto en la versión de Windows", br = "Em breve na versão Windows", pt = "Em breve na versão Windows"),
 // --- the desktop host's menu and notices (linux/main.c) ---
 "FAST FORWARD" to Tr(fr = "AVANCE RAPIDE", de = "VORSPULEN", it = "AVANTI VELOCE", es = "AVANCE RÁPIDO", br = "AVANÇO RÁPIDO", pt = "AVANÇO RÁPIDO"),
 "MODIFIER" to Tr(fr = "MODIFICATEUR", de = "UMSCHALTTASTE", it = "MODIFICATORE", es = "MODIFICADOR", br = "MODIFICADOR", pt = "MODIFICADOR"),
