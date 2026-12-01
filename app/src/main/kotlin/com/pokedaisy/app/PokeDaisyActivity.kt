@@ -1572,12 +1572,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // unseen 2 x 2 under the companion's differently shaped buttons.
         engine.battleCursorAddrs?.menus == BattleInputController.MenuCells.GEN3
 
-    /** HIDE BATTLE MENU on the Game Boy: English Crystal (rev 0 / 1 / Australia; the European carts' menus not checked yet),
-     * its menus found by their tiles in the finished frame (pk_wide_gb.c's gbmFinish) and its 2 x 2 steered by its menu
-     * read (GbPartySwitch). */
+    /** HIDE BATTLE MENU on the Game Boy: Gold, Silver and Crystal in English, German, French, Italian and Spanish (each
+     * checked headless), their menus found by their tiles in the finished frame (pk_wide_gb.c's gbmFinish, the action
+     * box's column the language's) and their 2 x 2 steered by its menu read (GbPartySwitch). */
     private fun gbBattleMenuHideSupported() = romIsGameBoy && romBlocked == null && ::engine.isInitialized &&
-        com.pokedaisy.app.companion.data.activeGame == com.pokedaisy.app.companion.data.GameKind.CRYSTAL &&
-        com.pokedaisy.app.companion.data.romLanguage == 'E' &&
+        com.pokedaisy.app.companion.data.activeGame.let {
+            it == com.pokedaisy.app.companion.data.GameKind.CRYSTAL || it == com.pokedaisy.app.companion.data.GameKind.GOLD ||
+                it == com.pokedaisy.app.companion.data.GameKind.SILVER
+        } &&
+        com.pokedaisy.app.companion.data.romLanguage in "EDFIS" &&
         engine.battleSwitchAddrs?.gb != null
 
     /** HIDE BATTLE MENU to the engine: only with the companion on the other screen, where its battle buttons are. The sign

@@ -2637,9 +2637,14 @@ static void gbmFinish(struct GBVideoRenderer* renderer) {
     if ((lcdc & 0x20) && io[GB_REG_WY] < 144 && io[GB_REG_WX] < 167) { gbmWhy = 1; return; }
     const uint8_t* map = (const uint8_t*) gb->video.vram + ((lcdc & 0x08) ? 0x1C00 : 0x1800);
     gbmWhy = 0;
-    bool action = gbmCell(map, 0, 12) == 0x79 && gbmCell(map, 8, 12) == 0x79 && gbmCell(map, 19, 12) == 0x7B
-        && gbmCell(map, 0, 17) == 0x7D && gbmCell(map, 8, 17) == 0x7D && gbmCell(map, 19, 17) == 0x7E
-        && gbmCell(map, 8, 13) == 0x7C && gbmCell(map, 8, 14) == 0x7C && gbmCell(map, 8, 15) == 0x7C && gbmCell(map, 8, 16) == 0x7C;
+    // The action menu's box: its left side's column is the language's (English / Italian 8, French / Spanish 6, German 4:
+    // the words' lengths), found as the column whose ┌ │ │ │ │ └ stand inside the text box's row 12-17.
+    int menuLeft = 0;
+    if (gbmCell(map, 0, 12) == 0x79 && gbmCell(map, 19, 12) == 0x7B && gbmCell(map, 0, 17) == 0x7D && gbmCell(map, 19, 17) == 0x7E)
+        for (int c = 18; c >= 2 && !menuLeft; c--)
+            if (gbmCell(map, c, 12) == 0x79 && gbmCell(map, c, 17) == 0x7D && gbmCell(map, c, 13) == 0x7C && gbmCell(map, c, 14) == 0x7C
+                && gbmCell(map, c, 15) == 0x7C && gbmCell(map, c, 16) == 0x7C) menuLeft = c;
+    bool action = menuLeft > 0;
     // The move menu's TYPE box over the player's picture, by its top rows alone: Crystal copies its screen into VRAM a
     // third at a time, so for a frame or two going in or out the rows below are still the other menu's.
     // The frame can also show it before the map has it at the frame's end, or after the map has dropped it (the copy
@@ -2648,7 +2653,7 @@ static void gbmFinish(struct GBVideoRenderer* renderer) {
         (gbmCell(map, 0, 8) == 0x79 && gbmCell(map, 10, 8) == 0x7B && gbmCell(map, 0, 9) == 0x7C && gbmCell(map, 10, 9) == 0x7C)
         || (gbmCell(map, 0, 12) == 0x79 && gbmSameCell(r, 0, 8, 0, 12) && gbmSameCell(r, 10, 8, 19, 12)));
     if (action && !moves) {
-        for (int c = 8; c <= 18; c++) {
+        for (int c = menuLeft; c <= 18; c++) {
             gbmCopyCell(r, c, 12, 2, 12);
             for (int row = 13; row <= 16; row++) gbmCopyCell(r, c, row, 2, 14);
             gbmCopyCell(r, c, 17, 2, 17);
