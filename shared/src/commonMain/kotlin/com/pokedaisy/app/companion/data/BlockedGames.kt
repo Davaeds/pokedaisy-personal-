@@ -42,7 +42,40 @@ object BlockedGames {
         action = BlockedAction("OPEN DISCORD", "https://discord.com/invite/cvTmRWa98N"),
     )
 
-    val ALL: List<BlockedGame> = listOf(GHOST_GREY)
+    /** The Recharged games' developer asked for them to be removed (GitHub #1542 and Discord, 2026-11-27); one reason and
+     * link for both. Recharged Pink / Crystal, Unova Emerald and Emerald Cross were never supported (no hashes known). */
+    private const val RECHARGED_REASON = "Recharged's developer asked for it to be removed from PokéDaisy. If you'd like it " +
+        "supported again, please contact the Recharged developer on their Discord."
+    private val RECHARGED_DISCORD = BlockedAction("OPEN DISCORD", "https://discord.com/invite/5vGFzj9qKv")
+
+    val RECHARGED_EMERALD = BlockedGame(
+        title = "RECHARGED EMERALD",
+        sha1s = setOf(
+            TelemetrySampler.RECHARGED_EMERALD_V2_2_5_SHA1,
+            TelemetrySampler.RECHARGED_EMERALD_V2_2_8_SHA1,
+            TelemetrySampler.RECHARGED_EMERALD_REBALANCED_V2_2_8_SHA1,
+        ),
+        crc32s = setOf("22fa2e36", "7a807544", "ea67c0a9"),   // v2.2.5, v2.2.8, Rebalanced v2.2.8
+        sizes = setOf(0x1000000L),
+        reason = RECHARGED_REASON,
+        action = RECHARGED_DISCORD,
+    )
+
+    val RECHARGED_YELLOW = BlockedGame(
+        title = "RECHARGED YELLOW",
+        sha1s = setOf(
+            TelemetrySampler.RECHARGED_YELLOW_V1_8_0_SHA1,
+            TelemetrySampler.RECHARGED_YELLOW_V1_9_0_SHA1,
+            TelemetrySampler.RECHARGED_YELLOW_V1_9_4_SHA1,
+            TelemetrySampler.RECHARGED_YELLOW_V1_9_7_SHA1,
+        ),
+        crc32s = setOf("ceffa1f8", "e79d5999", "1ce28628", "def0f69e"),   // v1.8.0, v1.9.0, v1.9.4, v1.9.7
+        sizes = setOf(0x1000000L),
+        reason = RECHARGED_REASON,
+        action = RECHARGED_DISCORD,
+    )
+
+    val ALL: List<BlockedGame> = listOf(GHOST_GREY, RECHARGED_EMERALD, RECHARGED_YELLOW)
 
     private val bySha1: Map<String, BlockedGame> = ALL.flatMap { g -> g.sha1s.map { it.lowercase() to g } }.toMap()
 

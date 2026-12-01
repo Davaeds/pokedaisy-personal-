@@ -200,20 +200,6 @@ val AREA_MAP_TABLES: Map<Long, AreaMapTables> by lazy {
         0xad252fd3L to AreaMapTables(0x0883937CL, 0x0L, listOf(128, 118, 23, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 111, 61, 89, 2, 1, 13, 1, 1, 3, 13), 512, 2048, 6, -1, 16, 0xFFF),
         // Pokemon Radical Red (v4.1).gba
         0xfba55dd8L to AreaMapTables(0x083526A8L, 0x0L, listOf(5, 130, 65, 66, 4, 6, 8, 10, 6, 8, 20, 10, 8, 2, 10, 4, 2, 2, 2, 1, 1, 2, 2, 3, 2, 3, 2, 1, 1, 1, 1, 7, 5, 5, 8, 8, 5, 5, 1, 1, 1, 2, 1), 640, 640, 7, 26, 16, 0x3FF),
-        // Pokemon Recharged Emerald (v2.2.5).gba
-        0x22fa2e36L to AreaMapTables(0x08B346B8L, 0x0L, listOf(57, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1), 512, 512, 6, -1, 16, 0x3FF),
-        // Pokemon Recharged Emerald (v2.2.8).gba
-        0x7a807544L to AreaMapTables(0x08B36350L, 0x0L, listOf(57, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1), 512, 512, 6, -1, 16, 0x3FF),
-        // Pokemon Recharged Emerald Rebalanced (v2.2.8).gba
-        0xea67c0a9L to AreaMapTables(0x08B38104L, 0x0L, listOf(57, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1), 512, 512, 6, -1, 16, 0x3FF),
-        // Pokemon Recharged Yellow (v1.8.0).gba
-        0xceffa1f8L to AreaMapTables(0x08A356F0L, 0x0L, listOf(5, 123, 66, 66, 4, 6, 8, 10, 6, 9, 20, 10, 8, 2, 10, 4, 2, 2, 2, 1, 1, 2, 2, 3, 2, 3, 2, 1, 1, 7, 6, 5, 8, 8, 5, 5, 1, 1, 1, 2, 1, 63, 15, 15), 640, 640, 7, 26, 24, 0x3FF),
-        // Pokemon Recharged Yellow (v1.9.0).gba
-        0xe79d5999L to AreaMapTables(0x08A35758L, 0x0L, listOf(5, 123, 66, 66, 4, 6, 8, 10, 6, 9, 20, 10, 8, 2, 10, 4, 2, 2, 2, 1, 1, 2, 2, 3, 2, 3, 2, 1, 1, 7, 6, 5, 8, 8, 5, 5, 1, 1, 1, 2, 1, 63, 15, 15), 640, 640, 7, 26, 24, 0x3FF),
-        // Pokemon Recharged Yellow (v1.9.4).gba
-        0x1ce28628L to AreaMapTables(0x08B16238L, 0x0L, listOf(7, 123, 66, 66, 4, 6, 8, 10, 6, 9, 20, 10, 8, 2, 10, 4, 2, 2, 2, 1, 1, 2, 2, 3, 2, 3, 2, 1, 1, 7, 6, 5, 8, 8, 5, 5, 1, 1, 1, 2, 1, 63, 15, 15), 640, 640, 7, 26, 24, 0x3FF),
-        // Pokemon Recharged Yellow (v1.9.7).gba
-        0xdef0f69eL to AreaMapTables(0x08B3F134L, 0x0L, listOf(7, 123, 66, 66, 4, 6, 8, 10, 6, 9, 20, 10, 8, 2, 10, 4, 2, 2, 2, 1, 1, 2, 2, 3, 2, 3, 2, 1, 1, 7, 6, 5, 8, 8, 5, 5, 1, 1, 1, 2, 1, 63, 15, 15), 640, 640, 7, 26, 24, 0x3FF),
         // Pokemon RecordKeepers (v1.2.1).gba
         0xfc3eb738L to AreaMapTables(0x09316A58L, 0x0L, listOf(19, 58, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1), 512, 512, 6, -1, 16, 0x3FF),
         // Pokemon Rhythm (v1.4.0).gba

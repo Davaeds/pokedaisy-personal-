@@ -64,12 +64,14 @@ class RomFolderTest {
             "#supported\t0",
             "/storage/emulated/0/ROMs/gba/FireRed.gba\t16777216\t1700000000000\t1",
             "/storage/emulated/0/ROMs/gba/Big Hack.gba\t33554432\t1700000000000\t1",
+            "/storage/emulated/0/ROMs/gbc/Crystal.gbc\t2097152\t1700000000000\t1",
             "/storage/emulated/0/ROMs/nds/HeartGold.nds\t134217728\t1700000000000\t1",
         )
         val kept = RomFolder.cachedPaths(oldCache)
-        assertTrue("/storage/emulated/0/ROMs/gba/FireRed.gba" in kept)
+        assertTrue("/storage/emulated/0/ROMs/gbc/Crystal.gbc" in kept)
         assertTrue("/storage/emulated/0/ROMs/nds/HeartGold.nds" in kept)
-        // 32 MB: a blocked game's size, so it's checked again.
+        // 32 MB (Ghost Grey) and 16 MB (Recharged): a blocked game's size, so they're checked again.
         assertFalse("/storage/emulated/0/ROMs/gba/Big Hack.gba" in kept)
+        assertFalse("/storage/emulated/0/ROMs/gba/FireRed.gba" in kept)
     }
 }
