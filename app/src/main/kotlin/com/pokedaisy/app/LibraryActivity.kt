@@ -424,7 +424,7 @@ class LibraryActivity : ComponentActivity() {
         val rom = pendingCoverTarget
         pendingCoverTarget = null
         // The picked photo decoded, cropped and written off the UI thread (a phone photo is tens of MB of pixels).
-        if (uri != null && rom != null) whileWorking({ setManualCover(rom, uri) }) { bump() } else bump()
+        if (uri != null && rom != null) whileWorking({ setManualCover(rom, uri) }) { coverChanged() } else bump()
     }
 
     private var revision by mutableStateOf(0)
@@ -1767,7 +1767,7 @@ class LibraryActivity : ComponentActivity() {
                 if (ok) {
                     prefs.setRomCoverManual(rom, true)
                     coverPickerFor = null
-                    bump()
+                    coverChanged()
                 } else {
                     coverError = tr("COULDN'T DOWNLOAD THAT ONE - TRY ANOTHER")
                 }
@@ -1894,8 +1894,15 @@ class LibraryActivity : ComponentActivity() {
     private fun resetCover(rom: File) {
         prefs.setRomCoverManual(rom, false)
         coverFile(rom).delete()
-        bump()
+        coverChanged()
         generateAutoCoverAsync(rom)
+    }
+
+    /** A cover picked or reset: the list and the launcher's media screen, which caches a game's media until told
+     * (its box art showed ScreenScraper's after REPLACE COVER, the list the new one). */
+    private fun coverChanged() {
+        launcher.mediaChanged()
+        bump()
     }
 
     /** Center-crops [src] to [ICON_ASPECT] (never upscales), then caps the
@@ -2364,6 +2371,7 @@ class LibraryActivity : ComponentActivity() {
             video = launcherVideo,
             glanceFor = launcherGlance,
             onTool = ::openSaveTool,
+            manualCover = { prefs.romCoverManual(it.name) },
         )
     }
 

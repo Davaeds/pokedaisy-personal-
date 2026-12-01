@@ -277,17 +277,20 @@ class LoadedMedia(
     val info: GameMedia.Info?,
 ) {
     companion object {
-        /** Blocking: decodes [rom]'s media files, each scaled down (by halves) to about [maxSide] px. */
-        fun load(root: File, rom: File, coverFile: File, maxSide: Int = 960): LoadedMedia {
+        /** Blocking: decodes [rom]'s media files, each scaled down (by halves) to about [maxSide] px. [manualCover]: the
+         * player picked the library cover themselves (REPLACE COVER), so it is the box art here too, over ScreenScraper's
+         * (a hack matched by its base game kept that game's box on the media screen: Monomyth's Emerald). */
+        fun load(root: File, rom: File, coverFile: File, manualCover: Boolean = false, maxSide: Int = 960): LoadedMedia {
             fun img(kind: GameMedia.Kind) = GameMedia.existing(root, rom, kind)?.let { decode(it, maxSide) }
+            val cover = coverFile.takeIf { it.isFile && it.length() > 0 }?.let { decode(it, maxSide) }
             return LoadedMedia(
-                box = img(GameMedia.Kind.BOX) ?: img(GameMedia.Kind.BOX_3D),
+                box = cover.takeIf { manualCover } ?: img(GameMedia.Kind.BOX) ?: img(GameMedia.Kind.BOX_3D),
                 screenshot = img(GameMedia.Kind.SCREENSHOT),
                 title = img(GameMedia.Kind.TITLE),
                 wheel = img(GameMedia.Kind.WHEEL),
                 fanart = img(GameMedia.Kind.FANART),
                 cart = img(GameMedia.Kind.CART),
-                cover = coverFile.takeIf { it.isFile && it.length() > 0 }?.let { decode(it, maxSide) },
+                cover = cover,
                 video = GameMedia.existing(root, rom, GameMedia.Kind.VIDEO),
                 info = GameMedia.info(root, rom)?.takeIf { it.found },
             )
@@ -362,6 +365,8 @@ fun LauncherMediaPane(
     glanceFor: (File) -> SaveGlance? = { null },
     /** A card's tool button. */
     onTool: (File, SaveTool) -> Unit = { _, _ -> },
+    /** The player picked this game's cover themselves (it then stands in for ScreenScraper's box art). */
+    manualCover: (File) -> Boolean = { false },
 ) {
     val rom = state.current
     Box(modifier.fillMaxSize().background(OptionColors.imageWell)) {
@@ -373,12 +378,12 @@ fun LauncherMediaPane(
             val generation = state.mediaGeneration
             // Keyed on the files' times: a fetch that landed reloads, a mere revisit is a cache hit.
             val key = remember(game, generation) {
-                "${game.absolutePath}#${GameMedia.dir(mediaRoot, game).lastModified()}#${coverFor(game).lastModified()}"
+                "${game.absolutePath}#${GameMedia.dir(mediaRoot, game).lastModified()}#${coverFor(game).lastModified()}#${manualCover(game)}"
             }
             val media by produceKeyedState(state.cached(key), key) {
                 if (value == null) {
                     value = withContext(Dispatchers.IO) {
-                        LoadedMedia.load(mediaRoot, game, coverFor(game)).also { state.remember(key, it) }
+                        LoadedMedia.load(mediaRoot, game, coverFor(game), manualCover(game)).also { state.remember(key, it) }
                     }
                 }
             }
