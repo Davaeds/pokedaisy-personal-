@@ -737,16 +737,26 @@ private class Gen4BattleRead(
  * (headless on HeartGold: 1, 4, 8, 10) - and the touch screen's panel has to be drawn for a pick to land. Anything
  * else in a battle is BUSY; no battle is NONE.
  */
-fun readGen4BattleInput(r: MemoryReader, b: Gen4Battle): Int {
-    if (b.offBattleInput == 0) return BATTLE_INPUT_NONE
-    val bs = gen4BattleSystem(r, b) ?: return BATTLE_INPUT_NONE
+fun readGen4BattleInput(r: MemoryReader, b: Gen4Battle): Int = readGen4BattleInputAt(r, b).second
+
+/**
+ * [readGen4BattleInput] with the player's battler the game is asking ([BATTLE_POS_PLAYER_LEFT], or
+ * [BATTLE_POS_PLAYER_RIGHT] in a double battle once the first has picked: BattleContext.curCommandState holds a byte a
+ * battler, and the second stays at INIT until the first is END). BATTLE BUTTONS' strip showed the first Pokemon's
+ * moves and name again for the second (a player's report, 1.7.0 beta 1).
+ */
+fun readGen4BattleInputAt(r: MemoryReader, b: Gen4Battle): Pair<Int, Int> {
+    if (b.offBattleInput == 0) return BATTLE_POS_PLAYER_LEFT to BATTLE_INPUT_NONE
+    val bs = gen4BattleSystem(r, b) ?: return BATTLE_POS_PLAYER_LEFT to BATTLE_INPUT_NONE
     val ctx = u32(r.readCoreMemory(bs + b.offBattleCtx, 4), 0)
-    if (!inMain(ctx)) return BATTLE_INPUT_NONE
+    if (!inMain(ctx)) return BATTLE_POS_PLAYER_LEFT to BATTLE_INPUT_NONE
     val head = r.readCoreMemory(ctx, b.offCommand + 4)
-    if (u32(head, b.offCommand) != GEN4_COMMAND_SELECTING) return BATTLE_INPUT_BUSY
+    if (u32(head, b.offCommand) != GEN4_COMMAND_SELECTING) return BATTLE_POS_PLAYER_LEFT to BATTLE_INPUT_BUSY
     val input = u32(r.readCoreMemory(bs + b.offBattleInput, 4), 0)
     val shown = inMain(input) && inMain(u32(r.readCoreMemory(input + b.offPanelShown, 4), 0))
-    return when (u8(head, 0)) {
+    val battler = if (u8(head, BATTLE_POS_PLAYER_LEFT) !in 1..10 && u8(head, BATTLE_POS_PLAYER_RIGHT) in 1..10) BATTLE_POS_PLAYER_RIGHT
+        else BATTLE_POS_PLAYER_LEFT
+    return battler to when (u8(head, battler)) {
         1, 2 -> if (shown) BATTLE_INPUT_ACTION_SELECT else BATTLE_INPUT_BUSY
         3, 4 -> if (shown) BATTLE_INPUT_MOVE_SELECT else BATTLE_INPUT_BUSY
         7, 8 -> BATTLE_INPUT_BAG_OPEN
@@ -1028,6 +1038,7 @@ fun readGen4Telemetry(r: MemoryReader, cfg: Gen4Config): Telemetry {
         (((w ushr 18) and 0x7F).toInt() shl 2) or ((w ushr 27) and 3).toInt()
     } else null
     // The foe that's out, by its personality among the foe's party (no slot index to read).
+    val gen4Input = if (battle != null) cfg.battle?.let { readGen4BattleInputAt(r, it) } else null
     val foePid = battle?.personalities?.getOrNull(BATTLE_POS_OPPONENT_LEFT)
     val enemyActive = battle?.foes?.indexOfFirst { it.personality == foePid } ?: -1
     return Telemetry(
@@ -1036,7 +1047,8 @@ fun readGen4Telemetry(r: MemoryReader, cfg: Gen4Config): Telemetry {
         // The battle type's trainer bit (BOSS RETRY, SHINY ALERT's count, NUZLOCKE).
         isTrainerBattle = battle?.trainer,
         isDoubleBattle = battle?.doubles == true,
-        battleInputState = if (battle != null) cfg.battle?.let { readGen4BattleInput(r, it) }
+        battleActiveBattler = gen4Input?.first ?: BATTLE_POS_PLAYER_LEFT,
+        battleInputState = if (battle != null) gen4Input?.second
             ?: cfg.managedBattle?.let { readManagedBattleInput(r, it) } ?: BATTLE_INPUT_NONE else BATTLE_INPUT_NONE,
         mapGroup = 0,
         mapNum = mapHeader,
