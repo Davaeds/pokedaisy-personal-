@@ -151,6 +151,9 @@ data class Gen5Battle(
     /** The main module's client 0 (the player's) and its adapter's command byte (3 while the player chooses, 5 a fainted
      * Pokémon's party, 7 a prompt, 8 the turn playing). */
     val offClient: Int = 0x10,
+    /** The client's BTL_POKEPARAM the game is asking for a command ([readGen5BattleInputAt]): member 0, then in a double
+     * battle member 1 once the first has picked (White headless, a player's double battle state: Audino, then Patrat). */
+    val offAsking: Int = 0x08,
     val offAdapter: Int = 0x50,
     val offAdapterCommand: Int = 0x0F,
     /** The touch screen ([readGen5BattleInput]): client -> btlv_core -> btlv_scd -> btlv_input (the heap names their source
@@ -173,7 +176,32 @@ data class Gen5Battle(
  * the commands / the moves once their panel has slid in (it takes no touch before), the bag / the party by the screen the panel opened; command 5
  * is a fainted Pokémon's party. Anything else in a battle is BUSY; no battle is NONE.
  */
-fun readGen5BattleInput(r: MemoryReader, b: Gen5Battle): Int {
+fun readGen5BattleInput(r: MemoryReader, b: Gen5Battle): Int = readGen5BattleInputAt(r, b).second
+
+/**
+ * [readGen5BattleInput] with the player's battler the game is asking ([BATTLE_POS_PLAYER_LEFT], or
+ * [BATTLE_POS_PLAYER_RIGHT] in a double battle once the first has picked: the client's [Gen5Battle.offAsking] is the
+ * battle party's member 1 then). BATTLE BUTTONS' strip showed the first Pokemon's moves again for the second (a player's
+ * report, 1.7.0 beta 1; the Gen 4 games' was fixed before).
+ */
+fun readGen5BattleInputAt(r: MemoryReader, b: Gen5Battle): Pair<Int, Int> =
+    gen5AskingBattler(r, b) to readGen5BattleInputState(r, b)
+
+private fun gen5AskingBattler(r: MemoryReader, b: Gen5Battle): Int {
+    fun p(a: Long) = u32(r.readCoreMemory(a, 4), 0)
+    val gs = p(b.gameSystemPtr)
+    val ps = if (inMain(gs)) p(gs + b.offProcSys) else 0
+    val proc = if (inMain(ps)) p(ps + b.offCurrentProc) else 0
+    if (!inMain(proc) || p(proc + b.offProcOverlay) != b.battleOverlay.toLong()) return BATTLE_POS_PLAYER_LEFT
+    val main = p(proc + b.offProcWork)
+    val client = if (inMain(main)) p(main + b.offClient) else 0
+    if (!inMain(client)) return BATTLE_POS_PLAYER_LEFT
+    val asking = p(client + b.offAsking)
+    val second = p(main + b.offParties + 4)
+    return if (inMain(asking) && asking == second) BATTLE_POS_PLAYER_RIGHT else BATTLE_POS_PLAYER_LEFT
+}
+
+private fun readGen5BattleInputState(r: MemoryReader, b: Gen5Battle): Int {
     if (b.offView == 0) return BATTLE_INPUT_NONE
     fun p(a: Long) = u32(r.readCoreMemory(a, 4), 0)
     val gs = p(b.gameSystemPtr)
@@ -447,6 +475,7 @@ fun readGen5Telemetry(r: MemoryReader, cfg: Gen5Config): Telemetry {
     val live = gd?.let { r.readCoreMemory(it + cfg.offZone, 0x10) }
     val zone = live?.let { u16(it, 0) } ?: u16(saved, 4)
     val battle = cfg.battle?.let { readGen5Battle(r, it, cfg.maxSpecies) }
+    val gen5Input = if (battle != null) cfg.battle?.let { readGen5BattleInputAt(r, it) } else null
     val dex = readGen5PokedexState(r, cfg, img)
     val progress = readGen5Progress(r, cfg, img, national = dex?.national == true)
     // The Town Map: the zone's place on it (a house or a cave's floor: its parent zone's), and which of its towns the
@@ -476,7 +505,8 @@ fun readGen5Telemetry(r: MemoryReader, cfg: Gen5Config): Telemetry {
         frameCounter = 0,
         inBattle = battle != null,
         isDoubleBattle = battle?.doubles == true,
-        battleInputState = if (battle != null) cfg.battle?.let { readGen5BattleInput(r, it) } ?: BATTLE_INPUT_NONE else BATTLE_INPUT_NONE,
+        battleActiveBattler = gen5Input?.first ?: BATTLE_POS_PLAYER_LEFT,
+        battleInputState = gen5Input?.second ?: BATTLE_INPUT_NONE,
         mapGroup = 0,
         mapNum = zone,
         // Boundless's from its cart (nine bits, Johto's zones past Black 2's table).
