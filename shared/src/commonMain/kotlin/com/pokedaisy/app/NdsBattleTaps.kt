@@ -97,7 +97,7 @@ class NdsBattleTaps(private val touch: (down: Boolean, x: Int, y: Int) -> Unit) 
     }
 
     /** The move panel's CANCEL, or the bag's / party screen's return arrow: back to FIGHT / BAG / RUN / POKéMON. The arrow
-     * drops touches while its screen fades in, like the party's panels ([PARTY_SETTLE]), and sits where the command panel
+     * drops touches while its screen fades in, like the party's panels ([Layout.partySettle]), and sits where the command panel
      * has POKéMON, so it's tapped only while the screen BACK saw is still up. */
     fun back() {
         val l = layout
@@ -105,7 +105,7 @@ class NdsBattleTaps(private val touch: (down: Boolean, x: Int, y: Int) -> Unit) 
             BATTLE_INPUT_MOVE_SELECT -> l.cancel.let { queue(listOf(Step.Tap(it.first, it.second))) }
             BATTLE_INPUT_BAG_OPEN, BATTLE_INPUT_PARTY_OPEN -> l.screenBack?.let {
                 val tap = Step.IfStill(seen, listOf(Step.Tap(it.first, it.second)))
-                val wait = PARTY_SETTLE - stateFrames
+                val wait = l.partySettle - stateFrames
                 queue(if (wait > 0) listOf(Step.Wait(wait), tap) else listOf(tap), screen = seen)
             }
         }

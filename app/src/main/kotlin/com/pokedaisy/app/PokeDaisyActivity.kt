@@ -3978,7 +3978,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (!twoScreenGame) return
         val up = input == com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN ||
             (input == com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN && !battleInput.canSwitch)
-        dsBottomBattle.next(up, host.showingCompanion)?.let(host::showForNow)
+        dsBottomBattle.next(up, host.showingCompanion)?.let { companion ->
+            host.showForNow(companion)
+            // The buttons go with the screen: on the companion's they'd steer a page nobody sees (merge request !64).
+            if (!companion) setBottomFocus(false, keepScreen = true)
+        }
     }
 
     /** [NdsBottomHost] for the running game: a 3DS game's touch surface moved into it (out of the stage's DS window). */
