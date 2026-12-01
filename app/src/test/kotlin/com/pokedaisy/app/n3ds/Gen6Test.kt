@@ -299,4 +299,31 @@ class Gen6Test {
         moves.copyInto(window, at)
         assertEquals(listOf(0x08515B00 + 0x1240), Gen6Reader.battleUiCandidates(window, from))
     }
+
+    /** Pokemon Y headless (2026-12-02, n3ds_dump, a wild battle on Route 2): the bag counts as open only while its own
+     * screen is at the controller's +0x170 (the bag's 1 at +0x10 stays through a whole catch), and the nickname keyboard
+     * after a catch is a screen of its own, not the battle; the Pokedex page before it stays the battle (its touch screen
+     * is the battle's, dimmed). */
+    @Test fun catchScreensOnOneScreen() {
+        val c = Gen6Reader.configFor(N3dsCart.POKEMON_Y_USA)!!
+        assertEquals(0x170, c.bagUiAt)
+        assertEquals(0x170, Gen6Reader.configFor(N3dsCart.POKEMON_X_LEGACY)!!.bagUiAt)
+        fun bytes(hex: String) = hex.split(' ').map { it.toInt(16).toByte() }.toByteArray()
+        fun controller(bagScreen: String): ByteArray = ByteArray(Gen6Reader.battleUiBytes(c)).also { ui ->
+            ui[0x10] = 1
+            bytes(bagScreen).copyInto(ui, 0x16C)
+        }
+        // The bag up: its screen's pointers; a ball thrown: zeros, the 1 left.
+        assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN,
+            Gen6Reader.battleInput(controller("01 00 00 00 34 bf 56 08"), c.bagUiAt))
+        assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE,
+            Gen6Reader.battleInput(controller("00 03 00 00 00 00 00 00"), c.bagUiAt))
+        // The party has no such screen: its 2 as before.
+        val party = ByteArray(Gen6Reader.battleUiBytes(c)).also { it[0x10] = 2 }
+        assertEquals(com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN, Gen6Reader.battleInput(party, c.bagUiAt))
+        assertEquals(Gen6Reader.Scene.SCREEN,
+            Gen6Reader.sceneOf("DllCaptureRegister\nDllBattle\nDllTownmap\nDllZukan\nDllBackGround\nDllStrInput", null, c))
+        assertEquals(Gen6Reader.Scene.BATTLE,
+            Gen6Reader.sceneOf("DllCaptureRegister\nDllBattle\nDllTownmap\nDllZukan\nDllBackGround", null, c))
+    }
 }

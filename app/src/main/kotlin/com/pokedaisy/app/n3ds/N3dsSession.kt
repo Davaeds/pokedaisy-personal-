@@ -565,13 +565,13 @@ class N3dsSession(
         val now = when {
             battleModules == null -> null
             config.battleUi != 0 -> {
-                var ui = N3dsNative.readMemory(intArrayOf(battleUiAt, Gen6Reader.BATTLE_UI_BYTES))
+                var ui = N3dsNative.readMemory(intArrayOf(battleUiAt, Gen6Reader.battleUiBytes(config)))
                 if (!battleUiSure) {
                     if (Gen6Reader.battleUiAtMenu(ui)) battleUiSure = true
                     else findBattleUi(config)?.let { found ->
                         battleUiAt = found
                         battleUiSure = true
-                        ui = N3dsNative.readMemory(intArrayOf(found, Gen6Reader.BATTLE_UI_BYTES))
+                        ui = N3dsNative.readMemory(intArrayOf(found, Gen6Reader.battleUiBytes(config)))
                     }
                 }
                 // Until the controller has shown a menu, what's at the address may be anything: no input read from it.
@@ -579,7 +579,7 @@ class N3dsSession(
                 val panel = Gen6Reader.commandPanel(ui)
                 val (player, foe) = if (panel != 0) battlers(config, panel + config.panelPlayer, panel + config.panelFoe)
                     else battle?.player to battle?.foe
-                Gen6Reader.Battle(Gen6Reader.battleInput(ui), player, foe)
+                Gen6Reader.Battle(Gen6Reader.battleInput(ui, config.bagUiAt), player, foe)
             }
             config.battleMenu != 0 -> {
                 val menuAt = Gen6Reader.chained(config.battleMenu, config.battleMenuPath, ::readInt)

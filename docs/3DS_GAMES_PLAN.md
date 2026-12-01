@@ -216,6 +216,12 @@ were checked through this path (2026-11-15).
   closes them (a tap beside it or the TOUCH SCREEN toggle does nothing then, as on a DS game: closed alone, it left the
   game on its party with no window and no corner, the user's report). Checked on the RP6: a turn, bag,
   party, RUN, the D-pad, and at 4:3 (1440 x 1080) and 640 x 480 at 240 dpi (the corner at least 170 dp wide there).
+  The bag's 1 at +0x10 outlives the bag: it stays through the turn after an item and a whole catch, so the touch
+  screen floated in after a Poke Ball was thrown (a player's report, 1.7.0 beta 2). The bag counts only while its
+  own screen is at +0x170 (`Config.bagUiAt`, heap pointers to +0x17C, zero once it closes: Pokemon Y headless,
+  2026-12-02); the party has none and its 2 is cleared once a move is picked. The nickname keyboard after a catch
+  (`DllStrInput`, loaded beside `DllBattle`) is a screen of its own (`Gen6Reader.BATTLE_SCREENS`); the Pokedex page
+  before it (`DllCaptureRegister`, `DllZukan`) is on the top screen and stays the battle.
 - Two displays: the touch surface moves into the bottom display's `NdsBottomHost` (`screen`), the companion behind its
   COMPANION switch, as for a DS game; hidden by translationX there too. Checked on the Thor (2026-11-15, the player's
   own Italian save): the top screen fills the top display (5:3), the touch screen the bottom one at 4:3 over the
