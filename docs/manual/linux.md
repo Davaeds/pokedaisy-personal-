@@ -258,7 +258,8 @@ game, and pressing it again goes back to the window at the size it had.
 `ROMS FOLDER` and `SAVES FOLDER` open a folder browser: `USE THIS FOLDER` keeps the folder you are in, `DEFAULT`
 returns to the data folder's `roms` or `saves`, and `..` goes up a folder. In `CONTROLS`, `BUTTON COLORS` paints the button
 legend: `RED A` (red A, green B, blue X, yellow Y) or `GREEN A` (green A, red B, blue X, yellow Y). `TOOLS` lists the
-save tools that are coming to this version.
+save tools that are coming to this version. `SEND A BUG REPORT` sends us the log of your last sessions, and after a crash
+the game list asks about it by itself: see [Bug reports](troubleshooting.md#on-steam-deck-linux-and-windows).
 
 **Covers.** A game shows the box art your firmware's scraper saved for it (EmulationStation's `images` folder beside the
 games), and your favorites and last played games from that list come along too. A game without one gets its console's

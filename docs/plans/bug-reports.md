@@ -101,6 +101,9 @@ in Discord today, no server needed. Behind no flag: it changes nothing unless pr
 
 ## Phase 3: everywhere
 
+**Linux and Windows built 2026-12-02**: [desktop-bug-reports.md](desktop-bug-reports.md) (the session log, a crash note,
+the game list's SEND A BUG REPORT and its question after a crash). Still to do: iOS and the 3DS port.
+
 The Linux host (`DATA/logs/`, the host menu's SEND A BUG REPORT), Windows, iOS and the 3DS port (its log to the SD card;
 upload only where the console has the network) write the same format and use the same endpoint. Crashlytics (opt-in)
 gets the code as a key, so a crash and its report find each other.

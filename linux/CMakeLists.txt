@@ -49,9 +49,15 @@ target_include_directories(pd_inflate PUBLIC ${PD_ZLIB_GEN} ../third_party/zlib)
 # SETTINGS > VERSION: the app's versionName.
 file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../app/build.gradle.kts POCKET_VERSION_LINE REGEX "versionName = ")
 string(REGEX MATCH "\"[^\"]+\"" POCKET_VERSION "${POCKET_VERSION_LINE}")
-add_executable(pokedaisy-linux main.c library.c cover_png.c rom_zip.c shared_save.c web.c)
+# Bug reports' build number: the app's versionCode.
+file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../app/build.gradle.kts POCKET_BUILD_LINE REGEX "versionCode = [0-9]+")
+string(REGEX MATCH "[0-9]+" POCKET_BUILD "${POCKET_BUILD_LINE}")
+add_executable(pokedaisy-linux main.c library.c bug_report.c cover_png.c rom_zip.c shared_save.c web.c)
 if(POCKET_VERSION)
   target_compile_definitions(pokedaisy-linux PRIVATE POCKET_VERSION=${POCKET_VERSION})
+endif()
+if(POCKET_BUILD)
+  target_compile_definitions(pokedaisy-linux PRIVATE POCKET_BUILD=${POCKET_BUILD})
 endif()
 target_include_directories(pokedaisy-linux PRIVATE
   ../third_party/mgba/src/platform/libretro # libretro.h
@@ -120,7 +126,17 @@ if(BUILD_TESTING)
   target_compile_options(linux-shared-save-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
   target_compile_definitions(linux-shared-save-test PRIVATE _GNU_SOURCE)
   add_test(NAME shared-save COMMAND linux-shared-save-test)
+  # SEND A BUG REPORT's pure parts (its zip, redaction, meta, code): bug_report.c without SDL.
+  add_executable(linux-bug-report-test test_bug_report.c bug_report.c)
+  target_compile_options(linux-bug-report-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
+  target_compile_definitions(linux-bug-report-test PRIVATE PD_BUG_PURE)
+  add_test(NAME bug-report COMMAND linux-bug-report-test ${CMAKE_CURRENT_BINARY_DIR}/bug-report-test.zip)
   find_package(Python3 COMPONENTS Interpreter REQUIRED)
+  if(NOT CMAKE_CROSSCOMPILING)
+    # The host itself: a crash's note, then a report sent to a stand-in for the endpoint (skipped without curl).
+    add_test(NAME bug-report-host COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_bug_report.py $<TARGET_FILE:pokedaisy-linux>)
+    set_tests_properties(bug-report-host PROPERTIES SKIP_RETURN_CODE 77)
+  endif()
   # A cross build runs the tool through its emulator: from Python it's not started the way CTest starts a test's binary.
   add_test(NAME rom-zip COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_rom_zip.py $<TARGET_FILE:linux-rom-zip-test>
     ${CMAKE_CROSSCOMPILING_EMULATOR})

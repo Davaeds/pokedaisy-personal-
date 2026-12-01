@@ -1,5 +1,6 @@
 /* The library (library.h): the app's LibraryActivity drawn with the companion's pieces (3ds/core). */
 #include "library.h"
+#include "bug_report.h"
 #include "rom_zip.h"
 #include "shared_save.h"
 
@@ -84,6 +85,8 @@ static const struct lib_host *host;
 static struct pd_settings settings;
 static int page = P_GAMES, focus = F_GAMES, view = V_ALL, sortBy = S_NAME, railCursor, headerCursor;
 static bool grid = true, quit, menuOpen, closeAsk;
+/* SEND A BUG REPORT's question (bug_report.h): asked from SETTINGS, or by itself after a crash ([bugAskCrash]). */
+static bool bugAsk, bugAskCrash;
 static bool infoOpen;   // a game's INFO window (its menu's INFO)
 static bool searchOpen; // SEARCH's field in the header takes the keyboard (or Steam's on-screen keyboard)
 static char query[64];  // what SEARCH filters the list by (kept after the field closes, until cleared)
@@ -100,6 +103,7 @@ static int selected, scroll, columns = 4, menuCursor, settingsCursor, settingsSc
 static const char *picked;
 static char notice[96];
 static unsigned noticeUntil;
+static void say_for(const char *text, unsigned ms);
 static SDL_Thread *worker;
 static SDL_atomic_t stopWorker, pauseWorker;
 // Where the games were drawn last frame (for library_covers) and the content's place.
@@ -107,7 +111,7 @@ static int contentY, contentH, contentX, contentW;
 
 /* What the last draw laid out under the pointer: the same rectangles it drew, so clicks need no second copy of the layout. */
 enum {
-  LIB_HIT_RAIL = 1, LIB_HIT_SORT, LIB_HIT_GRID, LIB_HIT_PILL, LIB_HIT_GAME, LIB_HIT_SETTING, LIB_HIT_TOOL, LIB_HIT_MENU, LIB_HIT_CLOSE, LIB_HIT_SORT_PICK, LIB_HIT_SEARCH,
+  LIB_HIT_RAIL = 1, LIB_HIT_SORT, LIB_HIT_GRID, LIB_HIT_PILL, LIB_HIT_GAME, LIB_HIT_SETTING, LIB_HIT_TOOL, LIB_HIT_MENU, LIB_HIT_CLOSE, LIB_HIT_SORT_PICK, LIB_HIT_SEARCH, LIB_HIT_BUG,
 };
 struct lib_hit {
   int x, y, w, h, action, arg;
@@ -1159,6 +1163,10 @@ void library_open(char *const *paths, int count, const char *data, const char *s
   if (!curlLock)
     curlLock = SDL_CreateMutex();
   worker = gameCount && curlLock ? SDL_CreateThread(work, "library", NULL) : NULL;
+  if (pd_bug_crash_pending() && !bugAsk) { // the last session crashed: asked once, as the list opens
+    bugAsk = bugAskCrash = true;
+    menuCursor = 0;
+  }
 }
 
 void library_close(void) {
@@ -1178,6 +1186,22 @@ void library_close(void) {
 void library_pause(bool paused) { SDL_AtomicSet(&pauseWorker, paused); }
 
 void library_tick(void) {
+  char code[16], text[160];
+  switch (pd_bug_take(code, sizeof code)) {
+  case PD_BUG_SENT:
+    SDL_SetClipboardText(code);
+    snprintf(text, sizeof text, pd_tr("Bug report sent: %s (copied)"), code);
+    say_for(text, 30000);
+    break;
+  case PD_BUG_FAILED:
+    say_for("The bug report couldn't be sent", 6000);
+    break;
+  case PD_BUG_NO_CURL:
+    say_for("No curl to send it: the report is in DATA/logs", 10000);
+    break;
+  default:
+    break;
+  }
   bool renamed = false;
   for (int i = 0; i < gameCount; i++) {
     struct game *g = &games[i];
@@ -1210,6 +1234,10 @@ static void say(const char *text) {
   snprintf(notice, sizeof notice, "%s", pd_tr(text));
   noticeUntil = SDL_GetTicks() + 2500;
 }
+static void say_for(const char *text, unsigned ms) {
+  say(text);
+  noticeUntil = SDL_GetTicks() + ms;
+}
 
 static int visible_views(int *out) {
   int n = 0;
@@ -1236,7 +1264,9 @@ static void step_view(int dir) {
 /* SETTINGS' rows: the library's three, then the host's, BUTTON COLORS (after the host's A/B BUTTONS), then VERSION. */
 enum { SET_DARK, SET_THEME, SET_ASPECT, SET_OWN };
 static int host_rows(void) { return host ? host->settings : 0; }
-static int settings_rows(void) { return SET_OWN + host_rows() + 3; } // + BUTTON COLORS, HIDDEN GAMES, VERSION
+// + BUTTON COLORS, HIDDEN GAMES, SEND A BUG REPORT (where this build can send one), VERSION
+static int bug_row(void) { return pd_bug_available() ? SET_OWN + host_rows() + 2 : -1; }
+static int settings_rows(void) { return SET_OWN + host_rows() + (pd_bug_available() ? 4 : 3); }
 static int hidden_count(void) {
   int n = 0;
   for (int i = 0; i < gameCount; i++)
@@ -1276,6 +1306,10 @@ static void setting_label(int row, char *label, int llen, char *value, int vlen)
       snprintf(value, (size_t)vlen, "%d", hidden_count());
     else
       snprintf(value, (size_t)vlen, "NONE");
+  } else if (row == bug_row()) {
+    snprintf(label, (size_t)llen, "SEND A BUG REPORT");
+    // The last code sent this session, to read it again; while one is on its way, says so.
+    snprintf(value, (size_t)vlen, "%s", pd_bug_sending() ? "..." : pd_bug_last_code());
   } else {
     snprintf(label, (size_t)llen, "VERSION");
     snprintf(value, (size_t)vlen, "%s", host && host->version ? host->version : "");
@@ -1312,7 +1346,22 @@ static void setting_step(int row, int dir) {
     state_save();
     relist();
     say("Hidden games are back in the list");
+  } else if (row == bug_row()) {
+    bugAsk = true;
+    bugAskCrash = false;
+    menuCursor = 1; // NO first: nothing goes out on a stray press
   }
+}
+
+/* The question's answer: YES sends, either way a crash isn't asked about again. */
+static void bug_answer(bool yes) {
+  if (yes) {
+    pd_bug_send(bugAskCrash);
+    say_for("Sending the bug report...", 60000);
+  }
+  if (bugAskCrash)
+    pd_bug_crash_asked();
+  bugAsk = false;
 }
 
 static void play(void) {
@@ -1473,6 +1522,15 @@ void library_keys(unsigned down) {
       searchOpen = false;
       focus = F_GAMES;
     }
+    return;
+  }
+  if (bugAsk) {
+    if (down & (LIB_LEFT | LIB_RIGHT | LIB_UP | LIB_DOWN))
+      menuCursor ^= 1;
+    if (down & LIB_A)
+      bug_answer(menuCursor == 0);
+    else if (down & (LIB_B | LIB_START | LIB_MENU))
+      bug_answer(false);
     return;
   }
   if (closeAsk) {
@@ -2230,12 +2288,12 @@ static void draw_info(struct pd_canvas *c, const struct game *g) {
   }
 }
 
-bool library_dimmed(void) { return menuOpen || closeAsk || sortOpen || infoOpen; }
+bool library_dimmed(void) { return menuOpen || closeAsk || bugAsk || sortOpen || infoOpen; }
 
 void library_draw_top(struct pd_canvas *c, uint32_t clear) {
   pd_fill(c, 0, 0, c->w, c->h, clear);
   // The button legend, floating bottom right (the launcher's ButtonLegend).
-  if (!menuOpen && !closeAsk && !sortOpen && !infoOpen) {
+  if (!menuOpen && !closeAsk && !bugAsk && !sortOpen && !infoOpen) {
     static const char *const GAMES_LEGEND[][2] = {{"A", "OPEN"}, {"B", "OPTIONS"}, {"Y", "SETTINGS"}};
     static const char *const PAGE_LEGEND[][2] = {{"A", "CHOOSE"}, {"B", "BACK"}};
     bool gamesPage = page == P_GAMES;
@@ -2280,6 +2338,22 @@ void library_draw_top(struct pd_canvas *c, uint32_t clear) {
     int f = window(c, x, y, w, h, pd_tr("CLOSE POKéDAISY?"), rows, 2, menuCursor);
     for (int i = 0; i < 2; i++)
       hit_add(x + f + 2, y + f + 4 + 24 + i * 24, w - 2 * f - 4, 22, LIB_HIT_CLOSE, i);
+  }
+  if (bugAsk) {
+    // After a crash: what happened, then the choice; from SETTINGS: the question alone. NO / NOT NOW leaves it be.
+    const char *title = pd_tr(bugAskCrash ? "POKéDAISY CLOSED UNEXPECTEDLY" : "SEND A BUG REPORT?");
+    const char *rows[2] = {bugAskCrash ? "SEND A BUG REPORT" : "YES", bugAskCrash ? "NOT NOW" : "NO"};
+    int w = pd_text_width(title) + 48;
+    for (int i = 0; i < 2; i++)
+      if (pd_text_width(pd_tr(rows[i])) + 48 > w)
+        w = pd_text_width(pd_tr(rows[i])) + 48;
+    if (w < 240)
+      w = 240;
+    int h = 2 * 6 + 24 + 2 * 24 + 4;
+    int x = (c->w - w) / 2, y = (c->h - h) / 2;
+    int f = window(c, x, y, w, h, title, rows, 2, menuCursor);
+    for (int i = 0; i < 2; i++)
+      hit_add(x + f + 2, y + f + 4 + 24 + i * 24, w - 2 * f - 4, 22, LIB_HIT_BUG, i);
   }
   if (SDL_GetTicks() < noticeUntil) {
     int w = pd_text_width(notice) + 24, h = 28, x = (c->w - w) / 2, y = c->h - M - h - 36;
@@ -2379,6 +2453,13 @@ void library_pointer(int x, int y, bool click, int wheel) {
       sort_choose(h && h->action == LIB_HIT_SORT_PICK ? h->arg : -1); // beside it: closed, as B
     else if (wheel)
       menuCursor = (menuCursor + (wheel > 0 ? S_COUNT - 1 : 1)) % S_COUNT;
+    return;
+  }
+  if (bugAsk) {
+    if (click)
+      bug_answer(h && h->action == LIB_HIT_BUG && h->arg == 0); // a click beside it: NO
+    else if (wheel)
+      menuCursor ^= 1;
     return;
   }
   if (menuOpen || closeAsk) {
