@@ -27,6 +27,11 @@ if len(sys.argv) < 2:
 if not shutil.which("curl"):
     print("no curl: skipped")
     sys.exit(77)
+# x86_64 under Rosetta (the owner's Mac runner, .gitlab-ci.yml) never returns from the deliberate crash: the host
+# hangs until the timeout. Native x86_64 and arm64 crash and note it in under 2 s.
+if os.environ.get("PD_SKIP_ROSETTA_CRASH"):
+    print(f"skipped: the deliberate crash ({os.environ['PD_SKIP_ROSETTA_CRASH']})")
+    sys.exit(77)
 host = os.path.abspath(sys.argv[1])
 
 received = {}

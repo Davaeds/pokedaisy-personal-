@@ -203,6 +203,9 @@ linux-x86_64:
   rules: *linux_rules
   needs: []
   timeout: 40m
+  variables:
+    # Rosetta's x86_64 never returns from linux/test_bug_report.py's deliberate crash: that one test is skipped here.
+    PD_SKIP_ROSETTA_CRASH: "x86_64 under Rosetta on the Mac runner"
   script:
     - *apt_base
     - apt-get install -y -qq --no-install-recommends libsdl2-dev libpng-dev zlib1g-dev binutils >/dev/null
