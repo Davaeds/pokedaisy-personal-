@@ -3371,7 +3371,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   const bool noRewind = false;
 #endif
   bool menuOpen = false, leave = false;
-  struct pd_menu menu, hkMenu;
+  struct pd_menu menu = {0}, hkMenu = {0};
   static char rows[M_COUNT][40], hkRows[HK_ACTIONS + 1][40];
   static const char *rowPtrs[M_COUNT], *hkPtrs[HK_ACTIONS + 1];
   static const char *const hkNames[HK_ACTIONS] = {"FAST FORWARD", "REWIND", "SAVE STATE", "LOAD STATE"};
@@ -3615,6 +3615,9 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
         pd_menu_move(&hkMenu, 1);
       if (down(B)) {
         hkPage = false;
+        // Opened from the companion's SETTINGS: back there, not to the host menu (never set up then: B crashed).
+        if (frontPage)
+          menuOpen = frontPage = false;
       }
       if (menuClicked >= 0)
         hkMenu.selected = menuClicked;
@@ -3657,6 +3660,8 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
         pd_menu_move(&kbMenu, 1);
       if (down(B)) {
         kbPage = false;
+        if (frontPage)
+          menuOpen = frontPage = false;
       }
       if (menuClicked >= 0)
         kbMenu.selected = menuClicked;
