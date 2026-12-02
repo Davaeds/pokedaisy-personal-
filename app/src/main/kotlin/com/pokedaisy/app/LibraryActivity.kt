@@ -610,7 +610,7 @@ class LibraryActivity : ComponentActivity() {
         officialKitRoms = RomFolder.officialKits(this)
         // The support window, once its play time has come (back from a game, usually); never on WHAT'S NEW's visit.
         if (!supportAsk && whatsNew == null) {
-            supportAsk = com.pokedaisy.app.companion.SupportAsk.due(prefs.playMillis, prefs.supportAskAt, prefs.supportAskDone)
+            supportAsk = com.pokedaisy.app.companion.SupportAsk.due(prefs.playMillis, prefs.supportAskAt, prefs.supportAskSupporter)
         }
         // RAOfflineProxy runs and the player hasn't said whether to use it (a provider call: off the UI thread).
         if (!raProxyAsk) Thread {
@@ -1047,14 +1047,16 @@ class LibraryActivity : ComponentActivity() {
                 )
             }
 
-            // The support window, alone: never with an update offer, WHAT'S NEW or setup. A site or NO THANKS ends it;
-            // REMIND ME LATER (or BACK, a tap outside) asks again after 5 more hours of play.
+            // The support window, alone: never with an update offer, WHAT'S NEW or setup. REMIND ME LATER (or BACK, a tap
+            // outside) and a site ask again at the next point of play, NO THANKS at the one after; I ALREADY SUPPORT ends it.
             if (supportShown) {
+                val ask = com.pokedaisy.app.companion.SupportAsk
                 com.pokedaisy.app.companion.ui.SupportWindow(
                     m, small,
-                    onSite = { site -> prefs.supportAskDone = true; supportAsk = false; openUrl(site.url) },
-                    onLater = { prefs.supportAskAt = com.pokedaisy.app.companion.SupportAsk.remindAt(prefs.playMillis); supportAsk = false },
-                    onNoThanks = { prefs.supportAskDone = true; supportAsk = false },
+                    onSite = { site -> prefs.supportAskAt = ask.remindAt(prefs.playMillis); supportAsk = false; openUrl(site.url) },
+                    onLater = { prefs.supportAskAt = ask.remindAt(prefs.playMillis); supportAsk = false },
+                    onNoThanks = { prefs.supportAskAt = ask.noThanksAt(prefs.playMillis); supportAsk = false },
+                    onSupporter = { prefs.supportAskSupporter = true; supportAsk = false },
                 )
             }
 
