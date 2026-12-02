@@ -5093,7 +5093,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
         syncTouchExtras()
         syncHudClear()
-        if (!show) { input.setTouchBits(0); touchHeld = 0 }
+        if (!show) { input.setTouchBits(0); touchHeld = 0; touchMenuHeld = 0 }
     }
 
     /** The touch controls' ZOOM and REWIND drawn only where they can do something: ZOOM with EXPAND on, REWIND in a GBA /
@@ -5153,9 +5153,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** The touch controls' buttons: the game's, or the QUICK MENU's while it's open (each newly held one a press). Its
      * scrim takes new touches then, so that's a finger already down (the MENU button's) sliding on. */
     private var touchHeld = 0
+    /** Touch buttons a DS battle's menu took ([dsBattleMenu]): kept from the game until let go, as [menuHeld] is. */
+    private var touchMenuHeld = 0
     private fun onTouchKeys(gba: Int, turbo: Int) {
         val newly = gba and touchHeld.inv()
         touchHeld = gba
+        touchMenuHeld = touchMenuHeld and gba
         if (quickMenu.open) {
             input.setTouchBits(0)
             menuKeyFor(newly)?.let { quickMenu.key(it) }
@@ -5167,14 +5170,17 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             menuKeyFor(newly)?.let { CoopBattles.takeKey(it) }
             return
         }
-        input.setTouchBits(gba, turbo)
+        // A DS battle's menu on one screen steers with the touch controls' D-pad, A and B as with a controller's
+        // (dsBattleTakes): they went to the game, whose battle menu (Platinum's) takes only the stylus (a player's report).
+        if (dsBattleMenu.mode != 0) menuKeyFor(newly)?.let { if (dsBattleMenu.key(it)) touchMenuHeld = touchMenuHeld or newly }
+        input.setTouchBits(gba and touchMenuHeld.inv(), turbo)
     }
 
     /** The touch controls' buttons from either thread: the input windows' own (TouchInputWindows) set the game's at once;
      * anything a menu over the game takes (the QUICK MENU, a co-op prompt) goes through the UI thread as before. */
     private fun onTouchKeysAnyThread(gba: Int, turbo: Int) {
         if (android.os.Looper.myLooper() == mainLooper) return onTouchKeys(gba, turbo)
-        if (quickMenu.open || coopOverlay.takesKeys) { runOnUiThread { onTouchKeys(gba, turbo) }; return }
+        if (quickMenu.open || coopOverlay.takesKeys || dsBattleMenu.mode != 0 || touchMenuHeld != 0) { runOnUiThread { onTouchKeys(gba, turbo) }; return }
         touchHeld = gba
         input.setTouchBits(gba, turbo)
     }
