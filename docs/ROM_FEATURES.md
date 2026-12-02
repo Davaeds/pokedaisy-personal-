@@ -998,7 +998,10 @@ change to any of the places listed under "Where it's decided" updates its rows h
   box (rows 12-17 from its left column to 18: column 8 in English / Italian, 6 in French / Spanish, 4 in German, found by its drawn corners) becomes the empty text box from that box's own cells, the move menu (its box and the TYPE box over the
   player's picture) gets rows 8-17 as the last hidden action menu left them, the sign in the box's ink and paper. The D-pad steers the
   2 x 2 by presses (`BattleInputController.steerGbLocked`: a pick without the A). Both menus hidden with the sign drawn headless on all
-  15 carts (mgba_dump `battlemenu` / `battlemenuinfo`; the European Gold / Silver saves boot the English carts too).
+  15 carts (mgba_dump `battlemenu` / `battlemenuinfo`; the European Gold / Silver saves boot the English carts too). Only while wBattleMode is
+  set (the app passes `Gen2Config.battleMode` where a GBA game passes gBattleTypeFlags; mgba_dump `battlemenu 1 1D22D` on
+  Crystal), so a field box of the action menu's shape is never painted over: checked headless, clearing it mid-battle shows the
+  game's menu again.
 - **One-press picks**: `NativeConfig.actionCursor` / `moveCursor`, handed out only for a hash-verified ROM
   (`TelemetrySampler.knownCursorAddrs`; a randomized retail ROM's masked hash counts, `RandomizedRetail`), or for a hack
   whose code proves retail's engine (`RetailEngine`, note 30). Configs made with `.copy()` inherit them: zero them where the RAM moved.

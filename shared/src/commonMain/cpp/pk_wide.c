@@ -3635,7 +3635,7 @@ int pk_battle_menu_sign_why(void) {
 
 void pk_battle_menu_hide(struct mCore* core, int mode, uint32_t battleTypeFlags) {
     menuHideGb = core && core->platform(core) == mPLATFORM_GB;
-    if (menuHideGb) { pk_battle_menu_gb_hide(core, mode); return; }
+    if (menuHideGb) { pk_battle_menu_gb_hide(core, mode, battleTypeFlags); return; }
     if (!core || core->platform(core) != mPLATFORM_GBA) return;
     menuHideMode = mode == 1 || mode == 2 ? mode : 0;
     if (!menuHideMode) menuHidden = 0;

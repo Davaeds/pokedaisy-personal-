@@ -2607,6 +2607,7 @@ static void (*gbmOrigFinish)(struct GBVideoRenderer*);
 static struct GBVideoRenderer* gbmHooked;
 static struct GB* gbmGb;
 static int gbmMode, gbmWhy, gbmSince = 1 << 20;   // gbmSince: frames since a menu was last hidden
+static uint32_t gbmBattleMode;   // wBattleMode, (WRAM bank << 16) | address; 0 = not known: shapes alone decide
 static color_t gbmKept[10 * 8 * GBM_W];   // rows 8-17 of the last hidden action menu
 static bool gbmHaveKept;
 
@@ -2683,6 +2684,12 @@ static void gbmFinish(struct GBVideoRenderer* renderer) {
     struct GB* gb = gbmGb;
     struct GBVideoSoftwareRenderer* r = (struct GBVideoSoftwareRenderer*) renderer;
     if (!gbmMode || !gb || gb->model < GB_MODEL_CGB || r->sgbBorders || !r->outputBuffer) return;
+    // In a battle only (wBattleMode 1 wild, 2 trainer): out of one, a field box can have the action menu's shape.
+    if (gbmBattleMode) {
+        uint32_t bank = gbmBattleMode >> 16, off = gbmBattleMode & 0xFFFFu;
+        if (bank <= 7 && off >= 0xD000u && off < 0xE000u && gb->memory.wram &&
+            !gb->memory.wram[bank * GB_SIZE_WORKING_RAM_BANK0 + (off - 0xD000u)]) return;
+    }
     const uint8_t* io = gb->memory.io;
     uint8_t lcdc = io[GB_REG_LCDC];
     if (!(lcdc & 0x80) || io[GB_REG_SCX] || io[GB_REG_SCY]) { gbmWhy = 1; return; }
@@ -2736,8 +2743,9 @@ static void gbmFinish(struct GBVideoRenderer* renderer) {
     gbmSign(r, gbmMode == 2);
 }
 
-void pk_battle_menu_gb_hide(struct mCore* core, int mode) {
+void pk_battle_menu_gb_hide(struct mCore* core, int mode, uint32_t battleMode) {
     gbmMode = mode == 1 || mode == 2 ? mode : 0;
+    gbmBattleMode = battleMode;
     if (!gbmMode) { gbmHidden = 0; gbmHaveKept = false; }
     if (!core || core->platform(core) != mPLATFORM_GB) return;
     gbmGb = (struct GB*) core->board;

@@ -1589,7 +1589,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (!::engine.isInitialized) return
         val on = Prefs(this).hideBattleMenu && battleMenuHideSupported() && !debugMirror && !companionClosed &&
             !companionOverGame.value && presentation?.isShowing == true
-        engine.battleTypeFlagsAddr = com.pokedaisy.app.companion.data.activeNativeConfig?.battleTypeFlags ?: 0L
+        // A Game Boy game's is wBattleMode instead: its menus are hidden only while it's set (pk_battle_menu_gb_hide).
+        engine.battleTypeFlagsAddr = if (romIsGameBoy) com.pokedaisy.app.companion.data.activeGen2.battleMode
+            else com.pokedaisy.app.companion.data.activeNativeConfig?.battleTypeFlags ?: 0L
         engine.battleMenuHide = if (on) 1 else 0
     }
 

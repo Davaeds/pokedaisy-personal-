@@ -260,7 +260,9 @@ int pk_battle_menu_hidden(void);
 int pk_battle_menu_sign_why(void);
 
 /** The Game Boy's HIDE BATTLE MENU (pk_wide_gb.c; Crystal's battle menus), which pk_battle_menu_hide hands a GB core to. */
-void pk_battle_menu_gb_hide(struct mCore* core, int mode);
+/* [battleMode]: wBattleMode as (WRAM bank << 16) | address (Gen2Config.battleMode; 0 = unknown): the menus are looked
+ * for only while it's set, so a field box of the same shape is never painted over. */
+void pk_battle_menu_gb_hide(struct mCore* core, int mode, uint32_t battleMode);
 int pk_battle_menu_gb_hidden(void);
 int pk_battle_menu_gb_sign_why(void);
 
