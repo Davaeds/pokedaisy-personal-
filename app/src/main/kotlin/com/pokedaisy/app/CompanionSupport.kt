@@ -68,6 +68,10 @@ object CompanionSupport {
         // its name: it was listed under GBA, NOT SUPPORTED.
         if (RomArchive.isArchive(rom) && RomArchive.romEntry(rom) == null) return false
         if (POKEMON_NAME.containsMatchIn(rom.name)) return true
+        // A 3DS cart: by its header's title id, readable even in an encrypted dump (which the app can't play: listed, so
+        // the library can say why; such carts went missing from linked folders when their file name didn't say Pokemon).
+        if (rom.extension.lowercase() in com.pokedaisy.app.n3ds.N3dsCart.EXTENSIONS)
+            return com.pokedaisy.app.n3ds.N3dsCart.header(rom)?.titleId?.let { it in com.pokedaisy.app.n3ds.N3dsCart.KINDS } == true
         val title = when {
             RomIdentity.isGameBoy(rom) -> RomArchive.readAt(rom, 0x134L, 16)
             RomIdentity.isNds(rom) -> RomArchive.readAt(rom, 0x0L, 12)
