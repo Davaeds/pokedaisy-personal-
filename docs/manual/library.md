@@ -39,7 +39,7 @@ In `CARTRIDGES`, `CAROUSEL` and `SPOTLIGHT` one game is in front: tap another (o
 
 Press R3 (click the right stick) to change the size of what the view shows. In `LIST` it makes the rows bigger, then smaller, then back. In `GRID` and `SPOTLIGHT` it shows one more game across, then two more, then one fewer, then back to the start (5 across on the AYN Thor, more or fewer on other screens to suit their size). Each view keeps the size you left it at.
 
-While a game starts (or you switch to another one), its name and a spinner cover the screen until its first picture is up. 3DS and Wii games can take a few seconds there.
+While a game starts (or you switch to another one), its name and a spinner cover the screen in your THEME's colours until its first picture is up. 3DS and Wii games can take a few seconds there.
 
 ## Games, tools and settings
 

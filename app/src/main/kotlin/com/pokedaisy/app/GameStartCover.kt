@@ -25,6 +25,7 @@ class GameStartCover(private val activity: Activity) {
     private val handler = Handler(Looper.getMainLooper())
     private var view: FrameLayout? = null
     private var label: TextView? = null
+    private var spinner: ProgressBar? = null
     private var shownAt = 0L
     private var firstFrames = -1L
     private var frames: () -> Long = { 0L }
@@ -33,6 +34,7 @@ class GameStartCover(private val activity: Activity) {
      * when first polled, or after [TIMEOUT_MS] at the most. */
     fun show(name: String?, frameCount: () -> Long) {
         val v = view ?: build().also { view = it }
+        paint()
         label?.text = name.orEmpty()
         label?.visibility = if (name.isNullOrBlank()) View.GONE else View.VISIBLE
         v.animate().cancel()
@@ -56,6 +58,22 @@ class GameStartCover(private val activity: Activity) {
     }
 
     val showing: Boolean get() = view?.visibility == View.VISIBLE
+
+    /** The THEME's colours, read at each show (a theme or DARK MODE picked since): its page, its buttons' colour for the
+     * spinner, the text that reads on that page (the user's call, 2026-12-03). */
+    private fun paint() {
+        // A game started straight from a frontend (or a fresh process) shows this before AppTheme has loaded THEME, DARK
+        // MODE and VIEW: load them here (the same calls AppTheme makes; the stored settings, so loading twice is harmless).
+        runCatching { com.pokedaisy.app.companion.ui.theme.loadTheme() }
+        runCatching { com.pokedaisy.app.companion.ui.theme.DarkMode.load() }
+        runCatching { com.pokedaisy.app.companion.ui.theme.AppViews.load() }
+        val uiMode = activity.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+        com.pokedaisy.app.companion.ui.theme.DarkMode.systemDark = uiMode == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val c = runCatching { com.pokedaisy.app.companion.ui.LoadingCoverColors.of() }.getOrNull() ?: return
+        view?.setBackgroundColor(Color.argb(0xF0, Color.red(c.page), Color.green(c.page), Color.blue(c.page)))
+        spinner?.indeterminateTintList = ColorStateList.valueOf(c.accent)
+        label?.setTextColor(c.text)
+    }
 
     private val poll = object : Runnable {
         override fun run() {
@@ -82,6 +100,7 @@ class GameStartCover(private val activity: Activity) {
             isIndeterminate = true
             indeterminateTintList = ColorStateList.valueOf(Color.rgb(0x6F, 0x9B, 0xFF))
         }
+        this.spinner = spinner
         column.addView(spinner, LinearLayout.LayoutParams((56 * density).toInt(), (56 * density).toInt()))
         label = TextView(activity).apply {
             setTextColor(Color.WHITE)
