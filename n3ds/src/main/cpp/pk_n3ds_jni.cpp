@@ -198,6 +198,7 @@ public:
 std::mutex runMutex;                       // one game at a time
 std::atomic<bool> stopRun{false};
 std::atomic<bool> paused{false};
+std::atomic<bool> booting{false};          // run() holds surfaceMutex through the boot: touch() skips meanwhile
 std::mutex pauseMutex;
 std::condition_variable pauseCv;
 
@@ -415,9 +416,11 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_run(JNIEnv* env, j
     // The surface lock is held through the boot (as Azahar's own front end does): a surface released meanwhile (the
     // screen waking, a lock screen closing) would leave Vulkan making its swapchain from a window that's gone. Vulkan
     // can't make one from no window either: wait for the main one, up to a few seconds.
+    booting = true; // before the lock: a touch() never queues behind the boot
     std::unique_lock surfaceLock(surfaceMutex);
     if (!surfaceCv.wait_for(surfaceLock, std::chrono::seconds(5), [] { return surfaces[0] != nullptr || stopRun; }) ||
         stopRun) {
+        booting = false;
         PKLOG("no surface to draw on: not started");
         return static_cast<jint>(Core::System::ResultStatus::ErrorNotInitialized);
     }
@@ -437,8 +440,10 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_run(JNIEnv* env, j
     if (status != Core::System::ResultStatus::Success) {
         PKLOG("load failed: %d %s", static_cast<int>(status), system.GetStatusDetails().c_str());
         windows[0].reset(), windows[1].reset();
+        booting = false;
         return static_cast<jint>(status);
     }
+    booting = false;
     surfaceLock.unlock();
     u64 programId = 0;
     system.GetAppLoader().ReadProgramId(programId);
@@ -531,6 +536,8 @@ JNIEXPORT void JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_setStick(JNIEnv*, 
 // drew it (a touch outside the touch screen is ignored).
 JNIEXPORT void JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_touch(JNIEnv*, jclass, jint which, jint x, jint y,
                                                                    jint action) {
+    // From the UI thread: never waits out a boot (run() holds the lock through it, and there's no screen to touch yet).
+    if (booting) return;
     std::scoped_lock lock(surfaceMutex);
     if (which < 0 || which > 1 || !windows[which]) return;
     auto& w = *windows[which];
@@ -596,9 +603,15 @@ JNIEXPORT void JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_setSpeed(JNIEnv*, 
 }
 
 // Frames presented on the main surface so far, and the game's frames a second (Azahar's own measure).
+// Never waits: run() holds surfaceMutex through a game's boot (seconds for a big cart's first one), and the start cover
+// polls this on the UI thread (Omega Ruby's first boot on the RP6 froze the app into an ANR). Mid-boot: the last count.
+std::atomic<jlong> lastFrames{0};
 JNIEXPORT jlong JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_frames(JNIEnv*, jclass) {
-    std::scoped_lock lock(surfaceMutex);
-    return windows[0] ? static_cast<jlong>(windows[0]->frames.load()) : 0;
+    std::unique_lock lock(surfaceMutex, std::try_to_lock);
+    if (!lock.owns_lock()) return lastFrames.load();
+    const jlong n = windows[0] ? static_cast<jlong>(windows[0]->frames.load()) : 0;
+    lastFrames = n;
+    return n;
 }
 
 JNIEXPORT jdouble JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_gameFps(JNIEnv*, jclass) {

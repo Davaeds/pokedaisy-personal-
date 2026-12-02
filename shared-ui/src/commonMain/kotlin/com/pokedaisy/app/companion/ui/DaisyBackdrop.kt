@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.pokedaisy.app.companion.ui.theme.themed
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageShader
@@ -211,3 +212,29 @@ private fun dotBrush(dot: Int, step: Int, dark: Boolean = false): Brush {
 }
 
 private val dotBrushes = HashMap<Triple<Int, Int, Boolean>, Brush>()
+
+/** The loading cover's colours (the app's `GameStartCover`, plain views): [DaisyBackdrop]'s page for [theme] (the THEME the
+ * player picked, in light or dark mode), its buttons' colour for the spinner and the text that reads on that page (the
+ * user's call, 2026-12-03: the loading screen in the theme's colours). ARGB ints. */
+data class LoadingCoverColors(val page: Int, val accent: Int, val text: Int) {
+    companion object {
+        fun of(
+            theme: com.pokedaisy.app.companion.ui.theme.ThemeSpec = com.pokedaisy.app.companion.ui.theme.AppColors.chosen,
+            night: Boolean = com.pokedaisy.app.companion.ui.theme.DarkMode.on,
+        ): LoadingCoverColors {
+            val plain = theme.hue == null && !theme.darkPage
+            val page = when {
+                theme.darkPage -> if (night) androidx.compose.ui.graphics.lerp(theme.page, NIGHT_PAGE, 0.4f) else theme.page
+                // DaisyBackdrop's OptionColors.tint(NIGHT_PAGE), with the picked theme rather than the one drawn in a game.
+                night -> if (plain) DAISY_NIGHT_PAGE else theme.hue?.let { NIGHT_PAGE.themed(it, theme.wash) } ?: NIGHT_PAGE
+                else -> theme.page
+            }
+            val style = com.pokedaisy.app.companion.ui.theme.themedStylePalette(
+                com.pokedaisy.app.companion.ui.theme.UiStyles.current, night, theme.hue, accent = theme.accentHue,
+            )
+            val accent = style?.titleFill ?: Color(0xFF3D6FE0)
+            val text = if (night || theme.darkPage) Color.White else Color(0xFF1C2230)
+            return LoadingCoverColors(page.toArgb(), accent.toArgb(), text.toArgb())
+        }
+    }
+}
