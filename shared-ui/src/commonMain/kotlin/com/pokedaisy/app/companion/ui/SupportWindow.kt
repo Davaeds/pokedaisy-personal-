@@ -30,7 +30,8 @@ import com.pokedaisy.app.companion.ui.theme.gbaFocusRing
 /**
  * The support window ([SupportAsk]): the flower in the title, a gold frame round the rest, a red heart and a thank you
  * (no hours: a count read as being watched, the user's call), a few lines on why it helps, then a big tile per site - its
- * own mark in its own colours over its name - and REMIND ME LATER (where the D-pad starts) beside NO THANKS. Tiles sit side by side, or one under another in
+ * own mark in its own colours over its name - and NO THANKS, I ALREADY SUPPORT (no more asks: the user's call, 2026-12-03, since a
+ * site opened seldom means a tip) and REMIND ME LATER (where the D-pad starts). Tiles sit side by side, or one under another in
  * a narrow window (a phone held upright). Outside the window (BACK, a tap on the dim) is a REMIND ME LATER.
  */
 @Composable
@@ -40,6 +41,7 @@ fun SupportWindow(
     onSite: (SupportAsk.Site) -> Unit,
     onLater: () -> Unit,
     onNoThanks: () -> Unit,
+    onSupporter: () -> Unit,
 ) {
     val u = m.u
     OptionOverlay(onLater, Modifier.widthIn(max = 760.dp)) {
@@ -54,15 +56,20 @@ fun SupportWindow(
                     val stacked = narrow && maxHeight > maxWidth
                     // No scrolling anywhere: a short screen (the RG DS, a phone on its side) gets the short paragraph.
                     val short = maxHeight < m.lineHeight * 11
+                    // Short and narrow (the RG DS's 640 x 480): every gap tighter, so the third answer fits too.
+                    val tight = short && narrow
                     Column {
                         Column {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = u * 4)) {
-                                val cell = with(LocalDensity.current) { m.fontPixel.toDp() }
-                                ShadowedPixelIcon(PixelIcons.heart, OptionColors.value, OptionColors.valueShadow, m, cell = cell)
-                                Spacer(Modifier.width(u * 5))
-                                GbaText(tr("Thank you for playing!"), OptionColors.value, OptionColors.valueShadow, m, maxLines = 2)
+                            // The RG DS has no room for the thank-you line with three answers below: the title asks already.
+                            if (!tight) {
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = u * 4)) {
+                                    val cell = with(LocalDensity.current) { m.fontPixel.toDp() }
+                                    ShadowedPixelIcon(PixelIcons.heart, OptionColors.value, OptionColors.valueShadow, m, cell = cell)
+                                    Spacer(Modifier.width(u * 5))
+                                    GbaText(tr("Thank you for playing!"), OptionColors.value, OptionColors.valueShadow, m, maxLines = 2)
+                                }
+                                Spacer(Modifier.height(u * 5))
                             }
-                            Spacer(Modifier.height(u * 5))
                             GbaText(
                                 if (short) tr("Free, no ads, made by one person. A small tip helps PokéDaisy grow.")
                                 else tr("PokéDaisy is free, has no ads and is made by one person in their spare time. If it has made your games better and you'd like to see it grow, with more games and more features, a small tip goes a long way."),
@@ -70,7 +77,7 @@ fun SupportWindow(
                                 modifier = Modifier.padding(horizontal = u * 4),
                             )
                         }
-                        Column(Modifier.padding(top = u * if (short) 5 else 8)) {
+                        Column(Modifier.padding(top = u * if (tight) 3 else if (short) 5 else 8)) {
                             if (stacked) {
                                 Column(verticalArrangement = Arrangement.spacedBy(u * 4)) {
                                     SupportAsk.Site.entries.forEach { SiteTile(it, m, small, wide = true, Modifier.fillMaxWidth()) { onSite(it) } }
@@ -81,16 +88,26 @@ fun SupportWindow(
                                 }
                             }
                         }
+                        // NO THANKS and REMIND ME LATER, then I ALREADY SUPPORT slimmer under them in the small text (an
+                        // answer for good, not the one to reach for). Never three by three (the user's call): a short screen
+                        // makes the two lower instead.
+                        // The RG DS: the two in the small text too, at the third's height.
+                        val bm = if (tight) small else m
+                        val buttonHeight = if (tight) small.rowHeight * 1.2f else m.rowHeight * if (short) 1.15f else 1.4f
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(u * 4),
-                            modifier = Modifier.fillMaxWidth().padding(top = u * if (short) 5 else 8),
+                            modifier = Modifier.fillMaxWidth().padding(top = u * if (tight) 3 else if (short) 4 else 8),
                         ) {
-                            OptionButton(tr("NO THANKS"), m, onClick = onNoThanks, modifier = Modifier.weight(1f).height(m.rowHeight * 1.4f))
+                            OptionButton(tr("NO THANKS"), bm, onClick = onNoThanks, verticalPadding = if (tight) 1 else 4, modifier = Modifier.weight(1f).height(buttonHeight))
                             OptionButton(
-                                tr("REMIND ME LATER"), m, onClick = onLater, focusStart = true,
-                                modifier = Modifier.weight(1f).height(m.rowHeight * 1.4f),
+                                tr("REMIND ME LATER"), bm, onClick = onLater, focusStart = true, verticalPadding = if (tight) 1 else 4,
+                                modifier = Modifier.weight(1f).height(buttonHeight),
                             )
                         }
+                        OptionButton(
+                            tr("I ALREADY SUPPORT"), small, onClick = onSupporter, verticalPadding = 1,
+                            modifier = Modifier.fillMaxWidth().padding(top = u * if (tight) 2 else if (short) 3 else 4).height(small.rowHeight * 1.2f),
+                        )
                     }
                 }
             }

@@ -51,7 +51,7 @@ class LibraryIntroState(private val prefs: Prefs) {
     /** Call when returning to the library (e.g. after a game session): checks support ask and seasonal theme. */
     fun refreshPeriodic() {
         if (!supportAsk && whatsNew == null) {
-            supportAsk = SupportAsk.due(prefs.playMillis, prefs.supportAskAt, prefs.supportAskDone)
+            supportAsk = SupportAsk.due(prefs.playMillis, prefs.supportAskAt, prefs.supportAskSupporter)
         }
         loadTheme()
         if (seasonalTheme == null) {
@@ -101,9 +101,10 @@ fun LibraryIntroModals(
     } else if (supportShown) {
         SupportWindow(
             m, small,
-            onSite = { site -> prefs.supportAskDone = true; state.supportAsk = false; onOpenUrl(site.url) },
+            onSite = { site -> prefs.supportAskAt = SupportAsk.remindAt(prefs.playMillis); state.supportAsk = false; onOpenUrl(site.url) },
             onLater = { prefs.supportAskAt = SupportAsk.remindAt(prefs.playMillis); state.supportAsk = false },
-            onNoThanks = { prefs.supportAskDone = true; state.supportAsk = false },
+            onNoThanks = { prefs.supportAskAt = SupportAsk.noThanksAt(prefs.playMillis); state.supportAsk = false },
+            onSupporter = { prefs.supportAskSupporter = true; state.supportAsk = false },
         )
     } else if (seasonalShown) {
         val theme = state.seasonalTheme ?: return

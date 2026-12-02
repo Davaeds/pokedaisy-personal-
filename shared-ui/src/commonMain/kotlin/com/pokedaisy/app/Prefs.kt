@@ -1102,15 +1102,23 @@ class Prefs(
         get() = p.getLong("play_millis", 0L)
         set(v) = p.edit().putLong("play_millis", v).apply()
 
-    /** [playMillis] at which the support window ([com.pokedaisy.app.companion.SupportAsk]) is due; REMIND ME LATER moves it. */
+    /** [playMillis] at which the support window ([com.pokedaisy.app.companion.SupportAsk]) is due; each answer moves it on. */
     var supportAskAt: Long
-        get() = p.getLong("support_ask_at", com.pokedaisy.app.companion.SupportAsk.FIRST_ASK)
+        get() {
+            // The one-time ask's answer (support_ask_done: NO THANKS or a site, 1.6 to 1.7's betas): its next point, once.
+            if (p.getBoolean("support_ask_done", false)) {
+                val at = com.pokedaisy.app.companion.SupportAsk.afterOldAnswer(playMillis)
+                p.edit().putLong("support_ask_at", at).remove("support_ask_done").apply()
+                return at
+            }
+            return p.getLong("support_ask_at", com.pokedaisy.app.companion.SupportAsk.FIRST_ASK)
+        }
         set(v) = p.edit().putLong("support_ask_at", v).apply()
 
-    /** The support window was answered for good: NO THANKS, or a site picked. */
-    var supportAskDone: Boolean
-        get() = p.getBoolean("support_ask_done", false)
-        set(v) = p.edit().putBoolean("support_ask_done", v).apply()
+    /** The player said I ALREADY SUPPORT in the support window: it never asks again. */
+    var supportAskSupporter: Boolean
+        get() = p.getBoolean("support_supporter", false)
+        set(v) = p.edit().putBoolean("support_supporter", v).apply()
 
     /** The Library's one-time EXPAND introduction ([com.pokedaisy.app.companion.ui.ExpandIntro]) has been answered. */
     var expandIntroSeen: Boolean
