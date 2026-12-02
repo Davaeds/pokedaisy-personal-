@@ -80,7 +80,7 @@
     "redirects": [
       {
         "source": "/downloads/latest/:file",
-        "destination": "/dl/v1.6.2.2/:file",
+        "destination": "/dl/v1.7.0/:file",
         "type": 302
       },
       {
@@ -95,7 +95,7 @@
       },
       {
         "source": "/releases/latest",
-        "destination": "/releases/v1.6.2.2/",
+        "destination": "/releases/v1.7.0/",
         "type": 302
       },
       {
