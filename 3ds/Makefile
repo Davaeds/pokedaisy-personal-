@@ -27,7 +27,7 @@ test-old3ds:
 	cmake --build $(BUILD)/old3ds-tests -j4
 	ctest --test-dir $(BUILD)/old3ds-tests --output-on-failure
 
-.PHONY: preview library-preview docs-shots test-scroll test-save 3ds-dev cia test-shiny test-roms test-gbguide test-gbdex test-dex test-font test-card-scale test-tr 3ds decomps fixture-roms azahar-test azahar-battle-test tables clean
+.PHONY: preview library-preview docs-shots test-scroll test-save test-lib-saves 3ds-dev cia test-shiny test-roms test-gbguide test-gbdex test-dex test-font test-card-scale test-tr 3ds decomps fixture-roms azahar-test azahar-battle-test tables clean
 
 $(BUILD)/pd_font_test: core/pd_canvas.c core/pd_canvas.h core/pd_font.h core/pd_font_gen.c test/font_test.c
 	@mkdir -p $(BUILD)
@@ -343,6 +343,14 @@ clean:
 $(BUILD)/pd_host_display_test: $(CORE_SRC) $(wildcard core/*.h) test/host_display_test.c
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -o $@ $(CORE_SRC) test/host_display_test.c -lm
+
+# The save tools offer only the carts the library knows as retail (a 16 MB hack's save can be its own layout).
+test-lib-saves: $(BUILD)/pd_lib_saves_pick_test
+	$(BUILD)/pd_lib_saves_pick_test
+
+$(BUILD)/pd_lib_saves_pick_test: $(CORE_SRC) $(wildcard core/*.h) test/lib_saves_pick_test.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -o $@ $(CORE_SRC) test/lib_saves_pick_test.c -lm
 
 # gamedata/ phase 2: the generated configs equal the hand-written ones they replaced.
 $(BUILD)/pd_configs_gen_test: $(CORE_SRC) $(wildcard core/*.h) test/configs_gen_test.c

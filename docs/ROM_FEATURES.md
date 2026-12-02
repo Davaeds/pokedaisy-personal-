@@ -128,8 +128,8 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Quetzal, Moemon Quetzal | English / Spanish Alpha 0.8.4 (+ Hotfix) | — | ✅ | ✅ | ✅ | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — |
 | R.O.W.E. | 2.1.9.1 Experimental | ✅ ³ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | — | — | ✅ | — |
 | Radical Red | 4.1 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ✅ | — |
-| Recharged Emerald | 2.2.5, 2.2.8, Rebalanced 2.2.8 | — | ✅ | ✅ | ✅ | ✅ | — | — | — | — | — | — | — | — | ✅ ¹⁹ | ✅ ³³ | ✅ ³³ | ✅ | — |
-| Recharged Yellow | 1.8.0, 1.9.0, 1.9.4, 1.9.7 | ✅ | ✅ | ✅ | ✅ | — | — | ✅ | ✅ | ✅ | ✅ | — | — | — | ✅ ¹⁹ | — | — | ✅ | — |
+| Recharged Emerald (blocked ¹¹) | 2.2.5, 2.2.8, Rebalanced 2.2.8 | — | ✅ | ✅ | ✅ | ✅ | — | — | — | — | — | — | — | — | ✅ ¹⁹ | ✅ ³³ | ✅ ³³ | ✅ | — |
+| Recharged Yellow (blocked ¹¹) | 1.8.0, 1.9.0, 1.9.4, 1.9.7 | ✅ | ✅ | ✅ | ✅ | — | — | ✅ | ✅ | ✅ | ✅ | — | — | — | ✅ ¹⁹ | — | — | ✅ | — |
 | SoulGold | 1.1.4, 1.2 (3 builds), 1.2.1 (2 builds) | ✅ | ✅ | ✅ | ✅ | ◐ ¹⁷ | ✅ ³⁴ | ✅ | ◐ ⁶ | — | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
 | SoulGold | v1.2 German Alpha 1 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
 | Super Mariomon | 1.2.1-1.3, 1.5.1, 1.5.2 | ✅ | ✅ | ✅ | ✅ | — | ◐ ³⁴ | — | ✅ | ✅ | ✅ | ◐ | — | — | ✅ ¹⁹ | — | — | ✅ | — |
@@ -225,8 +225,9 @@ change to any of the places listed under "Where it's decided" updates its rows h
     (`fieldinfo`): free / text / battle, the MACH and ACRO BIKE and SURF from gPlayerAvatar. WILD ENCOUNTERS: 0x0203D214
     (2.65.3b) / 0x0203D21C (2.65.4.1b); off = no battle in 300 steps of Route 101's grass, 100 = one within ~24. No PC
     anywhere: its START menu has its own PC.
-11. **Blocked since 2026-11-12 at its developer's request** (`BlockedGames`, by SHA-1 and CRC32): it plays as a plain game, the
-    companion shows the reason and its Discord link, and nothing below runs. The code is kept, as it was. Ghost Grey, checked headless on v1.0.4 and v1.0.1 with its own save (FireRed rev 0's table, `FIELD_ITEMS_PORTS["BPRE0"]`):
+11. **Blocked at its developer's request** (`BlockedGames`, by SHA-1 and CRC32; Ghost Grey since 2026-11-12, Recharged Emerald and
+    Recharged Yellow since 2026-12-02): it plays as a plain game, the companion shows the reason and its Discord link, and nothing
+    below runs. The code is kept, as it was (the save editor and FOLLOWER's sprites from Recharged Yellow still use them). Ghost Grey, checked headless on v1.0.4 and v1.0.1 with its own save (FireRed rev 0's table, `FIELD_ITEMS_PORTS["BPRE0"]`):
     a RAGECANDYBAR through ExecuteTableBasedItemEffect healed the lead 85 -> 93; the PC script opened the PC in its cave;
     after a warp to Pewter City, DRIFBLIM taught FLY, the badge check, SetUpFieldMove_Fly and SetFlyWarpDestination flew it
     to Viridian's Pokémon Center, controls free after; `fieldinfo` read the field free / locked with text (START menu) /
@@ -460,7 +461,9 @@ change to any of the places listed under "Where it's decided" updates its rows h
     battle state `readGen4BattleInput` reads (BattleContext's command + battler 0's selection step, BattleSystem.battleInput's
     drawn panel; docs/DEVELOPMENT.md's "DS LAYOUT"). Checked headless on the player's save in a scripted wild battle: each
     tap at those places, a move tapped from 7 frames after FIGHT on. BAG and POKéMON open the game's own screens (the
-    touch screen floats in on one screen); there's no switch of our own.
+    touch screen floats in on one screen); there's no switch of our own. On two screens the bag, and the party where the
+    companion has no switch, take the companion's place while open, and the companion's BACK taps their return arrow
+    (`NdsBattleTaps.HEARTGOLD`, headless on HeartGold and Origin HeartGold).
 25. German HeartGold / SoulSilver rev 0 (`IPKD` / `IPGD`): the USA carts' code and layouts with their globals moved, the
     battle read through the German `sFieldSysPtr` / `gOverlayTemplate_Battle` (`GEN4_HEARTGOLD_DE`), so the buttons should
     work as note 24's, but no German battle has been checked yet. Their touch-screen moments are followed since 2026-11-07
@@ -541,7 +544,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
     PC anywhere and FLY ran headless through its own script engine and flight task (landed in Pallet Town); WILD ENCOUNTERS'
     cart rates come from its map headers and encounter archive (`NdsArt.readOrigin`). Its battle engine is its own (a
     manager at 0x02255BAC, no BattleSystem): the BATTLE tab reads its battle objects (`Gen4ManagedBattle`). Its commands and
-    moves sit where HeartGold's do, so BATTLE BUTTONS press them with HeartGold's taps (`NdsBattleTaps.GEN4`): its battle
+    moves sit where HeartGold's do, so BATTLE BUTTONS press them with HeartGold's taps (`NdsBattleTaps.HEARTGOLD`): its battle
     UI's input handler is set while it waits (+0x238 -> +0x10) and another UI object (+0x234) runs the waiting panel's
     handler at +0x57C (0x02202445 the commands, 0x02202F4D the moves, 0x02202955 the bag, 0x0220270D the party;
     `readManagedBattleInput`, `battleTouch`), checked headless in a wild and a trainer battle. Not the panel's id at
@@ -991,7 +994,15 @@ change to any of the places listed under "Where it's decided" updates its rows h
   sprites (menu_cursor.c), hidden for the frame with the menu (the shown OBJ entries whose top is inside the box), and their empty
   message box has no text tiles of its own, so the sign borrows the hidden menu's (off screen that frame); both menus hidden with the
   sign drawn on English Ruby rev 1. Ultra Violet too (2026-11-24): FireRed rev 0 under its own code PUVV, which the check now takes;
-  both menus hidden with the sign drawn on its own save.
+  both menus hidden with the sign drawn on its own save. Gold, Silver and Crystal in English, German, French, Italian and Spanish too (2026-11-28 / 12-01, `gbBattleMenuHideSupported`): no BG layer to
+  swap per line, so the finished frame is painted over (`pk_wide_gb.c`'s gbmFinish, the renderer's finishFrame wrapped): the action menu's
+  box (rows 12-17 from its left column to 18: column 8 in English / Italian, 6 in French / Spanish, 4 in German, found by its drawn corners) becomes the empty text box from that box's own cells, the move menu (its box and the TYPE box over the
+  player's picture) gets rows 8-17 as the last hidden action menu left them, the sign in the box's ink and paper. The D-pad steers the
+  2 x 2 by presses (`BattleInputController.steerGbLocked`: a pick without the A). Both menus hidden with the sign drawn headless on all
+  15 carts (mgba_dump `battlemenu` / `battlemenuinfo`; the European Gold / Silver saves boot the English carts too). Only while wBattleMode is
+  set (the app passes `Gen2Config.battleMode` where a GBA game passes gBattleTypeFlags; mgba_dump `battlemenu 1 1D22D` on
+  Crystal), so a field box of the action menu's shape is never painted over: checked headless, clearing it mid-battle shows the
+  game's menu again.
 - **One-press picks**: `NativeConfig.actionCursor` / `moveCursor`, handed out only for a hash-verified ROM
   (`TelemetrySampler.knownCursorAddrs`; a randomized retail ROM's masked hash counts, `RandomizedRetail`), or for a hack
   whose code proves retail's engine (`RetailEngine`, note 30). Configs made with `.copy()` inherit them: zero them where the RAM moved.

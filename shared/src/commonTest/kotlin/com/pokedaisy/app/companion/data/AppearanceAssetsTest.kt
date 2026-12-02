@@ -36,6 +36,18 @@ class AppearanceAssetsTest {
         assets.scanMissing("running", listOf(unknown))
     }
 
+    @Test fun aRunningGameThatIsNoGbaCartIsNeverReadWholeForFollowers() = withAssets { assets ->
+        var libraryReads = 0
+        val ds = AppearanceAssets.Source("ds", "ds|268435456|1", "game.nds", { null }) { error("a DS cart read whole") }
+        val owned = AppearanceAssets.Source("other", "other|192|1", "other.gba", { "BPRE" }) { libraryReads++; blank() }
+        assets.prepareFollowers(ds, { listOf(owned) })
+        assertEquals(1, libraryReads)
+        var runningReads = 0
+        val gba = AppearanceAssets.Source("gba", "gba|192|1", "game.gba", { "BPRE" }) { runningReads++; blank() }
+        assets.prepareFollowers(gba, { emptyList() })
+        assertEquals(1, runningReads)
+    }
+
     @Test fun aFailedSourceDoesNotPreventTheNextOwnedRomFromBeingScanned() = withAssets { assets ->
         var reads = 0
         val broken = AppearanceAssets.Source("broken", "broken|1|1", "broken.gba", { "BPRE" }) { error("unreadable") }

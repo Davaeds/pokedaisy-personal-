@@ -43,7 +43,6 @@ The card is drawn at the largest whole size that fits the screen, so the pixels 
 | Emerald Legacy | Emerald's card, with Legacy's fifth star and the black card it earns |
 | SoulGold | Its own gold Johto card. Its stars come from the Hall of Fame, your regional Pokédex, a Battle Frontier record and its achievements |
 | Lazarus | Its own orange card and font. The stars it draws follow its own rules, while the card's colour follows the original's |
-| Recharged Yellow | FireRed's card with its own pictures, font and wording, and the six Pokémon you picked for the back |
 | Crystal (English and German) | The game's own card with its two pages: your status, and the eight gym leaders with a spinning badge for each one you've beaten |
 | Gold and Silver (English and German) | The game's own card, with the same two pages as Crystal's |
 | Red and Blue (English, German, French, Italian, Spanish), Yellow (English and German) | The game's own card: your name, money and play time, and the eight gym leaders with a badge for each one you've beaten |

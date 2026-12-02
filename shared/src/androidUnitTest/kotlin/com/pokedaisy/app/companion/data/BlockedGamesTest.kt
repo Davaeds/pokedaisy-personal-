@@ -21,6 +21,19 @@ class BlockedGamesTest {
     }
 
     @Test
+    fun `recharged emerald and yellow are listed by every build's hash and CRC`() {
+        for ((g, builds) in listOf(BlockedGames.RECHARGED_EMERALD to 3, BlockedGames.RECHARGED_YELLOW to 4)) {
+            assertEquals(builds, g.sha1s.size)
+            assertEquals(builds, g.crc32s.size)
+            g.sha1s.forEach { assertEquals(g, BlockedGames.forSha1(it)) }
+            g.crc32s.forEach { assertEquals(g, BlockedGames.forCrc(it)) }
+            assertEquals("https://discord.com/invite/5vGFzj9qKv", g.action?.url)
+        }
+        assertTrue(BlockedGames.mayList(0x1000000L))
+        assertNull(BlockedGames.forSha1(TelemetrySampler.UNBOUND_V2_1_1_1_SHA1))
+    }
+
+    @Test
     fun `allowed, a listed game plays and is only tagged`() {
         BlockedGames.enforced = false
         val sha1 = TelemetrySampler.GHOST_GREY_V1_0_4_SHA1

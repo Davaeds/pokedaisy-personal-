@@ -959,6 +959,27 @@ fun BackdropText(text: String, m: GbaTextMetrics, modifier: Modifier = Modifier)
 }
 
 /**
+ * How far past its bounds a pop-up's black-out reaches: the iPhone library lays out inside the safe area, and the
+ * dim stopped there, the status bar and home indicator strips left light round every window. Zero elsewhere.
+ */
+val LocalScrimBleed = androidx.compose.runtime.staticCompositionLocalOf { androidx.compose.foundation.layout.PaddingValues(0.dp) }
+
+/** A full-size black-out of [color] drawn [LocalScrimBleed] past the element's bounds. */
+@Composable
+fun Modifier.bleedingScrim(color: Color): Modifier {
+    val bleed = LocalScrimBleed.current
+    val dir = androidx.compose.ui.platform.LocalLayoutDirection.current
+    return drawBehind {
+        val l = bleed.calculateLeftPadding(dir).toPx()
+        val t = bleed.calculateTopPadding().toPx()
+        val r = bleed.calculateRightPadding(dir).toPx()
+        val b = bleed.calculateBottomPadding().toPx()
+        drawRect(color, topLeft = androidx.compose.ui.geometry.Offset(-l, -t),
+            size = androidx.compose.ui.geometry.Size(size.width + l + r, size.height + t + b))
+    }
+}
+
+/**
  * Black-out overlay for pickers/confirmations. An in-composition overlay, not
  * a Compose `Dialog` - those open a new window, which throws inside the
  * Screen-2 Presentation.
@@ -1007,7 +1028,7 @@ fun OptionOverlay(onDismiss: () -> Unit, modifier: Modifier = Modifier, content:
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xE6000000))
+            .bleedingScrim(Color(0xE6000000))
             // The scrim and the window's tap-swallower aren't stops for the D-pad.
             .focusProperties { canFocus = false }
             .soundClickable(interactionSource = noRipple, indication = null, onClick = onDismiss)

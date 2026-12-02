@@ -14,9 +14,11 @@ class AppearanceAssets(private val filesDir: Path) {
 
     fun keepFollowers(bytes: ByteArray) = MonArt.keep(filesDir, bytes)
 
+    /** [running]'s own following Pokémon (only a GBA cart has any: a DS / 3DS / Game Boy game is never read whole for
+     * them, a DS cart's 256 MB ran out of memory on every start), then the library's GBA ROMs for the sources still missing. */
     fun prepareFollowers(running: Source, library: () -> List<Source>, current: () -> Boolean = { true }) {
         if (!current()) return
-        keepFollowers(running.read())
+        if (runCatching(running.code).getOrNull() != null) keepFollowers(running.read())
         if (current() && MonArt.sources(filesDir).size < MonArt.Source.entries.size)
             scanMissing(running.identity, library(), current)
     }

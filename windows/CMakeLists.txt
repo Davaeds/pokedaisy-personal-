@@ -53,6 +53,9 @@ string(REGEX MATCH "\"[^\"]+\"" POCKET_VERSION "${POCKET_VERSION_LINE}")
 # The exe's version resource (pokedaisy.rc's VERSIONINFO): an unsigned exe with no name or version reads as suspicious
 # to Defender's machine-learning check (1.7.0 beta 1 was flagged Trojan:Win32/Sprisky.U!cl).
 string(REPLACE "\"" "" PD_VERSION_TEXT "${POCKET_VERSION}")
+# Bug reports' build number: the app's versionCode.
+file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../app/build.gradle.kts POCKET_BUILD_LINE REGEX "versionCode = [0-9]+")
+string(REGEX MATCH "[0-9]+" POCKET_BUILD "${POCKET_BUILD_LINE}")
 string(REGEX MATCH "^([0-9]+)\\.([0-9]+)\\.([0-9]+)(\\.([0-9]+))?" PD_VERSION_NUMBERS "${PD_VERSION_TEXT}")
 foreach(i 1 2 3)
   set(PD_V${i} "${CMAKE_MATCH_${i}}")
@@ -68,7 +71,7 @@ configure_file(pokedaisy_version.h.in ${CMAKE_CURRENT_BINARY_DIR}/pokedaisy_vers
 # The resource script embeds the manifest (per-monitor DPI awareness): rebuild it when the manifest changes.
 set_source_files_properties(pokedaisy.rc PROPERTIES OBJECT_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/pokedaisy.manifest;${CMAKE_CURRENT_BINARY_DIR}/pokedaisy_version.h")
-add_executable(PokeDaisy ../linux/main.c ../linux/library.c ../linux/cover_png.c ../linux/rom_zip.c ../linux/shared_save.c ../linux/web.c ../3ds/desktop/pd_png.c ${PD_CORE} pokedaisy.rc)
+add_executable(PokeDaisy ../linux/main.c ../linux/library.c ../linux/bug_report.c ../linux/cover_png.c ../linux/rom_zip.c ../linux/shared_save.c ../linux/web.c ../3ds/desktop/pd_png.c ${PD_CORE} pokedaisy.rc)
 target_include_directories(PokeDaisy PRIVATE
   ${CMAKE_CURRENT_BINARY_DIR} # pokedaisy_version.h, for pokedaisy.rc
   ../3ds/core
@@ -78,6 +81,9 @@ target_include_directories(PokeDaisy PRIVATE
 target_compile_definitions(PokeDaisy PRIVATE _CRT_SECURE_NO_WARNINGS NOMINMAX SDL_MAIN_HANDLED PD_HW_RENDER=1)
 if(POCKET_VERSION)
   target_compile_definitions(PokeDaisy PRIVATE POCKET_VERSION=${POCKET_VERSION})
+endif()
+if(POCKET_BUILD)
+  target_compile_definitions(PokeDaisy PRIVATE POCKET_BUILD=${POCKET_BUILD})
 endif()
 target_compile_options(PokeDaisy PRIVATE -Wall -Wextra)
 if(MINGW)

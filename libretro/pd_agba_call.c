@@ -22,6 +22,9 @@ enum { BANK_SYSTEM_USER = 0 }; /* cpu/arm.c's BANK_NONE: the bank User and Syste
 #define PK_REST_SLOTS 8
 static uint32_t pkRestSp[PK_REST_SLOTS];
 static uint32_t pkRestCount[PK_REST_SLOTS];
+/* Counts fade: all are halved whenever one passes PK_REST_CAP (~4 s of frames), so the depth the game has waited at
+ * most lately wins (see pk_call.c: Odyssey waits at one depth on the field, another in battles). */
+#define PK_REST_CAP 240
 
 /* The System-mode stack pointer, whatever mode the CPU is in. */
 static uint32_t pk_sys_sp(const struct CPU *cpu) {
@@ -41,8 +44,9 @@ void pk_rest_note(struct mCore *core) {
   int low = 0;
   for (int i = 0; i < PK_REST_SLOTS; i++) {
     if (pkRestSp[i] == sp) {
-      if (pkRestCount[i] < 100000)
-        pkRestCount[i]++;
+      if (++pkRestCount[i] > PK_REST_CAP)
+        for (int j = 0; j < PK_REST_SLOTS; j++)
+          pkRestCount[j] /= 2;
       return;
     }
     if (pkRestCount[i] < pkRestCount[low])

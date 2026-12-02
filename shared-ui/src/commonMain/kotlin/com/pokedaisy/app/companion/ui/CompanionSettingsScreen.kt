@@ -486,8 +486,9 @@ fun CompanionSettingsScreen(
                     // Rows share out the window's height (big touch targets) down
                     // to a floor, past which the list scrolls instead.
                     // SHADERS too: OptionRows shares the window out, so its 4 rows came out taller than SETTINGS'.
-                    // TWEAKS: OptionRows has no subtitle line for each tweak's description; CHEATS' master switch has one too.
-                    if (rows.any { it.header } || page == Page.SHADERS || page == Page.DISPLAY || page == Page.TWEAKS || page == Page.CHEATS) {
+                    // TWEAKS: OptionRows has no subtitle line for each tweak's description; CHEATS' master switch has one too;
+                    // QUALITY OF LIFE: its helpers' lines (and why one is N/A on this DS core).
+                    if (rows.any { it.header } || page == Page.SHADERS || page == Page.DISPLAY || page == Page.TWEAKS || page == Page.CHEATS || page == Page.QOL) {
                         // The row the page was opened for (SWAP SCREENS after the swap): the cursor onto it, scrolled to.
                         val reveal = if (page == Page.HOME) ui.revealRow?.let { r -> rows.indexOfFirst { !it.header && it.label == r } } ?: -1 else -1
                         if (reveal >= 0 && homeCursor != reveal) SideEffect { homeCursor = reveal }
@@ -913,6 +914,7 @@ private fun homeRows(
         SettingRow(
             tk("INSTANT TEXT"), if (s.instantTextSupported) onOff(s.instantText) else tk("N/A"), setting = SharedSetting.INSTANT_TEXT,
             enabled = s.instantTextSupported, labelBadge = s.gameOptionsBadge ?: NewFeatures.badge(NewFeatures.INSTANT_TEXT),
+            subtitle = melonDsOnly(s, SharedSetting.INSTANT_TEXT), alwaysSubtitle = SharedSetting.INSTANT_TEXT in s.dsMelonDsOnly,
         ) {
             if (s.instantTextSupported) { s.setInstantText(!s.instantText); changed() }
         },
@@ -945,7 +947,8 @@ private fun homeRows(
             when { s.reusableTmsBuiltIn -> tk("ON"); s.reusableTmsSupported -> onOff(s.reusableTms); else -> tk("N/A") }, setting = SharedSetting.REUSABLE_TMS,
             enabled = s.reusableTmsSupported && !s.reusableTmsBuiltIn,
             labelBadge = s.gameOptionsBadge ?: NewFeatures.badge(NewFeatures.REUSABLE_TMS),
-            subtitle = if (s.reusableTmsBuiltIn) "This game's TMs never run out" else null,
+            subtitle = if (s.reusableTmsBuiltIn) "This game's TMs never run out" else melonDsOnly(s, SharedSetting.REUSABLE_TMS),
+            alwaysSubtitle = SharedSetting.REUSABLE_TMS in s.dsMelonDsOnly,
         ) {
             if (s.reusableTmsSupported) { s.setReusableTms(!s.reusableTms); changed() }
         },
@@ -962,7 +965,8 @@ private fun homeRows(
         SettingRow(
             tk("NO HMS NEEDED"), if (s.hmFreeSupported) onOff(s.hmFree) else tk("N/A"), setting = SharedSetting.NO_HMS_NEEDED,
             enabled = s.hmFreeSupported, labelBadge = s.gameplayModifiersBadge ?: NewFeatures.badge(NewFeatures.HM_FREE),
-            subtitle = "Field moves with the badge alone",
+            subtitle = melonDsOnly(s, SharedSetting.NO_HMS_NEEDED, "Field moves with the badge alone"),
+            alwaysSubtitle = SharedSetting.NO_HMS_NEEDED in s.dsMelonDsOnly,
         ) {
             if (s.hmFreeSupported) { s.setHmFree(!s.hmFree); changed() }
         },
@@ -971,7 +975,8 @@ private fun homeRows(
         SettingRow(
             tk("EXP SHARE"), if (s.expShareSupported) s.expShare.effective(s.expShareModernSupported).label else tk("N/A"), setting = SharedSetting.EXP_SHARE,
             enabled = s.expShareSupported, labelBadge = s.gameplayModifiersBadge ?: NewFeatures.badge(NewFeatures.EXP_SHARE),
-            subtitle = "The whole party gains EXP from a win",
+            subtitle = melonDsOnly(s, SharedSetting.EXP_SHARE, "The whole party gains EXP from a win"),
+            alwaysSubtitle = SharedSetting.EXP_SHARE in s.dsMelonDsOnly,
         ) {
             if (s.expShareSupported) {
                 val modern = s.expShareModernSupported
@@ -1001,7 +1006,8 @@ private fun homeRows(
         SettingRow(
             tk("TRADE EVOS"), if (s.tradeEvolutionsSupported) onOff(s.tradeEvolutions) else tk("N/A"), setting = SharedSetting.TRADE_EVOS,
             enabled = s.tradeEvolutionsSupported, labelBadge = s.tradeEvolutionsBadge,
-            subtitle = "Evolve without a trade",
+            subtitle = melonDsOnly(s, SharedSetting.TRADE_EVOS, "Evolve without a trade"),
+            alwaysSubtitle = SharedSetting.TRADE_EVOS in s.dsMelonDsOnly,
         ) {
             if (s.tradeEvolutionsSupported) { s.setTradeEvolutions(!s.tradeEvolutions); changed() }
         },
@@ -1723,3 +1729,8 @@ private const val SHINY_ODDS_CHECKER_NOTE = "Save checkers may flag these shinie
 /** EXP SHARE's pick-list: what the two ways do. */
 private const val EXP_SHARE_NOTE = "SPLIT shares a win's EXP across the party. FULL EXP gives each one all of it. Achievements pause."
 private const val EXP_SHARE_NOTE_MODERN = "SPLIT shares a win's EXP across the party. FULL EXP gives each one all of it. MODERN: all of it to those that fought, half to the rest, in one line. Achievements pause."
+
+/** A QoL row's grey line: why it's N/A when the running DS game has it on melonDS only ([CompanionSettings.dsMelonDsOnly]),
+ * else [normal]. */
+private fun melonDsOnly(s: CompanionSettings, id: SharedSetting, normal: String? = null): String? =
+    if (id in s.dsMelonDsOnly) "Works with DS CORE set to MELONDS" else normal

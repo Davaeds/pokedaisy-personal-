@@ -216,6 +216,12 @@ were checked through this path (2026-11-15).
   closes them (a tap beside it or the TOUCH SCREEN toggle does nothing then, as on a DS game: closed alone, it left the
   game on its party with no window and no corner, the user's report). Checked on the RP6: a turn, bag,
   party, RUN, the D-pad, and at 4:3 (1440 x 1080) and 640 x 480 at 240 dpi (the corner at least 170 dp wide there).
+  The bag's 1 at +0x10 outlives the bag: it stays through the turn after an item and a whole catch, so the touch
+  screen floated in after a Poke Ball was thrown (a player's report, 1.7.0 beta 2). The bag counts only while its
+  own screen is at +0x170 (`Config.bagUiAt`, heap pointers to +0x17C, zero once it closes: Pokemon Y headless,
+  2026-12-02); the party has none and its 2 is cleared once a move is picked. The nickname keyboard after a catch
+  (`DllStrInput`, loaded beside `DllBattle`) is a screen of its own (`Gen6Reader.BATTLE_SCREENS`); the Pokedex page
+  before it (`DllCaptureRegister`, `DllZukan`) is on the top screen and stays the battle.
 - Two displays: the touch surface moves into the bottom display's `NdsBottomHost` (`screen`), the companion behind its
   COMPANION switch, as for a DS game; hidden by translationX there too. Checked on the Thor (2026-11-15, the player's
   own Italian save): the top screen fills the top display (5:3), the touch screen the bottom one at 4:3 over the
@@ -338,6 +344,13 @@ through ADD A ROM FILE) and builds the game from the player's own decrypted X / 
   bag; the player's moves at +0x116 with their PP. `N3dsBattleTaps`' X places hit FIGHT, the return arrow and BAG.
   Y Legacy, the same walk replayed: the controller at the same address, 1 at the command menu and 2 after FIGHT, its
   panel's two records the battlers (`Gen6Test.legacyConfigAndItsBattleBytes` pins X Legacy's bytes).
+  Players on 1.7.0 beta 2 still saw no battle buttons in X / Y Legacy (one a German game; English New 3DS mode runs,
+  headless 2026-12-02, found it at 0x08515B00 on two battles, so the language is the likely difference, not confirmed).
+  So a battle trusts the mapped address only once it shows a controller at a menu there
+  (`Gen6Reader.battleUiAtMenu`); until then the session looks for that shape within 256 KB each way, once a second,
+  each match checked by its panel pointing at two battlers' records (`N3dsSession.findBattleUi`), keeps the one place
+  that passes for the session's later battles and logs it (`battle controller at ...`). In both dumps the shape
+  occurs once in that window (`Gen6Test.battleControllerFoundByItsShape`).
   Y Legacy read at the same addresses on the same save (modules at 0x012BA000, the party's first record, the name,
   0x3D1, the zone, the root's pointer, the key items).
 - Its text, zones and icons are read from its own RomFS like X's (the hack changes text and zone files, not the icon

@@ -1561,7 +1561,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** HIDE BATTLE MENU works in this game: FireRed, LeafGreen, Emerald, Ruby or Sapphire's engine (their text box, pk_wide.c's
      * menuHideBegin; Ruby / Sapphire's cursor sprites hidden with it, the sign drawn in the hidden menu's own tiles) whose
      * battles the companion's buttons can steer (the battle input read). */
-    private fun battleMenuHideSupported() = !romIsGameBoy && !romIsNds && romBlocked == null && ::engine.isInitialized &&
+    private fun battleMenuHideSupported() = gbBattleMenuHideSupported() || !romIsGameBoy && !romIsNds && romBlocked == null && ::engine.isInitialized &&
         // Ultra Violet (PUVV) is FireRed rev 0 under a code of its own: checked headless, both menus hidden, the sign drawn.
         (listOf("BPR", "BPG", "BPE", "AXV", "AXP").any { romCode.startsWith(it) } ||
             romCode.startsWith(com.pokedaisy.app.companion.data.TelemetrySampler.ULTRA_VIOLET_CODE)) &&
@@ -1572,13 +1572,26 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // unseen 2 x 2 under the companion's differently shaped buttons.
         engine.battleCursorAddrs?.menus == BattleInputController.MenuCells.GEN3
 
+    /** HIDE BATTLE MENU on the Game Boy: Gold, Silver and Crystal in English, German, French, Italian and Spanish (each
+     * checked headless), their menus found by their tiles in the finished frame (pk_wide_gb.c's gbmFinish, the action
+     * box's column the language's) and their 2 x 2 steered by its menu read (GbPartySwitch). */
+    private fun gbBattleMenuHideSupported() = romIsGameBoy && romBlocked == null && ::engine.isInitialized &&
+        com.pokedaisy.app.companion.data.activeGame.let {
+            it == com.pokedaisy.app.companion.data.GameKind.CRYSTAL || it == com.pokedaisy.app.companion.data.GameKind.GOLD ||
+                it == com.pokedaisy.app.companion.data.GameKind.SILVER
+        } &&
+        com.pokedaisy.app.companion.data.romLanguage in "EDFIS" &&
+        engine.battleSwitchAddrs?.gb != null
+
     /** HIDE BATTLE MENU to the engine: only with the companion on the other screen, where its battle buttons are. The sign
      * lights the bottom screen: SWAP SCREENS is there to put the game on top (a device whose main display is its bottom one). */
     private fun syncBattleMenuHide() {
         if (!::engine.isInitialized) return
         val on = Prefs(this).hideBattleMenu && battleMenuHideSupported() && !debugMirror && !companionClosed &&
             !companionOverGame.value && presentation?.isShowing == true
-        engine.battleTypeFlagsAddr = com.pokedaisy.app.companion.data.activeNativeConfig?.battleTypeFlags ?: 0L
+        // A Game Boy game's is wBattleMode instead: its menus are hidden only while it's set (pk_battle_menu_gb_hide).
+        engine.battleTypeFlagsAddr = if (romIsGameBoy) com.pokedaisy.app.companion.data.activeGen2.battleMode
+            else com.pokedaisy.app.companion.data.activeNativeConfig?.battleTypeFlags ?: 0L
         engine.battleMenuHide = if (on) 1 else 0
     }
 
@@ -1628,6 +1641,23 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     @Volatile private var romOrigin = false
     /** Proved melonDS features for the loaded DS cart (shared with iOS via [DsWildRates.cartFeatures]). */
     @Volatile private var dsCart = com.pokedaisy.app.companion.data.DsCartFeatures()
+
+    /** EXP SHARE would work on this DS game on melonDS, but its DS CORE is another one ([syncDsExpShare]). */
+    @Volatile private var dsExpOnMelonDs = false
+
+    /** The QoL rows this DS game has on melonDS only, while it runs on DSperate / BananaDS (their grey line says so). */
+    private fun dsMelonDsOnly(): Set<com.pokedaisy.app.companion.SharedSetting> {
+        if (!romIsNds || romBlocked != null || !dsperate) return emptySet()
+        val ids = mutableSetOf<com.pokedaisy.app.companion.SharedSetting>()
+        if (dsExpOnMelonDs) ids += com.pokedaisy.app.companion.SharedSetting.EXP_SHARE
+        if (dsCart.hmFree) ids += com.pokedaisy.app.companion.SharedSetting.NO_HMS_NEEDED
+        if (dsCart.tradeEvo) ids += com.pokedaisy.app.companion.SharedSetting.TRADE_EVOS
+        if (::engine.isInitialized && engine.ndsGameCode.take(3) in DS_TEXT_CODES) {
+            ids += com.pokedaisy.app.companion.SharedSetting.INSTANT_TEXT
+            ids += com.pokedaisy.app.companion.SharedSetting.REUSABLE_TMS
+        }
+        return ids
+    }
 
     /** NO HMS NEEDED on the loaded DS game: a proved cart on melonDS (its code hooks; DSperate shows the row N/A). */
     private fun dsHmKnown() = dsCart.hmFree && romIsNds && !dsperate
@@ -1747,6 +1777,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (!coopRefuses()) stored.setExpShare(mode)
         }
         override val expShareSupported get() = currentGameOptions()?.expShareSupported == true
+        override val dsMelonDsOnly get() = dsMelonDsOnly()
         override val expShareModernSupported get() = currentGameOptions()?.expShareModernSupported == true
         override fun setLevelCap(on: Boolean) {
             if (!coopRefuses()) stored.setLevelCap(on)
@@ -2510,6 +2541,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         romIsNds = nds
         if (::portraitPanel.isInitialized) portraitPanel.ds = nds
         val ndsCode = if (nds) RomIdentity.ndsGameCode(r).orEmpty() else ""
+        // An encrypted DS dump stops on a white screen (no BIOS key to decrypt it): the library asks first, a frontend's
+        // launch gets the reason here.
+        if (nds && runCatching { RomIdentity.ndsSecureAreaEncrypted(r) }.getOrDefault(false))
+            showHud(com.pokedaisy.app.companion.i18n.tr("This DS ROM is encrypted: use a decrypted copy"), millis = 8000)
         dsCheatCode = ndsCode.takeIf { it.length == 4 }
         // Mystery Dungeon: Explorers (Sky C2S*, Time YFT*, Darkness YFY*): played on the DS's lower screen.
         romPmdExplorers = nds && ndsCode.take(3) in setOf("C2S", "YFT", "YFY")
@@ -3967,7 +4002,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (!twoScreenGame) return
         val up = input == com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN ||
             (input == com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN && !battleInput.canSwitch)
-        dsBottomBattle.next(up, host.showingCompanion)?.let(host::showForNow)
+        dsBottomBattle.next(up, host.showingCompanion)?.let { companion ->
+            host.showForNow(companion)
+            // The buttons go with the screen: on the companion's they'd steer a page nobody sees (merge request !64).
+            if (!companion) setBottomFocus(false, keepScreen = true)
+        }
     }
 
     /** [NdsBottomHost] for the running game: a 3DS game's touch surface moved into it (out of the stage's DS window). */
@@ -5423,12 +5462,13 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         return snap.hasData && !snap.inBattle
     }
 
-    private fun setBottomFocus(on: Boolean) {
+    /** [keepScreen]: the DS bottom screen is left as it is (a raised touch screen isn't the player's pick to save). */
+    private fun setBottomFocus(on: Boolean, keepScreen: Boolean = false) {
         if (bottomFocus.value == on) return
         if (on && ::engine.isInitialized) cancelRewindForOverlay()
         bottomFocus.value = on
         // A DS game's second screen goes back to its touch screen with the buttons; a hidden upright companion comes up.
-        if (!on && twoScreenGame) dsBottom?.show(false)
+        if (!on && twoScreenGame && !keepScreen) dsBottom?.show(false)
         if (on && ::portraitPanel.isInitialized && portraitPanel.enabled) portraitPanel.reveal()
         // The player's held keys let go in the game (which runs on), and the other way round.
         input.releaseAll()
@@ -6167,6 +6207,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // Storm Silver have a battle engine of their own, where SPLIT would write HeartGold's BattleContext).
         val hack = romData?.let { com.pokedaisy.app.companion.data.DsWildRates.isBattleHack(it.toOkioPath(), romCode) } ?: true
         val found = com.pokedaisy.app.companion.data.ExpShare.dsFind(romCode, romRev, dsperate, hack)
+        dsExpOnMelonDs = found == null && com.pokedaisy.app.companion.data.ExpShare.dsFind(romCode, romRev, false, hack) != null
         options.setExpFound(found)
         Log.i("pokedaisy", "exp share: ${if (found != null) "found (DS)" else "not found"}")
         applyGameOptions(options)

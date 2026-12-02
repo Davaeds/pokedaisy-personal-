@@ -127,7 +127,8 @@ object MgbaCore {
 
     /** HIDE BATTLE MENU: the battle's FIGHT / BAG and move menus left off the frames drawn ([mode] 1 = the two-screens sign at
      * the text box's bottom right lighting the bottom screen, 2 = the top one, 0 = shown), in the renderer only; [battleTypeFlags] =
-     * gBattleTypeFlags' address (0 = unknown), whose double / Safari bits keep the menus. GBA only. Emu thread. */
+     * gBattleTypeFlags' address (0 = unknown), whose double / Safari bits keep the menus; a Game Boy game's wBattleMode as
+     * (WRAM bank << 16) | address, the menus hidden only while it's set. Emu thread. */
     external fun pkBattleMenuHide(mode: Int, battleTypeFlags: Int)
 
     /** Which battle menu HIDE BATTLE MENU left off the last frame drawn: 160 = the action menu, 320 = the moves, 0 = none

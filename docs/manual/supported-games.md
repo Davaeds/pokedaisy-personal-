@@ -94,7 +94,6 @@ They play from a decrypted `.3ds` or `.cci` dump of your own cart. The companion
 | Pokémon RecordKeepers | 1.2.1 |
 | Pokémon Generation 3 Evolved | 1.0.17, 1.0.22 and 1.0.26 |
 | Pokémon Generation 3 Evolved | 1.0.0 (party, bag, battle information, place names and in-game PC) |
-| Pokémon Recharged Yellow | 1.8.0, 1.9.0, 1.9.4 and 1.9.7 |
 | Pokémon Lazarus | 2.0 |
 | Emerald Seaglass | 3.0 |
 | Too Many Types 2 | 1.5.2 (a Pokémon's third type shows with the others and counts in every matchup) |
@@ -107,7 +106,6 @@ They play from a decrypted `.3ds` or `.cci` dump of your own cart. The companion
 | Pokémon Quetzal | Alpha 9 v1 (DE v0.17) (party, bag, battle information, map and in-game PC) |
 | Moemon Quetzal | English and Spanish Alpha 0.8.4 Hotfix |
 | Super Mariomon | 1.2.1 to 1.3, 1.5.1 and 1.5.2 |
-| Pokémon Recharged Emerald | 2.2.5 and 2.2.8, and Rebalanced 2.2.8 |
 | Pokémon Modern Emerald | 3.6 (types follow the settings you picked when you started your game) |
 | Pokémon Epsilon Emerald | 1.0.0 and 1.0.3 (a save from Emerald keeps working in both) |
 | Pokémon Elite Redux | 2.65.3b and 2.65.4.1b |
@@ -134,6 +132,8 @@ Some games aren't read by PokeDaisy because the people who made them asked for t
 | Game | Why |
 |---|---|
 | Pokémon Ghost Grey | Its developer asked for it to be removed. Ask them on the Ghost Grey Discord if you'd like it back. |
+| Pokémon Recharged Emerald | Its developer asked for it to be removed. Ask them on the Recharged Discord if you'd like it back. |
+| Pokémon Recharged Yellow | Its developer asked for it to be removed. Ask them on the Recharged Discord if you'd like it back. |
 
 ## Support is for the exact version
 

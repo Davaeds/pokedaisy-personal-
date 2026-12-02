@@ -229,12 +229,17 @@ object Gen3SaveReader {
      * (Emerald Seaglass, whose pokeemerald-expansion records once read as level 100 and none shiny - GitHub #1167 - is in
      * [HACKS] now, its records read packed.)
      * - Recharged Yellow: a SaveBlock1 of its own past the bag (Recharged Emerald's is in [HACKS]).
+     * - FireRed & LeafGreen+ v1.5.1 (a 16 MB BPRE rev 0 the companion doesn't support yet): its bag isn't where FireRed's
+     *   is - read there, a new game's key items pocket held Poke Balls and an item 11823 (EditorRomSweepTest).
      */
     private val NOT_RETAIL_SAVES = with(com.pokedaisy.app.companion.data.TelemetrySampler) {
         setOf(
             RECHARGED_YELLOW_V1_8_0_SHA1, RECHARGED_YELLOW_V1_9_0_SHA1, RECHARGED_YELLOW_V1_9_4_SHA1, RECHARGED_YELLOW_V1_9_7_SHA1,
+            FIRERED_LEAFGREEN_PLUS_V1_5_1_SHA1,
         )
     }
+
+    private const val FIRERED_LEAFGREEN_PLUS_V1_5_1_SHA1 = "c34a4401f2fe86c515fc6d9a6d231224a98f55d5"
 
     /**
      * The rules [rom]'s saves read with: a known hack's ([HACKS]), else - a cart that isn't a retail dump, edited in place

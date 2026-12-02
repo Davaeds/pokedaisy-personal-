@@ -203,7 +203,10 @@ internal class IosLibraryHost(
         }
         intros.checkStartup(appVersion, updated)
 
-        host = ComposeUIViewController(configure = { configureUiAutomation() }) {
+        host = ComposeUIViewController(configure = {
+            configureUiAutomation()
+            onFocusBehavior = androidx.compose.ui.uikit.OnFocusBehavior.FocusableAboveKeyboard
+        }) {
             LaunchedEffect(paths, saveRefresh) {
                 val listed = paths
                 savedGames = withContext(Dispatchers.Default) {
@@ -268,7 +271,15 @@ internal class IosLibraryHost(
             AppTheme { CompactTextOnSmallWindows {
                 CompositionLocalProvider(LocalCompanionBack provides back) {
                     val density = androidx.compose.ui.platform.LocalDensity.current.density
-                    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+                    // The page to the screen's edges (behind the status bar, the home indicator, a sideways phone's notch:
+                    // white bands there before), the library inside them. Not the keyboard: as part of the padding it pushed
+                    // the whole library up, the bottom bar over what was being typed; Compose moves the focused field above
+                    // the keyboard by itself (onFocusBehavior).
+                    Box(Modifier.fillMaxSize()) { AppBackdrop() }
+                    val safe = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+                    // A window's dim reaches the screen's edges too (OptionOverlay), not only the library's.
+                    CompositionLocalProvider(LocalScrimBleed provides safe.asPaddingValues()) {
+                    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(safe)) {
                         SideEffect { screen = DpSize(maxWidth, maxHeight); scale = density }
                         val edit = editingSave
                         val flow = setup
@@ -303,6 +314,7 @@ internal class IosLibraryHost(
                             Dialogs()
                             touch.EditorOverlay()
                         }
+                    }
                     }
                 }
             } }

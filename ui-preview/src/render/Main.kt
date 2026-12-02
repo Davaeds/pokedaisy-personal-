@@ -170,6 +170,10 @@ class FakeSettings(showHintsInitially: Boolean = true, initialTabs: List<String>
     // A DS game on DS CORE DSPERATE (no EXPAND): the `*-settings-expand-dsperate` shot.
     override val dsCore get() = if (dsperate) com.pokedaisy.app.companion.DsCore.DSPERATE else null
     override val dsMelonDs get() = !dsperate
+    // The QoL rows a DS game has on melonDS only: their grey line says so on DSPERATE (`*-settings-qol-dsperate`).
+    override val dsMelonDsOnly get() = if (dsperate) setOf(com.pokedaisy.app.companion.SharedSetting.EXP_SHARE,
+        com.pokedaisy.app.companion.SharedSetting.NO_HMS_NEEDED, com.pokedaisy.app.companion.SharedSetting.TRADE_EVOS,
+        com.pokedaisy.app.companion.SharedSetting.INSTANT_TEXT, com.pokedaisy.app.companion.SharedSetting.REUSABLE_TMS) else emptySet()
     override val battleFocus get() = battleFocusOn
     // RAOfflineProxy's row: the stand-in's state (src/shims/RaOfflineProxy.kt), flipped by a tap.
     override val raProxy get() = com.pokedaisy.app.achievements.RaOfflineProxy.choice.value
@@ -2810,6 +2814,9 @@ fun main(args: Array<String>) {
         Shot("$g-settings-subtitles", bw, bh, bd, companion("SETTINGS")) { onNodeWithText("TWEAKS").performScrollTo() },
         // GAMEPLAY's QUALITY OF LIFE row (how many are on), its page, and BATTLE's page (SETTINGS_PAGES).
         Shot("$g-settings-qol-row", bw, bh, bd, companion("SETTINGS")) { onNodeWithText("QUALITY OF LIFE").performScrollTo() },
+        Shot("$g-settings-qol-dsperate", bw, bh, bd, companion("SETTINGS", dsperate = true)) {
+            onNodeWithText("QUALITY OF LIFE").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        },
         Shot("$g-settings-qol", bw, bh, bd, companion("SETTINGS")) {
             onNodeWithText("QUALITY OF LIFE").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         },
@@ -3959,6 +3966,13 @@ fun main(args: Array<String>) {
         // The update offer on opening the app, and while its APK downloads.
         Shot("library-update", tw, th, td, activity {
             LibraryActivity().apply { updates.release = fakeRelease() }
+        }),
+        // An encrypted DS dump's warning before it would start on a white screen.
+        Shot("library-encrypted-ds", tw, th, td, activity {
+            LibraryActivity().apply { encryptedDs = java.io.File("Pokemon - White Version (USA, Europe) (NDSi Enhanced).nds") }
+        }),
+        Shot("library-encrypted-ds-rgds", 640, 480, 1.5f, activity {
+            LibraryActivity().apply { encryptedDs = java.io.File("game.nds") }
         }),
         Shot("library-update-downloading", tw, th, td, activity {
             LibraryActivity().apply { updates.release = fakeRelease(); updates.progress = 0.45f }

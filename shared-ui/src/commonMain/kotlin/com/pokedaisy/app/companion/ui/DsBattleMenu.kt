@@ -53,6 +53,7 @@ import com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN
+import com.pokedaisy.app.companion.data.BATTLE_POS_PLAYER_RIGHT
 import com.pokedaisy.app.companion.data.GameKind
 import com.pokedaisy.app.companion.data.isN3ds
 import com.pokedaisy.app.companion.data.MoveView
@@ -211,9 +212,12 @@ fun DsBattleMenu(
         input == BATTLE_INPUT_MOVE_SELECT -> 2
         else -> 0
     }
-    val moves = snapshot.battlePlayer.getOrNull(0)?.moves.orEmpty().take(4).map { if (hints) it else it.copy(vs = emptyList()) }
+    // The battler the game is asking: in a double battle the second once the first has picked (battlePlayer is left, right).
+    val asking = snapshot.battlePlayer.getOrNull(if (snapshot.battleActiveBattler == BATTLE_POS_PLAYER_RIGHT) 1 else 0)
+        ?: snapshot.battlePlayer.getOrNull(0)
+    val moves = asking?.moves.orEmpty().take(4).map { if (hints) it else it.copy(vs = emptyList()) }
     // The game asks by the nickname: the battler's from the party (species, level and HP alike), else its species.
-    val battler = snapshot.battlePlayer.getOrNull(0)?.let { b ->
+    val battler = asking?.let { b ->
         snapshot.party.firstOrNull { it.species == b.species && it.level == b.level && it.hp == b.hp }?.shownName ?: b.name
     }.orEmpty()
     val wild = snapshot.enemyParty.isEmpty()
@@ -223,7 +227,7 @@ fun DsBattleMenu(
     androidx.compose.runtime.LaunchedEffect(leaving) {
         if (leaving) { kotlinx.coroutines.delay(LEAVE_MS); leaving = false }
     }
-    val lead = snapshot.battlePlayer.getOrNull(0)
+    val lead = asking
     val leadKey = if (!snapshot.inBattle || lead == null) null else lead.species to lead.personality
     SideEffect {
         if (leadKey == null) state.moveFor = null
@@ -272,7 +276,7 @@ fun DsBattleMenu(
         val breath = (0.5f - 0.5f * kotlin.math.cos(kotlin.math.PI.toFloat() * pulse / (PULSE_PX + 0.99f)))
         // Its box to the touch controls, as the DS strip's: their buttons under it step aside (on a phone FIGHT / BAG / RUN /
         // POKEMON sat over A, B, X, Y and START: a player's report, 1.7.0 beta 1).
-        XyBattleCorner(state, picture, shownMode, idle, moves, snapshot.battlePlayer.getOrNull(0)?.iconAsset, breath, power = hints,
+        XyBattleCorner(state, picture, shownMode, idle, moves, asking?.iconAsset, breath, power = hints,
             modifier = if (tapping) Modifier.onGloballyPositioned { reportArea(it.boundsInWindow()) } else Modifier)
         return
     }

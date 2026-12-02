@@ -60,6 +60,7 @@ static void texture_nearest(SDL_Texture *t) {
 }
 #include "pd_env.h"
 
+#include "bug_report.h"
 #include "library.h"
 #include "rom_zip.h"
 #include "shared_save.h"
@@ -3120,6 +3121,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
       SDL_CloseAudioDevice(audio);
       audio = 0;
     }
+    pd_bug_note_game(path, "dsperate");
     appError = pd_ds_run(path, root, maxFrames, shot, renderer, ds_running);
     // The DS backend owns its device while running; the GB / GBA games get theirs back.
     audio_open();
@@ -3129,6 +3131,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   }
 #endif
   const char *coreName = core_for(path);
+  pd_bug_note_game(path, coreName);
   char corePath[PATH_MAX * 2];
   const char *dir = getenv("POCKET_CORE_DIR") ? getenv("POCKET_CORE_DIR") : exeDir;
   snprintf(corePath, sizeof corePath, "%s/%s", dir, coreName ? coreName : "");
@@ -4360,6 +4363,9 @@ static void lib_step(int row, int dir) {
 #ifndef POCKET_VERSION
 #define POCKET_VERSION "dev"
 #endif
+#ifndef POCKET_BUILD
+#define POCKET_BUILD 0
+#endif
 // SHARED SAVES only with folders to share, FULLSCREEN only on a desktop (windowedHost), the folders only on Windows:
 // lib_rows_build counts them.
 static struct lib_host libraryHost = {HR_KEYBOARD + 1, lib_label, lib_group, lib_value, lib_step, POCKET_VERSION};
@@ -4668,6 +4674,13 @@ int main(int argc, char **argv) {
   pd_mkdir(romsDir);
   pd_mkdir(savesDir);
   pd_mkdir(statesDir);
+  // The session's log (DATA/logs/), the crash note, SEND A BUG REPORT (bug_report.h); nothing is sent by itself.
+  pd_bug_init(root, savesDir, POCKET_VERSION, POCKET_BUILD);
+  if (getenv("POCKET_TEST_CRASH") && !strcmp(getenv("POCKET_TEST_CRASH"), "1")) { // linux/test_bug_report.py
+    fprintf(stderr, "POCKET_TEST_CRASH: crashing on purpose\n");
+    volatile int *nowhere = NULL;
+    *nowhere = 1;
+  }
   // The app's RETRO look for the host's own windows (its menu, HOTKEYS, KEYBOARD, the game list), as the cores draw
   // the companion: the game list applies the player's THEME and DARK MODE over it (library.c's pd_look_apply).
   pd_style_enable(true);
@@ -4693,6 +4706,18 @@ int main(int argc, char **argv) {
   if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER)) {
     fprintf(stderr, "SDL: %s\n", SDL_GetError());
     return 1;
+  }
+  if (getenv("POCKET_TEST_BUG_SEND") && !strcmp(getenv("POCKET_TEST_BUG_SEND"), "1")) {
+    // linux/test_bug_report.py: SEND A BUG REPORT as the game list's YES would (a crash's when the last session had
+    // one), to the test's POCKET_BUG_URL, and its outcome on stdout.
+    pd_bug_send(pd_bug_crash_pending());
+    while (pd_bug_sending())
+      SDL_Delay(20);
+    char code[16];
+    enum pd_bug_state sent = pd_bug_take(code, sizeof code);
+    printf("bug report: %d %s\n", (int)sent, code);
+    SDL_Quit();
+    return sent == PD_BUG_SENT ? 0 : 1;
   }
   // The web companion follows host.ini; POCKET_WEB=1 tries it without saving the setting (a headless test).
   if (getenv("POCKET_WEB") && !strcmp(getenv("POCKET_WEB"), "1"))

@@ -5090,6 +5090,7 @@ val NATIVE_RADICAL_RED_V4_1 = NATIVE_FIRERED_REV0.copy(
 // scripts/find_field_items_recharged_emerald.py and checked headless on each build.
 // Rebalanced puts 4 bytes in front of both save blocks (its header's offsets are all 4 higher), so its SaveBlock1 /
 // SaveBlock2 fields sit 4 later; its RAM globals are v2.2.8's but for the party (+0x14) and the save-block pointers.
+// Blocked (BlockedGames.RECHARGED_EMERALD): no game kit may build on it or name what only it uses.
 private val NATIVE_RECHARGED_EMERALD = NativeConfig(
     itemDescs = null,
     playerParty = 0x020373C8L,
@@ -5219,6 +5220,7 @@ val NATIVE_RECHARGED_EMERALD_REBALANCED_V2_2_8 = NATIVE_RECHARGED_EMERALD.copy(
 // Recharged Yellow's gBagPockets order (each item's own pocket field - 1 Items, 2 Medicine, 3 Poké
 // Balls, 4 TMs, 5 Berries, 6 Key Items): Medicine folds into Items, like expansion's.
 //
+// Blocked (BlockedGames.RECHARGED_YELLOW): no game kit may build on it or name what only it uses.
 val NATIVE_RECHARGED_YELLOW_V1_8_0 = NativeConfig(
     itemDescs = ItemDescTable(0x08807A38L, 48, 0x18, count = RECHARGED_YELLOW_ITEMS),
     playerParty = 0x02038554L,
@@ -6554,14 +6556,6 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "quetzal_moemon_v084" -> NATIVE_QUETZAL_MOEMON_V084
     "quetzal_moemon_v084_es" -> NATIVE_QUETZAL_MOEMON_V084_ES
     "radical_red_v4_1" -> NATIVE_RADICAL_RED_V4_1
-    "recharged_emerald" -> NATIVE_RECHARGED_EMERALD
-    "recharged_emerald_v2_2_5" -> NATIVE_RECHARGED_EMERALD_V2_2_5
-    "recharged_emerald_v2_2_8" -> NATIVE_RECHARGED_EMERALD_V2_2_8
-    "recharged_emerald_rebalanced_v2_2_8" -> NATIVE_RECHARGED_EMERALD_REBALANCED_V2_2_8
-    "recharged_yellow_v1_8_0" -> NATIVE_RECHARGED_YELLOW_V1_8_0
-    "recharged_yellow_v1_9_0" -> NATIVE_RECHARGED_YELLOW_V1_9_0
-    "recharged_yellow_v1_9_4" -> NATIVE_RECHARGED_YELLOW_V1_9_4
-    "recharged_yellow_v1_9_7" -> NATIVE_RECHARGED_YELLOW_V1_9_7
     "recordkeepers" -> NATIVE_RECORDKEEPERS
     "rhythm" -> NATIVE_RHYTHM
     "rhythm_v1_6_0" -> NATIVE_RHYTHM_V1_6_0
@@ -6700,14 +6694,6 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "quetzal_moemon_v084",
     "quetzal_moemon_v084_es",
     "radical_red_v4_1",
-    "recharged_emerald",
-    "recharged_emerald_v2_2_5",
-    "recharged_emerald_v2_2_8",
-    "recharged_emerald_rebalanced_v2_2_8",
-    "recharged_yellow_v1_8_0",
-    "recharged_yellow_v1_9_0",
-    "recharged_yellow_v1_9_4",
-    "recharged_yellow_v1_9_7",
     "recordkeepers",
     "rhythm",
     "rhythm_v1_6_0",
