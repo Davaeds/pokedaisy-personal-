@@ -704,8 +704,8 @@ fun FieldHud(
                                 val obstacles = avoid.map { Rect((it.left - inL) / scale, (it.top - oy) / scale, (it.right - inL) / scale, (it.bottom - oy) / scale) }
                                 Box(Modifier.fillMaxSize().hudScale(scale)) {
                                     when (style.layout) {
-                                        FieldHudLayout.CORNERS -> if (dsCorner) DsCornerLayout(parts, dsClearBottom) else CornersLayout(parts, swapped = false, obstacles)
-                                        FieldHudLayout.CORNERS_2 -> if (dsCorner) DsCornerLayout(parts, dsClearBottom) else CornersLayout(parts, swapped = true, obstacles)
+                                        FieldHudLayout.CORNERS -> if (dsCorner) DsCornerLayout(parts, dsClearBottom, obstacles) else CornersLayout(parts, swapped = false, obstacles)
+                                        FieldHudLayout.CORNERS_2 -> if (dsCorner) DsCornerLayout(parts, dsClearBottom, obstacles) else CornersLayout(parts, swapped = true, obstacles)
                                         else -> DockLayout(parts)
                                     }
                                 }
@@ -1031,24 +1031,42 @@ fun hudCornerSpot(
  * columns, the balls over the buttons in the bottom left corner (the user's arrangement). Where the touch screen sits over
  * the picture ([clearBottom], a share of its height) and two columns would reach it, the party goes three to a row. */
 @Composable
-private fun DsCornerLayout(p: HudParts, clearBottom: Float) {
+private fun DsCornerLayout(p: HudParts, clearBottom: Float, obstacles: List<Rect> = emptyList()) {
     val u = p.m.u
-    Box(Modifier.fillMaxSize().padding(u * 6)) {
-        SubcomposeLayout(Modifier.align(Alignment.TopEnd)) { c ->
-            val loose = c.copy(minWidth = 0, minHeight = 0)
-            val room = (c.maxHeight + 2 * (u * 6).roundToPx()) * (1f - clearBottom) - (u * 6).roundToPx()
-            fun column(perRow: Int) = subcompose(perRow) {
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(u * 4)) {
-                    if (p.map) HudMiniMap(p.snapshot, mapW = 104, mapH = 64, m = p.m) { p.open(FieldHudPanel.MAP, 0) }
-                    PartyColumns(p, perRow)
-                }
-            }.map { it.measure(loose) }
-            val two = column(2)
-            val placed = if (clearBottom > 0f && (two.maxOfOrNull { it.height } ?: 0) > room) column(3) else two
-            val w = placed.maxOfOrNull { it.width } ?: 0
-            layout(w, placed.maxOfOrNull { it.height } ?: 0) { placed.forEach { it.place(w - it.width, 0) } }
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().padding(u * 6)) {
+            SubcomposeLayout(Modifier.align(Alignment.TopEnd)) { c ->
+                val loose = c.copy(minWidth = 0, minHeight = 0)
+                val room = (c.maxHeight + 2 * (u * 6).roundToPx()) * (1f - clearBottom) - (u * 6).roundToPx()
+                fun column(perRow: Int) = subcompose(perRow) {
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(u * 4)) {
+                        if (p.map) HudMiniMap(p.snapshot, mapW = 104, mapH = 64, m = p.m) { p.open(FieldHudPanel.MAP, 0) }
+                        PartyColumns(p, perRow)
+                    }
+                }.map { it.measure(loose) }
+                val two = column(2)
+                val placed = if (clearBottom > 0f && (two.maxOfOrNull { it.height } ?: 0) > room) column(3) else two
+                val w = placed.maxOfOrNull { it.width } ?: 0
+                layout(w, placed.maxOfOrNull { it.height } ?: 0) { placed.forEach { it.place(w - it.width, 0) } }
+            }
         }
-        BallsAndButtons(p, Modifier.align(Alignment.BottomStart), alignment = Alignment.Start)
+        // The balls over the buttons in the bottom left corner, stepped off the touch controls' buttons there as CORNERS'
+        // parts are ([hudCornerSpot]): they sat on the D-pad (a player's report, 1.7.0 beta 3).
+        Layout(content = { BallsAndButtons(p, alignment = Alignment.Start) }, modifier = Modifier.fillMaxSize()) { measurables, c ->
+            val pad = (u * 6).roundToPx()
+            val gap = (u * 2).toPx()
+            val box = Rect(pad.toFloat(), pad.toFloat(), (c.maxWidth - pad).toFloat(), (c.maxHeight - pad).toFloat())
+            val placed = measurables.map { it.measure(c.copy(minWidth = 0, minHeight = 0)) }
+            layout(c.maxWidth, c.maxHeight) {
+                placed.forEach { pl ->
+                    val w = pl.width.toFloat()
+                    val h = pl.height.toFloat()
+                    val at = hudCornerSpot(w, h, right = false, bottom = true, box, obstacles, emptyList(), gap)
+                        ?: Rect(box.left, box.bottom - h, box.left + w, box.bottom)
+                    pl.place(at.left.roundToInt(), at.top.roundToInt())
+                }
+            }
+        }
     }
 }
 
