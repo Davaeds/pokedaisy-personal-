@@ -188,7 +188,8 @@ Target the **New 3DS / New 3DS XL / New 2DS XL** first; the original 3DS / 3DS X
   (EXPERIMENTAL, "Sound and speed"). Kept per
   file as `library.tsv`'s sixth column (only when picked); the top screen's hint says the pick (X: MGBA).
 - **SAVE EDITOR** (`core/pd_library_saves.c` over `core/pd_save.c`, the app's `Gen3SaveFile` / `Gen3SaveEditor` ported, round two
-  included): a game's save file opened with the game closed, the app's three pages as tabs (SELECT steps them). POKéMON: the
+  included): a game's save file opened with the game closed (retail carts only, known by hash or No-Intro name: a 16 MB hack
+  can keep its save its own way, `editable`; `make test-lib-saves`), the app's three pages as tabs (SELECT steps them). POKéMON: the
   party and the 14 boxes (L / R), A picks a Pokémon up and puts it down (party <-> PC by the PC's rules: mail, the last one
   able to battle, a full party), Y / EDIT opens its page - level (never below what it was), nature / gender / shiny / ability
   (another personality keeping the rest, Unown's letter and Wurmple's branch), friendship, IVs, EVs (510), nickname (its OT
