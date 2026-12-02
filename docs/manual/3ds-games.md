@@ -25,7 +25,7 @@ A US cart holds the game in several languages, and the game plays in the one you
 
 - An Android device with Android 10 or newer and a 64-bit processor. 3DS games don't play on older or 32-bit devices.
 - A dump of your own cart as a `.3ds` or `.cci` file, **decrypted**. An encrypted dump shows as `NOT SUPPORTED` in the
-  library. PokeDaisy never comes with a game or a console's keys, and it doesn't need any keys: a decrypted dump plays
+  library, and starting it says `ENCRYPTED 3DS GAME`. PokeDaisy never comes with a game or a console's keys, and it doesn't need any keys: a decrypted dump plays
   as it is.
 - The file unzipped, in one of your linked ROMs folders (see [Link your ROMs folders](library.md#link-your-roms-folders)).
   A 3DS game is played where it is, never copied, so it can be several gigabytes.
