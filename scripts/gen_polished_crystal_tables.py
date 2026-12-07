@@ -36,7 +36,7 @@ import re
 import struct
 import sys
 
-OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", "src", "main", "kotlin", "com", "pokedaisy",
+OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "shared", "src", "commonMain", "kotlin", "com", "pokedaisy",
                        "app", "companion", "data")
 SRC = os.path.join(os.environ.get("DECOMPS", ""), "polishedcrystal", "src")
 
@@ -305,7 +305,7 @@ def main():
            "PokegearOBPals", "ChrisSpriteGFX", "KrisSpriteGFX", "CrysSpriteGFX", "ItemDescriptions", "KeyItemDescriptions",
            "MoveDescriptions", "AbilityNames", "TMHMMoves",
            # The Huffman tree of its compressed text (<CTXT>: home/text.asm's ReadHuffmanChar).
-           "TextCompressionHuffmanTree"]
+           "TextCompressionHuffmanTree", "EvosAttacksPointers", "EvosAttacks"]
     rows = []
     for b in builds:
         cosmetic = (b.sym["VariantSpeciesAndFormTable"][1] - b.sym["CosmeticSpeciesAndFormTable"][1]) // 2

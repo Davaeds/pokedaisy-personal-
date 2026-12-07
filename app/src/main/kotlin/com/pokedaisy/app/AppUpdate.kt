@@ -57,7 +57,8 @@ class AppUpdateFlow(private val activity: ComponentActivity) {
         if (checking) return
         checking = true
         Thread({
-            val found = AppUpdater.check(BuildConfig.VERSION_NAME)
+            val betas = Prefs(activity).betaUpdates(runningBeta = '-' in BuildConfig.VERSION_NAME)
+            val found = AppUpdater.check(BuildConfig.VERSION_NAME, betas)
             // An APK we already offered is spent once it's installed (or abandoned) - but the one for the
             // release still on offer is kept, so UPDATE installs it at once instead of downloading it again.
             updatesDir.listFiles()?.forEach { if (pendingApk != it && (found == null || it.name != apkName(found))) it.delete() }
@@ -183,12 +184,18 @@ class AppUpdateFlow(private val activity: ComponentActivity) {
         // Straight to Android's installer: the library's VIEW filter (any type, see the
         // manifest) otherwise put PokeDaisy itself next to it in an "Open with" prompt.
         // The system's installer first: other apps can claim APKs too (on the Thor, another
-        // emulator front-end's own VIEW filter answered before it).
+        // emulator front-end's own VIEW filter answered before it; ArmadaOS ships its store and
+        // launcher as system apps, so "a system app" alone isn't enough - GitHub #345).
         @Suppress("DEPRECATION")
         val candidates = activity.packageManager.queryIntentActivities(intent, 0)
             .filter { it.activityInfo.packageName != activity.packageName }
-        (candidates.firstOrNull { it.activityInfo.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0 }
-            ?: candidates.firstOrNull { "packageinstaller" in it.activityInfo.packageName }
+        val system = { c: android.content.pm.ResolveInfo ->
+            c.activityInfo.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0
+        }
+        val installer = { c: android.content.pm.ResolveInfo -> "packageinstaller" in c.activityInfo.packageName }
+        (candidates.firstOrNull { system(it) && installer(it) }
+            ?: candidates.firstOrNull(installer)
+            ?: candidates.firstOrNull(system)
             ?: candidates.firstOrNull())
             ?.let { intent.setClassName(it.activityInfo.packageName, it.activityInfo.name) }
         runCatching { activity.startActivity(intent) }

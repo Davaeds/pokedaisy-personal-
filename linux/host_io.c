@@ -2,7 +2,7 @@
  * around its underlying file. Shared by GB/GBC/GBA, independent of companion.
  */
 #include "host_io.h"
-#include "../app/src/main/cpp/pk_savevf.h"
+#include "../shared/src/commonMain/cpp/pk_savevf.h"
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -11,6 +11,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include "pd_fs.h"
 struct checked_save {
   struct VFile d;
   struct VFile *inner;
@@ -157,6 +158,7 @@ static bool same_save(const unsigned char *a, size_t an, const unsigned char *b,
 static int newest_first(const void *a, const void *b) {
   return -strcmp(*(char *const *)a, *(char *const *)b);
 }
+const char *pocket_backup_dir;
 bool pocket_save_backup(const char *savePath, time_t now) {
   size_t size;
   unsigned char *save = read_all(savePath, &size);
@@ -170,12 +172,15 @@ bool pocket_save_backup(const char *savePath, time_t now) {
   const char *file = slash ? slash + 1 : savePath;
   const char *dot = strrchr(file, '.');
   char dir[1100], stem[256], ext[32] = "sav";
-  snprintf(dir, sizeof dir, "%.*s%s", slash ? (int)(slash - savePath + 1) : 0,
-           savePath, POCKET_BACKUP_DIR);
+  if (pocket_backup_dir)
+    snprintf(dir, sizeof dir, "%s", pocket_backup_dir);
+  else
+    snprintf(dir, sizeof dir, "%.*s%s", slash ? (int)(slash - savePath + 1) : 0,
+             savePath, POCKET_BACKUP_DIR);
   snprintf(stem, sizeof stem, "%.*s.backup-", dot && dot != file ? (int)(dot - file) : (int)strlen(file), file);
   if (dot && dot != file)
     snprintf(ext, sizeof ext, "%s", dot + 1);
-  mkdir(dir, 0755);
+  pd_mkdir(dir);
   char *names[256];
   int count = 0;
   DIR *d = opendir(dir);

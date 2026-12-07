@@ -7,6 +7,7 @@ import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
+import okio.Path.Companion.toOkioPath
 
 class HeartGoldGermanTest {
     @Test
@@ -27,7 +28,7 @@ class HeartGoldGermanTest {
         assertTrue(WideScreen.ndsKnows("IPKD", 0))
         assertTrue(supported("IPGD", 0))
         assertTrue(WideScreen.ndsKnows("IPGD", 0))
-        for ((code, rev) in listOf("IPKD" to 1, "IPKD" to 255, "IPKF" to 0, "CPUD" to 0, "CPUF" to 0, "IPGD" to 1, "IPGD" to 255)) {
+        for ((code, rev) in listOf("IPKD" to 1, "IPKD" to 255, "IPKI" to 1, "CPUD" to 1, "CPUI" to 0, "IPGD" to 1, "IPGD" to 255)) {
             assertFalse("$code rev $rev", supported(code, rev))
             assertFalse("$code rev $rev", WideScreen.ndsKnows(code, rev))
         }
@@ -158,7 +159,7 @@ class HeartGoldGermanTest {
     fun `Repels write only the German save and refuse a busy field or an active Repel`() {
         for ((fixture, cfg) in listOf("heartgold" to GEN4_HEARTGOLD_DE, "soulsilver" to GEN4_SOULSILVER_DE)) {
             for ((item, duration) in GEN4_REPEL_KINDS) {
-                val main = javaClass.classLoader!!.getResourceAsStream("fixtures/$fixture/mainram.bin")!!.readBytes()
+                val main = FixtureMemoryReader.bytes("$fixture/mainram.bin")
                 fun offset(addr: Long) = (addr - 0x02000000L).toInt()
                 val usCfg = if (fixture == "heartgold") GEN4_HEARTGOLD_US else GEN4_SOULSILVER_US
                 val ptrBytes = main.copyOfRange(offset(usCfg.saveDataPtr), offset(usCfg.saveDataPtr) + 4)
@@ -207,14 +208,14 @@ class HeartGoldGermanTest {
         try {
             for (rom in roms) {
                 assertTrue(CompanionSupport.isSupported(rom))
-                val names = NdsArt.readNames(rom)!!
+                val names = NdsArt.readNames(rom.toOkioPath())!!
                 assertEquals('D', names.language)
                 assertEquals("BISASAM", names.species(1))
                 assertEquals("Tackle", names.move(33))
                 assertEquals("Trank", names.item(17))
                 assertEquals("Dukatia City", names.place(GEN4_HEARTGOLD_DE.mapPlaceIds.getValue(76)))
-                assertTrue(NdsArt.extractTo(rom, dir))
-                assertFalse(NdsArt.extractTo(rom, dir))
+                assertTrue(NdsArt.extractTo(rom.toOkioPath(), dir.toOkioPath()))
+                assertFalse(NdsArt.extractTo(rom.toOkioPath(), dir.toOkioPath()))
                 assertTrue(File(dir, "${NdsArt.HEARTGOLD_ICONS}/152.png").isFile)
                 assertTrue(File(dir, "${NdsArt.HEARTGOLD_ITEMS}/17.png").isFile)
                 assertTrue(File(dir, PokegearMap.TILES).isFile)
@@ -228,9 +229,9 @@ class HeartGoldGermanTest {
                 assertEquals(256, Gen4Dex.parse(lines).regional.size)
             }
             assertNotEquals("SoulSilver must use its own Pokédex pages after HeartGold", pages[0], pages[1])
-            assertTrue("switching back to HeartGold must refresh the shared cache", NdsArt.extractTo(roms[0], dir))
+            assertTrue("switching back to HeartGold must refresh the shared cache", NdsArt.extractTo(roms[0].toOkioPath(), dir.toOkioPath()))
             assertEquals("HeartGold must recover its original Pokédex pages", pages[0], File(dir, NdsArt.HEARTGOLD_DEX).readLines())
-            assertFalse("the next HeartGold extraction must hit the cache", NdsArt.extractTo(roms[0], dir))
+            assertFalse("the next HeartGold extraction must hit the cache", NdsArt.extractTo(roms[0].toOkioPath(), dir.toOkioPath()))
         } finally { dir.deleteRecursively() }
     }
 }

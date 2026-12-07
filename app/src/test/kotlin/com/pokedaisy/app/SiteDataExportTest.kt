@@ -4,6 +4,11 @@ import com.pokedaisy.app.companion.data.RANDOMIZED_RETAIL
 import com.pokedaisy.app.companion.data.RETAIL_DUMPS
 import com.pokedaisy.app.companion.data.RETAIL_PORT_CODE_TITLES
 import com.pokedaisy.app.companion.data.OriginHeartGold
+import com.pokedaisy.app.companion.data.HeartfeltGold
+import com.pokedaisy.app.companion.data.SacredGold
+import com.pokedaisy.app.companion.data.RenegadePlatinum
+import com.pokedaisy.app.companion.data.Black2Redux
+import com.pokedaisy.app.companion.data.BoundlessBlack2
 import com.pokedaisy.app.companion.data.TelemetrySampler
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -38,7 +43,11 @@ class SiteDataExportTest {
     /** The DS carts' titles by game code ([TelemetrySampler.NDS_GAMES]). */
     private val dsTitles = mapOf("CPUE" to "Pokémon Platinum", "IPKE" to "Pokémon HeartGold", "IPKD" to "Pokémon Goldene Edition HeartGold",
         "IPGE" to "Pokémon SoulSilver", "IPGD" to "Pokémon Silberne Edition SoulSilver", "IRBO" to "Pokémon Black",
-        "IRAO" to "Pokémon White", "IREO" to "Pokémon Black 2", "IRDO" to "Pokémon White 2")
+        "IRAO" to "Pokémon White", "IREO" to "Pokémon Black 2", "IRDO" to "Pokémon White 2",
+        "CPUF" to "Pokémon Version Platine", "IPKF" to "Pokémon Version Or HeartGold", "IPGF" to "Pokémon Version Argent SoulSilver",
+        "IRBF" to "Pokémon Version Noire", "IRAF" to "Pokémon Version Blanche",
+        "ADAE" to "Pokémon Diamond", "APAE" to "Pokémon Pearl") +
+        com.pokedaisy.app.companion.data.NDS_PORTS.associate { it.code to it.title }
 
     /** The base game of each hack that has a game code of its own ([TelemetrySampler.HACK_GAME_CODES]). */
     private val hackCodeBases = mapOf(TelemetrySampler.ULTRA_VIOLET_CODE to "BPRE", TelemetrySampler.MONOMYTH_CODE to "BPEE")
@@ -59,7 +68,13 @@ class SiteDataExportTest {
                     append("v").append(digits.replace('_', '.')).append(letter.lowercase())
                     tags.split('_').filter { it.isNotEmpty() }.forEach { append("-").append(it) }
                 }
-            }.toMap()
+            }.toMap() + mapOf(
+                TelemetrySampler.HEART_AND_SOUL_DE_SHA1 to "German patch (CRC32 DCC4406E)",
+                TelemetrySampler.HNS_LEGENDS_M8_1B_SHA1 to "M8.1b",
+                TelemetrySampler.MERCURY_DE_B28_SHA1 to "DE Beta 28",
+                TelemetrySampler.QUETZAL_V9_1_ALPHA_DE_V017_SHA1 to "Alpha 9 v1 (DE v0.17)",
+                TelemetrySampler.SOULGOLD_V1_2_DE_ALPHA1_SHA1 to "v1.2 German Alpha 1",
+            )
     }
 
     /** README's "Supported games" table (the hand-checked feature matrix): its columns, then each row's
@@ -81,7 +96,9 @@ class SiteDataExportTest {
             val revs = (0..3).filter { TelemetrySampler.otherRetailConfig(code, it) != null }
             if (revs.isEmpty()) null else Triple(code, revs, codeTitles.getValue(code))
         }
-        val hackSha1s = TelemetrySampler.SUPPORTED_HACK_SHA1S
+        // A game its makers asked PokéDaisy not to read (BlockedGames) isn't on the site at all: not supported, no title.
+        val blocked = com.pokedaisy.app.companion.data.BlockedGames.ALL.flatMap { it.sha1s }.toSet()
+        val hackSha1s = TelemetrySampler.SUPPORTED_HACK_SHA1S - blocked
         // A game whose README row is all "—" plays but has no companion yet (R.O.W.E.): the site lists it
         // as in progress, not as supported, and leaves it out of the matrix.
         val (columns, allRows) = readmeMatrix()
@@ -91,9 +108,9 @@ class SiteDataExportTest {
             .sortedWith(compareBy({ it.second }, { it.third }))
             .partition { it.second in inProgressGames }
         val gameBoy = if (TelemetrySampler.GAME_BOY_SUPPORT) TelemetrySampler.SUPPORTED_GB_SHA1S.sorted() else emptyList()
-        val ds = if (TelemetrySampler.NDS_SUPPORT) TelemetrySampler.NDS_GAMES.toSortedMap().toList() else emptyList()
+        val ds = if (TelemetrySampler.NDS_SUPPORT) TelemetrySampler.NDS_GAMES.sortedWith(compareBy({ it.first }, { it.second })) else emptyList()
         // DS carts go by their header's code and revision (`ds`), as the app takes them, not by hash.
-        val titles = GameTitles.BY_SHA1.filterKeys { it !in hackSha1s && it !in gameBoy && it !in GameTitles.NDS_SHA1S }.toSortedMap()
+        val titles = GameTitles.BY_SHA1.filterKeys { it !in hackSha1s && it !in blocked && it !in gameBoy && it !in GameTitles.NDS_SHA1S }.toSortedMap()
 
         return buildString {
             append("{\n")
@@ -141,7 +158,37 @@ class SiteDataExportTest {
             if (TelemetrySampler.NDS_SUPPORT) append(
                 "    {\"code\": ${q(OriginHeartGold.CODE)}, \"rev\": 0, \"offset\": ${OriginHeartGold.SIG_OFFSET}, " +
                     "\"word\": ${OriginHeartGold.SIG}, \"title\": ${q(GameTitles.BY_SHA1.getValue(OriginHeartGold.V4_0_3_EN_RC8_SHA1))}, " +
-                    "\"version\": \"v4.0.3 English 1.0.0\"}",
+                    "\"version\": \"v4.0.3 English 1.0.0\"},\n" +
+                    // Renegade Platinum (RenegadePlatinum): the retail Platinum's header.
+                    "    {\"code\": ${q(RenegadePlatinum.CODE)}, \"rev\": ${RenegadePlatinum.REV}, \"offset\": ${RenegadePlatinum.SIG_OFFSET}, " +
+                    "\"word\": ${RenegadePlatinum.SIG}, \"title\": ${q(GameTitles.BY_SHA1.getValue(RenegadePlatinum.V1_3_0_SHA1))}, " +
+                    "\"version\": \"v1.3.0\"},\n" +
+                    // Heartfelt Gold (HeartfeltGold): the US HeartGold's header, its ARM9 size.
+                    "    {\"code\": ${q(HeartfeltGold.CODE)}, \"rev\": ${HeartfeltGold.REV}, \"offset\": ${HeartfeltGold.SIG_OFFSET}, " +
+                    "\"word\": ${HeartfeltGold.SIG}, \"title\": ${q(GameTitles.BY_SHA1.getValue(HeartfeltGold.V1_0_15_SHA1))}, " +
+                    "\"version\": \"v1.0.15\"},\n" +
+                    // Sacred Gold / Storm Silver (SacredGold): the US HeartGold's / SoulSilver's header, their ARM9 size.
+                    "    {\"code\": ${q(SacredGold.CODE_SACRED_GOLD)}, \"rev\": ${SacredGold.REV}, \"offset\": ${SacredGold.SIG_OFFSET}, " +
+                    "\"word\": ${SacredGold.SIG}, \"title\": ${q(GameTitles.BY_SHA1.getValue(SacredGold.SACRED_GOLD_V1_05_SHA1))}, " +
+                    "\"version\": \"v1.05\"},\n" +
+                    "    {\"code\": ${q(SacredGold.CODE_STORM_SILVER)}, \"rev\": ${SacredGold.REV}, \"offset\": ${SacredGold.SIG_OFFSET}, " +
+                    "\"word\": ${SacredGold.SIG}, \"title\": ${q(GameTitles.BY_SHA1.getValue(SacredGold.STORM_SILVER_V1_05_SHA1))}, " +
+                    "\"version\": \"v1.05\"},\n" +
+                    // Blaze Black 2 / Volt White 2 Redux (Black2Redux): the retail Black 2's / White 2's header.
+                    "    {\"code\": ${q(Black2Redux.CODE_BLACK2)}, \"rev\": ${Black2Redux.REV}, \"offset\": ${Black2Redux.SIG_OFFSET}, " +
+                    "\"word\": ${Black2Redux.SIG_BLACK2}, \"title\": ${q(GameTitles.BY_SHA1.getValue(Black2Redux.BLAZE_BLACK2_V1_4_1_SHA1))}, " +
+                    "\"version\": \"v1.4.1\"},\n" +
+                    "    {\"code\": ${q(Black2Redux.CODE_WHITE2)}, \"rev\": ${Black2Redux.REV}, \"offset\": ${Black2Redux.SIG_OFFSET}, " +
+                    "\"word\": ${Black2Redux.SIG_WHITE2}, \"title\": ${q(GameTitles.BY_SHA1.getValue(Black2Redux.VOLT_WHITE2_V1_4_1_SHA1))}, " +
+                    "\"version\": \"v1.4.1\"},\n" +
+                    // Boundless Black 2 (BoundlessBlack2): a game code of its own, told by its header's ARM9 offset and
+                    // that ARM9's CRC32, an entry a build (each build's code is its own).
+                    BoundlessBlack2.BUILDS.joinToString(",\n") { b ->
+                        "    {\"code\": ${q(BoundlessBlack2.CODE)}, \"rev\": ${BoundlessBlack2.REV}, \"offset\": ${BoundlessBlack2.SIG_OFFSET}, " +
+                            "\"word\": ${BoundlessBlack2.SIG_ARM9_OFFSET}, \"crc\": {\"offset\": ${BoundlessBlack2.SIG_ARM9_OFFSET}, " +
+                            "\"size\": ${BoundlessBlack2.SIG_ARM9_SIZE}, \"value\": ${b.arm9Crc}}, " +
+                            "\"title\": ${q(GameTitles.BY_SHA1.getValue(b.sha1))}, \"version\": ${q(b.version)}}"
+                    },
             )
             append("\n  ],\n")
             append("  \"titles\": {\n")
@@ -178,7 +225,7 @@ class SiteDataExportTest {
 
     @Test
     fun `every DS cart has a title`() {
-        assertEquals(TelemetrySampler.NDS_GAMES.keys, dsTitles.keys)
+        assertEquals(TelemetrySampler.NDS_GAMES.map { it.first }.toSet(), dsTitles.keys)
     }
 
     @Test

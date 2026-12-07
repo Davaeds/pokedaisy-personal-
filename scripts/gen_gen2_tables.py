@@ -5,8 +5,9 @@ straight from the ROM the user owns (nothing is downloaded):
     scripts/gen_gen2_tables.py crystal <rom.gbc> [<another release's rom.gbc> ...]
     scripts/gen_gen2_tables.py crystal_clear <rom.gbc> [<another build's rom.gbc> ...]
     scripts/gen_gen2_tables.py prism <rom.gbc>
+    scripts/gen_gen2_tables.py crystal_legacy <Crystal Legacy v1.3.1.gbc> --base <Crystal rom.gbc> ...
 
-Writes app/src/main/kotlin/.../companion/data/{SpeciesNames,SpeciesTypes,MoveData,
+Writes shared/src/commonMain/kotlin/.../companion/data/{SpeciesNames,SpeciesTypes,MoveData,
 ItemNames,TypeChart,MapSecData,Gen2Species}<Suffix>.kt.
 
 Addresses (bank:address) are pret/pokecrystal's symbols: its `make` output is byte-identical
@@ -33,6 +34,10 @@ here under ids of the companion's own, 0x100 + n), its landmarks placed by each 
 Pokédex's order (253 species, numbered by their place in it; its pages are read from the ROM by Gen2Dex). Each
 address is in GAMES["prism"], with the routine it was found by.
 
+Crystal Legacy v1.3.1 (cRz-Shadows/Pokemon_Crystal_Legacy, a pret/pokecrystal fork: `make pokecrystal.gbc` with rgbds
+0.5.2 at tag V1.3.1 is the patched cart byte for byte, from either retail revision's patch, so its pokecrystal.sym
+names every table; $DECOMPS/pokecrystallegacy): Crystal's shapes at its own addresses, with its own stats, moves and items.
+
 Gen 2 keys everything by the National Dex number (its species ids are Dex numbers, 1-251) - but Prism.
 """
 import hashlib
@@ -41,7 +46,7 @@ import re
 import struct
 import sys
 
-OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", "src", "main", "kotlin",
+OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "shared", "src", "commonMain", "kotlin",
                        "com", "pokedaisy", "app", "companion", "data")
 
 GAMES = {
@@ -66,6 +71,193 @@ GAMES = {
                     types={1: (22, 3), 25: (23, 23), 152: (22, 22), 16: (0, 2), 208: (9, 4)},
                     moves={1: ("POUND", 0, 40), 33: ("TACKLE", 0, 35), 45: ("GROWL", 0, 0), 242: ("CRUNCH", 27, 80)},
                     items={1: "MASTER BALL", 5: "POKé BALL", 18: "POTION", 0xAD: "BERRY", 0xBF: "TM01", 0xF3: "HM01"},
+                    landmarks={1: "NEW BARK TOWN", 2: "ROUTE 29", 0x2F: "PALLET TOWN"},
+                    maps={(24, 3): 2, (24, 4): 1, (24, 5): 1, (24, 7): 1}),
+    ),
+    "crystal_de": dict(
+        suffix="CrystalDe",
+        label="Pokemon - Kristall-Edition (Germany)",
+        decomp="pokecrystal",
+        sha1s={"accb584293ba056152f1fd908439b019017ff2fe": "Germany"},
+        # English Crystal translated: only its names are written, the rest is checked equal to Crystal's (--base).
+        names_over="crystal",
+        tm_names=("TM01", "TM50", "VM01"),
+        species_names=(0x14, 0x736E), name_len=10, species_count=251,
+        base_data=(0x14, 0x540E), base_size=32,
+        moves=(0x10, 0x5AEB), move_size=7, move_count=251, move_names=(0x72, 0x5E9D),
+        item_names=(0x72, 0x4000), item_count=0xFF,
+        type_names=(0x14, 0x496E), type_count=28,
+        type_matchups=(0x0D, 0x4BB1),
+        landmarks=(0x72, 0x68E5), landmark_count=0x60, kanto_landmark=0x2F, fast_ship=0x5F,
+        map_groups=(0x25, 0x4000), map_header_size=9,
+        checks=dict(species={1: "BISASAM", 25: "PIKACHU", 249: "LUGIA", 251: "CELEBI"},
+                    types={1: (22, 3), 25: (23, 23), 152: (22, 22), 16: (0, 2), 208: (9, 4)},
+                    moves={1: ("PFUND", 0, 40), 45: ("HEULER", 0, 0)},
+                    items={1: "MEISTERBALL", 5: "POKéBALL", 0xBF: "TM01", 0xF3: "VM01"},
+                    landmarks={1: "NEUBORKIA", 2: "ROUTE 29"},
+                    maps={(24, 3): 2, (24, 4): 1, (24, 5): 1, (24, 7): 1}),
+    ),
+    "crystal_fr": dict(
+        suffix="CrystalFr",
+        label="Pokemon - Version Cristal (France)",
+        decomp="pokecrystal",
+        sha1s={"c055992b16b7399c687647725cdd1f4f13a2f75c": "France"},
+        # English Crystal translated, in the German / French letters: only its names are written (--base).
+        names_over="crystal", charset="df",
+        tm_names=('CT01', 'CT50', 'CS01'),
+        species_names=(0x14, 0x7377), name_len=10, species_count=251,
+        base_data=(0x14, 0x5417), base_size=32,
+        moves=(0x10, 0x5B06), move_size=7, move_count=251, move_names=(0x72, 0x5F96),
+        item_names=(0x72, 0x4000), item_count=0xFF,
+        type_names=(0x14, 0x4971), type_count=28,
+        type_matchups=(0x0D, 0x4BB1),
+        landmarks=(0x72, 0x697F), landmark_count=0x60, kanto_landmark=0x2F, fast_ship=0x5F,
+        map_groups=(0x25, 0x4000), map_header_size=9,
+        checks=dict(species={1: 'BULBIZARRE', 25: 'PIKACHU', 249: 'LUGIA', 251: 'CELEBI'},
+                    types={1: (22, 3), 25: (23, 23), 152: (22, 22), 16: (0, 2), 208: (9, 4)},
+                    moves={1: ("ECRAS'FACE", 0, 40)},
+                    items={1: 'MASTER BALL', 5: 'POKé BALL', 0xBF: 'CT01', 0xF3: 'CS01'},
+                    landmarks={1: 'BOURG GEON', 2: 'ROUTE 29'},
+                    maps={(24, 3): 2, (24, 4): 1, (24, 5): 1, (24, 7): 1}),
+    ),
+    "gold_silver_fr": dict(
+        suffix="GoldSilverFr",
+        label="Pokemon - Version Or / Argent (France)",
+        decomp="pokegold",
+        sha1s={"c147c0d8c2b71b7628a7233436f5c052b5b17081": "Gold", "a4a7e8079b7a53e4d9ef43382bbb1090b9d45d1a": "Silver"},
+        # English Gold / Silver translated, in the German / French letters: only its names are written (--base).
+        names_over="gold_silver", charset="df",
+        tm_names=('CT01', 'CT50', 'CS01'),
+        species_names=(0x6C, 0x4BC5), name_len=10, species_count=251,
+        base_data=(0x14, 0x5B10), base_size=32,
+        moves=(0x10, 0x5B09), move_size=7, move_count=251, move_names=(0x6C, 0x55C5),
+        item_names=(0x6C, 0x4000), item_count=0xFF,
+        type_names=(0x14, 0x49A5), type_count=28,
+        type_matchups=(0x0D, 0x4D01),
+        landmarks=(0x27, 0x402D), landmark_count=0x5F, kanto_landmark=0x2E, fast_ship=0x5E,
+        map_groups=(0x25, 0x40ED), map_header_size=9,
+        checks=dict(species={1: 'BULBIZARRE', 25: 'PIKACHU', 249: 'LUGIA', 251: 'CELEBI'},
+                    types={1: (22, 3), 25: (23, 23), 152: (22, 22), 16: (0, 2), 208: (9, 4)},
+                    moves={1: ("ECRAS'FACE", 0, 40)},
+                    items={1: 'MASTER BALL', 5: 'POKé BALL', 0xBF: 'CT01', 0xF3: 'CS01'},
+                    landmarks={1: 'BOURG GEON', 2: 'ROUTE 29'},
+                    maps={(24, 3): 2, (24, 4): 1, (24, 5): 1, (24, 7): 1}),
+    ),
+    "crystal_it": dict(
+        suffix="CrystalIt",
+        label="Pokemon - Versione Cristallo (Italy)",
+        decomp="pokecrystal",
+        # Its town map breaks ROCK TUNNEL's two words with the soft hyphen (0x1E) that joins a word elsewhere: a space here.
+        landmark_spelling={"TUNNELROCCIOSO": "TUNNEL ROCCIOSO"},
+        sha1s={"6cee05e5b95beeae74b8365ad18ec4a07a8c4af8": "Italy"},
+        # English Crystal translated, in the Italian / Spanish letters: only its names are written (--base).
+        names_over="crystal", charset="is",
+        tm_names=('MT01', 'MT50', 'MN01'),
+        species_names=(0x14, 0x7393), name_len=10, species_count=251,
+        base_data=(0x14, 0x5433), base_size=32,
+        moves=(0x10, 0x5AFA), move_size=7, move_count=251, move_names=(0x72, 0x5E86),
+        item_names=(0x72, 0x4000), item_count=0xFF,
+        type_names=(0x14, 0x4982), type_count=28,
+        type_matchups=(0x0D, 0x4BB1),
+        landmarks=(0x72, 0x68B4), landmark_count=0x60, kanto_landmark=0x2F, fast_ship=0x5F,
+        map_groups=(0x25, 0x4000), map_header_size=9,
+        checks=dict(species={1: 'BULBASAUR', 25: 'PIKACHU', 249: 'LUGIA', 251: 'CELEBI'},
+                    types={1: (22, 3), 25: (23, 23), 152: (22, 22), 16: (0, 2), 208: (9, 4)},
+                    moves={1: ('LIBBRA', 0, 40)},
+                    items={1: 'MASTER BALL', 5: 'POKé BALL', 0xBF: 'MT01', 0xF3: 'MN01'},
+                    landmarks={1: 'BORGO FOGLIANOVA', 2: 'PERCORSO 29'},
+                    maps={(24, 3): 2, (24, 4): 1, (24, 5): 1, (24, 7): 1}),
+    ),
+    "gold_silver_it": dict(
+        suffix="GoldSilverIt",
+        label="Pokemon - Versione Oro / Argento (Italy)",
+        decomp="pokegold",
+        # Its town map breaks ROCK TUNNEL's two words with the soft hyphen (0x1E) that joins a word elsewhere: a space here.
+        landmark_spelling={"TUNNELROCCIOSO": "TUNNEL ROCCIOSO"},
+        sha1s={"032608fe8947b627584a4a0eccc7bf9ad3588426": "Gold", "c9eca9d0a837beb9137bb7d779e469c54e9f8d77": "Silver"},
+        # English Gold / Silver translated, in the Italian / Spanish letters: only its names are written (--base).
+        names_over="gold_silver", charset="is",
+        tm_names=('MT01', 'MT50', 'MN01'),
+        species_names=(0x6C, 0x4BD2), name_len=10, species_count=251,
+        base_data=(0x14, 0x5B19), base_size=32,
+        moves=(0x10, 0x5AFD), move_size=7, move_count=251, move_names=(0x6C, 0x55D2),
+        item_names=(0x6C, 0x4000), item_count=0xFF,
+        type_names=(0x14, 0x49B5), type_count=28,
+        type_matchups=(0x0D, 0x4D01),
+        landmarks=(0x27, 0x402D), landmark_count=0x5F, kanto_landmark=0x2E, fast_ship=0x5E,
+        map_groups=(0x25, 0x40ED), map_header_size=9,
+        checks=dict(species={1: 'BULBASAUR', 25: 'PIKACHU', 249: 'LUGIA', 251: 'CELEBI'},
+                    types={1: (22, 3), 25: (23, 23), 152: (22, 22), 16: (0, 2), 208: (9, 4)},
+                    moves={1: ('LIBBRA', 0, 40)},
+                    items={1: 'MASTER BALL', 5: 'POKé BALL', 0xBF: 'MT01', 0xF3: 'MN01'},
+                    landmarks={1: 'BORGO FOGLIANOVA', 2: 'PERCORSO 29'},
+                    maps={(24, 3): 2, (24, 4): 1, (24, 5): 1, (24, 7): 1}),
+    ),
+    "crystal_es": dict(
+        suffix="CrystalEs",
+        label="Pokemon - Edicion Cristal (Spain)",
+        decomp="pokecrystal",
+        sha1s={"889a06fc0bb863666865aa69def0adf97945ac2a": "Spain"},
+        # English Crystal translated, in the Italian / Spanish letters: only its names are written (--base).
+        names_over="crystal", charset="is",
+        tm_names=('MT01', 'MT50', 'MO01'),
+        species_names=(0x14, 0x738D), name_len=10, species_count=251,
+        base_data=(0x14, 0x542D), base_size=32,
+        moves=(0x10, 0x5B0E), move_size=7, move_count=251, move_names=(0x72, 0x6045),
+        item_names=(0x72, 0x4000), item_count=0xFF,
+        type_names=(0x14, 0x497B), type_count=28,
+        type_matchups=(0x0D, 0x4BB1),
+        landmarks=(0x72, 0x6AB4), landmark_count=0x60, kanto_landmark=0x2F, fast_ship=0x5F,
+        map_groups=(0x25, 0x4000), map_header_size=9,
+        checks=dict(species={1: 'BULBASAUR', 25: 'PIKACHU', 249: 'LUGIA', 251: 'CELEBI'},
+                    types={1: (22, 3), 25: (23, 23), 152: (22, 22), 16: (0, 2), 208: (9, 4)},
+                    moves={1: ('DESTRUCTOR', 0, 40)},
+                    items={1: 'MASTER BALL', 5: 'POKé BALL', 0xBF: 'MT01', 0xF3: 'MO01'},
+                    landmarks={1: 'PUEBLO PRIMAVERA', 2: 'RUTA 29'},
+                    maps={(24, 3): 2, (24, 4): 1, (24, 5): 1, (24, 7): 1}),
+    ),
+    "gold_silver_es": dict(
+        suffix="GoldSilverEs",
+        label="Pokemon - Edicion Oro / Plata (Spain)",
+        decomp="pokegold",
+        sha1s={"162ea54c6a3cff374642e6dd842f9bffac847e7b": "Gold", "05bd978ab2cb104b0aff3f696896e30885203a18": "Silver"},
+        # English Gold / Silver translated, in the Italian / Spanish letters: only its names are written (--base).
+        names_over="gold_silver", charset="is",
+        tm_names=('MT01', 'MT50', 'MO01'),
+        species_names=(0x6C, 0x4BB8), name_len=10, species_count=251,
+        base_data=(0x14, 0x5B19), base_size=32,
+        moves=(0x10, 0x5B0F), move_size=7, move_count=251, move_names=(0x6C, 0x55B8),
+        item_names=(0x6C, 0x4000), item_count=0xFF,
+        type_names=(0x14, 0x49AE), type_count=28,
+        type_matchups=(0x0D, 0x4D01),
+        landmarks=(0x27, 0x402D), landmark_count=0x5F, kanto_landmark=0x2E, fast_ship=0x5E,
+        map_groups=(0x25, 0x40ED), map_header_size=9,
+        checks=dict(species={1: 'BULBASAUR', 25: 'PIKACHU', 249: 'LUGIA', 251: 'CELEBI'},
+                    types={1: (22, 3), 25: (23, 23), 152: (22, 22), 16: (0, 2), 208: (9, 4)},
+                    moves={1: ('DESTRUCTOR', 0, 40)},
+                    items={1: 'MASTER BALL', 5: 'POKé BALL', 0xBF: 'MT01', 0xF3: 'MO01'},
+                    landmarks={1: 'PUEBLO PRIMAVERA', 2: 'RUTA 29'},
+                    maps={(24, 3): 2, (24, 4): 1, (24, 5): 1, (24, 7): 1}),
+    ),
+    "crystal_legacy": dict(
+        suffix="CrystalLegacy",
+        label="Pokemon Crystal Legacy v1.3.1",
+        decomp="pokecrystallegacy",
+        sha1s={"74a6727e4406c35bc2d4f81347a5c5fdb8970663": "v1.3.1"},
+        # Its species, types, type chart and places are Crystal's (checked with --base); moves, items and TM ids its own.
+        base="crystal", shares=("species", "types", "type_chart", "places"),
+        species_names=(0x14, 0x73A9), name_len=10, species_count=251,
+        base_data=(0x14, 0x5449), base_size=32,
+        moves=(0x10, 0x4000), move_size=7, move_count=251, move_names=(0x72, 0x5F62),
+        item_names=(0x72, 0x4000), item_count=0xFF,
+        type_names=(0x14, 0x4980), type_count=28,
+        type_matchups=(0x0D, 0x4BBB),
+        landmarks=(0x72, 0x68FC), landmark_count=0x60, kanto_landmark=0x2F, fast_ship=0x5F,
+        map_groups=(0x25, 0x4000), map_header_size=9,
+        checks=dict(species={1: "BULBASAUR", 25: "PIKACHU", 152: "CHIKORITA", 249: "LUGIA", 251: "CELEBI"},
+                    types={1: (22, 3), 25: (23, 23), 152: (22, 22)},
+                    moves={1: ("POUND", 0, 40), 45: ("GROWL", 0, 0)},
+                    items={1: "MASTER BALL", 5: "POKé BALL", 18: "POTION", 0xAD: "BERRY"},
                     landmarks={1: "NEW BARK TOWN", 2: "ROUTE 29", 0x2F: "PALLET TOWN"},
                     maps={(24, 3): 2, (24, 4): 1, (24, 5): 1, (24, 7): 1}),
     ),
@@ -96,6 +288,38 @@ GAMES = {
                     moves={1: ("POUND", 0, 40), 33: ("TACKLE", 0, 35), 45: ("GROWL", 0, 0), 242: ("CRUNCH", 27, 80)},
                     items={1: "MASTER BALL", 5: "POKé BALL", 18: "POTION", 0xAD: "BERRY", 0xBF: "TM01", 0xF3: "HM01"},
                     landmarks={1: "NEW BARK TOWN", 2: "ROUTE 29", 0x2E: "PALLET TOWN", 0x5E: "FAST SHIP"},
+                    maps={(24, 3): 2, (24, 4): 1, (24, 5): 1, (24, 7): 1}),
+    ),
+    "gold_silver_de": dict(
+        suffix="GoldSilverDe",
+        label="Pokemon - Goldene / Silberne Edition (Germany)",
+        decomp="pokegold",
+        sha1s={
+            "9254195d461ea942eaaa08cc4b83de3cf82aea0d": "Gold",
+            "8ecc58d621faaedf2a934bd2583d527220df7bb9": "Silver",
+        },
+        # English Gold / Silver translated: only its names are written, the rest is checked equal to theirs (--base).
+        names_over="gold_silver",
+        # Its town map splits these names with a real hyphen (0xE3) where Kristall's soft one (0x1E) joins them:
+        # written as Kristall writes them.
+        landmark_spelling={"STEINEI-CHENWALD": "STEINEICHENWALD", "EINHEITS-TUNNEL": "EINHEITSTUNNEL",
+                           "NATIONAL-PARK": "NATIONALPARK", "STRUDEL-INSELN": "STRUDELINSELN",
+                           "DRACHEN-HÖHLE": "DRACHENHÖHLE", "SEESCHAUM-INSELN": "SEESCHAUMINSELN",
+                           "ZINNOBER-INSEL": "ZINNOBERINSEL", "SIEGES-STRASSE": "SIEGESSTRASSE"},
+        tm_names=("TM01", "TM50", "VM01"),
+        species_names=(0x6C, 0x4B6B), name_len=10, species_count=251,
+        base_data=(0x14, 0x5B00), base_size=32,
+        moves=(0x10, 0x5AF1), move_size=7, move_count=251, move_names=(0x6C, 0x556B),
+        item_names=(0x6C, 0x4000), item_count=0xFF,
+        type_names=(0x14, 0x49A1), type_count=28,
+        type_matchups=(0x0D, 0x4D01),
+        landmarks=(0x27, 0x402D), landmark_count=0x5F, kanto_landmark=0x2E, fast_ship=0x5E,
+        map_groups=(0x25, 0x40ED), map_header_size=9,
+        checks=dict(species={1: "BISASAM", 25: "PIKACHU", 249: "LUGIA", 251: "CELEBI"},
+                    types={1: (22, 3), 25: (23, 23), 152: (22, 22), 16: (0, 2), 208: (9, 4)},
+                    moves={1: ("PFUND", 0, 40), 45: ("HEULER", 0, 0)},
+                    items={1: "MEISTERBALL", 5: "POKéBALL", 0xBF: "TM01", 0xF3: "VM01"},
+                    landmarks={1: "NEUBORKIA", 2: "ROUTE 29"},
                     maps={(24, 3): 2, (24, 4): 1, (24, 5): 1, (24, 7): 1}),
     ),
     "crystal_clear": dict(
@@ -173,19 +397,37 @@ CHARS = {0x7F: " ", 0xE0: "'", 0xE3: "-", 0xE6: "?", 0xE7: "!", 0xE8: ".", 0xE9:
          0xF0: "¥", 0xF1: "×", 0xF2: ".", 0xF3: "/", 0xF4: ",", 0x9A: "(", 0x9B: ")", 0x9C: ":", 0x9D: ";", 0x9E: "[",
          0x9F: "]", 0x54: "POKé", 0x4A: "PKMN", 0xE1: "PK", 0xE2: "MN", 0xD0: "'d", 0xD1: "'l", 0xD2: "'m", 0xD3: "'r",
          0xD4: "'s", 0xD5: "'t", 0xD6: "'v", 0x75: "…", 0x56: "……", 0x5C: "TM", 0x5B: "PC", 0x5D: "TRAINER",
-         0x5E: "ROCKET", 0x1F: " ", 0x25: "", 0x22: " ", 0x4E: " ", 0x4F: " ", 0xC0: "Ä", 0xC1: "Ö", 0xC2: "Ü",
+         0x5E: "ROCKET", 0x1F: " ", 0x1E: "-", 0x25: "", 0x22: " ", 0x4E: " ", 0x4F: " ", 0xC0: "Ä", 0xC1: "Ö", 0xC2: "Ü",
          0xC3: "ä", 0xC4: "ö", 0xC5: "ü"}
 CHARS.update({0x80 + i: chr(65 + i) for i in range(26)})
 CHARS.update({0xA0 + i: chr(97 + i) for i in range(26)})
 CHARS.update({0xF6 + i: str(i) for i in range(10)})
 
 
+# The French / Italian / Spanish carts' letters (Gen 1's European fonts, kept in Gen 2: scripts/gen_gen1_tables.py,
+# Gen1Charset.kt): German / French put accented letters from 0xBA and c' d' j' ... at 0xD4, Italian / Spanish
+# theirs from 0xBA, ¿ ¡ at 0xE4 / 0xE5 and 'd 'l ... at 0xD8. A game's "charset" picks one.
+def _charset(accents, extra):
+    c = {k: v for k, v in CHARS.items() if not 0xC0 <= k <= 0xC5 and not 0xD0 <= k <= 0xD6}
+    c.update({0xBA + i: ch for i, ch in enumerate(accents)})
+    c.update(extra)
+    return c
+
+
+CHARSETS = {
+    "df": _charset("àèéùßçÄÖÜäöüëïâôûêî", {0xE4: "+", **{0xD4 + i: v for i, v in enumerate(
+        ["c'", "d'", "j'", "l'", "m'", "n'", "p'", "s'", "'s", "t'", "u'", "y'"])}}),
+    "is": _charset("àèéùÀÁÄÖÜäöüÈÉÌÍÑÒÓÙÚáìíñòóúº&", {0xE4: "¿", 0xE5: "¡", **{0xD8 + i: v for i, v in enumerate(
+        ["'d", "'l", "'m", "'r", "'s", "'t", "'v"])}}),
+}
+
 DICT_FIRST, DICT_LAST = 0x16, 0x5F
 
 
 class Rom:
-    def __init__(self, data, text_dict=None):
+    def __init__(self, data, text_dict=None, chars=None):
         self.d = data
+        self.chars = chars or CHARS
         # Crystal Clear packs its text with a dictionary: PlaceNextChar looks a byte 0x16-0x5F up in a table
         # of 3-byte entries (0 + a bank-0 string - "with", "#MON" - or 1 + a routine: line breaks, names).
         self.words = {}
@@ -206,15 +448,22 @@ class Rom:
     def text(self, bank, addr, maxlen=40):
         out = []
         o = self.off(bank, addr)
+        prev = None
         for b in self.d[o:o + maxlen]:
             if b == 0x50:
                 return "".join(out)
+            # A name split over two lines on the town map: 0x1E is a hyphen with the line break (STEINEI-|CHENWALD,
+            # one word: dropped); a real hyphen (0xE3) before a break code (0x1F, 0x25) stays, the break goes.
+            if b not in self.words and (b == 0x1E or (prev == 0xE3 and b in (0x1F, 0x25))):
+                prev = b
+                continue
+            prev = b
             if b in self.words:
                 out.append(self.text(0, self.words[b]))
                 continue
-            if b not in CHARS:
+            if b not in self.chars:
                 raise ValueError(f"unknown char {b:02X} at {bank:02X}:{addr:04X}")
-            out.append(CHARS[b])
+            out.append(self.chars[b])
         raise ValueError(f"unterminated text at {bank:02X}:{addr:04X}")
 
     def text_list(self, bank, addr, count):
@@ -352,8 +601,9 @@ def read_game(g, roms):
         for name, other in roms[1:]:
             assert other[td:td + 3 * (DICT_LAST - DICT_FIRST + 1)] == data[td:td + 3 * (DICT_LAST - DICT_FIRST + 1)], \
                 f"text dictionary differs in {name}"
-    rom = Rom(data, g.get("text_dict"))
-    others = [(name, Rom(other, g.get("text_dict"))) for name, other in roms[1:]]
+    chars = CHARSETS[g["charset"]] if "charset" in g else CHARS
+    rom = Rom(data, g.get("text_dict"), chars)
+    others = [(name, Rom(other, g.get("text_dict"), chars)) for name, other in roms[1:]]
     c = g["checks"]
 
     def same(bank, addr, size, what):
@@ -368,7 +618,7 @@ def read_game(g, roms):
     names = {}
     for s in range(1, count + 1):
         raw = data[rom.off(nb, na + (s - 1) * g["name_len"]):][:g["name_len"]]
-        names[s] = "".join(CHARS[b] for b in raw.split(b"\x50")[0])
+        names[s] = "".join(chars[b] for b in raw.split(b"\x50")[0])
     bb, ba = g["base_data"]
     same(bb, ba, count * g["base_size"], "base data")
     types, genders, growth = {}, [255], [0]
@@ -402,7 +652,8 @@ def read_game(g, roms):
         assert r.text_list(ib, ia, g["item_count"]) == list(items.values()), f"item names differ in {name}"
     assert all(items[k] == v for k, v in c["items"].items()), "items"
     tms = tm_items(decomp) if decomp else rom_tm_items(items)
-    assert len(tms) == 57 and items[tms[0]] == "TM01" and items[tms[49]] == "TM50" and items[tms[50]] == "HM01", "TM ids"
+    tm01, tm50, hm01 = g.get("tm_names", ("TM01", "TM50", "HM01"))
+    assert len(tms) == 57 and items[tms[0]] == tm01 and items[tms[49]] == tm50 and items[tms[50]] == hm01, "TM ids"
 
     # Types: a pointer table (BIRD and the unused ids, which point at NORMAL, left out) + TypeMatchups
     # (attacker, defender, x10 multiplier; 0xFE marks the Foresight split, 0xFF ends it).
@@ -411,9 +662,10 @@ def read_game(g, roms):
     def type_name(r, t):
         return r.text(tb, struct.unpack_from("<H", r.d, r.off(tb, ta + 2 * t))[0])
     type_names = {}
+    normal = type_name(rom, 0)   # NORMAL, NORMALE: the unused ids point at it
     for t in range(g["type_count"]):
         n = type_name(rom, t)
-        if (n == "NORMAL" and t != 0) or n == "BIRD":
+        if (n == normal and t != 0) or n in ("BIRD", ""):
             continue
         type_names[t] = n
     for name, r in others:
@@ -449,8 +701,9 @@ def read_game(g, roms):
     for i in range(g["landmark_count"]):
         o = rom.off(lb, la + 4 * i)
         x, y, p = data[o] - 8, data[o + 1] - 16, struct.unpack_from("<H", data, o + 2)[0]
-        landmarks[i] = (rom.text(lb, p), x, y)
-        assert all(r.text(lb, p) == landmarks[i][0] for _, r in others), f"landmark {i}'s name"
+        name = rom.text(lb, p)
+        landmarks[i] = (g.get("landmark_spelling", {}).get(name, name), x, y)
+        assert all(g.get("landmark_spelling", {}).get(r.text(lb, p), r.text(lb, p)) == landmarks[i][0] for _, r in others), f"landmark {i}'s name"
     assert all(landmarks[k][0] == v for k, v in c["landmarks"].items()), "landmarks"
 
     # Map (group, number) -> landmark: the decomp's map list, checked against each ROM header's landmark byte;
@@ -627,6 +880,34 @@ def read_prism(g, roms):
                 placed=placed, stand_in={}, maps=maps, dex_order=dex_order)
 
 
+def write_names_over(g, t, base_paths):
+    """A translation ([g]'s names_over: the base game's code and data with its own text): everything but the names is
+    checked equal to the base's, then only the names are written, keyed as the base's tables are."""
+    if not base_paths:
+        sys.exit(f"pass --base <{g['names_over']} rom.gbc>")
+    b = read_game(GAMES[g["names_over"]], load_roms(GAMES[g["names_over"]], base_paths))
+    assert t["types"] == b["types"], "species types"
+    assert t["gen2_species"] == b["gen2_species"], "gender ratios, growth rates or TM ids"
+    assert {k: v[1:] for k, v in t["moves"].items()} == {k: v[1:] for k, v in b["moves"].items()}, "moves' types / powers"
+    assert t["type_chart"][1] == b["type_chart"][1], "type chart"
+    assert set(t["type_chart"][0]) == set(b["type_chart"][0]), "type ids"
+    assert {k: v[1:] for k, v in t["landmarks"].items()} == {k: v[1:] for k, v in b["landmarks"].items()}, "landmarks' places"
+    assert t["maps"] == b["maps"], "maps"
+    assert len(t["items"]) == len(b["items"]), "item count"
+    sfx = g["suffix"]
+    head = (f"// GENERATED by scripts/gen_gen2_tables.py from the {g['label']} ROM\n"
+            f"// - do not hand-edit. Its names over {GAMES[g['names_over']]['label']}'s tables, by the same\n"
+            f"// ids (Dex number, move id, item id, landmark id, type id); everything else is that game's (checked).\n")
+    body = (kmap(f"speciesNames{sfx}", "String", [(k, kstr(v)) for k, v in sorted(t["species"].items())]) + "\n" +
+            kmap(f"moveNames{sfx}", "String", [(k, kstr(v[0])) for k, v in sorted(t["moves"].items())]) + "\n" +
+            kmap(f"itemNames{sfx}", "String", [(k, kstr(v)) for k, v in sorted(t["items"].items())]) + "\n" +
+            kmap(f"landmarkNames{sfx}", "String", [(k, kstr(v[0])) for k, v in sorted(t["landmarks"].items())]) + "\n" +
+            kmap(f"typeNames{sfx}", "String", [(k, kstr(v)) for k, v in sorted(t["type_chart"][0].items())]))
+    write(f"Gen2Text{sfx}Gen.kt", head, body)
+    print(f"{len(t['species'])} species, {len(t['moves'])} moves, {len(t['items'])} items, {len(t['landmarks'])} landmarks: "
+          f"names over {g['names_over']}'s tables, the rest checked equal")
+
+
 def main():
     args = sys.argv[1:]
     base_paths = []
@@ -639,6 +920,8 @@ def main():
     g = GAMES[args[0]]
     roms = load_roms(g, args[1:])
     t = read_game(g, roms)
+    if "names_over" in g:
+        return write_names_over(g, t, base_paths)
     shared = set(g.get("shares", ()))
     if shared:
         # A hack that kept its base game's tables reads them from the base's files: they're checked equal here.
@@ -646,7 +929,8 @@ def main():
             sys.exit(f"{args[0]} shares {', '.join(sorted(shared))} with {g['base']}: pass --base <{g['base']} rom.gbc>")
         base = read_game(GAMES[g["base"]], load_roms(GAMES[g["base"]], base_paths))
         for what in shared:
-            assert t[what] == base[what], f"{what} isn't {g['base']}'s"
+            for key in {"places": ("landmarks", "maps")}.get(what, (what,)):
+                assert t[key] == base[key], f"{key} isn't {g['base']}'s"
     sfx = g["suffix"]
     notes = g.get("notes", {})
     head = (f"// GENERATED by scripts/gen_gen2_tables.py from the {g['label']} ROM\n"
@@ -690,14 +974,15 @@ def main():
             region = -1 if i == 0 or i >= g["fast_ship"] else (1 if i >= g["kanto_landmark"] else 0)
         # The 8px cell under the icon's centre (Gen2Art draws the town maps at the screen's own pixels).
         return f"MapSecInfo({kstr(name)}, {region}, {max(0, x) // 8}, {max(0, y) // 8}, 1, 1)"
-    write(f"MapSecData{sfx}.kt", head + " Landmarks (the town map's places, what the\n"
-          "// game names a map by) - " + notes.get("regions", "region 0 Johto, 1 Kanto") +
-          " (the town maps Gen2Art rebuilds from the ROM),\n"
-          "// -1 not on a map; x / y = the 8px cell under the place's icon. Then each map's landmark by\n"
-          "// (group, number) from its header (map_header byte 5).\n",
-          kmap(f"mapSecData{sfx}", "MapSecInfo", [(i, sec(i)) for i in sorted(landmarks)]) + "\n" +
-          f"/** wMapGroup * 256 + wMapNumber -> landmark id ([mapSecData{sfx}]). */\n" +
-          kmap(f"mapLandmarks{sfx}", "Int", [(f"{grp * 256 + num}", lm) for (grp, num), lm in sorted(maps.items())]))
+    if "places" not in shared:
+        write(f"MapSecData{sfx}.kt", head + " Landmarks (the town map's places, what the\n"
+              "// game names a map by) - " + notes.get("regions", "region 0 Johto, 1 Kanto") +
+              " (the town maps Gen2Art rebuilds from the ROM),\n"
+              "// -1 not on a map; x / y = the 8px cell under the place's icon. Then each map's landmark by\n"
+              "// (group, number) from its header (map_header byte 5).\n",
+              kmap(f"mapSecData{sfx}", "MapSecInfo", [(i, sec(i)) for i in sorted(landmarks)]) + "\n" +
+              f"/** wMapGroup * 256 + wMapNumber -> landmark id ([mapSecData{sfx}]). */\n" +
+              kmap(f"mapLandmarks{sfx}", "Int", [(f"{grp * 256 + num}", lm) for (grp, num), lm in sorted(maps.items())]))
     if "gen2_species" not in shared:
         write(f"Gen2Species{sfx}.kt", head + " BaseData's gender ratio (a mon is female when\n"
               "// (Attack DV << 4 | Speed DV) <= it: 0 all male, 254 all female, 255 genderless) and growth rate by\n" +

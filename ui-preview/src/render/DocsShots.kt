@@ -2,7 +2,7 @@
 
 package render
 
-import android.graphics.BitmapFactory
+import com.pokedaisy.app.companion.ui.decodeImage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,6 +60,7 @@ import com.pokedaisy.app.companion.ui.theme.AppTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import java.io.File
+import okio.Path.Companion.toOkioPath
 
 /**
  * The docs' screenshots (`gradle docsShots` -> docs/manual/shots): the app's real screens, but never a real
@@ -132,7 +133,7 @@ fun SnapshotView.disguised() = copy(
 /** No ROM art in the docs: a scratch folder of their own, holding only the invented region map. */
 fun installDocsArt() {
     val manual = File(System.getProperty("docsDir").orEmpty())
-    val dir = RomArt.dir(android.content.Context().filesDir)
+    val dir = RomArt.dir(android.content.Context().filesDir.toOkioPath()).toFile()
     dir.deleteRecursively()
     val map = File(manual, "art/regionmap.png")
     if (map.isFile) map.copyTo(File(dir, "regionmap/kanto.png").apply { parentFile.mkdirs() }, overwrite = true)
@@ -143,9 +144,9 @@ fun installDocsArt() {
 class LocalDocsSource(private val api: File, private val manualDir: File) : DocsSource {
     private val manual by lazy { DocsApi.parse(api.readText()) }
     override fun cached() = manual
-    override fun refresh() = DocsStore.Refresh.Unchanged
+    override fun refresh() = DocsApi.Refresh.Unchanged
     override fun image(manual: DocsApi.Manual, image: DocsApi.Block.Image) =
-        File(manualDir, image.src.removePrefix("/docs/")).takeIf { it.isFile }?.let { BitmapFactory.decodeFile(it.path) }
+        File(manualDir, image.src.removePrefix("/docs/")).takeIf { it.isFile }?.let { decodeImage(it.readBytes()) }
 }
 
 fun installDocsSource(): Boolean {
@@ -154,7 +155,7 @@ fun installDocsSource(): Boolean {
         println("docs: no $api (run npm run build in website/): the HELP shots are skipped")
         return false
     }
-    DocsSources.override = LocalDocsSource(api, File(System.getProperty("docsDir").orEmpty()))
+    DocsSources.current = LocalDocsSource(api, File(System.getProperty("docsDir").orEmpty()))
     return true
 }
 
@@ -228,6 +229,7 @@ fun docsCompanion(
     tab: String,
     mon: Int? = null,
     oneTap: Boolean = false,
+    style: com.pokedaisy.app.companion.BattleStyle = com.pokedaisy.app.companion.BattleStyle.GEN4,
     achievements: CompanionAchievements? = null,
     popup: AchievementPopup? = null,
     snap: () -> SnapshotView = { snapshot().withBench() },
@@ -238,7 +240,7 @@ fun docsCompanion(
     val back = com.pokedaisy.app.companion.ui.CompanionBack().also { previewBack = it }
     val content: @Composable () -> Unit = {
         CompanionScreen(
-            sv, FakeSlots(), FakeSettings(true, oneTap = oneTap), FakeBattleInput(false), initialTab = tab, initialMonIndex = mon,
+            sv, FakeSlots(), FakeSettings(true, oneTap = oneTap, style = style), FakeBattleInput(false), initialTab = tab, initialMonIndex = mon,
             back = back, achievements = achievements, initialPopup = popup,
         )
     }
@@ -267,6 +269,9 @@ fun docsShots(all: List<Shot>, bw: Int, bh: Int, bd: Float, tw: Int, th: Int, td
         "overlay-bezel" to "overlay-bezel",
         "settings-touch-phone" to "settings-touch-phone", "settings-touch-edit" to "settings-touch-edit",
         "settings-folders-backups" to "settings-folders-backups",
+        // CUSTOMIZE: the wizard (two screens: its preview on the other one), the preview, the one-screen split, setup's step.
+        "customize-colors" to "customize-wizard", "customize-bottom-tabbar" to "customize-preview",
+        "customize-side-tabbar" to "customize-one-screen", "setup-look" to "setup-look",
     )
     val byName = all.associateBy { it.name }
     val top = reuse.mapNotNull { (from, to) ->
@@ -283,6 +288,8 @@ fun docsShots(all: List<Shot>, bw: Int, bh: Int, bd: Float, tw: Int, th: Int, td
         },
         Shot("companion-battle", bw, bh, bd, docsCompanion("PARTY", snap = trainer)),
         Shot("companion-battle-moves", bw, bh, bd, docsCompanion("PARTY") { battle(BATTLE_INPUT_MOVE_SELECT).withBench() }),
+        Shot("companion-battle-gen5", bw, bh, bd, docsCompanion("PARTY", style = com.pokedaisy.app.companion.BattleStyle.GEN5, snap = trainer)),
+        Shot("companion-battle-gen5-moves", bw, bh, bd, docsCompanion("PARTY", style = com.pokedaisy.app.companion.BattleStyle.GEN5) { battle(BATTLE_INPUT_MOVE_SELECT).withBench() }),
         Shot("companion-battle-onetap", bw, bh, bd, docsCompanion("PARTY", oneTap = true) { battle(BATTLE_INPUT_ACTION_SELECT).withBench() }),
         Shot("companion-battle-info", bw, bh, bd, docsCompanion("PARTY", snap = trainer)) { onNodeWithText("INFO").performClick() },
         Shot("companion-battle-suggestions", bw, bh, bd, docsCompanion("PARTY", snap = trainer)) { onNodeWithText("SUGGESTIONS").performClick() },
@@ -290,6 +297,11 @@ fun docsShots(all: List<Shot>, bw: Int, bh: Int, bd: Float, tw: Int, th: Int, td
             trainer().let { s -> s.copy(party = s.party.mapIndexed { i, m -> m.copy(personality = 0x1000L + i, hp = if (i == 1) 0 else m.hp) }) }
         }) { onNodeWithText("POKéMON").performClick() },
         Shot("companion-map", bw, bh, bd, docsCompanion("MAP")),
+        // THEME > NAVIGATOR: its tab bar of coloured keys on the dark dock, its plum bands.
+        Shot("companion-theme-navigator", bw, bh, bd, {
+            wearPreviewTheme(themeNamed("NAVIGATOR"))
+            docsCompanion("SETTINGS")()
+        }),
         Shot("companion-guide", bw, bh, bd, {
             val content: @Composable () -> Unit = {
                 AppTheme {
@@ -303,6 +315,10 @@ fun docsShots(all: List<Shot>, bw: Int, bh: Int, bd: Float, tw: Int, th: Int, td
             content
         }) { onNodeWithText("Running").performClick(); onNodeWithText("Running").performClick() },
         Shot("companion-states", bw, bh, bd, docsCompanion("STATES")),
+        // MISSIONS over an invented log (InventedMissions.kt): no place names, a checklist mission open.
+        Shot("companion-missions", bw, bh, bd, docsCompanion("MISSIONS", snap = { com.pokedaisy.app.companion.data.InventedMissions.snapshot(snapshot().withBench(), mapsec = 0) })) {
+            onNodeWithText("Seed Collector").performClick()
+        },
         Shot("companion-achievements", bw, bh, bd, docsCompanion("ACHIEVEMENTS", achievements = DocsAchievements())),
         Shot("companion-achievement-popup", bw, bh, bd, docsCompanion(
             "PARTY", achievements = DocsAchievements(),
@@ -310,9 +326,14 @@ fun docsShots(all: List<Shot>, bw: Int, bh: Int, bd: Float, tw: Int, th: Int, td
         )),
         Shot("companion-settings", bw, bh, bd, docsCompanion("SETTINGS")),
         Shot("companion-settings-ffspeed", bw, bh, bd, docsCompanion("SETTINGS")) { onNodeWithText("FF SPEED").performClick() },
-        Shot("companion-settings-companion", bw, bh, bd, docsCompanion("SETTINGS")) { onNodeWithText("ONE-TAP MOVES").performScrollTo() },
+        Shot("companion-settings-companion", bw, bh, bd, docsCompanion("SETTINGS")) { onNodeWithText("BATTLE STYLE").performScrollTo() },
         Shot("companion-settings-tabs", bw, bh, bd, docsCompanion("SETTINGS")) {
             onNodeWithText("TAB BAR").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        },
+        // HOME: the cards and shortcuts; SETTINGS > HOME TAB.
+        Shot("companion-home", bw, bh, bd, docsCompanion("HOME", achievements = DocsAchievements())),
+        Shot("companion-settings-home", bw, bh, bd, docsCompanion("SETTINGS")) {
+            onNodeWithText("HOME TAB").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         },
         // MORE: the tabs off the bar as app icons (STATES, CHEEVOS and, with a card, CARD).
         Shot("companion-more", bw, bh, bd, docsCompanion("MORE", achievements = DocsAchievements())),

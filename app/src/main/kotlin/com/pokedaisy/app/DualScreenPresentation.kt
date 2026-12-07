@@ -1,5 +1,6 @@
 package com.pokedaisy.app
 
+import androidx.compose.foundation.layout.fillMaxSize
 import android.app.Activity
 import android.app.Presentation
 import android.content.Context
@@ -14,6 +15,7 @@ import android.widget.FrameLayout
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.ComposeView
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -85,6 +87,23 @@ class DualScreenPresentation(
         }
     }
 
+    /** The bars are still up after [BARS_SETTLE_MS], so they aren't a swipe's: another app has the say over them. */
+    var onBarsShowing: (() -> Unit)? = null
+
+    private val checkBars = Runnable {
+        val decor = window?.decorView ?: return@Runnable
+        if (isShowing && ViewCompat.getRootWindowInsets(decor)?.isVisible(WindowInsetsCompat.Type.navigationBars()) == true) {
+            onBarsShowing?.invoke()
+        }
+    }
+
+    /** Looks at the bars again in a moment (the game came back to the front, say). */
+    fun watchBars() {
+        val decor = window?.decorView ?: return
+        decor.removeCallbacks(checkBars)
+        decor.postDelayed(checkBars, BARS_SETTLE_MS)
+    }
+
     /**
      * Keys belong to the game: once the bottom screen is touched it holds key
      * focus, and a Dialog's own BACK would dismiss the companion while the game
@@ -98,6 +117,13 @@ class DualScreenPresentation(
     override fun onStart() {
         super.onStart()
         goFullScreen()
+        window?.decorView?.let { decor ->
+            ViewCompat.setOnApplyWindowInsetsListener(decor) { v, insets ->
+                if (insets.isVisible(WindowInsetsCompat.Type.navigationBars())) watchBars()
+                ViewCompat.onApplyWindowInsets(v, insets)
+            }
+        }
+        watchBars()
         owner.resume()
         android.util.Log.i("pokedaisy", "companion presentation shown on display ${display.displayId} (${display.name}, type ${Screens.typeOf(display)})")
     }
@@ -108,6 +134,8 @@ class DualScreenPresentation(
     }
 
     companion object {
+        private const val BARS_SETTLE_MS = 1500L
+
         /** The companion, for a second screen (or the main one, swapped). */
         fun companionView(
             context: Context,
@@ -118,7 +146,7 @@ class DualScreenPresentation(
             back: com.pokedaisy.app.companion.ui.CompanionBack?,
             clickSound: () -> Unit,
             achievements: com.pokedaisy.app.companion.CompanionAchievements?,
-            initialTab: String = "PARTY",
+            initialTab: String = "",
             /** SETTINGS' row to open on ([CompanionScreen]'s initialSettingsRow). */
             initialSettingsRow: String? = null,
             statusBar: (@androidx.compose.runtime.Composable () -> Unit)? = null,
@@ -126,7 +154,7 @@ class DualScreenPresentation(
             fly: com.pokedaisy.app.companion.FlyAction? = null,
             askForSupport: (() -> Unit)? = null,
             gamePick: com.pokedaisy.app.companion.GamePickActions? = null,
-            shareBestEffort: ((com.pokedaisy.app.companion.data.BestEffortReport) -> Unit)? = null,
+            shareBestEffort: com.pokedaisy.app.companion.data.BestEffortSharing? = null,
             topStrip: (@androidx.compose.runtime.Composable () -> Unit)? = null,
             /** The game's buttons, while they steer this companion (X on the field: [focus]). */
             keys: com.pokedaisy.app.companion.ui.CompanionKeys? = null,
@@ -135,16 +163,28 @@ class DualScreenPresentation(
         ): View = CompanionColors.track(ComposeView(context)).apply {
             setContent {
                 val snap by store.snapshot.collectAsState()
+                // CUSTOMIZE over the game on the other screen: this companion is its preview while it runs, then comes back
+                // on SETTINGS' CUSTOMIZE row, where the run started.
+                val wizard = com.pokedaisy.app.companion.ui.CustomizeLive.wizard
+                val ended = com.pokedaisy.app.companion.ui.CustomizeLive.ended
+                if (wizard != null) {
+                    com.pokedaisy.app.companion.ui.CustomizePreview(wizard, snap, androidx.compose.ui.Modifier.fillMaxSize())
+                } else {
                 val screen = @androidx.compose.runtime.Composable {
-                    CompanionScreen(
-                        snap, slots, settings, battleInput, initialTab = initialTab, initialSettingsRow = initialSettingsRow,
-                        back = back, keys = keys, clickSound = clickSound, achievements = achievements, statusBar = statusBar,
-                        itemUse = itemUse, fly = fly, askForSupport = askForSupport, gamePick = gamePick,
-                        shareBestEffort = shareBestEffort, topStrip = topStrip,
-                    )
+                    androidx.compose.runtime.key(ended) {
+                        CompanionScreen(
+                            snap, slots, settings, battleInput,
+                            initialTab = if (ended > 0) "SETTINGS" else initialTab,
+                            initialSettingsRow = if (ended > 0) "CUSTOMIZE" else initialSettingsRow,
+                            back = back, keys = keys, clickSound = clickSound, achievements = achievements, statusBar = statusBar,
+                            itemUse = itemUse, fly = fly, askForSupport = askForSupport, gamePick = gamePick,
+                            shareBestEffort = shareBestEffort, topStrip = topStrip,
+                        )
+                    }
                 }
                 if (keys != null && focus != null) CompanionFocusHost(focus(), keys, screen)
                 else screen()
+                }
             }
         }
     }

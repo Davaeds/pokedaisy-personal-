@@ -2,9 +2,11 @@
 """Generates Pokémon Monomyth's display tables from the ROM the user owns (Team Monomyth's closed game on its own
 pokeemerald build, game code MONE, 32 MB; nothing is downloaded).
 
-    scripts/gen_monomyth_tables.py "<Pokemon Monomyth (v1.0).gba>"
+    scripts/gen_monomyth_tables.py "<Pokemon Monomyth (v1.0).gba>" "<... (v1.1).gba>" "<... (v1.2).gba>"
 
-Writes app/src/main/kotlin/.../companion/data/MonomythGen.kt. Its tables keep vanilla pokeemerald's shapes (names in
+Writes shared/src/commonMain/kotlin/.../companion/data/MonomythGen.kt. The newer builds (told apart by hash) are checked against
+v1.0: every table must equal v1.0's (the same data, moved: the app reads one set of tables for all three, game code BPEE
+from v1.1) but what NEWER_DIFFS lets differ, which is written as an overlay (v1.2: one move's power, `moveDataMonomythV1_2`). Its tables keep vanilla pokeemerald's shapes (names in
 arrays of their own, not inline like pokeemerald-expansion's) with sizes and ids of its own, every one found in the ROM
 and checked here against the user's save (NativeReader's config comments say how the RAM was found):
   - gSpeciesNames 0x084E8BBC: 11-byte names, mixed case, 405 of them (its Athanto dex: real and invented Pokémon in
@@ -33,11 +35,22 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gen_expansion_tables import CHARS, OUT_DIR, Rom, kstr  # noqa: E402
 
 SHA1 = "ae1c4be9be8d706bb989602bc05731203d42860d"
-SPECIES_NAMES, BASE_STATS, EXP_TABLES = 0x084E8BBC, 0x084F6DBC, 0x084F65D8
-MOVE_NAMES, BATTLE_MOVES = 0x084E9D23, 0x084F17E0
-ITEMS, TYPE_NAMES, CHART, MAPSECS = 0x089F15D0, 0x084EC5F8, 0x084EF720, 0x08A166AC
-GRID, GRID_W, GRID_H, GRID_NONE, GRID_OX, GRID_OY = 0x08A16000, 28, 15, 0xD5, 1, 2
-NATURE_NAMES, NATURES = 0x08AC16B4, 250
+V1_1_SHA1 = "eb660caffbc26e1f09f86714d03af4c3eccd9e4d"
+V1_0 = dict(species_names=0x084E8BBC, base_stats=0x084F6DBC, exp_tables=0x084F65D8, move_names=0x084E9D23,
+            battle_moves=0x084F17E0, items=0x089F15D0, type_names=0x084EC5F8, chart=0x084EF720, mapsecs=0x08A166AC,
+            grid=0x08A16000, nature_names=0x08AC16B4)
+V1_1 = dict(species_names=0x084E9044, base_stats=0x084F7244, exp_tables=0x084F6A60, move_names=0x084EA1AB,
+            battle_moves=0x084F1C68, items=0x089F19E8, type_names=0x084ECA80, chart=0x084EFBA8, mapsecs=0x08A16AC4,
+            grid=0x08A16418, nature_names=0x08AC1AC0)
+V1_2_SHA1 = "742e62ffa5a8d607171fdb8477eb1f417dc36086"
+V1_2 = dict(species_names=0x084E8B98, base_stats=0x084F6DA0, exp_tables=0x084F65BC, move_names=0x084E9CFF,
+            battle_moves=0x084F17C4, items=0x089F15AC, type_names=0x084EC5D4, chart=0x084EF6FC, mapsecs=0x08A166B8,
+            grid=0x08A1600C, nature_names=0x08AC1710)
+NEWER = {V1_1_SHA1: ("v1.1", V1_1), V1_2_SHA1: ("v1.2", V1_2)}
+# What a newer build may change, written over v1.0's (v1.2: LIFTOFF's power, 1 -> 150).
+NEWER_DIFFS = {"v1.2": {"moves"}}
+GRID_W, GRID_H, GRID_NONE, GRID_OX, GRID_OY = 28, 15, 0xD5, 1, 2
+NATURES = 250
 SPECIES, MOVES, ITEMS_COUNT, TYPES, MAPSEC_COUNT = 405, 1024, 447, 19, 0xCE
 GROWTH_ROWS = 5
 # The app's type names (its colours are keyed by them), by the game's ids: vanilla's, FAIRY 18.
@@ -51,7 +64,10 @@ CHARS.update({0x01: "À", 0x02: "Á", 0x06: "É", 0x0E: "Ó", 0x12: "Ú", 0x14: 
               0x6F: "í", 0xF1: "Ä", 0xF2: "Ö", 0xF3: "Ü", 0xF4: "ä", 0xF5: "ö", 0xF6: "ü"})
 
 
-def read(rom):
+def read(rom, at=V1_0):
+    SPECIES_NAMES, BASE_STATS, EXP_TABLES = at["species_names"], at["base_stats"], at["exp_tables"]
+    MOVE_NAMES, BATTLE_MOVES, ITEMS, TYPE_NAMES = at["move_names"], at["battle_moves"], at["items"], at["type_names"]
+    CHART, MAPSECS, GRID, NATURE_NAMES = at["chart"], at["mapsecs"], at["grid"], at["nature_names"]
     sp, ty, gr, gw = {}, {}, {}, {}
     for i in range(1, SPECIES):
         n = rom.text(SPECIES_NAMES + 11 * i, 11)
@@ -134,7 +150,7 @@ def check(t):
 
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) != 2 + len(NEWER):
         sys.exit(__doc__)
     data = open(sys.argv[1], "rb").read()
     h = hashlib.sha1(data).hexdigest()
@@ -142,6 +158,21 @@ def main():
         sys.exit(f"{sys.argv[1]}: sha1 {h} isn't Pokémon Monomyth v1.0's ({SHA1})")
     t = read(Rom(data))
     check(t)
+    overlays = {}
+    for path in sys.argv[2:]:
+        newer = open(path, "rb").read()
+        h = hashlib.sha1(newer).hexdigest()
+        if h not in NEWER:
+            sys.exit(f"{path}: sha1 {h} isn't a Pokémon Monomyth build this knows ({', '.join(NEWER)})")
+        name, at = NEWER[h]
+        t1 = read(Rom(newer), at)
+        for k in t:
+            if k in NEWER_DIFFS.get(name, ()):
+                overlays[name, k] = {i: v for i, v in t1[k].items() if t[k].get(i) != v}
+                assert set(t1[k]) == set(t[k]), f"{name}'s {k} has other ids than v1.0's"
+            else:
+                assert t1[k] == t[k], f"{name}'s {k} isn't v1.0's"
+        print(f"{name}'s tables are v1.0's" + "".join(f" but {len(overlays[name, k])} {k}" for k in NEWER_DIFFS.get(name, ())))
     hexs = lambda d: "".join("%02x" % d.get(i, 255) for i in range(max(d) + 1))  # noqa: E731
     out = ["package com.pokedaisy.app.companion.data\n\n"
            "// GENERATED by scripts/gen_monomyth_tables.py from the Pokemon Monomyth v1.0 ROM\n"
@@ -161,6 +192,11 @@ def main():
     out.append("\n// gMoveNames + gBattleMoves type / power.\n"
                "internal val moveDataMonomyth: Map<Int, MoveInfo> by lazy { mapOf(\n" +
                "".join(f"    {i} to MoveInfo({kstr(n)}, {ty}, {p}),\n" for i, (n, ty, p) in sorted(t["moves"].items())) +
+               ") }\n")
+    v12 = overlays["v1.2", "moves"]
+    out.append("\n// v1.2's moves: v1.0's with these changed (its gBattleMoves).\n"
+               "internal val moveDataMonomythV1_2: Map<Int, MoveInfo> by lazy { moveDataMonomyth + mapOf(\n" +
+               "".join(f"    {i} to MoveInfo({kstr(n)}, {ty}, {p}),\n" for i, (n, ty, p) in sorted(v12.items())) +
                ") }\n")
     out.append("\ninternal val itemNamesMonomyth: Map<Int, String> by lazy { mapOf(\n" +
                "".join(f"    {i} to {kstr(n)},\n" for i, n in sorted(t["items"].items())) + ") }\n")

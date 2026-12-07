@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Checks the app's translation tables against the code.
 
-Every tr("...") / tk("...") literal under app/src/main/kotlin must be a key in
-one of companion/i18n/Tr*.kt, with all seven translations non-empty and the
+Every tr("...") / tk("...") literal in app and common Kotlin sources must be a key in
+one of companion/i18n/Tr*.kt, with all eight translations non-empty and the
 same {0}-style placeholders as the English. Keys must be plain literals: an
 interpolated "$x" key can't be looked up. Also lists table entries nothing uses
 (-v). TranslationsTest runs the same check on the JVM. Usage:
@@ -15,13 +15,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "app/src/main/kotlin"
-I18N = SRC / "com/pokedaisy/app/companion/i18n"
+COMMON = [ROOT / module / "src/commonMain/kotlin" for module in ("shared", "shared-ui")]
+I18N = ROOT / "shared/src/commonMain/kotlin/com/pokedaisy/app/companion/i18n"
 STR = r'"((?:[^"\\]|\\.)*)"'
 CALL = re.compile(r'\bt[rk]\(\s*' + STR)
 ENTRY = re.compile(
     STR + r'\s+to\s+Tr\(\s*ja\s*=\s*' + STR + r'\s*,\s*fr\s*=\s*' + STR + r'\s*,\s*de\s*=\s*' + STR
     + r'\s*,\s*it\s*=\s*' + STR + r'\s*,\s*es\s*=\s*' + STR
-    + r'\s*,\s*br\s*=\s*' + STR + r'\s*,\s*pt\s*=\s*' + STR + r'\s*,?\s*\)'
+    + r'\s*,\s*br\s*=\s*' + STR + r'\s*,\s*pt\s*=\s*' + STR + r'\s*,\s*ko\s*=\s*' + STR + r'\s*,?\s*\)'
 )
 PH = re.compile(r'\{\d+\}')
 # String literals first, so a "*/*" or "//" inside one isn't taken for a comment.
@@ -48,7 +49,7 @@ def main():
     only = [Path(a).resolve() for a in sys.argv[1:] if a != "-v"]
     table, dupes = tables()
     used, errors = set(), list(dupes)
-    for f in sorted(SRC.rglob("*.kt")):
+    for f in sorted(f for directory in [SRC, *COMMON] for f in directory.rglob("*.kt")):
         if f.parent == I18N and f.name.startswith("Tr"):
             continue
         text = code_only(f.read_text())
@@ -64,7 +65,7 @@ def main():
                 errors.append(f"{where}: no translation for {key!r}")
     for key, (fname, langs) in table.items():
         want = sorted(PH.findall(key))
-        for lang, s in zip(("ja", "fr", "de", "it", "es", "br", "pt"), langs):
+        for lang, s in zip(("ja", "fr", "de", "it", "es", "br", "pt", "ko"), langs):
             if not s.strip():
                 errors.append(f"{fname}: {key!r} has an empty {lang}")
             elif sorted(PH.findall(s)) != want:

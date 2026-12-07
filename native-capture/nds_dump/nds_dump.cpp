@@ -11,6 +11,7 @@
 #include <GPU.h>
 #include <Savestate.h>
 #include <Args.h>
+#include <AREngine.h>
 #include <GPU3D_Soft.h>
 
 #include "pk_nds_platform.h"
@@ -25,6 +26,7 @@
 #include <zlib.h>
 
 #include <chrono>
+#include <ctime>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -100,6 +102,7 @@ static u64 frameCount = 0;
 static u64 frameCount_() { return frameCount; }
 static int wideMargin = 0;   // wide MX [MY]: EXPAND drawn every frame (pk_nds_wide.cpp)
 static int wideMarginY = 0;
+static int foreignProps = 1; // foreignprops 0: another area's map props left as the game draws them (pk_nds_field_foreign_props)
 // look DX DY: the window (wide's, at first) moved DX, DY DS pixels a frame, as the look-around moves it - set before
 // each frame as the app sets it (pk_nds_wide_need), the GPU path composing that frame's window
 static int lookX = 0, lookY = 0, lookDX = 0, lookDY = 0;
@@ -107,13 +110,19 @@ static bool wideDrawn = false;
 // gpu N (NDS_DUMP_GL builds): DS RESOLUTION's GPU renderer at N, as pk_nds_run_frame drives it; the screens are then
 // its 1x copies (RGBA) and gpushot writes the composed window.
 static bool gpuOn = false;
+static bool jitOn = false;   // --jit (callnow wants the interpreter)
 static std::vector<u32> gpuTop(256 * 192), gpuBottom(256 * 192), gpuTopArgb(256 * 192);
 
 static u32 rgbaToArgb(u32 p) { return 0xFF000000u | ((p & 0xFF) << 16) | (p & 0xFF00) | ((p >> 16) & 0xFF); }
 static u32 read32(u32 addr) { return nds->ARM9Read32(addr); }
 static void write32(u32 addr, u32 v) { nds->ARM9Write32(addr, v); }
+static int hmFree = 0;           // hmfree 1: NO HMS NEEDED's hooks in, after every frame (pk_nds_call_hm_free_frame)
 static int wildOff = 0;          // wildoff 1: WILD ENCOUNTERS OFF, the field read run every frame (pk_nds_field.cpp)
 static int battlesSeen = 0;      // battles started since wildoff (the field read's BATTLE bit going on)
+static void write16(u32 addr, uint16_t v) { nds->ARM9Write16(addr, v); }
+static int expShareMode = 0;     // expshare MODE MASK: EXP SHARE as the app runs it (pk_nds_exp_share_tick), every frame
+static uint32_t expShareMask = 0;
+static bool expSharePatched = false;
 
 static void onSave(PkNdsHost*, const uint8_t* data, uint32_t len, uint32_t, uint32_t)
 {
@@ -289,16 +298,23 @@ static void runFrames(int n, u32 keys)
 #ifdef NDS_DUMP_GL
         if (gpuOn) pk_nds_gl_begin_frame();
 #endif
+        const PkNdsFieldGame* propsGame = nullptr;
+        if (wideMargin && foreignProps)
+            if (auto* cart = nds->NDSCartSlot.GetCart()) propsGame = pk_nds_field_game_rom(cart->GetROM(), cart->GetROMLength());
+        pk_nds_field_foreign_props(propsGame, read32, write32, 1);
         inFrame = true;
         nds->RunFrame();
         inFrame = false;
+        pk_nds_field_foreign_props(propsGame, read32, write32, 0);
         frameCount++;
         static int wasBattle = 0;
         int battle = 0, inBattle = 0, battle3d = 0;
         if (auto* cart = nds->NDSCartSlot.GetCart()) {
             if (const PkNdsFieldGame* g = pk_nds_field_game_rom(cart->GetROM(), cart->GetROMLength())) {
                 int bits = pk_nds_field_state(g, read32, write32, wildOff);
+                expSharePatched = pk_nds_exp_share_tick(g, expShareMode, expShareMask, expSharePatched, read32, write32, write16);
                 pk_nds_call_frame(nds, g);
+                pk_nds_call_hm_free_frame(nds, g, hmFree != 0);
                 battle = (bits & PK_NDS_FIELD_BATTLE) != 0;
                 if (battle && !wasBattle) battlesSeen++;
                 wasBattle = battle;
@@ -385,6 +401,7 @@ static void recordShown()
 static bool saveState(const std::string& path)
 {
     Savestate st;
+    pk_nds_wide_sync();
     if (!nds->DoSavestate(&st) || st.Error) { fprintf(stderr, "savestate failed\n"); return false; }
     st.Finish();
     return writeFile(path, st.Buffer(), st.Length());
@@ -395,6 +412,7 @@ static bool loadState(const std::string& path)
     std::vector<u8> data = readFile(path.c_str());
     if (data.empty()) { fprintf(stderr, "can't read %s\n", path.c_str()); return false; }
     Savestate st(data.data(), (u32) data.size(), false);
+    pk_nds_wide_sync();
     if (st.Error || !nds->DoSavestate(&st) || st.Error) { fprintf(stderr, "loadstate failed\n"); return false; }
     return true;
 }
@@ -487,6 +505,8 @@ static void fieldInfo()
                gs ? read32(gs + g->offFieldMap) : 0, gs ? read32(gs + g->offEvent) : 0, pk_nds_bg3_tiles(nds, 0),
                pk_nds_bg3_tiles(nds, 1), pk_nds_bg3_tiles(nds, 2), pk_nds_bg3_tiles(nds, 3), pk_nds_battle_command(g, read32),
                pk_nds_field_state(g, read32, write32, wildOff));
+        int panel[3];
+        if (pk_nds_gen5_battle_panel(g, read32, panel)) printf("  battle panel %d waiting %d screen %d\n", panel[0], panel[1], panel[2]);
         fflush(stdout);
         return;
     }
@@ -508,6 +528,7 @@ int main(int argc, char** argv)
         return 2;
     }
     bool jit = argc > 3 && !strcmp(argv[3], "--jit");
+    jitOn = jit;
     savePath = argv[2];
     pkNdsSetLog(logLine);
 
@@ -518,8 +539,8 @@ int main(int argc, char** argv)
     static PkNdsHost host {onSave, onStop, nullptr};
 
     NDSArgs args;
-    // The app's JIT: no fast memory (pk_nds.cpp)
-    if (jit) args.JIT = JITArgs {32, true, true, false};
+    // The app's JIT (pk_nds.cpp): fast memory on, which melonDS turns off on macOS (IsFastMemSupported)
+    if (jit) args.JIT = JITArgs {32, true, true, true};
     else args.JIT = std::nullopt;
     if (const char* dir = getenv("NDS_BIOS_DIR")) {
         // The real BIOS (bios7.bin / bios9.bin in that folder) instead of FreeBIOS, to compare against
@@ -547,6 +568,8 @@ int main(int argc, char** argv)
     nds->SetNDSCart(std::move(cart));
     nds->Reset();
     nds->SetupDirectBoot("rom.nds");
+    // The 3D on its own thread, as the app runs it (pk_nds_init); `threaded 0` puts it on this one
+    static_cast<SoftRenderer&>(nds->GPU.GetRenderer3D()).SetThreaded(true, nds->GPU);
     nds->Start();
     fprintf(stderr, "booted %s, save %u bytes\n", argv[1], nds->GetNDSSaveLength());
 
@@ -618,10 +641,31 @@ int main(int argc, char** argv)
             if (!strcmp(cmd, "poke8")) nds->ARM9Write8(addr, (u8) v);
             else if (!strcmp(cmd, "poke16")) nds->ARM9Write16(addr, (u16) v);
             else nds->ARM9Write32(addr, v);
+        } else if (!strcmp(cmd, "ards")) {
+            // ards W W ...: one Action Replay DS cheat (hex words, two a line), replacing the ones before, the way the
+            // app's CHEATS do (pk_nds_set_cheats); "ards" alone takes them out. melonDS runs them on the ARM7's VBlank.
+            ARCode code{};
+            code.Parent = nullptr;
+            code.Enabled = true;
+            const char* p = line + 4;
+            char* end = nullptr;
+            for (;;) {
+                unsigned long w = strtoul(p, &end, 16);
+                if (end == p) break;
+                code.Code.push_back((u32) w);
+                p = end;
+            }
+            nds->AREngine.Cheats.clear();
+            if (!code.Code.empty()) nds->AREngine.Cheats.push_back(code);
+            printf("ards: %zu words\n", code.Code.size());
+            fflush(stdout);
         } else if (!strcmp(cmd, "look")) {
             // look DX DY: from here on the window moves DX, DY DS pixels a frame (look 0 0 stops it where it is)
             lookDX = (int) num(a);
             lookDY = n > 2 ? (int) num(b) : 0;
+        } else if (!strcmp(cmd, "foreignprops")) {
+            // foreignprops 1/0: another area's map props hidden for each frame under EXPAND, as the app does (default 1)
+            foreignProps = (int) num(a);
         } else if (!strcmp(cmd, "wide")) {
             // wide MX [MY]: EXPAND with MX DS pixels left and right, MY above and below (0 = off; MY defaults to 0)
             wideMargin = (int) num(a);
@@ -634,6 +678,7 @@ int main(int argc, char** argv)
         } else if (!strcmp(cmd, "gpu")) {
             // gpu N: DS RESOLUTION at N (1 = back to the software renderer)
             pk_nds_gl_capture(true);
+            pk_nds_wide_sync();
             int s = pk_nds_gl_set_scale(nds, (int) num(a));
             gpuOn = s > 1;
             printf("gpu: scale %d\n", s);
@@ -715,7 +760,8 @@ int main(int argc, char** argv)
                 frames, cmpTotal, diffTotal, farTotal, badFrames);
             fflush(stdout);
         } else if (!strcmp(cmd, "threaded")) {
-            // threaded 1 / 0: the 3D renderer on its own thread, as the app runs it (pk_nds.cpp)
+            // threaded 1 / 0: the 3D renderer on its own thread (the default, as the app runs it: pk_nds.cpp) / on this one
+            pk_nds_wide_sync();
             static_cast<SoftRenderer&>(nds->GPU.GetRenderer3D()).SetThreaded(num(a) != 0, nds->GPU);
         } else if (!strcmp(cmd, "ffmode")) {
             // ffmode GROUP PREFIX: from here on every command's frames run in the app's fast-forward pattern at GROUP
@@ -779,6 +825,11 @@ int main(int argc, char** argv)
             printf("widecount frame %llu: above %d %d %d, beside %d %d, below %d %d %d polygons\n",
                 (unsigned long long) frameCount, c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]);
             fflush(stdout);
+        } else if (!strcmp(cmd, "expshare")) {
+            // expshare MODE MASK: EXP SHARE from now on (0 off, 1 SPLIT, 2 FULL EXP; MASK the party slots), as the app runs it
+            expShareMode = (int) num(a);
+            expShareMask = num(b);
+            printf("expshare: mode %d mask %X\n", expShareMode, expShareMask);
         } else if (!strcmp(cmd, "wildoff")) {
             // wildoff 1 / 0: WILD ENCOUNTERS OFF / back on; battles counts the battles started since
             wildOff = (int) num(a);
@@ -804,12 +855,26 @@ int main(int argc, char** argv)
         } else if (!strcmp(cmd, "battles")) {
             printf("battles %d\n", battlesSeen);
             fflush(stdout);
+        } else if (!strcmp(cmd, "itemfx")) {
+            // itemfx HEAL HEALDIV REVIVE STATUSMASK PP PPALL: Gen 5's USE effect for the next `action 4` (pk_nds_call.h)
+            PkNdsItem5Effect e = {};
+            sscanf(line, "%*s %i %i %i %i %i %i", (int*) &e.heal, (int*) &e.healDiv, (int*) &e.revive, (int*) &e.statusMask,
+                   (int*) &e.pp, (int*) &e.ppAll);
+            pk_nds_call_item5_effect(e);
+            printf("itemfx set\n");
+            fflush(stdout);
+        } else if (!strcmp(cmd, "hmfree")) {
+            // hmfree 0|1: NO HMS NEEDED (Platinum / HG / SS) from the next frame, as the app sets it
+            hmFree = (int) num(a);
+            printf("hmfree %d\n", hmFree);
+            fflush(stdout);
         } else if (!strcmp(cmd, "action")) {
             // action N [A0 A1 A2 A3]: post pk_nds_call's action N (1 = PC) for the next frame, then report when it ran
             auto* cart = nds->NDSCartSlot.GetCart();
             const PkNdsFieldGame* g = cart ? pk_nds_field_game_rom(cart->GetROM(), cart->GetROMLength()) : nullptr;
             u32 args[4] = {n > 2 ? num(b) : 0, n > 3 ? num(c) : 0, n > 4 ? num(d) : 0, 0};
-            if (n > 5) sscanf(line, "%*s %*s %*s %*s %*s %u", &args[3]);
+            // the fourth argument is the line's sixth word (the split above reads five)
+            if (n == 5) sscanf(line, "%*s %*s %*s %*s %*s %u", &args[3]);
             int seq = pk_nds_call_action(nds, g, (int) num(a), args);
             int st = 0, f = 0;
             while (seq && (st = pk_nds_call_status(seq)) == 0 && f < 20) { runFrames(1, heldKeys); f++; }
@@ -834,6 +899,50 @@ int main(int argc, char** argv)
             u32 res[PK_NDS_MAX_RESULTS] = {0};
             if (st > 0) pk_nds_call_results(seq, res);
             printf("call 0x%08X: %s, r0 = 0x%X\n", v[0], !seq ? "refused" : st > 0 ? "ran" : "never ran", res[0]);
+            fflush(stdout);
+        } else if (!strcmp(cmd, "callnow")) {
+            // callnow FN [A0 A1 A2 A3]: the game's function FN (Thumb: odd) run on the ARM9 right now, wherever the frame left
+            // it - for a game pk_nds_call has no hook for (Mystery Dungeon's GenerateDailyMissions). The CPU's registers
+            // and pipeline are saved, LR a `b .` trap in the hook's spare ITCM; frames run until the CPU
+            // sits on the trap (at most 60), then everything is put back but what the function wrote. Interpreter only.
+            if (jitOn) { printf("callnow: run without --jit\n"); fflush(stdout); continue; }
+            u32 v[5] = {0};
+            int got = sscanf(line, "%*s %i %i %i %i %i", (int*) &v[0], (int*) &v[1], (int*) &v[2], (int*) &v[3], (int*) &v[4]);
+            if (got < 1) { printf("callnow: FN?\n"); fflush(stdout); continue; }
+            auto& c = nds->ARM9;
+            constexpr u32 TRAP = 0x01FFDFF0;
+            // The trap goes straight into the CPU's ITCM (the system bus nds->ARM9Write32 writes doesn't reach it).
+            u8* trapAt = &c.ITCM[TRAP & (ITCMPhysicalSize - 1)];
+            u32 oldTrap;
+            memcpy(&oldTrap, trapAt, 4);
+            const u32 trapCode = 0xEAFFFFFE;                        // b .
+            memcpy(trapAt, &trapCode, 4);
+            const u32 stop = c.StopExecution;
+            u8* from = (u8*) &c.CodeRegion;                         // CodeRegion .. NextInstr[2]: the registers, banked
+            const size_t len = (u8*) &c.NextInstr[2] - from;        // ones and the pipeline, declared in a row (ARM.h)
+            std::vector<u8> saved(from, from + len);
+            c.Halted = 0;
+            const u32 modeAt = c.CPSR & 0x1F;
+            // A frame often ends inside the VBlank handler: run on the game's own stack (System mode), not the IRQ one.
+            if (modeAt != 0x1F && modeAt != 0x10) { c.UpdateMode(modeAt, 0x1F); c.CPSR = (c.CPSR & ~0x1Fu) | 0x1F; }
+            // IRQs stay as they were: reading the cart (a file) needs them (the ARM7 answers through the IPC IRQ).
+            for (int i = 0; i < 4; i++) c.R[i] = v[1 + i];
+            c.R[14] = TRAP;
+            c.JumpTo(v[0]);
+            int f = 0;
+            auto onTrap = [&] { u32 pc = c.R[15] & ~1u; return pc >= TRAP && pc <= TRAP + 12; };
+            while (!onTrap() && f < 60) { nds->RunFrame(); f++; }
+            const u32 r0 = c.R[0], pcAt = c.R[15], lrAt = c.R[14], cpsrAt = c.CPSR;
+            if (getenv("CALLNOW_DEBUG")) {
+                printf("callnow debug: R"); for (int i = 0; i < 16; i++) printf(" %X", c.R[i]);
+                printf(" | ABT %X %X %X | SVC %X %X %X | IRQ %X %X %X\n", c.R_ABT[0], c.R_ABT[1], c.R_ABT[2], c.R_SVC[0], c.R_SVC[1], c.R_SVC[2], c.R_IRQ[0], c.R_IRQ[1], c.R_IRQ[2]);
+            }
+            const bool ran = onTrap();
+            memcpy(from, saved.data(), len);
+            c.StopExecution = stop;
+            memcpy(trapAt, &oldTrap, 4);
+            if (ran) printf("callnow 0x%08X: returned after %d frames, r0 = 0x%X (called in mode 0x%X)\n", v[0], f, r0, modeAt);
+            else printf("callnow 0x%08X: never returned after %d frames (PC 0x%08X, LR 0x%08X, CPSR 0x%X)\n", v[0], f, pcAt, lrAt, cpsrAt);
             fflush(stdout);
         } else if (!strcmp(cmd, "script")) {
             // script FILE: a field script (the game's bytecode, e.g. assembled with pret/pokeplatinum's macros) run as
@@ -901,6 +1010,7 @@ int main(int argc, char** argv)
             for (int i = 0; i < frames; i++) {
                 runFrames(1, heldKeys);
                 int bits = g ? pk_nds_field_state(g, read32, nullptr, 0) : 0;
+                bits |= pk_nds_field_screen_touch(g, bits, nds->GPU.GPU2D_A.DispCnt);   // as pk_nds_field_bits adds it
                 // Each screen of one colour (the app's oneColour: a 16 x 12 grid alike), as T / B.
                 char flat[3] = "--";
                 for (int sc = 0; sc < 2; sc++) {
@@ -911,9 +1021,11 @@ int main(int argc, char** argv)
                             one = (px[(gy * 16 + 8) * 256 + gx * 16 + 8] & 0xFFFFFF) == (px[8 * 256 + 8] & 0xFFFFFF);
                     if (one) flat[sc] = sc ? 'B' : 'T';
                 }
-                printf("trace %llu: bits %04X brightA %04X brightB %04X flat %s dispA %08X bg3 %d\n", (unsigned long long) frameCount, bits,
+                // The screens' own bits, as the cores add them (TOUCH for a blank top, DARK_TOP / _BOTTOM).
+                bits = pk_nds_field_screen_bits(bits, flat[0] == 'T', flat[1] == 'B');
+                printf("trace %llu: bits %04X brightA %04X brightB %04X flat %s dispA %08X bg3 %d dispB %08X\n", (unsigned long long) frameCount, bits,
                     nds->GPU.GPU2D_A.MasterBrightness, nds->GPU.GPU2D_B.MasterBrightness, flat, nds->GPU.GPU2D_A.DispCnt,
-                    pk_nds_bg3_tiles(nds));
+                    pk_nds_bg3_tiles(nds), nds->GPU.GPU2D_B.DispCnt);
             }
             fflush(stdout);
         } else if (!strcmp(cmd, "arm9shift")) {
@@ -930,10 +1042,15 @@ int main(int argc, char** argv)
         } else if (!strcmp(cmd, "bench")) {
             // bench N: N frames as fast as they go, then the average ms per frame (with wide on, its frames too)
             int frames = (int) num(a);
+            timespec c0, c1;
+            clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &c0);
             auto t0 = std::chrono::steady_clock::now();
             runFrames(frames, heldKeys);
             double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
-            printf("bench %d frames: %.3f ms a frame (wide %d)\n", frames, ms / frames, wideMargin);
+            clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &c1);
+            double cpu = (c1.tv_sec - c0.tv_sec) * 1e3 + (c1.tv_nsec - c0.tv_nsec) / 1e6;
+            // (process CPU as dsp_dump prints it: the two DS cores' runs compare)
+            printf("bench %d frames: %.3f ms a frame (wide %d), %.3f ms CPU\n", frames, ms / frames, wideMargin, cpu / frames);
             fflush(stdout);
         } else if (!strcmp(cmd, "watch")) {
             // watch LO HI [r|w|rw] [N]: report the game's accesses to [LO, HI) (at most N, default 20); watch off clears
@@ -946,6 +1063,18 @@ int main(int argc, char** argv)
             // itcm32 ADDR VALUE: a word into the hook's spare ITCM (an argument a call points at)
             u32 val = num(b);
             pk_nds_call_itcm_write(nds, num(a), &val, 4);
+        } else if (!strcmp(cmd, "itcmkeep")) {
+            // itcmkeep FILE ADDR: a hack's own ITCM bytes from ADDR (FILE's whole), put back after every job as the app
+            // does (pk_nds_call_keep_itcm); itcmkeep - 0 forgets them.
+            std::vector<uint8_t> bytes;
+            if (FILE* f = strcmp(a, "-") ? fopen(a, "rb") : nullptr) {
+                int c;
+                while ((c = fgetc(f)) != EOF) bytes.push_back((uint8_t) c);
+                fclose(f);
+            }
+            pk_nds_call_keep_itcm(num(b), bytes.data(), (uint32_t) bytes.size());
+            printf("itcmkeep %u bytes\n", (unsigned) bytes.size());
+            fflush(stdout);
         } else if (!strcmp(cmd, "fieldinfo")) {
             fieldInfo();
         } else if (!strcmp(cmd, "frame")) {

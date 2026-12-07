@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """WIDE (pk_wide.c) for every retail release the user owns, and the ROM hacks in HACKS: maps the English references' addresses
-into each ROM and writes app/src/main/cpp/pk_wide_games.h, a table keyed by the ROM's CRC32.
+into each ROM and writes shared/src/commonMain/cpp/pk_wide_games.h, a table keyed by the ROM's CRC32.
 
     scripts/gen_wide_tables.py <roms dir> [<more roms dirs>...]
 
-Every retail .gba under the dirs (by SHA-1: the app's GameTitles / RetailPortsGen list - hacks share the
+Every retail .gba under the dirs (by SHA-1: the app's GameTitleCatalog / RetailPortsGen list - hacks share the
 codes but aren't taken) whose game code is FireRed / LeafGreen (BPR / BPG), Emerald (BPE) or Ruby / Sapphire (AXV / AXP) gets
 the English reference's addresses (FireRed rev 1, Emerald, Ruby rev 1: checked frame by frame headless) mapped
 through the literal pools of the code that loads them (port_retail.py's map_literal: the word at the
@@ -25,7 +25,7 @@ ROOT = os.path.join(HERE, "..")
 sys.path.insert(0, HERE)
 from port_retail import Rom, map_literal, map_code  # noqa: E402
 
-OUT_H = os.path.join(ROOT, "app", "src", "main", "cpp", "pk_wide_games.h")
+OUT_H = os.path.join(ROOT, "shared", "src", "commonMain", "cpp", "pk_wide_games.h")
 OUT_JSON = os.path.join(ROOT, "build", "wide", "wide.json")
 
 # pk_wide.h's PK_WIDE_* address slots, in order.
@@ -108,6 +108,10 @@ HACKS = [
          save="unbound", a=dict(MAP_GROUPS=0x08B70498, MAP_GROUPS_XOR=0x00B749DE, NORMAL_BG3=0, **CFRU_UNBOUND)),
     dict(name="Unbound v2.1.1.1 FR", sha1="0ce2a880aa097f1dce4e1db8ee513d0e82d15859", family="FR", mapped=True,
          save="unbound_fr", a=dict(MAP_GROUPS=0x08B70498, MAP_GROUPS_XOR=0x00B749DE, NORMAL_BG3=0, **CFRU_UNBOUND)),
+    dict(name="Unbound v2.1.1.1 IT", sha1="8114e0f81eb3581f699c74a5891c7b75a130269d", family="FR", mapped=True,
+         save="unbound_it", a=dict(MAP_GROUPS=0x08B70498, MAP_GROUPS_XOR=0x00B749DE, NORMAL_BG3=0, **CFRU_UNBOUND)),
+    dict(name="Unbound v2.1.1.1 ES", sha1="e7573638cd25aa455b933090775de42338a0dcd7", family="FR", mapped=True,
+         save="unbound_es", a=dict(MAP_GROUPS=0x08B70498, MAP_GROUPS_XOR=0x00B749DE, NORMAL_BG3=0, **CFRU_UNBOUND)),
     dict(name="Radical Red v4.1", sha1="964f951a0fdaf209e4ea1344883ef0d557bb3a80", family="FR", mapped=True,
          save="radical_red", a=dict(MAP_GROUPS=0x083526A8, OBJ_GFX_INFO=0x08EB1000, OBJ_GFX_TABLES=0x091468CC,
                                     OBJ_GFX_TABLE_MAX=0xFE, **CFRU_FLAGS)),
@@ -121,6 +125,8 @@ HACKS = [
          save="amethyst", a=dict(MAP_GROUPS=0x083526A8, **cfru(0x0839FDB0, 0x089B03D8), **CFRU_FLAGS)),
     dict(name="Amethyst v1.4.1", sha1="91291aade04b4b111cd03ae7b6e2ff460e1edd8a", family="FR", mapped=True,
          save="amethyst_v141", a=dict(MAP_GROUPS=0x083526A8, **cfru(0x0839FDB0, 0x089F2598), **CFRU_FLAGS)),
+    dict(name="Amethyst v1.4.3", sha1="b43db8fec159324f8eef63d779a19d618d30d3c1", family="FR", mapped=True,
+         save="amethyst_v143", a=dict(MAP_GROUPS=0x083526A8, **cfru(0x0839FDB0, 0x089F430C), **CFRU_FLAGS)),
     dict(name="Orange Islands", sha1="8bac897de515f88e6ce92d0712ce2c018a394b37", family="FR", mapped=True,
          pending="the top tile row differs once the walk turns north (half the walk frames)",
          save="orange_islands", a=dict(MAP_GROUPS=0x083526A8, **cfru(0x08801C80, 0x081A2000, 0x4080))),
@@ -153,6 +159,18 @@ HACKS = [
     # quest log recap needs firered_hack.txt's B presses). Both moved the object palettes (mapped from the pools).
     dict(name="FireRed Rocket Edition", sha1="033d05374ae34eb84fae62c693ca8f3da23dd1bd", family="FR", mapped=True,
          save="rocket_edition", boot_file="firered_hack.txt", a=dict(MAP_GROUPS=0x083526A8, OBJ_GFX_INFO=0x0839FDB0)),
+    # Pokémon Clover v1.3.3: FireRed rev 0 edited in place under an Emerald header (BPEE): FireRed's family by hand. Its
+    # gMapGroups sits at rev 0's address (reshaped); the object graphics table moved (0x083BD450, its pool word).
+    dict(name="Clover v1.3.3", sha1="7eca3ef1580e21b96027b721ecd3ba1aa36a6ea2", family="FR", mapped=True,
+         save="clover", boot_file="firered_hack.txt", a=dict(MAP_GROUPS=0x083526A8, OBJ_GFX_INFO=0x083BD450)),
+    # Pokémon Elysium v2.5.0, its two parts: FireRed rev 0 edited in place; gMapGroups at rev 0's address, the object
+    # graphics table moved (its pool word). Part A boots its own new game's save (it deletes retail FireRed's), Part B
+    # retail FireRed's.
+    dict(name="Elysium v2.5.0 Part A", sha1="d2440fd6bae5a12dfc3cecc129b9bbff22d74b2e", family="FR", mapped=True,
+         save="elysium_a", boot_file="elysium_a.txt", a=dict(MAP_GROUPS=0x083526A8, OBJ_GFX_INFO=0x0826E6A4)),
+    dict(name="Elysium v2.5.0 Part B", sha1="71bf40178a1f5c69dc1c22099623434ba1e74318", family="FR", mapped=True,
+         save="elysium_b", boot_file="firered_hack.txt", a=dict(MAP_GROUPS=0x083526A8, OBJ_GFX_INFO=0)),
+    # (Part B's graphics table sits at an odd address, 0x082723DE, which the far-off people's word reads can't take: none.)
     *[dict(name=f"Ash Gray {v}", sha1=sha, family="FR", mapped=True, save=save, boot_file="firered_hack.txt",
            a=dict(MAP_GROUPS=0x0873E2F4, OBJ_GFX_INFO=0x0839FDB0))
       for v, sha, save in [("v4.5.3", "1ee1557db1e4c2e0e94c6306efcc40506bc40cc9", "ash_gray"),
@@ -164,6 +182,10 @@ HACKS = [
       for v, sha, save in [("v1.0.1", "20dfaea1d5317cf95fe0b493208edce7d50b865f", "ghost_grey_v101"),
                            ("v1.0.2", "74337272566a74625d6dedefe47d2d153eb48ec1", "ghost_grey_v102"),
                            ("v1.0.4", "0dafc0116b74406a2df491e26ccb40dd362fb0b7", "ghost_grey")]],
+    # Pokémon Crystal Advance Redux (22-11-25): FireRed rev 0 edited in place, rev 0's map groups, its object graphics table
+    # repointed (the pool of rev 0's 0x0839FDB0); booted with its own new game's save.
+    dict(name="Crystal Advance Redux (22-11-25)", sha1="9e8256086f1e41ac137ccd895444e93ee3fc4132", family="FR", mapped=True,
+         save="crystal_advance_redux", a=dict(MAP_GROUPS=0x083526A8, OBJ_GFX_INFO=0x0853F200)),
     # Pokémon Let's Go Pikachu / Eevee (32 MB, each with a Translation Only build): FireRed rev 0 edited in place with rev
     # 0's map groups, its object graphics table repointed (0x0880B9D0, the pool of rev 0's 0x0839FDB0); booted with its own
     # new game's save (lets_go.txt: its long intro, CONTINUE).
@@ -194,10 +216,12 @@ HACKS = [
              SPRITE_PAL_TAGS=0x03000CF0, OBJ_GFX_VAR_FROM=301, OBJ_GFX_COUNT=300, TEMPLATE_KIND_AT=1,
              SB1_OFFSETS=0xDD8 | 0x1510 << 16)),
     # R.O.W.E.: Emerald's code (mapped), its own maps - 12-bit metatile ids (elevation in the top 4 bits) and a 2048-
-    # metatile primary tileset; gSprites moved (find_wide_addrs.py).
+    # metatile primary tileset; gSprites moved: 0x02020538, from the symbol table the ROM carries (0x08FB0670) -
+    # find_wide_addrs.py's 0x0201F5D0 was 58 entries early, which left every sprite past the sixth undrawn (the player,
+    # an NPC). Its battles run from 0x0203F300 (ScriptContext1_SetupScript 0x080D94E5, the rowe_battle fixture's).
     dict(name="R.O.W.E. v2.1.9.1", sha1="81bd0f4bfa1c04ab2c6faab1bddd10e8a390ea77", family="EM", mapped=True,
-         pending="the map is found now, but one NPC's sprite isn't drawn and a building comes out of the wrong metatiles",
-         save="rowe", a=dict(METATILE_MASK=0xFFF, PRIMARY_OVERRIDE=2048, SPRITES=0x0201F5D0)),
+         save="rowe", script=0x080D94E4, script_ram=0x0203F300,
+         a=dict(METATILE_MASK=0xFFF, PRIMARY_OVERRIDE=2048, SPRITES=0x02020538)),
     # Quetzal: its own SaveBlock1 (pos 0x470 in, the app's NativeConfig), no far-off objects (its own templates).
     dict(name="Quetzal", sha1="d0658315da1e8827f66f15c3d3a000fe747e163e", family="EM", mapped=True, save="quetzal",
          pending="most map frames differ (its own engine: not mapped beyond the RAM yet)",
@@ -294,6 +318,37 @@ HACKS = [
                 CAMERA_OFFSET=0x0203824C, PAN_OFF=0xC, OBJECT_EVENTS=0x02038280, SPRITES=0x020214D0, COORD_OFFSET=0x02022DA8,
                 COORD_OFFSET_Y=0x02022DAA, SPRITE_ORDER=0x02022A54, GMAIN=0x02020618, CONTROLS_LOCKED=0x0203BF67,
                 METATILE_SIZE=24)),
+    # v1.1: v1.0's RAM, its map groups moved (and its ScriptContext_SetupScript).
+    dict(name="Monomyth v1.1", sha1="eb660caffbc26e1f09f86714d03af4c3eccd9e4d", family="MM", save="monomyth_v1_1",
+         boot_file="monomyth.txt", script=0x08090A61,
+         a=dict(VMAP=0x0203823C, MAP_HEADER=0x02038210, MAP_GROUPS=0x0886F3A8, SAVE_BLOCK1_PTR=0x03001240, SB1_POS=4,
+                CAMERA_OFFSET=0x0203824C, PAN_OFF=0xC, OBJECT_EVENTS=0x02038280, SPRITES=0x020214D0, COORD_OFFSET=0x02022DA8,
+                COORD_OFFSET_Y=0x02022DAA, SPRITE_ORDER=0x02022A54, GMAIN=0x02020618, CONTROLS_LOCKED=0x0203BF67,
+                METATILE_SIZE=24)),
+    # v1.2: gMapHeader and everything after it 4 bytes later (VMAP, the camera, gObjectEvents, the field lock), its map
+    # groups and ScriptContext_SetupScript moved.
+    dict(name="Monomyth v1.2", sha1="742e62ffa5a8d607171fdb8477eb1f417dc36086", family="MM", save="monomyth_v1_2",
+         boot_file="monomyth.txt", script=0x08090C81,
+         a=dict(VMAP=0x02038240, MAP_HEADER=0x02038214, MAP_GROUPS=0x0886EF64, SAVE_BLOCK1_PTR=0x03001240, SB1_POS=4,
+                CAMERA_OFFSET=0x02038250, PAN_OFF=0xC, OBJECT_EVENTS=0x02038284, SPRITES=0x020214D0, COORD_OFFSET=0x02022DA8,
+                COORD_OFFSET_Y=0x02022DAA, SPRITE_ORDER=0x02022A54, GMAIN=0x02020618, CONTROLS_LOCKED=0x0203BF6B,
+                METATILE_SIZE=24)),
+    # Epsilon Emerald: a gcc pokeemerald (Emerald's maps and 16-byte metatiles, but FireRed's u32 metatile attributes: EX32)
+    # with expansion's objects (u16 graphicsId +4, spriteId +0x23). find_wide_addrs.py's dumps on retail Emerald's save (ROUTE 114, a step left first: right is a ledge);
+    # the controls lock is the byte its Lock / ArePlayerFieldControlsLocked share (0x088C657C / 0x088C6594). No far-off
+    # objects: its graphics records are 0x20 bytes (images +0x18), not the 0x24 pk_wide.c reads.
+    dict(name="Epsilon Emerald v1.0.0", sha1="8decf0571ba3f17d31c76168346e240a14e248ce", family="EX32", save="epsilon_emerald",
+         boot_file="epsilon_emerald.txt", script=0x088C6621,
+         a=dict(VMAP=0x03004580, MAP_HEADER=0x02037F68, MAP_GROUPS=0x08E299DC, SAVE_BLOCK1_PTR=0x0300454C,
+                CAMERA_OFFSET=0x03000E20, OBJECT_EVENTS=0x02038020, SPRITES=0x020206B0, COORD_OFFSET=0x02021BBC,
+                COORD_OFFSET_Y=0x02021BBE, SPRITE_ORDER=0x020217F4, GMAIN=0x03002BE0, CONTROLS_LOCKED=0x03000F2C)),
+    # v1.0.3: v1.0.0's RAM, its ROM moved (gMapGroups +0x808: found through the live gMapHeader's record; its
+    # ScriptContext_SetupScript +0x48).
+    dict(name="Epsilon Emerald v1.0.3", sha1="fec5d3190cf396fa21d4bed815f088289501a78d", family="EX32", save="epsilon_emerald_v1_0_3",
+         boot_file="epsilon_emerald.txt", script=0x088C6669,
+         a=dict(VMAP=0x03004580, MAP_HEADER=0x02037F68, MAP_GROUPS=0x08E2A1E4, SAVE_BLOCK1_PTR=0x0300454C,
+                CAMERA_OFFSET=0x03000E20, OBJECT_EVENTS=0x02038020, SPRITES=0x020206B0, COORD_OFFSET=0x02021BBC,
+                COORD_OFFSET_Y=0x02021BBE, SPRITE_ORDER=0x020217F4, GMAIN=0x03002BE0, CONTROLS_LOCKED=0x03000F2C)),
     # pokeemerald-expansion builds: scripts/find_wide_addrs.py's dumps (gMapHeader, gSaveBlock1Ptr and gMapGroups from
     # the app's NativeConfig / GuideTables), ScriptContext_SetupScript from their battle fixtures' READMEs.
     dict(name="Lazarus v2.0", sha1="7dcdc7e280bc4631487e13dd37e6e0cea04adea6", family="EX", save="lazarus_srm",
@@ -365,18 +420,20 @@ HACKS = [
 FAMILY = {"BPR": "FR", "BPG": "FR", "BPE": "EM", "AXV": "RS", "AXP": "RS"}
 # Hacks under a game code of their own (only taken by SHA-1, as every hack).
 HACK_CODES = {"PUV", "MON"}
-KOTLIN = os.path.join(ROOT, "app", "src", "main", "kotlin", "com", "pokedaisy", "app")
+SHARED_KOTLIN = os.path.join(ROOT, "shared/src/commonMain/kotlin/com/pokedaisy/app")
+SHARED_DATA = os.path.join(SHARED_KOTLIN, "companion/data")
 
 
 def retail_sha1s():
-    """The retail releases the app knows by SHA-1: GameTitles' RETAIL map (its HACKS come after it) and
+    """The retail releases the app knows by SHA-1: GameTitleCatalog's RETAIL map (its HACKS come after it) and
     the generated other-language ports (RETAIL_PORT_TITLES). Hacks share the game codes, but WIDE is
     checked on retail only."""
-    hand = open(os.path.join(KOTLIN, "GameTitles.kt")).read()
+    hand = open(os.path.join(SHARED_KOTLIN, "GameTitleCatalog.kt")).read()
     hand = hand[hand.index("private val RETAIL"):hand.index("private val HACKS")]
-    ports = open(os.path.join(KOTLIN, "companion", "data", "RetailPortsGen.kt")).read()
+    ports = open(os.path.join(SHARED_DATA, "RetailPortsGen.kt")).read()
     ports = ports[ports.index("RETAIL_PORT_TITLES"):]
-    return set(re.findall(r'"([0-9a-f]{40})" to', hand + ports))
+    look = open(os.path.join(SHARED_DATA, "RetailLookTitles.kt")).read()
+    return set(re.findall(r'"([0-9a-f]{40})" to', hand + ports + look))
 
 
 def roms(dirs):

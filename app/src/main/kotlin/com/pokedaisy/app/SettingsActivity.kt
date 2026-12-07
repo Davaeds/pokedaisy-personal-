@@ -1,5 +1,12 @@
 package com.pokedaisy.app
 
+import com.pokedaisy.app.companion.ui.theme.LookBackground
+import com.pokedaisy.app.companion.ui.theme.LookSlot
+import com.pokedaisy.app.companion.ui.theme.MenuBarPlace
+import com.pokedaisy.app.companion.DsCore
+import com.pokedaisy.app.companion.OverlayImport
+import com.pokedaisy.app.companion.OverlayImportSession
+import com.pokedaisy.app.companion.TouchSkinSession
 import com.pokedaisy.app.companion.ui.theme.DarkMode
 import com.pokedaisy.app.companion.i18n.L10n
 import com.pokedaisy.app.companion.i18n.tk
@@ -44,7 +51,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import com.pokedaisy.app.companion.ui.LibraryIcons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -77,10 +84,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.pokedaisy.app.achievements.RetroAchievements
 import com.pokedaisy.app.cheats.Cheat
-import com.pokedaisy.app.cheats.CheatCheck
-import com.pokedaisy.app.cheats.CheatCodes
 import com.pokedaisy.app.cheats.CheatStore
-import com.pokedaisy.app.cheats.CheatType
 import com.pokedaisy.app.companion.ui.AppBackdrop
 import com.pokedaisy.app.companion.ui.AspectPicker
 import com.pokedaisy.app.companion.ui.aspectLabel
@@ -89,7 +93,6 @@ import com.pokedaisy.app.companion.ui.CoffeeCup
 import com.pokedaisy.app.companion.ui.DiscordMark
 import com.pokedaisy.app.companion.Discord
 import com.pokedaisy.app.companion.ui.GbaText
-import com.pokedaisy.app.companion.ui.GitHubMark
 import com.pokedaisy.app.companion.ui.GoldTrophy
 import com.pokedaisy.app.companion.ui.GroupedRows
 import com.pokedaisy.app.companion.ui.filterRows
@@ -104,6 +107,7 @@ import com.pokedaisy.app.companion.ui.OptionConfirm
 import com.pokedaisy.app.companion.ui.KeyBindRow
 import com.pokedaisy.app.companion.ui.OptionLine
 import com.pokedaisy.app.companion.ui.OptionListWindow
+import com.pokedaisy.app.companion.ui.RailedWindow
 import com.pokedaisy.app.companion.ui.OptionRows
 import com.pokedaisy.app.companion.ui.OptionSelector
 import com.pokedaisy.app.companion.FfMode
@@ -123,6 +127,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.pokedaisy.app.companion.ui.PixelRoundedShape
 import com.pokedaisy.app.companion.ui.drawPixelRoundRect
+import okio.Path.Companion.toOkioPath
+import okio.source
 
 /**
  * Settings, in the companion SETTINGS tab's OPTION-screen look: a hub of
@@ -132,7 +138,7 @@ import com.pokedaisy.app.companion.ui.drawPixelRoundRect
  */
 class SettingsActivity : ComponentActivity() {
 
-    private enum class Screen { HOME, SPEED, DISPLAY, HOTKEYS, CONTROLS, SHADERS, FIELD_HUD, QUICK_MENU, TOUCH, OVERLAYS, FOLDERS, ROMS_FOLDERS, SAVES_FOLDER, SAVE_SEARCH, STATES_FOLDER, BACKUPS, COVER_ART, SCREENSCRAPER, HIDDEN, ACHIEVEMENTS, CHEATS, CHEAT_ADD, LICENSES, HELP, COOP_PAIR, COOP_JOIN, COOP_PARTNERS, COOP_RELAY }
+    private enum class Screen { HOME, SPEED, DISPLAY, MY_LOOK, THEME_EDIT, HOTKEYS, CONTROLS, SHADERS, FIELD_HUD, QUICK_MENU, TOUCH, OVERLAYS, FOLDERS, ROMS_FOLDERS, SAVES_FOLDER, SAVE_SEARCH, STATES_FOLDER, STATES_GAME, BACKUPS, SETTINGS_FILE, COVER_ART, SCREENSCRAPER, HIDDEN, GAME_KITS, ACHIEVEMENTS, CHEATS, CHEAT_ADD, LICENSES, HELP, COOP_PAIR, COOP_JOIN, COOP_PARTNERS, COOP_RELAY, CLOUD, BUG_REPORT }
 
     private lateinit var prefs: Prefs
     private var screen by mutableStateOf(Screen.HOME)
@@ -154,6 +160,8 @@ class SettingsActivity : ComponentActivity() {
     private val touchBack = com.pokedaisy.app.companion.ui.CompanionBack()
     /** HOME's scroll, kept while a sub-page is open so BACK returns to the same rows. */
     private val homeScroll = androidx.compose.foundation.ScrollState(0)
+    /** HOME's list position (it's lazy), kept the same way. */
+    private val homeList = androidx.compose.foundation.lazy.LazyListState()
     /** HOME has put the focus on its first setting (once: coming back from a sub-page keeps where it was). */
     private var homeFocused = false
     /** HOME's first setting, and whether anything on HOME has the focus: a D-pad press with nothing focused goes there
@@ -163,6 +171,8 @@ class SettingsActivity : ComponentActivity() {
 
     /** The pop-ups open over Settings (pick-lists, confirms): B / BACK closes the newest, the focus goes back to its row. */
     private val overlays = com.pokedaisy.app.companion.ui.OverlayStack()
+    /** The group tabs' L / R ([com.pokedaisy.app.companion.ui.GroupStep]). */
+    private val groupStep = com.pokedaisy.app.companion.ui.GroupStep()
     /** B / BACK closed a pop-up: its key up is the pop-up's too (or Android's BACK would follow and leave Settings). */
     private var backTaken = false
 
@@ -179,19 +189,49 @@ class SettingsActivity : ComponentActivity() {
         }
         val dpad = event.keyCode == KeyEvent.KEYCODE_DPAD_UP || event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN ||
             event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
+        // L / R: the previous / next group tab (the user's call), its first row focused.
+        if ((event.keyCode == KeyEvent.KEYCODE_BUTTON_L1 || event.keyCode == KeyEvent.KEYCODE_BUTTON_R1) && !overlays.isOpen) {
+            val step = groupStep.step
+            if (step != null) {
+                if (event.action == KeyEvent.ACTION_DOWN && step(if (event.keyCode == KeyEvent.KEYCODE_BUTTON_L1) -1 else 1)) {
+                    com.pokedaisy.app.companion.ui.FocusJump.take()?.let { row -> leaveTouchMode(this); runCatching { row.requestFocus() } }
+                }
+                return true
+            }
+        }
+        // A group tab tapped, or a pick-list opened by a tap: this press lands on the row they meant, out of touch mode
+        // (a focus asked for in touch mode doesn't take, and the press went to GAMES on the rail).
+        if (dpad && event.action == KeyEvent.ACTION_DOWN) {
+            com.pokedaisy.app.companion.ui.FocusJump.take()?.let { row ->
+                leaveTouchMode(this)
+                if (runCatching { row.requestFocus() }.isSuccess) return true
+            }
+            // The thing last tapped: focus it, and this press moves on from there.
+            com.pokedaisy.app.companion.ui.FocusJump.takeFrom()?.let { tapped ->
+                leaveTouchMode(this)
+                if (runCatching { tapped.requestFocus() }.isSuccess && homeHasFocusAfterTap()) return super.dispatchKeyEvent(event)
+            }
+        }
         if (dpad && event.action == KeyEvent.ACTION_DOWN && screen == Screen.HOME && !homeHasFocus && !overlays.isOpen) {
             val first = homeFirstRow
-            if (first != null && runCatching { first.requestFocus() }.isSuccess) return true
+            if (first != null) {
+                leaveTouchMode(this)
+                if (runCatching { first.requestFocus() }.isSuccess) return true
+            }
         }
         return super.dispatchKeyEvent(event)
     }
+
+    /** After focusing a tapped thing: true when something on the page took it (else HOME's first row should). */
+    private fun homeHasFocusAfterTap(): Boolean = screen != Screen.HOME || homeHasFocus || window.currentFocus?.hasFocus() == true
+
     /** This screen's width / height - the top screen's, for the ASPECT preview. */
     private var screenAspect by mutableFloatStateOf(16f / 9f)
 
     /** The window's size (px), for TOUCH CONTROLS' stand-in of the game's screen. */
     private var rootSize by mutableStateOf(androidx.compose.ui.unit.IntSize(1920, 1080))
 
-    private val filesRoot get() = getExternalFilesDir(null) ?: filesDir
+    private val filesRoot get() = AppStorage.root(this)
 
     /** The game's screen's width / height: this one, or the second screen with SWAP SCREENS on. */
     private fun gameScreenAspect(): Float =
@@ -204,20 +244,32 @@ class SettingsActivity : ComponentActivity() {
     private val usesSecondScreen get() = hasSecondScreen && !prefs.singleScreen
     /** DS RESOLUTION's GPU renderer can run here (OpenGL ES 3.2). */
     private val dsGpu by lazy { GlCaps.gles32(this) }
+    /** DS games start on DSperate (DS CORE): DS RESOLUTION and DS CPU BOOST are melonDS's, greyed out then. */
+    /** DS CPU BOOST runs on the DS CORE picked (not DSperate). */
+    private val dsBoosts get() = com.pokedaisy.app.companion.DsCore.boosts(prefs.dsCore.runs())
+    /** DS RESOLUTION runs on the DS CORE picked (melonDS, BananaDS). */
+    private val dsResOk get() = com.pokedaisy.app.companion.DsCore.hasResolution(prefs.dsCore.runs())
+    private val dsUnavailable get() = com.pokedaisy.app.companion.DsCore.unavailableOn(prefs.dsCore.runs())
 
     private val updates by lazy { AppUpdateFlow(this) }
 
     /** HELP: the manual (DocsScreen.kt), its place kept while Settings is open. */
     private val docsUi = com.pokedaisy.app.companion.ui.DocsUiState()
-    private val docsSource by lazy { com.pokedaisy.app.companion.ui.DocsSources.of(this) }
+    private val docsSource by lazy { com.pokedaisy.app.companion.ui.DocsSources.get() }
     /** Opened straight on HELP (the library's ? button): BACK from its contents leaves. */
     private var helpOnly = false
 
     /** Opened straight on ROMS FOLDERS (the library's + > MANAGE ROMS FOLDERS): BACK from it leaves. */
     private var romsFoldersOnly = false
+    /** Opened on MY LOOK alone (CUSTOMIZE's ADD A PICTURE): BACK goes back there. */
+    private var myLookOnly = false
+    /** Opened straight on GAME KITS (the library's + > ADD A GAME KIT): BACK from it leaves. */
+    private var gameKitsOnly = false
 
     /** Opened from a game's library menu (CHEATS): BACK from its cheats leaves, not to the hub. */
     private var cheatsOnly = false
+    /** Opened on a game's CLOUD SYNC page from the library's menu: BACK out of it leaves Settings. */
+    private var cloudOnly = false
     /** HOME's search box; kept while a sub-page it led to is open. */
     private var searchQuery by mutableStateOf("")
 
@@ -231,6 +283,7 @@ class SettingsActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        FeatureFlags.applyBatches(this)
         RomFolder.useBestEffortStore(this)
         prefs = Prefs(this)
         com.pokedaisy.app.companion.i18n.L10n.apply(prefs.appLanguage, null)
@@ -242,9 +295,20 @@ class SettingsActivity : ComponentActivity() {
             cheatRom = File(path)
             screen = Screen.CHEATS
         }
+        // A game's library menu: CLOUD SAVE (its history), on CLOUD SYNC's pages; BACK returns to it.
+        intent?.getStringExtra(EXTRA_CLOUD_GAME)?.let { path -> cloudOnly = true; screen = Screen.CLOUD; cloud.openGame(File(path)) }
         when (intent?.getStringExtra(EXTRA_SCREEN)) {
             SCREEN_HELP -> { helpOnly = true; screen = Screen.HELP }
             SCREEN_ROMS_FOLDERS -> { romsFoldersOnly = true; screen = Screen.ROMS_FOLDERS }
+            SCREEN_MY_LOOK -> { myLookOnly = true; screen = Screen.MY_LOOK }
+            SCREEN_GAME_KITS -> if (FeatureFlags.gameKits(this)) {
+                gameKitsOnly = true
+                screen = Screen.GAME_KITS
+                // A .pdkit opened with the app (LibraryActivity's copy, never a path from outside): read and offered.
+                val opened = intent?.getStringExtra(EXTRA_KIT_FILE)?.let(::File)
+                    ?.takeIf { it.parentFile?.canonicalPath == File(AppStorage.root(this), "import").canonicalPath }
+                if (opened != null) gameKits.importFile(opened) else gameKits.add()
+            }
         }
         // An invite link (CoopLinkActivity is exported: its extra is parsed again here, and ignored with CO-OP off).
         if (FeatureFlags.coop(this)) {
@@ -253,14 +317,15 @@ class SettingsActivity : ComponentActivity() {
         setContent {
             // Settings' text a step smaller everywhere (the user's call: the Thor's top screen read it large), not only on
             // small windows (CompactTextOnSmallWindows): a font pixel down, so it stays crisp.
-            AppTheme { com.pokedaisy.app.companion.ui.CompactTextOnSmallWindows {
+            AppTheme { com.pokedaisy.app.companion.ui.SnowOver { com.pokedaisy.app.companion.ui.CompactTextOnSmallWindows {
                 val libraryStep = com.pokedaisy.app.companion.ui.LocalTextStep.current
                 SideEffect { navTextStep = libraryStep }
                 androidx.compose.runtime.CompositionLocalProvider(
                     com.pokedaisy.app.companion.ui.LocalTextStep provides -1,
                     com.pokedaisy.app.companion.ui.LocalOverlayStack provides overlays,
+                    com.pokedaisy.app.companion.ui.LocalGroupStep provides groupStep,
                 ) { Root() }
-            } }
+            } } }
         }
     }
 
@@ -312,37 +377,33 @@ class SettingsActivity : ComponentActivity() {
             AppBackdrop(logos = tab)
             // The window's own shape from the first frame (rootSize starts as a guess: an upright phone showed the rail
             // for a frame before its bar).
-            val wide = maxWidth >= maxHeight
-            Row(Modifier.fillMaxSize()) {
-            if (tab && wide) LibraryLook { nm, ns ->
+            // MENU BAR: where the library has GAMES / TOOLS / SETTINGS, here too.
+            val place = com.pokedaisy.app.companion.ui.theme.CustomLook.menuBarPlace.on(maxWidth >= maxHeight)
+            @androidx.compose.runtime.Composable
+            fun menuBar(vertical: Boolean, far: Boolean) = LibraryLook { nm, ns ->
                 com.pokedaisy.app.companion.ui.LibraryNav(
-                    com.pokedaisy.app.companion.ui.LibrarySection.SETTINGS, vertical = true, nm, ns, toolsBadge = toolsNew,
-                    top = 16.dp, onPick = ::pickSection,
+                    com.pokedaisy.app.companion.ui.LibrarySection.SETTINGS, vertical = vertical, nm, ns, toolsBadge = toolsNew,
+                    top = if (vertical) com.pokedaisy.app.companion.ui.libraryMargin else 0.dp, far = far, onPick = ::pickSection,
                 )
             }
+            Row(Modifier.fillMaxSize()) {
+            if (tab && place == MenuBarPlace.LEFT) menuBar(vertical = true, far = false)
             Column(Modifier.weight(1f).fillMaxHeight()) {
-            Column(modifier = Modifier.weight(1f).fillMaxWidth().padding(16.dp)) {
-                if (tab && screen == Screen.HOME) LibraryLook { nm, _ ->
-                    // The library's header in place of HOME's SETTINGS title, as on GAMES and TOOLS.
-                    OptionTitleWindow(
-                        // One button beside it: the name always fits (the games' header drops it on a phone held upright).
-                        "POKéDAISY",
-                        nm,
-                        leading = { com.pokedaisy.app.companion.ui.PixelArt(com.pokedaisy.app.companion.ui.LOGO_ROWS, com.pokedaisy.app.companion.ui.LOGO_PALETTE, Modifier.size(nm.lineHeight)) },
-                    ) {
-                        Spacer(Modifier.width(nm.u * 4))
-                        com.pokedaisy.app.companion.ui.OptionButton(
-                            null, nm, onClick = { screen = Screen.HELP },
-                            icon = Icons.AutoMirrored.Filled.HelpOutline, contentDescription = tr("Help"),
-                        )
+            // The header along the screen's top edge and HOME's footer along its bottom, both full width (the library's
+            // and TOOLS' look); the page between them keeps its margins.
+                if (tab && screen == Screen.HOME) {
+                    LibraryLook { nm, _ ->
+                        com.pokedaisy.app.companion.ui.AppPageTitle(tk("SETTINGS"), nm, home = true, onHelp = { screen = Screen.HELP }, docked = true)
                     }
-                    Spacer(Modifier.height(nm.u * 8))
+                    if (place == MenuBarPlace.TOP) menuBar(vertical = false, far = true)
                 } else {
-                OptionTitleWindow(
+                com.pokedaisy.app.companion.ui.AppPageTitle(
                     title = when (screen) {
                         Screen.HOME -> tk("SETTINGS")
                         Screen.SPEED -> tk("SPEED OPTIONS")
                         Screen.DISPLAY -> tk("DISPLAY OPTIONS")
+                        Screen.MY_LOOK -> tk("MY LOOK")
+                        Screen.THEME_EDIT -> tk("EDIT THEME")
                         Screen.HOTKEYS -> tk("HOTKEYS")
                         Screen.CONTROLS -> tk("GAME BUTTONS")
                         Screen.SHADERS -> tk("SHADERS")
@@ -355,10 +416,13 @@ class SettingsActivity : ComponentActivity() {
                         Screen.SAVES_FOLDER -> tk("GAME SAVES")
                         Screen.SAVE_SEARCH -> tk("ALSO LOOK IN")
                         Screen.STATES_FOLDER -> tk("SAVE STATES")
+                        Screen.STATES_GAME -> statesGame?.name ?: tk("SAVE STATES")
+                        Screen.SETTINGS_FILE -> tk("SETTINGS FILE")
                         Screen.BACKUPS -> tk("SAVE BACKUPS")
                         Screen.COVER_ART -> tk("COVER ART")
                         Screen.SCREENSCRAPER -> "ScreenScraper"
                         Screen.HIDDEN -> tk("HIDDEN GAMES")
+                        Screen.GAME_KITS -> tk("GAME KITS")
                         Screen.ACHIEVEMENTS -> "RetroAchievements"
                         Screen.CHEATS -> tk("CHEATS")
                         Screen.CHEAT_ADD -> tk("ADD CODE")
@@ -367,19 +431,24 @@ class SettingsActivity : ComponentActivity() {
                         Screen.COOP_PAIR, Screen.COOP_JOIN -> tk("PAIR")
                         Screen.COOP_PARTNERS -> tk("PARTNERS")
                         Screen.COOP_RELAY -> tk("RELAY")
+                        Screen.CLOUD -> cloud.title()
+                        Screen.BUG_REPORT -> tk("SEND A BUG REPORT")
                     },
                     m = m,
                     onBack = {
                         capture.cancel()
                         goBack()
                     },
+                    docked = true,
                 )
-                Spacer(Modifier.height(m.u * 4))
                 }
+            Column(modifier = Modifier.weight(1f).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
                 when (screen) {
                     Screen.HOME -> HomeScreen(m)
                     Screen.SPEED -> SubRowsScreen(m) { speedRows() }
                     Screen.DISPLAY -> SubRowsScreen(m) { displayRows() }
+                    Screen.MY_LOOK -> SubRowsScreen(m) { myLookRows() }
+                    Screen.THEME_EDIT -> SubRowsScreen(m) { themeEditRows() }
                     Screen.HOTKEYS -> HotkeysScreen(m, small)
                     Screen.CONTROLS -> ControlsScreen(m, small)
                     Screen.SHADERS -> ShadersScreen(m)
@@ -392,10 +461,13 @@ class SettingsActivity : ComponentActivity() {
                     Screen.SAVES_FOLDER -> SavesFolderScreen(m, small)
                     Screen.SAVE_SEARCH -> AlsoLookInScreen(m, small)
                     Screen.STATES_FOLDER -> StatesFolderScreen(m, small)
+                    Screen.STATES_GAME -> StatesGameScreen(m, small)
+                    Screen.SETTINGS_FILE -> SettingsFileScreen(m, small)
                     Screen.BACKUPS -> SaveBackupsScreen(m, small)
                     Screen.COVER_ART -> CoverArtScreen(m, small)
                     Screen.SCREENSCRAPER -> ScreenScraperScreen(m, small)
                     Screen.HIDDEN -> HiddenScreen(m, small)
+                    Screen.GAME_KITS -> gameKits.Screen(m, small)
                     Screen.ACHIEVEMENTS -> AchievementsScreen(m, small)
                     Screen.CHEATS -> CheatsScreen(m, small)
                     Screen.CHEAT_ADD -> CheatAddScreen(m, small)
@@ -404,16 +476,17 @@ class SettingsActivity : ComponentActivity() {
                     Screen.COOP_PAIR, Screen.COOP_JOIN -> coop.PairPage(m, small) { screen = Screen.HOME }
                     Screen.COOP_PARTNERS -> coop.PartnersPage(m, revision)
                     Screen.COOP_RELAY -> coop.RelayPage(m, small)
+                    Screen.CLOUD -> cloud.Content(m, small)
+                    Screen.BUG_REPORT -> com.pokedaisy.app.companion.ui.BugReportPage(bugReportHost, bugReportUi, m, small)
                 }
             }
-            if (tab && !wide) LibraryLook { nm, ns ->
-                com.pokedaisy.app.companion.ui.LibraryNav(
-                    com.pokedaisy.app.companion.ui.LibrarySection.SETTINGS, vertical = false, nm, ns, toolsBadge = toolsNew, onPick = ::pickSection,
-                )
+            if (screen == Screen.HOME) com.pokedaisy.app.companion.ui.AppAboutBar(BuildConfig.VERSION_NAME, m, ::openUrl)
+            if (tab && place == MenuBarPlace.BOTTOM) menuBar(vertical = false, far = false)
             }
-            }
+            if (tab && place == MenuBarPlace.RIGHT) menuBar(vertical = true, far = true)
             }
 
+            if (screen == Screen.CLOUD) cloud.Overlays(m, small)
             selector?.slider?.let { read ->
                 // Read after every change (revision), so the pop-up shows the value it just moved to.
                 val (value, slider) = revision.let { read() }
@@ -422,9 +495,9 @@ class SettingsActivity : ComponentActivity() {
             selector?.takeIf { it.slider == null }?.let { sel ->
                 OptionSelector(
                     sel.title, sel.options, sel.current, { it }, m,
-                    onPick = { sel.onPick(it); selector = null; revision++ },
+                    onPick = { selector = null; sel.onPick(it); revision++ },
                     onDismiss = { selector = null },
-                    badge = sel.badge,
+                    badge = sel.badge, labelFont = sel.font, labelIcon = sel.icon,
                 )
             }
 
@@ -479,6 +552,22 @@ class SettingsActivity : ComponentActivity() {
                 )
             }
 
+            confirmReset?.let { r ->
+                OptionConfirm(
+                    title = if (r == Reset.HOTKEYS) tk("RESET HOTKEYS?") else tk("RESET GAME BUTTONS?"),
+                    message = if (r == Reset.HOTKEYS) tr("Every hotkey goes back to the keys it had at first.")
+                        else tr("Every game button goes back to the key it had at first."),
+                    confirmLabel = tk("RESET"),
+                    m = m,
+                    onDismiss = { confirmReset = null },
+                    onConfirm = {
+                        if (r == Reset.HOTKEYS) Hotkeys.resetBindings(controlsDir) else GbaControls.resetBindings(controlsDir)
+                        confirmReset = null
+                        revision++
+                    },
+                )
+            }
+
             hotkeyClash?.let { c ->
                 OptionConfirm(
                     title = tk("KEY IN USE"),
@@ -492,7 +581,7 @@ class SettingsActivity : ComponentActivity() {
                     onDismiss = { hotkeyClash = null },
                     onConfirm = {
                         hotkeyClash = null
-                        Hotkeys.setBinding(filesRoot, c.action, c.keys, takeFrom = c.taken)
+                        Hotkeys.setBinding(controlsDir, c.action, c.keys, takeFrom = c.taken)
                         revision++
                     },
                 )
@@ -518,6 +607,8 @@ class SettingsActivity : ComponentActivity() {
 
             coop.UnpairConfirm(m)
 
+            gameKits.Dialogs(m)
+
             cheatNotice?.let { (title, message) ->
                 OptionConfirm(title, message, tk("OK"), m, onConfirm = { cheatNotice = null }, onDismiss = { cheatNotice = null }, cancelLabel = null)
             }
@@ -529,10 +620,10 @@ class SettingsActivity : ComponentActivity() {
             overlayNeeds?.let { need ->
                 OptionConfirm(
                     title = tk("PICK THE IMAGE"),
-                    message = tr("{0} draws {1}, which wasn't picked with it. Pick {1} next: it's usually beside the .cfg or in a folder next to it.", need.cfg, need.image),
+                    message = OverlayImport.imagePrompt(need),
                     confirmLabel = tk("PICK"),
                     m = m,
-                    onDismiss = { overlayNeeds = null; overlayPending = null },
+                    onDismiss = { overlayNeeds = null; overlayImports.cancel() },
                     onConfirm = { overlayNeeds = null; pickOverlayImage.launch(arrayOf("image/*")) },
                 )
             }
@@ -546,14 +637,33 @@ class SettingsActivity : ComponentActivity() {
                     onDismiss = { removingAllOverlays = false },
                     onConfirm = {
                         removingAllOverlays = false
-                        overlayStore.deleteAll()
-                        if (OverlayChoice.of(prefs.overlay) is OverlayChoice.Imported) prefs.overlay = OverlayChoice.None.key
+                        prefs.overlay = overlayImports.deleteAll().selectionAfter(prefs.overlay)
                         overlayRemoveMode = false
                         revision++
                     },
                 )
             }
 
+            themeNaming?.let { id ->
+                val now = com.pokedaisy.app.companion.ui.theme.ThemeFiles.draft(id)?.name ?: ""
+                com.pokedaisy.app.companion.ui.LookNameDialog(tk("THEME NAME"), now, m, small, onDismiss = { themeNaming = null }) { name ->
+                    themeNaming = null
+                    val d = com.pokedaisy.app.companion.ui.theme.ThemeFiles.draft(id)
+                    val clean = com.pokedaisy.app.companion.ui.theme.ThemeDraft.cleanName(name)
+                    if (d != null && clean != null) runCatching { com.pokedaisy.app.companion.ui.theme.ThemeFiles.update(id, d.copy(name = clean)) }
+                    revision++
+                }
+            }
+            lookNotice?.let { (title, message) ->
+                OptionConfirm(title, message, tk("OK"), m, onConfirm = { lookNotice = null }, onDismiss = { lookNotice = null }, cancelLabel = null)
+            }
+            lookRemoving?.let { (title, label, action) ->
+                OptionConfirm(
+                    title = title, message = label, confirmLabel = tk("REMOVE"), m = m,
+                    onDismiss = { lookRemoving = null },
+                    onConfirm = { lookRemoving = null; action(); revision++ },
+                )
+            }
             removingOverlay?.let { (id, label) ->
                 OptionConfirm(
                     title = tk("REMOVE OVERLAY?"),
@@ -563,13 +673,15 @@ class SettingsActivity : ComponentActivity() {
                     onDismiss = { removingOverlay = null },
                     onConfirm = {
                         removingOverlay = null
-                        overlayStore.delete(id)
-                        if (prefs.overlay == OverlayChoice.Imported(id).key) prefs.overlay = OverlayChoice.None.key
-                        if (overlayStore.list().isEmpty()) overlayRemoveMode = false
+                        val removal = overlayImports.delete(id)
+                        prefs.overlay = removal.selectionAfter(prefs.overlay)
+                        if (removal.choices.none { it.first is OverlayChoice.Imported }) overlayRemoveMode = false
                         revision++
                     },
                 )
             }
+
+            if (screen == Screen.STATES_GAME) StatesOverlays(m, small)
 
             deletingFile?.let { f ->
                 OptionConfirm(
@@ -613,13 +725,22 @@ class SettingsActivity : ComponentActivity() {
     private fun goBack() {
         when {
             screen == Screen.CHEAT_ADD -> screen = Screen.CHEATS
+            screen == Screen.THEME_EDIT -> screen = Screen.MY_LOOK
             screen == Screen.HELP && docsUi.back() -> {}
             screen == Screen.HELP && helpOnly -> finish()
             // A save picked on the invite page: BACK to the save list (a link's page, from outside: the hub).
             screen == Screen.COOP_PAIR && coop.picking -> coop.leave()
             screen == Screen.COOP_PAIR || screen == Screen.COOP_JOIN -> { coop.leave(); screen = Screen.HOME }
+            screen == Screen.CLOUD && cloud.back() -> {}
+            screen == Screen.CLOUD && cloudOnly -> finish()
+            // WHAT'S SENT's text goes back to the report's page.
+            screen == Screen.BUG_REPORT && bugReportUi.preview != null -> bugReportUi.preview = null
             screen == Screen.HOME && tab -> finishTab(com.pokedaisy.app.companion.ui.LibrarySection.GAMES)
-            screen == Screen.HOME || (screen == Screen.CHEATS && cheatsOnly) || (screen == Screen.ROMS_FOLDERS && romsFoldersOnly) -> finish()
+            screen == Screen.HOME || (screen == Screen.CHEATS && cheatsOnly) || (screen == Screen.ROMS_FOLDERS && romsFoldersOnly) ||
+                (screen == Screen.MY_LOOK && myLookOnly) ||
+                (screen == Screen.GAME_KITS && gameKitsOnly) -> finish()
+            // A game's states go back to every game's.
+            screen == Screen.STATES_GAME -> { statesGame = null; screen = Screen.STATES_FOLDER }
             // FOLDERS' pages go back to it.
             screen in FOLDER_PAGES -> screen = Screen.FOLDERS
             // SHADERS and OVERLAY open from DISPLAY OPTIONS.
@@ -628,9 +749,13 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
+    /** HOME's groups as the companion's ([com.pokedaisy.app.companion.ui.regroupSettings]) with that batch on, else as built. */
+    private fun regroupIfModern(rows: List<SettingRow>): List<SettingRow> =
+        com.pokedaisy.app.companion.ui.regroupSettings(rows)
+
     /** The newest savestate thumbnail of any game (a real frame for the ASPECT preview), or null. */
     private fun newestStateThumb(): File? =
-        File(filesRoot, "states").listFiles().orEmpty()
+        statesDir.listFiles().orEmpty()
             .flatMap { it.listFiles().orEmpty().asList() }
             .filter { it.isFile && it.name.matches(Regex("ss\\d+\\.png")) }
             .maxByOrNull { it.lastModified() }
@@ -644,6 +769,9 @@ class SettingsActivity : ComponentActivity() {
         /** A slider setting's pop-up ([com.pokedaisy.app.companion.ui.OptionSliderPopup]) instead of a list: its value and
          *  slider, read fresh on each change. */
         val slider: (() -> Pair<String, com.pokedaisy.app.companion.ui.SettingSlider>)? = null,
+        /** An option's label in its own font (FONT TYPE), and a picture before it (THEME's colours). */
+        val font: (String) -> com.pokedaisy.app.companion.ui.theme.FontChoice? = { null },
+        val icon: (String) -> (@androidx.compose.runtime.Composable () -> Unit)? = { null },
         val onPick: (String) -> Unit,
     )
 
@@ -662,7 +790,7 @@ class SettingsActivity : ComponentActivity() {
     @Composable
     private fun SubRowsScreen(m: GbaTextMetrics, rows: () -> List<SettingRow>) {
         @Suppress("UNUSED_EXPRESSION") revision
-        val list = rows()
+        val list = com.pokedaisy.app.companion.ui.flaggedRows(rows(), "SUB")
         Column(Modifier.fillMaxWidth()) {
             OptionListWindow(m, Modifier.fillMaxWidth().weight(1f, fill = false)) {
                 GroupedRows(list, m, cursor = -1, onClick = { list[it].onClick() })
@@ -685,6 +813,304 @@ class SettingsActivity : ComponentActivity() {
     )
 
     /** DISPLAY OPTIONS: what's around the game (the status bar, the shaders, an overlay) and an upright phone's companion. */
+    // ---- MY LOOK ----------------------------------------------------------
+
+    /** MY LOOK's notice (title, message): what was added, or why not. */
+    private var lookNotice by mutableStateOf<Pair<String, String>?>(null)
+    /** MY LOOK's REMOVE confirm: its title, the thing's name, what removing does. */
+    private var lookRemoving by mutableStateOf<Triple<String, String, () -> Unit>?>(null)
+    /** Which picture CHOOSE A PICTURE is picking: a slot of the player's own (theme null) or of an added theme's. */
+    private var lookPictureFor: Pair<Int?, LookSlot> = null to LookSlot.APP
+    /** The theme whose font ADD A FONT is for (from the theme's page), or null. */
+    private var lookFontForTheme: Int? = null
+    /** The theme being edited (Screen.THEME_EDIT), and the one whose name is being typed. */
+    private var editingTheme by mutableStateOf<Int?>(null)
+    private var themeNaming by mutableStateOf<Int?>(null)
+    private var exportingTheme: Int? = null
+    private val pickLookPicture = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { importLookPicture(it, lookPictureFor) } }
+    private val exportLookTheme = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri -> uri?.let(::exportTheme) }
+    private val pickLookTheme = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(::importLookTheme) }
+    private val pickLookFont = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(::importLookFont) }
+
+    /** A picked file's name (never trusted for what it is: the bytes say that). */
+    private fun pickedName(uri: Uri): String = runCatching {
+        contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
+    }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/') ?: ""
+
+    /** Reads a picked file off the UI thread, hands it to [keep] there, and puts up [done]'s notice or why not ([failTitle]). */
+    private fun <T> importLook(read: () -> T, keep: (T) -> Unit, failTitle: String) {
+        Thread {
+            val read = runCatching(read)
+            runOnUiThread {
+                read.mapCatching(keep).onFailure { lookNotice = failTitle to lookReason(it) }
+                revision++
+            }
+        }.start()
+    }
+
+    /** CHOOSE A PICTURE: a still picture scaled to the screen's longer side (2560 px at most), or a moving GIF / WebP as it is. */
+    private fun importLookPicture(uri: Uri, target: Pair<Int?, LookSlot>) = importLook({ LookPictures.pick(this, uri) }, { p ->
+        val (theme, slot) = target
+        if (theme != null) {
+            com.pokedaisy.app.companion.ui.theme.ThemeFiles.setPicture(theme, slot, p.bytes, p.animated)
+        } else {
+            com.pokedaisy.app.companion.ui.theme.CustomLook.setPicture(slot, p.bytes, p.animated)
+            lookNotice = tk("PICTURE SET") to when (slot) {
+                LookSlot.COMPANION -> tr("It's behind the companion now.")
+                LookSlot.APP -> tr("It's behind the app's pages now.")
+                LookSlot.LEFT_BAR, LookSlot.RIGHT_BAR -> tr("It's beside the game now, when the game doesn't fill the screen.")
+            }
+        }
+    }, tk("NOT A PICTURE"))
+
+    /** EXPORT: the theme being exported as a pack (.zip) where the player saved it. */
+    private fun exportTheme(uri: Uri) {
+        val id = exportingTheme ?: return
+        importLook({
+            val files = com.pokedaisy.app.companion.ui.theme.ThemeFiles.export(id)
+            contentResolver.openOutputStream(uri)?.use { ThemePackFiles.write(files, it) } ?: throw com.pokedaisy.app.companion.ui.theme.LookImportError("That file couldn't be written")
+        }, { lookNotice = tk("THEME SAVED") to tr("Share the file with others: ADD A THEME takes it, with its font and pictures.") }, tk("NOT SAVED"))
+    }
+
+    /** ADD A THEME: a theme file (.json, docs/manual/screen.md's format) or a theme pack (.zip), worn at once. */
+    private fun importLookTheme(uri: Uri) = importLook({ ThemePackFiles.prepare(this, ThemePackFiles.read(this, uri)) }, { files ->
+        val theme = com.pokedaisy.app.companion.ui.theme.ThemeFiles.import(files)
+        com.pokedaisy.app.companion.ui.theme.pickTheme(theme)
+        lookNotice = tk("THEME ADDED") to tr("{0} is on. Pick it again any time under THEME.", theme.label)
+    }, tk("NOT A THEME"))
+
+    /** ADD A FONT: a TTF / OTF file, worn at once. */
+    private fun importLookFont(uri: Uri) = importLook({ pickedName(uri) to LookPictures.read(this, uri, com.pokedaisy.app.companion.ui.theme.LookLimits.FONT_BYTES, "font") }, { (name, bytes) ->
+        val font = com.pokedaisy.app.companion.ui.theme.CustomLook.addFont(name, bytes)
+        val theme = lookFontForTheme
+        lookFontForTheme = null
+        if (theme != null) com.pokedaisy.app.companion.ui.theme.ThemeFiles.setFont(theme, font)
+        com.pokedaisy.app.companion.ui.theme.AppFonts.wear(font)
+        lookNotice = tk("FONT ADDED") to tr("{0} is on. Pick it again any time under FONT TYPE.", font.label)
+    }, tk("NOT A FONT"))
+
+    private fun lookReason(e: Throwable): String =
+        if (e is com.pokedaisy.app.companion.ui.theme.LookImportError) tr(e.en, e.arg ?: "") else tr("That file couldn't be read.")
+
+    /** MY LOOK's rows: the player's themes (made here or added), the backgrounds, the side bars and the fonts. */
+    private fun myLookRows(): List<SettingRow> {
+        val look = com.pokedaisy.app.companion.ui.theme.CustomLook
+        fun pickPicture(slot: LookSlot, theme: Int? = null) {
+            lookPictureFor = theme to slot
+            pickLookPicture.launch(arrayOf("image/*"))
+        }
+        fun backgroundRow(companion: Boolean): SettingRow {
+            val now = if (companion) look.companionBackground else look.appBackground
+            val slot = if (companion) LookSlot.COMPANION else LookSlot.APP
+            val label = tk(slot.label)
+            return SettingRow(
+                label, tk(now.label),
+                subtitle = if (companion) "Behind the companion's tabs, in a game too" else "Behind the library and settings",
+            ) {
+                val has = look.hasPicture(slot)
+                val options = listOfNotNull(
+                    LookBackground.DEFAULT.label,
+                    LookBackground.PICTURE.label.takeIf { has },
+                    LookBackground.SAME_AS_APP.label.takeIf { companion && look.hasPicture(LookSlot.APP) },
+                    tk("CHOOSE A PICTURE"),
+                    tk("REMOVE PICTURE").takeIf { has },
+                )
+                selector = Selector(label, options, now.label) { l ->
+                    when (l) {
+                        tk("CHOOSE A PICTURE") -> pickPicture(slot)
+                        tk("REMOVE PICTURE") -> lookRemoving = Triple(tk("REMOVE PICTURE?"), tr(label), { look.removePicture(slot) })
+                        else -> LookBackground.entries.firstOrNull { it.label == l }?.let { look.setBackground(companion, it) }
+                    }
+                    revision++
+                }
+            }
+        }
+        fun barRow(slot: LookSlot): SettingRow {
+            val has = look.hasPicture(slot)
+            val label = tk(slot.label)
+            return SettingRow(label, if (has) tk(if (look.own[slot]?.animated == true) "MOVING PICTURE" else "PICTURE") else tk("NONE")) {
+                selector = Selector(label, listOfNotNull(tk("CHOOSE A PICTURE"), tk("REMOVE PICTURE").takeIf { has }), "") { l ->
+                    when (l) {
+                        tk("CHOOSE A PICTURE") -> pickPicture(slot)
+                        tk("REMOVE PICTURE") -> lookRemoving = Triple(tk("REMOVE PICTURE?"), tr(label), { look.removePicture(slot) })
+                    }
+                    revision++
+                }
+            }
+        }
+        val worn = com.pokedaisy.app.companion.ui.theme.AppColors.chosen.id
+        return listOfNotNull(
+            groupTitle(tk("MY THEMES")),
+            SettingRow(tk("CREATE A THEME"), null, subtitle = "Starts from the colors you wear now") {
+                runCatching { com.pokedaisy.app.companion.ui.theme.ThemeFiles.create(com.pokedaisy.app.companion.ui.theme.AppColors.chosen) }
+                    .onSuccess { com.pokedaisy.app.companion.ui.theme.pickTheme(it); editingTheme = it.id; screen = Screen.THEME_EDIT }
+                    .onFailure { lookNotice = tk("NOT ADDED") to lookReason(it) }
+                revision++
+            },
+        ) + look.themes.map { t ->
+            SettingRow(
+                t.label, if (t.id == worn) tk("WORN") else null, opensPage = true,
+                labelIcon = com.pokedaisy.app.companion.ui.themeSwatch(t.label),
+                subtitle = if (com.pokedaisy.app.companion.ui.theme.ThemeFiles.hasFiles(t.id)) "With its own font or pictures" else null,
+            ) { editingTheme = t.id; screen = Screen.THEME_EDIT }
+        } + listOfNotNull(
+            SettingRow(tk("ADD A THEME"), null, subtitle = "A theme file (.zip or .json) someone shared") {
+                pickLookTheme.launch(arrayOf("application/zip", "application/json", "text/*", "application/octet-stream"))
+            },
+            groupTitle(tk("BACKGROUNDS")),
+            backgroundRow(false),
+            backgroundRow(true),
+            groupTitle(tk("SIDE BARS")),
+            sideBarsRow(),
+            barRow(LookSlot.LEFT_BAR),
+            barRow(LookSlot.RIGHT_BAR),
+            groupTitle(tk("FONTS")),
+            SettingRow(tk("ADD A FONT"), null, subtitle = "A TTF or OTF font file") { pickFontFile(null) },
+            SettingRow(tk("REMOVE A FONT"), null, subtitle = tr("{0} added", look.fonts.size)) {
+                selector = Selector(tk("REMOVE A FONT"), look.fonts.map { it.label }, "", font = { com.pokedaisy.app.companion.ui.fontOption(it) }) { l ->
+                    look.fonts.firstOrNull { it.label == l }?.let { f -> lookRemoving = Triple(tk("REMOVE FONT?"), f.label, { look.removeFont(f) }) }
+                }
+            }.takeIf { look.fonts.isNotEmpty() },
+        )
+    }
+
+    /** SIDE BARS (MY LOOK and the GAME SCREEN group): DEFAULT, BLACK or the player's pictures. */
+    private fun sideBarsRow(): SettingRow {
+        val look = com.pokedaisy.app.companion.ui.theme.CustomLook
+        val now = look.sideBars
+        return SettingRow(
+            tk("SIDE BARS"), tk(now.label), subtitle = "The black bars beside the game when it doesn't fill the screen", alwaysSubtitle = true,
+            labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.SIDE_BARS),
+        ) {
+            selector = Selector(tk("SIDE BARS"), com.pokedaisy.app.companion.ui.theme.SideBars.entries.map { it.label }, now.label) { l ->
+                com.pokedaisy.app.companion.ui.theme.SideBars.entries.firstOrNull { it.label == l }?.let(look::changeSideBars)
+                revision++
+            }
+        }
+    }
+
+    private fun pickFontFile(theme: Int?) {
+        lookFontForTheme = theme
+        pickLookFont.launch(arrayOf("font/ttf", "font/otf", "font/sfnt", "application/x-font-ttf", "application/x-font-otf", "application/vnd.ms-opentype", "application/octet-stream"))
+    }
+
+    /**
+     * EDIT THEME: an added theme's name, its colour (HUE / SATURATION / LIGHTNESS, or a ready one), how much the windows
+     * take it, a light or dark page, its font and pictures; WEAR IT, EXPORT (a pack with everything in), DELETE. Every
+     * change is kept at once, and the theme is worn while it's edited, so the page shows it.
+     */
+    private fun themeEditRows(): List<SettingRow> {
+        val files = com.pokedaisy.app.companion.ui.theme.ThemeFiles
+        val look = com.pokedaisy.app.companion.ui.theme.CustomLook
+        val id = editingTheme ?: return emptyList()
+        val draft = files.draft(id) ?: return listOf(SettingRow(tk("BACK"), null) { screen = Screen.MY_LOOK })
+        val spec = look.themes.firstOrNull { it.id == id } ?: return emptyList()
+        fun save(d: com.pokedaisy.app.companion.ui.theme.ThemeDraft) {
+            runCatching { files.update(id, d) }.onFailure { lookNotice = tk("NOT SAVED") to lookReason(it) }
+            revision++
+        }
+        val (h, sat, light) = com.pokedaisy.app.companion.ui.theme.hslOf(draft.color)
+        fun colorSlider(label: String, v: Int, range: IntRange, step: Int, set: (Int) -> com.pokedaisy.app.companion.ui.theme.ThemeDraft) =
+            SettingRow(tk(label), "$v", slider = com.pokedaisy.app.companion.ui.SettingSlider(v, range, step) { save(set(it)) }) {}
+        fun pictureRow(slot: LookSlot): SettingRow {
+            val pic = look.themePictures[id]?.get(slot)
+            val label = tk(slot.label)
+            return SettingRow(label, if (pic == null) tk("NONE") else tk(if (pic.animated) "MOVING PICTURE" else "PICTURE")) {
+                val options = listOfNotNull(
+                    tk("CHOOSE A PICTURE"),
+                    tk("USE MY PICTURE").takeIf { look.hasPicture(slot) },
+                    tk("REMOVE PICTURE").takeIf { pic != null },
+                )
+                selector = Selector(label, options, "") { l ->
+                    when (l) {
+                        tk("CHOOSE A PICTURE") -> { lookPictureFor = id to slot; pickLookPicture.launch(arrayOf("image/*")) }
+                        tk("USE MY PICTURE") -> runCatching { files.copyOwnPicture(id, slot) }.onFailure { lookNotice = tk("NOT A PICTURE") to lookReason(it) }
+                        tk("REMOVE PICTURE") -> files.removePicture(id, slot)
+                    }
+                    revision++
+                }
+            }
+        }
+        val font = look.fontNamed(draft.fontFile)
+        val worn = com.pokedaisy.app.companion.ui.theme.AppColors.chosen.id == id
+        val presets = THEME_PRESETS
+        return listOfNotNull(
+            SettingRow(tk("NAME"), draft.name, opensPage = true) { themeNaming = id },
+            groupTitle(tk("COLORS")),
+            SettingRow(
+                tk("COLOR"), com.pokedaisy.app.companion.ui.theme.ThemeDraft.hex(draft.color),
+                labelIcon = com.pokedaisy.app.companion.ui.themeSwatch(spec.label),
+                subtitle = "A ready color, or set it below",
+            ) {
+                selector = Selector(tk("COLOR"), presets.map { it.first }, "", icon = { name ->
+                    presets.firstOrNull { it.first == name }?.second?.let { c -> com.pokedaisy.app.companion.ui.colorSwatch(c) }
+                }) { l -> presets.firstOrNull { it.first == l }?.let { save(draft.recolored(it.second)) } }
+            },
+            colorSlider("HUE", h, 0..355, 5) { draft.recolored(com.pokedaisy.app.companion.ui.theme.hslColor(it.toFloat(), sat / 100f, light / 100f)) },
+            colorSlider("SATURATION", sat, 0..100, 5) { draft.recolored(com.pokedaisy.app.companion.ui.theme.hslColor(h.toFloat(), it / 100f, light / 100f)) },
+            colorSlider("LIGHTNESS", light, 15..85, 5) { draft.recolored(com.pokedaisy.app.companion.ui.theme.hslColor(h.toFloat(), sat / 100f, it / 100f)) },
+            colorSlider("WINDOW TINT", (draft.tint * 100).toInt(), 0..100, 10) { draft.copy(tint = it / 100f) },
+            // The windows' text: the look's own (AUTO), or a dark one of the ready ones (dark mode gets a light twin of it).
+            SettingRow(
+                tk("TEXT COLOR"), draft.textColor?.let { c -> TEXT_PRESETS.firstOrNull { it.second == c }?.first } ?: tk("AUTO"),
+                labelIcon = draft.textColor?.let { com.pokedaisy.app.companion.ui.colorSwatch(it) },
+                subtitle = "The words in the windows", labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.THEME_COLORS),
+            ) {
+                val options = listOf(tk("AUTO"), tk("THEME COLOR")) + TEXT_PRESETS.map { it.first }
+                selector = Selector(tk("TEXT COLOR"), options, "", icon = { name ->
+                    TEXT_PRESETS.firstOrNull { it.first == name }?.second?.let { com.pokedaisy.app.companion.ui.colorSwatch(it) }
+                        ?: if (name == tk("THEME COLOR")) com.pokedaisy.app.companion.ui.colorSwatch(themeTextOf(draft.color)) else null
+                }) { l ->
+                    save(when (l) {
+                        tk("AUTO") -> draft.copy(textColor = null, darkTextColor = null)
+                        tk("THEME COLOR") -> draft.copy(textColor = themeTextOf(draft.color), darkTextColor = null)
+                        else -> draft.copy(textColor = TEXT_PRESETS.first { it.first == l }.second, darkTextColor = null)
+                    })
+                }
+            },
+            // A second colour for the bands, buttons and tabs (and a glow of the backdrop); the windows keep COLOR's.
+            SettingRow(
+                tk("SECOND COLOR"), draft.secondColor?.let { c -> presets.firstOrNull { it.second == c }?.first ?: com.pokedaisy.app.companion.ui.theme.ThemeDraft.hex(c) } ?: tk("SAME AS COLOR"),
+                labelIcon = draft.secondColor?.let { com.pokedaisy.app.companion.ui.colorSwatch(it) },
+                subtitle = "The bands, buttons and tabs", labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.THEME_COLORS),
+            ) {
+                selector = Selector(tk("SECOND COLOR"), listOf(tk("SAME AS COLOR")) + presets.map { it.first }, "", icon = { name ->
+                    presets.firstOrNull { it.first == name }?.second?.let { c -> com.pokedaisy.app.companion.ui.colorSwatch(c) }
+                }) { l -> save(draft.copy(secondColor = presets.firstOrNull { it.first == l }?.second, glows = null)) }
+            },
+            SettingRow(tk("PAGE"), if (draft.darkPage) tk("DARK") else tk("LIGHT"), subtitle = "The backdrop behind the library and settings") {
+                save(draft.copy(darkPage = !draft.darkPage, page = null, glows = null))
+            },
+            groupTitle(tk("FONT AND PICTURES")),
+            SettingRow(tk("FONT"), font?.label ?: tk("NONE"), subtitle = "Worn with the theme") {
+                selector = Selector(tk("FONT"), listOf(tk("NONE")) + look.fonts.map { it.label } + tk("ADD A FONT"), font?.label ?: tk("NONE"),
+                    font = { com.pokedaisy.app.companion.ui.fontOption(it) }) { l ->
+                    when (l) {
+                        tk("NONE") -> files.setFont(id, null)
+                        tk("ADD A FONT") -> pickFontFile(id)
+                        else -> look.fonts.firstOrNull { it.label == l }?.let { f -> files.setFont(id, f); if (worn) com.pokedaisy.app.companion.ui.theme.AppFonts.wear(f) }
+                    }
+                    revision++
+                }
+            },
+            pictureRow(LookSlot.APP),
+            pictureRow(LookSlot.COMPANION),
+            pictureRow(LookSlot.LEFT_BAR),
+            pictureRow(LookSlot.RIGHT_BAR),
+            groupTitle(tk("THIS THEME")),
+            SettingRow(tk("WEAR IT"), null) { com.pokedaisy.app.companion.ui.theme.pickTheme(spec); revision++ }.takeIf { !worn },
+            SettingRow(tk("EXPORT"), null, subtitle = "A file to share: its font and pictures go with it") {
+                exportingTheme = id
+                exportLookTheme.launch(files.exportName(spec))
+            },
+            SettingRow(tk("DELETE THEME"), null) {
+                lookRemoving = Triple(tk("DELETE THEME?"), spec.label, { look.removeTheme(spec); screen = Screen.MY_LOOK })
+            },
+        )
+    }
+
     private fun displayRows(): List<SettingRow> {
         fun onOff(on: Boolean) = if (on) tk("ON") else tk("OFF")
         return listOfNotNull(
@@ -725,8 +1151,8 @@ class SettingsActivity : ComponentActivity() {
         // The themes on offer today: the limited-time ones only in their dates.
         val themes = com.pokedaisy.app.companion.ui.theme.availableThemes()
         fun onOff(on: Boolean) = if (on) tk("ON") else tk("OFF")
-        // The same groups and order as the bottom screen's SETTINGS where they overlap.
-        val rows = listOfNotNull(
+        // The same groups and order as the bottom screen's SETTINGS where they overlap; first how this list looks.
+        val rows = com.pokedaisy.app.companion.ui.flaggedRows(regroupIfModern(com.pokedaisy.app.companion.ui.settingsLookRows { revision++ } + listOfNotNull(
             groupTitle(tk("FF / SPEED")),
             SettingRow(tk("FF SPEED"), rateLabel(prefs.ffMaxSpeed)) {
                 selector = Selector(tk("FF SPEED"), rateLabels, rateLabel(prefs.ffMaxSpeed)) {
@@ -754,21 +1180,54 @@ class SettingsActivity : ComponentActivity() {
                 GameVolume.load(prefs)
                 revision++
             },
+            // Equalizer apps and the like on the game's sound (AudioEffects): the game's tracks take it at their next start.
+            SettingRow(tk("AUDIO EFFECTS"), onOff(prefs.audioEffects),
+                       labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.AUDIO_EFFECTS),
+                       subtitle = "For equalizer apps, on the next start") {
+                prefs.audioEffects = !prefs.audioEffects
+                revision++
+            },
             groupTitle(tk("SCREEN")),
             // The game at 3:2, stretched to fill the screen, or WIDE (more of the map, BETA); picked by preview.
             SettingRow(tk("ASPECT"), aspectLabel(prefs.gameAspect),
                        badge = tk("BETA").takeIf { prefs.gameAspect == com.pokedaisy.app.companion.GameAspect.WIDE }, subtitle = "Original shape, stretched, or more of the map") { aspectPicker = true },
+            sideBarsRow(),
             // EXPAND only: whether a conversation, sign, menu or picture over the field pulls the zoom in (battles always do).
             SettingRow(tk("AUTO ZOOM IN"), onOff(prefs.expandZoomOnText)) {
                 prefs.expandZoomOnText = !prefs.expandZoomOnText
                 revision++
             }.takeIf { prefs.gameAspect == com.pokedaisy.app.companion.GameAspect.WIDE },
+            // EXPAND only: the game's menu screens wide too, or (off, the default) plain bars beside them.
+            SettingRow(tk("EXPAND MENUS"), onOff(prefs.expandMenus), subtitle = "Off: plain bars beside the game's menus",
+                       labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.EXPAND_MENUS)) {
+                prefs.expandMenus = !prefs.expandMenus
+                revision++
+            }.takeIf { prefs.gameAspect == com.pokedaisy.app.companion.GameAspect.WIDE },
+            // EXPAND only: the right stick moves the view.
+            SettingRow(
+                tk("LOOK AROUND"), onOff(prefs.lookAround), subtitle = "The right stick moves the view",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.LOOK_AROUND),
+            ) {
+                prefs.lookAround = !prefs.lookAround
+                revision++
+            }.takeIf { prefs.gameAspect == com.pokedaisy.app.companion.GameAspect.WIDE },
+            // DS games: which emulator runs them (companion.DsCore): melonDS, or DSperate for weak devices (AUTO picks).
+            SettingRow(
+                tk("DS CORE"), prefs.dsCore.valueLabel(), subtitle = "DSPERATE runs on weaker devices",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.DS_CORE_BANANADS),
+            ) {
+                val cores = com.pokedaisy.app.companion.DsCore.offered()
+                selector = Selector(tk("DS CORE"), cores.map { it.label }, prefs.dsCore.label) { l ->
+                    prefs.dsCore = cores.first { it.label == l }
+                    revision++
+                }
+            }.takeIf { com.pokedaisy.app.companion.data.TelemetrySampler.NDS_SUPPORT },
             // DS games: the 3D at 2x to 8x the DS's own, drawn on the GPU (nds/pk_nds_gl.h); ORIGINAL keeps the CPU's,
-            // pixel for pixel. N/A without OpenGL ES 3.2.
-            dsGpu.let { gpu ->
+            // pixel for pixel. N/A without OpenGL ES 3.2, or on DSperate (melonDS's renderer).
+            (dsGpu && dsResOk).let { gpu ->
                 SettingRow(
                     tk("DS RESOLUTION"), if (gpu) com.pokedaisy.app.companion.ui.dsResolutionLabel(prefs.dsResolution) else tk("N/A"),
-                    enabled = gpu,
+                    enabled = gpu, subtitle = if (!dsResOk) dsUnavailable else null,
                     labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.DS_RESOLUTION),
                 ) {
                     if (!gpu) return@SettingRow
@@ -780,12 +1239,22 @@ class SettingsActivity : ComponentActivity() {
             }.takeIf { com.pokedaisy.app.companion.data.TelemetrySampler.NDS_SUPPORT },
             // DS games: the emulated CPU at twice the DS's clock, so a game's own slow frames go.
             SettingRow(
-                tk("DS CPU BOOST"), onOff(prefs.dsCpuBoost), subtitle = "Fewer slowdowns in DS games",
+                tk("DS CPU BOOST"), if (!dsBoosts) tk("N/A") else onOff(prefs.dsCpuBoost), enabled = dsBoosts,
+                subtitle = if (!dsBoosts) dsUnavailable else "Fewer slowdowns in DS games",
                 labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.DS_CPU_BOOST),
             ) {
+                if (!dsBoosts) return@SettingRow
                 prefs.dsCpuBoost = !prefs.dsCpuBoost
                 revision++
             }.takeIf { com.pokedaisy.app.companion.data.TelemetrySampler.NDS_SUPPORT },
+            // A DS game on two screens: its touch screen at its 4:3 with the COMPANION bar, or stretched over the second display.
+            SettingRow(
+                tk("DS TOUCH SCREEN"), if (prefs.dsTouchFill) tk("STRETCH") else tk("ORIGINAL"), subtitle = "The touch screen on your second screen",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.DS_TOUCH_FILL),
+            ) {
+                prefs.dsTouchFill = !prefs.dsTouchFill
+                revision++
+            }.takeIf { com.pokedaisy.app.companion.data.TelemetrySampler.NDS_SUPPORT && usesSecondScreen },
             // A DS game on one screen held sideways: where its two screens go (DsLayout), picked from miniatures.
             SettingRow(
                 tk("DS LAYOUT"), prefs.dsLayout.label, subtitle = "Where a DS game's two screens go",
@@ -793,6 +1262,14 @@ class SettingsActivity : ComponentActivity() {
             ) { dsLayoutPicker = true }.takeIf { com.pokedaisy.app.companion.data.TelemetrySampler.NDS_SUPPORT && !usesSecondScreen },
             // The party, a minimap, the balls and BAG / WILD over the game on the field: its own page (layout, look, size, parts).
             SettingRow(tk("HUD"), onOff(prefs.fieldHud), labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.HUD), opensPage = true, subtitle = "Party, minimap and bag over the game") { screen = Screen.FIELD_HUD },
+            // Two screens: the game's own FIGHT / BAG and move menus off its screen, the companion's buttons pick.
+            SettingRow(
+                tk("HIDE BATTLE MENU"), onOff(prefs.hideBattleMenu), subtitle = "Pick from the companion, not the game",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.HIDE_BATTLE_MENU),
+            ) {
+                prefs.hideBattleMenu = !prefs.hideBattleMenu
+                revision++
+            }.takeIf { usesSecondScreen },
             // One screen: FIGHT, POKéMON and RUN in the room beside a battle (BattleButtons).
             SettingRow(
                 tk("BATTLE BUTTONS"), onOff(prefs.battleButtons), subtitle = "FIGHT, POKéMON and RUN beside a battle",
@@ -811,11 +1288,19 @@ class SettingsActivity : ComponentActivity() {
                 prefs.companionWindow = !prefs.companionWindow
                 revision++
             }.takeIf { !usesSecondScreen },
-            // The white tab at the screen's right edge that opens it (BACK and the HUD's COMPANION still do).
+            // A foldable: OFF, HALF-OPEN, or ALWAYS.
+            com.pokedaisy.app.companion.ui.foldLayoutRow(
+                prefs.foldMode, { title, choices, current, onPick -> selector = Selector(title, choices, current) { onPick(it); revision++ } },
+            ) { prefs.foldMode = it }.takeIf { prefs.foldSeen && !usesSecondScreen },
+            com.pokedaisy.app.companion.ui.tabletopControlsRow(prefs.tabletopControlsBottom) {
+                prefs.tabletopControlsBottom = it
+                revision++
+            }.takeIf { prefs.foldSeen && !usesSecondScreen && prefs.foldMode != com.pokedaisy.app.companion.FoldMode.OFF },
+            // The buttons on the game screen that open it: the white edge tab and the HUD's COMPANION (BACK still does).
             SettingRow(
                 tk("COMPANION BUTTON"), onOff(prefs.companionTab),
                 labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.COMPANION_TAB),
-                subtitle = "The tab at the right edge that opens it",
+                subtitle = "The game screen's buttons that open it",
             ) {
                 prefs.companionTab = !prefs.companionTab
                 revision++
@@ -833,19 +1318,86 @@ class SettingsActivity : ComponentActivity() {
                 prefs.singleScreen = !prefs.singleScreen
                 revision++
             }.takeIf { hasSecondScreen },
+            // CUSTOMIZE: the look's settings below one step at a time, a preview companion beside them (or on the second screen).
+            SettingRow(
+                tk("CUSTOMIZE"), null, subtitle = "Every look setting, step by step, with a preview", opensPage = true,
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.CUSTOMIZE),
+            ) { startActivity(Intent(this, CustomizeActivity::class.java)) },
+            // The whole app's look, RETRO or MODERN (its font with it), both screens at once.
+            com.pokedaisy.app.companion.ui.viewRow { revision++ },
             // Changes the colors immediately, everywhere - the companion screen too.
             SettingRow(
-                tk("THEME"), AppColors.theme.label,
+                tk("THEME"), AppColors.chosen.label,
                 labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.THEMES),
             ) {
                 selector = Selector(
-                    tk("THEME"), themes.map { it.label }, AppColors.theme.label,
+                    tk("THEME"), themes.map { it.label }, AppColors.chosen.label,
                     badge = { l -> tk("LIMITED").takeIf { themes.firstOrNull { it.label == l }?.season != null } },
-                ) { l -> themes.firstOrNull { it.label == l }?.let { com.pokedaisy.app.companion.ui.theme.pickTheme(this@SettingsActivity, it) } }
+                    icon = { com.pokedaisy.app.companion.ui.themeSwatch(it) },
+                ) { l -> themes.firstOrNull { it.label == l }?.let { com.pokedaisy.app.companion.ui.theme.pickTheme(it) } }
             },
+            // The game's colours on the companion and its style on the HUD while it runs, or the theme (CompanionSkins).
+            com.pokedaisy.app.companion.ui.inGameRow { revision++ },
             // OFF / ON / AUTO (the device's), cycled on a tap so each look shows at once: both screens switch together.
             SettingRow(tk("DARK MODE"), DarkMode.setting.label) {
-                DarkMode.set(this@SettingsActivity, DarkMode.setting.next())
+                DarkMode.set(DarkMode.setting.next())
+                revision++
+            },
+            // The app's text: the pixel font or a smooth one (each drawn in itself), both screens at once.
+            SettingRow(
+                tk("FONT TYPE"), com.pokedaisy.app.companion.ui.theme.AppFonts.currentLabel, subtitle = com.pokedaisy.app.companion.ui.fontSubtitle(),
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.PIXEL_SMALL),
+            ) {
+                selector = Selector(
+                    tk("FONT TYPE"), com.pokedaisy.app.companion.ui.theme.AppFonts.menu().map { it.label },
+                    com.pokedaisy.app.companion.ui.theme.AppFonts.currentLabel,
+                    font = { com.pokedaisy.app.companion.ui.fontOption(it) },
+                ) { l -> if (com.pokedaisy.app.companion.ui.theme.AppFonts.pick(l)) revision++ }
+            },
+            // The app's text a size down or up, both screens at once.
+            SettingRow(
+                tk("FONT SIZE"), com.pokedaisy.app.companion.ui.theme.AppFonts.sizeLabel, subtitle = "The app's text smaller or bigger",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.FONT_SIZE)
+                    ?: com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.MORE_FONT_SIZES),
+            ) {
+                selector = Selector(
+                    tk("FONT SIZE"), com.pokedaisy.app.companion.ui.theme.AppFontSize.entries.map { it.label },
+                    com.pokedaisy.app.companion.ui.theme.AppFonts.size.label,
+                    badge = { l ->
+                        com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.MORE_FONT_SIZES)
+                            .takeIf { l == com.pokedaisy.app.companion.ui.theme.AppFontSize.CUSTOM.label }
+                    },
+                ) { l ->
+                    com.pokedaisy.app.companion.ui.theme.AppFontSize.entries.firstOrNull { it.label == l }?.let {
+                        com.pokedaisy.app.companion.ui.theme.AppFonts.changeSize(it)
+                        // MORE SIZES: its slider at once, the text resizing as it moves.
+                        if (it == com.pokedaisy.app.companion.ui.theme.AppFontSize.CUSTOM) selector = Selector(tk("MORE SIZES"), emptyList(), "", slider = {
+                            com.pokedaisy.app.companion.ui.fontSizeLabel() to com.pokedaisy.app.companion.ui.fontSizeSlider { revision++ }
+                        }) {}
+                        revision++
+                    }
+                }
+            },
+            // The player's own themes, fonts and background pictures.
+            SettingRow(
+                tk("MY LOOK"), null, subtitle = "Your own themes, fonts and backgrounds", opensPage = true,
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.MY_LOOK),
+            ) { screen = Screen.MY_LOOK },
+            // MENU BAR / MENU BAR SIZE: the library's GAMES / TOOLS / SETTINGS (here too) on any side, or icons alone.
+            com.pokedaisy.app.companion.ui.theme.CustomLook.let { look ->
+                SettingRow(tk("MENU BAR"), tk(look.menuBarPlace.label), subtitle = "Where GAMES, TOOLS and SETTINGS sit",
+                    labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.TAB_BAR_PLACE)) {
+                    selector = Selector(tk("MENU BAR"), MenuBarPlace.entries.map { it.label }, look.menuBarPlace.label) { l ->
+                        MenuBarPlace.entries.firstOrNull { it.label == l }?.let { look.changeMenuBar(place = it) }
+                        revision++
+                    }
+                }
+            },
+            SettingRow(tk("MENU BAR SIZE"), if (com.pokedaisy.app.companion.ui.theme.CustomLook.menuBarCompact) tk("COMPACT") else tk("NORMAL"),
+                subtitle = "COMPACT: the icons alone",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.TAB_BAR_PLACE)) {
+                com.pokedaisy.app.companion.ui.theme.CustomLook.let { it.changeMenuBar(compact = !it.menuBarCompact) }
+                revision++
             },
             // The game's frames per second and the app's CPU share, in the game's corner.
             SettingRow(tk("FPS / CPU"), onOff(prefs.showPerformance), subtitle = "Speed and CPU use in the game's corner") {
@@ -856,6 +1408,47 @@ class SettingsActivity : ComponentActivity() {
             // On: a game opens where it was left. Off: at its title screen, from the save.
             SettingRow(tk("RESUME GAMES"), onOff(prefs.autoResume), subtitle = "Open a game right where you left it") {
                 prefs.autoResume = !prefs.autoResume
+                revision++
+            },
+            // A resume snapshot every few minutes of play too, for a crash or a flat battery: off unless picked.
+            SettingRow(
+                tk("AUTO STATE"), if (prefs.autoStateMinutes <= 0) tk("OFF") else tr("EVERY {0} MIN", prefs.autoStateMinutes),
+                enabled = prefs.autoResume, subtitle = "A resume snapshot while you play, in case the app closes",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.AUTO_STATE),
+            ) {
+                val choices = listOf(0, 1, 5, 10)
+                val labels = choices.map { if (it <= 0) tk("OFF") else tr("EVERY {0} MIN", it) }
+                val now = prefs.autoStateMinutes
+                selector = Selector(tk("AUTO STATE"), labels, labels[choices.indexOf(now).coerceAtLeast(0)]) { picked ->
+                    prefs.autoStateMinutes = choices[labels.indexOf(picked).coerceAtLeast(0)]
+                    revision++
+                }
+            },
+            // The library's names: the game's own, or the file's.
+            SettingRow(
+                tk("GAME NAMES"), if (prefs.libraryFileNames) tk("FILE NAME") else tk("GAME TITLE"), subtitle = "How the library names your games",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.GAME_NAMES),
+            ) {
+                prefs.libraryFileNames = !prefs.libraryFileNames
+                revision++
+            },
+            // Under a game's name in the list: its file's name where two games' names match (the default), the whole path, or none.
+            SettingRow(
+                tk("GAME PATHS"), com.pokedaisy.app.companion.LibraryPathMode.of(prefs.libraryPathMode).label,
+                subtitle = "What shows under a game's name in the list",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.GAME_PATHS),
+            ) {
+                val modes = com.pokedaisy.app.companion.LibraryPathMode.entries
+                selector = Selector(tk("GAME PATHS"), modes.map { it.label }, com.pokedaisy.app.companion.LibraryPathMode.of(prefs.libraryPathMode).label) { l ->
+                    prefs.libraryPathMode = modes.first { it.label == l }.id
+                }
+            },
+            // Leaves out what the companion can't read; the games stay in their folders.
+            SettingRow(
+                tk("SUPPORTED ONLY"), onOff(prefs.librarySupportedOnly), subtitle = "Hide games the companion can't read",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.SUPPORTED_ONLY),
+            ) {
+                prefs.librarySupportedOnly = !prefs.librarySupportedOnly
                 revision++
             },
             // Two screens: the game list on one, the game you're on (its media) on the other. X swaps them.
@@ -870,7 +1463,12 @@ class SettingsActivity : ComponentActivity() {
                 screen = Screen.SCREENSCRAPER
             }.takeIf { ScreenScraperClient.enabled },
             SettingRow(tk("FOLDERS"), null, opensPage = true, subtitle = "Where ROMs, saves and states live", labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.ROMS_FOLDERS)) { screen = Screen.FOLDERS },
-            SettingRow(tk("HIDDEN GAMES"), RomFolder.hiddenRoms(this@SettingsActivity, prefs).size.takeIf { it > 0 }?.toString() ?: tk("NONE"), opensPage = true) { screen = Screen.HIDDEN },
+            SettingRow(tk("HIDDEN GAMES"), prefs.hiddenRoms.count { File(it).isFile }.takeIf { it > 0 }?.toString() ?: tk("NONE"), opensPage = true) { screen = Screen.HIDDEN },
+            // Files that teach the app a game it doesn't support yet (docs/plans/game-kits.md), behind their flag.
+            SettingRow(
+                tk("GAME KITS"), gameKits.value(), opensPage = true, subtitle = "Add support for a game from a file",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.GAME_KITS),
+            ) { screen = Screen.GAME_KITS }.takeIf { FeatureFlags.gameKits(this@SettingsActivity) },
             // A game's GameShark / Action Replay / CodeBreaker codes, on their own page.
             SettingRow(tk("CHEATS"), onOff(prefs.cheatsEnabled), opensPage = true) { screen = Screen.CHEATS },
             // The tools (PATCH A ROM, LINK PLAY, SAVE EDITOR, TRADE SAVES) are the library's TOOLS tab, not rows here (the user's
@@ -882,15 +1480,39 @@ class SettingsActivity : ComponentActivity() {
                 labelIcon = { GoldTrophy() }, opensPage = true,
             ) { screen = Screen.ACHIEVEMENTS },
             *coopRows().toTypedArray(),
+            *cloud.homeRows { screen = Screen.CLOUD }.toTypedArray(),
+            // Which map the companion's MAP and the HUD's minimap start on (AreaMapChoice.mode; regrouped under COMPANION).
+            com.pokedaisy.app.companion.ui.mapOpensOnRow {
+                val modes = com.pokedaisy.app.companion.ui.MapOpensOn.entries
+                val choice = com.pokedaisy.app.companion.ui.AreaMapChoice
+                selector = Selector(tk("MAP OPENS ON"), modes.map { it.label }, choice.mode.label) { l -> choice.pick(modes.first { it.label == l }) }
+            },
             groupTitle(tk("CONTROLS")),
             SettingRow(tk("GAME BUTTONS"), null, subtitle = "Key bindings: which button presses A, B, START...", opensPage = true) { screen = Screen.CONTROLS },
             SettingRow(tk("HOTKEYS"), onOff(prefs.hotkeysEnabled), opensPage = true, subtitle = "Button combos for states, FF and more") { screen = Screen.HOTKEYS },
             SettingRow(tk("QUICK MENU"), null, subtitle = "Actions on a held button", labelBadge = com.pokedaisy.app.companion.ui.quickMenuBadge(), opensPage = true) { screen = Screen.QUICK_MENU },
             // The on-screen buttons: when they show, layouts, size, extras, EDIT LAYOUT; the game picks it up on resume.
-            SettingRow(tk("TOUCH CONTROLS"), prefs.touchControlsStyle.show.label, labelBadge = com.pokedaisy.app.companion.ui.touchControlsBadge(), opensPage = true, subtitle = "The on-screen buttons: layout, size, extras") { screen = Screen.TOUCH },
+            SettingRow(tk("TOUCH CONTROLS"), prefs.touchControlsStyle.show.label, labelBadge = com.pokedaisy.app.companion.ui.touchControlsBadge(), opensPage = true, subtitle = "The on-screen buttons: layout, look, skins") { screen = Screen.TOUCH },
             groupTitle(tk("APP")),
-            // Tap: look for a newer release on GitHub now.
+            // Tap: look for a newer release on the website now.
             SettingRow(tk("VERSION"), if (updates.checking) tk("CHECKING…") else BuildConfig.VERSION_NAME) { updates.check(manual = true) },
+            // The updater offers betas and release candidates too (the website's pre-releases); turning it on looks at once.
+            run {
+                val beta = prefs.betaUpdates(runningBeta = '-' in BuildConfig.VERSION_NAME)
+                SettingRow(
+                    tk("BETA UPDATES"), onOff(beta), subtitle = "Try new versions before everyone else",
+                    labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.BETA_UPDATES),
+                ) {
+                    prefs.setBetaUpdates(!beta)
+                    if (!beta) updates.check()
+                    revision++
+                }
+            },
+            // Every setting into one file, and back from one (a reinstall, another device).
+            SettingRow(
+                tk("SETTINGS FILE"), null, opensPage = true, subtitle = "Export your settings to a file, or import them",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.SETTINGS_FILE),
+            ) { screen = Screen.SETTINGS_FILE },
             // Back to the library, which opens the first-time setup again.
             SettingRow(tk("RUN SETUP"), null, subtitle = "First-time setup again: folders, buttons, art") { prefs.setupRequested = true; finish() },
             // Opt-in crash reports (CrashReports.kt); only in builds that can send them.
@@ -919,11 +1541,15 @@ class SettingsActivity : ComponentActivity() {
                 "DISCORD", null,
                 labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.DISCORD), labelIcon = { DiscordMark() },
             ) { openUrl(Discord.URL) },
+            // Something went wrong: the app's log, the device and the settings to us, for a code to paste (BugReports).
+            SettingRow(
+                tk("SEND A BUG REPORT"), null, opensPage = true, subtitle = "What the app noted, so we can fix what went wrong",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.BUG_REPORTS),
+            ) { screen = Screen.BUG_REPORT },
             // The manual (docs/manual, served by the website), readable offline once fetched.
             SettingRow(tk("HELP"), null, opensPage = true) { screen = Screen.HELP },
-        )
+        )))
         // Search: every row whose name, value or keywords (SETTING_KEYWORDS: "rebind", "keybinds"...) match.
-        val shown = filterRows(rows, searchQuery)
         // D-pad focus starts on the first setting (it used to land on the search box first), once per visit to Settings;
         // B / BACK in the search box comes back there too.
         val firstRow = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -941,38 +1567,9 @@ class SettingsActivity : ComponentActivity() {
             inputMode.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard)
             if (runCatching { firstRow.requestFocus() }.isSuccess) homeFocused = true
         }
-        val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-        Column(Modifier.fillMaxSize().onFocusChanged { homeHasFocus = it.hasFocus }) {
-            OptionTextField(
-                searchQuery, { searchQuery = it }, m,
-                Modifier.fillMaxWidth().onPreviewKeyEvent { e ->
-                    val back = e.key == androidx.compose.ui.input.key.Key.Back || e.key == androidx.compose.ui.input.key.Key.ButtonB
-                    if (!back) return@onPreviewKeyEvent false
-                    if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) {
-                        keyboard?.hide()
-                        runCatching { firstRow.requestFocus() }
-                    }
-                    true
-                },
-                placeholder = tr("SEARCH SETTINGS (e.g. KEY BINDINGS)"),
-                leadingIcon = PixelIcons.search,
-            )
-            Spacer(Modifier.height(m.u * 4))
-            OptionListWindow(m, Modifier.fillMaxWidth().weight(1f)) {
-                if (shown.isEmpty()) {
-                    GbaText(
-                        tr("NOTHING MATCHES \"{0}\"", searchQuery.trim()), OptionColors.muted, OptionColors.mutedShadow, m,
-                        modifier = Modifier.padding(horizontal = m.u * 8, vertical = m.u * 4),
-                    )
-                } else if (searchQuery.isBlank()) {
-                    GroupedRows(rows, m, cursor = -1, onClick = { rows[it].onClick() }, scroll = homeScroll, firstRowFocus = firstRow, groupTabs = true)
-                } else {
-                    GroupedRows(shown, m, cursor = -1, onClick = { shown[it].onClick() }, firstRowFocus = firstRow)
-                }
-            }
-            Spacer(Modifier.height(m.u * 4))
-            AboutFooter(m)
-        }
+        com.pokedaisy.app.companion.ui.AppSettingsHome(rows, m, searchQuery, { searchQuery = it },
+            modifier = Modifier.onFocusChanged { homeHasFocus = it.hasFocus }, scroll = homeScroll, lazy = homeList,
+            firstRowFocus = firstRow)
     }
 
     /** SHADERS: what the game is drawn through, like the companion's page; the game picks it up on resume. */
@@ -1031,11 +1628,11 @@ class SettingsActivity : ComponentActivity() {
     @Composable
     private fun FieldHudScreen(m: GbaTextMetrics) {
         @Suppress("UNUSED_EXPRESSION") revision
-        val rows = com.pokedaisy.app.companion.ui.fieldHudRows(
+        val rows = com.pokedaisy.app.companion.ui.flaggedRows(com.pokedaisy.app.companion.ui.fieldHudRows(
             prefs.fieldHud, prefs.fieldHudStyle,
             setOn = { prefs.fieldHud = it; revision++ },
             setStyle = { prefs.fieldHudStyle = it; revision++ },
-        )
+        ), "FIELD_HUD")
         Column(Modifier.fillMaxWidth()) {
             OptionListWindow(m, Modifier.fillMaxWidth().weight(1f, fill = false)) {
                 GroupedRows(rows, m, cursor = -1, onClick = { rows[it].onClick() })
@@ -1051,13 +1648,16 @@ class SettingsActivity : ComponentActivity() {
     private fun TouchScreen(m: GbaTextMetrics) {
         @Suppress("UNUSED_EXPRESSION") revision
         val style = prefs.touchControlsStyle
-        val rows = com.pokedaisy.app.companion.ui.touchControlsRows(
+        val skins = remember(revision) { skinStore.list() }
+        val rows = com.pokedaisy.app.companion.ui.flaggedRows(com.pokedaisy.app.companion.ui.touchControlsRows(
             style, set = { prefs.touchControlsStyle = it; revision++ },
             onEdit = { touchEditing = true },
             underGame = prefs.portraitCompanionUnderGame.takeIf { !usesSecondScreen },
             setUnderGame = { prefs.portraitCompanionUnderGame = it; revision++ },
             expand = prefs.gameAspect == com.pokedaisy.app.companion.GameAspect.WIDE, touchShown = touchWouldShow(style),
-        )
+            skins = skins, skinUi = touchSkinUi, onImportSkin = { pickSkin.launch(arrayOf("*/*")) },
+            feel = { TouchHaptics.buzz(this, it) },
+        ), "TOUCH")
         val shot by produceState<ImageBitmap?>(null) {
             value = withContext(Dispatchers.IO) {
                 runCatching { newestStateThumb()?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() } }.getOrNull()
@@ -1067,6 +1667,10 @@ class SettingsActivity : ComponentActivity() {
             touchStage(androidx.compose.ui.platform.LocalDensity.current.density), style, shot, m, Modifier.fillMaxSize(),
             underGame = prefs.portraitCompanionUnderGame, portraitRatio = prefs.portraitCompanionRatio,
             expand = prefs.gameAspect == com.pokedaisy.app.companion.GameAspect.WIDE, touchShown = touchWouldShow(style),
+            skins = skins, skinUi = touchSkinUi, setStyle = { prefs.touchControlsStyle = it; revision++ },
+            onDeleteSkin = { skin ->
+                if (skinImports.delete(skin.id)) revision++
+            },
         ) { mod ->
             OptionListWindow(m, mod) {
                 GroupedRows(rows, m, cursor = -1, onClick = { rows[it].onClick() })
@@ -1088,7 +1692,7 @@ class SettingsActivity : ComponentActivity() {
         val expand = prefs.gameAspect == com.pokedaisy.app.companion.GameAspect.WIDE
         val w = rootSize.width.toFloat()
         val h = rootSize.height.toFloat()
-        val strip = if (expand && h > w && prefs.portraitCompanionUnderGame && touchWouldShow(style))
+        val strip = if (h > w && prefs.portraitCompanionUnderGame && touchWouldShow(style))
             com.pokedaisy.app.companion.ui.TouchGeometry.naturalHeight(style, w, density) else 0
         return com.pokedaisy.app.companion.ui.simulateTouchStage(
             w, h, density,
@@ -1101,7 +1705,7 @@ class SettingsActivity : ComponentActivity() {
     @Composable
     private fun QuickMenuScreen(m: GbaTextMetrics) {
         @Suppress("UNUSED_EXPRESSION") revision
-        val binding = remember(revision) { Hotkeys.load(filesRoot).rawBindings[Hotkeys.Action.QUICK_MENU].orEmpty() }
+        val binding = remember(revision) { Hotkeys.load(controlsDir).rawBindings[Hotkeys.Action.QUICK_MENU].orEmpty() }
         val rows = com.pokedaisy.app.companion.ui.quickMenuRows(
             prefs.quickMenuActions, binding.joinToString(", ") { it.replace("BUTTON_", "").replace('_', ' ') }, prefs.quickMenuStyle, prefs.quickMenuLabels,
             setShown = { prefs.quickMenuActions = it; revision++ },
@@ -1120,24 +1724,58 @@ class SettingsActivity : ComponentActivity() {
 
     /** SCREEN > OVERLAY's imports (overlay/Overlays.kt), beside the game's other files. */
     private val overlayStore by lazy { OverlayStore(filesRoot) }
+    private val overlayImports by lazy { OverlayImportSession(overlayStore) }
     private var overlayRemoveMode by mutableStateOf(false)
     /** An import's result to show (title, message). */
     private var overlayNotice by mutableStateOf<Pair<String, String>?>(null)
-    /** A .cfg picked without its image: asks for it ([pickOverlayImage]); [overlayPending] holds what was picked. */
+    /** A .cfg picked without its image: asks for it ([pickOverlayImage]). */
     private var overlayNeeds by mutableStateOf<OverlayStore.Result.NeedsImage?>(null)
-    private var overlayPending: List<OverlayStore.Picked>? = null
     /** The imported overlay (id, label) REMOVE asks about. */
     private var removingOverlay by mutableStateOf<Pair<String, String>?>(null)
     /** REMOVE ALL's confirm is up. */
     private var removingAllOverlays by mutableStateOf(false)
 
+    /** TOUCH CONTROLS > SKINS: the imported Delta skins, their pick-lists, IMPORT SKIN's file picker. */
+    private val skinStore by lazy { com.pokedaisy.app.companion.DeltaSkinStore(filesDir.toOkioPath() / "skins") }
+    private val skinImports by lazy {
+        TouchSkinSession(skinStore, { prefs.touchControlsStyle }, { prefs.touchControlsStyle = it })
+    }
+    private val touchSkinUi = com.pokedaisy.app.companion.ui.TouchSkinUi()
+    private val pickSkin = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { importSkin(it) } }
+
+    /** GAME KITS (docs/plans/game-kits.md): its page and windows; ADD A GAME KIT's file picker. */
+    private val pickGameKit: androidx.activity.result.ActivityResultLauncher<Array<String>> =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { gameKits.import(it) } }
+    internal val gameKits: GameKitsPage by lazy { GameKitsPage(this, { runOnUiThread(it) }) { pickGameKit.launch(arrayOf("*/*")) } }
+
+    /** IMPORT SKIN: the picked .deltaskin (or a zip of them) into files/skins/; one new skin is picked for its system. */
+    private fun importSkin(uri: Uri) {
+        Thread {
+            // The store reads a zip from a file: the picked document is copied into the cache first.
+            val temp = runCatching { java.io.File.createTempFile("skin-import-", ".deltaskin", cacheDir) }.getOrNull()
+            val result = try {
+                val copied = runCatching {
+                    if (temp == null) null else contentResolver.openInputStream(uri)?.use { input ->
+                        temp.outputStream().use { input.copyTo(it) }
+                        temp.toOkioPath()
+                    }
+                }.getOrNull()
+                skinImports.import(copied)
+            } finally { temp?.delete() }
+            runOnUiThread {
+                touchSkinUi.notice = skinImports.complete(result)
+                revision++
+            }
+        }.start()
+    }
+
     private val importOverlayFiles = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        overlayImports.cancel()
         if (uris.isNotEmpty()) importOverlays(uris, emptyList())
     }
     private val pickOverlayImage = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        val pending = overlayPending
-        overlayPending = null
-        if (uri != null && pending != null) importOverlays(listOf(uri), pending)
+        val pending = overlayImports.takePendingImage()
+        if (uri != null && pending.isNotEmpty()) importOverlays(listOf(uri), pending)
     }
 
     /**
@@ -1151,20 +1789,10 @@ class SettingsActivity : ComponentActivity() {
         val choices = overlayChoices(overlayStore)
         val current = choices.firstOrNull { it.first.key == prefs.overlay }?.first?.key ?: OverlayChoice.None.key
         val imported = choices.filter { it.first is OverlayChoice.Imported }
-        fun pick(c: OverlayChoice): () -> Unit = { prefs.overlay = c.key; revision++ }
-        val rows = buildList {
-            add(groupTitle(tk("BUILT-IN")))
-            choices.filter { it.first !is OverlayChoice.Imported }.forEach { (c, label) ->
-                add(SettingRow(label, tk("ON").takeIf { c.key == current }, onClick = pick(c)))
-            }
-            add(groupTitle(tk("IMPORTED")))
-            if (imported.isEmpty()) add(SettingRow(tk("NONE YET: IMPORT FILE BELOW"), null, enabled = false) {})
-            imported.forEach { (c, label) ->
-                val id = (c as OverlayChoice.Imported).id
-                if (overlayRemoveMode) add(SettingRow(label, tk("REMOVE")) { removingOverlay = id to label })
-                else add(SettingRow(label, tk("ON").takeIf { c.key == current }, onClick = pick(c)))
-            }
-        }
+        val rows = com.pokedaisy.app.companion.ui.overlayChoiceRows(
+            choices.map { (choice, label) -> choice.key to label }, current, overlayRemoveMode,
+            pick = { prefs.overlay = it; revision++ }, remove = { id, label -> removingOverlay = id to label },
+        )
         Column(Modifier.fillMaxSize()) {
             Hint(
                 tr(
@@ -1198,93 +1826,26 @@ class SettingsActivity : ComponentActivity() {
             var tooBig = false
             val picked = earlier + uris.mapNotNull { uri ->
                 val name = RomUris.displayName(this, uri) ?: uri.lastPathSegment?.substringAfterLast('/') ?: return@mapNotNull null
-                val bytes = runCatching { contentResolver.openInputStream(uri)?.use { readCapped(it, MAX_OVERLAY_FILE) } }.getOrNull()
-                if (bytes == null) { tooBig = true; return@mapNotNull null }
                 // A real path lets a .cfg's images be read from beside it (with All files access).
-                OverlayStore.Picked(name, bytes, RomUris.originalPath(this, uri)?.takeIf { it.startsWith("/") })
+                val path = RomUris.originalPath(this, uri)?.takeIf { it.startsWith("/") }
+                val file = runCatching {
+                    contentResolver.openInputStream(uri)?.source()?.use { OverlayStore.readPicked(name, it, path) }
+                }.getOrNull()
+                if (file == null) tooBig = true
+                file
             }
-            val result = when {
-                picked.isNotEmpty() -> overlayStore.import(picked)
-                tooBig -> OverlayStore.Result.Failed(OverlayStore.Reason.TOO_BIG)
-                else -> OverlayStore.Result.Failed(OverlayStore.Reason.NOTHING_USABLE)
+            val reason = if (tooBig) OverlayStore.Reason.TOO_BIG else OverlayStore.Reason.NOTHING_USABLE
+            val imported = overlayImports.import(picked, reason)
+            runOnUiThread {
+                val completed = overlayImports.complete(imported, prefs.overlay)
+                prefs.overlay = completed.selection
+                overlayNotice = completed.notice
+                overlayNeeds = completed.needsImage
+                revision++
             }
-            runOnUiThread { onOverlaysImported(result, picked) }
         }.start()
     }
 
-    private fun onOverlaysImported(result: OverlayStore.Result, picked: List<OverlayStore.Picked>) {
-        when (result) {
-            is OverlayStore.Result.Imported -> {
-                val skipped = if (result.skipped > 0) " " + tr("{0} couldn't be used: an image missing, or not a PNG.", result.skipped) else ""
-                overlayNotice = if (result.ids.size == 1) {
-                    // One new overlay: used at once.
-                    val c = OverlayChoice.Imported(result.ids.first())
-                    prefs.overlay = c.key
-                    tk("OVERLAY ADDED") to tr("{0} is on. Games show it from now on.", overlayLabel(overlayChoices(overlayStore), c.key)) + skipped
-                } else {
-                    tk("OVERLAYS ADDED") to tr("{0} overlays added. Tap one to use it.", result.ids.size) + skipped
-                }
-            }
-            is OverlayStore.Result.NeedsImage -> {
-                overlayPending = picked
-                overlayNeeds = result
-            }
-            is OverlayStore.Result.Failed -> overlayNotice = tk("NOT AN OVERLAY") to when (result.reason) {
-                OverlayStore.Reason.TOO_BIG -> tr("That file is too big for an overlay.")
-                OverlayStore.Reason.NOTHING_USABLE -> tr("Pick a RetroArch overlay (.cfg with its image), a .zip of them, or a PNG with a see-through screen.")
-            }
-        }
-        revision++
-    }
-
-    /** All of [input], or null once it passes [limit] bytes. */
-    private fun readCapped(input: java.io.InputStream, limit: Long): ByteArray? {
-        val out = java.io.ByteArrayOutputStream()
-        val buf = ByteArray(64 * 1024)
-        while (true) {
-            val n = input.read(buf)
-            if (n < 0) return out.toByteArray()
-            out.write(buf, 0, n)
-            if (out.size() > limit) return null
-        }
-    }
-
-    /** Version, author, Buy Me a Coffee, the Discord and the repo, under the settings list. */
-    @Composable
-    private fun AboutFooter(m: GbaTextMetrics) {
-        val small = rememberGbaTextMetrics(textScale = 1f)
-        OptionListWindow(m, Modifier.fillMaxWidth()) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = m.u * 8, vertical = m.u * 3),
-            ) {
-                GbaText(
-                    tr("POKéDAISY {0}  ·  by {1}", BuildConfig.VERSION_NAME, "Lidor Itzhari (@lidor30)"),
-                    OptionColors.label, OptionColors.labelShadow, small, modifier = Modifier.weight(1f),
-                )
-                FooterLink(tr("Buy me a coffee"), m, small, Modifier.padding(start = m.u * 6), { CoffeeCup() }) {
-                    openUrl(COFFEE_URL)
-                }
-                GbaText("  ·  ", OptionColors.label, OptionColors.labelShadow, small)
-                FooterLink("Discord", m, small, icon = { DiscordMark() }) { openUrl(Discord.URL) }
-                GbaText("  ·  ", OptionColors.label, OptionColors.labelShadow, small)
-                FooterLink("GitHub", m, small, icon = { GitHubMark() }) { openUrl(REPO_URL) }
-            }
-        }
-    }
-
-    /** A pixel [icon] then [text] in the value red, the whole of it one tap target. */
-    @Composable
-    private fun FooterLink(
-        text: String, m: GbaTextMetrics, small: GbaTextMetrics, modifier: Modifier = Modifier,
-        icon: @Composable () -> Unit, onClick: () -> Unit,
-    ) {
-        Row(modifier.clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(small.lineHeight)) { icon() }
-            Spacer(Modifier.width(m.u * 3))
-            GbaText(text, OptionColors.value, OptionColors.valueShadow, small)
-        }
-    }
 
     private fun openUrl(url: String) {
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
@@ -1297,75 +1858,26 @@ class SettingsActivity : ComponentActivity() {
 
     // ---- RetroAchievements --------------------------------------------------
 
-    /** Sign in / out of RetroAchievements. Only the token the server returns is
-     * kept (Prefs); the password goes straight to the login call. */
     @Composable
     private fun AchievementsScreen(m: GbaTextMetrics, small: GbaTextMetrics) {
-        val user by RetroAchievements.user.collectAsState()
-        val signingIn by RetroAchievements.signingIn.collectAsState()
-        val state by RetroAchievements.state.collectAsState()
-        var name by remember { mutableStateOf(prefs.raUsername ?: "") }
-        var password by remember { mutableStateOf("") }
-        var error by remember { mutableStateOf<String?>(null) }
-        val savedName = prefs.raUsername.takeIf { prefs.raToken != null }
-
-        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-            Hint(
-                tr("Earn RetroAchievements (retroachievements.org) as you play. Unlocks pop up on the second screen, and its CHEEVOS tab (under MORE there) lists the game's set. Only ROMs RetroAchievements knows by their exact hash have achievements. Softcore only for now. Your password isn't stored: the app keeps the login token RetroAchievements sends back."),
-                m, small,
-            )
-            OptionListWindow(m, Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(horizontal = m.u * 4)) {
-                    val u = user
-                    if (u != null || savedName != null) {
-                        GbaText(tr("SIGNED IN AS"), OptionColors.label, OptionColors.labelShadow, m)
-                        GbaText((u?.displayName ?: savedName!!).uppercase(), OptionColors.value, OptionColors.valueShadow, m)
-                        GbaText(
-                            when {
-                                u != null -> tr("{0} SOFTCORE POINTS · {1} HARDCORE POINTS", u.softcoreScore, u.score)
-                                state.offline -> tr("CAN'T REACH RetroAchievements RIGHT NOW · TRIED AGAIN BY ITSELF")
-                                else -> tr("CONNECTING…")
-                            },
-                            OptionColors.muted, OptionColors.mutedShadow, small, maxLines = 2,
-                        )
-                        Row(Modifier.padding(vertical = m.u * 4), horizontalArrangement = Arrangement.spacedBy(m.u * 4)) {
-                            if (u == null && state.offline) OptionButton(tk("TRY AGAIN"), m, onClick = { RetroAchievements.retry() })
-                            OptionButton(tk("SIGN OUT"), m, onClick = { RetroAchievements.logout(); password = ""; revision++ })
-                        }
-                    } else {
-                        GbaText(tr("USERNAME"), OptionColors.label, OptionColors.labelShadow, m, Modifier.padding(vertical = m.u * 2))
-                        OptionTextField(name, { name = it; error = null }, small, placeholder = tr("retroachievements.org username"))
-                        Spacer(Modifier.height(m.u * 4))
-                        GbaText(tr("PASSWORD"), OptionColors.label, OptionColors.labelShadow, m, Modifier.padding(vertical = m.u * 2))
-                        OptionTextField(password, { password = it; error = null }, small, placeholder = tr("password"), password = true)
-                        error?.let {
-                            GbaText(it.uppercase(), OptionColors.value, OptionColors.valueShadow, small, Modifier.padding(top = m.u * 4), maxLines = 3)
-                        }
-                        Row(Modifier.padding(vertical = m.u * 4), horizontalArrangement = Arrangement.spacedBy(m.u * 4)) {
-                            OptionButton(
-                                if (signingIn) tk("SIGNING IN…") else tk("SIGN IN"), m, emphasis = true,
-                                enabled = !signingIn && name.isNotBlank() && password.isNotEmpty(),
-                                onClick = {
-                                    error = null
-                                    RetroAchievements.login(name, password) { ok, message ->
-                                        runOnUiThread {
-                                            if (ok) { password = ""; revision++ }
-                                            else error = message ?: tr("Couldn't sign in")
-                                        }
-                                    }
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        // RAOfflineProxy's row reads its state as it is now (it may have been started since).
+        LaunchedEffect(Unit) { com.pokedaisy.app.achievements.RaOfflineProxy.refresh(this@SettingsActivity) }
+        com.pokedaisy.app.companion.ui.RaAccountScreen(
+            RetroAchievements.account, prefs, m, small,
+            proxy = com.pokedaisy.app.achievements.RaOfflineProxy.choice.value,
+            onProxy = { com.pokedaisy.app.achievements.RaOfflineProxy.set(this, it) },
+        )
     }
 
     // ---- co-op --------------------------------------------------------------
 
     /** CO-OP's pages and their state (PAIR, PARTNERS, RELAY); internal for ui-preview's stand-in ([CoopSettingsPages.preview]). */
-    internal val coop by lazy { CoopSettingsPages(this, { prefs }) { revision++ } }
+    internal val coop by lazy { androidCoopSettings(this, { prefs }) { revision++ } }
+
+    /** CLOUD SYNC's pages (hidden while [com.pokedaisy.app.cloud.Cloud.available] says no); internal for ui-preview. */
+    internal val cloud by lazy {
+        CloudSettingsPages(this, { prefs }, { RomFolder.libraryRoms(this, prefs) }, leave = { if (cloudOnly) finish() else screen = Screen.HOME }) { revision++ }
+    }
 
     /** The CO-OP group, only while the co-op flag is on; the companion's SETTINGS has the same rows in the same place. */
     private fun coopRows(): List<SettingRow> {
@@ -1384,9 +1896,7 @@ class SettingsActivity : ComponentActivity() {
             ) { prefs.coopNearbyRange = it },
             SettingRow(tk("RELAY"), CoopRelay.rowValue(prefs.coopRelayUrl, BuildConfig.COOP_RELAY_URL), opensPage = true) { screen = Screen.COOP_RELAY },
             SettingRow(tk("RELAY ONLY"), onOff(prefs.coopRelayOnly), subtitle = "Hide your IP address from your partner") {
-                prefs.coopRelayOnly = !prefs.coopRelayOnly
-                CoopSession.restart(this, prefs)
-                revision++
+                if (CoopSession.bind(this, prefs).changeRelay { prefs.coopRelayOnly = !prefs.coopRelayOnly }) revision++
             },
             // PLAY TOGETHER ONLY: no game runs behind this screen, so it only says it needs one (the row is the game's SETTINGS').
             *listOfNotNull(
@@ -1415,17 +1925,18 @@ class SettingsActivity : ComponentActivity() {
      * worked out, and its cheats (cheats/Cheats.kt). */
     private var cheatRom by mutableStateOf<File?>(null)
     private var cheatCrc by mutableStateOf<String?>(null)
-    private var cheatList by mutableStateOf<List<Cheat>>(emptyList())
+    /** The CHEATS page's game is a DS cart: Action Replay DS codes, checked as such (cheats.DsCheats). */
+    private var cheatDs by mutableStateOf(false)
+    private var cheatSession by mutableStateOf<com.pokedaisy.app.companion.GameCheats?>(null)
+    private val cheatList get() = cheatSession?.list.orEmpty()
     private var cheatRemoveMode by mutableStateOf(false)
     private var removingCheat by mutableStateOf<Int?>(null)
     /** A title + message to show over CHEATS (an import's result, a file that isn't one; internal for ui-preview). */
     internal var cheatNotice by mutableStateOf<Pair<String, String>?>(null)
 
-    private fun cheatStore(): CheatStore? = cheatCrc?.let { CheatStore.forCrc(filesDir, it) }
-
     private fun saveCheats(list: List<Cheat>) {
-        cheatStore()?.save(list)
-        cheatList = list
+        cheatSession?.save(list)
+        revision++
     }
 
     /**
@@ -1441,10 +1952,18 @@ class SettingsActivity : ComponentActivity() {
         val rom = cheatRom ?: remember(games) { prefs.lastRomPath?.let(::File)?.takeIf { it.isFile } ?: games.firstOrNull() }
         LaunchedEffect(rom) {
             cheatCrc = null
-            cheatList = emptyList()
+            cheatSession = null
             val crc = rom?.let { withContext(Dispatchers.IO) { cheatCrcOf(it) } }
+            cheatDs = rom != null && withContext(Dispatchers.IO) { runCatching { RomIdentity.isNds(rom) }.getOrDefault(false) }
             cheatCrc = crc
-            cheatList = crc?.let { c -> withContext(Dispatchers.IO) { CheatStore.forCrc(filesDir, c).load() } }.orEmpty()
+            cheatSession = crc?.let { c -> withContext(Dispatchers.IO) {
+                com.pokedaisy.app.companion.GameCheats(true,
+                    openStore = { CheatStore.forCrc(filesDir.toOkioPath(), c) }, enabled = { false }, submit = {}).also {
+                    // A DS game: a cheat database (usrcheat.dat) imports this game's codes.
+                    if (cheatDs) it.dsCode = runCatching { RomIdentity.ndsGameCode(rom!!) }.getOrNull()?.takeIf { c2 -> c2.length == 4 }
+                    it.start()
+                }
+            } }
         }
         val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) importCheats(uri)
@@ -1497,71 +2016,27 @@ class SettingsActivity : ComponentActivity() {
 
     /** IMPORT FILE: reads the picked file and adds its cheats (all OFF), saying what came in and what didn't. */
     private fun importCheats(uri: Uri) {
-        val store = cheatStore() ?: return
+        val session = cheatSession ?: return
+        val ds = cheatDs
         val name = uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.')?.ifBlank { null } ?: tk("CHEAT")
         Thread {
-            val text = runCatching {
-                contentResolver.openInputStream(uri)?.use { it.readBytes().takeIf { b -> b.size <= MAX_CHEAT_FILE } }
-            }.getOrNull()?.toString(Charsets.UTF_8)?.removePrefix("\uFEFF")
-            val result = text?.let { store.import(it, name) }
-            val list = store.load()
+            val result = runCatching {
+                contentResolver.openInputStream(uri)?.source()?.use { session.import(it, name, ds) }
+            }.getOrNull()
             runOnUiThread {
-                cheatList = list
-                cheatNotice = cheatImportNotice(result)
+                if (cheatSession === session) {
+                    revision++
+                    cheatNotice = cheatImportNotice(result)
+                }
             }
         }.start()
     }
 
     @Composable
     private fun CheatAddScreen(m: GbaTextMetrics, small: GbaTextMetrics) {
-        var name by remember { mutableStateOf("") }
-        var code by remember { mutableStateOf("") }
-        var type by remember { mutableStateOf(CheatType.AUTO) }
-        var error by remember { mutableStateOf<String?>(null) }
-        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-            Hint(
-                tr("Type or paste a GameShark, Action Replay or CodeBreaker code, one line or many. AUTO works out which it is; pick the type when a code doesn't take."),
-                m, small,
-            )
-            OptionListWindow(m, Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(horizontal = m.u * 4)) {
-                    GbaText(tr("NAME"), OptionColors.label, OptionColors.labelShadow, m, Modifier.padding(vertical = m.u * 2))
-                    OptionTextField(name, { name = it; error = null }, small, placeholder = tr("e.g. INFINITE MONEY"))
-                    Spacer(Modifier.height(m.u * 4))
-                    GbaText(tr("CODE"), OptionColors.label, OptionColors.labelShadow, m, Modifier.padding(vertical = m.u * 2))
-                    OptionTextField(code, { code = it.uppercase(); error = null }, small, placeholder = "XXXXXXXX YYYYYYYY", minLines = 3, code = true)
-                    Spacer(Modifier.height(m.u * 2))
-                    // Back by the list row's own inset, so TYPE lines up with NAME and CODE.
-                    OptionLine(tk("TYPE"), type.label, selected = false, m, Modifier.offset(x = -m.u * 4), height = m.rowHeight * 1.2f) {
-                        val types = CheatType.entries
-                        selector = Selector(tk("TYPE"), types.map { it.label }, type.label) { l -> type = types.first { it.label == l }; error = null }
-                    }
-                    error?.let {
-                        GbaText(it, OptionColors.value, OptionColors.valueShadow, small, Modifier.padding(top = m.u * 4), maxLines = 4)
-                    }
-                    Row(Modifier.padding(vertical = m.u * 4), horizontalArrangement = Arrangement.spacedBy(m.u * 4)) {
-                        OptionButton(tk("CANCEL"), m, onClick = { screen = Screen.CHEATS })
-                        OptionButton(tk("ADD"), m, emphasis = true, enabled = code.isNotBlank(), onClick = {
-                            val lines = CheatCodes.normalize(code)
-                            val label = name.trim().ifEmpty { tr("CHEAT {0}", cheatList.size + 1) }
-                            val r = CheatCheck.check(Cheat(label, lines), type)
-                            val ok = r.cheat
-                            if (ok == null) {
-                                error = when {
-                                    r.bad.isEmpty() -> tr("That isn't a code.")
-                                    type == CheatType.AUTO -> tr("mGBA can't read {0}.", r.bad.joinToString(", "))
-                                    else -> tr("mGBA can't read {0} as a {1} code.", r.bad.joinToString(", "), tr(type.label))
-                                }
-                            } else {
-                                // Typed in to be used: on (the master switch still decides).
-                                saveCheats(cheatList + ok.copy(enabled = true))
-                                screen = Screen.CHEATS
-                            }
-                        })
-                    }
-                }
-            }
-        }
+        com.pokedaisy.app.companion.ui.CheatAddForm(m, small, cheatDs, cheatList.size + 1,
+            onCancel = { screen = Screen.CHEATS },
+            onAdd = { saveCheats(cheatList + it); screen = Screen.CHEATS })
     }
 
     // ---- hidden games -------------------------------------------------------
@@ -1571,36 +2046,14 @@ class SettingsActivity : ComponentActivity() {
     private fun HiddenScreen(m: GbaTextMetrics, small: GbaTextMetrics) {
         @Suppress("UNUSED_EXPRESSION") revision
         val hidden = remember(revision) { RomFolder.hiddenRoms(this@SettingsActivity, prefs) }
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Hint(tr("Games hidden from the library with HIDE in their menu. Tap one to show it in the library again."), m, small)
-            OptionListWindow(m, Modifier.fillMaxWidth().weight(1f, fill = false)) {
-                if (hidden.isEmpty()) {
-                    GbaText(
-                        tr("NO HIDDEN GAMES"), OptionColors.muted, OptionColors.mutedShadow, m,
-                        modifier = Modifier.padding(horizontal = m.u * 8, vertical = m.u * 4),
-                    )
-                } else {
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
-                        hidden.forEachIndexed { i, rom ->
-                            OptionLine(
-                                GameTitles.label(this@SettingsActivity, prefs, rom), tk("SHOW"), selected = false, m,
-                                height = m.rowHeight * 1.2f, labelWeight = 0.8f, divider = i < hidden.lastIndex,
-                            ) {
-                                prefs.hiddenRoms = prefs.hiddenRoms - rom.absolutePath
-                                revision++
-                            }
-                        }
-                    }
-                }
-            }
-            if (hidden.size > 1) {
-                Spacer(Modifier.height(m.u * 4))
-                Row {
-                    Spacer(Modifier.weight(1f))
-                    OptionButton(tk("SHOW ALL"), m, onClick = { prefs.hiddenRoms = emptySet(); revision++ })
-                }
-            }
-        }
+        com.pokedaisy.app.companion.ui.HiddenGamesPage(
+            hidden = hidden,
+            label = { GameTitles.label(this@SettingsActivity, prefs, it) },
+            m = m,
+            small = small,
+            onUnhide = { rom -> prefs.hiddenRoms = prefs.hiddenRoms - rom.absolutePath; revision++ },
+            onShowAll = { prefs.hiddenRoms = emptySet(); revision++ },
+        )
     }
 
     /** A hard-wrapped paragraph as running text; a "- " / "(a)" / "1." line starts a new one. */
@@ -1618,7 +2071,7 @@ class SettingsActivity : ComponentActivity() {
     private fun LicensesScreen(m: GbaTextMetrics, small: GbaTextMetrics) {
         val parts = remember {
             val text = runCatching { assets.open("licenses.txt").use { it.readBytes().decodeToString() } }.getOrNull()
-                ?: "=== PokeDaisy\n\nGNU GPL v3 - https://github.com/lidor30/pokedaisy"
+                ?: "=== PokeDaisy\n\nGNU GPL v3 - https://pokedaisy.com"
             text.split(Regex("(?m)^=== ")).filter { it.isNotBlank() }.map { part ->
                 val title = part.substringBefore('\n').trim()
                 // Paragraphs reflowed: the license files are hard-wrapped at ~70 columns.
@@ -1778,15 +2231,15 @@ class SettingsActivity : ComponentActivity() {
 
     /** A hotkey bound to [keys] - asked first when other hotkeys have exactly that chord (MOVE takes it off them). */
     private fun bindHotkey(action: Hotkeys.Action, keys: List<Int>) {
-        val taken = Hotkeys.clashes(Hotkeys.load(filesRoot).rawBindings, action, keys.map { Hotkeys.keyName(it) })
-        if (taken.isEmpty()) Hotkeys.setBinding(filesRoot, action, keys)
+        val taken = Hotkeys.clashes(Hotkeys.load(controlsDir).rawBindings, action, keys.map { Hotkeys.keyName(it) })
+        if (taken.isEmpty()) Hotkeys.setBinding(controlsDir, action, keys)
         else hotkeyClash = HotkeyClash(action, keys, taken)
         revision++
     }
 
     @Composable
     private fun HotkeysScreen(m: GbaTextMetrics, small: GbaTextMetrics) {
-        val hotkeys = remember(revision) { Hotkeys.load(filesRoot) }
+        val hotkeys = remember(revision) { Hotkeys.load(controlsDir) }
         Column(modifier = Modifier.fillMaxWidth()) {
             Hint(
                 tr("Tap a hotkey, then press one or more keys/buttons together and release — e.g. hold Select and tap R1 for a chord. BACK cancels."),
@@ -1809,20 +2262,34 @@ class SettingsActivity : ComponentActivity() {
                                 action.title, chord = true,
                                 onDone = { keys -> bindHotkey(action, keys) },
                                 // CLEAR leaves it unbound ("-").
-                                onClear = { Hotkeys.clearBinding(filesRoot, action); revision++ },
+                                onClear = { Hotkeys.clearBinding(controlsDir, action); revision++ },
                             )
                         }
                     }
                 }
             }
+            ResetToDefaults(m) { confirmReset = Reset.HOTKEYS }
+        }
+    }
+
+    /** What RESET TO DEFAULTS asks about ([confirmReset]): the hotkeys or the game buttons. */
+    private enum class Reset { HOTKEYS, BUTTONS }
+
+    private var confirmReset by mutableStateOf<Reset?>(null)
+
+    /** A page's RESET TO DEFAULTS, under its list (GitHub discussion #923: a key rebound by mistake, nothing left to fix it with). */
+    @Composable
+    private fun ResetToDefaults(m: GbaTextMetrics, onClick: () -> Unit) {
+        Row(Modifier.fillMaxWidth().padding(top = m.u * 4), horizontalArrangement = Arrangement.End) {
+            OptionButton(tk("RESET TO DEFAULTS"), m, onClick = { capture.cancel(); onClick() })
         }
     }
 
     @Composable
     private fun ControlsScreen(m: GbaTextMetrics, small: GbaTextMetrics) {
-        val ctrls = remember(revision) { GbaControls.rawBindings(filesRoot) }
+        val ctrls = remember(revision) { GbaControls.rawBindings(controlsDir) }
         Column(modifier = Modifier.fillMaxWidth()) {
-            Hint(tr("Which physical button is each GBA button. The D-pad and analog stick are fixed."), m, small)
+            Hint(tr("Which physical button is each GBA button. The D-pad and analog stick always work; the D-PAD rows add more keys to them."), m, small)
             OptionListWindow(m, Modifier.fillMaxWidth().weight(1f, fill = false)) {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     // Every game's buttons, then the DS games' and the GBA / Game Boy games' own.
@@ -1839,13 +2306,14 @@ class SettingsActivity : ComponentActivity() {
                     }
                 }
             }
+            ResetToDefaults(m) { confirmReset = Reset.BUTTONS }
         }
     }
 
     private fun controlRequest(btn: GbaControls.Btn) = com.pokedaisy.app.companion.KeyCapture.Request(
         btn.title, chord = false,
-        onDone = { keys -> GbaControls.setBinding(filesRoot, btn, keys.first()); revision++ },
-        onClear = if (btn.canClear) ({ GbaControls.clearBinding(filesRoot, btn); revision++ }) else null,
+        onDone = { keys -> GbaControls.setBinding(controlsDir, btn, keys.first()); revision++ },
+        onClear = if (btn.canClear) ({ GbaControls.clearBinding(controlsDir, btn); revision++ }) else null,
     )
 
     // ---- folders --------------------------------------------------------
@@ -1855,7 +2323,6 @@ class SettingsActivity : ComponentActivity() {
         @Suppress("UNUSED_EXPRESSION") folderTick
         val roms = prefs.romsFolders
         val extra = prefs.extraSaveDirs
-        val states = statesDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
         return listOf(
             SettingRow(
                 tk("ROMS FOLDERS"), if (roms.isEmpty()) tk("NONE") else roms.size.toString(), opensPage = true,
@@ -1872,11 +2339,37 @@ class SettingsActivity : ComponentActivity() {
                 subtitle = "A copy of the save each time a game starts",
                 labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.SAVE_BACKUPS),
             ) { screen = Screen.BACKUPS },
-            SettingRow(tk("SAVE STATES"), humanSize(states), opensPage = true) { screen = Screen.STATES_FOLDER },
+            if (com.pokedaisy.app.companion.FlaggedFeatures.settingsPlus) SettingRow(
+                tk("SAVE STATES"), if (prefs.statesDirOverride.isNullOrBlank()) tk("DEFAULT") else tk("CUSTOM"), opensPage = true,
+                subtitle = "Every game's states and their pictures",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.STATES_FOLDER),
+            ) { screen = Screen.STATES_FOLDER }
+            else SettingRow(tk("SAVE STATES"), statesSize()?.let(::humanSize).orEmpty(), opensPage = true) {
+                screen = Screen.STATES_FOLDER
+            },
         )
     }
 
-    private val statesDir by lazy { File(getExternalFilesDir(null), "states").apply { mkdirs() } }
+    /** Every state's bytes, added up off the UI thread (one file stat each: FOLDERS froze on a big folder once), worked out
+     * again when FOLDERS changes ([folderTick]); null until then (the row's value blank). */
+    private var statesBytes by mutableStateOf<Pair<Int, Long>?>(null)
+    private fun statesSize(): Long? {
+        val tick = folderTick
+        val known = statesBytes
+        if (known == null || known.first != tick) {
+            if (statesSizing != tick) {
+                statesSizing = tick
+                UiWork.run({ statesDir.walkTopDown().filter { it.isFile }.sumOf { it.length() } }) { r ->
+                    r.getOrNull()?.let { statesBytes = tick to it }
+                }
+            }
+        }
+        return known?.second
+    }
+    private var statesSizing = -1
+
+    /** The states folder in use (Settings > FOLDERS > SAVE STATES). */
+    private val statesDir get() = SaveStates.root(this, prefs).apply { mkdirs() }
 
     /** ROMS FOLDERS: the linked folders, each with its games' count. No file list or delete buttons here - those
      * are the player's own files, not ours. */
@@ -1923,7 +2416,7 @@ class SettingsActivity : ComponentActivity() {
                             Spacer(Modifier.width(m.u * 4))
                             OptionButton(tk("REMOVE"), small, enabled = !romsScanning, onClick = {
                                 prefs.romsFolders = prefs.romsFolders - d
-                                RomFolder.forget(this@SettingsActivity, d)
+                                RomFolder.forgetLater(this@SettingsActivity, d)
                                 folderTick++
                             })
                         }
@@ -1975,11 +2468,157 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 
-    /** SAVE STATES: the app's own states, every file with its delete button. */
+    /** SAVE STATES: where they go, and every game's (StatesPages.kt). */
+    private var statesGame by mutableStateOf<StatesBrowser.Game?>(null)
+    private var statesPreview by mutableStateOf<StatesBrowser.State?>(null)
+    private var statesDeleteAll by mutableStateOf<StatesBrowser.Game?>(null)
+    /** "done / total" while states move to another folder, else null. */
+    private var statesMoving by mutableStateOf<String?>(null)
+
     @Composable
     private fun StatesFolderScreen(m: GbaTextMetrics, small: GbaTextMetrics) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-            FolderSection(null, statesDir, folderTick, m, small)
+        // That batch off: the app's own states, every file with its delete button, as before.
+        if (!com.pokedaisy.app.companion.FlaggedFeatures.settingsPlus) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) { FolderSection(null, statesDir, folderTick, m, small) }
+            return
+        }
+        val tick = folderTick
+        val root = remember(tick) { statesDir }
+        val games by produceState<List<StatesBrowser.Game>?>(null, tick, root) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val library = StatesBrowser.libraryKeys(this@SettingsActivity, prefs)
+                StatesBrowser.list(root, library) { GameTitles.label(this@SettingsActivity, prefs, it) }
+            }
+        }
+        val pick = rememberLauncherForActivityResult(StorageAccess.PickFolder()) { uri ->
+            val path = pickedFolder(uri) ?: return@rememberLauncherForActivityResult
+            moveStates(path)
+        }
+        StatesFolderPage(
+            StatesModel(root, !prefs.statesDirOverride.isNullOrBlank(), games, statesMoving), tick, m, small,
+            onChangeFolder = { pickFolder(pick) },
+            onUseDefault = { moveStates(null) },
+            onCopyPath = { copyPath(this, root.absolutePath) },
+            onOpenGame = { statesGame = it; screen = Screen.STATES_GAME },
+        )
+    }
+
+    /** One game's states, their pictures large on a tap. */
+    @Composable
+    private fun StatesGameScreen(m: GbaTextMetrics, small: GbaTextMetrics) {
+        val game = statesGame
+        if (game == null) {
+            androidx.compose.runtime.LaunchedEffect(Unit) { screen = Screen.STATES_FOLDER }
+            return
+        }
+        StatesGamePage(game, folderTick, m, small, onOpen = { statesPreview = it }, onDeleteAll = { statesDeleteAll = game })
+    }
+
+    /** SAVE STATES' windows over the whole screen: a picture large, DELETE ALL's question. */
+    @Composable
+    private fun StatesOverlays(m: GbaTextMetrics, small: GbaTextMetrics) {
+        val game = statesGame ?: return
+        statesPreview?.let { s ->
+            StatePreview(game, s, folderTick, m, small,
+                onDelete = {
+                    StatesBrowser.delete(game, s)
+                    statesPreview = null
+                    val left = StatesBrowser.statesIn(game.dir)
+                    statesGame = game.copy(states = left)
+                    if (left.isEmpty()) { statesGame = null; screen = Screen.STATES_FOLDER }
+                    folderTick++
+                },
+                onDismiss = { statesPreview = null })
+        }
+        statesDeleteAll?.let { g ->
+            OptionConfirm(
+                title = tk("DELETE ALL STATES?"),
+                message = tr("Every save state of {0} and its picture. The game's save file stays.", g.name ?: g.key.uppercase()),
+                confirmLabel = tk("DELETE"), m = m,
+                onDismiss = { statesDeleteAll = null },
+                onConfirm = {
+                    StatesBrowser.deleteGame(g)
+                    statesDeleteAll = null; statesGame = null; screen = Screen.STATES_FOLDER; folderTick++
+                },
+            )
+        }
+    }
+
+    /** SAVE STATES' CHANGE FOLDER / USE DEFAULT ([path] null): the states made so far move along, off the UI thread. */
+    private fun moveStates(path: String?) {
+        if (SaveStates.openGames.get() > 0) {
+            Toast.makeText(this, tr("Close the game first: its states are in use"), Toast.LENGTH_LONG).show()
+            return
+        }
+        val from = statesDir
+        val to = path?.let(::File) ?: SaveStates.defaultRoot(this)
+        if (!(to.isDirectory || to.mkdirs()) || !to.canWrite()) {
+            Toast.makeText(this, tr("Can't write to that folder"), Toast.LENGTH_LONG).show()
+            return
+        }
+        statesMoving = "0 / ?"
+        Thread({
+            val moved = StatesBrowser.move(from, to) { done, total -> runOnUiThread { statesMoving = "$done / $total" } }
+            runOnUiThread {
+                prefs.statesDirOverride = path
+                statesMoving = null
+                folderTick++
+                Toast.makeText(this@SettingsActivity,
+                    if (moved.failed > 0) tr("{0} file(s) couldn't be moved and stayed in the old folder", moved.failed)
+                    else tr("Save states moved"), Toast.LENGTH_LONG).show()
+            }
+        }, "states-move").start()
+    }
+
+    /** SEND A BUG REPORT ([BugReports]): no game open here, so no pictures; the last sessions' logs go. */
+    private val bugReportHost by lazy { AndroidBugReportHost(this, canType = true) }
+    private val bugReportUi = com.pokedaisy.app.companion.ui.BugReportUi()
+
+    /** SETTINGS FILE: EXPORT writes [SettingsFile] where the player picks; IMPORT reads one back (asking first) and restarts. */
+    private var settingsFileBusy by mutableStateOf(false)
+    private var settingsFileMessage by mutableStateOf<String?>(null)
+    private var settingsFileImport by mutableStateOf<Uri?>(null)
+
+    @Composable
+    private fun SettingsFileScreen(m: GbaTextMetrics, small: GbaTextMetrics) {
+        val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(SettingsFile.MIME)) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            settingsFileBusy = true
+            Thread({
+                val ok = SettingsFile.export(this@SettingsActivity, uri).isSuccess
+                runOnUiThread {
+                    settingsFileBusy = false
+                    settingsFileMessage = if (ok) tr("Settings exported") else tr("Can't write the file")
+                }
+            }, "settings-export").start()
+        }
+        val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) settingsFileImport = uri
+        }
+        SettingsFilePage(m, small, settingsFileBusy, settingsFileMessage,
+            onExport = { settingsFileMessage = null; export.launch(SettingsFile.suggestedName()) },
+            onImport = { settingsFileMessage = null; import.launch(arrayOf(SettingsFile.MIME, "text/plain", "application/octet-stream")) })
+        settingsFileImport?.let { uri ->
+            OptionConfirm(
+                title = tk("IMPORT SETTINGS?"),
+                message = tr("Your settings here are replaced by the file's, then the app starts again."),
+                confirmLabel = tk("IMPORT"), m = m,
+                onDismiss = { settingsFileImport = null },
+                onConfirm = {
+                    settingsFileImport = null
+                    settingsFileBusy = true
+                    Thread({
+                        val r = SettingsFile.import(this@SettingsActivity, uri)
+                        runOnUiThread {
+                            settingsFileBusy = false
+                            when (r) {
+                                is SettingsFile.Imported.Done -> SettingsFile.restart(this@SettingsActivity)
+                                is SettingsFile.Imported.Refused -> settingsFileMessage = r.message
+                            }
+                        }
+                    }, "settings-import").start()
+                },
+            )
         }
     }
 
@@ -1996,11 +2635,24 @@ class SettingsActivity : ComponentActivity() {
         }
         val on = prefs.saveBackups
         val keep = prefs.saveBackupsKeep
+        val every = prefs.saveBackupsEvery
         val folder = remember(tick) { prefs.saveBackupsDir }
         val rows = listOf(
             SettingRow(tk("BACKUPS"), if (on) tk("ON") else tk("OFF"), subtitle = "A copy of the save each time a game starts") {
                 prefs.saveBackups = !on
                 backupsChanged()
+            },
+            SettingRow(
+                tk("WHILE PLAYING"), if (every <= 0) tk("OFF") else tr("EVERY {0} MIN", every), enabled = on,
+                subtitle = "Another copy every so many minutes of play",
+                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.BACKUPS_WHILE_PLAYING),
+            ) {
+                val choices = SaveBackups.EVERY_CHOICES
+                val labels = choices.map { if (it <= 0) tk("OFF") else tr("EVERY {0} MIN", it) }
+                selector = Selector(tk("WHILE PLAYING"), labels, labels[choices.indexOf(every).coerceAtLeast(0)]) { picked ->
+                    prefs.saveBackupsEvery = choices[labels.indexOf(picked).coerceAtLeast(0)]
+                    backupsChanged()
+                }
             },
             SettingRow(tk("KEEP PER GAME"), keep.toString(), enabled = on, subtitle = "The oldest go when a new one is made") {
                 selector = Selector(tk("KEEP PER GAME"), SaveBackups.KEEP_CHOICES.map { it.toString() }, keep.toString()) {
@@ -2133,17 +2785,25 @@ class SettingsActivity : ComponentActivity() {
         extraButtons: @Composable () -> Unit = {},
     ) {
         val ctx = LocalContext.current
-        val files = remember(tick, dir) {
-            // Hidden folders skipped: a synced saves folder's .stversions / .stfolder hold every old copy.
-            dir.walkTopDown().onEnter { it == dir || !it.name.startsWith(".") }
-                .filter { it.isFile && !it.name.startsWith(".") }.sortedBy { it.relativeToOrSelf(dir).path }.toList()
+        // Listed off the UI thread, sizes with it: a big synced saves folder walked during composition (and every file's
+        // size read again on each recomposition) froze Settings until Android called it not responding (Crashlytics, 1.3.3).
+        val listing by produceState<List<Pair<File, Long>>?>(null, tick, dir) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                // Hidden folders skipped: a synced saves folder's .stversions / .stfolder hold every old copy.
+                dir.walkTopDown().onEnter { it == dir || !it.name.startsWith(".") }
+                    .filter { it.isFile && !it.name.startsWith(".") }.sortedBy { it.relativeToOrSelf(dir).path }
+                    .map { it to it.length() }.toList()
+            }
         }
-        val total = files.sumOf { it.length() }
+        val files = listing.orEmpty()
+        val total = files.sumOf { it.second }
         OptionListWindow(m, Modifier.fillMaxWidth()) {
             Column(Modifier.padding(horizontal = m.u * 4)) {
                 title?.let { GbaText(it, OptionColors.label, OptionColors.labelShadow, m) }
                 GbaText(dir.absolutePath, OptionColors.muted, OptionColors.mutedShadow, small, maxLines = 3)
-                GbaText(tr("{0} FILE(S) · {1}", files.size, humanSize(total)), OptionColors.muted, OptionColors.mutedShadow, small)
+                if (listing != null) {
+                    GbaText(tr("{0} FILE(S) · {1}", files.size, humanSize(total)), OptionColors.muted, OptionColors.mutedShadow, small)
+                }
                 Row(
                     modifier = Modifier.padding(vertical = m.u * 4),
                     horizontalArrangement = Arrangement.spacedBy(m.u * 4),
@@ -2152,16 +2812,18 @@ class SettingsActivity : ComponentActivity() {
                     extraButtons()
                 }
 
-                if (files.isEmpty()) {
+                if (listing == null) {
+                    // Still listing: nothing yet.
+                } else if (files.isEmpty()) {
                     GbaText(tr("(EMPTY)"), OptionColors.muted, OptionColors.mutedShadow, small)
                 } else {
-                    files.forEach { f ->
+                    files.forEach { (f, size) ->
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(top = m.u * 2),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             GbaText(f.relativeToOrSelf(dir).path, OptionColors.label, OptionColors.labelShadow, small, Modifier.weight(1f))
-                            GbaText(humanSize(f.length()), OptionColors.muted, OptionColors.mutedShadow, small)
+                            GbaText(humanSize(size), OptionColors.muted, OptionColors.mutedShadow, small)
                             Box(
                                 modifier = Modifier.clip(PixelRoundedShape(4.dp))
                                     .clickable { deletingFile = f }.padding(6.dp),
@@ -2184,9 +2846,11 @@ class SettingsActivity : ComponentActivity() {
     companion object {
         private val FOLDER_PAGES = setOf(Screen.ROMS_FOLDERS, Screen.SAVES_FOLDER, Screen.SAVE_SEARCH, Screen.STATES_FOLDER, Screen.BACKUPS)
         val RATES = floatArrayOf(0f, 1.5f, 2f, 3f, 4f, 5f, 6f, 8f, 10f)
-        const val REPO_URL = "https://github.com/lidor30/pokedaisy"
+        const val SITE_URL = com.pokedaisy.app.companion.ui.AppLinks.SITE_URL
         /** A ROM path: open straight on that game's CHEATS (its library menu). */
         const val EXTRA_CHEATS_ROM = "cheats_rom"
+        /** A ROM path: open on that game's cloud saves (CLOUD SYNC, its library menu's CLOUD SAVE). */
+        const val EXTRA_CLOUD_GAME = "cloud_game"
         /** Opens one page alone ([SCREEN_HELP]: the manual); BACK finishes. */
         const val EXTRA_SCREEN = "screen"
         const val SCREEN_HELP = "HELP"
@@ -2198,13 +2862,16 @@ class SettingsActivity : ComponentActivity() {
         const val EXTRA_SECTION = "section"
         /** [EXTRA_SCREEN]: FOLDERS > ROMS FOLDERS alone (the library's + > MANAGE ROMS FOLDERS). */
         const val SCREEN_ROMS_FOLDERS = "ROMS_FOLDERS"
+        /** MY LOOK alone (CUSTOMIZE's ADD A PICTURE), BACK closing it. */
+        const val SCREEN_MY_LOOK = "MY_LOOK"
+        /** [EXTRA_SCREEN]: GAME KITS alone, adding one (the library's + > ADD A GAME KIT). */
+        const val SCREEN_GAME_KITS = "GAME_KITS"
+        /** With [SCREEN_GAME_KITS]: a .pdkit opened with the app, copied into the library's import folder. */
+        const val EXTRA_KIT_FILE = "kit_file"
         /** Cheat files are text; anything bigger isn't one. */
-        const val MAX_CHEAT_FILE = 1 shl 20
+        const val MAX_CHEAT_FILE = com.pokedaisy.app.companion.GameCheats.MAX_FILE_BYTES
         /** Retail Emerald is 16 MB: the only size worth hashing for co-op. */
         const val EMERALD_ROM_BYTES = 16L * 1024 * 1024
-        /** One picked overlay file at most (read into memory; a pack of a few 4K borders is ~20 MB). */
-        const val MAX_OVERLAY_FILE = 64L * 1024 * 1024
-
         private val cheatCrcs = java.util.concurrent.ConcurrentHashMap<String, String>()
 
         /** [rom]'s CRC32 ([SaveStates.crc32], the key of its cheats like its states), remembered
@@ -2216,17 +2883,9 @@ class SettingsActivity : ComponentActivity() {
         }
 
         /** What IMPORT FILE says once it's done (null: the file couldn't be read). */
-        fun cheatImportNotice(r: CheatStore.Import?): Pair<String, String> = when {
-            r == null -> tk("CAN'T READ THAT FILE") to tr("Pick a RetroArch .cht or an mGBA .cheats file.")
-            r.added == 0 && r.badCheats == 0 && r.duplicates == 0 ->
-                tk("NO CHEATS FOUND") to tr("That file has no cheats in a format PokeDaisy reads (RetroArch .cht, mGBA .cheats).")
-            else -> (if (r.added == 0) tk("NO CHEATS ADDED") else tr("{0} CHEATS ADDED", r.added)) to listOfNotNull(
-                tr("They start OFF: tap one to turn it on.").takeIf { r.added > 0 },
-                tr("{0} left out: mGBA can't read {1} of their code lines.", r.badCheats, r.badLines).takeIf { r.badCheats > 0 },
-                tr("{0} were already in the list.", r.duplicates).takeIf { r.duplicates > 0 },
-            ).joinToString(" ")
-        }
-        const val COFFEE_URL = "https://buymeacoffee.com/lidor30g"
+        fun cheatImportNotice(r: CheatStore.Import?): Pair<String, String> =
+            com.pokedaisy.app.companion.ui.cheatImportNotice(r)
+        const val COFFEE_URL = com.pokedaisy.app.companion.ui.AppLinks.COFFEE_URL
 
         fun rateLabel(v: Float) = if (v <= 0f) tk("INFINITE") else if (v % 1f == 0f) "${v.toInt()}×" else "$v×"
 
@@ -2237,3 +2896,21 @@ class SettingsActivity : ComponentActivity() {
         }
     }
 }
+
+/** EDIT THEME > COLOR's ready colours, by name. */
+private val THEME_PRESETS = listOf(
+    "BLUE" to 0xFF3D6FE0, "SKY" to 0xFF2E9CDB, "TEAL" to 0xFF1E9E8E, "GREEN" to 0xFF3E9E48, "LIME" to 0xFF8AB82A,
+    "YELLOW" to 0xFFE0B020, "ORANGE" to 0xFFE8743C, "RED" to 0xFFD23A3A, "PINK" to 0xFFE0508C, "PURPLE" to 0xFF8A4FD0,
+    "INDIGO" to 0xFF4F4FB8, "BROWN" to 0xFF8E5E3A, "GREY" to 0xFF6E7681,
+).map { (n, c) -> tk(n) to androidx.compose.ui.graphics.Color(c) }
+
+/** EDIT THEME > TEXT COLOR's ready colours: dark enough to read on the light windows (dark mode takes a light twin). */
+private val TEXT_PRESETS = listOf(
+    "CHARCOAL" to 0xFF2E2E36, "SLATE" to 0xFF3C4A5C, "NAVY" to 0xFF1F2E5C, "FOREST" to 0xFF1F4A2E,
+    "WINE" to 0xFF5C1F2E, "PLUM" to 0xFF4A2A5C, "COCOA" to 0xFF4A3426,
+).map { (n, c) -> tk(n) to androidx.compose.ui.graphics.Color(c) }
+
+/** TEXT COLOR's THEME COLOR: the theme's colour, deep enough to read as text. */
+private fun themeTextOf(c: androidx.compose.ui.graphics.Color) = com.pokedaisy.app.companion.ui.theme.hslColor(
+    com.pokedaisy.app.companion.ui.theme.hueOf(c), 0.55f, 0.28f,
+)

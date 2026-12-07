@@ -26,6 +26,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import kotlin.math.roundToInt
+import okio.Path.Companion.toOkioPath
 
 /**
  * A phone held upright (PortraitPanel): the game across the top, the companion
@@ -38,6 +39,7 @@ import kotlin.math.roundToInt
  *     ./gradlew :app:recordPaparazziDebug --tests '*PortraitScreenshotTest'
  */
 class PortraitScreenshotTest {
+    @Before fun hosts() = installTestHosts(paparazzi.context)
     @get:Rule
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_6,
@@ -48,9 +50,9 @@ class PortraitScreenshotTest {
     fun game() {
         activeGame = GameKind.FIRERED
         OptionColors.inGame = true
-        val art = java.io.File("build/rom-art-paparazzi").also { RomArt.dirOverride = it }
+        val art = java.io.File("build/rom-art-paparazzi").also { RomArt.dirOverride = it.toOkioPath() }
         for (path in listOf(RomFileReader.FIRERED_REV1_PATH, RomFileReader.EMERALD_PATH)) {
-            java.io.File(path).takeIf { it.isFile }?.let { RomArt.extractTo(it.readBytes(), art) }
+            java.io.File(path).takeIf { it.isFile }?.let { RomArt.extractTo(it.readBytes(), art.toOkioPath()) }
         }
         RomFileReader.load(RomFileReader.FIRERED_REV1_PATH)?.let { rom ->
             DecompIconSource.reader = rom
@@ -67,6 +69,11 @@ class PortraitScreenshotTest {
 
     /** The smallest companion: the most room for the touch controls. */
     @Test fun smallest() = paparazzi.snapshot { Scene(PortraitLayout.MIN_RATIO, touchPad = true) }
+
+    /** HOME at the default height (COMPACT), the smallest, and dragged all the way up (TALL). */
+    @Test fun home() = paparazzi.snapshot { Scene(PortraitLayout.DEFAULT_RATIO, touchPad = false, tab = "HOME") }
+    @Test fun homeSmallest() = paparazzi.snapshot { Scene(PortraitLayout.MIN_RATIO, touchPad = true, tab = "HOME") }
+    @Test fun homeTallest() = paparazzi.snapshot { Scene(10f, touchPad = false, tab = "HOME") }
 
     /** Dragged all the way up: everything under the game but the grip's strip, which keeps the companion's room its own. */
     @Test fun tallest() = paparazzi.snapshot { Scene(10f, touchPad = true) }

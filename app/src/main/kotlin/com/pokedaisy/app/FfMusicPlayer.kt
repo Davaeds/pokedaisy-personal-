@@ -1,6 +1,5 @@
 package com.pokedaisy.app
 
-import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Process
@@ -8,6 +7,7 @@ import android.os.SystemClock
 import android.util.Log
 import java.io.File
 import java.io.RandomAccessFile
+import okio.Path
 
 /**
  * Plays a cached FF background-music clip (see FfMusicCache — nothing
@@ -20,21 +20,13 @@ import java.io.RandomAccessFile
  * Through an AudioTrack built like the game's own (USAGE_GAME, low latency), not a MediaPlayer: a MediaPlayer plays
  * as media on the deep-buffer output, where the AYN Thor's settings app runs a system-wide equalizer that also takes
  * over its volume - the clips came out louder and harsher than the game they stand in for (most of all a Game Boy
- * game's square waves). The game's track goes to the primary output, which has no effects; so does this one.
+ * game's square waves). The game's track goes to the primary output, which has no effects; so does this one - unless
+ * SOUND > AUDIO EFFECTS sends both to the media output, for the player's own equalizer (AudioEffectsTrack).
  */
 class FfMusicPlayer {
 
-    /**
-     * [loop] repeats forever after [intro] (null for a clip recorded before
-     * intros were kept: loop only). [songStartedAt] (elapsedRealtime) is when
-     * the game started the song, so playback picks up where the song is by
-     * now: from the top for a song that just started, further on when FF
-     * comes on mid-song or comes back after a menu or a moment off.
-     */
-    class Clip(val loop: File, val intro: File?, val songStartedAt: Long)
-
     private var streamer: Streamer? = null
-    private var current: File? = null
+    private var current: Path? = null
 
     /** SOUND > GAME VOLUME / MUTE GAME (GameVolume), on the track already going too. The activity keeps one player
      *  for its life ([release] only stops it), so the listener stays. */
@@ -42,7 +34,7 @@ class FfMusicPlayer {
     init { GameVolume.addListener(onVolume) }
 
     /** clip == null stops playback (leaving FF, or nothing cached yet for this song). */
-    fun setClip(clip: Clip?) {
+    fun setClip(clip: SteadyMusicClip?) {
         if (clip?.loop == current && (clip == null || streamer != null)) return
         stop()
         current = clip?.loop
@@ -66,7 +58,7 @@ class FfMusicPlayer {
      * One clip's playback: its own thread writing the WAVs' samples into the track, blocking, so the track paces it. The
      * clip is opened there too: a FLAC is decoded first ([FlacPcm], ~0.2 s a minute of music), never on the caller's thread.
      */
-    private class Streamer(private val clip: Clip) : Thread("pokedaisy-ffmusic") {
+    private class Streamer(private val clip: SteadyMusicClip) : Thread("pokedaisy-ffmusic") {
         private var loop: Wav? = null
         private var intro: Wav? = null
         private var track: AudioTrack? = null
@@ -85,25 +77,23 @@ class FfMusicPlayer {
         override fun run() {
             Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
             try {
-                val loop = Wav(FlacPcm.wavFor(clip.loop)).also { loop = it }
-                val intro = clip.intro?.let { runCatching { Wav(FlacPcm.wavFor(it)) }.getOrNull() }
+                val loop = Wav(FlacPcm.wavFor(clip.loop.toFile())).also { loop = it }
+                val intro = clip.intro?.let { runCatching { Wav(FlacPcm.wavFor(it.toFile())) }.getOrNull() }
                     ?.takeIf { it.frames > 0 && it.rate == loop.rate }.also { intro = it }
                 val track = synchronized(lock) {
                     if (!running) return
                     buildTrack(loop.rate).also { track = it }
                 }
                 applyVolume()
-                val atFrames = ((SystemClock.elapsedRealtime() - clip.songStartedAt).coerceAtLeast(0L) * loop.rate / 1000L)
-                val introFrames = intro?.frames ?: 0L
+                val position = SteadyMusicPosition.at(
+                    SystemClock.elapsedRealtime() - clip.songStartedAt, loop.rate, intro?.frames ?: 0L, loop.frames,
+                )
                 track.play()
-                if (intro != null && atFrames < introFrames) {
-                    // Still in the intro: play the rest of it, then straight into the loop.
-                    if (!intro.play(atFrames)) return
+                if (intro != null && position.insideIntro) {
+                    if (!intro.play(position.frame)) return
                     loop.repeat(0L)
                 } else if (loop.frames > 0) {
-                    // Without an intro the clip's own timeline starts at the song's start (near enough): just past
-                    // the intro, at the same place in the loop.
-                    loop.repeat((atFrames - introFrames) % loop.frames)
+                    loop.repeat(position.frame)
                 }
             } catch (e: Exception) {
                 if (running) Log.w("pokedaisy", "ffmusic: playback of ${clip.loop.name} stopped", e)
@@ -145,12 +135,7 @@ class FfMusicPlayer {
             val minBuf = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
                 .coerceAtLeast(4096)
             return AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_GAME)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .build(),
-                )
+                .setAudioAttributes(AudioEffectsTrack.attributes())
                 .setAudioFormat(
                     AudioFormat.Builder()
                         .setSampleRate(rate)
@@ -160,7 +145,7 @@ class FfMusicPlayer {
                 )
                 .setBufferSizeInBytes(maxOf(minBuf * 4, rate / 10 * 4))   // ~100 ms: the writer is the only work here
                 .setTransferMode(AudioTrack.MODE_STREAM)
-                .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+                .let(AudioEffectsTrack::mode)
                 .build()
         }
     }

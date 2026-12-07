@@ -2,7 +2,7 @@
  * register in C - keep them in step. GPL-3.0. */
 #include "field_items.h"
 
-#include "../app/src/main/cpp/pk_call.h"
+#include "../shared/src/commonMain/cpp/pk_call.h"
 #include <mgba-util/crc32.h>
 #include <mgba/core/core.h>
 #include <string.h>
@@ -49,7 +49,7 @@ bool bike_supported(const struct pd_config *cfg) {
 }
 
 static uint32_t save_block1(struct mCore *core, const struct pd_config *cfg) {
-  uint32_t sb1 = core->busRead32(core, cfg->saveBlock1Ptr);
+  uint32_t sb1 = cfg->staticSaveBlocks ? cfg->saveBlock1Ptr : core->busRead32(core, cfg->saveBlock1Ptr);
   return sb1 >= 0x02000000u && sb1 < 0x02040000u ? sb1 : 0;
 }
 

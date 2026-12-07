@@ -65,6 +65,11 @@
 //   framediff A B [LABEL] - the box of pixels two `shot` PPMs differ in: "framediff box X0,Y0-X1,Y1" or "framediff none"
 //   lookrefresh [PAL]  - PLAYER LOOK's refresh of the player's sprite from its record (pk_look_refresh), after
 //                        `romblocks` / `romunblock` changed the look in place; needs `wideon` (the field reads' table)
+//   battlemenu 0|1|2 [FLAGS] - HIDE BATTLE MENU (pk_battle_menu_hide): 1 / 2 hide the battle's FIGHT / BAG and move
+//                        menus from the next frame drawn (the two-screens sign lighting the bottom / top one), 0 shows them again; FLAGS =
+//                        gBattleTypeFlags' address (hex), whose double / Safari bits keep the menus
+//   battlemenuinfo     - which battle menu the last frame hid (160 / 320 / 0) and why it had no two-screens sign
+//                        (0 = drawn: pk_battle_menu_sign_why)
 //   tint R G B         - DAY AND NIGHT's tint from the next frame (256 each = none): the map's and sprites' palettes
 //   rawshot FILE       - write the current frame as "W H\n" then its 32-bit pixels as the core gives them, mGBA's
 //                        layer tags in the top byte (BG n = 0x08 | n << 4; DAY AND NIGHT's tint reads them)
@@ -73,7 +78,7 @@
 //                        Image.open("x.ppm").save("x.png")'` converts it
 //   cheat TYPE CODE    - add a cheat (TYPE auto/cb/gs/ar, CODE's lines joined by
 //                        '+') and load the list into the core the way the app
-//                        does (app/src/main/cpp/pk_cheats.c, compiled in below)
+//                        does (shared/src/commonMain/cpp/pk_cheats.c, compiled in below)
 //   cheatclear         - take every cheat out again
 //   gbpark SPIN        - GB: park the main loop on SPIN (a `jr @`) once interrupts are on
 //                        (the app's pkRenderGbPark); a SPIN in WRAM gets the `jr @` written first
@@ -84,7 +89,9 @@
 //   gbinject TRAMP BANK ADDR [AT] - GB (hex): make the game call BANK:ADDR from its frame wait (runs on in `wait`s)
 //   gbpoke BANK ADDR BYTE.. - GB (hex): write WRAM bank BANK's bytes at ADDR
 //   gbpeek BANK ADDR N - GB (hex): print N bytes of WRAM bank BANK at ADDR (C000-CFFF ignores the bank)
-//   gbcallat AT FN A B HL - GB (hex): the game calls FN (A, B, HL) from its loop at AT, back there after (pk_gb_call_at)
+//   gbwram - GB: C000-DFFF and FF80-FFFE as one hex line, stdout flushed (a harness reading the game every frame)
+//   gbsram BANK ADDR N - the cart RAM bank BANK at ADDR (A000-BFFF), N bytes
+//   gbcallat AT FN A B HL - GB (hex): the game calls FN (A, B, HL) from its loop at AT (BBAAAA: AAAA in bank BB), back there after (pk_gb_call_at)
 //   gbvdump DIR        - GB: VRAM (both banks), OAM and the Color palettes into DIR
 //   rompatch AT EXPECT ADDR VALUE - a game option's ROM patch the way the app makes it
 //                        (pk_cheats_patch; hex, EXPECT / VALUE as byte strings):
@@ -186,36 +193,48 @@
 // repo is there to compile it from (the capture scripts mount native-capture/
 // alone; mount the repo root and build from native-capture/ to get it).
 #if defined(__has_include)
-#if __has_include("../app/src/main/cpp/pk_cheats.c")
-#include "../app/src/main/cpp/pk_cheats.c"
+#if __has_include("../shared/src/commonMain/cpp/pk_cheats.c")
+#include "../shared/src/commonMain/cpp/pk_cheats.c"
 #define HAVE_PK_CHEATS 1
-#if __has_include("../app/src/main/cpp/pk_coop.c")
-#include "../app/src/main/cpp/pk_coop.c"
-#include "../app/src/main/cpp/pk_coop_field.c"
-#include "../app/src/main/cpp/pk_coop_after.c"
+#if __has_include("../shared/src/commonMain/cpp/pk_coop.c")
+#include "../shared/src/commonMain/cpp/pk_coop.c"
+#include "../shared/src/commonMain/cpp/pk_coop_field.c"
+#include "../shared/src/commonMain/cpp/pk_coop_after.c"
 // coop-field (plan 4 Task 7)
 // coop-after (plan 4 Task 8)
 // romcheck's last counts (and the mark romchecksame compares to)
 static int lastRomDiffs[3], markRomDiffs[3];
-#include "../app/src/main/cpp/pk_coop_lock.c"   // coop-lock (plan 5 Task 5)
-#include "../app/src/main/cpp/pk_coop_link.c"   // the link bridge (plan 6 Task 1)
-#include "../app/src/main/cpp/pk_coop_link_start.c"   // task 2: a joined trainer battle starts as a link battle
-#include "../app/src/main/cpp/pk_coop_link_wild.c"   // task 3: wild as a link battle
-#include "../app/src/main/cpp/pk_coop_link_story.c"   // task 6: story battles
-#include "../app/src/main/cpp/pk_coop_link_drop.c"   // a dropped link (plan 6 Task 7)
-#include "../app/src/main/cpp/pk_coop_link_rewards.c"   // task 4: EXP, the BAG and catching in a link battle
-#include "../app/src/main/cpp/pk_coop_link_end.c"   // task 5: the end of a joined link battle
+#include "../shared/src/commonMain/cpp/pk_coop_lock.c"   // coop-lock (plan 5 Task 5)
+#include "../shared/src/commonMain/cpp/pk_coop_link.c"   // the link bridge (plan 6 Task 1)
+#include "../shared/src/commonMain/cpp/pk_coop_link_start.c"   // task 2: a joined trainer battle starts as a link battle
+#include "../shared/src/commonMain/cpp/pk_coop_link_wild.c"   // task 3: wild as a link battle
+#include "../shared/src/commonMain/cpp/pk_coop_link_story.c"   // task 6: story battles
+#include "../shared/src/commonMain/cpp/pk_coop_link_drop.c"   // a dropped link (plan 6 Task 7)
+#include "../shared/src/commonMain/cpp/pk_coop_link_rewards.c"   // task 4: EXP, the BAG and catching in a link battle
+#include "../shared/src/commonMain/cpp/pk_coop_link_end.c"   // task 5: the end of a joined link battle
 #define HAVE_PK_COOP 1
 #endif
 #endif
-#if __has_include("../app/src/main/cpp/pk_wide.c")
-#include "../app/src/main/cpp/pk_wide.c"
-#include "../app/src/main/cpp/pk_wide_gb.c"
-#include "../app/src/main/cpp/pk_gb_field.c"
+#if __has_include("../shared/src/commonMain/cpp/pk_wide.c")
+#include "../shared/src/commonMain/cpp/pk_wide.c"
+#include "../shared/src/commonMain/cpp/pk_wide_gb.c"
+#include "../shared/src/commonMain/cpp/pk_gb_field.c"
 #define HAVE_PK_WIDE 1
 #endif
-#if __has_include("../app/src/main/cpp/pk_gb_audio.c")
-#include "../app/src/main/cpp/pk_gb_audio.c"
+#if __has_include("../shared/src/commonMain/cpp/pk_flight.c")
+#include "../shared/src/commonMain/cpp/pk_flight.c"
+#define HAVE_PK_FLIGHT 1
+#endif
+#if __has_include("../shared/src/commonMain/cpp/pk_gb_follow.c")
+#include "../shared/src/commonMain/cpp/pk_gb_follow.c"
+#define HAVE_PK_GB_FOLLOW 1
+#endif
+#if __has_include("../shared/src/commonMain/cpp/pk_perf.h")
+#include "../shared/src/commonMain/cpp/pk_perf.h"
+#define HAVE_PK_PERF 1
+#endif
+#if __has_include("../shared/src/commonMain/cpp/pk_gb_audio.c")
+#include "../shared/src/commonMain/cpp/pk_gb_audio.c"
 #define HAVE_PK_GB_AUDIO 1
 #endif
 #endif
@@ -256,6 +275,9 @@ static void wideAfterFrame(void) {
     struct timespec t0, t1;
     clock_gettime(CLOCK_MONOTONIC, &t0);
     pk_wide_view(core, (const uint32_t*) video, wideOut, wideView, wideCheck ? wideCentre : NULL);
+#ifdef HAVE_PK_FLIGHT
+    if (!wideCheck) pk_flight_draw_wide(wideOut, wideView.w, wideView.h, wideView.x, wideView.y);   // the app's clouds over it
+#endif
     clock_gettime(CLOCK_MONOTONIC, &t1);
     double ns = (t1.tv_sec - t0.tv_sec) * 1e9 + (t1.tv_nsec - t0.tv_nsec);
     wideStats.ns += ns;
@@ -386,6 +408,10 @@ static void partnerApplyNear(void) {
 #define PK_REST_SLOTS 8
 static uint32_t pkRestSp[PK_REST_SLOTS];
 static uint32_t pkRestCount[PK_REST_SLOTS];
+// Counts fade: all are halved whenever one passes PK_REST_CAP (~4 s of frames), so the depth the game has waited at
+// most lately wins. Odyssey (CFRU) waits at one depth on the field and another in battles; with lifetime counts a long
+// battling session left the battle's in charge on the field, every call refused (PC / HEAL "not now" until a restart).
+#define PK_REST_CAP 240
 
 static uint32_t pk_sys_sp(struct ARMCore* cpu) {
     return cpu->privilegeMode == MODE_SYSTEM || cpu->privilegeMode == MODE_USER
@@ -406,7 +432,7 @@ static void pk_rest_note(struct mCore* core) {
     int low = 0;
     for (int i = 0; i < PK_REST_SLOTS; i++) {
         if (pkRestSp[i] == sp) {
-            if (pkRestCount[i] < 100000) pkRestCount[i]++;
+            if (++pkRestCount[i] > PK_REST_CAP) for (int j = 0; j < PK_REST_SLOTS; j++) pkRestCount[j] /= 2;
             return;
         }
         if (pkRestCount[i] < pkRestCount[low]) low = i;
@@ -434,6 +460,13 @@ static void frameOne(void) {
     pk_coop_link_tick(core);   // task 5
 #endif
     if (core->platform(core) == mPLATFORM_GBA) pk_rest_note(core);
+#ifdef HAVE_PK_FLIGHT
+    pk_flight_tick(core);   // FREE FLIGHT (`flighton`): its step after every frame, like the app's pkRunFrame
+    if (sizeof(color_t) == 4 && core->platform(core) == mPLATFORM_GBA) pk_flight_draw((uint32_t*) video, 240, 160, (int) videoW, !wideOn);
+#endif
+#ifdef HAVE_PK_GB_FOLLOW
+    if (sizeof(color_t) == 4 && core->platform(core) == mPLATFORM_GB) pk_gb_follow_frame(core, (uint32_t*) video, 160, 144, (int) videoW);
+#endif
 #ifdef HAVE_PK_WIDE
     if (partnerTrack) {
         partnerOk = pk_partner_self(core, partnerSelf);
@@ -613,6 +646,13 @@ static void cmdDump(const char* outDir) {
             FILE* f = fopen(path, "wb");
             if (f) { fwrite(gb->memory.wram, 1, GB_SIZE_WORKING_RAM, f); fclose(f); }
         }
+        // The cart's battery RAM as the game has it now (every bank, 0x2000 each): Gen 2 keeps its PC boxes there
+        // (FixtureMemoryReader maps bank B's A000-BFFF at Gen2Reader's cartRam(B, addr)).
+        if (gb->memory.sram && gb->sramSize) {
+            snprintf(path, sizeof(path), "%s/sram.bin", outDir);
+            FILE* f = fopen(path, "wb");
+            if (f) { fwrite(gb->memory.sram, 1, gb->sramSize, f); fclose(f); }
+        }
         fprintf(stderr, "mgba_dump: dumped wram+hram to %s (frame %u)\n", outDir, core->frameCounter(core));
         return;
     }
@@ -750,29 +790,35 @@ static bool gb_far(struct mCore* core, uint8_t bank, uint16_t addr, uint8_t a, u
 
 // Gen1LoopWatch's state: Yellow's wChannelCommandPointers, ReturnAddresses (CHAN1-4),
 // SoundIDs, NoteDelayCounters, LoopCounters.
-static void gb_music_state(struct mCore* core, uint8_t* out, bool crystal) {
+// gen2: 0 = Gen 1, 1 = Crystal (and Crystal Clear), 2 = Gold / Silver, 3 = Polished Crystal.
+static void gb_music_state(struct mCore* core, uint8_t* out, int gen2) {
     static const struct { uint16_t a; int n; } R[] = {{0xC006, 8}, {0xC016, 8}, {0xC026, 4}, {0xC0B6, 4}, {0xC0BE, 4}};
-    // Crystal's channel structs (wChannel1-4, 0x32 bytes from C101): Flags1, MusicAddress + LastMusicAddress,
-    // NoteDuration, LoopCount - Gen2Music's loop state.
+    // Crystal's channel structs (wChannel1-4, 0x32 bytes from C101; Gold's from C001): Flags1, MusicAddress +
+    // LastMusicAddress, NoteDuration, LoopCount - Gen2Music's loop state. Polished Crystal's: 0x24 bytes from CB7F.
     static const struct { uint16_t a; int n; } C[] = {{3, 1}, {6, 4}, {0x15, 1}, {0x18, 1}};
+    static const struct { uint16_t a; int n; } P[] = {{7, 1}, {3, 4}, {0x12, 1}, {0x14, 1}};
     int k = 0;
-    if (crystal) {
+    if (gen2) {
+        uint16_t base = gen2 == 3 ? 0xCB7F : gen2 == 2 ? 0xC001 : 0xC101;
+        int stride = gen2 == 3 ? 0x24 : 0x32;
         for (int ch = 0; ch < 4; ch++)
-            for (int r = 0; r < 4; r++)
-                for (int i = 0; i < C[r].n; i++) out[k++] = core->busRead8(core, (uint16_t) (0xC101 + 0x32 * ch + C[r].a + i));
+            for (int r = 0; r < 4; r++) {
+                int off = gen2 == 3 ? P[r].a : C[r].a, len = gen2 == 3 ? P[r].n : C[r].n;
+                for (int i = 0; i < len; i++) out[k++] = core->busRead8(core, (uint16_t) (base + stride * ch + off + i));
+            }
         return;
     }
     for (int r = 0; r < 5; r++) for (int i = 0; i < R[r].n; i++) out[k++] = core->busRead8(core, R[r].a + i);
 }
 
-static void gb_loop(struct mCore* core, int frames, bool crystal) {
+static void gb_loop(struct mCore* core, int frames, int gen2) {
     enum { W = 28 };
     uint8_t* states = malloc((size_t) frames * W);
     int still = 0;
     for (int f = 0; f < frames; f++) {
         core->runFrame(core);
         uint8_t* st = states + (size_t) f * W;
-        gb_music_state(core, st, crystal);
+        gb_music_state(core, st, gen2);
         if (f > 0 && !memcmp(st, st - W, W)) {
             if (++still >= 90) { printf("gbloop: still from frame %d - ended\n", f - 90); free(states); return; }
         } else still = 0;
@@ -1022,6 +1068,15 @@ static void cmdRomBlocks(const char* path) {
 }
 
 #ifdef HAVE_PK_COOP
+#ifdef HAVE_PK_FLIGHT
+// pk_flight's way to call the game (pk_flight_call_fn): mgba_dump's own pk_call.
+static int flightCall(struct mCore* c, uint32_t fn, const uint32_t args[4], uint32_t* r0) {
+    if (!pk_call(c, fn, args)) return 0;
+    if (r0) *r0 = pk_call_r0;
+    return 1;
+}
+#endif
+
 // pk_coop's way to call the game (pk_coop_call_fn): mgba_dump's own pk_call, r0 back, 0xFFFFFFFF if it never returned.
 static uint32_t coopCall(struct mCore* c, uint32_t fn, const uint32_t args[4]) {
     return pk_call(c, fn, args) ? pk_call_r0 : 0xFFFFFFFFu;
@@ -1336,9 +1391,14 @@ int main(int argc, char** argv) {
     }
 
     core->reset(core);
+#ifdef HAVE_PK_PERF
+    // PK_IDLE=1: idle loops found as the app finds them (pk_idle_detect); left out, mGBA's own table only, as every
+    // capture and boot script so far was made with.
+    pk_idle_detect(core, getenv("PK_IDLE") && atoi(getenv("PK_IDLE")));
+#endif
     fprintf(stderr, "mgba_dump: core ready (%ux%u, %d Hz)\n", w, h, core->frequency(core));
 
-    char line[512];
+    char line[8192];   // a scenic FLY route (`flightroute`) is one line
     while (fgets(line, sizeof(line), stdin)) {
         char* nl = strchr(line, '\n');
         if (nl) *nl = 0;
@@ -1352,6 +1412,55 @@ int main(int argc, char** argv) {
         if (!strcmp(cmd, "wait")) {
             sscanf(line, "%*s %d", &n);
             for (int i = 0; i < n; i++) runFrame();
+#if defined(HAVE_PK_WIDE) && defined(PK_WIDE_CACHE)
+        } else if (!strcmp(cmd, "widecache")) {
+            // widecache M: EXPAND's margin cache (pk_wide_cache: 0 off, 1 on, 2 every animated cell at once); `widecache`
+            // with no M prints how many frames came from it. A build with -DPK_WIDE_CACHE.
+            if (sscanf(line, "%*s %d", &n) == 1) pk_wide_cache(n);
+            printf("widecache: %d frames from the cache\n", pk_wide_cache_hits());
+#endif
+#ifdef HAVE_PK_WIDE
+        } else if (!strcmp(cmd, "widecrcs")) {
+            // widecrcs N: N frames, each printed as `widecrc FRAME HASH` (FNV-1a) of the whole EXPAND picture (the RGB of `wideon`'s
+            // window) - two runs of one script (the margin cache off and on) compared line by line.
+            sscanf(line, "%*s %d", &n);
+            for (int i = 0; i < n; i++) {
+                runFrame();
+                uint32_t c = 2166136261u;   // FNV-1a over the pixels
+                for (int j = 0; j < wideView.w * wideView.h; j++) c = (c ^ (wideOut[j] & 0xFFFFFF)) * 16777619u;
+                printf("widecrc %u %08X\n", core->frameCounter(core), c);
+            }
+#endif
+        } else if (!strcmp(cmd, "bench")) {
+            // bench N: N frames timed - wall clock and this process's CPU time (every thread) a frame, and the worst
+            // frame; what pk_perf.h's settings buy. Keys stay as they are (hold a direction first to walk).
+            sscanf(line, "%*s %d", &n);
+            static double walls[1 << 16];
+            if (n > (int) (sizeof(walls) / sizeof(walls[0]))) n = (int) (sizeof(walls) / sizeof(walls[0]));
+            struct timespec w0, w1, c0, c1;
+            clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &c0);
+            double total = 0, worst = 0;
+            for (int i = 0; i < n; i++) {
+                clock_gettime(CLOCK_MONOTONIC, &w0);
+                runFrame();
+                clock_gettime(CLOCK_MONOTONIC, &w1);
+                walls[i] = (w1.tv_sec - w0.tv_sec) * 1e3 + (w1.tv_nsec - w0.tv_nsec) / 1e6;
+                total += walls[i];
+                if (walls[i] > worst) worst = walls[i];
+            }
+            clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &c1);
+            double cpu = (c1.tv_sec - c0.tv_sec) * 1e3 + (c1.tv_nsec - c0.tv_nsec) / 1e6;
+            int over = 0;
+            for (int i = 0; i < n; i++) over += walls[i] > 2 * (total / n);
+            int idle = -1;
+            uint32_t loop = 0;
+            if (core->platform(core) == mPLATFORM_GBA) {
+                struct GBA* gba = (struct GBA*) core->board;
+                idle = gba->idleOptimization;
+                loop = gba->idleLoop;
+            }
+            printf("bench: %d frames, wall %.3f ms/frame (worst %.2f, %d over 2x avg), cpu %.3f ms/frame, idle mode %d loop %08X\n",
+                   n, n ? total / n : 0, worst, over, n ? cpu / n : 0, idle, loop);
         } else if (!strcmp(cmd, "keys")) {
             sscanf(line, "%*s %255s", arg1);
             core->setKeys(core, strcmp(arg1, "NONE") ? parseKeys(arg1) : 0);
@@ -1570,12 +1679,30 @@ int main(int argc, char** argv) {
             printf("gbpeek %x:%04x:", bank, addr);
             for (unsigned k = 0; k < cnt; k++) printf(" %02x", buf[k]);
             printf("\n");
+        } else if (!strcmp(cmd, "gbsram")) {
+            // gbsram BANK ADDR N: the cart's battery RAM, bank BANK's A000-BFFF, whatever the game has open (the app's
+            // cartRam reads): the boxes after a call that closed SRAM again.
+            unsigned bank = 0, addr = 0, cnt = 1;
+            sscanf(line, "%*s %x %x %x", &bank, &addr, &cnt);
+            struct GB* gb = core->platform(core) == mPLATFORM_GB ? core->board : NULL;   // NULL: not a Game Boy game
+            size_t at = (size_t) bank * 0x2000 + (addr - 0xA000);
+            printf("gbsram %x:%04x:", bank, addr);
+            for (unsigned k = 0; gb && k < cnt && gb->memory.sram && addr >= 0xA000 && at + k < gb->sramSize; k++) printf(" %02x", gb->memory.sram[at + k]);
+            printf("\n");
+        } else if (!strcmp(cmd, "gbwram")) {
+            // gbwram: C000-DFFF then FF80-FFFE over the bus, one hex line, flushed - for a harness that reads the game
+            // every frame through a pipe (the battle controls run against the running game: BrownLiveControlsTest).
+            printf("gbwram ");
+            for (unsigned a = 0xC000; a < 0xE000; a++) printf("%02x", core->busRead8(core, (uint16_t) a));
+            for (unsigned a = 0xFF80; a < 0xFFFF; a++) printf("%02x", core->busRead8(core, (uint16_t) a));
+            printf("\n");
+            fflush(stdout);
         } else if (!strcmp(cmd, "gbcallat")) {
             // gbcallat AT FN A B HL: the app's pkGbCallAt - Yellow's PC anywhere (Bankswitch into the PC tile's routine
             // from the overworld loop).
             unsigned at = 0, fn = 0, a = 0, b = 0, hl = 0;
             sscanf(line, "%*s %x %x %x %x %x", &at, &fn, &a, &b, &hl);
-            bool ok = pk_gb_call_at(core, (uint16_t) at, (uint16_t) fn, (uint8_t) a, (uint8_t) b, (uint16_t) hl, 2);
+            bool ok = pk_gb_call_at(core, (uint32_t) at, (uint16_t) fn, (uint8_t) a, (uint8_t) b, (uint16_t) hl, at > 0xFFFF ? 4 : 2);
             printf("gbcallat %04x -> %04x(a=%02x): %s\n", at, fn, a, ok ? "called" : "THE LOOP DIDN'T COME BY");
         } else if (!strcmp(cmd, "gbinject")) {
             // gbinject TRAMP BANK ADDR [AT]: make the game itself call BANK:ADDR from where it waits for the next frame,
@@ -1638,7 +1765,7 @@ int main(int argc, char** argv) {
         } else if (!strcmp(cmd, "gbloop")) {
             char what[16] = {0};
             sscanf(line, "%*s %d %15s", &n, what);
-            gb_loop(core, n, !strcmp(what, "crystal"));
+            gb_loop(core, n, !strcmp(what, "crystal") ? 1 : !strcmp(what, "gold") ? 2 : !strcmp(what, "polished") ? 3 : 0);
         } else if (!strcmp(cmd, "peek32")) {
             char a[64] = {0};
             sscanf(line, "%*s %63s", a);
@@ -1718,6 +1845,30 @@ int main(int argc, char** argv) {
             wideView = (struct PkWideView) { -n, 0, pk_wide_frame_w() + 2 * n, pk_wide_frame_h() };
             memset(&wideStats, 0, sizeof(wideStats));
             printf("wideon: ROM %08x %s, margin %d\n", crc, wideOn ? "known" : "NOT KNOWN (WIDE off)", n);
+        } else if (!strcmp(cmd, "widerow")) {
+            // A hack proven to keep a retail engine (RetailEngine.kt): its row as the app hands it to pk_wide.c, by the
+            // file's CRC32 - `scripts/gen_retail_engine.py --row HACK` prints the line. Then `wideon` as usual.
+            unsigned base = 0;
+            char list[2048] = { 0 };
+            int32_t row[PK_WIDE_ADDRS];
+            int count = 0;
+            if (sscanf(line, "%*s %x %2047s", &base, list) == 2) {
+                for (char* t = strtok(list, ","); t && count < PK_WIDE_ADDRS; t = strtok(NULL, ","))
+                    row[count++] = (int32_t) strtol(t, NULL, 16);
+            }
+            uint32_t crc = 0;
+            FILE* rf = fopen(romPath, "rb");
+            if (rf) {
+                fseek(rf, 0, SEEK_END);
+                long fsz = ftell(rf);
+                fseek(rf, 0, SEEK_SET);
+                uint8_t* fb = fsz > 0 ? malloc((size_t) fsz) : NULL;
+                if (fb && fread(fb, 1, (size_t) fsz, rf) == (size_t) fsz) crc = doCrc32(fb, (size_t) fsz);
+                free(fb);
+                fclose(rf);
+            }
+            int ok = pk_wide_add_derived(crc, base, row, count);
+            printf("widerow: ROM %08x on %08x's engine, %d values: %s\n", crc, base, count, ok ? "set" : "REFUSED");
         } else if (!strcmp(cmd, "widefuzz")) {
             // widefuzz N SEED: N frames of abuse for pk_wide - a random window each frame (empty, huge, far off) and
             // random bytes / pointers written over the RAM it reads (VMap, gMapHeader, the camera, object events,
@@ -1830,9 +1981,10 @@ int main(int argc, char** argv) {
             arg1[0] = 0;
             sscanf(line, "%*s %255s", arg1);
             int fs = pk_field_state(core, !strcmp(arg1, "run"), wildKeep >= 0 ? wildKeep : 100);
-            printf("fieldinfo: frame %u known %d locked %d battle %d text %d bike %d surf %d avatar %d\n",
+            printf("fieldinfo: frame %u known %d locked %d battle %d text %d bike %d surf %d avatar %d window %d\n",
                    core->frameCounter(core), !!(fs & PK_FIELD_KNOWN), !!(fs & PK_FIELD_LOCKED), !!(fs & PK_FIELD_BATTLE),
-                   !!(fs & PK_FIELD_TEXT), !!(fs & PK_FIELD_BIKE), !!(fs & PK_FIELD_SURF), !!(fs & PK_FIELD_AVATAR));
+                   !!(fs & PK_FIELD_TEXT), !!(fs & PK_FIELD_BIKE), !!(fs & PK_FIELD_SURF), !!(fs & PK_FIELD_AVATAR),
+                   !!(fs & PK_FIELD_WINDOW));
         } else if (!strcmp(cmd, "partnerself")) {
             // Co-op presence: this frame's pk_partner_self (map, fine position x16 + pixels, facing, mode, step count).
             if (!partnerOk) printf("partnerself: none (no field table: `wideon` first)\n");
@@ -2945,10 +3097,108 @@ int main(int argc, char** argv) {
             if (f && fread(buf, 1, sizeof(buf), f) == sizeof(buf)) pk_follower_set(buf, buf + 3072);
             else fprintf(stderr, "mgba_dump: follower: can't read %s\n", arg1);
             if (f) fclose(f);
+#ifdef HAVE_PK_FLIGHT
+        } else if (!strcmp(cmd, "flighton")) {
+            // flighton W0 W1 ... : pk_flight_configure with the words (hex or decimal; FlightFns.words() prints them)
+            static uint32_t words[PK_FLIGHT_WORDS];
+            int n = 0;
+            const char* q = line + strlen("flighton");
+            char* end;
+            while (n < PK_FLIGHT_WORDS) {
+                unsigned long v = strtoul(q, &end, 0);
+                if (end == q) break;
+                words[n++] = (uint32_t) v;
+                q = end;
+            }
+            pk_flight_set_call(flightCall);
+            pk_flight_configure(words, n);
+            printf("flight: configured %d of %d words\n", n, PK_FLIGHT_WORDS);
+        } else if (!strcmp(cmd, "flight")) {
+            // flight takeoff | land: waits (up to 60 frames) for a frame the game's code can be called on
+            sscanf(line, "%*s %255s", arg1);
+            if (!strcmp(arg1, "takeoff")) {
+                int r = PK_FLIGHT_NOT_NOW, waited = 0;
+                for (; waited < 60; waited++) {
+                    if (pk_call_safe(core)) { r = pk_flight_take_off(core); break; }
+                    runFrame();
+                }
+                printf("flight: takeoff %d (after %d frame(s))\n", r, waited);
+            } else if (!strcmp(arg1, "land")) {
+                pk_flight_land();
+                printf("flight: land asked\n");
+            }
+        } else if (!strcmp(cmd, "flightroute")) {
+            // flightroute DIRS: a string of D U L R (down, up, left, right), the scenic FLY's route
+            static uint8_t dirs[4096];
+            int n = 0;
+            for (const char* c = line + strlen("flightroute"); *c && n < 4096; c++)
+                if (*c == 'D' || *c == 'U' || *c == 'L' || *c == 'R') dirs[n++] = *c == 'D' ? 1 : *c == 'U' ? 2 : *c == 'L' ? 3 : 4;
+            printf("flight: route %d (%d steps)\n", pk_flight_route(dirs, n), n);
+        } else if (!strcmp(cmd, "flightarea")) {
+            // flightarea [G.N ...]: FLIGHT AREA's maps (decimal group.num), none = anywhere
+            static uint8_t bits[PK_FLIGHT_AREA_BYTES];
+            memset(bits, 0, sizeof bits);
+            int n = 0, g, m, used;
+            for (const char* q = line + strlen("flightarea"); sscanf(q, " %d.%d%n", &g, &m, &used) == 2; q += used, n++)
+                bits[((g << 8) | m) >> 3] |= (uint8_t) (1u << (m & 7));
+            pk_flight_set_area(n ? bits : NULL, n ? (int) sizeof bits : 0);
+            printf("flight: area %d map(s)\n", n);
+        } else if (!strcmp(cmd, "flightinfo")) {
+            char info[300];
+            pk_flight_info(core, info, sizeof(info));
+            printf("%s\n", info);
+#endif
+#ifdef HAVE_PK_GB_FOLLOW
+        } else if (!strcmp(cmd, "gbfollow")) {
+            // gbfollow CRC FILE: Crystal's FOLLOWER with the cart's CRC32 (hex) and its two 16 x 16 frames, 512 ARGB
+            // ints little-endian (FILE "-" = none); shown from then on, as the app does with FOLLOWER on
+            unsigned crc = 0;
+            sscanf(line, "%*s %x %255s", &crc, arg1);
+            pk_gb_follow_configure(crc);
+            static uint32_t px[512];
+            FILE* f = strcmp(arg1, "-") ? fopen(arg1, "rb") : NULL;
+            bool ok = f && fread(px, 4, 512, f) == 512;
+            if (f) fclose(f);
+            pk_gb_follow_set(ok ? px : NULL);
+            pk_gb_follow_show(1);
+            printf("gbfollow: crc %08x known %d icon %d\n", crc, pk_gb_follow_knows(crc), ok);
+        } else if (!strcmp(cmd, "gbfollowshow")) {
+            int on = 1;
+            sscanf(line, "%*s %d", &on);
+            pk_gb_follow_show(on);
+        } else if (!strcmp(cmd, "gbfollowinfo")) {
+            char info[200];
+            pk_gb_follow_info(info, sizeof(info));
+            printf("gbfollowinfo: %s\n", info);
+#endif
         } else if (!strcmp(cmd, "followinfo")) {
             char info[200];
             pk_follower_info(info, sizeof(info));
             printf("followinfo: %s\n", info);
+        } else if (!strcmp(cmd, "rideset")) {
+            // rideset FILE W: RIDE ON's vehicle - PK_RIDE_BYTES (three views, 1024 bytes each in OBJ tile order, the smoke,
+            // its places) then a 32-byte palette
+            static uint8_t buf[PK_RIDE_BYTES + 32];
+            int w = 32;
+            sscanf(line, "%*s %255s %d", arg1, &w);
+            FILE* f = fopen(arg1, "rb");
+            size_t n = f ? fread(buf, 1, (size_t) (PK_RIDE_BYTES + 32), f) : 0;
+            if (f) fclose(f);
+            if (n == (size_t) (PK_RIDE_BYTES + 32)) pk_ride_set(buf, buf + PK_RIDE_BYTES, w);
+            else fprintf(stderr, "mgba_dump: rideset: can't read %s\n", arg1);
+        } else if (!strcmp(cmd, "rideon")) {
+            int on = 0;
+            sscanf(line, "%*s %d", &on);
+            pk_ride_show(core, on);
+        } else if (!strcmp(cmd, "rideinfo")) {
+            char info[200];
+            pk_ride_info(info, sizeof(info));
+            printf("rideinfo: %s\n", info);
+        } else if (!strcmp(cmd, "menuwide")) {
+            // EXPAND MENUS: 1 = a menu screen's sides wide (its back layer carried on), 0 = plain black (the app's default).
+            int on = 0;
+            sscanf(line, "%*s %d", &on);
+            pk_wide_menu_bars(!on);
         } else if (!strcmp(cmd, "followon")) {
             int on = 0;
             sscanf(line, "%*s %d", &on);
@@ -2960,6 +3210,13 @@ int main(int argc, char** argv) {
             int havePal = sscanf(line, "%*s %79s", hex) == 1 && strlen(hex) == 64;
             for (int i = 0; havePal && i < 32; i++) { unsigned v; sscanf(hex + i * 2, "%2x", &v); pal[i] = (uint8_t) v; }
             printf("lookrefresh: %d\n", pk_look_refresh(core, havePal ? pal : NULL));
+        } else if (!strcmp(cmd, "battlemenu")) {
+            int mode = 0;
+            unsigned flags = 0;
+            sscanf(line, "%*s %d %x", &mode, &flags);
+            pk_battle_menu_hide(core, mode, flags);
+        } else if (!strcmp(cmd, "battlemenuinfo")) {
+            printf("battlemenuinfo: hidden %d sign %d\n", pk_battle_menu_hidden(), pk_battle_menu_sign_why());
         } else if (!strcmp(cmd, "tint")) {
             int tr = 256, tg = 256, tb = 256;
             sscanf(line, "%*s %d %d %d", &tr, &tg, &tb);
