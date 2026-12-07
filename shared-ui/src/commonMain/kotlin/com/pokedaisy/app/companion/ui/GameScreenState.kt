@@ -129,6 +129,10 @@ data class GameScreenFrames(
     val companionShown: Boolean, val portrait: PortraitLayout.Arrangement? = null,
 )
 
+/** Upright with the companion put away, how far the touch controls' strip drops toward the grip: 0 = where it was
+ * with the companion up, 1 = all the way. */
+const val HIDDEN_PAD_DROP = 0.6f
+
 fun gameScreenFrames(width: Int, height: Int, gameHeight: Int, gripHeight: Int,
                      side: SidePanelState, portrait: PortraitPanelState): GameScreenFrames {
     val w = width.coerceAtLeast(0)
@@ -152,7 +156,12 @@ fun gameScreenFrames(width: Int, height: Int, gameHeight: Int, gripHeight: Int,
         // Keep a hidden companion measured at its saved positive size so its navigation and scroll state survive.
         val visible = if (hidden) PortraitLayout.arrange(w, h, gameHeight, gripHeight, portrait.ratio,
             portrait.underGame, portrait.expand, portrait.padStrip) else a
-        return GameScreenFrames(rect(0, a.gameAreaBottom), rect(a.padTop, a.padBottom),
+        // Put away, the touch controls keep near where they were with the companion up: their strip's bottom goes only
+        // part of the way down ([HIDDEN_PAD_DROP]), not to the grip (their layout is anchored to the strip's bottom).
+        val (padTop, padBottom) = if (hidden && visible.padBottom > visible.padTop && a.padBottom > visible.padBottom)
+            visible.padTop to (visible.padBottom + (a.padBottom - visible.padBottom) * HIDDEN_PAD_DROP).toInt()
+        else a.padTop to a.padBottom
+        return GameScreenFrames(rect(0, a.gameAreaBottom), rect(padTop, padBottom),
             rect(visible.companionTop, visible.companionTop + visible.companionHeight), !hidden, a)
     }
     val a = side.arrange(w)
