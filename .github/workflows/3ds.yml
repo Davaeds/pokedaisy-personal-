@@ -40,6 +40,8 @@ concurrency:
 
 jobs:
   build:
+    # Lidor's repo only: the fork builds just the phone app (personal-build.yml).
+    if: github.repository == 'lidor30/pokedaisy'
     name: 3dsx and CIA
     runs-on: ubuntu-24.04
     permissions:
