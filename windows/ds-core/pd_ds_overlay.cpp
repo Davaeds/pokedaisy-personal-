@@ -1903,7 +1903,40 @@ bool overlay_open() { return companionShown; }
 
 bool overlay_menu_open() { return companionShown || quickShown; }
 
+bool dualOverlayOn = false;
+int dualOverlaySyncedSingle = -1, dualOverlaySyncedSwap = -1;
 void overlay_web(bool on) { webOn = on; }
+
+void overlay_dual_sync(bool active, bool hasDual, bool hostSingle, bool hostSwap, int& reqSingle, int& reqSwap)
+{
+    reqSingle = -1;
+    reqSwap = -1;
+    dualOverlayOn = active;
+    if (!hasDual) {
+        dualOverlaySyncedSingle = dualOverlaySyncedSwap = -1;
+        return;
+    }
+    const int curS = shell.settings.singleScreen ? 1 : 0;
+    const int curW = shell.settings.swapScreens ? 1 : 0;
+    if (dualOverlaySyncedSingle >= 0 && curS != dualOverlaySyncedSingle) reqSingle = curS;
+    else shell.settings.singleScreen = hostSingle;
+    if (dualOverlaySyncedSwap >= 0 && curW != dualOverlaySyncedSwap) reqSwap = curW;
+    else shell.settings.swapScreens = hostSwap;
+    dualOverlaySyncedSingle = shell.settings.singleScreen ? 1 : 0;
+    dualOverlaySyncedSwap = shell.settings.swapScreens ? 1 : 0;
+}
+
+bool overlay_dual_panel(std::vector<uint32_t>& pixels, int w, int h)
+{
+    if (w <= 0 || h <= 0) return false;
+    pixels.assign((size_t) w * h, 0xFF000000u);
+    pd_canvas c;
+    pd_canvas_init(&c, w, h, pixels.data());
+    shell.draw(&c, snapshot, companionGame != DsGame::Unsupported, map, icons);
+    return true;
+}
+
+void overlay_close_companion() { companionShown = false; }
 
 bool overlay_web_panel(std::vector<uint32_t>& pixels, int& w, int& h)
 {
@@ -2186,8 +2219,8 @@ void overlay_tick(int fieldBits)
 bool overlay_compose(std::vector<uint32_t>& frame, int& w, int& h)
 {
     if (shell.settings.showPerf) perf_tick();
-    if (!companionShown && !quickShown) {
-        // No overlay: the HUD alone goes over the field, on the top screen's own pixels.
+    if ((!companionShown || dualOverlayOn) && !quickShown) {
+        // No overlay on the game screen: the HUD alone goes over the field, on the top screen's own pixels.
         draw_hud(frame, w, h);
         if (shell.settings.showPerf) draw_perf(frame, w, h);
         // SAVE STATE / LOAD STATE close the ring: their answer still goes over the game for a moment.

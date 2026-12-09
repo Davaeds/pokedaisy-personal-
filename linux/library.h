@@ -107,6 +107,9 @@ void library_tick(void);
 void library_draw(struct pd_canvas *c);
 int library_covers(struct lib_cover *out, int max);
 void library_draw_top(struct pd_canvas *c, uint32_t clear);
+/* Second-screen showcase for dual-screen Linux hosts: draws the selected game's art/details or the PokéDaisy banner.
+ * When the selected game has a decoded cover ready, fills [coverOut] and sets [*hasCover] = true. */
+void library_draw_second(struct pd_canvas *c, struct lib_cover *coverOut, bool *hasCover);
 /* A menu or a question is up: the host darkens the covers too before library_draw_top. */
 bool library_dimmed(void);
 
