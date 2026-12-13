@@ -62,4 +62,13 @@ class Gen5QuickHatchTest {
         assertTrue(("IREO" to 0) in GEN5_QUICK_HATCH_CARTS)
         assertFalse(("IMWE" to 0) in GEN5_QUICK_HATCH_CARTS)
     }
+
+    @Test fun offeredOnRetailAndTheBoundlessBuildsItWasTriedOn() {
+        assertTrue(gen5QuickHatchOffered("IREO", 0, hack = false))
+        assertFalse(gen5QuickHatchOffered("IREO", 0, hack = true))
+        for (b in listOf(BoundlessBlack2.V1_0_9, BoundlessBlack2.DEFINITIVE, BoundlessBlack2.V1_1_0))
+            assertTrue(gen5QuickHatchOffered("IMWE", 0, hack = false, boundless = b))
+        assertFalse(gen5QuickHatchOffered("IMWE", 0, hack = false, boundless = BoundlessBlack2.V1_0))
+        assertFalse(gen5QuickHatchOffered("IMWE", 0, hack = false))
+    }
 }

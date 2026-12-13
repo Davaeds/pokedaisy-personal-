@@ -1084,7 +1084,8 @@ change to any of the places listed under "Where it's decided" updates its rows h
   White, Black 2 and White 2, any DS core: `hatchGen5Soon`): their step check hatches the first party Egg with no cycles left
   whatever the step counter says, so it's one write, the Egg's record in the save image in RAM with its friendship 0 and its
   checksum again (`gen4WithFriendship`). Played headless on Black 2 (an Egg at 0 cycles: "Oh?" and the hatch scene on the next
-  step, IS_EGG 0 and friendship 120 after; at 5 cycles, nothing). Not yet: Gen 4, the other languages, the DS hacks.
+  step, IS_EGG 0 and friendship 120 after; at 5 cycles, nothing). Boundless Black 2 v1.0.9, v1.1.0 and the Definitive
+  Edition too (`gen5QuickHatchOffered`, note 71), any DS core. Not yet: Gen 4, the other languages, the other DS hacks.
 - **Built-in cheats** (not a column): CHEATS > BUILT IN, INFINITE HP / INFINITE PP / MAX MONEY (`BuiltInCheats.kt`), written
   between frames while CHEATS is on (achievements pause). GBA: wherever the config maps gBattleMons / the money. DS (2026-12-13,
   English Black, White, Black 2 and White 2, not a hack on their header, any DS core: `BuiltInCheats.GEN5_CARTS`, `stepGen5`): the
@@ -1653,7 +1654,12 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     compare went in (0x28FF) and back out on all three. INSTANT TEXT: its ARM9 keeps Black 2's printer at 0x0202254E (the
     only one `findGen5` finds in its RAM); "A wild ... appeared!" printed in 2 frames with it, 12 (v1.0.9), 13 (v1.1.0) and
     14 (the Definitive Edition) without; on DSperate (`pk_ndsd_code_write`) the loads went in and out on all three, the
-    Definitive Edition's battle reaching its menu 15 frames sooner. Not tried, so off: its other builds.
+    Definitive Edition's battle reaching its menu 15 frames sooner. QUICK HATCH: Black 2's party in the save image (0x18E00)
+    and its step check; on each of the three the lead made an Egg at 0 cycles gave "Oh?" on the next step (on the Definitive
+    Edition the whole hatch scene, IS_EGG 0 and friendship 120 after), at 5 cycles nothing in two steps; the same on
+    DSperate on all three. WILD PIN stays off: the pins are offered from GUIDE > HERE and the HUD's WILD, which Boundless has
+    no guide data for (its zones' tables in RAM are Black 2's shape, its added species' ids past 709). Not tried, so off: its
+    other builds.
 72. The 3DS games (Azahar: the app's `n3ds` module, and the desktop's `libretro/n3ds` core for Windows, macOS and x86_64
     Linux with its companion in `linux/n3ds`; not on iOS, the Linux handhelds, the Switch or the 3DS homebrew;
     on for players in 1.7.0's beta, 2026-11-29; docs/3DS_GAMES_PLAN.md): Battle buttons = ONE SCREEN's corner buttons,
