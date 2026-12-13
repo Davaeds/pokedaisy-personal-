@@ -305,6 +305,9 @@ class GameOptionsTest {
         assertFalse(QuietPatches.dsBeepFind("IREO", 0, hack = true))
         assertFalse(QuietPatches.dsBeepFind("CPUE", 0, hack = false))   // Gen 4: not yet
         for (code in listOf("IRBO", "IRAO", "IREO", "IRDO")) assertTrue(QuietPatches.dsBeepFind(code, 0, hack = false))
+        for (b in listOf(BoundlessBlack2.V1_0_9, BoundlessBlack2.DEFINITIVE, BoundlessBlack2.V1_1_0))
+            assertTrue(QuietPatches.dsBeepFind("IMWE", 0, hack = false, boundless = b))
+        assertFalse(QuietPatches.dsBeepFind("IMWE", 0, hack = false, boundless = BoundlessBlack2.V1_0_8))
         val core = Core()
         val options = GameOptions(core, { true })
         try {
