@@ -1161,15 +1161,12 @@ class SettingsActivity : ComponentActivity() {
                 prefs.tabletopControlsBottom = it
                 revision++
             }.takeIf { prefs.foldSeen && !usesSecondScreen && prefs.foldMode != com.pokedaisy.app.companion.FoldMode.OFF },
-            // The buttons on the game screen that open it: the white edge tab and the HUD's COMPANION (BACK still does).
-            SettingRow(
-                tk("COMPANION BUTTON"), onOff(prefs.companionTab),
-                labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.COMPANION_TAB),
-                subtitle = "The game screen's buttons that open it",
-            ) {
-                prefs.companionTab = !prefs.companionTab
-                revision++
-            }.takeIf { !usesSecondScreen },
+            // The buttons that open it: the white edge tab, the HUD's COMPANION and a DS game's switch (BACK still does).
+            // Two screens keep the row for the DS switch on the second one.
+            com.pokedaisy.app.companion.ui.companionButtonRow(
+                prefs.companionButton, com.pokedaisy.app.companion.CompanionButton.entries,
+                { title, choices, current, onPick -> selector = Selector(title, choices, current) { onPick(it); revision++ } },
+            ) { prefs.companionButton = it },
             // Game and companion trade screens; the game picks it up on resume.
             SettingRow(tk("SWAP SCREENS"), onOff(Screens.swapped(this, prefs))) {
                 Screens.setSwapped(this, prefs, !Screens.swapped(this, prefs))

@@ -397,6 +397,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
      * edge tab ([SidePanel.openTabShown]), and a DS game's COMPANION / GAME SCREEN switch ([NdsBottomHost.switchShown],
      * [DsTouchPane]) - shown at all (Compose state: the HUD reads it). */
     private val companionButtonShown = androidx.compose.runtime.mutableStateOf(true)
+    /** COMPANION BUTTON's DS / 3DS switch ([com.pokedaisy.app.companion.CompanionButton.switchShown]), for [DsTouchPane]. */
+    private val companionSwitchShown = androidx.compose.runtime.mutableStateOf(true)
+
+    private fun applyCompanionButton(value: com.pokedaisy.app.companion.CompanionButton) {
+        companionButtonShown.value = value.topShown
+        companionSwitchShown.value = value.switchShown
+        if (::sidePanel.isInitialized && sidePanel.openTabShown != value.topShown) sidePanel.openTabShown = value.topShown
+        dsBottom?.switchShown = value.switchShown
+    }
 
     /** EXPAND's one-time offer is up on the companion ([CompanionSettings.expandOffer]). */
     private val expandOfferUp = androidx.compose.runtime.mutableStateOf(false)
@@ -2620,11 +2629,16 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             Prefs(this@PokeDaisyActivity).companionWindow = on
             runOnUiThread { sidePanel.setWindow(on) }
         }
-        override val companionTab get() =
-            if (::sidePanel.isInitialized && sidePanel.enabled) Prefs(this@PokeDaisyActivity).companionTab else null
-        override fun setCompanionTab(on: Boolean) {
-            Prefs(this@PokeDaisyActivity).companionTab = on
-            runOnUiThread { sidePanel.openTabShown = on; companionButtonShown.value = on; dsBottom?.switchShown = on }
+        // The side panel's edge tab / HUD button, or a DS / 3DS game's switch (the second display, the upright pane).
+        override val companionButton get() =
+            if (::sidePanel.isInitialized && sidePanel.enabled || dsBottom != null || dsOneScreen.value) Prefs(this@PokeDaisyActivity).companionButton else null
+        override val companionButtonChoices get() =
+            com.pokedaisy.app.companion.CompanionButton.entries.filter {
+                it != com.pokedaisy.app.companion.CompanionButton.BOTTOM_SCREEN_ONLY || romIsNds || romIs3ds
+            }
+        override fun setCompanionButton(value: com.pokedaisy.app.companion.CompanionButton) {
+            Prefs(this@PokeDaisyActivity).companionButton = value
+            runOnUiThread { applyCompanionButton(value) }
         }
         override fun setSwapScreens(on: Boolean) {
             Screens.setSwapped(this@PokeDaisyActivity, Prefs(this@PokeDaisyActivity), on)
@@ -3584,11 +3598,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         super.onResume()
         if (::touchControls.isInitialized) touchControls.resumeInputWindows()
         // COMPANION BUTTON may have changed in the top screen's Settings.
-        Prefs(this).companionTab.let { on ->
-            companionButtonShown.value = on
-            if (::sidePanel.isInitialized && sidePanel.openTabShown != on) sidePanel.openTabShown = on
-            dsBottom?.switchShown = on
-        }
+        applyCompanionButton(Prefs(this).companionButton)
         presentation?.let {
             SecondScreenHolder.open(this, it.display)
             it.watchBars()
@@ -4457,7 +4467,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (dsOneScreen.value) DsTouchPane(
             if (romPmdExplorers) Prefs(this).dsBottomCompanionPmd else Prefs(this).dsBottomCompanion,
             { on -> if (romPmdExplorers) Prefs(this).dsBottomCompanionPmd = on else Prefs(this).dsBottomCompanion = on },
-            companionButtonShown.value, companion,
+            companionSwitchShown.value, companion,
         )
         else companion()
     }
@@ -4788,7 +4798,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             ctx, companion,
             if (romPmdExplorers) Prefs(this).dsBottomCompanionPmd else Prefs(this).dsBottomCompanion,
             onSwitch = { on -> if (romPmdExplorers) Prefs(this).dsBottomCompanionPmd = on else Prefs(this).dsBottomCompanion = on },
-            place = Prefs(this).dsTouchPlace, switchShown = Prefs(this).companionTab, screen = screen, releaseTouch = { n3ds?.releaseTouch() ?: MgbaCore.pkNdsTouch(false, 0, 0) },
+            place = Prefs(this).dsTouchPlace, switchShown = Prefs(this).companionSwitch, screen = screen, releaseTouch = { n3ds?.releaseTouch() ?: MgbaCore.pkNdsTouch(false, 0, 0) },
         ).also { dsBottom = it; dsBottomBattle = DsBottomBattle() }
     }
 

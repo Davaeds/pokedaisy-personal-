@@ -136,6 +136,7 @@ internal val trSettings: Map<String, Tr> = mapOf(
     "BOTTOM SIDES" to Tr(ja = "したの りょうわき", fr = "CÔTÉS DU BAS", de = "SEITEN UNTEN", it = "LATI IN BASSO", es = "LADOS DE ABAJO", br = "LADOS DE BAIXO", pt = "LADOS DE BAIXO", ko = "하단 양쪽", zh = "下半屏两侧"),
     "ON GAME" to Tr(ja = "ゲームの うえ", fr = "SUR LE JEU", de = "AUF DEM SPIEL", it = "SUL GIOCO", es = "SOBRE EL JUEGO", br = "SOBRE O JOGO", pt = "SOBRE O JOGO", ko = "게임 위", zh = "在游戏画面上"),
     "COMPANION BUTTON" to Tr(ja = "コンパニオンの ボタン", fr = "BOUTON COMPAGNON", de = "ASSISTENTENTASTE", it = "PULSANTE COMPAGNO", es = "BOTÓN COMPAÑERO", br = "BOTÃO DO COMPANHEIRO", pt = "BOTÃO COMPANHEIRO", ko = "컴패니언 버튼", zh = "伴侣按钮"),
+    "BOTTOM SCREEN ONLY" to Tr(ja = "したの がめんだけ", fr = "ÉCRAN DU BAS SEUL", de = "NUR UNTERER BILDSCHIRM", it = "SOLO SCHERMO SOTTO", es = "SOLO PANTALLA INFERIOR", br = "SÓ TELA DE BAIXO", pt = "SÓ ECRÃ DE BAIXO", ko = "아래 화면만", zh = "仅下屏"),
     "SIDE PANEL" to Tr(ja = "サイドパネル", fr = "PANNEAU LATÉRAL", de = "SEITENLEISTE", it = "PANNELLO LATERALE", es = "PANEL LATERAL", br = "PAINEL LATERAL", pt = "PAINEL LATERAL", ko = "사이드 패널", zh = "侧边面板"),
     "UNDER GAME" to Tr(ja = "ゲームの した", fr = "SOUS LE JEU", de = "UNTER SPIEL", it = "SOTTO IL GIOCO", es = "BAJO EL JUEGO", br = "SOB O JOGO", pt = "SOB O JOGO", ko = "게임 아래", zh = "置于游戏下方"),
     "SCREEN" to Tr(ja = "がめん", fr = "ÉCRAN", de = "BILDSCHIRM", it = "SCHERMO", es = "PANTALLA", br = "TELA", pt = "ECRÃ", ko = "화면", zh = "屏幕"),

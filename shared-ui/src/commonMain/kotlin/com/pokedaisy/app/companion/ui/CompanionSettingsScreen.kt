@@ -1454,12 +1454,11 @@ private fun homeRows(
             }
         },
         s.tabletopControlsBottom?.let { bottom -> tabletopControlsRow(bottom) { s.setTabletopControlsBottom(it); changed() } },
-        // The buttons on the game screen that open it: the white edge tab and the HUD's COMPANION (BACK still does).
-        s.companionTab?.let { tab ->
-            SettingRow(
-                tk("COMPANION BUTTON"), onOff(tab),
-                labelBadge = NewFeatures.badge(NewFeatures.COMPANION_TAB), subtitle = "The game screen's buttons that open it",
-            ) { s.setCompanionTab(!tab); changed() }
+        // The buttons that open it: the white edge tab, the HUD's COMPANION and a DS game's switch (BACK still does).
+        s.companionButton?.let { button ->
+            companionButtonRow(button, s.companionButtonChoices, { title, choices, current, onPick ->
+                select(Selector(title, choices, current) { onPick(it); changed() })
+            }) { s.setCompanionButton(it) }
         },
         // Two screens: the game and the companion trade screens (this companion moves with them).
         SettingRow(tk("SWAP SCREENS"), onOff(s.swapScreens)) { s.setSwapScreens(!s.swapScreens); changed() }
