@@ -7567,7 +7567,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val fish = com.pokedaisy.app.companion.data.EasyFishing.dsFind(romCode, romRev, hackHeader)
         options.setDsFishFound(fish)
         // INSTANT TEXT: the Gen 5 carts' text printer, found in the ARM9 by its code (DsInstantText.findGen5).
-        dsGen5Text = !hackHeader && (romCode to romRev) in com.pokedaisy.app.companion.data.DsInstantText.GEN5_CARTS
+        dsGen5Text = com.pokedaisy.app.companion.data.DsInstantText.gen5Offered(romCode, romRev, hackHeader, boundless)
         Log.i("pokedaisy", "always catch: ${if (catchAll) "found (DS)" else "not found"}")
         dsQuickHatch = !hackHeader && (romCode to romRev) in com.pokedaisy.app.companion.data.GEN5_QUICK_HATCH_CARTS
         // CHEATS' BUILT IN: the Gen 5 carts' battle and money in RAM (BuiltInCheats.stepGen5); the engine's set again.

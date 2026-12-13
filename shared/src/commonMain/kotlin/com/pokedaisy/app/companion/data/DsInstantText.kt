@@ -38,6 +38,15 @@ object DsInstantText {
     /** The Gen 5 carts [findGen5] was played on (code to revision): USA / Europe. */
     val GEN5_CARTS = setOf("IRBO" to 0, "IRAO" to 0, "IREO" to 0, "IRDO" to 0)
 
+    /**
+     * Whether a Gen 5 game gets [findGen5]'s INSTANT TEXT: one of [GEN5_CARTS] off a hack's header ([hack]), or Boundless
+     * Black 2 ([boundless], its own code IMWE) on a build Black 2's helpers were tried on ([BoundlessBlack2.gen5QolProven]):
+     * its ARM9 keeps Black 2's printer at Black 2's address, the only one [findGen5] finds in its RAM. Played headless on
+     * v1.0.9, v1.1.0 and the Definitive Edition (2026-12-13): "A wild ... appeared!" in 2 frames instead of 12-14.
+     */
+    fun gen5Offered(code: String, rev: Int, hack: Boolean, boundless: BoundlessBlack2.Build? = null): Boolean =
+        !hack && (code to rev) in GEN5_CARTS || code == BoundlessBlack2.CODE && BoundlessBlack2.gen5QolProven(boundless)
+
     /** What [find] found: the bytes to change ([site]: their address; [original] / [patched]) and the routine of ours they
      * call (empty for Gen 5's, changed in place). */
     class Found(val site: Long, val original: ByteArray, val patched: ByteArray, val routine: ByteArray)

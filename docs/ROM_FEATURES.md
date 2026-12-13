@@ -996,7 +996,8 @@ change to any of the places listed under "Where it's decided" updates its rows h
     wait down (+0x1E) or prints as many letters a step as it says (+0x1B, or +0x1D while a flag is set), leaving the loop at any wait for a button,
     page break or control code; both loads become `movs r4, #0xFF` in place (Black 0x0201CFCA, White 0x0201CFE6, Black 2 0x0202254E, White 2
     0x0202257A; found by its code, no decomp). Played headless on Black 2: "Wild ... appeared!" in 2 frames (13 without), "Go! ...!" whole; the
-    other three carts' battle intros reached the menu with it in.
+    other three carts' battle intros reached the menu with it in. Boundless Black 2 v1.0.9, v1.1.0 and the Definitive Edition
+    (`DsInstantText.gen5Offered`, note 71): Black 2's printer at Black 2's address, the only one found.
 52. REUSABLE TMS on the Gen 4 DS games (2026-11-18, `DsReusableTms.kt`): LearnMoveToSlot's `if (!MoveIsHM(move)) Bag_TakeItem(...)`,
     its `bne` past the call made a `b` (`pk_nds_code_write`, checked twice a second like INSTANT TEXT's). In the static ARM9 of every
     HeartGold / SoulSilver / Platinum cart, one place each. Headless on HeartGold: the function called on the lead with TM01 and the
@@ -1649,8 +1650,10 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     when turned off on all three, and the ball caught (Lv 3 foes, caught without it too). LOW HP BEEP OFF: its overlay 168
     keeps the sound manager byte for byte at Black 2's address (0x021F1966's compare); on each of the three the lead at 3 HP
     into a wild battle started the low-HP sound player without the patch and not with it, at 24 HP neither; on DSperate the
-    compare went in (0x28FF) and back out on all three. Not tried, so
-    off: its other builds.
+    compare went in (0x28FF) and back out on all three. INSTANT TEXT: its ARM9 keeps Black 2's printer at 0x0202254E (the
+    only one `findGen5` finds in its RAM); "A wild ... appeared!" printed in 2 frames with it, 12 (v1.0.9), 13 (v1.1.0) and
+    14 (the Definitive Edition) without; on DSperate (`pk_ndsd_code_write`) the loads went in and out on all three, the
+    Definitive Edition's battle reaching its menu 15 frames sooner. Not tried, so off: its other builds.
 72. The 3DS games (Azahar: the app's `n3ds` module, and the desktop's `libretro/n3ds` core for Windows, macOS and x86_64
     Linux with its companion in `linux/n3ds`; not on iOS, the Linux handhelds, the Switch or the 3DS homebrew;
     on for players in 1.7.0's beta, 2026-11-29; docs/3DS_GAMES_PLAN.md): Battle buttons = ONE SCREEN's corner buttons,
