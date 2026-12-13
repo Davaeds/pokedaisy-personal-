@@ -99,6 +99,12 @@ object BoundlessBlack2 {
         /** How many [newMachines] records there are and each one's size: 25 of 6 bytes until v1.1.0's 100 of 8. */
         val machineCount: Int = NEW_MACHINE_COUNT,
         val machineStride: Int = 6,
+        /**
+         * Whether the Gen 5 helpers that act on Black 2's own code or RAM at Black 2's addresses were tried headless on this
+         * build ([gen5QolProven]; each helper's gate says what it proved): [V1_0_9], [DEFINITIVE] and [V1_1_0] so far, as
+         * another build's code may have moved under the same header.
+         */
+        val gen5Qol: Boolean = false,
     ) {
         /** "B2DEXEXT" as the game loaded its block: [dexData] - 0x100 ([Gen5ExtraDex]). Another copy 0x80 before the
          * bits is written only by its save code, so it's missing until the player saves in a session (both builds,
@@ -145,7 +151,7 @@ object BoundlessBlack2 {
      */
     val DEFINITIVE = Build("Definitive Edition v1.0.9", DEFINITIVE_SHA1, 0x4D66F901L, chart = 0xADD26, newSpecies = 0xA3E46,
         itemIconGaps = 0xB07C4, itemIconGapCount = 287, newMachines = 0xB0B52, itcmInArm9 = 0xBBBB4, ramShift = 0x74,
-        arm9Size = 0x93D90L, crcFrom = 0x4000)
+        arm9Size = 0x93D90L, crcFrom = 0x4000, gen5Qol = true)
     /**
      * The Overworld Encounters add-on (by Background_Border_33, who made [DEFINITIVE]; a BPS over the clean English v1.0.9,
      * CRC32 362B6CC1 in, DE403FEA out): wild Pokemon walking the grass, on v1.0.9's code. Its stored ARM9 is 0x91564
@@ -159,7 +165,7 @@ object BoundlessBlack2 {
         itemIconGaps = 0xB07C4, itemIconGapCount = 287, newMachines = 0xB0B52, itcmInArm9 = 0xBBBB4, ramShift = 0x74,
         arm9Size = 0x91564L)
     val V1_0_9 = Build("v1.0.9", V1_0_9_SHA1, 0xE9603220L, chart = 0xADD26, newSpecies = 0xA3E46, itemIconGaps = 0xB07C4,
-        itemIconGapCount = 287, newMachines = 0xB0B52, itcmInArm9 = 0xBBBB4, ramShift = 0x74, arm9Size = 0x902A4L)
+        itemIconGapCount = 287, newMachines = 0xB0B52, itcmInArm9 = 0xBBBB4, ramShift = 0x74, arm9Size = 0x902A4L, gen5Qol = true)
     /**
      * v1.0.10 (the hack's own xdelta over the clean cart; its site lists the patched SHA-256 0461a6c1...): the added code
      * rebuilt again under the same header, its stored ARM9 0x910A4 bytes ([arm9Size], CRC32 11BBA091), 0xC4DDC unpacked
@@ -194,7 +200,7 @@ object BoundlessBlack2 {
      */
     val V1_1_0 = Build("v1.1.0", V1_1_0_SHA1, 0x33D61749L, chart = 0xAEAAA, newSpecies = 0xA4462, itemIconGaps = 0xB19AC,
         itemIconGapCount = 211, newMachines = 0xB1CBA, itcmInArm9 = 0xBE294, ramShift = 0xD34, arm9Size = 0x920A4L,
-        arm9Offset = 0x1D176000L, machineCount = 100, machineStride = 8)
+        arm9Offset = 0x1D176000L, machineCount = 100, machineStride = 8, gen5Qol = true)
     /**
      * Background_Border_33's Definitive Edition again, now over v1.1.0: v1.1.0's header place for its ARM9 (0x1D176000), 0x96790
      * bytes (CRC32 7685FF09 over all of them); unpacked 0xCB118 bytes, v1.1.0's 0xC62BC with eight more autoload blocks after
@@ -242,6 +248,9 @@ object BoundlessBlack2 {
     val UNSUPPORTED_BUILD: String get() =
         "this Boundless Black 2 build isn't supported: ${BUILDS.filter { it !== DEFINITIVE && it !== OVERWORLD && it !== DEFINITIVE_V1_1_0 }.joinToString(", ") { it.version }}, " +
             "the Definitive Edition and the Overworld Encounters add-on are (PATCH A ROM makes ${V1_1_0.version} from a clean Black 2)"
+
+    /** Whether [build] is one the Gen 5 helpers were tried headless on ([Build.gen5Qol]). */
+    fun gen5QolProven(build: Build?): Boolean = build?.gen5Qol == true
 
     /** Whether [read] (cart offset, length) is one of its builds ([buildOf]). */
     fun matches(read: (Long, Int) -> ByteArray?): Boolean = buildOf(read) != null

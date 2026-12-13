@@ -7554,7 +7554,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // ALWAYS CATCH: the Gen 5 carts' battle catch routine, patched natively (AlwaysCatch.dsFind); hacks on a retail
         // header only once their code is proven the retail cart's.
         val hackHeader = romData?.let { com.pokedaisy.app.companion.data.DsWildRates.isBattleHack(it.toOkioPath(), romCode) } ?: true
-        val catchAll = com.pokedaisy.app.companion.data.AlwaysCatch.dsFind(romCode, romRev, hackHeader)
+        // Boundless Black 2 (its own code): the builds Black 2's helpers were tried on (BoundlessBlack2.gen5QolProven).
+        val boundless = if (romCode == com.pokedaisy.app.companion.data.BoundlessBlack2.CODE) {
+            romData?.let { com.pokedaisy.app.companion.data.BoundlessBlack2.buildOf(it.toOkioPath()) }
+        } else null
+        val catchAll = com.pokedaisy.app.companion.data.AlwaysCatch.dsFind(romCode, romRev, hackHeader, boundless)
         options.setDsCatchFound(catchAll)
         // LOW HP BEEP OFF: the Gen 5 carts' battle sound manager, patched natively (QuietPatches.dsBeepFind).
         val quiet = com.pokedaisy.app.companion.data.QuietPatches.dsBeepFind(romCode, romRev, hackHeader)

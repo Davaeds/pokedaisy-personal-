@@ -280,6 +280,12 @@ class GameOptionsTest {
         assertFalse(AlwaysCatch.dsFind("IREO", 0, hack = true))
         assertFalse(AlwaysCatch.dsFind("IPKE", 0, hack = false))   // Gen 4: not yet
         for (code in listOf("IRBO", "IRAO", "IREO", "IRDO")) assertTrue(AlwaysCatch.dsFind(code, 0, hack = false))
+        // Boundless Black 2: only the builds it was tried on.
+        assertTrue(AlwaysCatch.dsFind("IMWE", 0, hack = false, boundless = BoundlessBlack2.V1_0_9))
+        assertTrue(AlwaysCatch.dsFind("IMWE", 0, hack = false, boundless = BoundlessBlack2.DEFINITIVE))
+        assertTrue(AlwaysCatch.dsFind("IMWE", 0, hack = false, boundless = BoundlessBlack2.V1_1_0))
+        assertFalse(AlwaysCatch.dsFind("IMWE", 0, hack = false, boundless = BoundlessBlack2.V1_0_10))
+        assertFalse(AlwaysCatch.dsFind("IMWE", 0, hack = false))
         val core = Core()
         val options = GameOptions(core, { true })
         try {
