@@ -1125,7 +1125,10 @@ object PokeDaisyHost {
                         gameBoy = gameBoy)
                 } else if (nds && !blocked) {
                     val hack = com.pokedaisy.app.companion.data.DsWildRates.expShareUnproven(romPath.toPath(), code.orEmpty(), revision)
-                    val exp = com.pokedaisy.app.companion.data.ExpShare.dsFind(code.orEmpty(), revision, hack = hack)
+                    val boundless = if (code == com.pokedaisy.app.companion.data.BoundlessBlack2.CODE) {
+                        com.pokedaisy.app.companion.data.BoundlessBlack2.buildOf(romPath.toPath())
+                    } else null
+                    val exp = com.pokedaisy.app.companion.data.ExpShare.dsFind(code.orEmpty(), revision, hack = hack, boundless = boundless)
                     currentOptions.setExpFound(exp)
                     currentOptions.settingsChanged(currentSettings)
                     syncDsOptions()
