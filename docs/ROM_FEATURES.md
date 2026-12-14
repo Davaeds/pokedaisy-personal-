@@ -88,7 +88,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Blaze Black 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Volt White 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Black 2 251 Edition (DS) | 2.1 ¹⁰⁶ | ✅ ¹⁰⁶ | ✅ ²⁷ | — | ✅ ⁷⁵ | ✅ ¹⁰⁶ | ✅ ¹⁰⁶ | — | ✅ ¹⁴ | ◐ ¹⁴ | ✅ ¹⁰⁶ | ✅ ¹⁰⁶ | ✅ ¹⁶ | n/a | ✅ ¹⁰⁶ | — | — | — ³⁶ | — |
-| Boundless Black 2 (DS) | 1.0, 1.0.8, 1.0.9, 1.0.10, 1.1.0, Definitive (1.0.9, 1.1.0), Overworld Encounters | ✅ ⁷¹ | ✅ ⁷¹ | — | ✅ ⁷⁵ | ◐ ⁷¹ | ✅ ⁷¹ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | ✅ ⁷¹ | — | n/a | — | — | — | — | — |
+| Boundless Black 2 (DS) | 1.0, 1.0.8, 1.0.9, 1.0.10, 1.1.0, Definitive (1.0.9, 1.1.0), Overworld Encounters | ✅ ⁷¹ | ✅ ⁷¹ | — | ✅ ⁷⁵ | ◐ ⁷¹ | ✅ ⁷¹ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | ✅ ⁷¹ | — | n/a | ◐ ⁷¹ | — | — | — | — |
 | X / Y (3DS, Android + computers) | USA | ✅ ⁷² | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
 | Omega Ruby / Alpha Sapphire (3DS, Android + computers) | USA rev 2 | ✅ ⁷² | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
 | Sun / Moon (3DS, Android + computers) | USA | ✅ ⁷² | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
@@ -1697,6 +1697,16 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     waits for it). Played headless on melonDS on all four with the Definitive Edition's save, the lead made a KADABRA:
     CHECK named its trade target (and none for the save's own lead), START played the scene, the field came back with the lead
     evolved, the ITCM window the cart's byte for byte and the X menu opening. melonDS only (the job caller).
+    SHINY ODDS and SHINY ALERT (2026-12-14) on v1.0.9 and v1.1.0 (`BoundlessBlack2.shinyOddsProven`): its battle is set up
+    as Black 2's (the battle overlay 167's proc, its work NULL for the frames before the battle copies the parties, a wild
+    setup's competitor 0 party at +0x28), so Black 2's roller (`ShinyOdds.DsRoller`) runs it unchanged. Played headless on
+    the Definitive Edition's save, the same walk into Route 19's grass on melonDS and DSperate: in the window the foe's
+    record (one of the hack's added species) was given a shiny personality the roller's way (nature, low byte and bits 16 /
+    31 kept, blocks moved and encrypted again) and the battle drew it in its shiny colours, the same battle left alone drew
+    it plain. Its walking wild Pokemon (v1.1.0's and the Definitive Editions') are set up as a trainer's battle, which the
+    roller and SHINY ALERT leave alone; the Definitive Editions stay off (no wild battle of theirs met headless). NO HMS
+    NEEDED stays off: its code is built to run at 0x01FFFC00 with its arguments at 0x01FFFF00, the hack's live code on all
+    four builds; moving it needs the stub built for another place and that place checked unused in battles and menus.
 72. The 3DS games (Azahar: the app's `n3ds` module, and the desktop's `libretro/n3ds` core for Windows, macOS and x86_64
     Linux with its companion in `linux/n3ds`; not on iOS, the Linux handhelds, the Switch or the 3DS homebrew;
     on for players in 1.7.0's beta, 2026-11-29; docs/3DS_GAMES_PLAN.md): Battle buttons = ONE SCREEN's corner buttons,

@@ -1062,4 +1062,14 @@ class BoundlessBlack2Test {
         for (f in listOf(rom, rom108, rom1010, romOverworld).filter { it.isFile })
             assertFalse(f.name, DsWildRates.cartFeatures(f.toOkioPath(), BoundlessBlack2.CODE, 0).tradeEvo)
     }
+
+    @Test
+    fun `SHINY ODDS on the builds it was tried on`() {
+        // Headless on v1.0.9 and v1.1.0: a grass foe rewritten in the battle's setup and drawn in its shiny colours.
+        assertTrue(BoundlessBlack2.shinyOddsProven(BoundlessBlack2.V1_0_9))
+        assertTrue(BoundlessBlack2.shinyOddsProven(BoundlessBlack2.V1_1_0))
+        for (b in BoundlessBlack2.BUILDS - BoundlessBlack2.V1_0_9 - BoundlessBlack2.V1_1_0)
+            assertFalse(b.version, BoundlessBlack2.shinyOddsProven(b))
+        assertFalse(BoundlessBlack2.shinyOddsProven(null))
+    }
 }

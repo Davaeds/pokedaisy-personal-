@@ -254,6 +254,12 @@ object BoundlessBlack2 {
     /** Whether [build] is one the Gen 5 helpers were tried headless on ([Build.gen5Qol]). */
     fun gen5QolProven(build: Build?): Boolean = build?.gen5Qol == true
 
+    /** Whether SHINY ODDS (and so SHINY ALERT) runs on [build]: Black 2's own way in ([ShinyOdds.DsRoller]), whose window
+     * and wild setup the hack keeps; tried headless on [V1_0_9] and [V1_1_0], a grass foe made shiny and drawn in its
+     * shiny colours. Not the Definitive Editions yet: their wild Pokemon walk the grass and their battles are set up as a
+     * trainer's, which the roller leaves alone, and no wild battle of theirs was met headless. */
+    fun shinyOddsProven(build: Build?): Boolean = build === V1_0_9 || build === V1_1_0
+
     /** Whether [read] (cart offset, length) is one of its builds ([buildOf]). */
     fun matches(read: (Long, Int) -> ByteArray?): Boolean = buildOf(read) != null
 

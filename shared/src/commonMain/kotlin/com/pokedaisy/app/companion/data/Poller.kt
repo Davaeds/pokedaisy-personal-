@@ -1360,10 +1360,13 @@ class TelemetrySampler {
 
     /** A DS cart's SHINY ODDS: one it was checked on ([ShinyOdds.DS_VERIFIED]), the retail engine only (not Origin HeartGold's,
      * Heartfelt Gold's or Sacred Gold / Storm Silver's - hg-engine and Drayano's, under the US HeartGold / SoulSilver header -
-     * nor Renegade Platinum / the Redux builds, whose shiny rules are their own). */
+     * nor Renegade Platinum / the Redux builds, whose shiny rules are their own), and Boundless Black 2's builds
+     * [BoundlessBlack2.shinyOddsProven] names. */
     private val dsShinyTarget: ShinyOdds.DsTarget?
         get() {
-            if (dsOrigin || dsHeartfelt || dsSacredGold || dsRenegade || dsRedux || dsBlaze || dsBoundless || "$dsGameCode$dsRevision" !in ShinyOdds.DS_VERIFIED) return null
+            if (dsOrigin || dsHeartfelt || dsSacredGold || dsRenegade || dsRedux || dsBlaze) return null
+            // Boundless Black 2 (its own header, Black 2's battle setup) on the builds it was tried on; other carts by header.
+            if (if (dsBoundless) !BoundlessBlack2.shinyOddsProven(BoundlessBlack2.build) else "$dsGameCode$dsRevision" !in ShinyOdds.DS_VERIFIED) return null
             // By the game's kind: the other generation's config can be left over from an earlier cart.
             return if (kind.isGen5) gen5Cfg?.battle?.let { ShinyOdds.DsTarget(gen5 = true, systemPtr = it.gameSystemPtr, battleOverlay = it.battleOverlay) }
                 else gen4Cfg?.battle?.let { ShinyOdds.DsTarget(gen5 = false, systemPtr = it.fieldSystemPtr, battleTemplate = it.battleTemplate) }
