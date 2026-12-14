@@ -1051,4 +1051,15 @@ class BoundlessBlack2Test {
         for (f in listOf(rom, rom108, rom1010, romOverworld).filter { it.isFile })
             assertFalse(f.name, DsWildRates.cartFeatures(f.toOkioPath(), BoundlessBlack2.CODE, 0).bag)
     }
+
+    @Test
+    fun `the cart - TRADE EVOS on the builds it was tried on`() {
+        assumeTrue("no Boundless Black 2 v1.0.9 ROM at $rom109", rom109.isFile)
+        // Headless on melonDS (the four builds): a KADABRA in the lead got its trade target from CHECK, START played the
+        // evolution scene, the field came back with the ITCM window put back.
+        for (f in listOf(rom109, romDefinitive, rom110, romDefinitive110).filter { it.isFile })
+            assertTrue(f.name, DsWildRates.cartFeatures(f.toOkioPath(), BoundlessBlack2.CODE, 0).tradeEvo)
+        for (f in listOf(rom, rom108, rom1010, romOverworld).filter { it.isFile })
+            assertFalse(f.name, DsWildRates.cartFeatures(f.toOkioPath(), BoundlessBlack2.CODE, 0).tradeEvo)
+    }
 }

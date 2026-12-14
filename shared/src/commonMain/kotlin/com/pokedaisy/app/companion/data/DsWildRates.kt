@@ -76,13 +76,15 @@ object DsWildRates {
      * ([BoundlessBlack2.Build.gen5Qol]: v1.0.9, v1.1.0 and both Definitive Editions). Its Pokémon setter is a jump into
      * its own code (pk_nds_call.cpp's BOUNDLESS_BLACK2_ITEMS), its helper's arguments sit in the ITCM window the core
      * puts back ([BoundlessBlack2.ITCM_KEEP_LEN]), and its items' data for [DsBag.effect]'s items is Black 2's byte for
-     * byte (all four builds).
+     * byte (all four builds). TRADE EVOS on the same builds: its evolution check is a jump into its own code that keeps
+     * Black 2's arguments and rule for a trade (pk_nds_call.cpp's BOUNDLESS_BLACK2_EVO), the trade evolutions of its
+     * evolution table Black 2's (methods 5 to 7) plus its added ones.
      */
     private fun boundlessFeatures(path: Path?): DsCartFeatures {
         val build = path?.let { p -> runCatching { BoundlessBlack2.buildOf(p) }.getOrNull() }
         val proven = BoundlessBlack2.gen5QolProven(build)
         // The POKéMON CENTER, TMs and party order weren't tried on it: off ([DsCartFeatures.center]).
-        return DsCartFeatures(bag = proven, bagGen5 = proven, center = false)
+        return DsCartFeatures(bag = proven, bagGen5 = proven, tradeEvo = proven, center = false)
     }
 
     /** EXP SHARE's answer for [ExpShare.dsFind]'s `hack`: a hack on a retail header whose battle EXP code isn't proven the

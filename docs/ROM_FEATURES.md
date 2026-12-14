@@ -1688,8 +1688,15 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     Edition's save: a Potion took the lead from 5 HP to its 24 and left the bag, a second answered no effect; an Antidote
     cleared its poison and an Ether gave its first move 10 PP; GIVE of a POKé BALL and TAKE back; the ITCM window the cart's
     byte for byte after each, and the X menu and walking went on. melonDS only (the jobs need its function caller). Not
-    tried: an in-game save after it, the battle's bag after it. Not yet: TRADE EVOS and NO HMS NEEDED (the trade job's code
-    and NO HMS NEEDED's resident code would need ITCM room the hack's code fills).
+    tried: an in-game save after it, the battle's bag after it.
+    TRADE EVOS (2026-12-14) on the same four builds: its evolution table keeps Black 2's trade evolutions (methods 5 to 7)
+    and adds its own (16 with an item held, 9 plain, 2 for a given partner), and its evolution check (0x02020788) is a jump
+    into its added code that takes Black 2's arguments and runs Black 2's rule for the trade's method class, so the job's
+    table is Black 2's with that hook as its word (`BOUNDLESS_BLACK2_EVO`). The job's code and arguments sit in the kept
+    window (0x01FFC680 .. 0x01FFCE00 and after), which the core puts back once the scene's event is gone (`restoreKept`
+    waits for it). Played headless on melonDS on all four with the Definitive Edition's save, the lead made a KADABRA:
+    CHECK named its trade target (and none for the save's own lead), START played the scene, the field came back with the lead
+    evolved, the ITCM window the cart's byte for byte and the X menu opening. melonDS only (the job caller).
 72. The 3DS games (Azahar: the app's `n3ds` module, and the desktop's `libretro/n3ds` core for Windows, macOS and x86_64
     Linux with its companion in `linux/n3ds`; not on iOS, the Linux handhelds, the Switch or the 3DS homebrew;
     on for players in 1.7.0's beta, 2026-11-29; docs/3DS_GAMES_PLAN.md): Battle buttons = ONE SCREEN's corner buttons,

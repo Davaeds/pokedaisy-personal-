@@ -654,16 +654,40 @@ const EvoFns5 WHITE_EVO = {
     },
 };
 
-const EvoFns5* evoFns5For(const PkNdsFieldGame* game)
+// Boundless Black 2 (Black 2's header): Black 2's, but its own code hooks the evolution check's head (`bx pc` into an
+// ARM jump to its added code, which keeps the arguments and runs Black 2's rule for the trade's method class), so that
+// hook is the check's word.
+const EvoFns5 BOUNDLESS_BLACK2_EVO = {
+    BLACK2_EVO.evo,
+    {
+        {0x02016CB4, 0xB082B5F8}, {0x02016AEC, 0x47706181}, {0x02016D68, 0x69006008}, {0x021B870C, 0xB081B518},
+        {0x020193A4, 0x4A0AB5F8}, {0x02019494, 0x4A0AB5F8}, {0x021B878C, 0xB081B518}, {0x02016A98, 0x6880B508},
+        {0x0201CCF8, 0x1C05B570}, {0x02020788, 0x46C04778},
+    },
+};
+
+bool evo5CodeHolds(const PkNdsCallMemory& mem, const EvoFns5* ev)
+{
+    for (const auto& c : ev->code)
+        if (c.addr && rd32(mem, c.addr) != c.word) return false;
+    return true;
+}
+
+// The running cart's table whose code words are in its memory (Black 2's, else Boundless Black 2's); null when none holds.
+const EvoFns5* evoFns5In(const PkNdsCallMemory& mem, const PkNdsFieldGame* game)
 {
     if (!game || game->gen != 5) return nullptr;
+    const EvoFns5* ev = nullptr;
     switch (game->callSet) {
-    case 3: return &BLACK_EVO;
-    case 4: return &WHITE_EVO;
-    case 5: return &BLACK2_EVO;
-    case 6: return &WHITE2_EVO;
+    case 3: ev = &BLACK_EVO; break;
+    case 4: ev = &WHITE_EVO; break;
+    case 5: ev = &BLACK2_EVO; break;
+    case 6: ev = &WHITE2_EVO; break;
     default: return nullptr;
     }
+    if (evo5CodeHolds(mem, ev)) return ev;
+    if (ev == &BLACK2_EVO && evo5CodeHolds(mem, &BOUNDLESS_BLACK2_EVO)) return &BOUNDLESS_BLACK2_EVO;
+    return nullptr;
 }
 
 static_assert(PK_NDS_EVO_ADDR + sizeof(PK_NDS_EVO5_CODE) <= PK_NDS_EVO_ARGS, "the Gen 5 evolution helper runs into its arguments");
@@ -1314,10 +1338,9 @@ static int gen5Action(const PkNdsCallMemory& mem, const PkNdsFieldGame* game, co
         return postGen5(mem, f, gs, o, false);
     }
     case PK_NDS_ACTION_TRADE_EVO: {
-        const EvoFns5* ev = evoFns5For(game);
+        const EvoFns5* ev = evoFns5In(mem, game);
         if (!ev) return 0;
-        for (const auto& c : ev->code)
-            if (c.addr && rd32(mem, c.addr) != c.word) return 0;
+        if (ev == &BOUNDLESS_BLACK2_EVO && keepBytes.empty()) return 0;   // its ITCM is its code: only with the window kept
         // A hack's own code in the ITCM: only inside the window put back after the scene (restoreKept waits for it).
         if (!keepBytes.empty() && (keepAddr > PK_NDS_EVO_ADDR || keepAddr + keepBytes.size() < PK_NDS_EVO_ARGS + sizeof(PkNdsEvo5))) return 0;
         PkNdsEvo5 req = ev->evo;
