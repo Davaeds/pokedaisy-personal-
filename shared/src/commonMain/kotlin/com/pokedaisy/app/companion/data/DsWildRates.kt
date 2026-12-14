@@ -10,6 +10,9 @@ data class DsCartFeatures(
     val bagGen5: Boolean = false,
     val hmFree: Boolean = false,
     val tradeEvo: Boolean = false,
+    /** The POKéMON CENTER, TMs from the bag and party / move order ([DsCenter]): where the bag was proved, unless a cart's
+     * own row says they weren't tried there (Boundless Black 2). */
+    val center: Boolean = bag,
 )
 
 /**
@@ -50,6 +53,7 @@ object DsWildRates {
      */
     fun cartFeatures(path: Path?, code: String, revision: Int?): DsCartFeatures {
         if (code.isEmpty()) return DsCartFeatures()
+        if (code == BoundlessBlack2.CODE) return boundlessFeatures(path)
         val proven = path?.takeIf { isBattleHack(it, code) }?.let { p ->
             DsRetailCode.proof(p, code, revision).also { Logs.i("DS hack on $code's header, ${it.report}") }.helpers
         }
@@ -65,6 +69,20 @@ object DsWildRates {
                 !(code == OriginHeartGold.CODE && path != null && OriginHeartGold.matches(path)),
             tradeEvo = DsTradeEvo.proved(code, revision) && ok(DsHelper.EVO),
         )
+    }
+
+    /**
+     * Boundless Black 2 (its own header, Black 2's code): the bag's USE / GIVE / TAKE on the builds it was tried on
+     * ([BoundlessBlack2.Build.gen5Qol]: v1.0.9, v1.1.0 and both Definitive Editions). Its Pokémon setter is a jump into
+     * its own code (pk_nds_call.cpp's BOUNDLESS_BLACK2_ITEMS), its helper's arguments sit in the ITCM window the core
+     * puts back ([BoundlessBlack2.ITCM_KEEP_LEN]), and its items' data for [DsBag.effect]'s items is Black 2's byte for
+     * byte (all four builds).
+     */
+    private fun boundlessFeatures(path: Path?): DsCartFeatures {
+        val build = path?.let { p -> runCatching { BoundlessBlack2.buildOf(p) }.getOrNull() }
+        val proven = BoundlessBlack2.gen5QolProven(build)
+        // The POKéMON CENTER, TMs and party order weren't tried on it: off ([DsCartFeatures.center]).
+        return DsCartFeatures(bag = proven, bagGen5 = proven, center = false)
     }
 
     /** EXP SHARE's answer for [ExpShare.dsFind]'s `hack`: a hack on a retail header whose battle EXP code isn't proven the

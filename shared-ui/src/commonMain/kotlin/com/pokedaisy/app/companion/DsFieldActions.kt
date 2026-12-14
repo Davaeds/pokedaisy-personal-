@@ -149,8 +149,8 @@ open class DsFieldActions(
     }
 
     /** The POKéMON CENTER ([DsCenter]): plain RAM writes, so on every DS core. Only on the carts the bag's jobs were proved on
-     * and the hacks whose code is theirs ([DsCartFeatures.bag]): another engine may keep its records another way. */
-    fun canCenter(): Boolean = running() && cartFeatures().bag && DsCenter.supported(snapshot().game)
+     * and the hacks whose code is theirs ([DsCartFeatures.center]): another engine may keep its records another way. */
+    fun canCenter(): Boolean = running() && cartFeatures().center && DsCenter.supported(snapshot().game)
 
     /** HEAL THE PARTY, between frames with the field free. */
     fun centerHeal(done: (CenterResult) -> Unit) = centerJob(done) { calls -> DsCenter.heal(snapshot().game, calls, fieldState()) }

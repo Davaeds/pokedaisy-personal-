@@ -206,7 +206,7 @@ object BoundlessBlack2 {
      * bytes (CRC32 7685FF09 over all of them); unpacked 0xCB118 bytes, v1.1.0's 0xC62BC with eight more autoload blocks after
      * it (0x02231380 .. 0x02236EC8, past v1.1.0's added code and its buffers). Against v1.1.0's unpacked ARM9: the chart, the
      * 376 species words and the 211 item ids without an icon at v1.1.0's offsets byte for byte; the ITCM's
-     * two parts where v1.1.0's are (33 bytes of hooks in its code, 4 of them in [ITCM_KEEP_ADDR]'s window, which is kept from
+     * two parts where v1.1.0's are (33 bytes of hooks in its code; 21 bytes of [ITCM_KEEP_ADDR]'s 12 KB window differ from v1.1.0's, which is kept from
  * this cart's own image), 31 bytes in retail's
      * part and 63 in the added code (calls redirected), and the buffers v1.1.0's ([ramShift] 0xD34: the only shift with code
      * words at all four, 29 of them, as in v1.1.0). Of its overlays 12, 36, 140, 165 (0xB40 longer), 167, 168, 186, 207 and
@@ -294,9 +294,14 @@ object BoundlessBlack2 {
      * hung battle). The ITCM's image is the unpacked ARM9's from [Build.itcmInArm9] (0x01FF8000 there; v1.0: every byte
      * of 0x01FF9400 .. 0x01FFFDA0 checked against the running game's; v1.0.8: all but 12 bytes at 0x01FFFC54, past the
      * window, which the game changes as it runs).
+     * 12 KB since the bag's USE / GIVE / TAKE (its helper at 0x01FFE000, its arguments right after it): the window ends
+     * at 0x01FFF000, under the first bytes the running game changes (0x01FFFC54 on v1.0.9, 0x01FFFE7C on v1.1.0: the
+     * window matched the running game's ITCM byte for byte on the field, in the party and bag screens). Written over
+     * with undefined instructions, 0x01FFC670 .. 0x01FFF000 left the field, its walking and the X menu running (v1.0.9,
+     * v1.1.0); 0x01FFF400 .. 0x01FFF800 (v1.0.9) and 0x01FFF800 .. 0x01FFFC00 (v1.1.0, PK_NDS_ITEM_ARGS) froze it.
      */
     const val ITCM_KEEP_ADDR = 0x01FFC000
-    const val ITCM_KEEP_LEN = 0x2000
+    const val ITCM_KEEP_LEN = 0x3000
 
     /** The flags its Town Map marks places by, in [places]' order: a town's arrival flag (kinds 0, 3, 5), what shows a
      * kind 4 place (below 0xF000: a story flag). [Telemetry.townsVisited]'s bit n is the n-th. */

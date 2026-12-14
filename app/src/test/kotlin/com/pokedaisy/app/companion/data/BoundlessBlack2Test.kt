@@ -1030,9 +1030,25 @@ class BoundlessBlack2Test {
             assertEquals(old.newMachines, d.newMachines.filterKeys { it in old.newMachines })
             assertEquals(5, (d.newMachines.keys - old.newMachines.keys).size)
             assertEquals(old.tables.itemIcons.keys, d.tables.itemIcons.keys)
-            // Four of its hooks' bytes fall in the window our jobs use: the window kept is this cart's own.
-            assertEquals(4, old.itcm.indices.count { old.itcm[it] != d.itcm[it] })
+            // 21 of its bytes fall in the 12 KB window our jobs use (4 in its first 8 KB): the window kept is this cart's own.
+            assertEquals(21, old.itcm.indices.count { old.itcm[it] != d.itcm[it] })
         }
         assertTrue(DsWildRates.itcmKeep(path, BoundlessBlack2.CODE)!!().contentEquals(d.itcm))
+    }
+
+    @Test
+    fun `the cart - the bag on a party Pokemon on the builds it was tried on`() {
+        assumeTrue("no Boundless Black 2 v1.0.9 ROM at $rom109", rom109.isFile)
+        // Headless on melonDS (v1.0.9, v1.1.0 and both Definitive Editions): a Potion on a hurt Pokemon, an Antidote, an
+        // Ether, GIVE and TAKE, the ITCM window put back after each job.
+        for (f in listOf(rom109, romDefinitive, rom110, romDefinitive110).filter { it.isFile }) {
+            val features = DsWildRates.cartFeatures(f.toOkioPath(), BoundlessBlack2.CODE, 0)
+            assertTrue(f.name, features.bag && features.bagGen5)
+            assertFalse(f.name, features.center)   // the POKéMON CENTER, TMs and party order: not tried on it
+            assertEquals(f.name, 0x3000, NdsArt.readBoundless(f.toOkioPath())!!.itcm.size)
+        }
+        // Not tried there: the older builds and the Overworld Encounters add-on.
+        for (f in listOf(rom, rom108, rom1010, romOverworld).filter { it.isFile })
+            assertFalse(f.name, DsWildRates.cartFeatures(f.toOkioPath(), BoundlessBlack2.CODE, 0).bag)
     }
 }

@@ -88,7 +88,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Blaze Black 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Volt White 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Black 2 251 Edition (DS) | 2.1 ¹⁰⁶ | ✅ ¹⁰⁶ | ✅ ²⁷ | — | ✅ ⁷⁵ | ✅ ¹⁰⁶ | ✅ ¹⁰⁶ | — | ✅ ¹⁴ | ◐ ¹⁴ | ✅ ¹⁰⁶ | ✅ ¹⁰⁶ | ✅ ¹⁶ | n/a | ✅ ¹⁰⁶ | — | — | — ³⁶ | — |
-| Boundless Black 2 (DS) | 1.0, 1.0.8, 1.0.9, 1.0.10, 1.1.0, Definitive (1.0.9, 1.1.0), Overworld Encounters | ✅ ⁷¹ | ✅ ⁷¹ | — | ✅ ⁷⁵ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | ✅ ⁷¹ | — | n/a | — | — | — | — | — |
+| Boundless Black 2 (DS) | 1.0, 1.0.8, 1.0.9, 1.0.10, 1.1.0, Definitive (1.0.9, 1.1.0), Overworld Encounters | ✅ ⁷¹ | ✅ ⁷¹ | — | ✅ ⁷⁵ | ◐ ⁷¹ | ✅ ⁷¹ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | ✅ ⁷¹ | — | n/a | — | — | — | — | — |
 | X / Y (3DS, Android + computers) | USA | ✅ ⁷² | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
 | Omega Ruby / Alpha Sapphire (3DS, Android + computers) | USA rev 2 | ✅ ⁷² | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
 | Sun / Moon (3DS, Android + computers) | USA | ✅ ⁷² | ✅ ⁷² | n/a | n/a | — | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | — | n/a | — | — |
@@ -1678,6 +1678,18 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     between frames (`BuiltInCheats.stepGen5`'s rules, run over nds_dump / dsp_dump's stdin): a walking Pokemon's battle,
     the lead's HP and PP unchanged in both copies through three turns with them, falling without (melonDS on all four,
     DSperate on the Definitive Edition over v1.1.0); MAX MONEY's u32 shown by the game's own trainer card as $9999999.
+    The bag's USE, GIVE and TAKE (2026-12-14) on the same four builds (`DsWildRates.cartFeatures`' `boundlessFeatures`): its
+    item data is Black 2's byte for byte for every item the bag acts on, but its own code hooks the Pokemon setter's head
+    (0x0201CD1C, a jump into the added code), so the job checks that hook in place of Black 2's words
+    (`BOUNDLESS_BLACK2_ITEMS`). Its ITCM leaves no room at Black 2's job arguments (0x01FFF800 is its live code there: the
+    field froze with it written over, headless), so the keep window grew to 12 KB (0x01FFC000 to 0x01FFF000, all the cart's
+    image: the running ITCM matched it on the field, party and bag screens) and the bag job's arguments sit at 0x01FFEF00
+    inside it (`PK_NDS_ITEM5_ARGS_KEPT`), put back after the job. Played headless on melonDS on all four with the Definitive
+    Edition's save: a Potion took the lead from 5 HP to its 24 and left the bag, a second answered no effect; an Antidote
+    cleared its poison and an Ether gave its first move 10 PP; GIVE of a POKé BALL and TAKE back; the ITCM window the cart's
+    byte for byte after each, and the X menu and walking went on. melonDS only (the jobs need its function caller). Not
+    tried: an in-game save after it, the battle's bag after it. Not yet: TRADE EVOS and NO HMS NEEDED (the trade job's code
+    and NO HMS NEEDED's resident code would need ITCM room the hack's code fills).
 72. The 3DS games (Azahar: the app's `n3ds` module, and the desktop's `libretro/n3ds` core for Windows, macOS and x86_64
     Linux with its companion in `linux/n3ds`; not on iOS, the Linux handhelds, the Switch or the 3DS homebrew;
     on for players in 1.7.0's beta, 2026-11-29; docs/3DS_GAMES_PLAN.md): Battle buttons = ONE SCREEN's corner buttons,

@@ -4846,7 +4846,14 @@ tried: DSperate, BananaDS.
   `PkApiCore.ndsKeepItcm` from `PokeDaisyHost`'s `onCoreStarted`: until 1.7.1 iOS never did, and a PC / FLY job hung the next battle), and
   `pk_nds_call_keep_itcm` writes them back on the first frame no job is in there (after each job, a reset, a loaded
   state: an older build's damaged resume state heals too). `nds_dump`'s `itcmkeep FILE ADDR` does the same headless. A
-  job of ours that writes past 0x01FFE000 (the Gen 5 bag helper, NO HMS NEEDED) would need the kept range widened.
+  job of ours that writes past the kept range needs it widened first. It is 12 KB since 2026-12-14 (0x01FFC000 to
+  0x01FFF000) for the Gen 5 bag job: an `udf` fill of each 1 KB step with the field walked and the X menu opened left
+  0x01FFC670 .. 0x01FFF000 unused on v1.0.9 and v1.1.0, while 0x01FFF400 .. 0x01FFF800 (v1.0.9) and 0x01FFF800 .. 0x01FFFC00
+  (v1.1.0: Black 2's job arguments, `PK_NDS_ITEM_ARGS`) froze the field, and the first byte the game changes is past it
+  (0x01FFFC54 on v1.0.9, 0x01FFFE7C on v1.1.0). So the bag job's arguments go to 0x01FFEF00 there (`PK_NDS_ITEM5_ARGS_KEPT`),
+  inside the window. The hack hooks the Pokemon setter's head (0x0201CD1C, `ldr r3, [pc]; bx r3` into its added code), so the
+  bag's table is Black 2's with that hook as its check (`BOUNDLESS_BLACK2_ITEMS`, `itemFns5In`). NO HMS NEEDED stays off: its
+  code is resident at 0x01FFFC00, which is the hack's live code.
 
 **Boundless Black 2 v1.0.8** (SHA-1 `381dba947f2f8b9429ac31a816cd5e72313e2550`, 2026-12-01; `BoundlessBlack2.V1_0_8`): the same
 patch kind on the same clean dump, the same header (title, code, ARM9 offset 0x1D0DA000 and size 0x900A4: the native
@@ -4965,7 +4972,7 @@ points somewhere else: the stored ARM9 is at **0x1D176000** (every build before,
 takes 0x920A4 only at that offset, and the site's entry has it as its word. Unpacked 0xC62BC bytes; its autoload list (16-byte
 entries at the module params' 0x020CA25C) loads the added code, 0x24A74 bytes, at 0x021FD080 and the ITCM's second part,
 0x6C28 bytes, at 0x01FF93A0, so the ITCM now runs to 0x01FFFFC8 (our jobs' hook and arguments stay inside the 8 KB keep
-window; the helpers that write higher up aren't offered on Boundless). Against v1.0.10's unpacked ARM9:
+window, 12 KB since the bag's job; the helpers that write higher up aren't offered on Boundless). Against v1.0.10's unpacked ARM9:
 - the chart and the 376 species words alone and byte for byte (0xAEAAA, 0xA4462);
 - item icons: `/a/0/2/5` grew 152 members, the 76 icon pairs of item 824 and items 1048 .. 1122, so the list of added items
   without an icon is 211 ids at 0xB19AC, v1.0.10's 287 minus those, and the one function walking it is v1.0.10's but its
@@ -4988,7 +4995,7 @@ wild BOLTUND came). Not tried: the rival's battle, an in-game save, Johto's FLY.
 takes that size at that offset only). Unpacked 0xCB118 bytes: v1.1.0's 0xC62BC with eight more autoload blocks after it, loaded
 at 0x02231380 .. 0x02236EC8 (past the added code and its buffers). Compared with v1.1.0's unpacked ARM9: the chart, the species
 words and the item icon list byte for byte at v1.1.0's offsets; the ITCM's two parts where v1.1.0 has them,
-33 bytes of hooks there (4 inside the 8 KB keep window, at ITCM 0x01FFC1FC: the window is read from this cart, so a job's damage
+33 bytes of hooks there (21 bytes of the 12 KB keep window differ from v1.1.0's, 4 of them in its first 8 KB at ITCM 0x01FFC1FC: the window is read from this cart, so a job's damage
 is put back with its own bytes), 31 in retail's part and 63 in the added code; the buffers at v1.1.0's shift (0xD34: the only shift
 with words at all four, 29). Overlays 12, 36, 140, 165 (0xB40 longer), 167, 168, 186, 207 and 287 changed, nearly all 3 or 4 byte
 calls; none within 16 bytes of any Black 2 address `pk_nds_field.cpp`, `pk_nds_call.cpp`, `pk_nds_wide.cpp` or the Gen 5 reader

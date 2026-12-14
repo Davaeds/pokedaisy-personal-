@@ -424,6 +424,19 @@ const ItemFns5 BLACK2_ITEMS = {
     },
 };
 
+// Boundless Black 2 (Black 2's code under its own header): the setter's head is the hack's jump into its own setter
+// (`ldr r3, [pc]; bx r3`, to a wrapper of its added code, which takes the same (mon, param, value) and sets HP, the held
+// item, status and PP as Black 2's: checked headless on v1.0.9, v1.1.0 and both Definitive Editions); the rest is Black 2's.
+const ItemFns5 BOUNDLESS_BLACK2_ITEMS = {
+    BLACK2_ITEMS.saveControlPtr, BLACK2_ITEMS.offBackupSystem, BLACK2_ITEMS.offImage, BLACK2_ITEMS.offParty, BLACK2_ITEMS.offBag,
+    BLACK2_ITEMS.item,
+    {
+        {0x0201CCF8, 0x1C05B570}, {0x0201CCFC, 0x1C161C0C}, {0x0201CD1C, 0x47184B00}, {0, 0},
+        {0x0200842C, 0xB082B570}, {0x02008430, 0x1C0E1C05}, {0x02008268, 0xF7FFB508}, {0x0200826C, 0x2800FFEF},
+        {0x02008238, 0xF7FFB508}, {0x0200823C, 0x2800FFDD},
+    },
+};
+
 // White 2 (IRDO rev 0): Black 2's bag calls where Black 2's are, its getter / setter 0x2C later (found by Black 2's
 // code with its calls masked), its SaveControl with its statics.
 const ItemFns5 WHITE2_ITEMS = {
@@ -460,16 +473,31 @@ const ItemFns5 WHITE_ITEMS = {
     },
 };
 
-const ItemFns5* itemFns5For(const PkNdsFieldGame* game)
+u32 rd32(const PkNdsCallMemory& mem, u32 a);
+
+static bool item5CodeHolds(const PkNdsCallMemory& mem, const ItemFns5* it)
+{
+    for (const auto& c : it->code)
+        if (c.addr && rd32(mem, c.addr) != c.word) return false;
+    return true;
+}
+
+// The running cart's table whose code words are in its memory (Black 2's, else Boundless Black 2's on Black 2's
+// header); null when none holds.
+const ItemFns5* itemFns5In(const PkNdsCallMemory& mem, const PkNdsFieldGame* game)
 {
     if (!game) return nullptr;
+    const ItemFns5* it = nullptr;
     switch (game->callSet) {
-    case 3: return &BLACK_ITEMS;
-    case 4: return &WHITE_ITEMS;
-    case 5: return &BLACK2_ITEMS;
-    case 6: return &WHITE2_ITEMS;
+    case 3: it = &BLACK_ITEMS; break;
+    case 4: it = &WHITE_ITEMS; break;
+    case 5: it = &BLACK2_ITEMS; break;
+    case 6: it = &WHITE2_ITEMS; break;
     default: return nullptr;
     }
+    if (item5CodeHolds(mem, it)) return it;
+    if (it == &BLACK2_ITEMS && item5CodeHolds(mem, &BOUNDLESS_BLACK2_ITEMS)) return &BOUNDLESS_BLACK2_ITEMS;
+    return nullptr;
 }
 
 // TRADE EVOLUTIONS (stub/pk_nds_evo.c): the game's own evolution as its link trade runs it, in a field task of ours
@@ -648,6 +676,7 @@ static_assert(PK_NDS_EVO_ARGS + sizeof(PkNdsEvo) <= PK_NDS_SCRIPT_ADDR, "the evo
 // The helpers' code ends before their arguments, and the arguments before the ITCM does.
 static_assert(sizeof(PK_NDS_ITEM_CODE) <= PK_NDS_ITEM_ARGS - PK_NDS_ITEM_ADDR, "Gen 4's bag helper runs into its arguments");
 static_assert(sizeof(PK_NDS_ITEM5_CODE) <= PK_NDS_INSTANT_TEXT_ADDR - PK_NDS_ITEM5_ADDR, "Gen 5's bag helper runs into INSTANT TEXT's routine");
+static_assert(PK_NDS_ITEM5_ADDR + sizeof(PK_NDS_ITEM5_CODE) <= PK_NDS_ITEM5_ARGS_KEPT, "Gen 5's bag helper runs into its arguments in a hack's ITCM");
 // The rest of the code against pk_nds_call_abi.h's map (its ranges are checked there).
 static_assert(sizeof(PK_NDS_HOOK_CODE) <= PK_NDS_JOB - PK_NDS_HOOK_ADDR, "the hook runs into the job block");
 static_assert(sizeof(PK_NDS_SKILL_CODE) <= PK_NDS_SKILL_ADDR - PK_NDS_HELPER_ADDR, "Gen 5's field-skill helper runs into its arguments");
@@ -1245,10 +1274,8 @@ static int gen5Action(const PkNdsCallMemory& mem, const PkNdsFieldGame* game, co
     case PK_NDS_ACTION_ITEM: {
         // arg0 = mode | slot << 8 | move << 16, arg1 = the item, arg2 = the personality, arg3 = the party's count; USE's
         // effect from pk_nds_call_item5_effect (the app's, per item)
-        const ItemFns5* it = itemFns5For(game);
+        const ItemFns5* it = itemFns5In(mem, game);
         if (!it) return 0;
-        for (const auto& c : it->code)
-            if (c.addr && rd32(mem, c.addr) != c.word) return 0;
         u32 sc = rd32(mem, it->saveControlPtr);
         u32 bs = inMain(sc) ? rd32(mem, sc + it->offBackupSystem) : 0;
         u32 img = inMain(bs) ? rd32(mem, bs + it->offImage) : 0;
@@ -1268,14 +1295,22 @@ static int gen5Action(const PkNdsCallMemory& mem, const PkNdsFieldGame* game, co
         req.statusMask = item5Effect.statusMask;
         req.pp = item5Effect.pp;
         req.ppAll = item5Effect.ppAll;
+        // A hack's own code in the ITCM (Boundless Black 2): the arguments right after the helper, the whole job inside
+        // the window put back after it; never past that window, nor without it.
+        u32 at = PK_NDS_ITEM_ARGS;
+        if (!keepBytes.empty() || it == &BOUNDLESS_BLACK2_ITEMS) {
+            if (keepBytes.empty() || keepAddr > PK_NDS_ITEM5_ADDR ||
+                keepAddr + keepBytes.size() < PK_NDS_ITEM5_ARGS_KEPT + sizeof(PkNdsItem5)) return 0;
+            at = PK_NDS_ITEM5_ARGS_KEPT;
+        }
         u8 have[sizeof(PK_NDS_ITEM5_CODE)];
         itcmRead(mem, PK_NDS_ITEM5_ADDR, have, sizeof(have));
         if (memcmp(have, PK_NDS_ITEM5_CODE, sizeof(have))) itcmWrite(mem, PK_NDS_ITEM5_ADDR, PK_NDS_ITEM5_CODE, sizeof(have));
-        itcmWrite(mem, PK_NDS_ITEM_ARGS, &req, sizeof(req));
+        itcmWrite(mem, at, &req, sizeof(req));
         // the helper's answer at PK_NDS_ITEM_RESULT and the item held before after it, as Gen 4's (padded to its op)
-        for (int i = 0; i < PK_NDS_ITEM_RESULT; i++) o.add(PK_NDS_OP_LOAD32, PK_NDS_ITEM_ARGS, (u32) offsetof(PkNdsItem5, mode));
-        o.add(PK_NDS_ITEM5_ADDR, PK_NDS_ITEM_ARGS);
-        o.add(PK_NDS_OP_LOAD32, PK_NDS_ITEM_ARGS, (u32) offsetof(PkNdsItem5, out));
+        for (int i = 0; i < PK_NDS_ITEM_RESULT; i++) o.add(PK_NDS_OP_LOAD32, at, (u32) offsetof(PkNdsItem5, mode));
+        o.add(PK_NDS_ITEM5_ADDR, at);
+        o.add(PK_NDS_OP_LOAD32, at, (u32) offsetof(PkNdsItem5, out));
         return postGen5(mem, f, gs, o, false);
     }
     case PK_NDS_ACTION_TRADE_EVO: {
@@ -1283,6 +1318,8 @@ static int gen5Action(const PkNdsCallMemory& mem, const PkNdsFieldGame* game, co
         if (!ev) return 0;
         for (const auto& c : ev->code)
             if (c.addr && rd32(mem, c.addr) != c.word) return 0;
+        // A hack's own code in the ITCM: only inside the window put back after the scene (restoreKept waits for it).
+        if (!keepBytes.empty() && (keepAddr > PK_NDS_EVO_ADDR || keepAddr + keepBytes.size() < PK_NDS_EVO_ARGS + sizeof(PkNdsEvo5))) return 0;
         PkNdsEvo5 req = ev->evo;
         req.gs = gs;
         req.mode = args[0] & 0xFF;
@@ -1478,6 +1515,15 @@ static void restoreKept(const PkNdsCallMemory& mem, const PkNdsFieldGame* game)
         if (inMain(gs) && rd32(mem, gs + (u32) g5->offEventCheck) == PK_NDS_HOOK_ADDR) {
             keepCheck = true;
             return;
+        }
+        // Nor while TRADE EVOLUTIONS' event plays (stub/pk_nds_evo5.c, the running GMEVENT or a parent of the child it
+        // called: parent at +0, func at +4): its code runs from there each frame until it ends.
+        u32 ev = inMain(gs) ? rd32(mem, gs + (u32) g5->offEvent) : 0;
+        for (int depth = 0; inMain(ev) && depth < 8; depth++, ev = rd32(mem, ev)) {
+            if (rd32(mem, ev + 4) == PK_NDS_EVO_ADDR) {
+                keepCheck = true;
+                return;
+            }
         }
     }
     std::vector<u8> have(keepBytes.size());
