@@ -106,5 +106,11 @@ class BuiltInCheatsGen5Test {
         assertEquals(Kind.entries.toList(), BuiltInCheats.supportedDs("IREO", 0, hackHeader = false))
         assertEquals(emptyList<Kind>(), BuiltInCheats.supportedDs("IREO", 0, hackHeader = true))
         assertEquals(emptyList<Kind>(), BuiltInCheats.supportedDs("CPUE", 1, hackHeader = false))
+        // Boundless Black 2: on the builds Black 2's helpers were tried on, not by its header alone.
+        for (b in BoundlessBlack2.BUILDS) {
+            val want = if (BoundlessBlack2.gen5QolProven(b)) Kind.entries.toList() else emptyList()
+            assertEquals(b.version, want, BuiltInCheats.supportedDs(BoundlessBlack2.CODE, 0, hackHeader = true, boundless = b))
+        }
+        assertEquals(emptyList<Kind>(), BuiltInCheats.supportedDs(BoundlessBlack2.CODE, 0, hackHeader = false))
     }
 }

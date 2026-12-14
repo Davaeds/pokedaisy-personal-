@@ -7571,7 +7571,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         Log.i("pokedaisy", "always catch: ${if (catchAll) "found (DS)" else "not found"}")
         dsQuickHatch = com.pokedaisy.app.companion.data.gen5QuickHatchOffered(romCode, romRev, hackHeader, boundless)
         // CHEATS' BUILT IN: the Gen 5 carts' battle and money in RAM (BuiltInCheats.stepGen5); the engine's set again.
-        val builtIn = com.pokedaisy.app.companion.data.BuiltInCheats.supportedDs(romCode, romRev, hackHeader).isNotEmpty()
+        val builtIn = com.pokedaisy.app.companion.data.BuiltInCheats.supportedDs(romCode, romRev, hackHeader, boundless).isNotEmpty()
         if (builtIn != dsBuiltInCheats) { dsBuiltInCheats = builtIn; syncCheats() }
         // WILD PIN: the Gen 5 carts' zone slots in RAM, held by the field read every DS core runs (WildPin.dsOffered).
         com.pokedaisy.app.companion.WildPins.dsOffered = com.pokedaisy.app.companion.data.WildPin.dsOffered(romCode, romRev, hack = hackHeader)
