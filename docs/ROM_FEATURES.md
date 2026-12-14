@@ -1707,6 +1707,12 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     roller and SHINY ALERT leave alone; the Definitive Editions stay off (no wild battle of theirs met headless). NO HMS
     NEEDED stays off: its code is built to run at 0x01FFFC00 with its arguments at 0x01FFFF00, the hack's live code on all
     four builds; moving it needs the stub built for another place and that place checked unused in battles and menus.
+    The QUICK MENU there (2026-12-14): PC and FLY are the companion's (the jobs above, melonDS only: greyed out with the
+    reason on another DS core); REPEL uses a keep-away spray from the bag by Black 2's way (`useGen5Repel`: the bag's
+    count and the step counter at the save image's 0x2192D, RAM only, every DS core), and the game counts it down (headless
+    on all four builds, set to 100: 93 to 95 after a walk in the grass); WILD flips WILD ENCOUNTERS (above); SAVE STATE,
+    LOAD STATE, FF, TURBO A, TOUCH SCREEN, SOFT RESET and COMPANION are the app's own, as in every DS game. BIKE and ROD
+    aren't offered: the DS key items' register is Gen 4's only for now.
 72. The 3DS games (Azahar: the app's `n3ds` module, and the desktop's `libretro/n3ds` core for Windows, macOS and x86_64
     Linux with its companion in `linux/n3ds`; not on iOS, the Linux handhelds, the Switch or the 3DS homebrew;
     on for players in 1.7.0's beta, 2026-11-29; docs/3DS_GAMES_PLAN.md): Battle buttons = ONE SCREEN's corner buttons,
