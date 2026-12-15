@@ -88,6 +88,7 @@ struct Ds {
     NDS* nds = nullptr;
     PkNdsHost host {};
     pk::nds::BatterySave battery;
+    bool saveBlocked = false; // pk_nds_save_read_only: the save opened read-only, or none can be made there
     pk::nds::AsyncBatteryFlusher flusher;
     bool loadingState = false;
     u32 keys = 0;
@@ -327,8 +328,17 @@ bool pk_ndsm_init(const char* romPath, const char* savePath, int sampleRate)
                 fclose(probe);
             } else if (errno == EACCES || errno == EPERM || errno == EROFS) {
                 ds->battery.readOnly = true;
+                ds->saveBlocked = true;
                 LOGI("save opened read-only (new saves won't persist): %s", savePath);
             }
+        } else if (FILE* probe = fopen(savePath, "ab")) {
+            // No save yet: whether one can be made there. The empty file goes again, the game's first save makes it.
+            const bool empty = ftell(probe) == 0;
+            fclose(probe);
+            if (empty) remove(savePath);
+        } else {
+            ds->saveBlocked = true;
+            LOGI("no save can be made there (new saves won't persist): %s", savePath);
         }
     }
 
@@ -601,6 +611,8 @@ void pk_ndsm_set_audio_rate(double rate)
     // Output samples per emulated second = OutputSampleRate / skew.
     if (ds && rate > 0) ds->nds->SPU.SetOutputSkew(ds->sampleRate / rate);
 }
+
+bool pk_ndsm_save_read_only(void) { return ds && ds->saveBlocked; }
 
 bool pk_ndsm_flush_save(void)
 {

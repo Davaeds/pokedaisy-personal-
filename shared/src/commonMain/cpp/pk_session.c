@@ -351,7 +351,7 @@ bool pk_api_init(const char* romPath, const char* savePath) {
         saveVf = VFileOpen(savePath, O_RDWR | O_CREAT);
         if (!saveVf) {
             saveVf = VFileOpen(savePath, O_RDONLY);
-            g.saveReadOnly = saveVf != NULL;
+            g.saveReadOnly = true; // no file at all (a folder it can't make one in) keeps nothing either
             if (saveVf) {
                 LOGI("save opened read-only (new saves won't persist): %s", savePath);
             }

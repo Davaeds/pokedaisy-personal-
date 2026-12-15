@@ -54,6 +54,8 @@ void pk_nds_set_audio_rate(double rate);
 
 // Writes a save the game made (or is still making) to the file. Returns whether one was pending.
 bool pk_nds_flush_save(void);
+// The save file can't be written (opened read-only, or one that can't be made): the game plays, nothing it saves is kept.
+bool pk_nds_save_read_only(void);
 // Runs frames until the game's save writes have been quiet for a while, at most maxFrames; returns the frames run.
 int pk_nds_finish_save(int maxFrames);
 

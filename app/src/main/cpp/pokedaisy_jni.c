@@ -146,10 +146,12 @@ Java_com_pokedaisy_app_MgbaCore_pkFinishSave(JNIEnv* env, jobject thiz, jint max
  * DS saves sync when the game closes or sleeps. */
 JNIEXPORT jboolean JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkSaveReadOnly(JNIEnv* env, jobject thiz) {
-    if (pk_nds_active()) return JNI_FALSE;
+    if (pk_nds_active()) return pk_nds_save_read_only() ? JNI_TRUE : JNI_FALSE;
     return pk_api_save_read_only() ? JNI_TRUE : JNI_FALSE;
 }
 
+/** CLOUD SYNC's copy while a game runs: only a save the game isn't writing.
+ * DS saves sync when the game closes or sleeps. */
 JNIEXPORT jboolean JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkSaveDirty(JNIEnv* env, jobject thiz) {
     if (pk_nds_active()) return JNI_TRUE;

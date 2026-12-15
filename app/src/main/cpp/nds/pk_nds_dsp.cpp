@@ -523,6 +523,8 @@ void pk_ndsd_set_audio_rate(double rate)
     if (d && rate > 0) d->rate = rate;
 }
 
+bool pk_ndsd_save_read_only(void) { return d && d->saveReadOnly; }
+
 bool pk_ndsd_flush_save(void)
 {
     if (!d || !d->nds->cart->sram_dirty()) return false;

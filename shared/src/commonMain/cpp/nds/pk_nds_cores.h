@@ -39,6 +39,7 @@ static inline bool pk_nds_abi_translated(void)
     X(int, read_audio, (int16_t* out, int maxFrames), (out, maxFrames)) \
     X(void, set_audio_rate, (double rate), (rate)) \
     X(bool, flush_save, (void), ()) \
+    X(bool, save_read_only, (void), ()) \
     X(int, finish_save, (int maxFrames), (maxFrames)) \
     X(bool, save_state, (const char* path), (path)) \
     X(bool, load_state, (const char* path), (path)) \
