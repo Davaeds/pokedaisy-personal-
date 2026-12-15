@@ -1514,7 +1514,7 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsMusicRead(JNIEnv* env, jobject thiz, jshort
     if (!pk_nds_active()) return 0;
     jsize len = (*env)->GetArrayLength(env, out);
     jshort* buf = (*env)->GetShortArrayElements(env, out, NULL);
-    int n = pk_nds_music_read(buf, len / 2);
+    int n = pk_nds_music_play(buf, len / 2);
     (*env)->ReleaseShortArrayElements(env, out, buf, 0);
     return 2 * n;
 }

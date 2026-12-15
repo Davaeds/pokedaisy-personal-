@@ -150,6 +150,8 @@ int pk_nds_bgm_state(void);
 bool pk_nds_music_start(void);
 // One frame (1/60 s) of the copy's audio (stereo) into out, at most maxFrames; returns the frames written.
 int pk_nds_music_read(int16_t* out, int maxFrames);
+// The same for a host playing it: a copy that plays nothing while the game has a song is taken again (pk_nds_music_watch.h).
+int pk_nds_music_play(int16_t* out, int maxFrames);
 // Fades the copy out over frames frames (the game fading its song before the next).
 void pk_nds_music_fade_out(int frames);
 // Stops the copy (kept for the next start).
