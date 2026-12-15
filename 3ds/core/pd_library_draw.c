@@ -461,6 +461,7 @@ static void row(struct pd_library* l, struct pd_canvas* c, const struct pd_libra
     int ty = y + 16;
     tx += tag(c, tx, ty, lib_console_tag(g), console_color(g)) + 3;
     if (g->hack) tx += tag(c, tx, ty, "HACK", 0xD83838) + 3;
+    if (pd_library_blocked(g)) tx += tag(c, tx, ty, "BLOCKED", 0x202020) + 3;
     if (!g->named && g->console == PD_CONSOLE_GBA) tx += tag(c, tx, ty, "...", 0x909098) + 3;
     int i = lead_slot(l, game);
     if (leads[i].hours >= 0) {

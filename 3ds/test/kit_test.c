@@ -12,6 +12,7 @@
 #include "../core/pd_game.h"
 #include "../core/pd_guide.h"
 #include "../core/pd_kit.h"
+#include "../core/pd_blocked.h"
 #include "../core/pd_map.h"
 #include "../core/pd_romart.h"
 #include "../core/pd_snapshot.h"
@@ -259,9 +260,9 @@ int main(int argc, char** argv) {
     refused("a save address", TOP "[config]\nbase='emerald'\n[config.fieldItems]\nbase='FIELD_ITEMS_EMERALD'\n[config.fieldItems.pc]\nscript=0x0E000000\n", "cart or memory");
     char removed[512], crc[9];
     snprintf(removed, sizeof removed, "%s[config]\nbase='emerald'\n", TOP);
-    snprintf(crc, sizeof crc, "%08x", (unsigned) pd_kit_blocked[0]);
+    snprintf(crc, sizeof crc, "%08x", (unsigned) pd_blocked_games[0].crc32s[0]);
     memcpy(strstr(removed, "12345678"), crc, 8);
-    struct pd_kit_rom gone = { (const uint8_t*) "", 0, "", pd_kit_blocked[0], "BPEE" };
+    struct pd_kit_rom gone = { (const uint8_t*) "", 0, "", pd_blocked_games[0].crc32s[0], "BPEE" };
     char why[256];
     struct pd_kit* none = pd_kit_read(removed, strlen(removed), &gone, why, NULL);
     CHECK(!none && strstr(why, "can't use a kit"), "a removed game: %s", none ? "read" : why);

@@ -34,7 +34,6 @@ struct pd_kit_record { const char *name, *path; const struct pd_config* cfg; }; 
 struct pd_kit_value { const char* name; const void* ptr; long long num; };
 struct pd_kit_order { const char* name; int count; unsigned char pockets[PD_BAG_POCKETS_MAX]; };
 extern const struct pd_kit_field pd_kit_fields[];   // each ends with a NULL name
-extern const uint32_t pd_kit_blocked[]; // the CRC32s of games removed at their makers' request, 0 at the end
 extern const struct pd_kit_base pd_kit_bases[];
 extern const struct pd_kit_record pd_kit_records[];
 extern const struct pd_kit_value pd_kit_values[];

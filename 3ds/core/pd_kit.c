@@ -1,5 +1,7 @@
 #include "pd_kit.h"
 
+#include "pd_blocked.h"
+
 #include <ctype.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -1317,8 +1319,7 @@ static bool read_kit(struct pd_kit* k, const struct doc* d, const struct pd_kit_
     }
     if (!bt && !is_game(game, game, r)) return true;
     *mine = true;
-    for (const uint32_t* c = pd_kit_blocked; *c; c++)
-        if (*c == r->crc32) return fail(f, "This version can't use a kit for this game");
+    if (pd_blocked_crc(r->crc32) || pd_blocked_sha1(r->sha1)) return fail(f, "This version can't use a kit for this game");
     if (bt) {
         snprintf(build, sizeof build, "%s", bt->name);
         if (text_in(bt, "title") && !label(bt, "title", k->title, sizeof k->title, f)) return false;

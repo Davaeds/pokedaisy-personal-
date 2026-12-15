@@ -426,7 +426,7 @@ record shapes as new named readers, and raw ROM patches (inside the emulator, wi
     `libretro/pd_libretro.c`'s `kit_setup` before BEST EFFORT. Tests: `make -C 3ds test-kit [ROM_DIR=...] [SAN=1]` (every
     GBA kit in the repo on its ROM and fixtures against the port's own reading), `linux/test_kit_files.py`. Left out
     there: DS kits, the guide and bosses, `[features]` places, USE / GIVE / TAKE on a Pokémon, the OFFICIAL tag, fetching and updating. A
-    removed game's kit is refused there (`pd_kit_blocked`, from `BlockedGames.kt`): no page shows its maker's message.
+    removed game's kit is refused there (`pd_blocked_crc`, the list `BlockedGames.kt` makes: `3ds/core/pd_blocked.h`).
 
 **Not done (follow-ups):**
 - Packed bags (Elite Redux's owned bits, Quetzal's BAG3 / BAG4) spelled out; a kit names the built-in ones.

@@ -20,7 +20,7 @@ CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Werror
 CORE_SRC := $(wildcard core/*.c)
 DEVKITARM_IMAGE := devkitpro/devkitarm:latest
 
-.PHONY: test-old3ds test-best-effort test-area-gb test-ride test-text-look test-player-look
+.PHONY: test-old3ds test-blocked test-best-effort test-area-gb test-ride test-text-look test-player-look
 # Portable scheduling, pixel conversion, worker fallback and log-buffer tests.
 # The separate rom_memory_test executable optionally accepts a user's own ROM.
 test-old3ds:
@@ -112,6 +112,14 @@ $(BUILD)/pd_kit_test: $(CORE_SRC) $(wildcard core/*.h) test/kit_test.c
 # ROM and fixture where they're there.
 test-kit: $(BUILD)/pd_kit_test
 	$(BUILD)/pd_kit_test "$(REPO)" "$(ROM_DIR)" "$(FIXTURES)"
+
+$(BUILD)/pd_blocked_test: $(CORE_SRC) $(wildcard core/*.h) test/blocked_test.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(if $(SAN),-fsanitize=address$(,)undefined) -o $@ $(CORE_SRC) test/blocked_test.c -lm
+
+# make test-blocked: games removed at their makers' request aren't read (pd_blocked.h), and their page fits.
+test-blocked: $(BUILD)/pd_blocked_test
+	$(BUILD)/pd_blocked_test
 
 $(BUILD)/pd_settings_game_test: $(CORE_SRC) $(wildcard core/*.h) test/settings_game_test.c
 	@mkdir -p $(BUILD)

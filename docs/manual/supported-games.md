@@ -144,7 +144,7 @@ Not every game gets every tab yet. Some hacks have the guide's live pages only, 
 
 ## Games removed at their makers' request
 
-Some games aren't read by PokeDaisy because the people who made them asked for that. They still play, as plain games: no companion, no `EXPAND`, no HUD and none of the other extras. Instead of your party, the companion says why and links to where you can ask the game's makers about it.
+Some games aren't read by PokeDaisy because the people who made them asked for that. They still play, as plain games: no companion, no `EXPAND`, no HUD and none of the other extras. Instead of your party, the companion says why and links to where you can ask the game's makers about it. That's the same on every version of PokeDaisy; the 3DS shows the link as an address to open on another device.
 
 | Game | Why |
 |---|---|

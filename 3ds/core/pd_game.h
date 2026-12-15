@@ -537,6 +537,7 @@ struct pd_game {
     // What the app shows of this ROM beyond its config (pd_games_gen.c, by SHA-1): its look, its PC's moves; NULL = none.
     const struct pd_game_entry* entry;
     const struct pd_randomized* randomized; // retail as a randomizer left it (pd_randomized.c), NULL = not
+    const struct pd_blocked_game* blocked; // removed at its maker's request (pd_blocked.h): no config, no game features; NULL = not
     const struct pd_kit_map* kitMap; // a game kit's own region map (pd_kit.h); NULL = its engine's or its hack's
     char language; // the ROM header's language letter ('E', 'J', ...)
 };

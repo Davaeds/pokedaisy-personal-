@@ -105,7 +105,7 @@ check: ## Everything a PR must pass: unit tests, translations, game data, ui-pre
 	python3 scripts/gen_gamedata.py --check
 	$(MAKE) --no-print-directory gen-check
 	@if python3 -c 'import PIL' 2>/dev/null; then python3 scripts/gen_small_font.py --check; else echo "gen_small_font.py --check skipped: this python3 has no Pillow (pip install pillow)"; fi
-	$(MAKE) -C 3ds test-configs-gen
+	$(MAKE) -C 3ds test-configs-gen test-blocked
 	./gradlew $(UNIT_TESTS) :app:assembleDebug :shared:compileKotlinIosArm64
 	./gradlew -p ui-preview stress
 	./gradlew -p ui-preview docsSearchCheck

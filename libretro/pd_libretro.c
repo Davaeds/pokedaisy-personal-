@@ -21,6 +21,7 @@
 #include "pd_binput.h"
 #include "side_bars.h"
 #include "kit_files.h"
+#include "pd_blocked.h"
 #include "polished_action_data.h"
 #include "hud.h"
 #include "pd_env.h"
@@ -1699,7 +1700,7 @@ static struct pd_xauto xauto;
 static void xauto_setup(void) {
   pd_xauto_free(xautoCfg);
   xautoCfg = NULL;
-  if (!PD_BE_IS_GBA() || game.cfg || !game.rom || !pd_xauto_describe(game.rom, game.romSize, &xauto))
+  if (!PD_BE_IS_GBA() || game.cfg || game.blocked || !game.rom || !pd_xauto_describe(game.rom, game.romSize, &xauto))
     return;
   uint32_t sites[PD_ES_COUNT] = {0};
   pd_engine_sites_find(game.rom, game.romSize, sites);
@@ -3732,11 +3733,12 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   memset(heldFrames, 0, sizeof heldFrames);
   gameW = gameH = 0;
   quickSel = 0;
-  wideSupported = pk_wide_configure(crc) != 0;   // Polished Crystal 3.2.3 too (pk_wide_gb.c, by its CRC)
+  const bool plain = game.blocked != NULL; // removed at its maker's request: the game alone, none of what follows (pd_blocked.h)
+  wideSupported = pk_wide_configure(plain ? 0 : crc) != 0;   // Polished Crystal 3.2.3 too (pk_wide_gb.c, by its CRC)
   wideReady = false;
   quickOpen = flyList = repelList = false; // before the canvas: an open menu doubles it (canvas_update)
   canvas_update(false);
-  fieldKnown = PD_BE_IS_GBA() && pk_field_configure(crc);
+  fieldKnown = PD_BE_IS_GBA() && pk_field_configure(plain ? 0 : crc);
   const unsigned kitOff = kit ? kit->off : 0; // the helpers a game kit says its game shouldn't have
   wildSwitch = fieldKnown && !(kitOff & PD_KIT_OFF_WILD) ? pk_wild_switch_find(rom, len) : 0;
   if (wildSwitch)
@@ -3754,7 +3756,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   hmCount = 0;
   expShareOk = false;
   memset(&expShare, 0, sizeof expShare);
-  if (gba) {
+  if (gba && !plain) {
     tmsCount = pd_reusable_tm_find(rom, len, tmsWrites);
     textCount = pd_instant_text_find(rom, len, textWrites);
     beepCount = pd_low_hp_beep_find(rom, len, beepWrites);
@@ -3855,7 +3857,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   cheatsWereOn = settings.cheats;
   cheats_apply();
   host.hideScreenMode = true;
-  host.hasQuickMenu = true;
+  host.hasQuickMenu = !plain;
   host.hasButtonRows = true;
   host.frontendOwnsPlayback = true;
   host.noHmsSupported = hmCount > 0;
@@ -3867,7 +3869,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   }
   host.turboASupported = host.turboBSupported = true;
   // The Game Boy games get the HUD where the field scene is known (English Yellow, Crystal: pk_wide_gb), as in the app.
-  host.hasHud = PD_BE_IS_GBA() || wideSupported;
+  host.hasHud = (PD_BE_IS_GBA() && !plain) || wideSupported;
   host.hasExpand = true;
   host.hasZoomScenes = wideSupported; // AUTO ZOOM IN's per-screen rows (GBA and Game Boy)
   host.fieldSupported = fieldKnown; // AUTO-RUN and RUN INDOORS (the field read tells walking from scripts, battles and bikes)
@@ -3883,7 +3885,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   host.fieldPoisonSupported = poisonCount > 0;
   host.alwaysCatchSupported = catchCount > 0;
   host.easyFishingSupported = fishCount > 0;
-  host.shinyAlertSupported = PD_BE_IS_GBA() && pd_shiny_supported(&game);
+  host.shinyAlertSupported = PD_BE_IS_GBA() && !plain && pd_shiny_supported(&game);
   // BATTLE COACH: the original games' moves (their effects and Gen 3's rules); it stays quiet where a battler's stats aren't read.
   host.battleCoachSupported = PD_BE_IS_GBA() && game.cfg && pd_move_effect_name(&game, 1) != NULL;
   pick_host();
@@ -3897,7 +3899,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   // UNDO TURN: a GBA game's battles (the app's GameRuntime.battleUndoSupported).
   undo_free();
   boss_free();
-  host.undoTurnSupported = PD_BE_IS_GBA();
+  host.undoTurnSupported = PD_BE_IS_GBA() && !plain;
   host.bossRetrySupported = PD_BE_IS_GBA() && game.cfg; // the snapshot tells a trainer's battle from a wild one
   // WILD PIN: HERE's PINs where the app has them.
   wild_pin_reset();
@@ -3912,7 +3914,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   pk_wide_menu_bars(!settings.expandMenus);
   // AREA maps (pd_area_map.h): a GBA game whose CRC32 has a row in gamedata/gen3/area_maps.toml, a Game Boy cart whose
   // maps read (pd_area_gb.c: Red, Blue, Yellow, Gold, Silver, Crystal).
-  host.areaMapSupported = game.rom && (PD_BE_IS_GBA() || pd_area_gb_tables(&game));
+  host.areaMapSupported = game.rom && !plain && (PD_BE_IS_GBA() || pd_area_gb_tables(&game));
   host.romCrc = romCrc;
   // FF MUSIC STEADY: a GBA game or a Game Boy cart whose music it knows (Gen1Music's), the recorder found, a frontend
   // that plays real-speed sound under FF. Its clips per ROM.
@@ -4157,7 +4159,7 @@ static void wild_pin_set(int species, int method) {
 static int dayTint[3] = {256, 256, 256}, daySent[3] = {256, 256, 256}, dayFrames;
 
 static bool day_night_game(void) {
-  return core && PD_BE_IS_GBA() && game.guide != PD_GUIDE_UNBOUND && game.guide != PD_GUIDE_HEART_AND_SOUL &&
+  return core && PD_BE_IS_GBA() && !game.blocked && game.guide != PD_GUIDE_UNBOUND && game.guide != PD_GUIDE_HEART_AND_SOUL &&
          game.guide != PD_GUIDE_ELITE_REDUX;
 }
 
@@ -4539,7 +4541,7 @@ static void text_look_tick(void) {
 }
 
 static void ride_setup(void) {
-  textHost = PD_BE_IS_GBA() && game.rom && pd_ride_supported(&game) ? pd_text_look_host(&game) : 0;
+  textHost = PD_BE_IS_GBA() && game.rom && !game.blocked && pd_ride_supported(&game) ? pd_text_look_host(&game) : 0;
   textSent = -1;
   text_look_refresh();
   rideSentVehicle = -1;
@@ -4553,7 +4555,7 @@ static void ride_setup(void) {
   lookRefreshFrames = 0;
   lookPartySpecies[0] = -1; // the party's looks found again
   host.lookMonCount = 0;
-  dressSupported = PD_BE_IS_GBA() && game.rom && pd_ride_supported(&game);
+  dressSupported = PD_BE_IS_GBA() && game.rom && !game.blocked && pd_ride_supported(&game);
 #ifdef PD_ARMGBA
   host.rideSupported = false; // its view takes the palette writes now (FOLLOWER's), but the ride hasn't been seen there yet
 #else
@@ -4744,7 +4746,7 @@ static void follower_setup(uint32_t crc) {
   (void)crc;
 #endif
 #ifdef FOLLOW_THREADS
-  if (!core || !PD_BE_IS_GBA() || !game.rom || !*pdDir)
+  if (!core || !PD_BE_IS_GBA() || !game.rom || game.blocked || !*pdDir)
     return;
   followOwn = pd_mon_art_source(game.rom, game.romSize) != NULL || game.guide == PD_GUIDE_SOULGOLD;
   host.followerSupported = fieldKnown && !followOwn;
@@ -5910,7 +5912,7 @@ RETRO_API void retro_run(void) {
   if (quickSel >= quickN)
     quickSel = 0;
   quick_set_grid(settings.quickGrid);
-  if (quick_key() && !companion && !hudFocus) {
+  if (quick_key() && !companion && !hudFocus && !game.blocked) {
     quickOpen = !quickOpen;
     flyList = repelList = false;
     flyAsk = 0;
@@ -6321,6 +6323,9 @@ RETRO_API void retro_run(void) {
         if (realEnv) realEnv(PD_ENV_SET_RA_POPUPS, &p);
         ra_popups_sync();
       }
+      break;
+    case PD_ACTION_BLOCKED_LINK:
+      if (game.blocked && game.blocked->url) open_link(game.blocked->url);
       break;
     case PD_ACTION_OPEN_DISCORD:
       open_link("https://discord.gg/vcmyKZZV5q");

@@ -2,6 +2,7 @@
 #include "library.h"
 #include "bug_report.h"
 #include "rom_zip.h"
+#include "pd_blocked.h"
 #include "shared_save.h"
 #include "pc_json.h"
 #include "screenscraper.h"
@@ -6223,12 +6224,15 @@ static void draw_games(struct pd_canvas *c) {
               : g->console == C_GC ? V_GC
               : g->console == C_3DS ? V_3DS
                                    : V_DS;
-      const char *tags[2] = {pd_tr(VIEW_NAMES[v]), g->hack ? pd_tr("HACK") : NULL};
-      int lv[2] = {v, V_HACKS};
-      for (int k = 0; k < 2 && tags[k]; k++) {
+      const bool blocked = g->sha1Known && pd_blocked_sha1(g->sha1); // removed at its maker's request (pd_blocked.h)
+      const char *tags[3] = {pd_tr(VIEW_NAMES[v]), g->hack ? pd_tr("HACK") : NULL, blocked ? pd_tr("BLOCKED") : NULL};
+      int lv[3] = {v, V_HACKS, -1};
+      for (int k = 0; k < 3; k++) {
+        if (!tags[k])
+          continue;
         int bw = pd_text_width(tags[k]) + 10;
-        pd_soft_rect(c, tx, y + 25, bw, 14, 5, LOOKS[lv[k]].back);
-        pd_text(c, tx + 5, pd_text_y(y + 25, 14), tags[k], 0xFFFFFF, LOOKS[lv[k]].shadow);
+        pd_soft_rect(c, tx, y + 25, bw, 14, 5, lv[k] < 0 ? 0x202020 : LOOKS[lv[k]].back);
+        pd_text(c, tx + 5, pd_text_y(y + 25, 14), tags[k], 0xFFFFFF, lv[k] < 0 ? 0x000000 : LOOKS[lv[k]].shadow);
         tx += bw + 4;
       }
       if (cur)

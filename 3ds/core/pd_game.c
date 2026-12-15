@@ -148,6 +148,7 @@ const struct pd_party_layout pd_party_layout_rowe = {
 };
 #include "pd_configs_gen.h"
 #include "pd_kit_fields_gen.h"
+#include "pd_blocked.h"
 
 bool pd_shiny_supported(const struct pd_game* g) {
     if (!g || !g->cfg) return false;
@@ -1094,8 +1095,22 @@ void pd_game_use_kit(struct pd_game* g, struct pd_kit* k) {
 }
 void pd_game_identify(struct pd_game* g) {
     g->entry = NULL;
+    g->blocked = NULL;
     identify(g);
     if (!g->rom || !g->sha1[0]) {
+        pd_look_apply(g, NULL);
+        return;
+    }
+    g->blocked = pd_blocked_sha1(g->sha1);
+    if (g->blocked) { // its maker asked: the game alone, whatever knows it (the app's Poller.block)
+        g->cfg = NULL;
+        g->guide = PD_GUIDE_NONE;
+        g->title = g->blocked->title;
+        g->unsupported = g->blocked->reason;
+        g->pickable = g->guessed = g->retail = false;
+        g->shinyBelow = 0;
+        g->shinyPlaintext = g->shinyNational = g->shinyRetail = false;
+        g->randomized = NULL;
         pd_look_apply(g, NULL);
         return;
     }

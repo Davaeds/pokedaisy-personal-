@@ -813,8 +813,6 @@ static const struct pd_config PD_KIT_BASE_LEAFGREEN_REV1_RETAIL = {
     .missionCategoryNames = { 0 },
 };
 
-const uint32_t pd_kit_blocked[] = { 0xbe0375e2, 0xdcac3f32, 0x737a7a12, 0x22fa2e36, 0x7a807544, 0xea67c0a9, 0xceffa1f8, 0xe79d5999, 0x1ce28628, 0xdef0f69e, 0 };
-
 const struct pd_kit_base pd_kit_bases[] = {
     { "amethyst", &PD_CONFIG_AMETHYST },
     { "amethyst_v1_4_1", &PD_CONFIG_AMETHYST_V1_4_1 },

@@ -8,6 +8,8 @@ text_output = '3ds/core/pd_text_gen.c'
 # build on that no game of the port's is (a hack's base: retail without the pages the app adds to the carts themselves).
 kit_output = '3ds/core/pd_kit_fields_gen.h'
 kit_bases = ['emerald', 'firered_rev0_retail', 'leafgreen_rev0_retail', 'leafgreen_rev1_retail']
+# Games removed at their makers' request, from the app's BlockedGames.kt (3ds/core/pd_blocked.h).
+blocked_output = '3ds/core/pd_blocked_gen.c'
 struct = 'pd_config'
 prefix = 'PD_CONFIG_'
 

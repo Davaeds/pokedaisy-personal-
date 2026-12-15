@@ -43,7 +43,11 @@ hosted). The site's counter counts `.so.gz` downloads apart from its public tota
 each with its reason and an optional link button. In a release a listed game plays as a plain game: the companion shows `BlockedView`
 (no picker, no BEST EFFORT, no ASK FOR SUPPORT), the activity turns off EXPAND, the field reads, the game-option patches, the makeover
 and the field items (`romBlocked`), the library tags it BLOCKED (black) and INFO says why; the site leaves it out. The support code stays.
-A new entry: its hashes, CRCs, sizes, reason (+ its
+The 3DS app and the Linux / Windows / Mac / Switch cores keep the same list: `3ds/core/pd_blocked_gen.c`, which `make gamedata` writes from
+`BlockedGames.kt` (`make gen-check` fails while it's stale). `pd_game.blocked` there turns the game's reading, EXPAND, the HUD, the quick menu,
+the makeover and the option patches off, `ui_blocked` draws the page; a new game feature in `pd_libretro.c` / `pd_session.c` that doesn't go by
+`game.cfg` checks it (`make -C 3ds test-blocked`).
+A new entry: `make gamedata` after it, its hashes, CRCs, sizes, reason (+ its
 eight translations in TrCompanion), the manual's "Games removed at their makers' request" and ROM_FEATURES' row.
 **Never announce a removed / blocked game** (the user's rule, 2026-12-03): no line about a game losing support or being removed
 or blocked in WHAT'S NEW, release notes (`releases.json`, a beta's notes too), posts, replies or any other messaging. The app's

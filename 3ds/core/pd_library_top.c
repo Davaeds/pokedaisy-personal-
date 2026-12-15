@@ -250,7 +250,7 @@ static void game_top(struct pd_library* l, struct pd_canvas* c) {
     if (!info.read && l->frame - info.since >= 6) read_info(l, game);
     if (!info.read) l->dirty = true;
     char tags[32];
-    snprintf(tags, sizeof tags, "%s%s", lib_console_tag(g), g->hack ? "  HACK" : "");
+    snprintf(tags, sizeof tags, "%s%s%s", lib_console_tag(g), g->hack ? "  HACK" : "", pd_library_blocked(g) ? "  BLOCKED" : "");
     lib_top_title(c, -1, g->title, tags);
 
     // The CONTINUE window.
