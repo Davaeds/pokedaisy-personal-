@@ -469,7 +469,11 @@ static void cheats_load(struct pd_session* s) {
     long n = ftell(f);
     fseek(f, 0, SEEK_SET);
     if (n > 0 && n < (1 << 20) && (s->cheatText = malloc((size_t) n + 1))) {
-        s->cheatLen = fread(s->cheatText, 1, (size_t) n, f);
+        size_t got = fread(s->cheatText, 1, (size_t) n, f);
+        // A file typed on Windows ends its lines in CR LF, which mGBA's reader takes as part of a code.
+        s->cheatLen = 0;
+        for (size_t i = 0; i < got; i++)
+            if (s->cheatText[i] != '\r') s->cheatText[s->cheatLen++] = s->cheatText[i];
         s->cheatText[s->cheatLen] = 0;
         s->host.hasCheats = true;
     }

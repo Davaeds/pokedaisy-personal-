@@ -491,6 +491,9 @@ class EmulatorEngine(
     /** The rewind hotkey held: the game runs backwards (muted) through what REWIND kept. */
     /** Frames left of SOFT RESET's A + B + SELECT + START. */
     @Volatile private var softResetFrames = 0
+    /** The game's own soft reset buttons were pressed over a shiny and held back ([ShinyHunts.resetHeld]); emu thread. */
+    var onResetHeld: (() -> Unit)? = null
+    private var resetHeldSaid = false
 
     /** SOFT RESET: the games' own reset combo, held for a few frames (Gen 3 and Gen 1 check it every frame and go back to
      * the title screen without saving, wherever they allow it). */
@@ -810,9 +813,24 @@ class EmulatorEngine(
             ffHeld || ffToggled -> tr("Fast-forward")
             slowmoHeld -> tr("Slow-motion ½×")
             speedIdx == 0 -> tr("Normal speed")
-            else -> SPEED_STEPS[speedIdx].let { tr("Speed {0}×", if (it % 1f == 0f) it.toInt() else it) }
+            else -> speedLabel()
         }
         onSpeedChanged?.invoke(label)
+    }
+
+    private fun speedLabel(): String {
+        val speed = SPEED_STEPS[speedIdx]
+        return withSoundNote(tr("Speed {0}×", if (speed % 1f == 0f) speed.toInt() else speed), speed)
+    }
+
+    private fun withSoundNote(label: String, speed: Float): String =
+        listOfNotNull(label, PlaybackPolicy.soundNote(speed, ffMusicMode)?.let { tr(it) }).joinToString("\n")
+
+    /** What a game that starts at another speed than 1x says: GAME SPEED (kept per game) or the FF toggle, left on last time. */
+    val startSpeedNotice: String? get() = when {
+        ffToggled -> withSoundNote(tr("Fast-forward"), requestedSpeed())
+        speedIdx != 0 -> speedLabel()
+        else -> null
     }
 
     fun start(rom: File, save: File, resume: File?): Unit = synchronized(coreLock) {
@@ -870,7 +888,7 @@ class EmulatorEngine(
     fun stop() {
         running = false
         nudgeSleep()
-        thread?.join(3000)
+        thread?.join(STOP_WAIT_MS)
         if (thread?.isAlive != true) thread = null
     }
 
@@ -879,7 +897,10 @@ class EmulatorEngine(
         if (!running) return
         pendingSuspend = target
         nudgeSleep()
-        thread?.join(3000)
+        // A [sleep] just before that the loop never answered has had its wait: a second whole one held the UI thread past
+        // Android's 5 s (Crashlytics: the ANRs here). The loop still writes the state when it gets there ([awaitLoop]).
+        val stuck = System.nanoTime() - sleepGaveUpAt < SLEEP_WAIT_NANOS
+        thread?.join(if (stuck) STUCK_STOP_WAIT_MS else STOP_WAIT_MS)
         if (thread?.isAlive != true) thread = null
         running = false
     }
@@ -898,6 +919,8 @@ class EmulatorEngine(
     @Volatile var sleeping = false
         private set
     private val sleepLock = Object()
+    /** When [sleep] last gave up on a loop that didn't answer. */
+    private var sleepGaveUpAt = System.nanoTime() - SLEEP_WAIT_NANOS
 
     /** UI thread: on the next frame boundary finishes a save in progress, writes [target], then holds. Waits until it
      * does (bounded); false if the loop isn't running or didn't get there - stop it the usual way then. */
@@ -908,7 +931,7 @@ class EmulatorEngine(
         synchronized(sleepLock) {
             while (!sleeping && running && System.nanoTime() < end) sleepLock.wait(50)
         }
-        if (!sleeping) pendingSleep = null
+        if (!sleeping) { pendingSleep = null; sleepGaveUpAt = System.nanoTime() }
         return sleeping
     }
 
@@ -1565,6 +1588,14 @@ class EmulatorEngine(
             // TURBO A / B: pressed 2 frames, released 2, in game frames - so FF mashes faster too.
             val reset = if (softResetFrames > 0) { softResetFrames--; if (nds) DS_SOFT_RESET_KEYS else SOFT_RESET_KEYS } else 0
             var keys = input.mask or reset or input.tapMask() or (if ((frame++ / 2) % 2 == 0L) input.turboMask else 0)
+            // SHINY HUNT: the game's own soft reset buttons wait over a shiny too, like SOFT RESET's.
+            val resetKeys = if (nds) DS_SOFT_RESET_KEYS else SOFT_RESET_KEYS
+            if (reset == 0 && keys and resetKeys == resetKeys) {
+                if (playback.resetHeldForShiny()) {
+                    keys = keys and (CoreKey.START or CoreKey.SELECT).inv()
+                    if (!resetHeldSaid) { resetHeldSaid = true; onResetHeld?.invoke() }
+                }
+            } else resetHeldSaid = false
             // AUTO-RUN: B flipped while walking on the player's own field (holding it walks) - never in a script, a
             // battle, a menu screen (B leaves it) or on a bike (the Acro Bike's wheelie is B). Nor with A held: the
             // expansion's DexNav creeps on A (Seaglass & co.), but checks B's run first, so a held B scared the
@@ -2270,8 +2301,22 @@ class EmulatorEngine(
                 if (nds) append(" dsCore=${MgbaCore.pkNdsCore()} dsScale=${MgbaCore.pkNdsScale()} presented=${MgbaCore.pkNdsGlPresented()} dsSkip=${dsSkip.skip} fade=0x%X".format(MgbaCore.pkNdsFade()))
                 append(" wide=$wideApplied wideScene=$wideScene scene=$scene field=0x%X".format(fieldState))
                 append(" video=${vw}x$vh")
+                if (gba) append(gbaScreenDump())
+                if (nds) runCatching { MgbaCore.pkNdsDescribePicture() }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { append(' ').append(it) }
             }
         }
+
+        /** Which of a GBA game's screens the picture stands on: gMain's two callbacks and the step its screen is at, the
+         * display control and fade registers, and whether the palette itself is black. A FireRed left on black after a wild
+         * battle said only "not the field, not a battle" (PD-RLW26F). */
+        private fun gbaScreenDump(): String = runCatching {
+            fun u32(a: Long): Int = MgbaCore.pkReadBytes(a, 4)?.takeIf { it.size == 4 }
+                ?.let { b -> (0..3).sumOf { (b[it].toInt() and 0xFF) shl (8 * it) } } ?: 0
+            val main = com.pokedaisy.app.companion.data.FfMenuWatch.mainAddress
+            val colors = MgbaCore.pkReadBytes(0x05000000L, 0x400)?.count { it.toInt() != 0 } ?: -1
+            (if (main >= 0) " cb1=%08X cb2=%08X saved=%08X state=%d".format(u32(main), u32(main + 4), u32(main + 8), u32(main + 0x438) and 0xFF) else "") +
+                " dispcnt=%04X bld=%04X bldy=%02X paletteBytes=%d".format(u32(0x04000000L) and 0xFFFF, u32(0x04000050L) and 0xFFFF, u32(0x04000054L) and 0x1F, colors)
+        }.getOrDefault("")
 
         /** Work time, the fps log line every 120 frames and [slowFrames]. */
         fun frameStats() {
@@ -2594,7 +2639,9 @@ class EmulatorEngine(
         com.pokedaisy.app.companion.data.StateResume(states.files, write = ::writeCoreState,
             read = { MgbaCore.pkLoadState(it.toString()) },
             matchesSave = { MgbaCore.pkStateMatchesSave(it.toString()) }, snapshot = ::stateSnapshot,
-            rejected = rejected)
+            rejected = rejected, crashed = {
+                MgbaCore.pkGameCrashed().also { if (it != 0) Log.w("pokedaisy", "the game has crashed ($it): no resume state of it") }
+            })
 
     private fun saveState(target: File): Boolean = if (target == states.resumeFile) stateResume().save()
         else states.files.writeState(target.toOkioPath(), ::writeCoreState, snapshot = stateSnapshot())
@@ -2740,6 +2787,9 @@ class EmulatorEngine(
         const val RUN_SETTLE_NANOS = 10_000_000_000L
         /** [sleep]'s longest wait for the loop to hold (a save it has to finish first runs up to 600 frames). */
         const val SLEEP_WAIT_NANOS = 3_000_000_000L
+        /** How long the UI thread waits for a stopped loop to end, and after a [sleep] it never answered. */
+        const val STOP_WAIT_MS = 3000L
+        const val STUCK_STOP_WAIT_MS = 500L
         /** A held loop looks again this often, should a stop's nudge be missed. */
         const val SLEEP_POLL_MS = 250L
         /** RIGHT, LEFT, UP, DOWN in the keys handed to the core (the GBA's KEYINPUT order, the DS's too). */

@@ -349,9 +349,33 @@ static void make_dirs(void) {
     pd_romart_cache_dir("sdmc:" ROMART_DIR);
 }
 
+// The games in folders inside ROM_DIR (list_roms): a game's key everywhere stays its file's own name, so its save, states,
+// card, cheats and place in the library are the same wherever it sits; this says which folder that is.
+static struct { char* file; char* dir; } romSubs[MAX_ROMS];
+static int romSubCount;
+
+static const char* rom_sub(const char* file) {
+    for (int i = 0; i < romSubCount; i++)
+        if (!strcmp(romSubs[i].file, file)) return romSubs[i].dir;
+    return "";
+}
+
 static void rom_path(const char* file, char* path, size_t len) {
     if (!strncmp(file, NDS_PREFIX, sizeof NDS_PREFIX - 1)) snprintf(path, len, "sdmc:" NDS_DIR "/%s", file + sizeof NDS_PREFIX - 1);
-    else snprintf(path, len, "sdmc:" ROM_DIR "/%s", file);
+    else snprintf(path, len, "sdmc:" ROM_DIR "/%s%s", rom_sub(file), file);
+}
+
+// A game's save by its base name, without "sdmc:": beside the game, or in ROM_DIR itself when only that one is there (a game
+// moved into a folder without its save keeps it).
+static void save_path_for(const char* file, const char* base, char* path, size_t len) {
+    const char* dir = rom_sub(file);
+    char sd[600];
+    struct stat st;
+    snprintf(path, len, ROM_DIR "/%s%s.sav", dir, base);
+    snprintf(sd, sizeof sd, "sdmc:%s", path);
+    if (!*dir || stat(sd, &st) == 0) return;
+    snprintf(sd, sizeof sd, "sdmc:" ROM_DIR "/%s.sav", base);
+    if (stat(sd, &st) == 0) snprintf(path, len, ROM_DIR "/%s.sav", base);
 }
 
 static bool is_nds(const char* name) {
@@ -373,24 +397,66 @@ static int cmp_str(const void* a, const void* b) {
     return strcasecmp(*(const char* const*) a, *(const char* const*) b);
 }
 
-// The .gba files in ROM_DIR, sorted; each entry is malloc'd.
-static int list_roms(char** out) {
-    int n = 0;
-    DIR* d = opendir("sdmc:" ROM_DIR);
-    if (!d) return 0;
+#define ROM_DEPTH 3 // folders inside folders
+
+static bool is_folder(const char* path, const struct dirent* e) {
+    if (e->d_type != DT_UNKNOWN) return e->d_type == DT_DIR;
+    struct stat st;
+    return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
+}
+
+// The games in [root]/[sub] and the folders in it, [sub] "" or ending in a slash. [nds]: TWiLight Menu++'s folder, its DS
+// games by NDS_PREFIX and their place in it; else ROM_DIR, its games by name (one name once: the one nearest the top).
+static int scan_roms(const char* root, const char* sub, bool nds, int depth, char** out, int n) {
+    char path[512], name[300];
+    snprintf(path, sizeof path, "%s/%s", root, sub);
+    size_t end = strlen(path);
+    if (end && path[end - 1] == '/') path[end - 1] = 0;
+    DIR* d = opendir(path);
+    if (!d) return n;
+    char* folders[64];
+    int folderCount = 0;
     struct dirent* e;
     while ((e = readdir(d)) && n < MAX_ROMS) {
-        if (e->d_name[0] != '.' && ends_with_gba(e->d_name)) out[n++] = strdup(e->d_name);
+        if (e->d_name[0] == '.') continue;
+        if (nds ? is_nds(e->d_name) : ends_with_gba(e->d_name)) {
+            if (nds) {
+                if (snprintf(name, sizeof name, NDS_PREFIX "%s%s", sub, e->d_name) >= (int) sizeof name) continue;
+                out[n++] = strdup(name);
+                continue;
+            }
+            bool listed = false;
+            for (int i = 0; i < n && *sub && !listed; i++) listed = !strcasecmp(out[i], e->d_name);
+            if (listed) continue;
+            if (*sub) {
+                romSubs[romSubCount].file = strdup(e->d_name);
+                romSubs[romSubCount++].dir = strdup(sub);
+            }
+            out[n++] = strdup(e->d_name);
+        } else if (depth > 0 && folderCount < 64 && strcasecmp(e->d_name, "pokedaisy-backups")) {
+            if (snprintf(name, sizeof name, "%s%s/", sub, e->d_name) >= 200) continue;
+            char at[512];
+            if (snprintf(at, sizeof at, "%s/%s%s", root, sub, e->d_name) < (int) sizeof at && is_folder(at, e)) folders[folderCount++] = strdup(name);
+        }
     }
     closedir(d);
-    d = opendir("sdmc:" NDS_DIR);
-    while (d && (e = readdir(d)) && n < MAX_ROMS) {
-        if (e->d_name[0] == '.' || !is_nds(e->d_name)) continue;
-        char key[300];
-        snprintf(key, sizeof key, NDS_PREFIX "%s", e->d_name);
-        out[n++] = strdup(key);
+    qsort(folders, (size_t) folderCount, sizeof(char*), cmp_str);
+    for (int i = 0; i < folderCount; i++) {
+        n = scan_roms(root, folders[i], nds, depth - 1, out, n);
+        free(folders[i]);
     }
-    if (d) closedir(d);
+    return n;
+}
+
+// The games in ROM_DIR, then TWiLight Menu++'s DS ones, with the folders inside both, sorted; each entry is malloc'd.
+static int list_roms(char** out) {
+    for (int i = 0; i < romSubCount; i++) {
+        free(romSubs[i].file);
+        free(romSubs[i].dir);
+    }
+    romSubCount = 0;
+    int n = scan_roms("sdmc:" ROM_DIR, "", false, ROM_DEPTH, out, 0);
+    n = scan_roms("sdmc:" NDS_DIR, "", true, ROM_DEPTH, out, n);
     qsort(out, (size_t) n, sizeof(char*), cmp_str);
     return n;
 }
@@ -660,9 +726,31 @@ static void pk_gb_settings(struct mCore* core) {
     core->reloadConfigOption(core, "volume", &core->config);
 }
 
+// The running game's file name without its extension, as its .sav is named (run_game).
+static char gameBase[256];
+static const char* gameSub = ""; // the folder it's in inside roms/ (rom_sub)
+
+// A game's cheats: by its CRC32, or a file named after the game as its save is (roms/<game>.cheats, beside the game, or the same name in
+// cheats/). Nothing on the 3DS shows a game's CRC32, so nobody could name the first by hand (Discord, 1.6.2.2).
 static void cheat_path(void* ctx, uint32_t crc, char* path, size_t len) {
     (void) ctx;
+    static const char* const BY_NAME[] = {"sdmc:" ROM_DIR "/%s.cheats", "sdmc:" BASE_DIR "/cheats/%s.cheats"};
+    struct stat st;
     snprintf(path, len, "sdmc:" BASE_DIR "/cheats/%08lX.cheats", (unsigned long) crc);
+    if (stat(path, &st) == 0 || !gameBase[0]) return;
+    char beside[600];
+    snprintf(beside, sizeof beside, "sdmc:" ROM_DIR "/%s%s.cheats", gameSub, gameBase);
+    if (stat(beside, &st) == 0) {
+        snprintf(path, len, "%s", beside);
+        return;
+    }
+    for (int i = 0; i < 2; i++) {
+        char named[512];
+        snprintf(named, sizeof named, BY_NAME[i], gameBase);
+        if (stat(named, &st) != 0) continue;
+        snprintf(path, len, "%s", named);
+        return;
+    }
 }
 
 // NUZLOCKE's run for a ROM: whether it's on, and the app's own text for the run.
@@ -737,11 +825,13 @@ static void rom_id_write(const char* file, const struct rom_id* id, const char* 
 
 static bool run_game(const char* file) {
     char romPath[512], savePath[512], base[256];
-    snprintf(romPath, sizeof(romPath), ROM_DIR "/%s", file);
+    snprintf(romPath, sizeof(romPath), ROM_DIR "/%s%s", rom_sub(file), file);
     snprintf(base, sizeof(base), "%s", file);
     char* dot = strrchr(base, '.');
     if (dot) *dot = 0;
-    snprintf(savePath, sizeof(savePath), ROM_DIR "/%s.sav", base);
+    save_path_for(file, base, savePath, sizeof savePath);
+    snprintf(gameBase, sizeof gameBase, "%s", base);
+    gameSub = rom_sub(file);
     char saveSd[520];
     snprintf(saveSd, sizeof(saveSd), "sdmc:%s", savePath);
 
@@ -1487,7 +1577,9 @@ static long lib_read_rom(void* ctx, const char* file, long offset, void* buf, lo
 static void save_path_of(const char* file, char* path, size_t len) {
     char base[256];
     base_of(file, base, sizeof base);
-    snprintf(path, len, "sdmc:" ROM_DIR "/%s.sav", base);
+    char at[560];
+    save_path_for(file, base, at, sizeof at);
+    snprintf(path, len, "sdmc:%s", at);
 }
 
 static long lib_read_save(void* ctx, const char* file, uint8_t* buf, long max) {

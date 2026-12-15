@@ -451,14 +451,16 @@ internal fun XyText(
             if (first.size.width <= max || first.size.width == 0) first
             else measurer.measure(text, style(size * max / first.size.width * 0.98f), maxLines = 1, softWrap = false)
         }
+        val under = remember(layout, outline, edge) { layout.ownColor(outline, Stroke(2 * edge, join = StrokeJoin.Round)) }
+        val over = remember(layout, fill) { layout.ownColor(fill, androidx.compose.ui.graphics.drawscope.Fill) }
         Spacer(
             Modifier.size(with(density) { (layout.size.width + 2 * edge).toDp() }, with(density) { (layout.size.height + 2 * edge).toDp() })
                 .drawBehind {
                     if (edge > 0f && outline.alpha > 0f) {
-                        drawText(layout, outline, Offset(edge, edge), drawStyle = Stroke(2 * edge, join = StrokeJoin.Round))
+                        drawText(under, outline, Offset(edge, edge), drawStyle = Stroke(2 * edge, join = StrokeJoin.Round))
                     }
                     // (Fill said outright: the stroke pass's style stays on the layout's paint otherwise.)
-                    drawText(layout, fill, Offset(edge, edge), drawStyle = androidx.compose.ui.graphics.drawscope.Fill)
+                    drawText(over, fill, Offset(edge, edge), drawStyle = androidx.compose.ui.graphics.drawscope.Fill)
                 },
         )
     }

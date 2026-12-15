@@ -208,6 +208,8 @@ object ShinyOdds {
     /** One game's new foes, looked at after every frame (emu thread): returns how many it made shiny. */
     interface FoeRoller {
         fun tick(odds: Int, read: (Long, Int) -> ByteArray, write: (Long, ByteArray) -> Boolean): Int
+        /** New foes rolled so far, shiny or not: a bug report's answer to "no shiny in hours" (0 = never asked: it's broken). */
+        val rolls: Int get() = 0
         /** What it knew of the game may be stale (a state was loaded, it was off for a while): look again before acting. */
         fun reset() {}
     }
@@ -367,6 +369,9 @@ object ShinyOdds {
 
         override fun reset() { gifts?.reset() }
 
+        override var rolls = 0
+            private set
+
         // The personality + OT ID last decided on in each slot: a foe is looked at once, when it first shows up.
         private val seen = LongArray(SLOTS) { -1L }
         // A new foe's record as the last frame left it: the game can be halfway through making it when a frame ends
@@ -385,7 +390,8 @@ object ShinyOdds {
                 val head = read(at, 8)
                 val key = u32(head, 0) or (u32(head, 4) shl 32)
                 if (key == seen[slot]) { settling[slot] = null; continue }
-                val record = read(at, if (target.plaintext) target.stride else Gen3BoxMon.SIZE)
+                // The whole struct: the level and stats after the box come last.
+                val record = read(at, target.stride)
                 if (!record.contentEquals(settling[slot])) { settling[slot] = record; continue }
                 settling[slot] = null
                 seen[slot] = key
@@ -406,12 +412,16 @@ object ShinyOdds {
                     // No encryption or checksum (CFRU's boxes, SoulGold, Quetzal, the packed ones): the personality alone.
                     species = ((record[target.plainSpecies].toInt() and 0xFF) or ((record[target.plainSpecies + 1].toInt() and 0xFF) shl 8)) and
                         target.speciesMask
-                    if (species == 0) continue
+                    if (species == 0) { seen[slot] = -1L; continue }
                     if (target.eggIvWord >= 0 && (u32(record, target.eggIvWord) shr 30) and 1L != 0L) continue
                     rewrite = { p -> ByteArray(4).also { putU32(it, 0, p) } }
                 } else {
                     val mon = Gen3BoxMon.read(record, 0)
-                    if (!mon.checksumOk || mon.isEgg || mon.species == 0) continue
+                    // Not finished: Lazarus builds a foe over 3 or 4 frames, two of them alike now and then, its checksum
+                    // not right yet. Looked at again, never given up on: one grass foe in six went without its roll
+                    // (headless, 73 encounters; a player saw no shiny in 32 hours at 1 in 128).
+                    if (!mon.checksumOk || mon.species == 0) { seen[slot] = -1L; continue }
+                    if (mon.isEgg) continue
                     species = mon.species and target.speciesMask
                     rewrite = mon::withPersonality
                 }
@@ -419,6 +429,7 @@ object ShinyOdds {
                     // Its own shiny bits: set one, the personality untouched.
                     val bits = record[target.shinyBits].toInt()
                     if (bits and target.shinyBitsMask != 0) continue
+                    rolls++
                     if (random.nextDouble() >= chance) continue
                     if (write(at + target.shinyBits, byteArrayOf((bits or target.shinyBitSet).toByte()))) changed++
                     continue
@@ -426,6 +437,7 @@ object ShinyOdds {
                 // shinyModifier set flips the check: a foe with it is left be either way.
                 if (target.shinyModifier > 0 && record[target.shinyModifier].toInt() and 0x40 != 0) continue
                 if (shinyValue(personality, otId) < target.shinyBelow) continue
+                rolls++
                 if (random.nextDouble() >= chance) continue
                 val shiny = shinyPersonality(personality, otId, species, random, target.national) ?: continue
                 if (write(at, rewrite(shiny))) {

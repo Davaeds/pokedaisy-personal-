@@ -164,12 +164,16 @@ object PokeDaisyHost {
 
     fun installCoopNetwork(tcp: IosCoopTcpNative, discovery: IosCoopDiscovery) = IosCoopHost.install(tcp, discovery)
 
+    /** Swift's, before [start]: what sends crash reports, in a build that can ([IosCrashReports]). */
+    fun installCrashReporter(reporter: IosCrashReporter) = IosCrashReports.install(reporter)
+
     /** Sets the shared screens' hosts (fonts, pictures, settings, the manual). Safe to call more than once. */
     fun start() {
         if (started) return
         started = true
         DsGpuBootGuard.recoverIfArmed()
         IosHosts.install(appFilesDir())
+        com.pokedaisy.app.companion.data.onGameIdentified = IosDiagnostics::gameIdentified
         com.pokedaisy.app.companion.ui.theme.AnimatedPictures.host = IosAnimatedPictures()
         IosTouchPreferences.changed = touch::releaseKeys
         IosTouchPreferences.install()
@@ -237,7 +241,7 @@ object PokeDaisyHost {
                     }
                     com.pokedaisy.app.Hotkeys.Action.SOFT_RESET -> if (e.pressed && currentCoop?.refuseBattle() != true) {
                         // SHINY HUNT: not over a shiny (as Android's).
-                        if (currentRuntime.loadHeldForShiny()) panels.showItemNotice(0, tr("A shiny is out: SOFT RESET waits a moment"))
+                        if (currentRuntime.resetHeldForShiny()) panels.showItemNotice(0, tr("A shiny is out: SOFT RESET waits a moment"))
                         else {
                             controller.softReset()
                             panels.showItemNotice(0, tr("Soft reset"))
@@ -618,7 +622,7 @@ object PokeDaisyHost {
         val resume = StateResume(files,
             write = IosAchievements::writeState, read = { PkApiCore.loadState(it.toString()) },
             matchesSave = { PkApiCore.stateMatchesSave(it.toString()) },
-            enabled = { iosPreferences.autoResume },
+            enabled = { iosPreferences.autoResume }, crashed = PkApiCore::gameCrashed,
             snapshot = stateSnapshot, loaded = { state ->
                 // The startup state supplies progress to the achievement session once the ROM attaches.
                 currentRuntime?.let { runtime -> stateLoaded(runtime, state) { restoredProgress = it } }
@@ -639,6 +643,10 @@ object PokeDaisyHost {
                 if (g.ndsScale <= 1 && gamePrefs.dsResolution <= 1) DsGpuBootGuard.clear()
             }
         }
+        g.resetHeld = { currentRuntime?.resetHeldForShiny() == true }
+        g.onResetHeld = { dispatch_async(dispatch_get_main_queue()) {
+            if (game === g) screen?.showItemNotice(0, tr("A shiny is out: SOFT RESET waits a moment"))
+        } }
         g.beforeSuspend = {
             FeatureTips.scheduler?.save()
             playClock.flush()
@@ -650,7 +658,9 @@ object PokeDaisyHost {
         settings = IosCompanionSettings(romPath, code, g,
             onClose = { if (game === g) finishClose() },
             onRestart = {
-                if (!currentCoop.refuseBattle() && game === g && prepareClose()) { restartFresh = true; onRestartRequested() }
+                // SHINY HUNT: not over a shiny (as Android's).
+                if (currentRuntime?.resetHeldForShiny() == true) screen?.showItemNotice(0, tr("A shiny is out: RESTART waits a moment"))
+                else if (!currentCoop.refuseBattle() && game === g && prepareClose()) { restartFresh = true; onRestartRequested() }
             },
             onDisableResume = {
                 runCatching { resume.startFresh(); true }.getOrElse { resumeFailed(); false }

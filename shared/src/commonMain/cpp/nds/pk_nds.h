@@ -54,6 +54,8 @@ void pk_nds_set_audio_rate(double rate);
 
 // Writes a save the game made (or is still making) to the file. Returns whether one was pending.
 bool pk_nds_flush_save(void);
+// The save file can't be written (opened read-only, or one that can't be made): the game plays, nothing it saves is kept.
+bool pk_nds_save_read_only(void);
 // Runs frames until the game's save writes have been quiet for a while, at most maxFrames; returns the frames run.
 int pk_nds_finish_save(int maxFrames);
 
@@ -189,6 +191,9 @@ int pk_nds_gpu_supported(void);
 // 37 fps at 2x and DS RESOLUTION 4x on a Thor, 125 MHz of 680). The engine asks for full clocks meanwhile
 // (GpuClocks.kt). Emu thread, after a frame.
 bool pk_nds_gpu_waits(void);
+// melonDS's own: what the GPU path's picture was made of, one line for a bug report ([out] empty on the CPU path and the
+// other cores). Emu thread, after a frame.
+void pk_nds_describe_picture(char* out, int cap);
 // Whether the last frame went out through the GPU path (into the window pk_nds_gl_set_window gave it); otherwise the
 // screen shows pk_nds_top (in GPU mode its 1x copy). Emu thread.
 bool pk_nds_presented(void);

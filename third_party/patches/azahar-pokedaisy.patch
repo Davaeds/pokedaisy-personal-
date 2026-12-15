@@ -814,10 +814,127 @@ index 0e5ec6d97..5c12f87ae 100644
          free_queue.push_back(fence);
          free_cv.notify_all();
 diff --git a/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp b/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp
-index 53ffcc4f5..5ce3dce8b 100644
+index 53ffcc4f5..3374f9699 100644
 --- a/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp
 +++ b/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp
-@@ -374,6 +374,10 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
+@@ -6,6 +6,7 @@
+ 
+ #include "common/common_paths.h"
+ #include "common/file_util.h"
++#include "common/hash.h"
+ #include "common/logging/log.h"
+ #include "common/microprofile.h"
+ #include "common/scope_exit.h"
+@@ -187,6 +188,24 @@ void PipelineCache::SwitchCache(u64 title_id, const std::atomic_bool& stop_loadi
+     SwitchDiskCache(title_id, stop_loading, callback);
+ }
+ 
++namespace {
++
++// PokeDaisy: what ends a file of the driver's cache, so one cut short (the app ended while it was written) never
++// reaches the driver: Mali's reads past its end and takes the app down, at every start from then on.
++struct DriverCacheEnd {
++    std::array<char, 8> magic;
++    u64 size;
++    u64 hash;
++};
++constexpr std::array<char, 8> DRIVER_CACHE_END{'P', 'K', 'D', 'R', 'V', 'C', 'H', '1'};
++
++// Beside the file while the driver takes it in: still there at the next start, it never finished.
++std::string DriverCacheMark(const std::string& path) {
++    return path + ".loading";
++}
++
++} // namespace
++
+ void PipelineCache::LoadDriverPipelineDiskCache(
+     const std::atomic_bool& stop_loading, const VideoCore::DiskResourceLoadCallback& callback) {
+     vk::PipelineCacheCreateInfo cache_info{};
+@@ -232,6 +251,12 @@ void PipelineCache::LoadDriverPipelineDiskCache(
+     const auto cache_file_path =
+         fmt::format("{}{:016X}-{:X}{:X}.bin", cache_dir, program_id, vendor_id, device_id);
+ 
++    if (FileUtil::Exists(DriverCacheMark(cache_file_path))) {
++        LOG_WARNING(Render_Vulkan, "The driver didn't get through its pipeline cache, removing");
++        FileUtil::Delete(cache_file_path);
++        FileUtil::Delete(DriverCacheMark(cache_file_path));
++    }
++
+     std::vector<u8> cache_data;
+     FileUtil::IOFile cache_file{cache_file_path, "rb"};
+ 
+@@ -250,7 +275,17 @@ void PipelineCache::LoadDriverPipelineDiskCache(
+         return;
+     }
+ 
+-    if (!IsCacheValid(cache_data)) {
++    // The end read and taken off; a file without one (an older version's, or cut short) isn't used.
++    DriverCacheEnd end{};
++    bool whole = cache_data.size() > sizeof(end);
++    if (whole) {
++        std::memcpy(&end, cache_data.data() + cache_data.size() - sizeof(end), sizeof(end));
++        cache_data.resize(cache_data.size() - sizeof(end));
++        whole = end.magic == DRIVER_CACHE_END && end.size == cache_data.size() &&
++                end.hash == Common::ComputeHash64(cache_data.data(), cache_data.size());
++    }
++
++    if (!whole || !IsCacheValid(cache_data)) {
+         LOG_WARNING(Render_Vulkan, "Pipeline cache invalid, removing");
+         cache_file.Close();
+         FileUtil::Delete(cache_file_path);
+@@ -261,9 +296,11 @@ void PipelineCache::LoadDriverPipelineDiskCache(
+     LOG_INFO(Render_Vulkan, "Loading pipeline cache for title_id={:016X} with size {} KB",
+              program_id, cache_file_size / 1024);
+ 
+-    cache_info.initialDataSize = cache_file_size;
++    cache_info.initialDataSize = cache_data.size();
+     cache_info.pInitialData = cache_data.data();
++    FileUtil::CreateEmptyFile(DriverCacheMark(cache_file_path));
+     load_cache(true);
++    FileUtil::Delete(DriverCacheMark(cache_file_path));
+ }
+ 
+ void PipelineCache::SaveDriverPipelineDiskCache() {
+@@ -281,18 +318,29 @@ void PipelineCache::SaveDriverPipelineDiskCache() {
+     const auto cache_file_path =
+         fmt::format("{}{:016X}-{:X}{:X}.bin", cache_dir, program_id, vendor_id, device_id);
+ 
+-    FileUtil::IOFile cache_file{cache_file_path, "wb"};
+-    if (!cache_file.IsOpen()) {
+-        LOG_ERROR(Render_Vulkan, "Unable to open pipeline cache for writing");
+-        return;
+-    }
+-
+     const vk::Device device = instance.GetDevice();
+     const auto cache_data = device.getPipelineCacheData(*driver_pipeline_cache);
+-    if (cache_file.WriteBytes(cache_data.data(), cache_data.size()) != cache_data.size()) {
+-        LOG_ERROR(Render_Vulkan, "Error during pipeline cache write");
+-        return;
++    const DriverCacheEnd end{DRIVER_CACHE_END, cache_data.size(),
++                             Common::ComputeHash64(cache_data.data(), cache_data.size())};
++
++    // Written beside the file and put in its place once whole.
++    const auto new_file_path = cache_file_path + ".new";
++    {
++        FileUtil::IOFile cache_file{new_file_path, "wb"};
++        if (!cache_file.IsOpen()) {
++            LOG_ERROR(Render_Vulkan, "Unable to open pipeline cache for writing");
++            return;
++        }
++        if (cache_file.WriteBytes(cache_data.data(), cache_data.size()) != cache_data.size() ||
++            cache_file.WriteBytes(&end, sizeof(end)) != sizeof(end) || !cache_file.Flush()) {
++            LOG_ERROR(Render_Vulkan, "Error during pipeline cache write");
++            cache_file.Close();
++            FileUtil::Delete(new_file_path);
++            return;
++        }
+     }
++    FileUtil::Delete(cache_file_path);
++    FileUtil::Rename(new_file_path, cache_file_path);
+ }
+ 
+ void PipelineCache::LoadDiskCache(const std::atomic_bool& stop_loading,
+@@ -374,6 +422,10 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
      if (!pipeline->IsDone() && !pipeline->TryBuild(wait_built)) {
          return false;
      }
@@ -828,7 +945,7 @@ index 53ffcc4f5..5ce3dce8b 100644
  
      const bool is_dirty = scheduler.IsStateDirty(StateFlags::Pipeline);
      const bool pipeline_dirty = (current_pipeline != pipeline) || is_dirty;
-@@ -482,7 +486,10 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
+@@ -482,7 +534,10 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
              if (!pipeline->IsDone()) {
                  pipeline->WaitDone();
              }
@@ -841,7 +958,7 @@ index 53ffcc4f5..5ce3dce8b 100644
  
          cmdbuf.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *pipeline_layout, 0,
 diff --git a/src/video_core/renderer_vulkan/vk_present_window.cpp b/src/video_core/renderer_vulkan/vk_present_window.cpp
-index 91ceba7d6..42b21f6c9 100644
+index 91ceba7..59dc6b9 100644
 --- a/src/video_core/renderer_vulkan/vk_present_window.cpp
 +++ b/src/video_core/renderer_vulkan/vk_present_window.cpp
 @@ -6,6 +6,7 @@
@@ -852,7 +969,33 @@ index 91ceba7d6..42b21f6c9 100644
  #include "video_core/renderer_vulkan/vk_instance.h"
  #include "video_core/renderer_vulkan/vk_platform.h"
  #include "video_core/renderer_vulkan/vk_present_window.h"
-@@ -259,7 +260,15 @@ Frame* PresentWindow::GetRenderFrame() {
+@@ -154,6 +155,25 @@ PresentWindow::PresentWindow(Frontend::EmuWindow& emu_window_, const Instance& i
+ 
+ PresentWindow::~PresentWindow() {
+     scheduler.Finish();
++    // The present thread ends before what it draws with goes (it was joined only after, with the members): a game's end
++    // or its soft reset could meet it in the middle of a frame, or waiting for a surface that never comes.
++    if (present_thread.joinable()) {
++        {
++            std::scoped_lock lock{recreate_surface_mutex};
++            closing = true;
++        }
++        recreate_surface_cv.notify_all();
++        present_thread.request_stop();
++        present_thread.join();
++        if (!DeviceLost()) {
++            std::scoped_lock submit_lock{scheduler.submit_mutex};
++            try {
++                graphics_queue.waitIdle();
++            } catch (const vk::SystemError&) {
++                SetDeviceLost("present window end");
++            }
++        }
++    }
+     const vk::Device device = instance.GetDevice();
+     // If the window is destroyed before the next_surface is
+     // consumed, make sure to destroy it here to prevent a
+@@ -259,7 +279,15 @@ Frame* PresentWindow::GetRenderFrame() {
      vk::Result result{};
  
      const auto wait = [&]() {
@@ -869,7 +1012,7 @@ index 91ceba7d6..42b21f6c9 100644
          return result;
      };
  
-@@ -278,7 +287,9 @@ Frame* PresentWindow::GetRenderFrame() {
+@@ -278,7 +306,9 @@ Frame* PresentWindow::GetRenderFrame() {
          }
      }
  
@@ -880,7 +1023,23 @@ index 91ceba7d6..42b21f6c9 100644
      return frame;
  }
  
-@@ -371,6 +382,9 @@ void PresentWindow::NotifySurfaceChanged() {
+@@ -335,7 +365,14 @@ void PresentWindow::PresentThread(std::stop_token token) {
+         // lock in WaitPresent is guaranteed to occur after here.
+         std::exchange(lock, std::unique_lock{swapchain_mutex});
+ 
+-        CopyToSwapchain(frame);
++        // What it throws besides a lost device (no memory for a new swapchain, a window already in
++        // use) has nobody to catch it on this thread: the whole app closed (42 crashes, 9 players).
++        try {
++            CopyToSwapchain(frame);
++        } catch (const std::exception& err) {
++            LOG_CRITICAL(Render_Vulkan, "Presenting a frame failed: {}", err.what());
++            SetDeviceLost("present thread");
++        }
+ 
+         // Free the frame for reuse
+         std::scoped_lock fl{free_mutex};
+@@ -371,17 +408,36 @@ void PresentWindow::NotifySurfaceChanged() {
  }
  
  void PresentWindow::CopyToSwapchain(Frame* frame) {
@@ -890,7 +1049,22 @@ index 91ceba7d6..42b21f6c9 100644
      const auto recreate_swapchain = [&] {
  #ifdef ANDROID
          {
-@@ -380,8 +394,12 @@ void PresentWindow::CopyToSwapchain(Frame* frame) {
+             std::unique_lock lock{recreate_surface_mutex};
+-            recreate_surface_cv.wait(lock, [this]() { return surface != next_surface; });
++            // A surface of the app's that went away is followed by a new one. One that stayed (a soft reset makes a new
++            // swapchain on the same view) never is, and waiting for it left a black screen for good: made again on the
++            // surface there is, after a moment.
++            while (!closing && surface == next_surface) {
++                if (recreate_surface_cv.wait_for(lock, std::chrono::milliseconds(250)) ==
++                        std::cv_status::timeout &&
++                    emu_window.GetWindowInfo().render_surface == last_render_surface) {
++                    break;
++                }
++            }
++            if (closing) {
++                return;
++            }
+             surface = next_surface;
          }
  #endif
          std::scoped_lock submit_lock{scheduler.submit_mutex};
@@ -905,11 +1079,11 @@ index 91ceba7d6..42b21f6c9 100644
      };
  
  #ifndef ANDROID
-@@ -396,8 +414,14 @@ void PresentWindow::CopyToSwapchain(Frame* frame) {
+@@ -396,8 +452,14 @@ void PresentWindow::CopyToSwapchain(Frame* frame) {
  #endif
  
      while (!swapchain.AcquireNextImage()) {
-+        if (DeviceLost()) {
++        if (DeviceLost() || closing) {
 +            return;
 +        }
          recreate_swapchain();
@@ -920,7 +1094,7 @@ index 91ceba7d6..42b21f6c9 100644
  
      const vk::Image swapchain_image = swapchain.Image();
  
-@@ -506,7 +530,8 @@ void PresentWindow::CopyToSwapchain(Frame* frame) {
+@@ -506,7 +568,8 @@ void PresentWindow::CopyToSwapchain(Frame* frame) {
          graphics_queue.submit(submit_info, frame->present_done);
      } catch (vk::DeviceLostError& err) {
          LOG_CRITICAL(Render_Vulkan, "Device lost during present submit: {}", err.what());
@@ -930,6 +1104,18 @@ index 91ceba7d6..42b21f6c9 100644
      }
  
      swapchain.Present();
+diff --git a/src/video_core/renderer_vulkan/vk_present_window.h b/src/video_core/renderer_vulkan/vk_present_window.h
+index 3773d37..7d5d3b4 100644
+--- a/src/video_core/renderer_vulkan/vk_present_window.h
++++ b/src/video_core/renderer_vulkan/vk_present_window.h
+@@ -95,6 +95,7 @@ private:
+     std::mutex recreate_surface_mutex;
+     std::mutex queue_mutex;
+     std::mutex free_mutex;
++    std::atomic_bool closing{}; ///< The window is ending: the present thread waits for no surface
+     std::jthread present_thread;
+     bool vsync_enabled{};
+     bool blit_supported;
 diff --git a/src/video_core/renderer_vulkan/vk_rasterizer.cpp b/src/video_core/renderer_vulkan/vk_rasterizer.cpp
 index 96fe552d4..67c82b2ad 100644
 --- a/src/video_core/renderer_vulkan/vk_rasterizer.cpp
@@ -966,7 +1152,7 @@ index 96fe552d4..67c82b2ad 100644
                                               null_surface.ImageView(), null_sampler.Handle());
                  break;
 diff --git a/src/video_core/renderer_vulkan/vk_swapchain.cpp b/src/video_core/renderer_vulkan/vk_swapchain.cpp
-index 14b9a5783..762dc6e54 100644
+index 14b9a57..794324d 100644
 --- a/src/video_core/renderer_vulkan/vk_swapchain.cpp
 +++ b/src/video_core/renderer_vulkan/vk_swapchain.cpp
 @@ -7,6 +7,7 @@
@@ -977,7 +1163,31 @@ index 14b9a5783..762dc6e54 100644
  #include "video_core/renderer_vulkan/vk_instance.h"
  #include "video_core/renderer_vulkan/vk_swapchain.h"
  
-@@ -109,6 +110,9 @@ bool Swapchain::AcquireNextImage() {
+@@ -88,6 +89,7 @@ void Swapchain::Create(u32 width_, u32 height_, vk::SurfaceKHR surface_, bool lo
+ 
+     SetupImages();
+     RefreshSemaphores();
++    fresh = true;
+ }
+ 
+ bool Swapchain::AcquireNextImage() {
+@@ -103,16 +105,29 @@ bool Swapchain::AcquireNextImage() {
+ 
+     switch (result) {
+     case vk::Result::eSuccess:
++        fresh = false;
+         break;
+     case vk::Result::eSuboptimalKHR:
++#ifdef ANDROID
++        // The image is there and can be shown. A swapchain just made that already says this says it every time it's
++        // made again: shown as it is rather than never.
++        if (fresh) {
++            break;
++        }
++#endif
++        needs_recreation = true;
++        break;
+     case vk::Result::eErrorSurfaceLostKHR:
      case vk::Result::eErrorOutOfDateKHR:
          needs_recreation = true;
          break;
@@ -986,8 +1196,14 @@ index 14b9a5783..762dc6e54 100644
 +        return false;
      default:
          LOG_CRITICAL(Render_Vulkan, "Swapchain acquire returned unknown result {}", result);
-         UNREACHABLE();
-@@ -136,6 +140,10 @@ void Swapchain::Present() {
+-        UNREACHABLE();
+-        break;
++        SetDeviceLost("swapchain acquire");
++        return false;
+     }
+ 
+     return !needs_recreation;
+@@ -136,9 +151,14 @@ void Swapchain::Present() {
      } catch (vk::SurfaceLostKHRError&) {
          needs_recreation = true;
          return;
@@ -997,7 +1213,40 @@ index 14b9a5783..762dc6e54 100644
 +        return;
      } catch (const vk::SystemError& err) {
          LOG_CRITICAL(Render_Vulkan, "Swapchain presentation failed {}", err.what());
-         UNREACHABLE();
+-        UNREACHABLE();
++        SetDeviceLost("present");
++        return;
+     }
+ 
+     frame_index = (frame_index + 1) % image_count;
+@@ -264,9 +284,12 @@ void Swapchain::Destroy() {
+         device.destroySwapchainKHR(swapchain);
+         swapchain = VK_NULL_HANDLE;
+     }
+-    for (u32 i = 0; i < image_count; i++) {
+-        device.destroySemaphore(image_acquired[i]);
+-        device.destroySemaphore(present_ready[i]);
++    // (Their own sizes: a swapchain that couldn't be made leaves none.)
++    for (const vk::Semaphore semaphore : image_acquired) {
++        device.destroySemaphore(semaphore);
++    }
++    for (const vk::Semaphore semaphore : present_ready) {
++        device.destroySemaphore(semaphore);
+     }
+     image_acquired.clear();
+     present_ready.clear();
+diff --git a/src/video_core/renderer_vulkan/vk_swapchain.h b/src/video_core/renderer_vulkan/vk_swapchain.h
+index f274995..da19fd0 100644
+--- a/src/video_core/renderer_vulkan/vk_swapchain.h
++++ b/src/video_core/renderer_vulkan/vk_swapchain.h
+@@ -106,6 +106,7 @@ private:
+     u32 image_index = 0;
+     u32 frame_index = 0;
+     bool needs_recreation = true;
++    bool fresh = false; ///< Made, and no image of it acquired yet without a complaint
+     bool low_refresh_rate;
+ };
+ 
 diff --git a/src/video_core/shader/generator/glsl_shader_gen.cpp b/src/video_core/shader/generator/glsl_shader_gen.cpp
 index 6de5f96b9..8663b5643 100644
 --- a/src/video_core/shader/generator/glsl_shader_gen.cpp

@@ -766,6 +766,8 @@ void pk_ndsb_set_audio_rate(double rate)
     if (ds && rate > 0) ds->nds->SPU.SetOutputSkew(ds->sampleRate / rate);
 }
 
+bool pk_ndsb_save_read_only(void) { return ds && ds->saveReadOnly; }
+
 bool pk_ndsb_flush_save(void)
 {
     if (!ds || !ds->saveDirty) return false;

@@ -53,6 +53,7 @@
 #include <cstring>
 #include <ctime>
 #include <memory>
+#include <new>
 #include <string>
 #include <vector>
 
@@ -87,6 +88,7 @@ struct Ds {
     NDS* nds = nullptr;
     PkNdsHost host {};
     pk::nds::BatterySave battery;
+    bool saveBlocked = false; // pk_nds_save_read_only: the save opened read-only, or none can be made there
     pk::nds::AsyncBatteryFlusher flusher;
     bool loadingState = false;
     u32 keys = 0;
@@ -298,8 +300,9 @@ bool pk_ndsm_init(const char* romPath, const char* savePath, int sampleRate)
             long n = ftell(f);
             fseek(f, 0, SEEK_SET);
             if (n >= 0x200 && n <= (512L << 20)) {
-                auto heap = std::make_unique<u8[]>((size_t) n);
-                if (fread(heap.get(), 1, (size_t) n, f) == (size_t) n) {
+                // No memory for it (a 512 MB cart in a 32-bit process): the game doesn't start, the app goes on.
+                std::unique_ptr<u8[]> heap(new (std::nothrow) u8[(size_t) n]);
+                if (heap && fread(heap.get(), 1, (size_t) n, f) == (size_t) n) {
                     rom = NDSCart::MakeROMBuffer(std::move(heap));
                     romLen = (u32) n;
                 }
@@ -325,8 +328,17 @@ bool pk_ndsm_init(const char* romPath, const char* savePath, int sampleRate)
                 fclose(probe);
             } else if (errno == EACCES || errno == EPERM || errno == EROFS) {
                 ds->battery.readOnly = true;
+                ds->saveBlocked = true;
                 LOGI("save opened read-only (new saves won't persist): %s", savePath);
             }
+        } else if (FILE* probe = fopen(savePath, "ab")) {
+            // No save yet: whether one can be made there. The empty file goes again, the game's first save makes it.
+            const bool empty = ftell(probe) == 0;
+            fclose(probe);
+            if (empty) remove(savePath);
+        } else {
+            ds->saveBlocked = true;
+            LOGI("no save can be made there (new saves won't persist): %s", savePath);
         }
     }
 
@@ -599,6 +611,8 @@ void pk_ndsm_set_audio_rate(double rate)
     // Output samples per emulated second = OutputSampleRate / skew.
     if (ds && rate > 0) ds->nds->SPU.SetOutputSkew(ds->sampleRate / rate);
 }
+
+bool pk_ndsm_save_read_only(void) { return ds && ds->saveBlocked; }
 
 bool pk_ndsm_flush_save(void)
 {
@@ -1134,6 +1148,14 @@ int pk_ndsm_scale(void)
 // A run of frames that capture the 3D on the GPU path: from CAPTURE_RUN_FRAMES of them (one transition's capture
 // doesn't count) until CAPTURE_GAP_FRAMES go by without one.
 static constexpr int CAPTURE_RUN_FRAMES = 30;
+
+void pk_nds_describe_picture(char* out, int cap)
+{
+    if (cap > 0) out[0] = 0;
+#ifdef PK_NDS_GL
+    if (ds && pk_nds_gl_scale() > 1) pk_nds_gl_describe(ds->nds, out, cap);
+#endif
+}
 
 bool pk_nds_gpu_waits(void)
 {

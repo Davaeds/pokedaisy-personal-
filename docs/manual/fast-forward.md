@@ -85,9 +85,11 @@ For a slow pace that lasts, use `GAME SPEED` at `0.5×` or `0.25×` instead.
 
 Sped-up game music turns into chipmunk noise. `FF MUSIC` picks what you hear while fast-forwarding:
 
-- **`STEADY`** (the default) keeps the song playing at its normal speed and pitch while the game races. The song loops where the game loops it, and it carries on through menus when `SMART` slows the game down, instead of starting over.
+- **`STEADY`** (the default) keeps the song playing at its normal speed and pitch while the game races. You hear the music alone: the game's own sounds, like attacks and cries, come back at normal speed. The song loops where the game loops it, and it carries on through menus when `SMART` slows the game down, instead of starting over.
 - **`SPED-UP`** plays the game's own sound at the game's speed.
 - **`OFF`** is silence while fast-forwarding.
+
+`FF MUSIC` counts for a `GAME SPEED` above `1×` too. `GAME SPEED` is kept for each game, so when a game starts at another speed than `1×`, or with fast-forward still on, a message says so and what you'll hear.
 
 `STEADY` is in the Android, iPhone and iPad apps, and in the [Linux and Windows version](linux.md) for the Game Boy, Game Boy Color and GBA games, and for DS games where the DS core is melonDS (on a Mac too). On the 3DS and the Nintendo Switch, `FF MUSIC` offers `SPED-UP` (the default there) and `OFF` only.
 

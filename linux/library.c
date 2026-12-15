@@ -92,6 +92,7 @@ struct game {
   char path[PATH_MAX], file[256], rom[256], title[96], coverPath[PATH_MAX]; // rom: rom_name
   enum console console;
   bool hack, fav, favSet, hasSave;
+  bool dsRetail; // a DS game's header is a retail cart's (ds_retail)
   bool hidden; // HIDE (a game's menu): out of every view until SETTINGS > HIDDEN GAMES shows it again
   unsigned long long played; // YYYYMMDDhhmmss, 0 = never
   long long added;           // when the list first had it (seconds since 1970), 0 = not yet dated
@@ -2309,6 +2310,26 @@ static bool retail_name(const char *title) {
   return false;
 }
 
+/* The retail DS carts by their header (CRC32 of its first 0x160 bytes: the title, the sizes, where each part is), whatever the
+ * file is called. A hack built on one has another: none of the known ones share a retail cart's. */
+static const uint32_t DS_RETAIL[] = {
+    0x01A41356, 0x02D72917, 0x037A2F8D, 0x15CD7C07, 0x18863368, 0x1B1A44C9, 0x1D2B1604, 0x2042AECC,
+    0x2D268604, 0x345B8D9B, 0x3A631784, 0x3E7B4318, 0x42904109, 0x45A9CE05, 0x485E7668, 0x510FAF3D,
+    0x51253C1D, 0x51CF8636, 0x55D7D2AA, 0x57854D78, 0x6880B168, 0x689CC317, 0x6BF88C86, 0x7749DD46,
+    0x787F54F1, 0x7A631C0F, 0x7EFA6183, 0x80F4E6F0, 0x88A90F6C, 0x8A20AEF7, 0x8AE9C715, 0x928AC43F,
+    0x9453650F, 0x96436ECF, 0xA64DA749, 0xAE70680F, 0xBF1C7F4D, 0xBF7317FB, 0xC04CA0BE, 0xC3E00B4B,
+    0xC758DC60, 0xCA5FA4E3, 0xCE1D4C5B, 0xD33B3A96, 0xD36CDC65, 0xD63F3454, 0xD8F827AD, 0xDE2B2E11,
+    0xEB768273, 0xEE555EDB, 0xEF2EE3F2, 0xF0F072E7, 0xF34681FA, 0xFF35C65D, 0xFF5EDB64, 0xFFE685FA,
+};
+
+static bool ds_retail(const unsigned char *head) {
+  const uint32_t crc = pd_bug_crc32(head, 0x160);
+  for (size_t i = 0; i < sizeof DS_RETAIL / sizeof *DS_RETAIL; i++)
+    if (DS_RETAIL[i] == crc)
+      return true;
+  return false;
+}
+
 /* The app's way of naming a file it doesn't know: "Pokemon - Crystal Version" is "Pokémon Crystal". */
 static void pretty(const char *tidy, char *out, size_t len) {
   const char *rest = tidy;
@@ -2343,7 +2364,7 @@ static void name_game(struct game *g) {
     return;
   }
   pretty(tidy, g->title, sizeof g->title);
-  g->hack = !retail_name(tidy);
+  g->hack = !g->dsRetail && !retail_name(tidy);
 }
 
 static void name_by_sha1(struct game *g) {
@@ -3809,9 +3830,12 @@ void library_open(char *const *paths, int count, const char *data, const char *s
       g->coverFit = true;
     }
     if (g->console == C_DS) {
-      unsigned char h[0x10];
-      if (rom_head(g->path, h, sizeof h) == sizeof h)
+      unsigned char h[0x160];
+      if (rom_head(g->path, h, sizeof h) == sizeof h) {
         memcpy(g->code, h + 0x0C, 4);
+        if ((g->dsRetail = ds_retail(h)))
+          g->hack = false;
+      }
     }
     SDL_AtomicSet(&g->coverState, g->coverPath[0] ? CS_PATH : CS_NONE);
   }

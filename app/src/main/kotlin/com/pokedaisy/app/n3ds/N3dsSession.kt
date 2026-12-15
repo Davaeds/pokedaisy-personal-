@@ -186,13 +186,39 @@ class N3dsSession(
     private fun writeResume(file: File, saveFolder: File): Boolean {
         if (!coreReady) return false
         file.parentFile?.mkdirs()
+        val before = runCatching { N3dsResume.digest(saveFolder) }.getOrNull()
         val ok = synchronized(cameraLock) {
             cameraRestore()
             N3dsNative.saveState(file.absolutePath)
         }
         if (!ok) return false
-        return runCatching { N3dsResume.note(file, saveFolder, core.name); true }
+        return runCatching { N3dsResume.note(file, saveFolder, core.name, before) }
             .getOrElse { Log.w(TAG, "resume digest failed", it); N3dsResume.drop(file); false }
+    }
+
+    /** AUTO STATE: the resume state every this much play (ms; 0 = off), written to [autoStateTarget]'s file. */
+    @Volatile var autoStateEveryMs = 0L
+    /** The resume state's file and the save folder it goes with ([writeResume]'s), null = RESUME GAMES is off. */
+    @Volatile var autoStateTarget: (() -> Pair<File, File>?)? = null
+    private var autoStatePlayMs = 0L
+    private var autoStateTickAt = 0L
+
+    /** AUTO STATE, once a sample: the play since the last one counted (a pause doesn't), the state written as it's due. The
+     * GBA and DS games' own is EmulatorEngine.autoState; a 3DS game had none, and a graphics driver that gives up on it
+     * (Crashlytics, 1.7.1-beta: five players) took everything since the last in-game save. */
+    private fun autoState() {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val since = if (autoStateTickAt == 0L) 0L else (now - autoStateTickAt).coerceIn(0L, AUTO_STATE_MAX_GAP_MS)
+        autoStateTickAt = now
+        val every = autoStateEveryMs
+        if (every <= 0L || paused || !running || retired) return
+        autoStatePlayMs += since
+        if (autoStatePlayMs < every) return
+        autoStatePlayMs = 0L
+        val (file, saveFolder) = autoStateTarget?.invoke() ?: return
+        val ok = runCatching { writeResume(file, saveFolder) }.getOrDefault(false)
+        Log.i(TAG, "auto state: $ok in ${android.os.SystemClock.elapsedRealtime() - now} ms")
+        autoStateTickAt = android.os.SystemClock.elapsedRealtime()
     }
 
     /** [writeResume] off the UI thread: the game goes to the background (it may not come back if Android needs the memory). */
@@ -426,13 +452,45 @@ class N3dsSession(
     @Volatile var zoomable = false
         private set
 
+    /** The game's addresses: the cart's own ([Gen6Reader.configFor]), or with an update installed where [findGame] found them. */
+    @Volatile private var config: Gen6Reader.Config? = Gen6Reader.configFor(titleId)
+    private var moduleFound = false
+    private var dataFound = false
+    private var moduleAt = 0
+    private var dataShift = 0
+    private var searchedAt = 0L
+
+    /**
+     * An update installed in Azahar moves the game's data: until the static module and a loaded save are where [config] says,
+     * they're looked for nearby ([Gen6Reader.findModule] / [Gen6Reader.findShift]), every [FIND_GAME_MS]. On the sampling
+     * thread. A new game without a Pokémon yet just keeps being looked for.
+     */
+    private fun findGame() {
+        val c = Gen6Reader.configFor(titleId) ?: return
+        val now = android.os.SystemClock.uptimeMillis()
+        if (moduleFound && dataFound || now - searchedAt < FIND_GAME_MS) return
+        searchedAt = now
+        if (!moduleFound && c.staticModule != 0) Gen6Reader.findModule(c, gameMemory)?.let { at ->
+            moduleFound = true
+            moduleAt = at
+        }
+        if (!dataFound) Gen6Reader.findShift(c, gameMemory)?.let { by ->
+            dataFound = true
+            dataShift = by
+        }
+        val next = Gen6Reader.updated(c, dataShift, if (moduleFound) moduleAt else c.staticModule)
+        if (next == config) return
+        config = next
+        com.pokedaisy.app.Diagnostics.note(Log.INFO, com.pokedaisy.app.Diagnostics.TAG,
+            "3ds game: not where it's mapped (an update?): data %+d, module 0x%08X (mapped 0x%08X)".format(dataShift, next.staticModule, c.staticModule))
+    }
+
     /** The game holds the player on the field ([Gen6Reader.Config.fieldHold]): its text box may be up; [onFieldHeld]. */
     @Volatile var fieldHeld = false
         private set
     private var freeReads = 0
 
     private val scenes = Thread({
-        val config = Gen6Reader.configFor(titleId)
         var lastModules: String? = null
         // A change counts once two reads in a row agree (between two screens the modules come and go). Out of one of
         // the game's screens, the field counts only after a second of it: on the way back to the X menu the field's
@@ -442,7 +500,8 @@ class N3dsSession(
         var pass = 0
         var fieldReads = 0
         var shotAtRead = -1   // fieldReads at the last field picture since the field came back (-1: none yet)
-        while (running && config != null && config.staticModule != 0) {
+        while (running) {
+            val config = this.config?.takeIf { it.staticModule != 0 } ?: break
             if (!paused) {
                 val modules = N3dsNative.modules(config.staticModule)
                 if (modules != null) {
@@ -606,8 +665,8 @@ class N3dsSession(
      * A battle or the game's own screens leave it as it was. Every 100 ms on the field, every frame while it moves.
      */
     private val camera = Thread({
-        val config = Gen6Reader.configFor(titleId)
-        while (running && config?.camera != null) {
+        while (running) {
+            val config = this.config?.takeIf { it.camera != null } ?: break
             var active = false
             if (!paused) synchronized(cameraLock) { active = cameraStep(config) }
             try { Thread.sleep(if (active) CAMERA_FRAME_MS else SCENE_MS) } catch (_: InterruptedException) { break }
@@ -682,7 +741,7 @@ class N3dsSession(
     /** The game's own camera written back (before a state is saved); the loop puts the zoom and the turn back after. */
     private fun cameraRestore() {
         val setup = camSetup
-        val cam = Gen6Reader.configFor(titleId)?.camera ?: return
+        val cam = config?.camera ?: return
         if (setup == 0 || camWritten.all { it.isNaN() } || camBase.any { it.isNaN() }) return
         val fields = camFields(cam)
         val blockLen = fields.max() + 4
@@ -727,8 +786,9 @@ class N3dsSession(
         log = { com.pokedaisy.app.Diagnostics.note(Log.INFO, com.pokedaisy.app.Diagnostics.TAG, it) },
         second = { battle?.let { b -> b.asking == 1 && b.players.size > 1 && b.input == com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT } == true })
 
-    /** AUTO REFILL can run: the game's keep-away count is mapped ([Gen6Reader.SaveBlocks.repel]). */
-    val repelKnown: Boolean get() = (Gen6Reader.configFor(titleId)?.save?.repel ?: -1) >= 0
+    /** AUTO REFILL can run: the game's keep-away count is mapped ([Gen6Reader.SaveBlocks.repel]). Not in an updated game
+     * ([Gen6Reader.Config.shift]): it writes the bag, and nobody has seen it do that there. */
+    val repelKnown: Boolean get() = config?.takeIf { it.shift == 0 }?.save?.let { it.repel >= 0 } == true
 
     /**
      * AUTO REFILL: another [item] ([steps] steps) on top of the spray working, one taken from the bag ([N3dsRepelRefill]).
@@ -736,7 +796,7 @@ class N3dsSession(
      * write that fails never gives a spray for nothing. Off the UI thread; false = nothing written.
      */
     fun refillRepel(item: Int, steps: Int): Boolean {
-        val c = Gen6Reader.configFor(titleId) ?: return false
+        val c = config?.takeIf { it.shift == 0 } ?: return false
         val blocks = c.save?.takeIf { it.repel >= 0 } ?: return false
         if (!coreReady || scene != Gen6Reader.Scene.FIELD || fieldHeld || battle != null) return false
         val pocket = c.pockets.firstOrNull { it.companionPocket == com.pokedaisy.app.companion.data.POCKET_ITEMS } ?: return false
@@ -781,7 +841,7 @@ class N3dsSession(
      * sent out through the game's own party screen. [slot], its place in the party, tells two with one constant apart
      * (Pokémon made outside the game: 0), -1 = the first with it. */
     fun switchTo(personality: Long, slot: Int = -1) {
-        val config = Gen6Reader.configFor(titleId) ?: return
+        val config = config ?: return
         fun isIt(obj: Int) = Gen6Reader.paramMon(config, obj, gameMemory)?.encryptionConstant == personality
         battleTaps.switchTo {
             val order = partyOrder.order
@@ -1197,7 +1257,6 @@ class N3dsSession(
         var smLastIsland = 0
         var smPlacesIsland = -1
         var smPlacesLanguage = -2
-        val config = Gen6Reader.configFor(titleId)
         var textLanguage = -1
         var placesLanguage = -2
         var boxTick = 0
@@ -1208,6 +1267,8 @@ class N3dsSession(
         var boxesView: com.pokedaisy.app.companion.data.BoxesView? = null
         val zones = Gen6Zones.load(rom, layout)
         while (running) {
+            if (config != null && !paused) findGame()
+            val config = config
             if (config != null && !paused) {
                 // No battle as the party is read: what's read is the game's own again ([ownNow]).
                 val outside = battle == null
@@ -1360,6 +1421,7 @@ class N3dsSession(
                     ui.post { com.pokedaisy.app.companion.ui.XyMapNow.spot = spot; onSnapshot(shown) }
                 }
             }
+            autoState()
             try { Thread.sleep(SAMPLE_MS) } catch (_: InterruptedException) { break }
         }
     }, "pokedaisy-n3ds-sample")
@@ -1400,6 +1462,8 @@ class N3dsSession(
         private const val RETRY_MS = 250L
         private const val STICK_DEAD = 0.12f
         private const val SAMPLE_MS = 1000L
+        /** [autoState]: samples further apart than this (a sleep, a long read) count as this much play. */
+        private const val AUTO_STATE_MAX_GAP_MS = 5_000L
         private const val SCENE_MS = 100L
         /** [readOwn]'s once a second, in scene reads. */
         private const val OWN_EVERY = 10
@@ -1407,6 +1471,7 @@ class N3dsSession(
         private const val STATE_SETTLE_MS = 1000L
         /** [findBattleUi] at most this often while a battle hasn't shown its controller. */
         private const val BATTLE_UI_SEARCH_MS = 1000L
+        private const val FIND_GAME_MS = 2000L
         /** The field's picture every this many scene reads (5 s; it was every second, each one a GPU wait on the game's
          * thread), at the 3DS's own top-screen size; the first this many reads after the field comes back. */
         private const val FIELD_SHOT_EVERY = 50

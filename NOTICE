@@ -209,6 +209,14 @@ The app shows every license below in full under Settings > LICENSES.
   Google Play services' play-services-basement and play-services-tasks, under
   the Android Software Development Kit License
   (https://developer.android.com/studio/terms).
+- Firebase Crashlytics for iOS (firebase-ios-sdk: Core, Crashlytics, Installations,
+  Sessions; with GoogleDataTransport, GoogleUtilities and Promises), Copyright
+  Google LLC, Apache License 2.0 (third_party/licenses/Apache-2.0.txt); nanopb,
+  Copyright (c) 2011 Petteri Aimonen, zlib License
+  (third_party/licenses/nanopb-zlib.txt); a file of libunwind's
+  (third_party/licenses/Firebase-Crashlytics-libunwind.txt) - in the iPhone and
+  iPad app's official builds only, and not started until the player turns CRASH
+  REPORTS on.
 - AndroidX Credential Manager (credentials, credentials-play-services-auth) and
   Google Identity's googleid library, Apache License 2.0 - CLOUD SYNC's SIGN IN
   WITH GOOGLE (Android's account picker). They pull in Google Play services'

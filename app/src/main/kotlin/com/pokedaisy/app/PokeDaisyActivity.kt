@@ -1919,7 +1919,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private fun gbFollowerIcon(dex: Int): IntArray? {
         val dir = gbFollowerIconDir() ?: return null
         val f = com.pokedaisy.app.companion.data.RomArt.dir(filesDir.toOkioPath()) / "$dir/$dex.png"
-        val bytes = runCatching { okio.FileSystem.SYSTEM.read(f) { readByteArray() } }.getOrNull() ?: return null
+        val bytes = runCatching { f.toFile().readBytes() }.getOrNull() ?: return null
         val img = com.pokedaisy.app.companion.data.RomArt.Image.decodePng(bytes) ?: return null
         return img.argb.takeIf { img.width == 16 && img.height == 32 }
     }
@@ -3114,7 +3114,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val tablesCrc = when {
             gba -> WideScreen.tablesCrc(r, crc)
             gameBoy && RomArchive.romSize(r) <= 0x200000 -> runCatching {
-                com.pokedaisy.app.companion.data.GbRandomizer.recognise(RomArchive.open(r).use { it.readBytes() })
+                com.pokedaisy.app.companion.data.GbRandomizer.recognise(RomArchive.readAll(r))
             }.getOrNull()?.let { "%08x".format(it.retailCrc) } ?: crc
             else -> crc
         }
@@ -3233,6 +3233,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 applyAutoZoom(it, p)
                 it.lookAround = p.lookAround
             }
+            onResetHeld = { runOnUiThread { showHud(com.pokedaisy.app.companion.i18n.tr("A shiny is out: SOFT RESET waits a moment")) } }
             onWideOff = { runOnUiThread { showHud(com.pokedaisy.app.companion.i18n.tr("EXPAND hit a problem and is off for this game")) } }
             // WILD PIN: out by itself (its wild battle, a ROM that didn't match, a new core): the PINs follow.
             onWildPinEnded = { p -> runOnUiThread { if (com.pokedaisy.app.companion.WildPins.pinned === p) com.pokedaisy.app.companion.WildPins.setPinned(null) } }
@@ -3449,7 +3450,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val context = applicationContext
         return runCatching { RomFolder.libraryRoms(context, Prefs(context)) }.getOrDefault(emptyList()).map { file ->
             AppearanceAssets.Source(file.canonicalPath, "${file.absolutePath}|${file.length()}|${file.lastModified()}", file.name,
-                { RomIdentity.gameCode(file) }) { RomArchive.open(file).use { it.readBytes() } }
+                { RomIdentity.gameCode(file) }) { RomArchive.readAll(file) }
         }
     }
 
@@ -3593,6 +3594,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     override fun onResume() {
         super.onResume()
+        if (::touchControls.isInitialized) touchControls.resumeInputWindows()
         // COMPANION BUTTON may have changed in the top screen's Settings.
         Prefs(this).companionTab.let { on ->
             companionButtonShown.value = on
@@ -4189,7 +4191,13 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** Starts the loaded ROM's engine, resuming where it was left; false with no ROM. */
     private fun startGame(): Boolean {
         val r = rom ?: return false
-        n3ds?.let { it.start(); return true }
+        n3ds?.let {
+            // AUTO STATE, as the other games' below: RESUME GAMES off has no target.
+            it.autoStateEveryMs = Prefs(this).autoStateMinutes * 60_000L
+            it.autoStateTarget = { n3dsResumeTarget(it) }
+            it.start()
+            return true
+        }
         val st = states ?: return false
         applyGameClock()
         if (isFinishing || !engine.sleeping && !recoverSaveTrade()) {
@@ -4227,7 +4235,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             st.files.removeState(st.files.resumeFile)
             waitForPlay()
             engine.start(romData ?: r, save, null)
-            view.postDelayed({ (engine.lastError ?: engine.lastNotice)?.let { showHud(it, LONG_MESSAGE_MS) } }, 1500)
+            view.postDelayed({ startMessage()?.let { showHud(it, LONG_MESSAGE_MS) } }, 1500)
             return true
         }
         // RESUME GAMES off: a launch boots from the save (the title screen); only coming back to
@@ -4238,7 +4246,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             com.pokedaisy.app.companion.data.StateResume.startFresh(st.files)
             waitForPlay()
             engine.start(romData ?: r, save, null)
-            view.postDelayed({ (engine.lastError ?: engine.lastNotice)?.let { showHud(it, LONG_MESSAGE_MS) } }, 1500)
+            view.postDelayed({ startMessage()?.let { showHud(it, LONG_MESSAGE_MS) } }, 1500)
             return true
         }
         // DS CORE changed since a DS game was left: the state its core left waits beside (SaveStates.parkedResume);
@@ -4259,9 +4267,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (resume != null) nowPlaying() else waitForPlay()
         engine.start(romData ?: r, save, resume)
         if (!engine.running) telemetry.dropCached()
-        view.postDelayed({ (engine.lastError ?: engine.lastNotice)?.let { showHud(it, LONG_MESSAGE_MS) } }, 1500)
+        view.postDelayed({ startMessage()?.let { showHud(it, LONG_MESSAGE_MS) } }, 1500)
         return true
     }
+
+    /** What a start has to say: what went wrong, else once a game that it's on another speed than 1x (and what that leaves
+     * of its sound) - not again each time the player comes back from HOME. */
+    private fun startMessage(): String? = engine.lastError ?: engine.lastNotice
+        ?: engine.startSpeedNotice?.takeIf { speedSaidFor != romKey }?.also { speedSaidFor = romKey }
+    private var speedSaidFor = ""
 
     /** Requests originate between frames; common sampling owns capture, decode, coalescing and delivery. */
     private fun startSample(e: EmulatorEngine) {
@@ -4313,6 +4327,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val moving = movingSince != 0L && android.os.SystemClock.uptimeMillis() - movingSince < MOVE_PAUSE_MS
         movingSince = 0L
         if (moving) { movePause = true; return }
+        if (::touchControls.isInitialized) touchControls.holdInputWindows()
         setBottomFocus(false)
         // CUSTOMIZE over the game closes with what's picked (each pick is saved already, like a SETTINGS row).
         closeCustomize(keep = true)
@@ -4326,7 +4341,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (kitMarked) GameKitFiles.gameSettled(this)
         super.onStop()
         // The move's pause turned out to be a real one: stop the game as onPause would have.
-        if (movePause) { movePause = false; pauseGame() }
+        if (movePause) { movePause = false; if (::touchControls.isInitialized) touchControls.holdInputWindows(); pauseGame() }
     }
 
     private fun startPlayClock() {
@@ -7285,7 +7300,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             Hotkeys.Action.SOFT_RESET -> if (e.pressed && !coopRefuses()) {
                 // SHINY HUNT: not over a shiny, as RESTART GAME and LOAD STATE (the hotkey and the QUICK MENU's tile both come
                 // here; a soft reset went through over a shiny: Discord, 1.7.1-beta.4, HeartGold and Platinum on a Thor).
-                if (engine.playback.loadHeldForShiny()) {
+                if (engine.playback.resetHeldForShiny()) {
                     showHud(com.pokedaisy.app.companion.i18n.tr("A shiny is out: SOFT RESET waits a moment"))
                     return
                 }
@@ -7578,7 +7593,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private fun restartGame() {
         if (coopRefuses()) return
         // SHINY HUNT: not while a shiny is on screen (a slip would lose it).
-        if (::engine.isInitialized && engine.playback.loadHeldForShiny()) {
+        if (::engine.isInitialized && engine.playback.resetHeldForShiny()) {
             showHud(com.pokedaisy.app.companion.i18n.tr("A shiny is out: RESTART waits a moment"))
             return
         }

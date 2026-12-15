@@ -381,11 +381,21 @@ void pd_species_types(const struct pd_game* g, int species, int* t1, int* t2) {
 static const uint8_t LAND_ODDS[12] = { 20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1 };
 static const uint8_t WATER_ODDS[5] = { 60, 30, 5, 4, 1 };
 static const uint8_t FISH_ODDS[10] = { 70, 30, 60, 20, 20, 40, 40, 15, 4, 1 };
+// Quetzal's own pickers (the app's WildOdds.QUETZAL).
+static const uint8_t QTZ_LAND_ODDS[12] = { 10, 10, 10, 10, 10, 10, 10, 10, 5, 5, 5, 5 };
+static const uint8_t QTZ_WATER_ODDS[5] = { 35, 25, 20, 15, 5 };
+static const uint8_t QTZ_FISH_ODDS[10] = { 70, 30, 60, 20, 20, 30, 30, 20, 10, 10 };
+static const uint8_t QTZ_SAND_ODDS[3] = { 45, 45, 10 };
 
 static void add_slot(struct pd_wild_set* w, int method, int species, int minLv, int maxLv, int pct) {
-    // A slot that can't be one (levels out of order or past 100) is dropped, as the app's merge(): TMT2 lists 11 land
-    // slots, so its 12th is the next table's pointer.
-    if (!species || minLv < 1 || minLv > 100 || maxLv < minLv || maxLv > 100) return;
+    // A slot that can't be one (a level past 100) is dropped, as the app's merge(): TMT2 lists 11 land slots, so its
+    // 12th is the next table's pointer. The levels count whichever way round they sit (Heart and Soul's "43-42").
+    if (!species || minLv < 1 || minLv > 100 || maxLv < 1 || maxLv > 100) return;
+    if (maxLv < minLv) {
+        int low = maxLv;
+        maxLv = minLv;
+        minLv = low;
+    }
     for (int i = 0; i < w->count[method]; i++) {
         struct pd_wild* m = &w->mons[method][i];
         if (m->species != species) continue;
@@ -574,12 +584,16 @@ bool pd_wild_here(const struct pd_game* g, const struct pd_snapshot* s, struct p
                 ptr[m] = u32(hd + 4 + set * set_stride(c) + 4 * m);
             }
         }
-        read_table(g, ptr[0], 0, 12, LAND_ODDS, out, 0);
-        read_table(g, ptr[1], 0, 5, WATER_ODDS, out, 1);
-        read_table(g, ptr[2], 0, 5, WATER_ODDS, out, 2);
-        read_table(g, ptr[3], 0, 2, FISH_ODDS, out, 3);
-        read_table(g, ptr[3], 2, 3, FISH_ODDS + 2, out, 4);
-        read_table(g, ptr[3], 5, 5, FISH_ODDS + 5, out, 5);
+        bool qtz = c->wildLayout && c->wildLayout->quetzalOdds;
+        const uint8_t* water = qtz ? QTZ_WATER_ODDS : WATER_ODDS;
+        const uint8_t* fish = qtz ? QTZ_FISH_ODDS : FISH_ODDS;
+        read_table(g, ptr[0], 0, 12, qtz ? QTZ_LAND_ODDS : LAND_ODDS, out, 0);
+        read_table(g, ptr[1], 0, 5, water, out, 1);
+        read_table(g, ptr[2], 0, 5, water, out, 2);
+        read_table(g, ptr[3], 0, 2, fish, out, 3);
+        read_table(g, ptr[3], 2, 3, fish + 2, out, 4);
+        read_table(g, ptr[3], 5, 5, fish + 5, out, 5);
+        if (c->wildLayout && c->wildLayout->sand) read_table(g, u32(hd + 4 * c->wildLayout->sand), 0, 3, QTZ_SAND_ODDS, out, 8);
         for (int m = 0; m < PD_WILD_METHODS; m++) {
             sort_wild(out->mons[m], out->count[m]);
         }
@@ -589,7 +603,7 @@ bool pd_wild_here(const struct pd_game* g, const struct pd_snapshot* s, struct p
 }
 
 int pd_wild_pin_method(int hereMethod) {
-    static const int PIN[PD_WILD_METHODS] = { 0, 1, 2, 3, 3, 3, -1, -1 };
+    static const int PIN[PD_WILD_METHODS] = { 0, 1, 2, 3, 3, 3, -1, -1, -1 };
     return hereMethod >= 0 && hereMethod < PD_WILD_METHODS ? PIN[hereMethod] : -1;
 }
 
@@ -615,7 +629,7 @@ uint32_t pd_wild_pin_addr(const struct pd_game* g, int group, int num, int pinMe
 
 const char* pd_wild_method_name(int method) {
     static const char* const NAMES[PD_WILD_METHODS] = {
-        "GRASS / CAVE", "SURFING", "ROCK SMASH", "OLD ROD", "GOOD ROD", "SUPER ROD", "HEADBUTT", "HEADBUTT (RARE TREES)",
+        "GRASS / CAVE", "SURFING", "ROCK SMASH", "OLD ROD", "GOOD ROD", "SUPER ROD", "HEADBUTT", "HEADBUTT (RARE TREES)", "SAND",
     };
     return method >= 0 && method < PD_WILD_METHODS ? NAMES[method] : "";
 }

@@ -100,6 +100,9 @@ object FfMenuWatch {
         }
     }
 
+    /** [gMain], or -1 while it isn't known: the watchdog's dump of a black screen reads the game's callbacks there. */
+    val mainAddress: Long get() = synchronized(lock) { gMain }
+
     /** True once [gMain] has been located (or supplied by a native config) so per-frame scanning is no longer needed. */
     val settled: Boolean
         get() = synchronized(lock) { gMain >= 0 }

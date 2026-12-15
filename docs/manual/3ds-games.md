@@ -111,6 +111,10 @@ save is still the one it was made with. If you saved inside the game since, load
 resume point is set aside and the game starts from your save. A resume point made on the other `3DS CORE` waits until you
 play on that core again. `RESTART GAME` starts from your save and drops the resume point.
 
+On some devices the graphics driver gives up in the middle of a 3DS game, and the game stops with a line saying so. Turn
+on `AUTO STATE` (under `RESUME GAMES`) to have a resume point made every 1, 5 or 10 minutes while you play: opening the
+game again then takes you back to the last one.
+
 Fast forward works too, at the speed you picked in `FF SPEED`, and the slow motion hotkey halves the game's speed
 while you hold it. `GAME SPEED` sets the game's pace while fast forward is off, from 0.25x to 4x, and is kept for each game; the `SPEED CYCLE` hotkey steps through 1x to 4x. With `FF MODE` on `SMART` (in `SPEED OPTIONS`), fast forward goes back to the game's own pace while a battle waits for you to pick, and while the game's menus are open (the field menu, your party, the bag), as in the other games. In `SPEED OPTIONS`, `SCENE SPEEDS`' `BATTLE SPEED` and `MENU SPEED` work too (a battle's bag and party screens follow `MENU SPEED`); `TEXT SPEED`, `BIKE SPEED` and `SURF SPEED` show `N/A`. `REWIND`, `CHEATS`, `SHADERS`, `OVERLAY` and `FF MUSIC` don't work on 3DS games, so the companion's `SETTINGS` leaves those rows out while one runs.
 

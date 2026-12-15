@@ -41,7 +41,7 @@ object CompanionSupport {
         val e = BestEffortStore.load(RomIdentity.sha1(rom))
             // An expansion hack the app reads by itself (ExpansionAuto): PARTIALLY SUPPORTED, no picker needed.
             ?: return if (com.pokedaisy.app.companion.data.ExpansionAuto.reads(
-                    RomArchive.romSize(rom), { off, len -> RomArchive.readAt(rom, off, len) }, { RomArchive.open(rom).use { it.readBytes() } },
+                    RomArchive.romSize(rom), { off, len -> RomArchive.readAt(rom, off, len) }, { RomArchive.readAll(rom) },
                 )) Verdict.PARTIAL else Verdict.TRYABLE
         return if (e.full) Verdict.MATCHED else Verdict.PARTIAL
     }
@@ -71,7 +71,7 @@ object CompanionSupport {
         // An archive with no GBA / Game Boy / DS ROM in it (a zipped N64 Pokemon Snap) is nothing the app plays, whatever
         // its name: it was listed under GBA, NOT SUPPORTED.
         if (RomArchive.isArchive(rom) && RomArchive.romEntry(rom) == null) return false
-        if (POKEMON_NAME.containsMatchIn(rom.name)) return true
+        if (namedPokemon(rom)) return true
         // A 3DS cart: by its header's title id, readable even in an encrypted dump (which the app can't play: listed, so
         // the library can say why; such carts went missing from linked folders when their file name didn't say Pokemon).
         if (rom.extension.lowercase() in com.pokedaisy.app.n3ds.N3dsCart.EXTENSIONS)
@@ -83,6 +83,9 @@ object CompanionSupport {
         }?.let { String(it, Charsets.US_ASCII).uppercase() } ?: return false
         return POKEMON_TITLES.any { title.startsWith(it) }
     }
+
+    /** Its file name says it's a Pokémon game: all there is to go by for a file that can't be read. */
+    fun namedPokemon(rom: File): Boolean = POKEMON_NAME.containsMatchIn(rom.name)
 
     private val POKEMON_NAME = Regex("pok[eé]mon|pocket monsters", RegexOption.IGNORE_CASE)
 

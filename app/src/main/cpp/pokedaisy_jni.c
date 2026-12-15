@@ -142,14 +142,21 @@ Java_com_pokedaisy_app_MgbaCore_pkFinishSave(JNIEnv* env, jobject thiz, jint max
     return pk_api_finish_save(maxFrames);
 }
 
-/** CLOUD SYNC's copy while a game runs: only a save the game isn't writing.
- * DS saves sync when the game closes or sleeps. */
+/** The GBA game has crashed (pk_api_game_crashed). */
+JNIEXPORT jint JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkGameCrashed(JNIEnv* env, jobject thiz) {
+    return pk_nds_active() ? 0 : pk_api_game_crashed();
+}
+
+/** Nothing the game saves reaches its file: it opened read-only, or none can be made there. */
 JNIEXPORT jboolean JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkSaveReadOnly(JNIEnv* env, jobject thiz) {
-    if (pk_nds_active()) return JNI_FALSE;
+    if (pk_nds_active()) return pk_nds_save_read_only() ? JNI_TRUE : JNI_FALSE;
     return pk_api_save_read_only() ? JNI_TRUE : JNI_FALSE;
 }
 
+/** CLOUD SYNC's copy while a game runs: only a save the game isn't writing.
+ * DS saves sync when the game closes or sleeps. */
 JNIEXPORT jboolean JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkSaveDirty(JNIEnv* env, jobject thiz) {
     if (pk_nds_active()) return JNI_TRUE;
@@ -1441,6 +1448,14 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsSetScale(JNIEnv* env, jobject thiz, jint sc
 JNIEXPORT jboolean JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkNdsGpuWaits(JNIEnv* env, jobject thiz) {
     return pk_nds_active() && pk_nds_gpu_waits() ? JNI_TRUE : JNI_FALSE;
+}
+
+// What the GPU path's picture was made of, for the watchdog's line ("" off it). Emu thread, after a frame.
+JNIEXPORT jstring JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkNdsDescribePicture(JNIEnv* env, jobject thiz) {
+    char line[512] = "";
+    if (pk_nds_active()) pk_nds_describe_picture(line, sizeof(line));
+    return (*env)->NewStringUTF(env, line);
 }
 
 // The scale in effect (1: software), and whether the GPU path can run here (-1 not tried yet, 0 no, 1 yes).

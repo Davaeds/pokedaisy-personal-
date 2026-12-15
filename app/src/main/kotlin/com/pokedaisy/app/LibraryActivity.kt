@@ -1639,8 +1639,8 @@ class LibraryActivity : ComponentActivity() {
                 }
             })
             add(RomMenuItem(tr("HIDE"), LibraryIcons.VisibilityOff) { hideRom(rom) })
-            // A linked folder's ROM is the player's own file: it can be hidden, never deleted - unless the app made it (RANDOMIZE).
-            if (!RomFolder.isLinked(prefs, rom) || com.pokedaisy.app.companion.ui.RomRandomizeFlow.madeByTool(
+            // Only a file the app holds: any other is the player's own, hidden but never deleted - unless the app made it (RANDOMIZE).
+            if (RomFolder.isImported(this@LibraryActivity, prefs, rom) || com.pokedaisy.app.companion.ui.RomRandomizeFlow.madeByTool(
                     prefs.madeRoms, rom.absolutePath, rom.name, GameTitles.isRandomized(this@LibraryActivity, rom))) {
                 add(RomMenuItem(tr("DELETE"), Icons.Filled.Delete, danger = true, opens = true, onClick = onDelete))
             }

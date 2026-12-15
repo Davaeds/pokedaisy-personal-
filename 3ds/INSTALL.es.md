@@ -40,7 +40,7 @@ PokeDaisy también funciona en Nintendo 3DS, como aplicación homebrew: tu juego
 ## Paso 3: añade tus juegos y tus partidas
 
 1. En la raíz de la tarjeta, crea una carpeta `pokedaisy` y, dentro, una carpeta `roms`: `sdmc:/pokedaisy/roms/`. (PokeDaisy crea las dos la primera vez que se abre, si prefieres abrirlo una vez antes.)
-2. Copia tus juegos en `roms`. Ponlos directamente en la carpeta, no en subcarpetas, y descomprímelos antes: en la 3DS, PokeDaisy solo lee archivos `.gba`, `.gb` y `.gbc` sin comprimir. Los juegos de DS van en otro sitio: mira la sección de juegos de DS más abajo.
+2. Copia tus juegos en `roms`. Puedes usar subcarpetas (por ejemplo, `roms/gba/`). Descomprime los juegos antes: en la 3DS, PokeDaisy solo lee archivos `.gba`, `.gb` y `.gbc` sin comprimir. Los juegos de DS van en otro sitio: mira la sección de juegos de DS más abajo.
 3. ¿Traes una partida de otro emulador? Ponla en `roms` junto a su juego, con el mismo nombre y `.sav` al final: `Pokemon Emerald.gba` lee `Pokemon Emerald.sav`. Una partida de RetroArch termina en `.srm`: cámbiale el nombre a `.sav`. Guarda también una copia de la partida en tu ordenador, por si acaso.
 
 Sin partida guardada, el juego empieza de cero y PokeDaisy crea su `.sav` en la misma carpeta la primera vez que guardas en el juego.
@@ -144,7 +144,7 @@ Descarga el `pokedaisy.3dsx` nuevo y cópialo encima del antiguo en `sdmc:/3ds/`
 
 - **No hay sonido:** falta `sdmc:/3ds/dspfirm.cdc`. Haz el paso 4.
 - **PokeDaisy no aparece en el Homebrew Launcher:** el archivo tiene que estar en `sdmc:/3ds/` y terminar en `.3dsx`.
-- **Un juego no aparece en la lista:** tiene que estar directamente en `sdmc:/pokedaisy/roms/`, no en una carpeta dentro y no comprimido.
+- **Un juego no aparece en la lista:** tiene que estar en `sdmc:/pokedaisy/roms/` o en una carpeta dentro, y sin comprimir. Dos archivos con el mismo nombre en carpetas distintas salen una sola vez.
 - **Mi partida no se cargó:** necesita exactamente el nombre del juego con `.sav` al final. Cada inicio copia antes la partida a `sdmc:/pokedaisy/roms/pokedaisy-backups/`, así que ahí tienes una copia anterior si la necesitas.
 - **Va lento:** una 3DS o 2DS original es más lenta que los modelos New. En los `SETTINGS` de la biblioteca, deja `VIEW` en `SHARP 1.5x`, la vista más ligera: las vistas `EXPAND` dibujan más mapa y piden más a la consola. En un juego de GBA, `GBA CORE` en `AUTO` ya usa `GPSP` en estos modelos, uno experimental y más rápido, si instalaste el CIA. Pulsa `X` en la biblioteca para elegir otro, por ejemplo `ARMGBA` si un juego falla.
 - **Un juego pide instalar la CIA:** abierta desde el Homebrew Launcher, una 3DS o 2DS original solo tiene sitio para juegos de hasta 16 MB, y ninguno para el núcleo `GPSP`. Instala `pokedaisy.cia` (mira más arriba) y abre PokeDaisy desde el menú HOME para jugar a juegos más grandes o usar `GPSP`.
