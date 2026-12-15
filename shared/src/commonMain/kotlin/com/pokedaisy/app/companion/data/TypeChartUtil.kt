@@ -406,9 +406,17 @@ fun itemDescription(id: Int): String = when (activeGame) {
 // the in-game bag's own tab order.
 val pocketOrder: List<Int> = listOf(POCKET_ITEMS, POCKET_POKE_BALLS, POCKET_TM_HM, POCKET_BERRIES, POCKET_KEY_ITEMS)
 
+/** A game kit's own bag tabs, set by the Poller each sample: its pocket order where it names more pockets than the five
+ * every game has (Medicine, Battle Items...), so each gets its tab. Null = the game's as below. */
+@kotlin.concurrent.Volatile
+var kitPocketOrder: List<Int>? = null
+
+/** [order] as a kit's bag tabs ([kitPocketOrder]), or null when the usual five do. */
+fun kitPocketTabs(order: List<Int>): List<Int>? = order.distinct().takeIf { o -> o.any { it >= POCKET_MEDICINE } }
+
 /** The running game's bag tabs: [pocketOrder], or a game's own pockets where its bag shows more of them apart (Team Rocket
  * Edition 2026's eight, in its gBagPockets' order: [TEAM_ROCKET_V3_BAG_POCKET_ORDER]). */
-val activePocketOrder: List<Int> get() = when {
+val activePocketOrder: List<Int> get() = kitPocketOrder ?: when {
     activeGame == GameKind.TEAM_ROCKET && teamRocketV3 -> TEAM_ROCKET_V3_BAG_POCKET_ORDER
     // The DS games' pockets as their bags show them (HeartGold / SoulSilver draw their own eight: HgssBagBody), so
     // their Medicine, Mail and Battle Items get a tab rather than showing under ALL alone.

@@ -1,5 +1,7 @@
 package com.pokedaisy.app.companion.data
 
+import kotlin.concurrent.Volatile
+
 /**
  * The GUIDE tab's content: a few short pages per game (how the game works,
  * where the useful things are, what to do when stuck) plus pages built live
@@ -158,6 +160,8 @@ data class Boss(
     /** When beating it isn't a single flag (Heart and Soul's Elite Four count
      * up a var during a League run); null = [done]. */
     val doneIf: ((SaveProgress) -> Boolean)? = null,
+    /** The level cap its game sets for it, in place of its team's highest level (a game kit's); null = the team's. */
+    val level: Int? = null,
     val trainer: (SaveProgress) -> Int,
 ) {
     fun isDone(p: SaveProgress): Boolean = doneIf?.invoke(p) ?: p.flag(done)
@@ -211,10 +215,32 @@ enum class GuideId {
     GOLD, SILVER,
     // Gen 5 (Gen5World, from the cart).
     BLACK, WHITE, BLACK2, WHITE2,
+    // A game kit's own guide ([ownGuide]): no area data, its bosses and pages from the kit.
+    KIT,
 }
 
+/** A game kit's guide ([com.pokedaisy.app.companion.kits.KitGuide]): [pages] its maker wrote and the [bosses] NEXT BOSS and
+ * LEVEL CAP walk through; [keep] = on top of the guide of the game it's read as, else in its place. */
+class OwnGuide(val pages: List<GuidePage>, val bosses: List<Boss>, val keep: Boolean) {
+    /** [base] with these pages (one of the same title in its place, the rest after) and, when the kit has any, its bosses. */
+    fun over(base: GameGuide?): GameGuide {
+        if (base == null || !keep) return GameGuide(pages, verified = false, bosses = bosses)
+        val mine = pages.associateBy { it.title }
+        return base.copy(
+            pages = base.pages.map { mine[it.title] ?: it } + pages.filter { p -> base.pages.none { it.title == p.title } },
+            bosses = bosses.ifEmpty { base.bosses }, bossesFor = base.bossesFor.takeIf { bosses.isEmpty() },
+        )
+    }
+}
+
+/** The running game's kit's guide, set by the Poller each sample; null = none. */
+@Volatile var ownGuide: OwnGuide? = null
+
 /** [live]'s guide; else by [game] (a config whose tables didn't check out has no live tables). */
-fun guideId(game: GameKind?, live: GuideTables?): GuideId? = live?.guide ?: when (game) {
+fun guideId(game: GameKind?, live: GuideTables?): GuideId? =
+    if (ownGuide?.keep == false) GuideId.KIT else builtInGuideId(game, live)
+
+private fun builtInGuideId(game: GameKind?, live: GuideTables?): GuideId? = live?.guide ?: when (game) {
     GameKind.FIRERED -> GuideId.FIRERED
     // Epsilon Emerald runs as EMERALD, but its story, trainers and wild Pokémon are the remakes': no guide.
     GameKind.EMERALD -> if (runningEmeraldHack === hackTextEpsilonEmerald) null else GuideId.EMERALD
@@ -254,12 +280,15 @@ fun guideId(game: GameKind?, live: GuideTables?): GuideId? = live?.guide ?: when
 
 /** The hand-written guide [id] has, if one has been written, as it reads on a game that is ([randomized]: the running
  * one by default, [gameRandomized]) or isn't randomized; null = every line, whichever ([Randomized]). */
-fun gameGuide(id: GuideId?, randomized: Boolean? = gameRandomized): GameGuide? = wholeGuide(id)?.let {
-    when (randomized) {
-        null -> it
-        true -> it.randomizedView
-        false -> it.plain
+fun gameGuide(id: GuideId?, randomized: Boolean? = gameRandomized): GameGuide? {
+    val built = wholeGuide(id)?.let {
+        when (randomized) {
+            null -> it
+            true -> it.randomizedView
+            false -> it.plain
+        }
     }
+    return ownGuide?.over(built) ?: built
 }
 
 private fun wholeGuide(id: GuideId?): GameGuide? = when (id) {
@@ -324,6 +353,7 @@ private fun wholeGuide(id: GuideId?): GameGuide? = when (id) {
     GuideId.CRYSTAL_LEGACY -> GUIDE_CRYSTAL_LEGACY
     GuideId.GOLD -> GUIDE_GOLD
     GuideId.SILVER -> GUIDE_SILVER
+    GuideId.KIT -> null
     null -> null
 }
 

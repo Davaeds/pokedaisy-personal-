@@ -14,6 +14,7 @@ With --rom it also checks the kit names that ROM. Exit 0 when the app would take
 This is a helper: the app checks again, and its word is the one that counts.
 """
 import argparse
+import functools
 import hashlib
 import io
 import os
@@ -27,6 +28,7 @@ import zlib
 sys.path.insert(0, os.path.dirname(__file__))
 import gen_gamedata as g  # noqa: E402
 import gen_nds_ports as nds  # noqa: E402
+import kit_rom  # noqa: E402
 
 ROOT = g.ROOT
 KIT_GEN = os.path.join(g.DATA, "KitConfigsGen.kt")
@@ -129,7 +131,7 @@ def allowed_names():
     text = open(KIT_GEN, encoding="utf-8").read()
     names, bases = {}, {}
     # The generated functions are named kitRef<Class><Field>; read them with their names as written.
-    for m in re.finditer(r"fun (kitRef\w+|kitBase\w+)\(name: String\)[^{]*= when \(name\) \{\n(.*?)\n    else ->", text, re.S):
+    for m in re.finditer(r"fun (kitRef\w+|kitBase\w+)\(name: String\)[^{]*= when \(name\) \{\n(.*?)(?<=\n)    else ->", text, re.S):
         vals = set(re.findall(r'^\s+"((?:[^"\\]|\\.)*)" ->', m.group(2), re.M))
         (bases if m.group(1).startswith("kitBase") else names)[m.group(1)] = vals
     native = open(g.KOTLIN_OUT, encoding="utf-8").read()
@@ -185,8 +187,8 @@ def check_files(files, p):
         p.add("kit", "more than 4 MB unpacked")
     pictures = 0
     for n, b in files.items():
-        if n not in ("kit.toml", "manifest.toml", "signature") and not PICTURE.fullmatch(n):
-            p.add(n, "a kit holds kit.toml and PNGs named a-z 0-9 _ - only")
+        if n not in ("kit.toml", "guide.txt", "manifest.toml", "signature") and not PICTURE.fullmatch(n):
+            p.add(n, "a kit holds kit.toml, guide.txt and PNGs named a-z 0-9 _ - only")
         if b[0x04:0x0C] == LOGO or b[0xC0:0xC8] == LOGO or b[0x104:0x10A] == bytes([0xCE, 0xED, 0x66, 0x66, 0xCC, 0x0D]):
             p.add(n, "holds a game cartridge's data: a kit never can")
         if PICTURE.fullmatch(n):
@@ -227,9 +229,9 @@ def check_toml(text, p, rom):
     builds = sorted({m.group(1) for n in by for m in [re.fullmatch(r"build\.([a-z0-9_-]{1,32})(\..*)?", n)] if m})
     ds = ent("game").get("engine", (None,))[0] in nds.BASES
     for name in by if not ds else []:
-        ok = name in ("", "kit", "game", "config", "wide", "names", "features", "map") or name.startswith("config.") or any(
-            name == f"build.{b}" or name in (f"build.{b}.wide", f"build.{b}.names", f"build.{b}.features", f"build.{b}.map")
-            or name == f"build.{b}.config"
+        ok = name in ("", "kit", "game", "config", "wide", "names", "features", "map", "battle") or name.startswith("config.") or guide_table(name) or any(
+            name == f"build.{b}" or name in (f"build.{b}.wide", f"build.{b}.names", f"build.{b}.features", f"build.{b}.map", f"build.{b}.battle")
+            or name == f"build.{b}.config" or name.startswith(f"build.{b}.") and guide_table(name.removeprefix(f"build.{b}."))
             or name.startswith(f"build.{b}.config.") for b in builds)
         if not ok:
             p.add(f"[{name}]", "a kit has no such table")
@@ -324,6 +326,21 @@ def check_toml(text, p, rom):
         if t in by:
             names = ent(t.replace("map", "names")) or ent("names")
             check_map(ent(t), p, t, names)
+    for t in ["battle"] + [f"build.{b}.battle" for b in builds]:
+        for k, (v, line) in (ent(t) if t in by else {}).items():
+            if k not in ("partyGrid", "plainMons", "nationalSpecies"):
+                p.add(f"{t}.{k} (line {line})", "isn't something [battle] has (partyGrid, plainMons, nationalSpecies)")
+            elif not isinstance(v, bool):
+                p.add(f"{t}.{k} (line {line})", "should be true or false")
+    for t in ["guide"] + [f"build.{b}.guide" for b in builds]:
+        check_bosses(by, p, t)
+    for t in ["config"] + [f"build.{b}.config" for b in builds]:
+        shiny = ent(t).get("shinyBelow", (0, 0)) if t in by else (0, 0)
+        if isinstance(shiny[0], int) and shiny[0] and not 8 <= shiny[0] <= 4096:
+            p.add(f"{t}.shinyBelow (line {shiny[1]})", "is 8 (the old games' 1 in 8192) to 4096, or 0")
+    if rom:
+        mine = next((b for b in builds if names_rom(ent(f"build.{b}"))), None)
+        check_cursors({**ent("config"), **(ent(f"build.{mine}.config") if mine else {})}, p, rom)
     for t in ["features"] + [f"build.{b}.features" for b in builds]:
         if t in by:
             check_features(ent(t), p, t, rom)
@@ -339,6 +356,29 @@ def check_toml(text, p, rom):
                 p.add(f"wide.{k} (line {line})", "isn't in the GBA's RAM or ROM")
         if "base" not in ent("wide"):
             p.add("[wide]", "needs base")
+
+
+def check_cursors(cfg, p, rom):
+    """The battle cursors: the app uses them only where the ROM's own code has them too (KitProof.cursors)."""
+    with open(rom, "rb") as f:
+        found = kit_rom.find_globals(f.read())
+    configs = g.load_configs(g.load_schema(g.CONFIG_SCHEMA))
+    def at(k):
+        v, base = cfg.get(k, (None,))[0], configs.get(cfg.get("base", (None,))[0])
+        while v is None and base:
+            v = next((x for n, x, *_ in base["entries"] if n == k), None)
+            base = configs.get(base["base"]) if base["base"] else None
+        return v if isinstance(v, int) else 0
+    if at("shinyBelow") and not at("enemyParty") and cfg.get("base", ("",))[0][:7] not in ("firered", "leafgre"):
+        p.note("shinyBelow", "SHINY ODDS also needs enemyParty (gEnemyParty)"
+               + (f": the ROM's code has it at {found['enemyParty'][0]:#010x}" if "enemyParty" in found else ""))
+    if kit_rom.cursors_proven(found, at("actionCursor"), at("moveCursor")):
+        return
+    if "actionCursor" in found and "moveCursor" in found:
+        p.note("actionCursor / moveCursor", "battle picks walk the menus until [config] has the ones in the ROM's code: "
+               f"actionCursor = {found['actionCursor'][0]:#010x}, moveCursor = {found['moveCursor'][0]:#010x}")
+    else:
+        p.note("actionCursor / moveCursor", "not found in the ROM's code, so the app won't use any: battle picks walk the menus")
 
 
 def check_ds(by, ent, p, rom):
@@ -388,7 +428,7 @@ def check_ds(by, ent, p, rom):
         crcs = [t["crc32"][0]] if isinstance(t.get("crc32", (None,))[0], str) else t.get("crc32", ([],))[0]
         if not crcs:
             p.add(where, "names its cart by crc32 (a DS cart is too big to hash with SHA-1 as it starts)")
-        if rom:
+        if rom and not builds:   # (a kit of several builds names this ROM in one of them: checked below)
             f = rom_facts(rom)
             if f.get("ds") and code == f["code"] and rev == f["revision"] and f["crc32"] not in [c.lower() for c in crcs]:
                 p.add(where, f"the cart's crc32 is {f['crc32']}")
@@ -563,9 +603,44 @@ MAP_KEYS = {"tiles": ("rom",), "tilemap": ("rom",), "palette": ("rom",), "grid":
             "gridY": ("n", 0, 20), "gridNone": ("n", 0, 255)}
 
 
+# The same for style = 'firered' (KitScreensMap): FireRed's 30x20 screens, one a region.
+SCREEN_KEYS = {"tiles": "rom", "palette": "rom", "names": "rom", "corners": "rom", "boxes": "rom", "regions": "rom",
+               "tilemaps": "roms", "grids": "roms", "regionsStart": (0, 0x100), "first": (0, 255), "sections": (1, 256),
+               "gridNone": (0, 255)}
+
+
+def check_screens(t, p, where):
+    in_rom = lambda v: isinstance(v, int) and not isinstance(v, bool) and 0x08000000 <= v <= 0x09FFFFFF
+    for k, (v, line) in t.items():
+        w, kind = f"{where}.{k} (line {line})", SCREEN_KEYS.get(k)
+        if k == "style":
+            continue
+        if kind is None:
+            p.add(w, "isn't something a 'firered' [map] has")
+        elif kind == "rom" and not in_rom(v):
+            p.add(w, "isn't in the ROM")
+        elif kind == "roms" and not (isinstance(v, list) and 1 <= len(v) <= 8 and all(in_rom(x) for x in v)):
+            p.add(w, "is a list of 1 to 8 ROM addresses")
+        elif isinstance(kind, tuple) and not (isinstance(v, int) and not isinstance(v, bool) and kind[0] <= v <= kind[1]):
+            p.add(w, f"{kind[0]} to {kind[1]}")
+    for k in ("tiles", "palette", "tilemaps", "names", "corners", "boxes"):
+        if k not in t:
+            p.add(f"{where}.{k}", "is needed")
+    maps, grids = (t.get(k, ([],))[0] for k in ("tilemaps", "grids"))
+    if isinstance(maps, list) and isinstance(grids, list):
+        if grids and len(grids) != len(maps):
+            p.add(f"{where}.grids", f"has one a tilemap ({len(maps)})")
+        if len(set(maps)) > 1 and not ("regions" in t and "regionsStart" in t):
+            p.add(f"{where}.regions", "and regionsStart are needed with more than one screen")
+
+
 def check_map(t, p, where, names):
-    if t.get("style", (None,))[0] != "emerald":
-        p.add(f"{where}.style", "is 'emerald' (the one kind of map a kit can draw)")
+    style = t.get("style", (None,))[0]
+    if style == "firered":
+        check_screens(t, p, where)
+        return
+    if style != "emerald":
+        p.add(f"{where}.style", "is 'emerald' or 'firered' (the maps a kit can draw)")
     for k, (v, line) in t.items():
         w = f"{where}.{k} (line {line})"
         if k == "style":
@@ -594,6 +669,133 @@ def check_map(t, p, where, names):
         p.add(f"{where}.paletteColours", "goes past colour 255")
     if not names.get("mapSections", (0,))[0]:
         p.add(f"[{where}]", "needs [names] mapSections (the places its boxes and grid name)")
+
+
+# The GUIDE: KitGuide.kt's [guide] tables, and KitGuideText's guide.txt.
+BOSS_KEYS = {"title", "where", "flag", "doneVar", "doneAt", "trainer", "teams", "trainerVar", "trainers", "level"}
+OWN_PAGES = {"HERE", "NEXT BOSS", "ALL BOSSES", "EVOLUTIONS"}
+
+
+def guide_table(name):
+    return name == "guide" or bool(re.fullmatch(r"guide\.boss\.[a-z0-9_-]{1,32}", name))
+
+
+def check_bosses(by, p, root):
+    """[guide] and its [guide.boss.<name>] tables (or a build's)."""
+    mine = [n for n in by if n == root or n.startswith(root + ".")]
+    titles = []
+    for name in mine:
+        t = {k: (v, line) for k, v, _, _, line in by[name]["entries"]}
+        if name == root:
+            for k, (v, line) in t.items():
+                if k != "keep" or not isinstance(v, bool):
+                    p.add(f"{root}.{k} (line {line})", "only keep = true / false")
+            continue
+        num = lambda v, a, b: isinstance(v, int) and not isinstance(v, bool) and a <= v <= b
+        for k in ("title", "where"):
+            label(p, f"{name}.{k}", t.get(k, (None,))[0])
+        for k, (v, line) in t.items():
+            w = f"{name}.{k} (line {line})"
+            if k not in BOSS_KEYS:
+                p.add(w, "isn't something a boss has")
+            elif k in ("flag", "doneAt") and not num(v, 1, 0xFFFF):
+                p.add(w, "1 to 65535")
+            elif k in ("doneVar", "trainerVar") and not num(v, 0x4000, 0xFFFF):
+                p.add(w, "a var (0x4000 and up)")
+            elif k == "trainer" and not num(v, 1, 0xFFFFF):
+                p.add(w, "a trainer's number (kit_trainers.py lists them)")
+            elif k == "level" and not num(v, 1, 100):
+                p.add(w, "1 to 100")
+            elif k == "teams" and not (isinstance(v, dict) and 1 <= len(v) <= 16 and all(num(x, 1, 0xFFFFF) for x in v.values())):
+                p.add(w, "{ NAME = trainer, ... }, 16 at most")
+            elif k == "trainers" and not (isinstance(v, list) and v and all(num(x, 1, 0xFFFFF) for x in v)):
+                p.add(w, "a list of trainers' numbers")
+        if ("flag" in t) == ("doneVar" in t):
+            p.add(f"[{name}]", "is done by a flag, or by doneVar and doneAt")
+        for a, b in (("doneVar", "doneAt"), ("trainerVar", "trainers")):
+            if (a in t) != (b in t):
+                p.add(f"[{name}]", f"{a} and {b} go together")
+        ways = sum(k in t for k in ("trainer", "teams", "trainers"))
+        if ways > 1:
+            p.add(f"[{name}]", "has one of trainer, teams, or trainerVar and trainers")
+        if not ways and "level" not in t:
+            p.add(f"[{name}]", "needs its trainer's number (or a level, when the team can't be read)")
+        title, teams = t.get("title", ("",))[0], t.get("teams", ({},))[0]
+        titles += [f"{title} {n}" for n in teams] if isinstance(teams, dict) and teams else [title]
+    for n in sorted({n for n in titles if titles.count(n) > 1}):
+        p.add(f"[{root}]", f"two bosses are called {n!r}: give each its own title (RIVAL 1, RIVAL 2)")
+    if len(mine) > 121:
+        p.add(f"[{root}]", "120 bosses at most")
+
+
+def check_guide_text(text, p):
+    """guide.txt: # page, ## section, ### entry, then hint: / areas: / has: lines and the answer."""
+    pages, sections, entries, page_sections = [], 0, 0, set()
+    where, body, hint, answer = None, False, False, 0
+
+    def close():
+        if where and where[0] == "entry":
+            if hint and not answer:
+                p.add(f"guide.txt line {where[1]}", "a hint but no answer")
+            if answer > 2000:
+                p.add(f"guide.txt line {where[1]}", "longer than 2000 characters")
+
+    for n, raw in enumerate(text.split("\n"), 1):
+        at, line = f"guide.txt line {n}", raw.strip()
+        if any(ord(c) < 0x20 and c != "\t" or 0x7F <= ord(c) <= 0x9F or 0x200B <= ord(c) <= 0x200F or 0x202A <= ord(c) <= 0x202E
+               or 0x2066 <= ord(c) <= 0x2069 or ord(c) == 0xFEFF for c in line):
+            p.add(at, "a hidden character")
+        if line.startswith("//"):
+            continue
+        m = re.match(r"(#+)\s+(.*)", line)
+        if line.startswith("#"):
+            if not m or len(m.group(1)) > 3:
+                p.add(at, "a heading is #, ## or ### and a space")
+                continue
+            close()
+            title = m.group(2).strip()
+            hint, answer, body = False, 0, False
+            if not 1 <= len(title) <= LIMITS["label"]:
+                p.add(at, f"a heading is 1 to {LIMITS['label']} characters")
+            if len(m.group(1)) == 1:
+                title = title.upper().replace("É", "é")
+                if title in OWN_PAGES:
+                    p.add(at, f"{title!r} is a page the GUIDE makes itself: call yours something else")
+                if title in pages:
+                    p.add(at, f"there's a page {title!r} already")
+                pages.append(title)
+                page_sections, where = set(), ("page", n)
+            elif not pages:
+                p.add(at, "goes on a page (# ...)")
+            elif len(m.group(1)) == 2:
+                if title in page_sections:
+                    p.add(at, f"this page has a section {title!r} already")
+                page_sections.add(title)
+                sections, where = sections + 1, ("section", n)
+            elif not page_sections:
+                p.add(at, "an entry goes under a section (## ...)")
+            else:
+                entries, where = entries + 1, ("entry", n)
+        elif where is None or where[0] == "page":
+            if line:
+                p.add(at, "text goes under a section (## ...)")
+        elif where[0] == "entry":
+            f = re.fullmatch(r"(hint|areas|has):\s*(.*)", line) if not body else None
+            if not f:
+                body, answer = body or bool(line), answer + len(line)
+            elif f.group(1) == "hint":
+                hint = True
+                if not f.group(2):
+                    p.add(at, "the hint is empty")
+            elif f.group(1) == "areas" and not 1 <= len([a for a in f.group(2).split(",") if a.strip()]) <= 12:
+                p.add(at, "1 to 12 areas")
+            elif f.group(1) == "has" and not re.fullmatch(r"(item|flag|caught)\s+(0x[0-9A-Fa-f]{1,6}|[0-9]{1,6})", f.group(2).strip()):
+                p.add(at, "has: is item, flag or caught and a number")
+    close()
+    if not pages:
+        p.add("guide.txt", "has no page (# ...)")
+    if len(pages) > 16 or sections > 300 or entries > 2000:
+        p.add("guide.txt", f"{len(pages)} pages, {sections} sections, {entries} entries (16, 300 and 2000 at most)")
 
 
 # [features]: KitFeatures.kt's KitFeature, each with how many places it takes.
@@ -682,6 +884,139 @@ def check_evo_layout(v, p, where):
         p.add(where, "needs a scheme")
 
 
+# --- the records a kit spells out (since 1.7.2): KitLayoutChecks.kt's rules ---
+
+POCKET_NAMES = ["ITEMS", "POKE_BALLS", "TM_HM", "BERRIES", "KEY_ITEMS", "MEDICINE", "MAIL", "BATTLE_ITEMS", "MEGA_STONES"]
+# field: (bytes it takes, -1 allowed)
+PARTY_FIELDS = {"status": (4, False), "level": (1, False), "hp": (2, False), "flags": (1, False), "plainBox": (0x2C, False),
+                "language": (1, True), "shinyBits": (1, True), "shinyModifier": (1, False)}
+PARTY_RANGES = {"nicknameLen": (1, 20), "hpBits": (1, 16), "statusShift": (0, 31), "eggMask": (0, 255),
+                "shinyBitsMask": (0, 255), "shinyBelow": (0, 4096)}
+BATTLE_FIELDS = {"species": (2, False), "stats": (10, False), "moves": (8, False), "pp": (4, False), "type1": (1, False),
+                 "type2": (1, False), "hp": (2, False), "maxHp": (2, False), "level": (1, False), "status1": (4, False),
+                 "item": (2, False), "statStages": (8, False), "personality": (4, True), "otId": (4, True), "type3": (1, True)}
+ODDS = {"land": 12, "water": 5, "rockSmash": 5, "oldRod": 2, "goodRod": 3, "superRod": 5}
+
+
+@functools.lru_cache(None)
+def kotlin_layout(name, cls):
+    """A built-in layout's own fields ({field: number}), from `val NAME = Cls(...)` / `OTHER.copy(...)` in the app's
+    sources; None when it can't be read (then only what the kit gives is checked)."""
+    for f in ("Gen3Mon.kt", "NativeReader.kt", "GuideRom.kt"):
+        m = re.search(rf"^val {re.escape(name)}\b[^=]*= (\w+)(\.copy)?\(((?:[^()]|\([^()]*\))*)\)", read_source(f), re.M)
+        if not m:
+            continue
+        out = dict(kotlin_layout(m.group(1), cls) or {}) if m.group(2) else {}
+        if not m.group(2) and m.group(1) != cls:
+            return None
+        for k, v in re.findall(r"(\w+) = (-?0x[0-9A-Fa-f]+|-?\d+|true|false)\b", re.sub(r"//.*", "", m.group(3))):
+            out[k] = {"true": True, "false": False}[v] if v in ("true", "false") else int(v, 0)
+        return out
+    return None
+
+
+def read_source(name):
+    with open(os.path.join(g.DATA, name), encoding="utf-8") as fh:
+        return fh.read()
+
+
+def layout_values(by, table, schema, parent):
+    """Every field a spelled-out layout ends up with: its own, over its `base`'s (a build's: the config's), over the
+    class's defaults. A field nobody can tell is left out."""
+    s = g.load_schema(schema)
+    own = {e[0]: e[1] for e in by[table]["entries"]}
+    out = {n: f["default"] for n, f in s["fields"].items() if isinstance(f.get("default"), int)}
+    if schema == "gen3_party_mon":
+        out["size"] = 100
+    base = own.pop("base", None)
+    if base is not None:
+        known = kotlin_layout(base, s["class"])
+        if known is None:
+            return own
+        out.update(known)
+    elif parent is not None:
+        out.update(parent)
+    out.update(own)
+    return out
+
+
+def check_layouts(by, p, root):
+    inherit = root != "config"
+
+    def vals(field, schema):
+        t = f"{root}.{field}"
+        if t not in by:
+            return None, t
+        parent = None
+        if inherit:
+            parent = layout_values(by, f"config.{field}", schema, None) if f"config.{field}" in by else {}
+        return layout_values(by, t, schema, parent), t
+
+    def inside(v, t, name, size, n, none=False):
+        x = v.get(name)
+        if not isinstance(x, int) or (none and x == -1):
+            return
+        if x < 0 or x + n > size:
+            p.add(f"{t}.{name}", f"(+{x:#x}) is outside the {size}-byte record")
+
+    def ranges(v, t, table):
+        for k, (lo, hi) in table.items():
+            if isinstance(v.get(k), int) and not lo <= v[k] <= hi:
+                p.add(f"{t}.{k}", f"is {lo} to {hi}")
+
+    v, t = vals("partyMonLayout", "gen3_party_mon")
+    if v:
+        packed = v.get("rowe") or v.get("eliteRedux")
+        size = v.get("size", 100)
+        ranges(v, t, {"size": (0x4C if packed else 0x50, 128), **PARTY_RANGES})
+        for k, (n, none) in PARTY_FIELDS.items():
+            inside(v, t, k, size, n, none)
+        inside(v, t, "maxHp", size, 2 if v.get("hasStats") is False else 12)
+        inside(v, t, "nicknameOff", size, v.get("nicknameLen", 10))
+        stride = next((e[1] for e in by[root]["entries"] if e[0] == "monStride"), None)
+        if isinstance(stride, int) and not size <= stride <= 128:
+            p.add(f"{root}.monStride", f"is the party layout's size ({size}) to 128")
+        elif stride is None and size > 100:
+            p.add(f"{root}.monStride", f"must be set: the party layout is {size} bytes")
+    v, t = vals("battleMonLayout", "gen3_battle_mon")
+    if v:
+        size = v.get("size", 0x58)
+        ranges(v, t, {"size": (0x40, 0x100)})
+        for k, (n, none) in BATTLE_FIELDS.items():
+            inside(v, t, k, size, n, none)
+        inside(v, t, "ability", size, 2 if v.get("abilityU16") else 1)
+    v, t = vals("pcStorage", "gen3_pc_storage")
+    if v:
+        fmt = v.get("format", "ENCRYPTED")
+        if fmt == "CFRU" and f"{t}.cfru" not in by and "base" not in {e[0] for e in by[t]["entries"]}:
+            p.add(t, "format CFRU needs its [cfru] table")
+        if f"{t}.cfru" in by and fmt != "CFRU":
+            p.add(t, "has a [cfru] table, so its format is CFRU")
+        rec = {"ENCRYPTED": (80, 128), "PLAIN": (0x30, 128), "CFRU": (58, 58)}.get(fmt, (48, 128))
+        ranges(v, t, {"boxes": (1, 32), "monsOff": (0, 0x1000), "recordSize": rec, "currentBoxOff": (-1, 0x1000)})
+    v, t = vals("itemFlagsBag", "gen3_item_flags_bag")
+    if v:
+        ranges(v, t, {"off": (0, 0xFFFF), "count": (1, 4096)})
+        if isinstance(v.get("pockets"), list) and any(not (1 <= a <= 4095 and 0 <= b <= 8) for a, b in v["pockets"]):
+            p.add(f"{t}.pockets", "is [[item, pocket], ...], pockets 0 to 8")
+    t = f"{root}.guideTables.wildLayout"
+    if t in by:
+        v = layout_values(by, t, "gen3_wild_layout", None)
+        stride = v.get("stride")
+        if isinstance(stride, int):
+            last = (stride - 4) // 4 - 1
+            ranges(v, t, {"stride": (8, 128), "sand": (-1, last), **{k: (0, last) for k in ("land", "water", "rockSmash", "fishing")}})
+    t += ".odds"
+    if t in by:
+        for k, x, *_ in by[t]["entries"]:
+            if not isinstance(x, list) or not all(isinstance(i, int) for i in x):
+                continue
+            if k in ODDS and len(x) != ODDS[k] or len(x) > 12:
+                p.add(f"{t}.{k}", f"has {ODDS.get(k, 'up to 12')} chances, a slot each")
+            elif x and (sum(x) != 100 or min(x) < 0):
+                p.add(f"{t}.{k}", "'s chances add up to 100")
+
+
 def check_config(by, p, root="config", inherit=False):
     if root not in by:
         p.add(f"[{root}]", "missing")
@@ -689,7 +1024,7 @@ def check_config(by, p, root="config", inherit=False):
     names, bases, keys = allowed_names()
     schema = g.load_schema(g.CONFIG_SCHEMA)
 
-    def walk(tname, s, cls):
+    def walk(tname, s, cls, whole=False):
         t = by[tname]
         entries = [e for e in t["entries"] if e[0] != "base"]
         base = next((e[1] for e in t["entries"] if e[0] == "base"), None)
@@ -700,6 +1035,11 @@ def check_config(by, p, root="config", inherit=False):
                 p.add("config.base", f"{base!r} isn't a game the app has (or it's a blocked one)")
         elif base is not None and base not in bases.get(f"kitBase{cls}", set()):
             p.add(f"{tname}.base", f"{base!r} isn't a {cls} the app has")
+        if whole and base is None:
+            have = {e[0] for e in entries} | {k[len(tname) + 1:] for k in by if k.startswith(tname + ".")}
+            missing = [n for n, f in s["fields"].items() if f["required"] and n not in have]
+            if missing:
+                p.add(f"[{tname}]", f"has no base, so it must set {', '.join(missing)}")
         for name, value, _, _, line in entries:
             where = f"{tname}.{name} (line {line})"
             f = s["fields"].get(name)
@@ -708,6 +1048,13 @@ def check_config(by, p, root="config", inherit=False):
                 continue
             if name == "evoLayout" and isinstance(value, dict) and "ref" not in value and "kotlin" not in value:
                 check_evo_layout(value, p, where)   # spelled out (since 1.7.2): KitNode.evoLayout
+                continue
+            if name == "bagPocketOrder" and isinstance(value, list):   # by name (since 1.7.2): KitNode.pocketOrder
+                if not 1 <= len(value) <= 16:
+                    p.add(where, "has 1 to 16 pockets")
+                for x in value:
+                    if x not in POCKET_NAMES:
+                        p.add(where, f"has no pocket {x!r} ({', '.join(POCKET_NAMES)})")
                 continue
             try:
                 g.check_value(value, f["type"], f["nullable"], where, name)
@@ -723,7 +1070,7 @@ def check_config(by, p, root="config", inherit=False):
                 p.add(where, f"from {value['from']!r} isn't a game the app has")
             nums = [value] if isinstance(value, int) and not isinstance(value, bool) else \
                 [x for x in value if isinstance(x, int)] if isinstance(value, list) else []
-            crc = name.endswith("Crc") or name.endswith("Crcs")   # a code CRC32 (KitValueRules.crc)
+            crc = name.endswith(("Crc", "Crcs")) or name in ("statusMask", "magic")   # a code CRC32, a whole u32 (KitValueRules)
             for n in nums:
                 if not (0 <= n <= 0xFFFFFFFF if crc else number_ok(n)):
                     p.add(where, f"{n:#x} " + ("isn't a CRC32" if crc else "is out of range"))
@@ -735,9 +1082,13 @@ def check_config(by, p, root="config", inherit=False):
                     p.add(f"[{sub}]", "isn't a record a config spells out")
                     continue
                 rs = g.load_schema(f["record"])
-                walk(sub, rs, rs["class"])
+                # KitNode.record: without a `base` it starts from nothing, unless a table above it has one (or a build's).
+                walk(sub, rs, rs["class"], not inherit if tname == root else whole and base is None)
 
+    before = len(p.list)
     walk(root, schema, schema["class"])
+    if len(p.list) == before:   # a wrong type or name is said already
+        check_layouts(by, p, root)
     if not inherit and next((e[1] for e in by[root]["entries"] if e[0] == "base"), None) is None:
         missing = [n for n, f in schema["fields"].items() if f["required"] and n not in {e[0] for e in by["config"]["entries"]}]
         if missing:
@@ -753,6 +1104,10 @@ FIELD_FUNCTIONS = {
     "party": ["getMonData", "setMonData", "itemNoEffect", "itemEffect", "addBagItem"],
     "pc": ["setupScript", "pcFn"],
     "fly": ["flagGet", "setUpFieldMoveFly", "getMapsecType", "fadeScreen", "lockControls", "unlockControls"],
+    "tm": ["itemUseCbTmhm", "showPartyMenuForItemUse", "initPartyMenu", "setMainCallback2", "returnToField", "cleanupOverworld",
+           "fadeScreen", "lockControls", "unlockControls"],
+    "flash": ["flagGet", "setUpFieldMoveFlash", "fieldCallbacks"],   # fieldCallbacks: a list, each with its CRC
+    "tradeEvo": ["getEvolutionTarget", "beginEvolutionScene", "returnToField", "lockControls"],
     "flight": None,   # FREE FLIGHT: never a kit's (the app lets in only games flown headless)
 }
 EWRAM = range(0x02000000, 0x02040000)
@@ -771,7 +1126,7 @@ def check_field_items(by, p, rom, root):
     and one that spells codeCrcs spells every function it covers (else the order can't be checked here)."""
     data = open(rom, "rb").read() if rom else None
     for sub, key in [(root, "fieldItems"), (f"{root}.party", "party"), (f"{root}.pc", "pc"), (f"{root}.fly", "fly"),
-                     (f"{root}.flight", "flight")]:
+                     (f"{root}.tm", "tm"), (f"{root}.flash", "flash"), (f"{root}.tradeEvo", "tradeEvo"), (f"{root}.flight", "flight")]:
         if sub not in by:
             continue
         t = {e[0]: (e[1], e[4]) for e in by[sub]["entries"]}
@@ -797,7 +1152,8 @@ def check_field_items(by, p, rom, root):
         if "codeCrcs" not in t:
             continue
         # fieldItems / party leave a function at 0 (or none) out of the list; pc / fly keep every one.
-        spelled = [(f, t[f][0]) for f in fns if f in t and isinstance(t[f][0], int) and (t[f][0] != 0 or key in ("pc", "fly"))]
+        spelled = [(f, x) for f in fns if f in t for x in (t[f][0] if isinstance(t[f][0], list) else [t[f][0]])
+                   if isinstance(x, int) and (x != 0 or key in ("pc", "fly"))]
         crcs, line = t["codeCrcs"]
         if not isinstance(crcs, list) or not all(isinstance(c, int) for c in crcs):
             p.add(f"{sub}.codeCrcs (line {line})", "a list of CRC32s")
@@ -826,10 +1182,13 @@ def check_field_items(by, p, rom, root):
             if entry != t["pcFn"][0]:
                 p.add(f"{sub}.special", f"gSpecials[{t['special'][0]}] is {entry:#x}, not pcFn" if entry is not None else "past the ROM's end")
         rams = {"party": [("party", EWRAM), ("partyCount", EWRAM), ("scratch", EWRAM)],
-                "pc": [("script", EWRAM)], "fly": [("partyMenuSlotId", EWRAM)]}.get(key, [])
+                "pc": [("script", EWRAM)], "fly": [("partyMenuSlotId", EWRAM)],
+                "tm": [(f, EWRAM) for f in ("specialVarItemId", "itemUseCb", "partyMenu", "mainCallback2")],
+                "flash": [(f, EWRAM) for f in ("menuFieldCallback", "postMenuFieldCallback", "partyMenuSlotId", "mapHeader")],
+                "tradeEvo": [("afterEvolution", EWRAM)]}.get(key, [])
         for f, r in rams:
             v = t.get(f, (None,))[0]
-            if isinstance(v, int) and v not in r and not ((key == "fly" or f in ("party", "partyCount")) and v in IWRAM):
+            if isinstance(v, int) and v not in r and not ((key in ("fly", "tm", "flash", "tradeEvo") or f in ("party", "partyCount")) and v in IWRAM):
                 p.add(f"{sub}.{f}", f"{v:#x} isn't in the GBA's work RAM")
 
 
@@ -878,6 +1237,13 @@ def main():
             p.add("kit.toml", "isn't UTF-8 text")
         else:
             check_toml(text, p, a.rom)
+    if "guide.txt" in files:
+        if len(files["guide.txt"]) > 256 * 1024:
+            p.add("guide.txt", "bigger than 256 KB")
+        try:
+            check_guide_text(files["guide.txt"].decode("utf-8"), p)
+        except UnicodeDecodeError:
+            p.add("guide.txt", "isn't UTF-8 text")
     for line in p.notes:
         print("  note: " + line)
     if p.list:

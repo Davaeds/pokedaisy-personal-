@@ -297,6 +297,9 @@ class TelemetrySampler {
     private var kitInUse: com.pokedaisy.app.companion.kits.GameKit? = null
     private var kitText: HackText? = null
     private var kitMap: KitRegionMap? = null
+    private var kitScreens: RomRegionMap.Data? = null
+    // The kit's battle cursors are in the ROM's code where it says ([KitProof.cursors]).
+    private var kitCursors = false
 
     /** A kit for this ROM ([com.pokedaisy.app.companion.kits.GameKitRegistry]): read with its config, as BEST EFFORT reads
      * a match (its base config as [baseCfg], so the base game's own tables come with it). GBA only. */
@@ -328,8 +331,11 @@ class TelemetrySampler {
         mappedText = null
         kitInUse = kit
         // Its own names (Hyper Emerald's 1,200 species): read from the ROM once, laid over the base game's every sample.
+        kitCursors = runCatching { com.pokedaisy.app.companion.kits.KitProof.cursors(reader, size, kit.config) }.getOrDefault(false)
+        if (!kitCursors) Logs.i("kit ${kit.info.id}: its battle cursors aren't in the ROM's code, the menus are walked")
         kitText = kit.names?.let { n -> runCatching { KitText.read(reader, n, kit.map) }.getOrNull() }
         // Its own region map ([map], since 1.7.2): drawn into rom-art once, its cursor grid read every start.
+        kitScreens = kit.screens?.let { m -> runCatching { KitRegionMaps.buildScreens(reader, size.toInt(), m, sha1 ?: registry.romCrc ?: "rom") }.getOrNull() }
         kitMap = kit.map?.let { m -> runCatching { KitRegionMaps.build(reader, m, sha1 ?: registry.romCrc ?: "rom") }.getOrNull() }
         registry.active = kit
         itemTextChosen = false
@@ -608,6 +614,10 @@ class TelemetrySampler {
             kitText?.let { if (!plainKind) Unit else if (fireRedEngine) fireRedHack = it else emeraldHack = it }
             kitOverlay = kitText?.takeIf { !plainKind }
             KitRegionMaps.current = kitMap
+            KitRegionMaps.screens = kitScreens
+            kitPocketOrder = kitInUse?.config?.let { kitPocketTabs(it.bagPocketOrder) }
+            // A kit's own GUIDE (since 1.7.2); a DS kit's build the app reads by itself has no [kitInUse].
+            ownGuide = (kitInUse ?: com.pokedaisy.app.companion.kits.GameKitRegistry.active.takeIf { gen4Cfg != null || gen5Cfg != null })?.guide
             randomizedRetail = randomizedText
             mariomonV13 = base === NATIVE_MARIOMON_V1_3 || base === NATIVE_MARIOMON_V1_2_2 || base === NATIVE_MARIOMON_V1_2_1
             mariomonV14 = base === NATIVE_MARIOMON_V1_4_2
@@ -1306,10 +1316,15 @@ class TelemetrySampler {
      * match) - or proven by the ROM's code ([RetailEngine]: a hack that kept retail's engine): a wrong address that
      * happened to hold the cell wanted would confirm the wrong choice. */
     val knownCursorAddrs: Pair<Long, Long>?
-        get() = retailEngineBuild?.let { it.actionCursor to it.moveCursor }
+        get() = kitInUse?.config?.let { c -> if (kitCursors) c.actionCursor to c.moveCursor else null }
+            ?: retailEngineBuild?.let { it.actionCursor to it.moveCursor }
             ?: (if (kind == GameKind.UNBOUND) nativeCfg ?: NATIVE_UNBOUND else nativeCfg)
                 ?.takeIf { ramVerified && beMatch == null && it.actionCursor != 0L && it.moveCursor != 0L }
                 ?.let { it.actionCursor to it.moveCursor }
+
+    /** The game kit the running game is read with ([useKit]), or null. */
+    val readsKit: com.pokedaisy.app.companion.kits.GameKit?
+        get() = kitInUse
 
     /** The detected game's gPartyMenu + gPlayerParty when its config has them (SoulGold), or null. */
     val knownPartyMenu: Pair<Long, Long>?
@@ -1339,8 +1354,11 @@ class TelemetrySampler {
         get() = if (kind.isDsGame) dsShinyTarget
             else if (kind.isGen2) gbShinyTarget
             else (nativeCfg ?: unboundCfg.takeIf { kind == GameKind.UNBOUND })?.takeIf { it.shinyBelow > 0 && beMatch == null }
-                ?.let { ShinyOdds.targetFor(it, fireRedFamily = fireRedEngine, plaintext = romSha1 in ShinyOdds.PLAINTEXT_SHA1S,
-                    national = romSha1 in ShinyOdds.NATIONAL_SHA1S || runningHasep != null, daycare = retailDaycare(it), gifts = retailRom) }
+                ?.let { ShinyOdds.targetFor(it, fireRedFamily = fireRedEngine,
+                    plaintext = romSha1 in ShinyOdds.PLAINTEXT_SHA1S || kitInUse?.let(com.pokedaisy.app.companion.kits.KitProof::plainMons) == true,
+                    national = romSha1 in ShinyOdds.NATIONAL_SHA1S || runningHasep != null ||
+                        kitInUse?.let(com.pokedaisy.app.companion.kits.KitProof::nationalSpecies) == true,
+                    daycare = retailDaycare(it), gifts = retailRom) }
 
     /** Where a retail cart's SaveBlock1 keeps the daycare's Pokémon (SHINY ODDS' starters and gifts tell them from new
      * ones by it): the Western carts only, not a hack (several grew SaveBlock1) nor a Japanese cart (its own layout). */

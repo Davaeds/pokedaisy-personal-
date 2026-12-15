@@ -1311,11 +1311,12 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsKitPort(JNIEnv* env, jobject thiz, jint bas
     return ok ? JNI_TRUE : JNI_FALSE;
 }
 
-// A game kit's Boundless Black 2 build: its header's ARM9 size for the native header check (0 clears it). Before the game
+// A Boundless Black 2 build of a game kit's, or read off the cart: its header's ARM9 size and offset for the native header
+// check (size 0 clears it). Before the game
 // starts.
 JNIEXPORT void JNICALL
-Java_com_pokedaisy_app_MgbaCore_pkNdsKitArm9(JNIEnv* env, jobject thiz, jint size) {
-    pk_nds_set_kit_arm9((uint32_t) size);
+Java_com_pokedaisy_app_MgbaCore_pkNdsKitArm9(JNIEnv* env, jobject thiz, jint size, jint offset) {
+    pk_nds_set_kit_arm9((uint32_t) size, (uint32_t) offset);
 }
 
 JNIEXPORT void JNICALL

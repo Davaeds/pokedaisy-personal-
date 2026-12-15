@@ -379,6 +379,8 @@ object RomFolder {
             TelemetrySampler.NDS_GAMES.map { (code, rev) -> "$code:$rev" }.sorted() +
             com.pokedaisy.app.companion.data.OriginHeartGold.V4_0_3_EN_RC8_SHA1 +
             // Hasep by its table (RomSupportClassifier), so a Hasep ROM turned away before is read again.
+            // Boundless Black 2's builds and the search for one the app doesn't know: turned away before, read again.
+            com.pokedaisy.app.companion.data.BoundlessBlack2.SUPPORT_STAMP +
             "hasep:${com.pokedaisy.app.companion.data.HasepSymbols.FORMAT_VERSION}.${com.pokedaisy.app.companion.data.HasepSymbols.LAYOUT_VERSION}").hashCode(),
     )
 

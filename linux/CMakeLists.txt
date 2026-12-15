@@ -207,6 +207,10 @@ if(BUILD_TESTING)
     target_link_libraries(${test} PRIVATE pd_linux_common)
     add_test(NAME ${test} COMMAND ${test})
   endforeach()
+  # Game kits (the cores' kit_files.c): the .pdkit files a player downloads, good, damaged and wrong ones.
+  add_executable(linux-kit-files-test kit_files_test.c kit_files.c)
+  target_compile_options(linux-kit-files-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
+  target_link_libraries(linux-kit-files-test PRIVATE pd_host_ui pd_puff m)
   add_executable(linux-rom-zip-test test_rom_zip.c rom_zip.c shared_save.c)
   target_compile_options(linux-rom-zip-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
   target_compile_definitions(linux-rom-zip-test PRIVATE _GNU_SOURCE)
@@ -257,6 +261,9 @@ if(BUILD_TESTING)
   add_test(NAME texture-pack COMMAND linux-texture-pack-test)
   add_test(NAME rom-zip COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_rom_zip.py $<TARGET_FILE:linux-rom-zip-test>
     ${CMAKE_CROSSCOMPILING_EMULATOR})
+  if(NOT CMAKE_CROSSCOMPILING)
+    add_test(NAME kit-files COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_kit_files.py $<TARGET_FILE:linux-kit-files-test>)
+  endif()
   add_test(NAME package-smoke COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_package.py $<TARGET_FILE:pokedaisy-linux> ${ds_package_args})
   # No SDL call past 2.0.10 (the old ArkOS's SDL): reads the ELF, so cross builds run it too. Not for the static-core
   # build, which only tests the Switch's path and is never packaged for a handheld (it calls SDL 2.0.12's scale mode).

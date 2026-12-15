@@ -183,7 +183,7 @@ fun activeRegionMap(): RegionMapModel? {
     if (activeGame == GameKind.WHITE2) return white2TownMap
     if (activeGame == GameKind.PLATINUM) return platinumTownMap
     if (activeGame.isHgss) return PokegearMap.model()
-    val rom = if (readsRomRegionMap) RomRegionMap.current else null
+    val rom = romMap
     if (rom != null) return RegionMapModel(rom.images, rom.sections, rom.layouts)
     if (activeGame == GameKind.ODYSSEY) return null // see lookupLocation
     val images = activeRegionMapImages

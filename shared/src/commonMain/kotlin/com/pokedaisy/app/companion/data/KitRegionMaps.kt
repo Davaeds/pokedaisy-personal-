@@ -2,6 +2,7 @@ package com.pokedaisy.app.companion.data
 
 import com.pokedaisy.app.companion.kits.KitMap
 import com.pokedaisy.app.companion.kits.KitNames
+import com.pokedaisy.app.companion.kits.KitScreensMap
 import kotlin.concurrent.Volatile
 
 /** A game kit's region map ([KitMap]): its picture's name under rom-art's `regionmap/` and its cursor grid. */
@@ -14,6 +15,27 @@ class KitRegionMap(val image: String, val layout: RegionLayout)
  */
 object KitRegionMaps {
     @Volatile var current: KitRegionMap? = null
+
+    /** The running game's kit's FireRed-style screens ([KitScreensMap]); the MAP tab and the place names take them like a
+     * FireRed 1.0 hack's own ([romMap]). */
+    @Volatile var screens: RomRegionMap.Data? = null
+
+    /** [m]'s screens for the [size]-byte ROM [c] reads, drawn under [key] (the ROM's hash) like [build]'s. */
+    fun buildScreens(c: MemoryReader, size: Int, m: KitScreensMap, key: String): RomRegionMap.Data? {
+        val rom = object : RomRegionMap.Rom {
+            override val size = size
+            override fun read(off: Int, n: Int): ByteArray =
+                if (off !in 0 until size) ByteArray(0) else bytes(c, 0x08000000L + off, minOf(n, size - off))
+        }
+        fun at(a: Long) = (a - 0x08000000L).toInt()
+        val parsed = RomRegionMap.read(rom, RomRegionMap.Places(
+            tiles = at(m.tiles), palette = at(m.palette), tilemaps = m.tilemaps.map(::at), names = at(m.names), corners = at(m.corners),
+            dims = at(m.boxes), regions = m.regions?.let(::at), regionsStart = m.regionsStart, grids = m.grids.map(::at), first = m.first,
+            sections = m.sections, none = m.gridNone,
+        )) ?: return null
+        return RomRegionMap.write(parsed, RomArt.dir() / "regionmap", "kit-$key-${(m.hashCode().toLong() and 0xFFFFFFFFL).toString(16)}")
+            .also { RomArt.announce() }
+    }
 
     private fun bytes(c: MemoryReader, at: Long, len: Int): ByteArray {
         val out = ByteArray(len)
@@ -77,3 +99,6 @@ object KitRegionMaps {
         return out
     }
 }
+
+/** The running game's region map read from its own ROM: a kit's FireRed-style screens, else a FireRed 1.0 hack's. */
+val romMap: RomRegionMap.Data? get() = KitRegionMaps.screens ?: if (readsRomRegionMap) RomRegionMap.current else null

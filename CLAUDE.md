@@ -43,7 +43,11 @@ hosted). The site's counter counts `.so.gz` downloads apart from its public tota
 each with its reason and an optional link button. In a release a listed game plays as a plain game: the companion shows `BlockedView`
 (no picker, no BEST EFFORT, no ASK FOR SUPPORT), the activity turns off EXPAND, the field reads, the game-option patches, the makeover
 and the field items (`romBlocked`), the library tags it BLOCKED (black) and INFO says why; the site leaves it out. The support code stays.
-A new entry: its hashes, CRCs, sizes, reason (+ its
+The 3DS app and the Linux / Windows / Mac / Switch cores keep the same list: `3ds/core/pd_blocked_gen.c`, which `make gamedata` writes from
+`BlockedGames.kt` (`make gen-check` fails while it's stale). `pd_game.blocked` there turns the game's reading, EXPAND, the HUD, the quick menu,
+the makeover and the option patches off, `ui_blocked` draws the page; a new game feature in `pd_libretro.c` / `pd_session.c` that doesn't go by
+`game.cfg` checks it (`make -C 3ds test-blocked`).
+A new entry: `make gamedata` after it, its hashes, CRCs, sizes, reason (+ its
 eight translations in TrCompanion), the manual's "Games removed at their makers' request" and ROM_FEATURES' row.
 **Never announce a removed / blocked game** (the user's rule, 2026-12-03): no line about a game losing support or being removed
 or blocked in WHAT'S NEW, release notes (`releases.json`, a beta's notes too), posts, replies or any other messaging. The app's
@@ -1126,7 +1130,7 @@ battle overlay 167's load address in the overlay table (cart 0xA02E4); its chart
 the header's title, ARM9 offset and size). **Its code is on no per-cart list on purpose** (`DsBag`, `DsHmFree`, `ExpShare`...):
 add it to one only after trying that feature headless (WILD ENCOUNTERS and FLY were, 2026-11-29). Flags past 3,064 live in RAM banks of
 its own (`Build.flagBanks`: Johto's arrivals). **Every build moves its added code under the same header**: a `BoundlessBlack2.Build`
-each (told by its ARM9's CRC32, `buildOf`; offsets and RAM buffers its own, `gen5BoundlessConfig`); a new build gets its own row, never v1.0's offsets (and its header's ARM9 size and offset can change: v1.0.9's size 0x902A4, v1.1.0's offset 0x1D176000, `Build.arm9Size` / `arm9Offset`, the native check takes each). 1,085 species ids (the added ones 710+, National
+each (told by its ARM9's CRC32, `buildOf`; offsets and RAM buffers its own, `gen5BoundlessConfig`); a new build gets its own row, never v1.0's offsets (and its header's ARM9 size and offset can change: v1.0.9's size 0x902A4, v1.1.0's offset 0x1D176000, `Build.arm9Size` / `arm9Offset`, the native check takes each). **A build with no row is looked up in the cart** (`BoundlessFinder`, from 1.7.2: every table found once and agreeing, else not supported; PC / FLY off unless the code they call is Black 2's, `Build.calls`); `scripts/boundless_kit.py` is the same search in Python, writing a kit for 1.7.1 (`--play` runs it headless): change the two together. 1,085 species ids (the added ones 710+, National
 650 .. 1025 by its table: `speciesOf` / `nationalOf`), tables in the code it added (offsets in `BoundlessBlack2`); its DEX keeps the added
 species' bits in a buffer of its own (`Gen5ExtraDex`, bit = species id), its Town Map is one 512-wide map (Unova + Johto, places and FLY's towns read
 from the cart at start, marks on bits of their own: `markFlags`); no GUIDE; a 1 MB save melonDS picks by itself (never force Black 2's size); the

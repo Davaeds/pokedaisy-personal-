@@ -664,7 +664,7 @@ void pd_session_start(struct pd_session* s, struct mCore* core, const uint32_t* 
     if (gba) {
         pd_romart_scan(&s->game);
         START_MARK("romart");
-        pd_map_art(&s->game);
+        if (!s->game.blocked) pd_map_art(&s->game);
         START_MARK("map art");
         pk_rest_reset();
         // After the SHA-1 above: this changes the ROM in memory (pd_armgba.h).
@@ -702,12 +702,13 @@ void pd_session_start(struct pd_session* s, struct mCore* core, const uint32_t* 
     core->checksum(core, &s->romCrc, mCHECKSUM_CRC32);
     START_MARK("crc");
     cheats_load(s);
-    s->wideKnown = pk_wide_configure(s->romCrc) != 0;
+    const bool plain = s->game.blocked != NULL; // removed at its maker's request: the game alone (pd_blocked.h)
+    s->wideKnown = pk_wide_configure(plain ? 0 : s->romCrc) != 0;
     START_MARK("cheats+expand");
     pk_wide_cache(1);
     pk_wide_hole(1);
     pk_wide_later(1, files->wideJoin);
-    s->fieldKnown = gba && pk_field_configure(s->romCrc) != 0;
+    s->fieldKnown = gba && pk_field_configure(plain ? 0 : s->romCrc) != 0;
     // WILD ENCOUNTERS' switch: a pass over the ROM (~0.3 s of a 32 MB hack's start on a 3DS), kept per ROM after the first.
     s->wildSwitch = 0;
     if (s->fieldKnown && !pd_romart_fact_get(&s->game, "wild", &s->wildSwitch)) {
@@ -717,7 +718,7 @@ void pd_session_start(struct pd_session* s, struct mCore* core, const uint32_t* 
     if (s->wildSwitch) pk_field_wild(s->wildSwitch, settings->wildOff);
     s->host.hasExpand = true;
     s->host.expandGame = s->wideKnown;
-    s->host.hasHud = true;
+    s->host.hasHud = !plain;
     s->host.sideBarStyles = true;
     unsigned gameW = 240, gameH = 160;
     core->desiredVideoDimensions(core, &gameW, &gameH);
@@ -1962,7 +1963,7 @@ void pd_session_tick(struct pd_session* s, const struct pd_input* in, unsigned m
     s->companionMs += ms;
     quick_items(s);
     bool menuWasOpen = s->quickOpen;
-    if (in->quickMenu) {
+    if (in->quickMenu && !s->game.blocked) {
         s->quickOpen = !s->quickOpen;
         s->flyList = s->repelList = s->flyFromMap = false;
         s->flyAsk = 0;

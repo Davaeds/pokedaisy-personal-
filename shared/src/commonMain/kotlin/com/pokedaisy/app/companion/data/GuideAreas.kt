@@ -76,6 +76,8 @@ private fun rawAreas(guide: GuideId): List<String> = when (guide) {
     GuideId.MONOMYTH -> emptyList()
     GuideId.MONOMYTH_V1_2 -> GUIDE_AREAS_MONOMYTH_V1_2_RAW
     GuideId.EPSILON_EMERALD -> emptyList()
+    // A game kit's guide: what's on a map comes from its own pages (their `areas:` lines).
+    GuideId.KIT -> emptyList()
     // The DS games: item balls and hidden items (scripts/gen_gen4_guide.py), keyed by place - see [areaSection].
     GuideId.PLATINUM -> PT_AREAS_RAW
     GuideId.HEARTGOLD, GuideId.SOULSILVER -> HG_AREAS_RAW

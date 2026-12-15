@@ -197,7 +197,7 @@ class BoundlessBlack2Test {
             val f = File(nds, other)
             if (f.isFile) assertFalse(other, BoundlessBlack2.matches(f.toOkioPath()))
         }
-        // A build with the same header but other code (a hotfix that moved it) is not v1.0: one ARM9 byte changed.
+        // A build with the same header but other code (a hotfix) isn't taken as v1.0: one ARM9 byte changed.
         java.io.RandomAccessFile(rom, "r").use { f ->
             val read = { off: Long, len: Int ->
                 ByteArray(len).also { f.seek(off); f.readFully(it) }.also {
@@ -205,8 +205,8 @@ class BoundlessBlack2Test {
                     if (hit in 0 until len) it[hit.toInt()] = (it[hit.toInt()] + 1).toByte()
                 }
             }
-            assertFalse(BoundlessBlack2.matches(read))
-            // ... but still Boundless Black 2, so NOT SUPPORTED names it and the builds that are.
+            assertNull(BoundlessBlack2.buildOf(read, BoundlessBlack2.BUILDS, search = false))
+            // ... it's found in the cart instead (BoundlessFinderTest), and it's still Boundless Black 2, so NOT SUPPORTED names it and the builds that are.
             assertTrue(BoundlessBlack2.isAnyBuild(read))
             assertEquals("this Boundless Black 2 build isn't supported: v1.0, v1.0.8, v1.0.9, v1.0.10, v1.1.0, the Definitive Edition and the " +
                 "Overworld Encounters add-on are (PATCH A ROM makes v1.1.0 from a clean Black 2)", BoundlessBlack2.UNSUPPORTED_BUILD)

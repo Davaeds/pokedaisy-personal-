@@ -1030,11 +1030,11 @@ int pk_nds_set_kit_port(int base, const char code[4], int revision, const uint32
     return ok;
 }
 
-void pk_nds_set_kit_arm9(uint32_t size)
+void pk_nds_set_kit_arm9(uint32_t size, uint32_t offset)
 {
-    pk_nds_field_set_kit_arm9(size);
+    pk_nds_field_set_kit_arm9(size, offset);
 #ifdef PK_NDS_MULTI_CORE
-    pk_ndsb_set_kit_arm9(size);   // BananaDS's own copy of the field read
+    pk_ndsb_set_kit_arm9(size, offset);   // BananaDS's own copy of the field read
 #endif
 }
 

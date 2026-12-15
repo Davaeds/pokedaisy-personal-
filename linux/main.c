@@ -7527,6 +7527,8 @@ int main(int argc, char **argv) {
   pd_mkdir(romsDir);
   pd_mkdir(savesDir);
   pd_mkdir(statesDir);
+  snprintf(path, sizeof path, "%s/kits", root); // game kits: the player puts .pdkit files here (kit_files.c reads them)
+  pd_mkdir(path);
   // The session's log (DATA/logs/), the crash note, SEND A BUG REPORT (bug_report.h); nothing is sent by itself.
   pd_bug_init(root, savesDir, POCKET_VERSION, POCKET_BUILD);
   if (getenv("POCKET_TEST_CRASH") && !strcmp(getenv("POCKET_TEST_CRASH"), "1")) { // linux/test_bug_report.py

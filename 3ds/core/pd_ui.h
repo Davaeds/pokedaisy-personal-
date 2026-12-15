@@ -256,6 +256,7 @@ enum pd_action {
     PD_ACTION_SETTINGS_CHANGED,
     PD_ACTION_STATE_SLOT, // STATES picked another slot: ui.actionSlot
     PD_ACTION_RESTART_GAME,
+    PD_ACTION_BLOCKED_LINK,    // a removed game's page: open its maker's link (pd_game.blocked->url)
     PD_ACTION_OPEN_DISCORD,    // DISCORD: open the server in the host's browser
     PD_ACTION_OPEN_BUG_REPORT, // SEND A BUG REPORT: open the feedback page
     PD_ACTION_OPEN_HELP,       // HELP: open the manual

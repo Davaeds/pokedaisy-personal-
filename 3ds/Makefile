@@ -9,6 +9,7 @@
 #   make tables    regenerate core/*_gen.c (the app's Kotlin tables + font) and ctr/icon.png
 
 REPO := $(abspath ..)
+, := ,
 FIXTURES := $(REPO)/test-fixtures/resources/fixtures
 # The RAM fixtures are not in the repo (they come from commercial ROMs; see test-fixtures/README.md): the targets
 # CI runs (preview, test-scroll) skip without them. The other fixture targets (test-gbdex, test-shiny, ...) need them.
@@ -19,7 +20,7 @@ CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Werror
 CORE_SRC := $(wildcard core/*.c)
 DEVKITARM_IMAGE := devkitpro/devkitarm:latest
 
-.PHONY: test-old3ds test-best-effort test-area-gb test-ride test-text-look test-player-look
+.PHONY: test-old3ds test-blocked test-best-effort test-area-gb test-ride test-text-look test-player-look
 # Portable scheduling, pixel conversion, worker fallback and log-buffer tests.
 # The separate rom_memory_test executable optionally accepts a user's own ROM.
 test-old3ds:
@@ -102,6 +103,23 @@ $(BUILD)/pd_expansion_auto_test: $(CORE_SRC) $(wildcard core/*.h) test/expansion
 # Journey's tables, retail and older shapes left alone (a ROM or fixture that isn't there is skipped).
 test-expansion-auto: $(BUILD)/pd_expansion_auto_test
 	$(BUILD)/pd_expansion_auto_test "$(ROM_DIR)" "$(FIXTURES)"
+
+$(BUILD)/pd_kit_test: $(CORE_SRC) $(wildcard core/*.h) test/kit_test.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(if $(SAN),-fsanitize=address$(,)undefined) -o $@ $(CORE_SRC) test/kit_test.c -lm
+
+# make test-kit [ROM_DIR=<dir>] [SAN=1]: game kits in this core (pd_kit.c) on the example and official kits, with each one's
+# ROM and fixture where they're there.
+test-kit: $(BUILD)/pd_kit_test
+	$(BUILD)/pd_kit_test "$(REPO)" "$(ROM_DIR)" "$(FIXTURES)"
+
+$(BUILD)/pd_blocked_test: $(CORE_SRC) $(wildcard core/*.h) test/blocked_test.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(if $(SAN),-fsanitize=address$(,)undefined) -o $@ $(CORE_SRC) test/blocked_test.c -lm
+
+# make test-blocked: games removed at their makers' request aren't read (pd_blocked.h), and their page fits.
+test-blocked: $(BUILD)/pd_blocked_test
+	$(BUILD)/pd_blocked_test
 
 $(BUILD)/pd_settings_game_test: $(CORE_SRC) $(wildcard core/*.h) test/settings_game_test.c
 	@mkdir -p $(BUILD)
@@ -484,9 +502,9 @@ $(BUILD)/pd_ds_save_test: core/pd_save_ds.c core/pd_save_ds.h test/ds_save_test.
 test-ds-save: $(BUILD)/pd_ds_save_test
 	$(BUILD)/pd_ds_save_test
 
-$(BUILD)/pd_ds_art_test: core/pd_ds_art.c core/pd_ds_art.h core/pd_ds_art_tables.h core/pd_nds.c core/pd_nds.h core/pd_save_ds.c core/pd_save_ds.h core/pd_experience.c core/pd_experience_gen.c core/pd_experience.h desktop/pd_png.c test/ds_art_test.c
+$(BUILD)/pd_ds_art_test: core/pd_ds_art.c core/pd_ds_art.h core/pd_ds_art_tables.h core/pd_nds.c core/pd_nds.h core/pd_save_ds.c core/pd_save_ds.h core/pd_experience.c core/pd_experience_gen.c core/pd_experience.h core/pd_ds_items_gen.c core/pd_ds_items_gen.h desktop/pd_png.c test/ds_art_test.c
 	@mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) -D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE -o $@ core/pd_ds_art.c core/pd_nds.c core/pd_save_ds.c core/pd_experience.c core/pd_experience_gen.c desktop/pd_png.c test/ds_art_test.c
+	$(CC) $(CFLAGS) -D_POSIX_C_SOURCE=200809L -D_DEFAULT_SOURCE -o $@ core/pd_ds_art.c core/pd_nds.c core/pd_save_ds.c core/pd_experience.c core/pd_experience_gen.c core/pd_ds_items_gen.c desktop/pd_png.c test/ds_art_test.c
 
 .PHONY: test-ds-art
 test-ds-art: $(BUILD)/pd_ds_art_test

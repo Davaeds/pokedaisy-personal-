@@ -120,9 +120,11 @@ val GEN1_DEX_SHIN_RED = GEN1_DEX_RED.copy(
 )
 
 /** Pokémon Yellow Gen II Graphics V1.1: pic's bank from byte 27 of base stats, CGB palettes in bank 0x42. Its
- * EvosMovesPointerTable moved to 0E:721C (the learnsets themselves are Yellow's, all 190, read from the cart); its
- * TechnicalMachines and BaseStats' moves / TM bits are Yellow's, at Yellow's addresses. */
+ * PokedexEntryPointers moved to 10:450E (the pages themselves are Yellow's) and its EvosMovesPointerTable to 0E:721C
+ * (the learnsets themselves are Yellow's, all 190, read from the cart); its TechnicalMachines and BaseStats' moves / TM
+ * bits are Yellow's, at Yellow's addresses. */
 val GEN1_DEX_YELLOW_GEN2_GRAPHICS = GEN1_DEX_YELLOW.copy(
+    dexEntryPointers = 0x10 to 0x450E,
     evosMoves = 0x0E to 0x721C,
     monsterPalettes = 0x1C to 0x6995,
     cgbPalettes = 0x42 to 0x4000,

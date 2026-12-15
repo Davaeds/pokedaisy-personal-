@@ -107,6 +107,7 @@ enum {
     HIT_MISSION_FILTER = 43291,
     HIT_GAME_OPTION = 44000, // + a WHICH GAME IS THIS? row (PD_GAME_OPTIONS_MAX)
     HIT_GAME_NONE = 44100,   // its NONE OF THESE
+    HIT_BLOCKED_LINK = 44101, // a removed game's page: its one link
     HIT_GAME_LIST = 44101,   // its list (a drag scrolls it)
     HIT_GAME_KEEP = 44102,   // WRONG GAME?'s KEEP
     HIT_GAME_AGAIN = 44103,  // WRONG GAME?'s PICK AGAIN
@@ -307,6 +308,7 @@ void ui_status_badge(struct pd_canvas* c, int x, int y, uint32_t status);
 // A message in a list window across the content area.
 void ui_notice(struct pd_canvas* c, const char* title, const char* line1, const char* line2);
 // WHICH GAME IS THIS? (pd_ui_picker.c): the tab area's page, or [overlay] over the companion; its taps.
+void ui_blocked(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_host_info* host);
 void ui_game_picker(struct pd_ui* ui, struct pd_canvas* c, const struct pd_host_info* host, bool overlay);
 bool ui_game_picker_act(struct pd_ui* ui, int id, int count);
 void ui_wrong_game(struct pd_ui* ui, struct pd_canvas* c, const struct pd_host_info* host);

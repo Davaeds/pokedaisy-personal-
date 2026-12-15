@@ -74,6 +74,8 @@ enum pd_guide_id {
     PD_GUIDE_GB_POLISHED,
     PD_GUIDE_GB_YELLOW_LEGACY,
     PD_GUIDE_GB_CRYSTAL_LEGACY,
+    PD_GUIDE_GB_GOLD,
+    PD_GUIDE_GB_SILVER,
     PD_GUIDE_AMETHYST_V143,
 };
 
@@ -166,6 +168,7 @@ extern const struct pd_battle_layout pd_battle_layout_vanilla, pd_battle_layout_
 struct pd_gb_config;
 struct pd_game_entry;
 struct pd_randomized;
+struct pd_kit_map;
 
 enum { PD_DEX_SB1 = 1, PD_DEX_SB2, PD_DEX_FIXED };
 
@@ -536,6 +539,8 @@ struct pd_game {
     // What the app shows of this ROM beyond its config (pd_games_gen.c, by SHA-1): its look, its PC's moves; NULL = none.
     const struct pd_game_entry* entry;
     const struct pd_randomized* randomized; // retail as a randomizer left it (pd_randomized.c), NULL = not
+    const struct pd_blocked_game* blocked; // removed at its maker's request (pd_blocked.h): no config, no game features; NULL = not
+    const struct pd_kit_map* kitMap; // a game kit's own region map (pd_kit.h); NULL = its engine's or its hack's
     char language; // the ROM header's language letter ('E', 'J', ...)
 };
 

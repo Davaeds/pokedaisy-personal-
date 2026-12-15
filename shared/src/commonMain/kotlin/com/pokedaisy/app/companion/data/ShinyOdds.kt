@@ -413,6 +413,9 @@ object ShinyOdds {
                     species = ((record[target.plainSpecies].toInt() and 0xFF) or ((record[target.plainSpecies + 1].toInt() and 0xFF) shl 8)) and
                         target.speciesMask
                     if (species == 0) { seen[slot] = -1L; continue }
+                    // A record that reads as vanilla's encrypted one isn't plaintext after all (a kit's word for it, say): its
+                    // personality is its key, so it's left alone.
+                    if (target.stride == MON_STRUCT_SIZE && Gen3BoxMon.read(record, 0).let { it.checksumOk && u32(record, 0x1C) and 0xFFFF != 0L }) continue
                     if (target.eggIvWord >= 0 && (u32(record, target.eggIvWord) shr 30) and 1L != 0L) continue
                     rewrite = { p -> ByteArray(4).also { putU32(it, 0, p) } }
                 } else {

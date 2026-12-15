@@ -7,7 +7,42 @@
 #include "pd_tr.h"
 #include "pd_ui_internal.h"
 
+#include "pd_blocked.h"
+
 #define PICK_ROW ROW_H
+
+// A game removed at its maker's request (pd_blocked.h), the app's BlockedView: the reason, that the game still plays, and
+// the maker's link: a button where the host opens links, else its address.
+void ui_blocked(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, const struct pd_host_info* host) {
+    const struct pd_blocked_game* b = g->blocked;
+    int x = MARGIN, w = c->w - 2 * MARGIN, y = CONTENT_Y;
+    int f = pd_header_box(c, x, y, w, 24);
+    pd_text(c, x + f + 6, pd_text_y(y, 24), pd_tr("NOT AVAILABLE"), PD_HEADER_TEXT, PD_HEADER_SHADOW);
+    y += 28;
+    const bool button = b->url && host && host->hasLinks;
+    const int bh = 24, bottom = c->h - MARGIN, h = bottom - y - (button ? bh + 4 : 0);
+    int lf = pd_list_box(c, x, y, w, h);
+    const int ix = x + lf + 6, iw = w - 2 * (lf + 6), top = y + lf + 1, ih = h - 2 * lf - 2, lineH = pd_lh(14);
+    const char *reason = pd_tr(b->reason), *plays = pd_tr("The game still plays on its own, without the companion.");
+    const char* address = b->url && !button ? b->url : NULL;
+    int lines = pd_text_wrap(NULL, ix, 0, iw, lineH, 8, reason, PD_LABEL, PD_LABEL_SHADOW);
+    int more = pd_text_wrap(NULL, ix, 0, iw, lineH, 3, plays, PD_LABEL, PD_LABEL_SHADOW);
+    const int total = lineH + 4 + lines * lineH + 4 + more * lineH + (address ? 4 + lineH : 0);
+    int ty = total < ih ? top + (ih - total) / 2 : top;
+    pd_clip(c, x + lf, top, w - 2 * lf, ih);
+    pd_text(c, ix + (iw - pd_text_width(b->title)) / 2, ty, b->title, PD_VALUE, PD_VALUE_SHADOW);
+    ty += lineH + 4;
+    pd_text_wrap_centered(c, ix, ty, iw, lineH, 8, reason, PD_LABEL, PD_LABEL_SHADOW);
+    ty += lines * lineH + 4;
+    pd_text_wrap_centered(c, ix, ty, iw, lineH, 3, plays, PD_MUTED, PD_MUTED_SHADOW);
+    ty += more * lineH + 4;
+    if (address) pd_text_wrap_centered(c, ix, ty, iw, lineH, 1, address, PD_VALUE, PD_VALUE_SHADOW);
+    pd_unclip(c);
+    if (button) {
+        ui_button(ui, c, x, bottom - bh, w, bh, b->action, HIT_BLOCKED_LINK);
+        if (ui->startId < 0) ui->startId = HIT_BLOCKED_LINK;
+    }
+}
 
 void ui_game_picker(struct pd_ui* ui, struct pd_canvas* c, const struct pd_host_info* host, bool overlay) {
     int n = host ? host->gameOptionCount : 0;

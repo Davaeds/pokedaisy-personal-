@@ -69,6 +69,11 @@ data class FieldItemFns(
     /** Offset in struct ItemInfo of the expansion's packed byte (importance:2 | notConsumed:1 | pocket:5, Heart and
      * Soul: +0x1E); null = separate importance and pocket bytes at [itemImportanceOff] / [itemPocketOff]. */
     val itemPackedPocketOff: Int? = null,
+    /** The TM screen's, FLASH's and TRADE EVOS' calls of a game kit's own game ([KitFieldChecks]); null = the app's own
+     * tables for the game it reads as (tmCandidatesFor, flashCandidatesFor, tradeEvoFor). The code CRCs decide either way. */
+    val tm: TmFns? = null,
+    val flash: FlashFns? = null,
+    val tradeEvo: TradeEvoFns? = null,
 ) {
     /** The steps of the Repel working now in [repelVar]'s value [v] (0 = none, or a Lure's). */
     fun repelSteps(v: Int): Int = if (repelLureBit != 0 && v and repelLureBit != 0) 0 else v and (if (repelLureBit != 0) repelLureBit - 1 else 0xFFFF)

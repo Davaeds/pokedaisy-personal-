@@ -1,5 +1,6 @@
 package com.pokedaisy.app.companion
 
+import com.pokedaisy.app.companion.data.BoundlessBlack2
 import com.pokedaisy.app.companion.data.CenterResult
 import com.pokedaisy.app.companion.data.DsBag
 import com.pokedaisy.app.companion.data.DsCenter
@@ -87,13 +88,13 @@ open class DsFieldActions(
     private fun gen5Spots() = gen5FlySpots(snapshot().game)
 
     /** A DS game whose PC `pk_nds_call` supports (Gen 4 & Gen 5). */
-    fun canPc(): Boolean = active() && snapshot().game.let { gen4ConfigFor(it) != null || gen5ConfigFor(it) != null }
+    fun canPc(): Boolean = active() && !BoundlessBlack2.callsOff && snapshot().game.let { gen4ConfigFor(it) != null || gen5ConfigFor(it) != null }
 
     /** A DS game whose FLY `pk_nds_call` supports (Gen 4 Platinum/HG/SS or Gen 5 B/W/B2/W2). */
     fun canFly(): Boolean = active() && (dsFly() || gen5Fly())
 
     private fun dsFly(): Boolean = active() && dsConfig()?.flySpots?.isNotEmpty() == true
-    private fun gen5Fly(): Boolean = active() && gen5Config() != null && gen5Spots().isNotEmpty()
+    private fun gen5Fly(): Boolean = active() && !BoundlessBlack2.callsOff && gen5Config() != null && gen5Spots().isNotEmpty()
 
     /** A DS game whose Repel steps offset is known (Platinum, HG/SS, B/W/B2/W2). */
     fun canRepel(): Boolean = active() && DsWildRates.repelKnown(snapshot().game)

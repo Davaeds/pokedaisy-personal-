@@ -27,10 +27,10 @@ import okio.Path
  * Its DEX is a National Dex of 1,025 (the added species 650 .. 1025: [speciesOf] / [nationalOf]), their pages from the
  * cart ([categoryLine] & co.) and their seen / caught bits from a block of its own ([Build.dexData]); its Town Map one
  * map 512 wide, Unova and Johto ([TOWN_MAP_PICTURE]). Its save is 1 MB (Black 2's is 512 KB) and a retail Black 2 save is
- * erased as corrupted: it needs a new game (v1.0's save loads in v1.0.8). Another build fails [matches] and is not
- * supported: [buildOf] checks the ARM9 the header points at by its CRC32 ([Build.arm9Crc]), so a build whose code moved
- * is never read with another's offsets (its chart, species and machines read from the wrong place, its ITCM bytes put
- * back wrong after every job), while one that changed only the game's data, ARM9 untouched, still is.
+ * erased as corrupted: it needs a new game (v1.0's save loads in v1.0.8). [buildOf] checks the
+ * ARM9 the header points at by its CRC32 ([Build.arm9Crc]), so a build whose code moved is never read with another's offsets (its chart, species and machines read from the wrong place, its ITCM bytes put
+ * back wrong after every job), while one that changed only the game's data, ARM9 untouched, still is. A build that isn't
+ * one of [BUILDS] or a kit's is looked for in the cart itself ([BoundlessFinder]), all of it or nothing.
  */
 object BoundlessBlack2 {
     const val CODE = "IMWE"
@@ -58,6 +58,8 @@ object BoundlessBlack2 {
     const val SIG_ARM9_OFFSET = 0x1D0DA000L
     const val SIG_ARM9_SIZE = 0x900A4L
     private const val TITLE = "POKEMON B2"
+    /** An ARM9 size a build may have (the native check's own range, pk_nds_field_set_kit_arm9). */
+    private val ARM9_SIZES = 0x80000L..0x200000L
 
     const val CHART_TYPES = 18
     const val FIRST_NEW_SPECIES = 710
@@ -99,6 +101,9 @@ object BoundlessBlack2 {
         /** How many [newMachines] records there are and each one's size: 25 of 6 bytes until v1.1.0's 100 of 8. */
         val machineCount: Int = NEW_MACHINE_COUNT,
         val machineStride: Int = 6,
+        /** Whether PC anywhere and FLY's jobs may run: false only for a build found by itself ([BoundlessFinder]) whose
+         * code at the functions they call isn't Black 2's. */
+        val calls: Boolean = true,
     ) {
         /** "B2DEXEXT" as the game loaded its block: [dexData] - 0x100 ([Gen5ExtraDex]). Another copy 0x80 before the
          * bits is written only by its save code, so it's missing until the player saves in a session (both builds,
@@ -211,23 +216,35 @@ object BoundlessBlack2 {
         ramShift = 0xD34, arm9Size = 0x96790L, arm9Offset = 0x1D176000L, machineCount = 100, machineStride = 8)
     val BUILDS = listOf(V1_0, V1_0_8, DEFINITIVE, OVERWORLD, V1_0_9, V1_0_10, V1_1_0, DEFINITIVE_V1_1_0)
 
+    /** What [matches] goes by, for a cache of its answers (the library's): the last number goes up with a change to what
+     * [BoundlessFinder] takes. */
+    val SUPPORT_STAMP: String get() = "boundless:${BUILDS.joinToString(",") { it.version }}:search1"
+
     /** Builds the player's game kits describe (a kit's `[boundless]` table, GameKit.kt), looked at before [BUILDS]: a
      * kit naming the cart wins over the app's own row, like any kit for a game the app supports. Set by the activity when a
      * kit for the cart is found, emptied for any other game. */
     @Volatile var kitBuilds: List<Build> = emptyList()
 
-    /** The build [read] (cart offset, length) is, or null for anything else: the header's ARM9 size picks the builds
-     * to try (with the header's ARM9 offset, [Build.arm9Offset]), each its own CRC32 over its own range of that ARM9
-     * ([Build.arm9Size], [Build.crcFrom]). */
-    fun buildOf(read: (Long, Int) -> ByteArray?): Build? {
+    /** Whether the running game is a build PC anywhere and FLY stay off in ([Build.calls]). */
+    val callsOff: Boolean get() = boundlessBlack2 && build?.calls == false
+
+    /** The build [read] (cart offset, length) is, or null for anything else: one the app or a kit knows,
+     * else one whose tables are all found in the cart itself ([BoundlessFinder]: a build newer than the app). */
+    fun buildOf(read: (Long, Int) -> ByteArray?): Build? = buildOf(read, kitBuilds + BUILDS, search = true)
+
+    /** [buildOf] among [known] alone, or with the search too. */
+    fun buildOf(read: (Long, Int) -> ByteArray?, known: List<Build>, search: Boolean): Build? {
         val head = read(0, 0x30)?.takeIf { it.size == 0x30 } ?: return null
         if (asciiString(head, 0x0C, 4) != CODE || (head[0x1E].toInt() and 0xFF) != REV ||
             asciiString(head, 0, TITLE.length) != TITLE) return null
         val offset = u32le(head, SIG_OFFSET.toInt())
         val size = u32le(head, 0x2C)
-        val sized = (kitBuilds + BUILDS).filter { it.arm9Offset == offset && it.arm9Size == size }.ifEmpty { return null }
+        // The header's ARM9 offset and size pick the builds to try, each its own CRC32 over its own range of that ARM9.
+        val sized = known.filter { it.arm9Offset == offset && it.arm9Size == size }
+        if (sized.isEmpty() && !search || size !in ARM9_SIZES) return null
         val arm9 = read(offset, size.toInt())?.takeIf { it.size == size.toInt() } ?: return null
         return sized.firstOrNull { it.crcFrom < arm9.size && crc32(arm9, it.crcFrom) == it.arm9Crc }
+            ?: if (search) BoundlessFinder.cached(read, arm9, offset).build else null
     }
 
     /** Whether [read] is Boundless Black 2 at all, any build: its game code and title. One that isn't one of [BUILDS]

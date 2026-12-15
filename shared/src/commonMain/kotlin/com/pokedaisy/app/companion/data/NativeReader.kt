@@ -894,7 +894,7 @@ data class PcStorageLayout(
 }
 
 /** gSpeciesInfo for packed expansion boxes, where the full Pokédex layout is unavailable. */
-data class PcSpeciesInfo(val base: Long, val stride: Int, val count: Int)
+data class PcSpeciesInfo(val table: Long, val stride: Int, val count: Int)
 
 /**
  * CFRU's PC (Complete-Fire-Red-Upgrade's src/pokemon_storage_system.c): 25 boxes of 58-byte CompressedPokemon. Boxes
@@ -1043,7 +1043,7 @@ internal fun readPcBoxes(c: MemoryReader, cfg: NativeConfig): PcBoxes? = runCatc
     fun expansionRecord(species: Int): ByteArray? = expansion
         ?.takeIf { species in 1 until it.count }
         ?.let { table -> records.getOrPut(species) {
-            runCatching { c.readCoreMemory(table.base + species.toLong() * table.stride, 0x16) }
+            runCatching { c.readCoreMemory(table.table + species.toLong() * table.stride, 0x16) }
                 .getOrNull()?.takeIf { it.size == 0x16 && (it[0].toInt() and 0xFF) in 1..255 }
         } }
     val base = { species: Int ->

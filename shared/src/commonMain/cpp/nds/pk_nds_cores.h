@@ -146,7 +146,7 @@ uint32_t pk_nds_hm_owned(void);
 // ... and a game kit's DS cart (pk_nds_field_set_kit).
 void pk_ndsb_set_kit_port(int base, const char* code, int revision, const uint32_t* words, int count);
 // ... and a game kit's Boundless Black 2 build (pk_nds_field_set_kit_arm9).
-void pk_ndsb_set_kit_arm9(uint32_t size);
+void pk_ndsb_set_kit_arm9(uint32_t size, uint32_t offset);
 // DS RESOLUTION's window goes to BananaDS too (it puts its hires frames there itself); takes the reference.
 struct ANativeWindow;
 void pk_ndsb_set_window(struct ANativeWindow* window);
