@@ -153,6 +153,40 @@ fun gbaTextStyle(
 )
 
 /**
+ * Text drawn in two colours (a shadow or an outline under it) gets a layout for each, made in that colour, instead of one drawn
+ * in both. On for iOS: there a layout drawn in a colour it wasn't made with came out in another copy's colour when a word was on
+ * screen more than once (TOOLS all shadow, OFF all text, others each launch). Android recolours fine and keeps the one layout,
+ * which is cheaper.
+ */
+object GbaShadowLayout {
+    var apart = false
+}
+
+/** This text laid out again in [color] (and [drawStyle]) where [GbaShadowLayout] asks for it, else this very layout. */
+internal fun androidx.compose.ui.text.TextLayoutResult.ownColor(
+    color: Color, drawStyle: androidx.compose.ui.graphics.drawscope.DrawStyle? = null,
+): androidx.compose.ui.text.TextLayoutResult {
+    if (!GbaShadowLayout.apart) return this
+    val i = layoutInput
+    // No cache: a measurer's own takes the same word in another colour for the same layout.
+    return androidx.compose.ui.text.TextMeasurer(i.fontFamilyResolver, i.density, i.layoutDirection, cacheSize = 0).measure(
+        i.text, i.style.copy(color = color, drawStyle = drawStyle), i.overflow, i.softWrap, i.maxLines, i.placeholders, i.constraints,
+    )
+}
+
+/** [ownColor] for something drawn again and again: kept until the text's layout or the colour changes. Not Compose state: the draw's own. */
+internal class OwnColorLayout(private val drawStyle: androidx.compose.ui.graphics.drawscope.DrawStyle? = null) {
+    private var of: androidx.compose.ui.text.TextLayoutResult? = null
+    private var color = Color.Unspecified
+    private var own: androidx.compose.ui.text.TextLayoutResult? = null
+
+    fun of(text: androidx.compose.ui.text.TextLayoutResult, color: Color): androidx.compose.ui.text.TextLayoutResult {
+        own?.let { if (of === text && this.color == color) return it }
+        return text.ownColor(color, drawStyle).also { of = text; this.color = color; own = it }
+    }
+}
+
+/**
  * GBA-style text: the game draws its shadow one pixel right, down AND
  * diagonally (a thick bottom-right edge), which a single Compose Shadow can't
  * do - so three offset copies sit under the text. They're drawn from the text's own
@@ -197,6 +231,8 @@ fun GbaText(
     val measurer = androidx.compose.ui.text.rememberTextMeasurer(cacheSize = 0)
     // Plain storage, not Compose state: it's written in layout and read in the draw right after, nothing to observe.
     val laid = remember { arrayOfNulls<androidx.compose.ui.text.TextLayoutResult>(1) }
+    // The shadow's own layout ([GbaShadowLayout]), measured again when the text's is.
+    val shade = remember { OwnColorLayout() }
     Box(modifier) {
         Text(
             text, color = color, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
@@ -208,17 +244,20 @@ fun GbaText(
                     text, style, overflow = TextOverflow.Ellipsis, maxLines = maxLines,
                     constraints = androidx.compose.ui.unit.Constraints(maxWidth = size.width.roundToInt().coerceAtLeast(0)),
                 ).also { laid[0] = it }
-                if (shadow.alpha > 0f) when (CompanionSkins.current.shadow) {
+                val skinShadow = CompanionSkins.current.shadow
+                val shadeColor = if (skinShadow == SkinShadow.SOFT) shadow.copy(alpha = shadow.alpha * 0.6f) else shadow
+                val under = if (shadow.alpha > 0f && skinShadow != SkinShadow.NONE) shade.of(layout, shadeColor) else layout
+                if (shadow.alpha > 0f) when (skinShadow) {
                     SkinShadow.PIXEL -> {
                         val x0 = b.toFloat()
                         val x1 = (k + b).toFloat()
                         val y1 = k.toFloat()
-                        drawText(layout, color = shadow, topLeft = Offset(x1, 0f))
-                        drawText(layout, color = shadow, topLeft = Offset(x0, y1))
-                        drawText(layout, color = shadow, topLeft = Offset(x1, y1))
+                        drawText(under, color = shadeColor, topLeft = Offset(x1, 0f))
+                        drawText(under, color = shadeColor, topLeft = Offset(x0, y1))
+                        drawText(under, color = shadeColor, topLeft = Offset(x1, y1))
                     }
                     // A skin's soft shadow: one copy, half a font pixel down-right.
-                    SkinShadow.SOFT -> drawText(layout, color = shadow.copy(alpha = shadow.alpha * 0.6f), topLeft = Offset(k / 2f + b, k / 2f))
+                    SkinShadow.SOFT -> drawText(under, color = shadeColor, topLeft = Offset(k / 2f + b, k / 2f))
                     SkinShadow.NONE -> Unit
                 }
                 if (b > 0) drawText(layout, color = color, topLeft = Offset(b.toFloat(), 0f))

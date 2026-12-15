@@ -372,10 +372,11 @@ private class Px(
         val layout = font.measurer.measure(s, style, maxLines = 1, softWrap = false)
         val left = (ox + x0 * scale).toFloat()
         val top = oy + y * scale + (L.GLYPH_H * scale - layout.size.height) / 2f
+        val under = layout.ownColor(Color(shadow))
         for ((dx, dy) in listOf(k to 0, 0 to k, k to k)) {
-            scope.drawText(layout, Color(shadow), Offset(left + dx, top + dy))
+            scope.drawText(under, Color(shadow), Offset(left + dx, top + dy))
         }
-        scope.drawText(layout, Color(fg), Offset(left, top))
+        scope.drawText(layout.ownColor(Color(fg)), Color(fg), Offset(left, top))
     }
 }
 
