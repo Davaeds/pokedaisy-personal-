@@ -3621,6 +3621,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             followDisplay()
             return
         }
+        ffMusicRenderer?.hold(false)
         startPlayClock()
         // The game's task brought up on the bottom screen (the app's icon tapped there): back to the top one, so the
         // companion can have the bottom (a Presentation can't share the game's display).
@@ -4342,7 +4343,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         SecondScreenHolder.uncoverApp()
     }
 
+    override fun onStart() {
+        super.onStart()
+        stageRecomposer.resumeCompositionFrameClock()
+    }
+
     override fun onStop() {
+        // Nothing on the stage is seen: its animations wait, as a window's own recomposer has them do (blinks and bobs went
+        // on behind HOME, and Android counts an unseen app's work against it).
+        stageRecomposer.pauseCompositionFrameClock()
         // Left on its own feet: a kit's game that didn't crash (GameKitFiles.gameStarting).
         if (kitMarked) GameKitFiles.gameSettled(this)
         super.onStop()
@@ -4377,6 +4386,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             engine.rewindHold.revoke()
         }
         stopPlayClock()
+        ffMusicRenderer?.hold(true)
         AudioEffectsTrack.close(this)
         keyCapture.cancel()
         runCatching { displayManager.unregisterDisplayListener(displayListener) }
