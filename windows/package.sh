@@ -27,6 +27,9 @@ mkdir -p "$dest/licenses" "$out"
 cp "$build/host/PokeDaisy.exe" "$build/host/SDL2.dll" \
    "$build/gba/pokedaisy_gba_libretro.dll" "$build/gbc/pokedaisy_gbc_libretro.dll" "$build/ds/pokedaisy_ds_libretro.dll" \
    "$dest/"
+# The cores in RetroArch: the files for its info folder (its GET_STATUS command crashes on a core with none).
+mkdir -p "$dest/info"
+cp "$root"/libretro/info/*.info "$dest/info/"
 # The 3DS core (libretro/n3ds), when it was built: Azahar's tree for its licenses ($AZAHAR_DIR, else the submodule).
 azahar=${AZAHAR_DIR:-$root/third_party/azahar}
 n3ds=0

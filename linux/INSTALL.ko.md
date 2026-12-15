@@ -83,11 +83,11 @@ PortMaster가 PokeDaisy에 기기의 버튼을 알려 주니까 따로 설정하
 
 ## RetroArch와 다른 프론트엔드
 
-1. `pokedaisy-libretro-x86_64.zip`(PC) 또는 `pokedaisy-libretro-aarch64.zip`(ARM 휴대용 게임기)의 압축을 풀어요. 폴더에는 코어 세 개, 그 라이선스, `SOURCE.txt`가 있어요:
+1. `pokedaisy-libretro-x86_64.zip`(PC) 또는 `pokedaisy-libretro-aarch64.zip`(ARM 휴대용 게임기)의 압축을 풀어요. 폴더에는 코어 세 개, `info` 폴더, 그 라이선스, `SOURCE.txt`가 있어요:
    - `pokedaisy_gba_libretro.so`는 게임보이 어드밴스 게임을 실행해요.
    - `pokedaisy_gbc_libretro.so`는 게임보이와 게임보이 컬러 게임을 실행해요(게임보이 어드밴스 게임도 돼요).
    - `pokedaisy_ds_libretro.so`는 DS 게임을 실행해요.
-2. 코어를 프론트엔드의 코어 폴더에 복사해요. RetroArch에서는 **Settings** > **Directory** > **Cores**에서 그 위치를 볼 수 있어요.
+2. 코어를 프론트엔드의 코어 폴더에 복사해요. RetroArch에서는 **Settings** > **Directory** > **Cores**에서 그 위치를 볼 수 있어요. RetroArch에서는 `info` 안의 파일도 **Settings** > **Directory** > **Core Info**에 나오는 폴더에 복사해 주세요. 그러면 어느 코어가 어느 게임을 실행하는지 알 수 있어요.
 3. PokeDaisy 코어로 게임을 불러와요(DS 코어는 PokeDaisy DS로 나와요).
 
 세이브 데이터, 세이브 스테이트, 빨리 감기는 다른 코어와 똑같이 프론트엔드가 관리해요. 컴패니언 설정은 프론트엔드의 세이브 폴더에 저장돼요: 게임보이와 게임보이 어드밴스 코어는 `pokedaisy/settings.ini`, DS 코어는 `pokedaisy-ds/settings.ini`예요. 코어를 다른 사람에게 줄 때는 라이선스도 함께 주세요.

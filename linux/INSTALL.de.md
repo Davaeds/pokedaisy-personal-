@@ -83,11 +83,11 @@ NXRedux kümmert sich über sein eigenes Menü um deine Speicherdateien, Spielst
 
 ## RetroArch und andere Frontends
 
-1. Entpacke `pokedaisy-libretro-x86_64.zip` (PC) oder `pokedaisy-libretro-aarch64.zip` (ARM-Handheld). Sein Ordner enthält die drei Cores, ihre Lizenzen und `SOURCE.txt`:
+1. Entpacke `pokedaisy-libretro-x86_64.zip` (PC) oder `pokedaisy-libretro-aarch64.zip` (ARM-Handheld). Sein Ordner enthält die drei Cores, einen Ordner `info`, ihre Lizenzen und `SOURCE.txt`:
    - `pokedaisy_gba_libretro.so` spielt Game-Boy-Advance-Spiele.
    - `pokedaisy_gbc_libretro.so` spielt Game-Boy- und Game-Boy-Color-Spiele (und auch Game-Boy-Advance-Spiele).
    - `pokedaisy_ds_libretro.so` spielt DS-Spiele.
-2. Kopiere die Cores in den Cores-Ordner deines Frontends. RetroArch zeigt, wo er ist, unter **Settings** > **Directory** > **Cores**.
+2. Kopiere die Cores in den Cores-Ordner deines Frontends. RetroArch zeigt, wo er ist, unter **Settings** > **Directory** > **Cores**. Kopiere in RetroArch außerdem die Dateien aus `info` in den Ordner unter **Settings** > **Directory** > **Core Info**, damit es weiß, welche Spiele jeder Core spielt.
 3. Lade dein Spiel mit dem PokeDaisy-Core (der DS-Core heißt dort PokeDaisy DS).
 
 Dein Frontend kümmert sich um die Speicherdatei, die Spielstände und das Vorspulen wie bei jedem Core. Die Einstellungen des Assistenten landen im Speicherordner des Frontends: `pokedaisy/settings.ini` für die Game-Boy- und Game-Boy-Advance-Cores, `pokedaisy-ds/settings.ini` für den DS-Core. Behalte die Lizenzen bei den Cores, wenn du sie weitergibst.

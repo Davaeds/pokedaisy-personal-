@@ -79,11 +79,11 @@ PortMasterが機器のボタンをPokeDaisyに伝えるので、設定しなく�
 
 ## RetroArchとほかのフロントエンド
 
-1. `pokedaisy-libretro-x86_64.zip`（パソコン）または `pokedaisy-libretro-aarch64.zip`（ARM携帯機）を展開します。フォルダには3つのコア、そのライセンス、`SOURCE.txt` が入っています：
+1. `pokedaisy-libretro-x86_64.zip`（パソコン）または `pokedaisy-libretro-aarch64.zip`（ARM携帯機）を展開します。フォルダには3つのコア、`info` フォルダ、そのライセンス、`SOURCE.txt` が入っています：
    - `pokedaisy_gba_libretro.so` はゲームボーイアドバンスのゲームを動かします。
    - `pokedaisy_gbc_libretro.so` はゲームボーイとゲームボーイカラーのゲーム（とゲームボーイアドバンスも）を動かします。
    - `pokedaisy_ds_libretro.so` はDSのゲームを動かします。
-2. コアをフロントエンドのコアフォルダにコピーします。RetroArchでは、その場所が **設定** > **ディレクトリ** > **コア** に出ています。
+2. コアをフロントエンドのコアフォルダにコピーします。RetroArchでは、その場所が **設定** > **ディレクトリ** > **コア** に出ています。RetroArchでは、`info` の中のファイルも **設定** > **ディレクトリ** > **コア情報** のフォルダにコピーしてください。どのコアがどのゲームを動かすかがわかるようになります。
 3. PokeDaisyのコアでゲームを読み込みます（DSのコアはPokeDaisy DSと表示されます）。
 
 セーブデータ、ステート、はやおくりは、ほかのコアと同じくフロントエンドが管理します。コンパニオンの設定はフロントエンドのセーブフォルダに入ります：ゲームボーイとゲームボーイアドバンスのコアは `pokedaisy/settings.ini`、DSのコアは `pokedaisy-ds/settings.ini` です。コアを人に渡すときは、ライセンスも一緒に渡してください。

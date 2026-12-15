@@ -83,11 +83,11 @@ NXRedux gère vos sauvegardes, vos sauvegardes d'état, l'avance rapide, les sha
 
 ## RetroArch et autres frontends
 
-1. Extrayez `pokedaisy-libretro-x86_64.zip` (PC) ou `pokedaisy-libretro-aarch64.zip` (console portable ARM). Son dossier contient les trois cœurs, leurs licences et `SOURCE.txt` :
+1. Extrayez `pokedaisy-libretro-x86_64.zip` (PC) ou `pokedaisy-libretro-aarch64.zip` (console portable ARM). Son dossier contient les trois cœurs, un dossier `info`, leurs licences et `SOURCE.txt` :
    - `pokedaisy_gba_libretro.so` lance les jeux Game Boy Advance.
    - `pokedaisy_gbc_libretro.so` lance les jeux Game Boy et Game Boy Color (et aussi Game Boy Advance).
    - `pokedaisy_ds_libretro.so` lance les jeux DS.
-2. Copiez les cœurs dans le dossier des cœurs de votre frontend. RetroArch indique où il se trouve dans **Settings** > **Directory** > **Cores**.
+2. Copiez les cœurs dans le dossier des cœurs de votre frontend. RetroArch indique où il se trouve dans **Settings** > **Directory** > **Cores**. Dans RetroArch, copiez aussi les fichiers de `info` dans le dossier indiqué dans **Settings** > **Directory** > **Core Info**, pour qu'il sache quels jeux chaque cœur fait tourner.
 3. Chargez votre jeu avec le cœur PokeDaisy (le cœur DS s'affiche sous le nom PokeDaisy DS).
 
 Votre frontend gère la sauvegarde, les états et l'avance rapide comme pour n'importe quel cœur. Les réglages du compagnon vont dans le dossier de sauvegardes du frontend : `pokedaisy/settings.ini` pour les cœurs Game Boy et Game Boy Advance, `pokedaisy-ds/settings.ini` pour le cœur DS. Gardez les licences avec les cœurs si vous les partagez.

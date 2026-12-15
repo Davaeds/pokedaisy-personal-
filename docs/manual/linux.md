@@ -134,7 +134,8 @@ melonDS, with `ONE SCREEN` as the DS layout (or `SINGLE SCREEN` on), in a game t
 The x86_64 program package also holds `dolphin_libretro.so` and its `dolphin-emu` folder; the cores-only zip and the
 aarch64 package do not. The aarch64 program and PortMaster packages carry `pokedaisy_ds_melonds_libretro.so` too, the
 second DS core (`DS CORE` in a DS game's menu picks it); the cores-only zips keep one DS core each. The ARM cores load on glibc 2.33 and newer, which takes in the TrimUI Brick; the PC cores need glibc 2.35. In
-RetroArch, copy a core into RetroArch's cores folder and load it with your game: it shows up as PokeDaisy (the DS
+RetroArch, copy a core into RetroArch's cores folder, and its file from the zip's `info` folder into RetroArch's core info
+folder, then load it with your game: it shows up as PokeDaisy (the DS
 core as PokeDaisy DS). Keep the licenses with the cores if you pass them on.
 
 The companion keeps its settings in your frontend's save folder: `pokedaisy/settings.ini` for the Game Boy and GBA

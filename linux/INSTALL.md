@@ -83,11 +83,11 @@ NXRedux keeps your saves, save states, fast-forward, shaders and resume from its
 
 ## RetroArch and other frontends
 
-1. Extract `pokedaisy-libretro-x86_64.zip` (PC) or `pokedaisy-libretro-aarch64.zip` (ARM handheld). Its folder holds the three cores, their licenses and `SOURCE.txt`:
+1. Extract `pokedaisy-libretro-x86_64.zip` (PC) or `pokedaisy-libretro-aarch64.zip` (ARM handheld). Its folder holds the three cores, an `info` folder, their licenses and `SOURCE.txt`:
    - `pokedaisy_gba_libretro.so` plays Game Boy Advance games.
    - `pokedaisy_gbc_libretro.so` plays Game Boy and Game Boy Color games (and Game Boy Advance too).
    - `pokedaisy_ds_libretro.so` plays DS games.
-2. Copy the cores into your frontend's cores folder. RetroArch shows where that is under **Settings** > **Directory** > **Cores**.
+2. Copy the cores into your frontend's cores folder. RetroArch shows where that is under **Settings** > **Directory** > **Cores**. In RetroArch, also copy the files from `info` into the folder at **Settings** > **Directory** > **Core Info**, so it knows which games each core plays.
 3. Load your game with the PokeDaisy core (the DS core shows as PokeDaisy DS).
 
 Your frontend keeps the save, states and fast-forward as it does for any core. The companion's settings go in the frontend's save folder: `pokedaisy/settings.ini` for the Game Boy and Game Boy Advance cores, `pokedaisy-ds/settings.ini` for the DS core. Keep the licenses with the cores if you pass them on.

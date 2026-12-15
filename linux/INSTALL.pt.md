@@ -83,11 +83,11 @@ O NXRedux trata dos seus jogos guardados, estados guardados, avanço rápido, sh
 
 ## RetroArch e outros frontends
 
-1. Extraia `pokedaisy-libretro-x86_64.zip` (PC) ou `pokedaisy-libretro-aarch64.zip` (consola portátil ARM). A pasta tem os três núcleos, as suas licenças e `SOURCE.txt`:
+1. Extraia `pokedaisy-libretro-x86_64.zip` (PC) ou `pokedaisy-libretro-aarch64.zip` (consola portátil ARM). A pasta tem os três núcleos, uma pasta `info`, as suas licenças e `SOURCE.txt`:
    - `pokedaisy_gba_libretro.so` corre jogos de Game Boy Advance.
    - `pokedaisy_gbc_libretro.so` corre jogos de Game Boy e Game Boy Color (e também de Game Boy Advance).
    - `pokedaisy_ds_libretro.so` corre jogos de DS.
-2. Copie os núcleos para a pasta de núcleos do seu frontend. O RetroArch mostra onde fica em **Settings** > **Directory** > **Cores**.
+2. Copie os núcleos para a pasta de núcleos do seu frontend. O RetroArch mostra onde fica em **Settings** > **Directory** > **Cores**. No RetroArch, copie também os ficheiros de `info` para a pasta que aparece em **Settings** > **Directory** > **Core Info**, para ele saber que jogos corre cada núcleo.
 3. Carregue o seu jogo com o núcleo PokeDaisy (o núcleo de DS aparece como PokeDaisy DS).
 
 O seu frontend trata do jogo guardado, dos estados e do avanço rápido como faz com qualquer núcleo. As definições do companheiro ficam na pasta de jogos guardados do frontend: `pokedaisy/settings.ini` para os núcleos de Game Boy e Game Boy Advance, `pokedaisy-ds/settings.ini` para o núcleo de DS. Mantenha as licenças junto dos núcleos se os passar a alguém.
