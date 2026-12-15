@@ -234,6 +234,12 @@ object Diagnostics {
                 if (e.reason == ApplicationExitInfo.REASON_ANR || e.reason == ApplicationExitInfo.REASON_CRASH) {
                     val trace = runCatching { e.traceInputStream?.bufferedReader()?.useLines { it.take(80).joinToString("\n") } }.getOrNull()
                     if (trace.isNullOrBlank()) head else "$head\n$trace"
+                } else if (e.reason == ApplicationExitInfo.REASON_CRASH_NATIVE && Build.VERSION.SDK_INT >= 31) {
+                    // Android 12+ keeps a native crash's record: where it was (nothing of the app's memory).
+                    val stack = runCatching {
+                        e.traceInputStream?.use { it.readBytes() }?.let(com.pokedaisy.app.diag.NativeCrashRecord::summary)
+                    }.getOrNull()
+                    if (stack == null) head else "$head\n$stack"
                 } else head
             }.ifEmpty { "(none recorded)" }
         }.getOrElse { "(can't read: ${it.message})" }
