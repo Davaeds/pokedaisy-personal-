@@ -4482,6 +4482,9 @@ start menu's evolution steps (its heap, the music stopped, `Evolution_Begin` / `
 flags 4 and no party), then the map's music, the map and a fade in. The scene uses up the held item itself. Checked with
 nds_dump's `action 5` on all three carts (an ONIX given a Metal Coat to STEELIX, about 1,500 frames to the free field);
 the text waits for A held a few frames (HG drops one-frame presses there).
+Black / White and their sequels (`stub/pk_nds_evo5.c`) do it as an event of our own. Its way back must be the games' own to the
+last argument: the fade in's fifth is 1 in every return to the field they make, and with 0 the next text (a person, the PC)
+froze the game. So check more than the scene: after `action 5 1`, talk to someone, `action 1` and the X menu.
 
 Where each helper of ours sits in the spare ITCM (the hook and its job, the scripts, the bag, evolution and NO HMS NEEDED
 helpers, INSTANT TEXT's routine, kept clear of them all) is `pk_nds_call_abi.h`'s map, checked by its `static_assert`s.
