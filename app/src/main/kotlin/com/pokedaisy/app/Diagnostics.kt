@@ -260,7 +260,7 @@ object Diagnostics {
     private fun watchSettings(context: Context) {
         val last = HashMap<String, Long>()
         val l = SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
-            if (key == null || !SettingsBackup.exportable(key) || key in BugReportSettings.NOISY_PREFS) return@OnSharedPreferenceChangeListener
+            if (key == null || !SettingsBackup.exportable(key) || !BugReportSettings.logsChange(key)) return@OnSharedPreferenceChangeListener
             val now = System.currentTimeMillis()
             if (now - (last[key] ?: 0L) < 3_000L) return@OnSharedPreferenceChangeListener
             last[key] = now
