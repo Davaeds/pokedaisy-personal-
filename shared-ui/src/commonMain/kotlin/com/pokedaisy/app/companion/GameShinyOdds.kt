@@ -26,6 +26,8 @@ class GameShinyOdds(
     // Whether the last tick ran: a roller off for a while (NORMAL odds, a menu) has to look at the party again, or a
     // gift taken meanwhile would read as new once it's back on.
     private var ticking = false
+    private var made = 0
+    private var rollsLogged = 0
     private var revision by mutableIntStateOf(0)
     private fun valid(odds: Int) = odds.takeIf { it in choices } ?: ShinyOdds.NORMAL
     val odds: Int get() { revision; return selected.value }
@@ -46,6 +48,8 @@ class GameShinyOdds(
         if (target.value != verified) {
             target.value = verified
             roller = verified?.roller()
+            made = 0
+            rollsLogged = 0
             updated = true
         }
         if (updated) { revision++; changed() }
@@ -61,7 +65,14 @@ class GameShinyOdds(
         if (!ticking) { ticking = true; roller?.reset() }
         return runCatching { roller?.tick(selected.value, core::read, core::write) ?: 0 }
             .onFailure { Logs.i("shiny odds failed: $it") }
-            .getOrDefault(0).also { n -> if (n > 0) Logs.i("shiny odds: $n made shiny (1 in ${selected.value})") }
+            .getOrDefault(0).also { n ->
+                made += n
+                val rolls = roller?.rolls ?: 0
+                if (n > 0 || rolls != rollsLogged) {
+                    rollsLogged = rolls
+                    Logs.i("shiny odds: $rolls foes rolled, $made made shiny (1 in ${selected.value})")
+                }
+            }
     }
 
     fun close() {

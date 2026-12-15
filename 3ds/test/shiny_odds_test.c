@@ -131,6 +131,17 @@ int main(void) {
     make(PLAYER, 0x2468ACE0u, OT, 252, 5, 5, 0);
     assert(run(&r, &t, 3, false) == 1 && shiny(PLAYER) && valid(PLAYER, 252));
 
+    // A foe still being made (its substructs not written), the same for several frames: waited for, then made shiny.
+    make(ENEMY, 0x27182818u, OT, 261, 3, 3, 0);
+    {
+        uint8_t done[100];
+        memcpy(done, at(ENEMY, 100), 100);
+        memset(at(ENEMY + 0x20, 68), 0, 68);
+        assert(run(&r, &t, 5, true) == 0 && pid(ENEMY) == 0x27182818u);
+        memcpy(at(ENEMY, 100), done, 100);
+        assert(run(&r, &t, 3, true) == 1 && shiny(ENEMY) && valid(ENEMY, 261));
+    }
+
     // A wild foe before the battle: made shiny; once in the battle, never.
     make(ENEMY, 0x31415926u, OT, 261, 3, 3, 0);
     assert(run(&r, &t, 3, true) == 1 && shiny(ENEMY) && valid(ENEMY, 261));

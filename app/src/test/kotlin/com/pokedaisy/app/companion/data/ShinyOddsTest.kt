@@ -254,6 +254,25 @@ class ShinyOddsTest {
         assertEquals(0, ram.writes)
     }
 
+    /** Lazarus builds a grass foe over 3 or 4 frames: a half-made one that looks the same two frames running still gets its
+     * roll once it's finished (one foe in six never did: no shiny in 32 hours at 1 in 128). */
+    @Test fun aHalfMadeFoeThatStaysPutStillGetsItsRoll() {
+        val ram = Ram("emerald_de_battle")
+        ram.setInBattle(emerald.inBattle, false)
+        val foe = emerald.enemyParty
+        val done = ram.read(foe, 100)
+        ram.write(foe, done.copyOfRange(0, 0x20) + ByteArray(100 - 0x20))
+        ram.writes = 0
+        val roller = ShinyOdds.Roller(emerald, Random(3))
+        repeat(5) { assertEquals(0, roller.tick(1, ram::read, ram::write)) }
+        assertEquals(0, ram.writes)
+        assertEquals(0, roller.rolls)
+        ram.write(foe, done)
+        assertEquals(1, (0 until 3).sumOf { roller.tick(1, ram::read, ram::write) })
+        assertEquals(1, roller.rolls)
+        assertTrue(shinyValue(u32(ram.read(foe, 4), 0), u32(ram.read(foe + 4, 4), 0)) < 8)
+    }
+
     /** The RP6 report: a frame can end with the game halfway through making the foe (its substructs not yet written).
      * Such a record isn't decided on - and isn't written off - until the game has finished it. */
     @Test fun aFoeStillBeingMadeIsWaitedFor() {
