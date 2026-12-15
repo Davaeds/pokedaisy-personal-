@@ -441,7 +441,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
     shininess as a bit of their own, found by toggling bits headless: the bit is set, the personality left be, and the
     battle's SHINY marks come from the matching gEnemyParty record (their battlers carry no copy). Expansion and the
     own-engine hacks use National Dex ids (`NATIONAL_SHA1S`: WURMPLE 265). SoulGold's battlers keep personality / otId
-    at +0x50 / +0x88. Not yet: Ghost Grey (draws no shinies), Celia (its gBattleMons isn't where the config says),
+    at +0x50 / +0x88. Not yet: Ghost Grey (draws no shinies), Celia (not tried since its battlers read right),
     Quetzal (it colours its Pokémon by personality: several plain ones drew a blue variant, and shiny value 0 drew
     plain with one low half and the shiny colours with another, so its rule is its own), Heart and Soul (no
     gEnemyParty), Emerald Rogue. RetroAchievements

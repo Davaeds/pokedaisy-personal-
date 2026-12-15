@@ -1066,6 +1066,7 @@ val LEGACY_NATIVE_CELIA = LEGACY_NATIVE_FIRERED_REV0.copy(
     playerParty = 0x0202433CL,
     playerPartyCount = 0x020240E1L,
     battleMons = 0x02023BF8L,
+    battleMonLayout = CELIA_BATTLE_MON,
     battlerPositions = 0x02023BEAL,
     battlersCount = 0x02023BE0L,
     battleTypeFlags = 0x02022B60L,

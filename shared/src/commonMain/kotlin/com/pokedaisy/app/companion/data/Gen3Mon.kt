@@ -687,6 +687,13 @@ val GEN3_EVOLVED_BATTLE_MON = EXPANSION_BATTLE_MON.copy(size = 0x8C, otId = 0x84
 val RECORDKEEPERS_BATTLE_MON = EXPANSION_BATTLE_MON.copy(size = 0x6C)
 
 /**
+ * Celia's Stupid Romhack's 0x60-byte struct BattlePokemon: [EXPANSION_BATTLE_MON]'s fields, but a byte of its own before
+ * statStages (+0x19) and so the ability a byte at +0x21 (its battle dump: both battlers' personality and otId match the
+ * party's and gEnemyParty's, each ability one of the species' two in the ROM). Reported by a player with the offsets.
+ */
+val CELIA_BATTLE_MON = EXPANSION_BATTLE_MON.copy(statStages = 0x19, ability = 0x21, abilityU16 = false)
+
+/**
  * Pokémon Monomyth's 0x58-byte struct BattlePokemon, rearranged (its battle dumps, field by field against the party
  * structs): PP +0x00, statStages +0x04, species +0x0C, ability +0x0E, types +0x0F / +0x10, level +0x12, moves +0x18, the
  * held item +0x20 (Leftovers given to the lead read there), the five stats +0x22, HP / max HP +0x2C / +0x2E, status1

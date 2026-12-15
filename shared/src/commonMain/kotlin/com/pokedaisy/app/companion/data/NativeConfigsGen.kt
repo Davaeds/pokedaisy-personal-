@@ -3022,8 +3022,8 @@ val NATIVE_AZOTH = NATIVE_FIRERED_REV0.copy(
 // most-referenced global there, gActiveBattler (955 refs), lines up with
 // Celia's 0x02023BD8 (1001), and battleTypeFlags/battlersCount/
 // battlerPositions/battleMons each match at the same +0x14 with similar
-// ref counts (305->374, 154->180, 30->31, 380->513). NOT live-verified in
-// a battle, and struct BattlePokemon's layout is assumed vanilla.
+// ref counts (305->374, 154->180, 30->31, 380->513). Since checked on a
+// battle's dump: struct BattlePokemon is its own ([CELIA_BATTLE_MON]).
 // - Icons (ROM): vanilla icon bytes for Bulbasaur/Mewtwo found in Celia's
 // ROM, then the pointers to them - both give gMonIconTable 0x08C12A48
 // once you use THIS hack's species ids (Bulbasaur=2, Mewtwo=151; an
@@ -3039,6 +3039,7 @@ val NATIVE_CELIA = NATIVE_FIRERED_REV0.copy(
     playerParty = 0x0202433CL,
     playerPartyCount = 0x020240E1L,
     battleMons = 0x02023BF8L,
+    battleMonLayout = CELIA_BATTLE_MON,
     battlerPositions = 0x02023BEAL,
     battlersCount = 0x02023BE0L,
     battleTypeFlags = 0x02022B60L,

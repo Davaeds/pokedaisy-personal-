@@ -55,6 +55,12 @@ const struct pd_battle_layout pd_battle_layout_recordkeepers = {
     .maxHp = 46, .status = 80, .speciesMask = 0xFFFF, .personality = 0x4C, .otId = 0x58,
     .ability = 0x20, .abilityU16 = true, .item = 0x30, .stats = 0x02, .stages = 0x18, .facts = true,
 };
+// Celia's Stupid Romhack's (CELIA_BATTLE_MON): a byte of its own before the stat stages, the ability a byte after them.
+const struct pd_battle_layout pd_battle_layout_celia = {
+    .size = 96, .species = 0, .moves = 12, .type1 = 34, .type2 = 35, .pp = 37, .hp = 42, .level = 44,
+    .maxHp = 46, .status = 80, .speciesMask = 0xFFFF, .personality = 0x4C, .otId = 0x58,
+    .ability = 0x21, .item = 0x30, .stats = 0x02, .stages = 0x19, .facts = true,
+};
 const struct pd_battle_layout pd_battle_layout_wishes = {
     .size = 136, .species = 0, .moves = 12, .type1 = 34, .type2 = 35, .pp = 37, .hp = 42, .level = 44,
     .maxHp = 46, .status = 80, .speciesMask = 0xFFFF, .personality = 0x4C, .otId = 0x58,

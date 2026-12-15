@@ -1073,6 +1073,7 @@ private fun kitRefNativeConfigHubNameOff(name: String): Long = when (name) {
 
 private fun kitRefNativeConfigBattleMonLayout(name: String): BattleMonLayout = when (name) {
     "BattleMonLayout( size = 0x88, moves = 0x0C, type1 = 0x22, type2 = 0x23, pp = 0x25, hp = 0x2A, level = 0x2C, maxHp = 0x2E, status1 = 0x50, ability = 0x20, abilityU16 = true, item = 0x30, )" -> BattleMonLayout( size = 0x88, moves = 0x0C, type1 = 0x22, type2 = 0x23, pp = 0x25, hp = 0x2A, level = 0x2C, maxHp = 0x2E, status1 = 0x50, ability = 0x20, abilityU16 = true, item = 0x30, )
+    "CELIA_BATTLE_MON" -> CELIA_BATTLE_MON
     "ELITE_REDUX_BATTLE_MON" -> ELITE_REDUX_BATTLE_MON
     "EXPANSION_BATTLE_MON" -> EXPANSION_BATTLE_MON
     "EXPANSION_BATTLE_MON.copy(size = 0x88)" -> EXPANSION_BATTLE_MON.copy(size = 0x88)

@@ -48,8 +48,8 @@ class NuzlockeFixturesTest {
     )
 
     // Battles whose foe isn't read (the tracker counts no encounter there): Unbound's capture is a scripted battle
-    // against a Lv0 foe; Celia's battlers don't decode (its BATTLE tab shows the same).
-    private val noFoe = setOf("unbound_battle", "celia_battle")
+    // against a Lv0 foe.
+    private val noFoe = setOf("unbound_battle")
 
     /** The catching lesson (FireRed's old man, Emerald's Wally: gBattleTypeFlags' 0x200) is no encounter of the player's
      * (GitHub #829: LeafGreen's tutorial WEEDLE was counted). A wild battle with that flag set reads as not judged. */
