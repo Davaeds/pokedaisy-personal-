@@ -2623,7 +2623,9 @@ class EmulatorEngine(
         com.pokedaisy.app.companion.data.StateResume(states.files, write = ::writeCoreState,
             read = { MgbaCore.pkLoadState(it.toString()) },
             matchesSave = { MgbaCore.pkStateMatchesSave(it.toString()) }, snapshot = ::stateSnapshot,
-            rejected = rejected)
+            rejected = rejected, crashed = {
+                MgbaCore.pkGameCrashed().also { if (it != 0) Log.w("pokedaisy", "the game has crashed ($it): no resume state of it") }
+            })
 
     private fun saveState(target: File): Boolean = if (target == states.resumeFile) stateResume().save()
         else states.files.writeState(target.toOkioPath(), ::writeCoreState, snapshot = stateSnapshot())

@@ -371,6 +371,7 @@ bool pk_api_init(const char* romPath, const char* savePath) {
     pk_idle_detect(core, perf);   // the game's wait for VBlank skipped, not run (pk_perf.h)
     pk_heal_rtc(core);
     pk_rest_reset();   // a new game: its own main loop depth
+    pk_crash_reset();
 #ifdef PK_WIDE_CACHE
     // EXPAND's margins kept between frames, only what changed drawn: the same pixels as drawing them all (mode 2: every
     // animated cell redrawn at once), about 0.6 ms less a frame on an A510 core (pk_wide_cache).
@@ -827,6 +828,13 @@ bool pk_api_save_dirty(void) {
     return g.core && pk_save_dirty(g.core);
 }
 
+int pk_api_game_crashed(void) {
+#ifdef PK_NDS_ENABLED
+    if (pk_nds_active()) return 0;
+#endif
+    return g.core ? pk_crash_state() : 0;
+}
+
 bool pk_api_save_read_only(void) {
     return g.core && g.saveReadOnly;
 }
@@ -873,7 +881,10 @@ void pk_api_run_frame(void) {
         }
     }
     g.core->runFrame(g.core);
-    if (pk_is_gba(g.core)) pk_rest_note(g.core);
+    if (pk_is_gba(g.core)) {
+        pk_rest_note(g.core);
+        pk_crash_note(g.core);
+    }
     if (pk_is_gba(g.core)) {   // coop-lock (plan 5 Task 5): RAM only, under the read lock (an uninstall takes the write lock)
         if (pk_coop_lock_installed()) {
             pthread_rwlock_rdlock(&pk_coreLock);

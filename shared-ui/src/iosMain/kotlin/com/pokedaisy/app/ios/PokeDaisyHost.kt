@@ -622,7 +622,7 @@ object PokeDaisyHost {
         val resume = StateResume(files,
             write = IosAchievements::writeState, read = { PkApiCore.loadState(it.toString()) },
             matchesSave = { PkApiCore.stateMatchesSave(it.toString()) },
-            enabled = { iosPreferences.autoResume },
+            enabled = { iosPreferences.autoResume }, crashed = PkApiCore::gameCrashed,
             snapshot = stateSnapshot, loaded = { state ->
                 // The startup state supplies progress to the achievement session once the ROM attaches.
                 currentRuntime?.let { runtime -> stateLoaded(runtime, state) { restoredProgress = it } }

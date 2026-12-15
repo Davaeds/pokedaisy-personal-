@@ -77,6 +77,9 @@ object MgbaCore {
     external fun pkSaveDirty(): Boolean
     /** Nothing the game saves reaches its file: it opened read-only, or none can be made there. Emulator thread. */
     external fun pkSaveReadOnly(): Boolean
+    /** The GBA game has crashed and runs on where no memory is: 0 = no, 1 = yes, 2 = yes, right after the start or a state
+     * load (the state's own crash). Emulator thread, between frames. */
+    external fun pkGameCrashed(): Int
 
     /** WIDE ([WideScreen]): draw the game whose ROM has this CRC32 ([WideScreen.gameFor]; 0 = off). Emu thread. */
     external fun pkWideConfigure(crc: Int)

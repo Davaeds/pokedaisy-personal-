@@ -142,8 +142,13 @@ Java_com_pokedaisy_app_MgbaCore_pkFinishSave(JNIEnv* env, jobject thiz, jint max
     return pk_api_finish_save(maxFrames);
 }
 
-/** CLOUD SYNC's copy while a game runs: only a save the game isn't writing.
- * DS saves sync when the game closes or sleeps. */
+/** The GBA game has crashed (pk_api_game_crashed). */
+JNIEXPORT jint JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkGameCrashed(JNIEnv* env, jobject thiz) {
+    return pk_nds_active() ? 0 : pk_api_game_crashed();
+}
+
+/** Nothing the game saves reaches its file: it opened read-only, or none can be made there. */
 JNIEXPORT jboolean JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkSaveReadOnly(JNIEnv* env, jobject thiz) {
     if (pk_nds_active()) return pk_nds_save_read_only() ? JNI_TRUE : JNI_FALSE;
