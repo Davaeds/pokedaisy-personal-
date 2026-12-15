@@ -1012,20 +1012,35 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         private fun dsGive(itemId: Int) = dsCalls() && dsFieldActions.canGiveBag(itemId)
         /** A DS TM / HM ([com.pokedaisy.app.companion.data.DsTm]): RAM writes, every DS core. */
         private fun dsTm(itemId: Int) = romIsNds && dsFieldActions.canTeach(itemId)
+        /** A 3DS game's session once its cart's items are read ([com.pokedaisy.app.n3ds.N3dsBag]): RAM writes on the free field. */
+        private fun n3dsBag() = n3ds?.takeIf { it.bagWorks }
+        private fun n3dsRepel(itemId: Int) = n3dsBag()?.repelKnown == true && com.pokedaisy.app.companion.data.GEN4_REPEL_KINDS.any { it.first == itemId }
+        private fun n3dsUse(itemId: Int) = n3dsBag()?.canUse(itemId) == true
+        private fun n3dsGive(itemId: Int) = n3dsBag()?.canHold(itemId) == true
+        /** [job] on the session off the UI thread (a memory read waits for a frame), its answer back on it. */
+        private fun <T> n3dsJob(failed: T, done: (T) -> Unit, job: (com.pokedaisy.app.n3ds.N3dsSession) -> T) {
+            val session = n3dsBag() ?: return done(failed)
+            Thread({
+                val out = runCatching { job(session) }.getOrElse { Log.e("pokedaisy", "3DS bag failed", it); failed }
+                runOnUiThread { done(out) }
+            }, "pokedaisy-n3ds-bag").start()
+        }
+        private val noTargets = com.pokedaisy.app.companion.data.PartyTargets(com.pokedaisy.app.companion.data.ItemUseResult.FAILED)
+        private fun n3dsBadge() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.N3DS_ITEMS)
         /** The Game Boy game's bag USE ([gbItemField]) takes [itemId]. */
         private fun gbUse(itemId: Int) = romIsGameBoy && gbItemField()?.bagUse?.usable(itemId) == true
-        override fun canUse(itemId: Int) = gbUse(itemId) || dsRepel(itemId) || dsTm(itemId) || dsUse(itemId) || sharedItemUse.canUse(itemId)
-        override fun canGive(itemId: Int) = gbGive(itemId) || dsGive(itemId) || sharedItemUse.canGive(itemId)
+        override fun canUse(itemId: Int) = n3dsRepel(itemId) || n3dsUse(itemId) || gbUse(itemId) || dsRepel(itemId) || dsTm(itemId) || dsUse(itemId) || sharedItemUse.canUse(itemId)
+        override fun canGive(itemId: Int) = n3dsGive(itemId) || gbGive(itemId) || dsGive(itemId) || sharedItemUse.canGive(itemId)
         override fun useBadge(itemId: Int) =
-            if (dsTm(itemId)) com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.DS_TMS) else sharedItemUse.useBadge(itemId)
+            if (n3ds != null) n3dsBadge() else if (dsTm(itemId)) com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.DS_TMS) else sharedItemUse.useBadge(itemId)
         override fun giveBadge(itemId: Int) =
-            if (gbGive(itemId)) com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.GIVE_GEN2) else sharedItemUse.giveBadge(itemId)
-        override fun marked(itemId: Int) = gbUse(itemId) || gbGive(itemId) || dsRepel(itemId) || dsTm(itemId) || dsUse(itemId) || dsGive(itemId) || sharedItemUse.marked(itemId)
+            if (n3ds != null) n3dsBadge() else if (gbGive(itemId)) com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.GIVE_GEN2) else sharedItemUse.giveBadge(itemId)
+        override fun marked(itemId: Int) = n3dsRepel(itemId) || n3dsUse(itemId) || n3dsGive(itemId) || gbUse(itemId) || gbGive(itemId) || dsRepel(itemId) || dsTm(itemId) || dsUse(itemId) || dsGive(itemId) || sharedItemUse.marked(itemId)
         override fun picksMon(itemId: Int) =
-            if (romIsGameBoy) gbItemField()?.bagUse?.picksMon(itemId) == true else dsTm(itemId) || dsUse(itemId) || sharedItemUse.picksMon(itemId)
+            if (romIsGameBoy) gbItemField()?.bagUse?.picksMon(itemId) == true else n3dsUse(itemId) || dsTm(itemId) || dsUse(itemId) || sharedItemUse.picksMon(itemId)
         override fun picksMove(itemId: Int) =
             if (romIsGameBoy) gbItemField()?.bagUse?.picksMove(itemId) == true
-            else dsTm(itemId) || (dsCalls() && dsFieldActions.picksMove(itemId)) || sharedItemUse.picksMove(itemId)
+            else n3dsBag()?.picksMove(itemId) == true || dsTm(itemId) || (dsCalls() && dsFieldActions.picksMove(itemId)) || sharedItemUse.picksMove(itemId)
 
         private val failed = com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.FAILED)
 
@@ -1068,6 +1083,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
 
         override fun use(itemId: Int, done: (com.pokedaisy.app.companion.data.ItemUseOutcome) -> Unit) {
+            if (n3dsRepel(itemId)) return n3dsJob(failed, done) { s ->
+                s.useRepel(itemId, com.pokedaisy.app.companion.data.GEN4_REPEL_KINDS.first { it.first == itemId }.second)
+            }
             if (gbUse(itemId)) {
                 // A TM, a party screen or a text of the game's own: the companion window gets out of its way.
                 val handsOver = gbItemField()?.bagUse?.inGame(itemId) == true
@@ -1097,6 +1115,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
 
         override fun targets(itemId: Int, give: Boolean, done: (com.pokedaisy.app.companion.data.PartyTargets) -> Unit) {
+            if (n3ds != null) return n3dsJob(noTargets, done) { it.itemTargets(itemId, give) }
             if (romIsGameBoy) {
                 if (give) return gbGiveJob(com.pokedaisy.app.companion.data.PartyTargets(com.pokedaisy.app.companion.data.ItemUseResult.FAILED),
                     com.pokedaisy.app.companion.data.PartyTargets(com.pokedaisy.app.companion.data.ItemUseResult.NOT_NOW), done) { f, calls ->
@@ -1111,6 +1130,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
 
         override fun useOn(itemId: Int, target: com.pokedaisy.app.companion.data.PartyTarget, moveIndex: Int, done: (com.pokedaisy.app.companion.data.ItemUseOutcome) -> Unit) {
+            if (n3ds != null) return n3dsJob(failed, done) { it.useItem(itemId, target, moveIndex) }
             if (romIsGameBoy) {
                 return gbItemJob(com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.NOT_NOW), { out ->
                     // A TM, RARE CANDY or a stone: the game's own screens do the rest, so the companion window gets out of their way.
@@ -1126,13 +1146,14 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
 
         override fun give(itemId: Int, target: com.pokedaisy.app.companion.data.PartyTarget, done: (com.pokedaisy.app.companion.data.ItemUseOutcome) -> Unit) =
-            if (romIsGameBoy) gbGiveJob(com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.FAILED),
+            if (n3ds != null) n3dsJob(failed, done) { it.giveItem(itemId, target) }
+            else if (romIsGameBoy) gbGiveJob(com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.FAILED),
                 com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.NOT_NOW), done) { f, calls ->
                 f.giveItem(calls, itemId, target)
             }
             else if (dsGive(itemId)) dsFieldActions.bagOnMon(com.pokedaisy.app.companion.data.DsBag.GIVE, itemId, target, 0, done) else sharedItemUse.give(itemId, target, done)
 
-        override fun canTake() = if (romIsGameBoy) gbGiveField() != null else dsBag() || sharedItemUse.canTake()
+        override fun canTake() = if (n3ds != null) n3dsBag() != null else if (romIsGameBoy) gbGiveField() != null else dsBag() || sharedItemUse.canTake()
 
         /** Gold / Silver / Crystal: two bytes on the free field, the hatch the game's own on the next step. */
         private fun gbHatch(slot: Int, personality: Long, done: (com.pokedaisy.app.companion.data.HatchResult) -> Unit) {
@@ -1168,14 +1189,16 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (dsCenter()) dsFieldActions.centerRelearn(slot, personality, move, forgetIndex, done) else done(com.pokedaisy.app.companion.data.CenterResult.FAILED)
 
         override fun heldItems(done: (com.pokedaisy.app.companion.data.PartyTargets) -> Unit) =
-            if (romIsGameBoy) gbGiveJob(com.pokedaisy.app.companion.data.PartyTargets(com.pokedaisy.app.companion.data.ItemUseResult.FAILED),
+            if (n3ds != null) n3dsJob(noTargets, done) { it.heldItems() }
+            else if (romIsGameBoy) gbGiveJob(com.pokedaisy.app.companion.data.PartyTargets(com.pokedaisy.app.companion.data.ItemUseResult.FAILED),
                 com.pokedaisy.app.companion.data.PartyTargets(com.pokedaisy.app.companion.data.ItemUseResult.NOT_NOW), done) { f, calls ->
                 f.heldItems(calls)
             }
             else if (dsBag()) dsFieldActions.heldItems(done) else sharedItemUse.heldItems(done)
 
         override fun take(target: com.pokedaisy.app.companion.data.PartyTarget, done: (com.pokedaisy.app.companion.data.ItemUseOutcome) -> Unit) =
-            if (romIsGameBoy) gbGiveJob(com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.FAILED),
+            if (n3ds != null) n3dsJob(failed, done) { it.takeItem(target) }
+            else if (romIsGameBoy) gbGiveJob(com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.FAILED),
                 com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.NOT_NOW), done) { f, calls ->
                 f.takeItem(calls, target)
             }

@@ -194,6 +194,10 @@ The companion has `HOME`, `PARTY`, `DEX`, `MAP`, `GUIDE`, `BAG`, `BOXES`, `CARD`
 - `GUIDE`: `HERE` lists the wild Pokémon of the place you're in, by how you meet them, with their levels and how
   often they appear, and says how many of them you have caught. Tap one you have seen to open its `DEX` entry.
 - `BAG`: every pocket with your items, named and described as the game does. An item you tap shows the game's own picture of it, read from your cart. A TM or HM you tap also shows which of your party can use it.
+  `USE` heals, revives, cures or restores PP, and puts on an item that keeps wild Pokémon away; `GIVE` hands an item to a
+  Pokémon, and `TAKE` on its summary puts it back in the bag (see [Using an item from the companion](bag.md#using-an-item-from-the-companion)).
+  They work while you walk around, with the game's menus closed. Save in the game afterwards, as you would after using its own bag.
+  The quick menu's keep-away spray works too.
 - `CARD`: a plain [trainer card](trainer-card.md) with your name, ID number, money, play time, Pokédex counts and badges.
 - `BOXES`: every box of your PC with its own name, read while you play. Tap a Pokémon for its summary. You can look,
   but moving Pokémon between the party and the PC is done in the game.

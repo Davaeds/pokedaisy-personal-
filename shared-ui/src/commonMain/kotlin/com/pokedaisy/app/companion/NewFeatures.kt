@@ -162,6 +162,8 @@ object NewFeatures {
     const val DS_CENTER = "ds_center"
     /** The DS bag's TMs / HMs: USE teaches one (companion.data.DsTm). */
     const val DS_TMS = "ds_tms"
+    /** The 3DS games' bag: USE, GIVE and the summary's TAKE (N3dsBag). */
+    const val N3DS_ITEMS = "n3ds_items"
     /** The DS games' POKéMON CENTER: RELEARN A MOVE picked on the companion (companion.data.DsCenter.relearn). */
     const val DS_RELEARN = "ds_relearn"
     /** The DS games' POKéMON CENTER: NICKNAME typed on the companion (companion.data.DsCenter.nickname). */
@@ -587,7 +589,7 @@ object NewFeatures {
         WILD_PIN, QUICK_HATCH, QUICK_HATCH_GEN2, GIVE_GEN2, FOLLOWER_GOLD_SILVER, FOLLOWER_RED_BLUE, HOME_TAB, MISSIONS_TAB,
         CLOUD_SYNC, CLOUD_COVERS, CLOUD_LIVE_VIEW, BUG_REPORTS, RA_PROXY, PC_ITEMS, MAP_OPENS_ON, MAP_ITEMS, QUICK_SOFT_RESET, HUNT_STEP, PC_GAMES,
         SHINY_ODDS_GIFTS, EXPAND_MENUS, AUTO_ZOOM_SCREENS, EXPORT_SAVE, BATTLE_NUMBERS, BATTLE_COACH, HINTS_ON_GAME, HUD_WINGS, RANDOMIZER,
-        N3DS_FOLDER, GAME_CLOCK, SUMMARY_DEX, EXPAND_HOTKEY, SPEED_ON_SCREEN, CAMERA_NOTCH, TOUCH_STICK,
+        N3DS_FOLDER, N3DS_ITEMS, GAME_CLOCK, SUMMARY_DEX, EXPAND_HOTKEY, SPEED_ON_SCREEN, CAMERA_NOTCH, TOUCH_STICK,
     )
 
     private const val DAYS = 7

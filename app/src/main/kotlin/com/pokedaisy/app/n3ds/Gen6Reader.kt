@@ -1112,6 +1112,27 @@ object Gen6Reader {
         return plain
     }
 
+    /** [plain] (0x104 bytes, as [decrypt] gives it) as the game keeps it: the checksum worked out again, the blocks in the
+     * constant's order, the record and the party stats each enciphered from the constant. */
+    fun encrypt(plain: ByteArray): ByteArray {
+        val p = ByteBuffer.wrap(plain.copyOf(PARTY_SIZE)).order(ByteOrder.LITTLE_ENDIAN)
+        val ec = p.getInt(0).toLong() and 0xFFFFFFFFL
+        var sum = 0
+        for (j in 8 until STORED_SIZE step 2) sum = (sum + (p.getShort(j).toInt() and 0xFFFF)) and 0xFFFF
+        p.putShort(6, sum.toShort())
+        val out = p.array().copyOf()
+        val order = BLOCK_ORDERS[(((ec ushr 13) and 31) % 24).toInt()]
+        for (k in 0 until 4) System.arraycopy(p.array(), 8 + 56 * "ABCD".indexOf(order[k]), out, 8 + 56 * k, 56)
+        val o = ByteBuffer.wrap(out).order(ByteOrder.LITTLE_ENDIAN)
+        var seed = ec
+        for (i in 8 until PARTY_SIZE step 2) {
+            if (i == STORED_SIZE) seed = ec
+            seed = (seed * 0x41C64E6DL + 0x6073L) and 0xFFFFFFFFL
+            o.putShort(i, (o.getShort(i).toInt() xor (seed ushr 16).toInt()).toShort())
+        }
+        return out
+    }
+
     /**
      * A PC box's record (0xE8 bytes, no party stats) as a [Mon]: its level from its EXP on the species' growth curve and
      * its stats worked out as the game does when it's withdrawn (base stats, IVs, EVs, nature), at full HP. [info] is the

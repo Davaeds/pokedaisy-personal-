@@ -556,6 +556,11 @@ The gaps against the GBA games and the order of work are in `docs/plans/3ds-ds-p
   LEARN, move advice and SPOILERS wait on.
 - **Playing**: fast-forward follows FF SPEED (it was a fixed 300%), SLOWMO HOLD halves the speed; RESTORE BACKUP lists
   `n3ds/backups/<title id>`; a 3DS game's library menu drops SAVE FOLDER, CHEATS, LINK PLAY and SAVE EDITOR.
+- **The bag on the party** (2026-12-15, `N3dsBag` / `Gen6Items`): the item records are 36 bytes, one file an item, in the
+  archive eight after the moves' (X `a/2/2/0`, Omega Ruby `a/1/9/7`, Sun `a/0/1/9`); `Gen6Items`' header has the bytes. A
+  party member is its 0xE8-byte record plus 0x1C bytes of party stats at +0x158, each enciphered from the encryption
+  constant (`Gen6Reader.encrypt`); HP and status sit in the second, the held item and PP in the first, so a heal never
+  touches the checksummed record. Sun / Moon's bag words keep flags above the count (bit 30 = NEW): kept as they are.
 - Not tried on a device: any of the above. Renders: `N3dsGamesCompanionScreenshotTest` (xMap, xBoxes with
   POKEDAISY_XY_SAVE, xDex, xDexEntry, xGuide, xCard, xHome).
 

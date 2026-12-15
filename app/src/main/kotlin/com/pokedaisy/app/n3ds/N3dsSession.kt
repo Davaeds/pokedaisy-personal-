@@ -751,6 +751,77 @@ class N3dsSession(
         return ok
     }
 
+    // ---- the bag on the party ([N3dsBag]) -----------------------------------------------------------------------
+
+    /** What the cart's items do; null = not read (no USE, GIVE or TAKE then). The first call reads the cart. */
+    private val itemData by lazy { Gen6Items.load(rom, layout) }
+    /** [itemData] once it's there: what the bag's screen asks as it draws. */
+    @Volatile private var itemsRead: List<Gen6Items.Item>? = null
+
+    /** Reads [itemData], off the UI thread. */
+    private fun readItems() { if (itemsRead == null && moveData != null) itemsRead = itemData }
+
+    fun canUse(id: Int): Boolean = N3dsBag.canUse(itemsRead, id)
+    fun picksMove(id: Int): Boolean = N3dsBag.picksMove(itemsRead, id)
+    fun canHold(id: Int): Boolean = N3dsBag.canHold(itemsRead, id)
+    val bagWorks: Boolean get() = itemsRead != null
+
+    /** The field with nothing on it and nobody holding the player. */
+    private val freeField: Boolean get() = coreReady && scene == Gen6Reader.Scene.FIELD && !fieldHeld && battle == null
+
+    private fun basePp(move: Int) = moveData?.getOrNull(move)?.pp ?: 0
+
+    private fun bagState(): N3dsBag.State? =
+        Gen6Reader.configFor(titleId)?.let { c -> N3dsBag.state(c, N3dsNative.readMemory(N3dsBag.ranges(c))) }
+
+    private fun notNow() = if (battle != null) com.pokedaisy.app.companion.data.ItemUseResult.IN_BATTLE else com.pokedaisy.app.companion.data.ItemUseResult.NOT_NOW
+
+    /** Who USE or GIVE of [id] could go to. Off the UI thread, as the rest. */
+    fun itemTargets(id: Int, give: Boolean): com.pokedaisy.app.companion.data.PartyTargets {
+        val items = itemsRead
+        if (!freeField) return com.pokedaisy.app.companion.data.PartyTargets(notNow())
+        val s = bagState()
+        if (items == null || s == null) return com.pokedaisy.app.companion.data.PartyTargets(com.pokedaisy.app.companion.data.ItemUseResult.FAILED)
+        return N3dsBag.targets(s, items, id, give, ::basePp)
+    }
+
+    /** What each party Pokémon holds, for TAKE. */
+    fun heldItems(): com.pokedaisy.app.companion.data.PartyTargets {
+        val items = itemsRead
+        val s = bagState()
+        if (items == null || s == null) return com.pokedaisy.app.companion.data.PartyTargets(com.pokedaisy.app.companion.data.ItemUseResult.FAILED)
+        return N3dsBag.held(s, items)
+    }
+
+    fun useItem(id: Int, t: com.pokedaisy.app.companion.data.PartyTarget, move: Int) = bagJob("use $id") { s, items -> N3dsBag.use(s, items, id, t, move, ::basePp) }
+    fun giveItem(id: Int, t: com.pokedaisy.app.companion.data.PartyTarget) = bagJob("give $id") { s, items -> N3dsBag.give(s, items, id, t) }
+    fun takeItem(t: com.pokedaisy.app.companion.data.PartyTarget) = bagJob("take") { s, items -> N3dsBag.take(s, items, t) }
+
+    fun useRepel(id: Int, steps: Int) = bagJob("repel $id") { s, _ ->
+        val repel = s.c.save?.repel ?: -1
+        N3dsBag.useRepel(s, id, steps, (if (repel < 0) null else N3dsNative.readMemory(intArrayOf(s.c.bag + repel, 2))) ?: ByteArray(0))
+    }
+
+    /** One job on the free field: read, worked out, written, read back; what didn't take is put back whole. */
+    private fun bagJob(what: String, plan: (N3dsBag.State, List<Gen6Items.Item>) -> N3dsBag.Plan): com.pokedaisy.app.companion.data.ItemUseOutcome = synchronized(bagLock) {
+        fun out(r: com.pokedaisy.app.companion.data.ItemUseResult) = com.pokedaisy.app.companion.data.ItemUseOutcome(r)
+        if (!freeField) return out(notNow())
+        val items = itemsRead ?: return out(com.pokedaisy.app.companion.data.ItemUseResult.FAILED)
+        val s = bagState() ?: return out(com.pokedaisy.app.companion.data.ItemUseResult.FAILED)
+        val p = plan(s, items)
+        if (p.writes.isEmpty()) return p.outcome
+        // (The game may have opened a menu while the plan was worked out.)
+        if (!freeField) return out(notNow())
+        val checked = p.writes.filter { !it.counts }
+        val ok = p.writes.all { N3dsNative.writeMemory(it.address, it.bytes) } &&
+            N3dsNative.readMemory(checked.flatMap { listOf(it.address, it.bytes.size) }.toIntArray())
+                ?.contentEquals(checked.fold(ByteArray(0)) { a, w -> a + w.bytes }) == true
+        if (!ok) p.writes.forEach { N3dsNative.writeMemory(it.address, it.before) }
+        com.pokedaisy.app.Diagnostics.note(Log.INFO, com.pokedaisy.app.Diagnostics.TAG, "3ds bag: $what, ${p.outcome.result}${if (ok) "" else ", not written"}")
+        return if (ok) p.outcome else out(com.pokedaisy.app.companion.data.ItemUseResult.FAILED)
+    }
+    private val bagLock = Any()
+
     /** The steps left on the spray working (0 = none); null = not mapped or not read. */
     private fun readRepel(config: Gen6Reader.Config): Int? = config.save?.takeIf { it.repel >= 0 }?.let { blocks ->
         N3dsNative.readMemory(intArrayOf(config.bag + blocks.repel, 2))?.takeIf { it.size >= 2 }
@@ -1207,6 +1278,7 @@ class N3dsSession(
         var boxLanguage = -2
         var boxesView: com.pokedaisy.app.companion.data.BoxesView? = null
         val zones = Gen6Zones.load(rom, layout)
+        readItems()
         while (running) {
             if (config != null && !paused) {
                 // No battle as the party is read: what's read is the game's own again ([ownNow]).
