@@ -4174,6 +4174,14 @@ fun main(args: Array<String>) {
         }) {
             onNodeWithText("FOLD LAYOUT").performScrollTo()
         },
+        // HUD > LAYOUT on WINGS where it shows as another layout: the row says why.
+        *com.pokedaisy.app.companion.ui.WingsFit.entries.filter { it != com.pokedaisy.app.companion.ui.WingsFit.SHOWN }.map { fit ->
+            Shot("settings-hud-wings-${fit.name.lowercase().replace('_', '-')}", tw, th, td, activity {
+                Prefs(android.content.Context()).fieldHudStyle = com.pokedaisy.app.companion.FieldHudStyle(layout = com.pokedaisy.app.companion.FieldHudLayout.WINGS)
+                com.pokedaisy.app.companion.ui.FieldHudFit.wings = fit
+                SettingsActivity()
+            }) { onNodeWithText("HUD").performScrollTo().performSemanticsAction(SemanticsActions.OnClick) }
+        }.toTypedArray(),
         // TOUCH CONTROLS: the page with its preview, on a phone both ways, and EDIT LAYOUT over the stand-in.
         Shot("settings-touch", tw, th, td, activity { SettingsActivity() }) {
             onNodeWithText("TOUCH CONTROLS").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
@@ -5210,6 +5218,7 @@ fun main(args: Array<String>) {
         if (only.isNotEmpty() && only.none { if (it.startsWith("=")) shot.name == it.drop(1) else shot.name.contains(it) }) continue
         try {
             com.pokedaisy.app.companion.FavoriteItems.load(emptySet()) {} // a shot's stars don't carry into the next
+            com.pokedaisy.app.companion.ui.FieldHudFit.wings = com.pokedaisy.app.companion.ui.WingsFit.SHOWN
             com.pokedaisy.app.companion.data.PlayerLook.worn.value = null
             com.pokedaisy.app.companion.data.randomizedRetail = null // only the randomized shots set it
             // SETTINGS' DESCRIPTIONS / GROUP TABS are process-wide: each shot starts with both shown.
