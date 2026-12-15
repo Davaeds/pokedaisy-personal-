@@ -28,6 +28,9 @@ data class Gen2Config(
     val coords: Long = -1,      // wYCoord, wXCoord when they aren't right after wMapNumber (Crystal Clear moved the map ids)
     val backupMapGroup: Long,   // wBackupMapGroup, wBackupMapNumber: where a SPECIAL landmark's map is (the town map's rule)
     val battleMode: Long,       // wBattleMode: 0 none, 1 wild, 2 trainer
+    /** wBattleType from [battleMode] on (wTempWildMonSpecies and wOtherTrainerClass between them), 3 = the catching
+     * lesson; -1 = not checked in this game. */
+    val battleTypeOff: Int = 3,
     val battleMon: Long,        // wBattleMon: battle_struct (32 bytes)
     val enemyMon: Long,         // wEnemyMon
     val otPartyCount: Long,     // wOTPartyCount, then wOTPartySpecies
@@ -100,6 +103,9 @@ val GEN2_MAIL_ITEMS = setOf(0x9E) + (0xB5..0xBD)
 fun wramx(bank: Int, addr: Int): Long = (bank.toLong() shl 16) or addr.toLong()
 
 /** Retail English Crystal: rev 0, rev 1 (USA, Europe) and Australia share every address here. */
+/** wBattleType: BATTLETYPE_TUTORIAL. */
+private const val GEN2_BATTLE_TUTORIAL = 3
+
 val GEN2_CRYSTAL = Gen2Config(
     partyCount = wramx(1, 0xDCD7),
     partyMons = wramx(1, 0xDCDF),
@@ -277,6 +283,7 @@ val GEN2_CRYSTAL_CLEAR_V2_5_11 = GEN2_CRYSTAL_CLEAR_V2_6_0.copy(pokedex = POKEDE
  * descriptions are packed by its own text engine ([POKEDEX_PRISM], [Gen2PackedText]).
  */
 val GEN2_PRISM = GEN2_CRYSTAL.copy(
+    battleTypeOff = -1,
     numPcItems = -1,
     numItems = wramx(1, 0xD866),
     numKeyItems = wramx(1, 0xD8B8),
@@ -302,6 +309,7 @@ val GEN2_PRISM = GEN2_CRYSTAL.copy(
  * key items (their own ids, a 0-terminated list), TMs / HMs (a bit each). Its tables: gen_polished_crystal_tables.py.
  */
 val GEN2_POLISHED_CRYSTAL = GEN2_CRYSTAL.copy(
+    battleTypeOff = -1,
     numPcItems = -1,
     enemyStats = -1,
     partyCount = wramx(1, 0xDCCE),
@@ -735,11 +743,14 @@ fun readGen2Telemetry(r: MemoryReader, cfg: Gen2Config): Telemetry {
         if (battle == 1) battleFoes = emptyList()
     }
     val m = r.readCoreMemory(cfg.money, 3)
+    // The catching lesson (DUDE's, on Route 30) is fought by somebody else: neither the player's wild battle nor a trainer's.
+    val tutorial = battle == 1 && cfg.battleTypeOff >= 0 &&
+        u8(r.readCoreMemory(cfg.battleMode + cfg.battleTypeOff, 1), 0) == GEN2_BATTLE_TUTORIAL
     return Telemetry(
         frameCounter = frames,
         inBattle = inBattle,
         // wBattleMode: 1 wild, 2 trainer (BOSS RETRY, SHINY ALERT's count, NUZLOCKE).
-        isTrainerBattle = if (inBattle) battle == 2 else null,
+        isTrainerBattle = if (inBattle && !tutorial) battle == 2 else null,
         isDoubleBattle = false,
         mapGroup = group,
         mapNum = num,

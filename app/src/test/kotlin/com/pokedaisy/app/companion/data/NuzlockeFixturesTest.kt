@@ -71,6 +71,27 @@ class NuzlockeFixturesTest {
         } finally { activeGame = was }
     }
 
+    /** The same lesson in the Game Boy games: wBattleType, three bytes after the battle's mode (pret's pokered, pokecrystal). */
+    @Test
+    fun theGameBoysCatchingTutorialIsNoEncounter() {
+        fun of(name: String, addr: Long, type: Int, read: (MemoryReader) -> Telemetry): Boolean? {
+            val base = FixtureMemoryReader.load(name)
+            return read(object : MemoryReader by base {
+                override fun readCoreMemory(addr0: Long, size: Int): ByteArray =
+                    base.readCoreMemory(addr0, size).also { if (addr0 == addr) it[0] = type.toByte() }
+            }).isTrainerBattle
+        }
+        for ((type, wild) in listOf(0 to false, 1 to null, 2 to false, 3 to null)) {
+            assertEquals("yellow $type", wild, of("yellow_battle", GEN1_YELLOW.isInBattle + 3, type) { readGen1Telemetry(it, GEN1_YELLOW) })
+        }
+        for ((type, wild) in listOf(0 to false, 3 to null, 4 to false)) {
+            assertEquals("crystal $type", wild, of("crystal_battle", GEN2_CRYSTAL.battleMode + 3, type) { readGen2Telemetry(it, GEN2_CRYSTAL) })
+        }
+        // As captured: a real wild battle says type 0.
+        assertEquals(0, FixtureMemoryReader.load("yellow_battle").readCoreMemory(GEN1_YELLOW.isInBattle + 3, 1)[0].toInt())
+        assertEquals(0, FixtureMemoryReader.load("crystal_battle").readCoreMemory(GEN2_CRYSTAL.battleMode + 3, 1)[0].toInt())
+    }
+
     @Test
     fun everyCaptureGivesTheTrackerWhatItReads() {
         for ((name, cfg) in fixtures) {
