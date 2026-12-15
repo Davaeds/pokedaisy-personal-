@@ -119,7 +119,9 @@ dev-tests:
   variables: { GIT_CLEAN_FLAGS: "-ffdx -e build/ -e .gradle/ -e .kotlin/" }
   script:
     # make test-quick's tests: no renders, no BestEffortTest. The licences page needs every submodule and no test reads it.
-    - env -u POKEDAISY_ROM_DIR ./gradlew :app:testDebugUnitTest :shared:testDebugUnitTest -Pquick -x :app:licensesAsset --max-workers=4
+    # POKEDAISY_NO_ROMS: the ROM-backed ones skip. They look in ~/Downloads, which macOS can hold a background service's
+    # read of for good (2026-12-16: both dev jobs hung until their time ran out).
+    - POKEDAISY_NO_ROMS=1 ./gradlew :app:testDebugUnitTest :shared:testDebugUnitTest -Pquick -x :app:licensesAsset --max-workers=4
   artifacts:
     when: on_failure
     expire_in: 7 days
@@ -137,9 +139,9 @@ app:
     - *mac_submodules
     - python3 scripts/check_translations.py
     - python3 scripts/gen_gamedata.py --check && python3 scripts/gen_nds_ports.py --check && python3 scripts/kits_catalog.py --check && python3 scripts/gen_area_maps.py --check
-    # ROM-backed tests skip here (POKEDAISY_ROM_DIR unset): they're the release's rom-tests job.
+    # ROM-backed tests skip here (POKEDAISY_NO_ROMS): they're the release's rom-tests job.
     # Two workers: the Mac runs Docker jobs and other builds beside it (a test JVM was killed at 4, exit 137).
-    - env -u POKEDAISY_ROM_DIR ./gradlew :app:testDebugUnitTest :shared:testDebugUnitTest :shared-ui:testDebugUnitTest --max-workers=2 --stacktrace
+    - POKEDAISY_NO_ROMS=1 ./gradlew :app:testDebugUnitTest :shared:testDebugUnitTest :shared-ui:testDebugUnitTest --max-workers=2 --stacktrace
     - ./gradlew :app:assembleDebug --stacktrace
   artifacts:
     when: on_failure

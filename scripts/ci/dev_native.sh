@@ -5,6 +5,7 @@
 #
 #   scripts/ci/dev_native.sh [build folder]
 set -euo pipefail
+unset POKEDAISY_ROM_DIR # no player's ROMs here: the runner's folder is the release's rom-tests job's
 cd "$(git rev-parse --show-toplevel)"
 out="${1:-build/dev-native}"
 mkdir -p "$out/cores"
@@ -29,7 +30,7 @@ git -C third_party/zlib checkout -- . 2>/dev/null || true # its build deletes zc
 
 # Left to the Linux builds: the packaging tests (they read a Linux binary), and shared-save and linux-host-test (names that
 # differ in their case alone, one file on a Mac's disk).
-ctest --test-dir "$out/host" --output-on-failure -j4 -E '^(sdl-2010-symbols|portmaster-launcher|package-smoke|shared-save|linux-host-test)$'
+ctest --test-dir "$out/host" --output-on-failure --timeout 120 -j4 -E '^(sdl-2010-symbols|portmaster-launcher|package-smoke|shared-save|linux-host-test)$'
 
 # The host plays a test game of our own on each core, and draws it.
 data="$(mktemp -d)"
