@@ -164,12 +164,16 @@ object PokeDaisyHost {
 
     fun installCoopNetwork(tcp: IosCoopTcpNative, discovery: IosCoopDiscovery) = IosCoopHost.install(tcp, discovery)
 
+    /** Swift's, before [start]: what sends crash reports, in a build that can ([IosCrashReports]). */
+    fun installCrashReporter(reporter: IosCrashReporter) = IosCrashReports.install(reporter)
+
     /** Sets the shared screens' hosts (fonts, pictures, settings, the manual). Safe to call more than once. */
     fun start() {
         if (started) return
         started = true
         DsGpuBootGuard.recoverIfArmed()
         IosHosts.install(appFilesDir())
+        com.pokedaisy.app.companion.data.onGameIdentified = IosDiagnostics::gameIdentified
         com.pokedaisy.app.companion.ui.theme.AnimatedPictures.host = IosAnimatedPictures()
         IosTouchPreferences.changed = touch::releaseKeys
         IosTouchPreferences.install()

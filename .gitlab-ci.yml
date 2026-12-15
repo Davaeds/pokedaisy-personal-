@@ -171,7 +171,7 @@ ios-app:
   script:
     - git submodule update --init third_party/mgba third_party/rcheevos third_party/melonds
     - ./gradlew :shared-ui:compileKotlinIosArm64 --stacktrace
-    - XCODEGEN="$(scripts/ci/xcodegen.sh)" && (cd iosApp && "$XCODEGEN")
+    - scripts/ios_project.sh
     - >-
       xcodebuild -project iosApp/PokeDaisy.xcodeproj -scheme PokeDaisy -configuration Debug
       -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO
@@ -525,8 +525,9 @@ ios-release:
   timeout: 90m
   script:
     - git submodule update --init third_party/mgba third_party/rcheevos third_party/melonds
-    - XCODEGEN="$(scripts/ci/xcodegen.sh)" && (cd iosApp && "$XCODEGEN")
     - scripts/ci/ios_release.sh "${CI_COMMIT_TAG#v}" "$CI_PIPELINE_IID" ios-out
+  after_script:
+    - rm -f iosApp/GoogleService-Info.plist
   artifacts:
     expire_in: 30 days
     paths: [ios-out/]

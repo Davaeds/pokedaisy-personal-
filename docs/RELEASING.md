@@ -117,9 +117,10 @@ run `scripts/gitlab_setup.sh runners` again, which adds the third.
    `POKEDAISY_ROM_DIR` in the shell runner's environment (`~/Downloads/Game ROMs & Emulation/gba`).
 4. The release's secrets stay on the Mac, never in GitLab: `~/.config/pokedaisy/release/` (`POKEDAISY_RELEASE_SECRETS`)
    holds `keystore.properties` (`storeFile` an absolute path to `~/.android/pokedaisey-release.jks`; the passwords in
-   it or in the Keychain, as `app/build.gradle.kts` says), `google-services.json` (crash reports) and
-   `build-secrets.properties` (`screenscraper.devId` / `screenscraper.devPassword`, `coop.relayUrl`, `firebase.apiKey`,
-   `firebase.bucket`, `google.webClientId`: added to the release build's `local.properties`). The Linux and Windows jobs run
+   it or in the Keychain, as `app/build.gradle.kts` says), `google-services.json` and
+   `GoogleService-Info.plist` (crash reports, Android's and iOS's) and `build-secrets.properties`
+   (`screenscraper.devId` / `screenscraper.devPassword`, `coop.relayUrl`, `firebase.apiKey`, `firebase.bucket`,
+   `google.webClientId`: added to the release build's `local.properties`). The Linux and Windows jobs run
    in containers that can't read it, so ScreenScraper's row is missing there unless they're built by hand with
    `SCREENSCRAPER_DEV_ID` / `SCREENSCRAPER_DEV_PASSWORD` passed in (`docker run -e`). PUBLISH uses the Mac's
    `wrangler` and `firebase` logins and `~/.config/pokedaisy/cloudflare.env`. The release key's certificate is pinned
@@ -494,6 +495,13 @@ This setup keeps that narrow:
   uploads the native symbols.
 - **Without it** (forks, PR builds), the app builds the same, with crash reports
   unavailable: the Settings row and the one-time ask don't show.
+- **iOS:** the same with `GoogleService-Info.plist` (the Firebase project's iOS app) at
+  `iosApp/GoogleService-Info.plist`, or in `~/.config/pokedaisy/release/`, where
+  `scripts/ci/ios_release.sh` finds it. `scripts/ios_project.sh` then adds Firebase to the
+  Xcode project (`iosApp/firebase.yml`), and the release script sends the app's symbols. Without
+  it Firebase isn't in the app at all. With it, Firebase starts only after the player's yes.
+- **Linux, Windows and the Mac** have no Crashlytics: the app keeps a note of its crash and asks at
+  the next start whether to send a bug report (`docs/plans/desktop-bug-reports.md`).
 - **Collection is off by default.** The manifest turns it off, and only the player's yes
   turns it on: Settings > CRASH REPORTS, or the one-time ask in the Library on the
   third app open, at least 48 h after install. Turning it off drops any report not yet

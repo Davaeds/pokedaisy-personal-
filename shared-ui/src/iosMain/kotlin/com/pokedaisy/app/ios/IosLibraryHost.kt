@@ -242,6 +242,7 @@ internal class IosLibraryHost(
             defaults.setObject(appVersion, "ios_last_app_version")
         }
         intros.checkStartup(appVersion, updated)
+        intros.crashAsk = setup == null && IosCrashReports.askDue(iosPreferences)
 
         host = ComposeUIViewController(configure = {
             configureHost()
@@ -756,6 +757,11 @@ internal class IosLibraryHost(
                             settingsFileMessage = null
                             settingsSubPage = SettingsSubPage.SETTINGS_FILE
                         },
+                        // Opt-in crash reports; only in builds that can send them.
+                        SettingRow(tk("CRASH REPORTS"), if (IosCrashReports.on) tk("ON") else tk("OFF"),
+                            labelBadge = NewFeatures.badge(NewFeatures.IOS_CRASH_REPORTS)) {
+                            IosCrashReports.setEnabled(iosPreferences, !IosCrashReports.on)
+                        }.takeIf { IosCrashReports.available },
                     ),
                 )
             }
@@ -1091,6 +1097,7 @@ internal class IosLibraryHost(
                     small = small,
                     onOpenUrl = ::openUrl,
                     onCustomize = ::openCustomize,
+                    onCrashReports = { IosCrashReports.setEnabled(iosPreferences, true) },
                 )
                 notice?.let { (title, message) ->
                     OptionConfirm(title, message, tr("OK"), m, onConfirm = { notice = null }, onDismiss = { notice = null }, cancelLabel = null)

@@ -73,13 +73,13 @@ successful resume capture. Turning resume off keeps this marker and removes its 
 On a Mac with Xcode 16, a JDK 17 and the Android SDK (Gradle configures the shared modules' Android side too; `sdk.dir` in `local.properties`):
 
 ```sh
-brew install xcodegen
 git submodule update --init third_party/mgba third_party/rcheevos third_party/melonds
 shared/native/fetch_angle_ios.sh
-cd iosApp
-xcodegen
-open PokeDaisy.xcodeproj
+scripts/ios_project.sh
+open iosApp/PokeDaisy.xcodeproj
 ```
+
+`scripts/ios_project.sh` runs a pinned XcodeGen it fetches itself.
 
 Pick an iPad (or the simulator) and run. The first build runs Gradle (`:shared-ui:embedAndSignAppleFrameworkForXcode`),
 which takes a few minutes; later builds only rebuild what changed. For a device, set your own team under Signing &
@@ -91,6 +91,15 @@ From the command line (no signing, the simulator):
 xcodebuild -project iosApp/PokeDaisy.xcodeproj -scheme PokeDaisy -sdk iphonesimulator \
   -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
 ```
+
+## Crash reports
+
+`CRASH REPORTS` (SETTINGS, and the library's one-time ask) is Firebase Crashlytics, as on Android: off until the player
+turns it on. It's only in a build made with the project's `GoogleService-Info.plist` at `iosApp/GoogleService-Info.plist`
+(gitignored): `scripts/ios_project.sh` then adds `firebase.yml` to the project. Without the file there's no Firebase in
+the app, no row and no ask. `FirebaseCrashReporter.swift` is the thin Swift side; `IosCrashReports.kt` has the rules.
+Trying it in the simulator needs a signed build (`CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES`): unsigned, the app gets no
+keychain, Firebase makes no installation ID and the report is sent but never shows up in Crashlytics.
 
 ## Cheats
 
