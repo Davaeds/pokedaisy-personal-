@@ -16,7 +16,7 @@ import java.nio.ByteOrder
  *   8 Korean), which picks the text the names come from.
  */
 object Gen6Reader {
-    class Config(
+    data class Config(
         val party: Int,
         val partyStride: Int,
         val partyStatsAt: Int,
@@ -112,7 +112,78 @@ object Gen6Reader {
         val recordStatsAt: Int = 0,
         /** Where [recordStatsAt]'s stages are: Sun / Moon 0x10 after the stats, X / ORAS 0xE. */
         val recordStagesAt: Int = if (recordStatsAt != 0) recordStatsAt + 0x10 else 0,
-    )
+        /** How far the save's data sits from this table's addresses ([moved]): not 0 in a game with an update installed. */
+        val shift: Int = 0,
+    ) {
+        /** [zone] is the save's own copy, beside the bag (X / Y, Omega Ruby / Alpha Sapphire); Sun / Moon's is a live one far off. */
+        private val zoneInSave: Boolean get() = zone in bag - 0x1000..bag
+
+        /** The same game with its save's data [by] bytes further on (an update's code is longer: X's 1.5, which X Legacy is
+         * built on, keeps the party, MyStatus, the bag, the zone and the hold word 0x10 past X's, the field's root and the
+         * camera where they were). [module]: the static module's header there. */
+        fun moved(by: Int, module: Int): Config = copy(
+            party = party + by, myStatus = myStatus + by, bag = bag + by, zone = if (zoneInSave) zone + by else zone, staticModule = module,
+            fieldHold = if (fieldHold != 0 && fieldHoldPath == null) fieldHold + by else fieldHold, shift = shift + by,
+        )
+    }
+
+    /** How far [findShift] looks each way, and [findModule] in pages. */
+    const val SHIFT_SEARCH = 0x4000
+    private const val MODULE_PAGES = 0x40
+    private const val CRO_MAGIC = 0x304F5243 // "CRO0"
+
+    private fun plausible(m: Mon) = m.species in 1..MAX_SPECIES && m.level in 1..100 && m.maxHp in 1..999 && m.hp <= m.maxHp
+    private const val MAX_SPECIES = 807
+    /** 1 Japanese ... 5 German, 7 Spanish, 8 Korean, 9 / 10 Chinese; 6 is none. */
+    private fun languageOk(l: Int) = l in 1..10 && l != 6
+
+    /**
+     * Where a game's save data really is, as a distance from [c]'s addresses: a game with an update installed keeps it a little
+     * further on, so X / Y 1.5 and Omega Ruby / Alpha Sapphire 1.4 stayed on LOADING (Discord, 2026-12-07). The nearest
+     * distance where the party's first record decrypts to a Pokémon (its 16-bit checksum) and, the same distance on, MyStatus
+     * has a language and a trainer's name; null while no save is loaded.
+     */
+    fun findShift(c: Config, memory: Memory): Int? {
+        val span = SHIFT_SEARCH
+        val recordEnd = c.partyStatsAt + PARTY_SIZE - STORED_SIZE
+        val party = memory.read(c.party - span, 2 * span + recordEnd)?.takeIf { it.size == 2 * span + recordEnd } ?: return null
+        val status = memory.read(c.myStatus - span, 2 * span + 0x170)?.takeIf { it.size == 2 * span + 0x170 } ?: return null
+        val p = ByteBuffer.wrap(party).order(ByteOrder.LITTLE_ENDIAN)
+        fun fits(by: Int): Boolean {
+            val at = span + by
+            if (p.getInt(at) == 0 || p.getShort(at + 4).toInt() != 0 || !languageOk(status[at + c.languageAt].toInt() and 0xFF)) return false
+            val name = String(status, at + c.nameAt, 26, Charsets.UTF_16LE).substringBefore('\u0000')
+            if (name.length !in 1..12 || name.any { it.isISOControl() || it.isSurrogate() || it.code >= 0xE000 && it.code < 0xFF00 }) return false
+            val raw = ByteArray(PARTY_SIZE)
+            System.arraycopy(party, at, raw, 0, STORED_SIZE)
+            System.arraycopy(party, at + c.partyStatsAt, raw, STORED_SIZE, PARTY_SIZE - STORED_SIZE)
+            return decode(raw)?.let(::plausible) == true
+        }
+        for (d in 0 until span step 4) {
+            if (fits(d)) return d
+            if (d != 0 && fits(-d)) return -d
+        }
+        return null
+    }
+
+    /** [c]'s game with its data [by] further on and its static module at [module]: X / Y 1.5 is the code X Legacy is built on,
+     * so that table, battle controller and all; any other, [c] [Config.moved]. */
+    fun updated(c: Config, by: Int, module: Int): Config = when {
+        by == 0 && module == c.staticModule -> c
+        c.party == POKEMON_X_USA.party && by == POKEMON_X_LEGACY.party - POKEMON_X_USA.party ->
+            if (module == c.staticModule) POKEMON_X_LEGACY else POKEMON_X_LEGACY.copy(staticModule = module)
+        else -> c.moved(by, module)
+    }
+
+    /** The static module's header near [c]'s (a longer code moves it by whole pages): the nearest page with a module's magic. */
+    fun findModule(c: Config, memory: Memory): Int? {
+        fun at(page: Int) = memory.read(c.staticModule + page * 0x1000 + 0x80, 4)?.takeIf { it.size == 4 && word(it, 0) == CRO_MAGIC } != null
+        for (k in 0..MODULE_PAGES) {
+            if (at(k)) return c.staticModule + k * 0x1000
+            if (k != 0 && at(-k)) return c.staticModule - k * 0x1000
+        }
+        return null
+    }
 
     class Pocket(val offset: Int, val capacity: Int, val companionPocket: Int)
 

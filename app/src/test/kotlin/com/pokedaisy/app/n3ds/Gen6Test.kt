@@ -976,4 +976,52 @@ class Gen6Test {
         assertEquals(247, Gen6Reader.repelSteps(494, sm))
         assertEquals(-1, Gen6Reader.POKEMON_X_USA.save?.repel ?: -1)
     }
+
+    /** A game's memory with a save [by] bytes past where [c] says and its static module [pages] on: zeros elsewhere. */
+    private fun memory(c: Gen6Reader.Config, by: Int, pages: Int): Gen6Reader.Memory {
+        val record = encrypt(mon(0x011DE1FB))
+        val at = HashMap<Int, Byte>()
+        fun put(where: Int, b: ByteArray) = b.forEachIndexed { i, v -> at[where + i] = v }
+        put(c.party + by, record.copyOf(Gen6Reader.STORED_SIZE))
+        put(c.party + by + c.partyStatsAt, record.copyOfRange(Gen6Reader.STORED_SIZE, Gen6Reader.PARTY_SIZE))
+        put(c.myStatus + by + c.languageAt, byteArrayOf(2))
+        put(c.myStatus + by + c.nameAt, "Daisy".toByteArray(Charsets.UTF_16LE))
+        put(c.staticModule + pages * 0x1000 + 0x80, "CRO0".toByteArray())
+        return Gen6Reader.Memory { a, n -> ByteArray(n) { at[a + it] ?: 0 } }
+    }
+
+    /** An update moves a game's save data and its module: found again near the mapped place (Y 1.5 and Alpha Sapphire 1.4
+     * stayed on LOADING, Discord 2026-12-07). */
+    @Test fun findsAnUpdatedGamesData() {
+        for (c in listOf(Gen6Reader.POKEMON_X_USA, Gen6Reader.POKEMON_ORAS_USA, Gen6Reader.POKEMON_SM_USA, Gen6Reader.POKEMON_USUM))
+            for ((by, pages) in listOf(0 to 0, 0x10 to 4, 0x2A8 to 9, -0x40 to -1)) {
+                val m = memory(c, by, pages)
+                assertEquals(by, Gen6Reader.findShift(c, m))
+                assertEquals(c.staticModule + pages * 0x1000, Gen6Reader.findModule(c, m))
+            }
+    }
+
+    @Test fun findsNothingBeforeASaveIsLoaded() {
+        val empty = Gen6Reader.Memory { _, n -> ByteArray(n) }
+        assertNull(Gen6Reader.findShift(Gen6Reader.POKEMON_ORAS_USA, empty))
+        assertNull(Gen6Reader.findModule(Gen6Reader.POKEMON_ORAS_USA, empty))
+        assertNull(Gen6Reader.findShift(Gen6Reader.POKEMON_ORAS_USA) { _, _ -> null })
+    }
+
+    /** X / Y 1.5 is what X Legacy is built on: its whole table. Another game's: every save address moved alike, its roots kept. */
+    @Test fun anUpdatedGamesTable() {
+        val x = Gen6Reader.POKEMON_X_USA
+        assertTrue(Gen6Reader.updated(x, 0, x.staticModule) === x)
+        assertEquals(Gen6Reader.POKEMON_X_LEGACY, Gen6Reader.updated(x, 0x10, 0x012BA000))
+        assertEquals(Gen6Reader.POKEMON_X_LEGACY, Gen6Reader.updated(x, 0x10, x.staticModule))
+        val c = Gen6Reader.POKEMON_ORAS_USA
+        val u = Gen6Reader.updated(c, 0x18, c.staticModule + 0x3000)
+        assertEquals(listOf(c.party + 0x18, c.myStatus + 0x18, c.bag + 0x18, c.zone + 0x18, c.staticModule + 0x3000), listOf(u.party, u.myStatus, u.bag, u.zone, u.staticModule))
+        assertEquals(c.fieldMenuRoot, u.fieldMenuRoot)
+        assertEquals(0x18, u.shift)
+        // Moon's zone and hold are roots apart from the save's data: only the save moves.
+        val sm = Gen6Reader.POKEMON_SM_USA
+        val v = Gen6Reader.updated(sm, 0x18, sm.staticModule)
+        assertEquals(listOf(sm.party + 0x18, sm.zone), listOf(v.party, v.zone))
+    }
 }
