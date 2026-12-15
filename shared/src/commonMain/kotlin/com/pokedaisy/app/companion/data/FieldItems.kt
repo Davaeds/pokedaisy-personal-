@@ -741,7 +741,7 @@ val FIELD_ITEMS_ROWE = FieldItemFns(
         codeCrcs = listOf(0xD0B6F369L, 0xA898ABB0L),
     ),
     bagActions = false,
-    pc = PcFns(0x080D9540L, 63, 0x082545E0L, 0x08116A01L, listOf(0x13B39B1CL, 0x53FBCB0DL)),
+    pc = PcFns(0x080D94E4L, 63, 0x082545E0L, 0x08116A01L, listOf(0x0FDC595CL, 0x53FBCB0DL)),
     fly = FlyFns(
         flagGet = 0x080E10BCL, badgeFlag = 0xcdc, setUpFieldMoveFly = 0x08218F38L, getMapsecType = 0x0817B3CCL,
         fadeScreen = 0x080F25D8L, lockControls = 0x080D941CL, unlockControls = 0x080D9428L, setFlyWarpDestination = 0,
