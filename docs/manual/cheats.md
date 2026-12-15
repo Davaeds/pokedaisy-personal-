@@ -82,6 +82,17 @@ On the top screen's `CHEATS` page you can flip them the same way, and `REMOVE` l
 
 ![The top screen's CHEATS page: the master switch, the GAME row, a CODES list with each cheat ON or OFF, and ADD CODE and IMPORT FILE buttons](shots/settings-cheats.png)
 
+## Cheats on the 3DS
+
+The 3DS version has no page for typing codes, so you write them on a computer:
+
+1. Make a text file named after your game, ending in `.cheats`. For `mygame.gba` that's `mygame.cheats`.
+2. Start each cheat with a line that has a `#` and its name, like `# Lots of money`. Put its codes on the lines below, one per line.
+3. Put the file next to the game in `sdmc:/pokedaisy/roms/`, or in `sdmc:/pokedaisy/cheats/`.
+4. Start the game, open the companion's `SETTINGS` and set `CHEATS` to `ON`. While there's no file for the game, the row says `N/A`.
+
+`CHEATS` turns the whole file on or off. To leave one cheat out, put `!disabled` on a line of its own right under its name. Game Boy games don't take cheats on the 3DS.
+
 ## Cheats belong to one game
 
 Each game has its own list, tied to that exact ROM. Codes for one game never load in another, not even a different version of the same game (codes rarely work across versions anyway).

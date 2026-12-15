@@ -641,9 +641,24 @@ static void pk_gb_settings(struct mCore* core) {
     core->reloadConfigOption(core, "volume", &core->config);
 }
 
+// The running game's file name without its extension, as its .sav is named (run_game).
+static char gameBase[256];
+
+// A game's cheats: by its CRC32, or a file named after the game as its save is (roms/<game>.cheats, or the same name in
+// cheats/). Nothing on the 3DS shows a game's CRC32, so nobody could name the first by hand (Discord, 1.6.2.2).
 static void cheat_path(void* ctx, uint32_t crc, char* path, size_t len) {
     (void) ctx;
+    static const char* const BY_NAME[] = {"sdmc:" ROM_DIR "/%s.cheats", "sdmc:" BASE_DIR "/cheats/%s.cheats"};
+    struct stat st;
     snprintf(path, len, "sdmc:" BASE_DIR "/cheats/%08lX.cheats", (unsigned long) crc);
+    if (stat(path, &st) == 0 || !gameBase[0]) return;
+    for (int i = 0; i < 2; i++) {
+        char named[512];
+        snprintf(named, sizeof named, BY_NAME[i], gameBase);
+        if (stat(named, &st) != 0) continue;
+        snprintf(path, len, "%s", named);
+        return;
+    }
 }
 
 // NUZLOCKE's run for a ROM: whether it's on, and the app's own text for the run.
@@ -723,6 +738,7 @@ static bool run_game(const char* file) {
     char* dot = strrchr(base, '.');
     if (dot) *dot = 0;
     snprintf(savePath, sizeof(savePath), ROM_DIR "/%s.sav", base);
+    snprintf(gameBase, sizeof gameBase, "%s", base);
     char saveSd[520];
     snprintf(saveSd, sizeof(saveSd), "sdmc:%s", savePath);
 
