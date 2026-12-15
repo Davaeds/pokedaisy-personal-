@@ -814,10 +814,127 @@ index 0e5ec6d97..5c12f87ae 100644
          free_queue.push_back(fence);
          free_cv.notify_all();
 diff --git a/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp b/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp
-index 53ffcc4f5..5ce3dce8b 100644
+index 53ffcc4f5..3374f9699 100644
 --- a/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp
 +++ b/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp
-@@ -374,6 +374,10 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
+@@ -6,6 +6,7 @@
+ 
+ #include "common/common_paths.h"
+ #include "common/file_util.h"
++#include "common/hash.h"
+ #include "common/logging/log.h"
+ #include "common/microprofile.h"
+ #include "common/scope_exit.h"
+@@ -187,6 +188,24 @@ void PipelineCache::SwitchCache(u64 title_id, const std::atomic_bool& stop_loadi
+     SwitchDiskCache(title_id, stop_loading, callback);
+ }
+ 
++namespace {
++
++// PokeDaisy: what ends a file of the driver's cache, so one cut short (the app ended while it was written) never
++// reaches the driver: Mali's reads past its end and takes the app down, at every start from then on.
++struct DriverCacheEnd {
++    std::array<char, 8> magic;
++    u64 size;
++    u64 hash;
++};
++constexpr std::array<char, 8> DRIVER_CACHE_END{'P', 'K', 'D', 'R', 'V', 'C', 'H', '1'};
++
++// Beside the file while the driver takes it in: still there at the next start, it never finished.
++std::string DriverCacheMark(const std::string& path) {
++    return path + ".loading";
++}
++
++} // namespace
++
+ void PipelineCache::LoadDriverPipelineDiskCache(
+     const std::atomic_bool& stop_loading, const VideoCore::DiskResourceLoadCallback& callback) {
+     vk::PipelineCacheCreateInfo cache_info{};
+@@ -232,6 +251,12 @@ void PipelineCache::LoadDriverPipelineDiskCache(
+     const auto cache_file_path =
+         fmt::format("{}{:016X}-{:X}{:X}.bin", cache_dir, program_id, vendor_id, device_id);
+ 
++    if (FileUtil::Exists(DriverCacheMark(cache_file_path))) {
++        LOG_WARNING(Render_Vulkan, "The driver didn't get through its pipeline cache, removing");
++        FileUtil::Delete(cache_file_path);
++        FileUtil::Delete(DriverCacheMark(cache_file_path));
++    }
++
+     std::vector<u8> cache_data;
+     FileUtil::IOFile cache_file{cache_file_path, "rb"};
+ 
+@@ -250,7 +275,17 @@ void PipelineCache::LoadDriverPipelineDiskCache(
+         return;
+     }
+ 
+-    if (!IsCacheValid(cache_data)) {
++    // The end read and taken off; a file without one (an older version's, or cut short) isn't used.
++    DriverCacheEnd end{};
++    bool whole = cache_data.size() > sizeof(end);
++    if (whole) {
++        std::memcpy(&end, cache_data.data() + cache_data.size() - sizeof(end), sizeof(end));
++        cache_data.resize(cache_data.size() - sizeof(end));
++        whole = end.magic == DRIVER_CACHE_END && end.size == cache_data.size() &&
++                end.hash == Common::ComputeHash64(cache_data.data(), cache_data.size());
++    }
++
++    if (!whole || !IsCacheValid(cache_data)) {
+         LOG_WARNING(Render_Vulkan, "Pipeline cache invalid, removing");
+         cache_file.Close();
+         FileUtil::Delete(cache_file_path);
+@@ -261,9 +296,11 @@ void PipelineCache::LoadDriverPipelineDiskCache(
+     LOG_INFO(Render_Vulkan, "Loading pipeline cache for title_id={:016X} with size {} KB",
+              program_id, cache_file_size / 1024);
+ 
+-    cache_info.initialDataSize = cache_file_size;
++    cache_info.initialDataSize = cache_data.size();
+     cache_info.pInitialData = cache_data.data();
++    FileUtil::CreateEmptyFile(DriverCacheMark(cache_file_path));
+     load_cache(true);
++    FileUtil::Delete(DriverCacheMark(cache_file_path));
+ }
+ 
+ void PipelineCache::SaveDriverPipelineDiskCache() {
+@@ -281,18 +318,29 @@ void PipelineCache::SaveDriverPipelineDiskCache() {
+     const auto cache_file_path =
+         fmt::format("{}{:016X}-{:X}{:X}.bin", cache_dir, program_id, vendor_id, device_id);
+ 
+-    FileUtil::IOFile cache_file{cache_file_path, "wb"};
+-    if (!cache_file.IsOpen()) {
+-        LOG_ERROR(Render_Vulkan, "Unable to open pipeline cache for writing");
+-        return;
+-    }
+-
+     const vk::Device device = instance.GetDevice();
+     const auto cache_data = device.getPipelineCacheData(*driver_pipeline_cache);
+-    if (cache_file.WriteBytes(cache_data.data(), cache_data.size()) != cache_data.size()) {
+-        LOG_ERROR(Render_Vulkan, "Error during pipeline cache write");
+-        return;
++    const DriverCacheEnd end{DRIVER_CACHE_END, cache_data.size(),
++                             Common::ComputeHash64(cache_data.data(), cache_data.size())};
++
++    // Written beside the file and put in its place once whole.
++    const auto new_file_path = cache_file_path + ".new";
++    {
++        FileUtil::IOFile cache_file{new_file_path, "wb"};
++        if (!cache_file.IsOpen()) {
++            LOG_ERROR(Render_Vulkan, "Unable to open pipeline cache for writing");
++            return;
++        }
++        if (cache_file.WriteBytes(cache_data.data(), cache_data.size()) != cache_data.size() ||
++            cache_file.WriteBytes(&end, sizeof(end)) != sizeof(end) || !cache_file.Flush()) {
++            LOG_ERROR(Render_Vulkan, "Error during pipeline cache write");
++            cache_file.Close();
++            FileUtil::Delete(new_file_path);
++            return;
++        }
+     }
++    FileUtil::Delete(cache_file_path);
++    FileUtil::Rename(new_file_path, cache_file_path);
+ }
+ 
+ void PipelineCache::LoadDiskCache(const std::atomic_bool& stop_loading,
+@@ -374,6 +422,10 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
      if (!pipeline->IsDone() && !pipeline->TryBuild(wait_built)) {
          return false;
      }
@@ -828,7 +945,7 @@ index 53ffcc4f5..5ce3dce8b 100644
  
      const bool is_dirty = scheduler.IsStateDirty(StateFlags::Pipeline);
      const bool pipeline_dirty = (current_pipeline != pipeline) || is_dirty;
-@@ -482,7 +486,10 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
+@@ -482,7 +534,10 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
              if (!pipeline->IsDone()) {
                  pipeline->WaitDone();
              }
