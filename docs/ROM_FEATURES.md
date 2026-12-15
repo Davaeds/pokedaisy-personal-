@@ -1660,6 +1660,16 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     DSperate on all three. WILD PIN stays off: the pins are offered from GUIDE > HERE and the HUD's WILD, which Boundless has
     no guide data for (its zones' tables in RAM are Black 2's shape, its added species' ids past 709). Not tried, so off: its
     other builds.
+    Definitive Edition over v1.1.0 (`BoundlessBlack2.DEFINITIVE_V1_1_0`, 2026-12-14, the add-on over v1.1.0): v1.1.0's cart
+    offset with a longer ARM9 (0x96790 bytes, the native check takes it there), v1.1.0's tables, buffers and ITCM image, its
+    machines moved to a copy with five more (105, docs/DEVELOPMENT.md). Played headless on the Definitive Edition's save: CONTINUE
+    on Route 19, PC anywhere opened the game's PC and FLY flew to Aspertia City with the ITCM window kept, EXPAND's `widecheck`
+    counts as the other builds' (about a fifth of the overlap within a texel), and a walking PURRLOIN's battle (A on it). Its
+    helpers (`gen5Qol`): ALWAYS CATCH and LOW HP BEEP OFF went into the battle's code at the routines' Black 2 addresses and
+    came out when turned off, on melonDS and DSperate; INSTANT TEXT's printer is the one `findGen5` finds (0x0202254E), the
+    battle reaching its command menu 11 frames sooner with it on melonDS, the loads in and out through `pk_ndsd_code_write` on
+    DSperate. QUICK HATCH writes through v1.1.0's config (the same RAM); not hatched on this build. Not tried: a ball thrown,
+    the battle buttons' taps, an in-game save, Johto's FLY.
 72. The 3DS games (Azahar: the app's `n3ds` module, and the desktop's `libretro/n3ds` core for Windows, macOS and x86_64
     Linux with its companion in `linux/n3ds`; not on iOS, the Linux handhelds, the Switch or the 3DS homebrew;
     on for players in 1.7.0's beta, 2026-11-29; docs/3DS_GAMES_PLAN.md): Battle buttons = ONE SCREEN's corner buttons,

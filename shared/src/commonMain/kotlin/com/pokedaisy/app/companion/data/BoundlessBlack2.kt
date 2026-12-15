@@ -205,16 +205,18 @@ object BoundlessBlack2 {
      * Background_Border_33's Definitive Edition again, now over v1.1.0: v1.1.0's header place for its ARM9 (0x1D176000), 0x96790
      * bytes (CRC32 7685FF09 over all of them); unpacked 0xCB118 bytes, v1.1.0's 0xC62BC with eight more autoload blocks after
      * it (0x02231380 .. 0x02236EC8, past v1.1.0's added code and its buffers). Against v1.1.0's unpacked ARM9: the chart, the
-     * 376 species words, the 211 item ids without an icon and the 100 machines at v1.1.0's offsets byte for byte; the ITCM's
+     * 376 species words and the 211 item ids without an icon at v1.1.0's offsets byte for byte; the ITCM's
      * two parts where v1.1.0's are (33 bytes of hooks in its code, 4 of them in [ITCM_KEEP_ADDR]'s window, which is kept from
  * this cart's own image), 31 bytes in retail's
      * part and 63 in the added code (calls redirected), and the buffers v1.1.0's ([ramShift] 0xD34: the only shift with code
      * words at all four, 29 of them, as in v1.1.0). Of its overlays 12, 36, 140, 165 (0xB40 longer), 167, 168, 186, 207 and
-     * 287 changed, none within 16 bytes of an address the field read, the battle read or PC and FLY's jobs use.
+     * 287 changed, none within 16 bytes of an address the field read, the battle read or PC and FLY's jobs use. The machines
+     * moved: v1.1.0's 100 are still there, but the code's nine references to that table point at a copy the add-on loads at
+     * 0x02236B80 ([newMachines] 0xCACF0) with five more (items 1123 .. 1127: 105 records of 8 bytes), the loops' counts 100 -> 105.
      */
     val DEFINITIVE_V1_1_0 = Build("Definitive Edition v1.1.0", DEFINITIVE_V1_1_0_SHA1, 0x7685FF09L, chart = 0xAEAAA,
-        newSpecies = 0xA4462, itemIconGaps = 0xB19AC, itemIconGapCount = 211, newMachines = 0xB1CBA, itcmInArm9 = 0xBE294,
-        ramShift = 0xD34, arm9Size = 0x96790L, arm9Offset = 0x1D176000L, machineCount = 100, machineStride = 8)
+        newSpecies = 0xA4462, itemIconGaps = 0xB19AC, itemIconGapCount = 211, newMachines = 0xCACF0, itcmInArm9 = 0xBE294,
+        ramShift = 0xD34, arm9Size = 0x96790L, arm9Offset = 0x1D176000L, machineCount = 105, machineStride = 8, gen5Qol = true)
     val BUILDS = listOf(V1_0, V1_0_8, DEFINITIVE, OVERWORLD, V1_0_9, V1_0_10, V1_1_0, DEFINITIVE_V1_1_0)
 
     /** Builds the player's game kits describe (a kit's `[boundless]` table, GameKit.kt), looked at before [BUILDS]: a

@@ -996,18 +996,18 @@ class BoundlessBlack2Test {
     }
 
     @Test
-    fun `the Definitive Edition over v1_1_0 - its own ARM9 size, v1_1_0's tables, buffers and ITCM window`() {
+    fun `the Definitive Edition over v1_1_0 - its own ARM9 size, v1_1_0's tables, buffers and ITCM window, 105 machines`() {
         val b = BoundlessBlack2.DEFINITIVE_V1_1_0
         val v110 = BoundlessBlack2.V1_1_0
         assertTrue(b in BoundlessBlack2.BUILDS)
         assertEquals(v110.arm9Offset, b.arm9Offset)
         assertEquals(0x96790L, b.arm9Size)
         assertEquals(
-            listOf(v110.chart, v110.newSpecies, v110.itemIconGaps, v110.itemIconGapCount, v110.newMachines, v110.itcmInArm9,
-                v110.machineCount, v110.machineStride),
-            listOf(b.chart, b.newSpecies, b.itemIconGaps, b.itemIconGapCount, b.newMachines, b.itcmInArm9,
-                b.machineCount, b.machineStride),
+            listOf(v110.chart, v110.newSpecies, v110.itemIconGaps, v110.itemIconGapCount, v110.itcmInArm9, v110.machineStride),
+            listOf(b.chart, b.newSpecies, b.itemIconGaps, b.itemIconGapCount, b.itcmInArm9, b.machineStride),
         )
+        // Its machines moved past the add-on's code: v1.1.0's 100 and five more.
+        assertEquals(0xCACF0 to 105, b.newMachines to b.machineCount)
         assertEquals(v110.ramShift, b.ramShift)
         assertEquals(gen5BoundlessConfig(v110), gen5BoundlessConfig(b))
         assumeTrue("no Boundless Black 2 v1.1.0 Definitive Edition ROM at $romDefinitive110", romDefinitive110.isFile)
@@ -1018,7 +1018,7 @@ class BoundlessBlack2Test {
         assertEquals(b, d.build)
         assertEquals(200, d.tables.typeChart[11 * 100 + 10])
         assertEquals(656, d.national[710])
-        assertEquals(100, d.newMachines.size)
+        assertEquals(105, d.newMachines.size)
         assertEquals(581, d.newMachines[1024])
         assertEquals(431, d.newMachines[1178])
         assertEquals("Aspertia City", NdsArt.readNames(path)!!.place(d.zonePlaces.getValue(427)))
@@ -1026,7 +1026,9 @@ class BoundlessBlack2Test {
             val old = NdsArt.readBoundless(rom110.toOkioPath())!!
             assertEquals(old.national, d.national)
             assertEquals(old.tables.typeChart, d.tables.typeChart)
-            assertEquals(old.newMachines, d.newMachines)
+            // v1.1.0's 100 machines teach what they did; five more items are machines.
+            assertEquals(old.newMachines, d.newMachines.filterKeys { it in old.newMachines })
+            assertEquals(5, (d.newMachines.keys - old.newMachines.keys).size)
             assertEquals(old.tables.itemIcons.keys, d.tables.itemIcons.keys)
             // Four of its hooks' bytes fall in the window our jobs use: the window kept is this cart's own.
             assertEquals(4, old.itcm.indices.count { old.itcm[it] != d.itcm[it] })
