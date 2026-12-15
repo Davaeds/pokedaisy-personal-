@@ -355,6 +355,8 @@ class TelemetrySampler {
     private fun useBestEffort(m: BestEffort.Match) {
         leaveExpansionAuto()
         kind = m.candidate.kind
+        // Clover is FireRed's engine under an Emerald header (the hash check sets the same).
+        fireRedEngine = fireRedEngine || m.candidate.cfg === NATIVE_CLOVER
         nativeCfg = m.config
         baseCfg = m.candidate.cfg
         unsupportedHackLabel = null
