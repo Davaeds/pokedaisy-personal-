@@ -217,11 +217,11 @@ object LevelCap {
         val live = snap.guideTables
         val guide = gameGuide(guideId(snap.game, live)) ?: return null
         // A Game Boy game's teams come from its guide's world; a GBA game's from the ROM's trainer table.
-        if (live == null && guide.world == null) return null
+        if (live == null && guide.world == null && guide.bosses.none { it.level != null }) return null
         val bosses = guide.bossesFor?.invoke(snap.mapGroup) ?: guide.bosses
         val ahead = bosses.dropWhile { it.isDone(p) }
         val boss = ahead.firstOrNull() ?: return null
-        fun topOf(b: Boss): Int? = b.trainers(p).mapNotNull { id ->
+        fun topOf(b: Boss): Int? = b.level ?: b.trainers(p).mapNotNull { id ->
             (guide.world?.party(id, p) ?: live?.let { GuideRomSource.party(it, id) })?.maxOfOrNull { it.level }
         }.maxOrNull()
         // The League is one run (no way out between the Elite Four's rooms): its cap is the highest level of what's

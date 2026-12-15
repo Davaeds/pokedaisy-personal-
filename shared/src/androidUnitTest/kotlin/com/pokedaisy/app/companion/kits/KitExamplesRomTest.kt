@@ -231,7 +231,8 @@ class KitExamplesRomTest {
         refused(gba + "[names]\ntypeNames = [[18, 'Sound']]", "Sound")
         refused(gba + "[map]\nstyle = 'emerald'\ntiles = 0x08000000\ntilemap = 0x08000000\npalette = 0x08000000\ngrid = 0x08000000",
             "mapSections")
-        refused(gba + "[names]\nmapSections = 0x08000000\nmapSectionCount = 4\n[map]\nstyle = 'firered'", "emerald")
+        refused(gba + "[names]\nmapSections = 0x08000000\nmapSectionCount = 4\n[map]\nstyle = 'kalos'", "'emerald' or 'firered'")
+        refused(gba + "[map]\nstyle = 'firered'", "`map.tiles` is needed")
         refused(gba.replace("base = 'emerald'", "base = 'emerald'\n[config.pokedex]\nbase = 'POKEDEX_EMERALD'\nevoLayout = { scheme = 'NOPE' }"), "NOPE")
         val ds = "format = 1\n[kit]\nid = 'test.x'\nname = 'X'\nauthor = 'T'\nversion = 1\n[game]\ntitle = 'X'\nengine = 'black2'\n" +
             "code = 'IREO'\nrevision = 0\ncrc32 = '0123abcd'\n[cart]\nownTables = true\n"

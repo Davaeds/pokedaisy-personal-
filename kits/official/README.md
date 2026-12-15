@@ -12,6 +12,10 @@ after 1.7.1 reads its game by itself (`[retired]`): `journey/` (Journey v1.0.3, 
 Black 2's Definitive Edition and Overworld Encounters builds and v1.0.10, 1.7.1 on) and `super-mariomon/` (Super Mariomon v1.4.2, 1.7.1 on:
 `[minApp]`).
 
+A new Boundless Black 2 build: `python3 scripts/boundless_kit.py ROM.nds --version v1.1.1 --play SAVE.sav --add
+kits/official/boundless-black2` finds its tables, plays it headless and adds its `[build.<name>]`, one version up; then
+publish. It's for 1.7.1's players: from 1.7.2 the app finds the same by itself, which is why the kit stays retired there.
+
 ```toml
 # kits/official/index.toml
 revoked = ['official.some-game:2']   # versions to take off every device

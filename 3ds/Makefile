@@ -9,6 +9,7 @@
 #   make tables    regenerate core/*_gen.c (the app's Kotlin tables + font) and ctr/icon.png
 
 REPO := $(abspath ..)
+, := ,
 FIXTURES := $(REPO)/test-fixtures/resources/fixtures
 # The RAM fixtures are not in the repo (they come from commercial ROMs; see test-fixtures/README.md): the targets
 # CI runs (preview, test-scroll) skip without them. The other fixture targets (test-gbdex, test-shiny, ...) need them.
@@ -102,6 +103,15 @@ $(BUILD)/pd_expansion_auto_test: $(CORE_SRC) $(wildcard core/*.h) test/expansion
 # Journey's tables, retail and older shapes left alone (a ROM or fixture that isn't there is skipped).
 test-expansion-auto: $(BUILD)/pd_expansion_auto_test
 	$(BUILD)/pd_expansion_auto_test "$(ROM_DIR)" "$(FIXTURES)"
+
+$(BUILD)/pd_kit_test: $(CORE_SRC) $(wildcard core/*.h) test/kit_test.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(if $(SAN),-fsanitize=address$(,)undefined) -o $@ $(CORE_SRC) test/kit_test.c -lm
+
+# make test-kit [ROM_DIR=<dir>] [SAN=1]: game kits in this core (pd_kit.c) on the example and official kits, with each one's
+# ROM and fixture where they're there.
+test-kit: $(BUILD)/pd_kit_test
+	$(BUILD)/pd_kit_test "$(REPO)" "$(ROM_DIR)" "$(FIXTURES)"
 
 $(BUILD)/pd_settings_game_test: $(CORE_SRC) $(wildcard core/*.h) test/settings_game_test.c
 	@mkdir -p $(BUILD)

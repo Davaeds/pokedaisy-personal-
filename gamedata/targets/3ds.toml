@@ -4,6 +4,10 @@
 
 output = '3ds/core/pd_configs_gen.h'
 text_output = '3ds/core/pd_text_gen.c'
+# Game kits (3ds/core/pd_kit.c): the fields a kit may set here, by the names it gives them, and the retail configs one may
+# build on that no game of the port's is (a hack's base: retail without the pages the app adds to the carts themselves).
+kit_output = '3ds/core/pd_kit_fields_gen.h'
+kit_bases = ['emerald', 'firered_rev0_retail', 'leafgreen_rev0_retail', 'leafgreen_rev1_retail']
 struct = 'pd_config'
 prefix = 'PD_CONFIG_'
 

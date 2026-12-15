@@ -96,22 +96,8 @@ object CompanionSupport {
     /** The game kit [rom] would be read with ([com.pokedaisy.app.companion.kits.GameKitRegistry]): a GBA game, or a DS cart
      * a kit's `[ds]` / `[boundless]` describes; hashed only when a kit could be one of its size. Blocking. */
     fun kitFor(rom: File, crc32: String? = null): com.pokedaisy.app.companion.kits.GameKit? {
-        val reg = com.pokedaisy.app.companion.kits.GameKitRegistry
-        if (!reg.enabled || reg.kits.isEmpty() || RomIdentity.isGameBoy(rom)) return null
-        // A DS cart: by its header and its CRC32 alone (a 512 MB cart isn't hashed with SHA-1 as it starts: GameKits'
-        // DS kits name theirs by crc32). [crc32]: known already (RomCrcs, as a game starts).
-        if (RomIdentity.isNds(rom)) {
-            val code = RomIdentity.ndsGameCode(rom) ?: return null
-            val size = RomArchive.romSize(rom)
-            if (!reg.mayMatch(size, code)) return null
-            val crc = crc32 ?: runCatching { SaveStates.crc32(rom) }.getOrNull() ?: return null
-            return reg.forRom(null, crc, size, code, RomIdentity.ndsRevision(rom))?.takeIf { it.ds != null || it.boundless != null || it.ownTables }
-        }
-        val code = RomIdentity.gameCode(rom) ?: return null
-        val size = RomArchive.romSize(rom)
-        if (!reg.mayMatch(size, code)) return null
-        val crc = if (reg.kits.any { it.game.crc32s.isNotEmpty() }) runCatching { SaveStates.crc32(rom) }.getOrNull() else null
-        return reg.forRom(RomIdentity.sha1(rom), crc, size, code)
+        if (!com.pokedaisy.app.companion.kits.GameKitRegistry.enabled) return null
+        return com.pokedaisy.app.companion.kits.KitMatch.forRom(RomIdentity.reader(rom), RomArchive.romSize(rom)) { crc32 ?: SaveStates.crc32(rom) }
     }
 
     /** [rom] is a game its makers asked PokéDaisy not to read ([com.pokedaisy.app.companion.data.BlockedGames]), by its

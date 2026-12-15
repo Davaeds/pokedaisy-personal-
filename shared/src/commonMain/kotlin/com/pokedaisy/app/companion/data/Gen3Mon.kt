@@ -652,6 +652,13 @@ val EXPANSION_BATTLE_MON = BattleMonLayout(
 )
 
 /**
+ * Celia's Stupid Romhack's: expansion's size and order, but the stat stages a byte later (+0x19) and a u8 ability after
+ * them (+0x21): its wild battle's dump (both battlers' moves, PP, HP, level, personality and otId read against the party
+ * structs, the abilities and types against its base stats; a player's report, 2026-12-14).
+ */
+val CELIA_BATTLE_MON = EXPANSION_BATTLE_MON.copy(statStages = 0x19, ability = 0x21, abilityU16 = false)
+
+/**
  * Too Many Types 2's: expansion's, but types[4] at +0x22: the species' three (+0x22..+0x24, gSpeciesInfo.types[3]
  * copied as is - its battle fixture's Chimchar reads 11 / 61 / 11, Pikachu 63 / 63 / 63) and expansion's added type
  * (Forest's Curse, Mystery when unused) at +0x25, so PP a byte later.
@@ -707,13 +714,6 @@ val GEN3_EVOLVED_BATTLE_MON = EXPANSION_BATTLE_MON.copy(size = 0x8C, otId = 0x84
  * +0x2E, item +0x30, personality +0x4C, otId +0x58), the foe at +0x6C (its wild battle's dump).
  */
 val RECORDKEEPERS_BATTLE_MON = EXPANSION_BATTLE_MON.copy(size = 0x6C)
-
-/**
- * Celia's Stupid Romhack's 0x60-byte struct BattlePokemon: [EXPANSION_BATTLE_MON]'s fields, but a byte of its own before
- * statStages (+0x19) and so the ability a byte at +0x21 (its battle dump: both battlers' personality and otId match the
- * party's and gEnemyParty's, each ability one of the species' two in the ROM). Reported by a player with the offsets.
- */
-val CELIA_BATTLE_MON = EXPANSION_BATTLE_MON.copy(statStages = 0x19, ability = 0x21, abilityU16 = false)
 
 /**
  * Pokémon Monomyth's 0x58-byte struct BattlePokemon, rearranged (its battle dumps, field by field against the party

@@ -49,6 +49,8 @@ Your saves are in `switch/pokedaisy/DATA/saves/`, named after the game, and your
 `.sav` at the end. Before a game starts, its save is copied to `DATA/saves/pokedaisy-backups/` first, the newest 10
 different copies kept.
 
+[Game kits](game-kits.md) for Game Boy Advance games go in `switch/pokedaisy/DATA/kits/`.
+
 ## DS games
 
 A DS game shows both of its screens on the Switch's one, with the companion a button away, as in the

@@ -1639,6 +1639,8 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     v1.0's save (`boundless_black2_v110*`) the same way as v1.0.10, with the same results: the lookout, PC anywhere and FLY
     with the ITCM window kept, EXPAND's `widecheck` counts as v1.0.10's on the same walk, the walking OMASTAR's battle where
     FIGHT and a move tap ran the turn, and WILD ENCOUNTERS OFF. Not tried: the rival's battle, an in-game save, Johto's FLY.
+    A build the app doesn't know (from 1.7.2, `BoundlessFinder`, 2026-12-15): its tables are looked up in the cart, all of them
+    or it stays not supported; PC and FLY only where the code they call is Black 2's (docs/DEVELOPMENT.md).
 72. The 3DS games (Azahar: the app's `n3ds` module, and the desktop's `libretro/n3ds` core for Windows, macOS and x86_64
     Linux with its companion in `linux/n3ds`; not on iOS, the Linux handhelds, the Switch or the 3DS homebrew;
     on for players in 1.7.0's beta, 2026-11-29; docs/3DS_GAMES_PLAN.md): Battle buttons = ONE SCREEN's corner buttons,

@@ -136,9 +136,9 @@ void pk_nds_set_other_version(const int32_t* quads, int n);
 // A game kit's DS cart, its port row (pk_nds_field_set_kit: base 0 clears it), for every core's field read. Before the
 // game starts (no core needs to be up). 0 = refused.
 int pk_nds_set_kit_port(int base, const char code[4], int revision, const uint32_t* words, int count);
-// A game kit's Boundless Black 2 build: its header's ARM9 size, for every core's header check (pk_nds_field_set_kit_arm9;
-// 0 clears it). Before the game starts.
-void pk_nds_set_kit_arm9(uint32_t size);
+// A Boundless Black 2 build the native side has no row for (a game kit's, or one the app read off the cart): its header's
+// ARM9 size and offset, for every core's header check (pk_nds_field_set_kit_arm9; size 0 clears it). Before the game starts.
+void pk_nds_set_kit_arm9(uint32_t size, uint32_t offset);
 
 // STEADY FF music (pk_nds_music.h). The song the game is playing (its sound system's current BGM id; 0 = none or a fade
 // to the next), -1 for a cart whose sound system isn't mapped. Emu thread.

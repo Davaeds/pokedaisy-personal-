@@ -591,6 +591,29 @@ fun SkikoComposeUiTest.pressBack() {
     waitForIdle()
 }
 
+/** An invented kit's guide.txt, as docs/game-kits/README.md describes it. */
+private val KIT_GUIDE = """
+    # Where is
+    ## KEY ITEMS
+    What you need to get past the old mill.
+    ### The lantern
+    hint: Somebody by the river has no use for it any more.
+    has: flag 1
+    The miller gives it to you once you bring back the lost cart.
+
+    The cart is in the reeds south of the bridge.
+    ### The ferry pass
+    hint: Ask at the harbour.
+    The harbour master hands it over after the third badge.
+    ## MACHINES
+    ### The quiet one in the attic
+    It's behind the curtain.
+    # Tips
+    ## BEFORE THE FIRST GYM
+    ### Train on the hill
+    The grass on top has stronger ones than the road.
+""".trimIndent()
+
 fun companion(
     tab: String,
     mon: Int? = null,
@@ -3525,6 +3548,34 @@ fun main(args: Array<String>) {
             onNodeWithText("DRIPLET").performClick(); onNodeWithText("DRIPLET").performClick()
             onNodeWithText("EMBERPUP").performClick()
         },
+        // A game kit's own GUIDE (KitGuideText, since 1.7.2), from an invented guide.txt; and the notice before it.
+        Shot("$g-guide-kit", bw, bh, bd, {
+            val pages = com.pokedaisy.app.companion.kits.KitGuideText.read(KIT_GUIDE)
+            val guide = com.pokedaisy.app.companion.data.OwnGuide(pages, emptyList(), keep = false).over(null)
+            val content: @Composable () -> Unit = {
+                com.pokedaisy.app.companion.ui.theme.AppTheme {
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF2C7868))) {
+                        com.pokedaisy.app.companion.ui.GuideScreen(
+                            com.pokedaisy.app.companion.ui.GuideSource(guide, null, null, com.pokedaisy.app.companion.data.GuideId.KIT),
+                            com.pokedaisy.app.companion.ui.GuideUiState().apply { page = "WHERE IS" }, snapshot(), androidx.compose.ui.Modifier.padding(12.dp),
+                        )
+                    }
+                }
+            }
+            content
+        }) {
+            onNodeWithText("The lantern").performClick(); onNodeWithText("The lantern").performClick()
+        },
+        Shot("$g-guide-kit-notice", bw, bh, bd, {
+            val content: @Composable () -> Unit = {
+                com.pokedaisy.app.companion.ui.theme.AppTheme {
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF2C7868))) {
+                        com.pokedaisy.app.companion.ui.GuideNotice(verified = false, onAccept = {}, onBack = {}, kitAuthor = "Marigold")
+                    }
+                }
+            }
+            content
+        }),
         Shot("$g-guide-all-bosses", bw, bh, bd, companion("GUIDE") { live?.invoke(snapshot()) ?: snapshot() }) {
             if (live != null) onNodeWithText("ALL BOSSES").performClick() // a live page: -Prom only
         },

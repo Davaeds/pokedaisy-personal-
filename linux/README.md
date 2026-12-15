@@ -227,6 +227,13 @@ On the Brick (Cortex-A53) the packaged cores run FireRed at 4.2 ms a frame (armG
 executable has run under QEMU with SDL's offscreen driver. Physical TrimUI testing still needs to check
 controls, readable display, audio, in-game saves, state load, exit and firmware power behavior there.
 
+## Game kits
+
+`.pdkit` files in `DATA/kits/` (the host makes the folder; RetroArch: `pokedaisy/kits/` in the system or saves folder) are
+read by the GBA cores as a game starts: `kit_files.c` opens the zip with the app's caps, `3ds/core/pd_kit.c` reads its
+`kit.toml`, `kit_setup` in `libretro/pd_libretro.c` puts it over the game. GBA kits only; what's left out is in
+`docs/plans/game-kits.md`. Tests: `kit-files` (ctest) and `make -C 3ds test-kit ROM_DIR=<dir> SAN=1`.
+
 ## Cloud sync
 
 The app's CLOUD SYNC (docs/DEVELOPMENT.md's "Cloud sync") on this host and on Windows: `cloud.c` is the app's cloud

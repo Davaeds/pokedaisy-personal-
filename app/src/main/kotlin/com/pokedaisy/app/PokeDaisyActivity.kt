@@ -1427,7 +1427,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
 
         /** A DS game whose PC pk_nds_call knows (Platinum, HeartGold / SoulSilver, Black). */
-        private fun dsCalls() = romIsNds && !dsperate && telemetry.snapshot.value.game.let {
+        private fun dsCalls() = romIsNds && !dsperate && !com.pokedaisy.app.companion.data.BoundlessBlack2.callsOff && telemetry.snapshot.value.game.let {
             com.pokedaisy.app.companion.data.gen4ConfigFor(it) != null || com.pokedaisy.app.companion.data.gen5ConfigFor(it) != null
         }
     }
@@ -1739,7 +1739,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         /** Black: pk_nds_call's FLY the party menu's way; its destinations are the towns' places (Gen5Field.kt). */
         private fun gen5Config() = com.pokedaisy.app.companion.data.gen5ConfigFor(telemetry.snapshot.value.game)
         private fun gen5Spots() = com.pokedaisy.app.companion.data.gen5FlySpots(telemetry.snapshot.value.game)
-        private fun gen5Fly() = romIsNds && !dsperate && gen5Config() != null && gen5Spots().isNotEmpty()
+        private fun gen5Fly() = romIsNds && !dsperate && !com.pokedaisy.app.companion.data.BoundlessBlack2.callsOff && gen5Config() != null && gen5Spots().isNotEmpty()
 
         /** Black's FLY check (the skill's own test of this place), then the towns whose arrival flag is set. */
         private fun gen5Targets(done: (com.pokedaisy.app.companion.data.FlyTargets) -> Unit) {
@@ -3095,6 +3095,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // A game kit's DS cart (docs/plans/game-kits.md): its port row on the native side and beside the built-in ports,
         // before the core starts; the Poller reads it as that port. Cleared for every other game.
         useDsKit(if (nds && romBlocked == null) CompanionSupport.kitFor(romFile, crc) else null)
+        // Boundless Black 2: its build, known, a kit's or read off the cart ([BoundlessBlack2.buildOf], a moment for a new
+        // one, kept for the Poller), so the native side takes its ARM9's place and size too.
+        val boundless = if (nds && romBlocked == null && ndsCode == com.pokedaisy.app.companion.data.BoundlessBlack2.CODE)
+            com.pokedaisy.app.companion.data.BoundlessBlack2.buildOf(r.toOkioPath()) else null
+        runCatching { MgbaCore.pkNdsKitArm9(boundless?.arm9Size?.toInt() ?: 0, boundless?.arm9Offset?.toInt() ?: 0) }
         dsCart = if (nds) com.pokedaisy.app.companion.data.DsWildRates.cartFeatures(r.toOkioPath(), ndsCode, ndsRev)
             else com.pokedaisy.app.companion.data.DsCartFeatures()
         // The cart's own rates (a hack's read from its cart in the background; the core may start first, so then here).
@@ -3422,27 +3427,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             initialFemale = initialFemale, prepareFollowers = true, library = ::appearanceLibrary)
     }
 
-    /** [kit]'s DS cart ([com.pokedaisy.app.companion.kits.KitDs]) on the native side and as the running port
-     * ([com.pokedaisy.app.companion.data.DsPorts.kit]); null clears both. A row the native side refuses isn't used.
-     * A Boundless Black 2 build ([com.pokedaisy.app.companion.kits.GameKit.boundless]) goes beside the built-in ones
-     * ([com.pokedaisy.app.companion.data.BoundlessBlack2.kitBuilds]) and its ARM9's size to the native header check. */
+    /** [kit]'s DS cart on the native side and as the running port; null clears both ([com.pokedaisy.app.companion.kits.KitMatch.useDs]). */
     private fun useDsKit(kit: com.pokedaisy.app.companion.kits.GameKit?) {
-        val build = kit?.boundless
-        com.pokedaisy.app.companion.data.BoundlessBlack2.kitBuilds = listOfNotNull(build)
-        runCatching { MgbaCore.pkNdsKitArm9(build?.arm9Size?.toInt() ?: 0) }
-        if (build != null) com.pokedaisy.app.companion.kits.GameKitRegistry.active = kit
-        // A hack of Black / White edited in place ([cart] ownTables): read with its own tables, as Blaze Black's builds are.
-        com.pokedaisy.app.companion.data.BlazeBlack.kitCart = kit?.ownTables == true
-        if (kit?.ownTables == true) com.pokedaisy.app.companion.kits.GameKitRegistry.active = kit
-        val ds = kit?.ds
-        val port = ds?.port(kit.game, kit.kind)
-        val ok = runCatching {
-            if (port == null) MgbaCore.pkNdsKitPort(0, null, 0, null)
-            else MgbaCore.pkNdsKitPort(ds.base.native, port.code, port.revision, ds.nativeWords())
-        }.getOrDefault(false)
-        com.pokedaisy.app.companion.data.DsPorts.kit = port?.takeIf { ok }
-        if (port != null && ok) com.pokedaisy.app.companion.kits.GameKitRegistry.active = kit
-        if (port != null && !ok) Log.w("pokedaisy", "game kit ${kit.info.id}: the DS core refused its cart's words")
+        if (!com.pokedaisy.app.companion.kits.KitMatch.useDs(kit, MgbaCore::pkNdsKitPort))
+            Log.w("pokedaisy", "game kit ${kit?.info?.id}: the DS core refused its cart's words")
     }
 
     /** The library may contain archives. Read each source through the same ROM entry used for play. */

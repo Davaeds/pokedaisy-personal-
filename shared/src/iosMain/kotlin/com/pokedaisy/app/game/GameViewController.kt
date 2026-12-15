@@ -761,6 +761,9 @@ class GameViewController(
     @Volatile var beforeStateChange: () -> Unit = {}
     /** Releases core-owned scripted/field actions on the emulator thread at the start of a state transaction. */
     @Volatile var beforeStateTransaction: () -> Unit = {}
+    /** Initial open only (emulator thread, before the core opens the ROM): what the native side must know first (a game
+     * kit's DS cart), and the slow looks at the file that shouldn't hold the screen (its CRC32). */
+    @Volatile var beforeCoreStart: () -> Unit = {}
     /** Initial open only (emulator thread, before the first frame); foreground returns keep the paused core. */
     @Volatile var onCoreStarted: () -> Unit = {}
     /** Runs on the emulator thread right before [PkApiCore.finishSave] and [PkApiCore.stop]. */
@@ -909,6 +912,7 @@ class GameViewController(
     }
 
     private fun startCoreOnEmuThread(): Boolean {
+        beforeCoreStart()
         if (!PkApiCore.start(romPath, savePath)) {
             NSLog("PokeDaisy: the game didn't open: %s", romPath)
             return false
@@ -1222,6 +1226,7 @@ class GameViewController(
         performanceObserver = null
         beforeStateChange = {}
         beforeStateTransaction = {}
+        beforeCoreStart = {}
         onCoreStarted = {}
         if (joined) {
             beforeCoreStop = {}

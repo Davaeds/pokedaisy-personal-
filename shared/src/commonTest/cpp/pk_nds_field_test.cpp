@@ -575,18 +575,23 @@ void testBoundlessKitBuildsArm9Size() {
     CHECK(pk_nds_boundless_black2(head, sizeof head), "v1.0.10's ARM9 size is a build's");
     put(0x2C, 0x90400u);
     CHECK(!pk_nds_boundless_black2(head, sizeof head), "an ARM9 size no build has gets no table");
-    pk_nds_field_set_kit_arm9(0x90400u);
+    pk_nds_field_set_kit_arm9(0x90400u, 0x1D0DA000u);
     CHECK(pk_nds_boundless_black2(head, sizeof head), "a kit's build's ARM9 size is taken");
     CHECK(pk_nds_field_game_rom(head, sizeof head) != nullptr, "and runs on Black 2's table");
     put(0x20, 0x1D176000u);
-    CHECK(pk_nds_boundless_black2(head, sizeof head), "a kit's build's ARM9 size is taken at v1.1.0's offset too");
-    put(0x20, 0x1D177000u);
-    CHECK(!pk_nds_boundless_black2(head, sizeof head), "but at no other offset");
+    CHECK(!pk_nds_boundless_black2(head, sizeof head), "a kit's build's ARM9 size is taken at its own offset only");
+    // A build the app read off the cart (BoundlessFinder) may keep its ARM9 anywhere.
+    put(0x20, 0x1D200000u);
+    pk_nds_field_set_kit_arm9(0x90400u, 0x1D200000u);
+    CHECK(pk_nds_boundless_black2(head, sizeof head), "a build read off the cart is taken where its ARM9 is");
+    put(0x2C, 0x902A4u);
+    CHECK(!pk_nds_boundless_black2(head, sizeof head), "and no other size there");
+    put(0x2C, 0x90400u);
     put(0x20, 0x1D0DA000u);
-    pk_nds_field_set_kit_arm9(0x10u);
+    pk_nds_field_set_kit_arm9(0x10u, 0x1D0DA000u);
     CHECK(!pk_nds_boundless_black2(head, sizeof head), "a size out of range clears it");
-    pk_nds_field_set_kit_arm9(0x90400u);
-    pk_nds_field_set_kit_arm9(0);
+    pk_nds_field_set_kit_arm9(0x90400u, 0x1D0DA000u);
+    pk_nds_field_set_kit_arm9(0, 0);
     CHECK(!pk_nds_boundless_black2(head, sizeof head), "cleared, it's gone");
 }
 

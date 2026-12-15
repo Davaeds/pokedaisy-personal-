@@ -147,6 +147,7 @@ const struct pd_party_layout pd_party_layout_rowe = {
     .shinyBelow = 1, .shinyBits = 0x29, .shinyBitsMask = 0x80,
 };
 #include "pd_configs_gen.h"
+#include "pd_kit_fields_gen.h"
 
 bool pd_shiny_supported(const struct pd_game* g) {
     if (!g || !g->cfg) return false;
@@ -1011,26 +1012,13 @@ const struct pd_candidate* pd_candidate_by_id(const char* id) {
     return NULL;
 }
 
-void pd_game_use(struct pd_game* g, const struct pd_candidate* k) {
-    pd_game_use_moved(g, k, NULL);
-}
-
-void pd_game_use_moved(struct pd_game* g, const struct pd_candidate* k, const struct pd_config* moved) {
+// The look of [cfg]'s known build (party slots, bag, region map), but not its field items or PC moves: another build's code
+// and data sit elsewhere (twin_entry's rule).
+static void look_of(struct pd_game* g, const struct pd_config* cfg) {
     static struct pd_game_entry entry;
-    if (!g->pickable || !k || !candidate_for(k, g->code)) return;
-    g->cfg = moved ? moved : k->cfg;
-    g->kind = candidate_for(k, "BPR") || candidate_for(k, "PUV") ? PD_GAME_FIRERED : PD_GAME_EMERALD;
-    g->title = k->title;
-    g->guide = k->guide;
-    g->unsupported = NULL;
-    g->guessed = true; // read with a neighbour's tables: the ROM-side parts check themselves (icons, GUIDE's probe)
-    g->hackMaps = false;
-    g->picked = k;
     g->entry = NULL;
-    // The known build's look (party slots, bag, region map), but not its field items or PC moves: another build's code
-    // and data sit elsewhere (twin_entry's rule).
     for (const struct known_rom* r = KNOWN_ROMS; r->sha1; r++) {
-        if (r->cfg != k->cfg) continue;
+        if (r->cfg != cfg) continue;
         if (g->guide == PD_GUIDE_NONE) g->guide = r->guide;
         const struct pd_game_entry* e = pd_game_entry_for(r->sha1);
         if (e) {
@@ -1043,9 +1031,67 @@ void pd_game_use_moved(struct pd_game* g, const struct pd_candidate* k, const st
         }
         break;
     }
+}
+
+void pd_game_use(struct pd_game* g, const struct pd_candidate* k) {
+    pd_game_use_moved(g, k, NULL);
+}
+
+void pd_game_use_moved(struct pd_game* g, const struct pd_candidate* k, const struct pd_config* moved) {
+    if (!g->pickable || !k || !candidate_for(k, g->code)) return;
+    g->cfg = moved ? moved : k->cfg;
+    g->kind = candidate_for(k, "BPR") || candidate_for(k, "PUV") ? PD_GAME_FIRERED : PD_GAME_EMERALD;
+    g->title = k->title;
+    g->guide = k->guide;
+    g->unsupported = NULL;
+    g->guessed = true; // read with a neighbour's tables: the ROM-side parts check themselves (icons, GUIDE's probe)
+    g->hackMaps = false;
+    g->picked = k;
+    look_of(g, k->cfg);
     pd_look_apply(g, NULL);
 }
 
+void pd_game_use_kit(struct pd_game* g, struct pd_kit* k) {
+    // A bag of its base game's own kind (Elite Redux's owned bits, Quetzal's BAG3), which the app has in the base's config.
+    for (const struct known_rom* r = KNOWN_ROMS; k->base && r->sha1; r++) {
+        if (r->cfg != k->base) continue;
+        const struct pd_game_entry* e = pd_game_entry_for(r->sha1);
+        const struct pd_config* from = e ? e->fieldCfg : NULL;
+        if (from) {
+            k->cfg.itemFlagsOff = from->itemFlagsOff;
+            k->cfg.itemFlagsCount = from->itemFlagsCount;
+            k->cfg.itemPockets = from->itemPockets;
+            k->cfg.itemPocketCount = from->itemPocketCount;
+            k->cfg.bag3Off = from->bag3Off;
+            k->cfg.bag3TailOff = from->bag3TailOff;
+            k->cfg.bag3SplitAt = from->bag3SplitAt;
+            k->cfg.bag3KeyBit = from->bag3KeyBit;
+        }
+        break;
+    }
+    g->cfg = &k->cfg;
+    g->kind = k->firered ? PD_GAME_FIRERED : PD_GAME_EMERALD;
+    g->title = k->title;
+    g->unsupported = NULL;
+    g->pickable = false;
+    g->picked = NULL;
+    g->guessed = true; // the ROM-side parts check themselves
+    g->hackMaps = false;
+    g->randomized = NULL;
+    g->retail = false;
+    g->kitMap = k->hasMap ? &k->map : NULL;
+    // Its base game's pages (HERE, NEXT BOSS over the kit's tables), but not over a GUIDE its maker wrote, which only the app reads.
+    g->guide = PD_GUIDE_NONE;
+    if (!strcmp(k->baseKey, "emerald")) g->guide = PD_GUIDE_EMERALD;
+    else if (!strncmp(k->baseKey, "firered_", 8)) g->guide = PD_GUIDE_FIRERED;
+    else if (!strncmp(k->baseKey, "leafgreen_", 10)) g->guide = PD_GUIDE_LEAFGREEN;
+    look_of(g, k->base);
+    if (k->ownGuide) g->guide = PD_GUIDE_NONE;
+    if (k->shinyBelow >= 0) g->shinyBelow = k->shinyBelow;
+    if (k->plainMons >= 0) g->shinyPlaintext = k->plainMons;
+    if (k->nationalSpecies >= 0) g->shinyNational = k->nationalSpecies;
+    pd_look_apply(g, NULL);
+}
 void pd_game_identify(struct pd_game* g) {
     g->entry = NULL;
     identify(g);

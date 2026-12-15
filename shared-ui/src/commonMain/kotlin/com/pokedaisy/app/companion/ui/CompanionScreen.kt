@@ -382,7 +382,10 @@ private fun CompanionScreenBody(
         val guide = rememberGuide(game, dex, snapshot.guideTables)
         // The GUIDE's AI notice, once per game; GO BACK returns to [backTab].
         // (A PC fan game's GUIDE is the game's own data, nothing written by us: no notice.)
-        var noticeAccepted by remember { mutableStateOf(game == null || game.isPcGame || settings?.guideNoticeAccepted(game.name) != false) }
+        // A game kit's own pages: its maker's words, so a notice of their own, once per kit.
+        val kitGuide = snapshot.kit?.takeIf { com.pokedaisy.app.companion.data.ownGuide?.pages?.isNotEmpty() == true }
+        val noticeKey = kitGuide?.let { "kit.${it.id}" } ?: game?.name
+        var noticeAccepted by remember(noticeKey) { mutableStateOf(noticeKey == null || game.isPcGame || settings?.guideNoticeAccepted(noticeKey) != false) }
 
         // The player's pick of tabs (SETTINGS > TAB BAR). Settings aren't
         // Compose state, so the SETTINGS tab reports changes back here.
@@ -1026,7 +1029,8 @@ private fun CompanionScreenBody(
                             if (noticeAccepted) GuideScreen(guide, guideUi, snapshot)
                             else GuideNotice(
                                 verified = guide.text?.verified != false,
-                                onAccept = { game?.let { settings?.acceptGuideNotice(it.name) }; noticeAccepted = true },
+                                kitAuthor = kitGuide?.takeIf { !it.official }?.author,
+                                onAccept = { noticeKey?.let { settings?.acceptGuideNotice(it) }; noticeAccepted = true },
                                 onBack = { selectedLabel = backTab },
                             )
                         } else if (tab == "CARD" && card == null && snapshot.trainer != null) {

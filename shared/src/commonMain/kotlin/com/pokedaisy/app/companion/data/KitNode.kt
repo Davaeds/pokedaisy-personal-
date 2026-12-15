@@ -81,7 +81,7 @@ class KitNode internal constructor(
         val v = get(name) ?: return def
         from(name, v)?.let { return (it as? Long ?: fail(name, "from: that field isn't a number")) as T }
         named(name, v, refs)?.let { return it as T }
-        if (KitValueRules.isCrc(name)) return KitValueRules.crc(num(name, v)) { fail(name, it) } as T
+        if (KitValueRules.isCrc(name) || name in KitValueRules.WORDS) return KitValueRules.crc(num(name, v)) { fail(name, it) } as T
         return KitValueRules.long(num(name, v)) { fail(name, it) } as T
     }
 
@@ -249,6 +249,18 @@ class KitNode internal constructor(
         return (refs ?: fail(name, "can't name a value")).invoke(n)
     }
 
+    /** `bagPocketOrder`: named like [ref], or since 1.7.2 a list of the bag's pockets in the game's order, by name
+     * (`['ITEMS', 'MEDICINE', 'POKE_BALLS', 'TM_HM', 'BERRIES', 'KEY_ITEMS']`, [POCKET_NAMES]). */
+    fun pocketOrder(name: String, def: List<Int>, refs: ((String) -> List<Int>)?): List<Int> {
+        val items = (table.entries[name] as? KitValue.Arr)?.items ?: return ref(name, def, false, refs)
+        read += name
+        if (items.size !in 1..16) fail(name, "has 1 to 16 pockets")
+        return items.map {
+            val n = (it as? KitValue.Str)?.value ?: fail(name, "lists pockets by name")
+            POCKET_NAMES.indexOf(n).takeIf { i -> i >= 0 } ?: fail(name, "has no pocket $n (${POCKET_NAMES.joinToString()})")
+        }
+    }
+
     /**
      * An [EvoLayout] (a Pokedex record's `evoLayout`): named like [ref], `'none'`, or since 1.7.2 written out as an inline
      * table, `{ scheme = 'EXPANSION', table = 0x08..., perMon = 10 }` (scheme one of [EvoScheme]'s; the rest default as the
@@ -319,5 +331,11 @@ object KitValueRules {
     inline fun crc(v: Long, fail: (String) -> Nothing): Long =
         if (v in 0L..0xFFFFFFFFL) v else fail("isn't a CRC32 (${v.toString(16)})")
 
+    /** Fields that are a whole u32 of their own: a mask's bits, a record's magic number. */
+    val WORDS = setOf("statusMask", "magic")
+
     fun isCrc(name: String) = name.endsWith("Crc") || name.endsWith("Crcs")
 }
+
+/** The bag's pockets by the name a kit gives them, each at its POCKET_* id (Telemetry.kt). */
+internal val POCKET_NAMES = listOf("ITEMS", "POKE_BALLS", "TM_HM", "BERRIES", "KEY_ITEMS", "MEDICINE", "MAIL", "BATTLE_ITEMS", "MEGA_STONES")

@@ -228,6 +228,9 @@ class TelemetryStore {
     /** The detected game's own gMain + inBattle offset, when it has a native config. */
     fun knownGMain(): Pair<Long, Long>? = sampler.knownGMain
 
+    /** The game kit the running game is read with, or null. */
+    fun readsKit(): com.pokedaisy.app.companion.kits.GameKit? = sampler.readsKit
+
     /** The detected game's gPartyMenu + gPlayerParty, when its config has them. */
     fun knownPartyMenu(): Pair<Long, Long>? = sampler.knownPartyMenu
     /** The detected game's layout for overworld party reordering, including verified English Unbound. */

@@ -2163,6 +2163,14 @@ object NdsArt {
 
     /** [file] through [read] (cart offset, length): a cart in the core's memory as well as a file. */
     internal fun file(read: (Long, Int) -> ByteArray?, header: ByteArray, path: String): ByteArray? {
+        val (start, end) = fileRange(read, header, path) ?: return null
+        // (Origin HeartGold's front pictures are one 37.6 MB archive.)
+        if (end <= start || end - start > 48L shl 20) return null
+        return read(start, (end - start).toInt())
+    }
+
+    /** Where in the cart [path]'s file starts and ends. */
+    internal fun fileRange(read: (Long, Int) -> ByteArray?, header: ByteArray, path: String): Pair<Long, Long>? {
         val fnt = read(u32(header, 0x40), u32(header, 0x44).toInt()) ?: return null
         val fatOff = u32(header, 0x48)
         var id = 0xF000
@@ -2191,11 +2199,7 @@ object NdsArt {
             id = found
         }
         val fat = read(fatOff + id * 8L, 8)?.takeIf { it.size == 8 } ?: return null
-        val start = u32(fat, 0)
-        val end = u32(fat, 4)
-        // (Origin HeartGold's front pictures are one 37.6 MB archive.)
-        if (end <= start || end - start > 48L shl 20) return null
-        return read(start, (end - start).toInt())
+        return u32(fat, 0) to u32(fat, 4)
     }
 
     /** A NARC's members: BTAF (start / end offsets), BTNF, then GMIF holding the bytes. */

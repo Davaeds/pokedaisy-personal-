@@ -5,7 +5,7 @@
 #     and gBattleMoves moved: Ruby's pointers to them now point there), its items, its places at Ruby's section ids;
 #   - [map]: its Zhery and Lauren screen (Ruby's region_map.c with its own art: the tiles and tilemap repointed, the palette
 #     rewritten in place), its sections' boxes from gRegionMapEntries and its own cursor grid.
-# GUIDE is left off: a kit can't give a game its own guide yet (Ruby's hand-written Hoenn pages would show).
+# GUIDE is left off: the kit has no guide of its own ([guide], guide.txt), and Ruby's hand-written Hoenn pages would show.
 format = 1
 
 [kit]

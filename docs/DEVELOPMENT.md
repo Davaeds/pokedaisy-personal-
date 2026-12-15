@@ -4993,6 +4993,23 @@ is put back with its own bytes), 31 in retail's part and 63 in the added code; t
 with words at all four, 29). Overlays 12, 36, 140, 165 (0xB40 longer), 167, 168, 186, 207 and 287 changed, nearly all 3 or 4 byte
 calls; none within 16 bytes of any Black 2 address `pk_nds_field.cpp`, `pk_nds_call.cpp`, `pk_nds_wide.cpp` or the Gen 5 reader
 names. Read from the cart in `BoundlessBlack2Test`; not played headless yet (no fixtures of its own).
+**Boundless Black 2, a build the app doesn't know** (`BoundlessFinder`, 2026-12-15, for 1.7.2): `BoundlessBlack2.buildOf` asks
+the kit's builds, then `BUILDS`, then looks the tables up in the cart itself, since every build so far moved them and nothing
+else. All of it or nothing: the chart by its hash, the species words (the one place whose 376 words are the numbers 650 ..
+1025, each once), the item ids without an icon (the longest rising run; `/a/0/2/5`'s member count must agree), the machines by
+the first one's record (copies only when byte for byte equal: the v1.1.0 Definitive Edition has two), the ITCM image from the
+autoload list's block over 0x01FFC000, the buffers' shift (the only one where the code points at all four), and as many
+personal records, items and moves as the known builds (1547 / 1179 / 920). Anything else is logged and stays NOT SUPPORTED.
+All eight known builds come out as their rows with `BUILDS` left out (`BoundlessFinderTest`, which also breaks each table in turn). PC and FLY go by `DsRetailCode`'s CALLS windows of
+retail Black 2: whole in the hack's own builds and Overworld Encounters, one changed in both Definitive Editions (the field's
+event check, 0x0218185C), so a later Definitive Edition is read with both off (`Build.calls`, `BoundlessBlack2.callsOff`)
+until it gets a row. The native header check takes the build's ARM9 size and offset (`pk_nds_set_kit_arm9(size, offset)`, every
+core; Android's `useDsKit` neighbour and iOS's `PokeDaisyHost`, before the core starts). Tried headless on a made-up build:
+v1.1.0 with its ARM9 stored 0x100 longer at 0x1DBAC000, no row's: refused without the values, with them the lookout, PC
+anywhere, FLY to Accumula Town, the ITCM window kept, EXPAND's `widecheck` count equal to v1.1.0's on the same walk and a wild
+BOLTUND's battle with a move tapped. Not covered: a build that adds species, items or moves, changes the chart, or changes
+its save. A real new build still gets a row and fixtures of its own.
+`scripts/boundless_kit.py` is the same search in Python, writing a kit for 1.7.1 (docs/game-kits/README.md): change the two together.
 
 **GUIDE.** `scripts/gen_gen4_guide.py` writes `GuideGen4PlatinumGen.kt` / `GuideGen4HeartGoldGen.kt` from the decomps,
 numbers only: every map header's wild set (Platinum's grass with its day / night pair, HG / SS's per time of day and
