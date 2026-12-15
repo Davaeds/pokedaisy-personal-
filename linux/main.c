@@ -7048,20 +7048,24 @@ static int scan_dir(const char *dir, bool firmware, int depth, int count) {
   return count;
 }
 static int scan_roms(void) {
-  int count = 0;
-  char dirs[PATH_MAX * 2];
+  // The player's own folder, whole: its path never goes through the list's separator. The Switch's is "sdmc:/switch/...",
+  // which split at its colon and read as a firmware's folder: only games with a known code were listed, and no folder in it
+  // was opened (1.7.1's betas: Boundless Black 2 "not detected", a Discord report from six players).
+  int count = scan_dir(romsDir, false, 3, 0);
+  const char *more = getenv("POCKET_ROM_DIRS");
+  if (!more)
+    return count;
 #ifdef _WIN32
   const char *dirSep = ";";
 #else
   const char *dirSep = ":";
 #endif
-  snprintf(dirs, sizeof dirs, "%s%s%s", romsDir, getenv("POCKET_ROM_DIRS") ? dirSep : "",
-           getenv("POCKET_ROM_DIRS") ? getenv("POCKET_ROM_DIRS") : "");
+  char dirs[PATH_MAX * 2];
+  snprintf(dirs, sizeof dirs, "%s", more);
   char *save = NULL;
-  bool firmware = false;
-  // The firmware's own folders (POCKET_ROM_DIRS) as they are: they hold every other game too, and their own folders.
-  for (char *dir = strtok_r(dirs, dirSep, &save); dir; dir = strtok_r(NULL, dirSep, &save), firmware = true)
-    count = scan_dir(dir, firmware, firmware ? 0 : 3, count);
+  // The firmware's own folders as they are: they hold every other game too, and their own folders.
+  for (char *dir = strtok_r(dirs, dirSep, &save); dir; dir = strtok_r(NULL, dirSep, &save))
+    count = scan_dir(dir, true, 0, count);
   return count;
 }
 static void library_reopen(void) {

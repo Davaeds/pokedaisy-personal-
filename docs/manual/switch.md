@@ -35,8 +35,8 @@ the game list's `SETTINGS` > `LICENSES`.
 1. Download `pokedaisy.nro` from [PokeDaisy's site](https://pokedaisy.com/#download-switch).
 2. Put the SD card in your computer and copy the file to the `switch/pokedaisy/` folder on it (make the folder if it
    isn't there).
-3. Put your games in `switch/pokedaisy/DATA/roms/`: `.gb`, `.gbc`, `.gba` and `.nds` files, zipped or not. Only games
-   you dumped from your own cartridges.
+3. Put your games in `switch/pokedaisy/DATA/roms/`: `.gb`, `.gbc`, `.gba` and `.nds` files, zipped or not. Folders
+   inside it work too. Only games you dumped from your own cartridges.
 4. Put the card back, open the Homebrew Menu and start PokeDaisy.
 
 Opened from the Homebrew Menu over a game, PokeDaisy gets all the memory it can have. Opened another way it gets less,

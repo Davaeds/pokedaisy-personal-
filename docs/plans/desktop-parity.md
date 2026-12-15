@@ -103,7 +103,8 @@ docs/manual's linux.md / windows-install.md / switch.md, which list the desktop'
       look at pacing and the audio queue first.
   - [x] Why Boundless Black 2 v1.0.9 isn't listed (2026-12-13): the firmware's own folders (`POCKET_ROM_DIRS`, PortMaster)
         list a `.nds` only by a retail code's first letters, and every Boundless build is `IMWE`: `pokemon_rom` takes that
-        code whole now. The game's own folder always listed it; ask the reporter which folder theirs was in.
+        code whole now. The Switch's own folder didn't list it either (2026-12-15): its path, `sdmc:/switch/...`, was split at
+        its colon with `POCKET_ROM_DIRS`' separator and read as a firmware's folder, so no folder in it was opened either.
 - [ ] **A new version notice.** Blocked first on the version itself: `linux/pd_version.h`'s `PD_DESKTOP_VERSION` is a
       fixed `1.7.0-beta-desktop` no build updates, so there is nothing to compare a release against. The build (CI and
       `make release`) has to set it from the release's version first: the user's call. The game list checks `/api/releases/v1/releases.json` (the same JSON as
