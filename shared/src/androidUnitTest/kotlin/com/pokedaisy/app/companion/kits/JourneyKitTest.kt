@@ -53,7 +53,12 @@ class JourneyKitTest {
     fun theKitsConfigIsTheBuiltInOnes() {
         val c = GameKits.read(kitFile.readText(), official = true).matchable().first().config!!
         // movesInfo* came after 1.7.0 (a 1.7.0 kit can't set them); everything the 1.7.0 reader takes is equal.
-        assertEquals(NATIVE_JOURNEY.copy(movesInfoBase = c.movesInfoBase, movesInfoStride = c.movesInfoStride), c)
+        // handleInputChooseTarget was read after the kit's version 1 was signed, so the kit has its base's.
+        assertEquals(
+            NATIVE_JOURNEY.copy(movesInfoBase = c.movesInfoBase, movesInfoStride = c.movesInfoStride,
+                handleInputChooseTarget = c.handleInputChooseTarget),
+            c,
+        )
     }
 
     @Test

@@ -557,8 +557,6 @@ FIELD_PAIRS = [
     ("SOULGOLD_V1_2", "Pokemon SoulGold (v1.2).gba", "SOULGOLD_V1_2_1", "Pokemon SoulGold (v1.2.1).gba", {"flash": "FLASH_{B}"}),
     ("IMPERIUM", "Pokemon Emerald Imperium (v1.3.1).gba", "LAZARUS", "Pokemon Lazarus (v2.0).gba", {"": "FIELD_ITEMS_{B}", "flash": "FLASH_{B}"}),
 ]
-# Both configs have retail's address here, left from their base: not the game's, so not an answer to compare with.
-LEFT_OVER = {("gen3_evolved", "handleInputChooseTarget")}
 
 
 def check(rom_dir):
@@ -574,7 +572,7 @@ def check(rom_dir):
                                                   for k, y in v.record(name.replace("{B}", x)).items()} for x in (a, b))
         r = [0, 0, 0]
         for k, x in A.items():
-            if (a, k) in LEFT_OVER or ".flight." in k:
+            if ".flight." in k:
                 continue
             for x, y in zip(*((z if isinstance(z, list) else list(z.values()) if isinstance(z, dict) else [z]) for z in (x, B.get(k)))):
                 if not is_address(x) or not is_address(y):

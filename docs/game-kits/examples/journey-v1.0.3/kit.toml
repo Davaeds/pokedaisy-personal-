@@ -60,6 +60,7 @@ moveCursor = 0x02023544
 battlerControllerFuncs = 0x03003074
 handleInputChooseAction = 0x08068EA5
 handleInputChooseMove = 0x08067195
+handleInputChooseTarget = 0x08066BED
 completeWhenChoseItem = 0x08070985
 waitForMonSelection = 0x0807089D
 partyMenu = 0x02024B28
