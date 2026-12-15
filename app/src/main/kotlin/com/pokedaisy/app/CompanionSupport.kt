@@ -41,7 +41,7 @@ object CompanionSupport {
         val e = BestEffortStore.load(RomIdentity.sha1(rom))
             // An expansion hack the app reads by itself (ExpansionAuto): PARTIALLY SUPPORTED, no picker needed.
             ?: return if (com.pokedaisy.app.companion.data.ExpansionAuto.reads(
-                    RomArchive.romSize(rom), { off, len -> RomArchive.readAt(rom, off, len) }, { RomArchive.open(rom).use { it.readBytes() } },
+                    RomArchive.romSize(rom), { off, len -> RomArchive.readAt(rom, off, len) }, { RomArchive.readAll(rom) },
                 )) Verdict.PARTIAL else Verdict.TRYABLE
         return if (e.full) Verdict.MATCHED else Verdict.PARTIAL
     }

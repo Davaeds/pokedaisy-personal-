@@ -228,6 +228,23 @@ object RomArchive {
         return openEntry(rom, entry, format)
     }
 
+    /** The whole ROM, into an array of its own size. A stream's readBytes doubles its buffer as it goes and copies it out
+     * at the end: 96 MB for a moment for a 32 MB game, more than a 128 MB phone has left. */
+    fun readAll(rom: File): ByteArray {
+        val size = romSize(rom)
+        return open(rom).use { s ->
+            if (size !in 1..MAX_WHOLE_BYTES) return@use s.readBytes()
+            val buf = ByteArray(size.toInt())
+            val n = readFully(s, buf)
+            if (n < buf.size) return@use buf.copyOf(n)
+            val more = s.read()   // an archive whose listed size is short: the rest after all
+            if (more < 0) buf else buf + more.toByte() + s.readBytes()
+        }
+    }
+
+    /** [readAll] trusts a listed size up to here: the biggest DS cart. */
+    private const val MAX_WHOLE_BYTES = 512L * 1024 * 1024
+
     /** [rom]'s size as a ROM (an archive's ROM uncompressed); -1 if there's none. */
     fun romSize(rom: File): Long =
         if (isArchive(rom)) romEntry(rom)?.size ?: -1 else rom.length()

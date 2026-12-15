@@ -1919,7 +1919,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private fun gbFollowerIcon(dex: Int): IntArray? {
         val dir = gbFollowerIconDir() ?: return null
         val f = com.pokedaisy.app.companion.data.RomArt.dir(filesDir.toOkioPath()) / "$dir/$dex.png"
-        val bytes = runCatching { okio.FileSystem.SYSTEM.read(f) { readByteArray() } }.getOrNull() ?: return null
+        val bytes = runCatching { f.toFile().readBytes() }.getOrNull() ?: return null
         val img = com.pokedaisy.app.companion.data.RomArt.Image.decodePng(bytes) ?: return null
         return img.argb.takeIf { img.width == 16 && img.height == 32 }
     }
@@ -3114,7 +3114,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val tablesCrc = when {
             gba -> WideScreen.tablesCrc(r, crc)
             gameBoy && RomArchive.romSize(r) <= 0x200000 -> runCatching {
-                com.pokedaisy.app.companion.data.GbRandomizer.recognise(RomArchive.open(r).use { it.readBytes() })
+                com.pokedaisy.app.companion.data.GbRandomizer.recognise(RomArchive.readAll(r))
             }.getOrNull()?.let { "%08x".format(it.retailCrc) } ?: crc
             else -> crc
         }
@@ -3450,7 +3450,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val context = applicationContext
         return runCatching { RomFolder.libraryRoms(context, Prefs(context)) }.getOrDefault(emptyList()).map { file ->
             AppearanceAssets.Source(file.canonicalPath, "${file.absolutePath}|${file.length()}|${file.lastModified()}", file.name,
-                { RomIdentity.gameCode(file) }) { RomArchive.open(file).use { it.readBytes() } }
+                { RomIdentity.gameCode(file) }) { RomArchive.readAll(file) }
         }
     }
 
