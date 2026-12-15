@@ -73,6 +73,22 @@ object RomFolder {
     private fun recheck(entries: Map<String, Entry>, stands: (Entry) -> Boolean): Map<String, Entry> =
         entries.mapValues { (_, e) -> if (e.legacy || stands(e)) e else e.again() }
 
+    /**
+     * [f]'s answer, never a lasting "not a game" for a file that couldn't be read just now (a card waking up, a permission not
+     * there yet): that was kept by its size and date, so the game stayed out of the library for good. It keeps the answer it
+     * had ([before]), else its name's, and the next scan reads it again.
+     */
+    private fun answerFor(before: Entry?, size: Long, modified: Long, f: File): Entry {
+        val e = entryOf(size, modified, f)
+        return if (e.listed || canRead(f)) e else unread(before, size, modified, CompanionSupport.namedPokemon(f))
+    }
+
+    private fun unread(before: Entry?, size: Long, modified: Long, named: Boolean): Entry =
+        before?.takeIf { it.size == size && it.modified == modified }?.again()
+            ?: Entry(size, modified, false, pokemon = named, legacy = true)
+
+    private fun canRead(f: File): Boolean = runCatching { f.inputStream().use { it.read() >= 0 } }.getOrDefault(false)
+
     private fun entryOf(size: Long, modified: Long, f: File): Entry {
         val e = verdictEntry(size, modified, f)
         if (e.kit) return e
@@ -223,7 +239,7 @@ object RomFolder {
             val modified = f.lastModified()
             val cached = old[f.absolutePath]?.takeIf { it.size == size && it.modified == modified && !it.legacy }
             fresh[f.absolutePath] = cached
-                ?: entryOf(size, modified, f)
+                ?: answerFor(old[f.absolutePath], size, modified, f)
             // A long scan keeps what it has checked so far: closed halfway, the next one starts from there, and the
             // library lists the games already checked meanwhile.
             if (cached == null && System.nanoTime() - savedAt > PARTIAL_SAVE_NANOS) {
@@ -233,6 +249,9 @@ object RomFolder {
             }
             onProgress(i + 1, candidates.size)
         }
+        // For a bug report about games that went missing: what there was and what became of it, never a file's name.
+        android.util.Log.i(Diagnostics.TAG, "scan: " + summary(fresh.map { (path, e) -> path to line(path, e).substringAfterLast('\t') }) +
+            " | folders=${roots.size} unreadable=${unread.size} all files access=${StorageAccess.hasAllFilesAccess(context)}")
         // Imported ROMs' verdicts ([checkImported]) live in the same cache, and so do an unreadable folder's.
         for ((path, e) in old) if (roots.none { under(path, it.path) }) fresh.putIfAbsent(path, e)
         save(context, fresh)
@@ -258,11 +277,21 @@ object RomFolder {
             val size = f.length()
             val modified = f.lastModified()
             if (old[f.absolutePath]?.let { it.size == size && it.modified == modified && !it.legacy } == true) continue
-            fresh[f.absolutePath] = entryOf(size, modified, f)
+            fresh[f.absolutePath] = answerFor(old[f.absolutePath], size, modified, f)
             changed = true
         }
         if (changed) save(context, fresh)
     }
+
+    /** A scan's answers counted by file type ("nds 4: 3x1 1xU?"), for the log: the codes are [line]'s. */
+    internal fun summary(answers: List<Pair<String, String>>): String =
+        answers.groupBy { it.first.substringAfterLast('.', "").lowercase() }.toSortedMap().entries.joinToString(", ") { (ext, of) ->
+            "$ext ${of.size}: " + of.groupingBy { it.second }.eachCount().toSortedMap().entries.joinToString(" ") { (code, n) -> "${n}x$code" }
+        }.ifEmpty { "no games" }
+
+    /** The cache line a file that couldn't be read gets, for tests: [before] is its line from the scan before, if any. */
+    internal fun unreadLine(before: String?, path: String, size: Long, modified: Long, named: Boolean): String =
+        line(path, unread(before?.let { parseCache(listOf(SUPPORTED, BLOCKED, it)).values.single() }, size, modified, named))
 
     /** Paths the cache knows the second screen can't read - cheap, never reads a ROM. */
     fun unsupported(context: Context): Set<String> =

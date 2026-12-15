@@ -116,4 +116,19 @@ class RomFolderTest {
         assertEquals(setOf("/r/Hack.gba", "/r/Retail.gba"), RomFolder.listedPathsAsWritten(lines))
         assertEquals(setOf("/r/Retail.gba"), RomFolder.cachedPaths(lines + "#blocked\t" + com.pokedaisy.app.companion.data.BlockedGames.stamp))
     }
+
+    /** A file that couldn't be read is read again by the next scan, and keeps the place it had. */
+    @Test fun aGameThatCouldNotBeReadIsAskedAgain() {
+        val p = "/r/Game.nds"
+        assertEquals("$p\t10\t20\t1?", RomFolder.unreadLine("$p\t10\t20\t1", p, 10, 20, named = false))
+        assertEquals("$p\t10\t20\tN?", RomFolder.unreadLine(null, p, 10, 20, named = true))
+        assertEquals("$p\t10\t20\tU?", RomFolder.unreadLine(null, p, 10, 20, named = false))
+        // Another file since (its size changed): the old answer isn't its.
+        assertEquals("$p\t11\t20\tU?", RomFolder.unreadLine("$p\t10\t20\t1", p, 11, 20, named = false))
+        assertEquals(emptySet<String>(), RomFolder.cachedPaths(listOf("$p\t10\t20\tU?")))
+    }
+
+    @Test fun theLogsSummaryCountsByTypeWithoutNames() {
+        assertEquals("3ds 2: 2x1, nds 3: 1x1 2xU?", RomFolder.summary(listOf("/r/a.nds" to "U?", "/r/b.3ds" to "1", "/r/c.NDS" to "1", "/r/d.3ds" to "1", "/r/e.nds" to "U?")))
+    }
 }
