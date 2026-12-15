@@ -48,6 +48,7 @@
 #include "pd_library.h"
 #include "pd_library_internal.h"
 #include "pd_menu.h"
+#include "pd_romart.h"
 #include "pd_save.h"
 #include "pd_settings.h"
 #include "pd_tables.h"
@@ -2324,7 +2325,7 @@ static const uint32_t DS_RETAIL[] = {
 };
 
 static bool ds_retail(const unsigned char *head) {
-  const uint32_t crc = pd_bug_crc32(head, 0x160);
+  const uint32_t crc = pd_crc32(head, 0x160);
   for (size_t i = 0; i < sizeof DS_RETAIL / sizeof *DS_RETAIL; i++)
     if (DS_RETAIL[i] == crc)
       return true;
