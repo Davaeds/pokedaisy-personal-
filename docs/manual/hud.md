@@ -80,7 +80,11 @@ From the top screen's Settings the row says to open it in a game: the HUD needs 
 
 ## On Linux and in other launchers
 
-When PokeDaisy runs as a libretro core (the [Linux program](linux.md), plorpOS, the NXRedux collection, RetroArch), the
+PokeDaisy's own program for [Linux](linux.md), Windows and the Mac draws the HUD for your screen: the same pictures, counts and
+button names as in the app, sharp at any window size. On a small screen, like a 640x480 handheld's, the parts are a little
+smaller and the `COMPANION` button is just its arrow, so your whole party still fits.
+
+When PokeDaisy runs as a libretro core in another program (plorpOS, the NXRedux collection, RetroArch), the
 HUD is drawn in the game's own pixels, and the screen shows those several times larger. So at `SMALL` and `NORMAL` it's
 drawn at about half the app's size (half of `LARGE`'s): smaller pictures of your party and Poké Balls, small numbers,
 and buttons with their pictures but no names. `LARGE` draws it at full size, with the names on the buttons. Every
@@ -97,6 +101,12 @@ The bar above the game shows the place, the next leader with the level to reach,
 catches here, your badges and your money, or in a battle your best move and a hint for catching. Click a Pokémon on
 the left for its summary, the left side for `PARTY`, and the right side for `MAP` (`BATTLE` in a battle). `EXPAND`
 waits while `WINGS` shows. The wings take clicks and taps; a controller's cursor doesn't reach them yet.
+
+On a 3DS, `WINGS` is in `SETTINGS` > `HUD` > `LAYOUT` too. The game shows on the top screen at its own size, pixel for
+pixel, with your party on the left and the area on the right: the minimap, your catches, the wild Pokémon here (the ones
+you haven't caught are faded) and your balls. In a battle the right side shows the foe, what it's weak to, and how each
+of your moves does against it. Beside a GBA game there's less room, so your party shows levels and HP without names.
+`VIEW` waits while `WINGS` is on.
 
 `HEAL` works there in the GBA games that have `HEAL THE PARTY`, once that's on and `HEAL` is on in `HUD`'s list. It asks by waiting for a
 second press: press `HEAL`, then press it again within three seconds. `WILD` opens the companion's `GUIDE` on `HERE`

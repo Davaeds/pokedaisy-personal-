@@ -279,7 +279,7 @@ DsRect pipInset;
 // This host draws the HUD over the whole picture and cannot move its buttons as the Linux core's HUD does, so PICTURE IN
 // PICTURE's touch screen sits above the HUD's bottom-right row rather than over it: that share of the height. A battle has
 // no HUD, and the corner is the app's place for it (higher up it would cover a Pokemon's HP).
-double pip_clear() { return overlay_battle() ? 0.0 : 0.19; }
+double pip_clear() { return overlay_battle() ? 0.0 : overlay_hud_clear(); }
 
 // Whether the touch screen floats in this frame: the game wants it, R2 floated it, or a held menu's page is on it. With
 // PICTURE IN PICTURE a battle's panel is already in the inset.
@@ -1093,8 +1093,21 @@ void update_touch(bool overlayOnly)
             on_panel = arrangement.touch.contains(px, py);
     }
     // The overlay first, where its own picture is what the frontend shows: a click on the HUD or the quick menu.
-    if (!on_panel && overlay_pointer(page ? modelX : (int) ((long) (nx + 0x7FFF) * presentedW / 0xFFFE),
-                        page ? modelY : (int) ((long) (ny + 0x7FFF) * presentedH / 0xFFFE), down)) {
+    const int ox = page ? modelX : (int) ((long) (nx + 0x7FFF) * presentedW / 0xFFFE);
+    const int oy = page ? modelY : (int) ((long) (ny + 0x7FFF) * presentedH / 0xFFFE);
+    int hx = ox, hy = oy;
+    struct pd_hud_pointer at;
+    if (overlay_hud_windowed()) {
+        hx = hy = -1;
+        if (!page && env_cb && env_cb(PD_ENV_GET_HUD_POINTER, &at)) {
+            hx = at.x + 0x7FFF;
+            hy = at.y + 0x7FFF;
+        }
+    } else if (!page && hudHost && env_cb && env_cb(PD_ENV_GET_HUD_POINTER, &at)) {
+        hx = (int) ((long) (at.x + 0x7FFF) * presentedW / 0xFFFE);
+        hy = (int) ((long) (at.y + 0x7FFF) * presentedH / 0xFFFE);
+    }
+    if (!on_panel && overlay_pointer(ox, oy, down, hx, hy)) {
         pk_ndsm_touch(false, 0, 0);
         return;
     }
@@ -1570,7 +1583,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info* game)
     probe.active = PD_ENV_PROBE;
     hudHost = env_cb && env_cb(PD_ENV_SET_HUD, &probe) && probe.active == 1;
     overlay_ff_steady_host(steadyMusic.connect(env_cb));
-    overlay_hud_host(hudHost);
+    overlay_hud_host(hudHost, env_cb);
     pd_companion ask {};
     ask.active = PD_ENV_PROBE;
     companionHost = env_cb && env_cb(PD_ENV_SET_COMPANION, &ask) && ask.active == 1;

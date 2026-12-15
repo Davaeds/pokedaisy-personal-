@@ -69,6 +69,7 @@
 #include "pd_ui.h"
 #include "pd_ui_internal.h"
 #include "pd_wings.h"
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1588,6 +1589,8 @@ static bool hudFocus, hudShown;
 /* The frontend draws the field HUD itself (PD_ENV_SET_HUD): a ZOOM step's canvas is scaled to the window, and a HUD
  * blended into it would be resampled with the picture, soft at 1x and sharp only at 2x. */
 static bool hudHost, hudNativeOn;
+static int hudNativePx; // the window's pixels a HUD pixel gets (PD_ENV_GET_HUD_ROOM): 0 = the old picture over the box
+static int hudBox[4];   // the box the host puts it in, on the canvas
 // The companion as a window over the running game, for a frontend that shows one (PD_ENV_SET_COMPANION: the Linux /
 // Windows host): its own picture, sized for the window (pd_companion_size), the game's canvas under it, dimmed.
 static bool companionHost;
@@ -1600,6 +1603,7 @@ static struct pd_front_rows frontRows;
 static int frontPress = -1;
 static int hudNativePct; // SIZE the picture goes over the box for: 100 the whole box, 50 its four corners
 static uint32_t *hudPixels;
+static const uint32_t *hudSent; // the picture last drawn: hudPixels, or draw_hud_window's
 static uint32_t hudDrawnKey;
 static int hudW, hudH;
 static int hudFieldFrames;
@@ -2307,6 +2311,57 @@ static int wings_hit_at(int x, int y) {
   return -1;
 }
 
+static bool hud_pick_crowded(void *ctx, const struct hud_fit *f) {
+  struct hud_state h = *(const struct hud_state *)ctx;
+  h.compact = f->compact;
+  h.mini = false;
+  return hud_crowded(&game, &snap, &h, &settings, f->w);
+}
+
+/* The HUD drawn for the window, for a host that can say how many of its pixels there are: the app's full-size parts at the
+ * finest whole size that suits the screen, where the canvas (the game's own pixels) only has room for the mini HUD. */
+static bool draw_hud_window(int x, int y, int w, int h) {
+  struct pd_hud_room room = {x, y, w, h, 0, 0};
+  if (!hudHost || !realEnv || !realEnv(PD_ENV_GET_HUD_ROOM, &room) || room.out_w < 160 || room.out_h < 144)
+    return false;
+  static size_t cap;
+  static uint32_t *px;
+  const struct hud_fit fit = hud_fit_window(room.out_w, room.out_h, settings.hudSize, hud_pick_crowded, &hudState);
+  const size_t need = (size_t)fit.w * fit.h;
+  if (need > cap) {
+    uint32_t *more = realloc(px, need * sizeof *px);
+    if (!more)
+      return false;
+    px = more;
+    cap = need;
+    hudDrawnKey = 0;
+  }
+  hudState.mini = false;
+  hudState.compact = fit.compact;
+  const uint32_t key = hud_key(&game, &snap, &hudState, &settings) ^ (uint32_t)(fit.w * 65599 + fit.h) ^ 0x80000000u;
+  if (key != hudDrawnKey || fit.w != hudW || fit.h != hudH || hudSent != px) {
+    struct pd_canvas hc;
+    pd_canvas_init(&hc, fit.w, fit.h, px);
+    hudShown = hud_draw(&hc, &game, &snap, &hudState, &settings, &hudHits);
+    quick_finish(&hc);
+    hudDrawnKey = key;
+    hudW = fit.w;
+    hudH = fit.h;
+    hudSent = px;
+  }
+  hudState.compact = false;
+  hudBox[0] = x, hudBox[1] = y, hudBox[2] = w, hudBox[3] = h;
+  // PD_ENV_GET_HUD_POINTER is on the picture as the host places it: the whole canvas is the HUD's (hud_hit_at).
+  hudOx = hudOy = 0;
+  hudTW = CW;
+  hudTH = CH;
+  hudPct = hudNativePct = 100;
+  hudScale = 1;
+  hudNativePx = fit.px;
+  hudNativeOn = hudShown;
+  return true;
+}
+
 /* The HUD over the game's own picture, a canvas pixel a game pixel: SIZE picks the mini HUD (SMALL, NORMAL) or the full
  * one (LARGE). */
 static void draw_hud(void) {
@@ -2322,6 +2377,8 @@ static void draw_hud(void) {
     ay = (CH - ah) / 2;
     base = panelW && want_zoom() > 0 && !companion;
   }
+  if (draw_hud_window(ax, ay, aw, ah))
+    return;
   // SMALL / NORMAL: the mini HUD (a core's canvas is the game's own pixels, shown 3x to 6x); LARGE: the full one.
   hudState.mini = settings.hudSize != PD_HUD_LARGE;
   int scale = canvasScale;
@@ -2338,7 +2395,7 @@ static void draw_hud(void) {
   if (!hudPixels)
     return;
   uint32_t key = hud_key(&game, &snap, &hudState, &settings) ^ (uint32_t)(w * 65599 + hh);
-  if (key != hudDrawnKey || w != hudW || hh != hudH) {
+  if (key != hudDrawnKey || w != hudW || hh != hudH || hudSent != hudPixels) {
     struct pd_canvas hc;
     pd_canvas_init(&hc, w, hh, hudPixels);
     hudShown = hud_draw(&hc, &game, &snap, &hudState, &settings, &hudHits);
@@ -2346,6 +2403,7 @@ static void draw_hud(void) {
     hudDrawnKey = key;
     hudW = w;
     hudH = hh;
+    hudSent = hudPixels;
   }
 
   // A host that draws the HUD itself (PD_ENV_SET_HUD: the Linux / Windows host) gets it at the window's corners when the
@@ -2357,6 +2415,8 @@ static void draw_hud(void) {
     hudOx = hudOy = 0;
     hudTW = CW;
     hudTH = CH;
+    hudBox[0] = hudBox[1] = 0, hudBox[2] = CW, hudBox[3] = CH;
+    hudNativePx = 0;
     hudPct = settings.hudSize == PD_HUD_SMALL ? 50 : 100;
     hudScale = 1;
     // A frontend that draws it takes the picture at its own size instead: the same quarters, each drawn once to the
@@ -3082,6 +3142,41 @@ static void steady_tick(bool ff, double runs) {
   // Waiting for a clip that's coming: silence through FF, as the app (never the song sped up halfway).
   audioQuiet = ff && (settings.ffMusicOff || (songKey && songState == 0 && !play));
 }
+/* What the frontend hears comes from the game, the clip or silence, and armGBA's sound sits on a constant level of its own:
+ * each change of source starts from the last sample heard and eases off over about 10 ms, so FF's start and end don't
+ * click. */
+enum sound_source { SOUND_GAME, SOUND_CLIP, SOUND_SILENCE };
+static size_t sound_out(enum sound_source source, const int16_t *d, size_t frames) {
+  static enum sound_source was;
+  static int last[2];
+  static float ease[2];
+  if (!frames)
+    return 0;
+  if (source != was) {
+    was = source;
+    for (int c = 0; c < 2; c++)
+      ease[c] = (float)(last[c] - d[c]);
+  }
+  last[0] = d[2 * frames - 2];
+  last[1] = d[2 * frames - 1];
+  if (fabsf(ease[0]) < 1 && fabsf(ease[1]) < 1)
+    return realAudio(d, frames);
+  int16_t out[2 * 512];
+  for (size_t done = 0; done < frames;) {
+    const size_t n = frames - done > 512 ? 512 : frames - done;
+    for (size_t i = 0; i < n; i++)
+      for (int c = 0; c < 2; c++) {
+        const int v = d[2 * (done + i) + c] + (int)ease[c];
+        out[2 * i + c] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+        ease[c] *= 0.99f;
+      }
+    last[0] = out[2 * n - 2];
+    last[1] = out[2 * n - 1];
+    realAudio(out, n);
+    done += n;
+  }
+  return frames;
+}
 /* The clip's next [n] stereo frames from where the song is, into the frontend. */
 static void steady_play(size_t frames) {
   steadyCarry += (double)frames / steadyRuns;
@@ -3096,7 +3191,7 @@ static void steady_play(size_t frames) {
       out[2 * i] = songClip.pcm[2 * at];
       out[2 * i + 1] = songClip.pcm[2 * at + 1];
     }
-    realAudio(out, k);
+    sound_out(SOUND_CLIP, out, k);
     n -= k;
   }
 }
@@ -3111,11 +3206,11 @@ static size_t quiet_audio(const int16_t *d, size_t frames) {
   if (songKey)
     songPos += frames; // the song goes on at the game's own pace
   if (!audioQuiet)
-    return realAudio(d, frames);
+    return sound_out(SOUND_GAME, d, frames);
   static const int16_t zeros[2 * 1024];
   for (size_t done = 0; done < frames;) {
     size_t n = frames - done > 1024 ? 1024 : frames - done;
-    realAudio(zeros, n);
+    sound_out(SOUND_SILENCE, zeros, n);
     done += n;
   }
   return frames;
@@ -5178,6 +5273,10 @@ static void hud_press(int id) {
     ui.mapPage = -1;
   } else if (id == HUD_BALLS || id == HUD_REPEL || id == HUD_BAG) {
     ui.tab = PD_TAB_BAG;
+    ui.bagPocket = id == HUD_BALLS ? pd_ui_bag_tab_of(&game, &snap, PD_POCKET_BALLS) : 0; // the balls: their own pocket
+    ui.bagSelected = -1;
+    ui.bagDetails = false;
+    ui.bagScroll = 0;
   } else if (id == HUD_WILD) {
     ui.tab = PD_TAB_GUIDE;
     ui.guidePage = 0;
@@ -5246,6 +5345,7 @@ static void wings_press(int id) {
  * where it is, where it went down, and last frame's state. */
 static bool touchDown, touchWas;
 static int touchX, touchY, touchX0, touchY0;
+static int hudPtrX, hudPtrY, hudPtrX0, hudPtrY0; // the same on the HUD's own place (PD_ENV_GET_HUD_POINTER)
 /* The GBA Quick Menu's logical size: the same on-screen size in every view, the companion's (on the Brick a menu pixel is
  * three of the panel's, as in the Game Boy core's menu and ZOOM OUT). The frontend fits the canvas to the panel, so the
  * menu is the canvas shrunk by (companion's panel scale) / (this canvas's panel scale): ZOOM OUT's 341x256 is drawn 1:1,
@@ -5281,9 +5381,21 @@ static void touch_poll(void) {
   touchY = (int)((y + 0x7fff) * (long)CH / 0xfffe);
   touchX = touchX < 0 ? 0 : touchX >= CW ? CW - 1 : touchX;
   touchY = touchY < 0 ? 0 : touchY >= CH ? CH - 1 : touchY;
+  struct pd_hud_pointer at;
+  if (hudNativeOn && realEnv && realEnv(PD_ENV_GET_HUD_POINTER, &at)) {
+    hudPtrX = (int)((at.x + 0x7fff) * (long)CW / 0xfffe);
+    hudPtrY = (int)((at.y + 0x7fff) * (long)CH / 0xfffe);
+    hudPtrX = hudPtrX < 0 ? 0 : hudPtrX >= CW ? CW - 1 : hudPtrX;
+    hudPtrY = hudPtrY < 0 ? 0 : hudPtrY >= CH ? CH - 1 : hudPtrY;
+  } else {
+    hudPtrX = touchX;
+    hudPtrY = touchY;
+  }
   if (!touchWas) {
     touchX0 = touchX;
     touchY0 = touchY;
+    hudPtrX0 = hudPtrX;
+    hudPtrY0 = hudPtrY;
   }
 }
 static bool touch_tapped(void) { return touchWas && !touchDown; }
@@ -5559,8 +5671,8 @@ RETRO_API void retro_run(void) {
     } else
       pressedKeys |= 1u << B;
   } else if (touch_tapped() && !quickOpen && !companion && hudShown && !compDimHeld) { // not the click that closed the window
-    int id = hud_hit_at(touchX0, touchY0);
-    if (id >= 0 && id == hud_hit_at(touchX, touchY)) {
+    int id = hud_hit_at(hudPtrX0, hudPtrY0);
+    if (id >= 0 && id == hud_hit_at(hudPtrX, hudPtrY)) {
       hudFocus = false;
       hudState.focus = -1;
       hud_press(id);
@@ -6720,12 +6832,15 @@ RETRO_API void retro_run(void) {
     struct pd_hud hud;
     memset(&hud, 0, sizeof hud);
     if (hudNativeOn) {
-      hud.pixels = hudPixels;
+      hud.pixels = hudSent;
       hud.src_w = hudW;
       hud.src_h = hudH;
-      hud.w = CW;
-      hud.h = CH;
+      hud.x = hudBox[0];
+      hud.y = hudBox[1];
+      hud.w = hudBox[2];
+      hud.h = hudBox[3];
       hud.pct = hudNativePct;
+      hud.px = hudNativePx;
       hud.active = 1;
     }
     realEnv(PD_ENV_SET_HUD, &hud);

@@ -39,6 +39,8 @@ struct pd_hud {
   int x, y, w, h;         /* the HUD's box in the core's canvas (the 1x top screen's place at every ZOOM step) */
   int pct;                /* 100: the picture over the whole box. 50: each quarter at its own corner, a quarter of the box */
   int active;
+  int px;                 /* > 0: drawn for the window (PD_ENV_GET_HUD_ROOM), each HUD pixel this many of the window's, in
+                           * the middle of the box; pct is then unused. 0: the picture stretched over the box */
 };
 
 /* The companion as a window over the running game (the app's COMPANION VIEW > WINDOW on one screen): the core keeps the
@@ -228,6 +230,22 @@ struct pd_screens {
 /* The host's own save state from the core's quick menu. [data] is an int: 0 = true while there's one to load, 1 = save it,
  * 2 = load it (after this frame, with the host's notice). A NULL [data] is the probe. */
 #define PD_ENV_HOST_STATE 0x2001F
+
+/* The mouse / finger over the HUD the host draws (PD_ENV_SET_HUD): where it is on the canvas as that HUD is placed, in
+ * RETRO_DEVICE_POINTER's units (-0x7FFF .. 0x7FFF). Not always where RETRO_DEVICE_POINTER says: under the status bar the
+ * HUD keeps to the window while the game's picture runs past its bottom edge. False: the two are the same place. */
+#define PD_ENV_GET_HUD_POINTER 0x20020
+struct pd_hud_pointer {
+  int x, y;
+};
+/* How many of the window's own pixels a box of the core's canvas gets for the HUD (what the status bar covers and what runs
+ * past the window left out), so a core can draw its HUD for the window, not for the game's few pixels: [data] is a
+ * pd_hud_room, w x h on the canvas in, out_w x out_h back. False: nothing drawn yet, or a host that can't say. */
+#define PD_ENV_GET_HUD_ROOM 0x20021
+struct pd_hud_room {
+  int x, y, w, h;
+  int out_w, out_h;
+};
 enum { PD_SIDE_BARS_DEFAULT, PD_SIDE_BARS_BLACK, PD_SIDE_BARS_PICTURES };
 struct pd_side_bars {
   int mode;        /* PD_SIDE_BARS_* */
