@@ -17,6 +17,12 @@ const struct pd_party_layout pd_party_layout_vanilla = {
     .plainBox = 0x20, .plainSpeciesMask = 0xFFFF, .plainItemMask = 0xFFFF, .hpBits = 16, .statusMask = 0xFFFFFFFFu,
     .hasStats = true, .natureModifier = true, .nicknameOff = 0x08, .nicknameLen = 10,
 };
+// Odyssey's and Crystal Advance Redux's: a changed nature in the sheen byte (SHEEN_NATURE_PARTY_MON).
+const struct pd_party_layout pd_party_layout_sheen_nature = {
+    .size = 100, .status = 0x50, .level = 0x54, .hp = 0x56, .maxHp = 0x58, .flags = 0x13, .eggMask = 0x04,
+    .plainBox = 0x20, .plainSpeciesMask = 0xFFFF, .plainItemMask = 0xFFFF, .hpBits = 16, .statusMask = 0xFFFFFFFFu,
+    .hasStats = true, .natureModifier = true, .natureInSheen = true, .nicknameOff = 0x08, .nicknameLen = 10,
+};
 // struct BattlePokemon layouts (Gen3Mon.kt): retail's / CFRU's, pokeemerald-expansion's and the hacks' variants of it.
 const struct pd_battle_layout pd_battle_layout_vanilla = {
     .size = 88, .species = 0, .moves = 12, .type1 = 33, .type2 = 34, .pp = 36, .hp = 40, .level = 42,

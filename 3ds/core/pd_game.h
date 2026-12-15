@@ -95,6 +95,7 @@ struct pd_party_layout {
     bool eggInIvWord;       // the egg flag is the IV word's bit 30
     bool hasStats;          // IVs / EVs / nature / stats come out right from these offsets
     bool natureModifier;    // expansion's Mints: +0x12's bits above the language are XORed into the nature
+    bool natureInSheen;     // a changed nature in the EV substruct's last byte, 0 = as born (Odyssey, Crystal Advance Redux)
     int nicknameOff, nicknameLen;
     bool rowe;              // R.O.W.E.'s bit-packed struct (no substructs, no IVs, no held item)
     bool eliteRedux;        // Elite Redux's bit-packed struct (no substructs; IVs all 31)
@@ -109,7 +110,7 @@ struct pd_party_layout {
 };
 extern const struct pd_party_layout pd_party_layout_vanilla, pd_party_layout_quetzal, pd_party_layout_soulgold, pd_party_layout_soulgold_v121,
     pd_party_layout_team_rocket, pd_party_layout_rowe, pd_party_layout_rogue, pd_party_layout_elite_redux,
-    pd_party_layout_monomyth;
+    pd_party_layout_monomyth, pd_party_layout_sheen_nature;
 
 // USE on a Pokémon, GIVE and TAKE (the app's PartyItemFns, gamedata's PARTY_ITEMS_* records).
 struct pd_party_fns {

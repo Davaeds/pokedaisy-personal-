@@ -5181,6 +5181,7 @@ val NATIVE_MONOMYTH_V1_2 = NATIVE_MONOMYTH.copy(
 // tables were (find a still-byte-identical helper function, read its literal
 // pool) rather than guessing again.
 val NATIVE_ODYSSEY = NATIVE_FIRERED_REV0.copy(
+    partyMonLayout = SHEEN_NATURE_PARTY_MON, // a changed nature in the sheen byte (its GetNature)
     // FOE TEAM: gEnemyParty at FireRed rev 1's address, checked against `odyssey_battle` (its foe battler's species and level).
     enemyParty = 0x0202402CL,
     // BOXES: vanilla's 14 boxes, plaintext like its party (SendMonToPC headless into boxes 1 and 14: `odyssey_boxes`).
@@ -6896,6 +6897,7 @@ val NATIVE_CLOVER = NATIVE_ULTRA_VIOLET.copy(
 // its fixtures are a new game played headless (the party and bag given by the game's own script commands, saved in game).
 // No DEX or GUIDE yet: its Pokédex keeps 753 species past FireRed's flag bytes, not mapped.
 val NATIVE_CRYSTAL_ADVANCE_REDUX = NATIVE_ULTRA_VIOLET.copy(
+    partyMonLayout = SHEEN_NATURE_PARTY_MON, // a changed nature in the sheen byte (its GetNature)
     monIconTable = 0x0948F6A0L,
     monIconPaletteIndices = 0x08B204E8L,
     itemIconTable = 0x09E31D00L,

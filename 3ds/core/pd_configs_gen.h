@@ -4701,7 +4701,7 @@ static const struct pd_config PD_CONFIG_SWORD_SHIELD = {
 static const struct pd_config PD_CONFIG_ODYSSEY = {
     .itemDescs = &(const struct pd_item_descs){ .base = 138260520, .stride = 44, .descOff = 20, .idOff = 14 },
     .playerParty = 0x02024284,
-    .partyLayout = &pd_party_layout_vanilla,
+    .partyLayout = &pd_party_layout_sheen_nature,
     .playerPartyCount = 0x02024029,
     .speciesMask = 0xFFFF,
     .moveMask = 0xFFFF,

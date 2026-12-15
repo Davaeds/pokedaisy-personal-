@@ -279,6 +279,7 @@ val LEGACY_NATIVE_RADICAL_RED_V4_1 = LEGACY_NATIVE_FIRERED_REV0.copy(
 // tables were (find a still-byte-identical helper function, read its literal
 // pool) rather than guessing again.
 val LEGACY_NATIVE_ODYSSEY = LEGACY_NATIVE_FIRERED_REV0.copy(
+    partyMonLayout = SHEEN_NATURE_PARTY_MON,
     enemyParty = 0x0202402CL,
     pokemonStoragePtr = 0x03005010L, pcStorage = PLAIN_PC_STORAGE,
     pokedex = POKEDEX_ODYSSEY, guideTables = GUIDE_TABLES_ODYSSEY, itemDescs = vanillaItems(0x083DB028L),
