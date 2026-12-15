@@ -142,10 +142,10 @@ Java_com_pokedaisy_app_MgbaCore_pkFinishSave(JNIEnv* env, jobject thiz, jint max
     return pk_api_finish_save(maxFrames);
 }
 
-/** The GBA game has crashed (pk_api_game_crashed). */
+/** The game has crashed (pk_api_game_crashed; a DS game: pk_nds_game_crashed). */
 JNIEXPORT jint JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkGameCrashed(JNIEnv* env, jobject thiz) {
-    return pk_nds_active() ? 0 : pk_api_game_crashed();
+    return pk_nds_active() ? pk_nds_game_crashed() : pk_api_game_crashed();
 }
 
 /** Nothing the game saves reaches its file: it opened read-only, or none can be made there. */

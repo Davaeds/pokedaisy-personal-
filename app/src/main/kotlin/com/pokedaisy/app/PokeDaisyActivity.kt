@@ -3218,6 +3218,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                     } else showHud(tr("The picture seems stuck. SETTINGS > SEND A BUG REPORT helps us fix it."), 6000)
                 }
             }
+            onGameCrashed = { line ->
+                Diagnostics.pictureProblem(line)
+                runOnUiThread {
+                    if (!isFinishing) showHud(tr("The game itself has crashed. Load a save state, or pick RESTART GAME in SETTINGS."), 8000)
+                }
+            }
             if (BuildConfig.DEBUG) audioTapDir = getExternalFilesDir("debug")
             this.gba = gba
             if (gba || nds) playback.bindLastBall(

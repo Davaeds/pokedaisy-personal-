@@ -149,8 +149,31 @@ void harvestBatteryResult()
 
 void onStop(PkNdsHost*, int reason) { LOGI("DS stopped (reason %d)", reason); }
 
+// The game has crashed: its ARM9 runs off into addresses with no code in them, which melonDS says at every step (46,000
+// lines in a bug report's log, the useful ones pushed out of it), or it stands in the abort handler for good after one bad
+// read or jump (its mode at each frame's end: never seen in play, every frame after a crash). Counted while the player's
+// DS runs a frame, not STEADY's copy of it. Emu thread.
+bool inFrame;
+unsigned badJumps;          // ...in this frame
+int crashFrames;            // frames in a row with one, or ending in the abort handler
+constexpr u32 CPU_MODE_ABORT = 0x17;
+constexpr int CRASH_FRAMES = 30;
+int framesSinceStart;       // ...since the start or the last state load
+bool crashedAtStart;        // it was crashed within a second of that
+constexpr int START_FRAMES = 60;
+unsigned badJumpLines;      // said so far: the first few, then every time their number is a power of two
+
+bool lostItsWay(const char* msg)
+{
+    if (!strstr(msg, "PC in non executable region")) return false;
+    if (inFrame && strncmp(msg, "ARMv5", 5) == 0) badJumps++;
+    const unsigned n = ++badJumpLines;
+    return n > 4 && (n & (n - 1)) != 0;
+}
+
 void onLog(int level, const char* msg)
 {
+    if (lostItsWay(msg)) return;
 #ifdef __ANDROID__
     if (level >= Platform::Warn) __android_log_print(level >= Platform::Error ? ANDROID_LOG_ERROR : ANDROID_LOG_WARN, LOG_TAG, "%s", msg);
 #else
@@ -403,6 +426,9 @@ bool pk_ndsm_init(const char* romPath, const char* savePath, int sampleRate)
 
 void pk_ndsm_deinit(void)
 {
+    crashFrames = 0;
+    framesSinceStart = 0;
+    badJumpLines = 0;
     if (!ds) return;
     if (ds->nds) {
         pk_nds_call_cancel(ds->nds, ds->field);
@@ -501,7 +527,13 @@ static void runFrame(bool flushSave, bool releaseMemLock)
         pk_nds_field_foreign_props(ds->field, mainRead32, mainWrite32, 1);
     // ...and the margins' ground fill (pk_nds_wide.cpp), tried on HeartGold / SoulSilver and Platinum only.
     pk_nds_wide_ground_fill(ds->field && ds->field->gen == 0);
+    inFrame = true;
+    badJumps = 0;
     nds->RunFrame();
+    inFrame = false;
+    crashFrames = badJumps || (nds->ARM9.CPSR & 0x1F) == CPU_MODE_ABORT ? crashFrames + 1 : 0;
+    if (framesSinceStart <= START_FRAMES) framesSinceStart++;
+    if (crashFrames == 1) crashedAtStart = framesSinceStart <= START_FRAMES;
     pk_nds_field_foreign_props(ds->field, mainRead32, mainWrite32, 0);
     int fb = nds->GPU.FrontBuffer;
     // GPU mode: the framebuffers hold the 2D lines for the compositor; the screens come from it (below).
@@ -611,6 +643,8 @@ void pk_ndsm_set_audio_rate(double rate)
     // Output samples per emulated second = OutputSampleRate / skew.
     if (ds && rate > 0) ds->nds->SPU.SetOutputSkew(ds->sampleRate / rate);
 }
+
+int pk_ndsm_game_crashed(void) { return !ds || crashFrames < CRASH_FRAMES ? 0 : crashedAtStart ? 2 : 1; }
 
 bool pk_ndsm_save_read_only(void) { return ds && ds->saveBlocked; }
 
@@ -737,6 +771,8 @@ static bool loadStateBytes(const u8* data, size_t len, bool keepSave)
     pk_nds_call_disarm_loaded(ds->nds, ds->field);
     pk_nds_call_reset();
     pk_nds_field_reset_wild();
+    crashFrames = 0;
+    framesSinceStart = 0;
     if (!keepSave) {
         // The state put its save memory back: the file follows, as on the GBA.
         ds->battery.update(ds->nds->GetNDSSave(), ds->nds->GetNDSSaveLength());

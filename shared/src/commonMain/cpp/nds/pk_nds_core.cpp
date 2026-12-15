@@ -108,6 +108,8 @@ bool pk_nds_active(void) { return pk_ndsd_active() || pk_ndsb_active() || pk_nds
 
 void pk_nds_set_clock_offset(int64_t seconds) { pk_ndsm_set_clock_offset(seconds); }
 
+int pk_nds_game_crashed(void) { return pk_ndsm_game_crashed(); }
+
 #define PK_NDS_DISPATCH(ret, name, params, args) \
     ret pk_nds_##name params \
     { \
@@ -143,6 +145,8 @@ void pk_nds_deinit(void) { pk_ndsm_deinit(); }
 bool pk_nds_active(void) { return pk_ndsm_active(); }
 
 void pk_nds_set_clock_offset(int64_t seconds) { pk_ndsm_set_clock_offset(seconds); }
+
+int pk_nds_game_crashed(void) { return pk_ndsm_game_crashed(); }
 
 #define PK_NDS_DISPATCH(ret, name, params, args) \
     ret pk_nds_##name params \

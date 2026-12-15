@@ -1098,6 +1098,8 @@ class EmulatorEngine(
 
     /** The picture stopped following the game ([PictureWatch]): the problem and the state dump just logged. Emu thread. */
     @Volatile var onPictureProblem: ((com.pokedaisy.app.diag.PictureWatch.Problem, String) -> Unit)? = null
+    /** The game's own code crashed ([MgbaCore.pkGameCrashed]), once a crash: the line just logged. Emu thread. */
+    @Volatile var onGameCrashed: ((String) -> Unit)? = null
     private val pictureWatch = com.pokedaisy.app.diag.PictureWatch()
     /** Frames a DS core was asked to draw (pkNdsSetDraw's first argument) since the last `frames` line. Emu thread. */
     private var fpsDrawAsked = 0
@@ -2275,6 +2277,7 @@ class EmulatorEngine(
 
         /** [PictureWatch] a few times a second: frames run against frames shown, and whether the picture is one colour. */
         private fun watchPicture() {
+            if (watchCrash()) return
             val shown = framePathSource?.invoke()?.getOrNull(0) ?: return
             val buf = videoBuf
             // (A DS menu page may leave its top screen one colour while its touch screen waits: HeartGold's phrase picker,
@@ -2286,6 +2289,24 @@ class EmulatorEngine(
             val dump = pictureDump(problem, flat)
             Diagnostics.note(Log.WARN, Diagnostics.TAG, dump)
             runCatching { onPictureProblem?.invoke(problem, dump) }
+        }
+
+        private var crashTold = false
+
+        /** Whether the game's own code has crashed, told once. Its picture may stand still (the field after a freeze) as
+         * well as go one colour, so it isn't left to [PictureWatch], whose "stuck picture" it isn't. */
+        private fun watchCrash(): Boolean {
+            if (MgbaCore.pkGameCrashed() == 0) {
+                crashTold = false
+                return false
+            }
+            if (!crashTold) {
+                crashTold = true
+                val line = "!! the game itself has crashed: ran=$framesRun nds=$nds scene=$scene field=0x%X cheats=${cheatText.isNotEmpty()}".format(fieldState)
+                Diagnostics.note(Log.WARN, Diagnostics.TAG, line)
+                runCatching { onGameCrashed?.invoke(line) }
+            }
+            return true
         }
 
         /** The `!!` line [watchPicture] logs: everything that decides whether a frame reaches the screen. */
