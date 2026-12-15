@@ -95,4 +95,25 @@ class RomFolderTest {
         ))
         assertEquals(setOf("/storage/emulated/0/ROMs/gba/Blocked.gba", "/storage/emulated/0/ROMs/gba/Blocked Debug.gba"), listed)
     }
+
+    /** One game's best effort match changing has the others read again, but never takes them out of the library meanwhile (a
+     * Discord report: every game not fully supported gone after a game, until the app was started again). */
+    @Test fun gamesStayListedWhileTheyAreReadAgain() {
+        val dir = "/storage/emulated/0/ROMs/gba"
+        val before = listOf("Retail.gba" to "1", "Match.gba" to "M", "Partial.gba" to "P", "Hack.gba" to "T", "Other.gba" to "N", "Not a game.gba" to "U")
+            .map { (name, code) -> "$dir/$name\t1234\t1700000000000\t$code" }
+        val after = RomFolder.linesAfterMatchChange(before)
+        assertEquals(RomFolder.listedPaths(before), RomFolder.listedPaths(after))
+        assertEquals(setOf("$dir/Retail.gba"), RomFolder.cachedPaths(after).filterTo(HashSet()) { it.endsWith("Retail.gba") })
+        assertEquals(listOf("1", "M?", "P?", "T?", "N?", "U?"), after.map { it.substringAfterLast('\t') })
+        // Read once more from the file they're still waiting, not settled.
+        assertEquals(after, RomFolder.linesAfterMatchChange(after))
+    }
+
+    /** An app update that reads more games (another #supported line) has the rest read again; they stay in the library. */
+    @Test fun anUpdateKeepsTheLibrary() {
+        val lines = listOf("#supported\told", "/r/Hack.gba\t1234\t1700000000000\tT", "/r/Retail.gba\t1234\t1700000000000\t1")
+        assertEquals(setOf("/r/Hack.gba", "/r/Retail.gba"), RomFolder.listedPathsAsWritten(lines))
+        assertEquals(setOf("/r/Retail.gba"), RomFolder.cachedPaths(lines + "#blocked\t" + com.pokedaisy.app.companion.data.BlockedGames.stamp))
+    }
 }
