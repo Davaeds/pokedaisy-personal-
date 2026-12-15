@@ -36,7 +36,7 @@ PokeDaisy는 닌텐도 3DS에서도 홈브루 앱으로 실행돼요. 위 화면
 ## 3단계: 게임과 세이브 데이터 넣기
 
 1. 카드 맨 위에 `pokedaisy` 폴더를 만들고, 그 안에 `roms` 폴더를 만들어요: `sdmc:/pokedaisy/roms/`. (PokeDaisy를 먼저 한 번 실행하면 둘 다 자동으로 만들어져요.)
-2. 게임을 `roms`에 복사해요. 게임마다 폴더를 따로 만들지 말고 바로 그 폴더 안에 넣고, 압축 파일은 먼저 풀어 주세요. 3DS의 PokeDaisy는 압축하지 않은 `.gba`, `.gb`, `.gbc` 파일만 읽어요. DS 게임은 다른 곳에 넣어요. 아래의 DS 게임 부분을 보세요.
+2. 게임을 `roms`에 복사해요. 그 안에 폴더를 만들어 나눠도 괜찮아요(예: `roms/gba/`). 압축 파일은 먼저 풀어 주세요. 3DS의 PokeDaisy는 압축하지 않은 `.gba`, `.gb`, `.gbc` 파일만 읽어요. DS 게임은 다른 곳에 넣어요. 아래의 DS 게임 부분을 보세요.
 3. 다른 에뮬레이터의 세이브 데이터를 가져온다면, 게임과 같은 이름에 끝을 `.sav`로 해서 `roms` 안의 게임 옆에 두세요: `Pokemon Emerald.gba`는 `Pokemon Emerald.sav`를 읽어요. RetroArch 세이브는 `.srm`으로 끝나니까 `.sav`로 이름을 바꿔 주세요. 혹시 모르니 컴퓨터에도 세이브 데이터 사본을 남겨 두세요.
 
 세이브 데이터가 없으면 게임은 처음부터 시작하고, 게임에서 처음 저장할 때 PokeDaisy가 같은 폴더에 `.sav`를 만들어요.
@@ -134,7 +134,7 @@ Diamond, Pearl, Platinum, HeartGold, SoulSilver, Black, White, Black 2, White 2�
 
 - **소리가 안 나요:** `sdmc:/3ds/dspfirm.cdc`가 없어요. 4단계를 해 주세요.
 - **Homebrew Launcher에 PokeDaisy가 없어요:** 파일이 `sdmc:/3ds/`에 있고 이름이 `.3dsx`로 끝나야 해요.
-- **게임이 목록에 없어요:** `sdmc:/pokedaisy/roms/` 안에 바로 있어야 하고, 그 안의 폴더에 넣거나 압축한 채로 두면 안 돼요.
+- **게임이 목록에 없어요:** `sdmc:/pokedaisy/roms/`나 그 안의 폴더에 있어야 하고, 압축한 채로 두면 안 돼요. 서로 다른 폴더에 이름이 같은 파일이 있으면 하나만 나와요.
 - **세이브 데이터를 안 읽어요:** 세이브는 게임과 정확히 같은 이름에 끝이 `.sav`여야 해요. 실행할 때마다 세이브가 먼저 `sdmc:/pokedaisy/roms/pokedaisy-backups/`에 복사되니까, 예전 사본이 필요하면 거기 있어요.
 - **느려요:** 닌텐도 3DS와 2DS는 New 모델보다 느려요. 라이브러리의 `SETTINGS`에서 `VIEW`를 가장 가벼운 화면인 `SHARP 1.5x`로 두세요. `EXPAND` 화면은 지도를 더 넓게 그려서 기기에 부담이 더 커요. CIA로 설치했다면 GBA 게임은 `GBA CORE`의 `AUTO`가 이 모델에서 더 빠른 실험적인 코어 `GPSP`를 써요. 게임이 이상하면 라이브러리에서 `X`를 눌러 `ARMGBA` 같은 다른 코어를 고를 수 있어요.
 - **CIA를 설치하라고 나와요:** Homebrew Launcher에서 실행하면 닌텐도 3DS와 2DS에는 16MB까지의 게임만 들어가고 `GPSP`도 쓸 수 없어요. `pokedaisy.cia`를 설치하고(위 참고) HOME 메뉴에서 실행하면 더 큰 게임과 `GPSP`를 쓸 수 있어요.

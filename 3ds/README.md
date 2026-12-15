@@ -23,7 +23,7 @@ Target the **New 3DS / New 3DS XL / New 2DS XL** first; the original 3DS / 3DS X
 
 ## What works
 
-- Game list (`sdmc:/pokedaisy/roms/`: `.gba`, `.gb`, `.gbc`), D-pad or stylus.
+- Game list (`sdmc:/pokedaisy/roms/` and the folders in it: `.gba`, `.gb`, `.gbc`), D-pad or stylus.
 - The game on the top screen, with sound (ndsp), picked in SETTINGS > SCREEN > **VIEW** (SCREEN and ASPECT as one
   pick-list, `pd_view_*`): **SHARP 1.5x** (fills the height) and **STRETCH** (fills the screen), then where
   the game can EXPAND **EXPAND 1.5x** (the default in 1.6.0 only: since 1.6.1 games start at SHARP 1.5x, and 1.6.1 moves everyone off EXPAND once, `expandoff=` in settings.ini), **EXPAND 1.25x** and **EXPAND 1x (EXPERIMENTAL)** (ASPECT's old ZOOM OUT: the whole screen, a
