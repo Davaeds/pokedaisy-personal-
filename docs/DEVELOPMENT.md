@@ -2692,7 +2692,9 @@ game (TRADE FROM) and then the partner (TRADE WITH), the same list PC BOXES > TR
     block (seen on the Renegade Platinum save). Trainer at +0x68, party at +0x98, bag at +0x630 (TMs 100, balls 15), the
     dex at +0x1328 with no Unown caught list, Pichu forms or international flag. Tables from USA rev 1's own files
     (`pl_personal`, `wotbl`, `evo`, `pl_waza_tbl`, pl_msg 610 abilities, `gen4ItemPocketsPlatinum` from pokeplatinum's
-    res/items), Renegade Platinum's machines from its ROM; the editor reads Platinum USA rev 1 only (`SaveFileEdits.isDsEditable`).
+    res/items), Renegade Platinum's machines from its ROM. Every print the app plays is read (`NdsArt.platinumSave`, 1.7.2: the
+    US rev 0 / 1, Europe rev 10, French, Spanish and German carts hold the same species, learnset, evolution, move and item
+    files, byte for byte but the text); the hacks under the rev 0 header (Platinum Redux, Following Renegade) aren't.
   - **Records**: 136-byte BoxPokemon, blocks shuffled by (PID >> 13) % 24 and XORed with the LCG seeded by the
     checksum; a party record's 100 more bytes XORed with one seeded by the PID. Empty slots are ZeroBoxMonData's (zeroes
     encrypted with checksum 0). The ability's id and the gender sit in the record (block A +0x0D, block B +0x18), so a new
