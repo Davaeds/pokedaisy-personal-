@@ -26,12 +26,21 @@ object N3dsBag {
 
     private fun refuse(r: ItemUseResult) = Plan(ItemUseOutcome(r))
 
-    /** The party's six records and the bag's pockets as [ranges] reads them, one after another. */
+    /** The party's six records, the bag's pockets and the party's list as [ranges] reads them, one after another. A slot is
+     * a place in the party's order ([Gen6Reader.partyOrder]), never the record's place in memory. */
     class State(val c: Gen6Reader.Config, val bytes: ByteArray) {
         internal val bagAt = c.partyStride * 6
         internal val b: ByteBuffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        private val order: IntArray = (bagAt + bagEnd(c) - bagStart(c)).let { at ->
+            Gen6Reader.partyOrder(c, if (bytes.size >= at + Gen6Reader.PARTY_LIST_SIZE) bytes.copyOfRange(at, at + Gen6Reader.PARTY_LIST_SIZE) else null)
+        }
+        /** The places with a Pokémon's record. */
+        internal val slots: IntRange get() = order.indices
+        /** Where [slot]'s record starts, from the party's first. */
+        internal fun at(slot: Int): Int = order[slot] * c.partyStride
+        internal fun key(slot: Int): Long = b.getInt(at(slot)).toLong() and 0xFFFFFFFFL
         internal fun raw(slot: Int): ByteArray {
-            val at = slot * c.partyStride
+            val at = at(slot)
             return bytes.copyOfRange(at, at + Gen6Reader.STORED_SIZE) +
                 bytes.copyOfRange(at + c.partyStatsAt, at + c.partyStatsAt + Gen6Reader.PARTY_SIZE - Gen6Reader.STORED_SIZE)
         }
@@ -40,7 +49,9 @@ object N3dsBag {
     private fun bagStart(c: Gen6Reader.Config) = c.pockets.minOf { it.offset }
     private fun bagEnd(c: Gen6Reader.Config) = c.pockets.maxOf { it.offset + it.capacity * 4 }
 
-    fun ranges(c: Gen6Reader.Config): IntArray = intArrayOf(c.party, c.partyStride * 6, c.bag + bagStart(c), bagEnd(c) - bagStart(c))
+    fun ranges(c: Gen6Reader.Config): IntArray = intArrayOf(
+        c.party, c.partyStride * 6, c.bag + bagStart(c), bagEnd(c) - bagStart(c), c.party - Gen6Reader.PARTY_LIST, Gen6Reader.PARTY_LIST_SIZE,
+    )
 
     fun state(c: Gen6Reader.Config, bytes: ByteArray?): State? =
         bytes?.takeIf { it.size >= c.partyStride * 6 + bagEnd(c) - bagStart(c) }?.let { State(c, it) }
@@ -70,9 +81,9 @@ object N3dsBag {
     private const val HP = 0xF0
     private const val MAX_HP = 0xF2
 
-    private fun ByteArray.u16(o: Int) = (this[o].toInt() and 0xFF) or ((this[o + 1].toInt() and 0xFF) shl 8)
-    private fun ByteArray.put16(o: Int, v: Int) { this[o] = v.toByte(); this[o + 1] = (v ushr 8).toByte() }
-    private fun isEgg(p: ByteArray) = (p[0x77].toInt() and 0x40) != 0
+    internal fun ByteArray.u16(o: Int) = (this[o].toInt() and 0xFF) or ((this[o + 1].toInt() and 0xFF) shl 8)
+    internal fun ByteArray.put16(o: Int, v: Int) { this[o] = v.toByte(); this[o + 1] = (v ushr 8).toByte() }
+    internal fun isEgg(p: ByteArray) = (p[0x77].toInt() and 0x40) != 0
 
     private fun cureOf(status: Int) = when (status) {
         1 -> Gen6Items.PARALYSIS
@@ -125,10 +136,10 @@ object N3dsBag {
     }
 
     /** [after] in place of slot [slot]'s [before]: the record's own 0xE8 bytes, its party stats, or both, as changed. */
-    private fun monWrites(s: State, slot: Int, after: ByteArray): List<Write> {
+    internal fun monWrites(s: State, slot: Int, after: ByteArray): List<Write> {
         val old = s.raw(slot)
         val new = Gen6Reader.encrypt(after)
-        val at = s.c.party + slot * s.c.partyStride
+        val at = s.c.party + s.at(slot)
         return listOfNotNull(
             part(at, old, new, 0, Gen6Reader.STORED_SIZE),
             part(at + s.c.partyStatsAt, old, new, Gen6Reader.STORED_SIZE, Gen6Reader.PARTY_SIZE),
@@ -192,6 +203,8 @@ object N3dsBag {
             return true
         }
 
+        fun has(item: Int): Boolean = find(item)?.let { (p, i) -> count(b.getInt(at(p, i))) > 0 } == true
+
         fun writes(): List<Write> = c.pockets.mapNotNull { p ->
             val words = (0 until p.capacity).filter { i -> (0..3).any { bytes[at(p, i) + it] != s.bytes[s.bagAt + at(p, i) + it] } }
             if (words.isEmpty()) return@mapNotNull null
@@ -200,6 +213,9 @@ object N3dsBag {
             Write(c.bag + bagStart(c) + from, bytes.copyOfRange(from, to), s.bytes.copyOfRange(s.bagAt + from, s.bagAt + to))
         }
     }
+
+    /** At least one [item] in the bag. */
+    fun holds(s: State, item: Int): Boolean = Bag(s).has(item)
 
     private fun pocketOf(items: List<Gen6Items.Item>, id: Int) = when (items[id].pocket) {
         Gen6Items.MEDICINE -> POCKET_MEDICINE
@@ -211,10 +227,9 @@ object N3dsBag {
 
     /** The picked Pokémon's record, or null when the slot holds another one by now. */
     private fun picked(s: State, t: PartyTarget): ByteArray? {
-        if (t.slot !in 0..5) return null
+        if (t.slot !in s.slots) return null
         val p = Gen6Reader.decrypt(s.raw(t.slot)) ?: return null
-        val key = s.b.getInt(t.slot * s.c.partyStride).toLong() and 0xFFFFFFFFL
-        return p.takeIf { it.u16(8) != 0 && key == t.personality && it.u16(HELD) == t.heldItem && !isEgg(it) }
+        return p.takeIf { it.u16(8) != 0 && s.key(t.slot) == t.personality && it.u16(HELD) == t.heldItem && !isEgg(it) }
     }
 
     /** One [id] on [t]'s Pokémon ([move] for a one-move item). */
@@ -295,9 +310,9 @@ object N3dsBag {
         })
     }
 
-    private fun party(s: State, of: (Int, Long, ByteArray) -> PartyTarget): PartyTargets =
-        PartyTargets(ItemUseResult.USED, (0 until 6).mapNotNull { slot ->
+    internal fun party(s: State, of: (Int, Long, ByteArray) -> PartyTarget): PartyTargets =
+        PartyTargets(ItemUseResult.USED, s.slots.mapNotNull { slot ->
             val p = Gen6Reader.decrypt(s.raw(slot))?.takeIf { it.u16(8) != 0 } ?: return@mapNotNull null
-            of(slot, s.b.getInt(slot * s.c.partyStride).toLong() and 0xFFFFFFFFL, p)
+            of(slot, s.key(slot), p)
         })
 }

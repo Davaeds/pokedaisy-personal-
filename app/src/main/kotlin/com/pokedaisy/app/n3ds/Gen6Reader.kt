@@ -1018,12 +1018,39 @@ object Gen6Reader {
         )
     }
 
-    /** The memory [read] needs for [c], as (address, length) pairs: the party, MyStatus, the bag and the zone. */
+    /**
+     * The party's own list, before its records in every game: six pointers to the slots' objects (each 0x40 before its
+     * record) in the party's order, then how many are in it. A SWITCH in the game trades two pointers and leaves the records
+     * where they were until the save is loaded again (headless in X and Sun, 2026-12-16), so the records alone read in an
+     * old order.
+     */
+    const val PARTY_LIST = 0x8C
+    const val PARTY_LIST_SIZE = 0x1C
+    private const val SLOT_OBJECT = 0x40
+
+    /** The party's order from its [list]'s bytes: the record each place holds, as many as it counts. Every record in its
+     * place when the list doesn't read as one (no save loaded yet). */
+    fun partyOrder(c: Config, list: ByteArray?): IntArray {
+        val all = IntArray(6) { it }
+        if (list == null || list.size < PARTY_LIST_SIZE) return all
+        val b = ByteBuffer.wrap(list).order(ByteOrder.LITTLE_ENDIAN)
+        val order = IntArray(6) { i ->
+            val off = b.getInt(4 * i) - (c.party - SLOT_OBJECT)
+            if (off >= 0 && off % c.partyStride == 0 && off / c.partyStride < 6) off / c.partyStride else return all
+        }
+        if (order.toSet().size != 6) return all
+        val count = list[0x18].toInt() and 0xFF
+        return if (count in 1..6) order.copyOf(count) else order
+    }
+
+    /** The memory [read] needs for [c], as (address, length) pairs: the party, MyStatus, the bag, the zone and the party's
+     * list ([partyOrder]). */
     fun ranges(c: Config): IntArray = intArrayOf(
         c.party, c.partyStride * 6,
         c.myStatus, 0x170,
         c.bag + bagStart(c), bagEnd(c) - bagStart(c),
         c.zone, 2,
+        c.party - PARTY_LIST, PARTY_LIST_SIZE,
     )
 
     /** The bag's pockets from the first to the end of the last, from [Config.bag]. */
@@ -1037,7 +1064,8 @@ object Gen6Reader {
         val partyLen = c.partyStride * 6
         val zoneAt = partyLen + 0x170 + (bagEnd(c) - bagStart(c))
         if (bytes.size < zoneAt) return null
-        val party = (0 until 6).mapNotNull { slot ->
+        val list = if (bytes.size >= zoneAt + 2 + PARTY_LIST_SIZE) bytes.copyOfRange(zoneAt + 2, zoneAt + 2 + PARTY_LIST_SIZE) else null
+        val party = partyOrder(c, list).toList().mapNotNull { slot ->
             val at = slot * c.partyStride
             val raw = ByteArray(PARTY_SIZE)
             System.arraycopy(bytes, at, raw, 0, STORED_SIZE)
@@ -1193,7 +1221,7 @@ object Gen6Reader {
         val b = ByteBuffer.wrap(p).order(ByteOrder.LITTLE_ENDIAN)
         val species = b.getShort(0x08).toInt() and 0xFFFF
         if (species == 0) return null
-        val nick = String(p, 0x40, 24, Charsets.UTF_16LE).substringBefore('\u0000')
+        val nick = N3dsParty.shown(String(p, 0x40, 24, Charsets.UTF_16LE).substringBefore('\u0000'))
         val pid = b.getInt(0x18).toLong() and 0xFFFFFFFFL
         val tid = b.getShort(0x0C).toInt() and 0xFFFF
         val sid = b.getShort(0x0E).toInt() and 0xFFFF

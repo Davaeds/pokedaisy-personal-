@@ -561,6 +561,10 @@ The gaps against the GBA games and the order of work are in `docs/plans/3ds-ds-p
   party member is its 0xE8-byte record plus 0x1C bytes of party stats at +0x158, each enciphered from the encryption
   constant (`Gen6Reader.encrypt`); HP and status sit in the second, the held item and PP in the first, so a heal never
   touches the checksummed record. Sun / Moon's bag words keep flags above the count (bit 30 = NEW): kept as they are.
+- **The party's order** (2026-12-15, `Gen6Reader.partyOrder`): 0x8C before the first record, six pointers to the slots'
+  objects (each 0x40 before its record), then a byte with how many there are. SWITCH in the game trades two pointers; the
+  records move only when the save is loaded again. Between a slot's record and its stats are heap headers, so `N3dsParty.swap`
+  trades the two blocks' contents, never the 0x1E4 bytes whole.
 - Not tried on a device: any of the above. Renders: `N3dsGamesCompanionScreenshotTest` (xMap, xBoxes with
   POKEDAISY_XY_SAVE, xDex, xDexEntry, xGuide, xCard, xHome).
 

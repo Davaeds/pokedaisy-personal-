@@ -70,6 +70,8 @@ Like the other items, it only works while you're walking around, with no menu, c
 
 On the DS (Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2), `USE` on a TM or HM teaches it right from the companion, on every DS core. You pick the Pokémon (the ones that can't learn the move, or know it already, are greyed out) and, if it already knows four moves, the one it forgets (a move from an HM can't be forgotten), then confirm. The move is learned at once with its full PP, without the game's tune. In Platinum, HeartGold and SoulSilver a TM leaves your bag and an HM stays; Black, White and their sequels keep their TMs, as those games do.
 
+The 3DS games on Android teach TMs and HMs from the companion the same way, and keep their TMs too.
+
 > [!NOTE]
 > This works in FireRed, LeafGreen and Emerald, in every language PokeDaisy supports, and in the hacks built on their code: Unbound, Radical Red, Gaia, Odyssey, Orange Islands, Ultra Violet, FireRed Rocket Edition, Ash Gray, Let's Go, Sword and Shield Ultimate Plus, GS Chronicles, Glazed, Emerald Kaizo, Emerald Legacy and the randomized games. Each hack keeps its own TM rules (some never use a TM up). Ruby and Sapphire would drop you back in their own bag afterwards, so there, and in other games, teach the move from the game's own bag.
 

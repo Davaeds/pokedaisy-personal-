@@ -545,6 +545,22 @@ bool N3dsReader::reads_foe() const { return config && config->foeRecords; }
 
 // ---- the full read ------------------------------------------------------------------------------------------------
 
+// The party's own list (the app's Gen6Reader.partyOrder): six pointers to the slots' objects in the party's order, 0x8C before
+// the records, then the count. A SWITCH in the game trades pointers, not records.
+template <typename Memory> static std::vector<int> party_places(Memory& memory, uint32_t party) {
+    const std::vector<int> all {0, 1, 2, 3, 4, 5};
+    uint8_t list[0x1C];
+    if (!memory.read(party - 0x8C, list, sizeof list)) return all;
+    std::vector<int> order;
+    for (int i = 0; i < 6; i++) {
+        const uint32_t off = u32(list + 4 * i) - (party - 0x40);
+        if (off % STRIDE || off / STRIDE >= 6 || std::find(order.begin(), order.end(), int(off / STRIDE)) != order.end()) return all;
+        order.push_back(int(off / STRIDE));
+    }
+    if (list[0x18] >= 1 && list[0x18] <= 6) order.resize(list[0x18]);
+    return order;
+}
+
 bool N3dsReader::sample(DsCompanion& out) {
     if (!config) return false;
     const auto& s = config->save;
@@ -561,7 +577,7 @@ bool N3dsReader::sample(DsCompanion& out) {
 
     party.clear();
     out.party.clear();
-    for (int i = 0; i < 6; i++) {
+    for (const int i : party_places(memory, config->party)) {
         uint8_t one[PARTY];
         std::memcpy(one, &raw[size_t(i * STRIDE)], STORED);
         std::memcpy(one + STORED, &raw[size_t(i * STRIDE + PARTY_STATS_AT)], PARTY - STORED);

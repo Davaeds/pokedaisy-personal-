@@ -181,6 +181,26 @@ class N3dsGamesCompanionScreenshotTest {
         androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) { XyBackdrop(); content() }
     }
 
+    /** The summary's CENTER ([com.pokedaisy.app.n3ds.N3dsParty]): its list, and the buttons a 3DS game's summary gets with it. */
+    @Test fun xCenter() = center(true)
+    @Test fun xCenterButton() = center(false)
+
+    private fun center(open: Boolean) = paparazzi.snapshot {
+        activeGame = GameKind.POKEMON_X
+        val party = SampleCompanion.snapshot.party.mapIndexed { i, m -> m.copy(personality = i + 1L) }
+        XyBackdropped {
+            MonDetailScreen(party, 0, {}, {}, initialCenterMenu = open, itemUse = object : com.pokedaisy.app.companion.ItemUse {
+                override fun canUse(itemId: Int) = false
+                override fun use(itemId: Int, done: (com.pokedaisy.app.companion.data.ItemUseOutcome) -> Unit) {}
+                override fun center() = com.pokedaisy.app.companion.CenterSupport(heal = true, nickname = true, forget = true, relearn = true)
+                override val centerButtonBadge get() = "NEW"
+                override fun canReorderParty() = true
+                override fun canReorderMoves() = true
+                override fun relearnable(mon: com.pokedaisy.app.companion.data.MonView) = listOf(33)
+            })
+        }
+    }
+
     /** The summary's LEARN page: the next level-up moves from the X cart, beside the moves it knows. */
     @Test fun xLearn() {
         val cart = java.io.File(java.io.File(com.pokedaisy.app.companion.data.RETAIL_ROM_DIR).parentFile, "3ds/Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds")
