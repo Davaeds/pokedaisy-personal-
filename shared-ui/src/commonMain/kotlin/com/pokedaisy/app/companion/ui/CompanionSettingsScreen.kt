@@ -217,7 +217,9 @@ fun CompanionSettingsScreen(
             val quietOptions = if (page == Page.HOME) settings?.let { listOf(it.lowHpBeepSupported, it.fieldPoisonSupported, it.alwaysCatchSupported, it.easyFishingSupported) } else null
             val nuzlockeSupported = if (page == Page.HOME) settings?.nuzlockeSupported else null
             val refillSupported = if (page == Page.HOME) settings?.repelRefillSupported else null
-            val pageRows = remember(settings, page, tick, availableTabs, playsAs, kit, capturing, capturedKeys, touchRevision,
+            // The host's own rows with their values: one that flips in place (iOS's CRASH REPORTS) showed its old value.
+            val extraValues = homeExtras.map { it.label to it.value }
+            val pageRows = remember(settings, page, tick, availableTabs, playsAs, kit, capturing, capturedKeys, touchRevision, extraValues,
                 overlayRevision, removingCheats, removingOverlays, lookOptions, selectedLook, textOptions, refillSupported, shinyAlertSupported, shinyHuntCount, quietOptions, nuzlockeSupported) {
                 if (settings == null) return@remember listOf(SettingRow(tk("NO GAME RUNNING"), null) {})
                 when (page) {
