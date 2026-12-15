@@ -3594,6 +3594,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
     override fun onResume() {
         super.onResume()
+        if (::touchControls.isInitialized) touchControls.resumeInputWindows()
         // COMPANION BUTTON may have changed in the top screen's Settings.
         Prefs(this).companionTab.let { on ->
             companionButtonShown.value = on
@@ -4320,6 +4321,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val moving = movingSince != 0L && android.os.SystemClock.uptimeMillis() - movingSince < MOVE_PAUSE_MS
         movingSince = 0L
         if (moving) { movePause = true; return }
+        if (::touchControls.isInitialized) touchControls.holdInputWindows()
         setBottomFocus(false)
         // CUSTOMIZE over the game closes with what's picked (each pick is saved already, like a SETTINGS row).
         closeCustomize(keep = true)
@@ -4333,7 +4335,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (kitMarked) GameKitFiles.gameSettled(this)
         super.onStop()
         // The move's pause turned out to be a real one: stop the game as onPause would have.
-        if (movePause) { movePause = false; pauseGame() }
+        if (movePause) { movePause = false; if (::touchControls.isInitialized) touchControls.holdInputWindows(); pauseGame() }
     }
 
     private fun startPlayClock() {
