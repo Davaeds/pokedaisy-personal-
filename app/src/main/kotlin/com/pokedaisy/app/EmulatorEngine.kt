@@ -2130,7 +2130,8 @@ class EmulatorEngine(
             val n = MgbaCore.pkReadAudio(scratch)
             fpsAudioMade += n / 2
             if (BuildConfig.DEBUG && fpsFrames and 63 == 0) tap.arm(audioTapDir)
-            if (BuildConfig.DEBUG && nds) for (i in 0 until n) gamePeak = maxOf(gamePeak, kotlin.math.abs(scratch[i].toInt()))
+            // Every 15th sample, in every build: whether there was any sound at all is what a sound report's log has to tell.
+            for (i in 0 until n step PEAK_STEP) gamePeak = maxOf(gamePeak, kotlin.math.abs(scratch[i].toInt()))
             // In FF, the game's sounds for the companion's automated battle presses stay silent but the last.
             if (n > 0 && speed > 1f && battleInput.muteGame) java.util.Arrays.fill(scratch, 0, n, 0.toShort())
             if (dsMusicOn && !paused && track != null) {
@@ -2159,7 +2160,7 @@ class EmulatorEngine(
                     val w = track.write(dsMusicOut, dsMusicPos, dsMusicLeft, AudioTrack.WRITE_NON_BLOCKING)
                     if (w <= 0) break
                     tap.frame(dsMusicOut, dsMusicLeft, w, sampleRate.toDouble(), queued, 's', dsMusicPos)
-                    if (BuildConfig.DEBUG) for (i in dsMusicPos until dsMusicPos + w) dsMusicPeak = maxOf(dsMusicPeak, kotlin.math.abs(dsMusicOut[i].toInt()))
+                    for (i in dsMusicPos until dsMusicPos + w step PEAK_STEP) dsMusicPeak = maxOf(dsMusicPeak, kotlin.math.abs(dsMusicOut[i].toInt()))
                     dsMusicPos += w
                     dsMusicLeft -= w
                     framesWritten += w / 2
@@ -2378,7 +2379,7 @@ class EmulatorEngine(
                         fpsRepeats = r; fpsUnshown = u
                         line
                     } ?: "") +
-                    if (nds) " dsMusic=%s/%d written=%d peak=%d gamePeak=%d track=%d skip=%d".format(dsMusicOn, dsMusicBgm, dsMusicFrames, dsMusicPeak, gamePeak, track?.playState ?: -1, dsSkip.skip) else "")
+                    if (nds) " dsMusic=%s/%d written=%d peak=%d gamePeak=%d track=%d skip=%d".format(dsMusicOn, dsMusicBgm, dsMusicFrames, dsMusicPeak, gamePeak, track?.playState ?: -1, dsSkip.skip) else " gamePeak=%d".format(gamePeak))
                 logFramePath(speed)
                 dsMusicPeak = 0
                 gamePeak = 0
@@ -2834,6 +2835,7 @@ class EmulatorEngine(
          * of game time); copy frames for a song fading out (~0.5 s); and at most this many copy frames run per game
          * frame (it only catches up after a hitch). */
         const val DS_MUSIC_SETTLE_FRAMES = 4
+        const val PEAK_STEP = 15   // odd: both channels
         const val DS_MUSIC_MAX_WAIT_FRAMES = 300
         const val DS_MUSIC_FADE_FRAMES = 30
         const val DS_MUSIC_MAX_FRAMES = 4
