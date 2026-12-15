@@ -2275,8 +2275,21 @@ class EmulatorEngine(
                 if (nds) append(" dsCore=${MgbaCore.pkNdsCore()} dsScale=${MgbaCore.pkNdsScale()} presented=${MgbaCore.pkNdsGlPresented()} dsSkip=${dsSkip.skip} fade=0x%X".format(MgbaCore.pkNdsFade()))
                 append(" wide=$wideApplied wideScene=$wideScene scene=$scene field=0x%X".format(fieldState))
                 append(" video=${vw}x$vh")
+                if (gba) append(gbaScreenDump())
             }
         }
+
+        /** Which of a GBA game's screens the picture stands on: gMain's two callbacks and the step its screen is at, the
+         * display control and fade registers, and whether the palette itself is black. A FireRed left on black after a wild
+         * battle said only "not the field, not a battle" (PD-RLW26F). */
+        private fun gbaScreenDump(): String = runCatching {
+            fun u32(a: Long): Int = MgbaCore.pkReadBytes(a, 4)?.takeIf { it.size == 4 }
+                ?.let { b -> (0..3).sumOf { (b[it].toInt() and 0xFF) shl (8 * it) } } ?: 0
+            val main = com.pokedaisy.app.companion.data.FfMenuWatch.mainAddress
+            val colors = MgbaCore.pkReadBytes(0x05000000L, 0x400)?.count { it.toInt() != 0 } ?: -1
+            (if (main >= 0) " cb1=%08X cb2=%08X saved=%08X state=%d".format(u32(main), u32(main + 4), u32(main + 8), u32(main + 0x438) and 0xFF) else "") +
+                " dispcnt=%04X bld=%04X bldy=%02X paletteBytes=%d".format(u32(0x04000000L) and 0xFFFF, u32(0x04000050L) and 0xFFFF, u32(0x04000054L) and 0x1F, colors)
+        }.getOrDefault("")
 
         /** Work time, the fps log line every 120 frames and [slowFrames]. */
         fun frameStats() {
