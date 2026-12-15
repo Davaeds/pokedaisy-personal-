@@ -35,11 +35,14 @@
 #include <mgba/core/config.h>
 #include <mgba/core/core.h>
 #include <mgba/core/log.h>
+#include <mgba/internal/gb/gb.h>
 #include <mgba/internal/gba/audio.h>
 #include <mgba/internal/gba/gba.h>
 // mGBA's threads (EXPAND's worker): its Vita ones here, pthreads in the desktop harness.
 #ifdef __vita__
+#ifndef PSP2
 #define PSP2
+#endif
 #else
 #define USE_PTHREADS
 #endif
@@ -170,8 +173,15 @@ static void vita_settings_load(void) {
     if (!vitaSettings.hasPrefs) one_screen_from_settings_ini();
 }
 
+// A settings file takes its place only once it's written whole: a full card or the app closed halfway leaves the old one.
+static void finish_file(FILE* f, const char* tmp, const char* path) {
+    bool ok = !ferror(f);
+    if (fclose(f)) ok = false;
+    if (!ok || rename(tmp, path)) remove(tmp);
+}
+
 static void vita_settings_save(void) {
-    FILE* f = fopen(VITA_FILE, "w");
+    FILE* f = fopen(VITA_FILE ".tmp", "w");
     if (!f) return;
     fprintf(f, "# PokeDaisy for the PS Vita\n");
     fprintf(f, "# positional: 0 = cross is A and circle is B (as mGBA's Vita build), 1 = circle is A and cross is B\n");
@@ -189,7 +199,7 @@ static void vita_settings_save(void) {
     fprintf(f, "animated_background=%d\n", pd_one_screen.backgroundOff ? 0 : 1);
     fprintf(f, "# overlay: the frame around the game: 0 = NONE, 1 = DAISY, 2 = BEZEL\n");
     fprintf(f, "overlay=%d\n", pd_one_screen.overlayFrame);
-    fclose(f);
+    finish_file(f, VITA_FILE ".tmp", VITA_FILE);
 }
 
 void pd_one_screen_changed(void) { vita_settings_save(); }
@@ -963,6 +973,86 @@ static void rom_id_write(const char* file, const struct rom_id* id, const char* 
 
 static void write_card(const char* file, const struct pd_game* g, const struct pd_snapshot* s);
 
+// Another game in ROM_DIR with [file]'s name and a different extension ("Foo.gb" beside "Foo.gba"): both would play on
+// Foo.sav, each over the other's progress. Its name goes to [other].
+static bool shares_save(const char* file, char* other, size_t len) {
+    const char* dot = strrchr(file, '.');
+    if (!dot) return false;
+    size_t base = (size_t) (dot - file);
+    DIR* d = opendir(ROM_DIR);
+    if (!d) return false;
+    bool found = false;
+    struct dirent* e;
+    while (!found && (e = readdir(d))) {
+        const char* ext = strrchr(e->d_name, '.');
+        if (!ext || (size_t) (ext - e->d_name) != base || strncasecmp(e->d_name, file, base) || !strcasecmp(ext, dot)) continue;
+        if (strcasecmp(ext, ".gba") && strcasecmp(ext, ".gbc") && strcasecmp(ext, ".gb")) continue;
+        snprintf(other, len, "%s", e->d_name);
+        found = true;
+    }
+    closedir(d);
+    return found;
+}
+
+// Whether the memory card takes a new save: tried with one's size, as a game with no save yet makes no backup to tell.
+static bool room_for_save(void) {
+    static const uint8_t zeros[4096];
+    const char* path = ROM_DIR "/.room.tmp";
+    FILE* f = fopen(path, "wb");
+    if (!f) return false;
+    bool ok = true;
+    for (size_t at = 0; ok && at < PD_SAVE_MAX_SIZE; at += sizeof zeros) ok = fwrite(zeros, 1, sizeof zeros, f) == sizeof zeros;
+    if (fclose(f)) ok = false;
+    remove(path);
+    return ok;
+}
+
+// The save as the game left it, copied before the core closes: mGBA doesn't say when writing the file fails.
+static uint8_t lastSave[PD_SAVE_MAX_SIZE];
+
+static size_t copy_last_save(struct mCore* core) {
+    const uint8_t* data = NULL;
+    size_t size = 0;
+    if (core->platform(core) == mPLATFORM_GB) {
+        struct GB* gb = core->board;
+        data = gb->memory.sram;
+        size = gb->sramSize;
+    } else {
+        struct GBASavedata* s = &((struct GBA*) core->board)->memory.savedata;
+        data = s->data;
+        size = data ? GBASavedataSize(s) : 0;
+    }
+    if (!data || size > sizeof lastSave) return 0;
+    memcpy(lastSave, data, size);
+    for (size_t i = 0; i < size; i++)
+        if (lastSave[i] != 0xFF) return size;
+    return 0; // blank: the game never saved
+}
+
+// After the core closed: the file must hold that save (mGBA's clock may follow it). If it doesn't, the save goes beside
+// the backups instead, never over the file, and the player is told.
+static void check_last_save(const char* base, const char* savePath, size_t size) {
+    if (!size) return;
+    static uint8_t back[PD_SAVE_MAX_SIZE];
+    FILE* f = fopen(savePath, "rb");
+    size_t n = f ? fread(back, 1, size, f) : 0;
+    if (f) fclose(f);
+    if (n == size && !memcmp(back, lastSave, size)) return;
+    host_log("save: %s doesn't hold what the game saved (%u of %u bytes read)", savePath, (unsigned) n, (unsigned) size);
+    char name[300], path[600], tmp[620];
+    snprintf(name, sizeof name, "%.230s-unsaved.sav", base);
+    snprintf(path, sizeof path, BACKUP_DIR "/%s", name);
+    snprintf(tmp, sizeof tmp, "%s.tmp", path);
+    f = fopen(tmp, "wb");
+    bool ok = f && fwrite(lastSave, 1, size, f) == size;
+    if (f && fclose(f)) ok = false;
+    if (ok && rename(tmp, path)) ok = false;
+    if (!ok) remove(tmp);
+    host_log("save: %s %s", ok ? "kept as" : "couldn't be kept as", path);
+    show_message("Your last save didn't reach the memory card.", ok ? "It's in roms/pokedaisy-backups, ending in -unsaved.sav." :
+                                                                     "The card may be full. Older saves are in roms/pokedaisy-backups.");
+}
+
 // Runs one game until the player leaves.
 static void run_game(const char* file) {
     char romPath[512], savePath[512], base[256];
@@ -975,6 +1065,15 @@ static void run_game(const char* file) {
     if (!romBuffer) {
         game_failed("The game didn't start:", "there was no room for the 32 MB game buffer when PokeDaisy started");
         return;
+    }
+    {
+        char other[256];
+        if (shares_save(file, other, sizeof other)) {
+            char line[300];
+            snprintf(line, sizeof line, "Rename this one or %s", other);
+            show_message("Two games have this name and would share a save.", line);
+            return;
+        }
     }
     // The game's own menu click (SE_SELECT), rendered from its ROM the first time it's played: before its core, which
     // would share the ROM buffer with the one that renders it.
@@ -1009,10 +1108,17 @@ static void run_game(const char* file) {
         show_message("Couldn't back up this game's save, so it wasn't started. Is the memory card full?", file);
         return;
     }
+    struct stat saveStat;
+    if ((stat(savePath, &saveStat) || saveStat.st_size == 0) && !room_for_save()) {
+        rom->close(rom);
+        show_message("No room on the memory card for a save.", file);
+        return;
+    }
 
     host_log("game: %s, heap in use %u KiB", file, (unsigned) (host_heap_used() >> 10));
     struct mCore* core = mCoreFindVF(rom);
     if (!core || !core->init(core)) {
+        free(core);
         rom->close(rom);
         show_message("Not a game PokeDaisy plays:", file);
         return;
@@ -1034,7 +1140,12 @@ static void run_game(const char* file) {
     // As mGBA's own front ends have it (gui-runner.c): skips the busy loops games wait in.
     if (core->platform(core) == mPLATFORM_GBA) ((struct GBA*) core->board)->idleOptimization = IDLE_LOOP_DETECT;
     struct VFile* save = VFileOpen(savePath, O_CREAT | O_RDWR);
-    if (save) core->loadSave(core, save);
+    if (!save) { // it would play on, and everything saved would be lost
+        core->deinit(core);
+        game_failed("Couldn't open this game's save:", savePath);
+        return;
+    }
+    core->loadSave(core, save);
     bool gb = core->platform(core) == mPLATFORM_GB;
     video_set_bars(gb ? 0xFFFFFF : 0);
     // A game frame a refresh: its 59.73 frames' sound in the refreshes the screen shows (both Game Boys' frames are the
@@ -1282,8 +1393,6 @@ static void run_game(const char* file) {
         struct pd_input in = { .held = gba_keys(held & ~withheld), .down = gba_keys(down & ~withheld),
                                .quickMenu = (down & K_Y) && !uiPtr->keyFocus, .ffHeld = (held & K_ZR) && !uiPtr->keyFocus,
                                .stickAngle = stick_angle(), .catchUp = catchUp };
-        // The session runs the extra frames first and the drawn one last: mGBA skips rendering until its counter runs out.
-        if (catchUp && !session.ff) ((struct GBA*) core->board)->video.frameskipCounter = catchUp;
         uint64_t busyStart = host_us();
         uint64_t tickNow = host_ms();
         unsigned before = session.frame;
@@ -1444,8 +1553,13 @@ static void run_game(const char* file) {
     wide_join(); // EXPAND's last margins done before the core goes
     audioCore = NULL;
     write_card(file, &session.game, &session.snap);
+    pd_top_wings_end(&session.wings);
+    free(session.cheatText);
+    session.cheatText = NULL;
+    size_t saved = copy_last_save(core);
     core->deinit(core);
     host_log("game: closed");
+    check_last_save(base, savePath, saved);
 }
 
 // --- the game list ---
@@ -1613,6 +1727,7 @@ static bool lib_edit_text(void* ctx, const char* hint, const char* initial, int 
             sceImeDialogTerm();
             break;
         }
+        if (status != SCE_COMMON_DIALOG_STATUS_RUNNING) break; // the system closed it: nothing typed
         video_draw_page();
     }
     lastHeld = ~0u; // the button that closed the dialog doesn't reach the library
@@ -1684,10 +1799,10 @@ static void lib_cache_changed(void* ctx) {
 static void write_cache(void) {
     static char text[PD_LIBRARY_MAX * 400];
     size_t n = pd_library_cache_write(&library, text, sizeof text);
-    FILE* f = fopen(LIBRARY_FILE, "wb");
+    FILE* f = fopen(LIBRARY_FILE ".tmp", "wb");
     if (!f) return;
     fwrite(text, 1, n, f);
-    fclose(f);
+    finish_file(f, LIBRARY_FILE ".tmp", LIBRARY_FILE);
     cacheDirty = false;
 }
 

@@ -21,6 +21,7 @@
 #include <mgba/core/serialize.h>
 
 #include <mgba/internal/gb/gb.h>
+#include <mgba/internal/gba/gba.h>
 #include <mgba/internal/gb/memory.h>
 #include <mgba/internal/gb/renderers/software.h>
 
@@ -314,23 +315,21 @@ static bool write_mgba_state(struct pd_session* s, const char* path) {
     }
     vf->close(vf);
     if (!buf) return false;
-    pd_writer_write(path, buf, (size_t) size, NULL);
-    return true;
+    // The Vita has no writer thread: the write is over when this returns, so a full memory card is known here.
+    volatile int failed = 0;
+    pd_writer_write(path, buf, (size_t) size, &failed);
+    return !failed;
 }
 
-static void write_state(struct pd_session* s, const char* vfPath, const char* path) {
+static bool write_state(struct pd_session* s, const char* vfPath, const char* path) {
     if (pd_armgba_is(s->core)) {
         pd_mixer_release(s->core);
-        pd_armgba_save_state(path);
-        return;
+        return pd_armgba_save_state(path);
     }
-    if (pd_gpsp_is(s->core)) {
-        pd_gpsp_save_state(path);
-        return;
-    }
+    if (pd_gpsp_is(s->core)) return pd_gpsp_save_state(path);
     (void) vfPath;
     pd_mixer_release(s->core);
-    write_mgba_state(s, path);
+    return write_mgba_state(s, path);
 }
 
 bool pd_session_undo_save(struct pd_session* s) {
@@ -392,8 +391,7 @@ bool pd_session_load_state(struct pd_session* s, int slot) {
     s->files.backupSave(s->files.ctx);
     char undoVf[512], undo[512];
     undo_path(s, "undoload", undoVf, sizeof(undoVf), undo, sizeof(undo));
-    write_state(s, undoVf, undo);
-    s->host.undoLoad = true;
+    s->host.undoLoad = write_state(s, undoVf, undo);
     bool ok = load_state_file(s, vfPath, path);
     if (ok) {
         pk_heal_rtc(s->core);
@@ -472,7 +470,11 @@ static void cheats_load(struct pd_session* s) {
     long n = ftell(f);
     fseek(f, 0, SEEK_SET);
     if (n > 0 && n < (1 << 20) && (s->cheatText = malloc((size_t) n + 1))) {
-        s->cheatLen = fread(s->cheatText, 1, (size_t) n, f);
+        size_t got = fread(s->cheatText, 1, (size_t) n, f);
+        // A file typed on Windows ends its lines in CR LF, which mGBA's reader takes as part of a code.
+        s->cheatLen = 0;
+        for (size_t i = 0; i < got; i++)
+            if (s->cheatText[i] != '\r') s->cheatText[s->cheatLen++] = s->cheatText[i];
         s->cheatText[s->cheatLen] = 0;
         s->host.hasCheats = true;
     }
@@ -2096,6 +2098,9 @@ void pd_session_tick(struct pd_session* s, const struct pd_input* in, unsigned m
     if (count == 1 && quarter == 4 && in->catchUp > 0) {
         count += in->catchUp;
         s->catchUpFrames += (unsigned) in->catchUp;
+        // mGBA draws no frame until its counter runs out: the extra ones, which run first. Only here, where they're added: set
+        // for a tick that runs at another speed, it left that tick's own frames undrawn.
+        if (s->core->platform(s->core) == mPLATFORM_GBA) ((struct GBA*) s->core->board)->video.frameskipCounter = in->catchUp;
     }
     for (int i = 0; i < count; i++) pd_session_run_frame(s, keys, i == count - 1);
     field_jobs(s);

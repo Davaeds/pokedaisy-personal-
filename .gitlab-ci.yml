@@ -436,6 +436,7 @@ vita:
     - if: $CI_COMMIT_BRANCH == "dev"
       changes: [vita/**/*, 3ds/core/**/*, 3ds/host/**/*, linux/**/*, shared/src/commonMain/cpp/**/*, third_party/mgba, third_party/libvita2d, .gitlab-ci.yml]
   needs: []
+  allow_failure: true # not in a release yet: a broken Vita build doesn't hold the others back
   timeout: 30m
   variables:
     VITASDK: /usr/local/vitasdk
@@ -446,7 +447,7 @@ vita:
     - *apt_base
     - apt-get install -y -qq --no-install-recommends curl bzip2 xz-utils >/dev/null
     - git config --global --add safe.directory '*'
-    - git submodule update --init --depth 1 third_party/mgba third_party/libvita2d
+    - scripts/ci/submodules.sh --depth 1 third_party/mgba third_party/libvita2d
     - curl -fsSL -o /tmp/bootstrap-vitasdk.sh "$VDPM_BOOTSTRAP_URL"
     - echo "$VDPM_BOOTSTRAP_SHA256  /tmp/bootstrap-vitasdk.sh" | sha256sum -c -
     - bash /tmp/bootstrap-vitasdk.sh # VITASDK and VITASDK_CHANNEL from the variables; it wants a new directory

@@ -71,6 +71,11 @@ static int audio_main(SceSize args, void* argp) {
         int16_t* period = periods[turn];
         turn = (turn + 1) % 3;
         uint32_t have = written - played;
+        // Over the ring's size: audio_clear moved written back between this loop's test and its step. Nothing is queued then.
+        if (have > RING) {
+            played = written;
+            have = 0;
+        }
         if (have >= AUDIO_PERIOD) {
             uint32_t at = played & (RING - 1);
             uint32_t first = RING - at < AUDIO_PERIOD ? RING - at : AUDIO_PERIOD;

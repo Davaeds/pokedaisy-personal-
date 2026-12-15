@@ -36,11 +36,13 @@ core (game / sound + EXPAND / renderer). Its whole flow also runs in the desktop
 
 ## Installing
 
-1. A Vita (or PS TV) with HENkaku / Ensō and VitaShell.
-2. Copy `pokedaisy.vpk` to the Vita (VitaShell's USB or FTP) and install it from VitaShell.
+1. A Vita (or PS TV) that already runs homebrew. PokeDaisy doesn't help with setting that up.
+2. Copy `pokedaisy.vpk` to the Vita and install it the way you install other homebrew.
 3. Put your games in `ux0:data/pokedaisy/roms/` (`.gba`, `.gb`, `.gbc`; your own dumps, none are included). The folder
    is made on the first start. A save sits beside its game as `<game>.sav`, in mGBA's format, so saves move between this
-   and mGBA / RetroArch's mGBA core.
+   and mGBA / RetroArch's mGBA core. Two games with one name (`Foo.gb` and `Foo.gba`) would share a save, so neither starts
+   until one is renamed. If the memory card didn't take the game's last save, PokeDaisy says so as the game closes and
+   keeps it as `roms/pokedaisy-backups/<game>-unsaved.sav`.
 
 The companion supports the same games as the 3DS port (retail English FireRed / LeafGreen / Emerald / Ruby / Sapphire,
 the other languages and hacks it lists, the Game Boy games); any other game plays without one.

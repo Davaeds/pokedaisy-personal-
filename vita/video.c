@@ -139,7 +139,7 @@ bool video_init(void) {
     if (vita2d_init() < 0) return false;
     vita2d_set_clear_color(0xFF000000);
     vita2d_set_vblank_wait(1);
-    const SceGxmTextureFormat GAME = SCE_GXM_TEXTURE_FORMAT_X8U8U8U8_1BGR, CANVAS = SCE_GXM_TEXTURE_FORMAT_X8U8U8U8_1RGB;
+    const SceGxmTextureFormat GAME = SCE_GXM_TEXTURE_FORMAT_X8U8U8U8_1BGR;
     const SceGxmTextureFormat ALPHA = SCE_GXM_TEXTURE_FORMAT_A8R8G8B8;
     gameTex = make(GBA_W, GBA_H, GAME, SCE_GXM_TEXTURE_FILTER_POINT);
     game2xTex = make(2 * GBA_W, 2 * GBA_H, GAME, SCE_GXM_TEXTURE_FILTER_LINEAR);

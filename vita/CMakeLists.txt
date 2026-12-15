@@ -27,11 +27,11 @@ endforeach()
 
 set(VITA_APP_NAME "PokeDaisy")
 set(VITA_TITLEID "PKDY00001")
-set(VITA_VERSION "00.93")
+set(VITA_VERSION "00.95")
 # The app's version, for the library's SETTINGS > APP.
 file(STRINGS "${REPO}/app/build.gradle.kts" PD_VERSION_LINE REGEX "versionName = \"")
 string(REGEX REPLACE ".*versionName = \"([^\"]+)\".*" "\\1" PD_VERSION "${PD_VERSION_LINE}")
-set(PD_VITA_BUILD "v0.12" CACHE STRING "the Vita port's own build, after the app's version")
+set(PD_VITA_BUILD "v0.14" CACHE STRING "the Vita port's own build, after the app's version")
 
 # --- libmgba: the same switches as the 3DS and Android builds, mGBA's own PS Vita platform code (PSP2) underneath ---
 set(PSP2 ON)

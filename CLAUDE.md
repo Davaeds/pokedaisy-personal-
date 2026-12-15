@@ -371,7 +371,8 @@ A homebrew `.vpk` (`vita/README.md`) on the 3DS port's portable C (`3ds/core`, `
 `shared/src/commonMain/cpp/pk_*.c`), mGBA only, drawn with libvita2d (submodule). **It changes nothing under `3ds/`:**
 the six shared files it needs changed are copies in `vita/core/` (`pd_library*.c`) and `vita/host/` (`pd_session.c/.h`),
 built instead of the originals; no shared header is changed, the Vita's additions are in `vita/core/pd_one_screen.h`.
-A change to one of those six originals is synced into its copy by hand (`diff 3ds/core/X vita/core/X`). Its own
+A change to one of those six originals is synced into its copy by hand (`diff 3ds/core/X vita/core/X`), then
+`python3 scripts/check_vita_copies.py --synced`: `make gen-check` / CI fail until it is. Its own
 settings rows are frontend rows (`pd_host_info.front*`), kept in `ux0:data/pokedaisy/vita.ini`. Check UI changes in
 `vita/desktop/` (`pd_vita_sim`: the port over fake Sony / vita2d calls, scripted input, PNG shots). CI: the `vita` job,
 VitaSDK pinned there.

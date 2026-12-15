@@ -198,14 +198,23 @@ bool sfx_use(const char* key) {
     return load(path) || load_newest();
 }
 
+// Not tried again at every start (a game whose engine isn't known stays unknown): a marker says so.
+static void mark_none(const char* key) {
+    char path[300];
+    snprintf(path, sizeof path, SFX_DIR "/%s-select.none", key);
+    FILE* f = fopen(path, "wb");
+    if (f) fclose(f);
+}
+
 bool sfx_render(const char* romPath, const char* key) {
     uint64_t start = host_ms();
     struct VFile* rom = VFileOpen(romPath, O_RDONLY);
     if (!rom) return false;
     struct mCore* core = mCoreFindVF(rom);
     if (!core || core->platform(core) != mPLATFORM_GBA || !core->init(core)) {
-        if (core) core->deinit(core);
+        free(core); // never set up: its deinit would take apart a CPU that isn't there (a Game Boy ROM named .gba)
         rom->close(rom);
+        mark_none(key);
         return false;
     }
     mCoreInitConfig(core, NULL);
@@ -276,11 +285,7 @@ bool sfx_render(const char* romPath, const char* key) {
     core->deinit(core);
     pk_rest_reset(); // that game's main loop isn't the next one's
     if (!ok) {
-        // Not tried again at every start (a game whose engine isn't known stays unknown): a marker says so.
-        char path[300];
-        snprintf(path, sizeof path, SFX_DIR "/%s-select.none", key);
-        FILE* f = fopen(path, "wb");
-        if (f) fclose(f);
+        mark_none(key);
     }
     return ok;
 }
