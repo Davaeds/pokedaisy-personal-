@@ -2168,7 +2168,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             romIsNds && ::engine.isInitialized && engine.fieldState and MgbaCore.FIELD_KNOWN != 0
         // Ruby / Sapphire tell indoor maps by their type, so they do not expose RUN INDOORS.
         override val runIndoorsSupported get() = fieldGame != WideScreen.OFF && com.pokedaisy.app.companion.data.GameField.supportsRunIndoors(romCode)
-        override val wildEncountersSupported get() = (fieldGame != WideScreen.OFF && currentGameOptions()?.wildFlagFound == true) ||
+        override val wildEncountersSupported get() = if (romIs3ds) n3ds?.wildSupported == true else (fieldGame != WideScreen.OFF && currentGameOptions()?.wildFlagFound == true) ||
             currentGameOptions()?.wildGateFound == true || gbField() != null || romIsNds && ::engine.isInitialized && engine.fieldState and MgbaCore.FIELD_KNOWN != 0
         override val tradeEvolutionsSupported get() = tradeEvoFns() != null || dsTradeEvoKnown() || gbTradeField() != null
         override val quickHatchSupported get() = romIs3ds || quickHatchUse.supported() || gbHatchField() != null || romIsNds && dsQuickHatch
@@ -5238,6 +5238,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             core = com.pokedaisy.app.n3ds.N3dsNative.chosen(this),
         )
         session.setResolution(Prefs(this).n3dsResolution)
+        session.wantsWild = { Prefs(this).wildEncounters > 0 }
         // EXPAND (ASPECT) and BATTLE ZOOM, before the boot: the native side reads them as the game starts.
         session.expand = Prefs(this).gameAspect == GameAspect.WIDE
         session.battleZoom = Prefs(this).battleZoom

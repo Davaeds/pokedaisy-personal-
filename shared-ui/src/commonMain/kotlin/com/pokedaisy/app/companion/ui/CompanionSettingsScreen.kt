@@ -990,7 +990,8 @@ private fun homeRows(
         groupTitle(tk("GAMEPLAY"), requiresGameSupport = true),
         // The game's own switch for random encounters (WildEncounters.kt): ON (the game's rate) or OFF.
         SettingRow(tk("WILD ENCOUNTERS"), if (s.wildEncountersSupported) wildEncountersLabel(s.wildEncounters) else tk("N/A"), setting = SharedSetting.WILD_ENCOUNTERS,
-            enabled = s.wildEncountersSupported, labelBadge = s.fieldOptionsBadge) {
+            enabled = s.wildEncountersSupported,
+            labelBadge = if (com.pokedaisy.app.companion.data.activeGame.isN3ds) NewFeatures.badge(NewFeatures.N3DS_WILD) else s.fieldOptionsBadge) {
             if (s.wildEncountersSupported) { s.setWildEncounters(if (s.wildEncounters == 0) 100 else 0); changed() }
         },
         // A text box's words appear at once, nothing else sped up (InstantText.kt: the game's text routine patched).

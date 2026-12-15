@@ -89,11 +89,11 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Volt White 2 Redux (DS) | 1.4.1, + Classic / EVless / Classic EVless | ✅ ³⁵ | ✅ ³⁵ | — | ✅ ⁷⁵ | — | ✅ ³⁵ | — | ✅ ³⁵ | ◐ ¹⁴ | ✅ ³⁵ | ✅ ³⁵ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Black 2 251 Edition (DS) | 2.1 ¹⁰⁶ | ✅ ¹⁰⁶ | ✅ ²⁷ | — | ✅ ⁷⁵ | ✅ ¹⁰⁶ | ✅ ¹⁰⁶ | — | ✅ ¹⁴ | ◐ ¹⁴ | ✅ ¹⁰⁶ | ✅ ¹⁰⁶ | ✅ ¹⁶ | n/a | ✅ ¹⁰⁶ | — | — | — ³⁶ | — |
 | Boundless Black 2 (DS) | 1.0, 1.0.8, 1.0.9, 1.0.10, 1.1.0, Definitive (1.0.9, 1.1.0), Overworld Encounters | ✅ ⁷¹ | ✅ ⁷¹ | — | ✅ ⁷⁵ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | — | ✅ ⁷¹ | ✅ ⁷¹ | — | n/a | — | — | — | — | — |
-| X / Y (3DS, Android + computers) | USA | ✅ ⁷² | ✅ ⁷² | n/a | n/a | ✅ ⁷² | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | ✅ ⁷² | n/a | — | — |
-| Omega Ruby / Alpha Sapphire (3DS, Android + computers) | USA rev 2 | ✅ ⁷² | ✅ ⁷² | n/a | n/a | ✅ ⁷² | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | ✅ ⁷² | n/a | — | — |
-| Sun / Moon (3DS, Android + computers) | USA | ✅ ⁷² | ✅ ⁷² | n/a | n/a | ✅ ⁷² | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | ✅ ⁷² | n/a | — | — |
-| Ultra Sun / Ultra Moon (3DS, Android + computers) | USA, Europe | ✅ ⁷² | ✅ ⁷² | n/a | n/a | ✅ ⁷² | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | ✅ ⁷² | n/a | — | — |
-| X Legacy / Y Legacy (3DS, Android + computers) | 1.0 | ✅ ⁷² | ✅ ⁷² | n/a | n/a | ✅ ⁷² | — | — | ✅ ⁷² | n/a | — | — | n/a | n/a | — | ✅ ⁷² | n/a | — | — |
+| X / Y (3DS, Android + computers) | USA | ✅ ⁷² | ✅ ⁷² | n/a | n/a | ✅ ⁷² | — | — | ✅ ⁷² | n/a | ✅ ⁷² | — | n/a | n/a | — | ✅ ⁷² | n/a | — | — |
+| Omega Ruby / Alpha Sapphire (3DS, Android + computers) | USA rev 2 | ✅ ⁷² | ✅ ⁷² | n/a | n/a | ✅ ⁷² | — | — | ✅ ⁷² | n/a | ✅ ⁷² | — | n/a | n/a | — | ✅ ⁷² | n/a | — | — |
+| Sun / Moon (3DS, Android + computers) | USA | ✅ ⁷² | ✅ ⁷² | n/a | n/a | ✅ ⁷² | — | — | ✅ ⁷² | n/a | ✅ ⁷² | — | n/a | n/a | — | ✅ ⁷² | n/a | — | — |
+| Ultra Sun / Ultra Moon (3DS, Android + computers) | USA, Europe | ✅ ⁷² | ✅ ⁷² | n/a | n/a | ✅ ⁷² | — | — | ✅ ⁷² | n/a | ✅ ⁷² | — | n/a | n/a | — | ✅ ⁷² | n/a | — | — |
+| X Legacy / Y Legacy (3DS, Android + computers) | 1.0 | ✅ ⁷² | ✅ ⁷² | n/a | n/a | ✅ ⁷² | — | — | ✅ ⁷² | n/a | ✅ ⁷² | — | n/a | n/a | — | ✅ ⁷² | n/a | — | — |
 | Amethyst | 1.3.0, 1.4.1 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | — ³³ | ✅ ³³ | ✅ | — |
 | Amethyst | 1.4.3 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | — | — | — | — ³³ | ✅ ³³ | ✅ | — |
 | Ash Gray | 4.5.3, Fork Bug Fix 1.0 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | — | — | ✅ ¹⁹ | ✅ | — ³³ | ✅ | — |
@@ -1677,6 +1677,10 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     the same four games, on top of their own SWITCH too, then saved in the game. Not yet on a device.
     QUICK HATCH (2026-12-16, `N3dsParty.hatch`): the Egg's friendship byte (its cycles) to 0, and the game hatches it on the next
     step, as Gen 5 does. Headless in X (the whole scene), Omega Ruby and Sun ("Oh?" on the first step).
+    WILD ENCOUNTERS (2026-12-16, `N3dsWild`): the field module's table of how the chance of a battle grows by the step, each
+    row's steps and most at 0 (72 bytes in X / Y and Omega Ruby / Alpha Sapphire, 36 in the Alola games), written only over the
+    cart's own bytes and put back with ON. Omega Ruby's Route 110 headless: 110 steps in grass and no battle, the chance at 0
+    throughout; ON again, a battle in the first lap.
 73. PC items from the bag (2026-11-28, `GbPcItems.kt`): on Gold, Silver and Crystal (every language) and Red, Blue (every language)
     and Yellow (English and German), the bag's `PC` button switches the list to the PC's item storage, with WITHDRAW / DEPOSIT and a
     quantity, by the games' own functions as their PC does: Gen 2 ReceiveItem (TossItem + 0x13 in every cart) and TossItem on

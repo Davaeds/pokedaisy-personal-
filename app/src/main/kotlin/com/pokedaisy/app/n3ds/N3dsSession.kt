@@ -431,6 +431,33 @@ class N3dsSession(
         private set
     private var freeReads = 0
 
+    /** WILD ENCOUNTERS ([N3dsWild]): the player's setting, asked by the scene loop, as the field's module comes back with the cart's table. */
+    @Volatile var wantsWild: () -> Boolean = { true }
+    val wildSupported: Boolean get() = N3dsWild.tableFor(Gen6Reader.configFor(titleId)) != null
+    private var wildAt = 0
+    private var wildLookedAt = 0L
+
+    /** On the field: the table as the player wants it. A miss at its known place looks around it, every two seconds at most. */
+    private fun keepWild(t: N3dsWild.Table) {
+        fun at(a: Int) = N3dsNative.readMemory(intArrayOf(a, t.bytes.size))?.takeIf { it.size == t.bytes.size }
+        fun known(b: ByteArray?) = b != null && (b.contentEquals(t.bytes) || b.contentEquals(t.off))
+        if (wildAt == 0) wildAt = t.address
+        var now = at(wildAt)
+        if (!known(now)) {
+            val ms = android.os.SystemClock.uptimeMillis()
+            if (ms - wildLookedAt < WILD_LOOK_MS) return
+            wildLookedAt = ms
+            val from = t.address - N3dsWild.WINDOW
+            val around = N3dsNative.readMemory(intArrayOf(from, 2 * N3dsWild.WINDOW)) ?: return
+            wildAt = N3dsWild.find(t, from, around) ?: return
+            now = at(wildAt)
+        }
+        val on = wantsWild()
+        val want = N3dsWild.change(t, now ?: return, on) ?: return
+        val ok = N3dsNative.writeMemory(wildAt, want)
+        com.pokedaisy.app.Diagnostics.note(Log.INFO, com.pokedaisy.app.Diagnostics.TAG, "3ds wild encounters ${if (on) "on" else "off"}: ${if (ok) "set" else "not written"}")
+    }
+
     private val scenes = Thread({
         val config = Gen6Reader.configFor(titleId)
         var lastModules: String? = null
@@ -448,6 +475,7 @@ class N3dsSession(
                 if (modules != null) {
                     if (modules != lastModules) { Log.d(TAG, "modules: ${modules.replace('\n', ',')}"); lastModules = modules }
                     val onField = modules.split('\n').contains(config.fieldModule)
+                    if (onField) N3dsWild.tableFor(config)?.let { keepWild(it) }
                     val menu = if (onField) fieldMenu(config) else null
                     val now = Gen6Reader.menuFromX(config, scene, Gen6Reader.sceneOf(modules, menu, config),
                         android.os.SystemClock.uptimeMillis() - xPressedAt)
@@ -1555,6 +1583,7 @@ class N3dsSession(
         private const val STICK_DEAD = 0.12f
         private const val SAMPLE_MS = 1000L
         private const val SCENE_MS = 100L
+        private const val WILD_LOOK_MS = 2000L
         /** [readOwn]'s once a second, in scene reads. */
         private const val OWN_EVERY = 10
         /** A loaded state's own modules are read by then. */
