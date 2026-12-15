@@ -4235,7 +4235,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             st.files.removeState(st.files.resumeFile)
             waitForPlay()
             engine.start(romData ?: r, save, null)
-            view.postDelayed({ (engine.lastError ?: engine.lastNotice)?.let { showHud(it, LONG_MESSAGE_MS) } }, 1500)
+            view.postDelayed({ startMessage()?.let { showHud(it, LONG_MESSAGE_MS) } }, 1500)
             return true
         }
         // RESUME GAMES off: a launch boots from the save (the title screen); only coming back to
@@ -4246,7 +4246,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             com.pokedaisy.app.companion.data.StateResume.startFresh(st.files)
             waitForPlay()
             engine.start(romData ?: r, save, null)
-            view.postDelayed({ (engine.lastError ?: engine.lastNotice)?.let { showHud(it, LONG_MESSAGE_MS) } }, 1500)
+            view.postDelayed({ startMessage()?.let { showHud(it, LONG_MESSAGE_MS) } }, 1500)
             return true
         }
         // DS CORE changed since a DS game was left: the state its core left waits beside (SaveStates.parkedResume);
@@ -4267,9 +4267,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         if (resume != null) nowPlaying() else waitForPlay()
         engine.start(romData ?: r, save, resume)
         if (!engine.running) telemetry.dropCached()
-        view.postDelayed({ (engine.lastError ?: engine.lastNotice)?.let { showHud(it, LONG_MESSAGE_MS) } }, 1500)
+        view.postDelayed({ startMessage()?.let { showHud(it, LONG_MESSAGE_MS) } }, 1500)
         return true
     }
+
+    /** What a start has to say: what went wrong, else once a game that it's on another speed than 1x (and what that leaves
+     * of its sound) - not again each time the player comes back from HOME. */
+    private fun startMessage(): String? = engine.lastError ?: engine.lastNotice
+        ?: engine.startSpeedNotice?.takeIf { speedSaidFor != romKey }?.also { speedSaidFor = romKey }
+    private var speedSaidFor = ""
 
     /** Requests originate between frames; common sampling owns capture, decode, coalescing and delivery. */
     private fun startSample(e: EmulatorEngine) {

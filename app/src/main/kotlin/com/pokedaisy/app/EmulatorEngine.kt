@@ -813,9 +813,24 @@ class EmulatorEngine(
             ffHeld || ffToggled -> tr("Fast-forward")
             slowmoHeld -> tr("Slow-motion ½×")
             speedIdx == 0 -> tr("Normal speed")
-            else -> SPEED_STEPS[speedIdx].let { tr("Speed {0}×", if (it % 1f == 0f) it.toInt() else it) }
+            else -> speedLabel()
         }
         onSpeedChanged?.invoke(label)
+    }
+
+    private fun speedLabel(): String {
+        val speed = SPEED_STEPS[speedIdx]
+        return withSoundNote(tr("Speed {0}×", if (speed % 1f == 0f) speed.toInt() else speed), speed)
+    }
+
+    private fun withSoundNote(label: String, speed: Float): String =
+        listOfNotNull(label, PlaybackPolicy.soundNote(speed, ffMusicMode)?.let { tr(it) }).joinToString("\n")
+
+    /** What a game that starts at another speed than 1x says: GAME SPEED (kept per game) or the FF toggle, left on last time. */
+    val startSpeedNotice: String? get() = when {
+        ffToggled -> withSoundNote(tr("Fast-forward"), requestedSpeed())
+        speedIdx != 0 -> speedLabel()
+        else -> null
     }
 
     fun start(rom: File, save: File, resume: File?): Unit = synchronized(coreLock) {

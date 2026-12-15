@@ -88,6 +88,12 @@ That's `FF MUSIC` set to `STEADY` (the default) getting ready. Instead of speedi
 
 Play for a while and it fills in. If you'd rather always hear something, set `FF MUSIC` to `SPED-UP` (the game's own sound, faster) in either Settings screen. See [Fast-forward](fast-forward.md).
 
+## The music plays, but battle sounds and cries are gone
+
+The game is running faster than normal. Above `1×`, `FF MUSIC` on `STEADY` (the default) plays the song alone, without the game's own sounds. `GAME SPEED` is kept for each game, and the `SPEED CYCLE` hotkey changes it, so one press by mistake is enough to leave a game at `1.5×`.
+
+Set `GAME SPEED` back to `1×` in the companion's `SETTINGS`, and turn fast-forward off if it's on. To hear every sound at a higher speed, set `FF MUSIC` to `SPED-UP`.
+
 ## The game feels choppy or the device runs hot
 
 Turn on `FPS / CPU` (Settings, `GAME SCREEN` group) to see what's going on. At normal speed it should read about 60. Tap the readout for more detail, including late frames, audio underruns, battery temperature and whether the device is throttling.
