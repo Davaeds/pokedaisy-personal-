@@ -2931,7 +2931,8 @@ suspended): `.gitlab-ci.yml` runs every job on the owner's Mac, on two **protect
 executor: Android, ui-preview, iOS, the ROM tests, releases; `pokedaisy-docker`: Linux / Windows / 3DS in x86_64 images),
 each refusing all but the owner's jobs on protected refs (`scripts/gitlab_runner_check.sh` as its pre_build_script). Full CI on
 `ci/*` and tags (push a branch to `ci/<name>` to test it), only the fast checks on `main` (the tag runs everything), the
-platform jobs on `dev` when their files change, no nightly (the owner's call), no merge request pipelines. A `v<versionName>` tag from `make release` builds
+quick suite on `dev` (the owner's call, 2026-12-16: a few minutes - the generators' checks, `make test-quick`'s tests, the desktop app and its
+GB / GBA / DS cores by `scripts/ci/dev_native.sh`; never put a platform build back on `dev`), no nightly (the owner's call), no merge request pipelines. A `v<versionName>` tag from `make release` builds
 everything into the draft (`stage-files`' artifacts) and waits for the manual **PUBLISH** job (`scripts/ci/publish.sh`: R2,
 the website, the GitLab release linking to dl.pokedaisy.com); the files stay on the website, never GitLab. Job steps live in
 `scripts/ci/*.sh` (runnable by hand). No secret is stored in GitLab: the release key, `google-services.json`, build secrets

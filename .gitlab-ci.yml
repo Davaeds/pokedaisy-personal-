@@ -15,10 +15,14 @@
 # GitLab: the release jobs read the key and the Firebase / Cloudflare logins from the Mac.
 #
 # What runs when (as on GitHub):
-#   - a push to ci/<anything> (push a branch there to test it before merging), and every v* tag: everything.
+#   - a push to ci/<anything> (push a branch there to test it before merging), every v* tag, and a pipeline started by
+#     hand: everything.
 #   - a push to main: the fast checks only (translations, game data and generators, the core's C API, the manual and
 #     the website): main is merged into just before a release, and the tag runs everything again (the owner's call).
-#   - a push to dev: the platform jobs whose files changed (Linux, Windows, 3DS, libretro, the co-op relay).
+#   - a push to dev: the quick suite, a few minutes on the Mac (the owner's call, 2026-12-16: the platform builds had
+#     grown to an hour and a half): the generators' checks, the app's quick unit tests (make test-quick) and the desktop
+#     app with its GB / GBA / DS cores (scripts/ci/dev_native.sh). The platforms are the full run's: push dev to a ci/
+#     branch, or start a pipeline from GitLab's Pipelines page, before a beta.
 #   - a v* tag: also the ROM-backed tests, the signed APK and every platform's files, then a manual PUBLISH job (the
 #     owner's click: R2, the website, the GitLab release). There is no nightly pipeline (the owner's call, 2026-11-26).
 # Merge requests get no pipeline of their own: their branches aren't protected, so no runner would take them.
@@ -50,6 +54,9 @@ default:
 
 .fast: &fast # the full set's places, and main (a few minutes: main is tagged right after, and the tag runs everything)
   - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
+
+.dev: &dev
+  - if: $CI_COMMIT_BRANCH == "dev" && $CI_PIPELINE_SOURCE != "web"
 
 .tag_only: &tag_only
   - if: $CI_COMMIT_TAG =~ /^v[0-9]/
@@ -88,6 +95,35 @@ default:
 
 .apt_base: &apt_base
   - apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates curl unzip python3 cmake make g++ pkg-config file patch xz-utils zip >/dev/null
+
+# ---------------------------------------------------------------------------------------------------------------------
+# dev's quick suite, with `generated` below. The build folders stay between runs (git clean leaves them), so a run builds and
+# tests what changed; the full jobs start clean as ever.
+
+dev-native:
+  stage: check
+  extends: .mac
+  rules: *dev
+  timeout: 15m
+  variables: { GIT_CLEAN_FLAGS: "-ffdx -e build/ -e .gradle/ -e .kotlin/" }
+  script:
+    - scripts/ci/submodules.sh third_party/mgba third_party/armgba third_party/zlib third_party/melonds third_party/rcheevos
+    - rm -rf build/dev-native # the submodules come fresh anyway
+    - scripts/ci/dev_native.sh
+
+dev-tests:
+  stage: check
+  extends: .mac
+  rules: *dev
+  timeout: 30m
+  variables: { GIT_CLEAN_FLAGS: "-ffdx -e build/ -e .gradle/ -e .kotlin/" }
+  script:
+    # make test-quick's tests: no renders, no BestEffortTest. The licences page needs every submodule and no test reads it.
+    - env -u POKEDAISY_ROM_DIR ./gradlew :app:testDebugUnitTest :shared:testDebugUnitTest -Pquick -x :app:licensesAsset --max-workers=4
+  artifacts:
+    when: on_failure
+    expire_in: 7 days
+    paths: [app/build/reports/tests/, shared/build/reports/tests/]
 
 # ---------------------------------------------------------------------------------------------------------------------
 # CI (.github/workflows/ci.yml)
@@ -135,7 +171,8 @@ core-api:
 generated:
   stage: check
   extends: .mac
-  rules: *fast
+  rules: # *fast, and dev
+    - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
   timeout: 15m
   script:
     - scripts/ci/submodules.sh third_party/melonds # gen-check: our patches still apply to it
@@ -197,36 +234,13 @@ ios-launch: # the app ios-app built, opened on a fresh simulator: fails if it ex
     paths: [ios-launch/]
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Platforms (linux.yml, windows.yml, 3ds.yml, libretro.yml, linux-ds-experiment.yml, coop-relay.yml): on main, ci/* and
-# tags always, on dev when their files changed.
-
-.linux_changes: &linux_changes
-  - linux/**/*
-  - 3ds/**/*
-  - shared/src/commonMain/cpp/pk_savevf.*
-  - shared/src/commonMain/kotlin/com/pokedaisy/app/companion/i18n/Tr*.kt
-  - libretro/**/*
-  - third_party/mgba
-  - third_party/armgba
-  - third_party/zlib
-  - third_party/dsperate-lr
-  - third_party/azahar
-  - shared/src/commonMain/cpp/nds/**/*
-  - windows/ds-core/**/*
-  - third_party/melonds
-  - third_party/patches/**/*
-  - gamedata/**/*
-  - .gitlab-ci.yml
-
-.linux_rules: &linux_rules
-  - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
-  - if: $CI_COMMIT_BRANCH == "dev"
-    changes: *linux_changes
+# Platforms (linux.yml, windows.yml, 3ds.yml, libretro.yml, linux-ds-experiment.yml, coop-relay.yml): on ci/*, tags and
+# pipelines started by hand. Not on dev, which has the quick suite.
 
 linux-x86_64:
   stage: build
   extends: .ubuntu22 # glibc 2.35: SteamOS
-  rules: *linux_rules
+  rules: *full
   needs: []
   timeout: 150m # the 3DS core (Azahar) is most of it
   variables:
@@ -247,7 +261,7 @@ linux-x86_64:
 linux-aarch64:
   stage: build
   extends: .ubuntu22
-  rules: *linux_rules
+  rules: *full
   needs: []
   timeout: 60m
   variables:
@@ -268,10 +282,7 @@ linux-aarch64:
 linux-ds-experiment:
   stage: build
   extends: .ubuntu24
-  rules:
-    - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
-    - if: $CI_COMMIT_BRANCH == "dev"
-      changes: [linux/dsperate/**/*, third_party/dsperate, .gitlab-ci.yml]
+  rules: *full
   needs: []
   allow_failure: true
   timeout: 30m
@@ -286,10 +297,7 @@ linux-ds-experiment:
 libretro:
   stage: build
   extends: .ubuntu22
-  rules:
-    - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
-    - if: $CI_COMMIT_BRANCH == "dev"
-      changes: [libretro/**/*, linux/**/*, 3ds/**/*, third_party/mgba, third_party/armgba, third_party/zlib, gamedata/**/*, .gitlab-ci.yml]
+  rules: *full
   needs: []
   timeout: 40m
   script:
@@ -301,10 +309,7 @@ libretro:
 libretro-previews: # libretro.yml's previews job: Ubuntu 24.04 (its Python has tomllib, 22.04's 3.10 doesn't)
   stage: build
   extends: .ubuntu24
-  rules:
-    - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
-    - if: $CI_COMMIT_BRANCH == "dev"
-      changes: [libretro/**/*, 3ds/**/*, gamedata/**/*, .gitlab-ci.yml]
+  rules: *full
   needs: []
   timeout: 30m
   script:
@@ -318,10 +323,7 @@ windows:
   stage: build
   extends: .docker
   image: { name: "fedora:41@sha256:f1a3fab47bcb3c3ddf3135d5ee7ba8b7b25f2e809a47440936212a3a50957f3d", docker: { platform: linux/amd64 } }
-  rules:
-    - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
-    - if: $CI_COMMIT_BRANCH == "dev"
-      changes: [windows/**/*, linux/**/*, libretro/**/*, third_party/azahar, 3ds/core/**/*, 3ds/desktop/pd_png.*, app/src/main/cpp/**/*, shared/src/commonMain/cpp/**/*, third_party/mgba, third_party/armgba, third_party/melonds, third_party/zlib, third_party/dsperate-lr, third_party/patches/**/*, .gitlab-ci.yml]
+  rules: *full
   needs: []
   timeout: 150m # the 3DS core (Azahar) is most of it
   script:
@@ -337,10 +339,7 @@ windows:
 macos:
   stage: build
   extends: .mac
-  rules:
-    - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
-    - if: $CI_COMMIT_BRANCH == "dev"
-      changes: [macos/**/*, linux/**/*, libretro/**/*, third_party/azahar, windows/ds-core/**/*, 3ds/core/**/*, 3ds/desktop/pd_png.*, shared/src/commonMain/cpp/**/*, third_party/mgba, third_party/armgba, third_party/melonds, third_party/zlib, third_party/rcheevos, third_party/patches/**/*, .gitlab-ci.yml]
+  rules: *full
   needs: []
   timeout: 150m # Azahar (the 3DS core) twice, one per CPU
   script:
@@ -353,10 +352,7 @@ macos:
 3ds-test:
   stage: check
   extends: .ubuntu24
-  rules: &threeds_rules
-    - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
-    - if: $CI_COMMIT_BRANCH == "dev"
-      changes: [3ds/**/*, gamedata/**/*, shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/**/*, third_party/mgba, third_party/armgba, third_party/gpsp, .gitlab-ci.yml]
+  rules: *full
   timeout: 30m
   script:
     - *apt_base
@@ -368,7 +364,7 @@ macos:
   stage: build
   extends: .docker
   image: { name: "devkitpro/devkitarm@sha256:116afba8df8453961de2936ffab20dd441edf4d682856c1ec8b0e53d7ed0bbf5", docker: { platform: linux/amd64 } }
-  rules: *threeds_rules
+  rules: *full
   needs: []
   timeout: 60m
   script:
@@ -382,7 +378,7 @@ macos:
 3ds-cia: # makerom needs glibc 2.38, past the devkitARM image's
   stage: build
   extends: .ubuntu24
-  rules: *threeds_rules
+  rules: *full
   needs: [3ds]
   timeout: 20m
   variables:
@@ -398,10 +394,6 @@ macos:
 
 # The Switch homebrew build (switch/, docs/plans/switch-port.md): pokedaisy.nro, staged into the release like the 3DS app.
 # Its tests are the Linux build of the same path (the static-host test in linux-static-core), never a Switch emulator.
-.switch_rules: &switch_rules
-  - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
-  - if: $CI_COMMIT_BRANCH == "dev"
-    changes: [switch/**/*, linux/**/*, libretro/**/*, windows/ds-core/**/*, 3ds/core/**/*, shared/src/commonMain/cpp/**/*, shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/**/*, third_party/mgba, third_party/zlib, third_party/melonds, third_party/patches/melonds-*, third_party/dsperate-lr, .gitlab-ci.yml]
 
 switch:
   stage: build
@@ -412,8 +404,6 @@ switch:
     - if: $CI_COMMIT_TAG =~ /^v[0-9]/ && $SHIP_SWITCH == "false"
       when: never
     - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
-    - if: $CI_COMMIT_BRANCH == "dev"
-      changes: [switch/**/*, linux/**/*, libretro/**/*, windows/ds-core/**/*, 3ds/core/**/*, shared/src/commonMain/cpp/**/*, shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/**/*, third_party/mgba, third_party/zlib, third_party/melonds, third_party/patches/melonds-*, third_party/dsperate-lr, .gitlab-ci.yml]
   needs: []
   timeout: 30m
   script:
@@ -431,10 +421,7 @@ switch:
 vita:
   stage: build
   extends: .ubuntu24
-  rules:
-    - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
-    - if: $CI_COMMIT_BRANCH == "dev"
-      changes: [vita/**/*, 3ds/core/**/*, 3ds/host/**/*, linux/**/*, shared/src/commonMain/cpp/**/*, third_party/mgba, third_party/libvita2d, .gitlab-ci.yml]
+  rules: *full
   needs: []
   allow_failure: true # not in a release yet: a broken Vita build doesn't hold the others back
   timeout: 30m
@@ -462,7 +449,7 @@ vita:
 linux-static-core:
   stage: build
   extends: .ubuntu22
-  rules: *switch_rules
+  rules: *full
   needs: []
   timeout: 30m
   script:
@@ -479,7 +466,7 @@ coop-relay-test:
   rules:
     - if: $CI_COMMIT_TAG =~ /^v[0-9]/ || $CI_COMMIT_BRANCH =~ /^ci\// || $CI_PIPELINE_SOURCE == "web"
     - if: $CI_COMMIT_BRANCH == "dev"
-      changes: [server/coop-relay/**/*, .gitlab-ci.yml]
+      changes: [server/coop-relay/**/*]
   timeout: 20m
   script:
     - ./gradlew --no-daemon -p server/coop-relay test

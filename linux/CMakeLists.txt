@@ -207,6 +207,9 @@ if(BUILD_TESTING)
     target_link_libraries(${test} PRIVATE pd_linux_common)
     add_test(NAME ${test} COMMAND ${test})
   endforeach()
+  if(APPLE)
+    target_compile_definitions(linux-io-test PRIVATE _DARWIN_C_SOURCE) # mkdtemp, which _POSIX_C_SOURCE alone hides there
+  endif()
   # Game kits (the cores' kit_files.c): the .pdkit files a player downloads, good, damaged and wrong ones.
   add_executable(linux-kit-files-test kit_files_test.c kit_files.c)
   target_compile_options(linux-kit-files-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
