@@ -585,6 +585,21 @@ class GameViewController(
     /** Holds A + B + SELECT + START for a few frames so the game resets itself cleanly. */
     fun softReset() { softResetFrames = SOFT_RESET_FRAMES }
 
+    /** SHINY HUNT: whether the game's own soft reset buttons wait (a shiny is out). Asked on the emulator thread. */
+    @Volatile var resetHeld: () -> Boolean = { false }
+    /** Those buttons were pressed and held back: once a press, emulator thread. */
+    @Volatile var onResetHeld: () -> Unit = {}
+    private var resetHeldSaid = false
+
+    /** [keys] without START and SELECT while the game's own soft reset buttons are held over a shiny. */
+    private fun withoutHeldReset(keys: Int): Int {
+        val reset = if (ndsActive) DS_SOFT_RESET_KEYS else SOFT_RESET_KEYS
+        if (keys and reset != reset) { resetHeldSaid = false; return keys }
+        if (!resetHeld()) return keys
+        if (!resetHeldSaid) { resetHeldSaid = true; onResetHeld() }
+        return keys and (com.pokedaisy.app.companion.data.CoreKey.START or com.pokedaisy.app.companion.data.CoreKey.SELECT).inv()
+    }
+
     var touchButtonKeys: Set<Int>
         get() = input.touchButtonKeys
         set(value) { input.touchButtonKeys = value }
@@ -1337,7 +1352,7 @@ class GameViewController(
                 0
             } else {
                 val reset = if (softResetFrames > 0) { softResetFrames--; if (ndsActive) DS_SOFT_RESET_KEYS else SOFT_RESET_KEYS } else 0
-                frameKeys(held) or reset
+                if (reset != 0) frameKeys(held) or reset else withoutHeldReset(frameKeys(held))
             }
             if (shouldYield() || !active || uiPaused) break
             val window = computeWideWindowOnEmuThread(

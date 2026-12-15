@@ -3233,6 +3233,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 applyAutoZoom(it, p)
                 it.lookAround = p.lookAround
             }
+            onResetHeld = { runOnUiThread { showHud(com.pokedaisy.app.companion.i18n.tr("A shiny is out: SOFT RESET waits a moment")) } }
             onWideOff = { runOnUiThread { showHud(com.pokedaisy.app.companion.i18n.tr("EXPAND hit a problem and is off for this game")) } }
             // WILD PIN: out by itself (its wild battle, a ROM that didn't match, a new core): the PINs follow.
             onWildPinEnded = { p -> runOnUiThread { if (com.pokedaisy.app.companion.WildPins.pinned === p) com.pokedaisy.app.companion.WildPins.setPinned(null) } }
@@ -7281,7 +7282,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             Hotkeys.Action.SOFT_RESET -> if (e.pressed && !coopRefuses()) {
                 // SHINY HUNT: not over a shiny, as RESTART GAME and LOAD STATE (the hotkey and the QUICK MENU's tile both come
                 // here; a soft reset went through over a shiny: Discord, 1.7.1-beta.4, HeartGold and Platinum on a Thor).
-                if (engine.playback.loadHeldForShiny()) {
+                if (engine.playback.resetHeldForShiny()) {
                     showHud(com.pokedaisy.app.companion.i18n.tr("A shiny is out: SOFT RESET waits a moment"))
                     return
                 }
@@ -7574,7 +7575,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private fun restartGame() {
         if (coopRefuses()) return
         // SHINY HUNT: not while a shiny is on screen (a slip would lose it).
-        if (::engine.isInitialized && engine.playback.loadHeldForShiny()) {
+        if (::engine.isInitialized && engine.playback.resetHeldForShiny()) {
             showHud(com.pokedaisy.app.companion.i18n.tr("A shiny is out: RESTART waits a moment"))
             return
         }

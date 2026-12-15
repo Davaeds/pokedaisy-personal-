@@ -491,6 +491,9 @@ class EmulatorEngine(
     /** The rewind hotkey held: the game runs backwards (muted) through what REWIND kept. */
     /** Frames left of SOFT RESET's A + B + SELECT + START. */
     @Volatile private var softResetFrames = 0
+    /** The game's own soft reset buttons were pressed over a shiny and held back ([ShinyHunts.resetHeld]); emu thread. */
+    var onResetHeld: (() -> Unit)? = null
+    private var resetHeldSaid = false
 
     /** SOFT RESET: the games' own reset combo, held for a few frames (Gen 3 and Gen 1 check it every frame and go back to
      * the title screen without saving, wherever they allow it). */
@@ -1570,6 +1573,14 @@ class EmulatorEngine(
             // TURBO A / B: pressed 2 frames, released 2, in game frames - so FF mashes faster too.
             val reset = if (softResetFrames > 0) { softResetFrames--; if (nds) DS_SOFT_RESET_KEYS else SOFT_RESET_KEYS } else 0
             var keys = input.mask or reset or input.tapMask() or (if ((frame++ / 2) % 2 == 0L) input.turboMask else 0)
+            // SHINY HUNT: the game's own soft reset buttons wait over a shiny too, like SOFT RESET's.
+            val resetKeys = if (nds) DS_SOFT_RESET_KEYS else SOFT_RESET_KEYS
+            if (reset == 0 && keys and resetKeys == resetKeys) {
+                if (playback.resetHeldForShiny()) {
+                    keys = keys and (CoreKey.START or CoreKey.SELECT).inv()
+                    if (!resetHeldSaid) { resetHeldSaid = true; onResetHeld?.invoke() }
+                }
+            } else resetHeldSaid = false
             // AUTO-RUN: B flipped while walking on the player's own field (holding it walks) - never in a script, a
             // battle, a menu screen (B leaves it) or on a bike (the Acro Bike's wheelie is B). Nor with A held: the
             // expansion's DexNav creeps on A (Seaglass & co.), but checks B's run first, so a held B scared the

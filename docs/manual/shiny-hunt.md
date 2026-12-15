@@ -45,7 +45,9 @@ Everything you need while hunting is on one screen, nothing to scroll:
 
 When the hunt meets its shiny it ends by itself, marked found at that count. Fast-forward and turbo stop, the game's level-up tune plays and a line on the game screen names the Pokémon and the count.
 
-For a few seconds after, and for as long as its battle lasts, `LOAD STATE` and `RESTART GAME` wait: pressing them only shows a line saying a shiny is out. A slip of the load button can't throw it away. Once the battle is over, or the shiny you got from a gift or an egg has been on screen for a few seconds, they work again.
+For a few seconds after, and for as long as its battle lasts, `LOAD STATE`, `RESTART GAME`, `SOFT RESET` and the game's own reset buttons (A + B + START + SELECT, or L + R + START + SELECT in a DS game) wait: pressing them only shows a line saying a shiny is out. A slip of a button can't throw it away. Once the battle is over, or the shiny you got from a gift or an egg has been on screen for a few seconds, they work again.
+
+Want more than one try at the catch? Save a state in the battle. If the catch goes wrong, load it once the battle is over and try again.
 
 Shinies show up by themselves in the games where `SHINY ALERT` works: the GBA games, the Game Boy Color games, the DS games and the 3DS games. In other games a hunt still keeps its count and time, and you count with `+1`. In the 3DS games a `RESETS` hunt counts `LOAD STATE`, `LOAD SLOT` and `RESTART GAME`, but not the game's own soft reset. The Game Boy's first games have no shinies, so they have no `HUNT` tab.
 

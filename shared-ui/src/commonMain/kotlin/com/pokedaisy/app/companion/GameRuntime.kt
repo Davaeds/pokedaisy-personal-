@@ -328,6 +328,9 @@ class GameRuntime(
     /** LOAD STATE / RESTART wait while a shiny is on screen (SHINY HUNT's guard). */
     fun loadHeldForShiny(): Boolean = huntGame != null && ShinyHunts.loadHeld()
 
+    /** SHINY HUNT: whether SOFT RESET, the game's own reset buttons and RESTART GAME wait ([ShinyHunts.resetHeld]). */
+    fun resetHeldForShiny(): Boolean = huntGame != null && ShinyHunts.resetHeld()
+
     /** Stop producers before native host teardown; safe before or after sampling was configured. */
     fun quiesce() {
         settledOnField = false
