@@ -32,6 +32,18 @@ class N3dsResumeTest {
     }
 
     @Test
+    fun aSaveMadeWhileTheStateWasTakenDropsIt() {
+        val save = saveFolder(byteArrayOf(1))
+        val before = N3dsResume.digest(save)
+        val state = File(tmp.newFolder(), "resume.ss").apply { writeBytes(byteArrayOf(1)) }
+        assertTrue(N3dsResume.note(state, save, "AZAHAR", before))
+        assertEquals(N3dsResume.Verdict.LOAD, N3dsResume.check(state, save, "AZAHAR"))
+        File(save, "main").writeBytes(byteArrayOf(2))
+        assertFalse(N3dsResume.note(state, save, "AZAHAR", before))
+        assertEquals(N3dsResume.Verdict.NONE, N3dsResume.check(state, save, "AZAHAR"))
+    }
+
+    @Test
     fun aStateWithoutItsDigestIsNeverLoaded() {
         val save = saveFolder(byteArrayOf(7))
         val state = File(tmp.newFolder(), "resume.ss").apply { writeBytes(byteArrayOf(1)) }

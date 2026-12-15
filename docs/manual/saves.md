@@ -125,7 +125,7 @@ Turn it off if you'd rather every launch start at the title screen and load your
 
 Putting your device to sleep mid-game is safe too. The game holds still on the exact frame and carries on from it the moment you wake the device, with nothing to reload. If Android closes the app while the device sleeps, that counts as closing the game: with `RESUME GAMES` on, you pick up from the moment it went to sleep.
 
-`AUTO STATE` (Settings > `LIBRARY`, under `RESUME GAMES`) also takes that snapshot while you play, every 1, 5 or 10 minutes of play, so the app closing on its own or a flat battery loses at most those few minutes. It's off unless you pick a time, and it needs `RESUME GAMES` on. A DS game can pause for a moment while its snapshot is written, since it's bigger than a GBA game's. It never replaces your last good snapshot until the new one is complete.
+`AUTO STATE` (Settings > `LIBRARY`, under `RESUME GAMES`) also takes that snapshot while you play, every 1, 5 or 10 minutes of play, so the app closing on its own or a flat battery loses at most those few minutes. It's off unless you pick a time, and it needs `RESUME GAMES` on. A DS or 3DS game can pause for a moment while its snapshot is written, since it's bigger than a GBA game's. It never replaces your last good snapshot until the new one is complete.
 
 > [!WARNING]
 > With `RESUME GAMES` off, closing a game loses anything since your last in-game save. `CLOSE GAME` and `RESTART GAME` in the companion's `SETTINGS` remind you.

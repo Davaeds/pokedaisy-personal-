@@ -186,13 +186,39 @@ class N3dsSession(
     private fun writeResume(file: File, saveFolder: File): Boolean {
         if (!coreReady) return false
         file.parentFile?.mkdirs()
+        val before = runCatching { N3dsResume.digest(saveFolder) }.getOrNull()
         val ok = synchronized(cameraLock) {
             cameraRestore()
             N3dsNative.saveState(file.absolutePath)
         }
         if (!ok) return false
-        return runCatching { N3dsResume.note(file, saveFolder, core.name); true }
+        return runCatching { N3dsResume.note(file, saveFolder, core.name, before) }
             .getOrElse { Log.w(TAG, "resume digest failed", it); N3dsResume.drop(file); false }
+    }
+
+    /** AUTO STATE: the resume state every this much play (ms; 0 = off), written to [autoStateTarget]'s file. */
+    @Volatile var autoStateEveryMs = 0L
+    /** The resume state's file and the save folder it goes with ([writeResume]'s), null = RESUME GAMES is off. */
+    @Volatile var autoStateTarget: (() -> Pair<File, File>?)? = null
+    private var autoStatePlayMs = 0L
+    private var autoStateTickAt = 0L
+
+    /** AUTO STATE, once a sample: the play since the last one counted (a pause doesn't), the state written as it's due. The
+     * GBA and DS games' own is EmulatorEngine.autoState; a 3DS game had none, and a graphics driver that gives up on it
+     * (Crashlytics, 1.7.1-beta: five players) took everything since the last in-game save. */
+    private fun autoState() {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val since = if (autoStateTickAt == 0L) 0L else (now - autoStateTickAt).coerceIn(0L, AUTO_STATE_MAX_GAP_MS)
+        autoStateTickAt = now
+        val every = autoStateEveryMs
+        if (every <= 0L || paused || !running || retired) return
+        autoStatePlayMs += since
+        if (autoStatePlayMs < every) return
+        autoStatePlayMs = 0L
+        val (file, saveFolder) = autoStateTarget?.invoke() ?: return
+        val ok = runCatching { writeResume(file, saveFolder) }.getOrDefault(false)
+        Log.i(TAG, "auto state: $ok in ${android.os.SystemClock.elapsedRealtime() - now} ms")
+        autoStateTickAt = android.os.SystemClock.elapsedRealtime()
     }
 
     /** [writeResume] off the UI thread: the game goes to the background (it may not come back if Android needs the memory). */
@@ -1355,6 +1381,7 @@ class N3dsSession(
                     ui.post { com.pokedaisy.app.companion.ui.XyMapNow.spot = spot; onSnapshot(shown) }
                 }
             }
+            autoState()
             try { Thread.sleep(SAMPLE_MS) } catch (_: InterruptedException) { break }
         }
     }, "pokedaisy-n3ds-sample")
@@ -1395,6 +1422,8 @@ class N3dsSession(
         private const val RETRY_MS = 250L
         private const val STICK_DEAD = 0.12f
         private const val SAMPLE_MS = 1000L
+        /** [autoState]: samples further apart than this (a sleep, a long read) count as this much play. */
+        private const val AUTO_STATE_MAX_GAP_MS = 5_000L
         private const val SCENE_MS = 100L
         /** [readOwn]'s once a second, in scene reads. */
         private const val OWN_EVERY = 10

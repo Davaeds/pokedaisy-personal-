@@ -4190,7 +4190,13 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** Starts the loaded ROM's engine, resuming where it was left; false with no ROM. */
     private fun startGame(): Boolean {
         val r = rom ?: return false
-        n3ds?.let { it.start(); return true }
+        n3ds?.let {
+            // AUTO STATE, as the other games' below: RESUME GAMES off has no target.
+            it.autoStateEveryMs = Prefs(this).autoStateMinutes * 60_000L
+            it.autoStateTarget = { n3dsResumeTarget(it) }
+            it.start()
+            return true
+        }
         val st = states ?: return false
         applyGameClock()
         if (isFinishing || !engine.sleeping && !recoverSaveTrade()) {
