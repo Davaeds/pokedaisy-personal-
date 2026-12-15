@@ -53,6 +53,7 @@
 #include <cstring>
 #include <ctime>
 #include <memory>
+#include <new>
 #include <string>
 #include <vector>
 
@@ -298,8 +299,9 @@ bool pk_ndsm_init(const char* romPath, const char* savePath, int sampleRate)
             long n = ftell(f);
             fseek(f, 0, SEEK_SET);
             if (n >= 0x200 && n <= (512L << 20)) {
-                auto heap = std::make_unique<u8[]>((size_t) n);
-                if (fread(heap.get(), 1, (size_t) n, f) == (size_t) n) {
+                // No memory for it (a 512 MB cart in a 32-bit process): the game doesn't start, the app goes on.
+                std::unique_ptr<u8[]> heap(new (std::nothrow) u8[(size_t) n]);
+                if (heap && fread(heap.get(), 1, (size_t) n, f) == (size_t) n) {
                     rom = NDSCart::MakeROMBuffer(std::move(heap));
                     romLen = (u32) n;
                 }
