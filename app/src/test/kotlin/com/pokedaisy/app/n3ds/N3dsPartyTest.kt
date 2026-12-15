@@ -157,6 +157,17 @@ class N3dsPartyTest {
         assertEquals(setOf(c.party + c.partyStride, c.party + 2 * c.partyStride), w.map { it.address }.filter { (it - c.party) % c.partyStride == 0 }.toSet())
     }
 
+    @Test fun hatches() {
+        fun egg(key: Int, cycles: Int) = mon(key, listOf(1), egg = true).also { it[0xCA] = cycles.toByte() }
+        val s = state(mon(1, listOf(1)), egg(2, 9), egg(3, 0), egg(4, 5))
+        val e = N3dsParty.hatch(s, 1, 2)
+        assertEquals(com.pokedaisy.app.companion.data.HatchResult.HATCHING, e.result)
+        assertEquals(0, after(s, e.writes).mon(1)[0xCA].toInt())
+        assertEquals(com.pokedaisy.app.companion.data.HatchResult.NOT_EGG, N3dsParty.hatch(s, 0, 1).result)
+        assertEquals(com.pokedaisy.app.companion.data.HatchResult.MOVED, N3dsParty.hatch(s, 0, 2).result)
+        assertEquals(com.pokedaisy.app.companion.data.HatchResult.EGG_AHEAD, N3dsParty.hatch(s, 3, 4).result)
+    }
+
     @Test fun machinesTeach() {
         val tm = 333
         val able = { species: Int, _: Int -> species != 22 }

@@ -1,6 +1,7 @@
 package com.pokedaisy.app.n3ds
 
 import com.pokedaisy.app.companion.data.CenterResult
+import com.pokedaisy.app.companion.data.HatchResult
 import com.pokedaisy.app.companion.data.ItemUseResult
 import com.pokedaisy.app.companion.data.MoveOrderResult
 import com.pokedaisy.app.companion.data.PartySwapResult
@@ -32,6 +33,7 @@ object N3dsParty {
     private const val PP_UPS = 0x66
     private const val IV_WORD = 0x74
     private const val OT_NAME = 0xB0
+    private const val CYCLES = 0xCA
     private const val LANGUAGE = 0xE3
     private const val STATUS = 0xE8
     private const val HP = 0xF0
@@ -162,6 +164,15 @@ object N3dsParty {
         val top = out[IV_WORD + 3].toInt() and 0x7F
         out[IV_WORD + 3] = (if (name != speciesName) top or 0x80 else top).toByte()
         return Edit(CenterResult.OK, N3dsBag.monWrites(s, slot, out))
+    }
+
+    /** QUICK HATCH: the Egg's cycles (its first trainer's friendship byte) to 0, so the game hatches it as the player walks on.
+     * An Egg ahead of it already at 0 would hatch in its place. */
+    fun hatch(s: State, slot: Int, personality: Long): Edit<HatchResult> {
+        val p = open(s, slot, personality) ?: return Edit(HatchResult.MOVED)
+        if (!isEgg(p)) return Edit(HatchResult.NOT_EGG)
+        for (i in 0 until slot) Gen6Reader.decrypt(s.raw(i))?.let { if (isEgg(it) && it[CYCLES].toInt() == 0) return Edit(HatchResult.EGG_AHEAD) }
+        return Edit(HatchResult.HATCHING, N3dsBag.monWrites(s, slot, p.copyOf().also { it[CYCLES] = 0 }))
     }
 
     /** Who can learn the machine's [move] ([able]: the cart's word for a species and form); one who knows four picks which goes,

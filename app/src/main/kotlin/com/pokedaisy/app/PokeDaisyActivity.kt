@@ -1045,14 +1045,17 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
 
         private val failed = com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.FAILED)
 
-        // QUICK HATCH: a Gen 5 DS game's, Gold / Silver / Crystal's, or the GBA games'.
+        // QUICK HATCH: a 3DS game's, a Gen 5 DS game's, Gold / Silver / Crystal's, or the GBA games'.
         override fun canHatch() = when {
+            n3ds != null -> Prefs(this@PokeDaisyActivity).quickHatch && n3dsBag() != null
             romIsNds -> dsQuickHatch && Prefs(this@PokeDaisyActivity).quickHatch
             romIsGameBoy -> Prefs(this@PokeDaisyActivity).quickHatch && gbHatchField() != null
             else -> quickHatchUse.canHatch()
         }
 
         override fun hatch(slot: Int, personality: Long, done: (com.pokedaisy.app.companion.data.HatchResult) -> Unit) = when {
+            // A 3DS game ([com.pokedaisy.app.n3ds.N3dsParty.hatch]): the window over the game goes, the player walks next.
+            n3ds != null -> n3dsJob(com.pokedaisy.app.companion.data.HatchResult.FAILED, { r -> if (r == com.pokedaisy.app.companion.data.HatchResult.HATCHING) closeCompanionWindow(); done(r) }) { it.hatch(slot, personality) }
             romIsNds -> dsHatch(slot, personality, done)
             romIsGameBoy -> gbHatch(slot, personality, done)
             else -> quickHatchUse.hatch(slot, personality, done)
@@ -2168,7 +2171,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override val wildEncountersSupported get() = (fieldGame != WideScreen.OFF && currentGameOptions()?.wildFlagFound == true) ||
             currentGameOptions()?.wildGateFound == true || gbField() != null || romIsNds && ::engine.isInitialized && engine.fieldState and MgbaCore.FIELD_KNOWN != 0
         override val tradeEvolutionsSupported get() = tradeEvoFns() != null || dsTradeEvoKnown() || gbTradeField() != null
-        override val quickHatchSupported get() = quickHatchUse.supported() || gbHatchField() != null || romIsNds && dsQuickHatch
+        override val quickHatchSupported get() = romIs3ds || quickHatchUse.supported() || gbHatchField() != null || romIsNds && dsQuickHatch
         override val flightArea get() = Prefs(this@PokeDaisyActivity).flightArea
         override fun setFlightArea(mode: com.pokedaisy.app.companion.FlightAreaMode) {
             Prefs(this@PokeDaisyActivity).flightAreaId = mode.id

@@ -1675,6 +1675,8 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     order. The party's order is a list of pointers before the records, which the games' own SWITCH changes and the records
     don't follow (`Gen6Reader.partyOrder`; the companion showed the old order until then, on computers too). Tried headless in
     the same four games, on top of their own SWITCH too, then saved in the game. Not yet on a device.
+    QUICK HATCH (2026-12-16, `N3dsParty.hatch`): the Egg's friendship byte (its cycles) to 0, and the game hatches it on the next
+    step, as Gen 5 does. Headless in X (the whole scene), Omega Ruby and Sun ("Oh?" on the first step).
 73. PC items from the bag (2026-11-28, `GbPcItems.kt`): on Gold, Silver and Crystal (every language) and Red, Blue (every language)
     and Yellow (English and German), the bag's `PC` button switches the list to the PC's item storage, with WITHDRAW / DEPOSIT and a
     quantity, by the games' own functions as their PC does: Gen 2 ReceiveItem (TossItem + 0x13 in every cart) and TossItem on
