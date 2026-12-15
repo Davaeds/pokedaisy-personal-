@@ -357,6 +357,8 @@ object MgbaCore {
     external fun pkNdsGpuSupported(): Int
     /** The GPU path waits on the GPU every frame: the game keeps capturing the 3D (melonDS only). Emu thread. */
     external fun pkNdsGpuWaits(): Boolean
+    /** What the GPU path's picture was made of, for the watchdog's line ("" off it). Emu thread, after a frame. */
+    external fun pkNdsDescribePicture(): String
     /** The game screen's SurfaceTexture's Surface (an android.view.Surface; null: none) for the GPU path's frames. Any
      * thread. */
     external fun pkNdsGlSetWindow(surface: Any?)

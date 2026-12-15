@@ -1149,6 +1149,14 @@ int pk_ndsm_scale(void)
 // doesn't count) until CAPTURE_GAP_FRAMES go by without one.
 static constexpr int CAPTURE_RUN_FRAMES = 30;
 
+void pk_nds_describe_picture(char* out, int cap)
+{
+    if (cap > 0) out[0] = 0;
+#ifdef PK_NDS_GL
+    if (ds && pk_nds_gl_scale() > 1) pk_nds_gl_describe(ds->nds, out, cap);
+#endif
+}
+
 bool pk_nds_gpu_waits(void)
 {
 #ifdef PK_NDS_GL

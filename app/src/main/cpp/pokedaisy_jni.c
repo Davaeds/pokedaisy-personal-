@@ -1450,6 +1450,14 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsGpuWaits(JNIEnv* env, jobject thiz) {
     return pk_nds_active() && pk_nds_gpu_waits() ? JNI_TRUE : JNI_FALSE;
 }
 
+// What the GPU path's picture was made of, for the watchdog's line ("" off it). Emu thread, after a frame.
+JNIEXPORT jstring JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkNdsDescribePicture(JNIEnv* env, jobject thiz) {
+    char line[512] = "";
+    if (pk_nds_active()) pk_nds_describe_picture(line, sizeof(line));
+    return (*env)->NewStringUTF(env, line);
+}
+
 // The scale in effect (1: software), and whether the GPU path can run here (-1 not tried yet, 0 no, 1 yes).
 JNIEXPORT jint JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkNdsScale(JNIEnv* env, jobject thiz) {

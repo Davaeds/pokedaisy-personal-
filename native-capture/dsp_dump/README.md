@@ -34,6 +34,7 @@ As nds_dump's: `wait N`, `keys K`, `press K`, `hold K N`, `touch X Y [N]`, `shot
 | `flush` | Writes a pending save now (1 if one was pending). |
 | `finishsave N` | Runs up to N frames until the game's save writes are done. |
 | `skip 1` / `skip 0` | Frames not drawn (fast-forward's) from here on / drawn again. |
+| `ff G N` | N groups of G frames with only each group's last one drawn, as fast-forward runs them. |
 | `steady G FILE` / `steady off` | STEADY music as EmulatorEngine runs it (nds_dump's command): the song read every frame, the copy begun and begun again as the song changes, a copy frame every G game frames, its audio into FILE (a WAV) at `steady off` with the copy's CPU time a frame. `steady 0 FILE`: the game's own audio. |
 
 `bench N` prints wall and process CPU time per frame and the audio frames made a frame (48 kHz: ~802). nds_dump's `bench`

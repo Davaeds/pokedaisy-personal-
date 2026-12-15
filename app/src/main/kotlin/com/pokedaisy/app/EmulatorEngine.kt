@@ -2287,6 +2287,7 @@ class EmulatorEngine(
                 append(" wide=$wideApplied wideScene=$wideScene scene=$scene field=0x%X".format(fieldState))
                 append(" video=${vw}x$vh")
                 if (gba) append(gbaScreenDump())
+                if (nds) runCatching { MgbaCore.pkNdsDescribePicture() }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { append(' ').append(it) }
             }
         }
 
