@@ -870,7 +870,7 @@ class EmulatorEngine(
     fun stop() {
         running = false
         nudgeSleep()
-        thread?.join(3000)
+        thread?.join(STOP_WAIT_MS)
         if (thread?.isAlive != true) thread = null
     }
 
@@ -879,7 +879,10 @@ class EmulatorEngine(
         if (!running) return
         pendingSuspend = target
         nudgeSleep()
-        thread?.join(3000)
+        // A [sleep] just before that the loop never answered has had its wait: a second whole one held the UI thread past
+        // Android's 5 s (Crashlytics: the ANRs here). The loop still writes the state when it gets there ([awaitLoop]).
+        val stuck = System.nanoTime() - sleepGaveUpAt < SLEEP_WAIT_NANOS
+        thread?.join(if (stuck) STUCK_STOP_WAIT_MS else STOP_WAIT_MS)
         if (thread?.isAlive != true) thread = null
         running = false
     }
@@ -898,6 +901,8 @@ class EmulatorEngine(
     @Volatile var sleeping = false
         private set
     private val sleepLock = Object()
+    /** When [sleep] last gave up on a loop that didn't answer. */
+    private var sleepGaveUpAt = System.nanoTime() - SLEEP_WAIT_NANOS
 
     /** UI thread: on the next frame boundary finishes a save in progress, writes [target], then holds. Waits until it
      * does (bounded); false if the loop isn't running or didn't get there - stop it the usual way then. */
@@ -908,7 +913,7 @@ class EmulatorEngine(
         synchronized(sleepLock) {
             while (!sleeping && running && System.nanoTime() < end) sleepLock.wait(50)
         }
-        if (!sleeping) pendingSleep = null
+        if (!sleeping) { pendingSleep = null; sleepGaveUpAt = System.nanoTime() }
         return sleeping
     }
 
@@ -2740,6 +2745,9 @@ class EmulatorEngine(
         const val RUN_SETTLE_NANOS = 10_000_000_000L
         /** [sleep]'s longest wait for the loop to hold (a save it has to finish first runs up to 600 frames). */
         const val SLEEP_WAIT_NANOS = 3_000_000_000L
+        /** How long the UI thread waits for a stopped loop to end, and after a [sleep] it never answered. */
+        const val STOP_WAIT_MS = 3000L
+        const val STUCK_STOP_WAIT_MS = 500L
         /** A held loop looks again this often, should a stop's nudge be missed. */
         const val SLEEP_POLL_MS = 250L
         /** RIGHT, LEFT, UP, DOWN in the keys handed to the core (the GBA's KEYINPUT order, the DS's too). */
