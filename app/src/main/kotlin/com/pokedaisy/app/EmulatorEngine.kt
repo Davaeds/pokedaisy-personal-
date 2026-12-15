@@ -2277,7 +2277,10 @@ class EmulatorEngine(
         private fun watchPicture() {
             val shown = framePathSource?.invoke()?.getOrNull(0) ?: return
             val buf = videoBuf
-            val flat = if (buf != null && vw > 0 && vh > 0 && buf.capacity() >= vw * vh * 4)
+            // (A DS menu page may leave its top screen one colour while its touch screen waits: HeartGold's phrase picker,
+            // Black 2's party. Nothing is stuck there, yet eight players got the notice and sent a report.)
+            val flat = if (buf != null && vw > 0 && vh > 0 && buf.capacity() >= vw * vh * 4 &&
+                !(nds && com.pokedaisy.app.diag.PictureWatch.plainTopPage(fieldState)))
                 com.pokedaisy.app.diag.PictureWatch.flatColor(vw, vh) { buf.get(it) } else null
             val problem = pictureWatch.sample(System.currentTimeMillis(), framesRun, shown, flat) ?: return
             val dump = pictureDump(problem, flat)
