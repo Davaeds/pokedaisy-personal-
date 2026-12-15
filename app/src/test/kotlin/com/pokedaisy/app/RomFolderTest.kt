@@ -131,4 +131,14 @@ class RomFolderTest {
     @Test fun theLogsSummaryCountsByTypeWithoutNames() {
         assertEquals("3ds 2: 2x1, nds 3: 1x1 2xU?", RomFolder.summary(listOf("/r/a.nds" to "U?", "/r/b.3ds" to "1", "/r/c.NDS" to "1", "/r/d.3ds" to "1", "/r/e.nds" to "U?")))
     }
+
+    /** DELETE is for the app's own copies: a frontend's game, or one whose folder was just unlinked, is the player's file. */
+    @Test
+    fun onlyTheAppsOwnCopiesCanBeDeleted() {
+        val own = "/data/app/files/roms"
+        assertTrue(RomFolder.heldByApp("$own/Emerald.gba", own, listOf("/sd/gba")))
+        assertFalse(RomFolder.heldByApp("/sd/gba/Emerald.gba", own, listOf("/sd/gba")))
+        assertFalse(RomFolder.heldByApp("/sd/gba/Emerald.gba", own, emptyList()))
+        assertFalse(RomFolder.heldByApp("$own/Emerald.gba", own, listOf(own)))
+    }
 }

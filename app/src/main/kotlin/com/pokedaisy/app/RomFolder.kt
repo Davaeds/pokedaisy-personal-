@@ -178,6 +178,14 @@ object RomFolder {
     fun isLinked(prefs: Prefs, rom: File): Boolean =
         prefs.romsFolders.any { under(rom.absolutePath, it) }
 
+    /** Whether DELETE may take [rom] away: a file the app holds itself (added with +, in its own roms folder). A game a
+     * frontend opened, or one whose folder was just unlinked, is in no linked folder but still the player's own file. */
+    fun isImported(context: Context, prefs: Prefs, rom: File): Boolean =
+        heldByApp(rom.absolutePath, File(AppStorage.root(context), "roms").absolutePath, prefs.romsFolders)
+
+    internal fun heldByApp(path: String, importedDir: String, linked: List<String>): Boolean =
+        under(path, importedDir) && linked.none { under(path, it) }
+
     private fun under(path: String, root: String) = path.startsWith("$root/")
 
     /** The linked folder [path] is already part of (itself, or one it sits in), else null: linking it again
