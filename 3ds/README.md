@@ -140,7 +140,7 @@ Target the **New 3DS / New 3DS XL / New 2DS XL** first; the original 3DS / 3DS X
     trades and items (a ball = done). BOSS is the next unbeaten gym leader /
     Elite Four / champion with their team from the ROM. A game with no WHERE IS
     of its own gets one built from its area data: HMs, key items, gift POKéMON.
-    Red, Blue, Yellow in five languages, Yellow Legacy, Crystal (English and German) and Crystal Legacy
+    Red, Blue, Yellow in five languages, Yellow Legacy, the Gen II Graphics builds, English Gold and Silver, Crystal (English and German) and Crystal Legacy
     have it from the app's generated guide tables (`core/pd_guide_gen.c`,
     `tools/gen_guide.py`), Polished Crystal from its own world (`core/pd_gb_world_gen.c`,
     `tools/gen_gb_world.py`): HERE follows the game's clock and, on Polished Crystal,
@@ -164,7 +164,7 @@ Target the **New 3DS / New 3DS XL / New 2DS XL** first; the original 3DS / 3DS X
     Portuguese, AUTO = the game's language, else the console's; `pd_tr("EN")` (`pd_tr.c`) looks the English up in `pd_tr_gen.c`, which
     `tools/gen_tr.py` writes from the app's `Tr*.kt` plus `tools/tr_3ds.txt` (`make tables`; `make test-tr` fails while stale).
     Game data, guide prose and bag pocket names stay as they are; Japanese / Korean wait for their glyphs.
-  - **TRAINER CARD** (the button in SETTINGS' title, like the app's TOOLS): the
+  - **TRAINER CARD** (the CARD tab, under MORE unless it's on the tab bar): the
     game's own card, drawn from your ROM's art pixel for pixel - name, ID,
     money, POKéDEX, play time with its blinking colon, badges, stars, the
     trainer pic; a tap flips it to the back (Hall of Fame debut, link battles,
@@ -175,7 +175,7 @@ Target the **New 3DS / New 3DS XL / New 2DS XL** first; the original 3DS / 3DS X
   language, collection dumps of retail, retail FireRed / Emerald as Universal Pokemon Randomizer ZX leaves them (any
   seed: `core/pd_randomized.c`, what the randomizer changed read from the ROM), the GBA hacks, and the Game Boy games
   (Red, Blue, Yellow in five languages, Yellow Legacy, Gold, Silver and Crystal in English and German, Crystal Clear, Crystal Legacy, Prism,
-  Polished Crystal, PureRed / PureBlue). A game removed at its maker's request isn't read (`core/pd_blocked.h`, the app's
+  Polished Crystal, PureRed / PureBlue / PureGreen, Brown, Shin Red / Blue, the Gen II Graphics builds of Red and Yellow). A game removed at its maker's request isn't read (`core/pd_blocked.h`, the app's
   list): it plays on its own and the companion says why. Per game: its names, moves, types and type chart, party and bag palettes,
   backdrop, and the companion's windows in the Game Boy games' black on white. No DS: the 3DS can't run melonDS.
 - **Library**: a rail of pages down the touch screen, an icon each (the app's tool icons): GAMES, SAVE EDITOR, TRADE SAVES and

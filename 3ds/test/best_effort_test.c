@@ -108,6 +108,8 @@ static const char* sibling(const char* fixture) {
         {"orange_islands", "FIRERED"}, {"odyssey", "FIRERED"}, {"rocket_edition", "ORANGE_ISLANDS"}, {"ash_gray", "ORANGE_ISLANDS"},
         {"sword_shield_up", "AMETHYST"}, {"gs_chronicles", "UNBOUND"}, {"firered_vanilla", "ORANGE_ISLANDS"},
         {"leafgreen_rev1", "ORANGE_ISLANDS"},
+        // Not in the app's list, which hasn't this config: DPE's species ids too, 12 of the 13 names shown confirmed, its parts off.
+        {"amethyst_v141", "SUPER_DARK_WORSHIP"},
     };
     for (size_t i = 0; i < sizeof S / sizeof S[0]; i++)
         if (!strcmp(S[i][0], fixture)) return S[i][1];
@@ -356,6 +358,10 @@ int main(int argc, char** argv) {
             if (other && (!allowed || strcmp(other, allowed))) {
                 bad++;
                 printf("FAIL %s without its own configs is SURE of %s\n", GAMES[i].fixture, v.fits[v.sure].k->id);
+                for (int j = 0; j < 4 && j < v.count; j++)
+                    printf("     %s party=%d off=%x of %x shown=%d/%d names=%d covers=%.2f inRom=%.2f sure=%d\n", v.fits[j].k->id, v.fits[j].party,
+                           v.fits[j].offParts, v.fits[j].hasParts, v.fits[j].shown, v.fits[j].shownOf, v.fits[j].namesHold, v.fits[j].covers,
+                           v.fits[j].inRom, v.fits[j].sure);
             }
             pd_be_text_free(t2);
         }

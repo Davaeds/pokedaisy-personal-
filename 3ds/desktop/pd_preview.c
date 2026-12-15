@@ -755,12 +755,11 @@ dex_only:
         if (pd_card_render(&game, &front, false, true, true, img)) card_png(out, name, "card-front-full", img);
         if (pd_card_render(&game, &card, true, true, true, img)) card_png(out, name, "card-back-full", img);
 
-        // The CARD tab, from SETTINGS: the card, its colon blinked off, a flip
+        // The CARD tab (under MORE unless it's on the bar): the card, its colon blinked off, a flip
         // (squashing, then opening on the back) and the back.
         ui.overlay = PD_OVERLAY_NONE;
-        tap(&p, HIT_TAB + PD_TAB_SETTINGS, 0);
-        shot(out, name, "card-settings", px);
-        tap(&p, HIT_OPEN_CARD, 0);
+        ui_card_act(&ui, HIT_OPEN_CARD);
+        draw(&p);
         shot(out, name, "card", px);
         pd_ui_tick(&ui, 1000);
         draw(&p);

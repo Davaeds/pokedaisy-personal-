@@ -161,8 +161,10 @@ void pd_library_cache_read(struct pd_library* l, const char* text);
 size_t pd_library_cache_write(const struct pd_library* l, char* out, size_t len);
 
 // The title for a file name: the app's GameTitles.tidy, or the game's own by its file name.
-// Whether it was removed at its maker's request (pd_blocked.h): by its hash, else by the file name that named it.
-bool pd_library_blocked(const struct pd_library_game* g);
+// Whether it was removed at its maker's request (pd_blocked.h): by its hash, else by the file name that named it. Its save
+// isn't read for the list either. NULL = not.
+struct pd_blocked_game;
+const struct pd_blocked_game* pd_library_blocked(const struct pd_library_game* g);
 void pd_library_title(const char* file, char* out, int len, bool* hack, bool* supported);
 
 // The library's page (the app's daisies over soft colours), 400 x 240 or 320 x 240: SIDE BARS' FLOWERS.

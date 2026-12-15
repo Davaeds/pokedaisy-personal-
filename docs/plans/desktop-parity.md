@@ -375,8 +375,15 @@ asked for:
       its fixtures (party, bag or battle) and booted in the mGBA core. Journey, Homestead and Crestfall need no config: the
       expansion reader (`pd_expansion_auto.c`) reads them. Still unknown to `pd_rom_ids_test`: FireRed & LeafGreen+, Crystal
       Advance Redux (no item descriptions found in it, as in the app), Modern Emerald (its types follow each save's
-      settings), Epsilon Emerald (its packed bag and icon palettes need reading code) and the Game Boy hacks (Brown, Shin
-      Red / Blue, the Gen II Graphics builds, PureGreen, Crystal Legacy 1.2).
+      settings), Epsilon Emerald (its packed bag and icon palettes need reading code), the QoL rebuilds of FireRed and
+      Emerald (no fixed addresses) and Crystal Legacy 1.2 / 1.2.2 (not in the app either).
+- [x] **The Game Boy hacks the app reads** (2026-12-16): Brown 6.1.2 / 6.0.1 (`pd_gb_brown`, its dex of 252 with rules of
+      its own: `pd_gb_own_dex`), Shin Red / Blue, the Gen II Graphics builds of Red and Yellow and PureGreen, on Red's, Yellow's
+      and PureRed's RAM with their own names, pages and art. `make -C 3ds gb-check` holds every page and picture of each
+      against the app's. Their rows in `pd_games_gen.c` were added alone from a fresh export: the German Gold, Silver and
+      Crystal carts its other rows came from weren't there to export again.
+- [x] **English Gold and Silver's GUIDE** (2026-12-16): HERE, NEXT BOSS and the gifts and items from GuideGoldSilverGen.kt
+      (`tools/gen_guide.py`), every wild list as the app's (`gb-check`), the save's side on both fixtures (`test-gbguide`).
 - [x] **WHICH GAME IS THIS? / PLAYS AS, the picker** (2026-12-13), GBA core: an unknown build of a Gen 3 game (a big
       BPRE / BPEE / AXVE hack, a retail-sized one with an unknown hash, a port past 16 MB, Ultra Violet's PUV code) offers
       `BestEffort.candidates`' configs by the same ids (`pd_game.c`'s CANDIDATES, Ghost Grey left out: keep the two in

@@ -651,7 +651,8 @@ void ui_map_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g, 
     } else {
         map_button(ui, c, "PLACES", HIT_MAP_PLACES);
         if (host && host->flyReady) map_button(ui, c, "FLY", HIT_MAP_FLY);
-        if (ui->mapSel >= 0 || ui->mapDungeon >= 0 || (ui->mapPage >= 0 && ui->mapPage != playerPage))
+        // an empty tile picked on the player's own page too: its label is blank, and ME is the way back
+        if (ui->mapSel >= 0 || ui->mapDungeon >= 0 || ui->mapPage >= 0)
             map_button(ui, c, "ME", HIT_MAP_ME);
         if (art->pages > 1) map_button(ui, c, pd_map_page_name(g, (page + 1) % art->pages), HIT_MAP_REGION);
     }

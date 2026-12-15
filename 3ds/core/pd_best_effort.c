@@ -735,23 +735,30 @@ static bool item_text_holds(const struct pd_game* g, const struct pd_item_descs*
 
 // How many of [tg]'s ROM-side parts don't hold here (the app's Fit.off). [species] / [items]:
 // what the party and bag would show (else the first few ids).
-static int parts_off(const struct pd_game* tg, const int* species, int ns, const int* items, int ni) {
+static void parts_off(struct pd_be_fit* r, const struct pd_game* tg, const int* species, int ns, const int* items, int ni) {
     const struct pd_config* c = tg->cfg;
-    int off = pd_dex_rom_check(tg) == 0;
-    if (c->trainers && c->probeName && !pd_guide_rom_ok(tg)) off++;
-    if (c->itemDescs && !item_text_holds(tg, c->itemDescs)) off++;
+    enum { DEX = 1, GUIDE = 2, ITEM_TEXT = 4, MON_ICONS = 8, ITEM_ICONS = 16 };
+    unsigned off = 0, has = 0;
+#define PART(BIT, PRESENT, HOLDS) do { if (PRESENT) { has |= (BIT); if (!(HOLDS)) off |= (BIT); } } while (0)
+    const int dex = pd_dex_rom_check(tg); // below 0 = it has none
+    PART(DEX, dex >= 0, dex);
+    PART(GUIDE, c->trainers && c->probeName, pd_guide_rom_ok(tg));
+    PART(ITEM_TEXT, c->itemDescs, item_text_holds(tg, c->itemDescs));
     if (c->monIconTable && !c->monIconPacked && !c->monIconRecord) {
         static const int FIRST[] = {1, 4, 7, 25};
         bool ok = true;
         for (int i = 0; ok && i < (ns ? ns : 4); i++) ok = mon_icon_holds(tg, c, ns ? species[i] : FIRST[i]);
-        off += !ok;
+        PART(MON_ICONS, true, ok);
     }
     if (c->itemIconTable) {
         bool ok = true;
         for (int i = 0; ok && i < ni + 4; i++) ok = item_icon_holds(tg, c, i < ni ? items[i] : i - ni + 1);
-        off += !ok;
+        PART(ITEM_ICONS, true, ok);
     }
-    return off;
+#undef PART
+    r->offParts = off;
+    r->hasParts = has;
+    r->off = __builtin_popcount(off);
 }
 
 // ---- The running game through each config ----
@@ -882,7 +889,7 @@ void pd_be_evaluate(const struct pd_be_text* t, const struct pd_game* g, pd_read
         tg.cfg = r->cfg;
         r->party = pd_party_fits(r->cfg, read, ctx);
         if (!r->party) {
-            r->off = parts_off(&tg, NULL, 0, NULL, 0);
+            parts_off(r, &tg, NULL, 0, NULL, 0);
             continue;
         }
         out->sawParty = true;
@@ -893,7 +900,7 @@ void pd_be_evaluate(const struct pd_be_text* t, const struct pd_game* g, pd_read
         for (int p = 0; snap.bagOk && p < PD_POCKET_COUNT; p++)
             for (int q = 0; q < snap.bag[p].count && ni < 20; q++)
                 if (snap.bag[p].items[q].id) items[ni++] = snap.bag[p].items[q].id;
-        r->off = parts_off(&tg, species, ns, items, ni);
+        parts_off(r, &tg, species, ns, items, ni);
         r->partyCount = snap.partyCount;
         shown_check(t, f, &tg, &snap, &r->shown, &r->shownOf);
         int slack = r->shownOf / 10 > 1 ? r->shownOf / 10 : 1;
@@ -909,9 +916,12 @@ void pd_be_evaluate(const struct pd_be_text* t, const struct pd_game* g, pd_read
         for (int i = 1; i < out->count && !rival; i++) {
             const struct pd_be_fit* o = &out->fits[i];
             // [top] is surely the game rather than [o]: more of its parts hold, or as many and clearly more of its names in the ROM.
-            // One that reads the ROM as it is beats one moved onto it, never the other way.
+            // One that reads the ROM as it is beats one moved onto it, never the other way. Only parts both have count: a config
+            // without a DEX or a GUIDE (Super Dark Worship) can't have them off, which made it look the closer one.
+            const unsigned both = top->hasParts & o->hasParts;
+            const int topOff = __builtin_popcount(top->offParts & both), otherOff = __builtin_popcount(o->offParts & both);
             bool beats = top->moved != o->moved ? !top->moved
-                         : top->off < o->off || (top->off == o->off && top->inRom >= o->inRom + IN_ROM_MARGIN);
+                         : topOff < otherOff || (topOff == otherOff && top->inRom >= o->inRom + IN_ROM_MARGIN);
             rival = o->sure && strcmp(o->k->game, top->k->game) && !beats;
         }
         if (!rival) out->sure = 0;

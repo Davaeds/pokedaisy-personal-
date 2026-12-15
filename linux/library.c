@@ -6122,6 +6122,22 @@ static void cover_well(struct pd_canvas *c, const struct game *g, int x, int y, 
   }
 }
 
+// Removed at its maker's request (pd_blocked.h).
+static bool blocked_game(const struct game *g) {
+  return g->sha1Known && pd_blocked_sha1(g->sha1);
+}
+
+// Such a game's cover in the grid: BLOCKED along its bottom. The covers are drawn over this canvas, so this one stops above it.
+static void blocked_well(struct pd_canvas *c, const struct game *g, int x, int y, int s, int clipY, int clipH) {
+  const int strip = 15, top = y + s - 2 - strip, room = top - clipY;
+  cover_well(c, g, x, y, s, clipY, room < 0 ? 0 : room < clipH ? room : clipH);
+  pd_clip(c, contentX - 4, clipY, contentW + 8, clipH);
+  pd_fill(c, x + 2, top, s - 4, strip, 0x202020);
+  const char *label = pd_tr("BLOCKED");
+  const int w = pd_text_width(label);
+  pd_text_fit(c, w < s - 8 ? x + (s - w) / 2 : x + 4, pd_text_y(top, strip), s - 8, label, 0xFFFFFF, 0x000000);
+}
+
 int ui_game_tag(struct pd_canvas *c, int x, int y, const char *text, uint32_t fill, uint32_t ink, int minW); // pd_ui_widgets.c
 
 // NEW (the app's green tag): a game the list first had in the last 24 hours, not dated with the whole list.
@@ -6185,7 +6201,10 @@ static void draw_games(struct pd_canvas *c) {
       const struct game *g = &games[shown[i]];
       bool cur = i == selected && focus == F_GAMES;
       pd_layered_box(c, x, y, tw, th, 3, pd_cur->list, pd_cur->listCount, cur ? PD_ROW_SELECTED : PD_LIST_FILL);
-      cover_well(c, g, x + f + 3, y + f + 3, cs, contentY, contentH);
+      if (blocked_game(g))
+        blocked_well(c, g, x + f + 3, y + f + 3, cs, contentY, contentH);
+      else
+        cover_well(c, g, x + f + 3, y + f + 3, cs, contentY, contentH);
       title_line(c, g, x + f + 3, y + f + 3 + cs + 2, cs);
       if (cur)
         ring(c, x, y, tw, th);
@@ -6224,7 +6243,7 @@ static void draw_games(struct pd_canvas *c) {
               : g->console == C_GC ? V_GC
               : g->console == C_3DS ? V_3DS
                                    : V_DS;
-      const bool blocked = g->sha1Known && pd_blocked_sha1(g->sha1); // removed at its maker's request (pd_blocked.h)
+      const bool blocked = blocked_game(g);
       const char *tags[3] = {pd_tr(VIEW_NAMES[v]), g->hack ? pd_tr("HACK") : NULL, blocked ? pd_tr("BLOCKED") : NULL};
       int lv[3] = {v, V_HACKS, -1};
       for (int k = 0; k < 3; k++) {

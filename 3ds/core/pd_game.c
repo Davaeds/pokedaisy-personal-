@@ -312,7 +312,7 @@ void pd_game_detect(struct pd_game* g, const uint8_t* header, size_t romSize) {
 
 // Game Boy games: a config with the Gen 3 fields empty, the reader's addresses (pd_gb.c) and the game's own names.
 extern const struct pd_text pd_text_gb_yellow, pd_text_gb_yellow_de, pd_text_gb_yellow_fr, pd_text_gb_yellow_it,
-    pd_text_gb_yellow_es, pd_text_gb_yellow_legacy, pd_text_gb_pure_rgb, pd_text_gb_crystal, pd_text_gb_gold_silver, pd_text_gb_crystal_de, pd_text_gb_gold_silver_de,
+    pd_text_gb_yellow_es, pd_text_gb_yellow_legacy, pd_text_gb_brown, pd_text_gb_brown_v601, pd_text_gb_shin_red, pd_text_gb_pure_rgb, pd_text_gb_crystal, pd_text_gb_gold_silver, pd_text_gb_crystal_de, pd_text_gb_gold_silver_de,
     pd_text_gb_crystal_clear, pd_text_gb_prism, pd_text_gb_polished, pd_text_gb_polished_faithful;
 #define PD_GB_BAG { PD_POCKET_ITEMS, PD_POCKET_BALLS, PD_POCKET_TMHM, PD_POCKET_BERRIES, PD_POCKET_KEY }
 #define PD_GB_CONFIG(NAME, GB, TEXT) \
@@ -325,8 +325,16 @@ PD_GB_CONFIG(YELLOW_FR, pd_gb_yellow_fr, gb_yellow_fr)
 PD_GB_CONFIG(YELLOW_IT, pd_gb_yellow_it, gb_yellow_it)
 PD_GB_CONFIG(YELLOW_ES, pd_gb_yellow_es, gb_yellow_es)
 PD_GB_CONFIG(YELLOW_LEGACY, pd_gb_yellow_legacy, gb_yellow_legacy)
+PD_GB_CONFIG(BROWN, pd_gb_brown, gb_brown)
+PD_GB_CONFIG(BROWN_V601, pd_gb_brown, gb_brown_v601)
 PD_GB_CONFIG(PURE_RED, pd_gb_pure_red, gb_pure_rgb)
 PD_GB_CONFIG(PURE_BLUE, pd_gb_pure_red, gb_pure_rgb)
+PD_GB_CONFIG(PURE_GREEN, pd_gb_pure_red, gb_pure_rgb)
+// Red's and Yellow's RAM and names; their pictures, pages and art are their own (the game table's entries).
+PD_GB_CONFIG(RED_GEN2_GRAPHICS, pd_gb_red, gb_yellow)
+PD_GB_CONFIG(YELLOW_GEN2_GRAPHICS, pd_gb_yellow, gb_yellow)
+PD_GB_CONFIG(SHIN_RED, pd_gb_shin, gb_shin_red)
+PD_GB_CONFIG(SHIN_BLUE, pd_gb_shin, gb_shin_red)
 PD_GB_CONFIG(CRYSTAL, pd_gb_crystal, gb_crystal)
 PD_GB_CONFIG(GOLD, pd_gb_gold, gb_gold_silver)
 PD_GB_CONFIG(SILVER, pd_gb_gold, gb_gold_silver)
@@ -379,6 +387,13 @@ static const struct gb_rom GB_ROMS[] = {
     {"05bb8e99f24d498613930949730afa8024e77d08", &PD_GB_CONFIG_YELLOW_IT, "Pokémon Versione Gialla"},
     {"1dc242039218fba50928d1afb66b70565b6b9daf", &PD_GB_CONFIG_YELLOW_ES, "Pokémon Edición Amarilla"},
     {"2ac87de42afc70ef6016805acb3b206644417f97", &PD_GB_CONFIG_YELLOW_LEGACY, "Pokémon Yellow Legacy"},
+    {"24eeda80ee78fa214a6f4a85164a2492d2b017ad", &PD_GB_CONFIG_BROWN, "Pokémon Brown"},
+    {"2d6d1f1a6010f578d67045802611a288ebd8748b", &PD_GB_CONFIG_BROWN_V601, "Pokémon Brown"},
+    {"ad1adc824456f593f5bdb4cbfeb0ec12b24abb6d", &PD_GB_CONFIG_RED_GEN2_GRAPHICS, "Pokémon Red (Gen II Graphics)"},
+    {"8e3d5a2b508ad832b86ae1dea72dd6d646b634c0", &PD_GB_CONFIG_YELLOW_GEN2_GRAPHICS, "Pokémon Yellow (Gen II Graphics)"},
+    {"0785d2831939eda071648440b98581d2b7690567", &PD_GB_CONFIG_SHIN_RED, "Shin Pokémon Red"},
+    {"b3f063e50d6f6c5daaa71c7ed759d9236f02740a", &PD_GB_CONFIG_SHIN_BLUE, "Shin Pokémon Blue"},
+    {"fe4c63a67c8b28770916cc7b1788f9eeb04ccf02", &PD_GB_CONFIG_PURE_GREEN, "Pokémon PureGreen"},
     {"2e94d09c1e16a57eb079404c030f26fdeeac949d", &PD_GB_CONFIG_PURE_RED, "Pokémon PureRed"},
     {"d419fe244fa17196f7df46ddab47c840e7573652", &PD_GB_CONFIG_PURE_BLUE, "Pokémon PureBlue"},
     {"f4cd194bdee0d04ca4eac29e09b8e4e9d818c133", &PD_GB_CONFIG_CRYSTAL, "Pokémon Crystal"},
@@ -794,12 +809,14 @@ static void identify(struct pd_game* g) {
             if (strcmp(r->sha1, g->sha1)) continue;
             g->cfg = r->cfg;
             g->title = r->title;
-            g->guide = r->cfg == &PD_GB_CONFIG_RED ? PD_GUIDE_GB_RED : r->cfg == &PD_GB_CONFIG_BLUE ? PD_GUIDE_GB_BLUE :
-                       r->cfg == &PD_GB_CONFIG_YELLOW || r->cfg == &PD_GB_CONFIG_YELLOW_DE || r->cfg == &PD_GB_CONFIG_YELLOW_FR ||
+            g->guide = r->cfg == &PD_GB_CONFIG_RED || r->cfg == &PD_GB_CONFIG_RED_GEN2_GRAPHICS ? PD_GUIDE_GB_RED :
+                       r->cfg == &PD_GB_CONFIG_BLUE ? PD_GUIDE_GB_BLUE :
+                       r->cfg == &PD_GB_CONFIG_YELLOW_GEN2_GRAPHICS || r->cfg == &PD_GB_CONFIG_YELLOW || r->cfg == &PD_GB_CONFIG_YELLOW_DE || r->cfg == &PD_GB_CONFIG_YELLOW_FR ||
                        r->cfg == &PD_GB_CONFIG_YELLOW_IT || r->cfg == &PD_GB_CONFIG_YELLOW_ES ? PD_GUIDE_GB_YELLOW : r->cfg == &PD_GB_CONFIG_CRYSTAL || r->cfg == &PD_GB_CONFIG_CRYSTAL_DE ? PD_GUIDE_GB_CRYSTAL :
                        r->cfg == &PD_GB_CONFIG_POLISHED || r->cfg == &PD_GB_CONFIG_POLISHED_FAITHFUL ? PD_GUIDE_GB_POLISHED :
                        r->cfg == &PD_GB_CONFIG_YELLOW_LEGACY ? PD_GUIDE_GB_YELLOW_LEGACY :
-                       r->cfg == &PD_GB_CONFIG_CRYSTAL_LEGACY ? PD_GUIDE_GB_CRYSTAL_LEGACY : PD_GUIDE_NONE;
+                       r->cfg == &PD_GB_CONFIG_CRYSTAL_LEGACY ? PD_GUIDE_GB_CRYSTAL_LEGACY :
+                       r->cfg == &PD_GB_CONFIG_GOLD ? PD_GUIDE_GB_GOLD : r->cfg == &PD_GB_CONFIG_SILVER ? PD_GUIDE_GB_SILVER : PD_GUIDE_NONE;
             g->language = r->cfg->gb->language ? r->cfg->gb->language : 'E';
             g->hackMaps = true;
             g->unsupported = NULL;
@@ -926,8 +943,8 @@ static const struct pd_candidate CANDIDATES[] = {
     {"CELIA", "CELIA", "BPR BPG", "Celia's Stupid Romhack", &PD_CONFIG_CELIA, PD_GUIDE_NONE},
     {"ORANGE_ISLANDS", "ORANGE_ISLANDS", "BPR BPG", "Pokémon Orange Islands", &PD_CONFIG_ORANGE_ISLANDS, PD_GUIDE_NONE},
     {"ULTRA_VIOLET", "FIRERED", "PUV", "Pokémon Ultra Violet", &PD_CONFIG_ULTRA_VIOLET, PD_GUIDE_NONE},
-    {"ELYSIUM_A", "ELYSIUM_A", "BPR BPG", "Pokémon Elysium (Part A)", &PD_CONFIG_ELYSIUM_A, PD_GUIDE_NONE},
-    {"ELYSIUM_B", "ELYSIUM_B", "BPR BPG", "Pokémon Elysium (Part B)", &PD_CONFIG_ELYSIUM_B, PD_GUIDE_NONE},
+    {"ELYSIUM_A", "FIRERED", "BPR BPG", "Pokémon Elysium (Part A)", &PD_CONFIG_ELYSIUM_A, PD_GUIDE_NONE},
+    {"ELYSIUM_B", "FIRERED", "BPR BPG", "Pokémon Elysium (Part B)", &PD_CONFIG_ELYSIUM_B, PD_GUIDE_NONE},
     {"ROCKET_EDITION", "FIRERED", "BPR BPG", "Pokémon FireRed Rocket Edition", &PD_CONFIG_ROCKET_EDITION, PD_GUIDE_NONE},
     {"ASH_GRAY", "FIRERED", "BPR BPG", "Pokémon Ash Gray", &PD_CONFIG_ASH_GRAY, PD_GUIDE_NONE},
     {"SWORD_SHIELD", "SWORD_SHIELD", "BPR BPG", "Sword and Shield Ultimate Plus", &PD_CONFIG_SWORD_SHIELD, PD_GUIDE_NONE},
@@ -945,7 +962,7 @@ static const struct pd_candidate CANDIDATES[] = {
     {"GEN3_EVOLVED_V1_0_26", "GEN3_EVOLVED", "BPR BPG", "Pokémon Generation 3 Evolved v1.0.26", &PD_CONFIG_GEN3_EVOLVED_V1_0_26, PD_GUIDE_NONE},
     {"GEN3_EVOLVED_V1_0_0", "GEN3_EVOLVED", "BPR BPG", "Pokémon Generation 3 Evolved v1.0.0", &PD_CONFIG_GEN3_EVOLVED_V1_0_0, PD_GUIDE_NONE},
     {"EMERALD", "EMERALD", "BPE", "Pokémon Emerald", &PD_CONFIG_EMERALD, PD_GUIDE_EMERALD},
-    {"CLOVER", "CLOVER", "BPE", "Pokémon Clover", &PD_CONFIG_CLOVER, PD_GUIDE_NONE},
+    {"CLOVER", "FIRERED", "BPE", "Pokémon Clover", &PD_CONFIG_CLOVER, PD_GUIDE_NONE},
     {"EMERALD_ES", "EMERALD", "BPE", "Pokémon Esmeralda", &PD_CONFIG_EMERALD_ES, PD_GUIDE_NONE},
     {"EMERALD_DE", "EMERALD", "BPE", "Pokémon Smaragd", &PD_CONFIG_EMERALD_DE, PD_GUIDE_NONE},
     {"EMERALD_FR", "EMERALD", "BPE", "Pokémon Émeraude", &PD_CONFIG_EMERALD_FR, PD_GUIDE_NONE},
