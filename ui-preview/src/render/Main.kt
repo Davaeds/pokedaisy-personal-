@@ -5016,6 +5016,14 @@ fun main(args: Array<String>) {
             waitForIdle()
             onNodeWithText("GAME SAVES").performSemanticsAction(SemanticsActions.OnClick)
         },
+        // The player's own folder picked: the line on a DS game's save beside its file.
+        Shot("settings-folders-saves-picked", tw, th, td, activity {
+            SettingsActivity().also { Prefs(it).savesDirOverride = "/storage/emulated/0/Saves" }
+        }) {
+            onNodeWithText("FOLDERS").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+            waitForIdle()
+            onNodeWithText("GAME SAVES").performSemanticsAction(SemanticsActions.OnClick)
+        },
         Shot("settings-folders-also", tw, th, td, activity { SettingsActivity() }) {
             onNodeWithText("FOLDERS").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
             waitForIdle()

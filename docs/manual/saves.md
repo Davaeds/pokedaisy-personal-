@@ -31,7 +31,7 @@ PokeDaisy looks for a game's save in this order, and uses the first place that h
 
 If none of them has a save yet, the game's first save goes into the saves folder (or its own folder, if it has one). Only the folders themselves are looked in, never the folders inside them.
 
-A DS game looks in one more place first: the folder its ROM is in, where melonDS and other DS emulators keep a game's save. A `.sav` next to the ROM wins over the saves folder, and a DS game's first save goes next to its ROM too, when PokeDaisy can write there. So if you move a DS game's save into the saves folder, move it rather than copy it: a copy left next to the ROM is the one the game keeps playing and saving. The game's `INFO` in the library shows which save file it uses.
+A DS game looks in one more place first: the folder its ROM is in, where melonDS and other DS emulators keep a game's save. A `.sav` next to the ROM wins over the saves folder. A DS game with no save yet starts one in the saves folder you picked; if you haven't picked one, it goes next to the ROM, when PokeDaisy can write there. So if you move a DS game's save into the saves folder, move it rather than copy it: a copy left next to the ROM is the one the game keeps playing and saving. The game's `INFO` in the library shows which save file it uses.
 
 ### Change the saves folder
 
