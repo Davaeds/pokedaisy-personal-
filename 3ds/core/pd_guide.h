@@ -220,7 +220,7 @@ void pd_species_types(const struct pd_game* g, int species, int* t1, int* t2);
 
 // The wild POKéMON of the player's map, merged per species (the app's
 // merge(): min of mins, max of maxes, odds summed), highest odds first.
-#define PD_WILD_METHODS 8 // grass / cave, surfing, rock smash, old / good / super rod, headbutt, its rare trees
+#define PD_WILD_METHODS 9 // grass / cave, surfing, rock smash, old / good / super rod, headbutt, its rare trees, sand
 #define PD_WILD_MAX 12
 struct pd_wild {
     int species, minLv, maxLv, pct;

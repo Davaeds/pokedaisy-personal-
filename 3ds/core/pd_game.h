@@ -188,7 +188,11 @@ struct pd_item_descs {
     int stride, descOff, idOff, first, count;
     const struct pd_item_descs* next;
 };
-struct pd_wild_layout { int stride, land, water, rockSmash, fishing; };
+struct pd_wild_layout {
+    int stride, land, water, rockSmash, fishing;
+    int sand;         // the walking-on-sand table's place + 1 (Quetzal's beaches and deserts); 0 = none
+    bool quetzalOdds; // the slots' chances are Quetzal's own (the app's WildOdds.QUETZAL)
+};
 struct pd_night_wild { uint32_t hourAddr; int dayFrom, dayTo, skipGroup, skipNum; };
 
 struct pd_config {

@@ -1046,7 +1046,15 @@ def c_value(v, f, names, lists, where, none):
         if expr.startswith("WildLayout("):  # a WildPokemonHeader of its own shape
             kv = {k: int(n, 0) for k, n in re.findall(r"(\w+)\s*=\s*(0x[0-9A-Fa-f]+|\d+)", expr)}
             d = dict(land=0, water=1, rockSmash=2, fishing=3); d.update(kv)
-            return "&(const struct pd_wild_layout){ " + ", ".join(f".{k} = {d[k]}" for k in ("stride", "land", "water", "rockSmash", "fishing")) + " }"
+            text = ", ".join(f".{k} = {d[k]}" for k in ("stride", "land", "water", "rockSmash", "fishing"))
+            odds = re.search(r"odds\s*=\s*WildOdds\.(\w+)", expr)
+            if odds and odds.group(1) not in ("GEN3", "QUETZAL"):
+                fail(where, f"{expr}: the C has no such odds (pd_guide.c)")
+            if "sand" in d:  # the pointer's place + 1 (0 = the game has no such table)
+                text += f", .sand = {d['sand'] + 1}"
+            if odds and odds.group(1) == "QUETZAL":
+                text += ", .quetzalOdds = true"
+            return "&(const struct pd_wild_layout){ " + text + " }"
         if expr.startswith("NightWild("):
             kv = {k: n for k, n in re.findall(r"(\w+)\s*=\s*(0x[0-9A-Fa-f]+L?|-?\d+)", expr)}
             day = re.search(r"day\s*=\s*(\d+)\.\.(\d+)", expr)

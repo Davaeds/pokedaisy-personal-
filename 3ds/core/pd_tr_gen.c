@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[1385] = {
+const struct pd_tr_entry pd_tr_table[1386] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM", NULL, NULL, NULL } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE", NULL, NULL, NULL } },
@@ -947,6 +947,7 @@ const struct pd_tr_entry pd_tr_table[1385] = {
     { "Release %s?", { "Release %s?", "Relâcher %s ?", "%s freilassen?", "Liberare %s?", "¿Liberar a %s?", "Soltar %s?", "Libertar %s?", "%sを にがしますか?", "%s를 놓아줄까요?", "要放生%s吗？" } },
     { "SAFE", { "SAFE", "TIENT", "HÄLT", "REGGE", "AGUANTA", "AGUENTA", "AGUENTA", "たえる", "버팀", "撑得住" } },
     { "SAME", { "SAME", "IDEM", "GLEICH", "UGUALE", "IGUAL", "IGUAL", "IGUAL", "おなじ", "같게", "相同" } },
+    { "SAND", { "SAND", "SABLE", NULL, "SABBIA", "ARENA", "AREIA", "AREIA", "すな", "모래", "沙地" } },
     { "SAVE", { "SAVE", "SAUVER", "SICHERN", "SALVA", "GUARDAR", "SALVAR", "GUARDAR", "セーブ", "저장", "存档" } },
     { "SAVE BOTH?", { "SAVE BOTH?", "SAUVER LES DEUX ?", "BEIDE SICHERN?", "SALVARE ENTRAMBI?", "¿GUARDAR AMBAS?", "SALVAR OS DOIS?", "GUARDAR AS DUAS?", "りょうほう セーブ しますか?", "둘 다 저장할까요?", "两边都保存？" } },
     { "SAVE EDITOR", { "SAVE EDITOR", "ÉDITEUR DE SAUVEGARDE", "SPIELSTANDEDITOR", "EDITOR SALVATAGGI", "EDITOR DE PARTIDAS", "EDITOR DE SAVE", "EDITOR DE GRAVAÇÕES", "セーブ エディター", "세이브 에디터", "存档编辑器" } },
@@ -1389,4 +1390,4 @@ const struct pd_tr_entry pd_tr_table[1385] = {
     { "{0} in the party", { "{0} in the party", "{0} dans l'équipe", "{0} im Team", "{0} in squadra", "{0} en el equipo", "{0} na equipe", "{0} na equipe", "てもちに {0}", "파티에 {0}", "队伍中有 {0}" } },
     { "{0}% BY NOW", { "{0}% BY NOW", "{0}% À CE STADE", "BISHER {0}%", "{0}% FINORA", "{0}% HASTA AHORA", "{0}% ATÉ AGORA", "{0}% ATÉ AGORA", "いままでに {0}%", "지금까지 {0}%", "至今 {0}%" } },
 };
-const int pd_tr_table_count = 1385;
+const int pd_tr_table_count = 1386;

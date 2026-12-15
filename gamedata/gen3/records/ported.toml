@@ -935,7 +935,7 @@ trainerSizeOff = 0x20
 trainerPartyOff = 4
 trainerMon = 'GUIDE_TABLES_DREAMSTONE_TRAINER_MON'
 altTrainers = [0x085837E4]
-wildLayout = { kotlin = 'WildLayout(stride = 24)' }
+wildLayout = { kotlin = 'WildLayout(stride = 24, fishing = 4)' }
 mapGroups = 0x09186E6C
 
 #
@@ -1230,7 +1230,7 @@ trainerNameLen = 11
 trainerSizeOff = 0x20
 trainerPartyOff = 4
 trainerMon = 'GUIDE_TABLES_IMPERIUM_TRAINER_MON'
-wildLayout = { kotlin = 'WildLayout(stride = 24)' }
+wildLayout = { kotlin = 'WildLayout(stride = 24, fishing = 4)' }
 mapGroups = 0x08FC2F74
 
 # The four below from their release ROMs (expansion 1.9.4 / 1.9.2 / 1.12.3 / 1.15.2 per their RHHEXP
@@ -1414,7 +1414,7 @@ trainerSizeOff = 0x1F
 trainerPartyOff = 4
 trainerMon = 'GUIDE_TABLES_QUETZAL_TRAINER_MON'
 altTrainers = [0x09985F94, 0x099914E8]
-wildLayout = { kotlin = 'WildLayout(stride = 28, rockSmash = 3, fishing = 4)' }
+wildLayout = { kotlin = 'WildLayout(stride = 28, rockSmash = 3, fishing = 4, sand = 2, odds = WildOdds.QUETZAL)' }
 flagBanks = { kotlin = 'listOf(SaveBank(firstId = 0x1000, sb1Off = 0x2F2C, count = 0x2000))' }
 varBanks = { kotlin = 'listOf(SaveBank(firstId = 0x5000, sb1Off = 0x332C, count = 0x100))' }
 mapGroups = 0x089286BC
