@@ -142,10 +142,10 @@ Java_com_pokedaisy_app_MgbaCore_pkFinishSave(JNIEnv* env, jobject thiz, jint max
     return pk_api_finish_save(maxFrames);
 }
 
-/** The GBA game has crashed (pk_api_game_crashed). */
+/** The game has crashed (pk_api_game_crashed; a DS game: pk_nds_game_crashed). */
 JNIEXPORT jint JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkGameCrashed(JNIEnv* env, jobject thiz) {
-    return pk_nds_active() ? 0 : pk_api_game_crashed();
+    return pk_nds_active() ? pk_nds_game_crashed() : pk_api_game_crashed();
 }
 
 /** Nothing the game saves reaches its file: it opened read-only, or none can be made there. */
@@ -1515,7 +1515,7 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsMusicRead(JNIEnv* env, jobject thiz, jshort
     if (!pk_nds_active()) return 0;
     jsize len = (*env)->GetArrayLength(env, out);
     jshort* buf = (*env)->GetShortArrayElements(env, out, NULL);
-    int n = pk_nds_music_read(buf, len / 2);
+    int n = pk_nds_music_play(buf, len / 2);
     (*env)->ReleaseShortArrayElements(env, out, buf, 0);
     return 2 * n;
 }

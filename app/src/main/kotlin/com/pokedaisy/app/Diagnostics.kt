@@ -231,9 +231,21 @@ object Diagnostics {
             val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
             am.getHistoricalProcessExitReasons(context.packageName, 0, max).joinToString("\n") { e ->
                 val head = "${fmt.format(Date(e.timestamp))} ${reason(e.reason)} (status ${e.status}, importance ${e.importance}) ${e.description.orEmpty()}"
-                if (e.reason == ApplicationExitInfo.REASON_ANR || e.reason == ApplicationExitInfo.REASON_CRASH) {
+                if (e.reason == ApplicationExitInfo.REASON_ANR) {
+                    // The threads come after a hundred lines of memory statistics: only the ones that say something.
+                    val threads = runCatching {
+                        e.traceInputStream?.bufferedReader()?.useLines(com.pokedaisy.app.diag.AnrRecord::summary)
+                    }.getOrNull()
+                    if (threads == null) head else "$head\n$threads"
+                } else if (e.reason == ApplicationExitInfo.REASON_CRASH) {
                     val trace = runCatching { e.traceInputStream?.bufferedReader()?.useLines { it.take(80).joinToString("\n") } }.getOrNull()
                     if (trace.isNullOrBlank()) head else "$head\n$trace"
+                } else if (e.reason == ApplicationExitInfo.REASON_CRASH_NATIVE && Build.VERSION.SDK_INT >= 31) {
+                    // Android 12+ keeps a native crash's record: where it was (nothing of the app's memory).
+                    val stack = runCatching {
+                        e.traceInputStream?.use { it.readBytes() }?.let(com.pokedaisy.app.diag.NativeCrashRecord::summary)
+                    }.getOrNull()
+                    if (stack == null) head else "$head\n$stack"
                 } else head
             }.ifEmpty { "(none recorded)" }
         }.getOrElse { "(can't read: ${it.message})" }

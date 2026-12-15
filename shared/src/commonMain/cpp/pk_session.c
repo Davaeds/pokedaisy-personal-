@@ -830,7 +830,7 @@ bool pk_api_save_dirty(void) {
 
 int pk_api_game_crashed(void) {
 #ifdef PK_NDS_ENABLED
-    if (pk_nds_active()) return 0;
+    if (pk_nds_active()) return pk_nds_game_crashed();
 #endif
     return g.core ? pk_crash_state() : 0;
 }

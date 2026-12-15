@@ -70,6 +70,12 @@ If you kept your games in a linked ROMs folder and your saves in a folder of you
 
 Once everything's there, you can uninstall the old app.
 
+## It says the game itself has crashed
+
+The message means the game's own code stopped, the way a cartridge can freeze, while PokeDaisy kept running. It's most common in ROM hacks and with cheat codes on. The game can't go on from there, so load a save state, or pick `RESTART GAME` in the companion's `SETTINGS` to start from your last save in the game. PokeDaisy never keeps a crashed game as the place to resume from. It can tell in GBA and DS games; the `DSPERATE` and `BANANADS` cores don't report it.
+
+If it happens at the same spot again, turn cheats off and try once more, then [send a bug report](#bug-reports) right after the message.
+
 ## My game didn't resume where I left it
 
 When a game opens, PokeDaisy normally puts you back exactly where you were. Before it does, it checks that your save file hasn't changed since that point. If it has (you played the same save in RetroArch, moved your saves folder, or copied a save in), resuming would put the old save back over the newer one. So PokeDaisy sets the old resume point aside and starts the game from your save file instead. Your newest save wins.
@@ -180,7 +186,7 @@ PokeDaisy keeps a log of what it does while you play: which game started, the se
 - **`SEND`** uploads it and shows its code, copied for you to paste. With no connection it waits and goes out the next time the app starts; its code shows on the same page then. The codes you've sent are listed under `YOUR REPORTS`; tap one to copy it again.
 - **`SHARE FILE`** (top screen) makes the same report as a `.zip` and opens the system's share menu, to attach it yourself anywhere.
 
-A report holds the device's model, its Android or iOS version, screens and controllers, the app's version and settings, the game that's open (its name, file name and fingerprint), and the log of your last few sessions. Folder names on your device are hidden, and so are anything that looks like an email address, a password or a key. It never holds your saves, your sign-ins or the games themselves. Reports are kept 90 days, then deleted, and only the developer can read them.
+A report holds the device's model, its Android or iOS version, screens and controllers, the app's version and settings, the game that's open (its name, file name and fingerprint), the log of your last few sessions and, if PokeDaisy crashed or stopped answering, where in the app it was. Folder names on your device are hidden, and so are anything that looks like an email address, a password or a key. It never holds your saves, your sign-ins or the games themselves. Reports are kept 90 days, then deleted, and only the developer can read them.
 
 If the picture stops following the game (the game keeps running behind a frozen or one-color screen), PokeDaisy notices, notes everything about it in the log and says so on screen. Sending a report right then is the most useful thing you can do.
 

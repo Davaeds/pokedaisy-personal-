@@ -115,6 +115,8 @@ void pk_ndsm_deinit(void);
 bool pk_ndsm_active(void);
 // GAME CLOCK: melonDS's alone (pk_nds_set_clock_offset); DSperate and BananaDS keep the device's time.
 void pk_ndsm_set_clock_offset(int64_t seconds);
+// The game's own code has crashed (pk_nds_game_crashed).
+int pk_ndsm_game_crashed(void);
 // melonDS: the console language its firmware boots the next game with (pk_nds_set_language).
 void pk_ndsm_set_language(int language);
 // DSperate's and BananaDS's: the same, in their own generated firmware (a game that reads the chip, not the RAM copy:

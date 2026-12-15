@@ -1098,6 +1098,8 @@ class EmulatorEngine(
 
     /** The picture stopped following the game ([PictureWatch]): the problem and the state dump just logged. Emu thread. */
     @Volatile var onPictureProblem: ((com.pokedaisy.app.diag.PictureWatch.Problem, String) -> Unit)? = null
+    /** The game's own code crashed ([MgbaCore.pkGameCrashed]), once a crash: the line just logged. Emu thread. */
+    @Volatile var onGameCrashed: ((String) -> Unit)? = null
     private val pictureWatch = com.pokedaisy.app.diag.PictureWatch()
     /** Frames a DS core was asked to draw (pkNdsSetDraw's first argument) since the last `frames` line. Emu thread. */
     private var fpsDrawAsked = 0
@@ -2128,7 +2130,8 @@ class EmulatorEngine(
             val n = MgbaCore.pkReadAudio(scratch)
             fpsAudioMade += n / 2
             if (BuildConfig.DEBUG && fpsFrames and 63 == 0) tap.arm(audioTapDir)
-            if (BuildConfig.DEBUG && nds) for (i in 0 until n) gamePeak = maxOf(gamePeak, kotlin.math.abs(scratch[i].toInt()))
+            // Every 15th sample, in every build: whether there was any sound at all is what a sound report's log has to tell.
+            for (i in 0 until n step PEAK_STEP) gamePeak = maxOf(gamePeak, kotlin.math.abs(scratch[i].toInt()))
             // In FF, the game's sounds for the companion's automated battle presses stay silent but the last.
             if (n > 0 && speed > 1f && battleInput.muteGame) java.util.Arrays.fill(scratch, 0, n, 0.toShort())
             if (dsMusicOn && !paused && track != null) {
@@ -2157,7 +2160,7 @@ class EmulatorEngine(
                     val w = track.write(dsMusicOut, dsMusicPos, dsMusicLeft, AudioTrack.WRITE_NON_BLOCKING)
                     if (w <= 0) break
                     tap.frame(dsMusicOut, dsMusicLeft, w, sampleRate.toDouble(), queued, 's', dsMusicPos)
-                    if (BuildConfig.DEBUG) for (i in dsMusicPos until dsMusicPos + w) dsMusicPeak = maxOf(dsMusicPeak, kotlin.math.abs(dsMusicOut[i].toInt()))
+                    for (i in dsMusicPos until dsMusicPos + w step PEAK_STEP) dsMusicPeak = maxOf(dsMusicPeak, kotlin.math.abs(dsMusicOut[i].toInt()))
                     dsMusicPos += w
                     dsMusicLeft -= w
                     framesWritten += w / 2
@@ -2275,14 +2278,36 @@ class EmulatorEngine(
 
         /** [PictureWatch] a few times a second: frames run against frames shown, and whether the picture is one colour. */
         private fun watchPicture() {
+            if (watchCrash()) return
             val shown = framePathSource?.invoke()?.getOrNull(0) ?: return
             val buf = videoBuf
-            val flat = if (buf != null && vw > 0 && vh > 0 && buf.capacity() >= vw * vh * 4)
+            // (A DS menu page may leave its top screen one colour while its touch screen waits: HeartGold's phrase picker,
+            // Black 2's party. Nothing is stuck there, yet eight players got the notice and sent a report.)
+            val flat = if (buf != null && vw > 0 && vh > 0 && buf.capacity() >= vw * vh * 4 &&
+                !(nds && com.pokedaisy.app.diag.PictureWatch.plainTopPage(fieldState)))
                 com.pokedaisy.app.diag.PictureWatch.flatColor(vw, vh) { buf.get(it) } else null
             val problem = pictureWatch.sample(System.currentTimeMillis(), framesRun, shown, flat) ?: return
             val dump = pictureDump(problem, flat)
             Diagnostics.note(Log.WARN, Diagnostics.TAG, dump)
             runCatching { onPictureProblem?.invoke(problem, dump) }
+        }
+
+        private var crashTold = false
+
+        /** Whether the game's own code has crashed, told once. Its picture may stand still (the field after a freeze) as
+         * well as go one colour, so it isn't left to [PictureWatch], whose "stuck picture" it isn't. */
+        private fun watchCrash(): Boolean {
+            if (MgbaCore.pkGameCrashed() == 0) {
+                crashTold = false
+                return false
+            }
+            if (!crashTold) {
+                crashTold = true
+                val line = "!! the game itself has crashed: ran=$framesRun nds=$nds scene=$scene field=0x%X cheats=${cheatText.isNotEmpty()}".format(fieldState)
+                Diagnostics.note(Log.WARN, Diagnostics.TAG, line)
+                runCatching { onGameCrashed?.invoke(line) }
+            }
+            return true
         }
 
         /** The `!!` line [watchPicture] logs: everything that decides whether a frame reaches the screen. */
@@ -2354,7 +2379,7 @@ class EmulatorEngine(
                         fpsRepeats = r; fpsUnshown = u
                         line
                     } ?: "") +
-                    if (nds) " dsMusic=%s/%d written=%d peak=%d gamePeak=%d track=%d skip=%d".format(dsMusicOn, dsMusicBgm, dsMusicFrames, dsMusicPeak, gamePeak, track?.playState ?: -1, dsSkip.skip) else "")
+                    if (nds) " dsMusic=%s/%d written=%d peak=%d gamePeak=%d track=%d skip=%d".format(dsMusicOn, dsMusicBgm, dsMusicFrames, dsMusicPeak, gamePeak, track?.playState ?: -1, dsSkip.skip) else " gamePeak=%d".format(gamePeak))
                 logFramePath(speed)
                 dsMusicPeak = 0
                 gamePeak = 0
@@ -2810,6 +2835,7 @@ class EmulatorEngine(
          * of game time); copy frames for a song fading out (~0.5 s); and at most this many copy frames run per game
          * frame (it only catches up after a hitch). */
         const val DS_MUSIC_SETTLE_FRAMES = 4
+        const val PEAK_STEP = 15   // odd: both channels
         const val DS_MUSIC_MAX_WAIT_FRAMES = 300
         const val DS_MUSIC_FADE_FRAMES = 30
         const val DS_MUSIC_MAX_FRAMES = 4

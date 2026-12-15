@@ -119,6 +119,10 @@ void pk_nds_set_battle_zoom(int percent);
 /** GAME CLOCK: the DS clock [seconds] off the device's, from now and at every boot / state load (melonDS only: DSperate
  * and BananaDS keep the device's time). Any thread before the game starts; the emu thread while it runs. */
 void pk_nds_set_clock_offset(int64_t seconds);
+/** The game has crashed: for half a second its code has run in places with none, or stood in the abort handler. 0 = no,
+ * 1 = yes, 2 = yes, within a second of the start or a state load (pk_api_game_crashed's numbers). melonDS only: the
+ * others don't say. Emu thread. */
+int pk_nds_game_crashed(void);
 // Action Replay DS codes into melonDS's AREngine (it runs them on the ARM7's VBlank), replacing the ones before:
 // [lengths] words of [words] per cheat, [nCheats] cheats (0 = none). The count loaded; -1 with no DS game. Emu thread.
 int pk_nds_set_cheats(const uint32_t* words, int nWords, const int32_t* lengths, int nCheats);
@@ -150,6 +154,8 @@ int pk_nds_bgm_state(void);
 bool pk_nds_music_start(void);
 // One frame (1/60 s) of the copy's audio (stereo) into out, at most maxFrames; returns the frames written.
 int pk_nds_music_read(int16_t* out, int maxFrames);
+// The same for a host playing it: a copy that plays nothing while the game has a song is taken again (pk_nds_music_watch.h).
+int pk_nds_music_play(int16_t* out, int maxFrames);
 // Fades the copy out over frames frames (the game fading its song before the next).
 void pk_nds_music_fade_out(int frames);
 // Stops the copy (kept for the next start).

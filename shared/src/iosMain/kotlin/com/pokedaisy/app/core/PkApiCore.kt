@@ -103,7 +103,7 @@ import com.pokedaisy.app.core.pkapi.pk_nds_iosurface_release
 import com.pokedaisy.app.core.pkapi.pk_nds_is_rom
 import com.pokedaisy.app.core.pkapi.pk_nds_item5_effect
 import com.pokedaisy.app.core.pkapi.pk_nds_music_fade_out
-import com.pokedaisy.app.core.pkapi.pk_nds_music_read
+import com.pokedaisy.app.core.pkapi.pk_nds_music_play
 import com.pokedaisy.app.core.pkapi.pk_nds_music_start
 import com.pokedaisy.app.core.pkapi.pk_nds_music_stop
 import com.pokedaisy.app.core.pkapi.pk_nds_presented
@@ -638,7 +638,7 @@ object PkApiCore : EmulatorCore, RomOptionPatcher, GameCalls, FlightCore, Follow
     /** Fills [dst] (interleaved stereo shorts) with one frame of the music copy's audio; returns shorts written. */
     fun ndsMusicRead(dst: ShortArray): Int {
         if (!pk_nds_active() || dst.size < 2) return 0
-        val frames = dst.usePinned { pk_nds_music_read(it.addressOf(0), dst.size / 2) }
+        val frames = dst.usePinned { pk_nds_music_play(it.addressOf(0), dst.size / 2) }
         return if (frames > 0) frames * 2 else 0
     }
     fun ndsMusicFadeOut(frames: Int) {
