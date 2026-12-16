@@ -21,7 +21,7 @@ export const OFFICIAL = [
   'Red / Blue', 'Yellow', 'Gold / Silver', 'Crystal',
   'FireRed', 'LeafGreen', 'Emerald', 'Ruby', 'Sapphire', "Emerald, MWisBest's RTC + RNG fix", 'FireRed / Emerald, randomized',
   'Diamond / Pearl', 'Platinum', 'HeartGold', 'SoulSilver', 'Black', 'White', 'Black 2', 'White 2',
-  'X / Y', 'Omega Ruby / Alpha Sapphire', 'Sun / Moon',
+  'X / Y', 'Omega Ruby / Alpha Sapphire', 'Sun / Moon', 'Ultra Sun / Ultra Moon',
 ];
 const OFFICIAL_PREFIXES = ['Mystery Dungeon: '];
 

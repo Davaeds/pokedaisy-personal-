@@ -83,7 +83,8 @@ deploy would show this one without them.
 >    `website/firebase.json`'s `redirects` point at the newest release. Each release gets its own page, `/releases/<tag>/` (notes and
 >    files, `src/views/ReleasePage.astro`); GitHub's URL shapes (`/releases/tag/<tag>`, `/releases/download/<tag>/<file>`)
 >    redirect to it and to the counter.
-> 3. `cd website && npm test && npm run build`, look at it in the emulators (`firebase emulators:start --only
+> 3. `cd website && npm test && ../scripts/ci/build_site.sh` (not a plain `npm run build` while a beta is out: the script
+>    builds with the public release's game tables and tags the beta's games BETA), look at it in the emulators (`firebase emulators:start --only
 >    hosting,functions,firestore --project demo-pokedaisy`, http://localhost:5055), then `firebase deploy --only
 >    hosting,functions:downloads`. The app's updater reads `/api/releases/v1/releases.json` (GitHub's release JSON shape),
 >    built from the same list. Every download link is `/dl/<tag>/<file>`, the counter (`website/functions/downloads.js`):
