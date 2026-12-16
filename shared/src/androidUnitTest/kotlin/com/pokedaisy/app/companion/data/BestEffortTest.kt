@@ -98,6 +98,7 @@ class BestEffortTest {
         Game("Pokemon Team Rocket Edition 2026 (v3.1) (Spanish).gba", "team_rocket_v3_1", "BPEE", "TEAM_ROCKET_V3_1"),
         Game("Pokemon Monomyth (v1.1).gba", "monomyth_v1_1", "BPEE", "MONOMYTH_V1_1"),
         Game("Pokemon Monomyth (v1.2).gba", "monomyth_v1_2", "BPEE", "MONOMYTH_V1_2"),
+        Game("Pokemon Light Platinum (Light Platinum+) (2026-07-25).gba", "light_platinum_b", "AXVE", null, first = "LIGHT_PLATINUM_B"),
     )
 
     /**

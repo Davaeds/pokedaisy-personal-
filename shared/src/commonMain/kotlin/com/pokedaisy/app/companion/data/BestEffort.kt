@@ -257,6 +257,7 @@ object BestEffort {
             Candidate("SAPPHIRE", GameKind.EMERALD, NATIVE_SAPPHIRE, RUBY_SAPPHIRE, "Pokémon Sapphire"),
             Candidate("ROYAL_SAPPHIRE", GameKind.EMERALD, NATIVE_ROYAL_SAPPHIRE, RUBY_SAPPHIRE, "Pokémon Royal Sapphire", strict = true),
             Candidate("LIGHT_PLATINUM", GameKind.EMERALD, NATIVE_LIGHT_PLATINUM, RUBY_SAPPHIRE, "Pokémon Light Platinum", strict = true),
+            Candidate("LIGHT_PLATINUM_B", GameKind.EMERALD, NATIVE_LIGHT_PLATINUM_B, RUBY_SAPPHIRE, "Pokémon Light Platinum (2026-07-25)", strict = true),
         )
     }
 
