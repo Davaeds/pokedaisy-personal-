@@ -422,6 +422,26 @@ class DsBottomBattle {
     private var up = false
     private var tookIt = false
     private var lastPromptMs = Long.MIN_VALUE / 2
+    private var aloneSinceMs = -1L
+    private var starting = false
+
+    /**
+     * Whether the touch screen is the only one with something to see, from the field read's bits, outside battles:
+     * before the overworld exists (HeartGold's main menu, black above; the new game's questions and naming screen), or a
+     * page that leaves the top screen one colour (its phrase picker). Not before it has been so for [ALONE_MS]: a menu's
+     * fade leaves the top blank for a quarter of a second. Once the touch screen has come up before the overworld it
+     * stays until there is one: what's asked there goes on between the two, and the companion has nothing to show yet.
+     */
+    fun onlyOnTouchScreen(fieldState: Int, nowMs: Long): Boolean {
+        val start = fieldState and SCREEN_BITS.inv() == GameField.KNOWN
+        val alone = fieldState and GameField.TOUCH != 0 &&
+            fieldState and (GameField.BATTLE or GameField.SCREEN or GameField.DARK_BOTTOM) == 0 &&
+            (start || fieldState and GameField.DARK_TOP != 0)
+        if (!alone) aloneSinceMs = -1L else if (aloneSinceMs < 0) aloneSinceMs = nowMs
+        val now = alone && nowMs - aloneSinceMs >= ALONE_MS
+        starting = start && (starting || now)
+        return now || starting
+    }
 
     /**
      * Whether the display should show the touch screen: the bag / party ([screenUp]) or a prompt the game puts on it
@@ -447,6 +467,12 @@ class DsBottomBattle {
 
     companion object {
         const val PROMPT_HOLD_MS = 2000L
+
+        /** [onlyOnTouchScreen]: how long it has to be so (DsFieldStateTracker.PLAIN_TOP_FRAMES' 45 frames). */
+        const val ALONE_MS = 750L
+
+        /** The bits the screens' own pictures add (pk_nds_field_screen_bits): without them, KNOWN alone = no overworld yet. */
+        private const val SCREEN_BITS = GameField.TOUCH or GameField.DARK_TOP or GameField.DARK_BOTTOM
 
         /**
          * A battle prompt only the game's touch screen can answer (a YES / NO such as "Make it forget another move?",

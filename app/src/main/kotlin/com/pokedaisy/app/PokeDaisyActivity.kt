@@ -2827,8 +2827,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // The prompts come and go between samples that change nothing the snapshot holds, so the field read is polled too.
         lookGender.launch {
             while (true) {
-                // Only a DS game on two screens needs it; anything else looks again in a second.
-                if (romIsNds && dsBottom != null) {
+                // Only a DS game needs it; anything else looks again in a second.
+                if (romIsNds && (dsBottom != null || dsOneScreen.value)) {
                     kotlinx.coroutines.delay(100)
                     syncDsBottomForBattle(telemetry.snapshot.value.battleInputState)
                 } else kotlinx.coroutines.delay(1000)
@@ -4514,11 +4514,19 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
      * ([syncDsStage]). Compose state, set by [syncPresentation]. */
     private val dsOneScreen = androidx.compose.runtime.mutableStateOf(false)
 
+    /** [dsOneScreen]'s companion put aside for a screen the game needs, not by the player ([syncDsBottomForBattle]). */
+    private val dsCompanionAside = androidx.compose.runtime.mutableStateOf(false)
+
+    /** Which of the two the player left up, in the running DS game: the companion, else the touch screen. */
+    private var dsCompanionPicked: Boolean
+        get() = if (romPmdExplorers) Prefs(this).dsBottomCompanionPmd else Prefs(this).dsBottomCompanion
+        set(on) { if (romPmdExplorers) Prefs(this).dsBottomCompanionPmd = on else Prefs(this).dsBottomCompanion = on }
+
     @androidx.compose.runtime.Composable
     private fun dsOrCompanion(companion: @androidx.compose.runtime.Composable () -> Unit) {
         if (dsOneScreen.value) DsTouchPane(
-            if (romPmdExplorers) Prefs(this).dsBottomCompanionPmd else Prefs(this).dsBottomCompanion,
-            { on -> if (romPmdExplorers) Prefs(this).dsBottomCompanionPmd = on else Prefs(this).dsBottomCompanion = on },
+            dsCompanionPicked && !dsCompanionAside.value,
+            { on -> dsCompanionPicked = on; dsCompanionAside.value = false },
             companionButtonShown.value, companion,
         )
         else companion()
@@ -4567,7 +4575,13 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         dsBottom = null
         syncOrientation(target != null)
         // One screen and a DS game: its touch screen takes the companion's place, the side panel locked beside the game.
-        dsOneScreen.value = romIsNds && target == null && !debugMirror
+        val oneScreen = romIsNds && target == null && !debugMirror
+        // Only as it starts: a phone comes by here again whenever its refresh rate changes, mid-menu too.
+        if (oneScreen && !dsOneScreen.value) {
+            dsCompanionAside.value = false
+            dsBottomBattle = DsBottomBattle()
+        }
+        dsOneScreen.value = oneScreen
         // One screen: the companion goes in a panel beside / under the game instead
         // (not with the debug mirror, which already shows it there).
         syncSingleScreen((target == null || twoScreenGame) && !debugMirror)
@@ -4814,11 +4828,13 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /**
      * Two screens, a DS / 3DS game with the companion on the second display: a battle's bag or party is the game's own
      * screen, on the touch screen the companion covers ([DsBottomBattle]). Not for a party the companion picks from
-     * itself ([BattleInput.canSwitch]). UI thread.
+     * itself ([BattleInput.canSwitch]). The same for a DS game's screens outside battles that only the touch screen has
+     * (HeartGold's main menu: the top one stays black), and on one screen held upright, where the companion and the touch
+     * screen share a place too ([dsOrCompanion]). UI thread.
      */
     private fun syncDsBottomForBattle(input: Int) {
-        val host = dsBottom ?: return
-        if (!twoScreenGame) return
+        val host = dsBottom
+        if (!twoScreenGame || host == null && !dsOneScreen.value) return
         val up = input == com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN ||
             // A 3DS double battle's "which target": its touch screen's alone.
             (romIs3ds && input == com.pokedaisy.app.companion.data.BATTLE_INPUT_TARGET_SELECT) ||
@@ -4829,8 +4845,15 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // companion steers would read as a prompt (and take the display for the hold) until it caught up.
         val prompt = romIsNds && ::engine.isInitialized && engine.dsTouchWanted.value &&
             DsBottomBattle.asksOnTouchScreen(engine.fieldState, engine.battleInputState)
-        val wanted = dsBottomBattle.wantsTouchScreen(up, prompt, android.os.SystemClock.elapsedRealtime())
-        dsBottomBattle.next(wanted, host.showingCompanion)?.let { companion ->
+        val nowMs = android.os.SystemClock.elapsedRealtime()
+        val alone = romIsNds && ::engine.isInitialized && dsBottomBattle.onlyOnTouchScreen(engine.fieldState, nowMs)
+        val wanted = dsBottomBattle.wantsTouchScreen(up, prompt || alone, nowMs)
+        val showing = host?.showingCompanion ?: (dsCompanionPicked && !dsCompanionAside.value)
+        dsBottomBattle.next(wanted, showing)?.let { companion ->
+            if (host == null) {
+                dsCompanionAside.value = !companion
+                return
+            }
             host.showForNow(companion)
             // The buttons go with the screen: on the companion's they'd steer a page nobody sees (merge request !64).
             if (!companion) setBottomFocus(false, keepScreen = true)
@@ -4848,8 +4871,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
         return NdsBottomHost(
             ctx, companion,
-            if (romPmdExplorers) Prefs(this).dsBottomCompanionPmd else Prefs(this).dsBottomCompanion,
-            onSwitch = { on -> if (romPmdExplorers) Prefs(this).dsBottomCompanionPmd = on else Prefs(this).dsBottomCompanion = on },
+            dsCompanionPicked,
+            onSwitch = { on -> dsCompanionPicked = on },
             place = Prefs(this).dsTouchPlace, switchShown = Prefs(this).companionTab, screen = screen, releaseTouch = { n3ds?.releaseTouch() ?: MgbaCore.pkNdsTouch(false, 0, 0) },
         ).also { dsBottom = it; dsBottomBattle = DsBottomBattle() }
     }
