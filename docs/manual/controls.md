@@ -303,7 +303,7 @@ It covers grass and caves (morning, day and night), surfing, rock smash and the 
 `SHINY ODDS` sets how often a wild Pokémon is shiny. It's in the companion's `GAMEPLAY` > `QUALITY OF LIFE` and opens a list:
 
 - **`NORMAL`** (the default) leaves the game's own odds, 1 in 8192 in the original games.
-- **`1 IN 4096`**, **`1 IN 1024`**, **`1 IN 512`** and **`1 IN 128`** make shinies more and more common.
+- **`1 IN 4096`**, **`1 IN 1024`**, **`1 IN 512`**, **`1 IN 256`**, **`1 IN 128`**, **`1 IN 64`**, **`1 IN 32`**, **`1 IN 16`**, **`1 IN 8`** and **`1 IN 4`** make shinies more and more common, and **`1 IN 1`** makes every one shiny.
 
 It counts for every wild Pokémon you meet, in grass, caves, water and from a rod, and for the special ones the story puts in your path. In the original FireRed, LeafGreen, Ruby, Sapphire and Emerald it counts for the Pokémon you're given too: your starter, a fossil brought back to life, a gift egg or a Pokémon someone hands you, and an egg from the Day Care. Trainers' Pokémon and trades stay as they are, and so does a gift sent straight to your PC because your party is full, so make room in your party first. The change applies to the next Pokémon you meet or get, no restart needed.
 
