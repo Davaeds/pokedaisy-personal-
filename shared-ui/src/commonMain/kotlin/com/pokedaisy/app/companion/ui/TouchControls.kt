@@ -228,8 +228,17 @@ class TouchHitModel(
     val excluded: List<androidx.compose.ui.unit.IntRect> = emptyList(),
 )
 
-/** The [n] fingers at ([xs], [ys]) (the controls' own pixels) on [model]'s buttons. */
-fun touchHits(model: TouchHitModel, xs: FloatArray, ys: FloatArray, n: Int): TouchHits {
+/** Whether a finger put down at ([x], [y]) takes the circle pad: it then keeps it, wherever it goes, until it lifts
+ * ([touchHits]' `onStick`). */
+fun startsOnStick(model: TouchHitModel, x: Float, y: Float): Boolean {
+    if (model.fit != null || model.placed.item(TouchButton.STICK) == null) return false
+    return touchHits(model, floatArrayOf(x), floatArrayOf(y), 1).held and (1 shl TouchButton.STICK.ordinal) != 0
+}
+
+/** The [n] fingers at ([xs], [ys]) (the controls' own pixels) on [model]'s buttons. [onStick]: the fingers that went
+ * down on the circle pad ([startsOnStick]): theirs is the stick alone, however far they've been dragged from it (a
+ * player's report, 1.7.2-beta.1: the walk stopped once the thumb drifted off). */
+fun touchHits(model: TouchHitModel, xs: FloatArray, ys: FloatArray, n: Int, onStick: BooleanArray? = null): TouchHits {
     val p = model.placed
     val slop = 10 * p.dp
     var held = 0
@@ -241,6 +250,13 @@ fun touchHits(model: TouchHitModel, xs: FloatArray, ys: FloatArray, n: Int): Tou
     for (k in 0 until n) {
         val x = xs[k]
         val y = ys[k]
+        val kept = if (onStick != null && onStick[k] && sf == null) p.item(TouchButton.STICK) else null
+        if (kept != null) {
+            held = held or (1 shl TouchButton.STICK.ordinal)
+            val (px, py) = TouchGeometry.stickPush(x - kept.cx, y - kept.cy, kept.w / 2)
+            if (px * px + py * py > stickX * stickX + stickY * stickY) { stickX = px; stickY = py }
+            continue
+        }
         if (model.excluded.any { x >= it.left && x < it.right && y >= it.top && y < it.bottom }) continue
         if (sf != null) {
             val (b, d) = sf.touch(x, y, model.eightWay)
@@ -443,12 +459,18 @@ fun TouchControls(
                         val model = TouchHitModel(currentPlaced, currentFit, currentStyle.eightWay)
                         val passThrough = currentPassMisses
                         val activeIds = pointerState.capturedIds
+                        val stickIds = pointerState.stickIds
+                        val onStick = pointerState.onStick
                         val xs = pointerState.xs
                         val ys = pointerState.ys
                         val singleX = pointerState.singleX
                         val singleY = pointerState.singleY
                         var n = 0
                         var newTouch = false
+                        for (c in event.changes) {
+                            if (!c.pressed) stickIds.remove(c.id)
+                            else if (!c.previousPressed && startsOnStick(model, c.position.x, c.position.y)) stickIds.add(c.id)
+                        }
                         if (passThrough) {
                             for (c in event.changes) {
                                 if (c.pressed && !c.previousPressed) {
@@ -459,12 +481,12 @@ fun TouchControls(
                                         activeIds.add(c.id)
                                         c.consume()
                                         newTouch = true
-                                        if (n < xs.size) { xs[n] = c.position.x; ys[n] = c.position.y; n++ }
+                                        if (n < xs.size) { xs[n] = c.position.x; ys[n] = c.position.y; onStick[n] = c.id in stickIds; n++ }
                                     }
                                 } else if (c.id in activeIds) {
                                     c.consume()
                                     if (c.pressed) {
-                                        if (n < xs.size) { xs[n] = c.position.x; ys[n] = c.position.y; n++ }
+                                        if (n < xs.size) { xs[n] = c.position.x; ys[n] = c.position.y; onStick[n] = c.id in stickIds; n++ }
                                     } else {
                                         activeIds.remove(c.id)
                                     }
@@ -474,18 +496,19 @@ fun TouchControls(
                             activeIds.clear()
                             for (c in event.changes) {
                                 if (c.pressed && !c.previousPressed) newTouch = true
-                                if (c.pressed && n < xs.size) { xs[n] = c.position.x; ys[n] = c.position.y; n++ }
+                                if (c.pressed && n < xs.size) { xs[n] = c.position.x; ys[n] = c.position.y; onStick[n] = c.id in stickIds; n++ }
                                 c.consume()
                             }
                         }
                         if (newTouch) touchActivity.trySend(Unit)
                         presses.update(
                             TouchPressTracker.SOURCE_DRAWN,
-                            if (n == 0) TouchHits.NONE else touchHits(model, xs, ys, n),
+                            if (n == 0) TouchHits.NONE else touchHits(model, xs, ys, n, onStick),
                         )
                     },
                     onCancel = {
                         pointerState.capturedIds.clear()
+                        pointerState.stickIds.clear()
                         presses.update(TouchPressTracker.SOURCE_DRAWN, TouchHits.NONE)
                     },
                 ),
@@ -508,8 +531,11 @@ fun TouchControls(
 
 private class TouchControlsPointerState {
     val capturedIds = HashSet<PointerId>()
+    /** The fingers that went down on the circle pad, its until they lift. */
+    val stickIds = HashSet<PointerId>()
     val xs = FloatArray(16)
     val ys = FloatArray(16)
+    val onStick = BooleanArray(16)
     val singleX = FloatArray(1)
     val singleY = FloatArray(1)
 }
