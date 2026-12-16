@@ -6,6 +6,7 @@
 #include "rom_pager.h"
 #include "pk_rom_touch.h"
 
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #ifdef __3DS__
@@ -76,9 +77,14 @@ static void piece_free(uint32_t idx) {
     svcControlMemory(&out, WINDOW_BASE + idx * CHUNK, 0, CHUNK, MEMOP_FREE, 0);
 }
 
+// The name goes over as UTF-16, as fopen's does: as PATH_ASCII a game called "Pokémon ..." didn't open.
 static bool file_open(const char* path) {
+    static uint16_t name[PATH_MAX + 1];
     if (!strncmp(path, "sdmc:", 5)) path += 5;
-    if (R_FAILED(FSUSER_OpenFile(&file, sdmcArchive, fsMakePath(PATH_ASCII, path), FS_OPEN_READ, 0))) file = 0;
+    ssize_t units = utf8_to_utf16(name, (const uint8_t*) path, PATH_MAX);
+    if (units <= 0 || units > PATH_MAX) return false;
+    name[units] = 0;
+    if (R_FAILED(FSUSER_OpenFile(&file, sdmcArchive, fsMakePath(PATH_UTF16, name), FS_OPEN_READ, 0))) file = 0;
     return file != 0;
 }
 
