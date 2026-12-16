@@ -490,6 +490,33 @@ class N3dsSession(
         private set
     private var freeReads = 0
 
+    /** WILD ENCOUNTERS ([N3dsWild]): the player's setting, asked by the scene loop, as the field's module comes back with the cart's table. */
+    @Volatile var wantsWild: () -> Boolean = { true }
+    val wildSupported: Boolean get() = N3dsWild.tableFor(Gen6Reader.configFor(titleId)) != null
+    private var wildAt = 0
+    private var wildLookedAt = 0L
+
+    /** On the field: the table as the player wants it. A miss at its known place looks around it, every two seconds at most. */
+    private fun keepWild(t: N3dsWild.Table) {
+        fun at(a: Int) = N3dsNative.readMemory(intArrayOf(a, t.bytes.size))?.takeIf { it.size == t.bytes.size }
+        fun known(b: ByteArray?) = b != null && (b.contentEquals(t.bytes) || b.contentEquals(t.off))
+        if (wildAt == 0) wildAt = t.address
+        var now = at(wildAt)
+        if (!known(now)) {
+            val ms = android.os.SystemClock.uptimeMillis()
+            if (ms - wildLookedAt < WILD_LOOK_MS) return
+            wildLookedAt = ms
+            val from = t.address - N3dsWild.WINDOW
+            val around = N3dsNative.readMemory(intArrayOf(from, 2 * N3dsWild.WINDOW)) ?: return
+            wildAt = N3dsWild.find(t, from, around) ?: return
+            now = at(wildAt)
+        }
+        val on = wantsWild()
+        val want = N3dsWild.change(t, now ?: return, on) ?: return
+        val ok = N3dsNative.writeMemory(wildAt, want)
+        com.pokedaisy.app.Diagnostics.note(Log.INFO, com.pokedaisy.app.Diagnostics.TAG, "3ds wild encounters ${if (on) "on" else "off"}: ${if (ok) "set" else "not written"}")
+    }
+
     private val scenes = Thread({
         var lastModules: String? = null
         // A change counts once two reads in a row agree (between two screens the modules come and go). Out of one of
@@ -507,6 +534,7 @@ class N3dsSession(
                 if (modules != null) {
                     if (modules != lastModules) { Log.d(TAG, "modules: ${modules.replace('\n', ',')}"); lastModules = modules }
                     val onField = modules.split('\n').contains(config.fieldModule)
+                    if (onField) N3dsWild.tableFor(config)?.let { keepWild(it) }
                     val menu = if (onField) fieldMenu(config) else null
                     val now = Gen6Reader.menuFromX(config, scene, Gen6Reader.sceneOf(modules, menu, config),
                         android.os.SystemClock.uptimeMillis() - xPressedAt)
@@ -809,6 +837,159 @@ class N3dsSession(
         val ok = N3dsNative.writeMemory(c.bag + blocks.repel, plan.count)
         com.pokedaisy.app.Diagnostics.note(Log.INFO, com.pokedaisy.app.Diagnostics.TAG, "3ds auto refill: item $item, +$steps steps, ${if (ok) "written" else "count not written"}")
         return ok
+    }
+
+    // ---- the bag on the party ([N3dsBag]) -----------------------------------------------------------------------
+
+    /** What the cart's items do; null = not read (no USE, GIVE or TAKE then). The first call reads the cart. */
+    private val itemData by lazy { Gen6Items.load(rom, layout) }
+    /** [itemData] once it's there: what the bag's screen asks as it draws. */
+    @Volatile private var itemsRead: List<Gen6Items.Item>? = null
+
+    /** Reads [itemData], off the UI thread. */
+    private fun readItems() { if (itemsRead == null && moveData != null) itemsRead = itemData }
+
+    fun canUse(id: Int): Boolean = N3dsBag.canUse(itemsRead, id)
+    fun picksMove(id: Int): Boolean = N3dsBag.picksMove(itemsRead, id)
+    fun canHold(id: Int): Boolean = N3dsBag.canHold(itemsRead, id)
+    val bagWorks: Boolean get() = itemsRead != null
+
+    /** The field with nothing on it and nobody holding the player. */
+    private val freeField: Boolean get() = coreReady && scene == Gen6Reader.Scene.FIELD && !fieldHeld && battle == null
+
+    private fun basePp(move: Int) = moveData?.getOrNull(move)?.pp ?: 0
+
+    private fun bagState(): N3dsBag.State? =
+        Gen6Reader.configFor(titleId)?.let { c -> N3dsBag.state(c, N3dsNative.readMemory(N3dsBag.ranges(c))) }
+
+    private fun notNow() = if (battle != null) com.pokedaisy.app.companion.data.ItemUseResult.IN_BATTLE else com.pokedaisy.app.companion.data.ItemUseResult.NOT_NOW
+
+    /** Who USE or GIVE of [id] could go to. Off the UI thread, as the rest. */
+    fun itemTargets(id: Int, give: Boolean): com.pokedaisy.app.companion.data.PartyTargets {
+        val items = itemsRead
+        if (!freeField) return com.pokedaisy.app.companion.data.PartyTargets(notNow())
+        val s = bagState()
+        if (items == null || s == null) return com.pokedaisy.app.companion.data.PartyTargets(com.pokedaisy.app.companion.data.ItemUseResult.FAILED)
+        return N3dsBag.targets(s, items, id, give, ::basePp)
+    }
+
+    /** What each party Pokémon holds, for TAKE. */
+    fun heldItems(): com.pokedaisy.app.companion.data.PartyTargets {
+        val items = itemsRead
+        val s = bagState()
+        if (items == null || s == null) return com.pokedaisy.app.companion.data.PartyTargets(com.pokedaisy.app.companion.data.ItemUseResult.FAILED)
+        return N3dsBag.held(s, items)
+    }
+
+    fun useItem(id: Int, t: com.pokedaisy.app.companion.data.PartyTarget, move: Int) = bagJob("use $id") { s, items -> N3dsBag.use(s, items, id, t, move, ::basePp) }
+    fun giveItem(id: Int, t: com.pokedaisy.app.companion.data.PartyTarget) = bagJob("give $id") { s, items -> N3dsBag.give(s, items, id, t) }
+    fun takeItem(t: com.pokedaisy.app.companion.data.PartyTarget) = bagJob("take") { s, items -> N3dsBag.take(s, items, t) }
+
+    fun useRepel(id: Int, steps: Int) = bagJob("repel $id") { s, _ ->
+        val repel = s.c.save?.repel ?: -1
+        N3dsBag.useRepel(s, id, steps, (if (repel < 0) null else N3dsNative.readMemory(intArrayOf(s.c.bag + repel, 2))) ?: ByteArray(0))
+    }
+
+    /** One job on the free field: read, worked out, written, read back; what didn't take is put back whole. */
+    private fun bagJob(what: String, plan: (N3dsBag.State, List<Gen6Items.Item>) -> N3dsBag.Plan): com.pokedaisy.app.companion.data.ItemUseOutcome {
+        fun out(r: com.pokedaisy.app.companion.data.ItemUseResult) = com.pokedaisy.app.companion.data.ItemUseOutcome(r)
+        val items = itemsRead ?: return out(com.pokedaisy.app.companion.data.ItemUseResult.FAILED)
+        return fieldJob(what, { out(notNow()) }, out(com.pokedaisy.app.companion.data.ItemUseResult.FAILED)) { s -> plan(s, items).let { it.outcome to it.writes } }
+    }
+
+    private fun <R> fieldJob(what: String, notNow: () -> R, failed: R, plan: (N3dsBag.State) -> Pair<R, List<N3dsBag.Write>>): R = synchronized(bagLock) {
+        if (!freeField) return notNow()
+        val s = bagState() ?: return failed
+        val (result, writes) = plan(s)
+        if (writes.isEmpty()) return result
+        // (The game may have opened a menu while the plan was worked out.)
+        if (!freeField) return notNow()
+        val checked = writes.filter { !it.counts }
+        val ok = writes.all { N3dsNative.writeMemory(it.address, it.bytes) } &&
+            N3dsNative.readMemory(checked.flatMap { listOf(it.address, it.bytes.size) }.toIntArray())
+                ?.contentEquals(checked.fold(ByteArray(0)) { a, w -> a + w.bytes }) == true
+        if (!ok) writes.forEach { N3dsNative.writeMemory(it.address, it.before) }
+        com.pokedaisy.app.Diagnostics.note(Log.INFO, com.pokedaisy.app.Diagnostics.TAG, "3ds party: $what, $result${if (ok) "" else ", not written"}")
+        return if (ok) result else failed
+    }
+    private val bagLock = Any()
+
+    // ---- the party itself ([N3dsParty]) ------------------------------------------------------------------------------
+
+    private fun centerJob(what: String, edit: (N3dsBag.State) -> N3dsParty.Edit<com.pokedaisy.app.companion.data.CenterResult>): com.pokedaisy.app.companion.data.CenterResult = fieldJob(
+        what, { if (battle != null) com.pokedaisy.app.companion.data.CenterResult.IN_BATTLE else com.pokedaisy.app.companion.data.CenterResult.NOT_NOW }, com.pokedaisy.app.companion.data.CenterResult.FAILED,
+    ) { s -> edit(s).let { it.result to it.writes } }
+
+    /** The party can be changed: the cart's moves are read (their PP). */
+    val partyWorks: Boolean get() = itemsRead != null
+
+    /** The HMs' moves (the machines past the hundredth; Sun / Moon have none). */
+    private val hmMoves: Set<Int> get() = codeRead?.machines?.drop(100)?.toSet().orEmpty()
+    fun isHmMove(move: Int): Boolean = move in hmMoves
+
+    /** The move the player saw in [slot]'s place [index] as they picked it to go (0 = none). */
+    private fun moveSeen(slot: Int, index: Int): Int = lastView?.party?.getOrNull(slot)?.moves?.getOrNull(index)?.id ?: 0
+
+    fun heal() = centerJob("heal") { N3dsParty.heal(it, ::basePp) }
+    fun forget(slot: Int, personality: Long, index: Int, move: Int) = centerJob("forget") { N3dsParty.forget(it, slot, personality, index, move, hmMoves) }
+    fun relearn(slot: Int, personality: Long, move: Int, over: Int): com.pokedaisy.app.companion.data.CenterResult {
+        val seen = moveSeen(slot, over)
+        return centerJob("relearn") { N3dsParty.relearn(it, slot, personality, move, over, seen, hmMoves, ::basePp) }
+    }
+
+    /** What the Move Reminder would give back: the level-up moves so far of its species and form that it doesn't know. */
+    fun relearnable(mon: com.pokedaisy.app.companion.data.MonView): List<Int>? {
+        val lists = Gen6Dex.levelUp(rom, layout) ?: return null
+        val form = bagState()?.let { N3dsParty.formOf(it, mon.personality, mon.species) } ?: 0
+        return N3dsParty.relearnable(lists.getOrNull(Gen6Personal.index(personalInfo, mon.species, form)) ?: lists.getOrNull(mon.species) ?: return null,
+            mon.level, mon.moves.map { it.id })
+    }
+
+    fun nickname(slot: Int, personality: Long, name: String, speciesName: String): com.pokedaisy.app.companion.data.CenterResult {
+        val c = Gen6Reader.configFor(titleId) ?: return com.pokedaisy.app.companion.data.CenterResult.FAILED
+        val status = N3dsNative.readMemory(intArrayOf(c.myStatus, 0x170))?.takeIf { it.size == 0x170 } ?: return com.pokedaisy.app.companion.data.CenterResult.FAILED
+        val id = java.nio.ByteBuffer.wrap(status).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt(0)
+        val trainer = String(status, c.nameAt, 24, Charsets.UTF_16LE).substringBefore('\u0000')
+        if (trainer.isEmpty()) return com.pokedaisy.app.companion.data.CenterResult.FAILED
+        return centerJob("nickname") { N3dsParty.nickname(it, slot, personality, name, speciesName, id, trainer) }
+    }
+
+    fun hatch(slot: Int, personality: Long): com.pokedaisy.app.companion.data.HatchResult = fieldJob("hatch", { com.pokedaisy.app.companion.data.HatchResult.NOT_NOW }, com.pokedaisy.app.companion.data.HatchResult.FAILED) { s ->
+        N3dsParty.hatch(s, slot, personality).let { it.result to it.writes }
+    }
+
+    fun reorderMoves(slot: Int, personality: Long, from: Int, to: Int): com.pokedaisy.app.companion.data.MoveOrderResult = fieldJob(
+        "moves", { if (battle != null) com.pokedaisy.app.companion.data.MoveOrderResult.IN_BATTLE else com.pokedaisy.app.companion.data.MoveOrderResult.NOT_NOW }, com.pokedaisy.app.companion.data.MoveOrderResult.FAILED,
+    ) { s -> N3dsParty.reorderMoves(s, slot, personality, from, to).let { it.result to it.writes } }
+
+    fun swapParty(a: Int, personalityA: Long, b: Int, personalityB: Long): com.pokedaisy.app.companion.data.PartySwapResult = fieldJob(
+        "order", { if (battle != null) com.pokedaisy.app.companion.data.PartySwapResult.IN_BATTLE else com.pokedaisy.app.companion.data.PartySwapResult.NOT_NOW }, com.pokedaisy.app.companion.data.PartySwapResult.FAILED,
+    ) { s -> N3dsParty.swap(s, a, personalityA, b, personalityB).let { it.result to it.writes } }
+
+    /** The machine bag item [id] is, by [Gen6Code]'s order; -1 = not one. */
+    private fun machineOf(id: Int): Int = codeRead?.machines?.indices?.firstOrNull { Gen6Code.machineItem(it) == id } ?: -1
+    fun canTeach(id: Int): Boolean = partyWorks && machineOf(id) >= 0
+
+    private fun canLearn(machine: Int): (Int, Int) -> Boolean = { species, form ->
+        val record = personalInfo?.getOrNull(Gen6Personal.index(personalInfo, species, form))
+        record != null && record.machines.getOrElse(machine / 8) { 0 }.toInt() shr (machine % 8) and 1 != 0
+    }
+
+    fun teachTargets(id: Int): com.pokedaisy.app.companion.data.PartyTargets {
+        if (!freeField) return com.pokedaisy.app.companion.data.PartyTargets(notNow())
+        val n = machineOf(id)
+        val s = bagState()
+        if (n < 0 || s == null) return com.pokedaisy.app.companion.data.PartyTargets(com.pokedaisy.app.companion.data.ItemUseResult.FAILED)
+        return N3dsParty.teachTargets(s, codeRead!!.machines[n], hmMoves, canLearn(n))
+    }
+
+    fun teach(id: Int, t: com.pokedaisy.app.companion.data.PartyTarget, over: Int): com.pokedaisy.app.companion.data.ItemUseOutcome {
+        val n = machineOf(id)
+        if (n < 0) return com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.FAILED)
+        val seen = moveSeen(t.slot, over)
+        return fieldJob("machine $id", { com.pokedaisy.app.companion.data.ItemUseOutcome(notNow()) }, com.pokedaisy.app.companion.data.ItemUseOutcome(com.pokedaisy.app.companion.data.ItemUseResult.FAILED)) { s ->
+            N3dsParty.useMachine(s, id, codeRead!!.machines[n], t, over, seen, hmMoves, canLearn(n), ::basePp).let { com.pokedaisy.app.companion.data.ItemUseOutcome(it.result) to it.writes }
+        }
     }
 
     /** The steps left on the spray working (0 = none); null = not mapped or not read. */
@@ -1266,6 +1447,7 @@ class N3dsSession(
         var boxLanguage = -2
         var boxesView: com.pokedaisy.app.companion.data.BoxesView? = null
         val zones = Gen6Zones.load(rom, layout)
+        readItems()
         while (running) {
             if (config != null && !paused) findGame()
             val config = config
@@ -1465,6 +1647,7 @@ class N3dsSession(
         /** [autoState]: samples further apart than this (a sleep, a long read) count as this much play. */
         private const val AUTO_STATE_MAX_GAP_MS = 5_000L
         private const val SCENE_MS = 100L
+        private const val WILD_LOOK_MS = 2000L
         /** [readOwn]'s once a second, in scene reads. */
         private const val OWN_EVERY = 10
         /** A loaded state's own modules are read by then. */

@@ -168,6 +168,13 @@ interface ItemUse {
     /** RELEARN picks its move on the companion ([centerRelearnMove]) instead of opening the game's screen (the DS games). */
     fun relearnsHere(): Boolean = false
 
+    /** RELEARN's moves where the shared Pokédex tables aren't filled (a 3DS game: its cart's); null = [relearnableMoves]' own.
+     * Off the main thread. */
+    fun relearnable(mon: com.pokedaisy.app.companion.data.MonView): List<Int>? = null
+
+    /** A nickname's most characters on the companion's keys. */
+    val nicknameMax: Int get() = 10
+
     /** Whether the summary's RELEARN may write over move [moveId] (not an HM's, where the game keeps those). */
     fun forgettable(moveId: Int): Boolean = true
 

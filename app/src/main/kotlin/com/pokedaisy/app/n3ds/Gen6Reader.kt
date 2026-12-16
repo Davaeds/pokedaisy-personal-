@@ -1089,12 +1089,39 @@ object Gen6Reader {
         )
     }
 
-    /** The memory [read] needs for [c], as (address, length) pairs: the party, MyStatus, the bag and the zone. */
+    /**
+     * The party's own list, before its records in every game: six pointers to the slots' objects (each 0x40 before its
+     * record) in the party's order, then how many are in it. A SWITCH in the game trades two pointers and leaves the records
+     * where they were until the save is loaded again (headless in X and Sun, 2026-12-16), so the records alone read in an
+     * old order.
+     */
+    const val PARTY_LIST = 0x8C
+    const val PARTY_LIST_SIZE = 0x1C
+    private const val SLOT_OBJECT = 0x40
+
+    /** The party's order from its [list]'s bytes: the record each place holds, as many as it counts. Every record in its
+     * place when the list doesn't read as one (no save loaded yet). */
+    fun partyOrder(c: Config, list: ByteArray?): IntArray {
+        val all = IntArray(6) { it }
+        if (list == null || list.size < PARTY_LIST_SIZE) return all
+        val b = ByteBuffer.wrap(list).order(ByteOrder.LITTLE_ENDIAN)
+        val order = IntArray(6) { i ->
+            val off = b.getInt(4 * i) - (c.party - SLOT_OBJECT)
+            if (off >= 0 && off % c.partyStride == 0 && off / c.partyStride < 6) off / c.partyStride else return all
+        }
+        if (order.toSet().size != 6) return all
+        val count = list[0x18].toInt() and 0xFF
+        return if (count in 1..6) order.copyOf(count) else order
+    }
+
+    /** The memory [read] needs for [c], as (address, length) pairs: the party, MyStatus, the bag, the zone and the party's
+     * list ([partyOrder]). */
     fun ranges(c: Config): IntArray = intArrayOf(
         c.party, c.partyStride * 6,
         c.myStatus, 0x170,
         c.bag + bagStart(c), bagEnd(c) - bagStart(c),
         c.zone, 2,
+        c.party - PARTY_LIST, PARTY_LIST_SIZE,
     )
 
     /** The bag's pockets from the first to the end of the last, from [Config.bag]. */
@@ -1108,7 +1135,8 @@ object Gen6Reader {
         val partyLen = c.partyStride * 6
         val zoneAt = partyLen + 0x170 + (bagEnd(c) - bagStart(c))
         if (bytes.size < zoneAt) return null
-        val party = (0 until 6).mapNotNull { slot ->
+        val list = if (bytes.size >= zoneAt + 2 + PARTY_LIST_SIZE) bytes.copyOfRange(zoneAt + 2, zoneAt + 2 + PARTY_LIST_SIZE) else null
+        val party = partyOrder(c, list).toList().mapNotNull { slot ->
             val at = slot * c.partyStride
             val raw = ByteArray(PARTY_SIZE)
             System.arraycopy(bytes, at, raw, 0, STORED_SIZE)
@@ -1183,6 +1211,27 @@ object Gen6Reader {
         return plain
     }
 
+    /** [plain] (0x104 bytes, as [decrypt] gives it) as the game keeps it: the checksum worked out again, the blocks in the
+     * constant's order, the record and the party stats each enciphered from the constant. */
+    fun encrypt(plain: ByteArray): ByteArray {
+        val p = ByteBuffer.wrap(plain.copyOf(PARTY_SIZE)).order(ByteOrder.LITTLE_ENDIAN)
+        val ec = p.getInt(0).toLong() and 0xFFFFFFFFL
+        var sum = 0
+        for (j in 8 until STORED_SIZE step 2) sum = (sum + (p.getShort(j).toInt() and 0xFFFF)) and 0xFFFF
+        p.putShort(6, sum.toShort())
+        val out = p.array().copyOf()
+        val order = BLOCK_ORDERS[(((ec ushr 13) and 31) % 24).toInt()]
+        for (k in 0 until 4) System.arraycopy(p.array(), 8 + 56 * "ABCD".indexOf(order[k]), out, 8 + 56 * k, 56)
+        val o = ByteBuffer.wrap(out).order(ByteOrder.LITTLE_ENDIAN)
+        var seed = ec
+        for (i in 8 until PARTY_SIZE step 2) {
+            if (i == STORED_SIZE) seed = ec
+            seed = (seed * 0x41C64E6DL + 0x6073L) and 0xFFFFFFFFL
+            o.putShort(i, (o.getShort(i).toInt() xor (seed ushr 16).toInt()).toShort())
+        }
+        return out
+    }
+
     /**
      * A PC box's record (0xE8 bytes, no party stats) as a [Mon]: its level from its EXP on the species' growth curve and
      * its stats worked out as the game does when it's withdrawn (base stats, IVs, EVs, nature), at full HP. [info] is the
@@ -1243,7 +1292,7 @@ object Gen6Reader {
         val b = ByteBuffer.wrap(p).order(ByteOrder.LITTLE_ENDIAN)
         val species = b.getShort(0x08).toInt() and 0xFFFF
         if (species == 0) return null
-        val nick = String(p, 0x40, 24, Charsets.UTF_16LE).substringBefore('\u0000')
+        val nick = N3dsParty.shown(String(p, 0x40, 24, Charsets.UTF_16LE).substringBefore('\u0000'))
         val pid = b.getInt(0x18).toLong() and 0xFFFFFFFFL
         val tid = b.getShort(0x0C).toInt() and 0xFFFF
         val sid = b.getShort(0x0E).toInt() and 0xFFFF

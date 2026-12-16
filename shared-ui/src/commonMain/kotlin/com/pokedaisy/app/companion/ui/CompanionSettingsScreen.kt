@@ -3,6 +3,7 @@ package com.pokedaisy.app.companion.ui
 import com.pokedaisy.app.AutoZoomMode
 import com.pokedaisy.app.companion.data.isGameBoyGame
 import com.pokedaisy.app.companion.data.isGen2
+import com.pokedaisy.app.companion.data.isN3ds
 import com.pokedaisy.app.companion.SharedSetting
 import com.pokedaisy.app.companion.PerGameSettings
 import com.pokedaisy.app.companion.GameSettingsControl
@@ -991,7 +992,8 @@ private fun homeRows(
         groupTitle(tk("GAMEPLAY"), requiresGameSupport = true),
         // The game's own switch for random encounters (WildEncounters.kt): ON (the game's rate) or OFF.
         SettingRow(tk("WILD ENCOUNTERS"), if (s.wildEncountersSupported) wildEncountersLabel(s.wildEncounters) else tk("N/A"), setting = SharedSetting.WILD_ENCOUNTERS,
-            enabled = s.wildEncountersSupported, labelBadge = s.fieldOptionsBadge) {
+            enabled = s.wildEncountersSupported,
+            labelBadge = if (com.pokedaisy.app.companion.data.activeGame.isN3ds) NewFeatures.badge(NewFeatures.N3DS_WILD) else s.fieldOptionsBadge) {
             if (s.wildEncountersSupported) { s.setWildEncounters(if (s.wildEncounters == 0) 100 else 0); changed() }
         },
         // A text box's words appear at once, nothing else sped up (InstantText.kt: the game's text routine patched).
@@ -1114,7 +1116,11 @@ private fun homeRows(
         SettingRow(
             tk("QUICK HATCH"), if (s.quickHatchSupported) onOff(s.quickHatch) else tk("N/A"), setting = SharedSetting.QUICK_HATCH,
             enabled = s.quickHatchSupported, labelBadge = NewFeatures.badge(
-                if (com.pokedaisy.app.companion.data.activeGame.isGen2) NewFeatures.QUICK_HATCH_GEN2 else NewFeatures.QUICK_HATCH,
+                when {
+                    com.pokedaisy.app.companion.data.activeGame.isGen2 -> NewFeatures.QUICK_HATCH_GEN2
+                    com.pokedaisy.app.companion.data.activeGame.isN3ds -> NewFeatures.N3DS_HATCH
+                    else -> NewFeatures.QUICK_HATCH
+                },
             ),
             subtitle = "Hatch an Egg on your next step",
         ) {
