@@ -238,6 +238,7 @@ object BestEffort {
             Candidate("TEAM_ROCKET_V3_1", GameKind.TEAM_ROCKET, NATIVE_TEAM_ROCKET_V3_1, EMERALD, "Pokémon Team Rocket Edition 2026 v3.1", strict = true),
             Candidate("WISHES", GameKind.WISHES, NATIVE_WISHES, EMERALD, "Pokémon Wishes of Tomorrow"),
             Candidate("DREAMSTONE", GameKind.DREAMSTONE, NATIVE_DREAMSTONE, EMERALD, "Pokémon Dreamstone Mysteries"),
+            Candidate("EMERALD_EX", GameKind.EMERALD_EX, NATIVE_EMERALD_EX, EMERALD, "Pokémon Emerald Ex"),
             Candidate("MARIOMON_V1_5_2", GameKind.MARIOMON, NATIVE_MARIOMON_V1_5_2, EMERALD, "Super Mariomon v1.5.2"),
             Candidate("MARIOMON_V1_5_1", GameKind.MARIOMON, NATIVE_MARIOMON_V1_5_1, EMERALD, "Super Mariomon v1.5.1"),
             Candidate("MARIOMON_V1_4_2", GameKind.MARIOMON, NATIVE_MARIOMON_V1_4_2, EMERALD, "Super Mariomon v1.4.2"),
