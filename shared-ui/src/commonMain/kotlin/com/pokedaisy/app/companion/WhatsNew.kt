@@ -38,6 +38,7 @@ object WhatsNew {
     /** Newest first. */
     val RELEASES: List<Notes> by lazy {
         listOf(
+            NOTES_1_7_2,
             NOTES_1_7_1,
             NOTES_1_7_0,
             hotfix(
@@ -50,6 +51,37 @@ object WhatsNew {
             hotfix("1.5.0.1", NOTES_1_5_0, "1.5.0.1 HOTFIX: turning a Samsung Galaxy sideways no longer closes the game."),
         ) + OLDER
     }
+
+    private val NOTES_1_7_2 = Notes(
+        "1.7.2",
+        listOf(
+            Section(
+                NEW,
+                listOf(
+                    "New games: Ultra Sun and Ultra Moon, Light Platinum+, Platinum Redux, Blaze Black and Volt White, Black 2 251 Edition, PureGreen, Homestead and Journey.",
+                    "3DS games: USE, GIVE and TMs from the bag, the POKéMON CENTER, QUICK HATCH, WILD ENCOUNTERS, SHINY HUNT, NUZLOCKE and BOSS RETRY.",
+                    "EXPAND and BATTLE ZOOM: a 3DS game fills a wide screen, and battles in the Gen 5 DS games and the 3DS games move their camera back.",
+                    "3DS CORE: AZAHAR RF, a second core for Adreno GPUs, downloaded the first time you pick it.",
+                    "POKéMON CENTER: heal, relearn or forget a move and nickname anywhere in the DS games, heal or forget a move in the Game Boy games.",
+                    "DS games: TMs from the bag, party and move order by dragging, LAST BALL, each ball's catch chance and DS 60 FPS.",
+                    "Game Boy games: GIVE and TAKE, WILD PIN, AUTO REFILL, BOSS RETRY, HINTS ON GAME and wider menus and battles with EXPAND.",
+                    "ALWAYS CATCH and EASY FISHING: every ball catches and every cast bites, once you turn them on in QUALITY OF LIFE.",
+                    "DEX and MAP: tap a Pokémon anywhere to open its entry with all its forms, and pick a place on the map to see its card or FLY there.",
+                    "Your screen: CAMERA NOTCH, ROTATION, DS TOUCH SCREEN's place, SPEED ON SCREEN and a HEAL button on the HUD.",
+                    "GUIDE: EVOLUTIONS in many more hacks, and NEXT BOSS says who to bring.",
+                ),
+            ),
+            Section(
+                FIXES,
+                listOf(
+                    "Speed and memory: fewer dropped frames, and 32 MB GBA games no longer run the app out of memory.",
+                    "Saves: a save that can't be written says so as the game starts, and a crashed game is never your resume point.",
+                    "DS games: TRADE EVOS no longer freezes Black, White and their sequels, and plain menu pages aren't covered by the loading dots.",
+                    "3DS games: no crash when one opens straight from a frontend, and names in the battle's HP boxes no longer go missing.",
+                ),
+            ),
+        ),
+    )
 
     private val NOTES_1_7_1 = Notes(
         "1.7.1",

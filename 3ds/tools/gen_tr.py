@@ -82,7 +82,8 @@ def c_literals():
         if not os.path.isdir(base):
             continue
         for name in sorted(os.listdir(base)):
-            if not name.endswith((".c", ".cpp")) or name.endswith("_gen.c") or name.endswith("_gen.h"):
+            # pd_blocked_gen.c's lines are menu text (the reasons a removed game's page shows); no other table's are.
+            if not name.endswith((".c", ".cpp")) or (name.endswith("_gen.c") and name != "pd_blocked_gen.c") or name.endswith("_gen.h"):
                 continue
             rel = f"{d}/{name}"
             with open(os.path.join(base, name), encoding="utf-8", errors="replace") as f:

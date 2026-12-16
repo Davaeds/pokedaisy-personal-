@@ -10,7 +10,8 @@ sections further down are kept for if the account comes back; nothing runs them 
 | --- | --- | --- |
 | **Fast checks** | every push to `main` (and everywhere CI runs) | translations, game data and every generator's check, the core's C API, the manual and the website (tests + build): a few minutes. `main` gets only these (the owner's call, 2026-11-26): it's merged into just before a release, and the tag runs everything |
 | **CI** | every push to `ci/<name>` (push a branch there to test it before merging), every `v*` tag, a run started from GitLab's Pipelines page | the fast checks, all JVM unit tests, the debug APK, ui-preview's `stress` / docs search / keyed state, the iPad builds (advisory), and every platform below |
-| **Platforms** | also a push to `dev` that changed their files | the Linux x86_64 and AArch64 zips (TrimUI toolchain, QEMU tests), the libretro cores, Windows, 3DS (`.3dsx`, CIA), the Switch's `pokedaisy.nro` and its Linux twin's test (`linux-static-core`), the co-op relay's tests, the DS-on-Linux experiment (advisory) |
+| **dev's quick suite** | every push to `dev` | a few minutes on the Mac (the owner's call, 2026-12-16: the platform builds had grown to an hour and a half): every generator's check, the app's quick unit tests (`make test-quick`'s) and the desktop app with its GB / GBA / DS cores, built and tested natively (`scripts/ci/dev_native.sh`, about a minute) |
+| **Platforms** | with CI and a release only, not on `dev`: before a beta, push `dev` to a `ci/` branch or start a run from the Pipelines page, so a break only one platform has (Windows, the Switch) shows before the tag | the Linux x86_64 and AArch64 zips (TrimUI toolchain, QEMU tests), the libretro cores, Windows, 3DS (`.3dsx`, CIA), the Switch's `pokedaisy.nro` and its Linux twin's test (`linux-static-core`), the co-op relay's tests, the DS-on-Linux experiment (advisory) |
 | **Release** | a `v<versionName>` tag on `main` | checks the tag (on main, = versionName, its notes and the site's latest links in), the ROM-backed tests, the signed APK (arm64 + 32-bit ARM, the key's certificate checked, symbols to Crashlytics), every platform's files, the iOS IPA + AltStore `source.json`, and the source archive, gathered into the **draft**: `stage-files`' artifacts. **PUBLISH** (a manual job, yours) puts it out |
 
 There's no nightly pipeline (the owner's call, 2026-11-26), and merge requests get none of their own: a collaborator's
@@ -23,7 +24,7 @@ branch isn't protected, so no runner takes it (see "The runners"). Look at their
 
 ```bash
 git checkout main && git pull
-make bump V=1.2.0          # versionName 1.2.0, versionCode + 1
+make bump V=1.2.0          # versionName 1.2.0, versionCode + 1, linux/pd_version.h (what Windows / Linux / Switch show)
 # + the version's WHAT'S NEW in app/.../companion/WhatsNew.kt (a few lines; WhatsNewTest fails without them)
 # + its notes at the top of website/src/data/releases.json ("prerelease": true for a beta), with a "## Desktop" part
 #   when Linux / Windows / Switch files ship (what reached the desktop this version), and for a release
@@ -82,7 +83,8 @@ deploy would show this one without them.
 >    `website/firebase.json`'s `redirects` point at the newest release. Each release gets its own page, `/releases/<tag>/` (notes and
 >    files, `src/views/ReleasePage.astro`); GitHub's URL shapes (`/releases/tag/<tag>`, `/releases/download/<tag>/<file>`)
 >    redirect to it and to the counter.
-> 3. `cd website && npm test && npm run build`, look at it in the emulators (`firebase emulators:start --only
+> 3. `cd website && npm test && ../scripts/ci/build_site.sh` (not a plain `npm run build` while a beta is out: the script
+>    builds with the public release's game tables and tags the beta's games BETA), look at it in the emulators (`firebase emulators:start --only
 >    hosting,functions,firestore --project demo-pokedaisy`, http://localhost:5055), then `firebase deploy --only
 >    hosting,functions:downloads`. The app's updater reads `/api/releases/v1/releases.json` (GitHub's release JSON shape),
 >    built from the same list. Every download link is `/dl/<tag>/<file>`, the counter (`website/functions/downloads.js`):
@@ -117,9 +119,10 @@ run `scripts/gitlab_setup.sh runners` again, which adds the third.
    `POKEDAISY_ROM_DIR` in the shell runner's environment (`~/Downloads/Game ROMs & Emulation/gba`).
 4. The release's secrets stay on the Mac, never in GitLab: `~/.config/pokedaisy/release/` (`POKEDAISY_RELEASE_SECRETS`)
    holds `keystore.properties` (`storeFile` an absolute path to `~/.android/pokedaisey-release.jks`; the passwords in
-   it or in the Keychain, as `app/build.gradle.kts` says), `google-services.json` (crash reports) and
-   `build-secrets.properties` (`screenscraper.devId` / `screenscraper.devPassword`, `coop.relayUrl`, `firebase.apiKey`,
-   `firebase.bucket`, `google.webClientId`: added to the release build's `local.properties`). The Linux and Windows jobs run
+   it or in the Keychain, as `app/build.gradle.kts` says), `google-services.json` and
+   `GoogleService-Info.plist` (crash reports, Android's and iOS's) and `build-secrets.properties`
+   (`screenscraper.devId` / `screenscraper.devPassword`, `coop.relayUrl`, `firebase.apiKey`, `firebase.bucket`,
+   `google.webClientId`: added to the release build's `local.properties`). The Linux and Windows jobs run
    in containers that can't read it, so ScreenScraper's row is missing there unless they're built by hand with
    `SCREENSCRAPER_DEV_ID` / `SCREENSCRAPER_DEV_PASSWORD` passed in (`docker run -e`). PUBLISH uses the Mac's
    `wrangler` and `firebase` logins and `~/.config/pokedaisy/cloudflare.env`. The release key's certificate is pinned
@@ -494,6 +497,13 @@ This setup keeps that narrow:
   uploads the native symbols.
 - **Without it** (forks, PR builds), the app builds the same, with crash reports
   unavailable: the Settings row and the one-time ask don't show.
+- **iOS:** the same with `GoogleService-Info.plist` (the Firebase project's iOS app) at
+  `iosApp/GoogleService-Info.plist`, or in `~/.config/pokedaisy/release/`, where
+  `scripts/ci/ios_release.sh` finds it. `scripts/ios_project.sh` then adds Firebase to the
+  Xcode project (`iosApp/firebase.yml`), and the release script sends the app's symbols. Without
+  it Firebase isn't in the app at all. With it, Firebase starts only after the player's yes.
+- **Linux, Windows and the Mac** have no Crashlytics: the app keeps a note of its crash and asks at
+  the next start whether to send a bug report (`docs/plans/desktop-bug-reports.md`).
 - **Collection is off by default.** The manifest turns it off, and only the player's yes
   turns it on: Settings > CRASH REPORTS, or the one-time ask in the Library on the
   third app open, at least 48 h after install. Turning it off drops any report not yet

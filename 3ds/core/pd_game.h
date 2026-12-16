@@ -74,6 +74,8 @@ enum pd_guide_id {
     PD_GUIDE_GB_POLISHED,
     PD_GUIDE_GB_YELLOW_LEGACY,
     PD_GUIDE_GB_CRYSTAL_LEGACY,
+    PD_GUIDE_GB_GOLD,
+    PD_GUIDE_GB_SILVER,
     PD_GUIDE_AMETHYST_V143,
 };
 
@@ -95,6 +97,7 @@ struct pd_party_layout {
     bool eggInIvWord;       // the egg flag is the IV word's bit 30
     bool hasStats;          // IVs / EVs / nature / stats come out right from these offsets
     bool natureModifier;    // expansion's Mints: +0x12's bits above the language are XORed into the nature
+    bool natureInSheen;     // a changed nature in the EV substruct's last byte, 0 = as born (Odyssey, Crystal Advance Redux)
     int nicknameOff, nicknameLen;
     bool rowe;              // R.O.W.E.'s bit-packed struct (no substructs, no IVs, no held item)
     bool eliteRedux;        // Elite Redux's bit-packed struct (no substructs; IVs all 31)
@@ -109,7 +112,7 @@ struct pd_party_layout {
 };
 extern const struct pd_party_layout pd_party_layout_vanilla, pd_party_layout_quetzal, pd_party_layout_soulgold, pd_party_layout_soulgold_v121,
     pd_party_layout_team_rocket, pd_party_layout_rowe, pd_party_layout_rogue, pd_party_layout_elite_redux,
-    pd_party_layout_monomyth;
+    pd_party_layout_monomyth, pd_party_layout_sheen_nature;
 
 // USE on a Pokémon, GIVE and TAKE (the app's PartyItemFns, gamedata's PARTY_ITEMS_* records).
 struct pd_party_fns {
@@ -160,11 +163,12 @@ struct pd_battle_layout {
 extern const struct pd_battle_layout pd_battle_layout_vanilla, pd_battle_layout_expansion, pd_battle_layout_tmt2,
     pd_battle_layout_team_rocket, pd_battle_layout_wishes, pd_battle_layout_rowe, pd_battle_layout_soulgold,
     pd_battle_layout_elite_redux, pd_battle_layout_monomyth, pd_battle_layout_team_rocket_v3, pd_battle_layout_gen3_evolved,
-    pd_battle_layout_recordkeepers;
+    pd_battle_layout_recordkeepers, pd_battle_layout_celia;
 
 struct pd_gb_config;
 struct pd_game_entry;
 struct pd_randomized;
+struct pd_kit_map;
 
 enum { PD_DEX_SB1 = 1, PD_DEX_SB2, PD_DEX_FIXED };
 
@@ -187,7 +191,11 @@ struct pd_item_descs {
     int stride, descOff, idOff, first, count;
     const struct pd_item_descs* next;
 };
-struct pd_wild_layout { int stride, land, water, rockSmash, fishing; };
+struct pd_wild_layout {
+    int stride, land, water, rockSmash, fishing;
+    int sand;         // the walking-on-sand table's place + 1 (Quetzal's beaches and deserts); 0 = none
+    bool quetzalOdds; // the slots' chances are Quetzal's own (the app's WildOdds.QUETZAL)
+};
 struct pd_night_wild { uint32_t hourAddr; int dayFrom, dayTo, skipGroup, skipNum; };
 
 struct pd_config {
@@ -531,6 +539,8 @@ struct pd_game {
     // What the app shows of this ROM beyond its config (pd_games_gen.c, by SHA-1): its look, its PC's moves; NULL = none.
     const struct pd_game_entry* entry;
     const struct pd_randomized* randomized; // retail as a randomizer left it (pd_randomized.c), NULL = not
+    const struct pd_blocked_game* blocked; // removed at its maker's request (pd_blocked.h): no config, no game features; NULL = not
+    const struct pd_kit_map* kitMap; // a game kit's own region map (pd_kit.h); NULL = its engine's or its hack's
     char language; // the ROM header's language letter ('E', 'J', ...)
 };
 

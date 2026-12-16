@@ -181,6 +181,26 @@ class N3dsGamesCompanionScreenshotTest {
         androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) { XyBackdrop(); content() }
     }
 
+    /** The summary's CENTER ([com.pokedaisy.app.n3ds.N3dsParty]): its list, and the buttons a 3DS game's summary gets with it. */
+    @Test fun xCenter() = center(true)
+    @Test fun xCenterButton() = center(false)
+
+    private fun center(open: Boolean) = paparazzi.snapshot {
+        activeGame = GameKind.POKEMON_X
+        val party = SampleCompanion.snapshot.party.mapIndexed { i, m -> m.copy(personality = i + 1L) }
+        XyBackdropped {
+            MonDetailScreen(party, 0, {}, {}, initialCenterMenu = open, itemUse = object : com.pokedaisy.app.companion.ItemUse {
+                override fun canUse(itemId: Int) = false
+                override fun use(itemId: Int, done: (com.pokedaisy.app.companion.data.ItemUseOutcome) -> Unit) {}
+                override fun center() = com.pokedaisy.app.companion.CenterSupport(heal = true, nickname = true, forget = true, relearn = true)
+                override val centerButtonBadge get() = "NEW"
+                override fun canReorderParty() = true
+                override fun canReorderMoves() = true
+                override fun relearnable(mon: com.pokedaisy.app.companion.data.MonView) = listOf(33)
+            })
+        }
+    }
+
     /** The summary's LEARN page: the next level-up moves from the X cart, beside the moves it knows. */
     @Test fun xLearn() {
         val cart = java.io.File(java.io.File(com.pokedaisy.app.companion.data.RETAIL_ROM_DIR).parentFile, "3ds/Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds")
@@ -225,8 +245,12 @@ class N3dsGamesCompanionScreenshotTest {
     @Test fun xBagIcons() = bagIcons(17)
     /** A TM open: who in the party can use it. */
     @Test fun xBagTm() = bagIcons(333)
+    /** USE and GIVE as the cart's own item records allow them ([com.pokedaisy.app.n3ds.N3dsBag]), NEW on both. */
+    @Test fun xBagUse() = bagIcons(17, uses = true)
+    /** GIVE's pick. */
+    @Test fun xBagGive() = bagIcons(17, uses = true, pick = true)
 
-    private fun bagIcons(open: Int) {
+    private fun bagIcons(open: Int, uses: Boolean = false, pick: Boolean = false) {
         val cart = java.io.File(java.io.File(com.pokedaisy.app.companion.data.RETAIL_ROM_DIR).parentFile, "3ds/Pokemon X (USA) (En,Ja,Fr,De,Es,It,Ko).3ds")
         org.junit.Assume.assumeTrue(cart.isFile)
         val layout = com.pokedaisy.app.n3ds.N3dsLayout.XY
@@ -249,9 +273,21 @@ class N3dsGamesCompanionScreenshotTest {
         val items = ids.mapIndexed { i, id ->
             com.pokedaisy.app.companion.data.ItemView(itemId = id, name = text.items[id], quantity = i + 1, iconAsset = layout.itemIconAsset(icons[id]), pocket = SampleCompanion.snapshot.items.first().pocket, description = text.itemDescription(id))
         }
+        val data = com.pokedaisy.app.n3ds.Gen6Items.load(cart, layout)
+        val use = if (!uses) null else object : com.pokedaisy.app.companion.ItemUse {
+            override fun canUse(itemId: Int) = com.pokedaisy.app.n3ds.N3dsBag.canUse(data, itemId) || itemId == 79
+            override fun canGive(itemId: Int) = com.pokedaisy.app.n3ds.N3dsBag.canHold(data, itemId)
+            override fun use(itemId: Int, done: (com.pokedaisy.app.companion.data.ItemUseOutcome) -> Unit) {}
+            override fun useBadge(itemId: Int) = "NEW"
+            override fun giveBadge(itemId: Int) = "NEW"
+        }
+        val targets = party.mapIndexed { i, m ->
+            com.pokedaisy.app.companion.data.PartyTarget(i, m.personality, if (i == 1) 149 else 0, if (i == 2) com.pokedaisy.app.companion.data.SlotVerdict.HOLDS_IT else com.pokedaisy.app.companion.data.SlotVerdict.OK)
+        }
         paparazzi.snapshot {
             activeGame = GameKind.POKEMON_X
-            XyBackdropped { ItemsScreen(items, androidx.compose.ui.Modifier.fillMaxSize(), initialItemId = open, itemExtra = { item, _, _ -> XyTmLearnersRow(party, item, rememberGbaTextMetrics()) }) }
+            if (pick) XyBackdropped { ItemPartyPicker(ItemPick(items[1], true, targets), party, rememberGbaTextMetrics(), itemName = items[1].name, picksMove = false, onCancel = {}, onPick = { _, _ -> }) }
+            else XyBackdropped { ItemsScreen(items, androidx.compose.ui.Modifier.fillMaxSize(), initialItemId = open, itemUse = use, itemExtra = { item, _, _ -> XyTmLearnersRow(party, item, rememberGbaTextMetrics()) }) }
         }
     }
 

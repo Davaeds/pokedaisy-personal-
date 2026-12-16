@@ -3,6 +3,7 @@ package com.pokedaisy.app.companion.ui
 import com.pokedaisy.app.AutoZoomMode
 import com.pokedaisy.app.companion.data.isGameBoyGame
 import com.pokedaisy.app.companion.data.isGen2
+import com.pokedaisy.app.companion.data.isN3ds
 import com.pokedaisy.app.companion.SharedSetting
 import com.pokedaisy.app.companion.PerGameSettings
 import com.pokedaisy.app.companion.GameSettingsControl
@@ -217,7 +218,9 @@ fun CompanionSettingsScreen(
             val quietOptions = if (page == Page.HOME) settings?.let { listOf(it.lowHpBeepSupported, it.fieldPoisonSupported, it.alwaysCatchSupported, it.easyFishingSupported) } else null
             val nuzlockeSupported = if (page == Page.HOME) settings?.nuzlockeSupported else null
             val refillSupported = if (page == Page.HOME) settings?.repelRefillSupported else null
-            val pageRows = remember(settings, page, tick, availableTabs, playsAs, kit, capturing, capturedKeys, touchRevision,
+            // The host's own rows with their values: one that flips in place (iOS's CRASH REPORTS) showed its old value.
+            val extraValues = homeExtras.map { it.label to it.value }
+            val pageRows = remember(settings, page, tick, availableTabs, playsAs, kit, capturing, capturedKeys, touchRevision, extraValues,
                 overlayRevision, removingCheats, removingOverlays, lookOptions, selectedLook, textOptions, refillSupported, shinyAlertSupported, shinyHuntCount, quietOptions, nuzlockeSupported) {
                 if (settings == null) return@remember listOf(SettingRow(tk("NO GAME RUNNING"), null) {})
                 when (page) {
@@ -989,7 +992,8 @@ private fun homeRows(
         groupTitle(tk("GAMEPLAY"), requiresGameSupport = true),
         // The game's own switch for random encounters (WildEncounters.kt): ON (the game's rate) or OFF.
         SettingRow(tk("WILD ENCOUNTERS"), if (s.wildEncountersSupported) wildEncountersLabel(s.wildEncounters) else tk("N/A"), setting = SharedSetting.WILD_ENCOUNTERS,
-            enabled = s.wildEncountersSupported, labelBadge = s.fieldOptionsBadge) {
+            enabled = s.wildEncountersSupported,
+            labelBadge = if (com.pokedaisy.app.companion.data.activeGame.isN3ds) NewFeatures.badge(NewFeatures.N3DS_WILD) else s.fieldOptionsBadge) {
             if (s.wildEncountersSupported) { s.setWildEncounters(if (s.wildEncounters == 0) 100 else 0); changed() }
         },
         // A text box's words appear at once, nothing else sped up (InstantText.kt: the game's text routine patched).
@@ -1112,7 +1116,11 @@ private fun homeRows(
         SettingRow(
             tk("QUICK HATCH"), if (s.quickHatchSupported) onOff(s.quickHatch) else tk("N/A"), setting = SharedSetting.QUICK_HATCH,
             enabled = s.quickHatchSupported, labelBadge = NewFeatures.badge(
-                if (com.pokedaisy.app.companion.data.activeGame.isGen2) NewFeatures.QUICK_HATCH_GEN2 else NewFeatures.QUICK_HATCH,
+                when {
+                    com.pokedaisy.app.companion.data.activeGame.isGen2 -> NewFeatures.QUICK_HATCH_GEN2
+                    com.pokedaisy.app.companion.data.activeGame.isN3ds -> NewFeatures.N3DS_HATCH
+                    else -> NewFeatures.QUICK_HATCH
+                },
             ),
             subtitle = "Hatch an Egg on your next step",
         ) {

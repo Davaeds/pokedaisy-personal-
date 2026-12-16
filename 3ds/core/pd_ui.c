@@ -523,6 +523,8 @@ void pd_ui_draw(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game* g,
     c = &view;
     if (ui->overlay == PD_OVERLAY_MORE) {
         ui_more_page(ui, c, g);
+    } else if (g->blocked && ui->tab != PD_TAB_SETTINGS && !ui->content) {
+        ui_blocked(ui, c, g, host); // every tab but SETTINGS, the app's BlockedView
     } else if (ui->tab == PD_TAB_BATTLE && ui->battleSource) {
         ui_battle_tab(ui, c, g, s);
     } else if (ui->tab == PD_TAB_ACHIEVEMENTS) {
@@ -636,6 +638,10 @@ static void act(struct pd_ui* ui, int id) {
         ui_game_picker_act(ui, id, ui->pickerCount))
         return;
     if (ui_wrong_game_act(ui, id)) return;
+    if (id == HIT_BLOCKED_LINK) {
+        ui->action = PD_ACTION_BLOCKED_LINK;
+        return;
+    }
     if (ui_spoil_act(ui, id) || ui_hunt_act(ui, id) || ui_missions_act(ui, id) || ui_map_act(ui, id) || ui_dex_act(ui, id) || ui_nuzlocke_act(ui, id) || ui_achievements_act(ui, id) || ui_guide_act(ui, id) || ui_battle_act(ui, id) || ui_card_act(ui, id) ||
         ui_battle_controls_act(ui, id, ui->drawn) || ui_states_act(ui, id) || ui_boxes_act(ui, id, ui->drawn) ||
         ui_bag_act(ui, id, ui->drawn)) {

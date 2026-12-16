@@ -88,7 +88,7 @@ version may ask again, as above.
 
 - **macOS says PokeDaisy is damaged:** the zip was unpacked by a tool that dropped part of the app. Unpack it again by
   double clicking it in Finder.
-- **A game isn't listed:** it has to be right in the ROM folder, not in a folder inside it, end in `.gba`, `.gb`,
+- **A game isn't listed:** it has to be in the ROM folder or a folder inside it, end in `.gba`, `.gb`,
   `.gbc`, `.nds` or `.3ds`, or be a `.zip` with one inside (not a 3DS game: unzip those). `.7z` files have to be
   unpacked.
 - **A 3DS game says it's encrypted:** it was dumped without being decrypted. Dump it again decrypted; PokeDaisy can't

@@ -47,6 +47,11 @@ bool pk_nds_gl_window(int x, int y, int w, int h, int outW, int outH, uint32_t* 
 void pk_nds_gl_capture(bool on);
 const uint32_t* pk_nds_gl_captured(int* w, int* h);
 
+/** For a bug report, when the picture has stayed one colour: what the GPU picture was made of, as one line of text into
+ * [out] - the DS's own display control, brightness and polygons, GL's error, and five points of the 3D picture and of the
+ * 2D lines, which tell a black 3D from a black composition. Emu thread, after a frame. */
+void pk_nds_gl_describe(melonDS::NDS* nds, char* out, int cap);
+
 /** The frame presented at [timestamp] (the SurfaceTexture's): its window x, y, w, h in DS pixels and its size in
  * texels into out[6]: an unknown timestamp gets the newest frame's. False before any frame. Any thread. */
 bool pk_nds_gl_frame_info(int64_t timestamp, int32_t out[6]);

@@ -89,6 +89,16 @@ class EditorRomSweepTest {
                     assertEquals(Gen4Layout.ORIGIN, g4?.layout, n)
                     assertEquals(1025, g4?.dexIds?.size, n)
                 }
+                // Under the first US print's header with tables of their own: turned away.
+                n.startsWith("Pokemon Platinum Redux") || n.startsWith("Pokemon Following Renegade") || n.contains("(Fairy Type)") ->
+                    assertNull(g4, n)
+                // Every print of the retail game.
+                Regex("Pokemon - .*(Platinum|Platino|Platine).*").matches(n) -> {
+                    assertEquals(RETAIL, g4?.family, n)
+                    assertEquals(Gen4Layout.PLATINUM, g4?.layout, n)
+                    assertEquals(264, g4?.tmMove(328), "$n: TM01")
+                    assertTrue(com.pokedaisy.app.companion.data.RomIdentityReader.forPath(p).ndsPlatinumSave(), n)
+                }
                 n.startsWith("Pokemon Renegade Platinum") -> assertEquals("renegade-platinum", g4?.family, n)
                 n.startsWith("Pokemon Sacred Gold") || n.startsWith("Pokemon Storm Silver") -> assertEquals("sacred-gold", g4?.family, n)
                 n.contains("2 Redux") -> {

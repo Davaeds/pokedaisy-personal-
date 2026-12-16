@@ -4,6 +4,12 @@
 
 output = '3ds/core/pd_configs_gen.h'
 text_output = '3ds/core/pd_text_gen.c'
+# Game kits (3ds/core/pd_kit.c): the fields a kit may set here, by the names it gives them, and the retail configs one may
+# build on that no game of the port's is (a hack's base: retail without the pages the app adds to the carts themselves).
+kit_output = '3ds/core/pd_kit_fields_gen.h'
+kit_bases = ['emerald', 'firered_rev0_retail', 'leafgreen_rev0_retail', 'leafgreen_rev1_retail']
+# Games removed at their makers' request, from the app's BlockedGames.kt (3ds/core/pd_blocked.h).
+blocked_output = '3ds/core/pd_blocked_gen.c'
 struct = 'pd_config'
 prefix = 'PD_CONFIG_'
 
@@ -16,6 +22,7 @@ POCKET_TM_HM = 'PD_POCKET_TMHM'
 POCKET_BERRIES = 'PD_POCKET_BERRIES'
 POCKET_KEY_ITEMS = 'PD_POCKET_KEY'
 VANILLA_PARTY_MON = '&pd_party_layout_vanilla'
+SHEEN_NATURE_PARTY_MON = '&pd_party_layout_sheen_nature'
 # Vanilla's box; the port doesn't read the shinyModifier bit.
 HNS_PARTY_MON = '&pd_party_layout_vanilla'
 QUETZAL_PARTY_MON = '&pd_party_layout_quetzal'
@@ -33,6 +40,7 @@ WISHES_BATTLE_MON = '&pd_battle_layout_wishes'
 TEAM_ROCKET_V3_BATTLE_MON = '&pd_battle_layout_team_rocket_v3'
 GEN3_EVOLVED_BATTLE_MON = '&pd_battle_layout_gen3_evolved'
 RECORDKEEPERS_BATTLE_MON = '&pd_battle_layout_recordkeepers'
+CELIA_BATTLE_MON = '&pd_battle_layout_celia'
 ROWE_BATTLE_MON = '&pd_battle_layout_rowe'
 SOULGOLD_BATTLE_MON = '&pd_battle_layout_soulgold'
 ELITE_REDUX_BATTLE_MON = '&pd_battle_layout_elite_redux'

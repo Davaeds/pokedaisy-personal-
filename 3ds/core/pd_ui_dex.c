@@ -117,6 +117,17 @@ int pd_ui_dex_filters(struct pd_ui* ui, struct pd_canvas* c, const int counts[4]
     // leave it room; ALL and CAUGHT still say the counts).
     if (extra && y + TITLE_H + gap + headingH + gap + 2 * lf + 2 + (DEX_FILTERS + 2) * rowH + (region ? gap + buttonH : 0) > c->h - MARGIN)
         headingH = 0;
+    // SEEN and OWN share a line: their words move closer to three-digit counts, or (a longer language) go.
+    char seenText[12], ownText[12];
+    snprintf(seenText, sizeof seenText, "%d", counts[DEX_CAUGHT] + counts[DEX_SEEN]);
+    snprintf(ownText, sizeof ownText, "%d", counts[DEX_CAUGHT]);
+    int closer = 0;
+    if (extra) {
+        const int need = pd_text_width(pd_tr("SEEN ")) + pd_text_width(seenText) + pd_text_width(pd_tr("OWN ")) + pd_text_width(ownText) + 4;
+        const int over = need - (w - 2 * lf - 7);
+        closer = over > 0 ? (over + 1) / 2 : 0;
+        if (closer > 4) headingH = 0;
+    }
     pd_text(c, x + f + 5, pd_text_y(y, TITLE_H), pd_tr("POKéDEX"), PD_HEADER_TEXT, PD_HEADER_SHADOW);
     const int countsY = y + TITLE_H + gap;
     f = headingH ? pd_list_box(c, x, countsY, w, headingH) : lf;
@@ -125,12 +136,10 @@ int pd_ui_dex_filters(struct pd_ui* ui, struct pd_canvas* c, const int counts[4]
     char text[24];
     if (extra && headingH) {
         const int line = pd_text_y(countsY + f + 1, rowH);
-        int tx = innerX + 3 + pd_text(c, innerX + 3, line, pd_tr("SEEN "), PD_LABEL, PD_LABEL_SHADOW);
-        snprintf(text, sizeof text, "%d", counts[DEX_CAUGHT] + counts[DEX_SEEN]);
-        pd_text(c, tx, line, text, PD_VALUE, PD_VALUE_SHADOW);
-        snprintf(text, sizeof text, "%d", counts[DEX_CAUGHT]);
-        pd_text_right(c, right, line, text, PD_VALUE, PD_VALUE_SHADOW);
-        pd_text_right(c, right - pd_text_width(text), line, pd_tr("OWN "), PD_LABEL, PD_LABEL_SHADOW);
+        const int tx = innerX + 3 + pd_text(c, innerX + 3, line, pd_tr("SEEN "), PD_LABEL, PD_LABEL_SHADOW);
+        pd_text(c, tx - closer, line, seenText, PD_VALUE, PD_VALUE_SHADOW);
+        pd_text_right(c, right, line, ownText, PD_VALUE, PD_VALUE_SHADOW);
+        pd_text_right(c, right - pd_text_width(ownText) + closer, line, pd_tr("OWN "), PD_LABEL, PD_LABEL_SHADOW);
     }
     for (int i = 0; headingH && !extra && i < 2; i++) {
         const int line = extra ? pd_text_y(countsY + f + 1 + i * rowH, rowH) : countsY + f + 1 + i * lineStep;

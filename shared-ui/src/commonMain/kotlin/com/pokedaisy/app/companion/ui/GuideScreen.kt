@@ -259,7 +259,7 @@ fun GuideScreen(source: GuideSource, ui: GuideUiState, snapshot: SnapshotView, m
             ))
         }
         val teams = worldParties ?: parties
-        snapshot.progress?.takeIf { bosses.isNotEmpty() && teams.isNotEmpty() }?.let {
+        snapshot.progress?.takeIf { bosses.isNotEmpty() && (teams.isNotEmpty() || bosses.any { b -> b.level != null }) }?.let {
             add(bossPage(bosses, it, teams, snapshot.party, coach))
             // Every boss, beaten or not, for planning or a rematch (not with SPOILERS on HIDE: the game shows who's next).
             if (bosses.size > 1 && !com.pokedaisy.app.companion.Spoilers.hiding) add(allBossesPage(bosses, it, teams))
@@ -347,7 +347,7 @@ private fun GuidePageWindow(page: GuidePage?, ui: GuideUiState, ctx: GuideContex
  * [onBack] returns to the previous tab.
  */
 @Composable
-fun GuideNotice(verified: Boolean, onAccept: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun GuideNotice(verified: Boolean, onAccept: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier, kitAuthor: String? = null) {
     CompanionBackHandler(onBack = onBack)
     val m = rememberGbaTextMetrics()
     val u = m.u
@@ -364,7 +364,8 @@ fun GuideNotice(verified: Boolean, onAccept: () -> Unit, onBack: () -> Unit, mod
                         verticalArrangement = Arrangement.spacedBy(u * 6),
                     ) {
                     GbaText(
-                        tr("This guide was written with the help of AI, from the game's own data. It can still get details wrong or leave things out - double-check anything that matters before relying on it.") +
+                        if (kitAuthor != null) tr("This guide was written by {0}, who made this game's kit, not by PokéDaisy. It can get details wrong or leave things out.", kitAuthor)
+                        else tr("This guide was written with the help of AI, from the game's own data. It can still get details wrong or leave things out - double-check anything that matters before relying on it.") +
                             if (verified) "" else " " + tr("This game's guide hasn't been checked in-game yet."),
                         OptionColors.label, OptionColors.labelShadow, m, maxLines = Int.MAX_VALUE,
                     )
@@ -650,7 +651,8 @@ private fun bossPage(
         val ace = team.maxOfOrNull { it.level }
         val note = buildString {
             append(trGuide(boss.where))
-            if (ace != null) append(" · " + tr("{0} POKéMON", team.size) + " · " + tr("UP TO LV {0}", ace))
+            if (ace != null) append(" · " + tr("{0} POKéMON", team.size))
+            (boss.level ?: ace)?.let { append(" · " + tr("UP TO LV {0}", it)) }
             if (k == 0 && best != null) append(" · " + tr("YOUR BEST LV {0}", best))
         }
         GuideSection(

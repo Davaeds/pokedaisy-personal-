@@ -60,6 +60,8 @@ class N3dsLayout(
     /** The level-up and evolution archives ([Gen6Dex]): the second and third after the moves', in every game. */
     val levelUpPath: String get() = archiveAfter(movesPath, 2)
     val evolutionPath: String get() = archiveAfter(movesPath, 3)
+    /** The items' records ([Gen6Items]): the eighth after the moves', in every game. */
+    val itemPath: String get() = archiveAfter(movesPath, 8)
     /** An evolution entry's size: Sun / Moon added the target's form and a level. */
     val evolutionRecord: Int get() = if (family == Family.SM) 8 else 6
 

@@ -571,7 +571,8 @@ fun OptionLine(
     selected: Boolean,
     m: GbaTextMetrics,
     modifier: Modifier = Modifier,
-    height: Dp = m.rowHeight,
+    /** Null: a row high, and a line more with a [subtitle] (a one-line row cut it off: GAME KITS, Discord, 1.7.1-beta.5). */
+    height: Dp? = null,
     labelWeight: Float = 0.58f,
     /** A dashed line under the row, between it and the next. */
     divider: Boolean = false,
@@ -622,12 +623,13 @@ fun OptionLine(
     val style = OptionColors.style
     val lit = selected || focused
     val subtitleLine = if (subtitle != null) subtitleMetrics(m).lineHeight else 0.dp
+    val rowHeight = height ?: if (subtitle != null) m.rowHeight + subtitleLine + m.u * 2 else m.rowHeight
     Box(
         contentAlignment = Alignment.CenterStart,
         modifier = modifier
             .focusRequester(self)
             .fillMaxWidth()
-            .height(height)
+            .height(rowHeight)
             .then(
                 Modifier.background(
                     when {

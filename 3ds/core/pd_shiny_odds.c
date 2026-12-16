@@ -310,7 +310,7 @@ static int gifts_tick(struct pd_shiny_gifts* w, const struct pd_shiny_target* t,
 int pd_shiny_tick(struct pd_shiny_roller* r, const struct pd_shiny_target* t, int odds, bool onField, pd_read_fn read,
                   pd_write_fn write, void* ctx) {
     int changed = 0;
-    const int len = t->plaintext ? t->stride : PD_SAVE_RECORD;
+    const int len = t->stride; // the whole struct: the level and stats after the box come last
     for (int slot = 0; slot < PD_SHINY_SLOTS; slot++) {
         const uint32_t at = t->enemyParty + (uint32_t)(slot * t->stride);
         uint8_t rec[PD_SHINY_RECORD_MAX];
@@ -349,11 +349,20 @@ int pd_shiny_tick(struct pd_shiny_roller* r, const struct pd_shiny_target* t, in
         struct pd_box_mon mon;
         if (t->plaintext) {
             species = (int)(u16(rec + t->plainSpecies) & t->speciesMask);
-            if (!species) continue;
+            if (!species) {
+                r->seen[slot] = UINT64_MAX;
+                continue;
+            }
             if (t->eggIvWord >= 0 && (u32(rec + t->eggIvWord) >> 30 & 1)) continue;
         } else {
             pd_box_mon_read(&mon, rec);
-            if (!mon.checksumOk || pd_box_mon_egg(&mon) || !pd_box_mon_species(&mon)) continue;
+            // Not finished (Lazarus builds a foe over 3 or 4 frames, two of them alike now and then): looked at again, never
+            // given up on, or it goes without its roll.
+            if (!mon.checksumOk || !pd_box_mon_species(&mon)) {
+                r->seen[slot] = UINT64_MAX;
+                continue;
+            }
+            if (pd_box_mon_egg(&mon)) continue;
             species = (int)((unsigned)pd_box_mon_species(&mon) & t->speciesMask);
         }
         if (t->shinyBits >= 0) { // its own shiny bits: set one, the personality untouched

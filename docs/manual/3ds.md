@@ -33,12 +33,12 @@ PokeDaisy also runs on the Nintendo 3DS as a homebrew app: your game plays on th
 `sdmc:/` is how the 3DS names the top of the SD card: on your computer, `sdmc:/3ds/` is just the `3ds` folder on the card.
 
 > [!TIP]
-> Rather start PokeDaisy from the HOME Menu? Each release also has `pokedaisy.cia`. Open FBI on the 3DS (your custom firmware setup installed it), pick **Remote Install**, then **Scan QR Code**, and scan the code on the release's page. Or copy `pokedaisy.cia` to the SD card and install it from FBI's **SD** list. The steps below are the same, and you start PokeDaisy from its HOME Menu icon.
+> Rather start PokeDaisy from the HOME Menu? Each release also has `pokedaisy.cia`. Open FBI on the 3DS (your custom firmware setup installed it), pick **Remote Install**, then **Scan QR Code**, and scan the code on the [newest release's page](https://pokedaisy.com/releases/latest#3ds). Or copy `pokedaisy.cia` to the SD card and install it from FBI's **SD** list. The steps below are the same, and you start PokeDaisy from its HOME Menu icon.
 
 ## Step 3: add your games and saves
 
 1. At the top of the card, make a folder called `pokedaisy`, and inside it a folder called `roms`: `sdmc:/pokedaisy/roms/`. (PokeDaisy makes both the first time it starts, if you'd rather start it once first.)
-2. Copy your games into `roms`. Put them right in the folder, not in folders of their own, and unzip them first: PokeDaisy on the 3DS reads loose `.gba`, `.gb` and `.gbc` files only. DS games go elsewhere: see [DS games](#ds-games) below.
+2. Copy your games into `roms`. Folders inside it are fine (`roms/gba/`, say). Unzip the games first: PokeDaisy on the 3DS reads loose `.gba`, `.gb` and `.gbc` files only. DS games go elsewhere: see [DS games](#ds-games) below.
 3. Bringing a save from another emulator? Put it in `roms` next to its game with the same name and `.sav` at the end: `Pokemon Emerald.gba` reads `Pokemon Emerald.sav`. A RetroArch save ends in `.srm`: rename it to `.sav`. Keep a copy of the save on your computer too, just in case.
 
 With no save, the game starts fresh and PokeDaisy makes its `.sav` in the same folder the first time you save in the game.
@@ -62,7 +62,7 @@ The library opens: the touch screen lists your games and the top screen shows th
 
 ![The library's first start with no games: the top screen says to put your games in sdmc:/pokedaisy/roms/](shots/3ds-library-empty.png "No games yet: the library says where they go")
 
-If the library says **No games yet**, check that your games are right in `sdmc:/pokedaisy/roms/` and end in `.gba`, `.gb` or `.gbc`.
+If the library says **No games yet**, check that your games are in `sdmc:/pokedaisy/roms/` and end in `.gba`, `.gb` or `.gbc`.
 
 ## Find your way around
 
@@ -144,10 +144,10 @@ Download the newer `pokedaisy.3dsx` and copy it over the old one in `sdmc:/3ds/`
 
 - **No sound:** `sdmc:/3ds/dspfirm.cdc` is missing. Do step 4.
 - **PokeDaisy isn't in the Homebrew Launcher:** the file must be in `sdmc:/3ds/` and end in `.3dsx`.
-- **A game isn't listed:** it has to be right in `sdmc:/pokedaisy/roms/`, not in a folder inside it and not zipped.
+- **A game isn't listed:** it has to be in `sdmc:/pokedaisy/roms/` or a folder inside it, and not zipped. Two files with the same name in different folders show once.
 - **My save didn't load:** the save needs the game's exact name with `.sav` at the end. Every start copies the save to `sdmc:/pokedaisy/roms/pokedaisy-backups/` first, so an older copy is there if you need it.
-- **It runs slowly:** an original 3DS or 2DS is slower than the New models. In the library's `SETTINGS`, keep `VIEW` on `SHARP 1.5x`, the lightest view: the `EXPAND` views draw more of the map and ask more of the console. On a GBA game, `GBA CORE` `AUTO` already plays it on `GPSP` there, an experimental core that runs faster on these models, when you installed the CIA. Press `X` in the library to pick another one, such as `ARMGBA` if a game misbehaves.
-- **A game says to install the CIA:** started from the Homebrew Launcher, an original 3DS or 2DS only has room for games up to 16 MB, and none for the `GPSP` core. Install `pokedaisy.cia` (see above) and start PokeDaisy from the HOME Menu to play bigger games or use `GPSP`.
+- **It runs slowly:** an original 3DS or 2DS is slower than the New models. In the library's `SETTINGS`, keep `VIEW` on `SHARP 1.5x`, the lightest view: the `EXPAND` views draw more of the map and ask more of the console. On a GBA game, `GBA CORE` `AUTO` already plays it on `GPSP` there, an experimental core that runs faster on these models.
+- **A game says only gpSP plays it:** an original 3DS or 2DS doesn't have room for a whole big game, so PokeDaisy reads it from the SD card as you play. Only `GPSP` can do that. The other cores play games up to 16 MB there. Press `X` on the game in the library and set `GBA CORE` to `AUTO`. Your save in the game carries over. Save states made on another core stay on the SD card, but `GPSP` can't load them.
 - **The game didn't start:** the top screen says why, followed by your 3DS's memory. When you tell us, take a photo of the whole message or attach `sdmc:/pokedaisy/log.txt`.
 
 Still stuck? [Tell us](https://pokedaisy.com/feedback/#bug) and attach `sdmc:/pokedaisy/log.txt`.

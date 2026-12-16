@@ -1150,6 +1150,12 @@ int main(int argc, char** argv)
             pk_nds_call_keep_itcm(num(b), bytes.data(), (uint32_t) bytes.size());
             printf("itcmkeep %u bytes\n", (unsigned) bytes.size());
             fflush(stdout);
+        } else if (!strcmp(cmd, "kitarm9")) {
+            // kitarm9 SIZE OFFSET: a Boundless Black 2 build with no row in pk_nds_boundless_black2, its header's ARM9 size and
+            // offset, as the app hands over one a kit names or it read off the cart (pk_nds_field_set_kit_arm9); 0 0 forgets it.
+            pk_nds_field_set_kit_arm9(num(a), num(b));
+            printf("kitarm9 %x at %x\n", num(a), num(b));
+            fflush(stdout);
         } else if (!strcmp(cmd, "fieldinfo")) {
             fieldInfo();
         } else if (!strcmp(cmd, "fieldtouch")) {

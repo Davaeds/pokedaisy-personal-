@@ -766,6 +766,8 @@ void pk_ndsb_set_audio_rate(double rate)
     if (ds && rate > 0) ds->nds->SPU.SetOutputSkew(ds->sampleRate / rate);
 }
 
+bool pk_ndsb_save_read_only(void) { return ds && ds->saveReadOnly; }
+
 bool pk_ndsb_flush_save(void)
 {
     if (!ds || !ds->saveDirty) return false;
@@ -955,7 +957,7 @@ void pk_ndsb_set_kit_port(int base, const char* code, int revision, const uint32
     pk_nds_field_set_kit(base, code, revision, words, count);
 }
 
-void pk_ndsb_set_kit_arm9(uint32_t size) { pk_nds_field_set_kit_arm9(size); }
+void pk_ndsb_set_kit_arm9(uint32_t size, uint32_t offset) { pk_nds_field_set_kit_arm9(size, offset); }
 
 void pk_ndsb_set_keep_start_menu(bool on)
 {

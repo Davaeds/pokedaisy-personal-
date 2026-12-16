@@ -3022,8 +3022,8 @@ val NATIVE_AZOTH = NATIVE_FIRERED_REV0.copy(
 // most-referenced global there, gActiveBattler (955 refs), lines up with
 // Celia's 0x02023BD8 (1001), and battleTypeFlags/battlersCount/
 // battlerPositions/battleMons each match at the same +0x14 with similar
-// ref counts (305->374, 154->180, 30->31, 380->513). NOT live-verified in
-// a battle, and struct BattlePokemon's layout is assumed vanilla.
+// ref counts (305->374, 154->180, 30->31, 380->513). Since checked on a
+// battle's dump: struct BattlePokemon is its own ([CELIA_BATTLE_MON]).
 // - Icons (ROM): vanilla icon bytes for Bulbasaur/Mewtwo found in Celia's
 // ROM, then the pointers to them - both give gMonIconTable 0x08C12A48
 // once you use THIS hack's species ids (Bulbasaur=2, Mewtwo=151; an
@@ -3039,6 +3039,7 @@ val NATIVE_CELIA = NATIVE_FIRERED_REV0.copy(
     playerParty = 0x0202433CL,
     playerPartyCount = 0x020240E1L,
     battleMons = 0x02023BF8L,
+    battleMonLayout = CELIA_BATTLE_MON,
     battlerPositions = 0x02023BEAL,
     battlersCount = 0x02023BE0L,
     battleTypeFlags = 0x02022B60L,
@@ -3271,9 +3272,8 @@ val NATIVE_CRESTFALL_V2_1_0 = NativeConfig(
 // + A opened the party menu, a written move 1 + A spent QUICK ATTACK's PP), gBattleMons 0x02000564 (expansion's 0x60
 // bytes, EXPANSION_BATTLE_MON), monToSwitchIntoId at gBattleStruct + 0x5B (1.11.2's offsetof; [1] = 1 at "is about
 // to send out SENTRET"). gBattlerControllerFuncs 0x03003C48: action / move / bag / party menus 0x080561FD /
-// 0x08055329 / 0x080543CD / 0x0805432D read live; HandleInputChooseTarget 0x080546FD by code (the one handler
-// before the move menu's that it points at: gMultiUsePlayerCursor, back to the move menu on B). gPartyMenu
-// 0x02031E04 (slotId +9; a two-column grid: RIGHT 0 -> 1, DOWN 0 -> 2).
+// 0x08055329 / 0x080543CD / 0x0805432D read live, HandleInputChooseTarget 0x08053E31 too (a scripted wild double: EMBER,
+// then the target arrow; B goes back to the move menu's). gPartyMenu 0x02031E04 (slotId +9; a two-column grid: RIGHT 0 -> 1, DOWN 0 -> 2).
 // - Icons: gSpeciesInfo 0x087B0160 (0x104-byte entries, Imperium's offsets: iconSprite +0x68, iconPalIndex +0x8A),
 // gMonIconPaletteTable 0x08E6A420 (tags 0xDAC0..); gItemsInfo 0x0872F6B8 (0x50-byte entries, icon + LZ77 palette
 // at +0x48 / +0x4C). Names / types / moves / chart / map sections: gen_expansion_tables.py dreamstone.
@@ -3314,7 +3314,7 @@ val NATIVE_DREAMSTONE = NATIVE_EMERALD.copy(
     handleInputChooseMove = 0x08055329L,
     completeWhenChoseItem = 0x080543CDL,
     waitForMonSelection = 0x0805432DL,
-    handleInputChooseTarget = 0x080546FDL,
+    handleInputChooseTarget = 0x08053E31L,
     partyMenu = 0x02031E04L,
     eggSpecies = 1524,
     monIconTable = 0x087B01C8L, // gSpeciesInfo[0].iconSprite
@@ -3927,6 +3927,7 @@ val NATIVE_GEN3_EVOLVED = NATIVE_EMERALD.copy(
     battlerControllerFuncs = 0x03002514L,
     handleInputChooseAction = 0x08064589L,
     handleInputChooseMove = 0x0806358DL,
+    handleInputChooseTarget = 0x08063129L, // read live: a scripted wild double, EMBER, the target arrow up
     completeWhenChoseItem = 0x08061FDDL,
     waitForMonSelection = 0x08062021L,
     partyMenu = 0x020335C0L,
@@ -3960,6 +3961,7 @@ val NATIVE_GEN3_EVOLVED_V1_0_17 = NATIVE_GEN3_EVOLVED.copy(
     itemIconTable = 0x08778A58L, // gItemsInfo[0].iconPic
     handleInputChooseAction = 0x080644E9L,
     handleInputChooseMove = 0x080634EDL,
+    handleInputChooseTarget = 0x08063089L, // read live: a scripted wild double, EMBER, the target arrow up
     completeWhenChoseItem = 0x08061F3DL,
     waitForMonSelection = 0x08061F81L,
 )
@@ -3981,6 +3983,7 @@ val NATIVE_GEN3_EVOLVED_V1_0_26 = NATIVE_GEN3_EVOLVED.copy(
     itemIconTable = 0x08779380L, // gItemsInfo[0].iconPic
     handleInputChooseAction = 0x0806466DL,
     handleInputChooseMove = 0x080636ADL,
+    handleInputChooseTarget = 0x08063281L, // read live: a scripted wild double, EMBER, the target arrow up
     completeWhenChoseItem = 0x0806217DL,
     waitForMonSelection = 0x080621C1L,
 )
@@ -4072,6 +4075,7 @@ val NATIVE_GEN3_EVOLVED_V1_0_0 = NATIVE_GEN3_EVOLVED.copy(
     battlerControllerFuncs = 0,
     handleInputChooseAction = 0,
     handleInputChooseMove = 0,
+    handleInputChooseTarget = 0,
     completeWhenChoseItem = 0,
     waitForMonSelection = 0,
     partyMenu = 0,
@@ -4584,6 +4588,7 @@ val NATIVE_JOURNEY = NATIVE_EMERALD.copy(
     battlerControllerFuncs = 0x03003074L,
     handleInputChooseAction = 0x08068EA5L,
     handleInputChooseMove = 0x08067195L,
+    handleInputChooseTarget = 0x08066BEDL, // read live: a scripted wild double, TACKLE, the target arrow up
     completeWhenChoseItem = 0x08070985L,
     waitForMonSelection = 0x0807089DL,
     partyMenu = 0x02024B28L,
@@ -4631,6 +4636,7 @@ val NATIVE_JOURNEY_V1_0_4 = NATIVE_JOURNEY.copy(
     battlerControllerFuncs = 0x03002704L,
     handleInputChooseAction = 0x0805FC71L,
     handleInputChooseMove = 0x08061BC5L,
+    handleInputChooseTarget = 0x080617E9L, // read live: a scripted wild double, TACKLE, the target arrow up
     completeWhenChoseItem = 0x080605C1L,
     waitForMonSelection = 0x08060605L,
     partyMenu = 0x0203C284L,
@@ -5231,6 +5237,7 @@ val NATIVE_MONOMYTH_V1_2 = NATIVE_MONOMYTH.copy(
 // tables were (find a still-byte-identical helper function, read its literal
 // pool) rather than guessing again.
 val NATIVE_ODYSSEY = NATIVE_FIRERED_REV0.copy(
+    partyMonLayout = SHEEN_NATURE_PARTY_MON, // a changed nature in the sheen byte (its GetNature)
     // FOE TEAM: gEnemyParty at FireRed rev 1's address, checked against `odyssey_battle` (its foe battler's species and level).
     enemyParty = 0x0202402CL,
     // BOXES: vanilla's 14 boxes, plaintext like its party (SendMonToPC headless into boxes 1 and 14: `odyssey_boxes`).
@@ -5437,6 +5444,7 @@ val NATIVE_PLATINUM_EMERALD = NATIVE_EMERALD.copy(
     battlerControllerFuncs = 0x030024A4L,
     handleInputChooseAction = 0x08052405L,
     handleInputChooseMove = 0x080519FDL,
+    handleInputChooseTarget = 0x080516F9L, // read live: a scripted wild double, THUNDERSHOCK, the target arrow up
     completeWhenChoseItem = 0x08050BEDL,
     waitForMonSelection = 0x08050C29L,
     // gPartyMenu: its slotId (+9) walked 0 -> 1 -> 2 with DOWN in the battle's party menu (a list); A, SHIFT sent slot 1 in.
@@ -6946,6 +6954,7 @@ val NATIVE_CLOVER = NATIVE_ULTRA_VIOLET.copy(
 // its fixtures are a new game played headless (the party and bag given by the game's own script commands, saved in game).
 // No DEX or GUIDE yet: its Pokédex keeps 753 species past FireRed's flag bytes, not mapped.
 val NATIVE_CRYSTAL_ADVANCE_REDUX = NATIVE_ULTRA_VIOLET.copy(
+    partyMonLayout = SHEEN_NATURE_PARTY_MON, // a changed nature in the sheen byte (its GetNature)
     monIconTable = 0x0948F6A0L,
     monIconPaletteIndices = 0x08B204E8L,
     itemIconTable = 0x09E31D00L,

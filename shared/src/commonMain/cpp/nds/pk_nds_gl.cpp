@@ -852,6 +852,38 @@ const uint32_t* pk_nds_gl_captured(int* w, int* h)
     return gl.captured.empty() ? nullptr : gl.captured.data();
 }
 
+void pk_nds_gl_describe(NDS* nds, char* out, int cap)
+{
+    if (cap > 0) out[0] = 0;
+    if (!gl.renderer || !nds || cap <= 0) return;
+    makeCurrent();
+    GPU& gpu = nds->GPU;
+    const GLenum before = glGetError();
+    const GLRenderer::View& v = gl.shownView;
+    const int vw = v.ViewW * v.Scale, vh = v.ViewH * v.Scale;
+    uint32_t p3[5] = {}, p2[5] = {};
+    const auto* lines = (const uint32_t*) gpu.Framebuffer[gpu.FrontBuffer][0].get();
+    GLuint fbo = 0;
+    glGenFramebuffers(1, &fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, gl.renderer->GetColorTexture(gl.shownColor), 0);
+    const GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    glPixelStorei(GL_PACK_ALIGNMENT, 4);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    for (int i = 0; i < 5; i++) {
+        if (status == GL_FRAMEBUFFER_COMPLETE && vw > 0 && vh > 0)
+            glReadPixels(vw * (2 * i + 1) / 10, vh * (2 * i + 1) / 10, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &p3[i]);
+        if (lines) p2[i] = lines[(192 * (2 * i + 1) / 10) * (256 * 3 + 1) + 256 * (2 * i + 1) / 10];
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glDeleteFramebuffers(1, &fbo);
+    const GLenum after = glGetError();
+    snprintf(out, (size_t) cap, "gpu: dispA=%08X dispB=%08X bright=%04X/%04X polys=%u view=%dx%d@%d gl=%04X/%04X fbo=%04X win=%dx%d "
+        "3d=%08X,%08X,%08X,%08X,%08X 2d=%08X,%08X,%08X,%08X,%08X", gpu.GPU2D_A.DispCnt, gpu.GPU2D_B.DispCnt,
+        gpu.GPU2D_A.MasterBrightness, gpu.GPU2D_B.MasterBrightness, gpu.GPU3D.RenderNumPolygons, v.ViewW, v.ViewH, v.Scale,
+        before, after, status, gl.winW, gl.winH, p3[0], p3[1], p3[2], p3[3], p3[4], p2[0], p2[1], p2[2], p2[3], p2[4]);
+}
+
 bool pk_nds_gl_frame(NDS* nds, int x, int y, int w, int h, uint32_t* top, uint32_t* bottom)
 {
     if (!gl.renderer || !gl.prog) return false;

@@ -795,6 +795,7 @@ private fun inMain(p: Long) = p in MAIN_RAM until MAIN_RAM_END
 /** BATTLE_TYPE_TRAINER / BATTLE_TYPE_DOUBLES (constants/battle.h). */
 private const val GEN4_BATTLE_TRAINER = 1L
 private const val GEN4_BATTLE_DOUBLES = 2L
+private const val GEN4_BATTLE_TUTORIAL = 0x400L   // pret: BATTLE_TYPE_CATCH_TUTORIAL
 
 /** One BattleMon (battle/battle_mon.h, plaintext): what the battle screens show, with its stats and stages. [maxSpecies]
  * the game's ([Gen4Config.maxSpecies]): Heartfelt Gold's Pokemon past ARCEUS were dropped at 493, and with them their moves
@@ -833,6 +834,8 @@ internal class Gen4BattleRead(
     val asking: Int? = null,
     /** What the ball throw reads beside the battlers, where [Gen4Battle.catchFamily] is set. */
     val throwState: Gen4ThrowState? = null,
+    /** The catching lesson: somebody else's battle. */
+    val tutorial: Boolean = false,
 )
 
 /** The BattleSystem / BattleContext numbers a Gen 4 ball throw reads ([CatchRead]'s DS fields). */
@@ -1011,7 +1014,7 @@ private fun readGen4Battle(r: MemoryReader, b: Gen4Battle, maxSpecies: Int): Gen
     } else emptyList()
     val throwState = b.catchFamily?.takeIf { DsCatchCode.proven(r, it) }?.let { family -> readThrowState(r, b, family, bs, ctx, type) }
     return Gen4BattleRead(
-        mons, personalities, foes, type and GEN4_BATTLE_TRAINER != 0L, type and GEN4_BATTLE_DOUBLES != 0L, throwState = throwState,
+        mons, personalities, foes, type and GEN4_BATTLE_TRAINER != 0L, type and GEN4_BATTLE_DOUBLES != 0L, tutorial = type and GEN4_BATTLE_TUTORIAL != 0L, throwState = throwState,
     )
 }
 
@@ -1263,8 +1266,8 @@ fun readGen4Telemetry(r: MemoryReader, cfg: Gen4Config): Telemetry {
     return Telemetry(
         frameCounter = dsPlayFrames(trainer, GEN4_PLAY_TIME),
         inBattle = battle != null,
-        // The battle type's trainer bit (BOSS RETRY, SHINY ALERT's count, NUZLOCKE).
-        isTrainerBattle = battle?.trainer,
+        // The battle type's trainer bit (BOSS RETRY, SHINY ALERT's count, NUZLOCKE); the catching lesson is neither kind.
+        isTrainerBattle = battle?.takeIf { !it.tutorial }?.trainer,
         isDoubleBattle = battle?.doubles == true,
         battleActiveBattler = gen4Input?.first ?: battle?.asking ?: BATTLE_POS_PLAYER_LEFT,
         battleInputState = if (battle != null) gen4Input?.second

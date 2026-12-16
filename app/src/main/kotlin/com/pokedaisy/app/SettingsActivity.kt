@@ -2345,7 +2345,13 @@ class SettingsActivity : ComponentActivity() {
             folderTick++
         }
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-            FolderSection(null, savesDir, tick, m, small) {
+            FolderSection(
+                null, savesDir, tick, m, small,
+                // A player's picked folder a DS game's save beside its ROM never reached.
+                note = if (prefs.savesDirOverride == null) null else {
+                    tr("DS games look next to the game's file first: a save there is the one that's played and saved. Move it into this folder to use it from here.")
+                },
+            ) {
                 OptionButton(tk("CHANGE FOLDER"), small, onClick = { pickFolder(pick) })
                 if (prefs.savesDirOverride != null) {
                     OptionButton(tk("USE DEFAULT"), small, onClick = { prefs.savesDirOverride = null; folderTick++ })
@@ -2778,6 +2784,8 @@ class SettingsActivity : ComponentActivity() {
         tick: Int,
         m: GbaTextMetrics,
         small: GbaTextMetrics,
+        /** A line under the folder's path. */
+        note: String? = null,
         extraButtons: @Composable () -> Unit = {},
     ) {
         val ctx = LocalContext.current
@@ -2799,6 +2807,12 @@ class SettingsActivity : ComponentActivity() {
                 GbaText(dir.absolutePath, OptionColors.muted, OptionColors.mutedShadow, small, maxLines = 3)
                 if (listing != null) {
                     GbaText(tr("{0} FILE(S) · {1}", files.size, humanSize(total)), OptionColors.muted, OptionColors.mutedShadow, small)
+                }
+                note?.let {
+                    GbaText(
+                        it, OptionColors.muted, OptionColors.mutedShadow, small, maxLines = Int.MAX_VALUE,
+                        modifier = Modifier.padding(top = m.u * 2),
+                    )
                 }
                 Row(
                     modifier = Modifier.padding(vertical = m.u * 4),

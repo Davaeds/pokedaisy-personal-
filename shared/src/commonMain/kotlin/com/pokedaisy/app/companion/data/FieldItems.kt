@@ -69,6 +69,11 @@ data class FieldItemFns(
     /** Offset in struct ItemInfo of the expansion's packed byte (importance:2 | notConsumed:1 | pocket:5, Heart and
      * Soul: +0x1E); null = separate importance and pocket bytes at [itemImportanceOff] / [itemPocketOff]. */
     val itemPackedPocketOff: Int? = null,
+    /** The TM screen's, FLASH's and TRADE EVOS' calls of a game kit's own game ([KitFieldChecks]); null = the app's own
+     * tables for the game it reads as (tmCandidatesFor, flashCandidatesFor, tradeEvoFor). The code CRCs decide either way. */
+    val tm: TmFns? = null,
+    val flash: FlashFns? = null,
+    val tradeEvo: TradeEvoFns? = null,
 ) {
     /** The steps of the Repel working now in [repelVar]'s value [v] (0 = none, or a Lure's). */
     fun repelSteps(v: Int): Int = if (repelLureBit != 0 && v and repelLureBit != 0) 0 else v and (if (repelLureBit != 0) repelLureBit - 1 else 0xFFFF)
@@ -741,7 +746,7 @@ val FIELD_ITEMS_ROWE = FieldItemFns(
         codeCrcs = listOf(0xD0B6F369L, 0xA898ABB0L),
     ),
     bagActions = false,
-    pc = PcFns(0x080D9540L, 63, 0x082545E0L, 0x08116A01L, listOf(0x13B39B1CL, 0x53FBCB0DL)),
+    pc = PcFns(0x080D94E4L, 63, 0x082545E0L, 0x08116A01L, listOf(0x0FDC595CL, 0x53FBCB0DL)),
     fly = FlyFns(
         flagGet = 0x080E10BCL, badgeFlag = 0xcdc, setUpFieldMoveFly = 0x08218F38L, getMapsecType = 0x0817B3CCL,
         fadeScreen = 0x080F25D8L, lockControls = 0x080D941CL, unlockControls = 0x080D9428L, setFlyWarpDestination = 0,

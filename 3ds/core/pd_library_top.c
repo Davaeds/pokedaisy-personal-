@@ -12,6 +12,7 @@
 #include "pd_tr.h"
 #include "pd_icon.h"
 #include "pd_library_internal.h"
+#include "pd_blocked.h"
 #include "pd_save.h"
 #include "pd_save_ds.h"
 #include "pd_ui.h"
@@ -148,6 +149,7 @@ static void read_info(struct pd_library* l, int game) {
     info.read = true;
     info.hours = info.badgeCount = info.dex = -1;
     info.money = -1;
+    if (pd_library_blocked(g)) return;
     if (g->console == PD_CONSOLE_DS) {
         read_ds_info(g, h);
         return;
@@ -250,7 +252,7 @@ static void game_top(struct pd_library* l, struct pd_canvas* c) {
     if (!info.read && l->frame - info.since >= 6) read_info(l, game);
     if (!info.read) l->dirty = true;
     char tags[32];
-    snprintf(tags, sizeof tags, "%s%s", lib_console_tag(g), g->hack ? "  HACK" : "");
+    snprintf(tags, sizeof tags, "%s%s%s", lib_console_tag(g), g->hack ? "  HACK" : "", pd_library_blocked(g) ? "  BLOCKED" : "");
     lib_top_title(c, -1, g->title, tags);
 
     // The CONTINUE window.
@@ -258,7 +260,12 @@ static void game_top(struct pd_library* l, struct pd_canvas* c) {
     int lf = pd_list_box(c, x, y, w, h);
     int rx = x + lf + 8, rw = w - 2 * lf - 16, ry = y + lf + 4;
     char text[48];
-    if (!info.read) {
+    const struct pd_blocked_game* blocked = pd_library_blocked(g);
+    if (blocked) { // its maker's reason where the save would be
+        pd_clip(c, x + lf, y + lf, w - 2 * lf, h - 2 * lf);
+        pd_text_wrap(c, rx, ry, rw, pd_lh(16), 8, pd_tr(blocked->reason), PD_LABEL, PD_LABEL_SHADOW);
+        pd_unclip(c);
+    } else if (!info.read) {
         pd_text(c, rx, pd_text_y(ry, 18), "...", PD_MUTED, PD_MUTED_SHADOW);
     } else if (info.ds && !info.fromSave) {
         pd_text_fit(c, rx, pd_text_y(ry, 18), rw, pd_tr(info.dsBad ? "Can't read this save" : "No save yet"), PD_LABEL, PD_LABEL_SHADOW);

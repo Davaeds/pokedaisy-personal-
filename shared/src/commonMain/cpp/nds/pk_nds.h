@@ -54,6 +54,8 @@ void pk_nds_set_audio_rate(double rate);
 
 // Writes a save the game made (or is still making) to the file. Returns whether one was pending.
 bool pk_nds_flush_save(void);
+// The save file can't be written (opened read-only, or one that can't be made): the game plays, nothing it saves is kept.
+bool pk_nds_save_read_only(void);
 // Runs frames until the game's save writes have been quiet for a while, at most maxFrames; returns the frames run.
 int pk_nds_finish_save(int maxFrames);
 
@@ -117,6 +119,10 @@ void pk_nds_set_battle_zoom(int percent);
 /** GAME CLOCK: the DS clock [seconds] off the device's, from now and at every boot / state load (melonDS only: DSperate
  * and BananaDS keep the device's time). Any thread before the game starts; the emu thread while it runs. */
 void pk_nds_set_clock_offset(int64_t seconds);
+/** The game has crashed: for half a second its code has run in places with none, or stood in the abort handler. 0 = no,
+ * 1 = yes, 2 = yes, within a second of the start or a state load (pk_api_game_crashed's numbers). melonDS only: the
+ * others don't say. Emu thread. */
+int pk_nds_game_crashed(void);
 // Action Replay DS codes into melonDS's AREngine (it runs them on the ARM7's VBlank), replacing the ones before:
 // [lengths] words of [words] per cheat, [nCheats] cheats (0 = none). The count loaded; -1 with no DS game. Emu thread.
 int pk_nds_set_cheats(const uint32_t* words, int nWords, const int32_t* lengths, int nCheats);
@@ -134,9 +140,9 @@ void pk_nds_set_other_version(const int32_t* quads, int n);
 // A game kit's DS cart, its port row (pk_nds_field_set_kit: base 0 clears it), for every core's field read. Before the
 // game starts (no core needs to be up). 0 = refused.
 int pk_nds_set_kit_port(int base, const char code[4], int revision, const uint32_t* words, int count);
-// A game kit's Boundless Black 2 build: its header's ARM9 size, for every core's header check (pk_nds_field_set_kit_arm9;
-// 0 clears it). Before the game starts.
-void pk_nds_set_kit_arm9(uint32_t size);
+// A Boundless Black 2 build the native side has no row for (a game kit's, or one the app read off the cart): its header's
+// ARM9 size and offset, for every core's header check (pk_nds_field_set_kit_arm9; size 0 clears it). Before the game starts.
+void pk_nds_set_kit_arm9(uint32_t size, uint32_t offset);
 
 // STEADY FF music (pk_nds_music.h). The song the game is playing (its sound system's current BGM id; 0 = none or a fade
 // to the next), -1 for a cart whose sound system isn't mapped. Emu thread.
@@ -148,6 +154,8 @@ int pk_nds_bgm_state(void);
 bool pk_nds_music_start(void);
 // One frame (1/60 s) of the copy's audio (stereo) into out, at most maxFrames; returns the frames written.
 int pk_nds_music_read(int16_t* out, int maxFrames);
+// The same for a host playing it: a copy that plays nothing while the game has a song is taken again (pk_nds_music_watch.h).
+int pk_nds_music_play(int16_t* out, int maxFrames);
 // Fades the copy out over frames frames (the game fading its song before the next).
 void pk_nds_music_fade_out(int frames);
 // Stops the copy (kept for the next start).
@@ -189,6 +197,9 @@ int pk_nds_gpu_supported(void);
 // 37 fps at 2x and DS RESOLUTION 4x on a Thor, 125 MHz of 680). The engine asks for full clocks meanwhile
 // (GpuClocks.kt). Emu thread, after a frame.
 bool pk_nds_gpu_waits(void);
+// melonDS's own: what the GPU path's picture was made of, one line for a bug report ([out] empty on the CPU path and the
+// other cores). Emu thread, after a frame.
+void pk_nds_describe_picture(char* out, int cap);
 // Whether the last frame went out through the GPU path (into the window pk_nds_gl_set_window gave it); otherwise the
 // screen shows pk_nds_top (in GPU mode its 1x copy). Emu thread.
 bool pk_nds_presented(void);

@@ -62,6 +62,7 @@ object IosHosts {
         DocsSources.current = com.pokedaisy.app.CachedDocsSource(docs, SkiaPictures::decode)
         docs.prefetch()
         FontSource.current = BundleFonts
+        com.pokedaisy.app.companion.ui.GbaShadowLayout.apart = true
         PictureCodec.current = SkiaPictures
         com.pokedaisy.app.companion.ui.SkinImages.decode = IosSkinImages::decode
         DeviceDates.current = FoundationDates

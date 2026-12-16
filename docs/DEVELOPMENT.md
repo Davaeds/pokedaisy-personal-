@@ -2693,7 +2693,9 @@ game (TRADE FROM) and then the partner (TRADE WITH), the same list PC BOXES > TR
     block (seen on the Renegade Platinum save). Trainer at +0x68, party at +0x98, bag at +0x630 (TMs 100, balls 15), the
     dex at +0x1328 with no Unown caught list, Pichu forms or international flag. Tables from USA rev 1's own files
     (`pl_personal`, `wotbl`, `evo`, `pl_waza_tbl`, pl_msg 610 abilities, `gen4ItemPocketsPlatinum` from pokeplatinum's
-    res/items), Renegade Platinum's machines from its ROM; the editor reads Platinum USA rev 1 only (`SaveFileEdits.isDsEditable`).
+    res/items), Renegade Platinum's machines from its ROM. Every print the app plays is read (`NdsArt.platinumSave`, 1.7.2: the
+    US rev 0 / 1, Europe rev 10, French, Spanish and German carts hold the same species, learnset, evolution, move and item
+    files, byte for byte but the text); the hacks under the rev 0 header (Platinum Redux, Following Renegade) aren't.
   - **Records**: 136-byte BoxPokemon, blocks shuffled by (PID >> 13) % 24 and XORed with the LCG seeded by the
     checksum; a party record's 100 more bytes XORed with one seeded by the PID. Empty slots are ZeroBoxMonData's (zeroes
     encrypted with checksum 0). The ability's id and the gender sit in the record (block A +0x0D, block B +0x18), so a new
@@ -4483,6 +4485,9 @@ start menu's evolution steps (its heap, the music stopped, `Evolution_Begin` / `
 flags 4 and no party), then the map's music, the map and a fade in. The scene uses up the held item itself. Checked with
 nds_dump's `action 5` on all three carts (an ONIX given a Metal Coat to STEELIX, about 1,500 frames to the free field);
 the text waits for A held a few frames (HG drops one-frame presses there).
+Black / White and their sequels (`stub/pk_nds_evo5.c`) do it as an event of our own. Its way back must be the games' own to the
+last argument: the fade in's fifth is 1 in every return to the field they make, and with 0 the next text (a person, the PC)
+froze the game. So check more than the scene: after `action 5 1`, talk to someone, `action 1` and the X menu.
 
 Where each helper of ours sits in the spare ITCM (the hook and its job, the scripts, the bag, evolution and NO HMS NEEDED
 helpers, INSTANT TEXT's routine, kept clear of them all) is `pk_nds_call_abi.h`'s map, checked by its `static_assert`s.
@@ -4994,6 +4999,23 @@ is put back with its own bytes), 31 in retail's part and 63 in the added code; t
 with words at all four, 29). Overlays 12, 36, 140, 165 (0xB40 longer), 167, 168, 186, 207 and 287 changed, nearly all 3 or 4 byte
 calls; none within 16 bytes of any Black 2 address `pk_nds_field.cpp`, `pk_nds_call.cpp`, `pk_nds_wide.cpp` or the Gen 5 reader
 names. Read from the cart in `BoundlessBlack2Test`; not played headless yet (no fixtures of its own).
+**Boundless Black 2, a build the app doesn't know** (`BoundlessFinder`, 2026-12-15, for 1.7.2): `BoundlessBlack2.buildOf` asks
+the kit's builds, then `BUILDS`, then looks the tables up in the cart itself, since every build so far moved them and nothing
+else. All of it or nothing: the chart by its hash, the species words (the one place whose 376 words are the numbers 650 ..
+1025, each once), the item ids without an icon (the longest rising run; `/a/0/2/5`'s member count must agree), the machines by
+the first one's record (copies only when byte for byte equal: the v1.1.0 Definitive Edition has two), the ITCM image from the
+autoload list's block over 0x01FFC000, the buffers' shift (the only one where the code points at all four), and as many
+personal records, items and moves as the known builds (1547 / 1179 / 920). Anything else is logged and stays NOT SUPPORTED.
+All eight known builds come out as their rows with `BUILDS` left out (`BoundlessFinderTest`, which also breaks each table in turn). PC and FLY go by `DsRetailCode`'s CALLS windows of
+retail Black 2: whole in the hack's own builds and Overworld Encounters, one changed in both Definitive Editions (the field's
+event check, 0x0218185C), so a later Definitive Edition is read with both off (`Build.calls`, `BoundlessBlack2.callsOff`)
+until it gets a row. The native header check takes the build's ARM9 size and offset (`pk_nds_set_kit_arm9(size, offset)`, every
+core; Android's `useDsKit` neighbour and iOS's `PokeDaisyHost`, before the core starts). Tried headless on a made-up build:
+v1.1.0 with its ARM9 stored 0x100 longer at 0x1DBAC000, no row's: refused without the values, with them the lookout, PC
+anywhere, FLY to Accumula Town, the ITCM window kept, EXPAND's `widecheck` count equal to v1.1.0's on the same walk and a wild
+BOLTUND's battle with a move tapped. Not covered: a build that adds species, items or moves, changes the chart, or changes
+its save. A real new build still gets a row and fixtures of its own.
+`scripts/boundless_kit.py` is the same search in Python, writing a kit for 1.7.1 (docs/game-kits/README.md): change the two together.
 
 **GUIDE.** `scripts/gen_gen4_guide.py` writes `GuideGen4PlatinumGen.kt` / `GuideGen4HeartGoldGen.kt` from the decomps,
 numbers only: every map header's wild set (Platinum's grass with its day / night pair, HG / SS's per time of day and

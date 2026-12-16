@@ -169,6 +169,7 @@ default = []
 [field.wildLayout]
 kotlin = 'WildLayout?'
 type = 'ref'
+record = 'gen3_wild_layout'
 default = 'none'
 
 # Flags / vars past the main arrays that live elsewhere in SaveBlock1 (Quetzal's 0x1000+ flags, 0x5000+ vars).

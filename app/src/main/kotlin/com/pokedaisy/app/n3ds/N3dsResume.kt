@@ -18,10 +18,15 @@ object N3dsResume {
     /** Beside the state: the 3DS CORE that took it (as a slot's). */
     fun coreFile(state: File) = File(state.path + ".core")
 
-    /** After [state] was written by [core]: what it was taken over. */
-    fun note(state: File, saveFolder: File, core: String) {
-        digestFile(state).writeText(digest(saveFolder))
+    /** After [state] was written by [core]: what it was taken over. [before]: the save's digest from just before it. The
+     * game saved in between: which of the two saves the state holds can't be told, so it goes (false) and the game
+     * starts from that save. */
+    fun note(state: File, saveFolder: File, core: String, before: String? = null): Boolean {
+        val now = digest(saveFolder)
+        if (before != null && before != now) { drop(state); return false }
+        digestFile(state).writeText(now)
         coreFile(state).writeText(core)
+        return true
     }
 
     enum class Verdict { LOAD, NONE, SAVE_CHANGED, OTHER_CORE }

@@ -2,7 +2,9 @@ package com.pokedaisy.app.diag
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class PictureWatchTest {
     @Test fun framesThatNeverReachTheScreen() {
@@ -60,5 +62,13 @@ class PictureWatchTest {
         px[i] = 0
         assertNull(PictureWatch.flatColor(px, wdt, h, grid = 4))
         assertNull(PictureWatch.flatColor(ByteArray(4), wdt, h))
+    }
+
+    /** The field reads of two reports: SoulSilver's phrase picker (its touch screen lit), and a menu gone black on both. */
+    @Test
+    fun aDsMenuPageMayLeaveItsTopScreenPlain() {
+        assertTrue(PictureWatch.plainTopPage(0x8A03))
+        assertFalse(PictureWatch.plainTopPage(0x18A03))
+        assertFalse(PictureWatch.plainTopPage(0x0))
     }
 }

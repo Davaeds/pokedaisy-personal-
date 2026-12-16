@@ -312,6 +312,14 @@ object NdsArt {
     private fun isPlatinum(code: String, rev: Int) =
         code == "CPUE" && rev == 1 || code == "CPUF" && rev == 0 || portIs(code, rev, GameKind.PLATINUM)
 
+    /**
+     * A Platinum cart whose save the SAVE EDITOR reads: every print the app plays. A hack under the first US print's header
+     * (Platinum Redux, Following Renegade Platinum, Following Platinum's Fairy Type build) isn't: its tables aren't read here
+     * as Renegade Platinum's are, and its Pokémon mustn't trade as retail's.
+     */
+    fun platinumSave(code: String, rev: Int, read: (Long, Int) -> ByteArray?): Boolean =
+        isPlatinum(code, rev) && (code == RenegadePlatinum.CODE && rev == RenegadePlatinum.REV || !RenegadePlatinum.matches(read))
+
     /** English Diamond / Pearl (any revision): the save editor's only (their text banks, read off rev 5). */
     private fun isDiamondPearl(code: String) = code == "ADAE" || code == "APAE"
 
@@ -1804,8 +1812,10 @@ object NdsArt {
             if (OriginHeartGold.matches(reader)) return originSaveTables(f, header, names)
             // Not Origin HeartGold: its species ids, records and files are its own.
             val hgss = isHgss(code, rev) && !OriginHeartGold.matches(reader)
-            // Platinum: USA rev 1 and Renegade Platinum (edited in place: its own machines).
-            val platinum = code == "CPUE" && rev == 1
+            // Platinum: every print (the species, moves, items and evolutions are the same files in all of them, the save the
+            // same), and Renegade Platinum (edited in place: its own machines). Only USA rev 1 was taken until 1.7.2, and a
+            // player's Platinum, the first US print, "isn't showing up on the save editor" (a bug report).
+            val platinum = platinumSave(code, rev, reader)
             // Diamond / Pearl: Platinum's kind of files under their older names (Pearl's personal data its own: Magmar's and
             // Electabuzz's lines hold other items).
             val dp = !hgss && !platinum && isDiamondPearl(code)
@@ -2163,6 +2173,14 @@ object NdsArt {
 
     /** [file] through [read] (cart offset, length): a cart in the core's memory as well as a file. */
     internal fun file(read: (Long, Int) -> ByteArray?, header: ByteArray, path: String): ByteArray? {
+        val (start, end) = fileRange(read, header, path) ?: return null
+        // (Origin HeartGold's front pictures are one 37.6 MB archive.)
+        if (end <= start || end - start > 48L shl 20) return null
+        return read(start, (end - start).toInt())
+    }
+
+    /** Where in the cart [path]'s file starts and ends. */
+    internal fun fileRange(read: (Long, Int) -> ByteArray?, header: ByteArray, path: String): Pair<Long, Long>? {
         val fnt = read(u32(header, 0x40), u32(header, 0x44).toInt()) ?: return null
         val fatOff = u32(header, 0x48)
         var id = 0xF000
@@ -2191,11 +2209,7 @@ object NdsArt {
             id = found
         }
         val fat = read(fatOff + id * 8L, 8)?.takeIf { it.size == 8 } ?: return null
-        val start = u32(fat, 0)
-        val end = u32(fat, 4)
-        // (Origin HeartGold's front pictures are one 37.6 MB archive.)
-        if (end <= start || end - start > 48L shl 20) return null
-        return read(start, (end - start).toInt())
+        return u32(fat, 0) to u32(fat, 4)
     }
 
     /** A NARC's members: BTAF (start / end offsets), BTNF, then GMIF holding the bytes. */

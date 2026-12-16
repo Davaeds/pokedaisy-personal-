@@ -80,6 +80,7 @@ X Y`, joined with commas (`A,UP`), or `NONE`.
 | `script FILE` / `scriptgo FILE` | A field script (the game's bytecode) run as the PC job runs its own; `scriptgo` returns once it has started. |
 | `itcm32 ADDR V` | A word into the hook's spare ITCM (an argument a call points at). |
 | `itcmkeep FILE ADDR` | A hack's own ITCM bytes from ADDR (the whole FILE), put back after every job and over a loaded state as the app does (`pk_nds_call_keep_itcm`: Boundless Black 2's); `itcmkeep - 0` forgets them. |
+| `kitarm9 SIZE OFFSET` | A Boundless Black 2 build the native check has no row for, by its header's ARM9 size and offset, as the app hands over one from a kit or read off the cart (`pk_nds_field_set_kit_arm9`); `kitarm9 0 0` forgets it. |
 | `watch LO HI [r\|w\|rw] [N]`, `watch off` | The game's own reads / writes of main RAM in [LO, HI) (at most N, default 20), each with the ARM9's PC, LR, r0-r5 and SP; `WATCH_STACK=N` in the environment adds N stack words (the callers' return addresses). The interpreter only: run without `--jit`. How Black's PC and FLY were traced. |
 | `expshare MODE MASK` | EXP SHARE from now on as the app runs it (`pk_nds_exp_share_tick`, after every frame): MODE 0 off / 1 SPLIT / 2 FULL EXP, MASK the party slots (Gen 4's US carts). |
 | `levelcap N` | LEVEL CAP from now on as the app runs it (`pk_nds_level_cap_tick`, after every frame): N 1..99, 0 = none; a line each time the cap goes into the battle's code or comes out (Platinum, HG / SS, Black / White / Black 2 / White 2, the US carts). |

@@ -1,6 +1,7 @@
 package com.pokedaisy.app.companion
 
 import com.pokedaisy.app.companion.data.isDsGame
+import com.pokedaisy.app.companion.data.isN3ds
 import com.pokedaisy.app.companion.data.isGen1
 import com.pokedaisy.app.companion.data.isGen2
 
@@ -51,10 +52,10 @@ enum class QuickMenuStyle(val label: String) {
 }
 
 /** REPEL's kinds, weakest first: item id and the steps one lasts (the games' holdEffectParam, the same in every Gen 3 game;
- * a DS game's own ids, [com.pokedaisy.app.companion.data.GEN4_REPEL_KINDS]). */
+ * a DS or 3DS game's own ids, [com.pokedaisy.app.companion.data.GEN4_REPEL_KINDS]). */
 val REPEL_KINDS: List<Pair<Int, Int>>
     get() = when {
-        com.pokedaisy.app.companion.data.activeGame.isDsGame -> com.pokedaisy.app.companion.data.GEN4_REPEL_KINDS
+        com.pokedaisy.app.companion.data.activeGame.isDsGame || com.pokedaisy.app.companion.data.activeGame.isN3ds -> com.pokedaisy.app.companion.data.GEN4_REPEL_KINDS
         // The Game Boy games' own ids (Gen1ItemUse.kt / Gen2ItemUse.kt), used through their bag USE.
         com.pokedaisy.app.companion.data.activeGame.isGen1 -> GEN1_REPEL_KINDS
         com.pokedaisy.app.companion.data.activeGame.isGen2 -> GEN2_REPEL_KINDS

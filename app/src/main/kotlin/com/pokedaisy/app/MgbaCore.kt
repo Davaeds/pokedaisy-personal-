@@ -75,8 +75,11 @@ object MgbaCore {
     external fun pkFinishSave(maxFrames: Int): Int
     /** The game is writing its save now (a DS game: always true). Emulator thread, between frames. */
     external fun pkSaveDirty(): Boolean
-    /** The save file opened read-only: the game's saves won't reach it (GBA / Game Boy; false for a DS game). */
+    /** Nothing the game saves reaches its file: it opened read-only, or none can be made there. Emulator thread. */
     external fun pkSaveReadOnly(): Boolean
+    /** The GBA game has crashed and runs on where no memory is: 0 = no, 1 = yes, 2 = yes, right after the start or a state
+     * load (the state's own crash). Emulator thread, between frames. */
+    external fun pkGameCrashed(): Int
 
     /** WIDE ([WideScreen]): draw the game whose ROM has this CRC32 ([WideScreen.gameFor]; 0 = off). Emu thread. */
     external fun pkWideConfigure(crc: Int)
@@ -354,6 +357,8 @@ object MgbaCore {
     external fun pkNdsGpuSupported(): Int
     /** The GPU path waits on the GPU every frame: the game keeps capturing the 3D (melonDS only). Emu thread. */
     external fun pkNdsGpuWaits(): Boolean
+    /** What the GPU path's picture was made of, for the watchdog's line ("" off it). Emu thread, after a frame. */
+    external fun pkNdsDescribePicture(): String
     /** The game screen's SurfaceTexture's Surface (an android.view.Surface; null: none) for the GPU path's frames. Any
      * thread. */
     external fun pkNdsGlSetWindow(surface: Any?)
@@ -387,9 +392,10 @@ object MgbaCore {
      *  refused. */
     external fun pkNdsKitPort(base: Int, code: String?, revision: Int, words: IntArray?): Boolean
 
-    /** A game kit's Boundless Black 2 build ([com.pokedaisy.app.companion.kits.GameKit.boundless]): its header's ARM9 size,
-     *  so the native side runs it on Black 2's table like the builds it knows. 0 clears it. Before the game starts. */
-    external fun pkNdsKitArm9(size: Int)
+    /** The running Boundless Black 2 build ([com.pokedaisy.app.companion.data.BoundlessBlack2.buildOf]: the app's, a kit's or
+     *  one read off the cart): its header's ARM9 size and offset, so the native side runs it on Black 2's table like the
+     *  builds it knows. 0 clears it. Before the game starts. */
+    external fun pkNdsKitArm9(size: Int, offset: Int)
 
     /** STEADY FF music for a DS game (nds/pk_nds_music.h): the song the game plays (its BGM id; 0 = none or fading to the
      * next, -1 = this cart's sound system isn't mapped), a copy of the game that plays on from now at 1x by itself, one

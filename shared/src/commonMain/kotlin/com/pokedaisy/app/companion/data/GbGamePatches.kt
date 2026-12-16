@@ -540,7 +540,7 @@ object GbGamePatches {
 
     /** A Game Boy cart file: its header's logo check (0x104) and size. */
     fun find(path: okio.Path): Found? = runCatching {
-        val bytes = okio.FileSystem.SYSTEM.read(path) { readByteArray() }
+        val bytes = path.readBytes()
         if (!isGameBoyRom(bytes)) null else find(bytes)
     }.getOrNull()
 

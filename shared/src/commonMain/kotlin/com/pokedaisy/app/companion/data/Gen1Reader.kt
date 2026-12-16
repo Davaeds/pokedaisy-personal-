@@ -548,11 +548,14 @@ fun readGen1Telemetry(r: MemoryReader, cfg: Gen1Config): Telemetry {
         for (i in battleMons.indices) battleMons[i] = EMPTY_BATTLE_MON
         if (battle == 1) battleFoes = emptyList()
     }
+    // wBattleType, three bytes after wIsInBattle: 1 = the old man's catching lesson, 3 = Yellow's PIKACHU caught by OAK -
+    // somebody else's battles, neither the player's wild one nor a trainer's.
+    val tutorial = battle == 1 && u8(r.readCoreMemory(cfg.isInBattle + 3, 1), 0).let { it == 1 || it == 3 }
     return Telemetry(
         frameCounter = frames,
         inBattle = inBattle,
         // wIsInBattle: 1 wild, 2 trainer (BOSS RETRY, SHINY ALERT's count, NUZLOCKE).
-        isTrainerBattle = if (inBattle) battle == 2 else null,
+        isTrainerBattle = if (inBattle && !tutorial) battle == 2 else null,
         isDoubleBattle = false,
         mapGroup = 0,
         mapNum = map,

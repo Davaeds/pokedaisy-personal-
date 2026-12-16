@@ -178,8 +178,27 @@ class TouchControlsView(context: Context) : FrameLayout(context) {
         if (!TouchInputWindows.supported) return
         val show = visibility == VISIBLE && isAttachedToWindow
         if (!show && inputWindows == null) return
+        if (inputWindowsHeld) return
         val windows = inputWindows ?: TouchInputWindows(this, tracker).also { inputWindows = it }
         windows.sync(hitModel.takeIf { show }, show && inputAllowed(), if (show) inputExclusions() else emptyList())
+    }
+
+    /** The game left the front: no input windows until [resumeInputWindows]. */
+    private var inputWindowsHeld = false
+
+    /** UI thread, from the activity's onPause: the input windows taken down. As the activity stops and starts again Android
+     * has every window of it do so on its own thread while the UI thread waits ("PokeDaisy isn't responding" on leaving a
+     * game: Crashlytics, WindowManagerGlobal.setStoppedState): with none up there's nothing to wait for. */
+    fun holdInputWindows() {
+        inputWindowsHeld = true
+        inputWindows?.sync(null, false)
+    }
+
+    /** UI thread, from onResume: they come back with the next frame. */
+    fun resumeInputWindows() {
+        if (!inputWindowsHeld) return
+        inputWindowsHeld = false
+        invalidate()
     }
 
     /** UI thread, from the activity's onConfigurationChanged: new input windows start from the new configuration

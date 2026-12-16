@@ -20,6 +20,8 @@
 #include "polished_field.h"
 #include "pd_binput.h"
 #include "side_bars.h"
+#include "kit_files.h"
+#include "pd_blocked.h"
 #include "polished_action_data.h"
 #include "hud.h"
 #include "pd_env.h"
@@ -285,7 +287,7 @@ static int healArmed; // frames the HUD's HEAL waits for its second press (YES)
 static int wingsCloseArmed; // frames CLOSE GAME's second press is waited for
 static unsigned gameW, gameH;
 
-static char message[128];
+static char message[400];
 static int messageFrames;
 static char pdStateRoot[1050] = "."; // the save folder's parent: the host's states/<ROM>.ss
 static char pdGamePath[1050];
@@ -734,9 +736,15 @@ static bool companion; // over the game, or alone: its notices go at the top, cl
 static bool companionClosing; // closed and its button still held: the game stays paused, so the press never reaches it
 static void present(void) {
   if (messageFrames > 0) {
-    int ny = companion ? 2 : CH - 50;
-    pd_fill(&canvas, 4, ny, CW - 8, 24, 0x181818);
-    pd_text_fit(&canvas, 10, ny + 4, CW - 20, message, 0xffffff, PD_NO_SHADOW);
+    // One line; a longer one (why a game kit wasn't used) wraps, up to four.
+    const int lines = pd_text_wrap(NULL, 10, 0, CW - 20, 16, 4, message, 0xffffff, PD_NO_SHADOW);
+    const int tall = lines < 2 ? 24 : 8 + 16 * lines;
+    int ny = companion ? 2 : CH - 26 - tall;
+    pd_fill(&canvas, 4, ny, CW - 8, tall, 0x181818);
+    if (lines < 2)
+      pd_text_fit(&canvas, 10, ny + 4, CW - 20, message, 0xffffff, PD_NO_SHADOW);
+    else
+      pd_text_wrap(&canvas, 10, ny + 4, CW - 20, 16, 4, message, 0xffffff, PD_NO_SHADOW);
     messageFrames--;
   }
   if (!direct565)
@@ -1686,12 +1694,13 @@ static bool polished_potion(int item) {
 /* An expansion hack nobody mapped, read from itself (pd_expansion_auto.h, the app's ExpansionAuto): its config, set up at
  * load when nothing else reads the game (no config, no kept pick), settled from the running game: the bag and money
  * once the key they're hidden with is known, the battle's record size in a battle. */
+static char kitNotice[700]; // said once the game is up
 static struct pd_config *xautoCfg;
 static struct pd_xauto xauto;
 static void xauto_setup(void) {
   pd_xauto_free(xautoCfg);
   xautoCfg = NULL;
-  if (!PD_BE_IS_GBA() || game.cfg || !game.rom || !pd_xauto_describe(game.rom, game.romSize, &xauto))
+  if (!PD_BE_IS_GBA() || game.cfg || game.blocked || !game.rom || !pd_xauto_describe(game.rom, game.romSize, &xauto))
     return;
   uint32_t sites[PD_ES_COUNT] = {0};
   pd_engine_sites_find(game.rom, game.romSize, sites);
@@ -1710,6 +1719,56 @@ static void xauto_setup(void) {
   game.entry = NULL;
   fprintf(stderr, "pokedaisy: expansion %d.%d.%d read by itself (%d species, %d moves, %d items, %d places)\n", xauto.major,
           xauto.minor, xauto.patch, xauto.speciesCount, xauto.moveCount, xauto.itemCount, xauto.sectionCount);
+}
+
+/* The player's game kit for this ROM (linux/kit_files.c), if one of the kits folders has it: the game is read with the kit's
+ * config, names and map from its start to its end. Kits are in kits/ in the host's data folder; under another frontend in
+ * pokedaisy/kits/ in its system or save folder. */
+static struct pd_kit *kit;
+static void kit_drop(void) {
+  if (!kit)
+    return;
+  if (game.cfg == &kit->cfg)
+    game.cfg = NULL;
+  game.kitMap = NULL;
+  game.title = "";
+  pd_kit_free(kit);
+  kit = NULL;
+}
+
+static void kit_setup(uint32_t crc) {
+  kit_drop();
+  if (!PD_BE_IS_GBA() || !game.rom)
+    return;
+  const char *sys = NULL;
+  char own[1100] = "", sysDir[1100] = "", sysOwn[1100] = "", why[600];
+  bool ours = false;
+  if (realEnv(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &sys) && sys && *sys) {
+    snprintf(sysDir, sizeof sysDir, "%s/kits", sys);
+    snprintf(sysOwn, sizeof sysOwn, "%s/pokedaisy/kits", sys);
+  }
+  if (*pdDir)
+    snprintf(own, sizeof own, "%s/kits", pdDir);
+  const char *dirs[] = {sysDir, sysOwn, strcmp(own, sysOwn) ? own : ""};
+  struct pd_kit_rom r = {game.rom, game.romSize, game.sha1, crc, game.code};
+  kit = pd_kit_files_find(dirs, 3, &r, why, &ours);
+  if (!kit) {
+    if (*why && (ours || !game.cfg)) // a file that isn't a kit: only where the game has nothing else (the log always says)
+      snprintf(kitNotice, sizeof kitNotice, "GAME KIT NOT USED: %s", why);
+    return;
+  }
+  pd_game_use_kit(&game, kit);
+  fprintf(stderr, "pokedaisy: read with the game kit %s v%d (%d values this version has no use for)\n", kit->name, kit->version, kit->passedOver);
+  snprintf(kitNotice, sizeof kitNotice, "GAME KIT: %s", kit->name);
+  if (kit->wideBase && !pk_wide_knows(crc)) { // its EXPAND: the base row with the kit's own addresses
+    int32_t row[PK_WIDE_ADDRS];
+    if (pk_wide_row(kit->wideBase, row, PK_WIDE_ADDRS)) {
+      for (int i = 0; i < PD_KIT_WIDE_FIELDS && i < PK_WIDE_ADDRS; i++)
+        if (kit->wideSet[i])
+          row[i] = (int32_t)kit->wide[i];
+      pk_wide_add_derived(crc, kit->wideBase, row, PK_WIDE_ADDRS);
+    }
+  }
 }
 
 static bool day_night_game(void);
@@ -3631,6 +3690,8 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
     pd_settings_game_keys(gameSettingsPath, gameSettingsKeys, sizeof gameSettingsKeys);
   } else
     pd_settings_load(&settings, settingsPath);
+  *kitNotice = 0;
+  kit_setup(crc); // the player's game kit for this ROM, before anything else says which game it is
   pick_setup(); // WHICH GAME IS THIS?'s pick, before the config sets anything up
   xauto_setup(); // ... and with none, an expansion game read from itself
   side_bars_load(*pdDir ? pdDir : "."); // SIDE BARS' MY PICTURES
@@ -3661,6 +3722,10 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   hudShown = hudFocus = false;
   hudFieldFrames = 0;
   messageFrames = 0;
+  if (*kitNotice) {
+    notice(kitNotice);
+    messageFrames = 300; // long enough to read why a kit wasn't used
+  }
   frames = 0;
   gameKeys = 0;
   gameKeyFrames = 0;
@@ -3668,12 +3733,14 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   memset(heldFrames, 0, sizeof heldFrames);
   gameW = gameH = 0;
   quickSel = 0;
-  wideSupported = pk_wide_configure(crc) != 0;   // Polished Crystal 3.2.3 too (pk_wide_gb.c, by its CRC)
+  const bool plain = game.blocked != NULL; // removed at its maker's request: the game alone, none of what follows (pd_blocked.h)
+  wideSupported = pk_wide_configure(plain ? 0 : crc) != 0;   // Polished Crystal 3.2.3 too (pk_wide_gb.c, by its CRC)
   wideReady = false;
   quickOpen = flyList = repelList = false; // before the canvas: an open menu doubles it (canvas_update)
   canvas_update(false);
-  fieldKnown = PD_BE_IS_GBA() && pk_field_configure(crc);
-  wildSwitch = fieldKnown ? pk_wild_switch_find(rom, len) : 0;
+  fieldKnown = PD_BE_IS_GBA() && pk_field_configure(plain ? 0 : crc);
+  const unsigned kitOff = kit ? kit->off : 0; // the helpers a game kit says its game shouldn't have
+  wildSwitch = fieldKnown && !(kitOff & PD_KIT_OFF_WILD) ? pk_wild_switch_find(rom, len) : 0;
   if (wildSwitch)
     pk_field_wild(wildSwitch, settings.wildOff);
   pk_rest_reset();
@@ -3689,7 +3756,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   hmCount = 0;
   expShareOk = false;
   memset(&expShare, 0, sizeof expShare);
-  if (gba) {
+  if (gba && !plain) {
     tmsCount = pd_reusable_tm_find(rom, len, tmsWrites);
     textCount = pd_instant_text_find(rom, len, textWrites);
     beepCount = pd_low_hp_beep_find(rom, len, beepWrites);
@@ -3699,10 +3766,23 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
     catchCount = pd_always_catch_find(rom, len, catchWrites);
     fishCount = pd_easy_fishing_find(rom, len, fishWrites);
   }
+  if (kitOff & PD_KIT_OFF_REUSABLE_TMS)
+    tmsCount = 0;
+  if (kitOff & PD_KIT_OFF_INSTANT_TEXT)
+    textCount = 0;
+  if (kitOff & PD_KIT_OFF_LOW_HP_BEEP)
+    beepCount = 0;
+  if (kitOff & PD_KIT_OFF_FIELD_POISON)
+    poisonCount = 0;
+  if (kitOff & PD_KIT_OFF_HM_FREE)
+    hmCount = 0;
   levelCapNow = 0;
-  levelCapOk = expShareOk && pd_qol_level_cap_find(rom, len, expShare.getexp, &levelCapSites);
+  levelCapOk = expShareOk && !(kitOff & PD_KIT_OFF_LEVEL_CAP) && pd_qol_level_cap_find(rom, len, expShare.getexp, &levelCapSites);
+  if (kitOff & PD_KIT_OFF_EXP_SHARE)
+    expShareOk = false;
   // LAST BALL: the throw's functions, and RemoveBagItem from the field items' table
-  ballOk = gba && game.cfg && game.cfg->fieldRemoveBag &&
+  // (a game kit's: only with its code checked, like everything else of the table's)
+  ballOk = gba && game.cfg && game.cfg->fieldRemoveBag && (!kit || field_items_supported(game.cfg, rom, len)) &&
            pd_qol_ball_find(rom, len, game.cfg->completeWhenChoseItem, game.cfg->battlerControllerFuncs, &ballFns);
   rom_options_apply();
   flyCfg = game.cfg && gba && fly_supported(game.cfg, rom, len) ? game.cfg : NULL;
@@ -3777,7 +3857,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   cheatsWereOn = settings.cheats;
   cheats_apply();
   host.hideScreenMode = true;
-  host.hasQuickMenu = true;
+  host.hasQuickMenu = !plain;
   host.hasButtonRows = true;
   host.frontendOwnsPlayback = true;
   host.noHmsSupported = hmCount > 0;
@@ -3789,7 +3869,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   }
   host.turboASupported = host.turboBSupported = true;
   // The Game Boy games get the HUD where the field scene is known (English Yellow, Crystal: pk_wide_gb), as in the app.
-  host.hasHud = PD_BE_IS_GBA() || wideSupported;
+  host.hasHud = (PD_BE_IS_GBA() && !plain) || wideSupported;
   host.hasExpand = true;
   host.hasZoomScenes = wideSupported; // AUTO ZOOM IN's per-screen rows (GBA and Game Boy)
   host.fieldSupported = fieldKnown; // AUTO-RUN and RUN INDOORS (the field read tells walking from scripts, battles and bikes)
@@ -3805,7 +3885,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   host.fieldPoisonSupported = poisonCount > 0;
   host.alwaysCatchSupported = catchCount > 0;
   host.easyFishingSupported = fishCount > 0;
-  host.shinyAlertSupported = PD_BE_IS_GBA() && pd_shiny_supported(&game);
+  host.shinyAlertSupported = PD_BE_IS_GBA() && !plain && pd_shiny_supported(&game);
   // BATTLE COACH: the original games' moves (their effects and Gen 3's rules); it stays quiet where a battler's stats aren't read.
   host.battleCoachSupported = PD_BE_IS_GBA() && game.cfg && pd_move_effect_name(&game, 1) != NULL;
   pick_host();
@@ -3819,7 +3899,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   // UNDO TURN: a GBA game's battles (the app's GameRuntime.battleUndoSupported).
   undo_free();
   boss_free();
-  host.undoTurnSupported = PD_BE_IS_GBA();
+  host.undoTurnSupported = PD_BE_IS_GBA() && !plain;
   host.bossRetrySupported = PD_BE_IS_GBA() && game.cfg; // the snapshot tells a trainer's battle from a wild one
   // WILD PIN: HERE's PINs where the app has them.
   wild_pin_reset();
@@ -3834,7 +3914,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   pk_wide_menu_bars(!settings.expandMenus);
   // AREA maps (pd_area_map.h): a GBA game whose CRC32 has a row in gamedata/gen3/area_maps.toml, a Game Boy cart whose
   // maps read (pd_area_gb.c: Red, Blue, Yellow, Gold, Silver, Crystal).
-  host.areaMapSupported = game.rom && (PD_BE_IS_GBA() || pd_area_gb_tables(&game));
+  host.areaMapSupported = game.rom && !plain && (PD_BE_IS_GBA() || pd_area_gb_tables(&game));
   host.romCrc = romCrc;
   // FF MUSIC STEADY: a GBA game or a Game Boy cart whose music it knows (Gen1Music's), the recorder found, a frontend
   // that plays real-speed sound under FF. Its clips per ROM.
@@ -4079,7 +4159,7 @@ static void wild_pin_set(int species, int method) {
 static int dayTint[3] = {256, 256, 256}, daySent[3] = {256, 256, 256}, dayFrames;
 
 static bool day_night_game(void) {
-  return core && PD_BE_IS_GBA() && game.guide != PD_GUIDE_UNBOUND && game.guide != PD_GUIDE_HEART_AND_SOUL &&
+  return core && PD_BE_IS_GBA() && !game.blocked && game.guide != PD_GUIDE_UNBOUND && game.guide != PD_GUIDE_HEART_AND_SOUL &&
          game.guide != PD_GUIDE_ELITE_REDUX;
 }
 
@@ -4461,7 +4541,7 @@ static void text_look_tick(void) {
 }
 
 static void ride_setup(void) {
-  textHost = PD_BE_IS_GBA() && game.rom && pd_ride_supported(&game) ? pd_text_look_host(&game) : 0;
+  textHost = PD_BE_IS_GBA() && game.rom && !game.blocked && pd_ride_supported(&game) ? pd_text_look_host(&game) : 0;
   textSent = -1;
   text_look_refresh();
   rideSentVehicle = -1;
@@ -4475,7 +4555,7 @@ static void ride_setup(void) {
   lookRefreshFrames = 0;
   lookPartySpecies[0] = -1; // the party's looks found again
   host.lookMonCount = 0;
-  dressSupported = PD_BE_IS_GBA() && game.rom && pd_ride_supported(&game);
+  dressSupported = PD_BE_IS_GBA() && game.rom && !game.blocked && pd_ride_supported(&game);
 #ifdef PD_ARMGBA
   host.rideSupported = false; // its view takes the palette writes now (FOLLOWER's), but the ride hasn't been seen there yet
 #else
@@ -4666,7 +4746,7 @@ static void follower_setup(uint32_t crc) {
   (void)crc;
 #endif
 #ifdef FOLLOW_THREADS
-  if (!core || !PD_BE_IS_GBA() || !game.rom || !*pdDir)
+  if (!core || !PD_BE_IS_GBA() || !game.rom || game.blocked || !*pdDir)
     return;
   followOwn = pd_mon_art_source(game.rom, game.romSize) != NULL || game.guide == PD_GUIDE_SOULGOLD;
   host.followerSupported = fieldKnown && !followOwn;
@@ -5152,6 +5232,7 @@ RETRO_API void retro_unload_game(void) {
     game.cfg = NULL;
   pd_xauto_free(xautoCfg); // an expansion game's own config, read from it
   xautoCfg = NULL;
+  kit_drop();
   pd_be_text_free(pickText); // BEST EFFORT's names for the ROM going away
   pickText = NULL;
   pickCount = 0;
@@ -5831,7 +5912,7 @@ RETRO_API void retro_run(void) {
   if (quickSel >= quickN)
     quickSel = 0;
   quick_set_grid(settings.quickGrid);
-  if (quick_key() && !companion && !hudFocus) {
+  if (quick_key() && !companion && !hudFocus && !game.blocked) {
     quickOpen = !quickOpen;
     flyList = repelList = false;
     flyAsk = 0;
@@ -6242,6 +6323,9 @@ RETRO_API void retro_run(void) {
         if (realEnv) realEnv(PD_ENV_SET_RA_POPUPS, &p);
         ra_popups_sync();
       }
+      break;
+    case PD_ACTION_BLOCKED_LINK:
+      if (game.blocked && game.blocked->url) open_link(game.blocked->url);
       break;
     case PD_ACTION_OPEN_DISCORD:
       open_link("https://discord.gg/vcmyKZZV5q");

@@ -514,10 +514,38 @@ unsigned gpu_frames_shown(void) {
 // The fourth core's work, in ticks (the dev build's stat).
 volatile u64 gpuWideTicks, gpuDrawTicks;
 
+#ifdef PD_DEV
+// The draw thread lent to the dev link's pager stress (rom_pager.c): an Old 3DS's CIA gets one thread on core 1.
+static void (*volatile borrowed)(void*);
+static void* borrowedArg;
+static LightEvent borrowedDone;
+
+bool gpu_borrow_draw_thread(void (*work)(void*), void* arg) {
+    if (!drawThread) return false;
+    LightEvent_Init(&borrowedDone, RESET_STICKY);
+    borrowedArg = arg;
+    borrowed = work;
+    LightEvent_Signal(&jobReady);
+    return true;
+}
+
+void gpu_borrow_wait(void) {
+    LightEvent_Wait(&borrowedDone);
+}
+#endif
+
 static void draw_main(void* arg) {
     (void) arg;
     for (;;) {
         LightEvent_Wait(&jobReady);
+#ifdef PD_DEV
+        if (borrowed) {
+            borrowed(borrowedArg);
+            borrowed = NULL;
+            LightEvent_Signal(&borrowedDone);
+            continue;
+        }
+#endif
         if (drawStop) return;
         // Its own copy: the stage goes free halfway through, and the next job can be written then.
         struct draw_job mine = job;

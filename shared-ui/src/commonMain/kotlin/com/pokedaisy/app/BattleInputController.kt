@@ -1137,8 +1137,41 @@ class BattleInputController(
     }
 }
 
-/** The verified party-menu layouts, shared by Android and iPad. A header alone never admits an unknown hack. */
+/**
+ * The POKéMON switch's addresses for the running game, shared by Android and iPad: the verified layouts
+ * ([builtInSwitchAddrs]), or a game kit's ([kitSwitchAddrs]).
+ */
 fun battleSwitchAddrsFor(
+    telemetry: com.pokedaisy.app.companion.TelemetryStore,
+    game: com.pokedaisy.app.companion.data.GameKind?,
+    romCode: String?,
+    romRev: Int,
+): BattleInputController.SwitchAddrs? {
+    val builtIn = builtInSwitchAddrs(telemetry, game, romCode, romRev)
+    val kit = telemetry.readsKit()?.takeIf { it.config != null } ?: return builtIn
+    return kitSwitchAddrs(kit, builtIn)
+}
+
+/**
+ * A kit's game: the kit's own `partyMenu`, in the shape its `[battle] partyGrid` says, else the one of the game it reads as
+ * ([builtIn]). A kit that names none gets the built-in line only while that line's party is the kit's: the lines go by the
+ * game's kind and header, and a kit's game often keeps its RAM elsewhere.
+ */
+internal fun kitSwitchAddrs(
+    kit: com.pokedaisy.app.companion.kits.GameKit, builtIn: BattleInputController.SwitchAddrs?,
+): BattleInputController.SwitchAddrs? {
+    val cfg = kit.config ?: return null
+    val known = builtIn?.takeIf { it.party == cfg.playerParty }
+    if (!kit.namesPartyMenu || cfg.partyMenu == 0L) return known?.let { k -> kit.battle?.partyGrid?.let { k.copy(grid = it, gridOption = null) } ?: k }
+    val grid = kit.battle?.partyGrid
+    return BattleInputController.SwitchAddrs(
+        partyMenu = cfg.partyMenu, party = cfg.playerParty, monStride = cfg.monStride,
+        grid = grid ?: (builtIn?.grid == true), gridOption = if (grid == null) builtIn?.gridOption else null,
+    )
+}
+
+/** The verified party-menu layouts. A header alone never admits an unknown hack. */
+private fun builtInSwitchAddrs(
     telemetry: com.pokedaisy.app.companion.TelemetryStore,
     game: com.pokedaisy.app.companion.data.GameKind?,
     romCode: String?,

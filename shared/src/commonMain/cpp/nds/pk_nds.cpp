@@ -53,6 +53,7 @@
 #include <cstring>
 #include <ctime>
 #include <memory>
+#include <new>
 #include <string>
 #include <vector>
 
@@ -87,6 +88,7 @@ struct Ds {
     NDS* nds = nullptr;
     PkNdsHost host {};
     pk::nds::BatterySave battery;
+    bool saveBlocked = false; // pk_nds_save_read_only: the save opened read-only, or none can be made there
     pk::nds::AsyncBatteryFlusher flusher;
     bool loadingState = false;
     u32 keys = 0;
@@ -147,8 +149,31 @@ void harvestBatteryResult()
 
 void onStop(PkNdsHost*, int reason) { LOGI("DS stopped (reason %d)", reason); }
 
+// The game has crashed: its ARM9 runs off into addresses with no code in them, which melonDS says at every step (46,000
+// lines in a bug report's log, the useful ones pushed out of it), or it stands in the abort handler for good after one bad
+// read or jump (its mode at each frame's end: never seen in play, every frame after a crash). Counted while the player's
+// DS runs a frame, not STEADY's copy of it. Emu thread.
+bool inFrame;
+unsigned badJumps;          // ...in this frame
+int crashFrames;            // frames in a row with one, or ending in the abort handler
+constexpr u32 CPU_MODE_ABORT = 0x17;
+constexpr int CRASH_FRAMES = 30;
+int framesSinceStart;       // ...since the start or the last state load
+bool crashedAtStart;        // it was crashed within a second of that
+constexpr int START_FRAMES = 60;
+unsigned badJumpLines;      // said so far: the first few, then every time their number is a power of two
+
+bool lostItsWay(const char* msg)
+{
+    if (!strstr(msg, "PC in non executable region")) return false;
+    if (inFrame && strncmp(msg, "ARMv5", 5) == 0) badJumps++;
+    const unsigned n = ++badJumpLines;
+    return n > 4 && (n & (n - 1)) != 0;
+}
+
 void onLog(int level, const char* msg)
 {
+    if (lostItsWay(msg)) return;
 #ifdef __ANDROID__
     if (level >= Platform::Warn) __android_log_print(level >= Platform::Error ? ANDROID_LOG_ERROR : ANDROID_LOG_WARN, LOG_TAG, "%s", msg);
 #else
@@ -298,8 +323,9 @@ bool pk_ndsm_init(const char* romPath, const char* savePath, int sampleRate)
             long n = ftell(f);
             fseek(f, 0, SEEK_SET);
             if (n >= 0x200 && n <= (512L << 20)) {
-                auto heap = std::make_unique<u8[]>((size_t) n);
-                if (fread(heap.get(), 1, (size_t) n, f) == (size_t) n) {
+                // No memory for it (a 512 MB cart in a 32-bit process): the game doesn't start, the app goes on.
+                std::unique_ptr<u8[]> heap(new (std::nothrow) u8[(size_t) n]);
+                if (heap && fread(heap.get(), 1, (size_t) n, f) == (size_t) n) {
                     rom = NDSCart::MakeROMBuffer(std::move(heap));
                     romLen = (u32) n;
                 }
@@ -325,8 +351,17 @@ bool pk_ndsm_init(const char* romPath, const char* savePath, int sampleRate)
                 fclose(probe);
             } else if (errno == EACCES || errno == EPERM || errno == EROFS) {
                 ds->battery.readOnly = true;
+                ds->saveBlocked = true;
                 LOGI("save opened read-only (new saves won't persist): %s", savePath);
             }
+        } else if (FILE* probe = fopen(savePath, "ab")) {
+            // No save yet: whether one can be made there. The empty file goes again, the game's first save makes it.
+            const bool empty = ftell(probe) == 0;
+            fclose(probe);
+            if (empty) remove(savePath);
+        } else {
+            ds->saveBlocked = true;
+            LOGI("no save can be made there (new saves won't persist): %s", savePath);
         }
     }
 
@@ -391,6 +426,9 @@ bool pk_ndsm_init(const char* romPath, const char* savePath, int sampleRate)
 
 void pk_ndsm_deinit(void)
 {
+    crashFrames = 0;
+    framesSinceStart = 0;
+    badJumpLines = 0;
     if (!ds) return;
     if (ds->nds) {
         pk_nds_call_cancel(ds->nds, ds->field);
@@ -489,7 +527,13 @@ static void runFrame(bool flushSave, bool releaseMemLock)
         pk_nds_field_foreign_props(ds->field, mainRead32, mainWrite32, 1);
     // ...and the margins' ground fill (pk_nds_wide.cpp), tried on HeartGold / SoulSilver and Platinum only.
     pk_nds_wide_ground_fill(ds->field && ds->field->gen == 0);
+    inFrame = true;
+    badJumps = 0;
     nds->RunFrame();
+    inFrame = false;
+    crashFrames = badJumps || (nds->ARM9.CPSR & 0x1F) == CPU_MODE_ABORT ? crashFrames + 1 : 0;
+    if (framesSinceStart <= START_FRAMES) framesSinceStart++;
+    if (crashFrames == 1) crashedAtStart = framesSinceStart <= START_FRAMES;
     pk_nds_field_foreign_props(ds->field, mainRead32, mainWrite32, 0);
     int fb = nds->GPU.FrontBuffer;
     // GPU mode: the framebuffers hold the 2D lines for the compositor; the screens come from it (below).
@@ -599,6 +643,10 @@ void pk_ndsm_set_audio_rate(double rate)
     // Output samples per emulated second = OutputSampleRate / skew.
     if (ds && rate > 0) ds->nds->SPU.SetOutputSkew(ds->sampleRate / rate);
 }
+
+int pk_ndsm_game_crashed(void) { return !ds || crashFrames < CRASH_FRAMES ? 0 : crashedAtStart ? 2 : 1; }
+
+bool pk_ndsm_save_read_only(void) { return ds && ds->saveBlocked; }
 
 bool pk_ndsm_flush_save(void)
 {
@@ -723,6 +771,8 @@ static bool loadStateBytes(const u8* data, size_t len, bool keepSave)
     pk_nds_call_disarm_loaded(ds->nds, ds->field);
     pk_nds_call_reset();
     pk_nds_field_reset_wild();
+    crashFrames = 0;
+    framesSinceStart = 0;
     if (!keepSave) {
         // The state put its save memory back: the file follows, as on the GBA.
         ds->battery.update(ds->nds->GetNDSSave(), ds->nds->GetNDSSaveLength());
@@ -1016,11 +1066,11 @@ int pk_nds_set_kit_port(int base, const char code[4], int revision, const uint32
     return ok;
 }
 
-void pk_nds_set_kit_arm9(uint32_t size)
+void pk_nds_set_kit_arm9(uint32_t size, uint32_t offset)
 {
-    pk_nds_field_set_kit_arm9(size);
+    pk_nds_field_set_kit_arm9(size, offset);
 #ifdef PK_NDS_MULTI_CORE
-    pk_ndsb_set_kit_arm9(size);   // BananaDS's own copy of the field read
+    pk_ndsb_set_kit_arm9(size, offset);   // BananaDS's own copy of the field read
 #endif
 }
 
@@ -1134,6 +1184,14 @@ int pk_ndsm_scale(void)
 // A run of frames that capture the 3D on the GPU path: from CAPTURE_RUN_FRAMES of them (one transition's capture
 // doesn't count) until CAPTURE_GAP_FRAMES go by without one.
 static constexpr int CAPTURE_RUN_FRAMES = 30;
+
+void pk_nds_describe_picture(char* out, int cap)
+{
+    if (cap > 0) out[0] = 0;
+#ifdef PK_NDS_GL
+    if (ds && pk_nds_gl_scale() > 1) pk_nds_gl_describe(ds->nds, out, cap);
+#endif
+}
 
 bool pk_nds_gpu_waits(void)
 {

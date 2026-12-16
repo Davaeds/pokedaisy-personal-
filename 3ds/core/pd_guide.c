@@ -48,6 +48,8 @@ const struct pd_guide* pd_guide_for(const struct pd_game* g) {
     case PD_GUIDE_GB_YELLOW_LEGACY: return &pd_guide_gb_yellow_legacy;
     case PD_GUIDE_GB_CRYSTAL_LEGACY: return &pd_guide_gb_crystal_legacy;
     case PD_GUIDE_GB_CRYSTAL: return &pd_guide_gb_crystal;
+    case PD_GUIDE_GB_GOLD:
+    case PD_GUIDE_GB_SILVER: return &pd_guide_gb_gold;
     case PD_GUIDE_GB_POLISHED: return &pd_guide_gb_polished;
     case PD_GUIDE_RECHARGED_YELLOW: return &pd_guide_recharged_yellow;
     case PD_GUIDE_RECHARGED_EMERALD: return &pd_guide_recharged_emerald;
@@ -123,6 +125,8 @@ const struct pd_area_thing* pd_areas_for(const struct pd_game* g, int* count) {
     case PD_GUIDE_GB_RED: *count = pd_areas_gb_red_count; return pd_areas_gb_red;
     case PD_GUIDE_GB_BLUE: *count = pd_areas_gb_blue_count; return pd_areas_gb_blue;
     case PD_GUIDE_GB_CRYSTAL: *count = pd_areas_gb_crystal_count; return pd_areas_gb_crystal;
+    case PD_GUIDE_GB_GOLD:
+    case PD_GUIDE_GB_SILVER: *count = pd_areas_gb_gold_count; return pd_areas_gb_gold;
     default: *count = 0; return NULL;
     }
 }
@@ -381,11 +385,21 @@ void pd_species_types(const struct pd_game* g, int species, int* t1, int* t2) {
 static const uint8_t LAND_ODDS[12] = { 20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1 };
 static const uint8_t WATER_ODDS[5] = { 60, 30, 5, 4, 1 };
 static const uint8_t FISH_ODDS[10] = { 70, 30, 60, 20, 20, 40, 40, 15, 4, 1 };
+// Quetzal's own pickers (the app's WildOdds.QUETZAL).
+static const uint8_t QTZ_LAND_ODDS[12] = { 10, 10, 10, 10, 10, 10, 10, 10, 5, 5, 5, 5 };
+static const uint8_t QTZ_WATER_ODDS[5] = { 35, 25, 20, 15, 5 };
+static const uint8_t QTZ_FISH_ODDS[10] = { 70, 30, 60, 20, 20, 30, 30, 20, 10, 10 };
+static const uint8_t QTZ_SAND_ODDS[3] = { 45, 45, 10 };
 
 static void add_slot(struct pd_wild_set* w, int method, int species, int minLv, int maxLv, int pct) {
-    // A slot that can't be one (levels out of order or past 100) is dropped, as the app's merge(): TMT2 lists 11 land
-    // slots, so its 12th is the next table's pointer.
-    if (!species || minLv < 1 || minLv > 100 || maxLv < minLv || maxLv > 100) return;
+    // A slot that can't be one (a level past 100) is dropped, as the app's merge(): TMT2 lists 11 land slots, so its
+    // 12th is the next table's pointer. The levels count whichever way round they sit (Heart and Soul's "43-42").
+    if (!species || minLv < 1 || minLv > 100 || maxLv < 1 || maxLv > 100) return;
+    if (maxLv < minLv) {
+        int low = maxLv;
+        maxLv = minLv;
+        minLv = low;
+    }
     for (int i = 0; i < w->count[method]; i++) {
         struct pd_wild* m = &w->mons[method][i];
         if (m->species != species) continue;
@@ -459,16 +473,25 @@ static void gb_add(struct pd_wild_set* w, int method, int species, int level, do
 // Crystal (CrystalWorld.encounters): the time of day's grass slots, surfing (levels up to +4), the map's rods (a
 // time-of-day slot by the clock) and rock smash; headbutt trees aren't listed here.
 static bool crystal_wild_here(const struct pd_game* g, const struct pd_snapshot* s, struct pd_wild_set* out) {
-    // Crystal's tables, or Crystal Legacy's (the same engine, its own wild data)
-    bool legacy = g->guide == PD_GUIDE_GB_CRYSTAL_LEGACY;
-    const struct pd_gb2_fish* fishes = legacy ? pd_gb_fish_crystal_legacy : pd_gb_fish_crystal;
-    const struct pd_gb2_rocks* rocks = legacy ? pd_gb_rocks_crystal_legacy : pd_gb_rocks_crystal;
-    const uint8_t (*timeFish)[4] = legacy ? pd_gb_time_fish_crystal_legacy : pd_gb_time_fish_crystal;
-    int timeFishCount = legacy ? pd_gb_time_fish_crystal_legacy_count : pd_gb_time_fish_crystal_count;
+    // Crystal's tables, or those of a game on its engine with wild data of its own (Crystal Legacy, Gold, Silver)
+#define WORLD(g) { pd_gb_wild_##g, pd_gb_fish_##g, pd_gb_rocks_##g, pd_gb_time_fish_##g, &pd_gb_time_fish_##g##_count }
+    static const struct {
+        const struct pd_gb2_wild* wild;
+        const struct pd_gb2_fish* fish;
+        const struct pd_gb2_rocks* rocks;
+        const uint8_t (*timeFish)[4];
+        const int* timeFishCount;
+    } WORLDS[] = { WORLD(crystal), WORLD(crystal_legacy), WORLD(gold), WORLD(silver) };
+#undef WORLD
+    const int world = g->guide == PD_GUIDE_GB_CRYSTAL_LEGACY ? 1 : g->guide == PD_GUIDE_GB_GOLD ? 2 : g->guide == PD_GUIDE_GB_SILVER ? 3 : 0;
+    const struct pd_gb2_fish* fishes = WORLDS[world].fish;
+    const struct pd_gb2_rocks* rocks = WORLDS[world].rocks;
+    const uint8_t (*timeFish)[4] = WORLDS[world].timeFish;
+    const int timeFishCount = *WORLDS[world].timeFishCount;
     static const uint8_t GRASS[7] = { 30, 30, 20, 10, 5, 4, 1 }, WATER[3] = { 60, 30, 10 };
     if (!s->posOk) return false;
     int key = s->mapGroup << 8 | s->mapNum, tod = s->hour >= 0 && s->hour <= 2 ? s->hour : 1;
-    const struct pd_gb2_wild* t = legacy ? pd_gb_wild_crystal_legacy : pd_gb_wild_crystal;
+    const struct pd_gb2_wild* t = WORLDS[world].wild;
     for (; t->key >= 0 && t->key != key; t++) {}
     if (t->key < 0) return true;
     double sums[PD_WILD_METHODS * PD_WILD_MAX] = { 0 };
@@ -510,7 +533,8 @@ static bool crystal_wild_here(const struct pd_game* g, const struct pd_snapshot*
 }
 
 static bool gb_wild_here(const struct pd_game* g, const struct pd_snapshot* s, struct pd_wild_set* out) {
-    if (g->guide == PD_GUIDE_GB_CRYSTAL || g->guide == PD_GUIDE_GB_CRYSTAL_LEGACY) return crystal_wild_here(g, s, out);
+    if (g->guide == PD_GUIDE_GB_CRYSTAL || g->guide == PD_GUIDE_GB_CRYSTAL_LEGACY || g->guide == PD_GUIDE_GB_GOLD ||
+        g->guide == PD_GUIDE_GB_SILVER) return crystal_wild_here(g, s, out);
     static const uint8_t SLOT_ODDS[10] = { 51, 51, 39, 25, 25, 25, 13, 13, 11, 3 };
     const struct pd_gb_wild* t = NULL;
     const struct pd_gb_fish *old = NULL, *good = NULL;
@@ -574,12 +598,16 @@ bool pd_wild_here(const struct pd_game* g, const struct pd_snapshot* s, struct p
                 ptr[m] = u32(hd + 4 + set * set_stride(c) + 4 * m);
             }
         }
-        read_table(g, ptr[0], 0, 12, LAND_ODDS, out, 0);
-        read_table(g, ptr[1], 0, 5, WATER_ODDS, out, 1);
-        read_table(g, ptr[2], 0, 5, WATER_ODDS, out, 2);
-        read_table(g, ptr[3], 0, 2, FISH_ODDS, out, 3);
-        read_table(g, ptr[3], 2, 3, FISH_ODDS + 2, out, 4);
-        read_table(g, ptr[3], 5, 5, FISH_ODDS + 5, out, 5);
+        bool qtz = c->wildLayout && c->wildLayout->quetzalOdds;
+        const uint8_t* water = qtz ? QTZ_WATER_ODDS : WATER_ODDS;
+        const uint8_t* fish = qtz ? QTZ_FISH_ODDS : FISH_ODDS;
+        read_table(g, ptr[0], 0, 12, qtz ? QTZ_LAND_ODDS : LAND_ODDS, out, 0);
+        read_table(g, ptr[1], 0, 5, water, out, 1);
+        read_table(g, ptr[2], 0, 5, water, out, 2);
+        read_table(g, ptr[3], 0, 2, fish, out, 3);
+        read_table(g, ptr[3], 2, 3, fish + 2, out, 4);
+        read_table(g, ptr[3], 5, 5, fish + 5, out, 5);
+        if (c->wildLayout && c->wildLayout->sand) read_table(g, u32(hd + 4 * c->wildLayout->sand), 0, 3, QTZ_SAND_ODDS, out, 8);
         for (int m = 0; m < PD_WILD_METHODS; m++) {
             sort_wild(out->mons[m], out->count[m]);
         }
@@ -589,7 +617,7 @@ bool pd_wild_here(const struct pd_game* g, const struct pd_snapshot* s, struct p
 }
 
 int pd_wild_pin_method(int hereMethod) {
-    static const int PIN[PD_WILD_METHODS] = { 0, 1, 2, 3, 3, 3, -1, -1 };
+    static const int PIN[PD_WILD_METHODS] = { 0, 1, 2, 3, 3, 3, -1, -1, -1 };
     return hereMethod >= 0 && hereMethod < PD_WILD_METHODS ? PIN[hereMethod] : -1;
 }
 
@@ -615,7 +643,7 @@ uint32_t pd_wild_pin_addr(const struct pd_game* g, int group, int num, int pinMe
 
 const char* pd_wild_method_name(int method) {
     static const char* const NAMES[PD_WILD_METHODS] = {
-        "GRASS / CAVE", "SURFING", "ROCK SMASH", "OLD ROD", "GOOD ROD", "SUPER ROD", "HEADBUTT", "HEADBUTT (RARE TREES)",
+        "GRASS / CAVE", "SURFING", "ROCK SMASH", "OLD ROD", "GOOD ROD", "SUPER ROD", "HEADBUTT", "HEADBUTT (RARE TREES)", "SAND",
     };
     return method >= 0 && method < PD_WILD_METHODS ? NAMES[method] : "";
 }

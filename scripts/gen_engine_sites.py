@@ -268,6 +268,8 @@ def main():
         mode, args = "loo", args[1:]
     elif args and args[0] == "--rom":
         mode, rom, args = "rom", args[1], args[2:]
+    if args and args[0].startswith("-"):
+        sys.exit(__doc__)
     rom_dir = os.path.expanduser(args[0] if args else DEFAULT_ROMS)
     configs = load_configs()
     learned = learn(rom_dir, configs)

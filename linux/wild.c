@@ -9,6 +9,7 @@
 #include "wild.h"
 
 #include <string.h>
+#include "../shared/src/commonMain/cpp/pk_rom_touch.h"
 
 #define FIRERED_SWITCH 0x020386DCu
 enum { LDR = -1, FFFF = -2, B = -3, BL1 = -4, BL2 = -5, END = -99 };
@@ -72,8 +73,10 @@ static bool cfru_read(const uint8_t* r, size_t size, size_t o) {
 }
 
 uint32_t pk_wild_switch_find(const uint8_t* rom, size_t size) {
+    pk_rom_touch(rom, size < 0xB0 ? size : 0xB0);
     bool bpre = size >= 0xB0 && !memcmp(rom + 0xAC, "BPR", 3), cfru = false;
     for (size_t o = 0; o + 6 <= size; o += 2) {
+        pk_rom_walk(rom, size, o, 0x420); // a literal pool's word sits up to 1 KB past its `ldr`
         // ldrb r0, [r0]; cmp r0, #1; bne: the switch read in both agbcc shapes.
         if (u16(rom, o) == 0x7800 && u16(rom, o + 2) == 0x2801 && u16(rom, o + 4) == 0xD100) {
             uint32_t sw = match_at(rom, size, (long) o - 2 * 8, FIRERED);

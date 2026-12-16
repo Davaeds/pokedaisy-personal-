@@ -344,6 +344,16 @@ int main(int argc, char** argv)
         else if (!strcmp(cmd, "hmfree")) { pk_ndsd_set_hm_free(num(a) != 0); printf("hmfree %d\n", (int) num(a)); }
         else if (!strcmp(cmd, "hmowned")) { hmOwned = num(a); printf("hmowned %X\n", hmOwned); }
         else if (!strcmp(cmd, "skip")) pk_ndsd_set_draw(num(a) == 0, num(a) == 0);   // skip 1: frames not drawn (FF)
+        else if (!strcmp(cmd, "ff")) {
+            // ff G N: N groups of G frames, only each group's last one drawn, as fast-forward runs them
+            const int g = (int) num(a), groups = (int) num(b);
+            for (int i = 0; i < groups; i++) for (int j = 0; j < g; j++) {
+                pk_ndsd_set_draw(j == g - 1, (j + 1) % g == g - 1);
+                runFrames(1, heldKeys);
+            }
+            pk_ndsd_set_draw(true, true);
+            printf("ff: %d groups of %d\n", groups, g);
+        }
         else if (!strcmp(cmd, "bench")) {
             // bench N: N frames as fast as they go: wall and process CPU per frame, audio frames made
             int frames = (int) num(a);

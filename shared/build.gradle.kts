@@ -127,6 +127,11 @@ tasks.withType<Test> {
     // One fresh JVM per test class: NativeReader's bag cache is process-global (see app/build.gradle.kts).
     forkEvery = 1
     System.getenv("POKEDAISY_ROM_DIR")?.takeIf { it.isNotBlank() }?.let { systemProperty("romDir", it) }
+    // dev's CI: no player's files at all. Some tests look in ~/Downloads by name, which macOS can block for good.
+    if (System.getenv("POKEDAISY_NO_ROMS") == "1") {
+        systemProperty("romDir", "${layout.buildDirectory.get().asFile}/no-roms")
+        systemProperty("user.home", "${layout.buildDirectory.get().asFile}/no-roms")
+    }
     // `make test-quick` (-Pquick): BestEffortTest scans 26 whole ROMs; the forks run side by side.
     if (project.hasProperty("quick")) {
         filter { excludeTestsMatching("*BestEffortTest") }

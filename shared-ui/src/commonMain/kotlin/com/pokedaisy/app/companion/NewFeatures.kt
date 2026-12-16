@@ -40,6 +40,8 @@ object NewFeatures {
     const val IOS_PAL_PARK = "ios_pal_park"
     const val IOS_POKE_TRANSFER = "ios_poke_transfer"
     const val IOS_COOP = "ios_coop"
+    /** CRASH REPORTS on iPhone and iPad (IosCrashReports). */
+    const val IOS_CRASH_REPORTS = "ios_crash_reports"
     const val IOS_SCALEFX_SMOOTHING = "ios_scalefx_smoothing"
     const val IOS_DAY_NIGHT = "ios_day_night"
     const val IOS_SHINY_ODDS = "ios_shiny_odds"
@@ -162,6 +164,14 @@ object NewFeatures {
     const val DS_CENTER = "ds_center"
     /** The DS bag's TMs / HMs: USE teaches one (companion.data.DsTm). */
     const val DS_TMS = "ds_tms"
+    /** The 3DS games' bag: USE, GIVE and the summary's TAKE (N3dsBag). */
+    const val N3DS_ITEMS = "n3ds_items"
+    /** The POKéMON CENTER in the 3DS games (N3dsParty). */
+    const val N3DS_CENTER = "n3ds_center"
+    /** QUICK HATCH in the 3DS games. */
+    const val N3DS_HATCH = "n3ds_hatch"
+    /** WILD ENCOUNTERS in the 3DS games (N3dsWild). */
+    const val N3DS_WILD = "n3ds_wild"
     /** The DS games' POKéMON CENTER: RELEARN A MOVE picked on the companion (companion.data.DsCenter.relearn). */
     const val DS_RELEARN = "ds_relearn"
     /** The DS games' POKéMON CENTER: NICKNAME typed on the companion (companion.data.DsCenter.nickname). */
@@ -545,6 +555,7 @@ object NewFeatures {
         IOS_PAL_PARK,
         IOS_POKE_TRANSFER,
         IOS_COOP,
+        IOS_CRASH_REPORTS,
         IOS_SCREEN_EFFECTS, IOS_COMPANION_EFFECTS, IOS_GAME_SMOOTHING, IOS_XBR_SMOOTHING, IOS_SCALEFX_SMOOTHING, IOS_DAY_NIGHT, IOS_SHINY_ODDS, IOS_FLIGHT, IOS_FOLLOWER, IOS_PLAYER_LOOK, IOS_RIVAL_LOOK, IOS_TEXT_LOOK, IOS_RIDE_ON, IOS_POKEMON_COSTUMES, IOS_AUTO_REFILL, IOS_SHINY_ALERT, IOS_LAST_BALL, IOS_BOSS_RETRY, IOS_UNDO_TURN, IOS_LOW_HP_BEEP, IOS_FIELD_POISON, IOS_NUZLOCKE,
         IOS_CHEATS,
         IOS_FIELD_ITEMS,
@@ -587,7 +598,7 @@ object NewFeatures {
         WILD_PIN, QUICK_HATCH, QUICK_HATCH_GEN2, GIVE_GEN2, FOLLOWER_GOLD_SILVER, FOLLOWER_RED_BLUE, HOME_TAB, MISSIONS_TAB,
         CLOUD_SYNC, CLOUD_COVERS, CLOUD_LIVE_VIEW, BUG_REPORTS, RA_PROXY, PC_ITEMS, MAP_OPENS_ON, MAP_ITEMS, QUICK_SOFT_RESET, HUNT_STEP, PC_GAMES,
         SHINY_ODDS_GIFTS, EXPAND_MENUS, AUTO_ZOOM_SCREENS, EXPORT_SAVE, BATTLE_NUMBERS, BATTLE_COACH, HINTS_ON_GAME, HUD_WINGS, RANDOMIZER,
-        N3DS_FOLDER, GAME_CLOCK, SUMMARY_DEX, EXPAND_HOTKEY, SPEED_ON_SCREEN, CAMERA_NOTCH, TOUCH_STICK,
+        N3DS_FOLDER, N3DS_ITEMS, N3DS_CENTER, N3DS_HATCH, N3DS_WILD, GAME_CLOCK, SUMMARY_DEX, EXPAND_HOTKEY, SPEED_ON_SCREEN, CAMERA_NOTCH, TOUCH_STICK,
     )
 
     private const val DAYS = 7

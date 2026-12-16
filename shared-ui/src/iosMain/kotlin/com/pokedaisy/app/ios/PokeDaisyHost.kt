@@ -66,8 +66,11 @@ import okio.use
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSThread
 import platform.UIKit.UIViewController
+import platform.darwin.DISPATCH_TIME_NOW
+import platform.darwin.dispatch_after
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
+import platform.darwin.dispatch_time
 import kotlin.concurrent.Volatile
 
 /** A save larger than this isn't one (a GBA flash chip is 128 KB; a Pokémon DS cart's flash is 512 KB). */
@@ -164,12 +167,16 @@ object PokeDaisyHost {
 
     fun installCoopNetwork(tcp: IosCoopTcpNative, discovery: IosCoopDiscovery) = IosCoopHost.install(tcp, discovery)
 
+    /** Swift's, before [start]: what sends crash reports, in a build that can ([IosCrashReports]). */
+    fun installCrashReporter(reporter: IosCrashReporter) = IosCrashReports.install(reporter)
+
     /** Sets the shared screens' hosts (fonts, pictures, settings, the manual). Safe to call more than once. */
     fun start() {
         if (started) return
         started = true
         DsGpuBootGuard.recoverIfArmed()
         IosHosts.install(appFilesDir())
+        com.pokedaisy.app.companion.data.onGameIdentified = IosDiagnostics::gameIdentified
         com.pokedaisy.app.companion.ui.theme.AnimatedPictures.host = IosAnimatedPictures()
         IosTouchPreferences.changed = touch::releaseKeys
         IosTouchPreferences.install()
@@ -237,7 +244,7 @@ object PokeDaisyHost {
                     }
                     com.pokedaisy.app.Hotkeys.Action.SOFT_RESET -> if (e.pressed && currentCoop?.refuseBattle() != true) {
                         // SHINY HUNT: not over a shiny (as Android's).
-                        if (currentRuntime.loadHeldForShiny()) panels.showItemNotice(0, tr("A shiny is out: SOFT RESET waits a moment"))
+                        if (currentRuntime.resetHeldForShiny()) panels.showItemNotice(0, tr("A shiny is out: SOFT RESET waits a moment"))
                         else {
                             controller.softReset()
                             panels.showItemNotice(0, tr("Soft reset"))
@@ -597,8 +604,37 @@ object PokeDaisyHost {
         val (code, revision) = (if (gba || nds)
             RomIdentityReader.forPath(romPath.toPath()).header(nds = nds) else null) ?: (null to 0)
         val romOrigin = nds && com.pokedaisy.app.companion.data.DsWildRates.isOriginHeartGold(romPath.toPath(), code.orEmpty())
-        val dsCart = if (nds) com.pokedaisy.app.companion.data.DsWildRates.cartFeatures(romPath.toPath(), code.orEmpty(), revision)
-            else com.pokedaisy.app.companion.data.DsCartFeatures()
+        // The ROM file's CRC32 and the game kit it's read with (KitMatch), worked out on the emulator's thread before the core
+        // opens it: a DS kit's cart goes to the native side first, and the Poller matches kits by this CRC too.
+        val openedCrc = kotlinx.atomicfu.atomic<Long?>(null)
+        val openedKit = kotlinx.atomicfu.atomic<com.pokedaisy.app.companion.kits.GameKit?>(null)
+        val dsCart = kotlinx.atomicfu.atomic(com.pokedaisy.app.companion.data.DsCartFeatures())
+        g.beforeCoreStart = {
+            val rom = romPath.toPath()
+            val crc = runCatching { com.pokedaisy.app.companion.data.romCrc32(rom) }.getOrNull()
+            val key = crc?.toString(16)?.padStart(8, '0')
+            openedCrc.value = crc
+            com.pokedaisy.app.companion.kits.GameKitRegistry.romCrc = key
+            com.pokedaisy.app.companion.kits.GameKitRegistry.active = null
+            // A blocked game's kit reads the companion (the Poller) and nothing else, as on Android.
+            val allowed = key == null || com.pokedaisy.app.companion.data.BlockedGames.forCrc(key) == null
+            val kit = if (allowed) runCatching { IosGameKits.forRom(rom, key) }.getOrNull() else null
+            openedKit.value = kit
+            if (kit != null) {
+                IosGameKits.gameStarting(kit.info.id)
+                // Still this game after half a minute: its kit didn't stop it.
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, com.pokedaisy.app.companion.kits.GameKitStore.SETTLED_MS * 1_000_000L), dispatch_get_main_queue()) {
+                    if (game === g) IosGameKits.gameSettled()
+                }
+            }
+            if (!com.pokedaisy.app.companion.kits.KitMatch.useDs(kit.takeIf { nds }, PkApiCore::ndsKitPort))
+                com.pokedaisy.app.companion.data.Logs.i("game kit ${kit?.info?.id}: the DS core refused its cart's words")
+            // Boundless Black 2's build (known, a kit's, or read off the cart): its ARM9's place for the native side.
+            val boundless = if (nds && allowed && code == com.pokedaisy.app.companion.data.BoundlessBlack2.CODE)
+                com.pokedaisy.app.companion.data.BoundlessBlack2.buildOf(rom) else null
+            PkApiCore.ndsKitArm9(boundless?.arm9Size?.toInt() ?: 0, boundless?.arm9Offset?.toInt() ?: 0)
+            if (nds) dsCart.value = com.pokedaisy.app.companion.data.DsWildRates.cartFeatures(rom, code.orEmpty(), revision)
+        }
         fun stateLoaded(runtime: com.pokedaisy.app.companion.GameRuntime, state: Path, applyProgress: (ByteArray?) -> Unit) {
             lookRenderer.selectPin(null)
             currentWildPin?.resetCoreState()
@@ -618,7 +654,7 @@ object PokeDaisyHost {
         val resume = StateResume(files,
             write = IosAchievements::writeState, read = { PkApiCore.loadState(it.toString()) },
             matchesSave = { PkApiCore.stateMatchesSave(it.toString()) },
-            enabled = { iosPreferences.autoResume },
+            enabled = { iosPreferences.autoResume }, crashed = PkApiCore::gameCrashed,
             snapshot = stateSnapshot, loaded = { state ->
                 // The startup state supplies progress to the achievement session once the ROM attaches.
                 currentRuntime?.let { runtime -> stateLoaded(runtime, state) { restoredProgress = it } }
@@ -639,6 +675,10 @@ object PokeDaisyHost {
                 if (g.ndsScale <= 1 && gamePrefs.dsResolution <= 1) DsGpuBootGuard.clear()
             }
         }
+        g.resetHeld = { currentRuntime?.resetHeldForShiny() == true }
+        g.onResetHeld = { dispatch_async(dispatch_get_main_queue()) {
+            if (game === g) screen?.showItemNotice(0, tr("A shiny is out: SOFT RESET waits a moment"))
+        } }
         g.beforeSuspend = {
             FeatureTips.scheduler?.save()
             playClock.flush()
@@ -650,14 +690,16 @@ object PokeDaisyHost {
         settings = IosCompanionSettings(romPath, code, g,
             onClose = { if (game === g) finishClose() },
             onRestart = {
-                if (!currentCoop.refuseBattle() && game === g && prepareClose()) { restartFresh = true; onRestartRequested() }
+                // SHINY HUNT: not over a shiny (as Android's).
+                if (currentRuntime?.resetHeldForShiny() == true) screen?.showItemNotice(0, tr("A shiny is out: RESTART waits a moment"))
+                else if (!currentCoop.refuseBattle() && game === g && prepareClose()) { restartFresh = true; onRestartRequested() }
             },
             onDisableResume = {
                 runCatching { resume.startFresh(); true }.getOrElse { resumeFailed(); false }
             }, onEditTouch = { if (game === g) touch.edit() }, readTouchStage = { touch.readStage().takeIf { game === g } }, gameScreen = { screen.takeIf { game === g } }, playback = { currentRuntime },
             looks = currentLook,
             tradeSupported = { game === g && (evolution?.supported() == true || dsFieldActions?.canTradeEvo() == true) },
-            dsHmSupported = { game === g && g.isRunning && nds && dsCart.hmFree && currentRuntime?.blocked != true && telemetry.snapshot.value.blocked == null },
+            dsHmSupported = { game === g && g.isRunning && nds && dsCart.value.hmFree && currentRuntime?.blocked != true && telemetry.snapshot.value.blocked == null },
             quickHatchAvailable = { game === g && quickHatch?.supported() == true },
             levelUpAll = { levelUp.takeIf { game === g } },
             coop = currentCoop.takeIf { IosCoopHost.enabled && !nds }, nds = nds,
@@ -728,7 +770,7 @@ object PokeDaisyHost {
                     g.dsWildOff = allowed && o.wildEncounters == 0
                     g.dsExpShareMode = if (allowed) o.dsExpShareMode else 0
                     g.dsExpShareMask = if (allowed) o.expSharePartyMask else 0
-                    val dsHmOn = allowed && dsCart.hmFree && currentSettings.hmFree
+                    val dsHmOn = allowed && dsCart.value.hmFree && currentSettings.hmFree
                     com.pokedaisy.app.companion.data.HmFree.dsActive = dsHmOn
                     g.dsHmFree = dsHmOn
                     // Gen 5: only the HMs the bag holds (Android's updateDsHmOwned), worked out when a new sample lands.
@@ -892,7 +934,7 @@ object PokeDaisyHost {
             pcUsed = { onMain { if (game === g) FeatureTips.used(TipId.PC) } },
             flyUsed = { onMain { if (game === g) FeatureTips.used(TipId.FLY) } },
             fieldState = { g.ndsFieldState },
-            cartFeatures = { dsCart },
+            cartFeatures = { dsCart.value },
             tradeEvoEnabled = { settings?.tradeEvolutions == true },
             cancelNative = {
                 if (nds) {
@@ -1044,7 +1086,7 @@ object PokeDaisyHost {
         var achievementsAttached = false
         g.onCoreStarted = {
             if (game === g) {
-                val computedCrc = runCatching { com.pokedaisy.app.companion.data.romCrc32(romPath.toPath()) }.getOrNull()
+                val computedCrc = openedCrc.value
                 val crc = computedCrc ?: 0L
                 val key = crc.toString(16).padStart(8, '0')
                 romCrcKey.value = computedCrc?.let { key }
@@ -1058,12 +1100,19 @@ object PokeDaisyHost {
                     blocked -> 0L
                     nds -> if (com.pokedaisy.app.companion.data.WideTables.ndsKnows(code.orEmpty(), revision) || romOrigin)
                         com.pokedaisy.app.game.NDS_WIDE_TABLES else 0L
-                    else -> com.pokedaisy.app.companion.data.WideTables(
-                        { PkApiCore.wideKnows(it.toLong() and 0xFFFFFFFFL) },
-                        { PkApiCore.fieldKnows(it.toLong() and 0xFFFFFFFFL) },
-                        { own, base, row -> PkApiCore.addWideDerived(own.toLong() and 0xFFFFFFFFL, base.toLong() and 0xFFFFFFFFL, row) },
-                        log = { com.pokedaisy.app.companion.data.Logs.i(it) },
-                    ).resolve(romPath.toPath(), key).toLongOrNull(16) ?: 0L
+                    else -> {
+                        // A game kit's EXPAND and field reads: its row beside the built-in ones, for a ROM they don't have.
+                        com.pokedaisy.app.companion.kits.KitMatch.addWide(openedKit.value, crc.toInt(),
+                            { PkApiCore.wideKnows(it.toLong() and 0xFFFFFFFFL) }, { PkApiCore.wideRow(it.toLong() and 0xFFFFFFFFL) },
+                            { own, base, row -> PkApiCore.addWideDerived(own.toLong() and 0xFFFFFFFFL, base.toLong() and 0xFFFFFFFFL, row) },
+                        )?.let { com.pokedaisy.app.companion.data.Logs.i("game kit: EXPAND row ${if (it) "set" else "refused"}") }
+                        com.pokedaisy.app.companion.data.WideTables(
+                            { PkApiCore.wideKnows(it.toLong() and 0xFFFFFFFFL) },
+                            { PkApiCore.fieldKnows(it.toLong() and 0xFFFFFFFFL) },
+                            { own, base, row -> PkApiCore.addWideDerived(own.toLong() and 0xFFFFFFFFL, base.toLong() and 0xFFFFFFFFL, row) },
+                            log = { com.pokedaisy.app.companion.data.Logs.i(it) },
+                        ).resolve(romPath.toPath(), key).toLongOrNull(16) ?: 0L
+                    }
                 }
                 fieldTablesCrc = if (nds) 0L else tables
                 currentSettings.cameraRomKey = key
@@ -1122,7 +1171,8 @@ object PokeDaisyHost {
                     currentOptions.start(romPath.toPath(),
                         configureWild = { addr, wasOff -> if (gba) g.runOnEmu { PkApiCore.configureWild(addr, wasOff) } == true else false },
                         ready = { currentOptions.settingsChanged(currentSettings) },
-                        gameBoy = gameBoy)
+                        gameBoy = gameBoy,
+                        kit = { openedKit.value?.takeIf { it.config != null }?.features })
                 } else if (nds && !blocked) {
                     val hack = com.pokedaisy.app.companion.data.DsWildRates.expShareUnproven(romPath.toPath(), code.orEmpty(), revision)
                     val exp = com.pokedaisy.app.companion.data.ExpShare.dsFind(code.orEmpty(), revision, hack = hack)
@@ -1149,6 +1199,7 @@ object PokeDaisyHost {
             if (achievementsAttached) IosAchievements.unload()
         }
         g.afterCoreStop = {
+            if (openedKit.value != null) IosGameKits.gameSettled()
             if (nds) DsGpuBootGuard.clear()
             if (achievementsAttached) {
                 achievementsAttached = false

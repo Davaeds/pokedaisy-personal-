@@ -81,8 +81,8 @@ android {
         targetSdk = 34
         // Bump both for every GitHub release: the updater compares versionName
         // against the release tag (v<versionName>), Android needs versionCode to grow.
-        versionCode = 37
-        versionName = "1.7.1"
+        versionCode = 38
+        versionName = "1.7.2-beta.1"
         // Whether this build can send crash reports at all (CrashReports.available).
         buildConfigField("boolean", "CRASHLYTICS", crashlytics.toString())
         buildConfigField("String", "SCREENSCRAPER_DEV_ID", "\"${buildSecret("screenscraper.devId", "SCREENSCRAPER_DEV_ID")}\"")
@@ -404,6 +404,11 @@ tasks.withType<Test> {
     // Tests that read real ROMs skip without them (Assume). Point them at a folder of
     // the player's own dumps with POKEDAISY_ROM_DIR (the release workflow's runner does).
     System.getenv("POKEDAISY_ROM_DIR")?.takeIf { it.isNotBlank() }?.let { systemProperty("romDir", it) }
+    // dev's CI: no player's files at all. Some tests look in ~/Downloads by name, which macOS can block for good.
+    if (System.getenv("POKEDAISY_NO_ROMS") == "1") {
+        systemProperty("romDir", "${layout.buildDirectory.get().asFile}/no-roms")
+        systemProperty("user.home", "${layout.buildDirectory.get().asFile}/no-roms")
+    }
     // `make test-quick` (-Pquick): the everyday run. The Paparazzi renders assert nothing and were 86% of the
     // full run's time; BestEffortTest scans 26 whole ROMs. The forks run side by side (still one class each).
     if (project.hasProperty("quick")) {

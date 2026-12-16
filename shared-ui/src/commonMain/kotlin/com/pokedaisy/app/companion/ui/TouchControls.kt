@@ -681,7 +681,12 @@ private class CachedLabel(
     val ink: Color,
     val shadow: Color,
     val modern: Boolean,
-)
+) {
+    /** The shadow's own layout ([ownColor]), in the colour it's drawn in. */
+    val shade = layout.ownColor(shadeColor)
+    val text = layout.ownColor(ink)
+    val shadeColor: Color get() = if (modern) shadow.copy(alpha = 0.5f) else shadow
+}
 
 private class CachedSmoothCross(
     val cross: Path,
@@ -760,7 +765,7 @@ private fun buildTouchDrawCache(
             if (paint.modern) {
                 val baseStyle = MODERN_TEXT.copy(color = ink, fontSize = n.toSp(), lineHeight = (n * 1.05f).toSp())
                 val layout = measurer.measure(text, baseStyle)
-                val litLayout = if (item.button == TouchButton.FF) measurer.measure(text, baseStyle.copy(color = PAD_ON)) else null
+                val litLayout = if (item.button == TouchButton.FF) layout.ownColor(PAD_ON) else null
                 labels[item.button] = CachedLabel(
                     layout, litLayout,
                     item.cx - layout.size.width / 2f, item.cy - layout.size.height / 2f,
@@ -769,7 +774,7 @@ private fun buildTouchDrawCache(
             } else {
                 val baseStyle = TextStyle(fontFamily = font, fontSize = (16f * n).toSp(), color = ink, lineHeight = (11f * n).toSp(), textAlign = TextAlign.Center)
                 val layout = measurer.measure(text, baseStyle)
-                val litLayout = if (item.button == TouchButton.FF) measurer.measure(text, baseStyle.copy(color = PAD_ON)) else null
+                val litLayout = if (item.button == TouchButton.FF) layout.ownColor(PAD_ON) else null
                 labels[item.button] = CachedLabel(
                     layout, litLayout,
                     (item.cx - layout.size.width / 2f).roundToInt().toFloat(),
@@ -849,19 +854,19 @@ private fun buildPixelCross(item: TouchGeometry.Item, paint: PadPaint, step: Flo
 }
 
 private fun DrawScope.drawCachedLabel(cached: CachedLabel, lit: Boolean, dyOffset: Float) {
-    val layout = if (lit && cached.litLayout != null) cached.litLayout else cached.layout
+    val layout = if (lit && cached.litLayout != null) cached.litLayout else cached.text
     val color = if (lit) PAD_ON else cached.ink
     val x = cached.x
     val y = if (cached.modern) cached.y + dyOffset else (cached.y + dyOffset).roundToInt().toFloat()
     if (cached.modern) {
-        drawText(layout, color = cached.shadow.copy(alpha = 0.5f), topLeft = Offset(x, y + cached.shadowOffset))
+        drawText(cached.shade, color = cached.shadeColor, topLeft = Offset(x, y + cached.shadowOffset))
         drawText(layout, color = color, topLeft = Offset(x, y))
         return
     }
     val k = cached.shadowOffset
-    drawText(layout, color = cached.shadow, topLeft = Offset(x + k, y))
-    drawText(layout, color = cached.shadow, topLeft = Offset(x, y + k))
-    drawText(layout, color = cached.shadow, topLeft = Offset(x + k, y + k))
+    drawText(cached.shade, color = cached.shadeColor, topLeft = Offset(x + k, y))
+    drawText(cached.shade, color = cached.shadeColor, topLeft = Offset(x, y + k))
+    drawText(cached.shade, color = cached.shadeColor, topLeft = Offset(x + k, y + k))
     drawText(layout, color = color, topLeft = Offset(x, y))
 }
 
@@ -994,8 +999,8 @@ private fun DrawScope.drawLabel(
     if (modern) {
         val layout = measurer.measure(text, MODERN_TEXT.copy(color = ink, fontSize = n.toSp(), lineHeight = (n * 1.05f).toSp()))
         val tl = Offset(item.cx - layout.size.width / 2f, item.cy - layout.size.height / 2f)
-        drawText(layout, color = shadow.copy(alpha = 0.5f), topLeft = tl + Offset(0f, max(1f, n / 14f)))
-        drawText(layout, color = ink, topLeft = tl)
+        drawText(layout.ownColor(shadow.copy(alpha = 0.5f)), color = shadow.copy(alpha = 0.5f), topLeft = tl + Offset(0f, max(1f, n / 14f)))
+        drawText(layout.ownColor(ink), color = ink, topLeft = tl)
         return
     }
     val fp = n
@@ -1006,8 +1011,9 @@ private fun DrawScope.drawLabel(
     val x = (item.cx - layout.size.width / 2f).roundToInt().toFloat()
     val y = (item.cy - layout.size.height / 2f).roundToInt().toFloat()
     val k = fp.toFloat()
-    for ((dx, dy) in listOf(k to 0f, 0f to k, k to k)) drawText(layout, color = shadow, topLeft = Offset(x + dx, y + dy))
-    drawText(layout, color = ink, topLeft = Offset(x, y))
+    val under = layout.ownColor(shadow)
+    for ((dx, dy) in listOf(k to 0f, 0f to k, k to k)) drawText(under, color = shadow, topLeft = Offset(x + dx, y + dy))
+    drawText(layout.ownColor(ink), color = ink, topLeft = Offset(x, y))
 }
 
 // ---- SETTINGS' preview ---------------------------------------------------------------------------------------------

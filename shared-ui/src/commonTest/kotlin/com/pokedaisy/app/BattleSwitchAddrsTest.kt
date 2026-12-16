@@ -64,3 +64,36 @@ class BattleSwitchAddrsTest {
         }
     }
 }
+
+/** A game kit's POKéMON switch ([kitSwitchAddrs]): the kit's own gPartyMenu, else the built-in line only for the same party. */
+class KitSwitchAddrsTest {
+    private fun kit(config: String, battle: String = "") = com.pokedaisy.app.companion.kits.GameKits.read("""
+        |format = 1
+        |[kit]
+        |id = 'test.switch'
+        |name = 'Test'
+        |author = 'Test'
+        |version = 1
+        |[game]
+        |title = 'Test'
+        |engine = 'emerald'
+        |crc32 = '00000001'
+        |[config]
+        |base = 'emerald'
+        |$config
+        |$battle
+    """.trimMargin(), official = false)
+
+    private val emerald = BattleInputController.SwitchAddrs(partyMenu = 0x0203CEC8L, party = 0x020244ECL)
+
+    @Test fun aKitOnRetailsRamKeepsTheBuiltInLine() {
+        assertEquals(emerald, kitSwitchAddrs(kit(""), emerald))
+        assertEquals(emerald.copy(grid = true), kitSwitchAddrs(kit("", "[battle]\npartyGrid = true"), emerald))
+    }
+
+    @Test fun aMovedPartyNeverGetsRetailsPartyMenu() {
+        assertNull(kitSwitchAddrs(kit("playerParty = 0x02025000"), emerald))
+        val named = kitSwitchAddrs(kit("playerParty = 0x02025000\npartyMenu = 0x0203D000", "[battle]\npartyGrid = true"), emerald)
+        assertEquals(BattleInputController.SwitchAddrs(partyMenu = 0x0203D000L, party = 0x02025000L, grid = true), named)
+    }
+}

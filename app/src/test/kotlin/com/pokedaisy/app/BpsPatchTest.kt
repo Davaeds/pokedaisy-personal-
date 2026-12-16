@@ -160,4 +160,25 @@ class BpsPatchTest {
     }
 
     private fun Result<*>.reasonOf(): BpsPatch.Reason? = (exceptionOrNull() as? BpsPatch.Error)?.reason
+
+    /** The ROM picked instead of its patch: turned away by its first bytes, never read whole (128 MB of a DS cart). */
+    @Test
+    fun aFileThatIsntAPatchIsntReadWhole() {
+        var asked = 0L
+        val rom = object : okio.Source {
+            override fun read(sink: okio.Buffer, byteCount: Long): Long {
+                asked += byteCount
+                sink.write(ByteArray(byteCount.toInt()))
+                return byteCount
+            }
+            override fun timeout() = okio.Timeout.NONE
+            override fun close() {}
+        }
+        val why = runCatching { RomPatchFiles.readPatch(rom) }.exceptionOrNull()
+        assertEquals(BpsPatch.Reason.NOT_BPS, (why as BpsPatch.Error).reason)
+        assertTrue("$asked bytes read", asked <= 4)
+        assertEquals(BpsPatch.Reason.NOT_BPS, (runCatching { RomPatchFiles.readPatch(okio.Buffer()) }.exceptionOrNull() as BpsPatch.Error).reason)
+        val patch = "BPS1 and the rest".toByteArray()
+        assertArrayEquals(patch, RomPatchFiles.readPatch(okio.Buffer().write(patch)))
+    }
 }

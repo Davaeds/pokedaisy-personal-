@@ -234,7 +234,15 @@ fun fieldHudRows(
         // The compact HUD has one layout (FieldHudFit): no choice while the picture is too narrow for the others.
         SettingRow(
             tk("LAYOUT"), tk(style.layoutLabel), enabled = on && !FieldHudFit.tight,
-            subtitle = if (FieldHudFit.tight) "Unavailable: screen too small" else null,
+            subtitle = when {
+                FieldHudFit.tight -> "Unavailable: screen too small"
+                style.currentCustom != null || style.layout != FieldHudLayout.WINGS -> null
+                else -> when (FieldHudFit.wings) {
+                    WingsFit.SHOWN -> null
+                    WingsFit.TOUCH_CONTROLS -> "No room between the touch controls: shows as CORNERS"
+                    WingsFit.NARROW -> "No room beside the game: shows as RAILS"
+                }
+            },
             labelBadge = NewFeatures.badge(NewFeatures.HUD_WINGS) ?: NewFeatures.badge(NewFeatures.HUD_EDITOR),
         ) {
             if (!FieldHudFit.tight) setStyle(style.nextLayout())
@@ -632,7 +640,7 @@ fun FieldHud(
     // HEAL: asking whether to heal the party (YES / NO over the game).
     var healAsk by remember { mutableStateOf(false) }
     // Gone (the game closed): SETTINGS no longer hears of a screen too small for it.
-    DisposableEffect(Unit) { onDispose { FieldHudFit.tight = false } }
+    DisposableEffect(Unit) { onDispose { FieldHudFit.tight = false; FieldHudFit.wings = WingsFit.SHOWN } }
     // WILD's KEEP OPEN: no dim, the game plays on under it, and it's back after a battle.
     var wildKept by remember { mutableStateOf(false) }
     LaunchedEffect(shown) { if (!shown) panel = null else if (wildKept) panel = FieldHudPanel.WILD }
@@ -708,7 +716,15 @@ fun FieldHud(
                     // the compact HUD, and SETTINGS > HUD > LAYOUT says why it's off ([FieldHudFit]). Decided in the
                     // same layout pass that draws it, so the wrong one never shows for a frame.
                     HudFit(parts, (boxW - inL - inR) / scale) { tight ->
-                        SideEffect { FieldHudFit.tight = tight }
+                        SideEffect {
+                            FieldHudFit.tight = tight
+                            FieldHudFit.wings = when {
+                                style.layout != FieldHudLayout.WINGS -> WingsFit.SHOWN
+                                !wingsRoom -> WingsFit.NARROW
+                                leftClear == null || rightClear == null -> WingsFit.TOUCH_CONTROLS
+                                else -> WingsFit.SHOWN
+                            }
+                        }
                         if (tight) {
                             Box(
                                 Modifier.fillMaxSize()
@@ -807,7 +823,14 @@ fun FieldHud(
  * meanwhile, saying why. Compose state, set by the HUD on each layout; false once it's gone. */
 object FieldHudFit {
     var tight by mutableStateOf(false)
+
+    /** Whether LAYOUT's WINGS shows as itself: two players on phones took its CORNERS for a LAYOUT that had stopped working
+     * (1.7.1-beta.4, in-app reports), so the row says why. */
+    var wings by mutableStateOf(WingsFit.SHOWN)
 }
+
+/** What became of HUD > LAYOUT > WINGS ([FieldHudFit.wings]): [TOUCH_CONTROLS] = CORNERS, [NARROW] = RAILS. */
+enum class WingsFit { SHOWN, TOUCH_CONTROLS, NARROW }
 
 /** Every SIZE drawn 12.5% bigger than its whole GBA pixel (the user's call: a whole pixel more was too much; NORMAL
  * 3 -> 3.375 on the RP6, liked over 3.5), so the HUD's pixels are no longer whole screen pixels. */

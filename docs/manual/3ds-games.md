@@ -111,6 +111,10 @@ save is still the one it was made with. If you saved inside the game since, load
 resume point is set aside and the game starts from your save. A resume point made on the other `3DS CORE` waits until you
 play on that core again. `RESTART GAME` starts from your save and drops the resume point.
 
+On some devices the graphics driver gives up in the middle of a 3DS game, and the game stops with a line saying so. Turn
+on `AUTO STATE` (under `RESUME GAMES`) to have a resume point made every 1, 5 or 10 minutes while you play: opening the
+game again then takes you back to the last one.
+
 Fast forward works too, at the speed you picked in `FF SPEED`, and the slow motion hotkey halves the game's speed
 while you hold it. `GAME SPEED` sets the game's pace while fast forward is off, from 0.25x to 4x, and is kept for each game; the `SPEED CYCLE` hotkey steps through 1x to 4x. With `FF MODE` on `SMART` (in `SPEED OPTIONS`), fast forward goes back to the game's own pace while a battle waits for you to pick, and while the game's menus are open (the field menu, your party, the bag), as in the other games. In `SPEED OPTIONS`, `SCENE SPEEDS`' `BATTLE SPEED` and `MENU SPEED` work too (a battle's bag and party screens follow `MENU SPEED`); `TEXT SPEED`, `BIKE SPEED` and `SURF SPEED` show `N/A`. `REWIND`, `CHEATS`, `SHADERS`, `OVERLAY` and `FF MUSIC` don't work on 3DS games, so the companion's `SETTINGS` leaves those rows out while one runs.
 
@@ -181,6 +185,8 @@ The companion has `HOME`, `PARTY`, `DEX`, `MAP`, `GUIDE`, `BAG`, `BOXES`, `CARD`
   with `BATTLE HINTS` on, whether to learn it (`LEARN`, `FORGET` a move, or `SKIP`), as in the other games. Moves that only
   change stats or status get no verdict there once the four places are taken. Tap a move for its page:
   physical, special or status, its power, accuracy and PP, and what it does in the game's own words.
+  On Android, `CENTER` on the summary heals the party, teaches a move it could have learned by now, forgets a move or changes the nickname
+  (see [CENTER](party.md#center-heal-relearn-forget-rename)), and you can drag your Pokémon and their moves into another order.
 - `DEX`: laid out like the other games' `DEX`. The left column has your seen and owned counts, then `ALL`, `CAUGHT`,
   `SEEN ONLY`, `NOT SEEN` and `PARTY + PC` (what's in your party and PC right now), each with how many it lists. Under them,
   `TYPE` keeps one type, `NAME` a first letter, and `SORT` orders the ones you have seen by a base stat, highest first. The
@@ -194,6 +200,10 @@ The companion has `HOME`, `PARTY`, `DEX`, `MAP`, `GUIDE`, `BAG`, `BOXES`, `CARD`
 - `GUIDE`: `HERE` lists the wild Pokémon of the place you're in, by how you meet them, with their levels and how
   often they appear, and says how many of them you have caught. Tap one you have seen to open its `DEX` entry.
 - `BAG`: every pocket with your items, named and described as the game does. An item you tap shows the game's own picture of it, read from your cart. A TM or HM you tap also shows which of your party can use it.
+  `USE` heals, revives, cures or restores PP, and puts on an item that keeps wild Pokémon away; `GIVE` hands an item to a
+  Pokémon, and `TAKE` on its summary puts it back in the bag (see [Using an item from the companion](bag.md#using-an-item-from-the-companion)).
+  On Android, `USE` on a TM or HM teaches its move. They work while you walk around, with the game's menus closed. Save in the game afterwards, as you would after using its own bag.
+  The quick menu's keep-away spray works too.
 - `CARD`: a plain [trainer card](trainer-card.md) with your name, ID number, money, play time, Pokédex counts and badges.
 - `BOXES`: every box of your PC with its own name, read while you play. Tap a Pokémon for its summary. You can look,
   but moving Pokémon between the party and the PC is done in the game.

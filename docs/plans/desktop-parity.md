@@ -103,10 +103,10 @@ docs/manual's linux.md / windows-install.md / switch.md, which list the desktop'
       look at pacing and the audio queue first.
   - [x] Why Boundless Black 2 v1.0.9 isn't listed (2026-12-13): the firmware's own folders (`POCKET_ROM_DIRS`, PortMaster)
         list a `.nds` only by a retail code's first letters, and every Boundless build is `IMWE`: `pokemon_rom` takes that
-        code whole now. The game's own folder always listed it; ask the reporter which folder theirs was in.
-- [ ] **A new version notice.** Blocked first on the version itself: `linux/pd_version.h`'s `PD_DESKTOP_VERSION` is a
-      fixed `1.7.0-beta-desktop` no build updates, so there is nothing to compare a release against. The build (CI and
-      `make release`) has to set it from the release's version first: the user's call. The game list checks `/api/releases/v1/releases.json` (the same JSON as
+        code whole now. The Switch's own folder didn't list it either (2026-12-15): its path, `sdmc:/switch/...`, was split at
+        its colon with `POCKET_ROM_DIRS`' separator and read as a firmware's folder, so no folder in it was opened either.
+- [ ] **A new version notice.** The version to compare is in since 2026-12-16 (`linux/pd_version.h` is the app's
+      versionName, written by `make bump`). The game list checks `/api/releases/v1/releases.json` (the same JSON as
       `AppUpdater.RELEASES_API`) once a day, betas only with a BETA UPDATES row, and says a version is out with its file
       for this build; OPEN opens the download page. Installing it is a later step (Windows can't replace a running exe;
       the Deck's folder can be). Not on the Switch, which never goes online.
@@ -374,8 +374,15 @@ asked for:
       its fixtures (party, bag or battle) and booted in the mGBA core. Journey, Homestead and Crestfall need no config: the
       expansion reader (`pd_expansion_auto.c`) reads them. Still unknown to `pd_rom_ids_test`: FireRed & LeafGreen+, Crystal
       Advance Redux (no item descriptions found in it, as in the app), Modern Emerald (its types follow each save's
-      settings), Epsilon Emerald (its packed bag and icon palettes need reading code) and the Game Boy hacks (Brown, Shin
-      Red / Blue, the Gen II Graphics builds, PureGreen, Crystal Legacy 1.2).
+      settings), Epsilon Emerald (its packed bag and icon palettes need reading code), the QoL rebuilds of FireRed and
+      Emerald (no fixed addresses) and Crystal Legacy 1.2 / 1.2.2 (not in the app either).
+- [x] **The Game Boy hacks the app reads** (2026-12-16): Brown 6.1.2 / 6.0.1 (`pd_gb_brown`, its dex of 252 with rules of
+      its own: `pd_gb_own_dex`), Shin Red / Blue, the Gen II Graphics builds of Red and Yellow and PureGreen, on Red's, Yellow's
+      and PureRed's RAM with their own names, pages and art. `make -C 3ds gb-check` holds every page and picture of each
+      against the app's. Their rows in `pd_games_gen.c` were added alone from a fresh export: the German Gold, Silver and
+      Crystal carts its other rows came from weren't there to export again.
+- [x] **English Gold and Silver's GUIDE** (2026-12-16): HERE, NEXT BOSS and the gifts and items from GuideGoldSilverGen.kt
+      (`tools/gen_guide.py`), every wild list as the app's (`gb-check`), the save's side on both fixtures (`test-gbguide`).
 - [x] **WHICH GAME IS THIS? / PLAYS AS, the picker** (2026-12-13), GBA core: an unknown build of a Gen 3 game (a big
       BPRE / BPEE / AXVE hack, a retail-sized one with an unknown hash, a port past 16 MB, Ultra Violet's PUV code) offers
       `BestEffort.candidates`' configs by the same ids (`pd_game.c`'s CANDIDATES, Ghost Grey left out: keep the two in

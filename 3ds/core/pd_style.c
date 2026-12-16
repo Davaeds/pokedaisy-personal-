@@ -390,7 +390,7 @@ void pd_look_apply(const struct pd_game* g, const struct pd_settings* s) {
     pd_gb_look = gb != NULL;
     if (gb) {
         // Gen 1's windows by cart (the app's isYellow / Red and Blue's Super Game Boy colours / PureRGB's), Gen 2's for the rest.
-        int k = gb->gen == 2 ? PD_GB_LOOK_GEN2 : gb == &pd_gb_red || gb == &pd_gb_blue ? PD_GB_LOOK_RED :
+        int k = gb->gen == 2 ? PD_GB_LOOK_GEN2 : gb == &pd_gb_red || gb == &pd_gb_blue || gb == &pd_gb_shin ? PD_GB_LOOK_RED :
             gb == &pd_gb_pure_red ? PD_GB_LOOK_PURE : PD_GB_LOOK_YELLOW;
         pd_cur = &pd_gb_looks[k][dark];
         pd_gb_ink = pd_cur->label;

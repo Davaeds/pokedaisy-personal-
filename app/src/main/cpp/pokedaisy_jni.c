@@ -142,14 +142,21 @@ Java_com_pokedaisy_app_MgbaCore_pkFinishSave(JNIEnv* env, jobject thiz, jint max
     return pk_api_finish_save(maxFrames);
 }
 
-/** CLOUD SYNC's copy while a game runs: only a save the game isn't writing.
- * DS saves sync when the game closes or sleeps. */
+/** The game has crashed (pk_api_game_crashed; a DS game: pk_nds_game_crashed). */
+JNIEXPORT jint JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkGameCrashed(JNIEnv* env, jobject thiz) {
+    return pk_nds_active() ? pk_nds_game_crashed() : pk_api_game_crashed();
+}
+
+/** Nothing the game saves reaches its file: it opened read-only, or none can be made there. */
 JNIEXPORT jboolean JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkSaveReadOnly(JNIEnv* env, jobject thiz) {
-    if (pk_nds_active()) return JNI_FALSE;
+    if (pk_nds_active()) return pk_nds_save_read_only() ? JNI_TRUE : JNI_FALSE;
     return pk_api_save_read_only() ? JNI_TRUE : JNI_FALSE;
 }
 
+/** CLOUD SYNC's copy while a game runs: only a save the game isn't writing.
+ * DS saves sync when the game closes or sleeps. */
 JNIEXPORT jboolean JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkSaveDirty(JNIEnv* env, jobject thiz) {
     if (pk_nds_active()) return JNI_TRUE;
@@ -1304,11 +1311,12 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsKitPort(JNIEnv* env, jobject thiz, jint bas
     return ok ? JNI_TRUE : JNI_FALSE;
 }
 
-// A game kit's Boundless Black 2 build: its header's ARM9 size for the native header check (0 clears it). Before the game
+// A Boundless Black 2 build of a game kit's, or read off the cart: its header's ARM9 size and offset for the native header
+// check (size 0 clears it). Before the game
 // starts.
 JNIEXPORT void JNICALL
-Java_com_pokedaisy_app_MgbaCore_pkNdsKitArm9(JNIEnv* env, jobject thiz, jint size) {
-    pk_nds_set_kit_arm9((uint32_t) size);
+Java_com_pokedaisy_app_MgbaCore_pkNdsKitArm9(JNIEnv* env, jobject thiz, jint size, jint offset) {
+    pk_nds_set_kit_arm9((uint32_t) size, (uint32_t) offset);
 }
 
 JNIEXPORT void JNICALL
@@ -1443,6 +1451,14 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsGpuWaits(JNIEnv* env, jobject thiz) {
     return pk_nds_active() && pk_nds_gpu_waits() ? JNI_TRUE : JNI_FALSE;
 }
 
+// What the GPU path's picture was made of, for the watchdog's line ("" off it). Emu thread, after a frame.
+JNIEXPORT jstring JNICALL
+Java_com_pokedaisy_app_MgbaCore_pkNdsDescribePicture(JNIEnv* env, jobject thiz) {
+    char line[512] = "";
+    if (pk_nds_active()) pk_nds_describe_picture(line, sizeof(line));
+    return (*env)->NewStringUTF(env, line);
+}
+
 // The scale in effect (1: software), and whether the GPU path can run here (-1 not tried yet, 0 no, 1 yes).
 JNIEXPORT jint JNICALL
 Java_com_pokedaisy_app_MgbaCore_pkNdsScale(JNIEnv* env, jobject thiz) {
@@ -1499,7 +1515,7 @@ Java_com_pokedaisy_app_MgbaCore_pkNdsMusicRead(JNIEnv* env, jobject thiz, jshort
     if (!pk_nds_active()) return 0;
     jsize len = (*env)->GetArrayLength(env, out);
     jshort* buf = (*env)->GetShortArrayElements(env, out, NULL);
-    int n = pk_nds_music_read(buf, len / 2);
+    int n = pk_nds_music_play(buf, len / 2);
     (*env)->ReleaseShortArrayElements(env, out, buf, 0);
     return 2 * n;
 }

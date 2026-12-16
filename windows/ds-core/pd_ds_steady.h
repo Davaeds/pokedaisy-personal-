@@ -9,6 +9,7 @@
 #include "libretro.h"
 #include "pd_env.h"
 #include "pk_nds_cores.h"
+#include "pk_nds_music_watch.h"
 
 class SteadyMusic {
 public:
@@ -55,6 +56,7 @@ public:
         if (behind < 0) return true;
         if (behind > 0.1) due = now();   // the game stood still (a menu of the host's, a long frame): on from here
         frames = pk_ndsm_music_read(out, room);
+        if (watch.dead(out, frames, song, state)) pk_ndsm_music_start();   // it plays nothing: copied again
         due += frames / sampleRate;
         return true;
     }
@@ -64,6 +66,7 @@ private:
     retro_environment_t env = nullptr;
     bool host = false, on = false, failed = false, told = false;
     int wait = -1, playing = -1, seen = -2, seenFrames = 0, copied = -1;
+    PkNdsMusicWatch watch;
     double due = 0;                      // when the next frame of the copy is
     static double now()
     {

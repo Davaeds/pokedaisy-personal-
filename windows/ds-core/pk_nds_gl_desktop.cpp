@@ -779,6 +779,12 @@ bool pk_nds_gl_frame(NDS* nds, int x, int y, int w, int h, uint32_t* top, uint32
     return true;
 }
 
+// The Android app's bug report asks what a one-colour picture was made of; the desktop builds never do.
+void pk_nds_gl_describe(NDS*, char* out, int cap)
+{
+    if (cap > 0) out[0] = 0;
+}
+
 bool pk_nds_gl_window(int x, int y, int w, int h, int outW, int outH, uint32_t* out)
 {
     if (!gl.ds || !gl.renderer || !gl.prog || !out || w <= 0 || h <= 0 || outW <= 0 || outH <= 0) return false;

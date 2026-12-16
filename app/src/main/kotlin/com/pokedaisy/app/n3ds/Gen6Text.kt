@@ -1,7 +1,6 @@
 package com.pokedaisy.app.n3ds
 
 import java.io.File
-import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -193,7 +192,7 @@ object Gen6Zones {
 
 /** A decrypted 3DS cart image's RomFS (NCSD, the first NCCH partition, IVFC level 3): files by path. */
 class RomFs(cart: File) : AutoCloseable {
-    private val raf = RandomAccessFile(cart, "r")
+    private val bytes = CartBytes.open(cart)
     private val dirs: ByteArray
     private val files: ByteArray
     private val data: Long
@@ -222,8 +221,7 @@ class RomFs(cart: File) : AutoCloseable {
 
     private fun read(off: Long, len: Int): ByteArray {
         val b = ByteArray(len)
-        raf.seek(off)
-        raf.readFully(b)
+        bytes.read(off, b)
         return b
     }
 
@@ -301,7 +299,7 @@ class RomFs(cart: File) : AutoCloseable {
         return null
     }
 
-    override fun close() = raf.close()
+    override fun close() = bytes.close()
 
     private companion object {
         const val MEDIA_UNIT = 0x200L

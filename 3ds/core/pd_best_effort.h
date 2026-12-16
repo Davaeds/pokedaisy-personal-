@@ -30,6 +30,7 @@ struct pd_be_fit {
     bool party;          // the party reads through it (1 to 6 Pokémon that could be real)
     int partyCount;
     int off;             // ROM-side parts that don't hold here (DEX, GUIDE, item text, icons): fewer = this very build
+    unsigned offParts, hasParts; // which ROM-side parts don't hold, and which its config has at all
     int shown, shownOf;  // of the names it would show now, how many the ROM confirms
     bool namesHold;      // Fit.namesHold
     bool mapKnown;       // its map sections come from the ROM's own region map, or their table was found in the ROM

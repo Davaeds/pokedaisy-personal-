@@ -39,6 +39,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <new>
 #include <string>
 #include <vector>
 
@@ -140,7 +141,7 @@ std::atomic<int> firmwareLanguage {-1};
 
 // A console with the ROM in, booted straight into the game (FreeBIOS, generated firmware: no BIOS / firmware files).
 // The firmware carries the player's language: Mystery Dungeon's European carts read it from the chip.
-std::unique_ptr<ds::NDS> boot(const std::string& rom)
+std::unique_ptr<ds::NDS> bootOrThrow(const std::string& rom)
 {
     auto nds = std::make_unique<ds::NDS>();
     std::string err;
@@ -158,6 +159,20 @@ std::unique_ptr<ds::NDS> boot(const std::string& rom)
     nds->setup_direct_boot();
     nds->io.start_rtc_clock();   // the device's clock (the games' day / night, berries)
     return nds;
+}
+
+// As [bootOrThrow], null when there's no memory for it ([noMemory] says so). DSperate reads a cart it can't map into the
+// heap instead, which a 32-bit process already holding a 512 MB one hasn't got either: the app died of a bad_alloc on a
+// resume, LOAD STATE or the first fast-forwarded song (Boundless Black 2 on armeabi-v7a, Crashlytics 1.7.0 - 1.7.1).
+std::unique_ptr<ds::NDS> boot(const std::string& rom, bool* noMemory = nullptr)
+{
+    try {
+        return bootOrThrow(rom);
+    } catch (const std::bad_alloc&) {
+        LOGE("DSperate: no memory for the ROM");
+        if (noMemory) *noMemory = true;
+        return nullptr;
+    }
 }
 
 bool attachJit(ds::NDS& nds)
@@ -508,6 +523,8 @@ void pk_ndsd_set_audio_rate(double rate)
     if (d && rate > 0) d->rate = rate;
 }
 
+bool pk_ndsd_save_read_only(void) { return d && d->saveReadOnly; }
+
 bool pk_ndsd_flush_save(void)
 {
     if (!d || !d->nds->cart->sram_dirty()) return false;
@@ -553,6 +570,29 @@ bool pk_ndsd_save_state(const char* path)
     return ok;
 }
 
+// A console booted with the cart and then given a state (our header already off it), or null with why in [err];
+// [noMemory]: for want of memory, not for the state.
+static std::unique_ptr<ds::NDS> consoleWithState(const u8* state, size_t len, std::string& err, bool& noMemory)
+{
+    noMemory = false;
+    try {
+        auto n = boot(d->romPath, &noMemory);
+        if (!n) {
+            err = noMemory ? "no memory for another copy of the ROM" : "the ROM didn't load";
+            return nullptr;
+        }
+        ds::state::Reader r(state, len);
+        if (!n->load_state(r, err)) return nullptr;
+        n->io.start_rtc_clock();   // the device's time again, not the state's
+        setCheats(*n);
+        return n;
+    } catch (const std::bad_alloc&) {
+        err = "no memory for the state";
+        noMemory = true;
+        return nullptr;
+    }
+}
+
 bool pk_ndsd_load_state(const char* path)
 {
     if (!d) return false;
@@ -565,16 +605,48 @@ bool pk_ndsd_load_state(const char* path)
         return false;
     }
     // Into a second console: a failed load leaves its machine unusable, and the running game stays as it was.
-    auto next = boot(d->romPath);
-    if (!next) return false;
-    ds::state::Reader r(data.data() + 16, data.size() - 16);
     std::string err;
-    if (!next->load_state(r, err)) {
+    const u8* state = data.data() + 16;
+    const size_t stateLen = data.size() - 16;
+    bool noMemory = false;
+    auto next = consoleWithState(state, stateLen, err, noMemory);
+    if (!next && noMemory && music.nds) {
+        // The cart doesn't fit in memory again (a 32-bit process and a 512 MB one): the music's copy goes first...
+        music.playing = false;
+        music.nds.reset();
+        next = consoleWithState(state, stateLen, err, noMemory);
+    }
+    if (!next && noMemory) {
+        // ...then the game's own console, kept as a state to put back if the new one doesn't load.
+        ds::state::Writer was;
+        if (!d->nds->save_state(was, err)) {
+            LOGE("loadstate: no memory for a second console, and the game's own state failed: %s", err.c_str());
+            return false;
+        }
+        const bool wasDirty = d->nds->cart->sram_dirty();
+        detachJit();
+        d->nds.reset();
+        next = consoleWithState(state, stateLen, err, noMemory);
+        if (!next) {
+            LOGE("loadstate failed: %s (%s)", path, err.c_str());
+            d->nds = consoleWithState(was.data().data(), was.data().size(), err, noMemory);
+            if (!d->nds) {
+                LOGE("loadstate: the game didn't come back: %s", err.c_str());
+                pk_ndsd_deinit();
+                return false;
+            }
+            d->jit = attachJit(*d->nds);
+            // Its save memory is the one it had: a save still being written goes on and reaches the file as usual.
+            d->saveWrites = d->nds->cart->sram_writes();
+            if (!wasDirty) d->nds->cart->clear_sram_dirty();
+            d->saveQuiet = 0;
+            return false;
+        }
+    }
+    if (!next) {
         LOGE("loadstate failed: %s (%s)", path, err.c_str());
         return false;
     }
-    next->io.start_rtc_clock();   // the device's time again, not the state's
-    setCheats(*next);
     detachJit();
     d->nds = std::move(next);
     d->jit = attachJit(*d->nds);
@@ -783,7 +855,7 @@ bool pk_ndsd_music_start(void)
         LOGE("DSperate music: the game's state failed: %s", err.c_str());
         return false;
     }
-    if (!music.nds && !(music.nds = boot(d->romPath))) return false;
+    if (!music.nds && !(music.nds = boot(d->romPath))) return false;   // no memory for it: the caller plays it SPED-UP
     ds::NDS& n = *music.nds;
     ds::state::Reader r(w.data().data(), w.data().size());
     if (!n.load_state(r, err)) {

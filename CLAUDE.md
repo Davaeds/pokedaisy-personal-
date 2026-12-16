@@ -43,7 +43,11 @@ hosted). The site's counter counts `.so.gz` downloads apart from its public tota
 each with its reason and an optional link button. In a release a listed game plays as a plain game: the companion shows `BlockedView`
 (no picker, no BEST EFFORT, no ASK FOR SUPPORT), the activity turns off EXPAND, the field reads, the game-option patches, the makeover
 and the field items (`romBlocked`), the library tags it BLOCKED (black) and INFO says why; the site leaves it out. The support code stays.
-A new entry: its hashes, CRCs, sizes, reason (+ its
+The 3DS app and the Linux / Windows / Mac / Switch cores keep the same list: `3ds/core/pd_blocked_gen.c`, which `make gamedata` writes from
+`BlockedGames.kt` (`make gen-check` fails while it's stale). `pd_game.blocked` there turns the game's reading, EXPAND, the HUD, the quick menu,
+the makeover and the option patches off, `ui_blocked` draws the page; a new game feature in `pd_libretro.c` / `pd_session.c` that doesn't go by
+`game.cfg` checks it (`make -C 3ds test-blocked`).
+A new entry: `make gamedata` after it, its hashes, CRCs, sizes, reason (+ its
 eight translations in TrCompanion), the manual's "Games removed at their makers' request" and ROM_FEATURES' row.
 **Never announce a removed / blocked game** (the user's rule, 2026-12-03): no line about a game losing support or being removed
 or blocked in WHAT'S NEW, release notes (`releases.json`, a beta's notes too), posts, replies or any other messaging. The app's
@@ -119,6 +123,11 @@ Two of a 3DS game's tables are in its code, not an archive, and are found there 
 picture of the item archive an item draws. What the shared screens ask by id goes through hooks the session sets and clears: `OwnItemNames.lookup`,
 `itemIconLookup` (a held item's picture), `ownMoveFacts` (category, accuracy, PP, priority, the cart's description), `OwnTypeChart` (Gen 6's types and chart:
 without it the shared type lists fall back to the old games' chart, and a 3DS label like "ELECTRIC" finds no type at all).
+USE / GIVE / TAKE in a 3DS game (`N3dsBag`, pure; `N3dsSession.bagJob` runs it off the UI thread) write the party's encrypted records and the bag on the
+free field only; what an item does comes from the cart (`Gen6Items`), never a list of ours. `N3dsParty` is the CENTER, TMs and both orders the same way; a
+party slot is a place in the game's own list (`Gen6Reader.partyOrder`, changed by its SWITCH), never the record's place in memory. WILD ENCOUNTERS
+(`N3dsWild`) is a table in the field module's data, kept by the scene loop since the module is loaded again with its own bytes: check the bytes before any such write. A new write there: plan it in `N3dsBag` with a test, then headless with
+a save in the game and a reboot before a device.
 A worktree needs `local.properties` (the SDK; `pokedaisy.n3ds=false` without the Azahar submodule), the submodules (`git -c protocol.file.allow=always
 submodule update --init` clones them from the main checkout) and `test-fixtures/resources` linked from the main checkout, or the fixture tests skip quietly.
 
@@ -364,6 +373,18 @@ NINTENDO SWITCH card (`downloads.js`, a drawing of our own: `handheld`) and READ
 is one file, so the game list's SETTINGS > LICENSES carries NOTICE and every licence's text inside it
 (`linux/licenses.cmake`, devkitPro's libraries' texts in `switch/licenses/`): a library added to its link adds its text
 there and its line to NOTICE.
+
+## PS Vita port (`vita/`)
+
+A homebrew `.vpk` (`vita/README.md`) on the 3DS port's portable C (`3ds/core`, `3ds/host`, `linux/*.c`,
+`shared/src/commonMain/cpp/pk_*.c`), mGBA only, drawn with libvita2d (submodule). **It changes nothing under `3ds/`:**
+the six shared files it needs changed are copies in `vita/core/` (`pd_library*.c`) and `vita/host/` (`pd_session.c/.h`),
+built instead of the originals; no shared header is changed, the Vita's additions are in `vita/core/pd_one_screen.h`.
+A change to one of those six originals is synced into its copy by hand (`diff 3ds/core/X vita/core/X`), then
+`python3 scripts/check_vita_copies.py --synced`: `make gen-check` / CI fail until it is. Its own
+settings rows are frontend rows (`pd_host_info.front*`), kept in `ux0:data/pokedaisy/vita.ini`. Check UI changes in
+`vita/desktop/` (`pd_vita_sim`: the port over fake Sony / vita2d calls, scripted input, PNG shots). CI: the `vita` job,
+VitaSDK pinned there.
 
 ## Testing: quick by default, full runs only with the user's OK
 
@@ -1126,7 +1147,7 @@ battle overlay 167's load address in the overlay table (cart 0xA02E4); its chart
 the header's title, ARM9 offset and size). **Its code is on no per-cart list on purpose** (`DsBag`, `DsHmFree`, `ExpShare`...):
 add it to one only after trying that feature headless (WILD ENCOUNTERS and FLY were, 2026-11-29). Flags past 3,064 live in RAM banks of
 its own (`Build.flagBanks`: Johto's arrivals). **Every build moves its added code under the same header**: a `BoundlessBlack2.Build`
-each (told by its ARM9's CRC32, `buildOf`; offsets and RAM buffers its own, `gen5BoundlessConfig`); a new build gets its own row, never v1.0's offsets (and its header's ARM9 size and offset can change: v1.0.9's size 0x902A4, v1.1.0's offset 0x1D176000, `Build.arm9Size` / `arm9Offset`, the native check takes each). 1,085 species ids (the added ones 710+, National
+each (told by its ARM9's CRC32, `buildOf`; offsets and RAM buffers its own, `gen5BoundlessConfig`); a new build gets its own row, never v1.0's offsets (and its header's ARM9 size and offset can change: v1.0.9's size 0x902A4, v1.1.0's offset 0x1D176000, `Build.arm9Size` / `arm9Offset`, the native check takes each). **A build with no row is looked up in the cart** (`BoundlessFinder`, from 1.7.2: every table found once and agreeing, else not supported; PC / FLY off unless the code they call is Black 2's, `Build.calls`); `scripts/boundless_kit.py` is the same search in Python, writing a kit for 1.7.1 (`--play` runs it headless): change the two together. 1,085 species ids (the added ones 710+, National
 650 .. 1025 by its table: `speciesOf` / `nationalOf`), tables in the code it added (offsets in `BoundlessBlack2`); its DEX keeps the added
 species' bits in a buffer of its own (`Gen5ExtraDex`, bit = species id), its Town Map is one 512-wide map (Unova + Johto, places and FLY's towns read
 from the cart at start, marks on bits of their own: `markFlags`); no GUIDE; a 1 MB save melonDS picks by itself (never force Black 2's size); the
@@ -2915,7 +2936,8 @@ suspended): `.gitlab-ci.yml` runs every job on the owner's Mac, on two **protect
 executor: Android, ui-preview, iOS, the ROM tests, releases; `pokedaisy-docker`: Linux / Windows / 3DS in x86_64 images),
 each refusing all but the owner's jobs on protected refs (`scripts/gitlab_runner_check.sh` as its pre_build_script). Full CI on
 `ci/*` and tags (push a branch to `ci/<name>` to test it), only the fast checks on `main` (the tag runs everything), the
-platform jobs on `dev` when their files change, no nightly (the owner's call), no merge request pipelines. A `v<versionName>` tag from `make release` builds
+quick suite on `dev` (the owner's call, 2026-12-16: a few minutes - the generators' checks, `make test-quick`'s tests, the desktop app and its
+GB / GBA / DS cores by `scripts/ci/dev_native.sh`; never put a platform build back on `dev`), no nightly (the owner's call), no merge request pipelines. A `v<versionName>` tag from `make release` builds
 everything into the draft (`stage-files`' artifacts) and waits for the manual **PUBLISH** job (`scripts/ci/publish.sh`: R2,
 the website, the GitLab release linking to dl.pokedaisy.com); the files stay on the website, never GitLab. Job steps live in
 `scripts/ci/*.sh` (runnable by hand). No secret is stored in GitLab: the release key, `google-services.json`, build secrets

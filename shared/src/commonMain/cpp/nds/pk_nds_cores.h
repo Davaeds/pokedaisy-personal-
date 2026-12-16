@@ -39,6 +39,7 @@ static inline bool pk_nds_abi_translated(void)
     X(int, read_audio, (int16_t* out, int maxFrames), (out, maxFrames)) \
     X(void, set_audio_rate, (double rate), (rate)) \
     X(bool, flush_save, (void), ()) \
+    X(bool, save_read_only, (void), ()) \
     X(int, finish_save, (int maxFrames), (maxFrames)) \
     X(bool, save_state, (const char* path), (path)) \
     X(bool, load_state, (const char* path), (path)) \
@@ -114,6 +115,8 @@ void pk_ndsm_deinit(void);
 bool pk_ndsm_active(void);
 // GAME CLOCK: melonDS's alone (pk_nds_set_clock_offset); DSperate and BananaDS keep the device's time.
 void pk_ndsm_set_clock_offset(int64_t seconds);
+// The game's own code has crashed (pk_nds_game_crashed).
+int pk_ndsm_game_crashed(void);
 // melonDS: the console language its firmware boots the next game with (pk_nds_set_language).
 void pk_ndsm_set_language(int language);
 // DSperate's and BananaDS's: the same, in their own generated firmware (a game that reads the chip, not the RAM copy:
@@ -145,7 +148,7 @@ uint32_t pk_nds_hm_owned(void);
 // ... and a game kit's DS cart (pk_nds_field_set_kit).
 void pk_ndsb_set_kit_port(int base, const char* code, int revision, const uint32_t* words, int count);
 // ... and a game kit's Boundless Black 2 build (pk_nds_field_set_kit_arm9).
-void pk_ndsb_set_kit_arm9(uint32_t size);
+void pk_ndsb_set_kit_arm9(uint32_t size, uint32_t offset);
 // DS RESOLUTION's window goes to BananaDS too (it puts its hires frames there itself); takes the reference.
 struct ANativeWindow;
 void pk_ndsb_set_window(struct ANativeWindow* window);

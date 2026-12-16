@@ -300,6 +300,7 @@ bool pd_decode_party_mon_c(const uint8_t* raw, const struct pd_party_layout* l, 
             int n = nature ^ (raw[0x12] >> 3);
             if (n < 25) nature = n;
         }
+        if (l->natureInSheen && evs[11] >= 1 && evs[11] < 25) nature = evs[11];
         for (int i = 0; i < 6; i++) {
             m->stats.ivs[i] = (ivWord >> (5 * i)) & 31;
             m->stats.evs[i] = evs[i];

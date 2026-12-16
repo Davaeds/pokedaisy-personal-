@@ -619,6 +619,9 @@ JNIEXPORT jint JNICALL Java_com_pokedaisy_app_n3ds_N3dsNative_run(JNIEnv* env, j
     }
     {
         std::scoped_lock lock(requestMutex);
+        // A state asked for as the game ended was never taken: not the last one's answer (the app would then mark the
+        // older state as made over the save as it is now).
+        if (requestPending) requestOk = false;
         requestPending = false;
         readJob.pending = false;
         requestDone.notify_all();

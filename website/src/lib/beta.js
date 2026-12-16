@@ -39,6 +39,9 @@ export function pickBeta(list) {
   return betas.sort((a, b) => compareVersions(a.tag_name, b.tag_name)).pop() ?? null;
 }
 
+/** A games-table name without what its bracket says past the system: "X / Y (3DS, Android only)" is "X / Y (3DS)". */
+const sameGame = (game) => game.replace(/\((3DS|DS|GBC|GB),[^()]*\)$/, '($1)');
+
 const KEYS = {
   hacks: (h) => h.sha1,
   gameBoy: (g) => g.sha1,
@@ -63,14 +66,14 @@ export function betaAdditions(data, beta, version) {
   for (const map of ['titles', 'hackCodes', 'baseCodes']) {
     for (const [k, v] of Object.entries(beta[map] ?? {})) if (!(k in (data[map] ?? {}))) add[map][k] = v;
   }
-  const rowKey = (r) => `${r.game}|${r.version}`;
+  const rowKey = (r) => `${sameGame(r.game)}|${r.version}`;
   const ours = new Set(data.matrix.rows.map(rowKey));
   const theirs = new Set(beta.matrix.rows.map(rowKey));
-  const replaced = new Set(data.matrix.rows.filter((r) => !theirs.has(rowKey(r))).map((r) => r.game));
+  const replaced = new Set(data.matrix.rows.filter((r) => !theirs.has(rowKey(r))).map((r) => sameGame(r.game)));
   // Columns by name, in case the beta's table has others.
   const cols = data.matrix.columns.map((c) => beta.matrix.columns.indexOf(c));
   add.rows = beta.matrix.rows
-    .filter((r) => !ours.has(rowKey(r)) && !replaced.has(r.game))
+    .filter((r) => !ours.has(rowKey(r)) && !replaced.has(sameGame(r.game)))
     .map((r) => ({ ...r, cells: cols.map((i) => (i < 0 ? 'no' : r.cells[i])), beta: version }));
   return add;
 }

@@ -337,6 +337,96 @@ static bool small_name(struct pd_canvas *c, int x, int y, int room, const char *
   return true;
 }
 
+// How a place's name goes under the minimap, so a long one can be read whole: in the size's own font on a line, else in the
+// small one, else in the small one over two lines. Only a name too long for that is cut with dots.
+enum name_font {
+  NAME_PIXEL,  // Pixel Operator (or TEXT SIZE's), LINE apart
+  NAME_SMALL,  // SMALL_FONT
+  NAME_SMOOTH, // TEXT SIZE SMALL's: the same capitals, softened, and the letters SMALL_FONT has no drawing for
+};
+struct name_fit {
+  enum name_font font;
+  int lines;
+  size_t first, next; // the first line's bytes and where the second starts: past the space between them
+};
+#define SMALL_LINE 10
+
+static int name_width(enum name_font font, const char *t) {
+  if (font == NAME_SMALL)
+    return small_width(t);
+  const int was = pd_font_size_small();
+  if (font == NAME_SMOOTH)
+    pd_font_size_set(1);
+  const int w = pd_text_width(t);
+  pd_font_size_set(was);
+  return w;
+}
+
+static int name_room(enum name_font font, int mw) { return font == NAME_PIXEL ? mw : font == NAME_SMALL ? mw - 1 : mw - 2; }
+
+// The most of a name that fits [room], in bytes, to a space or a hyphen ("VERTANIA-" over "WALD"); the first word whole where
+// not even that fits (it's cut as it's drawn), 0 where there's nowhere to break.
+static size_t name_words(enum name_font font, const char *name, int room) {
+  char t[64];
+  size_t fit = 0;
+  for (size_t n = 1; n < sizeof t && name[n]; n++)
+    if (name[n] == ' ' || name[n - 1] == '-') {
+      memcpy(t, name, n);
+      t[n] = 0;
+      if (fit && name_width(font, t) > room)
+        break;
+      fit = n;
+    }
+  return fit;
+}
+
+// [own]: the size's own font first (the full HUD), which may take [ownLines] lines; [two]: there's room for a second one.
+static struct name_fit name_fit(const char *name, int mw, bool own, int ownLines, bool two) {
+  const enum name_font less = pd_font_size_small() || !small_text(NULL, 0, 0, name, 0, true) ? NAME_SMOOTH : NAME_SMALL;
+  for (int pass = own ? 0 : 1; pass < 2; pass++) {
+    const enum name_font font = pass ? less : NAME_PIXEL;
+    const int room = name_room(font, mw);
+    if (name_width(font, name) <= room)
+      return (struct name_fit){font, 1, strlen(name), 0};
+    size_t first = name_words(font, name, room);
+    const char *bracket = strstr(name, " (");
+    if (bracket && (size_t)(bracket - name) < first && name_width(font, bracket + 1) <= room)
+      first = (size_t)(bracket - name); // "UNDERWATER" over "(ROUTE 124)", not "124)" alone
+    if (!first || !(pass ? two : ownLines > 1))
+      continue;
+    const struct name_fit f = {font, 2, first, first + (name[first] == ' ')};
+    char t[64];
+    snprintf(t, sizeof t, "%.*s", (int)first, name);
+    if (pass || (name_width(font, t) <= room && name_width(font, name + f.next) <= room))
+      return f;
+  }
+  return (struct name_fit){less, 1, strlen(name), 0};
+}
+
+static int name_h(const struct name_fit *f) { return f->lines * (f->font == NAME_PIXEL ? LINE : SMALL_LINE); }
+
+// The name below a map whose last row is [y] - 1: the small fonts' capitals 3 rows under it, centred in TEXT SIZE SMALL.
+static void name_draw(struct pd_canvas *c, int x, int y, int mw, const char *name, const struct name_fit *f, uint32_t color,
+                      uint32_t shadow) {
+  const int room = name_room(f->font, mw), was = pd_font_size_small();
+  if (f->font == NAME_SMOOTH)
+    pd_font_size_set(1);
+  for (int i = 0; i < f->lines; i++) {
+    char t[64];
+    const char *from = i ? name + f->next : name;
+    snprintf(t, sizeof t, "%.*s", i || f->lines == 1 ? (int)sizeof t - 1 : (int)f->first, from);
+    if (f->font == NAME_PIXEL)
+      pd_text_fit(c, x, y + 1 + i * LINE, room, t, color, shadow);
+    else if (f->font == NAME_SMALL)
+      small_name(c, x, y + 3 + i * SMALL_LINE, room, t, color, shadow);
+    else {
+      const int w = pd_text_width(t);
+      pd_text_fit(c, x + 1 + (was && w < room ? (room - w) / 2 : 0), y + 3 - 5 + i * SMALL_LINE, room, t, color, shadow);
+    }
+  }
+  pd_font_size_set(was);
+}
+
 static bool shows(const struct hud *u, int part) { return !(u->st->hudHidden >> part & 1); }
 
 // ---- Mini (hud_state.mini): the libretro cores' HUD -------------------------------------------------
@@ -513,17 +603,17 @@ static void hp_bar(struct hud *u, int x, int y, int w, int hp, int maxHp) {
     f = 1;
   if (f > inner)
     f = inner;
-  uint32_t top = 0x70F8A8, main = 0x18C020;
+  uint32_t top = 0x70F8A8, fill = 0x18C020;
   if (p) {
     struct pd_hp_band band = maxHp <= 0 || hp * 2 > maxHp ? p->hpGreen : hp * 5 > maxHp ? p->hpYellow : p->hpRed;
     top = band.top;
-    main = band.main;
+    fill = band.main;
   } else if (maxHp > 0 && hp * 2 <= maxHp) {
     top = hp * 5 > maxHp ? 0xF8E038 : 0xF85838;
-    main = hp * 5 > maxHp ? 0xC8A808 : 0xA84048;
+    fill = hp * 5 > maxHp ? 0xC8A808 : 0xA84048;
   }
   pd_fill(c, x + 1, y + 1, f, 1, top);
-  pd_fill(c, x + 1, y + 2, f, 2, main);
+  pd_fill(c, x + 1, y + 2, f, 2, fill);
 }
 
 // The status chip over an icon's top (HudStatusChip): the party tab's colours.
@@ -663,20 +753,42 @@ static bool has_minimap(const struct hud *u) {
 
 static int minimap_w(int mw) { return mw + 2 * PAD; }
 #define NAME_H (small ? 10 : LINE)
-static int minimap_h(int mh, int lines) { return mh + 2 * PAD + 3 + lines * NAME_H; }
+// [lines]: the panel's least height in lines of the size's own font; a name that needs more gets it.
+static int minimap_h(int mh, int lines, const struct name_fit *f) {
+  const int least = lines * NAME_H, want = f ? name_h(f) : 0;
+  return mh + 2 * PAD + 3 + (want > least ? want : least);
+}
 
-// The region map around the player's head (HudMiniMap), mw x mh at 1x, the place's name under it ([lines]: RAILS'
-// narrow one wraps it onto two).
-static void minimap(struct hud *u, int x, int y, int mw, int mh, int lines) {
+// The place's name, with the AREA map's floor after it where that shows.
+static const char *place_name(const struct hud *u, char *buf, size_t size) {
+  const char *name = pd_mapsec_name(u->g, u->s->mapsec);
+  const struct pd_area_minimap *ar = u->h ? u->h->area : NULL;
+  if (!ar || !ar->px || !ar->floor || !*ar->floor || !name || !*name)
+    return name;
+  snprintf(buf, size, "%s %s", name, ar->floor);
+  return buf;
+}
+
+// How the place's name fits under a map [mw] wide ([lines] as minimap's; [two]: a second line may make the panel taller).
+static struct name_fit place_fit(const struct hud *u, int mw, int lines, bool two) {
+  char buf[64];
+  const char *name = place_name(u, buf, sizeof buf);
+  return name && *name ? name_fit(name, mw, !small, lines, two || lines > 1) : (struct name_fit){NAME_PIXEL, 1, 0, 0};
+}
+
+// The region map around the player's head (HudMiniMap), mw x mh at 1x, the place's name under it as [fit] says ([lines]:
+// RAILS' narrow panel always has the room of two).
+static void minimap(struct hud *u, int x, int y, int mw, int mh, int lines, const struct name_fit *fit) {
   const struct pd_map_art *a = pd_map_art(u->g);
   int page = -1, tx = 0, ty = 0;
-  const char *name = pd_mapsec_name(u->g, u->s->mapsec);
+  char named[64];
+  const char *name = place_name(u, named, sizeof named);
+  const int h = minimap_h(mh, lines, fit);
   bool has = a && pd_map_player_tile(u->g, u->s, &page, &tx, &ty) && page >= 0 && page < a->pages;
-  panel(u, x, y, minimap_w(mw), minimap_h(mh, lines));
-  hit(u, x, y, minimap_w(mw), minimap_h(mh, lines), HUD_MAP);
+  panel(u, x, y, minimap_w(mw), h);
+  hit(u, x, y, minimap_w(mw), h, HUD_MAP);
   int mx = x + PAD, my = y + PAD;
   const struct pd_area_minimap *ar = u->h ? u->h->area : NULL;
-  char floorName[64];
   if (ar && ar->px) {
     // The AREA map (HudAreaMap): the floor around the player, a metatile [cell] pixels, centred on them within the
     // floor, the floor's label after the place's name.
@@ -715,10 +827,6 @@ static void minimap(struct hud *u, int x, int y, int mw, int mh, int lines) {
           if (p != PD_MAP_CLEAR && dx >= 0 && dx < mw && dy >= 0 && dy < mh)
             pd_fill(u->c, mx + dx, my + dy, 1, 1, p & 0xFFFFFF);
         }
-    if (ar->floor && *ar->floor && name && *name) {
-      snprintf(floorName, sizeof floorName, "%s %s", name, ar->floor);
-      name = floorName;
-    }
     has = false;
   }
   if (has) {
@@ -750,25 +858,8 @@ static void minimap(struct hud *u, int x, int y, int mw, int mh, int lines) {
         }
   }
   if (name && *name) {
-    pd_clip(u->c, mx, my + mh + 1, mw, lines * NAME_H + 4);
-    if (small && lines == 1 && pd_font_size_small()) {
-      // TEXT SIZE SMALL (the 3DS): its capitals are 8 too (rows 5-12 of the cell), smoothed like the rest; 4 px in from
-      // the map's edges each side, centred when it fits.
-      const int inset = 4, room = mw - 2 * inset, tw = pd_text_width(name);
-      if (tw <= room)
-        pd_text(u->c, mx + inset + (room - tw) / 2, my + mh + 3 - 5, name, u->L->text, u->L->shadow);
-      else
-        pd_text_fit(u->c, mx + inset, my + mh + 3 - 5, room, name, u->L->text, u->L->shadow);
-    } else if (small && lines == 1 && small_name(u->c, mx, my + mh + 3, mw - 1, name, u->L->text, u->L->shadow)) {
-      // The capitals (the small font's rows 0-7) centred between the map and the panel's edge: 3 rows each side.
-    } else if (small && lines > 1 && pd_font_size_small()) {
-      // RAILS' two lines in TEXT SIZE SMALL: as the one line above, centred, NAME_H apart (LINE's 12 pushed the second
-      // line into the panel's edge, flush left under a gap: New Bark Town's TOWN on the 3DS, GitLab #4).
-      pd_text_wrap_centered(u->c, mx + 1, my + mh + 3 - 5, mw - 2, NAME_H, lines, name, u->L->text, u->L->shadow);
-    } else if (lines > 1)
-      pd_text_wrap(u->c, mx, my + mh + 1, mw, LINE, lines, name, u->L->text, u->L->shadow);
-    else
-      text(u, mx, my + mh + 1, name, u->L->text);
+    pd_clip(u->c, mx, my + mh + 1, mw, h - mh - PAD - 1);
+    name_draw(u->c, mx, my + mh, mw, name, fit, u->L->text, u->L->shadow);
     pd_unclip(u->c);
   }
 }
@@ -1222,8 +1313,15 @@ static void corners(struct hud *u, bool swapped) {
     return;
   }
   int R = u->x1, H = u->c->h, mw = sizes->mapW, mh = sizes->mapH;
-  if (u->map)
-    minimap(u, R - EDGE - minimap_w(mw), swapped ? H - EDGE - minimap_h(mh, 1) : EDGE, mw, mh, 1);
+  if (u->map) {
+    // A second line for a long name only where the windows on that side leave it the room.
+    int colH = 0;
+    for (int i = 0; i < PIECES; i++)
+      colH += piece_on(u, BOTTOM_UP[i]) ? piece_h(u, BOTTOM_UP[i], false) + GAP : 0;
+    const struct name_fit two = {NAME_SMALL, 2, 0, 0};
+    const struct name_fit fit = place_fit(u, mw, 1, minimap_h(mh, 1, &two) + colH + 2 * EDGE <= H);
+    minimap(u, R - EDGE - minimap_w(mw), swapped ? H - EDGE - minimap_h(mh, 1, &fit) : EDGE, mw, mh, 1, &fit);
+  }
   if (u->partyN)
     party_row(u, u->x0 + EDGE, H - EDGE - party_height(u));
   int cw = column_w(u, BOTTOM_UP, PIECES, false);
@@ -1242,7 +1340,7 @@ static void rails(struct hud *u) {
   int x = W - side + 2, w = side - 4, inner = w - 2 * PAD, colH = 0;
   for (int i = 0; i < PIECES; i++)
     colH += piece_on(u, BOTTOM_UP[i]) ? piece_h(u, BOTTOM_UP[i], true) + GAP : 0;
-  if (party_column_h(u) + 4 > H || (u->map ? minimap_h(inner, 2) + GAP : 0) + colH + 4 > H) {
+  if (party_column_h(u) + 4 > H || (u->map ? minimap_h(inner, 2, NULL) + GAP : 0) + colH + 4 > H) {
     compact(u); // a picture too small for the rails (LARGE)
     return;
   }
@@ -1251,9 +1349,16 @@ static void rails(struct hud *u) {
     pw = pw > want ? pw : want;
     party_column(u, 2, (H - party_column_h(u)) / 2, pw);
   }
-  if (u->map)
-    minimap(u, x, 2, inner, inner, 2);
+  if (u->map) {
+    const struct name_fit fit = place_fit(u, inner, 2, true);
+    minimap(u, x, 2, inner, inner, 2, &fit);
+  }
   column(u, BOTTOM_UP, PIECES, true, x, w, 0, H - 2, true);
+}
+
+static void dock_minimap(struct hud *u) {
+  const struct name_fit fit = place_fit(u, 80, 1, true);
+  minimap(u, u->c->w - EDGE - minimap_w(80), EDGE, 80, 52, 1, &fit);
 }
 
 // DOCK: the party, balls, REPEL and buttons in one bar along the bottom, the minimap top right; CORNERS where
@@ -1268,7 +1373,7 @@ static void dock(struct hud *u) {
       inner += parts[i] + (shown++ ? 2 * 3 + 1 : 0); // a divider between, 3 each side
   if (!shown) {
     if (u->map)
-      minimap(u, W - EDGE - minimap_w(80), EDGE, 80, 52, 1);
+      dock_minimap(u);
     return;
   }
   int contentH = u->partyN ? TILE_H + party_tag_height(u) : 0;
@@ -1280,7 +1385,7 @@ static void dock(struct hud *u) {
     return;
   }
   if (u->map)
-    minimap(u, W - EDGE - minimap_w(80), EDGE, 80, 52, 1);
+    dock_minimap(u);
   int x = (W - barW) / 2, y = H - EDGE - barH, mid = y + barH / 2;
   panel(u, x, y, barW, barH);
   x += 5;
@@ -1498,11 +1603,12 @@ void hud_ds_minimap_parts(struct pd_canvas *c, const struct pd_settings *st, con
   const int w = sizes->mapW, mh = sizes->mapH;
   struct hud u = {.c=c, .x1=c->w, .out=out, .L=hud_ink(st->hudLook)};
   const int x=c->w-EDGE-minimap_w(w), y=EDGE;
-  panel(&u,x,y,minimap_w(w),minimap_h(mh,1));
-  hit(&u,x,y,minimap_w(w),minimap_h(mh,1),HUD_MAP);
+  const struct name_fit fit = name_fit(name, w, !h->compact, 1, true);
+  const int height = minimap_h(mh, 1, &fit);
+  panel(&u,x,y,minimap_w(w),height);
+  hit(&u,x,y,minimap_w(w),height,HUD_MAP);
   draw(c,x+PAD,y+PAD,w,mh);
-  if (!h->compact || !small_name(c, x + PAD, y + PAD + mh + 3, w + PAD, name, u.L->text, u.L->shadow))
-    pd_text_fit(c,x+PAD,y+PAD+mh+1,w,name,u.L->text,u.L->shadow);
+  name_draw(c, x + PAD, y + PAD + mh, w, name, &fit, u.L->text, u.L->shadow);
 }
 
 int hud_compact_map_width(void) { return COMPACT_SIZES.mapW + 2 * COMPACT_SIZES.pad; }
