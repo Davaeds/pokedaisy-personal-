@@ -1635,6 +1635,10 @@ them: landed on Route 405's pond surfing and taken off from it headless.
 gWildMonHeaders (0x08ACED20) keep vanilla's shape, 20-byte headers over 12 grass / 5 surfing / 5 rock smash / 10 rod slots.
 Played with `romblocks` and `Pin.toText()`: a grass pin met on Route 401, a surfing one on Route 405.
 
+**PLAYER LOOK.** None: its hero is its own drawing. `PlayerLook.scan` finds none of Ruby's hero sheets, bikes, surfing or map
+head in it (only shared palettes), so there's nothing to dress and no hero of its to lend; RIVAL LOOK goes with it, and TEXT LOOK
+has no Ruby style. FOLLOWER needs none of that (any GBA game with field reads) and was drawn headless.
+
 **NEXT BOSS.** Its gTrainers' LEADER (25), ELITE FOUR (24) and CHAMPION (32) classes, ordered by their teams' levels. Each
 leader's `trainerbattle` is followed by Ruby's `setflag FLAG_BADGE0n_GET` in the first region; its Elite Four scripts set
 Ruby's 0x4DD..0x4E0. The second region's leaders set no badge flag of Ruby's, so they count as beaten by their trainer flag

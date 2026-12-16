@@ -2140,7 +2140,9 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     20-byte headers with 12 grass, 5 surfing, 5 rock smash and 10 rod slots; played headless through `romblocks` with
     `Pin.toText()`: Route 401's 1% grass Pokemon met on two pinned walks (the same walk unpinned met a slot-0 one), Route 405's
     1% surfing Pokemon met surfing; the rods and rock smash weren't played. It drops at a wild battle's start by the battle's
-    flags (the battle fixture reads as wild) and on another map, the app's own rules. Left off: the trainer card (none for Ruby / Sapphire here yet), PLAYER LOOK (its hero
-    graphics aren't checked) and the save editor (`NOT_RETAIL_SAVES`, as the first
-    build: its species aren't Ruby's). Its area-map row was scanned into `gamedata/gen3/area_maps.toml` by hand, as Royal
+    flags (the battle fixture reads as wild) and on another map, the app's own rules. FOLLOWER: as on any GBA game with field
+    reads, drawn headless walking behind the player. Left off: the trainer card (none for Ruby / Sapphire here yet), PLAYER
+    LOOK and RIVAL LOOK (its hero is its own art: none of Ruby's hero sheets, bike, surf or map-head pictures is in it, so
+    there's nothing to dress, and PLAYER LOOK knows no hero of its to lend), TEXT LOOK (FireRed's and Emerald's only, never
+    Ruby's) and the save editor (`NOT_RETAIL_SAVES`, as the first build: its species aren't Ruby's). Its area-map row was scanned into `gamedata/gen3/area_maps.toml` by hand, as Royal
     Sapphire's (a full `--scan` rewrites the file).

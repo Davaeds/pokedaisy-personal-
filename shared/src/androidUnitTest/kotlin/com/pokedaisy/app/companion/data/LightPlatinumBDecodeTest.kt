@@ -205,6 +205,16 @@ class LightPlatinumBDecodeTest {
         assertTrue(WildPin.endsNow(wasBattling = false, battling = true) { flags })
     }
 
+    @Test
+    fun `its hero is its own art, so PLAYER LOOK has nothing of Ruby's to dress`() {
+        val f = java.io.File(RETAIL_ROM_DIR + ROM).takeIf { it.isFile } ?: return assumeTrue("no Light Platinum ROM", false)
+        // None of Ruby's hero sheets (walking, bikes, surfing, the map head) is in it: no look can be put on.
+        val scan = PlayerLook.scan(f.readBytes())
+        assertEquals(emptySet<LookChar>(), scan.chars)
+        assertTrue(scan.hitsOf(LookChar.RS_BRENDAN, LookPart.RS_NORMAL).isEmpty())
+        assertTrue(scan.hitsOf(LookChar.RS_MAY, LookPart.RS_NORMAL).isEmpty())
+    }
+
     private companion object {
         const val ROM = "Pokemon Light Platinum (Light Platinum+) (Alt 1).gba"
     }
