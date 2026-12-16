@@ -57,7 +57,7 @@ The `SPEED OPTIONS` page:
 | `LOOK AROUND` | **`ON`**, `OFF` | Only with `ASPECT` on `EXPAND`: the right stick moves the view. | [Screen](screen.md) |
 | `DISPLAY OPTIONS` | a page | `STATUS BAR`, `SHADERS`, `OVERLAY`, `CAMERA NOTCH` (on a screen with a camera in it), `LIGHT COMPANION` and, on a phone, `COMPANION`; see the next table. | [Screen](screen.md) |
 | `FPS / CPU` | `ON`, **`OFF`** | Frames per second and the app's CPU use in the game's corner. Tap it for more. | [Screen](screen.md) |
-| `SPEED ON SCREEN` | **`ON`**, `OFF` | The game's speed in its corner whenever it isn't `1x`: `FF` and its speed in gold while fast-forward is on, else the speed itself (`2x`, `0.5x`). | [Screen](screen.md) |
+| `SPEED ON SCREEN` | `ON`, **`OFF`** | The game's speed in its corner whenever it isn't `1x`: `FF` and its speed in gold while fast-forward is on, else the speed itself (`2x`, `0.5x`). | [Screen](screen.md) |
 
 The `DISPLAY OPTIONS` page:
 

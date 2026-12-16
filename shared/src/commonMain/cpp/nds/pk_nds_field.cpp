@@ -4,6 +4,7 @@
 // (linux/dsperate/); the one read of melonDS itself, pk_nds_bg3_tiles, is in pk_nds_field_gpu.cpp.
 
 #include "pk_nds_field.h"
+#include "pk_nds_code_settle.h"
 #include "pk_nds_ports_gen.h"
 
 #include <stddef.h>
@@ -1654,7 +1655,9 @@ bool pk_nds_exp_share_tick(const PkNdsFieldGame* g, int mode, uint32_t mask, boo
         ours &= now == e->sites[k].patched;
     }
     (void) patched;
-    if (mode == 2 && orig) {
+    const uint32_t first = e->sites[0].addr, length = e->sites[e->n - 1].addr + 2 - first;
+    if (mode != 2 || !orig) pk_nds_settle::forget(first);
+    if (mode == 2 && orig && pk_nds_settle::settled(first, length, read32)) {
         for (int k = 0; k < e->n; k++) write16(e->sites[k].addr, e->sites[k].patched);
         ours = true;
     } else if (mode != 2 && ours) {
@@ -1721,7 +1724,14 @@ int pk_nds_level_cap_tick(const PkNdsFieldGame* g, int cap, int written, uint32_
             if (e->sites[k].arm9 && r16(e->sites[k].addr) != (c ? capValue(e->sites[k], c) : e->sites[k].orig)) return false;
         return true;
     };
-    if (cap && (orig || (ours && written != cap)) && (arm9Ok(0) || (written && arm9Ok(written)))) {
+    // The game's own code there: only once it's unpacked (pk_nds_code_settle.h), every place of it.
+    bool ready = true;
+    for (int k = 0; k < e->n; k++) {
+        if (e->sites[k].arm9) continue;
+        if (cap && orig) ready &= pk_nds_settle::settled(e->sites[k].addr, 2, read32);
+        else pk_nds_settle::forget(e->sites[k].addr);
+    }
+    if (cap && ((orig && ready) || (ours && written != cap)) && (arm9Ok(0) || (written && arm9Ok(written)))) {
         for (int k = 0; k < e->n; k++) write16(e->sites[k].addr, capValue(e->sites[k], cap));
         return cap;
     }
@@ -1775,6 +1785,8 @@ bool pk_nds_always_catch_tick(const PkNdsFieldGame* g, bool on, uint32_t (*read3
     auto r16 = [&](uint32_t a) { return (uint16_t) (read32(a & ~3u) >> ((a & 2) * 8)); };
     if (r16(e->bne + e->guardOff) != e->guard || r16(e->bne - 2) != CATCH_CMP || r16(e->bne + 2) != e->movs) return false;
     const uint16_t now = r16(e->bne);
+    if (!on || now != e->bneOrig) pk_nds_settle::forget(e->bne);
+    else if (!pk_nds_settle::settled(e->bne, 2, read32)) return false;
     if (on && now == e->bneOrig) write16(e->bne, THUMB_NOP);
     else if (!on && now == THUMB_NOP) write16(e->bne, e->bneOrig);
     return on && (now == e->bneOrig || now == THUMB_NOP);
@@ -1821,6 +1833,8 @@ bool pk_nds_low_hp_quiet_tick(const PkNdsFieldGame* g, bool quiet, uint32_t (*re
             if (r16(x.cmp - 6) != QUIET4_MOVS || r16(x.cmp - 8) != QUIET4_LSRS || r16(x.cmp + 2) != QUIET4_BNE
                 || r16(x.cmp + 4) != QUIET4_ADDS) return false;
             const uint16_t now = r16(x.cmp);
+            if (!quiet || now != QUIET4_CMP) pk_nds_settle::forget(x.cmp);
+            else if (!pk_nds_settle::settled(x.cmp, 2, read32)) return false;
             if (quiet && now == QUIET4_CMP) write16(x.cmp, QUIET_OURS);
             else if (!quiet && now == QUIET_OURS) write16(x.cmp, QUIET4_CMP);
             return quiet && (now == QUIET4_CMP || now == QUIET_OURS);
@@ -1830,6 +1844,8 @@ bool pk_nds_low_hp_quiet_tick(const PkNdsFieldGame* g, bool quiet, uint32_t (*re
     if (r16(e->cmp - 0x14) != QUIET_CMP4 || r16(e->cmp - 0x08) != QUIET_LDR || r16(e->cmp + 2) != QUIET_BNE
         || r16(e->cmp + 4) != QUIET_MOVS) return false;
     const uint16_t now = r16(e->cmp);
+    if (!quiet || now != QUIET_CMP) pk_nds_settle::forget(e->cmp);
+    else if (!pk_nds_settle::settled(e->cmp, 2, read32)) return false;
     if (quiet && now == QUIET_CMP) write16(e->cmp, QUIET_OURS);
     else if (!quiet && now == QUIET_OURS) write16(e->cmp, QUIET_CMP);
     return quiet && (now == QUIET_CMP || now == QUIET_OURS);
@@ -1878,6 +1894,8 @@ bool pk_nds_easy_fishing_tick(const PkNdsFieldGame* g, bool on, uint32_t (*read3
     for (const FishGuard& k : e->guards) if (r16(e->branch + k.off) != k.value) return false;
     if (g->gen == 5 && r16(e->branch + 8) != FISH_ADD_R6) return false;
     const uint16_t now = r16(e->branch);
+    if (!on || now != e->orig) pk_nds_settle::forget(e->branch);
+    else if (!pk_nds_settle::settled(e->branch, 2, read32)) return false;
     if (on && now == e->orig) write16(e->branch, e->ours);
     else if (!on && now == e->ours) write16(e->branch, e->orig);
     return on && (now == e->orig || now == e->ours);
@@ -1909,6 +1927,8 @@ bool pk_nds_field_poison_quiet_tick(const PkNdsFieldGame* g, bool quiet, uint32_
     if (r16(e->beq - 2) != POISON_CMP || r16(e->beq + 2) != POISON_MOVS || r16(e->beq + 4) != POISON_POP
         || r16(e->beq - 8) != POISON_ANDS) return false;
     const uint16_t now = r16(e->beq);
+    if (!quiet || now != POISON_BEQ) pk_nds_settle::forget(e->beq);
+    else if (!pk_nds_settle::settled(e->beq, 2, read32)) return false;
     if (quiet && now == POISON_BEQ) write16(e->beq, THUMB_NOP);
     else if (!quiet && now == THUMB_NOP) write16(e->beq, POISON_BEQ);
     return quiet && (now == POISON_BEQ || now == THUMB_NOP);

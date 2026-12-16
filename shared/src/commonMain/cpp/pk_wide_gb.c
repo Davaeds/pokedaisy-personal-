@@ -1870,6 +1870,12 @@ static void gbBattleSlide(const uint32_t* frame, uint32_t* out, struct PkWideVie
     }
 }
 
+/** Your HUD is up: on from your first Pokémon to the battle's end, but while your own move runs. */
+static bool gbMineUp(void) {
+    for (int t = 0; t < 5; t++) if (gbHudMine[t] >= 0) return true;
+    return false;
+}
+
 /** Your trainer leaving at a battle's start: the game redraws the picture a tile further left each step (no scroll), so
  * what passes the frame's left edge is gone and it vanished there, in the middle of the view. The picture as it stood is
  * kept (gbOutSnap) and, while the frame shows it moved left by whole tiles, drawn from that copy instead, moved further
@@ -1882,9 +1888,7 @@ static uint32_t gbOutSnap[GBH * GBW];
 static bool gbOutHave, gbOutGoing;   // a copy; the picture is leaving (the copy frozen as it stood)
 
 static void gbPicOut(const uint32_t* frame, uint32_t* out, struct PkWideView v, uint32_t alpha) {
-    bool mine = false;
-    for (int t = 0; t < 5; t++) mine = mine || gbHudMine[t] >= 0;
-    if (mine || !(gbLcdc & 0x80)) {
+    if (gbMineUp() || !(gbLcdc & 0x80)) {
         gbOutHave = gbOutGoing = false;
         return;
     }
@@ -1946,14 +1950,16 @@ static void gbPicOut(const uint32_t* frame, uint32_t* out, struct PkWideView v, 
 /** The foe trainer leaving to the right at a trainer battle's start, as gbPicOut does for yours: the game redraws the
  * picture a tile further right each step and it vanished at the frame's right edge. Both generations redraw a step over
  * two frames (some tile rows, then the rest), so each tile row is matched on its own and the whole copy drawn at the
- * furthest (a row already off the screen matches no further than the picture went). Only before the foe's HUD is up. */
+ * furthest (a row already off the screen matches no further than the picture went). Only before either HUD is up: the
+ * foe's is off too while the foe's own move runs, and one that redraws its picture (GROWTH, CURSE, SPIKES, RAPID SPIN)
+ * read as a trainer leaving and the foe was gone for a moment. */
 #define GB_FOE_Y1 56              // the picture's seven tile rows
 #define GB_FOE_X0 96              // right of the foe's HUD
 static uint32_t gbFoeSnap[GB_FOE_Y1 * GBW];
 static bool gbFoeHave, gbFoeGoing;
 
 static void gbFoeOut(const uint32_t* frame, uint32_t* out, struct PkWideView v, uint32_t alpha) {
-    if (gbHudFoe || !(gbLcdc & 0x80)) {
+    if (gbHudFoe || gbMineUp() || !(gbLcdc & 0x80)) {
         gbFoeHave = gbFoeGoing = false;
         return;
     }
@@ -2116,10 +2122,17 @@ static void gbFoeIn(uint32_t* out, struct PkWideView v, uint32_t alpha) {
 static uint8_t gbSprite[GBH * GBW];
 static bool gbSpriteAny;
 
+/** How far line Y's own scroll is from the frame's: a move that makes the picture wobble (a WATER GUN, a CONFUSION) scrolls
+ * each line apart, so a HUD's last row can show a line or two past its own place. 0 under a window, which doesn't wobble. */
+static inline int gbLineOff(int Y) {
+    int d = gbSrcY == gbScy && !(gbWinPart && Y >= gbWinY) ? (int8_t) (uint8_t) (gbLineScy[Y] - gbScy) : 0;
+    return d < -GB_SHAKE_MAX || d > GB_SHAKE_MAX ? 0 : d;
+}
+
 /** The BG's (or the window's) pixel at frame (X, Y), as the registers and VRAM have it now. */
 static uint32_t gbBgPx(int X, int Y, uint32_t alpha) {
     bool win = gbWinPart && Y >= gbWinY && X >= gbWinX;
-    int mx = win ? X - gbWinX : gbSrcX + X, my = win ? Y - gbWinY : gbSrcY + Y;
+    int mx = win ? X - gbWinX : gbSrcX + X, my = win ? Y - gbWinY : gbSrcY + Y + gbLineOff(Y);
     int at = (win ? gbWinBase : gbMapBase) + ((my >> 3) & 31) * 32 + ((mx >> 3) & 31);
     uint8_t attr = gbCgb ? gbVram[0x2000 + at] : 0;
     int px = mx & 7, py = my & 7;
@@ -2161,6 +2174,12 @@ static void gbShiftRun(const uint32_t* frame, int Y, uint32_t* row, struct PkWid
     for (int X = a; X < b; X++) if (X + dx - v.x >= 0 && X + dx - v.x < v.w) row[X + dx - v.x] = gbHudPx(frame, X, Y);
 }
 
+/** Whether frame line Y shows a row of the foe's HUD. */
+static inline bool gbFoeHudLine(int Y) {
+    int r = Y + gbBoxDy + gbLineOff(Y);
+    return r >= 0 && r < GB_FOE_ROWS;
+}
+
 static void gbBattleLayout(const uint32_t* frame, uint32_t* out, struct PkWideView v) {
     int left = -v.x, right = v.x + v.w - GBW;   // the margins, in pixels
     int inset = v.w * 11 / 128;                 // a box's corner from the view's side (FireRed's ~8.6%)
@@ -2173,16 +2192,16 @@ static void gbBattleLayout(const uint32_t* frame, uint32_t* out, struct PkWideVi
     if (hudMoves) gbFindSprites(frame);
     if (gbHudFoe && foeShift > 0) {
         // The foe's HUD, out to the left and a tile down from the top edge (over the frame's empty rows 32-39 there).
-        // In a shake its rows are gbBoxDy off and it shakes along.
-        int y0 = -gbBoxDy, x0 = -gbBoxDx;
-        for (int Y = y0; Y < y0 + GB_FOE_ROWS; Y++)
+        // In a shake its rows are gbBoxDy off and it shakes along; in a wobble each line goes by its own (gbLineOff).
+        int x0 = -gbBoxDx, y1 = GB_FOE_ROWS + 2 * GB_SHAKE_MAX;
+        for (int Y = 0; Y < y1; Y++)
             for (int X = x0; X < x0 + GB_FOE_COLS; X++)
-                if (Y >= 0 && Y < GBH && X >= 0 && X < GBW && Y - v.y >= 0 && Y - v.y < v.h && X - v.x >= 0 && X - v.x < v.w)
+                if (gbFoeHudLine(Y) && X >= 0 && X < GBW && Y - v.y >= 0 && Y - v.y < v.h && X - v.x >= 0 && X - v.x < v.w)
                     out[(Y - v.y) * v.w + X - v.x] = gbFillRow[Y] | alpha;
-        for (int Y = y0; Y < y0 + GB_FOE_ROWS; Y++)
+        for (int Y = 0; Y < y1; Y++)
             for (int X = x0; X < x0 + GB_FOE_COLS; X++) {
                 int i = X - foeShift - v.x, j = Y + GB_FOE_DROP - v.y;
-                if (Y >= 0 && Y < GBH && X >= 0 && X < GBW && i >= 0 && i < v.w && j >= 0 && j < v.h)
+                if (gbFoeHudLine(Y) && X >= 0 && X < GBW && i >= 0 && i < v.w && j >= 0 && j < v.h)
                     out[j * v.w + i] = gbHudPx(frame, X, Y);
             }
     }
@@ -2193,7 +2212,7 @@ static void gbBattleLayout(const uint32_t* frame, uint32_t* out, struct PkWideVi
         uint32_t* row = out + j * v.w;
         uint32_t fill = gbFillRow[Y] | alpha;
         gbBoxPxY = Y;
-        int t = gbBoxTileRow(Y) - 7;
+        int t = gbBoxTileRow(Y + gbLineOff(Y)) - 7;   // the tile row this line shows, a wobble's line by its own scroll
         if (t >= 0 && t < 5 && gbHudMine[t] >= 0 && myShift > 0)
             gbShiftRun(frame, Y, row, v, gbHudMine[t] * GB_TILE - gbBoxDx < 0 ? 0 : gbHudMine[t] * GB_TILE - gbBoxDx, GBW, myShift, fill);
         // Each side only while the frame's edge tile is inside the view: looking around can put it past the view's

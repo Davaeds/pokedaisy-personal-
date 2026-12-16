@@ -652,9 +652,10 @@ class Prefs(
         get() = p.getBoolean("avoid_notch", false)
         set(v) = p.edit().putBoolean("avoid_notch", v).apply()
 
-    /** SETTINGS > SPEED ON SCREEN: the game's speed in its corner while it isn't 1x (FF, GAME SPEED, a scene's speed). */
+    /** SETTINGS > SPEED ON SCREEN: the game's speed in its corner while it isn't 1x (FF, GAME SPEED, a scene's speed).
+     * Off until picked: on by itself in 1.7.2 beta 1, it read as stuck on the screen. */
     var showSpeed: Boolean
-        get() = p.getBoolean("show_speed", true)
+        get() = p.getBoolean("show_speed", false)
         set(v) = p.edit().putBoolean("show_speed", v).apply()
 
     /** When each NEW-tagged feature was first seen (companion.NewFeatures), by id: "id:millis,id:millis". */

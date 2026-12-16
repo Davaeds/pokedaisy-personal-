@@ -437,7 +437,7 @@ Tap the readout to open a longer panel with frame times, late frames, the screen
 
 ## SPEED ON SCREEN
 
-`SPEED ON SCREEN` puts the game's speed in its top-left corner whenever it isn't running at `1x`: `FF` and its speed in gold while fast-forward is on, or the speed itself (`2x`, `0.5x`) when `GAME SPEED` or a scene's speed has changed it. At `1x` nothing shows, and with `FPS / CPU` on it sits under that readout. It's on unless you turn it off, in the `GAME SCREEN` group.
+`SPEED ON SCREEN` puts the game's speed in its top-left corner whenever it isn't running at `1x`: `FF` and its speed in gold while fast-forward is on, or the speed itself (`2x`, `0.5x`) when `GAME SPEED` or a scene's speed has changed it. At `1x` nothing shows, and with `FPS / CPU` on it sits under that readout. It's off until you turn it on, in the `GAME SCREEN` group.
 
 ## In game: the game's colors
 

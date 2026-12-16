@@ -2518,7 +2518,12 @@ class EmulatorEngine(
             MgbaCore.pkNdsCheats(w.words, w.lengths)
         } else MgbaCore.pkCheatsApply(text)
         if (n < 0) Log.w("pokedaisy", "cheats didn't load")
-        else if (text.isNotEmpty()) Log.i("pokedaisy", "cheats loaded: $n")
+        else if (text.isNotEmpty()) {
+            Log.i("pokedaisy", "cheats loaded: $n")
+            // Which codes, for a bug report: one made for another version of the game can hang it (never their names: the player's words).
+            val codes = text.lineSequence().map { it.trim() }.filter { CHEAT_LINE.matches(it) }.toList()
+            Log.i("pokedaisy", "cheat codes: ${codes.take(24).joinToString(", ")}${if (codes.size > 24) " ... (${codes.size})" else ""}")
+        }
         runCatching { RetroAchievements.setCheatsActive(n > 0 || builtInCheats.isNotEmpty()) }
     }
 
@@ -2763,6 +2768,8 @@ class EmulatorEngine(
     }
 
     internal companion object {
+        /** A line of a cheat that's a code (GameShark / Action Replay / CodeBreaker), not its name or a setting. */
+        private val CHEAT_LINE = Regex("[0-9A-Fa-f]{8}[ :+-]?[0-9A-Fa-f]{4}(?:[0-9A-Fa-f]{4})?")
         /** DAY AND NIGHT's ease: per frame, of 256 (a full night's dimming in about half a second). */
 
         /** The last loop started on the native core, by any engine (there's one core, `g` in pokedaisy_jni.c). */

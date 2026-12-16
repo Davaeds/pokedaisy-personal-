@@ -4,13 +4,15 @@
 #   2. melonds-pokedaisy-mmap.patch: custom-deleter / MAP_PRIVATE mmap ROM backing in NDSCart::CartCommon plus
 #      unpadded ROM bounds validation (ParseROM, SetupDirectBoot, DecryptSecureArea, Checksum, wrapped zero-fill).
 #   3. melonds-pokedaisy-metal.patch: match GL_INT vertex attribute 3 to `in ivec3 vPolygonAttr` for ANGLE Metal.
+#   4. melonds-pokedaisy-jit.patch: a crashed game jumping into memory with no code no longer takes the app with it.
 # Each patch is checked and applied independently at configure time so clean checkouts, checkouts with only the base
 # or base+mmap patches pre-applied, and already-upgraded checkouts all configure cleanly.
 #   include(.../apply_melonds_patch.cmake) after setting MELONDS_DIR
 set(PK_MELONDS_PATCHES
     "${CMAKE_CURRENT_LIST_DIR}/melonds-pokedaisy.patch"
     "${CMAKE_CURRENT_LIST_DIR}/melonds-pokedaisy-mmap.patch"
-    "${CMAKE_CURRENT_LIST_DIR}/melonds-pokedaisy-metal.patch")
+    "${CMAKE_CURRENT_LIST_DIR}/melonds-pokedaisy-metal.patch"
+    "${CMAKE_CURRENT_LIST_DIR}/melonds-pokedaisy-jit.patch")
 
 # A checkout that carries an older version of a patch (one changed since it was applied) is neither patched nor
 # patchable: put back every file the patches touch (a file one adds is removed) and apply them all again, in order.

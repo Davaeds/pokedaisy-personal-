@@ -90,6 +90,11 @@ class TouchInputWindows(private val anchor: View, private val tracker: TouchPres
     private var token: IBinder? = null
     private var model: TouchHitModel? = null
     private var on = false
+    private var rects: List<Rect> = emptyList()
+    private var context: Context = padContext
+    private var atX = 0
+    private var atY = 0
+    private var stale = false   // a window with a finger in it is still where its button was
     private val xs = FloatArray(MAX_FINGERS)
     private val ys = FloatArray(MAX_FINGERS)
     private val onStick = BooleanArray(MAX_FINGERS)
@@ -102,6 +107,8 @@ class TouchInputWindows(private val anchor: View, private val tracker: TouchPres
         val stick = BooleanArray(MAX_FINGERS)
         private var stickIds = 0 // a bit per pointer id (0-31)
         var n = 0
+        /** A finger is down in it (from its first to its last): it keeps its place until then ([matchPads]). */
+        var busy = false
 
         init { setWillNotDraw(true) }
 
@@ -112,7 +119,7 @@ class TouchInputWindows(private val anchor: View, private val tracker: TouchPres
             if (BuildConfig.DEBUG && (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN)) {
                 Log.d("pokedaisy/touch", "press after ${android.os.SystemClock.uptimeMillis() - e.eventTime} ms")
             }
-            if (action == MotionEvent.ACTION_DOWN) stickIds = 0
+            if (action == MotionEvent.ACTION_DOWN) { stickIds = 0; busy = true }
             if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
                 val i = e.actionIndex
                 val bit = 1 shl e.getPointerId(i)
@@ -129,7 +136,10 @@ class TouchInputWindows(private val anchor: View, private val tracker: TouchPres
                     n++
                 }
             }
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) busy = false
             fingersChanged()
+            // The buttons moved under this finger: its window goes where it's wanted now.
+            if (!busy && stale) handler.post { if (stale) place() }
             return true
         }
     }
@@ -209,29 +219,46 @@ class TouchInputWindows(private val anchor: View, private val tracker: TouchPres
     private fun apply(token: IBinder?, model: TouchHitModel?, rects: List<Rect>, x: Int, y: Int, on: Boolean,
                       manager: WindowManager, context: Context) {
         this.model = model
+        this.rects = rects
+        this.context = context
+        val moved = x != atX || y != atY || on != this.on
+        atX = x; atY = y
         if (manager !== wm || token != this.token) {
             removeAll()
             wm = manager
             this.token = token
-            if (token != null) for (r in rects) add(Pad(context, Rect(r)), token, x, y, on)
-        } else if (token != null) {
-            // The windows the controls have are moved, and only the difference added or removed: every window added hands
-            // the system new binders, and remaking them all whenever a reach moved (a DS battle's strip, every few frames)
-            // passed Android 15's limit, which ends the app (a bug report, 1.7.1-beta.4: Black 2 on a Xiaomi closed twice
-            // mid-battle, "EXCESSIVE BINDER OBJECTS: Too many Binders sent to SYSTEM").
-            while (pads.size > rects.size) runCatching { wm.removeViewImmediate(pads.removeAt(pads.lastIndex)) }
-            for ((i, r) in rects.withIndex()) {
-                if (i >= pads.size) { add(Pad(context, Rect(r)), token, x, y, on); continue }
-                val pad = pads[i]
-                if (pad.rect != r) { pad.rect.set(r); pad.n = 0 }
-                runCatching { wm.updateViewLayout(pad, params(pad.rect, token, x, y, on)) }
+        }
+        val wasOn = this.on
+        this.on = on
+        place(moved)
+        // Letting go of the game's buttons when the drawn pad takes over (a finger still down was ours).
+        if (wasOn && !on) { pads.forEach { it.n = 0 }; tracker.update(TouchPressTracker.SOURCE_WINDOWS, TouchHits.NONE) }
+    }
+
+    /**
+     * The windows where [rects] wants them. The ones the controls have are moved, and only the difference added or removed:
+     * every window added hands the system new binders, and remaking them all whenever a reach moved (a DS battle's strip,
+     * every few frames) passed Android 15's limit, which ends the app (a bug report, 1.7.1-beta.4: Black 2 on a Xiaomi closed
+     * twice mid-battle, "EXCESSIVE BINDER OBJECTS: Too many Binders sent to SYSTEM"). A window with a finger in it stays put
+     * until the finger lifts ([matchPads], [stale]). [moved]: the controls themselves moved, or their windows turned on / off.
+     */
+    private fun place(moved: Boolean = false) {
+        val token = token ?: return
+        val match = matchPads(pads.map { it.rect }, pads.map { it.busy }, rects)
+        stale = match.waiting
+        val had = pads.toList()
+        for ((i, pad) in had.withIndex()) {
+            val to = match.to[i]
+            when {
+                to == MATCH_REMOVE -> { runCatching { wm.removeViewImmediate(pad) }; pads -= pad }
+                to >= 0 && pad.rect != rects[to] -> {
+                    pad.rect.set(rects[to])
+                    runCatching { wm.updateViewLayout(pad, params(pad.rect, token, atX, atY, on)) }
+                }
+                moved -> runCatching { wm.updateViewLayout(pad, params(pad.rect, token, atX, atY, on)) }
             }
         }
-        if (this.on != on) {
-            this.on = on
-            // Letting go of the game's buttons when the drawn pad takes over (a finger still down was ours).
-            if (!on) { pads.forEach { it.n = 0 }; tracker.update(TouchPressTracker.SOURCE_WINDOWS, TouchHits.NONE) }
-        }
+        for (r in match.add) add(Pad(context, Rect(rects[r])), token, atX, atY, on)
     }
 
     private fun add(pad: Pad, token: IBinder, x: Int, y: Int, on: Boolean) {
@@ -276,6 +303,34 @@ class TouchInputWindows(private val anchor: View, private val tracker: TouchPres
 
     companion object {
         private const val MAX_FINGERS = 10
+        const val MATCH_KEEP = -1
+        const val MATCH_REMOVE = -2
+
+        /** What [matchPads] found: per window the place it goes to, [MATCH_KEEP] (a finger holds it where it is) or
+         * [MATCH_REMOVE]; the places needing a window of their own ([add]); whether a held window waits to move. */
+        class Match(val to: IntArray, val add: List<Int>, val waiting: Boolean)
+
+        /**
+         * Which window goes to which of [want]'s places. A window already at one stays, finger or not. One with a finger in
+         * it never moves: matched by their order in the list, every window after the one the HUD covered or uncovered became
+         * the next button, and a finger held there counted from the old window's corner to the new one's - a press on a button
+         * nobody touched (FireRed's HELP, L or R, opening by itself as a battle started; 1.7.1). Windows with no finger take
+         * the places left.
+         */
+        fun <T> matchPads(have: List<T>, busy: List<Boolean>, want: List<T>): Match {
+            val to = IntArray(have.size) { MATCH_REMOVE }
+            val taken = BooleanArray(want.size)
+            for (i in have.indices) {
+                val w = want.indices.firstOrNull { !taken[it] && want[it] == have[i] } ?: continue
+                to[i] = w
+                taken[w] = true
+            }
+            var waiting = false
+            for (i in have.indices) if (to[i] == MATCH_REMOVE && busy[i]) { to[i] = MATCH_KEEP; waiting = true }
+            val left = ArrayDeque(want.indices.filter { !taken[it] })
+            for (i in have.indices) if (to[i] == MATCH_REMOVE) to[i] = left.removeFirstOrNull() ?: break
+            return Match(to, left.toList(), waiting)
+        }
 
         /** Whether this device can have them: not on Samsung's Android (see the class doc). */
         val supported: Boolean = !Build.MANUFACTURER.equals("samsung", ignoreCase = true)
