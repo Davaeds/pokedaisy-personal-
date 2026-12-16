@@ -3027,7 +3027,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private fun showStartCover(romFile: File?) {
         val name = romFile?.let { runCatching { GameTitles.label(this, Prefs(this), it) }.getOrNull() }
         libraryTitle = name?.takeIf { it.isNotBlank() }
-        startCover.show(name) { gameFrames() }
+        startCover.show(name, romFile) { gameFrames() }
     }
 
     /** Frames the running game has drawn: the 3DS core's, else the engine's. */
