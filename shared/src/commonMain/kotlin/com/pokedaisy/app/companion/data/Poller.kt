@@ -1582,6 +1582,8 @@ class TelemetrySampler {
         // with `wideon 22 f0815ee7` + `widecheck`: a walk round one of its towns with BG0 off is exact on 757 of 758 map
         // frames (the first after `wideon`), and a scripted wild battle (`layers 0x18`) on all 807 battle frames.
         private const val LIGHT_PLATINUM_PLUS_CRC = 0x6f3d0145
+        // The second Light Platinum+ build: the same tables at the same addresses, its maps edited in place too.
+        private const val LIGHT_PLATINUM_PLUS_B_CRC = 0x4499ae2f
         private const val RUBY_REV0_RETAIL_CRC = 0xf0815ee7.toInt()
 
         /** Retail's CRC32 for a ROM that is retail with a patch leaving its code, RAM, maps and sprites alone
@@ -1590,7 +1592,7 @@ class TelemetrySampler {
         fun retailTablesCrc(crc: Int): Int? = when (crc) {
             EMERALD_MWISBEST_V1_0_CRC -> EMERALD_RETAIL_CRC
             ROYAL_SAPPHIRE_V1_7_CRC -> SAPPHIRE_REV1_RETAIL_CRC
-            LIGHT_PLATINUM_PLUS_CRC -> RUBY_REV0_RETAIL_CRC
+            LIGHT_PLATINUM_PLUS_CRC, LIGHT_PLATINUM_PLUS_B_CRC -> RUBY_REV0_RETAIL_CRC
             else -> null
         }
         // Pokémon Emerald Legacy v1.1.4 (BPEE, 16 MB) - its source at tag V1.1.4 built with agbcc is this file byte for byte.
@@ -1697,6 +1699,9 @@ class TelemetrySampler {
         // Pokémon Light Platinum+: retail Ruby rev 0 edited in place at retail's 16 MB, under retail's own header (AXVE
         // rev 0); it holds zeros at 0xC4-0xC9 like retail, so the bus hash is the file's (gamedata/gen3/hacks/light_platinum.toml).
         const val LIGHT_PLATINUM_PLUS_UNVERSIONED_SHA1 = "06efa7979977e0020f38787b62077d1e4e2a7cfc"
+        // Its second build (a later release of the "+" patch, no version in the game): the first's code, RAM and ROM
+        // tables, its own places and map boxes (NATIVE_LIGHT_PLATINUM_B).
+        const val LIGHT_PLATINUM_PLUS_B_UNVERSIONED_SHA1 = "a4dc4641d54b41bda3a89b6180a3d2cb86b3f24e"
 
         /** The config of a Ruby / Sapphire hack edited in place that runs on retail's RAM (Royal Sapphire), or null.
          * Its ROM is bigger than retail's, so [detect] and [RomSupportClassifier] ask this before turning a
@@ -1709,6 +1714,7 @@ class TelemetrySampler {
         fun rubySapphireHackConfig(hash: String?): NativeConfig? = when (hash) {
             ROYAL_SAPPHIRE_V1_7_SHA1 -> NATIVE_ROYAL_SAPPHIRE
             LIGHT_PLATINUM_PLUS_UNVERSIONED_SHA1 -> NATIVE_LIGHT_PLATINUM
+            LIGHT_PLATINUM_PLUS_B_UNVERSIONED_SHA1 -> NATIVE_LIGHT_PLATINUM_B
             else -> null
         }
 
@@ -2055,6 +2061,7 @@ class TelemetrySampler {
             MARIOMON_V1_2_1_SHA1, MARIOMON_V1_2_2_SHA1, MARIOMON_V1_3_SHA1, MARIOMON_V1_4_2_SHA1, MARIOMON_V1_5_1_Anniversary_SHA1,
             MARIOMON_V1_5_2_Anniversary_SHA1, PISCES_V1_5_4_SHA1, PLATINUM_EMERALD_V0_52_1_SHA1,
             GS_CHRONICLES_V2_7_6_SHA1, ROYAL_SAPPHIRE_V1_7_SHA1, LIGHT_PLATINUM_PLUS_UNVERSIONED_SHA1,
+            LIGHT_PLATINUM_PLUS_B_UNVERSIONED_SHA1,
         )
     }
 }

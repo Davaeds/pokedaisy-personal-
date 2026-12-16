@@ -198,6 +198,8 @@ val AREA_MAP_TABLES: Map<Long, AreaMapTables> by lazy {
         0xf0632b49L to AreaMapTables(0x083526A8L, 0x0L, listOf(5, 123, 60, 66, 4, 6, 8, 10, 6, 8, 20, 10, 8, 2, 10, 4, 2, 2, 2, 1, 1, 2, 2, 3, 2, 3, 2, 1, 1, 1, 1, 7, 5, 5, 8, 8, 5, 5, 1, 1, 1, 2, 1), 640, 640, 7, 26, 16, 0x3FF, hiddenFlagBase = 1000),
         // Pokemon Let's Go Pikachu.gba
         0x25c3d89fL to AreaMapTables(0x083526A8L, 0x0L, listOf(5, 123, 60, 66, 4, 6, 8, 10, 6, 8, 20, 10, 8, 2, 10, 4, 2, 2, 2, 1, 1, 2, 2, 3, 2, 3, 2, 1, 1, 1, 1, 7, 5, 5, 8, 8, 5, 5, 1, 1, 1, 2, 1), 640, 640, 7, 26, 16, 0x3FF, hiddenFlagBase = 1000),
+        // Pokemon Light Platinum (Light Platinum+) (Alt 1).gba
+        0x4499ae2fL to AreaMapTables(0x08308588L, 0x0L, listOf(54, 5, 5, 6, 7, 7, 8, 7, 7, 13, 8, 17, 10, 24, 13, 13, 14, 2, 2, 2, 3, 1, 1, 1, 86, 44, 12, 2, 1, 13, 1, 1, 3, 3), 512, 512, 6, -1, 16, 0x3FF),
         // Pokemon Light Platinum (Light Platinum+).gba
         0x6f3d0145L to AreaMapTables(0x08308588L, 0x0L, listOf(54, 5, 5, 6, 7, 7, 8, 7, 7, 13, 8, 17, 10, 24, 13, 13, 14, 2, 2, 2, 3, 1, 1, 1, 86, 44, 12, 2, 1, 13, 1, 1, 3, 3), 512, 512, 6, -1, 16, 0x3FF),
         // Pokemon Modern Emerald (v3.6).gba

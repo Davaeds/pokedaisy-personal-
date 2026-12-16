@@ -175,12 +175,21 @@ fun flightSurfMatches(f: FlightFns, read: (addr: Long, len: Int) -> ByteArray): 
 fun flightAllowed(kind: GameKind?, retail: Boolean, flight: FlightFns? = null): Boolean = when (kind) {
     GameKind.FIRERED -> retail || FIRERED_HACK_FLIGHTS.any { it === flight }
     GameKind.EMERALD -> retail || flight === FLIGHT_EMERALD_LEGACY || flight === FLIGHT_EMERALD_KAIZO ||
-        flight === FLIGHT_ROYAL_SAPPHIRE || flight === FLIGHT_MODERN_EMERALD
+        flight === FLIGHT_ROYAL_SAPPHIRE || flight === FLIGHT_MODERN_EMERALD || flight === FLIGHT_LIGHT_PLATINUM_B
     // Known by their hash, their worlds flown headless.
     GameKind.RADICAL_RED, GameKind.UNBOUND, GameKind.GLAZED, GameKind.ORANGE_ISLANDS, GameKind.ODYSSEY, GameKind.GAIA,
     GameKind.AMETHYST, GameKind.SWORD_SHIELD, GameKind.GS_CHRONICLES, GameKind.IMPERIUM, GameKind.LAZARUS, GameKind.HEART_AND_SOUL, GameKind.EMERALD_SEAGLASS, GameKind.TMT2, GameKind.ROWE, GameKind.MARIOMON, GameKind.QUETZAL,
     GameKind.SOULGOLD -> flight != null
     else -> false
+}
+
+/**
+ * FREE FLIGHT for the second Light Platinum+ build: retail Ruby rev 0's (FIELD_ITEMS_PORTS' AXVE0) with GetHealLocation's
+ * table where its pool word points now (0x08EEA5D0, 31 heal locations to Ruby's 22). Its world flown by its scenic routes
+ * over its own maps (ScenicFlyTest). Water: its surf routines weren't played, so off (Royal Sapphire's way).
+ */
+val FLIGHT_LIGHT_PLATINUM_B: FlightFns by lazy {
+    FIELD_ITEMS_PORTS.getValue("AXVE0").flight!!.copy(healLocations = 0x08EEA5D0L, surfCrcs = emptyList())
 }
 
 /** The FireRed 1.0 hacks running as FIRERED that have a flight record of their own (FieldItems.kt's fireRedHackFlight). */

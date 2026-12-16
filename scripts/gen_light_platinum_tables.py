@@ -5,6 +5,12 @@ Ruby rev 0, 16 MB, closed) from the ROMs the user owns (nothing is downloaded).
     scripts/gen_light_platinum_tables.py "<Pokemon Light Platinum (Light Platinum+).gba>" \
         "<Pokemon - Ruby Version (USA, Europe).gba>"
 
+Two builds of the "+" patch are known, told apart by their SHA-1. The first (06efa797...) writes LightPlatinumGen.kt and
+MapSecDataLightPlatinum.kt in full. The second (a4dc4641..., a later release of the patch: the same ROM tables at the
+same addresses, but its routes renumbered and some places moved on the map, 20 gender ratios and one move's accuracy
+changed) writes LightPlatinumBGen.kt as the differences from the first build's generated file, which it reads back
+(so the first build's ROM isn't needed to regenerate the second), and MapSecDataLightPlatinumB.kt in full.
+
 The hack is retail Ruby rev 0 edited in place: 99.5% of the code region's words are retail's, and the RAM, the save
 layout and the battle globals are retail's. It runs as EMERALD on Ruby rev 0's config (`port_axve0`) with these laid
 over the shared tables (ActiveTables' `emeraldHack`, a `HackText`).
@@ -34,11 +40,14 @@ DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "shared", 
                     "com", "pokedaisy", "app", "companion", "data")
 OUT = os.path.join(DATA, "LightPlatinumGen.kt")
 MAP_OUT = os.path.join(DATA, "MapSecDataLightPlatinum.kt")
+OUT_B = os.path.join(DATA, "LightPlatinumBGen.kt")
+MAP_OUT_B = os.path.join(DATA, "MapSecDataLightPlatinumB.kt")
 EFFECTS_KT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "shared", "src", "commonMain", "kotlin",
                           "com", "pokedaisy", "app", "companion", "data", "MoveStatsGen.kt")
 
 RUBY_REV0_SHA1 = "f28b6ffc97847e94a6c21a63cacf633ee5c8df1e"
 LIGHT_PLATINUM_PLUS_UNVERSIONED_SHA1 = "06efa7979977e0020f38787b62077d1e4e2a7cfc"
+LIGHT_PLATINUM_PLUS_B_UNVERSIONED_SHA1 = "a4dc4641d54b41bda3a89b6180a3d2cb86b3f24e"   # the second build
 B = 0x08000000
 SPECIES, ITEMS, SECTIONS = 412, 349, 88
 HACK_MOVES = 512           # 1..511; 512 on is gMoveDescriptions' text read as names
@@ -155,8 +164,11 @@ def main():
     lp, ru = (open(p, "rb").read() for p in sys.argv[1:])
     if hashlib.sha1(ru).hexdigest() != RUBY_REV0_SHA1:
         sys.exit(f"the second ROM isn't retail Ruby rev 0 (sha1 {RUBY_REV0_SHA1[:8]}...)")
-    if hashlib.sha1(lp).hexdigest() != LIGHT_PLATINUM_PLUS_UNVERSIONED_SHA1:
-        sys.exit(f"the first ROM isn't Light Platinum+ (sha1 {LIGHT_PLATINUM_PLUS_UNVERSIONED_SHA1[:8]}...)")
+    sha = hashlib.sha1(lp).hexdigest()
+    if sha not in (LIGHT_PLATINUM_PLUS_UNVERSIONED_SHA1, LIGHT_PLATINUM_PLUS_B_UNVERSIONED_SHA1):
+        sys.exit(f"the first ROM isn't Light Platinum+ (sha1 {LIGHT_PLATINUM_PLUS_UNVERSIONED_SHA1[:8]}... or "
+                 f"{LIGHT_PLATINUM_PLUS_B_UNVERSIONED_SHA1[:8]}...)")
+    second = sha == LIGHT_PLATINUM_PLUS_B_UNVERSIONED_SHA1
     assert lp[0xAC:0xB0] == b"AXVE" and lp[0xBC] == 0 and len(lp) == 16 << 20, "not a 16 MB AXVE rev 0"
 
     # Follow each table through retail's literal pools: only the moves moved.
@@ -182,6 +194,16 @@ def main():
     items = {i: n for i, n in hack["items"].items() if n}
     mapsecs = {i: n for i, n in hack["mapsecs"].items() if n}
     types = {i: v for i, v in hack["types"].items() if base["types"].get(i) != v}
+    gender = [hack["gender"].get(i, 0) for i in range(SPECIES)]
+    growth = [hack["growth"].get(i, 0) for i in range(SPECIES)]
+    stats = [hack["stats"].get(i) or (0, 0, 0, 0, 0) for i in range(HACK_MOVES)]
+    stat_lines = ["MoveStats({}, {}, {}, {}, {})".format(kstr(effects[e]), acc, pp, chance, prio)
+                  for e, acc, pp, chance, prio in stats]
+
+    if second:
+        write_second(species, types, moves, items, mapsecs, gender, growth, stat_lines)
+        write_map(lp, mapsecs, MAP_OUT_B, "LightPlatinumB", sha)
+        return
 
     out = [
         "package com.pokedaisy.app.companion.data\n\n",
@@ -213,7 +235,7 @@ def main():
     ]
     with open(OUT, "w", encoding="utf-8") as f:
         f.write("".join(out))
-    write_map(lp, mapsecs)
+    write_map(lp, mapsecs, MAP_OUT, "LightPlatinum", sha)
     print(f"wrote {os.path.relpath(OUT)}: {len(species)} species, {len(types)} re-typed, {len(moves)} moves, "
           f"{len(items)} items, {len(mapsecs)} places")
 
@@ -221,7 +243,76 @@ def main():
 GRID_W, GRID_H, GRID_X, GRID_Y, MAPSEC_NONE = 28, 15, 1, 2, 0x58   # retail's grid, placed on the screen as retail's
 
 
-def write_map(lp, names):
+def first_build():
+    """What the first build's generated LightPlatinumGen.kt holds, read back: each table the second build may share."""
+    import re
+    src = open(OUT, encoding="utf-8").read()
+
+    def block(name, end=r"\n        \),"):
+        m = re.search(r"\n        " + name + r" = (?:mapOf|intArrayOf|byteArrayOf|listOf)\((.*?)" + end, src, re.S)
+        assert m, name
+        return m.group(1)
+
+    def strmap(name):
+        return {int(k): unk(v) for k, v in re.findall(r'(\d+) to "((?:[^"\\]|\\.)*)"', block(name))}
+
+    def unk(v):   # kstr's escapes undone
+        return re.sub(r"\\(.)", r"\1", v)
+
+    def ints(name):
+        return [int(x) for x in block(name).replace("\n", " ").split(",") if x.strip()]
+
+    return dict(
+        species=strmap("species"),
+        types={int(k): (int(a), int(b)) for k, a, b in re.findall(r"(\d+) to SpeciesTypes\((\d+), (\d+)\)", block("types"))},
+        moves={int(k): (unk(n), int(t), int(p)) for k, n, t, p in
+               re.findall(r'(\d+) to MoveInfo\("((?:[^"\\]|\\.)*)", (\d+), (\d+)\)', block("moves"))},
+        items=strmap("items"),
+        mapsecs=strmap("mapSecs"),
+        gender=ints("genderRatios"),
+        growth=ints("growthRates"),
+        stats=re.findall(r"(MoveStats\([^)]*\))", block("moveStats")),
+    )
+
+
+def write_second(species, types, moves, items, mapsecs, gender, growth, stat_lines):
+    """The second build's text, written as what differs from the first build's (LightPlatinumGen.kt)."""
+    a = first_build()
+    # Asserted rather than written: the second build shares them. A change here wants its own map below.
+    shared = dict(species=species == a["species"], types=types == a["types"], moves=moves == a["moves"],
+                  items=items == a["items"], growth=growth == a["growth"])
+    assert all(shared.values()), f"the second build changed tables this doesn't write: {[k for k, v in shared.items() if not v]}"
+    assert len(gender) == len(a["gender"]) and len(stat_lines) == len(a["stats"])
+    g_diff = [(i, v) for i, v in enumerate(gender) if v != a["gender"][i]]
+    s_diff = [(i, v) for i, v in enumerate(stat_lines) if v != a["stats"][i]]
+    first = "hackTextLightPlatinum"
+    out = [
+        "package com.pokedaisy.app.companion.data\n\n",
+        "// GENERATED by scripts/gen_light_platinum_tables.py from the second Pokemon Light Platinum+ build\n"
+        f"// (sha1 {LIGHT_PLATINUM_PLUS_B_UNVERSIONED_SHA1[:8]}...) - do not hand-edit. Its species, types, moves, items and growth rates are\n"
+        "// the first build's (LightPlatinumGen.kt, checked equal); its places, some gender ratios and one move's stats differ.\n\n",
+        "internal val hackTextLightPlatinumB: HackText by lazy {\n    HackText(\n",
+        f"        species = {first}.species,\n        types = {first}.types,\n        moves = {first}.moves,\n",
+        f"        items = {first}.items,\n",
+        "        // Its places, at Ruby's section ids (its routes renumbered, a few places moved).\n        mapSecs = mapOf(\n",
+        "".join(f"            {i} to {kstr(n)},\n" for i, n in sorted(mapsecs.items())),
+        f"        ),\n        // The first build's gender ratios, {len(g_diff)} changed.\n",
+        f"        genderRatios = {first}.genderRatios!!.copyOf().also {{\n",
+        "".join(f"            it[{i}] = {v}\n" for i, v in g_diff),
+        "        },\n        ownCase = true,\n",
+        f"        growthRates = {first}.growthRates,\n",
+        f"        // The first build's move stats, {len(s_diff)} changed.\n",
+        f"        moveStats = {first}.moveStats!!.toMutableList().also {{\n",
+        "".join(f"            it[{i}] = {v}\n" for i, v in s_diff),
+        "        },\n    )\n}\n",
+    ]
+    with open(OUT_B, "w", encoding="utf-8") as f:
+        f.write("".join(out))
+    print(f"wrote {os.path.relpath(OUT_B)}: {len(mapsecs)} places, {len(g_diff)} gender ratios and {len(s_diff)} move stats "
+          "changed from the first build")
+
+
+def write_map(lp, names, out_path, suffix, sha):
     """Its sections' boxes and its cursor grid, on regionmap/light_platinum.png."""
     a0 = T["map_layout"] - B
     grid = lp[a0:a0 + GRID_W * GRID_H]
@@ -235,19 +326,21 @@ def write_map(lp, names):
         else:
             rows.append(f"    {i} to MapSecInfo({kstr(n)}, -1, 0, 0, 0, 0),\n")
     assert grid[13 * GRID_W + 3] == 0x00, "Yellow Town isn't where the grid should have it"
-    with open(MAP_OUT, "w", encoding="utf-8") as f:
+    # The second build draws the first's map picture (the same tiles, palette and tilemap: RomArt's LPT_REGION_*).
+    images = ("val regionMapImagesLightPlatinum = arrayOf(\"light_platinum\")\n\n" if suffix == "LightPlatinum" else "")
+    with open(out_path, "w", encoding="utf-8") as f:
         f.write("package com.pokedaisy.app.companion.data\n\n"
                 "// GENERATED by scripts/gen_light_platinum_tables.py from the Pokemon Light Platinum+ ROM\n"
-                f"// (sha1 {LIGHT_PLATINUM_PLUS_UNVERSIONED_SHA1[:8]}...) - do not hand-edit. gRegionMapEntries by mapsec id, rects in 8px\n"
+                f"// (sha1 {sha[:8]}...) - do not hand-edit. gRegionMapEntries by mapsec id, rects in 8px\n"
                 "// tiles on regionmap/light_platinum.png (RomArt rebuilds it from the ROM); region -1 = not on the map.\n"
                 "// The grid is its own cursor grid (in place of retail Ruby's), for the map cursor.\n\n"
-                "val regionMapImagesLightPlatinum = arrayOf(\"light_platinum\")\n\n"
-                "val mapSecDataLightPlatinum: Map<Int, MapSecInfo> = mapOf(\n" + "".join(rows) + ")\n\n"
-                "internal val regionLayoutsLightPlatinum: List<RegionLayout> = listOf(\n"
+                + images +
+                f"val mapSecData{suffix}: Map<Int, MapSecInfo> = mapOf(\n" + "".join(rows) + ")\n\n"
+                f"internal val regionLayouts{suffix}: List<RegionLayout> = listOf(\n"
                 f"    RegionLayout({GRID_X}, {GRID_Y}, {GRID_W}, {GRID_H}, 0x{MAPSEC_NONE:02X}, listOf(\n"
                 f"        hexBytes(\"{grid.hex()}\"),\n"
                 "    )),\n)\n")
-    print(f"wrote {os.path.relpath(MAP_OUT)}: {len(rows)} sections, {len(on_grid)} on the grid")
+    print(f"wrote {os.path.relpath(out_path)}: {len(rows)} sections, {len(on_grid)} on the grid")
 
 
 if __name__ == "__main__":

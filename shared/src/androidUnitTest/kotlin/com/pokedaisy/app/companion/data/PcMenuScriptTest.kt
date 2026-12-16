@@ -38,6 +38,8 @@ class PcMenuScriptTest {
             "Pokemon - Sapphire Version (USA, Europe) (Rev 1).gba" to 60,
             // An in-place hack let in by Pc.kt's PC_MENU_HACKS: its menu is retail Sapphire's.
             "Pokemon Royal Sapphire (v1.7).gba" to 60,
+            // The second Light Platinum+ build: retail Ruby rev 0's.
+            "Pokemon Light Platinum (Light Platinum+) (Alt 1).gba" to 60,
         )) {
             val s = script(name, special)
             assertEquals(0x69, s[0].toInt())                 // lockall, straight into the menu
