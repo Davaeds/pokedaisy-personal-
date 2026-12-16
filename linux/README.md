@@ -123,8 +123,17 @@ Under KMSDRM a finger names no window, so `touch_is_second()` tells the panels' 
   `POCKET_FINGER="TICK:X:Y"` (thousandths of the touch screen). `linux-dual-screen-test` (`test_dual_screen.py`) runs the
   library and a GB, GBA and DS diagnostic on two windows and on one split window.
 
-Steam's Game Mode (gamescope, ArmadaOS on the Thor) shows one window on one panel; the other panel needs a DRM lease,
-which the host doesn't ask for.
+ArmadaOS's Game Mode (gamescope, on the AYN Thor and others) shows one window on one panel and lends the other as a DRM
+lease. `second_panel.c` asks for it, draws the second screen's picture on it and reads its touch screen, with no library;
+refused, the host stays on one screen. Its log lines start with "Second panel:". How and why:
+`docs/plans/desktop-parity.md`'s "The lower panel in ArmadaOS's Game Mode".
+
+- `POCKET_SECOND_TURN=0|90|180|270` turns the picture (and the touches) when the kernel's "panel orientation" is wrong;
+  `POCKET_SECOND_TOUCH` also takes a device file or a part of the device's name there; `POCKET_DUAL_SCREEN=0` never asks.
+- `linux-second-panel-test` (`test_second_panel.py`) runs the program against a stand-in gamescope and a stand-in kernel
+  (`test_panel_shim.c`, preloaded).
+- It needs the kernel's DRM headers to build (`linux-libc-dev`; on Debian `libdrm-dev`). Without them CMake warns and the
+  program has no panel support; `scripts/ci/linux_aarch64.sh` fails then.
 
 ## Looking at the companion
 
