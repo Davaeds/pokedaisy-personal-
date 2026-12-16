@@ -958,7 +958,7 @@ index 53ffcc4f5..3374f9699 100644
  
          cmdbuf.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *pipeline_layout, 0,
 diff --git a/src/video_core/renderer_vulkan/vk_present_window.cpp b/src/video_core/renderer_vulkan/vk_present_window.cpp
-index 91ceba7..59dc6b9 100644
+index 91ceba7d6..59dc6b91e 100644
 --- a/src/video_core/renderer_vulkan/vk_present_window.cpp
 +++ b/src/video_core/renderer_vulkan/vk_present_window.cpp
 @@ -6,6 +6,7 @@
@@ -1105,7 +1105,7 @@ index 91ceba7..59dc6b9 100644
  
      swapchain.Present();
 diff --git a/src/video_core/renderer_vulkan/vk_present_window.h b/src/video_core/renderer_vulkan/vk_present_window.h
-index 3773d37..7d5d3b4 100644
+index 3773d377b..7d5d3b487 100644
 --- a/src/video_core/renderer_vulkan/vk_present_window.h
 +++ b/src/video_core/renderer_vulkan/vk_present_window.h
 @@ -95,6 +95,7 @@ private:
@@ -1117,10 +1117,77 @@ index 3773d37..7d5d3b4 100644
      bool vsync_enabled{};
      bool blit_supported;
 diff --git a/src/video_core/renderer_vulkan/vk_rasterizer.cpp b/src/video_core/renderer_vulkan/vk_rasterizer.cpp
-index 96fe552d4..67c82b2ad 100644
+index 96fe552d4..3d2c0f667 100644
 --- a/src/video_core/renderer_vulkan/vk_rasterizer.cpp
 +++ b/src/video_core/renderer_vulkan/vk_rasterizer.cpp
-@@ -605,9 +605,8 @@ bool RasterizerVulkan::Draw(bool accelerate, bool is_indexed) {
+@@ -12,6 +12,7 @@
+ #include "core/loader/loader.h"
+ #include "core/memory.h"
+ #include "video_core/pica/pica_core.h"
++#include "video_core/pk_wide.h"
+ #include "video_core/renderer_vulkan/renderer_vulkan.h"
+ #include "video_core/renderer_vulkan/vk_instance.h"
+ #include "video_core/renderer_vulkan/vk_rasterizer.h"
+@@ -142,6 +143,40 @@ RasterizerVulkan::~RasterizerVulkan() = default;
+ void RasterizerVulkan::TickFrame() {
+     scheduler.WaitWorker();
+     res_cache.TickFrame();
++    ++frame_count;
++    if (target_use.size() > 1024) {
++        std::erase_if(target_use,
++                      [this](const auto& use) { return frame_count - use.second.last > 600; });
++    }
++}
++
++void RasterizerVulkan::NoteTargetUse() {
++    const PAddr addr = regs.framebuffer.framebuffer.GetColorBufferPhysicalAddress();
++    if (addr == target_use_addr && target_use_frame == frame_count) {
++        return;
++    }
++    target_use_addr = addr;
++    target_use_frame = frame_count;
++    TargetUse& use = target_use[addr];
++    // (A game at 20 frames a second draws every third)
++    if (use.last == 0 || frame_count - use.last > 4) {
++        use.since = frame_count;
++    }
++    use.last = frame_count;
++    target_redrawn = frame_count - use.since >= 30;
++}
++
++bool RasterizerVulkan::DrawsPictureOnce() const {
++    if (target_redrawn) {
++        return false;
++    }
++    // The screens, at any scale and either way round, come again with the next frame. A new scene's
++    // first frame is full of draws onto them whose pipelines are new: waiting for those would stall.
++    const u32 width = VideoCore::PkWide::ViewportPixels(regs.rasterizer.viewport_size_x);
++    const u32 height = VideoCore::PkWide::ViewportPixels(regs.rasterizer.viewport_size_y);
++    const u32 narrow = std::min(width, height);
++    const u32 wide = std::max(width, height);
++    return narrow * 400 != wide * 240 && narrow * 320 != wide * 240;
+ }
+ 
+ void RasterizerVulkan::LoadDefaultDiskResources(
+@@ -467,7 +502,8 @@ bool RasterizerVulkan::AccelerateDrawBatchInternal(bool is_indexed) {
+         SetupIndexArray();
+     }
+ 
+-    const bool wait_built = !async_shaders || regs.pipeline.num_vertices <= 6;
++    const bool wait_built =
++        !async_shaders || regs.pipeline.num_vertices <= 6 || DrawsPictureOnce();
+     if (!pipeline_cache.BindPipeline(pipeline_info, wait_built)) {
+         return true;
+     }
+@@ -541,6 +577,7 @@ void RasterizerVulkan::DrawTriangles() {
+ bool RasterizerVulkan::Draw(bool accelerate, bool is_indexed) {
+     MICROPROFILE_SCOPE(Vulkan_Drawing);
+     SyncDrawState();
++    NoteTargetUse();
+ 
+     const bool shadow_rendering = regs.framebuffer.IsShadowRendering();
+     const bool has_stencil = regs.framebuffer.HasStencil();
+@@ -605,9 +642,8 @@ bool RasterizerVulkan::Draw(bool accelerate, bool is_indexed) {
      bool succeeded = true;
      if (accelerate) {
          succeeded = AccelerateDrawBatchInternal(is_indexed);
@@ -1132,7 +1199,7 @@ index 96fe552d4..67c82b2ad 100644
          const u32 vertex_count = static_cast<u32>(vertex_batch.size());
          const u32 vertex_size = vertex_count * sizeof(HardwareVertex);
          const auto [buffer, offset, _] = stream_buffer.Map(vertex_size, sizeof(HardwareVertex));
-@@ -643,14 +642,16 @@ void RasterizerVulkan::SyncTextureUnits(const Framebuffer* framebuffer) {
+@@ -643,14 +679,16 @@ void RasterizerVulkan::SyncTextureUnits(const Framebuffer* framebuffer) {
              case TextureType::TextureCube:
              case TextureType::ShadowCube: {
                  Surface& null_surface = res_cache.GetSurface(VideoCore::NULL_SURFACE_CUBE_ID);
@@ -1151,8 +1218,56 @@ index 96fe552d4..67c82b2ad 100644
                  update_queue.AddImageSampler(texture_set, texture_index, 0,
                                               null_surface.ImageView(), null_sampler.Handle());
                  break;
+diff --git a/src/video_core/renderer_vulkan/vk_rasterizer.h b/src/video_core/renderer_vulkan/vk_rasterizer.h
+index 0fe71d866..a03516c33 100644
+--- a/src/video_core/renderer_vulkan/vk_rasterizer.h
++++ b/src/video_core/renderer_vulkan/vk_rasterizer.h
+@@ -4,6 +4,8 @@
+ 
+ #pragma once
+ 
++#include <unordered_map>
++
+ #include "video_core/rasterizer_accelerated.h"
+ #include "video_core/renderer_vulkan/vk_descriptor_update_queue.h"
+ #include "video_core/renderer_vulkan/vk_pipeline_cache.h"
+@@ -95,6 +97,15 @@ private:
+     /// Internal implementation for AccelerateDrawBatch
+     bool AccelerateDrawBatchInternal(bool is_indexed);
+ 
++    /// PokeDaisy: notes the frame the draw's colour buffer is drawn to in (DrawsPictureOnce)
++    void NoteTargetUse();
++
++    /// PokeDaisy: whether the draw makes a picture the game keeps, not the screen it draws anew each
++    /// frame. Left out while its pipeline is built, nothing would bring it back: Pokemon Omega Ruby /
++    /// Alpha Sapphire write a battle's names once into a 512x128 picture, and a name left out stayed
++    /// away for the whole battle; Sun / Moon draw the CONTINUE screen's portrait within two frames.
++    bool DrawsPictureOnce() const;
++
+     /// Setup index array for AccelerateDrawBatch
+     void SetupIndexArray();
+ 
+@@ -141,6 +152,18 @@ private:
+     u32 uniform_size_aligned_vs;
+     u32 uniform_size_aligned_fs;
+     bool async_shaders{false};
++
++    /// PokeDaisy: per colour buffer, the last frame it was drawn to in, and since when it has been
++    /// drawn to without a pause
++    struct TargetUse {
++        u64 last{};
++        u64 since{};
++    };
++    std::unordered_map<PAddr, TargetUse> target_use;
++    u64 frame_count{1};
++    u64 target_use_frame{};
++    PAddr target_use_addr{};
++    bool target_redrawn{};
+ };
+ 
+ } // namespace Vulkan
 diff --git a/src/video_core/renderer_vulkan/vk_swapchain.cpp b/src/video_core/renderer_vulkan/vk_swapchain.cpp
-index 14b9a57..794324d 100644
+index 14b9a5783..794324d17 100644
 --- a/src/video_core/renderer_vulkan/vk_swapchain.cpp
 +++ b/src/video_core/renderer_vulkan/vk_swapchain.cpp
 @@ -7,6 +7,7 @@
@@ -1236,7 +1351,7 @@ index 14b9a57..794324d 100644
      image_acquired.clear();
      present_ready.clear();
 diff --git a/src/video_core/renderer_vulkan/vk_swapchain.h b/src/video_core/renderer_vulkan/vk_swapchain.h
-index f274995..da19fd0 100644
+index f274995c2..da19fd081 100644
 --- a/src/video_core/renderer_vulkan/vk_swapchain.h
 +++ b/src/video_core/renderer_vulkan/vk_swapchain.h
 @@ -106,6 +106,7 @@ private:

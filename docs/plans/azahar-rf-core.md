@@ -78,3 +78,24 @@ RF's Vulkan widening isn't in that build (software renderer): EXPAND and ZOOM th
   cores between games in one process.
 - The Turnip driver RF ships (libadrenotools).
 - Moving the pin: rebase the patch on a newer `experimental` (`git apply -3`, then `git diff > ...patch`).
+
+## Names in the HP boxes (2026-12-16, both cores)
+
+Found playing Alpha Sapphire on the Thor, then reproduced on the Mac (below); both patches carry the fix, checked on the Thor
+with empty shader caches on both cores (RF with BATTLE ZOOM too).
+
+- **A name missing for a whole battle (both cores).** With shaders compiled in the background a draw of more than six vertices
+  is left out until its pipeline is built, which is fine for what the game draws again next frame. Omega Ruby / Alpha Sapphire
+  write each battle name once into a 512x128 picture, and Sun / Moon draw the CONTINUE screen's portrait (128x128) within two
+  frames: left out there, they stayed blank. `RasterizerVulkan::DrawsPictureOnce`: a draw into a target that isn't a screen
+  (by its viewport) and hasn't been drawn to for half a second without a pause waits for its pipeline. The screens' own draws
+  still never wait (over a hundred new ones in a scene's first frame). Azahar's libretro core doesn't compile in the
+  background, so the desktop never had it.
+- **The gender sign over "Lv" (RF, EXPAND on).** RF leaves a flat draw that samples a GPU-made picture unsqueezed (its 01064e2, for
+  a game that blurs the screen's own picture), and the names are GPU-made pictures: 1 / 0.9375 too far from the middle on 16:9.
+  `DecideWideScales` takes a picture for the screen's only by its shape now: 2:1 at the most, and a square only where it goes
+  over 5% of the view or more.
+- **Trying RF without a device**: `libretro/n3ds` configures with `-DAZAHAR_DIR=<azahar-rf>` and `-DPK_AZAHAR_PATCH=<its patch>`, with
+  a stand-in `video_core/pk_wide.h` on the include path (its `Set` passes the zoom to `PkZoom`) and three stubs in RF's
+  `libretro_vk.h` (`RefreshPeriod`, `SetImagePeriod`, `TakeLateImages`). It runs on MoltenVK; its widening has to be forced
+  (`SetWideFactor(0.9375)`). None of that is in the patch.
