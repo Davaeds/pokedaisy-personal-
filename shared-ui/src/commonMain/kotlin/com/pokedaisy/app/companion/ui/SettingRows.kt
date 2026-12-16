@@ -146,6 +146,7 @@ val SETTING_KEYWORDS: Map<String, String> = mapOf(
     "DELETE LAYOUT" to "remove layout forget layout reset layout custom",
     "HELP" to "manual docs documentation guide how to faq instructions",
     "SEND A BUG REPORT" to "bug report log logs logcat diagnostics problem issue crash freeze white screen black screen send support code",
+    "DETAILED LOG" to "detailed log logs verbose debug logging diagnostics bug report trail more beta",
     "DISCORD" to "discord server community chat support help contact report bug feedback ideas suggestions developers dev",
     "FF" to "fast forward turbo speed up",
     "DUAL-SCREEN LAUNCHER" to "frontend launcher two screens dual screen media game list swap",
@@ -1244,6 +1245,16 @@ fun cameraNotchRow(avoid: Boolean, set: (Boolean) -> Unit): SettingRow = Setting
     tk("CAMERA NOTCH"), if (avoid) tk("AVOID") else tk("IGNORE"), subtitle = "Keep the game clear of the front camera",
     labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.CAMERA_NOTCH),
 ) { set(!avoid) }
+
+/** SETTINGS > DETAILED LOG, under SEND A BUG REPORT on both screens ([com.pokedaisy.app.companion.DetailedLog]). */
+fun detailedLogRow(): SettingRow {
+    val log = com.pokedaisy.app.companion.DetailedLog
+    return SettingRow(
+        tk("DETAILED LOG"), if (log.on) tk("ON") else tk("OFF"), subtitle = "Notes more of what you do, for bug reports",
+        labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.DETAILED_LOG),
+        setting = com.pokedaisy.app.companion.SharedSetting.DETAILED_LOG,
+    ) { log.set(!log.on) }
+}
 
 /**
  * DISPLAY OPTIONS > LIGHT COMPANION, on both screens ([com.pokedaisy.app.companion.LightCompanion]): AUTO / ON / OFF

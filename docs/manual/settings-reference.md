@@ -175,6 +175,7 @@ The `SHADERS` page:
 | `LANGUAGE` | **`AUTO`**, `ENGLISH`, `日本語`, `FRANÇAIS`, `DEUTSCH`, `ITALIANO`, `ESPAÑOL`, `PORTUGUÊS (BR)`, `PORTUGUÊS (PT)`, `한국어`, `中文` | The app's own text. `AUTO` follows the game's language in game and the device's in the library. Game names (Pokémon, moves, items) stay as the game has them, except in `中文`, which shows them in Chinese. | [The companion](companion.md) |
 | `DISCORD` | | Opens PokeDaisy's Discord server, where you can get help, report a bug, share an idea or just chat. The `Discord` link under the list opens it too. | [Troubleshooting](troubleshooting.md#how-do-i-report-a-bug-or-ask-for-a-game) |
 | `SEND A BUG REPORT` | a page | Sends us what the app noted (the device, the settings, the log of your last sessions) and gives you a code to paste in Discord or the feedback form. `SHARE FILE` makes it a file instead. | [Troubleshooting](troubleshooting.md#bug-reports) |
+| `DETAILED LOG` | `ON`, `OFF` (**`ON`** in a beta, **`OFF`** in a full version) | Adds more to the log a bug report sends: the pages and menus you open, the buttons you use and errors the app got over by itself. Turn it on when we ask for it, or before you try to make a bug happen again. | [Troubleshooting](troubleshooting.md#the-detailed-log) |
 | `HELP` | a page | This manual, with a search box. It keeps a copy for reading offline. | [Welcome](welcome.md) |
 
 ## Companion SETTINGS
@@ -403,6 +404,7 @@ The `DISPLAY OPTIONS` page:
 | `LANGUAGE` | as on the top screen | The app's own text, on both screens at once. | [The companion](companion.md) |
 | `DISCORD` | | Opens PokeDaisy's Discord server on the main screen, as on the top screen. | [Troubleshooting](troubleshooting.md#how-do-i-report-a-bug-or-ask-for-a-game) |
 | `SEND A BUG REPORT` | a page | As on the top screen, while you play: what the app noted, with pictures of both screens if you turn `PICTURES OF THE GAME` on, and a code to paste. No typing here: say what happened in your message. | [Troubleshooting](troubleshooting.md#bug-reports) |
+| `DETAILED LOG` | as on the top screen | The same switch. | [Troubleshooting](troubleshooting.md#the-detailed-log) |
 | `HELP` | a page | This manual, without the search box (the bottom screen has no keyboard). | [Welcome](welcome.md) |
 
 ### Buttons at the bottom

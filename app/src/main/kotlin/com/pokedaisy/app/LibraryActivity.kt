@@ -638,6 +638,8 @@ class LibraryActivity : ComponentActivity() {
                 // The library's windows (INFO, RENAME, the pick-lists...) register their BACK here, as on the companion.
                 androidx.compose.runtime.CompositionLocalProvider(com.pokedaisy.app.companion.ui.LocalCompanionBack provides libraryBack) {
                     val s = setup
+                    val place = if (s != null) "first-time setup" else if (toolsOpen) "TOOLS" else "GAMES"
+                    androidx.compose.runtime.LaunchedEffect(place) { com.pokedaisy.app.diag.Trail.note { "library: $place" } }
                     when {
                         s != null -> SetupHost(s)
                         launcherOn -> LauncherMainWindow()

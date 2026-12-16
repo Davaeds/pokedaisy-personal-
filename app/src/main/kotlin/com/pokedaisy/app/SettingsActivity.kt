@@ -331,6 +331,7 @@ class SettingsActivity : ComponentActivity() {
             AppTheme { com.pokedaisy.app.companion.ui.SnowOver { com.pokedaisy.app.companion.ui.CompactTextOnSmallWindows { com.pokedaisy.app.companion.ui.BackgroundTasksOver {
                 val libraryStep = com.pokedaisy.app.companion.ui.LocalTextStep.current
                 SideEffect { navTextStep = libraryStep }
+                androidx.compose.runtime.LaunchedEffect(screen) { com.pokedaisy.app.diag.Trail.note { "Settings: ${screen.name}" } }
                 androidx.compose.runtime.CompositionLocalProvider(
                     com.pokedaisy.app.companion.ui.LocalTextStep provides -1,
                     com.pokedaisy.app.companion.ui.LocalOverlayStack provides overlays,
@@ -1436,6 +1437,7 @@ class SettingsActivity : ComponentActivity() {
                 tk("SEND A BUG REPORT"), null, opensPage = true, subtitle = "What the app noted, so we can fix what went wrong",
                 labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.BUG_REPORTS),
             ) { screen = Screen.BUG_REPORT },
+            com.pokedaisy.app.companion.ui.detailedLogRow(),
             // The manual (docs/manual, served by the website), readable offline once fetched.
             SettingRow(tk("HELP"), null, opensPage = true) { screen = Screen.HELP },
         )))

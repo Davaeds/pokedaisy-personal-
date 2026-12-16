@@ -45,6 +45,11 @@ class PokeDaisyApp : Application() {
             if (warning) android.util.Log.w(tag, message, error) else android.util.Log.i(tag, message)
         }
         val prefs = Prefs(this)
+        // SETTINGS > DETAILED LOG: what led up to a bug, in the log Diagnostics keeps.
+        com.pokedaisy.app.diag.Trail.sink = { Diagnostics.note(android.util.Log.INFO, com.pokedaisy.app.diag.Trail.TAG, it) }
+        com.pokedaisy.app.companion.DetailedLog.load(prefs, beta = BuildConfig.DEBUG || '-' in BuildConfig.VERSION_NAME)
+        registerActivityLifecycleCallbacks(TrailLifecycle)
+        registerComponentCallbacks(TrailLifecycle)
         // The look a player starts on, decided once: a new install on VIEW MODERN, an update keeps its view and is asked about
         // CUSTOMIZE on the Library (FirstLook). Before anything reads the look.
         val freshInstall = runCatching {

@@ -16,7 +16,7 @@ class ShinyHoldTest {
     private val prefs = Prefs(PrefsCompanionSettingsTest.Store())
     private val field = SnapshotView(connected = true, game = GameKind.HEARTGOLD)
     private val foe = MonView(species = 25, name = "PIKACHU", level = 5, hp = 10, maxHp = 10,
-        status = "", types = emptyList(), iconAsset = null, shiny = true)
+        status = "", types = emptyList(), iconAsset = null, shiny = true, personality = ++met)
     private val shiny = field.copy(inBattle = true, isTrainerBattle = false, battleOpponent = listOf(foe))
     private val later = 10 * ShinyHunts.HOLD_MILLIS
 
@@ -65,5 +65,10 @@ class ShinyHoldTest {
         ShinyHunts.hold(ShinyHunts.active!!)
         ShinyHunts.onSample(game, shiny, true, later)
         assertFalse(ShinyHunts.resetHeld(later))
+    }
+
+    private companion object {
+        /** Each test's shiny is its own: the counter leaves out the one it met last (a battle's leftover foe). */
+        var met = 0L
     }
 }

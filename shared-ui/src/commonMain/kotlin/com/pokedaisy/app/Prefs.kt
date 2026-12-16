@@ -1215,6 +1215,11 @@ class Prefs(
         if (p.contains("beta_updates")) p.getBoolean("beta_updates", false) else runningBeta
     fun setBetaUpdates(on: Boolean) = p.edit().putBoolean("beta_updates", on).apply()
 
+    /** Settings > APP > DETAILED LOG (companion.DetailedLog). Unset = on while a beta (or debug) build runs, off otherwise. */
+    fun detailedLog(runningBeta: Boolean): Boolean =
+        if (p.contains("detailed_log")) p.getBoolean("detailed_log", false) else runningBeta
+    fun setDetailedLog(on: Boolean) = p.edit().putBoolean("detailed_log", on).apply()
+
     /** Crash reports (CrashReports.kt): off until the player opts in. */
     var crashReportsEnabled: Boolean
         get() = p.getBoolean("crash_reports_enabled", false)

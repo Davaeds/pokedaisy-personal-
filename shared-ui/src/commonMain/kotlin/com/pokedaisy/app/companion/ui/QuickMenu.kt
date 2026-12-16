@@ -199,6 +199,7 @@ class QuickMenuState {
         if (!pressed) return
         if (open) close() else {
             visit++
+            com.pokedaisy.app.diag.Trail.note { "quick menu: open" }
             open = true
             gone = false
             fly = null
@@ -311,7 +312,9 @@ class QuickMenuState {
     private fun activate() {
         val a = items.getOrNull(index) ?: return
         // Dimmed: it stays open, its reason already on the hint line.
-        if (blocked(a) != null) return
+        val why = blocked(a)
+        com.pokedaisy.app.diag.Trail.note { "quick menu: ${a.name}" + (why?.let { " (not now: $it)" } ?: "") }
+        if (why != null) return
         when {
             a == QuickAction.FLY -> onRun(a)
             // Healing the whole party isn't undone, nor is a reset (what wasn't saved is gone): asked first, YES

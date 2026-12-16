@@ -847,6 +847,8 @@ static bool run_game_now(const char* file) {
     char saveSd[520];
     snprintf(saveSd, sizeof(saveSd), "sdmc:%s", savePath);
 
+    // The file's name first: a game that doesn't open (or takes the console with it) leaves it in the log.
+    host_log("game: opening %s%s", rom_sub(file), file);
     // Every core reads the game into the buffer reserved at start: without it nothing can run, so say so plainly.
     if (!host_rom_arena_ready()) {
         game_failed("The game didn't start:", host_cia_short_of_memory() ? CIA_SHORT_WHY
@@ -1013,6 +1015,7 @@ static bool run_game_now(const char* file) {
         core = mCoreFindVF(rom);
         if (!core || !core->init(core)) {
             rom->close(rom);
+            host_log("game: not a game PokeDaisy plays");
             show_message("Not a game PokeDaisy plays:", file);
             return true;
         }
