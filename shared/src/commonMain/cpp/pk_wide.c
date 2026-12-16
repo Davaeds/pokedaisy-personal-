@@ -27,7 +27,6 @@
 
 #include "pk_wide.h"
 #include "pk_cheats.h"
-#include "pk_rom_touch.h"
 
 #include <stdbool.h>
 #include <stdio.h>
@@ -170,10 +169,7 @@ static const uint8_t* mem(uint32_t a, uint32_t n) {
     case 8:
     case 9:
         a -= 0x08000000;
-        if ((size_t) a + n <= G->memory.romSize) {
-            pk_rom_touch((const uint8_t*) G->memory.rom + a, n);
-            return (const uint8_t*) G->memory.rom + a;
-        }
+        if ((size_t) a + n <= G->memory.romSize) return (const uint8_t*) G->memory.rom + a;
         break;
     }
     badRead = true;
@@ -3785,7 +3781,6 @@ static void menuHideBegin(struct GBAVideoRenderer* r) {
     // entries whose top edge is inside the box (the player's Pokémon starts above it), right of the prompt on the action menu.
     menuOamN = 0;
     const uint8_t* hdr = (const uint8_t*) hookGba->memory.rom;
-    if (hdr) pk_rom_touch(hdr, 0xB0);
     if (hdr && hdr[0xAC] == 'A' && hdr[0xAD] == 'X' && (hdr[0xAE] == 'V' || hdr[0xAE] == 'P')) {
         uint16_t* oam = hookGba->video.oam.raw;
         for (int e = 0; e < 128 && menuOamN < MENU_OAM_MAX; e++) {

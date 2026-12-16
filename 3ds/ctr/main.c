@@ -45,7 +45,6 @@
 #include "../emu/pd_armgba.h"
 #include "../emu/pd_gpsp.h"
 #include "host.h"
-#include "rom_pager.h"
 #include "../emu/pd_gb_sound.h"
 #include "../../shared/src/commonMain/cpp/pk_host.h"
 #include "devlink.h"
@@ -824,18 +823,7 @@ static void rom_id_write(const char* file, const struct rom_id* id, const char* 
     fclose(f);
 }
 
-static bool run_game_now(const char* file);
-
-// A game's start reads its ROM from the SD card: an Old 3DS's core 1 is given back meanwhile (until the session has
-// started, or the start failed), which makes those reads several times faster (host_core1_quiet).
 static bool run_game(const char* file) {
-    host_core1_quiet(true);
-    bool ok = run_game_now(file);
-    host_core1_quiet(false);
-    return ok;
-}
-
-static bool run_game_now(const char* file) {
     char romPath[512], savePath[512], base[256];
     snprintf(romPath, sizeof(romPath), ROM_DIR "/%s%s", rom_sub(file), file);
     snprintf(base, sizeof(base), "%s", file);
@@ -906,18 +894,6 @@ static bool run_game_now(const char* file) {
             return true;
         }
     }
-    // The 64 MB mode reading the game on demand (rom_pager.h): gpSP plays every game; armGBA and mGBA read the game in
-    // whole, into what the pager may keep.
-    if (pager_active() && !gpsp && !gbName && (size_t) rom->size(rom) > host_rom_resident_max()) {
-        char why[200];
-        // A New 3DS whose launch got the 64 MB mode: a restart from HOME gets the rest, its cores needn't change.
-        if (host_cia_short_of_memory()) snprintf(why, sizeof why, "%s", CIA_SHORT_WHY);
-        else snprintf(why, sizeof why, "this game is bigger than %u MB, and on this 3DS only gpSP plays those. Set its GBA CORE "
-                      "to AUTO or GPSP (X in the library)", (unsigned) (host_rom_resident_max() >> 20));
-        rom->close(rom);
-        game_failed("The game didn't start:", why);
-        return true;
-    }
     struct mCore* core = NULL;
     struct rom_id romId;
     {
@@ -981,9 +957,7 @@ static bool run_game_now(const char* file) {
         if (!lend) host_log("gpSP drawn with the game, core 1 kept for the screens (an Old 3DS; lendcore1 lends it)");
         bool renderCore = host_is_new_3ds() || (lend && host_core1_take(HOST_CORE1_PERCENT));
         struct pd_gpsp_host emuHost = { .audio = armgba_audio, .log = host_emu_log, .systemDir = "sdmc:" SYSTEM_DIR,
-                                        .romBuffer = host_rom_arena, .romLazy = host_rom_lazy,
-                                        .romPages = pager_core_pages, .romPage = pager_core_page, .romTouch = pager_touch,
-                                        .knownCrc = romId.known ? romId.crc : 0,
+                                        .romBuffer = host_rom_arena, .knownCrc = romId.known ? romId.crc : 0,
                                         .threaded = renderCore, .renderCore = host_is_new_3ds() ? 2 : 1 };
 #ifdef PD_DEV
         // The dev build's switch, as armGBA's: sdmc:/pokedaisy-dev/armgba/nothreads draws on the game's core.
@@ -1022,13 +996,6 @@ static bool run_game_now(const char* file) {
         core->setVideoBuffer(core, (color_t*) gpu_game_buffer(), GPU_GAME_STRIDE);
         pk_gb_settings(core);
         core->setAudioBufferSize(core, AUDIO_SAMPLES);
-        // The 64 MB mode's arena is real memory only once asked for (rom_pager.h).
-        if (pager_active() && !gbName && !host_rom_arena((size_t) rom->size(rom))) {
-            rom->close(rom);
-            core->deinit(core);
-            game_failed("The game didn't start (mGBA):", "no room for it in the game buffer");
-            return true;
-        }
         // This closes rom.
         if (!mCorePreloadVF(core, rom)) {
             core->deinit(core);
@@ -1091,7 +1058,6 @@ static bool run_game_now(const char* file) {
     session.host.labels[1] = "SPEED|emulation";
     snprintf(session.host.values[1], sizeof(session.host.values[1]), "-");
     pd_session_start(&session, core, gpu_game_buffer(), &settings, &files);
-    host_core1_quiet(false);
     if (pickedSha1[0] && strcasecmp(session.game.sha1, pickedSha1))
         host_log("game: the running ROM hashes to %s, its file to %s (not kept)", session.game.sha1, pickedSha1);
     else if (!romId.known) rom_id_write(file, &romId, session.game.sha1, session.romCrc);
@@ -1695,13 +1661,6 @@ static const uint8_t* lib_load_rom(void* ctx, const char* file, size_t* size) {
     fseek(f, 0, SEEK_END);
     long len = ftell(f);
     fseek(f, 0, SEEK_SET);
-    // The 64 MB mode: the game read on demand, where the library looks (rom_pager.h).
-    uint8_t* lazy = len > 0 ? host_rom_lazy(path, (size_t) len) : NULL;
-    if (lazy) {
-        fclose(f);
-        *size = (size_t) len;
-        return lazy;
-    }
     uint8_t* buf = len > 0 ? host_rom_arena((size_t) len) : NULL;
     bool ok = buf && fread(buf, 1, (size_t) len, f) == (size_t) len;
     fclose(f);
@@ -1879,7 +1838,6 @@ static bool pick_rom(char* out, size_t outLen) {
         char bench[1024];
         if (devlink_take_dsbench(bench, sizeof bench)) dsbench_dev_run(bench);
 #endif
-        devlink_take_leave(); // nothing to leave here: kept, it closed the next game after its first frame
         char wanted[256];
         if (devlink_take_launch(wanted, sizeof(wanted))) {
             for (int i = 0; i < library.count; i++)
@@ -1957,13 +1915,6 @@ static bool pick_rom(char* out, size_t outLen) {
         // The names the library worked out, kept for the next start (written between games, not every frame).
         if (cacheDirty && library.hashing < 0) write_cache();
         gpu_draw(false, 0);
-        {
-            static bool firstShown;
-            if (!firstShown) {
-                firstShown = true;
-                host_log("library: first frame on screen");
-            }
-        }
         devlink_after_frame();
     }
     page = library.page;
@@ -2002,8 +1953,6 @@ static void writer_log(const char* line) {
 }
 
 int main(void) {
-    // An Old 3DS's 64 MB mode reads the game on demand: this thread's handler first (rom_pager.h; the others' come with them).
-    pager_thread_init();
     // First, while the heap is whole: the 32 MB every game is read into.
     bool arena = host_rom_arena_init();
     make_dirs();
@@ -2027,12 +1976,7 @@ int main(void) {
     if (host_is_new_3ds() && !envIsHomebrew())
         host_log("New 3DS CIA: asked for 124 MB, got %lu KiB (%s)", (unsigned long) osGetMemRegionSize(MEMREGION_APPLICATION) >> 10,
                  host_cia_short_of_memory() ? "LESS: a restart from HOME may get it" : "as asked");
-    if (pager_active()) {
-        char report[256];
-        host_memory_report(report, sizeof report);
-        host_log("game read on demand: %lu KiB of it kept at most (armGBA / mGBA: games up to that size): %s",
-                 (unsigned long) pager_pool() >> 10, report);
-    } else if (!arena || host_rom_arena_size() < (32u << 20)) {
+    if (!arena || host_rom_arena_size() < (32u << 20)) {
         char report[256];
         host_memory_report(report, sizeof report);
         if (!arena) host_log("no memory for the 32 MB game buffer: %s", report);

@@ -12,7 +12,6 @@
 #include "pd_guide.h"
 #include "pd_smol.h"
 #include "pd_tables.h"
-#include "../../shared/src/commonMain/cpp/pk_rom_touch.h"
 
 #define TABLES 4 // species, moves, items, map sections
 #define MIN_LEN 3
@@ -309,7 +308,6 @@ static void scan(struct pd_be_text* t) {
         int len = (int) (t->size - off < CHUNK ? t->size - off : CHUNK);
         int tail = (int) (t->size - off - (size_t) len < (size_t) (4 * maxLen + 8) ? t->size - off - (size_t) len : (size_t) (4 * maxLen + 8));
         const uint8_t* raw = t->rom + off;
-        pk_rom_touch(raw, (size_t) (len + tail));
         int n = 0, starts = 0;
         bool skipped = false;
         for (int j = 0; j < len + tail; j++) {
@@ -353,7 +351,6 @@ static long table_string(const struct pd_be_text* t, const struct table* tb, int
     if (at < 0 || at + 4 > (long) t->size) return -1;
     if (!tb->ptr) return at;
     const uint8_t* b = t->rom + at;
-    pk_rom_touch(b, 4);
     long p = (long) ((uint32_t) b[0] | (uint32_t) b[1] << 8 | (uint32_t) b[2] << 16 | (uint32_t) b[3] << 24) - 0x08000000L;
     return p >= 0 && p < (long) t->size ? p : -1;
 }
@@ -361,7 +358,6 @@ static long table_string(const struct pd_be_text* t, const struct table* tb, int
 // RomNames.readsAt: the string at [off] reads as [key], then 0xFF.
 static bool reads_at(const struct pd_be_text* t, long off, const struct key* key) {
     int k = 0;
-    if (off >= 0 && off < (long) t->size) pk_rom_touch(t->rom + off, (size_t) key->len * 2 + 4);
     for (long i = off; i < (long) t->size && i < off + key->len * 2 + 4; i++) {
         int v = norm[t->rom[i]];
         if (v < 0) continue;
@@ -486,7 +482,6 @@ static void find_pointers(const struct pd_be_text* t, int* targets, int nt, stru
         return;
     }
     for (size_t i = 0; i + 4 <= t->size; i += 4) {
-        pk_rom_walk(t->rom, t->size, i, 4);
         const uint8_t* b = t->rom + i;
         if (b[3] != 0x08 && b[3] != 0x09) continue;
         int v = (int) ((uint32_t) b[0] | (uint32_t) b[1] << 8 | (uint32_t) b[2] << 16 | (uint32_t) (b[3] - 0x08) << 24);
@@ -684,9 +679,7 @@ static uint32_t rd32(const uint8_t* b) {
 static const uint8_t* rom_at(const struct pd_game* g, uint32_t addr, size_t len) {
     if (addr < 0x08000000u) return NULL;
     size_t off = addr - 0x08000000u;
-    if (off + len > g->romSize) return NULL;
-    pk_rom_touch(g->rom + off, len);
-    return g->rom + off;
+    return off + len <= g->romSize ? g->rom + off : NULL;
 }
 
 // monIconHolds: the species' icon tiles and palette are real (a palette with no high bits, a frame neither blank nor full).

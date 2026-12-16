@@ -14,15 +14,10 @@
 
 #include "pd_romart.h"
 #include "pd_smol.h"
-#include "../../shared/src/commonMain/cpp/pk_rom_touch.h"
 
 struct rom { const uint8_t* b; size_t n; };
 
-static bool ok(const struct rom* r, long o, long len) {
-    if (o < 0 || (size_t) (o + len) > r->n) return false;
-    pk_rom_touch(r->b + o, (size_t) len); // whoever asks reads them next
-    return true;
-}
+static bool ok(const struct rom* r, long o, long len) { return o >= 0 && (size_t) (o + len) <= r->n; }
 static int u16(const struct rom* r, long o) { return ok(r, o, 2) ? r->b[o] | r->b[o + 1] << 8 : -1; }
 static uint32_t u32(const struct rom* r, long o) {
     return ok(r, o, 4) ? (uint32_t) r->b[o] | (uint32_t) r->b[o + 1] << 8 | (uint32_t) r->b[o + 2] << 16 | (uint32_t) r->b[o + 3] << 24 : 0;

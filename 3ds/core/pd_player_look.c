@@ -2,7 +2,6 @@
 #include "pd_player_look.h"
 
 #include "pd_mon_art.h"
-#include "../../shared/src/commonMain/cpp/pk_rom_touch.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -132,7 +131,6 @@ struct pd_look_scan* pd_look_scan_rom(const uint8_t* rom, size_t size) {
         qsort(targets, (size_t) nt, sizeof *targets, cmp_long);
         int cap = 0;
         for (size_t o = 0; o + 8 <= size; o += 4) {
-            pk_rom_walk(rom, size, o, 8);
             const uint32_t w = le32(rom + o);
             if (w >> 25 != 4) continue;
             const long off = (long) (w - 0x08000000u);
@@ -148,10 +146,7 @@ struct pd_look_scan* pd_look_scan_rom(const uint8_t* rom, size_t size) {
     }
     free(targets);
     size_t end = size;
-    for (; end > 0; end--) {
-        if (end == size || !(end & (PK_ROM_PIECE - 1))) pk_rom_touch(rom + (end - 1), 1);
-        if (rom[end - 1] != 0xFF) break;
-    }
+    while (end > 0 && rom[end - 1] == 0xFF) end--;
     s->free = end;
     return s;
 }
@@ -693,7 +688,6 @@ static int merge(const uint8_t* rom, const struct writes* ws, struct pd_ride_blo
         }
         uint8_t* data = malloc(e - s + 1);
         if (!data) break;
-        pk_rom_touch(rom + s, e - s);
         memcpy(data, rom + s, e - s);
         for (int k = 0; k < ws->n; k++)
             if (ws->w[k].off >= s && ws->w[k].off + (uint32_t) ws->w[k].len <= e)
@@ -887,17 +881,6 @@ static bool dress(struct dress_ctx* d, int me, int look, art_t art, art_t own, s
     return true;
 }
 
-// A word / halfword of the ROM anywhere in it, which may not be in memory yet (pk_rom_touch.h).
-static uint32_t rom32(const uint8_t* at) {
-    pk_rom_touch(at, 4);
-    return le32(at);
-}
-
-static int rom16(const uint8_t* at) {
-    pk_rom_touch(at, 2);
-    return le16(at);
-}
-
 // Which way each of a record's [n] frames faces (0 south, 1 north, 2 west, 3 east) and whether it stands: from its
 // animation table at [anims] (in fours: south, north, west, east; the first four stand), the first animation deciding.
 static void facings(const uint8_t* rom, size_t size, long anims, int n, int8_t* dir, int8_t* stand) {
@@ -905,11 +888,11 @@ static void facings(const uint8_t* rom, size_t size, long anims, int n, int8_t* 
     if (anims < 0 || (size_t) anims + 4 > size) return;
     for (int k = 0; k < 40; k++) {
         if ((size_t) anims + (size_t) k * 4 + 4 > size) break;
-        const long p = (long) rom32(rom + anims + k * 4) - 0x08000000L;
+        const long p = (long) le32(rom + anims + k * 4) - 0x08000000L;
         if (p < 0 || (size_t) p + 4 > size) break;
         for (int c = 0; c < 64; c++) {
             if ((size_t) p + (size_t) c * 4 + 2 > size) break;
-            const int v = rom16(rom + p + c * 4);
+            const int v = le16(rom + p + c * 4);
             if (v == 0xFFFF || v == 0xFFFE) break;
             if (v == 0xFFFD) continue;
             if (v < n && dir[v] < 0) dir[v] = (int8_t) (k % 4), stand[v] = k < 4;
@@ -939,7 +922,7 @@ static uint32_t mon_records(struct dress_ctx* d, int me, const uint32_t frameAt[
     };
     struct table tables[256];
     int nt = 0;
-#define INSIDE(o, ow)                                                                                                            ((size_t) (o) + 8 <= s->size &&                                                                                               (((long) rom32(rom + (o)) - 0x08000000L >= lo[(ow)[0]] && (long) rom32(rom + (o)) - 0x08000000L < hi[(ow)[0]]) ||                 ((ow)[1] >= 0 && (long) rom32(rom + (o)) - 0x08000000L >= lo[(ow)[1]] && (long) rom32(rom + (o)) - 0x08000000L < hi[(ow)[1]])))
+#define INSIDE(o, ow)                                                                                                            ((size_t) (o) + 8 <= s->size &&                                                                                               (((long) le32(rom + (o)) - 0x08000000L >= lo[(ow)[0]] && (long) le32(rom + (o)) - 0x08000000L < hi[(ow)[0]]) ||                 ((ow)[1] >= 0 && (long) le32(rom + (o)) - 0x08000000L >= lo[(ow)[1]] && (long) le32(rom + (o)) - 0x08000000L < hi[(ow)[1]])))
     for (int p = 0; p < PD_LOOK_PARTS; p++) {
         if (lo[p] < 0) continue;
         const int own[2] = { p, running >= 0 && (p == EM_WALKING || p == FR_NORMAL) ? running : -1 };
@@ -947,7 +930,7 @@ static uint32_t mon_records(struct dress_ctx* d, int me, const uint32_t frameAt[
             const struct ref* ref = &s->refs[r];
             if ((long) ref->target != lo[p] || (ref->half0 != 128 && ref->half0 != 256 && ref->half0 != 512)) continue;
             long t = ref->at;
-            while (t >= 8 && INSIDE(t - 8, own) && rom16(rom + t - 4) == ref->half0) t -= 8;
+            while (t >= 8 && INSIDE(t - 8, own) && le16(rom + t - 4) == ref->half0) t -= 8;
             int k = 0;
             while (k < nt && tables[k].t != t) k++;
             if (k == nt) {
@@ -961,12 +944,10 @@ static uint32_t mon_records(struct dress_ctx* d, int me, const uint32_t frameAt[
     // The records: a word pointing at a table, 0x1C into a record of the hero's (tag 0xFFFF).
     long records[256][2];
     int nr = 0;
-    pk_rom_touch(rom, 0x20);
     for (size_t o = 0x1C; o + 4 <= s->size && nr < 256; o += 4) {
-        pk_rom_walk(rom, s->size, o, 4);
-        const long t = (long) rom32(rom + o) - 0x08000000L;
+        const long t = (long) le32(rom + o) - 0x08000000L;
         for (int k = 0; k < nt; k++)
-            if (tables[k].t == t && rom16(rom + o - 0x1C) == 0xFFFF) {
+            if (tables[k].t == t && le16(rom + o - 0x1C) == 0xFFFF) {
                 records[nr][0] = (long) o - 0x1C;
                 records[nr++][1] = k;
                 break;
@@ -975,22 +956,21 @@ static uint32_t mon_records(struct dress_ctx* d, int me, const uint32_t frameAt[
     // The 32x32 shapes: a record of the hero's already that size (a bike's).
     long big = -1;
     for (int i = 0; i < nr && big < 0; i++)
-        if (rom16(rom + records[i][0] + 8) == 32 && rom16(rom + records[i][0] + 10) == 32) big = records[i][0];
+        if (le16(rom + records[i][0] + 8) == 32 && le16(rom + records[i][0] + 10) == 32) big = records[i][0];
     if (big < 0) return 0;
     uint8_t oam[8];
-    pk_rom_touch(rom + big, 0x18);
     memcpy(oam, rom + big + 0x10, 8);
     size_t tail = d->free;
     for (int i = 0; i < nr; i++) {
         const long r = records[i][0], t = tables[records[i][1]].t;
         const int* own = tables[records[i][1]].own;
-        const int size = rom16(rom + t + 4);
+        const int size = le16(rom + t + 4);
         int n = 0;
-        while ((size_t) (t + n * 8 + 8) <= s->size && rom16(rom + t + n * 8 + 4) == size && INSIDE(t + n * 8, own)) n++;
+        while ((size_t) (t + n * 8 + 8) <= s->size && le16(rom + t + n * 8 + 4) == size && INSIDE(t + n * 8, own)) n++;
         if (!n) continue;
         int8_t dir[128], stand[128];
         if (n > 128) n = 128;
-        facings(rom, s->size, (long) rom32(rom + r + 0x18) - 0x08000000L, n, dir, stand);
+        facings(rom, s->size, (long) le32(rom + r + 0x18) - 0x08000000L, n, dir, stand);
         uint8_t* table = calloc((size_t) n, 8);
         if (!table) return 0;
         static const int FIRST[4] = { 0, 2, 4, 4 };
@@ -1139,7 +1119,6 @@ bool pd_look_build(const struct pd_look_scan* s, int me, int look, bool rival, i
                     uint8_t* sh = malloc(size);
                     uint8_t* made = malloc(size);
                     if (sh && made) {
-                        pk_rom_touch(s->rom + at, size);
                         memcpy(sh, s->rom + at, size);
                         for (int i = 0; i < ws.n; i++) {
                             const size_t ws0 = ws.w[i].off, we = ws0 + (size_t) ws.w[i].len;

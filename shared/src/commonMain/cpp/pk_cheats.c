@@ -39,7 +39,6 @@
 #include <mgba-util/vfs.h>
 
 #include "pk_cheats.h"
-#include "pk_rom_touch.h"
 
 // Code types, = mGBA's enum GBACheatType (and CheatType.native on the Kotlin side).
 #define PK_CHEAT_AUTO 0          // GBA_CHEAT_AUTODETECT
@@ -130,7 +129,6 @@ static uint8_t* pk_rom_byte(struct mCore* core, uint32_t addr) {
     if (!gba->memory.rom || off >= gba->memory.romSize) {
         return NULL;
     }
-    pk_rom_touch((uint8_t*) gba->memory.rom + off, 1);
     return (uint8_t*) gba->memory.rom + off;
 }
 
@@ -286,7 +284,6 @@ void pk_cheats_swap_rom(struct mCore* core) {
         struct pk_block* k = &sBlocks[i];
         uint8_t* rom = pk_rom_byte(core, k->addr);
         if (rom && pk_rom_byte(core, k->addr + (uint32_t) k->len - 1)) {
-            pk_rom_touch_write(rom, (size_t) k->len);
             for (int b = 0; b < k->len; b++) {
                 uint8_t live = rom[b];
                 rom[b] = k->orig[b];
@@ -462,7 +459,6 @@ int pk_cheats_block(struct mCore* core, uint32_t addr, const uint8_t* data, int 
             return 0;
         }
     }
-    pk_rom_touch_write(rom, (size_t) len);
     if (pk_crc32(rom, len) != expectCrc) {
         return 0;
     }

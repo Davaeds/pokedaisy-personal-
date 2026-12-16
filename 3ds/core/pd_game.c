@@ -9,7 +9,6 @@
 #include "pd_games.h"
 #include "pd_randomized.h"
 #include "pd_sha1.h"
-#include "../../shared/src/commonMain/cpp/pk_rom_touch.h"
 
 // The configs come from gamedata/ (gamedata/targets/3ds.toml picks the fields
 // this port reads), generated with the app's: `make gamedata`.
@@ -165,7 +164,6 @@ const uint8_t* pd_rom_at(const struct pd_game* g, uint32_t addr, size_t len) {
         if (len > g->shadowLen - (addr - g->shadowAddr)) return NULL; // a read across its end: none reads one
         return g->shadow + (addr - g->shadowAddr);
     }
-    pk_rom_touch(g->rom + off, len);
     return g->rom + off;
 }
 
@@ -247,7 +245,6 @@ void pd_game_detect(struct pd_game* g, const uint8_t* header, size_t romSize) {
     static unsigned loads;
     memset(g, 0, sizeof(*g));
     g->loadId = ++loads ? loads : ++loads;
-    pk_rom_touch(header, 0xC0); // the library hands the ROM itself over
     memcpy(g->code, header + 0xAC, 4);
     g->code[4] = 0;
     g->language = (char) header[0xAF];
@@ -748,7 +745,6 @@ static bool retail_dump(const struct pd_game* g) {
         pd_sha1_init(&s);
         for (uint32_t off = 0; off < d->end; off += sizeof chunk) {
             uint32_t len = d->end - off < sizeof chunk ? d->end - off : sizeof chunk;
-            pk_rom_touch(g->rom + off, len);
             memcpy(chunk, g->rom + off, len);
             for (int r = 0; r < 6 && d->ranges[r][1]; r++) {
                 uint32_t a = d->ranges[r][0] > off ? d->ranges[r][0] : off;
@@ -770,7 +766,6 @@ static void identify(struct pd_game* g) {
     if (!g->rom) return;
     // A Game Boy cart (the Nintendo logo at 0x104, and no GBA header's 0x96 at 0xB2): which one waits for its hash.
     // The logo is past the 0xC0 header pd_game_detect gets, so it is tested here, with the whole ROM.
-    pk_rom_touch(g->rom, g->romSize < 0x150 ? g->romSize : 0x150);
     if (g->romSize >= 0x150 && g->rom[0xB2] != 0x96 && g->rom[0x104] == 0xCE && g->rom[0x105] == 0xED &&
         g->rom[0x106] == 0x66) {
         g->kind = PD_GAME_GB;
@@ -785,11 +780,7 @@ static void identify(struct pd_game* g) {
     if (!known) {
         struct pd_sha1 s;
         pd_sha1_init(&s);
-        for (size_t off = 0, n; off < g->romSize; off += n) {
-            n = g->romSize - off < PK_ROM_PIECE ? g->romSize - off : PK_ROM_PIECE;
-            pk_rom_touch(g->rom + off, n);
-            pd_sha1_update(&s, g->rom + off, n);
-        }
+        pd_sha1_update(&s, g->rom, g->romSize);
         pd_sha1_hex(&s, g->sha1);
     }
     g->shinyBelow = 0;

@@ -36,7 +36,6 @@
 #include "../core/pd_romart.h"
 #include "../core/pd_dex.h"
 #include "../core/pd_style.h"
-#include "../../shared/src/commonMain/cpp/pk_rom_touch.h"
 
 // What a save state keeps: the RTC, never the save data - loading one must not write an old copy over the save file
 // (CLAUDE.md: save files are sacred).
@@ -95,7 +94,6 @@ bool pd_session_read(void* ctx, uint32_t addr, void* out, size_t len) {
     }
     // ROM: pointers in RAM often lead into it (a map's layout).
     if (addr >= 0x08000000 && addr - 0x08000000 + len <= s->romSize) {
-        pk_rom_touch(s->rom + (addr - 0x08000000), len);
         memcpy(out, s->rom + (addr - 0x08000000), len);
         return true;
     }
@@ -146,7 +144,6 @@ static bool rom_write(struct pd_session* s, uint32_t addr, const uint8_t* data, 
 static bool rom_patch(struct pd_session* s, const struct pd_rom_write* w, int n, bool on) {
     for (int i = 0; i < n; i++) {
         const uint8_t* now = s->rom + (w[i].addr - 0x08000000u);
-        pk_rom_touch(now, (size_t) w[i].len);
         if (memcmp(now, w[i].expect, (size_t) w[i].len) && memcmp(now, w[i].value, (size_t) w[i].len)) return false;
     }
     for (int i = 0; i < n; i++) rom_write(s, w[i].addr, on ? w[i].value : w[i].expect, w[i].len);
@@ -649,6 +646,7 @@ void pd_session_start(struct pd_session* s, struct mCore* core, const uint32_t* 
     } while (0)
     bool gba = core->platform(core) == mPLATFORM_GBA;
     if (gba) {
+        pd_mixer_attach(core);
         s->ewram = core->getMemoryBlock(core, 0x02, &s->ewramSize);
         s->iwram = core->getMemoryBlock(core, 0x03, &s->iwramSize);
     }
@@ -663,23 +661,6 @@ void pd_session_start(struct pd_session* s, struct mCore* core, const uint32_t* 
     // Which game this is, by its SHA-1 (a hack gets its own config, gamedata's; the app's look for it, pd_games_gen.c).
     pd_game_identify(&s->game);
     START_MARK("identify");
-    if (gba) {
-        // Its passes kept per ROM after the first (up to 8 MB into a hack; an Old 3DS's 64 MB mode reads those from the
-        // SD card piece by piece).
-        uint32_t found[3];
-        bool known = pd_romart_fact_get(&s->game, "mixer", &found[0]) && pd_romart_fact_get(&s->game, "mixstock", &found[1]) &&
-                     pd_romart_fact_get(&s->game, "mixhq", &found[2]);
-        // Kept as none (no mixer PokeDaisy replaces): nothing to hook, no pass. Kept but not where it was (the file
-        // changed under the same hash's name): found again.
-        bool none = known && (!found[0] || (!found[1] && !found[2]));
-        if (!pd_mixer_attach_kept(core, found, known) && known && !none) pd_mixer_attach_kept(core, found, known = false);
-        if (!known) {
-            pd_romart_fact_set(&s->game, "mixer", found[0]);
-            pd_romart_fact_set(&s->game, "mixstock", found[1]);
-            pd_romart_fact_set(&s->game, "mixhq", found[2]);
-        }
-        START_MARK("mixer");
-    }
     if (gba) {
         pd_romart_scan(&s->game);
         START_MARK("romart");
@@ -753,20 +734,6 @@ void pd_session_start(struct pd_session* s, struct mCore* core, const uint32_t* 
     START_MARK("field+wild");
     options_find(s);
     options_sync(s);
-    // A hack's emulator self-test (Monomyth's) fails on gpSP's timing: skipped there, before the game's first frame.
-    // Its place kept per ROM (a pass over the whole ROM otherwise: ~1,000 SD card reads in the Old 3DS's 64 MB mode).
-    if (pd_gpsp_is(core) && gba && s->rom) {
-        struct pd_rom_write w[2];
-        uint32_t at = 0;
-        int n = 0;
-        if (pd_romart_fact_get(&s->game, "selftest", &at)) {
-            n = at ? pd_emu_selftest_at(s->rom, s->romSize, at, w) : 0;
-        } else {
-            n = pd_emu_selftest_find(s->rom, s->romSize, w);
-            pd_romart_fact_set(&s->game, "selftest", n ? w[0].addr : 0);
-        }
-        if (n) rom_patch(s, w, n, true);
-    }
     s->tradeEvoOk = trade_evo_check(s);
     nuz_load(s);
     s->host.tradeEvoSupported = s->tradeEvoOk;
@@ -1675,9 +1642,7 @@ static bool trade_evo_check(const struct pd_session* s) {
     const uint32_t fns[4] = { cfg->tradeEvoTarget, cfg->tradeEvoScene, cfg->tradeEvoReturn, cfg->tradeEvoLock };
     for (int i = 0; i < 4; i++) {
         uint32_t o = (fns[i] & ~1u) - 0x08000000u;
-        if (fns[i] < 0x08000000u || o + 32 > s->romSize) return false;
-        pk_rom_touch(s->rom + o, 32);
-        if (pd_crc32(s->rom + o, 32) != cfg->tradeEvoCrcs[i]) return false;
+        if (fns[i] < 0x08000000u || o + 32 > s->romSize || pd_crc32(s->rom + o, 32) != cfg->tradeEvoCrcs[i]) return false;
     }
     return true;
 }

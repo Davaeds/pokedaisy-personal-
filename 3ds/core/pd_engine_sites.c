@@ -5,7 +5,6 @@
 #include <string.h>
 
 #include "pd_engine_sites_gen.h"
-#include "../../shared/src/commonMain/cpp/pk_rom_touch.h"
 
 #define MULT 1000003u
 
@@ -52,9 +51,7 @@ bool pd_engine_sites_find(const uint8_t* rom, size_t size, uint32_t out[PD_ES_CO
     uint64_t* votes = NULL;
     size_t n = 0, cap = 0;
 #define HALF(o) ((uint32_t) rom[(o)] | (uint32_t) rom[(o) + 1] << 8)
-    pk_rom_touch(rom, end < PK_ROM_PIECE ? end : PK_ROM_PIECE + 0x400);
     for (size_t at = 2 * PD_ES_BEFORE; at + 2 * PD_ES_AFTER + 2 <= end; at += 2) {
-        pk_rom_walk(rom, end, at, 0x400); // a pool's word sits up to 1 KB past its `ldr`
         uint32_t insn = HALF(at);
         if ((insn & 0xF800) != 0x4800) continue;
         size_t pool = ((at + 4) & ~(size_t) 3) + (insn & 0xFF) * 4;

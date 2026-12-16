@@ -5,7 +5,6 @@
 #include <string.h>
 
 #include "pd_game.h"
-#include "../../shared/src/commonMain/cpp/pk_rom_touch.h"
 
 enum { FR_BIKE, EM_MACH_BIKE, EM_ACRO_BIKE, OW_PAL };
 enum { ENGINE_NONE = -1, ENGINE_FIRERED, ENGINE_EMERALD, ENGINE_RUBY };
@@ -167,7 +166,6 @@ int pd_ride_blocks(const struct pd_game* g, bool female, int vehicle, struct pd_
             const size_t size = (size_t) frames * 512;
             if ((size_t) at[i] + size > g->romSize) continue;
             const uint8_t* sheet = g->rom + at[i];
-            pk_rom_touch(sheet, size);
             uint8_t standing[3][32 * 32], px[32 * 32];
             for (int k = 0; k < 3; k++) decode(sheet, k, standing[k]);
             uint8_t* made = malloc(size);
