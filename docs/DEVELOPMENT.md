@@ -1631,6 +1631,10 @@ at Esmerald City's Pokemon Center and FREE FLIGHT took off and landed headless w
 Its water is Ruby's too (the surf routines' CRCs, Surf's badge 0x80B, the surf script's bytes), so the flight's record keeps
 them: landed on Route 405's pond surfing and taken off from it headless.
 
+**WILD PIN.** Offered on this build alone (`WildPin.offered` names `GUIDE_TABLES_LIGHT_PLATINUM_B`): the moved
+gWildMonHeaders (0x08ACED20) keep vanilla's shape, 20-byte headers over 12 grass / 5 surfing / 5 rock smash / 10 rod slots.
+Played with `romblocks` and `Pin.toText()`: a grass pin met on Route 401, a surfing one on Route 405.
+
 **NEXT BOSS.** Its gTrainers' LEADER (25), ELITE FOUR (24) and CHAMPION (32) classes, ordered by their teams' levels. Each
 leader's `trainerbattle` is followed by Ruby's `setflag FLAG_BADGE0n_GET` in the first region; its Elite Four scripts set
 Ruby's 0x4DD..0x4E0. The second region's leaders set no badge flag of Ruby's, so they count as beaten by their trainer flag

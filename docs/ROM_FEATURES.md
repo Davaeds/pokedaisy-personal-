@@ -148,7 +148,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Recharged Yellow (blocked ¹¹) | 1.8.0, 1.9.0, 1.9.4, 1.9.7 | ✅ | ✅ | ✅ | ✅ | — | — | ✅ | ✅ | ✅ | ✅ | — | — | — | ✅ ¹⁹ | — | — | ✅ | — |
 | Royal Sapphire | 1.7 | ✅ ⁹⁹ | ✅ | ✅ | ✅ | ✅ | ✅ ⁹⁹ | — | ◐ ⁵ | ✅ | ✅ | ✅ | ✅ ¹⁵ | — ⁹⁹ | ✅ ¹⁹ | ✅ ⁵³ | ✅ ⁹⁹ | ✅ | ✅ ⁶³ |
 | Light Platinum | Light Platinum+ | ✅ ¹⁰⁴ | ✅ | ✅ ¹⁰⁴ | ✅ ¹⁰⁴ | ✅ ¹⁰⁴ | ✅ ¹⁰⁴ | — | ◐ ⁵ | ✅ | ✅ | ✅ | ✅ ¹⁵ | — | ✅ ¹⁹ | ✅ ¹⁰⁴ | ✅ ¹⁰⁴ | — | — |
-| Light Platinum | Light Platinum+ (later release) | ✅ ¹¹⁹ | ✅ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | — ¹¹⁹ | ◐ ⁵ | ✅ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | ✅ ¹⁵ | — ¹¹⁹ | ✅ ¹⁹ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | ✅ | — |
+| Light Platinum | Light Platinum+ (later release) | ✅ ¹¹⁹ | ✅ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | — ¹¹⁹ | ◐ ⁵ | ✅ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | ✅ ¹⁵ | — ¹¹⁹ | ✅ ¹⁹ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | ✅ | ✅ ¹¹⁹ |
 | SoulGold | 1.1.4, 1.2 (3 builds), 1.2.1 (2 builds) | ✅ | ✅ | ✅ | ✅ | ◐ ¹⁷ | ✅ ³⁴ | ✅ | ◐ ⁶ | — | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
 | SoulGold | v1.2 German Alpha 1 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
 | Super Mariomon | 1.2.1-1.4.2, 1.5.1, 1.5.2 | ✅ | ✅ | ✅ | ✅ | — | ◐ ³⁴ | — | ✅ | ✅ | ✅ | ◐ | — | — | ✅ ¹⁹ | — | — | ✅ | — |
@@ -2135,7 +2135,12 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     each gym's town the map section whose event scripts lead to its `trainerbattle`; the Zhery leaders are done by Ruby's badge
     flags (their scripts set 0x807..0x80E), its Elite Four by Ruby's 0x4DD..0x4E0, its champion by game clear, the Lauren
     region's by their trainer flags (no badge flag of Ruby's there). The bag's USE, the TM screen and FLASH are gated on
-    rev 0's code CRCs, which match. Left off: the trainer card (none for Ruby / Sapphire here yet), PLAYER LOOK (its hero
-    graphics aren't checked), the WILD PIN (retail Ruby rev 0 has none) and the save editor (`NOT_RETAIL_SAVES`, as the first
+    rev 0's code CRCs, which match. WILD PIN on this build alone (`WildPin.offered`, its
+    GUIDE tables; retail Ruby rev 0 and the first build stay without): its moved gWildMonHeaders (0x08ACED20) are vanilla's
+    20-byte headers with 12 grass, 5 surfing, 5 rock smash and 10 rod slots; played headless through `romblocks` with
+    `Pin.toText()`: Route 401's 1% grass Pokemon met on two pinned walks (the same walk unpinned met a slot-0 one), Route 405's
+    1% surfing Pokemon met surfing; the rods and rock smash weren't played. It drops at a wild battle's start by the battle's
+    flags (the battle fixture reads as wild) and on another map, the app's own rules. Left off: the trainer card (none for Ruby / Sapphire here yet), PLAYER LOOK (its hero
+    graphics aren't checked) and the save editor (`NOT_RETAIL_SAVES`, as the first
     build: its species aren't Ruby's). Its area-map row was scanned into `gamedata/gen3/area_maps.toml` by hand, as Royal
     Sapphire's (a full `--scan` rewrites the file).

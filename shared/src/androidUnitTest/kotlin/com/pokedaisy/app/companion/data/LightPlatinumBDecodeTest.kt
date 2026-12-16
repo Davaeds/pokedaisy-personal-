@@ -170,6 +170,41 @@ class LightPlatinumBDecodeTest {
         assertEquals(bosses[1], bosses.first { !it.isDone(SaveProgress(one, ByteArray(0x200))) })
     }
 
+    @Test
+    fun `WILD PIN pins its moved table's slots, by vanilla's layout`() {
+        assertTrue(WildPin.offered(GUIDE_TABLES_LIGHT_PLATINUM_B))
+        // The first build stays as it was.
+        assertFalse(WildPin.offered(GUIDE_TABLES_LIGHT_PLATINUM))
+        val rom = RomFileReader.load(RETAIL_ROM_DIR + ROM) ?: return assumeTrue("no Light Platinum ROM", false)
+        playing()
+        PokedexSource.reader = rom
+        val t = GUIDE_TABLES_LIGHT_PLATINUM_B
+        fun pin(m: WildPin.Method, num: Int, species: Int) = GuideRomSource.pinSlotSets(t, m, 0, num).let { WildPin.pin(species, 0, num, 0, it) }!!
+        // Route 401 (0.16)'s grass: its 1% slot's Pokemon at Lv 5 in all 12 slots (played headless: two pinned walks met
+        // it, the walk without the pin a slot-0 Pokemon).
+        val land = pin(WildPin.Method.LAND, 16, 4)
+        assertEquals(listOf(0x0839C4E0), land.blocks.map { it.addr })
+        assertEquals(48, land.block.size)
+        assertEquals(5 to 5, land.minLevel to land.maxLevel)
+        assertTrue(land.onMap(0, 16))
+        assertFalse(land.onMap(0, 22))
+        // Route 405 (0.22): surfing's 1% slot (met surfing, headless), rock smash and the rods' 10 slots.
+        val water = pin(WildPin.Method.WATER, 22, 98)
+        assertEquals(listOf(0x086B705C), water.blocks.map { it.addr })
+        assertEquals(20, water.block.size)
+        assertEquals(25 to 30, water.minLevel to water.maxLevel)
+        assertEquals(listOf(0x086B7078), pin(WildPin.Method.ROCK_SMASH, 22, 214).blocks.map { it.addr })
+        assertEquals(40, pin(WildPin.Method.FISHING, 22, 313).block.size)
+        // A map without that way has no pin.
+        assertTrue(GuideRomSource.pinSlotSets(t, WildPin.Method.WATER, 0, 16).isEmpty())
+        // Out at its wild battle's start: the battle fixture's gBattleTypeFlags read as wild.
+        val mem = FixtureMemoryReader.load("light_platinum_b_battle")
+        val b = mem.readCoreMemory(NATIVE_LIGHT_PLATINUM_B.battleTypeFlags, 4)
+        val flags = (b[0].toInt() and 0xFF) or (b[1].toInt() and 0xFF shl 8) or (b[2].toInt() and 0xFF shl 16) or (b[3].toInt() shl 24)
+        assertEquals(0, flags and 0x08)
+        assertTrue(WildPin.endsNow(wasBattling = false, battling = true) { flags })
+    }
+
     private companion object {
         const val ROM = "Pokemon Light Platinum (Light Platinum+) (Alt 1).gba"
     }
