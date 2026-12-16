@@ -246,7 +246,7 @@ private fun extraSubtitle(b: TouchButton): String? = when (b) {
     TouchButton.SAVE_STATE -> "Saves a state to the current slot"
     TouchButton.LOAD_STATE -> "Loads the current slot's state"
     TouchButton.ZOOM -> "EXPAND's zoom. Shows while EXPAND is on"
-    TouchButton.REWIND -> "Rewinds while held, once REWIND is on"
+    TouchButton.REWIND -> "GBA and Game Boy: rewinds while held, once REWIND is on"
     else -> null
 }
 
