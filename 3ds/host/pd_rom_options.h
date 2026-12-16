@@ -45,4 +45,11 @@ int pd_always_catch_find(const uint8_t* rom, size_t size, struct pd_rom_write* o
 #define PD_FISHING_WRITES 2
 int pd_easy_fishing_find(const uint8_t* rom, size_t size, struct pd_rom_write* out);
 
+// The emulator self-test some hacks run at boot (Monomyth: "Timer Prescaler" and "Inst Prefetch", cycle-timing tests
+// gpSP's recompiler can't pass, so the game stops on "YOUR EMULATOR IS INCOMPATIBLE!"): the test runner, found through
+// its table of named tests, made to report no failures. Two writes; 0 = no such runner. Only for gpSP (the host's call).
+int pd_emu_selftest_find(const uint8_t* rom, size_t size, struct pd_rom_write* out);
+// The same two writes for a runner found before at addr (pd_emu_selftest_find's out[0].addr): 0 if it isn't there now.
+int pd_emu_selftest_at(const uint8_t* rom, size_t size, uint32_t addr, struct pd_rom_write* out);
+
 #endif

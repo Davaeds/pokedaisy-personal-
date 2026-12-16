@@ -21,6 +21,7 @@
 
 #include "../emu/pd_armgba.h"
 #include "../emu/pd_gpsp.h"
+#include "../../shared/src/commonMain/cpp/pk_rom_touch.h"
 
 #define HOOK 0xD7
 #define HOOK_OP (0xBE00 | HOOK)
@@ -189,7 +190,9 @@ static uint8_t read8(const struct mem* m, uint32_t addr) {
     uint32_t region = addr >> 24, left;
     if (region >= 8 && region <= 0xD) {
         uint32_t at = addr & 0x1FFFFFF;
-        return at < m->romSize ? m->rom[at] : 0;
+        if (at >= m->romSize) return 0;
+        pk_rom_touch(m->rom + at, 1);
+        return m->rom[at];
     }
     const uint8_t* p = ram(m, addr, &left);
     return p ? *p : 0;
@@ -211,6 +214,15 @@ static void stream_at(struct stream* s, const struct mem* m, uint32_t addr) {
     s->m = m;
     uint32_t region = addr >> 24, left;
     if (region >= 8 && region <= 0xD) {
+        // Read on demand (pk_rom_touch.h): the piece it starts in, anything past it the long way.
+        if (pk_rom_on_demand()) {
+            uint32_t in = addr & 0x1FFFFFF & ~(PK_ROM_PIECE - 1);
+            s->base = m->rom + in;
+            s->low = addr & ~(PK_ROM_PIECE - 1);
+            s->span = in < m->romSize ? (uint32_t) (m->romSize - in < PK_ROM_PIECE ? m->romSize - in : PK_ROM_PIECE) : 0;
+            if (s->span) pk_rom_touch(s->base, 1);
+            return;
+        }
         // A 16 MB stretch at a time, so an address is an offset from its start.
         uint32_t at = addr & 0x1000000;
         s->base = m->rom + at;
@@ -1099,13 +1111,19 @@ static bool gpsp_hook(uint32_t address, unsigned immediate) {
 }
 
 static const uint8_t* find_code(const uint8_t* rom, size_t size, const uint8_t* signature, size_t length, uint32_t crc) {
+    pk_rom_touch(rom + 0x1000, PK_ROM_PIECE);
     for (size_t at = 0x1000; at + length < size; at += 2) {
+        pk_rom_walk(rom, size, at, length);
         if (rom[at] == signature[0] && rom[at + 2] == signature[2] && !memcmp(rom + at, signature, 10) && doCrc32(rom + at, length) == crc) return rom + at;
     }
     return NULL;
 }
 
 bool pd_mixer_attach(struct mCore* core) {
+    return pd_mixer_attach_kept(core, NULL, false);
+}
+
+bool pd_mixer_attach_kept(struct mCore* core, uint32_t found[3], bool known) {
     attached = false;
     running = MIXER_NONE;
     stock = hq = NULL;
@@ -1116,19 +1134,40 @@ bool pd_mixer_attach(struct mCore* core) {
     const uint8_t* rom = (const uint8_t*) gba->memory.rom;
     size_t size = gba->memory.romSize;
     if (!rom || size < 0x1000) return false;
+    // What an earlier start of this ROM found (pd_session keeps it per ROM): its passes went over up to 8 MB of a hack,
+    // which the Old 3DS's 64 MB mode reads from the SD card piece by piece. Checked again here, cheaply.
+    if (found && known && (!found[0] || (!found[1] && !found[2]))) return false; // kept as none
+    if (found && known) {
+        entry = found[0];
+        if (found[1] && found[1] - 1 + CODE_SIZE <= size) pk_rom_touch(rom + found[1] - 1, CODE_SIZE);
+        if (found[2] && found[2] - 1 + HQ_SIZE <= size) pk_rom_touch(rom + found[2] - 1, HQ_SIZE);
+        stock = found[1] && found[1] - 1 + CODE_SIZE <= size && doCrc32(rom + found[1] - 1, CODE_SIZE) == CODE_CRC ? rom + found[1] - 1 : NULL;
+        hq = found[2] && found[2] - 1 + HQ_SIZE <= size && doCrc32(rom + found[2] - 1, HQ_SIZE) == HQ_CRC ? rom + found[2] - 1 : NULL;
+        if (!entry || (!stock && !hq) || (found[1] && !stock) || (found[2] && !hq)) return false;
+        goto hook;
+    }
     // SoundMain's literal pool: where the game copies its mixer, whichever it is.
     entry = 0;
+    pk_rom_touch(rom + 0x1000, PK_ROM_PIECE < size - 0x1000 ? PK_ROM_PIECE : size - 0x1000);
     for (size_t at = 0x1000; at + 16 < size; at += 4) {
+        pk_rom_walk(rom, size, at, 16);
         if (le32(rom + at) == ID_NUMBER && le32(rom + at + 8) == 0x04000006 && le32(rom + at + 12) == I_PCM_BUFFER) {
             uint32_t literal = le32(rom + at + 4);
             if (literal >> 24 == 3 && literal & 1) entry = literal & ~1u;
             break;
         }
     }
+    if (found) found[0] = found[1] = found[2] = 0;
     if (!entry) return false;
     stock = find_code(rom, size, SIGNATURE, CODE_SIZE, CODE_CRC);
     hq = find_code(rom, size, HQ_SIGNATURE, HQ_SIZE, HQ_CRC);
+    if (found) {
+        found[0] = entry;
+        found[1] = stock ? (uint32_t) (stock - rom) + 1 : 0;
+        found[2] = hq ? (uint32_t) (hq - rom) + 1 : 0;
+    }
     if (!stock && !hq) return false;
+hook:
     onArmgba = pd_armgba_is(core);
     onGpsp = pd_gpsp_is(core);
     hookedGba = gba;
@@ -1150,6 +1189,8 @@ void pd_mixer_frame(struct mCore* core) {
     const uint8_t* p = (const uint8_t*) gba->memory.iwram + (entry & 0x7FFF);
     if ((p[0] | p[1] << 8) != FIRST_OP) return;
     // All of it: which mixer the game copied in isn't the ROM's to say. (The high quality one rewrites itself past its start.)
+    if (stock) pk_rom_touch(stock, CODE_SIZE);
+    if (hq) pk_rom_touch(hq, HQ_SIZE);
     if (stock && !memcmp(p, stock, CODE_SIZE)) {
         running = MIXER_STOCK;
         deltaTable = le32(stock + DELTA_TABLE_AT);

@@ -128,7 +128,7 @@ outside the game that share an encryption constant all read as OUT; and Sun's ba
 of the player's when a wild one called another (the places' own records now, `battlePlacesPath`). Not tried on a device:
 Omega Ruby's and Sun's trainer doubles. Not seen at all: X / Y's hordes and triple battles, Ultra Sun / Ultra Moon's double.
 
-Next, in order: the write features (32 on).
+Next, in order: the write features left (35 on).
 
 ## Part 1: 3DS games
 
@@ -188,12 +188,14 @@ the free camera, states, FF at 300%, texture packs. Everything else below is mis
 
 | # | Gap | Size | Notes |
 |---|-----|------|-------|
-| 32 | Bag USE: keep-away sprays, medicine; GIVE / TAKE | L | Plain RAM edits of party + bag (PK6 re-encrypted, checksum) on a free field, the DS `DsBag` way |
+| 32 | ~~Bag USE: keep-away sprays, medicine; GIVE / TAKE~~ done 2026-12-15 in every 3DS game: `N3dsBag` (pure: the party's records decrypted, changed and encrypted again, the bag's entry down or out, or up), what each item does from the cart (`Gen6Items`), run by `N3dsSession.bagJob` (read, worked out, written, read back; put back whole if it didn't take). Headless on X, Omega Ruby, Sun and Ultra Sun with a save in the game and a reboot. TMs done 2026-12-15 too (row 32b). Left: Rare Candy / stones, vitamins; a device check | L | Sun / Moon's own bag drops entries at 0 the next time it's opened, so leaving one there is the game's way |
+| 32b | ~~POKéMON CENTER (heal, relearn, forget, nickname), TMs from the bag, party and move order~~ done 2026-12-15 in every 3DS game: `N3dsParty` (pure) over `N3dsBag`'s records, the same read / write / read back. Headless on X, Omega Ruby, Sun and Ultra Sun, on top of the games' own SWITCH too. Found on the way: the party's order is a list of pointers 0x8C before the records (`Gen6Reader.partyOrder`), which a SWITCH in the game changes, so PARTY showed the old order until a reload (fixed in the app and the desktop reader). Left: a device check | L | |
+| 32c | ~~QUICK HATCH~~ done 2026-12-16 in every 3DS game: the Egg's cycles to 0 (`N3dsParty.hatch`), hatched on the next step headless in X, Omega Ruby and Sun. Left: a device check | S | |
 | 33 | ~~AUTO REFILL~~ done 2026-12-15 in every 3DS game (X / Y's count: one byte, as ORAS's, so it stops at 255 too): `N3dsRepelRefill`, the bag's Items entry down (or out, the rest moved up) then the count up by the spray's steps (stopping at 255 on ORAS, whose count is one byte, as on the DS games), on the free field; the writes checked headless on Sun (the bag showed one fewer, the count went on down from the new value) | L | |
-| 34 | WILD ENCOUNTERS off | L | Zero the zone's rates in RAM, the DS way. Tried 2026-12-15 on Omega Ruby's Route 110 (zone 33): its encounter section (the cart's 0x0E header and 61 slots) is in RAM three times, the decompressed zone bundle at 0x08D04834 and 0x08D0928C and a table of many zones' sections from 0x16B3F9F0; zeroing those three headers left battles as often as before, so the game takes its rate elsewhere (likely as the zone loads). Next: where the encounter check reads it |
+| 34 | ~~WILD ENCOUNTERS off~~ done 2026-12-16 in every 3DS game: `N3dsWild`. Each step grows the chance of a battle by a row of a small table in the field module's data (growth, steps, most, free steps), so with every row's steps and most at 0 the chance is 0 on the step that would roll; kept by the session's scene loop while the field is up, written only over bytes that are the table's. The zone's header rates didn't work because Omega Ruby's grass goes straight to its row. Headless on Omega Ruby's Route 110: 110 steps in grass with it off, no battle and the chance at 0 throughout; put back, a battle in the first lap; Ultra Sun's Resolution Cave: 9 laps off without one, on again a battle in the third. X and Sun have the same two routines in their code. Left: a device check | L | |
 | 35 | LEVEL CAP | L | Battle code patch per cart |
 | 36 | POKéMON switch from the companion | done | 2026-12-15: POKéMON, the party screen's place, SWITCH (`N3dsBattleTaps.switchTo`); the screen's order followed from the one out (`N3dsPartyOrder`: the battle's own list keeps the party's order, a switch trades two places on the screen), checked headless on Omega Ruby both ways, X, and Moon (the third and the sixth of six; its SWITCH plate fades in, so it's tapped again while the party is still up). One that's out is refused. Left: the faint replacement screen (the same six places in X), the BATTLE tab's own buttons in a double |
-| 37 | TRADE EVOS, QUICK HATCH, PC anywhere, FLY | L | Need game calls; nothing calls a 3DS game yet. Last |
+| 37 | TRADE EVOS, PC anywhere, FLY | L | Need game calls; nothing calls a 3DS game yet. Last |
 | 38 | Save editor, trades, COLLECTION, MISSING for Gen 6 / 7 saves | L | A PK6 / PK7 save model behind `SaveModel.kt` |
 | - | REUSABLE TMS, EXP SHARE, MAKEOVER | n/a | Gen 6+ has the first two itself |
 | - | EXPAND | done | 2026-12-11, the top screen's 3D drawn wider (docs/plans/3ds-expand-battle-zoom.md); BATTLE ZOOM too |

@@ -204,10 +204,10 @@ fun MonDetailScreen(
     val relearnable by androidx.compose.runtime.produceState<List<Int>?>(null, centerMon?.species, centerMon?.level, centerMon?.moves, learn) {
         val mon = centerMon
         val l = learn
-        value = if (mon == null || l == null || center?.relearn != true) null
+        value = if (mon == null || center?.relearn != true) null
         else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {
-                com.pokedaisy.app.companion.data.relearnableMoves(l.tables, l.guide, mon.species, mon.level, mon.moves.map { it.id })
+                itemUse?.relearnable(mon) ?: if (l == null) null else com.pokedaisy.app.companion.data.relearnableMoves(l.tables, l.guide, mon.species, mon.level, mon.moves.map { it.id })
             }.getOrNull()
         }
     }
@@ -241,8 +241,8 @@ fun MonDetailScreen(
     if (typed != null && itemUse != null && namingMon != null) {
         val keys = remember(namingSmall) { nicknameKeys(namingSmall) }
         DexNameSearch(
-            typed, keys, if (typed.length < NICKNAME_MAX) keys.toSet() else emptySet(), m, small,
-            onQuery = { naming = it.take(NICKNAME_MAX) },
+            typed, keys, if (typed.length < itemUse.nicknameMax) keys.toSet() else emptySet(), m, small,
+            onQuery = { naming = it.take(itemUse.nicknameMax) },
             onClose = { naming = null },
             modifier = modifier.fillMaxSize(),
             title = tk("NICKNAME"),
@@ -862,9 +862,6 @@ fun centerMessage(r: com.pokedaisy.app.companion.data.CenterResult, mon: String)
     com.pokedaisy.app.companion.data.CenterResult.PARTY_CHANGED -> tr("The party has changed. Try again.")
     else -> tr("It can't be used here.")
 }
-/** A DS nickname's most characters (a Japanese or Korean Pokémon's five are checked where it's written). */
-private const val NICKNAME_MAX = 10
-
 /** NICKNAME's keys: the letters in one case, the digits and the marks both DS games' text has. */
 private fun nicknameKeys(small: Boolean): List<Char> =
     (if (small) ('a'..'z') else ('A'..'Z')).toList() + ('0'..'9') + listOf('.', ',', '!', '?', '-', '\'', '♂', '♀')

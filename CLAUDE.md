@@ -123,6 +123,11 @@ Two of a 3DS game's tables are in its code, not an archive, and are found there 
 picture of the item archive an item draws. What the shared screens ask by id goes through hooks the session sets and clears: `OwnItemNames.lookup`,
 `itemIconLookup` (a held item's picture), `ownMoveFacts` (category, accuracy, PP, priority, the cart's description), `OwnTypeChart` (Gen 6's types and chart:
 without it the shared type lists fall back to the old games' chart, and a 3DS label like "ELECTRIC" finds no type at all).
+USE / GIVE / TAKE in a 3DS game (`N3dsBag`, pure; `N3dsSession.bagJob` runs it off the UI thread) write the party's encrypted records and the bag on the
+free field only; what an item does comes from the cart (`Gen6Items`), never a list of ours. `N3dsParty` is the CENTER, TMs and both orders the same way; a
+party slot is a place in the game's own list (`Gen6Reader.partyOrder`, changed by its SWITCH), never the record's place in memory. WILD ENCOUNTERS
+(`N3dsWild`) is a table in the field module's data, kept by the scene loop since the module is loaded again with its own bytes: check the bytes before any such write. A new write there: plan it in `N3dsBag` with a test, then headless with
+a save in the game and a reboot before a device.
 A worktree needs `local.properties` (the SDK; `pokedaisy.n3ds=false` without the Azahar submodule), the submodules (`git -c protocol.file.allow=always
 submodule update --init` clones them from the main checkout) and `test-fixtures/resources` linked from the main checkout, or the fixture tests skip quietly.
 
