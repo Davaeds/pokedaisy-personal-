@@ -187,7 +187,7 @@ Target the **New 3DS / New 3DS XL / New 2DS XL** first; the original 3DS / 3DS X
   the save editor reads it, the rest from `cards/<game>.card`, what the game looked like when it was last left). SETTINGS
   holds the settings that aren't a game's: the library's LAYOUT (LIST / GRID) and SORT, THEME, DARK MODE, VIEW, the sound, the
   battle buttons, HUD and FLY STYLE. X on a GBA game picks its **GBA CORE** (AUTO / ARMGBA / MGBA / GPSP, `enum pd_game_core`,
-  the pick-list SETTINGS uses): AUTO is armGBA on a New 3DS and gpSP on an Old 3DS, where the other two only fit games up to 13 MB; MGBA is slower but the one to try when a game misbehaves on armGBA; GPSP
+  the pick-list SETTINGS uses): AUTO is armGBA on a New 3DS and gpSP on an Old 3DS, where the other two only fit games up to 16 MB; MGBA is slower but the one to try when a game misbehaves on armGBA; GPSP
   (EXPERIMENTAL, "Sound and speed"). Kept per
   file as `library.tsv`'s sixth column (only when picked); the top screen's hint says the pick (X: MGBA).
 - **SAVE EDITOR** (`core/pd_library_saves.c` over `core/pd_save.c`, the app's `Gen3SaveFile` / `Gen3SaveEditor` ported, round two
@@ -307,7 +307,7 @@ memory); `PD_SIM_CORE=mgba` puts a GBA game on mGBA there too.
 (`ctr/cia/pokedaisy.rsf`'s SystemMode; a New 3DS goes by SystemModeExt, 124 MB, as before). The 80 MB mode it asked for until
 then reboots the console's system at every launch: 23 s from HOME to the library, 9 s without. In
 64 MB there's no room for a 32 MB game, so gpSP's cartridge is a 32 MB window of which only the 32 KB pieces in use are
-real memory (~13.4 MB of them), read off the SD card as they're asked for and the oldest dropped when they run out.
+real memory (17 MB of them in the release build, 13.4 in the bigger dev one), read off the SD card as they're asked for and the oldest dropped when they run out.
 - **Whoever reads the ROM through a pointer asks for the bytes first** (`pk_rom_touch.h`: `pk_rom_touch`, `pk_rom_walk` for a
   scan; nothing at all on every other platform). `pd_rom_at` / `pd_rom_read`, `pd_lz77` and `pd_smol` do it themselves. A read
   nobody asked for is caught as a data abort and served, but never rely on it: the 3DS's kernel crashes when a
@@ -315,7 +315,7 @@ real memory (~13.4 MB of them), read off the SD card as they're asked for and th
 - **After touching code that reads the ROM**: the sim with `PD_SIM_CORE=gpsp PD_SIM_PAGER_MB=13` runs the same pager and prints
   every "read nobody asked for" with where it came from: it has to be 0. On the console the dev link's `pager` counts them
   (`faults`), and `pagercap KIB` gives the next game a smaller pool, so pieces come and go within a minute.
-- armGBA and mGBA read a GBA game whole, so there they only fit one up to the pool's 13 MB; the app says so and names the fix.
+- armGBA and mGBA read a GBA game whole, so there they only fit one up to the pool's size (16 MB games in the release build); the app says so and names the fix.
 
 **gpSP** (GBA CORE: GPSP, EXPERIMENTAL; `emu/pd_gpsp.c`, `emu/pd_gpsp_core.c`, `emu/gpsp.cmake`): bheppe's gpSP 3D
 (GPL-2.0-or-later), AUTO's core on an Old 3DS: in the dev build's Old 3DS mode on a New 3DS (2026-11-20, LeafGreen in Oak's lab)

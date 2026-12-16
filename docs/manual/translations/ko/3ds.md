@@ -143,7 +143,7 @@ Diamond, Pearl, Platinum, HeartGold, SoulSilver, Black, White, Black 2, White 2�
 - **게임이 목록에 없어요:** `sdmc:/pokedaisy/roms/`나 그 안의 폴더에 있어야 하고, 압축한 채로 두면 안 돼요. 서로 다른 폴더에 이름이 같은 파일이 있으면 하나만 나와요.
 - **세이브 데이터를 안 읽어요:** 세이브는 게임과 정확히 같은 이름에 끝이 `.sav`여야 해요. 실행할 때마다 세이브가 먼저 `sdmc:/pokedaisy/roms/pokedaisy-backups/`에 복사되니까, 예전 사본이 필요하면 거기 있어요.
 - **느려요:** 닌텐도 3DS와 2DS는 New 모델보다 느려요. 라이브러리의 `SETTINGS`에서 `VIEW`를 가장 가벼운 화면인 `SHARP 1.5x`로 두세요. `EXPAND` 화면은 지도를 더 넓게 그려서 기기에 부담이 더 커요. GBA 게임은 `GBA CORE`의 `AUTO`가 이 모델에서 더 빠른 실험적인 코어 `GPSP`를 써요.
-- **gpSP로만 할 수 있다고 나와요:** 닌텐도 3DS와 2DS에는 큰 게임이 통째로 들어가지 않아서, PokeDaisy가 플레이하는 동안 SD 카드에서 읽어요. 이건 `GPSP`만 할 수 있어요. 다른 코어는 이 모델에서 13MB까지의 게임만 실행해요. 라이브러리에서 게임을 고르고 `X`를 눌러 `GBA CORE`를 `AUTO`로 바꾸세요. 게임 안에서 한 저장은 그대로 이어져요. 다른 코어로 만든 상태 저장은 SD 카드에 남지만 `GPSP`에서는 불러올 수 없어요.
+- **gpSP로만 할 수 있다고 나와요:** 닌텐도 3DS와 2DS에는 큰 게임이 통째로 들어가지 않아서, PokeDaisy가 플레이하는 동안 SD 카드에서 읽어요. 이건 `GPSP`만 할 수 있어요. 다른 코어는 이 모델에서 16MB까지의 게임만 실행해요. 라이브러리에서 게임을 고르고 `X`를 눌러 `GBA CORE`를 `AUTO`로 바꾸세요. 게임 안에서 한 저장은 그대로 이어져요. 다른 코어로 만든 상태 저장은 SD 카드에 남지만 `GPSP`에서는 불러올 수 없어요.
 - **게임이 시작되지 않아요:** 위 화면에 이유와 3DS의 메모리 정보가 나와요. 알려 주실 때 메시지 전체를 찍은 사진이나 `sdmc:/pokedaisy/log.txt`를 함께 보내 주세요.
 
 그래도 안 되면 `sdmc:/pokedaisy/log.txt`를 첨부해서 [알려 주세요](https://pokedaisy.com/ko/feedback/#bug).
