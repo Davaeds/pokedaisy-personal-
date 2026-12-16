@@ -148,7 +148,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Recharged Yellow (blocked ¹¹) | 1.8.0, 1.9.0, 1.9.4, 1.9.7 | ✅ | ✅ | ✅ | ✅ | — | — | ✅ | ✅ | ✅ | ✅ | — | — | — | ✅ ¹⁹ | — | — | ✅ | — |
 | Royal Sapphire | 1.7 | ✅ ⁹⁹ | ✅ | ✅ | ✅ | ✅ | ✅ ⁹⁹ | — | ◐ ⁵ | ✅ | ✅ | ✅ | ✅ ¹⁵ | — ⁹⁹ | ✅ ¹⁹ | ✅ ⁵³ | ✅ ⁹⁹ | ✅ | ✅ ⁶³ |
 | Light Platinum | Light Platinum+ | ✅ ¹⁰⁴ | ✅ | ✅ ¹⁰⁴ | ✅ ¹⁰⁴ | ✅ ¹⁰⁴ | ✅ ¹⁰⁴ | — | ◐ ⁵ | ✅ | ✅ | ✅ | ✅ ¹⁵ | — | ✅ ¹⁹ | ✅ ¹⁰⁴ | ✅ ¹⁰⁴ | — | — |
-| Light Platinum | Light Platinum+ (later release) | ✅ ¹¹⁹ | ✅ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | — ¹¹⁹ | ◐ ⁵ | ✅ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | ✅ ¹⁵ | — ¹¹⁹ | ✅ ¹⁹ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | ✅ | ✅ ¹¹⁹ |
+| Light Platinum | Light Platinum+ (hacksrepairman's update, 2026-07-25) | ✅ ¹¹⁹ | ✅ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | — ¹¹⁹ | ◐ ⁵ | ✅ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | ✅ ¹⁵ | — ¹¹⁹ | ✅ ¹⁹ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | ✅ | ✅ ¹¹⁹ |
 | SoulGold | 1.1.4, 1.2 (3 builds), 1.2.1 (2 builds) | ✅ | ✅ | ✅ | ✅ | ◐ ¹⁷ | ✅ ³⁴ | ✅ | ◐ ⁶ | — | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
 | SoulGold | v1.2 German Alpha 1 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
 | Super Mariomon | 1.2.1-1.4.2, 1.5.1, 1.5.2 | ✅ | ✅ | ✅ | ✅ | — | ◐ ³⁴ | — | ✅ | ✅ | ✅ | ◐ | — | — | ✅ ¹⁹ | — | — | ✅ | — |
@@ -2108,7 +2108,8 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     menu's "still working" show there too. Checked headless (`GbCenterLiveTest`, opt-in `POKEDAISY_GB_LIVE=1`) on English Red, Blue,
     Yellow, Gold, Silver and Crystal (rev 1) with collected saves; the other languages share the code and are not run.
 119. Light Platinum+'s later release (`NATIVE_LIGHT_PLATINUM_B`, 2026-12-16; sha1 `a4dc4641…`, CRC32 `4499ae2f`): the same "+" patch
-    over retail Ruby rev 0, a later build, 16 MB under retail's header (AXVE rev 0). Found by its SHA-1 beside the first build
+    over retail Ruby rev 0, a later build (hacksrepairman's update of 2026-07-25 in the hack's PokeCommunity thread; the first build,
+    `06efa797…`, is WesleyFG's patch of 2017-05-11 from the same thread), 16 MB under retail's header (AXVE rev 0). Found by its SHA-1 beside the first build
     (`rubySapphireHackConfig`); the first build's support is untouched. Every table the first build moved sits at the same
     address here (gMoveNames, gBattleMoves, gWildMonHeaders, gTrainers, the dex tables: the same literal-pool sites load them),
     so it runs on the first build's config (`base = 'light_platinum'`). What differs is data: its routes renumbered (401+ /

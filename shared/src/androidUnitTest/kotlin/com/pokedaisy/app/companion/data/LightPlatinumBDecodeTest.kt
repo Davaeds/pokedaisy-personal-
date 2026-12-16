@@ -216,6 +216,6 @@ class LightPlatinumBDecodeTest {
     }
 
     private companion object {
-        const val ROM = "Pokemon Light Platinum (Light Platinum+) (Alt 1).gba"
+        const val ROM = "Pokemon Light Platinum (Light Platinum+) (2026-07-25).gba"
     }
 }

@@ -433,7 +433,7 @@ class ScenicFlyTest {
     fun lightPlatinumSecondBuildFliesZhery() {
         // Its own save stands in Yellow Town (map 0.9) at 10,10. Retail Ruby rev 0's flight with its heal locations where it
         // moved them, over its own world; its FLY's towns from its own table (0x08EEA750, 56 sections).
-        val read = hack("Pokemon Light Platinum (Light Platinum+) (Alt 1).gba")
+        val read = hack("Pokemon Light Platinum (Light Platinum+) (2026-07-25).gba")
         assumeTrue(read != null)
         assertTrue(flyCodeMatches(FLY_LIGHT_PLATINUM_B, read!!))
         // The towns joined to Yellow Town by land (its other towns lie past water or are reached the game's way).
