@@ -815,8 +815,8 @@ int DsCompanionUi::value(int row)const{
   if(row==LightCompanion)return settings.lightCompanion?1:0;
   if(row==Overlay)return std::clamp(settings.overlay,0,2);
   if(row==DsCompanionUi::FontType)return settings.fontPixel?1:0;
-  if(row==SwapScreens)return settings.swapScreens?1:0;
-  if(row==SingleScreen)return settings.singleScreen?1:0;
+  if(row==SwapScreens)return (second.on?second.swap:settings.swapScreens)?1:0;
+  if(row==SingleScreen)return (second.has?second.single:settings.singleScreen)?1:0;
   if(row==DsTouchScreen)return settings.touchStretch?1:0;
   if(row==BattleButtons)return battleStrip?1:0;
   if(row==HideBattleMenu)return settings.hideBattleMenu?1:0;
@@ -902,8 +902,8 @@ std::string DsCompanionUi::value_text(int row)const{
     case LightCompanion:return settings.lightCompanion?"ON":"OFF";
     case Overlay:return overlayNames[std::clamp(settings.overlay,0,2)];
     case FontType:return fontNames[settings.fontPixel?1:0];
-    case SwapScreens:return settings.swapScreens?"ON":"OFF";
-    case SingleScreen:return settings.singleScreen?"ON":"OFF";
+    case SwapScreens:
+    case SingleScreen:return value(row)?"ON":"OFF";
     case DsTouchScreen:return settings.touchStretch?"STRETCH":"ORIGINAL";
     case LastBall:return settings.lastBall?"ON":"OFF";
     case FoeIvs:return settings.showFoeIvs?"ON":"OFF";
@@ -1124,8 +1124,8 @@ void DsCompanionUi::apply(int row,int v){
   else if(row==LightCompanion)settings.lightCompanion=v!=0;
   else if(row==Overlay)settings.overlay=std::clamp(v,0,2);
   else if(row==FontType)settings.fontPixel=v!=0;
-  else if(row==SwapScreens){settings.swapScreens=v!=0;++displayRevision;}
-  else if(row==SingleScreen){settings.singleScreen=v!=0;++displayRevision;}
+  else if(row==SwapScreens){if(second.on)second.wantSwap=v!=0;else settings.swapScreens=v!=0;++displayRevision;}
+  else if(row==SingleScreen){if(second.has)second.wantSingle=v!=0;else settings.singleScreen=v!=0;++displayRevision;}
   else if(row==DsTouchScreen){settings.touchStretch=v!=0;++displayRevision;}
   else if(row==BattleButtons){if(!hasBattleStrip)return;battleStrip=v!=0;++displayRevision;}
   else if(row==HideBattleMenu){if(!hasBattleStrip)return;settings.hideBattleMenu=v!=0;}

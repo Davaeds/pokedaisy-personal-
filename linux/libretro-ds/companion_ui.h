@@ -84,6 +84,13 @@ struct DsCompanionUi {
   int frontCount=0;
   std::string frontLabel[FrontMax], frontValue[FrontMax], frontGroup[FrontMax];
   int frontPressed=-1;
+  // A host with a second screen (PD_ENV_DUAL_SCREEN): SINGLE SCREEN, and SWAP SCREENS while the second one is used, are
+  // the host's (every core's), shown and changed here but never kept in this core's own settings. want*: what the player
+  // picked, for the host (-1 nothing).
+  struct { bool has=false, on=false, single=false, swap=false; int wantSingle=-1, wantSwap=-1; } second;
+  // DS LAYOUT's own two switches: one screen only, and the top and touch screens trading places.
+  bool one_screen() const{return second.on || (!second.has && settings.singleScreen);}
+  bool swap_screens() const{return !second.on && settings.swapScreens;}
   void set_front_rows(int count,const char (*labels)[24],const char (*values)[24],const char (*groups)[16]);
   int take_front_press(){const int r=frontPressed;frontPressed=-1;return r;}
   void open_front_rows();

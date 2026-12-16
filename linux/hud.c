@@ -1450,7 +1450,8 @@ static struct hud hud_setup(struct pd_canvas *c, const struct pd_game *g, const 
       u.button[u.buttons++] = HUD_BAG;
     if (h->wild >= 0 && shows(&u, PD_HUD_WILD))
       u.button[u.buttons++] = HUD_WILD;
-    u.button[u.buttons++] = HUD_COMPANION;
+    if (!h->noCompanion)
+      u.button[u.buttons++] = HUD_COMPANION;
   }
   return u;
 }
@@ -1542,7 +1543,8 @@ static struct hud hud_ds_setup(struct pd_canvas *c, const struct pd_snapshot *s,
       u.button[u.buttons++] = HUD_BAG;
     if (h->wild >= 0 && shows(&u, PD_HUD_WILD))
       u.button[u.buttons++] = HUD_WILD;
-    u.button[u.buttons++] = HUD_COMPANION;
+    if (!h->noCompanion)
+      u.button[u.buttons++] = HUD_COMPANION;
   }
   return u;
 }
@@ -1634,6 +1636,7 @@ uint32_t hud_key(const struct pd_game *g, const struct pd_snapshot *s, const str
   MIX(h->focus);
   MIX(h->compact);
   MIX(h->noButtons);
+  MIX(h->noCompanion);
   MIX(h->left);
   MIX(h->right);
   MIX((uint32_t)(uintptr_t)(h->area ? h->area->px : NULL));
