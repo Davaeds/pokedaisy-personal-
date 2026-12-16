@@ -148,6 +148,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Recharged Yellow (blocked ¹¹) | 1.8.0, 1.9.0, 1.9.4, 1.9.7 | ✅ | ✅ | ✅ | ✅ | — | — | ✅ | ✅ | ✅ | ✅ | — | — | — | ✅ ¹⁹ | — | — | ✅ | — |
 | Royal Sapphire | 1.7 | ✅ ⁹⁹ | ✅ | ✅ | ✅ | ✅ | ✅ ⁹⁹ | — | ◐ ⁵ | ✅ | ✅ | ✅ | ✅ ¹⁵ | — ⁹⁹ | ✅ ¹⁹ | ✅ ⁵³ | ✅ ⁹⁹ | ✅ | ✅ ⁶³ |
 | Light Platinum | Light Platinum+ | ✅ ¹⁰⁴ | ✅ | ✅ ¹⁰⁴ | ✅ ¹⁰⁴ | ✅ ¹⁰⁴ | ✅ ¹⁰⁴ | — | ◐ ⁵ | ✅ | ✅ | ✅ | ✅ ¹⁵ | — | ✅ ¹⁹ | ✅ ¹⁰⁴ | ✅ ¹⁰⁴ | — | — |
+| Light Platinum | Light Platinum+ (later release) | ✅ ¹¹⁹ | ✅ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | — ¹¹⁹ | ◐ ⁵ | ✅ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | ✅ ¹⁵ | — ¹¹⁹ | ✅ ¹⁹ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | ✅ | — |
 | SoulGold | 1.1.4, 1.2 (3 builds), 1.2.1 (2 builds) | ✅ | ✅ | ✅ | ✅ | ◐ ¹⁷ | ✅ ³⁴ | ✅ | ◐ ⁶ | — | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
 | SoulGold | v1.2 German Alpha 1 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
 | Super Mariomon | 1.2.1-1.4.2, 1.5.1, 1.5.2 | ✅ | ✅ | ✅ | ✅ | — | ◐ ³⁴ | — | ✅ | ✅ | ✅ | ◐ | — | — | ✅ ¹⁹ | — | — | ✅ | — |
@@ -2106,3 +2107,33 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     steps added (capped at 255); the Poller reads those steps into the snapshot (`gbRepelSteps`), so the HUD's steps and the quick
     menu's "still working" show there too. Checked headless (`GbCenterLiveTest`, opt-in `POKEDAISY_GB_LIVE=1`) on English Red, Blue,
     Yellow, Gold, Silver and Crystal (rev 1) with collected saves; the other languages share the code and are not run.
+119. Light Platinum+'s later release (`NATIVE_LIGHT_PLATINUM_B`, 2026-12-16; sha1 `a4dc4641…`, CRC32 `4499ae2f`): the same "+" patch
+    over retail Ruby rev 0, a later build, 16 MB under retail's header (AXVE rev 0). Found by its SHA-1 beside the first build
+    (`rubySapphireHackConfig`); the first build's support is untouched. Every table the first build moved sits at the same
+    address here (gMoveNames, gBattleMoves, gWildMonHeaders, gTrainers, the dex tables: the same literal-pool sites load them),
+    so it runs on the first build's config (`base = 'light_platinum'`). What differs is data: its routes renumbered (401+ /
+    501+) and a few places moved on the map (its own boxes and cursor grid over the same map picture), 20 gender ratios and one
+    move's accuracy (`LightPlatinumBGen.kt` / `MapSecDataLightPlatinumB.kt`, from `gen_light_platinum_tables.py`, which reads
+    both builds and writes the second as differences from the first). Retail Ruby rev 1's save still loads in it, but the
+    fixtures are a new game of its own played headless and saved in game in Yellow Town (`light_platinum_b`), and a scripted
+    wild battle there (`light_platinum_b_battle`). Headless on it: a written move cell + A spending that move's PP; POKéMON /
+    DOWN / A / SHIFT sending slot 1 in; EXPAND on retail Ruby rev 0's WIDE row (`wideon 22 f0815ee7`): a town walk 284/285
+    exact (the first frame after `wideon`), a Route 401 walk 260/285 (its first 25 frames, the place name sliding away), a
+    battle 120/120; WILD ENCOUNTERS' switch (gWildEncountersDisabled, 0x0202FF7C: StandardWildEncounter on grass 40 times
+    with it set, no battle, then battles once cleared); PC anywhere with retail's whole menu (`PC_MENU_HACKS`: opened, the
+    storage menu, LOG OFF to a free field); FLY to Esmerald City (the landing outside its POKéMON CENTER, controls free);
+    QUICK HATCH (`QUICK_HATCH_HACKS`: one step, "Huh?" and the hatch scene, IS_EGG 0 after); HEAL THE PARTY (3 HP to 89).
+    Its FLY is its own (`FLY_LIGHT_PLATINUM_B`): GetMapsecType was rewritten to read a flag per section from its own table
+    (the same answers, its own CRC, `getMapsecTypeAltCrc`) and the Fly map's exit reads its towns' heal locations from
+    0x08EEA750 (56 sections), so the bag table is copied with it and BOXES' moves name the build (`boxSwapFor`). FREE FLIGHT
+    and the scenic FLY (`FLIGHT_LIGHT_PLATINUM_B`): its heal locations moved to 0x08EEA5D0 (31 of them); flown headless (take-off
+    in Yellow Town, flown up onto Route 401, landed with the controls free); scenic routes from Yellow Town reach its towns
+    joined by land (`ScenicFlyTest`); water off (its surf routines weren't played). NEXT BOSS (its
+    own guide id, `GuideLightPlatinumB.kt`, which LEVEL CAP needs): the 26 LEADER / ELITE FOUR / CHAMPION trainers of gTrainers,
+    each gym's town the map section whose event scripts lead to its `trainerbattle`; the Zhery leaders are done by Ruby's badge
+    flags (their scripts set 0x807..0x80E), its Elite Four by Ruby's 0x4DD..0x4E0, its champion by game clear, the Lauren
+    region's by their trainer flags (no badge flag of Ruby's there). The bag's USE, the TM screen and FLASH are gated on
+    rev 0's code CRCs, which match. Left off: the trainer card (none for Ruby / Sapphire here yet), PLAYER LOOK (its hero
+    graphics aren't checked), the WILD PIN (retail Ruby rev 0 has none) and the save editor (`NOT_RETAIL_SAVES`, as the first
+    build: its species aren't Ruby's). Its area-map row was scanned into `gamedata/gen3/area_maps.toml` by hand, as Royal
+    Sapphire's (a full `--scan` rewrites the file).
