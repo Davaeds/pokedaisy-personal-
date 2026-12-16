@@ -59,6 +59,15 @@ class RomFolderTest {
 
     /** A 1.5.x scan cache (no #blocked line) after the update: its games stay listed, only a file the size of a blocked
      * game is checked again. 1.6.0 dropped the whole cache and the library stood empty until a full rescan finished. */
+    /** Every kind of game whose support an update can add changes the cache's stamp, so its NOT SUPPORTED answer is read again. */
+    @Test fun theStampNamesTheGamesOfEveryKind() {
+        val games = RomFolder.SUPPORTED_GAMES
+        for (id in com.pokedaisy.app.n3ds.N3dsCart.SUPPORTED) assertTrue("n3ds:$id" in games)
+        for (id in com.pokedaisy.app.wii.WiiDisc.SUPPORTED) assertTrue("wii:$id" in games)
+        assertTrue(games.any { it.startsWith("hasep:") })
+        assertEquals(games.size, games.distinct().size)
+    }
+
     @Test fun anUpdateKeepsTheScanCache() {
         val oldCache = listOf(
             "#supported\t0",
