@@ -4440,9 +4440,9 @@ nds_dump prints `3D: dropped ...`), its OpenGL renderer ported to OpenGL ES (DS 
 JIT with fast memory (since 2026-11-09; melonDS's own fault handler, set up with the JIT either way, takes the faults in
 compiled code and passes the rest on to crash reporting's; off, for all three DS cores, when the ARM64 library runs translated
 on an x86 Android, `pk_nds_abi_translated` in `pk_nds_cores.h`: an Intel Chromebook's houdini never saw the patched access
-sites, and every DS game stayed white until 1.7.1). Our changes are three ordered patches,
-`third_party/patches/melonds-pokedaisy.patch`, `third_party/patches/melonds-pokedaisy-mmap.patch`, and
-`third_party/patches/melonds-pokedaisy-metal.patch`, applied independently in order to the submodule's working tree at
+sites, and every DS game stayed white until 1.7.1). Our changes are four ordered patches,
+`third_party/patches/melonds-pokedaisy.patch`, `melonds-pokedaisy-mmap.patch`, `melonds-pokedaisy-metal.patch` and
+`melonds-pokedaisy-jit.patch` beside it, applied independently in order to the submodule's working tree at
 configure time by `apply_melonds_patch.cmake` (already-applied patches are left alone, so existing checkouts with only
 the base or base+mmap patches upgrade cleanly):
 - `melonds-pokedaisy.patch`: EXPAND's GPU3D hooks (every polygon past culling, the lists' swap at VBlank, the clipper),
@@ -4454,8 +4454,13 @@ the base or base+mmap patches upgrade cleanly):
   ROM bounds validation across `NDSCart`, `NDS`, and `DSi` direct boot.
 - `melonds-pokedaisy-metal.patch`: `GL_INT` for vertex attribute 3 (`vPolygonAttr`) in `GPU3D_OpenGL.cpp` to match
   `in ivec3 vPolygonAttr` in `GPU3D_OpenGL_shaders.h` (Apple Metal / ANGLE strictly rejects `MTLAttributeFormatUInt3` -> `int3`).
+- `melonds-pokedaisy-jit.patch`: a game that has crashed may branch or run on into memory that can't hold code; the
+  recompiler then used a region table that is null there and the whole app closed (`ARMJIT::CompileBlock`, SIGSEGV at 0xa).
+  The block ends there now, so the app stays open and says the game itself has crashed (`pk_ndsm_game_crashed`).
+  BananaDS's melonDS has the same change at the end of `melonds-expand.patch`. Tried with `nds_dump --jit`: `poke32` an ARM
+  branch to 0x04000000 into free main RAM and `call` it.
 
-Keep the three patches separate — do not fold mmap/bounds or Metal hunks into `melonds-pokedaisy.patch`. To regenerate
+Keep the four patches separate — do not fold mmap/bounds or Metal hunks into `melonds-pokedaisy.patch`. To regenerate
 any patch without touching a dirty `third_party/melonds` working tree, use a disposable detached worktree at the pinned
 submodule commit (`TMP=$(mktemp -d) && git -C third_party/melonds worktree add --detach "$TMP" HEAD`):
 - To update `melonds-pokedaisy-metal.patch`: apply `melonds-pokedaisy.patch` and `melonds-pokedaisy-mmap.patch` in `"$TMP"`,
@@ -4473,7 +4478,7 @@ submodule commit (`TMP=$(mktemp -d) && git -C third_party/melonds worktree add -
 
 `.gitmodules` sets `ignore = dirty` on the submodule, so the applied patches don't show in `git status`;
 `scripts/check_melonds_patch.py` (in `make check`) fails when the tree holds anything other than the ordered patch set
-(an unexported edit or a stray file). Moving the submodule means re-making all three patches. melonDS and its bundled pieces
+(an unexported edit or a stray file). Moving the submodule means re-making all four patches. melonDS and its bundled pieces
 (FatFs, Teakra, xxHash, tiny-AES-c, blip_buf, Dolphin's code) are in NOTICE and the LICENSES page.
 
 **The app side.** Portable DS core files live in `shared/src/commonMain/cpp/nds/` (wired via
