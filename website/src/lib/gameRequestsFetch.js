@@ -13,7 +13,8 @@ let cached;
 /** The blocked games' folded titles, or [] when the app's source isn't beside the site. */
 export function loadBlocked() {
   try {
-    return blockedTitles(readFileSync(new URL('../../../shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/BlockedGames.kt', import.meta.url), 'utf8'));
+    // From the working directory (website/): in a build this file runs from dist/, where import.meta.url leads nowhere.
+    return blockedTitles(readFileSync(resolve(process.cwd(), '../shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/BlockedGames.kt'), 'utf8'));
   } catch {
     return [];
   }
