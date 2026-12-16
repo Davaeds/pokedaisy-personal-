@@ -5652,26 +5652,6 @@ static void draw_web_companion(const struct pd_web_companion *web) {
   realEnv(PD_ENV_SET_COMPANION_PANEL, &panel);
 }
 
-/* Second-screen companion canvas size for a dual-screen Linux / desktop host: largest whole pixel scale keeping at
- * least 320x240 (320x240 at 2x on a 640x480 RG DS screen, 426x240 at 3x on 1280x720). */
-static void dual_canvas_size(int sw, int sh, int *outW, int *outH) {
-  if (sw <= 0 || sh <= 0) {
-    *outW = menuW > 0 ? menuW : 320;
-    *outH = menuH > 0 ? menuH : 240;
-    return;
-  }
-  int s = sw / 320 < sh / 240 ? sw / 320 : sh / 240;
-  if (s < 1)
-    s = 1;
-  int w = sw / s, h = sh / s;
-  if (w < 320) w = 320;
-  if (h < 240) h = 240;
-  if (w > CANVAS_MAX_W) w = CANVAS_MAX_W;
-  if (h > CANVAS_MAX_H) h = CANVAS_MAX_H;
-  *outW = w;
-  *outH = h;
-}
-
 static void dual_ui_touch(const struct pd_dual_screen *dual) {
   if (dualW <= 0 || dualH <= 0)
     return;
@@ -5692,7 +5672,7 @@ static void draw_dual_companion(const struct pd_dual_screen *dual, bool ff, bool
   if (!realEnv)
     return;
   int wantW = 320, wantH = 240;
-  dual_canvas_size(dual->screen_w, dual->screen_h, &wantW, &wantH);
+  pd_second_canvas(dual->screen_w, dual->screen_h, CANVAS_MAX_W, CANVAS_MAX_H, &wantW, &wantH);
   bool resized = false;
   if (!dualPixels || dualW != wantW || dualH != wantH) {
     free(dualPixels);
@@ -5705,7 +5685,7 @@ static void draw_dual_companion(const struct pd_dual_screen *dual, bool ff, bool
     return;
   const bool activeInput = companion || dual->ptr_down || dualWasDown || dual->ptr_wheel != 0 || resized || frames <= 2;
   const bool drawNow = activeInput ? (!settings.lightCompanion || !(frames & 1) || resized)
-                                   : ff ? (frames % 8 == 0) : !(frames & 1);
+                                   : ff ? (frames % 8 == 0) : settings.lightCompanion ? (frames % 12 == 0) : !(frames & 1);
   if (!drawNow) {
     struct pd_second_screen sec = {NULL, dualW, dualH, 1, PD_SECOND_COMPANION, companion ? 1 : 0, 0, 0};
     realEnv(PD_ENV_SET_SECOND_SCREEN, &sec);
@@ -5850,9 +5830,10 @@ RETRO_API void retro_run(void) {
   dual.set_single = dual.set_swap = -1;
   const bool wasDualOn = dualOn;
   dualOn = realEnv && realEnv(PD_ENV_DUAL_SCREEN, &dual) && dual.enabled;
+  hudState.noCompanion = dualOn;
   if (dualOn) {
     int dw = 320, dh = 240;
-    dual_canvas_size(dual.screen_w, dual.screen_h, &dw, &dh);
+    pd_second_canvas(dual.screen_w, dual.screen_h, CANVAS_MAX_W, CANVAS_MAX_H, &dw, &dh);
     if (!dualW || !dualH)
       dualW = dw, dualH = dh;
   } else if (wasDualOn && dualWasDown) {

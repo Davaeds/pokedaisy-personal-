@@ -110,7 +110,8 @@ bool overlay_web_panel(std::vector<uint32_t>& pixels, int& w, int& h);
 // A tap from the page in that 341 x 256 panel: the companion's own touch, never the game's.
 void overlay_web_touch(int x, int y, bool down);
 // Dual-screen Linux / desktop host (PD_ENV_DUAL_SCREEN / PD_ENV_SET_SECOND_SCREEN):
-void overlay_dual_sync(bool active, bool hasDual, bool hostSingle, bool hostSwap, int& reqSingle, int& reqSwap);
+void overlay_second_ask(int& single, int& swap); // what SINGLE SCREEN / SWAP SCREENS were set to (-1 nothing)
+void overlay_second(bool has, bool on, bool single, bool swap); // the host's answer
 bool overlay_dual_panel(std::vector<uint32_t>& pixels, int w, int h);
 void overlay_close_companion();
 // A pointer press on the picture (the overlay's own size while it shows, canvas pixels): true when the companion, the

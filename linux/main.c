@@ -32,6 +32,7 @@
 #include "cloud_host.h"
 #endif
 #include <SDL.h>
+#include <ctype.h>
 #include <dirent.h>
 #if defined(POCKET_STATIC_CORES)
 #include "static_dl.h" // the core is linked in (the Switch's .nro): no dynamic loader
@@ -159,9 +160,25 @@ static SDL_Window *window;
 static SDL_Renderer *renderer;
 static SDL_Window *secWindow;
 static SDL_Renderer *secRenderer;
-static bool hasDualScreen;      // 2+ displays detected (or POCKET_DUAL_SCREEN=1)
+static bool hasDualScreen;      // a second screen to use: another display, one window across both (splitMode), POCKET_DUAL_SCREEN=1
 static bool handheldFullscreen; // POCKET_FULLSCREEN or non-windowed driver (no desktop window chrome)
 static bool dualStartFull;      // initial fullscreen state for opening/reopening the second screen
+static bool dualBuiltIn;        // the second screen is the device's own: used unless the player turns it off (a monitor waits to be asked)
+static int secondDisplay = -1;  // the display the second window goes to; -1: the one the game's window isn't on
+/* One window across both screens (BananaOS shows a 640x960 window on the RG DS's two panels): POCKET_SECOND_SCREEN=below or
+ * right splits the window in half. Each half is drawn into a picture of its own with the one renderer, so everything that
+ * draws a screen sees one of that size; screens_show puts the two on the window. */
+enum split { SPLIT_NONE, SPLIT_BELOW, SPLIT_RIGHT };
+static enum split splitMode;
+static SDL_Texture *splitTex[2]; // [0] the game's, [1] the second screen's
+static int splitW, splitH;       // one half's size
+static void split_game(void);
+static void split_second(void);
+static void screens_show(void);
+static void second_show(void);
+static void second_size(int *w, int *h);
+static int second_bar(int oh);
+static bool secForced = true; // the second window has to be drawn again (opened, uncovered, a new size)
 static const char *shot2Path;   // --shot2 PATH: optional screenshot of the second screen
 static SDL_AudioDeviceID audio;
 static volatile sig_atomic_t running = 1;
@@ -613,15 +630,18 @@ static int secLibTexW, secLibTexH;
 static SDL_Texture *secCoverTex;
 static int secCoverGame = -1;
 static unsigned secCoverSerial;
-static int secMouseX, secMouseY;
+static int secMouseX, secMouseY; // on the second screen, in its own pixels
 static bool secPtrHeld, secPtrDown, secBtnHeld, secToggleRequested;
 static int secPtrPulse, secWheelSteps;
 static SDL_Rect secContentRect, secBtnRect;
 static int pendingDualSingle = -1, pendingDualSwap = -1;
 static bool dual_active(void);
+static bool screens_swapped(void);
 static void dual_apply(void);
 static void dual_set_single_screen(bool on);
+static void dual_set_swap(bool on);
 static void script_mouse2(void);
+static void script_fingers(void);
 static bool libraryClick;              // a left press this frame
 static bool libraryMenuClick;          // a right press this frame: the game under it opens its menu
 static int libraryWheel;               // the wheel this frame, in the game list's own pixels (+ up)
@@ -799,44 +819,159 @@ static void window_follow(const SDL_WindowEvent *w);
  * pressing the game's buttons; its Backspace, Enter and Escape edit, finish and clear it. */
 static bool libraryText;
 static bool libraryUp; // the game list is in front (its loop), not a game: / opens its SEARCH
-#ifdef __APPLE__
-/* A Retina Mac's window is in points and its renderer in pixels (SDL_WINDOW_ALLOW_HIGHDPI): the mouse's points are
- * turned into the renderer's pixels, which frameRect and the game list's rows are in. */
-static void retina_mouse(SDL_Event *e) {
-  int ww = 0, wh = 0, ow = 0, oh = 0;
-  if (!window || !renderer)
-    return;
-  SDL_GetWindowSize(window, &ww, &wh);
-  if (SDL_GetRendererOutputSize(renderer, &ow, &oh) || ww <= 0 || wh <= 0 || (ow == ww && oh == wh))
-    return;
-  if (e->type == SDL_MOUSEMOTION) {
-    e->motion.x = e->motion.x * ow / ww, e->motion.y = e->motion.y * oh / wh;
-    e->motion.xrel = e->motion.xrel * ow / ww, e->motion.yrel = e->motion.yrel * oh / wh;
-  } else if (e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEBUTTONUP) {
-    e->button.x = e->button.x * ow / ww, e->button.y = e->button.y * oh / wh;
-  }
-}
-#endif
 static bool is_sec_window(Uint32 winId) {
   return secWindow && winId == SDL_GetWindowID(secWindow);
 }
-static void sec_window_to_output(int wx, int wy, int *ox, int *oy) {
+/* Where a place in a window (its own points) is on the screens: true = the second screen. [x], [y] are that screen's pixels
+ * (a Retina Mac's window is in points and its renderer in pixels; one window across both screens is split here). A press
+ * that started on a screen stays its own until it's let go ([hold]: 0 none, 1 the game's, 2 the second). */
+static bool screen_at(Uint32 winId, float wx, float wy, int hold, int *x, int *y) {
+  const bool sec = is_sec_window(winId);
+  SDL_Window *w = sec ? secWindow : window;
   int ww = 0, wh = 0, ow = 0, oh = 0;
-  if (secWindow)
-    SDL_GetWindowSize(secWindow, &ww, &wh);
-  if (secRenderer)
-    SDL_GetRendererOutputSize(secRenderer, &ow, &oh);
-  if (ww > 0 && wh > 0 && ow > 0 && oh > 0 && (ww != ow || wh != oh)) {
-    *ox = (int)((long)wx * ow / ww);
-    *oy = (int)((long)wy * oh / wh);
-  } else {
-    *ox = wx;
-    *oy = wy;
+  if (w)
+    SDL_GetWindowSize(w, &ww, &wh);
+  if (splitMode && splitW > 0 && ww > 0 && wh > 0) {
+    const bool below = splitMode == SPLIT_BELOW;
+    int px = (int)(wx * (float)(below ? splitW : 2 * splitW) / (float)ww);
+    int py = (int)(wy * (float)(below ? 2 * splitH : splitH) / (float)wh);
+    const bool far = below ? py >= splitH : px >= splitW;
+    bool onSecond = dual_active() && far != screens_swapped();
+    if (hold)
+      onSecond = hold == 2;
+    if (onSecond ? !screens_swapped() : dual_active() && screens_swapped()) { // that screen is the far half
+      if (below)
+        py -= splitH;
+      else
+        px -= splitW;
+    }
+    *x = px, *y = py;
+    return onSecond;
   }
+  if (sec)
+    second_size(&ow, &oh);
+  else if (renderer)
+    SDL_GetRendererOutputSize(renderer, &ow, &oh);
+  const bool scaled = ww > 0 && wh > 0 && ow > 0 && oh > 0 && (ww != ow || wh != oh);
+  *x = scaled ? (int)(wx * (float)ow / (float)ww) : (int)wx;
+  *y = scaled ? (int)(wy * (float)oh / (float)wh) : (int)wy;
+  return sec;
 }
 static bool sec_in_rect(int x, int y, const SDL_Rect *r) {
   return r->w > 0 && r->h > 0 && x >= r->x && y >= r->y && x < r->x + r->w && y < r->y + r->h;
 }
+/* A press, a move or a letting go of the pointer (the mouse's left button, a finger) on one of the two screens. */
+enum pointer_act { PTR_MOVE, PTR_DOWN, PTR_UP };
+static void pointer_event(bool second, int x, int y, enum pointer_act act) {
+  if (second) {
+    secMouseX = x, secMouseY = y;
+    if (act == PTR_DOWN) {
+      secBtnHeld = sec_in_rect(x, y, &secBtnRect);
+      if (secBtnHeld)
+        secToggleRequested = true;
+      else
+        secPtrHeld = true, secPtrPulse = 1;
+    } else if (act == PTR_UP)
+      secPtrHeld = secBtnHeld = false;
+    return;
+  }
+  mouseWindowX = x, mouseWindowY = y;
+  pointer_at(x, y);
+  if (act == PTR_DOWN) {
+    pointerHeld = true;
+    pointerPulse = 1; // a click the core sees even when press and release fall in one frame
+    libraryClick = true;
+    menuMouseDown = true;
+  } else if (act == PTR_UP) {
+    pointerHeld = false;
+    menuMouseUp = true;
+  }
+}
+static int pointer_hold(void) { return secPtrHeld || secBtnHeld ? 2 : pointerHeld ? 1 : 0; }
+
+/* Touch screens. A window manager's touches come as mouse events too, and one screen reads those. On two screens, and
+ * where there is no window manager (KMSDRM, the RG DS's firmwares), the fingers themselves are read: SDL makes no mouse
+ * event of a finger there, and says which touch screen it was, not which window. */
+static bool fingersRead;
+#ifndef PD_SWITCH
+static bool two_screen_device(void);
+static bool touch_is_second(SDL_TouchID id) {
+  static struct {
+    SDL_TouchID id;
+    bool far; // the device's second panel
+  } known[8];
+  static int count;
+  for (int i = 0; i < count; i++)
+    if (known[i].id == id)
+      return known[i].far != screens_swapped();
+  // One touch screen on a device with two panels is the lower one's; of two, the first is the first panel's.
+  bool far = SDL_GetNumTouchDevices() < 2 || SDL_GetTouchDevice(0) != id;
+  char name[PATH_MAX] = "";
+#ifdef __linux__
+  // SDL's touch id is the input device's file descriptor there: which device, then where it sits in the machine.
+  char link[64], event[256], sys[320];
+  snprintf(link, sizeof link, "/proc/self/fd/%lld", (long long)id);
+  const ssize_t n = readlink(link, event, sizeof event - 1);
+  if (n > 0) {
+    event[n] = 0;
+    const char *base = strrchr(event, '/');
+    snprintf(sys, sizeof sys, "/sys/class/input/%s/device", base ? base + 1 : event);
+    if (!realpath(sys, name))
+      snprintf(name, sizeof name, "%s", event);
+  }
+  const char *want = getenv("POCKET_SECOND_TOUCH"); // a part of the second panel's touch device's path in /sys
+  if (name[0] && want && *want)
+    far = strstr(name, want) != NULL;
+  else if (two_screen_device() && strstr(name, ".i2c"))
+    far = strstr(name, "fe5e0000.i2c") != NULL; // the RG DS's lower panel (the upper one's is on another bus)
+#endif
+  if (count < 8) {
+    known[count].id = id;
+    known[count++].far = far;
+  }
+  fprintf(stderr, "Touch screen: %s is the %s screen's\n", name[0] ? name : "a device", far ? "second" : "first");
+  return far != screens_swapped();
+}
+static void finger_event(const SDL_TouchFingerEvent *f, Uint32 type) {
+  static SDL_FingerID finger[2];
+  static bool held[2];
+  if (f->touchId == SDL_MOUSE_TOUCHID) // the mouse's own events are read
+    return;
+  Uint32 id = 0;
+#if SDL_VERSION_ATLEAST(2, 0, 12)
+  id = SDL_GetWindowFromID(f->windowID) ? f->windowID : 0; // an older SDL leaves it unset
+#endif
+  bool second = false;
+  int x, y, ww = 0, wh = 0;
+  int mine = -1; // the screen this finger went down on
+  for (int i = 0; i < 2; i++)
+    if (held[i] && finger[i] == f->fingerId)
+      mine = i;
+  if (type != SDL_FINGERDOWN && mine < 0)
+    return;
+  if (!id && !splitMode) { // no window: the touch screen's own panel
+    second = mine >= 0 ? mine == 1 : dual_active() && touch_is_second(f->touchId);
+    if (second)
+      second_size(&ww, &wh);
+    else
+      SDL_GetRendererOutputSize(renderer, &ww, &wh);
+    x = (int)(f->x * (float)ww), y = (int)(f->y * (float)wh);
+  } else {
+    SDL_Window *w = id && is_sec_window(id) ? secWindow : window;
+    SDL_GetWindowSize(w, &ww, &wh);
+    second = screen_at(id, f->x * (float)ww, f->y * (float)wh, mine + 1, &x, &y);
+  }
+  if (type == SDL_FINGERDOWN) {
+    if (held[second]) // a second finger on the same screen
+      return;
+    held[second] = true, finger[second] = f->fingerId;
+  }
+  pointer_event(second, x, y, type == SDL_FINGERDOWN ? PTR_DOWN : type == SDL_FINGERUP ? PTR_UP : PTR_MOVE);
+  if (type == SDL_FINGERUP)
+    held[second] = false;
+}
+#endif
+
 static void events(void) {
   pressed = 0;
   gameMenuClick = false;
@@ -846,9 +981,6 @@ static void events(void) {
   script_rawkeys();
   SDL_Event e;
   while (SDL_PollEvent(&e)) {
-#ifdef __APPLE__
-    retina_mouse(&e);
-#endif
     if (e.type == SDL_QUIT)
       running = 0;
     if (e.type == SDL_JOYDEVICEADDED && !SDL_IsGameController(e.jdevice.which))
@@ -955,50 +1087,24 @@ static void events(void) {
       if (e.jaxis.axis == 5)
         key(R2, e.jaxis.value > 16000);
     }
-    if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) {
-      if (is_sec_window(e.button.windowID)) {
-        secMouseX = e.button.x, secMouseY = e.button.y;
-        if (e.button.button == SDL_BUTTON_LEFT) {
-          if (e.type == SDL_MOUSEBUTTONDOWN) {
-            int ox, oy;
-            sec_window_to_output(secMouseX, secMouseY, &ox, &oy);
-            if (sec_in_rect(ox, oy, &secBtnRect)) {
-              secToggleRequested = true;
-              secBtnHeld = true;
-            } else {
-              secPtrHeld = true;
-              secPtrPulse = 1;
-            }
-          } else {
-            secPtrHeld = false;
-            secBtnHeld = false;
-          }
-        }
-      } else {
-        mouseWindowX = e.button.x, mouseWindowY = e.button.y;
-        pointer_at(e.button.x, e.button.y);
-        pointerHeld = e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT;
-        if (pointerHeld) {
-          pointerPulse = 1; // a click the core sees even when press and release fall in one frame
-          libraryClick = true;
-        }
-        if (e.button.button == SDL_BUTTON_LEFT) {
-          if (e.type == SDL_MOUSEBUTTONDOWN)
-            menuMouseDown = true;
-          else
-            menuMouseUp = true;
-        }
-        if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_RIGHT)
-          libraryMenuClick = true;
-      }
-      if (e.button.button == SDL_BUTTON_RIGHT) {
-        if (e.type == SDL_MOUSEBUTTONDOWN) {
+    const bool touchCopy = fingersRead && ((e.type == SDL_MOUSEMOTION && e.motion.which == SDL_TOUCH_MOUSEID) ||
+                                           ((e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) &&
+                                            e.button.which == SDL_TOUCH_MOUSEID)); // the finger itself is read below
+    if ((e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) && !touchCopy) {
+      const bool isDown = e.type == SDL_MOUSEBUTTONDOWN;
+      int x, y;
+      const bool second = screen_at(e.button.windowID, (float)e.button.x, (float)e.button.y, isDown ? 0 : pointer_hold(), &x, &y);
+      if (e.button.button == SDL_BUTTON_LEFT)
+        pointer_event(second, x, y, isDown ? PTR_DOWN : PTR_UP);
+      else
+        pointer_event(second, x, y, PTR_MOVE);
+      if (e.button.button == SDL_BUTTON_RIGHT && !second) {
+        if (isDown) {
           libraryMenuClick = true;
           rightDown = true;
-          rightX = e.button.x, rightY = e.button.y;
+          rightX = x, rightY = y;
         } else {
-          gameMenuClick = rightDown && abs(e.button.x - rightX) <= RIGHT_CLICK_SLOP &&
-                          abs(e.button.y - rightY) <= RIGHT_CLICK_SLOP;
+          gameMenuClick = rightDown && abs(x - rightX) <= RIGHT_CLICK_SLOP && abs(y - rightY) <= RIGHT_CLICK_SLOP;
           rightDown = false;
         }
       }
@@ -1011,13 +1117,10 @@ static void events(void) {
     else if (e.type == SDL_KEYDOWN || e.type == SDL_CONTROLLERBUTTONDOWN || e.type == SDL_JOYBUTTONDOWN)
       SDL_ShowCursor(SDL_DISABLE);
 #endif
-    if (e.type == SDL_MOUSEMOTION) {
-      if (is_sec_window(e.motion.windowID)) {
-        secMouseX = e.motion.x, secMouseY = e.motion.y;
-      } else {
-        mouseWindowX = e.motion.x, mouseWindowY = e.motion.y;
-        pointer_at(e.motion.x, e.motion.y);
-      }
+    if (e.type == SDL_MOUSEMOTION && !touchCopy) {
+      int x, y;
+      const bool second = screen_at(e.motion.windowID, (float)e.motion.x, (float)e.motion.y, pointer_hold(), &x, &y);
+      pointer_event(second, x, y, PTR_MOVE);
     }
 #ifdef PD_SWITCH
     /* The touch screen (handheld): devkitPro's SDL sends finger events and makes no mouse events of them, so the first
@@ -1043,10 +1146,19 @@ static void events(void) {
           fingerDown = pointerHeld = false;
       }
     }
+#else
+    if (fingersRead && (e.type == SDL_FINGERDOWN || e.type == SDL_FINGERUP || e.type == SDL_FINGERMOTION))
+      finger_event(&e.tfinger, e.type);
 #endif
     if (e.type == SDL_MOUSEWHEEL) {
       int steps = e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -e.wheel.y : e.wheel.y;
-      if (is_sec_window(e.wheel.windowID)) {
+      bool second = is_sec_window(e.wheel.windowID);
+      if (splitMode) { // one window: the screen the mouse is over
+        int wx = 0, wy = 0, x, y;
+        SDL_GetMouseState(&wx, &wy);
+        second = screen_at(e.wheel.windowID, (float)wx, (float)wy, 0, &x, &y);
+      }
+      if (second) {
         secWheelSteps += steps;
         continue;
       }
@@ -1083,10 +1195,8 @@ static void events(void) {
     }
     if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
       if (is_sec_window(e.window.windowID)) {
-        secPtrHeld = false;
+        secPtrHeld = secPtrDown = secBtnHeld = false;
         secPtrPulse = 0;
-        secPtrDown = false;
-        secBtnHeld = false;
       }
       // In dual-screen mode, touching the companion/bottom window moves compositor focus between our own two windows:
       // only drop held buttons when focus has left both PokeDaisy windows completely.
@@ -1104,6 +1214,8 @@ static void events(void) {
         libraryWheel = 0;
       }
     }
+    if (e.type == SDL_WINDOWEVENT && (e.window.event == SDL_WINDOWEVENT_EXPOSED || e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED))
+      secForced = true;
     if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED)
       outputChanged = true;
     if (e.type == SDL_WINDOWEVENT)
@@ -1111,6 +1223,7 @@ static void events(void) {
   }
   script_mouse();
   script_mouse2();
+  script_fingers();
   script_resize();
   script_keys();
 #ifdef PD_UWP
@@ -1168,7 +1281,7 @@ static void script_mouse(void) {
       menuWheel += mscript[i].wheel;
     }
 }
-/* POCKET_MOUSE2="TICK:X:Y[:c],...": scripted second-screen clicks / wheel notches (in secWindow pixels), for tests. */
+/* POCKET_MOUSE2="TICK:X:Y[:c],...": scripted second-screen clicks / wheel notches (in that screen's pixels), for tests. */
 static struct {
   unsigned at;
   int x, y, wheel;
@@ -1198,15 +1311,31 @@ static void script_mouse2(void) {
     if (tick == mscript2[i].at) {
       secMouseX = mscript2[i].x, secMouseY = mscript2[i].y;
       if (mscript2[i].click) {
-        int ox, oy;
-        sec_window_to_output(secMouseX, secMouseY, &ox, &oy);
-        if (sec_in_rect(ox, oy, &secBtnRect))
+        if (sec_in_rect(secMouseX, secMouseY, &secBtnRect))
           secToggleRequested = true;
         else
           secPtrPulse = 1;
       }
       secWheelSteps += mscript2[i].wheel;
     }
+}
+/* POCKET_FINGER="TICK:X:Y,...": a finger's tap at that tick, X and Y in thousandths of the touch screen, as a touch screen
+ * without a window manager sends it (no window named), for tests. */
+static void script_fingers(void) {
+#ifndef PD_SWITCH
+  const char *p = getenv("POCKET_FINGER");
+  unsigned at;
+  int x, y, n;
+  for (; p && sscanf(p, "%u:%d:%d%n", &at, &x, &y, &n) == 3; p += n, p += *p == ',') {
+    if (tick != at && tick != at + 3)
+      continue;
+    SDL_TouchFingerEvent f = {0};
+    f.touchId = 7;
+    f.x = (float)x / 1000.0f, f.y = (float)y / 1000.0f;
+    if (fingersRead)
+      finger_event(&f, tick == at ? SDL_FINGERDOWN : SDL_FINGERUP);
+  }
+#endif
 }
 /* POCKET_RESIZE="TICK:WxH,...": resizes the window at that tick, as a dragged edge or fullscreen would, for tests:
  * the core lays its canvas out for the new panel. */
@@ -1307,6 +1436,7 @@ static struct {
   int gameSpeed; // GAME SPEED: an index into PD_GAME_SPEEDS (the DS companion's row)
   int uiSize; // INTERFACE SIZE: the game list a step smaller (-1) or larger (1) than the display's own
   bool singleScreen; // SINGLE SCREEN: keep the second display free and show the companion over the game
+  bool singlePicked; // the player has set it: else a device's own second screen is used and a desktop's isn't
   bool swapScreens;  // SWAP SCREENS: trade the game and companion / DS touch screens between the two displays
 #ifdef PD_SWITCH
   bool switchBoost; // host.ini switch_boost: the processor and memory at their boost speeds while a DS game runs
@@ -1463,7 +1593,7 @@ static void host_load(void) {
     if (sscanf(line, "game_speed=%d", &v) == 1 && v >= 0 && v < PD_GAME_SPEED_COUNT)
       hostSet.gameSpeed = v;
     if (sscanf(line, "single_screen=%d", &v) == 1)
-      hostSet.singleScreen = v != 0;
+      hostSet.singleScreen = v != 0, hostSet.singlePicked = true;
     if (sscanf(line, "swap_screens=%d", &v) == 1)
       hostSet.swapScreens = v != 0;
     if (!strcmp(line, "ds_core=melon"))
@@ -1557,7 +1687,9 @@ static void host_save(void) {
   fprintf(f, "discord=%d\n", hostSet.discord ? 1 : 0);
   fprintf(f, "ui_size=%d\n", hostSet.uiSize);
   fprintf(f, "resume=%d\ntips=%d\ntip_next=%d\ngame_speed=%d\n", hostSet.resume ? 1 : 0, hostSet.tips ? 1 : 0, hostSet.tipNext, hostSet.gameSpeed);
-  fprintf(f, "single_screen=%d\nswap_screens=%d\n", hostSet.singleScreen ? 1 : 0, hostSet.swapScreens ? 1 : 0);
+  if (hostSet.singlePicked)
+    fprintf(f, "single_screen=%d\n", hostSet.singleScreen ? 1 : 0);
+  fprintf(f, "swap_screens=%d\n", hostSet.swapScreens ? 1 : 0);
 #ifdef PD_SWITCH
   fprintf(f, "switch_boost=%d\n", hostSet.switchBoost);
 #endif
@@ -1622,8 +1754,9 @@ static void companion_close_key(int ow, SDL_Rect win, int k) {
  * only there is the window's size and place kept. */
 static bool windowedHost;
 static bool dual_active(void) {
-  return hasDualScreen && !hostSet.singleScreen && physWin[1] && physRen[1];
+  return hasDualScreen && !hostSet.singleScreen && (splitMode || (physWin[1] && physRen[1]));
 }
+static bool screens_swapped(void) { return dual_active() && hostSet.swapScreens; }
 static bool window_is_fullscreen(void) {
   SDL_Window *w = physWin[0] ? physWin[0] : window;
   return w && (SDL_GetWindowFlags(w) & SDL_WINDOW_FULLSCREEN) != 0;
@@ -3408,7 +3541,8 @@ static bool environment(unsigned cmd, void *data) {
     if (windowedHost && !handheldFullscreen && frontMapCount < PD_FRONT_ROWS_MAX)
       frontMap[frontMapCount++] = FRONT_FULLSCREEN;
     // DS cores already have native SINGLE SCREEN / SWAP SCREENS rows synced via PD_ENV_DUAL_SCREEN; GBA / GB / GBC
-    // cores take them here when a second display is detected (fits inside PD_FRONT_ROWS_MAX = 8).
+    // cores take them here when there's a second screen. A desktop's FULLSCREEN leaves no room
+    // for SWAP SCREENS (the struct's 8): its windows are moved by hand, and the game list's SETTINGS has the row.
     if (hasDualScreen && !coreIsDs) {
       if (frontMapCount < PD_FRONT_ROWS_MAX)
         frontMap[frontMapCount++] = FRONT_SINGLE_SCREEN;
@@ -3461,12 +3595,11 @@ static bool environment(unsigned cmd, void *data) {
     d->screen_w = d->screen_h = 0;
     d->ptr_x = d->ptr_y = d->ptr_down = d->ptr_inside = d->ptr_wheel = d->toggle_companion = 0;
     if (active) {
-      int ow = 640, oh = 480;
-      SDL_GetRendererOutputSize(secRenderer, &ow, &oh);
+      int ow, oh;
+      second_size(&ow, &oh);
       d->screen_w = ow;
-      d->screen_h = oh;
-      int ox = 0, oy = 0;
-      sec_window_to_output(secMouseX, secMouseY, &ox, &oy);
+      d->screen_h = oh - second_bar(oh); // the room the companion has
+      const int ox = secMouseX, oy = secMouseY;
       const SDL_Rect *r = &secContentRect;
       const int rw = r->w > 0 ? r->w : ow;
       const int rh = r->h > 0 ? r->h : oh;
@@ -3503,12 +3636,16 @@ static bool environment(unsigned cmd, void *data) {
         secPixels = np;
         secPixelsCap = need;
       }
-      memcpy(secPixels, p->pixels, (size_t)need * 4);
-      for (int i = 0; i < need; i++)
-        secPixels[i] |= 0xFF000000u;
+      const uint32_t *from = p->pixels;
+      uint32_t diff = 0; // a companion that stands still costs the second screen nothing
+      for (int i = 0; i < need; i++) {
+        const uint32_t px = from[i] | 0xFF000000u;
+        diff |= px ^ secPixels[i];
+        secPixels[i] = px;
+      }
+      secPixelsDirty |= diff != 0 || secPixelsW != p->w || secPixelsH != p->h;
       secPixelsW = p->w;
       secPixelsH = p->h;
-      secPixelsDirty = true;
     } else if (!p->active) {
       secPixelsW = secPixelsH = 0;
     }
@@ -3978,26 +4115,71 @@ static void present_focus_strip(int ow, int oh) {
 /* Second-screen presenter for dual-screen Linux hosts (ROCKNIX Sway, multi-monitor Wayland/X11, KMSDRM).
  * Draws the core's companion (GB/GBC/GBA) or DS bottom touch screen / companion (DS) with the COMPANION / GAME SCREEN
  * bar or right-edge stretch tab (matching Android's dual-screen UX). */
-static void present_second(void) {
-  if (!dual_active()) {
-    secContentRect = (SDL_Rect){0, 0, 0, 0};
-    secBtnRect = (SDL_Rect){0, 0, 0, 0};
+static void present_second_library(void);
+static int second_bar(int oh) { // a DS game's COMPANION / GAME SCREEN bar (DS TOUCH SCREEN on STRETCH has a tab instead)
+  return coreIsDs && !(secMsg.active && (secMsg.touch_stretch || !secMsg.show_comp_btn)) ? 18 * pd_status_bar_scale(oh) : 0;
+}
+/* A picture at a part step (the DS's 256x192 over 592x444): first at the next whole step, pixel for pixel, then smoothed
+ * down to size, so every pixel comes out as wide as the next. */
+static SDL_Texture *secSharpTex;
+static int secSharpW, secSharpH;
+static void second_copy(SDL_Texture *tex, int w, int h, const SDL_Rect *dst) {
+  const int k = (dst->w + w - 1) / w > (dst->h + h - 1) / h ? (dst->w + w - 1) / w : (dst->h + h - 1) / h;
+  if (k < 2 || (dst->w == w * k && dst->h == h * k) || !SDL_RenderTargetSupported(secRenderer)) {
+    SDL_RenderCopy(secRenderer, tex, NULL, dst);
     return;
   }
-  int ow = 640, oh = 480;
-  SDL_GetRendererOutputSize(secRenderer, &ow, &oh);
+  if (!secSharpTex || secSharpW != w * k || secSharpH != h * k) {
+    if (secSharpTex)
+      SDL_DestroyTexture(secSharpTex);
+    secSharpTex = SDL_CreateTexture(secRenderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, w * k, h * k);
+    secSharpW = w * k, secSharpH = h * k;
+    if (secSharpTex) {
+      SDL_SetTextureBlendMode(secSharpTex, SDL_BLENDMODE_NONE);
+      texture_scale(secSharpTex, 1);
+    }
+  }
+  SDL_Texture *screen = SDL_GetRenderTarget(secRenderer);
+  if (!secSharpTex || SDL_SetRenderTarget(secRenderer, secSharpTex)) {
+    SDL_RenderCopy(secRenderer, tex, NULL, dst);
+    return;
+  }
+  SDL_RenderCopy(secRenderer, tex, NULL, NULL);
+  SDL_SetRenderTarget(secRenderer, screen);
+  SDL_RenderCopy(secRenderer, secSharpTex, NULL, dst);
+}
+static bool secOnLibrary; // the second screen shows the game list's page for a game
+static void present_second(void) {
+  if (!dual_active()) {
+    secContentRect = secBtnRect = (SDL_Rect){0, 0, 0, 0};
+    return;
+  }
+  if (!secMsg.active || secPixelsW <= 0 || secPixelsH <= 0 || !secPixels) {
+    // A core with nothing for it (a 3DS or PC game), or one still starting: the game's own page, as beside the list.
+    secContentRect = secBtnRect = (SDL_Rect){0, 0, 0, 0};
+    present_second_library();
+    return;
+  }
+  int ow, oh;
+  second_size(&ow, &oh);
+  static struct pd_second_screen shown; // what the screen shows now: drawn again only when something in it changed
+  static int shownW, shownH, shownDark;
+  static uint32_t shownLook;
+  const bool same = !secForced && !secOnLibrary && !secPixelsDirty && shownW == ow && shownH == oh && shown.mode == secMsg.mode &&
+                    shown.touch_stretch == secMsg.touch_stretch && shown.show_comp_btn == secMsg.show_comp_btn &&
+                    shownDark == pd_dark && shownLook == pd_cur->titleFill && secTexture;
+  if (same)
+    return;
+  shown = secMsg, shownW = ow, shownH = oh, shownDark = pd_dark, shownLook = pd_cur->titleFill;
+  secForced = secOnLibrary = false;
+  split_second();
   SDL_SetRenderDrawColor(secRenderer, 16, 18, 26, 255);
   SDL_RenderClear(secRenderer);
   secBtnRect = (SDL_Rect){0, 0, 0, 0};
-  if (!secMsg.active || secPixelsW <= 0 || secPixelsH <= 0 || !secPixels) {
-    secContentRect = (SDL_Rect){0, 0, ow, oh};
-    SDL_RenderPresent(secRenderer);
-    return;
-  }
   const int s = pd_status_bar_scale(oh);
-  const bool dsBar = coreIsDs && secMsg.show_comp_btn && !secMsg.touch_stretch;
+  const int barH = second_bar(oh);
+  const bool dsBar = barH > 0;
   const bool dsTab = coreIsDs && secMsg.show_comp_btn && secMsg.touch_stretch;
-  const int barH = dsBar ? 18 * s : 0;
   const int availH = oh - barH > 1 ? oh - barH : oh;
 
   // Place the second-screen picture: fill when STRETCH in DS touch mode, else keep aspect (integer scale when close).
@@ -4038,7 +4220,7 @@ static void present_second(void) {
       SDL_UpdateTexture(secTexture, NULL, secPixels, secPixelsW * 4);
       secPixelsDirty = false;
     }
-    SDL_RenderCopy(secRenderer, secTexture, NULL, &dst);
+    second_copy(secTexture, secPixelsW, secPixelsH, &dst);
   }
 
   // DS COMPANION / GAME SCREEN bar (default) or compact right-edge tab (DS TOUCH SCREEN = STRETCH).
@@ -4107,7 +4289,7 @@ static void present_second(void) {
     if (secBarTexture)
       SDL_RenderCopy(secRenderer, secBarTexture, NULL, &secBtnRect);
   }
-  SDL_RenderPresent(secRenderer);
+  second_show();
 }
 static double presentMs;
 /* SIDE BARS' MY PICTURES beside the core's picture (the rest of the window stays the clear colour, black). */
@@ -4225,6 +4407,7 @@ static void draw_screens(void) {
 
 static void present_game(const struct pd_menu *menu) {
   int ow = W, oh = H;
+  split_game();
   SDL_GetRendererOutputSize(renderer, &ow, &oh);
   SDL_RenderClear(renderer);
   int statusScale = 0, statusH = 0;
@@ -4432,7 +4615,8 @@ static void present_game(const struct pd_menu *menu) {
     overlay_notice();
     overlay_draw(true);
     uint64_t t0 = SDL_GetPerformanceCounter();
-    SDL_RenderPresent(renderer);
+    present_second();
+    screens_show();
     presentMs += (double)(SDL_GetPerformanceCounter() - t0) * 1000.0 / SDL_GetPerformanceFrequency();
     return;
   }
@@ -4450,9 +4634,83 @@ static void present_game(const struct pd_menu *menu) {
   if (!menu)
     present_focus_strip(ow, oh);
   uint64_t t = SDL_GetPerformanceCounter();
-  SDL_RenderPresent(renderer);
   present_second();
+  screens_show();
   presentMs += (double)(SDL_GetPerformanceCounter() - t) * 1000.0 / SDL_GetPerformanceFrequency();
+}
+/* ---- the two screens: windows of their own, or the halves of one (splitMode) ---- */
+static SDL_Rect split_half(int second) { // where a screen's picture goes in the window
+  const bool far = dual_active() && (second != 0) != hostSet.swapScreens;
+  return (SDL_Rect){far && splitMode == SPLIT_RIGHT ? splitW : 0, far && splitMode == SPLIT_BELOW ? splitH : 0, splitW, splitH};
+}
+static void split_game(void) { // what's drawn next is the game's screen
+  if (splitMode && splitTex[0])
+    SDL_SetRenderTarget(renderer, splitTex[0]);
+}
+static void split_second(void) {
+  if (splitMode && splitTex[1])
+    SDL_SetRenderTarget(renderer, splitTex[1]);
+}
+static void split_fit(void) { // the halves follow the window's size
+  if (!splitMode)
+    return;
+  int ow = 0, oh = 0;
+  SDL_SetRenderTarget(physRen[0], NULL);
+  SDL_GetRendererOutputSize(physRen[0], &ow, &oh);
+  const int w = splitMode == SPLIT_RIGHT ? ow / 2 : ow, h = splitMode == SPLIT_BELOW ? oh / 2 : oh;
+  if (w > 0 && h > 0 && (w != splitW || h != splitH || !splitTex[0] || !splitTex[1])) {
+    for (int i = 0; i < 2; i++) {
+      if (splitTex[i])
+        SDL_DestroyTexture(splitTex[i]);
+      splitTex[i] = SDL_CreateTexture(physRen[0], SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, w, h);
+      if (!splitTex[i]) {
+        fprintf(stderr, "Two screens in one window: %s\n", SDL_GetError());
+        splitMode = SPLIT_NONE;
+        hasDualScreen = false;
+        splitW = splitH = 0;
+        return;
+      }
+      SDL_SetTextureBlendMode(splitTex[i], SDL_BLENDMODE_NONE);
+      texture_nearest(splitTex[i]);
+      SDL_SetRenderTarget(physRen[0], splitTex[i]);
+      SDL_SetRenderDrawColor(physRen[0], 0, 0, 0, 255);
+      SDL_RenderClear(physRen[0]);
+    }
+    splitW = w, splitH = h;
+    outputChanged = secForced = true;
+  }
+  split_game();
+}
+static void split_draw(void) { // both halves on the window
+  SDL_SetRenderTarget(physRen[0], NULL);
+  SDL_SetRenderDrawColor(physRen[0], 0, 0, 0, 255);
+  SDL_RenderClear(physRen[0]);
+  for (int i = 0; i < (dual_active() ? 2 : 1); i++) {
+    const SDL_Rect at = split_half(i);
+    SDL_RenderCopy(physRen[0], splitTex[i], NULL, &at);
+  }
+}
+static void screens_show(void) { // the game's screen is drawn (with one window, both are)
+  if (!splitMode) {
+    SDL_RenderPresent(renderer);
+    return;
+  }
+  split_draw();
+  SDL_RenderPresent(physRen[0]);
+  split_fit();
+}
+static void second_show(void) { // the second screen is drawn
+  if (splitMode)
+    split_game();
+  else
+    SDL_RenderPresent(secRenderer);
+}
+static void second_size(int *w, int *h) {
+  *w = 640, *h = 480;
+  if (splitMode)
+    *w = splitW, *h = splitH;
+  else if (secRenderer)
+    SDL_GetRendererOutputSize(secRenderer, w, h);
 }
 static bool capture_renderer(SDL_Renderer *ren, const char *path) {
   if (!ren || !path)
@@ -4468,6 +4726,28 @@ static bool capture_renderer(SDL_Renderer *ren, const char *path) {
   return ok;
 }
 static bool capture(const char *path) { return capture_renderer(renderer, path); }
+/* A test's last pictures: --shot and --shot2 are the two windows; with one window across both screens --shot is the whole
+ * window and --shot2 the second screen. */
+static bool capture_screens(const char *shot) {
+  bool ok = true;
+  if (splitMode) {
+    if (shot) {
+      split_draw();
+      ok = capture_renderer(physRen[0], shot);
+    }
+    if (shot2Path && dual_active()) {
+      split_second();
+      ok &= capture_renderer(physRen[0], shot2Path);
+    }
+    split_game();
+    return ok;
+  }
+  if (shot)
+    ok = capture_renderer(shot2Path && dual_active() ? physRen[0] : renderer, shot);
+  if (shot2Path && dual_active())
+    ok &= capture_renderer(physRen[1], shot2Path);
+  return ok;
+}
 
 /* ---- audio: the core's samples resampled to the device, a little faster or slower to keep its queue near 60 ms
  * (the screen paces the game, not the sound card); fast-forward keeps every Nth sample, so it plays sped up. ---- */
@@ -6573,15 +6853,11 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
           fullscreen_toggle();
           break;
         case M_SINGLE_SCREEN:
-          hostSet.singleScreen = !hostSet.singleScreen;
-          host_save();
-          dual_apply();
+          dual_set_single_screen(!hostSet.singleScreen);
           notice(hostSet.singleScreen ? "Single screen on" : "Dual screen on");
           break;
         case M_SWAP_SCREENS:
-          hostSet.swapScreens = !hostSet.swapScreens;
-          host_save();
-          dual_apply();
+          dual_set_swap(!hostSet.swapScreens);
           notice(hostSet.swapScreens ? "Screens swapped" : "Screens normal");
           break;
         case M_SWAP:
@@ -6845,18 +7121,11 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     }
 #endif
     // Apply any SINGLE SCREEN / SWAP SCREENS change requested from inside a core's companion SETTINGS safely outside core.run().
-    if (pendingDualSingle >= 0 || pendingDualSwap >= 0) {
-      if (pendingDualSingle >= 0) {
-        hostSet.singleScreen = pendingDualSingle != 0;
-        pendingDualSingle = -1;
-      }
-      if (pendingDualSwap >= 0) {
-        hostSet.swapScreens = pendingDualSwap != 0;
-        pendingDualSwap = -1;
-      }
-      host_save();
-      dual_apply();
-    }
+    if (pendingDualSingle >= 0)
+      dual_set_single_screen(pendingDualSingle != 0);
+    if (pendingDualSwap >= 0)
+      dual_set_swap(pendingDualSwap != 0);
+    pendingDualSingle = pendingDualSwap = -1;
     // A host row pressed in the companion's SETTINGS (PD_ENV_FRONT_ROWS), as the menu's own row does.
     if (frontPress >= 0) {
       const int row = frontPress;
@@ -6892,15 +7161,11 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
         window_set_fullscreen(!window_is_fullscreen());
         break;
       case FRONT_SINGLE_SCREEN:
-        hostSet.singleScreen = !hostSet.singleScreen;
-        host_save();
-        dual_apply();
+        dual_set_single_screen(!hostSet.singleScreen);
         notice(hostSet.singleScreen ? "Single screen on" : "Dual screen on");
         break;
       case FRONT_SWAP_SCREENS:
-        hostSet.swapScreens = !hostSet.swapScreens;
-        host_save();
-        dual_apply();
+        dual_set_swap(!hostSet.swapScreens);
         notice(hostSet.swapScreens ? "Screens swapped" : "Screens normal");
         break;
       case FRONT_HOTKEYS:
@@ -6954,9 +7219,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
       fprintf(stderr, "test run: no picture at frame %d\n", frames);
     if (maxFrames && frames >= maxFrames) {
       perf_frame(frameStart, hz); // the last frame is timed too
-      if (shot && !capture_renderer(shot2Path && dual_active() ? physRen[0] : renderer, shot))
-        appError = 1;
-      if (shot2Path && dual_active() && !capture_renderer(physRen[1], shot2Path))
+      if (!capture_screens(shot))
         appError = 1;
       break;
     }
@@ -7558,14 +7821,10 @@ static void lib_step(int row, int dir) {
     window_set_fullscreen(!window_is_fullscreen()); // saves it
     return;
   } else if (row == HR_SINGLE_SCREEN) {
-    hostSet.singleScreen = !hostSet.singleScreen;
-    host_save();
-    dual_apply();
+    dual_set_single_screen(!hostSet.singleScreen);
     return;
   } else if (row == HR_SWAP_SCREENS) {
-    hostSet.swapScreens = !hostSet.swapScreens;
-    host_save();
-    dual_apply();
+    dual_set_swap(!hostSet.swapScreens);
     return;
   } else if (row == HR_ROMS_FOLDER || row == HR_SAVES_FOLDER) {
     libraryFolderPick = row;
@@ -7822,6 +8081,10 @@ static void library_textures_free(void) {
   libraryTopTexture = NULL;
 }
 static void sec_textures_free(void) {
+  if (secSharpTex) {
+    SDL_DestroyTexture(secSharpTex);
+    secSharpTex = NULL;
+  }
   if (secTexture) {
     SDL_DestroyTexture(secTexture);
     secTexture = NULL;
@@ -7900,31 +8163,33 @@ static void game_textures_free(void) {
   focusBarKey[0] = 0;
   library_textures_free();
 }
-/* Open the secondary display window ("PokeDaisy Secondary"):
- * - On ROCKNIX Sway, the window title "Secondary" matches the firmware's universal dual-screen rule, automatically
- *   moving the window onto the second built-in panel and powering that panel on (RG DS, AYN Thor, Pocket DS, Duo Lite).
- * - On multi-monitor Wayland / X11 / KMSDRM, SDL_WINDOWPOS_UNDEFINED_DISPLAY(1) targets display 1 directly.
- * - The secondary renderer is created without VSync so presenting both windows never halves framerate to 30 FPS. */
+/* The second screen's window. Its name has "Secondary" in it: ROCKNIX's Sway puts such a window on the device's second
+ * panel (RG DS, AYN Thor, AYANEO Pocket DS, Retroid Pocket Duo) and turns that panel on; elsewhere it opens on
+ * secondDisplay. Its renderer doesn't wait for the refresh: two windows that both waited would halve the frame rate. */
 static void dual_open_second(void) {
-  if (!hasDualScreen || physWin[1])
+  if (!hasDualScreen || splitMode || physWin[1])
     return;
   const int ndisp = SDL_GetNumVideoDisplays();
-  const int disp = ndisp >= 2 ? 1 : 0;
+  const int other = physWin[0] && SDL_GetWindowDisplayIndex(physWin[0]) == 1 ? 0 : 1;
+  const int disp = secondDisplay >= 0 && secondDisplay < ndisp ? secondDisplay : other < ndisp ? other : 0;
   SDL_DisplayMode dm = {0};
   int sw = 640, sh = 480;
   if (SDL_GetCurrentDisplayMode(disp, &dm) == 0 && dm.w > 0 && dm.h > 0)
     sw = dm.w, sh = dm.h;
   const char *secSize = getenv("POCKET_SECOND_WINDOW");
-  bool forcedSize = false;
-  if (secSize && sscanf(secSize, "%dx%d", &sw, &sh) == 2 && sw >= 320 && sh >= 240 && sw <= 8192 && sh <= 8192)
-    forcedSize = true;
-  const bool full = dualStartFull && !forcedSize && ndisp >= 2;
-  const Uint32 fullFlag = windowedHost ? SDL_WINDOW_FULLSCREEN_DESKTOP : SDL_WINDOW_FULLSCREEN;
+  int fw = 0, fh = 0;
+  const bool forcedSize = secSize && sscanf(secSize, "%dx%d", &fw, &fh) == 2 && fw >= 320 && fh >= 240 && fw <= 8192 && fh <= 8192;
+  const bool full = dualStartFull && !forcedSize && (ndisp >= 2 || dualBuiltIn);
+  const Uint32 fullFlag = windowedHost ? SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_RESIZABLE : SDL_WINDOW_FULLSCREEN;
   const int pos = full ? SDL_WINDOWPOS_UNDEFINED_DISPLAY(disp) : SDL_WINDOWPOS_CENTERED_DISPLAY(disp);
-  int cw = full ? sw : forcedSize ? sw : (sw >= 640 ? 640 : sw);
-  int ch = full ? sh : forcedSize ? sh : (sh >= 480 ? 480 : sh);
+  const int cw = full ? sw : forcedSize ? fw : sw >= 1280 ? 960 : sw >= 640 ? 640 : sw;
+  const int ch = full ? sh : forcedSize ? fh : sw >= 1280 && sh >= 900 ? 720 : sh >= 480 ? 480 : sh;
   physWin[1] = SDL_CreateWindow("PokeDaisy Secondary", pos, pos, cw, ch,
-                                full ? (windowedHost ? fullFlag | SDL_WINDOW_RESIZABLE : fullFlag) : SDL_WINDOW_RESIZABLE);
+                                (full ? fullFlag : SDL_WINDOW_RESIZABLE)
+#ifdef __APPLE__
+                                    | SDL_WINDOW_ALLOW_HIGHDPI
+#endif
+  );
   if (!physWin[1]) {
     fprintf(stderr, "Dual screen: could not open secondary window: %s\n", SDL_GetError());
     return;
@@ -7941,6 +8206,15 @@ static void dual_open_second(void) {
   SDL_SetRenderDrawColor(physRen[1], 16, 18, 26, 255);
   SDL_RenderClear(physRen[1]);
   SDL_RenderPresent(physRen[1]);
+#ifdef __linux__
+  // KMSDRM has one swap interval for all its windows, and the last renderer made set it: the game's waits again
+  // (SDL_RenderSetVSync came in SDL 2.0.18: looked up at run time, as texture_scale does).
+  const char *driver = SDL_GetCurrentVideoDriver();
+  int (*setVSync)(SDL_Renderer *, int) = NULL;
+  *(void **)&setVSync = dlsym(RTLD_DEFAULT, "SDL_RenderSetVSync");
+  if (setVSync && driver && !strcasecmp(driver, "kmsdrm") && physRen[0] && !getenv("POCKET_NO_VSYNC"))
+    setVSync(physRen[0], 1);
+#endif
   if (physWin[0])
     SDL_RaiseWindow(physWin[0]);
   int ow = 0, oh = 0;
@@ -7968,12 +8242,11 @@ static void dual_apply(void) {
   const bool wantSecond = hasDualScreen && !hostSet.singleScreen;
   if (wantSecond && !physWin[1])
     dual_open_second();
-  const bool active = hasDualScreen && !hostSet.singleScreen && physWin[1] && physRen[1];
-  const bool swap = active && hostSet.swapScreens;
+  const bool active = dual_active(), swap = screens_swapped() && !splitMode;
   SDL_Window *newGameWin = swap ? physWin[1] : physWin[0];
   SDL_Renderer *newGameRen = swap ? physRen[1] : physRen[0];
-  SDL_Window *newSubWin = active ? (swap ? physWin[0] : physWin[1]) : NULL;
-  SDL_Renderer *newSubRen = active ? (swap ? physRen[0] : physRen[1]) : NULL;
+  SDL_Window *newSubWin = active && !splitMode ? (swap ? physWin[0] : physWin[1]) : NULL;
+  SDL_Renderer *newSubRen = !active ? NULL : splitMode || swap ? physRen[0] : physRen[1];
   if (newGameRen != renderer || newSubRen != secRenderer) {
     game_textures_free();
     sec_textures_free();
@@ -7983,23 +8256,115 @@ static void dual_apply(void) {
     secRenderer = newSubRen;
     if (core.run && av.geometry.max_width > 0 && av.geometry.max_height > 0)
       frame_texture();
-    secPixelsDirty = true;
-    outputChanged = true;
   }
+  secPixelsDirty = secForced = outputChanged = true;
+  secPtrHeld = secPtrDown = secBtnHeld = pointerHeld = false; // a press on a screen that has just changed places
+  // One screen on a desktop reads the mouse events SDL makes of a touch; two screens, or no window manager, the fingers.
+  fingersRead = active || !windowedHost;
   if (!wantSecond && (physWin[1] || physRen[1]))
     dual_close_second();
   libraryHost.settings = lib_rows_build();
 }
 static void dual_set_single_screen(bool on) {
   hostSet.singleScreen = on;
+  hostSet.singlePicked = true;
   host_save();
   dual_apply();
+}
+static void dual_set_swap(bool on) {
+  hostSet.swapScreens = on;
+  host_save();
+  dual_apply();
+}
+/* A handheld with two screens of its own, by the names its firmware gives it (the device tree's, else the BIOS's). */
+static bool two_screen_device(void) {
+#if defined(__linux__) && !defined(PD_SWITCH)
+  static const char *const files[] = {"/proc/device-tree/model", "/proc/device-tree/compatible",
+                                      "/sys/class/dmi/id/product_name"};
+  static const char *const names[] = {"rgds", "aynthor", "ayaneopocketds", "retroidpocketduo", "rpduo"};
+  for (size_t i = 0; i < sizeof files / sizeof *files; i++) {
+    char raw[512], flat[512];
+    FILE *f = fopen(files[i], "rb");
+    if (!f)
+      continue;
+    const size_t n = fread(raw, 1, sizeof raw, f);
+    fclose(f);
+    size_t m = 0;
+    for (size_t k = 0; k < n; k++) // "Anbernic RG DS Plus", "anbernic,rg-ds" -> letters and digits alone
+      if (isalnum((unsigned char)raw[k]))
+        flat[m++] = (char)tolower((unsigned char)raw[k]);
+    flat[m < sizeof flat ? m : sizeof flat - 1] = 0;
+    for (size_t k = 0; k < sizeof names / sizeof *names; k++)
+      if (strstr(flat, names[k]))
+        return true;
+  }
+#endif
+  return false;
+}
+/* Whether there is a second screen, and whether it's used without being asked for: a device's own is, a desktop's second
+ * monitor waits for SINGLE SCREEN to be turned off. [split]: the window is across both screens.
+ *   POCKET_SECOND_SCREEN=below|right   one window across both (BananaOS's patched SDL on the RG DS)
+ *   POCKET_DUAL_SCREEN=1|0             a second window whatever the displays say, or never one
+ *   POCKET_SECOND_DISPLAY=0|1          the display it goes on, where the lower panel isn't the one found (the log lists them) */
+static void dual_detect(void) {
+  const int displays = SDL_GetNumVideoDisplays();
+  const char *split = getenv("POCKET_SECOND_SCREEN"), *dual = getenv("POCKET_DUAL_SCREEN"), *at = getenv("POCKET_SECOND_DISPLAY");
+  const bool device = two_screen_device();
+  splitMode = split && !strcmp(split, "below") ? SPLIT_BELOW : split && !strcmp(split, "right") ? SPLIT_RIGHT : SPLIT_NONE;
+  bool alike = false; // two panels of one device are the same size more often than not; a TV on HDMI isn't
+  if (displays >= 2) {
+    SDL_DisplayMode a, b;
+    alike = !SDL_GetCurrentDisplayMode(0, &a) && !SDL_GetCurrentDisplayMode(1, &b) && a.w == b.w && a.h == b.h;
+  }
+  if (splitMode)
+    hasDualScreen = dualBuiltIn = true;
+  else if (dual && !strcmp(dual, "0"))
+    hasDualScreen = false;
+  else if (dual && !strcmp(dual, "1"))
+    hasDualScreen = dualBuiltIn = true;
+  else {
+    // A known device under a window manager may keep its second panel off until a window asks for it.
+    hasDualScreen = displays >= 2 || (device && windowedHost);
+    dualBuiltIn = hasDualScreen && (device || (handheldFullscreen && alike));
+  }
+#ifdef PD_SWITCH
+  hasDualScreen = dualBuiltIn = false;
+  splitMode = SPLIT_NONE;
+#endif
+  if (at && (!strcmp(at, "0") || !strcmp(at, "1")))
+    secondDisplay = *at - '0';
+  else if (dualBuiltIn && displays >= 2) {
+    // The lower panel (the right one of two side by side): under a window manager the displays come in any order. KMSDRM
+    // says nothing of where they are and lines them up in its own: the second.
+    SDL_Rect a = {0}, b = {0};
+    SDL_GetDisplayBounds(0, &a);
+    SDL_GetDisplayBounds(1, &b);
+    secondDisplay = a.y > b.y || (a.y == b.y && a.x > b.x) ? 0 : 1;
+  }
+  if (hasDualScreen && !hostSet.singlePicked)
+    hostSet.singleScreen = !dualBuiltIn;
+  if (hasDualScreen)
+    fprintf(stderr, "Dual screen: %s (%d display%s, single=%d, swap=%d)\n",
+            splitMode ? "one window across both" : device ? "a device with two screens" : "a second display", displays,
+            displays == 1 ? "" : "s", hostSet.singleScreen ? 1 : 0, hostSet.swapScreens ? 1 : 0);
+  for (int i = 0; hasDualScreen && i < displays && i < 4; i++) { // for a bug report: which panel is which
+    SDL_Rect r = {0};
+    SDL_GetDisplayBounds(i, &r);
+    const char *name = SDL_GetDisplayName(i);
+    fprintf(stderr, "Display %d: %s, %dx%d at %d,%d\n", i, name ? name : "?", r.w, r.h, r.x, r.y);
+  }
 }
 static void present_second_library(void) {
   if (!dual_active())
     return;
-  int ow = 640, oh = 480;
-  SDL_GetRendererOutputSize(secRenderer, &ow, &oh);
+  static unsigned drawnAt; // about 15 times a second is plenty for a page that follows the list's cursor
+  if (!secForced && drawnAt && SDL_GetTicks() - drawnAt < 60)
+    return;
+  drawnAt = SDL_GetTicks() | 1;
+  secForced = false;
+  secOnLibrary = true;
+  int ow, oh;
+  second_size(&ow, &oh);
   int s = ow / 320 < oh / 240 ? ow / 320 : oh / 240;
   if (s < 1) s = 1;
   int cw = (ow + s - 1) / s, ch = (oh + s - 1) / s;
@@ -8029,6 +8394,7 @@ static void present_second_library(void) {
     secLibTexW = cw;
     secLibTexH = ch;
   }
+  split_second();
   SDL_SetRenderDrawColor(secRenderer, 16, 18, 26, 255);
   SDL_RenderClear(secRenderer);
   const int x0 = (ow - cw * s) / 2, y0 = (oh - ch * s) / 2;
@@ -8056,10 +8422,11 @@ static void present_second_library(void) {
       SDL_RenderCopy(secRenderer, secCoverTex, NULL, &dst);
     }
   }
-  SDL_RenderPresent(secRenderer);
+  second_show();
 }
 static void library_present(struct pd_menu *page) {
   int ow, oh, s, w, h, x0, y0;
+  split_game();
   library_viewport(&ow, &oh, &s, &w, &h, &x0, &y0);
   SDL_RenderClear(renderer);
   pd_canvas_init(&overlay, w, h, overlayPx);
@@ -8086,8 +8453,8 @@ static void library_present(struct pd_menu *page) {
   }
   overlay_draw(true);
   if (page) { // no legend or rail over the page
-    SDL_RenderPresent(renderer);
     present_second_library();
+    screens_show();
     return;
   }
   struct lib_cover covers[64];
@@ -8148,8 +8515,8 @@ static void library_present(struct pd_menu *page) {
     SDL_Rect r = {x0, y0, w * s, h * s};
     SDL_RenderCopy(renderer, libraryTopTexture, NULL, &r);
   }
-  SDL_RenderPresent(renderer);
   present_second_library();
+  screens_show();
 }
 /* By file name; the same file in two folders: DATA/roms' first (the library keeps the first), then by path. */
 static bool in_data_roms(const char *p) {
@@ -8390,17 +8757,9 @@ int main(int argc, char **argv) {
   if (fullscreen && SDL_GetCurrentDisplayMode(0, &display))
     fullscreen = false;
   dualStartFull = fullscreen;
-  const int numDisplays = SDL_GetNumVideoDisplays();
-  const char *dualEnv = getenv("POCKET_DUAL_SCREEN");
-  if (dualEnv && !strcmp(dualEnv, "1"))
-    hasDualScreen = true;
-  else if (dualEnv && !strcmp(dualEnv, "0"))
-    hasDualScreen = false;
-  else
-    hasDualScreen = numDisplays >= 2;
-  if (hasDualScreen)
-    fprintf(stderr, "Dual screen: detected (%d display%s, single=%d, swap=%d)\n",
-            numDisplays, numDisplays == 1 ? "" : "s", hostSet.singleScreen ? 1 : 0, hostSet.swapScreens ? 1 : 0);
+  dual_detect();
+  if (hasDualScreen && !splitMode && secondDisplay == 0 && SDL_GetNumVideoDisplays() >= 2 && fullscreen)
+    SDL_GetCurrentDisplayMode(1, &display); // the game's is the other one
   // POCKET_WINDOW=WxH: a window the size of a device's panel, for trying a layout on a desktop.
   int winW = W, winH = H;
   const char *size = getenv("POCKET_WINDOW");
@@ -8410,6 +8769,8 @@ int main(int argc, char **argv) {
   if (!size && windowedHost)
     window_first_size(&winW, &winH);
   int winX = SDL_WINDOWPOS_CENTERED, winY = SDL_WINDOWPOS_CENTERED;
+  if (hasDualScreen && !splitMode && secondDisplay == 0 && SDL_GetNumVideoDisplays() >= 2)
+    winX = winY = SDL_WINDOWPOS_CENTERED_DISPLAY(1);
   if (!size && windowedHost && !fullscreen)
     window_first_place(winW, winH, &winX, &winY);
   // On a desktop the fullscreen setting is the desktop's own mode (F11 switches it back and forth); a handheld's
@@ -8440,6 +8801,7 @@ int main(int argc, char **argv) {
   }
   physWin[0] = window;
   physRen[0] = renderer;
+  split_fit();
   SDL_RendererInfo rendererInfo;
   if (!SDL_GetRendererInfo(renderer, &rendererInfo))
     fprintf(stderr, "Video backend: %s\n", rendererInfo.name);
@@ -8822,9 +9184,7 @@ int main(int argc, char **argv) {
 #endif
       library_present(overList ? overList : library_ra_page());
       if (frames && ++ticks >= frames) {
-        if (shot && !capture_renderer(shot2Path && dual_active() ? physRen[0] : renderer, shot))
-          appError = 1;
-        if (shot2Path && dual_active() && !capture_renderer(physRen[1], shot2Path))
+        if (!capture_screens(shot))
           appError = 1;
         break;
       }

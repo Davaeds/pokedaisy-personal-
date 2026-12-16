@@ -289,6 +289,21 @@ struct pd_second_screen {
   int show_comp_btn;     /* 1 = show the COMPANION / GAME SCREEN bar or edge tab (DS mode) */
 };
 
+/* The companion's canvas for a second screen's sw x sh: a whole scale that keeps 320x240 where that comes close to filling
+ * it (320x240 on 640x480, 341x256 on 1024x768), else the largest canvas-filling scale (the host smooths the part step):
+ * rounding 2.9x down to 2x drew everything small. */
+static inline void pd_second_canvas(int sw, int sh, int maxW, int maxH, int *w, int *h) {
+  *w = 320, *h = 240;
+  if (sw <= 0 || sh <= 0)
+    return;
+  const double fw = sw / 320.0, fh = sh / 240.0, fit = fw < fh ? fw : fh;
+  const int whole = (int)fit;
+  const double k = whole >= 1 && fit - whole <= 0.5 ? whole : fit;
+  *w = (int)(sw / k + 0.001), *h = (int)(sh / k + 0.001);
+  *w = *w < 320 ? 320 : *w > maxW ? maxW : *w;
+  *h = *h < 240 ? 240 : *h > maxH ? maxH : *h;
+}
+
 enum { PD_STATUS_BAR_HEIGHT = 20 };
 static inline int pd_status_bar_scale(int h) {
   const int s = h / 240;

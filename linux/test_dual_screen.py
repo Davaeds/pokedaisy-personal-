@@ -246,4 +246,53 @@ with tempfile.TemporaryDirectory(prefix='pd-dual-') as td:
         shutil.copy(melon_so, mcores / 'pokedaisy_ds_libretro.so')
         check_ds_dual(d, mcores, 'melonds')
 
+    # 6. One window across both screens (BananaOS on the RG DS: 640x960 over two 640x480 panels): the game in the upper
+    # half, the companion / the DS touch screen in the lower one; the right half with "right".
+    def half(img, part, right=False):
+        w, h, bpp, rows = img
+        if right:
+            cut = w // 2 * bpp
+            return w // 2, h, bpp, [r[cut:] if part else r[:cut] for r in rows]
+        return w, h // 2, bpp, rows[h // 2:] if part else rows[:h // 2]
+
+    split = {'POCKET_DUAL_SCREEN': '', 'POCKET_SECOND_SCREEN': 'below', 'POCKET_WINDOW': '640x960'}
+    whole = d / 'split.png'
+    log = run(d, str(d / 'roms/diagnostic.gba'), '--frames', '90', '--shot', str(whole), extra_env=split)
+    assert 'one window across both' in log, log[-1000:]
+    img = png_pixels(whole)
+    assert (img[0], img[1]) == (640, 960)
+    assert has_gba_stripes(half(img, 0)) and not has_gba_stripes(half(img, 1)), 'split: the game is not in the upper half'
+    assert len(unique_colors(half(img, 1))) > 4, 'split: no companion in the lower half'
+    run(d, str(d / 'roms/diagnostic.gba'), '--frames', '90', '--shot', str(whole),
+        extra_env={**split, 'POCKET_SECOND_SCREEN': 'right', 'POCKET_WINDOW': '1280x480'})
+    img = png_pixels(whole)
+    assert has_gba_stripes(half(img, 0, True)) and not has_gba_stripes(half(img, 1, True)), 'split right: wrong halves'
+    run(gswap, str(gswap / 'roms/diagnostic.gba'), '--frames', '90', '--shot', str(whole), extra_env=split)
+    img = png_pixels(whole)
+    assert has_gba_stripes(half(img, 1)) and not has_gba_stripes(half(img, 0)), 'split: SWAP SCREENS did not trade the halves'
+    run(gsingle, str(gsingle / 'roms/diagnostic.gba'), '--frames', '90', '--shot', str(whole), extra_env=split)
+    img = png_pixels(whole)
+    assert has_gba_stripes(half(img, 0)) and len(unique_colors(half(img, 1))) == 1, 'split: SINGLE SCREEN left something below'
+
+    # The DS's touch screen below, and a finger on the COMPANION bar there (a touch screen names no window without a
+    # window manager): with the window split, and with a window per screen.
+    run(d, str(d / 'roms/diagnostic.nds'), '--frames', '90', '--shot', str(whole), extra_env=split)
+    img = png_pixels(whole)
+    assert is_green(pixel_at(img, 320, 240)) and is_white(pixel_at(img, 320, 700)), 'split: the DS screens are not one over the other'
+    run(d, str(d / 'roms/diagnostic.nds'), '--frames', '90', '--shot', str(whole),
+        extra_env={**split, 'POCKET_FINGER': '30:500:990'})
+    img = png_pixels(whole)
+    assert len(unique_colors(half(img, 1), 0, 430)) > 8, 'split: a finger on the bar did not open the companion'
+    run(d, str(d / 'roms/diagnostic.nds'), '--frames', '90', '--shot', str(g1), '--shot2', str(g2),
+        extra_env={'POCKET_FINGER': '30:500:980'})
+    assert len(unique_colors(png_pixels(g2), 0, 430)) > 8, 'a finger on the second panel did not reach it'
+
+    # 7. One display and nothing asked for: one screen, and SINGLE SCREEN is not written as if the player had picked it.
+    plain = d / 'plain'
+    plain.mkdir()
+    log = run(plain, str(d / 'roms/diagnostic.gba'), '--frames', '30', '--shot', str(g1), extra_env={'POCKET_DUAL_SCREEN': ''})
+    assert 'Dual screen' not in log
+    ini = plain / 'host.ini'
+    assert not ini.exists() or 'single_screen' not in ini.read_text()
+
 print('dual-screen ok')

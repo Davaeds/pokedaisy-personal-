@@ -6589,10 +6589,10 @@ void library_draw_second(struct pd_canvas *c, struct lib_cover *coverOut, bool *
     int maxTw = cw - 24;
     int tx = tw < maxTw ? (c->w - tw) / 2 : cardM + 12;
     pd_text_fit(c, tx, ty, maxTw, g->title, PD_VALUE, PD_VALUE_SHADOW);
-    static const char *const CON_NAMES[] = {"GB", "GBC", "GBA", "NDS", "GC"};
-    static const uint32_t CON_COLORS[] = {0x607850, 0x7A4EC0, 0x3D62B8, 0x2E8A98, 0x5E4EA8};
-    const char *con = g->console >= 0 && g->console <= C_GC ? CON_NAMES[g->console] : "ROM";
-    uint32_t conCol = g->console >= 0 && g->console <= C_GC ? CON_COLORS[g->console] : 0x506070;
+    static const char *const CON_NAMES[] = {"GB", "GBC", "GBA", "DS", "GC", "3DS"}; // by enum console
+    static const uint32_t CON_COLORS[] = {0x607850, 0x7A4EC0, 0x3D62B8, 0x2E8A98, 0x5E4EA8, 0xB03848};
+    const char *con = g->console >= 0 && g->console <= C_3DS ? CON_NAMES[g->console] : "ROM";
+    uint32_t conCol = g->console >= 0 && g->console <= C_3DS ? CON_COLORS[g->console] : 0x506070;
     int badgeY = ty + 20;
     int conW = ui_game_tag(NULL, 0, 0, con, 0, 0, 0);
     int hackW = g->hack ? ui_game_tag(NULL, 0, 0, "HACK", 0, 0, 0) + 6 : 0;

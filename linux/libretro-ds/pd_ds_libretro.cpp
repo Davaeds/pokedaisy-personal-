@@ -317,9 +317,16 @@ uint32_t web_pixels[uiMaxW*uiMaxH];
 // Dual-screen Linux / desktop host (PD_ENV_DUAL_SCREEN / PD_ENV_SET_SECOND_SCREEN): top screen stays on the DS top
 // screen while the second display shows the DS touch screen or the companion (toggled via the host bar or L2 / R2).
 bool dualHas=false, dualOn=false, dualWasOn=false;
-bool dualBottomComp=false, dualTouchWas=false, dualBattleTemp=false;
+bool dualBottomComp=false, dualTouchWas=false;
+// The battle's own menu is on the touch screen: it comes back over a companion left open, until the player asks for the
+// companion again in that battle (dualBattleAsked).
+bool dualBattleTemp=false, dualBattleAsked=false;
+bool dual_companion_shown(){return dualBottomComp && !dualBattleTemp;}
+void dual_companion_toggle(){
+  if(dual_companion_shown())dualBottomComp=dualBattleTemp=false;
+  else{dualBattleAsked=dualBattleTemp;dualBottomComp=true;dualBattleTemp=false;}
+}
 int dualW=320, dualH=240;
-int dualSyncedSingle=-1, dualSyncedSwap=-1;
 pd_dual_screen dualState{};
 uint32_t dual_pixels[uiMaxW*uiMaxH];
 // The frontend's video callback, its time kept out of the frame's work (it may wait for the screen).
@@ -465,7 +472,7 @@ void clear_battle() {
   battleHeld=0;holdStrip=restoreGrace=0;battleActive=injectBattleTap=wasInBattle=false;
 }
 bool wants_strip() {
-  return !dualOn && game && battleStyle && shell.battleStrip && (shell.layout==DS_ONE || shell.settings.singleScreen) && !screen_override &&
+  return !dualOn && game && battleStyle && shell.battleStrip && (shell.layout==DS_ONE || shell.one_screen()) && !screen_override &&
     !manualTouch && !companion && !quickOpen;
 }
 DsBattleView battle_view(int bits) {
@@ -581,8 +588,8 @@ void clear() {
   presentedW=512;presentedH=384;presentedX=presentedY=0;edgeEased=false;
   scene.reset();arrangement={};manualTouch=fieldValid=fieldMenuFlow=false;
   backdrop={};
-  dualHas=dualOn=dualWasOn=dualBottomComp=dualTouchWas=dualBattleTemp=false;
-  dualW=320;dualH=240;dualSyncedSingle=dualSyncedSwap=-1;dualState={};
+  dualHas=dualOn=dualWasOn=dualBottomComp=dualTouchWas=dualBattleTemp=dualBattleAsked=false;
+  dualW=320;dualH=240;dualState={};shell.second={};
 }
 bool env(unsigned cmd,void* data) {
   if(cmd==RETRO_ENVIRONMENT_SET_VARIABLES) {
@@ -845,19 +852,20 @@ void choose_layout() {
     // screen or the companion on the second display and handles SWAP SCREENS by swapping the two physical displays.
     arrangement={{0,0,512,384},{},false,false,false};
     layout=0;
-    dualBattleTemp=dualBottomComp && !companion && ((bits&PK_NDS_FIELD_TOUCH_BATTLE_MENU)!=0);
+    if(!(bits&PK_NDS_FIELD_BATTLE))dualBattleAsked=false;
+    dualBattleTemp=dualBottomComp && !companion && !dualBattleAsked && (bits&PK_NDS_FIELD_TOUCH_BATTLE_MENU)!=0;
     if(scene.hud&&!scene.dark&&!(bits&PK_NDS_FIELD_LOCKED)){std::memcpy(fieldFrame,nds->gpu.framebuffer(0),sizeof fieldFrame);fieldValid=true;++fieldRevision;}
     return;
   }
   dualBattleTemp=false;
   int mode=screen_override==1?DS_BOTTOM:screen_override==2?DS_TOP:shell.layout;
   // SINGLE SCREEN: one screen only, whatever DS LAYOUT was saved; off restores it.
-  if(shell.settings.singleScreen && screen_override==0)mode=DS_ONE;
+  if(shell.one_screen() && screen_override==0)mode=DS_ONE;
   arrangement=ds_arrange(mode,scene,game!=nullptr,manualTouch&&screen_override==0);
   // DS TOUCH SCREEN: STRETCH draws the peeked touch screen over the whole picture.
   if(screen_override==1 && shell.settings.touchStretch)arrangement={{},{0,0,512,384},false,false,false};
   // SWAP SCREENS: the top and touch screens trade places.
-  if(shell.settings.swapScreens && !arrangement.floating && !arrangement.modal &&
+  if(shell.swap_screens() && !arrangement.floating && !arrangement.modal &&
      arrangement.top.w>0 && arrangement.touch.w>0){const DsRect t=arrangement.top;arrangement.top=arrangement.touch;arrangement.touch=t;}
   if(mode==DS_ONE&&!manualTouch&&game&&!supported){
     arrangement=ds_arrange_one_screen(arrangement,scene,bits,topBlank,fieldValid,fieldMenuFlow);
@@ -996,33 +1004,18 @@ void web_draw() {
 void dual_poll() {
   if(!environment){dualHas=dualOn=false;return;}
   pd_dual_screen d{};
-  d.set_single=-1;
-  d.set_swap=-1;
-  if(dualHas){
-    if(dualSyncedSingle>=0 && (shell.settings.singleScreen?1:0)!=dualSyncedSingle)
-      d.set_single=shell.settings.singleScreen?1:0;
-    if(dualSyncedSwap>=0 && (shell.settings.swapScreens?1:0)!=dualSyncedSwap)
-      d.set_swap=shell.settings.swapScreens?1:0;
-  }
+  d.set_single=shell.second.wantSingle;
+  d.set_swap=shell.second.wantSwap;
   dualWasOn=dualOn;
   const bool ok=environment(PD_ENV_DUAL_SCREEN,&d);
   dualHas=ok && d.has_dual!=0;
   dualOn=ok && d.enabled!=0;
   dualState=d;
-  if(dualHas){
-    if(d.set_single<0)shell.settings.singleScreen=d.single_screen!=0;
-    if(d.set_swap<0)shell.settings.swapScreens=d.swap_screens!=0;
-    dualSyncedSingle=shell.settings.singleScreen?1:0;
-    dualSyncedSwap=shell.settings.swapScreens?1:0;
-  }
+  shell.second={dualHas,dualOn,d.single_screen!=0,d.swap_screens!=0,-1,-1};
   if(dualOn){
-    if(d.screen_w>0 && d.screen_h>0){
-      const int s=std::max(1,std::min(d.screen_w/320,d.screen_h/240));
-      dualW=std::clamp(d.screen_w/s,320,uiMaxW);
-      dualH=std::clamp(d.screen_h/s,240,uiMaxH);
-    }else{dualW=320;dualH=240;}
+    pd_second_canvas(d.screen_w,d.screen_h,uiMaxW,uiMaxH,&dualW,&dualH);
     if(d.toggle_companion){
-      dualBottomComp=!dualBottomComp;
+      dual_companion_toggle();
       if(dualBottomComp){
         refresh();refresh_battle_companion();
         shell.mapX=snapshot.mapX;shell.mapY=snapshot.mapY;
@@ -1041,7 +1034,7 @@ void dual_poll() {
 }
 void dual_touch_companion() {
   if(!dualOn)return;
-  const bool showComp=dualBottomComp && !dualBattleTemp;
+  const bool showComp=dual_companion_shown();
   if(!showComp){
     if(dualTouchWas){shell.touch(0,0,false);dualTouchWas=false;}
     return;
@@ -1060,7 +1053,7 @@ void dual_touch_companion() {
 }
 void dual_draw() {
   if(!dualOn || !environment || !nds)return;
-  const bool showComp=dualBottomComp && !dualBattleTemp;
+  const bool showComp=dual_companion_shown();
   if(!showComp){
     pd_second_screen sec{};
     sec.pixels=nds->gpu.framebuffer(1);
@@ -1654,6 +1647,7 @@ void present_frame(const void* data) {
     hud_state state{steps,repelFull,pc,wild,-1};
     state.mini=mini;
     state.compact=window.compact;
+    state.noCompanion=dualOn;
     hunt_hud(state);
     struct HudIcons {const pd_snapshot& party;bool small;};
     HudIcons hudIcons{party,key.small};
@@ -1792,7 +1786,7 @@ int16_t filtered_input(unsigned p,unsigned d,unsigned i,unsigned id) {
     }
     if(dualOn){
       // Dual-screen Linux host: touches on the second display drive the DS touch screen directly when visible.
-      if(dualBottomComp && !dualBattleTemp)return 0;
+      if(dual_companion_shown())return 0;
       const bool hit=dualState.ptr_down && dualState.ptr_inside;
       if(id==RETRO_DEVICE_ID_POINTER_PRESSED)return hit?1:0;
       if(!hit)return 0;
@@ -2019,7 +2013,7 @@ void controls() {
   }
   if(!companion) {
     if(dualOn && shell.screen_id()>=0 && hit(shell.screen_id())){
-      dualBottomComp=!dualBottomComp;
+      dual_companion_toggle();
       if(dualBottomComp){refresh();refresh_battle_companion();shell.mapX=snapshot.mapX;shell.mapY=snapshot.mapY;}
       return;
     }

@@ -119,6 +119,9 @@ std::vector<uint32_t> webPanel; // the page's companion, 341 x 256, while the PC
 // Dual-screen Linux / desktop host (PD_ENV_DUAL_SCREEN / PD_ENV_SET_SECOND_SCREEN).
 bool dualHas = false, dualOn = false, dualWasOn = false;
 bool dualBottomComp = false, dualTouchWas = false, dualCompWas = false;
+// The battle's own menu is on the touch screen: it comes back over a companion left open, until the player asks for the
+// companion again in that battle (dualBattleAsked).
+bool dualBattleTemp = false, dualBattleAsked = false;
 int dualW = 320, dualH = 240;
 pd_dual_screen dualState {};
 std::vector<uint32_t> dualPanel;
@@ -290,8 +293,23 @@ double pip_clear() { return overlay_battle() ? 0.0 : overlay_hud_clear(); }
 
 // Whether the touch screen floats in this frame: the game wants it, R2 floated it, or a held menu's page is on it. With
 // PICTURE IN PICTURE a battle's panel is already in the inset.
+bool dual_companion_shown() { return dualBottomComp && !dualBattleTemp; }
+
+void dual_companion_toggle()
+{
+    if (dual_companion_shown()) {
+        dualBottomComp = dualBattleTemp = false;
+        overlay_close_companion();
+        return;
+    }
+    dualBattleAsked = dualBattleTemp;
+    dualBottomComp = true;
+    dualBattleTemp = false;
+}
+
 bool float_touch()
 {
+    if (dualOn) return false; // the touch screen is on the second screen
     if (pipInset.w > 0 && overlay_battle()) return false;
     return overlay_touch_screen() || touchFloat || held == Held::Touch;
 }
@@ -388,8 +406,8 @@ void compose_layout()
         overlay_hud_box(arrangement.top.x, arrangement.top.y, arrangement.top.w, arrangement.top.h);
     };
     // SINGLE SCREEN: one screen only, whatever DS LAYOUT was saved.
-    const int choice = (dualOn || overlay_single_screen()) ? DS_ONE : overlay_ds_layout();
-    update_held(choice == DS_ONE && !touchView);
+    const int choice = overlay_single_screen() ? DS_ONE : overlay_ds_layout();
+    update_held(choice == DS_ONE && !touchView && !dualOn);
     // The game's two-screen pages put both screens side by side on PICTURE IN PICTURE too, as the app does.
     const bool pip = choice == DS_PIP && !overlay_two_screen_app();
     // PICTURE IN PICTURE with EXPAND: the wide picture fills the window behind the inset. SWAP SCREENS has no wide view.
@@ -988,7 +1006,7 @@ void compose()
     }
     // Dual-screen Linux / desktop host: submit either the DS bottom touch screen or the companion to the second screen.
     if (dualOn && env_cb) {
-        if (!dualBottomComp) {
+        if (!dual_companion_shown()) {
             if (bottom) {
                 dualBottomPixels.resize(PK_NDS_W * PK_NDS_H);
                 for (size_t i = 0; i < dualBottomPixels.size(); ++i) dualBottomPixels[i] = xrgb(bottom[i]);
@@ -1142,7 +1160,7 @@ void update_touch(bool overlayOnly)
     }
     if (dualOn) {
         // Dual-screen Linux host: touches on the second display drive the DS touch screen directly when visible.
-        if (dualBottomComp) {
+        if (dual_companion_shown()) {
             pk_ndsm_touch(false, 0, 0);
             return;
         }
@@ -1386,37 +1404,26 @@ RETRO_API void retro_run(void)
     // Dual-screen Linux / desktop host poll (before compose_layout so top screen stays top-only immediately).
     {
         pd_dual_screen d {};
-        d.set_single = -1;
-        d.set_swap = -1;
-        int reqSingle = -1, reqSwap = -1;
-        if (dualHas) overlay_dual_sync(dualOn, true, dualState.single_screen != 0, dualState.swap_screens != 0, reqSingle, reqSwap);
-        d.set_single = reqSingle;
-        d.set_swap = reqSwap;
+        overlay_second_ask(d.set_single, d.set_swap);
         dualWasOn = dualOn;
         const bool ok = env_cb && env_cb(PD_ENV_DUAL_SCREEN, &d);
         dualHas = ok && d.has_dual != 0;
         dualOn = ok && d.enabled != 0;
         dualState = d;
-        overlay_dual_sync(dualOn, dualHas, d.single_screen != 0, d.swap_screens != 0, reqSingle, reqSwap);
+        overlay_second(dualHas, dualOn, d.single_screen != 0, d.swap_screens != 0);
         if (dualOn) {
-            if (d.screen_w > 0 && d.screen_h > 0) {
-                const int s = std::max(1, std::min(d.screen_w / 320, d.screen_h / 240));
-                dualW = std::clamp(d.screen_w / s, 320, 640);
-                dualH = std::clamp(d.screen_h / s, 240, 480);
-            } else {
-                dualW = 320;
-                dualH = 240;
-            }
+            pd_second_canvas(d.screen_w, d.screen_h, 640, 480, &dualW, &dualH);
             if (d.toggle_companion) {
-                dualBottomComp = !dualBottomComp;
-                if (!dualBottomComp) {
-                    overlay_close_companion();
-                    if (dualTouchWas) { overlay_web_touch(0, 0, false); dualTouchWas = false; }
-                }
+                dual_companion_toggle();
+                if (!dualBottomComp && dualTouchWas) { overlay_web_touch(0, 0, false); dualTouchWas = false; }
             }
+            touchView = touchFloat = false;
+            const int bits = pk_ndsm_field_bits();
+            if (!(bits & PK_NDS_FIELD_BATTLE)) dualBattleAsked = false;
+            dualBattleTemp = dualBottomComp && !overlay_open() && !dualBattleAsked && (bits & PK_NDS_FIELD_TOUCH_BATTLE_MENU) != 0;
         } else if (dualWasOn) {
             if (dualTouchWas) { overlay_web_touch(0, 0, false); dualTouchWas = false; }
-            dualBottomComp = false;
+            dualBottomComp = dualBattleTemp = false;
         }
     }
     compose_layout();
@@ -1467,12 +1474,12 @@ RETRO_API void retro_run(void)
     bool webFf = false;
     if (env_cb) env_cb(RETRO_ENVIRONMENT_GET_FASTFORWARDING, &webFf);
     webOn = env_cb && env_cb(PD_ENV_WEB_COMPANION, &web) && web.enabled && !webFf;
-    overlay_web(webOn || (dualOn && dualBottomComp));
+    overlay_web(webOn || (dualOn && dual_companion_shown()));
     if (dualOn) {
         const bool compNow = overlay_open();
         if (compNow && !dualCompWas) dualBottomComp = true;
         dualCompWas = compNow;
-        if (dualBottomComp) {
+        if (dual_companion_shown()) {
             const int dx = std::clamp(dualState.ptr_x * dualW / 65535, 0, dualW - 1);
             const int dy = std::clamp(dualState.ptr_y * dualH / 65535, 0, dualH - 1);
             if (dualState.ptr_down && (dualState.ptr_inside || dualTouchWas)) {
@@ -1524,7 +1531,7 @@ RETRO_API void retro_run(void)
     const bool combo = !showing && screenButton >= 0 &&
                        input_cb(0, RETRO_DEVICE_JOYPAD, 0, (unsigned) screenButton) != 0;
     if (combo && !padCombo) {
-        if (dualOn) dualBottomComp = !dualBottomComp;
+        if (dualOn) dual_companion_toggle();
         else {
             // ONE SCREEN / PICTURE IN PICTURE float the touch screen over the game (the app's TOUCH SCREEN hotkey), unless
             // DS TOUCH SCREEN stretches it over the picture; the other layouts show it alone.
@@ -1700,7 +1707,7 @@ RETRO_API void retro_unload_game(void)
         pd_second_screen off {};
         env_cb(PD_ENV_SET_SECOND_SCREEN, &off);
     }
-    dualHas = dualOn = dualWasOn = dualBottomComp = dualTouchWas = dualCompWas = false;
+    dualHas = dualOn = dualWasOn = dualBottomComp = dualTouchWas = dualCompWas = dualBattleTemp = dualBattleAsked = false;
     achievements.available = 0;
     achievementFrames = 0;
     overlay_set_achievements(NULL);
