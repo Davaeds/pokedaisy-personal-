@@ -1152,15 +1152,15 @@ battle overlay 167's load address in the overlay table (cart 0xA02E4); its chart
 **Boundless Black 2 v1.0 / v1.0.8 / v1.0.9 (2026-11-29 / 12-01 / 12-06)**: Black 2 edited in place under its own game code **IMWE** (`BoundlessBlack2`, `boundlessBlack2`,
 `GEN5_BLACK2_BOUNDLESS`, `NdsArt.readBoundless`, art under `nds/boundless/`), on Black 2's reader and native table (`pk_nds_boundless_black2`:
 the header's title, ARM9 offset and size). **Its code is on no per-cart list on purpose** (`DsBag`, `DsHmFree`, `ExpShare`...):
-add it to one only after trying that feature headless (WILD ENCOUNTERS and FLY were, 2026-11-29). Flags past 3,064 live in RAM banks of
+add it to one only after trying that feature headless (WILD ENCOUNTERS and FLY were, 2026-11-29; the `gen5Qol` builds' bag, TRADE EVOS, POKéMON CENTER, TMs and party / move order go by `DsWildRates.boundlessFeatures`, each tried on all four). Flags past 3,064 live in RAM banks of
 its own (`Build.flagBanks`: Johto's arrivals). **Every build moves its added code under the same header**: a `BoundlessBlack2.Build`
 each (told by its ARM9's CRC32, `buildOf`; offsets and RAM buffers its own, `gen5BoundlessConfig`); a new build gets its own row, never v1.0's offsets (and its header's ARM9 size and offset can change: v1.0.9's size 0x902A4, v1.1.0's offset 0x1D176000, `Build.arm9Size` / `arm9Offset`, the native check takes each). **A build with no row is looked up in the cart** (`BoundlessFinder`, from 1.7.2: every table found once and agreeing, else not supported; PC / FLY off unless the code they call is Black 2's, `Build.calls`); `scripts/boundless_kit.py` is the same search in Python, writing a kit for 1.7.1 (`--play` runs it headless): change the two together. 1,085 species ids (the added ones 710+, National
 650 .. 1025 by its table: `speciesOf` / `nationalOf`), tables in the code it added (offsets in `BoundlessBlack2`); its DEX keeps the added
 species' bits in a buffer of its own (`Gen5ExtraDex`, bit = species id), its Town Map is one 512-wide map (Unova + Johto, places and FLY's towns read
-from the cart at start, marks on bits of their own: `markFlags`); no GUIDE; a 1 MB save melonDS picks by itself (never force Black 2's size); the
+from the cart at start, marks on bits of their own: `markFlags`); its machines past TM95 are its own (`BoundlessBlack2.Machine`: owned as a bit each at `Build.ownedMachines`, never in the save's TM pocket, fitting by the cart's `/a/0/2/5` "TML1" rows; each build's count its own, the Definitive Edition over v1.0.9's table moved too); no GUIDE; a 1 MB save melonDS picks by itself (never force Black 2's size); the
 patch needs the clean Black 2 dump (CRC32 D4427FD1), the `[b]` one builds a game that crashes at its first battle. Its own code fills the ITCM to 0x01FFFDA0,
-under `pk_nds_call`'s hook: the core puts the cart's bytes back after every job (`pk_nds_call_keep_itcm`, `BoundlessBlack2.ITCM_KEEP_*`, 8 KB
-from 0x01FFC000; left written over, its battle BAG / POKéMON hung), so a job writing past 0x01FFE000 needs that range widened first. docs/DEVELOPMENT.md's "Boundless Black 2".
+under `pk_nds_call`'s hook: the core puts the cart's bytes back after every job (`pk_nds_call_keep_itcm`, `BoundlessBlack2.ITCM_KEEP_*`, 12 KB
+from 0x01FFC000; left written over, its battle BAG / POKéMON hung; the Gen 5 bag job's arguments sit at 0x01FFEF00 there, `PK_NDS_ITEM5_ARGS_KEPT`), so a job writing past 0x01FFF000 needs that range widened first. docs/DEVELOPMENT.md's "Boundless Black 2".
 **DS LAYOUT (one screen held sideways, 2026-11-01; SETTINGS > SCREEN on both screens, `Prefs.dsLayout`, NEW tag)**: ONE SCREEN
 (default) / SIDE BY SIDE / LARGE + SMALL / PICTURE IN PICTURE / STACKED, picked from drawn miniatures (`DsLayoutPicker`); the
 stage places the screens (`GameStageLayout.dsArrange`, `DsLayouts.arrange`, edge to edge) over the game's own picture (`DsShots`:

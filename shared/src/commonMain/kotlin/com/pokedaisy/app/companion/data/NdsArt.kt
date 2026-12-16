@@ -1174,7 +1174,8 @@ object NdsArt {
     /**
      * Boundless Black 2's tables from its cart ([BoundlessBlack2.Data]): what the Redux hacks' carts give ([hackTables],
      * its chart in the code it added, its machines retail's first 101), each added species' National Dex number, the
-     * machines past TM95 and each zone's place name (the zone record's +0x1A as nine bits: it has more than 255 places).
+     * machines past TM95 with their compatibility rows ([BoundlessBlack2.MACHINE_FITS]) and each zone's place name (the zone
+     * record's +0x1A as nine bits: it has more than 255 places).
      */
     fun readBoundless(rom: Path): BoundlessBlack2.Data? = withRomFile(rom) { f ->
         val header = f.read(0, 0x200)
@@ -1190,9 +1191,14 @@ object NdsArt {
         val national = (0 until b.NEW_SPECIES_COUNT).associate {
             b.FIRST_NEW_SPECIES + it to (u16(arm9, build.newSpecies + it * 2) and 0x3FFF)
         }
-        val newMachines = (0 until build.machineCount).associate {
-            u16(arm9, build.newMachines + it * build.machineStride) to u16(arm9, build.newMachines + it * build.machineStride + 2)
-        }
+        val machineList = (0 until build.machineCount).map { BoundlessBlack2.Machine.read(arm9, build, it) }
+        val newMachines = machineList.associate { it.item to it.move }
+        // The added machines' compatibility rows: /a/0/2/5's member that starts "TML1", one of its last (BoundlessBlack2.MACHINE_FITS).
+        val fits = file(f, header, "/a/0/2/5")?.let { Narc(it) }?.let { icons ->
+            (icons.size - 1 downTo maxOf(0, icons.size - 8)).firstNotNullOfOrNull { i ->
+                icons.member(i)?.takeIf { it.size >= 8 && it.decodeToString(0, 4) == b.MACHINE_FITS }
+            }
+        } ?: ByteArray(0)
         val zones = file(f, header, "/a/0/1/2")?.let { Narc(it).member(0) } ?: ByteArray(0)
         val zonePlaces = (0 until zones.size / 48).associateWith { u16(zones, it * 48 + 0x1A) and 0x1FF }
         val placeNames = readNames(rom)?.places.orEmpty()
@@ -1204,7 +1210,7 @@ object NdsArt {
         // Its ITCM code under our PC / FLY hook (BoundlessBlack2.ITCM_KEEP_ADDR), put back by the core after each job.
         val itcmAt = build.itcmInArm9 + (b.ITCM_KEEP_ADDR - 0x01FF8000)
         val itcm = if (arm9.size >= itcmAt + b.ITCM_KEEP_LEN) arm9.copyOfRange(itcmAt, itcmAt + b.ITCM_KEEP_LEN) else ByteArray(0)
-        BoundlessBlack2.Data(build, tables, national, newMachines, zonePlaces, townPlaces, townZones, flySpots, itcm)
+        BoundlessBlack2.Data(build, tables, national, newMachines, zonePlaces, townPlaces, townZones, flySpots, itcm, machineList, fits)
     }
 
     /**

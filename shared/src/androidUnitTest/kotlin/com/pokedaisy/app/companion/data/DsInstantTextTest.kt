@@ -2,6 +2,7 @@ package com.pokedaisy.app.companion.data
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -94,5 +95,14 @@ class DsInstantTextTest {
         assertEquals(define("PK_NDS_INSTANT_TEXT_MAX"), DsInstantText.ROUTINE_MAX.toLong())
         task(0x02020310, render = 0x02020358, copy = 0x0201D578)
         assertTrue(DsInstantText.find(read)!!.routine.size <= DsInstantText.ROUTINE_MAX)
+    }
+
+    @Test fun gen5InstantTextIsOfferedOnRetailAndTheBoundlessBuildsItWasTriedOn() {
+        assertTrue(DsInstantText.gen5Offered("IREO", 0, hack = false))
+        assertFalse(DsInstantText.gen5Offered("IREO", 0, hack = true))
+        for (b in listOf(BoundlessBlack2.V1_0_9, BoundlessBlack2.DEFINITIVE, BoundlessBlack2.V1_1_0))
+            assertTrue(DsInstantText.gen5Offered("IMWE", 0, hack = false, boundless = b))
+        assertFalse(DsInstantText.gen5Offered("IMWE", 0, hack = false, boundless = BoundlessBlack2.V1_0_10))
+        assertFalse(DsInstantText.gen5Offered("IMWE", 0, hack = false))
     }
 }

@@ -178,6 +178,17 @@ val GEN4_QUICK_HATCH_CARTS: Map<Pair<String, Int>, Gen4Hatch> = mapOf(
     ("IPGE" to 0) to HEARTGOLD_HATCH,
 )
 
+/**
+ * Whether a Gen 5 game gets QUICK HATCH ([hatchGen5Soon]): one of [GEN5_QUICK_HATCH_CARTS] off a hack's header ([hack]), or
+ * Boundless Black 2 ([boundless], its own code IMWE) on a build Black 2's helpers were tried on
+ * ([BoundlessBlack2.gen5QolProven]): Black 2's save image, party and step check. Played headless on v1.0.9, v1.1.0 and the
+ * Definitive Edition (2026-12-13, the Definitive Edition's save): the lead made an Egg at 0 cycles gave "Oh?" on the next
+ * step (on the Definitive Edition the whole hatch scene, IS_EGG 0 and friendship 120 after); at 5 cycles nothing hatched.
+ */
+fun gen5QuickHatchOffered(code: String, rev: Int, hack: Boolean, boundless: BoundlessBlack2.Build? = null): Boolean =
+    !hack && (code to rev) in GEN5_QUICK_HATCH_CARTS ||
+        code == BoundlessBlack2.CODE && BoundlessBlack2.gen5QolProven(boundless)
+
 enum class HatchResult {
     /** The Egg hatches on the player's next step. */
     HATCHING,

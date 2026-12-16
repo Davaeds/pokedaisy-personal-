@@ -7643,7 +7643,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // Hacks that keep retail's header: only where the file proves the battle's EXP code is the retail cart's
         // (DsRetailCode: Renegade Platinum, Sacred Gold / Storm Silver and the Redux pair; not Heartfelt Gold's hg-engine).
         val hack = romData?.let { com.pokedaisy.app.companion.data.DsWildRates.expShareUnproven(it.toOkioPath(), romCode, romRev) } ?: true
-        val found = com.pokedaisy.app.companion.data.ExpShare.dsFind(romCode, romRev, hack)
+        // Boundless Black 2 (its own code): the builds Black 2's helpers were tried on (BoundlessBlack2.gen5QolProven).
+        val boundless = if (romCode == com.pokedaisy.app.companion.data.BoundlessBlack2.CODE) {
+            romData?.let { com.pokedaisy.app.companion.data.BoundlessBlack2.buildOf(it.toOkioPath()) }
+        } else null
+        val found = com.pokedaisy.app.companion.data.ExpShare.dsFind(romCode, romRev, hack, boundless)
         options.setExpFound(found)
         Log.i("pokedaisy", "exp share: ${if (found != null) "found (DS)" else "not found"}")
         val cap = com.pokedaisy.app.companion.data.LevelCap.dsFind(romCode, romRev, hack)
@@ -7652,10 +7656,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // ALWAYS CATCH: the Gen 4 and Gen 5 carts' battle catch routine, patched natively (AlwaysCatch.dsFind); hacks on a retail
         // header only once their code is proven the retail cart's.
         val hackHeader = romData?.let { com.pokedaisy.app.companion.data.DsWildRates.isBattleHack(it.toOkioPath(), romCode) } ?: true
-        val catchAll = com.pokedaisy.app.companion.data.AlwaysCatch.dsFind(romCode, romRev, hackHeader)
+        val catchAll = com.pokedaisy.app.companion.data.AlwaysCatch.dsFind(romCode, romRev, hackHeader, boundless)
         options.setDsCatchFound(catchAll)
         // LOW HP BEEP OFF: the Gen 4 / 5 carts' battle red-gauge check, patched natively (QuietPatches.dsBeepFind).
-        val quiet = com.pokedaisy.app.companion.data.QuietPatches.dsBeepFind(romCode, romRev, hackHeader)
+        val quiet = com.pokedaisy.app.companion.data.QuietPatches.dsBeepFind(romCode, romRev, hackHeader, boundless)
         options.setDsQuietFound(quiet)
         // EASY FISHING: the Gen 4 / 5 carts' bite roll in the field's code, patched natively (EasyFishing.dsFind).
         val fish = com.pokedaisy.app.companion.data.EasyFishing.dsFind(romCode, romRev, hackHeader)
@@ -7664,12 +7668,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val noPoison = com.pokedaisy.app.companion.data.QuietPatches.dsPoisonFind(romCode, romRev, hackHeader)
         options.setDsPoisonFound(noPoison)
         // INSTANT TEXT: the Gen 5 carts' text printer, found in the ARM9 by its code (DsInstantText.findGen5).
-        dsGen5Text = !hackHeader && (romCode to romRev) in com.pokedaisy.app.companion.data.DsInstantText.GEN5_CARTS
+        dsGen5Text = com.pokedaisy.app.companion.data.DsInstantText.gen5Offered(romCode, romRev, hackHeader, boundless)
         Log.i("pokedaisy", "always catch: ${if (catchAll) "found (DS)" else "not found"}")
         dsGen4Hatch = if (hackHeader) null else com.pokedaisy.app.companion.data.GEN4_QUICK_HATCH_CARTS[romCode to romRev]
-        dsQuickHatch = !hackHeader && (romCode to romRev) in com.pokedaisy.app.companion.data.GEN5_QUICK_HATCH_CARTS || dsGen4Hatch != null
+        dsQuickHatch = com.pokedaisy.app.companion.data.gen5QuickHatchOffered(romCode, romRev, hackHeader, boundless) || dsGen4Hatch != null
         // CHEATS' BUILT IN: the Gen 5 carts' battle and money in RAM (BuiltInCheats.stepGen5); the engine's set again.
-        val builtIn = com.pokedaisy.app.companion.data.BuiltInCheats.supportedDs(romCode, romRev, hackHeader).isNotEmpty()
+        val builtIn = com.pokedaisy.app.companion.data.BuiltInCheats.supportedDs(romCode, romRev, hackHeader, boundless).isNotEmpty()
         if (builtIn != dsBuiltInCheats) { dsBuiltInCheats = builtIn; syncCheats() }
         // WILD PIN: the Gen 4 / Gen 5 carts' encounter slots in RAM, held by the field read every DS core runs (WildPin.dsOffered).
         com.pokedaisy.app.companion.WildPins.dsOffered = com.pokedaisy.app.companion.data.WildPin.dsOffered(romCode, romRev, hack = hackHeader)

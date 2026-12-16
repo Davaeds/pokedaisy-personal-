@@ -282,6 +282,12 @@ class GameOptionsTest {
         assertFalse(AlwaysCatch.dsFind("IPKD", 0, hack = false))   // other languages: not yet
         assertTrue(AlwaysCatch.dsFind("CPUE", 1, hack = false))
         for (code in listOf("IPKE", "IPGE", "IRBO", "IRAO", "IREO", "IRDO")) assertTrue(AlwaysCatch.dsFind(code, 0, hack = false))
+        // Boundless Black 2: only the builds it was tried on.
+        assertTrue(AlwaysCatch.dsFind("IMWE", 0, hack = false, boundless = BoundlessBlack2.V1_0_9))
+        assertTrue(AlwaysCatch.dsFind("IMWE", 0, hack = false, boundless = BoundlessBlack2.DEFINITIVE))
+        assertTrue(AlwaysCatch.dsFind("IMWE", 0, hack = false, boundless = BoundlessBlack2.V1_1_0))
+        assertFalse(AlwaysCatch.dsFind("IMWE", 0, hack = false, boundless = BoundlessBlack2.V1_0_10))
+        assertFalse(AlwaysCatch.dsFind("IMWE", 0, hack = false))
         val core = Core()
         val options = GameOptions(core, { true })
         try {
@@ -302,6 +308,9 @@ class GameOptionsTest {
         assertFalse(QuietPatches.dsBeepFind("CPUE", 0, hack = false))   // Platinum rev 0: not tried
         assertTrue(QuietPatches.dsBeepFind("CPUE", 1, hack = false))
         for (code in listOf("IPKE", "IPGE", "IRBO", "IRAO", "IREO", "IRDO")) assertTrue(QuietPatches.dsBeepFind(code, 0, hack = false))
+        for (b in listOf(BoundlessBlack2.V1_0_9, BoundlessBlack2.DEFINITIVE, BoundlessBlack2.V1_1_0))
+            assertTrue(QuietPatches.dsBeepFind("IMWE", 0, hack = false, boundless = b))
+        assertFalse(QuietPatches.dsBeepFind("IMWE", 0, hack = false, boundless = BoundlessBlack2.V1_0_8))
         val core = Core()
         val options = GameOptions(core, { true })
         try {

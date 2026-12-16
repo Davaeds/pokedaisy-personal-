@@ -74,6 +74,15 @@ object DsTm {
         return ptr + cfg.bodyOff + cfg.bagOff + cfg.pocketSizes.take(2).sum() * 4L to cfg.pocketSizes[2]
     }
 
+    /** Whether Boundless Black 2's player has its added machine [itemId] ([BoundlessBlack2.Build.ownedMachines]). */
+    fun ownsAdded(read: (Long, Int) -> ByteArray, itemId: Int): Boolean {
+        val build = BoundlessBlack2.data?.build ?: return false
+        val i = itemId - BoundlessBlack2.FIRST_MACHINE_ITEM
+        if (i < 0) return false
+        val b = read(build.ownedMachines + i / 8, 1)
+        return b.isNotEmpty() && (b[0].toInt() shr (i % 8)) and 1 != 0
+    }
+
     /** [pocket] with one [itemId] taken out (an emptied slot to the end, the rest moved up); null = none in it. */
     internal fun takeOne(pocket: ByteArray, slots: Int, itemId: Int): ByteArray? {
         val slot = (0 until slots).firstOrNull { u16le(pocket, it * 4) == itemId && u16le(pocket, it * 4 + 2) > 0 } ?: return null
@@ -101,9 +110,21 @@ object DsTm {
         if (move <= 0 || basePp <= 0) return ItemUseOutcome(ItemUseResult.FAILED)
         val p = DsCenter.partyAt(game, calls::read) ?: return ItemUseOutcome(ItemUseResult.FAILED)
         if (slot !in 0 until p.count) return ItemUseOutcome(ItemUseResult.PARTY_CHANGED)
-        val (pocketAt, slots) = tmPocket(game, calls::read) ?: return ItemUseOutcome(ItemUseResult.FAILED)
-        val pocket = calls.read(pocketAt, slots * 4)
-        val left = takeOne(pocket, slots, itemId) ?: return ItemUseOutcome(ItemUseResult.NONE_LEFT)
+        val added = if (p.gen5 && boundlessBlack2) BoundlessBlack2.data?.shownMachine(itemId) else null
+        val pocketAt: Long
+        val pocket: ByteArray
+        val left: ByteArray
+        if (added != null) {
+            // Boundless Black 2's added machines aren't in the TM pocket: a bit each ([BoundlessBlack2.Build.ownedMachines]), never
+            // used up (Gen 5).
+            if (!ownsAdded(calls::read, itemId)) return ItemUseOutcome(ItemUseResult.NONE_LEFT)
+            pocketAt = 0L; pocket = ByteArray(0); left = pocket
+        } else {
+            val (at, slots) = tmPocket(game, calls::read) ?: return ItemUseOutcome(ItemUseResult.FAILED)
+            pocketAt = at
+            pocket = calls.read(pocketAt, slots * 4)
+            left = takeOne(pocket, slots, itemId) ?: return ItemUseOutcome(ItemUseResult.NONE_LEFT)
+        }
         val at = p.records + slot.toLong() * p.size
         val raw = calls.read(at, p.size)
         val o = DsCenter.open(raw, p.gen5) ?: return ItemUseOutcome(ItemUseResult.FAILED)
@@ -115,7 +136,7 @@ object DsTm {
             calls.write(at, raw)
             return ItemUseOutcome(ItemUseResult.FAILED)
         }
-        if (usedUp(p.gen5, hm, reusable) && !(calls.write(pocketAt, left) && calls.read(pocketAt, left.size).contentEquals(left))) {
+        if (added == null && usedUp(p.gen5, hm, reusable) && !(calls.write(pocketAt, left) && calls.read(pocketAt, left.size).contentEquals(left))) {
             calls.write(pocketAt, pocket)
             calls.write(at, raw)
             return ItemUseOutcome(ItemUseResult.FAILED)

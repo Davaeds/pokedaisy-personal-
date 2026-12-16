@@ -43,10 +43,13 @@ object BuiltInCheats {
     /** The most money a Gen 4 game holds (trainer_info.c's MONEY_MAX in both decomps). */
     const val GEN4_MAX_MONEY = 999_999L
 
-    /** The kinds a DS game can run: all three on a [GEN4_CARTS] / [GEN5_CARTS] cart that isn't a hack on its header, none
-     * elsewhere. */
-    fun supportedDs(code: String, rev: Int, hackHeader: Boolean): List<Kind> =
-        if (!hackHeader && ((code to rev) in GEN5_CARTS || (code to rev) in GEN4_CARTS)) Kind.entries.toList() else emptyList()
+    /** The kinds a DS game can run: all three on a [GEN4_CARTS] / [GEN5_CARTS] cart that isn't a hack on its header, or on Boundless Black 2
+     * ([boundless], its own code IMWE) on a build Black 2's helpers were tried on ([BoundlessBlack2.gen5QolProven]): its
+     * battle keeps Black 2's main module and BTL_POKEPARAMs, its save image Black 2's money (played headless, 2026-12-14);
+     * none elsewhere. */
+    fun supportedDs(code: String, rev: Int, hackHeader: Boolean, boundless: BoundlessBlack2.Build? = null): List<Kind> =
+        if (!hackHeader && ((code to rev) in GEN5_CARTS || (code to rev) in GEN4_CARTS) ||
+            code == BoundlessBlack2.CODE && BoundlessBlack2.gen5QolProven(boundless)) Kind.entries.toList() else emptyList()
 
     /** One game's running state: each of your battlers' PP as it came out (by who it is: species and moves). */
     class Session {

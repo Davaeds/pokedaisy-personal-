@@ -50,6 +50,7 @@ object DsWildRates {
      */
     fun cartFeatures(path: Path?, code: String, revision: Int?): DsCartFeatures {
         if (code.isEmpty()) return DsCartFeatures()
+        if (code == BoundlessBlack2.CODE) return boundlessFeatures(path)
         val proven = path?.takeIf { isBattleHack(it, code) }?.let { p ->
             DsRetailCode.proof(p, code, revision).also { Logs.i("DS hack on $code's header, ${it.report}") }.helpers
         }
@@ -65,6 +66,24 @@ object DsWildRates {
                 !(code == OriginHeartGold.CODE && path != null && OriginHeartGold.matches(path)),
             tradeEvo = DsTradeEvo.proved(code, revision) && ok(DsHelper.EVO),
         )
+    }
+
+    /**
+     * Boundless Black 2 (its own header, Black 2's code): the bag's USE / GIVE / TAKE on the builds it was tried on
+     * ([BoundlessBlack2.Build.gen5Qol]: v1.0.9, v1.1.0 and both Definitive Editions). Its Pokémon setter is a jump into
+     * its own code (pk_nds_call.cpp's BOUNDLESS_BLACK2_ITEMS), its helper's arguments sit in the ITCM window the core
+     * puts back ([BoundlessBlack2.ITCM_KEEP_LEN]), and its items' data for [DsBag.effect]'s items is Black 2's byte for
+     * byte (all four builds). TRADE EVOS on the same builds: its evolution check is a jump into its own code that keeps
+     * Black 2's arguments and rule for a trade (pk_nds_call.cpp's BOUNDLESS_BLACK2_EVO), the trade evolutions of its
+     * evolution table Black 2's (methods 5 to 7) plus its added ones. The POKéMON CENTER, TMs from the bag and party / move
+     * order ([DsCenter], [DsTm], [DsPartyOrder], offered where [DsCartFeatures.bag] is) on the same builds: its party
+     * records and TM pocket are Black 2's in Black 2's save image (headless on all four: each written, the game's party,
+     * summary and bag showing it, saved in game and read back after a reboot).
+     */
+    private fun boundlessFeatures(path: Path?): DsCartFeatures {
+        val build = path?.let { p -> runCatching { BoundlessBlack2.buildOf(p) }.getOrNull() }
+        val proven = BoundlessBlack2.gen5QolProven(build)
+        return DsCartFeatures(bag = proven, bagGen5 = proven, tradeEvo = proven)
     }
 
     /** EXP SHARE's answer for [ExpShare.dsFind]'s `hack`: a hack on a retail header whose battle EXP code isn't proven the
