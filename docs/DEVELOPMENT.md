@@ -1628,6 +1628,8 @@ takes its CRC as `getMapsecTypeAltCrc`. The Fly map's exit is retail's code with
 GetHealLocation's table moved to 0x08EEA5D0: `FLY_LIGHT_PLATINUM_B` and `FLIGHT_LIGHT_PLATINUM_B` copy Ruby rev 0's records
 with those, and the bag table for the build is a copy carrying them (`fieldItemsForGame`), which `boxSwapFor` names. FLY landed
 at Esmerald City's Pokemon Center and FREE FLIGHT took off and landed headless with the controls free after.
+Its water is Ruby's too (the surf routines' CRCs, Surf's badge 0x80B, the surf script's bytes), so the flight's record keeps
+them: landed on Route 405's pond surfing and taken off from it headless.
 
 **NEXT BOSS.** Its gTrainers' LEADER (25), ELITE FOUR (24) and CHAMPION (32) classes, ordered by their teams' levels. Each
 leader's `trainerbattle` is followed by Ruby's `setflag FLAG_BADGE0n_GET` in the first region; its Elite Four scripts set

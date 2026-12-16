@@ -2128,7 +2128,9 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     0x08EEA750 (56 sections), so the bag table is copied with it and BOXES' moves name the build (`boxSwapFor`). FREE FLIGHT
     and the scenic FLY (`FLIGHT_LIGHT_PLATINUM_B`): its heal locations moved to 0x08EEA5D0 (31 of them); flown headless (take-off
     in Yellow Town, flown up onto Route 401, landed with the controls free); scenic routes from Yellow Town reach its towns
-    joined by land (`ScenicFlyTest`); water off (its surf routines weren't played). NEXT BOSS (its
+    joined by land (`ScenicFlyTest`); water on, its surf routines being Ruby's (`flightSurfMatches`): flown headless on Route
+    405's pond (Surf's badge 0x80B and a Pokemon knowing Surf given first, as the game asks), landed on the water surfing,
+    took off from it and landed on foot, the controls free each time. NEXT BOSS (its
     own guide id, `GuideLightPlatinumB.kt`, which LEVEL CAP needs): the 26 LEADER / ELITE FOUR / CHAMPION trainers of gTrainers,
     each gym's town the map section whose event scripts lead to its `trainerbattle`; the Zhery leaders are done by Ruby's badge
     flags (their scripts set 0x807..0x80E), its Elite Four by Ruby's 0x4DD..0x4E0, its champion by game clear, the Lauren

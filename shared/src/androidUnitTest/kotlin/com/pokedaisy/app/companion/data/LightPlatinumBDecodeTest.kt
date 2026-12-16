@@ -125,6 +125,8 @@ class LightPlatinumBDecodeTest {
         assertSame(FLIGHT_LIGHT_PLATINUM_B, own.flight)
         assertTrue(flyCodeMatches(own.fly!!, read))
         assertTrue(flightCodeMatches(own.flight!!, read))
+        // Water: its surf routines are Ruby's (flown headless: landed on Route 405's pond surfing, took off from it, landed on foot).
+        assertTrue(flightSurfMatches(own.flight!!, read))
         assertTrue(flightAllowed(GameKind.EMERALD, retail = false, own.flight))
         assertSame(BOX_SWAP_PORTS["AXVE0"], boxSwapFor(own, NATIVE_LIGHT_PLATINUM_B))
         BOX_SWAP_PORTS.getValue("AXVE0").let { b ->

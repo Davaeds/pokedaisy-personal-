@@ -186,10 +186,11 @@ fun flightAllowed(kind: GameKind?, retail: Boolean, flight: FlightFns? = null): 
 /**
  * FREE FLIGHT for the second Light Platinum+ build: retail Ruby rev 0's (FIELD_ITEMS_PORTS' AXVE0) with GetHealLocation's
  * table where its pool word points now (0x08EEA5D0, 31 heal locations to Ruby's 22). Its world flown by its scenic routes
- * over its own maps (ScenicFlyTest). Water: its surf routines weren't played, so off (Royal Sapphire's way).
+ * over its own maps (ScenicFlyTest). Water is retail's: its surf routines, Surf's badge (0x80B) and script are Ruby's
+ * bytes, so taking off while surfing and landing on water work as in Ruby (played headless).
  */
 val FLIGHT_LIGHT_PLATINUM_B: FlightFns by lazy {
-    FIELD_ITEMS_PORTS.getValue("AXVE0").flight!!.copy(healLocations = 0x08EEA5D0L, surfCrcs = emptyList())
+    FIELD_ITEMS_PORTS.getValue("AXVE0").flight!!.copy(healLocations = 0x08EEA5D0L)
 }
 
 /** The FireRed 1.0 hacks running as FIRERED that have a flight record of their own (FieldItems.kt's fireRedHackFlight). */
