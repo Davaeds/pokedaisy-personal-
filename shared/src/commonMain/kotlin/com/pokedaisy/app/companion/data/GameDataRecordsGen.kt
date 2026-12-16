@@ -3103,3 +3103,48 @@ val TM_SAPPHIRE_REV0: TmFns by lazy {
         codeCrcs = listOf(0xD38FC57EL, 0x2A0A6EBDL, 0x9F85C0F2L, 0x37AB1053L, 0x88079914L, 0xF9959006L, 0xA003C21AL, 0x9807B468L),
     )
 }
+
+// TRAINER CARD (TrainerCard.kt / TrainerCardArt.kt's Ruby / Sapphire card): pret's pokeruby (rev 1 = rev 2 = Sapphire) built
+// clean, offsets by its include/global.h. SaveBlock1: flags +0x1220, vars +0x1340, gameStats +0x1540, museumPortraits +0x2EFC;
+// SaveBlock2: the dex's nationalMagic +0x1A, battleTower's totalBattleTowerWins +0x570 (its best streak, over 49 a star, +0x572).
+// FLAG_SYS_POKEDEX_GET 0x801, FLAG_BADGE01_GET 0x807, FLAG_SYS_NATIONAL_DEX 0x836, VAR_NATIONAL_DEX 0x4046.
+val TRAINER_CARD_RUBY: TrainerCardSave by lazy {
+    TrainerCardSave(
+        style = CardStyle.RUBY_SAPPHIRE,
+        gameStatsOff = 0x1540L,
+        flagsOff = 0x1220L,
+        varsOff = 0x1340L,
+        badgeFlag = 0x807,
+        pokedexFlag = 0x801,
+        nationalMagicOff = 0x1AL, // 0x18 + 2
+        nationalMagic = 0xDA,
+        nationalVar = 0x4046,
+        nationalVarValue = 0x302,
+        nationalFlag = 0x836,
+        dexFlags = RUBY_DEX_FLAGS,
+        regionalDex = HOENN_TO_NATIONAL,
+        museumWinnersOff = 0x2EFCL,
+        battleTowerOff = 0x570L,
+    )
+}
+
+// FireRed's struct Pokedex in SaveBlock2; SaveBlock1's copies of seen sit at Ruby / Sapphire's own places.
+val RUBY_DEX_FLAGS: DexFlags by lazy {
+    FIRERED_DEX_FLAGS.copy(
+        seenCopies = listOf(0x938L, 0x3A8CL),
+    )
+}
+
+// English rev 0: the same save, the font before rev 1 redrew six glyphs.
+val TRAINER_CARD_RUBY_REV0: TrainerCardSave by lazy {
+    TRAINER_CARD_RUBY.copy(
+        style = CardStyle.RUBY_SAPPHIRE_REV0,
+    )
+}
+
+// Royal Sapphire: Sapphire rev 1's save and card, its own front pics.
+val TRAINER_CARD_ROYAL_SAPPHIRE: TrainerCardSave by lazy {
+    TRAINER_CARD_RUBY.copy(
+        style = CardStyle.ROYAL_SAPPHIRE,
+    )
+}

@@ -16,6 +16,8 @@
 #     at rev 0's addresses, which the POKéDEX and the party read from the ROM as they are.
 [config.light_platinum]
 base = 'port_axve0'
+# Retail's TRAINER CARD isn't checked on it: left off.
+trainerCard = 'none'
 guideTables = 'GUIDE_TABLES_LIGHT_PLATINUM'
 # Its shiny check is retail's: every `cmp r1, #7` of rev 0's code region is still there (22, the same as retail's).
 shinyBelow = 8
