@@ -201,7 +201,7 @@ val SETTING_KEYWORDS: Map<String, String> = mapOf(
     "THEME" to "colors colours look background skin style themes cherry rainbow ocean mint lavender sunset forest lemon navigator nav orange holiday seasonal christmas halloween easter valentine lunar new year limited",
     "FPS / CPU" to "fps frame rate framerate cpu usage performance speed overlay counter 60",
     "CAMERA NOTCH" to "notch cutout punch hole camera island front camera covered hidden cut off safe area",
-    "SPEED ON SCREEN" to "speed indicator fast forward ff turbo game speed chip corner overlay 2x 4x slow",
+    "SPEED ON SCREEN" to "speed indicator multiplier fast forward ff turbo game speed chip corner overlay 2x 4x slow",
     "DARK MODE" to "dark night black theme light colors appearance auto system",
     "FONT TYPE" to "font text letters typeface readable reading pixel smooth bold system small legible modern",
     "FONT SIZE" to "font size text size bigger smaller larger small medium large zoom readable scale letters more sizes custom percent slider tiny huge",

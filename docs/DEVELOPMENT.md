@@ -2135,6 +2135,18 @@ until it's added). On 2026-12-13 Sacred Gold / Storm Silver, Following Platinum 
 for byte, Heartfelt Gold and Origin HeartGold didn't (`DsCatchCodeTest`); Renegade and Heartfelt stay off by their configs. The numbers that go in (terrain, time of day, turns, the Safari stage and balls)
 are range-checked too: one out of range and there's no line.
 
+## Changing a DS game's code: only once it's unpacked
+
+The DS games unpack an overlay in place, from its end down, and copy bytes from up to 4 KB above the place being written.
+A frame can end in the middle of that. A helper that writes its change as soon as the game's own bytes show up then has
+its bytes copied on into the functions still to come: White's field loaded with four pieces of NO HMS NEEDED's hook in
+other functions and died on a white screen (`undefined ARM9 instruction 1C00FFFF @ 02275950`, two players' reports).
+So every helper that changes code asks `pk_nds_code_settle.h` first: the place and the 4 KB below it must have stood
+unchanged for three frames. A new code helper does the same (`pk_nds_settle::settled` before the write, `forget` while
+the game's code isn't there); the ARM9's own code (INSTANT TEXT, REUSABLE TMS, looked for 5 s in) doesn't need it.
+To try one: a new game in White with `nds_dump --jit`, the helper on from the start, until the field is up (6 of 6 runs
+crashed before, none of 6 after), then a search of the memory dump for the helper's bytes anywhere but its own places.
+
 ## NO HMS NEEDED on the other Gen 4 carts
 
 `pk_nds_call.cpp` has the helper's table (`HmFns`) for US Platinum rev 1 and US HeartGold / SoulSilver: the two party
@@ -3193,6 +3205,11 @@ Gen II Graphics patches on Red's / Yellow's.
   cut in two, its half over the HUD carried along): a frame pixel inside an OAM object that isn't the BG's colour there is
   a sprite's, stays where the game drew it and goes over whatever moved, and the moved HUD takes the BG's own pixel
   under it (`gbBgPx`). Checked headless on a ball thrown in Crystal (`widerec`, before and after).
+  A move that makes the picture wobble (WATER GUN, SURF, CONFUSION) scrolls each line apart, so the HUDs are cleared and moved
+  by the row each line really shows (`gbLineOff`, 2026-12-17: a stray line stood beside the HP box), and the foe trainer's way
+  out (`gbFoeOut`) is only for the time before either HUD is up: a foe's own move switches its HUD off, and one that redraws
+  its picture (GROWTH, CURSE, SPIKES, RAPID SPIN) read as a trainer leaving. Checked headless: every move of Crystal and
+  Yellow, used by each side, what the wide picture draws counted against the game's own, frame by frame.
   A battle's opening slide (`gbBattleSlide`, 2026-12-13, the user's ask: the pictures came out of the frame's edges in the middle
   of the view): the game brings the foe in from the left and your trainer from the right by scrolling their lines
   (SCX per line, down to 0 / up to 256). Before the HUDs are up, each line scrolled further than a shake is drawn from the
@@ -4428,9 +4445,9 @@ nds_dump prints `3D: dropped ...`), its OpenGL renderer ported to OpenGL ES (DS 
 JIT with fast memory (since 2026-11-09; melonDS's own fault handler, set up with the JIT either way, takes the faults in
 compiled code and passes the rest on to crash reporting's; off, for all three DS cores, when the ARM64 library runs translated
 on an x86 Android, `pk_nds_abi_translated` in `pk_nds_cores.h`: an Intel Chromebook's houdini never saw the patched access
-sites, and every DS game stayed white until 1.7.1). Our changes are three ordered patches,
-`third_party/patches/melonds-pokedaisy.patch`, `third_party/patches/melonds-pokedaisy-mmap.patch`, and
-`third_party/patches/melonds-pokedaisy-metal.patch`, applied independently in order to the submodule's working tree at
+sites, and every DS game stayed white until 1.7.1). Our changes are four ordered patches,
+`third_party/patches/melonds-pokedaisy.patch`, `melonds-pokedaisy-mmap.patch`, `melonds-pokedaisy-metal.patch` and
+`melonds-pokedaisy-jit.patch` beside it, applied independently in order to the submodule's working tree at
 configure time by `apply_melonds_patch.cmake` (already-applied patches are left alone, so existing checkouts with only
 the base or base+mmap patches upgrade cleanly):
 - `melonds-pokedaisy.patch`: EXPAND's GPU3D hooks (every polygon past culling, the lists' swap at VBlank, the clipper),
@@ -4442,8 +4459,13 @@ the base or base+mmap patches upgrade cleanly):
   ROM bounds validation across `NDSCart`, `NDS`, and `DSi` direct boot.
 - `melonds-pokedaisy-metal.patch`: `GL_INT` for vertex attribute 3 (`vPolygonAttr`) in `GPU3D_OpenGL.cpp` to match
   `in ivec3 vPolygonAttr` in `GPU3D_OpenGL_shaders.h` (Apple Metal / ANGLE strictly rejects `MTLAttributeFormatUInt3` -> `int3`).
+- `melonds-pokedaisy-jit.patch`: a game that has crashed may branch or run on into memory that can't hold code; the
+  recompiler then used a region table that is null there and the whole app closed (`ARMJIT::CompileBlock`, SIGSEGV at 0xa).
+  The block ends there now, so the app stays open and says the game itself has crashed (`pk_ndsm_game_crashed`).
+  BananaDS's melonDS has the same change at the end of `melonds-expand.patch`. Tried with `nds_dump --jit`: `poke32` an ARM
+  branch to 0x04000000 into free main RAM and `call` it.
 
-Keep the three patches separate — do not fold mmap/bounds or Metal hunks into `melonds-pokedaisy.patch`. To regenerate
+Keep the four patches separate — do not fold mmap/bounds or Metal hunks into `melonds-pokedaisy.patch`. To regenerate
 any patch without touching a dirty `third_party/melonds` working tree, use a disposable detached worktree at the pinned
 submodule commit (`TMP=$(mktemp -d) && git -C third_party/melonds worktree add --detach "$TMP" HEAD`):
 - To update `melonds-pokedaisy-metal.patch`: apply `melonds-pokedaisy.patch` and `melonds-pokedaisy-mmap.patch` in `"$TMP"`,
@@ -4461,7 +4483,7 @@ submodule commit (`TMP=$(mktemp -d) && git -C third_party/melonds worktree add -
 
 `.gitmodules` sets `ignore = dirty` on the submodule, so the applied patches don't show in `git status`;
 `scripts/check_melonds_patch.py` (in `make check`) fails when the tree holds anything other than the ordered patch set
-(an unexported edit or a stray file). Moving the submodule means re-making all three patches. melonDS and its bundled pieces
+(an unexported edit or a stray file). Moving the submodule means re-making all four patches. melonDS and its bundled pieces
 (FatFs, Teakra, xxHash, tiny-AES-c, blip_buf, Dolphin's code) are in NOTICE and the LICENSES page.
 
 **The app side.** Portable DS core files live in `shared/src/commonMain/cpp/nds/` (wired via

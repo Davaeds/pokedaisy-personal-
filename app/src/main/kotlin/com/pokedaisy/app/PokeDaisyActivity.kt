@@ -3737,7 +3737,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // BUILT IN: the ones on for this ROM, with CHEATS on and no co-op (BuiltInCheats: GBA games, the Gen 5 DS carts).
         engine.builtInCheats = if (!enabled || coopOn) emptySet() else {
             val names = Prefs(this).builtInCheatsFor(romKey)
-            builtInCheatKinds().filter { it.name in names }.toSet()
+            // A GBA game isn't recognised yet when it starts (the game's config comes a moment later, so INFINITE HP / PP and MAX
+            // MONEY did nothing until its second start): all the picked ones, and BuiltInCheats.step runs what the config has.
+            val kinds = if (romIsNds || romIsGameBoy) builtInCheatKinds() else com.pokedaisy.app.companion.data.BuiltInCheats.Kind.entries
+            kinds.filter { it.name in names }.toSet()
         }
         engine.setCheats(text)
     }
