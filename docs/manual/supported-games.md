@@ -137,7 +137,7 @@ They play from a decrypted `.3ds`, `.cci` or `.cxi` dump of your own cart. The c
 | Pokémon Dreamstone Mysteries | its one release (the game shows no version) |
 | Pokémon Emerald Ex | 1.0.5 |
 | Pokémon Monomyth | 1.0, 1.1 and 1.2 |
-| Emerald Rogue | 2.2.1-EX |
+| Emerald Rogue | 2.2.1-EX and 2.2.1-Vanilla |
 | Pokémon SoulGold | 1.1.4, three builds of 1.2, and two of 1.2.1 |
 | Pokémon SoulGold | v1.2 German Alpha 1 (party, bag, battle information, place names and in-game PC) |
 | Pokémon R.O.W.E. | 2.1.9.1 Experimental |
