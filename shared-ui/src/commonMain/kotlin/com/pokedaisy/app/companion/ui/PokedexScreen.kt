@@ -44,6 +44,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -564,8 +571,8 @@ fun PokedexEntryScreen(
     // Keep the list's scroll position on the entry being looked at.
     LaunchedEffect(index) { if (index >= 0) ui.list.scrollToItem((index - 3).coerceAtLeast(0)) }
 
-    SummaryFrame(
-        m, onBack = onBack ?: { ui.open = null }, modifier = modifier,
+    AbilityNoticeHost(m, modifier) { SummaryFrame(
+        m, onBack = onBack ?: { ui.open = null },
         buttons = {
             NavButton(PixelIcons.arrowUp, tr("Previous entry"), MonGreen, MonGreenDark, entries.size > 1) { step(-1) }
             NavButton(PixelIcons.arrowDown, tr("Next entry"), MonGreen, MonGreenDark, entries.size > 1) { step(1) }
@@ -597,7 +604,7 @@ fun PokedexEntryScreen(
             if (Spoilers.hiding && !Spoilers.seenNational(n, id, dex)) HiddenEntryPage(order.number(n), id, m, small)
             else EntryPage(n, order.number(n), entry, dex.tables, guide, n in dex.caught, n in dex.seen, m, small, ui, dex)
         }
-    }
+    } }
 }
 
 /** SPOILERS on HIDE: the page of an entry the game hasn't shown - its number, "-----" and SHOW IT, which opens this one. */
@@ -700,7 +707,7 @@ private fun EntryPage(
                 section == DexSection.EVOLVE -> Box(body) { DexEvolveSection(t, species, m, small, known = { no, id -> Spoilers.seenNational(no, id, dex) }) { no, id -> ui.openForm(no, id) } }
                 section == DexSection.AREA -> Box(body) { DexAreaSection(guide, species, m, small) }
                 section == DexSection.MOVES -> Box(body) { DexMovesSection(t, guide, species, m, small, knownLevel = Spoilers.knownLevel(species)) }
-                else -> DexInfoSection(e, small, m, body)
+                else -> DexInfoSection(e, t, small, m, body)
             }
         } }
     }
@@ -755,13 +762,30 @@ private fun FormStrip(t: PokedexTables, n: Int, species: Int, dex: PokedexState,
     }
 }
 
-/** INFO: the dex text, base stats, abilities, egg groups, gender and catch rate. */
+/** INFO: the dex text, base stats, abilities (a tap says what they do: [abilityTap]), egg groups, gender and catch rate. */
 @Composable
-private fun DexInfoSection(e: DexEntry?, small: GbaTextMetrics, m: GbaTextMetrics, modifier: Modifier) {
+private fun DexInfoSection(e: DexEntry?, t: PokedexTables, small: GbaTextMetrics, m: GbaTextMetrics, modifier: Modifier) {
     val u = m.u
-    // Nothing to tap: one D-pad stop that scrolls (the companion's window).
+    // One D-pad stop that scrolls (the companion's window), as before. Abilities that can be tapped are stops of their
+    // own after it: DOWN at its end moves onto the first, UP from that one goes back to the page.
     val scroll = rememberScrollState()
-    Column(modifier.dpadScroll(scroll, RectangleShape, m.lineHeight * 3).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(u * 2)) {
+    val abilities = rememberAbilityTexts(e?.let { it.abilitiesShown().zip(it.abilityIds).distinctBy { a -> a.second } }.orEmpty(), t)
+    val hidden = rememberAbilityTexts(listOfNotNull(e?.hiddenAbilityShown()?.let { it to e.hiddenAbilityId }), t)
+    val page = remember { FocusRequester() }
+    val firstAbility = remember { FocusRequester() }
+    val toAbilities = abilities.isNotEmpty() || hidden.isNotEmpty()
+    // The first tappable row: UP goes back to the page while it's a stop (it scrolls), else on as usual.
+    val firstRow = Modifier.focusRequester(firstAbility)
+        .focusProperties { up = if (scroll.canScrollBackward || scroll.canScrollForward) page else FocusRequester.Default }
+    // A on the page itself does nothing: Compose's center key would go into it and press the first ability.
+    var pageFocused by remember { mutableStateOf(false) }
+    Column(
+        modifier.focusRequester(page).focusProperties { if (toAbilities) down = firstAbility }
+            .onFocusChanged { pageFocused = it.isFocused }
+            .onPreviewKeyEvent { pageFocused && (it.key == Key.DirectionCenter || it.key == Key.Enter || it.key == Key.NumPadEnter) }
+            .dpadScroll(scroll, RectangleShape, m.lineHeight * 3).verticalScroll(scroll),
+        verticalArrangement = Arrangement.spacedBy(u * 2),
+    ) {
         GbaText(e?.description ?: "", OptionColors.label, OptionColors.labelShadow, small, maxLines = 6)
         // A MENU STYLE: the summary's labelled sections (STATS, PROFILE) instead of plain lines.
         val style = OptionColors.style
@@ -777,9 +801,12 @@ private fun DexInfoSection(e: DexEntry?, small: GbaTextMetrics, m: GbaTextMetric
             // Two names outrun a line in a wide game font (Polished Crystal's): one a line there.
             val wide = com.pokedaisy.app.companion.ui.theme.LocalGameFont.current != null
             if (e.abilities.isNotEmpty()) {
-                InfoLine(tr("ABILITY"), e.abilitiesShown().joinToString(if (wide) "\n" else " / "), small, maxLines = if (wide) e.abilities.size else 1)
+                InfoLine(tr("ABILITY"), e.abilitiesShown().joinToString(if (wide) "\n" else " / "), small, maxLines = if (wide) e.abilities.size else 1,
+                    modifier = (if (abilities.isNotEmpty()) firstRow else Modifier).abilityTap(abilities))
             }
-            e.hiddenAbilityShown()?.let { InfoLine(tr("HIDDEN|ability"), it, small) }
+            e.hiddenAbilityShown()?.let {
+                InfoLine(tr("HIDDEN|ability"), it, small, modifier = (if (abilities.isEmpty() && hidden.isNotEmpty()) firstRow else Modifier).abilityTap(hidden))
+            }
             if (e.eggGroups.isNotEmpty()) InfoLine(tr("EGG GROUP"), e.eggGroups.joinToString(" / ") { dexCase(it) }, small)
             if (e.genderRatio >= 0) InfoLine(tr("GENDER"), genderLabel(e.genderRatio), small)
             InfoLine(tr("CATCH RATE"), "${e.catchRate}", small)
@@ -844,8 +871,8 @@ private fun StatBar(value: Int, modifier: Modifier, u: Dp) {
 }
 
 @Composable
-internal fun InfoLine(label: String, value: String, small: GbaTextMetrics, maxLines: Int = 1) {
-    Row(verticalAlignment = Alignment.Top) {
+internal fun InfoLine(label: String, value: String, small: GbaTextMetrics, maxLines: Int = 1, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.Top) {
         // A fixed-width game font (Gen 1's 8px letters) needs a wider label column.
         val wide = com.pokedaisy.app.companion.ui.theme.LocalGameFont.current != null
         GbaText(label, OptionColors.label, OptionColors.labelShadow, small, Modifier.width(small.u * if (wide) 92 else 80))

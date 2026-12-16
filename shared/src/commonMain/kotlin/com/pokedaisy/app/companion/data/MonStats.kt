@@ -78,9 +78,12 @@ fun abilitySlotReadable(tables: PokedexTables, game: GameKind = activeGame): Boo
     (game == GameKind.FIRERED || game == GameKind.EMERALD) && tables.hiddenAbilityOff < 0 && tables.expansion == null
 
 /** The species' ability for [slot] (the game's rule: slot 1 with no second ability is the first). */
-fun abilityForSlot(abilities: List<String>, slot: Int): String? {
-    val names = abilities.filter { it.isNotBlank() }
-    return names.getOrNull(slot) ?: names.firstOrNull()
+fun abilityForSlot(abilities: List<String>, slot: Int): String? = abilitySlotIndex(abilities, slot)?.let(abilities::get)
+
+/** Where in [abilities] [abilityForSlot]'s ability is, for its id beside it ([DexEntry.abilityIds]); null = none. */
+fun abilitySlotIndex(abilities: List<String>, slot: Int): Int? {
+    val named = abilities.indices.filter { abilities[it].isNotBlank() }
+    return named.getOrNull(slot) ?: named.firstOrNull()
 }
 
 const val STAT_HP = 0

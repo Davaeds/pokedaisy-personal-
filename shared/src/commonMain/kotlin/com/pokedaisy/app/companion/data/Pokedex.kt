@@ -2307,25 +2307,49 @@ object PokedexSource {
             ?.also { abilityNames[t to id] = it }
     }
 
-    private val abilityTexts = LockedMap<PokedexTables, Map<String, String>>()
+    private val abilityTexts = LockedMap<PokedexTables, Map<Int, String>>()
 
     /**
-     * What ability [name] does, in the running game's own words (gAbilityDescriptionPointers, read from the ROM, never
-     * bundled), for the summary's ABILITY row; null where it can't be read. The games keep the description pointers
-     * beside the names table: right before it (FireRed, LeafGreen, Ruby, Sapphire) or right after it (Emerald), so a run
-     * of ROM pointers at either end is taken, its first entries checked to be text. Games whose names sit behind pointers
-     * or in a struct of their own (the expansion's) get none.
+     * What ability [id] does, in the running game's own words (gAbilityDescriptionPointers, read from the ROM, never
+     * bundled): the summary's ABILITY row, the DEX's and battle INFO's ability pop-up. By id, so a name drawn in another
+     * language (a Chinese screen's) finds it too. Null where no table holds up ([readAbilityTexts]): the name stays plain.
      */
-    fun abilityDescription(t: PokedexTables, name: String): String? {
-        if (t.abilityNames == 0L || t.abilityNamePtr || t.expansion != null) return null
+    fun abilityDescription(t: PokedexTables, id: Int): String? {
+        if (id <= 0 || t.abilityNames == 0L) return null
         val texts = abilityTexts[t] ?: runCatching { readAbilityTexts(t) }.getOrDefault(emptyMap()).also { abilityTexts[t] = it }
-        return texts[name.trim().uppercase()]
+        return texts[id]
     }
 
-    private fun readAbilityTexts(t: PokedexTables): Map<String, String> {
+    /**
+     * Every ability's description by id, from the first place that reads as one: the expansion's gAbilitiesInfo (a
+     * description pointer after each record's name), the table the Game Freak header names beside the names (a hack that
+     * moved both and kept the header up to date: Amethyst, Hyper Emerald), else a run of ROM pointers right before the
+     * names (FireRed, LeafGreen, Ruby, Sapphire) or after them (Emerald). Each is taken only if its entries are mostly
+     * text and mostly different ([abilityTextTable]); empty when none is.
+     */
+    private fun readAbilityTexts(t: PokedexTables): Map<Int, String> {
         val stride = (if (t.abilityNameStride > 0) t.abilityNameStride else t.abilityNameLength).toLong()
         val names = t.abilityNames
         fun word(at: Long) = Gfx.u32(rd(at, 4), 0)
+        // One past the last id with a name: past the table's end the "names" are other data (a blank one inside it is
+        // an unused slot, so a few in a row end it).
+        var named = 1
+        var id = 1
+        while (id < MAX_ABILITIES && id - named < 8) {
+            if (runCatching { ability(t, id) }.getOrNull()?.trim()?.let { it.isNotEmpty() && Gen3Text.UNKNOWN !in it } == true) named = id + 1
+            id++
+        }
+        // The expansion's records: the name, then the description's pointer at the next word boundary.
+        if (!t.abilityNamePtr && stride > t.abilityNameLength) {
+            val descOff = (t.abilityNameLength + 3).toLong() and 3L.inv()
+            if (descOff + 4 <= stride) abilityTextTable(named) { id -> word(names + id * stride + descOff) }.let { if (it.isNotEmpty()) return it }
+        }
+        // The Game Freak header: names at +0x1C0, descriptions at +0x1C4, trusted only while it names our names table.
+        if (word(GF_HEADER + GF_ABILITY_NAMES) == names) {
+            val table = word(GF_HEADER + GF_ABILITY_TEXTS)
+            if (Gfx.inRom(table)) abilityTextTable(named) { id -> word(table + 4L * id) }.let { if (it.isNotEmpty()) return it }
+        }
+        if (t.abilityNamePtr || stride > t.abilityNameLength) return emptyMap()
         // Before the names: pointers ending where they begin.
         val end = names and 3L.inv()
         var before = 0
@@ -2340,20 +2364,40 @@ object PokedexSource {
             while (n < 512 && Gfx.inRom(word(at + 4L * n))) n++
             at to minOf(n, ((at - names) / stride).toInt())
         }
+        return abilityTextTable(minOf(count, named)) { id -> word(start + 4L * id) }
+    }
+
+    /**
+     * Ids 1 until [count] decoded through [pointerOf], up to the table's end (8 in a row that don't read: a names table
+     * can run on into other data that still reads as names), or empty unless it's plainly a description table: at least
+     * 40 entries, at least half of the ids up to its end text, and at least a third of those different (a wrong table
+     * repeats itself or isn't text at all; Odyssey gives many abilities one text). One that doesn't read is left out:
+     * its name stays plain.
+     */
+    private fun abilityTextTable(count: Int, pointerOf: (Int) -> Long): Map<Int, String> {
         if (count < 40) return emptyMap()
-        val out = HashMap<String, String>()
+        val out = HashMap<Int, String>()
+        var last = 0
         for (id in 1 until count) {
-            val name = runCatching { ability(t, id) }.getOrNull()?.trim()?.uppercase()?.takeIf { it.isNotEmpty() } ?: continue
-            val ptr = word(start + 4L * id).takeIf(Gfx::inRom) ?: continue
-            val bytes = rd(ptr, 96)
+            if (id - last > 8) break
+            val ptr = runCatching { pointerOf(id) }.getOrNull()?.takeIf(Gfx::inRom) ?: continue
+            val bytes = rd(ptr, 128)
             val stopAt = bytes.indexOf(0xFF.toByte()).takeIf { it > 0 } ?: continue
             val text = Gen3Text.decode(bytes.copyOf(stopAt)).replace('\n', ' ').replace(Regex("\\s+"), " ").trim()
             if (text.isEmpty() || Gen3Text.UNKNOWN in text) continue
-            if (name !in out) out[name] = text
+            out[id] = text
+            last = id
         }
-        // Too few readable: not the table.
-        return if (out.size >= count / 2) out else emptyMap()
+        if (out.size < 40 || out.size < last / 2 || out.values.toSet().size < out.size / 3) return emptyMap()
+        return out
     }
+
+    /** Ability ids looked at for a description table: the expansion has ~310. */
+    private const val MAX_ABILITIES = 1024
+    /** The Game Freak ROM header (0x08000100) and its gAbilityNames / gAbilityDescriptionPointers words. */
+    private const val GF_HEADER = 0x08000100L
+    private const val GF_ABILITY_NAMES = 0xC0L
+    private const val GF_ABILITY_TEXTS = 0xC4L
 
     private fun ability(t: PokedexTables, id: Int): String {
         val stride = if (t.abilityNameStride > 0) t.abilityNameStride else t.abilityNameLength

@@ -1187,8 +1187,8 @@ fun dexShots(game: GameKind, live: ((SnapshotView) -> SnapshotView)?, w: Int, h:
         },
         listShot("sort-pick", {}) { onNodeWithText("SORT: DEX NO.").performSemanticsAction(SemanticsActions.OnClick) },
     )
-    return listShots + entries.map { (section, entry) ->
-        Shot("$g-dex-${section.name.lowercase()}", w, h, d, {
+    fun entryShot(name: String, section: com.pokedaisy.app.companion.ui.DexSection, entry: Int, action: SkikoComposeUiTest.() -> Unit = {}) =
+        Shot(name, w, h, d, {
             val s = live(snapshot())
             val content: @Composable () -> Unit = {
                 com.pokedaisy.app.companion.ui.theme.AppTheme {
@@ -1200,8 +1200,13 @@ fun dexShots(game: GameKind, live: ((SnapshotView) -> SnapshotView)?, w: Int, h:
                 }
             }
             content
-        })
+        }, action)
+    // A tap on ABILITY: what each does, in the game's words (the ROM's table: -Prom).
+    val abilityShot = entryShot("$g-dex-ability", com.pokedaisy.app.companion.ui.DexSection.INFO, 133) {
+        waitUntil(5_000) { onAllNodesWithText("ABILITY").fetchSemanticsNodes().isNotEmpty() }
+        onAllNodesWithText("ABILITY")[0].performClick()
     }
+    return listShots + entries.map { (section, entry) -> entryShot("$g-dex-${section.name.lowercase()}", section, entry) } + abilityShot
 }
 
 /**
