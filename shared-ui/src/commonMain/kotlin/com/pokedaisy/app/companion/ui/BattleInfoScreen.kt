@@ -133,8 +133,8 @@ fun BattleInfoScreen(
     val order = infoTurnOrder(player, opponent, showHints)
     // Room under the scrolling foe column for the floating button, so nothing ends up behind it.
     val buttonRoom = if (onToggleFoeDetails != null) m.rowHeight + m.u * 4 else 0.dp
-    SummaryFrame(
-        m, onBack, modifier,
+    AbilityNoticeHost(m, modifier) { SummaryFrame(
+        m, onBack,
         buttons = {
             TextNavButton(tr("SUGGESTIONS"), SuggestGold, SuggestGoldDark, onClick = onShowSuggestions)
             if (onShowStats != null) TextNavButton(tr("STATS"), StatsPurple, StatsPurpleDark, onClick = onShowStats)
@@ -188,7 +188,7 @@ fun BattleInfoScreen(
                 FoeDetailsToggle(foeDetails, m, onToggleFoeDetails, Modifier.align(Alignment.BottomEnd))
             }
         }
-    }
+    } }
 }
 
 /**
@@ -358,6 +358,8 @@ internal fun FoeFacts(
 ) {
     val u = m.u
     val ability = rememberFoeAbility(foe, dexTables).takeIf { abilityAndItem }
+    // A tap says what it does ([abilityTap]).
+    val abilityTap = Modifier.abilityTap(rememberAbilityTexts(listOfNotNull(ability?.let { it to foe.abilityId }), dexTables))
     // Attack, Defense, Speed, Sp. Atk, Sp. Def - the battle's, else the party struct's.
     val stats = foe.battleStats ?: foe.stats?.stats?.drop(1)
     // SETTINGS > FOE IVS ([LocalFoeIvs]): each stat's IV (DV) beside it, HP's and the nature on a line of their own when
@@ -376,11 +378,11 @@ internal fun FoeFacts(
         }
         if (abilityAndItem) {
             if (wide) Row(verticalAlignment = Alignment.CenterVertically) {
-                ability?.let { FactPair(tr("ABILITY"), it, small, Modifier.weight(1f)) }
+                ability?.let { FactPair(tr("ABILITY"), it, small, Modifier.weight(1f).then(abilityTap)) }
                 nature?.let { FactPair(tr("NATURE"), it, small, Modifier.weight(1f)) }
                 item?.let { FactPair(tr("HELD ITEM"), it, small, Modifier.weight(1f)) }
             } else {
-                ability?.let { FactPair(tr("ABILITY"), it, small, Modifier.fillMaxWidth()) }
+                ability?.let { FactPair(tr("ABILITY"), it, small, Modifier.fillMaxWidth().then(abilityTap)) }
                 nature?.let { FactPair(tr("NATURE"), it, small, Modifier.fillMaxWidth()) }
                 item?.let { FactPair(tr("HELD ITEM"), it, small, Modifier.fillMaxWidth()) }
             }
