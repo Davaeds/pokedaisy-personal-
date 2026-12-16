@@ -2882,6 +2882,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             // the HUD spread over its touch screen.)
             val ds = ::stage.isInitialized && stage.viewport.dsArrange != null
             dsHudClear.value = if (ds) stage.viewport.dsTouchOverGame else 0f
+            hudDsRoom.value = if (ds) stage.viewport.dsRoom?.let { androidx.compose.ui.geometry.Rect(it.left.toFloat(), it.top.toFloat(), it.right.toFloat(), it.bottom.toFloat()) } else null
             hudWings.value = ::stage.isInitialized && stage.viewport.wingsPlaced
             // Over the wings (controlsOnTop) or a DS game's touch screen: a tap on no button reaches what's under them.
             if (::touchControls.isInitialized) touchControls.passMisses = ds || hudWings.value
@@ -5173,6 +5174,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** The share of the game's height, from the bottom, a touch screen over it covers (PICTURE IN PICTURE): the HUD's
      * party keeps above it. */
     private val dsHudClear = androidx.compose.runtime.mutableStateOf(0f)
+    /** The empty corner over LARGE + SMALL's touch screen: the HUD's minimap and party go there. */
+    private val hudDsRoom = androidx.compose.runtime.mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
 
     /** A DS game's menu screen is up ([EmulatorEngine.dsMenuScreen]): [syncDsStage] shows both screens side by side. */
     private var dsMenuUp = false
@@ -6243,6 +6246,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 onTouchScreen = if (romIsNds && dsFloats.value) ::toggleDsTouch else null,
                 dsCorner = dsCornerTaken.value,
                 dsClearBottom = dsHudClear.value,
+                // The touch controls reach over that corner: the HUD stays on the game, clear of them.
+                dsRoom = hudDsRoom.value.takeIf { hudAvoid.value.isEmpty() },
                 frame = hudFrame.value ?: hudTouchFrame.value,
                 avoid = hudAvoid.value,
                 closePanels = hudCloseTick.intValue,
