@@ -82,7 +82,10 @@ run the workflow by hand (Actions > Website > Run workflow) with a release tag, 
 the repo secret `FIREBASE_SERVICE_ACCOUNT_POKEDAISY`: a service account JSON key with the
 *Firebase Hosting Admin*, *API Keys Viewer* and *Cloud Run Viewer* roles.
 
-By hand (this skips the release rule - deploy from a release tag's checkout): `npm run build && npx firebase-tools deploy --only hosting` (or `hosting:channel:deploy <name>` for a preview).
+On GitLab a beta's site goes out from the beta's own checkout, so `scripts/ci/build_site.sh` (run by `publish.sh`) builds it with
+the newest release's `compat.json` and `ROM_FEATURES.md`, from its tag: the beta's games get their BETA tag the same way.
+
+By hand (this skips the release rule - deploy from a release tag's checkout): `../scripts/ci/build_site.sh && npx firebase-tools deploy --only hosting` (or `hosting:channel:deploy <name>` for a preview).
 
 **Bandwidth** is what Firebase bills for (2026-11-18 on: ~20 GB a day once 1.6.0's homepage clips went up). So pictures and
 clips go out with a day's `Cache-Control` (`firebase.json`), every homepage clip has an AV1 copy the page offers first
