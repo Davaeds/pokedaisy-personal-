@@ -77,6 +77,7 @@ class BestEffortTest {
         Game("Pokemon Dreamstone Mysteries.gba", "dreamstone", "BPEE", "DREAMSTONE"),
         Game("Super Mariomon (v1.3).gba", "mariomon_v1_3", "BPEE", "MARIOMON_V1_3"),
         Game("Pokemon Generation 3 Evolved (v1.0.22).gba", "gen3_evolved", "BPRE", "GEN3_EVOLVED"),
+        Game("Pokemon Generation 3 Evolved (v1.1.6).gba", "gen3_evolved_v1_1_6", "BPRE", "GEN3_EVOLVED_V1_1_6"),
         Game("Pokemon Ceruleum (v1.1.1).gba", "ceruleum", "BPEE", "CERULEUM"),
         Game("Pokemon RecordKeepers (v1.2.1).gba", "recordkeepers", "BPEE", "RECORDKEEPERS"),
         Game("Pokemon Heart and Soul Legends (M9.16).gba", "heart_and_soul_legends", "BPEE", "HNS_LEGENDS"),

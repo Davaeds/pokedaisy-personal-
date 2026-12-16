@@ -125,6 +125,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Ceruleum | 1.1.1 (2 builds) | ✅ ⁹² | ✅ ⁴⁶ | ✅ ⁴⁶ | ✅ ⁴⁶ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | ✅ ¹⁶ | — | — | — | — | ◐ ³⁶ | — |
 | RecordKeepers | 1.2.1 | ✅ ⁹⁴ | — ⁴⁷ | — ⁴⁷ | — ⁴⁷ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ◐ ³⁶ | — |
 | Generation 3 Evolved | 1.0.17, 1.0.22, 1.0.26 | ✅ ⁸⁴ | ✅ ⁶⁶ | ✅ ⁶⁶ | ✅ ⁶⁶ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | ✅ ¹⁶ | — | — | — | — | ◐ ³⁶ | — |
+| Generation 3 Evolved | 1.1.6 ¹¹⁵ | ✅ ¹¹⁵ | ✅ ¹¹⁵ | ✅ ¹¹⁵ | ✅ ¹¹⁵ | — | — | — | ◐ ⁶ | — | — ¹¹⁵ | — | ✅ ¹⁶ | — | — | — | — | ◐ ³⁶ | — |
 | Journey | 1.0.3, 1.0.4 ¹⁰² | — | ✅ ¹⁰² | ✅ ¹⁰² | ✅ ¹⁰² | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Generation 3 Evolved | 1.0.0 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
 | Heart and Soul | 2.0.6 ¹⁰⁰ | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ◐ ⁶ | — | ✅ | ✅ | ✅ ¹⁵ | — | ✅ | — | ✅ ³³ | ✅ | — |
@@ -2123,3 +2124,16 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     GIVE / TAKE, the CENTER and AUTO REFILL (its items are renumbered: TM01 is item 0xC1, so Crystal's item lists don't fit),
     BOXES (not mapped yet), TRADE EVOS (it has no trade evolutions), GUIDE and the DEX's AREA (no guide world: its trainer
     tables sit elsewhere in the release than in the tag's build, so `gen_crystal_guide.py` would need a run of its own).
+115. Generation 3 Evolved 1.1.6 (2026-12-15, `NATIVE_GEN3_EVOLVED_V1_1_6`): the same pokeemerald-expansion 1.16.3 FireRed
+    build, rebuilt: every RAM global and ROM table moved (found by `EngineSites` and checked in dumps; its species, types and
+    places are 1.0.22's, five new moves and two renamed items an overlay, `gen_expansion_tables.py`'s `diff_of`). No save of
+    its own: a new game played headless (Normal, no randomizing), its party and bag given through its own createmon / additem,
+    saved in game in the player's bedroom. Checked headless there: the four battle handlers read live, a written action cell +
+    A opened the bag and the party, the POKéMON switch sent slot 1 in (`monToSwitchIntoId` moved to gBattleStruct + 0x15B),
+    a written move cell + A spent that move's PP (with the badges set: under them its Lv12 starter disobeys). EXPAND exact
+    (`verify_wide.py`: the walk 440 of 440, the battle 877 of 877), the controls lock the byte its START menu sets
+    (0x03001744). WILD ENCOUNTERS can't work there: the game guards its encounter switch (0x0203AA06, kept beside a copy of
+    its last value) and StandardWildEncounter's code, and stops on a screen of its own when either changes (headless: the
+    switch set, or the function patched to return at once), so `WildEncounters.find` finds none. INSTANT TEXT works there
+    (a wild battle's line came whole, letter by letter without it) and the EXP SHARE bits marked a whole battle through drew
+    no reaction either. Far-off people, FLY, PC and the rest: as 1.0.22 (note 66).
