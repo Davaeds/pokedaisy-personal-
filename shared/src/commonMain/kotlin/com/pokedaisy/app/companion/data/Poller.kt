@@ -100,6 +100,8 @@ class TelemetrySampler {
     private var dsDiamondPearl = false
     /** The DS cart is Heartfelt Gold's ([HeartfeltGold]: the US HeartGold's header, its own tables). */
     private var dsHeartfelt = false
+    /** The DS cart is HG Reloaded's ([HgReloaded]: the US HeartGold's header too, Heartfelt Gold's ARM9 size). */
+    private var dsHgReloaded = false
     /** The DS cart is Sacred Gold / Storm Silver ([SacredGold]: the retail HeartGold's / SoulSilver's header, their own tables). */
     private var dsSacredGold = false
     /** The Game Boy cart is Pokémon Brown 6.0.1 ([brownV601]). */
@@ -587,6 +589,7 @@ class TelemetrySampler {
             RenegadePlatinum.platinumWorld = dsRenegade && dsFairy
             diamondPearl = dsDiamondPearl
             heartfeltGold = dsHeartfelt
+            hgReloaded = dsHgReloaded
             sacredGold = dsSacredGold
             black2Redux = dsRedux
             blazeBlack = dsBlaze
@@ -1176,6 +1179,7 @@ class TelemetrySampler {
         dsRenegade = code == RenegadePlatinum.CODE && RenegadePlatinum.matches { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }
         dsFairy = dsRenegade && RenegadePlatinum.fairyType { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }
         dsHeartfelt = code == HeartfeltGold.CODE && HeartfeltGold.matches { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }
+        dsHgReloaded = code == HgReloaded.CODE && HgReloaded.matches { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }
         dsSacredGold = (code == SacredGold.CODE_SACRED_GOLD || code == SacredGold.CODE_STORM_SILVER) &&
             SacredGold.matches { off, len -> EmulatorCore.current.readBytes(0x08000000L + off, len) }
         dsRedux = (code == Black2Redux.CODE_BLACK2 || code == Black2Redux.CODE_WHITE2) &&
@@ -1210,7 +1214,7 @@ class TelemetrySampler {
                 gen5Cfg = DsPorts.gen5Config(port)
             }
             ndsSupported(code, rev) -> when (code) {
-                "IPKE" -> { kind = GameKind.HEARTGOLD; gen4Cfg = if (dsHeartfelt) GEN4_HEARTFELT_GOLD else GEN4_HEARTGOLD_US }
+                "IPKE" -> { kind = GameKind.HEARTGOLD; gen4Cfg = if (dsHeartfelt) GEN4_HEARTFELT_GOLD else if (dsHgReloaded) GEN4_HG_RELOADED else GEN4_HEARTGOLD_US }
                 "IPKD" -> { kind = GameKind.HEARTGOLD; gen4Cfg = GEN4_HEARTGOLD_DE }
                 "IPKF" -> { kind = GameKind.HEARTGOLD; gen4Cfg = GEN4_HEARTGOLD_FR }
                 "IPGD" -> { kind = GameKind.SOULSILVER; gen4Cfg = GEN4_SOULSILVER_DE }
@@ -1385,12 +1389,12 @@ class TelemetrySampler {
         }
 
     /** A DS cart's SHINY ODDS: one it was checked on ([ShinyOdds.DS_VERIFIED]), the retail engine only (not Origin HeartGold's,
-     * Heartfelt Gold's or Sacred Gold / Storm Silver's - hg-engine and Drayano's, under the US HeartGold / SoulSilver header -
+     * Heartfelt Gold's, HG Reloaded's or Sacred Gold / Storm Silver's - hg-engine and Drayano's, under the US HeartGold / SoulSilver header -
      * nor Renegade Platinum / the Redux builds, whose shiny rules are their own), and Boundless Black 2's builds
      * [BoundlessBlack2.shinyOddsProven] names. */
     private val dsShinyTarget: ShinyOdds.DsTarget?
         get() {
-            if (dsOrigin || dsHeartfelt || dsSacredGold || dsRenegade || dsRedux || dsBlaze) return null
+            if (dsOrigin || dsHeartfelt || dsHgReloaded || dsSacredGold || dsRenegade || dsRedux || dsBlaze) return null
             // Boundless Black 2 (its own header, Black 2's battle setup) on the builds it was tried on; other carts by header.
             if (if (dsBoundless) !BoundlessBlack2.shinyOddsProven(BoundlessBlack2.build) else "$dsGameCode$dsRevision" !in ShinyOdds.DS_VERIFIED) return null
             // By the game's kind: the other generation's config can be left over from an earlier cart.

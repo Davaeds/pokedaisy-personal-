@@ -529,6 +529,17 @@ val GEN4_HEARTFELT_GOLD = gen4HeartGoldFamily(saveDataPtr = HEARTGOLD_SAVE_DATA_
     battle = gen4HeartGoldFamily(saveDataPtr = HEARTGOLD_SAVE_DATA_PTR).battle?.copy(catchFamily = null),
 )
 
+/**
+ * HG Reloaded ([HgReloaded]): Heartfelt Gold's save layout in the US HeartGold's RAM (its SaveData's own table, read live, is
+ * Heartfelt Gold's entry for entry; its bag pockets' sizes too, read off its code), its own DEX, and its forms by species
+ * ids of their own.
+ */
+val GEN4_HG_RELOADED = GEN4_HEARTFELT_GOLD.copy(
+    pokedexTables = POKEDEX_HG_RELOADED,
+    maxSpecies = HgReloaded.LAST_SPECIES,
+    formSpecies = { species, form -> HgReloaded.data?.formSpecies(species, form) ?: species },
+)
+
 /** German SoulSilver rev 0 shares HeartGold's globals and save layout (IPGD, SHA-1 576cdb7e…). */
 val GEN4_SOULSILVER_DE = gen4HeartGoldFamily(saveDataPtr = 0x021D2208, fieldSystemPtr = 0x021D4138, battleTemplate = 0x020FA438)
 
@@ -543,7 +554,7 @@ val GameKind?.isDsGame: Boolean get() = this == GameKind.PLATINUM || isHgss || i
 /** A retail DS cart running (Gen 4 / 5 kept Gen 3's Hidden Power rule, [hiddenPowerPower]): not Origin HeartGold, Renegade
  * Platinum or the Redux builds, whose engines may use Gen 6's flat 60. */
 internal val retailDsGame: Boolean
-    get() = activeGame.isDsGame && !originHeartGold && !renegadePlatinum && !black2Redux && !boundlessBlack2 && !blazeBlack
+    get() = activeGame.isDsGame && !originHeartGold && !renegadePlatinum && !black2Redux && !boundlessBlack2 && !blazeBlack && !hgReloaded
 
 /** Gen 5 (Black, White, Black 2, White 2): [readGen5Telemetry], their own tables (Black's for the species and moves of
  * all four; the sequels' places, items and Town Map their own: [isBw2]). */
@@ -566,6 +577,7 @@ fun gen4ConfigFor(kind: GameKind?, code: String = romGameCode): Gen4Config? = wh
     GameKind.HEARTGOLD -> when {
         originHeartGold -> GEN4_ORIGIN_HEARTGOLD
         heartfeltGold -> GEN4_HEARTFELT_GOLD
+        hgReloaded -> GEN4_HG_RELOADED
         code == "IPKD" -> GEN4_HEARTGOLD_DE
         code == "IPKF" -> GEN4_HEARTGOLD_FR
         else -> DsPorts.byCode(code)?.let(DsPorts::gen4Config) ?: GEN4_HEARTGOLD_US
@@ -798,12 +810,13 @@ private const val GEN4_BATTLE_TUTORIAL = 0x400L   // pret: BATTLE_TYPE_CATCH_TUT
 
 /** One BattleMon (battle/battle_mon.h, plaintext): what the battle screens show, with its stats and stages. [maxSpecies]
  * the game's ([Gen4Config.maxSpecies]): Heartfelt Gold's Pokemon past ARCEUS were dropped at 493, and with them their moves
- * on the battle buttons (Discord, 2026-12-04). */
-private fun decodeGen4BattleMon(b: ByteArray, o: Int, maxSpecies: Int): BattleMon {
+ * on the battle buttons (Discord, 2026-12-04). [formSpecies] ([Gen4Config.formSpecies]): its form's own id (the low five
+ * bits of +0x26), where the game has ids for them. */
+private fun decodeGen4BattleMon(b: ByteArray, o: Int, maxSpecies: Int, formSpecies: ((Int, Int) -> Int)?): BattleMon {
     val species = u16(b, o)
     if (species !in 1..maxSpecies) return EMPTY_BATTLE_MON
     return BattleMon(
-        species = species,
+        species = formSpecies?.invoke(species, u8(b, o + 0x26) and 0x1F) ?: species,
         level = u8(b, o + 0x34),
         type1 = u8(b, o + 0x24),
         type2 = u8(b, o + 0x25),
@@ -995,21 +1008,21 @@ private fun gen4BattleEvolving(r: MemoryReader, child: Long): Boolean =
     u32(r.readCoreMemory(child + 0x14, 4), 0).let { it == 13L || it == 14L }
 
 /** Null when there's no battle (the field, a menu, the moments before its BattleSystem exists). */
-private fun readGen4Battle(r: MemoryReader, b: Gen4Battle, maxSpecies: Int): Gen4BattleRead? {
+private fun readGen4Battle(r: MemoryReader, b: Gen4Battle, maxSpecies: Int, formSpecies: ((Int, Int) -> Int)?): Gen4BattleRead? {
     val bs = gen4BattleSystem(r, b) ?: return null
     val head = r.readCoreMemory(bs + b.offBattleType, b.offParties + 16 - b.offBattleType)
     val type = u32(head, 0)
     val ctx = u32(head, b.offBattleCtx - b.offBattleType)
     if (!inMain(ctx)) return null
     val raw = r.readCoreMemory(ctx + b.offBattleMons, 4 * b.battleMonSize)
-    val mons = List(4) { decodeGen4BattleMon(raw, it * b.battleMonSize, maxSpecies) }
+    val mons = List(4) { decodeGen4BattleMon(raw, it * b.battleMonSize, maxSpecies, formSpecies) }
     val personalities = List(4) { u32(raw, it * b.battleMonSize + 0x68) }
     // parties[1]: the foe's side (a wild Pokémon's too), the same Party struct as the save's
     val foeParty = u32(head, b.offParties + 4 - b.offBattleType)
     val foes = if (inMain(foeParty)) {
         val count = u32(r.readCoreMemory(foeParty + 4, 4), 0).toInt().coerceIn(0, PARTY_SIZE)
         val foeRaw = r.readCoreMemory(foeParty + 8, PARTY_SIZE * GEN4_MON_SIZE)
-        (0 until count).mapNotNull { decodeGen4PartyMon(foeRaw, it * GEN4_MON_SIZE, maxSpecies) }
+        (0 until count).mapNotNull { decodeGen4PartyMon(foeRaw, it * GEN4_MON_SIZE, maxSpecies, formSpecies = formSpecies) }
     } else emptyList()
     val throwState = b.catchFamily?.takeIf { DsCatchCode.proven(r, it) }?.let { family -> readThrowState(r, b, family, bs, ctx, type) }
     return Gen4BattleRead(
@@ -1236,7 +1249,7 @@ fun readGen4Telemetry(r: MemoryReader, cfg: Gen4Config): Telemetry {
     // The live map and position where the field has them (the save's Location only moves on a warp or a save).
     // (FieldSystem.location is the save's own Location, so its map id is live too; its x / z move only on a warp.)
     val mapHeader = map?.live?.first ?: u32(location, 0).toInt()
-    val battle = cfg.battle?.let { readGen4Battle(r, it, cfg.maxSpecies) } ?: cfg.managedBattle?.let { readManagedBattle(r, it, cfg) }
+    val battle = cfg.battle?.let { readGen4Battle(r, it, cfg.maxSpecies, cfg.formSpecies) } ?: cfg.managedBattle?.let { readManagedBattle(r, it, cfg) }
     // HeartGold / SoulSilver: the Pokégear map - the player's cell (their block two rows down), its place, the flypoint
     // flags and the Pokégear's skin / unlock level ([PokegearMap]).
     val pgCell = if (cfg.pokegear != null) gen4PokegearBlock({ a, n -> r.readCoreMemory(a, n) }, cfg)?.let { (x, y) -> x to y + 2 } else null

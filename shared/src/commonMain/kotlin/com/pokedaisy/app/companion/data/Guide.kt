@@ -265,9 +265,9 @@ private fun builtInGuideId(game: GameKind?, live: GuideTables?): GuideId? = live
     // The Fairy Type build of Following Platinum is read Renegade's way but plays in Platinum's world: its guide stays.
     GameKind.PLATINUM -> if (renegadePlatinum && !RenegadePlatinum.platinumWorld || diamondPearl) null else GuideId.PLATINUM
     // Origin HeartGold runs as HEARTGOLD, but its world isn't HeartGold's (its own wild Pokémon, trainers, story): no guide.
-    // So does Heartfelt Gold (hg-engine over the US cart: its own wild Pokémon and trainers).
+    // So do Heartfelt Gold and HG Reloaded (hg-engine over the US cart: its own wild Pokémon and trainers).
     // So do Sacred Gold / Storm Silver (Drayano's: their own wild Pokémon and trainers).
-    GameKind.HEARTGOLD -> if (originHeartGold || heartfeltGold || sacredGold) null else GuideId.HEARTGOLD
+    GameKind.HEARTGOLD -> if (originHeartGold || heartfeltGold || hgReloaded || sacredGold) null else GuideId.HEARTGOLD
     GameKind.SOULSILVER -> if (sacredGold) null else GuideId.SOULSILVER
     // Blaze Black / Volt White run as BLACK / WHITE, but their wild Pokémon and trainers are their own: no guide.
     GameKind.BLACK -> if (blazeBlack) null else GuideId.BLACK

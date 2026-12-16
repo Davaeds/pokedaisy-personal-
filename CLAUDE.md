@@ -1137,6 +1137,9 @@ No GUIDE. Fixtures `origin_heartgold(_battle, _trainer)`; docs/DEVELOPMENT.md's 
 the US RAM and battle system, so the native side (EXPAND, FLY, PC, WILD, battle buttons) runs it as HeartGold unchanged. Its species ids are
 the Dex numbers to ARCEUS, then Dex + 50 (`HeartfeltGold.speciesOf` / `nationalOf`, `Gen4DexTables.speciesOf` / `dexOf`): anything keyed by
 Dex number goes through them. Its Pokédex's seen bits sit at +0x400 (`dexSeenOff`), its icons' palettes in `/a/0/2/8` member 9. docs/DEVELOPMENT.md.
+**HG Reloaded v0.9.6.4 (2026-12-17)**: its sibling (`hgReloaded`, `GEN4_HG_RELOADED`), with **the same ARM9 size**: ask `HgReloaded.matches` (the
+"HGRL" mark) before anything that knows Heartfelt by size. Its forms are species ids of their own (1076+, `formSpecies`). Retail code can be
+there and never run (its text printer), or be changed the way a helper would change it (its TMs): try a helper in the game before turning it on.
 **Renegade Platinum v1.3.0 (2026-11-06)**: Drayano's hack, US Platinum rev 1 edited in place (header, RAM, save and ARM9 retail's,
 but the shiny odds' word), so it runs as `GameKind.PLATINUM` everywhere the header decides (native side included).
 `RenegadePlatinum.matches` (overlay 16's pointer to its moved type chart, cart 0x221060) sets `renegadePlatinum` (ActiveTables, by

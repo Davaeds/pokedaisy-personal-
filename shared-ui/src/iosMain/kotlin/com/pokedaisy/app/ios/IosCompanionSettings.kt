@@ -343,7 +343,8 @@ internal class IosCompanionSettings(
     override val levelCapLevel get() = options()?.levelCapNow?.level
     private fun dsCodeModsSupported(): Boolean =
         nds && playback()?.blocked != true && com.pokedaisy.app.companion.data.DsWildRates.supportsCodeMods(romCode)
-    override val instantTextSupported get() = options()?.instantTextSupported == true || dsCodeModsSupported()
+    override val instantTextSupported get() = options()?.instantTextSupported == true ||
+        dsCodeModsSupported() && !com.pokedaisy.app.companion.data.DsInstantText.ownPrinter
     override val reusableTmsSupported get() = options()?.reusableTmsSupported == true || dsCodeModsSupported()
     override val reusableTmsBuiltIn get() = hasRunningGame && (com.pokedaisy.app.companion.data.ReusableTms.builtIn || options()?.reusableTmsBuiltIn == true)
     override val tradeEvolutionsSupported get() = tradeSupported()
