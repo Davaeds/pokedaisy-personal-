@@ -4519,10 +4519,20 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** [dsOneScreen]'s companion put aside for a screen the game needs, not by the player ([syncDsBottomForBattle]). */
     private val dsCompanionAside = androidx.compose.runtime.mutableStateOf(false)
 
+    /** Counts [dsCompanionPicked]'s changes: the pref alone is nothing Compose sees, so the pane kept the value from before a
+     * tap on COMPANION and a screen the game needed later looked like no change to it. */
+    private val dsCompanionPicks = androidx.compose.runtime.mutableIntStateOf(0)
+
     /** Which of the two the player left up, in the running DS game: the companion, else the touch screen. */
     private var dsCompanionPicked: Boolean
-        get() = if (romPmdExplorers) Prefs(this).dsBottomCompanionPmd else Prefs(this).dsBottomCompanion
-        set(on) { if (romPmdExplorers) Prefs(this).dsBottomCompanionPmd = on else Prefs(this).dsBottomCompanion = on }
+        get() {
+            dsCompanionPicks.intValue
+            return if (romPmdExplorers) Prefs(this).dsBottomCompanionPmd else Prefs(this).dsBottomCompanion
+        }
+        set(on) {
+            if (romPmdExplorers) Prefs(this).dsBottomCompanionPmd = on else Prefs(this).dsBottomCompanion = on
+            dsCompanionPicks.intValue++
+        }
 
     @androidx.compose.runtime.Composable
     private fun dsOrCompanion(companion: @androidx.compose.runtime.Composable () -> Unit) {
