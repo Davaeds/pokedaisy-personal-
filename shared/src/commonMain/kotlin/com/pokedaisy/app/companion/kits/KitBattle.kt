@@ -43,7 +43,7 @@ object KitProof {
         GameKind.LAZARUS, GameKind.EMERALD_SEAGLASS, GameKind.TMT2, GameKind.IMPERIUM, GameKind.DREAMSTONE, GameKind.MARIOMON,
         GameKind.SOULGOLD, GameKind.TEAM_ROCKET, GameKind.ELITE_REDUX, GameKind.ROWE, GameKind.HEART_AND_SOUL, GameKind.WISHES,
         GameKind.CERULEUM, GameKind.GEN3_EVOLVED, GameKind.HNS_LEGENDS, GameKind.PISCES, GameKind.PLATINUM_EMERALD,
-        GameKind.RECORDKEEPERS, GameKind.EMERALD_ROGUE,
+        GameKind.RECORDKEEPERS, GameKind.EMERALD_ROGUE, GameKind.EMERALD_EX,
     )
 
     fun plainMons(kit: GameKit): Boolean = kit.battle?.plainMons ?: (kit.kind in PLAIN)

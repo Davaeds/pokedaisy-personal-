@@ -53,6 +53,28 @@ class AmbrosiaTest {
     }
 
     @Test
+    fun `shiny and gender by its own rules`() {
+        // The cart's own toggle writes these: a male 15 / 15 / 15 / 14, a female 15 / 14 / 15 / 15; its shiny ones FD and FE.
+        val rules = GEN2_AMBROSIA.dvRules
+        val half = intArrayOf(127)
+        assertEquals(GENDER_SYMBOL_MALE, gen2Gender(0, 0xFF, 0xFE, half, rules))
+        assertEquals(GENDER_SYMBOL_FEMALE, gen2Gender(0, 0xFE, 0xFF, half, rules))
+        assertEquals(GENDER_SYMBOL_FEMALE, gen2Gender(0, 0xF0, 0xF1, half, rules))   // Crystal's rule says male
+        assertTrue(rules.shiny(0x2D, 0xF0) && rules.shiny(0xFC, 0xFF))
+        assertFalse(rules.shiny(0xFE, 0xFF) || rules.shiny(0xDD, 0xFF) || rules.shiny(0xFD, 0xEF))
+        assertFalse("Crystal's shiny isn't one here", rules.shiny(0xEA, 0xAA))
+        assertTrue(GEN2_CRYSTAL.dvRules.shiny(0xEA, 0xAA))
+    }
+
+    @Test
+    fun `the cart's shiny and gender code`() {
+        val rom = ambrosia
+        fun at(off: Int, hex: String) = assertEquals(hex, rom.copyOfRange(off, off + hex.length / 2).joinToString("") { "%02x".format(it) })
+        at(0x8A10, "7ee62028142ae60ffe0d2804fe0c20097ee6f0fef0200237c9")   // CheckShininess, past its Battle Tower test
+        at(0x50827, "7e2fe610cb3787472ae6018787b0477e2fe601878787b0cb37")   // GetGender's .DVs
+    }
+
+    @Test
     fun `its own species, types, moves and items`() {
         play()
         assertEquals("Venipede", speciesName(10))

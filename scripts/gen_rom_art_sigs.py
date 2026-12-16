@@ -241,7 +241,7 @@ def imperium_symbols(rom):
 # Pokemon Emerald Ex v1.0.5 (sha1 aa5e1310...), pokeemerald-expansion 1.8.2: Emerald's region map with its own routes and
 # towns drawn in - the 8bpp tiles and the palette are Emerald's own bytes (EM_REGION_GFX / _PAL), only the 64x64 tilemap
 # (LZ77) is its own, from LoadRegionMapGfx's literal pool (matched against the 1.8.2 tag's build: ROM 0x1CC764's pool).
-EMERALD_EX_ROM = os.path.expanduser("~/Downloads/Game ROMs & Emulation/gba/Pokemon Emerald Ex (1.0.5).gba")
+EMERALD_EX_ROM = os.path.expanduser("~/Downloads/Game ROMs & Emulation/gba/Pokemon Emerald Ex (v1.0.5).gba")
 
 
 def emerald_ex_symbols(rom):

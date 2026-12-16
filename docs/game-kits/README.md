@@ -598,7 +598,8 @@ starts from v1.0.10 or v1.1.0, so give such a kit the app version it needs.
 The game's RAM, save and overlays stay Black 2's, so the offsets are all a build needs. By hand, find them as the app's own were
 (`docs/DEVELOPMENT.md`'s "Boundless Black 2": each table where the added code reads it), and check every tab in the game,
 the DEX's added Pokémon and the Town Map's second region above all. A kit naming a build the app knows wins over its own
-row. A worked example: `docs/game-kits/examples/boundless-black-2-v1.0.9/`.
+row, but the helpers the app only runs on builds it was tried on (USE in the bag, TRADE EVOS, the POKéMON CENTER, ALWAYS
+CATCH and the like) stay off in it. A worked example: `docs/game-kits/examples/boundless-black-2-v1.0.9/`.
 
 ### The fields
 

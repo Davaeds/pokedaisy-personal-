@@ -103,7 +103,29 @@ data class Gen2Config(
      * there); a bus address in C000-CFFF. Crystal and its hacks' C6C1, Gold / Silver's CB9F (each `*_battle` fixture).
      * -1 = the battle struct's own: Polished Crystal keeps stages out of it (its LEER left the Defense as it was). */
     val enemyStats: Long = 0xC6C1L,
+    /** How the game reads a shiny one and a gender off the DVs. */
+    val dvRules: Gen2DvRules = Gen2DvRules.CRYSTAL,
 )
+
+/** The DV pair's (Attack << 4 | Defense, Speed << 4 | Special) two rules, CheckShininess and GetGender. */
+enum class Gen2DvRules {
+    CRYSTAL,
+    /** Ambrosia's own (its cart's 02:4A10 and 14:4827). */
+    AMBROSIA;
+
+    fun shiny(dv0: Int, dv1: Int): Boolean = when (this) {
+        CRYSTAL -> gen2Shiny(dv0, dv1)
+        // Defense 12 or 13, Speed 15, Attack 2, 3, 6, 7, 10, 11, 14 or 15; Special isn't looked at.
+        AMBROSIA -> dv0 and 0x20 != 0 && dv0 and 0x0F in 12..13 && dv1 shr 4 == 15
+    }
+
+    /** The byte the species' ratio is held against (female at or under it). */
+    fun genderByte(dv0: Int, dv1: Int): Int = when (this) {
+        CRYSTAL -> (dv0 and 0xF0) or (dv1 shr 4)
+        // The lowest bits: Special's (turned over) 0x80, Defense's 0x40, Attack's (turned over) 0x20.
+        AMBROSIA -> ((dv1.inv() and 1) shl 7) or ((dv0 and 1) shl 6) or ((dv0.inv() and 0x10) shl 1)
+    }
+}
 
 /** Crystal's Mail (FLOWER_MAIL 0x9E, SURF_MAIL 0xB5 .. MIRAGE_MAIL 0xBD): the party menu marks a mon holding one with Mail's icon. */
 val GEN2_MAIL_ITEMS = setOf(0x9E) + (0xB5..0xBD)
@@ -353,6 +375,7 @@ val GEN2_AMBROSIA = GEN2_CRYSTAL.copy(
     switchMenuTop = 0x0A,
     switchMenuRows = 4,
     partyGrid = true,
+    dvRules = Gen2DvRules.AMBROSIA,
 )
 
 /**
@@ -504,15 +527,15 @@ private fun u8(b: ByteArray, o: Int) = b[o].toInt() and 0xFF
 
 /**
  * The party menu's gender (GetGender): genderless at ratio 255, all male at 0, all female at 254,
- * else female while (Attack DV << 4 | Speed DV) is at most the ratio.
+ * else female while (Attack DV << 4 | Speed DV) is at most the ratio ([Gen2DvRules.genderByte]: Ambrosia's is its own).
  */
-fun gen2Gender(species: Int, dvs0: Int, dvs1: Int, ratios: IntArray): Int {
+fun gen2Gender(species: Int, dvs0: Int, dvs1: Int, ratios: IntArray, rules: Gen2DvRules = Gen2DvRules.CRYSTAL): Int {
     val r = ratios.getOrNull(species) ?: return GENDER_SYMBOL_UNKNOWN
     return when (r) {
         255 -> GENDER_SYMBOL_NONE
         0 -> GENDER_SYMBOL_MALE
         254 -> GENDER_SYMBOL_FEMALE
-        else -> if (r < ((dvs0 and 0xF0) or (dvs1 shr 4))) GENDER_SYMBOL_MALE else GENDER_SYMBOL_FEMALE
+        else -> if (r < rules.genderByte(dvs0, dvs1)) GENDER_SYMBOL_MALE else GENDER_SYMBOL_FEMALE
     }
 }
 
@@ -536,12 +559,12 @@ fun decodeGen2PartyMon(raw: ByteArray, off: Int, cfg: Gen2Config, egg: Boolean =
         status = u8(raw, off + 32).toLong(),   // Gen 3's bits: sleep 0-2, PSN, BRN, FRZ, PAR
         moves = IntArray(4) { u8(raw, off + 2 + it) },
         pp = IntArray(4) { u8(raw, off + 23 + it) and 0x3F },   // top 2 bits: PP Ups
-        genderSymbol = if (egg) GENDER_SYMBOL_NONE else gen2Gender(species, u8(raw, off + 21), u8(raw, off + 22), cfg.genderRatios),
+        genderSymbol = if (egg) GENDER_SYMBOL_NONE else gen2Gender(species, u8(raw, off + 21), u8(raw, off + 22), cfg.genderRatios, cfg.dvRules),
         exp = exp,
         isEgg = egg,
         heldItem = u8(raw, off + 1),
         personality = gen2MonKey(raw, off),   // no personality in Gen 2: the switch's key (GbPartySwitch)
-        shiny = !egg && gen2Shiny(u8(raw, off + 21), u8(raw, off + 22)),
+        shiny = !egg && cfg.dvRules.shiny(u8(raw, off + 21), u8(raw, off + 22)),
         stats = if (egg) null else gen2Stats(raw, off + 21, statExp = List(5) { be16(raw, off + 11 + 2 * it) }, hpStats = off + 36),
     )
 }
@@ -560,7 +583,7 @@ private fun gen2Stats(raw: ByteArray, dvs: Int, statExp: List<Int>, hpStats: Int
  * Crystal's personality +9) and stats; a wild Pokémon has no stat experience / EVs. [Mon.stats] for battle INFO's STATS.
  */
 fun gen2WildFoe(raw: ByteArray, cfg: Gen2Config, unmodified: ByteArray? = null): Mon? {
-    val b = (if (cfg.polished) decodePolishedBattleMon(raw) else decodeGen2BattleMon(raw, cfg.speciesCount)) ?: return null
+    val b = (if (cfg.polished) decodePolishedBattleMon(raw) else decodeGen2BattleMon(raw, cfg.speciesCount, cfg.dvRules)) ?: return null
     // Max HP from the battle struct (no stage touches it), the other five from [unmodified] (wEnemyStats) when there is one.
     fun stats(maxHp: Int, at: Int): List<Int> =
         listOf(be16(raw, maxHp)) + List(5) { if (unmodified != null) be16(unmodified, 2 * it) else be16(raw, at + 2 * it) }
@@ -600,7 +623,7 @@ internal fun gen2Nickname(raw: ByteArray, off: Int, polished: Boolean): String? 
 }
 
 /** A battle_struct (wBattleMon / wEnemyMon); its types are the battler's current ones. */
-fun decodeGen2BattleMon(raw: ByteArray, speciesCount: Int = 251): BattleMon? {
+fun decodeGen2BattleMon(raw: ByteArray, speciesCount: Int = 251, rules: Gen2DvRules = Gen2DvRules.CRYSTAL): BattleMon? {
     val species = u8(raw, 0)
     if (species !in 1..speciesCount) return null
     return BattleMon(
@@ -616,7 +639,7 @@ fun decodeGen2BattleMon(raw: ByteArray, speciesCount: Int = 251): BattleMon? {
         item = u8(raw, 1),
         // Attack, Defense, Speed, Sp. Atk, Sp. Def - BattleMon's order is Gen 3's.
         stats = IntArray(5) { be16(raw, 20 + 2 * it) },
-        shiny = gen2Shiny(u8(raw, 6), u8(raw, 7)),
+        shiny = rules.shiny(u8(raw, 6), u8(raw, 7)),
     )
 }
 
@@ -765,7 +788,7 @@ fun readGen2Telemetry(r: MemoryReader, cfg: Gen2Config): Telemetry {
     var battleFoes = emptyList<Mon>()
     if (inBattle) {
         val size = if (cfg.polished) POLISHED_BATTLE_MON_SIZE else GEN2_BATTLE_MON_SIZE
-        fun battler(raw: ByteArray) = if (cfg.polished) decodePolishedBattleMon(raw) else decodeGen2BattleMon(raw, cfg.speciesCount)
+        fun battler(raw: ByteArray) = if (cfg.polished) decodePolishedBattleMon(raw) else decodeGen2BattleMon(raw, cfg.speciesCount, cfg.dvRules)
         battler(r.readCoreMemory(cfg.battleMon, size))?.let { battleMons[BATTLE_POS_PLAYER_LEFT] = it }
         val enemyRaw = r.readCoreMemory(cfg.enemyMon, size)
         battler(enemyRaw)?.let { battleMons[BATTLE_POS_OPPONENT_LEFT] = it }

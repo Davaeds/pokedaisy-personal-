@@ -253,8 +253,8 @@ object BoundlessBlack2 {
      * bytes (CRC32 7685FF09 over all of them); unpacked 0xCB118 bytes, v1.1.0's 0xC62BC with eight more autoload blocks after
      * it (0x02231380 .. 0x02236EC8, past v1.1.0's added code and its buffers). Against v1.1.0's unpacked ARM9: the chart, the
      * 376 species words and the 211 item ids without an icon at v1.1.0's offsets byte for byte; the ITCM's
-     * two parts where v1.1.0's are (33 bytes of hooks in its code; 21 bytes of [ITCM_KEEP_ADDR]'s 12 KB window differ from v1.1.0's, which is kept from
- * this cart's own image), 31 bytes in retail's
+     * two parts where v1.1.0's are (33 bytes of hooks in its code; 21 bytes of [ITCM_KEEP_ADDR]'s 12 KB window differ from
+     * v1.1.0's, which is kept from this cart's own image), 31 bytes in retail's
      * part and 63 in the added code (calls redirected), and the buffers v1.1.0's ([ramShift] 0xD34: the only shift with code
      * words at all four, 29 of them, as in v1.1.0). Of its overlays 12, 36, 140, 165 (0xB40 longer), 167, 168, 186, 207 and
      * 287 changed, none within 16 bytes of an address the field read, the battle read or PC and FLY's jobs use. The machines
@@ -268,7 +268,7 @@ object BoundlessBlack2 {
 
     /** What [matches] goes by, for a cache of its answers (the library's): the last number goes up with a change to what
      * [BoundlessFinder] takes. */
-    val SUPPORT_STAMP: String get() = "boundless:${BUILDS.joinToString(",") { it.version }}:search1"
+    val SUPPORT_STAMP: String get() = "boundless:${BUILDS.joinToString(",") { it.version }}:search2"
 
     /** Builds the player's game kits describe (a kit's `[boundless]` table, GameKit.kt), looked at before [BUILDS]: a
      * kit naming the cart wins over the app's own row, like any kit for a game the app supports. Set by the activity when a

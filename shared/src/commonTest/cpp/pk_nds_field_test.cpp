@@ -243,6 +243,38 @@ void testGen4WildPinHealedAfterStateLoadWithNoPin() {
     CHECK(read16(table + 8) == 41u, "second Gen 4 pin didn't come out");
 }
 
+void testWildPinOverOtherVersionsSpecies() {
+    const PkNdsFieldGame* hg = pk_nds_field_game("IPKE", 0);
+    CHECK(hg != nullptr && hg->rateBytes, "expected HeartGold field game");
+    if (!hg) return;
+    clearMem();
+
+    const uint32_t fs = 0x02100000u, pm = 0x02101000u, parent = 0x02102000u, mapData = 0x02103000u, loc = 0x02104000u;
+    const uint32_t mapId = 42u;
+    write32(hg->fieldSystemPtr, fs);
+    write32(fs + hg->offProcessManager, pm);
+    write32(pm, parent);
+    write32(fs + hg->offRunningFieldMap, 1);
+    write32(fs + hg->offMapHeaderData, mapData);
+    write32(fs + hg->offLocation, loc);
+    write32(loc, mapId);
+    const uint32_t table = mapData + hg->offGrassRate;
+    pk_nds_field_reset_wild();
+    const int32_t quads[4] = { (int32_t) mapId, 20, 41, 165 };
+    pk_nds_field_set_other_version(quads, 1);
+
+    // The other version's species sits in the slot the pin checks: the pin still goes in, and the cart's own comes back.
+    write16(table + 20, 165u);
+    const uint32_t triples[3] = { 20u | 2u << 16 | 1u << 24, 41u, 63u };
+    pk_nds_field_set_wild_pin_writes((int) mapId, triples, 1);
+    pk_nds_field_state(hg, read32, write32, 0);
+    CHECK(pk_nds_field_wild_pin_state() == 2 && read16(table + 20) == 63u, "pin refused over the other version's species: %u", read16(table + 20));
+    pk_nds_field_set_other_version(nullptr, 0);
+    pk_nds_field_set_wild_pin_writes(-1, nullptr, 0);
+    pk_nds_field_state(hg, read32, write32, 0);
+    CHECK(read16(table + 20) == 41u, "the cart's species not back after the pin: %u", read16(table + 20));
+}
+
 void testGen5WildRatesRestoredAfterStateLoadResetOnSameZone() {
     const PkNdsFieldGame* black = pk_nds_field_game("IRBO", 0);
     CHECK(black != nullptr, "expected Black field game");
@@ -657,6 +689,7 @@ int main() {
     testGen5FullExpRestoredOnFreshCoreWhenOff();
     testGen4WildRatesRestoredAfterStateLoadResetOnSameMap();
     testGen4WildPinHealedAfterStateLoadWithNoPin();
+    testWildPinOverOtherVersionsSpecies();
     testGen5WildRatesRestoredAfterStateLoadResetOnSameZone();
     testGen4ActionCancelUnhooksArmedJobBeforeStateCapture();
     testDisarmLoadedRestoresArmedHookFromSavestateOnFreshCore();

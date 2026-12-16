@@ -4,6 +4,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /** Pokémon Emerald Ex v1.0.5: pokeemerald-expansion 1.8.2, its own config and names (gen_expansion_tables.py emerald_ex).
@@ -49,8 +50,9 @@ class EmeraldExDecodeTest {
     @Test
     fun `GUIDE - its trainers and wild tables, read from the ROM`() {
         activeGame = GameKind.EMERALD_EX
-        val rom = RomFileReader.load(RETAIL_ROM_DIR + "Pokemon Emerald Ex (1.0.5).gba") ?: return
-        PokedexSource.reader = rom
+        val rom = RomFileReader.load(RETAIL_ROM_DIR + "Pokemon Emerald Ex (v1.0.5).gba")
+        assumeTrue("no Emerald Ex ROM on this machine", rom != null)
+        PokedexSource.reader = rom!!
         val t = NATIVE_EMERALD_EX.guideTables!!
         assertTrue(guideTablesMatchRom(rom, t))
         assertEquals(GuideId.EMERALD_EX, guideId(GameKind.EMERALD_EX, t))
@@ -79,7 +81,9 @@ class EmeraldExDecodeTest {
      * from the field, a heal-location flight landing outside Petalburg's Pokemon Center with the controls free). */
     @Test
     fun `PC and FLY find their code`() {
-        val b = java.io.File(RETAIL_ROM_DIR + "Pokemon Emerald Ex (1.0.5).gba").takeIf { it.isFile }?.readBytes() ?: return
+        val f = java.io.File(RETAIL_ROM_DIR + "Pokemon Emerald Ex (v1.0.5).gba")
+        assumeTrue("no Emerald Ex ROM on this machine", f.isFile)
+        val b = f.readBytes()
         val read = { addr: Long, len: Int -> b.copyOfRange((addr - 0x08000000).toInt(), (addr - 0x08000000).toInt() + len) }
         val fns = fieldItemsForGame(GameKind.EMERALD_EX, "BPEE", 0)!!
         assertTrue(fieldItemCodeMatches(fns, read))

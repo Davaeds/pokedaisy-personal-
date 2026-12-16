@@ -46,7 +46,7 @@ FIRST_NATIONAL, LAST_NATIONAL = 650, 1025
 SAVE_CONTROL, GAME_SYSTEM = 0x0209A338, 0x021410F4
 BUFFERS = (0x02208804, 0x02208904, 0x0220B680, 0x0220B3E8)   # dex header, dex data, the two flag banks (v1.0's)
 SHIFT_REACH, MIN_REFS = 0x10000, 16
-ITCM, ITCM_KEEP, ITCM_KEEP_LEN = 0x01FF8000, 0x01FFC000, 0x2000
+ITCM, ITCM_KEEP, ITCM_KEEP_LEN = 0x01FF8000, 0x01FFC000, 0x3000
 
 ORDER = ("arm9Crc", "arm9Size", "arm9Offset", "chart", "newSpecies", "itemIconGaps", "itemIconGapCount", "newMachines",
          "machineCount", "machineStride", "itcmInArm9", "ramShift")
@@ -172,37 +172,60 @@ def item_gaps(d):
 
 
 def machine_lists(d):
+    """Every list that starts with the first added machine's record, (offset, records, stride): rising item ids, then past
+    HM07 (the last added item) the machines an add-on put after it, going on from the last TM."""
     out, at = [], -1
     while (at := d.find(struct.pack("<2H", *FIRST_MACHINE), at + 1)) >= 0:
         stride = next((k for k in range(4, 17, 2) if at + k + 2 <= len(d) and u16(d, at + k) == FIRST_MACHINE[0] + 1), None)
         if stride is None:
             continue
-        n = 1
+        n, last, hm = 1, FIRST_MACHINE[0], False
         while at + n * stride + 4 <= len(d):
             item, move = struct.unpack_from("<2H", d, at + n * stride)
-            if not u16(d, at + (n - 1) * stride) < item <= LAST_ITEM or not 0 < move < MOVES:
+            if not (item == last + 1 if hm else last < item <= LAST_ITEM) or not 0 < move < MOVES:
                 break
+            if item == LAST_ITEM:
+                hm = True
+            else:
+                last = item
             n += 1
         out.append((at, n, stride))
     return out
 
 
-def itcm_image(d, ram):
+def blocks(d, ram):
+    """The autoload list's blocks: (RAM address, size, where it sits in the unpacked ARM9)."""
     for o in range(0, 0x1000, 4):
         params = u32(d, o)
         if not ram < params < ram + len(d) - 0x20:
             continue
-        start, end, blocks = struct.unpack_from("<3I", d, params - ram)
-        if not (ram < start < end <= ram + len(d) and ram < blocks <= start and (end - start) % 16 == 0 and end - start < 0x400):
+        start, end, first = struct.unpack_from("<3I", d, params - ram)
+        if not (ram < start < end <= ram + len(d) and ram < first <= start and (end - start) % 16 == 0 and end - start < 0x400):
             continue
-        at = blocks - ram
+        out, at = [], first - ram
         for e in range(start - ram, end - ram, 16):
             address, size = struct.unpack_from("<2I", d, e)
-            if ITCM <= address <= ITCM_KEEP and address + size >= ITCM_KEEP + ITCM_KEEP_LEN:
-                return at - (address - ITCM)
+            out.append((address, size, at))
             at += size
-        break
+        return out
+    return []
+
+
+def itcm_image(loaded):
+    for address, size, at in loaded:
+        if ITCM <= address <= ITCM_KEEP and address + size >= ITCM_KEEP + ITCM_KEEP_LEN:
+            return at - (address - ITCM)
     raise NotFound("no ITCM block over the PC and FLY jobs' window")
+
+
+def machines(d, words, loaded):
+    """The machine list the code reads: the only one it points at (an add-on leaves the hack's own beside its longer copy)."""
+    lists = machine_lists(d)
+    at = {address + a - start: (a, n, k) for a, n, k in lists for address, size, start in loaded if start <= a < start + size}
+    read = [v for ram, v in at.items() if ram in words]
+    if len(read) != 1:
+        raise NotFound(f"the added machines: {len(lists)} lists, the code points at {len(read)}")
+    return read[0]
 
 
 def ram_shift(words):
@@ -232,11 +255,9 @@ def find(rom):
     fewest = NEW_ITEM_ICONS + 2 * (2 + LAST_ITEM - FIRST_ITEM + 1 - out["itemIconGapCount"])
     if not fewest <= icons <= fewest + ICON_SLACK:
         raise NotFound(f"{out['itemIconGapCount']} items without an icon, but {icons} members in /a/0/2/5 ({fewest} expected)")
-    lists = machine_lists(d)
-    if not lists or len({d[a:a + n * k] for a, n, k in lists}) != 1:
-        raise NotFound(f"the added machines: {len(lists)} lists" + (" that differ" if lists else ""))
-    out["newMachines"], out["machineCount"], out["machineStride"] = lists[0]
-    out["itcmInArm9"] = itcm_image(d, rom.ram)
+    loaded = blocks(d, rom.ram)
+    out["newMachines"], out["machineCount"], out["machineStride"] = machines(d, words, loaded)
+    out["itcmInArm9"] = itcm_image(loaded)
     at = out["itcmInArm9"] + ITCM_KEEP - ITCM
     if not 0 <= at <= len(d) - ITCM_KEEP_LEN:
         raise NotFound("the ITCM image isn't in the ARM9")
@@ -265,7 +286,7 @@ def app_builds():
     out = {}
     for version, crc, rest in re.findall(r'= Build\("([^"]+)", \w+, (0x[0-9A-F]+)L,([^)]*)\)', src):
         b = {"arm9Crc": int(crc, 16), "arm9Size": 0x900A4, "arm9Offset": 0x1D0DA000, "machineCount": 25, "machineStride": 6, "crcFrom": 0}
-        b.update({k: int(v.rstrip("L"), 0) for k, v in re.findall(r"(\w+) = (\w+)", rest)})
+        b.update({k: int(v.rstrip("L"), 0) for k, v in re.findall(r"(\w+) = (0x[0-9A-Fa-f]+L?|\d+L?)\b", rest)})
         out[version] = b
     return out
 

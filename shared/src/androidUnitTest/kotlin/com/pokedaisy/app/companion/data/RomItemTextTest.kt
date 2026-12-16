@@ -140,7 +140,7 @@ class RomItemTextTest {
         // Dreamstone Mysteries' REPEL, as its bag shows it, and its own LAB PACKAGE ("Just a bunch of notes and things.").
         Case("Pokemon Dreamstone Mysteries.gba", GameKind.DREAMSTONE, NATIVE_DREAMSTONE, mapOf(114 to "for 100 steps", 829 to "notes and things")),
         // Emerald Ex's REPEL and MACH BIKE (expansion 1.8.2's gItemsInfo, 0x3C-byte entries).
-        Case("Pokemon Emerald Ex (1.0.5).gba", GameKind.EMERALD_EX, NATIVE_EMERALD_EX, mapOf(114 to "for 100 steps", 707 to "folding bicycle")),
+        Case("Pokemon Emerald Ex (v1.0.5).gba", GameKind.EMERALD_EX, NATIVE_EMERALD_EX, mapOf(114 to "for 100 steps", 707 to "folding bicycle")),
     )
 
     /** What the Poller does on detecting [cfg]'s game: its table, or the vanilla one found by shape. */

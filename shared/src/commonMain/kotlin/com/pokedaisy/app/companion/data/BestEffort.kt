@@ -585,15 +585,15 @@ object BestEffort {
         class Saved(
             val game: GameKind, val lang: Char, val code: String, val sg12: Boolean, val am141: Boolean, val mm13: Boolean, val mm14: Boolean, val frHack: HackText?,
             val q084: Boolean, val emHack: HackText?, val er3: Boolean, val er5: Boolean, val tr3: Boolean,
-            val rh16: Boolean, val mo12: Boolean, val q1: Boolean, val rv: Boolean,
+            val rh16: Boolean, val mo12: Boolean, val q1: Boolean, val rv: Boolean, val ge116: Boolean,
         )
 
         fun save() = Saved(activeGame, romLanguage, romGameCode, soulGoldV12, amethystV141, mariomonV13, mariomonV14, fireRedHack, quetzalV084, emeraldHack,
-            eliteRedux265_3, eliteRedux265_5, teamRocketV3, rhythmV160, monomythV1_2, quetzalV1, rogueVanilla)
+            eliteRedux265_3, eliteRedux265_5, teamRocketV3, rhythmV160, monomythV1_2, quetzalV1, rogueVanilla, gen3EvolvedV1_1_6)
         fun restore(s: Saved) {
             activeGame = s.game; romLanguage = s.lang; romGameCode = s.code; soulGoldV12 = s.sg12; amethystV141 = s.am141
             mariomonV13 = s.mm13; mariomonV14 = s.mm14; fireRedHack = s.frHack; quetzalV084 = s.q084; emeraldHack = s.emHack; eliteRedux265_3 = s.er3
-            eliteRedux265_5 = s.er5; teamRocketV3 = s.tr3; rhythmV160 = s.rh16; monomythV1_2 = s.mo12; quetzalV1 = s.q1; rogueVanilla = s.rv
+            eliteRedux265_5 = s.er5; teamRocketV3 = s.tr3; rhythmV160 = s.rh16; monomythV1_2 = s.mo12; quetzalV1 = s.q1; rogueVanilla = s.rv; gen3EvolvedV1_1_6 = s.ge116
         }
         fun set(c: Candidate) {
             activeGame = c.kind
@@ -604,6 +604,7 @@ object BestEffort {
             amethystV141 = c.cfg === NATIVE_AMETHYST_V1_4_1 || c.cfg === NATIVE_AMETHYST_V1_4_3
             rhythmV160 = c.cfg === NATIVE_RHYTHM_V1_6_0
             monomythV1_2 = c.cfg === NATIVE_MONOMYTH_V1_2
+            gen3EvolvedV1_1_6 = c.cfg === NATIVE_GEN3_EVOLVED_V1_1_6
             quetzalV1 = c.cfg.quetzalV1
             fireRedHack = fireRedHackFor(c.cfg)
             emeraldHack = emeraldHackFor(c.cfg)

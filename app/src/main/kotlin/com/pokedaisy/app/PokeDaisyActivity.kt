@@ -2701,8 +2701,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override val companionButton get() =
             if (::sidePanel.isInitialized && sidePanel.enabled || dsBottom != null || dsOneScreen.value) Prefs(this@PokeDaisyActivity).companionButton else null
         override val companionButtonChoices get() =
+            // (picked in a DS game, it's still listed in the others: the picker marks the current choice)
             com.pokedaisy.app.companion.CompanionButton.entries.filter {
-                it != com.pokedaisy.app.companion.CompanionButton.BOTTOM_SCREEN_ONLY || romIsNds || romIs3ds
+                it != com.pokedaisy.app.companion.CompanionButton.BOTTOM_SCREEN_ONLY || romIsNds || romIs3ds || it == companionButton
             }
         override fun setCompanionButton(value: com.pokedaisy.app.companion.CompanionButton) {
             Prefs(this@PokeDaisyActivity).companionButton = value

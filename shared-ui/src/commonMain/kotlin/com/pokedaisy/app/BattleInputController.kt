@@ -519,7 +519,7 @@ class BattleInputController(
     /** The press that moves the party cursor from [slot] toward [want]: in a list, the shorter way round
      * ([count] mons, then CANCEL; DOWN and UP both wrap through it). In a [grid] (0 1 / 2 3 / 4 5): across to [want]'s
      * column, then along it - or along it first when there's no Pokémon beside [slot] (an odd party's last row). */
-    private fun cursorKey(grid: Boolean, slot: Int, want: Int, count: Int): Int = when {
+    internal fun cursorKey(grid: Boolean, slot: Int, want: Int, count: Int): Int = when {
         !grid -> listKey(slot, want, count, cancel = true)
         slot !in 0 until 6 -> CoreKey.UP     // CANCEL: back into the grid
         slot % 2 != want % 2 && (slot xor 1) < count -> if (want % 2 == 1) CoreKey.RIGHT else CoreKey.LEFT
@@ -527,14 +527,6 @@ class BattleInputController(
     }
 
     /** DOWN or UP, the shorter way from [slot] to [want] round a wrapping list of [count] mons (then CANCEL, with [cancel]). */
-    /** A two-column party grid (Ambrosia's): across first, then down or up a row at a time. */
-    private fun gridKey(slot: Int, want: Int): Int = when {
-        want % 2 > slot % 2 -> CoreKey.RIGHT
-        want % 2 < slot % 2 -> CoreKey.LEFT
-        want > slot -> CoreKey.DOWN
-        else -> CoreKey.UP
-    }
-
     private fun listKey(slot: Int, want: Int, count: Int, cancel: Boolean): Int {
         val ring = (0 until count) + (if (cancel) listOf(PARTY_MENU_CANCEL) else emptyList())
         val i = ring.indexOf(slot)
@@ -590,7 +582,7 @@ class BattleInputController(
                 } else if (switchPresses > MAX_CURSOR_PRESSES) {
                     endSwitchLocked("cursor didn't reach slot $want")
                 } else {
-                    pressGbLocked(if (gb.grid) gridKey(slot, want) else listKey(slot, want, party.size, gb.hasCancel))
+                    pressGbLocked(if (gb.grid) cursorKey(true, slot, want, party.size) else listKey(slot, want, party.size, gb.hasCancel))
                     waitFramesLocked(CURSOR_FRAMES)
                 }
             }

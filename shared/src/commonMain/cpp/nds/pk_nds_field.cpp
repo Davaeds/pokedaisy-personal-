@@ -386,6 +386,15 @@ static void rollOtherVersion(uint32_t (*read32)(uint32_t), void (*write32)(uint3
     }
 }
 
+// The loaded table's slots back to this game's own species (a pin going in checks them against the cart's: [pinField4]).
+static void ownVersionBack(uint32_t (*read32)(uint32_t), void (*write32)(uint32_t, uint32_t), uint32_t table, uint32_t map)
+{
+    auto it = otherSlots.find(map);
+    if (it == otherSlots.end()) return;
+    for (const OtherSlot& s : it->second)
+        if (read16(read32, table + s.offset) == s.other) write16(read32, write32, table + s.offset, s.own);
+}
+
 void pk_nds_field_set_rates(const int32_t* triples, int n)
 {
     cartRates.clear();
@@ -1270,6 +1279,8 @@ void pinField4(uint32_t (*read32)(uint32_t), void (*write32)(uint32_t, uint32_t)
     if (map != (uint32_t) pinReq.zone) { pinApplied = 0; return; }      // another map's table: nothing of ours in it
     if (pinApplied && table == pinTable && pinWritesIn(read32, table)) { pinState = PIN_IN; return; }
     pinApplied = 0;
+    // OTHER VERSION may have the other game's species in some of the slots: they're the cart's own again first.
+    if (!pinWritesIn(read32, table)) ownVersionBack(read32, write32, table, map);
     bool own = true;
     for (int i = 0; i < pinWriteCount && own; i++)
         own = !pinWrites[i].check || pinGet(read32, table + pinWrites[i].off, pinWrites[i].width) == pinWrites[i].orig;

@@ -6,13 +6,15 @@ package com.pokedaisy.app.companion.data
  * [BoundlessBlack2.Build] holds can be found again by what it is. scripts/boundless_kit.py is this search in Python (it
  * writes the build as a game kit): change them together.
  *
- * Everything must be found exactly once (or as byte for byte copies, the first read: the Definitive Edition over v1.1.0
- * keeps the machines twice) and agree with the rest of the cart, else [find] says no and the build stays not supported:
+ * Everything must be found exactly once and agree with the rest of the cart, else [find] says no and the build stays not
+ * supported:
  * - the chart: 324 bytes with the known chart's hash;
  * - the species words: the one place whose 376 words' numbers are 650 .. 1025, each once;
  * - the item ids without an icon: the longest rising run of added item ids, ending before any id past the last, its
  *   length what `/a/0/2/5`'s member count leaves ([ICON_SLACK]);
- * - the machines: the record of the first one, its stride where the next id follows, every move a move of the cart;
+ * - the machines: the record of the first one, its stride where the next id follows, every move a move of the cart, past
+ *   HM07 (the last added item) the ones an add-on put after it, going on from the last TM; of several lists the one the
+ *   code points at (the Definitive Editions leave the hack's own beside their longer copy);
  * - the ITCM image: the autoload list's block that covers [BoundlessBlack2.ITCM_KEEP_ADDR]'s window;
  * - the buffers' shift: the only one where the code points at all four buffers, [MIN_REFS] times at least (31 and 29 in the
  *   eight builds known; no other shift had all four);
@@ -77,13 +79,13 @@ internal object BoundlessFinder {
         val fewest = BoundlessBlack2.NEW_ITEM_ICONS + 2 * (2 + BoundlessBlack2.LAST_ITEM - BoundlessBlack2.LAST_RETAIL_ITEM - gapCount)
         if (icons !in fewest..fewest + ICON_SLACK) return no("$gapCount items without an icon, but $icons icon members")
 
+        val blocks = blocks(d, arm9.ramBase)
         val machines = machines(d)
-        val m = machines.firstOrNull() ?: return no("no machines")
-        if (machines.any { it.count != m.count || it.stride != m.stride || !same(d, it.at, m.at, m.count * m.stride) }) {
-            return no("the machines: ${machines.size} lists that differ")
-        }
+        if (machines.isEmpty()) return no("no machines")
+        val pointedAt = machines.filter { m -> blocks.any { m.at in it.at until it.at + it.size && (it.address + m.at - it.at).toInt() in words } }
+        val m = pointedAt.singleOrNull() ?: return no("the machines: ${machines.size} lists, the code points at ${pointedAt.size}")
 
-        val itcm = itcmImage(d, arm9.ramBase) ?: return no("no ITCM block over our jobs' window")
+        val itcm = itcmImage(blocks) ?: return no("no ITCM block over our jobs' window")
         if (itcm + (BoundlessBlack2.ITCM_KEEP_ADDR - 0x01FF8000) !in 0..d.size - BoundlessBlack2.ITCM_KEEP_LEN) return no("the ITCM image isn't in the ARM9")
         val shift = ramShift(words) ?: return no("the buffers: no shift, or more than one")
 
@@ -188,17 +190,21 @@ internal object BoundlessFinder {
 
     private class Machines(val at: Int, val count: Int, val stride: Int)
 
-    /** Every list that starts with the first added machine's record: its stride, and as many as go on rising. */
+    /** Every list that starts with the first added machine's record: its stride, and as many as go on rising,
+     * then past HM07 those going on from the last TM. */
     private fun machines(d: ByteArray): List<Machines> {
         val out = ArrayList<Machines>()
         for (at in 0..d.size - 4) {
             if (u16(d, at) != FIRST_MACHINE_ITEM || u16(d, at + 2) != FIRST_MACHINE_MOVE) continue
             val stride = (4..16 step 2).firstOrNull { at + it + 2 <= d.size && u16(d, at + it) == FIRST_MACHINE_ITEM + 1 } ?: continue
             var n = 1
+            var last = FIRST_MACHINE_ITEM
+            var hm = false
             while (at + n * stride + 4 <= d.size) {
                 val item = u16(d, at + n * stride)
                 val move = u16(d, at + n * stride + 2)
-                if (item <= u16(d, at + (n - 1) * stride) || item > BoundlessBlack2.LAST_ITEM || move !in 1 until MOVES) break
+                if (!(if (hm) item == last + 1 else item in last + 1..BoundlessBlack2.LAST_ITEM) || move !in 1 until MOVES) break
+                if (item == BoundlessBlack2.LAST_ITEM) hm = true else last = item
                 n++
             }
             out += Machines(at, n, stride)
@@ -206,10 +212,12 @@ internal object BoundlessFinder {
         return out
     }
 
-    /** Where 0x01FF8000 would sit in the unpacked ARM9 by the autoload block over [BoundlessBlack2.ITCM_KEEP_ADDR]'s window:
-     * the module params (crt0 points at them: the list's start and end, where its blocks begin) and its 16-byte entries
-     * (address, size, two more), the blocks one after another. */
-    private fun itcmImage(d: ByteArray, ram: Long): Int? {
+    /** A block the ARM9 loads: [size] bytes from [at] (unpacked) to the RAM address [address]. */
+    private class Block(val address: Long, val size: Long, val at: Long)
+
+    /** The autoload list's blocks: the module params (crt0 points at them: the list's start and end, where its blocks begin)
+     * and its 16-byte entries (address, size, two more), the blocks one after another. */
+    private fun blocks(d: ByteArray, ram: Long): List<Block> {
         val end = ram + d.size
         for (o in 0 until minOf(0x1000, d.size - 3) step 4) {
             val params = u32le(d, o)
@@ -219,17 +227,18 @@ internal object BoundlessFinder {
             val listEnd = u32le(d, p + 4)
             var from = u32le(d, p + 8) - ram
             if (list !in ram + 1 until listEnd || listEnd > end || from !in 1..list - ram || (listEnd - list) % 16 != 0L || listEnd - list >= 0x400) continue
-            for (e in (list - ram).toInt() until (listEnd - ram).toInt() step 16) {
-                val address = u32le(d, e)
-                val size = u32le(d, e + 4)
-                if (address <= BoundlessBlack2.ITCM_KEEP_ADDR && address >= 0x01FF8000 &&
-                    address + size >= BoundlessBlack2.ITCM_KEEP_ADDR + BoundlessBlack2.ITCM_KEEP_LEN) return (from - (address - 0x01FF8000)).toInt()
-                from += size
+            return ((list - ram).toInt() until (listEnd - ram).toInt() step 16).map { e ->
+                Block(u32le(d, e), u32le(d, e + 4), from).also { from += it.size }
             }
-            return null
         }
-        return null
+        return emptyList()
     }
+
+    /** Where 0x01FF8000 would sit in the unpacked ARM9 by the block over [BoundlessBlack2.ITCM_KEEP_ADDR]'s window. */
+    private fun itcmImage(blocks: List<Block>): Int? = blocks.firstOrNull {
+        it.address in 0x01FF8000..BoundlessBlack2.ITCM_KEEP_ADDR &&
+            it.address + it.size >= BoundlessBlack2.ITCM_KEEP_ADDR + BoundlessBlack2.ITCM_KEEP_LEN
+    }?.let { (it.at - (it.address - 0x01FF8000)).toInt() }
 
     /** How far the added code's buffers sit past v1.0's: the only shift with words at all four. */
     private fun ramShift(words: IntArray): Int? {
@@ -251,7 +260,6 @@ internal object BoundlessFinder {
         return found
     }
 
-    private fun same(d: ByteArray, a: Int, b: Int, n: Int): Boolean = (0 until n).all { d[a + it] == d[b + it] }
     private fun u16(b: ByteArray, o: Int) = (b[o].toInt() and 0xFF) or ((b[o + 1].toInt() and 0xFF) shl 8)
     private fun i32(b: ByteArray, o: Int) = u16(b, o) or (u16(b, o + 2) shl 16)
     private fun Int.hex() = "0x" + toString(16)

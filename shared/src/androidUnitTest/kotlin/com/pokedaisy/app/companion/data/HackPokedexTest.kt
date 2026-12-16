@@ -669,7 +669,7 @@ class HackPokedexTest {
 
     /** Emerald Ex (expansion 1.8.2): its own regional list (479, the Hoenn starters first), 1.8.2's gSpeciesInfo offsets. */
     @Test
-    fun `Emerald Ex entries and its regional order`() = roms("Pokemon Emerald Ex (1.0.5).gba", GameKind.EMERALD_EX, POKEDEX_EMERALD_EX) { t ->
+    fun `Emerald Ex entries and its regional order`() = roms("Pokemon Emerald Ex (v1.0.5).gba", GameKind.EMERALD_EX, POKEDEX_EMERALD_EX) { t ->
         val order = PokedexSource.regionalOrder(t)!!
         assertEquals(479, order.size)
         assertEquals(252, order.first())

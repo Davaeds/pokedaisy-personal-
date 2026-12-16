@@ -101,7 +101,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Celia's Stupid Romhack | 1.1.4 | ✅ | ✅ | ✅ | ✅ | — | — | — | ✅ | ✅ | ✅ | — | ✅ ¹⁵ | — | — | — | — | ✅ | — |
 | Dreamstone Mysteries | the one release | ✅ ⁹⁶ | ✅ | ✅ | ✅ | — | ✅ ²² | — | ✅ ²² | ✅ ²² | ✅ ²² | ✅ ²² | — | — | ✅ ²² | — | — | ✅ | — |
 | Elite Redux | 2.65.3b, 2.65.4.1b, 2.65.5.2b | ✅ | ✅ ¹⁰ | ✅ ¹⁰ | ✅ | — | — | — | ✅ ¹⁰ | ✅ ¹⁰ | ✅ ¹⁰ | — ¹⁰ | n/a ¹⁵ | — | ✅ ¹⁹ (not 2.65.5.2b) | — | — | ✅ | — |
-| Emerald Ex | 1.0.5 | ✅ ¹¹⁶ | ✅ | ✅ ¹¹⁶ | ✅ ¹¹⁶ | — ¹¹⁶ | ✅ ¹¹⁶ | — | ✅ | ✅ | ✅ ¹¹⁶ | ✅ ¹¹⁶ | ✅ ¹⁵ | — | ✅ ¹⁹ | — | — | ✅ | — |
+| Emerald Ex | 1.0.5 | ✅ ¹¹⁶ | ✅ | ✅ ¹¹⁶ | ✅ ¹¹⁶ | — ¹¹⁶ | ✅ ¹¹⁶ | — | ✅ | ✅ | ✅ ¹¹⁶ | ✅ ¹¹⁶ | ✅ ¹⁵ | — | — ¹¹⁶ | — | — | ✅ | — |
 | Emerald Imperium | 1.3.1 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁶ | ✅ ¹⁸ | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
 | Emerald Kaizo | 2.0 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ⁴ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | ✅ | ✅ | ✅ | — |
 | Emerald Legacy | 1.1.4 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | ✅ ³³ | ✅ ³³ | ✅ | — |
@@ -2290,8 +2290,8 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     an unvisited town refused). No FREE FLIGHT or scenic FLY (their tables aren't mapped), no bag USE / GIVE / TAKE.
     REUSABLE TMS, NO HMS NEEDED, EXP SHARE (the game divides) and LOW HP BEEP are found by their code (`ReusableTmsTest`,
     `HmFreeTest`, `ExpShareTest`), not replayed. N/A: INSTANT TEXT (the expansion before 1.14), FIELD POISON, ALWAYS CATCH,
-    LEVEL CAP (no NEXT BOSS: its sixteen gym leaders' order isn't known). SHINY ODDS takes the expansion's default odds, not
-    checked against this build.
+    LEVEL CAP (no NEXT BOSS: its sixteen gym leaders' order isn't known). No SHINY ODDS: its shiny rule
+    hasn't been measured (`ShinyOdds.HACK_SHINY_BELOW` goes by hash).
 117. Emerald Rogue v2.2.1-Vanilla (2026-12-15, `NATIVE_EMERALD_ROGUE_VANILLA`, `rogueVanilla`): the build of Rogue on plain
     pokeemerald, not the expansion, so Gen 3's 386 species, retail's moves and types with Rogue's 21 moves (taken from its
     Revised move table: the Mainline one keeps them as placeholders) and its own items from 377. Every RAM global moved from

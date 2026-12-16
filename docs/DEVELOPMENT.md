@@ -591,6 +591,9 @@ make the same ROM.
   the egg's from EggIcon (13:7F76).
 - EXPAND: Crystal's rebuild with its own addresses, but its LoadMetatiles has pokecrystal's 128-block wrap fixed (`gbBlocks256` in
   `pk_wide_gb.c`): masked like Crystal's, its outdoor maps scored 600-790 and fell back to the ambient edges. 18 map objects, read as 16.
+- Its own shiny and gender rules off the DVs (`Gen2DvRules.AMBROSIA`, read in the cart: CheckShininess 02:4A10, GetGender
+  14:4827): shiny is Defense 12 or 13 with Speed 15 and Crystal's Attack values, Special not looked at; the ratio is held against
+  the DVs' lowest bits (Special's and Attack's turned over).
 - Checked headless (fixtures `ambrosia`, `ambrosia_battle`: a new game played to New Bark Town, the save in RetroArch's saves; the battle a
   `loadwildmon` script queued through wMapReentryScript): EXPAND exact on 1,504 of 1,504 walking frames (the player's room, New Bark Town,
   toward Route 29); PC (Bill's PC menu) and FLY (to Viridian City) through the queued scripts; STEADY's park at 0x2954, PlayMusic 0x3C35, a
@@ -5042,7 +5045,8 @@ counts raised to match. Read from the cart in `BoundlessBlack2Test`, and played 
 the kit's builds, then `BUILDS`, then looks the tables up in the cart itself, since every build so far moved them and nothing
 else. All of it or nothing: the chart by its hash, the species words (the one place whose 376 words are the numbers 650 ..
 1025, each once), the item ids without an icon (the longest rising run; `/a/0/2/5`'s member count must agree), the machines by
-the first one's record (copies only when byte for byte equal: the v1.1.0 Definitive Edition has two), the ITCM image from the
+the first one's record, of several lists the one the code points at (both Definitive Editions leave the hack's own list beside
+their longer copy, whose added TMs come after HM07), the ITCM image from the
 autoload list's block over 0x01FFC000, the buffers' shift (the only one where the code points at all four), and as many
 personal records, items and moves as the known builds (1547 / 1179 / 920). Anything else is logged and stays NOT SUPPORTED.
 All eight known builds come out as their rows with `BUILDS` left out (`BoundlessFinderTest`, which also breaks each table in turn). PC and FLY go by `DsRetailCode`'s CALLS windows of

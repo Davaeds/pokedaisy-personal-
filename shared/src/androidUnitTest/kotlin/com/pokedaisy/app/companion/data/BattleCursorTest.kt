@@ -19,6 +19,8 @@ class BattleCursorTest {
 
     @Test
     fun `the hacks checked headless sit on FIGHT at their action menus`() {
+        val here = FixtureMemoryReader.keys().toSet()
+        org.junit.Assume.assumeTrue("no battle fixtures", "unbound_battle" in here)
         // Unbound keeps FireRed's cursors (CFRU's EWRAM is FireRed's); SoulGold's are its own, the same in every build.
         listOf("unbound_battle" to NATIVE_UNBOUND, "soulgold_battle" to NATIVE_SOULGOLD, "soulgold_v12_battle" to NATIVE_SOULGOLD_V1_2,
             "soulgold_v12b_battle" to NATIVE_SOULGOLD_V1_2B, "soulgold_v12c_battle" to NATIVE_SOULGOLD_V1_2C,
@@ -75,7 +77,7 @@ class BattleCursorTest {
             "epsilon_emerald_v1_0_3_battle" to NATIVE_EPSILON_EMERALD_V1_0_3,
             "epsilon_emerald_v1_0_4_battle" to NATIVE_EPSILON_EMERALD_V1_0_4,
             "epsilon_emerald_v1_0_5_battle" to NATIVE_EPSILON_EMERALD_V1_0_5,
-        ).forEach { (fixture, cfg) ->
+        ).filter { (fixture) -> fixture in here }.forEach { (fixture, cfg) ->   // (one not on this machine skips only itself)
             val ram = FixtureMemoryReader.load(fixture)
             assertEquals(fixture, 0, ram.readCoreMemory(cfg.actionCursor, 1)[0].toInt())
             assertTrue(fixture, (ram.readCoreMemory(cfg.moveCursor, 1)[0].toInt() and 0xFF) in 0..3)
