@@ -2954,7 +2954,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             screenOverlay = { PerformanceContent() },
             editorOverlay = { touchEditor.Content() },
             pictureOverlay = { if (keyCaptureShown) com.pokedaisy.app.companion.ui.KeyCapturePopup(keyCapture) },
-            message = { hudMessage.value?.let { com.pokedaisy.app.companion.ui.AppMessage(it) } },
+            message = { hudMessage.value?.let { com.pokedaisy.app.companion.ui.AppMessage(it, overGame = true) } },
             onPicture = {
                 fieldHudBounds = it
                 val controls = root.frames?.controls ?: androidx.compose.ui.geometry.Rect.Zero
