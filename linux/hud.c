@@ -603,17 +603,17 @@ static void hp_bar(struct hud *u, int x, int y, int w, int hp, int maxHp) {
     f = 1;
   if (f > inner)
     f = inner;
-  uint32_t top = 0x70F8A8, main = 0x18C020;
+  uint32_t top = 0x70F8A8, fill = 0x18C020;
   if (p) {
     struct pd_hp_band band = maxHp <= 0 || hp * 2 > maxHp ? p->hpGreen : hp * 5 > maxHp ? p->hpYellow : p->hpRed;
     top = band.top;
-    main = band.main;
+    fill = band.main;
   } else if (maxHp > 0 && hp * 2 <= maxHp) {
     top = hp * 5 > maxHp ? 0xF8E038 : 0xF85838;
-    main = hp * 5 > maxHp ? 0xC8A808 : 0xA84048;
+    fill = hp * 5 > maxHp ? 0xC8A808 : 0xA84048;
   }
   pd_fill(c, x + 1, y + 1, f, 1, top);
-  pd_fill(c, x + 1, y + 2, f, 2, main);
+  pd_fill(c, x + 1, y + 2, f, 2, fill);
 }
 
 // The status chip over an icon's top (HudStatusChip): the party tab's colours.
