@@ -213,10 +213,22 @@ class LibraryActivity : ComponentActivity() {
 
     /** The library's window first has the focus: the D-pad starts on the games, not on the header (the user's call, 2026-12-17). */
     private var opened = false
+    /** [dispatchKeyEvent] is at work: it places the focus itself as it leaves touch mode. */
+    private var inKeyDispatch = false
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus && !opened) { opened = true; libraryFocus.toGames() }
+        if (hasFocus && !opened) {
+            opened = true
+            // With buttons there, out of touch mode at once: the game's focus ring shows, and the first press moves on
+            // from it. Android keeps the press that leaves touch mode to itself, focusing whatever comes first (the rail).
+            if (Controllers.anyConnected()) leaveTouchMode(this)
+            libraryFocus.toGames()
+            // Left by such a press later on (the app came back untouched): onto the games, after Android's pick.
+            onTouchModeLeft(this, wanted = { !inKeyDispatch && !libraryFocus.inside }) {
+                if (setup == null && !libraryDialogOpen && !launcherOn) libraryFocus.land()
+            }
+        }
     }
 
     private val pickPatch = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -2377,6 +2389,11 @@ class LibraryActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        inKeyDispatch = true
+        try { return takeKey(event) } finally { inKeyDispatch = false }
+    }
+
+    private fun takeKey(event: KeyEvent): Boolean {
         // A game being got ready ([GameLoadingCover]): no key acts until it starts.
         if (preparing != null) return true
         // Setup's GAME BUTTONS row waiting for a button: every key is its, before the launcher, the windows or the focus.
