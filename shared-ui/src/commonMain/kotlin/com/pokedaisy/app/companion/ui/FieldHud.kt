@@ -1500,8 +1500,21 @@ internal fun HudMonIcon(mon: MonView, size: Dp, u: Dp, tag: Boolean = true, pict
  * party slot's bigger pixel, and at the HUD's the letters' last row and shadow were cut off.
  */
 @Composable
-internal fun HudStatusChip(status: String, u: Dp, m: GbaTextMetrics) {
+internal fun HudStatusChip(status: String, u: Dp, m: GbaTextMetrics, /** Its box close round the letters: a row with no room for it. */ low: Boolean = false) {
     val color = if (status == "FNT") Color(0xFF6B6B6B) else com.pokedaisy.app.companion.ui.theme.AppColors.statusColor(status)
+    if (low) {
+        Box(
+            Modifier.drawBehind {
+                // (In the font's pixels, not the screen's: a tag's letters are smaller than them on most screens.)
+                val px = m.fontPixel
+                val h = size.height - 5 * px
+                drawPixelRoundRect(androidx.compose.ui.graphics.lerp(color, Color.Black, 0.35f), Offset(0f, 3 * px), Size(size.width, h), radius = 2 * px, step = px)
+                drawPixelRoundRect(color, Offset(px, 4 * px), Size(size.width - 2 * px, h - 2 * px), radius = px, step = px)
+            }.padding(horizontal = u * 4),
+            contentAlignment = Alignment.Center,
+        ) { GbaText(status, Color.White, androidx.compose.ui.graphics.lerp(color, Color.Black, 0.5f), m) }
+        return
+    }
     Box(
         Modifier
             .background(androidx.compose.ui.graphics.lerp(color, Color.Black, 0.35f), PixelRoundedShape(u * 2))
@@ -1514,18 +1527,23 @@ internal fun HudStatusChip(status: String, u: Dp, m: GbaTextMetrics) {
 
 /** The party menu's HP bar in the running game's colours, without the "HP" label. */
 @Composable
-internal fun HudHpBar(hp: Int, maxHp: Int, modifier: Modifier) {
+internal fun HudHpBar(hp: Int, maxHp: Int, modifier: Modifier, /** Three GBA pixels tall, its colour one of them. */ thin: Boolean = false) {
     val p = partyPaletteFor(activeGame)
     val u = with(LocalDensity.current) { gbaPixelPx() }
     Canvas(modifier) {
         val w = size.width
-        drawPixelRoundRect(p.hpFrame, Offset.Zero, Size(w, 5 * u), radius = u, step = u)
+        drawPixelRoundRect(p.hpFrame, Offset.Zero, Size(w, (if (thin) 3 else 5) * u), radius = u, step = u)
         val inner = w - 2 * u
         val fill = if (maxHp > 0) (kotlin.math.floor(inner / u * hp.coerceIn(0, maxHp) / maxHp) * u).coerceAtLeast(if (hp > 0) u else 0f) else 0f
         val c = when {
             maxHp <= 0 || hp * 2 > maxHp -> p.hpGreen
             hp * 5 > maxHp -> p.hpYellow
             else -> p.hpRed
+        }
+        if (thin) {
+            drawRect(p.hpEmpty.main, Offset(u, u), Size(inner, u))
+            if (fill > 0f) drawRect(c.main, Offset(u, u), Size(fill, u))
+            return@Canvas
         }
         drawRect(p.hpEmpty.top, Offset(u, u), Size(inner, u))
         drawRect(p.hpEmpty.main, Offset(u, 2 * u), Size(inner, 2 * u))

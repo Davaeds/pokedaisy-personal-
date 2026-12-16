@@ -164,6 +164,8 @@ class DualScreenPresentation(
             gamePick: com.pokedaisy.app.companion.GamePickActions? = null,
             shareBestEffort: com.pokedaisy.app.companion.data.BestEffortSharing? = null,
             topStrip: (@androidx.compose.runtime.Composable () -> Unit)? = null,
+            /** The QUICK MENU's actions, for HOME's shortcuts. */
+            quickActions: com.pokedaisy.app.companion.ui.QuickActions? = null,
             /** The game's buttons, while they steer this companion (X on the field: [focus]). */
             keys: com.pokedaisy.app.companion.ui.CompanionKeys? = null,
             /** True while the game's buttons are this companion's ([CompanionFocusHost]). */
@@ -186,7 +188,7 @@ class DualScreenPresentation(
                             initialSettingsRow = if (ended > 0) "CUSTOMIZE" else initialSettingsRow,
                             back = back, keys = keys, clickSound = clickSound, achievements = achievements, statusBar = statusBar,
                             itemUse = itemUse, fly = fly, askForSupport = askForSupport, gamePick = gamePick,
-                            shareBestEffort = shareBestEffort, topStrip = topStrip,
+                            shareBestEffort = shareBestEffort, topStrip = topStrip, quickActions = quickActions,
                         )
                     }
                 }

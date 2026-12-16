@@ -3017,3 +3017,10 @@ object SampleCompanion {
 }
 private const val FR_ROM = "Pokemon - FireRed Version (USA, Europe) (Rev 1).gba"
 private const val EM_ROM = "Pokemon - Emerald Version (USA, Europe).gba"
+
+/** [block] with the HOME tab there (the tests' build leaves it out, and the companion opens on PARTY then). */
+internal fun withHomeTab(block: () -> Unit) {
+    val was = com.pokedaisy.app.companion.FlaggedFeatures.homeTab
+    com.pokedaisy.app.companion.FlaggedFeatures.homeTab = true
+    try { block() } finally { com.pokedaisy.app.companion.FlaggedFeatures.homeTab = was }
+}

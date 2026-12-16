@@ -1549,7 +1549,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             ::handleHotkey, { showHud(it) }, active = { ::engine.isInitialized && !isDestroyed },
             // HEAL: the party's bars filling up (HealedAnimation), not a notice.
             healed = { before -> healShow.value = com.pokedaisy.app.companion.ui.HealShow(before) },
-            registeredItems = ::registeredItems, flash = { fieldFlash },
+            registeredItems = ::registeredItems, flash = { fieldFlash }, leave = ::closeCompanionWindow,
             extra = object : com.pokedaisy.app.companion.ui.QuickActions {
                 override fun offered(action: com.pokedaisy.app.companion.QuickAction) = when (action) {
                     com.pokedaisy.app.companion.QuickAction.FLIGHT -> flightSupport() != null
@@ -2973,13 +2973,13 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // A DS game's touch screen is on the stage held sideways (DS LAYOUT), so the panel is the companion alone.
         sidePanel = SidePanel(root, Prefs(this), panelBack, panelKeys, playClick, onWindow = ::onCompanionWindow, companion = {
             val snap by telemetry.snapshot.collectAsState()
-            CompanionScreen(snap, stateSlots, companionSettings, battleInput, back = panelBack, keys = panelKeys, clickSound = playClick, achievements = RetroAchievements, statusBar = companionStatusBar, itemUse = itemUse, fly = flyAction, askForSupport = askForSupport, gamePick = gamePick, shareBestEffort = shareBestEffort)
+            CompanionScreen(snap, stateSlots, companionSettings, battleInput, back = panelBack, keys = panelKeys, clickSound = playClick, achievements = RetroAchievements, statusBar = companionStatusBar, itemUse = itemUse, fly = flyAction, askForSupport = askForSupport, gamePick = gamePick, shareBestEffort = shareBestEffort, quickActions = quickActions)
         })
         portraitPanel = PortraitPanel(root, Prefs(this), portraitBack) {
             dsOrCompanion {
                 val snap by telemetry.snapshot.collectAsState()
                 CompanionFocusHost(bottomFocus.value, bottomKeys) {
-                    CompanionScreen(snap, stateSlots, companionSettings, battleInput, back = portraitBack, keys = bottomKeys, clickSound = playClick, achievements = RetroAchievements, statusBar = companionStatusBar, itemUse = itemUse, fly = flyAction, askForSupport = askForSupport, gamePick = gamePick, shareBestEffort = shareBestEffort)
+                    CompanionScreen(snap, stateSlots, companionSettings, battleInput, back = portraitBack, keys = bottomKeys, clickSound = playClick, achievements = RetroAchievements, statusBar = companionStatusBar, itemUse = itemUse, fly = flyAction, askForSupport = askForSupport, gamePick = gamePick, shareBestEffort = shareBestEffort, quickActions = quickActions)
                 }
             }
         }
@@ -4641,13 +4641,13 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 else if (twoScreenGame) dsBottomHost(ctx) {
                     DualScreenPresentation.companionView(
                         ctx, telemetry, stateSlots, companionSettings, battleInput, companionBack, playClick, RetroAchievements,
-                        initialTab = companionStartTab, initialSettingsRow = companionStartRow, statusBar = companionStatusBar, itemUse = itemUse, fly = flyAction, askForSupport = askForSupport, gamePick = gamePick, shareBestEffort = shareBestEffort,
+                        initialTab = companionStartTab, initialSettingsRow = companionStartRow, statusBar = companionStatusBar, itemUse = itemUse, fly = flyAction, askForSupport = askForSupport, gamePick = gamePick, shareBestEffort = shareBestEffort, quickActions = quickActions,
                         keys = bottomKeys, focus = { bottomFocus.value },
                     )
                 }
                 else DualScreenPresentation.companionView(
                     ctx, telemetry, stateSlots, companionSettings, battleInput, companionBack, playClick, RetroAchievements,
-                    initialTab = companionStartTab, initialSettingsRow = companionStartRow, statusBar = companionStatusBar, itemUse = itemUse, fly = flyAction, askForSupport = askForSupport, gamePick = gamePick, shareBestEffort = shareBestEffort,
+                    initialTab = companionStartTab, initialSettingsRow = companionStartRow, statusBar = companionStatusBar, itemUse = itemUse, fly = flyAction, askForSupport = askForSupport, gamePick = gamePick, shareBestEffort = shareBestEffort, quickActions = quickActions,
                     keys = bottomKeys, focus = { bottomFocus.value },
                 )
             }.also { p ->
@@ -4943,7 +4943,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val companion = {
             DualScreenPresentation.companionView(
                 this, telemetry, stateSlots, companionSettings, battleInput, companionBack, playClick, RetroAchievements,
-                initialTab = companionStartTab, initialSettingsRow = companionStartRow, statusBar = companionStatusBar, itemUse = itemUse, fly = flyAction, askForSupport = askForSupport, gamePick = gamePick, shareBestEffort = shareBestEffort,
+                initialTab = companionStartTab, initialSettingsRow = companionStartRow, statusBar = companionStatusBar, itemUse = itemUse, fly = flyAction, askForSupport = askForSupport, gamePick = gamePick, shareBestEffort = shareBestEffort, quickActions = quickActions,
                 keys = bottomKeys.takeIf { !twoScreenGame }, focus = { bottomFocus.value },
             )
         }
@@ -7837,7 +7837,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         return ComposeView(this).apply {
             setContent {
                 val snap by telemetry.snapshot.collectAsState()
-                CompanionScreen(snap, stateSlots, companionSettings, battleInput, back = mirrorBack, clickSound = playClick, achievements = RetroAchievements, statusBar = companionStatusBar, itemUse = itemUse, fly = flyAction, askForSupport = askForSupport, gamePick = gamePick, shareBestEffort = shareBestEffort)
+                CompanionScreen(snap, stateSlots, companionSettings, battleInput, back = mirrorBack, clickSound = playClick, achievements = RetroAchievements, statusBar = companionStatusBar, itemUse = itemUse, fly = flyAction, askForSupport = askForSupport, gamePick = gamePick, shareBestEffort = shareBestEffort, quickActions = quickActions)
             }
         }
     }

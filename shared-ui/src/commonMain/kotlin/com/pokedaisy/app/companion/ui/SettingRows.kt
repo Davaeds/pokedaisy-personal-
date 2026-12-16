@@ -229,7 +229,7 @@ val SETTING_KEYWORDS: Map<String, String> = mapOf(
     "SAVE STATES" to "states folder screenshots pictures thumbnails by game slots resume move sd card",
     "3DS DATA" to "3ds folder saves azahar citra sd card sdmc nand main file share move pkforge storage android data",
     "TAB BAR" to "tabs layout bar order",
-    "HOME TAB" to "home dashboard overview shortcuts cards widgets start page",
+    "HOME TAB" to "home dashboard overview shortcuts cards widgets start page edit customize pc wild encounters fast forward quick actions party rows",
     "BATTLE HINTS" to "suggestions recommendations best move tips",
     "GUIDE HINTS" to "guide hint answer answers spoiler reveal tap twice straight away show answer walkthrough",
     "MAP OPENS ON" to "area map region map town map cave map building map default start first",

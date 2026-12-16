@@ -265,6 +265,7 @@ object PokeDaisyHost {
                 active = { game === current && game?.isRunning == true && !currentRuntime.blocked },
                 healed = { before -> onMain { healShow = com.pokedaisy.app.companion.ui.HealShow(before) } },
                 registeredItems = { currentRuntime.registeredItems }, flash = { flash },
+                leave = { onMain { if (panels.state.side.windowOpen) panels.state.hide() } },
                 extra = object : com.pokedaisy.app.companion.ui.QuickActions {
                     override fun offered(action: com.pokedaisy.app.companion.QuickAction) =
                         action == com.pokedaisy.app.companion.QuickAction.COMPANION && !panels.portrait && panels.state.side.book == null ||
@@ -306,7 +307,7 @@ object PokeDaisyHost {
                     panels.Content(
                         gameContent = { UIKitViewController(factory = { current }, modifier = Modifier.fillMaxSize(),
                             properties = UIKitInteropProperties(interactionMode = null)) },
-                        companion = { Companion(panels, statusBar.takeIf { currentSettings?.statusBar == true && currentSettings.statusBarOnCompanion }) },
+                        companion = { Companion(panels, quickActions, statusBar.takeIf { currentSettings?.statusBar == true && currentSettings.statusBarOnCompanion }) },
                         statusBar = statusBar.takeIf { currentSettings?.statusBar == true && !currentSettings.statusBarOnCompanion },
                         dsBattleOverlay = {
                             if (nds) {
@@ -464,7 +465,7 @@ object PokeDaisyHost {
     }
 
     @Composable
-    private fun Companion(panels: IosGameScreen, statusBar: (@Composable () -> Unit)?) {
+    private fun Companion(panels: IosGameScreen, quickActions: com.pokedaisy.app.companion.ui.QuickActions?, statusBar: (@Composable () -> Unit)?) {
         val snapshot by telemetry.snapshot.collectAsState()
         val romPath = activeRomPath
         val askForSupport = remember(romPath) {
@@ -483,7 +484,7 @@ object PokeDaisyHost {
         Box(Modifier.fillMaxSize()) {
             CompanionScreen(snapshot, slots = slots, settings = settings, battleInput = companionBattleInput, gamePick = telemetry.gamePick,
                 back = panels.back, keys = panels.keys, clickSound = ::playGameClick, achievements = IosAchievements.session, statusBar = statusBar, itemUse = items, fly = fly,
-                askForSupport = askForSupport, shareBestEffort = shareBestEffort)
+                askForSupport = askForSupport, shareBestEffort = shareBestEffort, quickActions = quickActions)
             stateError?.let { message ->
                 OptionConfirm(tr("SAVE STATES"), message, tr("OK"), rememberGbaTextMetrics(),
                     onConfirm = { stateError = null }, onDismiss = { stateError = null }, cancelLabel = null)
