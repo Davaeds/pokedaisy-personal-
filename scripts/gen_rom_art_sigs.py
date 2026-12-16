@@ -98,7 +98,7 @@ UNBOUND_PIC_TABLE = 0x23957C
 UNBOUND_PAL_TABLE = 0x239A1C
 
 
-# A hack edited in place over Sapphire rev 1 that redrew the card's front pics: his palette changed in place,
+# Royal Sapphire (Sapphire rev 1 edited in place) redrew the card's front pics: his palette changed in place,
 # her picture repointed and her palette changed in place. Read through Sapphire rev 1's trainer pic tables
 # (gTrainerFrontPicTable 0x1EC4E4 / gTrainerFrontPicPaletteTable 0x1EC77C, Brendan 0, May 1).
 ROYAL_SAPPHIRE_ROM = GBA_DIR + "Pokemon Royal Sapphire (v1.7).gba"
