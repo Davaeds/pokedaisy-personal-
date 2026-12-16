@@ -68,6 +68,10 @@ class PictureWatchTest {
     @Test
     fun aDsMenuPageMayLeaveItsTopScreenPlain() {
         assertTrue(PictureWatch.plainTopPage(0x8A03))
+        // HeartGold's main menu, waiting for CONTINUE; the overworld and a battle gone one colour still count as stuck.
+        assertTrue(PictureWatch.plainTopPage(0x8801))
+        assertFalse(PictureWatch.plainTopPage(0x8981))
+        assertFalse(PictureWatch.plainTopPage(0x8805))
         assertFalse(PictureWatch.plainTopPage(0x18A03))
         assertFalse(PictureWatch.plainTopPage(0x0))
     }

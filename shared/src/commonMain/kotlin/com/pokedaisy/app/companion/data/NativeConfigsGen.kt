@@ -7235,6 +7235,13 @@ val NATIVE_UNBOUND_WITH_DEX = NATIVE_UNBOUND.copy(
     // MISSIONS: the Mission Log (gamedata/gen3/records/missions.toml, scripts/gen_unbound_missions.py; the French / Italian /
     // Spanish builds keep it at English's addresses, their words in place). Checked headless against the game's own log.
     missions = MISSIONS_UNBOUND,
+    // FOE TEAM and SUGGESTIONS against the next foe: FireRed rev 1's addresses (rev 0's config has none), checked headless in
+    // a battle with its own trainer 9 (RENEE, three Pokémon): gEnemyParty holds her gTrainers party in order, and as her first
+    // faints monToSwitchIntoId[1] goes 6 -> 1 before the send-out, gBattlerPartyIndexes[1] 0 -> 1 with it.
+    enemyParty = 0x0202402CL,
+    battlerPartyIndexes = 0x02023BCEL,
+    battleStructPtr = 0x02023FE8L,
+    monToSwitchIntoOff = 0x5C,
 )
 
 // Pokémon Unbound v2.1.1.1 FR - a French fan translation of the same release (32 MB, sha1

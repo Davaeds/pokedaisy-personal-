@@ -21,6 +21,7 @@ import com.pokedaisy.app.companion.ui.TouchGeometry
 import com.pokedaisy.app.companion.ui.TouchHitModel
 import com.pokedaisy.app.companion.ui.TouchHits
 import com.pokedaisy.app.companion.ui.TouchPressTracker
+import com.pokedaisy.app.companion.ui.startsOnStick
 import com.pokedaisy.app.companion.ui.touchHits
 import com.pokedaisy.app.companion.ui.excludeTouchRegions
 import androidx.compose.ui.unit.IntRect
@@ -91,11 +92,15 @@ class TouchInputWindows(private val anchor: View, private val tracker: TouchPres
     private var on = false
     private val xs = FloatArray(MAX_FINGERS)
     private val ys = FloatArray(MAX_FINGERS)
+    private val onStick = BooleanArray(MAX_FINGERS)
 
     /** One window: its place in the controls' own pixels ([rect]) and the fingers on it now (the controls' pixels). */
     private inner class Pad(context: Context, val rect: Rect) : View(context) {
         val fx = FloatArray(MAX_FINGERS)
         val fy = FloatArray(MAX_FINGERS)
+        /** Which of them went down on the circle pad: it's theirs until they lift ([touchHits]). */
+        val stick = BooleanArray(MAX_FINGERS)
+        private var stickIds = 0 // a bit per pointer id (0-31)
         var n = 0
 
         init { setWillNotDraw(true) }
@@ -107,12 +112,20 @@ class TouchInputWindows(private val anchor: View, private val tracker: TouchPres
             if (BuildConfig.DEBUG && (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN)) {
                 Log.d("pokedaisy/touch", "press after ${android.os.SystemClock.uptimeMillis() - e.eventTime} ms")
             }
+            if (action == MotionEvent.ACTION_DOWN) stickIds = 0
+            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
+                val i = e.actionIndex
+                val bit = 1 shl e.getPointerId(i)
+                val taken = model?.let { startsOnStick(it, e.getX(i) + rect.left, e.getY(i) + rect.top) } == true
+                stickIds = if (taken) stickIds or bit else stickIds and bit.inv()
+            }
             if (action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL) {
                 val lifted = if (action == MotionEvent.ACTION_POINTER_UP) e.actionIndex else -1
                 for (i in 0 until e.pointerCount) {
                     if (i == lifted || n == MAX_FINGERS) continue
                     fx[n] = e.getX(i) + rect.left
                     fy[n] = e.getY(i) + rect.top
+                    stick[n] = stickIds and (1 shl e.getPointerId(i)) != 0
                     n++
                 }
             }
@@ -255,8 +268,10 @@ class TouchInputWindows(private val anchor: View, private val tracker: TouchPres
         val m = model ?: return
         if (!on) return
         var n = 0
-        for (pad in pads) for (i in 0 until pad.n) if (n < MAX_FINGERS) { xs[n] = pad.fx[i]; ys[n] = pad.fy[i]; n++ }
-        tracker.update(TouchPressTracker.SOURCE_WINDOWS, touchHits(m, xs, ys, n))
+        for (pad in pads) for (i in 0 until pad.n) if (n < MAX_FINGERS) {
+            xs[n] = pad.fx[i]; ys[n] = pad.fy[i]; onStick[n] = pad.stick[i]; n++
+        }
+        tracker.update(TouchPressTracker.SOURCE_WINDOWS, touchHits(m, xs, ys, n, onStick))
     }
 
     companion object {

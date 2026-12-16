@@ -524,5 +524,9 @@
   "You already voted for this game from this address.": "このアドレスからはすでにこのゲームに投票しています。",
   "Your vote didn't go through. Try again in a moment.": "投票できませんでした。少ししてからもう一度お試しください。",
   "Your vote was taken back.": "投票を取り消しました。",
-  "{n} requests": "リクエスト{n}件"
+  "{n} requests": "リクエスト{n}件",
+  "A wild 404 appeared!": "野生の404があらわれた！",
+  "There's no page at this address. It may have moved, or the link has a typo.": "このアドレスにはページがありません。場所が変わったか、リンクが間違っているのかもしれません。",
+  "Page not found": "ページが見つかりません",
+  "HOME": "ホーム"
 }

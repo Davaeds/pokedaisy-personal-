@@ -141,6 +141,19 @@ with tempfile.TemporaryDirectory(prefix='pd-host-') as d:
     w,h,bpp,rows=png_pixels(d/'gba.png')
     row=rows[h//2];seen={tuple(row[i:i+3]) for i in range(0,w*bpp,bpp)}
     assert any(r>120 and g>120 and b>120 for r,g,b in seen) and any(r>120 and g>120 and b<60 for r,g,b in seen),(seen,log[-500:])
+    # EXPAND under the status bar: the game's 240x160 whole, at a whole scale, in the room the bar leaves. Sized for the
+    # whole window, its last rows were past the bottom edge (a Steam Deck's 1280x800, a Switch's 1280x720).
+    bar=d/'bar';(bar/'saves/pokedaisy').mkdir(parents=True);(bar/'saves/pokedaisy/settings.ini').write_text('aspect=1\n')
+    window=env.get('POCKET_WINDOW')
+    for size in ('1280x800','1280x720'):
+        env['POCKET_WINDOW']=size
+        run(bar,str(d/'roms/diagnostic.gba'),'--frames','120','--shot',str(bar/'bar.png'))
+        w,h,bpp,rows=png_pixels(bar/'bar.png');assert f'{w}x{h}'==size,(w,h,size)
+        lit=[y for y in range(64,h) if max(rows[y][(w//2)*bpp:(w//2)*bpp+3])>40]
+        assert len(lit)==640 and lit[-1]<h-1,(size,len(lit),lit[:1],lit[-1:])
+        assert max(rows[8][(w//2)*bpp:(w//2)*bpp+3])>200,'no status bar over the game'
+    if window is None:del env['POCKET_WINDOW']
+    else:env['POCKET_WINDOW']=window
     # DS maps the ROM from its path, so it also works above the host's 64 MiB buffer limit.
     with (d/'roms/diagnostic.nds').open('r+b') as nds:nds.truncate(65 << 20)
     # Select DS from the sorted list, save a state through the host menu, and return (QUIT asks: CANCEL, then QUIT). In a

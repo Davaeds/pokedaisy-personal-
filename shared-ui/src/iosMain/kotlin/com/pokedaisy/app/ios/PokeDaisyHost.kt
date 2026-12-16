@@ -368,7 +368,7 @@ object PokeDaisyHost {
                                         onInputCapture = { panels.captureOverlay(IosGameScreen.Overlay.FIELD_HUD, it) },
                                         onTouchScreen = if (nds && panels.dsFloats) panels::toggleDsTouch else null,
                                         dsCorner = panels.dsCornerTaken,
-                                        dsClearBottom = panels.dsHudClear,
+                                        dsClearBottom = panels.dsHudClear, dsRoom = panels.dsRoom,
                                         onOpenCompanion = if (!panels.portrait && (!panels.state.side.shown || panels.state.side.isWindow))
                                             ({ panels.toggleCompanion() }) else null)
                                 }

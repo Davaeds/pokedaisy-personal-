@@ -605,6 +605,9 @@ fun FieldHud(
     /** With [dsCorner]: the share of the picture's height, from its bottom, a touch screen covers there (PICTURE IN
      * PICTURE): the party keeps above it, three to a row where two columns won't fit. */
     dsClearBottom: Float = 0f,
+    /** With [dsCorner]: the empty corner over a touch screen beside the game (px, this box's; [DsArrangement.room]). The
+     * corners layouts go there, off the game, as far as they fit ([DsRoomLayout]); null = none, or touch controls up. */
+    dsRoom: Rect? = null,
     /** Where the game's picture is in this box (px; ORIGINAL / STRETCH / an overlay): the HUD stays inside it (RAILS
      * beside it). Null = the whole box (EXPAND). */
     frame: Rect? = null,
@@ -761,7 +764,7 @@ fun FieldHud(
                             }
                         } else {
                             // The others stay on the picture; the touch controls' rows only where they reach into it.
-                            Box(
+                            val onPicture: @Composable () -> Unit = { Box(
                                 Modifier.fillMaxSize()
                                     .padding(start = inL.toDp(), top = inT.toDp(), end = inR.toDp(), bottom = inB.toDp())
                                     .padding(top = padT.toDp(), bottom = padB.toDp()),
@@ -777,7 +780,10 @@ fun FieldHud(
                                         else -> DockLayout(parts)
                                     }
                                 }
-                            }
+                            } }
+                            val room = dsRoom?.takeIf { dsCorner && style.layout != FieldHudLayout.DOCK }
+                            if (room == null) onPicture()
+                            else DsRoomLayout(parts, room, Rect(inL, inT + padT, boxW - inR, boxH - inB - padB), scale, onPicture)
                         }
                     }
                 }
@@ -1188,6 +1194,47 @@ private fun DsCornerLayout(p: HudParts, clearBottom: Float, obstacles: List<Rect
                         ?: Rect(box.left, box.bottom - h, box.left + w, box.bottom)
                     pl.place(at.left.roundToInt(), at.top.roundToInt())
                 }
+            }
+        }
+    }
+}
+
+/**
+ * CORNERS with empty room beside the game ([room], px: LARGE + SMALL's corner over the touch screen): the minimap over the
+ * party over the balls and buttons there, all off the game; the balls and buttons in the [picture]'s bottom left corner
+ * where the room is too short for them too; [otherwise] (the HUD on the picture) where not even the party fits.
+ */
+@Composable
+private fun DsRoomLayout(p: HudParts, room: Rect, picture: Rect, scale: Float, otherwise: @Composable () -> Unit) {
+    val u = p.m.u
+    SubcomposeLayout(Modifier.fillMaxSize()) { c ->
+        // Measured at the HUD's own size, drawn [scale] times it: the room in its px.
+        val pad = (u * 5).toPx() * scale
+        val rw = room.width - 2 * pad
+        val rh = room.height - 2 * pad
+        fun stack(perRow: Int, buttons: Boolean) = subcompose(perRow to buttons) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(u * 4)) {
+                if (p.map) HudMiniMap(p.snapshot, mapW = 104, mapH = 64, m = p.m) { p.open(FieldHudPanel.MAP, 0) }
+                PartyColumns(p, perRow)
+                if (buttons) BallsAndButtons(p, alignment = Alignment.CenterHorizontally)
+            }
+        }.first().measure(Constraints()).takeIf { it.width * scale <= rw && it.height * scale <= rh }
+        val whole = stack(2, true) ?: stack(3, true)
+        val placed = whole ?: stack(2, false) ?: stack(3, false)
+        val rest = if (placed == null) subcompose("picture", otherwise).map { it.measure(c) } else emptyList()
+        val corner = if (placed != null && whole == null) subcompose("corner") { BallsAndButtons(p, alignment = Alignment.Start) }.first().measure(Constraints()) else null
+        layout(c.maxWidth, c.maxHeight) {
+            rest.forEach { it.place(0, 0) }
+            val drawn: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
+                scaleX = scale; scaleY = scale
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+            }
+            placed?.placeWithLayer(
+                (room.left + (room.width - placed.width * scale) / 2).roundToInt(),
+                (room.top + (room.height - placed.height * scale) / 2).roundToInt(), layerBlock = drawn)
+            corner?.let {
+                val edge = (u * 6).toPx() * scale
+                it.placeWithLayer((picture.left + edge).roundToInt(), (picture.bottom - edge - it.height * scale).roundToInt(), layerBlock = drawn)
             }
         }
     }

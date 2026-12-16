@@ -74,6 +74,8 @@ internal data class DsStagePlan(
     val topRect: Rect?,
     val hudClear: Float,
     val modalRect: Rect?,
+    /** The empty corner over LARGE + SMALL's touch screen, for the HUD ([DsArrangement.room]). */
+    val room: Rect? = null,
 )
 
 /** Computes landscape DS layout geometry and flags for any container size (iPhone, iPad, Split View, Stage Manager). */
@@ -157,6 +159,7 @@ internal fun computeDsStagePlan(
         topRect = topRect,
         hudClear = hudClear,
         modalRect = modalRect,
+        room = arrangement.room?.let { Rect(it.left.toFloat(), it.top.toFloat(), it.right.toFloat(), (it.bottom + strip).toFloat()) },
     )
 }
 
@@ -272,6 +275,9 @@ internal class IosGameScreen(
     var dsHudClear by mutableStateOf(0f)
         private set
     private var dsTopRect by mutableStateOf<Rect?>(null)
+    private var dsRoomRect by mutableStateOf<Rect?>(null)
+    /** The corner the HUD may take beside a DS game, only with no touch controls over it. */
+    val dsRoom: Rect? get() = dsRoomRect?.takeIf { dsStageOn && !IosTouchPreferences.visible }
     var isSettledOnField: () -> Boolean = { false }
     var isInBattle: () -> Boolean = { false }
 
@@ -719,12 +725,14 @@ internal class IosGameScreen(
                             onPlan = { plan ->
                                 dsTopRect = plan.topRect
                                 dsHudClear = plan.hudClear
+                                dsRoomRect = plan.room
                             },
                         )
                     } else {
                         SideEffect {
                             dsTopRect = null
                             dsHudClear = 0f
+                            dsRoomRect = null
                         }
                         BoxWithConstraints(Modifier.fillMaxSize()) {
                             val w = constraints.maxWidth; val h = constraints.maxHeight

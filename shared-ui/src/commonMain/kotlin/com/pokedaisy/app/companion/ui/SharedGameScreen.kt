@@ -48,7 +48,9 @@ fun GameScreen(
     val portrait = state.portrait
     val reveal by animateFloatAsState(if (side.shown) 1f else 0f,
         tween(if (side.isWindow) 120 else 160), label = "companionVisibility")
-    val companionVisible = portrait.enabled || side.shown || reveal > 0f
+    // Hidden upright too (its grip tapped shut, as on a square screen): the achievements, item and tip pop-ups then go over
+    // the game rather than to a companion nobody sees (an RG Rotate report).
+    val companionVisible = portrait.shown || !portrait.enabled && (side.shown || reveal > 0f)
     val sideTabs = !portrait.enabled && side.enabled && !side.isWindow && side.book == null && (side.open || reveal > 0f)
     val minimum = LocalViewConfiguration.current.minimumTouchTargetSize
     val reserved = remember { arrayOf(emptyList<Rect>()) }

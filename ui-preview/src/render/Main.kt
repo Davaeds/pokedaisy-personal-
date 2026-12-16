@@ -1994,6 +1994,15 @@ fun fakeMedia(ctx: android.content.Context) {
             g.color = java.awt.Color(0x20, 0x20, 0x40); g.drawString("PREVIEW", 112, 148)
             g.color = java.awt.Color(0xF8, 0xD0, 0x30); g.drawString("PREVIEW", 104, 140)
         }
+        // A GBA cartridge's picture, see-through round it (ScreenScraper's support-2D): CARTRIDGES' own one.
+        png(File(dir, "cart.img"), 520, 320) { g ->
+            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
+            g.color = java.awt.Color(0x50, 0x50, 0x5C); g.fillRoundRect(4, 4, 512, 312, 40, 40)
+            g.color = tint; g.fillRoundRect(50, 70, 420, 210, 24, 24)
+            g.color = java.awt.Color.WHITE
+            g.font = java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.BOLD, 56)
+            g.drawString("CART", 175, 195)
+        }
         File(dir, "info.json").writeText(
             org.json.JSONObject()
                 .put("id", "1").put("found", true).put("checkedAt", 1L)
@@ -3860,6 +3869,10 @@ fun main(args: Array<String>) {
         Shot("library-loading", tw, th, td, activity { LibraryActivity().apply { preparing = File(android.content.Context().filesDir, "roms/firered-hack.gba") } }) {
             mainClock.advanceTimeBy(1200)
         },
+        // The same over the game's own art (ScreenScraper's).
+        Shot("library-loading-art", tw, th, td, activity { platformLibrary(); val c = android.content.Context(); fakeMedia(c); LibraryActivity().apply { preparing = File(c.filesDir, "roms/firered-hack.gba") } }) {
+            mainClock.advanceTimeBy(1200)
+        },
         Shot("library-loading-phone", 1080, 2400, 2.625f, activity { LibraryActivity().apply { preparing = File(android.content.Context().filesDir, "roms/firered-hack.gba") } }) {
             mainClock.advanceTimeBy(1200)
         },
@@ -4978,6 +4991,13 @@ fun main(args: Array<String>) {
         // The same with covers of every shape and ScreenScraper's (stand-in) fanart behind the game in front.
         Shot("library-carousel-art-square", tw, th, td, activity { platformLibrary(); val c = android.content.Context(); fakeMedia(c); fakeCovers(c, 480 to 480); withScreenScraper { LibraryActivity() } }) { pickLibraryView("CAROUSEL"); mainClock.advanceTimeBy(800) },
         Shot("library-spotlight-art-square", tw, th, td, activity { platformLibrary(); val c = android.content.Context(); fakeMedia(c); fakeCovers(c, 480 to 480); withScreenScraper { LibraryActivity() } }) { pickLibraryView("SPOTLIGHT"); mainClock.advanceTimeBy(800) },
+        // The D-pad starts on the games as the library opens, and on the first one after a new order.
+        Shot("library-focus-open", tw, th, td, activity { platformLibrary(); LibraryActivity() }) {
+            pickLibraryView("LIST"); runOnIdle { (lastActivity as LibraryActivity).onWindowFocusChanged(true) }; mainClock.advanceTimeBy(300)
+        },
+        Shot("library-focus-grid", tw, th, td, activity { platformLibrary(); LibraryActivity() }) {
+            runOnIdle { (lastActivity as LibraryActivity).onWindowFocusChanged(true) }; pickLibraryView("GRID"); mainClock.advanceTimeBy(300)
+        },
         Shot("library-cartridges-art-square", tw, th, td, activity { platformLibrary(); val c = android.content.Context(); fakeMedia(c); fakeCovers(c, 480 to 480); withScreenScraper { LibraryActivity() } }) { pickLibraryView("CARTRIDGES"); mainClock.advanceTimeBy(800) },
         Shot("library-grid-art", tw, th, td, activity { platformLibrary(); val c = android.content.Context(); fakeMedia(c); fakeCovers(c); withScreenScraper { LibraryActivity() } }) { pickLibraryView("GRID"); mainClock.advanceTimeBy(800) },
         Shot("library-cartridges-art", tw, th, td, activity { platformLibrary(); val c = android.content.Context(); fakeMedia(c); fakeCovers(c); withScreenScraper { LibraryActivity() } }) { pickLibraryView("CARTRIDGES"); mainClock.advanceTimeBy(800) },

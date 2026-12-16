@@ -84,9 +84,10 @@ class PictureWatch(
         const val STUCK_MILLIS = 5_000L
         const val FLAT_MILLIS = 15_000L
 
-        /** A DS game's menu page with its touch screen lit ([state] = the field read): a top screen all one colour there is
-         * the page's own. */
-        fun plainTopPage(state: Int): Boolean = state and GameField.MENU != 0 && state and GameField.DARK_BOTTOM == 0
+        /** A DS game's menu page, or a screen before the overworld (HeartGold's main menu), with its touch screen lit
+         * ([state] = the field read): a top screen all one colour there is the page's own. */
+        fun plainTopPage(state: Int): Boolean = state and GameField.DARK_BOTTOM == 0 && (state and GameField.MENU != 0 ||
+            state and GameField.TOUCH != 0 && state and (GameField.SCREEN or GameField.BATTLE) == 0)
 
         /**
          * The picture's colour when it's all one: [pixels] (RGBA bytes, as the cores' frame buffers hold them) sampled on

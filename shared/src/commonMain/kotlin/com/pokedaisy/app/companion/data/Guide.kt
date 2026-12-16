@@ -193,6 +193,8 @@ enum class GuideId {
     MONOMYTH_V1_2,
     // Pokémon Light Platinum+ (Ruby rev 0 edited in place): HERE only.
     LIGHT_PLATINUM,
+    // Royal Sapphire: Sapphire's guide with its own League order.
+    ROYAL_SAPPHIRE,
     // Let's Go Pikachu and Eevee share their text and maps, not their wild Pokémon.
     LETS_GO,
     // Pokémon FireRed & LeafGreen+: FireRed's bosses, its own maps.
@@ -299,6 +301,7 @@ private fun wholeGuide(id: GuideId?): GameGuide? = when (id) {
     GuideId.EMERALD -> GUIDE_EMERALD
     GuideId.RUBY -> GUIDE_RUBY
     GuideId.SAPPHIRE -> GUIDE_SAPPHIRE
+    GuideId.ROYAL_SAPPHIRE -> GUIDE_ROYAL_SAPPHIRE
     GuideId.HEART_AND_SOUL -> GUIDE_HEART_AND_SOUL
     GuideId.UNBOUND -> GUIDE_UNBOUND
     GuideId.RADICAL_RED -> GUIDE_RADICAL_RED

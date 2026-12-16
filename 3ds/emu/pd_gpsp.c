@@ -448,12 +448,14 @@ bool pd_gpsp_open(const char* romPath, const char* savePath, const struct pd_gps
     // silently falls back to separate 1 MiB allocations and ROM scans crash.
     G.romArena = NULL;
     gpsp_rom_lazy = 0;
+    bool unread = false; // the file is there, but the on-demand reader couldn't open it
     if (host->romLazy && host->romPages && host->romPage && host->romTouch) {
         FILE* f = fopen(romPath, "rb");
         long size = -1;
         if (f && !fseek(f, 0, SEEK_END)) size = ftell(f);
         if (f) fclose(f);
         if (size > 0) G.romArena = host->romLazy(romPath, (size_t) size);
+        unread = size > 0 && size <= GPSP_ROM_ARENA_SIZE && !G.romArena;
         gpsp_rom_lazy = G.romArena ? host->romPages() : 0;
         gpsp_rom_page = rom_page;
         gpsp_rom_touch = rom_touch_read;
@@ -461,7 +463,7 @@ bool pd_gpsp_open(const char* romPath, const char* savePath, const struct pd_gps
     }
     if (!G.romArena) G.romArena = host->romBuffer ? host->romBuffer(GPSP_ROM_ARENA_SIZE) : own_arena(GPSP_ROM_ARENA_SIZE);
     if (!G.romArena) {
-        snprintf(error, errorLen, "gpSP needs a contiguous 32 MiB ROM buffer");
+        snprintf(error, errorLen, unread ? "the game's file couldn't be opened from the SD card" : "gpSP needs a contiguous 32 MiB ROM buffer");
         emu_log("gpSP: no contiguous 32 MiB ROM buffer; core not started");
         return false;
     }

@@ -103,6 +103,30 @@ class TouchGeometryTest {
         assertTrue(off.stickX < -0.9f)
     }
 
+    /** A finger that went down on the circle pad keeps it until it lifts: far off it, over another button or over the
+     * HUD, it still pushes that way and presses nothing else. One that went down elsewhere never takes it from afar. */
+    @Test fun aFingerOnTheStickKeepsIt() {
+        val style = TouchControlsStyle(n3dsPad = com.pokedaisy.app.companion.N3dsPad.BOTH)
+        val p = TouchGeometry.place(style, 2400f, 1080f, dp, false, ds = true, n3ds = true)
+        val stick = p.item(TouchButton.STICK)!!; val dpad = p.item(TouchButton.DPAD)!!; val a = p.item(TouchButton.A)!!
+        val model = TouchHitModel(p, null, true, listOf(androidx.compose.ui.unit.IntRect(1000, 0, 1400, 400)))
+        assertTrue(startsOnStick(model, stick.cx, stick.cy))
+        assertTrue(!startsOnStick(model, dpad.cx, dpad.bottom - dpad.h * 0.1f))
+        assertTrue(!startsOnStick(model, a.cx, a.cy))
+        fun held(x: Float, y: Float) = touchHits(model, floatArrayOf(x), floatArrayOf(y), 1, booleanArrayOf(true))
+        for ((x, y) in listOf(a.cx to a.cy, 1200f to 200f, stick.cx + stick.w * 4 to stick.cy, dpad.cx to dpad.bottom - dpad.h * 0.1f)) {
+            val t = held(x, y)
+            assertEquals(1 shl TouchButton.STICK.ordinal, t.held, "$x, $y")
+            assertEquals(0, t.dpad)
+            assertEquals(1f, kotlin.math.hypot(t.stickX, t.stickY), 0.001f, "$x, $y")
+        }
+        assertEquals(0f, touchHits(model, floatArrayOf(stick.cx + stick.w * 4), floatArrayOf(stick.cy), 1).stickX)
+        // The other thumb's A meanwhile.
+        val both = touchHits(model, floatArrayOf(stick.cx + stick.w * 3, a.cx), floatArrayOf(stick.cy, a.cy), 2, booleanArrayOf(true, false))
+        assertEquals((1 shl TouchButton.STICK.ordinal) or (1 shl TouchButton.A.ordinal), both.held)
+        assertTrue(both.stickX > 0.9f)
+    }
+
     @Test fun sidesKeepsOffThePictureOnWidePhones() {
         for (w in listOf(2400f, 2340f)) {
             val stage = simulateTouchStage(w, 1080f, dp)
