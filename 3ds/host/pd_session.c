@@ -893,13 +893,14 @@ const uint32_t* pd_session_perf(unsigned fpsTenths, unsigned cpuPercent, int* w)
 }
 
 // EXPAND's window (Linux's wide_window): SCREEN's scale makes EXPAND's size, ZOOM OUT one whole scale less: the 3DS's
-// 1.5x fills 400 x 240 with 266 x 160 of the game, 1x with all of it.
+// 1.5x fills 400 x 240 with 268 x 160 of the game, a pixel past each side (266 is 399 wide: half a pixel short at both, and
+// the right one read what an older picture had left in the texture beside this one: a line there, GitLab #4), 1x with all of it.
 static void wide_window(const struct pd_session* s, int aspect, int* w, int* h) {
     int mode = pd_session_screen(s);
     bool whole = mode == PD_SCREEN_PIXEL || aspect == PD_ASPECT_ZOOM_OUT;
     int fw = pk_wide_frame_w(), fh = pk_wide_frame_h();
     bool mid = mode == PD_SCREEN_SHARP_125;
-    int x = whole ? PD_TOP_W : mid ? PD_TOP_W * 4 / 5 : PD_TOP_W * 2 / 3, y = whole ? PD_TOP_H : mid ? PD_TOP_H * 4 / 5 : PD_TOP_H * 2 / 3;
+    int x = whole ? PD_TOP_W : mid ? PD_TOP_W * 4 / 5 : (PD_TOP_W * 2 + 5) / 3, y = whole ? PD_TOP_H : mid ? PD_TOP_H * 4 / 5 : PD_TOP_H * 2 / 3;
     if (x < fw) x = fw;
     if (y < fh) y = fh;
     *w = x - ((x - fw) & 1);
