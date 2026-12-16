@@ -3205,6 +3205,11 @@ Gen II Graphics patches on Red's / Yellow's.
   cut in two, its half over the HUD carried along): a frame pixel inside an OAM object that isn't the BG's colour there is
   a sprite's, stays where the game drew it and goes over whatever moved, and the moved HUD takes the BG's own pixel
   under it (`gbBgPx`). Checked headless on a ball thrown in Crystal (`widerec`, before and after).
+  A move that makes the picture wobble (WATER GUN, SURF, CONFUSION) scrolls each line apart, so the HUDs are cleared and moved
+  by the row each line really shows (`gbLineOff`, 2026-12-17: a stray line stood beside the HP box), and the foe trainer's way
+  out (`gbFoeOut`) is only for the time before either HUD is up: a foe's own move switches its HUD off, and one that redraws
+  its picture (GROWTH, CURSE, SPIKES, RAPID SPIN) read as a trainer leaving. Checked headless: every move of Crystal and
+  Yellow, used by each side, what the wide picture draws counted against the game's own, frame by frame.
   A battle's opening slide (`gbBattleSlide`, 2026-12-13, the user's ask: the pictures came out of the frame's edges in the middle
   of the view): the game brings the foe in from the left and your trainer from the right by scrolling their lines
   (SCX per line, down to 0 / up to 256). Before the HUDs are up, each line scrolled further than a shake is drawn from the
