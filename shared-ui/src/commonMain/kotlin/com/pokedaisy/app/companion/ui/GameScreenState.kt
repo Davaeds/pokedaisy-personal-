@@ -17,7 +17,10 @@ data class PortraitPanelState(
     /** TABLETOP CONTROLS: the touch controls below the hinge, either side of a narrower companion. */
     val controlsBelowHinge: Boolean = false,
     val canHide: Boolean = true,
-)
+) {
+    /** The companion is on screen: upright, and not folded away by its grip. */
+    val shown: Boolean get() = enabled && !(hidden && canHide)
+}
 
 /**
  * Shared screen interaction state. Hosts supply storage and manual-input ownership; Compose owns the panels,
@@ -81,9 +84,9 @@ class GameScreenState(
     }
 
     fun setPortrait(value: PortraitPanelState, save: Boolean = false) {
-        val wasShown = portrait.enabled && (!portrait.hidden || !portrait.canHide)
+        val wasShown = portrait.shown
         portrait = value
-        if (wasShown && (!value.enabled || value.hidden && value.canHide)) companionHidden()
+        if (wasShown && !value.shown) companionHidden()
         if (save) savePortrait(value)
     }
 
