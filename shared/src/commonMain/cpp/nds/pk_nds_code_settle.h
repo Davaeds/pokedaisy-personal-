@@ -18,13 +18,17 @@ constexpr int SETTLE_FRAMES = 3;
 
 struct Entry { uint32_t site, hash; int frames; };
 inline Entry entries[16] = {};
+inline unsigned nextOut = 0;
 
 inline Entry& entryOf(uint32_t site)
 {
     for (Entry& e : entries) if (e.site == site) return e;
     for (Entry& e : entries) if (!e.site) { e = {site, 0, 0}; return e; }
-    entries[site / 2 % 16] = {site, 0, 0};   // more places than a game has: one starts over, nothing worse
-    return entries[site / 2 % 16];
+    // Full of the games played before: the oldest goes. In turn, never by the address: two of this game's places sharing
+    // one would push each other out every frame and neither would ever settle (a game has about ten, the list holds 16).
+    Entry& e = entries[nextOut++ % 16];
+    e = {site, 0, 0};
+    return e;
 }
 
 /** The game's code at [site] isn't there (or is ours already): the next time it shows up the wait starts over. */

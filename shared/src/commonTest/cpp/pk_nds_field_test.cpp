@@ -7,6 +7,7 @@
 
 #include "pk_nds_call_abi.h"
 #include "pk_nds_call_memory.h"
+#include "pk_nds_code_settle.h"
 #include "pk_nds_field.h"
 #include "pk_nds_ports_gen.h"
 
@@ -600,7 +601,21 @@ void testBoundlessKitBuildsArm9Size() {
     CHECK(!pk_nds_boundless_black2(head, sizeof head), "cleared, it's gone");
 }
 
+// The places of the games played before fill the wait's list; the game on now still gets every one of its own settled,
+// also two whose addresses are 32 bytes apart.
+void testPlacesSettleAfterOtherGamesFilledTheList() {
+    clearMem();
+    for (uint32_t i = 0; i < 40; i++) pk_nds_settle::settled(0x02010000u + i * 0x40u, 2, read32);
+    bool all = false;
+    for (int frame = 0; frame < 8; frame++) {
+        all = true;
+        for (uint32_t i = 0; i < 10; i++) all &= pk_nds_settle::settled(0x02100000u + i * 0x20u, 2, read32);
+    }
+    CHECK(all, "a place never settled with the list full of other games'");
+}
+
 int main() {
+    testPlacesSettleAfterOtherGamesFilledTheList();
     testKitPortIsItsBasesPort();
     testBoundlessKitBuildsArm9Size();
     testBoundlessBuildsByArm9Size();
