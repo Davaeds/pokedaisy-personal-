@@ -461,6 +461,7 @@ internal class IosGameScreen(
     val quickMenu = QuickMenuState().also { it.onClose = ::syncInputCapture; it.onAimMove = IosTouchPreferences::tick }
     var canOpenQuickMenu: () -> Boolean = { false }
     fun showItemNotice(item: Int, message: String, millis: Long = ITEM_NOTICE_MILLIS, ok: Boolean = true) {
+        com.pokedaisy.app.diag.Trail.note { "message: $message" }
         itemNoticeMillis = millis
         itemNotice = ItemNotice(item, message, ok)
     }

@@ -14,6 +14,7 @@
 #include "host.h"
 #include <3ds.h>
 #else
+#include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
 #include <signal.h>
@@ -77,14 +78,19 @@ static void piece_free(uint32_t idx) {
     svcControlMemory(&out, WINDOW_BASE + idx * CHUNK, 0, CHUNK, MEMOP_FREE, 0);
 }
 
+// The last open's answer from the system, for the log (pager_open_error).
+static uint32_t openError;
+
 // The name goes over as UTF-16, as fopen's does: as PATH_ASCII a game called "Pokémon ..." didn't open.
 static bool file_open(const char* path) {
     static uint16_t name[PATH_MAX + 1];
     if (!strncmp(path, "sdmc:", 5)) path += 5;
     ssize_t units = utf8_to_utf16(name, (const uint8_t*) path, PATH_MAX);
+    openError = 0xFFFFFFFFu; // the name itself: not UTF-8, or too long
     if (units <= 0 || units > PATH_MAX) return false;
     name[units] = 0;
-    if (R_FAILED(FSUSER_OpenFile(&file, sdmcArchive, fsMakePath(PATH_UTF16, name), FS_OPEN_READ, 0))) file = 0;
+    openError = (uint32_t) FSUSER_OpenFile(&file, sdmcArchive, fsMakePath(PATH_UTF16, name), FS_OPEN_READ, 0);
+    if (R_FAILED(openError)) file = 0;
     return file != 0;
 }
 
@@ -394,6 +400,14 @@ bool pager_open(const char* path, uint32_t size) {
     }
     lock_give();
     return ok;
+}
+
+uint32_t pager_open_error(void) {
+#ifdef __3DS__
+    return openError;
+#else
+    return (uint32_t) errno;
+#endif
 }
 
 uint8_t* pager_commit(uint32_t size) {

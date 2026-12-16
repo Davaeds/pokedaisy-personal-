@@ -112,7 +112,9 @@ enum class SharedSetting {
     PROGRESS_POPUPS,
     ITEM_POPUPS,
     TWEAKS,
-    DISCORD;
+    DISCORD,
+    BUG_REPORT,
+    DETAILED_LOG;
 
     companion object {
         /** Rows only the Android companion draws: an iPad's SETTINGS (its shownRows) leaves them out as before. */

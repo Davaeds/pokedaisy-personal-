@@ -57,6 +57,7 @@ object IosHosts {
         BestEffortStore.dir = filesDir
         IosBestEffortShare.flush(filesDir)
         SharedStartup.installLookAndPrefs(filesDir, iosPreferences, freshInstall)
+        com.pokedaisy.app.companion.DetailedLog.load(iosPreferences, beta = '-' in IosDiagnostics.appVersion)
         val docs = com.pokedaisy.app.DocsCache.at(filesDir / "docs",
             NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: "dev")
         DocsSources.current = com.pokedaisy.app.CachedDocsSource(docs, SkiaPictures::decode)

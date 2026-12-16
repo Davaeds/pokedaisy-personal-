@@ -545,7 +545,10 @@ private fun CompanionScreenBody(
         var foeDetails by remember { mutableStateOf(settings?.foeDetails ?: false) }
         val current = if (selectedLabel in tabs || selectedLabel in hiddenTabs) selectedLabel else tabs[0]
         // SPOILERS' question, for a save that never answered, over the first page that can spoil (Spoilers.pageOpened).
-        LaunchedEffect(current) { com.pokedaisy.app.companion.Spoilers.pageOpened(current) }
+        LaunchedEffect(current) {
+            com.pokedaisy.app.diag.Trail.note { "companion: tab $current" }
+            com.pokedaisy.app.companion.Spoilers.pageOpened(current)
+        }
         // A tab opened from MORE: MORE stays lit.
         val selectedIdx = barIndex(current)
         // BACK from a tab opened from MORE returns there. Registered before

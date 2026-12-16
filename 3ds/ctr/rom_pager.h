@@ -29,6 +29,8 @@ void pager_thread_init(void);
 
 // The window backed by sdmc:path, read on demand (size: the file's). False: the file didn't open.
 bool pager_open(const char* path, uint32_t size);
+// Why the last pager_open didn't: the system's result code (0xFFFFFFFF = a name it couldn't be given).
+uint32_t pager_open_error(void);
 // The window's first size bytes as real memory now, for a core that reads the whole game in itself (size <= the budget).
 uint8_t* pager_commit(uint32_t size);
 // Everything given back, the file closed.

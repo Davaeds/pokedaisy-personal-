@@ -1,5 +1,6 @@
 package com.pokedaisy.app
 
+import com.pokedaisy.app.diag.Trail
 import com.pokedaisy.app.companion.DsCore
 import com.pokedaisy.app.companion.data.AutoRunPolicy
 import com.pokedaisy.app.companion.data.CoreKey
@@ -710,7 +711,7 @@ class EmulatorEngine(
     @Volatile var coopBattles: CoopFrameHook? = null
 
     private fun logField(speed: Float) {
-        if (!BuildConfig.DEBUG) return
+        if (!BuildConfig.DEBUG && !Trail.on) return
         if (scene != loggedScene || speed != loggedSpeed) {
             loggedScene = scene
             loggedSpeed = speed
@@ -802,7 +803,7 @@ class EmulatorEngine(
         NdsBottomFrame.held = held
         ndsTaps.setHeld(held)
         if (held) MgbaCore.pkNdsTouch(false, 0, 0)
-        if (BuildConfig.DEBUG) Log.i("pokedaisy", if (held) "DS hold: on" else "DS hold: off after ${dsHold.frames} frames")
+        if (BuildConfig.DEBUG || Trail.on) Log.i("pokedaisy", if (held) "DS hold: on" else "DS hold: off after ${dsHold.frames} frames")
     }
 
     private fun speedTag(s: Float): String = if (s.isInfinite()) "ff" else "${s}x"

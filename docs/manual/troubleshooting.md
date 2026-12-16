@@ -190,6 +190,14 @@ A report holds the device's model, its Android or iOS version, screens and contr
 
 If the picture stops following the game (the game keeps running behind a frozen or one-color screen), PokeDaisy notices, notes everything about it in the log and says so on screen. Sending a report right then is the most useful thing you can do.
 
+### The detailed log
+
+`DETAILED LOG`, right under `SEND A BUG REPORT`, makes the log say more about what led up to a bug: the tabs, pages and menus you opened, the shortcuts and quick menu actions you used, the messages the app showed, the app going to the background and coming back, what the companion could read from the game, and errors the app got over without telling you.
+
+It's on by itself in a [beta](install.md#beta-versions) and off in a full version, until you pick. If we ask for it, turn it on, make the bug happen again, then send a report.
+
+It follows the same rules as the rest of the log: it stays on your device until you send a report, and it never holds your saves, your sign-ins or the games themselves. It can name a game file the app had trouble with.
+
 ### On Steam Deck, Linux and Windows
 
 The desktop version keeps a log of your last few sessions too, in the `logs` folder inside its data folder. If PokeDaisy closes unexpectedly, it notes where it stopped, and the next time it starts the game list asks `POKéDAISY CLOSED UNEXPECTEDLY` with `SEND A BUG REPORT`, `ALWAYS SEND THEM` and `NOT NOW`. `SETTINGS` > `CRASH REPORTS` holds the answer for every crash: `ASK`, `ALWAYS` or `OFF`. You can also send one any time from the game list's `SETTINGS` > `SEND A BUG REPORT`.

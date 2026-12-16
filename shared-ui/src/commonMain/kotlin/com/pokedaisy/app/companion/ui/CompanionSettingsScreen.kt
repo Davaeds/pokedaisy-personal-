@@ -134,6 +134,7 @@ fun CompanionSettingsScreen(
     // scroll outlive its sub-pages: coming back lands on the row that opened one.
     var homeCursor by ui::homeCursor
     // GAME BUTTONS opens on a group title (ALL GAMES): its cursor starts on the row under it, like HOME's.
+    LaunchedEffect(page) { com.pokedaisy.app.diag.Trail.note { "companion SETTINGS: ${page.name}" } }
     var pageCursor by remember(page) { mutableStateOf(if (page == Page.BUTTONS) 1 else 0) }
     val cursor = if (page == Page.HOME) homeCursor else pageCursor
     fun moveCursor(i: Int) { if (page == Page.HOME) homeCursor = i else pageCursor = i }
@@ -1715,8 +1716,9 @@ private fun homeRows(
         // Something went wrong: what the app noted, to us, for a code to paste (docs/plans/bug-reports.md).
         SettingRow(
             tk("SEND A BUG REPORT"), null, opensPage = true, subtitle = "What the app noted, so we can fix what went wrong",
-            labelBadge = NewFeatures.badge(NewFeatures.BUG_REPORTS),
+            labelBadge = NewFeatures.badge(NewFeatures.BUG_REPORTS), setting = SharedSetting.BUG_REPORT,
         ) { navigate(Page.BUG_REPORT) }.takeIf { s.bugReports != null },
+        detailedLogRow().takeIf { s.bugReports != null },
         // The manual: every tab and setting explained (served by the website, kept for offline reading).
         SettingRow(tk("HELP"), null, setting = SharedSetting.HELP, opensPage = true) { navigate(Page.HELP) },
     )

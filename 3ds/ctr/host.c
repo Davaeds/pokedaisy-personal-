@@ -131,7 +131,11 @@ void host_lent_code_release(void) {
 // NULL without the pager (the game is read in whole, as before) or when the file doesn't open.
 void* host_rom_lazy(const char* path, size_t size) {
     if (!pager_active() || size > ROM_ARENA_FULL) return NULL;
-    if (!pager_open(path, (uint32_t) size)) return NULL;
+    if (!pager_open(path, (uint32_t) size)) {
+        host_log("game: the on-demand reader couldn't open %s (%lu KiB): system error %08lX", path,
+                 (unsigned long) (size >> 10), (unsigned long) pager_open_error());
+        return NULL;
+    }
     romUsed = size;
     return romArena;
 }
