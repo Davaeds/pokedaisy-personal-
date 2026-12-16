@@ -68,8 +68,8 @@ if(NOT EXISTS ${PD_ZCONF})
 endif()
 configure_file(${PD_ZCONF} ${PD_ZLIB_GEN}/zconf.h COPYONLY)
 target_include_directories(pd_inflate PUBLIC ${PD_ZLIB_GEN} ../third_party/zlib)
-# SETTINGS > VERSION and the exe's version resource (pokedaisy.rc's VERSIONINFO): the desktop build's own version
-# (linux/pd_version.h). An unsigned exe with no name or version reads as suspicious to Defender's machine-learning
+# SETTINGS > VERSION and the exe's version resource (pokedaisy.rc's VERSIONINFO): the app's version, from
+# linux/pd_version.h. An unsigned exe with no name or version reads as suspicious to Defender's machine-learning
 # check (1.7.0 beta 1 was flagged Trojan:Win32/Sprisky.U!cl).
 file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../linux/pd_version.h PD_DESKTOP_VERSION_LINE REGEX "#define PD_DESKTOP_VERSION ")
 string(REGEX MATCH "\"([^\"]+)\"" PD_DESKTOP_VERSION_MATCH "${PD_DESKTOP_VERSION_LINE}")
