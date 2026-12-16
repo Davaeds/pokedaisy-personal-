@@ -683,7 +683,7 @@ object CompanionSkins {
         gradientFaces = true,
         radiusScale = 2.2f,
         frameScale = 0.4f,
-        dropShadow = Color(0x2E1B2A55),
+        dropShadow = Color(0x141B2A55),
         colors = SkinColors(
             titleLayers = listOf(Color(0xFFD5DCEA) to 1),
             titleFill = Color(0xFFFFFFFF),
@@ -700,7 +700,7 @@ object CompanionSkins {
             tabIdleFill = Color(0xFFFFFFFF),
             onBackdrop = Color(0xFF232B40),
             onBackdropShadow = Color.Transparent,
-            muted = Color(0xFF7A8399),
+            muted = Color(0xFF5F6980),
             mutedShadow = Color.Transparent,
             divider = Color(0xFFE3E8F1),
             frameDark = Color(0xFFC6CFDF),

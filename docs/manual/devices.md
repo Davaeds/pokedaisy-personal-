@@ -22,6 +22,8 @@ The game always opens on the device's main display, with the companion on the ot
 
 Taps on the bottom screen go to the companion, and the device's `BACK` button works as the companion's back (tap it to close whatever's open there). Hold `BACK` to leave the game.
 
+With `SETTINGS` open on the companion, `L2` and `R2` step through its groups once you've touched that screen. Press any other button and they're the game's again.
+
 Rather use your buttons down there? Press `X` while you walk around and they move to the companion, like a DS game's menu, until you press `X` again. See [X takes your buttons to the companion](controls.md#x-takes-your-buttons-to-the-companion).
 
 ### SWAP SCREENS

@@ -1,5 +1,6 @@
 package com.pokedaisy.app.companion.ui
 
+import androidx.compose.ui.layout.onPlaced
 import com.pokedaisy.app.companion.SharedSetting
 
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -665,8 +666,25 @@ fun TabRail(
     // A MENU STYLE: folder tabs on the window's left side, touching, the open one running into the window (MODERN: its own
     // smooth folder tabs, square where they meet the window, a hair apart).
     val folder = outside && OptionColors.joined
-    val gap = if (folder) (if (modernView) m.u * 1.5f else 0.dp) else m.u * if (fill != null) 3 else 2
-    val tabMin = fill?.let { ((it - gap * (labels.size - 1)) / labels.size.coerceAtLeast(1)) } ?: 0.dp
+    val buttons = modernButtons
+    val gap = if (buttons) 5.dp else if (folder) 0.dp else m.u * if (fill != null) 3 else 2
+    // MODERN's tabs are buttons apart from the window, with room for the last one's shadow.
+    val foot = if (buttons) 2.dp else 0.dp
+    val tabMin = fill?.let { ((it - foot - gap * (labels.size - 1)) / labels.size.coerceAtLeast(1)) } ?: 0.dp
+    // The open tab stays in sight where the rail scrolls: L2 / R2 and the list's own scrolling reach tabs past its end.
+    val railScroll = rememberScrollState()
+    var view by remember { mutableStateOf(0) }
+    val spans = remember(labels.size) { arrayOfNulls<androidx.compose.ui.geometry.Rect>(labels.size) }
+    val room = with(androidx.compose.ui.platform.LocalDensity.current) { (gap + foot).toPx() }
+    LaunchedEffect(selected, railScroll.maxValue, view) {
+        val tab = spans.getOrNull(selected) ?: return@LaunchedEffect
+        if (view <= 0 || railScroll.maxValue == 0) return@LaunchedEffect
+        // With a piece of the next tab, so it shows there is one.
+        val top = tab.top - tab.height / 2 - room
+        val bottom = tab.bottom + tab.height / 2 + room - view
+        val to = if (railScroll.value > top) top else if (railScroll.value < bottom) bottom else return@LaunchedEffect
+        railScroll.animateScrollTo(to.toInt().coerceIn(0, railScroll.maxValue))
+    }
     androidx.compose.foundation.layout.Column(
         Modifier
             .then(if (folder) Modifier.zIndex(1f) else Modifier)
@@ -682,18 +700,26 @@ fun TabRail(
                     y += 4 * px
                 }
             }
-            .verticalScroll(rememberScrollState())
+            .onSizeChanged { view = it.height }
+            .verticalScroll(railScroll)
             .then(
-                if (folder) Modifier
+                if (buttons && outside) Modifier.padding(end = 8.dp, bottom = foot)
+                else if (buttons) Modifier.padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
+                else if (folder) Modifier
                 else if (outside) Modifier.padding(end = m.u * 4)
                 else Modifier.padding(start = m.u * 4, end = m.u * 6, top = m.u * 4, bottom = m.u * 4),
             ),
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(gap),
     ) {
         labels.forEachIndexed { i, label ->
-            if (folder && modernView) ModernGroupTab(label, i == selected, small, tabMin, focusable) { onSelect(i) }
-            else if (folder) FolderTab(label, i == selected, small, tabMin, focusable) { onSelect(i) }
-            else GroupTab(label, i == selected, small, tabMin) { onSelect(i) }
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().onPlaced { at ->
+                val y = at.positionInParent().y
+                spans[i] = androidx.compose.ui.geometry.Rect(0f, y, at.size.width.toFloat(), y + at.size.height)
+            }) {
+                if (buttons) ModernGroupTab(label, i == selected, small, tabMin, focusable) { onSelect(i) }
+                else if (folder) FolderTab(label, i == selected, small, tabMin, focusable) { onSelect(i) }
+                else GroupTab(label, i == selected, small, tabMin) { onSelect(i) }
+            }
         }
     }
 }}
@@ -758,8 +784,7 @@ private fun FolderTab(
     }
 }}
 
-/** VIEW MODERN's [TabRail] tab: a folder tab on the window's side ([drawModernFolderTab]), the open one the window's paper
- * with blue words, the others a pale blue with the list's. */
+/** VIEW MODERN's [TabRail] tab: a button beside the window, the open one solid, the others light. */
 @Composable
 private fun ModernGroupTab(
     label: String, selected: Boolean, m: GbaTextMetrics, minHeight: androidx.compose.ui.unit.Dp, focusable: Boolean, onClick: () -> Unit,
@@ -768,24 +793,21 @@ private fun ModernGroupTab(
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     LaunchedEffect(focused) { if (focused && !selected && focusable) onClick() }
-    val style = OptionColors.style
-    // Idle tabs a pale wash of the section colour; the open one solid in the header's (the user's call), white words.
-    val idle = androidx.compose.ui.graphics.lerp(OptionColors.listFill, style?.let { OptionColors.tint(it.sectionFill) } ?: OptionColors.tabIdleFill, 0.16f)
-    val solid = OptionColors.headerFill
+    val corner = 14.dp
     androidx.compose.foundation.layout.Box(
         contentAlignment = androidx.compose.ui.Alignment.CenterStart,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = minHeight)
-            .gbaFocusRing(focused, androidx.compose.foundation.shape.RoundedCornerShape(topStart = u * 6, bottomStart = u * 6))
-            .drawBehind {
-                drawModernFolderTab(false, OptionColors.listFill, if (selected) solid else idle, OptionColors.listLayers.first().first, u.toPx() * 6, 3.dp.toPx())
-            }
+            .gbaFocusRing(focused, androidx.compose.foundation.shape.RoundedCornerShape(corner))
+            .drawBehind { modernButton(ModernButtons.accent.takeIf { selected }, corner = corner) }
             .focusProperties { canFocus = focusable }
             .soundClickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(start = u * 7, end = u * 6, top = u * 4, bottom = u * 4),
+            .padding(start = 12.dp, end = 12.dp, top = u * 4, bottom = u * 4 + ModernButtons.lift),
     ) {
-        GbaText(label, if (selected) OptionColors.headerText else OptionColors.label, Color.Transparent, m, bold = true)
+        androidx.compose.runtime.CompositionLocalProvider(LocalButtonText provides true) {
+            GbaText(label, if (selected) Color.White else ModernButtons.text, Color.Transparent, m.forButton())
+        }
     }
 }
 
@@ -950,6 +972,11 @@ internal fun StyledGroupTitle(
     val u = m.u
     val fill = OptionColors.tint(style.sectionFill)
     val small = rememberGbaTextMetrics(1f)
+    if (modernView) {
+        GbaText(tr(label), OptionColors.muted, Color.Transparent, small, bold = true,
+            modifier = modifier.padding(start = u * 8, end = u * 2, top = u * (if (first) 4 else 10), bottom = u * 2).fillMaxWidth())
+        return@KeepCaps
+    }
     val text = @Composable { mod: Modifier -> GbaText(tr(label), style.sectionText, style.sectionShadow, small, modifier = mod) }
     val top = u * (if (first) 1 else 6)
     // The summary pages' section band, the list's width.

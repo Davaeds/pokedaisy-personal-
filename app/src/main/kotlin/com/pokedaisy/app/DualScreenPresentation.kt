@@ -104,6 +104,14 @@ class DualScreenPresentation(
         decor.postDelayed(checkBars, BARS_SETTLE_MS)
     }
 
+    /** A finger went down on this screen. */
+    var onTouched: (() -> Unit)? = null
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) onTouched?.invoke()
+        return super.dispatchTouchEvent(ev)
+    }
+
     /**
      * Keys belong to the game: once the bottom screen is touched it holds key
      * focus, and a Dialog's own BACK would dismiss the companion while the game

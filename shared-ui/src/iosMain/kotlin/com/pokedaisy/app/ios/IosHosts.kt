@@ -122,7 +122,9 @@ private object BundleFonts : FontSource {
     // VIEW MODERN's font: Nunito SemiBold (normal) and ExtraBold (bold).
     private val modern by lazy {
         listOfNotNull(
+            font("Nunito-Medium", FontWeight.Medium),
             font("Nunito-SemiBold", FontWeight.Normal),
+            font("Nunito-SemiBold", FontWeight.SemiBold),
             font("Nunito-ExtraBold", FontWeight.Bold),
         ).let { if (it.isEmpty()) smooth(true) else FontFamily(it) }
     }

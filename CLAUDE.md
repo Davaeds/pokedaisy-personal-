@@ -461,12 +461,17 @@ HELP and narrows its buttons when they'd cut POKéDAISY short (`compactActions`)
 `theme/AppView.kt`, `Prefs.appView`, NEW tag `APP_VIEW`; a new install starts on MODERN and an update keeps RETRO, decided once at app start by `FirstLook` (the
 user's call, 2026-11-28), which also makes the Library ask about CUSTOMIZE once after the update, `CustomizeIntro`, in VIEW's old pick's place): RETRO is everything below. MODERN (after X / Y and later games) is `UiStyle.MODERN`'s palette under
 `CompanionSkins.MODERN`, everywhere (a 3DS game's own smooth skin still wins in game on GAME COLORS; in RETRO it gives way to the pixel menus in its colour, and on MY THEME its backdrop and party colours go too, `CompanionSkins.n3dsOwnLook`, 2026-11-29): smooth corners `radiusScale`d, hairline frames
-(`frameScale` in `inPx`), soft drop shadows (`drawSoftShadow`), gradient keys, no text shadows, `AppFont.MODERN` (Nunito 600 / 800, OFL,
+(`frameScale` in `inPx`), soft drop shadows (`drawSoftShadow`), no text shadows, `AppFont.MODERN` (Nunito 500 / 600 / 800, OFL,
 cut to Latin; put on with the view, RETRO's font kept in `Prefs.appFontRetro`), bold = the font's weight. Its own pieces where a screen
 draws its own: `ModernLook.kt` (`modernView`, `ModernBackdrop`, `ModernPartySlot`, HP bar, status chip; the party after Sword / Shield's screen, 2026-11-20: `PartyGrid` in MODERN lays the six out as a column of pills on the accent's slanted band (a short companion or a narrow one: two columns of three, no stage, each pill's level beside its HP bar), `drawModernPartyWindow`, the cursor's pill dark with a chevron, and `ModernPartyStage` beside them - the cursor's front picture from `LocalPartyDex`, its types - past `MODERN_STAGE_ASPECT`; tags on a pill's top edge, `modernBadgeRoom`), `ModernIcons.kt` (`ModernGlyph`:
 our own drawings, a glyph or a gradient tile; `forPixel` swaps `PixelIcon` / `ShadowedPixelIcon`'s one-colour drawings), the library's
 pills, rail, header icons, covers (`CategoryArt`), tags (`GameTagBox`), `PlatinumButton` / `ButtonLabel`, the bag (`ModernBag`). The game's
-own art stays (region map, card, icons). Both views: the top screen's header is a band along the screen's top edge (`LibraryHeaderBar`,
+own art stays (region map, card, icons). **MODERN's buttons** (`ModernButtons.kt`, 2026-12-17, the user's design over many rounds, after the 3DS games' capsules): a thin
+white rim, a line in a darker shade of the button's own colour, the face, a slight shadow; the usual light button is a pale wash of the
+accent with a pale line. `modernButton(base)` draws every one of them (`OptionButton`, `PlatinumButton`, SETTINGS' / GUIDE's / the bag's / the DEX's
+tabs, the open tab), `modernBar` the tab bar; a 3DS game in its own look adds a pattern at 13% (`ModernButtons.Look`). Labels are Nunito Medium at 0.9
+(`LocalButtonText`, `forButton()`; the weight made by `scripts/gen_nunito_medium.py`), words on a battle button 28 / 20 / 16 sp. Dark words on one: pass
+`wash`, never a pale `fill` (faces are darkened for white letters). Battle Revolution keeps its glass (`modernButtons` false). Both views: the top screen's header is a band along the screen's top edge (`LibraryHeaderBar`,
 `AppPageTitle(docked)`); every library list's games are cards apart, in both views (2026-11-29, the user's call: RETRO's one window of rows went; `LocalListSegment` is left for other lists). A new screen
 that draws its own look: check `modernView`. ui-preview `-Pview=MODERN`, `modern-icons`, `library-view-intro*`.
 **The look settings apply everywhere** (2026-11-20, the user's call after VIEW IN GAME / COMPANION LOOK confused players): VIEW, THEME,

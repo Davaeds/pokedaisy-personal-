@@ -124,6 +124,7 @@ internal fun AppTile(
             .gbaFocusRing(focused, PixelRoundedShape(u * 3))
             .drawBehind {
                 val px = u.toPx()
+                if (modernView) { drawLayeredBox(OptionColors.listLayers.inPx(px), if (focused) OptionColors.rowSelected else OptionColors.listFill, radius = 3 * px); return@drawBehind }
                 val fill = if (focused) OptionColors.tabSelectedFill else lerp(OptionColors.tabIdleFill, OptionColors.titleFill, TILE_LIGHTEN)
                 // The lower half half as far toward slate as a button's: a light tile, still two-tone.
                 val low = lerp(fill, twoToneLow(fill), TILE_LOW)

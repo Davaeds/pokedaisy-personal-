@@ -289,7 +289,7 @@ Every pick is saved as you make it, like changing the setting itself, so leaving
 `VIEW` changes the look of the whole app on both screens at once: the library, `TOOLS`, Settings and the companion while you play. A tap on the row switches between the two:
 
 - `RETRO`: the pixel look, with pixel corners, pixel icons and pixel letters. If you had PokeDaisy before `VIEW` came, you stay on it until you change it.
-- `MODERN` (where a new install starts): smooth and round, like the newer games. White cards with soft shadows, a blue bar along the top, rounded buttons and tags, and drawn icons in coloured tiles.
+- `MODERN` (where a new install starts): smooth and round, like the newer games. White cards with soft shadows, a blue bar along the top, round buttons with a thin white rim and a line in a darker shade of their own colour, rounded tags, and drawn icons in coloured tiles. While you play a 3DS game in its own colors, the buttons carry a faint pattern that goes with that game.
 
 `MODERN` also puts on its own rounded letters (`MODERN` in `FONT TYPE`). Going back to `RETRO` gives you the font you had before. You can still pick any `FONT TYPE` in either view.
 
@@ -332,7 +332,7 @@ For a size in between, or bigger or smaller still, pick `MORE SIZES`: a slider o
 `THEME` gives the whole app a colour scheme: the library, Settings, setup and the companion while you play, on both screens at once. It works like `DARK MODE`: the windows take the theme's colour, the values in the lists take its accent, and the backdrop behind them gets its own colours. You can pick it in the top screen's Settings or in the companion's SETTINGS, under `LOOK`, and use it with `DARK MODE` on or off.
 
 - `POKéDAISY` (the default): the classic white and grey windows over the website's light page with soft blobs and floating logos.
-- `CHERRY`, `RAINBOW`, `OCEAN`, `MINT`, `LAVENDER`, `SUNSET`, `FOREST`, `LEMON` and `NAVIGATOR`: always there. The list shows each theme's colours beside its name, as a little window. `CHERRY` floats blossoms over the library, and `RAINBOW` keeps the usual windows but fills the tabs and buttons with the colours of the rainbow. `NAVIGATOR` takes after the handheld map device of the Hoenn remakes: a warm orange page, deep plum title bands, and the companion's tabs as a row of coloured keys on a dark dock, the open one in a gold rim.
+- `CHERRY`, `RAINBOW`, `OCEAN`, `MINT`, `LAVENDER`, `SUNSET`, `FOREST`, `LEMON` and `NAVIGATOR`: always there. The list shows each theme's colours beside its name, as a little window. `CHERRY` floats blossoms over the library, and `RAINBOW` keeps the usual windows but fills the tabs and buttons with the colours of the rainbow (in `MODERN`, each tab of the companion has its own colour, the open one at full strength). `NAVIGATOR` takes after the handheld map device of the Hoenn remakes: a warm orange page, deep plum title bands, and the companion's tabs as a row of coloured keys on a dark dock, the open one in a gold rim.
 
 ![The companion's SETTINGS in NAVIGATOR: deep plum title bands over an orange frame, the tabs as coloured keys along the bottom](shots/companion-theme-navigator.png "NAVIGATOR")
 

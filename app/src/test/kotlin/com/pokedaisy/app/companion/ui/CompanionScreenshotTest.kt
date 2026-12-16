@@ -785,6 +785,13 @@ open class CompanionScreenshotTest {
     @Test fun battleControlsGen5Waiting() = gen5Shot(0)
 
     /** BATTLE STYLE > GEN 4's moves, with BATTLE HINTS' numbers (a single battle: damage, hits to faint, BEST). */
+    @Test fun battleModernMoves() = modernMoves(com.pokedaisy.app.companion.ui.theme.AppFont.MODERN)
+    /** VIEW MODERN with a pixel FONT TYPE: the type tags at their usual size. */
+    @Test fun battleModernMovesPixelFont() = modernMoves(com.pokedaisy.app.companion.ui.theme.AppFont.PIXEL)
+    private fun modernMoves(font: com.pokedaisy.app.companion.ui.theme.AppFont) = modern {
+        com.pokedaisy.app.companion.ui.theme.AppFonts.override = font
+        try { gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4) } finally { com.pokedaisy.app.companion.ui.theme.AppFonts.override = null }
+    }
     @Test fun battleControlsMoves() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4)
     // Hold to preview: the first move held (the card below), then a teammate in the party picker.
     @Test fun battleControlsMoveHold() = gen5Shot(com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT, com.pokedaisy.app.companion.BattleStyle.GEN4, previewHeld = 0)
