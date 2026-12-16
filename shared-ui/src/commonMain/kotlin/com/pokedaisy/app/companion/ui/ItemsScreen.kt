@@ -144,7 +144,10 @@ private fun gameItemNames(game: GameKind): Map<Int, String>? = when (game) {
 
 /** Games whose bag prints pocket titles in caps; their item tables already are. */
 /** [id]'s name as this game's bag writes it (its own casing and spelling: "EXP. SHARE"). */
-internal fun bagItemName(id: Int): String = gameItemNames(activeGame)?.get(id) ?: itemName(id)
+internal fun bagItemName(id: Int): String = zhItemName(id) ?: gameItemNames(activeGame)?.get(id) ?: itemName(id)
+
+/** A Chinese screen's name for item [id] ([GameNamesZh], by the game's English name), over the bag's own capitals; else null. */
+private fun zhItemName(id: Int): String? = com.pokedaisy.app.companion.i18n.GameNamesZh.item(com.pokedaisy.app.companion.data.activeItemNames[id])
 
 /**
  * Item names from a game the app's tables don't cover (a 3DS game, read from its cart: n3ds/Gen6Text.kt): set, the bag
@@ -911,7 +914,7 @@ private fun lightBagFor(game: GameKind, hgssPocket: Int = 0): BagPalette = when 
     GameKind.YELLOW, GameKind.YELLOW_LEGACY -> YellowBag
     GameKind.RED, GameKind.BLUE, GameKind.GREEN_JP -> RedBlueBag
     GameKind.BROWN -> BrownBag
-    GameKind.PURE_RED, GameKind.PURE_BLUE -> PureRgbBag
+    GameKind.PURE_RED, GameKind.PURE_BLUE, GameKind.PURE_GREEN -> PureRgbBag
     // Gold's and Silver's PACK is Crystal's, pixel for pixel (sampled headless in both).
     GameKind.CRYSTAL, GameKind.GOLD, GameKind.SILVER, GameKind.CRYSTAL_LEGACY -> CrystalBag
     GameKind.CRYSTAL_CLEAR -> CrystalClearBag
@@ -922,7 +925,7 @@ private fun lightBagFor(game: GameKind, hgssPocket: Int = 0): BagPalette = when 
     GameKind.MONOMYTH -> MonomythBag
     GameKind.POKEMON_X, GameKind.POKEMON_Y -> XyBag
     GameKind.POKEMON_OMEGA_RUBY, GameKind.POKEMON_ALPHA_SAPPHIRE -> OrasBag
-    GameKind.POKEMON_SUN, GameKind.POKEMON_MOON -> SmBag
+    GameKind.POKEMON_SUN, GameKind.POKEMON_MOON, GameKind.POKEMON_ULTRA_SUN, GameKind.POKEMON_ULTRA_MOON -> SmBag
     GameKind.HEARTGOLD, GameKind.SOULSILVER -> hgssBags.getOrElse(hgssPocket) { HeartGoldBag }
     GameKind.PLATINUM -> PlatinumBag
     GameKind.BLACK, GameKind.WHITE, GameKind.BLACK2, GameKind.WHITE2 -> BlackBag
@@ -980,7 +983,7 @@ fun ItemsScreen(
     val ownNames = ownItemNames()
     val caps = if (ownNames != null) null else gameItemNames(activeGame)
     val shown = listed.map { item ->
-        val name = caps?.get(item.itemId) ?: item.name
+        val name = (if (ownNames != null) null else zhItemName(item.itemId)) ?: caps?.get(item.itemId) ?: item.name
         item.copy(name = (if (ownNames != null) null else tmMoves[item.itemId])?.let { "$name $it" } ?: name)
     }
     val m = rememberGbaTextMetrics()
@@ -1297,6 +1300,7 @@ fun ItemsScreen(
                 actionFocus = actionFocus,
                 message = message,
                 useBadge = itemUse?.useBadge(item.itemId),
+                giveBadge = itemUse?.giveBadge(item.itemId),
                 // An item used or given away to the last leaves the bag: nothing left to tap.
                 onUse = itemUse?.takeIf { !pcView && it.canUse(item.itemId) && items.any { i -> i.itemId == item.itemId } }?.let { use ->
                     {
@@ -1867,6 +1871,7 @@ private fun ItemDescriptionBar(
     /** What the last USE / GIVE did, in place of the description. */
     message: String? = null,
     useBadge: String? = null,
+    giveBadge: String? = null,
     /** USE / GIVE buttons; null = none for this item here. */
     onUse: (() -> Unit)? = null,
     onGive: (() -> Unit)? = null,
@@ -1937,7 +1942,7 @@ private fun ItemDescriptionBar(
                     Spacer(Modifier.weight(1f))
                     Row(horizontalArrangement = Arrangement.spacedBy(u * 6)) {
                         if (onUse != null) OptionButton("USE", m, onClick = onUse, modifier = Modifier.action(true), labelBadge = useBadge)
-                        if (onGive != null) OptionButton("GIVE", m, onClick = onGive, modifier = Modifier.action(onUse == null))
+                        if (onGive != null) OptionButton("GIVE", m, onClick = onGive, modifier = Modifier.action(onUse == null), labelBadge = giveBadge)
                         if (pcMove != null) OptionButton(pcMove.first, m, onClick = pcMove.second, modifier = Modifier.action(onUse == null && onGive == null))
                     }
                 }

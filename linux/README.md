@@ -123,7 +123,7 @@ SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy SDL_RENDER_DRIVER=software POCKET_WI
   linux/build/pokedaisy-linux --data <a scratch folder> --frames 2300 --shot shot.png <rom>
 ```
 
-`POCKET_MOUSE="TICK:X:Y:c"` clicks in window pixels (`:r` a right click). Never point `--data` at your real saves.
+`POCKET_MOUSE="TICK:X:Y:c"` clicks in window pixels (`:r` a right press, let go at the next entry: in place it's a click). Never point `--data` at your real saves.
 
 ## PortMaster (ROCKNIX, Knulli, muOS ...)
 
@@ -227,6 +227,13 @@ On the Brick (Cortex-A53) the packaged cores run FireRed at 4.2 ms a frame (armG
 executable has run under QEMU with SDL's offscreen driver. Physical TrimUI testing still needs to check
 controls, readable display, audio, in-game saves, state load, exit and firmware power behavior there.
 
+## Game kits
+
+`.pdkit` files in `DATA/kits/` (the host makes the folder; RetroArch: `pokedaisy/kits/` in the system or saves folder) are
+read by the GBA cores as a game starts: `kit_files.c` opens the zip with the app's caps, `3ds/core/pd_kit.c` reads its
+`kit.toml`, `kit_setup` in `libretro/pd_libretro.c` puts it over the game. GBA kits only; what's left out is in
+`docs/plans/game-kits.md`. Tests: `kit-files` (ctest) and `make -C 3ds test-kit ROM_DIR=<dir> SAN=1`.
+
 ## Cloud sync
 
 The app's CLOUD SYNC (docs/DEVELOPMENT.md's "Cloud sync") on this host and on Windows: `cloud.c` is the app's cloud
@@ -248,6 +255,17 @@ CloudAchievements).
 client from a shell. The private cloud repo's end-to-end test runs it against the Firebase emulators
 (`PD_CLOUD_CLI=<path> npm run test:e2e`: sign-in by code, upload, download, conflicts both ways, the lease); the `POCKET_CLOUD_*`
 environment variables (API key, project, bucket, and each service's base URL) point it there.
+
+## ScreenScraper
+
+`screenscraper.c` is the app's `ScreenScraperClient.kt` in C: the requests' addresses and what the answers mean, with no
+network or files of its own; `library.c`'s worker thread makes them one at a time through `curl`, the address (it
+carries both logins) in a config file only the user can read. The player's account is `DATA/screenscraper.txt` (0600),
+facts and boxes `DATA/media/`. Every request needs the app's own developer login, a build secret: `screenscraper.cmake`
+takes it from `SCREENSCRAPER_DEV_ID` / `SCREENSCRAPER_DEV_PASSWORD`, else `local.properties`, else the release Mac's
+`build-secrets.properties`; without one there is no SCREENSCRAPER row. A build in a container has to be given the two
+variables. `linux-screenscraper-test` checks the reading, `test_screenscraper.py` the host against a stand-in API
+(`POCKET_SS_URL`).
 
 ## Tests and CI artifacts
 

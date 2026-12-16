@@ -47,9 +47,11 @@ import com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_BAG_OPEN
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN
+import com.pokedaisy.app.companion.data.BATTLE_INPUT_TARGET_SELECT
 import com.pokedaisy.app.companion.data.BATTLE_POS_PLAYER_RIGHT
 import com.pokedaisy.app.companion.data.GameKind
 import com.pokedaisy.app.companion.data.isN3ds
+import com.pokedaisy.app.companion.data.isSm
 import com.pokedaisy.app.companion.data.MoveView
 import com.pokedaisy.app.companion.data.SnapshotView
 import com.pokedaisy.app.companion.data.typeLabel
@@ -81,7 +83,12 @@ class DsBattleMenuState {
      * the one last picked while the same Pokemon stays out, as the game's own cursor does (it forgets on a send out). */
     var moveFor: Any? = null
     /** Pokemon X / Y's actions: FIGHT over BAG, RUN, POKéMON in a row ([XyBattleCorner]). */
-    internal var xy = false
+    var xy = false
+    /** Sun / Moon's (and the Ultra games'): FIGHT over POKéMON, BAG and RUN, the moves a column ([SmBattleCorner]). */
+    var sm = false
+    /** A 3DS game's double battle is asking the second of the two: RUN's place is the way back to the first, as on the
+     * game's touch screen. */
+    var second = false
 
     var actionEnabled: (Int) -> Boolean = { true }
     var moveEnabled: (Int) -> Boolean = { true }
@@ -101,17 +108,45 @@ class DsBattleMenuState {
         val moves = mode == 2
         if (mode == 0) return false
         val c = if (moves) moveCursor else actionCursor
+        if (sm) {
+            if (moves) {
+                when (k) {
+                    MenuKey.UP -> (c - 1).takeIf { it >= 0 && moveEnabled(it) }?.let { moveCursor = it }
+                    MenuKey.DOWN -> (c + 1).takeIf { it <= 3 && moveEnabled(it) }?.let { moveCursor = it }
+                    MenuKey.LEFT, MenuKey.RIGHT -> {}
+                    MenuKey.A -> if (moveEnabled(c)) pickMove(c)
+                    MenuKey.B -> back()
+                    else -> return false
+                }
+                return true
+            }
+            // As the plates lie ([smStep]), past one that's off.
+            when (k) {
+                MenuKey.UP, MenuKey.DOWN, MenuKey.LEFT, MenuKey.RIGHT -> {
+                    smStep(c, k).firstOrNull { actionEnabled(it) }?.let { actionCursor = it }
+                }
+                MenuKey.A -> if (actionEnabled(c)) pickAction(c)
+                // Y: the ball button, as the game's Y is.
+                MenuKey.Y -> if (actionEnabled(SM_BALL)) { actionCursor = SM_BALL; pickAction(SM_BALL) }
+                MenuKey.B -> if (second) back()
+                else -> return false
+            }
+            return true
+        }
         if (xy && !moves) {
             val row = listOf(1, 3, 2)
             when (k) {
                 MenuKey.UP -> actionCursor = 0
-                MenuKey.DOWN -> if (c == 0) actionCursor = 3
+                // (RUN's place is the way back for the second of two: B's, not the cursor's.)
+                MenuKey.DOWN -> if (c == 0) actionCursor = if (second) 1 else 3
                 MenuKey.LEFT, MenuKey.RIGHT -> if (c != 0) {
-                    val n = row[(row.indexOf(c) + if (k == MenuKey.LEFT) -1 else 1).coerceIn(0, 2)]
+                    val step = if (k == MenuKey.LEFT) -1 else 1
+                    val at = row.indexOf(c) + step
+                    val n = row[(if (second && row.getOrNull(at) == 3) at + step else at).coerceIn(0, 2)]
                     if (actionEnabled(n)) actionCursor = n
                 }
                 MenuKey.A -> if (actionEnabled(c)) pickAction(c)
-                MenuKey.B -> {}
+                MenuKey.B -> if (second) back()
                 else -> return false
             }
             return true
@@ -152,7 +187,8 @@ enum class DsLook(val bandTop: Int, val textTop: Int) {
             GameKind.PLATINUM -> PLATINUM
             GameKind.BLACK, GameKind.WHITE -> UNOVA
             GameKind.BLACK2, GameKind.WHITE2 -> UNOVA2
-            GameKind.POKEMON_X, GameKind.POKEMON_Y, GameKind.POKEMON_OMEGA_RUBY, GameKind.POKEMON_ALPHA_SAPPHIRE, GameKind.POKEMON_SUN, GameKind.POKEMON_MOON -> XY
+            GameKind.POKEMON_X, GameKind.POKEMON_Y, GameKind.POKEMON_OMEGA_RUBY, GameKind.POKEMON_ALPHA_SAPPHIRE, GameKind.POKEMON_SUN, GameKind.POKEMON_MOON,
+            GameKind.POKEMON_ULTRA_SUN, GameKind.POKEMON_ULTRA_MOON -> XY
             else -> HEARTGOLD
         }
     }
@@ -215,6 +251,7 @@ fun DsBattleMenu(
         snapshot.party.firstOrNull { it.species == b.species && it.level == b.level && it.hp == b.hp }?.shownName ?: b.name
     }.orEmpty()
     val wild = snapshot.enemyParty.isEmpty()
+    val second = snapshot.game.isN3ds && snapshot.isDoubleBattle && snapshot.battleActiveBattler == BATTLE_POS_PLAYER_RIGHT
     // A move (or RUN) picked: the strip goes at once, so it never covers what the game says next (a Discord report: it
     // stayed over the foe's next Pokémon). Back after a moment if the game said no (a move it won't let you use).
     var leaving by remember { mutableStateOf(false) }
@@ -231,18 +268,22 @@ fun DsBattleMenu(
             if (mode == 2) state.openMoves(leadKey, moves.size)
             state.mode = mode
         }
-        state.actionEnabled = { it != 3 || wild }
+        // RUN and the Alola games' ball button only in a wild battle.
+        state.second = second
+        if (second && state.actionCursor == 3) state.actionCursor = 0
+        state.actionEnabled = { (it != 3 && it != SM_BALL) || (wild && !second) }
         state.moveEnabled = { moves.getOrNull(it)?.let { m -> m.pp > 0 } == true }
-        state.pickAction = { if (!busy) { if (it == 3) leaving = true; battleInput?.selectAction(it) } }
+        state.pickAction = { if (!busy) { if (it == 3 || it == SM_BALL) leaving = true; battleInput?.selectAction(it) } }
         state.pickMove = { if (!busy) { leaving = true; battleInput?.selectMove(it) } }
         state.back = { if (!busy) battleInput?.back() }
         state.xy = snapshot.game.isN3ds
+        state.sm = snapshot.game.isSm
     }
     // What the strip shows: the menu up, or - the keys the game's meanwhile - the last one held while the battle's bag or
     // party floats over it, and for a moment between two menus (FIGHT's panel sliding in), so the game's own text box
     // never flashes up in the middle.
     val held = remember { mutableIntStateOf(0) }
-    val holding = input == BATTLE_INPUT_BAG_OPEN || input == BATTLE_INPUT_PARTY_OPEN
+    val holding = input == BATTLE_INPUT_BAG_OPEN || input == BATTLE_INPUT_PARTY_OPEN || input == BATTLE_INPUT_TARGET_SELECT
     androidx.compose.runtime.LaunchedEffect(mode, holding) {
         if (mode != 0) held.intValue = mode
         else if (!holding) { if (!leaving) kotlinx.coroutines.delay(HOLD_MS); held.intValue = 0 }
@@ -268,8 +309,9 @@ fun DsBattleMenu(
         val breath = (0.5f - 0.5f * kotlin.math.cos(kotlin.math.PI.toFloat() * pulse))
         // Its box to the touch controls, as the DS strip's: their buttons under it step aside (on a phone FIGHT / BAG / RUN /
         // POKEMON sat over A, B, X, Y and START: a player's report, 1.7.0 beta 1).
-        XyBattleCorner(state, picture, shownMode, idle, moves, asking?.iconAsset, breath, power = hints,
-            modifier = if (tapping) Modifier.onGloballyPositioned { reportArea(it.boundsInWindow()) } else Modifier)
+        val area = if (tapping) Modifier.onGloballyPositioned { reportArea(it.boundsInWindow()) } else Modifier
+        if (snapshot.game.isSm) SmBattleCorner(state, picture, shownMode, idle, moves, breath, power = hints, modifier = area)
+        else XyBattleCorner(state, picture, shownMode, idle, moves, asking?.iconAsset, breath, power = hints, modifier = area)
         return
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {

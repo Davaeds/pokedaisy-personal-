@@ -74,19 +74,24 @@ test-quick: gen-check ## Everyday unit tests: no Paparazzi renders or BestEffort
 # stamp showed only on main's Linux run, an extra commit and CI wait each on release day. A second or two; CI's
 # "Generated files" job runs it on every PR. gen_gamedata.py (~20 s) stays in `check` and CI's unit test job.
 gen-check: ## The generators' --check, all but gen_gamedata.py (fast; test-quick and CI run it)
+	python3 scripts/desktop_version.py --check
 	python3 scripts/gen_nds_ports.py --check
 	python3 scripts/kits_catalog.py --check
+	python3 scripts/test_kit_update.py
 	python3 scripts/gen_area_maps.py --check
 	python3 scripts/gen_invented_art.py --check
 	python3 3ds/tools/gen_tr.py --check
 	python3 3ds/tools/gen_stats.py --check
 	python3 3ds/tools/gen_experience.py --check
 	python3 3ds/tools/gen_save_tables.py --check
+	python3 3ds/tools/gen_engine_sites.py --check
 	python3 libretro/gen_flight.py --check
 	python3 linux/dsperate/gen_data.py --check
+	python3 linux/n3ds/gen_icon_tables.py --check
 	python3 scripts/check_melonds_patch.py
 	python3 scripts/check_azahar_patch.py
 	python3 scripts/check_dolphin_patch.py
+	python3 scripts/check_vita_copies.py
 
 test: ## All JVM unit tests, Paparazzi renders included (CLAUDE.md: agents ask first)
 	./gradlew $(UNIT_TESTS)
@@ -102,7 +107,7 @@ check: ## Everything a PR must pass: unit tests, translations, game data, ui-pre
 	python3 scripts/gen_gamedata.py --check
 	$(MAKE) --no-print-directory gen-check
 	@if python3 -c 'import PIL' 2>/dev/null; then python3 scripts/gen_small_font.py --check; else echo "gen_small_font.py --check skipped: this python3 has no Pillow (pip install pillow)"; fi
-	$(MAKE) -C 3ds test-configs-gen
+	$(MAKE) -C 3ds test-configs-gen test-blocked
 	./gradlew $(UNIT_TESTS) :app:assembleDebug :shared:compileKotlinIosArm64
 	./gradlew -p ui-preview stress
 	./gradlew -p ui-preview docsSearchCheck
@@ -129,11 +134,12 @@ test-roms: ## Unit tests with real ROMs too: ROM_DIR=<folder of your own dumps> 
 version: ## Print the app's versionName / versionCode
 	@echo "$(VERSION) (code $(VERSION_CODE))"
 
-bump: ## Set versionName to V=<x.y.z> and versionCode + 1
+bump: ## Set versionName to V=<x.y.z> (the desktop builds' too) and versionCode + 1
 	@test -n "$(V)" || { echo "usage: make bump V=1.2.0"; exit 1; }
 	sed -i.bak -e 's/^\( *versionName = \)".*"/\1"$(V)"/' \
 	    -e 's/^\( *versionCode = \)[0-9]*/\1$(shell echo $$(($(VERSION_CODE) + 1)))/' app/build.gradle.kts
 	rm -f app/build.gradle.kts.bak
+	python3 scripts/desktop_version.py
 	@$(MAKE) --no-print-directory version
 
 release-apk: ## Signed release APK (arm64 + 32-bit ARM) -> dist/PokeDaisy-<version>.apk (needs keystore.properties)

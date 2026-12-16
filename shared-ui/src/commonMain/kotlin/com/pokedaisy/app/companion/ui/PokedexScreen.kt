@@ -29,13 +29,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -50,10 +53,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.pokedaisy.app.companion.data.DexEntry
+import com.pokedaisy.app.companion.data.DexForms
 import com.pokedaisy.app.companion.data.DexSort
 import com.pokedaisy.app.companion.data.TYPE_NONE
 import com.pokedaisy.app.companion.data.TypeRelation
@@ -83,6 +88,7 @@ import com.pokedaisy.app.companion.data.spriteAsset
 import com.pokedaisy.app.companion.i18n.stripAccents
 import com.pokedaisy.app.companion.i18n.tk
 import com.pokedaisy.app.companion.i18n.tr
+import com.pokedaisy.app.companion.ui.theme.gbaFocusRing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.floor
@@ -122,11 +128,20 @@ class DexUiState(val list: LazyListState) {
     /** null = follow the save (national once it's unlocked). */
     var national by mutableStateOf<Boolean?>(null)
     /** National dex number of the open entry; null = the list. */
-    var open by mutableStateOf<Int?>(null)
+    var open: Int?
+        get() = opened
+        // Closing keeps the form: the page is still drawn while it animates out.
+        set(n) { opened = n; if (n != null) form = 0 }
+    private var opened by mutableStateOf<Int?>(null)
+    /** The open entry's form on show, by species id ([PokedexSource.formsOf]); 0 = the dex number's own species. */
+    var form by mutableIntStateOf(0)
     /** The entry last opened: where the D-pad's cursor goes back to in the list (the companion's window). */
     var lastOpened by mutableStateOf<Int?>(null)
     /** The entry page's section (INFO / EVOLVE / AREA / MOVES), kept while stepping through entries. */
     var section by mutableStateOf(DexSection.INFO)
+
+    /** Opens dex number [national] on the form [species] is. */
+    fun openForm(national: Int, species: Int) { open = national; form = species }
 
     fun showsNational(dex: PokedexState) = !dex.tables.hasRegional || (national ?: dex.national)
 
@@ -238,14 +253,24 @@ private class DexList(val entries: List<Int>, val stats: Map<Int, List<Int>>?, v
 
 @Composable
 private fun rememberDexList(dex: PokedexState, ui: DexUiState, order: DexOrder, species: IntArray?, holdings: Map<Int, Int>?): DexList {
-    val listed = ui.entries(dex, order, species, holdings)
+    val hiding = Spoilers.hiding
+    val listed = if (hiding && (ui.name.isNotEmpty() || ui.letter != null)) {
+        ui.entries(dex, order, species, holdings)
+    } else {
+        remember(dex, order, species, holdings, ui.filter, ui.type, ui.relation, ui.name, ui.letter) {
+            ui.entries(dex, order, species, holdings)
+        }
+    }
     val sort = ui.sortFor(dex)
     val sorting = sort != DexSort.NUMBER
     val stats = rememberDexStats(dex, order.nationals, sorting)
+    val sorted = remember(listed, sort, stats) {
+        if (!sorting || stats == null) null else sortDex(listed, sort, stats::get)
+    }
     return when {
         !sorting -> DexList(listed, null, loading = false)
         stats == null -> DexList(emptyList(), null, loading = true)
-        else -> DexList(sortDex(listed, sort, stats::get), stats, loading = false)
+        else -> DexList(sorted!!, stats, loading = false)
     }
 }
 
@@ -425,7 +450,7 @@ private fun holdingLabel(species: Int, caught: Boolean, holdings: Map<Int, Int>?
 }
 
 @Composable
-private fun CountLine(label: String, value: Int, small: GbaTextMetrics) {
+internal fun CountLine(label: String, value: Int, small: GbaTextMetrics) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         GbaText(label, OptionColors.label, OptionColors.labelShadow, small, Modifier.weight(1f))
         GbaText("$value", OptionColors.value, OptionColors.valueShadow, small)
@@ -497,7 +522,7 @@ private val seenBallNight = mapOf(
 )
 
 @Composable
-private fun DexMark(caught: Boolean, seen: Boolean, modifier: Modifier) {
+internal fun DexMark(caught: Boolean, seen: Boolean, modifier: Modifier) {
     when {
         caught -> PixelArt(PixelIcons.pokeBall, caughtBall, modifier.semantics { contentDescription = tr("Caught") })
         seen -> PixelArt(PixelIcons.pokeBall, if (OptionColors.dark) seenBallNight else seenBall, modifier.semantics { contentDescription = tr("Seen") })
@@ -560,10 +585,14 @@ fun PokedexEntryScreen(
             modifier = Modifier.fillMaxSize(),
             label = "dex-entry",
         ) { n ->
-            val entry by produceKeyedState(PokedexSource.cachedEntry(dex.tables, n), dex.tables, n) {
-                if (value == null) value = withContext(Dispatchers.IO) { PokedexSource.entry(dex.tables, n) }
+            // The page animating out keeps the form it showed: the state's is the next entry's already.
+            val shown = remember { IntArray(1) }
+            if (n == current) shown[0] = ui.form
+            val form = shown[0]
+            val entry by produceKeyedState(PokedexSource.cachedEntry(dex.tables, n, form), dex.tables, n, form) {
+                if (value == null) value = withContext(Dispatchers.IO) { PokedexSource.entry(dex.tables, n, form) }
             }
-            val id = entry?.species ?: speciesMap?.getOrNull(n) ?: 0
+            val id = entry?.species ?: form.takeIf { it > 0 } ?: speciesMap?.getOrNull(n) ?: 0
             // SPOILERS on HIDE: an entry the game hasn't shown keeps its page shut until SHOW IT.
             if (Spoilers.hiding && !Spoilers.seenNational(n, id, dex)) HiddenEntryPage(order.number(n), id, m, small)
             else EntryPage(n, order.number(n), entry, dex.tables, guide, n in dex.caught, n in dex.seen, m, small, ui, dex)
@@ -633,6 +662,7 @@ private fun EntryPage(
                     PixelImage(sprite, 64, Modifier.fillMaxSize().clip(PixelRoundedShape(u * 4)).background(OptionColors.well))
                 }
             }
+            FormStrip(t, n, species, dex, u) { ui.form = it }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (t.footprints != 0L) {
                     val print = rememberRomBitmap(t, species, PokedexSource::cachedFootprint, PokedexSource::footprint)
@@ -640,7 +670,7 @@ private fun EntryPage(
                     Spacer(Modifier.width(u * 5))
                 }
                 // A narrow column (a short screen's, the RG DS): the category takes a second line rather than being cut.
-                GbaText(e?.let { dexCategoryLine(t, it.category) } ?: "", OptionColors.label, OptionColors.labelShadow, small, maxLines = 2)
+                GbaText(e?.let { dexCategoryLine(t, it) } ?: "", OptionColors.label, OptionColors.labelShadow, small, maxLines = 2)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { e?.types?.forEach { TypeBadge(it) } }
             val height = @Composable { Stat(tr("HT"), e?.let { formatDexHeight(t, it) } ?: "", small) }
@@ -667,12 +697,61 @@ private fun EntryPage(
             }
             val body = Modifier.fillMaxWidth().weight(1f)
             when {
-                section == DexSection.EVOLVE -> Box(body) { DexEvolveSection(t, species, m, small, known = { no, id -> Spoilers.seenNational(no, id, dex) }) { no -> ui.open = no } }
+                section == DexSection.EVOLVE -> Box(body) { DexEvolveSection(t, species, m, small, known = { no, id -> Spoilers.seenNational(no, id, dex) }) { no, id -> ui.openForm(no, id) } }
                 section == DexSection.AREA -> Box(body) { DexAreaSection(guide, species, m, small) }
                 section == DexSection.MOVES -> Box(body) { DexMovesSection(t, guide, species, m, small, knownLevel = Spoilers.knownLevel(species)) }
                 else -> DexInfoSection(e, small, m, body)
             }
         } }
+    }
+}
+
+/**
+ * The forms of dex number [n] (regional ones, Mega Evolutions...), an icon each under the picture, the one on show
+ * ([species]) marked: a tap shows that one's page. Nothing for a Pokémon with one form. It scrolls sideways past the
+ * column's width.
+ */
+@Composable
+private fun FormStrip(t: PokedexTables, n: Int, species: Int, dex: PokedexState, u: Dp, onPick: (Int) -> Unit) {
+    val found by produceKeyedState<DexForms?>(PokedexSource.cachedForms(t, n), t, n) {
+        if (value == null) value = withContext(Dispatchers.IO) { PokedexSource.formsOf(t, n) }
+    }
+    val all = found ?: return
+    val on = all.shown(species)
+    // SPOILERS on HIDE: only the forms that count as seen. The Pokédex marks a number, not a form, so past the number's
+    // own species a form counts only once the companion has read it or it was tapped open (seenNational with no number).
+    val base = all.species.firstOrNull()
+    val forms = all.species.filter {
+        it == on || !Spoilers.hiding || Spoilers.seenNational(if (it == base) n else 0, it, dex)
+    }
+    if (forms.size < 2) return
+    val at = forms.indexOf(on)
+    val row = rememberLazyListState(at.coerceAtLeast(0))
+    // A short screen (the RG DS): smaller, so the picture above keeps its scale.
+    val icon = u * if (LocalShortCompanion.current) 24 else 32
+    val mark = OptionColors.style?.let { OptionColors.tint(it.sectionFill) } ?: OptionColors.value
+    // A link to another form of the same Pokémon (EVOLVE's): its icon brought on screen.
+    LaunchedEffect(at) { if (at >= 0 && row.layoutInfo.visibleItemsInfo.none { it.index == at }) row.scrollToItem(at) }
+    LazyRow(
+        Modifier.fillMaxWidth().background(OptionColors.well, PixelRoundedShape(u * 4)).padding(u * 2), state = row,
+        horizontalArrangement = Arrangement.spacedBy(u * 2),
+    ) {
+        items(forms.size, key = { forms[it] }) { i ->
+            val id = forms[i]
+            val source = remember { MutableInteractionSource() }
+            val focused by source.collectIsFocusedAsState()
+            val shape = PixelRoundedShape(u * 3)
+            Box(
+                Modifier
+                    .gbaFocusRing(focused, shape)
+                    .drawBehind {
+                        val px = u.toPx()
+                        if (id == on) drawPixelRoundFrame(mark, Offset.Zero, size, radius = 3 * px, width = 2 * px, step = px)
+                    }
+                    .soundClickable(interactionSource = source, indication = null) { onPick(id) }
+                    .semantics { contentDescription = tr("{0}: form {1}", speciesName(id), i + 1); selected = id == on },
+            ) { SpeciesPicture(id, spriteAsset("pokemon", id), size = icon, fit = true) }
+        }
     }
 }
 
@@ -698,9 +777,9 @@ private fun DexInfoSection(e: DexEntry?, small: GbaTextMetrics, m: GbaTextMetric
             // Two names outrun a line in a wide game font (Polished Crystal's): one a line there.
             val wide = com.pokedaisy.app.companion.ui.theme.LocalGameFont.current != null
             if (e.abilities.isNotEmpty()) {
-                InfoLine(tr("ABILITY"), e.abilities.joinToString(if (wide) "\n" else " / "), small, maxLines = if (wide) e.abilities.size else 1)
+                InfoLine(tr("ABILITY"), e.abilitiesShown().joinToString(if (wide) "\n" else " / "), small, maxLines = if (wide) e.abilities.size else 1)
             }
-            e.hiddenAbility?.let { InfoLine(tr("HIDDEN|ability"), it, small) }
+            e.hiddenAbilityShown()?.let { InfoLine(tr("HIDDEN|ability"), it, small) }
             if (e.eggGroups.isNotEmpty()) InfoLine(tr("EGG GROUP"), e.eggGroups.joinToString(" / ") { dexCase(it) }, small)
             if (e.genderRatio >= 0) InfoLine(tr("GENDER"), genderLabel(e.genderRatio), small)
             InfoLine(tr("CATCH RATE"), "${e.catchRate}", small)
@@ -710,7 +789,7 @@ private fun DexInfoSection(e: DexEntry?, small: GbaTextMetrics, m: GbaTextMetric
 
 /** The shared caps tables (egg groups) in the game's casing: FireRed / Emerald
  * print them in capitals, Unbound in Title Case ("Water 1"). */
-private fun dexCase(s: String): String = when (activeGame) {
+internal fun dexCase(s: String): String = when (activeGame) {
     GameKind.FIRERED, GameKind.EMERALD -> s
     else -> s.lowercase().split(' ').joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
         .split('-').joinToString("-") { w -> w.replaceFirstChar { it.uppercase() } }
@@ -722,7 +801,7 @@ private val STAT_LABELS_GEN1 = listOf(tk("HP"), tk("ATTACK"), tk("DEFENSE"), tk(
 
 /** Base stats as labelled bars (255 = full), then their total. */
 @Composable
-private fun BaseStats(stats: List<Int>, small: GbaTextMetrics) {
+internal fun BaseStats(stats: List<Int>, small: GbaTextMetrics) {
     val u = small.u
     // Room for "DEFENSE" in a fixed-width game font (Gen 1's 8px letters).
     val gameFont = com.pokedaisy.app.companion.ui.theme.LocalGameFont.current != null
@@ -765,7 +844,7 @@ private fun StatBar(value: Int, modifier: Modifier, u: Dp) {
 }
 
 @Composable
-private fun InfoLine(label: String, value: String, small: GbaTextMetrics, maxLines: Int = 1) {
+internal fun InfoLine(label: String, value: String, small: GbaTextMetrics, maxLines: Int = 1) {
     Row(verticalAlignment = Alignment.Top) {
         // A fixed-width game font (Gen 1's 8px letters) needs a wider label column.
         val wide = com.pokedaisy.app.companion.ui.theme.LocalGameFont.current != null
@@ -774,7 +853,7 @@ private fun InfoLine(label: String, value: String, small: GbaTextMetrics, maxLin
     }
 }
 
-private fun genderLabel(ratio: Int): String = when (ratio) {
+internal fun genderLabel(ratio: Int): String = when (ratio) {
     255 -> tr("UNKNOWN")
     254 -> tr("♀ ONLY")
     0 -> tr("♂ ONLY")

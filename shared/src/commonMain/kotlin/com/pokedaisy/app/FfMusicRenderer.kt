@@ -10,6 +10,8 @@ import okio.Path
 import com.pokedaisy.app.companion.data.readBytes
 import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import okio.FileSystem
 import okio.SYSTEM
 
@@ -19,6 +21,9 @@ interface SongRenderer {
     /** Render [key]'s song soon, unless it's cached or already asked for. */
     fun request(key: String)
     fun stop()
+    /** The game left the screen (true) or came back: nothing is recorded meanwhile, and the render core's memory is let go.
+     * Recording on behind HOME used a core for minutes, and Android ended the app for it ("excessive cpu"), the game with it. */
+    fun hold(on: Boolean)
 
     /** Whether [key]'s clip is coming (cached, or still to be rendered): STEADY stays silent through FF
      * while it is, and plays the song SPED-UP only when no clip ever will (an unrecognised sound engine,
@@ -62,6 +67,7 @@ class FfMusicRenderer(
     // Songs heard live that got no clip (FAILED / ENDED / not in the song table): STEADY plays them SPED-UP.
     private val noClip = SeenSongs()
     @Volatile private var stopped = false
+    private val held = MutableStateFlow(false)
 
     /** False once the ROM's sound engine turned out unrecognised (STEADY then has no clips here). */
     @Volatile var supported = true
@@ -78,8 +84,11 @@ class FfMusicRenderer(
 
     override fun stop() {
         stopped = true
+        held.value = false
         queue.offerFirst(STOP)
     }
+
+    override fun hold(on: Boolean) { held.value = on && !stopped }
 
     override fun willRender(key: String): Boolean = cache.complete(key) || supported && !stopped && key !in noClip
 
@@ -93,13 +102,18 @@ class FfMusicRenderer(
         if (fanfare?.hasOwn == false && fanfareSongId() != null) queue.offerFirst(FANFARE)
         if (click?.hasOwn == false) queue.offerFirst(CLICK)
         // The click / fanfare and a song being heard come before converting old clips.
-        host.prepareCache(cache) { stopped || queue.peekFirst().let { it is String || it === CLICK || it === FANFARE } }
+        host.prepareCache(cache) { stopped || held.value || queue.peekFirst().let { it is String || it === CLICK || it === FANFARE } }
         var prefetchLeft = prefetch.size
         var prefetchOk = true
         var backgroundFull = false
         var core: RenderCore? = null
         try {
             while (!stopped) {
+                if (held.value) {
+                    core?.close(); core = null
+                    held.first { !it }
+                    continue
+                }
                 // Idle for a while: give the core's memory back until the next request.
                 val job = queue.poll(IDLE_SECONDS * 1000L) ?: run {
                     core?.close(); core = null
@@ -128,6 +142,8 @@ class FfMusicRenderer(
                 }
                 val outcome = if (songId == null || givenUp) Outcome.CACHED
                 else (core ?: RenderCore(songs).also { core = it }).record(songs, songId, background = job is Int)
+                // Held halfway: this song again, first, once the game is back.
+                if (job is String && outcome == Outcome.DEFERRED) { queue.offerFirst(job); continue }
                 if (job is String && !cache.complete(job) && (songId == null || outcome == Outcome.FAILED || outcome == Outcome.ENDED)) {
                     noClip.add(job)
                 }
@@ -173,7 +189,7 @@ class FfMusicRenderer(
         ENDED,
         /** The booted game kept switching songs over it. */
         FAILED,
-        /** A background recording stopped for a song the player is hearing now. */
+        /** A background recording stopped for a song the player is hearing now, or any by [hold]. */
         DEFERRED,
     }
 
@@ -225,7 +241,7 @@ class FfMusicRenderer(
                 val paceFrom = TimeSource.Monotonic.markNow()
                 var stopAt = buf.size
                 var ended = false
-                while (pos < stopAt && frames < WATCHDOG_FRAMES && !stopped) {
+                while (pos < stopAt && frames < WATCHDOG_FRAMES && !stopped && !held.value) {
                     if (background && liveRequestWaiting(songs, songId)) return Outcome.DEFERRED
                     frameStart[frames++] = pos
                     if (background) {
@@ -246,7 +262,7 @@ class FfMusicRenderer(
                     // Once the loop is known, only a little more is needed to cut it.
                     if (loop.found && stopAt == buf.size) stopAt = minOf(buf.size, pos + sampleRate * 2 * LOOP_TAIL_SECONDS)
                 }
-                if (stopped) return Outcome.DEFERRED
+                if (stopped || held.value) return Outcome.DEFERRED
                 if (ended) return Outcome.ENDED.also { host.log("FF music: song ${M4aSongs.label(songId)} ends by itself - no clip") }
                 if (pos < 0) return@repeat
                 if (loop.found) {

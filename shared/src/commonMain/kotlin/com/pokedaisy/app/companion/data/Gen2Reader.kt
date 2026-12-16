@@ -28,6 +28,9 @@ data class Gen2Config(
     val coords: Long = -1,      // wYCoord, wXCoord when they aren't right after wMapNumber (Crystal Clear moved the map ids)
     val backupMapGroup: Long,   // wBackupMapGroup, wBackupMapNumber: where a SPECIAL landmark's map is (the town map's rule)
     val battleMode: Long,       // wBattleMode: 0 none, 1 wild, 2 trainer
+    /** wBattleType from [battleMode] on (wTempWildMonSpecies and wOtherTrainerClass between them), 3 = the catching
+     * lesson; -1 = not checked in this game. */
+    val battleTypeOff: Int = 3,
     val battleMon: Long,        // wBattleMon: battle_struct (32 bytes)
     val enemyMon: Long,         // wEnemyMon
     val otPartyCount: Long,     // wOTPartyCount, then wOTPartySpecies
@@ -100,6 +103,9 @@ val GEN2_MAIL_ITEMS = setOf(0x9E) + (0xB5..0xBD)
 fun wramx(bank: Int, addr: Int): Long = (bank.toLong() shl 16) or addr.toLong()
 
 /** Retail English Crystal: rev 0, rev 1 (USA, Europe) and Australia share every address here. */
+/** wBattleType: BATTLETYPE_TUTORIAL. */
+private const val GEN2_BATTLE_TUTORIAL = 3
+
 val GEN2_CRYSTAL = Gen2Config(
     partyCount = wramx(1, 0xDCD7),
     partyMons = wramx(1, 0xDCDF),
@@ -277,6 +283,7 @@ val GEN2_CRYSTAL_CLEAR_V2_5_11 = GEN2_CRYSTAL_CLEAR_V2_6_0.copy(pokedex = POKEDE
  * descriptions are packed by its own text engine ([POKEDEX_PRISM], [Gen2PackedText]).
  */
 val GEN2_PRISM = GEN2_CRYSTAL.copy(
+    battleTypeOff = -1,
     numPcItems = -1,
     numItems = wramx(1, 0xD866),
     numKeyItems = wramx(1, 0xD8B8),
@@ -302,6 +309,7 @@ val GEN2_PRISM = GEN2_CRYSTAL.copy(
  * key items (their own ids, a 0-terminated list), TMs / HMs (a bit each). Its tables: gen_polished_crystal_tables.py.
  */
 val GEN2_POLISHED_CRYSTAL = GEN2_CRYSTAL.copy(
+    battleTypeOff = -1,
     numPcItems = -1,
     enemyStats = -1,
     partyCount = wramx(1, 0xDCCE),
@@ -604,6 +612,7 @@ fun gen2Landmark(cfg: Gen2Config, group: Int, num: Int, backupGroup: Int, backup
     return if (lm == 0) cfg.landmarks[backupGroup * 256 + backupNum] ?: 0 else lm
 }
 
+internal val gen2StaleBattlers = StaleBattlers()
 private val EMPTY_BATTLE_MON = BattleMon(0, 0, 0, 0, 0, 0, 0, IntArray(4), IntArray(4))
 
 /** The PC's item storage (wNumPCItems), in its own order; null where it isn't mapped or isn't well formed (no save loaded).
@@ -669,6 +678,16 @@ fun readGen2PokedexState(r: MemoryReader, cfg: Gen2Config, tables: PokedexTables
     return PokedexState(tables, bits(r.readCoreMemory(cfg.dexSeen, bytes)) + caught, caught, national = true)
 }
 
+/** wMapGroup, wMapNumber, wYCoord, wXCoord. */
+private fun gen2MapBytes(r: MemoryReader, cfg: Gen2Config): ByteArray =
+    if (cfg.coords < 0) r.readCoreMemory(cfg.mapGroup, 4) else r.readCoreMemory(cfg.mapGroup, 2) + r.readCoreMemory(cfg.coords, 2)
+
+/** The player's map and tile alone, as [readGen2Telemetry] reads them (LivePosition, between samples). */
+fun readGen2Position(r: MemoryReader, cfg: Gen2Config): PlayerPosition? = runCatching {
+    val b = gen2MapBytes(r, cfg)
+    PlayerPosition(u8(b, 0), u8(b, 1), u8(b, 3), u8(b, 2))
+}.getOrNull()
+
 fun readGen2Telemetry(r: MemoryReader, cfg: Gen2Config): Telemetry {
     val countRaw = r.readCoreMemory(cfg.partyCount, 1 + PARTY_SIZE)
     // wPartySpecies ends in 0xFF after the count: anything else is WRAM before a save is loaded.
@@ -710,19 +729,28 @@ fun readGen2Telemetry(r: MemoryReader, cfg: Gen2Config): Telemetry {
         }
     }
 
-    val map = if (cfg.coords < 0) r.readCoreMemory(cfg.mapGroup, 4)
-        else r.readCoreMemory(cfg.mapGroup, 2) + r.readCoreMemory(cfg.coords, 2)
+    val map = gen2MapBytes(r, cfg)
     val backup = r.readCoreMemory(cfg.backupMapGroup, 2)
     val group = u8(map, 0)
     val num = u8(map, 1)
     val t = r.readCoreMemory(cfg.gameTime, 5)
     val frames = (((be16(t, 0) * 60L + u8(t, 2)) * 60L + u8(t, 3)) * 60L + u8(t, 4))
+    // The first moments of a battle still hold the last battle's Pokémon (StaleBattlers): none shown until the new ones are in.
+    val battleInput = if (inBattle) readGen2BattleInput(r, cfg).first else BATTLE_INPUT_NONE
+    val trainerParty = if (battle == 2) enemyParty else null
+    if (!gen2StaleBattlers.fresh(inBattle, frames, battleMons, party, trainerParty, battleMenuWaits(battleInput))) {
+        for (i in battleMons.indices) battleMons[i] = EMPTY_BATTLE_MON
+        if (battle == 1) battleFoes = emptyList()
+    }
     val m = r.readCoreMemory(cfg.money, 3)
+    // The catching lesson (DUDE's, on Route 30) is fought by somebody else: neither the player's wild battle nor a trainer's.
+    val tutorial = battle == 1 && cfg.battleTypeOff >= 0 &&
+        u8(r.readCoreMemory(cfg.battleMode + cfg.battleTypeOff, 1), 0) == GEN2_BATTLE_TUTORIAL
     return Telemetry(
         frameCounter = frames,
         inBattle = inBattle,
         // wBattleMode: 1 wild, 2 trainer (BOSS RETRY, SHINY ALERT's count, NUZLOCKE).
-        isTrainerBattle = if (inBattle) battle == 2 else null,
+        isTrainerBattle = if (inBattle && !tutorial) battle == 2 else null,
         isDoubleBattle = false,
         mapGroup = group,
         mapNum = num,
@@ -733,7 +761,7 @@ fun readGen2Telemetry(r: MemoryReader, cfg: Gen2Config): Telemetry {
         partyCount = party.size,
         party = party,
         battleMons = battleMons,
-        battleInputState = if (inBattle) readGen2BattleInput(r, cfg).first else BATTLE_INPUT_NONE,
+        battleInputState = battleInput,
         itemCount = items.size,
         items = items,
         enemyParty = enemyParty,
@@ -751,6 +779,7 @@ fun readGen2Telemetry(r: MemoryReader, cfg: Gen2Config): Telemetry {
             cfg.polished -> runCatching { readPolishedProgress(r) }.getOrNull()
             cfg === GEN2_CRYSTAL || cfg in GEN2_CRYSTAL_EU -> runCatching { readCrystalProgress(r) }.getOrNull()
             cfg === GEN2_CRYSTAL_LEGACY -> runCatching { readCrystalProgress(r, CRYSTAL_LEGACY_GUIDE_RAM) }.getOrNull()
+            cfg === GEN2_GOLD || cfg === GEN2_SILVER -> runCatching { readCrystalProgress(r, GOLD_SILVER_GUIDE_RAM) }.getOrNull()
             else -> null
         },
         // The CARD tab: Crystal's and Gold / Silver's own two pages (Gen2TrainerCard), on the carts whose card is mapped.
@@ -770,4 +799,13 @@ val GameKind?.isGoldSilver: Boolean get() = this == GameKind.GOLD || this == Gam
 
 /** A Gen 2 game (Gold, Silver, the Crystal family): Gen 2's reader ([readGen2Telemetry]), PACK, POKéGEAR maps and battle menus. */
 val GameKind?.isGen2: Boolean get() = isCrystalFamily || isGoldSilver
+
+/**
+ * HINTS ON GAME's games (GameMoveHints.kt): the move list is MoveSelectionScreen's box from tile (4, 12) to (19, 17), a move
+ * a row from (6, 13), in every Western cart of these - each checked headless on its own move list. The Japanese carts lay
+ * it out another way (Gen1Config.moveMenuRowStep 2), and the hacks are left out until checked.
+ */
+fun gbMoveHintsGame(kind: GameKind?, language: Char): Boolean = language != 'J' && kind in setOf(
+    GameKind.CRYSTAL, GameKind.GOLD, GameKind.SILVER, GameKind.YELLOW, GameKind.RED, GameKind.BLUE,
+)
 

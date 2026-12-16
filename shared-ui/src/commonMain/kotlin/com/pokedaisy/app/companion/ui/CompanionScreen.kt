@@ -154,6 +154,48 @@ fun CompanionScreen(
     /** The match notice's SHARE (the player's yes): sends exactly what it lists. Null = no ask. */
     shareBestEffort: com.pokedaisy.app.companion.data.BestEffortSharing? = null,
 ) {
+    // Freeze snapshot updates while the companion panel is hidden so background telemetry doesn't recompose the
+    // off-screen tree; keeps all remembered tab/scroll state intact for instant reopen.
+    // A plain holder, not state: writing state read in this same composition would recompose it again on every sample.
+    val companionVisible = LocalCompanionVisible.current
+    val heldSnapshot = remember { arrayOf(snapshot) }
+    if (companionVisible) heldSnapshot[0] = snapshot
+    CompanionScreenBody(
+        snapshot = if (companionVisible) snapshot else heldSnapshot[0],
+        slots = slots, settings = settings, battleInput = battleInput,
+        initialTab = initialTab, initialMonIndex = initialMonIndex, initialCardBack = initialCardBack,
+        initialSettingsPage = initialSettingsPage, initialSettingsRow = initialSettingsRow,
+        back = back, keys = keys, clickSound = clickSound,
+        achievements = achievements, initialPopup = initialPopup,
+        statusBar = statusBar, topStrip = topStrip, itemUse = itemUse, fly = fly,
+        askForSupport = askForSupport, gamePick = gamePick, shareBestEffort = shareBestEffort,
+    )
+}
+
+@Composable
+private fun CompanionScreenBody(
+    snapshot: SnapshotView,
+    slots: com.pokedaisy.app.companion.StateSlots?,
+    settings: com.pokedaisy.app.companion.CompanionSettings?,
+    battleInput: com.pokedaisy.app.companion.BattleInput?,
+    initialTab: String,
+    initialMonIndex: Int?,
+    initialCardBack: Boolean,
+    initialSettingsPage: String?,
+    initialSettingsRow: String?,
+    back: CompanionBack?,
+    keys: CompanionKeys?,
+    clickSound: () -> Unit,
+    achievements: com.pokedaisy.app.companion.CompanionAchievements?,
+    initialPopup: com.pokedaisy.app.companion.AchievementPopup?,
+    statusBar: (@Composable () -> Unit)?,
+    topStrip: (@Composable () -> Unit)?,
+    itemUse: com.pokedaisy.app.companion.ItemUse?,
+    fly: com.pokedaisy.app.companion.FlyAction?,
+    askForSupport: (() -> Unit)?,
+    gamePick: com.pokedaisy.app.companion.GamePickActions?,
+    shareBestEffort: com.pokedaisy.app.companion.data.BestEffortSharing?,
+) {
     // Everything below is keyed on the snapshot's game: the per-game look
     // (backdrops, party slots, bag) reads the plain `activeGame` global, which
     // Compose can't observe - without the key a freshly launched game kept the
@@ -194,6 +236,7 @@ fun CompanionScreen(
                 override fun back() { if (!tapsHeld) b.back() }
                 override fun throwBall() { if (!tapsHeld) b.throwBall() }
                 override fun switchTo(personality: Long) { if (!tapsHeld) b.switchTo(personality) }
+                override fun switchTo(personality: Long, slot: Int) { if (!tapsHeld) b.switchTo(personality, slot) }
             }
         }
     }
@@ -221,8 +264,8 @@ fun CompanionScreen(
         // The PARTY tab's open summary (MonDetailScreen), by party index so it
         // follows live data; null = the party slots.
         var detailIndex by remember { mutableStateOf(initialMonIndex) }
-        // A DEX detail opened from a party summary: its Back returns to that summary, not the dex list.
-        var dexBackToParty by remember { mutableStateOf<Int?>(null) }
+        // A DEX entry opened from another screen (a summary, a battle card, GUIDE): its Back puts that screen back, not the dex list.
+        var dexReturn by remember { mutableStateOf<DexReturn?>(null) }
         // BATTLE tab: touch Controls (Gen 4 style) vs. info-dense Panel — see
         // BattleControlsScreen.kt. Resets to Controls each time the BATTLE tab
         // becomes available (a fresh battle), matching selectedLabel's own reset.
@@ -244,8 +287,9 @@ fun CompanionScreen(
         // far this battle, and the slot tapped (null = follow the battle).
         val seenFoes = remember { androidx.compose.runtime.mutableStateListOf<Int>() }
         var selectedFoe by remember { mutableStateOf<Int?>(null) }
-        LaunchedEffect(snapshot.enemyActive, snapshot.enemyNext) {
-            listOf(snapshot.enemyActive, snapshot.enemyNext).filter { it >= 0 && it !in seenFoes }.forEach { seenFoes.add(it) }
+        // (A double battle's second foe is out too: X on the RP6 drew it as a closed ball, 2026-12-15.)
+        LaunchedEffect(snapshot.enemyActive, snapshot.enemyNext, snapshot.enemyBattlers) {
+            (listOf(snapshot.enemyActive, snapshot.enemyNext) + snapshot.enemyBattlers).filter { it >= 0 && it !in seenFoes }.forEach { seenFoes.add(it) }
             // The trainer picked its next Pokémon: show that one.
             if (snapshot.enemyNext >= 0) selectedFoe = null
         }
@@ -338,7 +382,10 @@ fun CompanionScreen(
         val guide = rememberGuide(game, dex, snapshot.guideTables)
         // The GUIDE's AI notice, once per game; GO BACK returns to [backTab].
         // (A PC fan game's GUIDE is the game's own data, nothing written by us: no notice.)
-        var noticeAccepted by remember { mutableStateOf(game == null || game.isPcGame || settings?.guideNoticeAccepted(game.name) != false) }
+        // A game kit's own pages: its maker's words, so a notice of their own, once per kit.
+        val kitGuide = snapshot.kit?.takeIf { com.pokedaisy.app.companion.data.ownGuide?.pages?.isNotEmpty() == true }
+        val noticeKey = kitGuide?.let { "kit.${it.id}" } ?: game?.name
+        var noticeAccepted by remember(noticeKey) { mutableStateOf(noticeKey == null || game.isPcGame || settings?.guideNoticeAccepted(noticeKey) != false) }
 
         // The player's pick of tabs (SETTINGS > TAB BAR). Settings aren't
         // Compose state, so the SETTINGS tab reports changes back here.
@@ -354,7 +401,9 @@ fun CompanionScreen(
             // Its MAP once the cart's Town Map and the player's place on it are read (XyMapNow).
             // Its BOXES once the PC is read from the game's memory.
             if (game.isN3ds) return@filter id in N3DS_TABS || id == "MAP" && XyMapNow.spot != null || id == "BOXES" && snapshot.pcBoxes != null ||
-                id == "DEX" && XyDexNow.rows.isNotEmpty() || id == "GUIDE" && XyGuideNow.ready || id == "CARD" && snapshot.trainer != null
+                id == "DEX" && XyDexNow.rows.isNotEmpty() || id == "GUIDE" && XyGuideNow.ready || id == "CARD" && snapshot.trainer != null ||
+                // SHINY HUNT counts its time and resets everywhere, its encounters where the foe is read; NUZLOCKE needs that.
+                id == "HUNT" && com.pokedaisy.app.companion.ShinyHunts.supports(game) || id == "NUZLOCKE" && XyBattleNow.foeRead
             // Battle Revolution: battles only (its teams; BATTLE comes with a battle), docs/plans/battle-revolution.md.
             if (com.pokedaisy.app.companion.data.battleRevolution) return@filter id in PBR_TABS
             // A PC fan game: what its own data sends (linux/pc_games/pokedaisy_companion.rb).
@@ -511,12 +560,12 @@ fun CompanionScreen(
             }
             backTab = current
             selectedLabel = "MORE"; detailIndex = null; showSuggestions = false; showBattleStats = false; dexUi.open = null
-            dexBackToParty = null
+            dexReturn = null
         }
         // BACK from a tab HOME opened goes back to HOME (registered after MORE's, so it wins for a MORE tab HOME opened).
         CompanionBackHandler(enabled = homeReturn != null && current == homeReturn) {
             homeReturn = null
-            selectedLabel = com.pokedaisy.app.companion.HomeTab.ID; detailIndex = null; dexUi.open = null; dexBackToParty = null
+            selectedLabel = com.pokedaisy.app.companion.HomeTab.ID; detailIndex = null; dexUi.open = null; dexReturn = null
         }
         // A chip's tap (PARTY's own included) closes an open summary; BATTLE's also returns to the controls.
         val openTab: (String) -> Unit = { title ->
@@ -524,9 +573,45 @@ fun CompanionScreen(
             homeReturn = null
             if (title != current) backTab = current
             selectedLabel = title; detailIndex = null; showSuggestions = false; showBattleStats = false; dexUi.open = null
-            dexBackToParty = null
+            dexReturn = null
             if (title == "BATTLE") { battleShowControls = opensOnButtons; showSuggestions = opensOnSuggestions }
             if (title == "BOXES") boxesUi.reset()
+        }
+        // A Pokémon's DEX entry asked for from another screen, by species id: the DEX tab on it, and BACK on the entry
+        // goes to [back] (that screen) rather than the dex list. Nothing where the game has no entry for it.
+        val openDexFor = { species: Int, back: DexReturn ->
+            val national = dex?.let { com.pokedaisy.app.companion.data.PokedexSource.nationalOf(it.tables, species) } ?: 0
+            if (national > 0) {
+                openTab("DEX")
+                dexReturn = back
+                dexUi.lastOpened = national
+                dexUi.openForm(national, species)
+            }
+        }
+        // The pictures that open their entry ([LocalDexLink]: battle cards, GUIDE's rows), for the tab on show. Its way back
+        // keeps the BATTLE tab's page (INFO, SUGGESTIONS or STATS) as it was at the tap. Kept while the tab stays, so the
+        // pictures under it aren't handed a new one with every sample.
+        val openDexNow by androidx.compose.runtime.rememberUpdatedState(openDexFor)
+        val dexLink: ((Int) -> Unit)? = remember(dex != null, current) {
+            if (dex == null || current == "DEX") null else { species: Int ->
+                val tab = current
+                val suggestions = showSuggestions
+                val stats = showBattleStats
+                val controls = battleShowControls
+                openDexNow(species, DexReturn(tab) {
+                    selectedLabel = tab
+                    if (tab == "BATTLE") { showSuggestions = suggestions; showBattleStats = stats; battleShowControls = controls }
+                })
+            }
+        }
+        // The HUD's WILD: an icon tapped there opens its entry here ([DexJump]); BACK from it goes back to the list.
+        val dexJump = DexJump.request
+        LaunchedEffect(dexJump, dex != null) {
+            if (dexJump == null || dex == null) return@LaunchedEffect
+            val jump = DexJump.take(dexJump) ?: return@LaunchedEffect
+            openTab("DEX")
+            dexUi.lastOpened = jump.national
+            dexUi.openForm(jump.national, jump.species)
         }
         // The window over the game (one screen): L / R step along the bar (round, like the game's own pages), from the gear
         // when a tab opened from MORE is up. Under everything a tab registers, so a page of its own can take them.
@@ -750,6 +835,7 @@ fun CompanionScreen(
                 if (barPlace == com.pokedaisy.app.companion.ui.theme.TabBarPlace.LEFT) sideRail()
                 // The tab area, with RetroAchievements' live indicators in its corner.
                 Box(Modifier.weight(1f).fillMaxHeight()) {
+                    CompositionLocalProvider(LocalDexLink provides dexLink) {
                     AnimatedContent(
                         targetState = pane,
                         transitionSpec = {
@@ -804,17 +890,12 @@ fun CompanionScreen(
                                 onIndexChange = { detailIndex = it },
                                 onBack = { detailIndex = null },
                                 onOpenDex = if (dex != null) { { i ->
-                                    val mon = snapshot.party.getOrNull(i)
-                                    val national = mon?.let {
-                                        com.pokedaisy.app.companion.data.PokedexSource.nationalOf(dex.tables, it.species)
-                                    } ?: 0
-                                    if (mon != null && national > 0) {
-                                        openTab("DEX")
-                                        dexBackToParty = i
-                                        dexUi.open = national
+                                    snapshot.party.getOrNull(i)?.takeIf { !it.isEgg }?.let { mon ->
+                                        openDexFor(mon.species, DexReturn("PARTY") { selectedLabel = "PARTY"; detailIndex = i })
                                     }
                                 } } else null,
                                 learn = learnContext,
+                                hintsOn = hintsOn,
                                 itemUse = itemUse,
                                 dexTables = dex?.tables,
                                 // The PC's DEPOSIT, where its moves work and the boxes are read: pick a box.
@@ -849,6 +930,12 @@ fun CompanionScreen(
                                 inBox, lastBoxMon.value.coerceIn(0, (inBox.size - 1).coerceAtLeast(0)),
                                 onIndexChange = { i -> boxesUi.open = i; boxesUi.looked = pcBoxes.boxes[boxIndex].mons.indexOf(inBox.getOrNull(i)) },
                                 onBack = { boxesUi.open = null },
+                                // Its DEX entry; BACK there comes back to this box Pokémon's summary.
+                                onOpenDex = if (dex != null) { { i ->
+                                    inBox.getOrNull(i)?.takeIf { !it.isEgg }?.let { mon ->
+                                        openDexFor(mon.species, DexReturn("BOXES") { selectedLabel = "BOXES"; boxesUi.open = i })
+                                    }
+                                } } else null,
                                 dexTables = dex?.tables,
                                 partyBadge = itemUse?.partyBadge,
                                 // WITHDRAW into the party; with six there, SWAP's pick instead. Crystal: the current box only.
@@ -928,12 +1015,12 @@ fun CompanionScreen(
                             if (paneKey == "DEX/DETAIL") {
                                 PokedexEntryScreen(
                                     dex, dexUi, lastDexEntry.value, guide = snapshot.guideTables, holdings = holdings,
-                                    onBack = dexBackToParty?.let { partySlot ->
+                                    onBack = dexReturn?.let { r ->
                                         {
                                             dexUi.open = null
-                                            dexBackToParty = null
-                                            detailIndex = partySlot
-                                            selectedLabel = "PARTY"
+                                            dexReturn = null
+                                            // A battle that ended meanwhile (JUMP TO BATTLE off) has no tab to go back to: the list then.
+                                            if (r.tab in tabs || r.tab in hiddenTabs) r.restore()
                                         }
                                     },
                                 )
@@ -942,7 +1029,8 @@ fun CompanionScreen(
                             if (noticeAccepted) GuideScreen(guide, guideUi, snapshot)
                             else GuideNotice(
                                 verified = guide.text?.verified != false,
-                                onAccept = { game?.let { settings?.acceptGuideNotice(it.name) }; noticeAccepted = true },
+                                kitAuthor = kitGuide?.takeIf { !it.official }?.author,
+                                onAccept = { noticeKey?.let { settings?.acceptGuideNotice(it) }; noticeAccepted = true },
                                 onBack = { selectedLabel = backTab },
                             )
                         } else if (tab == "CARD" && card == null && snapshot.trainer != null) {
@@ -1172,6 +1260,7 @@ fun CompanionScreen(
                             }
                         }
                     }
+                    }
                     AchievementIndicators(achievements, Modifier.align(Alignment.BottomEnd).padding(8.dp))
                 }
                 if (barPlace == com.pokedaisy.app.companion.ui.theme.TabBarPlace.RIGHT) sideRail()
@@ -1195,7 +1284,7 @@ fun CompanionScreen(
                 onOpen = { p ->
                     if (current != "ACHIEVEMENTS") popupReturn = current
                     selectedLabel = "ACHIEVEMENTS"; detailIndex = null; showSuggestions = false; showBattleStats = false; dexUi.open = null
-                    dexBackToParty = null
+                    dexReturn = null
                     achievementFocus = AchievementFocus(p.achievementId, unlocked = p.kind != AchievementPopup.Kind.PROGRESS)
                 },
             )
@@ -1332,7 +1421,7 @@ internal fun companionTabLabel(id: String): String = when (id) {
         GameKind.MARIOMON -> "POCKETS"
         GameKind.CRYSTAL, GameKind.CRYSTAL_CLEAR, GameKind.PRISM, GameKind.GOLD, GameKind.SILVER, GameKind.CRYSTAL_LEGACY ->
             if (romLanguage == 'D') "BEUTEL" else "PACK"   // German Crystal's START menu
-        GameKind.YELLOW, GameKind.RED, GameKind.BLUE, GameKind.PURE_RED, GameKind.PURE_BLUE, GameKind.YELLOW_LEGACY,
+        GameKind.YELLOW, GameKind.RED, GameKind.BLUE, GameKind.PURE_RED, GameKind.PURE_BLUE, GameKind.PURE_GREEN, GameKind.YELLOW_LEGACY,
         GameKind.BROWN, GameKind.GREEN_JP -> tr("ITEM")   // Gen 1's START menu (the European carts' own word)
         else -> tr("BAG")
     }
@@ -1842,3 +1931,6 @@ private fun Modifier.squareByHeight(fallback: androidx.compose.ui.unit.Dp): Modi
         layout(side, h) { p.place(0, 0) }
     },
 )
+
+/** Where BACK on a DEX entry opened from another screen goes: its [tab], and [restore] puts that screen back up. */
+private class DexReturn(val tab: String, val restore: () -> Unit)

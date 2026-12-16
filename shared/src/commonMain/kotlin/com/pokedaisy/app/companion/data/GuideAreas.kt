@@ -36,6 +36,7 @@ private fun rawAreas(guide: GuideId): List<String> = when (guide) {
     GuideId.LEAFGREEN -> GUIDE_AREAS_LEAFGREEN_RAW
     GuideId.EMERALD -> GUIDE_AREAS_EMERALD_RAW
     GuideId.EMERALD_LEGACY -> GUIDE_AREAS_EMERALD_LEGACY_RAW
+    GuideId.MODERN_EMERALD -> GUIDE_AREAS_MODERN_EMERALD_RAW
     // Keyed by landmark (the map section the companion names: gen2Landmark); trades' flags are wTradeFlags bits.
     GuideId.POLISHED_CRYSTAL -> GUIDE_AREAS_POLISHED_CRYSTAL_RAW
     // Ruby and Sapphire share their maps (pokeruby builds both from one tree).
@@ -66,6 +67,7 @@ private fun rawAreas(guide: GuideId): List<String> = when (guide) {
     GuideId.GLAZED, GuideId.IMPERIUM, GuideId.QUETZAL, GuideId.QUETZAL_V084, GuideId.LAZARUS, GuideId.SEAGLASS, GuideId.TMT2, GuideId.SOULGOLD,
     GuideId.MARIOMON, GuideId.RECHARGED_EMERALD, GuideId.ELITE_REDUX, GuideId.TEAM_ROCKET,
     GuideId.WISHES -> emptyList()
+    GuideId.LIGHT_PLATINUM -> emptyList()
     GuideId.CLOVER -> emptyList()
     GuideId.FRLG_PLUS -> emptyList()
     GuideId.ELYSIUM -> emptyList()
@@ -74,6 +76,8 @@ private fun rawAreas(guide: GuideId): List<String> = when (guide) {
     GuideId.MONOMYTH -> emptyList()
     GuideId.MONOMYTH_V1_2 -> GUIDE_AREAS_MONOMYTH_V1_2_RAW
     GuideId.EPSILON_EMERALD -> emptyList()
+    // A game kit's guide: what's on a map comes from its own pages (their `areas:` lines).
+    GuideId.KIT -> emptyList()
     // The DS games: item balls and hidden items (scripts/gen_gen4_guide.py), keyed by place - see [areaSection].
     GuideId.PLATINUM -> PT_AREAS_RAW
     GuideId.HEARTGOLD, GuideId.SOULSILVER -> HG_AREAS_RAW
@@ -92,6 +96,8 @@ private fun rawAreas(guide: GuideId): List<String> = when (guide) {
     GuideId.CRYSTAL -> GUIDE_AREAS_CRYSTAL_RAW
     GuideId.YELLOW_LEGACY -> G1L_AREAS_RAW
     GuideId.CRYSTAL_LEGACY -> GUIDE_AREAS_CRYSTAL_LEGACY_RAW
+    // Gold / Silver's (scripts/gen_crystal_guide.py gold): the same in both, by landmark.
+    GuideId.GOLD, GuideId.SILVER -> GUIDE_AREAS_GOLD_SILVER_RAW
 }
 
 private val hgHeaderPlaces: Map<Int, Int> by lazy {
@@ -167,6 +173,8 @@ private fun guideOfTitle(title: String): GuideId? = when (title) {
     "Blue" -> GuideId.BLUE
     "Yellow" -> GuideId.YELLOW
     "Crystal" -> GuideId.CRYSTAL
+    "Gold" -> GuideId.GOLD
+    "Silver" -> GuideId.SILVER
     "Platinum" -> GuideId.PLATINUM
     "HeartGold" -> GuideId.HEARTGOLD
     "SoulSilver" -> GuideId.SOULSILVER

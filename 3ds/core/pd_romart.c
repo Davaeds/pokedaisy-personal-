@@ -6,6 +6,7 @@
 
 #include "pd_smol.h"
 #include "pd_games.h"
+#include "../../shared/src/commonMain/cpp/pk_rom_touch.h"
 
 // --- finding blobs (RomArt.find) ---
 
@@ -49,6 +50,9 @@ uint32_t pd_crc32(const uint8_t* data, size_t len) {
 }
 
 size_t pd_lz77(const uint8_t* src, size_t srcLen, uint8_t* dst, size_t dstLen) {
+    // The most it can read: a flag byte in nine and the header.
+    const size_t most = dstLen + dstLen / 8 + 64;
+    pk_rom_touch(src, srcLen < most ? srcLen : most);
     if (srcLen < 4 || src[0] != 0x10) return 0;
     size_t size = src[1] | (size_t) src[2] << 8 | (size_t) src[3] << 16;
     if (size != dstLen) return 0;
@@ -75,6 +79,7 @@ size_t pd_lz77(const uint8_t* src, size_t srcLen, uint8_t* dst, size_t dstLen) {
 
 // Decodes the blob that would start at off; true if its CRC matches.
 static bool decode(const uint8_t* rom, size_t romSize, size_t off, const struct pd_blob_sig* sig, uint8_t* out) {
+    pk_rom_touch(rom + off, romSize - off < sig->size ? romSize - off : sig->size);
     if (sig->lz) {
         return pd_lz77(rom + off, romSize - off, out, sig->size) == sig->size && pd_crc32(out, sig->size) == sig->crc;
     }
@@ -106,6 +111,7 @@ static void find_blobs(const uint8_t* rom, size_t size, const struct pd_blob_sig
     for (int i = 0; i < n; i++) zeroHead |= sigs[i]->head == 0;
     int left = n;
     for (size_t i = 0; i + 16 <= size && left > 0; i++) {
+        pk_rom_walk(rom, size, i, 64);
         uint64_t a = u64le(rom + i);
         uint16_t p = prefilter(a);
         if (!(bits[p >> 6] >> (p & 63) & 1)) continue;
@@ -128,6 +134,64 @@ static void find_blobs(const uint8_t* rom, size_t size, const struct pd_blob_sig
 
 void pd_romart_find(const struct pd_game* g, const struct pd_blob_sig* const* sigs, int n, uint8_t** out) {
     find_blobs(g->rom, g->romSize, sigs, n, out, NULL);
+}
+
+void pd_romart_find_at(const struct pd_game* g, const struct pd_blob_sig* const* sigs, int n, uint8_t** out, long* at) {
+    find_blobs(g->rom, g->romSize, sigs, n, out, at);
+}
+
+volatile bool pd_romart_stop;
+
+int pd_romart_find_every(const uint8_t* rom, size_t size, const struct pd_blob_sig* sig, long* at, int cap) {
+    int n = 0;
+    uint8_t* buf = malloc(sig->size);
+    if (!buf) return 0;
+    if (sig->headOff < size) pk_rom_touch(rom + sig->headOff, 16);
+    for (size_t i = sig->headOff; i + 16 <= size && n < cap; i++) {
+        pk_rom_walk(rom, size, i, 64);
+        if (!(i & 0xFFFF) && pd_romart_stop) break;
+        const uint64_t a = u64le(rom + i);
+        if (prefilter(a) != sig->pre || head_hash(rom + i) != sig->head) continue;
+        if (decode(rom, size, i - sig->headOff, sig, buf)) at[n++] = (long) (i - sig->headOff);
+    }
+    free(buf);
+    return n;
+}
+
+void pd_romart_find_all(const uint8_t* rom, size_t size, const struct pd_blob_sig* const* sigs, int n, long** at, int* count,
+                        int cap) {
+    for (int k = 0; k < n; k++) count[k] = 0;
+    uint64_t* bits = calloc(1024, sizeof *bits); // its own: a scan on another thread may be running
+    if (!bits) return;
+    uint32_t biggest = 0;
+    for (int k = 0; k < n; k++) {
+        if (!sigs[k]->size) continue;
+        bits[sigs[k]->pre >> 6] |= 1ull << (sigs[k]->pre & 63);
+        if (sigs[k]->size > biggest) biggest = sigs[k]->size;
+    }
+    uint8_t* buf = biggest ? malloc(biggest) : NULL;
+    if (!buf) {
+        free(bits);
+        return;
+    }
+    for (size_t i = 0; i + 16 <= size; i++) {
+        pk_rom_walk(rom, size, i, 64);
+        if (!(i & 0xFFFF) && pd_romart_stop) break;
+        const uint16_t p = prefilter(u64le(rom + i));
+        if (!(bits[p >> 6] >> (p & 63) & 1)) continue;
+        const uint64_t h = head_hash(rom + i);
+        for (int k = 0; k < n; k++) {
+            const struct pd_blob_sig* sig = sigs[k];
+            if (!sig->size || sig->head != h || i < sig->headOff || count[k] >= cap) continue;
+            if (decode(rom, size, i - sig->headOff, sig, buf)) at[k][count[k]++] = (long) (i - sig->headOff);
+        }
+    }
+    free(bits);
+    free(buf);
+}
+
+bool pd_romart_decode(const uint8_t* rom, size_t size, long off, const struct pd_blob_sig* sig, uint8_t* out) {
+    return off >= 0 && (size_t) off < size && decode(rom, size, (size_t) off, sig, out);
 }
 
 // Where a game's blobs sit, kept per ROM (by its SHA-1) once found: the pass over a 32 MB ROM cost a 3DS a second or more on

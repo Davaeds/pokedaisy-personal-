@@ -45,6 +45,7 @@ moveCursor = 0x02000136
 battlerControllerFuncs = 0x030024A4
 handleInputChooseAction = 0x08052405
 handleInputChooseMove = 0x080519FD
+handleInputChooseTarget = 0x080516F9  # read live: a scripted wild double, THUNDERSHOCK, the target arrow up
 completeWhenChoseItem = 0x08050BED
 waitForMonSelection = 0x08050C29
 # gPartyMenu: its slotId (+9) walked 0 -> 1 -> 2 with DOWN in the battle's party menu (a list); A, SHIFT sent slot 1 in.

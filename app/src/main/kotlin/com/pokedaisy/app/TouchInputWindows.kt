@@ -69,12 +69,18 @@ class TouchInputWindows(private val anchor: View, private val tracker: TouchPres
     private var padContext: Context = FrozenContext.of(anchor.context)
 
     // UI thread: what [sync] last handed over.
+    private val loc = IntArray(2)
     private var sentToken: IBinder? = null
     private var sentRects: List<Rect> = emptyList()
     private var sentX = 0
     private var sentY = 0
+    private var sentW = 0
+    private var sentH = 0
+    private var sentAllowed = false
+    private var sentShown = false
     private var sentOn = false
     private var sentModel: TouchHitModel? = null
+    private var sentReservedRaw: List<IntRect> = emptyList()
     private var sentExcluded: List<IntRect> = emptyList()
     private var released = false
 
@@ -126,13 +132,23 @@ class TouchInputWindows(private val anchor: View, private val tracker: TouchPres
             displayContext = display?.let(anchor.context::createDisplayContext) ?: anchor.context
             padContext = FrozenContext.of(displayContext)
         }
-        val loc = IntArray(2)
-        if (token != null) anchor.getLocationInWindow(loc)
-        val reserved = reservedInWindow.map { IntRect(it.left - loc[0], it.top - loc[1], it.right - loc[0], it.bottom - loc[1]) }
+        if (token != null) anchor.getLocationInWindow(loc) else { loc[0] = 0; loc[1] = 0 }
+        val w = anchor.width
+        val h = anchor.height
+        val shown = anchor.isShown
+        // Fast-path: nothing affecting window placement or visibility changed since the last pre-draw.
+        if (!displayChanged && token == sentToken && loc[0] == sentX && loc[1] == sentY &&
+            w == sentW && h == sentH && allowed == sentAllowed && shown == sentShown &&
+            model === sentModel && reservedInWindow == sentReservedRaw
+        ) return
+        sentW = w; sentH = h; sentAllowed = allowed; sentShown = shown; sentReservedRaw = reservedInWindow
+        val reserved = if (reservedInWindow.isEmpty()) emptyList() else reservedInWindow.map {
+            IntRect(it.left - loc[0], it.top - loc[1], it.right - loc[0], it.bottom - loc[1])
+        }
         val excluded = if (model?.excluded.isNullOrEmpty()) reserved else model!!.excluded + reserved
-        val raw = if (token != null && model != null) reaches(model, anchor.width, anchor.height) else emptyList()
+        val raw = if (token != null && model != null) reaches(model, w, h) else emptyList()
         val rects = (if (excluded.isEmpty()) raw else excludeTouchRegions(raw, excluded)).map { Rect(it.left, it.top, it.right, it.bottom) }
-        val on = allowed && token != null && rects.isNotEmpty() && anchor.isShown
+        val on = allowed && token != null && rects.isNotEmpty() && shown
         if (!displayChanged && token == sentToken && rects == sentRects && loc[0] == sentX && loc[1] == sentY && on == sentOn && model === sentModel && excluded == sentExcluded) return
         sentToken = token; sentRects = rects; sentX = loc[0]; sentY = loc[1]; sentOn = on; sentModel = model
         sentExcluded = excluded
@@ -261,6 +277,7 @@ class TouchInputWindows(private val anchor: View, private val tracker: TouchPres
             } else for (item in p.items) {
                 val (rx, ry) = when (item.shape) {
                     TouchGeometry.Shape.CROSS -> item.w / 2 * 1.4f to item.w / 2 * 1.4f
+                    TouchGeometry.Shape.STICK -> item.w / 2 * TouchGeometry.STICK_REACH to item.w / 2 * TouchGeometry.STICK_REACH
                     TouchGeometry.Shape.ROUND -> (item.w / 2 * 1.25f + slop * 0.25f).let { it to it }
                     TouchGeometry.Shape.PILL -> item.w / 2 + slop to item.h / 2 + slop
                 }

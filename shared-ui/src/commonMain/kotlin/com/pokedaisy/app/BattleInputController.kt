@@ -1137,8 +1137,41 @@ class BattleInputController(
     }
 }
 
-/** The verified party-menu layouts, shared by Android and iPad. A header alone never admits an unknown hack. */
+/**
+ * The POKéMON switch's addresses for the running game, shared by Android and iPad: the verified layouts
+ * ([builtInSwitchAddrs]), or a game kit's ([kitSwitchAddrs]).
+ */
 fun battleSwitchAddrsFor(
+    telemetry: com.pokedaisy.app.companion.TelemetryStore,
+    game: com.pokedaisy.app.companion.data.GameKind?,
+    romCode: String?,
+    romRev: Int,
+): BattleInputController.SwitchAddrs? {
+    val builtIn = builtInSwitchAddrs(telemetry, game, romCode, romRev)
+    val kit = telemetry.readsKit()?.takeIf { it.config != null } ?: return builtIn
+    return kitSwitchAddrs(kit, builtIn)
+}
+
+/**
+ * A kit's game: the kit's own `partyMenu`, in the shape its `[battle] partyGrid` says, else the one of the game it reads as
+ * ([builtIn]). A kit that names none gets the built-in line only while that line's party is the kit's: the lines go by the
+ * game's kind and header, and a kit's game often keeps its RAM elsewhere.
+ */
+internal fun kitSwitchAddrs(
+    kit: com.pokedaisy.app.companion.kits.GameKit, builtIn: BattleInputController.SwitchAddrs?,
+): BattleInputController.SwitchAddrs? {
+    val cfg = kit.config ?: return null
+    val known = builtIn?.takeIf { it.party == cfg.playerParty }
+    if (!kit.namesPartyMenu || cfg.partyMenu == 0L) return known?.let { k -> kit.battle?.partyGrid?.let { k.copy(grid = it, gridOption = null) } ?: k }
+    val grid = kit.battle?.partyGrid
+    return BattleInputController.SwitchAddrs(
+        partyMenu = cfg.partyMenu, party = cfg.playerParty, monStride = cfg.monStride,
+        grid = grid ?: (builtIn?.grid == true), gridOption = if (grid == null) builtIn?.gridOption else null,
+    )
+}
+
+/** The verified party-menu layouts. A header alone never admits an unknown hack. */
+private fun builtInSwitchAddrs(
     telemetry: com.pokedaisy.app.companion.TelemetryStore,
     game: com.pokedaisy.app.companion.data.GameKind?,
     romCode: String?,
@@ -1219,6 +1252,10 @@ fun battleSwitchAddrsFor(
     // POKéMON cell + A opened it, DOWN, A, SHIFT sent slot 1 in (gBattlerPartyIndexes[0] = 1).
     game == com.pokedaisy.app.companion.data.GameKind.GEN3_EVOLVED ->
         BattleInputController.SwitchAddrs(partyMenu = 0x020335C0L, party = 0x02033664L)
+    // Journey: FireRed's list at its own gPartyMenu (NATIVE_JOURNEY). Headless: a written POKéMON cell + A opened it, DOWN
+    // walked slotId 0 -> 1, A, SHIFT sent slot 1 in (gBattlerPartyIndexes[0] = 1).
+    game == com.pokedaisy.app.companion.data.GameKind.JOURNEY ->
+        BattleInputController.SwitchAddrs(partyMenu = 0x02024B28L, party = 0x02005564L)
     game == com.pokedaisy.app.companion.data.GameKind.AMETHYST ->
         BattleInputController.SwitchAddrs(partyMenu = 0x0203B0A0L, party = 0x02024284L, grid = true)
     // Unbound (EN / FR): FireRed's gPartyMenu / gPlayerParty (CFRU keeps its EWRAM) under CFRU's two-column party
@@ -1304,10 +1341,12 @@ fun battleSwitchAddrsFor(
     // Headless on English Ruby rev 1 (2026-11-18): POKéMON, DOWN, A, SHIFT sent slot 1 in, and again from the battle order.
     // Royal Sapphire is retail Sapphire rev 1 edited in place, so SpriteCallbackDummy and the party menu's code are
     // retail's byte for byte and the same addresses hold (checked headless on its own save: POKéMON, DOWN, A, SHIFT
-    // sent slot 1 in). It isn't `retailRom`, so it is named here.
+    // sent slot 1 in). It isn't `retailRom`, so it is named here. Light Platinum+ the same way over retail Ruby rev 0
+    // (checked headless on retail Ruby rev 1's save booted in it: POKéMON, DOWN, A, SHIFT sent slot 1 in).
     game == com.pokedaisy.app.companion.data.GameKind.EMERALD && romCode != null &&
         (telemetry.retailRom() ||
-            com.pokedaisy.app.companion.data.activeNativeConfig === com.pokedaisy.app.companion.data.NATIVE_ROYAL_SAPPHIRE) &&
+            com.pokedaisy.app.companion.data.activeNativeConfig === com.pokedaisy.app.companion.data.NATIVE_ROYAL_SAPPHIRE ||
+            com.pokedaisy.app.companion.data.activeNativeConfig === com.pokedaisy.app.companion.data.NATIVE_LIGHT_PLATINUM) &&
         (romCode.startsWith("AXV") || romCode.startsWith("AXP")) && romCode[3] != 'J' ->
         com.pokedaisy.app.companion.data.activeNativeConfig?.playerParty?.let { party ->
             BattleInputController.SwitchAddrs(party = party, cursorSpriteCallback = if (romCode[3] == 'E') 0x08001211L else 0x08001345L,

@@ -11,6 +11,9 @@ extern unsigned pd_mixer_mixes; // native mixes so far
 
 // Finds the stock mixer in a GBA game's ROM; false (and nothing changes) on a game with another one.
 bool pd_mixer_attach(struct mCore* core);
+// The same with what a start of this ROM found before: found = {SoundMain's entry, the stock mixer's offset + 1, the HQ
+// one's + 1} (0 = none). known: use them (checked); else they're filled in for keeping.
+bool pd_mixer_attach_kept(struct mCore* core, uint32_t found[3], bool known);
 // Every frame: the hook goes back in wherever the game (a reset, a loaded state) has put the mixer back.
 void pd_mixer_frame(struct mCore* core);
 // The game's own code back in place, so a saved state never holds the hook. The next frame puts it back.

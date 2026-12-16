@@ -188,6 +188,9 @@ class TelemetryStore {
                 return s
             }
         }
+        // Outside LIGHT COMPANION a sample whose only change is the frame counter still goes out (about once a
+        // second): STATES re-lists its thumbnails on it, the item toasts tell a load by it and Mystery Dungeon's
+        // PLAY TIME is it. An equal sample changes nothing anyway (the StateFlow drops it).
         if (LightCompanion.on && !lightPublishes(s)) return s
         publishedSeq = seq
         _snapshot.value = s
@@ -224,6 +227,9 @@ class TelemetryStore {
 
     /** The detected game's own gMain + inBattle offset, when it has a native config. */
     fun knownGMain(): Pair<Long, Long>? = sampler.knownGMain
+
+    /** The game kit the running game is read with, or null. */
+    fun readsKit(): com.pokedaisy.app.companion.kits.GameKit? = sampler.readsKit
 
     /** The detected game's gPartyMenu + gPlayerParty, when its config has them. */
     fun knownPartyMenu(): Pair<Long, Long>? = sampler.knownPartyMenu

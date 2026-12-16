@@ -168,7 +168,7 @@ class LibraryActivity : ComponentActivity() {
         settings = { page ->
             if (page == "HELP") startActivity(Intent(this, SettingsActivity::class.java)
                 .putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_HELP))
-            else launchSettings()
+            else launchSettings(cloud = page == "CLOUD")
         }, changed = { change ->
             // A LIBRARY VIEW picked: the launcher gives way to an immersive one, and comes back for LIST / GRID.
             if (change == com.pokedaisy.app.companion.LibraryCoordinator.Change.GRID) syncLauncher()
@@ -238,6 +238,7 @@ class LibraryActivity : ComponentActivity() {
     private fun packText(pack: NativePacks.Pack): String {
         val size = com.pokedaisy.app.companion.ui.RomPatchFlow.sizeText(pack.gzipSize)
         return if (pack.id == NativePacks.N3DS) tr("3DS games need one more part of the app, a {0} download. It's downloaded once for this version of the app and kept.", size)
+        else if (pack.id == NativePacks.N3DS_RF) tr("3DS CORE is on AZAHAR RF, which needs its own part of the app, a {0} download. It's downloaded once for this version of the app and kept.", size)
         else tr("PC games need their core, a {0} download. It's downloaded once and kept.", size)
     }
 
@@ -408,7 +409,7 @@ class LibraryActivity : ComponentActivity() {
             // The picker made the file but the save it was for is gone: don't leave an empty file behind silently.
             else -> {
                 deleteExportDocument(uri)
-                Toast.makeText(this, tr("Can't export the save"), Toast.LENGTH_LONG).show()
+                AppToast.show(this, tr("Can't export the save"), long = true)
             }
         }
     }
@@ -665,6 +666,8 @@ class LibraryActivity : ComponentActivity() {
         super.onResume()
         isResumed = true
         libraryPreferences.reload()
+        // The rail's CLOUD, where the cloud is (the flag, the build's keys).
+        com.pokedaisy.app.companion.ui.LibrarySection.cloudShown = com.pokedaisy.app.cloud.Cloud.available(this)
         // Brought back on the bottom screen (its icon tapped there while open): over to the top one again.
         if (Screens.reopenOnMainDisplay(this)) return
         com.pokedaisy.app.companion.ui.OptionColors.inGame = false
@@ -1632,12 +1635,12 @@ class LibraryActivity : ComponentActivity() {
             // A shortcut straight into the game, on Android's home screen (GitHub #182).
             add(RomMenuItem(tr("ADD TO HOME"), Icons.Filled.Home) {
                 if (!HomeShortcut.request(this@LibraryActivity, rom, romLabel(rom), coverFile(rom))) {
-                    Toast.makeText(this@LibraryActivity, tr("Your home screen can't add shortcuts"), Toast.LENGTH_LONG).show()
+                    AppToast.show(this@LibraryActivity, tr("Your home screen can't add shortcuts"), long = true)
                 }
             })
             add(RomMenuItem(tr("HIDE"), LibraryIcons.VisibilityOff) { hideRom(rom) })
-            // A linked folder's ROM is the player's own file: it can be hidden, never deleted - unless the app made it (RANDOMIZE).
-            if (!RomFolder.isLinked(prefs, rom) || com.pokedaisy.app.companion.ui.RomRandomizeFlow.madeByTool(
+            // Only a file the app holds: any other is the player's own, hidden but never deleted - unless the app made it (RANDOMIZE).
+            if (RomFolder.isImported(this@LibraryActivity, prefs, rom) || com.pokedaisy.app.companion.ui.RomRandomizeFlow.madeByTool(
                     prefs.madeRoms, rom.absolutePath, rom.name, GameTitles.isRandomized(this@LibraryActivity, rom))) {
                 add(RomMenuItem(tr("DELETE"), Icons.Filled.Delete, danger = true, opens = true, onClick = onDelete))
             }
@@ -1829,7 +1832,10 @@ class LibraryActivity : ComponentActivity() {
                 return
             }
             // A release build downloads the 3DS core on the first 3DS game (NativePacks).
-            com.pokedaisy.app.n3ds.N3dsNative.missingPack(this)?.let { askPack(it, tr("3DS GAMES")) { launch(rom) }; return }
+            // AZAHAR RF (3DS CORE) is a download of its own, asked for the first time a game starts on it.
+            com.pokedaisy.app.n3ds.N3dsNative.missingPack(this)?.let {
+                askPack(it, tr(if (it.id == NativePacks.N3DS_RF) "3DS CORE" else "3DS GAMES")) { launch(rom) }; return
+            }
             launch(rom)
             return
         }
@@ -1989,7 +1995,7 @@ class LibraryActivity : ComponentActivity() {
             SaveImportFlow.Failure.UNREADABLE -> tr("Couldn't read {0}", problem.fileName)
             SaveImportFlow.Failure.TOO_LARGE -> tr("{0} is too big to be a GBA save", problem.fileName)
         }
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        AppToast.show(this, message, long = true)
     }
 
     /** A 3DS game: its save is the app's own `main` (no save file beside the ROM, no GBA link cable, cheats or editor yet). */
@@ -2001,7 +2007,7 @@ class LibraryActivity : ComponentActivity() {
         if (is3dsRom(rom)) {
             whileWorking({ n3dsTitleId(rom)?.let { com.pokedaisy.app.n3ds.N3dsSaves.backups(this, it) }.orEmpty() }) { result ->
                 val files = result.getOrDefault(emptyList())
-                if (files.isEmpty()) Toast.makeText(this, tr("No backups of this game's save yet"), Toast.LENGTH_LONG).show()
+                if (files.isEmpty()) AppToast.show(this, tr("No backups of this game's save yet"), long = true)
                 else backupPick = BackupPick(rom, files)
             }
             return
@@ -2019,7 +2025,7 @@ class LibraryActivity : ComponentActivity() {
         }) { result ->
             val files = result.getOrDefault(emptyList())
             if (files.isEmpty()) {
-                Toast.makeText(this, tr("No backups of this game's save yet"), Toast.LENGTH_LONG).show()
+                AppToast.show(this, tr("No backups of this game's save yet"), long = true)
             } else {
                 backupPick = BackupPick(rom, files)
             }
@@ -2056,7 +2062,7 @@ class LibraryActivity : ComponentActivity() {
                         is GameSaves.Result.Loaded -> result.backup?.let { tr("Save loaded - the old one is {0}", it.name) } ?: tr("Save loaded")
                         is GameSaves.Result.Failed -> result.reason
                     }
-                    Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                    AppToast.show(this, msg, long = true)
                     bump()
                 }
             }
@@ -2071,7 +2077,7 @@ class LibraryActivity : ComponentActivity() {
             val hasSave = save.isFile && save.length() > 0L
             runOnUiThread {
                 if (!hasSave) {
-                    Toast.makeText(this, tr("This game has no save yet"), Toast.LENGTH_LONG).show()
+                    AppToast.show(this, tr("This game has no save yet"), long = true)
                 } else {
                     exportSaveTarget = save
                     exportSaveFile.launch(save.name)
@@ -2091,7 +2097,7 @@ class LibraryActivity : ComponentActivity() {
                     is GameSaves.ExportResult.Exported -> tr("Save exported")
                     is GameSaves.ExportResult.Failed -> result.reason
                 }
-                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                AppToast.show(this, msg, long = true)
             }
         }, "pokedaisy-export-save").apply { isDaemon = true; start() }
     }
@@ -2104,7 +2110,7 @@ class LibraryActivity : ComponentActivity() {
      * Settings > HIDDEN GAMES shows it again. */
     private fun hideRom(rom: File) {
         prefs.hiddenRoms = prefs.hiddenRoms + rom.absolutePath
-        Toast.makeText(this, tr("Hidden - show it again in Settings > Hidden games"), Toast.LENGTH_SHORT).show()
+        AppToast.show(this, tr("Hidden - show it again in Settings > Hidden games"))
         bump()
     }
 
@@ -2169,7 +2175,7 @@ class LibraryActivity : ComponentActivity() {
     private fun openKit(file: File) {
         if (!FeatureFlags.gameKits(this)) {
             file.delete()
-            Toast.makeText(this, tr("This version of PokéDaisy can't add game kits"), Toast.LENGTH_LONG).show()
+            AppToast.show(this, tr("This version of PokéDaisy can't add game kits"), long = true)
             return
         }
         startActivity(
@@ -2224,7 +2230,7 @@ class LibraryActivity : ComponentActivity() {
                     val entry = RomArchive.extract(tmp, rom, format)
                     tmp.delete()
                     if (entry == null) {
-                        runOnUiThread { Toast.makeText(this, tr("No GBA ROM in {0}", name), Toast.LENGTH_LONG).show() }
+                        runOnUiThread { AppToast.show(this, tr("No GBA ROM in {0}", name), long = true) }
                         return@Thread
                     }
                     val base = name.takeIf { it.substringAfterLast('.', "").lowercase() in RomArchive.EXTENSIONS }
@@ -2258,7 +2264,7 @@ class LibraryActivity : ComponentActivity() {
             val dir = file?.parentFile?.takeIf { it.listFiles() != null }?.absolutePath
             runOnUiThread {
                 if (dir != null) linkRomsFolder(dir)
-                else Toast.makeText(this, tr("A 3DS game plays where it is and is never copied. Add the folder it's in with ADD A ROMS FOLDER."), Toast.LENGTH_LONG).show()
+                else AppToast.show(this, tr("A 3DS game plays where it is and is never copied. Add the folder it's in with ADD A ROMS FOLDER."), long = true)
             }
         }, "pokedaisy-import-3ds").apply { isDaemon = true; start() }
     }
@@ -2439,7 +2445,7 @@ class LibraryActivity : ComponentActivity() {
         // On the GAMES / TOOLS / SETTINGS rail (a bar on a tall screen): along it, A opens the place, RIGHT (UP: the bar)
         // or B back to what's open.
         if (launcher.navCursor >= 0) {
-            val last = com.pokedaisy.app.companion.ui.LibrarySection.entries.lastIndex
+            val last = com.pokedaisy.app.companion.ui.LibrarySection.shown.lastIndex
             val back = if (vertical) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_UP
             when {
                 code == (if (vertical) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_LEFT) ->
@@ -2447,7 +2453,7 @@ class LibraryActivity : ComponentActivity() {
                 code == (if (vertical) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_RIGHT) ->
                     if (down) launcher.navCursor = (launcher.navCursor + 1).coerceAtMost(last)
                 code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER ->
-                    if (first) launcherPick(com.pokedaisy.app.companion.ui.LibrarySection.entries[launcher.navCursor])
+                    if (first) launcherPick(com.pokedaisy.app.companion.ui.LibrarySection.shown[launcher.navCursor])
                 code == back || code == KeyEvent.KEYCODE_BUTTON_B -> if (first) launcher.navCursor = -1
                 code == KeyEvent.KEYCODE_BUTTON_Y -> if (first) openSettings()
                 code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_UP ||
@@ -2596,9 +2602,11 @@ class LibraryActivity : ComponentActivity() {
     /** SETTINGS as the library's third tab: the rail / bar stays, no slide between them (SettingsActivity.EXTRA_TAB). */
     private fun openSettings() = library.selectSection(com.pokedaisy.app.companion.ui.LibrarySection.SETTINGS)
 
-    private fun launchSettings() {
+    /** [cloud]: the rail's CLOUD, CLOUD SYNC's pages in the same tab (SettingsActivity.SCREEN_CLOUD). */
+    private fun launchSettings(cloud: Boolean = false) {
         settingsTab.launch(
             Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_TAB, true)
+                .apply { if (cloud) putExtra(SettingsActivity.EXTRA_SCREEN, SettingsActivity.SCREEN_CLOUD) }
                 .putExtra(SettingsActivity.EXTRA_TOOLS_NEW, libraryTools().any { it.newBadge != null }),
             androidx.core.app.ActivityOptionsCompat.makeCustomAnimation(this, 0, 0),
         )
@@ -2714,7 +2722,7 @@ class LibraryActivity : ComponentActivity() {
         val tools = remember(revision) { libraryTools() }
         val toolsNew = tools.any { it.newBadge != null }
         val section = if (toolsOpen) com.pokedaisy.app.companion.ui.LibrarySection.TOOLS else com.pokedaisy.app.companion.ui.LibrarySection.GAMES
-        val railCursor = com.pokedaisy.app.companion.ui.LibrarySection.entries.getOrNull(launcher.navCursor)
+        val railCursor = com.pokedaisy.app.companion.ui.LibrarySection.shown.getOrNull(launcher.navCursor)
         SideEffect { launcherTools = tools }
         // The launcher's keys move its own cursors: none of its pieces take Compose focus (one marker at a time).
         androidx.compose.runtime.CompositionLocalProvider(com.pokedaisy.app.companion.ui.LocalKeyDriven provides true) {
@@ -3057,7 +3065,7 @@ class LibraryActivity : ComponentActivity() {
         if (uri == null) return null
         val path = StorageAccess.treePath(uri)
         if (path == null) {
-            Toast.makeText(this, tr("Only folders on this device's own storage are supported"), Toast.LENGTH_LONG).show()
+            AppToast.show(this, tr("Only folders on this device's own storage are supported"), long = true)
             return null
         }
         runCatching {
@@ -3075,7 +3083,19 @@ class LibraryActivity : ComponentActivity() {
      */
     private fun setGameSaveFolder(rom: File, path: String?) {
         if (!SaveFileEdits.recover(this)) {
-            Toast.makeText(this, ClosedSaveEdits.recoveryError(), Toast.LENGTH_LONG).show()
+            AppToast.show(this, ClosedSaveEdits.recoveryError(), long = true)
+            return
+        }
+        // A 3DS game's save stays in Azahar's folder: the new folder gets the copy the player can reach (N3dsSaves.copyFor).
+        n3dsTitleId(rom)?.let { id ->
+            prefs.setRomSaveDir(rom, path)
+            val copy = com.pokedaisy.app.n3ds.N3dsSaves.copyFor(this, rom)
+            if (copy != null && !copy.exists() && File(com.pokedaisy.app.n3ds.N3dsSaves.saveFolder(this, id), "main").isFile) {
+                if (com.pokedaisy.app.n3ds.N3dsSaves.exportTo(com.pokedaisy.app.n3ds.N3dsSaves.root(this), id, copy))
+                    AppToast.show(this, tr("Save copied to {0}", copy.parent ?: ""), long = true)
+                else AppToast.show(this, tr("Can't write the save to {0}", copy.parent ?: ""), long = true)
+            }
+            revision++
             return
         }
         val before = SavesLocation.saveFor(this, prefs, rom)
@@ -3083,8 +3103,8 @@ class LibraryActivity : ComponentActivity() {
         val after = SavesLocation.saveFor(this, prefs, rom)
         if (before.isFile && !after.exists() && before.absolutePath != after.absolutePath) {
             runCatching { before.copyTo(after) }
-                .onSuccess { Toast.makeText(this, tr("Save copied to {0}", after.parent ?: ""), Toast.LENGTH_LONG).show() }
-                .onFailure { Toast.makeText(this, tr("Can't write the save to {0}", after.parent ?: ""), Toast.LENGTH_LONG).show() }
+                .onSuccess { AppToast.show(this, tr("Save copied to {0}", after.parent ?: ""), long = true) }
+                .onFailure { AppToast.show(this, tr("Can't write the save to {0}", after.parent ?: ""), long = true) }
         }
         revision++
     }
@@ -3094,7 +3114,7 @@ class LibraryActivity : ComponentActivity() {
         val folders = prefs.romsFolders
         val s = setup
         RomFolder.coveredBy(folders, path)?.let { already ->
-            Toast.makeText(this, if (already == File(path).absolutePath) tr("That folder is already linked") else tr("Already linked through {0}", already), Toast.LENGTH_LONG).show()
+            AppToast.show(this, if (already == File(path).absolutePath) tr("That folder is already linked") else tr("Already linked through {0}", already), long = true)
             return
         }
         prefs.romsFolders = RomFolder.withFolder(folders, path)
@@ -3131,7 +3151,6 @@ class LibraryActivity : ComponentActivity() {
     private var rescanAgain = false
     /** The Refresh button is waiting on a scan to say what it found. */
     private var reportScan = false
-    private var refreshToast: Toast? = null
 
     /** The header's Refresh: rescans the linked folders and catches up on covers,
      * with a toast now ("Refreshing…") and one when the scan is done saying what
@@ -3148,11 +3167,8 @@ class LibraryActivity : ComponentActivity() {
         rescanRomsFolder()
     }
 
-    /** One toast at a time: the result replaces "Refreshing…" instead of queueing behind it. */
-    private fun showRefreshToast(text: String) {
-        refreshToast?.cancel()
-        refreshToast = Toast.makeText(this, text, Toast.LENGTH_SHORT).also { it.show() }
-    }
+    /** The result replaces "Refreshing…" (AppToast shows one message at a time). */
+    private fun showRefreshToast(text: String) = AppToast.show(this, text)
 
     private fun gamesLabel(n: Int) = if (n == 1) tr("1 game") else tr("{0} games", n)
 

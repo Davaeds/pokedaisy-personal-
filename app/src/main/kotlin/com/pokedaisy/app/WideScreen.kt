@@ -52,10 +52,9 @@ object WideScreen {
     private fun kitRow(rom: java.io.File, crc: String) {
         val v = crc.toLongOrNull(16)?.toInt() ?: return
         if (runCatching { MgbaCore.pkWideKnows(v) }.getOrDefault(true)) return
-        val wide = runCatching { CompanionSupport.kitFor(rom)?.wide }.getOrNull() ?: return
-        val base = runCatching { MgbaCore.pkWideRow(wide.baseCrc) }.getOrNull() ?: return
-        val ok = runCatching { MgbaCore.pkWideAddDerived(v, wide.baseCrc, wide.merge(base)) }.getOrDefault(false)
-        android.util.Log.i("pokedaisy", "game kit: EXPAND row on ${"%08x".format(wide.baseCrc)} ${if (ok) "set" else "refused"}")
+        val kit = runCatching { CompanionSupport.kitFor(rom) }.getOrNull() ?: return
+        val ok = com.pokedaisy.app.companion.kits.KitMatch.addWide(kit, v, MgbaCore::pkWideKnows, MgbaCore::pkWideRow, MgbaCore::pkWideAddDerived) ?: return
+        android.util.Log.i("pokedaisy", "game kit ${kit.info.id}: EXPAND row ${if (ok) "set" else "refused"}")
     }
 
     /** The same for the field reads behind SCENE SPEEDS' TEXT, AUTO-RUN, RUN INDOORS and WILD ENCOUNTERS
