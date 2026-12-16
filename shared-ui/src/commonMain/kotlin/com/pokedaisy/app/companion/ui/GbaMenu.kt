@@ -1143,6 +1143,7 @@ fun <T> OptionSelector(
     /** A cursor the caller steers (the game's buttons over the game, no Compose focus): the white row, [options]' size = CANCEL. */
     cursor: Int? = null,
 ) {
+    androidx.compose.runtime.LaunchedEffect(title) { com.pokedaisy.app.diag.Trail.note { "list: $title" } }
     // The options a step smaller than the title, in rows at least a little taller than a line needs, the window at least
     // this wide (the user's call: the pick-lists read big and cramped).
     val smallOm = rememberGbaTextMetrics(1f)
@@ -1212,6 +1213,7 @@ fun OptionConfirm(
     /** Drawn at the title's right end (a countdown). */
     trailing: String? = null,
 ) {
+    androidx.compose.runtime.LaunchedEffect(title) { com.pokedaisy.app.diag.Trail.note { "question: $title" } }
     OptionOverlay(onDismiss, Modifier.widthIn(max = 480.dp)) {
         Column {
             OptionTitleWindow(title, m, trailing = trailing)

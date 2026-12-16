@@ -1,5 +1,6 @@
 package com.pokedaisy.app
 
+import com.pokedaisy.app.diag.Trail
 import com.pokedaisy.app.companion.DsCore
 import com.pokedaisy.app.companion.PlayerLookSession
 import com.pokedaisy.app.companion.data.AppearanceAssets
@@ -4747,6 +4748,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // update from this one (Samsung's Android makes one, a crash on rotations in 1.5.0: TouchInputWindows).
         if (::touchControls.isInitialized) touchControls.inputWindowsConfigurationChanged()
         super.onConfigurationChanged(newConfig)
+        Trail.note { "game screen changed: ${newConfig.screenWidthDp}x${newConfig.screenHeightDp} dp, " +
+            if (newConfig.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT) "upright" else "sideways" }
         // AUTO dark mode follows the device's (uiMode is in configChanges: the game keeps running).
         com.pokedaisy.app.companion.ui.theme.DarkMode.systemDark =
             newConfig.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
@@ -7367,6 +7370,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     }
 
     private fun handleHotkey(e: Hotkeys.Event) {
+        Trail.note { "hotkey ${e.action}${if (e.pressed) "" else " let go"}" }
         if (!::engine.isInitialized) return
         if (romIs3ds && e.action != Hotkeys.Action.FF_HOLD && e.action != Hotkeys.Action.FF_TOGGLE && n3dsHotkey(e)) return
         if (gameActions.hotkey(e)) {
@@ -7548,6 +7552,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private val LONG_MESSAGE_MS = 3500L
 
     private fun showHud(text: String, millis: Long = 1800) {
+        Trail.note { "message: $text" }
         hudMessage.value = text
         hudHandler.removeCallbacks(hideHud)
         hudHandler.postDelayed(hideHud, millis)

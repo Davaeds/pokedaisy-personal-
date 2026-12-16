@@ -2931,6 +2931,12 @@ bytes), POSTs it to `https://pokedaisy.com/api/bug-reports/v1/` (`website/functi
 beside the `fps=` one (where each window's frames went between the core and the screen) and `PictureWatch` writes a `!!`
 dump when the picture stops following a running game (the DS white screen's shape). New diagnostics: log them with tag
 `pokedaisy/diag` and keep anything private out of the line.
+**DETAILED LOG** (under it on both screens, NEW tag; 2026-12-17, `companion/DetailedLog.kt`, `Prefs.detailedLog`: on by itself in a beta / rc /
+debug build, off in a full version, until the player picks) adds `pokedaisy/trail` lines (`diag/Trail.kt`): tabs, pages, lists, questions, hotkeys, quick
+menu, messages over the game, the activities' comings and goings, what the companion reads when it changes, and the errors the app catches
+and goes on from. Those come from each package's own `runCatching` (`HiddenErrors.kt` in `com.pokedaisy.app` (app/), `companion` and
+`companion.data`: a package's function wins over Kotlin's), so a swallowed error there needs no line of its own; another package's `runCatching` is
+Kotlin's and says nothing. A new screen or action a bug could start from: `Trail.note { }`, never once a frame, never a player's own words.
 **CI / releases** (docs/RELEASING.md; on GitLab since 2026-11-26, gitlab.com/pokedaisy/pokedaisy, the GitHub account
 suspended): `.gitlab-ci.yml` runs every job on the owner's Mac, on two **protected** runners (`pokedaisy-mac`, the shell
 executor: Android, ui-preview, iOS, the ROM tests, releases; `pokedaisy-docker`: Linux / Windows / 3DS in x86_64 images),

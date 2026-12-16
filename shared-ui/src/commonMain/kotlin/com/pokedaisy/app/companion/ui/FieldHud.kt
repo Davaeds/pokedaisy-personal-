@@ -655,6 +655,7 @@ fun FieldHud(
         if (p == FieldHudPanel.BAG) bagPocket = i
         panel = p
     }
+    LaunchedEffect(panel) { panel?.let { p -> com.pokedaisy.app.diag.Trail.note { "HUD: ${p.name}" } } }
     val panelOpen = panel != null
     OverlayPresence(panelOpen, changed = onPanel)
     OverlayPresence(fieldHudCapturesInput(panel, wildKept), takesFocus = true, changed = onInputCapture)
