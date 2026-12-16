@@ -49,6 +49,8 @@ object SaveFileEdits {
         if (!com.pokedaisy.app.companion.data.TelemetrySampler.NDS_SUPPORT || !RomIdentity.isNds(rom)) return false
         val code = RomIdentity.ndsGameCode(rom) ?: return false
         val known = code.take(3) in setOf("IPK", "IPG") || RomIdentity.reader(rom).ndsPlatinumSave() || code == "ADAE" || code == "APAE"
+        // HG Reloaded: its forms aren't the editor's yet ([com.pokedaisy.app.companion.data.NdsArt.readHgReloadedBoxes]).
+        if (code == com.pokedaisy.app.companion.data.HgReloaded.CODE && com.pokedaisy.app.companion.data.HgReloaded.matches(rom.toOkioPath())) return false
         return known && !dsHackOff(code, rom)
     }
 

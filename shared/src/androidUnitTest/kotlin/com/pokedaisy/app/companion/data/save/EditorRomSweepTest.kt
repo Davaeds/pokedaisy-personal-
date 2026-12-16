@@ -89,6 +89,8 @@ class EditorRomSweepTest {
                     assertEquals(Gen4Layout.ORIGIN, g4?.layout, n)
                     assertEquals(1025, g4?.dexIds?.size, n)
                 }
+                // Its record shapes for the editor aren't checked: turned away.
+                n.startsWith("Pokemon HG Reloaded") -> assertNull(g4, n)
                 // Under the first US print's header with tables of their own: turned away.
                 n.startsWith("Pokemon Platinum Redux") || n.startsWith("Pokemon Following Renegade") || n.contains("(Fairy Type)") ->
                     assertNull(g4, n)

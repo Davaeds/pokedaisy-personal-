@@ -42,7 +42,7 @@ object GameTitleCatalog {
         com.pokedaisy.app.companion.data.PmdTd.DARKNESS_SHA1,
         com.pokedaisy.app.companion.data.PmdTd.TIME_EU_SHA1,
         com.pokedaisy.app.companion.data.PmdTd.DARKNESS_EU_SHA1,
-    ) + com.pokedaisy.app.companion.data.RenegadePlatinum.V1_3_0_PATCH_SHA1S + com.pokedaisy.app.companion.data.HeartfeltGold.SHA1S +
+    ) + com.pokedaisy.app.companion.data.RenegadePlatinum.V1_3_0_PATCH_SHA1S + com.pokedaisy.app.companion.data.HeartfeltGold.SHA1S + com.pokedaisy.app.companion.data.HgReloaded.SHA1S +
         com.pokedaisy.app.companion.data.SacredGold.SACRED_GOLD_SHA1S + com.pokedaisy.app.companion.data.SacredGold.STORM_SILVER_SHA1S +
         com.pokedaisy.app.companion.data.Black2Redux.BLAZE_BLACK2_SHA1S + com.pokedaisy.app.companion.data.Black2Redux.VOLT_WHITE2_SHA1S +
         com.pokedaisy.app.companion.data.BlazeBlack.BLAZE_BLACK_SHA1S + com.pokedaisy.app.companion.data.BlazeBlack.VOLT_WHITE_SHA1S +
@@ -97,6 +97,8 @@ object GameTitleCatalog {
     ) + com.pokedaisy.app.companion.data.RETAIL_LOOK_TITLES + com.pokedaisy.app.companion.data.RenegadePlatinum.V1_3_0_PATCH_SHA1S.associateWith { "Pokémon Renegade Platinum" } +
         // Heartfelt Gold v1.0.15 (and its Zoomed In patch): hg-engine over the US HeartGold (HeartfeltGold).
         com.pokedaisy.app.companion.data.HeartfeltGold.SHA1S.associateWith { "Pokémon Heartfelt Gold" } +
+        // HG Reloaded v0.9.6.4: hg-engine over the US HeartGold too (HgReloaded).
+        com.pokedaisy.app.companion.data.HgReloaded.SHA1S.associateWith { "Pokémon HG Reloaded" } +
         // Sacred Gold / Storm Silver v1.05 (Complete, and Sacred Gold's Classic): Drayano's, edited in place (SacredGold).
         com.pokedaisy.app.companion.data.SacredGold.SACRED_GOLD_SHA1S.associateWith { "Pokémon Sacred Gold" } +
         com.pokedaisy.app.companion.data.SacredGold.STORM_SILVER_SHA1S.associateWith { "Pokémon Storm Silver" } +

@@ -66,6 +66,11 @@ class DsRetailCodeTest {
         assertEquals(setOf(DsHelper.CALLS, DsHelper.HM), proven("Pokemon Heartfelt Gold (v1.0.15) (Zoomed In).nds", "IPKE", 0))
     }
 
+    /** The same engine under another hack: the same two left as they were. */
+    @Test fun hgReloaded() {
+        assertEquals(setOf(DsHelper.CALLS, DsHelper.HM), proven("Pokemon HG Reloaded (v0.9.6.4).nds", "IPKE", 0))
+    }
+
     /** What the helpers' gates then say: the proven hacks get their retail cart's helpers, the others none. */
     @Test fun whatTheGatesSay() {
         fun features(name: String, code: String, rev: Int): Pair<DsCartFeatures, Boolean>? {
@@ -91,6 +96,11 @@ class DsRetailCodeTest {
             ran++
         }
         features("Pokemon Heartfelt Gold (v1.0.15) (Zoomed In).nds", "IPKE", 0)?.let { (f, exp) ->
+            assertEquals(DsCartFeatures(hmFree = true), f)
+            assertFalse(exp)
+            ran++
+        }
+        features("Pokemon HG Reloaded (v0.9.6.4).nds", "IPKE", 0)?.let { (f, exp) ->
             assertEquals(DsCartFeatures(hmFree = true), f)
             assertFalse(exp)
             ran++

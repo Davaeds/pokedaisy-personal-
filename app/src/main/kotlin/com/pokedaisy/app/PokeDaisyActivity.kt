@@ -1717,7 +1717,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** INSTANT TEXT on a DS game: the Gen 4 carts above, and Black / White / Black 2 / White 2 US / Europe off a hack's
      * header ([dsGen5Text], set by [syncDsExpShare]); every DS core. */
     private fun dsInstantTextWorks(host: EmulatorEngine? = if (::engine.isInitialized) engine else null): Boolean =
-        dsReusableTmsWorks(host) || romIsNds && romBlocked == null && host != null && dsGen5Text
+        dsReusableTmsWorks(host) && !com.pokedaisy.app.companion.data.DsInstantText.ownPrinter || romIsNds && romBlocked == null && host != null && dsGen5Text
 
 
     private fun dsKeyItemsWork(): Boolean = romBlocked == null &&
@@ -3189,7 +3189,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         dsWildRates = if (!nds) null else com.pokedaisy.app.companion.data.DsWildRates.resolver(r.toOkioPath(), ndsCode, romOrigin)
         dsItcmKeep = if (!nds) null else com.pokedaisy.app.companion.data.DsWildRates.itcmKeep(r.toOkioPath(), ndsCode)
         // OTHER VERSION: retail HeartGold / SoulSilver (US) only, both versions' tables from the generated guide data.
-        dsOtherVersion = if (!nds || romOrigin || romBlocked != null || com.pokedaisy.app.companion.data.HeartfeltGold.matches(r.toOkioPath())) null else when (ndsCode) {
+        dsOtherVersion = if (!nds || romOrigin || romBlocked != null || com.pokedaisy.app.companion.data.HeartfeltGold.matches(r.toOkioPath()) || com.pokedaisy.app.companion.data.HgReloaded.matches(r.toOkioPath())) null else when (ndsCode) {
             "IPKE" -> com.pokedaisy.app.companion.data.HEARTGOLD_WORLD.otherVersionSlots(com.pokedaisy.app.companion.data.SOULSILVER_WORLD)
             "IPGE" -> com.pokedaisy.app.companion.data.SOULSILVER_WORLD.otherVersionSlots(com.pokedaisy.app.companion.data.HEARTGOLD_WORLD)
             else -> null

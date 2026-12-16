@@ -26,7 +26,7 @@ class Gen4DexTables(
     val origin: Boolean = false,
     /** The machines' moves read from the cart when they aren't fixed ([OriginHeartGold]); null = [tmMoves]. */
     val machineMoves: (() -> IntArray)? = null,
-    /** Heartfelt Gold's: HeartGold's methods, hg-engine's newer numbering from 27 ([Gen4Dex.heartfeltEvoReqs]). */
+    /** Heartfelt Gold's and HG Reloaded's: HeartGold's methods, hg-engine's newer numbering from 27 ([Gen4Dex.heartfeltEvoReqs]). */
     val heartfelt: Boolean = false,
     /** A Dex number's species id and back, where they differ ([HeartfeltGold.speciesOf]); null = the same. The pages'
      * rows, evolutions, moves and pictures go by species id, the entries by Dex number. */
@@ -91,6 +91,15 @@ val GEN4_DEX_HEARTFELT = Gen4DexTables(
 val POKEDEX_HEARTFELT = POKEDEX_HEARTGOLD.copy(
     speciesCount = HeartfeltGold.LAST_NATIONAL_SPECIES + 1, nationalCount = HeartfeltGold.LAST_NATIONAL, gen4 = GEN4_DEX_HEARTFELT,
 )
+
+/** HG Reloaded's dex ([HgReloaded]): Heartfelt Gold's numbering, its own pages, HeartGold's machines (its personal records
+ * keep their bits). */
+val GEN4_DEX_HG_RELOADED = Gen4DexTables(
+    NdsArt.HG_RELOADED_DEX, NdsArt.HG_RELOADED_FRONT, tmMovesHeartGold, lastSpecies = HeartfeltGold.LAST_NATIONAL,
+    heartfelt = true, speciesOf = HgReloaded::speciesOf, dexOf = HgReloaded::nationalOf,
+)
+
+val POKEDEX_HG_RELOADED = POKEDEX_HEARTFELT.copy(gen4 = GEN4_DEX_HG_RELOADED)
 
 /** A dex read from the cart (a Game Boy's bytes, a DS game's files), not a GBA ROM's tables. */
 val PokedexTables.cartDex: Boolean get() = gameBoy || gen4 != null
@@ -247,7 +256,7 @@ object Gen4Dex {
         }
     }
 
-    /** Heartfelt Gold's methods (hg-engine's newer numbering, checked against its own guide's list of evolutions): HeartGold's
+    /** Heartfelt Gold's and HG Reloaded's methods (hg-engine's newer numbering, checked against Heartfelt Gold's own guide's list of evolutions): HeartGold's
      * 1 - 26 as they are, then 27 / 28 a level by day / night, 29 a level at dusk, 30 a level in the rain, 31 a move of type
      * [p], 32 a level with a Dark Pokémon along, 36 [p] critical hits in a battle; 34 / 35 (TOXEL's natures), 37 (YAMASK's
      * damage), 47 (a form counter) and the rest a special condition. */

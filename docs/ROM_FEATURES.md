@@ -79,6 +79,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Mystery Dungeon: Explorers of Time / Darkness (DS) | USA, Europe | — | n/a | n/a | n/a | n/a | n/a | n/a | — | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
 | Origin HeartGold (DS) | 4.0.3 English 1.0.0 | ✅ ¹⁴ | ✅ ²⁹ | — | — | — | ✅ ²⁹ | — | ✅ ²⁹ | ✅ ¹⁴ | ✅ ²⁹ | ✅ ²⁹ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Heartfelt Gold (DS) | 1.0.15 (+ Zoomed In) | ✅ ³⁷ | ✅ ³⁷ | — | — | — | ✅ ³⁷ | — | ✅ ³⁷ | — | ✅ ³⁷ | ✅ ³⁷ | — | n/a | — | — | — | — ³⁶ | — |
+| HG Reloaded (DS) | 0.9.6.4 | ✅ ¹²⁰ | ✅ ¹²⁰ | — | ✅ ¹²⁰ | — | ✅ ¹²⁰ | — | ✅ ¹²⁰ | ✅ ¹²⁰ | ✅ ¹²⁰ | ✅ ¹²⁰ | ✅ ¹²⁰ | n/a | — | — | — | — ³⁶ | — |
 | Sacred Gold (DS), Storm Silver (DS) | 1.05 (Sacred Gold's Classic too) | ✅ ⁴³ | ◐ ⁴³ | — | — | — | ◐ ⁴³ | — | ✅ ⁴³ | ◐ ⁴³ | ◐ ⁴³ | ◐ ⁴³ | — | n/a | — | — | — | — ³⁶ | — |
 | Renegade Platinum (DS) | 1.3.0 (+ Classic, shiny rate, Speed Up), 1.2.0 | ✅ ³² | ✅ ³² | — | — | — | ✅ ³² | — | ✅ ³² | ◐ ³² | ◐ ³² | ✅ ³² | — | n/a | — | — | — | — ³⁶ | — |
 | Following Renegade Platinum (DS) | 1.2.0 ⁷⁶ | ✅ ⁷⁶ | — ⁷⁶ | — | — | — | ✅ ⁷⁶ | — | ✅ ⁷⁶ | ◐ ⁷⁶ | ◐ ⁷⁶ | ✅ ⁷⁶ | — | n/a | — | — | — | — ³⁶ | — |
@@ -1431,7 +1432,7 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     HP / PP / status set with `Pokemon_SetValue`, every case through nds_dump's `action 4`, then an in-game save and a cold
     reboot with every change kept); SoulSilver on the HeartGold save. The German / French carts share callSet 2 but aren't
     tried, so `DsBag.CARTS` leaves them out, as it does the language ports; Renegade Platinum, Blaze Black 2 / Volt White 2
-    Redux, Heartfelt Gold and Sacred Gold / Storm Silver keep a retail header and are turned away by their layout (the
+    Redux, Heartfelt Gold, HG Reloaded and Sacred Gold / Storm Silver keep a retail header and are turned away by their layout (the
     activity's `dsRetailHeaderHack`, which TRADE EVOLUTIONS and NO HMS NEEDED share).
     Black, White, Black 2 and White 2 (US / Europe) have no decomp, and their item effects live in an overlay only the party
     screen loads, where the field's own overlay sits: the field can't call them. So there USE applies the effect `DsBag`
@@ -2310,3 +2311,20 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     save and poked values: her card, every back line, no Pokédex, four stars); Ruby / Sapphire rev 2 hold the same bytes.
     The European and Japanese carts redrew the card's words in its tiles and their font: not mapped. The Gen 3 hacks built on
     Ruby / Sapphire that keep the game's card get it too, each checked headless the same way; other hacks are left off until checked.
+120. HG Reloaded 0.9.6.4 (2026-12-17, `HgReloaded.kt`, `GEN4_HG_RELOADED`) is hg-engine over the US HeartGold, Heartfelt Gold's
+    sibling: its header is the retail cart's, its ARM9 as long as Heartfelt's, so it's told apart by a word of its own in the
+    ARM9 (`HgReloaded.SIG`). Its RAM and save are Heartfelt's, whose save loads in it. Each column headless (`nds_dump`) on that save, with a
+    party and bag given by the game's own script commands and saved in game:
+    EXPAND, the field's differing pixels as many as retail's on the same walk, its battles carried as HeartGold's (wild and
+    trainer); the battle buttons' taps at HeartGold's places used a move, opened and closed the bag, threw a ball (the ball
+    remembered, so LAST BALL) and tried RUN; the POKéMON switch, the party panel then SHIFT, and the battle's order read after it;
+    FLY landed in Violet City and set its flag; PC anywhere opened the storage system, two Pokémon went in and the field came
+    back; WILD ENCOUNTERS OFF walked up and down Route 29's grass with no battle, ON met one on the same walk; BIKE (Y with
+    the bike registered) got on and off, the rod's message came up; a Repel counted down and the game asked about another.
+    Its TMs never run out: its ARM9 ships with the branch `DsReusableTms` writes, a TM taught stayed in the bag, and the row
+    reads ON, greyed (`ReusableTms.builtIn`; the option never puts retail's branch back there).
+    NO HMS NEEDED: `DsRetailCode` proves the party move checks and the PC / FLY calls; Surf and Cut answered nobody with the
+    hooks out, slot 0 with them in, a move that isn't an HM nobody either way. EXP SHARE, the bag's USE / GIVE / TAKE, TMs from
+    the bag, the POKéMON CENTER and TRADE EVOS are off: that code is rewritten. INSTANT TEXT is off: the printer it patches
+    jumps into the hack's own, where the patch did nothing (its own TEXT SPEED, FAST, puts a page up at once). SHINY ODDS,
+    the CATCH line, ALWAYS CATCH, WILD PIN, the save editor and trades aren't tried, so off. No GUIDE.

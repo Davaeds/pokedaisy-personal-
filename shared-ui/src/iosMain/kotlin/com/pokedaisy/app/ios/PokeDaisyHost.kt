@@ -765,7 +765,7 @@ object PokeDaisyHost {
                     val o = p.options
                     val allowed = !p.blocked && telemetry.snapshot.value.blocked == null
                     val dsCodeMods = allowed && com.pokedaisy.app.companion.data.DsWildRates.supportsCodeMods(code)
-                    g.dsInstantText = dsCodeMods && currentSettings.instantText
+                    g.dsInstantText = dsCodeMods && !com.pokedaisy.app.companion.data.DsInstantText.ownPrinter && currentSettings.instantText
                     g.dsReusableTms = dsCodeMods && currentSettings.reusableTms
                     g.dsWildOff = allowed && o.wildEncounters == 0
                     g.dsExpShareMode = if (allowed) o.dsExpShareMode else 0

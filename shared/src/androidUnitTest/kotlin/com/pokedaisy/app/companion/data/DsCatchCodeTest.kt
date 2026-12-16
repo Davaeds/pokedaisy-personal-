@@ -66,10 +66,11 @@ class DsCatchCodeTest {
     }
 
     @Test fun hacksOnARetailHeader() {
-        // Sacred Gold / Storm Silver keep the retail throw; Heartfelt Gold's hg-engine has its own.
+        // Sacred Gold / Storm Silver keep the retail throw; Heartfelt Gold's and HG Reloaded's hg-engine has its own.
         assertTrue(proves("Pokemon Sacred Gold (v1.05) (Complete).nds", CatchFamily.HEARTGOLD))
         assertTrue(proves("Pokemon Storm Silver (v1.05) (Complete).nds", CatchFamily.HEARTGOLD))
         assertFalse(proves("Pokemon Heartfelt Gold (v1.0.15).nds", CatchFamily.HEARTGOLD))
+        assertFalse(proves("Pokemon HG Reloaded (v0.9.6.4).nds", CatchFamily.HEARTGOLD))
     }
 
     @Test fun everyTableIsWhole() {

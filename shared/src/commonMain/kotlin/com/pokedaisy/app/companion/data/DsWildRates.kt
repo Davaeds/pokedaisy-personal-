@@ -38,7 +38,7 @@ object DsWildRates {
         code == RenegadePlatinum.CODE && RenegadePlatinum.matches(path) ||
             (code == Black2Redux.CODE_BLACK2 || code == Black2Redux.CODE_WHITE2) && Black2Redux.matches(path) ||
             (code == BlazeBlack.CODE_BLACK || code == BlazeBlack.CODE_WHITE) && BlazeBlack.ownTables(path) ||
-            code == HeartfeltGold.CODE && HeartfeltGold.matches(path) ||
+            code == HeartfeltGold.CODE && (HeartfeltGold.matches(path) || HgReloaded.matches(path)) ||
             (code == SacredGold.CODE_SACRED_GOLD || code == SacredGold.CODE_STORM_SILVER) && SacredGold.matches(path)
     }.getOrDefault(true)
 
@@ -148,6 +148,9 @@ object DsWildRates {
             // Black 2 251 Edition: retail's code, two zones' rates its own.
             if (code == Black2Edition251.CODE && runCatching { Black2Edition251.matches(path) }.getOrDefault(false)) {
                 return { (Black2Edition251.data ?: NdsArt.read251(path))?.wildRateWords() ?: IntArray(0) }
+            }
+            if (code == HgReloaded.CODE && HgReloaded.matches(path)) {
+                return { (HgReloaded.data ?: NdsArt.readHgReloaded(path))?.tables?.wildRates ?: IntArray(0) }
             }
             if (code == HeartfeltGold.CODE && runCatching { HeartfeltGold.matches(path) }.getOrDefault(false)) {
                 return { (HeartfeltGold.data ?: NdsArt.readHeartfelt(path))?.wildRates ?: IntArray(0) }

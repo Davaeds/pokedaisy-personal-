@@ -41,6 +41,13 @@ class DsInstantTextTest {
         assertEquals(0x0201D578L, target(f.routine.copyOfRange(0x2A, 0x2E), DsInstantText.ROUTINE + 0x2A))
     }
 
+    /** A task that jumps into the hack's own printer at its first instruction (HG Reloaded) is left alone. */
+    @Test fun aTaskThatJumpsAwayIsntPatched() {
+        task(0x02020310, render = 0x02020358, copy = 0x0201D578)
+        put(0x020202EC, hex("004b184765a33d02"))
+        assertNull(DsInstantText.find(read))
+    }
+
     @Test fun onThenOffThenAStateFromTheOtherSetting() {
         task(0x0201D9A0, render = 0x0201D9E8, copy = 0x0201A000)   // Platinum's place
         val f = DsInstantText.find(read)!!

@@ -3,6 +3,7 @@ package com.pokedaisy.app.companion.data.save
 import com.pokedaisy.app.companion.data.Black2Redux
 import com.pokedaisy.app.companion.data.BlazeBlack
 import com.pokedaisy.app.companion.data.HeartfeltGold
+import com.pokedaisy.app.companion.data.HgReloaded
 import com.pokedaisy.app.companion.data.OriginHeartGold
 import com.pokedaisy.app.companion.data.RenegadePlatinum
 import com.pokedaisy.app.companion.data.SacredGold
@@ -25,7 +26,7 @@ object SaveEditorHacks {
         RenegadePlatinum.CODE -> RenegadePlatinum.matches(rom)
         Black2Redux.CODE_BLACK2, Black2Redux.CODE_WHITE2 -> Black2Redux.matches(rom)
         BlazeBlack.CODE_BLACK, BlazeBlack.CODE_WHITE -> BlazeBlack.matches(rom)
-        HeartfeltGold.CODE, SacredGold.CODE_STORM_SILVER -> HeartfeltGold.matches(rom) || SacredGold.matches(rom)
+        HeartfeltGold.CODE, SacredGold.CODE_STORM_SILVER -> HeartfeltGold.matches(rom) || HgReloaded.matches(rom) || SacredGold.matches(rom)
         OriginHeartGold.CODE -> OriginHeartGold.matches(rom)
         else -> false
     }

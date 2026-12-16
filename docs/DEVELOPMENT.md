@@ -2146,7 +2146,7 @@ fact about the hack's code, so it's proven from the player's file:
   which a hack's item data may not match, so on a Gen 5 hack the bag stays off even with its code proven.
 - **What it finds** (`scripts/gen_ds_retail_code.py --hack FILE`, `DsRetailCodeTest`): Renegade Platinum v1.2.0 / v1.3.0
   (four builds), Sacred Gold / Storm Silver v1.05 and Blaze Black 2 / Volt White 2 Redux v1.4.1 prove all five. Heartfelt
-  Gold (hg-engine) proves HM and CALLS; its EXP routine, bag functions and evolution are its own.
+  Gold and HG Reloaded (hg-engine) prove HM and CALLS; their EXP routine, bag functions and evolution are their own.
 - **Checked live** with nds_dump. Renegade Platinum v1.3.0, a wild battle started by a field script: `expshare 2` turned
   the three sites into the patch, `expshare 1` put them back; `hmfree 1` / `0` put both hooks in and out. Heartfelt Gold
   and Blaze Black 2 Redux: the game's own party move check called directly (`call`) with the hooks out, in and out
@@ -4711,6 +4711,31 @@ in its own player guide) and the pictures from `/a/0/0/4` as retail's. MOVES lis
 isn't in the personal records. Its map headers are retail's table (0x020F6BE0, 540): their banks into its own `/a/0/3/7`
 give WILD ENCOUNTERS its rates (`HeartfeltGold.Data.wildRates`). EXPAND, FLY, the battle buttons and WILD ENCOUNTERS ran
 headless as HeartGold's (docs/ROM_FEATURES.md note 37). No GUIDE.
+
+**HG Reloaded** (v0.9.6.4, SHA-1 `f076e706…`; 2026-12-17): another hg-engine build over the US HeartGold, read by Heartfelt
+Gold's reader (`GEN4_HG_RELOADED`, `NdsArt`'s `HgEngineCart.RELOADED`): its RAM, the SaveData's section table, the species
+numbering to 1075 and the National Dex from the start are the same, and a Heartfelt Gold save loads in it. Its ARM9 is as long
+as Heartfelt's too, so `HgReloaded.matches` goes by the mark it carries at 0xC88 of the ARM9 ("HGRL", 1), and every list that
+tells the two apart asks for it first (the website's `dsHacks` takes the first match). What differs, all read from the cart:
+
+- **Forms have species ids of their own** (1076-1363), named with dashes in the cart. `/a/0/2/8` member 11 lists them as
+  (species, form, id). The save and the battle hold the base species and a form number (a party record's block B, a battler's
+  low five bits of +0x26), so the reader turns the pair into the id (`Gen4Config.formSpecies`) and everything shown goes by it:
+  types, stats, pictures. Names and Dex numbers come back through the base (`HgReloaded.nationalOf`).
+- **Abilities are a byte each** (+0x16, +0x17): the species whose abilities pass 255 have none in the cart, and the game shows
+  none. The machine bits are where retail keeps them (+0x1C), so MOVES and LEARN have its TMs; the game's own ABLE / UNABLE
+  agreed for a party of six. Level-up moves are a file a species.
+- **Its type chart is in overlay 130**, found by HeartGold's first rows; the battle overlay still holds retail's, unread. The
+  party icons' palettes are in overlay 129, where the pointer GetMonIconPalette loads (0x02074408) leads.
+- **264 items past HeartGold's** (537-800), their icons two by two after retail's in `/a/0/1/8`.
+- **Its TMs never run out**: LearnMoveToSlot ships with the very branch REUSABLE TMS writes. Putting the option off would have
+  restored retail's, so `ReusableTms.builtIn` covers it and `DsReusableTms.sync` leaves such a game alone.
+- **Its text printer is its own**: retail's task (0x020202EC) starts with a jump to 0x023DA364, so the code `DsInstantText` looks
+  for is there but never runs. `find` turns such a task down and the row reads N/A.
+
+The save editor, trades and the cloud's rules don't take its saves (`readSaveTables` gives none): a form's stats are another
+id's, which the editor doesn't know. The BOXES tab reads the PC through `readHgReloadedBoxes`. docs/ROM_FEATURES.md note 120
+has what was run headless. Fixtures `hg_reloaded(_battle, _trainer)`. No GUIDE.
 
 **Renegade Platinum** (Drayano's v1.3.0, SHA-1 `d4ee068b7e0a19a848436369f145e3154afe13ca`): US Platinum rev 1 edited in
 place, header and all (`CPUE` rev 1), so everything that goes by the header (the Poller's `detectDs`,
