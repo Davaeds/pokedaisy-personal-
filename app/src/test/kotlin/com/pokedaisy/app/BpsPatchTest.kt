@@ -142,6 +142,12 @@ class BpsPatchTest {
         assertEquals(RomPatcher.Platform.GB, RomPatcher.platformOf(gb))
         assertEquals(RomPatcher.Platform.GBC, RomPatcher.platformOf(gb.copyOf().also { it[0x143] = 0xC0.toByte() }))
         assertEquals(RomPatcher.Platform.GBA, RomPatcher.platformOf(ByteArray(0x200)))
+        // A DS cart from its first 0x200 bytes alone, all that's read of a file: a patched one was named .gba.
+        val nds = ByteArray(0x200).also { it[0x15C] = 0x56; it[0x15D] = 0xCF.toByte() }
+        assertEquals(RomPatcher.Platform.NDS, RomPatcher.platformOf(nds))
+        val file = File.createTempFile("game", ".nds").also { it.deleteOnExit(); it.writeBytes(nds + ByteArray(0x4000)) }
+        assertEquals(RomPatcher.Platform.NDS, RomPatcher.platformOf(file))
+        assertEquals("nds", RomPatcher.extensionFor(file, RomPatcher.platformOf(file)))
     }
 
     /** The player's FireRed QoL patch on retail FireRed rev 1 gives the QoL build beside them, byte for byte. */
