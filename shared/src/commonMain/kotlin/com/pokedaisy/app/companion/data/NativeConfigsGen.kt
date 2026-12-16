@@ -379,6 +379,7 @@ val NATIVE_EMERALD_JA = NATIVE_EMERALD_RETAIL.copy(
 // the same in both games and in rev 2's ROMs, byte for byte); the POKéMON
 // switch isn't: R/S's party menu keeps its cursor in a sprite, not gPartyMenu.
 val NATIVE_RUBY = NativeConfig(
+    trainerCard = TRAINER_CARD_RUBY,
     itemDescs = vanillaItems(0x083C5580L, RUBY_SAPPHIRE_ITEMS),
     playerParty = 0x03004360L,
     playerPartyCount = 0x03004350L,
@@ -1460,7 +1461,7 @@ private val NATIVE_PORT_AXVD1 by lazy {
 private val NATIVE_PORT_AXVE0 by lazy {
     NATIVE_RUBY.copy(
         language = 'E',
-        trainerCard = null,
+        trainerCard = TRAINER_CARD_RUBY_REV0,
         actionCursor = 0x02024E60L,
         bagPockets = 0x083C1618L,
         battleMons = 0x02024A80L,
@@ -2250,7 +2251,7 @@ private val NATIVE_PORT_AXPD1 by lazy {
 private val NATIVE_PORT_AXPE0 by lazy {
     NATIVE_SAPPHIRE.copy(
         language = 'E',
-        trainerCard = null,
+        trainerCard = TRAINER_CARD_RUBY_REV0,
         actionCursor = 0x02024E60L,
         bagPockets = 0x083C1670L,
         battleMons = 0x02024A80L,
@@ -4944,6 +4945,8 @@ val NATIVE_LAZARUS = NATIVE_EMERALD.copy(
 //   - its base stats, evolutions, learnsets, TM / HM sets, dex pages, species-to-national table and icons are rewritten
 //     at rev 0's addresses, which the POKéDEX and the party read from the ROM as they are.
 val NATIVE_LIGHT_PLATINUM = NATIVE_PORT_AXVE0.copy(
+    // Retail's TRAINER CARD isn't checked on it: left off.
+    trainerCard = null,
     guideTables = GUIDE_TABLES_LIGHT_PLATINUM,
     // Its shiny check is retail's: every `cmp r1, #7` of rev 0's code region is still there (22, the same as retail's).
     shinyBelow = 8,
@@ -6367,6 +6370,8 @@ val NATIVE_ROWE = NATIVE_EMERALD.copy(
 // layout with every sector checksum good: its 6 party Pokémon and all 240 in the PC check out, and its
 // moves read EARTH POWER where retail has FISSURE.
 val NATIVE_ROYAL_SAPPHIRE = NATIVE_SAPPHIRE.copy(
+    // Its TRAINER CARD: retail's card and save, its own front pics (checked headless, front and back).
+    trainerCard = TRAINER_CARD_ROYAL_SAPPHIRE,
     guideTables = GUIDE_TABLES_ROYAL_SAPPHIRE,
     shinyBelow = 33,
 )

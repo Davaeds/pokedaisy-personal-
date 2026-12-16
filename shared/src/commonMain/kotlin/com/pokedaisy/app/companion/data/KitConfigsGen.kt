@@ -96,6 +96,7 @@ internal fun kitBuildTrainerCardSave(t: KitNode, base: TrainerCardSave?): Traine
         frontierSymbolFlag = t.int("frontierSymbolFlag", b.frontierSymbolFlag, null),
         museumWinnersOff = t.long("museumWinnersOff", b.museumWinnersOff, null),
         frontierBpOff = t.long("frontierBpOff", b.frontierBpOff, null),
+        battleTowerOff = t.long("battleTowerOff", b.battleTowerOff, null),
         stickerVar = t.int("stickerVar", b.stickerVar, null),
         extraStarFlag = t.int("extraStarFlag", b.extraStarFlag, null),
         caughtOnly = t.bool("caughtOnly", b.caughtOnly, null),
@@ -138,6 +139,9 @@ internal fun kitBaseTrainerCardSave(name: String): TrainerCardSave = when (name)
     "TRAINER_CARD_LEAFGREEN_ES" -> TRAINER_CARD_LEAFGREEN_ES
     "TRAINER_CARD_LEAFGREEN_IT" -> TRAINER_CARD_LEAFGREEN_IT
     "TRAINER_CARD_MODERN_EMERALD" -> TRAINER_CARD_MODERN_EMERALD
+    "TRAINER_CARD_ROYAL_SAPPHIRE" -> TRAINER_CARD_ROYAL_SAPPHIRE
+    "TRAINER_CARD_RUBY" -> TRAINER_CARD_RUBY
+    "TRAINER_CARD_RUBY_REV0" -> TRAINER_CARD_RUBY_REV0
     "TRAINER_CARD_SOULGOLD" -> TRAINER_CARD_SOULGOLD
     "TRAINER_CARD_SOULGOLD_V1_2" -> TRAINER_CARD_SOULGOLD_V1_2
     "TRAINER_CARD_UNBOUND" -> TRAINER_CARD_UNBOUND
@@ -298,6 +302,7 @@ internal fun kitBuildDexFlags(t: KitNode, base: DexFlags?): DexFlags {
 internal fun kitBaseDexFlags(name: String): DexFlags = when (name) {
     "EMERALD_DEX_FLAGS" -> EMERALD_DEX_FLAGS
     "FIRERED_DEX_FLAGS" -> FIRERED_DEX_FLAGS
+    "RUBY_DEX_FLAGS" -> RUBY_DEX_FLAGS
     else -> kitUnknown("base", name)
 }
 
@@ -1425,12 +1430,16 @@ internal fun kitBaseWildOdds(name: String): WildOdds = when (name) {
 private fun kitRefTrainerCardSaveStyle(name: String): CardStyle = when (name) {
     "CardStyle.HOENN" -> CardStyle.HOENN
     "CardStyle.KANTO" -> CardStyle.KANTO
+    "CardStyle.ROYAL_SAPPHIRE" -> CardStyle.ROYAL_SAPPHIRE
+    "CardStyle.RUBY_SAPPHIRE" -> CardStyle.RUBY_SAPPHIRE
+    "CardStyle.RUBY_SAPPHIRE_REV0" -> CardStyle.RUBY_SAPPHIRE_REV0
     else -> kitUnknown("style", name)
 }
 
 private fun kitRefTrainerCardSaveDexFlags(name: String): DexFlags = when (name) {
     "EMERALD_DEX_FLAGS" -> EMERALD_DEX_FLAGS
     "FIRERED_DEX_FLAGS" -> FIRERED_DEX_FLAGS
+    "RUBY_DEX_FLAGS" -> RUBY_DEX_FLAGS
     else -> kitUnknown("dexFlags", name)
 }
 
@@ -1723,6 +1732,9 @@ private fun kitRefNativeConfigTrainerCard(name: String): TrainerCardSave? = when
     "TRAINER_CARD_LEAFGREEN_ES" -> TRAINER_CARD_LEAFGREEN_ES
     "TRAINER_CARD_LEAFGREEN_IT" -> TRAINER_CARD_LEAFGREEN_IT
     "TRAINER_CARD_MODERN_EMERALD" -> TRAINER_CARD_MODERN_EMERALD
+    "TRAINER_CARD_ROYAL_SAPPHIRE" -> TRAINER_CARD_ROYAL_SAPPHIRE
+    "TRAINER_CARD_RUBY" -> TRAINER_CARD_RUBY
+    "TRAINER_CARD_RUBY_REV0" -> TRAINER_CARD_RUBY_REV0
     "TRAINER_CARD_SOULGOLD" -> TRAINER_CARD_SOULGOLD
     "TRAINER_CARD_SOULGOLD_V1_2" -> TRAINER_CARD_SOULGOLD_V1_2
     "TRAINER_CARD_UNBOUND" -> TRAINER_CARD_UNBOUND
@@ -1944,6 +1956,7 @@ private fun kitRefPcStorageLayoutFormat(name: String): BoxRecordFormat = when (n
 private fun kitRefPokedexTablesFlags(name: String): DexFlags = when (name) {
     "EMERALD_DEX_FLAGS" -> EMERALD_DEX_FLAGS
     "FIRERED_DEX_FLAGS" -> FIRERED_DEX_FLAGS
+    "RUBY_DEX_FLAGS" -> RUBY_DEX_FLAGS
     else -> kitUnknown("flags", name)
 }
 
