@@ -985,12 +985,20 @@ class Prefs(
         get() = p.getBoolean("companion_window", defaults.companionWindow)
         set(v) = p.edit().putBoolean("companion_window", v).apply()
 
-    /** One screen held sideways: the buttons on the game screen that open the companion - the white tab at the bottom of the
-     * screen's right edge and the HUD's COMPANION (SETTINGS > COMPANION BUTTON). Off, BACK, the COMPANION hotkey and the QUICK
-     * MENU still open it. */
-    var companionTab: Boolean
-        get() = p.getBoolean("companion_tab", true)
-        set(v) = p.edit().putBoolean("companion_tab", v).apply()
+    /** SETTINGS > COMPANION BUTTON: ON (0, default), BOTTOM SCREEN ONLY (1) or OFF (2). It was the ON / OFF `companion_tab`
+     * until 1.7.1: an OFF there stays OFF. */
+    var companionButton: com.pokedaisy.app.companion.CompanionButton
+        get() {
+            if (!p.contains("companion_button") && !p.getBoolean("companion_tab", true)) return com.pokedaisy.app.companion.CompanionButton.OFF
+            return com.pokedaisy.app.companion.CompanionButton.of(p.getInt("companion_button", com.pokedaisy.app.companion.CompanionButton.ON.id))
+        }
+        set(v) = p.edit().putInt("companion_button", v.id).apply()
+
+    /** The one-screen white edge tab and the HUD's COMPANION show ([companionButton]). */
+    val companionTab: Boolean get() = companionButton.topShown
+
+    /** A DS / 3DS game's COMPANION / GAME SCREEN switch shows ([companionButton]). */
+    val companionSwitch: Boolean get() = companionButton.switchShown
 
     /** A phone held upright: the companion right under the game, the touch controls at the screen's bottom, instead of
      * the companion along the bottom (SETTINGS > COMPANION; see [PortraitPanel]). A DS game's touch screen takes the

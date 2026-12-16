@@ -440,6 +440,10 @@ class FakeSettings(showHintsInitially: Boolean = true, initialTabs: List<String>
     private var swap = false
     override val swapScreens get() = swap
     override fun setSwapScreens(on: Boolean) { swap = on }
+    // COMPANION BUTTON, as in a DS game on the Thor (its switch under the touch screen on the second display).
+    private var button = com.pokedaisy.app.companion.CompanionButton.ON
+    override val companionButton get() = button
+    override fun setCompanionButton(value: com.pokedaisy.app.companion.CompanionButton) { button = value }
     // SETTINGS > CHEATS: three cheats, one of them on; the master switch on.
     private var cheatsOn = true
     private var cheatList = previewCheats()
@@ -2710,6 +2714,10 @@ fun main(args: Array<String>) {
         // In the game's home town, which its own region map shows (Emerald has no Pallet Town rect).
         // After SWAP SCREENS: SETTINGS again, on that row and scrolled to it.
         Shot("$g-settings-after-swap", bw, bh, bd, companion("SETTINGS", settingsRow = "SWAP SCREENS")),
+        // COMPANION BUTTON's pick-list (ON, BOTTOM SCREEN ONLY, OFF).
+        Shot("$g-settings-companion-button", bw, bh, bd, companion("SETTINGS", settingsRow = "COMPANION BUTTON")) {
+            onNodeWithText("COMPANION BUTTON").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        },
         // APP > TIPS, with its NEW tag.
         Shot("$g-settings-tips", bw, bh, bd, companion("SETTINGS", settingsRow = "TIPS")),
         Shot("$g-settings-autorun", bw, bh, bd, companion("SETTINGS")) { openQol(); onNodeWithText("AUTO-RUN").performScrollTo() },
@@ -4877,6 +4885,9 @@ fun main(args: Array<String>) {
             onNodeWithText("FILTER").performClick()
         },
         Shot("settings-swap", tw, th, td, activity { SettingsActivity() }) { onNodeWithText("SWAP SCREENS").performScrollTo() },
+        Shot("settings-companion-button", tw, th, td, activity { SettingsActivity() }) {
+            onNodeWithText("COMPANION BUTTON").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        },
         // OVERLAY: its page with one import (DAISY picked), then REMOVE's mode.
         Shot("settings-overlay", tw, th, td, activity { withOverlays { SettingsActivity() } }) {
             onNodeWithText("DISPLAY OPTIONS").performScrollTo().performSemanticsAction(SemanticsActions.OnClick); onNodeWithText("OVERLAY").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)

@@ -813,7 +813,7 @@ internal class IosGameScreen(
                             DsTouchPane(
                                 showCompanion = prefs.dsBottomCompanion,
                                 onSwitch = { prefs.dsBottomCompanion = it },
-                                switchShown = prefs.companionTab,
+                                switchShown = prefs.companionSwitch,
                                 companion = panelContent,
                                 screen = { mod ->
                                     NdsBottomScreen(

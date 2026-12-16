@@ -605,10 +605,12 @@ interface CompanionSettings : StoredCompanionSettings {
     val tabletopControlsBottom: Boolean? get() = null
     fun setTabletopControlsBottom(on: Boolean) {}
 
-    /** SETTINGS > COMPANION BUTTON: the edge tab that opens the companion ([com.pokedaisy.app.Prefs.companionTab]). Null
-     * where [companionWindow] is (no row). */
-    val companionTab: Boolean? get() = null
-    fun setCompanionTab(on: Boolean) {}
+    /** SETTINGS > COMPANION BUTTON ([com.pokedaisy.app.Prefs.companionButton]). Null where nothing it hides is on screen
+     * (no row). */
+    val companionButton: CompanionButton? get() = null
+    /** The values the row offers: BOTTOM SCREEN ONLY only while a DS / 3DS game has its switch to keep. */
+    val companionButtonChoices: List<CompanionButton> get() = CompanionButton.entries
+    fun setCompanionButton(value: CompanionButton) {}
 
     /** The game on the second screen and the companion on the main one - see [Prefs.swapScreens]. */
     val swapScreens: Boolean get() = false
