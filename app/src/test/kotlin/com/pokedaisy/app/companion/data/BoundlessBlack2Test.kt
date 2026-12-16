@@ -1040,11 +1040,12 @@ class BoundlessBlack2Test {
     fun `the cart - the bag on a party Pokemon on the builds it was tried on`() {
         assumeTrue("no Boundless Black 2 v1.0.9 ROM at $rom109", rom109.isFile)
         // Headless on melonDS (v1.0.9, v1.1.0 and both Definitive Editions): a Potion on a hurt Pokemon, an Antidote, an
-        // Ether, GIVE and TAKE, the ITCM window put back after each job.
+        // Ether, GIVE and TAKE, the ITCM window put back after each job. The POKéMON CENTER, TMs from the bag and party / move
+        // order follow the bag (DsFieldActions.canCenter): HEAL, FORGET, RELEARN, a TM, NICKNAME, a move moved and two Pokemon
+        // swapped, the game's party, summary and bag showing each, saved in game and read back after a reboot.
         for (f in listOf(rom109, romDefinitive, rom110, romDefinitive110).filter { it.isFile }) {
             val features = DsWildRates.cartFeatures(f.toOkioPath(), BoundlessBlack2.CODE, 0)
             assertTrue(f.name, features.bag && features.bagGen5)
-            assertFalse(f.name, features.center)   // the POKéMON CENTER, TMs and party order: not tried on it
             assertEquals(f.name, 0x3000, NdsArt.readBoundless(f.toOkioPath())!!.itcm.size)
         }
         // Not tried there: the older builds and the Overworld Encounters add-on.

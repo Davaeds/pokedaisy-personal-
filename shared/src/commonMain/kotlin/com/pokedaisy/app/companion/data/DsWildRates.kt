@@ -10,9 +10,6 @@ data class DsCartFeatures(
     val bagGen5: Boolean = false,
     val hmFree: Boolean = false,
     val tradeEvo: Boolean = false,
-    /** The POKéMON CENTER, TMs from the bag and party / move order ([DsCenter]): where the bag was proved, unless a cart's
-     * own row says they weren't tried there (Boundless Black 2). */
-    val center: Boolean = bag,
 )
 
 /**
@@ -78,13 +75,15 @@ object DsWildRates {
      * puts back ([BoundlessBlack2.ITCM_KEEP_LEN]), and its items' data for [DsBag.effect]'s items is Black 2's byte for
      * byte (all four builds). TRADE EVOS on the same builds: its evolution check is a jump into its own code that keeps
      * Black 2's arguments and rule for a trade (pk_nds_call.cpp's BOUNDLESS_BLACK2_EVO), the trade evolutions of its
-     * evolution table Black 2's (methods 5 to 7) plus its added ones.
+     * evolution table Black 2's (methods 5 to 7) plus its added ones. The POKéMON CENTER, TMs from the bag and party / move
+     * order ([DsCenter], [DsTm], [DsPartyOrder], offered where [DsCartFeatures.bag] is) on the same builds: its party
+     * records and TM pocket are Black 2's in Black 2's save image (headless on all four: each written, the game's party,
+     * summary and bag showing it, saved in game and read back after a reboot).
      */
     private fun boundlessFeatures(path: Path?): DsCartFeatures {
         val build = path?.let { p -> runCatching { BoundlessBlack2.buildOf(p) }.getOrNull() }
         val proven = BoundlessBlack2.gen5QolProven(build)
-        // The POKéMON CENTER, TMs and party order weren't tried on it: off ([DsCartFeatures.center]).
-        return DsCartFeatures(bag = proven, bagGen5 = proven, tradeEvo = proven, center = false)
+        return DsCartFeatures(bag = proven, bagGen5 = proven, tradeEvo = proven)
     }
 
     /** EXP SHARE's answer for [ExpShare.dsFind]'s `hack`: a hack on a retail header whose battle EXP code isn't proven the
