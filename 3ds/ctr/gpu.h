@@ -69,4 +69,9 @@ void gpu_draw(bool game, int screenMode);
 // Frames drawn since the start, whichever thread drew them.
 unsigned gpu_frames_shown(void);
 
+#ifdef PD_DEV
+// The draw thread lent to a dev test (from the library), and the wait for it to finish.
+bool gpu_borrow_draw_thread(void (*work)(void*), void* arg);
+void gpu_borrow_wait(void);
+#endif
 #endif

@@ -12,6 +12,7 @@
 #endif
 
 #include "pd_game.h"
+#include "../../shared/src/commonMain/cpp/pk_rom_touch.h"
 
 enum { BOX, BOX_PAL, FONT, FONT_WIDTHS };
 static const char* const PART_FILES[PD_TEXT_PARTS] = { "box.bin", "box_pal.bin", "font.bin", "font_widths.bin" };
@@ -89,6 +90,7 @@ int pd_text_look_keep(const uint8_t* rom, size_t size, const char* dir) {
                 part_path(p, sizeof p, dir, style, PAIRS[k][j]);
                 FILE* f = fopen(p, "wb");
                 if (!f) continue;
+                pk_rom_touch(rom + at[j], pd_text_look_sigs[style - 1][PAIRS[k][j]].size);
                 fwrite(rom + at[j], 1, pd_text_look_sigs[style - 1][PAIRS[k][j]].size, f);
                 fclose(f);
                 kept++;
@@ -130,9 +132,11 @@ static int find_code(const uint8_t* rom, size_t size, const struct pd_code_sig* 
     bool* keep = malloc((size_t) sig->length);
     if (!keep) return 0;
     for (size_t i = 0; i + 8 <= size && n < cap; i++) {
+        pk_rom_walk(rom, size, i, 8);
         if (rom[i] != sig->anchorBytes[0] || memcmp(rom + i, sig->anchorBytes, 8)) continue;
         const long start = (long) i - sig->anchor;
         if (start < 0 || start % 4 || (size_t) start + (size_t) sig->length > size) continue;
+        pk_rom_touch(rom + start, (size_t) sig->length);
         mask(rom + start, sig->length, keep);
         uint8_t* zeroed = malloc((size_t) sig->length);
         if (!zeroed) break;
@@ -146,6 +150,7 @@ static int find_code(const uint8_t* rom, size_t size, const struct pd_code_sig* 
 
 // The target of the first BL in the code at [at] (a ROM offset), or -1.
 static long first_bl(const uint8_t* rom, long at, int len) {
+    pk_rom_touch(rom + at, (size_t) len);
     for (long i = at; i + 4 <= at + len; i += 2) {
         const int h = h16(rom + i), h2 = h16(rom + i + 2);
         if ((h & 0xF800) == 0xF000 && (h2 & 0xF800) == 0xF800) {
@@ -210,6 +215,7 @@ static int merge(const uint8_t* rom, struct writes* ws, struct pd_ride_block* ou
         }
         uint8_t* data = malloc(e - s);
         if (!data) break;
+        pk_rom_touch(rom + s, e - s);
         memcpy(data, rom + s, e - s);
         for (int k = i; k < j; k++) memcpy(data + (ws->w[k].off - s), ws->w[k].data, (size_t) ws->w[k].len);
         out[n++] = (struct pd_ride_block) { s, pd_crc32(rom + s, e - s), (int) (e - s), data };
@@ -234,6 +240,7 @@ static bool emerald_dialogue(const uint8_t* rom, size_t size, size_t tail, struc
     uint32_t ewram[2];
     int ne = 0;
     const int customLen = pd_text_look_code[1].length;
+    pk_rom_touch(rom + custom, (size_t) customLen);
     for (long o = custom; o + 4 <= custom + customLen; o += 4) {
         const uint32_t v = w32(rom + o);
         if (v >> 24 != 2) continue;
@@ -253,6 +260,7 @@ static bool emerald_dialogue(const uint8_t* rom, size_t size, size_t tail, struc
     const size_t at = (size - 0x800) & ~(size_t) 3;
     const size_t total = (size_t) len * 2 + 4;
     if (at < tail + 0x40000 || at + total > size) return false;
+    pk_rom_touch(rom + at, total);
     for (size_t i = at; i < at + total; i++)
         if (rom[i] != 0xFF) return false;
     uint8_t* code = malloc((size_t) len);
@@ -272,6 +280,7 @@ static bool emerald_dialogue(const uint8_t* rom, size_t size, size_t tail, struc
     const uint32_t stdPtr = 0x08000000u + (uint32_t) std + 1, customPtr = 0x08000000u + (uint32_t) custom + 1;
     int moved = 0;
     for (size_t o = 0; o + 4 <= size; o += 4) {
+        pk_rom_walk(rom, size, o, 4);
         const uint32_t v = w32(rom + o);
         uint8_t word[4];
         if (v == stdPtr) put32(word, 0x08000000u + (uint32_t) at + 1);
@@ -319,7 +328,10 @@ int pd_text_look_build(const struct pd_game* g, int host, int style, const char*
     long boxAt[8], palAt[8];
     const int nBox = pd_romart_find_every(rom, size, &hs[BOX], boxAt, 8);
     size_t tail = size; // past the last byte that isn't 0xFF
-    while (tail > 0 && rom[tail - 1] == 0xFF) tail--;
+    for (; tail > 0; tail--) {
+        if (tail == size || !(tail & (PK_ROM_PIECE - 1))) pk_rom_touch(rom + (tail - 1), 1);
+        if (rom[tail - 1] != 0xFF) break;
+    }
     // Emerald drawing FireRed's box needs its frame code swapped too: without it, no box (the letters still go).
     struct writes code = { 0 };
     const bool codeOk = host != PD_TEXT_EMERALD || emerald_dialogue(rom, size, tail, &code);
@@ -327,6 +339,7 @@ int pd_text_look_build(const struct pd_game* g, int host, int style, const char*
         const int len = (int) hs[BOX].size;
         uint8_t* own = malloc((size_t) len);
         if (own) {
+            pk_rom_touch(rom + boxAt[0], (size_t) len);
             memcpy(own, rom + boxAt[0], (size_t) len);
             cut(host, own, len, art[BOX], (int) pd_text_look_sigs[style - 1][BOX].size);
             for (int i = 0; i < nBox; i++) add(&ws, (uint32_t) boxAt[i], own, len);
@@ -341,6 +354,7 @@ int pd_text_look_build(const struct pd_game* g, int host, int style, const char*
             if (best < 0 || labs(palAt[i] - boxAt[0]) < labs(best - boxAt[0])) best = palAt[i];
         if (best >= 0) {
             uint8_t pal[32];
+            pk_rom_touch(rom + best, 32);
             memcpy(pal, rom + best, 32);
             memcpy(pal + 20, art[BOX_PAL] + 20, 12);
             add(&ws, (uint32_t) best, pal, 32);

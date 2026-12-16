@@ -3,7 +3,7 @@
 A homebrew port of PokeDaisy: the game runs on the top screen and the companion lives on the touch screen. GBA games
 run on **armGBA** (`third_party/armgba`: a GBA core with a recompiler for the 3DS's ARM11, at ratherDashing's
 `3ds-v1.0.1`, armGBA 2.0's core) on a New 3DS and on **gpSP** (`third_party/gpsp`, bheppe's gpSP 3D at v0.1.7, EXPERIMENTAL) on an
-Old 3DS with the CIA (GBA CORE AUTO; the .3dsx keeps armGBA there), Game Boy and Game Boy Color games on **libmgba** (the
+Old 3DS (GBA CORE AUTO, reading the game on demand: "The Old 3DS's memory"), Game Boy and Game Boy Color games on **libmgba** (the
 same mGBA 0.10.5 submodule the Android app uses). A GBA game can be put on any of the three by its GBA CORE in the library. It is a rewrite, not a recompile - the Android app is Kotlin
 and Jetpack Compose, which the 3DS can't run - so this folder holds a small,
 portable C core that re-implements the companion's reading and drawing, plus a
@@ -186,7 +186,7 @@ Target the **New 3DS / New 3DS XL / New 2DS XL** first; the original 3DS / 3DS X
   the save editor reads it, the rest from `cards/<game>.card`, what the game looked like when it was last left). SETTINGS
   holds the settings that aren't a game's: the library's LAYOUT (LIST / GRID) and SORT, THEME, DARK MODE, VIEW, the sound, the
   battle buttons, HUD and FLY STYLE. X on a GBA game picks its **GBA CORE** (AUTO / ARMGBA / MGBA / GPSP, `enum pd_game_core`,
-  the pick-list SETTINGS uses): AUTO is armGBA on a New 3DS and gpSP on an Old 3DS with room for a 32 MB game (the CIA; the .3dsx keeps armGBA there); MGBA is slower but the one to try when a game misbehaves on armGBA; GPSP
+  the pick-list SETTINGS uses): AUTO is armGBA on a New 3DS and gpSP on an Old 3DS, where the other two only fit games up to 13 MB; MGBA is slower but the one to try when a game misbehaves on armGBA; GPSP
   (EXPERIMENTAL, "Sound and speed"). Kept per
   file as `library.tsv`'s sixth column (only when picked); the top screen's hint says the pick (X: MGBA).
 - **SAVE EDITOR** (`core/pd_library_saves.c` over `core/pd_save.c`, the app's `Gen3SaveFile` / `Gen3SaveEditor` ported, round two
@@ -284,7 +284,7 @@ frame, the eighth reaching its battle menu a frame sooner (`PD_SIM_HBLANK=0` rai
 party menu 60 FPS (30), fast-forward 152 FPS at ORIGINAL and 141 with EXPAND (111). Gambatte, which armGBA runs Game Boy
 games on, is GPL-2.0-only and can't be distributed with this GPL-3.0 code: `emu/gb_none.c` stands in for it. The cartridge
 buffer is one 32 MB block reserved at start (`host_rom_arena`): a block per game left the heap too broken up for a 32 MB
-game after another had run. **The memory budget** (the CIA's 80 MB mode, `ctr/cia/pokedaisy.rsf`): the app's image (code,
+game after another had run. **The memory budget** where the buffer is whole (a New 3DS; an Old one has its own, below): the app's image (code,
 static data), 12 MB of linear memory, and the heap gets the rest, which has to hold that 32 MB block and, for armGBA's
 recompiler, ~10 MB more (`jitmem.c`'s HEAP_CODE_MIN + reserve; less and it runs its interpreter). 1.6.0's static data reached
 31 MB (gpSP's arrays on top of EXPAND's buffers at Android's 800 x 800) and left the heap under 32 MB: no game started on any
@@ -302,8 +302,22 @@ for a quiet measurement read the running totals (`tot_loops`, `tot_late` split b
 `tot_gaps`, the sound queue's `queue_min`) twice, a stretch of play apart. The sim runs armGBA's interpreter (a desktop recompiler would need its own executable
 memory); `PD_SIM_CORE=mgba` puts a GBA game on mGBA there too.
 
+**The Old 3DS's memory** (`ctr/rom_pager.c`, `rom_pager.h`; 2026-12-16): the CIA asks an Old 3DS for its normal 64 MB mode
+(`ctr/cia/pokedaisy.rsf`'s SystemMode; a New 3DS goes by SystemModeExt, 124 MB, as before). The 80 MB mode it asked for until
+then reboots the console's system at every launch: 23 s from HOME to the library, 9 s without. In
+64 MB there's no room for a 32 MB game, so gpSP's cartridge is a 32 MB window of which only the 32 KB pieces in use are
+real memory (~13.4 MB of them), read off the SD card as they're asked for and the oldest dropped when they run out.
+- **Whoever reads the ROM through a pointer asks for the bytes first** (`pk_rom_touch.h`: `pk_rom_touch`, `pk_rom_walk` for a
+  scan; nothing at all on every other platform). `pd_rom_at` / `pd_rom_read`, `pd_lz77` and `pd_smol` do it themselves. A read
+  nobody asked for is caught as a data abort and served, but never rely on it: the 3DS's kernel crashes when a
+  higher-priority thread interrupts one being handed over (an Old 3DS, within 5,000 of them; 120,000 plain calls were fine).
+- **After touching code that reads the ROM**: the sim with `PD_SIM_CORE=gpsp PD_SIM_PAGER_MB=13` runs the same pager and prints
+  every "read nobody asked for" with where it came from: it has to be 0. On the console the dev link's `pager` counts them
+  (`faults`), and `pagercap KIB` gives the next game a smaller pool, so pieces come and go within a minute.
+- armGBA and mGBA read a GBA game whole, so there they only fit one up to the pool's 13 MB; the app says so and names the fix.
+
 **gpSP** (GBA CORE: GPSP, EXPERIMENTAL; `emu/pd_gpsp.c`, `emu/pd_gpsp_core.c`, `emu/gpsp.cmake`): bheppe's gpSP 3D
-(GPL-2.0-or-later), AUTO's core on an Old 3DS with the CIA: in the dev build's Old 3DS mode on a New 3DS (2026-11-20, LeafGreen in Oak's lab)
+(GPL-2.0-or-later), AUTO's core on an Old 3DS: in the dev build's Old 3DS mode on a New 3DS (2026-11-20, LeafGreen in Oak's lab)
 armGBA ran 36-42 FPS with 11-17 sound gaps a second, gpSP drawn with the game 52-55 FPS with 0-2. On a New 3DS
 (2026-11-17, FireRed on Route 21 with the companion): 60 FPS, the game's own work 5.1 ms a frame against armGBA's 6.5-6.7, CPU 37%
 against 46%; PC anywhere, FLY (scenic), WILD ENCOUNTERS, the battle buttons, states and the native mixer all worked there. Its

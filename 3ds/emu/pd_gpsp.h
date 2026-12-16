@@ -30,6 +30,14 @@ struct pd_gpsp_host {
     // A contiguous 32 MiB cartridge, zeroed, never freed (the host keeps it).
     // NULL callback uses a private arena. A failed allocation refuses to start.
     void* (*romBuffer)(size_t size);
+    // The game at romPath read on demand into that same buffer by the host (the 3DS port's Old 3DS 64 MB mode): gpSP maps
+    // it and reads nothing in. NULL, or a NULL answer: romBuffer and gpSP's own reading, as before.
+    void* (*romLazy)(const char* romPath, size_t size);
+    // With romLazy, all three needed: how many 32 KB pages of it gpSP may have in its map at once; a page about to be in the
+    // map (on) or out of it again; bytes of the buffer about to be read (or written) outside the map.
+    uint32_t (*romPages)(void);
+    void (*romPage)(uint32_t page, int on);
+    void (*romTouch)(const void* at, size_t len, int write);
     // The ROM's CRC-32 when the host knows it from an earlier start of the same file (0: worked out here).
     uint32_t knownCrc;
     // gpSP's render thread (video_thread.cc): drawing a few lines behind the game, the same picture, no frame later.

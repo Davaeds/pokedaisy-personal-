@@ -50,6 +50,8 @@
 #include "../../core/pd_gb.h"
 #include "../../host/pd_session.h"
 #include "../pd_png.h"
+#include "../../ctr/rom_pager.h"
+#include <dlfcn.h>
 
 #define GBA_W 240
 #define GBA_H 160
@@ -67,6 +69,31 @@ static void noopLog(struct mLogger* log, int category, enum mLogLevel level, con
     (void) log; (void) category; (void) level; (void) format; (void) args;
 }
 static struct mLogger silentLogger = { .log = noopLog, .filter = NULL };
+
+// PD_SIM_PAGER_MB=N (with PD_SIM_CORE=gpsp): the game read on demand as an Old 3DS's 64 MB mode does, N MB of it in
+// memory at most (ctr/rom_pager.c's own code over mmap). A read nothing asked for first (pk_rom_touch.h) is printed with
+// where it came from: on the console those must not happen.
+static void* sim_rom_lazy(const char* path, size_t size) {
+    return pager_open(path, (uint32_t) size) ? pager_window() : NULL;
+}
+
+static void pager_report(const char* when) {
+    if (!pager_active()) return;
+    static uint32_t shown;
+    struct pager_stats st;
+    pager_get_stats(&st);
+    printf("pager %s: %u pieces read, %u dropped, %u kept for good, %u reads nobody asked for\n", when, st.reads, st.evictions,
+           st.pinned, st.faults);
+    for (; shown < st.faults && shown < PAGER_FAULTS_KEPT; shown++) {
+        Dl_info at = { 0 }, from = { 0 };
+        dladdr((void*) st.at[shown].pc, &at);
+        dladdr((void*) st.at[shown].lr, &from);
+        printf("pager: ROM 0x%07X not asked for, in %s+0x%lX called from %s+0x%lX (%p)\n", st.at[shown].offset,
+               at.dli_sname ? at.dli_sname : "?", (unsigned long) (st.at[shown].pc - (uintptr_t) at.dli_saddr),
+               from.dli_sname ? from.dli_sname : "?", (unsigned long) (st.at[shown].lr - (uintptr_t) from.dli_saddr),
+               (void*) (st.at[shown].pc - (uintptr_t) at.dli_fbase + 0x100000000));
+    }
+}
 
 static void frames(int n, uint32_t keys) {
     static uint32_t last;
@@ -769,6 +796,14 @@ int main(int argc, char** argv) {
     if (pd_armgba_wants(romBytes, romLen) && coreName && !strcmp(coreName, "gpsp")) {
         // PD_SIM_THREADED_VIDEO=1: gpSP's renderer on a thread of its own, as on the console.
         struct pd_gpsp_host host = { .threaded = getenv("PD_SIM_THREADED_VIDEO") != NULL, .renderCore = -1 };
+        if (getenv("PD_SIM_PAGER_MB")) {
+            pager_setup((uint32_t) atoi(getenv("PD_SIM_PAGER_MB")) << 20);
+            pager_thread_init();
+            host.romLazy = sim_rom_lazy;
+            host.romPages = pager_core_pages;
+            host.romPage = pager_core_page;
+            host.romTouch = pager_touch;
+        }
         char error[128] = "";
         core = pd_gpsp_load(argv[1], savePath, &host, error, sizeof(error));
         if (!core) {
@@ -821,7 +856,9 @@ int main(int argc, char** argv) {
     session.host.batteryPct = 76;
     // PD_ROMART_DIR: keep / read the ROM art's offsets there, as the 3DS does (pd_romart_cache_dir).
     if (getenv("PD_ROMART_DIR")) pd_romart_cache_dir(getenv("PD_ROMART_DIR"));
+    pager_report("loaded");
     pd_session_start(&session, core, video, &settings, &files);
+    pager_report("started");
     printf("%s (%s rev %d): %s\n", session.game.title, session.game.code, session.game.revision,
            session.game.cfg ? "supported" : session.game.unsupported);
 
@@ -830,6 +867,7 @@ int main(int argc, char** argv) {
     char line[256];
     while (fgets(line, sizeof(line), script)) {
         command(line);
+        pager_report(strtok(line, "\n"));
         // Audio isn't played: keep the core's buffers from filling.
         fflush(stdout);
     }

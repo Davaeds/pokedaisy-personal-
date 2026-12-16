@@ -6,6 +6,7 @@
 
 #include "pd_engine_sites.h"
 #include "pd_tables.h"
+#include "../../shared/src/commonMain/cpp/pk_rom_touch.h"
 
 #define ROM_BASE 0x08000000u
 // The Game Freak header (0x100) and the fields read from it.
@@ -43,7 +44,10 @@ struct rom {
 static bool in_rom(const struct rom* r, uint32_t p, uint32_t len) {
     return p >= ROM_BASE && (uint64_t) p - ROM_BASE + len <= r->size;
 }
-static const uint8_t* at(const struct rom* r, uint32_t p) { return r->b + (p - ROM_BASE); }
+static const uint8_t* at(const struct rom* r, uint32_t p) {
+    pk_rom_touch(r->b + (p - ROM_BASE), 0x400); // the most anything reads from one call
+    return r->b + (p - ROM_BASE);
+}
 
 // The game's text at [p] (Gen3Text in the Western games' bytes) as UTF-8: false when it isn't a short name ending in 0xFF
 // within 40 bytes, or holds a control code.
@@ -107,6 +111,7 @@ static bool sections(const struct rom* r, uint32_t* where, int* count) {
     char name[64];
     while (i + 8 <= end) {
         const uint8_t* b = r->b + i;
+        pk_rom_touch(b, 8);
         bool entry = (b[7] == 0x08 || b[7] == 0x09) && b[0] < 64 && b[1] < 64 && b[2] >= 1 && b[2] <= 31 && b[3] >= 1 && b[3] <= 31;
         if (!entry) {
             i += 4;
@@ -116,14 +121,17 @@ static bool sections(const struct rom* r, uint32_t* where, int* count) {
         int run = 0;
         while (i + 8 <= end) {
             const uint8_t* e = r->b + i;
+            pk_rom_touch(e, 8);
             if (!((e[7] == 0x08 || e[7] == 0x09) && e[0] < 64 && e[1] < 64 && e[2] >= 1 && e[2] <= 31 && e[3] >= 1 && e[3] <= 31)) break;
             run++;
             i += 8;
         }
         if (run >= MIN_SECTIONS && run > best) {
             int n = run < MAX_SECTIONS ? run : MAX_SECTIONS, named = 0;
-            for (int k = 0; k < n; k++)
+            for (int k = 0; k < n; k++) {
+                pk_rom_touch(r->b + start + (size_t) k * 8, 8);
                 if (text_at(r, u32(r->b + start + (size_t) k * 8 + 4), name, sizeof name)) named++;
+            }
             if (named * 10 >= n * 9) {
                 best = n;
                 bestAt = ROM_BASE + (uint32_t) start;
@@ -148,6 +156,7 @@ bool pd_xauto_describe(const uint8_t* romBytes, size_t size, struct pd_xauto* ou
     memset(out, 0, sizeof *out);
     if (!romBytes || size < 0x400 || size > 0x2000000) return no(1);
     const uint8_t* head = romBytes;
+    pk_rom_touch(head, 0x400);
     int blk = -1;
     for (int o = 0; o <= 0x400 - 24; o++)
         if (!memcmp(head + o, "RHHEXP", 6)) {
