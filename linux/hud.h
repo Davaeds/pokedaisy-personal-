@@ -32,6 +32,7 @@ struct hud_state {
   // MAP OPENS ON's AREA map where it shows (pd_ui_area_minimap): the minimap draws the floor around the player instead of
   // the region map. NULL = the region map.
   const struct pd_area_minimap *area;
+  bool noCompanion; // no COMPANION button: the companion is on a second screen
 };
 
 /* How wide the compact HUD's minimap is, its frame included. */

@@ -131,6 +131,7 @@ Everything is explained in the [manual](https://pokedaisy.com/docs/).
 | Retroid Pocket Duo         | Works, played on by players                                         |
 | AYANEO Pocket DS           | Works since v1.5.0, checked by players                              |
 | Anbernic RG DS             | Works with SWAP SCREENS on; DS games are heavy for its chip         |
+| Anbernic RG DS Plus        | Linux version, on both screens; not tried on one yet                |
 | Retroid Pocket 6           | Single screen: tested                                               |
 | Other one-screen handhelds | Work held sideways like the Pocket 6 (players use the Retroid Pocket 5 and AYN Odin 2 / 3) |
 | Android phones             | Tested on a Samsung Galaxy S9, upright or sideways                  |

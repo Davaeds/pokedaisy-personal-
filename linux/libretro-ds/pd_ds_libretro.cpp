@@ -314,6 +314,21 @@ uint16_t pixels[uiMaxW*uiMaxH];
 uint32_t ui_pixels[uiMaxW*uiMaxH],quick_stage[512*384];
 // The web page's own picture of the companion, at the companion canvas's size (the page scales it to the browser).
 uint32_t web_pixels[uiMaxW*uiMaxH];
+// Dual-screen Linux / desktop host (PD_ENV_DUAL_SCREEN / PD_ENV_SET_SECOND_SCREEN): top screen stays on the DS top
+// screen while the second display shows the DS touch screen or the companion (toggled via the host bar or L2 / R2).
+bool dualHas=false, dualOn=false, dualWasOn=false;
+bool dualBottomComp=false, dualTouchWas=false;
+// The battle's own menu is on the touch screen: it comes back over a companion left open, until the player asks for the
+// companion again in that battle (dualBattleAsked).
+bool dualBattleTemp=false, dualBattleAsked=false;
+bool dual_companion_shown(){return dualBottomComp && !dualBattleTemp;}
+void dual_companion_toggle(){
+  if(dual_companion_shown())dualBottomComp=dualBattleTemp=false;
+  else{dualBattleAsked=dualBattleTemp;dualBottomComp=true;dualBattleTemp=false;}
+}
+int dualW=320, dualH=240;
+pd_dual_screen dualState{};
+uint32_t dual_pixels[uiMaxW*uiMaxH];
 // The frontend's video callback, its time kept out of the frame's work (it may wait for the screen).
 void show(const void* px,unsigned w,unsigned h,size_t pitch){
   if(!ownSkip){video(px,w,h,pitch);return;}
@@ -457,7 +472,7 @@ void clear_battle() {
   battleHeld=0;holdStrip=restoreGrace=0;battleActive=injectBattleTap=wasInBattle=false;
 }
 bool wants_strip() {
-  return game && battleStyle && shell.battleStrip && (shell.layout==DS_ONE || shell.settings.singleScreen) && !screen_override &&
+  return !dualOn && game && battleStyle && shell.battleStrip && (shell.layout==DS_ONE || shell.one_screen()) && !screen_override &&
     !manualTouch && !companion && !quickOpen;
 }
 DsBattleView battle_view(int bits) {
@@ -573,6 +588,8 @@ void clear() {
   presentedW=512;presentedH=384;presentedX=presentedY=0;edgeEased=false;
   scene.reset();arrangement={};manualTouch=fieldValid=fieldMenuFlow=false;
   backdrop={};
+  dualHas=dualOn=dualWasOn=dualBottomComp=dualTouchWas=dualBattleTemp=dualBattleAsked=false;
+  dualW=320;dualH=240;dualState={};shell.second={};
 }
 bool env(unsigned cmd,void* data) {
   if(cmd==RETRO_ENVIRONMENT_SET_VARIABLES) {
@@ -830,14 +847,25 @@ void choose_layout() {
     displayBits&=~(PK_NDS_FIELD_TOUCH|PK_NDS_FIELD_TOUCH_BATTLE_MENU);
   // PIP already exposes the native battle panel; it must not float twice.
   scene.tick(displayBits,topBlank,bottomBlank,!battleActive&&(shell.autoBattles||wants_strip())&&shell.layout!=DS_PIP);
+  if(dualOn){
+    // Dual-screen Linux host: the top display always shows the DS top screen alone; the host places the DS touch
+    // screen or the companion on the second display and handles SWAP SCREENS by swapping the two physical displays.
+    arrangement={{0,0,512,384},{},false,false,false};
+    layout=0;
+    if(!(bits&PK_NDS_FIELD_BATTLE))dualBattleAsked=false;
+    dualBattleTemp=dualBottomComp && !companion && !dualBattleAsked && (bits&PK_NDS_FIELD_TOUCH_BATTLE_MENU)!=0;
+    if(scene.hud&&!scene.dark&&!(bits&PK_NDS_FIELD_LOCKED)){std::memcpy(fieldFrame,nds->gpu.framebuffer(0),sizeof fieldFrame);fieldValid=true;++fieldRevision;}
+    return;
+  }
+  dualBattleTemp=false;
   int mode=screen_override==1?DS_BOTTOM:screen_override==2?DS_TOP:shell.layout;
   // SINGLE SCREEN: one screen only, whatever DS LAYOUT was saved; off restores it.
-  if(shell.settings.singleScreen && screen_override==0)mode=DS_ONE;
+  if(shell.one_screen() && screen_override==0)mode=DS_ONE;
   arrangement=ds_arrange(mode,scene,game!=nullptr,manualTouch&&screen_override==0);
   // DS TOUCH SCREEN: STRETCH draws the peeked touch screen over the whole picture.
   if(screen_override==1 && shell.settings.touchStretch)arrangement={{},{0,0,512,384},false,false,false};
   // SWAP SCREENS: the top and touch screens trade places.
-  if(shell.settings.swapScreens && !arrangement.floating && !arrangement.modal &&
+  if(shell.swap_screens() && !arrangement.floating && !arrangement.modal &&
      arrangement.top.w>0 && arrangement.touch.w>0){const DsRect t=arrangement.top;arrangement.top=arrangement.touch;arrangement.touch=t;}
   if(mode==DS_ONE&&!manualTouch&&game&&!supported){
     arrangement=ds_arrange_one_screen(arrangement,scene,bits,topBlank,fieldValid,fieldMenuFlow);
@@ -866,7 +894,7 @@ void companion_pointer() {
     wasDown=false;
     return;
   }
-  if(!companion){
+  if(!companion || dualOn){
     if(wasDown){shell.touch(0,0,false);wasDown=false;}
     return;
   }
@@ -972,6 +1000,97 @@ void web_draw() {
   shell.draw(&c,snapshot,companionGame!=DsGame::Unsupported,map,icons);
   pd_companion_panel panel{web_pixels,uiW,uiH};
   environment(PD_ENV_SET_COMPANION_PANEL,&panel);
+}
+void dual_poll() {
+  if(!environment){dualHas=dualOn=false;return;}
+  pd_dual_screen d{};
+  d.set_single=shell.second.wantSingle;
+  d.set_swap=shell.second.wantSwap;
+  dualWasOn=dualOn;
+  const bool ok=environment(PD_ENV_DUAL_SCREEN,&d);
+  dualHas=ok && d.has_dual!=0;
+  dualOn=ok && d.enabled!=0;
+  dualState=d;
+  shell.second={dualHas,dualOn,d.single_screen!=0,d.swap_screens!=0,-1,-1};
+  if(dualOn){
+    pd_second_canvas(d.screen_w,d.screen_h,uiMaxW,uiMaxH,&dualW,&dualH);
+    if(d.toggle_companion){
+      dual_companion_toggle();
+      if(dualBottomComp){
+        refresh();refresh_battle_companion();
+        shell.mapX=snapshot.mapX;shell.mapY=snapshot.mapY;
+      }else{
+        companion=false;
+        if(dualTouchWas){shell.touch(0,0,false);dualTouchWas=false;}
+      }
+    }
+  }else if(dualWasOn){
+    if(dualTouchWas){shell.touch(0,0,false);dualTouchWas=false;}
+    dualBottomComp=false;
+    dualBattleTemp=false;
+    pd_second_screen off{};
+    environment(PD_ENV_SET_SECOND_SCREEN,&off);
+  }
+}
+void dual_touch_companion() {
+  if(!dualOn)return;
+  const bool showComp=dual_companion_shown();
+  if(!showComp){
+    if(dualTouchWas){shell.touch(0,0,false);dualTouchWas=false;}
+    return;
+  }
+  const int x=std::clamp(dualState.ptr_x*dualW/65535,0,dualW-1);
+  const int y=std::clamp(dualState.ptr_y*dualH/65535,0,dualH-1);
+  if(dualState.ptr_down && (dualState.ptr_inside || dualTouchWas)){
+    shell.touch(x,y,true);
+    dualTouchWas=true;
+  }else if(!dualState.ptr_down && dualTouchWas){
+    shell.touch(x,y,false);
+    dualTouchWas=false;
+  }
+  if(dualState.ptr_wheel && dualState.ptr_inside)
+    shell.wheel(-dualState.ptr_wheel);
+}
+void dual_draw() {
+  if(!dualOn || !environment || !nds)return;
+  const bool showComp=dual_companion_shown();
+  if(!showComp){
+    pd_second_screen sec{};
+    sec.pixels=nds->gpu.framebuffer(1);
+    sec.w=256;
+    sec.h=192;
+    sec.active=1;
+    sec.mode=PD_SECOND_DS_TOUCH;
+    sec.companion_focused=0;
+    sec.touch_stretch=shell.settings.touchStretch?1:0;
+    sec.show_comp_btn=1;
+    environment(PD_ENV_SET_SECOND_SCREEN,&sec);
+    return;
+  }
+  if(!snapshot.valid || tick%12==0)refresh(true);
+  if(wasInBattle && tick%12==0)refresh_battle_companion();
+  static unsigned lastCompTick=0;
+  static bool hadCompDrawn=false;
+  const bool active=companion || dualState.ptr_down || dualTouchWas || dualState.ptr_wheel!=0 || !hadCompDrawn;
+  const bool drawNow=active ? (!shell.settings.lightCompanion || !hadCompDrawn || tick!=lastCompTick)
+                            : (!hadCompDrawn || tick-lastCompTick>=2);
+  if(drawNow){
+    std::fill_n(dual_pixels,size_t(dualW)*size_t(dualH),0u);
+    pd_canvas c;pd_canvas_init(&c,dualW,dualH,dual_pixels);
+    shell.draw(&c,snapshot,companionGame!=DsGame::Unsupported,map,icons);
+    lastCompTick=tick;
+    hadCompDrawn=true;
+  }
+  pd_second_screen sec{};
+  sec.pixels=drawNow?dual_pixels:nullptr;
+  sec.w=dualW;
+  sec.h=dualH;
+  sec.active=1;
+  sec.mode=PD_SECOND_COMPANION;
+  sec.companion_focused=companion?1:0;
+  sec.touch_stretch=shell.settings.touchStretch?1:0;
+  sec.show_comp_btn=1;
+  environment(PD_ENV_SET_SECOND_SCREEN,&sec);
 }
 constexpr int repelItems[]={79,76,77};
 int repelChoices[3],repelCount=0,repelSelected=0;
@@ -1411,7 +1530,7 @@ void present_frame(const void* data) {
     if(!bossRestoreState.empty())ds_load_state_keeping_save(bossRestoreState.data(),bossRestoreState.size());
     bossRestoreState.clear();clear_battle();snapshot={};stageReady=false;return;
   }
-  if(companion){hudHits.n=0;draw_companion();return;}
+  if(companion && !dualOn){hudHits.n=0;draw_companion();return;}
   // The frontend's window can change size (a resizable desktop window): looked at twice a second, as the companion's
   // canvas is.
   static unsigned panelCheck=0;
@@ -1528,6 +1647,7 @@ void present_frame(const void* data) {
     hud_state state{steps,repelFull,pc,wild,-1};
     state.mini=mini;
     state.compact=window.compact;
+    state.noCompanion=dualOn;
     hunt_hud(state);
     struct HudIcons {const pd_snapshot& party;bool small;};
     HudIcons hudIcons{party,key.small};
@@ -1664,6 +1784,18 @@ int16_t filtered_input(unsigned p,unsigned d,unsigned i,unsigned id) {
       if(id==RETRO_DEVICE_ID_POINTER_X)return (battleTap.x*65535+255)/256-32767;
       if(id==RETRO_DEVICE_ID_POINTER_Y)return (battleTap.y*32768+191)/192;
     }
+    if(dualOn){
+      // Dual-screen Linux host: touches on the second display drive the DS touch screen directly when visible.
+      if(dual_companion_shown())return 0;
+      const bool hit=dualState.ptr_down && dualState.ptr_inside;
+      if(id==RETRO_DEVICE_ID_POINTER_PRESSED)return hit?1:0;
+      if(!hit)return 0;
+      const int px=std::clamp(dualState.ptr_x*256/65536,0,255);
+      const int py=std::clamp(dualState.ptr_y*192/65536,0,191);
+      if(id==RETRO_DEVICE_ID_POINTER_X)return (px*65535+255)/256-32767;
+      if(id==RETRO_DEVICE_ID_POINTER_Y)return (py*32768+191)/192;
+      return 0;
+    }
     int x=input(p,d,i,RETRO_DEVICE_ID_POINTER_X),y=input(p,d,i,RETRO_DEVICE_ID_POINTER_Y);
     // The frame handed over: EXPAND's canvas, with the game's picture at presentedX / presentedY on it.
     const int px=(x+32767)*int(presentedW)/65535-presentedX;
@@ -1710,6 +1842,7 @@ void hud_open_target(int id) {
     if(id==HUD_BALLS && !ds_unova(companionGame))shell.pocket=DS_BAG_BALLS_TAB; // the balls: their own pocket (Unova keeps them in Items)
   }else return;
   companion=true;
+  if(dualOn)dualBottomComp=true;
 }
 
 // The mouse (or a finger) over the picture: a press on one of the HUD's parts opens it, one on the quick menu picks the
@@ -1864,6 +1997,7 @@ void controls() {
       }
       else{
         refresh();refresh_battle_companion();companion=true;
+        if(dualOn)dualBottomComp=true;
         shell.mapX=snapshot.mapX;shell.mapY=snapshot.mapY;
       }
       quickOpen=false;
@@ -1872,9 +2006,17 @@ void controls() {
   }
   if(companionTap) {
     companion=!companion;
-    if(companion){refresh();refresh_battle_companion();shell.mapX=snapshot.mapX;shell.mapY=snapshot.mapY;}
+    if(companion){
+      if(dualOn)dualBottomComp=true;
+      refresh();refresh_battle_companion();shell.mapX=snapshot.mapX;shell.mapY=snapshot.mapY;
+    }
   }
   if(!companion) {
+    if(dualOn && shell.screen_id()>=0 && hit(shell.screen_id())){
+      dual_companion_toggle();
+      if(dualBottomComp){refresh();refresh_battle_companion();shell.mapX=snapshot.mapX;shell.mapY=snapshot.mapY;}
+      return;
+    }
     if(stylusChord && hit(RETRO_DEVICE_ID_JOYPAD_Y)){
       manualTouch=!manualTouch;screen_override=0;select_used=true;
     }else if(shell.screen_id()>=0 && hit(shell.screen_id())){
@@ -1901,8 +2043,12 @@ void controls() {
     }
     return;
   }
+  if(dualOn && hit(RETRO_DEVICE_ID_JOYPAD_START)){companion=false;return;}
   unsigned previous_layout=shell.displayRevision;
-  if(shell.control(edge) && (!shell.frame.moreOpened || !pd_ui_back(&shell.frame)))companion=false;
+  if(shell.control(edge) && (!shell.frame.moreOpened || !pd_ui_back(&shell.frame))){
+    companion=false;
+    if(dualOn)dualBottomComp=false;
+  }
   if(shell.displayRevision!=previous_layout){screen_override=0;manualTouch=false;}
 
 }
@@ -2058,7 +2204,9 @@ RETRO_API bool retro_unserialize(const void* data,size_t n){
   if(ok){pd_ds::clear_hud_focus();pd_ds::clear_field_actions();pd_ds::flyJob={};pd_ds::flyPicker=pd_ds::heldQuickConfirm=false;pd_ds::companion=pd_ds::quickOpen=false;pd_ds::shell.picker=-1;pd_ds::shell.summary=false;pd_ds::shell.details=false;pd_ds::shell.dexEntry=0;pd_ds::shell.guideLoadedPage=-1;pd_ui_guide_reset(&pd_ds::shell.frame);pd_ds::shell.placeRow=pd_ds::shell.mapAction=-1;pd_ds::screen_override=0;pd_ds::snapshot={};pd_ds::repelFull=0;pd_ds::tick=0;pd_ds::scene.reset();pd_ds::arrangement={};pd_ds::manualTouch=pd_ds::fieldValid=pd_ds::fieldMenuFlow=false;pd_ds::companionHold=0;}
   return ok;
 }
-RETRO_API void retro_unload_game(){pd_ds::shell.achievements=nullptr;pd_ds::achievements.available=0;
+RETRO_API void retro_unload_game(){
+  if(pd_ds::dualOn && pd_ds::environment){pd_second_screen off{};pd_ds::environment(PD_ENV_SET_SECOND_SCREEN,&off);}
+  pd_ds::shell.achievements=nullptr;pd_ds::achievements.available=0;
   pd_ds::hudWindowOn=false;pd_ds::hud_send();
   pd_ds::reset_patches();ds_unload_game();pd_ds::clear();}
 RETRO_API void retro_run(){
@@ -2080,6 +2228,7 @@ RETRO_API void retro_run(){
   ++achievementFrames;
   pd_ds::ds_text_tick();
   input_poll_cb();
+  pd_ds::dual_poll();
   // The frontend's settings in the companion's SETTINGS (PD_ENV_FRONT_ROWS), the row pressed last frame handed to it; its
   // menu's SETTINGS opens the companion there.
   if(pd_ds::environment){
@@ -2090,6 +2239,7 @@ RETRO_API void retro_run(){
       if(front.open_settings){
         pd_ds::refresh();
         pd_ds::companion=true;pd_ds::quickOpen=false;pd_ds::clear_hud_focus();
+        if(pd_ds::dualOn)pd_ds::dualBottomComp=true;
         pd_ds::shell.open_front_rows();
         // The A that picked the host menu's SETTINGS is still down: not a press on the row the companion opens at.
         pd_ds::old_buttons=0;
@@ -2098,9 +2248,10 @@ RETRO_API void retro_run(){
     }
   }
   const unsigned previous=pd_ds::old_buttons;
-  const bool menuWasOpen=pd_ds::companion || pd_ds::quickOpen || pd_ds::hudCursor>=0;
+  const bool menuWasOpen=(pd_ds::companion && !pd_ds::dualOn) || pd_ds::quickOpen || pd_ds::hudCursor>=0;
   pd_ds::controls();
   pd_ds::companion_pointer();
+  pd_ds::dual_touch_companion();
   const int field=pk_nds_field_state(pd_ds::game,pd_ds::read32,nullptr,0);
   if(pd_ds::shell.frame.battleWasOn && !(field&PK_NDS_FIELD_BATTLE)){
     pd_ds::shell.battle={};
@@ -2108,7 +2259,7 @@ RETRO_API void retro_run(){
   }
   pd_ds::update_shiny_alert(field);
   pd_ds::update_battle(menuWasOpen?0:pd_ds::buttons&~previous,field);
-  if(pd_ds::companion || pd_ds::quickOpen || pd_ds::hudCursor>=0){
+  if((pd_ds::companion && !pd_ds::dualOn) || pd_ds::quickOpen || pd_ds::hudCursor>=0){
     if(pd_ds::quickOpen)pd_ds::draw_quick();
     else if(pd_ds::companion)pd_ds::draw_companion();
     else pd_ds::present(nullptr,0,0,0);
@@ -2143,6 +2294,7 @@ RETRO_API void retro_run(){
     pd_ds::swallowMenuInput=false;
     ++pd_ds::tick;
   }
+  pd_ds::dual_draw();
   // Once a frame, whichever way it was drawn (the quick menu, the companion, a frame DSperate skipped).
   if(pd_ds::noticeFrames)--pd_ds::noticeFrames;
   pd_ds::hud_send();

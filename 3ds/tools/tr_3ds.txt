@@ -651,3 +651,10 @@
 "GRAY" to Tr(fr = "GRIS", de = "GRAU", it = "GRIGIO", es = "GRIS", br = "CINZA", pt = "CINZENTO", ja = "はいいろ", ko = "회색"),
 "FLOWERS" to Tr(fr = "FLEURS", de = "BLUMEN", it = "FIORI", es = "FLORES", br = "FLORES", pt = "FLORES", ja = "おはな", ko = "꽃", zh = "小花"),
 "GAME, BLURRED" to Tr(fr = "JEU FLOUTÉ", de = "SPIEL, UNSCHARF", it = "GIOCO SFOCATO", es = "JUEGO BORROSO", br = "JOGO DESFOCADO", pt = "JOGO DESFOCADO", ja = "ゲームを ぼかす", ko = "게임 화면", zh = "游戏画面"),
+
+// --- two screens (the Linux / Windows / Mac program: SINGLE SCREEN, SWAP SCREENS) ---
+"COMPANION CONTROLS" to Tr(ja = "コンパニオンを そうさちゅう", fr = "BOUTONS SUR LE COMPAGNON", de = "TASTEN BEIM ASSISTENTEN", it = "TASTI SUL COMPAGNO", es = "BOTONES EN EL COMPAÑERO", br = "BOTÕES NO COMPANHEIRO", pt = "BOTÕES NO COMPANHEIRO", ko = "컴패니언 조작 중"),
+"Single screen on" to Tr(ja = "ひとつの がめんに しました", fr = "Un seul écran", de = "Nur ein Bildschirm", it = "Schermo singolo", es = "Una sola pantalla", br = "Uma tela só", pt = "Um só ecrã", ko = "화면을 하나만 써요"),
+"Dual screen on" to Tr(ja = "ふたつの がめんに しました", fr = "Deux écrans", de = "Zwei Bildschirme", it = "Due schermi", es = "Dos pantallas", br = "Duas telas", pt = "Dois ecrãs", ko = "화면을 두 개 써요"),
+"Screens swapped" to Tr(ja = "がめんを いれかえました", fr = "Écrans inversés", de = "Bildschirme getauscht", it = "Schermi scambiati", es = "Pantallas intercambiadas", br = "Telas trocadas", pt = "Ecrãs trocados", ko = "화면을 바꾸었어요"),
+"Screens normal" to Tr(ja = "がめんを もどしました", fr = "Écrans remis en place", de = "Bildschirme wieder normal", it = "Schermi di nuovo normali", es = "Pantallas como antes", br = "Telas de volta ao normal", pt = "Ecrãs de volta ao normal", ko = "화면을 되돌렸어요"),

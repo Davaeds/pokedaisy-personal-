@@ -93,11 +93,13 @@ docs/manual's linux.md / windows-install.md / switch.md, which list the desktop'
       cores' DS 60 FPS, BATTLE ZOOM, layouts sized as Android's and the start language; the whole 3DS companion
       (docs/plans/macos-port.md's "The 3DS companion"). Left on DS: damage ranges and double battles in the strip, LEARN's
       verdicts, the POKéMON switch and LAST BALL's throw (Android's second-screen battle controls), STEADY music.
-- [ ] **The companion on a second screen** (GitLab #14; linux-ui-parity.md's phase 6 moved here). Android puts the
-      companion on the second display (`syncPresentation`). The host: a second SDL window on the second display when
-      there is one (Thor / Retroid Duo on Armada, a second monitor), the companion drawn into it at its own size, the game
-      in the first; a DS game's touch screen there instead (as Android's DS bottom screen). SWAP SCREENS / SINGLE SCREEN
-      then mean what they mean on Android. Needs a device: the Thor on Armada.
+- [x] **The companion on a second screen** (GitLab #14; linux-ui-parity.md's phase 6 moved here; 2026-12-17, from Gustavo
+      Campos Padua's branch): a second window on the second display, or one window split over both panels (BananaOS), a DS
+      game's touch screen there, SWAP SCREENS / SINGLE SCREEN, the game list's second page. `linux/README.md`'s "Two
+      screens". Checked headless, and under Sway with two outputs and ROCKNIX's window rule.
+  - [ ] Try it on devices: the RG DS Plus (BananaOS, PortMaster), the RG DS on ROCKNIX, the Thor on ArmadaOS.
+  - [ ] ArmadaOS's Game Mode: gamescope keeps the lower panel to itself, so the host needs a DRM lease for it.
+  - [ ] HIDE BATTLE MENU while the companion is on the second screen, as on Android.
 - [ ] **Switch speed and sound** (switch-port.md's step 9): ask the three reporters for a `test-runs.txt` run
       (switch.md) and read their `test-results`; GB / GBC too, which run on mGBA's GB core and shouldn't be slow, so
       look at pacing and the audio queue first.

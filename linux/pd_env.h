@@ -252,6 +252,58 @@ struct pd_side_bars {
   const char *dir; /* the companion's folder (its look/ holds the pictures) */
 };
 
+/* Dual-screen Linux / desktop host: the host has a second display dedicated to the companion (GB / GBC / GBA) or to
+ * the DS touch screen and companion (DS). The core calls PD_ENV_DUAL_SCREEN once a frame: the host fills in whether a
+ * second display is present and active, its pixel size, any touch / mouse / wheel input landing on it (0..65535 over
+ * the second-screen picture), and host-side screen settings / toggle triggers. The core can also ask the host to flip
+ * SWAP SCREENS or SINGLE SCREEN when changed from inside the companion's own SETTINGS (set_swap / set_single >= 0). */
+#define PD_ENV_DUAL_SCREEN 0x20022
+struct pd_dual_screen {
+  int has_dual;         /* out: 1 when the host detected a second display (even while SINGLE SCREEN is on) */
+  int enabled;          /* out: 1 when dual-screen output is active now (has_dual && !single_screen) */
+  int screen_w;         /* out: second-screen drawable width in pixels */
+  int screen_h;         /* out: second-screen drawable height in pixels */
+  int ptr_x;            /* out: pointer / touch X over the second-screen picture, 0..65535 */
+  int ptr_y;            /* out: pointer / touch Y over the second-screen picture, 0..65535 */
+  int ptr_down;         /* out: 1 while touch / left button is pressed on the second screen */
+  int ptr_inside;       /* out: 1 while pointer is over the second-screen picture */
+  int ptr_wheel;        /* out: scroll wheel notches over the second screen this frame */
+  int toggle_companion; /* out: 1 once when the player tapped the host's COMPANION / GAME SCREEN control */
+  int single_screen;    /* out: host's SINGLE SCREEN state (0 or 1) */
+  int swap_screens;     /* out: host's SWAP SCREENS state (0 or 1) */
+  int set_single;       /* in: -1 no change, 0 or 1 to change host's SINGLE SCREEN immediately */
+  int set_swap;         /* in: -1 no change, 0 or 1 to change host's SWAP SCREENS immediately */
+};
+
+/* Second-screen picture submitted by the core each frame while PD_ENV_DUAL_SCREEN reports enabled = 1.
+ * [pixels] is XRGB8888 (0xFFRRGGBB), w x h, valid until the core's next frame (NULL keeps the last picture). */
+#define PD_ENV_SET_SECOND_SCREEN 0x20023
+enum pd_second_mode { PD_SECOND_COMPANION = 0, PD_SECOND_DS_TOUCH = 1 };
+struct pd_second_screen {
+  const uint32_t *pixels;
+  int w, h;
+  int active;            /* 1 = show picture, 0 = inactive */
+  int mode;              /* PD_SECOND_COMPANION or PD_SECOND_DS_TOUCH */
+  int companion_focused; /* 1 = controller buttons are currently directed to the bottom-screen companion */
+  int touch_stretch;     /* 1 = DS TOUCH SCREEN is STRETCH (fill screen, compact edge tab instead of bottom bar) */
+  int show_comp_btn;     /* 1 = show the COMPANION / GAME SCREEN bar or edge tab (DS mode) */
+};
+
+/* The companion's canvas for a second screen's sw x sh: a whole scale that keeps 320x240 where that comes close to filling
+ * it (320x240 on 640x480, 341x256 on 1024x768), else the largest canvas-filling scale (the host smooths the part step):
+ * rounding 2.9x down to 2x drew everything small. */
+static inline void pd_second_canvas(int sw, int sh, int maxW, int maxH, int *w, int *h) {
+  *w = 320, *h = 240;
+  if (sw <= 0 || sh <= 0)
+    return;
+  const double fw = sw / 320.0, fh = sh / 240.0, fit = fw < fh ? fw : fh;
+  const int whole = (int)fit;
+  const double k = whole >= 1 && fit - whole <= 0.5 ? whole : fit;
+  *w = (int)(sw / k + 0.001), *h = (int)(sh / k + 0.001);
+  *w = *w < 320 ? 320 : *w > maxW ? maxW : *w;
+  *h = *h < 240 ? 240 : *h > maxH ? maxH : *h;
+}
+
 enum { PD_STATUS_BAR_HEIGHT = 20 };
 static inline int pd_status_bar_scale(int h) {
   const int s = h / 240;
