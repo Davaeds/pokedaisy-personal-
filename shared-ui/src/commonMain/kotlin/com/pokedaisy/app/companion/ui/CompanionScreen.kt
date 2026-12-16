@@ -153,6 +153,8 @@ fun CompanionScreen(
     gamePick: com.pokedaisy.app.companion.GamePickActions? = null,
     /** The match notice's SHARE (the player's yes): sends exactly what it lists. Null = no ask. */
     shareBestEffort: com.pokedaisy.app.companion.data.BestEffortSharing? = null,
+    /** The QUICK MENU's actions, for HOME's shortcuts; null = only tabs there. */
+    quickActions: QuickActions? = null,
 ) {
     // Freeze snapshot updates while the companion panel is hidden so background telemetry doesn't recompose the
     // off-screen tree; keeps all remembered tab/scroll state intact for instant reopen.
@@ -168,7 +170,7 @@ fun CompanionScreen(
         back = back, keys = keys, clickSound = clickSound,
         achievements = achievements, initialPopup = initialPopup,
         statusBar = statusBar, topStrip = topStrip, itemUse = itemUse, fly = fly,
-        askForSupport = askForSupport, gamePick = gamePick, shareBestEffort = shareBestEffort,
+        askForSupport = askForSupport, gamePick = gamePick, shareBestEffort = shareBestEffort, quickActions = quickActions,
     )
 }
 
@@ -195,6 +197,7 @@ private fun CompanionScreenBody(
     askForSupport: (() -> Unit)?,
     gamePick: com.pokedaisy.app.companion.GamePickActions?,
     shareBestEffort: com.pokedaisy.app.companion.data.BestEffortSharing?,
+    quickActions: QuickActions?,
 ) {
     // Everything below is keyed on the snapshot's game: the per-game look
     // (backdrops, party slots, bag) reads the plain `activeGame` global, which
@@ -210,6 +213,8 @@ private fun CompanionScreenBody(
     var backTab by remember { mutableStateOf("PARTY") }
     // The tab HOME opened (a card's, a shortcut's): BACK there returns to HOME. Any other way to a tab clears it.
     var homeReturn by remember { mutableStateOf<String?>(null) }
+    // HOME's shortcuts that run a QUICK MENU action: their list or question, their notices.
+    val homeActions = remember(quickActions) { quickActions?.let(::HomeActions) }
     // SETTINGS' page / row / scroll, kept while other tabs are open.
     val settingsUi = remember { SettingsUiState(initialSettingsPage, initialSettingsRow) }
     // A tapped achievement popup: the achievement to open ACHIEVEMENTS on, and the tab BACK returns to.
@@ -568,12 +573,15 @@ private fun CompanionScreenBody(
         // BACK from a tab HOME opened goes back to HOME (registered after MORE's, so it wins for a MORE tab HOME opened).
         CompanionBackHandler(enabled = homeReturn != null && current == homeReturn) {
             homeReturn = null
+            settingsUi.leaveHomeEdit()
             selectedLabel = com.pokedaisy.app.companion.HomeTab.ID; detailIndex = null; dexUi.open = null; dexReturn = null
         }
         // A chip's tap (PARTY's own included) closes an open summary; BATTLE's also returns to the controls.
         val openTab: (String) -> Unit = { title ->
             popupReturn = null
             homeReturn = null
+            // HOME's EDIT is over once another tab (or SETTINGS itself) is opened.
+            settingsUi.leaveHomeEdit()
             if (title != current) backTab = current
             selectedLabel = title; detailIndex = null; showSuggestions = false; showBattleStats = false; dexUi.open = null
             dexReturn = null
@@ -1048,14 +1056,17 @@ private fun CompanionScreenBody(
                             // CUSTOMIZE's preview shows every shortcut picked: its invented game has few of the tabs they open.
                             val stored = settings?.homeShortcuts ?: com.pokedaisy.app.companion.HomeTab.DEFAULT_SHORTCUTS
                             val homeShortcuts = if (LocalWizardTargets.current != null) com.pokedaisy.app.companion.HomeTab.places(stored).filter { it.isNotEmpty() }
-                                else com.pokedaisy.app.companion.HomeTab.shortcuts(stored, available.filter { it != "NUZLOCKE" || com.pokedaisy.app.companion.Nuzlocke.on })
+                                else com.pokedaisy.app.companion.HomeTab.shortcuts(stored, available.filter { it != "NUZLOCKE" || com.pokedaisy.app.companion.Nuzlocke.on }) { homeActions?.quick?.offered(it) == true }
                             val fromHome = { id: String -> openTab(id); homeReturn = id }
-                            HomeScreen(
+                            CompositionLocalProvider(LocalTopBarClose provides barClose.takeIf { statusBar == null }) { HomeScreen(
                                 snapshot, homeCards, homeShortcuts, card, statusBarShown = statusBar != null, gameName = settings?.gameName.orEmpty(),
                                 onOpenMon = { i -> fromHome("PARTY"); detailIndex = i },
                                 onOpenTab = fromHome,
                                 trainerTab = listOf("CARD", "DEX").firstOrNull { it in available },
-                            )
+                                actions = homeActions,
+                                // SETTINGS > HOME TAB, its way back here.
+                                onEdit = settings?.let { { fromHome("SETTINGS"); settingsUi.startHomeEdit() } },
+                            ) }
                         } else if (tab == "JOBS") {
                             PmdJobsScreen(snapshot)
                         } else if (tab == "DUNGEON") {
@@ -1110,6 +1121,7 @@ private fun CompanionScreenBody(
                                 },
                                 onPlaysAs = { pickerOpen = true },
                                 kit = snapshot.kit,
+                                onHomeEdited = { homeReturn = null; settingsUi.leaveHomeEdit(); selectedLabel = com.pokedaisy.app.companion.HomeTab.ID },
                             )
                             }
                         } else if (tab == "MORE") {

@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -116,6 +117,8 @@ fun CompanionSettingsScreen(
     application: Boolean = false,
     homeExtras: List<SettingRow> = emptyList(),
     applicationFooter: @Composable () -> Unit = {},
+    /** BACK (the title's arrow, CANCEL) from HOME TAB when HOME's EDIT opened it: HOME again. */
+    onHomeEdited: () -> Unit = {},
     /** Opens external links from the in-app manual (HELP); null leaves outside links as plain text. */
     onOpenUrl: ((String) -> Unit)? = null,
 ) {
@@ -132,6 +135,8 @@ fun CompanionSettingsScreen(
     LaunchedEffect(page) { com.pokedaisy.app.diag.Trail.note { "companion SETTINGS: ${page.name}" } }
     var pageCursor by remember(page) { mutableStateOf(if (page == Page.BUTTONS) 1 else 0) }
     val cursor = if (page == Page.HOME) homeCursor else pageCursor
+    // A sub-page's way back: the options, or HOME when its EDIT opened HOME TAB.
+    fun up() { if (page == Page.HOME_TAB && ui.homeEdit) onHomeEdited() else page = page.parent }
     fun moveCursor(i: Int) { if (page == Page.HOME) homeCursor = i else pageCursor = i }
     val homeScroll = ui.homeScroll
     // GAME BUTTONS / HOTKEYS: a row waiting for keys. Leaving the page (or SETTINGS) stops waiting.
@@ -180,14 +185,14 @@ fun CompanionSettingsScreen(
             }
             if (application) {
                 AppPageTitle(page.title, m, home = page == Page.HOME,
-                    onBack = if (page != Page.HOME) ({ if (page == Page.BUG_REPORT && ui.bugReport.preview != null) ui.bugReport.preview = null else if (page != Page.HELP || !ui.docs.back()) page = page.parent }) else null,
+                    onBack = if (page != Page.HOME) ({ if (page == Page.BUG_REPORT && ui.bugReport.preview != null) ui.bugReport.preview = null else if (page != Page.HELP || !ui.docs.back()) up() }) else null,
                     onHelp = { page = Page.HELP })
             } else if (!(statusBarShown && page == Page.HOME)) {
                 // A sub-page's arrow (and BACK, through it) returns to the options.
                 val titleM = rememberGbaTextMetrics()
                 // In the window with no room beside it, its X at the title's end (SidePanelHost).
                 WithTopBarClose { mod ->
-                    OptionTitleWindow(page.title, titleM, mod, trailing = trailing, onBack = if (page != Page.HOME) ({ if (page == Page.BUG_REPORT && ui.bugReport.preview != null) ui.bugReport.preview = null else if (page != Page.HELP || !ui.docs.back()) page = page.parent }) else null) {
+                    OptionTitleWindow(page.title, titleM, mod, trailing = trailing, onBack = if (page != Page.HOME) ({ if (page == Page.BUG_REPORT && ui.bugReport.preview != null) ui.bugReport.preview = null else if (page != Page.HELP || !ui.docs.back()) up() }) else null) {
                         if (!statusBarShown && !application) {
                             Spacer(Modifier.width(titleM.u * 8))
                             BatteryIndicator(titleM, onHeader = true)
@@ -314,7 +319,7 @@ fun CompanionSettingsScreen(
                             tick++
                         }
                     } + SettingRow(tk("CANCEL"), null) { page = Page.HOME }
-                    Page.HOME_TAB -> homeTabRows(settings, availableTabs, { tick++ }) { selector = it } + SettingRow(tk("CANCEL"), null) { page = Page.HOME }
+                    Page.HOME_TAB -> homeTabRows(settings, availableTabs, { tick++ }) { selector = it } + SettingRow(if (ui.homeEdit) tk("DONE") else tk("CANCEL"), null) { up() }
                     // Every game's buttons, then the game running's own group (TO COMPANION only with two screens).
                     Page.BUTTONS -> GbaControls.Group.entries.filter { it == GbaControls.Group.ALL || settings.buttonGroup.let { g -> g == null || g == it } }.flatMap { group ->
                         val btns = GbaControls.Btn.entries.filter {
@@ -632,6 +637,15 @@ fun CompanionSettingsScreen(
  */
 class SettingsUiState(initialPage: String? = null, initialRow: String? = null) {
     internal var page by mutableStateOf(Page.entries.firstOrNull { it.name == initialPage } ?: Page.HOME)
+    /** HOME (the tab)'s EDIT opened [Page.HOME_TAB]: BACK from it is HOME, not the options. */
+    internal var homeEdit by mutableStateOf(false)
+        private set
+
+    internal fun startHomeEdit() { homeEdit = true; page = Page.HOME_TAB }
+
+    /** Done, or the player went somewhere else: SETTINGS opens on its options again. */
+    internal fun leaveHomeEdit() { if (homeEdit) { homeEdit = false; page = Page.HOME } }
+
     /** HOME's row (by its English label) to open on, its cursor there and scrolled to (null once done). */
     internal var revealRow by mutableStateOf(initialRow)
     // HOME starts with a group title, so its first row is index 1.
@@ -648,7 +662,7 @@ class SettingsUiState(initialPage: String? = null, initialRow: String? = null) {
 /** How many chips the player's pick puts in this game's tab bar. */
 /**
  * SETTINGS > HOME TAB: CARDS (each SHOWN / HIDDEN, MOVE UP / DOWN, from one pick-list; the shown ones first, in their
- * order) and SHORTCUTS (six places, each a pick-list of the tabs, or EMPTY), RESET TO DEFAULTS.
+ * order) and SHORTCUTS (a place each, a pick-list of the QUICK MENU's actions and the tabs, or EMPTY), RESET TO DEFAULTS.
  */
 private fun homeTabRows(s: CompanionSettings, available: List<String>, changed: () -> Unit, select: (Selector) -> Unit): List<SettingRow> {
     val home = com.pokedaisy.app.companion.HomeTab
@@ -678,14 +692,26 @@ private fun homeTabRows(s: CompanionSettings, available: List<String>, changed: 
         }
     }
     val places = home.places(s.homeShortcuts)
-    val targets = home.shortcutTargets
+    // The actions by their English names (the rows translate them), the tabs by the game's own words.
+    val actions = s.quickMenuSupportedActions
+    val label = { id: String -> home.actionOf(id)?.label ?: companionTabLabel(id) }
     val shortcuts = places.mapIndexed { i, id ->
-        SettingRow(tr("SHORTCUT {0}", i + 1), if (id.isEmpty()) tk("EMPTY") else if (id in available) companionTabLabel(id) else tk("N/A")) {
-            // Mystery Dungeon's own tabs only where the game has them, as in TAB BAR.
-            val labels = targets.filter { (it != "DUNGEON" && it != "JOBS") || it in available }.associateBy { companionTabLabel(it) }
-            select(Selector(tr("SHORTCUT {0}", i + 1), listOf(tk("EMPTY")) + labels.keys, if (id.isEmpty()) tk("EMPTY") else companionTabLabel(id)) { pick ->
+        val action = home.actionOf(id)
+        val here = if (action != null) action in actions else id in available
+        SettingRow(
+            tr("SHORTCUT {0}", i + 1), if (id.isEmpty()) tk("EMPTY") else if (here) label(id) else tk("N/A"),
+            labelBadge = if (i == 0) NewFeatures.badge(NewFeatures.HOME_ACTIONS) else null,
+        ) {
+            // Mystery Dungeon's own tabs only where the game has them, as in TAB BAR; the actions this device's quick menu has.
+            val labels = home.shortcutTargets.filter { t ->
+                home.actionOf(t)?.let { it in actions } ?: ((t != "DUNGEON" && t != "JOBS") || t in available)
+            }.associateBy(label)
+            select(Selector(
+                tr("SHORTCUT {0}", i + 1), listOf(tk("EMPTY")) + labels.keys, if (id.isEmpty()) tk("EMPTY") else label(id),
+                icon = { l -> labels[l]?.let { t -> { ShortcutIcon(t, Modifier.size(rememberGbaTextMetrics(1f).u * 16)) } } },
+            ) { pick ->
                 val to = labels[pick].orEmpty()
-                // A tab already in another place moves here (each tab once).
+                // One already in another place moves here (each once).
                 s.setHomeShortcuts(places.mapIndexed { j, old -> if (j == i) to else if (to.isNotEmpty() && old == to) "" else old })
                 changed()
             })
@@ -1656,7 +1682,7 @@ private fun homeRows(
         // HOME's cards and shortcuts (docs/plans/companion-home.md).
         SettingRow(
             tk("HOME TAB"), tr("{0} CARDS", com.pokedaisy.app.companion.HomeTab.cards(s.homeCards).size), opensPage = true, setting = SharedSetting.HOME_TAB,
-            labelBadge = NewFeatures.badge(NewFeatures.HOME_TAB), subtitle = "Its cards and shortcuts",
+            labelBadge = NewFeatures.badge(NewFeatures.HOME_ACTIONS) ?: NewFeatures.badge(NewFeatures.HOME_TAB), subtitle = "Its cards and shortcuts",
         ) { navigate(Page.HOME_TAB) }.takeIf { com.pokedaisy.app.companion.FlaggedFeatures.homeTab },
         // The game's menu click on every companion button.
         SettingRow(tk("CLICK SOUND"), onOff(s.clickSound), setting = SharedSetting.CLICK_SOUND, labelBadge = s.clickSoundBadge) { s.setClickSound(!s.clickSound); changed() },

@@ -464,9 +464,9 @@ fun DrawScope.drawTwoTone(top: Color, low: Color, line: Float, paint: DrawScope.
 /**
  * A one-line label wider than its room drawn narrower instead of cut short: its letters lose whole font pixels of width
  * (4 wide -> 3 -> 2 -> 1, the height kept, like [FittedGbaText]), centred. A plain layout, so a row measuring its
- * children's intrinsic sizes (the tab bar) can hold it.
+ * children's intrinsic sizes (the tab bar) can hold it. [start]: at the start of its room instead (a name beside an icon).
  */
-internal fun Modifier.narrowToFit(m: GbaTextMetrics): Modifier = layout { measurable, constraints ->
+internal fun Modifier.narrowToFit(m: GbaTextMetrics, start: Boolean = false): Modifier = layout { measurable, constraints ->
     val p = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
     val room = constraints.maxWidth
     val scale = if (p.width <= room) 1f else {
@@ -482,7 +482,8 @@ internal fun Modifier.narrowToFit(m: GbaTextMetrics): Modifier = layout { measur
     val tall = if (com.pokedaisy.app.companion.ui.theme.AppFonts.current.pixel) 1f else maxOf(scale, SMOOTH_SHRINK)
     val w = minOf(p.width, room).coerceAtLeast(constraints.minWidth)
     layout(w, p.height) {
-        p.placeWithLayer((w - p.width) / 2, 0) {
+        p.placeWithLayer(if (start) 0 else (w - p.width) / 2, 0) {
+            if (start) transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
             scaleX = scale
             scaleY = tall
         }

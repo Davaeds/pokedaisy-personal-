@@ -463,7 +463,7 @@ user's call, 2026-11-28), which also makes the Library ask about CUSTOMIZE once 
 `CompanionSkins.MODERN`, everywhere (a 3DS game's own smooth skin still wins in game on GAME COLORS; in RETRO it gives way to the pixel menus in its colour, and on MY THEME its backdrop and party colours go too, `CompanionSkins.n3dsOwnLook`, 2026-11-29): smooth corners `radiusScale`d, hairline frames
 (`frameScale` in `inPx`), soft drop shadows (`drawSoftShadow`), no text shadows, `AppFont.MODERN` (Nunito 500 / 600 / 800, OFL,
 cut to Latin; put on with the view, RETRO's font kept in `Prefs.appFontRetro`), bold = the font's weight. Its own pieces where a screen
-draws its own: `ModernLook.kt` (`modernView`, `ModernBackdrop`, `ModernPartySlot`, HP bar, status chip; the party after Sword / Shield's screen, 2026-11-20: `PartyGrid` in MODERN lays the six out as a column of pills on the accent's slanted band (a short companion or a narrow one: two columns of three, no stage, each pill's level beside its HP bar), `drawModernPartyWindow`, the cursor's pill dark with a chevron, and `ModernPartyStage` beside them - the cursor's front picture from `LocalPartyDex`, its types - past `MODERN_STAGE_ASPECT`; tags on a pill's top edge, `modernBadgeRoom`), `ModernIcons.kt` (`ModernGlyph`:
+draws its own: `ModernLook.kt` (`modernView`, `ModernBackdrop` - its light page about 88% light in the theme's / game's hue, so white cards stand out: the user's call, 2026-12-17 -, `ModernPartySlot`, HP bar, status chip; the party after Sword / Shield's screen, 2026-11-20: `PartyGrid` in MODERN lays the six out as a column of pills on the accent's slanted band (a short companion or a narrow one: two columns of three, no stage, each pill's level beside its HP bar), `drawModernPartyWindow`, the cursor's pill dark with a chevron, and `ModernPartyStage` beside them - the cursor's front picture from `LocalPartyDex`, its types - past `MODERN_STAGE_ASPECT`; tags on a pill's top edge, `modernBadgeRoom`), `ModernIcons.kt` (`ModernGlyph`:
 our own drawings, a glyph or a gradient tile; `forPixel` swaps `PixelIcon` / `ShadowedPixelIcon`'s one-colour drawings), the library's
 pills, rail, header icons, covers (`CategoryArt`), tags (`GameTagBox`), `PlatinumButton` / `ButtonLabel`, the bag (`ModernBag`). The game's
 own art stays (region map, card, icons). **MODERN's buttons** (`ModernButtons.kt`, 2026-12-17, the user's design over many rounds, after the 3DS games' capsules): a thin
@@ -685,10 +685,14 @@ and a done flag, their shape on the record; Rhythm's three lists under the game'
 `gen_gamedata.py --new-schema gen3_missions`, set its three list fields back to long_list / int_list (it writes ref). Elite Redux has the quest menu's code but no way to open it: no tab. Another game: a `MissionTable` layout of its own.
 **HOME tab** (2026-11-24, 1.7.0, `docs/plans/companion-home.md`; NEW tag `HOME_TAB`): the first tab for everyone, a house icon chip
 counted in the bar's five (`Prefs.companionTabs` puts it first on an older pick once, the last tab going under MORE; hideable in TAB BAR);
-the companion opens on the bar's first tab (`initialTab` ""). A status bar along its top (`GameStatusBar`: the game, money, the clock, the battery; left out while STATUS BAR is on COMPANION), cards (`HomeCard`: PARTY, MAP, TRAINER) and six shortcuts (tab ids)
-from SETTINGS > HOME TAB (`Prefs.homeCards` / `homeShortcuts`, shared by every game). `HomeLayouts` (pure, `HomeLayoutTest` over every
+the companion opens on the bar's first tab (`initialTab` ""). A status bar along its top (`GameStatusBar`: the game, money, the clock, the battery; left out while STATUS BAR is on COMPANION), cards (`HomeCard`: PARTY, MAP, TRAINER) and eight shortcuts
+from SETTINGS > HOME TAB, which EDIT at the strip's end opens (`Prefs.homeCards` / `homeShortcuts`, shared by every game). `HomeLayouts` (pure, `HomeLayoutTest` over every
 companion size) picks COMPACT / STANDARD / WIDE / TALL from the tab's room in GBA pixels and drops a card that doesn't fit rather than
 scroll; `HomeScreen` draws it from the menus' pieces, the map through the HUD's `MiniMapPicture`. BACK from a tab HOME opened returns to HOME.
+**Round two** (2026-12-17, the user's calls; NEW tag `HOME_ACTIONS`): the party is always six rows, one Pokémon each (`HomeLayouts.Row`: THREE / TWO / LINE / SLIM, the least
+important left out first, never a squeezed name; in MODERN a card each with a gap, in RETRO one ruled window); a shortcut is a tab id or a QUICK MENU action (`HomeTab.idOf`: `QUICK.PC`), run by the menu's own
+`QuickActions` on HOME's notices (`HomeShortcuts.kt`, `QuickActions.on`), never a second copy of one; PC, WILD and FF come first by default, and a
+player still on the old default gets the new one (`HomeTab.savedShortcuts`). In MODERN an action has a `ModernGlyph` (a new `QuickAction`: one there too).
 A new card: its `HomeCard`, its heights in `HomeLayouts.cardHeight`, its content in `HomeScreen`, the manual's HOME section.
 **Tab bar + GUIDE**: at most 5 tabs sit next to the SETTINGS gear (`MAX_BAR_TABS`); the
 player picks them in SETTINGS > TAB BAR (`Prefs.companionTabs`, shared by every game — only

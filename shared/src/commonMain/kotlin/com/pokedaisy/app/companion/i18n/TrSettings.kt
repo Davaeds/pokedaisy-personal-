@@ -986,6 +986,7 @@ internal val trSettings: Map<String, Tr> = mapOf(
     "TURBO B" to Tr(ja = "れんしゃ B", fr = "TURBO B", de = "TURBO B", it = "TURBO B", es = "TURBO B", br = "TURBO B", pt = "TURBO B", ko = "터보 B", zh = "连发 B"),
     "MENU" to Tr(ja = "メニュー", fr = "MENU", de = "MENÜ", it = "MENU", es = "MENÚ", br = "MENU", pt = "MENU", ko = "메뉴", zh = "菜单"),
     "X-LARGE" to Tr(ja = "とても おおきい", fr = "TRÈS GRAND", de = "SEHR GROSS", it = "MOLTO GRANDE", es = "MUY GRANDE", br = "MUITO GRANDE", pt = "MUITO GRANDE", ko = "아주 크게", zh = "超大"),
+    "EDIT" to Tr(ja = "かえる", fr = "MODIFIER", de = "ÄNDERN", it = "MODIFICA", es = "EDITAR", br = "EDITAR", pt = "EDITAR", ko = "편집", zh = "编辑"),
     "EDIT LAYOUT" to Tr(ja = "はいちを かえる", fr = "MODIFIER", de = "LAYOUT ÄNDERN", it = "MODIFICA LAYOUT", es = "EDITAR DISEÑO", br = "EDITAR LAYOUT", pt = "EDITAR DISPOSIÇÃO", ko = "배치 편집", zh = "编辑布局"),
     "EDIT LAYOUT: UPRIGHT" to Tr(ja = "はいち: たて", fr = "DISPOSITION : VERTICAL", de = "LAYOUT: HOCHKANT", it = "LAYOUT: IN VERTICALE", es = "DISEÑO: VERTICAL", br = "LAYOUT: EM PÉ", pt = "DISPOSIÇÃO: VERTICAL", ko = "배치 편집: 세로", zh = "编辑布局：竖持"),
     "EDIT LAYOUT: SIDEWAYS" to Tr(ja = "はいち: よこ", fr = "DISPOSITION : HORIZONTAL", de = "LAYOUT: QUER", it = "LAYOUT: IN ORIZZONTALE", es = "DISEÑO: HORIZONTAL", br = "LAYOUT: DEITADO", pt = "DISPOSIÇÃO: HORIZONTAL", ko = "배치 편집: 가로", zh = "编辑布局：横持"),

@@ -682,9 +682,36 @@ fun companion(
         CompanionScreen(
             sv, FakeSlots(), FakeSettings(hints, initialTabs = barTabs, oneTap = oneTap, expandOffer = expandOffer, expand = expand, battleFocus = battleFocus, coop = coop, coopPairList = coopPairList, lock = lock, style = style, dsperate = dsperate, n3ds = n3ds), FakeBattleInput(busy), initialTab = tab,
             initialMonIndex = mon, initialCardBack = cardBack, back = back, keys = keys, initialSettingsRow = settingsRow, itemUse = if (items) PreviewItemUse(sv.party, bagFull, partyStorage, pcItems) else null, fly = fly,
+            quickActions = PreviewQuick(),
         )
     }
     content
+}
+
+/** HOME's shortcuts that run a QUICK MENU action: the switches flip, the rest does nothing (two screens: no COMPANION). */
+class PreviewQuick : com.pokedaisy.app.companion.ui.QuickActions {
+    private var wild = 100
+    private var ff = false
+    override fun offered(action: com.pokedaisy.app.companion.QuickAction) =
+        action != com.pokedaisy.app.companion.QuickAction.COMPANION && action != com.pokedaisy.app.companion.QuickAction.TOUCH_SCREEN
+    override fun run(action: com.pokedaisy.app.companion.QuickAction) {
+        if (action == com.pokedaisy.app.companion.QuickAction.WILD) wild = 100 - wild
+        if (action == com.pokedaisy.app.companion.QuickAction.FF) ff = !ff
+    }
+    override fun wildEncounters() = wild
+    override fun fastForward() = ff
+}
+
+/** HOME's party in every state a row can show: healthy, hurt with a status, fainted, an Egg, two empty places. */
+fun homeStates(): SnapshotView = realSnapshot().let { s ->
+    val p = s.party
+    s.copy(party = listOf(
+        p[0].copy(heldItemId = 13, genderSymbol = com.pokedaisy.app.companion.data.GENDER_SYMBOL_MALE),
+        p[1].copy(hp = p[1].maxHp / 3, status = "PSN", nickname = "WWWWWWWWWW", heldItemId = 200),
+        p[2].copy(hp = 0, status = ""),
+        p[0].copy(isEgg = true, name = "EGG", nickname = null),
+        p[3].copy(hp = p[3].maxHp / 2, status = "SLP"),
+    ))
 }
 
 /** The preview party with personalities (the POKéMON CENTER's button needs one to check it against). */
@@ -2560,10 +2587,28 @@ fun main(args: Array<String>) {
         Shot("$g-home-settings", bw, bh, bd, companion("SETTINGS", settingsRow = "HOME TAB")) {
             onAllNodesWithText("HOME TAB", ignoreCase = true).onFirst().performClick()
         },
-        Shot("$g-home-settings-card", bw, bh, bd, companion("SETTINGS", settingsRow = "HOME TAB")) {
-            onAllNodesWithText("HOME TAB", ignoreCase = true).onFirst().performClick()
+        Shot("$g-home-settings-card", bw, bh, bd, companion("HOME")) {
+            onNodeWithTag("home-edit").performClick()
             waitForIdle()
-            onAllNodesWithText("CLOCK AND BATTERY", ignoreCase = true).onFirst().performClick()
+            onAllNodesWithText("TRAINER", ignoreCase = true).onFirst().performClick()
+        },
+        // A shortcut's pick-list: the QUICK MENU's actions, then the tabs.
+        Shot("$g-home-settings-shortcut", bw, bh, bd, companion("HOME")) {
+            onNodeWithTag("home-edit").performClick()
+            waitForIdle()
+            onAllNodesWithText("SHORTCUT 2", ignoreCase = true).onFirst().performClick()
+        },
+        // Statuses, a held item, a fainted one, an Egg and empty places; FF tapped on, WILD ENCOUNTERS off.
+        Shot("$g-home-states", bw, bh, bd, companion("HOME", snap = ::homeStates)) {
+            onNodeWithTag("home-QUICK.FF").performClick()
+            onNodeWithTag("home-QUICK.WILD").performClick()
+        },
+        // EDIT opens SETTINGS > HOME TAB; BACK from it is HOME.
+        Shot("$g-home-edit", bw, bh, bd, companion("HOME")) { onNodeWithTag("home-edit").performClick() },
+        Shot("$g-home-edit-back", bw, bh, bd, companion("HOME")) {
+            onNodeWithTag("home-edit").performClick()
+            waitForIdle()
+            runOnIdle { previewBack.back() }
         },
         Shot("$g-party", bw, bh, bd, companion("PARTY")),
         // MY LOOK's picture behind the companion (COMPANION BACKGROUND), in place of the game's backdrop.

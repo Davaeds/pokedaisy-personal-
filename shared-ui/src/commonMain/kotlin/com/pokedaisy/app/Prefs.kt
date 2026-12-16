@@ -1068,11 +1068,13 @@ class Prefs(
             ?: com.pokedaisy.app.companion.HomeTab.DEFAULT_CARDS
         set(v) = p.edit().putString("home_cards", v.joinToString(",")).apply()
 
-    /** HOME's six shortcut places (tab ids, "" = an empty place). */
+    /** HOME's shortcut places (tab ids or [com.pokedaisy.app.companion.HomeTab.idOf]'s, "" = an empty place).
+     * `home_shortcuts_actions`: saved by a build whose shortcuts can be actions ([com.pokedaisy.app.companion.HomeTab.savedShortcuts]). */
     var homeShortcuts: List<String>
-        get() = p.getString("home_shortcuts", null)?.split(",")
-            ?: com.pokedaisy.app.companion.HomeTab.DEFAULT_SHORTCUTS
-        set(v) = p.edit().putString("home_shortcuts", v.joinToString(",")).apply()
+        get() = com.pokedaisy.app.companion.HomeTab.savedShortcuts(
+            p.getString("home_shortcuts", null)?.split(","), p.getBoolean("home_shortcuts_actions", false),
+        )
+        set(v) = p.edit().putString("home_shortcuts", v.joinToString(",")).putBoolean("home_shortcuts_actions", true).apply()
 
     /** Games whose GUIDE notice ("written with AI help, may be wrong") was accepted. */
     fun guideNoticeAccepted(game: String): Boolean = game in guideNoticeGames()
