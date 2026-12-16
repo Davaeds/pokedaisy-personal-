@@ -2357,6 +2357,52 @@ static bool inBattleScreen(void) {
 /** Which of the strips' ways the last frame's battle took past the edges (PK_WIDE_BATTLE_*), for mgba_dump's `wideinfo`. */
 static int lastBattleWays;
 
+/** The frame's row [y] (its first or last) where a sprite touches the picture's edge: [out] gets BG3's own colour there,
+ * [has] 1. The rows past the picture go on with that row's pixels, and a Pokemon jumping off the top was drawn on as
+ * stripes to the top of the screen (two players' reports, 1.7.x). Where BG3 shows nothing, the row's pixel stays. */
+static void battleUnderSprites(int y, uint32_t* out, uint8_t* has, uint32_t alpha) {
+    const uint8_t* vram = (const uint8_t*) G->video.vram;
+    memset(has, 0, PK_WIDE_W);
+    useLine(y);
+    if (!(G->memory.io[0] & 0x1000) || !(G->memory.io[0] & 0x40)) return;
+    bool many = lineIoFrames > 1 && lineOamN;
+    const uint16_t* oam = many ? lineOamBuf[lineOamOf[y]] : G->video.oam.raw;
+    for (int k = 0; k < 128; k++) {
+        uint16_t a0 = oam[k * 4], a1 = oam[k * 4 + 1], a2 = oam[k * 4 + 2];
+        int rot = (a0 >> 8) & 3, mode = (a0 >> 10) & 3, shape = a0 >> 14, size = a1 >> 14;
+        if (rot == 2 || mode == 2 || shape > 2 || (a0 & 0x2000)) continue;
+        int sw = OBJ_DIMS[shape][size][0], sh = OBJ_DIMS[shape][size][1];
+        int bw = rot == 3 ? 2 * sw : sw, bh = rot == 3 ? 2 * sh : sh;
+        int ox = a1 & 0x1FF, oy = a0 & 0xFF, tile = a2 & 0x3FF, m = (a1 >> 9) & 31;
+        if (ox >= 512 - 128) ox -= 512;
+        if (oy >= PK_WIDE_H) oy -= 256;
+        int yy = y - oy;
+        if (yy < 0 || yy >= bh) continue;
+        int pa = (int16_t) oam[(4 * m) * 4 + 3], pb = (int16_t) oam[(4 * m + 1) * 4 + 3];
+        int pc = (int16_t) oam[(4 * m + 2) * 4 + 3], pd = (int16_t) oam[(4 * m + 3) * 4 + 3];
+        for (int xx = 0; xx < bw; xx++) {
+            int X = ox + xx, px, py;
+            if (X < 0 || X >= PK_WIDE_W || has[X] || !(windowLayers(X, y) & 0x10)) continue;
+            if (rot & 1) {
+                px = (pa * (xx - bw / 2) + pb * (yy - bh / 2) + (sw << 7)) >> 8;
+                py = (pc * (xx - bw / 2) + pd * (yy - bh / 2) + (sh << 7)) >> 8;
+                if (px < 0 || px >= sw || py < 0 || py >= sh) continue;
+            } else {
+                px = a1 & 0x1000 ? sw - 1 - xx : xx;
+                py = a1 & 0x2000 ? sh - 1 - yy : yy;
+            }
+            int t = tile + (py / 8) * (sw / 8) + px / 8;
+            uint8_t v = vram[0x10000 + ((uint32_t) (t * 32 + (py & 7) * 4 + (px & 7) / 2) & 0x7FFF)];
+            if (!(px & 1 ? v >> 4 : v & 15)) continue;
+            int pal = 0, wl = windowLayers(X, y), ci = (io(0) & 0x0800) && (wl & 8) ? bgPixel(3, X, y, &pal) : 0;
+            if (!ci) continue;
+            uint32_t c = color(P[pal + ci], alpha);
+            out[X] = wl & 0x20 ? brightness(c, 3) : c;
+            has[X] = 1;
+        }
+    }
+}
+
 /** The battle screen's rectangle [x0, x1) x [y0, y1) (screen coordinates, past the edges allowed) into dst; `hole`
  * marks pixels with nothing drawn (BG3 transparent or windowed out, no sprite; above and below the screen, all). */
 static void drawBattleRegion(int x0, int y0, int x1, int y1, bool skipFrame, uint32_t* dst, int stride, uint32_t alpha) {
@@ -2370,16 +2416,23 @@ static void drawBattleRegion(int x0, int y0, int x1, int y1, bool skipFrame, uin
     if (x0 < 0 || x1 > PK_WIDE_W)
         lastBattleWays |= PK_WIDE_BATTLE_DRAWN | (offBg3 ? PK_WIDE_BATTLE_OFF_BG3 : 0)
             | (broken[0] ? PK_WIDE_BATTLE_BROKEN_LEFT : 0) | (broken[1] ? PK_WIDE_BATTLE_BROKEN_RIGHT : 0);
+    uint32_t under[2][PK_WIDE_W];   // the first and last row's backdrop where a sprite touches them
+    uint8_t underHas[2][PK_WIDE_W];
+    if (y0 < 0) battleUnderSprites(0, under[0], underHas[0], alpha);
+    if (y1 > PK_WIDE_H) battleUnderSprites(PK_WIDE_H - 1, under[1], underHas[1], alpha);
     for (int j = 0; j < h; j++) {
         int y = y0 + j;
         if (y < 0 || y >= PK_WIDE_H) {
+            int e = y >= 0;
             for (int x = 0; x < w; x++) {
-                dst[j * stride + x] = alpha;
+                int cx = clampi(x0 + x, 0, PK_WIDE_W - 1);
+                bool own = underHas[e][cx];
+                dst[j * stride + x] = own ? under[e][cx] : alpha;
                 prioBuf[j][x] = 4;
                 layerBuf[j][x] = 5;
                 below[j][x] = alpha;
                 takenBuf[j][x] = 1;
-                holeBuf[j][x] = 1;
+                holeBuf[j][x] = !own;
             }
             continue;
         }

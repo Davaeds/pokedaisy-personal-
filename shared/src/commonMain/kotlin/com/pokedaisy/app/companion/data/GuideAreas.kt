@@ -40,7 +40,7 @@ private fun rawAreas(guide: GuideId): List<String> = when (guide) {
     // Keyed by landmark (the map section the companion names: gen2Landmark); trades' flags are wTradeFlags bits.
     GuideId.POLISHED_CRYSTAL -> GUIDE_AREAS_POLISHED_CRYSTAL_RAW
     // Ruby and Sapphire share their maps (pokeruby builds both from one tree).
-    GuideId.RUBY, GuideId.SAPPHIRE -> GUIDE_AREAS_RUBY_SAPPHIRE_RAW
+    GuideId.RUBY, GuideId.SAPPHIRE, GuideId.ROYAL_SAPPHIRE -> GUIDE_AREAS_RUBY_SAPPHIRE_RAW
     GuideId.HEART_AND_SOUL -> GUIDE_AREAS_HEART_AND_SOUL_RAW
     GuideId.UNBOUND -> GUIDE_AREAS_UNBOUND_RAW
     GuideId.RADICAL_RED -> GUIDE_AREAS_RADICAL_RED_RAW

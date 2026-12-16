@@ -49,7 +49,12 @@ data class DsBox(val left: Int, val top: Int, val right: Int, val bottom: Int) {
 }
 
 /** Where the top screen (the game) and the touch screen go: [touch] null = not on screen (it floats in when wanted). */
-data class DsArrangement(val top: DsBox, val touch: DsBox?)
+data class DsArrangement(val top: DsBox, val touch: DsBox?) {
+    /** The empty corner over a touch screen that sits beside the game lower than its top (LARGE + SMALL), or null: the HUD's
+     * minimap and party go there where they fit, off the game (a player's idea, 2026-12-16). */
+    val room: DsBox? get() = touch?.takeIf { it.left >= top.right && it.top > top.top }
+        ?.let { DsBox(top.right, top.top, it.right, it.top) }
+}
 
 object DsLayouts {
     /** A DS screen's shape (256 x 192). */

@@ -133,6 +133,8 @@ object ShinyHunts {
                 Found(mon.shownName, next.count, phase = true)
             }
         }
+        // A state loaded in front of a shiny already logged: not logged twice, but held as before.
+        if (counter.sameShinyStays && s.inBattle) shinyBattle = true
         if (step.repeat && found == null) found = Found((s.battleOpponent.firstOrNull() ?: s.party.lastOrNull())?.shownName.orEmpty(), next.count, phase = false, repeat = true)
         if (next != h) store(logState.value.with(next))
         found

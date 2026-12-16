@@ -180,7 +180,7 @@ class WiiGameActivity : ComponentActivity() {
         })
         if (com.pokedaisy.app.BuildConfig.DEBUG) registerDebugInput()
         // The disc's name and a spinner until Dolphin draws (a disc takes a few seconds to boot).
-        startCover.show(runCatching { com.pokedaisy.app.GameTitles.label(this, com.pokedaisy.app.Prefs(this), disc) }.getOrNull()) {
+        startCover.show(runCatching { com.pokedaisy.app.GameTitles.label(this, com.pokedaisy.app.Prefs(this), disc) }.getOrNull(), disc) {
             if (running) runCatching { WiiNative.frames() }.getOrDefault(0L) else 0L
         }
         start(disc)

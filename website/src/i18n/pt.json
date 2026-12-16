@@ -485,5 +485,9 @@
   "You already voted for this game from this address.": "Já votou neste jogo a partir deste endereço.",
   "The games you want next": "Os jogos que quer a seguir",
   "The games players ask PokeDaisy to support most. Upvote the ones you want, no account needed.": "Os jogos que os jogadores mais pedem para o PokeDaisy. Vote nos que quer, sem conta.",
-  "The games players ask for most, counted here, on the request form, Discord, GitHub, GitLab and Reddit. Upvote the ones you want: no account needed, one vote per game. Not on the list? <a href=\"{ask}\">Ask for it</a>.": "Os jogos mais pedidos pelos jogadores, contados aqui, no formulário, no Discord, GitHub, GitLab e Reddit. Vote nos que quer: sem conta, um voto por jogo. Não está na lista? <a href=\"{ask}\">Peça</a>."
+  "The games players ask for most, counted here, on the request form, Discord, GitHub, GitLab and Reddit. Upvote the ones you want: no account needed, one vote per game. Not on the list? <a href=\"{ask}\">Ask for it</a>.": "Os jogos mais pedidos pelos jogadores, contados aqui, no formulário, no Discord, GitHub, GitLab e Reddit. Vote nos que quer: sem conta, um voto por jogo. Não está na lista? <a href=\"{ask}\">Peça</a>.",
+  "A wild 404 appeared!": "Apareceu um 404 selvagem!",
+  "There's no page at this address. It may have moved, or the link has a typo.": "Não há nenhuma página neste endereço. Pode ter mudado de sítio, ou a ligação tem um erro.",
+  "Page not found": "Página não encontrada",
+  "HOME": "INÍCIO"
 }

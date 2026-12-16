@@ -303,7 +303,10 @@ static bool decode(const struct pd_game* g, int species, bool shiny, uint32_t* o
 static const struct icon* icon_for(const struct pd_game* g, int species, bool shiny) {
     unsigned rom = pd_rom_id(g);
     for (int i = 0; i < CACHE; i++) {
-        if (cache[i].species == species && cache[i].shiny == shiny && cache[i].rom == rom) return &cache[i];
+        if (cache[i].species == species && cache[i].shiny == shiny && cache[i].rom == rom) {
+            // No shiny colours found the first time: the normal icon then, and every time after.
+            return cache[i].ok || !shiny ? &cache[i] : icon_for(g, species, false);
+        }
     }
     struct icon* e = &cache[nextSlot];
     nextSlot = (nextSlot + 1) % CACHE;

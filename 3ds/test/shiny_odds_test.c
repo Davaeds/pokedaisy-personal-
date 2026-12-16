@@ -1,5 +1,6 @@
 // SHINY ODDS' roller (pd_shiny_odds.c) over a GBA memory of its own: wild foes, and the starters and gifts' watch (the
 // app's ShinyOdds.Roller / GiftWatch rules). make -C 3ds test-shiny-odds
+#include "../core/pd_icon.h"
 #include "../core/pd_save.h"
 #include "../core/pd_shiny_odds.h"
 #include <assert.h>
@@ -68,7 +69,29 @@ static int run(struct pd_shiny_roller* r, const struct pd_shiny_target* t, int f
     return n;
 }
 
+// A shiny's party icon where no shiny colours are known (Seaglass): the normal icon, on every draw, not the first alone.
+static void shiny_icon_falls_back(void) {
+    static uint8_t rom[0x1000];
+    const uint32_t table = 0x08000100u, idx = 0x08000200u, pals = 0x08000300u, tiles = 0x08000400u, colours = 0x08000800u;
+    for (int sp = 0; sp < 4; sp++) memcpy(rom + 0x100 + sp * 4, &tiles, 4);
+    memcpy(rom + 0x300, &colours, 4);
+    memset(rom + 0x400, 0x11, 16 * 32);
+    rom[0x802] = 0x1F;  // colour 1: red
+    (void)idx;
+    static struct pd_config cfg;
+    cfg.monIconTable = table, cfg.monIconPaletteIndices = idx, cfg.monIconPaletteTable = pals;
+    static struct pd_game g;
+    g.cfg = &cfg, g.rom = rom, g.romSize = sizeof rom, g.loadId = 77;
+    const uint32_t* plain = pd_mon_icon_pixels(&g, 3, false);
+    assert(plain && plain[0] == 0xFF0000u);
+    for (int i = 0; i < 3; i++) {
+        const uint32_t* px = pd_mon_icon_pixels(&g, 3, true);
+        assert(px && px[0] == 0xFF0000u);
+    }
+}
+
 int main(void) {
+    shiny_icon_falls_back();
     put32(SB1_PTR, SB1);
     put32(SB2_PTR, SB2);
     put32(SB2 + 0x0A, OT);

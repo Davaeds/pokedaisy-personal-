@@ -30,6 +30,8 @@ export async function GET({ site }) {
       return versions.map(([, path]) => url(path, links));
     }),
     ...english.map((path) => url(path)),
+    // English pages of their own.
+    ...['/contact/', '/guides/es-de/', '/guides/iisu/'].map((path) => url(path)),
   ];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${entries.join('\n')}\n</urlset>\n`;
   return new Response(xml, { headers: { 'Content-Type': 'application/xml; charset=utf-8' } });

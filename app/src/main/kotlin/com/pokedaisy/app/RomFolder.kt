@@ -372,17 +372,22 @@ object RomFolder {
     /** Which games the companion supported when the cache was written ([CompanionSupport]'s sets, the retail dumps it
      * takes as retail and the DS carts by code and revision: a ROM it turned away before is checked again - a Black cart
      * linked before Black was supported stayed out of the library). */
-    private val SUPPORTED = "#supported\t" + Integer.toHexString(
+    internal val SUPPORTED_GAMES: List<String> =
         // "pokemon": the cache from before unsupported Pokémon games were listed ([Entry.pokemon]) read again once.
-        (listOf("pokemon") + TelemetrySampler.SUPPORTED_HACK_SHA1S.sorted() + TelemetrySampler.SUPPORTED_GB_SHA1S.sorted() +
+        listOf("pokemon") + TelemetrySampler.SUPPORTED_HACK_SHA1S.sorted() + TelemetrySampler.SUPPORTED_GB_SHA1S.sorted() +
             com.pokedaisy.app.companion.data.RETAIL_DUMPS.map { it.sha1 } +
             TelemetrySampler.NDS_GAMES.map { (code, rev) -> "$code:$rev" }.sorted() +
             com.pokedaisy.app.companion.data.OriginHeartGold.V4_0_3_EN_RC8_SHA1 +
             // Hasep by its table (RomSupportClassifier), so a Hasep ROM turned away before is read again.
             // Boundless Black 2's builds and the search for one the app doesn't know: turned away before, read again.
             com.pokedaisy.app.companion.data.BoundlessBlack2.SUPPORT_STAMP +
-            "hasep:${com.pokedaisy.app.companion.data.HasepSymbols.FORMAT_VERSION}.${com.pokedaisy.app.companion.data.HasepSymbols.LAYOUT_VERSION}").hashCode(),
-    )
+            "hasep:${com.pokedaisy.app.companion.data.HasepSymbols.FORMAT_VERSION}.${com.pokedaisy.app.companion.data.HasepSymbols.LAYOUT_VERSION}" +
+            // The 3DS carts and the Wii's: left out, Ultra Sun kept its NOT SUPPORTED tag after the update that added it
+            // (a player's report, 1.7.2-beta.1).
+            com.pokedaisy.app.n3ds.N3dsCart.SUPPORTED.map { "n3ds:$it" }.sorted() +
+            com.pokedaisy.app.wii.WiiDisc.SUPPORTED.map { "wii:$it" }.sorted()
+
+    private val SUPPORTED = "#supported\t" + Integer.toHexString(SUPPORTED_GAMES.hashCode())
 
     /** Which games were blocked when the cache was written ([com.pokedaisy.app.companion.data.BlockedGames]): a newly
      * blocked game may sit in it as SUPPORTED, so on a change every answer is read again (once, after that update). */

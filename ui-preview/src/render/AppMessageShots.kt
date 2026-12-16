@@ -17,7 +17,7 @@ import com.pokedaisy.app.companion.ui.AppMessage
 fun appMessageShots(w: Int, h: Int, d: Float): List<Shot> = listOf(
     Shot("app-message-game", w, h, d, {
         val c: @Composable () -> Unit = {
-            PreviewGame { Box(Modifier.fillMaxSize()) { AppMessage("Zoom 2x", Modifier.align(Alignment.TopEnd).padding(12.dp)) } }
+            PreviewGame { Box(Modifier.fillMaxSize()) { AppMessage("Fast forward 3x", Modifier.align(Alignment.TopEnd).padding(12.dp), overGame = true) } }
         }
         c
     }),

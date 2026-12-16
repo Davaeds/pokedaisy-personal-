@@ -264,6 +264,7 @@ static int CWMAX = 320, CHMAX = 240; // the largest canvas: what the buffers hol
 static int menuW, menuH;
 static int canvasScale = 1; // integer game-pixel multiplier for the output canvas
 static int panelW, panelH;           // the frontend's screen, 0 = unknown (the canvas option alone then)
+static bool statusHost;              // the frontend draws the status bar (PD_ENV_SET_STATUS_BAR)
 static int baseGW = 240, baseGH = 160; // the game's frame before the first picture
 static uint32_t *cvs;     // the companion's canvas, 0xRRGGBB
 static uint32_t *webPixels; // the companion the web page shows, 0xRRGGBB
@@ -519,8 +520,9 @@ static void draw_game(void) {
   if (!outputBuffer || !gameW || !gameH)
     return;
   if (wideReady) {
-    // The wide view is the canvas's own pixels (wide_window): 1:1, never scaled back up to fill a ZOOM canvas.
-    const int ws = 1;
+    // The wide view is the canvas's own pixels (wide_window): 1:1, never scaled back up to fill a ZOOM canvas, and doubled
+    // with the canvas the open quick menu doubles (it stood at half its size in the middle of it).
+    const int ws = canvasScale;
     int wx = (CW - (int)wideW * ws) / 2, wy = (CH - (int)wideH * ws) / 2;
     side_bars_fill(wx, wy, (int)wideW, (int)wideH, NULL);
     for (unsigned y = 0; y < wideH; y++)
@@ -583,7 +585,7 @@ static void draw_game_fast(void) {
   if (!outputBuffer || !gameW || !gameH)
     return;
   if (wideReady) {
-    const int ws = 1; // wide_window's pixels: 1:1 (ZOOM's canvas is shown smaller by the frontend)
+    const int ws = canvasScale; // wide_window's pixels: 1:1 (ZOOM's canvas is shown smaller by the frontend)
     int wx = (CW - (int)wideW * ws) / 2, wy = (CH - (int)wideH * ws) / 2;
     side_bars_fill(wx, wy, (int)wideW, (int)wideH, out565);
     for (unsigned y = 0; y < wideH; y++) {
@@ -2132,6 +2134,14 @@ static void shiny_hunt_tick(void) {
   quickFf = false;
 }
 
+/* Whether the host's status bar is over the game now. The GBA quick menu leaves it up, so the picture under it doesn't
+ * move as the menu opens; a Game Boy game's takes the whole screen, as the companion does. */
+static bool status_bar_shown(void) {
+  return statusHost && settings.statusBar && haveGame && !companion && !(quickOpen && !PD_BE_IS_GBA());
+}
+/* The screen's height the game's picture has: what the bar leaves of it. */
+static int panel_room_h(void) { return status_bar_shown() ? panelH - pd_status_bar_height(panelH) : panelH; }
+
 /* The status bar's facts for a host that draws it (PD_ENV_SET_STATUS_BAR): the same snapshot the companion and HUD
  * read, sent every frame; the host keeps its own clock and battery. */
 static void send_status_bar(void) {
@@ -2145,7 +2155,7 @@ static void send_status_bar(void) {
     st.place = NULL;
   st.money = snap.money >= 0 ? (int)snap.money : -1;
   st.enabled = settings.statusBar;
-  st.active = haveGame && !companion && !quickOpen;
+  st.active = status_bar_shown();
   realEnv(PD_ENV_SET_STATUS_BAR, &st);
 }
 
@@ -2429,7 +2439,7 @@ static void draw_hud(void) {
   int ax = (CW - (int)gameW * gs) / 2, ay = (CH - (int)gameH * gs) / 2, aw = (int)gameW * gs, ah = (int)gameH * gs;
   bool base = false; // a ZOOM step: the HUD keeps the 1x picture's layout, so the frontend's smaller scale leaves it the same
   if (wideReady) { // the wide view (EXPAND, ZOOM OUT) is what is on screen: anchor to it, not to the centred game picture
-    const int ws = 1; // wide_window's pixels, as draw_game draws them
+    const int ws = canvasScale; // wide_window's pixels, as draw_game draws them
     aw = (int)wideW * ws;
     ah = (int)wideH * ws;
     ax = (CW - aw) / 2;
@@ -2659,23 +2669,25 @@ static void wide_tick(void) {
 
 /* The canvas for a fw x fh game on the panel: the panel over the game's whole scale, one whole scale less per ZOOM step
  * (and one for a kind that isn't EXPAND), so the frontend shows it at exactly that integer scale. EXPAND's window is the
- * whole canvas. */
+ * whole canvas. Under the host's status bar the panel is what the bar leaves: sized for all of it, the picture's last rows
+ * were past the screen's bottom edge. */
 static void canvas_for(int fw, int fh, int kind, int extra, int *w, int *h) {
   int s;
+  const int roomH = kind == CANVAS_MENU ? panelH : panel_room_h();
   if (kind == CANVAS_MENU) {
     // The companion and its menus: the largest whole scale that still leaves them 320x240, the host menu's rule and
     // about the size Android draws its companion at (a font pixel ~1/240-1/270 of the screen's height). Taking it
     // from the game's scale less one drew a 640x480 screen's companion at 1x, everything half its size.
     s = panelW / 320 < panelH / 240 ? panelW / 320 : panelH / 240;
   } else {
-    s = panelW / fw < panelH / fh ? panelW / fw : panelH / fh;
+    s = panelW / fw < roomH / fh ? panelW / fw : roomH / fh;
     if (kind != CANVAS_EXPAND && s > 1)
       s--;
     s -= extra; // ZOOM: each step shows one whole game scale more of the map
   }
   if (s < 1)
     s = 1;
-  int x = panelW / s, y = panelH / s;
+  int x = panelW / s, y = roomH / s;
   *w = x < fw ? fw : x > CANVAS_MAX_W ? CANVAS_MAX_W : x;
   *h = y < fh ? fh : y > CANVAS_MAX_H ? CANVAS_MAX_H : y;
 }
@@ -2683,7 +2695,7 @@ static void canvas_for(int fw, int fh, int kind, int extra, int *w, int *h) {
 /* WINGS' layout for this panel and an fw x fh game. A frontend that doesn't say its screen (no pokedaisy_panel) gets it
  * laid out for a 16:9 1280x720 one, scaled by the frontend as it likes. */
 static void wings_relayout(int fw, int fh) {
-  const int pw = panelW > 0 ? panelW : 1280, ph = panelH > 0 ? panelH : 720;
+  const int pw = panelW > 0 ? panelW : 1280, ph = panelH > 0 ? panel_room_h() : 720;
   if (pw == wingsPw && ph == wingsPh && fw == wingsFw && fh == wingsFh)
     return;
   wingsPw = pw;
@@ -2734,6 +2746,13 @@ static void choose_canvas(void) {
   if (wingsFits) {
     CWMAX = CWMAX > wingsL.w ? CWMAX : wingsL.w;
     CHMAX = CHMAX > wingsL.h ? CHMAX : wingsL.h;
+  }
+  // The same with the status bar on and off: it comes and goes mid-game (STATUS BAR, the companion).
+  struct pd_wings_layout other;
+  const int otherH = status_bar_shown() ? panelH : panelH - pd_status_bar_height(panelH);
+  if (panelH > 0 && pd_wings_layout(panelW, otherH, wingsFw, wingsFh, &other)) {
+    CWMAX = CWMAX > other.w ? CWMAX : other.w;
+    CHMAX = CHMAX > other.h ? CHMAX : other.h;
   }
 }
 
@@ -2806,11 +2825,12 @@ static int zoomStepCount;
 static int zoom_canvas(int fw, int fh, int level, int *w, int *h) {
   if (!panelW || fw <= 0 || fh <= 0)
     return 0;
-  int s = panelW / fw < panelH / fh ? panelW / fw : panelH / fh;
+  const int roomH = panel_room_h();
+  int s = panelW / fw < roomH / fh ? panelW / fw : roomH / fh;
   s -= level;
   if (s < 1)
     return 0;
-  int x = panelW / s, y = panelH / s;
+  int x = panelW / s, y = roomH / s;
   if (x > CANVAS_MAX_W || y > CANVAS_MAX_H || x < fw || y < fh)
     return 0;
   *w = x, *h = y;
@@ -2910,8 +2930,9 @@ static void canvas_update(bool notify) {
   // where that scale is odd (5x on 1280x960) its whole scale fell to 2x and the picture shrank while the menu was open.
   bool shrinks = false;
   if (panelW && w > 0 && h > 0) {
-    int s1 = panelW / w < panelH / h ? panelW / w : panelH / h;
-    int s2 = panelW / (2 * w) < panelH / (2 * h) ? panelW / (2 * w) : panelH / (2 * h);
+    const int roomH = panel_room_h();
+    int s1 = panelW / w < roomH / h ? panelW / w : roomH / h;
+    int s2 = panelW / (2 * w) < roomH / (2 * h) ? panelW / (2 * w) : roomH / (2 * h);
     shrinks = 2 * s2 < s1;
   }
   if (PD_BE_IS_GBA() && !companion && quickOpen && !shrinks && !wingsOn && (w < 320 || h < 240) && w <= CWMAX / 2 && h <= CHMAX / 2) {
@@ -3626,6 +3647,9 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
       compInner = calloc((size_t)CANVAS_MAX_W * CANVAS_MAX_H, sizeof *compInner);
     }
     compTouchWas = compDimHeld = false;
+    struct pd_status_bar bar;
+    memset(&bar, 0, sizeof bar);
+    statusHost = companionHost && realEnv(PD_ENV_SET_STATUS_BAR, &bar);
   }
   {
     struct retro_audio_buffer_status_callback abc = {audio_status_both};
@@ -3876,6 +3900,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   host.wildSupported = wildSwitch || gbf || polishedActions; // WILD ENCOUNTERS, as the quick menu's WILD
   host.hasCoreRows = true; // AUTO-RUN, RUN INDOORS, the game patches, the battle rows, DARK MODE, RESET SETTINGS
   host.hasFontType = true; // FONT TYPE, by DARK MODE
+  host.hasStatusBar = statusHost;
   // The new GAMEPLAY rows and SHINY ALERT's count load after the memset above (anything set before it would be wiped).
   host.repelRefillSupported = itemsOk;
   ballOk = ballOk && itemsOk && battleInputOn; // RemoveBagItem checked by the field items, BAG picked by the battle input
@@ -5281,6 +5306,7 @@ RETRO_API void retro_unload_game(void) {
     realEnv(PD_ENV_SET_COMPANION, &off);
   }
   companionHost = false;
+  statusHost = false;
   free(compPx);
   free(compInner);
   compPx = compInner = NULL;
@@ -5438,7 +5464,8 @@ static void quick_size(int *w, int *h) {
   if (!PD_BE_IS_GBA() || !panelW || !panelH || menuW <= 0 || menuH <= 0)
     return;
   // canvas -> panel and companion -> panel, in 1/1024ths
-  const long fit = (long)panelW * 1024 / CW < (long)panelH * 1024 / CH ? (long)panelW * 1024 / CW : (long)panelH * 1024 / CH;
+  const int roomH = panel_room_h();
+  const long fit = (long)panelW * 1024 / CW < (long)roomH * 1024 / CH ? (long)panelW * 1024 / CW : (long)roomH * 1024 / CH;
   const long unit = (long)panelW * 1024 / menuW < (long)panelH * 1024 / menuH ? (long)panelW * 1024 / menuW : (long)panelH * 1024 / menuH;
   if (fit >= unit) // shown no larger than the companion: 1:1 (scaling up would leave the menu bigger than it)
     return;
