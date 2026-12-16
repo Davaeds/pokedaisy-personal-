@@ -4,5 +4,7 @@ Allow: /
 Disallow: /link/
 Disallow: /cloud/
 Disallow: /admin/
+# Cloudflare's own paths, no pages.
+Disallow: /cdn-cgi/
 
 Sitemap: https://pokedaisy.com/sitemap.xml

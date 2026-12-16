@@ -524,5 +524,9 @@
   "You already voted for this game from this address.": "Von dieser Adresse wurde schon für dieses Spiel abgestimmt.",
   "Your vote didn't go through. Try again in a moment.": "Deine Stimme ist nicht angekommen. Versuch es gleich noch mal.",
   "Your vote was taken back.": "Deine Stimme wurde zurückgenommen.",
-  "{n} requests": "{n} Wünsche"
+  "{n} requests": "{n} Wünsche",
+  "A wild 404 appeared!": "Ein wildes 404 erscheint!",
+  "There's no page at this address. It may have moved, or the link has a typo.": "Unter dieser Adresse gibt es keine Seite. Sie ist vielleicht umgezogen, oder im Link steckt ein Tippfehler.",
+  "Page not found": "Seite nicht gefunden",
+  "HOME": "STARTSEITE"
 }
