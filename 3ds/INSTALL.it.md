@@ -35,7 +35,7 @@ PokeDaisy funziona anche su Nintendo 3DS, come app homebrew: il gioco gira sullo
 `sdmc:/` è il nome che il 3DS dà alla radice della scheda SD: sul tuo computer, `sdmc:/3ds/` è semplicemente la cartella `3ds` della scheda.
 
 > [!TIP]
-> Preferisci avviare PokeDaisy dal menu HOME? Ogni versione ha anche `pokedaisy.cia`. Apri FBI sul 3DS (l'ha installato la configurazione del firmware personalizzato), scegli **Remote Install**, poi **Scan QR Code**, e inquadra il codice sulla pagina della versione. Oppure copia `pokedaisy.cia` sulla scheda SD e installalo dall'elenco **SD** di FBI. I passaggi qui sotto restano gli stessi, e avvii PokeDaisy dalla sua icona nel menu HOME.
+> Preferisci avviare PokeDaisy dal menu HOME? Ogni versione ha anche `pokedaisy.cia`. Apri FBI sul 3DS (l'ha installato la configurazione del firmware personalizzato), scegli **Remote Install**, poi **Scan QR Code**, e inquadra il codice sulla [pagina della versione](https://pokedaisy.com/releases/latest#3ds). Oppure copia `pokedaisy.cia` sulla scheda SD e installalo dall'elenco **SD** di FBI. I passaggi qui sotto restano gli stessi, e avvii PokeDaisy dalla sua icona nel menu HOME.
 
 ## Passo 3: aggiungi i giochi e i salvataggi
 
