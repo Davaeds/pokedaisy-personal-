@@ -108,6 +108,7 @@ static bool open_url(const char *url) {
 #include "library.h"
 #include "pick.h"
 #include "rom_zip.h"
+#include "second_panel.h"
 #include "texture_pack.h"
 #include "zlib.h" // crc32: the GBA core names a ROM's cheat file by it
 #include "shared_save.h"
@@ -164,6 +165,8 @@ static bool hasDualScreen;      // a second screen to use: another display, one 
 static bool handheldFullscreen; // POCKET_FULLSCREEN or non-windowed driver (no desktop window chrome)
 static bool dualStartFull;      // initial fullscreen state for opening/reopening the second screen
 static bool dualBuiltIn;        // the second screen is the device's own: used unless the player turns it off (a monitor waits to be asked)
+static bool panelSecond;        // the second screen is a panel gamescope lends (second_panel.h): it has no window
+static SDL_Surface *panelSurface; // what physRen[1] draws on then
 static int secondDisplay = -1;  // the display the second window goes to; -1: the one the game's window isn't on
 /* One window across both screens (BananaOS shows a 640x960 window on the RG DS's two panels): POCKET_SECOND_SCREEN=below or
  * right splits the window in half. Each half is drawn into a picture of its own with the one renderer, so everything that
@@ -176,6 +179,7 @@ static void split_game(void);
 static void split_second(void);
 static void screens_show(void);
 static void second_show(void);
+static void screen_present(SDL_Renderer *r);
 static void second_size(int *w, int *h);
 static int second_bar(int oh);
 static bool secForced = true; // the second window has to be drawn again (opened, uncovered, a new size)
@@ -896,6 +900,8 @@ static bool fingersRead;
 #ifndef PD_SWITCH
 static bool two_screen_device(void);
 static bool touch_is_second(SDL_TouchID id) {
+  if (panelSecond) // its touches don't come through SDL: these are the first panel's
+    return screens_swapped();
   static struct {
     SDL_TouchID id;
     bool far; // the device's second panel
@@ -971,6 +977,17 @@ static void finger_event(const SDL_TouchFingerEvent *f, Uint32 type) {
     held[second] = false;
 }
 #endif
+/* A panel with no window (second_panel.h): taken late or lost, and its touches. */
+static void panel_events(void) {
+  if (!panelSecond)
+    return;
+  if (second_panel_poll() != (panelSurface != NULL))
+    dual_apply();
+  int x, y;
+  enum panel_touch t;
+  while ((t = second_panel_touch(&x, &y)) != PANEL_TOUCH_NONE)
+    pointer_event(!screens_swapped(), x, y, t == PANEL_TOUCH_DOWN ? PTR_DOWN : t == PANEL_TOUCH_UP ? PTR_UP : PTR_MOVE);
+}
 
 static void events(void) {
   pressed = 0;
@@ -979,6 +996,7 @@ static void events(void) {
   menuMouseDown = menuMouseUp = false;
   menuWheel = 0;
   script_rawkeys();
+  panel_events();
   SDL_Event e;
   while (SDL_PollEvent(&e)) {
     if (e.type == SDL_QUIT)
@@ -1754,7 +1772,7 @@ static void companion_close_key(int ow, SDL_Rect win, int k) {
  * only there is the window's size and place kept. */
 static bool windowedHost;
 static bool dual_active(void) {
-  return hasDualScreen && !hostSet.singleScreen && (splitMode || (physWin[1] && physRen[1]));
+  return hasDualScreen && !hostSet.singleScreen && (splitMode || physRen[1]);
 }
 static bool screens_swapped(void) { return dual_active() && hostSet.swapScreens; }
 static bool window_is_fullscreen(void) {
@@ -4692,7 +4710,7 @@ static void split_draw(void) { // both halves on the window
 }
 static void screens_show(void) { // the game's screen is drawn (with one window, both are)
   if (!splitMode) {
-    SDL_RenderPresent(renderer);
+    screen_present(renderer);
     return;
   }
   split_draw();
@@ -4703,7 +4721,12 @@ static void second_show(void) { // the second screen is drawn
   if (splitMode)
     split_game();
   else
-    SDL_RenderPresent(secRenderer);
+    screen_present(secRenderer);
+}
+static void screen_present(SDL_Renderer *r) {
+  SDL_RenderPresent(r);
+  if (panelSurface && r == physRen[1])
+    second_panel_show(panelSurface->pixels, panelSurface->pitch / 4);
 }
 static void second_size(int *w, int *h) {
   *w = 640, *h = 480;
@@ -8166,9 +8189,29 @@ static void game_textures_free(void) {
 /* The second screen's window. Its name has "Secondary" in it: ROCKNIX's Sway puts such a window on the device's second
  * panel (RG DS, AYN Thor, AYANEO Pocket DS, Retroid Pocket Duo) and turns that panel on; elsewhere it opens on
  * secondDisplay. Its renderer doesn't wait for the refresh: two windows that both waited would halve the frame rate. */
-static void dual_open_second(void) {
-  if (!hasDualScreen || splitMode || physWin[1])
+static void dual_open_panel(void) { // the panel gamescope lends: drawn in memory, then put on it
+  int w = 0, h = 0;
+  if (!second_panel_open(&w, &h))
     return;
+  panelSurface = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888);
+  physRen[1] = panelSurface ? SDL_CreateSoftwareRenderer(panelSurface) : NULL;
+  if (!physRen[1]) {
+    fprintf(stderr, "Dual screen: %s\n", SDL_GetError());
+    SDL_FreeSurface(panelSurface);
+    panelSurface = NULL;
+    panelSecond = hasDualScreen = false;
+    second_panel_close();
+    return;
+  }
+  fprintf(stderr, "Dual screen: the second panel is ready (%dx%d)\n", w, h);
+}
+static void dual_open_second(void) {
+  if (!hasDualScreen || splitMode || physRen[1])
+    return;
+  if (panelSecond) {
+    dual_open_panel();
+    return;
+  }
   const int ndisp = SDL_GetNumVideoDisplays();
   const int other = physWin[0] && SDL_GetWindowDisplayIndex(physWin[0]) == 1 ? 0 : 1;
   const int disp = secondDisplay >= 0 && secondDisplay < ndisp ? secondDisplay : other < ndisp ? other : 0;
@@ -8237,10 +8280,18 @@ static void dual_close_second(void) {
     SDL_DestroyWindow(physWin[1]);
     physWin[1] = NULL;
   }
+  if (panelSurface) {
+    if (second_panel_poll()) // else gamescope took it back, and it's asked for again in a while
+      second_panel_close();
+    SDL_FreeSurface(panelSurface);
+    panelSurface = NULL;
+  }
 }
 static void dual_apply(void) {
+  if (panelSurface && !second_panel_poll()) // gamescope took its panel back
+    dual_close_second();
   const bool wantSecond = hasDualScreen && !hostSet.singleScreen;
-  if (wantSecond && !physWin[1])
+  if (wantSecond && !physRen[1])
     dual_open_second();
   const bool active = dual_active(), swap = screens_swapped() && !splitMode;
   SDL_Window *newGameWin = swap ? physWin[1] : physWin[0];
@@ -8263,6 +8314,8 @@ static void dual_apply(void) {
   fingersRead = active || !windowedHost;
   if (!wantSecond && (physWin[1] || physRen[1]))
     dual_close_second();
+  else if (!wantSecond && panelSecond)
+    second_panel_close(); // still asking for it
   libraryHost.settings = lib_rows_build();
 }
 static void dual_set_single_screen(bool on) {
@@ -8327,6 +8380,10 @@ static void dual_detect(void) {
     hasDualScreen = displays >= 2 || (device && windowedHost);
     dualBuiltIn = hasDualScreen && (device || (handheldFullscreen && alike));
   }
+  // gamescope (ArmadaOS's Game Mode on the Thor) keeps the lower panel to itself and lends it.
+  panelSecond = !splitMode && !(dual && !strcmp(dual, "0")) && second_panel_offered();
+  if (panelSecond)
+    hasDualScreen = dualBuiltIn = true;
 #ifdef PD_SWITCH
   hasDualScreen = dualBuiltIn = false;
   splitMode = SPLIT_NONE;
@@ -8345,7 +8402,7 @@ static void dual_detect(void) {
     hostSet.singleScreen = !dualBuiltIn;
   if (hasDualScreen)
     fprintf(stderr, "Dual screen: %s (%d display%s, single=%d, swap=%d)\n",
-            splitMode ? "one window across both" : device ? "a device with two screens" : "a second display", displays,
+            splitMode ? "one window across both" : panelSecond ? "a panel gamescope lends" : device ? "a device with two screens" : "a second display", displays,
             displays == 1 ? "" : "s", hostSet.singleScreen ? 1 : 0, hostSet.swapScreens ? 1 : 0);
   for (int i = 0; hasDualScreen && i < displays && i < 4; i++) { // for a bug report: which panel is which
     SDL_Rect r = {0};

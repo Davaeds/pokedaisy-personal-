@@ -148,8 +148,10 @@ What to know for each firmware:
 - **RG DS and RG DS Plus:** use the PortMaster build on a firmware that has PortMaster. BananaOS, which starts
   PokeDaisy from its own menu, works too.
 - **ROCKNIX:** the companion's window goes to the lower screen and turns it on.
-- **ArmadaOS:** two screens work in Desktop Mode. Game Mode gives a program one screen only, so there the companion
-  opens over the game.
+- **ArmadaOS:** both Game Mode and Desktop Mode work. In Game Mode PokeDaisy borrows the lower screen from the system
+  while it runs, and whatever was there comes back when you turn on `SINGLE SCREEN` or close PokeDaisy. If the system
+  can't give it up right away, the companion opens over the game and PokeDaisy asks a few more times. Steam's Night Mode
+  doesn't reach the lower screen while PokeDaisy has it.
 
 > [!NOTE]
 > This hasn't been played on the handhelds themselves yet. If a screen stays dark, the two are the wrong way round or
@@ -800,6 +802,8 @@ The program reads a few settings from the environment:
 - `POCKET_SECOND_SCREEN=below` or `right` is for a firmware that joins both screens into one tall or wide picture: the
   game takes the first half and the companion the other.
 - `POCKET_SECOND_TOUCH` is part of the path of the lower screen's touch device in `/sys`, when taps go to the wrong screen.
+- `POCKET_SECOND_TURN=0`, `90`, `180` or `270` turns the lower screen's picture in ArmadaOS's Game Mode, when it's on its
+  side or upside down.
 - `POCKET_ROM_DIRS` adds folders to the game list, separated by colons.
 - `POCKET_SAVE_DIRS` gives each of those folders a save folder for `SHARED SAVES`, in the same order, instead of looking
   in RetroArch's settings. Leave one empty to keep its saves in PokeDaisy.
