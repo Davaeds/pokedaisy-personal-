@@ -123,13 +123,19 @@ object Gen4Dex {
 
     fun levelUp(t: Gen4DexTables, species: Int): List<LevelMove>? = load(t)?.levelUp?.get(species)
 
-    /** [species]' TMs and HMs ("TM06", the move), from the cart's bits and the bag's machine list. */
+    /** [species]' TMs and HMs ("TM06", the move), from the cart's bits and the bag's machine list; on Boundless Black 2
+     * also the machines it added past TM95 that fit ([BoundlessBlack2.Data.fits], their own labels: "TM96", "HM07"). */
     fun machines(t: Gen4DexTables, species: Int): List<TeachMove>? {
         val bits = load(t)?.machines?.get(species) ?: return null
         val moves = t.moves
-        return moves.indices.filter { i -> i / 8 < bits.size && (bits[i / 8].toInt() shr (i % 8)) and 1 != 0 }.map { i ->
+        val retail = moves.indices.filter { i -> i / 8 < bits.size && (bits[i / 8].toInt() shr (i % 8)) and 1 != 0 }.map { i ->
             TeachMove(if (i < t.tmCount) "TM${(i + 1).pad(2)}" else "HM${(i - t.tmCount + 1).pad(2)}", moves[i])
         }
+        val added = if (t.boundless) BoundlessBlack2.data?.let { d ->
+            d.shownMachines.filter { d.fits(it, species) }.sortedWith(compareBy({ it.hm }, { it.number })).map { TeachMove(it.label, it.move) }
+        }.orEmpty() else emptyList()
+        if (added.isEmpty()) return retail
+        return (retail + added).sortedWith(compareBy({ it.label.startsWith("HM") }, { it.label.drop(2).toIntOrNull() ?: 0 }))
     }
 
     private fun pathOf(t: Gen4DexTables): String? = NdsArt.dir?.let { (it / t.pages).toString() }

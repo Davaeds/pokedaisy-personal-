@@ -16,9 +16,11 @@ import okio.Path.Companion.toPath
  * - `nick:SLOT:NAME:SPECIES_NAME`: NICKNAME,
  * - `clone:SRC:PERSONALITY:SPECIES`: slot SRC's Pokémon copied into a new last slot as SPECIES with another personality (a
  *   second Pokémon for `swap` on a save that has one),
- * - `givetm:ITEM:COUNT`: COUNT of TM / HM ITEM into the bag's TM pocket's first free slot,
+ * - `givetm:ITEM:COUNT`: COUNT of TM / HM ITEM into the bag's TM pocket's first free slot (one of Boundless Black 2's
+ *   added machines: its bit, [BoundlessBlack2.Build.ownedMachines]),
  * - `check`: print the party as the companion reads it,
- * - `tms`: each TM / HM in the bag's pocket and the move the app's [MoveLearning.tmMove] says it teaches,
+ * - `tms`: each TM / HM in the bag's pocket (and Boundless Black 2's added machines, [boundlessMachines]) and the move the
+ *   app's [MoveLearning.tmMove] says it teaches,
  * - `relearnable:SLOT`: the moves RELEARN would offer [SLOT] ([relearnableMoves], the cart's pages extracted into `DS_CENTER_ART`).
  * Boundless Black 2 ([BoundlessBlack2]) is read as the app reads it: its build, tables and move records from the cart.
  * Several modes run one after the other, comma separated. The words that changed go to `<dir>/pokes.txt` as nds_dump `poke32` lines.
@@ -101,7 +103,7 @@ class DsCenterLiveTest {
                 // tm:ITEM:MOVE:SLOT:INDEX (the move the machine teaches, its PP the cart's)
                 val (item, move, slot, index) = mode.removePrefix("tm:").split(":").map { it.toInt() }
                 val mon = decodeGen4PartyMon(calls.read(base + slot * size, size), 0, maxSpecies, size)!!
-                val hm = item in 420..427
+                val hm = item in 420..427 || boundless && BoundlessBlack2.data!!.machine(item)?.hm == true
                 println("tm: " + DsTm.use(game, calls, free, item, move, basePp(move) ?: 0, hm, HM_MOVES,
                     slot, mon.personality, index))
             }
@@ -137,6 +139,14 @@ class DsCenterLiveTest {
                 calls.write(countAt, byteArrayOf((n + 1).toByte(), 0, 0, 0))
                 println("clone: slot $n species $species personality %08X".format(pers))
             }
+            mode.startsWith("givetm:") && boundless && BoundlessBlack2.data!!.machine(mode.split(":")[1].toInt()) != null -> {
+                // Boundless Black 2's added machines: their bit (BoundlessBlack2.Build.ownedMachines), never the pocket.
+                val item = mode.split(":")[1].toInt()
+                val i = item - BoundlessBlack2.FIRST_MACHINE_ITEM
+                val at = BoundlessBlack2.data!!.build.ownedMachines + i / 8
+                calls.write(at, byteArrayOf((calls.read(at, 1)[0].toInt() or (1 shl (i % 8))).toByte()))
+                println("givetm: added machine $item (${BoundlessBlack2.data!!.machine(item)!!.label}) bit at 0x${at.toString(16)}")
+            }
             mode.startsWith("givetm:") -> {
                 val (item, n) = mode.removePrefix("givetm:").split(":").map { it.toInt() }
                 val (at, slots) = DsTm.tmPocket(game, calls::read)!!
@@ -153,6 +163,13 @@ class DsCenterLiveTest {
                     val item = u16le(raw, i * 4).takeIf { it != 0 } ?: continue
                     println("tm item $item x${u16le(raw, i * 4 + 2)}: ${MoveLearning.tmLabel(item)} isTm ${MoveLearning.isTm(item)} " +
                         "move ${t?.let { MoveLearning.tmMove(it, item) }} pp ${t?.let { MoveLearning.tmMove(it, item) }?.let(basePp)}")
+                }
+                if (boundless) {
+                    val reader = object : MemoryReader { override fun readCoreMemory(addr: Long, size: Int) = calls.read(addr, size) }
+                    val names = t?.let { MoveLearning.tmMoveNames(it) }.orEmpty()
+                    for (it in boundlessMachines(reader)) println("added machine ${it.itemId} x${it.quantity} pocket ${it.pocket}: " +
+                        "${MoveLearning.tmLabel(it.itemId)} isTm ${MoveLearning.isTm(it.itemId)} move ${t?.let { tt -> MoveLearning.tmMove(tt, it.itemId) }} " +
+                        "name ${names[it.itemId]} pp ${t?.let { tt -> MoveLearning.tmMove(tt, it.itemId) }?.let(basePp)}")
                 }
                 for (s in 0 until records().second) {
                     val mon = decodeGen4PartyMon(calls.read(base + s * size, size), 0, maxSpecies, size) ?: continue

@@ -22,8 +22,8 @@ import okio.Path
  *   National Dex number, its top 2 the party icon's palette (retail's species keep retail's byte table);
  * - [Build.itemIconGaps]: the item ids past retail's last (638) with no icon of their own, sorted; the others' icons follow
  *   retail's in `/a/0/2/5` as (graphics, palette) pairs from member [NEW_ITEM_ICONS], after two for items 534 and 535;
- * - [Build.newMachines]: [Build.machineCount] records (item u16, move u16, then the machine's numbers: two bytes, v1.1.0's
- *   two u16s, [Build.machineStride]) for the machines past TM95.
+ * - [Build.newMachines]: [Build.machineCount] records (item u16, move u16, then the machine's compatibility bit and its
+ *   number, [Build.machineStride]: [Machine.read]) for the machines past TM95.
  * Its DEX is a National Dex of 1,025 (the added species 650 .. 1025: [speciesOf] / [nationalOf]), their pages from the
  * cart ([categoryLine] & co.) and their seen / caught bits from a block of its own ([Build.dexData]); its Town Map one
  * map 512 wide, Unova and Johto ([TOWN_MAP_PICTURE]). Its save is 1 MB (Black 2's is 512 KB) and a retail Black 2 save is
@@ -68,6 +68,43 @@ object BoundlessBlack2 {
     /** `/a/0/2/5`'s first added member (retail's archive has 1025). */
     const val NEW_ITEM_ICONS = 0x401
     const val NEW_MACHINE_COUNT = 25
+    /** The first added machine's item id (TM96); [Build.ownedMachines] counts from it. */
+    const val FIRST_MACHINE_ITEM = 1024
+
+    /**
+     * One machine past TM95 ([Build.newMachines]): the item, the move it teaches, its number (TM96, ... HM07: as the bag's
+     * TM pocket shows it) and [bit], its compatibility bit (the game's own rule: 0 .. 100 are retail's TM / HM bits in the
+     * personal record, past those a row of the cart's [MACHINE_FITS] file, row bit - 101).
+     */
+    class Machine(val item: Int, val move: Int, val number: Int, val hm: Boolean, val bit: Int) {
+        val label: String get() = (if (hm) "HM" else "TM") + number.pad(2)
+
+        companion object {
+            /** Record [i] of a build's table: v1.0's 6 bytes (the bit, then the number, its top bit = HM), v1.1.0's 8 (the number
+             * as a u16, its top bit = HM, then the bit as a u16). */
+            fun read(arm9: ByteArray, build: Build, i: Int): Machine {
+                val o = build.newMachines + i * build.machineStride
+                val item = u16le(arm9, o)
+                val move = u16le(arm9, o + 2)
+                return if (build.machineStride >= 8) {
+                    val n = u16le(arm9, o + 4)
+                    Machine(item, move, n and 0x7FFF, n and 0x8000 != 0, u16le(arm9, o + 6))
+                } else {
+                    val n = arm9[o + 5].toInt() and 0xFF
+                    Machine(item, move, n and 0x7F, n and 0x80 != 0, arm9[o + 4].toInt() and 0xFF)
+                }
+            }
+        }
+    }
+
+    /**
+     * The added machines' compatibility: `/a/0/2/5`'s member that starts "TML1" (its last but one: 1535 on v1.0.9, 1687 on
+     * v1.1.0), then a u16 count of personal records (1547) and a u16 row size (194 bytes), then a row a machine bit past
+     * retail's 101, a bit per personal record low bit first. Read by the added code's check (headless, on all four builds:
+     * `"TML1"`, row = bit - 101, byte = 8 + row x size + id / 8).
+     */
+    const val MACHINE_FITS = "TML1"
+    const val FIRST_FITS_BIT = 101
 
     /**
      * One build's code: its ARM9 by CRC32 ([arm9Crc]: the [arm9Size] bytes at [arm9Offset]), where its added
@@ -106,6 +143,9 @@ object BoundlessBlack2 {
          */
         val gen5Qol: Boolean = false,
     ) {
+        /** Which added machines the player has: a bit per item from 1024 ([FIRST_MACHINE_ITEM]), item - 1024 low bit first
+         * (the game's TM pocket lists them from it, a static buffer of its added code: they never go in the save's pocket). */
+        val ownedMachines: Long get() = 0x02207B98L + ramShift
         /** "B2DEXEXT" as the game loaded its block: [dexData] - 0x100 ([Gen5ExtraDex]). Another copy 0x80 before the
          * bits is written only by its save code, so it's missing until the player saves in a session (both builds,
          * headless after CONTINUE): the reader checks this one. */
@@ -144,14 +184,16 @@ object BoundlessBlack2 {
      * ITCM land on a `push` there (10 at v1.0.8's offset). Black 2's SaveControl (0x0209A338) and GameSystem
      * (0x021410F4) are still the code's, and of the six overlays it changed (12, 36, 165, 167, 168, 287) field overlay
      * 12 still has StartMenuEvent, ScriptEvent(Check) and FldSkill_* and overlay 36 FieldEventCheck at Black 2's
-     * addresses, each a `push` (PC and FLY's calls). Its cart's SHA-1 is [DEFINITIVE_SHA1], from its submitter's
+     * addresses, each a `push` (PC and FLY's calls). Its machines are v1.0.9's 25 and six more (items 1048 .. 1053, TM120 ..
+     * TM125), a copy right after v1.0.9's table ([newMachines] 0xB0BFC, 0x022130BC in RAM), which the code's nine references
+     * read, the loops' counts 25 -> 31. Its cart's SHA-1 is [DEFINITIVE_SHA1], from its submitter's
      * patched cart. Played headless on v1.0.9.3 ([DEFINITIVE_V1_0_9_3_SHA1], the same ARM9): the
      * boundless_black2_definitive* fixtures (v1.0's save on the lookout, the rival's battle, PC and FLY, then an overworld
      * Pokemon's battle on Route 1).
      */
     val DEFINITIVE = Build("Definitive Edition v1.0.9", DEFINITIVE_SHA1, 0x4D66F901L, chart = 0xADD26, newSpecies = 0xA3E46,
-        itemIconGaps = 0xB07C4, itemIconGapCount = 287, newMachines = 0xB0B52, itcmInArm9 = 0xBBBB4, ramShift = 0x74,
-        arm9Size = 0x93D90L, crcFrom = 0x4000, gen5Qol = true)
+        itemIconGaps = 0xB07C4, itemIconGapCount = 287, newMachines = 0xB0BFC, itcmInArm9 = 0xBBBB4, ramShift = 0x74,
+        arm9Size = 0x93D90L, crcFrom = 0x4000, machineCount = 31, gen5Qol = true)
     /**
      * The Overworld Encounters add-on (by Background_Border_33, who made [DEFINITIVE]; a BPS over the clean English v1.0.9,
      * CRC32 362B6CC1 in, DE403FEA out): wild Pokemon walking the grass, on v1.0.9's code. Its stored ARM9 is 0x91564
@@ -360,7 +402,34 @@ object BoundlessBlack2 {
         val flySpots: List<FlySpot> = emptyList(),
         /** Its own ITCM code under our jobs' hook ([ITCM_KEEP_ADDR], [ITCM_KEEP_LEN] bytes); empty if it didn't fit. */
         val itcm: ByteArray = ByteArray(0),
+        /** The machines past TM95 in the table's order ([Machine]). */
+        val machines: List<Machine> = emptyList(),
+        /** The cart's [MACHINE_FITS] file; empty = none read (then no added machine fits anyone). */
+        val machineFits: ByteArray = ByteArray(0),
     ) {
+        private val byItem = machines.associateBy { it.item }
+
+        /** The added machine that is item [item]; null for any other item. */
+        fun machine(item: Int): Machine? = byItem[item]
+
+        /** The added machines where the app lists and teaches them: the builds they were tried on headless ([gen5QolProven]:
+         * the bag's list from [Build.ownedMachines], the labels and moves from [Build.newMachines], [fits]); none elsewhere. */
+        val shownMachines: List<Machine> get() = if (gen5QolProven(build)) machines else emptyList()
+
+        /** [machine] on the builds [shownMachines] has them. */
+        fun shownMachine(item: Int): Machine? = if (gen5QolProven(build)) byItem[item] else null
+
+        /** Whether [m] fits species id [species] ([MACHINE_FITS]; a form's own record isn't looked up: its base species'). */
+        fun fits(m: Machine, species: Int): Boolean {
+            val f = machineFits
+            if (f.size < 8 || species <= 0 || m.bit < FIRST_FITS_BIT || f.decodeToString(0, 4) != MACHINE_FITS) return false
+            val count = u16le(f, 4)
+            val row = u16le(f, 6)
+            if (species >= count || (species ushr 3) >= row) return false
+            val at = 8 + (m.bit - FIRST_FITS_BIT) * row + (species ushr 3)
+            return at < f.size && (f[at].toInt() shr (species and 7)) and 1 != 0
+        }
+
         /** [national] the other way: the species id of each added National Dex number (650 .. 1025). */
         val speciesByNational: Map<Int, Int> = national.entries.associate { (species, n) -> n to species }
     }
