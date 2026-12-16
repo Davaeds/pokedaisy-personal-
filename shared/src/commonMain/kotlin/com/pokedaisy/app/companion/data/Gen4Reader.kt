@@ -202,9 +202,9 @@ data class Gen4Battle(
  * its overlay 14's init, which makes a manager ([managerPtr]: 0x274 bytes) holding a battle object per Pokémon (0x414 bytes,
  * its battle copy: the party record it came from, HP, item, level, stats, types, stages, moves with PP, ability) in two
  * groups - the player's six from [offPlayerObjs], the foe's from [offFoeObjs] ([offFoeCount] of them) - each in battle
- * order: the Pokémon out first (a switch reorders them: headless, SHIFT to SYLVEON put its object first). [offActive]
- * points at the active slots ({ first, second or 0xFF }); in a double the second can read 0xFF all battle (a trainer's double,
- * headless), and then the two out on each side are the first two objects. The BattleSetup it got ([offSetup]) starts
+ * order: the Pokémon out first (a switch reorders them: headless, SHIFT to SYLVEON put its object first), in a double the
+ * two out on each side as the first two. Only the battle type says it's a double: the pointer at +0x58 is the weather
+ * ({ id or 0xFF, turns, ... }), which looks like a pair of slots. The BattleSetup it got ([offSetup]) starts
  * with the battle type; the parties ([offParties]: the player's, the foe's) are the save's Party struct. Found headless on
  * Origin HeartGold (wild battles against PIDGEY and AZUMARILL, a trainer's BIDOOF): Leer took the foe's Defense stage
  * 6 -> 5, Agility the user's Speed 6 -> 8, a Tackle its HP and PP.
@@ -214,7 +214,6 @@ data class Gen4ManagedBattle(
     val battleTemplate: Long,
     val managerPtr: Long,
     val offSetup: Int = 0x10,
-    val offActive: Int = 0x58,
     val offPlayerObjs: Int = 0x60,
     val offFoeObjs: Int = 0x7C,
     val offFoeCount: Int = 0x94,
@@ -1050,7 +1049,6 @@ internal fun readManagedBattle(r: MemoryReader, b: Gen4ManagedBattle, cfg: Gen4C
     val head = r.readCoreMemory(mgr, b.offParties + 8)
     val setup = u32(head, b.offSetup)
     val type = if (inMain(setup)) u32(r.readCoreMemory(setup, 4), 0) else 0L
-    val active = u32(head, b.offActive).let { if (inMain(it)) r.readCoreMemory(it, 2) else byteArrayOf(0, -1) }
     fun obj(base: Int, slot: Int): Pair<BattleMon, Long>? {
         if (slot !in 0 until PARTY_SIZE) return null
         val p = u32(head, base + slot * 4)
@@ -1080,14 +1078,12 @@ internal fun readManagedBattle(r: MemoryReader, b: Gen4ManagedBattle, cfg: Gen4C
         ) to (mon?.personality ?: 0L)
     }
     val doubles = type and GEN4_BATTLE_DOUBLES != 0L
-    val first = u8(active, 0)
-    val second = u8(active, 1).takeIf { it != 0xFF } ?: (if (doubles) (if (first == 0) 1 else 0) else null)
     val foes = u8(head, b.offFoeCount).coerceIn(0, PARTY_SIZE)
     val battlers = listOf(
-        obj(b.offPlayerObjs, first),
+        obj(b.offPlayerObjs, 0),
         obj(b.offFoeObjs, 0),
-        second?.let { obj(b.offPlayerObjs, it) },
-        if (second != null && foes > 1) obj(b.offFoeObjs, 1) else null,
+        if (doubles) obj(b.offPlayerObjs, 1) else null,
+        if (doubles && foes > 1) obj(b.offFoeObjs, 1) else null,
     )
     val foeParty = u32(head, b.offParties + 4)
     val foeMons = if (inMain(foeParty)) {
@@ -1097,26 +1093,24 @@ internal fun readManagedBattle(r: MemoryReader, b: Gen4ManagedBattle, cfg: Gen4C
     } else emptyList()
     // Whose command the panel is for: its Pokemon's battle object against the second's.
     val panels = u32(r.readCoreMemory(mgr + b.offPanels, 4), 0)
-    val panelMon = if (second != null && inMain(panels)) u32(r.readCoreMemory(panels + b.offPanelMon, 4), 0) else 0L
-    val asking = if (inMain(panelMon) && panelMon == u32(head, b.offPlayerObjs + second!! * 4)) BATTLE_POS_PLAYER_RIGHT
+    val panelMon = if (doubles && inMain(panels)) u32(r.readCoreMemory(panels + b.offPanelMon, 4), 0) else 0L
+    val asking = if (inMain(panelMon) && panelMon == u32(head, b.offPlayerObjs + 4)) BATTLE_POS_PLAYER_RIGHT
         else BATTLE_POS_PLAYER_LEFT
-    val throwState = b.catchFamily?.let { family -> managedThrowState(r, b, family, head, setup, type, first) }
+    val throwState = b.catchFamily?.let { family -> managedThrowState(r, b, family, setup, type) }
     return Gen4BattleRead(
         battlers.map { it?.first ?: EMPTY_BATTLE_MON }, battlers.map { it?.second ?: 0L }, foeMons,
-        // A double by its battle type too: the second battler's slot can read empty (a player's Origin HeartGold report:
-        // the one-screen strip stayed up in a double, the first Pokemon's moves offered twice).
-        type and GEN4_BATTLE_TRAINER != 0L, second != null || doubles, asking, throwState,
+        type and GEN4_BATTLE_TRAINER != 0L, doubles, asking, throwState,
     )
 }
 
 /** What Origin HeartGold's throw reads beside the battlers: the foe's and the thrower's objects, the turns and the badges. */
 private fun managedThrowState(
-    r: MemoryReader, b: Gen4ManagedBattle, family: CatchFamily, head: ByteArray, setup: Long, type: Long, first: Int,
+    r: MemoryReader, b: Gen4ManagedBattle, family: CatchFamily, setup: Long, type: Long,
 ): Gen4ThrowState? {
     val mgr = u32(r.readCoreMemory(b.managerPtr, 4), 0)
     val sets = r.readCoreMemory(mgr + b.offCatchPlayerObjs, b.offCatchFoeObjs + 4 - b.offCatchPlayerObjs)
     val foe = u32(sets, b.offCatchFoeObjs - b.offCatchPlayerObjs)
-    val mine = u32(sets, first * 4)
+    val mine = u32(sets, 0)
     if (!inMain(foe) || !inMain(mine) || !inMain(setup)) return null
     val o = r.readCoreMemory(foe, b.objSize)
     val m = r.readCoreMemory(mine, b.objSize)
