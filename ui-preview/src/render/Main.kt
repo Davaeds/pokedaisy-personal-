@@ -780,14 +780,21 @@ class FakeBattleInput(override val busy: Boolean) : BattleInput {
 fun card(): SnapshotView {
     val s = snapshot()
     val kanto = activeGame == GameKind.FIRERED || activeGame == GameKind.UNBOUND
+    // Ruby / Sapphire run as EMERALD: -Pgame=EMERALD -PartRoms=<an English Ruby / Sapphire> (or -Prom) draws their own card.
+    val rubySapphire = (System.getProperty("artRoms").orEmpty().split(",") + System.getProperty("rom").orEmpty())
+        .map(::File).firstOrNull { it.isFile }
+        ?.inputStream()?.use { it.readNBytes(0xB0) }?.let { String(it, 0xAC, 3, Charsets.ISO_8859_1) in setOf("AXV", "AXP") } == true
     return s.copy(
         trainerCard = TrainerCardInfo(
-            style = when (activeGame) {
+            style = when {
+                rubySapphire -> CardStyle.RUBY_SAPPHIRE
+                else -> when (activeGame) {
                 GameKind.FIRERED -> CardStyle.KANTO
                 GameKind.UNBOUND -> CardStyle.UNBOUND
                 GameKind.GLAZED -> CardStyle.GLAZED
                 GameKind.IMPERIUM -> CardStyle.IMPERIUM
                 else -> CardStyle.HOENN
+                }
             },
             name = TrainerCardArt.enc(if (activeGame == GameKind.UNBOUND) "Kai" else if (kanto) "RED" else "MAY"),
             female = !kanto,
