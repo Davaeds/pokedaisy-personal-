@@ -105,9 +105,8 @@ docs/manual's linux.md / windows-install.md / switch.md, which list the desktop'
         list a `.nds` only by a retail code's first letters, and every Boundless build is `IMWE`: `pokemon_rom` takes that
         code whole now. The Switch's own folder didn't list it either (2026-12-15): its path, `sdmc:/switch/...`, was split at
         its colon with `POCKET_ROM_DIRS`' separator and read as a firmware's folder, so no folder in it was opened either.
-- [ ] **A new version notice.** Blocked first on the version itself: `linux/pd_version.h`'s `PD_DESKTOP_VERSION` is a
-      fixed `1.7.0-beta-desktop` no build updates, so there is nothing to compare a release against. The build (CI and
-      `make release`) has to set it from the release's version first: the user's call. The game list checks `/api/releases/v1/releases.json` (the same JSON as
+- [ ] **A new version notice.** The version to compare is in since 2026-12-16 (`linux/pd_version.h` is the app's
+      versionName, written by `make bump`). The game list checks `/api/releases/v1/releases.json` (the same JSON as
       `AppUpdater.RELEASES_API`) once a day, betas only with a BETA UPDATES row, and says a version is out with its file
       for this build; OPEN opens the download page. Installing it is a later step (Windows can't replace a running exe;
       the Deck's folder can be). Not on the Switch, which never goes online.
