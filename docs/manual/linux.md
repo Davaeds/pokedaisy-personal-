@@ -323,6 +323,13 @@ companion's `SIDE BARS` row picks what's beside it, as in the app (see [Side bar
 In another frontend, `MY PICTURES` fills only the room inside the core's own picture, such as around a Game Boy game or
 between a DS game's screens; what's past the core's picture is the frontend's.
 
+### STATUS BAR
+
+The strip along the top of the game with its name, where you are, your money, the time and the battery is on to start
+with. The game fits in the room under it, so nothing of it is cut off. With `EXPAND` on it can be drawn a step smaller to
+fit, with more of the map round it. `STATUS BAR` in the `SCREEN` group of the companion's `SETTINGS` turns it off and
+gives the game the whole screen.
+
 ### LOOK and FONT TYPE
 
 The companion's `SETTINGS` has a `LOOK` group, as in the app: `DARK MODE`, `THEME` (the same ones as the game list's)
