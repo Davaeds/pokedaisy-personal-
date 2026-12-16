@@ -116,6 +116,11 @@ void testGen4FullExpRestoredOnFreshCoreWhenOffOrSplit() {
 
     // FULL EXP (mode = 2) patches original bytes and returns true; turning OFF restores them.
     write16Count = 0;
+    CHECK(!pk_nds_exp_share_tick(plat, 2, 0x1Fu, /*patched=*/false, read32, write32, write16), "code seen for the first time");
+    CHECK(read16(s0) == 0x9901u, "patched before the code had settled");
+    write16(s0 - 0x800, 0x1234u);   // the game still unpacking below it: the wait starts over
+    for (int i = 0; i < 2; i++)
+        CHECK(!pk_nds_exp_share_tick(plat, 2, 0x1Fu, /*patched=*/false, read32, write32, write16), "mode=2 patched too early");
     CHECK(pk_nds_exp_share_tick(plat, 2, 0x1Fu, /*patched=*/false, read32, write32, write16), "mode=2 should patch");
     CHECK(read16(s0) == 0x2101u && read16(s1) == 0x1C00u && read16(s2) == 0x2101u, "Gen 4 FULL EXP bytes mismatch");
     CHECK(!pk_nds_exp_share_tick(plat, 0, 0, /*patched=*/true, read32, write32, write16), "mode=0 should unpatch");

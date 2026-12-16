@@ -2135,6 +2135,18 @@ until it's added). On 2026-12-13 Sacred Gold / Storm Silver, Following Platinum 
 for byte, Heartfelt Gold and Origin HeartGold didn't (`DsCatchCodeTest`); Renegade and Heartfelt stay off by their configs. The numbers that go in (terrain, time of day, turns, the Safari stage and balls)
 are range-checked too: one out of range and there's no line.
 
+## Changing a DS game's code: only once it's unpacked
+
+The DS games unpack an overlay in place, from its end down, and copy bytes from up to 4 KB above the place being written.
+A frame can end in the middle of that. A helper that writes its change as soon as the game's own bytes show up then has
+its bytes copied on into the functions still to come: White's field loaded with four pieces of NO HMS NEEDED's hook in
+other functions and died on a white screen (`undefined ARM9 instruction 1C00FFFF @ 02275950`, two players' reports).
+So every helper that changes code asks `pk_nds_code_settle.h` first: the place and the 4 KB below it must have stood
+unchanged for three frames. A new code helper does the same (`pk_nds_settle::settled` before the write, `forget` while
+the game's code isn't there); the ARM9's own code (INSTANT TEXT, REUSABLE TMS, looked for 5 s in) doesn't need it.
+To try one: a new game in White with `nds_dump --jit`, the helper on from the start, until the field is up (6 of 6 runs
+crashed before, none of 6 after), then a search of the memory dump for the helper's bytes anywhere but its own places.
+
 ## NO HMS NEEDED on the other Gen 4 carts
 
 `pk_nds_call.cpp` has the helper's table (`HmFns`) for US Platinum rev 1 and US HeartGold / SoulSilver: the two party

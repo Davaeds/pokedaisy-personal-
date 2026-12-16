@@ -3,6 +3,7 @@
 // see BLACK below.
 
 #include "pk_nds_call_memory.h"
+#include "pk_nds_code_settle.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -1138,7 +1139,12 @@ int pk_nds_call_hm_free(const PkNdsCallMemory& mem, const PkNdsFieldGame* game, 
         for (int i = 0; i < 4; i++) now[i] = rd32(mem, site.addr + 4 * i);
         const u32* from = on ? site.orig : hook;
         const u32* to = on ? hook : site.orig;
-        if (memcmp(now, from, sizeof(now))) continue;
+        if (memcmp(now, from, sizeof(now))) {
+            if (on) pk_nds_settle::forget(site.addr);
+            continue;
+        }
+        // Only once the game has finished unpacking that code (pk_nds_code_settle.h).
+        if (on && !pk_nds_settle::settled(site.addr, 16, [&](u32 a) { return rd32(mem, a); })) continue;
         for (int i = 0; i < 4; i++) {
             mem.write32(mem.context, site.addr + 4 * i, to[i]);
             changed[n++] = site.addr + 4 * i;
