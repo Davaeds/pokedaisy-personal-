@@ -4030,6 +4030,7 @@ val NATIVE_GEN3_EVOLVED_V1_1_6 = NATIVE_GEN3_EVOLVED.copy(
     battlerControllerFuncs = 0x03002558L,
     handleInputChooseAction = 0x08068035L,
     handleInputChooseMove = 0x08066D51L,
+    handleInputChooseTarget = 0x0806689DL, // read live: a scripted wild double, EMBER, the target arrow up (else v1.0.22's, inherited)
     completeWhenChoseItem = 0x08064BCDL,
     waitForMonSelection = 0x08064C11L,
     partyMenu = 0x020349C0L,

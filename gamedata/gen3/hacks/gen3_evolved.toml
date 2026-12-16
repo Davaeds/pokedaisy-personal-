@@ -167,6 +167,7 @@ moveCursor = 0x02000364
 battlerControllerFuncs = 0x03002558
 handleInputChooseAction = 0x08068035
 handleInputChooseMove = 0x08066D51
+handleInputChooseTarget = 0x0806689D  # read live: a scripted wild double, EMBER, the target arrow up (else v1.0.22's, inherited)
 completeWhenChoseItem = 0x08064BCD
 waitForMonSelection = 0x08064C11
 partyMenu = 0x020349C0
