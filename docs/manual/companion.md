@@ -98,7 +98,7 @@ The gear opens the companion's SETTINGS, laid out like FireRed's OPTION screen. 
 
 The first two rows change how this list looks, on both screens: `DESCRIPTIONS` hides the grey line under each setting, and `GROUP TABS` hides the group buttons beside the list, for a wider one. Both are `SHOWN` until you hide them.
 
-The options come in groups, the ones you change while playing first. With `GROUP TABS` on, some groups share a tab: `GAMEPLAY`'s covers `GAME SCREEN` too, `SCREENS`' covers `ON THE GAME` and `DS`, `COMPANION`'s covers `ACHIEVEMENTS`.
+The options come in groups, the ones you change while playing first. With `GROUP TABS` on, some groups share a tab: `GAMEPLAY`'s covers `GAME SCREEN` too, `SCREENS`' covers `ON THE GAME` and `DS`, `COMPANION`'s covers `ACHIEVEMENTS`. `L2` and `R2` step through these tabs. On a two-screen device, touch the companion first: the triggers are then for its `SETTINGS` until you press another button, move the stick or touch the game, and go back to `SPEED CYCLE` and `FF HOLD` after that.
 
 - **MAKEOVER**: `PLAYER LOOK`, `RIVAL LOOK`, `TEXT LOOK`, `FOLLOWER`, `FLY ON`, `RIDE ON` and `DAY AND NIGHT`, fresh looks for your game. It sits at the top, and only shows in a game it works in. See [MAKEOVER](#makeover) below.
 - **FF / SPEED**: `FF`, `FF SPEED`, `GAME SPEED`, `REWIND` and `SPEED OPTIONS` (a page with `SCENE SPEEDS`, `FF MODE` and `FF MUSIC`). See [Fast-forward](fast-forward.md).

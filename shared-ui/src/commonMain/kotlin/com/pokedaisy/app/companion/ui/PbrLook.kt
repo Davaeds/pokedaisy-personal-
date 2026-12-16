@@ -239,7 +239,7 @@ private fun PbrMessage(text: String, unit: Float, modifier: Modifier = Modifier)
     Box(
         modifier.fillMaxWidth().height(with(d) { (30f * unit).toDp() }).drawBehind { drawRect(PbrColors.Message) },
         contentAlignment = Alignment.Center,
-    ) { PbrText(text, with(d) { (17f * unit).toDp() }, weight = FontWeight.SemiBold, edge = 0.dp) }
+    ) { PbrText(text, with(d) { (17f * unit).toDp() }, weight = FontWeight.Bold, edge = 0.dp) }
 }
 
 /** A type's tag on a move card: a glossy pill in the type's colour, a pale rim, its word white. */

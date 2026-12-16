@@ -324,32 +324,6 @@ fun ModernPartyStage(mon: MonView?, modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * VIEW MODERN's folder tab beside a window (SETTINGS' groups, the bag's pockets): rounded on its left, square on its right
- * where it meets the window. The open one is the window's own paper, its hairline round the left, top and bottom, and runs
- * [reach] px into the window over its left rim so the two read as one; the others are [idle] in the same hairline.
- */
-fun androidx.compose.ui.graphics.drawscope.DrawScope.drawModernFolderTab(
-    open: Boolean, paper: Color, idle: Color, line: Color, radius: Float, reach: Float,
-) {
-    val w = size.width + if (open) reach else 0f
-    val path = androidx.compose.ui.graphics.Path().apply {
-        addRoundRect(androidx.compose.ui.geometry.RoundRect(
-            0f, 0f, w, size.height,
-            topLeftCornerRadius = CornerRadius(radius), bottomLeftCornerRadius = CornerRadius(radius),
-            topRightCornerRadius = CornerRadius.Zero, bottomRightCornerRadius = CornerRadius.Zero,
-        ))
-    }
-    val hair = 1.dp.toPx()
-    if (open) CompanionSkins.MODERN.dropShadow?.let { s ->
-        drawPath(path, s.copy(alpha = s.alpha * 0.5f), style = androidx.compose.ui.graphics.drawscope.Stroke(hair * 3))
-    }
-    drawPath(path, if (open) paper else idle)
-    drawPath(path, line, style = androidx.compose.ui.graphics.drawscope.Stroke(hair))
-    // The open tab's right side is the window's: its paper over the seam.
-    if (open) drawRect(paper, Offset(size.width - hair, hair), Size(reach + hair, size.height - 2 * hair))
-}
-
 /** A party row's tags' room: past the pill's icon and short of its round end, a corner tag standing on the pill's top edge
  * (half over the band, off the name). */
 internal fun Modifier.modernBadgeRoom(): Modifier = this.then(

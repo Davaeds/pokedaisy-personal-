@@ -618,6 +618,16 @@ private val KIT_GUIDE = """
     The grass on top has stronger ones than the road.
 """.trimIndent()
 
+/** L2 / R2 as the game's activity hands them over; each must be taken, or the game would get it. */
+@OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+private fun SkikoComposeUiTest.pressTriggers(keys: com.pokedaisy.app.companion.ui.CompanionKeys, vararg pressed: String) {
+    pressed.forEach { name ->
+        waitForIdle()
+        check(runOnIdle { keys.key(com.pokedaisy.app.companion.ui.MenuKey.valueOf(name)) }) { "SETTINGS didn't take $name" }
+    }
+    waitForIdle()
+}
+
 fun companion(
     tab: String,
     mon: Int? = null,
@@ -658,6 +668,8 @@ fun companion(
     tabCompact: Boolean = false,
     /** The MAP's FLY ([PreviewFly]). */
     fly: com.pokedaisy.app.companion.FlyAction? = null,
+    /** The game's buttons on the companion (L2 / R2 in SETTINGS). */
+    keys: com.pokedaisy.app.companion.ui.CompanionKeys? = null,
     snap: () -> SnapshotView = ::snapshot,
 ): () -> (@Composable () -> Unit) = {
     previewCapture = com.pokedaisy.app.companion.KeyCapture()
@@ -669,7 +681,7 @@ fun companion(
     val content: @Composable () -> Unit = {
         CompanionScreen(
             sv, FakeSlots(), FakeSettings(hints, initialTabs = barTabs, oneTap = oneTap, expandOffer = expandOffer, expand = expand, battleFocus = battleFocus, coop = coop, coopPairList = coopPairList, lock = lock, style = style, dsperate = dsperate, n3ds = n3ds), FakeBattleInput(busy), initialTab = tab,
-            initialMonIndex = mon, initialCardBack = cardBack, back = back, initialSettingsRow = settingsRow, itemUse = if (items) PreviewItemUse(sv.party, bagFull, partyStorage, pcItems) else null, fly = fly,
+            initialMonIndex = mon, initialCardBack = cardBack, back = back, keys = keys, initialSettingsRow = settingsRow, itemUse = if (items) PreviewItemUse(sv.party, bagFull, partyStorage, pcItems) else null, fly = fly,
         )
     }
     content
@@ -2741,6 +2753,13 @@ fun main(args: Array<String>) {
         },
         // APP > TIPS, with its NEW tag.
         Shot("$g-settings-tips", bw, bh, bd, companion("SETTINGS", settingsRow = "TIPS")),
+        // L2 / R2 step the group tabs: two on and one back from the top, and to the last (the tabs' column follows).
+        com.pokedaisy.app.companion.ui.CompanionKeys().let { keys ->
+            Shot("$g-settings-triggers", bw, bh, bd, companion("SETTINGS", keys = keys)) { pressTriggers(keys, "R2", "R2", "R2", "L2") }
+        },
+        com.pokedaisy.app.companion.ui.CompanionKeys().let { keys ->
+            Shot("$g-settings-triggers-end", bw, bh, bd, companion("SETTINGS", keys = keys)) { pressTriggers(keys, *Array(14) { "R2" }) }
+        },
         Shot("$g-settings-autorun", bw, bh, bd, companion("SETTINGS")) { openQol(); onNodeWithText("AUTO-RUN").performScrollTo() },
         Shot("$g-settings-flystyle", bw, bh, bd, companion("SETTINGS", settingsRow = "FLY STYLE")),
         Shot("$g-settings-rideon", bw, bh, bd, companion("SETTINGS", settingsRow = "RIDE ON")),

@@ -120,12 +120,7 @@ fun CompanionSettingsScreen(
     onOpenUrl: ((String) -> Unit)? = null,
 ) {
     val m = rememberGbaTextMetrics()
-    // L2 / R2 step HOME's group tabs (the top-screen Settings' L / R, which the companion's window gives to the tab bar).
     val groupStep = remember { GroupStep() }
-    CompanionKeyHandler { key, repeat ->
-        if (repeat || key != MenuKey.L2 && key != MenuKey.R2) return@CompanionKeyHandler false
-        groupStep.step?.invoke(if (key == MenuKey.R2) 1 else -1) ?: false
-    }
     var page by ui::page
     // Settings aren't Compose state: bump this after each change to redraw the values.
     var tick by remember { mutableStateOf(0) }
@@ -149,6 +144,13 @@ fun CompanionSettingsScreen(
     var cheatNotice by remember { mutableStateOf<Pair<String, String>?>(null) }
     var removingCheats by remember(page) { mutableStateOf(false) }
     var selector by remember { mutableStateOf<Selector?>(null) }
+    // L2 / R2 step HOME's group tabs (the top-screen Settings' L / R, which the companion's window gives to the tab bar).
+    CompanionKeyHandler { key, repeat ->
+        if (repeat || key != MenuKey.L2 && key != MenuKey.R2) return@CompanionKeyHandler false
+        // Not the tabs behind an open pop-up.
+        if (selector != null || confirm != null) return@CompanionKeyHandler true
+        groupStep.step?.invoke(if (key == MenuKey.R2) 1 else -1) ?: false
+    }
     fun importOverlay() {
         settings?.importOverlay?.invoke { completed ->
             overlayNotice = completed.notice
@@ -526,8 +528,8 @@ fun CompanionSettingsScreen(
                                     Separator(m, Modifier.fillMaxWidth().padding(start = m.u * 4, end = m.u * 4, top = m.u * 8))
                                     // Room around them, so they don't read as one more row of the list.
                                     Row(
-                                        horizontalArrangement = Arrangement.spacedBy(m.u * 8),
-                                        modifier = Modifier.padding(start = m.u * 10, end = m.u * 10, top = m.u * 10, bottom = if (settings.canCloseCompanion) m.u * 8 else m.u * 10),
+                                        horizontalArrangement = Arrangement.spacedBy(m.u * 5),
+                                        modifier = Modifier.padding(start = m.u * 10, end = m.u * 10, top = m.u * 10, bottom = if (settings.canCloseCompanion) m.u * 4 else m.u * 10),
                                     ) {
                                         OptionButton(tk("CLOSE GAME"), m, modifier = Modifier.weight(1f), onClick = {
                                             confirm = Confirm(
@@ -537,7 +539,7 @@ fun CompanionSettingsScreen(
                                                 tk("CLOSE"), settings::closeGame,
                                             )
                                         })
-                                        OptionButton(tk("RESTART GAME"), m, emphasis = true, modifier = Modifier.weight(1f), onClick = {
+                                        OptionButton(tk("RESTART GAME"), m, emphasis = !modernView, modifier = Modifier.weight(1f), onClick = {
                                             confirm = Confirm(
                                                 tk("RESTART GAME?"),
                                                 if (settings.autoResume) tr("Reboots the game and reloads its save from disk. Unsaved progress is lost.")

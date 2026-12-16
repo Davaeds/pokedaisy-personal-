@@ -4395,6 +4395,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     }
 
     override fun onPause() {
+        companionTriggers.clear()
         super.onPause()
         tipsResumed = false
         com.pokedaisy.app.companion.FeatureTips.scheduler?.save()
@@ -4640,6 +4641,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 )
             }.also { p ->
                 p.onBarsShowing = { SecondScreenHolder.coverApp(this, target) }
+                p.onTouched = { screenTouched(companion = !swap) }
                 p.show()
             }
         }.onFailure { Log.w("pokedaisy", "presentation failed", it) }.getOrNull()
@@ -6784,6 +6786,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             return super.dispatchKeyEvent(event)
         }
         val down = event.action == KeyEvent.ACTION_DOWN
+        val trigger = triggerMenuKey(event.keyCode) != null
+        if (trigger && !down) companionTriggers.up(event.keyCode, CompanionTriggers.Source.KEY)
+        else if (!trigger && down && !event.isSystem) companionTriggers.gameUsed()
         bottomFocusTakes(event)?.let { return it }
         // The co-op prompt / waits / battle menu first: with the single-screen companion window open it would otherwise own every key
         // and the join prompt would time out unanswered.
@@ -6791,6 +6796,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         menuKeyTakes(event)?.let { return it }
         quickMenuTakes(event)?.let { return it }
         dsBattleTakes(event)?.let { return it }
+        if (down && event.repeatCount == 0 && companionTriggerTakes(event.keyCode, CompanionTriggers.Source.KEY)) {
+            menuHeld.add(event.keyCode)
+            return true
+        }
         if (hotkeyTakes(event.keyCode, down, repeat = down && event.repeatCount > 0)) return true
         battleSteerTakes(event)?.let { return it }
         if (input.onKey(event.keyCode, down)) {
@@ -6892,6 +6901,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         when (key) {
             MenuKey.X, MenuKey.START -> if (first) setBottomFocus(false)
             MenuKey.B -> if (first && !companionBack.back()) setBottomFocus(false)
+            MenuKey.L2, MenuKey.R2 -> if (first && companionTriggers.down(code, CompanionTriggers.Source.KEY)) bottomKeys.key(key)
             else -> bottomKeys.key(key, repeat = !first)
         }
         return true
@@ -6997,7 +7007,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         val first = event.repeatCount == 0
         // A key held from before the window opened: its repeats aren't presses.
         if (first) menuHeld.add(code) else if (code !in menuHeld) return true
-        sidePanel.menuKey(key, repeat = !first)
+        if (key != MenuKey.L2 && key != MenuKey.R2) sidePanel.menuKey(key, repeat = !first)
+        else if (first && companionTriggers.down(code, CompanionTriggers.Source.KEY)) sidePanel.menuKey(key)
         return true
     }
 
@@ -7125,6 +7136,30 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         else -> null
     }
 
+    private val companionTriggers = CompanionTriggers()
+
+    /** Two screens, the companion last touched, and its open page takes the triggers (SETTINGS' group tabs): [code]'s press
+     * is the companion's. Else it goes on to the hotkeys and the game. */
+    private fun companionTriggerTakes(code: Int, source: CompanionTriggers.Source): Boolean {
+        val key = triggerMenuKey(code) ?: return false
+        if (!companionTriggers.onCompanion || presentation?.isShowing != true || input.buttonFor(code) != null) return false
+        // A DS or 3DS game on its touch screen: the companion waits behind it, its page still composed.
+        if (twoScreenGame && dsBottom?.showingCompanion != true) return false
+        // The pull's second report (a key and an axis both): the first one's.
+        if (!companionTriggers.down(code, source)) return true
+        return bottomKeys.key(key).also { if (!it) companionTriggers.up(code, source) }
+    }
+
+    /** A finger on the screen with the companion ([companion]) or with the game. */
+    private fun screenTouched(companion: Boolean) {
+        if (companion) companionTriggers.companionTouched() else companionTriggers.gameUsed()
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) screenTouched(companion = mainCompanion != null)
+        return super.dispatchTouchEvent(ev)
+    }
+
     /** The window's key for a GBA button bit (a diagonal counts as its up / down). */
     private fun menuKeyFor(bits: Int): MenuKey? = when {
         bits and CoreKey.UP != 0 -> MenuKey.UP
@@ -7244,6 +7279,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 event.getAxisValue(MotionEvent.AXIS_LTRIGGER),
                 event.getAxisValue(MotionEvent.AXIS_BRAKE),
             )
+            if (GbaInput.motionBits(event)?.let { it != 0 } == true) companionTriggers.gameUsed()
             if ((rt > 0.5f) != rtDown) { rtDown = rt > 0.5f; triggerKey(KeyEvent.KEYCODE_BUTTON_R2, rtDown) }
             if ((lt > 0.5f) != ltDown) { ltDown = lt > 0.5f; triggerKey(KeyEvent.KEYCODE_BUTTON_L2, ltDown) }
         }
@@ -7276,16 +7312,19 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** An analog trigger as its key. A pad that also sends the key itself is harmless: the hotkeys
      *  fire a chord once while it's held, and the game's button is just set twice. */
     private fun triggerKey(keyCode: Int, down: Boolean) {
+        if (!down) companionTriggers.up(keyCode, CompanionTriggers.Source.AXIS)
         // The window over the game: a trigger only lets go of a hold (FF held on it as the window opened).
         if (::sidePanel.isInitialized && sidePanel.windowOpen) {
             if (!down) hotkeyTakes(keyCode, false)
-            else if (input.buttonFor(keyCode) == null) triggerMenuKey(keyCode)?.let { sidePanel.menuKey(it) }
+            else if (input.buttonFor(keyCode) == null && companionTriggers.down(keyCode, CompanionTriggers.Source.AXIS)) triggerMenuKey(keyCode)?.let { sidePanel.menuKey(it) }
             return
         }
         // The buttons on the other screen's companion (TO COMPANION): a trigger steps its SETTINGS' tabs there too.
         if (bottomFocus.value && down && input.buttonFor(keyCode) == null) {
-            triggerMenuKey(keyCode)?.let { bottomKeys.key(it, repeat = false); return }
+            if (companionTriggers.down(keyCode, CompanionTriggers.Source.AXIS)) triggerMenuKey(keyCode)?.let { bottomKeys.key(it, repeat = false) }
+            return
         }
+        if (down && companionTriggerTakes(keyCode, CompanionTriggers.Source.AXIS)) return
         if (!hotkeyTakes(keyCode, down)) input.onKey(keyCode, down)
     }
 
@@ -7309,6 +7348,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         keyCaptureShown = on
         input.releaseAll()
         rtDown = false; ltDown = false
+        companionTriggers.clear()
         if (::view.isInitialized) { view.camera.stickX = 0f; view.camera.stickY = 0f }
         if (::engine.isInitialized) gameActions.clear()
         reloadHotkeys()

@@ -707,7 +707,7 @@ private fun CompanionScreenBody(
                         Modifier.fillMaxHeight().width(railW).wizardTarget(WizardFocus.TAB_BAR).padding(
                             start = if (barPlace == com.pokedaisy.app.companion.ui.theme.TabBarPlace.RIGHT) (if (tight) 4.dp else 8.dp) else 0.dp,
                             end = if (barPlace == com.pokedaisy.app.companion.ui.theme.TabBarPlace.LEFT) (if (tight) 4.dp else 8.dp) else 0.dp,
-                        ).navDock(),
+                        ).navDock().modernTabBar(),
                         verticalArrangement = Arrangement.spacedBy(gap),
                     ) {
                         tabs.forEachIndexed { i, title ->
@@ -738,7 +738,7 @@ private fun CompanionScreenBody(
                     modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).wizardTarget(WizardFocus.TAB_BAR).padding(
                         top = if (barPlace == com.pokedaisy.app.companion.ui.theme.TabBarPlace.TOP) 0.dp else barPad,
                         bottom = if (barPlace == com.pokedaisy.app.companion.ui.theme.TabBarPlace.TOP) barPad else 0.dp,
-                    ).navDock(),
+                    ).navDock().modernTabBar(),
                     horizontalArrangement = Arrangement.spacedBy(if (tight) 3.dp else 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1450,6 +1450,17 @@ internal val LocalTabBarCompact = androidx.compose.runtime.compositionLocalOf { 
 internal val SETTINGS_CHIP_WIDTH: androidx.compose.ui.unit.Dp
     @Composable get() = if (LocalShortCompanion.current) 40.dp else 52.dp
 
+/** VIEW MODERN's: the open tab's height inside the white bar, which is twice [MODERN_BAR_PAD] more. */
+private val MODERN_CHIP_WIDTH: androidx.compose.ui.unit.Dp
+    @Composable get() = if (LocalTabBarCompact.current) 32.dp else if (LocalShortCompanion.current) 36.dp else 42.dp
+
+/** The tab bar is MODERN's white capsule: not under NAVIGATOR, whose keys sit on its own dark dock. */
+private val modernTabs: Boolean get() = modernButtons && !OptionColors.navTabs
+
+/** [modernBar] behind the tabs, and the room round them. */
+private fun Modifier.modernTabBar(): Modifier =
+    if (!modernTabs) this else drawBehind { modernBar() }.padding(start = MODERN_BAR_PAD, top = MODERN_BAR_PAD, end = MODERN_BAR_PAD, bottom = MODERN_BAR_PAD + ModernButtons.lift)
+
 /** Tab switches closer together than this cut instead of sliding (see the tab AnimatedContent). */
 private val RAPID_SWITCH = 300.milliseconds
 
@@ -1581,7 +1592,7 @@ internal fun TabChip(label: String, selected: Boolean, modifier: Modifier = Modi
         val glyph = if (modern) ModernGlyph.forTab(id) else null
         val pixel = if (!modern) TabIcons.forTab(id) else null
         if (glyph != null || pixel != null) {
-            val tint = if (nav != null) NAV_TEXT else if (rainbow != null) rainbow.text else key?.text ?: if (selected) OptionColors.value else OptionColors.label
+            val tint = tabTextColor(selected, nav, rainbow)
             TabChipShell(selected, m, modifier.fillMaxHeight().alpha(if (enabled) 1f else 0.4f).semantics { contentDescription = label }, onClick, enabled, rainbow, nav) {
                 // A GBA pixel an icon pixel in RETRO (crisp); MODERN's glyph a little larger than a capital, in its own colours
                 // with no tile behind it, or PLAIN ICONS: the glyph / the pixel drawing in the label's one colour.
@@ -1601,8 +1612,8 @@ internal fun TabChip(label: String, selected: Boolean, modifier: Modifier = Modi
     TabChipShell(selected, m, modifier.fillMaxHeight().alpha(if (enabled) 1f else 0.4f), onClick, enabled, rainbow, nav) {
         GbaText(
             label,
-            if (nav != null) NAV_TEXT else if (rainbow != null) rainbow.text else key?.text ?: if (selected) OptionColors.value else OptionColors.label,
-            if (nav != null) NAV_SHADOW else if (rainbow != null) rainbow.shadow else key?.shadow ?: if (selected) OptionColors.valueShadow else OptionColors.labelShadow,
+            tabTextColor(selected, nav, rainbow),
+            if (nav != null) NAV_SHADOW else if (modernButtons) Color.Transparent else if (rainbow != null) rainbow.shadow else key?.shadow ?: if (selected) OptionColors.valueShadow else OptionColors.labelShadow,
             m,
             bold = gameBoldLabels(),
             // A long label (NUZLOCKE on a full bar) narrows its letters rather than being cut short.
@@ -1629,6 +1640,17 @@ internal fun plainPalette(palette: Map<Char, androidx.compose.ui.graphics.Color>
 
 private val plainPalettes = HashMap<Pair<Map<Char, androidx.compose.ui.graphics.Color>, androidx.compose.ui.graphics.Color>, Map<Char, androidx.compose.ui.graphics.Color>>()
 
+/** A tab's words (or plain icon): NAVIGATOR's white, MODERN's white on the open tab and its bar's grey on the others
+ * (RAINBOW's in their own colour), else the style's. */
+private fun tabTextColor(selected: Boolean, nav: Color?, rainbow: RainbowColors?): Color = when {
+    nav != null -> NAV_TEXT
+    modernButtons -> if (selected) Color.White
+        else if (rainbow != null) (if (OptionColors.dark) lerp(rainbow.fill, Color.White, 0.55f) else ModernButtons.shade(rainbow.fill, 0.55f))
+        else ModernButtons.tabText
+    rainbow != null -> rainbow.text
+    else -> OptionColors.tabKey(selected)?.text ?: if (selected) OptionColors.value else OptionColors.label
+}
+
 /** The SETTINGS and MORE tabs: a fixed-width chip (narrower than the weighted text tabs)
  * showing only a pixel-art [icon] (the gear, MORE's nine squares) rather than a word. Same
  * height as the text tabs (the tab row stretches it). */
@@ -1640,12 +1662,12 @@ private fun IconTabChip(icon: List<String>, description: String, selected: Boole
     val key = if (rainbow == null && nav == null) OptionColors.tabKey(selected) else null
     // A side rail's: as wide as the rail (its height its share); the bar's: square, as wide as the bar is tall (the user's
     // call, 2026-11-29: HOME, MORE and the gear never stretched).
-    val shape = if (side) modifier else modifier.fillMaxHeight().squareByHeight(SETTINGS_CHIP_WIDTH)
+    val shape = if (side) modifier else modifier.fillMaxHeight().squareByHeight(if (modernTabs) MODERN_CHIP_WIDTH else SETTINGS_CHIP_WIDTH)
     TabChipShell(selected, m, shape.semantics { contentDescription = description }, onClick, rainbow = rainbow, nav = nav) {
         PixelIcon(
             icon,
-            color = if (nav != null) NAV_TEXT else if (rainbow != null) rainbow.text else key?.text ?: if (selected) OptionColors.value else OptionColors.label,
-            modifier = Modifier.size(m.u * if (LocalTabBarCompact.current) 15 else 20),
+            color = tabTextColor(selected, nav, rainbow),
+            modifier = Modifier.size(if (modernTabs) (if (LocalTabBarCompact.current) 18.dp else 22.dp) else m.u * if (LocalTabBarCompact.current) 15 else 20),
         )
     }
 }
@@ -1669,17 +1691,21 @@ private fun TabChipShell(
     val smooth = modernView
     // A style's keys: idle ones stand on an edge, the open one sits down on it (its label a pixel lower).
     val key = if (rainbow == null && nav == null) OptionColors.tabKey(selected) else null
-    val sink = if (key == null) 0 else if (key.pressed) 1 else 0
-    val edge = if (key == null) 0 else if (key.pressed) 1 else 2
+    val sink = if (key == null || modernTabs) 0 else if (key.pressed) 1 else 0
+    val edge = if (key == null || modernTabs) 0 else if (key.pressed) 1 else 2
     Box(
         modifier = modifier
             // The D-pad's focus (the companion's window): a ring flush inside the chip's 3u corner.
-            .gbaFocusRing(focused, PixelRoundedShape(u * 3))
+            .gbaFocusRing(focused, if (modernTabs) androidx.compose.foundation.shape.RoundedCornerShape(BUTTON_CORNER) else PixelRoundedShape(u * 3))
             .drawBehind {
                 // Idle tabs take the list window's frame + grey; the selected
                 // one the title window's white, like the OPTION screen's cursor row.
                 val px = u.toPx()
-                if (nav != null) drawNavKey(nav, selected, px, smooth)
+                if (modernTabs) {
+                    if (selected) modernButton(rainbow?.fill ?: ModernButtons.accent, chip = true)
+                    else if (rainbow != null) modernButton(null, chip = true, wash = rainbow.fill)
+                }
+                else if (nav != null) drawNavKey(nav, selected, px, smooth)
                 else if (key != null) drawKey(key, px, 3 * px)
                 else if (rainbow != null) drawLayeredBox((if (selected) rainbow.selectedFrame else rainbow.frame).inPx(px), rainbow.fill, radius = 3 * px, twoTone = true)
                 else drawLayeredBox(OptionColors.chipLayers.inPx(px), if (selected) OptionColors.tabSelectedFill else OptionColors.tabIdleFill, radius = 3 * px, twoTone = true)
@@ -1687,7 +1713,7 @@ private fun TabChipShell(
             .soundClickable(interactionSource = noRipple, indication = null, enabled = enabled, onClick = onClick)
             .padding(horizontal = if (LocalGameFont.current != null) u else u * 2)
             // TAB BAR > SIZE COMPACT: half the room above and below the label.
-            .let { val pad = if (LocalTabBarCompact.current) 3 else 6; it.padding(top = u * (pad + sink), bottom = u * (pad + edge - sink)) },
+            .let { val pad = if (modernTabs) (if (LocalTabBarCompact.current) 1 else 3) else if (LocalTabBarCompact.current) 3 else 6; it.padding(top = u * (pad + sink), bottom = u * (pad + edge - sink)) },
         contentAlignment = Alignment.Center,
     ) { content() }
 }
