@@ -41,6 +41,7 @@ internal fun createIosDsBattleInput(
     taps: NdsBattleTaps,
     audioSilent: () -> Boolean,
     snapshot: () -> SnapshotView,
+    targetScreen: () -> com.pokedaisy.app.companion.data.TargetScreen? = { null },
     closeCompanionWindow: () -> Unit,
     reader: MemoryReader = InProcessReader,
 ): BattleInput = object : BattleInput {
@@ -56,12 +57,21 @@ internal fun createIosDsBattleInput(
     }
 
     override fun selectMove(moveIndex: Int) {
-        closeCompanionWindow()
+        // A double battle asks who to hit next, on the companion: it stays the player's.
+        if (!(doubles && snapshot().isDoubleBattle)) closeCompanionWindow()
         taps.selectMove(moveIndex)
     }
 
     override fun back() {
         taps.back()
+    }
+
+    override val doubles: Boolean get() = taps.layout.targets != null
+    override val targetScreen get() = if (doubles) targetScreen() else null
+
+    override fun selectTarget(box: Int) {
+        closeCompanionWindow()
+        taps.selectTarget(box)
     }
 
     override fun switchTo(personality: Long) = switchTo(personality, -1)
