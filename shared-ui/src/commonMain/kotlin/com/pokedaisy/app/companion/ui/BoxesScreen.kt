@@ -376,6 +376,19 @@ private const val SWAP_DONE = 1950L
  * whole steps, so it stays pixel art. With LIGHT COMPANION on it starts at the end. [at]: a fixed moment (ms) instead
  * of the clock, for screenshots.
  */
+/**
+ * [ui]'s PC move playing ([BoxSwapAnimation]) over the tab it was made on. Gone once the tab is: the move's message
+ * doesn't wait under another tab (or BATTLE, or a closed window) to come back with its OK when PARTY / BOXES opens again.
+ */
+@Composable
+internal fun BoxSwapOverlay(ui: BoxesUiState, dex: PokedexTables?) {
+    val anim = ui.swapAnim ?: return
+    androidx.compose.runtime.DisposableEffect(anim) {
+        onDispose { if (ui.swapAnim === anim) ui.swapAnim = null }
+    }
+    BoxSwapAnimation(anim, dex, onDone = { ui.swapAnim = null })
+}
+
 @Composable
 fun BoxSwapAnimation(anim: BoxSwapAnim, dex: PokedexTables?, onDone: () -> Unit, at: Long? = null) {
     val m = rememberGbaTextMetrics()
