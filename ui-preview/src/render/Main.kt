@@ -3524,7 +3524,7 @@ fun main(args: Array<String>) {
             waitForIdle()
             onNodeWithText("RAISE").performSemanticsAction(SemanticsActions.OnClick)
         },
-        // SHINY ODDS under REUSABLE TMS, then its pick-list (the debug build's, with 1 IN 4 and 1 IN 1).
+        // SHINY ODDS under REUSABLE TMS, then its pick-list, down to 1 IN 1.
         Shot("$g-settings-shiny-odds", bw, bh, bd, companion("SETTINGS")) {
             openQol()
             onNodeWithText(com.pokedaisy.app.companion.i18n.tr("SHINY ODDS")).performScrollTo()

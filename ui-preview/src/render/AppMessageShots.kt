@@ -38,9 +38,9 @@ fun appMessageShots(w: Int, h: Int, d: Float): List<Shot> = listOf(
             PreviewGame {
                 androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(12.dp),
                     horizontalAlignment = Alignment.End, verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
-                    AppMessage("SHINY EMBERPUP! After 312 wild battles", tone = MessageTone.SHINY)
-                    AppMessage("Not caught yet: EMBERPUP!", tone = MessageTone.UNCAUGHT)
-                    AppMessage("Zoom 2x")
+                    AppMessage("SHINY EMBERPUP! After 312 wild battles", overGame = true, tone = MessageTone.SHINY)
+                    AppMessage("Not caught yet: EMBERPUP!", overGame = true, tone = MessageTone.UNCAUGHT)
+                    AppMessage("Zoom 2x", overGame = true)
                 }
             }
         }

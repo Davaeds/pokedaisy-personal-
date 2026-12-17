@@ -233,7 +233,7 @@ object LevelCap {
     }
 
     /** Where the guides put a League run's bosses: the Elite Four and the champion, fought one after another. */
-    private val LEAGUE = setOf("POKéMON LEAGUE", "POKéMON LEAGUE REMATCH")
+    internal val LEAGUE = setOf("POKéMON LEAGUE", "POKéMON LEAGUE REMATCH", "ZHERY LEAGUE", "LAUREN LEAGUE")
 
     /** Whether [snap]'s game has a NEXT BOSS list for the cap to follow (null = not known yet: no save read). */
     fun hasBosses(snap: SnapshotView): Boolean? {

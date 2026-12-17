@@ -68,12 +68,14 @@ static const uint16_t SIZES_1d230210[] = {60, 5, 5, 6, 7, 8, 9, 7, 7, 14, 9, 17,
 static const uint16_t SIZES_ea993389[] = {60, 5, 5, 6, 7, 8, 9, 7, 7, 14, 9, 17, 11, 24, 14, 15, 16, 2, 3, 2, 3, 1, 1, 1, 128, 14, 61, 93, 2, 1, 13, 1, 1, 3, 1};
 static const uint16_t SIZES_d6ebe711[] = {6, 129, 68, 79, 9, 8, 11, 12, 19, 10, 26, 12, 33, 15, 23, 12, 2, 2, 8, 4, 93, 15, 2, 3, 3, 3, 2, 1, 10, 1, 1, 10, 5, 6, 8, 8, 5, 5, 1, 1, 1, 3, 1};
 static const uint16_t SIZES_a4a76614[] = {6, 129, 68, 72, 9, 8, 11, 12, 13, 10, 26, 11, 29, 7, 12, 6, 2, 2, 2, 2, 24, 13, 2, 4, 3, 3, 2, 1, 10, 1, 1, 9, 5, 6, 8, 8, 5, 5, 1, 1, 1, 3, 1};
+static const uint16_t SIZES_da6a9af6[] = {63, 6, 10, 10, 13, 13, 15, 10, 12, 18, 11, 29, 12, 30, 18, 15, 16, 10, 2, 4, 2, 2, 4, 1, 1, 1, 4, 122, 61, 91, 2, 1, 13, 8, 4, 3, 1};
 static const uint16_t SIZES_9c31cc4b[] = {57, 6, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 11, 23, 14, 16, 15, 2, 2, 2, 3, 1, 1, 1, 112, 61, 89, 2, 1, 13, 1, 1, 3, 1};
 static const uint16_t SIZES_66c1cce7[] = {57, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1};
 static const uint16_t SIZES_9dd7c03b[] = {57, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1};
 static const uint16_t SIZES_996d2c02[] = {57, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1};
 static const uint16_t SIZES_5e197edf[] = {57, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1};
 static const uint16_t SIZES_d14f12a3[] = {9, 11, 14, 11, 5, 9, 39, 37, 28};
+static const uint16_t SIZES_a0e71923[] = {9, 11, 14, 11, 5, 9, 39, 37, 28};
 static const uint16_t SIZES_14465a33[] = {66, 5, 5, 6, 7, 8, 10, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1};
 static const uint16_t SIZES_964763c0[] = {5, 126, 72, 69, 4, 6, 8, 10, 6, 8, 20, 10, 8, 2, 10, 4, 2, 2, 2, 1, 1, 2, 2, 3, 2, 3, 2, 1, 1, 1, 1, 7, 6, 5, 8, 10, 5, 5, 1, 1, 1, 2, 1, 22};
 static const uint16_t SIZES_9ff1c3ed[] = {5, 123, 60, 66, 4, 6, 8, 10, 6, 8, 20, 10, 8, 2, 10, 4, 2, 2, 2, 1, 1, 2, 2, 3, 2, 3, 2, 1, 1, 1, 1, 7, 5, 5, 8, 8, 5, 5, 1, 1, 1, 2, 1};
@@ -85,6 +87,7 @@ static const uint16_t SIZES_b9465c5a[] = {5, 81, 22, 46, 8, 8, 7, 13, 6, 9, 6, 9
 static const uint16_t SIZES_abc63276[] = {62, 5, 4, 5, 6, 7, 8, 6, 6, 13, 7, 17, 9, 22, 10, 12, 23, 2, 2, 2, 3, 1, 1, 1, 123, 98, 85, 2, 1, 13, 1, 1, 3, 1, 0, 128, 70, 62, 4, 5, 7, 9, 5, 7, 19, 9, 7, 1, 9, 4, 1, 2, 1, 1, 1, 1, 2, 3, 2, 3, 2, 1, 1, 4, 4, 4, 7, 7, 4, 4, 1, 1, 1, 2, 1, 11};
 static const uint16_t SIZES_98e1df5a[] = {62, 5, 4, 5, 6, 7, 8, 6, 6, 13, 7, 17, 9, 22, 10, 12, 23, 2, 2, 2, 3, 1, 1, 1, 123, 98, 85, 2, 1, 13, 1, 1, 3, 1, 0, 128, 70, 62, 4, 5, 7, 9, 5, 7, 19, 9, 7, 1, 9, 4, 1, 2, 1, 1, 1, 1, 2, 3, 2, 3, 2, 1, 1, 4, 4, 4, 7, 7, 4, 4, 1, 1, 1, 2, 1, 11};
 static const uint16_t SIZES_122351e1[] = {62, 5, 4, 5, 6, 7, 8, 6, 6, 13, 7, 17, 9, 22, 10, 12, 23, 2, 2, 2, 3, 1, 1, 1, 123, 98, 85, 2, 1, 13, 1, 1, 3, 1, 0, 128, 70, 62, 4, 5, 7, 9, 5, 7, 19, 9, 7, 1, 9, 4, 1, 2, 1, 1, 1, 1, 2, 3, 2, 3, 2, 1, 1, 4, 4, 4, 7, 7, 4, 4, 1, 1, 1, 2, 1, 11};
+static const uint16_t SIZES_dac1c464[] = {62, 5, 4, 5, 6, 7, 8, 6, 6, 13, 7, 17, 9, 22, 10, 12, 23, 2, 2, 2, 3, 1, 1, 1, 123, 98, 85, 2, 1, 13, 1, 1, 3, 1, 0, 128, 70, 62, 4, 5, 7, 9, 5, 7, 19, 9, 7, 1, 9, 4, 1, 2, 1, 1, 1, 1, 2, 3, 2, 3, 2, 1, 1, 4, 4, 4, 7, 7, 4, 4, 1, 1, 1, 2, 1, 11};
 static const uint16_t SIZES_e4ceffe2[] = {57, 5, 5, 6, 9, 8, 9, 9, 8, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 110, 61, 89, 2, 1, 13, 1, 1, 3, 8};
 static const uint16_t SIZES_01713508[] = {71, 5, 5, 6, 5, 29, 9, 10, 6, 6, 6, 5, 5, 7, 6, 9, 7, 18, 10, 7, 1, 7, 35, 28, 91, 5, 15, 1, 6, 15, 108};
 static const uint16_t SIZES_3b1e39d9[] = {71, 5, 5, 6, 5, 29, 9, 10, 6, 6, 6, 5, 5, 7, 6, 9, 7, 18, 10, 7, 1, 7, 35, 28, 91, 5, 15, 1, 6, 15, 108};
@@ -98,6 +101,7 @@ static const uint16_t SIZES_65b16b7c[] = {5, 123, 60, 66, 4, 6, 8, 10, 6, 8, 20,
 static const uint16_t SIZES_b01198aa[] = {5, 123, 60, 66, 4, 6, 8, 10, 6, 8, 20, 10, 8, 2, 10, 4, 2, 2, 2, 1, 1, 2, 2, 3, 2, 3, 2, 1, 1, 1, 1, 7, 5, 5, 8, 8, 5, 5, 1, 1, 1, 2, 1};
 static const uint16_t SIZES_f0632b49[] = {5, 123, 60, 66, 4, 6, 8, 10, 6, 8, 20, 10, 8, 2, 10, 4, 2, 2, 2, 1, 1, 2, 2, 3, 2, 3, 2, 1, 1, 1, 1, 7, 5, 5, 8, 8, 5, 5, 1, 1, 1, 2, 1};
 static const uint16_t SIZES_25c3d89f[] = {5, 123, 60, 66, 4, 6, 8, 10, 6, 8, 20, 10, 8, 2, 10, 4, 2, 2, 2, 1, 1, 2, 2, 3, 2, 3, 2, 1, 1, 1, 1, 7, 5, 5, 8, 8, 5, 5, 1, 1, 1, 2, 1};
+static const uint16_t SIZES_4499ae2f[] = {54, 5, 5, 6, 7, 7, 8, 7, 7, 13, 8, 17, 10, 24, 13, 13, 14, 2, 2, 2, 3, 1, 1, 1, 86, 44, 12, 2, 1, 13, 1, 1, 3, 3};
 static const uint16_t SIZES_6f3d0145[] = {54, 5, 5, 6, 7, 7, 8, 7, 7, 13, 8, 17, 10, 24, 13, 13, 14, 2, 2, 2, 3, 1, 1, 1, 86, 44, 12, 2, 1, 13, 1, 1, 3, 3};
 static const uint16_t SIZES_263a1187[] = {57, 5, 6, 7, 8, 9, 10, 8, 8, 15, 9, 18, 11, 24, 14, 16, 17, 2, 2, 2, 3, 1, 1, 1, 126, 61, 94, 2, 1, 13, 1, 1, 3, 1};
 static const uint16_t SIZES_8441c61b[] = {92, 13, 6, 24, 15, 24, 24, 14, 7, 4, 25, 9, 9, 13, 3, 56, 6, 42, 14, 7, 14, 29, 36, 36, 36, 36, 54, 6, 50, 14, 6, 46, 46, 12};
@@ -213,12 +217,14 @@ const struct pd_area_tables pd_area_tables[] = {
     {0xea993389u, 0x0920BB94u, 0x00000000u, SIZES_ea993389, 35, {512, 2048, 6}, {0, 0, 0}, -1, 16, 0xFFF, false, 0x082AAC1Eu, 500, true, false}, // Pokemon Elite Redux (2.65.5.2b).gba
     {0xd6ebe711u, 0x083526A8u, 0x00000000u, SIZES_d6ebe711, 43, {640, 640, 7}, {0, 0, 0}, 26, 16, 0x3FF, false, 0x00000000u, 1000, false, false}, // Pokemon Elysium (v2.5.0) (Part A).gba
     {0xa4a76614u, 0x083526A8u, 0x00000000u, SIZES_a4a76614, 43, {640, 640, 7}, {0, 0, 0}, 26, 16, 0x3FF, false, 0x00000000u, 1000, false, false}, // Pokemon Elysium (v2.5.0) (Part B).gba
+    {0xda6a9af6u, 0x08DC71E4u, 0x00000000u, SIZES_da6a9af6, 37, {512, 512, 6}, {0, 0, 0}, -1, 16, 0x3FF, false, 0x00000000u, 500, true, false}, // Pokemon Emerald Ex (v1.0.5).gba
     {0x9c31cc4bu, 0x08FC2F74u, 0x00000000u, SIZES_9c31cc4b, 34, {512, 512, 6}, {0, 0, 0}, -1, 16, 0x3FF, false, 0x00000000u, 500, true, false}, // Pokemon Emerald Imperium (v1.3.1).gba
     {0x66c1cce7u, 0x08486578u, 0x00000000u, SIZES_66c1cce7, 34, {512, 512, 6}, {0, 0, 0}, -1, 16, 0x3FF, false, 0x00000000u, 500, true, false}, // Pokemon Emerald Kaizo (v2.0).gba
     {0x9dd7c03bu, 0x084AF90Cu, 0x00000000u, SIZES_9dd7c03b, 34, {512, 512, 6}, {0, 0, 0}, -1, 16, 0x3FF, false, 0x00000000u, 500, true, false}, // Pokemon Emerald Legacy (v1.1.4).gba
     {0x996d2c02u, 0x0848658Cu, 0x00000000u, SIZES_996d2c02, 34, {512, 512, 6}, {0, 0, 0}, -1, 16, 0x3FF, false, 0x00000000u, -1, false, false}, // Pokemon Emerald QoL (2026-09-27 build).gba
     {0x5e197edfu, 0x08486578u, 0x00000000u, SIZES_5e197edf, 34, {512, 512, 6}, {0, 0, 0}, -1, 16, 0x3FF, false, 0x00000000u, -1, false, false}, // Pokemon Emerald Randomized (v4.6.1) (seed 13578136444066).gba
     {0xd14f12a3u, 0x0928BF04u, 0x00000000u, SIZES_d14f12a3, 9, {512, 512, 6}, {0, 0, 0}, -1, 16, 0x3FF, false, 0x00000000u, 500, true, false}, // Pokemon Emerald Rogue (v2.2.1-EX).gba
+    {0xa0e71923u, 0x08B59614u, 0x00000000u, SIZES_a0e71923, 9, {512, 512, 6}, {0, 0, 0}, -1, 16, 0x3FF, false, 0x00000000u, 500, true, false}, // Pokemon Emerald Rogue (v2.2.1-Vanilla).gba
     {0x14465a33u, 0x08B45148u, 0x00000000u, SIZES_14465a33, 34, {512, 512, 6}, {0, 0, 0}, -1, 16, 0x3FF, false, 0x00000000u, 500, true, false}, // Pokemon Emerald Seaglass (v3.0).gba
     {0x964763c0u, 0x083A716Cu, 0x00000000u, SIZES_964763c0, 44, {640, 640, 7}, {0, 0, 0}, 26, 16, 0x3FF, false, 0x00000000u, 1000, false, false}, // Pokemon FireRed & LeafGreen+ (v1.5.1).gba
     {0x9ff1c3edu, 0x08352A08u, 0x00000000u, SIZES_9ff1c3ed, 43, {640, 640, 7}, {0, 0, 0}, 26, 16, 0x3FF, false, 0x00000000u, -1, false, false}, // Pokemon FireRed QoL (2026-09-03 build).gba
@@ -230,6 +236,7 @@ const struct pd_area_tables pd_area_tables[] = {
     {0xabc63276u, 0x090C52B0u, 0x00000000u, SIZES_abc63276, 76, {512, 512, 6}, {640, 640, 7}, -1, 16, 0x3FF, false, 0x00000000u, -1, false, false}, // Pokemon Generation 3 Evolved (v1.0.17).gba
     {0x98e1df5au, 0x090C57A8u, 0x00000000u, SIZES_98e1df5a, 76, {512, 512, 6}, {640, 640, 7}, -1, 16, 0x3FF, false, 0x00000000u, -1, false, false}, // Pokemon Generation 3 Evolved (v1.0.22).gba
     {0x122351e1u, 0x090C5E10u, 0x00000000u, SIZES_122351e1, 76, {512, 512, 6}, {640, 640, 7}, -1, 16, 0x3FF, false, 0x00000000u, -1, false, false}, // Pokemon Generation 3 Evolved (v1.0.26).gba
+    {0xdac1c464u, 0x0908014Cu, 0x00000000u, SIZES_dac1c464, 76, {512, 512, 6}, {640, 640, 7}, -1, 16, 0x3FF, false, 0x00000000u, -1, false, false}, // Pokemon Generation 3 Evolved (v1.1.6).gba
     {0xe4ceffe2u, 0x08486578u, 0x00000000u, SIZES_e4ceffe2, 34, {512, 512, 6}, {0, 0, 0}, -1, 16, 0x3FF, false, 0x00000000u, 500, true, false}, // Pokemon Glazed (v9.2.0).gba
     {0x01713508u, 0x092DF5A4u, 0x00000000u, SIZES_01713508, 31, {512, 512, 6}, {640, 640, 7}, -1, 16, 0x3FF, false, 0x00000000u, -1, false, false}, // Pokemon Heart and Soul (v2.0.6).gba
     {0x3b1e39d9u, 0x0927D97Cu, 0x00000000u, SIZES_3b1e39d9, 31, {512, 512, 6}, {640, 640, 7}, -1, 16, 0x3FF, false, 0x00000000u, -1, false, false}, // Pokemon Heart and Soul Legends (M9.16).gba
@@ -243,6 +250,7 @@ const struct pd_area_tables pd_area_tables[] = {
     {0xb01198aau, 0x083526A8u, 0x00000000u, SIZES_b01198aa, 43, {640, 640, 7}, {0, 0, 0}, 26, 16, 0x3FF, false, 0x00000000u, 1000, false, false}, // Pokemon Let's Go Eevee.gba
     {0xf0632b49u, 0x083526A8u, 0x00000000u, SIZES_f0632b49, 43, {640, 640, 7}, {0, 0, 0}, 26, 16, 0x3FF, false, 0x00000000u, 1000, false, false}, // Pokemon Let's Go Pikachu (Translation Only).gba
     {0x25c3d89fu, 0x083526A8u, 0x00000000u, SIZES_25c3d89f, 43, {640, 640, 7}, {0, 0, 0}, 26, 16, 0x3FF, false, 0x00000000u, 1000, false, false}, // Pokemon Let's Go Pikachu.gba
+    {0x4499ae2fu, 0x08308588u, 0x00000000u, SIZES_4499ae2f, 34, {512, 512, 6}, {0, 0, 0}, -1, 16, 0x3FF, false, 0x00000000u, -1, false, false}, // Pokemon Light Platinum (Light Platinum+) (2026-07-25).gba
     {0x6f3d0145u, 0x08308588u, 0x00000000u, SIZES_6f3d0145, 34, {512, 512, 6}, {0, 0, 0}, -1, 16, 0x3FF, false, 0x00000000u, -1, false, false}, // Pokemon Light Platinum (Light Platinum+).gba
     {0x263a1187u, 0x08CDEC28u, 0x00000000u, SIZES_263a1187, 34, {512, 512, 6}, {0, 0, 0}, -1, 16, 0x3FF, false, 0x00000000u, 500, true, false}, // Pokemon Modern Emerald (v3.6).gba
     {0x8441c61bu, 0x0886EED8u, 0x00000000u, SIZES_8441c61b, 34, {512, 512, 6}, {0, 0, 0}, -1, 24, 0x3FF, false, 0x082AA3E1u, 500, true, false}, // Pokemon Monomyth (v1.0).gba
@@ -290,4 +298,4 @@ const struct pd_area_tables pd_area_tables[] = {
     {0x6b1d4a0fu, 0x086986B0u, 0x00000000u, SIZES_6b1d4a0f, 51, {512, 512, 6}, {0, 0, 0}, -1, 16, 0x3FF, false, 0x0830E210u, 500, true, false}, // Super Mariomon (v1.5.2 Anniversary).gba
     {0x771cf10au, 0x08B787ACu, 0x00000000u, SIZES_771cf10a, 46, {640, 640, 7}, {0, 0, 0}, 26, 16, 0x3FF, false, 0x00000000u, -1, false, false}, // Yu-Gi-Oh POKeDUEL (v4.0.6).gba
 };
-const int pd_area_tables_count = 143;
+const int pd_area_tables_count = 147;

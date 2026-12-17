@@ -3,6 +3,7 @@ package com.pokedaisy.app.companion
 import com.pokedaisy.app.Prefs
 import com.pokedaisy.app.companion.data.SnapshotView
 import com.pokedaisy.app.companion.data.UncaughtAlert
+import com.pokedaisy.app.companion.data.battleMenuUp
 import com.pokedaisy.app.companion.i18n.tr
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -33,15 +34,12 @@ class GameUncaughtAlert(private val prefs: Prefs) {
 
     fun observe(snapshot: SnapshotView): Alert? = synchronized(lock) {
         if (!enabled || !snapshot.connected) return@synchronized null
-        alert.sample(snapshot.inBattle, wild(snapshot), snapshot.battleOpponent, UncaughtAlert.caughtOf(snapshot), UncaughtAlert.dexOf(snapshot))
+        alert.sample(snapshot.inBattle, snapshot.isTrainerBattle, snapshot.battleOpponent, UncaughtAlert.caughtOf(snapshot), battleMenuUp(snapshot), UncaughtAlert.dexOf(snapshot))
             ?.let { Alert(it.shownName) }
     }
 
     companion object {
         const val NOTICE_MILLIS = 6000L
-
-        /** Whether [snap]'s battle is a wild one, as SHINY ALERT reads it. */
-        fun wild(snap: SnapshotView): Boolean = com.pokedaisy.app.companion.data.ShinyHunt.wild(snap)
 
         /** The game's Pokédex flags are read: the alert can tell a caught foe from one that isn't. */
         fun reads(snap: SnapshotView): Boolean = UncaughtAlert.caughtOf(snap) != null

@@ -148,12 +148,16 @@ class LightPlatinumBDecodeTest {
 
     @Test
     fun `NEXT BOSS reads every boss's team from the ROM, in order, and follows the save's flags`() {
+        val bosses = gameGuide(GuideId.LIGHT_PLATINUM_B)!!.bosses
+        assertEquals(26, bosses.size)
+        // Both Leagues are one run each for LEVEL CAP: its cap there is the champion's level, not the first member's.
+        val leagues = bosses.filter { it.title.startsWith("ELITE FOUR") || it.title.startsWith("CHAMPION") }
+        assertEquals(10, leagues.size)
+        assertTrue(leagues.all { it.where in LevelCap.LEAGUE })
         val rom = RomFileReader.load(RETAIL_ROM_DIR + ROM) ?: return assumeTrue("no Light Platinum ROM", false)
         playing()
         PokedexSource.reader = rom
         val t = NATIVE_LIGHT_PLATINUM_B.guideTables!!
-        val bosses = gameGuide(GuideId.LIGHT_PLATINUM_B)!!.bosses
-        assertEquals(26, bosses.size)
         val none = SaveProgress(ByteArray(0x120), ByteArray(0x200))
         // Each boss's highest level, read from its party in the ROM: the Zhery region, then the Lauren region.
         val tops = bosses.map { b -> GuideRomSource.party(t, b.trainer(none))!!.maxOf { it.level } }
