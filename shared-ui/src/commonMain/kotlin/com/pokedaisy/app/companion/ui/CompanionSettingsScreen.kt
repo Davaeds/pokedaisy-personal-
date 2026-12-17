@@ -1259,11 +1259,11 @@ private fun homeRows(
         ) {
             if (s.shinyAlertSupported) { s.setShinyAlert(!s.shinyAlert); changed() }
         },
-        // A wild foe the Pokédex hasn't caught said out loud, FF and turbo stopped (UncaughtAlert.kt).
+        // A wild foe the Pokédex hasn't caught named on the game screen (UncaughtAlert.kt); the game isn't stopped.
         SettingRow(
             tk("UNCAUGHT ALERT"), if (s.uncaughtAlertSupported) onOff(s.uncaughtAlert) else tk("N/A"), setting = SharedSetting.UNCAUGHT_ALERT,
             enabled = s.uncaughtAlertSupported, labelBadge = NewFeatures.badge(NewFeatures.UNCAUGHT_ALERT),
-            subtitle = "Stops FF when one you haven't caught shows up",
+            subtitle = "Says so when one you haven't caught shows up",
         ) {
             if (s.uncaughtAlertSupported) { s.setUncaughtAlert(!s.uncaughtAlert); changed() }
         },

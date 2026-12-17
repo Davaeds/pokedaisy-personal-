@@ -3469,13 +3469,10 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                         showHud(alert.message(), com.pokedaisy.app.companion.GameShinyAlert.NOTICE_MILLIS, com.pokedaisy.app.companion.ui.MessageTone.SHINY)
                     }
                 }, onUncaughtFound = { alert ->
-                    // UNCAUGHT ALERT: as SHINY ALERT's, so FF can't run past it.
+                    // UNCAUGHT ALERT: the line alone; only a shiny stops the game (the user's call).
                     val current = this
                     runOnUiThread {
                         if (!::engine.isInitialized || engine !== current || !current.running) return@runOnUiThread
-                        gameActions.stopFastForward()
-                        input.releaseAll()
-                        unlockSound?.play()
                         showHud(alert.message(), com.pokedaisy.app.companion.GameUncaughtAlert.NOTICE_MILLIS, com.pokedaisy.app.companion.ui.MessageTone.UNCAUGHT)
                     }
                 }, onHuntShiny = { found ->
@@ -5365,14 +5362,14 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 else showHud(found.message(), com.pokedaisy.app.companion.ShinyHunts.NOTICE_MILLIS)
             },
             onNuzlockeNotices = { showHud(it.joinToString("\n"), com.pokedaisy.app.companion.Nuzlocke.NOTICE_MILLIS) },
-            onUncaughtFound = { alert -> n3dsShinyNotice(alert.message(), com.pokedaisy.app.companion.GameUncaughtAlert.NOTICE_MILLIS, com.pokedaisy.app.companion.ui.MessageTone.UNCAUGHT) })
+            onUncaughtFound = { alert -> showHud(alert.message(), com.pokedaisy.app.companion.GameUncaughtAlert.NOTICE_MILLIS, com.pokedaisy.app.companion.ui.MessageTone.UNCAUGHT) })
         if (reads) playback.battleRetry.observe(snapshot, !CoopGuards.battleActive()) { n3dsCaptureRetry(session) }
         // AUTO REFILL: another keep-away spray on before the one working runs out.
         n3dsAutoRefill(snapshot, session)
     }
 
     /** A shiny on a 3DS game: FF off, the buttons let go, the fanfare and [message]. */
-    private fun n3dsShinyNotice(message: String, millis: Long, tone: com.pokedaisy.app.companion.ui.MessageTone = com.pokedaisy.app.companion.ui.MessageTone.SHINY) {
+    private fun n3dsShinyNotice(message: String, millis: Long) {
         if (n3dsFfOn || n3dsFfHeld) {
             n3dsFfOn = false
             n3dsFfHeld = false
@@ -5381,7 +5378,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
         input.releaseAll()
         unlockSound?.play()
-        showHud(message, millis, tone)
+        showHud(message, millis, com.pokedaisy.app.companion.ui.MessageTone.SHINY)
     }
 
     /**

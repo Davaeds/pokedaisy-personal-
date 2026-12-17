@@ -373,7 +373,7 @@ It goes well with `SHINY ODDS`. Elsewhere it shows `N/A`.
 
 ## UNCAUGHT ALERT
 
-`UNCAUGHT ALERT` is for filling your Pokédex. Turn it on in the companion's `GAMEPLAY` > `QUALITY OF LIFE` and the moment a wild Pokémon you haven't caught yet shows up, it says so: fast-forward and turbo stop, the game's level-up tune plays and a line on the game screen names the Pokémon. It's `OFF` until you turn it on.
+`UNCAUGHT ALERT` is for filling your Pokédex. Turn it on in the companion's `GAMEPLAY` > `QUALITY OF LIFE` and the moment a wild Pokémon you haven't caught yet shows up, a green line on the game screen names it. Fast-forward and turbo keep going, so it never holds you up; only a shiny one, with `SHINY ALERT` on, stops them (its line is gold). It's `OFF` until you turn it on.
 
 It goes by your Pokédex's caught marks, so a Pokémon you've only seen still counts as not caught, and one you caught and traded away counts as caught. It says so once a battle, and never in a trainer's battle, where nothing can be caught. A shiny one that `SHINY ALERT` already named isn't named twice. It works in the games whose Pokédex the companion reads; elsewhere it shows `N/A`.
 

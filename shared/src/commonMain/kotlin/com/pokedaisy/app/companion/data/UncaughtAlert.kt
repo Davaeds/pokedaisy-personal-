@@ -2,8 +2,8 @@ package com.pokedaisy.app.companion.data
 
 /**
  * UNCAUGHT ALERT (SETTINGS > GAMEPLAY > QUALITY OF LIFE): says so the moment a wild foe the Pokédex hasn't caught shows up,
- * like SHINY ALERT ([ShinyHunt]) does for a shiny one. Fed one sample at a time ([sample]); a battle alerts once, for its first
- * foe whose National Dex number isn't in the caught flags. A trainer's battle never does (its Pokémon can't be caught), nor a
+ * as SHINY ALERT ([ShinyHunt]) does for a shiny one, but in a line alone: FF, turbo and the music go on. Fed one sample
+ * at a time ([sample]); a battle alerts once, for its first foe whose National Dex number isn't in the caught flags. A trainer's battle never does (its Pokémon can't be caught), nor a
  * game without the Pokédex's flags read (caught null).
  *
  * As a battle opens, its first samples can still carry the battle before's foes until the game writes its own (ShinyHunt's

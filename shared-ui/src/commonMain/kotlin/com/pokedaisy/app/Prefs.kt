@@ -395,7 +395,7 @@ class Prefs(
     var shinyAlert: Boolean
         get() = p.getBoolean("shiny_alert", false)
         set(v) = p.edit().putBoolean("shiny_alert", v).apply()
-    /** UNCAUGHT ALERT: a wild foe the Pokédex hasn't caught is announced, FF and turbo stopped (GameUncaughtAlert). */
+    /** UNCAUGHT ALERT: a wild foe the Pokédex hasn't caught is named on the game screen (GameUncaughtAlert). */
     var uncaughtAlert: Boolean
         get() = p.getBoolean("uncaught_alert", false)
         set(v) = p.edit().putBoolean("uncaught_alert", v).apply()
