@@ -4,6 +4,7 @@
 #include "../core/pd_tables.h"
 #include "../../linux/gb_field.h"
 #include "pd_mixer.h"
+#include "pd_rom_scan.h"
 #include "pd_writer.h"
 #include "../emu/pd_armgba.h"
 #include "../emu/pd_gpsp.h"
@@ -178,12 +179,7 @@ static void options_find(struct pd_session* s) {
         if (all && n) s->tmCount = pd_reusable_tm_at(s->rom, s->romSize, sites, (int) n, s->tmWrites);
     } else {
         s->tmCount = pd_reusable_tm_find(s->rom, s->romSize, s->tmWrites);
-        pd_romart_fact_set(&s->game, "tms", (uint32_t) s->tmCount);
-        for (int i = 0; i < s->tmCount; i++) {
-            char name[8];
-            snprintf(name, sizeof name, "tms%d", i);
-            pd_romart_fact_set(&s->game, name, s->tmWrites[i].addr - 6);
-        }
+        pd_tms_keep(&s->game, s->tmWrites, s->tmCount);
     }
     // Radical Red's, Unbound's and SoulGold's TMs never run out by themselves (ReusableTms.BUILT_IN): ON, greyed.
     bool builtIn = s->game.guide == PD_GUIDE_UNBOUND || s->game.guide == PD_GUIDE_RADICAL_RED ||
@@ -640,7 +636,7 @@ void pd_session_start(struct pd_session* s, struct mCore* core, const uint32_t* 
     s->prof.startSteps = 0;
     uint64_t markAt = files->clock ? files->clock() : 0;
 #define START_MARK(name) do { \
-        if (files->clock && s->prof.startSteps < 16) { \
+        if (files->clock && s->prof.startSteps < 20) { \
             uint64_t t = files->clock(); \
             s->prof.startName[s->prof.startSteps] = name; \
             s->prof.startTicks[s->prof.startSteps++] = t - markAt; \
@@ -660,6 +656,14 @@ void pd_session_start(struct pd_session* s, struct mCore* core, const uint32_t* 
     s->game.romSize = s->game.rom ? romSize : 0;
     s->rom = s->game.rom;
     s->romSize = s->game.romSize;
+    // A game's first start: every search of the whole ROM below, its SHA-1 and its CRC32 in one pass; nothing after.
+    if (gba) {
+        uint32_t crc = pd_rom_scan(&s->game, pd_gpsp_is(core), files->romAhead);
+        if (crc && pd_gpsp_is(core)) pd_gpsp_set_crc(crc);
+        START_MARK("one pass");
+    }
+    core->checksum(core, &s->romCrc, mCHECKSUM_CRC32);
+    START_MARK("crc");
     // Which game this is, by its SHA-1 (a hack gets its own config, gamedata's; the app's look for it, pd_games_gen.c).
     pd_game_identify(&s->game);
     START_MARK("identify");
@@ -718,8 +722,6 @@ void pd_session_start(struct pd_session* s, struct mCore* core, const uint32_t* 
         for (int i = 0; i < PD_STATE_SLOTS; i++) read_slot(s, i);
 
     START_MARK("state slots");
-    core->checksum(core, &s->romCrc, mCHECKSUM_CRC32);
-    START_MARK("crc");
     cheats_load(s);
     const bool plain = s->game.blocked != NULL; // removed at its maker's request: the game alone (pd_blocked.h)
     s->wideKnown = pk_wide_configure(plain ? 0 : s->romCrc) != 0;
@@ -762,7 +764,7 @@ void pd_session_start(struct pd_session* s, struct mCore* core, const uint32_t* 
         if (pd_romart_fact_get(&s->game, "selftest", &at)) {
             n = at ? pd_emu_selftest_at(s->rom, s->romSize, at, w) : 0;
         } else {
-            n = pd_emu_selftest_find(s->rom, s->romSize, w);
+            n = pd_emu_selftest_find(s->rom, s->romSize, 0, w);
             pd_romart_fact_set(&s->game, "selftest", n ? w[0].addr : 0);
         }
         if (n) rom_patch(s, w, n, true);

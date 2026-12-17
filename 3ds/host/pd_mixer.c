@@ -1110,13 +1110,33 @@ static bool gpsp_hook(uint32_t address, unsigned immediate) {
     return on_hook((int) immediate);
 }
 
-static const uint8_t* find_code(const uint8_t* rom, size_t size, const uint8_t* signature, size_t length, uint32_t crc) {
-    pk_rom_touch(rom + 0x1000, PK_ROM_PIECE);
-    for (size_t at = 0x1000; at + length < size; at += 2) {
-        pk_rom_walk(rom, size, at, length);
-        if (rom[at] == signature[0] && rom[at + 2] == signature[2] && !memcmp(rom + at, signature, 10) && doCrc32(rom + at, length) == crc) return rom + at;
+void pd_mixer_search_step(struct pd_mixer_search* m, const uint8_t* rom, size_t size, size_t from, size_t to) {
+    if (from < 0x1000) from = 0x1000;
+    // SoundMain's literal pool: where the game copies its mixer, whichever it is.
+    for (size_t at = from; !m->pool && at < to && at + 16 < size; at += 4) {
+        if (le32(rom + at) != ID_NUMBER || le32(rom + at + 8) != 0x04000006 || le32(rom + at + 12) != I_PCM_BUFFER) continue;
+        uint32_t literal = le32(rom + at + 4);
+        if (literal >> 24 == 3 && literal & 1) m->entry = literal & ~1u;
+        m->pool = true;
     }
-    return NULL;
+    // The two mixers' code: both start with the same two bytes.
+    for (size_t at = from; (!m->stock || !m->hq) && at < to && at + CODE_SIZE < size; at += 2) {
+        if (rom[at] != SIGNATURE[0] || rom[at + 1] != SIGNATURE[1]) continue;
+        if (!m->stock && !memcmp(rom + at, SIGNATURE, 10)) {
+            pk_rom_touch(rom + at, CODE_SIZE);
+            if (doCrc32(rom + at, CODE_SIZE) == CODE_CRC) m->stock = (uint32_t) at + 1;
+        }
+        if (!m->hq && at + HQ_SIZE < size && !memcmp(rom + at, HQ_SIGNATURE, 10)) {
+            pk_rom_touch(rom + at, HQ_SIZE);
+            if (doCrc32(rom + at, HQ_SIZE) == HQ_CRC) m->hq = (uint32_t) at + 1;
+        }
+    }
+}
+
+void pd_mixer_search_end(const struct pd_mixer_search* m, uint32_t found[3]) {
+    found[0] = m->entry;
+    found[1] = m->entry ? m->stock : 0;
+    found[2] = m->entry ? m->hq : 0;
 }
 
 bool pd_mixer_attach(struct mCore* core) {
@@ -1146,26 +1166,18 @@ bool pd_mixer_attach_kept(struct mCore* core, uint32_t found[3], bool known) {
         if (!entry || (!stock && !hq) || (found[1] && !stock) || (found[2] && !hq)) return false;
         goto hook;
     }
-    // SoundMain's literal pool: where the game copies its mixer, whichever it is.
-    entry = 0;
-    pk_rom_touch(rom + 0x1000, PK_ROM_PIECE < size - 0x1000 ? PK_ROM_PIECE : size - 0x1000);
-    for (size_t at = 0x1000; at + 16 < size; at += 4) {
+    struct pd_mixer_search search = { 0 };
+    for (size_t at = 0; at < size && !(search.pool && (!search.entry || (search.stock && search.hq))); at += PK_ROM_PIECE) {
         pk_rom_walk(rom, size, at, 16);
-        if (le32(rom + at) == ID_NUMBER && le32(rom + at + 8) == 0x04000006 && le32(rom + at + 12) == I_PCM_BUFFER) {
-            uint32_t literal = le32(rom + at + 4);
-            if (literal >> 24 == 3 && literal & 1) entry = literal & ~1u;
-            break;
-        }
+        pd_mixer_search_step(&search, rom, size, at, size - at < PK_ROM_PIECE ? size : at + PK_ROM_PIECE);
     }
-    if (found) found[0] = found[1] = found[2] = 0;
+    uint32_t places[3];
+    pd_mixer_search_end(&search, places);
+    if (found) memcpy(found, places, sizeof(places));
+    entry = places[0];
     if (!entry) return false;
-    stock = find_code(rom, size, SIGNATURE, CODE_SIZE, CODE_CRC);
-    hq = find_code(rom, size, HQ_SIGNATURE, HQ_SIZE, HQ_CRC);
-    if (found) {
-        found[0] = entry;
-        found[1] = stock ? (uint32_t) (stock - rom) + 1 : 0;
-        found[2] = hq ? (uint32_t) (hq - rom) + 1 : 0;
-    }
+    stock = places[1] ? rom + places[1] - 1 : NULL;
+    hq = places[2] ? rom + places[2] - 1 : NULL;
     if (!stock && !hq) return false;
 hook:
     onArmgba = pd_armgba_is(core);
