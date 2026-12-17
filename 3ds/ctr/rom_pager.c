@@ -62,9 +62,9 @@ static LightLock lock;
 #define barrier() __dmb()
 #define now_us() (svcGetSystemTick() / 268)
 
-static bool protect(uint32_t idx, bool writable) {
+static bool protect(uint32_t idx, uint32_t count, bool writable) {
     if (!selfHandle && R_FAILED(svcDuplicateHandle(&selfHandle, CUR_PROCESS_HANDLE))) return false;
-    return R_SUCCEEDED(svcControlProcessMemory(selfHandle, WINDOW_BASE + idx * CHUNK, 0, CHUNK, MEMOP_PROT,
+    return R_SUCCEEDED(svcControlProcessMemory(selfHandle, WINDOW_BASE + idx * CHUNK, 0, count * CHUNK, MEMOP_PROT,
                                                writable ? MEMPERM_READ | MEMPERM_WRITE : MEMPERM_READ));
 }
 
@@ -114,8 +114,8 @@ static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 #define barrier() __sync_synchronize()
 #define now_us() 0ull
 
-static bool protect(uint32_t idx, bool writable) {
-    return !mprotect((void*) (windowBase + idx * CHUNK), CHUNK, writable ? PROT_READ | PROT_WRITE : PROT_READ);
+static bool protect(uint32_t idx, uint32_t count, bool writable) {
+    return !mprotect((void*) (windowBase + idx * CHUNK), (size_t) count * CHUNK, writable ? PROT_READ | PROT_WRITE : PROT_READ);
 }
 
 static bool piece_alloc(uint32_t idx, uint32_t count) {
@@ -228,7 +228,7 @@ static bool bring_in(uint32_t idx, bool write) {
     stats.readUs += now_us() - t0;
     stats.reads++;
     asked[idx] = ++loads;
-    bool keep = write || !protect(idx, false);
+    bool keep = write || !protect(idx, 1, false);
     if (keep) stats.pinned++;
     else enqueue(idx);
     barrier();
@@ -240,7 +240,7 @@ static bool want(uint32_t idx, bool write) {
     if (state[idx] == ABSENT) return bring_in(idx, write);
     if (write && state[idx] == PRESENT) {
         // A patch / cheat writing the game: kept for good from now on.
-        if (!protect(idx, true)) return false;
+        if (!protect(idx, 1, true)) return false;
         state[idx] = PINNED;
         stats.pinned++;
     }
@@ -273,6 +273,130 @@ void pager_core_page(uint32_t idx, int on) {
         if (state[idx] == PRESENT) enqueue(idx);
     }
     lock_give();
+}
+
+// --- Reading ahead: a pass over the whole game (a first start's, host/pd_rom_scan.c) names what it reads next, and a
+// thread brings that in while the pass works on what's there. The SD card and the searches took turns before. ---
+
+#define AHEAD_PIECES 4 // read in one go: one request to the system for 128 KB costs less than four
+static volatile uint32_t aheadFrom, aheadTo; // pieces still to come
+static volatile bool aheadOver;
+static bool aheadOn;
+
+// The first pieces of [from, to) not in memory, a few at once. Where to go on from.
+static uint32_t bring_ahead(uint32_t from, uint32_t to) {
+    while (from < to && state[from] != ABSENT) from++;
+    if (from >= to) return to;
+    lock_take();
+    uint32_t count = 0;
+    while (count < AHEAD_PIECES && from + count < to && state[from + count] == ABSENT && make_room()) {
+        resident++;
+        count++;
+    }
+    if (count && piece_alloc(from, count)) {
+        uint64_t t0 = now_us();
+        read_into(from * CHUNK, (uint8_t*) WINDOW_BASE + from * CHUNK, count * CHUNK);
+        stats.readUs += now_us() - t0;
+        stats.reads += count;
+        bool keep = !protect(from, count, false);
+        for (uint32_t i = from; i < from + count; i++) {
+            asked[i] = ++loads;
+            if (keep) stats.pinned++;
+            else enqueue(i);
+        }
+        barrier();
+        for (uint32_t i = from; i < from + count; i++) state[i] = keep ? PINNED : PRESENT;
+    } else {
+        resident -= count; // no memory for them: the pass asks for its own
+        count = to - from;
+    }
+    lock_give();
+    return from + count;
+}
+
+#ifdef __3DS__
+static LightEvent aheadWake;
+static Thread aheadThread;
+#define ahead_wait() LightEvent_Wait(&aheadWake)
+#define ahead_signal() LightEvent_Signal(&aheadWake)
+#else
+static pthread_mutex_t aheadLock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t aheadCond = PTHREAD_COND_INITIALIZER;
+static bool aheadSignal;
+static pthread_t aheadThread;
+
+static void ahead_signal(void) {
+    pthread_mutex_lock(&aheadLock);
+    aheadSignal = true;
+    pthread_cond_signal(&aheadCond);
+    pthread_mutex_unlock(&aheadLock);
+}
+
+static void ahead_wait(void) {
+    pthread_mutex_lock(&aheadLock);
+    while (!aheadSignal) pthread_cond_wait(&aheadCond, &aheadLock);
+    aheadSignal = false;
+    pthread_mutex_unlock(&aheadLock);
+}
+#endif
+
+static void ahead_run(void) {
+    uint32_t next = 0;
+    while (!aheadOver) {
+        uint32_t from = aheadFrom, to = aheadTo;
+        if (next < from) next = from;
+        if (next < to) next = bring_ahead(next, to);
+        else ahead_wait();
+    }
+}
+
+#ifdef __3DS__
+static void ahead_main(void* p) {
+    (void) p;
+    ahead_run();
+}
+#else
+static void* ahead_main(void* p) {
+    (void) p;
+    ahead_run();
+    return NULL;
+}
+#endif
+
+void pager_ahead(const void* at, size_t len) {
+    if (!len) {
+        if (!aheadOn) return;
+        aheadOver = true;
+        ahead_signal();
+#ifdef __3DS__
+        threadJoin(aheadThread, U64_MAX);
+        threadFree(aheadThread);
+#else
+        pthread_join(aheadThread, NULL);
+#endif
+        aheadOn = false;
+        return;
+    }
+    uintptr_t off = (uintptr_t) at - (uintptr_t) WINDOW_BASE;
+    if (!file || off >= PAGER_WINDOW_SIZE) return; // the whole game is in memory
+    aheadTo = (uint32_t) ((len > PAGER_WINDOW_SIZE - off ? PAGER_WINDOW_SIZE : off + len) + CHUNK - 1) / CHUNK;
+    aheadFrom = (uint32_t) (off / CHUNK);
+    if (aheadOn) {
+        ahead_signal();
+        return;
+    }
+    aheadOver = false;
+#ifdef __3DS__
+    // Over the pass on its own core: it only runs to ask for the next pieces, and the pass goes on while they're read.
+    LightEvent_Init(&aheadWake, RESET_ONESHOT);
+    s32 priority = 0x30;
+    svcGetThreadPriority(&priority, CUR_THREAD_HANDLE);
+    aheadThread = threadCreate(ahead_main, NULL, 0x2000, priority - 1, -2, false);
+    aheadOn = aheadThread != NULL;
+#else
+    aheadSignal = false;
+    aheadOn = !pthread_create(&aheadThread, NULL, ahead_main, NULL);
+#endif
 }
 
 // --- The net: a read nobody asked for, caught as a data abort. Counted, so the dev link can say where (`pager`). ---
@@ -431,14 +555,6 @@ void pager_close(void) {
     lock_take();
     close_game();
     lock_give();
-}
-
-bool pager_read_file(uint32_t offset, void* buf, uint32_t len) {
-    if (!file || offset >= fileSize) return false;
-    lock_take();
-    read_into(offset, buf, len);
-    lock_give();
-    return true;
 }
 
 void pager_get_stats(struct pager_stats* out) {

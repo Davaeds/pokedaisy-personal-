@@ -383,8 +383,10 @@ built instead of the originals; no shared header is changed, the Vita's addition
 A change to one of those six originals is synced into its copy by hand (`diff 3ds/core/X vita/core/X`), then
 `python3 scripts/check_vita_copies.py --synced`: `make gen-check` / CI fail until it is. Its own
 settings rows are frontend rows (`pd_host_info.front*`), kept in `ux0:data/pokedaisy/vita.ini`. Check UI changes in
-`vita/desktop/` (`pd_vita_sim`: the port over fake Sony / vita2d calls, scripted input, PNG shots). CI: the `vita` job,
-VitaSDK pinned there.
+`vita/desktop/` (`pd_vita_sim`: the port over fake Sony / vita2d calls, scripted input, PNG shots). CI: the `vita` job
+(`scripts/ci/vita.sh`, VitaSDK pinned there; `make vita`). Public from 1.7.2-beta.2 as an early preview (the user's call, 2026-12-17):
+`docs/manual/vita.md`, `legal.md`'s "The PS Vita version", the site's PS VITA card; everything said about it keeps to the Switch
+section's legal rules (no modding guide, link or exploit name anywhere, no Sony keys, firmware or art).
 
 ## Testing: quick by default, full runs only with the user's OK
 

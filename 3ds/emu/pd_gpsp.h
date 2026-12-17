@@ -86,7 +86,10 @@ void pd_gpsp_skip_video(bool skip);
 void pd_gpsp_draw_late(void);
 // Waits for the picture started late (its frame hook converts it into the video buffer); false = none was on its way.
 bool pd_gpsp_collect(void);
+// The game's CRC32: the host's knownCrc, else a pass over the ROM the first time it's asked for - unless the host had to
+// read the whole ROM anyway and says what it came to (before a patch is in it).
 uint32_t pd_gpsp_crc(void);
+void pd_gpsp_set_crc(uint32_t crc);
 bool pd_gpsp_recompiling(void);
 bool pd_gpsp_threaded(void);
 // The render thread's last frame: its drawing and the game thread's wait for it (microseconds; 0 without the thread).

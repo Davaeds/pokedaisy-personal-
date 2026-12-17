@@ -70,6 +70,9 @@ struct pd_session_host {
     // Nonzero: background companion reads use this wall-time interval.
     // Old 3DS uses 334 ms; zero preserves the original frame-based cadence.
     unsigned companionIntervalMs;
+    // A ROM read on demand (the 3DS's 64 MB mode): the bytes a first start's pass reads next, so the SD card works while
+    // it does; no length = it's over. NULL: the ROM is all in memory.
+    void (*romAhead)(const void* at, size_t len);
 };
 
 // Clock ticks spent since the host last zeroed it: in the core, waiting for its renderer, in EXPAND, reading the snapshot,
@@ -77,8 +80,8 @@ struct pd_session_host {
 struct pd_session_prof {
     uint64_t run, wait, wide, snap, flightTick, flightDraw;
     // pd_session_start's steps (with a host clock): their names and ticks, for the host's log.
-    const char* startName[16];
-    uint64_t startTicks[16];
+    const char* startName[20];
+    uint64_t startTicks[20];
     int startSteps;
 };
 

@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../../shared/src/commonMain/cpp/pk_rom_touch.h"
 #include "pd_engine_sites.h"
 #include "pd_snapshot.h"
 #include "pd_tables.h"
@@ -931,7 +932,9 @@ static bool read_names(const struct table* t, struct names* n, struct fault* f) 
 
 static const uint8_t* rom_at(const struct pd_kit_rom* r, uint32_t addr, size_t len) {
     size_t off = addr - 0x08000000u;
-    return addr >= 0x08000000u && off <= r->size && len <= r->size - off ? r->rom + off : NULL;
+    if (addr < 0x08000000u || off > r->size || len > r->size - off) return NULL;
+    pk_rom_touch(r->rom + off, len);
+    return r->rom + off;
 }
 static uint32_t u32(const uint8_t* p) { return (uint32_t) p[0] | (uint32_t) p[1] << 8 | (uint32_t) p[2] << 16 | (uint32_t) p[3] << 24; }
 
