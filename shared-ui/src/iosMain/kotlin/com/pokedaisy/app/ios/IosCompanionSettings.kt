@@ -231,6 +231,9 @@ internal class IosCompanionSettings(
     override val shinyAlertSupported get() = playback()?.shinyAlertSupported(PokeDaisyHost.telemetry.snapshot.value.game) == true
     override val shinyAlertBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_SHINY_ALERT)
     override fun setShinyAlert(on: Boolean) { playback()?.shinyAlert?.set(on) }
+    override val uncaughtAlert get() = prefs.uncaughtAlert
+    override val uncaughtAlertSupported get() = playback()?.uncaughtAlertSupported(PokeDaisyHost.telemetry.snapshot.value) == true
+    override fun setUncaughtAlert(on: Boolean) { playback()?.uncaughtAlert?.set(on) }
     override val raIcons get() = iosPreferences.raIcons
     override fun setRaIcons(on: Boolean) {
         iosPreferences.raIcons = on

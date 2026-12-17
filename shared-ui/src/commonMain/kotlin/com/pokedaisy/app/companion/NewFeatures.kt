@@ -182,6 +182,8 @@ object NewFeatures {
     const val LEVEL_CAP = "level_cap"
     const val REPEL_REFILL = "repel_refill"
     const val SHINY_ALERT = "shiny_alert"
+    /** SETTINGS > UNCAUGHT ALERT: a wild foe the Pokédex hasn't caught is announced (companion.data.UncaughtAlert). */
+    const val UNCAUGHT_ALERT = "uncaught_alert"
     const val LAST_BALL = "last_ball"
     /** SETTINGS > BATTLE COACH: the battle numbers on the BATTLE tab, apart from ONE-TAP MOVES (OneTapCoach.kt). */
     const val BATTLE_COACH = "battle_coach"
@@ -534,6 +536,7 @@ object NewFeatures {
     const val BATTLE_NUMBERS = "battle_numbers"
 
     val ALL = listOf(
+        UNCAUGHT_ALERT,
         GB_CENTER,
         GB_QUICK_ITEMS,
         IOS_BATTLE_BUTTONS,
