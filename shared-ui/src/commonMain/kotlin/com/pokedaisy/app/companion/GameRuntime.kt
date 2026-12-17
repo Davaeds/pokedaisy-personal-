@@ -354,6 +354,8 @@ class GameRuntime(
     @Volatile private var nds = false
     private var learnedCallback: ((Long, Long) -> Unit)? = null
     private val menu get() = session.menuOpen
+    /** SMART's menu: [menu] while the player is using it (GameSession.menuInUse; the same as [menu] where no keys are given). */
+    private val menuUsed get() = session.menuInUse
     private val map get() = session.mapOpen
     @Volatile private var field = 0
     val fieldState get() = field
@@ -521,7 +523,7 @@ class GameRuntime(
 
     /** SMART's 1x; under a co-op shared speed the partner's SMART slowing their game slows ours too (FF MODE NORMAL included). */
     fun smartSpeed(requested: Float, battleState: Int, menu: Boolean, map: Boolean, waiting: Boolean = false): Float =
-        coopSpeed.slowed(requested, ffMode == FfMode.SMART, smartSlows(battleState, menu, map, waiting))?.let { if (it) 1f else requested }
+        coopSpeed.slowed(requested, ffMode == FfMode.SMART, smartSlows(battleState, menuUsed, map, waiting))?.let { if (it) 1f else requested }
             ?: PlaybackPolicy.smartSpeed(requested, ffMode == FfMode.SMART, battleState, menu, map, waiting)
 
     /**
@@ -530,7 +532,7 @@ class GameRuntime(
      */
     fun stepCoopSpeed(): Boolean {
         val waiting = nds && field and GameField.BATTLE_INPUT != 0
-        return coopSpeed.step(ffMode == FfMode.SMART, requestedSpeedNow(), smartSlows(battle.gameState, menu, map, waiting))
+        return coopSpeed.step(ffMode == FfMode.SMART, requestedSpeedNow(), smartSlows(battle.gameState, menuUsed, map, waiting))
     }
 
     fun requestedSpeedNow(): Float =
@@ -538,7 +540,7 @@ class GameRuntime(
 
     /** Common uncapped value is infinity; each renderer converts its own pacing sentinel. */
     fun speed(): Float = if (battle.holdPicture) Float.POSITIVE_INFINITY else
-        smartSpeed(requestedSpeedNow(), battle.gameState, menu, map, waiting = nds && field and GameField.BATTLE_INPUT != 0)
+        smartSpeed(requestedSpeedNow(), battle.gameState, menuUsed, map, waiting = nds && field and GameField.BATTLE_INPUT != 0)
 
     /** Native hosts call after stopping the core or between frames; patch cleanup may touch the core. */
     fun close() {
