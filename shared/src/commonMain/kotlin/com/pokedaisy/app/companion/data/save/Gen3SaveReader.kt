@@ -237,11 +237,14 @@ object Gen3SaveReader {
     private val NOT_RETAIL_SAVES = with(com.pokedaisy.app.companion.data.TelemetrySampler) {
         setOf(
             RECHARGED_YELLOW_V1_8_0_SHA1, RECHARGED_YELLOW_V1_9_0_SHA1, RECHARGED_YELLOW_V1_9_4_SHA1, RECHARGED_YELLOW_V1_9_7_SHA1,
-            FIRERED_LEAFGREEN_PLUS_V1_5_1_SHA1, LIGHT_PLATINUM_PLUS_UNVERSIONED_SHA1,
+            FIRERED_LEAFGREEN_PLUS_V1_5_1_SHA1, LIGHT_PLATINUM_PLUS_UNVERSIONED_SHA1, LIGHT_PLATINUM_PLUS_2026_07_25_SHA1,
         )
     }
 
     private const val FIRERED_LEAFGREEN_PLUS_V1_5_1_SHA1 = "c34a4401f2fe86c515fc6d9a6d231224a98f55d5"
+
+    // Light Platinum+'s 2026-07-25 release: retail Ruby rev 0 edited in place like the one before it, its own species.
+    private const val LIGHT_PLATINUM_PLUS_2026_07_25_SHA1 = "a4dc4641d54b41bda3a89b6180a3d2cb86b3f24e"
 
     /**
      * The rules [rom]'s saves read with: a known hack's ([HACKS]), else - a cart that isn't a retail dump, edited in place
