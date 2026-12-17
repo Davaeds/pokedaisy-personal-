@@ -395,6 +395,10 @@ class Prefs(
     var shinyAlert: Boolean
         get() = p.getBoolean("shiny_alert", false)
         set(v) = p.edit().putBoolean("shiny_alert", v).apply()
+    /** UNCAUGHT ALERT: a wild foe the Pokédex hasn't caught is announced, FF and turbo stopped (GameUncaughtAlert). */
+    var uncaughtAlert: Boolean
+        get() = p.getBoolean("uncaught_alert", false)
+        set(v) = p.edit().putBoolean("uncaught_alert", v).apply()
     fun shinyHuntFor(romKey: String): Int = p.getInt("shiny_hunt_$romKey", 0)
     fun setShinyHuntFor(romKey: String, count: Int) = p.edit().putInt("shiny_hunt_$romKey", count).apply()
 

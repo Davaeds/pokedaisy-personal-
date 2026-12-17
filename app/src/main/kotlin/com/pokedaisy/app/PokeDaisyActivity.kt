@@ -2295,6 +2295,12 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (::engine.isInitialized) engine.playback.shinyAlert.set(on)
             else Prefs(this@PokeDaisyActivity).shinyAlert = on
         }
+        override val uncaughtAlert get() = if (::engine.isInitialized) engine.playback.uncaughtAlert.on else Prefs(this@PokeDaisyActivity).uncaughtAlert
+        override fun setUncaughtAlert(on: Boolean) {
+            if (::engine.isInitialized) engine.playback.uncaughtAlert.set(on)
+            else Prefs(this@PokeDaisyActivity).uncaughtAlert = on
+        }
+        override val uncaughtAlertSupported get() = ::engine.isInitialized && engine.playback.uncaughtAlertSupported(telemetry.snapshot.value)
         override val shinyHuntCount get() = if (::engine.isInitialized) engine.playback.shinyAlert.count else 0
         override val shinyAlertSupported get() = if (romIs3ds) n3ds?.readsFoe == true
             else ::engine.isInitialized && engine.playback.shinyAlertSupported(telemetry.snapshot.value.game)
@@ -3460,6 +3466,16 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                         input.releaseAll()
                         unlockSound?.play()
                         showHud(alert.message(), com.pokedaisy.app.companion.GameShinyAlert.NOTICE_MILLIS)
+                    }
+                }, onUncaughtFound = { alert ->
+                    // UNCAUGHT ALERT: as SHINY ALERT's, so FF can't run past it.
+                    val current = this
+                    runOnUiThread {
+                        if (!::engine.isInitialized || engine !== current || !current.running) return@runOnUiThread
+                        gameActions.stopFastForward()
+                        input.releaseAll()
+                        unlockSound?.play()
+                        showHud(alert.message(), com.pokedaisy.app.companion.GameUncaughtAlert.NOTICE_MILLIS)
                     }
                 }, onHuntShiny = { found ->
                     val current = this
@@ -5347,7 +5363,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 if (found.shiny) n3dsShinyNotice(found.message(), com.pokedaisy.app.companion.ShinyHunts.NOTICE_MILLIS)
                 else showHud(found.message(), com.pokedaisy.app.companion.ShinyHunts.NOTICE_MILLIS)
             },
-            onNuzlockeNotices = { showHud(it.joinToString("\n"), com.pokedaisy.app.companion.Nuzlocke.NOTICE_MILLIS) })
+            onNuzlockeNotices = { showHud(it.joinToString("\n"), com.pokedaisy.app.companion.Nuzlocke.NOTICE_MILLIS) },
+            onUncaughtFound = { alert -> n3dsShinyNotice(alert.message(), com.pokedaisy.app.companion.GameUncaughtAlert.NOTICE_MILLIS) })
         if (reads) playback.battleRetry.observe(snapshot, !CoopGuards.battleActive()) { n3dsCaptureRetry(session) }
         // AUTO REFILL: another keep-away spray on before the one working runs out.
         n3dsAutoRefill(snapshot, session)

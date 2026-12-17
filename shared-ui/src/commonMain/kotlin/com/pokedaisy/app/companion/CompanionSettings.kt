@@ -116,6 +116,10 @@ interface CompanionSettings : StoredCompanionSettings {
     /** Battles read a foe's shininess here (the games SHINY ODDS works in). */
     val shinyAlertSupported: Boolean get() = false
     val shinyAlertBadge: String? get() = null
+    /** UNCAUGHT ALERT - see [com.pokedaisy.app.Prefs.uncaughtAlert]; [uncaughtAlertSupported]: the game's Pokédex flags are read. */
+    val uncaughtAlert: Boolean get() = false
+    fun setUncaughtAlert(on: Boolean) {}
+    val uncaughtAlertSupported: Boolean get() = false
     /** LOW HP BEEP / FIELD POISON - see [com.pokedaisy.app.Prefs.lowHpBeep]; supported = the ROM's code is known
      * ([com.pokedaisy.app.companion.data.QuietPatches]). */
     val lowHpBeepSupported: Boolean get() = false

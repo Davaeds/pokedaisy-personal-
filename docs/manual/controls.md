@@ -8,7 +8,7 @@ keywords: [flash, dark cave, light up cave, remap, rebind, keybind, reset contro
 
 PokeDaisy works out of the box on handhelds like the AYN Thor: the face buttons, shoulders, START and SELECT are the GBA's, and a few button combinations do emulator things like saving a state. Everything here is about changing that: which button presses what, which shortcuts exist, and what happens when you plug in a controller or play by touch.
 
-The button settings live in the `CONTROLS` group, on both screens: the top screen's Settings (from the library) and the companion's `SETTINGS`. `AUTO-RUN`, `RUN INDOORS`, `RUNNING SHOES`, `WILD ENCOUNTERS`, `SHINY ODDS`, `SHINY ALERT`, `ALWAYS CATCH`, `LOW HP BEEP`, `FIELD POISON`, `BOSS RETRY`, `UNDO TURN`, `EXP SHARE`, `LEVEL CAP` and `NO HMS NEEDED` change the game itself, so they're in the companion's `GAMEPLAY` group, near the top.
+The button settings live in the `CONTROLS` group, on both screens: the top screen's Settings (from the library) and the companion's `SETTINGS`. `AUTO-RUN`, `RUN INDOORS`, `RUNNING SHOES`, `WILD ENCOUNTERS`, `SHINY ODDS`, `SHINY ALERT`, `UNCAUGHT ALERT`, `ALWAYS CATCH`, `LOW HP BEEP`, `FIELD POISON`, `BOSS RETRY`, `UNDO TURN`, `EXP SHARE`, `LEVEL CAP` and `NO HMS NEEDED` change the game itself, so they're in the companion's `GAMEPLAY` group, near the top.
 
 ## Game buttons
 
@@ -370,6 +370,12 @@ On the Linux, Steam Deck, Windows and Switch versions it works in the Game Boy A
 While it's on, the row shows the count so far. It starts from 0 when you turn it on and again after each shiny, and each game keeps its own. Trainers' battles don't count. It works in the Game Boy Advance games the companion knows the shiny rule of, and in Gold, Silver, Crystal, the DS games and the 3DS games too.
 
 It goes well with `SHINY ODDS`. Elsewhere it shows `N/A`.
+
+## UNCAUGHT ALERT
+
+`UNCAUGHT ALERT` is for filling your Pokédex. Turn it on in the companion's `GAMEPLAY` > `QUALITY OF LIFE` and the moment a wild Pokémon you haven't caught yet shows up, it says so: fast-forward and turbo stop, the game's level-up tune plays and a line on the game screen names the Pokémon. It's `OFF` until you turn it on.
+
+It goes by your Pokédex's caught marks, so a Pokémon you've only seen still counts as not caught, and one you caught and traded away counts as caught. It says so once a battle, and never in a trainer's battle, where nothing can be caught. A shiny one that `SHINY ALERT` already named isn't named twice. It works in the games whose Pokédex the companion reads; elsewhere it shows `N/A`.
 
 ## ALWAYS CATCH
 

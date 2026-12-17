@@ -1303,6 +1303,14 @@ object PokeDaisyHost {
                     IosTouchPreferences.feel(IosTouchPreferences.style.vibration)
                     screen?.showItemNotice(0, alert.message(), com.pokedaisy.app.companion.GameShinyAlert.NOTICE_MILLIS)
                 }
+            }, onUncaughtFound = { alert ->
+                if (companionLive()) {
+                    p.actions?.stopFastForward() ?: currentSettings.setFfToggled(false)
+                    touch.releaseKeys()
+                    g.releaseManualInput()
+                    IosTouchPreferences.feel(IosTouchPreferences.style.vibration)
+                    screen?.showItemNotice(0, alert.message(), com.pokedaisy.app.companion.GameUncaughtAlert.NOTICE_MILLIS)
+                }
             }, onNuzlockeNotices = { notices ->
                 if (companionLive()) screen?.showItemNotice(0, notices.joinToString("\n"),
                     com.pokedaisy.app.companion.Nuzlocke.NOTICE_MILLIS, ok = false)
