@@ -1,6 +1,7 @@
 // The PS Vita's copy of 3ds/host/pd_session.c, built in place of the original (vita/core/pd_one_screen.h says why). Keep it in step
 // with the original by hand: `diff 3ds/host/pd_session.c vita/host/pd_session.c` shows the Vita's changes.
 #include "pd_session.h"
+#include "pd_flight_ports.h" // the Vita's
 
 #include "../../3ds/core/pd_games.h"
 #include "../../3ds/core/pd_tables.h"
@@ -753,7 +754,9 @@ void pd_session_start(struct pd_session* s, struct mCore* core, const uint32_t* 
     pk_flight_configure(NULL, 0);
     pk_flight_reset();
     bool retail = gba && (s->game.retail || !strncmp(s->game.code, "BPG", 3));
-    s->flightCfg = cfg && flight_supported(cfg, s->rom, s->romSize, retail) ? cfg : NULL;
+    // The Vita: a retail game whose shared config has no flight words yet gets them here (pd_flight_ports.h).
+    const struct pd_config* flightCfg = pd_flight_port_config(&s->game, cfg);
+    s->flightCfg = flightCfg && flight_supported(flightCfg, s->rom, s->romSize, retail) ? flightCfg : NULL;
     s->flightAsk = s->scenicAsk = 0;
     s->scenic = s->flightDrawn = s->flightAreaAnywhere = false;
     s->flightState = PK_FLIGHT_IDLE;
