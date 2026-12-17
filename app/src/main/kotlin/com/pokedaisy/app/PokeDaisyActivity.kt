@@ -133,6 +133,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private val overlayStore by lazy { OverlayStore(AppStorage.root(this)) }
     /** The stage's message (showHud): drawn by [com.pokedaisy.app.companion.ui.AppMessage] in the app's font and window, top right. */
     private val hudMessage = androidx.compose.runtime.mutableStateOf<String?>(null)
+    private val hudTone = androidx.compose.runtime.mutableStateOf(com.pokedaisy.app.companion.ui.MessageTone.PLAIN)
     private val hudHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private lateinit var touchControls: TouchControlsView
     private lateinit var statusBar: ComposeView
@@ -2997,7 +2998,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             screenOverlay = { PerformanceContent() },
             editorOverlay = { touchEditor.Content() },
             pictureOverlay = { if (keyCaptureShown) com.pokedaisy.app.companion.ui.KeyCapturePopup(keyCapture) },
-            message = { hudMessage.value?.let { com.pokedaisy.app.companion.ui.AppMessage(it) } },
+            message = { hudMessage.value?.let { com.pokedaisy.app.companion.ui.AppMessage(it, tone = hudTone.value) } },
             onPicture = {
                 fieldHudBounds = it
                 val controls = root.frames?.controls ?: androidx.compose.ui.geometry.Rect.Zero
@@ -3465,7 +3466,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                         gameActions.stopFastForward()
                         input.releaseAll()
                         unlockSound?.play()
-                        showHud(alert.message(), com.pokedaisy.app.companion.GameShinyAlert.NOTICE_MILLIS)
+                        showHud(alert.message(), com.pokedaisy.app.companion.GameShinyAlert.NOTICE_MILLIS, com.pokedaisy.app.companion.ui.MessageTone.SHINY)
                     }
                 }, onUncaughtFound = { alert ->
                     // UNCAUGHT ALERT: as SHINY ALERT's, so FF can't run past it.
@@ -3475,7 +3476,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                         gameActions.stopFastForward()
                         input.releaseAll()
                         unlockSound?.play()
-                        showHud(alert.message(), com.pokedaisy.app.companion.GameUncaughtAlert.NOTICE_MILLIS)
+                        showHud(alert.message(), com.pokedaisy.app.companion.GameUncaughtAlert.NOTICE_MILLIS, com.pokedaisy.app.companion.ui.MessageTone.UNCAUGHT)
                     }
                 }, onHuntShiny = { found ->
                     val current = this
@@ -3486,7 +3487,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                             input.releaseAll()
                             unlockSound?.play()
                         }
-                        showHud(found.message(), com.pokedaisy.app.companion.ShinyHunts.NOTICE_MILLIS)
+                        showHud(found.message(), com.pokedaisy.app.companion.ShinyHunts.NOTICE_MILLIS, if (found.shiny) com.pokedaisy.app.companion.ui.MessageTone.SHINY else com.pokedaisy.app.companion.ui.MessageTone.PLAIN)
                     }
                 }, onNuzlockeNotices = { notices ->
                     val current = this
@@ -5364,14 +5365,14 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 else showHud(found.message(), com.pokedaisy.app.companion.ShinyHunts.NOTICE_MILLIS)
             },
             onNuzlockeNotices = { showHud(it.joinToString("\n"), com.pokedaisy.app.companion.Nuzlocke.NOTICE_MILLIS) },
-            onUncaughtFound = { alert -> n3dsShinyNotice(alert.message(), com.pokedaisy.app.companion.GameUncaughtAlert.NOTICE_MILLIS) })
+            onUncaughtFound = { alert -> n3dsShinyNotice(alert.message(), com.pokedaisy.app.companion.GameUncaughtAlert.NOTICE_MILLIS, com.pokedaisy.app.companion.ui.MessageTone.UNCAUGHT) })
         if (reads) playback.battleRetry.observe(snapshot, !CoopGuards.battleActive()) { n3dsCaptureRetry(session) }
         // AUTO REFILL: another keep-away spray on before the one working runs out.
         n3dsAutoRefill(snapshot, session)
     }
 
     /** A shiny on a 3DS game: FF off, the buttons let go, the fanfare and [message]. */
-    private fun n3dsShinyNotice(message: String, millis: Long) {
+    private fun n3dsShinyNotice(message: String, millis: Long, tone: com.pokedaisy.app.companion.ui.MessageTone = com.pokedaisy.app.companion.ui.MessageTone.SHINY) {
         if (n3dsFfOn || n3dsFfHeld) {
             n3dsFfOn = false
             n3dsFfHeld = false
@@ -5380,7 +5381,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
         input.releaseAll()
         unlockSound?.play()
-        showHud(message, millis)
+        showHud(message, millis, tone)
     }
 
     /**
@@ -7569,7 +7570,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     /** How long a message that used to be a long system toast stays up (Android's LENGTH_LONG, 3.5 s). */
     private val LONG_MESSAGE_MS = 3500L
 
-    private fun showHud(text: String, millis: Long = 1800) {
+    private fun showHud(text: String, millis: Long = 1800, tone: com.pokedaisy.app.companion.ui.MessageTone = com.pokedaisy.app.companion.ui.MessageTone.PLAIN) {
+        hudTone.value = tone
         hudMessage.value = text
         hudHandler.removeCallbacks(hideHud)
         hudHandler.postDelayed(hideHud, millis)
