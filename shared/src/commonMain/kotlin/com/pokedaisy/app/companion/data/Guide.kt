@@ -193,6 +193,8 @@ enum class GuideId {
     MONOMYTH_V1_2,
     // Pokémon Light Platinum+ (Ruby rev 0 edited in place): HERE only.
     LIGHT_PLATINUM,
+    // Its second build: NEXT BOSS too.
+    LIGHT_PLATINUM_B,
     // Royal Sapphire: Sapphire's guide with its own League order.
     ROYAL_SAPPHIRE,
     // Let's Go Pikachu and Eevee share their text and maps, not their wild Pokémon.
@@ -327,6 +329,7 @@ private fun wholeGuide(id: GuideId?): GameGuide? = when (id) {
     GuideId.TEAM_ROCKET -> GUIDE_TEAM_ROCKET
     GuideId.WISHES -> GUIDE_WISHES
     GuideId.LIGHT_PLATINUM -> GUIDE_LIGHT_PLATINUM
+    GuideId.LIGHT_PLATINUM_B -> GUIDE_LIGHT_PLATINUM_B
     GuideId.CLOVER -> GUIDE_CLOVER
     GuideId.FRLG_PLUS -> GUIDE_FRLG_PLUS
     GuideId.ELYSIUM -> GUIDE_ELYSIUM

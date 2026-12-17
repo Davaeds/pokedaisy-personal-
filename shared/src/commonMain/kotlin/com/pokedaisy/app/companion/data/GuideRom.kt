@@ -294,6 +294,10 @@ val GUIDE_TABLES_LIGHT_PLATINUM = GUIDE_TABLES_RUBY.copy(
     guide = GuideId.LIGHT_PLATINUM,
 )
 
+// Its second build: the same tables at the same addresses (the same literal-pool sites load them), its own guide id for
+// NEXT BOSS (GuideLightPlatinumB.kt).
+val GUIDE_TABLES_LIGHT_PLATINUM_B = GUIDE_TABLES_LIGHT_PLATINUM.copy(guide = GuideId.LIGHT_PLATINUM_B)
+
 private const val TRAINER_PARTY_CUSTOM_MOVESET = 1
 private const val TRAINER_PARTY_HELD_ITEM = 2
 private const val WILD_SET_SIZE = 16 // four WildPokemonInfo pointers (+ expansion's hidden one, see below)

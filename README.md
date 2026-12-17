@@ -311,7 +311,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Ash Gray                       | 4.5.3, Fork Bug Fix 1.0    |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Let's Go Pikachu / Eevee       | English (4 builds)         |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Royal Sapphire                 | 1.7                        |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
-| Light Platinum                 | Light Platinum+            |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
+| Light Platinum                 | Light Platinum+ (2 releases) |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Clover                         | 1.3.3                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Elysium (Part A)               | 2.5.0                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Elysium (Part B)               | 2.5.0                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |

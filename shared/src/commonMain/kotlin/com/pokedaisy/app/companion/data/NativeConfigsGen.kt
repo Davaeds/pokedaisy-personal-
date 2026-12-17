@@ -4952,6 +4952,18 @@ val NATIVE_LIGHT_PLATINUM = NATIVE_PORT_AXVE0.copy(
     shinyBelow = 8,
 )
 
+// The second Light Platinum+ build (sha1 a4dc4641…, a later release of the "+" patch over the same retail Ruby rev 0, 16 MB,
+// AXVE rev 0). 99.4% of the code region's words are rev 0's, and every table the first build moved is at the same address
+// (gMoveNames 0x08B1EED0, gBattleMoves 0x08B193D0, gWildMonHeaders 0x08ACED20: the same literal-pool sites load them), so it
+// runs on the first build's config and wild table. What it changed is data only: its routes renumbered and a few
+// places moved on the map (its own boxes and cursor grid, the same map picture), 20 gender ratios and one move's accuracy
+// -> LightPlatinumBGen.kt / MapSecDataLightPlatinumB.kt, from scripts/gen_light_platinum_tables.py. Checked on a new game
+// played headless and saved in Yellow Town (`light_platinum_b`) and a scripted wild battle (`light_platinum_b_battle`).
+// Its guide adds NEXT BOSS (GUIDE_TABLES_LIGHT_PLATINUM_B: the same tables under its own guide id), which LEVEL CAP needs.
+val NATIVE_LIGHT_PLATINUM_B = NATIVE_LIGHT_PLATINUM.copy(
+    guideTables = GUIDE_TABLES_LIGHT_PLATINUM_B,
+)
+
 // ---- gamedata/gen3/hacks/mariomon.toml ----
 
 // Super Mariomon (Too Many Productions; BPEE, 32 MB, no source): every release is an old
@@ -7521,6 +7533,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "journey_v1_0_4" -> NATIVE_JOURNEY_V1_0_4
     "lazarus" -> NATIVE_LAZARUS
     "light_platinum" -> NATIVE_LIGHT_PLATINUM
+    "light_platinum_b" -> NATIVE_LIGHT_PLATINUM_B
     "mariomon_v1_5_1" -> NATIVE_MARIOMON_V1_5_1
     "mariomon_v1_5_2" -> NATIVE_MARIOMON_V1_5_2
     "mariomon_v1_3" -> NATIVE_MARIOMON_V1_3
@@ -7680,6 +7693,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "journey_v1_0_4",
     "lazarus",
     "light_platinum",
+    "light_platinum_b",
     "mariomon_v1_5_1",
     "mariomon_v1_5_2",
     "mariomon_v1_3",

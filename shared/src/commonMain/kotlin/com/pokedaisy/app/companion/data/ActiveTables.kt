@@ -401,8 +401,12 @@ var emeraldHack: HackText? = null
 /** The running game is an Emerald hack with its own text ([emeraldHack]), laid over Emerald's. */
 val runningEmeraldHack: HackText? get() = emeraldHack?.takeIf { activeGame == GameKind.EMERALD }
 
-/** Pokémon Light Platinum+ is running ([NATIVE_LIGHT_PLATINUM]): Ruby's region map code with its own map, boxes and grid. */
-val runningLightPlatinum: Boolean get() = runningEmeraldHack === hackTextLightPlatinum
+/** Pokémon Light Platinum+ is running ([NATIVE_LIGHT_PLATINUM], or its second build [NATIVE_LIGHT_PLATINUM_B]): Ruby's
+ * region map code with its own map, boxes and grid. */
+val runningLightPlatinum: Boolean get() = runningEmeraldHack.let { it === hackTextLightPlatinum || it === hackTextLightPlatinumB }
+
+/** The second Light Platinum+ build is running ([NATIVE_LIGHT_PLATINUM_B]): its own places' boxes and cursor grid. */
+val runningLightPlatinumB: Boolean get() = runningEmeraldHack === hackTextLightPlatinumB
 
 internal val GameKind?.usesMappedExpansion: Boolean
     get() = this == GameKind.CRESTFALL || this == GameKind.PETALBURG_DYNASTY || this == GameKind.EXPANSION || this == GameKind.JOURNEY || this == GameKind.HOMESTEAD ||
@@ -442,6 +446,7 @@ val speciesTablesRandomized: Boolean get() = gameRandomized || ownRandomizedGuid
 fun emeraldHackFor(cfg: NativeConfig?): HackText? = when {
     cfg === NATIVE_ROYAL_SAPPHIRE -> hackTextRoyalSapphire
     cfg === NATIVE_LIGHT_PLATINUM -> hackTextLightPlatinum
+    cfg === NATIVE_LIGHT_PLATINUM_B -> hackTextLightPlatinumB
     cfg === NATIVE_RECHARGED_EMERALD_V2_2_5 || cfg === NATIVE_RECHARGED_EMERALD_V2_2_8 -> hackTextRechargedEmerald
     cfg === NATIVE_RECHARGED_EMERALD_REBALANCED_V2_2_8 -> hackTextRechargedEmeraldRebalanced
     cfg === NATIVE_EPSILON_EMERALD || cfg === NATIVE_EPSILON_EMERALD_V1_0_3 -> hackTextEpsilonEmerald
@@ -908,6 +913,7 @@ private val activeMapSecDataBase: Map<Int, MapSecInfo> get() = localText?.mapSec
     unbound -> mapSecDataUnbound
     // Seaglass keeps vanilla Hoenn mapsec ids (0x00 = Littleroot, confirmed live).
     // Light Platinum+'s own boxes on its own map (its regions at Ruby's section ids).
+    emerald && runningLightPlatinumB -> mapSecDataLightPlatinumB
     emerald && runningLightPlatinum -> mapSecDataLightPlatinum
     emerald -> runningEmeraldHack?.emeraldMapSecsMerged ?: mapSecDataEmerald
     seaglass || tmt2 -> mapSecDataEmerald

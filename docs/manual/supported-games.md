@@ -117,7 +117,7 @@ They play from a decrypted `.3ds`, `.cci` or `.cxi` dump of your own cart. The c
 | Emerald Imperium | 1.3.1 |
 | Pokémon Emerald Kaizo | 2.0 |
 | Pokémon Royal Sapphire | 1.7 |
-| Pokémon Light Platinum | Light Platinum+ |
+| Pokémon Light Platinum | Light Platinum+ (two releases of it) |
 | Pokémon Emerald, MWisBest's RTC + RNG fix (its 32-bit RTC and Timer RNG Fix) | 1.0 (plays like the original Emerald) |
 | Pokémon Emerald Legacy | 1.1.4 |
 | Pokémon Quetzal | English and Spanish Alpha 9 v1, English Alpha 9 v0, Spanish Alpha 9 v0, English and Spanish Alpha 0.8.4 |
