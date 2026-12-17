@@ -839,8 +839,8 @@ static bool screen_at(Uint32 winId, float wx, float wy, int hold, int *x, int *y
     const bool below = splitMode == SPLIT_BELOW;
     int px = (int)(wx * (float)(below ? splitW : 2 * splitW) / (float)ww);
     int py = (int)(wy * (float)(below ? 2 * splitH : splitH) / (float)wh);
-    const bool far = below ? py >= splitH : px >= splitW;
-    bool onSecond = dual_active() && far != screens_swapped();
+    const bool isFar = below ? py >= splitH : px >= splitW;
+    bool onSecond = dual_active() && isFar != screens_swapped();
     if (hold)
       onSecond = hold == 2;
     if (onSecond ? !screens_swapped() : dual_active() && screens_swapped()) { // that screen is the far half
@@ -904,14 +904,14 @@ static bool touch_is_second(SDL_TouchID id) {
     return screens_swapped();
   static struct {
     SDL_TouchID id;
-    bool far; // the device's second panel
+    bool isFar; // the device's second panel
   } known[8];
   static int count;
   for (int i = 0; i < count; i++)
     if (known[i].id == id)
-      return known[i].far != screens_swapped();
+      return known[i].isFar != screens_swapped();
   // One touch screen on a device with two panels is the lower one's; of two, the first is the first panel's.
-  bool far = SDL_GetNumTouchDevices() < 2 || SDL_GetTouchDevice(0) != id;
+  bool isFar = SDL_GetNumTouchDevices() < 2 || SDL_GetTouchDevice(0) != id;
   char name[PATH_MAX] = "";
 #ifdef __linux__
   // SDL's touch id is the input device's file descriptor there: which device, then where it sits in the machine.
@@ -927,16 +927,16 @@ static bool touch_is_second(SDL_TouchID id) {
   }
   const char *want = getenv("POCKET_SECOND_TOUCH"); // a part of the second panel's touch device's path in /sys
   if (name[0] && want && *want)
-    far = strstr(name, want) != NULL;
+    isFar = strstr(name, want) != NULL;
   else if (two_screen_device() && strstr(name, ".i2c"))
-    far = strstr(name, "fe5e0000.i2c") != NULL; // the RG DS's lower panel (the upper one's is on another bus)
+    isFar = strstr(name, "fe5e0000.i2c") != NULL; // the RG DS's lower panel (the upper one's is on another bus)
 #endif
   if (count < 8) {
     known[count].id = id;
-    known[count++].far = far;
+    known[count++].isFar = isFar;
   }
-  fprintf(stderr, "Touch screen: %s is the %s screen's\n", name[0] ? name : "a device", far ? "second" : "first");
-  return far != screens_swapped();
+  fprintf(stderr, "Touch screen: %s is the %s screen's\n", name[0] ? name : "a device", isFar ? "second" : "first");
+  return isFar != screens_swapped();
 }
 static void finger_event(const SDL_TouchFingerEvent *f, Uint32 type) {
   static SDL_FingerID finger[2];
@@ -4658,8 +4658,8 @@ static void present_game(const struct pd_menu *menu) {
 }
 /* ---- the two screens: windows of their own, or the halves of one (splitMode) ---- */
 static SDL_Rect split_half(int second) { // where a screen's picture goes in the window
-  const bool far = dual_active() && (second != 0) != hostSet.swapScreens;
-  return (SDL_Rect){far && splitMode == SPLIT_RIGHT ? splitW : 0, far && splitMode == SPLIT_BELOW ? splitH : 0, splitW, splitH};
+  const bool isFar = dual_active() && (second != 0) != hostSet.swapScreens;
+  return (SDL_Rect){isFar && splitMode == SPLIT_RIGHT ? splitW : 0, isFar && splitMode == SPLIT_BELOW ? splitH : 0, splitW, splitH};
 }
 static void split_game(void) { // what's drawn next is the game's screen
   if (splitMode && splitTex[0])
