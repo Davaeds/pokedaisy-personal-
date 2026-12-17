@@ -142,7 +142,7 @@ find_program(3DSXTOOL_BIN 3dsxtool HINTS "$ENV{DEVKITPRO}/tools/bin" /opt/devkit
 
 add_custom_command(
     OUTPUT pokedaisy.smdh
-    COMMAND ${SMDHTOOL} --create "${PD_TITLE}" "Gen 3 Pokemon companion" "PokeDaisy"
+    COMMAND ${SMDHTOOL} --create "${PD_TITLE}" "Pokemon companion" "PokeDaisy"
             "${CMAKE_CURRENT_SOURCE_DIR}/icon.png" pokedaisy.smdh
     DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/icon.png")
 

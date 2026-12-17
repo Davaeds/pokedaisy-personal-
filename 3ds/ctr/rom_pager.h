@@ -44,8 +44,9 @@ void pager_touch(const void* at, size_t len, int write);
 void pager_core_page(uint32_t idx, int on);
 uint32_t pager_core_pages(void);
 
-// Reads the file straight into buf (the startup scans': one pass, no pieces kept). False past the file's end.
-bool pager_read_file(uint32_t offset, void* buf, uint32_t len);
+// A pass over the game (a first start's, host/pd_rom_scan.c) about to read [len] bytes at [at] next: a thread brings them in
+// while the pass goes on. Called as it moves; no length = the pass is over. Nothing when the game isn't read on demand.
+void pager_ahead(const void* at, size_t len);
 
 #define PAGER_FAULTS_KEPT 12
 struct pager_fault {

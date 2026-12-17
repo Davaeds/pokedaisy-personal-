@@ -66,19 +66,34 @@ int pd_reusable_tm_at(const uint8_t* rom, size_t size, const uint32_t* sites, in
     return n;
 }
 
-int pd_reusable_tm_find(const uint8_t* rom, size_t size, struct pd_rom_write* out) {
-    if (size < 0xC0) return 0;
-    int want = expected_sites(rom);
-    if (!want) return 0;
-    uint32_t sites[PD_TM_SITES_MAX];
-    int n = 0;
-    for (size_t o = 0; o + TM_SITE_LEN <= size; o += 2) {
-        pk_rom_walk(rom, size, o, TM_SITE_LEN);
-        if (rom[o] != 0xA9 || !tm_site(rom, size, o)) continue;
-        if (n == want) return 0; // more than the engine has: a hack changed the code, so none (TMs used up elsewhere)
-        sites[n++] = ROM_BASE + (uint32_t) o;
+void pd_tm_search_begin(struct pd_tm_search* t, const uint8_t* rom, size_t size) {
+    memset(t, 0, sizeof *t);
+    t->want = size < 0xC0 ? 0 : expected_sites(rom);
+}
+
+void pd_tm_search_step(struct pd_tm_search* t, const uint8_t* rom, size_t size, size_t from, size_t to) {
+    for (size_t o = from; t->want && o < to && o + TM_SITE_LEN <= size; o += 2) {
+        // Two at a time past what isn't its `movs r0, #0xA9` (this runs over the whole ROM).
+        uint32_t two;
+        while (o + 4 <= to && o + 4 <= size && (memcpy(&two, rom + o, 4), (two & 0xFFFF) != 0x20A9 && two >> 16 != 0x20A9)) o += 4;
+        if (o >= to || !tm_site(rom, size, o)) continue;
+        if (t->n == t->want) t->want = 0; // more than the engine has: a hack changed the code, so none (TMs used up elsewhere)
+        else t->sites[t->n++] = ROM_BASE + (uint32_t) o;
     }
-    return n == want ? pd_reusable_tm_at(rom, size, sites, n, out) : 0;
+}
+
+int pd_tm_search_end(const struct pd_tm_search* t, const uint8_t* rom, size_t size, struct pd_rom_write* out) {
+    return t->want && t->n == t->want ? pd_reusable_tm_at(rom, size, t->sites, t->n, out) : 0;
+}
+
+int pd_reusable_tm_find(const uint8_t* rom, size_t size, struct pd_rom_write* out) {
+    struct pd_tm_search t;
+    pd_tm_search_begin(&t, rom, size);
+    for (size_t o = 0; t.want && o < size; o += PK_ROM_PIECE) {
+        pk_rom_walk(rom, size, o, TM_SITE_LEN);
+        pd_tm_search_step(&t, rom, size, o, size - o < PK_ROM_PIECE ? size : o + PK_ROM_PIECE);
+    }
+    return pd_tm_search_end(&t, rom, size, out);
 }
 
 // --- INSTANT TEXT ---
@@ -412,11 +427,31 @@ int pd_emu_selftest_at(const uint8_t* rom, size_t size, uint32_t addr, struct pd
     return selftest_writes(rom, start, out);
 }
 
-int pd_emu_selftest_find(const uint8_t* rom, size_t size, struct pd_rom_write* out) {
-    static const char name[] = "Timer Prescaler";
-    size_t nameLen = sizeof(name); // with its 0
+static const char SELFTEST_NAME[] = "Timer Prescaler"; // with its 0
+
+void pd_selftest_search_step(struct pd_selftest_search* t, const uint8_t* rom, size_t size, size_t from, size_t to) {
+    for (size_t at = from & ~(size_t) 3; !t->seen && at < to && at + 4 <= size; at += 4) {
+        const uint32_t x = u32le(rom, at) ^ 0x54545454u; // a zero byte where there's a 'T'
+        if (!((x - 0x01010101u) & ~x & 0x80808080u)) continue;
+        for (size_t i = at; i < at + 4; i++) {
+            if (rom[i] != 'T' || i + sizeof(SELFTEST_NAME) > size || memcmp(rom + i, SELFTEST_NAME, sizeof(SELFTEST_NAME))) continue;
+            t->at = i;
+            t->seen = true;
+            break;
+        }
+    }
+}
+
+int pd_selftest_search_end(const struct pd_selftest_search* t, const uint8_t* rom, size_t size, struct pd_rom_write* out) {
+    return t->seen ? pd_emu_selftest_find(rom, size, t->at, out) : 0;
+}
+
+int pd_emu_selftest_find(const uint8_t* rom, size_t size, size_t from, struct pd_rom_write* out) {
+    const char* name = SELFTEST_NAME;
+    const size_t nameLen = sizeof(SELFTEST_NAME);
     if (size < 0x1000) return 0;
-    for (size_t at = 0; at + nameLen <= size; at++) {
+    if (from < size) pk_rom_touch(rom + from, size - from < PK_ROM_PIECE ? size - from : PK_ROM_PIECE);
+    for (size_t at = from; at + nameLen <= size; at++) {
         pk_rom_walk(rom, size, at, nameLen);
         if (rom[at] != 'T' || memcmp(rom + at, name, nameLen)) continue;
         uint32_t namePtr = ROM_BASE + (uint32_t) at;
@@ -444,7 +479,10 @@ int pd_emu_selftest_find(const uint8_t* rom, size_t size, struct pd_rom_write* o
                 if (!loop) continue;
                 return selftest_writes(rom, (size_t) start, out);
             }
+            // Those went over the whole ROM: back where this one is.
+            pk_rom_touch(rom + e, PK_ROM_PIECE < size - e ? PK_ROM_PIECE : size - e);
         }
+        pk_rom_touch(rom + at, PK_ROM_PIECE < size - at ? PK_ROM_PIECE : size - at);
     }
     return 0;
 }
