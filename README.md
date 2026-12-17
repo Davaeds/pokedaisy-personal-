@@ -21,7 +21,7 @@
 </div>
 
 PokeDaisy plays Game Boy, Game Boy Color, GBA and Nintendo DS games on Android handhelds (and iPhone, iPad, Linux,
-Windows, the 3DS and the Switch), made for the Pokemon games
+Windows, Mac, the 3DS, the Switch and the PS Vita), made for the Pokemon games
 from Red to Black 2 and White 2 and dozens of ROM hacks. Next to the game runs a live companion that reads it as you
 play: your party, bag, map, battle matchups, Pokedex and a spoiler-free guide, drawn in the game's own menu style. On
 a dual-screen handheld it gets the bottom screen; on one screen it opens over the game.
@@ -139,7 +139,7 @@ Everything is explained in the [manual](https://pokedaisy.com/docs/).
 | Folding phones             | Should work with FOLD LAYOUT, not yet tried by us                   |
 | A phone cast to a TV       | Should work: the game on the TV, the companion on the phone         |
 
-Any Android 8.0+ device runs the games. PokeDaisy also runs on iPhone and iPad, Linux (Steam Deck and Linux handhelds), Windows, macOS, the Nintendo 3DS and a Nintendo Switch that runs homebrew: see below.
+Any Android 8.0+ device runs the games. PokeDaisy also runs on iPhone and iPad, Linux (Steam Deck and Linux handhelds), Windows, macOS, the Nintendo 3DS, and a Nintendo Switch or PS Vita that runs homebrew: see below.
 
 ## Download and install
 
@@ -151,6 +151,7 @@ Any Android 8.0+ device runs the games. PokeDaisy also runs on iPhone and iPad, 
   <a href="#macos"><img src="https://img.shields.io/badge/macOS-beta-555555?style=for-the-badge&logo=apple&logoColor=white" alt="macOS: beta"></a>
   <a href="#ios"><img src="https://img.shields.io/badge/iOS-beta-3d6fe0?style=for-the-badge&logo=apple&logoColor=white" alt="iOS: beta"></a>
   <a href="#nintendo-switch"><img src="https://img.shields.io/badge/Nintendo%20Switch-preview-555555?style=for-the-badge" alt="Nintendo Switch: preview"></a>
+  <a href="#ps-vita"><img src="https://img.shields.io/badge/PS%20Vita-preview-555555?style=for-the-badge" alt="PS Vita: preview"></a>
 </p>
 
 Every file is on [PokeDaisy's website](https://pokedaisy.com/#download). **No games are included:**
@@ -208,6 +209,13 @@ An early preview, for a Nintendo Switch that already runs homebrew: `pokedaisy.n
 [PokeDaisy's website](https://pokedaisy.com/#download-switch), opened from the Homebrew Menu. It plays Game Boy, Game Boy
 Color, GBA and DS games with the companion, like the Linux version. It comes with no firmware, keys or patches, and we
 don't explain how to set up a console for homebrew. Guide: [Nintendo Switch (homebrew)](docs/manual/switch.md).
+
+### PS Vita
+
+An early preview, in the betas for now, for a PS Vita that already runs homebrew: `pokedaisy.vpk` on
+[PokeDaisy's website](https://pokedaisy.com/#download-vita). It plays Game Boy, Game Boy Color and GBA games with the
+companion over the game. It comes with no firmware or keys, and we don't explain how to set up a console for homebrew.
+Guide: [PS Vita (homebrew)](docs/manual/vita.md). Built from [`vita/`](vita/README.md).
 
 ## Supported games
 

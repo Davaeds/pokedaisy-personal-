@@ -67,6 +67,14 @@ export const PLATFORMS = [
       { match: 'pokedaisy.nro', icon: 'handheld', label: msg('The app (.nro)') },
     ],
   },
+  {
+    // The Switch card's rules: plain words, our own drawing, nothing on how to set up a console for homebrew.
+    id: 'vita', name: 'PS VITA', icon: 'handheld', guide: '/docs/vita/', preview: true,
+    text: msg('A PS Vita that already runs homebrew. An early preview.'),
+    files: [
+      { match: 'pokedaisy.vpk', icon: 'handheld', label: msg('The app (.vpk)') },
+    ],
+  },
 ];
 
 const matches = (file, name) => (typeof file.match === 'string' ? file.match === name : file.match(name));

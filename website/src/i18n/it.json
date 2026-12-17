@@ -405,6 +405,8 @@
   "The app (IPA)": "L'app (IPA)",
   "A Nintendo Switch that already runs homebrew, opened from the Homebrew Menu. An early preview.": "Una Nintendo Switch che avvia già homebrew, aperta dall'Homebrew Menu. Una prima anteprima.",
   "The app (.nro)": "L'app (.nro)",
+  "A PS Vita that already runs homebrew. An early preview.": "Una PS Vita che avvia già homebrew. Una prima anteprima.",
+  "The app (.vpk)": "L'app (.vpk)",
   "PRE-RELEASE": "PRE-RELEASE",
   "ADD TO ALTSTORE": "AGGIUNGI A ALTSTORE",
   "Installs PokeDaisy through AltStore Classic, which keeps it up to date.": "Installa PokeDaisy tramite AltStore Classic, che lo tiene aggiornato.",
