@@ -141,13 +141,17 @@ data class NuzlockeSample(
                         dex = s.pokedex?.let { d -> PokedexSource.nationalOf(d.tables, it.species) } ?: it.species)
                 },
                 caught = s.pokedex?.caught ?: s.ownCaught,
-                menuUp = s.battleInputState == BATTLE_INPUT_ACTION_SELECT || s.battleInputState == BATTLE_INPUT_MOVE_SELECT ||
-                    s.battleInputState == BATTLE_INPUT_BAG_OPEN || s.battleInputState == BATTLE_INPUT_PARTY_OPEN,
+                menuUp = battleMenuUp(s),
                 foeDex = foe?.species?.let { species -> s.pokedex?.let { PokedexSource.nationalOf(it.tables, species) } } ?: foe?.species ?: 0,
             )
         }
     }
 }
+
+/** The battle's own menu is up in [s], so the foe read is this battle's: as a battle opens, its memory still holds the last one's. */
+fun battleMenuUp(s: SnapshotView): Boolean =
+    s.battleInputState == BATTLE_INPUT_ACTION_SELECT || s.battleInputState == BATTLE_INPUT_MOVE_SELECT ||
+        s.battleInputState == BATTLE_INPUT_BAG_OPEN || s.battleInputState == BATTLE_INPUT_PARTY_OPEN
 
 /** A party Pokémon's id in the run: its personality's 32 bits. The GBA and DS personalities are those; the Game Boy's stand-in
  * (gbMonKey) carries the species above them, which an evolution changes - its trainer ID and DVs are what stay. */

@@ -76,6 +76,8 @@ class WildEncountersTest {
         // Dreamstone Mysteries (expansion 1.11.2): checked headless - set, 160 steps in ROUTE 1's grass met nothing; left
         // alone, a PIDOVE came. Rolled by the field read since EXPAND's row (ROM_FEATURES' note 22).
         "Pokemon Dreamstone Mysteries.gba" to 0x02037F88L,
+        // Emerald Ex (expansion 1.8.2): sWildEncountersDisabled where a plain 1.8.2 build keeps it (its RAM is that build's).
+        "Pokemon Emerald Ex (v1.0.5).gba" to 0x0201DCBCL,
         // The 2026-12-03 EXPAND batch: each paced headless in its own grass once its field read rolled the switch (OFF none
         // in 60 paces, NORMAL a battle within a few; ROM_FEATURES' note 97). The CFRU hacks read FireRed's.
         "Pokemon Ceruleum (v1.1.1).gba" to 0x0203D388L,
@@ -87,6 +89,9 @@ class WildEncountersTest {
         "Pokemon Generation 3 Evolved (v1.0.17).gba" to 0x0203954CL,
         "Pokemon Generation 3 Evolved (v1.0.22).gba" to 0x020395B4L,
         "Pokemon Generation 3 Evolved (v1.0.26).gba" to 0x020395A0L,
+        // 1.1.6 guards its switch (0x0203AA06, beside a copy of its last value) and StandardWildEncounter's code: either
+        // changed, it stops on a screen of its own (headless). So none is found there.
+        "Pokemon Generation 3 Evolved (v1.1.6).gba" to 0L,
         "Pokemon Pisces (v1.5.4).gba" to 0x0203A080L,
         "Pokemon Rhythm (v1.4.0).gba" to 0x020386DCL,
         "Pokemon Oops All Eevees (v1.3.2).gba" to 0x020386DCL,
@@ -103,6 +108,7 @@ class WildEncountersTest {
         "Pokemon Epsilon Emerald (v1.0.4).gba" to 0x020398E4L,
         "Pokemon Epsilon Emerald (v1.0.5).gba" to 0x020398E4L,
         "Pokemon Emerald Rogue (v2.2.1-EX).gba" to 0L,
+        "Pokemon Emerald Rogue (v2.2.1-Vanilla).gba" to 0L,
         "Pokemon Quetzal (Alpha 9.0) (English).gba" to 0L,
     )
 

@@ -40,6 +40,7 @@ object PerGameSettings {
         SharedSetting.QUICK_HATCH to listOf("quick_hatch"),
         SharedSetting.SHINY_ODDS to listOf("shiny_odds"),
         SharedSetting.SHINY_ALERT to listOf("shiny_alert"),
+        SharedSetting.UNCAUGHT_ALERT to listOf("uncaught_alert"),
         SharedSetting.BOSS_RETRY to listOf("battle_retry"),
         SharedSetting.UNDO_TURN to listOf("battle_undo"),
         SharedSetting.LOW_HP_BEEP to listOf("low_hp_beep"),

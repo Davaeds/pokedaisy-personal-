@@ -42,7 +42,7 @@ object GameTitleCatalog {
         com.pokedaisy.app.companion.data.PmdTd.DARKNESS_SHA1,
         com.pokedaisy.app.companion.data.PmdTd.TIME_EU_SHA1,
         com.pokedaisy.app.companion.data.PmdTd.DARKNESS_EU_SHA1,
-    ) + com.pokedaisy.app.companion.data.RenegadePlatinum.V1_3_0_PATCH_SHA1S + com.pokedaisy.app.companion.data.HeartfeltGold.SHA1S +
+    ) + com.pokedaisy.app.companion.data.RenegadePlatinum.V1_3_0_PATCH_SHA1S + com.pokedaisy.app.companion.data.HeartfeltGold.SHA1S + com.pokedaisy.app.companion.data.HgReloaded.SHA1S +
         com.pokedaisy.app.companion.data.SacredGold.SACRED_GOLD_SHA1S + com.pokedaisy.app.companion.data.SacredGold.STORM_SILVER_SHA1S +
         com.pokedaisy.app.companion.data.Black2Redux.BLAZE_BLACK2_SHA1S + com.pokedaisy.app.companion.data.Black2Redux.VOLT_WHITE2_SHA1S +
         com.pokedaisy.app.companion.data.BlazeBlack.BLAZE_BLACK_SHA1S + com.pokedaisy.app.companion.data.BlazeBlack.VOLT_WHITE_SHA1S +
@@ -97,6 +97,8 @@ object GameTitleCatalog {
     ) + com.pokedaisy.app.companion.data.RETAIL_LOOK_TITLES + com.pokedaisy.app.companion.data.RenegadePlatinum.V1_3_0_PATCH_SHA1S.associateWith { "Pokémon Renegade Platinum" } +
         // Heartfelt Gold v1.0.15 (and its Zoomed In patch): hg-engine over the US HeartGold (HeartfeltGold).
         com.pokedaisy.app.companion.data.HeartfeltGold.SHA1S.associateWith { "Pokémon Heartfelt Gold" } +
+        // HG Reloaded v0.9.6.4: hg-engine over the US HeartGold too (HgReloaded).
+        com.pokedaisy.app.companion.data.HgReloaded.SHA1S.associateWith { "Pokémon HG Reloaded" } +
         // Sacred Gold / Storm Silver v1.05 (Complete, and Sacred Gold's Classic): Drayano's, edited in place (SacredGold).
         com.pokedaisy.app.companion.data.SacredGold.SACRED_GOLD_SHA1S.associateWith { "Pokémon Sacred Gold" } +
         com.pokedaisy.app.companion.data.SacredGold.STORM_SILVER_SHA1S.associateWith { "Pokémon Storm Silver" } +
@@ -183,6 +185,7 @@ object GameTitleCatalog {
         "7dcdc7e280bc4631487e13dd37e6e0cea04adea6" to "Pokémon Lazarus",
         "81bd0f4bfa1c04ab2c6faab1bddd10e8a390ea77" to "Pokémon R.O.W.E.",
         "7600af1fe08444c850c3c1227fd7dfd81336ae8e" to "Pokémon Emerald Rogue",
+        "95a91a0863ed43dd17d6f4a99f70d592725dd6cc" to "Pokémon Emerald Rogue (Vanilla)",
         "3fa8e61ec1727cc51540c54677623f736a446e1b" to "Pokémon Too Many Types 2",
         "b9f4d332d30fc88c379f9e037f9eae3b2755ead4" to "Pokémon Emerald Seaglass",
         "ea5d369cc8a31cbf1cfacb7c9470ea670f08957b" to "Pokémon SoulGold",
@@ -264,8 +267,10 @@ object GameTitleCatalog {
         "558de0902cc92f67d10f0524724a46a37afbe003" to "Pokémon Generation 3 Evolved",
         "35dd71e1831e39ca6ac5ec1f76a49eaab9812095" to "Pokémon Generation 3 Evolved",
         "26d9feea3e8dde937a6f43ebb24758e515be8a61" to "Pokémon Generation 3 Evolved",
+        "118206eed741488cc99833be235dd5fdc51a9b3d" to "Pokémon Generation 3 Evolved",
         "8df1c9720842c668448d5ad880e9c48bb29d7200" to "Pokémon RecordKeepers",
         "20e91aecb3243eea7cd610659846f37062f5d709" to "Pokémon Dreamstone Mysteries",
+        "aa5e1310d0f0cb192549f61b5b5b43afbd99971f" to "Pokémon Emerald Ex",
         "20dfaea1d5317cf95fe0b493208edce7d50b865f" to "Pokémon Ghost Grey",
         "74337272566a74625d6dedefe47d2d153eb48ec1" to "Pokémon Ghost Grey",
         "0dafc0116b74406a2df491e26ccb40dd362fb0b7" to "Pokémon Ghost Grey",
@@ -295,6 +300,8 @@ object GameTitleCatalog {
         "c4e74c4adbf161bc1f8584298f0030fe5fa81f1d" to "Pokémon Royal Sapphire",
         // Light Platinum+: retail Ruby rev 0 edited in place, under retail's own AXVE header.
         "06efa7979977e0020f38787b62077d1e4e2a7cfc" to "Pokémon Light Platinum",
+        // Its second build (a later release of the "+" patch).
+        "a4dc4641d54b41bda3a89b6180a3d2cb86b3f24e" to "Pokémon Light Platinum",
         // Crystal Clear: v2.5.11 and v2.6.0, each in Standard Colors and Color Filter.
         "a1c4da6b0057c98fe4ebea45d6812a484fc69abd" to "Pokémon Crystal Clear",
         "6fc677bf7a9db103cb9ee11ac08d26782e69ae41" to "Pokémon Crystal Clear",
@@ -304,6 +311,7 @@ object GameTitleCatalog {
         "752076692ae3387cf426ce5f51a98c6b60e8df6a" to "Pokémon Prism",
         "2ac87de42afc70ef6016805acb3b206644417f97" to "Pokémon Yellow Legacy",
         "74a6727e4406c35bc2d4f81347a5c5fdb8970663" to "Pokémon Crystal Legacy",
+        "44a9b6063f2a18197d4aea662da3eab0612f3981" to "Pokémon Ambrosia",
         // Polished Crystal 3.2.0 - 3.2.3: every official release build (normal, faithful, their debug builds).
         "6930b48af5844d373e3c9130f26d6dd1084cf4ed" to "Pokémon Polished Crystal",
         "beb8b38280af59e9ef84be12684a6ecf09021c9b" to "Pokémon Polished Crystal",

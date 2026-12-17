@@ -182,6 +182,8 @@ object NewFeatures {
     const val LEVEL_CAP = "level_cap"
     const val REPEL_REFILL = "repel_refill"
     const val SHINY_ALERT = "shiny_alert"
+    /** SETTINGS > UNCAUGHT ALERT: a wild foe the Pokédex hasn't caught is announced (companion.data.UncaughtAlert). */
+    const val UNCAUGHT_ALERT = "uncaught_alert"
     const val LAST_BALL = "last_ball"
     /** SETTINGS > BATTLE COACH: the battle numbers on the BATTLE tab, apart from ONE-TAP MOVES (OneTapCoach.kt). */
     const val BATTLE_COACH = "battle_coach"
@@ -218,6 +220,8 @@ object NewFeatures {
     const val SHINY_ODDS = "shiny_odds"
     /** SHINY ODDS counting starters and gifts too, in the retail GBA games (ShinyOdds.GiftWatch). */
     const val SHINY_ODDS_GIFTS = "shiny_odds_gifts"
+    /** SHINY ODDS' longer list, down to 1 in 1 (CompanionSettingsScreen). */
+    const val MORE_SHINY_ODDS = "more_shiny_odds"
 
     /** SETTINGS > SHADERS > UNLIT SCREEN: the GBA's screen with no light of its own (ScreenShaders.UNLIT). */
     const val UNLIT_SCREEN = "unlit_screen"
@@ -444,6 +448,9 @@ object NewFeatures {
     const val SIDE_BARS = "side_bars"
     /** The companion's HOME tab and SETTINGS > HOME TAB (docs/plans/companion-home.md). */
     const val HOME_TAB = "home_tab"
+
+    /** HOME's EDIT button and its shortcuts that run a QUICK MENU action. */
+    const val HOME_ACTIONS = "home_actions"
     /** HUD > LAYOUT > WINGS: the game a size smaller, the party, the map and a battle's matchup in the room round it. */
     const val HUD_WINGS = "hud_wings"
     /** SETTINGS > MAP OPENS ON (AreaMapChoice.mode): AREA map, region map or each place's own default. */
@@ -529,6 +536,7 @@ object NewFeatures {
     const val BATTLE_NUMBERS = "battle_numbers"
 
     val ALL = listOf(
+        UNCAUGHT_ALERT,
         GB_CENTER,
         GB_QUICK_ITEMS,
         IOS_BATTLE_BUTTONS,
@@ -597,9 +605,9 @@ object NewFeatures {
         GAME_LOOK, POKEMON_PICTURES, BETA_UPDATES, FOLLOWER_CRYSTAL, MORE_FONT_SIZES, MY_LOOK,
         THEME_EDITOR, CUSTOMIZE, MOVING_BACKGROUNDS, SIDE_BARS, TAB_ICONS, HUD_EDITOR, TOUCH_LAYOUTS, LIBRARY_VIEWS,
         TAB_BAR_PLACE, THEME_COLORS, SETTINGS_FILE, STATES_FOLDER, GAME_SETTINGS, SHINY_HUNT, SPOILER_FREE,
-        WILD_PIN, QUICK_HATCH, QUICK_HATCH_GEN2, GIVE_GEN2, FOLLOWER_GOLD_SILVER, FOLLOWER_RED_BLUE, HOME_TAB, MISSIONS_TAB,
+        WILD_PIN, QUICK_HATCH, QUICK_HATCH_GEN2, GIVE_GEN2, FOLLOWER_GOLD_SILVER, FOLLOWER_RED_BLUE, HOME_TAB, HOME_ACTIONS, MISSIONS_TAB,
         CLOUD_SYNC, CLOUD_COVERS, CLOUD_LIVE_VIEW, BUG_REPORTS, DETAILED_LOG, RA_PROXY, PC_ITEMS, MAP_OPENS_ON, MAP_ITEMS, QUICK_SOFT_RESET, HUNT_STEP, PC_GAMES,
-        SHINY_ODDS_GIFTS, EXPAND_MENUS, AUTO_ZOOM_SCREENS, EXPORT_SAVE, BATTLE_NUMBERS, BATTLE_COACH, HINTS_ON_GAME, HUD_WINGS, RANDOMIZER,
+        SHINY_ODDS_GIFTS, MORE_SHINY_ODDS, EXPAND_MENUS, AUTO_ZOOM_SCREENS, EXPORT_SAVE, BATTLE_NUMBERS, BATTLE_COACH, HINTS_ON_GAME, HUD_WINGS, RANDOMIZER,
         N3DS_FOLDER, N3DS_ITEMS, N3DS_CENTER, N3DS_HATCH, N3DS_WILD, GAME_CLOCK, SUMMARY_DEX, EXPAND_HOTKEY, SPEED_ON_SCREEN, CAMERA_NOTCH, TOUCH_STICK,
     )
 

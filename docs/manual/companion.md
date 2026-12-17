@@ -16,7 +16,7 @@ Along the bottom of the companion is a row of tabs, with `MORE` (a grid of nine 
 
 | Tab | What it shows |
 | --- | --- |
-| `HOME` (the house) | Your party, the map, your money, the clock and the battery in one place, with shortcuts to other tabs. See [HOME](#home) below. |
+| `HOME` (the house) | Your party, the map, your money, the clock and the battery in one place, with shortcuts to the PC, the wild encounters switch, fast-forward and your other tabs. See [HOME](#home) below. |
 | `PARTY` | Your team, and a full summary for each Pokémon. See [Party and summaries](party.md). |
 | `DEX` | Your Pokédex with seen and caught marks. See [Pokédex](dex.md). |
 | `MAP` | The region map with you on it. See [Map](map.md). |
@@ -36,18 +36,21 @@ While the game is still on its title screen, its intro or the CONTINUE menu, `HO
 
 Along its top runs a status bar like the one over the game: your game's name, your money, the time the way your device shows it, and how much battery is left. While `STATUS BAR` already shows that bar over the companion, HOME leaves its own out. Under it come cards:
 
-- **Your party**: each Pokémon's icon, level and HP bar, with its status. Tap one for its summary.
+- **Your party**, one Pokémon to a row: its name, level, HP bar and HP numbers, its status when it has one, and the item it's holding. Tap one for its summary.
 - **The map** around you, with your place's name under it. Tap it to open `MAP`.
 - **Trainer**: your play time, badges and how many Pokémon your Pokédex has caught and seen. Tap it to open `CARD` (or `DEX` in a game without a card).
-- **Shortcuts** along the bottom: up to six tabs one tap away. Out of the box they're `BOXES`, `NUZLOCKE`, `CHEEVOS`, `STATES`, `CARD` and `GUIDE`, each only where your game has it (`NUZLOCKE` only while the tracker is on).
+- **Shortcuts** along the bottom, up to eight of them. A shortcut either does something in the game or opens a tab. Out of the box they're `PC`, `WILD` (wild encounters on or off), `FF` (fast-forward on or off), `BOXES`, `NUZLOCKE`, `CHEEVOS`, `STATES` and `GUIDE`, each only where your game has it (`NUZLOCKE` only while the tracker is on).
+- **`EDIT`**, the pencil at the end of the shortcuts: opens the page where you choose all of this. BACK or `DONE` there brings you back to HOME.
 
-HOME fits itself to your screen. On a small one (the RG DS, a phone held upright) the party becomes a column of icons and the shortcuts show icons alone; on a wide one the map gets a column of its own. Nothing scrolls: a card that doesn't fit your screen is left out there.
+The shortcuts that do something are the [quick menu](controls.md#the-quick-menu)'s own actions, and work the same way: `WILD`, `FF` and `TURBO A` say whether they're on, `FLY` and the keep-away spray ask where to or which one, and one your game can't do right now (the PC in a battle, say) is dimmed. Tap a dimmed one and it tells you why.
+
+HOME fits itself to your screen. The party is always six rows. On a small screen (the RG DS, a phone held upright) a row keeps the name, the HP and the status and leaves out the rest, and the shortcuts show icons alone, with a green or grey dot for on and off. Where not every shortcut fits, the first ones show. Nothing scrolls: a card that doesn't fit your screen is left out there.
 
 When you open a tab from HOME, BACK takes you back to HOME.
 
-![The HOME tab: the status bar along the top, the party on the left, the map and the trainer card on the right, shortcuts along the bottom](shots/companion-home.png "HOME")
+![The HOME tab: the status bar along the top, the party in six rows on the left, the map and the trainer card on the right, shortcuts and EDIT along the bottom](shots/companion-home.png "HOME")
 
-To choose what HOME shows, open SETTINGS and tap `HOME TAB` in the COMPANION group. Under CARDS, tap a card to show or hide it, or to move it up or down: the cards are placed in that order. Under SHORTCUTS, tap a place to pick the tab it opens, or `EMPTY`. `RESET TO DEFAULTS` puts everything back. Like the tab bar, your choice is shared by every game.
+To choose what HOME shows, tap `EDIT` on it, or open SETTINGS and tap `HOME TAB` in the COMPANION group. Under CARDS, tap a card to show or hide it, or to move it up or down: the cards are placed in that order. Under SHORTCUTS, tap one of the eight places to pick what it does: any of the quick menu's actions your game has, a tab, or `EMPTY`. `RESET TO DEFAULTS` puts everything back. Like the tab bar, your choice is shared by every game.
 
 ![The HOME TAB page in the companion's SETTINGS](shots/companion-settings-home.png "SETTINGS > HOME TAB")
 
@@ -98,12 +101,12 @@ The gear opens the companion's SETTINGS, laid out like FireRed's OPTION screen. 
 
 The first two rows change how this list looks, on both screens: `DESCRIPTIONS` hides the grey line under each setting, and `GROUP TABS` hides the group buttons beside the list, for a wider one. Both are `SHOWN` until you hide them.
 
-The options come in groups, the ones you change while playing first. With `GROUP TABS` on, some groups share a tab: `GAMEPLAY`'s covers `GAME SCREEN` too, `SCREENS`' covers `ON THE GAME` and `DS`, `COMPANION`'s covers `ACHIEVEMENTS`.
+The options come in groups, the ones you change while playing first. With `GROUP TABS` on, some groups share a tab: `GAMEPLAY`'s covers `GAME SCREEN` too, `SCREENS`' covers `ON THE GAME` and `DS`, `COMPANION`'s covers `ACHIEVEMENTS`. `L2` and `R2` step through these tabs. On a two-screen device, touch the companion first: the triggers are then for its `SETTINGS` until you press another button, move the stick or touch the game, and go back to `SPEED CYCLE` and `FF HOLD` after that.
 
 - **MAKEOVER**: `PLAYER LOOK`, `RIVAL LOOK`, `TEXT LOOK`, `FOLLOWER`, `FLY ON`, `RIDE ON` and `DAY AND NIGHT`, fresh looks for your game. It sits at the top, and only shows in a game it works in. See [MAKEOVER](#makeover) below.
 - **FF / SPEED**: `FF`, `FF SPEED`, `GAME SPEED`, `REWIND` and `SPEED OPTIONS` (a page with `SCENE SPEEDS`, `FF MODE` and `FF MUSIC`). See [Fast-forward](fast-forward.md).
 - **SOUND**: `GAME VOLUME`, `MUTE GAME` and `AUDIO EFFECTS`. See [Fast-forward](fast-forward.md#game-volume-and-mute-sound).
-- **GAMEPLAY**: `QUALITY OF LIFE`, `FLY STYLE`, `FLIGHT AREA`, `NUZLOCKE` and `CHEATS`. `QUALITY OF LIFE` opens a page of the helpers that save you time, its row saying how many you've changed from the game's own way: `WILD ENCOUNTERS`, `INSTANT TEXT`, `AUTO-RUN`, `RUN INDOORS`, `AUTO REFILL`, `REUSABLE TMS`, `NO HMS NEEDED`, `EXP SHARE`, `LEVEL CAP`, `LEVEL UP ALL`, `TRADE EVOS`, `QUICK HATCH`, `WILD PIN`, `SHINY ODDS`, `SHINY ALERT`, `ALWAYS CATCH`, `EASY FISHING`, `BOSS RETRY`, `UNDO TURN`, `LOW HP BEEP`, `FIELD POISON`, `GAME CLOCK` and `SEASON`. See [Controls](controls.md), [Party](party.md#trade-evolutions), [Bag](bag.md), [Guide](guide.md#pin-your-next-wild-encounter), [Nuzlocke](nuzlocke.md) and [Cheats](cheats.md).
+- **GAMEPLAY**: `QUALITY OF LIFE`, `FLY STYLE`, `FLIGHT AREA`, `NUZLOCKE` and `CHEATS`. `QUALITY OF LIFE` opens a page of the helpers that save you time, its row saying how many you've changed from the game's own way: `WILD ENCOUNTERS`, `INSTANT TEXT`, `AUTO-RUN`, `RUN INDOORS`, `AUTO REFILL`, `REUSABLE TMS`, `NO HMS NEEDED`, `EXP SHARE`, `LEVEL CAP`, `LEVEL UP ALL`, `TRADE EVOS`, `QUICK HATCH`, `WILD PIN`, `SHINY ODDS`, `SHINY ALERT`, `UNCAUGHT ALERT`, `ALWAYS CATCH`, `EASY FISHING`, `BOSS RETRY`, `UNDO TURN`, `LOW HP BEEP`, `FIELD POISON`, `GAME CLOCK` and `SEASON`. See [Controls](controls.md), [Party](party.md#trade-evolutions), [Bag](bag.md), [Guide](guide.md#pin-your-next-wild-encounter), [Nuzlocke](nuzlocke.md) and [Cheats](cheats.md).
 - **GAME SCREEN**: `ASPECT`, `ZOOM`, the `AUTO ZOOM` rows (`AUTO ZOOM IN` in a DS game), `EXPAND MENUS`, `LOOK AROUND`, `DISPLAY OPTIONS` (a page with `STATUS BAR`, `SHADERS`, `OVERLAY`, `CAMERA NOTCH` and `LIGHT COMPANION`), `FPS / CPU` and `SPEED ON SCREEN`. See [Screen and display](screen.md).
 - **ON THE GAME**: `HUD` and, depending on your device, `BATTLE BUTTONS` or `HIDE BATTLE MENU`. See [HUD](hud.md) and [Battle](battle.md).
 - **SCREENS**: depending on your device, `COMPANION VIEW`, `COMPANION BUTTON`, `SWAP SCREENS`, `SINGLE SCREEN`, `ROTATION`, `FOLD LAYOUT` and `TABLETOP CONTROLS`. See [Devices](devices.md).

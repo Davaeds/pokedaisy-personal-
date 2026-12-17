@@ -31,6 +31,11 @@ object NdsArt {
     /** Its DEX pages (a row per species id) and front pictures by species id ([dexHeartfelt]). */
     const val HEARTFELT_DEX = "nds/heartfelt/dex.tsv"
     const val HEARTFELT_FRONT = "nds/heartfelt/front"
+    /** HG Reloaded ([HgReloaded]): the same, its icons to 1363 (forms too) and its own items' icons. */
+    const val HG_RELOADED_ICONS = "nds/hgreloaded/pokemon"
+    const val HG_RELOADED_ITEMS = "nds/hgreloaded/items"
+    const val HG_RELOADED_DEX = "nds/hgreloaded/dex.tsv"
+    const val HG_RELOADED_FRONT = "nds/hgreloaded/front"
     const val ORIGIN_EGG = 2000
     /** Its DEX pages and front pictures ([dexOrigin]), as [HEARTGOLD_DEX] / [HEARTGOLD_FRONT] are HeartGold's. */
     const val ORIGIN_DEX = "nds/originhg/dex.tsv"
@@ -175,6 +180,7 @@ object NdsArt {
         OriginHeartGold.data = null
         RenegadePlatinum.data = null
         HeartfeltGold.data = null
+        HgReloaded.data = null
         SacredGold.data = null
         Black2Redux.data = null
         BlazeBlack.data = null
@@ -193,6 +199,8 @@ object NdsArt {
                 .onFailure { Logs.w("NdsArt: Renegade Platinum's tables failed", it) }
             runCatching { HeartfeltGold.data = if (HeartfeltGold.matches(rom)) readHeartfelt(rom) else null }
                 .onFailure { Logs.w("NdsArt: Heartfelt Gold's tables failed", it) }
+            runCatching { HgReloaded.data = if (HgReloaded.matches(rom)) readHgReloaded(rom) else null }
+                .onFailure { Logs.w("NdsArt: HG Reloaded's tables failed", it) }
             runCatching { SacredGold.data = if (SacredGold.matches(rom)) readSacredGold(rom) else null }
                 .onFailure { Logs.w("NdsArt: Sacred Gold / Storm Silver's tables failed", it) }
             runCatching { Black2Redux.data = if (Black2Redux.matches(rom)) readRedux(rom) else null }
@@ -217,7 +225,7 @@ object NdsArt {
                 }
             }
             // The BOXES tab's tables (the SAVE EDITOR's, from this cart): a box record's level and stats need them.
-            runCatching { DsBoxes.gen4 = readSaveTables(rom) }.onFailure { Logs.w("NdsArt: the boxes' Gen 4 tables failed", it) }
+            runCatching { DsBoxes.gen4 = readHgReloadedBoxes(rom) ?: readSaveTables(rom) }.onFailure { Logs.w("NdsArt: the boxes' Gen 4 tables failed", it) }
             runCatching { DsBoxes.gen5 = readGen5SaveTables(rom) }.onFailure { Logs.w("NdsArt: the boxes' Gen 5 tables failed", it) }
             runCatching {
                 PokegearMap.dir = RomArt.dir(filesDir)
@@ -252,12 +260,12 @@ object NdsArt {
         val black = (code == "IRBO" || code == "IRBF") && rev == 0 || portIs(code, rev, GameKind.BLACK) || white
         val white2 = code == "IRDO" && rev == 0 || portIs(code, rev, GameKind.WHITE2)
         val black2 = code == "IREO" && rev == 0 || portIs(code, rev, GameKind.BLACK2) || white2
-        if (heartGold && HeartfeltGold.matches(read)) {
+        val hg = if (heartGold) HgEngineCart.of(read) else null
+        if (hg != null) {
             // Its icons by species id, in the palette a byte per species of its own table gives.
-            val pals = file(f, header, HeartfeltGold.ICON_PALETTE_FILE)?.let { Narc(it).member(HeartfeltGold.ICON_PALETTE_MEMBER) }
-                ?: return@withRomFile null
+            val pals = hgEngineIconPalettes(f, header, hg) ?: return@withRomFile null
             val narc = Narc(file(f, header, "/a/0/2/0") ?: return@withRomFile null)
-            return@withRomFile MonIcons(narc::member, palettes(narc.member(0)), pals, 7, 1, EGG, HeartfeltGold.LAST_SPECIES)
+            return@withRomFile MonIcons(narc::member, palettes(narc.member(0)), pals, 7, 1, EGG, hg.lastSpecies)
         }
         when {
             black || black2 -> {
@@ -343,7 +351,7 @@ object NdsArt {
         val black2 = code == "IREO" && rev == 0 || portIs(code, rev, GameKind.BLACK2) || white2
         val origin = OriginHeartGold.matches { off, len -> f.read(off, len) }
         val renegade = platinum && RenegadePlatinum.matches { off, len -> f.read(off, len) }
-        val heartfelt = heartGold && HeartfeltGold.matches { off, len -> f.read(off, len) }
+        val hgEngine = if (heartGold) HgEngineCart.of { off, len -> f.read(off, len) } else null
         val redux = black2 && Black2Redux.matches { off, len -> f.read(off, len) }
         val boundlessBuild = if (code == BoundlessBlack2.CODE) BoundlessBlack2.buildOf { off, len -> f.read(off, len) } else null
         val boundless = boundlessBuild != null
@@ -352,7 +360,7 @@ object NdsArt {
         val marker = dir / when {
             boundless -> "nds/boundless-built"
             origin -> "nds/originhg-built"
-            heartfelt -> "nds/heartfelt-built"
+            hgEngine != null -> hgEngine.marker
             renegade -> "nds/renegade-built"
             redux -> "nds/redux-built"
             white2 -> "nds/white2-built"
@@ -381,7 +389,7 @@ object NdsArt {
         // The Renegade-read builds too (Classic, Following Renegade, the Fairy Type build): their species' records differ.
         val stamp = "v$VERSION $code $rev" + (if (redux) " " + (file(f, header, "/a/0/1/6")?.let { crc32(it) } ?: 0L) else "") +
             (if (renegade) " " + (file(f, header, "/poketool/personal/pl_personal.narc")?.let { crc32(it) } ?: 0L) else "") +
-            (if (heartfelt) " dex" else "") + (if (boundless) " dex map" else "") +
+            (if (hgEngine != null) " dex" else "") + (if (boundless) " dex map" else "") +
             (if (boundlessBuild != null && boundlessBuild !== BoundlessBlack2.V1_0) " " + boundlessBuild.version else "") + randomized
         if (marker.isFile && runCatching { marker.readText() }.getOrNull() == stamp) return false
         if (origin) {
@@ -389,8 +397,8 @@ object NdsArt {
             marker.writeText(stamp)
             return true
         }
-        if (heartfelt) {
-            if (!extractHeartfelt(f, header, dir)) return false
+        if (hgEngine != null) {
+            if (!extractHgEngine(f, header, dir, hgEngine)) return false
             marker.writeText(stamp)
             return true
         }
@@ -508,7 +516,7 @@ object NdsArt {
         val header = f.read(0, 0x200)
         val (path, gen5) = when {
             RenegadePlatinum.data != null -> "/poketool/waza/pl_waza_tbl.narc" to false
-            SacredGold.data != null || HeartfeltGold.data != null -> "/a/0/1/1" to false
+            SacredGold.data != null || HeartfeltGold.data != null || HgReloaded.data != null -> "/a/0/1/1" to false
             Black2Redux.data != null || BoundlessBlack2.data != null || BlazeBlack.data != null -> "/a/0/2/1" to true
             else -> return null
         }
@@ -545,32 +553,73 @@ object NdsArt {
         return true
     }
 
+    /** What differs between the hg-engine builds over the US HeartGold this reads ([HeartfeltGold], [HgReloaded]): where their
+     * art goes and how their tables are kept. */
+    private enum class HgEngineCart(
+        val marker: String, val icons: String, val items: String, val dex: String, val front: String, val lastSpecies: Int,
+        /** The DEX categories' text bank. */
+        val categoryBank: Int,
+        /** Abilities a byte each (+0x16, +0x17) and the machine bits at +0x1C, retail's way; else a u16 each (+0x16, +0x1A). */
+        val retailRecord: Boolean,
+        /** The level-up moves a file a species; else one file of 41 a species. Both (move, level) u16 pairs to 0xFFFF. */
+        val learnsetFiles: Boolean,
+    ) {
+        HEARTFELT("nds/heartfelt-built", HEARTFELT_ICONS, HEARTFELT_ITEMS, HEARTFELT_DEX, HEARTFELT_FRONT,
+            HeartfeltGold.LAST_SPECIES, categoryBank = 816, retailRecord = false, learnsetFiles = false),
+        RELOADED("nds/hgreloaded-built", HG_RELOADED_ICONS, HG_RELOADED_ITEMS, HG_RELOADED_DEX, HG_RELOADED_FRONT,
+            HgReloaded.LAST_SPECIES, categoryBank = 823, retailRecord = true, learnsetFiles = true);
+
+        companion object {
+            fun of(read: (Long, Int) -> ByteArray?): HgEngineCart? = when {
+                HgReloaded.matches(read) -> RELOADED
+                HeartfeltGold.matches(read) -> HEARTFELT
+                else -> null
+            }
+        }
+    }
+
+    /** The palette of each species' party icon, a byte a species: Heartfelt Gold's a file of its own, HG Reloaded's where
+     * GetMonIconPalette's pointer leads in its added overlay. */
+    private fun hgEngineIconPalettes(f: FileHandle, header: ByteArray, cart: HgEngineCart): ByteArray? = when (cart) {
+        HgEngineCart.HEARTFELT -> file(f, header, HeartfeltGold.ICON_PALETTE_FILE)?.let { Narc(it).member(HeartfeltGold.ICON_PALETTE_MEMBER) }
+        HgEngineCart.RELOADED -> DsRetailCode.overlay(f, header, HgReloaded.ICON_PALETTE_OVERLAY)?.let { (ram, bytes) ->
+            val at = (u32(f.read(HgReloaded.ICON_PALETTE_POINTER, 4), 0) - ram).toInt()
+            val n = HgReloaded.LAST_SPECIES + 1
+            if (at < 0 || at + n > bytes.size) null else bytes.copyOfRange(at, at + n)
+        }
+    }
+
     /**
-     * Heartfelt Gold's art ([HeartfeltGold]): its party icons in HeartGold's archive grown (`/a/0/2/0`, member 0 the
+     * Heartfelt Gold's art ([HeartfeltGold]), and HG Reloaded's ([HgReloaded]) the same way: its party icons in HeartGold's archive grown (`/a/0/2/0`, member 0 the
      * palettes, 7 + species each icon, the eggs' at 494 / 495) in the palette hg-engine reads for each species
      * ([HeartfeltGold.ICON_PALETTE_FILE]); HeartGold's item icons for HeartGold's items (its `/a/0/1/8` keeps them where
-     * HeartGold's table has them), its Pokégear and bag buttons, and its DEX ([dexHeartfelt]).
+     * HeartGold's table has them; HG Reloaded's own items after them, [HgReloaded.addedItemIcon]), its Pokégear and bag
+     * buttons, and its DEX ([dexHgEngine]).
      */
-    private fun extractHeartfelt(f: FileHandle, header: ByteArray, dir: Path): Boolean {
+    private fun extractHgEngine(f: FileHandle, header: ByteArray, dir: Path, cart: HgEngineCart): Boolean {
         val narc = Narc(file(f, header, "/a/0/2/0") ?: return false)
         val palettes = palettes(narc.member(0))
-        val iconPalettes = file(f, header, HeartfeltGold.ICON_PALETTE_FILE)?.let { Narc(it).member(HeartfeltGold.ICON_PALETTE_MEMBER) }
-            ?: return false
-        for (species in 1..minOf(HeartfeltGold.LAST_SPECIES, iconPalettes.size - 1)) {
+        val iconPalettes = hgEngineIconPalettes(f, header, cart) ?: return false
+        for (species in 1..minOf(cart.lastSpecies, iconPalettes.size - 1)) {
             val pal = palettes.getOrNull(u8(iconPalettes, species)) ?: continue
             val icon = icon(narc.member(7 + species), pal) ?: continue
-            write(dir, "$HEARTFELT_ICONS/$species.png", icon.png())
+            write(dir, "${cart.icons}/$species.png", icon.png())
         }
         file(f, header, "/a/0/1/8")?.let { Narc(it) }?.let { items ->
-            for ((item, packed) in itemIconsHeartGold) {
-                val pal = palettes(items.member(packed and 0xFFFF)).firstOrNull() ?: continue
-                val icon = icon(items.member(packed ushr 16), pal, height = 32) ?: continue
-                write(dir, "$HEARTFELT_ITEMS/$item.png", icon.png())
+            fun put(item: Int, chars: Int, palette: Int) {
+                val pal = palettes(items.member(palette)).firstOrNull() ?: return
+                val icon = icon(items.member(chars), pal, height = 32) ?: return
+                write(dir, "${cart.items}/$item.png", icon.png())
+            }
+            for ((item, packed) in itemIconsHeartGold) put(item, packed ushr 16, packed and 0xFFFF)
+            if (cart == HgEngineCart.RELOADED) {
+                for (item in 1..HgReloaded.LAST_ITEM) HgReloaded.addedItemIcon(item)?.let { (chars, pal) -> put(item, chars, pal) }
+                itemIconsHeartGold[216]?.let { put(HgReloaded.LAST_ITEM, it ushr 16, it and 0xFFFF) }
             }
         }
         file(f, header, "/a/1/4/4")?.let { pokegear(Narc(it), dir) }
         file(f, header, "/a/0/1/5")?.let { bagPockets(Narc(it), dir) }
-        dexHeartfelt(f, header, dir)
+        dexHgEngine(f, header, dir, cart)
         return true
     }
 
@@ -582,17 +631,19 @@ object NdsArt {
      * a u16 (+0x16, +0x1A: its abilities run past 255) and no TM bits; the level-up moves are one file of 41 (move, level)
      * pairs a species, 0xFFFF-ended; an evolution's target carries a form in its top bits (one to a form is left out);
      * Johto's numbers are retail's (`/a/1/3/8`). The pictures are HeartGold's `/a/0/0/4`, six files a species, grown.
+     * HG Reloaded's is the same but for what [HgEngineCart] names: its categories, its abilities, its TM bits, its learnsets.
      */
-    private fun dexHeartfelt(f: FileHandle, header: ByteArray, dir: Path) {
+    private fun dexHgEngine(f: FileHandle, header: ByteArray, dir: Path, cart: HgEngineCart) {
         val msg = Narc(file(f, header, "/a/0/2/7") ?: return)
         val text = msg.member(803)?.let { Gen4Text.lines(it) } ?: return
-        val category = msg.member(816)?.let { Gen4Text.lines(it) } ?: return
+        val category = msg.member(cart.categoryBank)?.let { Gen4Text.lines(it) } ?: return
         val abilities = msg.member(720)?.let { Gen4Text.lines(it) } ?: emptyList()
         val weights = msg.member(812)?.let { Gen4Text.lines(it) } ?: emptyList()
         val heights = msg.member(814)?.let { Gen4Text.lines(it) } ?: emptyList()
         val personal = Narc(file(f, header, "/a/0/0/2") ?: return)
         val johto = Narc(file(f, header, "/a/1/3/8") ?: return).member(0) ?: return
-        val learnsets = Narc(file(f, header, "/a/0/3/3") ?: return).member(0) ?: return
+        val learnsetFiles = Narc(file(f, header, "/a/0/3/3") ?: return)
+        val learnsets = learnsetFiles.member(0) ?: return
         val evolutions = Narc(file(f, header, "/a/0/3/4") ?: return)
         val species = (1..HeartfeltGold.LAST_NATIONAL).map(HeartfeltGold::speciesOf)
         val sb = StringBuilder()
@@ -600,11 +651,12 @@ object NdsArt {
             val p = personal.member(sp) ?: continue
             if (p.size < 0x1C) continue
             fun b(o: Int) = u8(p, o)
-            fun ability(o: Int) = u16(p, o).let { if (it != 0) abilities.getOrElse(it) { "" } else "" }
+            fun ability(id: Int) = if (id != 0) abilities.getOrElse(id) { "" } else ""
             val inches = HEIGHT_TEXT.find(heights.getOrElse(sp) { "" })?.let { m -> m.groupValues[1].toInt() * 12 + m.groupValues[2].toInt() }
             val lbs10 = WEIGHT_TEXT.find(weights.getOrElse(sp) { "" })?.let { m -> m.groupValues[1].toInt() * 10 + m.groupValues[2].toInt() }
-            val levelUp = (0 until 41).asSequence().map { sp * 164 + it * 4 }.takeWhile { it + 4 <= learnsets.size }
-                .map { u16(learnsets, it) to u16(learnsets, it + 2) }.takeWhile { it.first != 0xFFFF }.toList()
+            val (moves, first) = if (cart.learnsetFiles) (learnsetFiles.member(sp) ?: ByteArray(0)) to 0 else learnsets to sp * 164
+            val levelUp = (0 until if (cart.learnsetFiles) moves.size / 4 else 41).asSequence().map { first + it * 4 }
+                .takeWhile { it + 4 <= moves.size }.map { u16(moves, it) to u16(moves, it + 2) }.takeWhile { it.first != 0xFFFF }.toList()
             val cells = listOf(
                 sp.toString(),
                 category.getOrElse(sp) { "" },
@@ -614,24 +666,25 @@ object NdsArt {
                 (lbs10?.let { (it / 2.20462).roundToInt() } ?: 0).toString(),
                 b(0).toString(), b(1).toString(), b(2).toString(), b(4).toString(), b(5).toString(), b(3).toString(),
                 b(6).toString(), b(7).toString(), b(8).toString(), b(0x10).toString(), b(0x14).toString(), b(0x15).toString(),
-                ability(0x16), ability(0x1A),
+                ability(if (cart.retailRecord) b(0x16) else u16(p, 0x16)), ability(if (cart.retailRecord) b(0x17) else u16(p, 0x1A)),
                 if (sp * 2 + 2 <= johto.size) u16(johto, sp * 2).toString() else "0",
                 evolutions.member(sp)?.let { e ->
                     (0 until e.size / 6).mapNotNull { i ->
                         val m = u16(e, i * 6)
                         val to = u16(e, i * 6 + 4)
-                        if (m == 0 || to ushr 11 != 0) null else "$m,${u16(e, i * 6 + 2)},$to"
+                        // (A form has no number of its own, whether the top bits say so or its id.)
+                        if (m == 0 || to ushr 11 != 0 || HeartfeltGold.nationalOf(to) == 0) null else "$m,${u16(e, i * 6 + 2)},$to"
                     }.joinToString(";")
                 } ?: "",
                 levelUp.joinToString(",") { "${it.second}:${it.first}" },
-                "",
+                if (cart.retailRecord && p.size >= 0x2C) (0x1C until 0x2C).joinToString("") { b(it).hex(2) } else "",
                 "",
                 inches?.toString() ?: "",
                 lbs10?.toString() ?: "",
             )
             sb.append(cells.joinToString("\t") { it.replace("\t", " ") }).append('\n')
         }
-        write(dir, HEARTFELT_DEX, sb.toString().encodeToByteArray())
+        write(dir, cart.dex, sb.toString().encodeToByteArray())
         val pics = Narc(file(f, header, "/a/0/0/4") ?: return)
         for (sp in species) {
             val pal = palettes(pics.member(sp * 6 + 4)).firstOrNull() ?: continue
@@ -643,7 +696,7 @@ object NdsArt {
                 val v = u8(px, y * 80 + x / 2).let { if (x and 1 == 1) it shr 4 else it and 15 }
                 if (v != 0) img.argb[y * 80 + x] = pal[v]
             }
-            write(dir, "$HEARTFELT_FRONT/$sp.png", img.png())
+            write(dir, "${cart.front}/$sp.png", img.png())
         }
     }
 
@@ -657,10 +710,34 @@ object NdsArt {
      * cart's move names, and its type chart (HeartGold's triples with Fairy's rows).
      */
     fun readHeartfelt(rom: Path): HeartfeltGold.Data? = withRomFile(rom) { f ->
+        readHgEngine(rom, f, f.read(0, 0x200), HeartfeltGold.LAST_SPECIES, f.read(HeartfeltGold.TYPE_CHART_OFFSET, 0x400))
+    }
+
+    /** HG Reloaded's tables from its cart ([HgReloaded.Data]): [readHeartfelt]'s, its chart found in its overlay by the first
+     * rows of HeartGold's (which it kept), and its forms. */
+    fun readHgReloaded(rom: Path): HgReloaded.Data? = withRomFile(rom) { f ->
         val header = f.read(0, 0x200)
+        val overlay = DsRetailCode.overlay(f, header, HgReloaded.TYPE_CHART_OVERLAY)?.second ?: return null
+        val at = (0..overlay.size - CHART_START.size).firstOrNull { o -> CHART_START.indices.all { overlay[o + it] == CHART_START[it] } }
+            ?: return null
+        val tables = readHgEngine(rom, f, header, HgReloaded.LAST_SPECIES, overlay.copyOfRange(at, minOf(overlay.size, at + 0x400)))
+            ?: return null
+        val triples = file(f, header, "/a/0/2/8")?.let { Narc(it).member(HgReloaded.FORM_TABLE_MEMBER) } ?: return null
+        // (base species, form - its top bit: put back after the battle -, the form's own species id)
+        val forms = (0 until triples.size / 6).associate { i ->
+            ((u16(triples, i * 6) shl 8) or (u16(triples, i * 6 + 2) and 0xFF)) to u16(triples, i * 6 + 4)
+        }
+        HgReloaded.Data(tables, forms)
+    }
+
+    /** HeartGold's type chart's first rows: NORMAL on ROCK, NORMAL on STEEL, then FIGHTING's, as { attacker, defender, x10 }. */
+    private val CHART_START = byteArrayOf(0, 5, 5, 0, 8, 5, 1, 0, 20, 1, 2, 5)
+
+    /** The tables hg-engine keeps in HeartGold's own files, for a build with species to [lastSpecies] and [chart]. */
+    private fun readHgEngine(rom: Path, f: FileHandle, header: ByteArray, lastSpecies: Int, chart: ByteArray): HeartfeltGold.Data? {
         val personal = Narc(file(f, header, "/a/0/0/2") ?: return null)
         val types = HashMap<Int, SpeciesTypes>()
-        for (id in 1..HeartfeltGold.LAST_SPECIES) {
+        for (id in 1..lastSpecies) {
             val p = personal.member(id) ?: continue
             if (p.size >= 8) types[id] = SpeciesTypes(u8(p, 6), u8(p, 7))
         }
@@ -675,14 +752,13 @@ object NdsArt {
             moves[id] = MoveInfo(name, u8(m, 4), u8(m, 3))
             categories[id] = u8(m, 2)
         }
-        val chart = HashMap<Int, Int>()
-        val c = f.read(HeartfeltGold.TYPE_CHART_OFFSET, 0x400)
+        val effects = HashMap<Int, Int>()
         var i = 0
-        while (i + 3 <= c.size && u8(c, i) != 0xFF) {
-            val atk = u8(c, i)
-            val def = u8(c, i + 1)
-            val pct = u8(c, i + 2) * 10
-            if (atk != 0xFE && pct != 100) chart[atk * 100 + def] = pct
+        while (i + 3 <= chart.size && u8(chart, i) != 0xFF) {
+            val atk = u8(chart, i)
+            val def = u8(chart, i + 1)
+            val pct = u8(chart, i + 2) * 10
+            if (atk != 0xFE && pct != 100) effects[atk * 100 + def] = pct
             i += 3
         }
         // Each map header's encounter bank (0xFF = none) into its encounter archive: the walking and surfing rates, its
@@ -695,7 +771,7 @@ object NdsArt {
             val e = if (bank == 0xFF) null else encounters?.member(bank)
             if (e != null && e.size >= 2) rates += listOf(map, u8(e, 0), u8(e, 1))
         }
-        HeartfeltGold.Data(types, moves, categories, chart, rates.toIntArray())
+        return HeartfeltGold.Data(types, moves, categories, effects, rates.toIntArray())
     }
 
     /**
@@ -1174,7 +1250,8 @@ object NdsArt {
     /**
      * Boundless Black 2's tables from its cart ([BoundlessBlack2.Data]): what the Redux hacks' carts give ([hackTables],
      * its chart in the code it added, its machines retail's first 101), each added species' National Dex number, the
-     * machines past TM95 and each zone's place name (the zone record's +0x1A as nine bits: it has more than 255 places).
+     * machines past TM95 with their compatibility rows ([BoundlessBlack2.MACHINE_FITS]) and each zone's place name (the zone
+     * record's +0x1A as nine bits: it has more than 255 places).
      */
     fun readBoundless(rom: Path): BoundlessBlack2.Data? = withRomFile(rom) { f ->
         val header = f.read(0, 0x200)
@@ -1190,9 +1267,14 @@ object NdsArt {
         val national = (0 until b.NEW_SPECIES_COUNT).associate {
             b.FIRST_NEW_SPECIES + it to (u16(arm9, build.newSpecies + it * 2) and 0x3FFF)
         }
-        val newMachines = (0 until build.machineCount).associate {
-            u16(arm9, build.newMachines + it * build.machineStride) to u16(arm9, build.newMachines + it * build.machineStride + 2)
-        }
+        val machineList = (0 until build.machineCount).map { BoundlessBlack2.Machine.read(arm9, build, it) }
+        val newMachines = machineList.associate { it.item to it.move }
+        // The added machines' compatibility rows: /a/0/2/5's member that starts "TML1", one of its last (BoundlessBlack2.MACHINE_FITS).
+        val fits = file(f, header, "/a/0/2/5")?.let { Narc(it) }?.let { icons ->
+            (icons.size - 1 downTo maxOf(0, icons.size - 8)).firstNotNullOfOrNull { i ->
+                icons.member(i)?.takeIf { it.size >= 8 && it.decodeToString(0, 4) == b.MACHINE_FITS }
+            }
+        } ?: ByteArray(0)
         val zones = file(f, header, "/a/0/1/2")?.let { Narc(it).member(0) } ?: ByteArray(0)
         val zonePlaces = (0 until zones.size / 48).associateWith { u16(zones, it * 48 + 0x1A) and 0x1FF }
         val placeNames = readNames(rom)?.places.orEmpty()
@@ -1204,7 +1286,7 @@ object NdsArt {
         // Its ITCM code under our PC / FLY hook (BoundlessBlack2.ITCM_KEEP_ADDR), put back by the core after each job.
         val itcmAt = build.itcmInArm9 + (b.ITCM_KEEP_ADDR - 0x01FF8000)
         val itcm = if (arm9.size >= itcmAt + b.ITCM_KEEP_LEN) arm9.copyOfRange(itcmAt, itcmAt + b.ITCM_KEEP_LEN) else ByteArray(0)
-        BoundlessBlack2.Data(build, tables, national, newMachines, zonePlaces, townPlaces, townZones, flySpots, itcm)
+        BoundlessBlack2.Data(build, tables, national, newMachines, zonePlaces, townPlaces, townZones, flySpots, itcm, machineList, fits)
     }
 
     /**
@@ -1712,7 +1794,16 @@ object NdsArt {
                 IntArray(narc.size) { id -> narc.member(id)?.takeIf { it.size >= 5 }?.let { u8(it, 3) } ?: -1 }
             }
         }.getOrNull() ?: IntArray(0)
-        Names(lines(banks.species), moves, items, lines(banks.places),
+        val species = lines(banks.species).let { names ->
+            // HG Reloaded's forms have dashes for names: their base species' ([HgReloaded.FORM_TABLE_MEMBER]).
+            if (!HgReloaded.matches { off, len -> f.read(off, len) }) return@let names
+            val own = names.toMutableList()
+            file(f, header, "/a/0/2/8")?.let { Narc(it).member(HgReloaded.FORM_TABLE_MEMBER) }?.let { t ->
+                for (o in 0..t.size - 6 step 6) if (u16(t, o + 4) in own.indices) names.getOrNull(u16(t, o))?.let { own[u16(t, o + 4)] = it }
+            }
+            own
+        }
+        Names(species, moves, items, lines(banks.places),
             FIGHTING[types.getOrNull(1)?.trim()?.uppercase()] ?: 'E',
             itemTexts = lines(banks.itemText).takeIf { it.size == items.size }.orEmpty(),
             moveTexts = lines(banks.moveText).takeIf { it.size == moves.size }.orEmpty(),
@@ -1808,6 +1899,9 @@ object NdsArt {
             val code = asciiString(header, 0x0C, 4)
             val rev = header[0x1E].toInt() and 0xFF
             val reader = { off: Long, len: Int -> f.read(off, len) }
+            // HG Reloaded: the editor doesn't know its forms (a species and a form number, the stats another id's), so its
+            // saves aren't edited or traded; the BOXES tab reads them through [readHgReloadedBoxes].
+            if (HgReloaded.matches(reader)) return null
             if (isHgss(code, rev) && HeartfeltGold.matches(reader)) return heartfeltSaveTables(f, header, names)
             if (OriginHeartGold.matches(reader)) return originSaveTables(f, header, names)
             // Not Origin HeartGold: its species ids, records and files are its own.
@@ -2021,6 +2115,33 @@ object NdsArt {
             },
             originRecord = true,
         )
+    }
+
+    /**
+     * What the BOXES tab needs to show HG Reloaded's PC ([DsBoxes]: names, abilities, base stats, its forms' own ids), or
+     * null for another cart. Its save is Heartfelt Gold's section by section, its PC with it; its records are retail's
+     * (experience in all 32 bits, the ability a byte). To look at only: [readSaveTables] is the editor's, and has none.
+     */
+    fun readHgReloadedBoxes(rom: Path): com.pokedaisy.app.companion.data.save.Gen4GameData? {
+        if (!HgReloaded.matches(rom)) return null
+        val names = readNames(rom) ?: return null
+        val forms = (HgReloaded.data ?: readHgReloaded(rom)) ?: return null
+        return withRomFile(rom) { f ->
+            val header = f.read(0, 0x200)
+            val last = HgReloaded.LAST_SPECIES
+            val personal = Narc(file(f, header, "/a/0/0/2") ?: return null)
+            val moves = Narc(file(f, header, "/a/0/1/1") ?: return null)
+            com.pokedaisy.app.companion.data.save.Gen4GameData(
+                species = names.species, moveNames = names.moves, items = names.items, abilityNames = names.abilities,
+                personal = (0..last).map { personal.member(it) }, levelUp = emptyList(), preEvolution = IntArray(last + 1),
+                tmMoves = tmMovesHeartGold,
+                movePp = IntArray(moves.size) { m -> moves.member(m)?.takeIf { it.size > 6 }?.let { u8(it, 6) } ?: 0 },
+                layout = com.pokedaisy.app.companion.data.save.Gen4Layout.HEARTFELT,
+                family = "hg-reloaded", lastSpecies = last,
+                nationalNumbers = IntArray(last + 1) { HeartfeltGold.nationalOf(it) },
+                formSpecies = forms::formSpecies,
+            )
+        }
     }
 
     /** Heartfelt Gold's level-up table: 41 entries a species. Its TM / HM bits: `/a/0/2/8` member 14 (hg-engine's MACHINE_LEARNSETS). */

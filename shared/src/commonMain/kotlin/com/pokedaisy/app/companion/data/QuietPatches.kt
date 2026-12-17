@@ -20,14 +20,29 @@ import okio.Path
  * Dreamstone Mysteries, Platinum Emerald).
  */
 object QuietPatches {
-    /** The DS carts LOW HP BEEP OFF was played on (code to revision): Black, White, Black 2 and White 2 (USA / Europe),
-     * whose battle sound manager's red-gauge check pk_nds_field.cpp's pk_nds_low_hp_quiet_tick patches while it's loaded.
-     * Gen 5 has no field poison damage, so FIELD POISON has nothing to turn off there. */
-    val DS_BEEP_CARTS = setOf("IRBO" to 0, "IRAO" to 0, "IREO" to 0, "IRDO" to 0)
+    /** The DS carts LOW HP BEEP OFF was played on (code to revision): Platinum (USA, rev 1), HeartGold and SoulSilver
+     * (USA), Black, White, Black 2 and White 2 (USA / Europe), whose battle's red-gauge check pk_nds_field.cpp's
+     * pk_nds_low_hp_quiet_tick patches while it's loaded. Gen 5 has no field poison damage, so FIELD POISON has nothing to
+     * turn off there. */
+    val DS_BEEP_CARTS = setOf("CPUE" to 1, "IPKE" to 0, "IPGE" to 0, "IRBO" to 0, "IRAO" to 0, "IREO" to 0, "IRDO" to 0)
 
-    /** Whether a DS game has LOW HP BEEP OFF: one of [DS_BEEP_CARTS] (on every DS core), and not a hack on a retail header ([hack]: its battle code isn't proven the retail cart's). */
-    fun dsBeepFind(code: String, rev: Int, hack: Boolean): Boolean =
-        !hack && (code to rev) in DS_BEEP_CARTS
+    /** Whether a DS game has LOW HP BEEP OFF: one of [DS_BEEP_CARTS] (on every DS core), and not a hack on a retail header
+     * ([hack]: its battle code isn't proven the retail cart's). Boundless Black 2 ([boundless], its own code IMWE): the
+     * builds Black 2's helpers were tried on ([BoundlessBlack2.gen5QolProven]), whose battle overlay 168 keeps the sound
+     * manager byte for byte at Black 2's address; played headless on v1.0.9, v1.1.0 and the Definitive Edition
+     * (2026-12-13): the lead at 3 / 24 HP into a wild battle, the low-HP sound player started without the patch, not with
+     * it, nor at full HP. */
+    fun dsBeepFind(code: String, rev: Int, hack: Boolean, boundless: BoundlessBlack2.Build? = null): Boolean =
+        !hack && (code to rev) in DS_BEEP_CARTS || code == BoundlessBlack2.CODE && BoundlessBlack2.gen5QolProven(boundless)
+
+    /** The DS carts FIELD POISON OFF was played on (code to revision): Platinum (USA, rev 1), HeartGold and SoulSilver
+     * (USA), whose field step pk_nds_field.cpp's pk_nds_field_poison_quiet_tick keeps from the poison damage while the field's
+     * code is loaded. */
+    val DS_POISON_CARTS = setOf("CPUE" to 1, "IPKE" to 0, "IPGE" to 0)
+
+    /** Whether a DS game has FIELD POISON OFF: one of [DS_POISON_CARTS] (on every DS core), and not a hack on a retail header. */
+    fun dsPoisonFind(code: String, rev: Int, hack: Boolean): Boolean =
+        !hack && (code to rev) in DS_POISON_CARTS
 
     class Found(val beep: InstantText.Patch?, val poison: InstantText.Patch?)
 

@@ -25,10 +25,11 @@ import kotlin.random.Random
 object ShinyOdds {
     /** The game's own odds: 8 shiny values in 65536. */
     const val NORMAL = 8192
-    val CHOICES = listOf(NORMAL, 4096, 1024, 512, 128)
-    /** Debug builds: almost every one, and every one, to check it quickly. */
-    val DEBUG_CHOICES = CHOICES + listOf(4, 1)
-    fun choices(debug: Boolean) = if (debug) DEBUG_CHOICES else CHOICES
+    /** The pick-list's odds, down to every one shiny. */
+    val CHOICES = listOf(NORMAL, 4096, 1024, 512, 256, 128, 64, 32, 16, 8, 4, 1)
+
+    /** A saved pick that isn't on the list (from an older build) reads as NORMAL. */
+    fun valid(odds: Int): Int = odds.takeIf { it in CHOICES } ?: NORMAL
 
     /**
      * The other retail versions' hashes (the Poller's: the file's SHA-1 with the GPIO bytes at 0xC4 zeroed) - every

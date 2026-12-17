@@ -14,11 +14,10 @@ import kotlinx.atomicfu.atomic
 class GameShinyOdds(
     private val prefs: Prefs,
     private val core: GameCalls,
-    debug: Boolean,
     private val allowed: () -> Boolean,
     private val changed: () -> Unit = {},
 ) {
-    val choices = ShinyOdds.choices(debug)
+    val choices = ShinyOdds.CHOICES
     private val closed = atomic(false)
     private val target = atomic<ShinyOdds.FoeTarget?>(null)
     private val selected = atomic(valid(prefs.shinyOdds))
@@ -29,7 +28,7 @@ class GameShinyOdds(
     private var made = 0
     private var rollsLogged = 0
     private var revision by mutableIntStateOf(0)
-    private fun valid(odds: Int) = odds.takeIf { it in choices } ?: ShinyOdds.NORMAL
+    private fun valid(odds: Int) = ShinyOdds.valid(odds)
     val odds: Int get() { revision; return selected.value }
     val supported: Boolean get() { revision; return !closed.value && allowed() && target.value != null }
     val active get() = supported && selected.value < ShinyOdds.NORMAL

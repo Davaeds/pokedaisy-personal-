@@ -77,6 +77,7 @@ class BestEffortTest {
         Game("Pokemon Dreamstone Mysteries.gba", "dreamstone", "BPEE", "DREAMSTONE"),
         Game("Super Mariomon (v1.3).gba", "mariomon_v1_3", "BPEE", "MARIOMON_V1_3"),
         Game("Pokemon Generation 3 Evolved (v1.0.22).gba", "gen3_evolved", "BPRE", "GEN3_EVOLVED"),
+        Game("Pokemon Generation 3 Evolved (v1.1.6).gba", "gen3_evolved_v1_1_6", "BPRE", "GEN3_EVOLVED_V1_1_6"),
         Game("Pokemon Ceruleum (v1.1.1).gba", "ceruleum", "BPEE", "CERULEUM"),
         Game("Pokemon RecordKeepers (v1.2.1).gba", "recordkeepers", "BPEE", "RECORDKEEPERS"),
         Game("Pokemon Heart and Soul Legends (M9.16).gba", "heart_and_soul_legends", "BPEE", "HNS_LEGENDS"),
@@ -98,6 +99,7 @@ class BestEffortTest {
         Game("Pokemon Team Rocket Edition 2026 (v3.1) (Spanish).gba", "team_rocket_v3_1", "BPEE", "TEAM_ROCKET_V3_1"),
         Game("Pokemon Monomyth (v1.1).gba", "monomyth_v1_1", "BPEE", "MONOMYTH_V1_1"),
         Game("Pokemon Monomyth (v1.2).gba", "monomyth_v1_2", "BPEE", "MONOMYTH_V1_2"),
+        Game("Pokemon Light Platinum (Light Platinum+) (2026-07-25).gba", "light_platinum_b", "AXVE", null, first = "LIGHT_PLATINUM_B"),
     )
 
     /**

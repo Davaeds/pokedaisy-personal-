@@ -311,6 +311,19 @@ HACKS = [
              # sit isn't known: 0xFFFF = none); no palette tag list found, so ROM palettes untinted.
              OBJ_GFX_INFO=0x08ACD2C8, OBJ_PALETTES=0x08AFE298, OBJ_FACING=0x08ACA598, ELEVATION_PRIO=0x08B018C0,
              OBJ_GFX_VAR_FROM=0xFFFF, OBJ_GFX_COUNT=0x269, TEMPLATE_KIND_AT=1, SB1_OFFSETS=0xED0)),
+    # Rogue's Vanilla build: the RAM by find_wide_addrs.py (gSprites 0x0201C000 by hand: its scan finds none, three
+    # in-use entries whose OAM isn't shown; sSpriteOrder 0x1144 past it as on EX), the objects by find_wide_objects.py
+    # but gObjectEventGraphicsInfoPointers (0x08899DE0, 600 entries: vanilla's 239, VAR_OBJ_GFX_ID_* at 240-255, then
+    # Rogue's own from 256 - the player's outfit), gMapGroups from its save's map header. ObjectEvent and its templates
+    # are EX's shape (spriteId +0x23, graphicsId a u16 at +2 of a template); SaveBlock1's templates 0xED0, its vars
+    # 0x15FC (the templates' 0x600 + 300 flag bytes, FLAGS_COUNT 0x960 in its constants/flags.h).
+    dict(name="Emerald Rogue v2.2.1-Vanilla", sha1="95a91a0863ed43dd17d6f4a99f70d592725dd6cc", family="EX",
+         save="emerald_rogue_vanilla", boot_file="emerald_rogue_vanilla.txt", script=0x081CA208, a=dict(
+             VMAP=0x030023F8, MAP_HEADER=0x020297B0, MAP_GROUPS=0x08B59614, SAVE_BLOCK1_PTR=0x030035FC,
+             CAMERA_OFFSET=0x03002388, OBJECT_EVENTS=0x02023D44, SPRITES=0x0201C000, COORD_OFFSET=0x0201D50C,
+             COORD_OFFSET_Y=0x0201D50E, SPRITE_ORDER=0x0201D144, GMAIN=0x030014B4, CONTROLS_LOCKED=0x03003B9C,
+             OBJ_GFX_INFO=0x08899DE0, OBJ_PALETTES=0x088B08B4, OBJ_FACING=0x08894E84, ELEVATION_PRIO=0x088B357C,
+             OBJ_GFX_COUNT=600, TEMPLATE_KIND_AT=1, SB1_OFFSETS=0xED0 | 0x15FC << 16)),
     # Heart and Soul: SaveBlock1's pos 4 bytes in; FireRed's 640 primary metatiles on its own layouts (MapLayout +0x18 =
     # 2), Emerald's 512 on the Emerald ones it kept (0); the RHH splash boot (default.txt's A presses talk to the follower).
     dict(name="Heart and Soul v2.0.6", sha1="79ee6df0869c1773c8c6a5f764afc1f8d833d8bb", family="EX",
@@ -365,6 +378,14 @@ HACKS = [
            0x02036BBA, 0x02036B68),
           ("1.0.26", "26d9feea3e8dde937a6f43ebb24758e515be8a61", "gen3_evolved_v1_0_26", 0x0820B554, 0x090C5E10, 0x02037154,
            0x02036C0E, 0x02036BBC)]],
+    # 1.1.6: rebuilt, every RAM global moved (the same finders on its own new-game save; the controls lock the byte the
+    # START menu sets, just before the script contexts).
+    dict(name="Generation 3 Evolved v1.1.6", sha1="118206eed741488cc99833be235dd5fdc51a9b3d", family="EX80",
+         save="gen3_evolved_v1_1_6", boot_file="gen3_evolved.txt", script=0x08216D68, script_ram=0x0203F000, a=dict(
+             VMAP=0x03002660, MAP_HEADER=0x02001BC4, MAP_GROUPS=0x0908014C, SAVE_BLOCK1_PTR=0x03005324,
+             CAMERA_OFFSET=0x03001308, OBJECT_EVENTS=0x02001660, SPRITES=0x020385B4, COORD_OFFSET=0x0203806E,
+             COORD_OFFSET_Y=0x02038070, SPRITE_ORDER=0x0203801C, GMAIN=0x03006820, CONTROLS_LOCKED=0x03001744,
+             PAN_OFF=12, PRIMARY_OVERRIDE=640, LAYOUT_VERSIONED=2)),
     # Modern Emerald v3.6: resetes12's pokeemerald built with gcc, expansion's object events (spriteId +0x23, u16 template
     # graphics ids); its RAM is its tag's build's (gMapHeader, gSaveBlock1Ptr, gSprites, gObjectEvents from the .map, the
     # statics by find_wide_addrs.py), gMapGroups through the current map's header, the objects by find_wide_objects.py
@@ -458,6 +479,17 @@ HACKS = [
              PAN_OFF=-4, OBJ_GFX_INFO=0x085D7D88, OBJ_PALETTES=0x085D20C0, OBJ_FACING=0x085CEC54, ELEVATION_PRIO=0x085CF06C,
              SPRITE_PAL_TAGS=0x03001728, OBJ_GFX_VAR_FROM=0x114, SB1_OFFSETS=0xE8C | 0x15B8 << 16,
              TRANSITION_PTR=0x02000928)),
+    # Emerald Ex v1.0.5: expansion 1.8.2, whose RAM is a plain build of that tag's to the byte (find_wide_addrs.py on its own
+    # new game agreed with the build's symbols for every one, sSpritePaletteTags and the controls lock from the build too);
+    # its ObjectEvent is still Emerald's (spriteId +4, u8 graphics ids: find_wide_objects.py --vanilla, 2 of 2 live objects)
+    # and its SaveBlock1 Emerald's where WIDE reads it, so the EM family, with the 1.8.2 graphics ids past 248 from vars.
+    dict(name="Emerald Ex v1.0.5", sha1="aa5e1310d0f0cb192549f61b5b5b43afbd99971f", family="EM", save="emerald_ex",
+         boot_file="emerald_ex.txt", script=0x081DAEF4, script_ram=0x0203F000, a=dict(
+             VMAP=0x03002464, MAP_HEADER=0x0200B044, MAP_GROUPS=0x08DC71E4, SAVE_BLOCK1_PTR=0x030051B8,
+             CAMERA_OFFSET=0x030023F4, OBJECT_EVENTS=0x02005644, SPRITES=0x02039CC8, COORD_OFFSET=0x0203B1D4,
+             COORD_OFFSET_Y=0x0203B1D6, SPRITE_ORDER=0x0203AE0C, GMAIN=0x030014B4, CONTROLS_LOCKED=0x0300563C,
+             OBJ_GFX_INFO=0x0859276C, OBJ_PALETTES=0x085971DC, OBJ_FACING=0x08592718, ELEVATION_PRIO=0x0859A17C,
+             SPRITE_PAL_TAGS=0x0300663C, OBJ_GFX_VAR_FROM=0xF9)),
     dict(name="Too Many Types 2 v1.5.2", sha1="3fa8e61ec1727cc51540c54677623f736a446e1b", family="EX", save="tmt2",
          boot=["press B", "wait 30"] * 3, script=0x081DC368, a=dict(
              VMAP=0x030046A8, MAP_HEADER=0x02001BBC, MAP_GROUPS=0x09047730, SAVE_BLOCK1_PTR=0x030057D8,

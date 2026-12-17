@@ -731,8 +731,6 @@ static const struct known_rom KNOWN_ROMS[] = {
     // Guessed: builds the app doesn't list, matched to the neighbour whose addresses they most plausibly share.
     {"411e9023cefae108e6cc28be493e3fd91e9aba6e", &PD_CONFIG_AMETHYST_V1_4_1, PD_GAME_FIRERED,
      "Pokémon Amethyst 1.4.3 (unverified)", PD_GUIDE_AMETHYST_V141},
-    {"95a91a0863ed43dd17d6f4a99f70d592725dd6cc", &PD_CONFIG_EMERALD_ROGUE, PD_GAME_EMERALD,
-     "Pokémon Emerald Rogue 2.2.1 Vanilla (unverified)", PD_GUIDE_NONE},
     {"5b93702f0e464df37b01500d4716d59f05c0425e", &PD_CONFIG_QUETZAL_V9_1, PD_GAME_EMERALD,
      "Moemon Quetzal 0.9.1 (unverified)", PD_GUIDE_QUETZAL},
     {NULL, NULL, PD_GAME_NONE, NULL, PD_GUIDE_NONE},

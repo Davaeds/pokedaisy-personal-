@@ -231,6 +231,9 @@ internal class IosCompanionSettings(
     override val shinyAlertSupported get() = playback()?.shinyAlertSupported(PokeDaisyHost.telemetry.snapshot.value.game) == true
     override val shinyAlertBadge get() = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.IOS_SHINY_ALERT)
     override fun setShinyAlert(on: Boolean) { playback()?.shinyAlert?.set(on) }
+    override val uncaughtAlert get() = prefs.uncaughtAlert
+    override val uncaughtAlertSupported get() = playback()?.uncaughtAlertSupported(PokeDaisyHost.telemetry.snapshot.value) == true
+    override fun setUncaughtAlert(on: Boolean) { playback()?.uncaughtAlert?.set(on) }
     override val raIcons get() = iosPreferences.raIcons
     override fun setRaIcons(on: Boolean) {
         iosPreferences.raIcons = on
@@ -343,7 +346,8 @@ internal class IosCompanionSettings(
     override val levelCapLevel get() = options()?.levelCapNow?.level
     private fun dsCodeModsSupported(): Boolean =
         nds && playback()?.blocked != true && com.pokedaisy.app.companion.data.DsWildRates.supportsCodeMods(romCode)
-    override val instantTextSupported get() = options()?.instantTextSupported == true || dsCodeModsSupported()
+    override val instantTextSupported get() = options()?.instantTextSupported == true ||
+        dsCodeModsSupported() && !com.pokedaisy.app.companion.data.DsInstantText.ownPrinter
     override val reusableTmsSupported get() = options()?.reusableTmsSupported == true || dsCodeModsSupported()
     override val reusableTmsBuiltIn get() = hasRunningGame && (com.pokedaisy.app.companion.data.ReusableTms.builtIn || options()?.reusableTmsBuiltIn == true)
     override val tradeEvolutionsSupported get() = tradeSupported()

@@ -17,6 +17,7 @@ bool pd_armgba_save_state(const char* path) { (void) path; return false; }
 bool pd_gpsp_save_state(const char* path) { (void) path; return false; }
 enum pd_armgba_state pd_armgba_load_state(const char* path) { (void) path; return PD_ARMGBA_STATE_NO_FILE; }
 enum pd_gpsp_state pd_gpsp_load_state(const char* path) { (void) path; return PD_GPSP_STATE_NO_FILE; }
+void pd_gpsp_set_crc(uint32_t crc) { (void) crc; }
 uint32_t pd_armgba_reg(int n) { (void) n; return 0; }
 uint32_t pd_gpsp_reg(int n) { (void) n; return 0; }
 void pd_armgba_set_reg(int n, uint32_t value) { (void) n; (void) value; }

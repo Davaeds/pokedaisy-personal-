@@ -304,7 +304,7 @@ const struct pd_tr_entry pd_tr_table[1402] = {
     { "Dual screen on", { "Dual screen on", "Deux écrans", "Zwei Bildschirme", "Due schermi", "Dos pantallas", "Duas telas", "Dois ecrãs", "ふたつの がめんに しました", "화면을 두 개 써요", NULL } },
     { "EARLIER HUNTS", { "EARLIER HUNTS", "CHASSES PASSÉES", "FRÜHERE JAGDEN", "CACCE PRECEDENTI", "CAZAS ANTERIORES", "CAÇAS ANTERIORES", "CAÇAS ANTERIORES", "まえの さがし", "이전 사냥", "以往的刷闪" } },
     { "EASY FISHING", { "EASY FISHING", "PÊCHE FACILE", "LEICHT ANGELN", "PESCA FACILE", "PESCA FÁCIL", "PESCA FÁCIL", "PESCA FÁCIL", "かんたん つり", "쉬운 낚시", "轻松钓鱼" } },
-    { "EDIT", { "EDIT", "MODIFIER", "ÄNDERN", "MODIFICA", "EDITAR", "EDITAR", "EDITAR", NULL, NULL, NULL } },
+    { "EDIT", { "EDIT", "MODIFIER", "ÄNDERN", "MODIFICA", "EDITAR", "EDITAR", "EDITAR", "かえる", "편집", "编辑" } },
     { "EGG", { "EGG", "ŒUF", "EI", "UOVO", "HUEVO", "OVO", "OVO", "タマゴ", "알", "蛋" } },
     { "EGG GROUP", { "EGG GROUP", "GROUPE ŒUF", "EI-GRUPPE", "GRUPPO UOVA", "GRUPO HUEVO", "GRUPO DE OVO", "GRUPO DE OVO", "タマゴグループ", "알 그룹", "蛋组" } },
     { "EGGS", { "EGGS", "ŒUFS", "EIER", "UOVA", "HUEVOS", "OVOS", "OVOS", "タマゴ", "알", "蛋" } },

@@ -519,7 +519,7 @@ class BattleInputController(
     /** The press that moves the party cursor from [slot] toward [want]: in a list, the shorter way round
      * ([count] mons, then CANCEL; DOWN and UP both wrap through it). In a [grid] (0 1 / 2 3 / 4 5): across to [want]'s
      * column, then along it - or along it first when there's no Pokémon beside [slot] (an odd party's last row). */
-    private fun cursorKey(grid: Boolean, slot: Int, want: Int, count: Int): Int = when {
+    internal fun cursorKey(grid: Boolean, slot: Int, want: Int, count: Int): Int = when {
         !grid -> listKey(slot, want, count, cancel = true)
         slot !in 0 until 6 -> CoreKey.UP     // CANCEL: back into the grid
         slot % 2 != want % 2 && (slot xor 1) < count -> if (want % 2 == 1) CoreKey.RIGHT else CoreKey.LEFT
@@ -582,7 +582,7 @@ class BattleInputController(
                 } else if (switchPresses > MAX_CURSOR_PRESSES) {
                     endSwitchLocked("cursor didn't reach slot $want")
                 } else {
-                    pressGbLocked(listKey(slot, want, party.size, gb.hasCancel))
+                    pressGbLocked(if (gb.grid) cursorKey(true, slot, want, party.size) else listKey(slot, want, party.size, gb.hasCancel))
                     waitFramesLocked(CURSOR_FRAMES)
                 }
             }
@@ -1316,6 +1316,10 @@ private fun builtInSwitchAddrs(
     // (DOWN walks 0 -> 2 -> 4 -> 5 -> CANCEL, headless).
     // Pokemon Platinum Emerald: Emerald's list at its own gPartyMenu (NATIVE_PLATINUM_EMERALD). Headless: a written POKéMON
     // cell + A opened it, DOWN walked slotId 0 -> 1 -> 2, A, SHIFT sent slot 1 in.
+    // Pokemon Emerald Ex: Emerald's list at its own gPartyMenu (NATIVE_EMERALD_EX). Headless: a written POKéMON cell + A
+    // opened it, DOWN walked slotId 0 -> 1.
+    game == com.pokedaisy.app.companion.data.GameKind.EMERALD_EX ->
+        BattleInputController.SwitchAddrs(partyMenu = 0x0201A060L, party = 0x0201A0F4L)
     game == com.pokedaisy.app.companion.data.GameKind.PLATINUM_EMERALD ->
         BattleInputController.SwitchAddrs(partyMenu = 0x02035998L, party = 0x02039418L)
     // Pokemon Pisces: Emerald's list at its own gPartyMenu (NATIVE_PISCES). Headless: a written POKéMON cell + A opened it,
@@ -1342,11 +1346,13 @@ private fun builtInSwitchAddrs(
     // Royal Sapphire is retail Sapphire rev 1 edited in place, so SpriteCallbackDummy and the party menu's code are
     // retail's byte for byte and the same addresses hold (checked headless on its own save: POKéMON, DOWN, A, SHIFT
     // sent slot 1 in). It isn't `retailRom`, so it is named here. Light Platinum+ the same way over retail Ruby rev 0
-    // (checked headless on retail Ruby rev 1's save booted in it: POKéMON, DOWN, A, SHIFT sent slot 1 in).
+    // (checked headless on retail Ruby rev 1's save booted in it: POKéMON, DOWN, A, SHIFT sent slot 1 in), and its second
+    // build (on a new game of its own: the same).
     game == com.pokedaisy.app.companion.data.GameKind.EMERALD && romCode != null &&
         (telemetry.retailRom() ||
             com.pokedaisy.app.companion.data.activeNativeConfig === com.pokedaisy.app.companion.data.NATIVE_ROYAL_SAPPHIRE ||
-            com.pokedaisy.app.companion.data.activeNativeConfig === com.pokedaisy.app.companion.data.NATIVE_LIGHT_PLATINUM) &&
+            com.pokedaisy.app.companion.data.activeNativeConfig === com.pokedaisy.app.companion.data.NATIVE_LIGHT_PLATINUM ||
+            com.pokedaisy.app.companion.data.activeNativeConfig === com.pokedaisy.app.companion.data.NATIVE_LIGHT_PLATINUM_B) &&
         (romCode.startsWith("AXV") || romCode.startsWith("AXP")) && romCode[3] != 'J' ->
         com.pokedaisy.app.companion.data.activeNativeConfig?.playerParty?.let { party ->
             BattleInputController.SwitchAddrs(party = party, cursorSpriteCallback = if (romCode[3] == 'E') 0x08001211L else 0x08001345L,

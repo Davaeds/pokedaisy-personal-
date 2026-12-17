@@ -383,8 +383,10 @@ built instead of the originals; no shared header is changed, the Vita's addition
 A change to one of those six originals is synced into its copy by hand (`diff 3ds/core/X vita/core/X`), then
 `python3 scripts/check_vita_copies.py --synced`: `make gen-check` / CI fail until it is. Its own
 settings rows are frontend rows (`pd_host_info.front*`), kept in `ux0:data/pokedaisy/vita.ini`. Check UI changes in
-`vita/desktop/` (`pd_vita_sim`: the port over fake Sony / vita2d calls, scripted input, PNG shots). CI: the `vita` job,
-VitaSDK pinned there.
+`vita/desktop/` (`pd_vita_sim`: the port over fake Sony / vita2d calls, scripted input, PNG shots). CI: the `vita` job
+(`scripts/ci/vita.sh`, VitaSDK pinned there; `make vita`). Public from 1.7.2-beta.2 as an early preview (the user's call, 2026-12-17):
+`docs/manual/vita.md`, `legal.md`'s "The PS Vita version", the site's PS VITA card; everything said about it keeps to the Switch
+section's legal rules (no modding guide, link or exploit name anywhere, no Sony keys, firmware or art).
 
 ## Testing: quick by default, full runs only with the user's OK
 
@@ -461,12 +463,17 @@ HELP and narrows its buttons when they'd cut POKéDAISY short (`compactActions`)
 `theme/AppView.kt`, `Prefs.appView`, NEW tag `APP_VIEW`; a new install starts on MODERN and an update keeps RETRO, decided once at app start by `FirstLook` (the
 user's call, 2026-11-28), which also makes the Library ask about CUSTOMIZE once after the update, `CustomizeIntro`, in VIEW's old pick's place): RETRO is everything below. MODERN (after X / Y and later games) is `UiStyle.MODERN`'s palette under
 `CompanionSkins.MODERN`, everywhere (a 3DS game's own smooth skin still wins in game on GAME COLORS; in RETRO it gives way to the pixel menus in its colour, and on MY THEME its backdrop and party colours go too, `CompanionSkins.n3dsOwnLook`, 2026-11-29): smooth corners `radiusScale`d, hairline frames
-(`frameScale` in `inPx`), soft drop shadows (`drawSoftShadow`), gradient keys, no text shadows, `AppFont.MODERN` (Nunito 600 / 800, OFL,
+(`frameScale` in `inPx`), soft drop shadows (`drawSoftShadow`), no text shadows, `AppFont.MODERN` (Nunito 500 / 600 / 800, OFL,
 cut to Latin; put on with the view, RETRO's font kept in `Prefs.appFontRetro`), bold = the font's weight. Its own pieces where a screen
-draws its own: `ModernLook.kt` (`modernView`, `ModernBackdrop`, `ModernPartySlot`, HP bar, status chip; the party after Sword / Shield's screen, 2026-11-20: `PartyGrid` in MODERN lays the six out as a column of pills on the accent's slanted band (a short companion or a narrow one: two columns of three, no stage, each pill's level beside its HP bar), `drawModernPartyWindow`, the cursor's pill dark with a chevron, and `ModernPartyStage` beside them - the cursor's front picture from `LocalPartyDex`, its types - past `MODERN_STAGE_ASPECT`; tags on a pill's top edge, `modernBadgeRoom`), `ModernIcons.kt` (`ModernGlyph`:
+draws its own: `ModernLook.kt` (`modernView`, `ModernBackdrop` - its light page about 88% light in the theme's / game's hue, so white cards stand out: the user's call, 2026-12-17 -, `ModernPartySlot`, HP bar, status chip; the party after Sword / Shield's screen, 2026-11-20: `PartyGrid` in MODERN lays the six out as a column of pills on the accent's slanted band (a short companion or a narrow one: two columns of three, no stage, each pill's level beside its HP bar), `drawModernPartyWindow`, the cursor's pill dark with a chevron, and `ModernPartyStage` beside them - the cursor's front picture from `LocalPartyDex`, its types - past `MODERN_STAGE_ASPECT`; tags on a pill's top edge, `modernBadgeRoom`), `ModernIcons.kt` (`ModernGlyph`:
 our own drawings, a glyph or a gradient tile; `forPixel` swaps `PixelIcon` / `ShadowedPixelIcon`'s one-colour drawings), the library's
 pills, rail, header icons, covers (`CategoryArt`), tags (`GameTagBox`), `PlatinumButton` / `ButtonLabel`, the bag (`ModernBag`). The game's
-own art stays (region map, card, icons). Both views: the top screen's header is a band along the screen's top edge (`LibraryHeaderBar`,
+own art stays (region map, card, icons). **MODERN's buttons** (`ModernButtons.kt`, 2026-12-17, the user's design over many rounds, after the 3DS games' capsules): a thin
+white rim, a line in a darker shade of the button's own colour, the face, a slight shadow; the usual light button is a pale wash of the
+accent with a pale line. `modernButton(base)` draws every one of them (`OptionButton`, `PlatinumButton`, SETTINGS' / GUIDE's / the bag's / the DEX's
+tabs, the open tab), `modernBar` the tab bar; a 3DS game in its own look adds a pattern at 13% (`ModernButtons.Look`). Labels are Nunito Medium at 0.9
+(`LocalButtonText`, `forButton()`; the weight made by `scripts/gen_nunito_medium.py`), words on a battle button 28 / 20 / 16 sp. Dark words on one: pass
+`wash`, never a pale `fill` (faces are darkened for white letters). Battle Revolution keeps its glass (`modernButtons` false). Both views: the top screen's header is a band along the screen's top edge (`LibraryHeaderBar`,
 `AppPageTitle(docked)`); every library list's games are cards apart, in both views (2026-11-29, the user's call: RETRO's one window of rows went; `LocalListSegment` is left for other lists). A new screen
 that draws its own look: check `modernView`. ui-preview `-Pview=MODERN`, `modern-icons`, `library-view-intro*`.
 **The look settings apply everywhere** (2026-11-20, the user's call after VIEW IN GAME / COMPANION LOOK confused players): VIEW, THEME,
@@ -680,10 +687,14 @@ and a done flag, their shape on the record; Rhythm's three lists under the game'
 `gen_gamedata.py --new-schema gen3_missions`, set its three list fields back to long_list / int_list (it writes ref). Elite Redux has the quest menu's code but no way to open it: no tab. Another game: a `MissionTable` layout of its own.
 **HOME tab** (2026-11-24, 1.7.0, `docs/plans/companion-home.md`; NEW tag `HOME_TAB`): the first tab for everyone, a house icon chip
 counted in the bar's five (`Prefs.companionTabs` puts it first on an older pick once, the last tab going under MORE; hideable in TAB BAR);
-the companion opens on the bar's first tab (`initialTab` ""). A status bar along its top (`GameStatusBar`: the game, money, the clock, the battery; left out while STATUS BAR is on COMPANION), cards (`HomeCard`: PARTY, MAP, TRAINER) and six shortcuts (tab ids)
-from SETTINGS > HOME TAB (`Prefs.homeCards` / `homeShortcuts`, shared by every game). `HomeLayouts` (pure, `HomeLayoutTest` over every
+the companion opens on the bar's first tab (`initialTab` ""). A status bar along its top (`GameStatusBar`: the game, money, the clock, the battery; left out while STATUS BAR is on COMPANION), cards (`HomeCard`: PARTY, MAP, TRAINER) and eight shortcuts
+from SETTINGS > HOME TAB, which EDIT at the strip's end opens (`Prefs.homeCards` / `homeShortcuts`, shared by every game). `HomeLayouts` (pure, `HomeLayoutTest` over every
 companion size) picks COMPACT / STANDARD / WIDE / TALL from the tab's room in GBA pixels and drops a card that doesn't fit rather than
 scroll; `HomeScreen` draws it from the menus' pieces, the map through the HUD's `MiniMapPicture`. BACK from a tab HOME opened returns to HOME.
+**Round two** (2026-12-17, the user's calls; NEW tag `HOME_ACTIONS`): the party is always six rows, one Pokémon each (`HomeLayouts.Row`: THREE / TWO / LINE / SLIM, the least
+important left out first, never a squeezed name; in MODERN a card each with a gap, in RETRO one ruled window); a shortcut is a tab id or a QUICK MENU action (`HomeTab.idOf`: `QUICK.PC`), run by the menu's own
+`QuickActions` on HOME's notices (`HomeShortcuts.kt`, `QuickActions.on`), never a second copy of one; PC, WILD and FF come first by default, and a
+player still on the old default gets the new one (`HomeTab.savedShortcuts`). In MODERN an action has a `ModernGlyph` (a new `QuickAction`: one there too).
 A new card: its `HomeCard`, its heights in `HomeLayouts.cardHeight`, its content in `HomeScreen`, the manual's HOME section.
 **Tab bar + GUIDE**: at most 5 tabs sit next to the SETTINGS gear (`MAX_BAR_TABS`); the
 player picks them in SETTINGS > TAB BAR (`Prefs.companionTabs`, shared by every game — only
@@ -787,7 +798,9 @@ ui-preview rebuilds the art from the decomp builds (or `-PartRoms` / `-Prom`), P
 LeafGreen / Emerald only (`NativeConfig.trainerCard`; the hacks copy the retail
 configs, so it is set on the retail ones alone; the German / French / Italian / Spanish carts, 2026-11-18, have their own
 `CardStyle.KANTO_DE` ... `HOENN_ES`: their tiles, font and widths as `*_CARD_*` blobs, their words read from the cart as a
-`*_CARD_TEXT` blob - never typed into the app - and FireRed's moved lines in `TrainerCardArt.EURO_KANTO`). `TrainerCard.kt` reads what `SetPlayerCardData` gathers (name, ID, play time, money, caught
+`*_CARD_TEXT` blob - never typed into the app - and FireRed's moved lines in `TrainerCardArt.EURO_KANTO`; English Ruby / Sapphire,
+2026-12-16, `CardStyle.RUBY_SAPPHIRE` / `_REV0`: their own card through `renderRubySapphire`, the old text engine's font 3, Emerald's
+palettes, its backdrop drawn in code, the Battle Tower line from `battleTowerOff`; ROM_FEATURES' note 118). `TrainerCard.kt` reads what `SetPlayerCardData` gathers (name, ID, play time, money, caught
 count regional until the National Dex, badge flags, stars, game stats XOR the encryption key, FireRed's
 Sticker Man vars); `TrainerCardArt.kt` draws the game's own card from ROM blobs `RomArt` caches raw
 (`rom-art/trainercard/*.bin`: card tiles, tilemaps, a palette per star count, badges, trainer pics,
@@ -1008,6 +1021,11 @@ builds (`$DECOMPS/pokeyellowlegacy` rgbds 0.6.1, `pokecrystallegacy` rgbds 0.5.2
 is generated (`shares`; moves, chart, TMs, items). Retail saves don't read right in either: `scripts/convert_save_legacy.py`, and a converted Yellow save must be walked in,
 not just looked at (a stale collision pointer turns the player without moving him). Yellow Legacy's status moves are the old BIRD slot, printed NORMAL (`typeless`); SLAM really
 is DRAGON. Crystal Legacy scales Chuck / Jasmine / Pryce by badges (`clScaledBoss`) and Red's done flag is EVENT_DEFEATED_RED. docs/DEVELOPMENT.md.
+**Ambrosia v3.2.1 (2026-12-15)**: `GameKind.AMBROSIA` (`isCrystalFamily`), AndrewC101's pokecrystal fork, an IPS over either Crystal. Its tag doesn't build
+the release, but bank 0, WRAM and every table read sit at the tag's .sym addresses but FollowerSpritePointers (79:43E5) and TrainerGroups: check a
+new address in the release's bytes. Its own 253 species (dex number = id, EGG 0xFE: `Gen2Config.egg`), its followers' sprites as party icons,
+256 metatiles in EXPAND (`gbBlocks256`: its LoadMetatiles fixed the 128 wrap), TMs reusable, a 2 x 3 battle party grid with no
+CANCEL or cursor tile (`Gen2Config.partyGrid`, `GbPartySwitch.grid`) and a four-item SWITCH menu. No GUIDE, BOXES or bag USE (renumbered items). docs/DEVELOPMENT.md.
 **Gold / Silver (2026-10-15)**: `GameKind.GOLD` / `.SILVER` (`isGoldSilver`, both in `isGen2` with the Crystal family),
 `GEN2_GOLD` / `GEN2_SILVER` - pret/pokegold's RAM (wBattleMon / wCurOTMon / wCurBattleMon in bank 0), Crystal's structs, menus and
 look (the party menu and PACK are Crystal's colours, sampled headless), one table set (`gen_gen2_tables.py gold_silver`). Dex pages
@@ -1063,7 +1081,7 @@ calls to `pk_nds.cpp` (`pk_ndsm_*`) or `pk_nds_dsp.cpp` (`pk_ndsd_*`); a new pk_
 both cores. `nds/dsperate.cmake` makes the NDK fixes in the build directory, never in the submodule (the Linux port builds it
 unmodified; a moved line fails the configure). On DSperate EXPAND, DS RESOLUTION, PC / FLY / TRADE EVOS calls (pk_nds_call's job caller) and DS CPU
 BOOST are off and greyed out (`PokeDaisyActivity.dsperate`). The code helpers (EXP SHARE, LEVEL CAP, ALWAYS CATCH, LOW HP BEEP,
-EASY FISHING, NO HMS NEEDED, INSTANT TEXT, REUSABLE TMS) run on every core: `pk_nds_helpers_tick` +
+FIELD POISON, EASY FISHING, NO HMS NEEDED, INSTANT TEXT, REUSABLE TMS) run on every core: `pk_nds_helpers_tick` +
 `pk_nds_call_hm_free` after each frame, writes through a write16 that tells that core's recompiler (DSperate's `ds::mem::store_code`,
 melonDS / BananaDS's `JIT.CheckAndInvalidate`); a new code helper goes there, never in one core's glue alone. **It writes only once the game has unpacked that code** (`pk_nds_code_settle.h`: a hook
 put in mid-unpack gets copied into other functions; White died on a white screen, 2026-12-17). States never cross cores (`pk_nds_state_matches_save` 2; the other core's
@@ -1131,6 +1149,9 @@ No GUIDE. Fixtures `origin_heartgold(_battle, _trainer)`; docs/DEVELOPMENT.md's 
 the US RAM and battle system, so the native side (EXPAND, FLY, PC, WILD, battle buttons) runs it as HeartGold unchanged. Its species ids are
 the Dex numbers to ARCEUS, then Dex + 50 (`HeartfeltGold.speciesOf` / `nationalOf`, `Gen4DexTables.speciesOf` / `dexOf`): anything keyed by
 Dex number goes through them. Its Pokédex's seen bits sit at +0x400 (`dexSeenOff`), its icons' palettes in `/a/0/2/8` member 9. docs/DEVELOPMENT.md.
+**HG Reloaded v0.9.6.4 (2026-12-17)**: its sibling (`hgReloaded`, `GEN4_HG_RELOADED`), with **the same ARM9 size**: ask `HgReloaded.matches` (the
+"HGRL" mark) before anything that knows Heartfelt by size. Its forms are species ids of their own (1076+, `formSpecies`). Retail code can be
+there and never run (its text printer), or be changed the way a helper would change it (its TMs): try a helper in the game before turning it on.
 **Renegade Platinum v1.3.0 (2026-11-06)**: Drayano's hack, US Platinum rev 1 edited in place (header, RAM, save and ARM9 retail's,
 but the shiny odds' word), so it runs as `GameKind.PLATINUM` everywhere the header decides (native side included).
 `RenegadePlatinum.matches` (overlay 16's pointer to its moved type chart, cart 0x221060) sets `renegadePlatinum` (ActiveTables, by
@@ -1146,15 +1167,15 @@ battle overlay 167's load address in the overlay table (cart 0xA02E4); its chart
 **Boundless Black 2 v1.0 / v1.0.8 / v1.0.9 (2026-11-29 / 12-01 / 12-06)**: Black 2 edited in place under its own game code **IMWE** (`BoundlessBlack2`, `boundlessBlack2`,
 `GEN5_BLACK2_BOUNDLESS`, `NdsArt.readBoundless`, art under `nds/boundless/`), on Black 2's reader and native table (`pk_nds_boundless_black2`:
 the header's title, ARM9 offset and size). **Its code is on no per-cart list on purpose** (`DsBag`, `DsHmFree`, `ExpShare`...):
-add it to one only after trying that feature headless (WILD ENCOUNTERS and FLY were, 2026-11-29). Flags past 3,064 live in RAM banks of
+add it to one only after trying that feature headless (WILD ENCOUNTERS and FLY were, 2026-11-29; the `gen5Qol` builds' bag, TRADE EVOS, POKéMON CENTER, TMs and party / move order go by `DsWildRates.boundlessFeatures`, each tried on all four). Flags past 3,064 live in RAM banks of
 its own (`Build.flagBanks`: Johto's arrivals). **Every build moves its added code under the same header**: a `BoundlessBlack2.Build`
 each (told by its ARM9's CRC32, `buildOf`; offsets and RAM buffers its own, `gen5BoundlessConfig`); a new build gets its own row, never v1.0's offsets (and its header's ARM9 size and offset can change: v1.0.9's size 0x902A4, v1.1.0's offset 0x1D176000, `Build.arm9Size` / `arm9Offset`, the native check takes each). **A build with no row is looked up in the cart** (`BoundlessFinder`, from 1.7.2: every table found once and agreeing, else not supported; PC / FLY off unless the code they call is Black 2's, `Build.calls`); `scripts/boundless_kit.py` is the same search in Python, writing a kit for 1.7.1 (`--play` runs it headless): change the two together. 1,085 species ids (the added ones 710+, National
 650 .. 1025 by its table: `speciesOf` / `nationalOf`), tables in the code it added (offsets in `BoundlessBlack2`); its DEX keeps the added
 species' bits in a buffer of its own (`Gen5ExtraDex`, bit = species id), its Town Map is one 512-wide map (Unova + Johto, places and FLY's towns read
-from the cart at start, marks on bits of their own: `markFlags`); no GUIDE; a 1 MB save melonDS picks by itself (never force Black 2's size); the
+from the cart at start, marks on bits of their own: `markFlags`); its machines past TM95 are its own (`BoundlessBlack2.Machine`: owned as a bit each at `Build.ownedMachines`, never in the save's TM pocket, fitting by the cart's `/a/0/2/5` "TML1" rows; each build's count its own, the Definitive Edition over v1.0.9's table moved too); no GUIDE; a 1 MB save melonDS picks by itself (never force Black 2's size); the
 patch needs the clean Black 2 dump (CRC32 D4427FD1), the `[b]` one builds a game that crashes at its first battle. Its own code fills the ITCM to 0x01FFFDA0,
-under `pk_nds_call`'s hook: the core puts the cart's bytes back after every job (`pk_nds_call_keep_itcm`, `BoundlessBlack2.ITCM_KEEP_*`, 8 KB
-from 0x01FFC000; left written over, its battle BAG / POKéMON hung), so a job writing past 0x01FFE000 needs that range widened first. docs/DEVELOPMENT.md's "Boundless Black 2".
+under `pk_nds_call`'s hook: the core puts the cart's bytes back after every job (`pk_nds_call_keep_itcm`, `BoundlessBlack2.ITCM_KEEP_*`, 12 KB
+from 0x01FFC000; left written over, its battle BAG / POKéMON hung; the Gen 5 bag job's arguments sit at 0x01FFEF00 there, `PK_NDS_ITEM5_ARGS_KEPT`), so a job writing past 0x01FFF000 needs that range widened first. docs/DEVELOPMENT.md's "Boundless Black 2".
 **DS LAYOUT (one screen held sideways, 2026-11-01; SETTINGS > SCREEN on both screens, `Prefs.dsLayout`, NEW tag)**: ONE SCREEN
 (default) / SIDE BY SIDE / LARGE + SMALL / PICTURE IN PICTURE / STACKED, picked from drawn miniatures (`DsLayoutPicker`); the
 stage places the screens (`GameStageLayout.dsArrange`, `DsLayouts.arrange`, edge to edge) over the game's own picture (`DsShots`:

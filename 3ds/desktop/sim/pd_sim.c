@@ -852,7 +852,7 @@ int main(int argc, char** argv) {
     }
     pk_heal_rtc(core);
     struct pd_session_host files = { .statePath = state_path, .backupSave = no_backup, .flightAreaPath = flight_area_path, .nuzlockePath = nuzlocke_path,
-                                     .clock = sim_clock };
+                                     .clock = sim_clock, .romAhead = pager_active() ? pager_ahead : NULL };
     session.host.batteryPct = 76;
     // PD_ROMART_DIR: keep / read the ROM art's offsets there, as the 3DS does (pd_romart_cache_dir).
     if (getenv("PD_ROMART_DIR")) pd_romart_cache_dir(getenv("PD_ROMART_DIR"));

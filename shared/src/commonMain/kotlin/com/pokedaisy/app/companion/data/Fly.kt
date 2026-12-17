@@ -164,6 +164,19 @@ val FLY_RUBY = FlyFns(
     ),
 )
 
+/**
+ * The second Light Platinum+ build: retail Ruby rev 0's FLY (FIELD_ITEMS_PORTS' AXVE0) but for two things it rewrote.
+ * GetMapsecType keeps its interface (a map section in, NONE / ROUTE / VISITED / NOT_VISITED out) but reads a u16 flag per
+ * section from its own table (0x08EEA500: Ruby's 16 town flags, then flags of its own for the Lauren towns; 0xFFFF a route),
+ * so its code has its own CRC. And the Fly map's exit (sub_80FC69C, retail's code) loads its towns' heal locations from
+ * 0x08EEA750 (its pool word moved), 56 sections long (Ruby's 50, then its Lauren towns'). Its special cases are retail's.
+ */
+val FLY_LIGHT_PLATINUM_B: FlyFns by lazy {
+    FIELD_ITEMS_PORTS.getValue("AXVE0").fly!!.copy(
+        getMapsecTypeAltCrc = 0x677261EDL, destinations = 0x08EEA750L, count = 56, extraMapsecs = emptyList(),
+    )
+}
+
 /** Retail Sapphire rev 1 / rev 2: Ruby's code a few bytes on (mapped from Ruby's by scripts/port_field_items.py). */
 val FLY_SAPPHIRE = FLY_RUBY.copy(
     flagGet = 0x08069364L, setUpFieldMoveFly = 0x08054248L, lockControls = 0x08065554L, unlockControls = 0x08065560L,

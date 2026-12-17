@@ -98,6 +98,18 @@ UNBOUND_PIC_TABLE = 0x23957C
 UNBOUND_PAL_TABLE = 0x239A1C
 
 
+# Royal Sapphire (Sapphire rev 1 edited in place) redrew the card's front pics: his palette changed in place,
+# her picture repointed and her palette changed in place. Read through Sapphire rev 1's trainer pic tables
+# (gTrainerFrontPicTable 0x1EC4E4 / gTrainerFrontPicPaletteTable 0x1EC77C, Brendan 0, May 1).
+ROYAL_SAPPHIRE_ROM = GBA_DIR + "Pokemon Royal Sapphire (v1.7).gba"
+
+
+def royal_sapphire_symbols(rom):
+    def entry(table, i):
+        return int.from_bytes(rom[table + 8 * i:table + 8 * i + 4], "little") - 0x08000000, 0
+    return {"PalMale": entry(0x1EC77C, 0), "PicFemale": entry(0x1EC4E4, 1), "PalFemale": entry(0x1EC77C, 1)}
+
+
 def unbound_symbols(rom):
     """The pics' ROM offsets by made-up symbol name, read through Unbound's tables."""
     def entry(table, i):
@@ -224,6 +236,16 @@ def imperium_symbols(rom):
     # Its trainer card is Emerald's in its own FONT_NORMAL (glyphs 0x38 / 0x39 redrawn) and widths.
     return {"RegionGfx": (0xDD84CC, 0), "RegionMap": (0xDD92D0, 0), "FontNormal": (0x664350, 32768),
             "FontNormalWidths": (0x66C350, 512)}
+
+
+# Pokemon Emerald Ex v1.0.5 (sha1 aa5e1310...), pokeemerald-expansion 1.8.2: Emerald's region map with its own routes and
+# towns drawn in - the 8bpp tiles and the palette are Emerald's own bytes (EM_REGION_GFX / _PAL), only the 64x64 tilemap
+# (LZ77) is its own, from LoadRegionMapGfx's literal pool (matched against the 1.8.2 tag's build: ROM 0x1CC764's pool).
+EMERALD_EX_ROM = os.path.expanduser("~/Downloads/Game ROMs & Emulation/gba/Pokemon Emerald Ex (v1.0.5).gba")
+
+
+def emerald_ex_symbols(rom):
+    return {"RegionMap": (0xB7CD80, 0)}
 
 
 # Pokemon Dreamstone Mysteries (sha1 20e91aec...), pokeemerald-expansion 1.11.2: its own Cormoria TOWN MAP, a FireRed-like
@@ -556,6 +578,38 @@ GAMES = {
         ("EM_FONT_NORMAL", "gFontNormalLatinGlyphs", False),
         ("EM_FONT_NORMAL_WIDTHS", "gFontNormalLatinGlyphWidths", False),
     ]),
+    # Ruby / Sapphire's TRAINER CARD (pokeruby's src/trainer_card.c): its own card tiles and tilemaps, the
+    # star's and the stats' text palettes, the badges' tiles and tilemap, and the old text engine's font 3 (glyphs +
+    # widths) with the window's default palette. Its backdrop tilemap is one tile (18, palette 1) in every cell, too
+    # plain to fingerprint: TrainerCardArt fills it in itself. Its own front pics and their palettes (Emerald redrew
+    # them). The star-count, female and badge palettes are Emerald's bytes (EM_CARD_PAL0..4, EM_CARD_FEMALE_PAL,
+    # EM_CARD_BADGES_PAL). Every English Ruby / Sapphire holds the same bytes but rev 0, whose font
+    # changed six glyphs (RS0_*).
+    "RS": ("pokeruby/pokeruby_rev1.gba", "pokeruby/pokeruby_rev1.elf", [
+        ("RS_CARD_GFX", "gMenuTrainerCard_Gfx", False),
+        ("RS_CARD_FRONT", "gMenuTrainerCardFront_Tilemap", False),
+        ("RS_CARD_BACK", "gMenuTrainerCardBack_Tilemap", False),
+        ("RS_CARD_STAR_PAL", "gUnknown_083B5F4C", False),
+        ("RS_CARD_STAT_PAL", "gUnknown_083B5F6C", False),
+        ("RS_CARD_BADGES_GFX", "gBadgesTiles", False),
+        ("RS_CARD_BADGES_MAP", "gTrainerCardBadgesMap", False),
+        ("RS_FONT_PAL", "gFontDefaultPalette", False),
+        ("RS_FONT3", "gFont3LatinGlyphs", False),
+        ("RS_FONT3_WIDTHS", "sFont3Widths", False),
+        ("RS_PIC_BRENDAN", "gTrainerFrontPic_Brendan", True),
+        ("RS_PIC_BRENDAN_PAL", "gTrainerPalette_Brendan", True),
+        ("RS_PIC_MAY", "gTrainerFrontPic_May", True),
+        ("RS_PIC_MAY_PAL", "gTrainerPalette_May", True),
+    ]),
+    "RS0": ("pokeruby/pokeruby.gba", "pokeruby/pokeruby.elf", [
+        ("RS0_FONT3", "gFont3LatinGlyphs", False),
+        ("RS0_FONT3_WIDTHS", "sFont3Widths", False),
+    ]),
+    "RSR": (ROYAL_SAPPHIRE_ROM, None, [
+        ("RSR_PIC_BRENDAN_PAL", "PalMale", True),
+        ("RSR_PIC_MAY", "PicFemale", True),
+        ("RSR_PIC_MAY_PAL", "PalFemale", True),
+    ]),
     "UB": (UNBOUND_ROM, None, [
         ("UB_PIC_MALE", "PicMale", True),
         ("UB_PIC_MALE_PAL", "PalMale", True),
@@ -611,6 +665,9 @@ GAMES = {
         ("IMP_REGION_MAP", "RegionMap", True),
         ("IMP_FONT_NORMAL", "FontNormal", False),
         ("IMP_FONT_NORMAL_WIDTHS", "FontNormalWidths", False),
+    ]),
+    "EMX": (EMERALD_EX_ROM, None, [
+        ("EMX_REGION_MAP", "RegionMap", True),
     ]),
     "DSM": (DREAMSTONE_ROM, None, [
         ("DSM_REGION_GFX", "RegionGfx", True),
@@ -796,8 +853,8 @@ def fireRed_symbols(p):
 
 
 # The binary hacks' made-up symbols (no ELF).
-ROM_SYMBOLS = {"RY": recharged_yellow_symbols, "UB": unbound_symbols, "UBFR": unbound_fr_symbols, "RR": cfru_symbols, "OD": cfru_symbols, "AM": cfru_symbols, "SS": cfru_symbols, "LGO": cfru_symbols, "LZ": lazarus_symbols, "SGL": seaglass_symbols, "SG": soulgold_symbols,
-               "GZ": glazed_symbols, "LPT": light_platinum_symbols, "IMP": imperium_symbols, "DSM": dreamstone_symbols, "WSH": wishes_symbols, "MMY": monomyth_symbols, "TR3": team_rocket_v3_symbols, "QTZ": quetzal_symbols, "HNS": hns_symbols, "RW": rowe_symbols, "MM": mariomon_symbols, "RE": recharged_emerald_symbols,
+ROM_SYMBOLS = {"RY": recharged_yellow_symbols, "RSR": royal_sapphire_symbols, "UB": unbound_symbols, "UBFR": unbound_fr_symbols, "RR": cfru_symbols, "OD": cfru_symbols, "AM": cfru_symbols, "SS": cfru_symbols, "LGO": cfru_symbols, "LZ": lazarus_symbols, "SGL": seaglass_symbols, "SG": soulgold_symbols,
+               "GZ": glazed_symbols, "LPT": light_platinum_symbols, "IMP": imperium_symbols, "DSM": dreamstone_symbols, "EMX": emerald_ex_symbols, "WSH": wishes_symbols, "MMY": monomyth_symbols, "TR3": team_rocket_v3_symbols, "QTZ": quetzal_symbols, "HNS": hns_symbols, "RW": rowe_symbols, "MM": mariomon_symbols, "RE": recharged_emerald_symbols,
                **{"EM" + lang: emerald_eu_symbols(lang) for lang in EMERALD_EU_ROMS},
                **{"FR" + lang: fireRed_symbols(p) for lang, p in fireRed_ports().items()},
                **{"FRC" + lang: eu_card_symbols(FIRERED_EU_CARD, lang) for lang in FIRERED_EU_CARD},
@@ -863,6 +920,12 @@ def main():
                 # share - RomArt checks each hit's CRC and scans on, so the other copy is passed over.
                 w = next((w for w in range(0, raw_len - 15, 2) if len(set(rom[off + w:off + w + 16])) >= 6
                           and rom.count(rom[off + w:off + w + 16]) <= copies + 2), None)
+                # A palette of two or three colours (Ruby / Sapphire's red stat numbers): a window of its own
+                # with fewer distinct bytes.
+                for distinct in (3, 2):
+                    if w is None:
+                        w = next((w for w in range(0, raw_len - 15, 2) if len(set(rom[off + w:off + w + 16])) >= distinct
+                                  and rom.count(rom[off + w:off + w + 16]) == copies), None)
                 if w is None:
                     raise SystemExit(f"{name}: no unique window")
             win = rom[off + w:off + w + 16]

@@ -21,7 +21,7 @@
 </div>
 
 PokeDaisy plays Game Boy, Game Boy Color, GBA and Nintendo DS games on Android handhelds (and iPhone, iPad, Linux,
-Windows, the 3DS and the Switch), made for the Pokemon games
+Windows, Mac, the 3DS, the Switch and the PS Vita), made for the Pokemon games
 from Red to Black 2 and White 2 and dozens of ROM hacks. Next to the game runs a live companion that reads it as you
 play: your party, bag, map, battle matchups, Pokedex and a spoiler-free guide, drawn in the game's own menu style. On
 a dual-screen handheld it gets the bottom screen; on one screen it opens over the game.
@@ -139,7 +139,7 @@ Everything is explained in the [manual](https://pokedaisy.com/docs/).
 | Folding phones             | Should work with FOLD LAYOUT, not yet tried by us                   |
 | A phone cast to a TV       | Should work: the game on the TV, the companion on the phone         |
 
-Any Android 8.0+ device runs the games. PokeDaisy also runs on iPhone and iPad, Linux (Steam Deck and Linux handhelds), Windows, macOS, the Nintendo 3DS and a Nintendo Switch that runs homebrew: see below.
+Any Android 8.0+ device runs the games. PokeDaisy also runs on iPhone and iPad, Linux (Steam Deck and Linux handhelds), Windows, macOS, the Nintendo 3DS, and a Nintendo Switch or PS Vita that runs homebrew: see below.
 
 ## Download and install
 
@@ -151,6 +151,7 @@ Any Android 8.0+ device runs the games. PokeDaisy also runs on iPhone and iPad, 
   <a href="#macos"><img src="https://img.shields.io/badge/macOS-beta-555555?style=for-the-badge&logo=apple&logoColor=white" alt="macOS: beta"></a>
   <a href="#ios"><img src="https://img.shields.io/badge/iOS-beta-3d6fe0?style=for-the-badge&logo=apple&logoColor=white" alt="iOS: beta"></a>
   <a href="#nintendo-switch"><img src="https://img.shields.io/badge/Nintendo%20Switch-preview-555555?style=for-the-badge" alt="Nintendo Switch: preview"></a>
+  <a href="#ps-vita"><img src="https://img.shields.io/badge/PS%20Vita-preview-555555?style=for-the-badge" alt="PS Vita: preview"></a>
 </p>
 
 Every file is on [PokeDaisy's website](https://pokedaisy.com/#download). **No games are included:**
@@ -209,6 +210,13 @@ An early preview, for a Nintendo Switch that already runs homebrew: `pokedaisy.n
 Color, GBA and DS games with the companion, like the Linux version. It comes with no firmware, keys or patches, and we
 don't explain how to set up a console for homebrew. Guide: [Nintendo Switch (homebrew)](docs/manual/switch.md).
 
+### PS Vita
+
+An early preview, in the betas for now, for a PS Vita that already runs homebrew: `pokedaisy.vpk` on
+[PokeDaisy's website](https://pokedaisy.com/#download-vita). It plays Game Boy, Game Boy Color and GBA games with the
+companion over the game. It comes with no firmware or keys, and we don't explain how to set up a console for homebrew.
+Guide: [PS Vita (homebrew)](docs/manual/vita.md). Built from [`vita/`](vita/README.md).
+
 ## Supported games
 
 Any Game Boy, Game Boy Color, GBA or DS game plays, in the Android app and on Windows, Mac and x86_64 Linux the 3DS's Pokémon X, Y, Omega Ruby, Alpha
@@ -243,6 +251,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Crystal (GBC)                  | DE (Kristall)              |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Crystal (GBC)                  | FR / IT / ES (Version Cristal, Versione Cristallo, Edición Cristal) |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Crystal Legacy (GBC)           | 1.3.1                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ✅   |
+| Ambrosia (GBC)                 | 3.2.1                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Crystal Clear (GBC)            | 2.5.11, 2.6.0 (4 builds)   |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Prism (GBC)                    | 0.95 build 254             |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Polished Crystal (GBC)         | 3.2.0-3.2.3 (16 builds)    |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
@@ -271,6 +280,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Mystery Dungeon: Explorers of Time / Darkness (DS) | USA, Europe                |  ✅   | ✅  |   —    | ◐  |   —    |   —   |
 | Origin HeartGold (DS)          | 4.0.3 English 1.0.0        |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Heartfelt Gold (DS)            | 1.0.15 (+ Zoomed In)       |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
+| HG Reloaded (DS)               | 0.9.6.4                    |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Sacred Gold (DS)               | 1.05 (+ Classic)           |  ✅   | ✅  |   —    | ✅  |   ✅    |   —   |
 | Storm Silver (DS)              | 1.05                       |  ✅   | ✅  |   —    | ✅  |   ✅    |   —   |
 | Renegade Platinum (DS)         | 1.2.0, 1.3.0 (+ patches)   |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
@@ -309,7 +319,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Ash Gray                       | 4.5.3, Fork Bug Fix 1.0    |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Let's Go Pikachu / Eevee       | English (4 builds)         |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Royal Sapphire                 | 1.7                        |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
-| Light Platinum                 | Light Platinum+            |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
+| Light Platinum                 | Light Platinum+ (2 releases) |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Clover                         | 1.3.3                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Elysium (Part A)               | 2.5.0                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Elysium (Part B)               | 2.5.0                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
@@ -325,7 +335,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Platinum Emerald               | 0.52.1                     |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
 | Ceruleum                       | 1.1.1 (2 builds)           |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
 | RecordKeepers                  | 1.2.1                      |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
-| Generation 3 Evolved           | 1.0.17, 1.0.22, 1.0.26     |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
+| Generation 3 Evolved           | 1.0.17, 1.0.22, 1.0.26, 1.1.6 |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
 | Generation 3 Evolved           | 1.0.0                      |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Journey                        | 1.0.3, 1.0.4               |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Emerald Legacy                 | 1.1.4                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
@@ -352,8 +362,9 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Mercury                        | DE Beta 28                 |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Homestead                      | 1.0.1                      |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Dreamstone Mysteries           | the one release            |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
+| Emerald Ex                     | 1.0.5                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Monomyth                       | 1.0, 1.1, 1.2              |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
-| Emerald Rogue                  | 2.2.1-EX                   |  ✅   | ✅  |   ✅   | ✅  |   ✅    |   —   |
+| Emerald Rogue                  | 2.2.1-EX, 2.2.1-Vanilla    |  ✅   | ✅  |   ✅   | ✅  |   ✅    |   —   |
 | SoulGold                       | 1.1.4, 1.2 (3), 1.2.1 (2)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | SoulGold                       | v1.2 German Alpha 1        |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | R.O.W.E.                       | 2.1.9.1 Experimental       |  ✅   | ✅  |   ◐    | ✅  |    ◐    |   —   |
@@ -368,7 +379,7 @@ when it isn't sure. Map ◐ means place names only,
 without the map picture. Guide ◐ means the live pages only (the wild encounters here and the next boss). Battle ◐
 means the battle panes work but haven't been checked in every kind of battle. On the DS, HeartGold's and SoulSilver's
 battles aren't read yet. Origin HeartGold's battle system is its own: the battle panes read it and the battle buttons
-press its commands and moves, but POKéMON opens the game's own party (no switch), and it has no guide yet. Heartfelt Gold reads as HeartGold with its own species, moves, items and type chart, and has no guide yet. Sacred Gold and Storm Silver read as HeartGold and SoulSilver with their own species' types and moves, and no guide yet. Renegade Platinum reads as Platinum with its own types (Fairy among them),
+press its commands and moves, but POKéMON opens the game's own party (no switch), and it has no guide yet. Heartfelt Gold reads as HeartGold with its own species, moves, items and type chart, and has no guide yet. HG Reloaded reads the same way, its alternate forms as Pokémon of their own, and has no guide yet. Sacred Gold and Storm Silver read as HeartGold and SoulSilver with their own species' types and moves, and no guide yet. Renegade Platinum reads as Platinum with its own types (Fairy among them),
 moves and type chart; its trainers and wild Pokémon are its own, so it has no guide yet. Platinum Redux reads the same way, with its own types, moves, machines and type chart, and no guide yet. Blaze Black and Volt White read as Black and White with their own types, moves and machines, and no guide yet. Blaze Black 2 Redux and Volt White 2 Redux read the same way, as Black 2 and White 2 with their own types, moves, type chart and machines, and no guide yet. Black 2 251 Edition reads as Black 2, with no guide: its wild Pokémon and trainers are its own. Boundless Black 2 reads as Black 2 with the species, moves, items, types and type chart of its cart (the ones it added too), its Pokédex to 1,025 (the species it added from the hack's own save block) and its Town Map of Unova and Johto side by side; it has no guide yet, and it is built in the app with PATCH A ROM from a clean Black 2. Team Rocket Dragonsden is DragonsdenTV's Team Rocket Edition, not FireRed Rocket Edition.
 FireRed (rev 0 and 1) and Emerald randomized with Universal Pokemon Randomizer ZX 4.6.1 work with any settings and
 seed: the companion reads the randomized types, moves, teams, wild Pokémon and items from the ROM, and the guide leaves
@@ -435,7 +446,7 @@ This project may use AI-assisted development tools, such as Claude Code, to help
 - [Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font) by TakWolf (OFL 1.1) for Simplified Chinese text, converted to Pixel Operator's pixel grid.
 - The [pret](https://github.com/pret) decompilation projects (pokered, pokeyellow, pokegold, pokecrystal, pokefirered,
   pokeemerald, pokeruby, pokeplatinum, pokeheartgold), [pokeemerald-expansion](https://github.com/rh-hideout/pokeemerald-expansion)
-  and [Polished Crystal](https://github.com/Rangi42/polishedcrystal)'s, [PureRGB](https://github.com/Vortyne/pureRGB)'s, [Yellow Legacy](https://github.com/cRz-Shadows/Pokemon_Yellow_Legacy)'s and [Crystal Legacy](https://github.com/cRz-Shadows/Pokemon_Crystal_Legacy)'s source, which the game data and guides were checked against.
+  and [Polished Crystal](https://github.com/Rangi42/polishedcrystal)'s, [PureRGB](https://github.com/Vortyne/pureRGB)'s, [Yellow Legacy](https://github.com/cRz-Shadows/Pokemon_Yellow_Legacy)'s, [Crystal Legacy](https://github.com/cRz-Shadows/Pokemon_Crystal_Legacy)'s and [Ambrosia](https://github.com/AndrewC101/PokemonAmbrosia)'s source, which the game data and guides were checked against.
 - Screen shaders: LCD and scanlines from mGBA's (MIT), the GBA colours by Pokefan531 and hunterk, LCD PAPER after
   RetroArch's simpletex_lcd and zfast_lcd (GPL 2.0+), and libretro's xBR, xBRZ and ScaleFX for edge smoothing
   (MIT, xBRZ GPL 3.0).

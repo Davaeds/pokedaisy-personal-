@@ -5,6 +5,7 @@ import com.pokedaisy.app.companion.data.RETAIL_DUMPS
 import com.pokedaisy.app.companion.data.RETAIL_PORT_CODE_TITLES
 import com.pokedaisy.app.companion.data.OriginHeartGold
 import com.pokedaisy.app.companion.data.HeartfeltGold
+import com.pokedaisy.app.companion.data.HgReloaded
 import com.pokedaisy.app.companion.data.SacredGold
 import com.pokedaisy.app.companion.data.RenegadePlatinum
 import com.pokedaisy.app.companion.data.Black2Redux
@@ -180,6 +181,11 @@ class SiteDataExportTest {
                     "    {\"code\": ${q(RenegadePlatinum.CODE)}, \"rev\": ${RenegadePlatinum.FOLLOWING_REV}, \"offset\": ${RenegadePlatinum.TM_MOVES_OFFSET}, " +
                     "\"word\": ${RenegadePlatinum.REDUX_SIG}, \"title\": ${q(GameTitles.BY_SHA1.getValue(RenegadePlatinum.PLATINUM_REDUX_V4_0_SHA1))}, " +
                     "\"version\": \"v4.0\"},\n" +
+                    // HG Reloaded (HgReloaded): the US HeartGold's header, the word its ARM9 carries. Before Heartfelt Gold,
+                    // whose ARM9 size is also this one's.
+                    "    {\"code\": ${q(HgReloaded.CODE)}, \"rev\": ${HgReloaded.REV}, \"offset\": ${HgReloaded.SIG_OFFSET}, " +
+                    "\"word\": ${HgReloaded.SIG}, \"title\": ${q(GameTitles.BY_SHA1.getValue(HgReloaded.V0_9_6_4_SHA1))}, " +
+                    "\"version\": \"v0.9.6.4\"},\n" +
                     // Heartfelt Gold (HeartfeltGold): the US HeartGold's header, its ARM9 size.
                     "    {\"code\": ${q(HeartfeltGold.CODE)}, \"rev\": ${HeartfeltGold.REV}, \"offset\": ${HeartfeltGold.SIG_OFFSET}, " +
                     "\"word\": ${HeartfeltGold.SIG}, \"title\": ${q(GameTitles.BY_SHA1.getValue(HeartfeltGold.V1_0_15_SHA1))}, " +

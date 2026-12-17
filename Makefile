@@ -18,7 +18,7 @@ export MON_ICONS
 .DEFAULT_GOAL := help
 
 .PHONY: help docs-shots docs-check submodules apk install run test clean shots preview menu-shots capture-image \
-        check gamedata stress test-roms test-quick version bump release-apk symbols release release-local switch device-check \
+        check gamedata stress test-roms test-quick version bump release-apk symbols release release-local switch vita device-check \
         rom-support rom-identify rom-checklist
 
 # versionName / versionCode, read from app/build.gradle.kts.
@@ -80,6 +80,8 @@ gen-check: ## The generators' --check, all but gen_gamedata.py (fast; test-quick
 	python3 scripts/test_kit_update.py
 	python3 scripts/gen_area_maps.py --check
 	python3 scripts/gen_invented_art.py --check
+	python3 scripts/gen_nunito_medium.py --check
+	python3 3ds/tools/gen_area_maps.py --check
 	python3 3ds/tools/gen_tr.py --check
 	python3 3ds/tools/gen_stats.py --check
 	python3 3ds/tools/gen_experience.py --check
@@ -92,6 +94,7 @@ gen-check: ## The generators' --check, all but gen_gamedata.py (fast; test-quick
 	python3 scripts/check_azahar_patch.py
 	python3 scripts/check_dolphin_patch.py
 	python3 scripts/check_vita_copies.py
+	python3 vita/tools/gen_flight_ports.py --check
 
 test: ## All JVM unit tests, Paparazzi renders included (CLAUDE.md: agents ask first)
 	./gradlew $(UNIT_TESTS)
@@ -167,6 +170,12 @@ switch: ## The Switch homebrew build -> build/switch/pokedaisy.nro, in devkitPro
 	g="$$(git rev-parse --path-format=absolute --git-common-dir)"; \
 	docker run --rm --platform linux/arm64 -v "$(CURDIR)":"$(CURDIR)" -v "$$g":"$$g" -w "$(CURDIR)" $(SWITCH_IMAGE) \
 	    sh -c 'git config --global --add safe.directory "*" && scripts/ci/switch.sh'
+
+vita: ## The PS Vita homebrew build -> build/vita/pokedaisy.vpk, with the pinned VitaSDK in an amd64 Ubuntu (Docker)
+	git -c protocol.file.allow=always submodule update --init third_party/mgba third_party/libvita2d
+	g="$$(git rev-parse --path-format=absolute --git-common-dir)"; \
+	docker run --rm --platform linux/amd64 -v "$(CURDIR)":"$(CURDIR)" -v "$$g":"$$g" -w "$(CURDIR)" ubuntu:24.04 \
+	    sh -c 'apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates cmake make git python3 curl bzip2 xz-utils unzip >/dev/null && git config --global --add safe.directory "*" && scripts/ci/vita.sh'
 
 release: ## Tag v<version> on an up-to-date main and push it: the tag's GitLab pipeline tests and builds it, PUBLISH puts it out (SWITCH=0: no Switch .nro)
 	@test "$$(git rev-parse --abbrev-ref HEAD)" = main || { echo "release from main"; exit 1; }

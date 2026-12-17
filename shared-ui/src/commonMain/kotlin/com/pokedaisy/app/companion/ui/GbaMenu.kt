@@ -493,7 +493,7 @@ fun OptionTitleWindow(
         }
         if (trailing == null) {
             Box(Modifier.weight(1f)) {
-                GbaText(tr(title), OptionColors.headerText, OptionColors.headerShadow, m, maxLines = titleMaxLines)
+                GbaText(tr(title), OptionColors.headerText, OptionColors.headerShadow, m, maxLines = titleMaxLines, bold = modernView)
             }
         } else {
             // The title whole; the trailing (the game's name) right-aligned after a gap, and the one
@@ -763,7 +763,7 @@ fun subtitleMetrics(m: GbaTextMetrics): GbaTextMetrics =
 fun OptionBadge(
     text: String, m: GbaTextMetrics, modifier: Modifier = Modifier, fill: Color = OptionColors.value,
     shadow: Color = if (OptionColors.gen1) Color.Transparent else TAG_SHADOW,
-) { KeepCaps {
+) { androidx.compose.runtime.CompositionLocalProvider(LocalKeepCaps provides true) {
     GameTagBox(tr(text), fill, m.px, modifier, OptionColors.badgeText, shadow = shadow)
 }}
 
@@ -868,12 +868,14 @@ fun OptionButton(
         !enabled -> OptionColors.muted
         labelColors != null -> labelColors.first
         colors != null -> colors.text
+        modernButtons -> if (emphasis) Color.White else ModernButtons.text
         emphasis -> OptionColors.value
         skin?.buttonText != null -> skin.buttonText
         key != null -> key.text
         else -> OptionColors.label
     }
     val shadow = when {
+        modernButtons -> Color.Transparent
         !enabled -> OptionColors.mutedShadow
         labelColors != null -> labelColors.second
         colors != null -> colors.shadow
@@ -888,9 +890,14 @@ fun OptionButton(
         modifier = modifier
             .focusRequester(self)
             // The button's own corner: its box below is drawn at a 3u radius.
-            .gbaFocusRing(focused, PixelRoundedShape(u * 3))
+            .gbaFocusRing(focused, if (modernButtons) androidx.compose.foundation.shape.RoundedCornerShape(BUTTON_CORNER) else PixelRoundedShape(u * 3))
             .heightIn(min = if (verticalPadding < 4) m.lineHeight else m.rowHeight)
             .drawBehind {
+                // RAINBOW's in its own colour, the main one solid, the rest (a field move's too, its blue in the words) light.
+                if (modernButtons) {
+                    modernButton(colors?.fill ?: ModernButtons.accent.takeIf { emphasis && labelColors == null }, enabled)
+                    return@drawBehind
+                }
                 if (key != null) {
                     drawKey(key, u.toPx(), 3 * u.toPx(), face = if (focused) key.low else key.face)
                     return@drawBehind
@@ -915,7 +922,7 @@ fun OptionButton(
                 } else Modifier,
             )
             .padding(horizontal = u * sidePadding)
-            .padding(top = u * verticalPadding, bottom = u * (verticalPadding + if (key != null) 2 else 0)),
+            .padding(top = u * verticalPadding, bottom = if (modernButtons) u * verticalPadding + ModernButtons.lift else u * (verticalPadding + if (key != null) 2 else 0)),
     ) {
         if (icon != null) {
             Icon(icon, contentDescription, tint = fg, modifier = Modifier.size(m.lineHeight))
@@ -925,8 +932,10 @@ fun OptionButton(
             ShadowedPixelIcon(pixelIcon, pixelIconColor ?: fg, shadow, m, cell = cell)
         }
         if ((icon != null || pixelIcon != null) && label != null) Spacer(Modifier.width(u * 4))
-        if (label != null) GbaText(tr(label), fg, shadow, m, bold = gameBoldLabels(),
-            modifier = if (labelLift != 0) Modifier.offset(y = -u * labelLift) else Modifier)
+        if (label != null) androidx.compose.runtime.CompositionLocalProvider(LocalButtonText provides modernButtons) {
+            GbaText(tr(label), fg, shadow, if (modernButtons) m.forButton() else m, bold = gameBoldLabels(),
+                modifier = if (labelLift != 0) Modifier.offset(y = -u * labelLift) else Modifier)
+        }
         labelBadge?.let {
             OptionBadge(it, m, Modifier.padding(start = u * 4), fill = OptionColors.newBadge)
         }

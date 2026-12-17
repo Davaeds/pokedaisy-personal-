@@ -123,14 +123,14 @@ fun expProgress(species: Int, level: Int, exp: Long?): ExpProgress? {
     if (activeGame != GameKind.FIRERED && activeGame != GameKind.EMERALD && !activeGame.isGen1 &&
         activeGame != GameKind.ORANGE_ISLANDS && activeGame != GameKind.RECHARGED_YELLOW &&
         activeGame != GameKind.MARIOMON && activeGame != GameKind.TEAM_ROCKET && activeGame != GameKind.WISHES && activeGame != GameKind.CERULEUM && activeGame != GameKind.GEN3_EVOLVED && activeGame != GameKind.PLATINUM_EMERALD && activeGame != GameKind.HNS_LEGENDS && activeGame != GameKind.RECORDKEEPERS &&
-        activeGame != GameKind.DREAMSTONE && activeGame != GameKind.MONOMYTH && activeGame != GameKind.MERCURY &&
+        activeGame != GameKind.DREAMSTONE && activeGame != GameKind.EMERALD_EX && activeGame != GameKind.MONOMYTH && activeGame != GameKind.MERCURY &&
         !activeGame.usesMappedExpansion &&
         // Crystal's growth rates for its 251 are Gen 3's, byte for byte, and its curves the same formulas (CrystalDecodeTest);
         // Crystal Clear, Gold and Silver kept Crystal's base data (gen_gen2_tables.py checks it).
         !activeGame.isGen2) return null
-    // Prism's species are its own ids, with its own growth rates (BaseData): the four Gen 3 shares by id (0 medium
-    // fast, 3 medium slow, 4 fast, 5 slow); its others (1, 2, 6, 7) have no curve here.
-    if (activeGame == GameKind.PRISM) {
+    // Prism's and Ambrosia's species are their own ids, with their own growth rates (BaseData): the four Gen 3 shares by id
+    // (0 medium fast, 3 medium slow, 4 fast, 5 slow); the others (1, 2, 6, 7) have no curve here.
+    if (activeGame == GameKind.PRISM || activeGame == GameKind.AMBROSIA) {
         val rate = activeGen2.growthRates?.getOrNull(species)?.takeIf { it in setOf(0, 3, 4, 5) } ?: return null
         val table = gen3ExperienceTables.getOrNull(rate) ?: return null
         val start = table[level].toLong()
@@ -177,6 +177,7 @@ fun expProgress(species: Int, level: Int, exp: Long?): ExpProgress? {
         else if (activeGame == GameKind.BROWN) gen1GrowthRatesBrown.getOrNull(species)
         // Dreamstone Mysteries too (expansion's curves are vanilla's; its rates from gSpeciesInfo, gen_expansion_tables.py).
         else if (activeGame == GameKind.DREAMSTONE) growthRatesDreamstone.getOrNull(species)?.takeIf { it <= 5 }
+        else if (activeGame == GameKind.EMERALD_EX) growthRatesEmeraldEx.getOrNull(species)?.takeIf { it <= 5 }
         // Crestfall and Petalburg Dynasty keep the six Gen 3 curves. Only use rates from populated species records.
         else if (activeGame.usesMappedExpansion) mappedExpansionText?.takeIf { species in it.species }
             ?.growthRates?.getOrNull(species)?.toInt()

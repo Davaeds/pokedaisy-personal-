@@ -468,6 +468,7 @@ val LEGACY_NATIVE_LEAFGREEN_REV1 = LEGACY_NATIVE_FIRERED_REV1.copy(
 // the same in both games and in rev 2's ROMs, byte for byte); the POKéMON
 // switch isn't: R/S's party menu keeps its cursor in a sprite, not gPartyMenu.
 val LEGACY_NATIVE_RUBY = NativeConfig(
+    trainerCard = TRAINER_CARD_RUBY,
     pokemonStoragePtr = 0x020300A0L, pcStorage = STATIC_PC_STORAGE,
     itemDescs = vanillaItems(0x083C5580L, RUBY_SAPPHIRE_ITEMS),
     playerParty = 0x03004360L,

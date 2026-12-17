@@ -350,8 +350,8 @@ class Prefs(
         set(v) = p.edit().putBoolean("wild_pin", v).apply()
 
     /** SHINY ODDS: a wild foe is shiny 1 in this many ([com.pokedaisy.app.companion.data.ShinyOdds]; NORMAL 8192 = the
-     * game's own odds). Read through [com.pokedaisy.app.companion.data.ShinyOdds.choices]: a debug build's 1 in 4 / 1 in 1
-     * count as NORMAL in a release build (PokeDaisyActivity.shinyOddsPref). */
+     * game's own odds). Read through [com.pokedaisy.app.companion.data.ShinyOdds.valid]: a value not on the pick-list reads as
+     * NORMAL. */
     var shinyOdds: Int
         get() = p.getInt("shiny_odds", com.pokedaisy.app.companion.data.ShinyOdds.NORMAL)
         set(v) = p.edit().putInt("shiny_odds", v).apply()
@@ -395,6 +395,10 @@ class Prefs(
     var shinyAlert: Boolean
         get() = p.getBoolean("shiny_alert", false)
         set(v) = p.edit().putBoolean("shiny_alert", v).apply()
+    /** UNCAUGHT ALERT: a wild foe the Pokédex hasn't caught is named on the game screen (GameUncaughtAlert). */
+    var uncaughtAlert: Boolean
+        get() = p.getBoolean("uncaught_alert", false)
+        set(v) = p.edit().putBoolean("uncaught_alert", v).apply()
     fun shinyHuntFor(romKey: String): Int = p.getInt("shiny_hunt_$romKey", 0)
     fun setShinyHuntFor(romKey: String, count: Int) = p.edit().putInt("shiny_hunt_$romKey", count).apply()
 
@@ -986,12 +990,20 @@ class Prefs(
         get() = p.getBoolean("companion_window", defaults.companionWindow)
         set(v) = p.edit().putBoolean("companion_window", v).apply()
 
-    /** One screen held sideways: the buttons on the game screen that open the companion - the white tab at the bottom of the
-     * screen's right edge and the HUD's COMPANION (SETTINGS > COMPANION BUTTON). Off, BACK, the COMPANION hotkey and the QUICK
-     * MENU still open it. */
-    var companionTab: Boolean
-        get() = p.getBoolean("companion_tab", true)
-        set(v) = p.edit().putBoolean("companion_tab", v).apply()
+    /** SETTINGS > COMPANION BUTTON: ON (0, default), BOTTOM SCREEN ONLY (1) or OFF (2). It was the ON / OFF `companion_tab`
+     * until 1.7.1: an OFF there stays OFF. */
+    var companionButton: com.pokedaisy.app.companion.CompanionButton
+        get() {
+            if (!p.contains("companion_button") && !p.getBoolean("companion_tab", true)) return com.pokedaisy.app.companion.CompanionButton.OFF
+            return com.pokedaisy.app.companion.CompanionButton.of(p.getInt("companion_button", com.pokedaisy.app.companion.CompanionButton.ON.id))
+        }
+        set(v) = p.edit().putInt("companion_button", v.id).apply()
+
+    /** The one-screen white edge tab and the HUD's COMPANION show ([companionButton]). */
+    val companionTab: Boolean get() = companionButton.topShown
+
+    /** A DS / 3DS game's COMPANION / GAME SCREEN switch shows ([companionButton]). */
+    val companionSwitch: Boolean get() = companionButton.switchShown
 
     /** A phone held upright: the companion right under the game, the touch controls at the screen's bottom, instead of
      * the companion along the bottom (SETTINGS > COMPANION; see [PortraitPanel]). A DS game's touch screen takes the
@@ -1061,11 +1073,13 @@ class Prefs(
             ?: com.pokedaisy.app.companion.HomeTab.DEFAULT_CARDS
         set(v) = p.edit().putString("home_cards", v.joinToString(",")).apply()
 
-    /** HOME's six shortcut places (tab ids, "" = an empty place). */
+    /** HOME's shortcut places (tab ids or [com.pokedaisy.app.companion.HomeTab.idOf]'s, "" = an empty place).
+     * `home_shortcuts_actions`: saved by a build whose shortcuts can be actions ([com.pokedaisy.app.companion.HomeTab.savedShortcuts]). */
     var homeShortcuts: List<String>
-        get() = p.getString("home_shortcuts", null)?.split(",")
-            ?: com.pokedaisy.app.companion.HomeTab.DEFAULT_SHORTCUTS
-        set(v) = p.edit().putString("home_shortcuts", v.joinToString(",")).apply()
+        get() = com.pokedaisy.app.companion.HomeTab.savedShortcuts(
+            p.getString("home_shortcuts", null)?.split(","), p.getBoolean("home_shortcuts_actions", false),
+        )
+        set(v) = p.edit().putString("home_shortcuts", v.joinToString(",")).putBoolean("home_shortcuts_actions", true).apply()
 
     /** Games whose GUIDE notice ("written with AI help, may be wrong") was accepted. */
     fun guideNoticeAccepted(game: String): Boolean = game in guideNoticeGames()

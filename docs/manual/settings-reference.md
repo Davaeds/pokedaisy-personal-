@@ -22,7 +22,7 @@ Many rows are on both. They're the same setting, so changing it on one screen ch
 | Setting | Choices | What it does | More |
 | --- | --- | --- | --- |
 | `DESCRIPTIONS` | **`SHOWN`**, `HIDDEN` | The grey line under each setting. Also on the companion's SETTINGS, the same switch. | [Companion](companion.md) |
-| `GROUP TABS` | **`SHOWN`**, `HIDDEN` | The group buttons beside the list. Hidden, the list takes the whole width. Also on the companion's SETTINGS. With a controller, L and R step to the previous or next group (L2 and R2 in the companion's window), and after tapping one the D-pad starts on its first setting. | [Companion](companion.md) |
+| `GROUP TABS` | **`SHOWN`**, `HIDDEN` | The group buttons beside the list. Hidden, the list takes the whole width. Also on the companion's SETTINGS. With a controller, L and R step to the previous or next group (L2 and R2 in the companion, on two screens after you touch it), and after tapping one the D-pad starts on its first setting. | [Companion](companion.md) |
 
 ### FF and speed
 
@@ -94,7 +94,7 @@ The `SHADERS` page:
 | Setting | Choices | What it does | More |
 | --- | --- | --- | --- |
 | `COMPANION VIEW` | **`WINDOW`**, `SIDE PANEL` | Only on a device with one screen (or with `SINGLE SCREEN` on): the companion as a window in the middle, over the game, or as a panel on the right, when you hold it sideways. | [Devices](devices.md) |
-| `COMPANION BUTTON` | **`ON`**, `OFF` | Where `COMPANION VIEW` shows: the buttons on the game screen that open the companion: the small one at the bottom of the screen's right edge and the HUD's `COMPANION` (in a DS game, also the touch screen's `COMPANION` / `GAME SCREEN` switch). Off, `BACK`, the `COMPANION` hotkey and the quick menu still do. | [Devices](devices.md) |
+| `COMPANION BUTTON` | **`ON`**, `BOTTOM SCREEN ONLY`, `OFF` | The buttons that open the companion: on one screen, the small one at the bottom of the screen's right edge and the HUD's `COMPANION`; in a DS or 3DS game, the touch screen's `COMPANION` / `GAME SCREEN` switch. `BOTTOM SCREEN ONLY` hides the first two and keeps the switch. With them hidden, `BACK`, the `COMPANION` hotkey and the quick menu still open it. | [Devices](devices.md) |
 | `SWAP SCREENS` | `ON`, **`OFF`** | Only on a device with two screens: the game on the second screen and the companion on the main one. With a TV as the second screen it starts `ON`: the game on the TV. | [Devices](devices.md) |
 | `SINGLE SCREEN` | `ON`, **`OFF`** | Only on a device with two screens: play on one, the second screen free for other apps and the companion as a window over the game. | [Devices](devices.md#single-screen) |
 | `ROTATION` | **`AUTO`**, `SIDEWAYS`, `UPRIGHT` | Only on a device with one screen (or with `SINGLE SCREEN` on): the game turns with the device, or stays sideways or upright however you hold it. | [Devices](devices.md#rotating-the-device) |
@@ -267,8 +267,9 @@ The `SPEED OPTIONS` page:
 | `QUICK HATCH` | `ON`, **`OFF`** | An Egg in your party gets a `HATCH` button on its summary: one step on the field and it hatches, the game's own way. `N/A` where it can't work. | [Party](party.md#quick-hatch) |
 | `OTHER VERSION` | **`OFF`**, `ON` | HeartGold and SoulSilver only: where the two versions' wild Pokémon differ, either version's can appear. Achievements pause while it's on. | [Controls](controls.md#other-version) |
 | `WILD PIN` | **`ON`**, `OFF` | A `PIN` on the wild rows of GUIDE > HERE and the HUD's `WILD` (grass and caves, surfing, rock smash and the rods): your next wild Pokémon met that way there is the one you pinned. `OFF` hides every `PIN`. `N/A` where it can't work. | [Guide](guide.md#pin-your-next-wild-encounter) |
-| `SHINY ODDS` | **`NORMAL`**, `1 IN 4096`, `1 IN 1024`, `1 IN 512`, `1 IN 128` | How often a wild Pokémon is shiny, and in the original GBA games your starter and the Pokémon you're given. Pauses achievements while raised. `N/A` where it can't work. | [Controls](controls.md#shiny-odds) |
+| `SHINY ODDS` | **`NORMAL`**, `1 IN 4096`, `1 IN 1024`, `1 IN 512`, `1 IN 256`, `1 IN 128`, `1 IN 64`, `1 IN 32`, `1 IN 16`, `1 IN 8`, `1 IN 4`, `1 IN 1` | How often a wild Pokémon is shiny, and in the original GBA games your starter and the Pokémon you're given. Pauses achievements while raised. `N/A` where it can't work. | [Controls](controls.md#shiny-odds) |
 | `SHINY ALERT` | `ON`, **`OFF`** | Counts your wild battles in this game and, when a shiny one shows up, stops fast-forward and turbo and says so. `N/A` where it can't work. | [Controls](controls.md#shiny-alert) |
+| `UNCAUGHT ALERT` | `ON`, **`OFF`** | When a wild Pokémon you haven't caught yet shows up, names it on the game screen. `N/A` where the Pokédex isn't read. | [Controls](controls.md#uncaught-alert) |
 | `ALWAYS CATCH` | `ON`, **`OFF`** | Every ball you throw at a wild Pokémon catches it. Pauses achievements while on. `N/A` where it can't work. | [Controls](controls.md#always-catch) |
 | `BOSS RETRY` | `ON`, **`OFF`** | Keeps a state as each trainer battle starts, and after a loss offers to go back to it. | [Controls](controls.md#boss-retry) |
 | `UNDO TURN` | `ON`, **`OFF`** | Keeps a state at each turn of a single battle, so the `BATTLE` page can take a turn back. | [Controls](controls.md#undo-turn) |
@@ -314,7 +315,7 @@ The `DISPLAY OPTIONS` page:
 | Setting | Choices | What it does | More |
 | --- | --- | --- | --- |
 | `COMPANION VIEW` | as on the top screen | Only on one screen held sideways (or with `SINGLE SCREEN` on). Switches right away. | [Devices](devices.md) |
-| `COMPANION BUTTON` | as on the top screen | With `COMPANION VIEW`, and in a DS game on two screens. Switches right away. | [Devices](devices.md) |
+| `COMPANION BUTTON` | as on the top screen | With `COMPANION VIEW`, and in a DS or 3DS game. `BOTTOM SCREEN ONLY` only in a DS or 3DS game. Switches right away. | [Devices](devices.md) |
 | `SWAP SCREENS` | as on the top screen | Only with two screens. | [Devices](devices.md) |
 | `SINGLE SCREEN` | as on the top screen | Only with two screens. Switches right away, and the companion opens over the game. | [Devices](devices.md#single-screen) |
 | `ROTATION` | as on the top screen | Only on one screen (or with `SINGLE SCREEN` on). Turns the game right away. | [Devices](devices.md#rotating-the-device) |
@@ -353,7 +354,7 @@ The `DISPLAY OPTIONS` page:
 | --- | --- | --- | --- |
 | `SPOILERS` | **`SHOW`**, `HIDE` | `HIDE` keeps this game's companion to what the game has shown you: unseen Pokémon, moves still to come and the bosses after the next one are "???". Asked on a new save. | [Playing without spoilers](spoilers.md) |
 | `TAB BAR` | **5 tabs** (a page) | `POSITION` (**`BOTTOM`**, `TOP`, `LEFT`, `RIGHT`), `SIZE` (**`NORMAL`**, `COMPACT`), `SHOW AS` (**`NAMES`**, `ICONS`: each tab its picture, `PLAIN ICONS`: the pictures in the tab's one colour), then which tabs sit next to the gear: up to 5, `SHOWN` or `HIDDEN`. By default `HOME`, `PARTY`, `DEX`, `MAP` and `BAG`. A tab the game doesn't have gives its place to another of the game's tabs. The rest open from `MORE`, left of the gear. | [The companion](companion.md) |
-| `HOME TAB` | a page | What the `HOME` tab shows: CARDS (`PARTY`, `MAP`, `TRAINER`, each **`SHOWN`** or `HIDDEN`, moved up or down) and six SHORTCUTS, each a tab or `EMPTY`. | [The companion](companion.md#home) |
+| `HOME TAB` | a page | What the `HOME` tab shows: CARDS (`PARTY`, `MAP`, `TRAINER`, each **`SHOWN`** or `HIDDEN`, moved up or down) and eight SHORTCUTS, each one of the quick menu's actions, a tab or `EMPTY`. `EDIT` on `HOME` opens it too. | [The companion](companion.md#home) |
 | `MAP OPENS ON` | **`AUTO`**, `AREA MAP`, `REGION MAP` | Which map the `MAP` tab and the HUD's minimap start on where a place has a map of its own. `AUTO`: a big cave or building's own map, the region map in towns, on routes and in small rooms. `AREA MAP`: the place's own map wherever there is one, towns, routes and every building included. `REGION MAP`: always the region map. On both settings screens. | [Map](map.md#caves-and-buildings-the-area-map) |
 | `MAP ITEMS` | **`OFF`**, `ON` | The items lying on the ground and the hidden ones on the AREA map, and as dots on the HUD's minimap, grey once picked up. With `MAP OPENS ON` at `AUTO`, a small room with an item left in it starts on its AREA map. On both settings screens. | [Map](map.md#items-on-the-area-map) |
 | `GUIDE HINTS` | **`ON`**, `OFF` | `ON`: a `GUIDE` entry's first tap shows its hint and the next its answer. `OFF`: the first tap shows the answer straight away. On the top screen's Settings too. | [Guide](guide.md#hints-first-answers-second) |

@@ -38,6 +38,15 @@ object DsInstantText {
     /** The Gen 5 carts [findGen5] was played on (code to revision): USA / Europe. */
     val GEN5_CARTS = setOf("IRBO" to 0, "IRAO" to 0, "IREO" to 0, "IRDO" to 0)
 
+    /**
+     * Whether a Gen 5 game gets [findGen5]'s INSTANT TEXT: one of [GEN5_CARTS] off a hack's header ([hack]), or Boundless
+     * Black 2 ([boundless], its own code IMWE) on a build Black 2's helpers were tried on ([BoundlessBlack2.gen5QolProven]):
+     * its ARM9 keeps Black 2's printer at Black 2's address, the only one [findGen5] finds in its RAM. Played headless on
+     * v1.0.9, v1.1.0 and the Definitive Edition (2026-12-13): "A wild ... appeared!" in 2 frames instead of 12-14.
+     */
+    fun gen5Offered(code: String, rev: Int, hack: Boolean, boundless: BoundlessBlack2.Build? = null): Boolean =
+        !hack && (code to rev) in GEN5_CARTS || code == BoundlessBlack2.CODE && BoundlessBlack2.gen5QolProven(boundless)
+
     /** What [find] found: the bytes to change ([site]: their address; [original] / [patched]) and the routine of ours they
      * call (empty for Gen 5's, changed in place). */
     class Found(val site: Long, val original: ByteArray, val patched: ByteArray, val routine: ByteArray)
@@ -50,6 +59,15 @@ object DsInstantText {
     private val SIG = intArrayOf(
         0x20, 0x1C, ANY, ANY, ANY, ANY, 0x00, 0x28, 0x04, 0xD0, 0x01, 0x28, 0x0E, 0xD0, 0x03, 0x28, 0x03, 0xD0, 0x10, 0xBD, 0x60, 0x68,
     )
+
+    /** How far into the printer task [SIG] sits, and what a task that jumps into a hack's own printer starts with
+     * (`ldr r3, [pc]; bx r3`: HG Reloaded's): the code [SIG] finds never runs there. */
+    private const val TASK = 0x24
+    private val JUMPS_AWAY = hex("004b1847")
+
+    /** The running hack prints with a printer of its own, where [find]'s patch would do nothing: HG Reloaded (its TEXT SPEED's
+     * FAST puts a whole page up at once by itself). */
+    val ownPrinter: Boolean get() = hgReloaded && activeGame == GameKind.HEARTGOLD
 
     /** The running game's printer task in its ARM9 (main RAM from 0x02000000), or null: not a Gen 4 printer, not found once.
      * Recognizes both unpatched (`bl RenderFont`) and already-patched (`bl ROUTINE`, e.g. from a state saved with Instant Text ON)
@@ -65,6 +83,7 @@ object DsInstantText {
             i += 2
         }
         val at = hits.singleOrNull() ?: return null
+        if (at >= TASK && startsAt(ram, at - TASK, JUMPS_AWAY)) return null
         val site = ARM9 + at + 2
         val copy = blTargetAt(ARM9 + at + SIG.size, ram, at + SIG.size) ?: return null
         if (copy !in ARM9 until ARM9 + SCAN) return null

@@ -66,6 +66,9 @@ class RomItemTextTest {
         // Rogue's own items (827+) are in a second table.
         Case("Pokemon Emerald Rogue (v2.2.1-EX).gba", GameKind.EMERALD_ROGUE, NATIVE_EMERALD_ROGUE,
             mapOf(39 to "by 20 points", 827 to "species of Pokémon evolve")),
+        // Its Vanilla build: Potion is 14 (ROGUE BALL took 13), its own items from 377.
+        Case("Pokemon Emerald Rogue (v2.2.1-Vanilla).gba", GameKind.EMERALD_ROGUE, NATIVE_EMERALD_ROGUE_VANILLA,
+            mapOf(14 to "by 20 points", 377 to "species of Pokémon evolve")),
         Case("Pokemon Emerald Seaglass (v3.0).gba", GameKind.EMERALD_SEAGLASS, NATIVE_EMERALD_SEAGLASS, mapOf(28 to "by 20 points")),
         Case("Pokemon Glazed (v9.2.0).gba", GameKind.GLAZED, NATIVE_GLAZED, mapOf(168 to "donut")),
         Case("Pokemon Emerald Imperium (v1.3.1).gba", GameKind.IMPERIUM, NATIVE_IMPERIUM, mapOf(28 to "by 20 points")),
@@ -127,6 +130,7 @@ class RomItemTextTest {
         Case("Pokemon Generation 3 Evolved (v1.0.22).gba", GameKind.GEN3_EVOLVED, NATIVE_GEN3_EVOLVED, mapOf(28 to "20 points")),
         Case("Pokemon Generation 3 Evolved (v1.0.17).gba", GameKind.GEN3_EVOLVED, NATIVE_GEN3_EVOLVED_V1_0_17, mapOf(28 to "20 points")),
         Case("Pokemon Generation 3 Evolved (v1.0.26).gba", GameKind.GEN3_EVOLVED, NATIVE_GEN3_EVOLVED_V1_0_26, mapOf(28 to "20 points")),
+        Case("Pokemon Generation 3 Evolved (v1.1.6).gba", GameKind.GEN3_EVOLVED, NATIVE_GEN3_EVOLVED_V1_1_6, mapOf(28 to "20 points")),
         Case("Pokemon Journey (v1.0.3).gba", GameKind.JOURNEY, NATIVE_JOURNEY, mapOf(1 to "catching wild")),
         Case("Pokemon Journey (v1.0.4).gba", GameKind.JOURNEY, NATIVE_JOURNEY_V1_0_4, mapOf(1 to "catching wild")),
         // Monomyth's REPEL and ANTIDOTE, as its bag screen prints them (its own item ids, 32-byte gItems).
@@ -135,6 +139,8 @@ class RomItemTextTest {
         Case("Pokemon Monomyth (v1.2).gba", GameKind.MONOMYTH, NATIVE_MONOMYTH_V1_2, mapOf(93 to "for 100 steps", 33 to "poisoned")),
         // Dreamstone Mysteries' REPEL, as its bag shows it, and its own LAB PACKAGE ("Just a bunch of notes and things.").
         Case("Pokemon Dreamstone Mysteries.gba", GameKind.DREAMSTONE, NATIVE_DREAMSTONE, mapOf(114 to "for 100 steps", 829 to "notes and things")),
+        // Emerald Ex's REPEL and MACH BIKE (expansion 1.8.2's gItemsInfo, 0x3C-byte entries).
+        Case("Pokemon Emerald Ex (v1.0.5).gba", GameKind.EMERALD_EX, NATIVE_EMERALD_EX, mapOf(114 to "for 100 steps", 707 to "folding bicycle")),
     )
 
     /** What the Poller does on detecting [cfg]'s game: its table, or the vanilla one found by shape. */

@@ -211,7 +211,7 @@ cap in force on its row (`LV 42`) and works in the original games and the hacks 
 a `HEAL` tile to the quick menu, after `PC`: your whole party back to full health, PP and status included, with the
 nurse's jingle, wherever the quick menu's `PC` works. In a wild battle the `BATTLE` page has
 [`LAST BALL`](battle.md#last-ball)'s button too, as in the app: the ball you threw last, thrown in one tap without the bag.
-[`SHINY ODDS`](controls.md#shiny-odds) works there as in the app, in the same games and hacks, with the same list from
+[`SHINY ODDS`](controls.md#shiny-odds) works there as in the app, in the same games and hacks, with a shorter list, from
 `NORMAL` to `1 IN 128`: for the wild Pokémon you meet, and in the original games for your starter, gifts and Day Care eggs.
 [`ALWAYS CATCH`](controls.md#always-catch) and [`EASY FISHING`](controls.md#easy-fishing) are there too, in the same Game Boy
 Advance games as in the app, and `ALWAYS CATCH` is left out during a Nuzlocke run there as well.

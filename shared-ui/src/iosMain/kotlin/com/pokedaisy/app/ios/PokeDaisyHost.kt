@@ -265,6 +265,7 @@ object PokeDaisyHost {
                 active = { game === current && game?.isRunning == true && !currentRuntime.blocked },
                 healed = { before -> onMain { healShow = com.pokedaisy.app.companion.ui.HealShow(before) } },
                 registeredItems = { currentRuntime.registeredItems }, flash = { flash },
+                leave = { onMain { if (panels.state.side.windowOpen) panels.state.hide() } },
                 extra = object : com.pokedaisy.app.companion.ui.QuickActions {
                     override fun offered(action: com.pokedaisy.app.companion.QuickAction) =
                         action == com.pokedaisy.app.companion.QuickAction.COMPANION && !panels.portrait && panels.state.side.book == null ||
@@ -306,7 +307,7 @@ object PokeDaisyHost {
                     panels.Content(
                         gameContent = { UIKitViewController(factory = { current }, modifier = Modifier.fillMaxSize(),
                             properties = UIKitInteropProperties(interactionMode = null)) },
-                        companion = { Companion(panels, statusBar.takeIf { currentSettings?.statusBar == true && currentSettings.statusBarOnCompanion }) },
+                        companion = { Companion(panels, quickActions, statusBar.takeIf { currentSettings?.statusBar == true && currentSettings.statusBarOnCompanion }) },
                         statusBar = statusBar.takeIf { currentSettings?.statusBar == true && !currentSettings.statusBarOnCompanion },
                         dsBattleOverlay = {
                             if (nds) {
@@ -464,7 +465,7 @@ object PokeDaisyHost {
     }
 
     @Composable
-    private fun Companion(panels: IosGameScreen, statusBar: (@Composable () -> Unit)?) {
+    private fun Companion(panels: IosGameScreen, quickActions: com.pokedaisy.app.companion.ui.QuickActions?, statusBar: (@Composable () -> Unit)?) {
         val snapshot by telemetry.snapshot.collectAsState()
         val romPath = activeRomPath
         val askForSupport = remember(romPath) {
@@ -483,7 +484,7 @@ object PokeDaisyHost {
         Box(Modifier.fillMaxSize()) {
             CompanionScreen(snapshot, slots = slots, settings = settings, battleInput = companionBattleInput, gamePick = telemetry.gamePick,
                 back = panels.back, keys = panels.keys, clickSound = ::playGameClick, achievements = IosAchievements.session, statusBar = statusBar, itemUse = items, fly = fly,
-                askForSupport = askForSupport, shareBestEffort = shareBestEffort)
+                askForSupport = askForSupport, shareBestEffort = shareBestEffort, quickActions = quickActions)
             stateError?.let { message ->
                 OptionConfirm(tr("SAVE STATES"), message, tr("OK"), rememberGbaTextMetrics(),
                     onConfirm = { stateError = null }, onDismiss = { stateError = null }, cancelLabel = null)
@@ -758,14 +759,14 @@ object PokeDaisyHost {
             restoreOptionPatchesOnClose = false,
             applyTint = PkApiCore::setTint).also { p ->
             currentRuntime = p
-            p.bindShiny(PkApiCore, kotlin.native.Platform.isDebugBinary)
+            p.bindShiny(PkApiCore)
             val currentSettings = settings!!
             syncDsOptions = {
                 if (nds) {
                     val o = p.options
                     val allowed = !p.blocked && telemetry.snapshot.value.blocked == null
                     val dsCodeMods = allowed && com.pokedaisy.app.companion.data.DsWildRates.supportsCodeMods(code)
-                    g.dsInstantText = dsCodeMods && currentSettings.instantText
+                    g.dsInstantText = dsCodeMods && !com.pokedaisy.app.companion.data.DsInstantText.ownPrinter && currentSettings.instantText
                     g.dsReusableTms = dsCodeMods && currentSettings.reusableTms
                     g.dsWildOff = allowed && o.wildEncounters == 0
                     g.dsExpShareMode = if (allowed) o.dsExpShareMode else 0
@@ -1175,7 +1176,10 @@ object PokeDaisyHost {
                         kit = { openedKit.value?.takeIf { it.config != null }?.features })
                 } else if (nds && !blocked) {
                     val hack = com.pokedaisy.app.companion.data.DsWildRates.expShareUnproven(romPath.toPath(), code.orEmpty(), revision)
-                    val exp = com.pokedaisy.app.companion.data.ExpShare.dsFind(code.orEmpty(), revision, hack = hack)
+                    val boundless = if (code == com.pokedaisy.app.companion.data.BoundlessBlack2.CODE) {
+                        com.pokedaisy.app.companion.data.BoundlessBlack2.buildOf(romPath.toPath())
+                    } else null
+                    val exp = com.pokedaisy.app.companion.data.ExpShare.dsFind(code.orEmpty(), revision, hack = hack, boundless = boundless)
                     currentOptions.setExpFound(exp)
                     currentOptions.settingsChanged(currentSettings)
                     syncDsOptions()
@@ -1300,6 +1304,9 @@ object PokeDaisyHost {
                     IosTouchPreferences.feel(IosTouchPreferences.style.vibration)
                     screen?.showItemNotice(0, alert.message(), com.pokedaisy.app.companion.GameShinyAlert.NOTICE_MILLIS)
                 }
+            }, onUncaughtFound = { alert ->
+                // The line alone: only a shiny stops the game.
+                if (companionLive()) screen?.showItemNotice(0, alert.message(), com.pokedaisy.app.companion.GameUncaughtAlert.NOTICE_MILLIS)
             }, onNuzlockeNotices = { notices ->
                 if (companionLive()) screen?.showItemNotice(0, notices.joinToString("\n"),
                     com.pokedaisy.app.companion.Nuzlocke.NOTICE_MILLIS, ok = false)

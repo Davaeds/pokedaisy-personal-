@@ -133,6 +133,20 @@ fun rememberGbaTextMetrics(textScale: Float = 1.25f, wholePixels: Boolean = true
             var perPixel = if (wholePixels) (base * sizeFactor).roundToInt().coerceAtLeast(1).toFloat() else base * sizeFactor
             // FONT SIZE SMALL never takes text below 1x (the 1x secondary text stayed legible; it'd drop to 2 screen px).
             if (sizeFactor < 1f && wholePixels) perPixel = maxOf(perPixel, minOf(base.roundToInt().toFloat(), k.toFloat()))
+            // MODERN's smooth font needs no whole font pixels: sizes in dp, after Apple's and Google's (16 for a list, 13 for a
+            // line under it, never below 11), where the pixel font's steps made every label a heading (the user's call, 2026-12-17).
+            if (com.pokedaisy.app.companion.ui.theme.AppFonts.current == com.pokedaisy.app.companion.ui.theme.AppFont.MODERN) {
+                val dp = when {
+                    textScale < 0.9f -> 11f
+                    textScale <= 1.05f -> 13f
+                    textScale < 1.2f -> 13f
+                    textScale < 1.4f -> if (step < 0) 15f else 16f
+                    textScale < 1.8f -> 20f
+                    else -> 24f
+                } * sizeFactor
+                val px = dp.dp.toPx() / com.pokedaisy.app.companion.ui.theme.AppFont.MODERN.sizeScale
+                return@with GbaTextMetrics(k, k.toDp(), px.toSp(), px / 16f, px.toDp(), (px * 1.25f).toDp())
+            }
             val fontPx = if (wholePixels) 16f * perPixel else (16f * perPixel).roundToInt().toFloat()
             GbaTextMetrics(k, k.toDp(), fontPx.toSp(), fontPx / 16f, fontPx.toDp(), (fontPx * 1.25f).toDp())
         }
@@ -217,9 +231,17 @@ fun GbaText(
     val fontFamily = if (font != null) font.family() else pixelFontFamily()
     val fontScale = CompanionSkins.current.fontScale
     // Bold in a smooth font (VIEW MODERN's Nunito, SETTINGS > FONT TYPE's) is its bold weight, not a second copy.
-    val style = remember(appFont, fontFamily, m, scaleX, bold, fontScale) {
+    // VIEW MODERN's is its semibold (the user's call, 2026-12-17: extra bold headings shouted), its buttons' labels medium.
+    val weight = when {
+        pixel -> null
+        LocalButtonText.current -> androidx.compose.ui.text.font.FontWeight.Medium
+        !bold -> null
+        appFont == com.pokedaisy.app.companion.ui.theme.AppFont.MODERN -> androidx.compose.ui.text.font.FontWeight.SemiBold
+        else -> androidx.compose.ui.text.font.FontWeight.Bold
+    }
+    val style = remember(appFont, fontFamily, m, scaleX, weight, fontScale) {
         gbaTextStyle(fontFamily, m, scaleX, appFont).let {
-            if (bold && !pixel) it.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) else it
+            if (weight != null) it.copy(fontWeight = weight) else it
         }
     }
     // The GBA's shadow is a whole font pixel; under a smooth font (SETTINGS > FONT) half of one, so it stays a shadow.
@@ -442,29 +464,39 @@ fun DrawScope.drawTwoTone(top: Color, low: Color, line: Float, paint: DrawScope.
 /**
  * A one-line label wider than its room drawn narrower instead of cut short: its letters lose whole font pixels of width
  * (4 wide -> 3 -> 2 -> 1, the height kept, like [FittedGbaText]), centred. A plain layout, so a row measuring its
- * children's intrinsic sizes (the tab bar) can hold it.
+ * children's intrinsic sizes (the tab bar) can hold it. [start]: at the start of its room instead (a name beside an icon).
  */
-internal fun Modifier.narrowToFit(m: GbaTextMetrics): Modifier = layout { measurable, constraints ->
+internal fun Modifier.narrowToFit(m: GbaTextMetrics, start: Boolean = false): Modifier = layout { measurable, constraints ->
     val p = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
     val room = constraints.maxWidth
     val scale = if (p.width <= room) 1f else {
         var found = room.toFloat() / p.width
-        for (step in m.fontPixel.toInt() - 1 downTo 1) {
+        // Whole steps are the pixel font's; a smooth one takes just what it needs.
+        if (com.pokedaisy.app.companion.ui.theme.AppFonts.current.pixel) for (step in m.fontPixel.toInt() - 1 downTo 1) {
             val s = step / m.fontPixel
             if (p.width * s <= room) { found = s; break }
         }
         found
     }
+    // A smooth font gets smaller as a whole first (to SMOOTH_SHRINK), then narrower: squeezed alone its letters went thin.
+    val tall = if (com.pokedaisy.app.companion.ui.theme.AppFonts.current.pixel) 1f else maxOf(scale, SMOOTH_SHRINK)
     val w = minOf(p.width, room).coerceAtLeast(constraints.minWidth)
     layout(w, p.height) {
-        p.placeWithLayer((w - p.width) / 2, 0) { scaleX = scale }
+        p.placeWithLayer(if (start) 0 else (w - p.width) / 2, 0) {
+            if (start) transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+            scaleX = scale
+            scaleY = tall
+        }
     }
 }
 
-/** Labels inside keep their capitals in VIEW MODERN: the top level (page titles, section bands, group tabs, the tab bar,
- * the library's nav and pills, tags). Everything else reads as a sentence there ([com.pokedaisy.app.companion.i18n.ModernCase]). */
+private const val SMOOTH_SHRINK = 0.75f
+
+/** Labels inside keep their capitals: the top level (page titles, section bands, group tabs, the tab bar,
+ * the library's nav and pills, tags) - in RETRO. VIEW MODERN reads everything as a sentence, those too (the user's call,
+ * 2026-12-17) ([com.pokedaisy.app.companion.i18n.ModernCase]). */
 val LocalKeepCaps = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 @Composable
 fun KeepCaps(content: @Composable () -> Unit) =
-    androidx.compose.runtime.CompositionLocalProvider(LocalKeepCaps provides true, content = content)
+    androidx.compose.runtime.CompositionLocalProvider(LocalKeepCaps provides !modernView, content = content)

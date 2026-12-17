@@ -165,7 +165,7 @@ open class DsFieldActions(
     fun canTeach(itemId: Int): Boolean = canCenter() && snapshot().pokedex?.tables?.gen4 != null && MoveLearning.isTm(itemId)
 
     private fun hmMoves(t: com.pokedaisy.app.companion.data.PokedexTables): Set<Int> =
-        t.gen4?.let { it.moves.drop(it.tmCount).filter { m -> m > 0 }.toSet() }.orEmpty()
+        t.gen4?.let { it.moves.drop(it.tmCount).filter { m -> m > 0 }.toSet() + MoveLearning.boundlessHmMoves(it) }.orEmpty()
 
     private fun isHm(itemId: Int) = MoveLearning.tmLabel(itemId).startsWith("HM")
 

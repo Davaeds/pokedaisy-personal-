@@ -69,7 +69,7 @@ import com.pokedaisy.app.companion.data.isN3ds
 import com.pokedaisy.app.companion.data.GENDER_SYMBOL_FEMALE
 import com.pokedaisy.app.companion.data.GENDER_SYMBOL_MALE
 import com.pokedaisy.app.companion.data.MonStats
-import com.pokedaisy.app.companion.data.abilityForSlot
+import com.pokedaisy.app.companion.data.abilitySlotIndex
 import com.pokedaisy.app.companion.data.abilitySlotReadable
 import com.pokedaisy.app.companion.data.MonView
 import com.pokedaisy.app.companion.data.MoveView
@@ -329,8 +329,8 @@ fun MonDetailScreen(
                             if (showStats && stats != null) {
                                 if (cells != null) HeadedBlock(tr("STATS"), small, side, minBody = u * SUMMARY_STATS_MIN) { headed ->
                                     MonStatsSection(stats, m, Modifier.fillMaxWidth().weight(1f).headedBody(headed, u), ability = individualAbility(mon, stats, dexTables)
-                                        .let { a -> a?.let { it to abilityText(it, dexTables) } })
-                                } else MonStatsSection(stats, m, side, ability = individualAbility(mon, stats, dexTables).let { a -> a?.let { it to abilityText(it, dexTables) } })
+                                        .let { a -> a?.let { it.first to rememberAbilityDescription(it.second, dexTables) } })
+                                } else MonStatsSection(stats, m, side, ability = individualAbility(mon, stats, dexTables).let { a -> a?.let { it.first to rememberAbilityDescription(it.second, dexTables) } })
                             } else MovesSection(
                                 mon, m, small, side, onMoveClick = { openMove = it },
                                 // Not an egg's: the game's summary doesn't move those either.
@@ -662,9 +662,10 @@ internal fun NavButton(
     ) { PixelIcon(icon, buttonContent, Modifier.size(size * 26 / 60)) }
 }
 
-/** [mon]'s own ability: Gen 3's aptitude bit picks one of its species' two, read from the dex tables off the UI thread. */
+/** [mon]'s own ability, its name as drawn and its id: Gen 3's aptitude bit picks one of its species' two, read from the
+ * dex tables off the UI thread. */
 @Composable
-private fun individualAbility(mon: MonView, stats: MonStats, tables: PokedexTables?): String? {
+private fun individualAbility(mon: MonView, stats: MonStats, tables: PokedexTables?): Pair<String, Int>? {
     if (tables == null || mon.isEgg) return null
     // Formats that don't read the bit (Elite Redux, R.O.W.E.) leave it null, and games with hidden abilities keep the
     // slot elsewhere: say nothing rather than guess.
@@ -676,7 +677,8 @@ private fun individualAbility(mon: MonView, stats: MonStats, tables: PokedexTabl
         cached = { null },
         load = {
             val national = PokedexSource.nationalOf(tables, mon.species)
-            if (national > 0) PokedexSource.entry(tables, national)?.abilitiesShown()?.let { abilityForSlot(it, slot) } else null
+            val entry = if (national > 0) PokedexSource.entry(tables, national) else null
+            entry?.let { e -> abilitySlotIndex(e.abilities, slot)?.let { e.abilitiesShown()[it] to e.abilityIds.getOrElse(it) { 0 } } }
         },
     )
 }
@@ -698,11 +700,61 @@ internal fun rememberDexNumber(mon: MonView?, tables: PokedexTables?): String? {
     return number?.takeIf { it > 0 }?.toString()?.padStart(3, '0')
 }
 
-/** What [ability] does, in the game's own words ([PokedexSource.abilityDescription]); null where the ROM's table isn't read. */
+/** What ability [id] does, in the game's own words ([PokedexSource.abilityDescription]); null where the ROM's table isn't read. */
 @Composable
-private fun abilityText(ability: String, tables: PokedexTables?): String? {
+private fun rememberAbilityDescription(id: Int, tables: PokedexTables?): String? {
     tables ?: return null
-    return rememberLoaded(tables, ability, cached = { null }, load = { PokedexSource.abilityDescription(tables, ability) })
+    return rememberLoaded(tables, id, cached = { null }, load = { PokedexSource.abilityDescription(tables, id) })
+}
+
+/** Opens [AbilityNoticeHost]'s notice with these abilities (name, what it does); null where no screen hosts one. */
+internal val LocalAbilityNotice = androidx.compose.runtime.staticCompositionLocalOf<((List<Pair<String, String>>) -> Unit)?> { null }
+
+/**
+ * Where a tapped ability's text shows ([abilityTap]): the one-button notice ([OptionConfirm]) over [content], its
+ * title the ability's name (ABILITY for several), what each does under it in the game's own words.
+ */
+@Composable
+internal fun AbilityNoticeHost(m: GbaTextMetrics, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    var shown by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
+    Box(modifier) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalAbilityNotice provides { shown = it }) { content() }
+        shown?.let { list ->
+            val close = { shown = null }
+            OptionConfirm(
+                list.singleOrNull()?.first ?: tk("ABILITY"),
+                list.singleOrNull()?.second ?: list.joinToString("\n\n") { (name, text) -> "$name\n$text" },
+                tk("OK"), m, onConfirm = close, onDismiss = close, cancelLabel = null,
+            )
+        }
+    }
+}
+
+/**
+ * What [abilities] (name as drawn, id) do, for [abilityTap]: the ones whose text the game has
+ * ([PokedexSource.abilityDescription], read off the UI thread), as (name, text). Empty where none is read or no screen
+ * hosts the notice.
+ */
+@Composable
+internal fun rememberAbilityTexts(abilities: List<Pair<String, Int>>, tables: PokedexTables?): List<Pair<String, String>> {
+    if (LocalAbilityNotice.current == null || tables == null) return emptyList()
+    val ids = abilities.map { it.second }
+    val texts = rememberLoaded(tables, ids, cached = { null }, load = { ids.map { PokedexSource.abilityDescription(tables, it) } })
+    return texts?.let { t -> abilities.zip(t).mapNotNull { (a, text) -> text?.let { a.first to it } } }.orEmpty()
+}
+
+/**
+ * A row tappable for what its abilities ([rememberAbilityTexts]) do, in [AbilityNoticeHost]'s notice: a D-pad stop,
+ * white while the D-pad is on it like a list row. Plain (no stop) with nothing [found].
+ */
+@Composable
+internal fun Modifier.abilityTap(found: List<Pair<String, String>>): Modifier {
+    val open = LocalAbilityNotice.current ?: return this
+    if (found.isEmpty()) return this
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    return background(if (focused) OptionColors.rowSelected else androidx.compose.ui.graphics.Color.Transparent)
+        .soundClickable(interactionSource = source, indication = null) { open(found) }
 }
 
 /** The party as a column of slots on the right, like battle INFO's foe team: the one shown framed in red, a tap on

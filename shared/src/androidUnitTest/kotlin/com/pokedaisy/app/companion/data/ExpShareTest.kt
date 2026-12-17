@@ -65,10 +65,12 @@ class ExpShareTest {
         for ((name, want, battle) in listOf(
             Triple("Pokemon Wishes of Tomorrow (v1.2.6).gba", "020003FC", "wishes_battle"),
             Triple("Pokemon Generation 3 Evolved (v1.0.26).gba", "020003A8", "gen3_evolved_v1_0_26_battle"),
+            Triple("Pokemon Generation 3 Evolved (v1.1.6).gba", "020003B0", "gen3_evolved_v1_1_6_battle"),
             Triple("Pokemon Lazarus (v2.0).gba", "0200077C", "lazarus_battle"),
             Triple("Pokemon Emerald Imperium (v1.3.1).gba", "02000780", "imperium_battle"),
             Triple("Pokemon SoulGold (v1.2.1).gba", "02001EA0", "soulgold_v121_battle"),
             Triple("Pokemon Emerald Seaglass (v3.0).gba", "02000774", null),
+            Triple("Pokemon Emerald Ex (v1.0.5).gba", "02000768", "emerald_ex_battle"),
             Triple("Pokemon Heart and Soul (v2.0.6).gba", "020003FC", null),
             Triple("Pokemon Dreamstone Mysteries.gba", "02000490", "dreamstone_battle"),
             Triple("Pokemon Too Many Types 2 (v1.5.2).gba", "02000478", "tmt2_battle"),

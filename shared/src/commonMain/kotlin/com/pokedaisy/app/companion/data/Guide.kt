@@ -187,10 +187,14 @@ enum class GuideId {
     RECHARGED_YELLOW, RECHARGED_YELLOW_V180, RECHARGED_YELLOW_V190, RECHARGED_YELLOW_V194,
     MARIOMON,
     ULTRA_VIOLET, SWORD_SHIELD, ROCKET_EDITION, ASH_GRAY, GHOST_GREY, ELITE_REDUX, TEAM_ROCKET, WISHES, DREAMSTONE, MONOMYTH,
+    // Pokémon Emerald Ex: HERE only.
+    EMERALD_EX,
     // Monomyth v1.2: v1.0's guide, its own area data.
     MONOMYTH_V1_2,
     // Pokémon Light Platinum+ (Ruby rev 0 edited in place): HERE only.
     LIGHT_PLATINUM,
+    // Its second build: NEXT BOSS too.
+    LIGHT_PLATINUM_B,
     // Royal Sapphire: Sapphire's guide with its own League order.
     ROYAL_SAPPHIRE,
     // Let's Go Pikachu and Eevee share their text and maps, not their wild Pokémon.
@@ -265,9 +269,9 @@ private fun builtInGuideId(game: GameKind?, live: GuideTables?): GuideId? = live
     // The Fairy Type build of Following Platinum is read Renegade's way but plays in Platinum's world: its guide stays.
     GameKind.PLATINUM -> if (renegadePlatinum && !RenegadePlatinum.platinumWorld || diamondPearl) null else GuideId.PLATINUM
     // Origin HeartGold runs as HEARTGOLD, but its world isn't HeartGold's (its own wild Pokémon, trainers, story): no guide.
-    // So does Heartfelt Gold (hg-engine over the US cart: its own wild Pokémon and trainers).
+    // So do Heartfelt Gold and HG Reloaded (hg-engine over the US cart: its own wild Pokémon and trainers).
     // So do Sacred Gold / Storm Silver (Drayano's: their own wild Pokémon and trainers).
-    GameKind.HEARTGOLD -> if (originHeartGold || heartfeltGold || sacredGold) null else GuideId.HEARTGOLD
+    GameKind.HEARTGOLD -> if (originHeartGold || heartfeltGold || hgReloaded || sacredGold) null else GuideId.HEARTGOLD
     GameKind.SOULSILVER -> if (sacredGold) null else GuideId.SOULSILVER
     // Blaze Black / Volt White run as BLACK / WHITE, but their wild Pokémon and trainers are their own: no guide.
     GameKind.BLACK -> if (blazeBlack) null else GuideId.BLACK
@@ -325,10 +329,12 @@ private fun wholeGuide(id: GuideId?): GameGuide? = when (id) {
     GuideId.TEAM_ROCKET -> GUIDE_TEAM_ROCKET
     GuideId.WISHES -> GUIDE_WISHES
     GuideId.LIGHT_PLATINUM -> GUIDE_LIGHT_PLATINUM
+    GuideId.LIGHT_PLATINUM_B -> GUIDE_LIGHT_PLATINUM_B
     GuideId.CLOVER -> GUIDE_CLOVER
     GuideId.FRLG_PLUS -> GUIDE_FRLG_PLUS
     GuideId.ELYSIUM -> GUIDE_ELYSIUM
     GuideId.DREAMSTONE -> GUIDE_DREAMSTONE
+    GuideId.EMERALD_EX -> GUIDE_EMERALD_EX
     GuideId.MONOMYTH, GuideId.MONOMYTH_V1_2 -> GUIDE_MONOMYTH
     GuideId.EPSILON_EMERALD -> GUIDE_EPSILON_EMERALD
     GuideId.SWORD_SHIELD -> GUIDE_SWORD_SHIELD

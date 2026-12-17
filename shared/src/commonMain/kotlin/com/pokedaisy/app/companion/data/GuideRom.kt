@@ -294,6 +294,10 @@ val GUIDE_TABLES_LIGHT_PLATINUM = GUIDE_TABLES_RUBY.copy(
     guide = GuideId.LIGHT_PLATINUM,
 )
 
+// Its second build: the same tables at the same addresses (the same literal-pool sites load them), its own guide id for
+// NEXT BOSS (GuideLightPlatinumB.kt).
+val GUIDE_TABLES_LIGHT_PLATINUM_B = GUIDE_TABLES_LIGHT_PLATINUM.copy(guide = GuideId.LIGHT_PLATINUM_B)
+
 private const val TRAINER_PARTY_CUSTOM_MOVESET = 1
 private const val TRAINER_PARTY_HELD_ITEM = 2
 private const val WILD_SET_SIZE = 16 // four WildPokemonInfo pointers (+ expansion's hidden one, see below)
@@ -1366,6 +1370,33 @@ val GUIDE_TABLES_WISHES = GuideTables(
     wildSet = 0,
     mapGroups = 0x08F90738L,
     trainerIdVar = true,
+)
+
+/**
+ * Pokémon Emerald Ex v1.0.5 (expansion 1.8.2), from the ROM: gTrainers 0x084FC088 (one table, 0x24-byte records: party +4,
+ * name +0x13, size +0x20; 265 = ROXANNE), 0x20-byte TrainerMons, gWildMonHeaders 0x08C7FE0C (vanilla's 20-byte headers),
+ * level-up moves from gSpeciesInfo (+0x8C, {move, level} pairs), gMapGroups 0x08DC71E4. Flags at SaveBlock1 +0x1270, vars
+ * +0x139C.
+ */
+val GUIDE_TABLES_EMERALD_EX = GuideTables(
+    trainers = 0x084FC088L,
+    learnsets = 0x08B2A514L, // gSpeciesInfo[0].levelUpLearnset
+    learnsetStride = 0xA0,
+    learnsetPairs = true,
+    wildHeaders = 0x08C7FE0CL,
+    sb1FlagsOff = 0x1270,
+    sb1VarsOff = 0x139C,
+    flagBytes = 0x12C,
+    probeTrainer = 265,
+    probeName = "ROXANNE",
+    guide = GuideId.EMERALD_EX,
+    trainerStride = 0x24,
+    trainerNameOff = 0x13,
+    trainerNameLen = 11,
+    trainerSizeOff = 0x20,
+    trainerPartyOff = 4,
+    trainerMon = TrainerMonLayout(stride = 0x20, movesOff = 0x0C, speciesOff = 0x14, itemOff = 0x16, levelOff = 0x1A),
+    mapGroups = 0x08DC71E4L,
 )
 
 /**

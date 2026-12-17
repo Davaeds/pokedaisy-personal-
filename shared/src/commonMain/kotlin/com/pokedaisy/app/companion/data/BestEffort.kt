@@ -197,6 +197,7 @@ object BestEffort {
             Candidate("GEN3_EVOLVED", GameKind.GEN3_EVOLVED, NATIVE_GEN3_EVOLVED, FIRERED, "Pokémon Generation 3 Evolved v1.0.22"),
             Candidate("GEN3_EVOLVED_V1_0_17", GameKind.GEN3_EVOLVED, NATIVE_GEN3_EVOLVED_V1_0_17, FIRERED, "Pokémon Generation 3 Evolved v1.0.17"),
             Candidate("GEN3_EVOLVED_V1_0_26", GameKind.GEN3_EVOLVED, NATIVE_GEN3_EVOLVED_V1_0_26, FIRERED, "Pokémon Generation 3 Evolved v1.0.26"),
+            Candidate("GEN3_EVOLVED_V1_1_6", GameKind.GEN3_EVOLVED, NATIVE_GEN3_EVOLVED_V1_1_6, FIRERED, "Pokémon Generation 3 Evolved v1.1.6"),
             Candidate("GEN3_EVOLVED_V1_0_0", GameKind.GEN3_EVOLVED, NATIVE_GEN3_EVOLVED_V1_0_0, FIRERED, "Pokémon Generation 3 Evolved v1.0.0"),
             Candidate("EMERALD", GameKind.EMERALD, NATIVE_EMERALD_RETAIL, EMERALD, "Pokémon Emerald"),
             Candidate("EMERALD_ES", GameKind.EMERALD, NATIVE_EMERALD_ES, EMERALD, "Pokémon Esmeralda"),
@@ -219,6 +220,7 @@ object BestEffort {
             Candidate("SOULGOLD_V1_2_1", GameKind.SOULGOLD, NATIVE_SOULGOLD_V1_2_1, EMERALD, "Pokémon SoulGold v1.2.1"),
             Candidate("ROWE", GameKind.ROWE, NATIVE_ROWE, EMERALD, "Pokémon R.O.W.E."),
             Candidate("EMERALD_ROGUE", GameKind.EMERALD_ROGUE, NATIVE_EMERALD_ROGUE, EMERALD, "Emerald Rogue"),
+            Candidate("EMERALD_ROGUE_VANILLA", GameKind.EMERALD_ROGUE, NATIVE_EMERALD_ROGUE_VANILLA, EMERALD, "Emerald Rogue (Vanilla)"),
             Candidate("EMERALD_SEAGLASS", GameKind.EMERALD_SEAGLASS, NATIVE_EMERALD_SEAGLASS, EMERALD, "Emerald Seaglass"),
             Candidate("TMT2", GameKind.TMT2, NATIVE_TMT2, EMERALD, "Too Many Types 2"),
             Candidate("GLAZED", GameKind.GLAZED, NATIVE_GLAZED, EMERALD, "Pokémon Glazed"),
@@ -237,6 +239,7 @@ object BestEffort {
             Candidate("TEAM_ROCKET_V3_1", GameKind.TEAM_ROCKET, NATIVE_TEAM_ROCKET_V3_1, EMERALD, "Pokémon Team Rocket Edition 2026 v3.1", strict = true),
             Candidate("WISHES", GameKind.WISHES, NATIVE_WISHES, EMERALD, "Pokémon Wishes of Tomorrow"),
             Candidate("DREAMSTONE", GameKind.DREAMSTONE, NATIVE_DREAMSTONE, EMERALD, "Pokémon Dreamstone Mysteries"),
+            Candidate("EMERALD_EX", GameKind.EMERALD_EX, NATIVE_EMERALD_EX, EMERALD, "Pokémon Emerald Ex"),
             Candidate("MARIOMON_V1_5_2", GameKind.MARIOMON, NATIVE_MARIOMON_V1_5_2, EMERALD, "Super Mariomon v1.5.2"),
             Candidate("MARIOMON_V1_5_1", GameKind.MARIOMON, NATIVE_MARIOMON_V1_5_1, EMERALD, "Super Mariomon v1.5.1"),
             Candidate("MARIOMON_V1_4_2", GameKind.MARIOMON, NATIVE_MARIOMON_V1_4_2, EMERALD, "Super Mariomon v1.4.2"),
@@ -257,6 +260,7 @@ object BestEffort {
             Candidate("SAPPHIRE", GameKind.EMERALD, NATIVE_SAPPHIRE, RUBY_SAPPHIRE, "Pokémon Sapphire"),
             Candidate("ROYAL_SAPPHIRE", GameKind.EMERALD, NATIVE_ROYAL_SAPPHIRE, RUBY_SAPPHIRE, "Pokémon Royal Sapphire", strict = true),
             Candidate("LIGHT_PLATINUM", GameKind.EMERALD, NATIVE_LIGHT_PLATINUM, RUBY_SAPPHIRE, "Pokémon Light Platinum", strict = true),
+            Candidate("LIGHT_PLATINUM_B", GameKind.EMERALD, NATIVE_LIGHT_PLATINUM_B, RUBY_SAPPHIRE, "Pokémon Light Platinum (2026-07-25)", strict = true),
         )
     }
 
@@ -582,15 +586,15 @@ object BestEffort {
         class Saved(
             val game: GameKind, val lang: Char, val code: String, val sg12: Boolean, val am141: Boolean, val mm13: Boolean, val mm14: Boolean, val frHack: HackText?,
             val q084: Boolean, val emHack: HackText?, val er3: Boolean, val er5: Boolean, val tr3: Boolean,
-            val rh16: Boolean, val mo12: Boolean, val q1: Boolean,
+            val rh16: Boolean, val mo12: Boolean, val q1: Boolean, val rv: Boolean, val ge116: Boolean,
         )
 
         fun save() = Saved(activeGame, romLanguage, romGameCode, soulGoldV12, amethystV141, mariomonV13, mariomonV14, fireRedHack, quetzalV084, emeraldHack,
-            eliteRedux265_3, eliteRedux265_5, teamRocketV3, rhythmV160, monomythV1_2, quetzalV1)
+            eliteRedux265_3, eliteRedux265_5, teamRocketV3, rhythmV160, monomythV1_2, quetzalV1, rogueVanilla, gen3EvolvedV1_1_6)
         fun restore(s: Saved) {
             activeGame = s.game; romLanguage = s.lang; romGameCode = s.code; soulGoldV12 = s.sg12; amethystV141 = s.am141
             mariomonV13 = s.mm13; mariomonV14 = s.mm14; fireRedHack = s.frHack; quetzalV084 = s.q084; emeraldHack = s.emHack; eliteRedux265_3 = s.er3
-            eliteRedux265_5 = s.er5; teamRocketV3 = s.tr3; rhythmV160 = s.rh16; monomythV1_2 = s.mo12; quetzalV1 = s.q1
+            eliteRedux265_5 = s.er5; teamRocketV3 = s.tr3; rhythmV160 = s.rh16; monomythV1_2 = s.mo12; quetzalV1 = s.q1; rogueVanilla = s.rv; gen3EvolvedV1_1_6 = s.ge116
         }
         fun set(c: Candidate) {
             activeGame = c.kind
@@ -601,6 +605,7 @@ object BestEffort {
             amethystV141 = c.cfg === NATIVE_AMETHYST_V1_4_1 || c.cfg === NATIVE_AMETHYST_V1_4_3
             rhythmV160 = c.cfg === NATIVE_RHYTHM_V1_6_0
             monomythV1_2 = c.cfg === NATIVE_MONOMYTH_V1_2
+            gen3EvolvedV1_1_6 = c.cfg === NATIVE_GEN3_EVOLVED_V1_1_6
             quetzalV1 = c.cfg.quetzalV1
             fireRedHack = fireRedHackFor(c.cfg)
             emeraldHack = emeraldHackFor(c.cfg)
@@ -610,6 +615,7 @@ object BestEffort {
             eliteRedux265_3 = c.cfg === NATIVE_ELITE_REDUX_V2_65_3B
             eliteRedux265_5 = c.cfg === NATIVE_ELITE_REDUX_V2_65_5_2B
             teamRocketV3 = c.cfg === NATIVE_TEAM_ROCKET_V3 || c.cfg === NATIVE_TEAM_ROCKET_V3_1
+            rogueVanilla = c.cfg === NATIVE_EMERALD_ROGUE_VANILLA
         }
     }
 }

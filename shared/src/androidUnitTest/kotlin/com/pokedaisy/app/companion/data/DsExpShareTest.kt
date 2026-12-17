@@ -25,4 +25,17 @@ class DsExpShareTest {
             assertTrue("$code rev $rev", ExpShare.dsFind(code, rev, hack = false)?.ds == true)
         }
     }
+
+    @Test
+    fun `Boundless Black 2 - its own routine shares, so OFF or ON, on the builds tried`() {
+        for (b in BoundlessBlack2.BUILDS) {
+            val f = ExpShare.dsFind(BoundlessBlack2.CODE, 0, hack = true, boundless = b)
+            if (BoundlessBlack2.gen5QolProven(b)) {
+                assertTrue(b.version, f?.ds == true && f.gameDivides && f.full.isEmpty())
+            } else {
+                assertNull(b.version, f)
+            }
+        }
+        assertNull("an unknown build", ExpShare.dsFind(BoundlessBlack2.CODE, 0, hack = false, boundless = null))
+    }
 }

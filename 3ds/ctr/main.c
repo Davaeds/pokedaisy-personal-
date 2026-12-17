@@ -1084,6 +1084,7 @@ static bool run_game_now(const char* file) {
     struct pd_session_host files = { state_path, backup_for_load, settings_changed, cheat_path, &gameFiles,
                                      wideThread ? gpu_wide_go : NULL, wideThread ? gpu_wide_join : NULL, NULL, flight_area_path,
                                      nuzlocke_path };
+    files.romAhead = pager_active() ? pager_ahead : NULL;
     files.companionIntervalMs = host_is_new_3ds() ? 0 : PD_SNAPSHOT_INTERVAL_MS;
 #ifdef PD_DEV
     files.clock = svcGetSystemTick;

@@ -150,6 +150,8 @@ class PcGameActivity : ComponentActivity() {
         }
 
         override fun run(action: com.pokedaisy.app.companion.QuickAction) = runQuick(action)
+
+        override fun toGame() = closeWindow()
     }
     private var quickShown by mutableStateOf<Set<com.pokedaisy.app.companion.QuickAction>>(emptySet())
 
@@ -502,7 +504,7 @@ class PcGameActivity : ComponentActivity() {
         if (presentation != null) return
         val display = (if (Prefs(this).singleScreen) null else Screens.second(this)) ?: return
         presentation = DualScreenPresentation(this, display) { ctx: Context ->
-            ComposeView(ctx).apply { setContent { AppTheme { CompanionScreen(snapshot = snapshot, settings = pcSettings, back = companionBack, battleInput = battleInput) } } }
+            ComposeView(ctx).apply { setContent { AppTheme { CompanionScreen(snapshot = snapshot, settings = pcSettings, back = companionBack, battleInput = battleInput, quickActions = quickActions) } } }
         }.also { runCatching { it.show() } }
         secondScreen = true
         closeWindow()
@@ -794,7 +796,7 @@ class PcGameActivity : ComponentActivity() {
         val dm = resources.displayMetrics
         PcCompanionWindow(
             settings = pcSettings,
-            open = windowOpen, snapshot = snapshot, back = companionBack, keys = companionKeys, battleInput = battleInput,
+            open = windowOpen, snapshot = snapshot, back = companionBack, keys = companionKeys, battleInput = battleInput, quickActions = quickActions,
             onOpen = ::openWindow, onClose = ::closeWindow, onCloseGame = { closeGame() },
             focusKeys = { key, repeat, start -> sendFocusKey(view, key, repeat, start) },
             // A big screen gets the companion's text a step smaller, as a GBA game's window does.

@@ -5,6 +5,7 @@ import com.pokedaisy.app.MgbaCore
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.pokedaisy.app.companion.data.*
+import com.pokedaisy.app.companion.ui.CompanionSkins
 import com.pokedaisy.app.companion.ui.OptionColors
 import com.pokedaisy.app.companion.ui.PartyPalette
 import com.pokedaisy.app.companion.ui.PartySlotColors
@@ -82,6 +83,7 @@ private fun genderRatios(): IntArray? = when (activeGame) {
     GameKind.WISHES -> genderRatiosWishes
     GameKind.MONOMYTH -> internalTable("MonomythGenKt", "getGenderRatiosMonomyth")
     GameKind.DREAMSTONE -> genderRatiosDreamstone
+    GameKind.EMERALD_EX -> genderRatiosEmeraldEx
     else -> null
 }
 
@@ -252,6 +254,9 @@ private fun exportLooks(out: File) {
     val themes = JSONArray()
     OptionColors.inGame = true
     activeGame = GameKind.FIRERED
+    // IN GAME: MY THEME. On GAME COLORS the running game's hue takes every theme's place (all 17 came out FireRed's gold).
+    val gameColors = CompanionSkins.enabled
+    CompanionSkins.enabled = false
     for (t in APP_THEMES + SEASONAL_THEMES) {
         AppColors.applyTheme(t)
         val e = JSONObject().put("id", t.id).put("label", t.label).put("seasonal", t.season != null).put("rainbow", t.rainbow)
@@ -263,6 +268,7 @@ private fun exportLooks(out: File) {
         themes.put(e)
     }
     root.put("themes", themes)
+    CompanionSkins.enabled = gameColors
     AppColors.applyTheme(APP_THEMES.first { it.id == com.pokedaisy.app.companion.ui.theme.DAISY_THEME_ID })
     val gb = JSONObject()
     for (k in listOf(GameKind.YELLOW, GameKind.RED, GameKind.PURE_RED, GameKind.CRYSTAL)) {

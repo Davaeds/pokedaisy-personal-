@@ -105,6 +105,15 @@ for the system language (2 French, 4 German ...). With a fixture ROM (the 3DS po
 `3ds/test/fixture_rom.c`, built with clang: `desktop/gba_crt0.s`, `desktop/gba.ld`, `desktop/gbafix.py`), the companion
 shows the fixture's party.
 
+## FREE FLIGHT on FireRed rev 0
+
+The app flies English FireRed rev 0 (the most common FireRed) and Ruby / Sapphire rev 0, but the shared config
+(`3ds/core/pd_configs_gen.h`) has no flight words for them yet, so the 3DS code offers no TAKE OFF there. The Vita fills
+them in on its own side: `tools/gen_flight_ports.py` runs gamedata's generator in memory with those three ported records
+naming the app's flight records (Ruby / Sapphire rev 0's own addresses read from the app's `FieldItemsPortsGen.kt`) and writes `host/pd_flight_ports_gen.h`; `host/pd_flight_ports.c` lays those words over
+the game's config when it has none (the session copy's one call). The function CRCs still gate each game. Once
+gamedata gives those configs their flight, it finds nothing to add and can go. `--check` says when the header is stale.
+
 ## Not there yet
 
 - One GBA core: mGBA (the 3DS's armGBA and gpSP recompilers are ARM11 code). The library's X: CORE pick does nothing here.

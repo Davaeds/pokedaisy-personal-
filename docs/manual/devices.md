@@ -23,6 +23,8 @@ The game always opens on the device's main display, with the companion on the ot
 
 Taps on the bottom screen go to the companion, and the device's `BACK` button works as the companion's back (tap it to close whatever's open there). Hold `BACK` to leave the game.
 
+With `SETTINGS` open on the companion, `L2` and `R2` step through its groups once you've touched that screen. Press any other button and they're the game's again.
+
 Rather use your buttons down there? Press `X` while you walk around and they move to the companion, like a DS game's menu, until you press `X` again. See [X takes your buttons to the companion](controls.md#x-takes-your-buttons-to-the-companion).
 
 ### SWAP SCREENS
@@ -71,9 +73,9 @@ The companion is still there:
 
 `SWAP SCREENS` trades a DS game's two screens too: the top screen goes on your bottom screen, and the touch screen, with its `COMPANION` button, on the top one. The touch screen stays up whatever `CLOSE COMPANION` says. `REWIND` isn't available in DS games.
 
-Turn off `COMPANION BUTTON` in the companion's SETTINGS and the touch screen's `COMPANION` button goes too, bar and tab, along with the small one on the top screen's edge. The touch screen then sits on black where `DS TOUCH SCREEN` puts it (`MIDDLE`: right in the middle), and the `COMPANION` hotkey and `BACK` still switch. The hotkey also gives your buttons to the companion, with a silver strip along the bottom of the game: tap the strip to play on with the companion still showing.
+Set `COMPANION BUTTON` to `OFF` in SETTINGS and the touch screen's `COMPANION` button goes, bar and tab. With it off, the touch screen sits on black where `DS TOUCH SCREEN` puts it (`MIDDLE`: right in the middle), and the `COMPANION` hotkey and `BACK` still switch. The hotkey also gives your buttons to the companion, with a silver strip along the bottom of the game: tap the strip to play on with the companion still showing. `BOTTOM SCREEN ONLY` keeps the touch screen's `COMPANION` button and hides only the buttons that open the companion on a single screen.
 
-On a handheld or phone with one screen, a DS game shows both of its screens on it. Held upright, the touch screen sits under the game, where the companion would be. Its `COMPANION` button swaps it for the companion (and `GAME SCREEN` brings the touch screen back), the same switch as on a dual-screen device, and the touch screen shows by itself at the same moments. With `COMPANION BUTTON` off that button is gone and the touch screen stays.
+On a handheld or phone with one screen, a DS game shows both of its screens on it. Held upright, the touch screen sits under the game, where the companion would be. Its `COMPANION` button swaps it for the companion (and `GAME SCREEN` brings the touch screen back), the same switch as on a dual-screen device, and the touch screen shows by itself at the same moments. With `COMPANION BUTTON` set to `OFF` that button is gone and the touch screen stays. `BOTTOM SCREEN ONLY` keeps it.
 
 On iPhone and iPad, DS games work the same way in both portrait and landscape. Portrait places the touch screen under the top screen with the `COMPANION` and `GAME SCREEN` switch, and landscape offers all five `DS LAYOUT` modes below, the auto-floating touch window, stylus touch, X and Y controls, the `DS LAYOUT` and `TOUCH SCREEN` hotkeys, Quick Menu's `TOUCH SCREEN` action and `BATTLE BUTTONS`.
 
@@ -109,7 +111,7 @@ On a handheld with one screen, like the Retroid Pocket 6, the companion shares t
 
 Flipped from the companion, it switches right away.
 
-Rather not see the buttons that open it on the game screen, the small one at the bottom of the screen's right edge and the HUD's `COMPANION`? Turn off `COMPANION BUTTON`, right under `COMPANION VIEW`. `BACK`, the `COMPANION` hotkey and the quick menu's `COMPANION` still open the companion.
+Rather not see the buttons that open it on the game screen, the small one at the bottom of the screen's right edge and the HUD's `COMPANION`? Set `COMPANION BUTTON`, right under `COMPANION VIEW`, to `OFF`, or in a DS game to `BOTTOM SCREEN ONLY` to keep the touch screen's switch. `BACK`, the `COMPANION` hotkey and the quick menu's `COMPANION` still open the companion.
 
 On a tall screen, about 2.5 inches high or more like the Retroid Pocket 6, the companion's text is a little smaller in the window, so more fits on each page. On a tablet the window stops at about a handheld's size, and so do the HUD's map and a Pokémon's summary, so the game still shows around them.
 

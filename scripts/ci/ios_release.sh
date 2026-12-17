@@ -9,6 +9,8 @@ secrets="${POKEDAISY_RELEASE_SECRETS:-$HOME/.config/pokedaisy/release}"
 firebase=iosApp/GoogleService-Info.plist
 if [ -f "$secrets/GoogleService-Info.plist" ]; then cp "$secrets/GoogleService-Info.plist" "$firebase"; fi
 [ -f "$firebase" ] || echo "WARNING: no GoogleService-Info.plist: this iOS release can't send crash reports"
+# Xcode looks for ANGLE's frameworks before its Gradle phase would fetch them: a fresh checkout needs them first.
+[ -d shared/build/pkcore/angle/libEGL.xcframework ] || sh shared/native/fetch_angle_ios.sh
 scripts/ios_project.sh
 derived="$(mktemp -d)"
 xcodebuild -project iosApp/PokeDaisy.xcodeproj -scheme PokeDaisy \

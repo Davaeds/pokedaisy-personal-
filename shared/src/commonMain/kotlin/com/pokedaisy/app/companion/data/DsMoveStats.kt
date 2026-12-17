@@ -40,12 +40,12 @@ object DsMoveStats {
     @Volatile var hackStats: ByteArray? = null
 
     /** A hack that keeps the retail engine's move records ([hackStats]); Origin HeartGold's aren't. */
-    private fun ownMoves(): Boolean = !originHeartGold && (renegadePlatinum || black2Redux || boundlessBlack2 || heartfeltGold || sacredGold || blazeBlack)
+    private fun ownMoves(): Boolean = !originHeartGold && (renegadePlatinum || black2Redux || boundlessBlack2 || heartfeltGold || hgReloaded || sacredGold || blazeBlack)
     @Volatile private var effects: Pair<String, ByteArray?>? = null
 
     /** The running game's file, or null where there's no advice (not a DS game, a hack). */
     private fun path(): String? = when {
-        renegadePlatinum || black2Redux || boundlessBlack2 || originHeartGold || heartfeltGold || sacredGold || blazeBlack -> null
+        renegadePlatinum || black2Redux || boundlessBlack2 || originHeartGold || heartfeltGold || hgReloaded || sacredGold || blazeBlack -> null
         activeGame == GameKind.PLATINUM -> PLATINUM
         activeGame.isHgss -> HEARTGOLD
         activeGame.isBw2 -> BLACK2
@@ -84,7 +84,7 @@ object DsMoveStats {
     fun effect(id: Int): Effect? {
         val b = when {
             originHeartGold -> null
-            renegadePlatinum || black2Redux || boundlessBlack2 || heartfeltGold || sacredGold || blazeBlack -> hackEffects
+            renegadePlatinum || black2Redux || boundlessBlack2 || heartfeltGold || hgReloaded || sacredGold || blazeBlack -> hackEffects
             else -> file()?.let { f -> effects?.takeIf { it.first == f }?.second }
         } ?: return null
         if (id <= 0 || id * 4 + 3 >= b.size) return null

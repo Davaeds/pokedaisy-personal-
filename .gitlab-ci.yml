@@ -417,33 +417,20 @@ switch:
     paths: [build/switch/pokedaisy.nro]
 
 # The PS Vita homebrew (vita/, vita/README.md): pokedaisy.vpk (with licenses.txt inside), built with VitaSDK's own
-# toolchain. VitaSDK is pinned: vdpm's bootstrap script from its v0.1.6 release, checked against its SHA-256, installs
-# the 2026.08 release series (VITASDK_CHANNEL). Moving to a newer one is a change here. Its x86_64 Linux build, so an
-# amd64 image. Kept as the job's artifact; not staged into a release (stage_files.sh) until the Vita ships with one.
+# toolchain, pinned in scripts/ci/vita.sh. Its x86_64 Linux build, so an amd64 image. stage_files.sh puts the .vpk in a release (a preview, since 1.7.2-beta.2).
 vita:
   stage: build
   extends: .ubuntu24
   rules: *full
   needs: []
-  allow_failure: true # not in a release yet: a broken Vita build doesn't hold the others back
+  allow_failure: true # a preview: a broken Vita build doesn't hold the others back (the release goes without it)
   timeout: 30m
-  variables:
-    VITASDK: /usr/local/vitasdk
-    VITASDK_CHANNEL: "2026.08"
-    VDPM_BOOTSTRAP_URL: https://github.com/vitasdk/vdpm/releases/download/v0.1.6/bootstrap-vitasdk.sh
-    VDPM_BOOTSTRAP_SHA256: d578abb9954962500faae652327c65778da93aecc57179ef62ccc202f495cbc7
   script:
     - *apt_base
-    - apt-get install -y -qq --no-install-recommends curl bzip2 xz-utils >/dev/null
+    - apt-get install -y -qq --no-install-recommends curl bzip2 xz-utils unzip >/dev/null
     - git config --global --add safe.directory '*'
     - scripts/ci/submodules.sh --depth 1 third_party/mgba third_party/libvita2d
-    - curl -fsSL -o /tmp/bootstrap-vitasdk.sh "$VDPM_BOOTSTRAP_URL"
-    - echo "$VDPM_BOOTSTRAP_SHA256  /tmp/bootstrap-vitasdk.sh" | sha256sum -c -
-    - bash /tmp/bootstrap-vitasdk.sh # VITASDK and VITASDK_CHANNEL from the variables; it wants a new directory
-    - export PATH="$VITASDK/bin:$PATH"
-    - vdpm status || true # the series and packages installed, in the log
-    - cmake -S vita -B build/vita -DCMAKE_BUILD_TYPE=Release
-    - cmake --build build/vita -j4
+    - JOBS=4 scripts/ci/vita.sh
   artifacts:
     expire_in: 14 days
     paths: [build/vita/pokedaisy.vpk, build/vita/pokedaisy.elf] # the .elf: the symbols a crash dump is read with
@@ -577,6 +564,7 @@ stage-files:
     - macos
     - 3ds-cia
     - { job: switch, optional: true } # not in a SHIP_SWITCH=false tag's pipeline; stage_files.sh checks the rest
+    - { job: vita, optional: true } # a preview: staged when it built
     - source-archive
     - { job: ios-release, optional: true }
   interruptible: false

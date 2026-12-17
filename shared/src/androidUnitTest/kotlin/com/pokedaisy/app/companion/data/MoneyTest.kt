@@ -6,7 +6,15 @@ import org.junit.Test
 
 /** Money (the top-screen status bar), per fixture save. */
 class MoneyTest {
-    private fun money(key: String, cfg: NativeConfig) = readMoney(FixtureMemoryReader.load(key), cfg)
+    private val here = FixtureMemoryReader.keys().toSet()
+    private fun money(key: String, cfg: NativeConfig): Long? =
+        if (key in here) readMoney(FixtureMemoryReader.load(key), cfg) else MISSING
+
+    /** A fixture that isn't on this machine skips its own line only, not the games after it. */
+    private fun assertEquals(want: Long, got: Long?) {
+        if (got != MISSING) org.junit.Assert.assertEquals(want, got)
+    }
+    private companion object { const val MISSING = -2L }
 
     @Test
     fun `retail saves`() {
@@ -27,6 +35,8 @@ class MoneyTest {
         assertEquals(3000L, money("lazarus", NATIVE_LAZARUS))
         // Rogue's SaveBlock1 grew (104-byte party mons): money at +0x4A8; this save has none.
         assertEquals(0L, money("emerald_rogue", NATIVE_EMERALD_ROGUE))
+        // Its Vanilla build keeps it there too: 12345 after the game's own addmoney, run headless.
+        assertEquals(12345L, money("emerald_rogue_vanilla_money", NATIVE_EMERALD_ROGUE_VANILLA))
         assertEquals(3000L, money("glazed", NATIVE_GLAZED))
         // Emerald Legacy: its SaveBlock1 grew past the bag, money is still at +0x490.
         assertEquals(3000L, money("emerald_legacy", NATIVE_EMERALD_LEGACY))
@@ -64,6 +74,7 @@ class MoneyTest {
         assertEquals(3000L, money("pisces", NATIVE_PISCES))
         assertEquals(3000L, money("azoth", NATIVE_AZOTH))
         assertEquals(3000L, money("platinum_emerald", NATIVE_PLATINUM_EMERALD))
+        assertEquals(15345L, money("emerald_ex", NATIVE_EMERALD_EX))
         assertEquals(246468L, money("ash_gray", NATIVE_ASH_GRAY))
         assertEquals(246468L, money("ash_gray_fork", NATIVE_ASH_GRAY))
         // Elite Redux's save in both builds: plain (it zeroes the encryption key), its trainer card shows BP instead.
@@ -87,6 +98,7 @@ class MoneyTest {
         assertEquals(3000L, money("gen3_evolved", NATIVE_GEN3_EVOLVED))
         assertEquals(3000L, money("gen3_evolved_v1_0_17", NATIVE_GEN3_EVOLVED_V1_0_17))
         assertEquals(3000L, money("gen3_evolved_v1_0_26", NATIVE_GEN3_EVOLVED_V1_0_26))
+        assertEquals(3000L, money("gen3_evolved_v1_1_6", NATIVE_GEN3_EVOLVED_V1_1_6))
         assertEquals(5000L, money("journey", NATIVE_JOURNEY))
         assertEquals(5000L, money("journey_v1_0_4", NATIVE_JOURNEY_V1_0_4))
         // Dreamstone Mysteries' new game (its save screen and START menu): SaveBlock1 +0x490 XOR SaveBlock2 +0xAC.
@@ -118,7 +130,7 @@ class MoneyTest {
         // Super Mariomon: vanilla's offsets in every release (its card says P3100).
         for ((key, cfg) in listOf("mariomon_v1_5_2" to NATIVE_MARIOMON_V1_5_2, "mariomon_v1_5_1" to NATIVE_MARIOMON_V1_5_1,
                 "mariomon_v1_4_2" to NATIVE_MARIOMON_V1_4_2, "mariomon_v1_3" to NATIVE_MARIOMON_V1_3, "mariomon_v1_2_2" to NATIVE_MARIOMON_V1_2_2, "mariomon_v1_2_1" to NATIVE_MARIOMON_V1_2_1)) {
-            assertEquals(key, 3100L, money(key, cfg))
+            assertEquals(3100L, money(key, cfg))
         }
     }
 }

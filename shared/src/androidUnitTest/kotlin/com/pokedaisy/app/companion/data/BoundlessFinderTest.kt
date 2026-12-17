@@ -109,9 +109,8 @@ class BoundlessFinderTest {
         refused("the items without an icon") { put16(it, v.itemIconGaps + 2 * v.itemIconGapCount, 1179) }
         refused("icon members") { put16(it, v.itemIconGaps + 2 * (v.itemIconGapCount - 8), 1) }
         refused("no machines") { put16(it, v.newMachines + 2, 1) }
-        refused("the machines: 2") { d ->
-            d.copyInto(d, 0x40000, v.newMachines, v.newMachines + 800)
-            put16(d, 0x40000 + 8 * 50 + 2, 5)
+        refused("the machines: 1 lists, the code points at 0") { d ->
+            for (o in 0 until d.size - 3 step 4) if (u32le(d, o) == 0x0221417AL) d[o + 3] = 0   // where v1.1.0 loads them
         }
         refused("the buffers") { d ->                                          // every word at the dex data
             for (o in 0 until d.size - 3 step 4) if (u32le(d, o) == v.dexData) d[o + 3] = 0
@@ -122,11 +121,15 @@ class BoundlessFinderTest {
     }
 
     @Test
-    fun `a machine list kept twice byte for byte is one list`() {
+    fun `of two machine lists the one the code points at is read`() {
         val v = BoundlessBlack2.V1_1_0
-        val r = found({ d -> d.copyInto(d, d.size - 0x400, v.newMachines, v.newMachines + 800) })
+        val r = found({ d ->
+            d.copyInto(d, 0x40000, v.newMachines, v.newMachines + 800)
+            put16(d, 0x40000 + 8 * 50 + 2, 5)
+        })
         assertEquals(r.why, v.newMachines, r.build?.newMachines)
     }
+
 
     @Test
     fun `a cart with more species, items or moves is refused`() {

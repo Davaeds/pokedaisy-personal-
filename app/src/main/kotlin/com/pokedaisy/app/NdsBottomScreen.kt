@@ -170,7 +170,7 @@ object NdsBottomFrame {
  * touch screen stretched over the whole display, the companion
  * too, and the switch a small see-through tab on the right edge halfway down - DS touch screens keep their buttons in
  * the corners and along the bottom, and a tab running off the edge is the side panel's way of opening the companion.
- * COMPANION BUTTON off ([switchShown], Prefs.companionTab) hides the switch, bar and tab alike: the touch screen then sits
+ * COMPANION BUTTON OFF ([switchShown], Prefs.companionSwitch) hides the switch, bar and tab alike: the touch screen then sits
  * where its place says on black (MIDDLE: centred), and the COMPANION hotkey / BACK still switch.
  */
 @SuppressLint("ViewConstructor")

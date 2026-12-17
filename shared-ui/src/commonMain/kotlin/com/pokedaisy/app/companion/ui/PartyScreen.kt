@@ -709,7 +709,7 @@ fun partyPaletteFor(game: GameKind): PartyPalette = when (game) {
     GameKind.PURE_BLUE -> PureBluePartyPalette
     GameKind.PURE_GREEN -> PureGreenPartyPalette
     // Gold's and Silver's party menu is Crystal's, pixel for pixel (sampled headless in both).
-    GameKind.CRYSTAL, GameKind.CRYSTAL_CLEAR, GameKind.PRISM, GameKind.GOLD, GameKind.SILVER, GameKind.CRYSTAL_LEGACY -> CrystalPartyPalette
+    GameKind.CRYSTAL, GameKind.CRYSTAL_CLEAR, GameKind.PRISM, GameKind.GOLD, GameKind.SILVER, GameKind.CRYSTAL_LEGACY, GameKind.AMBROSIA -> CrystalPartyPalette
     GameKind.POLISHED_CRYSTAL -> PolishedCrystalPartyPalette
     GameKind.GLAZED, GameKind.QUETZAL -> GlazedPartyPalette
     GameKind.IMPERIUM -> ImperiumPartyPalette
@@ -805,6 +805,8 @@ fun partySlotStyleFor(game: GameKind): PartySlotStyle? = when (game) {
     GameKind.TEAM_ROCKET -> EliteReduxPartyStyle
     // So is Wishes of Tomorrow's (its own blue backdrop: Theme's backdropColors).
     GameKind.WISHES -> EliteReduxPartyStyle
+    // Emerald Ex's party menu is Emerald's slots and list in mixed case (headless, its battle party screen).
+    GameKind.EMERALD_EX -> EliteReduxPartyStyle
     GameKind.HEART_AND_SOUL, GameKind.HNS_LEGENDS -> HeartAndSoulPartyStyle
     // Unbound FR redrew "HP" / "Lv" as "PV" / "N." and its status icons (GitHub #227): its own art, English's layout.
     GameKind.UNBOUND -> if (romGameCode == com.pokedaisy.app.companion.data.UNBOUND_FR_TEXT) UnboundFrPartyStyle else UnboundPartyStyle
@@ -1354,6 +1356,7 @@ internal fun HeldItemMarker(itemId: Int, u: Int, x: Float, y: Float) {
             com.pokedaisy.app.companion.data.GameKind.CRYSTAL -> com.pokedaisy.app.companion.data.Gen2Art.CRYSTAL_HOLD_ICONS
             com.pokedaisy.app.companion.data.GameKind.CRYSTAL_CLEAR -> com.pokedaisy.app.companion.data.Gen2Art.CRYSTAL_CLEAR_HOLD_ICONS
             com.pokedaisy.app.companion.data.GameKind.CRYSTAL_LEGACY -> com.pokedaisy.app.companion.data.Gen2Art.CRYSTAL_LEGACY_HOLD_ICONS
+            com.pokedaisy.app.companion.data.GameKind.AMBROSIA -> com.pokedaisy.app.companion.data.Gen2Art.AMBROSIA_HOLD_ICONS
             com.pokedaisy.app.companion.data.GameKind.PRISM -> com.pokedaisy.app.companion.data.Gen2Art.PRISM_HOLD_ICONS
             com.pokedaisy.app.companion.data.GameKind.POLISHED_CRYSTAL -> com.pokedaisy.app.companion.data.Gen2Art.POLISHED_HOLD_ICONS
             com.pokedaisy.app.companion.data.GameKind.GOLD, com.pokedaisy.app.companion.data.GameKind.SILVER ->

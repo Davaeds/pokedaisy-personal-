@@ -1,11 +1,13 @@
 // The PS Vita's copy of 3ds/host/pd_session.c, built in place of the original (vita/core/pd_one_screen.h says why). Keep it in step
 // with the original by hand: `diff 3ds/host/pd_session.c vita/host/pd_session.c` shows the Vita's changes.
 #include "pd_session.h"
+#include "pd_flight_ports.h" // the Vita's
 
 #include "../../3ds/core/pd_games.h"
 #include "../../3ds/core/pd_tables.h"
 #include "../../linux/gb_field.h"
 #include "../../3ds/host/pd_mixer.h"
+#include "../../3ds/host/pd_rom_scan.h"
 #include "../../3ds/host/pd_writer.h"
 #include "../../3ds/emu/pd_armgba.h"
 #include "../../3ds/emu/pd_gpsp.h"
@@ -179,12 +181,7 @@ static void options_find(struct pd_session* s) {
         if (all && n) s->tmCount = pd_reusable_tm_at(s->rom, s->romSize, sites, (int) n, s->tmWrites);
     } else {
         s->tmCount = pd_reusable_tm_find(s->rom, s->romSize, s->tmWrites);
-        pd_romart_fact_set(&s->game, "tms", (uint32_t) s->tmCount);
-        for (int i = 0; i < s->tmCount; i++) {
-            char name[8];
-            snprintf(name, sizeof name, "tms%d", i);
-            pd_romart_fact_set(&s->game, name, s->tmWrites[i].addr - 6);
-        }
+        pd_tms_keep(&s->game, s->tmWrites, s->tmCount);
     }
     // Radical Red's, Unbound's and SoulGold's TMs never run out by themselves (ReusableTms.BUILT_IN): ON, greyed.
     bool builtIn = s->game.guide == PD_GUIDE_UNBOUND || s->game.guide == PD_GUIDE_RADICAL_RED ||
@@ -638,7 +635,7 @@ void pd_session_start(struct pd_session* s, struct mCore* core, const uint32_t* 
     s->prof.startSteps = 0;
     uint64_t markAt = files->clock ? files->clock() : 0;
 #define START_MARK(name) do { \
-        if (files->clock && s->prof.startSteps < 16) { \
+        if (files->clock && s->prof.startSteps < 20) { \
             uint64_t t = files->clock(); \
             s->prof.startName[s->prof.startSteps] = name; \
             s->prof.startTicks[s->prof.startSteps++] = t - markAt; \
@@ -659,6 +656,14 @@ void pd_session_start(struct pd_session* s, struct mCore* core, const uint32_t* 
     s->game.romSize = s->game.rom ? romSize : 0;
     s->rom = s->game.rom;
     s->romSize = s->game.romSize;
+    // A game's first start: every search of the whole ROM below, its SHA-1 and its CRC32 in one pass; nothing after.
+    if (gba) {
+        uint32_t crc = pd_rom_scan(&s->game, pd_gpsp_is(core), files->romAhead);
+        if (crc && pd_gpsp_is(core)) pd_gpsp_set_crc(crc);
+        START_MARK("one pass");
+    }
+    core->checksum(core, &s->romCrc, mCHECKSUM_CRC32);
+    START_MARK("crc");
     // Which game this is, by its SHA-1 (a hack gets its own config, gamedata's; the app's look for it, pd_games_gen.c).
     pd_game_identify(&s->game);
     START_MARK("identify");
@@ -700,8 +705,6 @@ void pd_session_start(struct pd_session* s, struct mCore* core, const uint32_t* 
         for (int i = 0; i < PD_STATE_SLOTS; i++) read_slot(s, i);
 
     START_MARK("state slots");
-    core->checksum(core, &s->romCrc, mCHECKSUM_CRC32);
-    START_MARK("crc");
     cheats_load(s);
     const bool plain = s->game.blocked != NULL; // removed at its maker's request: the game alone (pd_blocked.h)
     s->wideKnown = pk_wide_configure(plain ? 0 : s->romCrc) != 0;
@@ -751,7 +754,9 @@ void pd_session_start(struct pd_session* s, struct mCore* core, const uint32_t* 
     pk_flight_configure(NULL, 0);
     pk_flight_reset();
     bool retail = gba && (s->game.retail || !strncmp(s->game.code, "BPG", 3));
-    s->flightCfg = cfg && flight_supported(cfg, s->rom, s->romSize, retail) ? cfg : NULL;
+    // The Vita: a retail game whose shared config has no flight words yet gets them here (pd_flight_ports.h).
+    const struct pd_config* flightCfg = pd_flight_port_config(&s->game, cfg);
+    s->flightCfg = flightCfg && flight_supported(flightCfg, s->rom, s->romSize, retail) ? flightCfg : NULL;
     s->flightAsk = s->scenicAsk = 0;
     s->scenic = s->flightDrawn = s->flightAreaAnywhere = false;
     s->flightState = PK_FLIGHT_IDLE;

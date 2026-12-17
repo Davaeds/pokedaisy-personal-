@@ -91,16 +91,20 @@ internal fun DexSectionChips(sections: List<DexSection>, selected: DexSection, s
                     // Shared out by the words' lengths: EVOLVE got INFO's room and was cut off on a narrow screen (the RG DS).
                     .weight(tr(s.label).length + 2f)
                     // The D-pad's focus (the companion's window), flush inside the chip's 3u corner, like the tab bar's.
-                    .gbaFocusRing(focused, PixelRoundedShape(u * 3))
+                    .gbaFocusRing(focused, if (modernButtons) androidx.compose.foundation.shape.RoundedCornerShape(BUTTON_CORNER) else PixelRoundedShape(u * 3))
                     .drawBehind {
+                        if (modernButtons) { modernButton(ModernButtons.accent.takeIf { on }); return@drawBehind }
                         val px = u.toPx()
                         drawLayeredBox(OptionColors.chipLayers.inPx(px), if (on) OptionColors.tabSelectedFill else OptionColors.tabIdleFill, radius = 3 * px, twoTone = true)
                     }
                     .soundClickable(interactionSource = noRipple, indication = null) { onPick(s) }
-                    .padding(vertical = u * 4, horizontal = u * 2),
+                    .padding(vertical = u * 4, horizontal = u * 2)
+                    .then(if (modernButtons) Modifier.padding(bottom = ModernButtons.lift) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
-                GbaText(
+                if (modernButtons) androidx.compose.runtime.CompositionLocalProvider(LocalButtonText provides true) {
+                    GbaText(tr(s.label), if (on) Color.White else ModernButtons.text, Color.Transparent, small)
+                } else GbaText(
                     tr(s.label),
                     if (on) OptionColors.value else OptionColors.label,
                     if (on) OptionColors.valueShadow else OptionColors.labelShadow,

@@ -116,6 +116,10 @@ interface CompanionSettings : StoredCompanionSettings {
     /** Battles read a foe's shininess here (the games SHINY ODDS works in). */
     val shinyAlertSupported: Boolean get() = false
     val shinyAlertBadge: String? get() = null
+    /** UNCAUGHT ALERT - see [com.pokedaisy.app.Prefs.uncaughtAlert]; [uncaughtAlertSupported]: the game's Pokédex flags are read. */
+    val uncaughtAlert: Boolean get() = false
+    fun setUncaughtAlert(on: Boolean) {}
+    val uncaughtAlertSupported: Boolean get() = false
     /** LOW HP BEEP / FIELD POISON - see [com.pokedaisy.app.Prefs.lowHpBeep]; supported = the ROM's code is known
      * ([com.pokedaisy.app.companion.data.QuietPatches]). */
     val lowHpBeepSupported: Boolean get() = false
@@ -223,7 +227,7 @@ interface CompanionSettings : StoredCompanionSettings {
     val nuzlocke: Boolean get() = false
     fun setNuzlocke(on: Boolean) {}
     /** SHINY ODDS: a wild foe is shiny 1 in [shinyOdds] - see [com.pokedaisy.app.Prefs.shinyOdds]; [shinyOddsChoices] the
-     * pick-list's (a debug build's has 1 in 4 and 1 in 1); [shinyOddsSupported]: a version the Poller knows by
+     * pick-list's; [shinyOddsSupported]: a version the Poller knows by
      * its hash ([com.pokedaisy.app.companion.data.ShinyOdds.targetFor]). */
     val shinyOdds: Int get() = com.pokedaisy.app.companion.data.ShinyOdds.NORMAL
     fun setShinyOdds(odds: Int) {}
@@ -605,10 +609,12 @@ interface CompanionSettings : StoredCompanionSettings {
     val tabletopControlsBottom: Boolean? get() = null
     fun setTabletopControlsBottom(on: Boolean) {}
 
-    /** SETTINGS > COMPANION BUTTON: the edge tab that opens the companion ([com.pokedaisy.app.Prefs.companionTab]). Null
-     * where [companionWindow] is (no row). */
-    val companionTab: Boolean? get() = null
-    fun setCompanionTab(on: Boolean) {}
+    /** SETTINGS > COMPANION BUTTON ([com.pokedaisy.app.Prefs.companionButton]). Null where nothing it hides is on screen
+     * (no row). */
+    val companionButton: CompanionButton? get() = null
+    /** The values the row offers: BOTTOM SCREEN ONLY only while a DS / 3DS game has its switch to keep. */
+    val companionButtonChoices: List<CompanionButton> get() = CompanionButton.entries
+    fun setCompanionButton(value: CompanionButton) {}
 
     /** The game on the second screen and the companion on the main one - see [Prefs.swapScreens]. */
     val swapScreens: Boolean get() = false

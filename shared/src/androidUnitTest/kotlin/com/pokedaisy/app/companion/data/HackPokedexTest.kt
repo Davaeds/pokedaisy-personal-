@@ -33,6 +33,17 @@ class HackPokedexTest {
         assertEquals(setOf(744), dex.caught)
     }
 
+    /** Emerald Rogue's Vanilla build: EX's rule over 52-byte arrays - PIKACHU and TREECKO caught by the game's givemon. */
+    @Test
+    fun `Emerald Rogue Vanilla - species-indexed 2-bit state`() {
+        val rom = RomFileReader.load("$ROM_DIR/Pokemon Emerald Rogue (v2.2.1-Vanilla).gba")
+        assumeTrue(rom != null)
+        PokedexSource.reader = rom!!
+        val dex = state("emerald_rogue_vanilla", NATIVE_EMERALD_ROGUE_VANILLA)
+        assertEquals(setOf(25, 252), dex.caught) // dex numbers: TREECKO is species 277
+        assertTrue(dex.seen.containsAll(dex.caught))
+    }
+
     /** Quetzal: 3-bit seen levels (6 species), caught per region (CHARMANDER, Kanto) - its dex said SEEN 6 / OWN 1. */
     @Test
     fun `Quetzal - seen levels and caught per region`() {
@@ -416,6 +427,12 @@ class HackPokedexTest {
     }
 
     @Test
+    fun `Emerald Rogue Vanilla entries`() = roms("Pokemon Emerald Rogue (v2.2.1-Vanilla).gba", GameKind.EMERALD_ROGUE, POKEDEX_EMERALD_ROGUE_VANILLA) { t ->
+        assertEquals("SEED", PokedexSource.entry(t, 1)!!.category)
+        assertEquals(277, PokedexSource.speciesFor(t, 252)) // TREECKO: retail Emerald's internal ids
+    }
+
+    @Test
     fun `Quetzal entries`() = roms("Pokemon Quetzal (Alpha 9.0) (English).gba", GameKind.QUETZAL, POKEDEX_QUETZAL) { t ->
         val charmander = PokedexSource.entry(t, 4)!!
         assertEquals("Lizard" to (6 to 85), charmander.category to (charmander.heightDm to charmander.weightHg))
@@ -648,6 +665,19 @@ class HackPokedexTest {
         val charmander = PokedexSource.entry(t, 4)!!
         assertEquals("Lizard" to (6 to 85), charmander.category to (charmander.heightDm to charmander.weightHg))
         assertEquals(listOf("Blaze"), charmander.abilities)
+    }
+
+    /** Emerald Ex (expansion 1.8.2): its own regional list (479, the Hoenn starters first), 1.8.2's gSpeciesInfo offsets. */
+    @Test
+    fun `Emerald Ex entries and its regional order`() = roms("Pokemon Emerald Ex (v1.0.5).gba", GameKind.EMERALD_EX, POKEDEX_EMERALD_EX) { t ->
+        val order = PokedexSource.regionalOrder(t)!!
+        assertEquals(479, order.size)
+        assertEquals(252, order.first())
+        assertEquals(151, order.last())
+        val pikachu = PokedexSource.entry(t, 25)!!
+        assertEquals("Mouse" to (4 to 60), pikachu.category to (pikachu.heightDm to pikachu.weightHg))
+        assertEquals("Static", pikachu.abilities.first())
+        assertEquals(listOf(256), DexDetails.evolutions(t)!!.getValue(255).map { it.to })   // TORCHIC -> COMBUSKEN
     }
 
     /** Wishes of Tomorrow (expansion 1.15.3): expansion's Hoenn list (u32 national numbers), every National entry readable. */

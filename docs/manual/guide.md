@@ -63,11 +63,11 @@ A pin never changes your game file or your progress. While you play, it changes 
 
 `PIN` is greyed out during a battle, and while the [Nuzlocke](nuzlocke.md) tracker is on (a picked first encounter isn't a fair one), and turning the tracker on takes a pin off; a line under the first list with `PIN` buttons says why. Achievements pause while a pin is on and until the battle with the pinned Pokémon is over, the same way they do for cheats. To hide every `PIN`, turn `WILD PIN` off in the companion's SETTINGS, under GAMEPLAY.
 
-It works in the English FireRed (Rev 1), LeafGreen, Emerald, Ruby and Sapphire (Rev 1 and 2), randomized FireRed, LeafGreen and Emerald too, and in Royal Sapphire and Monomyth 1.0 and 1.1.
+It works in the English FireRed (Rev 1), LeafGreen, Emerald, Ruby and Sapphire (Rev 1 and 2), randomized FireRed, LeafGreen and Emerald too, and in Royal Sapphire, Monomyth 1.0 and 1.1, and the later release of Light Platinum+.
 
 On the Game Boy it works in Red, Blue, Yellow and Crystal, and in the English Gold and Silver, on the `GRASS / CAVE` and `SURFING` rows (the rods, headbutt and rock smash have no `PIN` there). The pinned Pokémon comes at one of the levels it has that way on this map, as in the game's own list. In Gold, Silver and Crystal it holds whatever the time of day, but if a swarm is on that map, the swarm wins. This is in the Android app only for now.
 
-On the DS it works in the English Black, White, Black 2 and White 2, on `GRASS / CAVE`, `SURFING` and `SUPER ROD`. Dark grass, rustling grass and rippling spots keep their own Pokémon, so meet the pinned one in plain grass, plain water or with a plain cast. It works with every `DS CORE`.
+On the DS it works in the English Platinum (Rev 1), HeartGold and SoulSilver, on every row HERE lists: grass and caves, `SURFING`, `ROCK SMASH` and each rod. It also works in the English Black, White, Black 2 and White 2, on `GRASS / CAVE`, `SURFING` and `SUPER ROD`. Dark grass, rustling grass and rippling spots keep their own Pokémon, so meet the pinned one in plain grass, plain water or with a plain cast. It works with every `DS CORE`. Special areas with their own lists, such as a marsh with daily Pokémon, a garden, a catching contest or a safari, keep theirs.
 
 On the Linux, Steam Deck, Windows and Switch versions `PIN` works the same in the English FireRed (Rev 1), LeafGreen, Emerald, Ruby and Sapphire (Rev 1 and 2), and the randomized FireRed and Emerald, with `WILD PIN` in the companion's `GAMEPLAY` group. There it sits on GUIDE > HERE's rows only (there's no HUD `WILD` list yet). With a controller, A on a row whose name shows pins it, and A again takes the pin off; on a `???` row the first A shows its name.
 
@@ -120,7 +120,7 @@ The pages a game gets depend on how much of it has been mapped. The [supported g
 | Epsilon Emerald | The wild Pokémon in HERE. Its gym leaders pick their team from a bigger group when the battle starts, so there's no NEXT BOSS |
 | Team Rocket Edition: Dragonsden Version | The wild Pokémon in HERE. Its story takes you around in its own order, so there's no NEXT BOSS yet |
 | Wishes of Tomorrow | The wild Pokémon in HERE, swapped the way your save swaps them when you play with its randomizer on. Its story takes you around its own region in its own order, so there's no NEXT BOSS yet |
-| Emerald Rogue, R.O.W.E., PureRed, PureBlue, PureGreen, Brown, Crystal Clear, Prism, Gold and Silver in languages other than English | No guide yet |
+| Emerald Rogue, R.O.W.E., PureRed, PureBlue, PureGreen, Brown, Crystal Clear, Prism, Ambrosia, Gold and Silver in languages other than English | No guide yet |
 
 The DS games (Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2) have HERE, NEXT BOSS, EVOLUTIONS and their hand-written pages. In Platinum, HeartGold and SoulSilver, HERE's PEOPLE lists the gifts, eggs and in-game trades too; Black and White and their sequels list items only for now. Their hacks have EVOLUTIONS alone.
 

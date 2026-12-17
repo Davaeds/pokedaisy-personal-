@@ -10,7 +10,7 @@ Modern Pokémon games keep the important things on screen while you explore: you
 
 It's on by default. Turn it off, or change how it looks, in `HUD`, in the `ON THE GAME` group of Settings on either screen.
 
-On the Game Boy it shows in Red and Blue (the English, German, French, Italian and Spanish carts), Yellow (in every language), Yellow Legacy, Green (Translated), Gold, Silver, Crystal, Crystal Legacy, Crystal Clear and Polished Crystal (3.2.3, the normal build) too, with or without `EXPAND`. In any other Game Boy game the HUD can't tell when you're walking around, so its switch says it's unavailable there. Those games have no pictures for their items, so the bag lists your items by name, the way their own bag does. In Gold, Silver and Crystal each kind of ball shows as the game throws it in battle, in its own colour (the blue ones a little lighter, so they stand out on the HUD). Red, Blue and Yellow throw every kind alike, so there the HUD colours each kind the way Crystal does, and the one ball Crystal doesn't have gets a camouflage pattern. In the others your balls show as a plain drawn ball with the count.
+On the Game Boy it shows in Red and Blue (the English, German, French, Italian and Spanish carts), Yellow (in every language), Yellow Legacy, Green (Translated), Gold, Silver, Crystal, Crystal Legacy, Ambrosia, Crystal Clear and Polished Crystal (3.2.3, the normal build) too, with or without `EXPAND`. In any other Game Boy game the HUD can't tell when you're walking around, so its switch says it's unavailable there. Those games have no pictures for their items, so the bag lists your items by name, the way their own bag does. In Gold, Silver and Crystal each kind of ball shows as the game throws it in battle, in its own colour (the blue ones a little lighter, so they stand out on the HUD). Red, Blue and Yellow throw every kind alike, so there the HUD colours each kind the way Crystal does, and the one ball Crystal doesn't have gets a camouflage pattern. In the others your balls show as a plain drawn ball with the count.
 
 ## What it shows
 
@@ -39,7 +39,7 @@ When the game's picture is too narrow for your party beside the buttons, for exa
 
 In a DS game on one screen, a `TOUCH` button joins them while `DS LAYOUT` floats the touch screen in: it brings the touch screen up over the game, and a second tap closes it (see [DS layout](devices.md#ds-layout-two-screens-on-one)).
 
-On a device with one screen, the button that opens the companion joins `BAG` and `WILD` as `COMPANION` while the HUD is up, instead of sitting on the screen's edge. It stays there while the companion's window is open. When the HUD steps aside (in a battle or a menu), the edge tab is back. With `COMPANION BUTTON` off in SETTINGS, neither shows.
+On a device with one screen, the button that opens the companion joins `BAG` and `WILD` as `COMPANION` while the HUD is up, instead of sitting on the screen's edge. It stays there while the companion's window is open. When the HUD steps aside (in a battle or a menu), the edge tab is back. With `COMPANION BUTTON` set to `OFF` or `BOTTOM SCREEN ONLY` in SETTINGS, neither shows.
 
 ## Make it yours
 

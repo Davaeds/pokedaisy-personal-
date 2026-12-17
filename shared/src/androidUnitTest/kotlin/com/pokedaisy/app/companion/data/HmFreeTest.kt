@@ -38,6 +38,7 @@ class HmFreeTest {
         "Pokemon SoulGold (v1.1.4).gba" to false,
         "Pokemon Recharged Emerald (v2.2.8).gba" to false,
         "Pokemon Emerald Rogue (v2.2.1-EX).gba" to false,
+        "Pokemon Emerald Rogue (v2.2.1-Vanilla).gba" to false,
         // Celia keeps the command, not Surf's check as agbcc built it (locateNewer finds its own).
         "Pokemon Celia's Stupid Romhack (v1.1.4).gba" to false,
     )
@@ -128,6 +129,7 @@ class HmFreeTest {
             "Pokemon Dreamstone Mysteries.gba" to "081E9848 e9d1>c046 08130378 06d1>06e0",
             "Pokemon Emerald Imperium (v1.3.1).gba" to "081FF9F6 e4d1>c046 0813B210 06d1>06e0",
             "Pokemon Emerald Seaglass (v3.0).gba" to "081EE898 e4d1>c046 0812EA84 06d1>06e0",
+            "Pokemon Emerald Ex (v1.0.5).gba" to "081DA2BA e4d1>c046 08129908 06d1>06e0",
             "Pokemon Lazarus (v2.0).gba" to "0820A2DA edd1>c046 08137634 06d1>06e0",
             "Pokemon SoulGold (v1.2.1).gba" to "08239BD6 e6d1>c046 0815B468 06d1>06e0",
             "Pokemon Ceruleum (v1.1.1).gba" to "081E112A ebd1>c046 0812D170 06d1>06e0",
@@ -144,11 +146,13 @@ class HmFreeTest {
             // Rules of their own: Generation 3 Evolved asks for the HM in the bag before the party (a second "nobody"
             // answer in the command). The others' two tests aren't found in these shapes. The row stays N/A in all of them.
             "Pokemon Generation 3 Evolved (v1.0.26).gba" to null,
+            "Pokemon Generation 3 Evolved (v1.1.6).gba" to null,
             "Pokemon Crestfall (v2.1.0).gba" to null,
             "Pokemon Recharged Emerald (v2.2.8).gba" to null,
             "Pokemon Elite Redux (2.65.4.1b).gba" to null,
             "Pokemon Elite Redux (2.65.5.2b).gba" to null,
             "Pokemon Emerald Rogue (v2.2.1-EX).gba" to null,
+            "Pokemon Emerald Rogue (v2.2.1-Vanilla).gba" to null,
         )
         fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
         for ((name, want) in cases) {

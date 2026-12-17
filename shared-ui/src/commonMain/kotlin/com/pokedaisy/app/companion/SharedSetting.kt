@@ -63,6 +63,7 @@ enum class SharedSetting {
     DAY_AND_NIGHT,
     SHINY_ODDS,
     SHINY_ALERT,
+    UNCAUGHT_ALERT,
     LOW_HP_BEEP,
     FIELD_POISON,
     ALWAYS_CATCH,

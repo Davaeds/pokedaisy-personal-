@@ -329,7 +329,23 @@ fun readGen5Bag(r: MemoryReader, cfg: Gen5Config, img: Long): List<Item> {
         }
         slot += size
     }
+    if (cfg.isBoundless) out += boundlessMachines(r)
     return out
+}
+
+/** Boundless Black 2's added machines the player has ([BoundlessBlack2.Build.ownedMachines]: a bit each, not in the save's TM
+ * pocket), as the game's TM pocket lists them: one of each. */
+fun boundlessMachines(r: MemoryReader): List<Item> {
+    val d = BoundlessBlack2.data ?: return emptyList()
+    val machines = d.shownMachines
+    if (machines.isEmpty()) return emptyList()
+    val last = machines.maxOf { it.item } - BoundlessBlack2.FIRST_MACHINE_ITEM
+    if (last < 0) return emptyList()
+    val bits = r.readCoreMemory(d.build.ownedMachines, last / 8 + 1)
+    return machines.sortedBy { it.item }.filter {
+        val i = it.item - BoundlessBlack2.FIRST_MACHINE_ITEM
+        i >= 0 && i / 8 < bits.size && (bits[i / 8].toInt() shr (i % 8)) and 1 != 0
+    }.map { Item(it.item, 1, POCKET_TM_HM) }
 }
 
 /** A flag past the save's own: the National Dex is in ([readGen5PokedexState]'s national) - Black hands it over after

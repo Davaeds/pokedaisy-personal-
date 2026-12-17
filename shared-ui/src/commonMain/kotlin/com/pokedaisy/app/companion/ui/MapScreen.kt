@@ -510,6 +510,7 @@ internal enum class MapLabelStyle(val width: Int, val height: Int) {
             else if (game == GameKind.BROWN) "player_brown"
             else if (game == GameKind.GREEN_JP) com.pokedaisy.app.companion.data.Gen1Art.GREEN_PLAYER_NAME
             else if (game == GameKind.PURE_RED || game == GameKind.PURE_BLUE || game == GameKind.PURE_GREEN) "player_${com.pokedaisy.app.companion.data.Gen1Art.pureTownMapName(game)}"
+            else if (game == GameKind.AMBROSIA) if (gender == 1) com.pokedaisy.app.companion.data.Gen2Art.AMBROSIA_PLAYER_F else com.pokedaisy.app.companion.data.Gen2Art.AMBROSIA_PLAYER
             else if (game != GameKind.CRYSTAL && game != GameKind.CRYSTAL_LEGACY) "player_yellow"
             else if (gender == 1) com.pokedaisy.app.companion.data.Gen2Art.CRYSTAL_PLAYER_F
             else com.pokedaisy.app.companion.data.Gen2Art.CRYSTAL_PLAYER
@@ -526,6 +527,8 @@ internal enum class MapLabelStyle(val width: Int, val height: Int) {
             GameKind.TEAM_ROCKET,
             // Monomyth's ATHANTO MAP too.
             GameKind.MONOMYTH,
+            // Emerald Ex's Hoenn (Emerald's region_map.c, its own tilemap).
+            GameKind.EMERALD_EX,
         )
 
         fun of(game: GameKind?) = when (game) {

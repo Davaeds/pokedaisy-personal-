@@ -73,7 +73,6 @@
 "A: PICK   L R: BOXES   X: OTHER SIDE   Y: TRADE   SELECT: SAVE" to Tr(fr = "A : CHOISIR   L R : BOÎTES   X : AUTRE CÔTÉ   Y : ÉCHANGER   SELECT : SAUVER", de = "A: WÄHLEN   L R: BOXEN   X: ANDERE SEITE   Y: TAUSCHEN   SELECT: SICHERN", it = "A: SCEGLI   L R: BOX   X: ALTRO LATO   Y: SCAMBIA   SELECT: SALVA", es = "A: ELEGIR   L R: CAJAS   X: OTRO LADO   Y: CAMBIAR   SELECT: GUARDAR", br = "A: ESCOLHER   L R: CAIXAS   X: OUTRO LADO   Y: TROCAR   SELECT: SALVAR", pt = "A: ESCOLHER   L R: CAIXAS   X: OUTRO LADO   Y: TROCAR   SELECT: GUARDAR"),
 "FIRST GAME" to Tr(fr = "PREMIER JEU", de = "ERSTES SPIEL", it = "PRIMO GIOCO", es = "PRIMER JUEGO", br = "PRIMEIRO JOGO", pt = "PRIMEIRO JOGO"),
 "SECOND GAME" to Tr(fr = "SECOND JEU", de = "ZWEITES SPIEL", it = "SECONDO GIOCO", es = "SEGUNDO JUEGO", br = "SEGUNDO JOGO", pt = "SEGUNDO JOGO"),
-"EDIT" to Tr(fr = "MODIFIER", de = "ÄNDERN", it = "MODIFICA", es = "EDITAR", br = "EDITAR", pt = "EDITAR"),
 "BOX" to Tr(fr = "BOÎTE", de = "BOX", it = "BOX", es = "CAJA", br = "CAIXA", pt = "CAIXA"),
 "BOX %d" to Tr(fr = "BOÎTE %d", de = "BOX %d", it = "BOX %d", es = "CAJA %d", br = "CAIXA %d", pt = "CAIXA %d"),
 "MOVING" to Tr(fr = "DÉPLACEMENT", de = "WIRD BEWEGT", it = "IN SPOSTAMENTO", es = "MOVIENDO", br = "MOVENDO", pt = "A MOVER"),

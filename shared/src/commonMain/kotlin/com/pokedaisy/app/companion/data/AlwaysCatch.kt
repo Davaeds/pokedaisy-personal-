@@ -35,15 +35,21 @@ object AlwaysCatch {
     private val cache = HashMap<String, InstantText.Patch?>()
     private val lock = SynchronizedObject()
 
-    /** The DS carts ALWAYS CATCH was played on (code to revision): Black, White, Black 2 and White 2 (USA / Europe), whose
-     * battle overlay's catch routine pk_nds_field.cpp's pk_nds_always_catch_tick patches while it's loaded. */
-    val DS_CARTS = setOf("IRBO" to 0, "IRAO" to 0, "IREO" to 0, "IRDO" to 0)
+    /** The DS carts ALWAYS CATCH was played on (code to revision): Platinum (USA, rev 1), HeartGold and SoulSilver (USA),
+     * Black, White, Black 2 and White 2 (USA / Europe), whose battle overlay's catch routine pk_nds_field.cpp's
+     * pk_nds_always_catch_tick patches while it's loaded. */
+    val DS_CARTS = setOf("CPUE" to 1, "IPKE" to 0, "IPGE" to 0, "IRBO" to 0, "IRAO" to 0, "IREO" to 0, "IRDO" to 0)
 
     /**
-     * Whether a DS game has ALWAYS CATCH: one of [DS_CARTS] (on every DS core), and not a hack that keeps a retail header ([hack]: its battle code isn't proven the retail cart's).
+     * Whether a DS game has ALWAYS CATCH: one of [DS_CARTS] (on every DS core), and not a hack that keeps a retail header
+     * ([hack]: its battle code isn't proven the retail cart's). Boundless Black 2 ([boundless], its own code IMWE) runs
+     * Black 2's: its builds proven on ([BoundlessBlack2.gen5QolProven]: v1.0.9, the Definitive Edition and v1.1.0,
+     * 2026-12-13) keep Black 2's catch routine in overlay 167 byte for byte at its address (the bytes before it changed);
+     * played headless on each (v1.0.9 and v1.1.0: a Lv 2-3 wild Pokemon at full HP broke out of a Poke Ball, the same throw
+     * caught it with the patch; the Definitive Edition: the patch went in and the ball caught).
      */
-    fun dsFind(code: String, rev: Int, hack: Boolean): Boolean =
-        !hack && (code to rev) in DS_CARTS
+    fun dsFind(code: String, rev: Int, hack: Boolean, boundless: BoundlessBlack2.Build? = null): Boolean =
+        !hack && (code to rev) in DS_CARTS || code == BoundlessBlack2.CODE && BoundlessBlack2.gen5QolProven(boundless)
 
     /** The patch, or null. Reads the file (a window at a time): off the UI thread; cached per file. */
     fun find(rom: Path): InstantText.Patch? {
