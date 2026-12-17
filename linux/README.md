@@ -106,6 +106,35 @@ it, else a timer does; the sound is resampled a little faster or slower to keep 
 and leaves silent gameplay available; the device is reopened when it comes back. `POCKET_PERF=1` logs frame timings
 every 5 s. `POCKET_KEYS="TICK:KEY[:HOLD],..."` presses keys by loop tick, for tests (`test_host.py`).
 
+## Two screens
+
+`dual_detect()` in `main.c` looks for a second screen: a known two-screen handheld (its device tree / DMI name), or a
+handheld start (`POCKET_FULLSCREEN`, KMSDRM) with two displays of one size, uses it at once; a desktop's second monitor
+waits for SINGLE SCREEN to be turned off (`single_screen` is in `host.ini` only once picked). The second window's title
+is "PokeDaisy Secondary": ROCKNIX's sway sends a window named that way to the lower panel. The core draws the companion
+on a canvas of its own (`PD_ENV_DUAL_SCREEN`, `PD_ENV_SET_SECOND_SCREEN` in `pd_env.h`); its size is `pd_second_canvas()`.
+Under KMSDRM a finger names no window, so `touch_is_second()` tells the panels' touch devices apart by their place in
+`/sys`. The log lists the displays found.
+
+- `POCKET_SECOND_SCREEN=below|right`: one window across both panels, the game in the first half (BananaOS's SDL on the
+  RG DS; its launcher looks for this name in the binary before it trusts a build with both screens, so keep it).
+- `POCKET_DUAL_SCREEN=1|0`, `POCKET_SECOND_DISPLAY=0|1`, `POCKET_SECOND_TOUCH=<part of the /sys path>`: overrides.
+- Tests: `POCKET_SECOND_WINDOW=WxH`, `--shot2 FILE` (the second screen), `POCKET_MOUSE2="TICK:X:Y:c"` (its pixels),
+  `POCKET_FINGER="TICK:X:Y"` (thousandths of the touch screen). `linux-dual-screen-test` (`test_dual_screen.py`) runs the
+  library and a GB, GBA and DS diagnostic on two windows and on one split window.
+
+ArmadaOS's Game Mode (gamescope, on the AYN Thor and others) shows one window on one panel and lends the other as a DRM
+lease. `second_panel.c` asks for it, draws the second screen's picture on it and reads its touch screen, with no library;
+refused, the host stays on one screen. Its log lines start with "Second panel:". How and why:
+`docs/plans/desktop-parity.md`'s "The lower panel in ArmadaOS's Game Mode".
+
+- `POCKET_SECOND_TURN=0|90|180|270` turns the picture (and the touches) when the kernel's "panel orientation" is wrong;
+  `POCKET_SECOND_TOUCH` also takes a device file or a part of the device's name there; `POCKET_DUAL_SCREEN=0` never asks.
+- `linux-second-panel-test` (`test_second_panel.py`) runs the program against a stand-in gamescope and a stand-in kernel
+  (`test_panel_shim.c`, preloaded).
+- It needs the kernel's DRM headers to build (`linux-libc-dev`; on Debian `libdrm-dev`). Without them CMake warns and the
+  program has no panel support; `scripts/ci/linux_aarch64.sh` fails then.
+
 ## Looking at the companion
 
 `python3 3ds/tools/desktop_preview.py` (after `make -C 3ds build/pd_preview`) draws the companion from RAM fixtures at the

@@ -270,6 +270,9 @@ static uint32_t *cvs;     // the companion's canvas, 0xRRGGBB
 static uint32_t *webPixels; // the companion the web page shows, 0xRRGGBB
 static int webW, webH;
 static bool webWasDown;
+static uint32_t *dualPixels; // the companion on a dual-screen Linux / desktop host's second screen
+static int dualW, dualH;
+static bool dualOn, dualWasDown, dualBattleWas;
 static uint16_t *out565;  // what the frontend gets
 static size_t canvasCap = (size_t)CANVAS_MAX_W * CANVAS_MAX_H; // what cvs / out565 / ovPixels / ovScratch hold, in pixels
 static struct pd_canvas canvas;
@@ -2444,7 +2447,7 @@ static void draw_hud(void) {
     ah = (int)wideH * ws;
     ax = (CW - aw) / 2;
     ay = (CH - ah) / 2;
-    base = panelW && want_zoom() > 0 && !companion;
+    base = panelW && want_zoom() > 0 && !(companion && !dualOn);
   }
   if (draw_hud_window(ax, ay, aw, ah))
     return;
@@ -2805,11 +2808,11 @@ static bool canvas_reserve(size_t n) {
  * game's picture on the canvas (not the companion filling it, nor a Game Boy game's quick menu, which takes the canvas). */
 static void wings_sync(void) {
   wingsOn = wingsFits && settings.hud && settings.hudLayout == PD_HUD_WINGS && game.cfg &&
-            !(companion && !companion_window()) && !(quickOpen && !PD_BE_IS_GBA());
+            !(companion && !dualOn && !companion_window()) && !(quickOpen && !PD_BE_IS_GBA());
 }
 
 static int want_canvas(void) {
-  if ((companion && !companion_window()) || (quickOpen && !PD_BE_IS_GBA()))
+  if ((companion && !dualOn && !companion_window()) || (quickOpen && !PD_BE_IS_GBA()))
     return CANVAS_MENU;
   if (ASPECT() == PD_ASPECT_ORIGINAL)
     return PD_BE_IS_GBA() ? CANVAS_EXPAND : CANVAS_ZOOM;
@@ -2916,7 +2919,7 @@ static void canvas_update(bool notify) {
   if (wingsOn) {
     w = wingsL.w;
     h = wingsL.h;
-  } else if (!companion && bare && fw && fh) {
+  } else if (!(companion && !dualOn) && bare && fw && fh) {
     w = (int)fw;
     h = (int)fh;
   } else if (panelW) {
@@ -2935,7 +2938,7 @@ static void canvas_update(bool notify) {
     int s2 = panelW / (2 * w) < roomH / (2 * h) ? panelW / (2 * w) : roomH / (2 * h);
     shrinks = 2 * s2 < s1;
   }
-  if (PD_BE_IS_GBA() && !companion && quickOpen && !shrinks && !wingsOn && (w < 320 || h < 240) && w <= CWMAX / 2 && h <= CHMAX / 2) {
+  if (PD_BE_IS_GBA() && !(companion && !dualOn) && quickOpen && !shrinks && !wingsOn && (w < 320 || h < 240) && w <= CWMAX / 2 && h <= CHMAX / 2) {
     scale = 2;
     w *= scale;
     h *= scale;
@@ -5295,6 +5298,15 @@ RETRO_API void retro_unload_game(void) {
   webPixels = NULL;
   webW = webH = 0;
   webWasDown = false;
+  if (dualOn && realEnv) {
+    struct pd_second_screen off;
+    memset(&off, 0, sizeof off);
+    realEnv(PD_ENV_SET_SECOND_SCREEN, &off);
+  }
+  free(dualPixels);
+  dualPixels = NULL;
+  dualW = dualH = 0;
+  dualOn = dualWasDown = dualBattleWas = false;
   free(out565);
   free(hudPixels);
   free(ovPixels);
@@ -5640,6 +5652,88 @@ static void draw_web_companion(const struct pd_web_companion *web) {
   realEnv(PD_ENV_SET_COMPANION_PANEL, &panel);
 }
 
+static void dual_ui_touch(const struct pd_dual_screen *dual) {
+  if (dualW <= 0 || dualH <= 0)
+    return;
+  const int x = dual->ptr_x * dualW / 65535;
+  const int y = dual->ptr_y * dualH / 65535;
+  if (dual->ptr_down && (dual->ptr_inside || dualWasDown)) {
+    pd_ui_touch(&ui, x, y, true);
+    dualWasDown = true;
+  } else if (!dual->ptr_down && dualWasDown) {
+    pd_ui_touch(&ui, x, y, false);
+    dualWasDown = false;
+  }
+  if (dual->ptr_wheel && dual->ptr_inside)
+    pd_ui_wheel(&ui, x, y, dual->ptr_wheel);
+}
+
+static void draw_dual_companion(const struct pd_dual_screen *dual, bool ff, bool webOn) {
+  if (!realEnv)
+    return;
+  int wantW = 320, wantH = 240;
+  pd_second_canvas(dual->screen_w, dual->screen_h, CANVAS_MAX_W, CANVAS_MAX_H, &wantW, &wantH);
+  bool resized = false;
+  if (!dualPixels || dualW != wantW || dualH != wantH) {
+    free(dualPixels);
+    dualW = wantW;
+    dualH = wantH;
+    dualPixels = malloc((size_t)dualW * (size_t)dualH * sizeof *dualPixels);
+    resized = true;
+  }
+  if (!dualPixels)
+    return;
+  const bool activeInput = companion || dual->ptr_down || dualWasDown || dual->ptr_wheel != 0 || resized || frames <= 2;
+  const bool drawNow = activeInput ? (!settings.lightCompanion || !(frames & 1) || resized)
+                                   : ff ? (frames % 8 == 0) : settings.lightCompanion ? (frames % 12 == 0) : !(frames & 1);
+  if (!drawNow) {
+    struct pd_second_screen sec = {NULL, dualW, dualH, 1, PD_SECOND_COMPANION, companion ? 1 : 0, 0, 0};
+    realEnv(PD_ENV_SET_SECOND_SCREEN, &sec);
+    return;
+  }
+  const struct pd_canvas savedCanvas = canvas;
+  pd_canvas_init(&canvas, dualW, dualH, dualPixels);
+  memset(dualPixels, 0, (size_t)dualW * (size_t)dualH * sizeof *dualPixels);
+  pd_ui_update(&ui, &snap);
+  const bool statesOpen = ui.tab == PD_TAB_STATES || ui.overlay == PD_OVERLAY_CONFIRM_SAVE ||
+                          ui.overlay == PD_OVERLAY_CONFIRM_LOAD;
+  if (host.hasStates && statesOpen && (!stateTabWas || frames % 30 == 0))
+    state_refresh();
+  stateTabWas = statesOpen;
+  ui.focusId = companion ? focusId : -1;
+  host.ffOn = false;
+  host.hasState = false;
+  host.flightReady = freeFlight && fly_flyer(&snap) >= 0;
+  host.flying = freeFlight && pk_flight_state() != PK_FLIGHT_IDLE;
+  const bool gen2 = game.cfg && game.cfg->gb && game.cfg->gb->gen == 2;
+  const struct pd_glyph *glyphs = NULL;
+  int glyphCount = 0;
+  if (gen2) {
+    pd_font_get(&glyphs, &glyphCount);
+    pd_font_set(NULL, 0);
+  }
+  pd_font_size_set(!settings.fontPixel);
+  pd_ui_draw(&ui, &canvas, &game, &snap, &host);
+  pd_font_size_set(0);
+  if (gen2)
+    pd_font_set(glyphs, glyphCount);
+  map_cursor_sync(&ui, &game, &snap);
+  if (companion && (ui.tab != PD_TAB_GUIDE || (ui.overlay != PD_OVERLAY_NONE && ui.overlay != PD_OVERLAY_GUIDE_NOTICE))) {
+    const int focus = focus_after_draw(&ui, focus_resolve(&ui));
+    if (ui.overlay != PD_OVERLAY_NONE ||
+        (ui.tab != PD_TAB_SETTINGS && (ui.tab != PD_TAB_PARTY || ui.summarySlot < 0) &&
+         !(ui.tab == PD_TAB_BAG && ui.bagTabs)))
+      focus_draw(&ui, focus);
+  }
+  canvas = savedCanvas;
+  struct pd_second_screen sec = {dualPixels, dualW, dualH, 1, PD_SECOND_COMPANION, companion ? 1 : 0, 0, 0};
+  realEnv(PD_ENV_SET_SECOND_SCREEN, &sec);
+  if (webOn) {
+    struct pd_companion_panel panel = {dualPixels, dualW, dualH};
+    realEnv(PD_ENV_SET_COMPANION_PANEL, &panel);
+  }
+}
+
 /* The companion's FF / SPEED and SOUND rows, and REWIND: the SDL hosts own the audio device, the frame loop and the
  * rewind buffer, so tell them what the player set. Never at load: the host's own host.ini values stay its default. */
 static void playback_sync(void) {
@@ -5731,6 +5825,21 @@ RETRO_API void retro_run(void) {
   apply_aspect_option(); // the frontend's ASPECT can change mid-game: a lookup a frame, a resize only when it does
   apply_panel_option();  // so can its window: the canvas is laid out for the panel again when that changes
   zoom_host_update();    // the companion's ZOOM list follows the game's size and the window
+  struct pd_dual_screen dual;
+  memset(&dual, 0, sizeof dual);
+  dual.set_single = dual.set_swap = -1;
+  const bool wasDualOn = dualOn;
+  dualOn = realEnv && realEnv(PD_ENV_DUAL_SCREEN, &dual) && dual.enabled;
+  hudState.noCompanion = dualOn;
+  if (dualOn) {
+    int dw = 320, dh = 240;
+    pd_second_canvas(dual.screen_w, dual.screen_h, CANVAS_MAX_W, CANVAS_MAX_H, &dw, &dh);
+    if (!dualW || !dualH)
+      dualW = dw, dualH = dh;
+  } else if (wasDualOn && dualWasDown) {
+    pd_ui_touch(&ui, 0, 0, false);
+    dualWasDown = false;
+  }
   canvas_update(true);   // the companion's ASPECT / ZOOM may have changed: resize only when it does
   struct pd_web_companion web;
   memset(&web, 0, sizeof web);
@@ -6081,38 +6190,44 @@ RETRO_API void retro_run(void) {
   if (companion) {
     if (ui.tab != PD_TAB_BAG || ui.overlay != PD_OVERLAY_NONE)
       ui.bagTabs = false; // the pocket tab bar's cursor lives only on the bag
-    // The finger over the companion, as the 3DS's stylus: down every frame it's held (drags scroll), then up. As a window,
-    // the host's mouse over it, in the window's own pixels; a press on the dimmed game beside it closes it (the app's).
-    if (compW > 0 && compReply.ptr_valid) {
-      const bool press = compReply.ptr_down != 0;
-      if (press && !compTouchWas && !compDimHeld && !compReply.ptr_inside) {
-        compDimHeld = true;
-        companion = false;
-      } else if (press && (compReply.ptr_inside || compTouchWas) && !compDimHeld) {
-        pd_ui_touch(&ui, compReply.ptr_x - PD_COMPANION_PAD, compReply.ptr_y - PD_COMPANION_PAD, true);
-        compTouchWas = true;
-      } else if (!press && compTouchWas) {
+    // On dual-screen hosts, the companion lives on the second screen (its touch/wheel is handled by dual_ui_touch);
+    // START also returns controller buttons to the game from anywhere, matching Android's dual-screen focus mode.
+    if (!dualOn) {
+      // The finger over the companion, as the 3DS's stylus: down every frame it's held (drags scroll), then up. As a window,
+      // the host's mouse over it, in the window's own pixels; a press on the dimmed game beside it closes it (the app's).
+      if (compW > 0 && compReply.ptr_valid) {
+        const bool press = compReply.ptr_down != 0;
+        if (press && !compTouchWas && !compDimHeld && !compReply.ptr_inside) {
+          compDimHeld = true;
+          companion = false;
+        } else if (press && (compReply.ptr_inside || compTouchWas) && !compDimHeld) {
+          pd_ui_touch(&ui, compReply.ptr_x - PD_COMPANION_PAD, compReply.ptr_y - PD_COMPANION_PAD, true);
+          compTouchWas = true;
+        } else if (!press && compTouchWas) {
+          pd_ui_touch(&ui, 0, 0, false);
+          compTouchWas = false;
+        }
+        if (!press)
+          compDimHeld = false;
+        // The desktop's mouse wheel over a list scrolls it (the host passes its notches as RETRO_DEVICE_MOUSE).
+        if (realInput && compReply.ptr_inside) {
+          const int notches = realInput(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_WHEELUP) -
+                              realInput(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_WHEELDOWN);
+          if (notches)
+            pd_ui_wheel(&ui, compReply.ptr_x - PD_COMPANION_PAD, compReply.ptr_y - PD_COMPANION_PAD, notches);
+        }
+      } else if (touchDown)
+        pd_ui_touch(&ui, touchX, touchY, true);
+      else if (touchWas)
         pd_ui_touch(&ui, 0, 0, false);
-        compTouchWas = false;
+      const int wheel = wheel_notches();
+      if (wheel) {
+        int wx, wy;
+        pointer_canvas(&wx, &wy);
+        pd_ui_wheel(&ui, wx, wy, wheel);
       }
-      if (!press)
-        compDimHeld = false;
-      // The desktop's mouse wheel over a list scrolls it (the host passes its notches as RETRO_DEVICE_MOUSE).
-      if (realInput && compReply.ptr_inside) {
-        const int notches = realInput(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_WHEELUP) -
-                            realInput(0, RETRO_DEVICE_MOUSE, 0, RETRO_DEVICE_ID_MOUSE_WHEELDOWN);
-        if (notches)
-          pd_ui_wheel(&ui, compReply.ptr_x - PD_COMPANION_PAD, compReply.ptr_y - PD_COMPANION_PAD, notches);
-      }
-    } else if (touchDown)
-      pd_ui_touch(&ui, touchX, touchY, true);
-    else if (touchWas)
-      pd_ui_touch(&ui, 0, 0, false);
-    const int wheel = wheel_notches();
-    if (wheel) {
-      int wx, wy;
-      pointer_canvas(&wx, &wy);
-      pd_ui_wheel(&ui, wx, wy, wheel);
+    } else if (down(START)) {
+      companion = false;
     }
     const bool backing = down(B);
     const bool shoulder = down(L) || down(R);
@@ -6235,9 +6350,12 @@ RETRO_API void retro_run(void) {
       }
     }
   }
-  // The web page is the companion with the PC's screen left closed: a tap there queues the same actions (the PC's
-  // WITHDRAW / SWAP / DEPOSIT, a state save, FLY), and they have to run whether or not the companion is on show.
-  if (companion || webOn) {
+  // Direct touch / mouse / wheel on the second screen works the companion live without pausing the game.
+  if (dualOn)
+    dual_ui_touch(&dual);
+  // The web page and dual-screen companion keep the PC's screen on the game: a tap there queues the same actions
+  // (the PC's WITHDRAW / SWAP / DEPOSIT, a state save, FLY), and they have to run whether or not companion focus is on.
+  if (companion || webOn || dualOn) {
     int uiAction = pd_ui_take_action(&ui);
     switch (uiAction) {
     case PD_ACTION_BOX_WITHDRAW:
@@ -6430,8 +6548,8 @@ RETRO_API void retro_run(void) {
   ffShown = ff;
   if (battleInputOn && companion && pd_binput_busy(&gameInput))
     companion = false; // The native battle / Bag / party resumes with the selected action.
-  // The companion as a window keeps the game running under it, as the app's does (its keys stay the companion's).
-  const bool companionRuns = companion && companion_window();
+  // The companion as a window or on a second screen keeps the game running (its keys stay the companion's while focused).
+  const bool companionRuns = companion && (dualOn || companion_window());
   // A closed companion's button still held: no game frame runs until it's let go.
   if (companionClosing && (companionBtn < 0 || !(held & 1u << companionBtn)))
     companionClosing = false;
@@ -6520,8 +6638,16 @@ RETRO_API void retro_run(void) {
   }
 
   const bool nuzSample = nuzOn && nuzSupported && frames % 10 == 0;
-  if (!snap.valid || (companion && !wasCompanion) || (!companion && frames % (wingsOn ? 10 : 30) == 0) || nuzSample)
+  if (!snap.valid || (companion && !wasCompanion) ||
+      (!companion && frames % (wingsOn || dualOn ? 12 : 30) == 0) || nuzSample)
     snapshot();
+  // On dual-screen hosts, entering a battle returns controller focus to the game automatically (like Android).
+  {
+    const bool nowBattle = snap.inBattle || (fieldFlags & PK_FIELD_BATTLE) != 0;
+    if (dualOn && companion && !dualBattleWas && nowBattle)
+      companion = false;
+    dualBattleWas = nowBattle;
+  }
   if (snap.valid && frames % 10 == 0)
     nuz_feed();
   trade_evo_targets();
@@ -6555,11 +6681,13 @@ RETRO_API void retro_run(void) {
     pd_boxes_read(&boxes, &game, pd_lr_read_memory, core, ui.boxShown);
   companionWas = companion;
   frames++;
-  if (webOn && !ff) {
+  if (webOn && !ff && !dualOn) {
     // The page is a second screen: its press works the companion whether or not the PC has that companion open.
     web_ui_touch(&web, companion ? CW : menuW, companion ? CH : menuH);
     if (!companion)
       draw_web_companion(&web);
+  } else if (webOn && !ff && dualOn) {
+    web_ui_touch(&web, dualW > 0 ? dualW : menuW, dualH > 0 ? dualH : menuH);
   } else {
     if (webWasDown)
       pd_ui_touch(&ui, 0, 0, false); // the page went away or a fast-forward: let the tap go
@@ -6807,7 +6935,7 @@ RETRO_API void retro_run(void) {
   }
   PF_T(td0);
   hudNativeOn = false; // the companion or the quick menu has the picture, not the HUD
-  if (companion) {
+  if (companion && !dualOn) {
     pd_ui_update(&ui, &snap);
     // STATES: its slots' times and pictures, read when the tab opens, when the companion reopens on it, and every
     // 30 frames while it shows (a host hotkey can save slot 0 meanwhile).
@@ -6928,7 +7056,7 @@ RETRO_API void retro_run(void) {
   if (companionHost && realEnv) {
     struct pd_companion cm;
     memset(&cm, 0, sizeof cm);
-    if (companion && compW > 0 && compPx) {
+    if (companion && !dualOn && compW > 0 && compPx) {
       cm.pixels = compPx;
       cm.src_w = compW;
       cm.src_h = compH;
@@ -6936,6 +7064,14 @@ RETRO_API void retro_run(void) {
     }
     realEnv(PD_ENV_SET_COMPANION, &cm);
     compReply = cm;
+  }
+  // Dual-screen host: draw and submit the live companion on the second screen.
+  if (dualOn)
+    draw_dual_companion(&dual, ff, webOn && !ff);
+  else if (wasDualOn && realEnv) {
+    struct pd_second_screen off;
+    memset(&off, 0, sizeof off);
+    realEnv(PD_ENV_SET_SECOND_SCREEN, &off);
   }
   // The HUD at the frontend's own pixels, for one that draws it (PD_ENV_SET_HUD). A frame it shows again sends nothing,
   // so the HUD stays as it was with the picture.
@@ -6959,12 +7095,12 @@ RETRO_API void retro_run(void) {
   send_status_bar();
   // The web page's second screen while the companion itself has the PC's picture: the frame about to go out is the same
   // companion, at the same size, so the page shows it live instead of the last picture drawn for it.
-  if (webOn && companion && realEnv) {
+  if (webOn && !dualOn && companion && realEnv) {
     struct pd_companion_panel panel = {cvs, CW, CH};
     realEnv(PD_ENV_SET_COMPANION_PANEL, &panel);
   }
   present();
-  haveGameFrame = !companion && !quickOpen && !hudFocus;
+  haveGameFrame = !(companion && !dualOn) && !quickOpen && !hudFocus;
   PF_T(td2);
   pf_add(PF_PRESENT, td2 - td1);
   pf_add(PF_TOTAL, td2 - t0);

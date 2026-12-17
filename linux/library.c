@@ -6512,6 +6512,119 @@ int library_covers(struct lib_cover *out, int max) {
   return n;
 }
 
+static uint32_t *secPagePx;
+static int secPageW, secPageH, secPageDark = -1;
+static void backdrop_second(struct pd_canvas *c) {
+  if (!secPagePx || secPageW != c->w || secPageH != c->h || secPageDark != pd_dark) {
+    free(secPagePx);
+    secPagePx = malloc((size_t)c->w * c->h * 4);
+    secPageW = c->w;
+    secPageH = c->h;
+    secPageDark = pd_dark;
+    static const struct { int x, y, yw, r; uint32_t day, night; } BLOBS[3] = {
+        {11, 0, 9, 23, 0xFFD2CC, 0x6A2F45}, {90, 18, 20, 20, 0xFFF0B0, 0x6A4418}, {45, 100, 5, 25, 0xD6E2FF, 0x233A7A}};
+    int big = c->w > c->h ? c->w : c->h;
+    for (int y = 0; secPagePx && y < c->h; y++)
+      for (int x = 0; x < c->w; x++) {
+        uint32_t col = pd_dark ? 0x12141C : 0xF7F6FB;
+        for (int i = 0; i < 3; i++) {
+          int bx = BLOBS[i].x * c->w / 100, by = BLOBS[i].y * c->h / 100 + BLOBS[i].yw * big / 100;
+          int r = BLOBS[i].r * big / 100, reach = 2 * r, dx = x - bx, dy = y - by;
+          long d2 = (long)dx * dx + (long)dy * dy;
+          if (d2 >= (long)reach * reach)
+            continue;
+          int k = 140;
+          if (d2 > (long)r * r) {
+            int d = 0;
+            while ((long)(d + 1) * (d + 1) <= d2)
+              d++;
+            k = 140 * (reach - d) / (reach - r);
+          }
+          col = pd_mix(col, pd_dark ? BLOBS[i].night : BLOBS[i].day, k);
+        }
+        if (x % 12 == 0 && y % 12 == 0)
+          col = pd_mix(col, pd_dark ? 0xFFFFFF : 0x1D1B26, pd_dark ? 16 : 23);
+        secPagePx[(size_t)y * c->w + x] = col;
+      }
+  }
+  if (secPagePx)
+    memcpy(c->px, secPagePx, (size_t)c->w * c->h * 4);
+}
+
+void library_draw_second(struct pd_canvas *c, struct lib_cover *coverOut, bool *hasCover) {
+  if (hasCover)
+    *hasCover = false;
+  pd_look_apply(NULL, &settings);
+  pd_unclip(c);
+  backdrop_second(c);
+  const int cardM = 14;
+  const int cw = c->w - 2 * cardM, ch = c->h - 2 * cardM;
+  if (cw < 160 || ch < 120)
+    return;
+  pd_layered_box(c, cardM, cardM, cw, ch, 4, pd_cur->list, pd_cur->listCount, PD_LIST_FILL);
+  if (page == P_GAMES && shownCount > 0 && selected >= 0 && selected < shownCount) {
+    const struct game *g = &games[shown[selected]];
+    int box = ch - 76;
+    if (box > cw - 36)
+      box = cw - 36;
+    if (box < 64)
+      box = 64;
+    if (box > 220)
+      box = 220;
+    int bx = (c->w - box) / 2, by = cardM + 14;
+    struct pd_layer frame[2] = {{pd_cur->frameDark, 1}, {pd_cur->frameLight, 1}};
+    pd_layered_box(c, bx, by, box, box, 3, frame, 2, pd_cur->imageWell);
+    if (SDL_AtomicGet((SDL_atomic_t *)&g->coverState) == CS_READY && coverOut && hasCover) {
+      SDL_MemoryBarrierAcquire();
+      *coverOut = (struct lib_cover){bx + 2, by + 2, box - 4, box - 4, bx + 2, by + 2, box - 4, box - 4,
+                                     (int)(g - games), g->serial, g->coverPx, COVER};
+      *hasCover = true;
+    } else {
+      pd_clip(c, bx + 2, by + 2, box - 4, box - 4);
+      category_art(c, g, bx + 2, by + 2, box - 4);
+      pd_unclip(c);
+    }
+    int ty = by + box + 10;
+    int tw = pd_text_width(g->title);
+    int maxTw = cw - 24;
+    int tx = tw < maxTw ? (c->w - tw) / 2 : cardM + 12;
+    pd_text_fit(c, tx, ty, maxTw, g->title, PD_VALUE, PD_VALUE_SHADOW);
+    static const char *const CON_NAMES[] = {"GB", "GBC", "GBA", "DS", "GC", "3DS"}; // by enum console
+    static const uint32_t CON_COLORS[] = {0x607850, 0x7A4EC0, 0x3D62B8, 0x2E8A98, 0x5E4EA8, 0xB03848};
+    const char *con = g->console >= 0 && g->console <= C_3DS ? CON_NAMES[g->console] : "ROM";
+    uint32_t conCol = g->console >= 0 && g->console <= C_3DS ? CON_COLORS[g->console] : 0x506070;
+    int badgeY = ty + 20;
+    int conW = ui_game_tag(NULL, 0, 0, con, 0, 0, 0);
+    int hackW = g->hack ? ui_game_tag(NULL, 0, 0, "HACK", 0, 0, 0) + 6 : 0;
+    int saveW = g->hasSave ? ui_game_tag(NULL, 0, 0, "SAVE", 0, 0, 0) + 6 : 0;
+    int favW = g->fav ? 15 : 0;
+    int totalW = conW + hackW + saveW + favW;
+    int px = (c->w - totalW) / 2;
+    ui_game_tag(c, px, badgeY, con, conCol, 0xFFFFFF, 0);
+    px += conW;
+    if (g->hack) {
+      ui_game_tag(c, px + 6, badgeY, "HACK", 0xB85838, 0xFFFFFF, 0);
+      px += hackW;
+    }
+    if (g->hasSave) {
+      ui_game_tag(c, px + 6, badgeY, "SAVE", 0x389050, 0xFFFFFF, 0);
+      px += saveW;
+    }
+    if (g->fav)
+      mono(c, &PD_ICON_STAR, px + 4, badgeY + 1, 1, pd_cur->favorite);
+    return;
+  }
+  int cy = c->h / 2 - 22;
+  lib_draw_logo_24(c, (c->w - 24) / 2, cy - 10);
+  const char *brand = "POKéDAISY";
+  pd_text(c, (c->w - pd_text_width(brand)) / 2, cy + 20, brand, PD_VALUE, PD_VALUE_SHADOW);
+  if (host && host->version && host->version[0]) {
+    char ver[48];
+    snprintf(ver, sizeof ver, "v%s", host->version);
+    pd_text(c, (c->w - pd_text_width(ver)) / 2, cy + 38, ver, PD_MUTED, PD_MUTED_SHADOW);
+  }
+}
+
 static void face(struct pd_canvas *c, int x, int y, char letter) {
   // The legend's buttons in your device's colours (BUTTON COLORS): the app's, or green A, red B, blue X, yellow Y.
   static const uint32_t COLORS[2][4] = {{0xD83A3A, 0xE8B020, 0x3A6AD8, 0x30A050}, {0x30A050, 0xD83A3A, 0x3A6AD8, 0xE8B020}};

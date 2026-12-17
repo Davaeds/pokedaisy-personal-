@@ -1451,6 +1451,7 @@ void draw_hud(std::vector<uint32_t>& frame, int w, int h)
     hudCanvasH = window.h;
     state.mini = !window.px && shell.settings.hudSize != PD_HUD_LARGE;
     state.compact = window.compact;
+    state.noCompanion = shell.second.on;
     hudPixels.assign((size_t) hudCanvasW * hudCanvasH, QUICK_CLEAR);
     pd_canvas c;
     pd_canvas_init(&c, hudCanvasW, hudCanvasH, hudPixels.data());
@@ -1595,8 +1596,8 @@ void strip_clear()
 
 bool strip_wanted(bool peek)
 {
-    const int layout = shell.settings.singleScreen ? DS_ONE : shell.layout;
-    return fieldGame && battleStyle && shell.battleStrip && layout == DS_ONE && !peek && !companionShown && !quickShown;
+    const int layout = shell.one_screen() ? DS_ONE : shell.layout;
+    return !shell.second.on && fieldGame && battleStyle && shell.battleStrip && layout == DS_ONE && !peek && !companionShown && !quickShown;
 }
 
 } // namespace
@@ -1681,8 +1682,8 @@ bool overlay_shader_message(struct pd_shaders* msg)
     return true;
 }
 int overlay_ds_layout() { return std::clamp(shell.layout, 0, DS_LAYOUTS - 1); }
-bool overlay_single_screen() { return shell.settings.singleScreen; }
-bool overlay_swap_screens() { return shell.settings.swapScreens; }
+bool overlay_single_screen() { return shell.one_screen(); }
+bool overlay_swap_screens() { return shell.swap_screens(); }
 bool overlay_touch_stretch() { return shell.settings.touchStretch; }
 int overlay_style() { return std::clamp(shell.settings.overlay, 0, 2); }
 int overlay_side_bars() { return std::clamp(shell.settings.sideBars, 0, 2); }
@@ -1904,6 +1905,29 @@ bool overlay_open() { return companionShown; }
 bool overlay_menu_open() { return companionShown || quickShown; }
 
 void overlay_web(bool on) { webOn = on; }
+
+void overlay_second_ask(int& single, int& swap)
+{
+    single = shell.second.wantSingle;
+    swap = shell.second.wantSwap;
+}
+
+void overlay_second(bool has, bool on, bool single, bool swap)
+{
+    shell.second = {has, on, single, swap, -1, -1};
+}
+
+bool overlay_dual_panel(std::vector<uint32_t>& pixels, int w, int h)
+{
+    if (w <= 0 || h <= 0) return false;
+    pixels.assign((size_t) w * h, 0xFF000000u);
+    pd_canvas c;
+    pd_canvas_init(&c, w, h, pixels.data());
+    shell.draw(&c, snapshot, companionGame != DsGame::Unsupported, map, icons);
+    return true;
+}
+
+void overlay_close_companion() { companionShown = false; }
 
 bool overlay_web_panel(std::vector<uint32_t>& pixels, int& w, int& h)
 {
@@ -2186,8 +2210,8 @@ void overlay_tick(int fieldBits)
 bool overlay_compose(std::vector<uint32_t>& frame, int& w, int& h)
 {
     if (shell.settings.showPerf) perf_tick();
-    if (!companionShown && !quickShown) {
-        // No overlay: the HUD alone goes over the field, on the top screen's own pixels.
+    if ((!companionShown || shell.second.on) && !quickShown) {
+        // No overlay on the game screen: the HUD alone goes over the field, on the top screen's own pixels.
         draw_hud(frame, w, h);
         if (shell.settings.showPerf) draw_perf(frame, w, h);
         // SAVE STATE / LOAD STATE close the ring: their answer still goes over the game for a moment.

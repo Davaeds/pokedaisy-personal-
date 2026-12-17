@@ -93,11 +93,18 @@ docs/manual's linux.md / windows-install.md / switch.md, which list the desktop'
       cores' DS 60 FPS, BATTLE ZOOM, layouts sized as Android's and the start language; the whole 3DS companion
       (docs/plans/macos-port.md's "The 3DS companion"). Left on DS: damage ranges and double battles in the strip, LEARN's
       verdicts, the POKéMON switch and LAST BALL's throw (Android's second-screen battle controls), STEADY music.
-- [ ] **The companion on a second screen** (GitLab #14; linux-ui-parity.md's phase 6 moved here). Android puts the
-      companion on the second display (`syncPresentation`). The host: a second SDL window on the second display when
-      there is one (Thor / Retroid Duo on Armada, a second monitor), the companion drawn into it at its own size, the game
-      in the first; a DS game's touch screen there instead (as Android's DS bottom screen). SWAP SCREENS / SINGLE SCREEN
-      then mean what they mean on Android. Needs a device: the Thor on Armada.
+- [x] **The companion on a second screen** (GitLab #14; linux-ui-parity.md's phase 6 moved here; 2026-12-17, from Gustavo
+      Campos Padua's branch): a second window on the second display, or one window split over both panels (BananaOS), a DS
+      game's touch screen there, SWAP SCREENS / SINGLE SCREEN, the game list's second page. `linux/README.md`'s "Two
+      screens". Checked headless, and under Sway with two outputs and ROCKNIX's window rule.
+  - [ ] Try it on devices: the RG DS Plus (BananaOS, PortMaster), the RG DS on ROCKNIX, the Thor on ArmadaOS.
+  - [x] ArmadaOS's Game Mode: gamescope keeps the lower panel to itself, so the host asks it for a DRM lease
+        (`linux/second_panel.c`, 2026-12-17). Checked against a stand-in gamescope and kernel only, not on a device.
+        The design is under [the lower panel in ArmadaOS's Game Mode](#the-lower-panel-in-armadaoss-game-mode).
+  - [ ] Try that on a Thor with ArmadaOS (the two players of GitLab #14).
+  - [ ] Show the companion as a window of ArmadaOS's lower session instead, which its developers prefer to a lease (same
+        section, "The other way").
+  - [ ] HIDE BATTLE MENU while the companion is on the second screen, as on Android.
 - [ ] **Switch speed and sound** (switch-port.md's step 9): ask the three reporters for a `test-runs.txt` run
       (switch.md) and read their `test-results`; GB / GBC too, which run on mGBA's GB core and shouldn't be slow, so
       look at pacing and the audio queue first.
@@ -595,3 +602,61 @@ Wii and PC fan games (the desktop has GameCube through Dolphin's core; Wii and P
 too), co-op and cloud's default (off on Android), Android hardware rows (FOLD LAYOUT, TABLETOP CONTROLS, DS CPU BOOST's
 DSi clock is melonDS's and could come later), RAOfflineProxy (an Android app), the 3DS homebrew and iOS (their own docs:
 3ds/README.md, iosApp/README.md), macOS (GitLab #16: a build of the same host, a plan of its own).
+
+## The lower panel in ArmadaOS's Game Mode
+
+Read in ArmadaOS's own source (github.com/armada-os `armada` and `armada-packages`) in December 2026. Nothing here has
+run on a device of ours.
+
+**What ArmadaOS does.** Game Mode is gamescope on the upper panel. It shows one window on one panel, so the host's second
+window never reaches the lower one. At its start gamescope is told the lower connector and its touch screen
+(`--lease-connector`, `--ignore-touch-device`): it sets that connector, one CRTC and one plane aside as a DRM lease and
+hands it to one program at a time, in two ways:
+
+1. The Wayland protocol `wp_drm_lease_device_v1`, on the main gamescope's socket (`GAMESCOPE_WAYLAND_DISPLAY`).
+2. A Unix socket of its own (`/tmp/gamescope-lease.sock`), which its second gamescope uses.
+
+A second gamescope runs on the lower panel all through Game Mode (images from October 2026): Plasma Mobile when Bottom
+Screen is on in Armada Control, else the panel off. It steps aside while a program holds the lease from 1 and comes back
+when that program's connection closes, so a crash gives the panel back as well. It refuses while its own screen is
+animating (armada#1131), so one refusal doesn't mean no.
+
+Touches: gamescope drops the lower touch screen's. Whoever has the panel reads `/dev/input/event*` itself. The device is
+named `bottom_touchscreen` on every two-screen device ArmadaOS has (Thor, Thor Lite, Pocket DS, Retroid Pocket Duo, Duo
+Lite Plus), the player's account may read it, and it reports in the panel's own coordinates, before any turning.
+
+**What the host does** (`linux/second_panel.c`, its own file; `main.c` calls six functions):
+
+- *Asking.* `dual_detect()` asks once, only where `GAMESCOPE_WAYLAND_DISPLAY` is set, whether gamescope lends a built-in
+  connector (DSI, eDP, LVDS, DPI: a TV or a headset on offer is somebody else's). The Steam Deck's gamescope offers none
+  and nothing changes there. The lease is asked for when the second screen opens, for up to 1.5 s, then every 3 s from
+  the frame loop, six times in all. SINGLE SCREEN gives the panel back.
+- *No libraries.* The few Wayland messages are written by hand and the kernel's mode setting calls are made directly, so
+  the program needs neither libwayland nor libdrm, not even with `dlopen`. A toolchain without the kernel's headers
+  builds it without the panel.
+- *The picture.* The second screen is drawn by SDL's software renderer into memory, turned to the panel's way ("panel
+  orientation": the Thor's lower panel lies on its side) and copied into one of two plain buffers, flipped in step with
+  the panel. Nothing in the game's loop waits for it: a picture that comes while a flip is under way waits for the next
+  frame. With SWAP SCREENS the game itself is drawn this way, slower than on the GPU.
+- *Touches* go into the same path as the second window's. The newest finger wins, because the Thor's driver can keep a
+  finger that has gone.
+- *Going wrong.* Refused, taken back or a call that fails: one screen, with the companion over the game, and the game goes
+  on. A panel that can't be drawn to for a while (sleep) is set up again with its mode, once a second.
+- *Overrides*: `POCKET_DUAL_SCREEN=0` never asks, `POCKET_SECOND_TURN=0|90|180|270`, `POCKET_SECOND_TOUCH=<device file, or
+  part of its name or /sys path>`.
+
+**What it can't do**: Steam's Night Mode doesn't reach a leased panel (armada#844, #1042), and neither does Steam turning
+the screens off when nobody plays.
+
+**The other way.** The lower session is a gamescope too (`gamescope-secondary` in `XDG_RUNTIME_DIR`), and a window opened
+there shows on the lower panel with its touches, rotation and Night Mode done by the system. ArmadaOS's developers say
+apps should do that and that the lease is meant for VR (armada#1042). The host would need a second video connection:
+SDL2 has one per process, so either a small helper process that shows a shared picture and sends touches back, or a Wayland
+client of our own. It also only works on images since October 2026 and while that session runs. The lease came first
+because other emulators already use it on real Thors; if players report trouble with it, this is the next step, and the
+helper could take over `second_panel.h` as it is.
+
+**How it's tested.** `linux-second-panel-test` (`test_second_panel.py`) plays gamescope on a Unix socket and preloads a
+stand-in kernel (`test_panel_shim.c`) into the real program: the picture on the panel against the one drawn in all four
+directions, touches, SWAP SCREENS, SINGLE SCREEN, a refusal, the panel taken back, the panel asleep, and a gamescope that
+lends nothing.
