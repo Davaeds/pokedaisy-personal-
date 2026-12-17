@@ -94,6 +94,7 @@ gen-check: ## The generators' --check, all but gen_gamedata.py (fast; test-quick
 	python3 scripts/check_azahar_patch.py
 	python3 scripts/check_dolphin_patch.py
 	python3 scripts/check_vita_copies.py
+	python3 vita/tools/gen_flight_ports.py --check
 
 test: ## All JVM unit tests, Paparazzi renders included (CLAUDE.md: agents ask first)
 	./gradlew $(UNIT_TESTS)

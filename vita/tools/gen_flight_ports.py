@@ -2,11 +2,11 @@
 """FREE FLIGHT's words for the retail games the C configs carry none for: vita/host/pd_flight_ports_gen.h.
 
 The app flies English FireRed rev 0 and Ruby / Sapphire rev 0 (its FIELD_ITEMS_PORTS entries name FLIGHT_FIRERED_REV0,
-FLIGHT_RUBY and FLIGHT_SAPPHIRE), but gamedata's ported records for them (FIELD_ITEMS_PORTS_BPRE0 / AXVE0 / AXPE0) have
+and FLIGHT_RUBY / FLIGHT_SAPPHIRE with rev 0's own addresses over them: those records are rev 1 / 2's), but gamedata's ported records for them (FIELD_ITEMS_PORTS_BPRE0 / AXVE0 / AXPE0) have
 no `flight`, so 3ds/core/pd_configs_gen.h gives those configs no flight words and flight_supported turns them away. The
 Vita fills them in on its own side (pd_flight_ports.c) without changing gamedata/ or 3ds/: this runs gamedata's own
-generator (scripts/gen_gamedata.py) in memory over the records with the three `flight` lines added, and keeps each of
-the three configs' flight fields. Nothing outside this file's output is written.
+generator (scripts/gen_gamedata.py) in memory over the records with the three `flight` lines added (the addresses a port
+changes read from the app's FieldItemsPortsGen.kt), and keeps each of the three configs' flight fields. Nothing outside this file's output is written.
 
     python3 -I vita/tools/gen_flight_ports.py           # rewrite the header
     python3 -I vita/tools/gen_flight_ports.py --check   # fails if it's stale (gamedata changed under it)
@@ -20,6 +20,8 @@ import tempfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "vita", "host", "pd_flight_ports_gen.h")
+PORTS_KT = os.path.join(ROOT, "shared", "src", "commonMain", "kotlin", "com", "pokedaisy", "app", "companion", "data",
+                        "FieldItemsPortsGen.kt")
 # (the C config's name, its ROM header code and revision, the ported field-item record, the app's flight record)
 PORTS = [
     ("FIRERED_REV0", "BPRE", 0, "FIELD_ITEMS_PORTS_BPRE0", "FLIGHT_FIRERED_REV0"),
@@ -35,19 +37,38 @@ def load_generator():
     return gg
 
 
+def app_overrides(key, flight):
+    """What the app's port [key] (a FieldItemsPortsGen.kt entry: "AXVE0") changes of [flight], as TOML lines."""
+    text = open(PORTS_KT, encoding="utf-8").read()
+    start = text.find(f'    "{key}" to FieldItemFns(')
+    if start < 0:
+        sys.exit(f"gen_flight_ports: {key} isn't in {os.path.basename(PORTS_KT)}")
+    entry = text[start:text.index("\n    ),", start)]
+    m = re.search(r"\bflight = (\w+)(\.copy\((.*?)\n        \))?,", entry, re.S)
+    if not m or m.group(1) != flight:
+        sys.exit(f"gen_flight_ports: the app's {key} doesn't fly with {flight}")
+    body = re.sub(r"\b(0x[0-9A-Fa-f]+|\d+)L\b", r"\1", m.group(3) or "")
+    return [f"{name} = " + (f"[{items}]" if items else value)
+            for name, value, items in re.findall(r"(\w+) = (?:(0x[0-9A-Fa-f]+|\d+)|listOf\(([^)]*)\))", body)]
+
+
 def records_with_flight(gg, tmp):
     """A copy of gamedata/gen3/records/ in [tmp] whose ported records name their flight, as the app's do."""
     for name in os.listdir(gg.RECORDS):
         shutil.copy(os.path.join(gg.RECORDS, name), tmp)
     path = os.path.join(tmp, "ported.toml")
     text = open(path, encoding="utf-8").read()
-    for _, _, _, record, flight in PORTS:
+    for _, code, rev, record, flight in PORTS:
         start = text.index(f"[record.{record}]\n")
         end = text.find("\n[", start + 1)
         end = len(text) if end < 0 else end
         block = text[start:end]
         if re.search(r"^flight\s*=", block, re.M):
             continue  # gamedata has it now: nothing for the Vita to add (and this header can go)
+        changed = app_overrides(f"{code}{rev}", flight)
+        if changed:
+            base, flight = flight, f"{record}_FLIGHT"
+            text += f"\n[record.{flight}]\nschema = 'gen3_flight'\nbase = '{base}'\nkotlin = false\n" + "\n".join(changed) + "\n"
         fly = re.search(r"^fly = .*\n", block, re.M)
         cut = start + (fly.end() if fly else len(block.rstrip("\n")) + 1)
         text = text[:cut] + f"flight = '{flight}'\n" + text[cut:]
