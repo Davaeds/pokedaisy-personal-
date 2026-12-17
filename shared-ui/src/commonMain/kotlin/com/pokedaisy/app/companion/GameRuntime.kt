@@ -76,9 +76,9 @@ class GameRuntime(
         return owner
     }
 
-    fun bindShiny(core: GameCalls, debug: Boolean, changed: () -> Unit = {}): GameShinyOdds {
+    fun bindShiny(core: GameCalls, changed: () -> Unit = {}): GameShinyOdds {
         shinyOwner.value?.let { return it }
-        val owner = GameShinyOdds(prefs, core, debug,
+        val owner = GameShinyOdds(prefs, core,
             { !closed.value && optionsAllowed() && !blocked && telemetry.snapshot.value.blocked == null }, changed)
         if (!shinyOwner.compareAndSet(null, owner)) { owner.close(); return shinyOwner.value!! }
         if (closed.value) owner.close()

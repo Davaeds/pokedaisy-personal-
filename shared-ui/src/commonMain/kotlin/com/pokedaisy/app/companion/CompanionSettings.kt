@@ -223,7 +223,7 @@ interface CompanionSettings : StoredCompanionSettings {
     val nuzlocke: Boolean get() = false
     fun setNuzlocke(on: Boolean) {}
     /** SHINY ODDS: a wild foe is shiny 1 in [shinyOdds] - see [com.pokedaisy.app.Prefs.shinyOdds]; [shinyOddsChoices] the
-     * pick-list's (a debug build's has 1 in 4 and 1 in 1); [shinyOddsSupported]: a version the Poller knows by
+     * pick-list's; [shinyOddsSupported]: a version the Poller knows by
      * its hash ([com.pokedaisy.app.companion.data.ShinyOdds.targetFor]). */
     val shinyOdds: Int get() = com.pokedaisy.app.companion.data.ShinyOdds.NORMAL
     fun setShinyOdds(odds: Int) {}

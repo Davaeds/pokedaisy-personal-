@@ -1176,7 +1176,7 @@ private fun homeRows(
         // gift as it lands in the party (ShinyOdds.kt; the versions it knows by hash).
         SettingRow(
             tk("SHINY ODDS"), if (s.shinyOddsSupported) shinyOddsLabel(s.shinyOdds) else tk("N/A"), setting = SharedSetting.SHINY_ODDS,
-            enabled = s.shinyOddsSupported, labelBadge = s.shinyOddsBadge,
+            enabled = s.shinyOddsSupported, labelBadge = s.shinyOddsBadge ?: NewFeatures.badge(NewFeatures.MORE_SHINY_ODDS),
         ) {
             if (s.shinyOddsSupported) {
                 val odds = s.shinyOddsChoices

@@ -2391,7 +2391,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         override fun setShinyOdds(odds: Int) {
             if (::engine.isInitialized) engine.shiny.setOdds(odds)
         }
-        override val shinyOddsChoices get() = com.pokedaisy.app.companion.data.ShinyOdds.choices(BuildConfig.DEBUG)
+        override val shinyOddsChoices get() = com.pokedaisy.app.companion.data.ShinyOdds.CHOICES
         override val shinyOddsSupported get() = ::engine.isInitialized && engine.shiny.supported
         override val playerLookSupported get() = lookSession.supported
         override val playerLooks get() = lookSession.choices

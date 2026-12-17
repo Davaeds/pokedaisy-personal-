@@ -759,7 +759,7 @@ object PokeDaisyHost {
             restoreOptionPatchesOnClose = false,
             applyTint = PkApiCore::setTint).also { p ->
             currentRuntime = p
-            p.bindShiny(PkApiCore, kotlin.native.Platform.isDebugBinary)
+            p.bindShiny(PkApiCore)
             val currentSettings = settings!!
             syncDsOptions = {
                 if (nds) {

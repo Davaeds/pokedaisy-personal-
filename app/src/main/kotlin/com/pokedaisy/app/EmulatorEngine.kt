@@ -192,7 +192,7 @@ class EmulatorEngine(
     /** Desired option state for the loaded game. */
     val gameOptions get() = playback.options
     @Volatile var onShinyChanged: () -> Unit = {}
-    val shiny by lazy { playback.bindShiny(gameCalls, BuildConfig.DEBUG) { onShinyChanged() } }
+    val shiny by lazy { playback.bindShiny(gameCalls) { onShinyChanged() } }
 
     private val playerLook = com.pokedaisy.app.companion.GamePlayerLook(
         object : com.pokedaisy.app.game.PlayerLookCore {
