@@ -5199,14 +5199,22 @@ static void pacing_check(double frameMs) {
   sum = 0;
   count = 0;
 }
-/* POCKET_PERF=1: every 5 s, how the frames went. */
+/* POCKET_PERF=1: every 5 s, how the frames went. On the Switch always for a DS game (its log is the testers' host log), with
+ * how the DS game started (dsModeName): DS games ran slow there and the logs couldn't say why. */
 static double emuMs;
+static const char *dsModeName; // the Switch's DS start: "recompiler with fast memory" ..., null elsewhere
 static void perf_frame(uint64_t start, double hz) {
-  static int on = -1, n, late;
+  static int env = -1, n, late;
+  static long frames;
   static double sum, worst, presents, emus;
   static uint64_t windowStart;
-  if (on < 0)
-    on = getenv("POCKET_PERF") != NULL;
+  if (env < 0)
+    env = getenv("POCKET_PERF") != NULL;
+#ifdef PD_SWITCH
+  const bool on = env || coreIsDs;
+#else
+  const bool on = env;
+#endif
   if (!on && !pd_test_run_active())
     return;
   uint64_t end = SDL_GetPerformanceCounter(), f = SDL_GetPerformanceFrequency();
@@ -5219,6 +5227,7 @@ static void perf_frame(uint64_t start, double hz) {
   if (!windowStart)
     windowStart = end;
   n++;
+  frames += ffSpeedNow;
   sum += work;
   presents += presentMs;
   emus += emuMs;
@@ -5226,17 +5235,20 @@ static void perf_frame(uint64_t start, double hz) {
   worst = work > worst ? work : worst;
   late += work > 1000.0 / hz;
   if (end - windowStart >= 5 * f) {
+    const double secs = (double)(end - windowStart) / f;
     fprintf(stderr,
-            "perf: %d frames in %.1f s, core %.2f ms, work %.2f ms avg (%.2f in present) / %.2f worst, %d late, "
-            "screen %d Hz, %s, audio queued %u B\n",
-            n, (double)(end - windowStart) / f, emus / n, sum / n, presents / n, worst, late, screenHz,
-            vsyncPaced ? "paced by the screen" : "paced by the timer", audio ? SDL_GetQueuedAudioSize(audio) : 0);
+            "perf: %d frames in %.1f s (game %.1f fps%s), core %.2f ms, work %.2f ms avg (%.2f in present) / %.2f worst, "
+            "%d late, screen %d Hz, %s, audio queued %u B%s%s\n",
+            n, secs, frames / secs, ffNow ? ", FF" : "", emus / n, sum / n, presents / n, worst, late, screenHz,
+            vsyncPaced ? "paced by the screen" : "paced by the timer", audio ? SDL_GetQueuedAudioSize(audio) : 0,
+            coreIsDs && dsModeName ? ", DS " : "", coreIsDs && dsModeName ? dsModeName : "");
     if (rewindWindowMs > 0) {
       fprintf(stderr, "perf: rewind %.2f ms a frame (%d states, %.1f MB, one every %d frames)\n", rewindWindowMs / n,
               rewindCount, rewindBytes / 1048576.0, rewindEvery);
       rewindWindowMs = 0;
     }
     n = late = 0;
+    frames = 0;
     sum = worst = presents = emus = 0;
     windowStart = end;
   }
@@ -5889,6 +5901,8 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   // start went (switch_host.c's marker) or L held says.
   if (coreName && !strcmp(coreName, "pokedaisy_ds_libretro" PD_CORE_EXT)) {
     const enum pd_switch_ds_mode mode = pd_switch_ds_mode(root);
+    dsModeName = mode == PD_DS_INTERPRETER ? "without the recompiler"
+                 : mode == PD_DS_RECOMPILER ? "recompiler without fast memory" : "recompiler with fast memory";
     if (mode == PD_DS_INTERPRETER)
       coreName = "pokedaisy_ds_interp_libretro" PD_CORE_EXT;
     else if (mode == PD_DS_RECOMPILER)
@@ -7036,8 +7050,13 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     int slowEvery = 1;
     if (ff) {
       double cost = emuMs > 0 ? emuMs : 4;
-      runs = hostSet.ffSpeed ? hostSet.ffSpeed : (int)(800.0 / hz / cost);
-      runs = runs < 2 ? 2 : runs > 30 ? 30 : runs;
+      // As many frames as fit in a refresh (MAX: 80% of it), the FF SPEED asked for at most. A game whose one frame
+      // already fills a refresh (a DS game on the Switch) gets no second one: run anyway, it went no faster, its
+      // picture came half as often and its sound kept every other sample, so FF felt slower (Discord, 1.7.2-beta.2).
+      const int fit = (int)(1000.0 / hz / cost), fitMax = (int)(800.0 / hz / cost);
+      const int two = fit < 2 ? fit : 2; // MAX still takes two whenever two fill a refresh (a 2x, as before)
+      runs = hostSet.ffSpeed ? (hostSet.ffSpeed < fit ? hostSet.ffSpeed : fit) : fitMax > two ? fitMax : two;
+      runs = runs < 1 ? 1 : runs > 30 ? 30 : runs;
       speedAccum = 0;
     } else {
       // GAME SPEED (the DS core's row, and the GBA / Game Boy core's where it says SCENE SPEEDS work), or the scene's.
