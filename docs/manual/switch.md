@@ -65,9 +65,14 @@ DS games start the fast way. If one didn't get going the last time, the next sta
 itself, and if that one didn't either, the slowest way once. Hold `L` while a DS game starts to choose the slowest way
 yourself.
 
-While a DS game runs, the console runs at its boost speed, the one it uses itself while a game loads, and goes back
-when the game ends. It makes DS games smoother and uses more battery. To turn it off, put `switch_boost=0` on a line
-of its own in `switch/pokedaisy/DATA/host.ini`.
+While a DS game runs, the console runs at its boost speed, the one it uses itself while a game loads (and in handheld
+mode its graphics chip at its top handheld speed), and goes back when the game ends. It makes DS games smoother and
+uses more battery. To turn it off, put `switch_boost=0` on a line of its own in `switch/pokedaisy/DATA/host.ini`.
+
+`DS RESOLUTION` (the companion's SETTINGS) draws a DS game's 3D on the Switch's graphics chip, sharper than the DS
+could, from `2x` up. On the Switch it's new and still being tried: if a game ever fails to get going with it, the next
+start draws the 3D the usual way again and the row reads N/A until the next version of PokeDaisy. `ORIGINAL` is the
+usual way.
 
 Games' clocks (day and night, berries) follow the console's own date, time and time zone.
 
