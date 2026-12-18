@@ -180,6 +180,10 @@ HACKS = [
     dict(name="Rhythm v1.6.0", sha1="6df2b5dcf6bcea936c643929146b336246c4a210", family="FR", mapped=True,
          save="rhythm_v1_6_0", boot_file="rhythm_v1_6_0.txt",
          a=dict(MAP_GROUPS=0x083526A8, OBJ_GFX_INFO=0, OBJ_PALETTES=0, OBJ_FACING=0, ELEVATION_PRIO=0, **CFRU_FLAGS)),
+    # Rhythm v1.7.1: v1.6.0's code and RAM (its hooks moved, its tables at v1.6.0's addresses), v1.4.0's save as v1.6.0 does.
+    dict(name="Rhythm v1.7.1", sha1="34d5478fd6d91e3081b7d46bfbbb7b68f47a10a0", family="FR", mapped=True,
+         save="rhythm_v1_7_1", boot_file="rhythm_v1_7_1.txt",
+         a=dict(MAP_GROUPS=0x083526A8, OBJ_GFX_INFO=0, OBJ_PALETTES=0, OBJ_FACING=0, ELEVATION_PRIO=0, **CFRU_FLAGS)),
     dict(name="Oops All Eevees v1.3.2", sha1="4234507f92101a322aa5c0518a6aa1f1fe807832", family="FR", mapped=True,
          save="oops_all_eevees", boot_file="oops_all_eevees.txt",
          a=dict(MAP_GROUPS=0x083526A8, OBJ_GFX_INFO=0, OBJ_PALETTES=0, OBJ_FACING=0, ELEVATION_PRIO=0, **CFRU_FLAGS)),

@@ -577,7 +577,8 @@ class TelemetrySampler {
             soulGoldV12 = base === NATIVE_SOULGOLD_V1_2 || base === NATIVE_SOULGOLD_V1_2B || base === NATIVE_SOULGOLD_V1_2C ||
                 base === NATIVE_SOULGOLD_V1_2_1 || base === NATIVE_SOULGOLD_V1_2_DE_ALPHA1
             amethystV141 = base === NATIVE_AMETHYST_V1_4_1 || base === NATIVE_AMETHYST_V1_4_3
-            rhythmV160 = base === NATIVE_RHYTHM_V1_6_0
+            rhythmV160 = base === NATIVE_RHYTHM_V1_6_0 || base === NATIVE_RHYTHM_V1_7_1
+            rhythmV171 = base === NATIVE_RHYTHM_V1_7_1
             eliteRedux265_3 = base === NATIVE_ELITE_REDUX_V2_65_3B
             eliteRedux265_5 = base === NATIVE_ELITE_REDUX_V2_65_5_2B
             monomythV1_2 = base === NATIVE_MONOMYTH_V1_2
@@ -911,6 +912,7 @@ class TelemetrySampler {
                 GS_CHRONICLES_V2_7_6_SHA1 -> { kind = GameKind.GS_CHRONICLES; nativeCfg = NATIVE_GS_CHRONICLES }
                 RHYTHM_V1_4_0_SHA1 -> { kind = GameKind.RHYTHM; nativeCfg = NATIVE_RHYTHM; ramVerified = true }
                 RHYTHM_V1_6_0_SHA1 -> { kind = GameKind.RHYTHM; nativeCfg = NATIVE_RHYTHM_V1_6_0; ramVerified = true }
+                RHYTHM_V1_7_1_SHA1 -> { kind = GameKind.RHYTHM; nativeCfg = NATIVE_RHYTHM_V1_7_1; ramVerified = true }
                 OOPS_ALL_EEVEES_V1_3_2_SHA1 -> { kind = GameKind.OOPS_ALL_EEVEES; nativeCfg = NATIVE_OOPS_ALL_EEVEES; ramVerified = true }
                 SUPER_DARK_WORSHIP_V2_0_3_EN_SHA1 -> { kind = GameKind.SUPER_DARK_WORSHIP; nativeCfg = NATIVE_SUPER_DARK_WORSHIP; ramVerified = true }
                 AZOTH_BETA_33_EN_SHA1 -> { kind = GameKind.AZOTH; nativeCfg = NATIVE_AZOTH; ramVerified = true }
@@ -1762,6 +1764,9 @@ class TelemetrySampler {
         const val RHYTHM_V1_4_0_SHA1 = "b0d6b91356ee4d4c8f8c70020fe0352c391a12e2"
         // v1.6.0: v1.4.0's RAM and most tables (NATIVE_RHYTHM_V1_6_0, rhythmV160).
         const val RHYTHM_V1_6_0_SHA1 = "6df2b5dcf6bcea936c643929146b336246c4a210"
+        // v1.7.1: v1.6.0's RAM and tables but two new items, four renamed map sections and its own quest lists
+        // (NATIVE_RHYTHM_V1_7_1, rhythmV171).
+        const val RHYTHM_V1_7_1_SHA1 = "34d5478fd6d91e3081b7d46bfbbb7b68f47a10a0"
 
         // Pokémon Generation 3 Evolved (the author's BPS over FireRed 1.0): pokeemerald-expansion 1.16.3's FireRed build, 32 MB.
         // v1.0.17 is the same RAM, its ROM tables a little lower (NATIVE_GEN3_EVOLVED_V1_0_17).
@@ -2079,7 +2084,7 @@ class TelemetrySampler {
             FIRERED_ROCKET_EDITION_UNVERSIONED_SHA1, ASH_GRAY_V4_5_3_SHA1, ASH_GRAY_FORK_BUG_FIX_V1_0_SHA1,
             GHOST_GREY_V1_0_1_SHA1, GHOST_GREY_V1_0_2_SHA1, GHOST_GREY_V1_0_4_SHA1,
             LETS_GO_PIKACHU_UNVERSIONED_SHA1, LETS_GO_PIKACHU_TRANSLATION_ONLY_UNVERSIONED_SHA1, CLOVER_V1_3_3_SHA1,
-            ELYSIUM_V2_5_0_A_SHA1, ELYSIUM_V2_5_0_B_SHA1, CRYSTAL_ADVANCE_REDUX_22_11_25_UNVERSIONED_SHA1, RHYTHM_V1_4_0_SHA1, RHYTHM_V1_6_0_SHA1, OOPS_ALL_EEVEES_V1_3_2_SHA1, SUPER_DARK_WORSHIP_V2_0_3_EN_SHA1,
+            ELYSIUM_V2_5_0_A_SHA1, ELYSIUM_V2_5_0_B_SHA1, CRYSTAL_ADVANCE_REDUX_22_11_25_UNVERSIONED_SHA1, RHYTHM_V1_4_0_SHA1, RHYTHM_V1_6_0_SHA1, RHYTHM_V1_7_1_SHA1, OOPS_ALL_EEVEES_V1_3_2_SHA1, SUPER_DARK_WORSHIP_V2_0_3_EN_SHA1,
             FRLG_PLUS_V1_5_1_SHA1, AZOTH_BETA_33_EN_SHA1,
             GEN3_EVOLVED_V1_0_0_SHA1, GEN3_EVOLVED_V1_0_22_SHA1, GEN3_EVOLVED_V1_0_17_SHA1, GEN3_EVOLVED_V1_0_26_SHA1, GEN3_EVOLVED_V1_1_6_SHA1, GEN3_EVOLVED_V1_1_7_SHA1, JOURNEY_V1_0_3_SHA1, JOURNEY_V1_0_4_SHA1, HOMESTEAD_V1_0_1_SHA1, SUPER_EMERALD_V1_8_SHA1,
             LETS_GO_EEVEE_UNVERSIONED_SHA1, LETS_GO_EEVEE_TRANSLATION_ONLY_UNVERSIONED_SHA1,

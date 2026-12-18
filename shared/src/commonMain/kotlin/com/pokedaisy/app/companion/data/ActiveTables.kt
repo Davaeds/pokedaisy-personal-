@@ -493,6 +493,11 @@ private inline val rhythm get() = activeGame == GameKind.RHYTHM
  * (a few form slots reused). Set with [activeGame] by the Poller. */
 @Volatile
 var rhythmV160 = false
+
+/** Rhythm v1.7.1 is running ([NATIVE_RHYTHM_V1_7_1], with [rhythmV160] also set: v1.6.0's species, types and gender
+ * ratios): its own item names (two new items) and map section names (four renamed). Set with [activeGame] by the Poller. */
+@Volatile
+var rhythmV171 = false
 // Pokémon Oops All Eevees!: Kanto on CFRU, every species an Eevee form (gen_cfru_tables.py oops_all_eevees).
 private inline val oopsAllEevees get() = activeGame == GameKind.OOPS_ALL_EEVEES
 private inline val superDarkWorship get() = activeGame == GameKind.SUPER_DARK_WORSHIP
@@ -714,6 +719,7 @@ private val activeItemNamesBase: Map<Int, String> get() = localText?.items ?: wh
     orangeIslands -> itemNamesOrangeIslands
     swordShield -> itemNamesSwordShield
     gsChronicles -> itemNamesGsChronicles
+    rhythm && rhythmV171 -> itemNamesRhythmV171
     rhythm -> itemNamesRhythm
     oopsAllEevees -> itemNamesOopsAllEevees
     superDarkWorship -> itemNamesSuperDarkWorship
@@ -936,6 +942,7 @@ private val activeMapSecDataBase: Map<Int, MapSecInfo> get() = localText?.mapSec
     swordShield -> mapSecDataSwordShield
     // Johto and Kanto, renamed in place over FireRed's sections; its map is drawn from the ROM (RomRegionMap).
     gsChronicles -> mapSecDataGsChronicles
+    rhythm && rhythmV171 -> mapSecDataRhythmV171
     rhythm -> mapSecDataRhythm
     oopsAllEevees -> mapSecDataOopsAllEevees
     superDarkWorship -> mapSecDataSuperDarkWorship

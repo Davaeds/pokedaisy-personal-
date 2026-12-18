@@ -1516,6 +1516,19 @@ metatileMask = 0x3FF
 hiddenFlagBase = 1000
 hiddenIdWide = false
 
+[rom.10c520b8]
+name = "Pokemon Rhythm (v1.7.1).gba"
+mapGroups = 0x083526A8
+mapGroupSizes = [123, 127, 60, 127, 13, 6, 8, 10, 6, 8, 20, 12, 8, 2, 15, 4, 2, 2, 2, 1, 12, 2, 2, 3, 2, 3, 2, 1, 29, 1, 1, 7, 5, 5, 8, 9, 5, 5, 1, 1, 1, 2, 1]
+primaryTiles = 640
+primaryMetatiles = 640
+primaryPalettes = 7
+floorNumOff = 26
+metatileSize = 16
+metatileMask = 0x3FF
+hiddenFlagBase = 1000
+hiddenIdWide = false
+
 [rom.fde50ad2]
 name = "Pokemon Royal Sapphire (v1.7).gba"
 mapGroups = 0x08308530

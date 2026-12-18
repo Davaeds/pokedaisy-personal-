@@ -281,7 +281,9 @@ object MissionLogs {
     private fun rom(c: MemoryReader, t: MissionTable): Rom? {
         val stride = when (t.layout) { LAYOUT_QUEST_MENU -> QUEST_RECORD; LAYOUT_FLAG_QUESTS -> t.recordStride; else -> 4 }
         val head = runCatching { c.readCoreMemory(t.table, t.maxCount * stride) }.getOrNull() ?: return null
-        val id = head.contentHashCode().toLong() shl 32 or (t.table and 0xFFFFFFFFL)
+        // The table's own fields count too: Rhythm v1.6.0 and v1.7.1 share their first list byte for byte, but not the
+        // others (moreTables / moreCounts), and one build's records were handed to the other.
+        val id = (head.contentHashCode() * 31 + t.hashCode()).toLong() shl 32 or (t.table and 0xFFFFFFFFL)
         roms[id]?.let { return it }
         val made = runCatching {
             when (t.layout) {

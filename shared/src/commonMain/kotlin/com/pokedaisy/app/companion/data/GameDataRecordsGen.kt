@@ -3050,6 +3050,27 @@ val MISSIONS_RHYTHM: MissionTable by lazy {
     )
 }
 
+// Pokemon Rhythm (v1.7.1).gba: 86 quests.
+val MISSIONS_RHYTHM_V1_7_1: MissionTable by lazy {
+    MissionTable(
+        table = 0x0875E080L,
+        maxCount = 37,
+        layout = 2,
+        flagsAddr = 0x0203B174L,
+        flagsFirst = 0x900,
+        flagsCount = 0x1000,
+        lowFlagsOff = 0xEE0L,
+        recordStride = 20,
+        nameOff = 8,
+        textOff = 12,
+        unlockOff = 0,
+        doneOff = 2,
+        moreTables = listOf(0x087E8AC0L, 0x08E47F4CL),
+        moreCounts = listOf(37, 12),
+        categoryNames = listOf(0x09E454F6L, 0x0875F340L, 0x087F3780L),
+    )
+}
+
 // ---- gamedata/gen3/records/missions_quest_menu.toml ----
 
 // Pokemon Lazarus (v2.0).gba: 68 quests.

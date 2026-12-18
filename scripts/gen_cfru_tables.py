@@ -155,6 +155,26 @@ GAMES = {
                     items={1: "Master Ball", 13: "Potion", 802: "Hisui Rock"},
                     mapsecs={0x58: "Notewood Town", 0x59: "Tremora Town"}),
     ),
+    # Pokemon Rhythm v1.7.1 (sha1 34d5478f...): every table at v1.6.0's addresses (the same literal-pool slots), its species
+    # names, types, gender ratios and moves v1.6.0's word for word (the generator's output compared); two new items (743 / 744,
+    # v1.6.0's free slots) and four map sections renamed, so only those two files are its own (`rhythmV171`).
+    "rhythm_v1_7_1": dict(
+        suffix="RhythmV171",
+        label="Pokemon Rhythm v1.7.1",
+        only={"ItemNames", "MapSecData"},
+        sha1="34d5478fd6d91e3081b7d46bfbbb7b68f47a10a0",
+        species_names=0x09E78D00, species_max=1600,
+        base_stats=0x09E8AC00,
+        move_names=0x08DF7384, move_name_len=13, battle_moves=0x08DF4540, moves_max=895,
+        items=0x09E486C0, items_max=805,
+        gender=True,
+        map_names=0x089B9C00,
+        checks=dict(species={1: "Bulbasaur", 25: "Pikachu", 151: "Mew", 1514: "Alcremie"},
+                    types={1: (12, 3), 4: (10, 10)},
+                    moves={33: ("Tackle", 0, 40), 7: ("Fire Punch", 10, 75)},
+                    items={1: "Master Ball", 13: "Potion", 743: "Shrink Candy", 744: "Op. Medal", 802: "Hisui Rock"},
+                    mapsecs={0x58: "Notewood Town", 0x59: "Tremora Town"}),
+    ),
     # Pokemon Oops All Eevees! v1.3.2 Alpha (kddao16; the author's BPS over FireRed 1.0): Kanto on CFRU with DPE, every species an
     # Eevee form. FireRed 1.0's literal pools: gSpeciesNames 0x096184C0 (to 1267), gBaseStats 0x099778E0, gMoveNames 0x094B3FD4
     # (13 bytes, to RAPID FLOW 895), gBattleMoves 0x094C1790, gItems 0x093C0000 (to 749; slots, since GAY SCARF's .itemId is 256,

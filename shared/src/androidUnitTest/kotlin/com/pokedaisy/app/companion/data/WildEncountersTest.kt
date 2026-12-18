@@ -99,6 +99,7 @@ class WildEncountersTest {
         "Pokemon Generation 3 Evolved (v1.1.7).gba" to 0L,
         "Pokemon Pisces (v1.5.4).gba" to 0x0203A080L,
         "Pokemon Rhythm (v1.4.0).gba" to 0x020386DCL,
+        "Pokemon Rhythm (v1.7.1).gba" to 0x020386DCL,
         "Pokemon Oops All Eevees (v1.3.2).gba" to 0x020386DCL,
         "Pokemon Super Dark Worship (v2.0.3) (English).gba" to 0x020386DCL,
         // Not found. Monomyth's StandardWildEncounter (0x080B3F58) has no switch (its WILD ENCOUNTERS patches the function

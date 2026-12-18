@@ -122,6 +122,7 @@ static const uint16_t SIZES_fba55dd8[] = {5, 130, 65, 66, 4, 6, 8, 10, 6, 8, 20,
 static const uint16_t SIZES_fc3eb738[] = {19, 58, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1};
 static const uint16_t SIZES_795b5af9[] = {122, 127, 60, 127, 13, 6, 8, 10, 6, 8, 20, 12, 8, 2, 15, 4, 2, 2, 2, 1, 2, 2, 2, 3, 2, 3, 2, 1, 6, 1, 1, 7, 5, 5, 8, 9, 5, 5, 1, 1, 1, 2, 1};
 static const uint16_t SIZES_09dacb65[] = {123, 127, 60, 127, 13, 6, 8, 10, 6, 8, 20, 12, 8, 2, 15, 4, 2, 2, 2, 1, 2, 2, 2, 3, 2, 3, 2, 1, 6, 1, 1, 7, 5, 5, 8, 9, 5, 5, 1, 1, 1, 2, 1};
+static const uint16_t SIZES_10c520b8[] = {123, 127, 60, 127, 13, 6, 8, 10, 6, 8, 20, 12, 8, 2, 15, 4, 2, 2, 2, 1, 12, 2, 2, 3, 2, 3, 2, 1, 29, 1, 1, 7, 5, 5, 8, 9, 5, 5, 1, 1, 1, 2, 1};
 static const uint16_t SIZES_fde50ad2[] = {54, 5, 5, 6, 7, 7, 8, 7, 7, 13, 8, 17, 10, 24, 13, 13, 14, 2, 2, 2, 3, 1, 1, 1, 86, 44, 12, 2, 1, 13, 1, 1, 3, 1};
 static const uint16_t SIZES_ba7394a6[] = {67, 6, 9, 6, 6, 36, 11, 14, 6, 6, 6, 5, 5, 7, 6, 9, 7, 18, 10, 12, 1, 9, 85, 69, 120, 46, 1, 0, 34};
 static const uint16_t SIZES_6abc86cf[] = {67, 6, 9, 6, 6, 36, 11, 14, 6, 6, 6, 5, 5, 7, 6, 9, 7, 18, 10, 12, 1, 9, 85, 69, 120, 46, 1, 0, 34};
@@ -273,6 +274,7 @@ const struct pd_area_tables pd_area_tables[] = {
     {0xfc3eb738u, 0x09316A58u, 0x00000000u, SIZES_fc3eb738, 35, {512, 512, 6}, {0, 0, 0}, -1, 24, 0x3FF, false, 0x00000000u, 500, true, false}, // Pokemon RecordKeepers (v1.2.1).gba
     {0x795b5af9u, 0x083526A8u, 0x00000000u, SIZES_795b5af9, 43, {640, 640, 7}, {0, 0, 0}, 26, 16, 0x3FF, false, 0x00000000u, 1000, false, false}, // Pokemon Rhythm (v1.4.0).gba
     {0x09dacb65u, 0x083526A8u, 0x00000000u, SIZES_09dacb65, 43, {640, 640, 7}, {0, 0, 0}, 26, 16, 0x3FF, false, 0x00000000u, 1000, false, false}, // Pokemon Rhythm (v1.6.0).gba
+    {0x10c520b8u, 0x083526A8u, 0x00000000u, SIZES_10c520b8, 43, {640, 640, 7}, {0, 0, 0}, 26, 16, 0x3FF, false, 0x00000000u, 1000, false, false}, // Pokemon Rhythm (v1.7.1).gba
     {0xfde50ad2u, 0x08308530u, 0x00000000u, SIZES_fde50ad2, 34, {512, 512, 6}, {0, 0, 0}, -1, 16, 0x3FF, false, 0x00000000u, -1, false, false}, // Pokemon Royal Sapphire (v1.7).gba
     {0xba7394a6u, 0x09587364u, 0x00000000u, SIZES_ba7394a6, 29, {640, 1024, 6}, {0, 0, 0}, -1, 24, 0x7FF, true, 0x00000000u, 500, true, false}, // Pokemon SoulGold (v1.1.4).gba
     {0x6abc86cfu, 0x09592590u, 0x00000000u, SIZES_6abc86cf, 29, {640, 1024, 6}, {0, 0, 0}, -1, 24, 0x7FF, true, 0x00000000u, 500, true, false}, // Pokemon SoulGold (v1.2) (Alt 1).gba

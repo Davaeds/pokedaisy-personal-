@@ -222,6 +222,7 @@ object GameTitleCatalog {
         "9e8256086f1e41ac137ccd895444e93ee3fc4132" to "Pokémon Crystal Advance Redux",
         "b0d6b91356ee4d4c8f8c70020fe0352c391a12e2" to "Pokémon Rhythm",
         "6df2b5dcf6bcea936c643929146b336246c4a210" to "Pokémon Rhythm",
+        "34d5478fd6d91e3081b7d46bfbbb7b68f47a10a0" to "Pokémon Rhythm",
         "4234507f92101a322aa5c0518a6aa1f1fe807832" to "Pokémon Oops All Eevees!",
         TelemetrySampler.SUPER_DARK_WORSHIP_V2_0_3_EN_SHA1 to "Pokémon Super Dark Worship",
         TelemetrySampler.AZOTH_BETA_33_EN_SHA1 to "Pokémon Azoth",

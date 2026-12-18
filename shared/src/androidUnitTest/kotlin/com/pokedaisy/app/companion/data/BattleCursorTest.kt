@@ -35,6 +35,7 @@ class BattleCursorTest {
             "lets_go_pikachu_battle" to NATIVE_LETS_GO_PIKACHU, "lets_go_eevee_battle" to NATIVE_LETS_GO_EEVEE,
             "clover_battle" to NATIVE_CLOVER, "elysium_a_battle" to NATIVE_ELYSIUM_A, "elysium_b_battle" to NATIVE_ELYSIUM_B,
             "rhythm_battle" to NATIVE_RHYTHM, "rhythm_v1_6_0_battle" to NATIVE_RHYTHM_V1_6_0,
+            "rhythm_v1_7_1_battle" to NATIVE_RHYTHM_V1_7_1,
             "oops_all_eevees_battle" to NATIVE_OOPS_ALL_EEVEES,
             "super_dark_worship_battle" to NATIVE_SUPER_DARK_WORSHIP, "frlg_plus_battle" to NATIVE_FRLG_PLUS,
             "pisces_battle" to NATIVE_PISCES, "azoth_battle" to NATIVE_AZOTH,

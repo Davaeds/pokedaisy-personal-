@@ -6380,6 +6380,17 @@ val NATIVE_RHYTHM = NATIVE_FIRERED_REV0.copy(
 // ratios, `rhythmV160`). Its battle cursors are FireRed's: a written move cell + A spent that move's PP (`rhythm_v1_6_0_battle`).
 val NATIVE_RHYTHM_V1_6_0 = NATIVE_RHYTHM.copy()
 
+// Pokémon Rhythm v1.7.1 (sha1 34d5478f…; Hackdex's xdelta over FireRed 1.0): v1.6.0's RAM (every RAM word its pools load is
+// v1.6.0's; GetFlagPointer(0x900) is still 0x0203B174, asked headless), and v1.4.0's save loads in it (a login reward and
+// "Day 2 of your journey awaits!" first: `rhythm_v1_7_1`). Every table at v1.6.0's address (the same literal-pool slots);
+// its species names, types, gender ratios and moves are v1.6.0's (`rhythmV160` stays on), two new items (743 / 744) and four
+// renamed map sections are its own (gen_cfru_tables.py rhythm_v1_7_1, `rhythmV171`). Its Quest Menu has two more daily
+// quests and its raid list moved and grew to 12 (MISSIONS_RHYTHM_V1_7_1, the game's own menu read headless). Its battle
+// cursors are FireRed's: a written move cell + A spent that move's PP (`rhythm_v1_7_1_battle`).
+val NATIVE_RHYTHM_V1_7_1 = NATIVE_RHYTHM_V1_6_0.copy(
+    missions = MISSIONS_RHYTHM_V1_7_1,
+)
+
 // ---- gamedata/gen3/hacks/rowe.toml ----
 
 // R.O.W.E. v2.1.9.1 Experimental (BPEE, 32 MB, BelialClover's own pokeemerald fork - no expansion;
@@ -7733,6 +7744,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "recordkeepers" -> NATIVE_RECORDKEEPERS
     "rhythm" -> NATIVE_RHYTHM
     "rhythm_v1_6_0" -> NATIVE_RHYTHM_V1_6_0
+    "rhythm_v1_7_1" -> NATIVE_RHYTHM_V1_7_1
     "rowe" -> NATIVE_ROWE
     "royal_sapphire" -> NATIVE_ROYAL_SAPPHIRE
     "emerald_seaglass" -> NATIVE_EMERALD_SEAGLASS
@@ -7897,6 +7909,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "recordkeepers",
     "rhythm",
     "rhythm_v1_6_0",
+    "rhythm_v1_7_1",
     "rowe",
     "royal_sapphire",
     "emerald_seaglass",

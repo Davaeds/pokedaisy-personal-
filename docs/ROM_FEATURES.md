@@ -118,7 +118,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Crystal Advance Redux | 22-11-25 build | ✅ ⁶⁸ | ✅ | ✅ ⁶⁸ | — | — | — | — | ✅ ⁶⁸ | — | — | — | — | — | — | — | — | — | — |
 | Glazed | 9.2.0 | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ ⁷ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ✅ | — |
 | GS Chronicles | 2.7.6 | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ ⁹ ³⁴ | — | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | ◐ ⁹ | — | — | ✅ ¹⁹ | ✅ | ✅ ³³ | — ³⁶ | — |
-| Rhythm | 1.4.0, 1.6.0 | ✅ ⁹³ | ✅ | ✅ ⁴⁴ | — | — | — | — | ✅ ⁹³ | — | ✅ ⁹⁷ | — | — | — | — | — | — | — ³⁶ | — |
+| Rhythm | 1.4.0, 1.6.0, 1.7.1 | ✅ ⁹³ | ✅ | ✅ ⁴⁴ | — | — | — | — | ✅ ⁹³ | — | ✅ ⁹⁷ | — | — | — | — | — | — | — ³⁶ | — |
 | Oops All Eevees! | 1.3.2 | ✅ ⁹³ | ✅ | ✅ ⁴⁵ | — | — | — | — | ✅ ⁹³ | — | ✅ ⁹⁷ | — | — | — | — | — | — | — ³⁶ | — |
 | FireRed & LeafGreen+ | 1.5.1 ⁷⁸ | ✅ ⁸⁸ | ✅ | ✅ ⁷⁸ | ✅ ⁷⁸ | — | — | — | ✅ ⁸⁸ | — | — | — | — ⁷⁸ | — | — | — | — | ✅ | — |
 | Platinum Emerald | 0.52.1, 0.54.8 ⁸² ¹²⁴ | ✅ ⁸⁹ ¹²⁴ | ✅ | ✅ ⁸² | ✅ ⁸² | — | — | — | ◐ ⁶ | — | — | — | — | — | — | — | — | ◐ ³⁶ | — |
@@ -936,7 +936,8 @@ change to any of the places listed under "Where it's decided" updates its rows h
     proves from the file (all five helpers, both games).
 44. Rhythm (1.4.0, a CFRU hack; 2026-11-18): FireRed rev 0's RAM on a new game played headless (it deletes retail FireRed's
     save). A written move cell + A used that move, so one-press picks are on; the switch, field items, FLY, EXPAND and the
-    rest weren't mapped yet.
+    rest weren't mapped yet. 1.6.0 and 1.7.1 (2026-12-18) load its save and were checked the same way (a written move cell +
+    A spent that move's PP).
 45. Oops All Eevees! (1.3.2, a CFRU hack with DPE; 2026-11-18): FireRed rev 0's RAM on a new game played headless (it deletes
     retail FireRed's save). A written move cell + A used that move, so one-press picks are on; the switch, field items, FLY,
     EXPAND and the rest weren't mapped yet.
@@ -2022,7 +2023,9 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     mapped through rev 0's literal pools like Azoth (note 86); both keep gMapGroups at rev 0's address (Rhythm with its own
     groups added). Exact headless on their own saves (1.6.0 boots 1.4.0's): 440 of 440 map frames each, 889 of 889 (Rhythm)
     and 1087 of 1087 (Oops All Eevees!) battle frames, and warps into four of each game's maps (440 of 440, or every frame
-    checked). Field reads too. Far-off people aren't drawn yet (their graphics lookups not mapped).
+    checked). Field reads too. Far-off people aren't drawn yet (their graphics lookups not mapped). Rhythm 1.7.1
+    (2026-12-18) keeps 1.6.0's row with its own CRC: on 1.4.0's save, 440 of 440 map and 889 of 889 battle frames exact, and
+    warps into four of its maps (Route 3, Kindle Road, Route 10, a forest of tall grass: 440 of 440 each).
 94. RecordKeepers EXPAND (1.2.1, 2026-12-03): a newer expansion on the EX family with triple-layer metatiles, its camera pans
     4 bytes before the camera offset (`PAN_OFF` -4, like Team Rocket Edition 2026); otherwise Wishes of Tomorrow's recipe
     (note 90) on its own new game. Exact headless: 440 of 440 map and 1324 of 1324 battle frames, and warps into five more
@@ -2043,7 +2046,8 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     (0x0203D388, both builds), Modern Emerald (0x02021867), RecordKeepers (0x0202FBE4), Team Rocket Dragonsden 1.5
     (0x02039BE0) and 2026 3.1 (0x0203E9F4; 3.0.9 not here to check), Generation 3 Evolved 1.0.17 / 1.0.22 / 1.0.26
     (0x0203954C / 0x020395B4 / 0x020395A0), Pisces (0x0203A080), and FireRed's 0x020386DC on the CFRU hacks Rhythm (1.4.0;
-    1.6.0 keeps the code and RAM), Oops All Eevees! and Super Dark Worship. Azoth finds FireRed's too, but no encounter came
+    1.6.0 keeps the code and RAM; 1.7.1 paced on its Route 3 on 2026-12-18: NORMAL met a battle within 12 paces, OFF none in
+    60), Oops All Eevees! and Super Dark Worship. Azoth finds FireRed's too, but no encounter came
     headless where its wild tables have land (a cave, two of its fields), on or off, so it's unproven. Heart and Soul Legends,
     Platinum Emerald and FireRed & LeafGreen+ have no switch found.
 98. Hasep (a Heart and Soul fork, `Hasep.kt`): every address comes from the table its ROM carries (from 2.0.6.PLUS.11 on;

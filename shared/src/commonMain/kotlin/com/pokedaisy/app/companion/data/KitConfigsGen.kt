@@ -928,6 +928,7 @@ internal fun kitBaseMissionTable(name: String): MissionTable = when (name) {
     "MISSIONS_MARIOMON_V1_5_2" -> MISSIONS_MARIOMON_V1_5_2
     "MISSIONS_ODYSSEY" -> MISSIONS_ODYSSEY
     "MISSIONS_RHYTHM" -> MISSIONS_RHYTHM
+    "MISSIONS_RHYTHM_V1_7_1" -> MISSIONS_RHYTHM_V1_7_1
     "MISSIONS_UNBOUND" -> MISSIONS_UNBOUND
     else -> kitUnknown("base", name)
 }
@@ -1872,6 +1873,7 @@ private fun kitRefNativeConfigMissions(name: String): MissionTable? = when (name
     "MISSIONS_MARIOMON_V1_5_2" -> MISSIONS_MARIOMON_V1_5_2
     "MISSIONS_ODYSSEY" -> MISSIONS_ODYSSEY
     "MISSIONS_RHYTHM" -> MISSIONS_RHYTHM
+    "MISSIONS_RHYTHM_V1_7_1" -> MISSIONS_RHYTHM_V1_7_1
     "MISSIONS_UNBOUND" -> MISSIONS_UNBOUND
     else -> kitUnknown("missions", name)
 }
