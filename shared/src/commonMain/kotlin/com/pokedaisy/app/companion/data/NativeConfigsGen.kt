@@ -5559,6 +5559,32 @@ val NATIVE_PETALBURG_DYNASTY = NativeConfig(
     itemDescs = ItemDescTable(0x086F919CL, 0x30, -8, count = 1018),
 )
 
+// Petalburg Dynasty v1.9.1 (sha1 0d2e71cb…, the author's BPS over Emerald; CRC32 0B5E0B28): the same engine (expansion
+// 1.16.4's RHHEXP block, 1574 species, 849 moves) built a little earlier, so every RAM global sits a fixed step from 1.11.1's:
+// the battle globals, gObjectEvents and gMapHeader 0x14 lower, the party, gEnemyParty and gBagPockets 0x88 lower, the save
+// pointers and gMain unchanged. Each is the engine sites' unanimous answer from its own code (scripts/gen_engine_sites.py
+// --rom), read in a new game played headless (`petalburg_dynasty_v1_9_1`: Igglybuff Lv5 25/25, the bag's six items and the
+// Rule Book, 3750 money, as the game's own screens show) and a scripted wild battle (`petalburg_dynasty_v1_9_1_battle`:
+// Igglybuff against a Pidgey Lv5, both 0x8C-byte BattlePokemon, gBattleTypeFlags 0x04). Its tables are its GF ROM header's
+// (gSpeciesInfo 0x08741EEC, gItemsInfo 0x086EF56C, gMovesInfo 0x0872135C, gMonIconPaletteTable 0x08CEEEB8).
+val NATIVE_PETALBURG_DYNASTY_V1_9_1 = NATIVE_PETALBURG_DYNASTY.copy(
+    playerParty = 0x02036DC4L,
+    playerPartyCount = 0x02036DB8L,
+    battleMons = 0x020004E8L,
+    battlerPositions = 0x0200026CL,
+    battlersCount = 0x020000D0L,
+    battleTypeFlags = 0x020000CCL,
+    enemyParty = 0x0203701CL,
+    objectEvents = 0x02001694L,
+    mapHeader = 0x02001BA8L,
+    bagPockets = 0x0200B818L,
+    monIconTable = 0x08741F54L, // gSpeciesInfo[0].iconSprite
+    monIconPaletteIndices = 0x08741F76L,
+    monIconPaletteTable = 0x08CEEEB8L,
+    itemIconTable = 0x086EF590L, // gItemsInfo[0].icon
+    itemDescs = ItemDescTable(0x086EF580L, 0x30, -8, count = 1017),
+)
+
 // ---- gamedata/gen3/hacks/pisces.toml ----
 
 // Pokémon Pisces v1.5.4 (Pebbler Platoon; BPEE rev 0, 32 MB, sha1 31ba55be…; the author's BPS over Emerald): an older
@@ -7731,6 +7757,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "oops_all_eevees" -> NATIVE_OOPS_ALL_EEVEES
     "orange_islands" -> NATIVE_ORANGE_ISLANDS
     "petalburg_dynasty" -> NATIVE_PETALBURG_DYNASTY
+    "petalburg_dynasty_v1_9_1" -> NATIVE_PETALBURG_DYNASTY_V1_9_1
     "pisces" -> NATIVE_PISCES
     "platinum_emerald" -> NATIVE_PLATINUM_EMERALD
     "platinum_emerald_v0_54_8" -> NATIVE_PLATINUM_EMERALD_V0_54_8
@@ -7896,6 +7923,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "oops_all_eevees",
     "orange_islands",
     "petalburg_dynasty",
+    "petalburg_dynasty_v1_9_1",
     "pisces",
     "platinum_emerald",
     "platinum_emerald_v0_54_8",

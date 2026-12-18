@@ -262,6 +262,7 @@ object GameTitleCatalog {
         TelemetrySampler.SUPER_EMERALD_V1_8_SHA1 to "Pokémon Super Emerald",
         TelemetrySampler.MERCURY_DE_B28_SHA1 to "Pokémon Mercury",
         "9c0100b78a76b1e71a14571239ff369cd8a6aeea" to "Pokémon Petalburg Dynasty",
+        "0d2e71cb8302567d4bade87ffe4e75b67daedbbd" to "Pokémon Petalburg Dynasty",
         "60182b934d2e8eb3eef226a9bbc25e5df6becd4f" to "Pokémon Wishes of Tomorrow",
         "18624b59e398eb1406d236150bfac2c685e84c45" to "Pokémon Heart and Soul Legends",
         TelemetrySampler.HNS_LEGENDS_M8_1B_SHA1 to "Pokémon Heart and Soul Legends (M8.1b)",

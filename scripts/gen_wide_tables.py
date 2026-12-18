@@ -483,6 +483,16 @@ HACKS = [
              CAMERA_OFFSET=0x030012DC, OBJECT_EVENTS=0x020015D4, SPRITES=0x02035880, COORD_OFFSET=0x020353FA,
              COORD_OFFSET_Y=0x020353FC, SPRITE_ORDER=0x020353B8, GMAIN=0x03006728, CONTROLS_LOCKED=0x03001710,
              PAN_OFF=12)),
+    # Petalburg Dynasty v1.9.1: expansion 1.16.4, Wishes of Tomorrow's recipe (find_wide_addrs.py on its own new game, two
+    # steps down from the gym's door; PAN_OFF 12), gMapGroups through the current map's header (19 code references), the
+    # controls lock the byte its ScriptContext_SetupScript (0x08216DB4) sets (find_wide_objects.py's lock pair agrees).
+    # Far-off people not drawn (its graphics table matched 7 of 8 live objects).
+    dict(name="Petalburg Dynasty v1.9.1", sha1="0d2e71cb8302567d4bade87ffe4e75b67daedbbd", family="EX",
+         save="petalburg_dynasty_v1_9_1", boot_file="petalburg_dynasty.txt", script=0x08216DB5, script_ram=0x0203F000, a=dict(
+             VMAP=0x030027A0, MAP_HEADER=0x02001BA8, MAP_GROUPS=0x08F094E0, SAVE_BLOCK1_PTR=0x03005464,
+             CAMERA_OFFSET=0x030012DC, OBJECT_EVENTS=0x02001694, SPRITES=0x0203A5EC, COORD_OFFSET=0x0203A166,
+             COORD_OFFSET_Y=0x0203A168, SPRITE_ORDER=0x0203A124, GMAIN=0x03006960, CONTROLS_LOCKED=0x03001964,
+             PAN_OFF=12)),
     # Team Rocket Edition: Dragonsden Version 1.5: an older pokeemerald-expansion built with agbcc (Emerald's RAM where it
     # kept it; expansion's object events), find_wide_addrs.py on the Discord save. gMapGroups is its one code reference's
     # (0x080BA0A8): its group lists sit at addresses 2 past a word, which the shape search skips. The controls lock is

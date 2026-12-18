@@ -124,6 +124,12 @@ internal val PETALBURG_DYNASTY_ROM_TEXT = MappedExpansionText(
     movesBase = 0x0872AFACL, moveStride = 0x44, moveCount = 849,
     itemsBase = 0x086F9188L, itemCount = 1018, sectionsBase = 0x08D10688L,
 )
+// Petalburg Dynasty v1.9.1: its GF ROM header's tables (the same shapes as 1.11.1's) and gRegionMapEntries' 209 places.
+internal val PETALBURG_DYNASTY_V1_9_1_ROM_TEXT = MappedExpansionText(
+    speciesBase = 0x08741EECL, speciesCount = 1574,
+    movesBase = 0x0872135CL, moveStride = 0x44, moveCount = 849,
+    itemsBase = 0x086EF56CL, itemCount = 1017, sectionsBase = 0x08D0603CL,
+)
 internal val HEART_AND_SOUL_DE_ROM_TEXT = MappedExpansionText(
     speciesBase = 0x089C83D0L, speciesCount = 1573, speciesStride = 0x10C, speciesNameOffset = 0x2F,
     movesBase = 0x08A2F398L, moveStride = 0x44, moveCount = 848,

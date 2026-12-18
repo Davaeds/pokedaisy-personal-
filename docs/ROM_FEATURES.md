@@ -167,6 +167,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Wishes of Tomorrow | 1.2.6 | ✅ ⁹⁰ | ✅ ²¹ | ✅ ²¹ | ✅ ²¹ | — | — | — | ◐ ⁶ | — | ✅ ²¹ | — | ✅ ¹⁵ | — | — | — | — | ◐ ³⁶ | — |
 | Crestfall | 2.0.0, 2.1.0 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Petalburg Dynasty | 1.11.1 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| Petalburg Dynasty | 1.9.1 ¹²⁶ | ✅ ¹²⁶ | — | — | — | — | — | — | ✅ ¹²⁶ | — | — | — | — | — | — | — | — | — | — |
 | Mercury | DE Beta 28 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Homestead | 1.0.1 ¹⁰⁵ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Super Emerald | 1.8 ¹²³ | ✅ ¹²³ | ✅ ¹²³ | ✅ ¹²³ | ✅ ¹²³ | — | — | — | ✅ ¹²³ | ◐ ¹²³ | — | — | — | — | — | — | — | — | — |
@@ -2507,3 +2508,23 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     EXPAND its own row, exact on 440 of 440 map and 912 of 912 battle frames (`verify_wide.py --only 3b916362`); the field
     reads (free field, the START menu and a text box read right); its Johto and Kanto map reads the same as Beta 33's
     (RomRegionMapTest); the AREA map its own row. WILD ENCOUNTERS stays as Beta 33's (note 97: unproven).
+126. Petalburg Dynasty v1.9.1 (2026-12-18, `NATIVE_PETALBURG_DYNASTY_V1_9_1`, `PETALBURG_DYNASTY_V1_9_1_ROM_TEXT`; sha1
+    `0d2e71cb…`, CRC32 `0b5e0b28`, the author's BPS over Emerald): the engine of 1.11.1 (expansion 1.16.4's RHHEXP block, 1574
+    species, 849 moves) built earlier, so its RAM sits a step from 1.11.1's (the battle globals, gObjectEvents and gMapHeader
+    0x14 lower, the party, gEnemyParty and gBagPockets 0x88 lower, gMain and the save pointers the same) and its tables are its
+    GF ROM header's. Every RAM global is the engine sites' unanimous answer from its own code, then read in a new game played
+    headless (no save of either build was at hand; 1.11.1's ROM neither): the party, the bag's five pockets with the Rule
+    Book, 3750 money and PETALBURG CITY as the game's own party, bag, LEADER CARD and save screens show them; a scripted wild
+    Pidgey through its ScriptContext_SetupScript (0x08216DB4, Homestead's function found by its code) for the battle's two
+    0x8C-byte BattlePokemon. So it shows what 1.11.1 shows: the party, bag, place names and the battle's Pokemon; battle
+    commands use the game's controls.
+    EXPAND (Wishes of Tomorrow's recipe, note 90): `find_wide_addrs.py` on its own save from two steps down from the gym's
+    door (64 sprites, camera pans at +12), gMapGroups through the current map's header (19 code references), the controls
+    lock the byte its ScriptContext_SetupScript sets (0x03001964; find_wide_objects.py's lock pair agrees). Exact headless:
+    440 of 440 map and 1264 of 1264 battle frames (`verify_wide.py`), and warps into Rustboro, Slateport, Oldale,
+    Littleroot, Route 104 and Route 102 (440 of 440 each). Far-off people aren't drawn yet (its graphics table matched 7 of 8
+    live objects). The field reads (`fieldinfo`): free on the field, locked with text under the START menu, free again after
+    B, locked under a script, battle in the scripted battle; gPlayerAvatar is the one 0x30 before gObjectEvents (Heart and
+    Soul's place: 302 code references, flags ON_FOOT | CONTROLLABLE, the player's object). The bike and surf bits aren't
+    tried (a new game has neither), nor WILD ENCOUNTERS, PC anywhere or FLY: off. 1.11.1 has no row in the WIDE table (no ROM
+    here to map it on).

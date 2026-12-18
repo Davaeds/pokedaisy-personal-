@@ -130,7 +130,7 @@ They play from a decrypted `.3ds`, `.cci` or `.cxi` dump of your own cart. The c
 | Pokémon Team Rocket Edition: Dragonsden Version | 1.5, and the 2026 edition's 3.0.9 and 3.1 in Spanish (its START menu shows the version) |
 | Pokémon Wishes of Tomorrow | 1.2.6 |
 | Pokémon Crestfall | 2.0.0 and 2.1.0 (party, bag, battle information and place names) |
-| Pokémon Petalburg Dynasty | 1.11.1 (party, bag, battle information and place names) |
+| Pokémon Petalburg Dynasty | 1.9.1 and 1.11.1 (party, bag, battle information and place names; EXPAND on 1.9.1) |
 | Pokémon Mercury | DE Beta 28 (party, bag, battle information and place names) |
 | Pokémon Homestead | 1.0.1 (party, bag, battle information and place names) |
 | Pokémon Super Emerald | 1.8 (party, bag, battle information, battle buttons, place names and EXPAND; a save from Emerald loads in it) |

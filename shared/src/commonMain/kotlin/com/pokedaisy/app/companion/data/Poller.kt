@@ -644,7 +644,7 @@ class TelemetrySampler {
                     GameKind.SUPER_EMERALD -> SUPER_EMERALD_ROM_TEXT
                     GameKind.HEART_AND_SOUL -> HEART_AND_SOUL_DE_ROM_TEXT
                     GameKind.EXPANSION -> auto?.rom?.text()
-                    else -> PETALBURG_DYNASTY_ROM_TEXT
+                    else -> if (nativeCfg === NATIVE_PETALBURG_DYNASTY_V1_9_1) PETALBURG_DYNASTY_V1_9_1_ROM_TEXT else PETALBURG_DYNASTY_ROM_TEXT
                 }
                 mappedText = text?.read(reader)?.also { emeraldHack = it }
             }
@@ -1005,6 +1005,7 @@ class TelemetrySampler {
                 HOMESTEAD_V1_0_1_SHA1 -> { kind = GameKind.HOMESTEAD; nativeCfg = NATIVE_HOMESTEAD }
                 SUPER_EMERALD_V1_8_SHA1 -> { kind = GameKind.SUPER_EMERALD; nativeCfg = NATIVE_SUPER_EMERALD }
                 PETALBURG_DYNASTY_V1_11_1_SHA1 -> { kind = GameKind.PETALBURG_DYNASTY; nativeCfg = NATIVE_PETALBURG_DYNASTY }
+                PETALBURG_DYNASTY_V1_9_1_SHA1 -> { kind = GameKind.PETALBURG_DYNASTY; nativeCfg = NATIVE_PETALBURG_DYNASTY_V1_9_1 }
                 WISHES_OF_TOMORROW_V1_2_6_SHA1 -> { kind = GameKind.WISHES; nativeCfg = NATIVE_WISHES }
                 HNS_LEGENDS_M9_16_UNVERSIONED_SHA1 -> { kind = GameKind.HNS_LEGENDS; nativeCfg = NATIVE_HNS_LEGENDS }
                 HNS_LEGENDS_M8_1B_SHA1 -> { kind = GameKind.HNS_LEGENDS; nativeCfg = NATIVE_HNS_LEGENDS_M8_1B }
@@ -1686,6 +1687,8 @@ class TelemetrySampler {
         const val CRESTFALL_V2_1_0_SHA1 = "75f4ba9cc8c1a8afd3dceaaa0b20c2984fec7e18"
         const val MERCURY_DE_B28_SHA1 = "f86c0228dd40a8408b5fb98f14dbd8db1cbc4007"
         const val PETALBURG_DYNASTY_V1_11_1_SHA1 = "9c0100b78a76b1e71a14571239ff369cd8a6aeea"
+        // v1.9.1: the same engine built earlier, its RAM and ROM a step from 1.11.1's (gamedata/gen3/hacks/petalburg_dynasty.toml).
+        const val PETALBURG_DYNASTY_V1_9_1_SHA1 = "0d2e71cb8302567d4bade87ffe4e75b67daedbbd"
 
         const val WISHES_OF_TOMORROW_V1_2_6_SHA1 = "60182b934d2e8eb3eef226a9bbc25e5df6becd4f"
         // Pokémon Heart and Soul Legends, its M9.16 build (pokeemerald-expansion 1.15.2, BPEE 32 MB; "M" builds aren't
@@ -2093,7 +2096,7 @@ class TelemetrySampler {
             LETS_GO_EEVEE_UNVERSIONED_SHA1, LETS_GO_EEVEE_TRANSLATION_ONLY_UNVERSIONED_SHA1,
             ELITE_REDUX_V2_65_3B_SHA1, ELITE_REDUX_V2_65_4_1B_SHA1, ELITE_REDUX_V2_65_5_2B_SHA1, TEAM_ROCKET_DRAGONSDEN_V1_5_SHA1,
             TEAM_ROCKET_2026_V3_0_9_ES_SHA1, TEAM_ROCKET_2026_V3_1_ES_SHA1,
-            CRESTFALL_V2_0_0_SHA1, CRESTFALL_V2_1_0_SHA1, PETALBURG_DYNASTY_V1_11_1_SHA1, MERCURY_DE_B28_SHA1,
+            CRESTFALL_V2_0_0_SHA1, CRESTFALL_V2_1_0_SHA1, PETALBURG_DYNASTY_V1_11_1_SHA1, PETALBURG_DYNASTY_V1_9_1_SHA1, MERCURY_DE_B28_SHA1,
             HEART_AND_SOUL_DE_SHA1, HNS_LEGENDS_M8_1B_SHA1, HNS_LEGENDS_M9_17F_SHA1,
             WISHES_OF_TOMORROW_V1_2_6_SHA1, HNS_LEGENDS_M9_16_UNVERSIONED_SHA1, CERULEUM_V1_1_1_SHA1, CERULEUM_V1_1_1_ALT_SHA1, RECORDKEEPERS_V1_2_1_SHA1,
             DREAMSTONE_MYSTERIES_UNVERSIONED_SHA1, EMERALD_EX_V1_0_5_SHA1, MONOMYTH_V1_0_SHA1, MONOMYTH_V1_1_SHA1, MONOMYTH_V1_2_SHA1,
