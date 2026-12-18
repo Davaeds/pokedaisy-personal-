@@ -26,17 +26,13 @@ get_filename_component(MELONDS_DIR "${ROOT}/third_party/melonds" ABSOLUTE)
 set(APP ${ROOT}/shared/src/commonMain/cpp/nds)
 
 # melonDS's core library alone: no Qt frontend, no GDB stub. Its OpenGL renderer is in (DS RESOLUTION): the context is
-# our own WGL or CGL one (pk_nds_gl_desktop.cpp), not a frontend's.
+# our own WGL, CGL or (the Switch) EGL one (pk_nds_gl_desktop.cpp), not a frontend's.
 set(BUILD_QT_SDL OFF CACHE BOOL "" FORCE)
 set(ENABLE_OGLRENDERER ON CACHE BOOL "" FORCE)
 set(ENABLE_GDBSTUB OFF CACHE BOOL "" FORCE)
 # No LTO across melonDS's core: with the GL renderer in, one LTO partition's assembly ran the toolchain out of memory
 # (a silent as.exe failure), and the DLL is loaded once.
 set(ENABLE_LTO_RELEASE OFF CACHE BOOL "" FORCE)
-if(NINTENDO_SWITCH)
-    # The Switch's static core draws with the software renderer alone (no DS RESOLUTION there yet).
-    set(ENABLE_OGLRENDERER OFF CACHE BOOL "" FORCE)
-endif()
 # PD_DS_JIT OFF: melonDS without its recompiler, nothing of the JIT's memory code compiled in (the Switch's fallback
 # core: linux/static_cores.cmake links both, and the host picks).
 option(PD_DS_JIT "Build melonDS's recompiler where the host has one" ON)
@@ -142,10 +138,9 @@ target_include_directories(pd_ds_presentation PUBLIC
 set_target_properties(pd_ds_presentation PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 set(PD_DS_GL_SOURCES ${MELONDS_DIR}/src/frontend/glad/glad.c)
-if(WIN32 OR APPLE)
+if(WIN32 OR APPLE OR NINTENDO_SWITCH)
+    # The Switch's context is EGL on Mesa's driver for its GPU: SDL links Mesa's EGL and glapi into the program already.
     list(APPEND PD_DS_GL_SOURCES pk_nds_gl_desktop.cpp)
-elseif(NINTENDO_SWITCH)
-    set(PD_DS_GL_SOURCES pk_nds_gl_stub.cpp)
 else()
     # No WGL or CGL here: the Linux core uses the software renderer.
     list(APPEND PD_DS_GL_SOURCES pk_nds_gl_stub.cpp)
@@ -187,7 +182,7 @@ elseif(APPLE)
     target_link_libraries(pokedaisy_ds_libretro PRIVATE "-framework OpenGL")
     target_compile_definitions(pokedaisy_ds_libretro PRIVATE GL_SILENCE_DEPRECATION)
 endif()
-if(WIN32 OR APPLE)
+if(WIN32 OR APPLE OR NINTENDO_SWITCH)
     # The engine's own side of DS RESOLUTION (pk_nds.cpp): left out, the row reads N/A whatever the GPU can do.
     target_compile_definitions(pokedaisy_ds_libretro PRIVATE PK_NDS_GL)
 endif()

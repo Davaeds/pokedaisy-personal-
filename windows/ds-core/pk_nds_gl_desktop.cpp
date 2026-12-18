@@ -16,6 +16,9 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#elif defined(__SWITCH__)
+#include <EGL/egl.h> // Mesa's EGL (devkitPro's switch-mesa, which SDL already links): the GL calls are glad's
+#include <EGL/eglext.h>
 #else
 #include <OpenGL/OpenGL.h> // CGL alone: the GL calls are glad's
 #include <dlfcn.h>
@@ -356,6 +359,110 @@ bool open()
     return true;
 }
 
+#elif defined(__SWITCH__)
+
+// The Switch: an offscreen EGL context on Mesa's driver for the console's GPU (nouveau), the same EGL display SDL's
+// renderer draws through on this thread. So the context SDL had current goes back after every entry point (release),
+// and the display is never terminated (SDL's would go with it). Everything here draws into framebuffers of our own: no
+// window surface, surfaceless where the driver allows it, else a 1 x 1 pbuffer.
+EGLDisplay dpy = EGL_NO_DISPLAY;
+EGLContext rc = EGL_NO_CONTEXT;
+EGLSurface surface = EGL_NO_SURFACE;
+EGLDisplay beforeDpy = EGL_NO_DISPLAY;
+EGLContext before = EGL_NO_CONTEXT;
+EGLSurface beforeDraw = EGL_NO_SURFACE, beforeRead = EGL_NO_SURFACE;
+EGLenum beforeApi = EGL_OPENGL_ES_API;
+bool ours = false;
+
+bool is_open() { return rc != EGL_NO_CONTEXT; }
+
+bool use()
+{
+    if (rc == EGL_NO_CONTEXT) return false;
+    if (eglGetCurrentContext() == rc) return true;
+    if (!ours) {
+        beforeDpy = eglGetCurrentDisplay();
+        before = eglGetCurrentContext();
+        beforeDraw = eglGetCurrentSurface(EGL_DRAW);
+        beforeRead = eglGetCurrentSurface(EGL_READ);
+        beforeApi = eglQueryAPI();
+    }
+    ours = true;
+    eglBindAPI(EGL_OPENGL_API);
+    return eglMakeCurrent(dpy, surface, surface, rc) == EGL_TRUE;
+}
+
+void release()
+{
+    if (!ours) return;
+    ours = false;
+    eglBindAPI(beforeApi);
+    if (before != EGL_NO_CONTEXT)
+        eglMakeCurrent(beforeDpy, beforeDraw, beforeRead, before);
+    else
+        eglMakeCurrent(dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    before = EGL_NO_CONTEXT;
+}
+
+void close()
+{
+    release();
+    if (dpy != EGL_NO_DISPLAY) {
+        if (rc != EGL_NO_CONTEXT) eglDestroyContext(dpy, rc);
+        if (surface != EGL_NO_SURFACE) eglDestroySurface(dpy, surface);
+    }
+    rc = EGL_NO_CONTEXT;
+    surface = EGL_NO_SURFACE;
+}
+
+void* proc(const char* name) { return (void*) eglGetProcAddress(name); }
+
+bool open()
+{
+    dpy = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+    if (dpy == EGL_NO_DISPLAY || !eglInitialize(dpy, nullptr, nullptr)) {
+        fail("no EGL display");
+        return false;
+    }
+    const EGLenum api = eglQueryAPI();
+    if (!eglBindAPI(EGL_OPENGL_API)) {
+        fail("no desktop OpenGL in EGL");
+        return false;
+    }
+    const char* exts = eglQueryString(dpy, EGL_EXTENSIONS);
+    const bool surfaceless = exts && strstr(exts, "EGL_KHR_surfaceless_context");
+    const EGLint want[] = {EGL_RENDERABLE_TYPE, EGL_OPENGL_BIT, EGL_SURFACE_TYPE, surfaceless ? 0 : EGL_PBUFFER_BIT,
+                           EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8, EGL_NONE};
+    EGLConfig config = nullptr;
+    EGLint n = 0;
+    if (!eglChooseConfig(dpy, want, &config, 1, &n) || n < 1) {
+        eglBindAPI(api);
+        fail("no EGL config for OpenGL");
+        return false;
+    }
+    if (!surfaceless) {
+        const EGLint size[] = {EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE};
+        surface = eglCreatePbufferSurface(dpy, config, size);
+        if (surface == EGL_NO_SURFACE) {
+            eglBindAPI(api);
+            fail("no EGL pbuffer");
+            return false;
+        }
+    }
+    // OpenGL 3.3 core (the WGL / CGL contexts' level), else whatever the driver gives.
+    const EGLint core[] = {EGL_CONTEXT_MAJOR_VERSION_KHR, 3, EGL_CONTEXT_MINOR_VERSION_KHR, 3,
+                           EGL_CONTEXT_OPENGL_PROFILE_MASK_KHR, EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT_KHR, EGL_NONE};
+    rc = eglCreateContext(dpy, config, EGL_NO_CONTEXT, core);
+    if (rc == EGL_NO_CONTEXT) rc = eglCreateContext(dpy, config, EGL_NO_CONTEXT, nullptr);
+    eglBindAPI(api);
+    if (rc == EGL_NO_CONTEXT) {
+        fail("no OpenGL context");
+        return false;
+    }
+    fprintf(stderr, "DS RESOLUTION: EGL context (%s)\n", surfaceless ? "surfaceless" : "pbuffer");
+    return use();
+}
+
 #else
 
 CGLContextObj rc = nullptr;
@@ -426,12 +533,66 @@ bool open()
 
 bool make_current() { return ctx::use(); }
 
+#ifdef __SWITCH__
+// The Switch's GPU path was put in without a console to try it on: a start that takes the program down must not do it
+// at every start after. A marker while it starts (ds-gpu-starting), taken away after its first frames or when the game
+// ends; found at the next start, the GPU path is off for this build (ds-gpu-off holds the build's stamp, so a new one
+// tries again) and the software renderer draws.
+constexpr const char* GPU_STARTING = "sdmc:/switch/pokedaisy/ds-gpu-starting";
+constexpr const char* GPU_OFF = "sdmc:/switch/pokedaisy/ds-gpu-off";
+constexpr const char* GPU_STAMP = __DATE__ " " __TIME__;
+int gpuSettle = 0; // frames left before the marker goes
+
+bool gpu_turned_off()
+{
+    char text[64] = {};
+    if (FILE* f = fopen(GPU_OFF, "rb")) {
+        const size_t n = fread(text, 1, sizeof text - 1, f);
+        fclose(f);
+        text[n] = 0;
+        if (!strcmp(text, GPU_STAMP)) return true;
+    }
+    if (FILE* f = fopen(GPU_STARTING, "rb")) {
+        fclose(f);
+        remove(GPU_STARTING);
+        if (FILE* off = fopen(GPU_OFF, "wb")) {
+            fputs(GPU_STAMP, off);
+            fclose(off);
+        }
+        fprintf(stderr, "DS RESOLUTION: the last start on the GPU didn't get going: the software renderer from now on\n");
+        return true;
+    }
+    return false;
+}
+
+void gpu_settled()
+{
+    if (gpuSettle > 0 && --gpuSettle == 0) remove(GPU_STARTING);
+}
+
+void gpu_start_done()
+{
+    if (gpuSettle > 0) {
+        gpuSettle = 0;
+        remove(GPU_STARTING);
+    }
+}
+#endif
+
 // The context and glad's functions, once per game (pk_nds_gl_end closes it).
 bool ensure_gl()
 {
     if (ctx::is_open()) return make_current();
     if (gl.supported == 0) return false;
     gl.supported = 0;
+#ifdef __SWITCH__
+    if (gpu_turned_off()) return false;
+    if (FILE* f = fopen(GPU_STARTING, "wb")) {
+        fputs(GPU_STAMP, f);
+        fclose(f);
+        gpuSettle = 300; // about 5 s of frames drawn on the GPU
+    }
+#endif
     if (!ctx::open()) {
         ctx::close();
         return false;
@@ -667,12 +828,20 @@ int pk_nds_gl_set_scale(NDS* nds, int scale)
         gl.scale = 1;
         return 1;
     }
-    if (!ensure_gl() || !ensure_compositor()) return pk_nds_gl_set_scale(nds, 1);
+    if (!ensure_gl() || !ensure_compositor()) {
+#ifdef __SWITCH__
+        gpu_start_done(); // a start that failed cleanly took nothing down
+#endif
+        return pk_nds_gl_set_scale(nds, 1);
+    }
     if (!gl.renderer) {
         std::unique_ptr<GLRenderer> r = GLRenderer::New();
         if (!r) {
             fprintf(stderr, "DS RESOLUTION: melonDS's OpenGL renderer didn't start\n");
             gl.supported = 0;
+#ifdef __SWITCH__
+            gpu_start_done();
+#endif
             return pk_nds_gl_set_scale(nds, 1);
         }
         r->SetRenderSettings(false, scale);
@@ -695,12 +864,20 @@ int pk_nds_gl_scale() { return gl.renderer ? gl.scale : 1; }
 
 int pk_nds_gl_supported()
 {
+#ifdef __SWITCH__
+    // Not tried until a player picks a DS RESOLUTION past ORIGINAL (pk_nds_gl_set_scale): a DS game at ORIGINAL never
+    // opens a context. Until then the row is offered, unless an earlier start turned the GPU path off.
+    if (gl.supported < 0) return gpu_turned_off() ? (gl.supported = 0) : 1;
+#endif
     if (gl.supported < 0) ensure_gl();
     return gl.supported == 1 ? 1 : 0;
 }
 
 void pk_nds_gl_end(NDS* nds)
 {
+#ifdef __SWITCH__
+    gpu_start_done();
+#endif
     if (!ctx::is_open()) return;
     make_current();
     if (nds && gl.renderer) pk_nds_gl_set_scale(nds, 1);
@@ -753,6 +930,9 @@ void pk_nds_gl_disable(NDS* nds)
 bool pk_nds_gl_frame(NDS* nds, int x, int y, int w, int h, uint32_t* top, uint32_t* bottom)
 {
     if (!gl.renderer || !gl.prog || !nds) return false;
+#ifdef __SWITCH__
+    gpu_settled();
+#endif
     gl.ds = nds;
     if (!make_current()) return false;
     if (!bind_frame(nds, (float) x, (float) y, (float) w, (float) h)) return false;
