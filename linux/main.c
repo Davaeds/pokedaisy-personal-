@@ -4766,8 +4766,9 @@ static bool capture_screens(const char *shot) {
   return ok;
 }
 
-/* ---- audio: the core's samples resampled to the device, a little faster or slower to keep its queue near 60 ms
- * (the screen paces the game, not the sound card); fast-forward keeps every Nth sample, so it plays sped up. ---- */
+/* ---- audio: the core's samples resampled to the device, a little faster or slower to keep its queue near 60 ms (100
+ * on the Switch: AUDIO_QUEUE_SECONDS; the screen paces the game, not the sound card); fast-forward keeps every Nth
+ * sample, so it plays sped up. ---- */
 static double resamplePos;
 static int16_t prevL, prevR;
 static unsigned audioSkip, audioKeepEvery = 1;
@@ -4780,12 +4781,23 @@ static void sound_request(int kind) {
   soundTotal = soundLeft = soundKind == PD_SOUND_BEEP ? OUT_RATE * 140 / 1000 : OUT_RATE * 12 / 1000;
   soundPhase = 0;
 }
+/* The device's buffer and how much sound is kept queued ahead of it. SDL fills a device buffer from the queue and pads what
+ * the queue lacks with silence, so the queue must stay well over one buffer. The Switch's SDL plays through two audren
+ * buffers of [AUDIO_DEVICE_SAMPLES]: at 512 (10.7 ms each) every game crackled there, Pokemon Red at full speed on one core
+ * too (Discord, 1.7.1 and 1.7.2-beta.2, six players); 2048 makes each 42.7 ms. Not tried on a console yet. */
+#ifdef PD_SWITCH
+#define AUDIO_DEVICE_SAMPLES 2048
+#define AUDIO_QUEUE_SECONDS 0.1
+#else
+#define AUDIO_DEVICE_SAMPLES 512
+#define AUDIO_QUEUE_SECONDS 0.06
+#endif
 static void audio_open(void) {
   SDL_AudioSpec want = {0};
   want.freq = OUT_RATE;
   want.format = AUDIO_S16SYS;
   want.channels = 2;
-  want.samples = 512;
+  want.samples = AUDIO_DEVICE_SAMPLES;
   audio = SDL_OpenAudioDevice(NULL, 0, &want, NULL, 0);
   if (audio)
     SDL_PauseAudioDevice(audio, 0);
@@ -4889,7 +4901,7 @@ static void audio_sample(int16_t l, int16_t r) {
 static void audio_trim(double gameHz, double paceHz) {
   double rate = paceHz > 0 && gameHz > 0 ? paceHz / gameHz : 1;
   if (audio) {
-    double queued = SDL_GetQueuedAudioSize(audio) / 4.0, target = OUT_RATE * 0.06;
+    double queued = SDL_GetQueuedAudioSize(audio) / 4.0, target = OUT_RATE * AUDIO_QUEUE_SECONDS;
     double d = (target - queued) / target;
     d = d > 1 ? 1 : d < -1 ? -1 : d;
     rate *= 1 - 0.005 * d; // short of the target: a little more output per input sample
