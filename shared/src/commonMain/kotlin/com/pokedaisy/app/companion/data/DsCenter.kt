@@ -48,7 +48,7 @@ object DsCenter {
 
     /** A record opened for editing: its blocks (plaintext, in their shuffled order) and party fields (plaintext). */
     internal class Open(val record: ByteArray, val blocks: ByteArray, val order: String, val party: ByteArray,
-                        private val blocksPlain: Boolean, private val partyPlain: Boolean) {
+                        internal val blocksPlain: Boolean, internal val partyPlain: Boolean) {
         fun block(c: Char) = order.indexOf(c) * 32
         val isEgg get() = (u32(blocks, block('B') + 0x10) ushr 30) and 1L != 0L
         val personality get() = u32(record, 0)
@@ -85,6 +85,17 @@ object DsCenter {
             (if (slot.partyPlain) party else gen4Crypt(party, 0, party.size, personality)).copyInto(out, GEN4_BOX_SIZE)
             return out
         }
+    }
+
+    /** One party record for the diagnostic log (no names, nothing of the player's): its personality, flags and checksum,
+     * the form it's in and its species, or that it doesn't add up (the game's Bad Egg). */
+    internal fun describe(record: ByteArray, gen5: Boolean): String {
+        if (record.size < GEN4_BOX_SIZE + 0x14) return "short record"
+        val head = "pid ${u32(record, 0).hex(8)} flags ${u16(record, 4).hex()} sum ${u16(record, 6).hex(4)}"
+        val o = open(record, gen5) ?: return "$head: doesn't add up"
+        val species = u16(o.blocks, o.block('A'))
+        return "$head: species $species${if (o.isEgg) " egg" else ""}, blocks ${if (o.blocksPlain) "plain" else "encrypted"}, " +
+            "party ${if (o.partyPlain) "plain" else "encrypted"}"
     }
 
     /** [record] opened the way [decodeGen4PartyMon] reads it; null when neither way adds up. */

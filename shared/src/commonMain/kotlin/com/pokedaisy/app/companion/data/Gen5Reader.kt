@@ -534,8 +534,9 @@ fun readGen5Telemetry(r: MemoryReader, cfg: Gen5Config): Telemetry {
         val off = slot * GEN5_MON_SIZE
         val personality = u32(partyRaw, off)
         val steady = (off until off + GEN5_MON_SIZE).all { partyRaw[it] == again[it] }
-        (if (steady) decodeGen4PartyMon(partyRaw, off, cfg.maxSpecies, GEN5_MON_SIZE, nicknameTransform = Gen5Text::nickname) else null)?.also { lastGoodParty[slot] = it }
-            ?: lastGoodParty[slot]?.takeIf { it.personality == personality }
+        val mon = if (steady) decodeGen4PartyMon(partyRaw, off, cfg.maxSpecies, GEN5_MON_SIZE, nicknameTransform = Gen5Text::nickname) else null
+        if (steady) DsPartyWatch.sample(slot, partyRaw, off, GEN5_MON_SIZE, mon != null, gen5 = true)
+        mon?.also { lastGoodParty[slot] = it } ?: lastGoodParty[slot]?.takeIf { it.personality == personality }
     }
     val items = readGen5Bag(r, cfg, img)
     val trainer = r.readCoreMemory(img + cfg.trainerOff, 0x28)
