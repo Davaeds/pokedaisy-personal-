@@ -504,23 +504,25 @@ HACKS = [
                                  COORD_OFFSET_Y=coord + 2, SPRITE_ORDER=order, GMAIN=0x03003B64, METATILE_SIZE=24,
                                  # Its GetObjectEventGraphicsInfo: ids to 0x158 from the table, 0x15A.. from vars
                                  # (it subtracts 0x15A), 0x200.. Pokémon; SaveBlock1 reordered (flags 0xEFB, vars
-                                 # 0x1028: the app's GuideTables; the templates after them). The controls lock: the
-                                 # byte that's 1 under a scripted message and 0 through the whole test walk.
-                                 SPRITE_PAL_TAGS=0x03001194, OBJ_GFX_VAR_FROM=0x15A, OBJ_GFX_COUNT=0x159,
+                                 # 0x1028: the app's GuideTables; the templates after them). The controls lock is
+                                 # the byte its three one-line Lock / Unlock / ArePlayerFieldControlsLocked write and
+                                 # read, in every build (a byte found by a RAM diff once stood in: a bit field that
+                                 # stayed set after the save prompt and missed the START menu, GitLab #11 / #12).
+                                 CONTROLS_LOCKED=0x03000E18, SPRITE_PAL_TAGS=0x03001194, OBJ_GFX_VAR_FROM=0x15A, OBJ_GFX_COUNT=0x159,
                                  SB1_OFFSETS=0x1398 | 0x1028 << 16, SB1_FLAGS_AT=0xEFB, **objs))
       for v, sha, save, script, vmap, hdr, groups, sb1, oe, spr, coord, order, objs in [
           ("1.8.0", "be5033598e91d0e80fa93e551406f02a7876d7c2", "recharged_yellow_v180", 0x081A3540, 0x03004990,
            0x0200B6CC, 0x08A356F0, 0x03005AB4, 0x02005CCC, 0x0203BBF0, 0x0203D0FC, 0x0203CD34,
-           dict(OBJ_GFX_INFO=0x08779694, CONTROLS_LOCKED=0x03005EB0, OBJ_PALETTES=0x0878AC50, ELEVATION_PRIO=0x0878DDEC, OBJ_FACING=0x087791BC)),
+           dict(OBJ_GFX_INFO=0x08779694, OBJ_PALETTES=0x0878AC50, ELEVATION_PRIO=0x0878DDEC, OBJ_FACING=0x087791BC)),
           ("1.9.0", "ac30d1ed80e75104a3fb92f71e2b9a51c26e80c8", "recharged_yellow_v190", 0x081A4550, 0x03004990,
            0x0200B6D4, 0x08A35758, 0x03005AB4, 0x02005CD4, 0x0203BBF8, 0x0203D104, 0x0203CD3C,
-           dict(OBJ_GFX_INFO=0x08776A6C, CONTROLS_LOCKED=0x03005EA8, OBJ_PALETTES=0x08788028, ELEVATION_PRIO=0x0878B1C4, OBJ_FACING=0x08776594)),
+           dict(OBJ_GFX_INFO=0x08776A6C, OBJ_PALETTES=0x08788028, ELEVATION_PRIO=0x0878B1C4, OBJ_FACING=0x08776594)),
           ("1.9.4", "7d9fae6cf31c07bc7fa5cf7afe137ad5385cefb1", "recharged_yellow_v194", 0x081A56DC, 0x03004990,
            0x0200B6D4, 0x08B16238, 0x03005AB4, 0x02005CD4, 0x0203BC04, 0x0203D110, 0x0203CD48,
-           dict(OBJ_GFX_INFO=0x088569E8, CONTROLS_LOCKED=0x03005EA8, OBJ_PALETTES=0x08867FA4, ELEVATION_PRIO=0x0886B140, OBJ_FACING=0x08856510)),
+           dict(OBJ_GFX_INFO=0x088569E8, OBJ_PALETTES=0x08867FA4, ELEVATION_PRIO=0x0886B140, OBJ_FACING=0x08856510)),
           ("1.9.7", "ed60654d7525ba005bfc8f799bf0ecba2ef08a2e", "recharged_yellow", 0x081A5898, 0x030049AC,
            0x0200B6D4, 0x08B3F134, 0x03005AD0, 0x02005CD4, 0x0203BC04, 0x0203D110, 0x0203CD48,
-           dict(OBJ_GFX_INFO=0x0887EE9C, CONTROLS_LOCKED=0x03005EC4, OBJ_PALETTES=0x08890458, ELEVATION_PRIO=0x088935F4, OBJ_FACING=0x0887E9C4))]],
+           dict(OBJ_GFX_INFO=0x0887EE9C, OBJ_PALETTES=0x08890458, ELEVATION_PRIO=0x088935F4, OBJ_FACING=0x0887E9C4))]],
     # Monomyth v1.0: its own closed pokeemerald build (game code MONE), its own family (MM: Emerald's map and objects, its
     # struct Main and camera). find_wide_addrs.py's walk (--pos 4: SaveBlock1's pos is 4 bytes in) gave the map, sprites
     # and objects; sFieldCameraOffset 0x0203824C is four s16 (pixel x / y, tile x / y), its pans 0xC on (0 and 32 on the
