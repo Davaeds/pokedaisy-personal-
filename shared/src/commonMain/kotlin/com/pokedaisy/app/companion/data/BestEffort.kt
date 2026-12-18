@@ -198,6 +198,7 @@ object BestEffort {
             Candidate("GEN3_EVOLVED_V1_0_17", GameKind.GEN3_EVOLVED, NATIVE_GEN3_EVOLVED_V1_0_17, FIRERED, "Pokémon Generation 3 Evolved v1.0.17"),
             Candidate("GEN3_EVOLVED_V1_0_26", GameKind.GEN3_EVOLVED, NATIVE_GEN3_EVOLVED_V1_0_26, FIRERED, "Pokémon Generation 3 Evolved v1.0.26"),
             Candidate("GEN3_EVOLVED_V1_1_6", GameKind.GEN3_EVOLVED, NATIVE_GEN3_EVOLVED_V1_1_6, FIRERED, "Pokémon Generation 3 Evolved v1.1.6"),
+            Candidate("GEN3_EVOLVED_V1_1_7", GameKind.GEN3_EVOLVED, NATIVE_GEN3_EVOLVED_V1_1_7, FIRERED, "Pokémon Generation 3 Evolved v1.1.7"),
             Candidate("GEN3_EVOLVED_V1_0_0", GameKind.GEN3_EVOLVED, NATIVE_GEN3_EVOLVED_V1_0_0, FIRERED, "Pokémon Generation 3 Evolved v1.0.0"),
             Candidate("EMERALD", GameKind.EMERALD, NATIVE_EMERALD_RETAIL, EMERALD, "Pokémon Emerald"),
             Candidate("EMERALD_ES", GameKind.EMERALD, NATIVE_EMERALD_ES, EMERALD, "Pokémon Esmeralda"),
@@ -605,7 +606,7 @@ object BestEffort {
             amethystV141 = c.cfg === NATIVE_AMETHYST_V1_4_1 || c.cfg === NATIVE_AMETHYST_V1_4_3
             rhythmV160 = c.cfg === NATIVE_RHYTHM_V1_6_0
             monomythV1_2 = c.cfg === NATIVE_MONOMYTH_V1_2
-            gen3EvolvedV1_1_6 = c.cfg === NATIVE_GEN3_EVOLVED_V1_1_6
+            gen3EvolvedV1_1_6 = c.cfg === NATIVE_GEN3_EVOLVED_V1_1_6 || c.cfg === NATIVE_GEN3_EVOLVED_V1_1_7
             quetzalV1 = c.cfg.quetzalV1
             fireRedHack = fireRedHackFor(c.cfg)
             emeraldHack = emeraldHackFor(c.cfg)

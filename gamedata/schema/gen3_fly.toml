@@ -133,6 +133,7 @@ default = 'none'
 [field.withoutMove]
 kotlin = 'FlyWithoutMove?'
 type = 'ref'
+record = 'gen3_fly_without_move'
 default = 'none'
 
 # A game with no FlagGet to call (Monomyth reads its flags in place everywhere): flagGet 0, and FLY's flag checks read

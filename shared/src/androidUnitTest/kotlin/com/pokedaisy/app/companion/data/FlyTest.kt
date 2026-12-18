@@ -149,6 +149,55 @@ class FlyTest {
         assertEquals(FlyResult.NO_FLYER, flyTargets(g.fns, false, g).result)
     }
 
+    /** Generation 3 Evolved's party menu: Fly by the HM in the bag and a species that can learn it, never by the move
+     * known - a Pokémon that knows Fly doesn't fly without the HM, and doesn't go before one that can learn it. */
+    @Test
+    fun `a game that goes by the HM alone takes no knower first`() {
+        val zero = CRC32().apply { update(ByteArray(32)) }.value
+        val g = Game {
+            it.copy(withoutMove = FlyWithoutMove(
+                emptyList(), 0x2AB, 0x08EE0000L, zero, bySpecies = true, speciesField = SPECIES_FIELD,
+                checkBagHasItem = 0x08EE0100L, checkBagHasItemCrc = zero, itemOnly = true,
+            ))
+        }
+        // Slot 1 knows Fly, but there's no HM: nobody flies.
+        assertEquals(FlyResult.NO_FLYER, flyTargets(g.fns, false, g).result)
+        g.hasHm = true
+        assertEquals(FlyResult.NO_FLYER, flyTargets(g.fns, false, g).result) // nobody's species can learn it
+        g.learnSpecies += 500 // slot 0's species, ahead of the knower
+        assertEquals(0 to 0x111L, flyTargets(g.fns, false, g).let { it.flyerSlot to it.flyerPersonality })
+    }
+
+    /** Generation 3 Evolved v1.0.17 / v1.0.22 / v1.0.26 / v1.1.7: each build's table finds its PC and FLY code in its own ROM only. */
+    @Test
+    fun `Generation 3 Evolved's PC and FLY tables match their own builds`() {
+        val builds = listOf(
+            "Pokemon Generation 3 Evolved (v1.0.17).gba" to NATIVE_GEN3_EVOLVED_V1_0_17,
+            "Pokemon Generation 3 Evolved (v1.0.22).gba" to NATIVE_GEN3_EVOLVED,
+            "Pokemon Generation 3 Evolved (v1.0.26).gba" to NATIVE_GEN3_EVOLVED_V1_0_26,
+            "Pokemon Generation 3 Evolved (v1.1.7).gba" to NATIVE_GEN3_EVOLVED_V1_1_7,
+        )
+        var found = 0
+        for ((name, _) in builds) {
+            val b = File(RETAIL_ROM_DIR + name).takeIf { it.isFile }?.readBytes() ?: continue
+            found++
+            val r = { a: Long, n: Int -> b.copyOfRange((a - 0x08000000).toInt(), (a - 0x08000000).toInt() + n) }
+            for ((other, cfg) in builds) {
+                val t = fieldItemsForGame(GameKind.GEN3_EVOLVED, "BPRE", 0, cfg.fieldItems)!!
+                val mine = other == name
+                assertEquals("$other's table in $name", mine, fieldItemCodeMatches(t, r) && flyCodeMatches(t.fly!!, r) && pcCodeMatches(t.pc!!, r))
+                if (!mine) continue
+                val support = fieldItemSupport(t, r)!!
+                assertTrue(name, support.canFly && support.canPc && !support.canFlight)
+                assertFalse(name, support.canTake || support.canUse(86) || support.canGive(13))
+                assertTrue(name, t.fly!!.withoutMove!!.itemOnly)
+                // sMapHealLocations: Kanto's towns (Pallet 0x59 ... ) have their heal locations, 20 on.
+                assertEquals(name, listOf(37, 0, 20), r(t.fly!!.destinations + 0x59 * 3, 3).map { it.toInt() and 0xFF })
+            }
+        }
+        assumeTrue("no Generation 3 Evolved ROM in $RETAIL_ROM_DIR", found > 0)
+    }
+
     @Test
     fun `flying locks the field, fades to black, then hands the game the Fly map's choice`() {
         val g = Game()

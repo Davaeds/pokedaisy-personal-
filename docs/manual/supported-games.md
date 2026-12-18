@@ -107,7 +107,7 @@ They play from a decrypted `.3ds`, `.cci` or `.cxi` dump of your own cart. The c
 | Pokémon Platinum Emerald | 0.52.1 |
 | Pokémon Ceruleum | 1.1.1 (both of its builds) |
 | Pokémon RecordKeepers | 1.2.1 |
-| Pokémon Generation 3 Evolved | 1.0.17, 1.0.22, 1.0.26 and 1.1.6 |
+| Pokémon Generation 3 Evolved | 1.0.17, 1.0.22, 1.0.26, 1.1.6 and 1.1.7 |
 | Pokémon Generation 3 Evolved | 1.0.0 (party, bag, battle information, place names and in-game PC) |
 | Pokémon Journey | 1.0.3 and 1.0.4 (party, bag, battle information, battle buttons, place names, in-game PC, scene speeds and auto-run) |
 | Pokémon Lazarus | 2.0 |

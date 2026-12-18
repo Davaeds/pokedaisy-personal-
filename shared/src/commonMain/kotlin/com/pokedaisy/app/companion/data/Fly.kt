@@ -97,6 +97,9 @@ data class FlyWithoutMove(
     /** CheckBagHasItem when [FieldItemFns.checkBagHasItem] isn't mapped (0 = that one), with the CRC32 of its first 32 bytes. */
     val checkBagHasItem: Long = 0,
     val checkBagHasItemCrc: Long = 0,
+    /** The party menu goes by [hmItem] and the species alone, never by the move known (Generation 3 Evolved: a Pokémon
+     * that knows Fly doesn't fly without the HM in the bag), so a knower isn't taken first. */
+    val itemOnly: Boolean = false,
 )
 
 /** The running game's FLY can go without the move ([FlyFns.withoutMove], its code found): the companion's FLY / FREE
@@ -295,8 +298,8 @@ data class FlyTargets(
 private const val GET_MON_PERSONALITY = 0
 
 /** The first party Pokémon that knows Fly (not an egg): its slot and personality, or null. Else the one the game's own
- * party menu would offer Fly to without the move ([FlyFns.withoutMove]), and with NO HMS NEEDED ([HmFree.active]) the
- * first that isn't an egg: the game's own Fly checks no move after the menu. */
+ * party menu would offer Fly to without the move ([FlyFns.withoutMove]; only that one with [FlyWithoutMove.itemOnly]),
+ * and with NO HMS NEEDED ([HmFree.active]) the first that isn't an egg: the game's own Fly checks no move after the menu. */
 private fun flyer(fns: FieldItemFns, fly: FlyFns, g: GameCalls): Pair<Int, Long>? {
     val p = fns.party ?: return null
     val count = (g.read(p.partyCount, 1)[0].toInt() and 0xFF).coerceAtMost(6)
@@ -305,8 +308,11 @@ private fun flyer(fns: FieldItemFns, fly: FlyFns, g: GameCalls): Pair<Int, Long>
         val mon = (p.party + slot * p.monStride).toInt()
         if (g.call(p.getMonData, mon, fly.monEggField) != 0L) continue
         mons += slot
-        val flies = if (fly.moveBitField >= 0) (g.call(p.getMonData, mon, fly.moveBitField) shr fly.moveBit) and 1L == 1L
-        else (0 until 4).any { g.call(p.getMonData, mon, fly.monMoveField + it) == fly.flyMove.toLong() }
+        val flies = when {
+            fly.withoutMove?.itemOnly == true -> false
+            fly.moveBitField >= 0 -> (g.call(p.getMonData, mon, fly.moveBitField) shr fly.moveBit) and 1L == 1L
+            else -> (0 until 4).any { g.call(p.getMonData, mon, fly.monMoveField + it) == fly.flyMove.toLong() }
+        }
         if (flies) {
             return slot to g.call(p.getMonData, mon, GET_MON_PERSONALITY)
         }

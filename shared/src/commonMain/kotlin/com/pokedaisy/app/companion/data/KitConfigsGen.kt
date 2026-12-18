@@ -358,6 +358,10 @@ internal fun kitBaseFieldItemFns(name: String): FieldItemFns = when (name) {
     "FIELD_ITEMS_EPSILON_EMERALD_V1_0_5" -> FIELD_ITEMS_EPSILON_EMERALD_V1_0_5
     "FIELD_ITEMS_EPSILON_EMERALD_V1_0_6" -> FIELD_ITEMS_EPSILON_EMERALD_V1_0_6
     "FIELD_ITEMS_FIRERED_REV1" -> FIELD_ITEMS_FIRERED_REV1
+    "FIELD_ITEMS_GEN3_EVOLVED" -> FIELD_ITEMS_GEN3_EVOLVED
+    "FIELD_ITEMS_GEN3_EVOLVED_V1_0_17" -> FIELD_ITEMS_GEN3_EVOLVED_V1_0_17
+    "FIELD_ITEMS_GEN3_EVOLVED_V1_0_26" -> FIELD_ITEMS_GEN3_EVOLVED_V1_0_26
+    "FIELD_ITEMS_GEN3_EVOLVED_V1_1_7" -> FIELD_ITEMS_GEN3_EVOLVED_V1_1_7
     "FIELD_ITEMS_LEAFGREEN_REV0" -> FIELD_ITEMS_LEAFGREEN_REV0
     "FIELD_ITEMS_LEAFGREEN_REV1" -> FIELD_ITEMS_LEAFGREEN_REV1
     "FIELD_ITEMS_MODERN_EMERALD" -> FIELD_ITEMS_MODERN_EMERALD
@@ -628,7 +632,7 @@ internal fun kitBuildFlyFns(t: KitNode, base: FlyFns?): FlyFns {
         mapHeader = t.long("mapHeader", b.mapHeader, null),
         spots = t.ref("spots", b.spots, true, null),
         regionMap = t.ref("regionMap", b.regionMap, true, null),
-        withoutMove = t.ref("withoutMove", b.withoutMove, true, null),
+        withoutMove = t.record("withoutMove", b.withoutMove, true, ::kitRefFlyFnsWithoutMove) { node, base, current -> kitBuildFlyWithoutMove(node, base?.let { kitBaseFlyWithoutMove(it) } ?: current) },
         flagsPtr = t.long("flagsPtr", b.flagsPtr, null),
         flagsOff = t.int("flagsOff", b.flagsOff, null),
         moveBitField = t.int("moveBitField", b.moveBitField, null),
@@ -640,8 +644,43 @@ internal fun kitBuildFlyFns(t: KitNode, base: FlyFns?): FlyFns {
 internal fun kitBaseFlyFns(name: String): FlyFns = when (name) {
     "FLY_EMERALD" -> FLY_EMERALD
     "FLY_FIRERED_REV1" -> FLY_FIRERED_REV1
+    "FLY_GEN3_EVOLVED" -> FLY_GEN3_EVOLVED
+    "FLY_GEN3_EVOLVED_V1_0_17" -> FLY_GEN3_EVOLVED_V1_0_17
+    "FLY_GEN3_EVOLVED_V1_0_26" -> FLY_GEN3_EVOLVED_V1_0_26
+    "FLY_GEN3_EVOLVED_V1_1_7" -> FLY_GEN3_EVOLVED_V1_1_7
     "FLY_LEAFGREEN_REV0" -> FLY_LEAFGREEN_REV0
     "FLY_LEAFGREEN_REV1" -> FLY_LEAFGREEN_REV1
+    else -> kitUnknown("base", name)
+}
+
+/** A [FlyWithoutMove] from a kit's table (gen3_fly_without_move.toml), on [base] or, with none, from the table alone. */
+internal fun kitBuildFlyWithoutMove(t: KitNode, base: FlyWithoutMove?): FlyWithoutMove {
+    val b = base ?: FlyWithoutMove(
+        flags = kitRequired(t.intList<List<Int>?>("flags", null, null), "flags"),
+        hmItem = kitRequired(t.int<Int?>("hmItem", null, null), "hmItem"),
+        canLearn = kitRequired(t.long<Long?>("canLearn", null, null), "canLearn"),
+        canLearnCrc = kitRequired(t.long<Long?>("canLearnCrc", null, null), "canLearnCrc"),
+    )
+    return b.copy(
+        flags = t.intList("flags", b.flags, null),
+        hmItem = t.int("hmItem", b.hmItem, null),
+        canLearn = t.long("canLearn", b.canLearn, null),
+        canLearnCrc = t.long("canLearnCrc", b.canLearnCrc, null),
+        bySpecies = t.bool("bySpecies", b.bySpecies, null),
+        speciesField = t.int("speciesField", b.speciesField, null),
+        badge = t.int("badge", b.badge, null),
+        checkBagHasItem = t.long("checkBagHasItem", b.checkBagHasItem, null),
+        checkBagHasItemCrc = t.long("checkBagHasItemCrc", b.checkBagHasItemCrc, null),
+        itemOnly = t.bool("itemOnly", b.itemOnly, null),
+    )
+}
+
+/** What a spelled-out [FlyWithoutMove]'s `base` may name. */
+internal fun kitBaseFlyWithoutMove(name: String): FlyWithoutMove = when (name) {
+    "FLY_WITHOUT_MOVE_GEN3_EVOLVED" -> FLY_WITHOUT_MOVE_GEN3_EVOLVED
+    "FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_0_17" -> FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_0_17
+    "FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_0_26" -> FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_0_26
+    "FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_1_7" -> FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_1_7
     else -> kitUnknown("base", name)
 }
 
@@ -812,6 +851,10 @@ internal fun kitBuildHealWarp(t: KitNode, base: HealWarp?): HealWarp {
 /** What a spelled-out [HealWarp]'s `base` may name. */
 internal fun kitBaseHealWarp(name: String): HealWarp = when (name) {
     "HEAL_WARP_EMERALD" -> HEAL_WARP_EMERALD
+    "HEAL_WARP_GEN3_EVOLVED" -> HEAL_WARP_GEN3_EVOLVED
+    "HEAL_WARP_GEN3_EVOLVED_V1_0_17" -> HEAL_WARP_GEN3_EVOLVED_V1_0_17
+    "HEAL_WARP_GEN3_EVOLVED_V1_0_26" -> HEAL_WARP_GEN3_EVOLVED_V1_0_26
+    "HEAL_WARP_GEN3_EVOLVED_V1_1_7" -> HEAL_WARP_GEN3_EVOLVED_V1_1_7
     else -> kitUnknown("base", name)
 }
 
@@ -933,6 +976,10 @@ internal fun kitBuildPartyItemFns(t: KitNode, base: PartyItemFns?): PartyItemFns
 internal fun kitBasePartyItemFns(name: String): PartyItemFns = when (name) {
     "PARTY_ITEMS_EMERALD" -> PARTY_ITEMS_EMERALD
     "PARTY_ITEMS_FIRERED_REV1" -> PARTY_ITEMS_FIRERED_REV1
+    "PARTY_ITEMS_GEN3_EVOLVED" -> PARTY_ITEMS_GEN3_EVOLVED
+    "PARTY_ITEMS_GEN3_EVOLVED_V1_0_17" -> PARTY_ITEMS_GEN3_EVOLVED_V1_0_17
+    "PARTY_ITEMS_GEN3_EVOLVED_V1_0_26" -> PARTY_ITEMS_GEN3_EVOLVED_V1_0_26
+    "PARTY_ITEMS_GEN3_EVOLVED_V1_1_7" -> PARTY_ITEMS_GEN3_EVOLVED_V1_1_7
     "PARTY_ITEMS_LEAFGREEN_REV0" -> PARTY_ITEMS_LEAFGREEN_REV0
     "PARTY_ITEMS_LEAFGREEN_REV1" -> PARTY_ITEMS_LEAFGREEN_REV1
     else -> kitUnknown("base", name)
@@ -1017,6 +1064,10 @@ internal fun kitBuildPcFns(t: KitNode, base: PcFns?): PcFns {
 internal fun kitBasePcFns(name: String): PcFns = when (name) {
     "PC_EMERALD" -> PC_EMERALD
     "PC_FIRERED_REV1" -> PC_FIRERED_REV1
+    "PC_GEN3_EVOLVED" -> PC_GEN3_EVOLVED
+    "PC_GEN3_EVOLVED_V1_0_17" -> PC_GEN3_EVOLVED_V1_0_17
+    "PC_GEN3_EVOLVED_V1_0_26" -> PC_GEN3_EVOLVED_V1_0_26
+    "PC_GEN3_EVOLVED_V1_1_7" -> PC_GEN3_EVOLVED_V1_1_7
     "PC_LEAFGREEN_REV0" -> PC_LEAFGREEN_REV0
     "PC_LEAFGREEN_REV1" -> PC_LEAFGREEN_REV1
     else -> kitUnknown("base", name)
@@ -1711,6 +1762,10 @@ private fun kitRefNativeConfigFieldItems(name: String): FieldItemFns? = when (na
     "FIELD_ITEMS_EPSILON_EMERALD_V1_0_5" -> FIELD_ITEMS_EPSILON_EMERALD_V1_0_5
     "FIELD_ITEMS_EPSILON_EMERALD_V1_0_6" -> FIELD_ITEMS_EPSILON_EMERALD_V1_0_6
     "FIELD_ITEMS_FIRERED_REV1" -> FIELD_ITEMS_FIRERED_REV1
+    "FIELD_ITEMS_GEN3_EVOLVED" -> FIELD_ITEMS_GEN3_EVOLVED
+    "FIELD_ITEMS_GEN3_EVOLVED_V1_0_17" -> FIELD_ITEMS_GEN3_EVOLVED_V1_0_17
+    "FIELD_ITEMS_GEN3_EVOLVED_V1_0_26" -> FIELD_ITEMS_GEN3_EVOLVED_V1_0_26
+    "FIELD_ITEMS_GEN3_EVOLVED_V1_1_7" -> FIELD_ITEMS_GEN3_EVOLVED_V1_1_7
     "FIELD_ITEMS_LEAFGREEN_REV0" -> FIELD_ITEMS_LEAFGREEN_REV0
     "FIELD_ITEMS_LEAFGREEN_REV1" -> FIELD_ITEMS_LEAFGREEN_REV1
     "FIELD_ITEMS_MODERN_EMERALD" -> FIELD_ITEMS_MODERN_EMERALD
@@ -1828,6 +1883,10 @@ private fun kitRefDexFlagsBlock(name: String): DexFlagBlock = when (name) {
 private fun kitRefFieldItemFnsParty(name: String): PartyItemFns? = when (name) {
     "PARTY_ITEMS_EMERALD" -> PARTY_ITEMS_EMERALD
     "PARTY_ITEMS_FIRERED_REV1" -> PARTY_ITEMS_FIRERED_REV1
+    "PARTY_ITEMS_GEN3_EVOLVED" -> PARTY_ITEMS_GEN3_EVOLVED
+    "PARTY_ITEMS_GEN3_EVOLVED_V1_0_17" -> PARTY_ITEMS_GEN3_EVOLVED_V1_0_17
+    "PARTY_ITEMS_GEN3_EVOLVED_V1_0_26" -> PARTY_ITEMS_GEN3_EVOLVED_V1_0_26
+    "PARTY_ITEMS_GEN3_EVOLVED_V1_1_7" -> PARTY_ITEMS_GEN3_EVOLVED_V1_1_7
     "PARTY_ITEMS_LEAFGREEN_REV0" -> PARTY_ITEMS_LEAFGREEN_REV0
     "PARTY_ITEMS_LEAFGREEN_REV1" -> PARTY_ITEMS_LEAFGREEN_REV1
     else -> kitUnknown("party", name)
@@ -1836,6 +1895,10 @@ private fun kitRefFieldItemFnsParty(name: String): PartyItemFns? = when (name) {
 private fun kitRefFieldItemFnsFly(name: String): FlyFns? = when (name) {
     "FLY_EMERALD" -> FLY_EMERALD
     "FLY_FIRERED_REV1" -> FLY_FIRERED_REV1
+    "FLY_GEN3_EVOLVED" -> FLY_GEN3_EVOLVED
+    "FLY_GEN3_EVOLVED_V1_0_17" -> FLY_GEN3_EVOLVED_V1_0_17
+    "FLY_GEN3_EVOLVED_V1_0_26" -> FLY_GEN3_EVOLVED_V1_0_26
+    "FLY_GEN3_EVOLVED_V1_1_7" -> FLY_GEN3_EVOLVED_V1_1_7
     "FLY_LEAFGREEN_REV0" -> FLY_LEAFGREEN_REV0
     "FLY_LEAFGREEN_REV1" -> FLY_LEAFGREEN_REV1
     else -> kitUnknown("fly", name)
@@ -1891,6 +1954,10 @@ private fun kitRefFieldItemFnsFlight(name: String): FlightFns? = when (name) {
 private fun kitRefFieldItemFnsPc(name: String): PcFns? = when (name) {
     "PC_EMERALD" -> PC_EMERALD
     "PC_FIRERED_REV1" -> PC_FIRERED_REV1
+    "PC_GEN3_EVOLVED" -> PC_GEN3_EVOLVED
+    "PC_GEN3_EVOLVED_V1_0_17" -> PC_GEN3_EVOLVED_V1_0_17
+    "PC_GEN3_EVOLVED_V1_0_26" -> PC_GEN3_EVOLVED_V1_0_26
+    "PC_GEN3_EVOLVED_V1_1_7" -> PC_GEN3_EVOLVED_V1_1_7
     "PC_LEAFGREEN_REV0" -> PC_LEAFGREEN_REV0
     "PC_LEAFGREEN_REV1" -> PC_LEAFGREEN_REV1
     else -> kitUnknown("pc", name)
@@ -1944,7 +2011,19 @@ private fun kitRefFieldItemFnsTradeEvo(name: String): TradeEvoFns? = when (name)
 
 private fun kitRefFlyFnsHealWarp(name: String): HealWarp? = when (name) {
     "HEAL_WARP_EMERALD" -> HEAL_WARP_EMERALD
+    "HEAL_WARP_GEN3_EVOLVED" -> HEAL_WARP_GEN3_EVOLVED
+    "HEAL_WARP_GEN3_EVOLVED_V1_0_17" -> HEAL_WARP_GEN3_EVOLVED_V1_0_17
+    "HEAL_WARP_GEN3_EVOLVED_V1_0_26" -> HEAL_WARP_GEN3_EVOLVED_V1_0_26
+    "HEAL_WARP_GEN3_EVOLVED_V1_1_7" -> HEAL_WARP_GEN3_EVOLVED_V1_1_7
     else -> kitUnknown("healWarp", name)
+}
+
+private fun kitRefFlyFnsWithoutMove(name: String): FlyWithoutMove? = when (name) {
+    "FLY_WITHOUT_MOVE_GEN3_EVOLVED" -> FLY_WITHOUT_MOVE_GEN3_EVOLVED
+    "FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_0_17" -> FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_0_17
+    "FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_0_26" -> FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_0_26
+    "FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_1_7" -> FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_1_7
+    else -> kitUnknown("withoutMove", name)
 }
 
 private fun kitRefGuideTablesGuide(name: String): GuideId = when (name) {

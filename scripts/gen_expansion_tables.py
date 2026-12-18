@@ -574,6 +574,27 @@ GAMES = {
                     items={1: "Poké Ball", 28: "Potion", 114: "Repel", 520: "Oran Berry", 582: "TM01"},
                     moves={1: (1, 40), 33: (1, 40), 57: (12, 90), 89: (5, 100)}),
     ),
+    # v1.1.7: v1.1.6 again with its ROM tables 0x320-0x328 higher; its overlay over v1.0.22's is v1.1.6's, entry for entry
+    # (`diff_written`: checked, not written), so it runs on v1.1.6's tables (the GF header's gSpeciesInfo 0x088216F0, gItemsInfo
+    # 0x087C72CC, gMovesInfo 0x087FDD04; the chart's [21][21] run from 0x0847CCC0, Pallet Town's entry 0x59 at 0x08D4ED84).
+    "gen3_evolved_v1_1_7": dict(
+        suffix="Gen3Evolved",
+        diff_of="gen3_evolved",
+        diff_name="Gen3EvolvedV1_1_6",
+        diff_written="gen3_evolved_v1_1_6",
+        label="Pokemon Generation 3 Evolved v1.1.7",
+        sha1="3ea196b323a062dc61d9ae6880110299b20596c0",
+        species_name1=0x088216F0 + 0x108 + 0x2C, species_stride=0x108, species_max=1576,
+        species_types_off=-0x26, species_gender_off=-0x1A, species_growth_off=-0x17,
+        items_base=0x087C72CC + 0x14, items_stride=0x30, items_desc_off=-8,
+        moves_base=0x087FDD04, moves_stride=0x48, move_bits_off=0x0A,
+        chart=0x0847CCC0, chart_n=21,
+        mapsec_base=0x08D4EAFC, mapsec_name_off=4, mapsec_count=0xDA, mapsec_keep_case=True,
+        checks=dict(species={1: "Bulbasaur", 4: "Charmander", 25: "Pikachu", 94: "Gengar", 448: "Lucario"},
+                    types={1: (13, 4), 448: (2, 9)}, gender={1: 31, 25: 127}, growth={1: 3, 25: 0},
+                    items={1: "Poké Ball", 28: "Potion", 114: "Repel", 520: "Oran Berry", 582: "TM01"},
+                    moves={1: (1, 40), 33: (1, 40), 57: (12, 90), 89: (5, 100)}),
+    ),
     # Team Rocket Edition 2026, Spanish v3.1 (its START menu says V.3.1): v3.0.9's RAM word for word (gPlayerParty's 552
     # literal-pool words and the rest), its ROM tables moved: gSpeciesInfo and the icon palettes +0x4BD8 (its GF header's
     # 0x080001BC / 0x08000140), gMovesInfo and gItemsInfo +0x4BD0 (the header's 0x080001CC / 0x080001C8),
@@ -757,11 +778,20 @@ def write_diffs(g):
             print(f"{val}: {len(changed)} entries differ from {DIFF_OF}'s")
     sfx = g["diff_name"]
     path = os.path.join(OUT_DIR, f"{sfx}Gen.kt")
+    body = header(g, f"What this build's tables have that {DIFF_OF}'s don't (changed or added entries),\n"
+                  f"// over that build's vals; every other table equals {DIFF_OF}'s.\n") + "".join(
+        f"\ninternal val {val}{sfx[len(g['suffix']):] if sfx.startswith(g['suffix']) else sfx}: Map<Int, {typ}> by lazy {{ {val} + mapOf(\n" + "\n".join(rows) + "\n) }\n"
+        for val, typ, rows in vals)
+    if g.get("diff_written"):
+        # Another build already wrote this overlay (`diff_written`): this one's must say the same, nothing is written.
+        with open(path) as f:
+            old = f.read()
+        tail = lambda text: text.split(" - do not hand-edit.", 1)[1].split("\n", 1)[1]
+        assert tail(old) == tail(body), f"{os.path.basename(path)} differs from {g['diff_written']}'s"
+        print("same overlay as", g["diff_written"] + ":", os.path.relpath(path))
+        return
     with open(path, "w") as f:
-        f.write(header(g, f"What this build's tables have that {DIFF_OF}'s don't (changed or added entries),\n"
-                       f"// over that build's vals; every other table equals {DIFF_OF}'s.\n") + "".join(
-            f"\ninternal val {val}{sfx[len(g['suffix']):] if sfx.startswith(g['suffix']) else sfx}: Map<Int, {typ}> by lazy {{ {val} + mapOf(\n" + "\n".join(rows) + "\n) }\n"
-            for val, typ, rows in vals))
+        f.write(body)
     print("wrote", os.path.relpath(path))
 
 

@@ -4055,6 +4055,8 @@ val NATIVE_GAIA_V3_2 = NATIVE_FIRERED_REV0.copy(
 //   0x08D7DDE8 (the GF header's); gItemsInfo 0x08778F1C (0x30-byte entries: icon +0x24, its palette +0x28 plain).
 // Names / types / moves / chart / map sections: scripts/gen_expansion_tables.py gen3_evolved.
 val NATIVE_GEN3_EVOLVED = NATIVE_EMERALD.copy(
+    // PC anywhere and FLY (gamedata/gen3/records/gen3_evolved.toml).
+    fieldItems = FIELD_ITEMS_GEN3_EVOLVED,
     // gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
     movesInfoBase = 0x087A7850L,
     movesInfoStride = 0x48,
@@ -4113,6 +4115,7 @@ val NATIVE_GEN3_EVOLVED = NATIVE_EMERALD.copy(
 // gBattlerControllerFuncs in its own scripted wild battle (`gen3_evolved_v1_0_17_battle`), where the cursors, gPartyMenu and
 // a written cell + A behaved as in v1.0.22.
 val NATIVE_GEN3_EVOLVED_V1_0_17 = NATIVE_GEN3_EVOLVED.copy(
+    fieldItems = FIELD_ITEMS_GEN3_EVOLVED_V1_0_17,
     // gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
     movesInfoBase = 0x087A7368L,
     movesInfoStride = 0x48,
@@ -4135,6 +4138,7 @@ val NATIVE_GEN3_EVOLVED_V1_0_17 = NATIVE_GEN3_EVOLVED.copy(
 // handlers read live in its own scripted wild battle (`gen3_evolved_v1_0_26_battle`), where the cursors, gPartyMenu, a
 // written cell + A and the POKéMON switch behaved as in v1.0.22.
 val NATIVE_GEN3_EVOLVED_V1_0_26 = NATIVE_GEN3_EVOLVED.copy(
+    fieldItems = FIELD_ITEMS_GEN3_EVOLVED_V1_0_26,
     // gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
     movesInfoBase = 0x087A7C90L,
     movesInfoStride = 0x48,
@@ -4167,6 +4171,8 @@ val NATIVE_GEN3_EVOLVED_V1_0_26 = NATIVE_GEN3_EVOLVED.copy(
 //   palettes 0x08D3754C. Names: gen_expansion_tables.py gen3_evolved_v1_1_6 (v1.0.22's tables but 2 items and 8 moves,
 //   Gen3EvolvedV1_1_6Gen.kt).
 val NATIVE_GEN3_EVOLVED_V1_1_6 = NATIVE_GEN3_EVOLVED.copy(
+    // Its functions moved and no v1.1.6 ROM was on hand to find them: no PC anywhere or FLY (FieldItems.kt by kind gives none).
+    fieldItems = null,
     movesInfoBase = 0x087FD9E4L,
     movesInfoStride = 0x48,
     itemDescs = ItemDescTable(0x087C6FC0L, 0x30, -8),
@@ -4202,11 +4208,42 @@ val NATIVE_GEN3_EVOLVED_V1_1_6 = NATIVE_GEN3_EVOLVED.copy(
     itemIconTable = 0x087C6FD0L, // gItemsInfo[0].iconPic
 )
 
+// Generation 3 Evolved v1.1.7 (sha1 3ea196b3…): v1.1.6 rebuilt again, still expansion 1.16.3. v1.0.22's save loads in it
+// (the party, the bag, the bedroom: `gen3_evolved_v1_1_7`), so it was mapped on that. `EngineSites` finds every RAM global
+// in its code by full votes, each read in the captures: the battle globals, the cursors, gMapHeader and gObjectEvents are
+// v1.1.6's; gPlayerParty and what sits by it (its count, the foe's, gPartyMenu, gBagPockets) 0xC higher, IWRAM's save
+// pointers, gMain and gBattlerControllerFuncs 8 higher. In its scripted wild battle (`gen3_evolved_v1_1_7_battle`) the
+// handlers read live are v1.1.6's (the target one in a scripted wild double, EMBER), a written action cell + A opened the
+// bag and the party, the POKéMON switch sent slot 1 in (monToSwitchIntoId +0x15B: PARTY_SIZE, then 1), a written move
+// cell + A spent EMBER's PP. ROM tables from its GF header, each 0x320-0x328 past v1.1.6's (gen_expansion_tables.py
+// gen3_evolved_v1_1_7: its names, types, moves and chart come out as v1.1.6's, so it runs on those).
+val NATIVE_GEN3_EVOLVED_V1_1_7 = NATIVE_GEN3_EVOLVED_V1_1_6.copy(
+    // PC anywhere and FLY (gamedata/gen3/records/gen3_evolved.toml).
+    fieldItems = FIELD_ITEMS_GEN3_EVOLVED_V1_1_7,
+    movesInfoBase = 0x087FDD04L,
+    itemDescs = ItemDescTable(0x087C72E0L, 0x30, -8),
+    playerParty = 0x02034AC0L,
+    playerPartyCount = 0x02034AB0L,
+    enemyParty = 0x02034D18L,
+    gMain = 0x03006828L,
+    saveBlock1Ptr = 0x0300532CL,
+    saveBlock2Ptr = 0x03005328L,
+    bagPockets = 0x02006CBCL,
+    battlerControllerFuncs = 0x03002560L,
+    partyMenu = 0x020349CCL,
+    monIconTable = 0x08821758L, // gSpeciesInfo[0].iconSprite
+    monIconPaletteIndices = 0x0882177AL, // gSpeciesInfo[0].iconPalIndex
+    monIconPaletteTable = 0x08D37874L,
+    itemIconTable = 0x087C72F0L, // gItemsInfo[0].iconPic
+)
+
 // Generation 3 Evolved v1.0.0 (CRC32 33D4DB7B) uses a separate RAM layout.
 // Live field, movement and menu captures verified the party, gMain counters,
 // save block pointers, map section and seven bag pockets. Its ROM tables use
 // the same IDs for available species, items, moves and map sections.
 val NATIVE_GEN3_EVOLVED_V1_0_0 = NATIVE_GEN3_EVOLVED.copy(
+    // The PC alone, by kind (FieldItems.kt's FIELD_ITEMS_GEN3_EVOLVED_V1_0_0_PC).
+    fieldItems = null,
     playerParty = 0x02000234L,
     playerPartyCount = 0x02020C40L,
     gMain = 0x03002560L,
@@ -7542,6 +7579,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "gen3_evolved_v1_0_17" -> NATIVE_GEN3_EVOLVED_V1_0_17
     "gen3_evolved_v1_0_26" -> NATIVE_GEN3_EVOLVED_V1_0_26
     "gen3_evolved_v1_1_6" -> NATIVE_GEN3_EVOLVED_V1_1_6
+    "gen3_evolved_v1_1_7" -> NATIVE_GEN3_EVOLVED_V1_1_7
     "gen3_evolved_v1_0_0" -> NATIVE_GEN3_EVOLVED_V1_0_0
     "glazed" -> NATIVE_GLAZED
     "gs_chronicles" -> NATIVE_GS_CHRONICLES
@@ -7703,6 +7741,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "gen3_evolved_v1_0_17",
     "gen3_evolved_v1_0_26",
     "gen3_evolved_v1_1_6",
+    "gen3_evolved_v1_1_7",
     "gen3_evolved_v1_0_0",
     "glazed",
     "gs_chronicles",

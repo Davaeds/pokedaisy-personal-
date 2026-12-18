@@ -269,6 +269,7 @@ object GameTitleCatalog {
         "35dd71e1831e39ca6ac5ec1f76a49eaab9812095" to "Pokémon Generation 3 Evolved",
         "26d9feea3e8dde937a6f43ebb24758e515be8a61" to "Pokémon Generation 3 Evolved",
         "118206eed741488cc99833be235dd5fdc51a9b3d" to "Pokémon Generation 3 Evolved",
+        "3ea196b323a062dc61d9ae6880110299b20596c0" to "Pokémon Generation 3 Evolved",
         "8df1c9720842c668448d5ad880e9c48bb29d7200" to "Pokémon RecordKeepers",
         "20e91aecb3243eea7cd610659846f37062f5d709" to "Pokémon Dreamstone Mysteries",
         "aa5e1310d0f0cb192549f61b5b5b43afbd99971f" to "Pokémon Emerald Ex",

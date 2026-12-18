@@ -127,8 +127,9 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Super Dark Worship | 2.0.3 (English) ⁷⁷ | ✅ ⁸⁶ | ✅ | ✅ ⁷⁷ | — | — | — | — | ✅ ⁸⁶ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ✅ | — |
 | Ceruleum | 1.1.1 (2 builds) | ✅ ⁹² | ✅ ⁴⁶ | ✅ ⁴⁶ | ✅ ⁴⁶ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | ✅ ¹⁶ | — | — | — | — | ◐ ³⁶ | — |
 | RecordKeepers | 1.2.1 | ✅ ⁹⁴ | — ⁴⁷ | — ⁴⁷ | — ⁴⁷ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ◐ ³⁶ | — |
-| Generation 3 Evolved | 1.0.17, 1.0.22, 1.0.26 | ✅ ⁸⁴ | ✅ ⁶⁶ | ✅ ⁶⁶ | ✅ ⁶⁶ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | ✅ ¹⁶ | — | — | — | — | ◐ ³⁶ | — |
+| Generation 3 Evolved | 1.0.17, 1.0.22, 1.0.26 | ✅ ⁸⁴ | ✅ ⁶⁶ | ✅ ⁶⁶ | ✅ ⁶⁶ | — | ✅ ¹²¹ | — | ◐ ⁶ | — | ✅ ⁹⁷ | ✅ ¹²¹ | ✅ ¹⁶ | — | — | — | — | ◐ ³⁶ | — |
 | Generation 3 Evolved | 1.1.6 ¹¹⁵ | ✅ ¹¹⁵ | ✅ ¹¹⁵ | ✅ ¹¹⁵ | ✅ ¹¹⁵ | — | — | — | ◐ ⁶ | — | — ¹¹⁵ | — | ✅ ¹⁶ | — | — | — | — | ◐ ³⁶ | — |
+| Generation 3 Evolved | 1.1.7 ¹²² | ✅ ¹²² | ✅ ¹²² | ✅ ¹²² | ✅ ¹²² | — | ✅ ¹²¹ | — | ◐ ⁶ | — | — ¹²² | ✅ ¹²¹ | ✅ ¹⁶ | — | — | — | — | ◐ ³⁶ | — |
 | Journey | 1.0.3, 1.0.4 ¹⁰² | — ¹⁰² | ✅ ¹⁰² | ✅ ¹⁰² | ✅ ¹⁰² | — | — | — | ✅ ¹⁰² | ✅ ¹⁰² | — ¹⁰² | ✅ ¹⁰² | — | — | — | — | — | — | — |
 | Generation 3 Evolved | 1.0.0 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
 | Heart and Soul | 2.0.6 ¹⁰⁰ | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ◐ ⁶ | — | ✅ | ✅ | ✅ ¹⁵ | — | ✅ | — | ✅ ³³ | ✅ | — |
@@ -1598,7 +1599,7 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     `NATIVE_GEN3_EVOLVED_V1_0_17` / `_V1_0_26`; 2026-11-24), checked headless on its new-game save in all three builds: the action, move, bag and
     party handlers read live, a written action cell + A opened the bag and the party, a written move cell + A used that move,
     and the POKéMON switch (FireRed's list) sent party slot 1 in. EXPAND, the field reads and WILD ENCOUNTERS came later
-    (notes 84, 97); its target handler (a double battle), FLY and the rest aren't mapped yet.
+    (notes 84, 97), PC anywhere and FLY later still (note 121); its target handler (a double battle) and the rest aren't mapped yet.
 67. Diamond / Pearl (USA rev 5, `GEN4_DIAMOND_US` / `GEN4_PEARL_US`; 2026-11-24, the native side 2026-12-18): run as PLATINUM on
     its reader with their own config (`diamondPearl`): party, bag, money and place, icons from the cart. One native table for both
     (`pk_nds_field.cpp`'s `DIAMOND_PEARL_US`, callSet 11; Pearl's ARM9 is Diamond's but for its calls into overlays), every address
@@ -2332,7 +2333,8 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     its last value) and StandardWildEncounter's code, and stops on a screen of its own when either changes (headless: the
     switch set, or the function patched to return at once), so `WildEncounters.find` finds none. INSTANT TEXT works there
     (a wild battle's line came whole, letter by letter without it) and the EXP SHARE bits marked a whole battle through drew
-    no reaction either. Far-off people, FLY, PC and the rest: as 1.0.22 (note 66).
+    no reaction either. Far-off people and the rest: as 1.0.22 (note 66). No PC anywhere or FLY: they were mapped with
+    no 1.1.6 ROM or save on hand (note 121), so it keeps none.
 
 116. Emerald Ex v1.0.5 (2026-12-15): a closed hack on pokeemerald-expansion 1.8.2 whose RAM is a plain build of that tag byte
     for byte (every global the companion reads at the reference build's address, checked in dumps of a new game played
@@ -2427,3 +2429,30 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     the bag, the POKéMON CENTER and TRADE EVOS are off: that code is rewritten. INSTANT TEXT is off: the printer it patches
     jumps into the hack's own, where the patch did nothing (its own TEXT SPEED, FAST, puts a page up at once). SHINY ODDS,
     the CATCH line, ALWAYS CATCH, WILD PIN, the save editor and trades aren't tried, so off. No GUIDE.
+
+121. Generation 3 Evolved PC anywhere and FLY (1.0.17, 1.0.22, 1.0.26 and 1.1.7, 2026-12-18; `FIELD_ITEMS_GEN3_EVOLVED*`
+    in `gamedata/gen3/records/gen3_evolved.toml`): pokeemerald-expansion 1.16.3's FireRed build, its functions found in each
+    release by their code (the expansion tag's build matched by first instructions, then through their callers), MON_DATA
+    renumbered (moves at 20, IS_EGG 54, SPECIES_OR_EGG 72). PC is special 69 run as the four-command script, the game's own
+    PC menu (1.0.x) or the boxes straight away (1.1.7's special does that itself). FLY is Emerald's way (`HealWarp`:
+    SetWarpDestinationToHealLocation, then ReturnToFieldFromFlyMapSelect; the FireRed build has no SetFlyWarpDestination),
+    gated by gFieldMoveInfo's IsFieldMoveUnlocked_Fly (the badge) and the map's type. The game's party menu offers Fly by
+    the HM in the bag and whether the species can learn it, never by a move known (a Pokemon that knows Fly doesn't fly
+    without the HM), so the companion asks the same (`FlyWithoutMove.itemOnly`). 1.1.7's SetUpFieldMove_Fly also lets one
+    map fly whatever its type; the routine that checks that and then the type is the gate there. Checked headless on the
+    1.0.22 save in all four builds: indoors, without the badge, without the HM, a species that can't learn it and an
+    unvisited town all refused; PC opened and closed back to the field with the controls free; FLY (badge, HM and a
+    flyer given) played the game's cut-in and landed outside Viridian's Pokemon Center with the controls free, saved in game
+    and rebooted from the save there. Off on 1.1.6 (no ROM on hand to map it) and 1.0.0. No bag USE / GIVE / TAKE, BIKE /
+    ROD, FREE FLIGHT or scenic FLY (their tables aren't mapped); none of these trips 1.1.6 / 1.1.7's guards (note 115),
+    which watch the encounter switch and StandardWildEncounter only.
+122. Generation 3 Evolved 1.1.7 (2026-12-18, `NATIVE_GEN3_EVOLVED_V1_1_7`, sha1 `3ea196b3…`, CRC32 `2afcfb87`): 1.1.6 rebuilt,
+    its RAM and ROM tables moved again, its names, types, moves and chart 1.1.6's (`gen_expansion_tables.py`'s
+    `gen3_evolved_v1_1_7` comes out the same overlay, so it runs on `gen3EvolvedV1_1_6`). 1.0.22's save loads in it (the
+    party, bag and bedroom), so it was mapped on that: `EngineSites` found every RAM global by full votes, each read in
+    dumps (`gen3_evolved_v1_1_7`, `_battle`). In a scripted wild battle the four handlers read live (the target one in a
+    scripted wild double), a written action cell + A opened the bag and the party, the POKéMON switch sent slot 1 in
+    (`monToSwitchIntoId` at gBattleStruct + 0x15B), a written move cell + A spent that move's PP. EXPAND exact
+    (`verify_wide.py`: the walk 440 of 440, the battle 877 of 877). INSTANT TEXT played headless (a battle's line whole at
+    the first picture, letter by letter without it). WILD ENCOUNTERS: the same guard as 1.1.6, none found. PC anywhere and
+    FLY: note 121.

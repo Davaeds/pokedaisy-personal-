@@ -545,7 +545,7 @@ var rogueVanilla = false
 /** Monomyth v1.2 is running (v1.0's tables but one move's power: [moveDataMonomythV1_2]). Set with [activeGame] by the Poller. */
 var monomythV1_2 = false
 
-/** Generation 3 Evolved v1.1.6 is running (v1.0.22's tables but two items and eight moves: [moveDataGen3EvolvedV1_1_6]). Set
+/** Generation 3 Evolved v1.1.6 or v1.1.7 is running (v1.0.22's tables but two items and eight moves: [moveDataGen3EvolvedV1_1_6]). Set
  * with [activeGame] by the Poller. */
 var gen3EvolvedV1_1_6 = false
 

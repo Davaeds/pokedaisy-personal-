@@ -414,6 +414,15 @@ HACKS = [
              CAMERA_OFFSET=0x03000E5C, OBJECT_EVENTS=0x0200495C, SPRITES=0x02039FF0, COORD_OFFSET=0x02039B6C,
              COORD_OFFSET_Y=0x02039B6E, SPRITE_ORDER=0x02039B2C, GMAIN=0x03006A18, CONTROLS_LOCKED=0x03002008,
              PAN_OFF=-4, PRIMARY_OVERRIDE=640, LAYOUT_VERSIONED=3)),
+    # 1.1.7: 1.1.6's layout, IWRAM's save pointers, gMain and the map's buffer 8 higher, gSprites and what follows it 0xC
+    # (the same finders on 1.0.22's save, which loads in it), gMapGroups 0x328 on; the controls lock the byte the field-lock
+    # trio writes.
+    dict(name="Generation 3 Evolved v1.1.7", sha1="3ea196b323a062dc61d9ae6880110299b20596c0", family="EX80",
+         save="gen3_evolved_v1_1_7", boot_file="gen3_evolved.txt", script=0x082170D0, script_ram=0x0203F000, a=dict(
+             VMAP=0x03002668, MAP_HEADER=0x02001BC4, MAP_GROUPS=0x09080474, SAVE_BLOCK1_PTR=0x0300532C,
+             CAMERA_OFFSET=0x03001308, OBJECT_EVENTS=0x02001660, SPRITES=0x020385C0, COORD_OFFSET=0x0203807A,
+             COORD_OFFSET_Y=0x0203807C, SPRITE_ORDER=0x02038028, GMAIN=0x03006828, CONTROLS_LOCKED=0x03001748,
+             PAN_OFF=12, PRIMARY_OVERRIDE=640, LAYOUT_VERSIONED=2)),
     # Modern Emerald v3.6: resetes12's pokeemerald built with gcc, expansion's object events (spriteId +0x23, u16 template
     # graphics ids); its RAM is its tag's build's (gMapHeader, gSaveBlock1Ptr, gSprites, gObjectEvents from the .map, the
     # statics by find_wide_addrs.py), gMapGroups through the current map's header, the objects by find_wide_objects.py
