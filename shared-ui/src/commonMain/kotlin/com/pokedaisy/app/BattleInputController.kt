@@ -1240,6 +1240,11 @@ private fun builtInSwitchAddrs(
     // written POKéMON cell + A opened it, DOWN, A, SHIFT sent slot 1 in (gBattlerPartyIndexes[0] = 1).
     game == com.pokedaisy.app.companion.data.GameKind.TEAM_ROCKET ->
         BattleInputController.SwitchAddrs(partyMenu = 0x0203DE64L, party = 0x02025170L)
+    // Wishes of Tomorrow 1.3.0 / 1.3.2: its battle party menu is a two-column grid now, gPartyMenu from the config
+    // (NATIVE_WISHES_V1_3_*). Headless on both: a written POKéMON cell + A opened it, DOWN walked slotId 0 -> 2, A, SHIFT
+    // sent slot 2 in (gBattlerPartyIndexes[0] = 2).
+    game == com.pokedaisy.app.companion.data.GameKind.WISHES && com.pokedaisy.app.companion.data.wishesV13 ->
+        telemetry.knownPartyMenu()?.let { (menu, party) -> BattleInputController.SwitchAddrs(partyMenu = menu, party = party, grid = true) }
     // Wishes of Tomorrow: Emerald's list at its own gPartyMenu (NATIVE_WISHES). Headless: a written POKéMON cell + A
     // opened it, DOWN, A, SHIFT sent slot 1 in (gBattlerPartyIndexes[0] = 1).
     game == com.pokedaisy.app.companion.data.GameKind.WISHES ->
@@ -1256,6 +1261,10 @@ private fun builtInSwitchAddrs(
     // walked slotId 0 -> 1, A, SHIFT sent slot 1 in (gBattlerPartyIndexes[0] = 1).
     game == com.pokedaisy.app.companion.data.GameKind.JOURNEY ->
         BattleInputController.SwitchAddrs(partyMenu = 0x02024B28L, party = 0x02005564L)
+    // RougeRogue: Emerald's list at its own gPartyMenu (NATIVE_ROUGEROGUE). Headless: a written POKéMON cell + A opened it,
+    // DOWN walked slotId 0 -> 1, A, SHIFT sent slot 1 in (gBattlerPartyIndexes[0] = 1).
+    game == com.pokedaisy.app.companion.data.GameKind.ROUGEROGUE ->
+        BattleInputController.SwitchAddrs(partyMenu = 0x0202456CL, party = 0x02000228L)
     game == com.pokedaisy.app.companion.data.GameKind.AMETHYST ->
         BattleInputController.SwitchAddrs(partyMenu = 0x0203B0A0L, party = 0x02024284L, grid = true)
     // Unbound (EN / FR): FireRed's gPartyMenu / gPlayerParty (CFRU keeps its EWRAM) under CFRU's two-column party
@@ -1314,14 +1323,14 @@ private fun builtInSwitchAddrs(
         telemetry.knownPartyMenu()?.let { (menu, party) -> BattleInputController.SwitchAddrs(partyMenu = menu, party = party) }
     // Super Mariomon: two RAM layouts across its releases (NATIVE_MARIOMON_*); a 2-column grid
     // (DOWN walks 0 -> 2 -> 4 -> 5 -> CANCEL, headless).
-    // Pokemon Platinum Emerald: Emerald's list at its own gPartyMenu (NATIVE_PLATINUM_EMERALD). Headless: a written POKéMON
-    // cell + A opened it, DOWN walked slotId 0 -> 1 -> 2, A, SHIFT sent slot 1 in.
+    // Pokemon Platinum Emerald: Emerald's list at each build's own gPartyMenu (its config carries it: NATIVE_PLATINUM_EMERALD,
+    // _V0_54_8). Headless on both: a written POKéMON cell + A opened it, DOWN walked slotId 0 -> 1 -> 2, A, SHIFT sent slot 1 in.
     // Pokemon Emerald Ex: Emerald's list at its own gPartyMenu (NATIVE_EMERALD_EX). Headless: a written POKéMON cell + A
     // opened it, DOWN walked slotId 0 -> 1.
     game == com.pokedaisy.app.companion.data.GameKind.EMERALD_EX ->
         BattleInputController.SwitchAddrs(partyMenu = 0x0201A060L, party = 0x0201A0F4L)
     game == com.pokedaisy.app.companion.data.GameKind.PLATINUM_EMERALD ->
-        BattleInputController.SwitchAddrs(partyMenu = 0x02035998L, party = 0x02039418L)
+        telemetry.knownPartyMenu()?.let { (menu, party) -> BattleInputController.SwitchAddrs(partyMenu = menu, party = party) }
     // Pokemon Pisces: Emerald's list at its own gPartyMenu (NATIVE_PISCES). Headless: a written POKéMON cell + A opened it,
     // DOWN walked slotId 0 -> 1, A, SHIFT sent slot 1 in (gBattlerPartyIndexes[0] = 1).
     game == com.pokedaisy.app.companion.data.GameKind.PISCES ->

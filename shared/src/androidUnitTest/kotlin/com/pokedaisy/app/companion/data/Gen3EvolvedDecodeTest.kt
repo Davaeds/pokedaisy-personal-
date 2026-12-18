@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Pokémon Generation 3 Evolved v1.0.17, v1.0.22, v1.0.26 and v1.1.6: pokeemerald-expansion 1.16.3's FireRed build, its own RAM and names
+/** Pokémon Generation 3 Evolved v1.0.17, v1.0.22, v1.0.26, v1.1.6 and v1.1.7: pokeemerald-expansion 1.16.3's FireRed build, its own RAM and names
  * (gen_expansion_tables.py gen3_evolved). A new game played headless in v1.0.22, loaded in both (the fixtures' READMEs say
  * what the game's own screens show). */
 class Gen3EvolvedDecodeTest {
@@ -70,5 +70,22 @@ class Gen3EvolvedDecodeTest {
     @Test fun `v1_1_6 - a wild battle`() {
         gen3EvolvedV1_1_6 = true
         try { checkBattle("gen3_evolved_v1_1_6_battle", NATIVE_GEN3_EVOLVED_V1_1_6) } finally { gen3EvolvedV1_1_6 = false }
+    }
+
+    /** v1.1.7: rebuilt again, its RAM moved, and v1.0.22's save loads in it; v1.1.6's names (the Poller's gen3EvolvedV1_1_6). */
+    @Test fun `v1_1_7 - the save`() {
+        gen3EvolvedV1_1_6 = true
+        try {
+            checkSave("gen3_evolved_v1_1_7", NATIVE_GEN3_EVOLVED_V1_1_7)
+            assertEquals("Exotic Lure", itemName(117))
+            assertEquals("Torch Cannon" to 120, lookupMove(946).let { it.name to it.power })
+        } finally {
+            gen3EvolvedV1_1_6 = false
+        }
+    }
+
+    @Test fun `v1_1_7 - a wild battle`() {
+        gen3EvolvedV1_1_6 = true
+        try { checkBattle("gen3_evolved_v1_1_7_battle", NATIVE_GEN3_EVOLVED_V1_1_7) } finally { gen3EvolvedV1_1_6 = false }
     }
 }

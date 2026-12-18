@@ -79,5 +79,7 @@ class DsLayoutsTest {
         }
         // German HeartGold / SoulSilver are followed since their menu functions were found (2026-11-07).
         for (code in listOf("IPKD", "IPGD")) assertTrue(code, DsLayout.followed(code))
+        // Diamond / Pearl (USA) since their touch rules were mapped (headless, 2026-12-18).
+        for (code in listOf("ADAE", "APAE")) assertTrue(code, DsLayout.followed(code))
     }
 }

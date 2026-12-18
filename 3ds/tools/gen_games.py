@@ -451,9 +451,17 @@ def main():
             # gamedata's empty fields (its FLY / PC / Repel, USE / GIVE / TAKE, a bag of its own).
             items = g.get("fieldItems")
             lines = []
-            for part in (["fly"] if items and items.get("fly") else []) + (["field"] if items else []):
+            fly = (items or {}).get("fly") or {}
+            # The C side reads FlagGet and the move the way retail does, and gItems' records as itemNameLen + 30 bytes:
+            # a FLY read from the save block or by a bit (Monomyth's) and a bag of other records (Epsilon Emerald's
+            # 36 bytes) stay the app's alone.
+            own_fly = fly.get("flagsPtr") or (fly.get("moveBitField", -1) >= 0)
+            own_items = items and items.get("itemStride") is not None
+            for part in (["fly"] if fly and not own_fly else []) + (["field"] if items else []):
                 for field, spec in parts[part].items():
                     path, none = (spec["path"], spec.get("none")) if isinstance(spec, dict) else (spec, None)
+                    if own_items and field in ("gItems", "repelItems"):
+                        continue
                     v = walk(cfg, items, path)
                     if isinstance(v, dict):
                         continue

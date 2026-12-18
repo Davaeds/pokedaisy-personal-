@@ -80,7 +80,7 @@ private fun genderRatios(): IntArray? = when (activeGame) {
     GameKind.MARIOMON -> if (mariomonV13) genderRatiosMariomonV13 else genderRatiosMariomon
     GameKind.ELITE_REDUX -> internalTable("EliteReduxGenKt", "getGenderRatiosEliteRedux")
     GameKind.TEAM_ROCKET -> if (teamRocketV3) genderRatiosTeamRocketV3 else internalTable("TeamRocketGenKt", "getGenderRatiosTeamRocket")
-    GameKind.WISHES -> genderRatiosWishes
+    GameKind.WISHES -> if (com.pokedaisy.app.companion.data.wishesV13) genderRatiosWishesV13 else genderRatiosWishes
     GameKind.MONOMYTH -> internalTable("MonomythGenKt", "getGenderRatiosMonomyth")
     GameKind.DREAMSTONE -> genderRatiosDreamstone
     GameKind.EMERALD_EX -> genderRatiosEmeraldEx

@@ -53,10 +53,11 @@ class JourneyKitTest {
     fun theKitsConfigIsTheBuiltInOnes() {
         val c = GameKits.read(kitFile.readText(), official = true).matchable().first().config!!
         // movesInfo* came after 1.7.0 (a 1.7.0 kit can't set them); everything the 1.7.0 reader takes is equal.
-        // handleInputChooseTarget was read after the kit's version 1 was signed, so the kit has its base's.
+        // handleInputChooseTarget was read after the kit's version 1 was signed, so the kit has its base's; so are
+        // fieldItems (Generation 3 Evolved's PC / FLY, checked by their code's CRCs, which Journey's ROM doesn't have).
         assertEquals(
             NATIVE_JOURNEY.copy(movesInfoBase = c.movesInfoBase, movesInfoStride = c.movesInfoStride,
-                handleInputChooseTarget = c.handleInputChooseTarget),
+                handleInputChooseTarget = c.handleInputChooseTarget, fieldItems = c.fieldItems),
             c,
         )
     }

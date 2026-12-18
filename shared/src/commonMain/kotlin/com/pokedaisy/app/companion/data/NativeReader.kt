@@ -35,6 +35,9 @@ data class NativeConfig(
     val encryptionKeyOff: Long,
     /** Mercury's CFRU bag keeps a u16 capacity per pocket. */
     val bagCapacity16: Boolean = false,
+    /** Bytes per gBagPockets record: vanilla's { ItemSlot *, capacity } is 8; Super Emerald's (expansion 1.18.0) 12, a second
+     * pointer before a u16 of capacity:10 and its pocket id:6 (the capacity in the record's last four bytes). */
+    val bagPocketStride: Int = 8,
     // bagPocketOrder[p] is the stable POCKET_* id (see Telemetry.kt) that
     // native gBagPockets[p] holds for THIS game's engine - the array's
     // index-to-pocket assignment is compiled-in per game and FireRed/Emerald
@@ -722,7 +725,7 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
         }.getOrNull()
     }
     // A save that plays randomized wild Pokémon (Wishes of Tomorrow's randomizer): the GUIDE swaps them the same way.
-    GuideRandomizer.update(cfg.guideTables, progress)
+    GuideRandomizer.update(cfg.guideTables, progress, cfg.pokedex)
     // gEnemyParty: a trainer's whole party (the FOE TEAM strip), or the wild
     // one(s) - read in every battle for the foes' IVs.
     // Keep each foe's slot too: with two trainers the second team starts at slot 3, even if the first has a gap.
@@ -1280,14 +1283,19 @@ private fun readNativeBag(c: MemoryReader, cfg: NativeConfig): List<Item> {
         }
     }
     cfg.packedBag?.let { return readPackedBag(c, cfg, it, key) }
-    val pockets = c.readCoreMemory(cfg.bagPockets, cfg.bagPocketCount * BAG_POCKET_STRIDE)
+    val stride = cfg.bagPocketStride
+    val pockets = c.readCoreMemory(cfg.bagPockets, cfg.bagPocketCount * stride)
     val slotLimit = if (cfg.bagCapacity16) 512 else BAG_POCKET_SLOTS
     val itemLimit = if (cfg.bagCapacity16) cfg.bagPocketCount * slotLimit else BAG_MAX_ITEMS
     val out = mutableListOf<Item>()
     for (p in 0 until cfg.bagPocketCount) {
-        val entry = p * BAG_POCKET_STRIDE
+        val entry = p * stride
         val slotsPtr = u32le(pockets, entry)
-        val capacity = if (cfg.bagCapacity16) u16le(pockets, entry + 4) else pockets[entry + 4].toInt() and 0xFF
+        val capacity = when {
+            stride != BAG_POCKET_STRIDE -> u16le(pockets, entry + stride - 4) and 0x3FF   // capacity:10, id:6
+            cfg.bagCapacity16 -> u16le(pockets, entry + 4)
+            else -> pockets[entry + 4].toInt() and 0xFF
+        }
         if (slotsPtr < 0x02000000L || slotsPtr >= 0x04000000L || capacity == 0) continue
         val readSlots = minOf(capacity, slotLimit)
         val raw = c.readCoreMemory(slotsPtr, readSlots * 4)
@@ -1345,7 +1353,7 @@ private fun Mon.withNativeGender(raw: ByteArray, off: Int, layout: PartyMonLayou
         GameKind.MARIOMON -> if (mariomonV13) genderRatiosMariomonV13 else genderRatiosMariomon
         GameKind.ELITE_REDUX -> if (eliteRedux265_5) genderRatiosEliteRedux265_5 else genderRatiosEliteRedux
         GameKind.TEAM_ROCKET -> if (teamRocketV3) genderRatiosTeamRocketV3 else genderRatiosTeamRocket
-        GameKind.WISHES -> genderRatiosWishes
+        GameKind.WISHES -> if (wishesV13) genderRatiosWishesV13 else genderRatiosWishes
         GameKind.CERULEUM -> genderRatiosCeruleum
         GameKind.GEN3_EVOLVED -> genderRatiosGen3Evolved
         GameKind.PLATINUM_EMERALD -> genderRatiosPlatinumEmerald
@@ -1354,7 +1362,7 @@ private fun Mon.withNativeGender(raw: ByteArray, off: Int, layout: PartyMonLayou
         GameKind.MONOMYTH -> genderRatiosMonomyth
         GameKind.DREAMSTONE -> genderRatiosDreamstone
         GameKind.EMERALD_EX -> genderRatiosEmeraldEx
-        GameKind.CRESTFALL, GameKind.PETALBURG_DYNASTY, GameKind.EXPANSION, GameKind.JOURNEY, GameKind.HOMESTEAD -> mappedExpansionText?.genderRatios ?: return this
+        GameKind.CRESTFALL, GameKind.PETALBURG_DYNASTY, GameKind.EXPANSION, GameKind.JOURNEY, GameKind.HOMESTEAD, GameKind.SUPER_EMERALD, GameKind.ROUGEROGUE -> mappedExpansionText?.genderRatios ?: return this
         else -> return this
     }
     // BoxPokemon +0x13 flags byte (isBadEgg:1, hasSpecies:1, isEgg:1): an egg

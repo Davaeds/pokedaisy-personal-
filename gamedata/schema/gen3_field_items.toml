@@ -164,3 +164,10 @@ kotlin = 'TradeEvoFns?'
 type = 'ref'
 record = 'gen3_trade_evo'
 default = 'none'
+
+# struct Item's size where a build changed it off itemNameLen + 30, its fields up to fieldUseFunc where retail has them
+# (Epsilon Emerald's 36-byte records); null = the usual size.
+[field.itemStride]
+kotlin = 'Int?'
+type = 'int'
+default = 'none'

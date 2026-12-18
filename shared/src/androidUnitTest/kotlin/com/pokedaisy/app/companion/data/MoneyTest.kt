@@ -68,12 +68,15 @@ class MoneyTest {
         assertEquals(3000L, money("elysium_a", NATIVE_ELYSIUM_A))
         assertEquals(198199L, money("elysium_b", NATIVE_ELYSIUM_B))
         assertEquals(5000L, money("rhythm", NATIVE_RHYTHM))
+        assertEquals(5000L, money("rhythm_v1_7_1", NATIVE_RHYTHM_V1_7_1)) // v1.4.0's save, booted in v1.7.1
         assertEquals(3000L, money("oops_all_eevees", NATIVE_OOPS_ALL_EEVEES))
         assertEquals(3000L, money("super_dark_worship", NATIVE_SUPER_DARK_WORSHIP))
         assertEquals(3000L, money("frlg_plus", NATIVE_FRLG_PLUS))
         assertEquals(3000L, money("pisces", NATIVE_PISCES))
         assertEquals(3000L, money("azoth", NATIVE_AZOTH))
+        assertEquals(3000L, money("azoth_beta_32", NATIVE_AZOTH)) // Beta 33's save, booted in Beta 32
         assertEquals(3000L, money("platinum_emerald", NATIVE_PLATINUM_EMERALD))
+        assertEquals(3000L, money("platinum_emerald_v0_54_8", NATIVE_PLATINUM_EMERALD_V0_54_8))
         assertEquals(15345L, money("emerald_ex", NATIVE_EMERALD_EX))
         assertEquals(246468L, money("ash_gray", NATIVE_ASH_GRAY))
         assertEquals(246468L, money("ash_gray_fork", NATIVE_ASH_GRAY))
@@ -92,6 +95,11 @@ class MoneyTest {
         // Wishes of Tomorrow's new game (its START menu: ₽3000), the randomizer one too.
         assertEquals(3000L, money("wishes", NATIVE_WISHES))
         assertEquals(3000L, money("wishes_random", NATIVE_WISHES))
+        // 1.3.2 / 1.3.0 on the same saves.
+        for ((k, c) in listOf("wishes_v1_3_2" to NATIVE_WISHES_V1_3_2, "wishes_v1_3_0" to NATIVE_WISHES_V1_3_0)) {
+            assertEquals(3000L, money(k, c))
+            assertEquals(3000L, money("${k}_random", c))
+        }
         assertEquals(258984L, money("ceruleum", NATIVE_CERULEUM))
         assertEquals(258984L, money("ceruleum_alt", NATIVE_CERULEUM_ALT))
         assertEquals(3000L, money("recordkeepers", NATIVE_RECORDKEEPERS))
@@ -99,8 +107,15 @@ class MoneyTest {
         assertEquals(3000L, money("gen3_evolved_v1_0_17", NATIVE_GEN3_EVOLVED_V1_0_17))
         assertEquals(3000L, money("gen3_evolved_v1_0_26", NATIVE_GEN3_EVOLVED_V1_0_26))
         assertEquals(3000L, money("gen3_evolved_v1_1_6", NATIVE_GEN3_EVOLVED_V1_1_6))
+        assertEquals(3000L, money("gen3_evolved_v1_1_7", NATIVE_GEN3_EVOLVED_V1_1_7))
         assertEquals(5000L, money("journey", NATIVE_JOURNEY))
         assertEquals(5000L, money("journey_v1_0_4", NATIVE_JOURNEY_V1_0_4))
+        assertEquals(185092L, money("super_emerald", NATIVE_SUPER_EMERALD))   // retail Emerald's save, loaded in it
+        // Petalburg Dynasty v1.9.1's new game (its LEADER CARD): SaveBlock1 +0x490 XOR SaveBlock2 +0xAC.
+        assertEquals(3750L, money("petalburg_dynasty_v1_9_1", NATIVE_PETALBURG_DYNASTY_V1_9_1))
+        // RougeRogue's run: its battle screen and pause menu show 1000 (SaveBlock1 +0x490 XOR SaveBlock2 +0xAC).
+        assertEquals(1000L, money("rougerogue_trainer", NATIVE_ROUGEROGUE))
+        assertEquals(1000L, money("rougerogue", NATIVE_ROUGEROGUE))
         // Dreamstone Mysteries' new game (its save screen and START menu): SaveBlock1 +0x490 XOR SaveBlock2 +0xAC.
         assertEquals(3000L, money("dreamstone", NATIVE_DREAMSTONE))
         // Ghost Grey's 1.0.3 save in each build (its trainer card: ₽163300).
@@ -127,6 +142,7 @@ class MoneyTest {
         assertEquals(185092L, money("epsilon_emerald_v1_0_3", NATIVE_EPSILON_EMERALD_V1_0_3))
         assertEquals(185092L, money("epsilon_emerald_v1_0_4", NATIVE_EPSILON_EMERALD_V1_0_4))
         assertEquals(185092L, money("epsilon_emerald_v1_0_5", NATIVE_EPSILON_EMERALD_V1_0_5))
+        assertEquals(185092L, money("epsilon_emerald_v1_0_6", NATIVE_EPSILON_EMERALD_V1_0_6))
         // Super Mariomon: vanilla's offsets in every release (its card says P3100).
         for ((key, cfg) in listOf("mariomon_v1_5_2" to NATIVE_MARIOMON_V1_5_2, "mariomon_v1_5_1" to NATIVE_MARIOMON_V1_5_1,
                 "mariomon_v1_4_2" to NATIVE_MARIOMON_V1_4_2, "mariomon_v1_3" to NATIVE_MARIOMON_V1_3, "mariomon_v1_2_2" to NATIVE_MARIOMON_V1_2_2, "mariomon_v1_2_1" to NATIVE_MARIOMON_V1_2_1)) {

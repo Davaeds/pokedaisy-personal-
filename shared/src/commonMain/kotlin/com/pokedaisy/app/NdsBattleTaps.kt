@@ -264,10 +264,12 @@ class NdsBattleTaps(private val touch: (down: Boolean, x: Int, y: Int) -> Unit) 
         )
 
         /** The panels of the DS game with this header code: Black, White and their sequels' start IR, and Boundless
-         * Black 2 is Black 2 under a code of its own; Platinum is CPU. */
+         * Black 2 is Black 2 under a code of its own; Platinum is CPU, Diamond / Pearl (USA) ADAE / APAE. */
         fun layoutFor(gameCode: String) = when {
             gameCode.startsWith("IR") || gameCode == com.pokedaisy.app.companion.data.BoundlessBlack2.CODE -> GEN5
-            gameCode.startsWith("CPU") -> PLATINUM
+            // Diamond / Pearl's battle screens are Platinum's places (headless in Diamond: FIGHT and a move, the bag's and
+            // the party's return arrow, a party panel then SHIFT switched).
+            gameCode.startsWith("CPU") || gameCode == "ADAE" || gameCode == "APAE" -> PLATINUM
             gameCode.startsWith("IPK") || gameCode.startsWith("IPG") -> HEARTGOLD
             else -> GEN4
         }

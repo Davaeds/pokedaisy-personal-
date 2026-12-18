@@ -83,6 +83,8 @@ class NdsBattleTapsTest {
         assertEquals(NdsBattleTaps.GEN5, NdsBattleTaps.layoutFor("IRAO"))
         assertEquals(NdsBattleTaps.GEN5, NdsBattleTaps.layoutFor("IREO"))
         assertEquals(NdsBattleTaps.PLATINUM, NdsBattleTaps.layoutFor("CPUE"))
+        assertEquals(NdsBattleTaps.PLATINUM, NdsBattleTaps.layoutFor("ADAE"))
+        assertEquals(NdsBattleTaps.PLATINUM, NdsBattleTaps.layoutFor("APAE"))
         assertEquals(NdsBattleTaps.HEARTGOLD, NdsBattleTaps.layoutFor("IPKE"))
     }
 

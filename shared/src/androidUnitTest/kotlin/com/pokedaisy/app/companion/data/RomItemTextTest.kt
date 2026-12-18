@@ -92,10 +92,12 @@ class RomItemTextTest {
         Case("Pokemon Elysium (v2.5.0) (Part B).gba", GameKind.FIRERED, NATIVE_ELYSIUM_B, mapOf(13 to "20 points")),
         Case("Pokemon Rhythm (v1.4.0).gba", GameKind.RHYTHM, NATIVE_RHYTHM, mapOf(13 to "20 points")),
         Case("Pokemon Rhythm (v1.6.0).gba", GameKind.RHYTHM, NATIVE_RHYTHM_V1_6_0, mapOf(13 to "20 points")),
+        Case("Pokemon Rhythm (v1.7.1).gba", GameKind.RHYTHM, NATIVE_RHYTHM_V1_7_1, mapOf(13 to "20 points")),
         Case("Pokemon Oops All Eevees (v1.3.2).gba", GameKind.OOPS_ALL_EEVEES, NATIVE_OOPS_ALL_EEVEES, mapOf(13 to "20 points")),
         Case("Pokemon FireRed & LeafGreen+ (v1.5.1).gba", GameKind.FIRERED, NATIVE_FRLG_PLUS, mapOf(13 to "wound medicine")),
         Case("Pokemon Pisces (v1.5.4).gba", GameKind.PISCES, NATIVE_PISCES, mapOf(28 to "treating wounds")),
         Case("Pokemon Azoth (Beta 33) (English).gba", GameKind.AZOTH, NATIVE_AZOTH, mapOf(13 to "20")),
+        Case("Pokemon Azoth (Beta 32) (English).gba", GameKind.AZOTH, NATIVE_AZOTH, mapOf(13 to "20")),
         Case("Pokemon Super Dark Worship (v2.0.3) (English).gba", GameKind.SUPER_DARK_WORSHIP, NATIVE_SUPER_DARK_WORSHIP, mapOf(13 to "wound medicine")),
         Case("Pokemon Ash Gray (v4.5.3).gba", GameKind.FIRERED, NATIVE_ASH_GRAY, mapOf(13 to "20 points")),
         // Ghost Grey's RAGECANDYBAR in FireRed's POTION slot.
@@ -124,6 +126,8 @@ class RomItemTextTest {
         Case("Pokemon Team Rocket Dragonsden Version.gba", GameKind.TEAM_ROCKET, NATIVE_TEAM_ROCKET, mapOf(121 to "a cave or a dungeon")),
         // Wishes of Tomorrow's POTION, as its bag screen prints it.
         Case("Pokemon Wishes of Tomorrow (v1.2.6).gba", GameKind.WISHES, NATIVE_WISHES, mapOf(28 to "by 20 points")),
+        Case("Pokemon Wishes of Tomorrow (v1.3.2).gba", GameKind.WISHES, NATIVE_WISHES_V1_3_2, mapOf(28 to "by 20 points")),
+        Case("Pokemon Wishes of Tomorrow (v1.3.0).gba", GameKind.WISHES, NATIVE_WISHES_V1_3_0, mapOf(28 to "by 20 points")),
         Case("Pokemon Ceruleum (v1.1.1).gba", GameKind.CERULEUM, NATIVE_CERULEUM, mapOf(28 to "20 points")),
         Case("Pokemon Ceruleum (v1.1.1) (Alt 1).gba", GameKind.CERULEUM, NATIVE_CERULEUM_ALT, mapOf(28 to "20 points")),
         Case("Pokemon RecordKeepers (v1.2.1).gba", GameKind.RECORDKEEPERS, NATIVE_RECORDKEEPERS, mapOf(28 to "20 points")),
@@ -131,8 +135,12 @@ class RomItemTextTest {
         Case("Pokemon Generation 3 Evolved (v1.0.17).gba", GameKind.GEN3_EVOLVED, NATIVE_GEN3_EVOLVED_V1_0_17, mapOf(28 to "20 points")),
         Case("Pokemon Generation 3 Evolved (v1.0.26).gba", GameKind.GEN3_EVOLVED, NATIVE_GEN3_EVOLVED_V1_0_26, mapOf(28 to "20 points")),
         Case("Pokemon Generation 3 Evolved (v1.1.6).gba", GameKind.GEN3_EVOLVED, NATIVE_GEN3_EVOLVED_V1_1_6, mapOf(28 to "20 points")),
+        Case("Pokemon Generation 3 Evolved (v1.1.7).gba", GameKind.GEN3_EVOLVED, NATIVE_GEN3_EVOLVED_V1_1_7, mapOf(28 to "20 points")),
         Case("Pokemon Journey (v1.0.3).gba", GameKind.JOURNEY, NATIVE_JOURNEY, mapOf(1 to "catching wild")),
         Case("Pokemon Journey (v1.0.4).gba", GameKind.JOURNEY, NATIVE_JOURNEY_V1_0_4, mapOf(1 to "catching wild")),
+        // Petalburg Dynasty v1.9.1's POTION, as its bag shows it.
+        Case("Pokemon Petalburg Dynasty (v1.9.1).gba", GameKind.PETALBURG_DYNASTY, NATIVE_PETALBURG_DYNASTY_V1_9_1, mapOf(1 to "catching wild", 28 to "20 points")),
+        Case("Pokemon RougeRogue (v1.0.2).gba", GameKind.ROUGEROGUE, NATIVE_ROUGEROGUE, mapOf(1 to "catching wild", 28 to "Restores 20 HP")),
         // Monomyth's REPEL and ANTIDOTE, as its bag screen prints them (its own item ids, 32-byte gItems).
         Case("Pokemon Monomyth (v1.0).gba", GameKind.MONOMYTH, NATIVE_MONOMYTH, mapOf(93 to "for 100 steps", 33 to "poisoned")),
         Case("Pokemon Monomyth (v1.1).gba", GameKind.MONOMYTH, NATIVE_MONOMYTH_V1_1, mapOf(93 to "for 100 steps", 33 to "poisoned")),

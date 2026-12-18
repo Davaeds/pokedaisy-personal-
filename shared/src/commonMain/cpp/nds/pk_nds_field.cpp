@@ -54,6 +54,32 @@ static const PkNdsFieldGame PLATINUM_FR = {
     0x08,
 };
 
+// Diamond / Pearl (USA, rev 5: ADAE / APAE, SHA-1 a46233d8… / 99083bf1…): Platinum's ancestor, with nothing built to take a
+// .xMAP from. Each word is pret/pokediamond's asm (its labels carry their addresses) checked in dumps of the headless
+// Diamond save (DEVELOPMENT.md's "Diamond / Pearl"): sFieldSystem the one static that points at the FieldSystem whose
+// saveData (+0xC) is sSaveDataPtr's and that the ARM9's code loads (0x02037300 ...); FieldSystem (field_system.h) has the
+// process manager at 0, the task manager 0x10, the map's events 0x14 (sub_02034A60: their wild encounters at 0x920, the
+// encounter file's layout, Platinum's: the surf rate 0xCC on), the Location 0x1C, the PlayerAvatar 0x38 (its state at
+// 0x18) and the field map's running word 0x64 (ov05_021D767C ends the map once it's 0). The battle starts from
+// UNK_020F2D94 (sub_0203780C: init 0x020377F1, overlay 11); the field map's main is ov05_021D767C. Pearl's code is
+// Diamond's at every one of these addresses (the same save, the same reads). No STEADY music words yet.
+static const PkNdsFieldGame DIAMOND_PEARL_US = {
+    "Diamond / Pearl (USA, rev 5)",
+    0x021C5A08,   // sFieldSystem
+    0x020F2D94,   // the battle's OverlayManagerTemplate (UNK_020F2D94)
+    0x00, 0x10, 0x38, 0x64,
+    0x18,
+    0x14, 0x920, 0x920 + 0xCC,
+    0x1C,
+    0x021D767D,   // ov05_021D767C: the field map's main
+    0,
+    0,
+    0,
+    11,
+    0x30,         // BattleSystem's BattleContext
+    0x08,         // BattleContext.command
+};
+
 // HeartGold / SoulSilver (USA): pret/pokeheartgold's .xMAP (the same in both games' builds, compared) and field_system.h, checked on
 // the player's saves headless. FieldSystem: processManager 0, taskman 0x10, mapEvents 0x14 (MapEvents' wildEncounters at
 // 0x920: u8 walking rate, then u8 surfing), location 0x20, playerAvatar 0x40 (PlayerAvatar.state at 0x18), runningFieldMap
@@ -464,6 +490,7 @@ const PkNdsFieldGame* pk_nds_field_game(const char code[4], int revision)
 {
     if (memcmp(code, "CPUE", 4) == 0 && revision == 1) return &PLATINUM_US_REV1;
     if (memcmp(code, "CPUF", 4) == 0 && revision == 0) return &PLATINUM_FR;
+    if ((memcmp(code, "ADAE", 4) == 0 || memcmp(code, "APAE", 4) == 0) && revision == 5) return &DIAMOND_PEARL_US;
     if ((memcmp(code, "IPKE", 4) == 0 || memcmp(code, "IPGE", 4) == 0) && revision == 0) return &HEARTGOLD_US;
     if ((memcmp(code, "IPKD", 4) == 0 || memcmp(code, "IPGD", 4) == 0) && revision == 0) return &HEARTGOLD_DE;
     if ((memcmp(code, "IPKF", 4) == 0 || memcmp(code, "IPGF", 4) == 0) && revision == 0) return &HEARTGOLD_FR;
@@ -553,6 +580,14 @@ static const PkNdsTouchRules TOUCH_RULES[] = {
     { &PLATINUM_FR, 0, 0x19C, 0x4D0, {}, 0, {
         { 0x0207E159, 0 },   // the party
         { 0x021D0F61, 0, OPTIONS_OVERLAY_PLATINUM },   // the options
+    } },
+    // Diamond / Pearl (headless on the Diamond save, Pearl's the same): Platinum's way, its X menu on the top screen, the
+    // battle's touch panels Platinum's (BattleInput at BattleSystem +0x19C, whose first word is the BattleSystem) but the
+    // panel's first text pointer at +0x4CC (Platinum's struct has a word more before it). The party and the options
+    // (overlay 60) are top-screen pages; the bag's pockets are on the touch screen.
+    { &DIAMOND_PEARL_US, 0, 0x19C, 0x4CC, {}, 0, {
+        { 0x0206F3FD, 0 },       // the party
+        { 0x021D74E1, 0, 60 },   // the options
     } },
 };
 
@@ -2182,7 +2217,8 @@ void pk_nds_field_foreign_props(const PkNdsFieldGame* g, uint32_t (*read32)(uint
         foreign.numHidden = 0;
         return;
     }
-    if (!g || !write32 || g->gen != 0) return;  // Gen 4's field: HeartGold / SoulSilver, Platinum
+    // Gen 4's field: HeartGold / SoulSilver, Platinum (Diamond / Pearl's map headers and load manager aren't mapped)
+    if (!g || !write32 || g->gen != 0 || g == &DIAMOND_PEARL_US) return;
     const bool platinum = !g->rateBytes;
     const PropLayout& L = platinum ? PLATINUM_PROPS : HGSS_PROPS;
     if (foreign.game != g) {

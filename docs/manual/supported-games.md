@@ -31,7 +31,7 @@ Any GBA, Game Boy or DS game plays in PokeDaisy. "Supported" is about the compan
 - Pokémon Gold and Silver: the USA / Europe releases and the German, French, Italian and Spanish ones (Goldene Edition and Silberne Edition, Version Or and Version Argent, Versione Oro and Versione Argento, Edición Oro and Edición Plata), drawn in the game's own look. A German, French, Italian or Spanish copy shows its own names and Pokédex text.
 - Pokémon Crystal: the USA release, the USA / Europe revision 1, the Australian one and the German, French, Italian and Spanish ones (Kristall, Version Cristal, Versione Cristallo, Edición Cristal), drawn in the game's own look. A German, French, Italian or Spanish copy shows its own names and Pokédex text.
 - Pokémon Crystal Legacy: version 1.3.1, drawn in the game's own look, with its own moves, items, trainers, wild Pokémon, coloured party icons and maps. Make it from your Crystal (the USA release or revision 1) with `PATCH A ROM` and the release's matching patch. A save from the original Crystal starts, but its bag comes out wrong, so start a new game.
-- Pokémon Ambrosia: version 3.2.1, built on Crystal with 253 Pokémon of its own choosing, drawn in the game's own look, with its own Pokédex, moves, items, types and maps, and its walking Pokémon as the party's icons. Its release is an IPS patch for your Crystal (the USA release or revision 1), which `PATCH A ROM` doesn't read: patch it with another tool first. Start a new game: a save from the original Crystal doesn't load correctly in it.
+- Pokémon Ambrosia: versions 3.2.0 and 3.2.1, built on Crystal with 253 Pokémon of its own choosing, drawn in the game's own look, with its own Pokédex, moves, items, types and maps, and its walking Pokémon as the party's icons. Its release is an IPS patch for your Crystal (the USA release or revision 1), which `PATCH A ROM` doesn't read: patch it with another tool first. Start a new game: a save from the original Crystal doesn't load correctly in it. A 3.2.0 save keeps working when you move to 3.2.1.
 - Pokémon Crystal Clear, the open world hack of Crystal: versions 2.5.11 and 2.6.0, each in its Standard Colors and its Color Filter build, drawn in the game's own look.
 - Pokémon Prism, built on Crystal with regions of its own: version 0.95 build 254 (Hotfix 5), drawn in the game's own look, with its own Pokédex.
 - Polished Crystal: versions 3.2.0 to 3.2.3, each in its normal and its faithful build (and their debug builds), drawn in the game's own look, with its own Pokédex. The faithful builds keep the original types and moves, and the companion shows them that way.
@@ -39,7 +39,7 @@ Any GBA, Game Boy or DS game plays in PokeDaisy. "Supported" is about the compan
 **Nintendo DS:**
 
 - Pokémon Platinum: the USA releases (revisions 0 and 1), the European English one (revision 10), and the French, Spanish and German ones (revision 0).
-- Pokémon Diamond and Pearl: the USA releases (revision 5). The companion reads their party, bag, money and the place you're in, with icons from your cart; their Pokédex, guide, map picture and battles come later.
+- Pokémon Diamond and Pearl: the USA releases (revision 5). The companion reads their party, bag, money, the place you're in and their battles, with icons from your cart. `EXPAND`, the battle buttons, `WILD ENCOUNTERS`, `PC`, `FLY`, `QUICK HATCH` and `DS LAYOUT`'s floating touch screen work in them; their Pokédex, guide and map picture come later.
 - Pokémon HeartGold: the USA, German, French, Spanish, Italian, Japanese and Korean releases (revision 0), and the English one sold in Europe (revision 10).
 - Pokémon SoulSilver: the USA, German, French, Spanish, Italian, Japanese and Korean releases (revision 0), and the English one sold in Europe (revision 10).
 - Pokémon Black: the USA / Europe, French, German, Spanish, Italian, Japanese and Korean releases.
@@ -98,18 +98,18 @@ They play from a decrypted `.3ds`, `.cci` or `.cxi` dump of your own cart. The c
 | Pokémon Crystal Advance Redux | the 22-11-25 build |
 | Sword and Shield Ultimate Plus | 1.2.1.2, plus its three patches |
 | Pokémon GS Chronicles | 2.7.6 |
-| Pokémon Rhythm | 1.4.0 and 1.6.0 |
+| Pokémon Rhythm | 1.4.0, 1.6.0 and 1.7.1 |
 | Pokémon OAE (the "Oops All" Kanto hack) | 1.3.2 |
 | Pokémon Super Dark Worship | 2.0.3 (the English translation) |
-| Pokémon Azoth | Beta 33 (English) |
+| Pokémon Azoth | Beta 32 and Beta 33 (English) |
 | Pokémon FireRed & LeafGreen+ | 1.5.1 |
 | Pokémon Pisces | 1.5.4 |
-| Pokémon Platinum Emerald | 0.52.1 |
+| Pokémon Platinum Emerald | 0.52.1 and 0.54.8 |
 | Pokémon Ceruleum | 1.1.1 (both of its builds) |
 | Pokémon RecordKeepers | 1.2.1 |
-| Pokémon Generation 3 Evolved | 1.0.17, 1.0.22, 1.0.26 and 1.1.6 |
+| Pokémon Generation 3 Evolved | 1.0.17, 1.0.22, 1.0.26, 1.1.6 and 1.1.7 |
 | Pokémon Generation 3 Evolved | 1.0.0 (party, bag, battle information, place names and in-game PC) |
-| Pokémon Journey | 1.0.3 and 1.0.4 (party, bag, battle information, battle buttons and place names) |
+| Pokémon Journey | 1.0.3 and 1.0.4 (party, bag, battle information, battle buttons, place names, in-game PC, scene speeds and auto-run) |
 | Pokémon Lazarus | 2.0 |
 | Emerald Seaglass | 3.0 |
 | Too Many Types 2 | 1.5.2 (a Pokémon's third type shows with the others and counts in every matchup) |
@@ -125,14 +125,16 @@ They play from a decrypted `.3ds`, `.cci` or `.cxi` dump of your own cart. The c
 | Moemon Quetzal | English and Spanish Alpha 0.8.4 Hotfix |
 | Super Mariomon | 1.2.1 to 1.3, 1.4.2, 1.5.1 and 1.5.2 |
 | Pokémon Modern Emerald | 3.6 (types, base stats and moves follow the settings you picked when you started your game) |
-| Pokémon Epsilon Emerald | 1.0.0, 1.0.3, 1.0.4 and 1.0.5 (a save from Emerald keeps working in all of them) |
+| Pokémon Epsilon Emerald | 1.0.0, 1.0.3, 1.0.4, 1.0.5 and 1.0.6 (a save from Emerald keeps working in all of them) |
 | Pokémon Elite Redux | 2.65.3b, 2.65.4.1b and 2.65.5.2b |
 | Pokémon Team Rocket Edition: Dragonsden Version | 1.5, and the 2026 edition's 3.0.9 and 3.1 in Spanish (its START menu shows the version) |
-| Pokémon Wishes of Tomorrow | 1.2.6 |
+| Pokémon Wishes of Tomorrow | 1.2.6, 1.3.0 and 1.3.2 (a save from 1.2.6 keeps working in all of them) |
 | Pokémon Crestfall | 2.0.0 and 2.1.0 (party, bag, battle information and place names) |
-| Pokémon Petalburg Dynasty | 1.11.1 (party, bag, battle information and place names) |
+| Pokémon Petalburg Dynasty | 1.9.1 and 1.11.1 (party, bag, battle information and place names; EXPAND on 1.9.1) |
 | Pokémon Mercury | DE Beta 28 (party, bag, battle information and place names) |
 | Pokémon Homestead | 1.0.1 (party, bag, battle information and place names) |
+| Pokémon Super Emerald | 1.8 (party, bag, battle information, battle buttons, place names, EXPAND, in-game PC and FLY; a save from Emerald loads in it) |
+| Pokémon RougeRogue | 1.0.2 (party, bag, battle information, battle buttons and the switch in battle; the game has no overworld) |
 | Pokémon Heart and Soul Legends | M9.16, M9.17f (party, bag, map and EXPAND; battles not yet) |
 | Pokémon Heart and Soul Legends | M8.1b (party, bag and place names) |
 | Pokémon Dreamstone Mysteries | its one release (the game shows no version) |
