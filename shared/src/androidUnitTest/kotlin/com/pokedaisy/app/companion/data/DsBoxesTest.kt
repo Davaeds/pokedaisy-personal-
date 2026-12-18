@@ -106,6 +106,8 @@ class DsBoxesTest {
         assertEquals(0xFFFF, g.badges)
         assertEquals(20 to 36, g.hours to g.minutes)
         assertEquals(0xFF, gen4TrainerGlance(hg, twoRegions = false)!!.badges)
+        // Origin HeartGold keeps Johto's badges two bytes later (+0x1C, HeartGold's version byte): 0x07 there.
+        assertEquals(0xFF07, gen4TrainerGlance(hg, twoRegions = true, badgesOff = GEN4_ORIGIN_HEARTGOLD.badgesOff)!!.badges)
         val b2 = bytes("120600004d00690063006800610065006c00ffff0824083e0000000000000217050000000c0038140c85930600000000")
         val t = gen5TrainerGlance(b2, bytes("7f969800ff0000000000000000010000"))!!
         assertEquals(9224, t.trainerId)

@@ -65,8 +65,10 @@ data class Gen4Config(
      * ([readGen4Progress]); -1 = none. */
     val varsFlagsOff: Int = -1,
     val numVars: Int = 0,
-    /** HeartGold / SoulSilver: the Kanto badges' byte in TrainerInfo ([trainerOff] + this; the Johto / Sinnoh badges'
-     * is +0x1A in both games), or -1. */
+    /** The Johto / Sinnoh badges' byte in TrainerInfo ([trainerOff] + this): +0x1A in the retail games, +0x1C in Origin
+     * HeartGold's PlayerProfile. */
+    val badgesOff: Int = 0x1A,
+    /** HeartGold / SoulSilver: the Kanto badges' byte in TrainerInfo ([trainerOff] + this), or -1. */
     val kantoBadgesOff: Int = -1,
     /** The last species id a party record may hold (a bigger one is a bad read). */
     val maxSpecies: Int = 493,
@@ -94,7 +96,7 @@ fun readGen4Progress(r: MemoryReader, cfg: Gen4Config, body: Long, hour: Int = g
     val flags = r.readCoreMemory(body + cfg.varsFlagsOff + cfg.numVars * 2, GEN4_FLAG_BYTES)
     if (vars.size < cfg.numVars * 2 || flags.size < GEN4_FLAG_BYTES) return null
     val trainer = r.readCoreMemory(body + cfg.trainerOff, 0x20)
-    val badges = byteArrayOf(trainer.getOrElse(0x1A) { 0 }, if (cfg.kantoBadgesOff >= 0) trainer.getOrElse(cfg.kantoBadgesOff) { 0 } else 0)
+    val badges = byteArrayOf(trainer.getOrElse(cfg.badgesOff) { 0 }, if (cfg.kantoBadgesOff >= 0) trainer.getOrElse(cfg.kantoBadgesOff) { 0 } else 0)
     return SaveProgress(
         flags, vars,
         flagBanks = listOf(SaveBank(GEN4_BADGE_FLAG, 0, 16) to badges),
@@ -497,6 +499,8 @@ val GEN4_ORIGIN_HEARTGOLD = gen4HeartGoldFamily(saveDataPtr = 0x021D11B4, fieldS
     pokedexTables = POKEDEX_ORIGIN,
     flagsOff = 0xEAC + 0x170 * 2,
     varsFlagsOff = 0xEAC,
+    // Its PlayerProfile_SetBadgeFlag / TestBadgeFlag (ARM9 0x29428..0x2947C) keep Johto's badges at +0x1C, Kanto's at +0x1F.
+    badgesOff = 0x1C,
     pokegearWordOff = 0xBC84 + 4,
     battle = null,
     managedBattle = Gen4ManagedBattle(
@@ -1314,7 +1318,7 @@ fun readGen4Telemetry(r: MemoryReader, cfg: Gen4Config): Telemetry {
         pokedex = readGen4PokedexState(r, cfg, body),
         progress = readGen4Progress(r, cfg, body),
         pcBoxes = DsBoxes.gen4Boxes(r, body),
-        trainerGlance = gen4TrainerGlance(trainer, cfg.pokegear != null),
+        trainerGlance = gen4TrainerGlance(trainer, cfg.pokegear != null, cfg.badgesOff),
         catchRead = battle?.let { gen4CatchRead(cfg, it) },
     )
 }
@@ -1374,16 +1378,16 @@ internal fun gen4CatchRead(cfg: Gen4Config, battle: Gen4BattleRead): CatchRead? 
 
 /**
  * HOME's TRAINER card from a Gen 4 PlayerProfile and the play time after it ([trainer]: 0x28 bytes from
- * [Gen4Config.trainerOff]): the name (eight characters of the game's own), the OT ID at +0x10, the badges' byte at +0x1A ([twoRegions]: HeartGold / SoulSilver's
+ * [Gen4Config.trainerOff]): the name (eight characters of the game's own), the OT ID at +0x10, the badges' byte at [badgesOff] ([twoRegions]: HeartGold / SoulSilver's
  * Kanto badges at +0x1F, as the second eight), the hours (u16) and minutes at +0x22 / +0x24. Read back from a player's
  * HeartGold in memory (2026-12-04: 16 badges, 20:36). Null for a block that isn't a save's (hours past the games' 999).
  */
-internal fun gen4TrainerGlance(trainer: ByteArray, twoRegions: Boolean): TrainerGlance? {
+internal fun gen4TrainerGlance(trainer: ByteArray, twoRegions: Boolean, badgesOff: Int = 0x1A): TrainerGlance? {
     if (trainer.size < 0x26) return null
     val hours = u16(trainer, 0x22)
     val minutes = u8(trainer, 0x24)
     if (hours > 999 || minutes > 59) return null
-    val badges = u8(trainer, 0x1A) or if (twoRegions) u8(trainer, 0x1F) shl 8 else 0
+    val badges = u8(trainer, badgesOff) or if (twoRegions) u8(trainer, 0x1F) shl 8 else 0
     return TrainerGlance(Gen4Text.name(trainer, 0, 8), u16(trainer, 0x10), hours, minutes, badges)
 }
 
