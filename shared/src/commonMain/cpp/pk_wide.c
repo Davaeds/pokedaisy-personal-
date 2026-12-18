@@ -594,6 +594,38 @@ static uint32_t mtPrimary, mtSecondary;   // what `cur` holds
 static int split = 512;                   // metatiles in the primary tileset of what's being drawn (metatile() sets it)
 static bool layoutKind;                   // LAYOUT_VERSIONED 2: C[] holds FireRed's tileset layout (syncSplit sets it)
 
+// CFRU's DrawMetatile (Unbound, Radical Red, Amethyst, GS Chronicles, Sword and Shield...): FireRed 1.0's switch is
+// replaced by a jump into the hack's own code, the layer type is read from bits 28-30 instead of 29-30, and one more
+// type draws all three BGs, BG1's tiles being the 8 bytes after the metatile's 16 (the next metatile's first ones:
+// GitLab #19, Bellin Town's statue had no top in the margins). Found from the ROM: FireRed 1.0's hook site, then the
+// hack's own jump table, each of its entries one of FireRed's cases or its own.
+#define LAYER_TRIPLE 3
+static int8_t cfruLayer[8];   // bits 28-30 -> LAYER_*, or -1 (the game draws nothing there)
+static bool layersProbed, cfruLayers;
+
+static void probeLayers(void) {
+    layersProbed = true;
+    cfruLayers = false;
+    if (C[PK_WIDE_LAYER_SHIFT] != 29) return;   // the FireRed engine only
+    bool bad = badRead;
+    uint32_t at = 0x0805A9B8;                   // FireRed 1.0's DrawMetatile switch: ldr r1, [pc]; bx r1; .word hook
+    uint32_t hook = r32(at) == 0x47084900 ? r32(at + 4) & ~1u : 0;
+    uint32_t ins = hook ? r16(hook + 10) : 0;
+    if (hook && r16(hook) == 0x0412 && r16(hook + 2) == 0x0C12 && r16(hook + 4) == 0x2804 && (r16(hook + 6) & 0xFF00) == 0xD800
+        && (ins & 0xFF00) == 0x4B00) {          // lsls / lsrs r2; cmp r0, #4; bhi; ...; ldr r3, =table
+        uint32_t table = r32(((hook + 10 + 4) & ~3u) + 4 * (ins & 0xFF));
+        bool ok = true;
+        for (int v = 0; v < 8; v++) {
+            uint32_t e = v <= 4 ? r32(table + 4 * (uint32_t) v) & ~1u : 0;
+            cfruLayer[v] = (int8_t) (v > 4 ? -1 : e == 0x0805AA6C ? LAYER_NORMAL : e == 0x0805AA0C ? LAYER_COVERED
+                                     : e == 0x0805A9CE ? LAYER_SPLIT : LAYER_TRIPLE);
+            if (v <= 4 && (e >> 25) != (0x08000000u >> 25)) ok = false;   // a code address in the ROM
+        }
+        cfruLayers = ok;
+    }
+    badRead = bad;
+}
+
 static const uint16_t* metatileIn(struct Tilesets* t, int mid, int bg) {
     uint16_t (*mtTiles)[3][4] = t->mt;
     uint8_t* mtDone = t->done;
@@ -604,6 +636,8 @@ static const uint16_t* metatileIn(struct Tilesets* t, int mid, int bg) {
         uint32_t attrs = r32(ts + (uint32_t) C[PK_WIDE_ATTR_OFFSET]);
         uint32_t attr = C[PK_WIDE_ATTR_SIZE] == 4 ? r32(attrs + 4 * (uint32_t) i) : r16(attrs + 2 * (uint32_t) i);
         int layer = (int) ((attr >> C[PK_WIDE_LAYER_SHIFT]) & (uint32_t) C[PK_WIDE_LAYER_MASK]);
+        if (!layersProbed) probeLayers();
+        if (cfruLayers && !layoutKind) layer = cfruLayer[(attr >> 28) & 7];
         uint32_t tiles = r32(ts + 0xC) + (uint32_t) C[PK_WIDE_METATILE_SIZE] * (uint32_t) i;
         if (C[PK_WIDE_METATILE_SIZE] == 24) {   // triple-layer: every metatile has all three BGs' tiles
             for (int k = 0; k < 4; k++)
@@ -617,7 +651,11 @@ static const uint16_t* metatileIn(struct Tilesets* t, int mid, int bg) {
             hi[k] = (uint16_t) r16(tiles + 8 + 2 * (uint32_t) k);
         }
         for (int k = 0; k < 4; k++) {
-            if (layer == LAYER_SPLIT) {
+            if (layer == LAYER_TRIPLE) {
+                mtTiles[mid][0][k] = (uint16_t) r16(tiles + 16 + 2 * (uint32_t) k); mtTiles[mid][1][k] = hi[k]; mtTiles[mid][2][k] = lo[k];
+            } else if (layer < 0) {
+                mtTiles[mid][0][k] = mtTiles[mid][1][k] = mtTiles[mid][2][k] = 0;
+            } else if (layer == LAYER_SPLIT) {
                 mtTiles[mid][0][k] = hi[k]; mtTiles[mid][1][k] = 0; mtTiles[mid][2][k] = lo[k];
             } else if (layer == LAYER_COVERED) {
                 mtTiles[mid][0][k] = 0; mtTiles[mid][1][k] = hi[k]; mtTiles[mid][2][k] = lo[k];
@@ -2819,6 +2857,7 @@ int pk_wide_configure(uint32_t crc) {
         }
     }
     mtPrimary = mtSecondary = 0;
+    layersProbed = false;   // probeLayers reads the ROM once it's up
     palCacheN = palCacheNext = 0;
     for (int i = 0; i < FOREIGN_SLOTS; i++) foreign[i].t.primary = foreign[i].t.secondary = 0;   // another game's tilesets
     pk_wide_reset();
@@ -4340,10 +4379,15 @@ static bool avatarAt(uint32_t a) {
  * build and hack checked (+0x240: retail, CFRU, Gaia, Odyssey, Orange Islands, Ultra Violet, Celia, Glazed, Kaizo,
  * Mariomon, Imperium, Lazarus, Seaglass, Recharged Yellow), R.O.W.E.'s at +0x4A8 (its own ROM symbol table says so),
  * Dreamstone Mysteries' 0x28 before them (TestPlayerAvatarFlags' literal, 0x02001814), Heart and Soul's and Hasep's 0x30
- * before them (Hasep's companion table, HnS 2.0.6's build: the same EWRAM). 0 until found; Ruby / Sapphire (elsewhere),
- * SoulGold, TMT2, Rogue and Quetzal never find it. */
+ * before them (Hasep's companion table, HnS 2.0.6's build: the same EWRAM), Monomyth's 0x480 after them (every build: 266
+ * of its code's words point there; HnS's place held a byte that read as the Acro Bike while walking, so AUTO-RUN stopped
+ * now and then, Discord 1.7.1). 0 until found; Ruby / Sapphire (elsewhere), SoulGold, TMT2, Rogue and Quetzal never find it. */
 static uint32_t playerAvatar(void) {
     if (F.avatar || !F.objects || F.family == PK_WIDE_FAMILY_RS || F.family == PK_WIDE_FAMILY_RS_JA) return F.avatar;
+    if (F.family == PK_WIDE_FAMILY_MM) {   // its own place, and only that one
+        if (avatarAt(F.objects + 0x480)) F.avatar = F.objects + 0x480;
+        return F.avatar;
+    }
     if (avatarAt(F.objects + 0x240)) F.avatar = F.objects + 0x240;
     else if (avatarAt(F.objects + 0x4A8)) F.avatar = F.objects + 0x4A8;
     else if (F.avatarAlt && avatarAt(F.avatarAlt)) F.avatar = F.avatarAlt;   // Dreamstone Mysteries: just before them
