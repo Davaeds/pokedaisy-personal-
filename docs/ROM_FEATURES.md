@@ -1640,10 +1640,22 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     weren't checked there, so they're left off; its Pokédex keeps 753 species past FireRed's flag bytes (no DEX yet), and its
     region map isn't FireRed 1.0's code any more (the MAP tab names the place only).
 69. Heart and Soul Legends (M9.16, pokeemerald-expansion 1.15.2, 2026-11-25): the companion only so far, on Heart and Soul's
-    save booted in it: party, bag, money and place, HnS's party look and Johto + Kanto map from its own ROM. Its code was
-    compiled unlike the 1.15.2 reference (no battle handler matched by bytes) and no battle could be scripted headless (its
-    script command table isn't where the other expansion builds keep it), so nothing in battle is read, and the field
-    features (EXPAND, field items, FLY, wild encounters, the code patches) aren't mapped yet.
+    save booted in it: party, bag, money and place, HnS's party look and Johto + Kanto map from its own ROM. The field
+    features (field items, FLY, wild encounters, the code patches) aren't mapped yet (EXPAND is: note 83).
+    Battles (2026-12-18, both builds): no battle column applies, because its battles aren't pokeemerald-expansion's. A wild
+    battle (`setwildbattle` / `dowildbattle` run through its ScriptContext_SetupScript, 0x082B44FC; M9.17f 0x082B54F0) and a
+    trainer battle (`trainerbattle` with no intro) are both fought on the field by an engine of its own: gMain.callback2
+    stays the overworld's (0x081D9F8D), gMain.inBattle is never set, and gBattleMons, gBattleTypeFlags, gBattlersCount and
+    the controller funcs stay zero. It has no FIGHT / BAG / POKéMON / RUN menu or move menu to steer: the moves sit along the
+    bottom of the screen and are picked with A, R opens the bag (SELECT switches and START Mega Evolves, its tip says). So there are no
+    handlers, cursors or gPartyMenu for battle buttons, one-press picks or the POKéMON switch, and the BATTLE tab can't be fed
+    the usual way. What was found, for a reader of its own later: its state is a struct at 0x0201FDB4 in both builds (+0 is 1
+    while a battle runs and 0 once it has ended, +2 its step: 2 while it waits for the player, 8 / 9 while a turn plays, 0x14
+    once it's over; +0x0A the trainer's id, 0 in a wild battle; gPlayerParty and gEnemyParty's addresses at +0x9C / +0xA0 and the
+    HP bars' shown HP at +0xB6 / +0xB8, each 8 bytes later in M9.17f). gEnemyParty is gPlayerParty + 0x258 (0x02000530) and
+    the party structs' HP changes as the turn plays out (a hit taken shows there first, then on the bar). Still unknown: which
+    party slot is out on each side (a Pokémon copied into the party or gEnemyParty by hand wasn't taken in, so no switch could
+    be made headless), which is what a BATTLE tab for it needs first.
 70. Green (Japan) in LandaR's English translation (v1.0, `GEN1_GREEN_LANDAR`, 2026-11-25): the Japanese cart's RAM (pret's
     `pokegreen.sym`), English's species, move and item ids. Its battle menu is the Japanese one: ITEM top right, POKéMON bottom
     left (`Gen1Config.itemTopRight`, `GbPartySwitch.actionCell`), the moves a row apart from row 8. Battle buttons, one-press
