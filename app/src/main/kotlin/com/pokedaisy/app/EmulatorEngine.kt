@@ -1641,8 +1641,10 @@ class EmulatorEngine(
                 }
                 keys = coopKeys
             }
-            // Behind DS LAYOUT's held pictures the player can't see what a key would do.
-            if (dsHeld) keys = 0
+            // Behind DS LAYOUT's held pictures the player can't see what a key would do. SOFT RESET's own buttons still go
+            // through: a reset asked for during a fade (the boot and intro after the last one are full of them) used to say
+            // "Soft reset" and do nothing until it was asked again (Discord, 1.7.2-beta.2).
+            if (dsHeld) keys = reset
             val dpad = keys and DPAD_BITS
             stepFrames = when {
                 dpad == 0 -> 0
