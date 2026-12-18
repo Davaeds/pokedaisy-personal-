@@ -4340,10 +4340,15 @@ static bool avatarAt(uint32_t a) {
  * build and hack checked (+0x240: retail, CFRU, Gaia, Odyssey, Orange Islands, Ultra Violet, Celia, Glazed, Kaizo,
  * Mariomon, Imperium, Lazarus, Seaglass, Recharged Yellow), R.O.W.E.'s at +0x4A8 (its own ROM symbol table says so),
  * Dreamstone Mysteries' 0x28 before them (TestPlayerAvatarFlags' literal, 0x02001814), Heart and Soul's and Hasep's 0x30
- * before them (Hasep's companion table, HnS 2.0.6's build: the same EWRAM). 0 until found; Ruby / Sapphire (elsewhere),
- * SoulGold, TMT2, Rogue and Quetzal never find it. */
+ * before them (Hasep's companion table, HnS 2.0.6's build: the same EWRAM), Monomyth's 0x480 after them (every build: 266
+ * of its code's words point there; HnS's place held a byte that read as the Acro Bike while walking, so AUTO-RUN stopped
+ * now and then, Discord 1.7.1). 0 until found; Ruby / Sapphire (elsewhere), SoulGold, TMT2, Rogue and Quetzal never find it. */
 static uint32_t playerAvatar(void) {
     if (F.avatar || !F.objects || F.family == PK_WIDE_FAMILY_RS || F.family == PK_WIDE_FAMILY_RS_JA) return F.avatar;
+    if (F.family == PK_WIDE_FAMILY_MM) {   // its own place, and only that one
+        if (avatarAt(F.objects + 0x480)) F.avatar = F.objects + 0x480;
+        return F.avatar;
+    }
     if (avatarAt(F.objects + 0x240)) F.avatar = F.objects + 0x240;
     else if (avatarAt(F.objects + 0x4A8)) F.avatar = F.objects + 0x4A8;
     else if (F.avatarAlt && avatarAt(F.avatarAlt)) F.avatar = F.avatarAlt;   // Dreamstone Mysteries: just before them
