@@ -345,6 +345,7 @@ internal fun kitBuildFieldItemFns(t: KitNode, base: FieldItemFns?): FieldItemFns
         tm = t.record("tm", b.tm, true, ::kitRefFieldItemFnsTm) { node, base, current -> kitBuildTmFns(node, base?.let { kitBaseTmFns(it) } ?: current) },
         flash = t.record("flash", b.flash, true, ::kitRefFieldItemFnsFlash) { node, base, current -> kitBuildFlashFns(node, base?.let { kitBaseFlashFns(it) } ?: current) },
         tradeEvo = t.record("tradeEvo", b.tradeEvo, true, ::kitRefFieldItemFnsTradeEvo) { node, base, current -> kitBuildTradeEvoFns(node, base?.let { kitBaseTradeEvoFns(it) } ?: current) },
+        itemStride = t.intOrNull("itemStride", b.itemStride, null),
     )
 }
 
@@ -355,6 +356,7 @@ internal fun kitBaseFieldItemFns(name: String): FieldItemFns = when (name) {
     "FIELD_ITEMS_EPSILON_EMERALD_V1_0_3" -> FIELD_ITEMS_EPSILON_EMERALD_V1_0_3
     "FIELD_ITEMS_EPSILON_EMERALD_V1_0_4" -> FIELD_ITEMS_EPSILON_EMERALD_V1_0_4
     "FIELD_ITEMS_EPSILON_EMERALD_V1_0_5" -> FIELD_ITEMS_EPSILON_EMERALD_V1_0_5
+    "FIELD_ITEMS_EPSILON_EMERALD_V1_0_6" -> FIELD_ITEMS_EPSILON_EMERALD_V1_0_6
     "FIELD_ITEMS_FIRERED_REV1" -> FIELD_ITEMS_FIRERED_REV1
     "FIELD_ITEMS_LEAFGREEN_REV0" -> FIELD_ITEMS_LEAFGREEN_REV0
     "FIELD_ITEMS_LEAFGREEN_REV1" -> FIELD_ITEMS_LEAFGREEN_REV1
@@ -627,6 +629,10 @@ internal fun kitBuildFlyFns(t: KitNode, base: FlyFns?): FlyFns {
         spots = t.ref("spots", b.spots, true, null),
         regionMap = t.ref("regionMap", b.regionMap, true, null),
         withoutMove = t.ref("withoutMove", b.withoutMove, true, null),
+        flagsPtr = t.long("flagsPtr", b.flagsPtr, null),
+        flagsOff = t.int("flagsOff", b.flagsOff, null),
+        moveBitField = t.int("moveBitField", b.moveBitField, null),
+        moveBit = t.int("moveBit", b.moveBit, null),
     )
 }
 
@@ -718,6 +724,7 @@ internal fun kitBaseGuideTables(name: String): GuideTables = when (name) {
     "GUIDE_TABLES_EPSILON_EMERALD_V1_0_3" -> GUIDE_TABLES_EPSILON_EMERALD_V1_0_3
     "GUIDE_TABLES_EPSILON_EMERALD_V1_0_4" -> GUIDE_TABLES_EPSILON_EMERALD_V1_0_4
     "GUIDE_TABLES_EPSILON_EMERALD_V1_0_5" -> GUIDE_TABLES_EPSILON_EMERALD_V1_0_5
+    "GUIDE_TABLES_EPSILON_EMERALD_V1_0_6" -> GUIDE_TABLES_EPSILON_EMERALD_V1_0_6
     "GUIDE_TABLES_FIRERED_REV0" -> GUIDE_TABLES_FIRERED_REV0
     "GUIDE_TABLES_FIRERED_REV1" -> GUIDE_TABLES_FIRERED_REV1
     "GUIDE_TABLES_FRLG_PLUS" -> GUIDE_TABLES_FRLG_PLUS
@@ -1184,6 +1191,7 @@ internal fun kitBasePokedexTables(name: String): PokedexTables = when (name) {
     "POKEDEX_EPSILON_EMERALD_V1_0_3" -> POKEDEX_EPSILON_EMERALD_V1_0_3
     "POKEDEX_EPSILON_EMERALD_V1_0_4" -> POKEDEX_EPSILON_EMERALD_V1_0_4
     "POKEDEX_EPSILON_EMERALD_V1_0_5" -> POKEDEX_EPSILON_EMERALD_V1_0_5
+    "POKEDEX_EPSILON_EMERALD_V1_0_6" -> POKEDEX_EPSILON_EMERALD_V1_0_6
     "POKEDEX_FIRERED_REV0" -> POKEDEX_FIRERED_REV0
     "POKEDEX_FIRERED_REV1" -> POKEDEX_FIRERED_REV1
     "POKEDEX_FRLG_PLUS" -> POKEDEX_FRLG_PLUS
@@ -1546,6 +1554,7 @@ private fun kitRefNativeConfigPokedex(name: String): PokedexTables? = when (name
     "POKEDEX_EPSILON_EMERALD_V1_0_3" -> POKEDEX_EPSILON_EMERALD_V1_0_3
     "POKEDEX_EPSILON_EMERALD_V1_0_4" -> POKEDEX_EPSILON_EMERALD_V1_0_4
     "POKEDEX_EPSILON_EMERALD_V1_0_5" -> POKEDEX_EPSILON_EMERALD_V1_0_5
+    "POKEDEX_EPSILON_EMERALD_V1_0_6" -> POKEDEX_EPSILON_EMERALD_V1_0_6
     "POKEDEX_FIRERED_REV0" -> POKEDEX_FIRERED_REV0
     "POKEDEX_FIRERED_REV1" -> POKEDEX_FIRERED_REV1
     "POKEDEX_FRLG_PLUS" -> POKEDEX_FRLG_PLUS
@@ -1628,6 +1637,7 @@ private fun kitRefNativeConfigGuideTables(name: String): GuideTables? = when (na
     "GUIDE_TABLES_EPSILON_EMERALD_V1_0_3" -> GUIDE_TABLES_EPSILON_EMERALD_V1_0_3
     "GUIDE_TABLES_EPSILON_EMERALD_V1_0_4" -> GUIDE_TABLES_EPSILON_EMERALD_V1_0_4
     "GUIDE_TABLES_EPSILON_EMERALD_V1_0_5" -> GUIDE_TABLES_EPSILON_EMERALD_V1_0_5
+    "GUIDE_TABLES_EPSILON_EMERALD_V1_0_6" -> GUIDE_TABLES_EPSILON_EMERALD_V1_0_6
     "GUIDE_TABLES_FIRERED_REV0" -> GUIDE_TABLES_FIRERED_REV0
     "GUIDE_TABLES_FIRERED_REV1" -> GUIDE_TABLES_FIRERED_REV1
     "GUIDE_TABLES_FRLG_PLUS" -> GUIDE_TABLES_FRLG_PLUS
@@ -1699,6 +1709,7 @@ private fun kitRefNativeConfigFieldItems(name: String): FieldItemFns? = when (na
     "FIELD_ITEMS_EPSILON_EMERALD_V1_0_3" -> FIELD_ITEMS_EPSILON_EMERALD_V1_0_3
     "FIELD_ITEMS_EPSILON_EMERALD_V1_0_4" -> FIELD_ITEMS_EPSILON_EMERALD_V1_0_4
     "FIELD_ITEMS_EPSILON_EMERALD_V1_0_5" -> FIELD_ITEMS_EPSILON_EMERALD_V1_0_5
+    "FIELD_ITEMS_EPSILON_EMERALD_V1_0_6" -> FIELD_ITEMS_EPSILON_EMERALD_V1_0_6
     "FIELD_ITEMS_FIRERED_REV1" -> FIELD_ITEMS_FIRERED_REV1
     "FIELD_ITEMS_LEAFGREEN_REV0" -> FIELD_ITEMS_LEAFGREEN_REV0
     "FIELD_ITEMS_LEAFGREEN_REV1" -> FIELD_ITEMS_LEAFGREEN_REV1

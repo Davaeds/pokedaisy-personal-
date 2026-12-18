@@ -1017,6 +1017,7 @@ class TelemetrySampler {
                 EpsilonEmerald.V1_0_3_SHA1 -> { kind = GameKind.EMERALD; nativeCfg = NATIVE_EPSILON_EMERALD_V1_0_3 }
                 EpsilonEmerald.V1_0_4_SHA1 -> { kind = GameKind.EMERALD; nativeCfg = NATIVE_EPSILON_EMERALD_V1_0_4 }
                 EpsilonEmerald.V1_0_5_SHA1 -> { kind = GameKind.EMERALD; nativeCfg = NATIVE_EPSILON_EMERALD_V1_0_5 }
+                EpsilonEmerald.V1_0_6_SHA1 -> { kind = GameKind.EMERALD; nativeCfg = NATIVE_EPSILON_EMERALD_V1_0_6 }
                 else -> {
                     kind = GameKind.EMERALD
                     unsupportedRom(reader, code, size, hash, "unrecognized Emerald-based ROM hack " +
@@ -1835,6 +1836,8 @@ class TelemetrySampler {
         const val EPSILON_EMERALD_V1_0_4_SHA1 = "879133929202eb7adf6bd130e0dcf233c89c85f9"
         // v1.0.5 (the author's BPS over retail Emerald): NATIVE_EPSILON_EMERALD_V1_0_5.
         const val EPSILON_EMERALD_V1_0_5_SHA1 = "1ee631faecf8aad1c7c12fe12cdb96d6e308a21b"
+        // v1.0.6 (the author's BPS over retail Emerald, the build pokeepsilon.net's patcher serves): NATIVE_EPSILON_EMERALD_V1_0_6.
+        const val EPSILON_EMERALD_V1_0_6_SHA1 = "5efff35296f6510b56400861514a03d5887e8fa7"
 
         /** Recharged Emerald's config for a build's hash; null for any other ROM. */
         fun rechargedEmeraldConfig(hash: String?): NativeConfig? = when (hash) {
@@ -2079,6 +2082,7 @@ class TelemetrySampler {
             RECHARGED_EMERALD_V2_2_5_SHA1, RECHARGED_EMERALD_V2_2_8_SHA1, RECHARGED_EMERALD_REBALANCED_V2_2_8_SHA1,
             ModernEmerald.V3_6_SHA1,
             EpsilonEmerald.V1_0_0_SHA1, EpsilonEmerald.V1_0_3_SHA1, EpsilonEmerald.V1_0_4_SHA1, EpsilonEmerald.V1_0_5_SHA1,
+            EpsilonEmerald.V1_0_6_SHA1,
             MARIOMON_V1_2_1_SHA1, MARIOMON_V1_2_2_SHA1, MARIOMON_V1_3_SHA1, MARIOMON_V1_4_2_SHA1, MARIOMON_V1_5_1_Anniversary_SHA1,
             MARIOMON_V1_5_2_Anniversary_SHA1, PISCES_V1_5_4_SHA1, PLATINUM_EMERALD_V0_52_1_SHA1,
             GS_CHRONICLES_V2_7_6_SHA1, ROYAL_SAPPHIRE_V1_7_SHA1, LIGHT_PLATINUM_PLUS_UNVERSIONED_SHA1,

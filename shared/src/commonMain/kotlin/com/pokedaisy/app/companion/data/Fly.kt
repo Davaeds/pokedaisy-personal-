@@ -38,7 +38,7 @@ data class FlyFns(
     val firstMapsec: Int,
     val count: Int,
     /** CRC32 of each function's first 32 bytes: flagGet, setUpFieldMoveFly, getMapsecType, fadeScreen,
-     * lockControls, unlockControls, setFlyWarpDestination. */
+     * lockControls, unlockControls, setFlyWarpDestination ([flagGet] left out with [flagsPtr]). */
     val codeCrcs: List<Long>,
     /** The GetMapsecType answers the Fly map takes (FireRed: VISITED; Emerald: CITY_CANFLY, BATTLE_FRONTIER). */
     val flyTypes: Set<Int> = setOf(2),
@@ -60,9 +60,25 @@ data class FlyFns(
     val regionMap: RegionMapPin? = null,
     /** A game whose party menu offers Fly to Pokémon that don't know it (Unbound's CFRU field moves). */
     val withoutMove: FlyWithoutMove? = null,
+    /** A game with no FlagGet to call (Monomyth reads its flags in place everywhere): [flagGet] 0, and FLY's flag checks
+     * read the bit themselves from the block the pointer [flagsPtr] holds, its flags from [flagsOff]. 0 = call [flagGet]. */
+    val flagsPtr: Long = 0,
+    val flagsOff: Int = 0,
+    /** A game whose party menu offers Fly by a bit of a GetMonData field, not by the move (Monomyth: the field-move bits
+     * of field 89, Fly's bit 4, which its HM gives a Pokémon); -1 = by the move. */
+    val moveBitField: Int = -1,
+    val moveBit: Int = 0,
 ) {
-    val functions get() = listOf(flagGet, setUpFieldMoveFly, getMapsecType, fadeScreen, lockControls, unlockControls) +
-        (healWarp?.let { listOf(it.toHealLocation, it.toMapWarp, it.returnToField) } ?: listOf(setFlyWarpDestination))
+    val functions get() = listOf(flagGet, setUpFieldMoveFly, getMapsecType, fadeScreen, lockControls, unlockControls).filter {
+        it != 0L || flagsPtr == 0L
+    } + (healWarp?.let { listOf(it.toHealLocation, it.toMapWarp, it.returnToField) } ?: listOf(setFlyWarpDestination))
+}
+
+/** FlagGet(flag) the way [fly]'s game answers it: its own function, or the bit read from its save block ([FlyFns.flagsPtr]). */
+fun flyFlag(fly: FlyFns, flag: Int, g: GameCalls): Long {
+    if (fly.flagsPtr == 0L) return g.call(fly.flagGet, flag)
+    val block = g.read(fly.flagsPtr, 4).let { b -> (0..3).fold(0L) { v, i -> v or ((b[i].toLong() and 0xFF) shl (8 * i)) } }
+    return ((g.read(block + fly.flagsOff + flag / 8, 1)[0].toInt() shr (flag % 8)) and 1).toLong()
 }
 
 /**
@@ -289,7 +305,9 @@ private fun flyer(fns: FieldItemFns, fly: FlyFns, g: GameCalls): Pair<Int, Long>
         val mon = (p.party + slot * p.monStride).toInt()
         if (g.call(p.getMonData, mon, fly.monEggField) != 0L) continue
         mons += slot
-        if ((0 until 4).any { g.call(p.getMonData, mon, fly.monMoveField + it) == fly.flyMove.toLong() }) {
+        val flies = if (fly.moveBitField >= 0) (g.call(p.getMonData, mon, fly.moveBitField) shr fly.moveBit) and 1L == 1L
+        else (0 until 4).any { g.call(p.getMonData, mon, fly.monMoveField + it) == fly.flyMove.toLong() }
+        if (flies) {
             return slot to g.call(p.getMonData, mon, GET_MON_PERSONALITY)
         }
     }
@@ -302,8 +320,8 @@ private fun flyer(fns: FieldItemFns, fly: FlyFns, g: GameCalls): Pair<Int, Long>
 private fun withoutMoveFlyer(fns: FieldItemFns, w: FlyWithoutMove, slots: List<Int>, g: GameCalls): Int? {
     val p = fns.party ?: return null
     val fly = fns.fly!!
-    if (w.flags.any { g.call(fly.flagGet, it) != 0L }) return slots.firstOrNull()
-    if (w.badge != 0 && g.call(fly.flagGet, w.badge) != 1L) return null
+    if (w.flags.any { flyFlag(fly, it, g) != 0L }) return slots.firstOrNull()
+    if (w.badge != 0 && flyFlag(fly, w.badge, g) != 1L) return null
     val bag = if (w.checkBagHasItem != 0L) w.checkBagHasItem else fns.checkBagHasItem
     if (bag == 0L || g.call(bag, w.hmItem, 1) == 0L) return null
     return slots.firstOrNull {
@@ -317,7 +335,7 @@ private fun withoutMoveFlyer(fns: FieldItemFns, w: FlyWithoutMove, slots: List<I
 private fun flyGate(fns: FieldItemFns, fly: FlyFns, busy: Boolean, g: GameCalls): FlyResult? = when {
     !fieldItemCodeMatches(fns, g::read) || !flyCodeMatches(fly, g::read) -> FlyResult.FAILED
     busy || g.call(fns.fieldControlsLocked) != 0L -> FlyResult.NOT_NOW
-    g.call(fly.flagGet, fly.badgeFlag) != 1L -> FlyResult.NO_BADGE
+    flyFlag(fly, fly.badgeFlag, g) != 1L -> FlyResult.NO_BADGE
     mayFlyHere(fly, g) != 1L -> FlyResult.CANT_FLY_HERE
     else -> null
 }

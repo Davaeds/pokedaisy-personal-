@@ -138,9 +138,9 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Heart and Soul Legends | M8.1b ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Lazarus | 2.0 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
 | Modern Emerald | 3.6 | ✅ ⁸⁵ | ✅ | ✅ | ✅ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | ✅ ⁸⁵ | ✅ ¹⁰¹ | ✅ ⁹⁷ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | — | ✅ ¹⁰¹ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | ✅ | ✅ ¹⁰¹ |
-| Epsilon Emerald | 1.0.0, 1.0.3, 1.0.4, 1.0.5 | ✅ ³⁹ | ✅ | ✅ | ✅ | — | ✅ ³⁹ | — | ✅ ³⁹ | — | ✅ ³⁹ | ✅ ³⁹ | — | — | — | — | — | — | — |
-| Monomyth | 1.0, 1.1 | ✅ ²³ | ✅ | ✅ | ✅ | — | — | — | ✅ ²³ | — | ✅ ²³ | ✅ ²³ | — | — | — | — | — | ✅ | ✅ ⁶³ |
-| Monomyth | 1.2 | ✅ ²³ | ✅ | ✅ | ✅ | — | — | — | ✅ ²³ | — | ✅ ²³ | ✅ ²³ | — | — | — | — | — | ✅ | — ⁶³ |
+| Epsilon Emerald | 1.0.0, 1.0.3, 1.0.4, 1.0.5, 1.0.6 | ✅ ³⁹ | ✅ | ✅ | ✅ | ✅ ³⁹ | ✅ ³⁹ | — | ✅ ³⁹ | — | ✅ ³⁹ | ✅ ³⁹ | — | — | — | — | — | — | — |
+| Monomyth | 1.0, 1.1 | ✅ ²³ | ✅ | ✅ | ✅ | — | ✅ ²³ | — | ✅ ²³ | — | ✅ ²³ | ✅ ²³ | — | — | — | — | — | ✅ | ✅ ⁶³ |
+| Monomyth | 1.2 | ✅ ²³ | ✅ | ✅ | ✅ | — | ✅ ²³ | — | ✅ ²³ | — | ✅ ²³ | ✅ ²³ | — | — | — | — | — | ✅ | — ⁶³ |
 | Odyssey | 4.1.1 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ✅ | — |
 | Orange Islands | Beta 5.7, an older beta | ◐ ³ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁵ | — | ✅ ¹⁹ ²⁰ | ✅ | ✅ ³³ | ✅ | — |
 | Quetzal | English / Spanish Alpha 9 v0 | ◐ ³ | ✅ | ✅ | ✅ | — | ◐ ³⁴ | — | ◐ ⁶ | — | — | ✅ | — | — | — | — | — | — ³⁶ | — |
@@ -500,8 +500,15 @@ change to any of the places listed under "Where it's decided" updates its rows h
     StandardWildEncounter itself to `movs r0, #0; bx lr` while OFF (`wildGate` in each config, `WildEncounters.Gate`, a
     game-option patch; its first 20 bytes are the same in all three builds, checked against each ROM by
     `WildEncountersTest`). Walked headless on all three (the v1.0 save, warped to ROUTE 1's grass, mgba_dump `rompatch`):
-    patched, 363 steps and no battle; unpatched, a wild battle within 72. No bag USE or FLY (its
-    functions aren't retail's code), and REUSABLE TMS doesn't know its game code.
+    patched, 363 steps and no battle; unpatched, a wild battle within 72. REUSABLE TMS doesn't know its game code.
+    FLY (2026-12-18, all three builds, `FLY_MONOMYTH*` on `FIELD_ITEMS_MONOMYTH*`): Emerald's way (CB_ExitFlyMap's heal warp
+    + ReturnToFieldFromFlyMapSelect, `HealWarp`, sMapHealLocations 0x08A17084 on v1.0), each function found in its code. It
+    has no FlagGet: its flags are read from SaveBlock1 + 0x18C4 (`FlyFns.flagsPtr`, badge 6 = flag 0x88C). Its party menu
+    offers Fly by a bit, not by the move: GetMonData(mon, 89) bit 4 (its field-move table at 0x08AB1B2C names the bit;
+    `moveBitField` / `moveBit`), which the app reads the same way. Checked headless on the user's save in each build (the bit
+    set with SetMonData, the game's own party menu then offering Fly): flown to Chamomile Town, the cut-in, controls free,
+    an in-game save and a reboot from it there. Its bag USE / GIVE / TAKE stay off: its items are its own ids and the
+    medicine routines weren't mapped.
     v1.1 (`NATIVE_MONOMYTH_V1_1`, game code BPEE) is the same game rebuilt: v1.0's RAM and save, so every row is v1.0's. Run
     on that save headless: the five handlers read live at their new addresses, the POKéMON switch (DOWN slot 0 -> 2, SHIFT
     sent slot 2 in), a written move cell + A (its PP 19 -> 18), BAG, the PC opened and closed (`FIELD_ITEMS_MONOMYTH_V1_1`),
@@ -886,9 +893,20 @@ change to any of the places listed under "Where it's decided" updates its rows h
     bytes). The field lock is a byte (0x03000F2C). WILD ENCOUNTERS: 0x020398E0, OFF walked 180 steps of Route 101's grass
     with no battle. PC anywhere (gSpecials[63], the storage alone) and FLY (`FIELD_ITEMS_EPSILON_EMERALD`, found through
     the game's own callers): flown to Rustboro, Fortree, Littleroot and Route 101 (it flies to the routes you've been to,
-    as the remakes do). No bag USE / GIVE / TAKE: its bag is packed its own way. Bike / surf, FREE FLIGHT and the AREA map
-    weren't tried. 1.0.5: EXPAND 440/440 and 1133/1133, the PC opened and closed, FLY landed in Rustboro, WILD ENCOUNTERS'
+    as the remakes do). Bike / surf, FREE FLIGHT and the AREA map weren't tried.
+    The bag's USE / GIVE / TAKE and a Repel (2026-12-18, every build): its own CheckBagHasItem / RemoveBagItem / AddBagItem
+    work on its packed bag, so the app calls them as on retail; gItems' records are 36 bytes (`FieldItemFns.itemStride`),
+    medicine goes through ExecuteTableBasedItemEffect (its own Lure bit 0x8000 on the Repel's var). The vitamins are left
+    out: an option of its own (SaveBlock2 + 0x15 bit 6) turns EV items off inside the medicine routine. Checked headless on
+    each build: the dry run left RAM untouched but the stack, a Potion healed (HP 1 -> 21), a Full Restore cured poison, a
+    Repel set its 100 steps, an Oran Berry given and an item taken, the summary's move order changed, then an in-game save
+    and a reboot kept every change. 1.0.5: EXPAND 440/440 and 1133/1133, the PC opened and closed, FLY landed in Rustboro, WILD ENCOUNTERS'
     switch found at 0x020398E4 (v1.0.4's; not walked).
+    1.0.6 (2026-12-18, the build its site's patcher serves): v1.0.5's RAM, its ROM moved; the five handlers read live, a
+    written POKéMON cell + A opened the party (DOWN to slot 2, SHIFT sent TRAPINCH in), a written move cell + A used that
+    move (its PP 25 -> 24), EXPAND 440/440 and 1133/1133, FLY landed in Rustboro (controls free, an in-game save and a
+    reboot there), the bag as above. Its one table change is HIDDEN POWER's power, now a flat 60, so the summary leaves
+    the power out there.
 40. Unbound's FLY and FREE FLIGHT (2026-11-17) go by its own party menu's rule (`FlyFns.withoutMove`, CFRU's
     ONLY_CHECK_ITEM_FOR_HM_USAGE, read off its code at 0x08A03522, the same in the French build): a Pokémon that knows Fly
     first, else any Pokémon once flag 0x152D (the bought device) or 0x16E4 (sandbox mode) is set, else with HM02 (item

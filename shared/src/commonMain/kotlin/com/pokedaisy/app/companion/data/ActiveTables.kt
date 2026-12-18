@@ -451,8 +451,9 @@ fun emeraldHackFor(cfg: NativeConfig?): HackText? = when {
     cfg === NATIVE_RECHARGED_EMERALD_REBALANCED_V2_2_8 -> hackTextRechargedEmeraldRebalanced
     cfg === NATIVE_EPSILON_EMERALD || cfg === NATIVE_EPSILON_EMERALD_V1_0_3 -> hackTextEpsilonEmerald
     cfg === NATIVE_EPSILON_EMERALD_V1_0_4 -> hackTextEpsilonEmeraldV1_0_4
-    // v1.0.5's tables are v1.0.4's (gen_epsilon_emerald_tables.py compares them).
+    // v1.0.5's tables are v1.0.4's (gen_epsilon_emerald_tables.py compares them); v1.0.6's too but HIDDEN POWER's power.
     cfg === NATIVE_EPSILON_EMERALD_V1_0_5 -> hackTextEpsilonEmeraldV1_0_4
+    cfg === NATIVE_EPSILON_EMERALD_V1_0_6 -> hackTextEpsilonEmeraldV1_0_6
     else -> null
 }
 

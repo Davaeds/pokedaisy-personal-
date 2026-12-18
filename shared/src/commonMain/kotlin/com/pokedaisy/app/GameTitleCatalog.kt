@@ -241,6 +241,7 @@ object GameTitleCatalog {
         "fec5d3190cf396fa21d4bed815f088289501a78d" to "Pokémon Epsilon Emerald",
         "879133929202eb7adf6bd130e0dcf233c89c85f9" to "Pokémon Epsilon Emerald",
         "1ee631faecf8aad1c7c12fe12cdb96d6e308a21b" to "Pokémon Epsilon Emerald",
+        "5efff35296f6510b56400861514a03d5887e8fa7" to "Pokémon Epsilon Emerald",
         "5b38a681b6924ef3e0bb9f6cfbf22426c4c4e523" to "Pokémon Elite Redux",
         "2528d43021b28e71a11736cfbf2ae683100ffbc9" to "Pokémon Elite Redux",
         "2f3e17e55c6afe23da97ec0f96a067eeb142ad15" to "Pokémon Elite Redux",

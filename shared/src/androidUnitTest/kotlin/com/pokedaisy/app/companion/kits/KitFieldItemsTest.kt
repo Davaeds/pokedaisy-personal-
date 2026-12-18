@@ -97,12 +97,18 @@ class KitFieldItemsTest {
             base = 'FIELD_ITEMS_EPSILON_EMERALD'
             varGet = 0x088CC360
             varSet = 0x088CC398
+            checkBagHasItem = 0x089112A4
+            removeBagItem = 0x08911AC8
             fieldControlsLocked = 0x088C6BA0
+            items = 0x08FF56C0
 
             [config.fieldItems.party]
             getMonData = 0x0888CDE8
             setMonData = 0x0888D8D0
-            codeCrcs = [0xDC02AE53, 0x6596E572]
+            itemEffect = 0x0888F294
+            addBagItem = 0x089115E0
+            codeCrcs = [0xDC02AE53, 0x6596E572, 0xEADAC6C9, 0x2504D6DB]
+            useFuncs = [0x0893F9A8, 0x0893FA34, 0x0893FA50, 0x0893FBFC]
 
             [config.fieldItems.pc]
             setupScript = 0x088C6C2C
