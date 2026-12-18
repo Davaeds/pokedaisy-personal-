@@ -133,7 +133,7 @@ They play from a decrypted `.3ds`, `.cci` or `.cxi` dump of your own cart. The c
 | Pokémon Petalburg Dynasty | 1.9.1 and 1.11.1 (party, bag, battle information and place names; EXPAND on 1.9.1) |
 | Pokémon Mercury | DE Beta 28 (party, bag, battle information and place names) |
 | Pokémon Homestead | 1.0.1 (party, bag, battle information and place names) |
-| Pokémon Super Emerald | 1.8 (party, bag, battle information, battle buttons, place names and EXPAND; a save from Emerald loads in it) |
+| Pokémon Super Emerald | 1.8 (party, bag, battle information, battle buttons, place names, EXPAND, in-game PC and FLY; a save from Emerald loads in it) |
 | Pokémon Heart and Soul Legends | M9.16, M9.17f (party, bag, map and EXPAND; battles not yet) |
 | Pokémon Heart and Soul Legends | M8.1b (party, bag and place names) |
 | Pokémon Dreamstone Mysteries | its one release (the game shows no version) |

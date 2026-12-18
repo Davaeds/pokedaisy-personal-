@@ -58,3 +58,16 @@ default = 0
 kotlin = 'Boolean'
 type = 'bool'
 default = false
+
+# canLearn is the game's own party-menu check for field move fieldMove (FIELD_MOVE_FLY 5), which looks at the bag itself:
+# (mon, fieldMove) per Pokémon, or (fieldMove) alone for the whole party when wholeParty (Platinum Emerald's HM option:
+# then the first Pokémon that isn't an egg flies). -1 = the checks above.
+[field.fieldMove]
+kotlin = 'Int'
+type = 'int'
+default = -1
+
+[field.wholeParty]
+kotlin = 'Boolean'
+type = 'bool'
+default = false

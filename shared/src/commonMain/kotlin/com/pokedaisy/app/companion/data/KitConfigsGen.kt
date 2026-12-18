@@ -369,6 +369,9 @@ internal fun kitBaseFieldItemFns(name: String): FieldItemFns = when (name) {
     "FIELD_ITEMS_MONOMYTH" -> FIELD_ITEMS_MONOMYTH
     "FIELD_ITEMS_MONOMYTH_V1_1" -> FIELD_ITEMS_MONOMYTH_V1_1
     "FIELD_ITEMS_MONOMYTH_V1_2" -> FIELD_ITEMS_MONOMYTH_V1_2
+    "FIELD_ITEMS_PLATINUM_EMERALD" -> FIELD_ITEMS_PLATINUM_EMERALD
+    "FIELD_ITEMS_PLATINUM_EMERALD_V0_54_8" -> FIELD_ITEMS_PLATINUM_EMERALD_V0_54_8
+    "FIELD_ITEMS_SUPER_EMERALD" -> FIELD_ITEMS_SUPER_EMERALD
     else -> kitUnknown("base", name)
 }
 
@@ -638,6 +641,9 @@ internal fun kitBuildFlyFns(t: KitNode, base: FlyFns?): FlyFns {
         flagsOff = t.int("flagsOff", b.flagsOff, null),
         moveBitField = t.int("moveBitField", b.moveBitField, null),
         moveBit = t.int("moveBit", b.moveBit, null),
+        regionOnly = t.long("regionOnly", b.regionOnly, null),
+        regionOf = t.long("regionOf", b.regionOf, null),
+        regionOpen = t.long("regionOpen", b.regionOpen, null),
     )
 }
 
@@ -651,6 +657,9 @@ internal fun kitBaseFlyFns(name: String): FlyFns = when (name) {
     "FLY_GEN3_EVOLVED_V1_1_7" -> FLY_GEN3_EVOLVED_V1_1_7
     "FLY_LEAFGREEN_REV0" -> FLY_LEAFGREEN_REV0
     "FLY_LEAFGREEN_REV1" -> FLY_LEAFGREEN_REV1
+    "FLY_PLATINUM_EMERALD" -> FLY_PLATINUM_EMERALD
+    "FLY_PLATINUM_EMERALD_V0_54_8" -> FLY_PLATINUM_EMERALD_V0_54_8
+    "FLY_SUPER_EMERALD" -> FLY_SUPER_EMERALD
     else -> kitUnknown("base", name)
 }
 
@@ -673,6 +682,8 @@ internal fun kitBuildFlyWithoutMove(t: KitNode, base: FlyWithoutMove?): FlyWitho
         checkBagHasItem = t.long("checkBagHasItem", b.checkBagHasItem, null),
         checkBagHasItemCrc = t.long("checkBagHasItemCrc", b.checkBagHasItemCrc, null),
         itemOnly = t.bool("itemOnly", b.itemOnly, null),
+        fieldMove = t.int("fieldMove", b.fieldMove, null),
+        wholeParty = t.bool("wholeParty", b.wholeParty, null),
     )
 }
 
@@ -682,6 +693,9 @@ internal fun kitBaseFlyWithoutMove(name: String): FlyWithoutMove = when (name) {
     "FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_0_17" -> FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_0_17
     "FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_0_26" -> FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_0_26
     "FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_1_7" -> FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_1_7
+    "FLY_WITHOUT_MOVE_PLATINUM_EMERALD" -> FLY_WITHOUT_MOVE_PLATINUM_EMERALD
+    "FLY_WITHOUT_MOVE_PLATINUM_EMERALD_V0_54_8" -> FLY_WITHOUT_MOVE_PLATINUM_EMERALD_V0_54_8
+    "FLY_WITHOUT_MOVE_SUPER_EMERALD" -> FLY_WITHOUT_MOVE_SUPER_EMERALD
     else -> kitUnknown("base", name)
 }
 
@@ -856,6 +870,9 @@ internal fun kitBaseHealWarp(name: String): HealWarp = when (name) {
     "HEAL_WARP_GEN3_EVOLVED_V1_0_17" -> HEAL_WARP_GEN3_EVOLVED_V1_0_17
     "HEAL_WARP_GEN3_EVOLVED_V1_0_26" -> HEAL_WARP_GEN3_EVOLVED_V1_0_26
     "HEAL_WARP_GEN3_EVOLVED_V1_1_7" -> HEAL_WARP_GEN3_EVOLVED_V1_1_7
+    "HEAL_WARP_PLATINUM_EMERALD" -> HEAL_WARP_PLATINUM_EMERALD
+    "HEAL_WARP_PLATINUM_EMERALD_V0_54_8" -> HEAL_WARP_PLATINUM_EMERALD_V0_54_8
+    "HEAL_WARP_SUPER_EMERALD" -> HEAL_WARP_SUPER_EMERALD
     else -> kitUnknown("base", name)
 }
 
@@ -984,6 +1001,9 @@ internal fun kitBasePartyItemFns(name: String): PartyItemFns = when (name) {
     "PARTY_ITEMS_GEN3_EVOLVED_V1_1_7" -> PARTY_ITEMS_GEN3_EVOLVED_V1_1_7
     "PARTY_ITEMS_LEAFGREEN_REV0" -> PARTY_ITEMS_LEAFGREEN_REV0
     "PARTY_ITEMS_LEAFGREEN_REV1" -> PARTY_ITEMS_LEAFGREEN_REV1
+    "PARTY_ITEMS_PLATINUM_EMERALD" -> PARTY_ITEMS_PLATINUM_EMERALD
+    "PARTY_ITEMS_PLATINUM_EMERALD_V0_54_8" -> PARTY_ITEMS_PLATINUM_EMERALD_V0_54_8
+    "PARTY_ITEMS_SUPER_EMERALD" -> PARTY_ITEMS_SUPER_EMERALD
     else -> kitUnknown("base", name)
 }
 
@@ -1072,6 +1092,9 @@ internal fun kitBasePcFns(name: String): PcFns = when (name) {
     "PC_GEN3_EVOLVED_V1_1_7" -> PC_GEN3_EVOLVED_V1_1_7
     "PC_LEAFGREEN_REV0" -> PC_LEAFGREEN_REV0
     "PC_LEAFGREEN_REV1" -> PC_LEAFGREEN_REV1
+    "PC_PLATINUM_EMERALD" -> PC_PLATINUM_EMERALD
+    "PC_PLATINUM_EMERALD_V0_54_8" -> PC_PLATINUM_EMERALD_V0_54_8
+    "PC_SUPER_EMERALD" -> PC_SUPER_EMERALD
     else -> kitUnknown("base", name)
 }
 
@@ -1774,6 +1797,9 @@ private fun kitRefNativeConfigFieldItems(name: String): FieldItemFns? = when (na
     "FIELD_ITEMS_MONOMYTH" -> FIELD_ITEMS_MONOMYTH
     "FIELD_ITEMS_MONOMYTH_V1_1" -> FIELD_ITEMS_MONOMYTH_V1_1
     "FIELD_ITEMS_MONOMYTH_V1_2" -> FIELD_ITEMS_MONOMYTH_V1_2
+    "FIELD_ITEMS_PLATINUM_EMERALD" -> FIELD_ITEMS_PLATINUM_EMERALD
+    "FIELD_ITEMS_PLATINUM_EMERALD_V0_54_8" -> FIELD_ITEMS_PLATINUM_EMERALD_V0_54_8
+    "FIELD_ITEMS_SUPER_EMERALD" -> FIELD_ITEMS_SUPER_EMERALD
     else -> kitUnknown("fieldItems", name)
 }
 
@@ -1892,6 +1918,9 @@ private fun kitRefFieldItemFnsParty(name: String): PartyItemFns? = when (name) {
     "PARTY_ITEMS_GEN3_EVOLVED_V1_1_7" -> PARTY_ITEMS_GEN3_EVOLVED_V1_1_7
     "PARTY_ITEMS_LEAFGREEN_REV0" -> PARTY_ITEMS_LEAFGREEN_REV0
     "PARTY_ITEMS_LEAFGREEN_REV1" -> PARTY_ITEMS_LEAFGREEN_REV1
+    "PARTY_ITEMS_PLATINUM_EMERALD" -> PARTY_ITEMS_PLATINUM_EMERALD
+    "PARTY_ITEMS_PLATINUM_EMERALD_V0_54_8" -> PARTY_ITEMS_PLATINUM_EMERALD_V0_54_8
+    "PARTY_ITEMS_SUPER_EMERALD" -> PARTY_ITEMS_SUPER_EMERALD
     else -> kitUnknown("party", name)
 }
 
@@ -1904,6 +1933,9 @@ private fun kitRefFieldItemFnsFly(name: String): FlyFns? = when (name) {
     "FLY_GEN3_EVOLVED_V1_1_7" -> FLY_GEN3_EVOLVED_V1_1_7
     "FLY_LEAFGREEN_REV0" -> FLY_LEAFGREEN_REV0
     "FLY_LEAFGREEN_REV1" -> FLY_LEAFGREEN_REV1
+    "FLY_PLATINUM_EMERALD" -> FLY_PLATINUM_EMERALD
+    "FLY_PLATINUM_EMERALD_V0_54_8" -> FLY_PLATINUM_EMERALD_V0_54_8
+    "FLY_SUPER_EMERALD" -> FLY_SUPER_EMERALD
     else -> kitUnknown("fly", name)
 }
 
@@ -1963,6 +1995,9 @@ private fun kitRefFieldItemFnsPc(name: String): PcFns? = when (name) {
     "PC_GEN3_EVOLVED_V1_1_7" -> PC_GEN3_EVOLVED_V1_1_7
     "PC_LEAFGREEN_REV0" -> PC_LEAFGREEN_REV0
     "PC_LEAFGREEN_REV1" -> PC_LEAFGREEN_REV1
+    "PC_PLATINUM_EMERALD" -> PC_PLATINUM_EMERALD
+    "PC_PLATINUM_EMERALD_V0_54_8" -> PC_PLATINUM_EMERALD_V0_54_8
+    "PC_SUPER_EMERALD" -> PC_SUPER_EMERALD
     else -> kitUnknown("pc", name)
 }
 
@@ -2018,6 +2053,9 @@ private fun kitRefFlyFnsHealWarp(name: String): HealWarp? = when (name) {
     "HEAL_WARP_GEN3_EVOLVED_V1_0_17" -> HEAL_WARP_GEN3_EVOLVED_V1_0_17
     "HEAL_WARP_GEN3_EVOLVED_V1_0_26" -> HEAL_WARP_GEN3_EVOLVED_V1_0_26
     "HEAL_WARP_GEN3_EVOLVED_V1_1_7" -> HEAL_WARP_GEN3_EVOLVED_V1_1_7
+    "HEAL_WARP_PLATINUM_EMERALD" -> HEAL_WARP_PLATINUM_EMERALD
+    "HEAL_WARP_PLATINUM_EMERALD_V0_54_8" -> HEAL_WARP_PLATINUM_EMERALD_V0_54_8
+    "HEAL_WARP_SUPER_EMERALD" -> HEAL_WARP_SUPER_EMERALD
     else -> kitUnknown("healWarp", name)
 }
 
@@ -2026,6 +2064,9 @@ private fun kitRefFlyFnsWithoutMove(name: String): FlyWithoutMove? = when (name)
     "FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_0_17" -> FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_0_17
     "FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_0_26" -> FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_0_26
     "FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_1_7" -> FLY_WITHOUT_MOVE_GEN3_EVOLVED_V1_1_7
+    "FLY_WITHOUT_MOVE_PLATINUM_EMERALD" -> FLY_WITHOUT_MOVE_PLATINUM_EMERALD
+    "FLY_WITHOUT_MOVE_PLATINUM_EMERALD_V0_54_8" -> FLY_WITHOUT_MOVE_PLATINUM_EMERALD_V0_54_8
+    "FLY_WITHOUT_MOVE_SUPER_EMERALD" -> FLY_WITHOUT_MOVE_SUPER_EMERALD
     else -> kitUnknown("withoutMove", name)
 }
 

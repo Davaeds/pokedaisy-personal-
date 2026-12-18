@@ -121,7 +121,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Rhythm | 1.4.0, 1.6.0, 1.7.1 | ✅ ⁹³ | ✅ | ✅ ⁴⁴ | — | — | — | — | ✅ ⁹³ | — | ✅ ⁹⁷ | — | — | — | — | — | — | — ³⁶ | — |
 | Oops All Eevees! | 1.3.2 | ✅ ⁹³ | ✅ | ✅ ⁴⁵ | — | — | — | — | ✅ ⁹³ | — | ✅ ⁹⁷ | — | — | — | — | — | — | — ³⁶ | — |
 | FireRed & LeafGreen+ | 1.5.1 ⁷⁸ | ✅ ⁸⁸ | ✅ | ✅ ⁷⁸ | ✅ ⁷⁸ | — | — | — | ✅ ⁸⁸ | — | — | — | — ⁷⁸ | — | — | — | — | ✅ | — |
-| Platinum Emerald | 0.52.1, 0.54.8 ⁸² ¹²⁴ | ✅ ⁸⁹ ¹²⁴ | ✅ | ✅ ⁸² | ✅ ⁸² | — | — | — | ◐ ⁶ | — | — | — | — | — | — | — | — | ◐ ³⁶ | — |
+| Platinum Emerald | 0.52.1, 0.54.8 ⁸² ¹²⁴ | ✅ ⁸⁹ ¹²⁴ | ✅ | ✅ ⁸² | ✅ ⁸² | — | ✅ ¹²⁸ | — | ◐ ⁶ | — | — | ✅ ¹²⁸ | — | — | — | — | — | ◐ ³⁶ | — |
 | Pisces | 1.5.4 ⁷⁹ | ✅ ⁸⁷ | ✅ | ✅ ⁷⁹ | ✅ ⁷⁹ | — | — | — | ✅ ⁸⁷ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ✅ | — |
 | Azoth | Beta 32, Beta 33 (English) ⁸¹ ¹²⁵ | ✅ ⁸⁶ | ✅ | ✅ ⁸¹ | ✅ ⁸¹ | — | — | — | ✅ ⁸⁶ | — | ◐ ⁹⁷ | — | — | — | — | — | — | ✅ | — |
 | Super Dark Worship | 2.0.3 (English) ⁷⁷ | ✅ ⁸⁶ | ✅ | ✅ ⁷⁷ | — | — | — | — | ✅ ⁸⁶ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ✅ | — |
@@ -171,7 +171,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Petalburg Dynasty | 1.9.1 ¹²⁶ | ✅ ¹²⁶ | — | — | — | — | — | — | ✅ ¹²⁶ | — | — | — | — | — | — | — | — | — | — |
 | Mercury | DE Beta 28 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Homestead | 1.0.1 ¹⁰⁵ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
-| Super Emerald | 1.8 ¹²³ | ✅ ¹²³ | ✅ ¹²³ | ✅ ¹²³ | ✅ ¹²³ | — | — | — | ✅ ¹²³ | ◐ ¹²³ | — | — | — | — | — | — | — | — | — |
+| Super Emerald | 1.8 ¹²³ | ✅ ¹²³ | ✅ ¹²³ | ✅ ¹²³ | ✅ ¹²³ | — | ✅ ¹²⁸ | — | ✅ ¹²³ | ◐ ¹²³ | — | ✅ ¹²⁸ | — | — | — | — | — | — | — |
 | Unknown FireRed / Emerald hacks edited in place | any (proven by code) | ◐ ³⁰ | ◐ ³⁰ | ◐ ³⁰ | ◐ ³⁰ | — | — | — | ◐ ³⁰ | ◐ ³⁰ | — | — | — | — | — | — | — | — ³⁶ | — |
 
 1. Yellow's and Crystal's battle controls steer from the cursor they read off the screen (`readGen1BattleInput`,
@@ -2557,3 +2557,24 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     addresses) but weren't played on 1.3. GUIDE: 1.3 added to MELTING MILE's grass and gave GENERAL EDWARDS a new six; the
     ROM's party for trainer 885 equals what the battle put in gEnemyParty. Left out as on 1.2.6: field items, FLY, the card,
     NEXT BOSS; also the save editor (its SaveBlock1 grew).
+128. Platinum Emerald (0.52.1, 0.54.8) and Super Emerald (1.8) PC anywhere and FLY (2026-12-18; `FIELD_ITEMS_PLATINUM_EMERALD*`
+    in `gamedata/gen3/records/platinum_emerald.toml`, `FIELD_ITEMS_SUPER_EMERALD` in `super_emerald.toml`): expansion 1.17.1
+    and 1.18.0 builds, each function found through the game's own callers (the script command table's `special` /
+    `fadescreen`, gFieldMoveInfo's FLY entry, the Fly map's exit) and matched into 0.54.8 by its code. PC is special 62 run
+    as the four-command script. FLY is Emerald's way (`HealWarp`: the heal location, else the map warp, then
+    ReturnToFieldFromFlyMapSelect), gated by the badge the game's own unlock asks (Super Emerald FlagGet(0x86C); Platinum
+    Emerald HasBadgeForFieldMove(5), which asks Kanto's own flag in Kanto) and SetUpFieldMove_Fly. Each party menu has its
+    own rule, asked the game's way (`FlyWithoutMove.fieldMove`): Super Emerald's per Pokemon (the HM in the bag, then the
+    move known or learnable: a Pokemon that knows Fly doesn't fly without the HM), Platinum Emerald's a knower first, then
+    with its HM option on any Pokemon that isn't an egg (`wholeParty`). Their Fly maps keep to regions: Super Emerald's
+    lists the player's region only (Hoenn from Hoenn, Kanto from Kanto: its GetMapsecType does that while a byte is set,
+    `regionOnly`); Platinum Emerald's goes through the player's region and those the save has opened by L / R (Hoenn
+    reaches Kanto and its islands, Kanto not Hoenn until opened: `regionOf` / `regionOpen`, the game's two functions).
+    Checked headless: Super Emerald on the user's save (Route 114), Platinum Emerald on both builds with the fixtures'
+    save (flags, the HM and Fly given by the game's own functions): the PC opened and closed back to the field with the
+    controls free; the game's own party menu and Fly map looked at from Hoenn and Kanto; indoors and without the badge
+    refused; FLY's steps landed Super Emerald outside Petalburg's Pokemon Center, Platinum Emerald in Pallet Town from
+    Route 1 and outside Oldale's Pokemon Center from Littleroot, the controls free, then saved in game and rebooted from
+    the save there. Left out: the Battle Frontier and Southern Island (not visited in either save), Super Emerald's Johto
+    and Sinnoh (sections past 0x100 its names don't cover yet) and Platinum Emerald's two regions past 0x100 (they land
+    on spots picked by the cursor). No bag USE / GIVE / TAKE, Repels or BIKE / ROD.

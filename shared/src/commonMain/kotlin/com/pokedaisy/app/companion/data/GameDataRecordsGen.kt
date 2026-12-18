@@ -3157,6 +3157,200 @@ val MISSIONS_MARIOMON_V1_2_1: MissionTable by lazy {
     )
 }
 
+// ---- gamedata/gen3/records/platinum_emerald.toml ----
+
+val FIELD_ITEMS_PLATINUM_EMERALD: FieldItemFns by lazy {
+    FieldItemFns(
+        varGet = 0,
+        varSet = 0,
+        checkBagHasItem = 0,
+        removeBagItem = 0,
+        fieldControlsLocked = 0x081DD3F0L,
+        repelVar = 0,
+        items = 0,
+        codeCrcs = listOf(0x4BF59B3DL),
+        party = PARTY_ITEMS_PLATINUM_EMERALD,
+        fly = FLY_PLATINUM_EMERALD,
+        pc = PC_PLATINUM_EMERALD,
+        bagActions = false,
+        repelItems = emptySet(),
+    )
+}
+
+val PARTY_ITEMS_PLATINUM_EMERALD: PartyItemFns by lazy {
+    PartyItemFns(
+        getMonData = 0x0819E0C0L,
+        setMonData = 0x0819BDDCL,
+        itemNoEffect = null,
+        itemEffect = 0,
+        addBagItem = 0,
+        party = 0x02039418L,
+        partyCount = 0x02039D78L,
+        scratch = 0x0203FFF0L,
+        itemCount = 0,
+        unholdablePockets = emptySet(),
+        codeCrcs = listOf(0xED3E3DAEL, 0x03E020DFL),
+    )
+}
+
+val PC_PLATINUM_EMERALD: PcFns by lazy {
+    PcFns(
+        setupScript = 0x081DD4D0L,
+        special = 62,
+        specials = 0x0825ACC0L,
+        pcFn = 0x081B3B25L,
+        codeCrcs = listOf(0x734AAA4CL, 0x9C9D2DA7L),
+        requireFreeScratch = true,
+    )
+}
+
+val FLY_PLATINUM_EMERALD: FlyFns by lazy {
+    FlyFns(
+        flagGet = 0x0810F63CL,
+        badgeFlag = 5,
+        setUpFieldMoveFly = 0x08169ED4L,
+        mapHeader = 0,
+        getMapsecType = 0x081CDA7CL,
+        fadeScreen = 0x0811C8D4L,
+        lockControls = 0x081DD3D0L,
+        unlockControls = 0x081DD3E4L,
+        setFlyWarpDestination = 0,
+        partyMenuSlotId = 0x020359A1L,
+        destinations = 0x08BA6E34L,
+        firstMapsec = 0,
+        count = 150,
+        codeCrcs = listOf(0xCAD8C1C1L, 0xD4B054B6L, 0x6BB019CFL, 0x3B964C82L, 0x736693AAL, 0x5F4C0893L, 0x6F9C5514L, 0xC3C8AAD9L, 0x639B0938L, 0xA26647E2L, 0x617BFABBL),
+        flyTypes = setOf(2, 4),
+        extraMapsecs = emptyList(),
+        monMoveField = 20,
+        monEggField = 54,
+        healWarp = HEAL_WARP_PLATINUM_EMERALD,
+        withoutMove = FLY_WITHOUT_MOVE_PLATINUM_EMERALD,
+        regionOf = 0x081CD470L,
+        regionOpen = 0x08181528L,
+    )
+}
+
+val HEAL_WARP_PLATINUM_EMERALD: HealWarp by lazy {
+    HealWarp(
+        toHealLocation = 0x0815F858L,
+        toMapWarp = 0x0815F794L,
+        returnToField = 0x0810BDCCL,
+        saveBlock2Ptr = 0x0300529CL,
+        special = mapOf(15 to 11, 58 to 22, 73 to 21),
+        genderMapsec = 0,
+        maleHeal = 12,
+        femaleHeal = 13,
+    )
+}
+
+val FLY_WITHOUT_MOVE_PLATINUM_EMERALD: FlyWithoutMove by lazy {
+    FlyWithoutMove(
+        flags = emptyList(),
+        hmItem = 683,
+        canLearn = 0x0816E76CL,
+        canLearnCrc = 0x4F53F538L,
+        fieldMove = 5,
+        wholeParty = true,
+    )
+}
+
+val FIELD_ITEMS_PLATINUM_EMERALD_V0_54_8: FieldItemFns by lazy {
+    FieldItemFns(
+        varGet = 0,
+        varSet = 0,
+        checkBagHasItem = 0,
+        removeBagItem = 0,
+        fieldControlsLocked = 0x081E0E58L,
+        repelVar = 0,
+        items = 0,
+        codeCrcs = listOf(0xE867E80BL),
+        party = PARTY_ITEMS_PLATINUM_EMERALD_V0_54_8,
+        fly = FLY_PLATINUM_EMERALD_V0_54_8,
+        pc = PC_PLATINUM_EMERALD_V0_54_8,
+        bagActions = false,
+        repelItems = emptySet(),
+    )
+}
+
+val PARTY_ITEMS_PLATINUM_EMERALD_V0_54_8: PartyItemFns by lazy {
+    PartyItemFns(
+        getMonData = 0x081A19FCL,
+        setMonData = 0x0819F718L,
+        itemNoEffect = null,
+        itemEffect = 0,
+        addBagItem = 0,
+        party = 0x020395C8L,
+        partyCount = 0x02039F28L,
+        scratch = 0x0203FFF0L,
+        itemCount = 0,
+        unholdablePockets = emptySet(),
+        codeCrcs = listOf(0xED3E3DAEL, 0x03E020DFL),
+    )
+}
+
+val PC_PLATINUM_EMERALD_V0_54_8: PcFns by lazy {
+    PcFns(
+        setupScript = 0x081E0F38L,
+        special = 62,
+        specials = 0x0825EB78L,
+        pcFn = 0x081B752DL,
+        codeCrcs = listOf(0x734AAA4CL, 0x445A68E0L),
+        requireFreeScratch = true,
+    )
+}
+
+val FLY_PLATINUM_EMERALD_V0_54_8: FlyFns by lazy {
+    FlyFns(
+        flagGet = 0x08111228L,
+        badgeFlag = 5,
+        setUpFieldMoveFly = 0x0816BE9CL,
+        mapHeader = 0,
+        getMapsecType = 0x081D1490L,
+        fadeScreen = 0x0811E5B4L,
+        lockControls = 0x081E0E38L,
+        unlockControls = 0x081E0E4CL,
+        setFlyWarpDestination = 0,
+        partyMenuSlotId = 0x02035935L,
+        destinations = 0x08B9B908L,
+        firstMapsec = 0,
+        count = 150,
+        codeCrcs = listOf(0xCAD8C1C1L, 0x5CD3F78FL, 0x39FBC2B4L, 0x3B964C82L, 0xA597E309L, 0x21E81F00L, 0x22EA0BFFL, 0x312C0B2BL, 0x5CC8F2AAL, 0xA26647E2L, 0x617BFABBL),
+        flyTypes = setOf(2, 4),
+        extraMapsecs = emptyList(),
+        monMoveField = 20,
+        monEggField = 54,
+        healWarp = HEAL_WARP_PLATINUM_EMERALD_V0_54_8,
+        withoutMove = FLY_WITHOUT_MOVE_PLATINUM_EMERALD_V0_54_8,
+        regionOf = 0x081D0E84L,
+        regionOpen = 0x081843F4L,
+    )
+}
+
+val HEAL_WARP_PLATINUM_EMERALD_V0_54_8: HealWarp by lazy {
+    HealWarp(
+        toHealLocation = 0x08161800L,
+        toMapWarp = 0x08161790L,
+        returnToField = 0x0810D820L,
+        saveBlock2Ptr = 0x03005334L,
+        special = mapOf(15 to 11, 58 to 22, 73 to 21),
+        genderMapsec = 0,
+        maleHeal = 12,
+        femaleHeal = 13,
+    )
+}
+
+val FLY_WITHOUT_MOVE_PLATINUM_EMERALD_V0_54_8: FlyWithoutMove by lazy {
+    FlyWithoutMove(
+        flags = emptyList(),
+        hmItem = 683,
+        canLearn = 0x08170748L,
+        canLearnCrc = 0x4F53F538L,
+        fieldMove = 5,
+        wholeParty = true,
+    )
+}
+
 // ---- gamedata/gen3/records/ported.toml ----
 
 // FLASH (Flash.kt): retail Ruby rev 1 and rev 2 (the same addresses and code), pret's pokeruby built as ruby_rev1 /
@@ -3470,5 +3664,102 @@ val TRAINER_CARD_RUBY_REV0: TrainerCardSave by lazy {
 val TRAINER_CARD_ROYAL_SAPPHIRE: TrainerCardSave by lazy {
     TRAINER_CARD_RUBY.copy(
         style = CardStyle.ROYAL_SAPPHIRE,
+    )
+}
+
+// ---- gamedata/gen3/records/super_emerald.toml ----
+
+val FIELD_ITEMS_SUPER_EMERALD: FieldItemFns by lazy {
+    FieldItemFns(
+        varGet = 0,
+        varSet = 0,
+        checkBagHasItem = 0,
+        removeBagItem = 0,
+        fieldControlsLocked = 0x082107B0L,
+        repelVar = 0,
+        items = 0,
+        codeCrcs = listOf(0xA5772B36L),
+        party = PARTY_ITEMS_SUPER_EMERALD,
+        fly = FLY_SUPER_EMERALD,
+        pc = PC_SUPER_EMERALD,
+        bagActions = false,
+        repelItems = emptySet(),
+    )
+}
+
+val PARTY_ITEMS_SUPER_EMERALD: PartyItemFns by lazy {
+    PartyItemFns(
+        getMonData = 0x081C6D28L,
+        setMonData = 0x081C7F48L,
+        itemNoEffect = null,
+        itemEffect = 0,
+        addBagItem = 0,
+        party = 0x020330CCL,
+        partyCount = 0x020330C4L,
+        scratch = 0x0203FFF0L,
+        itemCount = 0,
+        unholdablePockets = emptySet(),
+        codeCrcs = listOf(0x25F5342CL, 0x9EEC202CL),
+    )
+}
+
+val PC_SUPER_EMERALD: PcFns by lazy {
+    PcFns(
+        setupScript = 0x0821084CL,
+        special = 62,
+        specials = 0x0829DF98L,
+        pcFn = 0x081E4AFDL,
+        codeCrcs = listOf(0xB41D4149L, 0x406EF885L),
+        requireFreeScratch = true,
+    )
+}
+
+val FLY_SUPER_EMERALD: FlyFns by lazy {
+    FlyFns(
+        flagGet = 0x081215B8L,
+        badgeFlag = 0x86C,
+        setUpFieldMoveFly = 0x081AD204L,
+        mapHeader = 0,
+        getMapsecType = 0x081FFAF0L,
+        fadeScreen = 0x081512E4L,
+        lockControls = 0x08210790L,
+        unlockControls = 0x082107A4L,
+        setFlyWarpDestination = 0,
+        partyMenuSlotId = 0x02033015L,
+        destinations = 0x08F628C8L,
+        firstMapsec = 0,
+        count = 150,
+        codeCrcs = listOf(0xA3C35205L, 0x0A3F6193L, 0x886A8286L, 0x5D95D75DL, 0xF2EE7440L, 0x7C87F34FL, 0x730494C6L, 0xCFB4EC0CL, 0xB66BEFAAL),
+        flyTypes = setOf(2, 4),
+        extraMapsecs = emptyList(),
+        monMoveField = 20,
+        monEggField = 54,
+        healWarp = HEAL_WARP_SUPER_EMERALD,
+        withoutMove = FLY_WITHOUT_MOVE_SUPER_EMERALD,
+        regionOnly = 0x02034260L,
+    )
+}
+
+val HEAL_WARP_SUPER_EMERALD: HealWarp by lazy {
+    HealWarp(
+        toHealLocation = 0x0819F044L,
+        toMapWarp = 0x0819EFD0L,
+        returnToField = 0x08140890L,
+        saveBlock2Ptr = 0x03005158L,
+        special = mapOf(15 to 11, 58 to 22, 73 to 21),
+        genderMapsec = 0,
+        maleHeal = 12,
+        femaleHeal = 13,
+    )
+}
+
+val FLY_WITHOUT_MOVE_SUPER_EMERALD: FlyWithoutMove by lazy {
+    FlyWithoutMove(
+        flags = emptyList(),
+        hmItem = 683,
+        canLearn = 0x08143C48L,
+        canLearnCrc = 0xE6202136L,
+        itemOnly = true,
+        fieldMove = 5,
     )
 }

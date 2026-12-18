@@ -5663,6 +5663,8 @@ val NATIVE_PISCES = NATIVE_EMERALD.copy(
 // - ROM: gSpeciesInfo 0x08963A94 (0xDC-byte records: the icon at +0x68, its palette index at +0x8A), gItemsInfo 0x0890EA58
 //   (0x30 bytes), gMonIconPaletteTable from its GF ROM header. Tables: gen_expansion_tables.py platinum_emerald.
 val NATIVE_PLATINUM_EMERALD = NATIVE_EMERALD.copy(
+    // PC anywhere and FLY (gamedata/gen3/records/platinum_emerald.toml).
+    fieldItems = FIELD_ITEMS_PLATINUM_EMERALD,
     // gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
     movesInfoBase = 0x08942264L,
     movesInfoStride = 0x40,
@@ -5717,6 +5719,7 @@ val NATIVE_PLATINUM_EMERALD = NATIVE_EMERALD.copy(
 // - ROM: gSpeciesInfo 0x08958450, gItemsInfo 0x089030A4, gMovesInfo 0x08936AC4 (161, 22 and 241 sites), the icon palettes
 //   from its GF header. Every table equal to v0.52.1's (gen_expansion_tables.py platinum_emerald_v0_54_8, `same_as`).
 val NATIVE_PLATINUM_EMERALD_V0_54_8 = NATIVE_PLATINUM_EMERALD.copy(
+    fieldItems = FIELD_ITEMS_PLATINUM_EMERALD_V0_54_8,
     movesInfoBase = 0x08936AC4L,
     itemDescs = ItemDescTable(0x089030B8L, 0x30, -8),
     playerParty = 0x020395C8L,
@@ -6924,6 +6927,8 @@ val NATIVE_SUPER_DARK_WORSHIP = NATIVE_FIRERED_REV0.copy(
 // - ROM: its GF ROM header's gSpeciesInfo (0x108-byte records: the icon at +0x68, its palette index at +0x8A), gItemsInfo
 //   (0x30 bytes) and gMonIconPaletteTable; names through SUPER_EMERALD_ROM_TEXT.
 val NATIVE_SUPER_EMERALD = NativeConfig(
+    // PC anywhere and FLY (gamedata/gen3/records/super_emerald.toml).
+    fieldItems = FIELD_ITEMS_SUPER_EMERALD,
     playerParty = 0x020330CCL,
     playerPartyCount = 0x020330C4L,
     battleMons = 0x0200050CL,

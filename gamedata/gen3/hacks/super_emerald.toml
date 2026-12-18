@@ -17,6 +17,8 @@
 # - ROM: its GF ROM header's gSpeciesInfo (0x108-byte records: the icon at +0x68, its palette index at +0x8A), gItemsInfo
 #   (0x30 bytes) and gMonIconPaletteTable; names through SUPER_EMERALD_ROM_TEXT.
 [config.super_emerald]
+# PC anywhere and FLY (gamedata/gen3/records/super_emerald.toml).
+fieldItems = 'FIELD_ITEMS_SUPER_EMERALD'
 playerParty = 0x020330CC
 playerPartyCount = 0x020330C4
 battleMons = 0x0200050C

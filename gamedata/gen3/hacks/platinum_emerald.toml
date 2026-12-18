@@ -19,6 +19,8 @@
 #   (0x30 bytes), gMonIconPaletteTable from its GF ROM header. Tables: gen_expansion_tables.py platinum_emerald.
 [config.platinum_emerald]
 base = 'emerald'
+# PC anywhere and FLY (gamedata/gen3/records/platinum_emerald.toml).
+fieldItems = 'FIELD_ITEMS_PLATINUM_EMERALD'
 # gMovesInfo (scripts/gen_expansion_tables.py's moves table): each move's category for the battle numbers.
 movesInfoBase = 0x08942264
 movesInfoStride = 0x40
@@ -73,6 +75,7 @@ itemPalCompressed = false
 #   from its GF header. Every table equal to v0.52.1's (gen_expansion_tables.py platinum_emerald_v0_54_8, `same_as`).
 [config.platinum_emerald_v0_54_8]
 base = 'platinum_emerald'
+fieldItems = 'FIELD_ITEMS_PLATINUM_EMERALD_V0_54_8'
 movesInfoBase = 0x08936AC4
 itemDescs = { base = 0x089030B8, stride = 0x30, descOff = -8 }
 playerParty = 0x020395C8

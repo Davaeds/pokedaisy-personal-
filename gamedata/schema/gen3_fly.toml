@@ -159,3 +159,23 @@ default = -1
 kotlin = 'Int'
 type = 'int'
 default = 0
+
+# A byte the game's getMapsecType reads that leaves out the towns of regions other than the player's (Super Emerald: its
+# Fly map sets it outside Hoenn): set to 1 around FLY's getMapsecType calls and put back. 0 = none.
+[field.regionOnly]
+kotlin = 'Long'
+type = 'long'
+default = 0
+
+# The game's own region of a map section and whether its Fly map can show a region now (Platinum Emerald's: the player's
+# own region always, another once the save has opened it): FLY offers only map sections regionOpen(regionOf(section))
+# answers non-zero for. 0 = every region. Their CRC32s end codeCrcs.
+[field.regionOf]
+kotlin = 'Long'
+type = 'long'
+default = 0
+
+[field.regionOpen]
+kotlin = 'Long'
+type = 'long'
+default = 0
