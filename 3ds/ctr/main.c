@@ -1025,8 +1025,10 @@ static bool run_game_now(const char* file) {
         core->setVideoBuffer(core, (color_t*) gpu_game_buffer(), GPU_GAME_STRIDE);
         pk_gb_settings(core);
         core->setAudioBufferSize(core, AUDIO_SAMPLES);
-        // The 64 MB mode's arena is real memory only once asked for (rom_pager.h).
-        if (pager_active() && !gbName && !host_rom_arena((size_t) rom->size(rom))) {
+        // The 64 MB mode's arena is real memory only once asked for (rom_pager.h). A Game Boy game too: mGBA reads every game
+        // into romBuffer, the pager's window, and one written there unasked went through the fault handler 64 KB at a time,
+        // which takes an Old 3DS down (Discord, 1.7.2-beta.2: Crystal, Ambrosia, Crystal Legacy, Polished Crystal).
+        if (pager_active() && !host_rom_arena((size_t) rom->size(rom))) {
             rom->close(rom);
             core->deinit(core);
             game_failed("The game didn't start (mGBA):", "no room for it in the game buffer");
