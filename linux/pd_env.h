@@ -371,4 +371,8 @@ static inline int pd_companion_size(int ow, int oh, int maxW, int maxH, int *sw,
   return k;
 }
 
+/* The core started its game again by itself (the companion's RESTART GAME): the host's rewind and achievements start over
+ * with it. No [data]. */
+#define PD_ENV_RESTARTED 0x20024
+
 #endif

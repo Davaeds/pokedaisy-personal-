@@ -148,7 +148,9 @@ What to know for each firmware:
 - **RG DS and RG DS Plus:** use the PortMaster build on a firmware that has PortMaster. BananaOS, which starts
   PokeDaisy from its own menu, works too.
 - **ROCKNIX:** the companion's window goes to the lower screen and turns it on.
-- **ArmadaOS:** both Game Mode and Desktop Mode work. In Game Mode PokeDaisy borrows the lower screen from the system
+- **ArmadaOS:** both Game Mode and Desktop Mode work. In Desktop Mode PokeDaisy starts fullscreen on both screens, since
+  the desktop would put two windows on the same one. `F11` or `FULLSCREEN` gives you windows, which you can drag to the
+  screen you want. In Game Mode PokeDaisy borrows the lower screen from the system
   while it runs, and whatever was there comes back when you turn on `SINGLE SCREEN` or close PokeDaisy. If the system
   can't give it up right away, the companion opens over the game and PokeDaisy asks a few more times. Steam's Night Mode
   doesn't reach the lower screen while PokeDaisy has it.
