@@ -184,6 +184,21 @@ class TouchInputWindows(private val anchor: View, private val tracker: TouchPres
         handler.post { apply(token, hitModel, rects, x, y, on, manager, context) }
     }
 
+    /**
+     * UI thread, from the activity's onPause: every window gone, and waited for (at most [DROP_WAIT_MS]). Xiaomi's Android
+     * 12 stops each of the activity's windows on its own thread while it holds the window manager's lock
+     * (WindowManagerGlobal.setStoppedState -> Handler.runWithScissors): a window this thread was still removing then waited
+     * for that lock, and the UI thread for this thread, until "PokeDaisy isn't responding" (PD-W3H3ED, a Mi 10T Pro
+     * leaving a game). With the removal over before onStop, there's nothing to wait for. The next [sync] adds them again.
+     */
+    fun dropAndWait() {
+        if (released) return
+        sync(null, false)
+        val done = java.util.concurrent.CountDownLatch(1)
+        handler.post { done.countDown() }
+        runCatching { done.await(DROP_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS) }
+    }
+
     /** UI thread: every window gone, the thread ended (the activity's going). */
     fun release() {
         if (released) return
@@ -331,6 +346,9 @@ class TouchInputWindows(private val anchor: View, private val tracker: TouchPres
             for (i in have.indices) if (to[i] == MATCH_REMOVE) to[i] = left.removeFirstOrNull() ?: break
             return Match(to, left.toList(), waiting)
         }
+
+        /** How long [dropAndWait] waits for the windows to go. */
+        const val DROP_WAIT_MS = 500L
 
         /** Whether this device can have them: not on Samsung's Android (see the class doc). */
         val supported: Boolean = !Build.MANUFACTURER.equals("samsung", ignoreCase = true)

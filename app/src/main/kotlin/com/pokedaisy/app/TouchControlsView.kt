@@ -191,7 +191,7 @@ class TouchControlsView(context: Context) : FrameLayout(context) {
      * game: Crashlytics, WindowManagerGlobal.setStoppedState): with none up there's nothing to wait for. */
     fun holdInputWindows() {
         inputWindowsHeld = true
-        inputWindows?.sync(null, false)
+        inputWindows?.dropAndWait()
     }
 
     /** UI thread, from onResume: they come back with the next frame. */
