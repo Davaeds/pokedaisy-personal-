@@ -114,7 +114,7 @@ In FireRed, LeafGreen, Emerald, Ruby and Sapphire, the bag tab has a `PC` button
 
 It works in every language, and Royal Sapphire and the later release of Light Platinum+ open the same whole PC. Most other hacks that kept those games' code open the Pokémon storage alone, with no item storage: Glazed, Emerald Kaizo, Emerald Legacy, Gaia, Odyssey, Orange Islands, Ultra Violet, Let's Go and the CFRU hacks (Unbound, Radical Red, Amethyst, Sword and Shield Ultimate Plus). Heart and Soul, SoulGold, Lazarus, Emerald Imperium, Emerald Seaglass, R.O.W.E., Super Mariomon (1.5.1 and 1.5.2), Quetzal (Alpha 9), Monomyth, Epsilon Emerald and Dreamstone Mysteries have the `PC` button too, but not the bag's `USE`, `GIVE` and `TAKE` yet (SoulGold's `USE` for the keep-away spray aside). So do Red, Blue and Yellow (in every language), PureRed, PureBlue, PureGreen and Brown on the Game Boy, and Gold, Silver and Crystal (Red, Blue and Yellow in English and German have `USE` too, and Gold, Silver and Crystal `USE`, `GIVE` and `TAKE`, see above): the PC there is the whole one from their Pokémon Centers, with its other choices too, like the PC that stores your items. Where the bag tab shows your stored items itself (below), that PC opens from the HUD or the quick menu instead.
 
-On the DS it works in Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2, with the same whole PC as their Pokémon Centers.
+On the DS it works in Diamond, Pearl (the USA releases), Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2, with the same whole PC as their Pokémon Centers.
 
 ### The PC's items in the bag tab
 

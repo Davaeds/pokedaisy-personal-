@@ -76,6 +76,7 @@ test-quick: gen-check ## Everyday unit tests: no Paparazzi renders or BestEffort
 gen-check: ## The generators' --check, all but gen_gamedata.py (fast; test-quick and CI run it)
 	python3 scripts/desktop_version.py --check
 	python3 scripts/gen_nds_ports.py --check
+	python3 scripts/gen_dp_pc_script.py --check
 	python3 scripts/kits_catalog.py --check
 	python3 scripts/test_kit_update.py
 	python3 scripts/gen_area_maps.py --check

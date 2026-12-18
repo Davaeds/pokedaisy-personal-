@@ -1,7 +1,6 @@
 package com.pokedaisy.app.companion.data
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -147,7 +146,9 @@ class Gen4QuickHatchTest {
         assertEquals(0, r.writes)
         assertNotNull(GEN4_QUICK_HATCH_CARTS["IPGE" to 0])
         assertNull(GEN4_QUICK_HATCH_CARTS["CPUE" to 0])
-        assertFalse(("ADAE" to 5) in GEN4_QUICK_HATCH_CARTS)
+        assertEquals(0x141C, GEN4_QUICK_HATCH_CARTS.getValue("ADAE" to 5).daycareOff)
+        assertEquals(0x141C, GEN4_QUICK_HATCH_CARTS.getValue("APAE" to 5).daycareOff)
+        assertNull(GEN4_QUICK_HATCH_CARTS["ADAE" to 0])
     }
 
     private companion object {

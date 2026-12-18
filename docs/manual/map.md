@@ -90,7 +90,7 @@ It works in FireRed, LeafGreen, Emerald, Ruby and Sapphire in every language and
 
 On the Game Boy it works in Red, Blue, Yellow (in every language), Yellow Legacy, PureRed, PureBlue, PureGreen, Brown, Green (Translated), Gold, Silver, Crystal, Crystal Legacy and Ambrosia. The list is the one the game's own map would give you: in Red, Blue, Yellow, Yellow Legacy, PureRed, PureBlue, PureGreen and Green (Translated) every town you've been to, in Brown the places you've been to in the order its own map lists them, and in Gold, Silver, Crystal, Crystal Legacy and Ambrosia the towns you've been to in the region you're in (Kanto's once you've reached the Indigo Plateau).
 
-On the DS it works in Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2. Black, White and their sequels ask for no badge: once someone knows the move, every town you've arrived at is on the list.
+On the DS it works in Diamond, Pearl (the USA releases), Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2. Black, White and their sequels ask for no badge: once someone knows the move, every town you've arrived at is on the list.
 
 ## Flying over the map
 

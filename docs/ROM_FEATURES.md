@@ -56,7 +56,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Platinum (DS) | USA rev 1 | ✅ ¹⁴ | ✅ ²⁶ | — | ✅ ⁵⁰ | ✅ ⁶¹ | ✅ ¹⁴ | — | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ⁵² | n/a | ✅ ⁵⁴ | ✅ ¹⁰⁹ | — | — ³⁶ | ✅ ⁶³ |
 | Platinum (DS) | France rev 0 | ✅ ¹⁴ | ✅ ²⁶ | — | ✅ ⁵⁰ | — | ✅ ¹⁴ | — | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ⁵² | n/a | — | — | — | — ³⁶ | — |
 | Platinum (DS) | Spain, Germany rev 0, USA rev 0, Europe rev 10 ³¹ | ✅ ¹⁴ | ✅ ²⁶ | — | ✅ ⁵⁰ | — | ✅ ¹⁴ | — | ✅ ¹⁴ | ◐ ³¹ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ⁵² | n/a | — | — | — | — ³⁶ | — |
-| Diamond / Pearl (DS) | USA rev 5 ⁶⁷ | — | — | — | — | — | — | — | — | — | — | — | — | n/a | — | — | — | — | — |
+| Diamond / Pearl (DS) | USA rev 5 ⁶⁷ | ✅ ⁶⁷ | ✅ ⁶⁷ | — | ✅ ⁶⁷ | — | ✅ ⁶⁷ | — | ✅ ⁶⁷ | — | ✅ ⁶⁷ | ✅ ⁶⁷ | — | n/a | — | — | — | — | — |
 | HeartGold (DS) | USA | ✅ ¹⁴ | ✅ ²⁴ | — | ✅ ⁵⁰ | ✅ ⁶¹ | ✅ ¹⁴ | — | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ⁵² | n/a | ✅ ⁵⁴ | ✅ ¹⁰⁹ | — | — ³⁶ | ✅ ⁶³ |
 | HeartGold (DS) | France rev 0 | ✅ ¹⁴ | ✅ ²⁴ | — | ✅ ⁵⁰ | — | ✅ ¹⁴ | — | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ⁵² | n/a | — | — | — | — ³⁶ | — |
 | HeartGold (DS) | Spain, Italy, Japan, Korea rev 0; Europe rev 10 ³¹ | ✅ ¹⁴ | ✅ ²⁴ | — | ✅ ⁵⁰ | — | ✅ ¹⁴ | — | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ¹⁴ | ✅ ⁵² | n/a | ◐ ⁵⁴ | — | — | — ³⁶ | — |
@@ -1097,7 +1097,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
   today's length; an Egg ahead the walk would bring to 0 (cycles at or under 1, 2 with Flame Body / Magma Armor) refuses.
   Played headless on all three (a record made an Egg at 0 cycles, the counter at 254: "Oh?", the scene and the nickname
   question on the next step, IS_EGG 0 and friendship 120 after; without the counter, or at 5 cycles, nothing hatched).
-  Diamond / Pearl rev 5 hatched headless too (day care at body + 0x141C) but have no field read, so it isn't offered there.
+  Diamond / Pearl rev 5 hatched headless too (day care at body + 0x141C), offered since their field read (note 67, 2026-12-18).
   Boundless Black 2 v1.0.9, v1.1.0 and the Definitive
   Edition too (`gen5QuickHatchOffered`, note 71), any DS core. Not yet: the other languages, the other DS hacks.
 - **Built-in cheats** (not a column): CHEATS > BUILT IN, INFINITE HP / INFINITE PP / MAX MONEY (`BuiltInCheats.kt`), written
@@ -1581,10 +1581,33 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     party handlers read live, a written action cell + A opened the bag and the party, a written move cell + A used that move,
     and the POKéMON switch (FireRed's list) sent party slot 1 in. EXPAND, the field reads and WILD ENCOUNTERS came later
     (notes 84, 97); its target handler (a double battle), FLY and the rest aren't mapped yet.
-67. Diamond / Pearl (USA rev 5, `GEN4_DIAMOND_US` / `GEN4_PEARL_US`; 2026-11-24): the companion only so far, run as PLATINUM on
-    its reader with their own config (`diamondPearl`): party, bag, money and place, icons from the cart. The native side (field
-    reads, EXPAND, the DS touch rules, battle buttons, FLY, PC, key items, the code patches) keys on the game code and knows
-    `ADAE` / `APAE` nowhere yet, so every column here is off.
+67. Diamond / Pearl (USA rev 5, `GEN4_DIAMOND_US` / `GEN4_PEARL_US`; 2026-11-24, the native side 2026-12-18): run as PLATINUM on
+    its reader with their own config (`diamondPearl`): party, bag, money and place, icons from the cart. One native table for both
+    (`pk_nds_field.cpp`'s `DIAMOND_PEARL_US`, callSet 11; Pearl's ARM9 is Diamond's but for its calls into overlays), every address
+    from pret/pokediamond's asm and checked in RAM dumps of the headless Diamond save, then the same runs on Pearl:
+    - Field reads: field 0x181, the X menu 0x18B (top screen, as Platinum's), the bag side by side, the party and the options
+      top-screen pages, the PC's box app, a battle's intro, command panel and moves (the battle buttons' panel: BattleInput at the
+      battle system + 0x19C as Platinum's, its panel pointer at + 0x4CC, not 0x4D0), its bag and party floating in after their fades.
+    - Battle buttons and the POKéMON switch: Platinum's tap layout. FIGHT + a move used it, BAG and back, POKéMON + the panel +
+      SHIFT switched (BattleContext.partyOrder at + 0x312C, as Platinum's). The BATTLE tab reads the battlers (Platinum's
+      BattleMon). The ball throw (`catchFamily`) and the bag's cursor weren't checked: no `CATCH` / last ball.
+    - EXPAND: `wide 64` + `widecheck` on Route 201, Twinleaf and Sandgem differ in the middle at the same few overlap pixels as
+      Platinum's at the same spots (Route 201 3,150 vs 3,060, Twinleaf 1,980 vs 1,740, Sandgem 1,230 vs 1,650); the pictures read right.
+    - WILD ENCOUNTERS: Route 201's grass, 80 steps with none on both carts, the rate back to 30 when turned on (a battle followed),
+      and a state saved while off put right in a new run by the cart's rates (`scripts/gen_dp_field_tables.py` from map_header.c
+      and each version's enc_data -> `Gen4FieldDiamondGen.kt`).
+    - PC anywhere: no field-script special like Platinum's, so a script of ours (`scripts/gen_dp_pc_script.py` ->
+      `pk_nds_diamond_pc.h`) is the PC's own std script (file 205, 0xB71) without the prop's animation: DEPOSIT / WITHDRAW /
+      MOVE / MOVE ITEMS / SEE YA, the box app opened and closed, back on a free field. A deposit saved in game wasn't tried.
+    - FLY: FieldMove_InitCheckData + FieldMove_CheckFly (the field move table at 0x020F7CE4), the fly flag per spawn
+      (sub_02034FC0, UNK_020F2224's 20 spots), the fly context and task (sub_02063888 / sub_020638BC) and the journal. Indoors
+      answers NOT_HERE, without the Cobble Badge NEED_BADGE; flown to Sandgem on both carts, landing outside its Pokemon
+      Center on a free field, its flag set after.
+    - QUICK HATCH: played headless before (the Quick hatch section above), offered now that the field read says when the
+      field is free.
+    Left off: the code helpers (EXP SHARE, REUSABLE TMS, NO HMS NEEDED, INSTANT TEXT...), the bag's USE / GIVE / TAKE, key
+    items, TRADE EVOS, CENTER, SHINY ODDS, DS RESOLUTION's own check (it rides the same GPU path); bike / surf weren't walked.
+    Other revisions and languages of Diamond / Pearl: nothing native.
 
 
 68. Crystal Advance Redux (its 22-11-25 build, 2026-11-25): FireRed 1.0 edited in place, its species grown to 753 ids and its

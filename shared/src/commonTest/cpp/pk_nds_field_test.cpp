@@ -700,6 +700,53 @@ void testPlacesSettleAfterOtherGamesFilledTheList() {
     CHECK(all, "a place never settled with the list full of other games'");
 }
 
+// Diamond / Pearl (USA rev 5): both codes find the one table, other revisions none; a battle's command panel up (step 1,
+// BattleInput's panel pointer at +0x4CC, not Platinum's +0x4D0) is BATTLE BUTTONS' own, the party a top-screen page; and
+// EXPAND's foreign props (Platinum's map structs) never write into D/P's FieldSystem.
+void testDiamondPearlFieldReads() {
+    const PkNdsFieldGame* d = pk_nds_field_game("ADAE", 5);
+    const PkNdsFieldGame* p = pk_nds_field_game("APAE", 5);
+    CHECK(d != nullptr && d == p, "expected one Diamond / Pearl table");
+    CHECK(pk_nds_field_game("ADAE", 0) == nullptr, "Diamond rev 0 isn't mapped");
+    if (!d) return;
+    CHECK(d->callSet == 11, "expected callSet 11, got %d", d->callSet);
+    clearMem();
+    const uint32_t fs = 0x02100000u, pm = 0x02101000u, child = 0x02102000u, bs = 0x02103000u, ctx = 0x02104000u;
+    const uint32_t input = 0x02105000u, battleInit = 0x020377F1u;
+    write32(d->fieldSystemPtr, fs);
+    write32(fs + d->offProcessManager, pm);
+    write32(pm, 0);
+    write32(pm + 4, child);
+    write32(d->battleTemplate, battleInit);
+    write32(child, battleInit);
+    write32(child + 0x1C, bs);
+    write32(bs + d->offBattleContext, ctx);
+    write32(ctx, 0x0D01);                       // battler 0 at step 1: the commands
+    write32(ctx + d->offCommand, 5);            // SELECTION_SCREEN_INPUT
+    write32(bs + 0x19C, input);
+    write32(input, bs);
+    write32(input + 0x4CC, 0x02106000u);        // the panel's first text: drawn
+    int bits = pk_nds_field_state(d, read32, write32, 0);
+    CHECK((bits & PK_NDS_FIELD_BATTLE) != 0, "expected BATTLE, got %x", bits);
+    CHECK((bits & PK_NDS_FIELD_TOUCH_BATTLE_MENU) != 0, "expected the battle buttons' panel, got %x", bits);
+    CHECK(pk_nds_battle_command(d, read32) == 5, "expected command 5");
+    write32(input + 0x4CC, 0);                  // the turn plays: no panel
+    bits = pk_nds_field_state(d, read32, write32, 0);
+    CHECK((bits & (PK_NDS_FIELD_TOUCH_BATTLE_MENU | PK_NDS_FIELD_TOUCH)) == 0, "no panel: no touch bits, got %x", bits);
+    // The party (PartyMenu's init, ARM9): a top-screen page.
+    write32(child, 0x0206F3FDu);
+    bits = pk_nds_field_state(d, read32, write32, 0);
+    CHECK((bits & PK_NDS_FIELD_TOP_ONLY) != 0, "expected the party on the top screen, got %x", bits);
+    // The foreign props pass leaves D/P's memory alone.
+    static uint8_t before[RAM_SIZE];
+    write32(pm, 0x02107000u);
+    write32(pm + 4, 0);
+    memcpy(before, ram, sizeof(before));
+    pk_nds_field_foreign_props(d, read32, write32, 1);
+    pk_nds_field_foreign_props(d, read32, write32, 0);
+    CHECK(memcmp(before, ram, sizeof(before)) == 0, "foreign props wrote into D/P's memory");
+}
+
 int main() {
     testPlacesSettleAfterOtherGamesFilledTheList();
     testKitPortIsItsBasesPort();
@@ -715,6 +762,7 @@ int main() {
     testDisarmLoadedRestoresArmedHookFromSavestateOnFreshCore();
     testKeptItcmPutBackAfterAJob();
     testHgssFieldTouchScreens();
+    testDiamondPearlFieldReads();
     if (failures) {
         fprintf(stderr, "pk_nds_field_test: %d failure(s)\n", failures);
         return 1;

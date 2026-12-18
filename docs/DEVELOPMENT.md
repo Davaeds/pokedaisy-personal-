@@ -4608,7 +4608,25 @@ the field, the save file's general block found in RAM by its bytes, and the one 
 (`Gen4Layout.DP`), its Location at 0x1238 (moved as the player walked). Their 559 map headers aren't Platinum's 593:
 `gen_gen4_tables.py diamond` writes each header's place from pokediamond's `map_header.c` and the location names'
 bank (msg.narc 382), and each item's icon members from `itemtool.c`'s `sItemIndexMappings` (Platinum's item_icon.narc
-holds 8 members more, in among them). The native side keys on the game code and doesn't know theirs yet.
+holds 8 members more, in among them).
+
+Their native side (2026-12-18; ROM_FEATURES' note 67): one table for both carts, `pk_nds_field.cpp`'s `DIAMOND_PEARL_US`
+(callSet 11 in `pk_nds_call.cpp`), every address taken from pret/pokediamond's asm (its `thumb_func_start` labels carry them;
+a `bl` target is resolved from a RAM dump) and checked in dumps of the headless Diamond save. Pearl's decompressed ARM9 is
+Diamond's but for the `bl`s into its own overlays, so the same entry points run on it. D/P's engine is Platinum's ancestor
+and the shapes mostly hold: the FieldSystem pointer 0x021C5A08, the battle template 0x020F2D94, BattleInput at the battle
+system + 0x19C (its panel pointer at + 0x4CC), BattleContext's command and partyOrder (+0x312C) where Platinum's are. What
+differs:
+- The script system is HeartGold's shape (an environment, a context and a field task: `hgScriptJob`), and D/P have no
+  field-script special for the PC: PC anywhere runs our own copy of the Pokemon Center PC's std script (file 205 at 0xB71,
+  ids 2000+ read file 205 and text bank 199) without the prop's animation, assembled by `scripts/gen_dp_pc_script.py` into
+  `pk_nds_diamond_pc.h` (`make gen-check` checks it).
+- WILD ENCOUNTERS puts the map's rates back from the cart's (`scripts/gen_dp_field_tables.py`, which needs the decomp:
+  map_header.c's encounter ids into each version's enc_data, the rate word at 0 and the surf rate at 0xCC; `--check`).
+- FLY: FieldMove_InitCheckData (0x02063964) and FieldMove_CheckFly (sFieldMoveFuncTable at 0x020F7CE4, its second
+  check), the fly flags by spawn (sub_02034FC0 over UNK_020F2224's 20 records: the Pokemon Center's map and tile, the
+  town's map and the landing tile, flags), then sub_02063888 / sub_020638BC (Platinum's FlyContext and its task) and the
+  journal's line. The spots in the Kotlin config are that table's town maps and tiles, written by the same script.
 
 German HeartGold rev 0 (`IPKD`, SHA-1 `13b6853aa93121069df1d17446d3ecb36872aecf`) shares the US save layout and
 message banks. Its ARM9 literal pools give `sSaveDataPtr` at `0x021D2208` (`SaveData_Get`, `0x020272B0`),
