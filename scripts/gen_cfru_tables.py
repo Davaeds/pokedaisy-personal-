@@ -220,6 +220,26 @@ GAMES = {
                     items={1: "Master Ball", 13: "Potion", 4: "Poké Ball", 749: "Long Tongue"},
                     mapsecs={0x58: "Pallet Town", 0x8F: "New Bark Town"}),
     ),
+    # Pokemon Azoth English Beta 32 (the translation team's BPS over FireRed 1.0): Beta 33's code and every table above at the
+    # same place (the two ROMs differ in 13 KB of scripts, text, a map header and the last map group's pointer), so the
+    # files it would write must equal Beta 33's (`same_as`: checked, nothing written).
+    "azoth_beta_32": dict(
+        suffix="Azoth",
+        label="Pokemon Azoth English Beta 32",
+        sha1="52aeda81ffe21d0e130d706d5ac5381d8d922425",
+        same_as="azoth",
+        species_names=0x0941B350, species_max=1554,
+        base_stats=0x0976DFBC,
+        move_names=0x09D97378, move_name_len=13, battle_moves=0x09E0326F, moves_max=790,
+        items=0x087C7E00, items_max=750, item_key="slot",
+        gender=True,
+        map_names=0x08C2B000,
+        checks=dict(species={1: "Bulbasaur", 25: "Pikachu", 35: "Clefairy", 440: "Turtwig", 1553: "Pecharunt"},
+                    types={1: (12, 3), 35: (23, 23)},
+                    moves={1: ("Pound", 0, 40), 33: ("Tackle", 0, 40), 52: ("Ember", 10, 40)},
+                    items={1: "Master Ball", 13: "Potion", 4: "Poké Ball", 749: "Long Tongue"},
+                    mapsecs={0x58: "Pallet Town", 0x8F: "New Bark Town"}),
+    ),
     "oops_all_eevees": dict(
         suffix="OopsAllEevees",
         label="Pokemon Oops All Eevees! v1.3.2",
@@ -269,12 +289,26 @@ def header(g, what):
 
 
 ONLY = None   # a game's `only`: the files it writes (a later build that differs in a few tables)
+SAME_AS = None   # a game's `same_as`: another build whose files this one's must equal (header lines aside); none written
+PENDING = {}
+
+
+def check_same():
+    def tail(text):
+        return text.split(" - do not hand-edit.", 1)[1].split("\n", 1)[1]
+    for path, body in PENDING.items():
+        with open(path) as f:
+            assert tail(f.read()) == tail(body), f"{os.path.basename(path)} differs from {SAME_AS}'s"
+        print("same as", SAME_AS + ":", os.path.relpath(path))
 
 
 def write(name, body):
     if ONLY is not None and not any(name.startswith(t) for t in ONLY):
         return
     path = os.path.join(OUT_DIR, name)
+    if SAME_AS is not None:
+        PENDING[path] = body
+        return
     with open(path, "w") as f:
         f.write(body)
     print("wrote", os.path.relpath(path))
@@ -284,8 +318,9 @@ def main():
     if len(sys.argv) != 3 or sys.argv[1] not in GAMES:
         sys.exit(f"usage: {sys.argv[0]} <{'|'.join(GAMES)}> <rom.gba>")
     g = GAMES[sys.argv[1]]
-    global ONLY
+    global ONLY, SAME_AS
     ONLY = g.get("only")
+    SAME_AS = g.get("same_as")
     data = open(sys.argv[2], "rb").read()
     sha1 = hashlib.sha1(data).hexdigest()
     if sha1 != g["sha1"]:
@@ -369,6 +404,8 @@ def main():
               "".join(f"    {i} to MapSecInfo({kstr(n)}, -1, 0, 0, 0, 0),\n" for i, n in sorted(secs.items())) + ")\n")
     print(f"{len(names)} species, {len(moves)} moves, {len(items)} items, {len(secs)} map sections; "
           f"itemDescs = vanillaItems(0x{g['items']:08X}L)")
+    if SAME_AS is not None:
+        check_same()
 
 
 if __name__ == "__main__":

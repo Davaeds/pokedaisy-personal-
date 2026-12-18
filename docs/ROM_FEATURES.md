@@ -123,7 +123,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | FireRed & LeafGreen+ | 1.5.1 ⁷⁸ | ✅ ⁸⁸ | ✅ | ✅ ⁷⁸ | ✅ ⁷⁸ | — | — | — | ✅ ⁸⁸ | — | — | — | — ⁷⁸ | — | — | — | — | ✅ | — |
 | Platinum Emerald | 0.52.1, 0.54.8 ⁸² ¹²⁴ | ✅ ⁸⁹ ¹²⁴ | ✅ | ✅ ⁸² | ✅ ⁸² | — | — | — | ◐ ⁶ | — | — | — | — | — | — | — | — | ◐ ³⁶ | — |
 | Pisces | 1.5.4 ⁷⁹ | ✅ ⁸⁷ | ✅ | ✅ ⁷⁹ | ✅ ⁷⁹ | — | — | — | ✅ ⁸⁷ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ✅ | — |
-| Azoth | Beta 33 (English) ⁸¹ | ✅ ⁸⁶ | ✅ | ✅ ⁸¹ | ✅ ⁸¹ | — | — | — | ✅ ⁸⁶ | — | ◐ ⁹⁷ | — | — | — | — | — | — | ✅ | — |
+| Azoth | Beta 32, Beta 33 (English) ⁸¹ ¹²⁵ | ✅ ⁸⁶ | ✅ | ✅ ⁸¹ | ✅ ⁸¹ | — | — | — | ✅ ⁸⁶ | — | ◐ ⁹⁷ | — | — | — | — | — | — | ✅ | — |
 | Super Dark Worship | 2.0.3 (English) ⁷⁷ | ✅ ⁸⁶ | ✅ | ✅ ⁷⁷ | — | — | — | — | ✅ ⁸⁶ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ✅ | — |
 | Ceruleum | 1.1.1 (2 builds) | ✅ ⁹² | ✅ ⁴⁶ | ✅ ⁴⁶ | ✅ ⁴⁶ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | ✅ ¹⁶ | — | — | — | — | ◐ ³⁶ | — |
 | RecordKeepers | 1.2.1 | ✅ ⁹⁴ | — ⁴⁷ | — ⁴⁷ | — ⁴⁷ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ◐ ³⁶ | — |
@@ -2498,3 +2498,12 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     headless (`verify_wide.py`): 440 of 440 map and 1124 of 1124 battle frames, and warps into Littleroot Town, Route 101 and
     Rustboro City (440 of 440 each); the field reads (lock, text, battle) the same as v0.52.1's. Not done, as on v0.52.1:
     field items, FLY, the bike's read, far-off people in EXPAND.
+125. Azoth English Beta 32 (2026-12-18; sha1 `52aeda81…`, CRC32 `3b916362`, the translation team's BPS over FireRed 1.0): Beta
+    33's code byte for byte (the two ROMs differ in 12.9 KB of scripts, text and map data, and the last map group's pointer), so
+    it runs on `NATIVE_AZOTH`: `gen_cfru_tables.py azoth_beta_32` reads every name, type, move, item, gender and map name table
+    at Beta 33's places and checks they come out equal. Beta 33's save loads in it as is (`azoth_beta_32`: the same party,
+    bag, money and place). Each column headless on it: one-press picks (a written move cell + A used THUNDER WAVE, PP 20 -> 19,
+    `azoth_beta_32_battle`); the POKéMON switch (the grid opened from a written cell, DOWN 0 -> 2, Replace sent slot 2 in);
+    EXPAND its own row, exact on 440 of 440 map and 912 of 912 battle frames (`verify_wide.py --only 3b916362`); the field
+    reads (free field, the START menu and a text box read right); its Johto and Kanto map reads the same as Beta 33's
+    (RomRegionMapTest); the AREA map its own row. WILD ENCOUNTERS stays as Beta 33's (note 97: unproven).

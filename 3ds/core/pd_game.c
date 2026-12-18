@@ -576,6 +576,7 @@ static const struct known_rom KNOWN_ROMS[] = {
     {"dcbeb6ca23a566b8ebff7979acfbe49fc2182355", &PD_CONFIG_SUPER_DARK_WORSHIP, PD_GAME_FIRERED, "Pokémon Super Dark Worship",
      PD_GUIDE_NONE},
     {"bc9abacb849d622ef7d7692c55bcc2b08140a0ad", &PD_CONFIG_AZOTH, PD_GAME_FIRERED, "Pokémon Azoth", PD_GUIDE_NONE},
+    {"52aeda81ffe21d0e130d706d5ac5381d8d922425", &PD_CONFIG_AZOTH, PD_GAME_FIRERED, "Pokémon Azoth", PD_GUIDE_NONE}, // Beta 32
     {"b0d6b91356ee4d4c8f8c70020fe0352c391a12e2", &PD_CONFIG_RHYTHM, PD_GAME_FIRERED, "Pokémon Rhythm", PD_GUIDE_NONE},
     {"6df2b5dcf6bcea936c643929146b336246c4a210", &PD_CONFIG_RHYTHM_V1_6_0, PD_GAME_FIRERED, "Pokémon Rhythm", PD_GUIDE_NONE},
     {"20dfaea1d5317cf95fe0b493208edce7d50b865f", &PD_CONFIG_GHOST_GREY, PD_GAME_FIRERED, "Pokémon Ghost Grey",

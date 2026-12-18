@@ -114,6 +114,8 @@ val AREA_MAP_TABLES: Map<Long, AreaMapTables> by lazy {
         0x10ef71a7L to AreaMapTables(0x0873E2F4L, 0x0L, listOf(43, 129, 60, 132, 4, 10, 10, 11, 6, 9, 22, 10, 8, 2, 11, 4, 2, 4, 2, 1, 1, 2, 2, 4, 2, 3, 2, 1, 1, 1, 1, 7, 5, 5, 8, 8, 5, 5, 1, 1, 2, 2, 1), 640, 640, 7, 26, 16, 0x3FF, hiddenFlagBase = 1000),
         // Pokemon Ash Gray Fork Bug Fix (v1.0).gba
         0x63478921L to AreaMapTables(0x0873E2F4L, 0x0L, listOf(43, 129, 60, 132, 4, 10, 10, 11, 6, 9, 22, 10, 8, 2, 11, 4, 2, 4, 2, 1, 1, 2, 2, 4, 2, 3, 2, 1, 1, 1, 1, 7, 5, 5, 8, 8, 5, 5, 1, 1, 2, 2, 1), 640, 640, 7, 26, 16, 0x3FF, hiddenFlagBase = 1000),
+        // Pokemon Azoth (Beta 32) (English).gba
+        0x3b916362L to AreaMapTables(0x08B3B100L, 0x0L, listOf(5, 127, 60, 116, 4, 6, 8, 10, 6, 8, 20, 10, 8, 2, 10, 4, 2, 2, 2, 1, 1, 2, 2, 3, 2, 3, 2, 1, 1, 1, 1, 7, 5, 5, 8, 8, 5, 5, 1, 1, 1, 2, 5, 10, 17, 9, 10, 8, 8, 23, 51, 11, 42, 19, 21, 61, 82, 16, 7), 640, 640, 7, 26, 16, 0x3FF, hiddenFlagBase = 1000),
         // Pokemon Azoth (Beta 33) (English).gba
         0x7cb1873bL to AreaMapTables(0x08B3B100L, 0x0L, listOf(5, 127, 60, 116, 4, 6, 8, 10, 6, 8, 20, 10, 8, 2, 10, 4, 2, 2, 2, 1, 1, 2, 2, 3, 2, 3, 2, 1, 1, 1, 1, 7, 5, 5, 8, 8, 5, 5, 1, 1, 1, 2, 5, 10, 17, 9, 10, 8, 8, 23, 51, 11, 42, 19, 21, 61, 82, 16, 7), 640, 640, 7, 26, 16, 0x3FF, hiddenFlagBase = 1000),
         // Pokemon Celia's Stupid Romhack (v1.1.4).gba

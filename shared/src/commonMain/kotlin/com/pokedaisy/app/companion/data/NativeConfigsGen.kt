@@ -2988,6 +2988,9 @@ val NATIVE_AMETHYST_V1_4_3 = NATIVE_AMETHYST_V1_4_1.copy(
 // gMonIconPaletteIndices 0x097BF606, sItemIconTable 0x093C8100; gItems is CFRU's copy at 0x087C7E00 (its pool words were
 // patched over). Battle (a scripted wild BULBASAUR, `azoth_battle`): rev 0's handlers (read live at the action menu) and the
 // battle cursors: a written move cell + A used THUNDER WAVE (PP 20 -> 19).
+// Beta 32 (sha1 52aeda81…, the translation team's BPS over FireRed 1.0) runs on this config too: its code is Beta 33's byte for
+// byte and every table above sits at the same place (gen_cfru_tables.py azoth_beta_32 checks they read the same); the two ROMs
+// differ only in scripts, text and map data. Beta 33's save loads in it (`azoth_beta_32` fixtures).
 val NATIVE_AZOTH = NATIVE_FIRERED_REV0.copy(
     itemDescs = vanillaItems(0x087C7E00L),
     monIconTable = 0x097BFC18L,

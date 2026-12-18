@@ -915,7 +915,8 @@ class TelemetrySampler {
                 RHYTHM_V1_7_1_SHA1 -> { kind = GameKind.RHYTHM; nativeCfg = NATIVE_RHYTHM_V1_7_1; ramVerified = true }
                 OOPS_ALL_EEVEES_V1_3_2_SHA1 -> { kind = GameKind.OOPS_ALL_EEVEES; nativeCfg = NATIVE_OOPS_ALL_EEVEES; ramVerified = true }
                 SUPER_DARK_WORSHIP_V2_0_3_EN_SHA1 -> { kind = GameKind.SUPER_DARK_WORSHIP; nativeCfg = NATIVE_SUPER_DARK_WORSHIP; ramVerified = true }
-                AZOTH_BETA_33_EN_SHA1 -> { kind = GameKind.AZOTH; nativeCfg = NATIVE_AZOTH; ramVerified = true }
+                // Beta 32: Beta 33's code and every table the config reads at the same place (gen_cfru_tables.py azoth_beta_32).
+                AZOTH_BETA_33_EN_SHA1, AZOTH_BETA_32_EN_SHA1 -> { kind = GameKind.AZOTH; nativeCfg = NATIVE_AZOTH; ramVerified = true }
                 GEN3_EVOLVED_V1_0_0_SHA1 -> { kind = GameKind.GEN3_EVOLVED; nativeCfg = NATIVE_GEN3_EVOLVED_V1_0_0; ramVerified = true }
                 GEN3_EVOLVED_V1_0_22_SHA1 -> { kind = GameKind.GEN3_EVOLVED; nativeCfg = NATIVE_GEN3_EVOLVED; ramVerified = true }
                 GEN3_EVOLVED_V1_0_17_SHA1 -> { kind = GameKind.GEN3_EVOLVED; nativeCfg = NATIVE_GEN3_EVOLVED_V1_0_17; ramVerified = true }
@@ -1793,6 +1794,8 @@ class TelemetrySampler {
         const val SUPER_DARK_WORSHIP_V2_0_3_EN_SHA1 = "dcbeb6ca23a566b8ebff7979acfbe49fc2182355"
         // Pokémon Azoth English Beta 33 (sum-light's Johto and Kanto on CFRU, the BPS over FireRed 1.0): a plain shasum.
         const val AZOTH_BETA_33_EN_SHA1 = "bc9abacb849d622ef7d7692c55bcc2b08140a0ad"
+        // Beta 32 (the English translation team's BPS over FireRed 1.0): a plain shasum of the patch's output.
+        const val AZOTH_BETA_32_EN_SHA1 = "52aeda81ffe21d0e130d706d5ac5381d8d922425"
         // Pokémon FireRed & LeafGreen+ v1.5.1 (Deokishisu's pokefirered fork, 16 MB BPRE rev 0, its GPIO bytes zero).
         const val FRLG_PLUS_V1_5_1_SHA1 = "c34a4401f2fe86c515fc6d9a6d231224a98f55d5"
 
@@ -2085,7 +2088,7 @@ class TelemetrySampler {
             GHOST_GREY_V1_0_1_SHA1, GHOST_GREY_V1_0_2_SHA1, GHOST_GREY_V1_0_4_SHA1,
             LETS_GO_PIKACHU_UNVERSIONED_SHA1, LETS_GO_PIKACHU_TRANSLATION_ONLY_UNVERSIONED_SHA1, CLOVER_V1_3_3_SHA1,
             ELYSIUM_V2_5_0_A_SHA1, ELYSIUM_V2_5_0_B_SHA1, CRYSTAL_ADVANCE_REDUX_22_11_25_UNVERSIONED_SHA1, RHYTHM_V1_4_0_SHA1, RHYTHM_V1_6_0_SHA1, RHYTHM_V1_7_1_SHA1, OOPS_ALL_EEVEES_V1_3_2_SHA1, SUPER_DARK_WORSHIP_V2_0_3_EN_SHA1,
-            FRLG_PLUS_V1_5_1_SHA1, AZOTH_BETA_33_EN_SHA1,
+            FRLG_PLUS_V1_5_1_SHA1, AZOTH_BETA_33_EN_SHA1, AZOTH_BETA_32_EN_SHA1,
             GEN3_EVOLVED_V1_0_0_SHA1, GEN3_EVOLVED_V1_0_22_SHA1, GEN3_EVOLVED_V1_0_17_SHA1, GEN3_EVOLVED_V1_0_26_SHA1, GEN3_EVOLVED_V1_1_6_SHA1, GEN3_EVOLVED_V1_1_7_SHA1, JOURNEY_V1_0_3_SHA1, JOURNEY_V1_0_4_SHA1, HOMESTEAD_V1_0_1_SHA1, SUPER_EMERALD_V1_8_SHA1,
             LETS_GO_EEVEE_UNVERSIONED_SHA1, LETS_GO_EEVEE_TRANSLATION_ONLY_UNVERSIONED_SHA1,
             ELITE_REDUX_V2_65_3B_SHA1, ELITE_REDUX_V2_65_4_1B_SHA1, ELITE_REDUX_V2_65_5_2B_SHA1, TEAM_ROCKET_DRAGONSDEN_V1_5_SHA1,

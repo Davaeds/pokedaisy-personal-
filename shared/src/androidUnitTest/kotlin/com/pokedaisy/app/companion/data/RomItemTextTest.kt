@@ -97,6 +97,7 @@ class RomItemTextTest {
         Case("Pokemon FireRed & LeafGreen+ (v1.5.1).gba", GameKind.FIRERED, NATIVE_FRLG_PLUS, mapOf(13 to "wound medicine")),
         Case("Pokemon Pisces (v1.5.4).gba", GameKind.PISCES, NATIVE_PISCES, mapOf(28 to "treating wounds")),
         Case("Pokemon Azoth (Beta 33) (English).gba", GameKind.AZOTH, NATIVE_AZOTH, mapOf(13 to "20")),
+        Case("Pokemon Azoth (Beta 32) (English).gba", GameKind.AZOTH, NATIVE_AZOTH, mapOf(13 to "20")),
         Case("Pokemon Super Dark Worship (v2.0.3) (English).gba", GameKind.SUPER_DARK_WORSHIP, NATIVE_SUPER_DARK_WORSHIP, mapOf(13 to "wound medicine")),
         Case("Pokemon Ash Gray (v4.5.3).gba", GameKind.FIRERED, NATIVE_ASH_GRAY, mapOf(13 to "20 points")),
         // Ghost Grey's RAGECANDYBAR in FireRed's POTION slot.

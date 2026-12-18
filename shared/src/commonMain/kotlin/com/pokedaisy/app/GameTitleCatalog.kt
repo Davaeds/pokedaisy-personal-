@@ -226,6 +226,7 @@ object GameTitleCatalog {
         "4234507f92101a322aa5c0518a6aa1f1fe807832" to "Pokémon Oops All Eevees!",
         TelemetrySampler.SUPER_DARK_WORSHIP_V2_0_3_EN_SHA1 to "Pokémon Super Dark Worship",
         TelemetrySampler.AZOTH_BETA_33_EN_SHA1 to "Pokémon Azoth",
+        TelemetrySampler.AZOTH_BETA_32_EN_SHA1 to "Pokémon Azoth",
         TelemetrySampler.FRLG_PLUS_V1_5_1_SHA1 to "Pokémon FireRed & LeafGreen+",
         TelemetrySampler.PISCES_V1_5_4_SHA1 to "Pokémon Pisces",
         TelemetrySampler.PLATINUM_EMERALD_V0_52_1_SHA1 to "Pokémon Platinum Emerald",

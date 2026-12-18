@@ -74,6 +74,7 @@ class MoneyTest {
         assertEquals(3000L, money("frlg_plus", NATIVE_FRLG_PLUS))
         assertEquals(3000L, money("pisces", NATIVE_PISCES))
         assertEquals(3000L, money("azoth", NATIVE_AZOTH))
+        assertEquals(3000L, money("azoth_beta_32", NATIVE_AZOTH)) // Beta 33's save, booted in Beta 32
         assertEquals(3000L, money("platinum_emerald", NATIVE_PLATINUM_EMERALD))
         assertEquals(3000L, money("platinum_emerald_v0_54_8", NATIVE_PLATINUM_EMERALD_V0_54_8))
         assertEquals(15345L, money("emerald_ex", NATIVE_EMERALD_EX))

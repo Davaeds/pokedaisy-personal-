@@ -166,6 +166,11 @@ HACKS = [
     dict(name="Azoth Beta 33", sha1="bc9abacb849d622ef7d7692c55bcc2b08140a0ad", family="FR", mapped=True,
          save="azoth", boot_file="azoth.txt",
          a=dict(MAP_GROUPS=0x08B3B100, OBJ_GFX_INFO=0, OBJ_PALETTES=0, OBJ_FACING=0, ELEVATION_PRIO=0, **CFRU_FLAGS)),
+    # Azoth Beta 32 (English): Beta 33's code and gMapGroups at the same place (its last group's pointer moved), booted
+    # with Beta 33's save.
+    dict(name="Azoth Beta 32", sha1="52aeda81ffe21d0e130d706d5ac5381d8d922425", family="FR", mapped=True,
+         save="azoth_beta_32", boot_file="azoth.txt",
+         a=dict(MAP_GROUPS=0x08B3B100, OBJ_GFX_INFO=0, OBJ_PALETTES=0, OBJ_FACING=0, ELEVATION_PRIO=0, **CFRU_FLAGS)),
     # Super Dark Worship v2.0.3 (English): CFRU on FireRed rev 0 edited in place, its own new game's save; gMapGroups at
     # rev 0's address (rewritten in place: the AREA map scan's). Far-off people not drawn (its graphics lookup not mapped).
     dict(name="Super Dark Worship v2.0.3", sha1="dcbeb6ca23a566b8ebff7979acfbe49fc2182355", family="FR", mapped=True,

@@ -59,10 +59,14 @@ class RomRegionMapTest {
         assertEquals("Casper Town", m.sections[0x58]!!.name)
     }
 
-    /** Azoth: Johto and Kanto, CFRU's FireRed 1.0 region map code. */
+    /** Azoth: Johto and Kanto, CFRU's FireRed 1.0 region map code; Beta 32's map is Beta 33's. */
     @Test fun azothHasJohto() {
         val m = read("Pokemon Azoth (Beta 33) (English).gba")
         assertEquals("New Bark Town", m.sections[0x8F]!!.name)
+        val b32 = read("Pokemon Azoth (Beta 32) (English).gba")
+        assertEquals(m.sections, b32.sections)
+        assertEquals(m.images.map { it.width to it.height }, b32.images.map { it.width to it.height })
+        assertEquals(m.images.map { it.argb.toList() }, b32.images.map { it.argb.toList() })
     }
 
     @Test fun unboundHasBorrius() {

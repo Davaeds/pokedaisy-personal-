@@ -38,7 +38,7 @@ class BattleCursorTest {
             "rhythm_v1_7_1_battle" to NATIVE_RHYTHM_V1_7_1,
             "oops_all_eevees_battle" to NATIVE_OOPS_ALL_EEVEES,
             "super_dark_worship_battle" to NATIVE_SUPER_DARK_WORSHIP, "frlg_plus_battle" to NATIVE_FRLG_PLUS,
-            "pisces_battle" to NATIVE_PISCES, "azoth_battle" to NATIVE_AZOTH,
+            "pisces_battle" to NATIVE_PISCES, "azoth_battle" to NATIVE_AZOTH, "azoth_beta_32_battle" to NATIVE_AZOTH,
             "platinum_emerald_battle" to NATIVE_PLATINUM_EMERALD, "platinum_emerald_v0_54_8_battle" to NATIVE_PLATINUM_EMERALD_V0_54_8,
             "emerald_ex_battle" to NATIVE_EMERALD_EX,
             "recharged_yellow_v180_battle" to NATIVE_RECHARGED_YELLOW_V1_8_0, "recharged_yellow_v190_battle" to NATIVE_RECHARGED_YELLOW_V1_9_0,
