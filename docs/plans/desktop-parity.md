@@ -102,6 +102,8 @@ docs/manual's linux.md / windows-install.md / switch.md, which list the desktop'
         (`linux/second_panel.c`, 2026-12-17). Checked against a stand-in gamescope and kernel only, not on a device.
         The design is under [the lower panel in ArmadaOS's Game Mode](#the-lower-panel-in-armadaoss-game-mode).
   - [ ] Try that on a Thor with ArmadaOS (the two players of GitLab #14).
+  - [x] ArmadaOS's Desktop Mode (Plasma on Wayland): both windows opened on the upper screen (a player's Thor, 1.7.2-beta.2);
+        they start fullscreen now, each on its own. Checked under KWin with two virtual screens, not on a Thor.
   - [ ] Show the companion as a window of ArmadaOS's lower session instead, which its developers prefer to a lease (same
         section, "The other way").
   - [ ] HIDE BATTLE MENU while the companion is on the second screen, as on Android.

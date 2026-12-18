@@ -104,6 +104,7 @@ static bool open_url(const char *url) {
 #include "side_bars.h"
 #include "pd_version.h"
 
+#include "battery.h"
 #include "bug_report.h"
 #include "library.h"
 #include "pick.h"
@@ -1437,6 +1438,7 @@ static struct {
   int dsHotkey[HK_ACTIONS];
   int modifier;
   bool fullscreen; // the FULLSCREEN setting (F11 / Alt+Enter on a desktop)
+  bool fullPicked; // the player has set it: else a device with two screens of its own fills both (dual_starts_full)
   int panel;       // the PANEL setting: 0 = the window's size, else a preset the core lays out for
   bool sharedSaves;
   // The desktop window as it was left (windowedHost only): its size, its place (winPlaced), and whether it was maximized.
@@ -1581,6 +1583,8 @@ static void host_load(void) {
       hostSet.gcScale = v;
     if (sscanf(line, "fullscreen=%d", &v) == 1)
       hostSet.fullscreen = v != 0;
+    if (sscanf(line, "fullscreen_picked=%d", &v) == 1)
+      hostSet.fullPicked = v != 0;
     if (sscanf(line, "shared_saves=%d", &v) == 1)
       hostSet.sharedSaves = v != 0;
     if (sscanf(line, "panel=%d", &v) == 1 && v >= 0 && v < PD_PANEL_PRESETS)
@@ -1705,6 +1709,8 @@ static void host_save(void) {
   fprintf(f, "discord=%d\n", hostSet.discord ? 1 : 0);
   fprintf(f, "ui_size=%d\n", hostSet.uiSize);
   fprintf(f, "resume=%d\ntips=%d\ntip_next=%d\ngame_speed=%d\n", hostSet.resume ? 1 : 0, hostSet.tips ? 1 : 0, hostSet.tipNext, hostSet.gameSpeed);
+  if (hostSet.fullPicked)
+    fprintf(f, "fullscreen_picked=1\n");
   if (hostSet.singlePicked)
     fprintf(f, "single_screen=%d\n", hostSet.singleScreen ? 1 : 0);
   fprintf(f, "swap_screens=%d\n", hostSet.swapScreens ? 1 : 0);
@@ -1779,15 +1785,19 @@ static bool window_is_fullscreen(void) {
   SDL_Window *w = physWin[0] ? physWin[0] : window;
   return w && (SDL_GetWindowFlags(w) & SDL_WINDOW_FULLSCREEN) != 0;
 }
+static void dual_reopen_second(void);
 static void window_set_fullscreen(bool on) {
   if (!windowedHost || !physWin[0] || on == window_is_fullscreen())
     return;
   // The desktop's own mode: no mode switch, Alt+Tab stays quick, the picture is laid out again for the new size.
   SDL_SetWindowFullscreen(physWin[0], on ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
-  if (physWin[1])
-    SDL_SetWindowFullscreen(physWin[1], on ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
   hostSet.fullscreen = on;
+  hostSet.fullPicked = true;
   dualStartFull = on;
+  if (physWin[1] && on)
+    dual_reopen_second(); // made again on its own screen: where it was, it would fill the game's if the desktop put both there
+  else if (physWin[1])
+    SDL_SetWindowFullscreen(physWin[1], 0);
   outputChanged = true;
   host_save();
 }
@@ -2828,7 +2838,8 @@ static bool textureHw;                        // frameTexture holds a hardware c
 static double srcRate = 32768, rateTrim = 1;   // the core's audio rate (SET_SYSTEM_AV_INFO can change it), the pacing's trim
 static double coreAspect; // how wide the core asks its frames to be shown (Dolphin's widescreen hack: 16:9); SET_GEOMETRY's own field doesn't carry it
 static bool ffNow, rewindingNow, ffQuick; // ffQuick: the quick menu's FF toggle, until it is turned off again
-static bool coreShutdown; // the core asked to close the game (RETRO_ENVIRONMENT_SHUTDOWN: WINGS' CLOSE GAME)
+static bool coreShutdown; // the core asked to close the game (RETRO_ENVIRONMENT_SHUTDOWN: CLOSE GAME, the companion's and WINGS')
+static bool coreRestarted; // the core started its game again (PD_ENV_RESTARTED: the companion's RESTART GAME)
 static bool ffWait; // FF MODE > SMART: the core says the game is waiting for the player (PD_ENV_SET_FF_WAIT)
 // CHEATS: the core says a cheat of its own is running (PD_ENV_SET_CHEATS_ACTIVE); [coreCheatsSaid] = it has said so at all.
 static bool coreCheats, coreCheatsSaid;
@@ -3304,6 +3315,9 @@ static bool environment(unsigned cmd, void *data) {
     return true;
   case RETRO_ENVIRONMENT_SHUTDOWN: // as the menu's QUIT: the game closes the usual way (its save, its resume state)
     coreShutdown = true;
+    return true;
+  case PD_ENV_RESTARTED:
+    coreRestarted = true;
     return true;
   case PD_ENV_SET_FAST_FORWARD:
     ffQuick = data && *(const bool *)data;
@@ -3834,27 +3848,7 @@ static int status_battery(int *charging) {
     return power.BatteryLifePercent;
   }
 #else
-  for (int i = 0; i < 4; i++) {
-    char path[64];
-    snprintf(path, sizeof path, "/sys/class/power_supply/BAT%d/capacity", i);
-    FILE *f = fopen(path, "r");
-    if (!f)
-      continue;
-    int pct = -1;
-    if (fscanf(f, "%d", &pct) != 1)
-      pct = -1;
-    fclose(f);
-    if (pct < 0)
-      continue;
-    snprintf(path, sizeof path, "/sys/class/power_supply/BAT%d/status", i);
-    if ((f = fopen(path, "r"))) {
-      char state[24] = {0};
-      if (fgets(state, sizeof state, f))
-        *charging = strncmp(state, "Charging", 8) == 0;
-      fclose(f);
-    }
-    return pct;
-  }
+  return pd_battery_read("/sys/class/power_supply", charging);
 #endif
   return -1;
 }
@@ -6311,9 +6305,9 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   quickOpen = false, quickSel = 0;
   web_clear_frame(); // the game list's own state stays out of the page
   pacing_start(hz);
-  coreShutdown = false;
+  coreShutdown = coreRestarted = false;
   while (running && !leave) {
-    if (coreShutdown) { // WINGS' CLOSE GAME, pressed twice: the menu's QUIT
+    if (coreShutdown) { // the companion's CLOSE GAME, or WINGS' pressed twice: the menu's QUIT
       coreShutdown = false;
       leave = true;
       break;
@@ -6347,7 +6341,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     snprintf(rows[M_VOLUME], 40, "%s\t%d%%", pd_tr("GAME VOLUME"), hostSet.volume);
     snprintf(rows[M_MUTE], 40, "%s\t%s", pd_tr("MUTE GAME"), pd_tr(hostSet.muted ? "ON" : "OFF"));
     snprintf(rows[M_LCD], 40, "%s\t%s", pd_tr("LCD FILTER"), pd_tr(hostSet.lcd ? "ON" : "OFF"));
-    snprintf(rows[M_FULLSCREEN], 40, "%s\t%s", pd_tr("FULLSCREEN"), pd_tr(hostSet.fullscreen ? "ON" : "OFF"));
+    snprintf(rows[M_FULLSCREEN], 40, "%s\t%s", pd_tr("FULLSCREEN"), pd_tr(window_is_fullscreen() ? "ON" : "OFF"));
     snprintf(rows[M_SINGLE_SCREEN], 40, "%s\t%s", pd_tr("SINGLE SCREEN"), pd_tr(hostSet.singleScreen ? "ON" : "OFF"));
     snprintf(rows[M_SWAP_SCREENS], 40, "%s\t%s", pd_tr("SWAP SCREENS"), pd_tr(hostSet.swapScreens ? "ON" : "OFF"));
     snprintf(rows[M_SWAP], 40, "%s\t%s", pd_tr("A/B BUTTONS"), pd_tr(hostSet.swapAB ? "SWAPPED" : "NORMAL"));
@@ -7149,6 +7143,13 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     if (pendingDualSwap >= 0)
       dual_set_swap(pendingDualSwap != 0);
     pendingDualSingle = pendingDualSwap = -1;
+    if (coreRestarted) { // the steps back lead into the play before it, and the achievements' counts are that play's
+      coreRestarted = false;
+      rewind_clear();
+#ifdef PD_RETROACHIEVEMENTS
+      pd_ra_reset();
+#endif
+    }
     // A host row pressed in the companion's SETTINGS (PD_ENV_FRONT_ROWS), as the menu's own row does.
     if (frontPress >= 0) {
       const int row = frontPress;
@@ -8318,10 +8319,26 @@ static void dual_apply(void) {
     second_panel_close(); // still asking for it
   libraryHost.settings = lib_rows_build();
 }
+static void dual_reopen_second(void) {
+  dual_close_second();
+  renderer = secRenderer = NULL; // the new one may get the old one's address: dual_apply must not take it for the same
+  dual_apply();
+}
+/* A handheld with two screens of its own under a window manager (the Thor in ArmadaOS's Desktop Mode): both windows fill
+ * their screens unless the player picked FULLSCREEN OFF. Wayland has no way to say where an ordinary window goes, so KWin
+ * opened both on the same screen; a fullscreen one names its screen. */
+static bool dual_starts_full(void) {
+  return windowedHost && dualBuiltIn && !splitMode && !panelSecond && !hostSet.singleScreen && !hostSet.fullPicked &&
+         !getenv("POCKET_WINDOW") && !getenv("POCKET_SECOND_WINDOW") && SDL_GetNumVideoDisplays() >= 2;
+}
 static void dual_set_single_screen(bool on) {
   hostSet.singleScreen = on;
   hostSet.singlePicked = true;
   host_save();
+  if (dual_starts_full() && !window_is_fullscreen() && physWin[0]) {
+    SDL_SetWindowFullscreen(physWin[0], SDL_WINDOW_FULLSCREEN_DESKTOP);
+    dualStartFull = true;
+  }
   dual_apply();
 }
 static void dual_set_swap(bool on) {
@@ -8811,10 +8828,11 @@ int main(int argc, char **argv) {
 #ifdef PD_SWITCH
   fullscreen = true; // the console's whole screen, at whatever mode it has (handheld or docked)
 #endif
+  dual_detect();
+  fullscreen |= dual_starts_full();
   if (fullscreen && SDL_GetCurrentDisplayMode(0, &display))
     fullscreen = false;
   dualStartFull = fullscreen;
-  dual_detect();
   if (hasDualScreen && !splitMode && secondDisplay == 0 && SDL_GetNumVideoDisplays() >= 2 && fullscreen)
     SDL_GetCurrentDisplayMode(1, &display); // the game's is the other one
   // POCKET_WINDOW=WxH: a window the size of a device's panel, for trying a layout on a desktop.

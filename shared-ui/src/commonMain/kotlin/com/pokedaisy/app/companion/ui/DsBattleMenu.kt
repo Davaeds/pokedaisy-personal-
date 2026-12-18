@@ -321,8 +321,12 @@ fun DsBattleMenu(
         val bottom = picture.bottom
         val textTop = picture.top + look.textTop * ds
         val gap = with(density) { (u * 3).toPx() }
-        val buttonsW = (picture.width * BUTTONS_WIDTH).coerceAtMost(boxW / 2)
-        val buttonsL = boxW - gap - buttonsW
+        // Where the strip runs: across the screen while the game's picture does (EXPAND), else the picture alone - over the
+        // black bars of ORIGINAL it read as something out of place (1.7.2-beta.2, Boundless Black 2 on one screen).
+        val stripL = if (gameFills) 0f else picture.left
+        val stripR = if (gameFills) boxW else picture.right
+        val buttonsW = (picture.width * BUTTONS_WIDTH).coerceAtMost((stripR - stripL) / 2)
+        val buttonsL = stripR - gap - buttonsW
         // Black 2 / White 2's band is glass (the scene shows through it: BLDALPHA's 16 + 7/16), which no flat colour can
         // be: there the game's own band shows - its message too, in its own words and font, while the buttons leave it
         // room - and the strip draws the band only where the game's picture doesn't reach (the bars beside a 4:3 game).
@@ -333,12 +337,12 @@ fun DsBattleMenu(
         // game's).
         with(density) {
             Box(
-                Modifier.offset(y = top.toDp()).size(maxWidth, (bottom - top).toDp())
+                Modifier.offset(x = stripL.toDp(), y = top.toDp()).size((stripR - stripL).toDp(), (bottom - top).toDp())
                     .drawBehind {
                         if (!glass) drawBand(look, ds)
                         else {
-                            if (gameL > 0f) clipRect(right = gameL) { drawBand(look, ds) }
-                            if (gameR < size.width) clipRect(left = gameR) { drawBand(look, ds) }
+                            if (gameL > stripL) clipRect(right = gameL - stripL) { drawBand(look, ds) }
+                            if (gameR < stripR) clipRect(left = gameR - stripL) { drawBand(look, ds) }
                         }
                     }
                     .clickable(remember { MutableInteractionSource() }, null) {},
@@ -353,7 +357,7 @@ fun DsBattleMenu(
         }
         if (shownMode == 1) {
             // The buttons at the strip's right end, the message window filling the rest from the far left.
-            if (!glass) Area(2 * ds, buttonsL - gap) {
+            if (!glass) Area(stripL + 2 * ds, buttonsL - gap) {
                 when (look) {
                     DsLook.PLATINUM -> PtMessageWindow(tr("What will {0} do?", battler), ds)
                     DsLook.UNOVA -> UnovaMessage(tr("What will {0} do?", battler), ds)
@@ -361,7 +365,7 @@ fun DsBattleMenu(
                     else -> DsMessageWindow(tr("What will {0} do?", battler), m, ds, silver = look == DsLook.SOULSILVER)
                 }
             }
-            Area(buttonsL, boxW - gap, taps = true) {
+            Area(buttonsL, stripR - gap, taps = true) {
                 Grid(look, state.actionCursor, u, step) { i, on ->
                     val enabled = state.actionEnabled(i) && !idle
                     DsActionButton(look, i, enabled, m, u, Modifier.fillMaxSize()) {
@@ -372,7 +376,7 @@ fun DsBattleMenu(
             }
         } else {
             // The moves across the strip, as Gen 3's take the text box; HeartGold's cards. BACK for a finger at the end.
-            Area(gap, boxW - gap, taps = true) {
+            Area(stripL + gap, stripR - gap, taps = true) {
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(u * 3)) {
                     // (Over the game's band, the gaps between the cards in its colour: its message stays under them.)
                     Box(Modifier.weight(1f).fillMaxHeight().then(if (glass) Modifier.background(B2_BAND) else Modifier)) {
