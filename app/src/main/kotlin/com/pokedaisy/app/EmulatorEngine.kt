@@ -492,6 +492,7 @@ class EmulatorEngine(
     /** The rewind hotkey held: the game runs backwards (muted) through what REWIND kept. */
     /** Frames left of SOFT RESET's A + B + SELECT + START. */
     @Volatile private var softResetFrames = 0
+    private var resetDownSent = false
     /** The game's own soft reset buttons were pressed over a shiny and held back ([ShinyHunts.resetHeld]); emu thread. */
     var onResetHeld: (() -> Unit)? = null
     private var resetHeldSaid = false
@@ -852,6 +853,7 @@ class EmulatorEngine(
         }
         thread = null
         pendingSuspend = null
+        sleptTo = null
         running = true
         loadError = null
         startNotice = null
@@ -881,7 +883,11 @@ class EmulatorEngine(
     /** Another engine's [start] found this loop still running its game: it ends after the frame it's on (a suspend
      * state already asked for is written first: that loop ends by itself after it). */
     private fun requestStop() {
-        if (pendingSuspend == null) running = false
+        // A loop that slept wrote its resume state there: it writes it again before it ends, as a close would. Ended
+        // plainly it finished its battery save after that state, which then no longer matched the save and was set aside
+        // as resume.replaced, and the game booted from the last in-game save (a Thor waking with the game on both screens,
+        // 1.7.0: an hour of play gone from the game).
+        if (pendingSuspend == null) sleptTo?.let { pendingSuspend = it } ?: run { running = false }
         nudgeSleep()
     }
 
@@ -916,6 +922,8 @@ class EmulatorEngine(
     @Volatile var pausedByMenu = false
 
     @Volatile private var pendingSleep: File? = null
+    /** Where this game's last [sleep] wrote its resume state ([requestStop] writes it there again). */
+    @Volatile private var sleptTo: File? = null
     /** The loop is holding for [sleep] until [wake]. */
     @Volatile var sleeping = false
         private set
@@ -928,6 +936,7 @@ class EmulatorEngine(
     fun sleep(target: File): Boolean {
         if (!running) return false
         pendingSleep = target
+        sleptTo = target
         val end = System.nanoTime() + SLEEP_WAIT_NANOS
         synchronized(sleepLock) {
             while (!sleeping && running && System.nanoTime() < end) sleepLock.wait(50)
@@ -1600,6 +1609,10 @@ class EmulatorEngine(
                     if (!resetHeldSaid) { resetHeldSaid = true; onResetHeld?.invoke() }
                 }
             } else resetHeldSaid = false
+            // SHINY HUNT's RESETS: the reset buttons going down reach the game, a reset (once a press).
+            val resetDown = keys and resetKeys == resetKeys
+            if (resetDown && !resetDownSent) playback.gameResetPressed()
+            resetDownSent = resetDown
             // AUTO-RUN: B flipped while walking on the player's own field (holding it walks) - never in a script, a
             // battle, a menu screen (B leaves it) or on a bike (the Acro Bike's wheelie is B). Nor with A held: the
             // expansion's DexNav creeps on A (Seaglass & co.), but checks B's run first, so a held B scared the
@@ -1994,8 +2007,9 @@ class EmulatorEngine(
         /** The speed, FF music (STEADY clips, the DS copy) and whether the game's own audio is heard. */
         fun musicStep() {
             speed = effectiveSpeed()
-            // FF the player still has on - SMART only holding it at 1x for a menu.
-            val ffWanted = requestedSpeed() > 1f
+            // FF the player still has on - SMART only holding it at 1x for a menu. The scenic FLY's trip runs sped up too:
+            // its music is FF MUSIC's like FF's, not the game's own played fast (Discord, 1.7.0: warped music on an RP3+).
+            val ffWanted = requestedSpeed() > 1f || scenicAirborne
             val mode = ffMusicMode
             // The song the game is playing right now (FfMusicKey): read
             // every frame, so a clip starts and stops exactly with it.
