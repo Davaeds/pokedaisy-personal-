@@ -230,6 +230,14 @@ with tempfile.TemporaryDirectory(prefix='pd-host-') as d:
     run(d,str(d/'roms/diagnostic.gb'),'--frames','150')
     del env['POCKET_KEYS']
     assert 'swap_ab=1' in (d/'host.ini').read_text(),(d/'host.ini').read_text()
+    # CLOSE GAME at the end of the companion's SETTINGS: the D-pad reaches it past the last row, and CLOSE (left of CANCEL)
+    # ends the game long before its frames are up, so no picture of the last one is written.
+    for pick,closes in (('left',True),('right',False)):
+        shot=d/'closed.png';shot.unlink(missing_ok=True)
+        env['POCKET_KEYS']=f'20:menu,30:down,40:down,50:down,60:a,80:down:400,500:up,510:a,520:{pick},530:a'
+        run(d,str(d/'roms/diagnostic.gb'),'--frames','900','--shot',str(shot))
+        assert shot.exists() != closes,(pick,'CLOSE GAME left the game open' if closes else 'CANCEL closed the game')
+    del env['POCKET_KEYS']
     # F11 toggles fullscreen: the setting flips, and F11 again puts it back. Only on a desktop's display: the host takes
     # F11 for a window (x11, wayland, windows, cocoa), never on SDL's dummy driver, which CI runs on. (A run started
     # fullscreen by POCKET_FULLSCREEN or gamescope goes the other way first.)

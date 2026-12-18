@@ -116,6 +116,11 @@ on a canvas of its own (`PD_ENV_DUAL_SCREEN`, `PD_ENV_SET_SECOND_SCREEN` in `pd_
 Under KMSDRM a finger names no window, so `touch_is_second()` tells the panels' touch devices apart by their place in
 `/sys`. The log lists the displays found.
 
+On a device's own two screens under a window manager (Desktop Mode on the Thor) both windows start fullscreen until the player
+picks FULLSCREEN themselves (`fullscreen_picked` in `host.ini`): Wayland lets no program place an ordinary window, and KWin opens
+both on the same screen, while a fullscreen window names its screen. F11 makes the second window again for the same reason.
+Tried with `kwin_wayland --virtual --output-count 2`.
+
 - `POCKET_SECOND_SCREEN=below|right`: one window across both panels, the game in the first half (BananaOS's SDL on the
   RG DS; its launcher looks for this name in the binary before it trusts a build with both screens, so keep it).
 - `POCKET_DUAL_SCREEN=1|0`, `POCKET_SECOND_DISPLAY=0|1`, `POCKET_SECOND_TOUCH=<part of the /sys path>`: overrides.

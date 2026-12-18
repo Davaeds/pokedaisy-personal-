@@ -6469,6 +6469,19 @@ RETRO_API void retro_run(void) {
         ra_popups_sync();
       }
       break;
+    case PD_ACTION_LEAVE_GAME:
+      // CLOSE GAME: the host's QUIT, as WINGS' own button.
+      if (realEnv) realEnv(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
+      break;
+    case PD_ACTION_RESTART_GAME: {
+      const bool held = pd_hunt_load_held(wall_ms()); // a shiny is out: retro_reset says so and stays
+      retro_reset();
+      if (!held) {
+        companion = false;
+        if (realEnv) realEnv(PD_ENV_RESTARTED, NULL);
+      }
+      break;
+    }
     case PD_ACTION_BLOCKED_LINK:
       if (game.blocked && game.blocked->url) open_link(game.blocked->url);
       break;
