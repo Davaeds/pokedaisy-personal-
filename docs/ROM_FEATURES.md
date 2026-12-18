@@ -165,6 +165,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Ultra Violet | 1.22 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁵ | ✅ ¹⁸ | ✅ ¹⁹ | ✅ | ✅ | ✅ | — |
 | Unbound | 2.1.1.1, 2.1.1.1 French, 2.1.1.1 Italian (patch v7), 2.1.1.1 Spanish (v1.25, both builds), 2.1.1.1 + ZA Megas patch v1.2 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ ⁴⁰ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ✅ | — |
 | Wishes of Tomorrow | 1.2.6 | ✅ ⁹⁰ | ✅ ²¹ | ✅ ²¹ | ✅ ²¹ | — | — | — | ◐ ⁶ | — | ✅ ²¹ | — | ✅ ¹⁵ | — | — | — | — | ◐ ³⁶ | — |
+| Wishes of Tomorrow | 1.3.0, 1.3.2 | ✅ ¹²⁷ | ✅ ¹²⁷ | ✅ ¹²⁷ | ✅ ¹²⁷ | — | — | — | ◐ ⁶ | — | ✅ ¹²⁷ | — | ✅ ¹⁶ | — | — | — | — | ◐ ³⁶ | — |
 | Crestfall | 2.0.0, 2.1.0 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Petalburg Dynasty | 1.11.1 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Petalburg Dynasty | 1.9.1 ¹²⁶ | ✅ ¹²⁶ | — | — | — | — | — | — | ✅ ¹²⁶ | — | — | — | — | — | — | — | — | — | — |
@@ -2528,3 +2529,19 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     Soul's place: 302 code references, flags ON_FOOT | CONTROLLABLE, the player's object). The bike and surf bits aren't
     tried (a new game has neither), nor WILD ENCOUNTERS, PC anywhere or FLY: off. 1.11.1 has no row in the WIDE table (no ROM
     here to map it on).
+127. Wishes of Tomorrow 1.3.2 and 1.3.0 (2026-12-18, `NATIVE_WISHES_V1_3_2` / `_V1_3_0`): 1.2.6 rebuilt on the same expansion,
+    the two builds sharing their RAM (docs/DEVELOPMENT.md's Wishes section has how each address was found). 1.2.6's saves load
+    in both, so the checks ran on them, each in both builds: the five controller handlers read live (the target screen's in
+    HEX MANIAC The Oracle's double battle), RIGHT / DOWN walked the action cursor 0 -> 1 -> 3, DOWN in FIGHT the move cursor
+    0 -> 2, a written move cell 1 + A spent LEER's PP (30 -> 29); the switch is a two-column grid now (gPartyMenu 0x02031E38:
+    DOWN 0 -> 2; RIGHT 0 -> 1, DOWN 1 -> 3 -> 5 -> CANCEL): a written POKéMON cell + A, DOWN, A, SHIFT sent party slot 2 out (`wishes_v1_3_*_battle`'s READMEs).
+    EXPAND: `find_wide_addrs.py` on the save in each (the camera offset 1.2.6's, the sprites +0x290), the lock the byte its
+    ScriptContext_SetupScript sets; exact headless, 440 of 440 map and 1077 of 1077 battle frames on each; the field read
+    says free on the field, text under the START menu, battle in a battle. WILD ENCOUNTERS: `WildEncounters.find` gives
+    0x02037B20 in both; the game's own StandardWildEncounter (0x0824133C / 0x08241030), called 60 times with tall grass's
+    behaviour on MELTING MILE, met nothing with that byte set and started a wild battle with it clear. REUSABLE TMS:
+    1.3 builds its TMs reusable (every TM record carries the HMs' byte), so the row shows ON, greyed (`ReusableTms
+    .alreadyReusable`). EXP SHARE, NO HMS NEEDED and INSTANT TEXT find 1.2.6's shapes (their tests pin each build's
+    addresses) but weren't played on 1.3. GUIDE: 1.3 added to MELTING MILE's grass and gave GENERAL EDWARDS a new six; the
+    ROM's party for trainer 885 equals what the battle put in gEnemyParty. Left out as on 1.2.6: field items, FLY, the card,
+    NEXT BOSS; also the save editor (its SaveBlock1 grew).

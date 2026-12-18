@@ -356,7 +356,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Elite Redux                    | 2.65.3b, 2.65.4.1b, 2.65.5.2b |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Team Rocket Dragonsden         | 1.5                        |  ✅   | ✅  |   ◐    |  ◐  |    —    |   ◐   |
 | Team Rocket Dragonsden         | 2026 3.0.9, 3.1 (Spanish)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
-| Wishes of Tomorrow             | 1.2.6                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
+| Wishes of Tomorrow             | 1.2.6, 1.3.0, 1.3.2        |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Crestfall                      | 2.0.0, 2.1.0               |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Petalburg Dynasty              | 1.9.1, 1.11.1              |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Mercury                        | DE Beta 28                 |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |

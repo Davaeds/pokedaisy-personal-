@@ -7604,6 +7604,102 @@ val NATIVE_WISHES = NATIVE_EMERALD.copy(
     guideTables = GUIDE_TABLES_WISHES,
 )
 
+// Pokémon Wishes of Tomorrow v1.3.2 (sha1 4a0eb6af…) and v1.3.0 (0fb19d1d…): 1.2.6 rebuilt on the same expansion 1.15.3
+// (its RHHEXP block: 851 moves, 1610 species, 956 / 951 items), the author's BPS releases over Emerald. 1.2.6's two saves
+// load in both as they are (`wishes_v1_3_2*`, `wishes_v1_3_0*`). The two builds share every RAM address; their ROM moved.
+// - RAM: EngineSites' unanimous answer from each build's own code (`gen_engine_sites.py --rom`), each then read in the
+// dumps: gPlayerParty 0x02032148 / gPlayerPartyCount 0x02031EE9 / gEnemyParty 0x02031EF0 (1.2.6's +0x28C: the party
+// copied from the save, 6), gSaveBlock1Ptr / 2Ptr 0x0300523C / 0x03005238 (₽3000, MUNEN VILLAGE, SB1's sizes grew 0xA8
+// at its end: flags, vars, dex flags and money where 1.2.6 has them), gMain 0x03006738 (inBattle +0x439), gMapHeader
+// 0x02001AF8 (mapsec 0xD1; 0xD3 after the warp to MELTING MILE), gObjectEvents 0x020015E4, gBagPockets 0x02006B74
+// (SaveBlock1 +0x560, 30 slots: the bag screen's POTION x5 ...).
+// - Battle (the same scripted battles as 1.2.6's): gBattleTypeFlags 0x020000B4 (4 wild, 0x0C trainer, 0x0D in HEX
+// MANIAC The Oracle's double), gBattlersCount 0x020000BA, gBattlerPartyIndexes 0x0200014C, gBattlerPositions
+// 0x02000240, gBattleMons 0x02000424 (the 0x88-byte struct), gBattleStruct 0x020000BC with monToSwitchIntoId a byte
+// later than 1.2.6's, +0xEC (KENJI's MACHOKE: 2, after his MACHOP fainted; +0xEB holds 0 there), the cursors 0x020003B0 /
+// 0x020003B4 (RIGHT 0 -> 1, DOWN -> 3; DOWN in FIGHT 0 -> 2; a written move cell 1 + A spent LEER's PP 30 -> 29),
+// gBattlerControllerFuncs 0x03002460 with each build's five handlers read in their menus. gPartyMenu 0x02031E38: its
+// battle party menu is a two-column grid now (RIGHT 0 -> 1, DOWN 1 -> 3 -> 5 -> CANCEL; A, SHIFT on slot 2 sent CHARIZARD
+// in: gBattlerPartyIndexes[0] = 2).
+// - ROM: the GF header's gSpeciesInfo / gItemsInfo / gMovesInfo and icon palettes, the RHHEXP block's gAbilitiesInfo;
+// the rest found by 1.2.6's contents (the Hoenn list, gTrainers, gWildMonHeaders, gMapGroups). Names / types / moves /
+// chart / map sections: scripts/gen_expansion_tables.py wishes_v1_3_2 (1.3.0's equal but its last five items).
+val NATIVE_WISHES_V1_3_2 = NATIVE_WISHES.copy(
+    movesInfoBase = 0x0870AAF4L,
+    itemDescs = ItemDescTable(0x086E9390L, 0x2C, -8),
+    playerParty = 0x02032148L,
+    playerPartyCount = 0x02031EE9L,
+    enemyParty = 0x02031EF0L,
+    gMain = 0x03006738L,
+    saveBlock1Ptr = 0x0300523CL,
+    saveBlock2Ptr = 0x03005238L,
+    objectEvents = 0x020015E4L,
+    mapHeader = 0x02001AF8L,
+    bagPockets = 0x02006B74L,
+    battleTypeFlags = 0x020000B4L,
+    battlersCount = 0x020000BAL,
+    battlerPartyIndexes = 0x0200014CL,
+    battlerPositions = 0x02000240L,
+    battleMons = 0x02000424L,
+    battleStructPtr = 0x020000BCL,
+    monToSwitchIntoOff = 0xEC,
+    actionCursor = 0x020003B0L,
+    moveCursor = 0x020003B4L,
+    battlerControllerFuncs = 0x03002460L,
+    handleInputChooseAction = 0x0805E12DL,
+    handleInputChooseMove = 0x0805D021L,
+    completeWhenChoseItem = 0x0805C6FDL,
+    waitForMonSelection = 0x0805B561L,
+    handleInputChooseTarget = 0x0805CB2DL,
+    partyMenu = 0x02031E38L,
+    eggSpecies = 1610,
+    monIconTable = 0x0873FB20L, // gSpeciesInfo[0].iconSprite
+    monIconPaletteIndices = 0x0873FB42L, // gSpeciesInfo[0].iconPalIndex
+    monIconPaletteTable = 0x08D1A68CL,
+    itemIconTable = 0x086E93A0L, // gItemsInfo[0].iconPic
+    // The Hoenn list (214 u32 national numbers) and gAbilitiesInfo (its RHHEXP block's, 320 now) moved with gSpeciesInfo.
+    pokedex = POKEDEX_WISHES.copy(
+        speciesInfo = 0x0873FAB8L,
+        abilityNames = 0x08D15F2CL,
+        speciesCount = 1610,
+        regionalOrder = 0x08D158E0L,
+    ),
+    // gTrainers' NORMAL array (885 GENERAL EDWARDS, 864 BLACK BELT Kenji, whose battles the captures met), gWildMonHeaders
+    // (1.2.6's 142 headers and seven more), gMapGroups (13 / 18 pool words, as 1.2.6's).
+    guideTables = GUIDE_TABLES_WISHES.copy(
+        trainers = 0x0844ED8CL,
+        learnsets = 0x0873FB4CL, // gSpeciesInfo[0].levelUpLearnset
+        wildHeaders = 0x08EDF624L,
+        mapGroups = 0x09087350L,
+    ),
+)
+
+val NATIVE_WISHES_V1_3_0 = NATIVE_WISHES_V1_3_2.copy(
+    movesInfoBase = 0x0870A2CCL,
+    itemDescs = ItemDescTable(0x086E8D80L, 0x2C, -8),
+    handleInputChooseAction = 0x0805DF85L,
+    handleInputChooseMove = 0x0805CE79L,
+    completeWhenChoseItem = 0x0805C575L,
+    waitForMonSelection = 0x0805B3E5L,
+    handleInputChooseTarget = 0x0805C985L,
+    monIconTable = 0x0873F2F8L, // gSpeciesInfo[0].iconSprite
+    monIconPaletteIndices = 0x0873F31AL, // gSpeciesInfo[0].iconPalIndex
+    monIconPaletteTable = 0x08D19E64L,
+    itemIconTable = 0x086E8D90L, // gItemsInfo[0].iconPic
+    pokedex = POKEDEX_WISHES.copy(
+        speciesInfo = 0x0873F290L,
+        abilityNames = 0x08D15704L,
+        speciesCount = 1610,
+        regionalOrder = 0x08D150B8L,
+    ),
+    guideTables = GUIDE_TABLES_WISHES.copy(
+        trainers = 0x0844E77CL,
+        learnsets = 0x0873F324L, // gSpeciesInfo[0].levelUpLearnset
+        wildHeaders = 0x08EDEDFCL,
+        mapGroups = 0x09086ADCL,
+    ),
+)
+
 /** The ported configs, by game code + revision ("BPRD0"): gamedata/gen3/ports/. */
 val RETAIL_PORTS: Map<String, () -> NativeConfig> = mapOf(
     "AXPD0" to { NATIVE_PORT_AXPD0 },
@@ -7808,6 +7904,8 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "unbound_es_za" -> NATIVE_UNBOUND_ES_ZA
     "unbound_za" -> NATIVE_UNBOUND_ZA
     "wishes" -> NATIVE_WISHES
+    "wishes_v1_3_2" -> NATIVE_WISHES_V1_3_2
+    "wishes_v1_3_0" -> NATIVE_WISHES_V1_3_0
     else -> null
 }
 
@@ -7974,4 +8072,6 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "unbound_es_za",
     "unbound_za",
     "wishes",
+    "wishes_v1_3_2",
+    "wishes_v1_3_0",
 )

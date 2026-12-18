@@ -58,6 +58,8 @@ class BattleCursorTest {
             "elite_redux_v2655_battle" to NATIVE_ELITE_REDUX_V2_65_5_2B,
             "team_rocket_battle" to NATIVE_TEAM_ROCKET, "team_rocket_trainer" to NATIVE_TEAM_ROCKET,
             "wishes_battle" to NATIVE_WISHES, "wishes_trainer" to NATIVE_WISHES,
+            "wishes_v1_3_2_battle" to NATIVE_WISHES_V1_3_2, "wishes_v1_3_2_trainer" to NATIVE_WISHES_V1_3_2,
+            "wishes_v1_3_0_battle" to NATIVE_WISHES_V1_3_0, "wishes_v1_3_0_trainer" to NATIVE_WISHES_V1_3_0,
             "ceruleum_battle" to NATIVE_CERULEUM, "ceruleum_alt_battle" to NATIVE_CERULEUM_ALT,
             "gen3_evolved_battle" to NATIVE_GEN3_EVOLVED,
             "gen3_evolved_v1_0_17_battle" to NATIVE_GEN3_EVOLVED_V1_0_17,

@@ -522,7 +522,8 @@ private inline val eliteRedux get() = activeGame == GameKind.ELITE_REDUX
 // Pokémon Team Rocket Edition: Dragonsden Version: its own species / moves / items / map sections (gen_team_rocket_tables.py);
 // the 2026 rebuild's (Spanish v3.0.9, gen_expansion_tables.py team_rocket_v3) when [teamRocketV3] (set by the Poller).
 private inline val teamRocket get() = activeGame == GameKind.TEAM_ROCKET
-// Pokémon Wishes of Tomorrow: its own species / moves / items / map sections (gen_expansion_tables.py wishes).
+// Pokémon Wishes of Tomorrow: its own species / moves / items / map sections (gen_expansion_tables.py wishes); 1.3.x's
+// (wishes_v1_3_2) when [wishesV13] (set by the Poller).
 private inline val wishes get() = activeGame == GameKind.WISHES
 // Pokémon Ceruleum: pokeemerald-expansion 1.13.2, its own names (gen_expansion_tables.py ceruleum).
 private inline val ceruleum get() = activeGame == GameKind.CERULEUM
@@ -556,6 +557,10 @@ var monomythV1_2 = false
 /** Generation 3 Evolved v1.1.6 or v1.1.7 is running (v1.0.22's tables but two items and eight moves: [moveDataGen3EvolvedV1_1_6]). Set
  * with [activeGame] by the Poller. */
 var gen3EvolvedV1_1_6 = false
+
+/** Wishes of Tomorrow 1.3.0 or 1.3.2 is running (1.2.6 rebuilt: more species, moves, items and map sections: the
+ * *WishesV13.kt tables). Set with [activeGame] by the Poller. */
+var wishesV13 = false
 
 /** Team Rocket Edition 2026 is running (an expansion 1.14.4 rebuild: every table its own, expansion's type ids). Set with
  * [activeGame] by the Poller. */
@@ -608,7 +613,7 @@ private val activeSpeciesNamesBase: Map<Int, String> get() = localText?.species 
     mariomon -> if (mariomonV13) speciesNamesMariomonV13 else speciesNamesMariomon
     eliteRedux -> if (eliteRedux265_3) speciesNamesEliteRedux265_3 else if (eliteRedux265_5) speciesNamesEliteRedux265_5 else speciesNamesEliteRedux
     teamRocket -> if (teamRocketV3) speciesNamesTeamRocketV3 else speciesNamesTeamRocket
-    wishes -> speciesNamesWishes
+    wishes -> if (wishesV13) speciesNamesWishesV13 else speciesNamesWishes
     ceruleum -> speciesNamesCeruleum
     recordKeepers -> speciesNamesRecordKeepers
     gen3Evolved -> speciesNamesGen3Evolved
@@ -671,7 +676,7 @@ private val activeMoveDataBase: Map<Int, MoveInfo> get() = localText?.moveData ?
     gaia -> moveDataGaia   // past FireRed's 354 they read "Move#N" in battle (a website report)
     eliteRedux -> if (eliteRedux265_3) moveDataEliteRedux265_3 else if (eliteRedux265_5) moveDataEliteRedux265_5 else moveDataEliteRedux
     teamRocket -> if (teamRocketV3) moveDataTeamRocketV3 else moveDataTeamRocket
-    wishes -> moveDataWishes
+    wishes -> if (wishesV13) moveDataWishesV13 else moveDataWishes
     ceruleum -> moveDataCeruleum
     recordKeepers -> moveDataRecordKeepers
     gen3Evolved -> if (gen3EvolvedV1_1_6) moveDataGen3EvolvedV1_1_6 else moveDataGen3Evolved
@@ -729,7 +734,7 @@ private val activeItemNamesBase: Map<Int, String> get() = localText?.items ?: wh
     mariomon -> itemNamesMariomon
     eliteRedux -> if (eliteRedux265_3) itemNamesEliteRedux265_3 else if (eliteRedux265_5) itemNamesEliteRedux265_5 else itemNamesEliteRedux
     teamRocket -> if (teamRocketV3) itemNamesTeamRocketV3 else itemNamesTeamRocket
-    wishes -> itemNamesWishes
+    wishes -> if (wishesV13) itemNamesWishesV13 else itemNamesWishes
     ceruleum -> itemNamesCeruleum
     recordKeepers -> itemNamesRecordKeepers
     gen3Evolved -> if (gen3EvolvedV1_1_6) itemNamesGen3EvolvedV1_1_6 else itemNamesGen3Evolved
@@ -787,7 +792,7 @@ private val activeSpeciesTypeDataBase: Map<Int, SpeciesTypes> get() = when {
     emeraldLegacy -> speciesTypeDataEmeraldLegacy
     eliteRedux -> if (eliteRedux265_3) speciesTypeDataEliteRedux265_3 else if (eliteRedux265_5) speciesTypeDataEliteRedux265_5 else speciesTypeDataEliteRedux
     teamRocket -> if (teamRocketV3) speciesTypeDataTeamRocketV3 else speciesTypeDataTeamRocket
-    wishes -> speciesTypeDataWishes
+    wishes -> if (wishesV13) speciesTypeDataWishesV13 else speciesTypeDataWishes
     ceruleum -> speciesTypeDataCeruleum
     recordKeepers -> speciesTypeDataRecordKeepers
     gen3Evolved -> speciesTypeDataGen3Evolved
@@ -849,7 +854,7 @@ val activeTypeEffectiveness: Map<Int, Int> get() = when {
     pisces -> typeEffectivenessPisces
     eliteRedux -> typeEffectivenessEliteRedux
     teamRocket -> if (teamRocketV3) typeEffectivenessTeamRocketV3 else typeEffectivenessTeamRocket
-    wishes -> typeEffectivenessWishes
+    wishes -> if (wishesV13) typeEffectivenessWishesV13 else typeEffectivenessWishes
     ceruleum -> typeEffectivenessCeruleum
     recordKeepers -> typeEffectivenessRecordKeepers
     platinumEmerald -> typeEffectivenessPlatinumEmerald
@@ -896,7 +901,7 @@ val activeTypeNames: Map<Int, String> get() = when {
     pisces -> typeNamesPisces
     eliteRedux -> typeNamesEliteRedux
     teamRocket -> if (teamRocketV3) typeNamesTeamRocketV3 else typeNamesTeamRocket
-    wishes -> typeNamesWishes
+    wishes -> if (wishesV13) typeNamesWishesV13 else typeNamesWishes
     ceruleum -> typeNamesCeruleum
     recordKeepers -> typeNamesRecordKeepers
     platinumEmerald -> typeNamesPlatinumEmerald
@@ -955,7 +960,7 @@ private val activeMapSecDataBase: Map<Int, MapSecInfo> get() = localText?.mapSec
     // Its own sections' names; no map of its own is drawn yet (it has several), so none is "on the map".
     teamRocket -> if (teamRocketV3) mapSecDataTeamRocketV3 else mapSecDataTeamRocket
     // Its own JOKAIM sections (Munen Village...) on its own region map; Emerald's / Kanto's leftovers off it.
-    wishes -> mapSecDataWishes
+    wishes -> if (wishesV13) mapSecDataWishesV13 else mapSecDataWishes
     ceruleum -> mapSecDataCeruleum
     recordKeepers -> mapSecDataRecordKeepers
     gen3Evolved -> mapSecDataGen3Evolved
@@ -1098,7 +1103,7 @@ val activeRegionMapImages: Array<String> get() = when {
     // the 2026 rebuild's seven are drawn from its ROM (RomArt's TR3_*).
     teamRocket -> if (teamRocketV3) regionMapImagesTeamRocketV3 else emptyArray()
     // Wishes of Tomorrow's JOKAIM map, rebuilt from its ROM (RomArt's WSH_REGION_*).
-    wishes -> regionMapImagesWishes
+    wishes -> if (wishesV13) regionMapImagesWishesV13 else regionMapImagesWishes
     // Its region map picture isn't read yet: the MAP tab names the place.
     ceruleum -> emptyArray()
     recordKeepers -> emptyArray()

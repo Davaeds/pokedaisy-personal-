@@ -689,6 +689,19 @@ class HackPokedexTest {
         assertEquals(listOf("Static"), pikachu.abilities)
     }
 
+    /** Wishes of Tomorrow 1.3.2 / 1.3.0: the same Hoenn list, moved with its gSpeciesInfo. */
+    @Test
+    fun `Wishes of Tomorrow 1_3 entries and the Hoenn order`() {
+        for ((rom, cfg) in listOf("Pokemon Wishes of Tomorrow (v1.3.2).gba" to NATIVE_WISHES_V1_3_2, "Pokemon Wishes of Tomorrow (v1.3.0).gba" to NATIVE_WISHES_V1_3_0)) {
+            roms(rom, GameKind.WISHES, cfg.pokedex!!) { t ->
+                assertEquals(252, PokedexSource.regionalOrder(t)!!.first())
+                val pikachu = PokedexSource.entry(t, 25)!!
+                assertEquals("Mouse" to (4 to 60), pikachu.category to (pikachu.heightDm to pikachu.weightHg))
+                assertEquals(listOf("Static"), pikachu.abilities)
+            }
+        }
+    }
+
     @Test
     fun `Glazed entries in its own numbering`() = roms("Pokemon Glazed (v9.2.0).gba", GameKind.GLAZED, POKEDEX_EMERALD) { t ->
         val chimchar = PokedexSource.entry(t, 322)!!

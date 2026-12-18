@@ -145,6 +145,8 @@ static const uint16_t SIZES_71677a18[] = {6, 123, 60, 109, 13, 7, 13, 12, 6, 8, 
 static const uint16_t SIZES_fc35fe2e[] = {6, 123, 60, 109, 13, 7, 13, 12, 6, 8, 26, 12, 9, 2, 16, 4, 1, 2, 2, 1, 1, 2, 2, 3, 2, 3, 2, 1, 1, 1, 1, 7, 7, 20, 10, 7, 13, 5, 1, 1, 1, 2, 4, 8, 6, 7, 10, 4, 4, 16, 2, 2, 3, 12, 23, 9, 13};
 static const uint16_t SIZES_4b3d4957[] = {6, 123, 60, 109, 13, 7, 13, 12, 6, 8, 26, 12, 9, 2, 16, 4, 1, 2, 2, 1, 1, 2, 2, 3, 2, 3, 2, 1, 1, 1, 1, 7, 7, 20, 10, 7, 13, 5, 1, 1, 1, 2, 4, 8, 6, 7, 10, 4, 4, 16, 2, 2, 3, 12, 23, 9, 13};
 static const uint16_t SIZES_f1eeea17[] = {122, 5, 6, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1};
+static const uint16_t SIZES_5a5fc74f[] = {122, 5, 6, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 21};
+static const uint16_t SIZES_0e1f6fbc[] = {122, 5, 6, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 21};
 static const uint16_t SIZES_de3b5722[] = {5, 7, 29, 9, 10, 18, 47, 32, 22, 21, 11, 18, 7, 17, 17, 3, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1, 57};
 static const uint16_t SIZES_57514c53[] = {5, 7, 29, 9, 10, 18, 47, 32, 22, 21, 11, 18, 7, 17, 17, 3, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1, 57};
 static const uint16_t SIZES_cc412549[] = {5, 7, 29, 9, 10, 18, 47, 32, 22, 21, 11, 18, 7, 17, 17, 3, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1, 57};
@@ -298,6 +300,8 @@ const struct pd_area_tables pd_area_tables[] = {
     {0xfc35fe2eu, 0x08B70498u, 0x00B749DEu, SIZES_fc35fe2e, 57, {640, 640, 7}, {0, 0, 0}, 26, 16, 0x3FF, false, 0x00000000u, 1000, false, false}, // Pokemon Unbound (v2.1.1.1) (Spanish v1.25) (No ZA).gba
     {0x4b3d4957u, 0x08B70498u, 0x00B749DEu, SIZES_4b3d4957, 57, {640, 640, 7}, {0, 0, 0}, 26, 16, 0x3FF, false, 0x00000000u, 1000, false, false}, // Pokemon Unbound (v2.1.1.1).gba
     {0xf1eeea17u, 0x08F90738u, 0x00000000u, SIZES_f1eeea17, 34, {512, 512, 6}, {0, 0, 0}, -1, 16, 0x3FF, false, 0x00000000u, 500, true, false}, // Pokemon Wishes of Tomorrow (v1.2.6).gba
+    {0x5a5fc74fu, 0x09086ADCu, 0x00000000u, SIZES_5a5fc74f, 34, {512, 512, 6}, {0, 0, 0}, -1, 16, 0x3FF, false, 0x00000000u, 500, true, false}, // Pokemon Wishes of Tomorrow (v1.3.0).gba
+    {0x0e1f6fbcu, 0x09087350u, 0x00000000u, SIZES_0e1f6fbc, 34, {512, 512, 6}, {0, 0, 0}, -1, 16, 0x3FF, false, 0x00000000u, 500, true, false}, // Pokemon Wishes of Tomorrow (v1.3.2).gba
     {0xde3b5722u, 0x086801F4u, 0x00000000u, SIZES_de3b5722, 50, {512, 512, 6}, {0, 0, 0}, -1, 16, 0x3FF, false, 0x083030D4u, 500, true, false}, // Super Mariomon (v1.2.1).gba
     {0x57514c53u, 0x086801D4u, 0x00000000u, SIZES_57514c53, 50, {512, 512, 6}, {0, 0, 0}, -1, 16, 0x3FF, false, 0x083030D4u, 500, true, false}, // Super Mariomon (v1.2.2).gba
     {0xcc412549u, 0x08680194u, 0x00000000u, SIZES_cc412549, 50, {512, 512, 6}, {0, 0, 0}, -1, 16, 0x3FF, false, 0x0830305Au, 500, true, false}, // Super Mariomon (v1.3).gba
@@ -306,4 +310,4 @@ const struct pd_area_tables pd_area_tables[] = {
     {0x6b1d4a0fu, 0x086986B0u, 0x00000000u, SIZES_6b1d4a0f, 51, {512, 512, 6}, {0, 0, 0}, -1, 16, 0x3FF, false, 0x0830E210u, 500, true, false}, // Super Mariomon (v1.5.2 Anniversary).gba
     {0x771cf10au, 0x08B787ACu, 0x00000000u, SIZES_771cf10a, 46, {640, 640, 7}, {0, 0, 0}, 26, 16, 0x3FF, false, 0x00000000u, -1, false, false}, // Yu-Gi-Oh POKeDUEL (v4.0.6).gba
 };
-const int pd_area_tables_count = 148;
+const int pd_area_tables_count = 153;

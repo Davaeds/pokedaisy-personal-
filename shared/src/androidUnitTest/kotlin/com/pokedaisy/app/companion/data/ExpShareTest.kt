@@ -64,6 +64,8 @@ class ExpShareTest {
         var ran = 0
         for ((name, want, battle) in listOf(
             Triple("Pokemon Wishes of Tomorrow (v1.2.6).gba", "020003FC", "wishes_battle"),
+            Triple("Pokemon Wishes of Tomorrow (v1.3.2).gba", "02000400", "wishes_v1_3_2_battle"),
+            Triple("Pokemon Wishes of Tomorrow (v1.3.0).gba", "02000400", "wishes_v1_3_0_battle"),
             Triple("Pokemon Generation 3 Evolved (v1.0.26).gba", "020003A8", "gen3_evolved_v1_0_26_battle"),
             Triple("Pokemon Generation 3 Evolved (v1.1.6).gba", "020003B0", "gen3_evolved_v1_1_6_battle"),
             Triple("Pokemon Generation 3 Evolved (v1.1.7).gba", "020003B0", "gen3_evolved_v1_1_7_battle"),

@@ -124,6 +124,8 @@ class HmFreeTest {
     fun newerBuilds() {
         val cases = listOf(
             "Pokemon Wishes of Tomorrow (v1.2.6).gba" to "081FC390 e5d1>c046 081408E0 06d1>06e0",
+            "Pokemon Wishes of Tomorrow (v1.3.2).gba" to "08200874 e5d1>c046 081440D0 06d1>06e0",
+            "Pokemon Wishes of Tomorrow (v1.3.0).gba" to "08200568 e5d1>c046 08143DB4 06d1>06e0",
             "Pokemon Homestead (v1.0.1).gba" to "081F15B4 e7d1>c046 08138608 06d1>06e0",
             "Pokemon Too Many Types 2 (v1.5.2).gba" to "081DADB6 edd1>c046 0812F7F8 07d1>07e0",
             "Pokemon Dreamstone Mysteries.gba" to "081E9848 e9d1>c046 08130378 06d1>06e0",

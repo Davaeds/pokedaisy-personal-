@@ -1240,6 +1240,11 @@ private fun builtInSwitchAddrs(
     // written POKéMON cell + A opened it, DOWN, A, SHIFT sent slot 1 in (gBattlerPartyIndexes[0] = 1).
     game == com.pokedaisy.app.companion.data.GameKind.TEAM_ROCKET ->
         BattleInputController.SwitchAddrs(partyMenu = 0x0203DE64L, party = 0x02025170L)
+    // Wishes of Tomorrow 1.3.0 / 1.3.2: its battle party menu is a two-column grid now, gPartyMenu from the config
+    // (NATIVE_WISHES_V1_3_*). Headless on both: a written POKéMON cell + A opened it, DOWN walked slotId 0 -> 2, A, SHIFT
+    // sent slot 2 in (gBattlerPartyIndexes[0] = 2).
+    game == com.pokedaisy.app.companion.data.GameKind.WISHES && com.pokedaisy.app.companion.data.wishesV13 ->
+        telemetry.knownPartyMenu()?.let { (menu, party) -> BattleInputController.SwitchAddrs(partyMenu = menu, party = party, grid = true) }
     // Wishes of Tomorrow: Emerald's list at its own gPartyMenu (NATIVE_WISHES). Headless: a written POKéMON cell + A
     // opened it, DOWN, A, SHIFT sent slot 1 in (gBattlerPartyIndexes[0] = 1).
     game == com.pokedaisy.app.companion.data.GameKind.WISHES ->

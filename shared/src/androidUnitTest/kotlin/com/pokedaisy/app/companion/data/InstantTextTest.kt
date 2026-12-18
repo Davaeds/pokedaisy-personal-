@@ -104,6 +104,8 @@ class InstantTextTest {
     @Test fun `newer engine builds turn on the engine's own instant speed`() {
         val cases = listOf(
             "Pokemon Wishes of Tomorrow (v1.2.6).gba" to 0x082129B2L,
+            "Pokemon Wishes of Tomorrow (v1.3.2).gba" to 0x082171BAL,
+            "Pokemon Wishes of Tomorrow (v1.3.0).gba" to 0x08216EAEL,
             "Pokemon Heart and Soul (v2.0.6).gba" to 0x0821ED22L,
             "Pokemon Homestead (v1.0.1).gba" to 0x082070F6L,
             "Pokemon Team Rocket Edition 2026 (v3.1) (Spanish).gba" to 0x081B1FD2L,

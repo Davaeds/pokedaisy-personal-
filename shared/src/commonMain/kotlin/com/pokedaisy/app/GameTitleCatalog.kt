@@ -264,6 +264,8 @@ object GameTitleCatalog {
         "9c0100b78a76b1e71a14571239ff369cd8a6aeea" to "Pokémon Petalburg Dynasty",
         "0d2e71cb8302567d4bade87ffe4e75b67daedbbd" to "Pokémon Petalburg Dynasty",
         "60182b934d2e8eb3eef226a9bbc25e5df6becd4f" to "Pokémon Wishes of Tomorrow",
+        "4a0eb6afb076aad32deadf8531da8dc8d2929cbf" to "Pokémon Wishes of Tomorrow",
+        "0fb19d1d9ed68b550a4c1f562eaf0977d1007dbc" to "Pokémon Wishes of Tomorrow",
         "18624b59e398eb1406d236150bfac2c685e84c45" to "Pokémon Heart and Soul Legends",
         TelemetrySampler.HNS_LEGENDS_M8_1B_SHA1 to "Pokémon Heart and Soul Legends (M8.1b)",
         TelemetrySampler.HNS_LEGENDS_M9_17F_SHA1 to "Pokémon Heart and Soul Legends (M9.17f)",

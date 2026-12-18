@@ -725,7 +725,7 @@ fun readNativeTelemetry(client: MemoryReader, cfg: NativeConfig, moveWatch: Move
         }.getOrNull()
     }
     // A save that plays randomized wild Pokémon (Wishes of Tomorrow's randomizer): the GUIDE swaps them the same way.
-    GuideRandomizer.update(cfg.guideTables, progress)
+    GuideRandomizer.update(cfg.guideTables, progress, cfg.pokedex)
     // gEnemyParty: a trainer's whole party (the FOE TEAM strip), or the wild
     // one(s) - read in every battle for the foes' IVs.
     // Keep each foe's slot too: with two trainers the second team starts at slot 3, even if the first has a gap.
@@ -1353,7 +1353,7 @@ private fun Mon.withNativeGender(raw: ByteArray, off: Int, layout: PartyMonLayou
         GameKind.MARIOMON -> if (mariomonV13) genderRatiosMariomonV13 else genderRatiosMariomon
         GameKind.ELITE_REDUX -> if (eliteRedux265_5) genderRatiosEliteRedux265_5 else genderRatiosEliteRedux
         GameKind.TEAM_ROCKET -> if (teamRocketV3) genderRatiosTeamRocketV3 else genderRatiosTeamRocket
-        GameKind.WISHES -> genderRatiosWishes
+        GameKind.WISHES -> if (wishesV13) genderRatiosWishesV13 else genderRatiosWishes
         GameKind.CERULEUM -> genderRatiosCeruleum
         GameKind.GEN3_EVOLVED -> genderRatiosGen3Evolved
         GameKind.PLATINUM_EMERALD -> genderRatiosPlatinumEmerald

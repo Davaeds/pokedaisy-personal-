@@ -492,6 +492,21 @@ HACKS = [
              VMAP=0x030027A0, MAP_HEADER=0x02001BA8, MAP_GROUPS=0x08F094E0, SAVE_BLOCK1_PTR=0x03005464,
              CAMERA_OFFSET=0x030012DC, OBJECT_EVENTS=0x02001694, SPRITES=0x0203A5EC, COORD_OFFSET=0x0203A166,
              COORD_OFFSET_Y=0x0203A168, SPRITE_ORDER=0x0203A124, GMAIN=0x03006960, CONTROLS_LOCKED=0x03001964,
+    # Wishes of Tomorrow 1.3.2 / 1.3.0: 1.2.6 rebuilt, the two sharing their RAM (find_wide_addrs.py on 1.2.6's save in each,
+    # a step up first: MUNEN VILLAGE's fence is under the player). The camera offset didn't move, most IWRAM +0x10 and the
+    # sprites +0x290; the controls lock is again the byte its ScriptContext_SetupScript sets (its literal 0x03001718 + 4),
+    # gMapGroups each build's own (13 / 18 pool words, like 1.2.6's). Far-off people not drawn, like 1.2.6.
+    dict(name="Wishes of Tomorrow v1.3.2", sha1="4a0eb6afb076aad32deadf8531da8dc8d2929cbf", family="EX", save="wishes_v1_3_2",
+         boot_file="wishes_v1_3_2.txt", script=0x082021B5, script_ram=0x0203FC00, a=dict(
+             VMAP=0x03002578, MAP_HEADER=0x02001AF8, MAP_GROUPS=0x09087350, SAVE_BLOCK1_PTR=0x0300523C,
+             CAMERA_OFFSET=0x030012DC, OBJECT_EVENTS=0x020015E4, SPRITES=0x02035B10, COORD_OFFSET=0x0203568A,
+             COORD_OFFSET_Y=0x0203568C, SPRITE_ORDER=0x02035648, GMAIN=0x03006738, CONTROLS_LOCKED=0x0300171C,
+             PAN_OFF=12)),
+    dict(name="Wishes of Tomorrow v1.3.0", sha1="0fb19d1d9ed68b550a4c1f562eaf0977d1007dbc", family="EX", save="wishes_v1_3_0",
+         boot_file="wishes_v1_3_0.txt", script=0x08201EA9, script_ram=0x0203FC00, a=dict(
+             VMAP=0x03002578, MAP_HEADER=0x02001AF8, MAP_GROUPS=0x09086ADC, SAVE_BLOCK1_PTR=0x0300523C,
+             CAMERA_OFFSET=0x030012DC, OBJECT_EVENTS=0x020015E4, SPRITES=0x02035B10, COORD_OFFSET=0x0203568A,
+             COORD_OFFSET_Y=0x0203568C, SPRITE_ORDER=0x02035648, GMAIN=0x03006738, CONTROLS_LOCKED=0x0300171C,
              PAN_OFF=12)),
     # Team Rocket Edition: Dragonsden Version 1.5: an older pokeemerald-expansion built with agbcc (Emerald's RAM where it
     # kept it; expansion's object events), find_wide_addrs.py on the Discord save. gMapGroups is its one code reference's

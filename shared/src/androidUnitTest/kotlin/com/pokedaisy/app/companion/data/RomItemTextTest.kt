@@ -126,6 +126,8 @@ class RomItemTextTest {
         Case("Pokemon Team Rocket Dragonsden Version.gba", GameKind.TEAM_ROCKET, NATIVE_TEAM_ROCKET, mapOf(121 to "a cave or a dungeon")),
         // Wishes of Tomorrow's POTION, as its bag screen prints it.
         Case("Pokemon Wishes of Tomorrow (v1.2.6).gba", GameKind.WISHES, NATIVE_WISHES, mapOf(28 to "by 20 points")),
+        Case("Pokemon Wishes of Tomorrow (v1.3.2).gba", GameKind.WISHES, NATIVE_WISHES_V1_3_2, mapOf(28 to "by 20 points")),
+        Case("Pokemon Wishes of Tomorrow (v1.3.0).gba", GameKind.WISHES, NATIVE_WISHES_V1_3_0, mapOf(28 to "by 20 points")),
         Case("Pokemon Ceruleum (v1.1.1).gba", GameKind.CERULEUM, NATIVE_CERULEUM, mapOf(28 to "20 points")),
         Case("Pokemon Ceruleum (v1.1.1) (Alt 1).gba", GameKind.CERULEUM, NATIVE_CERULEUM_ALT, mapOf(28 to "20 points")),
         Case("Pokemon RecordKeepers (v1.2.1).gba", GameKind.RECORDKEEPERS, NATIVE_RECORDKEEPERS, mapOf(28 to "20 points")),

@@ -585,6 +585,7 @@ class TelemetrySampler {
             gen3EvolvedV1_1_6 = base === NATIVE_GEN3_EVOLVED_V1_1_6 || base === NATIVE_GEN3_EVOLVED_V1_1_7
             rogueVanilla = base === NATIVE_EMERALD_ROGUE_VANILLA
             teamRocketV3 = base === NATIVE_TEAM_ROCKET_V3 || base === NATIVE_TEAM_ROCKET_V3_1
+            wishesV13 = base === NATIVE_WISHES_V1_3_2 || base === NATIVE_WISHES_V1_3_0
             originHeartGold = dsOrigin
             renegadePlatinum = dsRenegade
             RenegadePlatinum.platinumWorld = dsRenegade && dsFairy
@@ -1007,6 +1008,8 @@ class TelemetrySampler {
                 PETALBURG_DYNASTY_V1_11_1_SHA1 -> { kind = GameKind.PETALBURG_DYNASTY; nativeCfg = NATIVE_PETALBURG_DYNASTY }
                 PETALBURG_DYNASTY_V1_9_1_SHA1 -> { kind = GameKind.PETALBURG_DYNASTY; nativeCfg = NATIVE_PETALBURG_DYNASTY_V1_9_1 }
                 WISHES_OF_TOMORROW_V1_2_6_SHA1 -> { kind = GameKind.WISHES; nativeCfg = NATIVE_WISHES }
+                WISHES_OF_TOMORROW_V1_3_2_SHA1 -> { kind = GameKind.WISHES; nativeCfg = NATIVE_WISHES_V1_3_2 }
+                WISHES_OF_TOMORROW_V1_3_0_SHA1 -> { kind = GameKind.WISHES; nativeCfg = NATIVE_WISHES_V1_3_0 }
                 HNS_LEGENDS_M9_16_UNVERSIONED_SHA1 -> { kind = GameKind.HNS_LEGENDS; nativeCfg = NATIVE_HNS_LEGENDS }
                 HNS_LEGENDS_M8_1B_SHA1 -> { kind = GameKind.HNS_LEGENDS; nativeCfg = NATIVE_HNS_LEGENDS_M8_1B }
                 HNS_LEGENDS_M9_17F_SHA1 -> { kind = GameKind.HNS_LEGENDS; nativeCfg = NATIVE_HNS_LEGENDS_M9_17F }
@@ -1691,6 +1694,10 @@ class TelemetrySampler {
         const val PETALBURG_DYNASTY_V1_9_1_SHA1 = "0d2e71cb8302567d4bade87ffe4e75b67daedbbd"
 
         const val WISHES_OF_TOMORROW_V1_2_6_SHA1 = "60182b934d2e8eb3eef226a9bbc25e5df6becd4f"
+        /** 1.3.2 and 1.3.0: 1.2.6 rebuilt (more species, moves and items), their RAM shared, their ROM moved
+         * (NATIVE_WISHES_V1_3_2 / _V1_3_0, the *WishesV13.kt tables: [wishesV13]). */
+        const val WISHES_OF_TOMORROW_V1_3_2_SHA1 = "4a0eb6afb076aad32deadf8531da8dc8d2929cbf"
+        const val WISHES_OF_TOMORROW_V1_3_0_SHA1 = "0fb19d1d9ed68b550a4c1f562eaf0977d1007dbc"
         // Pokémon Heart and Soul Legends, its M9.16 build (pokeemerald-expansion 1.15.2, BPEE 32 MB; "M" builds aren't
         // plain version numbers, so the site shows none).
         const val HNS_LEGENDS_M9_16_UNVERSIONED_SHA1 = "18624b59e398eb1406d236150bfac2c685e84c45"
@@ -2098,7 +2105,7 @@ class TelemetrySampler {
             TEAM_ROCKET_2026_V3_0_9_ES_SHA1, TEAM_ROCKET_2026_V3_1_ES_SHA1,
             CRESTFALL_V2_0_0_SHA1, CRESTFALL_V2_1_0_SHA1, PETALBURG_DYNASTY_V1_11_1_SHA1, PETALBURG_DYNASTY_V1_9_1_SHA1, MERCURY_DE_B28_SHA1,
             HEART_AND_SOUL_DE_SHA1, HNS_LEGENDS_M8_1B_SHA1, HNS_LEGENDS_M9_17F_SHA1,
-            WISHES_OF_TOMORROW_V1_2_6_SHA1, HNS_LEGENDS_M9_16_UNVERSIONED_SHA1, CERULEUM_V1_1_1_SHA1, CERULEUM_V1_1_1_ALT_SHA1, RECORDKEEPERS_V1_2_1_SHA1,
+            WISHES_OF_TOMORROW_V1_2_6_SHA1, WISHES_OF_TOMORROW_V1_3_2_SHA1, WISHES_OF_TOMORROW_V1_3_0_SHA1, HNS_LEGENDS_M9_16_UNVERSIONED_SHA1, CERULEUM_V1_1_1_SHA1, CERULEUM_V1_1_1_ALT_SHA1, RECORDKEEPERS_V1_2_1_SHA1,
             DREAMSTONE_MYSTERIES_UNVERSIONED_SHA1, EMERALD_EX_V1_0_5_SHA1, MONOMYTH_V1_0_SHA1, MONOMYTH_V1_1_SHA1, MONOMYTH_V1_2_SHA1,
             ULTRA_VIOLET_V1_22_SHA1, SWORD_SHIELD_ULTIMATE_PLUS_V1_2_1_2_SHA1, SWORD_SHIELD_ULTIMATE_PLUS_V1_2_1_2_CASUAL_SHA1,
             SWORD_SHIELD_ULTIMATE_PLUS_V1_2_1_2_PERFORMANCE_SHA1, SWORD_SHIELD_ULTIMATE_PLUS_V1_2_1_2_CASUAL_PERFORMANCE_SHA1,

@@ -95,6 +95,11 @@ class MoneyTest {
         // Wishes of Tomorrow's new game (its START menu: ₽3000), the randomizer one too.
         assertEquals(3000L, money("wishes", NATIVE_WISHES))
         assertEquals(3000L, money("wishes_random", NATIVE_WISHES))
+        // 1.3.2 / 1.3.0 on the same saves.
+        for ((k, c) in listOf("wishes_v1_3_2" to NATIVE_WISHES_V1_3_2, "wishes_v1_3_0" to NATIVE_WISHES_V1_3_0)) {
+            assertEquals(3000L, money(k, c))
+            assertEquals(3000L, money("${k}_random", c))
+        }
         assertEquals(258984L, money("ceruleum", NATIVE_CERULEUM))
         assertEquals(258984L, money("ceruleum_alt", NATIVE_CERULEUM_ALT))
         assertEquals(3000L, money("recordkeepers", NATIVE_RECORDKEEPERS))
