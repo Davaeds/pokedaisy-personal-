@@ -71,6 +71,7 @@ class BattleCursorTest {
             // Super Emerald: RIGHT / DOWN / LEFT walk 0 -> 1 -> 3 -> 2, a written 2 + A opens the party, a written move 2 + A
             // spent that move's PP (headless, 2026-12-18).
             "super_emerald_battle" to NATIVE_SUPER_EMERALD,
+            "rougerogue_battle" to NATIVE_ROUGEROGUE, "rougerogue_trainer" to NATIVE_ROUGEROGUE,
             "dreamstone_battle" to NATIVE_DREAMSTONE, "dreamstone_trainer" to NATIVE_DREAMSTONE,
             "monomyth_battle" to NATIVE_MONOMYTH, "monomyth_trainer" to NATIVE_MONOMYTH,
             "monomyth_v1_1_battle" to NATIVE_MONOMYTH_V1_1, "monomyth_v1_1_trainer" to NATIVE_MONOMYTH_V1_1,

@@ -6425,6 +6425,81 @@ val NATIVE_RHYTHM_V1_7_1 = NATIVE_RHYTHM_V1_6_0.copy(
     missions = MISSIONS_RHYTHM_V1_7_1,
 )
 
+// ---- gamedata/gen3/hacks/rougerogue.toml ----
+
+// Pokémon RougeRogue v1.0.2 (DigiThorn; the author's xdelta over Emerald from HackDex; BPEE, 32 MB, sha1 1b9d105a…):
+// pokeemerald-expansion 1.16.4 (its RHHEXP block: 848 moves, 1573 species, 884 items), gcc, no source. A battle-only
+// roguelike: no overworld, waves of battles with a reward screen between them. No save of its own existed and the siblings'
+// saves reset it, so a new run was played headless (Phantump as the starter, a Skwovet caught in wave 3) and saved with its
+// pause menu's SAVE PROGRESS (START in a battle; it saves when the wave ends). Every RAM global below is the engine sites'
+// unanimous answer from its code (scripts/gen_engine_sites.py --rom), each then read in the captures:
+// - gPlayerParty 0x02000228 (gEnemyParty 600 bytes on) with gPlayerPartyCount 0x02020AE4: vanilla's 100-byte encrypted mons
+//   with expansion's packing; the egg is species 1573 (gSpeciesInfo's last entry).
+// - gSaveBlock1Ptr / 2Ptr 0x03002618 / 0x03002614; SaveBlock2 keeps vanilla's 7-letter name (playerGender +0x08, the key
+//   +0xAC); money SB1 +0x490 XOR it (1000, the ₽1000 its battle screen and pause menu show). gMain 0x030026A0.
+// - gMapHeader 0x02020AE8, gObjectEvents 0x02000DB8 (there's no field to walk, so they say little).
+// - gBagPockets 0x02020B04: Emerald's five pockets, quantities XOR the key. A run keeps its Poké Balls there (its battle
+//   bag's POKé BALLS pocket: Poké Ball × 10 in wave 3's wild battle, 9 after the catch, 14 bought by wave 5); the other
+//   rewards are held items.
+// - Battle: gBattleTypeFlags 0x0200006C, gBattlersCount 0x02000024, gBattlerPartyIndexes 0x020000E4, gBattlerPositions
+//   0x02000064, gBattleMons 0x02000B88 ([GEN3_EVOLVED_BATTLE_MON]: 0x8C bytes, both battlers' species, levels, HP and moves
+//   read right in a wild battle and a trainer battle). The menus' cursors 0x02020B34 / 0x02020620 by dump diffs (RIGHT walked
+//   the action cursor 0 -> 1, DOWN to 3, LEFT to 2; RIGHT in the moves 0 -> 1, DOWN to 3; a written 2 + A opened the party,
+//   a written move cell 1 + A used ASTONISH, its PP 15 -> 14). gBattlerControllerFuncs 0x03002F14: action / move / bag /
+//   party / target read live (0x08065A81 / 0x080645E1 / 0x080619E5 / 0x080618FD / 0x08063179: the bag in wave 3's wild
+//   battle, the target in wave 4's wild double, B going back to the moves). gPartyMenu 0x0202456C (slotId +9: DOWN 0 -> 1,
+//   A, SHIFT sent the slot in, gBattlerPartyIndexes[0] = 1). gBattleStruct 0x020000D8 isn't read (monToSwitchIntoId not
+//   checked).
+// - ROM (its GF header and ExpansionAuto's reading): gSpeciesInfo 0x089FA524 (0x108-byte entries, iconSprite +0x68,
+//   iconPalIndex +0x8A), gMonIconPaletteTable 0x0847B644, gItemsInfo 0x089DFC5C (0x30-byte entries, icon +0x24), gMovesInfo
+//   0x089EA65C. Names come from the player's ROM (MappedExpansionText, ROUGEROGUE_ROM_TEXT).
+val NATIVE_ROUGEROGUE = NativeConfig(
+    playerParty = 0x02000228L,
+    playerPartyCount = 0x02020AE4L,
+    enemyParty = 0x02000480L,
+    gMain = 0x030026A0L,
+    saveBlock1Ptr = 0x03002618L,
+    saveBlock2Ptr = 0x03002614L,
+    objectEvents = 0x02000DB8L,
+    mapHeader = 0x02020AE8L,
+    bagPockets = 0x02020B04L,
+    bagPocketCount = 5,
+    bagPocketOrder = EMERALD_BAG_POCKET_ORDER,
+    encryptionKeyOff = 0xACL,
+    moneyOff = 0x490L,
+    playerGenderOff = 0x08L,
+    speciesMask = 0x7FF,
+    moveMask = 0x7FF,
+    ppMask = 0x7F,
+    heldItemMask = 0x3FF,
+    battleTypeFlags = 0x0200006CL,
+    battlersCount = 0x02000024L,
+    battlerPartyIndexes = 0x020000E4L,
+    battlerPositions = 0x02000064L,
+    battleMons = 0x02000B88L,
+    battleMonLayout = GEN3_EVOLVED_BATTLE_MON,
+    actionCursor = 0x02020B34L,
+    moveCursor = 0x02020620L,
+    battlerControllerFuncs = 0x03002F14L,
+    handleInputChooseAction = 0x08065A81L,
+    handleInputChooseMove = 0x080645E1L,
+    handleInputChooseTarget = 0x08063179L,
+    completeWhenChoseItem = 0x080619E5L,
+    waitForMonSelection = 0x080618FDL,
+    partyMenu = 0x0202456CL,
+    eggSpecies = 1573,
+    monIconTable = 0x089FA58CL, // gSpeciesInfo[0].iconSprite
+    monIconStride = 0x108,
+    monIconPaletteIndices = 0x089FA5AEL, // gSpeciesInfo[0].iconPalIndex
+    monPalIdxStride = 0x108,
+    monPalIdxMask = 0x07,
+    monIconPaletteTable = 0x0847B644L,
+    itemIconTable = 0x089DFC80L, // gItemsInfo[0].icon
+    itemIconStride = 0x30,
+    itemPalCompressed = false,
+    itemDescs = ItemDescTable(0x089DFC70L, 0x30, -8, count = 884),
+)
+
 // ---- gamedata/gen3/hacks/rowe.toml ----
 
 // R.O.W.E. v2.1.9.1 Experimental (BPEE, 32 MB, BelialClover's own pokeemerald fork - no expansion;
@@ -7878,6 +7953,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "rhythm" -> NATIVE_RHYTHM
     "rhythm_v1_6_0" -> NATIVE_RHYTHM_V1_6_0
     "rhythm_v1_7_1" -> NATIVE_RHYTHM_V1_7_1
+    "rougerogue" -> NATIVE_ROUGEROGUE
     "rowe" -> NATIVE_ROWE
     "royal_sapphire" -> NATIVE_ROYAL_SAPPHIRE
     "emerald_seaglass" -> NATIVE_EMERALD_SEAGLASS
@@ -8046,6 +8122,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "rhythm",
     "rhythm_v1_6_0",
     "rhythm_v1_7_1",
+    "rougerogue",
     "rowe",
     "royal_sapphire",
     "emerald_seaglass",

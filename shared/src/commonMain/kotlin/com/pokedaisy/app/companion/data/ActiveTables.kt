@@ -52,6 +52,8 @@ enum class GameKind { FIRERED, EMERALD, UNBOUND, GAIA, RADICAL_RED, ODYSSEY, HEA
     HOMESTEAD,
     /** Pokémon Super Emerald (expansion 1.18.0): its names read from its ROM ([SUPER_EMERALD_ROM_TEXT]). */
     SUPER_EMERALD,
+    /** Pokémon RougeRogue (expansion 1.16.4, a battle-only roguelike): its names read from its ROM ([ROUGEROGUE_ROM_TEXT]). */
+    ROUGEROGUE,
     /** A pokeemerald-expansion hack with no config of its own, read by itself ([ExpansionAuto]): its names from its ROM. */
     EXPANSION }
 
@@ -412,7 +414,7 @@ val runningLightPlatinumB: Boolean get() = runningEmeraldHack === hackTextLightP
 
 internal val GameKind?.usesMappedExpansion: Boolean
     get() = this == GameKind.CRESTFALL || this == GameKind.PETALBURG_DYNASTY || this == GameKind.EXPANSION || this == GameKind.JOURNEY || this == GameKind.HOMESTEAD ||
-        this == GameKind.SUPER_EMERALD ||
+        this == GameKind.SUPER_EMERALD || this == GameKind.ROUGEROGUE ||
         (this == GameKind.HEART_AND_SOUL && activeNativeConfig === NATIVE_HEART_AND_SOUL_DE)
 
 internal val mappedExpansionText: HackText? get() = emeraldHack?.takeIf { activeGame.usesMappedExpansion }
@@ -1223,6 +1225,7 @@ fun GameKind.displayName(): String = when (this) {
     GameKind.JOURNEY -> "Pokémon Journey"
     GameKind.HOMESTEAD -> "Pokémon Homestead"
     GameKind.SUPER_EMERALD -> "Pokémon Super Emerald"
+    GameKind.ROUGEROGUE -> "Pokémon RougeRogue"
     GameKind.EXPANSION -> "ROM hack"
     GameKind.PETALBURG_DYNASTY -> "Pokémon Petalburg Dynasty"
     GameKind.WISHES -> "Pokémon Wishes of Tomorrow"

@@ -260,6 +260,7 @@ object GameTitleCatalog {
         TelemetrySampler.JOURNEY_V1_0_4_SHA1 to "Pokémon Journey",
         TelemetrySampler.HOMESTEAD_V1_0_1_SHA1 to "Pokémon Homestead",
         TelemetrySampler.SUPER_EMERALD_V1_8_SHA1 to "Pokémon Super Emerald",
+        TelemetrySampler.ROUGEROGUE_V1_0_2_SHA1 to "Pokémon RougeRogue",
         TelemetrySampler.MERCURY_DE_B28_SHA1 to "Pokémon Mercury",
         "9c0100b78a76b1e71a14571239ff369cd8a6aeea" to "Pokémon Petalburg Dynasty",
         "0d2e71cb8302567d4bade87ffe4e75b67daedbbd" to "Pokémon Petalburg Dynasty",

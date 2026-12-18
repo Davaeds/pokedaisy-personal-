@@ -172,6 +172,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Mercury | DE Beta 28 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Homestead | 1.0.1 ¹⁰⁵ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Super Emerald | 1.8 ¹²³ | ✅ ¹²³ | ✅ ¹²³ | ✅ ¹²³ | ✅ ¹²³ | — | ✅ ¹²⁸ | — | ✅ ¹²³ | ◐ ¹²³ | — | ✅ ¹²⁸ | — | — | — | — | — | — | — |
+| RougeRogue | 1.0.2 ¹²⁹ | n/a ¹²⁹ | ✅ ¹²⁹ | ✅ ¹²⁹ | ✅ ¹²⁹ | n/a ¹²⁹ | n/a ¹²⁹ | — | n/a ¹²⁹ | n/a | n/a ¹²⁹ | n/a ¹²⁹ | — | — | — | — | — | — | — |
 | Unknown FireRed / Emerald hacks edited in place | any (proven by code) | ◐ ³⁰ | ◐ ³⁰ | ◐ ³⁰ | ◐ ³⁰ | — | — | — | ◐ ³⁰ | ◐ ³⁰ | — | — | — | — | — | — | — | — ³⁶ | — |
 
 1. Yellow's and Crystal's battle controls steer from the cursor they read off the screen (`readGen1BattleInput`,
@@ -2578,3 +2579,19 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     the save there. Left out: the Battle Frontier and Southern Island (not visited in either save), Super Emerald's Johto
     and Sinnoh (sections past 0x100 its names don't cover yet) and Platinum Emerald's two regions past 0x100 (they land
     on spots picked by the cursor). No bag USE / GIVE / TAKE, Repels or BIKE / ROD.
+129. RougeRogue v1.0.2 (`NATIVE_ROUGEROGUE`, `GameKind.ROUGEROGUE`, 2026-12-18; DigiThorn's, the author's xdelta over English
+    Emerald): pokeemerald-expansion 1.16.4 (32 MB BPEE, gcc), on Homestead's path: its names read from the ROM
+    (`ROUGEROGUE_ROM_TEXT`: its GF ROM header's species, moves and items), every RAM global from
+    its own code (`EngineSites`, each one unanimous), the save key, bag and money as `ExpansionAuto` settles them. Not Emerald
+    Rogue's engine. A battle-only roguelike: no overworld, waves of battles (wild, trainers, doubles once a lure is won) with a
+    reward and shop screen between them, so EXPAND, the field reads, field items, FLY, WILD ENCOUNTERS and PC anywhere have
+    nothing to act on (n/a). No save of its own existed (Crestfall's and Homestead's reset it, Heart and Soul's reads as corrupted), so a new
+    run was played headless (a Phantump, a Skwovet caught in wave 3) and saved with its pause menu's SAVE PROGRESS (it saves
+    as the wave ends); `rougerogue_trainer` boots that save into wave 5's trainer battle. Battle input, each checked headless
+    on that run: the action / move cursors (0x02020B34 / 0x02020620) walked by the D-pad and written (2 + A opened the party,
+    move cell 1 + A used the second move, its PP 15 to 14); the controller funcs (0x03002F14) read live at the action menu, the
+    moves, the bag (wave 3's wild battle: a trainer battle refuses the bag), the party and the target screen (a double
+    battle, B going back to the moves); the POKéMON switch on gPartyMenu 0x0202456C (Emerald's list: DOWN 0 to 1, A, SHIFT,
+    gBattlerPartyIndexes[0] 0 to 1 and the second Pokémon sent out). Its bag is Emerald's, holding the run's Poké Balls (the
+    battle bag's count, 10 in wave 3, read the same); the other rewards are held items. No place name: every battle stands
+    on one map whose section is LITTLEROOT TOWN, a name the game never shows, so the Poller leaves it out. No DEX, GUIDE or map.

@@ -362,6 +362,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Mercury                        | DE Beta 28                 |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Homestead                      | 1.0.1                      |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Super Emerald                  | 1.8                        |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
+| RougeRogue                     | 1.0.2                      |  ✅   | ✅  |   ◐    |  —  |   —     |   —   |
 | Dreamstone Mysteries           | the one release            |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Emerald Ex                     | 1.0.5                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Monomyth                       | 1.0, 1.1, 1.2              |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
@@ -387,7 +388,7 @@ seed: the companion reads the randomized types, moves, teams, wild Pokémon and 
 out the gift and legendary Pokémon it can't know. Monomyth's natures are its own: the summary names them, and they change no stat.
 With Wishes of Tomorrow's randomizer on, the guide and the Pokédex's AREA show the wild Pokémon your save meets.
 The Crestfall, Petalburg Dynasty, Mercury, Homestead, Generation 3 Evolved 1.0.0 and German Heart and Soul, Quetzal and SoulGold builds
-listed above show live battle information. Use the game's controls to choose commands. Heart and Soul Legends M8.1b reads
+listed above show live battle information. Use the game's controls to choose commands. RougeRogue is all battles: the companion follows each wave, and its battle buttons and POKéMON switch work there. Heart and Soul Legends M8.1b reads
 the party, bag and place names. The German Heart and Soul, Quetzal and SoulGold builds and Generation 3 Evolved 1.0.0 can open the game's PC.
 The guides were written from each game's own data and may contain mistakes.
 

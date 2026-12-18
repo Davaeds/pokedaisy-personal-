@@ -643,6 +643,7 @@ class TelemetrySampler {
                     GameKind.JOURNEY -> if (nativeCfg === NATIVE_JOURNEY_V1_0_4) JOURNEY_V1_0_4_ROM_TEXT else JOURNEY_ROM_TEXT
                     GameKind.HOMESTEAD -> HOMESTEAD_ROM_TEXT
                     GameKind.SUPER_EMERALD -> SUPER_EMERALD_ROM_TEXT
+                    GameKind.ROUGEROGUE -> ROUGEROGUE_ROM_TEXT
                     GameKind.HEART_AND_SOUL -> HEART_AND_SOUL_DE_ROM_TEXT
                     GameKind.EXPANSION -> auto?.rom?.text()
                     else -> if (nativeCfg === NATIVE_PETALBURG_DYNASTY_V1_9_1) PETALBURG_DYNASTY_V1_9_1_ROM_TEXT else PETALBURG_DYNASTY_ROM_TEXT
@@ -698,7 +699,8 @@ class TelemetrySampler {
             }
             lastError = null
             if (autoOn) checkExpansionAuto(telemetry)
-            val locationName = mappedText?.mapSecs?.get(telemetry.regionMapSectionId)?.takeIf { telemetry.mapWidth > 0 }
+            // RougeRogue's battles all stand on one map (LITTLEROOT TOWN's section), a place the game never names: none shown.
+            val locationName = mappedText?.mapSecs?.get(telemetry.regionMapSectionId)?.takeIf { telemetry.mapWidth > 0 && activeGame != GameKind.ROUGEROGUE }
             return buildSnapshotView(if (locationName == null) telemetry else telemetry.copy(mapSecName = locationName))
         } catch (e: TelemetryDecodeException) {
             lastError = e.message
@@ -1005,6 +1007,8 @@ class TelemetrySampler {
                 CRESTFALL_V2_1_0_SHA1 -> { kind = GameKind.CRESTFALL; nativeCfg = NATIVE_CRESTFALL_V2_1_0 }
                 HOMESTEAD_V1_0_1_SHA1 -> { kind = GameKind.HOMESTEAD; nativeCfg = NATIVE_HOMESTEAD }
                 SUPER_EMERALD_V1_8_SHA1 -> { kind = GameKind.SUPER_EMERALD; nativeCfg = NATIVE_SUPER_EMERALD }
+                // Its battle cursors: a written cell + A checked headless (gamedata/gen3/hacks/rougerogue.toml).
+                ROUGEROGUE_V1_0_2_SHA1 -> { kind = GameKind.ROUGEROGUE; nativeCfg = NATIVE_ROUGEROGUE; ramVerified = true }
                 PETALBURG_DYNASTY_V1_11_1_SHA1 -> { kind = GameKind.PETALBURG_DYNASTY; nativeCfg = NATIVE_PETALBURG_DYNASTY }
                 PETALBURG_DYNASTY_V1_9_1_SHA1 -> { kind = GameKind.PETALBURG_DYNASTY; nativeCfg = NATIVE_PETALBURG_DYNASTY_V1_9_1 }
                 WISHES_OF_TOMORROW_V1_2_6_SHA1 -> { kind = GameKind.WISHES; nativeCfg = NATIVE_WISHES }
@@ -1798,6 +1802,8 @@ class TelemetrySampler {
         const val HOMESTEAD_V1_0_1_SHA1 = "3d2693078b404c5e73468f38b80224d33b244c7c"
         // Pokémon Super Emerald v1.8 (the author's BPS over Emerald): pokeemerald-expansion 1.18.0, 32 MB BPEE.
         const val SUPER_EMERALD_V1_8_SHA1 = "9c0715a0958de697bcb12a052bc6adb244fccf39"
+        // Pokémon RougeRogue v1.0.2 (DigiThorn; the xdelta over Emerald): pokeemerald-expansion 1.16.4, 32 MB BPEE.
+        const val ROUGEROGUE_V1_0_2_SHA1 = "1b9d105a039b942d99a9ee0012d830f6fd425b89"
 
         // Pokémon Oops All Eevees! v1.3.2 Alpha (the author's BPS over FireRed 1.0): Kanto on CFRU, 32 MB.
         const val OOPS_ALL_EEVEES_V1_3_2_SHA1 = "4234507f92101a322aa5c0518a6aa1f1fe807832"
@@ -2099,7 +2105,7 @@ class TelemetrySampler {
             LETS_GO_PIKACHU_UNVERSIONED_SHA1, LETS_GO_PIKACHU_TRANSLATION_ONLY_UNVERSIONED_SHA1, CLOVER_V1_3_3_SHA1,
             ELYSIUM_V2_5_0_A_SHA1, ELYSIUM_V2_5_0_B_SHA1, CRYSTAL_ADVANCE_REDUX_22_11_25_UNVERSIONED_SHA1, RHYTHM_V1_4_0_SHA1, RHYTHM_V1_6_0_SHA1, RHYTHM_V1_7_1_SHA1, OOPS_ALL_EEVEES_V1_3_2_SHA1, SUPER_DARK_WORSHIP_V2_0_3_EN_SHA1,
             FRLG_PLUS_V1_5_1_SHA1, AZOTH_BETA_33_EN_SHA1, AZOTH_BETA_32_EN_SHA1,
-            GEN3_EVOLVED_V1_0_0_SHA1, GEN3_EVOLVED_V1_0_22_SHA1, GEN3_EVOLVED_V1_0_17_SHA1, GEN3_EVOLVED_V1_0_26_SHA1, GEN3_EVOLVED_V1_1_6_SHA1, GEN3_EVOLVED_V1_1_7_SHA1, JOURNEY_V1_0_3_SHA1, JOURNEY_V1_0_4_SHA1, HOMESTEAD_V1_0_1_SHA1, SUPER_EMERALD_V1_8_SHA1,
+            GEN3_EVOLVED_V1_0_0_SHA1, GEN3_EVOLVED_V1_0_22_SHA1, GEN3_EVOLVED_V1_0_17_SHA1, GEN3_EVOLVED_V1_0_26_SHA1, GEN3_EVOLVED_V1_1_6_SHA1, GEN3_EVOLVED_V1_1_7_SHA1, JOURNEY_V1_0_3_SHA1, JOURNEY_V1_0_4_SHA1, HOMESTEAD_V1_0_1_SHA1, SUPER_EMERALD_V1_8_SHA1, ROUGEROGUE_V1_0_2_SHA1,
             LETS_GO_EEVEE_UNVERSIONED_SHA1, LETS_GO_EEVEE_TRANSLATION_ONLY_UNVERSIONED_SHA1,
             ELITE_REDUX_V2_65_3B_SHA1, ELITE_REDUX_V2_65_4_1B_SHA1, ELITE_REDUX_V2_65_5_2B_SHA1, TEAM_ROCKET_DRAGONSDEN_V1_5_SHA1,
             TEAM_ROCKET_2026_V3_0_9_ES_SHA1, TEAM_ROCKET_2026_V3_1_ES_SHA1,

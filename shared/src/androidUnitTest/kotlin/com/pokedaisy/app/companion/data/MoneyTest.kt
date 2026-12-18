@@ -113,6 +113,9 @@ class MoneyTest {
         assertEquals(185092L, money("super_emerald", NATIVE_SUPER_EMERALD))   // retail Emerald's save, loaded in it
         // Petalburg Dynasty v1.9.1's new game (its LEADER CARD): SaveBlock1 +0x490 XOR SaveBlock2 +0xAC.
         assertEquals(3750L, money("petalburg_dynasty_v1_9_1", NATIVE_PETALBURG_DYNASTY_V1_9_1))
+        // RougeRogue's run: its battle screen and pause menu show 1000 (SaveBlock1 +0x490 XOR SaveBlock2 +0xAC).
+        assertEquals(1000L, money("rougerogue_trainer", NATIVE_ROUGEROGUE))
+        assertEquals(1000L, money("rougerogue", NATIVE_ROUGEROGUE))
         // Dreamstone Mysteries' new game (its save screen and START menu): SaveBlock1 +0x490 XOR SaveBlock2 +0xAC.
         assertEquals(3000L, money("dreamstone", NATIVE_DREAMSTONE))
         // Ghost Grey's 1.0.3 save in each build (its trainer card: ₽163300).

@@ -119,6 +119,14 @@ internal val SUPER_EMERALD_ROM_TEXT = MappedExpansionText(
     movesBase = 0x089717C4L, moveStride = 0x40, moveCount = 848,
     itemsBase = 0x0893CED8L, itemCount = 887, sectionsBase = 0x08F6A0FCL, sectionCount = 209,
 )
+// Pokémon RougeRogue v1.0.2 (expansion 1.16.4): its GF ROM header's tables and gRegionMapEntries' 209 places (ExpansionAuto
+// read the same; checked against the game's own screens in RougeRogueDecodeTest). Its battles all sit on one map whose
+// section is LITTLEROOT TOWN, a name the game never shows, so the Poller leaves the place out for it.
+internal val ROUGEROGUE_ROM_TEXT = MappedExpansionText(
+    speciesBase = 0x089FA524L, speciesCount = 1573,
+    movesBase = 0x089EA65CL, moveStride = 0x44, moveCount = 848,
+    itemsBase = 0x089DFC5CL, itemCount = 884, sectionsBase = 0x08D67710L, sectionCount = 209,
+)
 internal val PETALBURG_DYNASTY_ROM_TEXT = MappedExpansionText(
     speciesBase = 0x0874BC34L, speciesCount = 1574,
     movesBase = 0x0872AFACL, moveStride = 0x44, moveCount = 849,

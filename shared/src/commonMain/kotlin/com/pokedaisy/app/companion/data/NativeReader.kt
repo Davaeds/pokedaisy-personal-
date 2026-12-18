@@ -1362,7 +1362,7 @@ private fun Mon.withNativeGender(raw: ByteArray, off: Int, layout: PartyMonLayou
         GameKind.MONOMYTH -> genderRatiosMonomyth
         GameKind.DREAMSTONE -> genderRatiosDreamstone
         GameKind.EMERALD_EX -> genderRatiosEmeraldEx
-        GameKind.CRESTFALL, GameKind.PETALBURG_DYNASTY, GameKind.EXPANSION, GameKind.JOURNEY, GameKind.HOMESTEAD, GameKind.SUPER_EMERALD -> mappedExpansionText?.genderRatios ?: return this
+        GameKind.CRESTFALL, GameKind.PETALBURG_DYNASTY, GameKind.EXPANSION, GameKind.JOURNEY, GameKind.HOMESTEAD, GameKind.SUPER_EMERALD, GameKind.ROUGEROGUE -> mappedExpansionText?.genderRatios ?: return this
         else -> return this
     }
     // BoxPokemon +0x13 flags byte (isBadEgg:1, hasSpecies:1, isEgg:1): an egg

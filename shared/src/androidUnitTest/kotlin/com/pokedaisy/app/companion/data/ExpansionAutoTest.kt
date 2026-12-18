@@ -19,6 +19,7 @@ class ExpansionAutoTest {
     private val evolved = Game("Pokemon Generation 3 Evolved (v1.0.26).gba", "gen3_evolved_v1_0_26", NATIVE_GEN3_EVOLVED_V1_0_26, "gen3_evolved_v1_0_26_battle")
     private val crestfall = Game("Pokemon Crestfall (v2.1.0).gba", "crestfall", NATIVE_CRESTFALL_V2_1_0, "crestfall_battle")
     private val homestead = Game("Pokemon Homestead (v1.0.1).gba", "homestead_party", NATIVE_HOMESTEAD, "homestead_battle")
+    private val rougeRogue = Game("Pokemon RougeRogue (v1.0.2).gba", "rougerogue_trainer", NATIVE_ROUGEROGUE, "rougerogue_battle")
 
     private class Loaded(val bytes: ByteArray, val rom: ExpansionAuto.Rom?, val globals: Map<String, Long>)
 
@@ -103,6 +104,7 @@ class ExpansionAutoTest {
     @Test fun generation3Evolved() = sameAsItsOwnConfig(evolved)
     @Test fun crestfall() = sameAsItsOwnConfig(crestfall)
     @Test fun homestead() = sameAsItsOwnConfig(homestead)
+    @Test fun rougeRogue() = sameAsItsOwnConfig(rougeRogue)
 
     /** Two games read with no config (Homestead and Crestfall 2.1.0, both mapped since, kept as second shapes): their
      * tables are found, and every global a config needs. */
