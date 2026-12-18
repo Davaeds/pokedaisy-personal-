@@ -31,7 +31,7 @@ Any GBA, Game Boy or DS game plays in PokeDaisy. "Supported" is about the compan
 - Pokémon Gold and Silver: the USA / Europe releases and the German, French, Italian and Spanish ones (Goldene Edition and Silberne Edition, Version Or and Version Argent, Versione Oro and Versione Argento, Edición Oro and Edición Plata), drawn in the game's own look. A German, French, Italian or Spanish copy shows its own names and Pokédex text.
 - Pokémon Crystal: the USA release, the USA / Europe revision 1, the Australian one and the German, French, Italian and Spanish ones (Kristall, Version Cristal, Versione Cristallo, Edición Cristal), drawn in the game's own look. A German, French, Italian or Spanish copy shows its own names and Pokédex text.
 - Pokémon Crystal Legacy: version 1.3.1, drawn in the game's own look, with its own moves, items, trainers, wild Pokémon, coloured party icons and maps. Make it from your Crystal (the USA release or revision 1) with `PATCH A ROM` and the release's matching patch. A save from the original Crystal starts, but its bag comes out wrong, so start a new game.
-- Pokémon Ambrosia: version 3.2.1, built on Crystal with 253 Pokémon of its own choosing, drawn in the game's own look, with its own Pokédex, moves, items, types and maps, and its walking Pokémon as the party's icons. Its release is an IPS patch for your Crystal (the USA release or revision 1), which `PATCH A ROM` doesn't read: patch it with another tool first. Start a new game: a save from the original Crystal doesn't load correctly in it.
+- Pokémon Ambrosia: versions 3.2.0 and 3.2.1, built on Crystal with 253 Pokémon of its own choosing, drawn in the game's own look, with its own Pokédex, moves, items, types and maps, and its walking Pokémon as the party's icons. Its release is an IPS patch for your Crystal (the USA release or revision 1), which `PATCH A ROM` doesn't read: patch it with another tool first. Start a new game: a save from the original Crystal doesn't load correctly in it. A 3.2.0 save keeps working when you move to 3.2.1.
 - Pokémon Crystal Clear, the open world hack of Crystal: versions 2.5.11 and 2.6.0, each in its Standard Colors and its Color Filter build, drawn in the game's own look.
 - Pokémon Prism, built on Crystal with regions of its own: version 0.95 build 254 (Hotfix 5), drawn in the game's own look, with its own Pokédex.
 - Polished Crystal: versions 3.2.0 to 3.2.3, each in its normal and its faithful build (and their debug builds), drawn in the game's own look, with its own Pokédex. The faithful builds keep the original types and moves, and the companion shows them that way.
@@ -133,6 +133,7 @@ They play from a decrypted `.3ds`, `.cci` or `.cxi` dump of your own cart. The c
 | Pokémon Petalburg Dynasty | 1.11.1 (party, bag, battle information and place names) |
 | Pokémon Mercury | DE Beta 28 (party, bag, battle information and place names) |
 | Pokémon Homestead | 1.0.1 (party, bag, battle information and place names) |
+| Pokémon Super Emerald | 1.8 (party, bag, battle information, battle buttons, place names and EXPAND; a save from Emerald loads in it) |
 | Pokémon Heart and Soul Legends | M9.16, M9.17f (party, bag, map and EXPAND; battles not yet) |
 | Pokémon Heart and Soul Legends | M8.1b (party, bag and place names) |
 | Pokémon Dreamstone Mysteries | its one release (the game shows no version) |

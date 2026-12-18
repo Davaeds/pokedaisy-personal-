@@ -65,6 +65,9 @@ class BattleCursorTest {
             "gen3_evolved_v1_1_7_battle" to NATIVE_GEN3_EVOLVED_V1_1_7,
             "journey_battle" to NATIVE_JOURNEY,
             "journey_v1_0_4_battle" to NATIVE_JOURNEY_V1_0_4,
+            // Super Emerald: RIGHT / DOWN / LEFT walk 0 -> 1 -> 3 -> 2, a written 2 + A opens the party, a written move 2 + A
+            // spent that move's PP (headless, 2026-12-18).
+            "super_emerald_battle" to NATIVE_SUPER_EMERALD,
             "dreamstone_battle" to NATIVE_DREAMSTONE, "dreamstone_trainer" to NATIVE_DREAMSTONE,
             "monomyth_battle" to NATIVE_MONOMYTH, "monomyth_trainer" to NATIVE_MONOMYTH,
             "monomyth_v1_1_battle" to NATIVE_MONOMYTH_V1_1, "monomyth_v1_1_trainer" to NATIVE_MONOMYTH_V1_1,

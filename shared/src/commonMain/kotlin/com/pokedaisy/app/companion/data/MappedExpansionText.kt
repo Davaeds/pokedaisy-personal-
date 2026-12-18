@@ -112,6 +112,13 @@ internal val HOMESTEAD_ROM_TEXT = MappedExpansionText(
     movesBase = 0x086E9904L, moveStride = 0x44, moveCount = 848,
     itemsBase = 0x086BB404L, itemCount = 876, sectionsBase = 0x08CBE870L, sectionCount = 210,
 )
+// Pokémon Super Emerald v1.8 (expansion 1.18.0): its GF ROM header's tables (Homestead's record sizes) and gRegionMapEntries'
+// 209 places (checked against the game's own screens in SuperEmeraldDecodeTest).
+internal val SUPER_EMERALD_ROM_TEXT = MappedExpansionText(
+    speciesBase = 0x089938F0L, speciesCount = 1573,
+    movesBase = 0x089717C4L, moveStride = 0x40, moveCount = 848,
+    itemsBase = 0x0893CED8L, itemCount = 887, sectionsBase = 0x08F6A0FCL, sectionCount = 209,
+)
 internal val PETALBURG_DYNASTY_ROM_TEXT = MappedExpansionText(
     speciesBase = 0x0874BC34L, speciesCount = 1574,
     movesBase = 0x0872AFACL, moveStride = 0x44, moveCount = 849,

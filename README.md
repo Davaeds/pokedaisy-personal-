@@ -251,7 +251,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Crystal (GBC)                  | DE (Kristall)              |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Crystal (GBC)                  | FR / IT / ES (Version Cristal, Versione Cristallo, Edición Cristal) |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Crystal Legacy (GBC)           | 1.3.1                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ✅   |
-| Ambrosia (GBC)                 | 3.2.1                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
+| Ambrosia (GBC)                 | 3.2.0, 3.2.1               |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Crystal Clear (GBC)            | 2.5.11, 2.6.0 (4 builds)   |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Prism (GBC)                    | 0.95 build 254             |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Polished Crystal (GBC)         | 3.2.0-3.2.3 (16 builds)    |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
@@ -361,6 +361,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Petalburg Dynasty              | 1.11.1                     |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Mercury                        | DE Beta 28                 |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Homestead                      | 1.0.1                      |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
+| Super Emerald                  | 1.8                        |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Dreamstone Mysteries           | the one release            |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Emerald Ex                     | 1.0.5                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Monomyth                       | 1.0, 1.1, 1.2              |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |

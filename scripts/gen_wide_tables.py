@@ -443,6 +443,18 @@ HACKS = [
              CAMERA_OFFSET=0x0300151C, OBJECT_EVENTS=0x02001F1C, SPRITES=0x0203CDEC, COORD_OFFSET=0x0203C916,
              COORD_OFFSET_Y=0x0203C914, SPRITE_ORDER=0x0203CDA8, GMAIN=0x03006798, CONTROLS_LOCKED=0x030018FC,
              PRIMARY_OVERRIDE=640, LAYOUT_VERSIONED=2)),
+    # Super Emerald v1.8: expansion 1.18.0 on Emerald's maps and save layout (find_wide_addrs.py on its save, two steps up and
+    # left of where it stands on Route 114; PAN_OFF 12), gMapGroups through the current map's header (Route 114, 0.29), the
+    # objects by find_wide_objects.py (5 of 6 live objects agree; SaveBlock1's templates Emerald's 0xC70, vars 0x14B8 from its
+    # GF ROM header), the controls lock the byte UnlockPlayerFieldControls / ArePlayerFieldControlsLocked share. Its
+    # metatiles are triple-layer (24 bytes, all three BGs each): a 16-byte read drew the wrong ones.
+    dict(name="Super Emerald v1.8", sha1="9c0715a0958de697bcb12a052bc6adb244fccf39", family="EX", save="super_emerald",
+         boot_file="super_emerald.txt", script=0x0821084C, script_ram=0x0203F400, a=dict(
+             VMAP=0x03002498, MAP_HEADER=0x02001BB0, MAP_GROUPS=0x09541624, SAVE_BLOCK1_PTR=0x0300515C,
+             CAMERA_OFFSET=0x03001268, OBJECT_EVENTS=0x0200169C, SPRITES=0x02038670, COORD_OFFSET=0x020380EC,
+             COORD_OFFSET_Y=0x020380EE, SPRITE_ORDER=0x020380AC, GMAIN=0x03006658, CONTROLS_LOCKED=0x03001658,
+             PAN_OFF=12, METATILE_SIZE=24, OBJ_GFX_INFO=0x085F9C54, OBJ_PALETTES=0x085EC8FC, OBJ_FACING=0x085E9854, ELEVATION_PRIO=0x085E9A2C,
+             SPRITE_PAL_TAGS=0x030017C0, OBJ_GFX_VAR_FROM=0xF0, SB1_OFFSETS=0xC70 | 0x14B8 << 16)),
     # Wishes of Tomorrow 1.2.6: expansion 1.15.3 (find_wide_addrs.py on its own new game, two steps up and left of its
     # bedroom door; PAN_OFF 12 like Generation 3 Evolved), gMapGroups through the current map's header, the controls lock
     # the byte its ScriptContext_SetupScript sets (find_wide_objects.py's lock pair agrees). Far-off people not drawn

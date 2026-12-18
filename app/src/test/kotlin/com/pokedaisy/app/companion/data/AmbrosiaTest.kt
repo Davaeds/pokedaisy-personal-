@@ -13,7 +13,7 @@ import okio.Path.Companion.toOkioPath
 /**
  * Ambrosia v3.2.1 on its own save, a new game played headless (the ambrosia* fixtures' READMEs): Crystal's reader at its
  * addresses, over its own 253 species ids, moves, items, chart and places. The art, dex and field tests read the cart
- * (skipped without it).
+ * (skipped without it). Then v3.2.0 on its own save (`ambrosia_v320*`).
  */
 class AmbrosiaTest {
     private fun dump(fixture: String) = FixtureMemoryReader.load(fixture)
@@ -21,6 +21,12 @@ class AmbrosiaTest {
 
     private val ambrosia: ByteArray get() {
         val f = File(gbc, "Pokemon Ambrosia (v3.2.1).gbc")
+        assumeTrue("${f.name} not on this machine", f.isFile)
+        return f.readBytes()
+    }
+
+    private val ambrosia320: ByteArray get() {
+        val f = File(gbc, "Pokemon Ambrosia (v3.2.0).gbc")
         assumeTrue("${f.name} not on this machine", f.isFile)
         return f.readBytes()
     }
@@ -154,5 +160,87 @@ class AmbrosiaTest {
         assertEquals(listOf(EvoLink(10, 11, listOf(EvoReq.Level(20)))), e[10])
         assertTrue(e.values.flatten().none { EvoReq.Trade in it.reqs })
         assertEquals(1, GbLearnsets.levelUp(POKEDEX_AMBROSIA, 10, rom)!!.first().level)
+    }
+
+    // Ambrosia v3.2.0 on its own save, a new game played headless (the ambrosia_v320* fixtures' READMEs): 3.2.1's WRAM, so
+    // 3.2.1's reads; its own dex (EvosAttacksPointers) and icon (FollowerSpritePointers) tables.
+
+    private fun play320() {
+        activeGame = GameKind.AMBROSIA
+        activeGen2 = GEN2_AMBROSIA_V3_2_0
+    }
+
+    @Test
+    fun `3_2_0 - party, pockets, money and location`() {
+        play320()
+        val t = readGen2Telemetry(dump("ambrosia_v320"), GEN2_AMBROSIA_V3_2_0)
+        assertFalse(t.inBattle)
+        assertEquals(listOf("Charmander", "Mudkip", "Pikachu", "Eevee", "Gastly", "Drilbur"), t.party.map { speciesName(it.species) })
+        assertEquals(listOf(14, 12, 11, 10, 11, 13), t.party.map { it.level })
+        assertEquals(6000L, t.money)          // a new game's 3000 + the 3000 given
+        val names = t.items.map { itemName(it.itemId) }
+        assertTrue(names.toString(), names.containsAll(listOf("Potion", "Antidote", "Bicycle", "Poké Ball")))
+        assertEquals(10, t.items.first { itemName(it.itemId) == "Poké Ball" }.quantity)
+        assertEquals("New Bark Town", lookupLocation(t.regionMapSectionId).mapSecName)
+        assertEquals(6, t.pokedex!!.caught.size)
+    }
+
+    @Test
+    fun `3_2_0 - a wild battle and its menu`() {
+        play320()
+        val t = readGen2Telemetry(dump("ambrosia_v320_battle"), GEN2_AMBROSIA_V3_2_0)
+        assertTrue(t.inBattle)
+        assertEquals(false, t.isTrainerBattle)
+        assertEquals("Charmander", speciesName(t.battleMons[BATTLE_POS_PLAYER_LEFT].species))
+        assertEquals("Venipede", speciesName(t.battleMons[BATTLE_POS_OPPONENT_LEFT].species))
+        assertEquals(5, t.battleMons[BATTLE_POS_OPPONENT_LEFT].level)
+        assertEquals(BATTLE_INPUT_ACTION_SELECT to 0, readGen2BattleInput(dump("ambrosia_v320_battle"), GEN2_AMBROSIA_V3_2_0))
+        assertEquals(BATTLE_INPUT_NONE to -1, readGen2BattleInput(dump("ambrosia_v320"), GEN2_AMBROSIA_V3_2_0))
+    }
+
+    @Test
+    fun `3_2_0 - the field calls, the shiny and gender code and the game options are 3_2_1's`() {
+        val rom = ambrosia320
+        play320()
+        val read = { off: Long, len: Int -> if (off + len <= rom.size) rom.copyOfRange(off.toInt(), (off + len).toInt()) else null }
+        assertTrue(GbField.Ambrosia.codeMatches(read))
+        assertTrue(GbField.Ambrosia.hatchMatches(read))
+        fun at(off: Int, hex: String) = assertEquals(hex, rom.copyOfRange(off, off + hex.length / 2).joinToString("") { "%02x".format(it) })
+        at(0x8A10, "7ee62028142ae60ffe0d2804fe0c20097ee6f0fef0200237c9")
+        at(0x50827, "7e2fe610cb3787472ae6018787b0477e2fe601878787b0cb37")
+        val f = GbGamePatches.find(rom)!!
+        assertTrue(f.text != null && f.beep != null && f.poison != null && f.exp != null && f.fish != null)
+        assertTrue(f.run == null && f.cap == null && f.hm == null && f.catchAll == null)
+    }
+
+    @Test
+    fun `3_2_0 - art from its own follower table`() {
+        val rom = ambrosia320
+        val icons = Gen2Art.icons(rom, Gen2Art.AMBROSIA_V3_2_0)
+        assertEquals(254, icons.size)
+        for ((id, icon) in icons) assertTrue("$id is blank", icon.argb.any { it != 0 })
+        // 3.2.1's table (two bytes earlier) read in 3.2.0 starts mid-entry: no Charmander there.
+        val wrong = runCatching { Gen2Art.icons(rom, Gen2Art.AMBROSIA)[4]?.argb?.toList() }.getOrNull()
+        assertNotEquals(icons.getValue(4).argb.toList(), wrong)
+        val out = File("build/gen2-art-ambrosia-320")
+        out.deleteRecursively()
+        val wrote = Gen2Art.extractTo(rom, out.toOkioPath())
+        for (map in Gen2Art.AMBROSIA_TOWN_MAPS) assertTrue(map, "regionmap/$map.png" in wrote)
+    }
+
+    @Test
+    fun `3_2_0 - dex pages and EvosAttacks from the cart`() {
+        val rom = ambrosia320
+        play320()
+        val t = GEN2_DEX_AMBROSIA_V3_2_0
+        Gen1Dex.rom = rom
+        val page = Gen2Dex.entry(t, 10)
+        assertTrue(page.toString(), page != null && page.category.contains("Centipede", ignoreCase = true))
+        assertTrue("no front picture", Gen2Dex.frontPixels(t, 10) != null)
+        val e = GbLearnsets.evolutions(POKEDEX_AMBROSIA_V3_2_0, rom)!!
+        assertEquals(listOf(EvoLink(4, 5, listOf(EvoReq.Level(16)))), e[4])
+        assertEquals(listOf(EvoLink(10, 11, listOf(EvoReq.Level(20)))), e[10])
+        assertTrue(e.values.flatten().none { EvoReq.Trade in it.reqs })
+        assertEquals(1, GbLearnsets.levelUp(POKEDEX_AMBROSIA_V3_2_0, 10, rom)!!.first().level)
     }
 }

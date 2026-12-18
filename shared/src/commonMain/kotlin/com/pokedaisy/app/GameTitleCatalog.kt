@@ -256,6 +256,7 @@ object GameTitleCatalog {
         TelemetrySampler.JOURNEY_V1_0_3_SHA1 to "Pokémon Journey",
         TelemetrySampler.JOURNEY_V1_0_4_SHA1 to "Pokémon Journey",
         TelemetrySampler.HOMESTEAD_V1_0_1_SHA1 to "Pokémon Homestead",
+        TelemetrySampler.SUPER_EMERALD_V1_8_SHA1 to "Pokémon Super Emerald",
         TelemetrySampler.MERCURY_DE_B28_SHA1 to "Pokémon Mercury",
         "9c0100b78a76b1e71a14571239ff369cd8a6aeea" to "Pokémon Petalburg Dynasty",
         "60182b934d2e8eb3eef226a9bbc25e5df6becd4f" to "Pokémon Wishes of Tomorrow",
@@ -314,6 +315,7 @@ object GameTitleCatalog {
         "2ac87de42afc70ef6016805acb3b206644417f97" to "Pokémon Yellow Legacy",
         "74a6727e4406c35bc2d4f81347a5c5fdb8970663" to "Pokémon Crystal Legacy",
         "44a9b6063f2a18197d4aea662da3eab0612f3981" to "Pokémon Ambrosia",
+        "d4bec2e218b5f215e8be0cc026a730bc6dca56ba" to "Pokémon Ambrosia",   // v3.2.0
         // Polished Crystal 3.2.0 - 3.2.3: every official release build (normal, faithful, their debug builds).
         "6930b48af5844d373e3c9130f26d6dd1084cf4ed" to "Pokémon Polished Crystal",
         "beb8b38280af59e9ef84be12684a6ecf09021c9b" to "Pokémon Polished Crystal",

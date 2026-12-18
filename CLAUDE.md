@@ -1025,7 +1025,9 @@ is DRAGON. Crystal Legacy scales Chuck / Jasmine / Pryce by badges (`clScaledBos
 the release, but bank 0, WRAM and every table read sit at the tag's .sym addresses but FollowerSpritePointers (79:43E5) and TrainerGroups: check a
 new address in the release's bytes. Its own 253 species (dex number = id, EGG 0xFE: `Gen2Config.egg`), its followers' sprites as party icons,
 256 metatiles in EXPAND (`gbBlocks256`: its LoadMetatiles fixed the 128 wrap), TMs reusable, a 2 x 3 battle party grid with no
-CANCEL or cursor tile (`Gen2Config.partyGrid`, `GbPartySwitch.grid`) and a four-item SWITCH menu. No GUIDE, BOXES or bag USE (renumbered items). docs/DEVELOPMENT.md.
+CANCEL or cursor tile (`Gen2Config.partyGrid`, `GbPartySwitch.grid`) and a four-item SWITCH menu. No GUIDE, BOXES or bag USE (renumbered items).
+v3.2.0 (`GEN2_AMBROSIA_V3_2_0`): its tag builds it byte for byte and shares 3.2.1's WRAM and bank 0, so a new build is mostly ROMX
+moves: diff the two tags' .sym, then check each table the companion reads (`gen_gen2_tables.py ambrosia_v3_2_0 --base`). docs/DEVELOPMENT.md.
 **Gold / Silver (2026-10-15)**: `GameKind.GOLD` / `.SILVER` (`isGoldSilver`, both in `isGen2` with the Crystal family),
 `GEN2_GOLD` / `GEN2_SILVER` - pret/pokegold's RAM (wBattleMon / wCurOTMon / wCurBattleMon in bank 0), Crystal's structs, menus and
 look (the party menu and PACK are Crystal's colours, sampled headless), one table set (`gen_gen2_tables.py gold_silver`). Dex pages

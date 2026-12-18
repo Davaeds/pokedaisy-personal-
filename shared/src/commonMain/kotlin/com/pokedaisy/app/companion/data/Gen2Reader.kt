@@ -379,6 +379,12 @@ val GEN2_AMBROSIA = GEN2_CRYSTAL.copy(
 )
 
 /**
+ * Ambrosia v3.2.0, the release before: its tag builds it byte for byte, and its pokecrystal.sym has every WRAM and bank 0
+ * address of 3.2.1's tag (only ROMX moved), so this is [GEN2_AMBROSIA] with its own dex tables ([GEN2_DEX_AMBROSIA_V3_2_0]).
+ */
+val GEN2_AMBROSIA_V3_2_0 = GEN2_AMBROSIA.copy(pokedex = POKEDEX_AMBROSIA_V3_2_0)
+
+/**
  * Polished Crystal 3.2.0-3.2.3, the normal and the faithful builds (Rangi42's open-source Crystal hack): every RAM address
  * here is the same in all eight (their release .sym files agree), taken from them. Crystal's engine with its own data:
  * a 48-byte party_struct with three DV bytes, a personality and a form byte (gender bit 7, egg bit 6, the species'

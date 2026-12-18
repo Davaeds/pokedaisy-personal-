@@ -182,6 +182,7 @@ internal fun kitBuildNativeConfig(t: KitNode, base: NativeConfig?): NativeConfig
         bagPocketCount = t.int("bagPocketCount", b.bagPocketCount, null),
         encryptionKeyOff = t.long("encryptionKeyOff", b.encryptionKeyOff, null),
         bagCapacity16 = t.bool("bagCapacity16", b.bagCapacity16, null),
+        bagPocketStride = t.int("bagPocketStride", b.bagPocketStride, null),
         bagPocketOrder = t.pocketOrder("bagPocketOrder", b.bagPocketOrder, ::kitRefNativeConfigBagPocketOrder),
         monIconTable = t.long("monIconTable", b.monIconTable, null),
         monIconPaletteTable = t.long("monIconPaletteTable", b.monIconPaletteTable, null),
@@ -2075,6 +2076,7 @@ internal fun kitConfigField(c: NativeConfig, name: String): Any? = when (name) {
     "bagPocketCount" -> c.bagPocketCount
     "encryptionKeyOff" -> c.encryptionKeyOff
     "bagCapacity16" -> c.bagCapacity16
+    "bagPocketStride" -> c.bagPocketStride
     "bagPocketOrder" -> c.bagPocketOrder
     "monIconTable" -> c.monIconTable
     "monIconPaletteTable" -> c.monIconPaletteTable

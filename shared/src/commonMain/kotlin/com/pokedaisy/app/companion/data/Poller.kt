@@ -640,6 +640,7 @@ class TelemetrySampler {
                     GameKind.CRESTFALL -> if (nativeCfg === NATIVE_CRESTFALL_V2_1_0) CRESTFALL_V2_1_0_ROM_TEXT else CRESTFALL_ROM_TEXT
                     GameKind.JOURNEY -> if (nativeCfg === NATIVE_JOURNEY_V1_0_4) JOURNEY_V1_0_4_ROM_TEXT else JOURNEY_ROM_TEXT
                     GameKind.HOMESTEAD -> HOMESTEAD_ROM_TEXT
+                    GameKind.SUPER_EMERALD -> SUPER_EMERALD_ROM_TEXT
                     GameKind.HEART_AND_SOUL -> HEART_AND_SOUL_DE_ROM_TEXT
                     GameKind.EXPANSION -> auto?.rom?.text()
                     else -> PETALBURG_DYNASTY_ROM_TEXT
@@ -998,6 +999,7 @@ class TelemetrySampler {
                 CRESTFALL_V2_0_0_SHA1 -> { kind = GameKind.CRESTFALL; nativeCfg = NATIVE_CRESTFALL }
                 CRESTFALL_V2_1_0_SHA1 -> { kind = GameKind.CRESTFALL; nativeCfg = NATIVE_CRESTFALL_V2_1_0 }
                 HOMESTEAD_V1_0_1_SHA1 -> { kind = GameKind.HOMESTEAD; nativeCfg = NATIVE_HOMESTEAD }
+                SUPER_EMERALD_V1_8_SHA1 -> { kind = GameKind.SUPER_EMERALD; nativeCfg = NATIVE_SUPER_EMERALD }
                 PETALBURG_DYNASTY_V1_11_1_SHA1 -> { kind = GameKind.PETALBURG_DYNASTY; nativeCfg = NATIVE_PETALBURG_DYNASTY }
                 WISHES_OF_TOMORROW_V1_2_6_SHA1 -> { kind = GameKind.WISHES; nativeCfg = NATIVE_WISHES }
                 HNS_LEGENDS_M9_16_UNVERSIONED_SHA1 -> { kind = GameKind.HNS_LEGENDS; nativeCfg = NATIVE_HNS_LEGENDS }
@@ -1298,6 +1300,7 @@ class TelemetrySampler {
             GAME_BOY_SUPPORT && hash == BROWN_V6_0_1_SHA1 -> { kind = GameKind.BROWN; gen1Cfg = GEN1_BROWN_V601 }
             GAME_BOY_SUPPORT && hash == CRYSTAL_LEGACY_V1_3_1_SHA1 -> { kind = GameKind.CRYSTAL_LEGACY; gen2Cfg = GEN2_CRYSTAL_LEGACY }
             GAME_BOY_SUPPORT && hash == AMBROSIA_V3_2_1_SHA1 -> { kind = GameKind.AMBROSIA; gen2Cfg = GEN2_AMBROSIA }
+            GAME_BOY_SUPPORT && hash == AMBROSIA_V3_2_0_SHA1 -> { kind = GameKind.AMBROSIA; gen2Cfg = GEN2_AMBROSIA_V3_2_0 }
             GAME_BOY_SUPPORT && gen1ConfigFor(hash) != null -> { kind = GameKind.YELLOW; gen1Cfg = gen1ConfigFor(hash) }
             hash in CRYSTAL_SHA1S && GAME_BOY_SUPPORT -> { kind = GameKind.CRYSTAL; gen2Cfg = GEN2_CRYSTAL }
             GAME_BOY_SUPPORT && hash == CRYSTAL_DE_SHA1 -> { kind = GameKind.CRYSTAL; gen2Cfg = GEN2_CRYSTAL_DE }
@@ -1776,6 +1779,8 @@ class TelemetrySampler {
         const val JOURNEY_V1_0_4_SHA1 = "9367bb24f02149fa6107fc3dab5b78763a001ffd"
         // Pokémon Homestead v1.0.1: pokeemerald-expansion 1.16.3, 32 MB BPEE.
         const val HOMESTEAD_V1_0_1_SHA1 = "3d2693078b404c5e73468f38b80224d33b244c7c"
+        // Pokémon Super Emerald v1.8 (the author's BPS over Emerald): pokeemerald-expansion 1.18.0, 32 MB BPEE.
+        const val SUPER_EMERALD_V1_8_SHA1 = "9c0715a0958de697bcb12a052bc6adb244fccf39"
 
         // Pokémon Oops All Eevees! v1.3.2 Alpha (the author's BPS over FireRed 1.0): Kanto on CFRU, 32 MB.
         const val OOPS_ALL_EEVEES_V1_3_2_SHA1 = "4234507f92101a322aa5c0518a6aa1f1fe807832"
@@ -1910,6 +1915,8 @@ class TelemetrySampler {
         const val CRYSTAL_LEGACY_V1_3_1_SHA1 = "74a6727e4406c35bc2d4f81347a5c5fdb8970663"
         // Ambrosia v3.2.1 (AndrewC101/PokemonAmbrosia): the release IPS over either retail Crystal revision makes the same ROM.
         const val AMBROSIA_V3_2_1_SHA1 = "44a9b6063f2a18197d4aea662da3eab0612f3981"
+        // Ambrosia v3.2.0: the same, the release before (its tag v3.2.0 builds it byte for byte).
+        const val AMBROSIA_V3_2_0_SHA1 = "d4bec2e218b5f215e8be0cc026a730bc6dca56ba"
         const val PURE_BLUE_V2_7_6_SHA1 = "d419fe244fa17196f7df46ddab47c840e7573652"
         const val PURE_GREEN_V2_7_6_SHA1 = "fe4c63a67c8b28770916cc7b1788f9eeb04ccf02"
 
@@ -2017,7 +2024,7 @@ class TelemetrySampler {
         val SUPPORTED_GB_SHA1S = setOf(YELLOW_SHA1, YELLOW_GEN2_GRAPHICS_V1_1_SHA1, YELLOW_DE_SHA1, YELLOW_FR_SHA1, YELLOW_IT_SHA1, YELLOW_ES_SHA1, RED_SHA1, RED_GEN2_GRAPHICS_V2_0_SHA1, SHIN_RED_V1_25_0_SHA1, SHIN_BLUE_V1_25_0_SHA1, BLUE_SHA1,
             RED_DE_SHA1, BLUE_DE_SHA1, RED_FR_SHA1, BLUE_FR_SHA1, RED_IT_SHA1, BLUE_IT_SHA1, RED_ES_SHA1, BLUE_ES_SHA1) +
             CRYSTAL_SHA1S + CRYSTAL_DE_SHA1 + CRYSTAL_CLEAR_SHA1S + PRISM_V0_95_254_SHA1 + GOLD_SHA1 + SILVER_SHA1 + GOLD_DE_SHA1 + SILVER_DE_SHA1 + GEN2_EUROPE_SHA1S + POLISHED_CRYSTAL_SHA1S +
-            PURE_RED_V2_7_6_SHA1 + PURE_BLUE_V2_7_6_SHA1 + PURE_GREEN_V2_7_6_SHA1 + YELLOW_LEGACY_V1_0_10_SHA1 + CRYSTAL_LEGACY_V1_3_1_SHA1 + AMBROSIA_V3_2_1_SHA1 +
+            PURE_RED_V2_7_6_SHA1 + PURE_BLUE_V2_7_6_SHA1 + PURE_GREEN_V2_7_6_SHA1 + YELLOW_LEGACY_V1_0_10_SHA1 + CRYSTAL_LEGACY_V1_3_1_SHA1 + AMBROSIA_V3_2_1_SHA1 + AMBROSIA_V3_2_0_SHA1 +
             BROWN_V6_1_2_SHA1 + BROWN_V6_0_1_SHA1 + GREEN_LANDAR_V1_0_SHA1
 
         /**
@@ -2070,7 +2077,7 @@ class TelemetrySampler {
             LETS_GO_PIKACHU_UNVERSIONED_SHA1, LETS_GO_PIKACHU_TRANSLATION_ONLY_UNVERSIONED_SHA1, CLOVER_V1_3_3_SHA1,
             ELYSIUM_V2_5_0_A_SHA1, ELYSIUM_V2_5_0_B_SHA1, CRYSTAL_ADVANCE_REDUX_22_11_25_UNVERSIONED_SHA1, RHYTHM_V1_4_0_SHA1, RHYTHM_V1_6_0_SHA1, OOPS_ALL_EEVEES_V1_3_2_SHA1, SUPER_DARK_WORSHIP_V2_0_3_EN_SHA1,
             FRLG_PLUS_V1_5_1_SHA1, AZOTH_BETA_33_EN_SHA1,
-            GEN3_EVOLVED_V1_0_0_SHA1, GEN3_EVOLVED_V1_0_22_SHA1, GEN3_EVOLVED_V1_0_17_SHA1, GEN3_EVOLVED_V1_0_26_SHA1, GEN3_EVOLVED_V1_1_6_SHA1, GEN3_EVOLVED_V1_1_7_SHA1, JOURNEY_V1_0_3_SHA1, JOURNEY_V1_0_4_SHA1, HOMESTEAD_V1_0_1_SHA1,
+            GEN3_EVOLVED_V1_0_0_SHA1, GEN3_EVOLVED_V1_0_22_SHA1, GEN3_EVOLVED_V1_0_17_SHA1, GEN3_EVOLVED_V1_0_26_SHA1, GEN3_EVOLVED_V1_1_6_SHA1, GEN3_EVOLVED_V1_1_7_SHA1, JOURNEY_V1_0_3_SHA1, JOURNEY_V1_0_4_SHA1, HOMESTEAD_V1_0_1_SHA1, SUPER_EMERALD_V1_8_SHA1,
             LETS_GO_EEVEE_UNVERSIONED_SHA1, LETS_GO_EEVEE_TRANSLATION_ONLY_UNVERSIONED_SHA1,
             ELITE_REDUX_V2_65_3B_SHA1, ELITE_REDUX_V2_65_4_1B_SHA1, ELITE_REDUX_V2_65_5_2B_SHA1, TEAM_ROCKET_DRAGONSDEN_V1_5_SHA1,
             TEAM_ROCKET_2026_V3_0_9_ES_SHA1, TEAM_ROCKET_2026_V3_1_ES_SHA1,

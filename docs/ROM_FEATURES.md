@@ -29,7 +29,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Crystal (GBC) | DE (Kristall) | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶² ¹¹¹ ¹¹² ¹¹³ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | ✅ ⁵⁵ | — | — | ✅ ³⁶ | ◐ ¹¹⁰ |
 | Crystal (GBC) | FR / IT / ES (Version Cristal, Versione Cristallo, Edición Cristal) | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶² ¹¹¹ ¹¹² ¹¹³ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | ✅ ⁵⁵ | — | — | ✅ ³⁶ | ◐ ¹¹⁰ |
 | Crystal Legacy (GBC) | 1.3.1 | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | — | ✅ ¹³ | — | n/a | n/a | ✅ ¹³ | ✅ ¹³ | ✅ ⁴⁸ | n/a | — | — | — | — ³⁶ | — |
-| Ambrosia (GBC) | 3.2.1 | ✅ ¹¹⁴ | ✅ | ✅ ¹ | ✅ ⁸ | — ¹¹⁴ | ✅ ¹¹⁴ | — | n/a | n/a | ✅ ¹¹⁴ | ✅ ¹¹⁴ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
+| Ambrosia (GBC) | 3.2.0, 3.2.1 | ✅ ¹¹⁴ | ✅ | ✅ ¹ | ✅ ⁸ | — ¹¹⁴ | ✅ ¹¹⁴ | — | n/a | n/a | ✅ ¹¹⁴ | ✅ ¹¹⁴ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Crystal Clear (GBC) | 2.5.11, 2.6.0 (4 builds) | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | — | — | — | n/a | n/a | n/a | n/a | ✅ ⁴⁸ | n/a | — | — | — | — ³⁶ | — |
 | Prism (GBC) | 0.95 build 254 | n/a | ✅ | ✅ ¹ | ✅ ⁸ | — | — | — | n/a | n/a | n/a | n/a | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Polished Crystal (GBC) | 3.2.0 - 3.2.3 (16 builds) | ◐ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | — | — | — | n/a | n/a | n/a | n/a | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
@@ -169,6 +169,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Petalburg Dynasty | 1.11.1 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Mercury | DE Beta 28 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Homestead | 1.0.1 ¹⁰⁵ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| Super Emerald | 1.8 ¹²³ | ✅ ¹²³ | ✅ ¹²³ | ✅ ¹²³ | ✅ ¹²³ | — | — | — | ✅ ¹²³ | ◐ ¹²³ | — | — | — | — | — | — | — | — | — |
 | Unknown FireRed / Emerald hacks edited in place | any (proven by code) | ◐ ³⁰ | ◐ ³⁰ | ◐ ³⁰ | ◐ ³⁰ | — | — | — | ◐ ³⁰ | ◐ ³⁰ | — | — | — | — | — | — | — | — ³⁶ | — |
 
 1. Yellow's and Crystal's battle controls steer from the cursor they read off the screen (`readGen1BattleInput`,
@@ -2321,6 +2322,15 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     GIVE / TAKE, the CENTER and AUTO REFILL (its items are renumbered: TM01 is item 0xC1, so Crystal's item lists don't fit),
     BOXES (not mapped yet), TRADE EVOS (it has no trade evolutions), GUIDE and the DEX's AREA (no guide world: its trainer
     tables sit elsewhere in the release than in the tag's build, so `gen_crystal_guide.py` would need a run of its own).
+    v3.2.0 (2026-12-18, `GEN2_AMBROSIA_V3_2_0`, `GB_AMBROSIA_V3_2_0_CRC`): its tag builds the release byte for byte, and its
+    .sym has every WRAM, HRAM, SRAM and bank 0 address of 3.2.1's, so the same reads, scripts and EXPAND row serve both; of the
+    ROM tables only EvosAttacksPointers (10:4BA7), FollowerSpritePointers (79:43E7) and the type chart (0D:4CF3) sit elsewhere,
+    every name / type / move / item / landmark table equal (`gen_gen2_tables.py ambrosia_v3_2_0 --base`), and it has two songs
+    fewer (no HGSS Cerulean City / Mart themes). Checked headless on its own save (`ambrosia_v320*`, which loads in 3.2.1 too):
+    EXPAND exact on 6,000+ walking frames (the room, the house, New Bark Town, Route 29), PC (Bill's PC menu) and FLY (to
+    Viridian City) through the queued scripts, 240 grass steps with the cooldown held against a battle within 48 without, the
+    POKEMON switch, FIGHT + a move and RUN through the app's controller (`AmbrosiaLiveControlsTest`), STEADY's park and a
+    27.73 s loop on ROUTE 1.
 115. Generation 3 Evolved 1.1.6 (2026-12-15, `NATIVE_GEN3_EVOLVED_V1_1_6`): the same pokeemerald-expansion 1.16.3 FireRed
     build, rebuilt: every RAM global and ROM table moved (found by `EngineSites` and checked in dumps; its species, types and
     places are 1.0.22's, five new moves and two renamed items an overlay, `gen_expansion_tables.py`'s `diff_of`). No save of
@@ -2456,3 +2466,20 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     (`verify_wide.py`: the walk 440 of 440, the battle 877 of 877). INSTANT TEXT played headless (a battle's line whole at
     the first picture, letter by letter without it). WILD ENCOUNTERS: the same guard as 1.1.6, none found. PC anywhere and
     FLY: note 121.
+123. Super Emerald v1.8 (`NATIVE_SUPER_EMERALD`, `GameKind.SUPER_EMERALD`, 2026-12-18; sha1 `9c0715a0…`, CRC32 `9baaffdf`): the
+    author's BPS over Emerald, pokeemerald-expansion 1.18.0 (32 MB BPEE), on Homestead's path (note 105): its names read from
+    the ROM (`SUPER_EMERALD_ROM_TEXT`: its GF ROM header's tables, Homestead's record sizes, gRegionMapEntries' 209 places),
+    every RAM global from its own code (`EngineSites`). No save of its own: retail Emerald's loads in it as it is (CONTINUE;
+    retail's species and item ids read as the hack's), saved in game from its START menu (`super_emerald`, Route 114). Its
+    gBagPockets (0x02006C34) is a new shape: 12-byte records, a second pointer before a u16 of capacity:10 and pocket id:6
+    (`bagPocketStride` 12); the ITEMS pocket the game's bag showed reads the same. Battle: a scripted wild battle
+    (`super_emerald_battle`, its ScriptContext_SetupScript 0x0821084D found by Homestead's code): the four handlers read live
+    in each menu; a written action cell 2 + A opened the party, a written move cell 2 + A used that move (its PP down by
+    one), RIGHT / DOWN / LEFT walked gActionSelectionCursor 0 -> 1 -> 3 -> 2; the POKéMON switch walked gPartyMenu's slotId
+    with DOWN / UP (a list), A and SHIFT sent slot 1 in and gBattlerPartyIndexes (0x02000378) followed. EXPAND: an EX row by
+    `find_wide_addrs.py` / `find_wide_objects.py` (PAN_OFF 12), its metatiles triple-layer (24 bytes, `METATILE_SIZE`: a
+    16-byte read drew other metatiles than the screen's); exact headless (`verify_wide.py`: 440 of 440 map and 1318 of 1318
+    battle frames). Field reads: the controls lock and the field as EXPAND's row has them; gPlayerAvatar sits 0x30 before
+    gObjectEvents (Heart and Soul's place), its flags read on foot and running (0x81) headless, but no bike or surf was played
+    (its save's bikes are retail ids, other items here). WILD ENCOUNTERS: `WildEncounters.find` finds no switch (as Platinum
+    Emerald's 1.17.1). Not yet: DEX, GUIDE, map picture, field items, FLY, the trainer card.

@@ -6821,6 +6821,71 @@ val NATIVE_SUPER_DARK_WORSHIP = NATIVE_FIRERED_REV0.copy(
     moveCursor = 0x02023FFCL,
 )
 
+// ---- gamedata/gen3/hacks/super_emerald.toml ----
+
+// Pokémon Super Emerald v1.8 (BPEE, 32 MB, sha1 9c0715a0…; the author's BPS over Emerald): pokeemerald-expansion 1.18.0 (its
+// RHHEXP block), gcc, no source. Retail Emerald's save loads in it as it is (CONTINUE; retail's species and item ids read as
+// the hack's own), and was saved in game from its START menu: `super_emerald` (Route 114). Every address read in its captures:
+// - Every RAM global from its own code (EngineSites, scripts/gen_engine_sites.py --rom), each then read in the dumps: the
+//   party the game's party screen shows, money SB1 +0x490 XOR the key at SB2 +0xAC, gMapHeader's section (ROUTE 114, 0x1D).
+// - gBagPockets 0x02006C34 (21 code references): five 12-byte records, a second pointer before a u16 of capacity:10 and the
+//   pocket's id:6 (`bagPocketStride`); Emerald's order. Its ITEMS pocket (SB1 +0x3B58, 80 slots) holds what the game's bag
+//   showed, quantities XOR the key.
+// - Battle (a scripted wild PIDGEY, `super_emerald_battle`, through its ScriptContext_SetupScript 0x0821084D): gBattleMons
+//   Generation 3 Evolved's 0x8C-byte BattlePokemon (the foe at +0x8C); gBattlerControllerFuncs 0x03002384 read in each menu
+//   (action, moves, bag, party); gActionSelectionCursor 0x0200026C (RIGHT 0 -> 1, DOWN -> 3, LEFT -> 2) and
+//   gMoveSelectionCursor 0x02000270: a written move cell 2 + A used DISABLE (its PP 20 -> 19), a written action cell 2 + A
+//   opened the party. gPartyMenu 0x0203300C: its slotId (+9) walked 0 -> 1 -> 2 with DOWN and back with UP (a list); A, SHIFT
+//   sent slot 1 in, and gBattlerPartyIndexes 0x02000378 went 0 -> 1.
+// - ROM: its GF ROM header's gSpeciesInfo (0x108-byte records: the icon at +0x68, its palette index at +0x8A), gItemsInfo
+//   (0x30 bytes) and gMonIconPaletteTable; names through SUPER_EMERALD_ROM_TEXT.
+val NATIVE_SUPER_EMERALD = NativeConfig(
+    playerParty = 0x020330CCL,
+    playerPartyCount = 0x020330C4L,
+    battleMons = 0x0200050CL,
+    battleMonLayout = GEN3_EVOLVED_BATTLE_MON,
+    battlerPositions = 0x020002ACL,
+    battlerPartyIndexes = 0x02000378L,
+    enemyParty = 0x02033324L,
+    battlersCount = 0x020000D8L,
+    battleTypeFlags = 0x020000D4L,
+    actionCursor = 0x0200026CL,
+    moveCursor = 0x02000270L,
+    battlerControllerFuncs = 0x03002384L,
+    handleInputChooseAction = 0x08059F85L,
+    handleInputChooseMove = 0x08059331L,
+    completeWhenChoseItem = 0x080580E9L,
+    waitForMonSelection = 0x0805812DL,
+    partyMenu = 0x0203300CL,
+    gMain = 0x03006658L,
+    saveBlock1Ptr = 0x0300515CL,
+    saveBlock2Ptr = 0x03005158L,
+    objectEvents = 0x0200169CL,
+    mapHeader = 0x02001BB0L,
+    bagPockets = 0x02006C34L,
+    bagPocketCount = 5,
+    bagPocketStride = 12,
+    bagPocketOrder = EMERALD_BAG_POCKET_ORDER,
+    encryptionKeyOff = 0xACL,
+    moneyOff = 0x490L,
+    playerGenderOff = 0x08L,
+    speciesMask = 0x7FF,
+    moveMask = 0x7FF,
+    ppMask = 0x7F,
+    heldItemMask = 0x3FF,
+    eggSpecies = 1573,
+    monIconTable = 0x08993958L, // gSpeciesInfo[0].iconSprite
+    monIconStride = 0x108,
+    monIconPaletteIndices = 0x0899397AL,
+    monPalIdxStride = 0x108,
+    monPalIdxMask = 0x07,
+    monIconPaletteTable = 0x08F4C2ECL,
+    itemIconTable = 0x0893CEFCL, // gItemsInfo[0].icon
+    itemIconStride = 0x30,
+    itemPalCompressed = false,
+    itemDescs = ItemDescTable(0x0893CEECL, 0x30, -8, count = 887),
+)
+
 // ---- gamedata/gen3/hacks/sword_shield.toml ----
 
 // Pokémon Sword and Shield Ultimate Plus v1.2.1.2 (32 MB, sha1 afe4c8e0…): Galar on CFRU, so
@@ -7635,6 +7700,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "soulgold_v1_2c" -> NATIVE_SOULGOLD_V1_2C
     "soulgold_v1_2_1" -> NATIVE_SOULGOLD_V1_2_1
     "super_dark_worship" -> NATIVE_SUPER_DARK_WORSHIP
+    "super_emerald" -> NATIVE_SUPER_EMERALD
     "sword_shield" -> NATIVE_SWORD_SHIELD
     "team_rocket" -> NATIVE_TEAM_ROCKET
     "team_rocket_v3" -> NATIVE_TEAM_ROCKET_V3
@@ -7797,6 +7863,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "soulgold_v1_2c",
     "soulgold_v1_2_1",
     "super_dark_worship",
+    "super_emerald",
     "sword_shield",
     "team_rocket",
     "team_rocket_v3",

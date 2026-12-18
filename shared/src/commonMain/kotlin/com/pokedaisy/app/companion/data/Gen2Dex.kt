@@ -197,6 +197,10 @@ val GEN2_DEX_AMBROSIA = Gen2DexTables(
 /** Ambrosia's one dex of 253, by its species ids. */
 val POKEDEX_AMBROSIA = POKEDEX_CRYSTAL.copy(speciesCount = 255, nationalCount = 253, regionalCount = 253, gen2 = GEN2_DEX_AMBROSIA)
 
+/** Ambrosia v3.2.0 (its tag's .sym, its build the release byte for byte): 3.2.1's tables but EvosAttacksPointers, 8 bytes earlier. */
+val GEN2_DEX_AMBROSIA_V3_2_0 = GEN2_DEX_AMBROSIA.copy(evosAttacks = 0x10 to 0x4BA7)
+val POKEDEX_AMBROSIA_V3_2_0 = POKEDEX_AMBROSIA.copy(gen2 = GEN2_DEX_AMBROSIA_V3_2_0)
+
 /** German Crystal (Kristall): Crystal's tables moved, its pages metric with no "POKéMON" after the category. */
 val GEN2_DEX_CRYSTAL_DE = Gen2DexTables(
     baseData = 0x14 to 0x540E,
