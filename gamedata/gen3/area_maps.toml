@@ -1417,6 +1417,20 @@ altTiles = 640
 altMetatiles = 640
 altPalettes = 7
 
+[rom.e666d66a]
+name = "Pokemon Platinum Emerald (v0.54.8).gba"
+mapGroups = 0x09916A58
+mapGroupSizes = [57, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1024]
+primaryTiles = 512
+primaryMetatiles = 512
+primaryPalettes = 6
+floorNumOff = -1
+metatileSize = 16
+metatileMask = 0x3FF
+altTiles = 640
+altMetatiles = 640
+altPalettes = 7
+
 [rom.0ba1cd46]
 name = "Pokemon Quetzal (Alpha 0.8.4) (English).gba"
 mapGroups = 0x0861310C

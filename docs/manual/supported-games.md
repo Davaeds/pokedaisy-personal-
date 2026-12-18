@@ -104,7 +104,7 @@ They play from a decrypted `.3ds`, `.cci` or `.cxi` dump of your own cart. The c
 | Pokémon Azoth | Beta 33 (English) |
 | Pokémon FireRed & LeafGreen+ | 1.5.1 |
 | Pokémon Pisces | 1.5.4 |
-| Pokémon Platinum Emerald | 0.52.1 |
+| Pokémon Platinum Emerald | 0.52.1 and 0.54.8 |
 | Pokémon Ceruleum | 1.1.1 (both of its builds) |
 | Pokémon RecordKeepers | 1.2.1 |
 | Pokémon Generation 3 Evolved | 1.0.17, 1.0.22, 1.0.26, 1.1.6 and 1.1.7 |

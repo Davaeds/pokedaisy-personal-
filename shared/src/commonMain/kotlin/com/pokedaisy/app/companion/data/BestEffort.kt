@@ -254,6 +254,7 @@ object BestEffort {
             Candidate("MONOMYTH_V1_2", GameKind.MONOMYTH, NATIVE_MONOMYTH_V1_2, EMERALD, "Pokémon Monomyth v1.2", strict = true),
             Candidate("PISCES", GameKind.PISCES, NATIVE_PISCES, EMERALD, "Pokémon Pisces", strict = true),
             Candidate("PLATINUM_EMERALD", GameKind.PLATINUM_EMERALD, NATIVE_PLATINUM_EMERALD, EMERALD, "Pokémon Platinum Emerald", strict = true),
+            Candidate("PLATINUM_EMERALD_V0_54_8", GameKind.PLATINUM_EMERALD, NATIVE_PLATINUM_EMERALD_V0_54_8, EMERALD, "Pokémon Platinum Emerald v0.54.8", strict = true),
             Candidate("CERULEUM", GameKind.CERULEUM, NATIVE_CERULEUM, EMERALD, "Pokémon Ceruleum"),
             Candidate("CERULEUM_ALT", GameKind.CERULEUM, NATIVE_CERULEUM_ALT, EMERALD, "Pokémon Ceruleum"),
             Candidate("RECORDKEEPERS", GameKind.RECORDKEEPERS, NATIVE_RECORDKEEPERS, EMERALD, "Pokémon RecordKeepers"),

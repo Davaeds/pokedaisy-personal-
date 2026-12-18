@@ -876,6 +876,7 @@ const struct pd_kit_base pd_kit_bases[] = {
     { "orange_islands", &PD_CONFIG_ORANGE_ISLANDS },
     { "pisces", &PD_CONFIG_PISCES },
     { "platinum_emerald", &PD_CONFIG_PLATINUM_EMERALD },
+    { "platinum_emerald_v0_54_8", &PD_CONFIG_PLATINUM_EMERALD_V0_54_8 },
     { "port_axpd0", &PD_CONFIG_PORT_AXPD0 },
     { "port_axpd1", &PD_CONFIG_PORT_AXPD1 },
     { "port_axpe0", &PD_CONFIG_SAPPHIRE_REV0 },

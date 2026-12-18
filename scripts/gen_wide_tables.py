@@ -455,6 +455,15 @@ HACKS = [
              COORD_OFFSET_Y=0x020380EE, SPRITE_ORDER=0x020380AC, GMAIN=0x03006658, CONTROLS_LOCKED=0x03001658,
              PAN_OFF=12, METATILE_SIZE=24, OBJ_GFX_INFO=0x085F9C54, OBJ_PALETTES=0x085EC8FC, OBJ_FACING=0x085E9854, ELEVATION_PRIO=0x085E9A2C,
              SPRITE_PAL_TAGS=0x030017C0, OBJ_GFX_VAR_FROM=0xF0, SB1_OFFSETS=0xC70 | 0x14B8 << 16)),
+    # Platinum Emerald v0.54.8: v0.52.1 rebuilt (still expansion 1.17.1), each of v0.52.1's addresses paired with this build's by
+    # their literal-pool sites (the instructions round each, pool offsets and calls blanked): IWRAM +0x98, the sprites and
+    # camera globals +0x1B0, the rest of EWRAM +0x10; gMapGroups 0x09916A58 (14 of 16 sites). v0.52.1's save boots in it.
+    dict(name="Platinum Emerald v0.54.8", sha1="5cb695eecae1c7edcacb9d299edd9fe542e00db9", family="EX",
+         save="platinum_emerald_v0_54_8", boot_file="platinum_emerald_v0_54_8.txt", script=0x081E0F38, script_ram=0x0203F400, a=dict(
+             VMAP=0x03002668, MAP_HEADER=0x0200245C, MAP_GROUPS=0x09916A58, SAVE_BLOCK1_PTR=0x03005338,
+             CAMERA_OFFSET=0x030015B4, OBJECT_EVENTS=0x02001F2C, SPRITES=0x0203CF9C, COORD_OFFSET=0x0203CAC6,
+             COORD_OFFSET_Y=0x0203CAC4, SPRITE_ORDER=0x0203CF58, GMAIN=0x03006830, CONTROLS_LOCKED=0x03001994,
+             PRIMARY_OVERRIDE=640, LAYOUT_VERSIONED=2)),
     # Wishes of Tomorrow 1.2.6: expansion 1.15.3 (find_wide_addrs.py on its own new game, two steps up and left of its
     # bedroom door; PAN_OFF 12 like Generation 3 Evolved), gMapGroups through the current map's header, the controls lock
     # the byte its ScriptContext_SetupScript sets (find_wide_objects.py's lock pair agrees). Far-off people not drawn

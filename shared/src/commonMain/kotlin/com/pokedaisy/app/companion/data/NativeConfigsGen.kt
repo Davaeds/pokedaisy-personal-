@@ -5674,6 +5674,48 @@ val NATIVE_PLATINUM_EMERALD = NATIVE_EMERALD.copy(
     itemPalCompressed = false,
 )
 
+// Pokémon Platinum Emerald v0.54.8 (BPEE, 32 MB, sha1 5cb695ee…; the build its patcher makes now, from the same four carts):
+// v0.52.1 rebuilt, still expansion 1.17.1, its globals moved. v0.52.1's save loads in it (`platinum_emerald_v0_54_8`: the
+// same bedroom, party and money). Each address by pairing v0.52.1's literal-pool sites with this build's (the instructions
+// round a site, its pool offsets and calls blanked: hundreds agree for each), then read in its captures:
+// - EWRAM's field and battle globals +0x10 (gObjectEvents, gMapHeader, gBagPockets, gBattleMons, the cursors and the battle
+//   counts), the party +0x1B0 (gPlayerParty 489 sites, gPlayerPartyCount 82, gEnemyParty 107), gPartyMenu -0x6C (103), IWRAM +0x98
+//   (gSaveBlock2Ptr / 1Ptr 555 / 696, gMain 475, gBattlerControllerFuncs 101).
+// - Battle (`platinum_emerald_v0_54_8_battle`, the same scripted wild PIDGEY through its script runner 0x081E0F39): the
+//   handlers 0x55C later (the move and target handlers by their sites, the rest by that shift, each read live in its menu).
+// - ROM: gSpeciesInfo 0x08958450, gItemsInfo 0x089030A4, gMovesInfo 0x08936AC4 (161, 22 and 241 sites), the icon palettes
+//   from its GF header. Every table equal to v0.52.1's (gen_expansion_tables.py platinum_emerald_v0_54_8, `same_as`).
+val NATIVE_PLATINUM_EMERALD_V0_54_8 = NATIVE_PLATINUM_EMERALD.copy(
+    movesInfoBase = 0x08936AC4L,
+    itemDescs = ItemDescTable(0x089030B8L, 0x30, -8),
+    playerParty = 0x020395C8L,
+    playerPartyCount = 0x02039F28L,
+    enemyParty = 0x02039820L,
+    gMain = 0x03006830L,
+    saveBlock1Ptr = 0x03005338L,
+    saveBlock2Ptr = 0x03005334L,
+    objectEvents = 0x02001F2CL,
+    mapHeader = 0x0200245CL,
+    bagPockets = 0x02007B58L,
+    battleTypeFlags = 0x020006FCL,
+    battlersCount = 0x020006E6L,
+    battlerPositions = 0x020006DAL,
+    battleMons = 0x02000498L,
+    actionCursor = 0x0200014AL,
+    moveCursor = 0x02000146L,
+    battlerControllerFuncs = 0x0300253CL,
+    handleInputChooseAction = 0x08052961L,
+    handleInputChooseMove = 0x08051F59L,
+    handleInputChooseTarget = 0x08051C55L,
+    completeWhenChoseItem = 0x08051149L,
+    waitForMonSelection = 0x08051185L,
+    partyMenu = 0x0203592CL,
+    monIconTable = 0x089584B8L, // gSpeciesInfo[0].iconSprite
+    monIconPaletteIndices = 0x089584DAL, // gSpeciesInfo[0].iconPalIndex
+    monIconPaletteTable = 0x08B87FB8L,
+    itemIconTable = 0x089030C8L, // gItemsInfo[0].iconPic
+)
+
 // ---- gamedata/gen3/hacks/quetzal.toml ----
 
 // Pokémon Quetzal English Alpha 9 v0 - BPEE, 32 MB ("PKM QUETZAL"), TenmaRH's own
@@ -7677,6 +7719,7 @@ internal fun kitBaseConfig(key: String): NativeConfig? = when (key) {
     "petalburg_dynasty" -> NATIVE_PETALBURG_DYNASTY
     "pisces" -> NATIVE_PISCES
     "platinum_emerald" -> NATIVE_PLATINUM_EMERALD
+    "platinum_emerald_v0_54_8" -> NATIVE_PLATINUM_EMERALD_V0_54_8
     "quetzal" -> NATIVE_QUETZAL
     "quetzal_es" -> NATIVE_QUETZAL_ES
     "quetzal_v1" -> NATIVE_QUETZAL_V1
@@ -7840,6 +7883,7 @@ internal val KIT_BASE_KEYS: List<String> = listOf(
     "petalburg_dynasty",
     "pisces",
     "platinum_emerald",
+    "platinum_emerald_v0_54_8",
     "quetzal",
     "quetzal_es",
     "quetzal_v1",

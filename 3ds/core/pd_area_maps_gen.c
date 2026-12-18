@@ -114,6 +114,7 @@ static const uint16_t SIZES_de228cd3[] = {5, 123, 60, 66, 6, 9, 8, 10, 6, 8, 20,
 static const uint16_t SIZES_6ab00ec6[] = {5, 123, 60, 66, 6, 9, 8, 10, 6, 8, 20, 10, 8, 2, 10, 4, 2, 2, 2, 1, 1, 2, 2, 3, 2, 3, 2, 1, 1, 1, 1, 7, 5, 5, 8, 8, 5, 5, 1, 1, 1, 2, 1};
 static const uint16_t SIZES_715f686d[] = {10, 25, 5, 10, 5, 15, 7, 8, 8, 14, 11, 22, 16, 28, 10, 9, 10, 23, 16, 8, 14, 8, 43, 5, 3, 3, 3, 6, 6, 5, 5, 13, 5, 15, 6, 21, 10, 10, 13, 2, 2, 2, 3, 1, 1, 1, 95, 61, 88, 2, 1, 13, 1, 1, 3, 1};
 static const uint16_t SIZES_f6f9539b[] = {57, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1024};
+static const uint16_t SIZES_e666d66a[] = {57, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1024};
 static const uint16_t SIZES_0ba1cd46[] = {57, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1};
 static const uint16_t SIZES_d521c15a[] = {57, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1};
 static const uint16_t SIZES_ad252fd3[] = {128, 118, 23, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 111, 61, 89, 2, 1, 13, 1, 1, 3, 13};
@@ -264,6 +265,7 @@ const struct pd_area_tables pd_area_tables[] = {
     {0x6ab00ec6u, 0x083526A8u, 0x00000000u, SIZES_6ab00ec6, 43, {640, 640, 7}, {0, 0, 0}, 26, 16, 0x3FF, false, 0x00000000u, 1000, false, false}, // Pokemon Orange Islands.gba
     {0x715f686du, 0x0879B400u, 0x00000000u, SIZES_715f686d, 56, {512, 512, 6}, {0, 0, 0}, -1, 24, 0x3FF, false, 0x00000000u, 500, true, false}, // Pokemon Pisces (v1.5.4).gba
     {0xf6f9539bu, 0x0991273Cu, 0x00000000u, SIZES_f6f9539b, 34, {512, 512, 6}, {640, 640, 7}, -1, 16, 0x3FF, false, 0x00000000u, -1, false, false}, // Pokemon Platinum Emerald (v0.52.1).gba
+    {0xe666d66au, 0x09916A58u, 0x00000000u, SIZES_e666d66a, 34, {512, 512, 6}, {640, 640, 7}, -1, 16, 0x3FF, false, 0x00000000u, -1, false, false}, // Pokemon Platinum Emerald (v0.54.8).gba
     {0x0ba1cd46u, 0x0861310Cu, 0x00000000u, SIZES_0ba1cd46, 34, {512, 512, 6}, {0, 0, 0}, -1, 16, 0x3FF, false, 0x00000000u, -1, false, false}, // Pokemon Quetzal (Alpha 0.8.4) (English).gba
     {0xd521c15au, 0x0861B224u, 0x00000000u, SIZES_d521c15a, 34, {512, 512, 6}, {0, 0, 0}, -1, 16, 0x3FF, false, 0x00000000u, -1, false, false}, // Pokemon Quetzal (Alpha 0.8.4) (Spanish).gba
     {0xad252fd3u, 0x0883937Cu, 0x00000000u, SIZES_ad252fd3, 34, {512, 2048, 6}, {0, 0, 0}, -1, 16, 0xFFF, false, 0x00000000u, -1, false, false}, // Pokemon R.O.W.E. (v2.1.9.1 Experimental).gba

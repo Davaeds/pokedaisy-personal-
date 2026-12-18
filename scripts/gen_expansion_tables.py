@@ -514,6 +514,27 @@ GAMES = {
                     items={1: "POKé BALL", 28: "POTION"},
                     moves={1: (1, 40), 33: (1, 35), 52: (11, 40), 57: (12, 95), 89: (5, 100)}),
     ),
+    # v0.54.8 (the build its patcher makes now, sha1 5cb695ee...): the same game rebuilt, still expansion 1.17.1. Its ROM
+    # tables moved: gSpeciesInfo 0x08958450, gItemsInfo 0x089030A4, gMovesInfo 0x08936AC4 (each by pairing v0.52.1's literal-pool
+    # sites with this build's: 161, 22 and 241 of them agree), the chart's [21][21] run 0x08507388 (byte for byte v0.52.1's),
+    # gRegionMapEntries 0x08B9D264 (v0.52.1's x / y / w / h runs).
+    "platinum_emerald_v0_54_8": dict(
+        suffix="PlatinumEmerald",
+        same_as="platinum_emerald",
+        label="Pokemon Platinum Emerald v0.54.8",
+        sha1="5cb695eecae1c7edcacb9d299edd9fe542e00db9",
+        species_name1=0x08958450 + 0xDC + 0x2C, species_stride=0xDC, species_max=1573,
+        species_types_off=-0x26, species_gender_off=-0x1A, species_growth_off=-0x17,
+        items_base=0x089030A4 + 0x14, items_stride=0x30, items_desc_off=-8, items_max=968,
+        moves_base=0x08936AC4, moves_stride=0x40, move_bits_off=0x0A, moves_max=848,
+        chart=0x08507388, chart_n=21,
+        mapsec_base=0x08B9D264, mapsec_name_off=0, mapsec_count=0xD1,
+        checks=dict(species={1: "BULBASAUR", 4: "CHARMANDER", 25: "PIKACHU", 35: "CLEFAIRY", 387: "TURTWIG"},
+                    types={1: (13, 4), 4: (11, 11), 25: (14, 14)},
+                    gender={1: 31, 25: 127}, growth={1: 3, 25: 0},
+                    items={1: "POKé BALL", 28: "POTION"},
+                    moves={1: (1, 40), 33: (1, 35), 52: (11, 40), 57: (12, 95), 89: (5, 100)}),
+    ),
     # v1.0.17: the same game an earlier build, its ROM tables 0x490-0x4E8 lower (the GF header's own pointers: gSpeciesInfo
     # 0x087CA450, gItemsInfo 0x08778A34, gMovesInfo 0x087A7368; the chart and gRegionMapEntries by their contents). Every
     # table comes out equal to v1.0.22's, so it runs on those (`same_as`: checked, not written).

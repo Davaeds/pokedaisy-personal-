@@ -228,6 +228,7 @@ object GameTitleCatalog {
         TelemetrySampler.FRLG_PLUS_V1_5_1_SHA1 to "Pokémon FireRed & LeafGreen+",
         TelemetrySampler.PISCES_V1_5_4_SHA1 to "Pokémon Pisces",
         TelemetrySampler.PLATINUM_EMERALD_V0_52_1_SHA1 to "Pokémon Platinum Emerald",
+        TelemetrySampler.PLATINUM_EMERALD_V0_54_8_SHA1 to "Pokémon Platinum Emerald",
         TelemetrySampler.SHIN_RED_V1_25_0_SHA1 to "Shin Pokémon Red",
         TelemetrySampler.SHIN_BLUE_V1_25_0_SHA1 to "Shin Pokémon Blue",
         "8bac897de515f88e6ce92d0712ce2c018a394b37" to "Pokémon Orange Islands",

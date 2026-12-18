@@ -332,7 +332,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Azoth                          | Beta 33 (English)          |  ✅   | ✅  |   ◐    | ✅  |   —    |   —   |
 | FireRed & LeafGreen+           | 1.5.1                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Pisces                         | 1.5.4                      |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
-| Platinum Emerald               | 0.52.1                     |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
+| Platinum Emerald               | 0.52.1, 0.54.8             |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
 | Ceruleum                       | 1.1.1 (2 builds)           |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
 | RecordKeepers                  | 1.2.1                      |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
 | Generation 3 Evolved           | 1.0.17, 1.0.22, 1.0.26, 1.1.6, 1.1.7 |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |

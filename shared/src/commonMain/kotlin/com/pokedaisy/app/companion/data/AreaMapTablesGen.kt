@@ -230,6 +230,8 @@ val AREA_MAP_TABLES: Map<Long, AreaMapTables> by lazy {
         0x715f686dL to AreaMapTables(0x0879B400L, 0x0L, listOf(10, 25, 5, 10, 5, 15, 7, 8, 8, 14, 11, 22, 16, 28, 10, 9, 10, 23, 16, 8, 14, 8, 43, 5, 3, 3, 3, 6, 6, 5, 5, 13, 5, 15, 6, 21, 10, 10, 13, 2, 2, 2, 3, 1, 1, 1, 95, 61, 88, 2, 1, 13, 1, 1, 3, 1), 512, 512, 6, -1, 24, 0x3FF, hiddenFlagBase = 500, hiddenIdWide = true),
         // Pokemon Platinum Emerald (v0.52.1).gba
         0xf6f9539bL to AreaMapTables(0x0991273CL, 0x0L, listOf(57, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1024), 512, 512, 6, -1, 16, 0x3FF, alt = AreaMapTables.Numbers(640, 640, 7)),
+        // Pokemon Platinum Emerald (v0.54.8).gba
+        0xe666d66aL to AreaMapTables(0x09916A58L, 0x0L, listOf(57, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1024), 512, 512, 6, -1, 16, 0x3FF, alt = AreaMapTables.Numbers(640, 640, 7)),
         // Pokemon Quetzal (Alpha 0.8.4) (English).gba
         0x0ba1cd46L to AreaMapTables(0x0861310CL, 0x0L, listOf(57, 5, 5, 6, 7, 8, 9, 7, 7, 14, 8, 17, 10, 23, 13, 15, 15, 2, 2, 2, 3, 1, 1, 1, 108, 61, 89, 2, 1, 13, 1, 1, 3, 1), 512, 512, 6, -1, 16, 0x3FF),
         // Pokemon Quetzal (Alpha 0.8.4) (Spanish).gba
