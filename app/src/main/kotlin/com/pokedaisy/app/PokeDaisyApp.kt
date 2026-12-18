@@ -42,7 +42,10 @@ class PokeDaisyApp : Application() {
         com.pokedaisy.app.companion.data.EmulatorCore.current = MgbaEmulatorCore
         // The data code's log lines (companion/data/Logs.kt) go to Android's log.
         com.pokedaisy.app.companion.data.Logs.sink = com.pokedaisy.app.companion.data.Logs.Sink { tag, warning, message, error ->
-            if (warning) android.util.Log.w(tag, message, error) else android.util.Log.i(tag, message)
+            // The shared code's diagnostic lines (the DS party SWITCH's): kept in a bug report even where the firmware
+            // drops the app's info lines.
+            if (tag == Diagnostics.TAG && error == null) Diagnostics.note(if (warning) android.util.Log.WARN else android.util.Log.INFO, tag, message)
+            else if (warning) android.util.Log.w(tag, message, error) else android.util.Log.i(tag, message)
         }
         val prefs = Prefs(this)
         // SETTINGS > DETAILED LOG: what led up to a bug, in the log Diagnostics keeps.

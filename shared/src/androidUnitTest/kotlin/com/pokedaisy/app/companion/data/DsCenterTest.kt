@@ -2,6 +2,7 @@ package com.pokedaisy.app.companion.data
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The DS games' POKéMON CENTER ([DsCenter]): HEAL and FORGET written into a party record the way the game keeps it. */
@@ -160,5 +161,46 @@ class DsCenterTest {
         fun plain(r: ByteArray) = ((0 until 0x80 step 2).sumOf { u16(r, 8 + it) } and 0xFFFF) == u16(r, 6)
         assertEquals(false, plain(ram.record(0)))
         assertEquals(true, plain(ram.record(1)))
+    }
+
+    /** The shared code's log lines while [body] runs. */
+    private fun logged(body: () -> Unit): List<String> {
+        val lines = mutableListOf<String>()
+        val before = Logs.sink
+        Logs.sink = Logs.Sink { tag, _, message, _ -> lines += "$tag $message" }
+        try { body() } finally { Logs.sink = before }
+        return lines
+    }
+
+    @Test
+    fun `a swap writes both records before and after into the diagnostic log`() {
+        val a = record(0x11112222L, 25, intArrayOf(33, 0, 0, 0), intArrayOf(5, 0, 0, 0), intArrayOf(0, 0, 0, 0), 7, 30, 0)
+        val b = record(0x33334444L, 152, intArrayOf(45, 0, 0, 0), intArrayOf(9, 0, 0, 0), intArrayOf(0, 0, 0, 0), 20, 40, 0, encrypted = false)
+        val ram = Ram(GEN4_HEARTGOLD_US, listOf(a, b))
+        val lines = logged { DsPartyOrder.swap(GameKind.HEARTGOLD, ram, free, 0, 1, 0x11112222L, 0x33334444L) }
+        assertEquals(2, lines.size)
+        assertTrue(lines.all { it.startsWith("pokedaisy/diag DS party swap (HEARTGOLD, slots 0 and 1 of 2)") })
+        assertTrue(lines[0], "before: A pid 11112222" in lines[0] && "species 25, blocks encrypted" in lines[0] &&
+            "B pid 33334444" in lines[0] && "species 152, blocks plain" in lines[0])
+        assertTrue(lines[1], "after: A pid 33334444" in lines[1] && "species 152, blocks encrypted" in lines[1] &&
+            "B pid 11112222" in lines[1] && "species 25, blocks plain" in lines[1])
+    }
+
+    @Test
+    fun `a party slot that stops reading is written once, after a few samples`() {
+        val good = record(0x55556666L, 25, intArrayOf(33, 0, 0, 0), intArrayOf(5, 0, 0, 0), intArrayOf(0, 0, 0, 0), 7, 30, 0)
+        val bad = good.copyOf().also { it[6] = (it[6] + 1).toByte() }   // the checksum no longer adds up: a Bad Egg
+        val lines = logged {
+            DsPartyWatch.sample(3, good, 0, good.size, ok = true, gen5 = false)
+            repeat(DsPartyWatch.BAD_SAMPLES * 3) { DsPartyWatch.sample(3, bad, 0, bad.size, ok = false, gen5 = false) }
+        }
+        assertEquals(1, lines.size)
+        assertTrue(lines[0], lines[0].startsWith("pokedaisy/diag DS party: slot 3 doesn't read") && "pid 55556666" in lines[0] &&
+            "doesn't add up" in lines[0])
+        // The same Pokemon going bad again isn't written twice.
+        assertEquals(0, logged {
+            DsPartyWatch.sample(3, good, 0, good.size, ok = true, gen5 = false)
+            repeat(DsPartyWatch.BAD_SAMPLES) { DsPartyWatch.sample(3, bad, 0, bad.size, ok = false, gen5 = false) }
+        }.size)
     }
 }

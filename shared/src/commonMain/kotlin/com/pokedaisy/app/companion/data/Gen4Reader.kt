@@ -1239,8 +1239,9 @@ fun readGen4Telemetry(r: MemoryReader, cfg: Gen4Config): Telemetry {
         val off = slot * GEN4_MON_SIZE
         val personality = u32(partyRaw, off)
         val steady = (off until off + GEN4_MON_SIZE).all { partyRaw[it] == again[it] }
-        (if (steady) decodeGen4PartyMon(partyRaw, off, cfg.maxSpecies, formSpecies = cfg.formSpecies) else null)?.also { lastGoodParty[slot] = it }
-            ?: lastGoodParty[slot]?.takeIf { it.personality == personality }
+        val mon = if (steady) decodeGen4PartyMon(partyRaw, off, cfg.maxSpecies, formSpecies = cfg.formSpecies) else null
+        if (steady) DsPartyWatch.sample(slot, partyRaw, off, GEN4_MON_SIZE, mon != null, gen5 = false)
+        mon?.also { lastGoodParty[slot] = it } ?: lastGoodParty[slot]?.takeIf { it.personality == personality }
     }
     val items = readGen4Bag(r, cfg, body)
     val trainer = r.readCoreMemory(body + cfg.trainerOff, 0x28)
