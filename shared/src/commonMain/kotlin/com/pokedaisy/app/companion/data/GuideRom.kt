@@ -1280,6 +1280,14 @@ val GUIDE_TABLES_EPSILON_EMERALD_V1_0_5 = GUIDE_TABLES_EPSILON_EMERALD.copy(
     mapGroups = 0x08E2D528L,
 )
 
+/** Epsilon Emerald v1.0.6: v1.0.5's, moved (gTrainers +0xF0, gWildMonHeaders +0xF4, gMapGroups +0xF0: each found by its
+ * bytes, pointers masked, gMapGroups by its maps' headers). */
+val GUIDE_TABLES_EPSILON_EMERALD_V1_0_6 = GUIDE_TABLES_EPSILON_EMERALD.copy(
+    trainers = 0x08BFD048L,
+    wildHeaders = 0x08FBAD78L,
+    mapGroups = 0x08E2D618L,
+)
+
 /**
  * Pokémon Team Rocket Edition: Dragonsden Version: HERE only. Vanilla-shaped tables: gWildMonHeaders 0x08C2A974 (20 bytes,
  * 443 headers, 14 literal-pool words; Route 101's land set decodes to its Lv70-85 Hoenn Pokémon), gTrainers 0x0857F588 (40

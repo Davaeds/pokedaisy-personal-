@@ -122,6 +122,7 @@ extern const struct pd_text pd_text_hns_legends;
 extern const struct pd_text pd_text_hns_legends_m9_17f;
 extern const struct pd_text pd_text_pisces;
 extern const struct pd_text pd_text_platinum_emerald;
+extern const struct pd_text pd_text_platinum_emerald_v0_54_8;
 extern const struct pd_text pd_text_hns_legends_m8_1b;
 extern const struct pd_text pd_text_ceruleum;
 extern const struct pd_text pd_text_ceruleum_alt;
@@ -20162,6 +20163,79 @@ static const struct pd_config PD_CONFIG_PLATINUM_EMERALD = {
     .extraItemCount = 0,
     .extraItemStride = 8,
     .text = &pd_text_platinum_emerald,
+};
+
+// v0.54.8: v0.52.1's tables at its own addresses.
+// gamedata/gen3/hacks/platinum_emerald.toml: platinum_emerald_v0_54_8 (ram, icons, engine)
+static const struct pd_config PD_CONFIG_PLATINUM_EMERALD_V0_54_8 = {
+    .itemDescs = &(const struct pd_item_descs){ .base = 143667384, .stride = 48, .descOff = -8, .idOff = -1 },
+    .playerParty = 0x020395C8,
+    .partyLayout = &pd_party_layout_vanilla,
+    .playerPartyCount = 0x02039F28,
+    .speciesMask = 0x07FF,
+    .moveMask = 0x07FF,
+    .ppMask = 0x7F,
+    .battleMons = 0x02000498,
+    .battleLayout = &pd_battle_layout_gen3_evolved,
+    .battlerPositions = 0x020006DA,
+    .battlersCount = 0x020006E6,
+    .battleTypeFlags = 0x020006FC,
+    .gMain = 0x03006830,
+    .saveBlock1Ptr = 0x03005338,
+    .saveBlock2Ptr = 0x03005334,
+    .mapHeader = 0x0200245C,
+    .encryptionKeyOff = 0xAC,
+    .moneyOff = 0x490,
+    .maxMoney = 999999,
+    .staticSaveBlocks = false,
+    .bagPockets = 0x02007B58,
+    .bagOrder = { PD_POCKET_ITEMS, PD_POCKET_BALLS, PD_POCKET_TMHM, PD_POCKET_BERRIES, PD_POCKET_KEY },
+    .bagCount = 5,
+    .dexSeenCopy1 = 0x5F8,
+    .dexSeenCopy2 = 0x3A18,
+    .dexBlock = PD_DEX_SB2,
+    .dexFirstBit = 1,
+    .dexSeenLevels = false,
+    .dexBySpecies = false,
+    .dexSeenOrCaught = false,
+    .dexBytes = 52,
+    .dexSeenOff = 0x5C,
+    .dexCaughtOff = 0x28,
+    .dexCaughtRegion1 = 0,
+    .dexCaughtRegion2 = 0,
+    .dexCaughtRegion3 = 0,
+    .dexCaughtFromLevel = false,
+    .nationalCount = 386,
+    .nationalMagicOff = 3,
+    .nationalMagic = 0xB9,
+    .flagsOff = 0xEE0,
+    .varsOff = 0x1000,
+    .flagBytes = 0x120,
+    .eggSpecies = 0,
+    .speciesCount = 412,
+    .monIconTable = 0x089584B8,
+    .monIconPaletteIndices = 0x089584DA,
+    .monIconPaletteTable = 0x08B87FB8,
+    .itemIconTable = 0x089030C8,
+    .itemIconStride = 0x30,
+    .monIconStride = 0xDC,
+    .monPalIdxStride = 0xDC,
+    .monPalIdxMask = 0x07,
+    .itemPalCompressed = false,
+    .monIconPalettes = 0,
+    .dexPalettes = 0,
+    .monPalettes = 0,
+    .monStride = 100,
+    .saveBlock1PosOff = 0,
+    .playerGenderOff = 8,
+    .frameCounterOff = 0x24,
+    .mapSecWide = false,
+    .monIconPacked = false,
+    .extraItemIconTable = 0,
+    .extraItemFirst = 0,
+    .extraItemCount = 0,
+    .extraItemStride = 8,
+    .text = &pd_text_platinum_emerald_v0_54_8,
 };
 
 // gamedata/gen3/hacks/ceruleum.toml: ceruleum (ram, foes, icons, battle, engine)

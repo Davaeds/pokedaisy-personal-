@@ -124,6 +124,8 @@ class HmFreeTest {
     fun newerBuilds() {
         val cases = listOf(
             "Pokemon Wishes of Tomorrow (v1.2.6).gba" to "081FC390 e5d1>c046 081408E0 06d1>06e0",
+            "Pokemon Wishes of Tomorrow (v1.3.2).gba" to "08200874 e5d1>c046 081440D0 06d1>06e0",
+            "Pokemon Wishes of Tomorrow (v1.3.0).gba" to "08200568 e5d1>c046 08143DB4 06d1>06e0",
             "Pokemon Homestead (v1.0.1).gba" to "081F15B4 e7d1>c046 08138608 06d1>06e0",
             "Pokemon Too Many Types 2 (v1.5.2).gba" to "081DADB6 edd1>c046 0812F7F8 07d1>07e0",
             "Pokemon Dreamstone Mysteries.gba" to "081E9848 e9d1>c046 08130378 06d1>06e0",
@@ -147,6 +149,7 @@ class HmFreeTest {
             // answer in the command). The others' two tests aren't found in these shapes. The row stays N/A in all of them.
             "Pokemon Generation 3 Evolved (v1.0.26).gba" to null,
             "Pokemon Generation 3 Evolved (v1.1.6).gba" to null,
+            "Pokemon Generation 3 Evolved (v1.1.7).gba" to null,
             "Pokemon Crestfall (v2.1.0).gba" to null,
             "Pokemon Recharged Emerald (v2.2.8).gba" to null,
             "Pokemon Elite Redux (2.65.4.1b).gba" to null,

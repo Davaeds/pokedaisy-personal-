@@ -165,5 +165,6 @@ fun hiddenPowerType(ivs: List<Int>): String {
  * expansion hacks use Gen 6's flat 60); null where it isn't known.
  */
 fun hiddenPowerPower(ivs: List<Int>): Int? =
-    if (activeGame == GameKind.FIRERED || activeGame == GameKind.EMERALD || activeGame == GameKind.ORANGE_ISLANDS || retailDsGame)
+    if (activeUnmarkedNativeConfig === NATIVE_EPSILON_EMERALD_V1_0_6) null   // Epsilon v1.0.6: a flat 60 in its move table now
+    else if (activeGame == GameKind.FIRERED || activeGame == GameKind.EMERALD || activeGame == GameKind.ORANGE_ISLANDS || retailDsGame)
         ivBits(ivs, 1) * 40 / 63 + 30 else null

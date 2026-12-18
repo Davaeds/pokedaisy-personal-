@@ -86,6 +86,12 @@ class RomArtTest {
         val images = composed(System.getProperty("user.home") + "/Downloads/Game ROMs & Emulation/gba/Pokemon Wishes of Tomorrow (v1.2.6).gba")
         assertEquals("f4215285", pixels(images.getValue("regionmap/wishes.png")))
         assertTrue("regionmap/player_brendan.png" in images && "regionmap/player_may.png" in images)
+        // 1.3.2 / 1.3.0 kept the map's art byte for byte (moved), so the same picture.
+        for (v in listOf("1.3.2", "1.3.0")) {
+            val file = System.getProperty("user.home") + "/Downloads/Game ROMs & Emulation/gba/Pokemon Wishes of Tomorrow (v$v).gba"
+            if (!java.io.File(file).isFile) continue
+            assertEquals(v, "f4215285", pixels(composed(file).getValue("regionmap/wishes.png")))
+        }
     }
 
     /** Monomyth's ATHANTO MAP (MMY_REGION_*: its PokeNav's, a text screen of its own) and the one head its map code

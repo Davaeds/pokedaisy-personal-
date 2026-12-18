@@ -251,7 +251,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Crystal (GBC)                  | DE (Kristall)              |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Crystal (GBC)                  | FR / IT / ES (Version Cristal, Versione Cristallo, Edición Cristal) |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Crystal Legacy (GBC)           | 1.3.1                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ✅   |
-| Ambrosia (GBC)                 | 3.2.1                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
+| Ambrosia (GBC)                 | 3.2.0, 3.2.1               |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Crystal Clear (GBC)            | 2.5.11, 2.6.0 (4 builds)   |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Prism (GBC)                    | 0.95 build 254             |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Polished Crystal (GBC)         | 3.2.0-3.2.3 (16 builds)    |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
@@ -326,16 +326,16 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Crystal Advance Redux          | 22-11-25 build             |  ✅   | ✅  |   ◐    | ◐   |   —     |   —   |
 | Sword and Shield Ultimate Plus | 1.2.1.2 + its 3 patches    |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | GS Chronicles                  | 2.7.6                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
-| Rhythm                         | 1.4.0, 1.6.0               |  ✅   | ✅  |   ◐    | ✅  |   —    |   —   |
+| Rhythm                         | 1.4.0, 1.6.0, 1.7.1        |  ✅   | ✅  |   ◐    | ✅  |   —    |   —   |
 | Oops All Eevees!               | 1.3.2                      |  ✅   | ✅  |   ◐    | ✅  |   —    |   —   |
 | Super Dark Worship             | 2.0.3 (English)            |  ✅   | ✅  |   ◐    | ✅  |   —    |   —   |
-| Azoth                          | Beta 33 (English)          |  ✅   | ✅  |   ◐    | ✅  |   —    |   —   |
+| Azoth                          | Beta 32, Beta 33 (English) |  ✅   | ✅  |   ◐    | ✅  |   —    |   —   |
 | FireRed & LeafGreen+           | 1.5.1                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Pisces                         | 1.5.4                      |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
-| Platinum Emerald               | 0.52.1                     |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
+| Platinum Emerald               | 0.52.1, 0.54.8             |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
 | Ceruleum                       | 1.1.1 (2 builds)           |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
 | RecordKeepers                  | 1.2.1                      |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
-| Generation 3 Evolved           | 1.0.17, 1.0.22, 1.0.26, 1.1.6 |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
+| Generation 3 Evolved           | 1.0.17, 1.0.22, 1.0.26, 1.1.6, 1.1.7 |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
 | Generation 3 Evolved           | 1.0.0                      |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Journey                        | 1.0.3, 1.0.4               |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Emerald Legacy                 | 1.1.4                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
@@ -352,15 +352,17 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Moemon Quetzal                 | Alpha 0.8.4 Hotfix (EN/ES) |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Super Mariomon                 | 1.2.1-1.4.2, 1.5.1, 1.5.2  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Modern Emerald                 | 3.6                        |  ✅   | ✅  |   ◐    |  ◐  |   ✅    |  ✅   |
-| Epsilon Emerald                | 1.0.0, 1.0.3, 1.0.4, 1.0.5 |  ✅   | ✅  |   ◐    |  ◐  |   ✅    |   ◐   |
+| Epsilon Emerald                | 1.0.0, 1.0.3-1.0.6         |  ✅   | ✅  |   ◐    |  ◐  |   ✅    |   ◐   |
 | Elite Redux                    | 2.65.3b, 2.65.4.1b, 2.65.5.2b |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Team Rocket Dragonsden         | 1.5                        |  ✅   | ✅  |   ◐    |  ◐  |    —    |   ◐   |
 | Team Rocket Dragonsden         | 2026 3.0.9, 3.1 (Spanish)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
-| Wishes of Tomorrow             | 1.2.6                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
+| Wishes of Tomorrow             | 1.2.6, 1.3.0, 1.3.2        |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Crestfall                      | 2.0.0, 2.1.0               |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
-| Petalburg Dynasty              | 1.11.1                     |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
+| Petalburg Dynasty              | 1.9.1, 1.11.1              |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Mercury                        | DE Beta 28                 |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Homestead                      | 1.0.1                      |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
+| Super Emerald                  | 1.8                        |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
+| RougeRogue                     | 1.0.2                      |  ✅   | ✅  |   ◐    |  —  |   —     |   —   |
 | Dreamstone Mysteries           | the one release            |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Emerald Ex                     | 1.0.5                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Monomyth                       | 1.0, 1.1, 1.2              |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
@@ -386,7 +388,7 @@ seed: the companion reads the randomized types, moves, teams, wild Pokémon and 
 out the gift and legendary Pokémon it can't know. Monomyth's natures are its own: the summary names them, and they change no stat.
 With Wishes of Tomorrow's randomizer on, the guide and the Pokédex's AREA show the wild Pokémon your save meets.
 The Crestfall, Petalburg Dynasty, Mercury, Homestead, Generation 3 Evolved 1.0.0 and German Heart and Soul, Quetzal and SoulGold builds
-listed above show live battle information. Use the game's controls to choose commands. Heart and Soul Legends M8.1b reads
+listed above show live battle information. Use the game's controls to choose commands. RougeRogue is all battles: the companion follows each wave, and its battle buttons and POKéMON switch work there. Heart and Soul Legends M8.1b reads
 the party, bag and place names. The German Heart and Soul, Quetzal and SoulGold builds and Generation 3 Evolved 1.0.0 can open the game's PC.
 The guides were written from each game's own data and may contain mistakes.
 

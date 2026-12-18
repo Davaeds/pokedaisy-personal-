@@ -255,12 +255,18 @@ object Gen2Art {
      * Ambrosia v3.2.1 (its tag's pokecrystal.sym, each table checked equal in the release; FollowerSpritePointers is the
      * release's, two bytes before the tag's): its own font, followers' sprites as party icons, redrawn POKéGEAR maps, players.
      */
-    val AMBROSIA = Gen2ArtTables(
+    val AMBROSIA = ambrosiaArt(TelemetrySampler.AMBROSIA_V3_2_1_SHA1, followers = 0x79 to 0x43E5)
+
+    /** Ambrosia v3.2.0 (its tag's .sym, its build the release byte for byte): 3.2.1's art at the same places but its
+     * FollowerSpritePointers (the tag's, 79:43E7), the same paths ([extractTo] rebuilds them when the other build starts). */
+    val AMBROSIA_V3_2_0 = ambrosiaArt(TelemetrySampler.AMBROSIA_V3_2_0_SHA1, followers = 0x79 to 0x43E7)
+
+    private fun ambrosiaArt(sha1: String, followers: Pair<Int, Int>) = Gen2ArtTables(
         name = "ambrosia",
-        sha1s = setOf(TelemetrySampler.AMBROSIA_V3_2_1_SHA1),
+        sha1s = setOf(sha1),
         font = 0x3E to 0x4200,
         fontPath = AMBROSIA_FONT,
-        icons = 0x79 to 0x43E5,      // unused: [followerIcons]
+        icons = followers,           // unused: [followerIcons]
         monMenuIcons = null,
         eggIcon = 0,                 // unused: [eggIconAt]
         heldItemIcons = 0x23 to 0x715C,
@@ -276,7 +282,7 @@ object Gen2Art {
         objectPals = 0x02 to 0x7B7D,
         playerPaths = listOf("regionmap/$AMBROSIA_PLAYER.png", "regionmap/$AMBROSIA_PLAYER_F.png"),
         iconPalNibbles = 0x23 to 0x7241,
-        followerIcons = 0x79 to 0x43E5,
+        followerIcons = followers,
         eggIconAt = 0x13 to 0x7F76,
         eggId = 0xFE,
         speciesCount = 253,
@@ -501,7 +507,7 @@ object Gen2Art {
     }
 
     private val GAMES = listOf(CRYSTAL, CRYSTAL_DE, CRYSTAL_FR, CRYSTAL_IT, CRYSTAL_ES, GOLD, SILVER, GOLD_DE, SILVER_DE,
-        GOLD_FR, SILVER_FR, GOLD_IT, SILVER_IT, GOLD_ES, SILVER_ES, CRYSTAL_CLEAR_V2_6_0, CRYSTAL_CLEAR_V2_5_11, PRISM, CRYSTAL_LEGACY, AMBROSIA) + POLISHED_CRYSTAL
+        GOLD_FR, SILVER_FR, GOLD_IT, SILVER_IT, GOLD_ES, SILVER_ES, CRYSTAL_CLEAR_V2_6_0, CRYSTAL_CLEAR_V2_5_11, PRISM, CRYSTAL_LEGACY, AMBROSIA, AMBROSIA_V3_2_0) + POLISHED_CRYSTAL
 
     /** [CHARS] or [POLISHED_CHARS] (a French / Italian / Spanish cart's by [romLanguage]): the game's text characters for its font tiles 0x80-0xFF. */
     internal fun chars(polished: Boolean): Map<Int, Char> = when {

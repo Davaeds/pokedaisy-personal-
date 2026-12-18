@@ -32,4 +32,26 @@ class PcSetupScriptTest {
         }
         println("PcSetupScriptTest: $seen ROMs")
     }
+
+    /** Journey's two builds: each build's PC table by its own config, its code and specials entry in that ROM only. */
+    @Test
+    fun journeysPcIsEachBuildsOwn() {
+        val before = activeUnmarkedNativeConfig
+        try {
+            val builds = listOf("Pokemon Journey (v1.0.3).gba" to NATIVE_JOURNEY, "Pokemon Journey (v1.0.4).gba" to NATIVE_JOURNEY_V1_0_4)
+            val roms = builds.map { (name, _) -> RomFileReader.load(RETAIL_ROM_DIR + name) }
+            for ((i, b) in builds.withIndex()) {
+                activeUnmarkedNativeConfig = b.second
+                val pc = fieldItemsForGame(GameKind.JOURNEY, "BPRE", 0)?.pc
+                assertTrue(b.first, pc != null)
+                for ((j, rom) in roms.withIndex()) {
+                    rom ?: continue
+                    assertEquals("${b.first} on ${builds[j].first}", i == j, pcCodeMatches(pc!!, rom::readCoreMemory))
+                    if (i == j) assertFalse(b.first, runsAtOnce(rom.readCoreMemory(pc.setupScript, 44)))
+                }
+            }
+        } finally {
+            activeUnmarkedNativeConfig = before
+        }
+    }
 }

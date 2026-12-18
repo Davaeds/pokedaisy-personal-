@@ -1102,6 +1102,11 @@ parts = ['ram', 'icons', 'engine']
 name = 'PLATINUM_EMERALD'
 parts = ['ram', 'icons', 'engine']
 
+# v0.54.8: v0.52.1's tables at its own addresses.
+[config.platinum_emerald_v0_54_8]
+name = 'PLATINUM_EMERALD_V0_54_8'
+parts = ['ram', 'icons', 'engine']
+
 [config.ceruleum]
 name = 'CERULEUM'
 parts = ['ram', 'foes', 'icons', 'battle', 'engine']
@@ -2134,6 +2139,16 @@ genderRatios = 'genderRatiosPisces'
 mapsecs = 'mapSecDataPisces'
 
 [text.platinum_emerald]
+species = 'speciesNamesPlatinumEmerald'
+items = 'itemNamesPlatinumEmerald'
+moves = 'moveDataPlatinumEmerald'
+typeNames = 'typeNamesPlatinumEmerald'
+typeChart = 'typeEffectivenessPlatinumEmerald'
+speciesTypes = 'speciesTypeDataPlatinumEmerald'
+genderRatios = 'genderRatiosPlatinumEmerald'
+mapsecs = 'mapSecDataPlatinumEmerald'
+
+[text.platinum_emerald_v0_54_8]
 species = 'speciesNamesPlatinumEmerald'
 items = 'itemNamesPlatinumEmerald'
 moves = 'moveDataPlatinumEmerald'
