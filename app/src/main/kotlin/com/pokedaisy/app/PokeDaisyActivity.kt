@@ -2464,7 +2464,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // A 3DS game runs on Azahar, which draws its own surface: the GBA / DS engine's picture passes, cheats, music
         // clips and scene watches never touch it. SPEED OPTIONS goes with them (its page holds nothing else).
         // A Game Boy game has no CHEATS: the cores run GBA and DS codes only (a code was taken and did nothing).
-        override val notInThisGame get() = if (romIs3ds) N3DS_ABSENT_ROWS else if (romIsGameBoy) GB_ABSENT_ROWS else emptySet()
+        override val notInThisGame get() = if (romIs3ds) N3DS_ABSENT_ROWS else if (romIsNds) NDS_ABSENT_ROWS else if (romIsGameBoy) GB_ABSENT_ROWS else emptySet()
         override fun setRewind(on: Boolean) {
             stored.setRewind(on)
             if (::engine.isInitialized) {
@@ -5863,6 +5863,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private fun n3dsBasePercent(): Int = if (::engine.isInitialized) (engine.gameSpeed * 100).toInt().coerceIn(25, 400) else 100
 
     private val GB_ABSENT_ROWS = setOf(com.pokedaisy.app.companion.SharedSetting.CHEATS)
+    /** A DS game never rewinds (RewindPolicy.capacity: the DS cores keep no ring), so REWIND isn't offered there (a player
+     * turned it on in Platinum and the hotkey did nothing). */
+    private val NDS_ABSENT_ROWS = setOf(com.pokedaisy.app.companion.SharedSetting.REWIND)
     /** Gen 6 and 7's shiny odds without a Shiny Charm: 1 in 4096 (SHINY HUNT's GAME'S odds). */
     private val N3DS_SHINY_ODDS = 4096
 
