@@ -386,6 +386,34 @@ HACKS = [
              CAMERA_OFFSET=0x03001308, OBJECT_EVENTS=0x02001660, SPRITES=0x020385B4, COORD_OFFSET=0x0203806E,
              COORD_OFFSET_Y=0x02038070, SPRITE_ORDER=0x0203801C, GMAIN=0x03006820, CONTROLS_LOCKED=0x03001744,
              PAN_OFF=12, PRIMARY_OVERRIDE=640, LAYOUT_VERSIONED=2)),
+    # Journey 1.0.3 / 1.0.4: pokeemerald-expansion 1.17.2's FireRed build on 64 sprites (EX). Its layouts' kind byte (+0x18)
+    # is the engine's isFrlg grown to three values (LAYOUT_VERSIONED 3): 1 = FireRed's tilesets (u32 attributes) and a sized
+    # border, as Generation 3 Evolved's Kanto; 2 (Route 1 and most of its own maps) = the engine's u16 attributes and 2x2
+    # border with FireRed's 640-metatile primary tilesets; 0 = Emerald's (one map). find_wide_addrs.py on its own save
+    # (`journey`, which loads in 1.0.4), gMapGroups through the current map's header (groups 0-33 empty, Kanto from 34);
+    # gSpriteCoordOffsetX the one of two matching copies the code loads; the controls lock the byte its
+    # ScriptContext_SetupScript and START menu set. Far-off people aren't drawn (its object tables not mapped).
+    # Pending, so only the field reads use it: battles come out exact (verify_wide.py), but no map frame does. Journey
+    # draws a metatile through code of its own (0x09F7C4E8 in 1.0.3, called by DrawMetatileAt): a per-map table swaps
+    # tile entries for tiles it loads past the tilesets (0x3B0+, the autumn trees' colours by place), some of them animated
+    # and picked by the cell's coordinates, so the margins can't be rebuilt from the metatiles alone; and the field's
+    # sprites (player, follower, people) are left out of the rebuild.
+    dict(name="Journey v1.0.3", sha1="ad473f849b952efe224a8b968e523b49a8afad65", family="EX", save="journey",
+         pending="its own metatile drawing (tiles swapped by place) and the field's sprites: every map frame differs",
+         boot_file="journey.txt", script=0x08251320, script_ram=0x0203F000, a=dict(
+             VMAP=0x03003DD0, MAP_HEADER=0x02000070, MAP_GROUPS=0x092C8E30, SAVE_BLOCK1_PTR=0x03002780,
+             CAMERA_OFFSET=0x030010A4, OBJECT_EVENTS=0x02003278, SPRITES=0x02004420, COORD_OFFSET=0x02023594,
+             COORD_OFFSET_Y=0x02023596, SPRITE_ORDER=0x0203BA8C, GMAIN=0x03002A90, CONTROLS_LOCKED=0x03000C1B,
+             PRIMARY_OVERRIDE=640, LAYOUT_VERSIONED=3)),
+    # 1.0.4: 1.0.3 rebuilt, every global moved (the same finders on 1.0.3's save); its camera pans sit 4 bytes before
+    # sFieldCameraOffset (PAN_OFF -4).
+    dict(name="Journey v1.0.4", sha1="9367bb24f02149fa6107fc3dab5b78763a001ffd", family="EX", save="journey_v1_0_4",
+         pending="as Journey v1.0.3",
+         boot_file="journey.txt", script=0x0822711C, script_ram=0x0203F000, a=dict(
+             VMAP=0x03002818, MAP_HEADER=0x02005298, MAP_GROUPS=0x0933C994, SAVE_BLOCK1_PTR=0x030054DC,
+             CAMERA_OFFSET=0x03000E5C, OBJECT_EVENTS=0x0200495C, SPRITES=0x02039FF0, COORD_OFFSET=0x02039B6C,
+             COORD_OFFSET_Y=0x02039B6E, SPRITE_ORDER=0x02039B2C, GMAIN=0x03006A18, CONTROLS_LOCKED=0x03002008,
+             PAN_OFF=-4, PRIMARY_OVERRIDE=640, LAYOUT_VERSIONED=3)),
     # Modern Emerald v3.6: resetes12's pokeemerald built with gcc, expansion's object events (spriteId +0x23, u16 template
     # graphics ids); its RAM is its tag's build's (gMapHeader, gSaveBlock1Ptr, gSprites, gObjectEvents from the .map, the
     # statics by find_wide_addrs.py), gMapGroups through the current map's header, the objects by find_wide_objects.py

@@ -231,7 +231,7 @@ struct Snap {
     int width, height;             // the map itself
     uint32_t border, primary, secondary;
     int split;                     // metatiles in the primary tileset (the engine's, or the hack's for this layout)
-    bool frKind;                   // a FireRed layout of a LAYOUT_VERSIONED 2 game (its tilesets FireRed's)
+    bool frKind;                   // a FireRed layout of a LAYOUT_VERSIONED 2 / 3 game (its tilesets FireRed's)
     int bw, bh;
     struct Conn conn[MAX_CONNS];
     int nconn;
@@ -455,11 +455,19 @@ static void takeGhosts(struct Snap* s, uint32_t sb1, uint32_t hdr) {
 
 /** A map's connections (its header `hdr`, w x h, its (0, 0) at VMap cell (mx, my)) added to s->conn - as fieldmap.c's
  * Fill*Connection places them: SOUTH (offset, h), NORTH (offset, -cHeight), WEST (-cWidth, offset), EAST (w, offset). */
-/** A layout's border size: FireRed's at +0x18 / +0x19 (BORDER_SIZED), Emerald's 2x2; with LAYOUT_VERSIONED 2 a FireRed
- * layout's after its kind byte (+0x19 / +0x1A), an Emerald one's 2x2. */
+/** LAYOUT_VERSIONED 2 / 3: whether a layout is FireRed's kind (FireRed's tilesets, its border's size after the kind byte).
+ * 2: any non-zero kind (Generation 3 Evolved); 3: kind 1 only - Journey's kind 2 layouts have the engine's (Emerald's) u16
+ * attributes and 2x2 border with FireRed's 640-metatile primary tilesets (PRIMARY_OVERRIDE). */
+static bool frLayout(uint32_t lay) {
+    int kind = (int) r8(lay + 0x18);
+    return C[PK_WIDE_LAYOUT_VERSIONED] == 3 ? kind == 1 : C[PK_WIDE_LAYOUT_VERSIONED] == 2 && kind != 0;
+}
+
+/** A layout's border size: FireRed's at +0x18 / +0x19 (BORDER_SIZED), Emerald's 2x2; with LAYOUT_VERSIONED 2 / 3 a FireRed
+ * layout's after its kind byte (+0x19 / +0x1A), any other one's 2x2. */
 static void layoutBorder(uint32_t lay, int* bw, int* bh) {
-    if (C[PK_WIDE_LAYOUT_VERSIONED] == 2) {
-        bool fr = r8(lay + 0x18) != 0;
+    if (C[PK_WIDE_LAYOUT_VERSIONED] >= 2) {
+        bool fr = frLayout(lay);
         *bw = fr ? (int) r8(lay + 0x19) : 2;
         *bh = fr ? (int) r8(lay + 0x1A) : 2;
     } else if (C[PK_WIDE_BORDER_SIZED]) {
@@ -549,12 +557,12 @@ static void take(struct Snap* s) {
     s->primary = r32(layout + 0x10);
     s->secondary = r32(layout + 0x14);
     bool emeraldLayout = C[PK_WIDE_LAYOUT_VERSIONED] && r8(layout + 0x18) == 0;
-    s->frKind = C[PK_WIDE_LAYOUT_VERSIONED] == 2 && !emeraldLayout;
+    s->frKind = frLayout(layout);
     s->split = C[PK_WIDE_PRIMARY_OVERRIDE] && !emeraldLayout ? C[PK_WIDE_PRIMARY_OVERRIDE]
-             : C[PK_WIDE_LAYOUT_VERSIONED] == 2 ? 512 : C[PK_WIDE_PRIMARY_METATILES];
+             : C[PK_WIDE_LAYOUT_VERSIONED] >= 2 ? 512 : C[PK_WIDE_PRIMARY_METATILES];
     // Sizes from memory are only trusted within reason: nothing below multiplies a garbage one.
     if (s->width <= 0 || s->height <= 0 || s->width > MAX_MAP_DATA || s->height > MAX_MAP_DATA) return;
-    if (C[PK_WIDE_BORDER_SIZED] || C[PK_WIDE_LAYOUT_VERSIONED] == 2) {   // LAYOUT_VERSIONED 2: a FireRed layout's own size
+    if (C[PK_WIDE_BORDER_SIZED] || C[PK_WIDE_LAYOUT_VERSIONED] >= 2) {   // LAYOUT_VERSIONED 2 / 3: a FireRed layout's own size
         layoutBorder(layout, &s->bw, &s->bh);
         if (s->bw <= 0 || s->bh <= 0) return;
     }
@@ -592,7 +600,7 @@ struct Tilesets {
 static struct Tilesets cur;
 static uint32_t mtPrimary, mtSecondary;   // what `cur` holds
 static int split = 512;                   // metatiles in the primary tileset of what's being drawn (metatile() sets it)
-static bool layoutKind;                   // LAYOUT_VERSIONED 2: C[] holds FireRed's tileset layout (syncSplit sets it)
+static bool layoutKind;                   // LAYOUT_VERSIONED 2 / 3: C[] holds FireRed's tileset layout (syncSplit sets it)
 
 // CFRU's DrawMetatile (Unbound, Radical Red, Amethyst, GS Chronicles, Sword and Shield...): FireRed 1.0's switch is
 // replaced by a jump into the hack's own code, the layer type is read from bits 28-30 instead of 29-30, and one more
@@ -704,8 +712,8 @@ static struct Foreign foreign[FOREIGN_SLOTS];
 static void syncSplit(const struct Snap* s) {
     if (s->split == split && s->frKind == layoutKind) return;
     split = s->split;
-    if (C[PK_WIDE_LAYOUT_VERSIONED] == 2 && s->frKind != layoutKind) {
-        // The layout's own kind of tileset (LAYOUT_VERSIONED 2): FireRed's or the engine's (Emerald's).
+    if (C[PK_WIDE_LAYOUT_VERSIONED] >= 2 && s->frKind != layoutKind) {
+        // The layout's own kind of tileset (LAYOUT_VERSIONED 2 / 3): FireRed's or the engine's (Emerald's).
         layoutKind = s->frKind;
         C[PK_WIDE_ATTR_SIZE] = layoutKind ? 4 : 2;
         C[PK_WIDE_LAYER_SHIFT] = layoutKind ? 29 : 12;
@@ -792,7 +800,7 @@ static struct Foreign* foreignFor(const struct Snap* s, const struct Conn* k) {
 // the neighbour on that side - so the scenery doesn't change as you cross from one map to the next.
 static int borderAt(const struct Snap* s, uint32_t border, int bw, int bh, int x, int y, int ox, int oy) {
     uint32_t mask = (uint32_t) C[PK_WIDE_METATILE_MASK];
-    if (!C[PK_WIDE_BORDER_SIZED] && C[PK_WIDE_LAYOUT_VERSIONED] != 2) return (int) (r16(border + 2 * (uint32_t) (((x - ox + MAP_OFFSET + 1) & 1) + (((y - oy + MAP_OFFSET + 1) & 1) << 1))) & mask);
+    if (!C[PK_WIDE_BORDER_SIZED] && C[PK_WIDE_LAYOUT_VERSIONED] < 2) return (int) (r16(border + 2 * (uint32_t) (((x - ox + MAP_OFFSET + 1) & 1) + (((y - oy + MAP_OFFSET + 1) & 1) << 1))) & mask);
     int xp = ((x - ox) % bw + bw) % bw, yp = ((y - oy) % bh + bh) % bh;
     return (int) (r16(border + 2 * (uint32_t) (xp + yp * bw)) & mask);
 }
@@ -2873,7 +2881,7 @@ int pk_wide_knows(uint32_t crc) {
 static struct {
     uint32_t locked, main, inBattleOff, objects, mapHeader, questLog, wild, avatar, sprites, gfxInfo, spriteIdOff;
     uint32_t saveBlock1, sb1Pos;   // co-op presence: the SaveBlock1 pointer (the block itself where saveStatic) and pos's offset
-    uint32_t avatarAlt;   // a game's own gPlayerAvatar where playerAvatar's usual places don't hold it (Dreamstone Mysteries)
+    uint32_t avatarAlt;   // a game's own gPlayerAvatar where playerAvatar's usual places don't hold it (Dreamstone Mysteries, Journey)
     bool bannerSign;      // the map-name sign is expansion's Black / White banner ([textUp]; Dreamstone Mysteries)
     bool saveStatic;
     int family;
@@ -2926,6 +2934,11 @@ int pk_field_configure(uint32_t crc) {
     // Dreamstone Mysteries (by CRC: no other game is probed there, where a stray match would latch a wrong bike / surf
     // read): gPlayerAvatar 0x28 before gObjectEvents (TestPlayerAvatarFlags' literal, 0x02001814).
     if (crc == 0xdc343b57u && F.objects) F.avatarAlt = F.objects - 0x28;
+    // Journey 1.0.3 / 1.0.4: gPlayerAvatar nowhere near gObjectEvents (the EWRAM word its code loads most that holds the
+    // player's avatar on the free field: 408 / 321 literals); 1.0.3's +0x240 is a palette buffer, which the START menu's
+    // fade once made pass for one (a bike read in the menu).
+    if (crc == 0x7c93b454u) F.avatarAlt = 0x02024900;
+    if (crc == 0x10dc853au) F.avatarAlt = 0x02004928;
     F.bannerSign = crc == 0xdc343b57u;   // seen on a Thor; no other game is checked for it (textUp)
     return F.locked != 0;
 }
@@ -4381,16 +4394,20 @@ static bool avatarAt(uint32_t a) {
  * Dreamstone Mysteries' 0x28 before them (TestPlayerAvatarFlags' literal, 0x02001814), Heart and Soul's and Hasep's 0x30
  * before them (Hasep's companion table, HnS 2.0.6's build: the same EWRAM), Monomyth's 0x480 after them (every build: 266
  * of its code's words point there; HnS's place held a byte that read as the Acro Bike while walking, so AUTO-RUN stopped
- * now and then, Discord 1.7.1). 0 until found; Ruby / Sapphire (elsewhere), SoulGold, TMT2, Rogue and Quetzal never find it. */
+ * now and then, Discord 1.7.1), Journey's apart (F.avatarAlt). 0 until found; Ruby / Sapphire (elsewhere), SoulGold, TMT2,
+ * Rogue and Quetzal never find it. */
 static uint32_t playerAvatar(void) {
     if (F.avatar || !F.objects || F.family == PK_WIDE_FAMILY_RS || F.family == PK_WIDE_FAMILY_RS_JA) return F.avatar;
     if (F.family == PK_WIDE_FAMILY_MM) {   // its own place, and only that one
         if (avatarAt(F.objects + 0x480)) F.avatar = F.objects + 0x480;
         return F.avatar;
     }
+    if (F.avatarAlt) {   // a game known to keep it elsewhere (Dreamstone Mysteries, Journey): there, never a guess
+        if (avatarAt(F.avatarAlt)) F.avatar = F.avatarAlt;
+        return F.avatar;
+    }
     if (avatarAt(F.objects + 0x240)) F.avatar = F.objects + 0x240;
     else if (avatarAt(F.objects + 0x4A8)) F.avatar = F.objects + 0x4A8;
-    else if (F.avatarAlt && avatarAt(F.avatarAlt)) F.avatar = F.avatarAlt;   // Dreamstone Mysteries: just before them
     else if (avatarAt(F.objects - 0x30)) F.avatar = F.objects - 0x30;
     return F.avatar;
 }

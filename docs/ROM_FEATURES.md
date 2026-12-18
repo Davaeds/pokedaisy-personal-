@@ -129,7 +129,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | RecordKeepers | 1.2.1 | ✅ ⁹⁴ | — ⁴⁷ | — ⁴⁷ | — ⁴⁷ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | — | — | — | — | — | ◐ ³⁶ | — |
 | Generation 3 Evolved | 1.0.17, 1.0.22, 1.0.26 | ✅ ⁸⁴ | ✅ ⁶⁶ | ✅ ⁶⁶ | ✅ ⁶⁶ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | ✅ ¹⁶ | — | — | — | — | ◐ ³⁶ | — |
 | Generation 3 Evolved | 1.1.6 ¹¹⁵ | ✅ ¹¹⁵ | ✅ ¹¹⁵ | ✅ ¹¹⁵ | ✅ ¹¹⁵ | — | — | — | ◐ ⁶ | — | — ¹¹⁵ | — | ✅ ¹⁶ | — | — | — | — | ◐ ³⁶ | — |
-| Journey | 1.0.3, 1.0.4 ¹⁰² | — | ✅ ¹⁰² | ✅ ¹⁰² | ✅ ¹⁰² | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| Journey | 1.0.3, 1.0.4 ¹⁰² | — ¹⁰² | ✅ ¹⁰² | ✅ ¹⁰² | ✅ ¹⁰² | — | — | — | ✅ ¹⁰² | ✅ ¹⁰² | — ¹⁰² | ✅ ¹⁰² | — | — | — | — | — | — | — |
 | Generation 3 Evolved | 1.0.0 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
 | Heart and Soul | 2.0.6 ¹⁰⁰ | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ◐ ⁶ | — | ✅ | ✅ | ✅ ¹⁵ | — | ✅ | — | ✅ ³³ | ✅ | — |
 | Heart and Soul | German patch (CRC32 DCC4406E) ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
@@ -2130,10 +2130,27 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     grass, so no scripted battle): the action, move, bag and party handlers read live, a written action cell + A opened the
     bag and the party, RIGHT moved the move cursor, and the POKéMON switch (FireRed's list) sent party slot 1 in. Its bag is
     one 180-slot list the game splits into pockets on screen by item, so the BAG tab shows it as one list. Not mapped yet:
-    gBattleStruct (no NEXT pill), EXPAND, the field reads, field items, FLY, DEX and GUIDE.
+    gBattleStruct (no NEXT pill), EXPAND, field items, FLY, DEX and GUIDE (the field reads and PC below).
     v1.0.4 (`NATIVE_JOURNEY_V1_0_4`, `JOURNEY_V1_0_4_ROM_TEXT`, 2026-12-13): 1.0.3 rebuilt, every RAM and ROM address moved,
     its tables entry for entry 1.0.3's. 1.0.3's save loads in it; the same checks on a wild Togepi walked into on Route 1
     (cursors, the four handlers, a written move cell + A spending that move's PP, the switch sending Hoppip in).
+    Field reads, PC anywhere (2026-12-18, both builds): WIDE's rows (`gen_wide_tables.py`, `pending`, so in
+    `PK_FIELD_ONLY_ROMS`: the field reads use them, EXPAND doesn't) from find_wide_addrs.py on its own save (64 sprites, EX);
+    the controls lock is the byte its ScriptContext_SetupScript and START menu set (1.0.3 0x03000C1B, 1.0.4 0x03002008), and
+    gPlayerAvatar sits apart from gObjectEvents (0x02024900 / 0x02004928, the EWRAM word its code loads most that holds the
+    player's flags: `F.avatarAlt` by CRC; 1.0.3's +0x240 is a palette buffer that read as a bike in the START menu). Checked
+    headless with mgba_dump's `fieldinfo` on both: free field, START menu (locked, text), B back, a scripted wild battle
+    (battle), the avatar's DASH bit while B is held; RUN INDOORS sets gMapHeader +0x1A bit 2 in a Pallet Town house, map 38.0 (1.17's
+    header), though Journey lets the player run indoors by itself. PC: special 62 (1.0.3 0x0834DA88, 1.0.4 0x082EA798,
+    `special`'s pool word through gScriptCmdTable), its lock byte as `fieldLockFlag`: the storage menu opened over Route 1,
+    BOXES showed, B closed it and the player walked again, on both builds (`PcSetupScriptTest.journeysPcIsEachBuildsOwn`).
+    EXPAND stays off: battles come out exact (verify_wide.py: 1008 / 815 frames) but no map frame does. Journey draws
+    metatiles through code of its own (0x09F7C4E8 in 1.0.3, from DrawMetatileAt): a per-map table swaps a metatile's tile
+    entries for tiles it loads past the tilesets (0x3B0 and up: the autumn trees' colours by place), some by the cell's
+    coordinates and some animated, and the rebuild also left the field's sprites out. Its layouts carry a third kind
+    (`LAYOUT_VERSIONED` 3, pk_wide.c: 2 = the engine's u16 attributes and 2x2 border over FireRed's 640-metatile primary
+    tilesets), kept for when that drawing is mapped. WILD ENCOUNTERS: `WildEncounters.find` matches none of its shapes,
+    and its wild Pokemon walk the grass and start a battle when they meet the player. No field items, FLY, DEX or GUIDE.
 103. Blaze Black / Volt White v3.1 (`BlazeBlack`, 2026-12-10): Drayano's xdelta patches over US / Europe Black and White, a
     Clean build (wild Pokemon, trainers, evolutions, items) and a Full one (also the species' stats and types, learnsets,
     46 moves). Retail's header (IRBO / IRAO rev 0) but for its maker code ("KX" at 0x10, `BlazeBlack.SIG`), every overlay

@@ -375,6 +375,28 @@ private val FIELD_ITEMS_GEN3_EVOLVED_V1_0_0_PC = FieldItemFns(
 )
 
 /**
+ * Journey v1.0.3 (pokeemerald-expansion 1.17.2's FireRed build, no source): PC anywhere only. ScriptContext_SetupScript
+ * (0x08251320, the one call that sets its lock byte 0x03000C1B, which the START menu sets too) and special 62 of its
+ * gSpecials (0x0834DA88, `special`'s pool word through gScriptCmdTable 0x0834D684), a ShowPokemonStorageSystemPC with the
+ * lock set inline. Headless on its own save: the storage menu opened over Route 1, BOXES showed, B closed it and the player
+ * walked again.
+ */
+private val FIELD_ITEMS_JOURNEY_PC = FieldItemFns(
+    varGet = 0, varSet = 0, checkBagHasItem = 0, removeBagItem = 0,
+    fieldControlsLocked = 0, repelVar = 0, items = 0, codeCrcs = emptyList(),
+    bagActions = false, repelItems = emptySet(),
+    pc = PcFns(0x08251320L, 62, 0x0834DA88L, 0x08220C45L, listOf(0x34EF14CAL, 0x4899665DL),
+        fieldLockFlag = 0x03000C1BL, requireFreeScratch = true),
+)
+
+/** Journey v1.0.4: 1.0.3's PC moved; special 62 is a two-line call of ShowPokemonStorageSystemPC (0x0826AFA8). The same
+ * headless check on 1.0.3's save. */
+private val FIELD_ITEMS_JOURNEY_V1_0_4_PC = FIELD_ITEMS_JOURNEY_PC.copy(
+    pc = PcFns(0x0822711CL, 62, 0x082EA798L, 0x081FECC1L, listOf(0xBE9B9CCBL, 0x0803B355L),
+        fieldLockFlag = 0x03002008L, requireFreeScratch = true),
+)
+
+/**
  * Monomyth v1.0 (its own closed pokeemerald build): PC anywhere only. VarGet / VarSet (0x08096068 / 0x080960A0, StandardWildEncounter
  * calls the first with 0x40B1), its ArePlayerFieldControlsLocked (0x080907E4, reading sLockFieldControls 0x0203BF67),
  * ScriptContext_SetupScript (0x08090870: gScriptCmdTable 0x08297D18, whose `special` handler reads gSpecials 0x08298150)
@@ -1182,6 +1204,11 @@ private fun fieldItemsByKind(kind: GameKind?, gameCode: String, revision: Int): 
         if (activeNativeConfig === NATIVE_HEART_AND_SOUL_DE) FIELD_ITEMS_HEART_AND_SOUL_DE_PC else FIELD_ITEMS_HEART_AND_SOUL
     GameKind.GEN3_EVOLVED -> FIELD_ITEMS_GEN3_EVOLVED_V1_0_0_PC.takeIf {
         gameCode == "BPRE" && activeNativeConfig === NATIVE_GEN3_EVOLVED_V1_0_0
+    }
+    GameKind.JOURNEY -> if (gameCode != "BPRE") null else when {
+        activeUnmarkedNativeConfig === NATIVE_JOURNEY -> FIELD_ITEMS_JOURNEY_PC
+        activeUnmarkedNativeConfig === NATIVE_JOURNEY_V1_0_4 -> FIELD_ITEMS_JOURNEY_V1_0_4_PC
+        else -> null
     }
     GameKind.IMPERIUM -> FIELD_ITEMS_IMPERIUM.takeIf { gameCode == "BPEE" }
     GameKind.LAZARUS -> FIELD_ITEMS_LAZARUS.takeIf { gameCode == "BPEE" }

@@ -92,6 +92,10 @@ class WildEncountersTest {
         // 1.1.6 guards its switch (0x0203AA06, beside a copy of its last value) and StandardWildEncounter's code: either
         // changed, it stops on a screen of its own (headless). So none is found there.
         "Pokemon Generation 3 Evolved (v1.1.6).gba" to 0L,
+        // Journey (expansion 1.17.2's FireRed build): none of the shapes. Its wild Pokemon walk the grass and start a battle
+        // when they meet the player, so a random-encounter switch wouldn't keep them away anyway.
+        "Pokemon Journey (v1.0.3).gba" to 0L,
+        "Pokemon Journey (v1.0.4).gba" to 0L,
         "Pokemon Pisces (v1.5.4).gba" to 0x0203A080L,
         "Pokemon Rhythm (v1.4.0).gba" to 0x020386DCL,
         "Pokemon Oops All Eevees (v1.3.2).gba" to 0x020386DCL,
