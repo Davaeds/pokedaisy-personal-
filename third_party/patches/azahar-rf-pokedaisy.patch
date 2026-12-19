@@ -208,7 +208,7 @@ index fb437ffbb..e03d1f268 100644
  #ifdef ENABLE_GDBSTUB
          if (GDBStub::CheckBreakpoint(vaddr, sizeof(T), GDBStub::BreakpointType::Write)) {
 diff --git a/src/video_core/pica/pica_core.cpp b/src/video_core/pica/pica_core.cpp
-index 212ba3f0e..47a347142 100644
+index 212ba3f0e..5a3966d90 100644
 --- a/src/video_core/pica/pica_core.cpp
 +++ b/src/video_core/pica/pica_core.cpp
 @@ -32,6 +32,7 @@
@@ -230,8 +230,21 @@ index 212ba3f0e..47a347142 100644
      if (!draws_wide) {
          return scales;
      }
-@@ -2123,6 +2126,12 @@ PicaCore::WideScales PicaCore::DecideWideScales(bool is_indexed) {
-     } else if (wide_axis == 1) {
+@@ -2118,15 +2121,25 @@ PicaCore::WideScales PicaCore::DecideWideScales(bool is_indexed) {
+         wide_epoch_seen = vs_setup.uniforms_epoch;
+         wide_axis = FindProjectionAxis(vs_setup.uniforms, wide_ratios);
+     }
++    const bool whole_top_screen = half_width == 120.f && half_height == 200.f &&
++                                  rasterizer.viewport_corner.x == 0 &&
++                                  rasterizer.viewport_corner.y == 0;
+     if (wide_axis == 0) {
+         scales.x = factor;
+-    } else if (wide_axis == 1) {
++    } else if (wide_axis == 1 || whole_top_screen) {
++        // PokeDaisy: onto the whole top screen also without a 5:3 projection among the uniforms. Pokemon's moves have
++        // close-ups with a camera of another shape (Defense Curl in X / Y and Omega Ruby / Alpha Sapphire: 3:2), and
++        // left as they were the whole scene came out stretched over the wider screen. Only what has perspective
++        // takes it (ApplyWide), as Azahar's pk_wide.h has it.
          scales.y = factor;
      }
 +    // PokeDaisy: the zoom, only onto the top screen (a viewport of its shape: Pokemon X draws into 256 x 512) and only
@@ -241,9 +254,13 @@ index 212ba3f0e..47a347142 100644
 +        scales.y /= zoom;
 +    }
  
-     const bool whole_top_screen = half_width == 120.f && half_height == 200.f &&
-                                   rasterizer.viewport_corner.x == 0 &&
-@@ -2136,17 +2145,39 @@ PicaCore::WideScales PicaCore::DecideWideScales(bool is_indexed) {
+-    const bool whole_top_screen = half_width == 120.f && half_height == 200.f &&
+-                                  rasterizer.viewport_corner.x == 0 &&
+-                                  rasterizer.viewport_corner.y == 0;
+     if (wide_keeps_flat_shape && whole_top_screen) {
+         scales.flat = factor;
+         // A draw that takes a picture the GPU made works on the screen's picture: a blur, a
+@@ -2136,17 +2149,39 @@ PicaCore::WideScales PicaCore::DecideWideScales(bool is_indexed) {
          // screen; squeezed, the copies were taken from the wrong places (the blur came in
          // bands) and the last draw left the screen's sides unblurred. The HUD's pictures are
          // the game's own.
