@@ -1023,7 +1023,7 @@ index 0e5ec6d97..5c12f87ae 100644
          free_queue.push_back(fence);
          free_cv.notify_all();
 diff --git a/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp b/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp
-index 53ffcc4f5..3374f9699 100644
+index 53ffcc4f5..64c6c2e49 100644
 --- a/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp
 +++ b/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp
 @@ -6,6 +6,7 @@
@@ -1154,7 +1154,7 @@ index 53ffcc4f5..3374f9699 100644
  
      const bool is_dirty = scheduler.IsStateDirty(StateFlags::Pipeline);
      const bool pipeline_dirty = (current_pipeline != pipeline) || is_dirty;
-@@ -482,7 +534,10 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
+@@ -482,8 +534,12 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
              if (!pipeline->IsDone()) {
                  pipeline->WaitDone();
              }
@@ -1164,8 +1164,35 @@ index 53ffcc4f5..3374f9699 100644
 +                cmdbuf.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline->Handle());
 +            }
          }
++        bound_to_draw = !pipeline->Failed();
  
          cmdbuf.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *pipeline_layout, 0,
+                                   descriptor_sets, offsets);
+diff --git a/src/video_core/renderer_vulkan/vk_pipeline_cache.h b/src/video_core/renderer_vulkan/vk_pipeline_cache.h
+index a943486c9..c2c5b2775 100644
+--- a/src/video_core/renderer_vulkan/vk_pipeline_cache.h
++++ b/src/video_core/renderer_vulkan/vk_pipeline_cache.h
+@@ -66,6 +66,12 @@ public:
+     void SwitchCache(u64 title_id, const std::atomic_bool& stop_loading = std::atomic_bool{false},
+                      const VideoCore::DiskResourceLoadCallback& callback = {});
+ 
++    /// For the commands of a draw, as they run: the last BindPipeline's is bound. One the driver refused after its draw
++    /// was recorded isn't, and a draw with none crashed Adreno's driver (PokeDaisy, Crashlytics).
++    [[nodiscard]] bool BoundToDraw() const noexcept {
++        return bound_to_draw;
++    }
++
+     /// Binds a pipeline using the provided information
+     bool BindPipeline(PipelineInfo& info, bool wait_built = false);
+ 
+@@ -151,6 +157,7 @@ private:
+     Common::ThreadWorker shader_workers;
+     PipelineInfo current_info{};
+     GraphicsPipeline* current_pipeline{};
++    bool bound_to_draw{}; // the scheduler's thread only
+     std::array<DescriptorHeap, NumDescriptorHeaps> descriptor_heaps;
+     std::array<vk::DescriptorSet, NumRasterizerSets> bound_descriptor_sets{};
+     std::array<u32, NumDynamicOffsets> offsets{};
 diff --git a/src/video_core/renderer_vulkan/vk_present_window.cpp b/src/video_core/renderer_vulkan/vk_present_window.cpp
 index 91ceba7d6..59dc6b91e 100644
 --- a/src/video_core/renderer_vulkan/vk_present_window.cpp
@@ -1326,7 +1353,7 @@ index 3773d377b..7d5d3b487 100644
      bool vsync_enabled{};
      bool blit_supported;
 diff --git a/src/video_core/renderer_vulkan/vk_rasterizer.cpp b/src/video_core/renderer_vulkan/vk_rasterizer.cpp
-index 96fe552d4..3d2c0f667 100644
+index 96fe552d4..d2e17414b 100644
 --- a/src/video_core/renderer_vulkan/vk_rasterizer.cpp
 +++ b/src/video_core/renderer_vulkan/vk_rasterizer.cpp
 @@ -12,6 +12,7 @@
@@ -1388,7 +1415,17 @@ index 96fe552d4..3d2c0f667 100644
      if (!pipeline_cache.BindPipeline(pipeline_info, wait_built)) {
          return true;
      }
-@@ -541,6 +577,7 @@ void RasterizerVulkan::DrawTriangles() {
+@@ -484,6 +520,9 @@ bool RasterizerVulkan::AccelerateDrawBatchInternal(bool is_indexed) {
+         std::array<vk::DeviceSize, 16> offsets;
+         std::transform(params.bindings.begin(), params.bindings.end(), offsets.begin(),
+                        [](u32 offset) { return static_cast<vk::DeviceSize>(offset); });
++        if (!pipeline_cache.BoundToDraw()) {
++            return;
++        }
+         cmdbuf.bindVertexBuffers(0, params.binding_count, vertex_buffers.data(), offsets.data());
+         if (params.is_indexed) {
+             cmdbuf.drawIndexed(params.vertex_count, 1, 0, params.vertex_offset, 0);
+@@ -541,6 +580,7 @@ void RasterizerVulkan::DrawTriangles() {
  bool RasterizerVulkan::Draw(bool accelerate, bool is_indexed) {
      MICROPROFILE_SCOPE(Vulkan_Drawing);
      SyncDrawState();
@@ -1396,7 +1433,7 @@ index 96fe552d4..3d2c0f667 100644
  
      const bool shadow_rendering = regs.framebuffer.IsShadowRendering();
      const bool has_stencil = regs.framebuffer.HasStencil();
-@@ -605,9 +642,8 @@ bool RasterizerVulkan::Draw(bool accelerate, bool is_indexed) {
+@@ -605,9 +645,8 @@ bool RasterizerVulkan::Draw(bool accelerate, bool is_indexed) {
      bool succeeded = true;
      if (accelerate) {
          succeeded = AccelerateDrawBatchInternal(is_indexed);
@@ -1408,7 +1445,18 @@ index 96fe552d4..3d2c0f667 100644
          const u32 vertex_count = static_cast<u32>(vertex_batch.size());
          const u32 vertex_size = vertex_count * sizeof(HardwareVertex);
          const auto [buffer, offset, _] = stream_buffer.Map(vertex_size, sizeof(HardwareVertex));
-@@ -643,14 +679,16 @@ void RasterizerVulkan::SyncTextureUnits(const Framebuffer* framebuffer) {
+@@ -617,7 +656,9 @@ bool RasterizerVulkan::Draw(bool accelerate, bool is_indexed) {
+ 
+         scheduler.Record([this, offset = offset, vertex_count](vk::CommandBuffer cmdbuf) {
+             cmdbuf.bindVertexBuffers(0, stream_buffer.Handle(), offset);
+-            cmdbuf.draw(vertex_count, 1, 0, 0);
++            if (pipeline_cache.BoundToDraw()) {
++                cmdbuf.draw(vertex_count, 1, 0, 0);
++            }
+         });
+     }
+ 
+@@ -643,14 +684,16 @@ void RasterizerVulkan::SyncTextureUnits(const Framebuffer* framebuffer) {
              case TextureType::TextureCube:
              case TextureType::ShadowCube: {
                  Surface& null_surface = res_cache.GetSurface(VideoCore::NULL_SURFACE_CUBE_ID);

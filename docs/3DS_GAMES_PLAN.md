@@ -579,6 +579,9 @@ The gaps against the GBA games and the order of work are in `docs/plans/3ds-ds-p
   that returns its result (building the exception was itself what aborted), and a start that died building leaves a mark:
   the next eight build nothing ahead. Azahar RF's own flag for that ended the game at every later start, for a question
   its frontend asks and ours doesn't.
+- **A draw whose pipeline the driver refuses after it was recorded** is skipped as its commands run
+  (`PipelineCache::BoundToDraw`): nothing was bound for it, and `drawIndexed` then read a null pipeline (address 0x160 in
+  `vulkan.adreno.so`, a Galaxy S24+ and an AYANEO Pocket S).
 - **A downloaded core is synced to storage, and checked again** by its hash after a start that died loading it
   (`NativePacks.loading`): a file with its size right and blank pages was an illegal instruction at every start.
 - Which devices: Azahar wants 64-bit Android 10+; the Thor / RP6 (Snapdragon 8 Gen 2) are the targets.
