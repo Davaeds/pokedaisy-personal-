@@ -1308,18 +1308,18 @@ void DsCompanionUi::draw_home(pd_ui* u,pd_canvas* c){
         pd_clip(c,x+1,y+1,cw-2,ch-2);
         char buf[40];
         std::snprintf(buf,sizeof buf,"Lv%d",m.level);
-        pd_text_right(c,x+cw-3,y+2,buf,PD_VALUE,PD_VALUE_SHADOW);
+        pd_text_right(c,x+cw-3,y,buf,PD_VALUE,PD_VALUE_SHADOW);
         if(m.status)ui_status_badge(c,x+3,y+2,m.status);
         const char* name=m.nickname.empty()?ds_species(m.species,game):m.nickname.c_str();
         int nw=pd_text_width(name);if(nw>cw-4)nw=cw-4;
-        pd_text_fit(c,x+(cw-nw)/2,y+12,nw,name,PD_LABEL,PD_LABEL_SHADOW);
+        pd_text_fit(c,x+(cw-nw)/2,y+11,nw,name,PD_LABEL,PD_LABEL_SHADOW);
         if(!m.egg){
           const int barW=cw-26; // ui_hp_bar adds the 16 px HP tag and its frame
           if(barW>4)ui_hp_bar(c,x+5,y+27,barW,m.hp,m.maxHp);
           if(ch>=48){
             char hp[24];std::snprintf(hp,sizeof hp,"%d/%d",m.hp,m.maxHp);
             int hw=pd_text_width(hp);if(hw>cw-4)hw=cw-4;
-            pd_text_fit(c,x+(cw-hw)/2,y+35,hw,hp,PD_LABEL,PD_LABEL_SHADOW);
+            pd_text_fit(c,x+(cw-hw)/2,y+31,hw,hp,PD_LABEL,PD_LABEL_SHADOW);
           }
         }
         pd_unclip(c);
@@ -1335,13 +1335,13 @@ void DsCompanionUi::draw_home(pd_ui* u,pd_canvas* c){
     }
     const char* place=ds_place(s.map,game);
     int pw=pd_text_width(place?place:"");if(pw>mw)pw=mw;
-    pd_text_fit(c,mx+(mw-pw)/2,roomY+mapH-HF-11,pw,place?place:"",PD_LABEL,PD_LABEL_SHADOW);
+    pd_text_fit(c,mx+(mw-pw)/2,roomY+mapH-HF-14,pw,place?place:"",PD_LABEL,PD_LABEL_SHADOW);
     ds_touch_add(&hits,rightX,roomY,rightW,mapH,DS_HIT_HOME_MAP);
     const int clockY=roomY+mapH+HG;
     window(rightX,clockY,rightW,18);
     char clock[16];std::time_t now=std::time(nullptr);std::tm* tm=std::localtime(&now);
     std::snprintf(clock,sizeof clock,"%02d:%02d",tm?tm->tm_hour:0,tm?tm->tm_min:0);
-    pd_text(c,rightX+(rightW-pd_text_width(clock))/2,clockY+2,clock,PD_VALUE,PD_VALUE_SHADOW);
+    pd_text(c,rightX+(rightW-pd_text_width(clock))/2,pd_text_y(clockY,18),clock,PD_VALUE,PD_VALUE_SHADOW);
   }
   static const pd_tab WANTED[]={PD_TAB_NUZLOCKE,PD_TAB_ACHIEVEMENTS,PD_TAB_STATES,PD_TAB_GUIDE};
   pd_tab tabs[6];int n=0;
@@ -1358,7 +1358,7 @@ void DsCompanionUi::draw_home(pd_ui* u,pd_canvas* c){
       if(art)ui_art(c,art,x+(tw-art->w)/2,stripY+2,1);
       const char* label=ui_tab_label(tabs[i]);
       int lw=pd_text_width(label);if(lw>tw-6)lw=tw-6;
-      pd_text_fit(c,x+(tw-lw)/2,stripY+STRIP_H-15,lw,label,PD_LABEL,PD_LABEL_SHADOW);
+      pd_text_fit(c,x+(tw-lw)/2,stripY+STRIP_H-19,lw,label,PD_LABEL,PD_LABEL_SHADOW);
       ui_add_hit(u,x,stripY,tw,STRIP_H,HIT_HOME_SHORTCUT+(int)tabs[i]);
     }
   }

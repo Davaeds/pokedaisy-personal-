@@ -2197,7 +2197,9 @@ it opens with its own names instead of NOT SUPPORTED (`GameKind.EXPANSION`, the 
   logged).
 - **Its RAM globals, from its code**: the engine sites above.
 - **What a build picks freely, from the running game** (`settle`, each sample until done). gBagPockets by its shape when
-  the code didn't name it (five or more `{ pointer into SaveBlock1, capacity }` whose slots lie side by side). The key
+  the code didn't name it (five or more `{ pointer into SaveBlock1, capacity }` whose slots lie side by side; from
+  expansion 1.18 the records are 12 bytes, told by the pocket numbers in them, and the TMs' slots aren't in SaveBlock1:
+  `bagPocketStride`, checked on Super Emerald). The key
   the bag's quantities and the money are hidden with: the SaveBlock2 word that makes the money at most 999,999 and every
   quantity 1 to 999, tried where the mapped builds keep it, then nowhere (a build that hides nothing), then anywhere in
   SaveBlock2's first 0x200 bytes if every fit holds the same value; a key's upper half is never empty. **The bag and the
@@ -2220,6 +2222,10 @@ place, key offset, pocket count, sprite tables and battle record size as their h
 (the real sampler on Wishes with a byte changed so no hash knows it, and on Homestead v1.0.1 with a byte changed (mapped since: `NATIVE_HOMESTEAD`): a new
 game played headless, the `homestead_party` fixture, checked against the game's own party and bag screens) and
 `ExpansionAutoLibraryTest` (the library's answer per ROM). The website's ROM check doesn't know these yet.
+
+The C twin is `3ds/core/pd_expansion_auto.c`, which the desktop cores and, since 2026-12-20, the 3DS and Vita apps start
+with `pd_xauto_setup` (`make -C 3ds test-expansion-auto`): the search of the game's code is kept per ROM beside the ROM
+art (`<sha1>.sites`, with the number of fingerprints it knew). Super Emerald has no config there and is read this way.
 
 ## DS hacks proven by their code (which helpers a retail-header hack gets)
 
@@ -3193,6 +3199,9 @@ only keeps a 256x256 ring of tiles in VRAM (`field_camera.c`), so the rest would
   templates hold graphicsId at +2 (`TEMPLATE_KIND_AT` 1). find_wide_objects.py takes several dumps (a walk dumped every
   step: more live objects to vote). With no palette tag list (or none loaded) the tint comes from the map: BG palette RAM
   against the tilesets' colours in ROM.
+- **Packed sheets** (`pk_wide_packed.inc`, 2026-12-20): Monomyth's graphics records point at one packed sheet, the frame beside
+  the pointer as 0xFF00 | frame, in the coder of its party icons (`MonomythIcons.kt`). A far-off object's frame is unpacked
+  once and kept (48 of them; one drawn in the last snapshots is never given up, a host may still be drawing it).
 - **Torn frames**: a lag frame can change palette RAM or OAM while it's drawn (Recharged Yellow's and Rogue's battle-exit
   fade, Seaglass's healthboxes), so the scanline hook keeps a copy of each whenever a line's differs from the last
   (`linePalBuf` / `lineOamBuf`, up to 8 a frame) and every line is drawn with its own (`useLine` sets the registers `R`

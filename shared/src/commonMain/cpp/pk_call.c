@@ -226,5 +226,9 @@ int pk_call_args(struct mCore* core, uint32_t fn, const uint32_t* args, int narg
     gba->idleDetectionFailures = idleFailures;
     memcpy(gba->cachedRegisters, cached, sizeof(cached));
     cpu->halted = halted;
+    // An interrupt that came while the call held them off is taken now: mGBA drops one it can't deliver and looks again
+    // only at the next. The VBlank one is due right where a frame ends, so Ruby's / Sapphire's sound missed its turn: a
+    // burst of noise after every call, recorded into their menu click (which a DS game's companion borrows).
+    if (!cpu->cpsr.i) GBATestIRQ(gba, 0);
     return ok;
 }

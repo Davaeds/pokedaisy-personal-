@@ -224,6 +224,8 @@ What you get:
 
 What it can't do for such a game yet: the `DEX`, the `GUIDE`, the map picture, battle buttons, bag `USE`, `FLY` and `EXPAND`. Those come when the hack gets proper support, so [asking for it](#not-supported-and-ask-for-support) from the game's `INFO` in the library still helps. The website's ROM check doesn't know these hacks yet and says they aren't supported.
 
+The 3DS, PS Vita, Linux, Windows, Mac and Switch versions read such hacks the same way. Super Emerald is one of them there: its party, bag, money and battles show on those too, without the parts above.
+
 If what it reads stops making sense, PokeDaisy goes back to treating the ROM as unknown for that session.
 
 ## WHICH GAME IS THIS?

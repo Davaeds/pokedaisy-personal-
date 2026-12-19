@@ -904,7 +904,7 @@ crackle players kept hearing (GitHub #269 / #327, 2026-10-29): mGBA 0.10.5's GB 
 whose 48 kHz output has sudden level drops of up to 25,000 (~4 a second in Crystal, 2.4 in Yellow; its own 131 kHz samples,
 newer mGBA, Gambatte and SameBoy: 0 - 0.5). So both cores take the raw samples from the stream's `postAudioFrame` and
 resample them themselves (`pk_gb_audio.c`, also in mgba_dump: `gbaudio 0` records mGBA's own path); never read a GB core's
-`getAudioChannel`. STEADY clips recorded before that kept the crackle in FF: a Game Boy game's are recorded again when its sound
+`getAudioChannel` (the desktop's mGBA core and its STEADY recorder go through it since 1.7.2: `gb_sound_frame`, `pd_ffmusic.c`'s `frame`). STEADY clips recorded before that kept the crackle in FF: a Game Boy game's are recorded again when its sound
 changes (`FfMusicCache`'s `GB_SOUND` stamp, bump it). Count pops by peaks over 4x the RMS on level-matched 90 s recordings, and listen. Debug builds record what
 the AudioTrack is given (`EmulatorEngine.audioTapDir`: an `audio_tap` file in `files/debug/` -> `audio-tap.pcm` / `.txt`, 30 s).
 Never tile a 1px backdrop

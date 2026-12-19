@@ -46,6 +46,11 @@ only the zoom: `video_core/pk_zoom.h` (target, eased in `UpdateWideFactor` once 
 `DecideWideScales`' x and y for draws onto a viewport of the top screen's shape, so the shader's `ApplyWide` scales the
 draws with perspective and leaves the flat ones to the widening.
 
+RF's own rule needs a 5:3 projection among the uniforms. Some moves' close-ups have a camera of another shape (Defense Curl
+in X and Omega Ruby: 3:2, read headless 2026-12-20), so the whole scene came out stretched over the wide screen for as long
+as they ran. Our patch widens what has perspective onto the whole top screen (240 x 400) whatever its projection's shape, as
+`pk_wide.h` always did.
+
 ### DS: melonDS's clip-space vertices (`GPU3D::PkZoom`)
 
 `SubmitVertex` and `BoxTest` multiply clip x and y by `PkZoom` (4.12) after the clip matrix: the polygons and the box
