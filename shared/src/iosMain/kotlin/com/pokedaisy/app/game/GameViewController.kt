@@ -602,6 +602,23 @@ class GameViewController(
         return keys and (com.pokedaisy.app.companion.data.CoreKey.START or com.pokedaisy.app.companion.data.CoreKey.SELECT).inv()
     }
 
+    /** The game was asked for a soft reset that would crash it ([BoundlessBlack2.softResetCrashes]), by SOFT RESET or its own
+     * buttons: it's restarted from its save instead. Once a press, emulator thread. */
+    @Volatile var onResetRestarts: () -> Unit = {}
+    private var resetRestartSaid = true   // buttons still held from the press that restarted the game don't restart it again
+
+    /** [keys] without START and SELECT where the game's own soft reset crashes it. */
+    private fun withoutCrashingReset(keys: Int): Int {
+        if (!ndsActive || keys and DS_SOFT_RESET_KEYS != DS_SOFT_RESET_KEYS ||
+            !com.pokedaisy.app.companion.data.BoundlessBlack2.softResetCrashes) {
+            if (keys and DS_SOFT_RESET_KEYS != DS_SOFT_RESET_KEYS) resetRestartSaid = false
+            return keys
+        }
+        softResetFrames = 0
+        if (!resetRestartSaid) { resetRestartSaid = true; onResetRestarts() }
+        return keys and (com.pokedaisy.app.companion.data.CoreKey.START or com.pokedaisy.app.companion.data.CoreKey.SELECT).inv()
+    }
+
     var touchButtonKeys: Set<Int>
         get() = input.touchButtonKeys
         set(value) { input.touchButtonKeys = value }
@@ -1381,7 +1398,7 @@ class GameViewController(
                 0
             } else {
                 val reset = if (softResetFrames > 0) { softResetFrames--; if (ndsActive) DS_SOFT_RESET_KEYS else SOFT_RESET_KEYS } else 0
-                if (reset != 0) frameKeys(held) or reset else withoutHeldReset(frameKeys(held))
+                withoutCrashingReset(if (reset != 0) frameKeys(held) or reset else withoutHeldReset(frameKeys(held)))
             }
             if (shouldYield() || !active || uiPaused) break
             val window = computeWideWindowOnEmuThread(

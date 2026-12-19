@@ -496,6 +496,10 @@ class EmulatorEngine(
     /** The game's own soft reset buttons were pressed over a shiny and held back ([ShinyHunts.resetHeld]); emu thread. */
     var onResetHeld: (() -> Unit)? = null
     private var resetHeldSaid = false
+    /** The game was asked for a soft reset that would crash it ([BoundlessBlack2.softResetCrashes]), by SOFT RESET or its own
+     * buttons: it never gets them, and the game is restarted from its save instead. Once a press; emu thread. */
+    var onResetRestarts: (() -> Unit)? = null
+    private var resetRestartSaid = false
 
     /** SOFT RESET: the games' own reset combo, held for a few frames (Gen 3 and Gen 1 check it every frame and go back to
      * the title screen without saving, wherever they allow it). */
@@ -1609,6 +1613,11 @@ class EmulatorEngine(
                     if (!resetHeldSaid) { resetHeldSaid = true; onResetHeld?.invoke() }
                 }
             } else resetHeldSaid = false
+            if (nds && keys and resetKeys == resetKeys && com.pokedaisy.app.companion.data.BoundlessBlack2.softResetCrashes) {
+                keys = keys and (CoreKey.START or CoreKey.SELECT).inv()
+                softResetFrames = 0
+                if (!resetRestartSaid) { resetRestartSaid = true; onResetRestarts?.invoke() }
+            } else if (input.mask and resetKeys != resetKeys) resetRestartSaid = false
             // SHINY HUNT's RESETS: the reset buttons going down reach the game, a reset (once a press).
             val resetDown = keys and resetKeys == resetKeys
             if (resetDown && !resetDownSent) playback.gameResetPressed()

@@ -571,4 +571,17 @@ The gaps against the GBA games and the order of work are in `docs/plans/3ds-ds-p
 ## Open
 
 - Shader cache and pipeline compiles on first play (stutter): Azahar's disk cache under our files dir.
+- **Pipelines built ahead at a game's start** (1.7.2 beta 4, `pk_ahead.h` in both cores' patches). The disk cache used to
+  queue every pipeline it knew at once. On the Thor and the RP Duo the driver then ran out of memory maps (a process has
+  65,530) within about a second, and the next allocation anywhere ended the app: `abort` in libc++ or Adreno's compiler,
+  `__dynamic_cast` under the driver's own `bad_alloc`, null addresses in `vulkan.adreno.so`. Now the rest are left for the
+  draws that need them once 49,000 maps are in use or the driver answers out of memory, pipelines are made by the call
+  that returns its result (building the exception was itself what aborted), and a start that died building leaves a mark:
+  the next eight build nothing ahead. Azahar RF's own flag for that ended the game at every later start, for a question
+  its frontend asks and ours doesn't.
+- **A draw whose pipeline the driver refuses after it was recorded** is skipped as its commands run
+  (`PipelineCache::BoundToDraw`): nothing was bound for it, and `drawIndexed` then read a null pipeline (address 0x160 in
+  `vulkan.adreno.so`, a Galaxy S24+ and an AYANEO Pocket S).
+- **A downloaded core is synced to storage, and checked again** by its hash after a start that died loading it
+  (`NativePacks.loading`): a file with its size right and blank pages was an illegal instruction at every start.
 - Which devices: Azahar wants 64-bit Android 10+; the Thor / RP6 (Snapdragon 8 Gen 2) are the targets.

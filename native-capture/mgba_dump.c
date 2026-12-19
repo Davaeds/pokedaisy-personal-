@@ -847,7 +847,7 @@ static void gb_loop(struct mCore* core, int frames, int gen2) {
 static int pk_call_safe(struct mCore* core) {
     struct ARMCore* cpu = (struct ARMCore*) core->cpu;
     uint32_t pc = (uint32_t) cpu->gprs[ARM_PC];
-    if (cpu->executionMode == MODE_THUMB && core->rawRead16(core, pc - WORD_SIZE_THUMB * 2, -1) == 0xE7FE) {
+    if (cpu->executionMode == MODE_THUMB && core->rawRead16(core, pc - WORD_SIZE_THUMB, -1) == 0xE7FE) {
         return 1;   // b . - parked
     }
     if (cpu->privilegeMode == MODE_IRQ) {
