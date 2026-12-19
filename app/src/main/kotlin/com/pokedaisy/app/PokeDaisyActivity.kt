@@ -3339,6 +3339,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 it.lookAround = p.lookAround
             }
             onResetHeld = { runOnUiThread { showHud(com.pokedaisy.app.companion.i18n.tr("A shiny is out: SOFT RESET waits a moment")) } }
+            onResetRestarts = { runOnUiThread { restartGame() } }
             onWideOff = { runOnUiThread { showHud(com.pokedaisy.app.companion.i18n.tr("EXPAND hit a problem and is off for this game")) } }
             // WILD PIN: out by itself (its wild battle, a ROM that didn't match, a new core): the PINs follow.
             onWildPinEnded = { p -> runOnUiThread { if (com.pokedaisy.app.companion.WildPins.pinned === p) com.pokedaisy.app.companion.WildPins.setPinned(null) } }
@@ -4790,9 +4791,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     }
 
     /** The touch controls' upright layout: a phone held upright with the companion under the game - not a foldable
-     * in TABLETOP held sideways, whose game half is landscape. */
+     * in TABLETOP held sideways, whose game half is landscape, nor with the buttons on both sides of the companion. */
     private val touchUpright: Boolean
-        get() = ::portraitPanel.isInitialized && portraitPanel.enabled &&
+        get() = ::portraitPanel.isInitialized && portraitPanel.enabled && !portraitPanel.controlsBesideCompanion &&
             (!portraitPanel.tabletop || resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT)
 
     /** Locked to landscape with a second screen (the Thor's top one); else ROTATION decides (AUTO: the device's rotation). */
@@ -6293,6 +6294,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 onTap = { com.pokedaisy.app.companion.FeatureTips.used(TipId.HUD) },
                 onPanel = { hudPanelOpen.value = it },
                 shows = hudStyle.value::shows,
+                avoid = hudAvoid.value,
             ) else androidx.compose.runtime.CompositionLocalProvider(
                 // POKéMON PICTURES (the Game Boy games, `pokemonPicturesOffered`): the HUD's party shows the front pictures too.
                 com.pokedaisy.app.companion.ui.LocalPokemonPictures provides
@@ -6485,6 +6487,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
         touchControls.style = style
         touchControls.portrait = touchUpright
+        touchControls.sideMargin = if (::portraitPanel.isInitialized && portraitPanel.controlsBesideCompanion)
+            com.pokedaisy.app.companion.ui.tabletopSideMargin(stage.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels) else 0
         touchControls.gameAspect = if (::stage.isInitialized) stage.viewport.aspect else 1.5f
         if (romIs3ds) touchControls.ffOn = n3dsFfOn
         // A co-op shared speed lights it while past 1x (the player's own FF doesn't run meanwhile).
@@ -6543,7 +6547,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             !touchControls.shoulders -> com.pokedaisy.app.companion.SkinSystem.GB
             else -> com.pokedaisy.app.companion.SkinSystem.GBA
         }
-        val skin = if (show) style.skinFor(system)?.let { skinStore.load(it) } else null
+        // (Not on both sides of the companion: a skin is one picture, which would cover it.)
+        val skin = if (show && touchControls.sideMargin == 0) style.skinFor(system)?.let { skinStore.load(it) } else null
         touchControls.skin = skin
         if (!::stage.isInitialized) return
         stage.viewport.skinHost = touchControls
@@ -6645,8 +6650,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         }
         return com.pokedaisy.app.companion.TouchStage(
             w, h, resources.displayMetrics.density, portrait, game, area,
-            companion = if (portrait) portraitPanel.companionBounds() else null,
+            companion = if (portrait || touchControls.sideMargin > 0) portraitPanel.companionBounds() else null,
             gameAspect = aspect, gameBoy = !touchControls.shoulders, ds = touchControls.dsButtons, n3ds = touchControls.n3dsButtons,
+            sideMargin = touchControls.sideMargin.toFloat(),
         )
     }
 

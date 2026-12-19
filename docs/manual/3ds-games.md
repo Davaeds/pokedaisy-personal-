@@ -35,7 +35,7 @@ A US cart holds the game in several languages, and the game plays in the one you
 
 The first time you start a 3DS game, PokeDaisy asks to download the part of the app that plays them (about 10 MB). It
 isn't in the app's own download, so the app stays small for everyone who doesn't play 3DS games. Tap `DOWNLOAD` and the
-game starts once it's in. It's kept, and downloaded again only after an app update. Start your first 3DS game from the
+game starts once it's in. It's kept, and downloaded again only after an app update or if the file turns out to be damaged. Start your first 3DS game from the
 library: started from another app (a frontend) before that, PokeDaisy goes back and says so.
 
 The first start of a game takes a little longer, and the first minutes can stutter now and then while the game's

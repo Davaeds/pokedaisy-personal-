@@ -783,8 +783,7 @@ internal class IosGameScreen(
                 },
                 controls = {
                     val tabletopMargin = if (foldLayout.tabletop && prefs.tabletopControlsBottom) {
-                        val max = (constraints.maxWidth * 0.3f).toInt()
-                        (constraints.maxWidth * 0.22f).toInt().coerceIn(minOf(120, max), max).toFloat()
+                        tabletopSideMargin(constraints.maxWidth).toFloat()
                     } else 0f
                     if (visible) touch.Controls(
                         gameBoy,
@@ -889,7 +888,8 @@ internal class IosGameScreen(
         }
         val area = if (visible) f.controls else Rect(0f, h.toFloat(), w.toFloat(), h.toFloat())
         val companion = f.companion.takeIf { f.companionShown && (state.portrait.enabled || !state.side.isWindow) }
-        return TouchStage(w.toFloat(), h.toFloat(), density, upright, picture, area, companion, aspect, gameBoy, nds)
+        return TouchStage(w.toFloat(), h.toFloat(), density, upright, picture, area, companion, aspect, gameBoy, nds,
+            sideMargin = if (state.portrait.hinge != null && state.portrait.controlsBelowHinge) tabletopSideMargin(w).toFloat() else 0f)
     }
 
     fun hudFrame(): Rect? = if (dsStageOn && dsTopRect != null) {
