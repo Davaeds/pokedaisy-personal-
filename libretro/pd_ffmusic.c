@@ -231,6 +231,7 @@ struct pd_ffm {
 #endif
     // the render thread's own
     struct mCore* core;
+    bool parked; // its main loop on the ROM's `b .`
     struct VFile* vf;
     color_t* video;
     int16_t* buf;      // a recording, interleaved
@@ -275,6 +276,7 @@ static bool session_open(struct pd_ffm* f) {
     blip_set_rates(core->getAudioChannel(core, 1), core->frequency(core), f->rate);
     core->reset(core);
     f->core = core;
+    f->parked = false;
     return true;
 }
 
@@ -334,6 +336,7 @@ static bool park(struct pd_ffm* f) {
             cpu->gprs[ARM_PC] = (int32_t) (f->songs.spin & ~1u);
             _ARMSetMode(cpu, MODE_THUMB);
             ThumbWritePC(cpu);
+            f->parked = true;
             return true;
         }
         core->step(core);
@@ -343,6 +346,8 @@ static bool park(struct pd_ffm* f) {
 
 static bool force_song(struct pd_ffm* f, int id) {
     const uint32_t args[4] = { (uint32_t) (id & 0xFFFF), (id & ALT) ? 1u : 0u, 0, 0 };
+    // Off the interrupt handler the frame may have ended in, as pk_sound_renderer.c.
+    if (f->parked && !pk_call_to_park(f->core, f->songs.spin)) return false;
     for (int i = 0; i < SAFE_CALL_FRAMES; i++) {
         if (pk_call(f->core, f->songs.numStart & ~1u, args, NULL)) return true;
         frame(f, NULL, 0);
