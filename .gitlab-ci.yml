@@ -220,7 +220,7 @@ ios-app:
     expire_in: 1 day
     paths: [build/ios-ci/Build/Products/Debug-iphonesimulator/PokeDaisy.app]
 
-ios-launch: # the app ios-app built, opened on a fresh simulator: fails if it exits or leaves a crash report within 30 s
+ios-launch: # the app ios-app built, opened on a fresh simulator: fails if it crashes within 30 s, or a game opened in it shows no picture
   stage: build
   tags: [pokedaisy-sim]
   rules: *full
