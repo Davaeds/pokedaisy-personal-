@@ -233,6 +233,9 @@ were checked through this path (2026-11-15).
   same screens 4 bytes on (+0x1C4, +0x118, +0x1F4, the bag's +0x174: `ORAS_SCREENS`, Omega Ruby headless, 2026-12-20:
   a move couldn't be forgotten there on one screen). A contest runs on `DllBattle` with `DllContestCommon` beside it, so it
   read as a battle with no menu: a screen of its own too.
+- Two screens with the companion over the touch screen: the battle's menu is under it, so the D-pad goes to the companion's
+  battle buttons (`BattleButtons`, the DS games too): taken on the first D-pad press on a menu, given back as the turn
+  starts (Discord, 1.7.2-beta.3: X Legacy on a Retroid Pocket Duo, "touch only and there's no cursor").
 - Two displays: the touch surface moves into the bottom display's `NdsBottomHost` (`screen`), the companion behind its
   COMPANION switch, as for a DS game; hidden by translationX there too. Checked on the Thor (2026-11-15, the player's
   own Italian save): the top screen fills the top display (5:3), the touch screen the bottom one at 4:3 over the

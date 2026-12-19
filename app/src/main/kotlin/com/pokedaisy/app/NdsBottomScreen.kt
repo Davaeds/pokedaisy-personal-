@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -208,7 +209,8 @@ class NdsBottomHost(
                 Box(Modifier.alpha(TAB_ALPHA)) { com.pokedaisy.app.companion.ui.DsScreenSwitchTab(label) { show(!showingCompanion) } }
             } else {
                 val m = rememberGbaTextMetrics()
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                // Touch only: the pad never reaches it, so it takes no focus ring.
+                Box(Modifier.fillMaxSize().focusProperties { canFocus = false }, contentAlignment = Alignment.Center) {
                     OptionButton(if (label) tr("GAME SCREEN") else tr("COMPANION"), m, onClick = { show(!showingCompanion) })
                 }
             }
