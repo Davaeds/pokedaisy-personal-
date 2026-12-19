@@ -229,7 +229,10 @@ were checked through this path (2026-11-15).
   picked from (the command menu's own party leaves it zero), +0x1F0 the move to forget's list and its page. Pokemon Y
   headless, 2026-12-06: the Citra test save `1c male post mom` walked to Route 2, the party's encrypted records edited
   in memory (the lead at 1 HP, Froakie one EXP short of Lv 8 with four moves) so a Pidgey's Tackle and a level up showed
-  them. The trainer's switch question wasn't reached (no trainer near that save).
+  them. The trainer's switch question wasn't reached (no trainer near that save). Omega Ruby / Alpha Sapphire keep the
+  same screens 4 bytes on (+0x1C4, +0x118, +0x1F4, the bag's +0x174: `ORAS_SCREENS`, Omega Ruby headless, 2026-12-20:
+  a move couldn't be forgotten there on one screen). A contest runs on `DllBattle` with `DllContestCommon` beside it, so it
+  read as a battle with no menu: a screen of its own too.
 - Two displays: the touch surface moves into the bottom display's `NdsBottomHost` (`screen`), the companion behind its
   COMPANION switch, as for a DS game; hidden by translationX there too. Checked on the Thor (2026-11-15, the player's
   own Italian save): the top screen fills the top display (5:3), the touch screen the bottom one at 4:3 over the

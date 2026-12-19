@@ -5111,7 +5111,7 @@ static void ball_tick(void) {
   const uint8_t id[2] = {(uint8_t)ballThrowItem, (uint8_t)(ballThrowItem >> 8)};
   const uint32_t cwci = ballFns.completeWhenChose | 1u;
   const uint8_t fn[4] = {(uint8_t)cwci, (uint8_t)(cwci >> 8), (uint8_t)(cwci >> 16), (uint8_t)(cwci >> 24)};
-  const uint8_t still = fade & 0x7F;
+  const uint8_t still = fade & (uint8_t)~ballFns.paletteActiveMask;
   if (pd_lr_write_memory(core, ballFns.itemIdVar, id, 2) &&
       pd_lr_write_memory(core, ballFns.controllerFuncs + 4u * (uint32_t)battler, fn, 4) &&
       pd_lr_write_memory(core, ballFns.paletteFade + (uint32_t)ballFns.paletteActiveOff, &still, 1))
