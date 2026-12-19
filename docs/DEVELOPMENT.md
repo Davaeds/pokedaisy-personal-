@@ -3199,6 +3199,9 @@ only keeps a 256x256 ring of tiles in VRAM (`field_camera.c`), so the rest would
   templates hold graphicsId at +2 (`TEMPLATE_KIND_AT` 1). find_wide_objects.py takes several dumps (a walk dumped every
   step: more live objects to vote). With no palette tag list (or none loaded) the tint comes from the map: BG palette RAM
   against the tilesets' colours in ROM.
+- **Packed sheets** (`pk_wide_packed.inc`, 2026-12-20): Monomyth's graphics records point at one packed sheet, the frame beside
+  the pointer as 0xFF00 | frame, in the coder of its party icons (`MonomythIcons.kt`). A far-off object's frame is unpacked
+  once and kept (48 of them; one drawn in the last snapshots is never given up, a host may still be drawing it).
 - **Torn frames**: a lag frame can change palette RAM or OAM while it's drawn (Recharged Yellow's and Rogue's battle-exit
   fade, Seaglass's healthboxes), so the scanline hook keeps a copy of each whenever a line's differs from the last
   (`linePalBuf` / `lineOamBuf`, up to 8 a frame) and every line is drawn with its own (`useLine` sets the registers `R`
