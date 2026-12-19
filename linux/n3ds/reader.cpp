@@ -108,6 +108,8 @@ N3dsConfig oras() {
     c.pockets = ORAS_POCKETS;
     c.save.playTime = 0x1178; c.save.misc = 0x3548; c.save.zukan = 0x13774; c.save.eventWork = 0x1326C; c.save.box = 0x2F8C4;
     c.save.boxLayout = 0x367C; c.save.hallOfFame = 0x17BC8; c.save.repel = 0x16BFE;
+    c.bagUiAt = 0x174;
+    c.screensAt = {0x118, 0x1C4, 0x1F4}; // X's, 4 bytes on (the app's Gen6Reader.ORAS_SCREENS)
     c.recordStatsAt = 0xF6; c.recordStagesAt = 0x104;
     c.camera.path = {0xE8, 0x5C, 0xAF8};
     return c;
@@ -320,7 +322,9 @@ std::optional<N3dsScene> N3dsReader::scene_of(const std::vector<std::string>& na
         return open ? N3dsScene::Menu : N3dsScene::Field;
     }
     // The nickname keyboard after a catch is loaded beside the battle.
-    if (has(names, config->battleModule)) return has(names, "DllStrInput") ? N3dsScene::Screen : N3dsScene::Battle;
+    // The nickname keyboard, a contest: the touch screen's own, under the battle's module (the app's BATTLE_SCREENS).
+    if (has(names, config->battleModule))
+        return has(names, "DllStrInput") || has(names, "DllContestCommon") ? N3dsScene::Screen : N3dsScene::Battle;
     for (const auto& n : names)
         if (std::none_of(config->notScreens.begin(), config->notScreens.end(), [&](const char* s) { return n == s; })) return N3dsScene::Screen;
     return {};
@@ -430,7 +434,7 @@ void N3dsReader::read_battle(bool battleModule) {
     battleInput = PD_BATTLE_BUSY;
     if (config->battleUi) {
         if (!battleUiAt) battleUiAt = config->battleUi;
-        uint8_t ui[0x1F4];
+        uint8_t ui[0x1F8]; // to the last of screensAt
         bool ok = memory.read(battleUiAt, ui, sizeof ui);
         if (!battleUiSure) {
             if (ok && ui_at_menu(ui)) battleUiSure = true;
