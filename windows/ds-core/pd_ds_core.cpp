@@ -1489,7 +1489,7 @@ RETRO_API void retro_run(void)
                 overlay_web_touch(dx, dy, false);
                 dualTouchWas = false;
             }
-            if (dualState.ptr_wheel && dualState.ptr_inside) overlay_wheel(dualState.ptr_wheel);
+            if (dualState.ptr_wheel && dualState.ptr_inside) overlay_wheel(dualState.ptr_wheel, true);
         } else if (dualTouchWas) {
             overlay_web_touch(0, 0, false);
             dualTouchWas = false;

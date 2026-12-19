@@ -120,7 +120,7 @@ void overlay_close_companion();
 // host places it (PD_ENV_GET_HUD_POINTER): canvas pixels, or 0..0xFFFE over the HUD itself when it's overlay_hud_windowed.
 bool overlay_pointer(int x, int y, bool down, int hudX, int hudY);
 // The wheel, in notches (>0 down): the companion's open list moves as UP / DOWN would. True when the overlay took it.
-bool overlay_wheel(int notches);
+bool overlay_wheel(int notches, bool second = false); // [second]: over the companion on the second screen
 // When the overlay shows, [frame] (the game's composed picture, [w] x [h]) becomes the overlay's at twice the size, and
 // [w] / [h] its own. False leaves the frame alone.
 bool overlay_compose(std::vector<uint32_t>& frame, int& w, int& h);

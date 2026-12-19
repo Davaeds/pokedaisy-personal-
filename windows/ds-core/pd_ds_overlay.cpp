@@ -2108,10 +2108,10 @@ bool overlay_pointer(int x, int y, bool down, int hudX, int hudY)
     return consumed;
 }
 
-bool overlay_wheel(int notches)
+bool overlay_wheel(int notches, bool second)
 {
     if (!notches) return false;
-    if (companionShown) {
+    if (companionShown || second) {
         shell.wheel(notches);
         return true;
     }
