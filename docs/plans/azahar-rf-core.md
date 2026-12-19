@@ -99,3 +99,32 @@ with empty shader caches on both cores (RF with BATTLE ZOOM too).
   a stand-in `video_core/pk_wide.h` on the include path (its `Set` passes the zoom to `PkZoom`) and three stubs in RF's
   `libretro_vk.h` (`RefreshPeriod`, `SetImagePeriod`, `TakeLateImages`). It runs on MoltenVK; its widening has to be forced
   (`SetWideFactor(0.9375)`). None of that is in the patch.
+
+## Small GPUs: 4x with fast-forward (2026-12-20)
+
+Measured on a Retroid Pocket Duo Lite (Adreno 610), numbers and recipe in docs/plans/weak-devices.md. All in our patch:
+
+- **Pictures left out while the GPU is behind** (`video_core/pk_frame_skip.h`, one of RF's work rules): in fast-forward, and at 1x when
+  it is two pictures behind, the next picture isn't drawn, cleared or copied and the one before stays up. Only targets that go
+  straight to a screen and were drawn anew in each of the last pictures. Seven in a row at most in FF, two at 1x.
+- **Triangles given vertex by vertex** (Pokemon X's effects over the tall grass) were always drawn, also in such a picture. A rule
+  can leave them out now (`WorkRule::LeavesOutImmediate`, ours alone), and those drawn in one state go as one draw, as RF does
+  for its other CPU-shaded draws: each sampled the depth buffer it writes, so 24 a frame meant 24 conversions of a 4x depth buffer.
+- **The depth copy's staging ring** (`BlitHelper::CopyStencil`) made the CPU wait for the GPU each time round. It has an offset of its own and
+  a GPU barrier at the wrap.
+- **Accurate multiplication only where it matters**: the zero times infinity check goes only where an operand can be infinite
+  (`InfinityAnalyzer`, which follows the results of RCP / RSQ / EX2 / LG2 through the program). Shorter vertex shaders, and half the
+  driver's compile time.
+- **Missing pipelines on the fast cores** where shading holds the device back (`Instance::IsShadingBound`), below the emulation's
+  priority.
+- **Every finished picture is shown** there: FIFO in FF too, since mailbox gave up pictures the GPU had nearly finished (13 of 22
+  a second were seen).
+- **Cheaper fragments** on a small GPU: combiner stages aren't rounded to 256 steps between each other (`vk_stages_unrounded`: under one
+  step of difference), an alpha test that comes down to the vertex colour is a clip plane (`Clip1`), and the touch screen is
+  drawn at 2x while the top one is at more.
+- **Wrong colours on Qualcomm's own driver, fixed** (`vk_whole_handed_on`): it loses half precision values where they are only handed
+  on, so those aren't marked.
+
+Tried without gain: RF's stand-in shaders (the driver has no graphics pipeline library). Not tried: other Adreno
+generations, where `IsShadingBound` is false and
+the fast cores, FIFO and the cheaper fragments' first and last don't apply.
