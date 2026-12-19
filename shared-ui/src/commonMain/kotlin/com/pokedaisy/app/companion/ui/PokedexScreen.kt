@@ -609,7 +609,7 @@ fun PokedexEntryScreen(
 
 /** SPOILERS on HIDE: the page of an entry the game hasn't shown - its number, "-----" and SHOW IT, which opens this one. */
 @Composable
-private fun HiddenEntryPage(shownNo: Int, species: Int, m: GbaTextMetrics, small: GbaTextMetrics) {
+internal fun HiddenEntryPage(shownNo: Int, species: Int, m: GbaTextMetrics, small: GbaTextMetrics) {
     val u = m.u
     Column(
         Modifier.fillMaxSize().padding(u * 6), verticalArrangement = Arrangement.spacedBy(u * 6, Alignment.CenterVertically),
