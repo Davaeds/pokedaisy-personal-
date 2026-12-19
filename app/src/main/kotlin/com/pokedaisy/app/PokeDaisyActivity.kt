@@ -6294,6 +6294,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 onTap = { com.pokedaisy.app.companion.FeatureTips.used(TipId.HUD) },
                 onPanel = { hudPanelOpen.value = it },
                 shows = hudStyle.value::shows,
+                avoid = hudAvoid.value,
             ) else androidx.compose.runtime.CompositionLocalProvider(
                 // POKéMON PICTURES (the Game Boy games, `pokemonPicturesOffered`): the HUD's party shows the front pictures too.
                 com.pokedaisy.app.companion.ui.LocalPokemonPictures provides
