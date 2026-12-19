@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.focusProperties
@@ -93,9 +94,10 @@ fun sendFocusKey(view: View, key: MenuKey, repeat: Boolean, start: () -> Unit): 
  * took move Compose's focus as in the one-screen window ([SidePanelHost]) - pop-ups keep it, the cursor row is where
  * it starts - and L / R hints slide in at the tab bar's ends ([LocalShoulderHints]). Not focused, it's the touch
  * companion it always was, and nothing in it stays lit.
+ * [onBattleMenu]: the battle's buttons on it, as they change ([com.pokedaisy.app.companion.LocalBattleMenu]).
  */
 @Composable
-fun CompanionFocusHost(focused: Boolean, keys: CompanionKeys, content: @Composable () -> Unit) {
+fun CompanionFocusHost(focused: Boolean, keys: CompanionKeys, onBattleMenu: ((Int) -> Unit)? = null, content: @Composable () -> Unit) {
     val view = LocalView.current
     val focusManager = LocalFocusManager.current
     val starts = remember { FocusStarts() }
@@ -106,14 +108,29 @@ fun CompanionFocusHost(focused: Boolean, keys: CompanionKeys, content: @Composab
         sendFocusKey(view, key, repeat) { if (!hasFocus) starts.focusNewest() }
     }
     LaunchedEffect(focused) { if (!focused) focusManager.clearFocus(force = true) }
+    // A battle's menu: its cursor shows from the start (FIGHT, the first move), as the game's own would, and comes back
+    // when the button that had it goes (FIGHT giving way to the moves). Not under a finger: touch mode shows no cursor.
+    var battleMenu by remember { mutableStateOf(com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE) }
+    if (focused && battleMenu != com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE) LaunchedEffect(battleMenu, hasFocus) {
+        if (hasFocus) return@LaunchedEffect
+        repeat(BATTLE_START_FRAMES) {
+            withFrameNanos { }
+            if (!view.isInTouchMode && (view.hasFocus() || view.requestFocus()) && starts.focusNewest() && hasFocus) return@LaunchedEffect
+        }
+    }
+    val tellMenu = remember(onBattleMenu) { onBattleMenu?.let { tell -> { menu: Int -> battleMenu = menu; tell(menu) } } }
     CompositionLocalProvider(
         LocalOverlayStack provides overlays.takeIf { focused },
         LocalFocusStarts provides starts.takeIf { focused },
         LocalShoulderHints provides focused,
+        com.pokedaisy.app.companion.LocalBattleMenu provides tellMenu,
     ) {
         Box(Modifier.fillMaxSize().onFocusChanged { hasFocus = it.hasFocus }) { content() }
     }
 }
+
+/** How long a battle menu's first button may take to be there and enabled (the buttons slide in, a pick runs). */
+private const val BATTLE_START_FRAMES = 60
 
 /** The stripe's height in the game's own pixels. */
 private const val STRIPE_ROWS = 22
