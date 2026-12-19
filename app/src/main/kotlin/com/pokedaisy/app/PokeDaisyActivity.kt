@@ -3339,6 +3339,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                 it.lookAround = p.lookAround
             }
             onResetHeld = { runOnUiThread { showHud(com.pokedaisy.app.companion.i18n.tr("A shiny is out: SOFT RESET waits a moment")) } }
+            onResetRestarts = { runOnUiThread { restartGame() } }
             onWideOff = { runOnUiThread { showHud(com.pokedaisy.app.companion.i18n.tr("EXPAND hit a problem and is off for this game")) } }
             // WILD PIN: out by itself (its wild battle, a ROM that didn't match, a new core): the PINs follow.
             onWildPinEnded = { p -> runOnUiThread { if (com.pokedaisy.app.companion.WildPins.pinned === p) com.pokedaisy.app.companion.WildPins.setPinned(null) } }

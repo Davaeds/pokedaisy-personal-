@@ -89,7 +89,7 @@ When SELECT or START is part of a chord, the game gets it when you let go rather
 | `SLOWMO HOLD` | Half speed while held | | minus |
 | `REWIND HOLD` | Plays the last moments backwards (needs `REWIND` on) | | R |
 | `ZOOM` | Steps the zoom (needs `ASPECT` set to `EXPAND`). In a battle that has `BATTLE ZOOM`, steps that instead | R3 (shown as `THUMBR`) | C |
-| `SOFT RESET` | The game's own soft reset: holds A + B + SELECT + START (L + R + SELECT + START in a DS game), back to the title screen. Anything since your last in game save is lost, as on the console | | H |
+| `SOFT RESET` | The game's own soft reset: holds A + B + SELECT + START (L + R + SELECT + START in a DS game), back to the title screen. Anything since your last in game save is lost, as on the console. Boundless Black 2's Definitive Edition and Overworld Encounters add-ons crash on their own reset, so there the app starts the game again from its save instead | | H |
 | `EXIT GAME` | Leaves the game, back to the library | SELECT + START | Esc |
 | `RESTART GAME` | Starts the game again from its save, like `RESTART GAME` in the companion's `SETTINGS` | | |
 | `CLOSE APP` | Leaves the game (it saves as usual) and closes PokeDaisy completely, so it's gone from your recent apps | | |

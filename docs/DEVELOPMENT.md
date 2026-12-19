@@ -5213,6 +5213,15 @@ names. The machines moved: v1.1.0's 100 are still in place, but the code's nine 
 add-on loads at 0x02236B80 (0xCACF0 in the unpacked ARM9), with items 1123 .. 1127 added (105 records of 8 bytes) and the loops'
 counts raised to match. Read from the cart in `BoundlessBlack2Test`, and played headless on the Definitive Edition's own save
 (docs/ROM_FEATURES.md's note 71).
+**Soft reset in the add-ons** (2026-12-19, a player's report on 1.7.2-beta.3: a crash, then a white picture): L + R + START + SELECT on
+the field crashes both Definitive Editions and Overworld Encounters (headless, interpreter and JIT, a clean boot with nothing of the
+app's in the game: one ARM9 data abort at a heap address, then white); v1.0, v1.0.8, v1.0.9, v1.0.10, v1.1.0 and retail Black 2 go back to the
+title by the same script, and so does the Definitive Edition from its own title. So `BoundlessBlack2.softResetCrashes` (those and any build
+nobody tried): SOFT RESET and the game's own buttons never reach the game there, the app restarts it from its save
+(`EmulatorEngine.onResetRestarts`, iOS's `GameViewController.onResetRestarts`).
+The add-on has had 21 builds, each with its CRC32 on its page: 7374B69C, the one here, is v1.1.0.5; CA26CE43 v1.1.0.4, E068889C
+v1.1.0.3, 84807D08 v1.1.0.2, 4C233CCD v1.1.0.1. Its own notes fix battle crashes and freezes up to v1.1.0.5, so ask which
+build a report is on (the report's crc32) before looking for a bug here.
 **Boundless Black 2, a build the app doesn't know** (`BoundlessFinder`, 2026-12-15, for 1.7.2): `BoundlessBlack2.buildOf` asks
 the kit's builds, then `BUILDS`, then looks the tables up in the cart itself, since every build so far moved them and nothing
 else. All of it or nothing: the chart by its hash, the species words (the one place whose 376 words are the numbers 650 ..
