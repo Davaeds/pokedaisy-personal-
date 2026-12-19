@@ -5,11 +5,13 @@
 # diagnostic.gba (linux/make_diagnostic.py), and fails unless its picture is on the screen within GAME_WAIT seconds
 # (default 60): 1.7.2's betas showed a white screen in every game and nothing here opened one.
 #   scripts/ci/ios_launch_check.sh path/to/PokeDaisy.app [device type id, default: the newest Pro iPhone]
-# The simulator is headless (no Simulator.app window) and deleted at the end, also on failure.
+# The simulator is headless (no Simulator.app window) and deleted at the end, also on failure. LAUNCH_KIND names it
+# (default launch; ios_release.sh's is release), so the two CI jobs never delete each other's.
 set -euo pipefail
 app="${1:?usage: $0 path/to/PokeDaisy.app [device type]}"
 wait_s="${LAUNCH_WAIT:-30}"
 game_s="${GAME_WAIT:-60}"
+kind="${LAUNCH_KIND:-launch}"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 [ -d "$app" ] || { echo "no app at $app"; exit 1; }
 bundle="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
@@ -34,19 +36,19 @@ print((p or t)[0]['identifier'] if t else '')" <<<"$runtimes")}"
 [ -n "$type" ] || { echo "no iPhone device type for $runtime"; exit 1; }
 
 # A job that was cancelled or timed out can be killed before its cleanup runs and leave its simulator booted: in CI
-# (one job at a time on pokedaisy-sim), delete every earlier job's first. Never a local run's, nor anyone else's.
+# (one job of a kind at a time), delete every earlier one's first. Never a local run's, nor anyone else's.
 if [ -n "${CI_JOB_ID:-}" ]; then
     for stale in $(xcrun simctl list devices -j | json '
 for ds in d["devices"].values():
     for x in ds:
         n = x["name"]
-        if n.startswith("pokedaisy-launch-") and n.split("-")[2].isdigit(): print(x["udid"])'); do
+        if n.startswith("pokedaisy-'"$kind"'-") and n.split("-")[2].isdigit(): print(x["udid"])'); do
         echo "deleting a simulator an earlier job left ($stale)"
         xcrun simctl shutdown "$stale" >/dev/null 2>&1 || true; xcrun simctl delete "$stale" >/dev/null 2>&1 || true
     done
 fi
 
-name="pokedaisy-launch-${CI_JOB_ID:-local}-$$"
+name="pokedaisy-$kind-${CI_JOB_ID:-local}-$$"
 udid="$(xcrun simctl create "$name" "$type" "$runtime")"
 cleanup() { xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true; xcrun simctl delete "$udid" >/dev/null 2>&1 || true; }
 trap cleanup EXIT

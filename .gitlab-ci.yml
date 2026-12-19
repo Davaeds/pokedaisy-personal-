@@ -536,8 +536,9 @@ ios-release:
   after_script:
     - rm -f iosApp/GoogleService-Info.plist
   artifacts:
+    when: always # no IPA when the app fails its launch check: ios-launch/ has the screenshot or crash report
     expire_in: 30 days
-    paths: [ios-out/]
+    paths: [ios-out/, ios-launch/]
 
 source-archive:
   stage: release

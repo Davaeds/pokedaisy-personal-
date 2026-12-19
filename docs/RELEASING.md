@@ -502,6 +502,11 @@ This setup keeps that narrow:
   `scripts/ci/ios_release.sh` finds it. `scripts/ios_project.sh` then adds Firebase to the
   Xcode project (`iosApp/firebase.yml`), and the release script sends the app's symbols. Without
   it Firebase isn't in the app at all. With it, Firebase starts only after the player's yes.
+- **The iOS app is opened before it's packed:** `scripts/ci/ios_release.sh` first builds it for the simulator and runs
+  `scripts/ci/ios_launch_check.sh` on it (no crash in 30 seconds, and the picture of a game, our own diagnostic ROM, on
+  the screen). When that fails it makes no IPA, so the release goes without iOS and the other platforms don't wait: on
+  GitLab `ios-release` shows a warning, with a screenshot or the crash report in its `ios-launch/` artifact. Fix it and
+  run the job or the script again. It's the simulator's build, so a try on a real iPhone or iPad is still worth it.
 - **Linux, Windows and the Mac** have no Crashlytics: the app keeps a note of its crash and asks at
   the next start whether to send a bug report (`docs/plans/desktop-bug-reports.md`).
 - **Collection is off by default.** The manifest turns it off, and only the player's yes
