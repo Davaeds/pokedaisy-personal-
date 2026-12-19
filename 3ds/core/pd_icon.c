@@ -141,6 +141,34 @@ static bool mm_frame(const uint8_t* blob, uint8_t* out) {
     return !m.bad && m.n == MM_FRAME;
 }
 
+// Party icons packed a frame at a time (FramePackedIcons.kt): newer pokeemerald-expansion builds, known by their header.
+#define FP_BLOB 1152
+static bool fp_packed(const uint8_t* b) {
+    return b[0] == 0x0F && b[1] == 2 && b[2] == 4 && !b[3] && (b[4] | b[5] << 8) >= 4 && (b[4] | b[5] << 8) < FP_BLOB;
+}
+
+// The first frame of the one at b (avail bytes of ROM left), as vanilla's 512 bytes of tiles.
+static bool fp_frame(const uint8_t* b, size_t avail, uint8_t* out) {
+    size_t at = 6, n = 0;
+    memset(out, 0, MM_FRAME);
+    while (n < MM_FRAME) {
+        if (at + 2 > avail) return false;
+        unsigned v = b[at] | (unsigned) b[at + 1] << 8;
+        at += 2;
+        if (!v) return false;
+        if (v & 1) {
+            size_t raw = ((v >> 9) + 1) * 2;
+            if (n + raw > MM_FRAME || at + raw > avail) return false;
+            memcpy(out + n, b + at, raw);
+            n += raw;
+            at += raw;
+            v &= 0xFE;
+        }
+        n += v;
+    }
+    return n == MM_FRAME;
+}
+
 // A battle palette (gMonPaletteTable / gMonShinyPaletteTable entry: {LZ77 pointer, u16 tag}), its 16 colours.
 static bool battle_pal(const struct pd_game* g, uint32_t table, int species, int tag, uint16_t* out) {
     uint8_t e[8];
@@ -258,6 +286,10 @@ static bool decode(const struct pd_game* g, int species, bool shiny, uint32_t* o
     const uint8_t* record = cfg->monIconRecord ? tiles : NULL;
     if (cfg->monIconPacked) {
         if (!mm_frame(tiles, unpacked)) return false;
+        tiles = unpacked;
+    } else if (!record && fp_packed(tiles)) {
+        size_t avail = g->romSize - (u32le(w) - 0x08000000u);
+        if (!fp_frame(tiles, avail < FP_BLOB ? avail : FP_BLOB, unpacked)) return false;
         tiles = unpacked;
     }
     const uint8_t* raw;
