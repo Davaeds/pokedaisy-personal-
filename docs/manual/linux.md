@@ -110,6 +110,8 @@ touch screen in `ONE SCREEN` or `PICTURE IN PICTURE`. SELECT + D-pad moves the s
 The DS companion reads Platinum (the US carts, both revisions, and Europe's), the US HeartGold, SoulSilver, Black, White, Black 2 and White 2,
 and the German HeartGold, SoulSilver, Black, White, Black 2 and White 2. In a German game its own names stay English. DS ROM hacks (Boundless Black 2, Origin HeartGold and the others the Android app reads) play
 without the companion here for now, and so do Diamond and Pearl.
+Most of these hacks do get the battle buttons below and the menus over the game on one screen, with their own move names.
+Origin HeartGold has no battle buttons: its touch screen comes up over the game instead.
 
 In a DS game's DEX entry, Left and Right step to the previous and next entry you have seen, going round at either
 end.
