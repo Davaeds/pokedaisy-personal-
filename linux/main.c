@@ -1510,6 +1510,20 @@ static void modifier_takes(int k) {
   }
 }
 /* A folder from host.ini or the folder browser: '/' separators, no trailing one (except a drive's root, C:/). */
+#if defined(_WIN32) && !defined(PD_UWP)
+/* A path saved before 1.7.2 is in the PC's own code page; the files are UTF-8 now (pokedaisy.manifest's activeCodePage). */
+static void path_to_utf8(char *p) {
+  if (GetACP() != CP_UTF8 || MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, p, -1, NULL, 0) > 0)
+    return;
+  DWORD cp = 0;
+  wchar_t wide[PATH_MAX];
+  char out[PATH_MAX];
+  if (GetLocaleInfoW(LOCALE_SYSTEM_DEFAULT, LOCALE_IDEFAULTANSICODEPAGE | LOCALE_RETURN_NUMBER, (LPWSTR)&cp, sizeof cp / sizeof(WCHAR)) &&
+      MultiByteToWideChar(cp, 0, p, -1, wide, PATH_MAX) > 0 &&
+      WideCharToMultiByte(CP_UTF8, 0, wide, -1, out, sizeof out, NULL, NULL) > 0)
+    snprintf(p, PATH_MAX, "%s", out);
+}
+#endif
 static void path_normalize(char *p) {
   for (char *c = p; *c; c++)
     if (*c == '\\')
@@ -1561,11 +1575,17 @@ static void host_load(void) {
     line[strcspn(line, "\r\n")] = 0;
     if (!strncmp(line, "rom_dir=", 8)) {
       snprintf(hostSet.romDir, sizeof hostSet.romDir, "%s", line + 8);
+#if defined(_WIN32) && !defined(PD_UWP)
+      path_to_utf8(hostSet.romDir);
+#endif
       path_normalize(hostSet.romDir);
       continue;
     }
     if (!strncmp(line, "save_dir=", 9)) {
       snprintf(hostSet.saveDir, sizeof hostSet.saveDir, "%s", line + 9);
+#if defined(_WIN32) && !defined(PD_UWP)
+      path_to_utf8(hostSet.saveDir);
+#endif
       path_normalize(hostSet.saveDir);
       continue;
     }
