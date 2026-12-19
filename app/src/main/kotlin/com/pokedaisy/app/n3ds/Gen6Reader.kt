@@ -229,8 +229,9 @@ object Gen6Reader {
 
     /** Modules a battle loads that are the touch screen's own: the nickname keyboard after a catch (DllStrInput, Pokemon Y
      * headless: loaded beside DllBattle, so the scene read as the battle and the keyboard never showed on one screen, a
-     * player's report on 1.7.0 beta 2). */
-    val BATTLE_SCREENS = setOf("DllStrInput")
+     * player's report on 1.7.0 beta 2), and Omega Ruby / Alpha Sapphire's contests (DllContestCommon beside DllBattle, their
+     * stages drawn by it: the camera button and the appeal's moves; Omega Ruby headless, 2026-12-20). */
+    val BATTLE_SCREENS = setOf("DllStrInput", "DllContestCommon")
 
     /**
      * X / Y's battle screens of the touch screen besides the bag and the party, each a heap pointer in the controller
@@ -242,6 +243,15 @@ object Gen6Reader {
      * All zero at the command menu, the move list, the bag, the party and through a turn.
      */
     val XY_SCREENS = intArrayOf(0x114, 0x1C0, 0x1F0)
+
+    /**
+     * Omega Ruby / Alpha Sapphire's, each 4 bytes past X / Y's, as the bag's own (+0x174). Without them the touch screen
+     * never came in to forget a move or after a faint (Discord, 1.7.2 beta 4). Omega Ruby headless, 2026-12-20 (n3ds_dump,
+     * wild battles on Route 110, the lead's record edited in memory): the two buttons of both questions at +0x1C4, the
+     * fainted one's party at +0x118, the move list and a move's page at +0x1F4, each zero once it closed and at the command
+     * menu, the moves and its party.
+     */
+    val ORAS_SCREENS = intArrayOf(0x118, 0x1C4, 0x1F4)
 
     /** The modules that are the title and the start menu, and the field's: a screen is any other. */
     val NOT_SCREENS = setOf("DllTitle", "DllBackGround", "DllSequence", "DllStartMenu")
@@ -387,6 +397,8 @@ object Gen6Reader {
         battleUi = 0x0852FCF0,
         battleUiRoot = BATTLE_ROOT,
         battleUiPath = BATTLE_PATH,
+        bagUiAt = 0x174,
+        screensAt = ORAS_SCREENS,
         // A battler's stats and stages (headless, 2026-12-15: an Omega Ruby wild battle on Route 110 dumped before and
         // after the player's Nasty Plot and the foe's Howl: the Sp. Atk byte at +0x106 6 -> 8, the Attack one at +0x104
         // 6 -> 7; Azelf Lv100's 245 / 159 / 382 / 212 / 248 and Electrike Lv10's 17 / 13 / 17 / 13 / 21 at +0xF6, after
