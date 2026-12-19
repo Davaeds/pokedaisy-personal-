@@ -1001,8 +1001,8 @@ class Resolver:
             if last:
                 return v, f
             ftype = f["type"]
-            if ftype in ("long_list", "int_list"):
-                fields = v or []
+            if ftype in ("long_list", "int_list", "int_range"):
+                fields = [] if v == NONE else v or []
                 continue
             if isinstance(v, dict) and "record" in v:  # a sub-table
                 inner = self.record_fields(v["base"], where)[0] if v["base"] else {}

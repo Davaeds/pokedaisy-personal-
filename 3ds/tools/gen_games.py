@@ -32,6 +32,7 @@ REGION = {
     "recharged_emerald": ("RE_REGION_GFX", "RE_REGION_PAL", "RE_REGION_MAP", 112, 0), "imperium": ("IMP_REGION_GFX", "EM_REGION_PAL", "IMP_REGION_MAP", 112, 0),
     "mariomon": ("MM_REGION_GFX", "MM_REGION_PAL", "MM_REGION_MAP", 112, 0), "wishes": ("WSH_REGION_GFX", "WSH_REGION_PAL", "WSH_REGION_MAP", 112, 0),
     "quetzal_kanto": ("QTZ_KANTO_GFX", "QTZ_REGION_PAL", "QTZ_KANTO_MAP", 112, 0), "quetzal_sevii123": ("QTZ_SEVII123_GFX", "QTZ_REGION_PAL", "QTZ_SEVII123_MAP", 112, 0),
+    "hoenn": ("EM_REGION_GFX", "EM_REGION_PAL", "EM_REGION_MAP", 112, 0), "quetzal_johto": ("QTZ_JOHTO_GFX", "EM_REGION_PAL", "QTZ_JOHTO_MAP", 112, 0),
     "quetzal_sevii45": ("QTZ_SEVII45_GFX", "QTZ_REGION_PAL", "QTZ_SEVII45_MAP", 112, 0), "quetzal_sevii67": ("QTZ_SEVII67_GFX", "QTZ_REGION_PAL", "QTZ_SEVII67_MAP", 112, 0),
     "tr3_kanto": ("TR3_KANTO_GFX", "TR3_KANTO_PAL", "TR3_KANTO_MAP", 112, 0), "tr3_hoenn": ("TR3_HOENN_GFX", "TR3_HOENN_PAL", "TR3_HOENN_MAP", 112, 0),
     "tr3_sinnoh": ("TR3_SINNOH_GFX", "TR3_SINNOH_PAL", "TR3_SINNOH_MAP", 112, 0), "tr3_johto": ("TR3_JOHTO_GFX", "TR3_JOHTO_PAL", "TR3_JOHTO_MAP", 0, 0),

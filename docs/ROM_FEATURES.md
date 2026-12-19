@@ -495,7 +495,9 @@ change to any of the places listed under "Where it's decided" updates its rows h
     a written move cell + A used that move (its PP 19 -> 18). EXPAND and field reads: its own WIDE family
     (`PK_WIDE_FAMILY_MM`: 16-bit camera offsets, 80 sprites, inBattle 0x17 before gMain's callback1), checked with
     verify_wide.py (map 440/440, battle 814/814 exact) and walks in CATSEAR CITY, Routes 1 and 3 and under snow, ash and
-    sandstorm (all exact); under rain 25 of 440 frames show raindrops a frame late; far-off characters aren't drawn.
+    sandstorm (all exact); under rain 25 of 440 frames show raindrops a frame late. Far-off
+    characters and item balls are drawn since 2026-12-20 (its sheets are packed like its party icons: `pk_wide_packed.inc`),
+    pictured in a house and two towns, all three builds still exact.
     sLockFieldControls 0x0203BF67 (1 under a scripted lockall, 0 after); gPlayerAvatar isn't after gObjectEvents, so no bike / surf. PC
     anywhere: special 57 through its ScriptContext_SetupScript (`FIELD_ITEMS_MONOMYTH`, PC only), opened and closed
     headless. WILD ENCOUNTERS: its StandardWildEncounter (1.0 0x080B3F58, 1.1 0x080B41EC, 1.2 0x080B4414) has no switch

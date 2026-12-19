@@ -259,9 +259,11 @@ struct pd_config {
     int eggSpecies, speciesCount;
     // Bits an expansion game packs above the species / move / PP words (0xFFFF / 0xFFFF / 0xFF = none).
     int speciesMask, moveMask, ppMask;
-    // gBagPockets: five {slots pointer, capacity} pairs, 8 bytes apart;
+    // gBagPockets: five {slots pointer, capacity} pairs, 8 bytes apart (bagStride 0 / 8), or expansion 1.18's 12 bytes
+    // apart with the capacity as a u16 at +8;
     // bagOrder[i] is the pocket (PD_POCKET_*) the game keeps at index i.
     uint32_t bagPockets;
+    int bagStride;
     uint8_t bagOrder[PD_BAG_POCKETS_MAX];
     int bagCount; // how many pockets gBagPockets holds (a hack's: up to PD_BAG_POCKETS_MAX); folded into PD_POCKET_*
     // Bags of their own (0 / NULL = gBagPockets): Quetzal's BAG3 bit-stream (bag3Off / bag3TailOff in SaveBlock1, split at
@@ -285,6 +287,7 @@ struct pd_config {
     int monStride;
     uint32_t saveBlock1PosOff, playerGenderOff, frameCounterOff;
     bool mapSecWide;
+    int altMapSecFirst, altMapSecLast; // map groups whose sections are 0x100 + id, a second table (Quetzal's Johto); 0 = none
     bool monIconPacked;       // Monomyth's own tile coder
     bool monIconRecord;       // Unbound's: an entry points at the tiles with their palette behind them (UnboundIconSource)
     bool monIconZaForms;      // Unbound's ZA Megas builds: the added forms' records hold the tiles alone, coloured by

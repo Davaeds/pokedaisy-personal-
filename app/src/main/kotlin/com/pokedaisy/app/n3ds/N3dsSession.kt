@@ -897,6 +897,15 @@ class N3dsSession(
         return fieldJob(what, { out(notNow()) }, out(com.pokedaisy.app.companion.data.ItemUseResult.FAILED)) { s -> plan(s, items).let { it.outcome to it.writes } }
     }
 
+    /** [N3dsBag.tidy], once the player stands on the free field: after a start, and after a state (it may be from before).
+     * ([zoomable]: the field's module is in, the save with it; the title reads FIELD too.) */
+    private fun tidyBag() {
+        val items = itemsRead ?: return
+        if (bagTidied || !zoomable || !freeField || config?.let { it.bagGen7 || it.shift != 0 } != false) return
+        fieldJob("bag pockets", { }, Unit) { s -> bagTidied = true; Unit to N3dsBag.tidy(s, items) }
+    }
+    @Volatile private var bagTidied = false
+
     private fun <R> fieldJob(what: String, notNow: () -> R, failed: R, plan: (N3dsBag.State) -> Pair<R, List<N3dsBag.Write>>): R = synchronized(bagLock) {
         if (!freeField) return notNow()
         val s = bagState() ?: return failed
@@ -1188,7 +1197,7 @@ class N3dsSession(
     @Volatile private var stateLoadedAt = 0L
     /** How many were loaded. */
     @Volatile private var stateLoads = 0
-    private fun stateLoaded() { stateLoads++; stateLoadedAt = android.os.SystemClock.uptimeMillis() }
+    private fun stateLoaded() { bagTidied = false; stateLoads++; stateLoadedAt = android.os.SystemClock.uptimeMillis() }
 
     /**
      * The controller looked for around [Gen6Reader.Config.battleUi] by its shape at a menu
@@ -1455,6 +1464,7 @@ class N3dsSession(
                 // No battle as the party is read: what's read is the game's own again ([ownNow]).
                 val outside = battle == null
                 val sample = N3dsNative.readMemory(Gen6Reader.ranges(config))?.let { Gen6Reader.read(config, it) }
+                if (sample != null && sample.party.isNotEmpty()) tidyBag()
                 if (sample != null) {
                     // Reloaded when the language changes: a read before the save is loaded (the title) has none yet.
                     if (text == null || sample.language != textLanguage) text = Gen6Text.load(rom, sample.language, layout)?.also { t ->

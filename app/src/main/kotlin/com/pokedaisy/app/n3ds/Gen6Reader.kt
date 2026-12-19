@@ -341,10 +341,23 @@ object Gen6Reader {
     )
 
     /**
+     * Omega Ruby / Alpha Sapphire's bag: two machines more than X / Y, so medicine and Berries start 8 bytes later (read off
+     * four save files, 2026-12-19). At X's places TAKE put a Potion in the last machine's slot, and the game listed it under
+     * TMs & HMs ([N3dsBag.tidy] puts those back); the companion's bag was empty of both.
+     */
+    private val ORAS_POCKETS = listOf(
+        Pocket(0x400, 400, com.pokedaisy.app.companion.data.POCKET_ITEMS),
+        Pocket(0xA40, 96, com.pokedaisy.app.companion.data.POCKET_KEY_ITEMS),
+        Pocket(0xBC0, 108, com.pokedaisy.app.companion.data.POCKET_TM_HM),
+        Pocket(0xD70, 64, com.pokedaisy.app.companion.data.POCKET_MEDICINE),
+        Pocket(0xE70, 64, com.pokedaisy.app.companion.data.POCKET_BERRIES),
+    )
+
+    /**
      * Omega Ruby / Alpha Sapphire (USA, Rev 2 carts): X's structures at their own addresses, the same in both (headless,
      * 2026-11-17, n3ds_dump on the players' saves: an Omega Ruby one in Slateport's Pokemon Center, an Alpha Sapphire one
      * in Littleroot). The live party (Azelf Lv100 219 / 300 HP decoded with its stats at +0x158, as X's), the bag's five
-     * pockets at X's offsets from the bag, MyStatus (the name at +0x48), the save's situation (the zone at +2, then the
+     * pockets ([ORAS_POCKETS]), MyStatus (the name at +0x48), the save's situation (the zone at +2, then the
      * coordinates). The X menu: the field object's root at 0x08C57660, its menu pointer at +0x4C (X's +0x40) with the
      * byte at +0x24 that's 1 while it's open (menu open / closed dumps). The hold word reads 0x3D1 on the field and 0x3D3
      * with the menu up, as X's.
@@ -362,7 +375,7 @@ object Gen6Reader {
         myStatus = 0x08C7D350,
         bag = 0x08C6A880,
         zone = 0x08C6A7B2,
-        pockets = POKEMON_X_USA.pockets,
+        pockets = ORAS_POCKETS,
         // Headless, 2026-12-04: an Omega Ruby save's blocks looked up in a dump of the game on the field with it (PlayTime
         // 0x08C6B9F8, Misc 0x08C6DDC8, EventWork 0x08C7DAEC, Zukan 0x08C7DFF4, the boxes 0x08C9A144; 9,999,999 money,
         // eight badges and 140:49 read back from memory).
