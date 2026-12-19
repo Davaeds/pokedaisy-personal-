@@ -287,6 +287,7 @@ struct pd_config {
     int monStride;
     uint32_t saveBlock1PosOff, playerGenderOff, frameCounterOff;
     bool mapSecWide;
+    int altMapSecFirst, altMapSecLast; // map groups whose sections are 0x100 + id, a second table (Quetzal's Johto); 0 = none
     bool monIconPacked;       // Monomyth's own tile coder
     bool monIconRecord;       // Unbound's: an entry points at the tiles with their palette behind them (UnboundIconSource)
     bool monIconZaForms;      // Unbound's ZA Megas builds: the added forms' records hold the tiles alone, coloured by

@@ -627,6 +627,7 @@ void pd_snapshot_read(struct pd_snapshot* s, const struct pd_game* g, pd_read_fn
     bool saveOk = haveKey && in_ram(sb1);
     s->gender = -1;
     if (saveOk) read_save_fields(s, g, read, ctx, sb1, sb2);
+    if (cfg->altMapSecFirst && s->posOk && s->mapGroup >= cfg->altMapSecFirst && s->mapGroup <= cfg->altMapSecLast) s->mapsec += 0x100;
 
     // --- the map: gMapHeader's layout size and type ---
     uint32_t layout = 0, w = 0, h = 0;
@@ -696,7 +697,7 @@ static void read_save_fields(struct pd_snapshot* s, const struct pd_game* g, pd_
                              uint32_t sb1, uint32_t sb2) {
     const struct pd_config* cfg = g->cfg;
     uint8_t pos[6];
-    if (read(ctx, sb1, pos, sizeof(pos))) {
+    if (read(ctx, sb1 + cfg->saveBlock1PosOff, pos, sizeof(pos))) { // (a few games keep something before it)
         s->posOk = true;
         s->x = u16(pos);
         s->y = u16(pos + 2);
@@ -704,7 +705,7 @@ static void read_save_fields(struct pd_snapshot* s, const struct pd_game* g, pd_
         s->mapNum = pos[5];
     }
     uint8_t gender = 0xFF;
-    if (read(ctx, sb2 + SAVEBLOCK2_GENDER_OFF, &gender, 1)) s->gender = gender <= 1 ? gender : -1;
+    if (read(ctx, sb2 + (cfg->playerGenderOff ? cfg->playerGenderOff : SAVEBLOCK2_GENDER_OFF), &gender, 1)) s->gender = gender <= 1 ? gender : -1;
 
     // The seen / caught bit arrays (the app's readPokedexState): where there are anti-cheat copies of
     // seen, a bit only counts if every copy agrees, and caught needs seen too. Kept by national number.
