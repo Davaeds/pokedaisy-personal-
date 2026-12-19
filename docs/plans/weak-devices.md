@@ -60,6 +60,17 @@ at that resolution. What changed is in docs/plans/azahar-rf-core.md's "Small GPU
 The GPU runs at 745 of its 950 MHz unless Retroid's performance mode is raised (quick settings), and the firmware drops an
 app's log lines below an error, so `adb logcat` and an in-app bug report say little there.
 
+The same core on a strong device, a Retroid Pocket 6 (Adreno 740, Android 13), Pokemon X at 4x, beta 4's core against this one:
+
+| RP6, 4x | before | after |
+|---|---|---|
+| FF at 3x / uncapped, started at 1x | 200% / 200% (held to the display: FIFO, 60 pictures of a 30 fps game) | 300% / 1590%, 60 pictures a second |
+| Route 2's tall grass, GPU time a VBlank at 1x | 7.2 ms | 4.4 ms |
+| First visit to Aquacorde, last missing piece | 21 s | 9 s |
+| First battle at 3x, Pokemon fully drawn | 19 s in | 8 s in |
+
+At 1x and 2x nothing is left out there. The pictures looked the same on both cores.
+
 **How to measure a 3DS game on a device**: build with `-Ppokedaisy.n3dsProfile=true` (`:app:assembleBenchmark`, AZAHAR RF only;
 never a release). Its hooks (`pk_n3ds_profile.h`) are system properties set with adb:
 

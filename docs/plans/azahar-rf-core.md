@@ -125,6 +125,6 @@ Measured on a Retroid Pocket Duo Lite (Adreno 610), numbers and recipe in docs/p
 - **Wrong colours on Qualcomm's own driver, fixed** (`vk_whole_handed_on`): it loses half precision values where they are only handed
   on, so those aren't marked.
 
-Tried without gain: RF's stand-in shaders (the driver has no graphics pipeline library). Not tried: other Adreno
-generations, where `IsShadingBound` is false and
-the fast cores, FIFO and the cheaper fragments' first and last don't apply.
+Tried without gain: RF's stand-in shaders (the driver has no graphics pipeline library). On the RP6 (Adreno 740, `IsShadingBound` false, so without the fast
+cores, FIFO throughout and the cheaper fragments' first and last) the rest helps too: FF is no longer held to 2x by the display, and
+shaders take half as long. Missing pipelines on the fast cores there: not tried. Other Adreno generations: not tried.
