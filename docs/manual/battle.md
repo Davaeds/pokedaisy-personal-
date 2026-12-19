@@ -221,6 +221,8 @@ Your game's buttons work on the companion's buttons too. The one the game's curs
 
 This is in FireRed, LeafGreen, Emerald, Ruby and Sapphire in every language, several hacks built on them, and Gold, Silver and Crystal in English, German, French, Italian and Spanish. In those three your moves are a list: up and down walk it. To see the game's menu again, turn off `HIDE BATTLE MENU` in SETTINGS (ON THE GAME group, on either screen). It's on by default, and only there on a device with two screens.
 
+In a DS or 3DS game the menu is on the touch screen, which the companion covers while it's on your bottom screen. Press the D-pad when it's your turn and your buttons move down to the companion's battle buttons, with a ring round the one you're on: the D-pad moves it, A picks and B goes back. Once the turn starts your buttons are the game's again, and they go back down by themselves on your next turn, until you tap the companion or press START. In a double battle use the game's touch screen.
+
 ## On one screen: BATTLE BUTTONS
 
 On a device with one screen, held sideways, three buttons sit at the top right of the screen during a battle: `FIGHT`, `POKéMON` and `RUN`. They use the room beside the game (with `ASPECT` on `EXPAND`, the background past the battle's edges; on `ORIGINAL`, the black bar), and on a screen where that's narrow they reach a little into the battle's top-right corner, where there's only background.
