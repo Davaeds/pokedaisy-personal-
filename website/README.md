@@ -11,7 +11,8 @@ npm run cover    # re-renders public/og.png (the social cover) from src/pages/co
 ```
 
 The look: a light, modern page with every border, button and icon in whole pixels and every word in
-Pixel Operator. Sprites (the PokeDaisy daisy-ball mark included) are character grids in `src/lib/pixel.js`, drawn
+Pixel Operator, drawn for web text (`scripts/gen_text_fonts.py` in the repo's root: ordinary capitals' height, its own bold, the same at
+every size, so text sizes are plain CSS). Sprites (the PokeDaisy daisy-ball mark included) are character grids in `src/lib/pixel.js`, drawn
 as SVG by `Pixel.astro`; window frames are pixel 9-slice SVGs (`frameSvg`) used through `.f-<name>` classes.
 
 The PARTY / BATTLE demos (`PartyDemo.astro`, `BattleDemo.astro` on `AppScreen.astro`) redraw the app's own screens in

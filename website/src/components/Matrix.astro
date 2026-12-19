@@ -206,7 +206,7 @@ const sheetText = {
   .col-label { color: var(--ink-2); }
   .game-col { display: grid; gap: 2px; min-width: 0; }
   .g-name {
-    font: inherit; font-size: var(--t-m); font-weight: 700; letter-spacing: 0.0625em; color: inherit;
+    font: inherit; font-size: var(--t-m); font-weight: 700; color: inherit;
     background: none; border: 0; padding: 0; text-align: left; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
   }
   .g-name:focus-visible { outline: var(--px) dashed var(--red); outline-offset: var(--px); }
@@ -230,7 +230,7 @@ const sheetText = {
   @media (max-width: 760px) {
     .sheet-head { top: calc(var(--px) * -5); margin-top: calc(var(--px) * -5); padding-top: calc(var(--px) * 5); }
   }
-  .sheet-name { font-size: var(--t-l); font-weight: 700; letter-spacing: 0.0625em; line-height: 1.1; }
+  .sheet-name { font-size: var(--t-l); font-weight: 700; line-height: 1.1; }
   .sheet-body { display: grid; gap: 14px; }
   .sheet-scroll { overflow-x: auto; }
   .feats { border-collapse: collapse; width: 100%; font-size: var(--t-s); }
@@ -238,8 +238,8 @@ const sheetText = {
   .feats thead th { color: var(--ink-2); font-weight: normal; border-bottom: var(--px) solid var(--ink); }
   .feats thead th.v { text-align: center; font-size: var(--t-xs); min-width: 72px; line-height: 1.2; padding-bottom: 6px; }
   .feats tbody tr + tr td, .feats tbody tr + tr th { border-top: var(--px) solid var(--line); }
-  .feats .group th { color: var(--red); font-weight: 700; letter-spacing: 0.0625em; padding-top: 10px; border-top: 0 !important; }
-  .feats .f-name { font-weight: 700; letter-spacing: 0.0625em; }
+  .feats .group th { color: var(--red); font-weight: 700; padding-top: 10px; border-top: 0 !important; }
+  .feats .f-name { font-weight: 700; }
   .feats .f-what { display: block; color: var(--muted); font-family: var(--font-read); font-size: var(--r-xs); line-height: 1.35; max-width: 46ch; }
   .feats td.c { text-align: center; }
   .feats td.c .pixel { vertical-align: middle; }
