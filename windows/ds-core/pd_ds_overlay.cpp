@@ -1743,7 +1743,10 @@ void overlay_load(const char* romPath, const char* saveDir)
             if (itcmKept.empty()) fieldGame = nullptr;
         }
         // BATTLE BUTTONS: the strip in the game's own look, where there is one (as the DSperate core picks it).
-        battleStyle = fieldGame ? ds_battle_style(hex) : nullptr;
+        // By the cart [id] reads as (a language version's is its US game); a hack's from the game it runs as, with its own names.
+        ds_battle_use_retail();
+        battleStyle = fieldGame ? ds_battle_style(id) : nullptr;
+        if (!battleStyle) battleStyle = ds_battle_use_cart(rom, fieldGame, (const char*) rom.data() + 12);
         // PD_DS_OVERLAY: which ROM the companion took, and the digest it read (a dump it doesn't know gets no tabs).
         static const bool log = std::getenv("PD_DS_OVERLAY") != nullptr;
         if (log)
