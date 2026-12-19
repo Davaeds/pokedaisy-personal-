@@ -1011,7 +1011,9 @@ internal fun PlatinumButton(
             )
             .then(
                 if (enabled) {
-                    Modifier.menuClickable(interactionSource = interaction, indication = androidx.compose.foundation.LocalIndication.current, onClick = {
+                    // Focused, the button wears its cursor: the theme's own focus shade is a grey square past its round corners.
+                    val indication = if (focused) null else androidx.compose.foundation.LocalIndication.current
+                    Modifier.menuClickable(interactionSource = interaction, indication = indication, onClick = {
                         onClick()
                         // The game sounds its own button - unless it can't be heard (FF's STEADY music mutes it).
                         if (!pressesGame || gameSilent()) sound()

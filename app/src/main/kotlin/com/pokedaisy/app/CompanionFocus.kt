@@ -74,6 +74,7 @@ fun sendFocusKey(view: View, key: MenuKey, repeat: Boolean, start: () -> Unit): 
         else -> return false
     }
     if (key == MenuKey.A && repeat) return true
+    if (!view.isFocusableInTouchMode) view.isFocusableInTouchMode = true
     if (view.isInTouchMode) view.requestFocusFromTouch() else if (!view.hasFocus()) view.requestFocus()
     // A group tab just tapped: this press lands on its first row ([com.pokedaisy.app.companion.ui.FocusJump]).
     if (key != MenuKey.A) com.pokedaisy.app.companion.ui.FocusJump.take()?.let { row ->
@@ -107,15 +108,26 @@ fun CompanionFocusHost(focused: Boolean, keys: CompanionKeys, onBattleMenu: ((In
     keys.Handler(enabled = focused) { key, repeat ->
         sendFocusKey(view, key, repeat) { if (!hasFocus) starts.focusNewest() }
     }
-    LaunchedEffect(focused) { if (!focused) focusManager.clearFocus(force = true) }
-    // A battle's menu: its cursor shows from the start (FIGHT, the first move), as the game's own would, and comes back
-    // when the button that had it goes (FIGHT giving way to the moves). Not under a finger: touch mode shows no cursor.
+    // Not steered: nothing in it stays lit. Out of touch mode Android hands a cleared focus straight back to the window's
+    // first view (a ring on INFO while the game had the buttons), so the view takes none until it's steered again.
+    LaunchedEffect(focused) {
+        if (focused) view.isFocusableInTouchMode = true
+        else { focusManager.clearFocus(force = true); view.isFocusable = false }
+    }
+    // A battle's menu: its cursor shows from the press that brought the buttons here (out of touch mode, on FIGHT), and each
+    // menu that comes up starts on its own first button - Compose left to itself went to INFO as FIGHT gave way to the moves.
+    // After that, not under a finger: touch mode shows no cursor.
     var battleMenu by remember { mutableStateOf(com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE) }
-    if (focused && battleMenu != com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE) LaunchedEffect(battleMenu, hasFocus) {
-        if (hasFocus) return@LaunchedEffect
-        repeat(BATTLE_START_FRAMES) {
-            withFrameNanos { }
-            if (!view.isInTouchMode && (view.hasFocus() || view.requestFocus()) && starts.focusNewest() && hasFocus) return@LaunchedEffect
+    if (focused && battleMenu != com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE) {
+        val shown = remember { booleanArrayOf(false) }
+        LaunchedEffect(starts.newest) {
+            if (starts.newest == null || shown[0] && view.isInTouchMode) return@LaunchedEffect
+            repeat(BATTLE_START_FRAMES) {
+                if (view.isInTouchMode) view.requestFocusFromTouch() else if (!view.hasFocus()) view.requestFocus()
+                starts.focusNewest()
+                withFrameNanos { }
+                if (hasFocus) { shown[0] = true; return@LaunchedEffect }
+            }
         }
     }
     val tellMenu = remember(onBattleMenu) { onBattleMenu?.let { tell -> { menu: Int -> battleMenu = menu; tell(menu) } } }
