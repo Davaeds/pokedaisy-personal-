@@ -1579,6 +1579,23 @@ int pk_nds_bgm_settle(const PkNdsFieldGame* g, uint32_t (*read32)(uint32_t))
     return -1;
 }
 
+// The US cart's call set (1 Platinum's, 2 HeartGold / SoulSilver's) for the builds that are its code whole (DsBag.kt's
+// SAME_CODE_BUILDS: the English carts sold in Europe, rev 10, and US Platinum rev 0): the helpers' tables below are theirs
+// too. Any other cart its own.
+static int usSet(const PkNdsFieldGame* g)
+{
+    const int set = g->callSet;
+    if (set >= 300 && set < 300 + PK_NDS_PORTS4P_COUNT) {
+        const PkNdsPort4P& p = PK_NDS_PORTS4P[set - 300];
+        if (!strcmp(p.code, "CPUE") && (p.revision == 0 || p.revision == 10)) return 1;
+    }
+    if (set >= 100 && set < 100 + PK_NDS_PORTS4_COUNT) {
+        const PkNdsPort4& p = PK_NDS_PORTS4[set - 100];
+        if ((!strcmp(p.code, "IPKE") || !strcmp(p.code, "IPGE")) && p.revision == 10) return 2;
+    }
+    return set;
+}
+
 // EXP SHARE on the DS.
 // Gen 4 (Platinum US rev 1, HeartGold / SoulSilver US; pret's pokeplatinum / pokeheartgold): BtlCmd_CalcExpGain counts the
 // party Pokémon standing with their bit in BattleContext.sideGetExpMask[the foe's side] (+0xA4, two words: set as each one
@@ -1679,7 +1696,7 @@ bool pk_nds_exp_share_tick(const PkNdsFieldGame* g, int mode, uint32_t mask, boo
     const ExpGame* e = nullptr;
     const ExpGame cart = gen4CartExp(g);
     if (cart.n) e = &cart;
-    else for (const ExpGame& x : EXP_GAMES) if (x.callSet == g->callSet) e = &x;
+    else for (const ExpGame& x : EXP_GAMES) if (x.callSet == usSet(g)) e = &x;
     if (!e) return false;
     auto r16 = [&](uint32_t a) { return (uint16_t) (read32(a & ~3u) >> ((a & 2) * 8)); };
     // FULL EXP's patch: all of the game's sites the game's (or ours) before anything changes.
@@ -1742,7 +1759,7 @@ int pk_nds_level_cap_tick(const PkNdsFieldGame* g, int cap, int written, uint32_
 {
     if (!g) return 0;
     const CapGame* e = nullptr;
-    for (const CapGame& x : CAP_GAMES) if (x.callSet == g->callSet) e = &x;
+    for (const CapGame& x : CAP_GAMES) if (x.callSet == usSet(g)) e = &x;
     if (!e) return 0;
     if (cap < 1 || cap > 99) cap = 0;
     auto r16 = [&](uint32_t a) { return (uint16_t) (read32(a & ~3u) >> ((a & 2) * 8)); };
@@ -1815,7 +1832,7 @@ bool pk_nds_always_catch_tick(const PkNdsFieldGame* g, bool on, uint32_t (*read3
 {
     if (!g) return false;
     const CatchGame* e = nullptr;
-    for (const CatchGame& x : CATCH_GAMES) if (x.callSet == g->callSet) e = &x;
+    for (const CatchGame& x : CATCH_GAMES) if (x.callSet == usSet(g)) e = &x;
     if (!e) return false;
     auto r16 = [&](uint32_t a) { return (uint16_t) (read32(a & ~3u) >> ((a & 2) * 8)); };
     if (r16(e->bne + e->guardOff) != e->guard || r16(e->bne - 2) != CATCH_CMP || r16(e->bne + 2) != e->movs) return false;
@@ -1860,11 +1877,11 @@ bool pk_nds_low_hp_quiet_tick(const PkNdsFieldGame* g, bool quiet, uint32_t (*re
 {
     if (!g) return false;
     const QuietGame* e = nullptr;
-    for (const QuietGame& x : QUIET_GAMES) if (x.callSet == g->callSet) e = &x;
+    for (const QuietGame& x : QUIET_GAMES) if (x.callSet == usSet(g)) e = &x;
     auto r16 = [&](uint32_t a) { return (uint16_t) (read32(a & ~3u) >> ((a & 2) * 8)); };
     if (!e && g->gen != 5) {
         for (const QuietGen4& x : QUIET_GEN4) {
-            if (x.callSet != g->callSet) continue;
+            if (x.callSet != usSet(g)) continue;
             if (r16(x.cmp - 6) != QUIET4_MOVS || r16(x.cmp - 8) != QUIET4_LSRS || r16(x.cmp + 2) != QUIET4_BNE
                 || r16(x.cmp + 4) != QUIET4_ADDS) return false;
             const uint16_t now = r16(x.cmp);
@@ -1923,7 +1940,7 @@ bool pk_nds_easy_fishing_tick(const PkNdsFieldGame* g, bool on, uint32_t (*read3
 {
     if (!g) return false;
     const FishGame* e = nullptr;
-    for (const FishGame& x : FISH_GAMES) if (x.callSet == g->callSet) e = &x;
+    for (const FishGame& x : FISH_GAMES) if (x.callSet == usSet(g)) e = &x;
     if (!e) return false;
     auto r16 = [&](uint32_t a) { return (uint16_t) (read32(a & ~3u) >> ((a & 2) * 8)); };
     for (const FishGuard& k : e->guards) if (r16(e->branch + k.off) != k.value) return false;
@@ -1956,7 +1973,7 @@ bool pk_nds_field_poison_quiet_tick(const PkNdsFieldGame* g, bool quiet, uint32_
 {
     if (!g || g->gen == 5) return false;
     const PoisonGame* e = nullptr;
-    for (const PoisonGame& x : POISON_GAMES) if (x.callSet == g->callSet) e = &x;
+    for (const PoisonGame& x : POISON_GAMES) if (x.callSet == usSet(g)) e = &x;
     if (!e) return false;
     auto r16 = [&](uint32_t a) { return (uint16_t) (read32(a & ~3u) >> ((a & 2) * 8)); };
     if (r16(e->beq - 2) != POISON_CMP || r16(e->beq + 2) != POISON_MOVS || r16(e->beq + 4) != POISON_POP
