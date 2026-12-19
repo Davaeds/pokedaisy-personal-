@@ -2,6 +2,7 @@
  * over a private mGBA session of the same ROM (pk_sound_renderer.c's way: never the player's game, save or video).
  * GPL-3.0 (see NOTICE). */
 #include "pd_ffmusic.h"
+#include "pk_gb_audio.h"
 
 #include <errno.h>
 #include <stdbool.h>
@@ -233,6 +234,7 @@ struct pd_ffm {
     struct mCore* core;
     bool parked; // its main loop on the ROM's `b .`
     struct VFile* vf;
+    struct pk_gb_audio gbAudio; // a Game Boy game's sound (zeroed for a GBA one)
     color_t* video;
     int16_t* buf;      // a recording, interleaved
     size_t bufFrames;  // its room, in stereo frames
@@ -274,6 +276,9 @@ static bool session_open(struct pd_ffm* f) {
     core->setAudioBufferSize(core, 2048);
     blip_set_rates(core->getAudioChannel(core, 0), core->frequency(core), f->rate);
     blip_set_rates(core->getAudioChannel(core, 1), core->frequency(core), f->rate);
+    // A Game Boy game's sound as it plays (pd_libretro.c): not through mGBA's own resampling, which pops, nor at its full
+    // volume, which clips. Neither may be in a recording: FF crackled while 1x didn't.
+    if (pk_gb_audio_attach(&f->gbAudio, core, f->rate)) core->opts.volume = ((struct GB*) core->board)->audio.masterVolume = PK_GB_VOLUME;
     core->reset(core);
     f->core = core;
     f->parked = false;
@@ -282,6 +287,7 @@ static bool session_open(struct pd_ffm* f) {
 
 static void session_close(struct pd_ffm* f) {
     if (!f->core) return;
+    pk_gb_audio_detach(&f->gbAudio, f->core);
     mCoreConfigDeinit(&f->core->config);
     f->core->deinit(f->core); // closes the ROM's VFile
     f->core = NULL;
@@ -294,6 +300,12 @@ static void session_close(struct pd_ffm* f) {
 static int frame(struct pd_ffm* f, int16_t* out, size_t cap) {
     struct mCore* core = f->core;
     core->runFrame(core);
+    if (f->gbAudio.left) {
+        int got = out && cap ? pk_gb_audio_read(&f->gbAudio, out, cap > 0x4000 ? 0x4000 : (int) cap) : 0;
+        int16_t drop[2 * 1024]; // what didn't fit, or a frame nobody keeps
+        while (pk_gb_audio_read(&f->gbAudio, drop, 1024) > 0) { }
+        return got;
+    }
     struct blip_t* l = core->getAudioChannel(core, 0);
     struct blip_t* r = core->getAudioChannel(core, 1);
     int avail = blip_samples_avail(l);
@@ -472,6 +484,10 @@ static bool write_clip(struct pd_ffm* f, uint32_t key, const int16_t* intro, int
         ok = !rename(tmp, path);
     }
     if (!ok) remove(tmp);
+    if (ok && f->gb) { // the same song recorded before 1.7.2, with the crackle (pd_ffm_clip_path)
+        snprintf(tmp, sizeof tmp, "%s/song_%07x.pdfm", f->dir, (unsigned) key);
+        remove(tmp);
+    }
     return ok;
 }
 

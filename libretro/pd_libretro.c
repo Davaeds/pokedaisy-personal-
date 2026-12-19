@@ -42,6 +42,7 @@
 #include "pd_player_look.h"
 #ifndef PD_ARMGBA
 #include "pk_gb_follow.h"
+#include "pk_gb_audio.h"
 #endif
 #include "pk_call.h"
 #ifndef PD_ARMGBA
@@ -3283,6 +3284,28 @@ static size_t quiet_audio(const int16_t *d, size_t frames) {
   }
   return frames;
 }
+#ifndef PD_ARMGBA
+/* A Game Boy game's sound the app's way (pk_gb_audio.c): mGBA 0.10.5's own resampling pops a few times a second, and its
+ * full volume clips loud passages. Taken after each frame; mGBA's own callback, replaced, never runs. */
+static struct pk_gb_audio gbSound;
+static void gb_sound_start(void) {
+  if (pk_gb_audio_attach(&gbSound, core, SAMPLE_RATE))
+    core->opts.volume = ((struct GB *)core->board)->audio.masterVolume = PK_GB_VOLUME;
+}
+static void gb_sound_frame(void) {
+  static int16_t buf[2 * 1024];
+  for (int n; gbSound.left && (n = pk_gb_audio_read(&gbSound, buf, 1024)) > 0;) {
+    if (audioLowPassEnabled)
+      _audioLowPassFilter(buf, n);
+    quiet_audio(buf, (size_t)n);
+  }
+}
+static void gb_sound_stop(void) { pk_gb_audio_detach(&gbSound, core); }
+#else
+static void gb_sound_start(void) {}
+static void gb_sound_frame(void) {}
+static void gb_sound_stop(void) {}
+#endif
 RETRO_API void retro_set_audio_sample_batch(retro_audio_sample_batch_t a) {
   realAudio = a;
   mgba_retro_set_audio_sample_batch(quiet_audio);
@@ -3616,6 +3639,7 @@ RETRO_API bool retro_load_game(const struct retro_game_info *g) {
   /* No game: armGBA offers "Start Core" (SET_SUPPORT_NO_GAME), but the companion needs one (PD_BE_AFTER_LOAD reads it). */
   if (!g || !mgba_retro_load_game(g))
     return false;
+  gb_sound_start();
   snprintf(pdGamePath, sizeof pdGamePath, "%s", g->path ? g->path : "");
   PD_BE_AFTER_LOAD(g);
   choose_canvas();
@@ -5277,6 +5301,7 @@ RETRO_API void retro_unload_game(void) {
     memset(&off, 0, sizeof off);
     realEnv(PD_ENV_SET_STATUS_BAR, &off);
   }
+  gb_sound_stop();
   mgba_retro_unload_game();
   free(cvs);
   free(webPixels);
@@ -5786,6 +5811,7 @@ static void scene_speed_tick(void) {
 RETRO_API void retro_run(void) {
   if (!haveGame) {
     mgba_retro_run();
+    gb_sound_frame();
     return;
   }
   PF_T(t0);
@@ -6592,6 +6618,7 @@ RETRO_API void retro_run(void) {
                       ? 1u << B : 0;
     PF_T(pa);
     mgba_retro_run();
+    gb_sound_frame();
 #ifdef PD_ARMGBA
     if (settings.cheats)
       pd_agba_cheats_frame();
