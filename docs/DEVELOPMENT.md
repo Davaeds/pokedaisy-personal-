@@ -2197,7 +2197,9 @@ it opens with its own names instead of NOT SUPPORTED (`GameKind.EXPANSION`, the 
   logged).
 - **Its RAM globals, from its code**: the engine sites above.
 - **What a build picks freely, from the running game** (`settle`, each sample until done). gBagPockets by its shape when
-  the code didn't name it (five or more `{ pointer into SaveBlock1, capacity }` whose slots lie side by side). The key
+  the code didn't name it (five or more `{ pointer into SaveBlock1, capacity }` whose slots lie side by side; from
+  expansion 1.18 the records are 12 bytes, told by the pocket numbers in them, and the TMs' slots aren't in SaveBlock1:
+  `bagPocketStride`, checked on Super Emerald). The key
   the bag's quantities and the money are hidden with: the SaveBlock2 word that makes the money at most 999,999 and every
   quantity 1 to 999, tried where the mapped builds keep it, then nowhere (a build that hides nothing), then anywhere in
   SaveBlock2's first 0x200 bytes if every fit holds the same value; a key's upper half is never empty. **The bag and the
@@ -2220,6 +2222,10 @@ place, key offset, pocket count, sprite tables and battle record size as their h
 (the real sampler on Wishes with a byte changed so no hash knows it, and on Homestead v1.0.1 with a byte changed (mapped since: `NATIVE_HOMESTEAD`): a new
 game played headless, the `homestead_party` fixture, checked against the game's own party and bag screens) and
 `ExpansionAutoLibraryTest` (the library's answer per ROM). The website's ROM check doesn't know these yet.
+
+The C twin is `3ds/core/pd_expansion_auto.c`, which the desktop cores and, since 2026-12-20, the 3DS and Vita apps start
+with `pd_xauto_setup` (`make -C 3ds test-expansion-auto`): the search of the game's code is kept per ROM beside the ROM
+art (`<sha1>.sites`, with the number of fingerprints it knew). Super Emerald has no config there and is read this way.
 
 ## DS hacks proven by their code (which helpers a retail-header hack gets)
 

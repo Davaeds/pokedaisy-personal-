@@ -601,13 +601,14 @@ void pd_snapshot_read(struct pd_snapshot* s, const struct pd_game* g, pd_read_fn
     // --- bag: quantities XOR the key's low half (readNativeBag); Quetzal's / Elite Redux's bags of their own ---
     if (in_ram(sb1) && cfg->itemFlagsOff) read_item_flags(s, cfg, read, ctx, sb1);
     if (in_ram(sb1) && in_ram(sb2) && cfg->bag3Off) read_bag3(s, cfg, read, ctx, sb1, sb2);
-    uint8_t pockets[PD_BAG_POCKETS_MAX * 8];
+    const int stride = cfg->bagStride == 12 ? 12 : 8;
+    uint8_t pockets[PD_BAG_POCKETS_MAX * 12];
     int nPockets = cfg->bagCount > PD_BAG_POCKETS_MAX ? PD_BAG_POCKETS_MAX : cfg->bagCount;
-    if (haveKey && nPockets > 0 && read(ctx, cfg->bagPockets, pockets, (size_t) nPockets * 8)) {
+    if (haveKey && nPockets > 0 && read(ctx, cfg->bagPockets, pockets, (size_t) (nPockets * stride))) {
         s->bagOk = true;
         for (int p = 0; p < nPockets; p++) {
-            uint32_t slots = u32(pockets + p * 8);
-            int capacity = pockets[p * 8 + 4];
+            uint32_t slots = u32(pockets + p * stride);
+            int capacity = stride == 8 ? pockets[p * 8 + 4] : u16(pockets + p * 12 + 8) & 0x3FF;
             if (!in_ram(slots) || capacity == 0) continue;
             if (capacity > PD_POCKET_SLOTS) capacity = PD_POCKET_SLOTS;
             uint8_t items[PD_POCKET_SLOTS * 4];

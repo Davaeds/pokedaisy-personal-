@@ -1705,23 +1705,8 @@ static struct pd_xauto xauto;
 static void xauto_setup(void) {
   pd_xauto_free(xautoCfg);
   xautoCfg = NULL;
-  if (!PD_BE_IS_GBA() || game.cfg || game.blocked || !game.rom || !pd_xauto_describe(game.rom, game.romSize, &xauto))
+  if (!PD_BE_IS_GBA() || !(xautoCfg = pd_xauto_setup(&game, &xauto)))
     return;
-  uint32_t sites[PD_ES_COUNT] = {0};
-  pd_engine_sites_find(game.rom, game.romSize, sites);
-  xautoCfg = pd_xauto_config(&xauto, sites, game.rom);
-  if (!xautoCfg) {
-    fprintf(stderr, "pokedaisy: expansion %d.%d.%d, but a RAM global wasn't found in its code\n", xauto.major, xauto.minor,
-            xauto.patch);
-    return;
-  }
-  game.cfg = xautoCfg;
-  game.kind = PD_GAME_EMERALD;
-  game.unsupported = NULL;
-  game.guessed = true; // the ROM-side parts check themselves (icons)
-  game.guide = PD_GUIDE_NONE;
-  game.hackMaps = false;
-  game.entry = NULL;
   fprintf(stderr, "pokedaisy: expansion %d.%d.%d read by itself (%d species, %d moves, %d items, %d places)\n", xauto.major,
           xauto.minor, xauto.patch, xauto.speciesCount, xauto.moveCount, xauto.itemCount, xauto.sectionCount);
 }
