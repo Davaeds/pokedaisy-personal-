@@ -133,7 +133,7 @@ int front_group(const std::string& name){
   if(name=="LOOK")return LOOK;
   if(name=="COMPANION")return COMPANION;
   if(name=="CONTROLS")return CONTROLS;
-  if(name=="APP")return APP;
+  if(name=="APP" || name=="END")return APP;
   return -1;
 }
 
@@ -1165,9 +1165,16 @@ void DsCompanionUi::build_order(){
     if(!gameKeys.empty())order.push_back(ResetGame);
     lastGroup=GAME;
   }
+  bool listed[GROUPS]={};
   auto fronts=[&](int group){
     if(group<0 || filtering)return;
-    for(int i=0;i<frontCount;++i)if(front_group(frontGroup[i])==group)order.push_back(Row(Rows+i));
+    listed[group]=true;
+    for(int i=0;i<frontCount;++i){
+      if(frontGroup[i]=="END" || front_group(frontGroup[i])!=group)continue;
+      // FF SPEED and REWIND are rows of this list already, over the same host settings.
+      if(playbackFn && (frontLabel[i]=="FF SPEED" || frontLabel[i]=="REWIND"))continue;
+      order.push_back(Row(Rows+i));
+    }
   };
   for(const Row row:defaultOrder){
     if(row==Aspect && !hasExpand)continue;
@@ -1188,7 +1195,9 @@ void DsCompanionUi::build_order(){
     if(group!=lastGroup){fronts(group);lastGroup=group;}
     order.push_back(row);
   }
-  for(int group=0;group<GROUPS;++group)if(group!=lastGroup)fronts(group);
+  for(int group=0;group<GROUPS;++group)if(!listed[group])fronts(group); // a group with none of our own rows
+  // CLOSE GAME: the very end of the list, as in the app.
+  if(!filtering)for(int i=0;i<frontCount;++i)if(frontGroup[i]=="END")order.push_back(Row(Rows+i));
   if(std::find(order.begin(),order.end(),setting)==order.end())setting=order.empty()?int(GameTitle):int(order.front());
 }
 void DsCompanionUi::set_front_rows(int count,const char (*labels)[24],const char (*values)[24],const char (*groups)[16]){
@@ -1379,7 +1388,8 @@ void DsCompanionUi::draw_body(pd_ui* u,pd_canvas* c){
     ds_party_view(c,*snapshot,*icons,selected,summary,page,&dexArt,learnRow,&learnLast,&hits,u);
   }
   if(u->tab==PD_TAB_BAG){
-    const auto visible=ds_bag_view(c,*snapshot,pocket,scroll,details,frame.bagSort,bagTabKey,&hits);
+    if(const int key=pocket*16+frame.bagSort;key!=bagAtKey){bagAtKey=key;bagAt={};}
+    const auto visible=ds_bag_view(c,*snapshot,pocket,scroll,details,frame.bagSort,bagTabKey,&hits,&bagAt);
     bagPockets=visible.occupied;
     if(pocket!=visible.active){pocket=visible.active;scroll=0;details=false;}
   }
@@ -1401,11 +1411,11 @@ void DsCompanionUi::draw_body(pd_ui* u,pd_canvas* c){
       const auto* details=size_t(dexEntry)<dexArt.details.size()?&dexArt.details[dexEntry]:nullptr;
       const int number=dexRow<int(entries.size())?entries[dexRow].number:dexEntry;
       ds_dex_entry(c,*snapshot,dexEntry,number,*icons,details,dexPage,dexEvolutions,dexSpots,
-                   dexRow,int(entries.size()),dexSection,dexDetailRow,&hits);
+                   dexRow,int(entries.size()),dexSection,dexDetailRow,&hits,&listArea);
     }else{
       const char* label=dexArt.regional.empty()?nullptr:!regional?"NATIONAL DEX":
         game==DsGame::Platinum?"SINNOH DEX":game==DsGame::Johto?"JOHTO DEX":"UNOVA DEX";
-      ds_dex_view(c,*snapshot,filter,dexRow,dexFilterFocus,icons,regional,label,&hits);
+      ds_dex_view(c,*snapshot,filter,dexRow,dexFilterFocus,icons,regional,label,&hits,&listArea);
     }
   }
   if(u->tab==PD_TAB_GUIDE){
@@ -1533,7 +1543,7 @@ bool DsCompanionUi::box_move(int action,int partySlot,int box,int slot){
   return true;
 }
 void DsCompanionUi::draw(pd_canvas* c,const DsCompanion& s,bool match,const DsMapArt& map,const std::vector<std::vector<uint32_t>>& monIcons){
-  snapshot=&s;art=&map;supported=match;hits.clear();
+  snapshot=&s;art=&map;supported=match;hits.clear();listArea={};
   build_boxes();
   frame.boxMoveTo=ds_ui_box_move_to;
   frame.boxMoveToCtx=this;
@@ -1598,6 +1608,7 @@ void DsCompanionUi::draw(pd_canvas* c,const DsCompanion& s,bool match,const DsMa
   if(!frame.touching)pd_ui_tab_menu_focus(&frame,-1);
   pd_ui choicesUi{};
   overlayHits=hits.size();
+  if(picker>=0 || placeRow>=0 || frame.overlay!=PD_OVERLAY_NONE)listArea={}; // a window over the tab: not the list behind it
   if(frame.tab==PD_TAB_MAP && placeRow>=0){
     const int count=std::min(8,int(mapPlaces.size()));
     placeFirst=std::clamp(placeRow-count/2,0,int(mapPlaces.size())-count);
@@ -1605,6 +1616,10 @@ void DsCompanionUi::draw(pd_canvas* c,const DsCompanion& s,bool match,const DsMa
     for(int i=0;i<count;++i)names[i]=mapPlaces[placeFirst+i].name;
     pd_ui_choices_view_ui(&choicesUi,c,"PLACES",names,count,placeRow-placeFirst);
     ds_touch_view(&hits,&choicesUi);
+    // Its rows as just laid out: the window shows 8, a finger pulls the rest through it.
+    const ds_touch_hit* top=nullptr;
+    for(size_t i=overlayHits;i<hits.size();++i)if(hits[i].id==HIT_OPTION)top=&hits[i];
+    if(top)listArea={top->x,top->y,top->w,top->h*count,top->h,count,int(mapPlaces.size())};
   }
   if(picker>=0){
     pd_ui_choices_view_ui(&choicesUi,c,label_of(picker),choices(picker),count(picker),choice);
@@ -1667,6 +1682,7 @@ void DsCompanionUi::battle_action(pd_action action){
   if(action==PD_ACTION_LAST_BALL && battleControl && frame.lastBallItem>0)battleControl->throw_ball(balls(),frame.lastBallItem);
 }
 bool DsCompanionUi::control(unsigned pressed){
+  if(pressed)bagAt.free=false; // a button brings the picked item back into view
   auto hit=[&](unsigned id){return bool(pressed&(1u<<id));};
   if((hit(RETRO_DEVICE_ID_JOYPAD_A) || hit(RETRO_DEVICE_ID_JOYPAD_B)) && settings.audioEffects &&
      settings.clickSound && soundFn)soundFn(0);
@@ -1989,10 +2005,13 @@ void DsCompanionUi::tap_act(int id){
     pd_ui_bag_cycle_sort(&frame);scroll=0;
   }else if(id>=DS_HIT_BAG_ROW && id<DS_HIT_BAG_ROW_END){
     const int row=id-DS_HIT_BAG_ROW;
+    bagAt.free=false;
     if(row==scroll)details=!details;
     else{scroll=row;details=true;}
   }else if(id>=DS_HIT_DEX_FILTER && id<DS_HIT_DEX_FILTER+4){
     filter=id-DS_HIT_DEX_FILTER;dexRow=0;dexEntry=0;dexFilterFocus=-1;
+  }else if(id==DS_HIT_DEX_MODE){
+    dexMode=dex_order()?1:0;dexRow=0;dexFilterFocus=-1;
   }else if(id>=DS_HIT_DEX_ROW && id<DS_HIT_DEX_ROW_END){
     if(snapshot){
       const auto entries=ds_dex_rows(*snapshot,filter,dex_order());
@@ -2044,22 +2063,65 @@ void DsCompanionUi::tap_act(int id){
   }
 }
 
+int DsCompanionUi::frame_at(int x,int y) const{
+  for(int i=frame.hitCount-1;i>=0;--i){
+    const pd_hit& h=frame.hits[i];
+    if(x>=h.x && x<h.x+h.w && y>=h.y && y<h.y+h.h)return h.id;
+  }
+  return -1;
+}
+
+// The lists this companion lays out itself follow a finger as the shared ones do (pd_ui_touch): the press finds the list
+// under it, and moving past the same few pixels pulls it instead of pressing a row.
+constexpr int PULL_SLOP=6;
+void DsCompanionUi::pull_start(int x,int y){
+  tapX0=x;tapY0=y;pull=PullNone;pulled=false;
+  if(listArea.holds(x,y)){
+    pull=PullRows;
+    pullFrom=listArea.first(placeRow>=0?placeRow:dexEntry?dexDetailRow:dexRow);
+  }else if(frame.tab==PD_TAB_BAG && picker<0 && frame.overlay==PD_OVERLAY_NONE && bagAt.w>0 && bagAt.barMax>0){
+    if(x>=bagAt.barX && x<bagAt.barX+bagAt.barW && y>=bagAt.barY && y<bagAt.barY+bagAt.barH){pull=PullBagBar;pulled=true;}
+    else if(x>=bagAt.x && x<bagAt.x+bagAt.w && y>=bagAt.y && y<bagAt.y+bagAt.h)pull=PullBag;
+    pullFrom=bagAt.scroll;
+  }
+}
+void DsCompanionUi::pull_move(int y){
+  if(pull==PullNone)return;
+  if(!pulled && std::abs(y-tapY0)>PULL_SLOP)pulled=true;
+  if(!pulled)return;
+  if(pull==PullRows){
+    if(!listArea.row)return; // the list has gone
+    const int first=std::clamp(pullFrom+(tapY0-y)/listArea.row,0,listArea.last());
+    int& picked=placeRow>=0?placeRow:dexEntry?dexDetailRow:dexRow;
+    if(first!=listArea.first(picked))picked=std::min(first+listArea.visible/2,listArea.count-1);
+  }else{
+    const int span=std::max(1,bagAt.barH-bagAt.barThumb);
+    const int at=pull==PullBag?pullFrom+tapY0-y:(y-bagAt.barY-bagAt.barThumb/2)*bagAt.barMax/span;
+    bagAt.scroll=std::clamp(at,0,bagAt.barMax);
+    bagAt.free=true;
+  }
+}
+
 bool DsCompanionUi::touch(int x,int y,bool down){
   if(down){
-    tapHeld=true;tapX=x;tapY=y;tapId=-1;tapFrameId=-1;tapFrame=false;tapClose=false;tapTab=frame.tab;
-    tapWindow=picker>=0 || placeRow>=0;
+    // What a press is on is settled where it goes down: a finger that slides off presses nothing, never the row or
+    // button it happens to lift over.
+    const bool first=!tapHeld;
+    tapHeld=true;tapX=x;tapY=y;
+    if(first){
+      tapId=tap_at(x,y);tapFrameId=-1;tapFrame=false;tapClose=false;tapTab=frame.tab;
+      tapWindow=picker>=0 || placeRow>=0;
+      pull_start(x,y);
+    }else pull_move(y);
     if(tapWindow){
       // PLACES or a settings pick-list is over the tab: its rows or nothing (a tap beside it closes it).
-      tapId=tap_at(x,y);
-      tapClose=tapId<0;
+      if(first)tapClose=tapId<0;
       return true;
     }
-    tapId=tap_at(x,y);
-    for(int i=frame.hitCount-1;i>=0;--i){
-      const pd_hit& h=frame.hits[i];
-      if(x>=h.x && x<h.x+h.w && y>=h.y && y<h.y+h.h){tapFrame=true;tapFrameId=h.id;break;}
+    if(first){
+      tapFrameId=frame_at(x,y);tapFrame=tapFrameId>=0;
+      if(tapFrame)tapId=-1;
     }
-    if(tapFrame)tapId=-1;
     // The shared frame's own parts drag as they do under the stylus (a list, a scroll bar).
     pd_ui_touch(&frame,x,y,true);
     // SETTINGS' rows and its scroll bar are the companion's second pd_ui (the one pd_ui_options_view
@@ -2069,21 +2131,22 @@ bool DsCompanionUi::touch(int x,int y,bool down){
     return true;
   }
   if(!tapHeld)return true;
-  tapHeld=false;
+  tapHeld=false;pull=PullNone;
   if(tapWindow){
     tapWindow=false;
     const int id=tapId;tapId=-1;
-    if(tapClose){tapClose=false;picker=-1;placeRow=mapAction=-1;}
+    if(pulled)tapClose=false;
+    else if(tapClose){tapClose=false;picker=-1;placeRow=mapAction=-1;}
     else if(id>=0 && tap_at(x,y)==id)tap_act(id);
     return true;
   }
   // A drag of a list or its bar is not a tap, even when the pointer strayed off the bar before letting go.
-  const bool dragged=frame.dragging||frame.barDragging||options.dragging||options.barDragging;
+  const bool dragged=pulled||frame.dragging||frame.barDragging||options.dragging||options.barDragging;
   pd_ui_touch(&frame,tapX,tapY,false);
   if(tapTab==PD_TAB_SETTINGS)pd_ui_touch(&options,tapX,tapY,false);
   const int id=tapId;tapId=-1;
   const bool frameTap=tapFrame;tapFrame=false;
-  const int frameId=tapFrameId;tapFrameId=-1;
+  const int frameId=frame_at(x,y)==tapFrameId?tapFrameId:-1;tapFrameId=-1;
   if(!frameTap && !dragged && id>=0 && tap_at(x,y)==id)tap_act(id);
   // The summary's shared footer is a pd_ui, but its pages are this companion's own (INFO / STATS / LEARN). Take the hit
   // here too, or A STATS, SEL LEARN and B BACK draw without doing anything.

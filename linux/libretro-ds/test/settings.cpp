@@ -23,6 +23,7 @@ static void press(DsCompanionUi& ui,unsigned id){assert(!ui.control(1u<<id));}
 static std::string temp_dir(const char* tag){
   // Beside the binary: CTest can pass a POSIX TEMP the native process cannot open.
   const std::filesystem::path p=std::filesystem::current_path()/(std::string(tag)+"-"+std::to_string(getpid()));
+  std::filesystem::remove_all(p); // an earlier run's: a container gives the same process ids again
   std::filesystem::create_directories(p);return p.string();
 }
 static void ppm(const char* path,const std::vector<uint32_t>& px,int w=341,int h=256){
@@ -156,6 +157,18 @@ int main(int argc,char** argv){
   const int draggedScroll=ui.options.settingsScroll;
   draw();
   assert(ui.options.settingsScroll==draggedScroll);
+  // A finger on the rows themselves scrolls the list too, and presses nothing where it lifts (GitLab / Discord: every
+  // drag flipped the setting under the finger).
+  {
+    ui.options.settingsScroll=0;draw();
+    const int was=ui.setting;std::vector<std::string> values;
+    for(int row:ui.order)values.push_back(ui.row_value(row));
+    assert(ui.touch(180,160,true));
+    for(int y=150;y>=60;y-=10){assert(ui.touch(180,y,true));draw();}
+    assert(ui.touch(180,60,false));draw();
+    assert(ui.options.settingsScroll==100 && ui.setting==was && ui.picker==-1);
+    for(size_t i=0;i<ui.order.size();++i)assert(ui.row_value(ui.order[i])==values[i]);
+  }
   // A new choice still comes into view: the follow is skipped for a drag, not for the D-pad.
   ui.setting=ui.order.back();
   draw();
@@ -309,6 +322,45 @@ int main(int argc,char** argv){
   assert(ui.darkMode);
   reloaded.init(path);
   assert(reloaded.darkMode);
+  // The lists this companion lays out itself, under a finger: the BAG's and the DEX's follow it, a press that slides off
+  // its row opens nothing, and a tap opens the row it is on without the list moving away from it.
+  {
+    const auto bagWas=s.bag;s.bag.clear();
+    for(int i=0;i<60;++i){auto item=bagWas.empty()?decltype(s.bag)::value_type{}:bagWas[0];item.id=1+i;item.count=1;item.pocket=0;s.bag.push_back(item);}
+    const auto drag=[&](int x,int from,int to){
+      ui.touch(x,from,true);for(int y=from;std::abs(y-to)>=10;y+=to>from?10:-10){ui.touch(x,y,true);draw();}
+      ui.touch(x,to,true);ui.touch(x,to,false);draw();
+    };
+    ui.frame.tab=PD_TAB_BAG;ui.pocket=ui.scroll=0;ui.details=false;draw();draw();
+    drag(200,170,50);
+    assert(ui.bagAt.scroll==120 && ui.scroll==0 && !ui.details);
+    ui.touch(200,100,true);ui.touch(200,100,false);draw();
+    assert(ui.details && ui.scroll>0 && ui.bagAt.scroll==120);
+    ui.details=false;draw();
+    press(ui,RETRO_DEVICE_ID_JOYPAD_DOWN); // the D-pad takes over where the list stands
+    draw();assert(ui.scroll*18>=ui.bagAt.scroll);
+    drag(200,50,170);drag(200,50,170);assert(ui.bagAt.scroll==0);
+    s.bag=bagWas;ui.scroll=0;ui.details=false;
+    ui.frame.tab=PD_TAB_DEX;ui.dexRow=ui.dexEntry=0;draw();
+    assert(ui.listArea.count>ui.listArea.visible);
+    drag(250,170,50);
+    assert(ui.listArea.first(ui.dexRow)==120/ui.listArea.row && ui.dexEntry==0);
+    drag(250,50,170);assert(ui.listArea.first(ui.dexRow)==0 && ui.dexEntry==0);
+    // A press that slides from one filter to another is neither's.
+    const auto at=[&](int id){for(const auto& h:ui.targets())if(h.id==id)return h;assert(false);return ui.targets()[0];};
+    const auto one=at(DS_HIT_DEX_FILTER+1),three=at(DS_HIT_DEX_FILTER+3);
+    ui.touch(one.x+4,one.y+4,true);ui.touch(three.x+4,three.y+4,true);ui.touch(three.x+4,three.y+4,false);
+    assert(ui.filter==0);
+    // An open entry's INFO / EVOLVE / AREA / MOVES and B BACK take a tap.
+    ui.dexEntry=387;draw();
+    for(int section : {3,1,2,0}){
+      const auto b=at(DS_HIT_DEX_SECTION+section);
+      ui.touch(b.x+4,b.y+4,true);ui.touch(b.x+4,b.y+4,false);
+      assert(int(ui.dexSection)==section);draw();
+    }
+    const auto b=at(DS_HIT_DEX_BACK);ui.touch(b.x+4,b.y+4,true);ui.touch(b.x+4,b.y+4,false);assert(ui.dexEntry==0);
+    ui.dexRow=0;
+  }
   ui.frame.tab=PD_TAB_DEX;
   draw();
   assert(!pd_dark_look && px[0]==0x1F202C);
