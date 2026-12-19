@@ -42,6 +42,12 @@ prompt. A quick-menu action's answer ("No one in your party knows Fly.") is
 drawn by the core for two seconds, since not every frontend shows a core's
 messages.
 
+A DS hack whose hash isn't known (`ds_battle_use_cart`) gets the strip and the
+floating menus of the game it is built on, told by its header and code, with
+move names, types and PP from its own cart. The companion, the HUD, PC, FLY and
+WILD stay off for it. A cart whose names aren't where that game keeps them has
+no strip: the touch screen floats in.
+
 ## Desktop checks
 
 ```sh
