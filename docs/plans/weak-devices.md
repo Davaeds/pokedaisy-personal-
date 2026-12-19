@@ -70,6 +70,9 @@ The same core on a strong device, a Retroid Pocket 6 (Adreno 740, Android 13), P
 | First battle at 3x, Pokemon fully drawn | 19 s in | 8 s in |
 
 At 1x and 2x nothing is left out there. The pictures looked the same on both cores.
+Ultra Sun (Poni Wilds' tall grass, 4x) the same way: FF at 3x 199% before, 300% after; the last missing piece of a first visit
+9.9 s before, 4 s after; the GPU's time a VBlank unchanged (2.1 ms). Its battles crashed a measuring build on either core
+(11 of 13): the shader recompiler's stack, docs/plans/azahar-rf-core.md.
 
 **How to measure a 3DS game on a device**: build with `-Ppokedaisy.n3dsProfile=true` (`:app:assembleBenchmark`, AZAHAR RF only;
 never a release). Its hooks (`pk_n3ds_profile.h`) are system properties set with adb:

@@ -128,3 +128,12 @@ Measured on a Retroid Pocket Duo Lite (Adreno 610), numbers and recipe in docs/p
 Tried without gain: RF's stand-in shaders (the driver has no graphics pipeline library). On the RP6 (Adreno 740, `IsShadingBound` false, so without the fast
 cores, FIFO throughout and the cheaper fragments' first and last) the rest helps too: FF is no longer held to 2x by the display, and
 shaders take half as long. Missing pipelines on the fast cores there: not tried. Other Adreno generations: not tried.
+
+## The shader recompiler's stack (2026-12-20, Azahar's own bug)
+
+`JitShader` (shader_jit_a64_compiler.cpp) checks at every place a CALL returns to whether it is in that call, by a return offset
+16 bytes up on the stack. The main routine's stand-in for it was written at 8, so the check read the caller's saved X19: where
+that held the same number, the shader returned halfway with the stack 256 bytes off. Ultra Sun's battles crashed on it in
+`PicaCore::LoadVertices` (a vertex counter in X19, 55 each time) in a measuring build, with and without the changes above; in a
+normal build only a few helpers keep a small number there (`SmallDrawBox`, `MeshCoversViewport`), so it's rare, not impossible.
+Fixed in our patch (`MAIN_FRAME`). The first core (`third_party/azahar`) has the same lines: not fixed there yet.
