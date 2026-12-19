@@ -5701,7 +5701,7 @@ static void draw_dual_companion(const struct pd_dual_screen *dual, bool ff, bool
     state_refresh();
   stateTabWas = statesOpen;
   ui.focusId = companion ? focusId : -1;
-  host.ffOn = false;
+  host.ffOn = ffShown;
   host.hasState = false;
   host.flightReady = freeFlight && fly_flyer(&snap) >= 0;
   host.flying = freeFlight && pk_flight_state() != PK_FLIGHT_IDLE;
