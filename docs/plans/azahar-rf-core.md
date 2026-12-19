@@ -136,4 +136,8 @@ shaders take half as long. Missing pipelines on the fast cores there: not tried.
 that held the same number, the shader returned halfway with the stack 256 bytes off. Ultra Sun's battles crashed on it in
 `PicaCore::LoadVertices` (a vertex counter in X19, 55 each time) in a measuring build, with and without the changes above; in a
 normal build only a few helpers keep a small number there (`SmallDrawBox`, `MeshCoversViewport`), so it's rare, not impossible.
-Fixed in our patch (`MAIN_FRAME`). The first core (`third_party/azahar`) has the same lines: not fixed there yet.
+Fixed in our patch (`MAIN_FRAME`), and in the first core's (`third_party/azahar`), which had the same lines. That core runs a shader
+on the CPU only for games with geometry shaders and a few odd draws: Ultra Sun's battles never got there (no shader compiled), and
+its callers keep a pointer in X19, so no crash was seen on it. Tested by force on the Retroid Pocket 6 (every vertex shader on the
+CPU, X19 set to one of the shader's return offsets before each run): the old lines crashed as the game started, after some 33,000
+runs; the fixed ones drew Ultra Sun right past 37 million.
