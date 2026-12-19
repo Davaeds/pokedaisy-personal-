@@ -131,7 +131,9 @@ when it finds two screens built into the device, so there's nothing to set up.
   and `RUN` buttons are down there too. Press X to hand your buttons to the companion, and X again to give them back to
   the game. A `COMPANION CONTROLS` strip along the bottom of the game shows while the companion has them.
 - **DS games:** the lower screen is the DS's touch screen. Tap `COMPANION` in the bar under it, or press L2, for the
-  companion, and `GAME SCREEN` to go back.
+  companion, and `GAME SCREEN` to go back. Pull a list up or down with your finger to scroll it, in `SETTINGS`, the
+  `BAG`, the `DEX` and the rest. `CLOSE GAME`, the last row of the companion's `SETTINGS`, leaves the game: tap it
+  twice.
 - **The game list:** the list is on the upper screen, and the lower one shows the game you're on.
 
 On a computer with a second monitor, PokeDaisy stays on one screen until you ask. Turn `SINGLE SCREEN` off, in the
@@ -627,7 +629,7 @@ get A on the button marked A, set it back to `NORMAL`. Controllers can be plugge
 On a keyboard: arrows move, Z is A, X is B, Enter is START, Backspace is SELECT, Q and E are L and R, 1 and 2 are L2 and
 R2, 3 is L3, Tab is X and F is Y. Hold Space to fast forward and R to rewind, F2 saves a state, F4 loads it, and Escape opens the menu. Every one
 of those keys can be changed in the menu's `KEYBOARD` page, or in the game list's `SETTINGS` > `KEYBOARD` before you start a game. For a handheld with only buttons, `CONTROLLER` gives each action a controller button instead; it sits under `KEYBOARD` in both places. A mouse or a touch screen reaches the companion and the HUD:
-clicking a tab, the gear, a row or a button presses it, as `ENTER` on it would, and the wheel scrolls the list under the pointer in `BAG`, `DEX`, `GUIDE`, `SETTINGS` and the companion's other lists. You can also click a list's scroll bar and drag it, in the main window with the companion open and on the web companion.
+clicking a tab, the gear, a row or a button presses it, as `ENTER` on it would, and the wheel scrolls the list under the pointer in `BAG`, `DEX`, `GUIDE`, `SETTINGS` and the companion's other lists. You can also pull a list up or down, or drag its scroll bar, in the main window with the companion open and on the web companion.
 
 On the game itself, a right click opens the menu, as Escape does, and another one closes it. Click a part of the HUD to
 open it: a party Pokémon's summary, the map, the balls in your bag, the `BAG`, the game's `PC` or the wild Pokémon here.

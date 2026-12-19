@@ -1052,7 +1052,7 @@ void dual_touch_companion() {
     dualTouchWas=false;
   }
   if(dualState.ptr_wheel && dualState.ptr_inside)
-    shell.wheel(-dualState.ptr_wheel);
+    shell.wheel(dualState.ptr_wheel);
 }
 void dual_draw() {
   if(!dualOn || !environment || !nds)return;

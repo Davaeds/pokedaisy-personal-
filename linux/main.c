@@ -609,12 +609,13 @@ static int compTexW, compTexH;
 /* The host's rows in the companion's SETTINGS (PD_ENV_FRONT_ROWS): the core asked (so the menu is the short one), the row
  * it pressed (acted on in run_game, after the frame), and SETTINGS picked in the menu (handed to the core once). */
 enum { FRONT_SWAP, FRONT_FFSPEED, FRONT_REWIND, FRONT_LCD, FRONT_KEYBOARD, FRONT_HOTKEYS, FRONT_FULLSCREEN,
-       FRONT_SINGLE_SCREEN, FRONT_SWAP_SCREENS, FRONT_COUNT };
+       FRONT_SINGLE_SCREEN, FRONT_SWAP_SCREENS, FRONT_CLOSE, FRONT_COUNT };
 static bool frontRowsCore;
 static int frontPress = -1;
 static int frontMap[PD_FRONT_ROWS_MAX];
 static int frontMapCount;
 static bool frontOpenSettings;
+static Uint32 frontCloseUntil; // CLOSE GAME pressed once: the second press that means it counts until then
 /* Dual-screen second display state (PD_ENV_DUAL_SCREEN / PD_ENV_SET_SECOND_SCREEN). */
 static struct pd_second_screen secMsg;
 static uint32_t *secPixels;
@@ -1300,19 +1301,21 @@ static void script_mouse(void) {
       menuWheel += mscript[i].wheel;
     }
 }
-/* POCKET_MOUSE2="TICK:X:Y[:c],...": scripted second-screen clicks / wheel notches (in that screen's pixels), for tests. */
+/* POCKET_MOUSE2="TICK:X:Y[:c|u|d|p|r],...": the second screen's pointer (in that screen's pixels) clicks, turns the wheel
+ * (u / d), goes down and stays (p), moves there (none) or lets go (r), for tests. */
 static struct {
   unsigned at;
   int x, y, wheel;
   bool click;
-} mscript2[16];
+  enum pointer_act finger;
+} mscript2[48];
 static int mscript2N = -1;
 static void script_mouse2(void) {
   if (mscript2N < 0) {
     mscript2N = 0;
-    char buf[512], *save = NULL;
+    char buf[1024], *save = NULL;
     snprintf(buf, sizeof buf, "%s", getenv("POCKET_MOUSE2") ? getenv("POCKET_MOUSE2") : "");
-    for (char *t = strtok_r(buf, ",", &save); t && mscript2N < 16; t = strtok_r(NULL, ",", &save)) {
+    for (char *t = strtok_r(buf, ",", &save); t && mscript2N < 48; t = strtok_r(NULL, ",", &save)) {
       unsigned at;
       int x, y;
       char c = 0;
@@ -1322,6 +1325,7 @@ static void script_mouse2(void) {
         mscript2[mscript2N].y = y;
         mscript2[mscript2N].wheel = c == 'd' ? -1 : c == 'u' ? 1 : 0;
         mscript2[mscript2N].click = c == 'c';
+        mscript2[mscript2N].finger = c == 'p' ? PTR_DOWN : c == 'r' ? PTR_UP : PTR_MOVE;
         mscript2N++;
       }
     }
@@ -1335,6 +1339,8 @@ static void script_mouse2(void) {
         else
           secPtrPulse = 1;
       }
+      if (mscript2[i].finger != PTR_MOVE)
+        pointer_event(true, secMouseX, secMouseY, mscript2[i].finger);
       secWheelSteps += mscript2[i].wheel;
     }
 }
@@ -3577,14 +3583,14 @@ static bool environment(unsigned cmd, void *data) {
         [FRONT_REWIND] = "REWIND",              [FRONT_LCD] = "LCD FILTER",
         [FRONT_KEYBOARD] = "KEYBOARD",          [FRONT_HOTKEYS] = "HOTKEYS",
         [FRONT_FULLSCREEN] = "FULLSCREEN",      [FRONT_SINGLE_SCREEN] = "SINGLE SCREEN",
-        [FRONT_SWAP_SCREENS] = "SWAP SCREENS",
+        [FRONT_SWAP_SCREENS] = "SWAP SCREENS",  [FRONT_CLOSE] = "CLOSE GAME",
     };
     static const char *const groups[FRONT_COUNT] = {
         [FRONT_SWAP] = "CONTROLS",              [FRONT_FFSPEED] = "FF / SPEED",
         [FRONT_REWIND] = "FF / SPEED",          [FRONT_LCD] = "SCREEN",
         [FRONT_KEYBOARD] = "CONTROLS",          [FRONT_HOTKEYS] = "CONTROLS",
         [FRONT_FULLSCREEN] = "SCREEN",          [FRONT_SINGLE_SCREEN] = "SCREEN",
-        [FRONT_SWAP_SCREENS] = "SCREEN",
+        [FRONT_SWAP_SCREENS] = "SCREEN",        [FRONT_CLOSE] = "END",
     };
     frontMapCount = 0;
     const int base[] = {FRONT_SWAP, FRONT_FFSPEED, FRONT_REWIND, FRONT_LCD, FRONT_KEYBOARD, FRONT_HOTKEYS};
@@ -3601,6 +3607,8 @@ static bool environment(unsigned cmd, void *data) {
       if (!hostSet.singleScreen && frontMapCount < PD_FRONT_ROWS_MAX)
         frontMap[frontMapCount++] = FRONT_SWAP_SCREENS;
     }
+    if ((coreIsDs || coreIsN3ds) && frontMapCount < PD_FRONT_ROWS_MAX) // the GBA companion has its own
+      frontMap[frontMapCount++] = FRONT_CLOSE;
     f->count = frontMapCount;
     for (int i = 0; i < frontMapCount; i++) {
       const int id = frontMap[i];
@@ -3609,6 +3617,8 @@ static bool environment(unsigned cmd, void *data) {
       f->value[i][0] = 0;
       if (id == FRONT_SWAP)
         snprintf(f->value[i], 24, "%s", hostSet.swapAB ? "SWAPPED" : "NORMAL");
+      else if (id == FRONT_CLOSE)
+        snprintf(f->value[i], 24, "%s", frontCloseUntil && !SDL_TICKS_PASSED(SDL_GetTicks(), frontCloseUntil) ? "SURE?" : "");
       else if (id == FRONT_FFSPEED) {
         if (hostSet.ffSpeed)
           snprintf(f->value[i], 24, "%dx", hostSet.ffSpeed);
@@ -6352,6 +6362,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   web_clear_frame(); // the game list's own state stays out of the page
   pacing_start(hz);
   coreShutdown = coreRestarted = false;
+  frontCloseUntil = 0;
   while (running && !leave) {
     if (coreShutdown) { // the companion's CLOSE GAME, or WINGS' pressed twice: the menu's QUIT
       coreShutdown = false;
@@ -7242,6 +7253,12 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
       case FRONT_SWAP_SCREENS:
         dual_set_swap(!hostSet.swapScreens);
         notice(hostSet.swapScreens ? "Screens swapped" : "Screens normal");
+        break;
+      case FRONT_CLOSE: // "SURE?" first, as WINGS' button; then the menu's QUIT
+        if (frontCloseUntil && !SDL_TICKS_PASSED(SDL_GetTicks(), frontCloseUntil))
+          coreShutdown = true;
+        else
+          frontCloseUntil = SDL_GetTicks() + 4000;
         break;
       case FRONT_HOTKEYS:
         menuOpen = frontPage = hkPage = true;
