@@ -158,8 +158,11 @@ ui-preview's `docsSearchCheck`); words people search for go in `docs/manual/syno
 (2026-12-20, docs/plans/feature-support.md): a new feature gets a `[[feature]]` with an answer for every build, one brought to another
 host gets that build's version, a game the C cores can't read gets a `[[limit]]` in `platforms.toml`. `scripts/gen_support.py`
 checks them against the code (iOS's overrides, `host.*Supported`, the DS cores' `shell.has*`, SETTINGS' rows, `NewFeatures`,
-ROM_FEATURES) and writes `website/src/data/support.json`; `make gen-check` fails on a wrong or missing answer and says which line.
-`support/README.md` has the format. Read it, not the manual, to learn what a host has; a blocked game never goes in it.
+ROM_FEATURES) and writes `website/src/data/support.json` (the site's What works page, `/compatibility/`: pick a device, a game or both;
+`website/README.md`'s "What works") and the manual's `what-works.md` (never by hand); `make gen-check` fails on a wrong or missing answer and says which line.
+Each feature also says how it depends on the game (`needs` / `tab` / `column`, or its own `games` / `some` / `without` lists with `others`),
+so a game that gains one of the listed ones goes on its list. A new or changed line of it is site text: its eight translations in
+`website/src/i18n/`. `support/README.md` has the format. Read it, not the manual, to learn what a host has; a blocked game never goes in it.
 
 ## NEW tags on new features
 

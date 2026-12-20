@@ -4,6 +4,7 @@
 import Pixel from './Pixel.astro';
 import { getReleases } from '../lib/releases.js';
 import { downloadsFrom, formatSize } from '../lib/downloads.js';
+import { getSupport } from '../lib/supportData.js';
 import { ALTSTORE_URL } from '../lib/links.js';
 import { trFor, langOfPath, DEFAULT_LANG } from '../i18n/index.js';
 
@@ -15,6 +16,9 @@ const hasAltstore = releases.some((r) => (r.assets ?? []).some((a) => a.name ===
 // The 3DS and Linux guides come in every site language (docs/manual/translations/); the rest of the manual is English.
 const guide = (p: { guide: string; localGuide?: boolean }) =>
   p.localGuide && lang !== DEFAULT_LANG ? `/${lang}${p.guide}` : p.guide;
+// What works on each (the /compatibility/ page): the first of its devices there (Linux has two).
+const works: Record<string, string> = {};
+for (const d of (await getSupport()).devices) works[d.download] ??= d.id;
 const main = platforms.filter((p) => !p.soon);
 const soon = platforms.filter((p) => p.soon);
 ---
@@ -50,6 +54,7 @@ const soon = platforms.filter((p) => p.soon);
         </ul>
         <div class="dl-links">
           <a class="dl-guide small" href={guide(p)}><Pixel name="guide" scale={0.5} /> {tr('HOW TO INSTALL')}</a>
+          {works[p.id] && <a class="dl-guide small" href={tr.path(`/compatibility/?on=${works[p.id]}`)}><Pixel name="search" scale={0.5} /> {tr('WHAT WORKS')}</a>}
           {p.id === 'android' && (
             <a class="dl-guide small" href="/obtainium" title={tr('Installs PokeDaisy through Obtainium, which keeps it up to date.')}>
               <Pixel name="download" scale={0.5} /> {tr('ADD TO OBTAINIUM')}

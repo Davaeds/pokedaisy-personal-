@@ -54,7 +54,7 @@ const steps = [
     <div class="section-head">
       <span class="eyebrow">{tr('OFFICIAL KITS')}</span>
       <h2 class="heading">{tr('Kits you can get now')}</h2>
-      <p class="lead small">{tr('Not sure which version you have? The ROM check tells you, and offers the kit when your ROM fits one.')} <a href={tr.path('/compatibility/')}>{tr('ROM CHECK')}</a></p>
+      <p class="lead small">{tr('Not sure which version you have? The ROM check tells you, and offers the kit when your ROM fits one.')} <a href={tr.path('/compatibility/#rom-check')}>{tr('ROM CHECK')}</a></p>
     </div>
     <div class="kits" data-kits data-words={JSON.stringify(words)} data-parts={JSON.stringify(parts)}>
       {catalog.kits.map((kit) => <Fragment set:html={kitCardHtml(kit, words, parts)} />)}

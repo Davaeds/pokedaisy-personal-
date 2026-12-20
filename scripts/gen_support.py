@@ -24,6 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "website/src/data/support.json"
+MANUAL = ROOT / "docs/manual/what-works.md"
 KOTLIN = ROOT / "shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion"
 VERSION = re.compile(r"^\d+\.\d+\.\d+(\.\d+)?$")
 STATES = {"none", "basic", "unchecked"}
@@ -165,6 +166,18 @@ def check_names(features, others):
             bad("features.toml", f"the {what} {n} is named twice")
 
 
+def check_game_rules(features):
+    """A tab README's table has, no game in two of a feature's lists."""
+    tabs = json.loads(read("website/src/data/compat.json"))["matrix"]["columns"]
+    for f in features:
+        if "tab" in f and f["tab"] not in tabs:
+            bad(f"features.toml: {f['id']}", f"no tab {f['tab']} in README's Supported games ({', '.join(tabs)})")
+        if f.get("others", "no") not in ("varies", "no", "yes"):
+            bad(f"features.toml: {f['id']}", 'others is "varies", "no" or "yes"')
+        if "others" not in f and {"games", "some", "without"} & set(f):
+            bad(f"features.toml: {f['id']}", "games, some and without go with others")
+
+
 def check_games(features):
     """docs/ROM_FEATURES.md: every row has all its cells, every column a feature."""
     lines = read("docs/ROM_FEATURES.md").split("\n")
@@ -268,13 +281,30 @@ def load():
     return platforms, features
 
 
+def version(v):
+    return tuple(int(x) for x in v.split(".")) if v[0].isdigit() else (0,)
+
+
+def expand(where, names, families):
+    """A list of games with its families spelled out, each a name README's table has."""
+    out = [g for n in names for g in families.get(n, [n])]
+    known = {re.sub(r"\s*\((GB|GBC|DS|3DS)(,[^()]*)?\)$", "", r["game"]) for r in json.loads(read("website/src/data/compat.json"))["matrix"]["rows"]}
+    for g in out:
+        if g not in known:
+            bad(where, f"no game {g} in README's Supported games")
+    for g in sorted({g for g in out if out.count(g) > 1}):
+        bad(where, f"{g} twice")
+    return out
+
+
 def build_json(platforms, table):
     systems, builds, devices = platforms["systems"], platforms["build"], platforms["device"]
     features, groups = table["feature"], {g["id"] for g in table["group"]}
     ids = [f["id"] for f in features]
     for i in sorted({i for i in ids if ids.count(i) > 1}):
         bad("features.toml", f"two features are called {i}")
-    allowed = {"id", "group", "label", "says", "systems", "manual", "column", "needs", "labels", "new", "flag", "device", "on"}
+    allowed = {"id", "group", "label", "says", "systems", "manual", "column", "needs", "tab", "games", "some", "without", "others",
+               "labels", "new", "flag", "device", "on"}
     for name, d in devices.items():
         for s, b in d["plays"].items():
             if b not in builds or s not in builds[b]["systems"]:
@@ -288,8 +318,11 @@ def build_json(platforms, table):
             bad(where, f"unknown {', '.join(sorted(set(f) - allowed))}")
         if f["group"] not in groups:
             bad(where, f"no group {f['group']}")
-        if f.get("needs", "nothing") != "nothing":
-            bad(where, 'needs is "nothing" or left out')
+        if f.get("needs", "nothing") not in ("nothing", "companion"):
+            bad(where, 'needs is "nothing" or "companion"')
+        how = [k for k in ("needs", "tab", "column", "others") if k in f]
+        if len(how) != 1:
+            bad(where, f"say how it depends on the game with one of needs, tab, column or others ({' and '.join(how) or 'none'} now)")
         if not set(f["systems"]) <= set(systems):
             bad(where, "unknown system")
         need = {b for b, d in builds.items() if set(d["systems"]) & set(f["systems"])}
@@ -311,24 +344,96 @@ def build_json(platforms, table):
                 if s not in f["systems"] or b not in by_build:
                     continue
                 own = f.get("device", {}).get(name)
-                cells[s] = answers(f["id"], name, own, [s])[s] if own is not None else by_build[b][s]
+                cell = answers(f["id"], name, own, [s])[s] if own is not None else by_build[b][s]
+                # A device or build newer than the feature: there since that one's first release.
+                first = max((x["since"] for x in (d, builds[b]) if "since" in x), key=version, default=None)
+                if first and cell["state"] != "no" and version(cell.get("since", "0")) < version(first):
+                    cell = cell | {"since": first}
+                cells[s] = cell
             if cells:
                 on[name] = cells
-        out.append({k: f[k] for k in ("id", "group", "label", "says", "systems", "manual", "column", "needs") if k in f} | {"on": on})
+        out.append({k: f[k] for k in ("id", "group", "label", "says", "systems", "manual", "column", "needs", "tab", "others") if k in f} |
+                   {k: expand(where, f[k], platforms["families"]) for k in ("games", "some", "without") if k in f} | {"on": on})
+
+    for i in set(platforms["ds-companion"]["keeps"]) - set(ids):
+        bad("platforms.toml: ds-companion", f"keeps {i}, which is no feature")
 
     def on_devices(names):
         return {d: [s for s, b in v["plays"].items() if b in names] for d, v in devices.items() if set(v["plays"].values()) & set(names)}
     return {
         "_generated": "by scripts/gen_support.py from support/*.toml: don't edit",
         "systems": [{"id": i, "name": n} for i, n in systems.items()],
-        "devices": [{"id": i} | {k: d[k] for k in ("name", "says", "download", "guide", "preview", "note") if k in d} |
-                    {"plays": list(d["plays"])} for i, d in devices.items()],
+        "devices": [{"id": i} | {k: d[k] for k in ("name", "says", "download", "guide", "preview", "note", "since") if k in d} |
+                    {"plays": {s: builds[b].get("since") for s, b in d["plays"].items()}} for i, d in devices.items()],
         "groups": table["group"],
         "features": out,
         "limits": [{"devices": on_devices(x["builds"]), "state": x["state"], "games": x["games"]} for x in platforms["limit"]],
         "dsCompanion": {"devices": list(on_devices(platforms["ds-companion"]["builds"])),
-                        **{k: platforms["ds-companion"][k] for k in ("carts", "hacks", "note")}},
+                        **{k: platforms["ds-companion"][k] for k in ("carts", "hacks", "keeps", "note")}},
     }
+
+
+# ---- the manual's page -------------------------------------------------------------------------------------------------
+
+PAGE = """---
+title: What works where
+summary: Which devices play which games, and what each version of PokeDaisy doesn't have yet.
+section: start
+order: 6
+keywords: [compatibility, platform, platforms, differences, supported, missing feature, which version, comparison, compare, windows vs android, ios vs android]
+---
+
+PokeDaisy runs on {count} kinds of device, and the features reach them one by one. Android gets most of them first.
+
+The website's [What works page](https://pokedaisy.com/compatibility/) answers this for your own device and your own game: pick them there, or drop your ROM on it. This page is the short version, and it works offline.
+
+## Which device plays what
+
+{table}
+
+Every game of a system plays, whether PokeDaisy knows it or not. The companion needs [a game it reads](supported-games.md), and most features need the companion.
+
+## What each device doesn't have yet
+
+Each name links to its part of the manual.
+
+{missing}
+"""
+
+
+def manual_page(data):
+    """docs/manual/what-works.md: support.json in the manual's words, for the app's HELP and for reading offline."""
+    short = {"gb": "Game Boy", "gba": "GBA", "ds": "DS", "3ds": "3DS"}
+    systems = [s["id"] for s in data["systems"]]
+    rows = ["| Device | " + " | ".join(short[s] for s in systems) + " |", "|" + " --- |" * (len(systems) + 1)]
+    rows += [f"| {d['name']} | " + " | ".join("Yes" if s in d["plays"] else "No" for s in systems) + " |" for d in data["devices"]]
+    parts = []
+    for d in data["devices"]:
+        lacks, some = {}, []
+        for f in data["features"]:
+            mine = [s for s in f["systems"] if s in d["plays"]]
+            if not mine:
+                continue
+            cells = {s: f["on"][d["id"]][s] for s in mine}
+            has = [s for s in mine if cells[s]["state"] != "no"]
+            # The manual's links take plain anchors only (docs.js): a heading with an accent gets its page.
+            name = f"[{f['label']}]({f['manual'] if f['manual'].isascii() else f['manual'].split('#')[0]})"
+            if not has:
+                lacks.setdefault(f["group"], []).append(name)
+                continue
+            notes = [f"only in {' and '.join(short[s] for s in has)} games"] if len(has) < len(mine) else []
+            notes += sorted({c["note"].rstrip(".") for c in cells.values() if c.get("note") and c["state"] == "part"})
+            if notes:
+                some.append(f"- {name}: {'. '.join(n[0].lower() + n[1:] if i == 0 and n.startswith('Only') else n for i, n in enumerate(notes))}.")
+        lines = [f"### {d['name']}", ""]
+        if lacks:
+            lines += [f"- **{g['name']}:** {', '.join(lacks[g['id']])}." for g in data["groups"] if g["id"] in lacks]
+        else:
+            lines += ["Nothing on this page is missing here."]
+        if some:
+            lines += ["", "In part:", "", *some]
+        parts.append("\n".join(lines))
+    return PAGE.format(count=len(data["devices"]), table="\n".join(rows), missing="\n\n".join(parts))
 
 
 def main():
@@ -338,12 +443,15 @@ def main():
     compared = check_flags(features, builds)
     check_names(features, table["not-feature"])
     check_games(features)
+    check_game_rules(features)
     check_manual(features, platforms["device"])
     compat = json.loads(read("website/src/data/compat.json"))
     check_limits(platforms["limit"], compat, builds)
     check_ds(platforms["ds-companion"])
     check_downloads(platforms["device"])
-    text = json.dumps(data, ensure_ascii=False, indent=1) + "\n"
+    written = {OUT: json.dumps(data, ensure_ascii=False, indent=1) + "\n"}
+    if not problems: # an incomplete table has cells missing
+        written[MANUAL] = manual_page(data)
 
     if "--open" in sys.argv:
         for x in platforms["limit"]:
@@ -357,11 +465,14 @@ def main():
         print(f"support/: {len(problems)} to fix (support/README.md says how)", file=sys.stderr)
         return 1
     if "--check" in sys.argv:
-        if not OUT.exists() or OUT.read_text(encoding="utf-8") != text:
-            print(f"{OUT.relative_to(ROOT)} is stale: python3 scripts/gen_support.py", file=sys.stderr)
+        stale = [p for p, text in written.items() if not p.exists() or p.read_text(encoding="utf-8") != text]
+        for p in stale:
+            print(f"{p.relative_to(ROOT)} is stale: python3 scripts/gen_support.py", file=sys.stderr)
+        if stale:
             return 1
     else:
-        OUT.write_text(text, encoding="utf-8")
+        for p, text in written.items():
+            p.write_text(text, encoding="utf-8")
     print(f"support: {len(features)} features, {len(platforms['device'])} devices, {compared} answers match the code")
     return 0
 

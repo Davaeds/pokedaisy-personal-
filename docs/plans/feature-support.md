@@ -1,6 +1,7 @@
 # What works where: platforms, features and games (plan, 2026-12-20)
 
-Status: step 1 built 2026-12-20 (`support/`, `scripts/gen_support.py`; `support/README.md` is how it works now). Steps 2 to 5 open.
+Status: steps 1 and 2 built 2026-12-20 (`support/`, `scripts/gen_support.py`; `support/README.md` is how it works now; the page:
+`website/README.md`'s "What works"). It goes out with the next release. Steps 3 to 5 open.
 
 A player has one device and one game and asks "what works for me?". Today they can look up the game, never the device. This
 plan adds the device, gives all of it one source, and makes a change that skips it fail a check.

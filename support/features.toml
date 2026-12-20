@@ -7,7 +7,14 @@
 #   { since, state = "part", systems = [...], note = "..." }   partly, or on some of its systems only (the rest: no);
 #             a list of these where the systems came at different times
 # [device]: an answer of its own for one device, over its build's.
-# [column]: whether a game has it is docs/ROM_FEATURES.md's. [needs = "nothing"]: works in any game, known or not.
+# One of these says how it depends on the game (a "no" for the device stands either way):
+#   needs = "nothing"     works in any game, known or not
+#   needs = "companion"   works in every game the companion reads
+#   tab = "Party"         as that tab does: README's "Supported games"
+#   column = "EXPAND"     docs/ROM_FEATURES.md's column
+#   others = "varies"     neither table has it: [games] have it, [some] in some of their versions or languages only,
+#                         [without] don't; the rest: "varies" (the manual page says), "no" or "yes"
+# Their names are README's without the system's bracket, or a family from platforms.toml.
 # [labels] / [new]: the settings rows and NewFeatures ids it stands for. [flag]: where the code says it, checked:
 #   app = IosCompanionSettings.kt's override, core = the C cores' host.*, ds = the DS / 3DS cores' shell.has*,
 #   shared = SharedSetting.ANDROID_ONLY's name.
@@ -25,6 +32,7 @@ label = "PARTY"
 says = "Your party, live: each Pokémon's summary, stats, moves and what it's weak to."
 systems = ["gb", "gba", "ds", "3ds"]
 manual = "party.md"
+tab = "Party"
 [feature.on]
 android = "yes"
 ios = "yes"
@@ -43,6 +51,7 @@ says = "The game's own Pokédex, filled in by your save, with where each Pokémo
 systems = ["gb", "gba", "ds", "3ds"]
 manual = "dex.md"
 new = ["SUMMARY_DEX"]
+tab = "Dex"
 [feature.on]
 android = "yes"
 ios = "yes"
@@ -60,6 +69,7 @@ label = "MAP"
 says = "The game's own map with you on it. Tap a place for its name."
 systems = ["gb", "gba", "ds", "3ds"]
 manual = "map.md"
+tab = "Map"
 [feature.on]
 android = "yes"
 ios = "yes"
@@ -97,6 +107,7 @@ systems = ["gb", "gba", "ds", "3ds"]
 manual = "guide.md"
 labels = ["GUIDE HINTS"]
 new = ["GUIDE_HINTS"]
+tab = "Guide"
 [feature.on]
 android = "yes"
 ios = "yes"
@@ -114,6 +125,7 @@ label = "BAG"
 says = "Every pocket, with what each item does."
 systems = ["gb", "gba", "ds", "3ds"]
 manual = "bag.md"
+tab = "Bag"
 [feature.on]
 android = "yes"
 ios = "yes"
@@ -132,6 +144,9 @@ says = "Your PC boxes, while you play."
 systems = ["gb", "gba", "ds", "3ds"]
 manual = "boxes.md"
 new = ["BOXES_TAB", "BOX_TO_BOX", "PC_ITEMS"]
+games = ["gba", "Red / Blue", "Green (Translated)", "gen4", "gen5", "3ds", "Unbound", "Radical Red", "Amethyst", "Sword and Shield Ultimate Plus", "GS Chronicles", "Odyssey", "Gaia", "Orange Islands", "Ultra Violet", "FireRed Rocket Edition", "Ash Gray", "Emerald Kaizo", "Glazed", "SoulGold"]
+some = ["Yellow", "gen2"]
+others = "no"
 [feature.on]
 android = "yes"
 ios = "yes"
@@ -227,6 +242,9 @@ systems = ["gb", "gba", "ds", "3ds"]
 manual = "shiny-hunt.md"
 new = ["SHINY_HUNT", "HUNT_STEP"]
 flag = { core = "huntSupported" }
+games = ["gba", "gen2", "gen4", "gen5", "3ds"]
+without = ["gen1"]
+others = "varies"
 [feature.on]
 android = "1.7.0"
 ios = "yes"
@@ -245,6 +263,8 @@ says = "A hack's own mission or quest log, in the few hacks that have one."
 systems = ["gba"]
 manual = "missions.md"
 new = ["MISSIONS_TAB"]
+games = ["Unbound", "Lazarus", "Super Mariomon", "Odyssey", "Rhythm"]
+others = "no"
 [feature.on]
 android = "1.7.0"
 ios = "yes"
@@ -262,6 +282,7 @@ manual = "nuzlocke.md"
 labels = ["NUZLOCKE"]
 new = ["NUZLOCKE", "IOS_NUZLOCKE"]
 flag = { app = "nuzlockeSupported", core = "nuzlockeSupported" }
+needs = "companion"
 [feature.on]
 android = "yes"
 ios = "1.7.0"
@@ -282,6 +303,7 @@ manual = "spoilers.md"
 labels = ["SPOILERS"]
 new = ["SPOILER_FREE"]
 flag = { core = "spoilersSupported" }
+needs = "companion"
 [feature.on]
 android = "1.7.0"
 ios = "yes"
@@ -326,6 +348,7 @@ systems = ["gb", "gba", "ds", "3ds"]
 manual = "battle.md#info-the-whole-matchup-on-one-page"
 labels = ["BATTLE INFO", "BATTLE HINTS", "BATTLE VIEW", "FOE IVS"]
 new = ["BATTLE_INFO", "BATTLE_VIEW", "BATTLE_NUMBERS"]
+tab = "Battle"
 [feature.on]
 android = "yes"
 ios = "yes"
@@ -400,6 +423,7 @@ manual = "battle.md#on-one-screen-battle-buttons"
 labels = ["BATTLE BUTTONS"]
 new = ["BATTLE_BUTTONS", "IOS_BATTLE_BUTTONS"]
 flag = { ds = "hasBattleStrip" }
+column = "Battle buttons"
 [feature.on]
 android = "yes"
 ios = "1.6.2"
@@ -415,13 +439,18 @@ id = "hide-battle-menu"
 group = "battle"
 label = "HIDE BATTLE MENU"
 says = "With two screens, the game's own battle menu leaves its screen, since you pick on the companion."
-systems = ["gba"]
+systems = ["gb", "gba"]
 manual = "battle.md#on-two-screens-hide-battle-menu"
 labels = ["HIDE BATTLE MENU"]
 new = ["HIDE_BATTLE_MENU"]
 flag = { core = "hideBattleMenuSupported", shared = "HIDE_BATTLE_MENU" }
+games = ["gba", "gen2"]
+others = "varies"
 [feature.on]
-android = "1.6.0"
+android = [
+    { since = "1.6.0", systems = ["gba"] },
+    { since = "1.7.0", systems = ["gb"] },
+]
 ios = "no"
 desktop = "no"
 homebrew = "no"
@@ -437,6 +466,7 @@ manual = "battle.md#battle-coach"
 labels = ["BATTLE COACH"]
 new = ["BATTLE_COACH"]
 flag = { core = "battleCoachSupported" }
+tab = "Battle"
 [feature.on]
 android = "1.7.1"
 ios = "yes"
@@ -455,6 +485,8 @@ systems = ["gb"]
 manual = "battle.md#hints-on-game"
 labels = ["HINTS ON GAME"]
 new = ["HINTS_ON_GAME"]
+games = ["gen1", "gen2"]
+others = "no"
 [feature.on]
 android = "1.7.2"
 ios = "1.7.3"
@@ -472,6 +504,8 @@ manual = "battle.md#last-ball"
 labels = ["LAST BALL"]
 new = ["LAST_BALL", "IOS_LAST_BALL"]
 flag = { core = "lastBallSupported" }
+games = ["gba"]
+others = "varies"
 [feature.on]
 android = "1.6.0"
 ios = "1.7.0"
@@ -491,6 +525,7 @@ systems = ["gb", "gba", "ds", "3ds"]
 manual = "battle.md#battle-focus"
 labels = ["BATTLE FOCUS"]
 new = ["BATTLE_FOCUS"]
+tab = "Battle"
 [feature.on]
 android = "yes"
 ios = "yes"
@@ -574,12 +609,17 @@ id = "box-moves"
 group = "field"
 label = "MOVE POKéMON TO THE PC"
 says = "WITHDRAW, DEPOSIT and SWAP from the companion."
-systems = ["gb", "gba"]
+systems = ["gb", "gba", "ds"]
 manual = "boxes.md#taking-a-pokémon-out"
 new = ["IOS_PARTY_STORAGE"]
+games = ["gba", "Red / Blue", "Green (Translated)", "Ultra Violet", "FireRed Rocket Edition", "Ash Gray", "gen4", "gen5"]
+some = ["Yellow", "gen2"]
+others = "no"
 [feature.on]
-android = "yes"
-ios = "yes"
+android = { since = "yes", systems = ["gb", "gba"] }
+ios = { since = "yes", systems = ["gb", "gba"] }
+ds-melonds = "1.7.1"
+ds-dsperate = "1.7.1"
 desktop = { since = "yes", systems = ["gba"] }
 homebrew = { since = "yes", systems = ["gba"] }
 vita = { since = "1.7.2", systems = ["gba"] }
@@ -612,6 +652,9 @@ manual = "map.md#flying-over-the-map"
 labels = ["FLY STYLE"]
 new = ["FREE_FLIGHT", "SCENIC_FLY", "FLY_ON", "IOS_FLIGHT"]
 flag = { app = "flyStyleSupported", core = "flightSupported" }
+games = ["gba", "Unbound", "Radical Red", "Glazed", "Ultra Violet", "Orange Islands", "Let's Go Pikachu / Eevee", "Odyssey", "Gaia", "Amethyst", "Sword and Shield Ultimate Plus", "GS Chronicles", "FireRed Rocket Edition", "Ash Gray", "Emerald Kaizo", "Emerald Legacy", "Royal Sapphire", "Emerald Imperium", "Emerald Seaglass", "Too Many Types 2", "R.O.W.E.", "Super Mariomon", "Quetzal", "Lazarus", "Heart and Soul", "Hasep (Heart and Soul fork)", "SoulGold"]
+some = ["Light Platinum"]
+others = "no"
 [feature.on]
 android = "1.6.0"
 ios = "1.7.0"
@@ -629,6 +672,9 @@ manual = "map.md#where-you-can-fly"
 labels = ["FLIGHT AREA"]
 new = ["FLIGHT_AREA"]
 flag = { ds = "hasFlightArea" }
+games = ["gba", "Unbound", "Radical Red", "Glazed", "Ultra Violet", "Orange Islands", "Let's Go Pikachu / Eevee", "Odyssey", "Gaia", "Amethyst", "Sword and Shield Ultimate Plus", "GS Chronicles", "FireRed Rocket Edition", "Ash Gray", "Emerald Kaizo", "Emerald Legacy", "Royal Sapphire", "Emerald Imperium", "Emerald Seaglass", "Too Many Types 2", "R.O.W.E.", "Super Mariomon", "Quetzal", "Lazarus", "Heart and Soul", "Hasep (Heart and Soul fork)", "SoulGold"]
+some = ["Light Platinum"]
+others = "varies"
 [feature.on]
 android = "1.6.0"
 ios = { since = "1.7.0", systems = ["gba"] }
@@ -663,6 +709,8 @@ systems = ["gb", "gba", "ds", "3ds"]
 manual = "party.md#center-heal-relearn-forget-rename"
 new = ["POKEMON_CENTER", "DS_CENTER", "N3DS_CENTER", "GB_CENTER", "DS_RELEARN", "DS_NICKNAME", "HUD_HEAL", "IOS_HEAL", "IOS_PARTY_SERVICES", "IOS_MOVE_SCREENS"]
 flag = { core = "healPartySupported" }
+games = ["gba"]
+others = "varies"
 [feature.on]
 android = [
     { since = "1.6.0", systems = ["gba"] },
@@ -722,6 +770,8 @@ systems = ["gb"]
 manual = "controls.md#running-auto-run-and-run-indoors"
 new = ["RUNNING_SHOES"]
 flag = { app = "runningShoesSupported", core = "runningShoesSupported" }
+some = ["gen1", "gen2"]
+others = "varies"
 [feature.on]
 android = "1.6.2"
 ios = "1.7.0"
@@ -769,6 +819,10 @@ manual = "fast-forward.md#instant-text"
 labels = ["INSTANT TEXT"]
 new = ["INSTANT_TEXT"]
 flag = { app = "instantTextSupported", core = "textSupported" }
+games = ["gba", "gen1", "gen2", "gen4", "Wishes of Tomorrow", "Heart and Soul", "Generation 3 Evolved", "Brown", "Yellow Legacy", "Crystal Clear", "Crystal Legacy", "Ambrosia", "Green (Translated)"]
+some = ["gen5"]
+without = ["Lazarus", "Emerald Seaglass"]
+others = "varies"
 [feature.on]
 android = "yes"
 ios = "1.6.2"
@@ -808,6 +862,9 @@ manual = "bag.md#auto-refill"
 labels = ["AUTO REFILL"]
 new = ["REPEL_REFILL", "IOS_AUTO_REFILL"]
 flag = { app = "repelRefillSupported", core = "repelRefillSupported", ds = "hasAutoRefill" }
+games = ["gba", "gen4", "gen5", "3ds", "X Legacy / Y Legacy", "SoulGold"]
+some = ["gen1", "gen2"]
+others = "varies"
 [feature.on]
 android = "1.6.0"
 ios = "1.7.0"
@@ -822,12 +879,16 @@ vita = "no"
 id = "no-hms"
 group = "helpers"
 label = "NO HMS NEEDED"
-says = "Cut, Surf and the rest with the badge alone."
+says = "With the badge, any Pokémon does the field moves, knowing them or not."
 systems = ["gb", "gba", "ds"]
 manual = "controls.md#no-hms-needed"
 labels = ["NO HMS NEEDED"]
 new = ["HM_FREE"]
 flag = { app = "hmFreeSupported", core = "noHmsSupported", ds = "hasHmFree" }
+games = ["gba", "gen1", "gen2", "HeartGold", "SoulSilver", "Heart and Soul", "Lazarus", "SoulGold", "Emerald Imperium", "Emerald Seaglass", "Wishes of Tomorrow", "Too Many Types 2", "Dreamstone Mysteries", "Ceruleum", "Quetzal", "Monomyth", "Super Mariomon", "Renegade Platinum", "Sacred Gold", "Storm Silver", "Blaze Black 2 Redux", "Volt White 2 Redux", "Heartfelt Gold", "HG Reloaded"]
+some = ["Platinum", "gen5"]
+without = ["Generation 3 Evolved"]
+others = "varies"
 [feature.on]
 android = "1.6.0"
 ios = "1.6.2"
@@ -847,6 +908,9 @@ manual = "controls.md#exp-share"
 labels = ["EXP SHARE"]
 new = ["EXP_SHARE"]
 flag = { app = "expShareSupported", core = "expShareSupported", ds = "hasExpShare" }
+games = ["gba", "gen1", "gen2", "HeartGold", "SoulSilver", "Green (Translated)", "SoulGold", "Lazarus", "Emerald Seaglass", "Wishes of Tomorrow", "Unbound", "Radical Red", "Amethyst", "Renegade Platinum", "Sacred Gold", "Storm Silver", "Blaze Black 2 Redux", "Volt White 2 Redux"]
+some = ["Platinum", "gen5", "Boundless Black 2"]
+others = "varies"
 [feature.on]
 android = "1.6.0"
 ios = "1.6.2"
@@ -866,6 +930,9 @@ manual = "controls.md#level-cap"
 labels = ["LEVEL CAP"]
 new = ["LEVEL_CAP"]
 flag = { app = "levelCapSupported", core = "levelCapSupported", ds = "hasLevelCap" }
+games = ["gba", "gen1", "Crystal", "Heart and Soul"]
+some = ["Gold / Silver", "gen4", "gen5"]
+others = "varies"
 [feature.on]
 android = "1.6.0"
 ios = "1.6.2"
@@ -885,6 +952,8 @@ manual = "controls.md#level-up-all"
 labels = ["LEVEL UP ALL"]
 new = ["LEVEL_UP_ALL"]
 flag = { app = "levelUpAllSupported" }
+games = ["Monomyth"]
+others = "no"
 [feature.on]
 android = "1.7.0"
 ios = "1.7.0"
@@ -902,6 +971,9 @@ manual = "party.md#trade-evolutions"
 labels = ["TRADE EVOS"]
 new = ["TRADE_EVOLUTIONS", "IOS_TRADE_EVOLUTION"]
 flag = { app = "tradeEvolutionsSupported", core = "tradeEvoSupported", ds = "hasTradeEvo" }
+games = ["FireRed", "LeafGreen", "Emerald"]
+some = ["gen1", "gen2", "gen4", "gen5", "Renegade Platinum", "Sacred Gold", "Storm Silver", "Blaze Black 2 Redux", "Volt White 2 Redux", "Boundless Black 2"]
+others = "varies"
 [feature.on]
 android = "yes"
 ios = "1.7.0"
@@ -921,6 +993,10 @@ manual = "party.md#quick-hatch"
 labels = ["QUICK HATCH"]
 new = ["QUICK_HATCH", "QUICK_HATCH_GEN2", "N3DS_HATCH"]
 flag = { app = "quickHatchSupported", core = "quickHatchSupported" }
+games = ["Emerald", "Ambrosia", "Royal Sapphire", "Heart and Soul", "3ds"]
+some = ["FireRed", "LeafGreen", "Ruby", "Sapphire", "gen2", "Diamond / Pearl", "gen4", "gen5", "Boundless Black 2", "Light Platinum"]
+without = ["gen1"]
+others = "varies"
 [feature.on]
 android = [
     { since = "1.7.0", systems = ["gb", "gba"] },
@@ -964,6 +1040,8 @@ manual = "controls.md#other-version"
 labels = ["OTHER VERSION"]
 new = ["OTHER_VERSION"]
 flag = { app = "otherVersionSupported" }
+some = ["HeartGold", "SoulSilver"]
+others = "no"
 [feature.on]
 android = "1.7.0"
 ios = "no"
@@ -1000,6 +1078,9 @@ manual = "controls.md#shiny-alert"
 labels = ["SHINY ALERT"]
 new = ["SHINY_ALERT", "IOS_SHINY_ALERT"]
 flag = { app = "shinyAlertSupported", core = "shinyAlertSupported", ds = "hasShinyAlert" }
+games = ["gba", "gen2", "gen4", "gen5", "3ds"]
+without = ["gen1"]
+others = "varies"
 [feature.on]
 android = "1.6.0"
 ios = "1.7.0"
@@ -1020,6 +1101,7 @@ manual = "controls.md#uncaught-alert"
 labels = ["UNCAUGHT ALERT"]
 new = ["UNCAUGHT_ALERT"]
 flag = { app = "uncaughtAlertSupported", core = "uncaughtAlertSupported" }
+tab = "Dex"
 [feature.on]
 android = "1.7.2"
 ios = "1.7.2"
@@ -1040,6 +1122,10 @@ manual = "controls.md#always-catch"
 labels = ["ALWAYS CATCH"]
 new = ["ALWAYS_CATCH"]
 flag = { app = "alwaysCatchSupported", core = "alwaysCatchSupported" }
+games = ["gba", "gen1", "gen2", "Royal Sapphire", "Crystal Advance Redux", "Modern Emerald"]
+some = ["gen4", "gen5", "Boundless Black 2"]
+without = ["Unbound", "Amethyst"]
+others = "varies"
 [feature.on]
 android = "1.7.2"
 ios = "1.7.2"
@@ -1059,6 +1145,9 @@ manual = "controls.md#easy-fishing"
 labels = ["EASY FISHING"]
 new = ["EASY_FISHING"]
 flag = { app = "easyFishingSupported", core = "easyFishingSupported" }
+games = ["gba", "gen1", "gen2", "Ambrosia"]
+some = ["gen4", "gen5"]
+others = "varies"
 [feature.on]
 android = "1.7.2"
 ios = "1.7.2"
@@ -1078,9 +1167,11 @@ manual = "controls.md#boss-retry"
 labels = ["BOSS RETRY"]
 new = ["BOSS_RETRY", "IOS_BOSS_RETRY"]
 flag = { app = "battleRetry", core = "bossRetrySupported" }
+games = ["gba", "gen1", "gen2", "gen5", "3ds"]
+others = "varies"
 [feature.on]
 android = "1.6.0"
-ios = { since = "1.7.0", state = "part", systems = ["gba"], note = "Game Boy Advance games only." }
+ios = { since = "1.7.0", systems = ["gba"] }
 desktop = { since = "1.7.2", systems = ["gba"] }
 ds-melonds = "1.7.1"
 ds-dsperate = "1.7.1"
@@ -1098,6 +1189,7 @@ manual = "controls.md#undo-turn"
 labels = ["UNDO TURN"]
 new = ["UNDO_TURN", "IOS_UNDO_TURN"]
 flag = { app = "battleUndoSupported", core = "undoTurnSupported" }
+needs = "companion"
 [feature.on]
 android = "1.7.1"
 ios = "1.7.1"
@@ -1115,6 +1207,9 @@ manual = "controls.md#low-hp-beep-and-field-poison"
 labels = ["LOW HP BEEP"]
 new = ["LOW_HP_BEEP", "IOS_LOW_HP_BEEP"]
 flag = { app = "lowHpBeepSupported", core = "lowHpBeepSupported" }
+games = ["gba", "gen1", "gen2", "Green (Translated)", "Heart and Soul"]
+some = ["gen4", "gen5", "Boundless Black 2"]
+others = "varies"
 [feature.on]
 android = [
     { since = "1.6.0", systems = ["gb", "gba"] },
@@ -1140,6 +1235,10 @@ manual = "controls.md#low-hp-beep-and-field-poison"
 labels = ["FIELD POISON"]
 new = ["FIELD_POISON", "IOS_FIELD_POISON"]
 flag = { app = "fieldPoisonSupported", core = "fieldPoisonSupported" }
+games = ["gba", "gen1", "gen2", "Green (Translated)", "Heart and Soul", "Dreamstone Mysteries", "Platinum Emerald"]
+some = ["gen4"]
+without = ["gen5"]
+others = "varies"
 [feature.on]
 android = [
     { since = "1.6.0", systems = ["gb", "gba"] },
@@ -1165,10 +1264,16 @@ manual = "controls.md#game-clock"
 labels = ["GAME CLOCK", "SEASON"]
 new = ["GAME_CLOCK"]
 flag = { app = "gameClock", core = "gameClockSupported", ds = "hasGameClock" }
+games = ["Ruby", "Sapphire", "Emerald", "gen2", "gen4", "gen5"]
+without = ["FireRed", "LeafGreen", "gen1"]
+others = "varies"
 [feature.on]
 android = "1.7.1"
 ios = "no"
-desktop = { since = "1.7.2", state = "part", note = "In a Game Boy game: Gold, Silver and Crystal." }
+desktop = [
+    { since = "1.7.2", systems = ["gba"] },
+    { since = "1.7.2", state = "part", systems = ["gb"], note = "Gold, Silver and Crystal only." },
+]
 ds-melonds = "1.7.2"
 ds-dsperate = "no"
 homebrew = "no"
@@ -1206,6 +1311,9 @@ systems = ["gba"]
 manual = "companion.md#rival-look"
 new = ["RIVAL_LOOK", "IOS_RIVAL_LOOK"]
 flag = { app = "rivalLookSupported", core = "rivalLookSupported" }
+games = ["Ruby", "Sapphire", "Emerald"]
+without = ["FireRed", "LeafGreen"]
+others = "varies"
 [feature.on]
 android = "yes"
 ios = "1.7.0"
@@ -1221,6 +1329,10 @@ says = "One game's text box and font in another."
 systems = ["gba"]
 manual = "companion.md#text-look"
 new = ["TEXT_LOOK", "IOS_TEXT_LOOK"]
+games = ["FireRed", "LeafGreen", "Emerald"]
+some = ["Emerald Imperium"]
+without = ["Ruby", "Sapphire"]
+others = "varies"
 [feature.on]
 android = "yes"
 ios = "1.7.0"
@@ -1237,6 +1349,9 @@ systems = ["gb", "gba"]
 manual = "companion.md#follower"
 new = ["FOLLOWER", "FOLLOWER_CRYSTAL", "FOLLOWER_GOLD_SILVER", "FOLLOWER_RED_BLUE", "IOS_FOLLOWER"]
 flag = { app = "followerSupported", core = "followerSupported" }
+games = ["gba", "Red / Blue", "gen2", "Green (Translated)"]
+without = ["Yellow"]
+others = "varies"
 [feature.on]
 android = "yes"
 ios = "1.7.0"
@@ -1254,6 +1369,8 @@ manual = "companion.md#ride-on"
 new = ["RIDE_ON", "IOS_RIDE_ON"]
 flag = { app = "rideVehicleSupported" }
 device = { switch = "1.7.2" }
+games = ["gba", "Emerald Kaizo", "Emerald Legacy", "Emerald Imperium", "Ultra Violet"]
+others = "no"
 [feature.on]
 android = "1.6.0"
 ios = "1.7.0"
@@ -1270,6 +1387,8 @@ systems = ["gba"]
 manual = "companion.md#day-and-night"
 new = ["DAY_NIGHT", "IOS_DAY_NIGHT"]
 flag = { app = "dayNightSupported", core = "dayNightSupported" }
+without = ["Unbound", "Heart and Soul", "Elite Redux"]
+others = "yes"
 [feature.on]
 android = "yes"
 ios = "1.7.0"
@@ -1316,6 +1435,7 @@ systems = ["gb", "gba", "ds", "3ds"]
 manual = "screen.md#zoom-and-looking-around"
 labels = ["ZOOM", "AUTO ZOOM IN", "AUTO ZOOM: TEXT / SIGNS", "AUTO ZOOM: FULL MENUS", "AUTO ZOOM: BATTLES", "AUTO ZOOM: TITLE / OTHER"]
 new = ["AUTO_ZOOM_SCREENS", "ZOOM_SETTING"]
+column = "EXPAND"
 [feature.on]
 android = "yes"
 ios = "1.7.0"
@@ -1336,6 +1456,7 @@ manual = "screen.md#zoom-and-looking-around"
 labels = ["LOOK AROUND"]
 new = ["LOOK_AROUND"]
 flag = { ds = "hasLookAround" }
+column = "EXPAND"
 [feature.on]
 android = "yes"
 ios = "1.7.0"
@@ -1356,6 +1477,7 @@ manual = "screen.md#expand-more-of-the-map"
 labels = ["EXPAND MENUS"]
 new = ["EXPAND_MENUS"]
 flag = { app = "expandMenusOffered", core = "expandMenusSupported" }
+column = "EXPAND"
 [feature.on]
 android = "1.7.0"
 ios = "no"
@@ -1372,6 +1494,7 @@ systems = ["gb", "gba", "ds", "3ds"]
 manual = "hud.md"
 labels = ["HUD"]
 new = ["HUD", "HUD_REPEL", "HUD_MOVE_ADVICE", "IOS_FIELD_HUD"]
+needs = "companion"
 [feature.on]
 android = "yes"
 ios = "1.6.2"
@@ -1390,6 +1513,7 @@ says = "The HUD in the room beside the game."
 systems = ["gb", "gba"]
 manual = "hud.md#wings"
 new = ["HUD_WINGS"]
+needs = "companion"
 [feature.on]
 android = "1.7.1"
 ios = "1.7.1"
@@ -1406,6 +1530,7 @@ systems = ["gb", "gba", "ds", "3ds"]
 manual = "hud.md#your-own-layout"
 new = ["HUD_EDITOR"]
 flag = { app = "editHudLayout" }
+needs = "companion"
 [feature.on]
 android = "1.7.0"
 ios = "yes"
@@ -1502,6 +1627,7 @@ manual = "screen.md#status-bar"
 labels = ["DISPLAY OPTIONS"]
 new = ["IOS_STATUS_BAR"]
 flag = { ds = "hasStatusBar" }
+needs = "companion"
 [feature.on]
 android = "yes"
 ios = "yes"
@@ -1637,6 +1763,8 @@ manual = "screen.md#ds-60-fps-smoother-3d"
 labels = ["DS 60 FPS"]
 new = ["DS_SMOOTH"]
 flag = { ds = "hasSmooth" }
+games = ["gen4", "gen5"]
+others = "varies"
 [feature.on]
 android = "1.7.2"
 ios = "no"
@@ -1653,6 +1781,8 @@ manual = "screen.md#battle-zoom-see-more-of-the-battle"
 labels = ["BATTLE ZOOM"]
 new = ["BATTLE_ZOOM", "IOS_BATTLE_ZOOM"]
 flag = { app = "battleZoom", ds = "hasBattleZoom" }
+games = ["gen5", "Blaze Black", "Volt White", "Blaze Black 2 Redux", "Volt White 2 Redux", "Black 2 251 Edition", "Boundless Black 2", "3ds", "X Legacy / Y Legacy"]
+others = "no"
 [feature.on]
 android = "1.7.2"
 ios = "1.7.2"
@@ -1770,11 +1900,30 @@ vita = "no"
 id = "scene-speeds"
 group = "speed"
 label = "SCENE SPEEDS"
-says = "Battles, text, menus, biking and surfing each at their own speed."
+says = "Battles, text boxes and menus each at their own speed."
+systems = ["gb", "gba", "ds", "3ds"]
+manual = "fast-forward.md#battles-text-and-menus-at-their-own-speed-scene-speeds"
+needs = "companion"
+new = ["IOS_SCENE_SPEEDS"]
+flag = { ds = "hasSceneSpeeds" }
+[feature.on]
+android = "yes"
+ios = "yes"
+desktop = "1.7.2"
+ds-melonds = "1.7.2"
+ds-dsperate = "no"
+desktop-3ds = "1.7.2"
+homebrew = "1.6.0"
+vita = "1.7.2"
+
+[[feature]]
+id = "bike-surf"
+group = "speed"
+label = "BIKE AND SURF SPEED"
+says = "A speed of their own for riding and surfing."
 systems = ["gb", "gba", "ds", "3ds"]
 manual = "fast-forward.md#battles-text-and-menus-at-their-own-speed-scene-speeds"
 column = "Bike / surf"
-new = ["IOS_SCENE_SPEEDS"]
 flag = { ds = "hasSceneSpeeds" }
 [feature.on]
 android = "yes"
@@ -2015,6 +2164,9 @@ says = "Infinite HP, infinite PP and money, with no code to find."
 systems = ["gba", "ds"]
 manual = "cheats.md#built-in-cheats"
 new = ["BUILT_IN_CHEATS"]
+games = ["gba"]
+some = ["gen4", "gen5", "Boundless Black 2"]
+others = "varies"
 [feature.on]
 android = "1.7.0"
 ios = "no"

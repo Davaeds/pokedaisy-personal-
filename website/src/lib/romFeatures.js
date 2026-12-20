@@ -54,7 +54,7 @@ export function cellState(text) {
 const split = (line) => line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
 
 /** The first table: { columns: [doc column names], rows: [{ game, version, blocked, cells: { column: state } }] }. */
-export function parseRomFeatures(md) {
+export function parseRomFeatures(md, strict = false) {
   const lines = md.split('\n');
   const head = lines.findIndex((l) => /^\|\s*Game\s*\|\s*Version\s*\|/.test(l));
   if (head < 0) throw new Error('ROM_FEATURES.md: no "| Game | Version |" table');
@@ -62,8 +62,9 @@ export function parseRomFeatures(md) {
   const rows = [];
   for (let i = head + 2; i < lines.length && lines[i].startsWith('|'); i++) {
     const cells = split(lines[i]);
-    // A row a cell short would read as a "no" for its last feature (nine did, until 2026-12-20).
-    if (cells.length !== columns.length + 2) {
+    // A row a cell short reads as a "no" for its last feature: refused in this tree's own table ([strict]: the tests). A
+    // released one has nine (1.7.1 and the 1.7.2 betas), and the site is built from those too (build_site.sh).
+    if (strict && cells.length !== columns.length + 2) {
       throw new Error(`ROM_FEATURES.md:${i + 1}: ${cells[0]} has ${cells.length - 2} cells for ${columns.length} features`);
     }
     // A game blocked at its maker's request reads "Name (blocked ¹¹)": the site leaves it out (BlockedGames.kt).
@@ -71,7 +72,7 @@ export function parseRomFeatures(md) {
     const blocked = /\(blocked\s*\)$/.test(name);
     const game = name.replace(/\s*\(blocked\s*\)$/, '');
     const version = cells[1].replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, '').trim();
-    rows.push({ game, version, blocked, cells: Object.fromEntries(columns.map((c, j) => [c, cellState(cells[j + 2])])) });
+    rows.push({ game, version, blocked, cells: Object.fromEntries(columns.map((c, j) => [c, cellState(cells[j + 2] ?? '—')])) });
   }
   return { columns, rows };
 }

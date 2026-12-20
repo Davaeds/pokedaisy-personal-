@@ -10,6 +10,7 @@ import { withBeta } from '../lib/beta.js';
 import { trFor, msg } from '../i18n/index.js';
 import { FEATURE_GROUPS, FEATURE_COLUMNS, loadRomFeatures, rowsFor, shortVersion } from '../lib/romFeatures.js';
 import { SYSTEMS, SYSTEM_LABEL, classify } from '../lib/gameRows.js';
+import { slugOf } from '../lib/support.js';
 import hackLinks from '../data/hack-links.json';
 
 const tr = trFor(Astro.url);
@@ -52,6 +53,7 @@ const details = Object.fromEntries([...new Set(rows.map((r) => r.game))].map((ga
     note: noteLabel(own[0].note),
     link: linkOf(own[0].name),
     beta: own.find((r) => r.beta)?.beta,
+    slug: slugOf(own[0].name),
     tabs: own.map((r) => [shortVersion(r.version), r.cells.map((c: string) => LETTER[c]).join('')]),
     // A game only the beta reads has its rows in the beta's ROM_FEATURES.md.
     feats: rowsFor(own.every((r) => r.beta) && beta?.features ? beta.features : features, game)
@@ -151,6 +153,7 @@ const sheetText = {
         <button type="button" class="btn f-btn h-btnHot small" data-close>{tr('CLOSE')}</button>
       </div>
       <a class="btn f-btn h-btnHot small sheet-link" data-link target="_blank" rel="noopener noreferrer" hidden>{tr('OFFICIAL PAGE')}</a>
+      <a class="btn f-btn h-btnHot small sheet-link" data-where data-href={tr.path('/compatibility/')}>{tr('WHICH DEVICES HAVE IT')}</a>
       <p class="beta-note small" data-beta-note hidden></p>
       <div class="sheet-body" data-body></div>
       <div class="legend small">
@@ -207,7 +210,7 @@ const sheetText = {
   .game-col { display: grid; gap: 2px; min-width: 0; }
   .g-name {
     font: inherit; font-size: var(--t-m); font-weight: 700; color: inherit;
-    background: none; border: 0; padding: 0; text-align: left; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+    background: none; border: 0; padding: 0; text-align: left; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; overflow-wrap: anywhere;
   }
   .g-name:focus-visible { outline: var(--px) dashed var(--red); outline-offset: var(--px); }
   .g-more { display: inline-flex; opacity: 0; transition: opacity 0.1s steps(1); }
@@ -267,6 +270,7 @@ const sheetText = {
   .legend span { display: inline-flex; align-items: center; gap: 8px; }
   .notes { max-width: 90ch; }
   @media (max-width: 760px) {
+    .g-meta .sys { white-space: normal; }
     .tr { grid-template-columns: minmax(0, 1fr) repeat(6, 30px); padding: 8px calc(var(--px) * 3); }
     .col-label { display: none; }
     .col-key { display: flex; }
@@ -277,7 +281,7 @@ const sheetText = {
 <script>
   // The details window: built from the data the page carries (data-games, data-t), in the page's language.
   type Game = {
-    name: string; kind: string; system: string; note: string | null; link: string | null; beta?: string;
+    name: string; slug: string; kind: string; system: string; note: string | null; link: string | null; beta?: string;
     tabs: [string, string][]; feats: [string, string][];
   };
   for (const sheet of document.querySelectorAll<HTMLDialogElement>('[data-sheet]')) {
@@ -346,6 +350,8 @@ const sheetText = {
       sheet.querySelector('[data-meta]')!.replaceChildren(
         el('span', `kind k-${g.kind}`, t.kinds[g.kind]), el('span', 'sys', g.note ? `${g.system} · ${g.note}` : g.system),
         document.createTextNode(g.tabs.map((x) => x[0]).join(' · ')));
+      const where = sheet.querySelector<HTMLAnchorElement>('[data-where]')!;
+      where.href = `${where.dataset.href}?game=${g.slug}`;
       // A hack's own page, where to get it.
       const link = sheet.querySelector<HTMLAnchorElement>('[data-link]')!;
       link.hidden = !g.link;
