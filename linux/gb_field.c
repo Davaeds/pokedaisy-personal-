@@ -59,7 +59,7 @@ struct gb_field {
 static const struct cr_addrs CR_ADDRS = {CR_CRYSTAL, .flypoints = 0x24 * 0x4000 + (0x5C5E - 0x4000)};
 /* German Crystal: its Flypoints table 0x1E later */
 static const struct cr_addrs CR_ADDRS_DE = {CR_CRYSTAL, .flypoints = 0x24 * 0x4000 + (0x5C7C - 0x4000)};
-/* Ambrosia v3.2.0 and v3.2.1 (GbField.Ambrosia): Crystal's scripts and rules at its own addresses, Kanto from 0x35 */
+/* Ambrosia v3.2.0, v3.2.1 and v3.2.2 (GbField.Ambrosia): Crystal's scripts and rules at its own addresses, Kanto from 0x35 */
 static const struct cr_addrs CR_ADDRS_AMBROSIA = {
     .queue = WRAMX(1, 0xD467), .pcBank = 0x2F, .pcScript = 0x41DF, .flyBank = 0x03, .flyScript = 0x4CB0,
     .scriptRunning = WRAMX(1, 0xD443), .mapEventStatus = WRAMX(1, 0xD43E), .battleMode = WRAMX(1, 0xD238),

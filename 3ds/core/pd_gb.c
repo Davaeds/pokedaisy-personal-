@@ -151,7 +151,7 @@ const struct pd_gb_config pd_gb_crystal_legacy = {
     .mapGroup = PD_WRAMX(1, 0xDCC0), .backupMapGroup = PD_WRAMX(1, 0xDCB8), .playerGender = PD_WRAMX(1, 0xD47D),
     .landmarks = pd_gb_landmarks_crystal, .landmarkCount = &pd_gb_landmarks_crystal_count,
 };
-// Ambrosia v3.2.1 and v3.2.0 (GEN2_AMBROSIA): Crystal's engine with its own 253 species, bag sizes, landmarks and party grid.
+// Ambrosia v3.2.0, v3.2.1 and v3.2.2 (GEN2_AMBROSIA): Crystal's engine with its own 253 species, bag sizes, landmarks and party grid.
 const struct pd_gb_config pd_gb_ambrosia = {
     .gen = 2, .partyCount = PD_WRAMX(1, 0xDCE2), .partyMons = PD_WRAMX(1, 0xDCEA), .numItems = PD_WRAMX(1, 0xD884),
     .numKeyItems = PD_WRAMX(1, 0xD8D6), .numBalls = PD_WRAMX(1, 0xD8F6), .tmsHms = PD_WRAMX(1, 0xD84B),
