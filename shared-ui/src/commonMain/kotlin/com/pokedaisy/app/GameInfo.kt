@@ -153,7 +153,7 @@ private fun WhatWorksPage(title: String, works: WhatWorks, m: GbaTextMetrics, sm
             OptionListWindow(m, Modifier.fillMaxWidth().weight(1f)) {
                 val scroll = rememberScrollState()
                 Column(Modifier.fillMaxSize().padding(horizontal = m.u * 4).dpadScroll(scroll, RectangleShape, small.lineHeight * 3).verticalScroll(scroll)) {
-                    InfoRows(GameInfoDetails.worksLine(works), GameInfoDetails.worksRows(works), first = true, m, small, Int.MAX_VALUE, 0.24f)
+                    InfoRows(GameInfoDetails.worksLine(works), GameInfoDetails.worksRows(works), first = true, m, small, Int.MAX_VALUE, 0.24f, labelLines = 4)
                 }
             }
         }

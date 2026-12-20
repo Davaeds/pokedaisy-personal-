@@ -862,7 +862,6 @@ private fun gameScopedRows(g: GameSettingsControl?, page: Page, rows: List<Setti
     return shown.take(firstGroup) + groupTitle(tk("GAME")) + head + shown.drop(firstGroup)
 }
 
-/** [rows] cut to the settings in [shown], with the titles of the groups that still have one. */
 /** N/A rows whose own line already says why (a core, a look's cart, a clock nobody set). */
 private val OWN_REASONS = setOf(
     "PLAYER LOOK", "RIVAL LOOK", "FOLLOWER", "DS RESOLUTION", "DS CPU BOOST", "DS 60 FPS", "BATTLE ZOOM", "GAME CLOCK", "SMOOTHING",
@@ -873,7 +872,7 @@ internal fun withReasons(rows: List<SettingRow>, s: CompanionSettings?): List<Se
     if (r.value != tk("N/A") || r.alwaysSubtitle || r.label in OWN_REASONS) return@map r
     val game = com.pokedaisy.app.companion.data.activeGame
     val label = if (r.setting == SharedSetting.SCENE_SPEEDS) "SCENE SPEEDS" else r.label
-    com.pokedaisy.app.companion.data.Support.whyNot(label, game, game?.displayName(), s.supportDevice)?.let(r::withSubtitle) ?: r
+    com.pokedaisy.app.companion.data.Support.whyNot(label, game, game?.displayName(), s.supportDevice, GameStart.waiting)?.let(r::withSubtitle) ?: r
 }
 
 /** [rows] without the settings in [hidden] ([CompanionSettings.notInThisGame]), and without a group title left with
@@ -895,6 +894,7 @@ internal fun withoutRows(rows: List<SettingRow>, hidden: Set<SharedSetting>): Li
     return out
 }
 
+/** [rows] cut to the settings in [shown], with the titles of the groups that still have one. */
 internal fun onlyRows(rows: List<SettingRow>, shown: Set<SharedSetting>): List<SettingRow> {
     val kept = rows.filter { it.header || it.setting in shown }
     return kept.filterIndexed { i, r -> !r.header || kept.getOrNull(i + 1)?.header == false }

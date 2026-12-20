@@ -77,9 +77,10 @@ object Support {
 
     /**
      * Why the settings row [label] says N/A in the running game, of [kind] ([title]: what it's called): this device hasn't got it
-     * yet, no game of its kind has, the game has nothing for it to do, or it isn't done for this game. Null: not a feature's row.
+     * yet, no game of its kind has, the game has nothing for it to do, or it isn't done for this game. Null: not a feature's row,
+     * or, with [starting] (the title screen: some rows say N/A until the save is read), one the game may still turn out to have.
      */
-    fun whyNot(label: String, kind: GameKind?, title: String?, device: SupportDevice): String? {
+    fun whyNot(label: String, kind: GameKind?, title: String?, device: SupportDevice, starting: Boolean = false): String? {
         val i = bySetting[label] ?: return null
         val f = SUPPORT_FEATURES[i]
         val game = game(title)
@@ -91,7 +92,7 @@ object Support {
         }
         return when {
             game?.has?.get(i) == 'a' -> tk("Nothing for it to do in this game")
-            f.here(device, system) in "yp" -> tk("Not in this game yet")
+            f.here(device, system) in "yp" -> tk("Not in this game yet").takeUnless { starting && game?.has?.get(i) != 'n' }
             f.elsewhere(system) -> tk("Not on this device yet")
             else -> listOf(
                 tk("Not in Game Boy games"), tk("Not in GBA games"), tk("Not in DS games"), tk("Not in 3DS games"),

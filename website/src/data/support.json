@@ -1902,7 +1902,10 @@
     "3ds"
    ],
    "manual": "nuzlocke.md",
-   "needs": "companion",
+   "others": "yes",
+   "without": [
+    "Emerald Rogue"
+   ],
    "on": {
     "android": {
      "gb": {
@@ -11237,7 +11240,59 @@
     "ds"
    ],
    "manual": "save-trade.md#save-editor",
-   "needs": "nothing",
+   "others": "no",
+   "games": [
+    "FireRed",
+    "LeafGreen",
+    "Emerald",
+    "Ruby",
+    "Sapphire",
+    "FireRed / Emerald, randomized",
+    "Emerald, MWisBest's RTC + RNG fix",
+    "Diamond / Pearl",
+    "Platinum",
+    "HeartGold",
+    "SoulSilver",
+    "Black",
+    "White",
+    "Black 2",
+    "White 2",
+    "Unbound",
+    "Radical Red",
+    "Gaia",
+    "Heart and Soul",
+    "Amethyst",
+    "Orange Islands",
+    "Ultra Violet",
+    "FireRed Rocket Edition",
+    "Ash Gray",
+    "Let's Go Pikachu / Eevee",
+    "Clover",
+    "Elysium (Part A)",
+    "Elysium (Part B)",
+    "Sword and Shield Ultimate Plus",
+    "GS Chronicles",
+    "Emerald Kaizo",
+    "Emerald Legacy",
+    "Lazarus",
+    "Emerald Seaglass",
+    "Too Many Types 2",
+    "Glazed",
+    "Dreamstone Mysteries",
+    "Origin HeartGold",
+    "Heartfelt Gold",
+    "Sacred Gold",
+    "Storm Silver",
+    "Renegade Platinum",
+    "Blaze Black",
+    "Volt White",
+    "Blaze Black 2 Redux",
+    "Volt White 2 Redux"
+   ],
+   "some": [
+    "SoulGold",
+    "Wishes of Tomorrow"
+   ],
    "on": {
     "android": {
      "gba": {
@@ -11330,7 +11385,59 @@
     "ds"
    ],
    "manual": "save-trade.md#trade-between-saves",
-   "needs": "nothing",
+   "others": "no",
+   "games": [
+    "FireRed",
+    "LeafGreen",
+    "Emerald",
+    "Ruby",
+    "Sapphire",
+    "FireRed / Emerald, randomized",
+    "Emerald, MWisBest's RTC + RNG fix",
+    "Diamond / Pearl",
+    "Platinum",
+    "HeartGold",
+    "SoulSilver",
+    "Black",
+    "White",
+    "Black 2",
+    "White 2",
+    "Unbound",
+    "Radical Red",
+    "Gaia",
+    "Heart and Soul",
+    "Amethyst",
+    "Orange Islands",
+    "Ultra Violet",
+    "FireRed Rocket Edition",
+    "Ash Gray",
+    "Let's Go Pikachu / Eevee",
+    "Clover",
+    "Elysium (Part A)",
+    "Elysium (Part B)",
+    "Sword and Shield Ultimate Plus",
+    "GS Chronicles",
+    "Emerald Kaizo",
+    "Emerald Legacy",
+    "Lazarus",
+    "Emerald Seaglass",
+    "Too Many Types 2",
+    "Glazed",
+    "Dreamstone Mysteries",
+    "Origin HeartGold",
+    "Heartfelt Gold",
+    "Sacred Gold",
+    "Storm Silver",
+    "Renegade Platinum",
+    "Blaze Black",
+    "Volt White",
+    "Blaze Black 2 Redux",
+    "Volt White 2 Redux"
+   ],
+   "some": [
+    "SoulGold",
+    "Wishes of Tomorrow"
+   ],
    "on": {
     "android": {
      "gba": {
@@ -11423,7 +11530,59 @@
     "ds"
    ],
    "manual": "save-trade.md#trainer-pokédex-and-event-tickets",
-   "needs": "nothing",
+   "others": "no",
+   "games": [
+    "FireRed",
+    "LeafGreen",
+    "Emerald",
+    "Ruby",
+    "Sapphire",
+    "FireRed / Emerald, randomized",
+    "Emerald, MWisBest's RTC + RNG fix",
+    "Diamond / Pearl",
+    "Platinum",
+    "HeartGold",
+    "SoulSilver",
+    "Black",
+    "White",
+    "Black 2",
+    "White 2",
+    "Unbound",
+    "Radical Red",
+    "Gaia",
+    "Heart and Soul",
+    "Amethyst",
+    "Orange Islands",
+    "Ultra Violet",
+    "FireRed Rocket Edition",
+    "Ash Gray",
+    "Let's Go Pikachu / Eevee",
+    "Clover",
+    "Elysium (Part A)",
+    "Elysium (Part B)",
+    "Sword and Shield Ultimate Plus",
+    "GS Chronicles",
+    "Emerald Kaizo",
+    "Emerald Legacy",
+    "Lazarus",
+    "Emerald Seaglass",
+    "Too Many Types 2",
+    "Glazed",
+    "Dreamstone Mysteries",
+    "Origin HeartGold",
+    "Heartfelt Gold",
+    "Sacred Gold",
+    "Storm Silver",
+    "Renegade Platinum",
+    "Blaze Black",
+    "Volt White",
+    "Blaze Black 2 Redux",
+    "Volt White 2 Redux"
+   ],
+   "some": [
+    "SoulGold",
+    "Wishes of Tomorrow"
+   ],
    "on": {
     "android": {
      "gba": {
@@ -11518,7 +11677,59 @@
     "ds"
    ],
    "manual": "save-trade.md#collection",
-   "needs": "nothing",
+   "others": "no",
+   "games": [
+    "FireRed",
+    "LeafGreen",
+    "Emerald",
+    "Ruby",
+    "Sapphire",
+    "FireRed / Emerald, randomized",
+    "Emerald, MWisBest's RTC + RNG fix",
+    "Diamond / Pearl",
+    "Platinum",
+    "HeartGold",
+    "SoulSilver",
+    "Black",
+    "White",
+    "Black 2",
+    "White 2",
+    "Unbound",
+    "Radical Red",
+    "Gaia",
+    "Heart and Soul",
+    "Amethyst",
+    "Orange Islands",
+    "Ultra Violet",
+    "FireRed Rocket Edition",
+    "Ash Gray",
+    "Let's Go Pikachu / Eevee",
+    "Clover",
+    "Elysium (Part A)",
+    "Elysium (Part B)",
+    "Sword and Shield Ultimate Plus",
+    "GS Chronicles",
+    "Emerald Kaizo",
+    "Emerald Legacy",
+    "Lazarus",
+    "Emerald Seaglass",
+    "Too Many Types 2",
+    "Glazed",
+    "Dreamstone Mysteries",
+    "Origin HeartGold",
+    "Heartfelt Gold",
+    "Sacred Gold",
+    "Storm Silver",
+    "Renegade Platinum",
+    "Blaze Black",
+    "Volt White",
+    "Blaze Black 2 Redux",
+    "Volt White 2 Redux"
+   ],
+   "some": [
+    "SoulGold",
+    "Wishes of Tomorrow"
+   ],
    "on": {
     "android": {
      "gba": {
@@ -11611,7 +11822,13 @@
     "ds"
    ],
    "manual": "save-trade.md#pal-park",
-   "needs": "nothing",
+   "others": "no",
+   "games": [
+    "Diamond / Pearl",
+    "Platinum",
+    "HeartGold",
+    "SoulSilver"
+   ],
    "on": {
     "android": {
      "ds": {
@@ -11666,7 +11883,17 @@
     "ds"
    ],
    "manual": "save-trade.md#transfer-to-black-and-white",
-   "needs": "nothing",
+   "others": "no",
+   "games": [
+    "Diamond / Pearl",
+    "Platinum",
+    "HeartGold",
+    "SoulSilver",
+    "Black",
+    "White",
+    "Black 2",
+    "White 2"
+   ],
    "on": {
     "android": {
      "ds": {
@@ -11932,7 +12159,25 @@
     "ds"
    ],
    "manual": "library.md#randomize-a-game",
-   "needs": "nothing",
+   "others": "no",
+   "games": [
+    "Red / Blue",
+    "Yellow",
+    "Gold / Silver",
+    "Crystal",
+    "FireRed",
+    "LeafGreen",
+    "Emerald",
+    "Ruby",
+    "Sapphire",
+    "Platinum",
+    "HeartGold",
+    "SoulSilver",
+    "Black",
+    "White",
+    "Black 2",
+    "White 2"
+   ],
    "on": {
     "android": {
      "gb": {
