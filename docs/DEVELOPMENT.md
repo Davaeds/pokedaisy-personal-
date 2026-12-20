@@ -2292,6 +2292,19 @@ the game's code isn't there); the ARM9's own code (INSTANT TEXT, REUSABLE TMS, l
 To try one: a new game in White with `nds_dump --jit`, the helper on from the start, until the field is up (6 of 6 runs
 crashed before, none of 6 after), then a search of the memory dump for the helper's bytes anywhere but its own places.
 
+## Gen 4's task queues: a black screen at a battle's start
+
+`pk_nds_task_queue_tick` (always on, every DS core, every Diamond, Pearl, Platinum, HeartGold, SoulSilver and hack with the
+same 20 bytes: seven addresses, checked on 45 carts). The games' `SysTaskQueue_InsertTask` raises a flag while it adds a
+job, and the VBlank's `SysTaskQueue_RunTasks` skips the frame while it's up. A VBlank landing there as the field comes back
+from a battle leaves ~18 jobs waiting, the next ~17 fill the 32 places, and a job that can't be added comes back NULL; the
+next battle's start removes it by that NULL and the game is gone (`ARM9: data abort (0201F96E)`, then a black screen:
+Heartfelt Gold and Mirror Gold, four reports, 1.7.0 to 1.7.2-beta.4). It's the games' own flaw; DS CPU BOOST makes the
+moment likelier (about one battle in 130). The fix adds the job with the interrupts off, in the same 20 bytes.
+To reproduce: `nds_dump --jit` with `taskqueue 0`, a state on the field, `arm9shift 2`, then one unbroken session of
+scripted wild battles run from (a state load between them hides it): 6 of 6 sessions crashed within 35 to 263 battles,
+none of 6 in 313 with the fix. A state saved after the bad moment crashes at its next battle whatever runs it.
+
 ## NO HMS NEEDED on the other Gen 4 carts
 
 `pk_nds_call.cpp` has the helper's table (`HmFns`) for US Platinum rev 1 and US HeartGold / SoulSilver: the two party

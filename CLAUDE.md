@@ -1086,7 +1086,7 @@ unmodified; a moved line fails the configure). On DSperate EXPAND, DS RESOLUTION
 BOOST are off and greyed out (`PokeDaisyActivity.dsperate`). The code helpers (EXP SHARE, LEVEL CAP, ALWAYS CATCH, LOW HP BEEP,
 FIELD POISON, EASY FISHING, NO HMS NEEDED, INSTANT TEXT, REUSABLE TMS) run on every core: `pk_nds_helpers_tick` +
 `pk_nds_call_hm_free` after each frame, writes through a write16 that tells that core's recompiler (DSperate's `ds::mem::store_code`,
-melonDS / BananaDS's `JIT.CheckAndInvalidate`); a new code helper goes there, never in one core's glue alone. **It writes only once the game has unpacked that code** (`pk_nds_code_settle.h`: a hook
+melonDS / BananaDS's `JIT.CheckAndInvalidate`); a new code helper goes there, never in one core's glue alone. Gen 4's task queue fix (`pk_nds_task_queue_tick`, always on) is one too. **It writes only once the game has unpacked that code** (`pk_nds_code_settle.h`: a hook
 put in mid-unpack gets copied into other functions; White died on a white screen, 2026-12-17). States never cross cores (`pk_nds_state_matches_save` 2; the other core's
 resume is parked, `SaveStates.parkedResume`). Headless: `native-capture/dsp_dump` (nds_dump's commands, arm64 Linux only), which
 can't show 32-bit ARM's alignment faults: a byte buffer cast to `u16*` / `u32*` in DSperate's NEON code faulted on a Galaxy Tab A
