@@ -43,7 +43,7 @@ class GameInfo(
     val bestEffortSha1: String? = null,
     /** A ROM of a Gen 3 base game the app doesn't know: PICK A GAME (WHICH GAME IS THIS?). */
     val gamePick: GamePick? = null,
-    /** A game its makers asked PokéDaisy not to read ([com.pokedaisy.app.companion.data.BlockedGames]): its button. */
+    /** A game its makers asked PokeDaisy not to read ([com.pokedaisy.app.companion.data.BlockedGames]): its button. */
     val blocked: com.pokedaisy.app.companion.data.BlockedGame? = null,
     /** A ROM the app doesn't read that an official kit fits (matched on the device): GET THE KIT, by the kit's id. */
     val officialKit: String? = null,

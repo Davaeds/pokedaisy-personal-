@@ -1,4 +1,4 @@
-// GPL-3.0. DS adapters hosted inside the portable PokéDaisy companion shell.
+// GPL-3.0. DS adapters hosted inside the portable PokeDaisy companion shell.
 #pragma once
 #include "companion.h"
 #include "map_view.h"

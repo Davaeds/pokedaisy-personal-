@@ -118,7 +118,7 @@ static const struct retro_palette RETRO[2] = {
       { 0x2E4A8A, 0x1C2333, 0x212A3C, 0x2F55B8, 0xFFFFFF, 0x0E1A40 },
       { 0x7A3A4A, 0x2A1E22, 0x34252A, 0x7E3A4C, 0xFFFFFF, 0x2A0E16 } },
 };
-// Each THEME's hue (Theme.kt's ThemeSpec.hue): the style's blues move to it. POKéDAISY and RAINBOW keep the blues.
+// Each THEME's hue (Theme.kt's ThemeSpec.hue): the style's blues move to it. POKEDAISY and RAINBOW keep the blues.
 static const struct { int id; float hue; } THEME_HUES[] = {
     { 20, 345 }, { 22, 200 }, { 23, 155 }, { 24, 265 }, { 25, 22 }, { 26, 110 }, { 27, 50 },
     { 40, 4 }, { 41, 340 }, { 42, 135 }, { 43, 290 }, { 44, 28 }, { 46, 140 }, { 47, 45 },

@@ -53,7 +53,7 @@ The `SPEED OPTIONS` page:
 | --- | --- | --- | --- |
 | `ASPECT` | **`ORIGINAL`**, `STRETCH`, `EXPAND` | The GBA's 3:2, stretched to fill the screen, or more of the map drawn past the game's edges. Opens a preview to pick from. | [Screen](screen.md) |
 | `SIDE BARS` | **`DEFAULT`**, `BLACK`, `MY PICTURES` | What's beside a game that doesn't fill the screen: your theme's pictures or the app's own (a DS game's picture blurred), black, or your own pictures. | [Screen](screen.md#side-bars) |
-| `AUTO ZOOM: TEXT / SIGNS`, `AUTO ZOOM: FULL MENUS`, `AUTO ZOOM: BATTLES`, `AUTO ZOOM: TITLE / OTHER` | **`1x`**, `KEEP ZOOM`, `NO EXPAND` | Only with `ASPECT` on `EXPAND`: what each kind of screen does with your `ZOOM` step. `1x` pulls in, `KEEP ZOOM` stays out, `NO EXPAND` shows the game's own picture. At `ZOOM` `1x`, `KEEP ZOOM` does what `1x` does. | [Screen](screen.md) |
+| `AUTO ZOOM` | opens a page: `TEXT / SIGNS`, `FULL MENUS`, `BATTLES`, `TITLE / OTHER`, each **`1x`**, `KEEP ZOOM` or `NO EXPAND` | Only with `ASPECT` on `EXPAND`: what each kind of screen does with your `ZOOM` step. `1x` pulls in, `KEEP ZOOM` stays out, `NO EXPAND` shows the game's own picture. At `ZOOM` `1x`, `KEEP ZOOM` does what `1x` does. | [Screen](screen.md) |
 | `LOOK AROUND` | **`ON`**, `OFF` | Only with `ASPECT` on `EXPAND`: the right stick moves the view. | [Screen](screen.md) |
 | `DISPLAY OPTIONS` | a page | `STATUS BAR`, `SHADERS`, `OVERLAY`, `CAMERA NOTCH` (on a screen with a camera in it), `LIGHT COMPANION` and, on a phone, `COMPANION`; see the next table. | [Screen](screen.md) |
 | `FPS / CPU` | `ON`, **`OFF`** | Frames per second and the app's CPU use in the game's corner. Tap it for more. | [Screen](screen.md) |
@@ -121,9 +121,9 @@ The `SHADERS` page:
 | --- | --- | --- | --- |
 | `CUSTOMIZE` | a page | The look's settings one step at a time (`VIEW`, `THEME` and `DARK MODE`, `IN GAME`, `FONT TYPE` and `FONT SIZE`, the companion's tab bar), with a companion that shows each pick. Top screen only. | [Screen](screen.md#customize-the-look-step-by-step) |
 | `VIEW` | `RETRO`, `MODERN` (**`MODERN`** on a new install, **`RETRO`** if you had the app before) | The whole app's look on both screens: pixel art, or smooth and round like the newer games. `MODERN` puts on its own font. | [Screen](screen.md#view-retro-or-modern) |
-| `THEME` | **`POKéDAISY`**, `CHERRY`, `RAINBOW`, `OCEAN`, `MINT`, `LAVENDER`, `SUNSET`, `FOREST`, `LEMON`, a holiday theme around its dates, and the themes you added | Colours of the app and the companion, on both screens. | [Screen](screen.md#theme) |
+| `THEME` | **`POKEDAISY`**, `CHERRY`, `RAINBOW`, `OCEAN`, `MINT`, `LAVENDER`, `SUNSET`, `FOREST`, `LEMON`, a holiday theme around its dates, and the themes you added | Colours of the app and the companion, on both screens. | [Screen](screen.md#theme) |
 | `IN GAME` | **`GAME COLORS`**, `MY THEME` | While you play: the companion in the game's colors and the HUD in its style, or everything in your `THEME` like the library. On `GAME COLORS`, `THEME` is greyed out in the companion while you play. | [Screen](screen.md#in-game-the-games-colors) |
-| `DARK MODE` | **`OFF`**, `ON`, `AUTO` | Dark windows on both screens. `AUTO` follows the device. | [Screen](screen.md) |
+| `DARK MODE` | `OFF`, `ON`, **`AUTO`** | Dark windows on both screens. `AUTO` follows the device. | [Screen](screen.md) |
 | `FONT TYPE` | **`PIXEL SMALL`**, `PIXEL`, `MODERN`, `SMOOTH`, `SMOOTH BOLD`, `SYSTEM`, and the fonts you added | The app's letters on both screens: pixel art or smooth ones. The list shows each in its own letters. | [Screen](screen.md#font) |
 | `FONT SIZE` | `SMALL`, **`MEDIUM`**, `LARGE`, `MORE SIZES` (50% to 200%) | The app's text a size smaller or bigger, on both screens. | [Screen](screen.md#font) |
 | `MENU BAR` | **`AUTO`**, `LEFT`, `RIGHT`, `TOP`, `BOTTOM` | Where the library's and Settings' `GAMES`, `TOOLS` and `SETTINGS` sit. | [Library](library.md#games-tools-and-settings) |
@@ -288,7 +288,7 @@ The `SPEED OPTIONS` page:
 | `ASPECT` | as on the top screen | A pick-list here. `EXPAND` is tagged `NOT YET` in a game that doesn't have it. In a 3DS game, `EXPAND` widens the top screen to yours. | [Screen](screen.md) |
 | `ZOOM` | **`1x`**, then each step out (`1.4x`, `1.7x`...) | Only with `ASPECT` on `EXPAND`: how much of the map you see, the same steps as the `ZOOM` hotkey. Each game keeps its own. | [Screen](screen.md) |
 | `SIDE BARS` | as on the top screen | The pictures are picked on the top screen, under `MY LOOK`. | [Screen](screen.md#side-bars) |
-| `AUTO ZOOM: TEXT / SIGNS`, `AUTO ZOOM: FULL MENUS`, `AUTO ZOOM: BATTLES`, `AUTO ZOOM: TITLE / OTHER` | as on the top screen | Only with `ASPECT` on `EXPAND`. `KEEP ZOOM` shows once a `ZOOM` step above `1x` is picked. This game's own values with `SETTINGS FOR` on `THIS GAME`. | [Screen](screen.md) |
+| `AUTO ZOOM` | opens a page, as on the top screen | Only with `ASPECT` on `EXPAND`. `KEEP ZOOM` shows once a `ZOOM` step above `1x` is picked. This game's own values with `SETTINGS FOR` on `THIS GAME`. | [Screen](screen.md) |
 | `AUTO ZOOM IN` | **`ON`**, `OFF` | A DS game's one row in their place: off, conversations and signs keep your zoom. | [Screen](screen.md) |
 | `LOOK AROUND` | as on the top screen | Only with `ASPECT` on `EXPAND`. | [Screen](screen.md) |
 | `DISPLAY OPTIONS` | a page | As on the top screen. | [Screen](screen.md) |

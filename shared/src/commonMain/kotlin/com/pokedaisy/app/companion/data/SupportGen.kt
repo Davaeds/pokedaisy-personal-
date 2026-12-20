@@ -72,7 +72,7 @@ internal val SUPPORT_FEATURES: List<SupportFeature> by lazy { listOf(
     SupportFeature("ride-on", tk("RIDE ON"), "ayaa", "ayaa", "ayaa"),
     SupportFeature("day-night", tk("DAY AND NIGHT"), "ayaa", "ayaa", "ayaa"),
     SupportFeature("expand", tk("EXPAND"), "yyyy", "yyyn", "yyyy", "ASPECT"),
-    SupportFeature("zoom", tk("ZOOM"), "yyyy", "yyyn", "yyyy", "ZOOM", "AUTO ZOOM IN", "AUTO ZOOM: TEXT / SIGNS", "AUTO ZOOM: FULL MENUS", "AUTO ZOOM: BATTLES", "AUTO ZOOM: TITLE / OTHER"),
+    SupportFeature("zoom", tk("ZOOM"), "yyyy", "yyyn", "yyyy", "ZOOM", "AUTO ZOOM IN", "AUTO ZOOM"),
     SupportFeature("look-around", tk("LOOK AROUND"), "yyyy", "yyyn", "yyyy", "LOOK AROUND"),
     SupportFeature("expand-menus", tk("EXPAND MENUS"), "ayaa", "anaa", "ayaa", "EXPAND MENUS"),
     SupportFeature("hud", tk("HUD"), "yyyy", "yyyn", "yyyy", "HUD"),

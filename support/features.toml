@@ -1434,7 +1434,7 @@ label = "ZOOM"
 says = "Step back to see more of the map."
 systems = ["gb", "gba", "ds", "3ds"]
 manual = "screen.md#zoom-and-looking-around"
-labels = ["ZOOM", "AUTO ZOOM IN", "AUTO ZOOM: TEXT / SIGNS", "AUTO ZOOM: FULL MENUS", "AUTO ZOOM: BATTLES", "AUTO ZOOM: TITLE / OTHER"]
+labels = ["ZOOM", "AUTO ZOOM IN", "AUTO ZOOM"]
 new = ["AUTO_ZOOM_SCREENS", "ZOOM_SETTING"]
 column = "EXPAND"
 [feature.on]

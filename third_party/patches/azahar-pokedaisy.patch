@@ -180,10 +180,58 @@ index 204630acd..026be5872 100644
      [[nodiscard]] SlotId insert(Args&&... args) noexcept {
          const u32 index = FreeValueIndex();
 diff --git a/src/core/memory.cpp b/src/core/memory.cpp
-index b5eb9b829..510efceb5 100644
+index b5eb9b829..f76a54ff9 100644
 --- a/src/core/memory.cpp
 +++ b/src/core/memory.cpp
-@@ -682,6 +682,10 @@ T MemorySystem::Read(const std::shared_ptr<PageTable>& page_table, const VAddr v
+@@ -4,6 +4,7 @@
+ 
+ #include <array>
+ #include <csignal>
++#include <cstdlib>
+ #include <cstring>
+ #include <boost/serialization/array.hpp>
+ #include <boost/serialization/binary_object.hpp>
+@@ -98,14 +99,35 @@ private:
+     }
+ };
+ 
++namespace {
++
++struct RamBlockFree {
++    void operator()(u8* block) const {
++        std::free(block);
++    }
++};
++using RamBlock = std::unique_ptr<u8[], RamBlockFree>;
++
++/// PokeDaisy: emulated memory, zeroed by the system page by page as the game first touches it.
++/// Filling it here took the device's memory for all 256 MB, most of which an Old 3DS game never uses.
++RamBlock MakeRamBlock(std::size_t size) {
++    auto* const block = static_cast<u8*>(std::calloc(size, 1));
++    if (!block) {
++        throw std::bad_alloc();
++    }
++    return RamBlock{block};
++}
++
++} // Anonymous namespace
++
+ class MemorySystem::Impl {
+ public:
+     // Visual Studio would try to allocate these on compile time
+     // if they are std::array which would exceed the memory limit.
+-    std::unique_ptr<u8[]> fcram = std::make_unique<u8[]>(Memory::FCRAM_N3DS_SIZE);
+-    std::unique_ptr<u8[]> vram = std::make_unique<u8[]>(Memory::VRAM_SIZE);
+-    std::unique_ptr<u8[]> n3ds_extra_ram = std::make_unique<u8[]>(Memory::N3DS_EXTRA_RAM_SIZE);
+-    std::unique_ptr<u8[]> dsp_ram = std::make_unique<u8[]>(Memory::DSP_RAM_SIZE);
++    RamBlock fcram = MakeRamBlock(Memory::FCRAM_N3DS_SIZE);
++    RamBlock vram = MakeRamBlock(Memory::VRAM_SIZE);
++    RamBlock n3ds_extra_ram = MakeRamBlock(Memory::N3DS_EXTRA_RAM_SIZE);
++    RamBlock dsp_ram = MakeRamBlock(Memory::DSP_RAM_SIZE);
+ 
+     Core::System& system;
+     std::shared_ptr<PageTable> current_page_table = nullptr;
+@@ -682,6 +704,10 @@ T MemorySystem::Read(const std::shared_ptr<PageTable>& page_table, const VAddr v
      }
  }
  
@@ -194,7 +242,7 @@ index b5eb9b829..510efceb5 100644
  template <typename T>
  void MemorySystem::Write(const std::shared_ptr<PageTable>& page_table, const VAddr vaddr,
                           const T data) {
-@@ -729,6 +733,11 @@ void MemorySystem::Write(const std::shared_ptr<PageTable>& page_table, const VAd
+@@ -729,6 +755,11 @@ void MemorySystem::Write(const std::shared_ptr<PageTable>& page_table, const VAd
                     "Missing memory for watchpoint page");
  
          std::memcpy(it->second.memory.GetPtr() + (vaddr & CITRA_PAGE_MASK), &data, sizeof(T));
@@ -206,7 +254,7 @@ index b5eb9b829..510efceb5 100644
  
  #ifdef ENABLE_GDBSTUB
          if (GDBStub::CheckBreakpoint(vaddr, sizeof(T), GDBStub::BreakpointType::Write)) {
-@@ -892,10 +901,9 @@ std::string MemorySystem::ReadCString(VAddr vaddr, std::size_t max_length) {
+@@ -892,10 +923,9 @@ std::string MemorySystem::ReadCString(VAddr vaddr, std::size_t max_length) {
  }
  
  MemorySystem::PhysMemRegionInfo MemorySystem::GetPhysMemRegionInfo(PAddr address) {
@@ -1673,6 +1721,42 @@ index f274995c2..da19fd081 100644
      bool low_refresh_rate;
  };
  
+diff --git a/src/video_core/renderer_vulkan/vk_texture_runtime.cpp b/src/video_core/renderer_vulkan/vk_texture_runtime.cpp
+index de747c2f0..ef477f3e4 100644
+--- a/src/video_core/renderer_vulkan/vk_texture_runtime.cpp
++++ b/src/video_core/renderer_vulkan/vk_texture_runtime.cpp
+@@ -20,6 +20,7 @@
+ #include "common/literals.h"
+ #include "common/microprofile.h"
+ #include "common/scope_exit.h"
++#include "common/settings.h"
+ #include "video_core/custom_textures/material.h"
+ #include "video_core/rasterizer_cache/texture_codec.h"
+ #include "video_core/rasterizer_cache/utils.h"
+@@ -158,7 +159,11 @@ vk::ImageSubresourceRange MakeSubresourceRange(vk::ImageAspectFlags aspect, u32
+     };
+ }
+ 
+-constexpr u64 UPLOAD_BUFFER_SIZE = 512_MiB;
++/// PokeDaisy: the uploads go round this buffer, so a game ends up using every byte of it: at 512 MB
++/// that alone had Android close the app on a 4 GB phone. A game's own textures (4 MB at most) need
++/// far less; only a texture pack's big pictures keep the old size.
++constexpr u64 UPLOAD_BUFFER_SIZE = 64_MiB;
++constexpr u64 CUSTOM_UPLOAD_BUFFER_SIZE = 512_MiB;
+ constexpr u64 DOWNLOAD_BUFFER_SIZE = 16_MiB;
+ 
+ } // Anonymous namespace
+@@ -286,7 +291,9 @@ TextureRuntime::TextureRuntime(const Instance& instance, Scheduler& scheduler,
+                                u32 num_swapchain_images_)
+     : instance{instance}, scheduler{scheduler}, renderpass_cache{renderpass_cache},
+       blit_helper{instance, scheduler, renderpass_cache, update_queue},
+-      upload_buffer{instance, scheduler, vk::BufferUsageFlagBits::eTransferSrc, UPLOAD_BUFFER_SIZE,
++      upload_buffer{instance, scheduler, vk::BufferUsageFlagBits::eTransferSrc,
++                    Settings::values.custom_textures.GetValue() ? CUSTOM_UPLOAD_BUFFER_SIZE
++                                                              : UPLOAD_BUFFER_SIZE,
+                     BufferType::Upload},
+       download_buffer{instance, scheduler,
+                       vk::BufferUsageFlagBits::eTransferDst |
 diff --git a/src/video_core/shader/generator/glsl_shader_gen.cpp b/src/video_core/shader/generator/glsl_shader_gen.cpp
 index 6de5f96b9..8663b5643 100644
 --- a/src/video_core/shader/generator/glsl_shader_gen.cpp
