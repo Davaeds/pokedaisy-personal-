@@ -4675,6 +4675,20 @@ fun main(args: Array<String>) {
                 gameInfo = com.pokedaisy.app.AndroidGameInfo.read(ctx, Prefs(ctx), File(ctx.filesDir, "roms/firered-hack.gba"), hashes = true)
             }
         }),
+        // INFO's WHAT WORKS HERE: a hack (many of them depend), and an official DS game on an iPad.
+        *listOf(
+            Triple("library-info-supported", "Pokémon Unbound", com.pokedaisy.app.companion.data.SupportDevice.ANDROID),
+            Triple("library-info-works", "Pokémon Unbound", com.pokedaisy.app.companion.data.SupportDevice.ANDROID),
+            Triple("library-info-works-ios", "Pokémon Platinum", com.pokedaisy.app.companion.data.SupportDevice.IOS),
+        ).map { (name, title, device) ->
+            Shot(name, tw, th, td, activity {
+                LibraryActivity().apply {
+                    val ctx = android.content.Context()
+                    val info = com.pokedaisy.app.AndroidGameInfo.read(ctx, Prefs(ctx), File(ctx.filesDir, "roms/firered-hack.gba"), hashes = true)
+                    gameInfo = com.pokedaisy.app.GameInfo(title, info.sections, works = com.pokedaisy.app.companion.data.Support.whatWorks(title, null, device)!!)
+                }
+            }) { if (name != "library-info-supported") onNodeWithText("WHAT WORKS HERE", ignoreCase = true).performSemanticsAction(SemanticsActions.OnClick) }
+        }.toTypedArray(),
         // A ROM the app doesn't know: INFO's PICK A GAME, tapped (every config of its base game, AUTO, NONE OF THESE).
         Shot("library-info-pick", tw, th, td, activity {
             LibraryActivity().apply {

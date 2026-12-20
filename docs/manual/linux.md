@@ -719,8 +719,8 @@ and `BATTLE STYLE`. Where the DS core is melonDS, `DS CPU BOOST` and `EXP SHARE`
 `AUTO BATTLES`. `BATTLE STRIP` and `BATTLE BUTTONS` work on both cores in the games the strip has a look for. On
 Windows the mouse is the stylus, so `STYLUS SPEED` says `N/A`.
 The `BATTLE` tab picks for you as it does over a GBA game: your move, `BAG`, `RUN`, and which Pokémon to send out, each
-through the game's own menus. `INFO` shows how much of the foe's HP each move takes and marks the best one (`BATTLE COACH`
-adds the turn's plan), in double battles too. With `LAST BALL` on, a wild battle has the ball button that throws the ball
+through the game's own menus. `INFO` shows how much of the foe's HP each move takes and marks the best one,
+in double battles too. With `LAST BALL` on, a wild battle has the ball button that throws the ball
 you threw last (see [Last ball](battle.md#last-ball)), and a Pokémon's `LEARN` page says which move to swap for a new one. `MINIMAL HUD`, `AUTO-RUN` and `SCREEN BUTTON` all work there. `DS CORE` says which core
 is running, `DSPERATE` or `MELONDS`.
 

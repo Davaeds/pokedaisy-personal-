@@ -78,7 +78,7 @@ deploy would show this one without them.
 >    `cd website && node scripts/release-files.mjs v<x.y.z> --upload`: it puts them in the R2 bucket `pokedaisy-downloads`
 >    (served at dl.pokedaisy.com; `npx wrangler login` once) and records names and sizes in `src/data/release-files.json`,
 >    which the site lists (`website/src/lib/releases.js`).
-> 2. A release's notes are at the top of `website/src/data/releases.json` (`"prerelease": true` for a beta, with its
+> 2. A release's notes (start from `python3 scripts/support_changes.py <x.y.z>`) are at the top of `website/src/data/releases.json` (`"prerelease": true` for a beta, with its
 >    `compat.json` and `ROM_FEATURES.md` beside its files), and `/downloads/latest/` and `/releases/latest` in
 >    `website/firebase.json`'s `redirects` point at the newest release. Each release gets its own page, `/releases/<tag>/` (notes and
 >    files, `src/views/ReleasePage.astro`); GitHub's URL shapes (`/releases/tag/<tag>`, `/releases/download/<tag>/<file>`)

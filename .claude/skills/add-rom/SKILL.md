@@ -114,10 +114,15 @@ Anything partly right stays off: say what was left out and why.
 
 ## 6. The books (same commit as the support)
 
-- **README.md**: the Supported games row (versions listed).
-- **docs/ROM_FEATURES.md**: its row (CLAUDE.md: a change to a ROM's features updates its row in the same commit), plus a
-  note when a column needs one.
-- **docs/manual/supported-games.md**: the manual's rules apply. Plain, second person, **no em / en dashes or spaced
+- **support/games/*.toml**: its `[[game]]`, or a new version's rows in it (`support/README.md`, "Games"): what the companion reads
+  (`tabs`), what it can do (`features`, every column answered) and the manual's line. Then `python3 scripts/gen_support.py`, which writes
+  README's table, docs/ROM_FEATURES.md's and the manual's list. **Don't edit those three lists by hand.**
+- **docs/ROM_FEATURES.md**: a note under the table when a column needs one, written by hand; the table points at it (`"FLY 34"`).
+- **support/platforms.toml**: a GBA or Game Boy game the C cores don't read yet (`3ds/core/pd_game.c`, so computers,
+  the Switch, the 3DS and the Vita) goes in a `[[limit]]`: `none`, `basic` or `unchecked`. `make gen-check` says when.
+- **support/features.toml**: the features that list their games by name (`games` / `some` / `without`: MISSIONS, SAVE EDITOR, ...):
+  add this one where it has them. Then `python3 scripts/gen_support.py`. No check can tell a missing name here.
+- **The manual's line** (`manual` in its `[[game]]`): the manual's rules apply. Plain, second person, **no em / en dashes or spaced
   hyphens, no real Pokémon / move / item names** (name the game only).
 - **docs/DEVELOPMENT.md**: a "Supported ROMs" row and, if the mapping had surprises, a section in the siblings' style.
 - **CLAUDE.md**: a short paragraph **only** for a gotcha a future change would trip on. It's loaded in every session, so

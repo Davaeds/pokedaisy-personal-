@@ -107,7 +107,7 @@ The `SHADERS` page:
 | --- | --- | --- | --- |
 | `DS LAYOUT` | **`ONE SCREEN`**, `SIDE BY SIDE`, `LARGE + SMALL`, `PICTURE IN PICTURE`, `STACKED` | Only on a device with one screen (or with `SINGLE SCREEN` on): where a DS game's two screens go when you hold it sideways. Opens a list with a picture of each. | [Devices](devices.md#ds-layout-two-screens-on-one) |
 | `DS TOUCH SCREEN` | **`TOP`**, `MIDDLE`, `BOTTOM`, `STRETCH` | Only on a device with two screens: where a DS game's touch screen sits on the bottom screen at its own shape, with the `COMPANION` bar in the room it leaves, or stretched over the whole bottom screen with a small tab for the switch. | [Devices](devices.md#ds-games) |
-| `DS RESOLUTION` | **`ORIGINAL`**, `2x` to `8x` | The DS games' 3D drawn sharper by your device's graphics chip (OpenGL ES on Android, Metal through ANGLE on iPhone and iPad, OpenGL on Windows and Mac). `N/A` on a device that can't, on Linux and the Switch, or on DSperate or BananaDS. | [Screen](screen.md#ds-resolution-sharper-3d) |
+| `DS RESOLUTION` | **`ORIGINAL`**, `2x` to `8x` | The DS games' 3D drawn sharper by your device's graphics chip (OpenGL ES on Android, Metal through ANGLE on iPhone and iPad, OpenGL on Windows and Mac). `N/A` on a device that can't, on Linux, or on DSperate or BananaDS. On the Switch it's new and still being tried. | [Screen](screen.md#ds-resolution-sharper-3d) |
 | `3DS RESOLUTION` | `ORIGINAL`, `2x`, **`3x`**, `4x`, `5x` | How sharp a 3DS game is drawn: this many times the console's own picture. Starts on `ORIGINAL` on a device with less power. Lower it if a 3DS game runs slow. On a computer it starts on `2x`. | [3DS games](3ds-games.md) |
 | `3DS CORE` | **`AZAHAR`**, `AZAHAR RF` | Which emulator runs 3DS games. `AZAHAR RF` is an experimental version made for Adreno graphics chips, a download of its own the first time a game starts on it. Shown only on a device with an Adreno chip. Android only. | [3DS games](3ds-games.md#two-3ds-cores) |
 | `DS 60 FPS` | **`OFF`**, `ON` | The DS games' 3D world drawn 60 times a second instead of 30, a picture from a halfway camera on every frame the game skipped. `EXPAND`'s extra space moves with it. `N/A` on DSperate and BananaDS. | [Screen](screen.md#ds-60-fps-smoother-3d) |
@@ -188,6 +188,8 @@ Some groups share one of the `GROUP TABS`: `GAMEPLAY` also takes you to `GAME SC
 
 `DESCRIPTIONS` and `GROUP TABS` sit at the top, as on the top screen (one switch for both screens).
 
+A greyed out row with `N/A` can't work right now, and its grey line says why: not in this game yet, not on this device yet, nothing for it to do in this game, or what it's waiting for.
+
 ### Game
 
 | Setting | Choices | What it does | More |
@@ -243,7 +245,7 @@ The `SPEED OPTIONS` page:
 | `QUALITY OF LIFE` | how many are on (a page) | The helpers that save you time, on a page of their own (below). | |
 | `FLY STYLE` | `CLASSIC`, **`SCENIC`** | How flying to a town looks: the game's own animation, or flying there over the map. `N/A` where it can't work. | [Map](map.md#the-scenic-way) |
 | `FLIGHT AREA` | **`VISITED`**, `ANYWHERE` | Where `TAKE OFF` and the scenic way may fly: only over places you've already been, or anywhere the game's world goes (achievements pause once you take off). `N/A` where it can't work. | [Map](map.md#where-you-can-fly) |
-| `NUZLOCKE` | `ON`, **`OFF`** | Keeps score of a Nuzlocke run in this game: one catch per area, a faint is final. Adds the `NUZLOCKE` tab. `N/A` in the Game Boy and DS games, and in Emerald Rogue. | [Nuzlocke](nuzlocke.md) |
+| `NUZLOCKE` | `ON`, **`OFF`** | Keeps score of a Nuzlocke run in this game: one catch per area, a faint is final. Adds the `NUZLOCKE` tab. `N/A` in Emerald Rogue, and in a game whose battles the companion doesn't read. | [Nuzlocke](nuzlocke.md) |
 | `RUNNING SHOES` | `ON`, **`OFF`** | A Game Boy game: hold B while you walk to move at the bike's speed. `N/A` where it can't work. | [Controls](controls.md#running-auto-run-and-run-indoors) |
 | `CHEATS` | **`OFF`**, or how many are on (a page) | The master switch, then this game's cheats, each flipped live. Codes are added on the top screen. | [Cheats](cheats.md) |
 

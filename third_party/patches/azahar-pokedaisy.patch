@@ -1825,3 +1825,46 @@ index 3487e2a8f..af1d050d8 100644
                "The size of the VSUniformData does not match the structure in the shader");
  static_assert(sizeof(VSUniformData) < 16384,
                "VSUniformData structure must be less than 16kb as per the OpenGL spec");
+diff --git a/src/video_core/shader/shader_jit_a64_compiler.cpp b/src/video_core/shader/shader_jit_a64_compiler.cpp
+index e1690a8dd..ea55defef 100644
+--- a/src/video_core/shader/shader_jit_a64_compiler.cpp
++++ b/src/video_core/shader/shader_jit_a64_compiler.cpp
+@@ -675,6 +675,13 @@ void JitShader::Compile_RSQ(Instruction instr) {
+ 
+ void JitShader::Compile_NOP(Instruction instr) {}
+ 
++/// PokeDaisy: what the main routine keeps on the stack below the saved registers. Compile_CALL pushes
++/// into the lower 16 bytes; Compile_Return looks for a return offset 16 bytes up from the stack
++/// pointer, where the main routine needs a value that is none. (With 16 bytes in all, that was the
++/// caller's saved X19: where it held the number of a place a CALL returns to, the shader returned
++/// there and then with the stack 256 bytes off. Ultra Sun's battles crashed on it.)
++constexpr std::size_t MAIN_FRAME = 32;
++
+ void JitShader::Compile_END(Instruction instr) {
+     // Save conditional code
+     STRB(COND0.toW(), STATE, u32(offsetof(ShaderUnit, conditional_code[0])));
+@@ -685,7 +692,7 @@ void JitShader::Compile_END(Instruction instr) {
+         u32(offsetof(ShaderUnit, address_registers)));
+     STR(LOOPCOUNT_REG.toW(), STATE, u32(offsetof(ShaderUnit, address_registers[2])));
+ 
+-    ABI_PopRegisters(*this, ABI_ALL_CALLEE_SAVED, 16);
++    ABI_PopRegisters(*this, ABI_ALL_CALLEE_SAVED, MAIN_FRAME);
+     RET();
+ }
+ 
+@@ -996,11 +1003,11 @@ void JitShader::Compile(const std::array<u32, MAX_PROGRAM_CODE_LENGTH>* program_
+     FindReturnOffsets();
+ 
+     // The stack pointer is 8 modulo 16 at the entry of a procedure
+-    // We reserve 16 bytes and assign a dummy value to the first 8 bytes, to catch any potential
+-    // return checks (see Compile_Return) that happen in shader main routine.
+-    ABI_PushRegisters(*this, ABI_ALL_CALLEE_SAVED, 16);
++    // We reserve MAIN_FRAME bytes and put a dummy value where Compile_Return looks, to catch any
++    // potential return checks that happen in shader main routine.
++    ABI_PushRegisters(*this, ABI_ALL_CALLEE_SAVED, MAIN_FRAME);
+     MVN(XSCRATCH0, XZR);
+-    STR(XSCRATCH0, SP, 8);
++    STR(XSCRATCH0, SP, 16);
+ 
+     MOV(UNIFORMS, ABI_PARAM1);
+     MOV(STATE, ABI_PARAM2);

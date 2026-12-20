@@ -87,6 +87,9 @@ class SettingRow(
         subtitle, keywords, opensPage, featured, slider, labelWeight, setting, requiresGameSupport, alwaysSubtitle, onClick)
 }
 
+/** Why a picture setting is N/A where the device's graphics chip can't do it (no OpenGL ES 3). */
+val NO_GPU = tk("This device's graphics can't run it")
+
 /**
  * Settings' search: the rows whose label, value, subtitle or keywords hold every word of [query]
  * (in English or the language on screen, accents and case aside), each under its group's title.

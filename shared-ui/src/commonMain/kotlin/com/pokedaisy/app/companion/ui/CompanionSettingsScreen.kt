@@ -1,6 +1,7 @@
 package com.pokedaisy.app.companion.ui
 
 import com.pokedaisy.app.AutoZoomMode
+import com.pokedaisy.app.companion.data.displayName
 import com.pokedaisy.app.companion.data.isGameBoyGame
 import com.pokedaisy.app.companion.data.isGen2
 import com.pokedaisy.app.companion.data.isN3ds
@@ -466,7 +467,7 @@ fun CompanionSettingsScreen(
             }
             // SETTINGS FOR (GameSettings.kt): the game's own settings, made only here.
             val rows = remember(pageRows, settings, page, tick) {
-                com.pokedaisy.app.companion.ui.flaggedRows(gameScopedRows(settings?.gameSettings, page, pageRows,
+                com.pokedaisy.app.companion.ui.flaggedRows(gameScopedRows(settings?.gameSettings, page, withReasons(pageRows, settings),
                     flip = { settings?.gameSettings?.let { it.setThisGame(!it.thisGame) }; tick++ },
                     reset = {
                         confirm = Confirm(tk("RESET THIS GAME?"),
@@ -862,7 +863,19 @@ private fun gameScopedRows(g: GameSettingsControl?, page: Page, rows: List<Setti
     return shown.take(firstGroup) + groupTitle(tk("GAME")) + head + shown.drop(firstGroup)
 }
 
-/** [rows] cut to the settings in [shown], with the titles of the groups that still have one. */
+/** N/A rows whose own line already says why (a core, a look's cart, a clock nobody set). */
+private val OWN_REASONS = setOf(
+    "PLAYER LOOK", "RIVAL LOOK", "FOLLOWER", "DS RESOLUTION", "DS CPU BOOST", "DS 60 FPS", "BATTLE ZOOM", "GAME CLOCK", "SMOOTHING",
+)
+
+/** [rows] with the reason under each N/A one in place of what the setting does ([com.pokedaisy.app.companion.data.Support.whyNot]). */
+internal fun withReasons(rows: List<SettingRow>, s: CompanionSettings?): List<SettingRow> = if (s == null) rows else rows.map { r ->
+    if (r.value != tk("N/A") || r.alwaysSubtitle || r.label in OWN_REASONS) return@map r
+    val game = com.pokedaisy.app.companion.data.activeGame
+    val label = if (r.setting == SharedSetting.SCENE_SPEEDS) "SCENE SPEEDS" else r.label
+    com.pokedaisy.app.companion.data.Support.whyNot(label, game, game?.displayName(), s.supportDevice, GameStart.waiting)?.let(r::withSubtitle) ?: r
+}
+
 /** [rows] without the settings in [hidden] ([CompanionSettings.notInThisGame]), and without a group title left with
  * nothing under it. */
 internal fun withoutRows(rows: List<SettingRow>, hidden: Set<SharedSetting>): List<SettingRow> {
@@ -882,6 +895,7 @@ internal fun withoutRows(rows: List<SettingRow>, hidden: Set<SharedSetting>): Li
     return out
 }
 
+/** [rows] cut to the settings in [shown], with the titles of the groups that still have one. */
 internal fun onlyRows(rows: List<SettingRow>, shown: Set<SharedSetting>): List<SettingRow> {
     val kept = rows.filter { it.header || it.setting in shown }
     return kept.filterIndexed { i, r -> !r.header || kept.getOrNull(i + 1)?.header == false }
@@ -1391,7 +1405,7 @@ private fun homeRows(
             SettingRow(
                 tk("DS RESOLUTION"), if (can) dsResolutionLabel(scale) else tk("N/A"), setting = SharedSetting.DS_RESOLUTION, enabled = can,
                 labelBadge = NewFeatures.badge(NewFeatures.DS_RESOLUTION),
-                subtitle = if (!DsCore.hasResolution(s.dsCoreRunning)) DsCore.unavailableOn(s.dsCoreRunning) else null,
+                subtitle = if (!DsCore.hasResolution(s.dsCoreRunning)) DsCore.unavailableOn(s.dsCoreRunning) else if (!can) NO_GPU else null,
             ) {
                 if (!can) return@SettingRow
                 val labels = dsResolutionLabels()
@@ -1965,7 +1979,7 @@ private fun shaderRows(s: CompanionSettings, changed: () -> Unit): List<SettingR
             if (s.screenFilter.hasGrid) { s.setGridStrength(s.gridStrength.next()); changed() }
         },
         // OFF / xBRZ / xBR / SCALEFX, cycling too: smooths the game's edges before FILTER (the game only).
-        SettingRow(tk("SMOOTHING"), if (s.smoothingAvailable) s.smoothing.label else tk("N/A"), setting = SharedSetting.SMOOTHING, enabled = s.smoothingAvailable, labelBadge = s.smoothingBadge) {
+        SettingRow(tk("SMOOTHING"), if (s.smoothingAvailable) s.smoothing.label else tk("N/A"), subtitle = if (s.smoothingAvailable) null else NO_GPU, setting = SharedSetting.SMOOTHING, enabled = s.smoothingAvailable, labelBadge = s.smoothingBadge) {
             if (s.smoothingAvailable) {
                 val modes = s.smoothingModes
                 if (modes.isNotEmpty()) s.setSmoothing(modes[(modes.indexOf(s.smoothing) + 1) % modes.size])

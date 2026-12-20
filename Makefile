@@ -79,6 +79,9 @@ gen-check: ## The generators' --check, all but gen_gamedata.py (fast; test-quick
 	python3 scripts/gen_dp_pc_script.py --check
 	python3 scripts/kits_catalog.py --check
 	python3 scripts/test_kit_update.py
+	python3 scripts/gen_support.py --check
+	python3 scripts/test_gen_support.py
+	python3 scripts/test_support_changes.py
 	python3 scripts/gen_area_maps.py --check
 	python3 scripts/gen_invented_art.py --check
 	python3 scripts/gen_nunito_medium.py --check

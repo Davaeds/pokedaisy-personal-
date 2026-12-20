@@ -6,7 +6,8 @@ screen. Read `README.md` for the user-facing feature list and `docs/DEVELOPMENT.
 per-ROM support details, how each game was mapped, frontend setup and releasing; this file is
 process context that isn't obvious from the code. `docs/ROM_FEATURES.md` tracks which ROM has EXPAND, battle
 buttons, one-press picks, the POKéMON switch, field items, FLY and the card: a change to any of those for a ROM (or a
-new ROM) updates its row in the same commit.
+new ROM) updates its game in `support/games/*.toml` in the same commit, and `python3 scripts/gen_support.py` writes that table,
+README's and the manual's from it (never edit the three by hand; `support/README.md`).
 
 **This repo is public.** Never commit ROMs, saves or secrets. The SteamGridDB API key is
 entered by the user at runtime and must stay that way. Game art (FireRed / Emerald's and the
@@ -48,7 +49,7 @@ The 3DS app and the Linux / Windows / Mac / Switch cores keep the same list: `3d
 the makeover and the option patches off, `ui_blocked` draws the page; a new game feature in `pd_libretro.c` / `pd_session.c` that doesn't go by
 `game.cfg` checks it (`make -C 3ds test-blocked`).
 A new entry: `make gamedata` after it, its hashes, CRCs, sizes, reason (+ its
-eight translations in TrCompanion), the manual's "Games removed at their makers' request" and ROM_FEATURES' row.
+eight translations in TrCompanion), the manual's "Games removed at their makers' request" and ROM_FEATURES' row (both from `support/games/blocked.toml`).
 **Never announce a removed / blocked game** (the user's rule, 2026-12-03): no line about a game losing support or being removed
 or blocked in WHAT'S NEW, release notes (`releases.json`, a beta's notes too), posts, replies or any other messaging. The app's
 own BLOCKED tag / INFO text and the manual's list above are the only places it's said.
@@ -151,6 +152,21 @@ its keywords *and* its docs). Search is one engine in two languages, `website/sr
 `DocsSearch.kt`, kept in step by `website/test/docsearch-cases.json` (`docsearch.test.js`, `DocsSearchTest`,
 ui-preview's `docsSearchCheck`); words people search for go in `docs/manual/synonyms.yml` or a page's
 `keywords`. A block type the Markdown gains must be drawn by `DocBlocks.astro` *and* `DocsScreen.kt`.
+
+## What works where (`support/`): keep it current
+
+**Every feature that starts or stops working on a device changes its answer in `support/features.toml` in the same commit**
+(2026-12-20, docs/plans/feature-support.md): a new feature gets a `[[feature]]` with an answer for every build, one brought to another
+host gets that build's version, a game the C cores can't read gets a `[[limit]]` in `platforms.toml`. `scripts/gen_support.py`
+checks them against the code (iOS's overrides, `host.*Supported`, the DS cores' `shell.has*`, SETTINGS' rows, `NewFeatures`,
+`support/games/`) and writes `website/src/data/support.json` (the site's What works page, `/compatibility/`: pick a device, a game or both;
+`website/README.md`'s "What works") and the manual's `what-works.md`, the lists of games (README, ROM_FEATURES, the manual: from `support/games/`) and the app's
+`SupportGen.kt` (INFO > WHAT WORKS HERE and the reason under an N/A row: `Support.kt`, `withReasons`; `support.test.js` checks it against the website), never by hand; `make gen-check` fails on a wrong or missing answer and says which line.
+Each feature also says how it depends on the game (`needs` / `tab` / `column`, or its own `games` / `some` / `without` lists with `others`),
+so a game that gains one of the listed ones goes on its list. A new or changed line of it is site text: its eight translations in
+`website/src/i18n/`, and a feature's name in the app's `TrSupport.kt` too. `support/README.md` has the format. Read it, not the manual, to learn what a host has; a blocked game never goes in it.
+`scripts/support_changes.py <version>` lists what a release changed (the start of its notes), `/api/support/v1/support.json` is the same table for
+programs, and a bug published in the hub with where it happens (`public_about`) is marked beside its answers until it's closed.
 
 ## NEW tags on new features
 
