@@ -585,6 +585,16 @@ The gaps against the GBA games and the order of work are in `docs/plans/3ds-ds-p
   that returns its result (building the exception was itself what aborted), and a start that died building leaves a mark:
   the next eight build nothing ahead. Azahar RF's own flag for that ended the game at every later start, for a question
   its frontend asks and ours doesn't.
+- **Memory on a 4 GB phone** (1.7.2 beta 5, both cores' patches; a Galaxy A15 on beta 4 closed for low memory ~10 s into Y
+  Legacy's first battle, twice). Two things took memory no game needs: the texture upload buffer, 512 MB that uploads go
+  round, so a game ends up using all of it (a Mali driver may take it at once), is 64 MB unless a texture pack is on; and
+  the 3DS's own memory was filled with zeros at the start, 256 MB, where now a page is taken when the game first touches it
+  (Pokemon X: 66 MB). Pokemon X in a battle on the Retroid Pocket Duo Lite (3.7 GB): 1,130 MB before with the buffer still
+  filling, 900 MB after (Azahar RF: 770 MB); free memory 650 MB -> 1,280 MB.
+- **A start that stops for good, rare** (seen twice on the Duo Lite, the first start of a newly built core; 16 starts
+  after it, 10 of them with the shader cache cleared, were fine). The game's thread sleeps in a wait without a time limit
+  while every other thread is idle, and a debugger attaching (a spurious wake) sets it going again, so a wake-up was missed.
+  Which wait isn't known: attach `lldb-server` to the stuck app and take the stacks on the *first* attach.
 - **A draw whose pipeline the driver refuses after it was recorded** is skipped as its commands run
   (`PipelineCache::BoundToDraw`): nothing was bound for it, and `drawIndexed` then read a null pipeline (address 0x160 in
   `vulkan.adreno.so`, a Galaxy S24+ and an AYANEO Pocket S).

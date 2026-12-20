@@ -3152,12 +3152,13 @@ static void frame_texture(void) {
   if (frameTexture)
     SDL_DestroyTexture(frameTexture);
   // A hardware core's frame is read back as RGBA bytes, which SDL reads as ABGR8888; the software cores fill 0RGB1555 /
-  // RGB565 / XRGB8888 words.
+  // RGB565 / XRGB8888 words. Always a format without alpha: the DS cores leave the top byte 0, an opaque copy writes it
+  // into the window as its alpha, and a TrimUI's screen showed that as black (the game only came through behind a menu).
   frameTexture = SDL_CreateTexture(renderer,
-                                   hwOn ? SDL_PIXELFORMAT_ABGR8888
-                                   : pixelFormat == RETRO_PIXEL_FORMAT_XRGB8888 ? SDL_PIXELFORMAT_ARGB8888
+                                   hwOn ? SDL_PIXELFORMAT_BGR888
+                                   : pixelFormat == RETRO_PIXEL_FORMAT_XRGB8888 ? SDL_PIXELFORMAT_RGB888
                                    : pixelFormat == RETRO_PIXEL_FORMAT_RGB565 ? SDL_PIXELFORMAT_RGB565
-                                                                              : SDL_PIXELFORMAT_ARGB1555,
+                                                                              : SDL_PIXELFORMAT_RGB555,
                                    SDL_TEXTUREACCESS_STREAMING, w, h);
   textureW = w;
   textureH = h;
@@ -4247,7 +4248,7 @@ static void present_second(void) {
   if (!secTexture || secTexW != secPixelsW || secTexH != secPixelsH) {
     if (secTexture)
       SDL_DestroyTexture(secTexture);
-    secTexture = SDL_CreateTexture(secRenderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING,
+    secTexture = SDL_CreateTexture(secRenderer, SDL_PIXELFORMAT_RGB888, SDL_TEXTUREACCESS_STREAMING,
                                    secPixelsW, secPixelsH);
     secTexW = secPixelsW;
     secTexH = secPixelsH;
@@ -4586,7 +4587,7 @@ static void present_game(const struct pd_menu *menu) {
     if (!panelTexture || panelTexW != panelMsg.src_w || panelTexH != panelMsg.src_h) {
       if (panelTexture)
         SDL_DestroyTexture(panelTexture);
-      panelTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING,
+      panelTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB888, SDL_TEXTUREACCESS_STREAMING,
                                         panelMsg.src_w, panelMsg.src_h);
       panelTexW = panelMsg.src_w;
       panelTexH = panelMsg.src_h;

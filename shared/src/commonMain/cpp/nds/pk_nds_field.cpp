@@ -1986,6 +1986,57 @@ bool pk_nds_field_poison_quiet_tick(const PkNdsFieldGame* g, bool quiet, uint32_
     return quiet && (now == POISON_BEQ || now == THUMB_NOP);
 }
 
+// The Gen 4 games' task queues (pokeheartgold's sys_task.c: the same 20 bytes in Diamond, Pearl, Platinum, HeartGold,
+// SoulSilver, every language, and the hacks on them). SysTaskQueue_InsertTask raises the queue's "inserting" flag, and
+// SysTaskQueue_RunTasks, which the VBlank interrupt calls, skips the whole frame while it's up. A VBlank landing in those
+// few instructions as the field is rebuilt after a battle leaves its ~18 jobs (a model's textures each) waiting, the next
+// frame's ~17 fill the queue's 32 places, and the next SysTask_Create returns NULL: the field's own job, whose NULL the
+// next battle's start hands to SysTask_Destroy - a black screen for good (Heartfelt Gold and Mirror Gold, four players'
+// reports: "ARM9: data abort (0201F96E)"). The flaw is the game's own (the queue overflowed headless at a DS's speed too);
+// DS CPU BOOST only makes the moment likelier. Ours adds the job with the interrupts off instead (IME), in the same 20
+// bytes, so the VBlank waits those instructions out and no frame's jobs are skipped:
+//   push {r4, lr}; ldr r4, =0x04000200; str r4, [r4, #8]; bl InsertTaskCore; movs r1, #1; str r1, [r4, #8]; pop {r4, pc}
+// (r4's bit 0 is clear, so storing it clears IME.)
+namespace {
+struct TaskQueueGame { uint32_t insert, system; };   // InsertTask; the word holding gSystem's address (the API's literal)
+const TaskQueueGame TASK_QUEUE_GAMES[] = {
+    {0x0201F8C0, 0x0200E338},   // HeartGold / SoulSilver (USA, Europe and its languages)
+    {0x0201F574, 0x0200E058},   // HeartGold / SoulSilver (Japan)
+    {0x0201F858, 0x0200E2D0},   // HeartGold / SoulSilver (Korea)
+    {0x02020080, 0x0200DE8C},   // Origin HeartGold
+    {0x0201CE14, 0x0200DA00},   // Platinum (USA, Europe)
+    {0x0201CE84, 0x0200DA70},   // Platinum (French, Spanish)
+    {0x0201B60C, 0x0200CA5C},   // Diamond / Pearl (USA)
+};
+const uint16_t INSERT_TASK[10] = {0xB538, 0x1C04, 0x2501, 0x62A5, 0xF000, 0xF804, 0x2100, 0x62A1, 0xBD38, 0x0000};
+const uint16_t INSERT_TASK_OURS[10] = {0xB510, 0x4C03, 0x60A4, 0xF000, 0xF805, 0x2101, 0x60A1, 0xBD10, 0x0200, 0x0400};
+}
+
+bool pk_nds_task_queue_tick(uint32_t (*read32)(uint32_t), void (*write16)(uint32_t, uint16_t))
+{
+    auto r16 = [&](uint32_t a) { return (uint16_t) (read32(a & ~3u) >> ((a & 2) * 8)); };
+    auto holds = [&](uint32_t at, const uint16_t* code) {
+        for (int i = 0; i < 10; i++) if (r16(at + i * 2) != code[i]) return false;
+        return r16(at + 20) == 0xB5F8;   // SysTaskQueue_InsertTaskCore's push, which the bl reaches
+    };
+    for (const TaskQueueGame& g : TASK_QUEUE_GAMES) {
+        const uint16_t first = r16(g.insert);
+        if (first == INSERT_TASK_OURS[0] && holds(g.insert, INSERT_TASK_OURS)) return true;
+        if (first != INSERT_TASK[0] || !holds(g.insert, INSERT_TASK)) continue;
+        if (!pk_nds_settle::settled(g.insert, 20, read32)) return false;
+        // Not while one of the four queues (gSystem +0x18 .. +0x24) is inside the function: its flag would stay up.
+        const uint32_t sys = read32(g.system);
+        if (!inMainRam(sys)) return false;
+        for (uint32_t off = 0x18; off <= 0x24; off += 4) {
+            const uint32_t queue = read32(sys + off);
+            if (inMainRam(queue) && read32(queue + 0x28)) return false;
+        }
+        for (int i = 0; i < 10; i++) write16(g.insert + i * 2, INSERT_TASK_OURS[i]);
+        return true;
+    }
+    return false;
+}
+
 void pk_nds_helpers_tick(const PkNdsFieldGame* g, PkNdsHelpers* h, uint32_t (*read32)(uint32_t),
                          void (*write32)(uint32_t, uint32_t), void (*write16)(uint32_t, uint16_t))
 {
@@ -1996,6 +2047,7 @@ void pk_nds_helpers_tick(const PkNdsFieldGame* g, PkNdsHelpers* h, uint32_t (*re
     pk_nds_low_hp_quiet_tick(g, h->lowHpQuiet, read32, write16);
     pk_nds_easy_fishing_tick(g, h->easyFishing, read32, write16);
     pk_nds_field_poison_quiet_tick(g, h->fieldPoisonQuiet, read32, write16);
+    if (g->gen != 5) pk_nds_task_queue_tick(read32, write16);
 }
 
 /** The battle's app is past its battle and on to evolution: its state (OverlayManager +0x14) is 13 or 14 - Platinum's

@@ -4,6 +4,7 @@ import com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_BUSY
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE
+import com.pokedaisy.app.companion.data.BATTLE_INPUT_TARGET_SELECT
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -33,6 +34,33 @@ class BattleButtonsTest {
         buttons.menu = BATTLE_INPUT_ACTION_SELECT
         assertEquals(BattleButtons.Move.TAKE, buttons.sync(BATTLE_INPUT_ACTION_SELECT, true))
         assertTrue(buttons.held)
+    }
+
+    // A double battle's "who does this hit": the companion's own picker on a DS game, the game's touch screen on a 3DS one.
+    @Test fun aDoubleBattlesTargetKeepsThemOnlyWhereTheCompanionPicksIt() {
+        buttons.menu = BATTLE_INPUT_MOVE_SELECT
+        buttons.press(true)
+        assertEquals(BattleButtons.Move.RELEASE, buttons.sync(BATTLE_INPUT_TARGET_SELECT, true))
+        buttons.targets = true
+        buttons.press(true)
+        assertNull(buttons.sync(BATTLE_INPUT_TARGET_SELECT, true))
+        assertTrue(buttons.held)
+        assertEquals(BattleButtons.Move.RELEASE, buttons.sync(BATTLE_INPUT_BUSY, true))
+    }
+
+    // BATTLE VIEW on INFO, or another tab: the game's touch screen comes up for "who does this hit", or nobody sees it.
+    @Test fun theTargetIsTheCompanionsOnlyWithItsButtonsUp() {
+        buttons.targets = true
+        buttons.sync(BATTLE_INPUT_MOVE_SELECT, true)
+        assertFalse(buttons.picksTargets)
+        buttons.menu = BATTLE_INPUT_MOVE_SELECT
+        buttons.sync(BATTLE_INPUT_MOVE_SELECT, true)
+        buttons.menu = BATTLE_INPUT_BUSY   // the frames between the move's tap and the target screen
+        buttons.sync(BATTLE_INPUT_BUSY, true)
+        buttons.sync(BATTLE_INPUT_TARGET_SELECT, true)
+        assertTrue(buttons.picksTargets)
+        buttons.targets = false
+        assertFalse(buttons.picksTargets)
     }
 
     @Test fun sentBackOrTouchedTheyWaitForAPress() {

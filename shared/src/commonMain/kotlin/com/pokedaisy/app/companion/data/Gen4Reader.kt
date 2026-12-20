@@ -183,6 +183,9 @@ data class Gen4Battle(
      * swaps two). pokeplatinum's `partyOrder`, pokeheartgold's `unk_312C`: the same place in both, found headless on HeartGold
      * (a SHIFT to slot 2 turned battler 0's 0 1 2 3 4 5 into 1 0 2 3 4 5). */
     val offPartyOrder: Int = 0x312C,
+    /** BattleContext's move each battler picked (u16s, pokeheartgold's `unk_30B4`): set before a double battle's target screen
+     * asks who it hits ([readGen4TargetScreen]; headless on HeartGold, both Pokémon's turns). */
+    val offChosenMove: Int = 0x30B4,
     /** Whose ball throw the battle runs, null = the CATCH line isn't offered (a hack whose throw isn't checked). */
     val catchFamily: CatchFamily? = null,
     /** BattleContext.totalTurns and .safariCatchStage (the Timer / Quick Balls', the Safari Ball's). */
@@ -240,8 +243,12 @@ data class Gen4ManagedBattle(
     /** Another of its UI objects (manager +0x234): the waiting panel's handler at +0x57C ([readManagedBattleInput]). */
     val offPanels: Int = 0x234,
     val offPanelFn: Int = 0x57C,
+    /** The waiting panel's id (the bag and the party share one; [readManagedBattleInput] reads it for the target screen). */
+    val offPanelId: Int = 0x580,
     /** The panel's Pokemon: the battle object of the one whose command the game is asking for (a double's second on its turn). */
     val offPanelMon: Int = 0x584,
+    /** The panel's entry a Pokémon (12 bytes, the left one's first): the move it picked from bit 8 ([readManagedTargetScreen]). */
+    val offPanelMoves: Int = 0x534,
     /** Whose ball throw this battle runs ([OriginCatchRules]); null = no CATCH line. */
     val catchFamily: CatchFamily? = null,
     /** The turns gone by in the battle (a u32: the Timer and Quick Balls read it through the routine at 0x02230A18). */
@@ -872,9 +879,11 @@ internal class Gen4ThrowMon(val species: Int, val level: Int, val hp: Int, val m
 /**
  * The battle's input state for BATTLE BUTTONS ([BATTLE_INPUT_*]), where [Gen4Battle.offBattleInput] is known: while the
  * controller waits for the player (command 5, SELECTION_SCREEN_INPUT), battler 0's selection step says which panel -
- * battle_controller_player.c's SSI states: 1 / 2 the commands, 3 / 4 the moves, 7 / 8 the bag, 9 / 10 the party
- * (headless on HeartGold: 1, 4, 8, 10) - and the touch screen's panel has to be drawn for a pick to land. Anything
- * else in a battle is BUSY; no battle is NONE.
+ * battle_controller_player.c's SSI states: 1 / 2 the commands, 3 / 4 the moves, 5 / 6 a double battle's target screen,
+ * 7 / 8 the bag, 9 / 10 the party (headless on HeartGold: 1, 4, 6, 8, 10) - and the touch screen's panel has to be drawn
+ * for a pick to land. The target screen draws no panel text, so it's taken as it is (its boxes took a tap 6 frames after
+ * the move's, headless; [com.pokedaisy.app.NdsBattleTaps.selectTarget] waits that long). Anything else in a battle is
+ * BUSY; no battle is NONE.
  */
 fun readGen4BattleInput(r: MemoryReader, b: Gen4Battle): Int = readGen4BattleInputAt(r, b).second
 
@@ -898,6 +907,7 @@ fun readGen4BattleInputAt(r: MemoryReader, b: Gen4Battle): Pair<Int, Int> {
     return battler to when (u8(head, battler)) {
         1, 2 -> if (shown) BATTLE_INPUT_ACTION_SELECT else BATTLE_INPUT_BUSY
         3, 4 -> if (shown) BATTLE_INPUT_MOVE_SELECT else BATTLE_INPUT_BUSY
+        5, 6 -> BATTLE_INPUT_TARGET_SELECT
         7, 8 -> BATTLE_INPUT_BAG_OPEN
         9, 10 -> BATTLE_INPUT_PARTY_OPEN
         else -> BATTLE_INPUT_BUSY
@@ -908,7 +918,9 @@ fun readGen4BattleInputAt(r: MemoryReader, b: Gen4Battle): Pair<Int, Int> {
  * Origin HeartGold's battle panels as [readGen4BattleInput]'s states, by the handler the panel object runs while the
  * touch controller waits (headless, a wild and a trainer battle). Not by the panel's id at +0x580: the bag and the party
  * share one, and on the way back to the commands after a turn it still reads the moves' (then the party's) for a few
- * frames while the commands' handler runs, so a move tapped then would land on the command panel.
+ * frames while the commands' handler runs, so a move tapped then would land on the command panel. A double battle's target
+ * screen keeps the moves' handler with the panel id 5 (the moves' is 2), from the move's tap until a box or CANCEL is
+ * tapped (headless, frame by frame).
  */
 fun readManagedBattleInput(r: MemoryReader, b: Gen4ManagedBattle): Int {
     val mgr = u32(r.readCoreMemory(b.managerPtr, 4), 0)
@@ -920,7 +932,9 @@ fun readManagedBattleInput(r: MemoryReader, b: Gen4ManagedBattle): Int {
     if (u32(r.readCoreMemory(ui + b.offUiHandler, 4), 0) == 0L) return BATTLE_INPUT_BUSY
     return when (u32(r.readCoreMemory(panels + b.offPanelFn, 4), 0)) {
         ORIGIN_COMMANDS_FN -> BATTLE_INPUT_ACTION_SELECT
-        ORIGIN_MOVES_FN -> BATTLE_INPUT_MOVE_SELECT
+        ORIGIN_MOVES_FN ->
+            if (u32(r.readCoreMemory(panels + b.offPanelId, 4), 0) == ORIGIN_TARGET_PANEL) BATTLE_INPUT_TARGET_SELECT
+            else BATTLE_INPUT_MOVE_SELECT
         ORIGIN_BAG_FN -> BATTLE_INPUT_BAG_OPEN
         ORIGIN_PARTY_FN -> BATTLE_INPUT_PARTY_OPEN
         else -> BATTLE_INPUT_BUSY
@@ -933,6 +947,8 @@ const val ORIGIN_COMMANDS_FN = 0x02202445L
 const val ORIGIN_MOVES_FN = 0x02202F4DL
 const val ORIGIN_BAG_FN = 0x02202955L
 const val ORIGIN_PARTY_FN = 0x0220270DL
+/** The panel id ([Gen4ManagedBattle.offPanelId]) while the moves' handler runs a double battle's target screen. */
+private const val ORIGIN_TARGET_PANEL = 5L
 
 /**
  * POKéMON on a DS battle's touch screen: where its party screen shows the Pokémon with [personality] (0 top left, 1 top
