@@ -143,6 +143,10 @@ object NdsArt {
          * one keeps its own powers (a Discord report, 1.7.1-beta.3: a Following Platinum build showed TACKLE 35 and
          * COVET 40, retail's, where the game has 40 and 60). Empty = the app's tables. */
         val movePowers: IntArray = IntArray(0),
+        /** Each move's range in the cart's move records (a Gen 4 cart's, pret's RANGE_* bits; -1 where unread). */
+        val moveRanges: IntArray = IntArray(0),
+        /** Who each move hits in a Gen 5 cart's move records (byte 20, the newer games' numbering; -1 where unread). */
+        val moveTargets: IntArray = IntArray(0),
     ) {
         fun species(id: Int) = species.getOrNull(id)?.takeIf { it.isNotBlank() }
         fun ability(id: Int) = abilities.getOrNull(id)?.trim()?.takeIf { it.isNotEmpty() && id > 0 }
@@ -919,11 +923,13 @@ object NdsArt {
         val moveRecords = Narc(file(f, header, "/extra/new_move_data.narc") ?: return null)
         val moves = HashMap<Int, MoveInfo>()
         val categories = HashMap<Int, Int>()
+        val targets = HashMap<Int, Int>()
         for (id in 1 until moveRecords.size) {
             val m = moveRecords.member(id) ?: continue
             val name = moveNames.getOrNull(id)?.takeIf { it.isNotBlank() } ?: continue
             if (m.size < 4) continue
             moves[id] = MoveInfo(name, u8(m, 0), u8(m, 3))
+            if (m.size > 20) targets[id] = u8(m, 20)
             // Gen 5's order (0 status, 1 physical, 2 special), unlike HeartGold's own records.
             categories[id] = when (u8(m, 2)) { 1 -> 0; 2 -> 1; else -> 2 }
         }
@@ -952,7 +958,7 @@ object NdsArt {
             val e = if (bank == 0xFF) null else encounters?.member(bank)
             if (e != null && e.size >= 2) rates += listOf(map, u8(e, 0), u8(e, 1))
         }
-        OriginHeartGold.Data(types, moves, categories, chart, forms, machines, rates.toIntArray())
+        OriginHeartGold.Data(types, moves, categories, chart, forms, machines, rates.toIntArray(), targets)
     }
 
     /**
@@ -1765,11 +1771,17 @@ object NdsArt {
             fun lines(bank: Int) = msg.member(bank)?.let { Gen5Text.lines(it, russian) }.orEmpty()
             val types = lines(banks.types)
             val items = lines(banks.items); val moves = lines(banks.moves)
+            // Which boxes a double battle's target screen lights ([readGen5TargetScreen]); a hack's own moves in its own records.
+            val targets = runCatching {
+                file(f, header, "/a/0/2/1")?.let { Narc(it) }?.let { narc ->
+                    IntArray(narc.size) { id -> narc.member(id)?.takeIf { it.size > 20 }?.let { u8(it, 20) } ?: -1 }
+                }
+            }.getOrNull() ?: IntArray(0)
             return Names(lines(banks.species), moves, items,
                 lines(banks.places), FIGHTING[types.getOrNull(1)?.trim()?.uppercase()] ?: 'E', gen5 = true, bw2 = sequel,
                 itemTexts = lines(banks.itemText).takeIf { it.size == items.size }.orEmpty(),
                 moveTexts = lines(banks.moveText).takeIf { it.size == moves.size }.orEmpty(), russian = russian,
-                abilities = lines(banks.abilities))
+                abilities = lines(banks.abilities), moveTargets = targets)
         }
         val banks = when {
             code == OriginHeartGold.CODE && OriginHeartGold.matches { off, len -> f.read(off, len) } -> NAMES_ORIGIN
@@ -1789,10 +1801,13 @@ object NdsArt {
             NAMES_ORIGIN -> null
             else -> "/a/0/1/1"
         }
+        val waza = runCatching { wazaPath?.let { path -> file(f, header, path) }?.let { Narc(it) } }.getOrNull()
         val powers = runCatching {
-            wazaPath?.let { path -> file(f, header, path) }?.let { Narc(it) }?.let { narc ->
-                IntArray(narc.size) { id -> narc.member(id)?.takeIf { it.size >= 5 }?.let { u8(it, 3) } ?: -1 }
-            }
+            waza?.let { narc -> IntArray(narc.size) { id -> narc.member(id)?.takeIf { it.size >= 5 }?.let { u8(it, 3) } ?: -1 } }
+        }.getOrNull() ?: IntArray(0)
+        // Each move's range (u16 at +8, pret's RANGE_* bits): which boxes a double battle's target screen lights.
+        val ranges = runCatching {
+            waza?.let { narc -> IntArray(narc.size) { id -> narc.member(id)?.takeIf { it.size >= 10 }?.let { u16(it, 8) } ?: -1 } }
         }.getOrNull() ?: IntArray(0)
         val species = lines(banks.species).let { names ->
             // HG Reloaded's forms have dashes for names: their base species' ([HgReloaded.FORM_TABLE_MEMBER]).
@@ -1807,7 +1822,7 @@ object NdsArt {
             FIGHTING[types.getOrNull(1)?.trim()?.uppercase()] ?: 'E',
             itemTexts = lines(banks.itemText).takeIf { it.size == items.size }.orEmpty(),
             moveTexts = lines(banks.moveText).takeIf { it.size == moves.size }.orEmpty(),
-            abilities = lines(banks.abilities), movePowers = powers)
+            abilities = lines(banks.abilities), movePowers = powers, moveRanges = ranges)
     }
 
     /**

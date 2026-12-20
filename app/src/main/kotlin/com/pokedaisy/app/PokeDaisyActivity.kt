@@ -649,7 +649,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (::engine.isInitialized) engine.battleSelectAction(actionIndex)
         }
         override fun selectMove(moveIndex: Int) {
-            closeCompanionWindow()
+            // A double battle asks who to hit next, on the companion: it stays the player's.
+            if (!(doubles && telemetry.snapshot.value.isDoubleBattle)) closeCompanionWindow()
             n3ds?.let { it.battleTaps.selectMove(moveIndex); return }
             if (::engine.isInitialized) engine.battleSelectMove(moveIndex)
         }
@@ -657,6 +658,13 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             n3ds?.let { it.battleTaps.back(); return }
             if (::engine.isInitialized) engine.battleBack()
         }
+        // Where the DS game's target screen is mapped (NdsBattleTaps.Layout.targets); the GBA and 3DS games' isn't yet.
+        override val doubles get() = n3ds == null && romIsNds && ::engine.isInitialized && engine.dsTargetsMapped
+        override fun selectTarget(box: Int) {
+            closeCompanionWindow()
+            if (::engine.isInitialized) engine.battleDsSelectTarget(box)
+        }
+        override val targetScreen get() = if (doubles) telemetry.targetScreen() else null
         override val canSwitch get() = n3ds?.canSwitch ?: (::engine.isInitialized && (engine.battleSwitchAddrs != null || dsSwitchWorks()))
         override val lastBall get() = if (::engine.isInitialized) engine.playback.lastBall?.current else null
         override fun throwBall() { if (::engine.isInitialized) engine.playback.lastBall?.throwBall() }
@@ -1709,8 +1717,11 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         return com.pokedaisy.app.companion.data.gen5ConfigFor(game)?.battle?.takeIf { it.offView != 0 }
     }
 
+    /** A single battle's alone: a double's party screen has two sides, so gen4SwitchSlot / gen5SwitchSlot pick nothing there and
+     * the game's own screen is the one to use (offered, the companion's list did nothing and hid it after a faint). */
     private fun dsSwitchWorks(): Boolean =
-        romIsNds && ::engine.isInitialized && engine.dsSwitchMapped && (dsSwitchBattle() != null || dsSwitchBattle5() != null)
+        romIsNds && ::engine.isInitialized && engine.dsSwitchMapped && !telemetry.snapshot.value.isDoubleBattle &&
+            (dsSwitchBattle() != null || dsSwitchBattle5() != null)
 
     /** INSTANT TEXT and REUSABLE TMS on a DS game: the Gen 4 carts (DsInstantText / DsReusableTms: code of ours, written
      * through the core's pk_nds_code_write, on every DS core). */
@@ -4914,7 +4925,9 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         // battle state as the emu thread reads it now: the snapshot's lags a sample behind, and a bag / party the
         // companion steers would read as a prompt (and take the display for the hold) until it caught up.
         val prompt = romIsNds && ::engine.isInitialized && engine.dsTouchWanted.value &&
-            DsBottomBattle.asksOnTouchScreen(engine.fieldState, engine.battleInputState)
+            DsBottomBattle.asksOnTouchScreen(engine.fieldState, engine.battleInputState,
+                // (One screen held upright doesn't say which pane is up.)
+                picksTargets = if (host != null) battleButtons.picksTargets else battleInput.doubles)
         val nowMs = android.os.SystemClock.elapsedRealtime()
         val alone = romIsNds && ::engine.isInitialized && dsBottomBattle.onlyOnTouchScreen(engine.fieldState, nowMs)
         val wanted = dsBottomBattle.wantsTouchScreen(up, prompt || alone, nowMs)
@@ -6913,6 +6926,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
         else telemetry.snapshot.value.battleInputState
 
     private fun syncBattleButtons(input: Int) {
+        battleButtons.targets = battleInput.doubles
         when (battleButtons.sync(input, battleButtonsReach())) {
             com.pokedaisy.app.companion.BattleButtons.Move.TAKE -> setBottomFocus(true)
             com.pokedaisy.app.companion.BattleButtons.Move.RELEASE -> setBottomFocus(false, keepScreen = true)
