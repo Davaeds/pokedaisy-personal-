@@ -121,3 +121,23 @@ test('the API has an answer per feature for every game on every device that play
   assert.equal(api.devices.find((d) => d.id === 'windows').url, 'https://pokedaisy.com/compatibility/?on=windows');
   assert.ok(!/ghost gr[ae]y|recharged/i.test(JSON.stringify(api))); // never a game blocked at its maker's request
 });
+
+test("the app's own table (INFO's WHAT WORKS HERE) gives the website's answers", () => {
+  const gen = readFileSync(new URL('../../shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/SupportGen.kt', import.meta.url), 'utf8');
+  const features = [...gen.matchAll(/SupportFeature\("([\w-]+)", tk\(".*?"\), "(\w{4})", "(\w{4})"/g)].map(([, id, android, ios]) => ({ id, android, ios }));
+  const games = new Map([...gen.matchAll(/SupportGame\("((?:[^"\\]|\\.)+)", (\d), "(\w+)"\)/g)].map(([, name, system, has]) => [name, { system: +system, has }]));
+  assert.deepEqual([...games.keys()].sort(), all.games.map((g) => g.name).sort());
+  // The app's: the device's letter with the game's, as Support.kt's whatWorks puts them together.
+  const app = (here, has) => (here === 'a' || has === 'a' ? 'a' : here === 'n' || has === 'n' ? 'n' : has === 'v' ? 'v' : here === 'p' || 'pm'.includes(has) ? 'p' : 'y');
+  for (const g of all.games) {
+    const { system, has } = games.get(g.name);
+    for (const id of ['android', 'ios']) {
+      const d = all.devices.find((x) => x.id === id);
+      if (!d.plays[g.system]) continue;
+      for (const f of all.features) {
+        const i = features.findIndex((x) => x.id === f.id);
+        assert.equal(app(features[i][id][system], has[i]), answer(all, f, d, { game: g }).state, `${g.name}, ${id}: ${f.id}`);
+      }
+    }
+  }
+});

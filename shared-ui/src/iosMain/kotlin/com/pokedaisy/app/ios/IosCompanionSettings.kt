@@ -128,6 +128,8 @@ internal class IosCompanionSettings(
         com.pokedaisy.app.companion.PrefsCompanionSettings(prefs,
             languageRomCode = { romCode }, allowDisableResume = onDisableResume),
 ) : CompanionSettings, com.pokedaisy.app.companion.StoredCompanionSettings by stored {
+    override val supportDevice get() = com.pokedaisy.app.companion.data.SupportDevice.IOS
+
     init {
         if (romPath != null) IosDiagnostics.gameStarted(romPath, romCode, nds)
     }

@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""What works where: support/*.toml, checked against the code, written as website/src/data/support.json.
+"""What works where: support/, checked against the code, written as website/src/data/support.json, the lists of games
+(README, docs/ROM_FEATURES.md, the manual: support_games.py) and the app's own table (SupportGen.kt: INFO, N/A rows).
 
-    python3 scripts/gen_support.py            # write the JSON (after the checks)
+    python3 scripts/gen_support.py            # write them (after the checks)
     python3 scripts/gen_support.py --check    # fail on a wrong or stale answer (make gen-check, CI)
     python3 scripts/gen_support.py --open     # the games nobody has tried on a build, and the cells nothing checks
 
-support/README.md says how the two files are written. The checks, each naming what to change:
+support/README.md says how the tables are written. The checks, each naming what to change:
   - the tables are well formed, every build a feature's systems need has an answer, manual links point at a heading;
   - a build's code says the same as its answer where the feature names a flag (iOS's overrides, the C cores' host.*,
     the DS and 3DS cores' shell.has*);
   - every row of SETTINGS' groups and every NewFeatures id belongs to a feature, or is listed as not being one;
-  - every column of docs/ROM_FEATURES.md has a feature, and every row all its cells;
+  - every game of support/games/ answers every tab and column, and every column has a feature;
   - every DOWNLOAD card has a device;
   - every GBA / Game Boy game of compat.json the C cores don't know is a [[limit]], and the DS carts match theirs.
 It proves a feature is wired, not that it plays right, and it reads no ROM.
@@ -22,9 +23,13 @@ import tomllib
 import unicodedata
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import support_games  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "website/src/data/support.json"
 MANUAL = ROOT / "docs/manual/what-works.md"
+APP = ROOT / "shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/SupportGen.kt"
 KOTLIN = ROOT / "shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion"
 VERSION = re.compile(r"^\d+\.\d+\.\d+(\.\d+)?$")
 STATES = {"none", "basic", "unchecked"}
@@ -168,33 +173,28 @@ def check_names(features, others):
 
 def check_game_rules(features):
     """A tab README's table has, no game in two of a feature's lists."""
-    tabs = json.loads(read("website/src/data/compat.json"))["matrix"]["columns"]
     for f in features:
-        if "tab" in f and f["tab"] not in tabs:
-            bad(f"features.toml: {f['id']}", f"no tab {f['tab']} in README's Supported games ({', '.join(tabs)})")
+        if "tab" in f and f["tab"] not in support_games.TABS:
+            bad(f"features.toml: {f['id']}", f"no tab {f['tab']} in support/games/ ({', '.join(support_games.TABS)})")
         if f.get("others", "no") not in ("varies", "no", "yes"):
             bad(f"features.toml: {f['id']}", 'others is "varies", "no" or "yes"')
         if "others" not in f and {"games", "some", "without"} & set(f):
             bad(f"features.toml: {f['id']}", "games, some and without go with others")
 
 
-def check_games(features):
-    """docs/ROM_FEATURES.md: every row has all its cells, every column a feature."""
-    lines = read("docs/ROM_FEATURES.md").split("\n")
-    head = next(i for i, line in enumerate(lines) if re.match(r"^\|\s*Game\s*\|\s*Version\s*\|", line))
-    cells = lambda line: [c.strip() for c in line.strip().strip("|").split("|")]
-    columns = cells(lines[head])[2:]
-    for i in range(head + 2, len(lines)):
-        if not lines[i].startswith("|"):
-            break
-        row = cells(lines[i])
-        if len(row) != len(columns) + 2 or "" in row:
-            bad(f"docs/ROM_FEATURES.md:{i + 1}", f"{row[0]} has {len(row) - 2} cells for {len(columns)} features")
+def check_games(features, games):
+    """support/games/: every game complete, every column a feature, the official ones as the website has them."""
+    support_games.check(games, bad, read("docs/ROM_FEATURES.md"))
     used = {f["column"] for f in features if "column" in f}
-    for c in set(columns) - used:
-        bad("features.toml", f'no feature has column = "{c}" (docs/ROM_FEATURES.md)')
-    for c in used - set(columns):
-        bad("features.toml", f'docs/ROM_FEATURES.md has no column "{c}"')
+    for c in set(support_games.COLUMNS) - used:
+        bad("features.toml", f'no feature has column = "{c}" (scripts/support_games.py\'s COLUMNS)')
+    for c in used - set(support_games.COLUMNS):
+        bad("features.toml", f'there is no column "{c}" in support/games/')
+    js = read("website/src/lib/gameRows.js")
+    site = {a or b for a, b in re.findall(r"""'([^']+)'|"([^"]+)\"""", js[js.index("OFFICIAL = ["):js.index("OFFICIAL_PREFIXES")])}
+    here = {g["name"] for g in games if g.get("official") and not g["name"].startswith("Mystery Dungeon: ")}
+    for name in site ^ here:
+        bad("games/", f"{name}: official here and in website/src/lib/gameRows.js, or in neither")
 
 
 def check_manual(features, devices):
@@ -278,6 +278,10 @@ def load():
         platforms = tomllib.load(f)
     with open(ROOT / "support/features.toml", "rb") as f:
         features = tomllib.load(f)
+    features["game"] = []
+    for name in support_games.FILES:
+        with open(ROOT / f"support/games/{name}.toml", "rb") as f:
+            features["game"] += [{"file": name} | g for g in tomllib.load(f)["game"]]
     return platforms, features
 
 
@@ -285,13 +289,12 @@ def version(v):
     return tuple(int(x) for x in v.split(".")) if v[0].isdigit() else (0,)
 
 
-def expand(where, names, families):
-    """A list of games with its families spelled out, each a name README's table has."""
+def expand(where, names, families, known):
+    """A list of games with its families spelled out, each a name support/games/ has."""
     out = [g for n in names for g in families.get(n, [n])]
-    known = {re.sub(r"\s*\((GB|GBC|DS|3DS)(,[^()]*)?\)$", "", r["game"]) for r in json.loads(read("website/src/data/compat.json"))["matrix"]["rows"]}
     for g in out:
         if g not in known:
-            bad(where, f"no game {g} in README's Supported games")
+            bad(where, f"no game {g} in support/games/")
     for g in sorted({g for g in out if out.count(g) > 1}):
         bad(where, f"{g} twice")
     return out
@@ -309,6 +312,7 @@ def build_json(platforms, table):
         for s, b in d["plays"].items():
             if b not in builds or s not in builds[b]["systems"]:
                 bad(f"platforms.toml: {name}", f"plays {s} on {b}, which doesn't")
+    known = {g["name"] for g in table["game"] if g.get("tabs")}
     out = []
     for f in features:
         where = f"features.toml: {f['id']}"
@@ -353,7 +357,7 @@ def build_json(platforms, table):
             if cells:
                 on[name] = cells
         out.append({k: f[k] for k in ("id", "group", "label", "says", "systems", "manual", "column", "needs", "tab", "others") if k in f} |
-                   {k: expand(where, f[k], platforms["families"]) for k in ("games", "some", "without") if k in f} | {"on": on})
+                   {k: expand(where, f[k], platforms["families"], known) for k in ("games", "some", "without") if k in f} | {"on": on})
 
     for i in set(platforms["ds-companion"]["keeps"]) - set(ids):
         bad("platforms.toml: ds-companion", f"keeps {i}, which is no feature")
@@ -436,13 +440,69 @@ def manual_page(data):
     return PAGE.format(count=len(data["devices"]), table="\n".join(rows), missing="\n\n".join(parts))
 
 
+# ---- the app's table ---------------------------------------------------------------------------------------------------
+
+LETTER = {"yes": "y", "part": "p", "no": "n", "na": "a"}
+
+
+def in_game(f, game):
+    """What [f] needs of a game, a letter: y has it, p partly, m in some versions only, v depends (nothing says more), n no,
+    a doesn't apply. website/src/lib/support.js' inGame, with its merged p told apart (m); support.test.js compares them."""
+    if "needs" in f:
+        return "y"
+    name = f.get("tab") or f.get("column")
+    if not name:
+        for key, letter in (("games", "y"), ("some", "p"), ("without", "n")):
+            if game["name"] in f.get(key, []):
+                return letter
+        return {"varies": "v", "yes": "y", "no": "n"}[f["others"]]
+    rows = game.get("tabs" if "tab" in f else "features", [])
+    got = {LETTER[mark] for r in rows for mark in LETTER for x in r.get(mark, []) if support_games.cell(x)[0] == name} - {"a"}
+    if len(got) < 2:
+        return got.pop() if got else "a" if rows else "n"
+    return "m" if "n" in got else "p"
+
+
+def kotlin(data, table):
+    """SupportGen.kt: the answers for the devices the app itself runs on, and the names the website knows its titles by."""
+    q = lambda s: json.dumps(s, ensure_ascii=False).replace("$", "\\$")
+    systems = [s["id"] for s in data["systems"]]
+    labels = {f["id"]: f.get("labels", []) for f in table["feature"]}
+
+    def on(f, devices):
+        return "".join("a" if s not in f["systems"] else max(
+            (LETTER[f["on"][d][s]["state"]] for d in devices if s in f["on"].get(d, {})), key="npy".index, default="n") for s in systems)
+    js = read("website/src/lib/support.js")
+    part = lambda start: js[js.index(start):js.index("\n]" if start.endswith("[") else "\n}", js.index(start))]
+    strings = lambda text: [a or b for a, b in re.findall(r"""'([^']*)'|"([^"]*)\"""", text)]
+    pairs = lambda start: [(a or b or c, d or e) for a, b, c, d, e in
+                           re.findall(r"""(?:'([^']+)'|"([^"]+)"|\b(\w+)): (?:'([^']+)'|"([^"]+)")""", part(start))]
+    gb = [strings(line) for line in part("const GB_TITLES = [").split("\n")[1:]]
+    out = ["package com.pokedaisy.app.companion.data", "", "import com.pokedaisy.app.companion.i18n.tk", "",
+           "// By scripts/gen_support.py from support/*.toml (and website/src/lib/support.js' names): don't edit.", "",
+           "internal val SUPPORT_FEATURES: List<SupportFeature> by lazy { listOf("]
+    everywhere = [d["id"] for d in data["devices"]]
+    for f in data["features"]:
+        mine = "".join(f", {q(x)}" for x in labels[f["id"]])
+        out.append(f'    SupportFeature({q(f["id"])}, tk({q(f["label"])}), "{on(f, ["android"])}", "{on(f, ["ios"])}", "{on(f, everywhere)}"{mine}),')
+    out += [") }", "", "internal val SUPPORT_GAMES: List<SupportGame> by lazy { listOf("]
+    for g in table["game"]:
+        if g.get("tabs"):
+            system = {"GB": "gb", "GBC": "gb"}.get(g.get("system"), g.get("system", "GBA").lower())
+            out.append(f'    SupportGame({q(g["name"])}, {systems.index(system)}, "{"".join(in_game(f, g) for f in data["features"])}"),')
+    out += [") }", ""]
+    for name, found in (("SUPPORT_TITLES", pairs("const TITLE_OF = {") + [(t, row[0]) for row in gb for t in row[1:]]), ("SUPPORT_CODES", pairs("export const CODES = {"))):
+        out += [f"internal val {name}: Map<String, String> by lazy {{ mapOf("] + [f"    {q(a)} to {q(b)}," for a, b in found if a != b] + [") }", ""]
+    return "\n".join(out)
+
+
 def main():
     platforms, table = load()
     features, builds = table["feature"], platforms["build"]
     data = build_json(platforms, table)
     compared = check_flags(features, builds)
     check_names(features, table["not-feature"])
-    check_games(features)
+    check_games(features, table["game"])
     check_game_rules(features)
     check_manual(features, platforms["device"])
     compat = json.loads(read("website/src/data/compat.json"))
@@ -452,6 +512,8 @@ def main():
     written = {OUT: json.dumps(data, ensure_ascii=False, indent=1) + "\n"}
     if not problems: # an incomplete table has cells missing
         written[MANUAL] = manual_page(data)
+        written[APP] = kotlin(data, table)
+        written |= {ROOT / p: text for p, text in support_games.written(table["game"], read, bad).items()}
 
     if "--open" in sys.argv:
         for x in platforms["limit"]:

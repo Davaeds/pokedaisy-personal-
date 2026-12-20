@@ -343,7 +343,6 @@
 "the GBA games the companion reads." to Tr(fr = "les jeux GBA que le compagnon lit.", de = "die GBA-Spiele, die der Begleiter liest.", it = "i giochi GBA che il compagno legge.", es = "los juegos de GBA que lee el compañero.", br = "os jogos de GBA que o companheiro lê.", pt = "os jogos de GBA que o companheiro lê."),
 "%d of %d places used." to Tr(fr = "%d places sur %d utilisées.", de = "%d von %d Plätzen belegt.", it = "%d posti usati su %d.", es = "%d de %d huecos usados.", br = "%d de %d lugares usados.", pt = "%d de %d lugares usados."),
 "%d TABS" to Tr(fr = "%d ONGLETS", de = "%d REITER", it = "%d SCHEDE", es = "%d PESTAÑAS", br = "%d ABAS", pt = "%d SEPARADORES"),
-"TRAINER CARD" to Tr(fr = "CARTE DRESSEUR", de = "TRAINERPASS", it = "SCHEDA ALLENATORE", es = "FICHA DE ENTRENADOR", br = "CARTÃO DE TREINADOR", pt = "CARTÃO DE TREINADOR"),
 "QUICK MENU BUTTON" to Tr(fr = "BOUTON MENU RAPIDE", de = "SCHNELLMENÜ-TASTE", it = "TASTO MENU RAPIDO", es = "BOTÓN MENÚ RÁPIDO", br = "BOTÃO MENU RÁPIDO", pt = "BOTÃO MENU RÁPIDO"),
 "HUD CURSOR BUTTON" to Tr(fr = "BOUTON CURSEUR HUD", de = "HUD-CURSOR-TASTE", it = "TASTO CURSORE HUD", es = "BOTÓN CURSOR HUD", br = "BOTÃO CURSOR HUD", pt = "BOTÃO CURSOR HUD"),
 "RESET SETTINGS" to Tr(fr = "RÉINITIALISER", de = "EINSTELLUNGEN ZURÜCKSETZEN", it = "RIPRISTINA IMPOSTAZIONI", es = "RESTABLECER AJUSTES", br = "REDEFINIR AJUSTES", pt = "REPOR DEFINIÇÕES"),

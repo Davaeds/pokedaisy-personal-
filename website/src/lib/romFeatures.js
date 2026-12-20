@@ -78,16 +78,16 @@ export function parseRomFeatures(md, strict = false) {
 }
 
 /**
- * The doc's rows for a games-table name (compat.json's matrix): the same name, but where the two split games
- * differently. test/romFeatures.test.js checks every game has rows and every row is someone's.
+ * The doc's rows for a games-table name (compat.json's matrix): the same name, since both tables are written from
+ * support/games/. Up to the 1.7.2 betas they were written apart and split some games differently, and the site is
+ * built from a release's own files (build_site.sh): those names, until no release older than 1.7.3 is the newest.
  */
 const ALIASES = {
   Ruby: ['Ruby / Sapphire'],
   Sapphire: ['Ruby / Sapphire'],
   'FireRed / Emerald, randomized': ['FireRed, randomized (UPR ZX 4.6.1)', 'Emerald, randomized (UPR ZX 4.6.1)'],
-  Quetzal: ['Quetzal', 'Quetzal, Moemon Quetzal'],
+  Quetzal: ['Quetzal, Moemon Quetzal'],
   'Moemon Quetzal': ['Quetzal, Moemon Quetzal'],
-  // README names Hasep with what it is, ROM_FEATURES.md keeps it short.
   'Hasep (Heart and Soul fork)': ['Hasep'],
   'Sacred Gold (DS)': ['Sacred Gold (DS), Storm Silver (DS)'],
   'Storm Silver (DS)': ['Sacred Gold (DS), Storm Silver (DS)'],
@@ -101,7 +101,7 @@ const ALIASES = {
 export const UNLISTED = ['Unknown FireRed / Emerald hacks edited in place'];
 
 export function rowsFor(table, matrixGame) {
-  const names = ALIASES[matrixGame] ?? [matrixGame];
+  const names = [matrixGame, ...(ALIASES[matrixGame] ?? [])];
   return table.rows.filter((r) => names.includes(r.game));
 }
 
