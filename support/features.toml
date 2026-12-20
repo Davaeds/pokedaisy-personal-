@@ -282,7 +282,8 @@ manual = "nuzlocke.md"
 labels = ["NUZLOCKE"]
 new = ["NUZLOCKE", "IOS_NUZLOCKE"]
 flag = { app = "nuzlockeSupported", core = "nuzlockeSupported" }
-needs = "companion"
+without = ["Emerald Rogue"]
+others = "yes"
 [feature.on]
 android = "yes"
 ios = "1.7.0"
@@ -1967,7 +1968,9 @@ label = "SAVE EDITOR"
 says = "Edit a save within the game's own rules, backed up first."
 systems = ["gba", "ds"]
 manual = "save-trade.md#save-editor"
-needs = "nothing"
+games = ["gba", "Diamond / Pearl", "gen4", "gen5", "editor-hacks"]
+some = ["SoulGold", "Wishes of Tomorrow"]
+others = "no"
 new = ["SAVE_EDITOR_PLUS", "SAVE_EDITOR_GEN5", "SAVE_EDITOR_DP", "IOS_SAVE_EDITOR", "IOS_DS_SAVE_TOOLS"]
 [feature.on]
 android = "yes"
@@ -1985,7 +1988,9 @@ label = "TRADE SAVES"
 says = "Trade between two of your own saves."
 systems = ["gba", "ds"]
 manual = "save-trade.md#trade-between-saves"
-needs = "nothing"
+games = ["gba", "Diamond / Pearl", "gen4", "gen5", "editor-hacks"]
+some = ["SoulGold", "Wishes of Tomorrow"]
+others = "no"
 new = ["SAVE_TRADE", "TRADE_BACK", "IOS_SAVE_TRADE"]
 [feature.on]
 android = "yes"
@@ -2003,7 +2008,9 @@ label = "MISSING"
 says = "What your Pokédex still lacks, and which of your saves has it."
 systems = ["gba", "ds"]
 manual = "save-trade.md#trainer-pokédex-and-event-tickets"
-needs = "nothing"
+games = ["gba", "Diamond / Pearl", "gen4", "gen5", "editor-hacks"]
+some = ["SoulGold", "Wishes of Tomorrow"]
+others = "no"
 new = ["SAVE_MISSING"]
 [feature.on]
 android = "1.6.0"
@@ -2021,7 +2028,9 @@ label = "COLLECTION"
 says = "Every Pokémon in every save, in one list."
 systems = ["gba", "ds"]
 manual = "save-trade.md#collection"
-needs = "nothing"
+games = ["gba", "Diamond / Pearl", "gen4", "gen5", "editor-hacks"]
+some = ["SoulGold", "Wishes of Tomorrow"]
+others = "no"
 new = ["SAVE_COLLECTION", "IOS_SAVE_COLLECTION"]
 [feature.on]
 android = "1.6.0"
@@ -2039,7 +2048,8 @@ label = "PAL PARK"
 says = "GBA Pokémon into a Gen 4 save."
 systems = ["ds"]
 manual = "save-trade.md#pal-park"
-needs = "nothing"
+games = ["Diamond / Pearl", "gen4"]
+others = "no"
 new = ["PAL_PARK", "IOS_PAL_PARK"]
 [feature.on]
 android = "1.6.0"
@@ -2054,7 +2064,8 @@ label = "POKé TRANSFER"
 says = "Gen 4 Pokémon into Black and White."
 systems = ["ds"]
 manual = "save-trade.md#transfer-to-black-and-white"
-needs = "nothing"
+games = ["Diamond / Pearl", "gen4", "gen5"]
+others = "no"
 new = ["POKE_TRANSFER", "IOS_POKE_TRANSFER"]
 [feature.on]
 android = "1.6.0"
@@ -2104,7 +2115,8 @@ label = "RANDOMIZE"
 says = "Shuffle a game: wild Pokémon, trainers, items."
 systems = ["gb", "gba", "ds"]
 manual = "library.md#randomize-a-game"
-needs = "nothing"
+games = ["gen1", "gen2", "FireRed", "LeafGreen", "Emerald", "Ruby", "Sapphire", "gen4", "gen5"]
+others = "no"
 new = ["RANDOMIZER"]
 [feature.on]
 android = "1.7.1"

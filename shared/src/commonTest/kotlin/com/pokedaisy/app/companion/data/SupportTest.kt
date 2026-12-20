@@ -1,6 +1,7 @@
 package com.pokedaisy.app.companion.data
 
 import com.pokedaisy.app.GameTitleCatalog
+import com.pokedaisy.app.companion.data.save.Gen3SaveReader
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -26,6 +27,21 @@ class SupportTest {
         for ((sha1, title) in GameTitleCatalog.BY_SHA1) if (BlockedGames.forSha1(sha1) != null) assertNull(Support.game(title), title)
     }
 
+    /** The save tools read the hacks [Gen3SaveReader] knows, no others: platforms.toml's editor-hacks. */
+    @Test fun saveToolsReadTheEditorsGames() {
+        val hacks = GameTitleCatalog.BY_SHA1.filterKeys { !GameTitleCatalog.isRetail(it) && BlockedGames.forSha1(it) == null }
+            .entries.groupBy({ Support.game(it.value) }) { it.key }
+        for (id in listOf("save-editor", "trade-saves", "missing", "collection")) {
+            val i = SUPPORT_FEATURES.indexOfFirst { it.id == id }
+            for ((game, shas) in hacks) {
+                if (game == null || game.system != 1) continue
+                // Emerald with two fixes opens as Emerald, not by its hash.
+                val read = game.name.startsWith("Emerald, ") || shas.any { it in Gen3SaveReader.hackSha1s }
+                assertEquals(read, game.has[i] in "yp", "$id, ${game.name}")
+            }
+        }
+    }
+
     @Test fun featuresStandWhereTheyDo() {
         val android = assertNotNull(Support.whatWorks("Pokémon FireRed", null, SupportDevice.ANDROID))
         assertTrue("PARTY" in android.works)
@@ -47,5 +63,9 @@ class SupportTest {
         assertEquals("Not in 3DS games", why("INSTANT TEXT", GameKind.POKEMON_X, "Pokémon X"))
         assertEquals("Not on this device yet", why("QUICK HATCH", GameKind.PLATINUM, "Pokémon Platinum", SupportDevice.IOS))
         assertNull(why("NO SUCH ROW", GameKind.RED, null))
+        // On the title screen FLY STYLE is N/A in games that have it: no reason until the save is read.
+        assertNull(Support.whyNot("FLY STYLE", GameKind.EMERALD, "Pokémon Emerald", SupportDevice.ANDROID, starting = true))
+        assertEquals("Not in this game yet", Support.whyNot("WILD PIN", GameKind.UNBOUND, "Pokémon Unbound", SupportDevice.ANDROID, starting = true))
+        assertEquals("Not in this game yet", why("NUZLOCKE", GameKind.EMERALD_ROGUE, "Pokémon Emerald Rogue"))
     }
 }

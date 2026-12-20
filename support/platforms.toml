@@ -18,6 +18,15 @@ gba = ["FireRed", "LeafGreen", "Emerald", "Ruby", "Sapphire", "FireRed / Emerald
 gen4 = ["Platinum", "HeartGold", "SoulSilver"]
 gen5 = ["Black", "White", "Black 2", "White 2"]
 3ds = ["X / Y", "Omega Ruby / Alpha Sapphire", "Sun / Moon", "Ultra Sun / Ultra Moon"]
+# The ROM hacks whose saves the save editor reads (Gen3SaveReader's HACKS, NdsArt.readSaveTables; SupportTest compares the GBA ones):
+# save-trade.md's "ROM hacks".
+editor-hacks = [
+  "Unbound", "Radical Red", "Gaia", "Heart and Soul", "Amethyst", "Orange Islands", "Ultra Violet", "FireRed Rocket Edition", "Ash Gray",
+  "Let's Go Pikachu / Eevee", "Clover", "Elysium (Part A)", "Elysium (Part B)", "Sword and Shield Ultimate Plus", "GS Chronicles",
+  "Emerald Kaizo", "Emerald Legacy", "Lazarus", "Emerald Seaglass", "Too Many Types 2", "Glazed", "Dreamstone Mysteries",
+  "Origin HeartGold", "Heartfelt Gold", "Sacred Gold", "Storm Silver", "Renegade Platinum", "Blaze Black", "Volt White",
+  "Blaze Black 2 Redux", "Volt White 2 Redux",
+]
 
 # ---- builds ----------------------------------------------------------------------------------------------------------
 # [source]: the files gen_support.py reads the build's support flags from.
