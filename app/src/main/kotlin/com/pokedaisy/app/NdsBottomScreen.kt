@@ -479,11 +479,13 @@ class DsBottomBattle {
         /**
          * A battle prompt only the game's touch screen can answer (a YES / NO such as "Make it forget another move?",
          * the forget-a-move list, "Use next Pokémon?"), from the field read's bits. A bag or party already counts through
-         * the battle input state, and the commands / moves are the battle buttons' own.
+         * the battle input state, and the commands / moves are the battle buttons' own - as a double battle's "who does
+         * this hit" is where the companion picks it ([picksTargets]: BattleInput.doubles).
          */
-        fun asksOnTouchScreen(fieldState: Int, input: Int): Boolean =
+        fun asksOnTouchScreen(fieldState: Int, input: Int, picksTargets: Boolean = false): Boolean =
             fieldState and GameField.BATTLE != 0 && fieldState and GameField.TOUCH != 0 &&
                 fieldState and GameField.TOUCH_BATTLE_MENU == 0 &&
-                input != BATTLE_INPUT_BAG_OPEN && input != BATTLE_INPUT_PARTY_OPEN
+                input != BATTLE_INPUT_BAG_OPEN && input != BATTLE_INPUT_PARTY_OPEN &&
+                !(picksTargets && input == com.pokedaisy.app.companion.data.BATTLE_INPUT_TARGET_SELECT)
     }
 }

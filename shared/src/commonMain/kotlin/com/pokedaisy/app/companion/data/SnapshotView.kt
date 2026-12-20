@@ -267,6 +267,8 @@ data class SnapshotView(
     val frameCounter: Long = 0,
     val inBattle: Boolean = false,
     val isDoubleBattle: Boolean = false,
+    /** [Telemetry.unmappedDouble]: the battle buttons leave this one to the game. */
+    val unmappedDouble: Boolean = false,
     val facingDirection: String = "",
     val x: Int = 0,
     val y: Int = 0,
@@ -728,6 +730,7 @@ fun buildSnapshotView(t: Telemetry): SnapshotView {
         frameCounter = t.frameCounter,
         inBattle = t.inBattle,
         isDoubleBattle = t.isDoubleBattle,
+        unmappedDouble = t.unmappedDouble,
         facingDirection = directionNames[t.facingDirection] ?: "",
         x = t.x,
         y = t.y,
