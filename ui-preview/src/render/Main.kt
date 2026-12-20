@@ -674,6 +674,9 @@ fun companion(
     fly: com.pokedaisy.app.companion.FlyAction? = null,
     /** The game's buttons on the companion (L2 / R2 in SETTINGS). */
     keys: com.pokedaisy.app.companion.ui.CompanionKeys? = null,
+    /** A DS game's double battles have the battle buttons ([BattleInput.doubles]), with this target screen up. */
+    doubles: Boolean = false,
+    target: (() -> com.pokedaisy.app.companion.data.TargetScreen?)? = null,
     snap: () -> SnapshotView = ::snapshot,
 ): () -> (@Composable () -> Unit) = {
     previewCapture = com.pokedaisy.app.companion.KeyCapture()
@@ -684,7 +687,7 @@ fun companion(
     val back = com.pokedaisy.app.companion.ui.CompanionBack().also { previewBack = it }
     val content: @Composable () -> Unit = {
         CompanionScreen(
-            sv, FakeSlots(), FakeSettings(hints, initialTabs = barTabs, oneTap = oneTap, expandOffer = expandOffer, expand = expand, battleFocus = battleFocus, coop = coop, coopPairList = coopPairList, lock = lock, style = style, dsperate = dsperate, n3ds = n3ds), FakeBattleInput(busy), initialTab = tab,
+            sv, FakeSlots(), FakeSettings(hints, initialTabs = barTabs, oneTap = oneTap, expandOffer = expandOffer, expand = expand, battleFocus = battleFocus, coop = coop, coopPairList = coopPairList, lock = lock, style = style, dsperate = dsperate, n3ds = n3ds), FakeBattleInput(busy, doubles, target), initialTab = tab,
             initialMonIndex = mon, initialCardBack = cardBack, back = back, keys = keys, initialSettingsRow = settingsRow, itemUse = if (items) PreviewItemUse(sv.party, bagFull, partyStorage, pcItems) else null, fly = fly,
             quickActions = PreviewQuick(),
         )
@@ -812,7 +815,12 @@ class PreviewItemUse(private val party: List<MonView>, private val bagFull: Bool
 /** LAST BALL's button in the battle shots that ask for it ($g-battle-last-ball): the preview bag's first ball. */
 var previewLastBall: com.pokedaisy.app.companion.data.ItemView? = null
 
-class FakeBattleInput(override val busy: Boolean) : BattleInput {
+class FakeBattleInput(
+    override val busy: Boolean,
+    override val doubles: Boolean = false,
+    private val target: (() -> com.pokedaisy.app.companion.data.TargetScreen?)? = null,
+) : BattleInput {
+    override val targetScreen get() = target?.invoke()
     override val lastBall get() = previewLastBall
     override fun selectAction(actionIndex: Int) {}
     override fun selectMove(moveIndex: Int) {}
@@ -2274,15 +2282,29 @@ fun pmdSnapshot(fixture: String): SnapshotView {
     return com.pokedaisy.app.companion.data.buildSnapshotView(t).copy(connected = true, game = activeGame)
 }
 
-/** A DS game's real snapshot (-PndsFixture): the fixture's main RAM read the way the app reads it. */
-fun ndsSnapshot(): SnapshotView {
+/** The DS fixture's main RAM (-PndsFixture). */
+private fun ndsReader(): com.pokedaisy.app.companion.data.MemoryReader {
     val main = ramFixtures.resolve("${System.getProperty("ndsFixture")}/mainram.bin").readBytes()
-    val reader = object : com.pokedaisy.app.companion.data.MemoryReader {
+    return object : com.pokedaisy.app.companion.data.MemoryReader {
         override fun readCoreMemory(addr: Long, size: Int): ByteArray {
             val o = (addr - 0x02000000L).toInt()
             return if (o < 0 || o + size > main.size) ByteArray(size) else main.copyOfRange(o, o + size)
         }
     }
+}
+
+/** The fixture's double battle target screen, read as the Poller reads it (null when it isn't up). */
+fun ndsTargetScreen(): com.pokedaisy.app.companion.data.TargetScreen? {
+    val cfg = com.pokedaisy.app.companion.data.gen4ConfigFor(activeGame) ?: return null
+    val r = ndsReader()
+    return if (com.pokedaisy.app.companion.data.originHeartGold) cfg.managedBattle?.let {
+        com.pokedaisy.app.companion.data.readManagedTargetScreen(r, it, com.pokedaisy.app.companion.data.OriginHeartGold.data?.moveTargets.orEmpty())
+    } else cfg.battle?.let { com.pokedaisy.app.companion.data.readGen4TargetScreen(r, it, com.pokedaisy.app.companion.data.NdsArt.names?.moveRanges ?: IntArray(0)) }
+}
+
+/** A DS game's real snapshot (-PndsFixture): the fixture's main RAM read the way the app reads it. */
+fun ndsSnapshot(): SnapshotView {
+    val reader = ndsReader()
     // connected / game: what the Poller adds once it has detected the cart
     val telemetry = com.pokedaisy.app.companion.data.gen5ConfigFor(activeGame)?.let { com.pokedaisy.app.companion.data.readGen5Telemetry(reader, it) }
         ?: com.pokedaisy.app.companion.data.readGen4Telemetry(reader, com.pokedaisy.app.companion.data.gen4ConfigFor(activeGame) ?: error("not a DS game: $activeGame"))
@@ -2483,6 +2505,8 @@ fun main(args: Array<String>) {
         // With a battle fixture (-PndsFixture=black_battle, platinum_battle): the companion opens on the battle, as in game.
         Shot("$g-real-battle", bw, bh, bd, companion("PARTY", snap = ::ndsSnapshot)),
         Shot("$g-real-battle-info", bw, bh, bd, companion("PARTY", snap = ::ndsSnapshot)) { onNodeWithText("INFO").performClick() },
+        // A double battle's fixture (the commands, or the target screen after a move) with the battle buttons on.
+        Shot("$g-real-battle-double", bw, bh, bd, companion("PARTY", doubles = true, target = ::ndsTargetScreen, snap = ::ndsSnapshot)),
         // BATTLE FOCUS on the same battle (-PndsFixture=heartgold_double: a double follows the turn), then turned to the foe.
         Shot("$g-real-battle-focus", bw, bh, bd, companion("PARTY", battleFocus = true, snap = ::ndsSnapshot)),
         Shot("$g-real-battle-focus-foe", bw, bh, bd, companion("PARTY", battleFocus = true, snap = ::ndsSnapshot)) {

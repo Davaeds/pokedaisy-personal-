@@ -123,6 +123,10 @@ fun BattleControlsScreen(
     singleBattle: Boolean = false,
     /** Hold to preview's card as if move / party slot [previewHeld] were held (screenshot tests can't hold a finger). */
     previewHeld: Int? = null,
+    /** A double battle's foes on the field ([com.pokedaisy.app.companion.data.SnapshotView.battleOpponent]), for the target picker. */
+    foesOut: List<MonView> = emptyList(),
+    /** A double battle's second Pokémon is choosing ([ActionButtons]' runIsBack). */
+    secondChoosing: Boolean = false,
 ) {
     // Two screens, a DS / 3DS game: its D-pad comes down to these buttons ([com.pokedaisy.app.companion.BattleButtons]).
     com.pokedaisy.app.companion.LocalBattleMenu.current?.let { tell ->
@@ -132,6 +136,17 @@ fun BattleControlsScreen(
         androidx.compose.runtime.DisposableEffect(menu) {
             tell(menu)
             onDispose { tell(com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE) }
+        }
+    }
+    // A double battle's target screen: the companion's own picker, whatever BATTLE STYLE says.
+    val targetScreen = rememberTargetScreen(battleInput, battleInputState)
+    if (targetScreen != null) {
+        val gen5 = style == com.pokedaisy.app.companion.BattleStyle.GEN5 && !gen1Buttons
+        return Box(modifier.fillMaxSize().then(if (gen5) Modifier.padding(12.dp) else Modifier)) {
+            TargetPicker(
+                targetScreen, foesOut, active, activeMon?.moves?.firstOrNull { it.id == targetScreen.move },
+                battleInput, rememberBattleInputBusy(battleInput), showHints,
+            )
         }
     }
     // Battle Revolution: the game's own glass menu, whatever BATTLE STYLE says (it has no DS touch screen to follow).
@@ -255,6 +270,7 @@ fun BattleControlsScreen(
                             )
                             if (opened < 1f) ActionButtons(
                                 activeMon, battleInput, busy, showHints, oneTapMoves, numbersFoe = numbersFoe, coach = coachNumbers,
+                                runIsBack = secondChoosing,
                                 // HIDE BATTLE MENU: the game's own FIGHT / POKéMON, so the D-pad, A and B act on what's shown.
                                 onFight = if (movesKnown && !menuOnCompanion) ({ choosingMove = true }) else null,
                                 onPokemon = if (canSwitch && !menuOnCompanion) ({ choosingMon = true }) else null,
@@ -322,6 +338,20 @@ internal fun rememberBattleCursor(battleInput: BattleInput?): Int {
         }
     }
     return shown
+}
+
+/** Polls [BattleInput.targetScreen] into Compose state while the game reports its target screen; null otherwise. */
+@Composable
+private fun rememberTargetScreen(battleInput: BattleInput?, state: Int): com.pokedaisy.app.companion.data.TargetScreen? {
+    var shown by remember(battleInput) { mutableStateOf<com.pokedaisy.app.companion.data.TargetScreen?>(null) }
+    androidx.compose.runtime.LaunchedEffect(battleInput, state) {
+        if (battleInput == null || state != BATTLE_INPUT_TARGET_SELECT || !battleInput.doubles) { shown = null; return@LaunchedEffect }
+        while (true) {
+            battleInput.targetScreen?.let { shown = it }
+            androidx.compose.runtime.withFrameMillis { }
+        }
+    }
+    return shown.takeIf { state == BATTLE_INPUT_TARGET_SELECT }
 }
 
 /** Polls [BattleInput.busy] into Compose state - it's a plain field updated
@@ -422,8 +452,11 @@ private fun ActionButtons(
     numbersFoe: MonView? = null,
     /** BATTLE COACH's coach (null = off): the strip over ONE-TAP MOVES' cards, their turn results, the switch-in on POKéMON. */
     coach: OneTapNumbers? = null,
+    /** A double battle's second Pokémon is choosing: the game's RUN is its CANCEL there, back to the first one's command. */
+    runIsBack: Boolean = false,
 ) {
     val enabled = battleInput != null && !busy
+    val runWord = if (runIsBack) tr("BACK") else tr("RUN")
     if (gen1Buttons) return Gen1ActionButtons(activeMon, battleInput, enabled, onPokemon, modifier.graphicsLayer { alpha = 1f - out })
     val cursor = rememberBattleCursor(battleInput).takeIf { !busy } ?: -1
     val hasBag = battleHasBag
@@ -437,7 +470,7 @@ private fun ActionButtons(
         fill = HgBlue, frame = HgBlueLow,
         modifier = place.graphicsLayer { translationY = out * size.height * 1.5f },
         enabled = enabled, battleButton = true, highlighted = cursor == 3, contentPadding = side, pressesGame = true, onClick = { battleInput?.selectAction(3) },
-    ) { ButtonLabel(tr("RUN"), label, outlined = true) }
+    ) { ButtonLabel(runWord, label, outlined = true) }
     @Composable fun Pokemon(place: Modifier, label: TextUnit = 30.sp, suggest: MonView? = null) = PlatinumButton(
         fill = HgGreen, frame = HgGreenLow,
         modifier = place.graphicsLayer { translationX = out * size.width * 1.4f },
@@ -549,7 +582,7 @@ private fun ActionButtons(
             // A label narrows to its button (the RG DS's are small, and a word can be longer in another language).
             fun fit(word: String, size: Float) = minOf(size, (wide.value * 82 - HG_LABEL_ROOM) / (word.length * PIXEL_FONT_LETTER)).sp
             if (hasBag) Bag(button.align(Alignment.Top), fit(tr("BAG"), 36f))
-            Run(button.align(Alignment.Bottom), fit(tr("RUN"), 36f))
+            Run(button.align(Alignment.Bottom), fit(runWord, 36f))
             Pokemon(button.align(Alignment.Top), fit(tr("POKéMON"), 30f))
         }
         }

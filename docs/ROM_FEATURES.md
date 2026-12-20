@@ -565,6 +565,15 @@ change to any of the places listed under "Where it's decided" updates its rows h
     BattleContext pointer) has BATTLE_TYPE_DOUBLES. Which foe to hit (steps 5 / 6) has no panel text (BattleInput +0x4D0
     NULL) and no BATTLE BUTTONS of ours, so it floats the touch screen in. Before, both Pokemon's target choices floated
     nothing (the player brought them up with L2). A single battle reads as it did. HeartGold's double battles weren't run.
+    Picked on the companion (2026-12-17, HeartGold and Origin HeartGold headless in a wild double battle): steps 5 / 6 read
+    as the target screen (`BATTLE_INPUT_TARGET_SELECT`; Origin: its moves panel with id 5 at +0x580), the asking Pokemon's
+    move from BattleContext +0x30B4 (Origin: the panel's entry at +0x534, 12 bytes a Pokemon, the move from bit 8), and
+    the boxes the game lights from the cart's move range (+8 of each `/a/0/1/1` / `pl_waza_tbl.narc` record; Origin: byte
+    20 of `new_move_data`, the newer games' numbering), every kind checked against the boxes the game lit on both Pokemon's
+    turns (`Gen4TargetsTest`). The boxes sit at (64, 39) / (192, 39) over (64, 118) / (192, 118), the foes' second battler
+    top left, CANCEL at (128, 175); a box tapped 6+ frames after the move landed, the first frames dropped it
+    (`NdsBattleTaps.selectTarget`). Platinum's are the same: checked headless in a double battle against the Twins (trainer
+    15, started by a field script with two Pokemon given): the boxes, a box tapped, the second's CANCEL, Growl's two foes.
     The new game's naming screen (the player's, the rival's) comes before any FieldSystem, so nothing the field read follows
     runs; it's known by engine A's DISPCNT, 0x00013710, the naming app's in both games and in a battle too
     (`pk_nds_field_screen_touch`, only while the read has nothing else: the title, the menu and Rowan's speech never show it).

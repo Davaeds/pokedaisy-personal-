@@ -649,7 +649,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             if (::engine.isInitialized) engine.battleSelectAction(actionIndex)
         }
         override fun selectMove(moveIndex: Int) {
-            closeCompanionWindow()
+            // A double battle asks who to hit next, on the companion: it stays the player's.
+            if (!(doubles && telemetry.snapshot.value.isDoubleBattle)) closeCompanionWindow()
             n3ds?.let { it.battleTaps.selectMove(moveIndex); return }
             if (::engine.isInitialized) engine.battleSelectMove(moveIndex)
         }
@@ -657,6 +658,13 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             n3ds?.let { it.battleTaps.back(); return }
             if (::engine.isInitialized) engine.battleBack()
         }
+        // Where the DS game's target screen is mapped (Gen 4's: NdsBattleTaps.Layout.targets); the GBA, Gen 5 and 3DS games' isn't yet.
+        override val doubles get() = n3ds == null && romIsNds && ::engine.isInitialized && engine.dsTargetsMapped
+        override fun selectTarget(box: Int) {
+            closeCompanionWindow()
+            if (::engine.isInitialized) engine.battleDsSelectTarget(box)
+        }
+        override val targetScreen get() = if (doubles) telemetry.targetScreen() else null
         override val canSwitch get() = n3ds?.canSwitch ?: (::engine.isInitialized && (engine.battleSwitchAddrs != null || dsSwitchWorks()))
         override val lastBall get() = if (::engine.isInitialized) engine.playback.lastBall?.current else null
         override fun throwBall() { if (::engine.isInitialized) engine.playback.lastBall?.throwBall() }
