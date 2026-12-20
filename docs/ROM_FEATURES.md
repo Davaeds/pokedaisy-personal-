@@ -131,12 +131,12 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Generation 3 Evolved | 1.1.6 ¹¹⁵ | ✅ ¹¹⁵ | ✅ ¹¹⁵ | ✅ ¹¹⁵ | ✅ ¹¹⁵ | — | — | — | ◐ ⁶ | — | — ¹¹⁵ | — | ✅ ¹⁶ | — | — | — | — | ◐ ³⁶ | — |
 | Generation 3 Evolved | 1.1.7 ¹²² | ✅ ¹²² | ✅ ¹²² | ✅ ¹²² | ✅ ¹²² | — | ✅ ¹²¹ | — | ◐ ⁶ | — | — ¹²² | ✅ ¹²¹ | ✅ ¹⁶ | — | — | — | — | ◐ ³⁶ | — |
 | Journey | 1.0.3, 1.0.4 ¹⁰² | — ¹⁰² | ✅ ¹⁰² | ✅ ¹⁰² | ✅ ¹⁰² | — | — | — | ✅ ¹⁰² | ✅ ¹⁰² | — ¹⁰² | ✅ ¹⁰² | — | — | — | — | — | — | — |
-| Generation 3 Evolved | 1.0.0 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
+| Generation 3 Evolved | 1.0.0 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷⁴ | — | — | — | — | — | — | — |
 | Heart and Soul | 2.0.6 ¹⁰⁰ | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ◐ ⁶ | — | ✅ | ✅ | ✅ ¹⁵ | — | ✅ | — | ✅ ³³ | ✅ | — |
-| Heart and Soul | German patch (CRC32 DCC4406E) ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
+| Heart and Soul | German patch (CRC32 DCC4406E) ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷⁴ | — | — | — | — | — | — | — |
 | Hasep | 2.0.6.PLUS.11+ | ✅ ⁹⁸ | ✅ | ✅ | ✅ | ◐ ⁹⁸ | ✅ ⁹⁸ | — | ✅ ⁹⁸ | ✅ ⁹⁸ | ✅ | ✅ ⁹⁸ | — | — | ✅ ⁹⁸ | — | ✅ ⁹⁸ | — | — |
 | Heart and Soul Legends | M9.16, M9.17f ⁶⁹ | ✅ ⁸³ | — | — | — | — | — | — | ◐ ⁶ | — | — | — | ✅ ¹⁵ | — | — | — | — | ◐ ³⁶ | — |
-| Heart and Soul Legends | M8.1b ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| Heart and Soul Legends | M8.1b ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Lazarus | 2.0 | ✅ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
 | Modern Emerald | 3.6 | ✅ ⁸⁵ | ✅ | ✅ | ✅ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | ✅ ⁸⁵ | ✅ ¹⁰¹ | ✅ ⁹⁷ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | — | ✅ ¹⁰¹ | ✅ ¹⁰¹ | ✅ ¹⁰¹ | ✅ | ✅ ¹⁰¹ |
 | Epsilon Emerald | 1.0.0, 1.0.3, 1.0.4, 1.0.5, 1.0.6 | ✅ ³⁹ | ✅ | ✅ | ✅ | ✅ ³⁹ | ✅ ³⁹ | — | ✅ ³⁹ | — | ✅ ³⁹ | ✅ ³⁹ | — | — | — | — | — | — | — |
@@ -146,7 +146,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Orange Islands | Beta 5.7, an older beta | ◐ ³ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁵ | — | ✅ ¹⁹ ²⁰ | ✅ | ✅ ³³ | ✅ | — |
 | Quetzal | English / Spanish Alpha 9 v0 | ◐ ³ | ✅ | ✅ | ✅ | — | ◐ ³⁴ | — | ◐ ⁶ | — | — | ✅ | — | — | — | — | — | — ³⁶ | — |
 | Quetzal | English / Spanish Alpha 9 v1 | — | ✅ | ✅ | ✅ | — | ◐ ³⁴ | — | — | — | — | ✅ | — | — | — | — | — | — ³⁶ | — |
-| Quetzal | Alpha 9 v1 (DE v0.17) ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
+| Quetzal | Alpha 9 v1 (DE v0.17) ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷⁴ | — | — | — | — | — | — | — |
 | Quetzal, Moemon Quetzal | English / Spanish Alpha 0.8.4 (+ Hotfix) | — | ✅ | ✅ | ✅ | — | — | — | — | — | — | — | — | — | — | — | — | ✅ | — |
 | R.O.W.E. | 2.1.9.1 Experimental | ✅ ³ | ✅ | ✅ | ✅ | — | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | — | — | ✅ | — |
 | Radical Red | 4.1 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ✅ | — |
@@ -156,7 +156,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Light Platinum | Light Platinum+ | ✅ ¹⁰⁴ | ✅ | ✅ ¹⁰⁴ | ✅ ¹⁰⁴ | ✅ ¹⁰⁴ | ✅ ¹⁰⁴ | — | ◐ ⁵ | ✅ | ✅ | ✅ | ✅ ¹⁵ | — | ✅ ¹⁹ | ✅ ¹⁰⁴ | ✅ ¹⁰⁴ | — | — |
 | Light Platinum | Light Platinum+ (hacksrepairman's update, 2026-07-25) | ✅ ¹¹⁹ | ✅ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | — ¹¹⁹ | ◐ ⁵ | ✅ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | ✅ ¹⁵ | — ¹¹⁹ | ✅ ¹⁹ | ✅ ¹¹⁹ | ✅ ¹¹⁹ | ✅ | ✅ ¹¹⁹ |
 | SoulGold | 1.1.4, 1.2 (3 builds), 1.2.1 (2 builds) | ✅ | ✅ | ✅ | ✅ | ◐ ¹⁷ | ✅ ³⁴ | ✅ | ◐ ⁶ | — | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | — | ✅ ³³ | ✅ | — |
-| SoulGold | v1.2 German Alpha 1 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷¹ | — | — | — | — | — | — |
+| SoulGold | v1.2 German Alpha 1 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | ✅ ⁷⁴ | — | — | — | — | — | — | — |
 | Super Mariomon | 1.2.1-1.4.2, 1.5.1, 1.5.2 | ✅ | ✅ | ✅ | ✅ | — | ◐ ³⁴ | — | ✅ | ✅ | ✅ | ◐ | — | — | ✅ ¹⁹ | — | — | ✅ | — |
 | Sword and Shield Ultimate Plus | 1.2.1.2 + its 3 patches | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ | — | ✅ | ✅ | ✅ | ✅ | — | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ◐ ³⁶ | — |
 | Team Rocket Dragonsden | 1.5 | ✅ ⁹¹ | ✅ | ✅ | ✅ | — | — | — | ◐ ⁶ | — | ✅ ⁹⁷ | — | — | — | ✅ ¹⁹ | — | — | ◐ ³⁶ | — |
@@ -166,11 +166,11 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Unbound | 2.1.1.1, 2.1.1.1 French, 2.1.1.1 Italian (patch v7), 2.1.1.1 Spanish (v1.25, both builds), 2.1.1.1 + ZA Megas patch v1.2 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ³⁴ ⁴⁰ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ ¹⁶ | — | ✅ ¹⁹ | ✅ | ✅ ³³ | ✅ | — |
 | Wishes of Tomorrow | 1.2.6 | ✅ ⁹⁰ | ✅ ²¹ | ✅ ²¹ | ✅ ²¹ | — | — | — | ◐ ⁶ | — | ✅ ²¹ | — | ✅ ¹⁵ | — | — | — | — | ◐ ³⁶ | — |
 | Wishes of Tomorrow | 1.3.0, 1.3.2 | ✅ ¹²⁷ | ✅ ¹²⁷ | ✅ ¹²⁷ | ✅ ¹²⁷ | — | — | — | ◐ ⁶ | — | ✅ ¹²⁷ | — | ✅ ¹⁶ | — | — | — | — | ◐ ³⁶ | — |
-| Crestfall | 2.0.0, 2.1.0 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
-| Petalburg Dynasty | 1.11.1 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| Crestfall | 2.0.0, 2.1.0 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| Petalburg Dynasty | 1.11.1 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Petalburg Dynasty | 1.9.1 ¹²⁶ | ✅ ¹²⁶ | — | — | — | — | — | — | ✅ ¹²⁶ | — | — | — | — | — | — | — | — | — | — |
-| Mercury | DE Beta 28 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
-| Homestead | 1.0.1 ¹⁰⁵ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| Mercury | DE Beta 28 ⁷⁴ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| Homestead | 1.0.1 ¹⁰⁵ | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | Super Emerald | 1.8 ¹²³ | ✅ ¹²³ | ✅ ¹²³ | ✅ ¹²³ | ✅ ¹²³ | — | ✅ ¹²⁸ | — | ✅ ¹²³ | ◐ ¹²³ | — | ✅ ¹²⁸ | — | — | — | — | — | — | — |
 | RougeRogue | 1.0.2 ¹²⁹ | n/a ¹²⁹ | ✅ ¹²⁹ | ✅ ¹²⁹ | ✅ ¹²⁹ | n/a ¹²⁹ | n/a ¹²⁹ | — | n/a ¹²⁹ | n/a | n/a ¹²⁹ | n/a ¹²⁹ | — | — | — | — | — | — | — |
 | Unknown FireRed / Emerald hacks edited in place | any (proven by code) | ◐ ³⁰ | ◐ ³⁰ | ◐ ³⁰ | ◐ ³⁰ | — | — | — | ◐ ³⁰ | ◐ ³⁰ | — | — | — | — | — | — | — | — ³⁶ | — |

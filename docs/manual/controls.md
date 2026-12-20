@@ -334,8 +334,8 @@ Two of the games' old habits, each a switch in the companion's `GAMEPLAY` > `QUA
 
 They work in FireRed, LeafGreen, Emerald, Ruby and Sapphire (every language and release PokeDaisy supports) and in many hacks built on their code, Heart and Soul too; `FIELD POISON` also works in Dreamstone Mysteries and Platinum Emerald. On the Game Boy they work too, in Red, Blue, Yellow, Gold, Silver and Crystal, Green (Translated) and the hacks built on them. On the DS, `LOW HP BEEP` works in the English (American and European) Platinum, HeartGold, SoulSilver, Black, White, Black 2 and White 2 and in Boundless Black 2 (versions 1.0.9 and 1.1.0 and the Definitive Edition), on any DS core: `OFF` keeps the battle's low-health sound from starting, and one already playing gives way to the battle's music. `FIELD POISON` works in the English Platinum, HeartGold and SoulSilver, also on any DS core. Black, White, Black 2 and White 2 never hurt a poisoned Pokémon while you walk, so `FIELD POISON` shows `N/A` there. Elsewhere they show `N/A`. The change applies at once, no restart needed.
 
-On the Windows and Linux desktop cores these two rows are for the Game Boy Advance games for now: the Game Boy, DS and
-GameCube cores don't offer them yet.
+On a computer, a Linux handheld or the Switch, both rows are there for the Game Boy Advance games, and `LOW HP BEEP` for the
+DS games too. The Game Boy and GameCube cores don't offer them yet.
 
 ## EASY FISHING
 

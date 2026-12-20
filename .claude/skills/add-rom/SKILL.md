@@ -116,7 +116,9 @@ Anything partly right stays off: say what was left out and why.
 
 - **README.md**: the Supported games row (versions listed).
 - **docs/ROM_FEATURES.md**: its row (CLAUDE.md: a change to a ROM's features updates its row in the same commit), plus a
-  note when a column needs one.
+  note when a column needs one. Every column gets a cell: `gen_support.py` fails on a short row.
+- **support/platforms.toml**: a GBA or Game Boy game the C cores don't read yet (`3ds/core/pd_game.c`, so computers,
+  the Switch, the 3DS and the Vita) goes in a `[[limit]]`: `none`, `basic` or `unchecked`. `make gen-check` says when.
 - **docs/manual/supported-games.md**: the manual's rules apply. Plain, second person, **no em / en dashes or spaced
   hyphens, no real Pokémon / move / item names** (name the game only).
 - **docs/DEVELOPMENT.md**: a "Supported ROMs" row and, if the mapping had surprises, a section in the siblings' style.
