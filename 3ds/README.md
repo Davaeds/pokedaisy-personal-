@@ -174,7 +174,7 @@ Target the **New 3DS / New 3DS XL / New 2DS XL** first; the original 3DS / 3DS X
   the looks the TOML doesn't hold from the app's export, `core/pd_games_gen.c`): every retail GBA game in every
   language, collection dumps of retail, retail FireRed / Emerald as Universal Pokemon Randomizer ZX leaves them (any
   seed: `core/pd_randomized.c`, what the randomizer changed read from the ROM), the GBA hacks, and the Game Boy games
-  (Red, Blue, Yellow in five languages, Yellow Legacy, Gold, Silver and Crystal in English and German, Crystal Clear, Crystal Legacy, Prism,
+  (Red, Blue, Yellow in five languages, Yellow Legacy, Gold, Silver and Crystal in English and German, Crystal Clear, Crystal Legacy, Ambrosia 3.2.0 / 3.2.1 / 3.2.2, Prism,
   Polished Crystal, PureRed / PureBlue / PureGreen, Brown, Shin Red / Blue, the Gen II Graphics builds of Red and Yellow). A game removed at its maker's request isn't read (`core/pd_blocked.h`, the app's
   list): it plays on its own and the companion says why. Per game: its names, moves, types and type chart, party and bag palettes,
   backdrop, and the companion's windows in the Game Boy games' black on white. No DS: the 3DS can't run melonDS.
@@ -315,6 +315,11 @@ real memory (17 MB of them in the release build, 13.4 in the bigger dev one), re
 - **After touching code that reads the ROM**: the sim with `PD_SIM_CORE=gpsp PD_SIM_PAGER_MB=13` runs the same pager and prints
   every "read nobody asked for" with where it came from: it has to be 0. On the console the dev link's `pager` counts them
   (`faults`), and `pagercap KIB` gives the next game a smaller pool, so pieces come and go within a minute.
+- **A game's first start** finds everything it needs of the whole ROM in one pass (`host/pd_rom_scan.c`: SHA-1, CRC32, the art, the
+  mixer, WILD ENCOUNTERS' switch, REUSABLE TMS, a hack's self-test), each search a step over 4 KB at a time, while a thread reads
+  the next pieces from the card (`pager_ahead`). Unbound on an Old 3DS: 68 s before, 15 s now, under 2 s from the second start on (what
+  was found is kept, `rom-art/<sha1>.*`). A new search of the whole ROM at a start goes in that pass, never one of its own.
+  `test/rom_scan_test.c` (in `make test-old3ds`) holds the searches' shortcuts to the plain way.
 - armGBA and mGBA read a GBA game whole, so there they only fit one up to the pool's size (16 MB games in the release build); the app says so and names the fix.
 
 **gpSP** (GBA CORE: GPSP, EXPERIMENTAL; `emu/pd_gpsp.c`, `emu/pd_gpsp_core.c`, `emu/gpsp.cmake`): bheppe's gpSP 3D

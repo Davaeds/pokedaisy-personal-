@@ -498,9 +498,14 @@ class EmulatorEngine(
     /** The rewind hotkey held: the game runs backwards (muted) through what REWIND kept. */
     /** Frames left of SOFT RESET's A + B + SELECT + START. */
     @Volatile private var softResetFrames = 0
+    private var resetDownSent = false
     /** The game's own soft reset buttons were pressed over a shiny and held back ([ShinyHunts.resetHeld]); emu thread. */
     var onResetHeld: (() -> Unit)? = null
     private var resetHeldSaid = false
+    /** The game was asked for a soft reset that would crash it ([BoundlessBlack2.softResetCrashes]), by SOFT RESET or its own
+     * buttons: it never gets them, and the game is restarted from its save instead. Once a press; emu thread. */
+    var onResetRestarts: (() -> Unit)? = null
+    private var resetRestartSaid = false
 
     /** SOFT RESET: the games' own reset combo, held for a few frames (Gen 3 and Gen 1 check it every frame and go back to
      * the title screen without saving, wherever they allow it). */
@@ -841,6 +846,7 @@ class EmulatorEngine(
     }
 
     fun start(rom: File, save: File, resume: File?): Unit = synchronized(coreLock) {
+        input.setPressTicks(PressKeeper.MIN_TICKS, PressKeeper.GAP_TICKS)   // a 3DS game before this one read faster
         if (running) return
         // A loop that outlived stop()'s join (stuck in an audio write, a slow disk)
         // still owns the native core: a second loop's pkInit would free it under it.
@@ -858,6 +864,7 @@ class EmulatorEngine(
         }
         thread = null
         pendingSuspend = null
+        sleptTo = null
         running = true
         loadError = null
         startNotice = null
@@ -887,7 +894,11 @@ class EmulatorEngine(
     /** Another engine's [start] found this loop still running its game: it ends after the frame it's on (a suspend
      * state already asked for is written first: that loop ends by itself after it). */
     private fun requestStop() {
-        if (pendingSuspend == null) running = false
+        // A loop that slept wrote its resume state there: it writes it again before it ends, as a close would. Ended
+        // plainly it finished its battery save after that state, which then no longer matched the save and was set aside
+        // as resume.replaced, and the game booted from the last in-game save (a Thor waking with the game on both screens,
+        // 1.7.0: an hour of play gone from the game).
+        if (pendingSuspend == null) sleptTo?.let { pendingSuspend = it } ?: run { running = false }
         nudgeSleep()
     }
 
@@ -922,6 +933,8 @@ class EmulatorEngine(
     @Volatile var pausedByMenu = false
 
     @Volatile private var pendingSleep: File? = null
+    /** Where this game's last [sleep] wrote its resume state ([requestStop] writes it there again). */
+    @Volatile private var sleptTo: File? = null
     /** The loop is holding for [sleep] until [wake]. */
     @Volatile var sleeping = false
         private set
@@ -934,6 +947,7 @@ class EmulatorEngine(
     fun sleep(target: File): Boolean {
         if (!running) return false
         pendingSleep = target
+        sleptTo = target
         val end = System.nanoTime() + SLEEP_WAIT_NANOS
         synchronized(sleepLock) {
             while (!sleeping && running && System.nanoTime() < end) sleepLock.wait(50)
@@ -1597,7 +1611,7 @@ class EmulatorEngine(
             }
             // TURBO A / B: pressed 2 frames, released 2, in game frames - so FF mashes faster too.
             val reset = if (softResetFrames > 0) { softResetFrames--; if (nds) DS_SOFT_RESET_KEYS else SOFT_RESET_KEYS } else 0
-            var keys = input.mask or reset or input.tapMask() or (if ((frame++ / 2) % 2 == 0L) input.turboMask else 0)
+            var keys = input.frameMask() or reset or input.tapMask() or (if ((frame++ / 2) % 2 == 0L) input.turboMask else 0)
             // SHINY HUNT: the game's own soft reset buttons wait over a shiny too, like SOFT RESET's.
             val resetKeys = if (nds) DS_SOFT_RESET_KEYS else SOFT_RESET_KEYS
             if (reset == 0 && keys and resetKeys == resetKeys) {
@@ -1606,6 +1620,15 @@ class EmulatorEngine(
                     if (!resetHeldSaid) { resetHeldSaid = true; onResetHeld?.invoke() }
                 }
             } else resetHeldSaid = false
+            if (nds && keys and resetKeys == resetKeys && com.pokedaisy.app.companion.data.BoundlessBlack2.softResetCrashes) {
+                keys = keys and (CoreKey.START or CoreKey.SELECT).inv()
+                softResetFrames = 0
+                if (!resetRestartSaid) { resetRestartSaid = true; onResetRestarts?.invoke() }
+            } else if (input.mask and resetKeys != resetKeys) resetRestartSaid = false
+            // SHINY HUNT's RESETS: the reset buttons going down reach the game, a reset (once a press).
+            val resetDown = keys and resetKeys == resetKeys
+            if (resetDown && !resetDownSent) playback.gameResetPressed()
+            resetDownSent = resetDown
             // AUTO-RUN: B flipped while walking on the player's own field (holding it walks) - never in a script, a
             // battle, a menu screen (B leaves it) or on a bike (the Acro Bike's wheelie is B). Nor with A held: the
             // expansion's DexNav creeps on A (Seaglass & co.), but checks B's run first, so a held B scared the
@@ -1634,8 +1657,10 @@ class EmulatorEngine(
                 }
                 keys = coopKeys
             }
-            // Behind DS LAYOUT's held pictures the player can't see what a key would do.
-            if (dsHeld) keys = 0
+            // Behind DS LAYOUT's held pictures the player can't see what a key would do. SOFT RESET's own buttons still go
+            // through: a reset asked for during a fade (the boot and intro after the last one are full of them) used to say
+            // "Soft reset" and do nothing until it was asked again (Discord, 1.7.2-beta.2).
+            if (dsHeld) keys = reset
             val dpad = keys and DPAD_BITS
             stepFrames = when {
                 dpad == 0 -> 0
@@ -2000,8 +2025,9 @@ class EmulatorEngine(
         /** The speed, FF music (STEADY clips, the DS copy) and whether the game's own audio is heard. */
         fun musicStep() {
             speed = effectiveSpeed()
-            // FF the player still has on - SMART only holding it at 1x for a menu.
-            val ffWanted = requestedSpeed() > 1f
+            // FF the player still has on - SMART only holding it at 1x for a menu. The scenic FLY's trip runs sped up too:
+            // its music is FF MUSIC's like FF's, not the game's own played fast (Discord, 1.7.0: warped music on an RP3+).
+            val ffWanted = requestedSpeed() > 1f || scenicAirborne
             val mode = ffMusicMode
             // The song the game is playing right now (FfMusicKey): read
             // every frame, so a clip starts and stops exactly with it.

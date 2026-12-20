@@ -383,8 +383,11 @@ val GEN4_PLATINUM_FR = GEN4_PLATINUM_US.copy(
  * save file's general block, in a dump of the headless save on the field), and the save file's own offsets for the rest
  * ([com.pokedaisy.app.companion.data.save.Gen4Layout.DP]: trainer 0x64, party 0x90, bag 0x624); its Location at 0x1238
  * (the player's room, map 415, moved x / y as the player walked). Its 559 map headers are its own ([mapPlaceIdsDiamond],
- * from pokediamond's map_header.c); species, moves and items are Platinum's first ids. No DEX, GUIDE, FLY, Town Map or
- * battle reads yet.
+ * from pokediamond's map_header.c); species, moves and items are Platinum's first ids. No DEX, GUIDE or Town Map
+ * yet. Its battle is Platinum's engine (headless wild battles in Diamond and Pearl): sFieldSystem 0x021C5A08, the battle's
+ * template UNK_020F2D94, BattleSystem / BattleContext / BattleMon at Platinum's offsets (the battlers at context +0x2D40,
+ * 0xC0 each, read field by field), the touch panels at +0x19C with the panel's first text pointer at +0x4CC (Platinum's
+ * +0x4D0) and battler 0's steps 1 / 4 / 7 / 9 at the commands, moves, bag and party. Its ball throw isn't checked.
  */
 val GEN4_DIAMOND_US = Gen4Config(
     saveDataPtr = 0x021C59C8,
@@ -397,6 +400,9 @@ val GEN4_DIAMOND_US = Gen4Config(
     mapPlaces = mapPlacesDiamond,
     mapPlaceIds = mapPlaceIdsDiamond,
     itemPockets = itemPocketsPlatinum,
+    battle = Gen4Battle(fieldSystemPtr = 0x021C5A08, battleTemplate = 0x020F2D94, offBattleInput = 0x19C, offPanelShown = 0x4CC),
+    // FLY: the game's own check and fly flags answer per spot, as Platinum's (pk_nds_call.cpp's DIAMOND_PEARL)
+    flySpots = flySpotsDiamond,
 )
 
 /** Pokémon Pearl (USA, rev 5): Diamond's code at the same addresses (the headless Diamond save reads the same there). */
@@ -1255,8 +1261,9 @@ fun readGen4Telemetry(r: MemoryReader, cfg: Gen4Config): Telemetry {
         val off = slot * GEN4_MON_SIZE
         val personality = u32(partyRaw, off)
         val steady = (off until off + GEN4_MON_SIZE).all { partyRaw[it] == again[it] }
-        (if (steady) decodeGen4PartyMon(partyRaw, off, cfg.maxSpecies, formSpecies = cfg.formSpecies) else null)?.also { lastGoodParty[slot] = it }
-            ?: lastGoodParty[slot]?.takeIf { it.personality == personality }
+        val mon = if (steady) decodeGen4PartyMon(partyRaw, off, cfg.maxSpecies, formSpecies = cfg.formSpecies) else null
+        if (steady) DsPartyWatch.sample(slot, partyRaw, off, GEN4_MON_SIZE, mon != null, gen5 = false)
+        mon?.also { lastGoodParty[slot] = it } ?: lastGoodParty[slot]?.takeIf { it.personality == personality }
     }
     val items = readGen4Bag(r, cfg, body)
     val trainer = r.readCoreMemory(body + cfg.trainerOff, 0x28)

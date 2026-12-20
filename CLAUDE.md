@@ -383,8 +383,10 @@ built instead of the originals; no shared header is changed, the Vita's addition
 A change to one of those six originals is synced into its copy by hand (`diff 3ds/core/X vita/core/X`), then
 `python3 scripts/check_vita_copies.py --synced`: `make gen-check` / CI fail until it is. Its own
 settings rows are frontend rows (`pd_host_info.front*`), kept in `ux0:data/pokedaisy/vita.ini`. Check UI changes in
-`vita/desktop/` (`pd_vita_sim`: the port over fake Sony / vita2d calls, scripted input, PNG shots). CI: the `vita` job,
-VitaSDK pinned there.
+`vita/desktop/` (`pd_vita_sim`: the port over fake Sony / vita2d calls, scripted input, PNG shots). CI: the `vita` job
+(`scripts/ci/vita.sh`, VitaSDK pinned there; `make vita`). Public from 1.7.2-beta.2 as an early preview (the user's call, 2026-12-17):
+`docs/manual/vita.md`, `legal.md`'s "The PS Vita version", the site's PS VITA card; everything said about it keeps to the Switch
+section's legal rules (no modding guide, link or exploit name anywhere, no Sony keys, firmware or art).
 
 ## Testing: quick by default, full runs only with the user's OK
 
@@ -902,7 +904,7 @@ crackle players kept hearing (GitHub #269 / #327, 2026-10-29): mGBA 0.10.5's GB 
 whose 48 kHz output has sudden level drops of up to 25,000 (~4 a second in Crystal, 2.4 in Yellow; its own 131 kHz samples,
 newer mGBA, Gambatte and SameBoy: 0 - 0.5). So both cores take the raw samples from the stream's `postAudioFrame` and
 resample them themselves (`pk_gb_audio.c`, also in mgba_dump: `gbaudio 0` records mGBA's own path); never read a GB core's
-`getAudioChannel`. STEADY clips recorded before that kept the crackle in FF: a Game Boy game's are recorded again when its sound
+`getAudioChannel` (the desktop's mGBA core and its STEADY recorder go through it since 1.7.2: `gb_sound_frame`, `pd_ffmusic.c`'s `frame`). STEADY clips recorded before that kept the crackle in FF: a Game Boy game's are recorded again when its sound
 changes (`FfMusicCache`'s `GB_SOUND` stamp, bump it). Count pops by peaks over 4x the RMS on level-matched 90 s recordings, and listen. Debug builds record what
 the AudioTrack is given (`EmulatorEngine.audioTapDir`: an `audio_tap` file in `files/debug/` -> `audio-tap.pcm` / `.txt`, 30 s).
 Never tile a 1px backdrop
@@ -1023,7 +1025,10 @@ is DRAGON. Crystal Legacy scales Chuck / Jasmine / Pryce by badges (`clScaledBos
 the release, but bank 0, WRAM and every table read sit at the tag's .sym addresses but FollowerSpritePointers (79:43E5) and TrainerGroups: check a
 new address in the release's bytes. Its own 253 species (dex number = id, EGG 0xFE: `Gen2Config.egg`), its followers' sprites as party icons,
 256 metatiles in EXPAND (`gbBlocks256`: its LoadMetatiles fixed the 128 wrap), TMs reusable, a 2 x 3 battle party grid with no
-CANCEL or cursor tile (`Gen2Config.partyGrid`, `GbPartySwitch.grid`) and a four-item SWITCH menu. No GUIDE, BOXES or bag USE (renumbered items). docs/DEVELOPMENT.md.
+CANCEL or cursor tile (`Gen2Config.partyGrid`, `GbPartySwitch.grid`) and a four-item SWITCH menu. No GUIDE, BOXES or bag USE (renumbered items).
+v3.2.0 (`GEN2_AMBROSIA_V3_2_0`): its tag builds it byte for byte and shares 3.2.1's WRAM and bank 0, so a new build is mostly ROMX
+moves: diff the two tags' .sym, then check each table the companion reads (`gen_gen2_tables.py ambrosia_v3_2_0 --base`). v3.2.2 (2026-12-20) was
+mapped without source: the old and new cart aligned bank by bank, the same RAM, a few tables moved. docs/DEVELOPMENT.md.
 **Gold / Silver (2026-10-15)**: `GameKind.GOLD` / `.SILVER` (`isGoldSilver`, both in `isGen2` with the Crystal family),
 `GEN2_GOLD` / `GEN2_SILVER` - pret/pokegold's RAM (wBattleMon / wCurOTMon / wCurBattleMon in bank 0), Crystal's structs, menus and
 look (the party menu and PACK are Crystal's colours, sampled headless), one table set (`gen_gen2_tables.py gold_silver`). Dex pages
@@ -2346,9 +2351,10 @@ categories, smol front pictures, packed egg groups: `BaseStatsLayout.eggGroupsPa
 PokeNav's ATHANTO MAP (RomArt's `MMY_REGION_*`, a mode-0 text screen of its own; one head for either gender). EXPAND and
 field reads have a WIDE family of its own (`PK_WIDE_FAMILY_MM`: inBattle at -0x17 from callback1, `CAMERA_WIDE` s16 camera
 offsets, `MAX_SPRITES` 80; it doesn't rewrite DISPCNT each frame, so mgba_dump's `layers` goes before the boot); PC
-anywhere is special 57 (`FIELD_ITEMS_MONOMYTH`, PC only); STEADY needed `M4aSongs`' flipped-header signature. Its StandardWildEncounter has no switch (no WILD ENCOUNTERS),
-and a look-alike gcc shape there taught `WildEncounters.gccRead` to want the HEADER_NONE compare. No FLY, bag USE, card or
-far-off characters in EXPAND.
+anywhere is special 57 (`FIELD_ITEMS_MONOMYTH`); STEADY needed `M4aSongs`' flipped-header signature. Its StandardWildEncounter has no switch (no WILD ENCOUNTERS),
+and a look-alike gcc shape there taught `WildEncounters.gccRead` to want the HEADER_NONE compare. FLY (2026-12-18, `FLY_MONOMYTH*`) is
+Emerald's heal warp, but it has no FlagGet (flags read from SaveBlock1 + 0x18C4: `FlyFns.flagsPtr`) and its party menu offers Fly
+by bit 4 of GetMonData(mon, 89), not by the move (`moveBitField` / `moveBit`). No bag USE, card or far-off characters in EXPAND.
 **Monomyth v1.1 (2026-11-04)** (`NATIVE_MONOMYTH_V1_1`, still `GameKind.MONOMYTH`): v1.0 rebuilt, the RAM and save unchanged (every pool word
 pointing at RAM reads the same; v1.0's save is its fixtures'), the ROM moved, one table set for both (`gen_monomyth_tables.py` with both ROMs
 checks it). Its header's game code is **BPEE**, so it's found by hash with the big BPEE hacks, and anything going by game code sees Emerald:

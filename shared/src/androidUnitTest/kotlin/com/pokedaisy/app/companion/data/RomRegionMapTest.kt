@@ -36,6 +36,13 @@ class RomRegionMapTest {
             assumeTrue("no ROM at $f", f.isFile)
             val m = RomRegionMap.read(RomRegionMap.BytesRom(f.readBytes()))!!
             assertEquals(part, "Astrantia City", m.sections[0x58 + 6]!!.name)
+            // Part A's third screen is FireRed's islands in Elysium's tiles, a striped sea: dropped, its places on the main
+            // map unmarked. The others lose the help bar's rows, where the hack painted "+MOVE".
+            if (part == "A") {
+                assertEquals(listOf(144, 144, 144), m.images.map { it.height })
+                assertEquals(MapSecInfo("Dimini", 0, 0, 0, 0, 0), m.sections[0xA0])
+                assertEquals(MapSecInfo("Six Island", 2, 21, 7, 1, 1), m.sections[0x95])
+            }
         }
     }
 
@@ -44,6 +51,7 @@ class RomRegionMapTest {
         val m = read("Pokemon Rhythm (v1.4.0).gba")
         assertEquals("Notewood Town", m.sections[0x58]!!.name)
         assertEquals("Notewood Town", read("Pokemon Rhythm (v1.6.0).gba").sections[0x58]!!.name)
+        assertEquals("Notewood Town", read("Pokemon Rhythm (v1.7.1).gba").sections[0x58]!!.name)
     }
 
     /** Oops All Eevees: Kanto, CFRU's FireRed 1.0 region map code. */
@@ -58,10 +66,14 @@ class RomRegionMapTest {
         assertEquals("Casper Town", m.sections[0x58]!!.name)
     }
 
-    /** Azoth: Johto and Kanto, CFRU's FireRed 1.0 region map code. */
+    /** Azoth: Johto and Kanto, CFRU's FireRed 1.0 region map code; Beta 32's map is Beta 33's. */
     @Test fun azothHasJohto() {
         val m = read("Pokemon Azoth (Beta 33) (English).gba")
         assertEquals("New Bark Town", m.sections[0x8F]!!.name)
+        val b32 = read("Pokemon Azoth (Beta 32) (English).gba")
+        assertEquals(m.sections, b32.sections)
+        assertEquals(m.images.map { it.width to it.height }, b32.images.map { it.width to it.height })
+        assertEquals(m.images.map { it.argb.toList() }, b32.images.map { it.argb.toList() })
     }
 
     @Test fun unboundHasBorrius() {

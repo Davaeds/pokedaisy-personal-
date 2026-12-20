@@ -70,6 +70,13 @@ kotlin = 'Boolean'
 type = 'bool'
 default = false
 
+# Bytes per gBagPockets record: 8 (vanilla's { ItemSlot *, capacity }), or 12 (Super Emerald's expansion 1.18.0: a second
+# pointer, then a u16 of capacity:10 and pocket id:6).
+[field.bagPocketStride]
+kotlin = 'Int'
+type = 'int'
+default = 8
+
 # bagPocketOrder[p] is the stable POCKET_* id (see Telemetry.kt) that
 # native gBagPockets[p] holds for THIS game's engine - the array's
 # index-to-pocket assignment is compiled-in per game and FireRed/Emerald

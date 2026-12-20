@@ -213,6 +213,7 @@ struct Conn {
 struct Ghost {
     int x, y, w, h;      // its box, in VMap pixels
     uint32_t pixels;     // its frame's 4bpp tiles (ROM)
+    const uint8_t* unpacked;   // those tiles where the ROM packs them (pk_wide_packed.inc), else NULL
     bool hflip;
     int prio;            // OAM priority, from its elevation
     uint32_t palTag;
@@ -231,7 +232,7 @@ struct Snap {
     int width, height;             // the map itself
     uint32_t border, primary, secondary;
     int split;                     // metatiles in the primary tileset (the engine's, or the hack's for this layout)
-    bool frKind;                   // a FireRed layout of a LAYOUT_VERSIONED 2 game (its tilesets FireRed's)
+    bool frKind;                   // a FireRed layout of a LAYOUT_VERSIONED 2 / 3 game (its tilesets FireRed's)
     int bw, bh;
     struct Conn conn[MAX_CONNS];
     int nconn;
@@ -357,6 +358,8 @@ static void rememberObjects(const struct Snap* s) {
     }
 }
 
+#include "pk_wide_packed.inc"
+
 /** One object template (at `t`, its x / y relative to a map whose (0, 0) is VMap cell (ox, oy)) as a ghost, unless
  * it's hidden by its flag: its sprite where SpawnObjectEvent would put it - the frame of the movement type's first
  * facing, the bottom of the box on the tile's bottom, centred on it. */
@@ -379,7 +382,16 @@ static void addGhost(struct Snap* s, uint32_t sb1, uint32_t t, int ox, int oy, i
     uint32_t bytes = (uint32_t) (w * h / 2);
     uint32_t img = r32(images + 8 * (uint32_t) frame);
     bool hflip = frame == 2 && dir == 4;
-    if (r16(images + 8 * (uint32_t) frame + 4) != bytes || !mem(img, bytes)) {
+    const uint8_t* unpacked = NULL;
+    uint32_t which = r16(images + 8 * (uint32_t) frame + 4);
+    if (which >> 8 == 0xFF) {   // Monomyth's: one packed sheet, the frame beside the pointer (no raw frame is that large)
+        unpacked = packedPixels(img, (int) (which & 0xFF), (int) bytes);
+        if (!unpacked && frame) {
+            unpacked = packedPixels(r32(images), (int) (r16(images + 4) & 0xFF), (int) bytes);
+            hflip = false;
+        }
+        if (!unpacked) return;
+    } else if (which != bytes || !mem(img, bytes)) {
         img = r32(images);   // a sheet without that frame: its first
         hflip = false;
         if (r16(images + 4) != bytes || !mem(img, bytes)) return;
@@ -394,6 +406,7 @@ static void addGhost(struct Snap* s, uint32_t sb1, uint32_t t, int ox, int oy, i
     g->w = w;
     g->h = h;
     g->pixels = img;
+    g->unpacked = unpacked;
     g->hflip = hflip;
     g->prio = C[PK_WIDE_ELEVATION_PRIO] ? (int) (r8((uint32_t) C[PK_WIDE_ELEVATION_PRIO] + (r8(t + 8) & 15)) & 3) : 2;
     g->palTag = r16(info + 2);
@@ -411,6 +424,7 @@ static void takeGhosts(struct Snap* s, uint32_t sb1, uint32_t hdr) {
     int mapGroup = s->group, mapNum = s->num;
     uint32_t base = sb1 + (uint32_t) C[PK_WIDE_SB1_TEMPLATES];
     rememberObjects(s);
+    packedClock++;
     for (int i = 0; i < count; i++) {
         uint32_t t = base + 0x18 * (uint32_t) i;
         int localId = (int) r8(t);
@@ -455,11 +469,19 @@ static void takeGhosts(struct Snap* s, uint32_t sb1, uint32_t hdr) {
 
 /** A map's connections (its header `hdr`, w x h, its (0, 0) at VMap cell (mx, my)) added to s->conn - as fieldmap.c's
  * Fill*Connection places them: SOUTH (offset, h), NORTH (offset, -cHeight), WEST (-cWidth, offset), EAST (w, offset). */
-/** A layout's border size: FireRed's at +0x18 / +0x19 (BORDER_SIZED), Emerald's 2x2; with LAYOUT_VERSIONED 2 a FireRed
- * layout's after its kind byte (+0x19 / +0x1A), an Emerald one's 2x2. */
+/** LAYOUT_VERSIONED 2 / 3: whether a layout is FireRed's kind (FireRed's tilesets, its border's size after the kind byte).
+ * 2: any non-zero kind (Generation 3 Evolved); 3: kind 1 only - Journey's kind 2 layouts have the engine's (Emerald's) u16
+ * attributes and 2x2 border with FireRed's 640-metatile primary tilesets (PRIMARY_OVERRIDE). */
+static bool frLayout(uint32_t lay) {
+    int kind = (int) r8(lay + 0x18);
+    return C[PK_WIDE_LAYOUT_VERSIONED] == 3 ? kind == 1 : C[PK_WIDE_LAYOUT_VERSIONED] == 2 && kind != 0;
+}
+
+/** A layout's border size: FireRed's at +0x18 / +0x19 (BORDER_SIZED), Emerald's 2x2; with LAYOUT_VERSIONED 2 / 3 a FireRed
+ * layout's after its kind byte (+0x19 / +0x1A), any other one's 2x2. */
 static void layoutBorder(uint32_t lay, int* bw, int* bh) {
-    if (C[PK_WIDE_LAYOUT_VERSIONED] == 2) {
-        bool fr = r8(lay + 0x18) != 0;
+    if (C[PK_WIDE_LAYOUT_VERSIONED] >= 2) {
+        bool fr = frLayout(lay);
         *bw = fr ? (int) r8(lay + 0x19) : 2;
         *bh = fr ? (int) r8(lay + 0x1A) : 2;
     } else if (C[PK_WIDE_BORDER_SIZED]) {
@@ -549,12 +571,12 @@ static void take(struct Snap* s) {
     s->primary = r32(layout + 0x10);
     s->secondary = r32(layout + 0x14);
     bool emeraldLayout = C[PK_WIDE_LAYOUT_VERSIONED] && r8(layout + 0x18) == 0;
-    s->frKind = C[PK_WIDE_LAYOUT_VERSIONED] == 2 && !emeraldLayout;
+    s->frKind = frLayout(layout);
     s->split = C[PK_WIDE_PRIMARY_OVERRIDE] && !emeraldLayout ? C[PK_WIDE_PRIMARY_OVERRIDE]
-             : C[PK_WIDE_LAYOUT_VERSIONED] == 2 ? 512 : C[PK_WIDE_PRIMARY_METATILES];
+             : C[PK_WIDE_LAYOUT_VERSIONED] >= 2 ? 512 : C[PK_WIDE_PRIMARY_METATILES];
     // Sizes from memory are only trusted within reason: nothing below multiplies a garbage one.
     if (s->width <= 0 || s->height <= 0 || s->width > MAX_MAP_DATA || s->height > MAX_MAP_DATA) return;
-    if (C[PK_WIDE_BORDER_SIZED] || C[PK_WIDE_LAYOUT_VERSIONED] == 2) {   // LAYOUT_VERSIONED 2: a FireRed layout's own size
+    if (C[PK_WIDE_BORDER_SIZED] || C[PK_WIDE_LAYOUT_VERSIONED] >= 2) {   // LAYOUT_VERSIONED 2 / 3: a FireRed layout's own size
         layoutBorder(layout, &s->bw, &s->bh);
         if (s->bw <= 0 || s->bh <= 0) return;
     }
@@ -592,7 +614,39 @@ struct Tilesets {
 static struct Tilesets cur;
 static uint32_t mtPrimary, mtSecondary;   // what `cur` holds
 static int split = 512;                   // metatiles in the primary tileset of what's being drawn (metatile() sets it)
-static bool layoutKind;                   // LAYOUT_VERSIONED 2: C[] holds FireRed's tileset layout (syncSplit sets it)
+static bool layoutKind;                   // LAYOUT_VERSIONED 2 / 3: C[] holds FireRed's tileset layout (syncSplit sets it)
+
+// CFRU's DrawMetatile (Unbound, Radical Red, Amethyst, GS Chronicles, Sword and Shield...): FireRed 1.0's switch is
+// replaced by a jump into the hack's own code, the layer type is read from bits 28-30 instead of 29-30, and one more
+// type draws all three BGs, BG1's tiles being the 8 bytes after the metatile's 16 (the next metatile's first ones:
+// GitLab #19, Bellin Town's statue had no top in the margins). Found from the ROM: FireRed 1.0's hook site, then the
+// hack's own jump table, each of its entries one of FireRed's cases or its own.
+#define LAYER_TRIPLE 3
+static int8_t cfruLayer[8];   // bits 28-30 -> LAYER_*, or -1 (the game draws nothing there)
+static bool layersProbed, cfruLayers;
+
+static void probeLayers(void) {
+    layersProbed = true;
+    cfruLayers = false;
+    if (C[PK_WIDE_LAYER_SHIFT] != 29) return;   // the FireRed engine only
+    bool bad = badRead;
+    uint32_t at = 0x0805A9B8;                   // FireRed 1.0's DrawMetatile switch: ldr r1, [pc]; bx r1; .word hook
+    uint32_t hook = r32(at) == 0x47084900 ? r32(at + 4) & ~1u : 0;
+    uint32_t ins = hook ? r16(hook + 10) : 0;
+    if (hook && r16(hook) == 0x0412 && r16(hook + 2) == 0x0C12 && r16(hook + 4) == 0x2804 && (r16(hook + 6) & 0xFF00) == 0xD800
+        && (ins & 0xFF00) == 0x4B00) {          // lsls / lsrs r2; cmp r0, #4; bhi; ...; ldr r3, =table
+        uint32_t table = r32(((hook + 10 + 4) & ~3u) + 4 * (ins & 0xFF));
+        bool ok = true;
+        for (int v = 0; v < 8; v++) {
+            uint32_t e = v <= 4 ? r32(table + 4 * (uint32_t) v) & ~1u : 0;
+            cfruLayer[v] = (int8_t) (v > 4 ? -1 : e == 0x0805AA6C ? LAYER_NORMAL : e == 0x0805AA0C ? LAYER_COVERED
+                                     : e == 0x0805A9CE ? LAYER_SPLIT : LAYER_TRIPLE);
+            if (v <= 4 && (e >> 25) != (0x08000000u >> 25)) ok = false;   // a code address in the ROM
+        }
+        cfruLayers = ok;
+    }
+    badRead = bad;
+}
 
 static const uint16_t* metatileIn(struct Tilesets* t, int mid, int bg) {
     uint16_t (*mtTiles)[3][4] = t->mt;
@@ -604,6 +658,8 @@ static const uint16_t* metatileIn(struct Tilesets* t, int mid, int bg) {
         uint32_t attrs = r32(ts + (uint32_t) C[PK_WIDE_ATTR_OFFSET]);
         uint32_t attr = C[PK_WIDE_ATTR_SIZE] == 4 ? r32(attrs + 4 * (uint32_t) i) : r16(attrs + 2 * (uint32_t) i);
         int layer = (int) ((attr >> C[PK_WIDE_LAYER_SHIFT]) & (uint32_t) C[PK_WIDE_LAYER_MASK]);
+        if (!layersProbed) probeLayers();
+        if (cfruLayers && !layoutKind) layer = cfruLayer[(attr >> 28) & 7];
         uint32_t tiles = r32(ts + 0xC) + (uint32_t) C[PK_WIDE_METATILE_SIZE] * (uint32_t) i;
         if (C[PK_WIDE_METATILE_SIZE] == 24) {   // triple-layer: every metatile has all three BGs' tiles
             for (int k = 0; k < 4; k++)
@@ -617,7 +673,11 @@ static const uint16_t* metatileIn(struct Tilesets* t, int mid, int bg) {
             hi[k] = (uint16_t) r16(tiles + 8 + 2 * (uint32_t) k);
         }
         for (int k = 0; k < 4; k++) {
-            if (layer == LAYER_SPLIT) {
+            if (layer == LAYER_TRIPLE) {
+                mtTiles[mid][0][k] = (uint16_t) r16(tiles + 16 + 2 * (uint32_t) k); mtTiles[mid][1][k] = hi[k]; mtTiles[mid][2][k] = lo[k];
+            } else if (layer < 0) {
+                mtTiles[mid][0][k] = mtTiles[mid][1][k] = mtTiles[mid][2][k] = 0;
+            } else if (layer == LAYER_SPLIT) {
                 mtTiles[mid][0][k] = hi[k]; mtTiles[mid][1][k] = 0; mtTiles[mid][2][k] = lo[k];
             } else if (layer == LAYER_COVERED) {
                 mtTiles[mid][0][k] = 0; mtTiles[mid][1][k] = hi[k]; mtTiles[mid][2][k] = lo[k];
@@ -666,8 +726,8 @@ static struct Foreign foreign[FOREIGN_SLOTS];
 static void syncSplit(const struct Snap* s) {
     if (s->split == split && s->frKind == layoutKind) return;
     split = s->split;
-    if (C[PK_WIDE_LAYOUT_VERSIONED] == 2 && s->frKind != layoutKind) {
-        // The layout's own kind of tileset (LAYOUT_VERSIONED 2): FireRed's or the engine's (Emerald's).
+    if (C[PK_WIDE_LAYOUT_VERSIONED] >= 2 && s->frKind != layoutKind) {
+        // The layout's own kind of tileset (LAYOUT_VERSIONED 2 / 3): FireRed's or the engine's (Emerald's).
         layoutKind = s->frKind;
         C[PK_WIDE_ATTR_SIZE] = layoutKind ? 4 : 2;
         C[PK_WIDE_LAYER_SHIFT] = layoutKind ? 29 : 12;
@@ -754,7 +814,7 @@ static struct Foreign* foreignFor(const struct Snap* s, const struct Conn* k) {
 // the neighbour on that side - so the scenery doesn't change as you cross from one map to the next.
 static int borderAt(const struct Snap* s, uint32_t border, int bw, int bh, int x, int y, int ox, int oy) {
     uint32_t mask = (uint32_t) C[PK_WIDE_METATILE_MASK];
-    if (!C[PK_WIDE_BORDER_SIZED] && C[PK_WIDE_LAYOUT_VERSIONED] != 2) return (int) (r16(border + 2 * (uint32_t) (((x - ox + MAP_OFFSET + 1) & 1) + (((y - oy + MAP_OFFSET + 1) & 1) << 1))) & mask);
+    if (!C[PK_WIDE_BORDER_SIZED] && C[PK_WIDE_LAYOUT_VERSIONED] < 2) return (int) (r16(border + 2 * (uint32_t) (((x - ox + MAP_OFFSET + 1) & 1) + (((y - oy + MAP_OFFSET + 1) & 1) << 1))) & mask);
     int xp = ((x - ox) % bw + bw) % bw, yp = ((y - oy) % bh + bh) % bh;
     return (int) (r16(border + 2 * (uint32_t) (xp + yp * bw)) & mask);
 }
@@ -1917,7 +1977,7 @@ static void drawGhosts(const struct Snap* s, int cx, int cy, int x0, int y0, int
         const struct Ghost* g = &s->ghosts[i];
         int gx = g->x - cx, gy = g->y - cy;   // on screen
         if (gx + g->w <= x0 || gx >= x1 || gy + g->h <= y0 || gy >= y1) continue;
-        const uint8_t* px4 = mem(g->pixels, (uint32_t) (g->w * g->h / 2));
+        const uint8_t* px4 = g->unpacked ? g->unpacked : mem(g->pixels, (uint32_t) (g->w * g->h / 2));
         uint32_t pal[16];
         // Only an NPC's own palette: the lights and the like are the game's to show, as it does. Expansion's lamp lights
         // (0x8001 / 0x8002) can be in the ROM's table all the same: Lazarus's glowed past the screen's edges by day, cut off
@@ -2819,6 +2879,7 @@ int pk_wide_configure(uint32_t crc) {
         }
     }
     mtPrimary = mtSecondary = 0;
+    layersProbed = false;   // probeLayers reads the ROM once it's up
     palCacheN = palCacheNext = 0;
     for (int i = 0; i < FOREIGN_SLOTS; i++) foreign[i].t.primary = foreign[i].t.secondary = 0;   // another game's tilesets
     pk_wide_reset();
@@ -2834,7 +2895,7 @@ int pk_wide_knows(uint32_t crc) {
 static struct {
     uint32_t locked, main, inBattleOff, objects, mapHeader, questLog, wild, avatar, sprites, gfxInfo, spriteIdOff;
     uint32_t saveBlock1, sb1Pos;   // co-op presence: the SaveBlock1 pointer (the block itself where saveStatic) and pos's offset
-    uint32_t avatarAlt;   // a game's own gPlayerAvatar where playerAvatar's usual places don't hold it (Dreamstone Mysteries)
+    uint32_t avatarAlt;   // a game's own gPlayerAvatar where playerAvatar's usual places don't hold it (Dreamstone Mysteries, Journey)
     bool bannerSign;      // the map-name sign is expansion's Black / White banner ([textUp]; Dreamstone Mysteries)
     bool saveStatic;
     int family;
@@ -2887,6 +2948,11 @@ int pk_field_configure(uint32_t crc) {
     // Dreamstone Mysteries (by CRC: no other game is probed there, where a stray match would latch a wrong bike / surf
     // read): gPlayerAvatar 0x28 before gObjectEvents (TestPlayerAvatarFlags' literal, 0x02001814).
     if (crc == 0xdc343b57u && F.objects) F.avatarAlt = F.objects - 0x28;
+    // Journey 1.0.3 / 1.0.4: gPlayerAvatar nowhere near gObjectEvents (the EWRAM word its code loads most that holds the
+    // player's avatar on the free field: 408 / 321 literals); 1.0.3's +0x240 is a palette buffer, which the START menu's
+    // fade once made pass for one (a bike read in the menu).
+    if (crc == 0x7c93b454u) F.avatarAlt = 0x02024900;
+    if (crc == 0x10dc853au) F.avatarAlt = 0x02004928;
     F.bannerSign = crc == 0xdc343b57u;   // seen on a Thor; no other game is checked for it (textUp)
     return F.locked != 0;
 }
@@ -4340,13 +4406,22 @@ static bool avatarAt(uint32_t a) {
  * build and hack checked (+0x240: retail, CFRU, Gaia, Odyssey, Orange Islands, Ultra Violet, Celia, Glazed, Kaizo,
  * Mariomon, Imperium, Lazarus, Seaglass, Recharged Yellow), R.O.W.E.'s at +0x4A8 (its own ROM symbol table says so),
  * Dreamstone Mysteries' 0x28 before them (TestPlayerAvatarFlags' literal, 0x02001814), Heart and Soul's and Hasep's 0x30
- * before them (Hasep's companion table, HnS 2.0.6's build: the same EWRAM). 0 until found; Ruby / Sapphire (elsewhere),
- * SoulGold, TMT2, Rogue and Quetzal never find it. */
+ * before them (Hasep's companion table, HnS 2.0.6's build: the same EWRAM), Monomyth's 0x480 after them (every build: 266
+ * of its code's words point there; HnS's place held a byte that read as the Acro Bike while walking, so AUTO-RUN stopped
+ * now and then, Discord 1.7.1), Journey's apart (F.avatarAlt). 0 until found; Ruby / Sapphire (elsewhere), SoulGold, TMT2,
+ * Rogue and Quetzal never find it. */
 static uint32_t playerAvatar(void) {
     if (F.avatar || !F.objects || F.family == PK_WIDE_FAMILY_RS || F.family == PK_WIDE_FAMILY_RS_JA) return F.avatar;
+    if (F.family == PK_WIDE_FAMILY_MM) {   // its own place, and only that one
+        if (avatarAt(F.objects + 0x480)) F.avatar = F.objects + 0x480;
+        return F.avatar;
+    }
+    if (F.avatarAlt) {   // a game known to keep it elsewhere (Dreamstone Mysteries, Journey): there, never a guess
+        if (avatarAt(F.avatarAlt)) F.avatar = F.avatarAlt;
+        return F.avatar;
+    }
     if (avatarAt(F.objects + 0x240)) F.avatar = F.objects + 0x240;
     else if (avatarAt(F.objects + 0x4A8)) F.avatar = F.objects + 0x4A8;
-    else if (F.avatarAlt && avatarAt(F.avatarAlt)) F.avatar = F.avatarAlt;   // Dreamstone Mysteries: just before them
     else if (avatarAt(F.objects - 0x30)) F.avatar = F.objects - 0x30;
     return F.avatar;
 }
@@ -4523,6 +4598,7 @@ void pk_wide_reset(void) {
 #endif
     prev = -1;
     memset(seenObjects, 0, sizeof(seenObjects));
+    packedReset();
     npieces[0] = npieces[1] = 0;
     shown = 0;
     mix = 0;

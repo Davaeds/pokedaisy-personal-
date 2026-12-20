@@ -208,7 +208,7 @@ index fb437ffbb..e03d1f268 100644
  #ifdef ENABLE_GDBSTUB
          if (GDBStub::CheckBreakpoint(vaddr, sizeof(T), GDBStub::BreakpointType::Write)) {
 diff --git a/src/video_core/pica/pica_core.cpp b/src/video_core/pica/pica_core.cpp
-index 212ba3f0e..47a347142 100644
+index 212ba3f0e..5a3966d90 100644
 --- a/src/video_core/pica/pica_core.cpp
 +++ b/src/video_core/pica/pica_core.cpp
 @@ -32,6 +32,7 @@
@@ -230,8 +230,21 @@ index 212ba3f0e..47a347142 100644
      if (!draws_wide) {
          return scales;
      }
-@@ -2123,6 +2126,12 @@ PicaCore::WideScales PicaCore::DecideWideScales(bool is_indexed) {
-     } else if (wide_axis == 1) {
+@@ -2118,15 +2121,25 @@ PicaCore::WideScales PicaCore::DecideWideScales(bool is_indexed) {
+         wide_epoch_seen = vs_setup.uniforms_epoch;
+         wide_axis = FindProjectionAxis(vs_setup.uniforms, wide_ratios);
+     }
++    const bool whole_top_screen = half_width == 120.f && half_height == 200.f &&
++                                  rasterizer.viewport_corner.x == 0 &&
++                                  rasterizer.viewport_corner.y == 0;
+     if (wide_axis == 0) {
+         scales.x = factor;
+-    } else if (wide_axis == 1) {
++    } else if (wide_axis == 1 || whole_top_screen) {
++        // PokeDaisy: onto the whole top screen also without a 5:3 projection among the uniforms. Pokemon's moves have
++        // close-ups with a camera of another shape (Defense Curl in X / Y and Omega Ruby / Alpha Sapphire: 3:2), and
++        // left as they were the whole scene came out stretched over the wider screen. Only what has perspective
++        // takes it (ApplyWide), as Azahar's pk_wide.h has it.
          scales.y = factor;
      }
 +    // PokeDaisy: the zoom, only onto the top screen (a viewport of its shape: Pokemon X draws into 256 x 512) and only
@@ -241,9 +254,13 @@ index 212ba3f0e..47a347142 100644
 +        scales.y /= zoom;
 +    }
  
-     const bool whole_top_screen = half_width == 120.f && half_height == 200.f &&
-                                   rasterizer.viewport_corner.x == 0 &&
-@@ -2136,17 +2145,39 @@ PicaCore::WideScales PicaCore::DecideWideScales(bool is_indexed) {
+-    const bool whole_top_screen = half_width == 120.f && half_height == 200.f &&
+-                                  rasterizer.viewport_corner.x == 0 &&
+-                                  rasterizer.viewport_corner.y == 0;
+     if (wide_keeps_flat_shape && whole_top_screen) {
+         scales.flat = factor;
+         // A draw that takes a picture the GPU made works on the screen's picture: a blur, a
+@@ -2136,17 +2149,39 @@ PicaCore::WideScales PicaCore::DecideWideScales(bool is_indexed) {
          // screen; squeezed, the copies were taken from the wrong places (the blur came in
          // bands) and the last draw left the screen's sides unblurred. The HUD's pictures are
          // the game's own.
@@ -355,6 +372,145 @@ index 1e82f8766..5fb02fc49 100644
              // TODO: Apply the min and mag filters to the texture
              texture_color[i] = LookupTexture(texture_data, s, t, info);
          }
+diff --git a/src/video_core/renderer_vulkan/pk_ahead.h b/src/video_core/renderer_vulkan/pk_ahead.h
+new file mode 100644
+index 000000000..04d82c5e4
+--- /dev/null
++++ b/src/video_core/renderer_vulkan/pk_ahead.h
+@@ -0,0 +1,133 @@
++// PokeDaisy: the pipelines a game's shader cache has built ahead, as the game starts.
++//
++// All of them used to be queued at once, hundreds in a second, whatever the process had left: each one costs the driver
++// memory maps, and a process has 65,530 of them (vm.max_map_count). Past that every allocation fails, in the driver's
++// compiler too, and the app was gone a second after a 3DS game started (Crashlytics, the AYN Thor and the Retroid
++// Pocket Duo), at every start. So the rest are left for the draws that need them once the maps run low or the driver
++// says it's out of memory, and a start that never got through its list leaves a mark: the next ones build nothing ahead.
++
++#pragma once
++
++#include <array>
++#include <atomic>
++#include <chrono>
++#include <cstddef>
++#include <memory>
++#include <mutex>
++#include <string>
++#include <utility>
++#ifdef __linux__
++#include <algorithm>
++#include <vector>
++#include <fcntl.h>
++#include <unistd.h>
++#endif
++
++#include "common/file_util.h"
++#include "common/logging/log.h"
++
++namespace Vulkan {
++
++/// The memory maps this process has (0 where that can't be told).
++inline std::size_t MemoryMapCount() {
++    std::size_t count = 0;
++#ifdef __linux__
++    const int fd = open("/proc/self/maps", O_RDONLY | O_CLOEXEC);
++    if (fd < 0) {
++        return 0;
++    }
++    static thread_local std::array<char, 32768> buffer;
++    for (ssize_t n; (n = read(fd, buffer.data(), buffer.size())) > 0;) {
++        count += std::count(buffer.data(), buffer.data() + n, '\n');
++    }
++    close(fd);
++#endif
++    return count;
++}
++
++/// One start's builds. Every queued build holds it; with the last one built (or dropped, the game closed) the mark goes.
++class AheadBuilds {
++public:
++    /// Three quarters of Linux's 65,530: the game, its textures and the driver still need room after this.
++    static constexpr std::size_t MAX_MAPS = 49000;
++    /// The starts that build nothing ahead after one that died building.
++    static constexpr char STARTS_LEFT_OUT = 8;
++
++    explicit AheadBuilds(std::string mark_, std::size_t max_maps_ = MAX_MAPS)
++        : mark{std::move(mark_)}, max_maps{max_maps_} {
++        char left = 0;
++        if (FileUtil::Exists(mark)) {
++            FileUtil::IOFile file{mark, "rb"};
++            if (!file.IsOpen() || file.ReadBytes(&left, 1) != 1) {
++                left = STARTS_LEFT_OUT; // an empty one is Azahar RF's own flag, from before this
++            }
++            LOG_WARNING(Render_Vulkan,
++                        "A start ended while its pipelines were built: none ahead this time ({} left)",
++                        static_cast<int>(left));
++            after_crash = left == STARTS_LEFT_OUT;
++            stopped = true;
++            finished = true; // nothing is built ahead, so this start has nothing to take back
++            if (--left <= 0) {
++                FileUtil::Delete(mark);
++                return;
++            }
++        } else {
++            left = STARTS_LEFT_OUT;
++        }
++        FileUtil::IOFile file{mark, "wb"};
++        if (file.IsOpen()) {
++            file.WriteBytes(&left, 1);
++        }
++    }
++
++    ~AheadBuilds() {
++        if (!finished) {
++            FileUtil::Delete(mark);
++        }
++    }
++
++    AheadBuilds(const AheadBuilds&) = delete;
++    AheadBuilds& operator=(const AheadBuilds&) = delete;
++
++    /// The start before this one died building.
++    [[nodiscard]] bool AfterCrash() const {
++        return after_crash;
++    }
++
++    /// The driver is out of memory: no more ahead.
++    void Stop(const char* why) {
++        if (!stopped.exchange(true)) {
++            LOG_WARNING(Render_Vulkan, "No more pipelines ahead ({}): the rest as they're drawn", why);
++        }
++    }
++
++    [[nodiscard]] bool Stopped() {
++        if (stopped) {
++            return true;
++        }
++        // Counting reads a few MB of text once there are tens of thousands: one thread, ten times a second
++        std::unique_lock lock{mutex, std::try_to_lock};
++        const auto now = std::chrono::steady_clock::now();
++        if (lock.owns_lock() && now >= next_count) {
++            if (MemoryMapCount() >= max_maps) {
++                Stop("memory maps");
++            }
++            next_count = std::chrono::steady_clock::now() + std::chrono::milliseconds{100};
++        }
++        return stopped;
++    }
++
++private:
++    const std::string mark;
++    const std::size_t max_maps;
++    std::atomic_bool stopped{false};
++    bool finished{false};
++    bool after_crash{false};
++    std::mutex mutex;
++    std::chrono::steady_clock::time_point next_count{};
++};
++
++/// A pipeline's place in the queue. A build ahead may be left out (AHEAD back to NONE) until a draw asks for it.
++enum class QueuedBuild : int { NONE, AHEAD, NEEDED };
++
++} // namespace Vulkan
 diff --git a/src/video_core/renderer_vulkan/renderer_vulkan.cpp b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
 index f22cfdda3..f570fab36 100644
 --- a/src/video_core/renderer_vulkan/renderer_vulkan.cpp
@@ -377,10 +533,79 @@ index f22cfdda3..f570fab36 100644
          last_wide_factor = wide_factor;
          const Layout::FramebufferLayout& where = shown ? *shown : main_layout;
 diff --git a/src/video_core/renderer_vulkan/vk_graphics_pipeline.cpp b/src/video_core/renderer_vulkan/vk_graphics_pipeline.cpp
-index 2c1209188..e6239947d 100644
+index 2c1209188..43e739287 100644
 --- a/src/video_core/renderer_vulkan/vk_graphics_pipeline.cpp
 +++ b/src/video_core/renderer_vulkan/vk_graphics_pipeline.cpp
-@@ -748,11 +748,8 @@ bool GraphicsPipeline::Build(bool fail_on_compile_required, bool for_waiting_dra
+@@ -378,7 +378,8 @@ void LetBuilderGo([[maybe_unused]] int builder) {
+ #endif
+ }
+ 
+-bool GraphicsPipeline::TryBuild(bool wait_built, bool for_draw) {
++bool GraphicsPipeline::TryBuild(bool wait_built, bool for_draw,
++                                std::shared_ptr<AheadBuilds> ahead) {
+     if (for_draw) {
+         if (first_asked == ShaderTiming::Clock::time_point{}) {
+             first_asked = ShaderTiming::Clock::now();
+@@ -390,8 +391,16 @@ bool GraphicsPipeline::TryBuild(bool wait_built, bool for_draw) {
+ 
+     // The pipeline is currently being compiled. We can either wait for it
+     // or skip the draw.
+-    if (is_pending) {
+-        return wait_built;
++    if (!ahead) {
++        // Queued to be built ahead and now needed: it may no longer be left out. (One look: between two, a worker
++        // may take it, and it would be queued again.)
++        QueuedBuild as = QueuedBuild::AHEAD;
++        if (queued_as.compare_exchange_strong(as, QueuedBuild::NEEDED) ||
++            as == QueuedBuild::NEEDED) {
++            return wait_built;
++        }
++    } else if (ahead->Stopped()) {
++        return false;
+     }
+ 
+     // The shaders may still be on their way through the shader workers. The build is queued
+@@ -425,13 +434,25 @@ bool GraphicsPipeline::TryBuild(bool wait_built, bool for_draw) {
+ 
+     // Fallback to (a)synchronous compilation
+     queued = ShaderTiming::Clock::now();
++    queued_as = ahead ? QueuedBuild::AHEAD : QueuedBuild::NEEDED;
+     // A draw that waits has the render thread stand still until this is built, and when the
+     // scene has just changed the workers have dozens of other pipelines on their lists and
+     // each of them is in the middle of one: such a build goes to workers kept for it, and
+     // starts at once (measured: 5 and 16 ms before a worker was free, with fragment stages
+     // of 14 and 16 ms to build after that)
+     const bool waited_for = wait_built && urgent_worker != worker;
+-    (wait_built ? urgent_worker : worker)->QueueWork([this, waited_for, wait_built] {
++    (wait_built ? urgent_worker : worker)->QueueWork([this, waited_for, wait_built,
++                                                         ahead = std::move(ahead)] {
++        if (ahead) {
++            QueuedBuild as = QueuedBuild::AHEAD;
++            if (ahead->Stopped()) {
++                if (queued_as.compare_exchange_strong(as, QueuedBuild::NONE)) {
++                    return; // left for the draw that needs it
++                }
++            } else {
++                queued_as.compare_exchange_strong(as, QueuedBuild::NEEDED);
++            }
++        }
+         if (waited_for) {
+             RunAheadOfOtherBuilds();
+         } else {
+@@ -439,9 +460,11 @@ bool GraphicsPipeline::TryBuild(bool wait_built, bool for_draw) {
+         }
+         if (!build_claimed.test_and_set()) {
+             Build();
++            if (ahead && out_of_memory) {
++                ahead->Stop("the driver's memory");
++            }
+         }
+     });
+-    is_pending = true;
+     return wait_built;
+ }
+ 
+@@ -748,11 +771,8 @@ bool GraphicsPipeline::Build(bool fail_on_compile_required, bool for_waiting_dra
          instance.IsPipelineCreationCacheControlSupported()) {
          vk::GraphicsPipelineCreateInfo whole_info = pipeline_info;
          whole_info.flags |= vk::PipelineCreateFlagBits::eFailOnPipelineCompileRequiredEXT;
@@ -394,7 +619,7 @@ index 2c1209188..e6239947d 100644
      }
      if (found_whole) {
          // Nothing left to do
-@@ -771,6 +768,7 @@ bool GraphicsPipeline::Build(bool fail_on_compile_required, bool for_waiting_dra
+@@ -771,6 +791,7 @@ bool GraphicsPipeline::Build(bool fail_on_compile_required, bool for_waiting_dra
          using Subset = vk::GraphicsPipelineLibraryFlagBitsEXT;
          using States = boost::container::static_vector<vk::DynamicState, 8>;
  
@@ -402,7 +627,7 @@ index 2c1209188..e6239947d 100644
          // Returns the part, built here unless it is there already; nothing if it would have
          // to be compiled, or is being compiled by another thread, and that is not wanted
          const auto get_part = [&](u64 key, Subset subset, vk::GraphicsPipelineCreateInfo part_info,
-@@ -823,14 +821,18 @@ bool GraphicsPipeline::Build(bool fail_on_compile_required, bool for_waiting_dra
+@@ -823,14 +844,20 @@ bool GraphicsPipeline::Build(bool fail_on_compile_required, bool for_waiting_dra
                          part_cache = vk::PipelineCache{own};
                      }
                  }
@@ -414,20 +639,22 @@ index 2c1209188..e6239947d 100644
 +                vk::UniquePipeline made;
 +                const vk::Result part_result = CreatePipeline(part_cache, part_info, made);
 +                if (part_result == vk::Result::eErrorPipelineCompileRequiredEXT) {
-+                    return nullptr;
-+                }
-+                if (part_result != vk::Result::eSuccess) {
-+                    part_refused = true;
                      return nullptr;
                  }
 -                ASSERT_MSG(part_result.result == vk::Result::eSuccess,
 -                           "Pipeline part creation failed!");
 -                part.pipeline = std::move(part_result.value);
++                if (part_result != vk::Result::eSuccess) {
++                    part_refused = true;
++                    out_of_memory = part_result == vk::Result::eErrorOutOfHostMemory ||
++                                    part_result == vk::Result::eErrorOutOfDeviceMemory;
++                    return nullptr;
++                }
 +                part.pipeline = std::move(made);
                  part.is_built.store(true, std::memory_order_release);
              }
              spent_ms += ShaderTiming::MsSince(part_start);
-@@ -923,6 +925,12 @@ bool GraphicsPipeline::Build(bool fail_on_compile_required, bool for_waiting_dra
+@@ -923,6 +950,12 @@ bool GraphicsPipeline::Build(bool fail_on_compile_required, bool for_waiting_dra
                           .renderPass = pipeline_info.renderPass,
                       },
                       blend_states, layout_ms);
@@ -440,7 +667,7 @@ index 2c1209188..e6239947d 100644
          if (std::ranges::any_of(libraries, [](vk::Pipeline part) { return !part; })) {
              return false;
          }
-@@ -940,26 +948,45 @@ bool GraphicsPipeline::Build(bool fail_on_compile_required, bool for_waiting_dra
+@@ -940,26 +973,47 @@ bool GraphicsPipeline::Build(bool fail_on_compile_required, bool for_waiting_dra
          if (fail_on_compile_required) {
              linked_info.flags |= vk::PipelineCreateFlagBits::eFailOnPipelineCompileRequiredEXT;
          }
@@ -487,6 +714,8 @@ index 2c1209188..e6239947d 100644
 +            result = CreatePipeline(vk::PipelineCache{}, pipeline_info, target);
 +        }
 +        if (result != vk::Result::eSuccess) {
++            out_of_memory = !optimize && (result == vk::Result::eErrorOutOfHostMemory ||
++                                          result == vk::Result::eErrorOutOfDeviceMemory);
 +            LOG_ERROR(Render_Vulkan, "Graphics pipeline creation failed ({}): its draws are skipped",
 +                      vk::to_string(result));
 +            if (optimize) {
@@ -498,34 +727,50 @@ index 2c1209188..e6239947d 100644
          }
      }
      current.store(optimize ? *optimized : *pipeline, std::memory_order_release);
-@@ -1008,4 +1035,22 @@ bool GraphicsPipeline::Build(bool fail_on_compile_required, bool for_waiting_dra
+@@ -1008,4 +1062,20 @@ bool GraphicsPipeline::Build(bool fail_on_compile_required, bool for_waiting_dra
      return true;
  }
  
 +vk::Result GraphicsPipeline::CreatePipeline(vk::PipelineCache cache,
 +                                            const vk::GraphicsPipelineCreateInfo& create_info,
 +                                            vk::UniquePipeline& out) {
-+    try {
-+        auto result = instance.GetDevice().createGraphicsPipelineUnique(cache, create_info);
-+        if (result.result == vk::Result::eSuccess) {
-+            out = std::move(result.value);
-+        }
-+        return result.result;
-+    } catch (const vk::SystemError& err) {
-+        LOG_ERROR(Render_Vulkan, "createGraphicsPipeline: {}", err.what());
-+        return static_cast<vk::Result>(err.code().value());
-+    } catch (const std::exception& err) {
-+        LOG_ERROR(Render_Vulkan, "createGraphicsPipeline: {}", err.what());
-+        return vk::Result::eErrorUnknown;
++    // The call that returns its result: with the process out of memory, making the exception the other one throws
++    // aborts the app before any catch sees it (vk::errorCategory, Crashlytics).
++    const vk::Device device = instance.GetDevice();
++    vk::Pipeline made;
++    const vk::Result result = device.createGraphicsPipelines(cache, 1, &create_info, nullptr, &made);
++    if (result == vk::Result::eSuccess) {
++        out = vk::UniquePipeline{made, {device}};
++    } else if (made) {
++        device.destroyPipeline(made);
 +    }
++    return result;
 +}
 +
  } // namespace Vulkan
 diff --git a/src/video_core/renderer_vulkan/vk_graphics_pipeline.h b/src/video_core/renderer_vulkan/vk_graphics_pipeline.h
-index 2784407d9..91d4dffeb 100644
+index 2784407d9..f9981136a 100644
 --- a/src/video_core/renderer_vulkan/vk_graphics_pipeline.h
 +++ b/src/video_core/renderer_vulkan/vk_graphics_pipeline.h
-@@ -471,7 +471,16 @@ public:
+@@ -15,6 +15,7 @@
+ #include "video_core/pica/regs_pipeline.h"
+ #include "video_core/pica/regs_rasterizer.h"
+ #include "video_core/rasterizer_cache/pixel_format.h"
++#include "video_core/renderer_vulkan/pk_ahead.h"
+ #include "video_core/renderer_vulkan/vk_common.h"
+ 
+ #define LAYOUT_HASH static_cast<u64>(sizeof(T)), static_cast<u64>(alignof(T))
+@@ -456,7 +457,8 @@ public:
+     ~GraphicsPipeline();
+ 
+     /// `for_draw` is false when the pipeline is built ahead of any draw, from the disk cache
+-    bool TryBuild(bool wait_built, bool for_draw = true);
++    /// [ahead]: from the shader cache as the game starts, not for a draw (pk_ahead.h).
++    bool TryBuild(bool wait_built, bool for_draw = true, std::shared_ptr<AheadBuilds> ahead = {});
+ 
+     /// With `optimize` the pipeline, already put together from parts, is built in one piece
+     bool Build(bool fail_on_compile_required = false, bool for_waiting_draw = false,
+@@ -471,7 +473,16 @@ public:
          return vk::Pipeline{current.load(std::memory_order_acquire)};
      }
  
@@ -535,14 +780,24 @@ index 2784407d9..91d4dffeb 100644
 +    }
 +
  private:
-+    /// createGraphicsPipelineUnique without throwing: the result, or the error a throw carried.
++    /// createGraphicsPipelines without throwing: its result.
 +    vk::Result CreatePipeline(vk::PipelineCache cache, const vk::GraphicsPipelineCreateInfo& info,
 +                              vk::UniquePipeline& out);
 +
      const Instance& instance;
      RenderManager& renderpass_cache;
      Common::ThreadWorker* worker;
-@@ -502,6 +511,7 @@ private:
+@@ -491,7 +502,8 @@ private:
+ 
+     PipelineInfo info;
+     std::array<Shader*, 3> stages;
+-    bool is_pending{};
++    std::atomic<QueuedBuild> queued_as{QueuedBuild::NONE};
++    bool out_of_memory{}; // the build's own thread only
+     /// Set by whoever builds the pipeline after it was queued: a worker, or a thread waiting
+     std::atomic_flag build_claimed;
+     /// The thread that builds it (BuilderId), for LetBuilderGo
+@@ -502,6 +514,7 @@ private:
      std::chrono::steady_clock::time_point first_asked{};
      std::chrono::steady_clock::time_point queued{};
      std::atomic<u32> draws_left_out{};
@@ -551,10 +806,90 @@ index 2784407d9..91d4dffeb 100644
  
  } // namespace Vulkan
 diff --git a/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp b/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp
-index f58679754..7496cadee 100644
+index f58679754..5d57dc311 100644
 --- a/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp
 +++ b/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp
-@@ -855,6 +855,10 @@ GraphicsPipeline* PipelineCache::FindPipeline(PipelineInfo& info, bool wait_buil
+@@ -457,12 +457,10 @@ void PipelineCache::LoadCache(const std::atomic_bool& stop_loading,
+                               const VideoCore::DiskResourceLoadCallback& callback) {
+     // Loading has all cores; what is still being built when the game starts is held back
+     SetBackgroundBuildsThrottled(false);
+-    const bool flag_set = SetCacheLoadFlag(GetProgramID());
++    ahead = StartAhead(GetProgramID());
+     LoadDriverPipelineDiskCache(stop_loading, callback);
+     LoadDiskCache(stop_loading, callback);
+-    if (flag_set) {
+-        QueueClearCacheLoadFlag(GetProgramID());
+-    }
++    ahead.reset();
+     SetBackgroundBuildsThrottled(true);
+ }
+ 
+@@ -490,7 +488,7 @@ void PipelineCache::SwitchCache(u64 title_id, const std::atomic_bool& stop_loadi
+ 
+     SetBackgroundBuildsThrottled(false);
+     SCOPE_EXIT({ SetBackgroundBuildsThrottled(true); });
+-    const bool flag_set = SetCacheLoadFlag(title_id);
++    ahead = StartAhead(title_id);
+ 
+     // Save current driver cache, if one was loaded, update program ID and load the new driver cache
+     if (curr_disk_cache) {
+@@ -501,39 +499,15 @@ void PipelineCache::SwitchCache(u64 title_id, const std::atomic_bool& stop_loadi
+ 
+     // Switch the disk shader cache after driver cache is switched
+     SwitchDiskCache(title_id, stop_loading, callback);
+-    if (flag_set) {
+-        QueueClearCacheLoadFlag(title_id);
+-    }
++    ahead.reset();
+ }
+ 
+-bool PipelineCache::LoadCacheCrashed(u64 title_id) const {
+-    return Settings::values.use_disk_shader_cache && !load_flag_titles.contains(title_id) &&
+-           FileUtil::Exists(GetLoadFlagPath(title_id));
+-}
+-
+-bool PipelineCache::SetCacheLoadFlag(u64 title_id) {
+-    // Buggy drivers can crash while building the cached pipelines, and the crash would then repeat
+-    // on every load. The flag lets the next load detect it and warn the user.
++std::shared_ptr<AheadBuilds> PipelineCache::StartAhead(u64 title_id) const {
+     if (!Settings::values.use_disk_shader_cache || !EnsureDirectories()) {
+-        return false;
+-    }
+-    load_flag_titles.insert(title_id);
+-    if (!FileUtil::CreateEmptyFile(GetLoadFlagPath(title_id))) {
+-        LOG_ERROR(Render_Vulkan, "Failed to create the load flag of title_id={:016X}", title_id);
+-        return false;
++        return {};
+     }
+-    return true;
+-}
+-
+-void PipelineCache::QueueClearCacheLoadFlag(u64 title_id) {
+-    pipeline_workers.QueueWork([path = GetLoadFlagPath(title_id), disk_cache = curr_disk_cache] {
+-        disk_cache->WaitLoadCachedPipelines();
+-        FileUtil::Delete(path);
+-    });
+-}
+-
+-std::string PipelineCache::GetLoadFlagPath(u64 title_id) const {
+-    return fmt::format("{}{:016X}-loading.flag", GetPipelineCacheDir(), title_id);
++    return std::make_shared<AheadBuilds>(
++        fmt::format("{}{:016X}-loading.flag", GetPipelineCacheDir(), title_id));
+ }
+ 
+ void PipelineCache::LoadDriverPipelineDiskCache(
+@@ -583,6 +557,10 @@ void PipelineCache::LoadDriverPipelineDiskCache(
+     // driver's identity and headed by that identity in full
+     const u64 program_id = GetProgramID();
+     const std::string cache_file_path = GetDriverCachePath(program_id);
++    if (ahead && ahead->AfterCrash()) {
++        // It may have been this file that the driver didn't get through: it's made again
++        FileUtil::Delete(cache_file_path);
++    }
+     const auto read_file = [](const std::string& path, std::vector<u8>& data) {
+         FileUtil::IOFile file{path, "rb"};
+         if (!file.IsOpen()) {
+@@ -855,6 +833,10 @@ GraphicsPipeline* PipelineCache::FindPipeline(PipelineInfo& info, bool wait_buil
      if (!pipeline->IsDone() && !pipeline->TryBuild(wait_built, for_draw)) {
          return nullptr;
      }
@@ -565,7 +900,7 @@ index f58679754..7496cadee 100644
      return pipeline;
  }
  
-@@ -1007,7 +1011,10 @@ void PipelineCache::BindFound(GraphicsPipeline* pipeline, const PipelineInfo& in
+@@ -1007,8 +989,12 @@ void PipelineCache::BindFound(GraphicsPipeline* pipeline, const PipelineInfo& in
                               built_here ? "built on the render thread" : "a worker had it");
                  }
              }
@@ -575,13 +910,88 @@ index f58679754..7496cadee 100644
 +                cmdbuf.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline->Handle());
 +            }
          }
++        bound_to_draw = !pipeline->Failed();
  
          cmdbuf.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *pipeline_layout, 0,
+                                   descriptor_sets, offsets);
+diff --git a/src/video_core/renderer_vulkan/vk_pipeline_cache.h b/src/video_core/renderer_vulkan/vk_pipeline_cache.h
+index fb589b233..021f6ebc3 100644
+--- a/src/video_core/renderer_vulkan/vk_pipeline_cache.h
++++ b/src/video_core/renderer_vulkan/vk_pipeline_cache.h
+@@ -70,10 +70,13 @@ public:
+     void SwitchCache(u64 title_id, const std::atomic_bool& stop_loading = std::atomic_bool{false},
+                      const VideoCore::DiskResourceLoadCallback& callback = {});
+ 
+-    /// Returns true when the emulator crashed the last time it loaded the caches of the title
+-    bool LoadCacheCrashed(u64 title_id) const;
+-
+     /// Binds a pipeline using the provided information
++    /// For the commands of a draw, as they run: the last BindPipeline's is bound. One the driver refused after its draw
++    /// was recorded isn't, and a draw with none crashed Adreno's driver (PokeDaisy, Crashlytics).
++    [[nodiscard]] bool BoundToDraw() const noexcept {
++        return bound_to_draw;
++    }
++
+     /// `vertices` is for the log only: what a draw that had to wait was
+     bool BindPipeline(PipelineInfo& info, bool wait_built = false, u32 vertices = 0);
+ 
+@@ -204,14 +207,9 @@ private:
+     void SwitchDiskCache(u64 title_id, const std::atomic_bool& stop_loading,
+                          const VideoCore::DiskResourceLoadCallback& callback);
+ 
+-    /// Marks the cache of the title as being loaded. Returns true when the flag was created.
+-    bool SetCacheLoadFlag(u64 title_id);
+-
+-    /// Clears the load flag of the title once the cached pipelines are built
+-    void QueueClearCacheLoadFlag(u64 title_id);
+-
+-    /// Returns the path of the file that marks the caches of the title as being loaded
+-    std::string GetLoadFlagPath(u64 title_id) const;
++    /// Marks the caches of the title as being loaded, until the last of the pipelines queued is built (PokeDaisy:
++    /// pk_ahead.h). A load that crashed ended the game at every start after it, for a question our app doesn't ask.
++    std::shared_ptr<AheadBuilds> StartAhead(u64 title_id) const;
+ 
+     /// Builds the rasterizer pipeline layout
+     void BuildLayout();
+@@ -283,6 +281,7 @@ private:
+     Common::ThreadWorker pipeline_optimizer;
+     PipelineInfo current_info{};
+     GraphicsPipeline* current_pipeline{};
++    bool bound_to_draw{}; // the scheduler's thread only
+     /// The cache current_pipeline is from: it is only good for another draw while that is
+     /// still the one in use
+     const ShaderDiskCache* current_pipeline_cache{};
+@@ -329,7 +328,7 @@ private:
+     std::vector<std::shared_ptr<ShaderDiskCache>> disk_caches;
+     std::shared_ptr<ShaderDiskCache> curr_disk_cache{};
+ 
+-    std::unordered_set<u64> load_flag_titles;
++    std::shared_ptr<AheadBuilds> ahead; // while caches are loaded
+ };
+ 
+ } // namespace Vulkan
 diff --git a/src/video_core/renderer_vulkan/vk_rasterizer.cpp b/src/video_core/renderer_vulkan/vk_rasterizer.cpp
-index 74e853dbd..f964cab4d 100644
+index 74e853dbd..a36929976 100644
 --- a/src/video_core/renderer_vulkan/vk_rasterizer.cpp
 +++ b/src/video_core/renderer_vulkan/vk_rasterizer.cpp
-@@ -1259,7 +1259,7 @@ bool RasterizerVulkan::AccelerateDrawBatchInternal(bool is_indexed) {
+@@ -734,14 +734,8 @@ void RasterizerVulkan::LoadDefaultDiskResources(
+     }
+ 
+     pipeline_cache.SetAccurateMul(accurate_mul);
+-    if (pipeline_cache.LoadCacheCrashed(program_id)) {
+-        LOG_WARNING(Render_Vulkan,
+-                    "Last load of the shader cache of title_id={:016X} crashed, not loading it",
+-                    program_id);
+-    } else {
+-        pipeline_cache.SetProgramID(program_id);
+-        pipeline_cache.LoadCache(stop_loading, callback);
+-    }
++    pipeline_cache.SetProgramID(program_id);
++    pipeline_cache.LoadCache(stop_loading, callback);
+ 
+     if (callback) {
+         callback(VideoCore::LoadCallbackStage::Complete, 0, 0, "");
+@@ -1259,7 +1253,7 @@ bool RasterizerVulkan::AccelerateDrawBatchInternal(bool is_indexed) {
          // pipeline to ask for yet: left out for now like a draw whose pipeline is not built,
          // or, if it would be missed, shown with its vertices shaded on the CPU (the caller does
          // that when this fails)
@@ -590,7 +1000,7 @@ index 74e853dbd..f964cab4d 100644
              if (StandInOnCpu(vertices)) {
                  LogWaitingDraw("its vertex source", "shaded on the CPU, not waited for");
                  waiting_cpu_batch = true;
-@@ -1296,7 +1296,7 @@ bool RasterizerVulkan::AccelerateDrawBatchInternal(bool is_indexed) {
+@@ -1296,7 +1290,7 @@ bool RasterizerVulkan::AccelerateDrawBatchInternal(bool is_indexed) {
          }
      }
      if (!pipeline) {
@@ -599,7 +1009,25 @@ index 74e853dbd..f964cab4d 100644
              // (The stand-in's pipeline was not there either: its vertex stage is not built. The
              // draw was counted as left out for that, and is counted again where it is drawn.)
              if (StandInOnCpu(vertices)) {
-@@ -1835,6 +1835,20 @@ bool RasterizerVulkan::SmallDrawMustShow(bool is_indexed) {
+@@ -1716,11 +1710,16 @@ void RasterizerVulkan::RecordHeld(const HeldDraw& draw, bool first) {
+         scheduler.Record([this, offset = draw.stream_offset,
+                           vertex_count = draw.stream_count](vk::CommandBuffer cmdbuf) {
+             cmdbuf.bindVertexBuffers(0, stream_buffer.Handle(), offset);
+-            cmdbuf.draw(vertex_count, 1, 0, 0);
++            if (pipeline_cache.BoundToDraw()) {
++                cmdbuf.draw(vertex_count, 1, 0, 0);
++            }
+         });
+         return;
+     }
+     scheduler.Record([this, params = draw.params, index = draw.index](vk::CommandBuffer cmdbuf) {
++        if (!pipeline_cache.BoundToDraw()) {
++            return;
++        }
+         std::array<vk::DeviceSize, 16> offsets;
+         std::transform(params.bindings.begin(), params.bindings.end(), offsets.begin(),
+                        [](u32 offset) { return static_cast<vk::DeviceSize>(offset); });
+@@ -1835,6 +1834,20 @@ bool RasterizerVulkan::SmallDrawMustShow(bool is_indexed) {
      return false;
  }
  
@@ -620,7 +1048,7 @@ index 74e853dbd..f964cab4d 100644
  Common::Rectangle<u32> RasterizerVulkan::WrittenBy(bool accelerate, bool is_indexed,
                                                     const Common::Rectangle<u32>& draw_rect,
                                                     const VideoCore::ViewportInfo& viewport,
-@@ -2337,9 +2351,13 @@ bool RasterizerVulkan::Draw(bool accelerate, bool is_indexed) {
+@@ -2337,9 +2350,13 @@ bool RasterizerVulkan::Draw(bool accelerate, bool is_indexed) {
      if (!same_target || target_use_frame != frame_count) {
          TargetUse& use = target_use[target.color_addr != 0 ? target.color_addr : target.depth_addr];
          if (use.last != frame_count) {
@@ -634,11 +1062,30 @@ index 74e853dbd..f964cab4d 100644
          // Drawn to a few frames ago too: a game at 20 frames a second draws every third
          target_redrawn = use.before != 0 && frame_count - use.before <= 4;
          target_use_frame = frame_count;
+@@ -4019,10 +4036,6 @@ void RasterizerVulkan::UploadUniforms(bool accelerate_draw) {
+     uniform_buffer.Commit(used_bytes);
+ }
+ 
+-bool RasterizerVulkan::DiskResourcesLoadCrashed(u64 title_id) {
+-    return pipeline_cache.LoadCacheCrashed(title_id);
+-}
+-
+ void RasterizerVulkan::SwitchDiskResources(u64 title_id) {
+     std::atomic_bool stop_loading = false;
+ 
 diff --git a/src/video_core/renderer_vulkan/vk_rasterizer.h b/src/video_core/renderer_vulkan/vk_rasterizer.h
-index c9936ff40..203a6be02 100644
+index c9936ff40..9d5076902 100644
 --- a/src/video_core/renderer_vulkan/vk_rasterizer.h
 +++ b/src/video_core/renderer_vulkan/vk_rasterizer.h
-@@ -562,15 +562,26 @@ private:
+@@ -112,7 +112,6 @@ public:
+     /// Switches the disk resources to the specified title
+     void SwitchDiskResources(u64 title_id) override;
+ 
+-    bool DiskResourcesLoadCrashed(u64 title_id) override;
+ 
+ private:
+     /// Syncs pipeline state from PICA registers
+@@ -562,15 +561,26 @@ private:
      struct TargetUse {
          u64 last{};
          u64 before{};
@@ -665,3 +1112,65 @@ index c9936ff40..203a6be02 100644
      /// The rectangle of its target, in the target's pixels, that the draw about to be made
      /// can write to: the box around its triangles where they are few, with a console pixel to
      /// spare, and the rectangle the draw is confined to otherwise
+diff --git a/src/video_core/renderer_vulkan/vk_shader_disk_cache.cpp b/src/video_core/renderer_vulkan/vk_shader_disk_cache.cpp
+index e30b2b55e..af14032a9 100644
+--- a/src/video_core/renderer_vulkan/vk_shader_disk_cache.cpp
++++ b/src/video_core/renderer_vulkan/vk_shader_disk_cache.cpp
+@@ -631,13 +631,6 @@ u32 ShaderDiskCache::TakeOptimizedPipelines(s64 quiet_ms, u32 many) {
+     return pipeline_parts.optimized_unsaved.exchange(0, std::memory_order_relaxed);
+ }
+ 
+-void ShaderDiskCache::WaitLoadCachedPipelines() {
+-    for (GraphicsPipeline* const pipeline : loaded_cached_pipelines) {
+-        pipeline->WaitDone();
+-    }
+-    loaded_cached_pipelines.clear();
+-}
+-
+ ShaderDiskCache::SourceFileCacheVersionHash ShaderDiskCache::GetSourceFileCacheVersionHash() {
+     SourceFileCacheVersionHash hash{};
+     const std::size_t length = std::min(std::strlen(Common::g_shader_cache_version), hash.size());
+@@ -1808,7 +1801,6 @@ bool ShaderDiskCache::InitPLCache(const std::atomic_bool& stop_loading,
+         parent.urgent_pipeline_workers.WaitForRequests();
+         parent.EndOptimizerWork();
+         graphics_pipelines.clear();
+-        loaded_cached_pipelines.clear();
+     };
+ 
+     LOG_INFO(Render_Vulkan, "Loading PL disk shader cache for title {:016X}", title_id);
+@@ -1977,10 +1969,7 @@ bool ShaderDiskCache::InitPLCache(const std::atomic_bool& stop_loading,
+                 *parent.pipeline_layout, shaders, &parent.pipeline_workers, Parts(),
+                 &parent.urgent_pipeline_workers);
+ 
+-            // The cached shaders are compiled above, so a pipeline that is not built yet was queued
+-            if (!it_pl.value()->TryBuild(false, false)) {
+-                loaded_cached_pipelines.push_back(it_pl.value().get());
+-            }
++            it_pl.value()->TryBuild(false, false, parent.ahead);
+ 
+             LOG_DEBUG(Render_Vulkan, "    built.");
+ 
+diff --git a/src/video_core/renderer_vulkan/vk_shader_disk_cache.h b/src/video_core/renderer_vulkan/vk_shader_disk_cache.h
+index 0d1bce7b1..b7de633fb 100644
+--- a/src/video_core/renderer_vulkan/vk_shader_disk_cache.h
++++ b/src/video_core/renderer_vulkan/vk_shader_disk_cache.h
+@@ -52,9 +52,6 @@ public:
+ 
+     GraphicsPipeline* GetPipeline(const PipelineInfo& info);
+ 
+-    /// Waits until the pipelines queued while loading the cache are built
+-    void WaitLoadCachedPipelines();
+-
+     u64 GetProgramID() const {
+         return title_id;
+     }
+@@ -418,8 +415,6 @@ public:
+     /// otherwise. Counted anew after.
+     u32 TakeOptimizedPipelines(s64 quiet_ms, u32 many);
+ 
+-private:
+-    std::vector<GraphicsPipeline*> loaded_cached_pipelines;
+ };
+ 
+ } // namespace Vulkan
+\ No newline at end of file

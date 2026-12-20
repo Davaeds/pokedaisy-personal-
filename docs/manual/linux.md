@@ -110,6 +110,8 @@ touch screen in `ONE SCREEN` or `PICTURE IN PICTURE`. SELECT + D-pad moves the s
 The DS companion reads Platinum (the US carts, both revisions, and Europe's), the US HeartGold, SoulSilver, Black, White, Black 2 and White 2,
 and the German HeartGold, SoulSilver, Black, White, Black 2 and White 2. In a German game its own names stay English. DS ROM hacks (Boundless Black 2, Origin HeartGold and the others the Android app reads) play
 without the companion here for now, and so do Diamond and Pearl.
+Most of these hacks do get the battle buttons below and the menus over the game on one screen, with their own move names.
+Origin HeartGold has no battle buttons: its touch screen comes up over the game instead.
 
 In a DS game's DEX entry, Left and Right step to the previous and next entry you have seen, going round at either
 end.
@@ -129,7 +131,9 @@ when it finds two screens built into the device, so there's nothing to set up.
   and `RUN` buttons are down there too. Press X to hand your buttons to the companion, and X again to give them back to
   the game. A `COMPANION CONTROLS` strip along the bottom of the game shows while the companion has them.
 - **DS games:** the lower screen is the DS's touch screen. Tap `COMPANION` in the bar under it, or press L2, for the
-  companion, and `GAME SCREEN` to go back.
+  companion, and `GAME SCREEN` to go back. Pull a list up or down with your finger to scroll it, in `SETTINGS`, the
+  `BAG`, the `DEX` and the rest. `CLOSE GAME`, the last row of the companion's `SETTINGS`, leaves the game: tap it
+  twice.
 - **The game list:** the list is on the upper screen, and the lower one shows the game you're on.
 
 On a computer with a second monitor, PokeDaisy stays on one screen until you ask. Turn `SINGLE SCREEN` off, in the
@@ -148,7 +152,9 @@ What to know for each firmware:
 - **RG DS and RG DS Plus:** use the PortMaster build on a firmware that has PortMaster. BananaOS, which starts
   PokeDaisy from its own menu, works too.
 - **ROCKNIX:** the companion's window goes to the lower screen and turns it on.
-- **ArmadaOS:** both Game Mode and Desktop Mode work. In Game Mode PokeDaisy borrows the lower screen from the system
+- **ArmadaOS:** both Game Mode and Desktop Mode work. In Desktop Mode PokeDaisy starts fullscreen on both screens, since
+  the desktop would put two windows on the same one. `F11` or `FULLSCREEN` gives you windows, which you can drag to the
+  screen you want. In Game Mode PokeDaisy borrows the lower screen from the system
   while it runs, and whatever was there comes back when you turn on `SINGLE SCREEN` or close PokeDaisy. If the system
   can't give it up right away, the companion opens over the game and PokeDaisy asks a few more times. Steam's Night Mode
   doesn't reach the lower screen while PokeDaisy has it.
@@ -623,7 +629,7 @@ get A on the button marked A, set it back to `NORMAL`. Controllers can be plugge
 On a keyboard: arrows move, Z is A, X is B, Enter is START, Backspace is SELECT, Q and E are L and R, 1 and 2 are L2 and
 R2, 3 is L3, Tab is X and F is Y. Hold Space to fast forward and R to rewind, F2 saves a state, F4 loads it, and Escape opens the menu. Every one
 of those keys can be changed in the menu's `KEYBOARD` page, or in the game list's `SETTINGS` > `KEYBOARD` before you start a game. For a handheld with only buttons, `CONTROLLER` gives each action a controller button instead; it sits under `KEYBOARD` in both places. A mouse or a touch screen reaches the companion and the HUD:
-clicking a tab, the gear, a row or a button presses it, as `ENTER` on it would, and the wheel scrolls the list under the pointer in `BAG`, `DEX`, `GUIDE`, `SETTINGS` and the companion's other lists. You can also click a list's scroll bar and drag it, in the main window with the companion open and on the web companion.
+clicking a tab, the gear, a row or a button presses it, as `ENTER` on it would, and the wheel scrolls the list under the pointer in `BAG`, `DEX`, `GUIDE`, `SETTINGS` and the companion's other lists. You can also pull a list up or down, or drag its scroll bar, in the main window with the companion open and on the web companion.
 
 On the game itself, a right click opens the menu, as Escape does, and another one closes it. Click a part of the HUD to
 open it: a party Pokémon's summary, the map, the balls in your bag, the `BAG`, the game's `PC` or the wild Pokémon here.

@@ -21,6 +21,7 @@ class RegionMapModelTest {
     }
 
     private val wishes = RegionMapModel(regionMapImagesWishes, mapSecDataWishes, regionLayoutsWishes)
+    private val wishesV13 = RegionMapModel(regionMapImagesWishesV13, mapSecDataWishesV13, regionLayoutsWishesV13)
 
     @Test fun wishesJokaimIsWhereTheGamePutsIt() {
         // Its TOWN MAP (headless): MUNEN VILLAGE's head at grid (10, 14) + (1, 2) tiles, RYUDEN ISLAND's (off the grid,
@@ -32,6 +33,10 @@ class RegionMapModelTest {
         assertEquals(MapPick(0x66, -1), wishes.pick(0, 14, 10)) // Sennen
         assertEquals(emptyList<MapTiles>(), wishes.tilesOf(0x00)) // Littleroot Town
         assertNull(wishes.pick(0, 2, 2)) // sea
+        // 1.3.x: the same grid (MAPSEC_NONE 0xE6 now, past its added MEGA DIMENSION) with places drawn in.
+        assertEquals(MapPick(0xD1, -1), wishesV13.pick(0, 11, 16))
+        assertEquals(17 to 8, PlayerMapTile.of(wishesV13, 0xE2, 3, 3, 10, 10, 8))
+        assertNull(wishesV13.pick(0, 2, 2))
     }
 
     @Test fun tapNamesWhatTheGameCursorWould() {
@@ -43,7 +48,7 @@ class RegionMapModelTest {
     }
 
     @Test fun everyGridSectionIsNamed() {
-        for ((model, layouts) in listOf(fireRed to regionLayoutsFireRed, emerald to regionLayoutsEmerald, soulGold to regionLayoutsSoulGold, wishes to regionLayoutsWishes)) {
+        for ((model, layouts) in listOf(fireRed to regionLayoutsFireRed, emerald to regionLayoutsEmerald, soulGold to regionLayoutsSoulGold, wishes to regionLayoutsWishes, wishesV13 to regionLayoutsWishesV13)) {
             for (l in layouts) for (layer in l.layers.indices) for (m in l.cells(layer)) {
                 assertTrue("mapsec $m", m == l.none || m in model.sections)
             }

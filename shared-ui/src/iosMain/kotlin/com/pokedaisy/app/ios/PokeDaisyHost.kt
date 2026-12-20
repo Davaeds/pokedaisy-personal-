@@ -688,13 +688,15 @@ object PokeDaisyHost {
             if (nds && g.isPauseParked) DsGpuBootGuard.clear()
             saved
         }
+        val restart: () -> Unit = {
+            // SHINY HUNT: not over a shiny (as Android's).
+            if (currentRuntime?.resetHeldForShiny() == true) screen?.showItemNotice(0, tr("A shiny is out: RESTART waits a moment"))
+            else if (!currentCoop.refuseBattle() && game === g && prepareClose()) { restartFresh = true; onRestartRequested() }
+        }
+        g.onResetRestarts = { dispatch_async(dispatch_get_main_queue()) { restart() } }
         settings = IosCompanionSettings(romPath, code, g,
             onClose = { if (game === g) finishClose() },
-            onRestart = {
-                // SHINY HUNT: not over a shiny (as Android's).
-                if (currentRuntime?.resetHeldForShiny() == true) screen?.showItemNotice(0, tr("A shiny is out: RESTART waits a moment"))
-                else if (!currentCoop.refuseBattle() && game === g && prepareClose()) { restartFresh = true; onRestartRequested() }
-            },
+            onRestart = restart,
             onDisableResume = {
                 runCatching { resume.startFresh(); true }.getOrElse { resumeFailed(); false }
             }, onEditTouch = { if (game === g) touch.edit() }, readTouchStage = { touch.readStage().takeIf { game === g } }, gameScreen = { screen.takeIf { game === g } }, playback = { currentRuntime },

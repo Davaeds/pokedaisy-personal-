@@ -160,7 +160,7 @@ fun expProgress(species: Int, level: Int, exp: Long?): ExpProgress? {
         else if (activeGame == GameKind.TEAM_ROCKET)
             (if (teamRocketV3) growthRatesTeamRocketV3 else growthRatesTeamRocket).getOrNull(species)?.takeIf { it <= 5 }
         // Wishes of Tomorrow (expansion 1.15.3): vanilla's curves, its gSpeciesInfo's rates (gen_expansion_tables.py).
-        else if (activeGame == GameKind.WISHES) growthRatesWishes.getOrNull(species)?.takeIf { it <= 5 }
+        else if (activeGame == GameKind.WISHES) (if (wishesV13) growthRatesWishesV13 else growthRatesWishes).getOrNull(species)?.takeIf { it <= 5 }
         // Pokemon Pisces (an older expansion, Mariomon's shape): vanilla's curves, its gBaseStats' rates (gen_pisces_tables.py).
         else if (activeGame == GameKind.PISCES) growthRatesPisces.getOrNull(species)?.takeIf { it <= 5 }
         // Ceruleum (expansion 1.13.2) likewise.

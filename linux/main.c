@@ -104,6 +104,7 @@ static bool open_url(const char *url) {
 #include "side_bars.h"
 #include "pd_version.h"
 
+#include "battery.h"
 #include "bug_report.h"
 #include "library.h"
 #include "pick.h"
@@ -608,12 +609,13 @@ static int compTexW, compTexH;
 /* The host's rows in the companion's SETTINGS (PD_ENV_FRONT_ROWS): the core asked (so the menu is the short one), the row
  * it pressed (acted on in run_game, after the frame), and SETTINGS picked in the menu (handed to the core once). */
 enum { FRONT_SWAP, FRONT_FFSPEED, FRONT_REWIND, FRONT_LCD, FRONT_KEYBOARD, FRONT_HOTKEYS, FRONT_FULLSCREEN,
-       FRONT_SINGLE_SCREEN, FRONT_SWAP_SCREENS, FRONT_COUNT };
+       FRONT_SINGLE_SCREEN, FRONT_SWAP_SCREENS, FRONT_CLOSE, FRONT_COUNT };
 static bool frontRowsCore;
 static int frontPress = -1;
 static int frontMap[PD_FRONT_ROWS_MAX];
 static int frontMapCount;
 static bool frontOpenSettings;
+static Uint32 frontCloseUntil; // CLOSE GAME pressed once: the second press that means it counts until then
 /* Dual-screen second display state (PD_ENV_DUAL_SCREEN / PD_ENV_SET_SECOND_SCREEN). */
 static struct pd_second_screen secMsg;
 static uint32_t *secPixels;
@@ -1299,19 +1301,21 @@ static void script_mouse(void) {
       menuWheel += mscript[i].wheel;
     }
 }
-/* POCKET_MOUSE2="TICK:X:Y[:c],...": scripted second-screen clicks / wheel notches (in that screen's pixels), for tests. */
+/* POCKET_MOUSE2="TICK:X:Y[:c|u|d|p|r],...": the second screen's pointer (in that screen's pixels) clicks, turns the wheel
+ * (u / d), goes down and stays (p), moves there (none) or lets go (r), for tests. */
 static struct {
   unsigned at;
   int x, y, wheel;
   bool click;
-} mscript2[16];
+  enum pointer_act finger;
+} mscript2[48];
 static int mscript2N = -1;
 static void script_mouse2(void) {
   if (mscript2N < 0) {
     mscript2N = 0;
-    char buf[512], *save = NULL;
+    char buf[1024], *save = NULL;
     snprintf(buf, sizeof buf, "%s", getenv("POCKET_MOUSE2") ? getenv("POCKET_MOUSE2") : "");
-    for (char *t = strtok_r(buf, ",", &save); t && mscript2N < 16; t = strtok_r(NULL, ",", &save)) {
+    for (char *t = strtok_r(buf, ",", &save); t && mscript2N < 48; t = strtok_r(NULL, ",", &save)) {
       unsigned at;
       int x, y;
       char c = 0;
@@ -1321,6 +1325,7 @@ static void script_mouse2(void) {
         mscript2[mscript2N].y = y;
         mscript2[mscript2N].wheel = c == 'd' ? -1 : c == 'u' ? 1 : 0;
         mscript2[mscript2N].click = c == 'c';
+        mscript2[mscript2N].finger = c == 'p' ? PTR_DOWN : c == 'r' ? PTR_UP : PTR_MOVE;
         mscript2N++;
       }
     }
@@ -1334,6 +1339,8 @@ static void script_mouse2(void) {
         else
           secPtrPulse = 1;
       }
+      if (mscript2[i].finger != PTR_MOVE)
+        pointer_event(true, secMouseX, secMouseY, mscript2[i].finger);
       secWheelSteps += mscript2[i].wheel;
     }
 }
@@ -1437,6 +1444,7 @@ static struct {
   int dsHotkey[HK_ACTIONS];
   int modifier;
   bool fullscreen; // the FULLSCREEN setting (F11 / Alt+Enter on a desktop)
+  bool fullPicked; // the player has set it: else a device with two screens of its own fills both (dual_starts_full)
   int panel;       // the PANEL setting: 0 = the window's size, else a preset the core lays out for
   bool sharedSaves;
   // The desktop window as it was left (windowedHost only): its size, its place (winPlaced), and whether it was maximized.
@@ -1508,6 +1516,20 @@ static void modifier_takes(int k) {
   }
 }
 /* A folder from host.ini or the folder browser: '/' separators, no trailing one (except a drive's root, C:/). */
+#if defined(_WIN32) && !defined(PD_UWP)
+/* A path saved before 1.7.2 is in the PC's own code page; the files are UTF-8 now (pokedaisy.manifest's activeCodePage). */
+static void path_to_utf8(char *p) {
+  if (GetACP() != CP_UTF8 || MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, p, -1, NULL, 0) > 0)
+    return;
+  DWORD cp = 0;
+  wchar_t wide[PATH_MAX];
+  char out[PATH_MAX];
+  if (GetLocaleInfoW(LOCALE_SYSTEM_DEFAULT, LOCALE_IDEFAULTANSICODEPAGE | LOCALE_RETURN_NUMBER, (LPWSTR)&cp, sizeof cp / sizeof(WCHAR)) &&
+      MultiByteToWideChar(cp, 0, p, -1, wide, PATH_MAX) > 0 &&
+      WideCharToMultiByte(CP_UTF8, 0, wide, -1, out, sizeof out, NULL, NULL) > 0)
+    snprintf(p, PATH_MAX, "%s", out);
+}
+#endif
 static void path_normalize(char *p) {
   for (char *c = p; *c; c++)
     if (*c == '\\')
@@ -1559,11 +1581,17 @@ static void host_load(void) {
     line[strcspn(line, "\r\n")] = 0;
     if (!strncmp(line, "rom_dir=", 8)) {
       snprintf(hostSet.romDir, sizeof hostSet.romDir, "%s", line + 8);
+#if defined(_WIN32) && !defined(PD_UWP)
+      path_to_utf8(hostSet.romDir);
+#endif
       path_normalize(hostSet.romDir);
       continue;
     }
     if (!strncmp(line, "save_dir=", 9)) {
       snprintf(hostSet.saveDir, sizeof hostSet.saveDir, "%s", line + 9);
+#if defined(_WIN32) && !defined(PD_UWP)
+      path_to_utf8(hostSet.saveDir);
+#endif
       path_normalize(hostSet.saveDir);
       continue;
     }
@@ -1581,6 +1609,8 @@ static void host_load(void) {
       hostSet.gcScale = v;
     if (sscanf(line, "fullscreen=%d", &v) == 1)
       hostSet.fullscreen = v != 0;
+    if (sscanf(line, "fullscreen_picked=%d", &v) == 1)
+      hostSet.fullPicked = v != 0;
     if (sscanf(line, "shared_saves=%d", &v) == 1)
       hostSet.sharedSaves = v != 0;
     if (sscanf(line, "panel=%d", &v) == 1 && v >= 0 && v < PD_PANEL_PRESETS)
@@ -1705,6 +1735,8 @@ static void host_save(void) {
   fprintf(f, "discord=%d\n", hostSet.discord ? 1 : 0);
   fprintf(f, "ui_size=%d\n", hostSet.uiSize);
   fprintf(f, "resume=%d\ntips=%d\ntip_next=%d\ngame_speed=%d\n", hostSet.resume ? 1 : 0, hostSet.tips ? 1 : 0, hostSet.tipNext, hostSet.gameSpeed);
+  if (hostSet.fullPicked)
+    fprintf(f, "fullscreen_picked=1\n");
   if (hostSet.singlePicked)
     fprintf(f, "single_screen=%d\n", hostSet.singleScreen ? 1 : 0);
   fprintf(f, "swap_screens=%d\n", hostSet.swapScreens ? 1 : 0);
@@ -1779,15 +1811,19 @@ static bool window_is_fullscreen(void) {
   SDL_Window *w = physWin[0] ? physWin[0] : window;
   return w && (SDL_GetWindowFlags(w) & SDL_WINDOW_FULLSCREEN) != 0;
 }
+static void dual_reopen_second(void);
 static void window_set_fullscreen(bool on) {
   if (!windowedHost || !physWin[0] || on == window_is_fullscreen())
     return;
   // The desktop's own mode: no mode switch, Alt+Tab stays quick, the picture is laid out again for the new size.
   SDL_SetWindowFullscreen(physWin[0], on ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
-  if (physWin[1])
-    SDL_SetWindowFullscreen(physWin[1], on ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
   hostSet.fullscreen = on;
+  hostSet.fullPicked = true;
   dualStartFull = on;
+  if (physWin[1] && on)
+    dual_reopen_second(); // made again on its own screen: where it was, it would fill the game's if the desktop put both there
+  else if (physWin[1])
+    SDL_SetWindowFullscreen(physWin[1], 0);
   outputChanged = true;
   host_save();
 }
@@ -2828,7 +2864,8 @@ static bool textureHw;                        // frameTexture holds a hardware c
 static double srcRate = 32768, rateTrim = 1;   // the core's audio rate (SET_SYSTEM_AV_INFO can change it), the pacing's trim
 static double coreAspect; // how wide the core asks its frames to be shown (Dolphin's widescreen hack: 16:9); SET_GEOMETRY's own field doesn't carry it
 static bool ffNow, rewindingNow, ffQuick; // ffQuick: the quick menu's FF toggle, until it is turned off again
-static bool coreShutdown; // the core asked to close the game (RETRO_ENVIRONMENT_SHUTDOWN: WINGS' CLOSE GAME)
+static bool coreShutdown; // the core asked to close the game (RETRO_ENVIRONMENT_SHUTDOWN: CLOSE GAME, the companion's and WINGS')
+static bool coreRestarted; // the core started its game again (PD_ENV_RESTARTED: the companion's RESTART GAME)
 static bool ffWait; // FF MODE > SMART: the core says the game is waiting for the player (PD_ENV_SET_FF_WAIT)
 // CHEATS: the core says a cheat of its own is running (PD_ENV_SET_CHEATS_ACTIVE); [coreCheatsSaid] = it has said so at all.
 static bool coreCheats, coreCheatsSaid;
@@ -3305,6 +3342,9 @@ static bool environment(unsigned cmd, void *data) {
   case RETRO_ENVIRONMENT_SHUTDOWN: // as the menu's QUIT: the game closes the usual way (its save, its resume state)
     coreShutdown = true;
     return true;
+  case PD_ENV_RESTARTED:
+    coreRestarted = true;
+    return true;
   case PD_ENV_SET_FAST_FORWARD:
     ffQuick = data && *(const bool *)data;
     return true;
@@ -3543,14 +3583,14 @@ static bool environment(unsigned cmd, void *data) {
         [FRONT_REWIND] = "REWIND",              [FRONT_LCD] = "LCD FILTER",
         [FRONT_KEYBOARD] = "KEYBOARD",          [FRONT_HOTKEYS] = "HOTKEYS",
         [FRONT_FULLSCREEN] = "FULLSCREEN",      [FRONT_SINGLE_SCREEN] = "SINGLE SCREEN",
-        [FRONT_SWAP_SCREENS] = "SWAP SCREENS",
+        [FRONT_SWAP_SCREENS] = "SWAP SCREENS",  [FRONT_CLOSE] = "CLOSE GAME",
     };
     static const char *const groups[FRONT_COUNT] = {
         [FRONT_SWAP] = "CONTROLS",              [FRONT_FFSPEED] = "FF / SPEED",
         [FRONT_REWIND] = "FF / SPEED",          [FRONT_LCD] = "SCREEN",
         [FRONT_KEYBOARD] = "CONTROLS",          [FRONT_HOTKEYS] = "CONTROLS",
         [FRONT_FULLSCREEN] = "SCREEN",          [FRONT_SINGLE_SCREEN] = "SCREEN",
-        [FRONT_SWAP_SCREENS] = "SCREEN",
+        [FRONT_SWAP_SCREENS] = "SCREEN",        [FRONT_CLOSE] = "END",
     };
     frontMapCount = 0;
     const int base[] = {FRONT_SWAP, FRONT_FFSPEED, FRONT_REWIND, FRONT_LCD, FRONT_KEYBOARD, FRONT_HOTKEYS};
@@ -3567,6 +3607,8 @@ static bool environment(unsigned cmd, void *data) {
       if (!hostSet.singleScreen && frontMapCount < PD_FRONT_ROWS_MAX)
         frontMap[frontMapCount++] = FRONT_SWAP_SCREENS;
     }
+    if ((coreIsDs || coreIsN3ds) && frontMapCount < PD_FRONT_ROWS_MAX) // the GBA companion has its own
+      frontMap[frontMapCount++] = FRONT_CLOSE;
     f->count = frontMapCount;
     for (int i = 0; i < frontMapCount; i++) {
       const int id = frontMap[i];
@@ -3575,6 +3617,8 @@ static bool environment(unsigned cmd, void *data) {
       f->value[i][0] = 0;
       if (id == FRONT_SWAP)
         snprintf(f->value[i], 24, "%s", hostSet.swapAB ? "SWAPPED" : "NORMAL");
+      else if (id == FRONT_CLOSE)
+        snprintf(f->value[i], 24, "%s", frontCloseUntil && !SDL_TICKS_PASSED(SDL_GetTicks(), frontCloseUntil) ? "SURE?" : "");
       else if (id == FRONT_FFSPEED) {
         if (hostSet.ffSpeed)
           snprintf(f->value[i], 24, "%dx", hostSet.ffSpeed);
@@ -3834,27 +3878,7 @@ static int status_battery(int *charging) {
     return power.BatteryLifePercent;
   }
 #else
-  for (int i = 0; i < 4; i++) {
-    char path[64];
-    snprintf(path, sizeof path, "/sys/class/power_supply/BAT%d/capacity", i);
-    FILE *f = fopen(path, "r");
-    if (!f)
-      continue;
-    int pct = -1;
-    if (fscanf(f, "%d", &pct) != 1)
-      pct = -1;
-    fclose(f);
-    if (pct < 0)
-      continue;
-    snprintf(path, sizeof path, "/sys/class/power_supply/BAT%d/status", i);
-    if ((f = fopen(path, "r"))) {
-      char state[24] = {0};
-      if (fgets(state, sizeof state, f))
-        *charging = strncmp(state, "Charging", 8) == 0;
-      fclose(f);
-    }
-    return pct;
-  }
+  return pd_battery_read("/sys/class/power_supply", charging);
 #endif
   return -1;
 }
@@ -4772,8 +4796,9 @@ static bool capture_screens(const char *shot) {
   return ok;
 }
 
-/* ---- audio: the core's samples resampled to the device, a little faster or slower to keep its queue near 60 ms
- * (the screen paces the game, not the sound card); fast-forward keeps every Nth sample, so it plays sped up. ---- */
+/* ---- audio: the core's samples resampled to the device, a little faster or slower to keep its queue near 60 ms (100
+ * on the Switch: AUDIO_QUEUE_SECONDS; the screen paces the game, not the sound card); fast-forward keeps every Nth
+ * sample, so it plays sped up. ---- */
 static double resamplePos;
 static int16_t prevL, prevR;
 static unsigned audioSkip, audioKeepEvery = 1;
@@ -4786,12 +4811,23 @@ static void sound_request(int kind) {
   soundTotal = soundLeft = soundKind == PD_SOUND_BEEP ? OUT_RATE * 140 / 1000 : OUT_RATE * 12 / 1000;
   soundPhase = 0;
 }
+/* The device's buffer and how much sound is kept queued ahead of it. SDL fills a device buffer from the queue and pads what
+ * the queue lacks with silence, so the queue must stay well over one buffer. The Switch's SDL plays through two audren
+ * buffers of [AUDIO_DEVICE_SAMPLES]: at 512 (10.7 ms each) every game crackled there, Pokemon Red at full speed on one core
+ * too (Discord, 1.7.1 and 1.7.2-beta.2, six players); 2048 makes each 42.7 ms. Not tried on a console yet. */
+#ifdef PD_SWITCH
+#define AUDIO_DEVICE_SAMPLES 2048
+#define AUDIO_QUEUE_SECONDS 0.1
+#else
+#define AUDIO_DEVICE_SAMPLES 512
+#define AUDIO_QUEUE_SECONDS 0.06
+#endif
 static void audio_open(void) {
   SDL_AudioSpec want = {0};
   want.freq = OUT_RATE;
   want.format = AUDIO_S16SYS;
   want.channels = 2;
-  want.samples = 512;
+  want.samples = AUDIO_DEVICE_SAMPLES;
   audio = SDL_OpenAudioDevice(NULL, 0, &want, NULL, 0);
   if (audio)
     SDL_PauseAudioDevice(audio, 0);
@@ -4895,7 +4931,7 @@ static void audio_sample(int16_t l, int16_t r) {
 static void audio_trim(double gameHz, double paceHz) {
   double rate = paceHz > 0 && gameHz > 0 ? paceHz / gameHz : 1;
   if (audio) {
-    double queued = SDL_GetQueuedAudioSize(audio) / 4.0, target = OUT_RATE * 0.06;
+    double queued = SDL_GetQueuedAudioSize(audio) / 4.0, target = OUT_RATE * AUDIO_QUEUE_SECONDS;
     double d = (target - queued) / target;
     d = d > 1 ? 1 : d < -1 ? -1 : d;
     rate *= 1 - 0.005 * d; // short of the target: a little more output per input sample
@@ -5193,14 +5229,22 @@ static void pacing_check(double frameMs) {
   sum = 0;
   count = 0;
 }
-/* POCKET_PERF=1: every 5 s, how the frames went. */
+/* POCKET_PERF=1: every 5 s, how the frames went. On the Switch always for a DS game (its log is the testers' host log), with
+ * how the DS game started (dsModeName): DS games ran slow there and the logs couldn't say why. */
 static double emuMs;
+static const char *dsModeName; // the Switch's DS start: "recompiler with fast memory" ..., null elsewhere
 static void perf_frame(uint64_t start, double hz) {
-  static int on = -1, n, late;
+  static int env = -1, n, late;
+  static long frames;
   static double sum, worst, presents, emus;
   static uint64_t windowStart;
-  if (on < 0)
-    on = getenv("POCKET_PERF") != NULL;
+  if (env < 0)
+    env = getenv("POCKET_PERF") != NULL;
+#ifdef PD_SWITCH
+  const bool on = env || coreIsDs;
+#else
+  const bool on = env;
+#endif
   if (!on && !pd_test_run_active())
     return;
   uint64_t end = SDL_GetPerformanceCounter(), f = SDL_GetPerformanceFrequency();
@@ -5213,6 +5257,7 @@ static void perf_frame(uint64_t start, double hz) {
   if (!windowStart)
     windowStart = end;
   n++;
+  frames += ffSpeedNow;
   sum += work;
   presents += presentMs;
   emus += emuMs;
@@ -5220,17 +5265,20 @@ static void perf_frame(uint64_t start, double hz) {
   worst = work > worst ? work : worst;
   late += work > 1000.0 / hz;
   if (end - windowStart >= 5 * f) {
+    const double secs = (double)(end - windowStart) / f;
     fprintf(stderr,
-            "perf: %d frames in %.1f s, core %.2f ms, work %.2f ms avg (%.2f in present) / %.2f worst, %d late, "
-            "screen %d Hz, %s, audio queued %u B\n",
-            n, (double)(end - windowStart) / f, emus / n, sum / n, presents / n, worst, late, screenHz,
-            vsyncPaced ? "paced by the screen" : "paced by the timer", audio ? SDL_GetQueuedAudioSize(audio) : 0);
+            "perf: %d frames in %.1f s (game %.1f fps%s), core %.2f ms, work %.2f ms avg (%.2f in present) / %.2f worst, "
+            "%d late, screen %d Hz, %s, audio queued %u B%s%s\n",
+            n, secs, frames / secs, ffNow ? ", FF" : "", emus / n, sum / n, presents / n, worst, late, screenHz,
+            vsyncPaced ? "paced by the screen" : "paced by the timer", audio ? SDL_GetQueuedAudioSize(audio) : 0,
+            coreIsDs && dsModeName ? ", DS " : "", coreIsDs && dsModeName ? dsModeName : "");
     if (rewindWindowMs > 0) {
       fprintf(stderr, "perf: rewind %.2f ms a frame (%d states, %.1f MB, one every %d frames)\n", rewindWindowMs / n,
               rewindCount, rewindBytes / 1048576.0, rewindEvery);
       rewindWindowMs = 0;
     }
     n = late = 0;
+    frames = 0;
     sum = worst = presents = emus = 0;
     windowStart = end;
   }
@@ -5883,6 +5931,8 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   // start went (switch_host.c's marker) or L held says.
   if (coreName && !strcmp(coreName, "pokedaisy_ds_libretro" PD_CORE_EXT)) {
     const enum pd_switch_ds_mode mode = pd_switch_ds_mode(root);
+    dsModeName = mode == PD_DS_INTERPRETER ? "without the recompiler"
+                 : mode == PD_DS_RECOMPILER ? "recompiler without fast memory" : "recompiler with fast memory";
     if (mode == PD_DS_INTERPRETER)
       coreName = "pokedaisy_ds_interp_libretro" PD_CORE_EXT;
     else if (mode == PD_DS_RECOMPILER)
@@ -6311,9 +6361,10 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
   quickOpen = false, quickSel = 0;
   web_clear_frame(); // the game list's own state stays out of the page
   pacing_start(hz);
-  coreShutdown = false;
+  coreShutdown = coreRestarted = false;
+  frontCloseUntil = 0;
   while (running && !leave) {
-    if (coreShutdown) { // WINGS' CLOSE GAME, pressed twice: the menu's QUIT
+    if (coreShutdown) { // the companion's CLOSE GAME, or WINGS' pressed twice: the menu's QUIT
       coreShutdown = false;
       leave = true;
       break;
@@ -6347,7 +6398,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     snprintf(rows[M_VOLUME], 40, "%s\t%d%%", pd_tr("GAME VOLUME"), hostSet.volume);
     snprintf(rows[M_MUTE], 40, "%s\t%s", pd_tr("MUTE GAME"), pd_tr(hostSet.muted ? "ON" : "OFF"));
     snprintf(rows[M_LCD], 40, "%s\t%s", pd_tr("LCD FILTER"), pd_tr(hostSet.lcd ? "ON" : "OFF"));
-    snprintf(rows[M_FULLSCREEN], 40, "%s\t%s", pd_tr("FULLSCREEN"), pd_tr(hostSet.fullscreen ? "ON" : "OFF"));
+    snprintf(rows[M_FULLSCREEN], 40, "%s\t%s", pd_tr("FULLSCREEN"), pd_tr(window_is_fullscreen() ? "ON" : "OFF"));
     snprintf(rows[M_SINGLE_SCREEN], 40, "%s\t%s", pd_tr("SINGLE SCREEN"), pd_tr(hostSet.singleScreen ? "ON" : "OFF"));
     snprintf(rows[M_SWAP_SCREENS], 40, "%s\t%s", pd_tr("SWAP SCREENS"), pd_tr(hostSet.swapScreens ? "ON" : "OFF"));
     snprintf(rows[M_SWAP], 40, "%s\t%s", pd_tr("A/B BUTTONS"), pd_tr(hostSet.swapAB ? "SWAPPED" : "NORMAL"));
@@ -7030,8 +7081,13 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     int slowEvery = 1;
     if (ff) {
       double cost = emuMs > 0 ? emuMs : 4;
-      runs = hostSet.ffSpeed ? hostSet.ffSpeed : (int)(800.0 / hz / cost);
-      runs = runs < 2 ? 2 : runs > 30 ? 30 : runs;
+      // As many frames as fit in a refresh (MAX: 80% of it), the FF SPEED asked for at most. A game whose one frame
+      // already fills a refresh (a DS game on the Switch) gets no second one: run anyway, it went no faster, its
+      // picture came half as often and its sound kept every other sample, so FF felt slower (Discord, 1.7.2-beta.2).
+      const int fit = (int)(1000.0 / hz / cost), fitMax = (int)(800.0 / hz / cost);
+      const int two = fit < 2 ? fit : 2; // MAX still takes two whenever two fill a refresh (a 2x, as before)
+      runs = hostSet.ffSpeed ? (hostSet.ffSpeed < fit ? hostSet.ffSpeed : fit) : fitMax > two ? fitMax : two;
+      runs = runs < 1 ? 1 : runs > 30 ? 30 : runs;
       speedAccum = 0;
     } else {
       // GAME SPEED (the DS core's row, and the GBA / Game Boy core's where it says SCENE SPEEDS work), or the scene's.
@@ -7149,6 +7205,13 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     if (pendingDualSwap >= 0)
       dual_set_swap(pendingDualSwap != 0);
     pendingDualSingle = pendingDualSwap = -1;
+    if (coreRestarted) { // the steps back lead into the play before it, and the achievements' counts are that play's
+      coreRestarted = false;
+      rewind_clear();
+#ifdef PD_RETROACHIEVEMENTS
+      pd_ra_reset();
+#endif
+    }
     // A host row pressed in the companion's SETTINGS (PD_ENV_FRONT_ROWS), as the menu's own row does.
     if (frontPress >= 0) {
       const int row = frontPress;
@@ -7190,6 +7253,12 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
       case FRONT_SWAP_SCREENS:
         dual_set_swap(!hostSet.swapScreens);
         notice(hostSet.swapScreens ? "Screens swapped" : "Screens normal");
+        break;
+      case FRONT_CLOSE: // "SURE?" first, as WINGS' button; then the menu's QUIT
+        if (frontCloseUntil && !SDL_TICKS_PASSED(SDL_GetTicks(), frontCloseUntil))
+          coreShutdown = true;
+        else
+          frontCloseUntil = SDL_GetTicks() + 4000;
         break;
       case FRONT_HOTKEYS:
         menuOpen = frontPage = hkPage = true;
@@ -8318,10 +8387,26 @@ static void dual_apply(void) {
     second_panel_close(); // still asking for it
   libraryHost.settings = lib_rows_build();
 }
+static void dual_reopen_second(void) {
+  dual_close_second();
+  renderer = secRenderer = NULL; // the new one may get the old one's address: dual_apply must not take it for the same
+  dual_apply();
+}
+/* A handheld with two screens of its own under a window manager (the Thor in ArmadaOS's Desktop Mode): both windows fill
+ * their screens unless the player picked FULLSCREEN OFF. Wayland has no way to say where an ordinary window goes, so KWin
+ * opened both on the same screen; a fullscreen one names its screen. */
+static bool dual_starts_full(void) {
+  return windowedHost && dualBuiltIn && !splitMode && !panelSecond && !hostSet.singleScreen && !hostSet.fullPicked &&
+         !getenv("POCKET_WINDOW") && !getenv("POCKET_SECOND_WINDOW") && SDL_GetNumVideoDisplays() >= 2;
+}
 static void dual_set_single_screen(bool on) {
   hostSet.singleScreen = on;
   hostSet.singlePicked = true;
   host_save();
+  if (dual_starts_full() && !window_is_fullscreen() && physWin[0]) {
+    SDL_SetWindowFullscreen(physWin[0], SDL_WINDOW_FULLSCREEN_DESKTOP);
+    dualStartFull = true;
+  }
   dual_apply();
 }
 static void dual_set_swap(bool on) {
@@ -8811,10 +8896,11 @@ int main(int argc, char **argv) {
 #ifdef PD_SWITCH
   fullscreen = true; // the console's whole screen, at whatever mode it has (handheld or docked)
 #endif
+  dual_detect();
+  fullscreen |= dual_starts_full();
   if (fullscreen && SDL_GetCurrentDisplayMode(0, &display))
     fullscreen = false;
   dualStartFull = fullscreen;
-  dual_detect();
   if (hasDualScreen && !splitMode && secondDisplay == 0 && SDL_GetNumVideoDisplays() >= 2 && fullscreen)
     SDL_GetCurrentDisplayMode(1, &display); // the game's is the other one
   // POCKET_WINDOW=WxH: a window the size of a device's panel, for trying a layout on a desktop.

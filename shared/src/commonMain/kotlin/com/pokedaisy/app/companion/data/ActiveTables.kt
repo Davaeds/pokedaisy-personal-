@@ -50,6 +50,10 @@ enum class GameKind { FIRERED, EMERALD, UNBOUND, GAIA, RADICAL_RED, ODYSSEY, HEA
     JOURNEY,
     /** Pokémon Homestead (expansion 1.16.3): its names read from its ROM ([HOMESTEAD_ROM_TEXT]). */
     HOMESTEAD,
+    /** Pokémon Super Emerald (expansion 1.18.0): its names read from its ROM ([SUPER_EMERALD_ROM_TEXT]). */
+    SUPER_EMERALD,
+    /** Pokémon RougeRogue (expansion 1.16.4, a battle-only roguelike): its names read from its ROM ([ROUGEROGUE_ROM_TEXT]). */
+    ROUGEROGUE,
     /** A pokeemerald-expansion hack with no config of its own, read by itself ([ExpansionAuto]): its names from its ROM. */
     EXPANSION }
 
@@ -410,6 +414,7 @@ val runningLightPlatinumB: Boolean get() = runningEmeraldHack === hackTextLightP
 
 internal val GameKind?.usesMappedExpansion: Boolean
     get() = this == GameKind.CRESTFALL || this == GameKind.PETALBURG_DYNASTY || this == GameKind.EXPANSION || this == GameKind.JOURNEY || this == GameKind.HOMESTEAD ||
+        this == GameKind.SUPER_EMERALD || this == GameKind.ROUGEROGUE ||
         (this == GameKind.HEART_AND_SOUL && activeNativeConfig === NATIVE_HEART_AND_SOUL_DE)
 
 internal val mappedExpansionText: HackText? get() = emeraldHack?.takeIf { activeGame.usesMappedExpansion }
@@ -451,8 +456,9 @@ fun emeraldHackFor(cfg: NativeConfig?): HackText? = when {
     cfg === NATIVE_RECHARGED_EMERALD_REBALANCED_V2_2_8 -> hackTextRechargedEmeraldRebalanced
     cfg === NATIVE_EPSILON_EMERALD || cfg === NATIVE_EPSILON_EMERALD_V1_0_3 -> hackTextEpsilonEmerald
     cfg === NATIVE_EPSILON_EMERALD_V1_0_4 -> hackTextEpsilonEmeraldV1_0_4
-    // v1.0.5's tables are v1.0.4's (gen_epsilon_emerald_tables.py compares them).
+    // v1.0.5's tables are v1.0.4's (gen_epsilon_emerald_tables.py compares them); v1.0.6's too but HIDDEN POWER's power.
     cfg === NATIVE_EPSILON_EMERALD_V1_0_5 -> hackTextEpsilonEmeraldV1_0_4
+    cfg === NATIVE_EPSILON_EMERALD_V1_0_6 -> hackTextEpsilonEmeraldV1_0_6
     else -> null
 }
 
@@ -489,6 +495,11 @@ private inline val rhythm get() = activeGame == GameKind.RHYTHM
  * (a few form slots reused). Set with [activeGame] by the Poller. */
 @Volatile
 var rhythmV160 = false
+
+/** Rhythm v1.7.1 is running ([NATIVE_RHYTHM_V1_7_1], with [rhythmV160] also set: v1.6.0's species, types and gender
+ * ratios): its own item names (two new items) and map section names (four renamed). Set with [activeGame] by the Poller. */
+@Volatile
+var rhythmV171 = false
 // Pokémon Oops All Eevees!: Kanto on CFRU, every species an Eevee form (gen_cfru_tables.py oops_all_eevees).
 private inline val oopsAllEevees get() = activeGame == GameKind.OOPS_ALL_EEVEES
 private inline val superDarkWorship get() = activeGame == GameKind.SUPER_DARK_WORSHIP
@@ -513,7 +524,8 @@ private inline val eliteRedux get() = activeGame == GameKind.ELITE_REDUX
 // Pokémon Team Rocket Edition: Dragonsden Version: its own species / moves / items / map sections (gen_team_rocket_tables.py);
 // the 2026 rebuild's (Spanish v3.0.9, gen_expansion_tables.py team_rocket_v3) when [teamRocketV3] (set by the Poller).
 private inline val teamRocket get() = activeGame == GameKind.TEAM_ROCKET
-// Pokémon Wishes of Tomorrow: its own species / moves / items / map sections (gen_expansion_tables.py wishes).
+// Pokémon Wishes of Tomorrow: its own species / moves / items / map sections (gen_expansion_tables.py wishes); 1.3.x's
+// (wishes_v1_3_2) when [wishesV13] (set by the Poller).
 private inline val wishes get() = activeGame == GameKind.WISHES
 // Pokémon Ceruleum: pokeemerald-expansion 1.13.2, its own names (gen_expansion_tables.py ceruleum).
 private inline val ceruleum get() = activeGame == GameKind.CERULEUM
@@ -544,9 +556,13 @@ var rogueVanilla = false
 /** Monomyth v1.2 is running (v1.0's tables but one move's power: [moveDataMonomythV1_2]). Set with [activeGame] by the Poller. */
 var monomythV1_2 = false
 
-/** Generation 3 Evolved v1.1.6 is running (v1.0.22's tables but two items and eight moves: [moveDataGen3EvolvedV1_1_6]). Set
+/** Generation 3 Evolved v1.1.6 or v1.1.7 is running (v1.0.22's tables but two items and eight moves: [moveDataGen3EvolvedV1_1_6]). Set
  * with [activeGame] by the Poller. */
 var gen3EvolvedV1_1_6 = false
+
+/** Wishes of Tomorrow 1.3.0 or 1.3.2 is running (1.2.6 rebuilt: more species, moves, items and map sections: the
+ * *WishesV13.kt tables). Set with [activeGame] by the Poller. */
+var wishesV13 = false
 
 /** Team Rocket Edition 2026 is running (an expansion 1.14.4 rebuild: every table its own, expansion's type ids). Set with
  * [activeGame] by the Poller. */
@@ -599,7 +615,7 @@ private val activeSpeciesNamesBase: Map<Int, String> get() = localText?.species 
     mariomon -> if (mariomonV13) speciesNamesMariomonV13 else speciesNamesMariomon
     eliteRedux -> if (eliteRedux265_3) speciesNamesEliteRedux265_3 else if (eliteRedux265_5) speciesNamesEliteRedux265_5 else speciesNamesEliteRedux
     teamRocket -> if (teamRocketV3) speciesNamesTeamRocketV3 else speciesNamesTeamRocket
-    wishes -> speciesNamesWishes
+    wishes -> if (wishesV13) speciesNamesWishesV13 else speciesNamesWishes
     ceruleum -> speciesNamesCeruleum
     recordKeepers -> speciesNamesRecordKeepers
     gen3Evolved -> speciesNamesGen3Evolved
@@ -662,7 +678,7 @@ private val activeMoveDataBase: Map<Int, MoveInfo> get() = localText?.moveData ?
     gaia -> moveDataGaia   // past FireRed's 354 they read "Move#N" in battle (a website report)
     eliteRedux -> if (eliteRedux265_3) moveDataEliteRedux265_3 else if (eliteRedux265_5) moveDataEliteRedux265_5 else moveDataEliteRedux
     teamRocket -> if (teamRocketV3) moveDataTeamRocketV3 else moveDataTeamRocket
-    wishes -> moveDataWishes
+    wishes -> if (wishesV13) moveDataWishesV13 else moveDataWishes
     ceruleum -> moveDataCeruleum
     recordKeepers -> moveDataRecordKeepers
     gen3Evolved -> if (gen3EvolvedV1_1_6) moveDataGen3EvolvedV1_1_6 else moveDataGen3Evolved
@@ -710,6 +726,7 @@ private val activeItemNamesBase: Map<Int, String> get() = localText?.items ?: wh
     orangeIslands -> itemNamesOrangeIslands
     swordShield -> itemNamesSwordShield
     gsChronicles -> itemNamesGsChronicles
+    rhythm && rhythmV171 -> itemNamesRhythmV171
     rhythm -> itemNamesRhythm
     oopsAllEevees -> itemNamesOopsAllEevees
     superDarkWorship -> itemNamesSuperDarkWorship
@@ -719,7 +736,7 @@ private val activeItemNamesBase: Map<Int, String> get() = localText?.items ?: wh
     mariomon -> itemNamesMariomon
     eliteRedux -> if (eliteRedux265_3) itemNamesEliteRedux265_3 else if (eliteRedux265_5) itemNamesEliteRedux265_5 else itemNamesEliteRedux
     teamRocket -> if (teamRocketV3) itemNamesTeamRocketV3 else itemNamesTeamRocket
-    wishes -> itemNamesWishes
+    wishes -> if (wishesV13) itemNamesWishesV13 else itemNamesWishes
     ceruleum -> itemNamesCeruleum
     recordKeepers -> itemNamesRecordKeepers
     gen3Evolved -> if (gen3EvolvedV1_1_6) itemNamesGen3EvolvedV1_1_6 else itemNamesGen3Evolved
@@ -777,7 +794,7 @@ private val activeSpeciesTypeDataBase: Map<Int, SpeciesTypes> get() = when {
     emeraldLegacy -> speciesTypeDataEmeraldLegacy
     eliteRedux -> if (eliteRedux265_3) speciesTypeDataEliteRedux265_3 else if (eliteRedux265_5) speciesTypeDataEliteRedux265_5 else speciesTypeDataEliteRedux
     teamRocket -> if (teamRocketV3) speciesTypeDataTeamRocketV3 else speciesTypeDataTeamRocket
-    wishes -> speciesTypeDataWishes
+    wishes -> if (wishesV13) speciesTypeDataWishesV13 else speciesTypeDataWishes
     ceruleum -> speciesTypeDataCeruleum
     recordKeepers -> speciesTypeDataRecordKeepers
     gen3Evolved -> speciesTypeDataGen3Evolved
@@ -839,7 +856,7 @@ val activeTypeEffectiveness: Map<Int, Int> get() = when {
     pisces -> typeEffectivenessPisces
     eliteRedux -> typeEffectivenessEliteRedux
     teamRocket -> if (teamRocketV3) typeEffectivenessTeamRocketV3 else typeEffectivenessTeamRocket
-    wishes -> typeEffectivenessWishes
+    wishes -> if (wishesV13) typeEffectivenessWishesV13 else typeEffectivenessWishes
     ceruleum -> typeEffectivenessCeruleum
     recordKeepers -> typeEffectivenessRecordKeepers
     platinumEmerald -> typeEffectivenessPlatinumEmerald
@@ -886,7 +903,7 @@ val activeTypeNames: Map<Int, String> get() = when {
     pisces -> typeNamesPisces
     eliteRedux -> typeNamesEliteRedux
     teamRocket -> if (teamRocketV3) typeNamesTeamRocketV3 else typeNamesTeamRocket
-    wishes -> typeNamesWishes
+    wishes -> if (wishesV13) typeNamesWishesV13 else typeNamesWishes
     ceruleum -> typeNamesCeruleum
     recordKeepers -> typeNamesRecordKeepers
     platinumEmerald -> typeNamesPlatinumEmerald
@@ -932,6 +949,7 @@ private val activeMapSecDataBase: Map<Int, MapSecInfo> get() = localText?.mapSec
     swordShield -> mapSecDataSwordShield
     // Johto and Kanto, renamed in place over FireRed's sections; its map is drawn from the ROM (RomRegionMap).
     gsChronicles -> mapSecDataGsChronicles
+    rhythm && rhythmV171 -> mapSecDataRhythmV171
     rhythm -> mapSecDataRhythm
     oopsAllEevees -> mapSecDataOopsAllEevees
     superDarkWorship -> mapSecDataSuperDarkWorship
@@ -944,7 +962,7 @@ private val activeMapSecDataBase: Map<Int, MapSecInfo> get() = localText?.mapSec
     // Its own sections' names; no map of its own is drawn yet (it has several), so none is "on the map".
     teamRocket -> if (teamRocketV3) mapSecDataTeamRocketV3 else mapSecDataTeamRocket
     // Its own JOKAIM sections (Munen Village...) on its own region map; Emerald's / Kanto's leftovers off it.
-    wishes -> mapSecDataWishes
+    wishes -> if (wishesV13) mapSecDataWishesV13 else mapSecDataWishes
     ceruleum -> mapSecDataCeruleum
     recordKeepers -> mapSecDataRecordKeepers
     gen3Evolved -> mapSecDataGen3Evolved
@@ -1087,7 +1105,7 @@ val activeRegionMapImages: Array<String> get() = when {
     // the 2026 rebuild's seven are drawn from its ROM (RomArt's TR3_*).
     teamRocket -> if (teamRocketV3) regionMapImagesTeamRocketV3 else emptyArray()
     // Wishes of Tomorrow's JOKAIM map, rebuilt from its ROM (RomArt's WSH_REGION_*).
-    wishes -> regionMapImagesWishes
+    wishes -> if (wishesV13) regionMapImagesWishesV13 else regionMapImagesWishes
     // Its region map picture isn't read yet: the MAP tab names the place.
     ceruleum -> emptyArray()
     recordKeepers -> emptyArray()
@@ -1206,6 +1224,8 @@ fun GameKind.displayName(): String = when (this) {
     GameKind.CRESTFALL -> "Pokémon Crestfall"
     GameKind.JOURNEY -> "Pokémon Journey"
     GameKind.HOMESTEAD -> "Pokémon Homestead"
+    GameKind.SUPER_EMERALD -> "Pokémon Super Emerald"
+    GameKind.ROUGEROGUE -> "Pokémon RougeRogue"
     GameKind.EXPANSION -> "ROM hack"
     GameKind.PETALBURG_DYNASTY -> "Pokémon Petalburg Dynasty"
     GameKind.WISHES -> "Pokémon Wishes of Tomorrow"

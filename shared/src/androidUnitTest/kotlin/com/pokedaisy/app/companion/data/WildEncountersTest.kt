@@ -73,6 +73,10 @@ class WildEncountersTest {
         // Wishes of Tomorrow (expansion 1.15.3): +0xAC from an expansion 1.15.3 build's, like the globals around it. Paced
         // headless in its snowy route's grass since EXPAND's field read rolls it: OFF none in 60, NORMAL within two.
         "Pokemon Wishes of Tomorrow (v1.2.6).gba" to 0x0203788CL,
+        // 1.3.2 / 1.3.0 (one RAM): the game's own StandardWildEncounter (0x0824133C / 0x08241030), called headless on
+        // MELTING MILE with tall grass's behaviour 60 times, met nothing with the byte set and four battles without.
+        "Pokemon Wishes of Tomorrow (v1.3.2).gba" to 0x02037B20L,
+        "Pokemon Wishes of Tomorrow (v1.3.0).gba" to 0x02037B20L,
         // Dreamstone Mysteries (expansion 1.11.2): checked headless - set, 160 steps in ROUTE 1's grass met nothing; left
         // alone, a PIDOVE came. Rolled by the field read since EXPAND's row (ROM_FEATURES' note 22).
         "Pokemon Dreamstone Mysteries.gba" to 0x02037F88L,
@@ -92,8 +96,14 @@ class WildEncountersTest {
         // 1.1.6 guards its switch (0x0203AA06, beside a copy of its last value) and StandardWildEncounter's code: either
         // changed, it stops on a screen of its own (headless). So none is found there.
         "Pokemon Generation 3 Evolved (v1.1.6).gba" to 0L,
+        // Journey (expansion 1.17.2's FireRed build): none of the shapes. Its wild Pokemon walk the grass and start a battle
+        // when they meet the player, so a random-encounter switch wouldn't keep them away anyway.
+        "Pokemon Journey (v1.0.3).gba" to 0L,
+        "Pokemon Journey (v1.0.4).gba" to 0L,
+        "Pokemon Generation 3 Evolved (v1.1.7).gba" to 0L,
         "Pokemon Pisces (v1.5.4).gba" to 0x0203A080L,
         "Pokemon Rhythm (v1.4.0).gba" to 0x020386DCL,
+        "Pokemon Rhythm (v1.7.1).gba" to 0x020386DCL,
         "Pokemon Oops All Eevees (v1.3.2).gba" to 0x020386DCL,
         "Pokemon Super Dark Worship (v2.0.3) (English).gba" to 0x020386DCL,
         // Not found. Monomyth's StandardWildEncounter (0x080B3F58) has no switch (its WILD ENCOUNTERS patches the function
@@ -107,6 +117,7 @@ class WildEncountersTest {
         "Pokemon Epsilon Emerald (v1.0.3).gba" to 0x020398E0L,
         "Pokemon Epsilon Emerald (v1.0.4).gba" to 0x020398E4L,
         "Pokemon Epsilon Emerald (v1.0.5).gba" to 0x020398E4L,
+        "Pokemon Epsilon Emerald (v1.0.6).gba" to 0x020398E4L,
         "Pokemon Emerald Rogue (v2.2.1-EX).gba" to 0L,
         "Pokemon Emerald Rogue (v2.2.1-Vanilla).gba" to 0L,
         "Pokemon Quetzal (Alpha 9.0) (English).gba" to 0L,

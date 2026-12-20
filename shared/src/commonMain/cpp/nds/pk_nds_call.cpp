@@ -12,6 +12,7 @@
 
 #include "pk_nds_ports_gen.h"
 #include "pk_nds_stub_gen.h"
+#include "pk_nds_diamond_pc.h"
 
 using u8 = uint8_t;
 using u16 = uint16_t;
@@ -87,6 +88,44 @@ const CallFns PLATINUM_FR = {
     4,
     0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0,
+    0, 0,
+};
+
+// Diamond / Pearl (USA rev 5; pk_nds_field.cpp's DIAMOND_PEARL_US): their script runner is HeartGold's ancestor
+// (pret/pokediamond's unk_02038C78.s): sub_02038C78 makes an environment (CreateFieldContext), sets its script number and
+// starts sub_02038D48 as a field task, whose state 0 makes the first context (CreateScriptContext, which takes the field's
+// task manager itself) and the message format and two strings. So the script job is HeartGold's, with Diamond's words:
+// every address from the asm's labels, the calls' targets read in a dump (the same in Pearl's ARM9), the environment's
+// layout from sub_02038D48's code (state 4, contexts 9, script 0xA, contexts[2] 0x38, msgfmt 0x40, strings 0x44 / 0x48).
+const CallFns DIAMOND_PEARL = {
+    0, 0, 0,
+    0x02038C11,   // ScriptJump (script.c, after ScriptPop)
+    0x0200AA91,   // MessageFormat_New_Custom
+    0x020219F5,   // String_New
+    0,
+    // FLY the party menu's way (field_move.c, Task_UseFlyInField): FieldMove_InitCheckData, then FieldMove_CheckFly (static:
+    // sFieldMoveFuncTable's second check, the table at 0x020F7CE4 in FieldMove_GetMoveFunc's pool), and per spawn
+    // sub_02034FC0(fieldSystem, spawn), the fly flag's check (UNK_020F2224's flag, mode 2)
+    0x02063965, 0x02063B41, 0x02034FC1,
+    0x0206BB1D,   // SaveArray_Party_Get
+    0x0206B9B1,   // Party_GetMonByIndex
+    // sub_02063888(heapID, fieldSystem, mon, mapID, x, z): Platinum's FlyContext (x / z at 0x0A / 0x0C), its task sub_020638BC
+    0x02063889, 0x020638BD,
+    0x020463CD,   // FieldSystem_CreateTask
+    // the journal's "flew to" line: sub_0202914C(1, mapID, heapID), sub_02028AD4(fieldSystem->journal, it, 1)
+    0x0202914D, 0x02028AD5,
+    0x0C, 0x98,
+    0x0A, 0x0C,
+    1, 1,
+    0,
+    11,
+    0, 0, 0, 0, 0,
+    0,
+    0x02038E21,   // CreateFieldContext
+    0x02038EB1,   // CreateScriptContext
+    0x02038D49,   // sub_02038D48: the field task that runs the environment's contexts
+    2000,         // the common scripts' file (205) and text bank (199): ids 2000 - 2499
+    4, 9, 0x0A, 0x38, 0x40, 0x44, 0x48,
     0, 0,
 };
 
@@ -849,6 +888,7 @@ const CallFns* fnsFor(const PkNdsFieldGame* game)
     case 2: return &HEARTGOLD;
     case 7: return &ORIGIN_HEARTGOLD;
     case 8: return &PLATINUM_FR;
+    case 11: return &DIAMOND_PEARL;
     default:
         if (game->callSet >= 100 && game->callSet < 200) return portFns(game->callSet - 100);
         if (game->callSet >= 300 && game->callSet < 400) return portPlatinumFns(game->callSet - 300);
@@ -1391,8 +1431,9 @@ int pk_nds_call_action(const PkNdsCallMemory& mem, const PkNdsFieldGame* game, i
     case PK_NDS_ACTION_PC:
         if (f->scriptEnvironmentNew) {
             hgScriptJob(o, *f, fs, *game);
-            script = PK_NDS_HEARTGOLD_PC;
-            scriptLen = sizeof(PK_NDS_HEARTGOLD_PC);
+            // Diamond / Pearl: HeartGold's way of running it, their own commands (scripts/gen_dp_pc_script.py)
+            script = f == &DIAMOND_PEARL ? PK_NDS_DIAMOND_PC : PK_NDS_HEARTGOLD_PC;
+            scriptLen = f == &DIAMOND_PEARL ? sizeof(PK_NDS_DIAMOND_PC) : sizeof(PK_NDS_HEARTGOLD_PC);
         } else {
             scriptJob(o, *f, fs, *game);
             script = PK_NDS_PLATINUM_PC;

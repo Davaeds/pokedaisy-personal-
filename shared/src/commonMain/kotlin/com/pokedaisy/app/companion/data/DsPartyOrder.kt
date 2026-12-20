@@ -59,16 +59,32 @@ object DsPartyOrder {
             val atB = p.records + b.toLong() * p.size
             val rawA = calls.read(atA, p.size)
             val rawB = calls.read(atB, p.size)
-            val oa = DsCenter.open(rawA, p.gen5) ?: return PartySwapResult.FAILED
-            val ob = DsCenter.open(rawB, p.gen5) ?: return PartySwapResult.FAILED
-            if (oa.personality != personalityA || ob.personality != personalityB) return PartySwapResult.FAILED
+            // Every swap goes into the diagnostic log, the records before and after (a Bad Egg after a SWITCH in
+            // Boundless Black 2's Definitive Edition, PD-8T2968, left nothing to go on): with DsPartyWatch's line when a
+            // slot stops adding up later, a report shows whether the swap wrote it bad or the game did afterwards.
+            fun log(what: String) = Logs.i("DS party swap ($game, slots $a and $b of ${p.count}): $what", tag = DIAG_TAG)
+            log("before: A ${DsCenter.describe(rawA, p.gen5)}; B ${DsCenter.describe(rawB, p.gen5)}")
+            val oa = DsCenter.open(rawA, p.gen5) ?: return PartySwapResult.FAILED.also { log("refused: A doesn't open") }
+            val ob = DsCenter.open(rawB, p.gen5) ?: return PartySwapResult.FAILED.also { log("refused: B doesn't open") }
+            if (oa.personality != personalityA || ob.personality != personalityB) {
+                log("refused: the party moved (asked ${personalityA.hex(8)} / ${personalityB.hex(8)})")
+                return PartySwapResult.FAILED
+            }
             val intoA = ob.closeAs(oa)
             val intoB = oa.closeAs(ob)
             val done = calls.write(atA, intoA) && calls.write(atB, intoB) &&
                 calls.read(atA, p.size).contentEquals(intoA) && calls.read(atB, p.size).contentEquals(intoB)
-            if (done) return PartySwapResult.SWAPPED
+            if (done) {
+                DsPartyWatch.swapped()
+                log("after: A ${DsCenter.describe(calls.read(atA, p.size), p.gen5)}; B ${DsCenter.describe(calls.read(atB, p.size), p.gen5)}")
+                return PartySwapResult.SWAPPED
+            }
             calls.write(atA, rawA)
             calls.write(atB, rawB)
+            log("put back: the write didn't read back")
             PartySwapResult.FAILED
-        }.getOrElse { PartySwapResult.FAILED }
+        }.getOrElse { Logs.w("DS party swap failed", it, tag = DIAG_TAG); PartySwapResult.FAILED }
+
+    /** The diagnostic log's tag (the app keeps these lines in a bug report even where Android drops info lines). */
+    internal const val DIAG_TAG = "pokedaisy/diag"
 }

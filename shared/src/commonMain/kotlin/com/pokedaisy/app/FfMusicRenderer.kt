@@ -241,6 +241,7 @@ class FfMusicRenderer(
                 val paceFrom = TimeSource.Monotonic.markNow()
                 var stopAt = buf.size
                 var ended = false
+                var heard = 0
                 while (pos < stopAt && frames < WATCHDOG_FRAMES && !stopped && !held.value) {
                     if (background && liveRequestWaiting(songs, songId)) return Outcome.DEFERRED
                     frameStart[frames++] = pos
@@ -254,7 +255,7 @@ class FfMusicRenderer(
                     // booted game changed the music (its intro moved on): this take
                     // is spoiled - start the song again.
                     val now = FfMusicKey.current(render)
-                    if (now != key) { ended = now == null; pos = -1; break }
+                    if (now != key) { ended = now == null; heard = pos; pos = -1; break }
                     val take = minOf(n, buf.size - pos)
                     if (take > 0) scratch.copyInto(buf, pos, 0, take)
                     pos += take.coerceAtLeast(0)
@@ -263,6 +264,15 @@ class FfMusicRenderer(
                     if (loop.found && stopAt == buf.size) stopAt = minOf(buf.size, pos + sampleRate * 2 * LOOP_TAIL_SECONDS)
                 }
                 if (stopped || held.value) return Outcome.DEFERRED
+                // A song that plays a while and then stops with no loop of its own (Seaglass's trainer battles and some
+                // routes: 10 to 60 s, then FINE on every track) is kept whole; when the game moves on, so does the clip.
+                // A fanfare's few seconds still get no clip.
+                if (ended && heard >= sampleRate * 2 * WHOLE_SONG_SECONDS) {
+                    cache.writeIntro(key, buf, 0, sampleRate)
+                    cache.writeClip(key, buf, 0, heard, sampleRate)
+                    host.log("FF music: recorded song ${M4aSongs.label(songId)} as $key, ends by itself after ${heard / 2 / sampleRate} s - kept whole")
+                    return Outcome.CACHED
+                }
                 if (ended) return Outcome.ENDED.also { host.log("FF music: song ${M4aSongs.label(songId)} ends by itself - no clip") }
                 if (pos < 0) return@repeat
                 if (loop.found) {
@@ -381,6 +391,7 @@ class FfMusicRenderer(
 
         const val IDLE_SECONDS = 30L
         const val ATTEMPTS = 2
+        const val WHOLE_SONG_SECONDS = 10                            // a song that ends after this long is kept as a clip
         /** Launches a background song may fail in before the pass stops trying it. */
         const val MAX_SONG_FAILURES = 2
         /** The background pass's cap: 10x real time (a frame every 1.67 ms). */

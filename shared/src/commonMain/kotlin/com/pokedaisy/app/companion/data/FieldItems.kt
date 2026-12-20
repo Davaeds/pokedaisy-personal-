@@ -74,12 +74,15 @@ data class FieldItemFns(
     val tm: TmFns? = null,
     val flash: FlashFns? = null,
     val tradeEvo: TradeEvoFns? = null,
+    /** struct Item's size where a build changed it off [itemNameLen] + 30, its fields up to fieldUseFunc where retail has
+     * them (Epsilon Emerald's 36-byte records); null = the usual size. */
+    val itemStride: Int? = null,
 ) {
     /** The steps of the Repel working now in [repelVar]'s value [v] (0 = none, or a Lure's). */
     fun repelSteps(v: Int): Int = if (repelLureBit != 0 && v and repelLureBit != 0) 0 else v and (if (repelLureBit != 0) repelLureBit - 1 else 0xFFFF)
     /** The functions the code CRCs check, in order; a 0 is one the table doesn't use (the expansion hacks' bag). */
     val functions get() = listOf(varGet, varSet, checkBagHasItem, removeBagItem, fieldControlsLocked).filter { it != 0L }
-    val itemSize get() = itemNameLen + 30
+    val itemSize get() = itemStride ?: (itemNameLen + 30)
     /** Offsets in struct Item: holdEffectParam, importance, pocket, fieldUseFunc. */
     val itemParamOff get() = itemParamOffset ?: (itemNameLen + 5)
     val itemImportanceOff get() = itemNameLen + 10
@@ -375,31 +378,97 @@ private val FIELD_ITEMS_GEN3_EVOLVED_V1_0_0_PC = FieldItemFns(
 )
 
 /**
- * Monomyth v1.0 (its own closed pokeemerald build): PC anywhere only. VarGet / VarSet (0x08096068 / 0x080960A0, StandardWildEncounter
- * calls the first with 0x40B1), its ArePlayerFieldControlsLocked (0x080907E4, reading sLockFieldControls 0x0203BF67),
- * ScriptContext_SetupScript (0x08090870: gScriptCmdTable 0x08297D18, whose `special` handler reads gSpecials 0x08298150)
- * and ShowPokemonStorageSystemPC, special 57 there (0x080C62A1: retail's code, its own task and lock calls). Headless on the
- * user's save: the PC menu opened, BOXES showed, three B presses closed it and the field was free again.
+ * Journey v1.0.3 (pokeemerald-expansion 1.17.2's FireRed build, no source): PC anywhere only. ScriptContext_SetupScript
+ * (0x08251320, the one call that sets its lock byte 0x03000C1B, which the START menu sets too) and special 62 of its
+ * gSpecials (0x0834DA88, `special`'s pool word through gScriptCmdTable 0x0834D684), a ShowPokemonStorageSystemPC with the
+ * lock set inline. Headless on its own save: the storage menu opened over Route 1, BOXES showed, B closed it and the player
+ * walked again.
  */
+private val FIELD_ITEMS_JOURNEY_PC = FieldItemFns(
+    varGet = 0, varSet = 0, checkBagHasItem = 0, removeBagItem = 0,
+    fieldControlsLocked = 0, repelVar = 0, items = 0, codeCrcs = emptyList(),
+    bagActions = false, repelItems = emptySet(),
+    pc = PcFns(0x08251320L, 62, 0x0834DA88L, 0x08220C45L, listOf(0x34EF14CAL, 0x4899665DL),
+        fieldLockFlag = 0x03000C1BL, requireFreeScratch = true),
+)
+
+/** Journey v1.0.4: 1.0.3's PC moved; special 62 is a two-line call of ShowPokemonStorageSystemPC (0x0826AFA8). The same
+ * headless check on 1.0.3's save. */
+private val FIELD_ITEMS_JOURNEY_V1_0_4_PC = FIELD_ITEMS_JOURNEY_PC.copy(
+    pc = PcFns(0x0822711CL, 62, 0x082EA798L, 0x081FECC1L, listOf(0xBE9B9CCBL, 0x0803B355L),
+        fieldLockFlag = 0x03002008L, requireFreeScratch = true),
+)
+
+/**
+ * Monomyth v1.0 (its own closed pokeemerald build): PC anywhere and FLY, no bag USE. VarGet / VarSet (0x08096068 / 0x080960A0,
+ * StandardWildEncounter calls the first with 0x40B1), its ArePlayerFieldControlsLocked (0x080907E4, reading sLockFieldControls
+ * 0x0203BF67), ScriptContext_SetupScript (0x08090870: gScriptCmdTable 0x08297D18, whose `special` handler reads gSpecials
+ * 0x08298150) and ShowPokemonStorageSystemPC, special 57 there (0x080C62A1: retail's code, its own task and lock calls).
+ * Headless on the user's save: the PC menu opened, BOXES showed, three B presses closed it and the field was free again.
+ *
+ * FLY ([FLY_MONOMYTH]) is Emerald's way in its own build. Its party menu offers Fly by a bit, not by the move: the field-move
+ * table (0x08AB1B2C, 12 bytes a move) gives Fly bit 4 of GetMonData(mon, 89), which its HM sets, and badge flag 0x88C,
+ * read in place (no FlagGet in the game: SaveBlock1 +0x18C4). SetUpFieldMove_Fly 0x081FF480 checks the map itself.
+ * CB_ExitFlyMap (0x081183AC): the section's heal location from sMapHealLocations (0x08A17084, 97 sections; section 0x5E's
+ * own 0x1E first), else the map warp, then ReturnToFieldFromFlyMapSelect; no gender case. GetMapsecType (0x081173A4): 2
+ * for a visited town. The cut-in's Pokémon is gPartyMenu.slotId (0x0203D8D9).
+ */
+private val FLY_MONOMYTH = FlyFns(
+    flagGet = 0, badgeFlag = 0x88C, setUpFieldMoveFly = 0x081FF480L, getMapsecType = 0x081173A4L,
+    fadeScreen = 0x080A74F4L, lockControls = 0x080907CCL, unlockControls = 0x080907D8L, setFlyWarpDestination = 0,
+    partyMenuSlotId = 0x0203D8D9L, destinations = 0x08A17084L, firstMapsec = 0, count = 97,
+    codeCrcs = listOf(0x9835FAE6L, 0xC1E27634L, 0x54A93A5BL, 0x59A3BED3L, 0x506FF3DBL, 0xBE31CE41L, 0x2F1D18CAL, 0xEE2D0E3AL),
+    healWarp = HealWarp(
+        toHealLocation = 0x080755A0L, toMapWarp = 0x080754FCL, returnToField = 0x080B577CL, saveBlock2Ptr = 0x03001244L,
+        special = mapOf(0x5E to 0x1E), genderMapsec = -1, maleHeal = 0, femaleHeal = 0,
+    ),
+    flagsPtr = 0x03001240L, flagsOff = 0x18C4, moveBitField = 89, moveBit = 4,
+)
+
+/** Monomyth's party for FLY alone: GetMonData (0x080576F0; MOVE1 13, IS_EGG 45 as retail's) over gPlayerParty. */
+private val PARTY_MONOMYTH = PartyItemFns(
+    getMonData = 0x080576F0L, setMonData = 0, itemNoEffect = null, itemEffect = 0, addBagItem = 0,
+    party = 0x02025908L, partyCount = 0x02025905L, scratch = 0x0203FFF0L, itemCount = 0, unholdablePockets = emptySet(),
+    codeCrcs = listOf(0xC92BE47AL),
+)
+
 val FIELD_ITEMS_MONOMYTH = FieldItemFns(
     varGet = 0x08096068L, varSet = 0x080960A0L, checkBagHasItem = 0, removeBagItem = 0,
     fieldControlsLocked = 0x080907E4L, repelVar = 0 /* not mapped: no REPEL STEPS */, items = 0,
     codeCrcs = listOf(0x2D145029L, 0x54901474L, 0x3E311A26L),
+    party = PARTY_MONOMYTH,
+    fly = FLY_MONOMYTH,
     bagActions = false,
     pc = PcFns(0x08090870L, 57, 0x08298150L, 0x080C62A1L, listOf(0xEF3698BAL, 0x3DECE7E0L)),
 )
 
-/** Monomyth v1.1: v1.0's functions moved, the same code but ScriptContext_SetupScript's calls; special 57 is still the PC. */
+/** Monomyth v1.1: v1.0's functions moved, the same code but ScriptContext_SetupScript's calls (and SetUpFieldMove_Fly's,
+ * the heal warp's and the return's); special 57 is still the PC. RAM as v1.0's. */
 val FIELD_ITEMS_MONOMYTH_V1_1 = FIELD_ITEMS_MONOMYTH.copy(
     varGet = 0x08096234L, varSet = 0x0809626CL, fieldControlsLocked = 0x080909D0L,
+    party = PARTY_MONOMYTH.copy(getMonData = 0x08057720L, codeCrcs = listOf(0x87EBB8A5L)),
+    fly = FLY_MONOMYTH.copy(
+        setUpFieldMoveFly = 0x081FF818L, getMapsecType = 0x08117658L, fadeScreen = 0x080A7788L,
+        lockControls = 0x080909B8L, unlockControls = 0x080909C4L, destinations = 0x08A1749CL,
+        codeCrcs = listOf(0x9E914866L, 0xC1E27634L, 0x54A93A5BL, 0x59A3BED3L, 0x506FF3DBL, 0x34AABD4BL, 0x2F1D18CAL, 0x68297486L),
+        healWarp = FLY_MONOMYTH.healWarp!!.copy(toHealLocation = 0x080757B0L, toMapWarp = 0x0807570CL, returnToField = 0x080B5A10L),
+    ),
     pc = PcFns(0x08090A60L, 57, 0x08298510L, 0x080C6535L, listOf(0xCC9E3CD3L, 0x3DECE7E0L)),
 )
 
 /** Monomyth v1.2: v1.1's functions moved +0x220; ArePlayerFieldControlsLocked reads sLockFieldControls 4 bytes later
- * (0x0203BF6B), so its CRC is its own. Special 57 is still the PC (gSpecials 0x08298368). */
+ * (0x0203BF6B), so its CRC is its own (and Lock / Unlock's). Special 57 is still the PC (gSpecials 0x08298368).
+ * gPartyMenu 4 bytes later too (slotId 0x0203D8DD); the party, the save blocks and the flags where v1.0 has them. */
 val FIELD_ITEMS_MONOMYTH_V1_2 = FIELD_ITEMS_MONOMYTH.copy(
     varGet = 0x08096454L, varSet = 0x0809648CL, fieldControlsLocked = 0x08090BF0L,
     codeCrcs = listOf(0x2D145029L, 0x54901474L, 0xCFEC077FL),
+    party = PARTY_MONOMYTH.copy(getMonData = 0x08057534L, codeCrcs = listOf(0x8E7B2031L)),
+    fly = FLY_MONOMYTH.copy(
+        setUpFieldMoveFly = 0x081FF728L, getMapsecType = 0x08117484L, fadeScreen = 0x080A79A8L,
+        lockControls = 0x08090BD8L, unlockControls = 0x08090BE4L, partyMenuSlotId = 0x0203D8DDL, destinations = 0x08A17090L,
+        codeCrcs = listOf(0x82FAF508L, 0xC1E27634L, 0x54A93A5BL, 0xE7A251B3L, 0xEE6E1CBBL, 0x5DDE591AL, 0x2F1D18CAL, 0xCC1B16ABL),
+        healWarp = FLY_MONOMYTH.healWarp!!.copy(toHealLocation = 0x080758ECL, toMapWarp = 0x08075848L, returnToField = 0x080B5C38L),
+    ),
     pc = PcFns(0x08090C80L, 57, 0x08298368L, 0x080C6761L, listOf(0xCC9E3CD3L, 0x8DD1B5B0L)),
 )
 
@@ -439,7 +508,7 @@ val FIELD_ITEMS_IMPERIUM = FieldItemFns(
 )
 
 /**
- * Pokémon Epsilon Emerald v1.0.0 (a closed gcc pokeemerald): PC anywhere and FLY, no bag functions. Every function found
+ * Pokémon Epsilon Emerald v1.0.0 (a closed gcc pokeemerald): the bag's USE / GIVE / TAKE, the Repels, PC anywhere and FLY. Every function found
  * through the game's own callers or retail Emerald's code masked: ScriptContext_SetupScript's pool gives gScriptCmdTable
  * (0x08A49548), its `special` gSpecials (0x08A49938, [63] the PC, retail's code), `checkflag` FlagGet (with a range check of
  * its own), `fadescreen` FadeScreen, `additem` VarGet; the field-lock trio over 0x03000F2C; SetUpFieldMove_Fly is FLY's slot
@@ -451,17 +520,34 @@ val FIELD_ITEMS_IMPERIUM = FieldItemFns(
  * MON_DATA_STATUS (retail's field ids: MOVE1 13, IS_EGG 45). Its sections the game sends somewhere special by flag or cursor
  * spot (0x47, 0x49, 0xEF, Rustboro's second landing) aren't in the table's rows or take its plain landing. The PC opened and
  * closed and FLY flown headless on retail Emerald's save (docs/DEVELOPMENT.md's Epsilon Emerald section).
+ *
+ * The bag (2026-12-18): `additem` / `removeitem` / `checkitem` give AddBagItem (0x08910D60), RemoveBagItem (0x08911248)
+ * and CheckBagHasItem (0x08910A24), which go through its own packed bag; gItems (the GF header's +0xC8, 0x08FEE438) is 629
+ * records of 36 bytes with retail's fields up to fieldUseFunc ([FieldItemFns.itemStride]), on Emerald's item ids. Its
+ * medicine / PP / PP Up / Repel items point at their own ItemUseOutOfBattle_Medicine (0x0893F158), _PPRecovery (0x0893F1E4),
+ * _PPUp (0x0893F200) and _Repel (0x0893F3AC). ItemUseCB_Medicine (0x08A13EF8) is retail's: the Shedinja rule, then
+ * ExecuteTableBasedItemEffect (0x0888EE04, no PokemonItemUseNoEffect, so the check is the effect undone), but an option in
+ * SaveBlock2 (+0x15 bit 6) turns the EV items off there: the vitamins are left out. Its Repel's "still working" check
+ * leaves a Lure's bit (0x8000) alone, and Task_UseRepel is retail's: VarSet(0x4021, holdEffectParam), RemoveBagItem.
+ * Headless on retail Emerald's save in every build: the no-effect check leaving RAM as it was (the stack aside), a Potion,
+ * a Full Restore, a Repel, GIVE and TAKE, then the game's own save and a reboot keeping each change.
  */
+private val EPSILON_MEDICINE = MEDICINE_ITEMS - setOf(63, 64, 65, 66, 67, 70)
+
 val FIELD_ITEMS_EPSILON_EMERALD = FieldItemFns(
-    varGet = 0x088CBD0CL, varSet = 0x088CBD44L, checkBagHasItem = 0, removeBagItem = 0,
-    fieldControlsLocked = 0x088C6594L, repelVar = 0x4021, items = 0,
-    codeCrcs = listOf(0x2D145029L, 0x54901474L, 0x2532A407L),
+    varGet = 0x088CBD0CL, varSet = 0x088CBD44L, checkBagHasItem = 0x08910A24L, removeBagItem = 0x08911248L,
+    fieldControlsLocked = 0x088C6594L, repelVar = 0x4021, items = 0x08FEE438L,
+    codeCrcs = listOf(0x2D145029L, 0x54901474L, 0x7744B8AEL, 0xE33BC7D2L, 0x2532A407L),
     party = PartyItemFns(
-        getMonData = 0x0888C978L, setMonData = 0x0888D440L, itemNoEffect = null, itemEffect = 0, addBagItem = 0,
-        party = 0x020251A0L, partyCount = 0x0202519DL, scratch = 0x0203FFF0L, itemCount = 0, unholdablePockets = emptySet(),
-        codeCrcs = listOf(0x8C6C6D54L, 0xD1CCFDB2L),
+        getMonData = 0x0888C978L, setMonData = 0x0888D440L, itemNoEffect = null, itemEffect = 0x0888EE04L, addBagItem = 0x08910D60L,
+        party = 0x020251A0L, partyCount = 0x0202519DL, scratch = 0x0203FFF0L, itemCount = 629,
+        unholdablePockets = setOf(5, 3), // POCKET_KEY_ITEMS, POCKET_TM_HM
+        codeCrcs = listOf(0x8C6C6D54L, 0xD1CCFDB2L, 0xEADAC6C9L, 0x2504D6DBL),
+        medicine = EPSILON_MEDICINE,
+        useFuncs = setOf(0x0893F158L, 0x0893F1E4L, 0x0893F200L, 0x0893F3ACL),
     ),
-    bagActions = false,
+    itemStride = 36,
+    repelLureBit = 0x8000,
     pc = PcFns(0x088C6620L, 63, 0x08A49938L, 0x088FFCDDL, listOf(0x794EBC3DL, 0x642C785DL)),
     fly = FlyFns(
         flagGet = 0x088CBE58L, badgeFlag = 0x86C, setUpFieldMoveFly = 0x08A12EDCL, getMapsecType = 0x0896ACD4L,
@@ -484,8 +570,11 @@ val FIELD_ITEMS_EPSILON_EMERALD = FieldItemFns(
  */
 val FIELD_ITEMS_EPSILON_EMERALD_V1_0_3 = FIELD_ITEMS_EPSILON_EMERALD.copy(
     varGet = 0x088CBD6CL, varSet = 0x088CBDA4L, fieldControlsLocked = 0x088C65DCL,
+    checkBagHasItem = 0x08910A4CL, removeBagItem = 0x08911270L, items = 0x08FEECA4L,
     party = FIELD_ITEMS_EPSILON_EMERALD.party!!.copy(
-        getMonData = 0x0888C994L, setMonData = 0x0888D464L, codeCrcs = listOf(0xDE003991L, 0x88D12BDDL),
+        getMonData = 0x0888C994L, setMonData = 0x0888D464L, itemEffect = 0x0888EE28L, addBagItem = 0x08910D88L,
+        codeCrcs = listOf(0xDE003991L, 0x88D12BDDL, 0xEADAC6C9L, 0x2504D6DBL),
+        useFuncs = setOf(0x0893F1D8L, 0x0893F264L, 0x0893F280L, 0x0893F42CL),
     ),
     pc = PcFns(0x088C6668L, 63, 0x08A49C98L, 0x088FFD05L, listOf(0x794EBC3DL, 0xF3FC1878L)),
     fly = FIELD_ITEMS_EPSILON_EMERALD.fly!!.copy(
@@ -505,8 +594,11 @@ val FIELD_ITEMS_EPSILON_EMERALD_V1_0_3 = FIELD_ITEMS_EPSILON_EMERALD.copy(
  */
 val FIELD_ITEMS_EPSILON_EMERALD_V1_0_4 = FIELD_ITEMS_EPSILON_EMERALD.copy(
     varGet = 0x088CC318L, varSet = 0x088CC350L, fieldControlsLocked = 0x088C6B58L,
+    checkBagHasItem = 0x08911218L, removeBagItem = 0x08911A3CL, items = 0x08FF3F2CL,
     party = FIELD_ITEMS_EPSILON_EMERALD.party!!.copy(
-        getMonData = 0x0888CDD4L, setMonData = 0x0888D8A8L, codeCrcs = listOf(0x9FCF2F8EL, 0x5009353CL),
+        getMonData = 0x0888CDD4L, setMonData = 0x0888D8A8L, itemEffect = 0x0888F26CL, addBagItem = 0x08911554L,
+        codeCrcs = listOf(0x9FCF2F8EL, 0x5009353CL, 0xEADAC6C9L, 0x2504D6DBL),
+        useFuncs = setOf(0x0893F8A0L, 0x0893F92CL, 0x0893F948L, 0x0893FAF4L),
     ),
     pc = PcFns(0x088C6BE4L, 63, 0x08A4A5F8L, 0x089004D1L, listOf(0x794EBC3DL, 0x3CAA3515L)),
     fly = FIELD_ITEMS_EPSILON_EMERALD.fly!!.copy(
@@ -527,8 +619,11 @@ val FIELD_ITEMS_EPSILON_EMERALD_V1_0_4 = FIELD_ITEMS_EPSILON_EMERALD.copy(
  */
 val FIELD_ITEMS_EPSILON_EMERALD_V1_0_5 = FIELD_ITEMS_EPSILON_EMERALD.copy(
     varGet = 0x088CC360L, varSet = 0x088CC398L, fieldControlsLocked = 0x088C6BA0L,
+    checkBagHasItem = 0x089112A4L, removeBagItem = 0x08911AC8L, items = 0x08FF56C0L,
     party = FIELD_ITEMS_EPSILON_EMERALD.party!!.copy(
-        getMonData = 0x0888CDE8L, setMonData = 0x0888D8D0L, codeCrcs = listOf(0xDC02AE53L, 0x6596E572L),
+        getMonData = 0x0888CDE8L, setMonData = 0x0888D8D0L, itemEffect = 0x0888F294L, addBagItem = 0x089115E0L,
+        codeCrcs = listOf(0xDC02AE53L, 0x6596E572L, 0xEADAC6C9L, 0x2504D6DBL),
+        useFuncs = setOf(0x0893F9A8L, 0x0893FA34L, 0x0893FA50L, 0x0893FBFCL),
     ),
     pc = PcFns(0x088C6C2CL, 63, 0x08A4A7D0L, 0x0890055DL, listOf(0x794EBC3DL, 0x7241993FL)),
     fly = FIELD_ITEMS_EPSILON_EMERALD.fly!!.copy(
@@ -538,6 +633,31 @@ val FIELD_ITEMS_EPSILON_EMERALD_V1_0_5 = FIELD_ITEMS_EPSILON_EMERALD.copy(
         codeCrcs = listOf(0xC3EAF912L, 0x4942611EL, 0x09F347BCL, 0xCE0E8C28L, 0xB9FB85A7L, 0xB037C8AFL, 0xB515CAC6L, 0x2F1D18CAL, 0x40CC6B03L),
         healWarp = FIELD_ITEMS_EPSILON_EMERALD.fly!!.healWarp!!.copy(
             toHealLocation = 0x088AC428L, toMapWarp = 0x088AC384L, returnToField = 0x088E8B28L,
+        ),
+    ),
+)
+
+/**
+ * Epsilon Emerald v1.0.6: v1.0.5's functions moved -0x8 / -0xC / -0x28 (found by their code, BLs and pools masked: the ones
+ * whose first 32 bytes hold a moved pool word got new CRCs), gSpecials by the PC entry it holds, gItems and the Fly
+ * destinations +0xF4 (the same records and 0xEF rows).
+ */
+val FIELD_ITEMS_EPSILON_EMERALD_V1_0_6 = FIELD_ITEMS_EPSILON_EMERALD.copy(
+    varGet = 0x088CC354L, varSet = 0x088CC38CL, fieldControlsLocked = 0x088C6B94L,
+    checkBagHasItem = 0x08911298L, removeBagItem = 0x08911ABCL, items = 0x08FF57B4L,
+    party = FIELD_ITEMS_EPSILON_EMERALD.party!!.copy(
+        getMonData = 0x0888CDE0L, setMonData = 0x0888D8C8L, itemEffect = 0x0888F28CL, addBagItem = 0x089115D4L,
+        codeCrcs = listOf(0x04D093DEL, 0xF03B9A02L, 0xEADAC6C9L, 0x2504D6DBL),
+        useFuncs = setOf(0x0893F99CL, 0x0893FA28L, 0x0893FA44L, 0x0893FBF0L),
+    ),
+    pc = PcFns(0x088C6C20L, 63, 0x08A4A7A8L, 0x08900551L, listOf(0x794EBC3DL, 0x7241993FL)),
+    fly = FIELD_ITEMS_EPSILON_EMERALD.fly!!.copy(
+        flagGet = 0x088CC4A0L, setUpFieldMoveFly = 0x08A139C4L, getMapsecType = 0x0896B544L,
+        fadeScreen = 0x088DC5D8L, lockControls = 0x088C6B7CL, unlockControls = 0x088C6B88L, destinations = 0x090246C4L,
+        partyMenuSlotId = 0x0203DE49L,
+        codeCrcs = listOf(0xC3EAF912L, 0x11C42C56L, 0x8127923BL, 0xCE0E8C28L, 0xB9FB85A7L, 0xB037C8AFL, 0xB515CAC6L, 0x2F1D18CAL, 0xFA5E8D45L),
+        healWarp = FIELD_ITEMS_EPSILON_EMERALD.fly!!.healWarp!!.copy(
+            toHealLocation = 0x088AC41CL, toMapWarp = 0x088AC378L, returnToField = 0x088E8B1CL,
         ),
     ),
 )
@@ -862,7 +982,9 @@ val FIELD_ITEMS_MARIOMON_V1_5_2 = FieldItemFns(
  * menu entry 0xD9, asked until 1.7.1, said NO BADGE to everyone: a player's report). SetUpFieldMove_Fly from its
  * field-move callback table.
  * Its Fly warp replays Hoenn's 50-row table and Emerald's specials (Littleroot fixed at heal location 12); its other regions'
- * towns have handlers of their own, not offered here. Vanilla MON_DATA. gSpecials[63] = the PC. The bird's palette loaded
+ * towns have handlers of their own, not offered here. Vanilla MON_DATA. The PC is gSpecials[65], two past
+ * Emerald's: 63 is another special, which opened nothing under a script that waited for good (a player's report on 1.7.1; every
+ * build). Opened and left headless on all four, then walked on. The bird's palette loaded
  * first (index 0x1A). Flown headless on the Spanish save from Jagged Pass.
  */
 val FIELD_ITEMS_QUETZAL = FieldItemFns(
@@ -875,7 +997,7 @@ val FIELD_ITEMS_QUETZAL = FieldItemFns(
         codeCrcs = listOf(0x580B6010L, 0xD3637F5FL),
     ),
     bagActions = false,
-    pc = PcFns(0x080DB9CCL, 63, 0x082AC36CL, 0x081046C1L, listOf(0xEF3698BAL, 0x16040B9DL)),
+    pc = PcFns(0x080DB9CCL, 65, 0x082AC36CL, 0x08122CEDL, listOf(0xEF3698BAL, 0x3A33E8B3L)),
     fly = FlyFns(
         flagGet = 0x08293CACL, badgeFlag = 19, setUpFieldMoveFly = 0x0822A68CL, getMapsecType = 0x0818B970L,
         fadeScreen = 0x080FC36CL, lockControls = 0x080DB928L, unlockControls = 0x080DB934L, setFlyWarpDestination = 0,
@@ -920,7 +1042,7 @@ val FIELD_ITEMS_QUETZAL_ES = FieldItemFns(
         codeCrcs = listOf(0xA5391E4BL, 0x68350C8AL),
     ),
     bagActions = false,
-    pc = PcFns(0x080DB9E4L, 63, 0x082AC1CCL, 0x081046D9L, listOf(0xEF3698BAL, 0xE364C232L)),
+    pc = PcFns(0x080DB9E4L, 65, 0x082AC1CCL, 0x08122C39L, listOf(0xEF3698BAL, 0x966463F0L)),
     fly = FlyFns(
         flagGet = 0x08293AF0L, badgeFlag = 19, setUpFieldMoveFly = 0x0822A5A4L, getMapsecType = 0x0818B858L,
         fadeScreen = 0x080FC384L, lockControls = 0x080DB940L, unlockControls = 0x080DB94CL, setFlyWarpDestination = 0,
@@ -945,7 +1067,7 @@ val FIELD_ITEMS_QUETZAL_V1 = FieldItemFns(
         codeCrcs = listOf(0x8E37D7DDL, 0x30B75BFEL),
     ),
     bagActions = false,
-    pc = PcFns(0x080DE340L, 63, 0x082BF49CL, 0x0810750DL, listOf(0xEF3698BAL, 0x89BF90F8L)),
+    pc = PcFns(0x080DE340L, 65, 0x082BF49CL, 0x08125FC9L, listOf(0xEF3698BAL, 0x5EACFF70L)),
     fly = FlyFns(
         flagGet = 0x082A169CL, badgeFlag = 19, setUpFieldMoveFly = 0x08236558L, getMapsecType = 0x08196A40L,
         fadeScreen = 0x080FF0BCL, lockControls = 0x080DE29CL, unlockControls = 0x080DE2A8L, setFlyWarpDestination = 0,
@@ -970,7 +1092,7 @@ val FIELD_ITEMS_QUETZAL_ES_V1 = FieldItemFns(
         codeCrcs = listOf(0xB3730972L, 0x187D480CL),
     ),
     bagActions = false,
-    pc = PcFns(0x080DE358L, 63, 0x082BF354L, 0x08107525L, listOf(0xEF3698BAL, 0x757E410DL)),
+    pc = PcFns(0x080DE358L, 65, 0x082BF354L, 0x08125F15L, listOf(0xEF3698BAL, 0xFC3B6F42L)),
     fly = FlyFns(
         flagGet = 0x082A1548L, badgeFlag = 19, setUpFieldMoveFly = 0x082364D8L, getMapsecType = 0x08196990L,
         fadeScreen = 0x080FF0D4L, lockControls = 0x080DE2B4L, unlockControls = 0x080DE2C0L, setFlyWarpDestination = 0,
@@ -1180,6 +1302,11 @@ private fun fieldItemsByKind(kind: GameKind?, gameCode: String, revision: Int): 
         if (activeNativeConfig === NATIVE_HEART_AND_SOUL_DE) FIELD_ITEMS_HEART_AND_SOUL_DE_PC else FIELD_ITEMS_HEART_AND_SOUL
     GameKind.GEN3_EVOLVED -> FIELD_ITEMS_GEN3_EVOLVED_V1_0_0_PC.takeIf {
         gameCode == "BPRE" && activeNativeConfig === NATIVE_GEN3_EVOLVED_V1_0_0
+    }
+    GameKind.JOURNEY -> if (gameCode != "BPRE") null else when {
+        activeUnmarkedNativeConfig === NATIVE_JOURNEY -> FIELD_ITEMS_JOURNEY_PC
+        activeUnmarkedNativeConfig === NATIVE_JOURNEY_V1_0_4 -> FIELD_ITEMS_JOURNEY_V1_0_4_PC
+        else -> null
     }
     GameKind.IMPERIUM -> FIELD_ITEMS_IMPERIUM.takeIf { gameCode == "BPEE" }
     GameKind.LAZARUS -> FIELD_ITEMS_LAZARUS.takeIf { gameCode == "BPEE" }

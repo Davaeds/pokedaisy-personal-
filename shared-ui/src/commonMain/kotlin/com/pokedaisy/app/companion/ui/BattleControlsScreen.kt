@@ -128,6 +128,16 @@ fun BattleControlsScreen(
     /** A double battle's second Pokémon is choosing ([ActionButtons]' runIsBack). */
     secondChoosing: Boolean = false,
 ) {
+    // Two screens, a DS / 3DS game: its D-pad comes down to these buttons ([com.pokedaisy.app.companion.BattleButtons]).
+    com.pokedaisy.app.companion.LocalBattleMenu.current?.let { tell ->
+        // (A party the companion can't pick from is the game's own screen.)
+        val menu = if (battleInputState == BATTLE_INPUT_PARTY_OPEN && battleInput?.canSwitch != true) com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE
+            else battleInputState
+        androidx.compose.runtime.DisposableEffect(menu) {
+            tell(menu)
+            onDispose { tell(com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE) }
+        }
+    }
     // A double battle's target screen: the companion's own picker, whatever BATTLE STYLE says.
     val targetScreen = rememberTargetScreen(battleInput, battleInputState)
     if (targetScreen != null) {
@@ -1034,7 +1044,9 @@ internal fun PlatinumButton(
             )
             .then(
                 if (enabled) {
-                    Modifier.menuClickable(interactionSource = interaction, indication = androidx.compose.foundation.LocalIndication.current, onClick = {
+                    // Focused, the button wears its cursor: the theme's own focus shade is a grey square past its round corners.
+                    val indication = if (focused) null else androidx.compose.foundation.LocalIndication.current
+                    Modifier.menuClickable(interactionSource = interaction, indication = indication, onClick = {
                         onClick()
                         // The game sounds its own button - unless it can't be heard (FF's STEADY music mutes it).
                         if (!pressesGame || gameSilent()) sound()

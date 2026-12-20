@@ -156,6 +156,9 @@ bool shell_ff(bool& on,bool write){
 retro_video_refresh_t video;
 retro_input_state_t input;
 const PkNdsFieldGame* game;
+// Whose screens the layouts and the battle strip follow: [game], or on a hack no hash knows the game its header and code run
+// as. Read only: what writes to the game (PC, FLY, WILD) goes by [game], which a hack doesn't have.
+const PkNdsFieldGame* sceneGame;
 const DsBattleStyle* battleStyle=nullptr;
 DsGame companionGame=DsGame::Unsupported;
 bool soulSilver=false;
@@ -472,12 +475,12 @@ void clear_battle() {
   battleHeld=0;holdStrip=restoreGrace=0;battleActive=injectBattleTap=wasInBattle=false;
 }
 bool wants_strip() {
-  return !dualOn && game && battleStyle && shell.battleStrip && (shell.layout==DS_ONE || shell.one_screen()) && !screen_override &&
+  return !dualOn && sceneGame && battleStyle && shell.battleStrip && (shell.layout==DS_ONE || shell.one_screen()) && !screen_override &&
     !manualTouch && !companion && !quickOpen;
 }
 DsBattleView battle_view(int bits) {
   if(!wants_strip() || (buttons&(1u<<RETRO_DEVICE_ID_JOYPAD_SELECT)))return {};
-  return ds_read_battle(game,read32,bits);
+  return ds_read_battle(sceneGame,read32,bits);
 }
 void quick_notice(const char* label);
 void refresh_battle_companion();
@@ -578,7 +581,7 @@ void clear() {
   shell.dexArt={};shell.dexPage={};shell.dexCachedSpecies=0;
   clear_battle();
   flyJob={};flyPicker=heldQuickConfirm=false;flyDestinations.clear();
-  supported=companion=quickOpen=select_used=select_pulse=false;quickSelected=0; game=nullptr; snapshot={};map={};icons.clear();hudItemIcons.clear();repelFull=0;
+  supported=companion=quickOpen=select_used=select_pulse=false;quickSelected=0; game=sceneGame=nullptr; ds_battle_use_retail(); snapshot={};map={};icons.clear();hudItemIcons.clear();repelFull=0;
   companionHold=0;
   battleStyle=nullptr;
   companionGame=DsGame::Unsupported;
@@ -738,7 +741,7 @@ void refresh_battle_companion(){
   shell.update_battle();
 }
 void choose_layout() {
-  int bits=game?pk_nds_field_state(game,read32,nullptr,0):0;
+  int bits=sceneGame?pk_nds_field_state(sceneGame,read32,nullptr,0):0;
   const bool inBattle=bits&PK_NDS_FIELD_BATTLE;
   // A screen peek in the overworld shouldn't carry into the next fight.
   // Screen changes made during a fight still give access to the native panel.
@@ -784,7 +787,7 @@ void choose_layout() {
   // FF MODE > SMART: tell the host when the game waits for the player, so FF runs at 1x there.
   if(environment){
     bool ffWait=!shell.settings.ffNormal && battleActive && (view.panel==DsBattlePanel::Actions || view.panel==DsBattlePanel::Moves);
-    if(!ffWait && !shell.settings.ffNormal && game && !(bits&PK_NDS_FIELD_SCREEN))ffWait=true;
+    if(!ffWait && !shell.settings.ffNormal && sceneGame && !(bits&PK_NDS_FIELD_SCREEN))ffWait=true;
     environment(PD_ENV_SET_FF_WAIT,&ffWait);
   }
   // LOW HP BEEP: a short beep while a battle runs and a party member is in the red, once every 90 frames.
@@ -861,13 +864,13 @@ void choose_layout() {
   int mode=screen_override==1?DS_BOTTOM:screen_override==2?DS_TOP:shell.layout;
   // SINGLE SCREEN: one screen only, whatever DS LAYOUT was saved; off restores it.
   if(shell.one_screen() && screen_override==0)mode=DS_ONE;
-  arrangement=ds_arrange(mode,scene,game!=nullptr,manualTouch&&screen_override==0);
+  arrangement=ds_arrange(mode,scene,sceneGame!=nullptr,manualTouch&&screen_override==0);
   // DS TOUCH SCREEN: STRETCH draws the peeked touch screen over the whole picture.
   if(screen_override==1 && shell.settings.touchStretch)arrangement={{},{0,0,512,384},false,false,false};
   // SWAP SCREENS: the top and touch screens trade places.
   if(shell.swap_screens() && !arrangement.floating && !arrangement.modal &&
      arrangement.top.w>0 && arrangement.touch.w>0){const DsRect t=arrangement.top;arrangement.top=arrangement.touch;arrangement.touch=t;}
-  if(mode==DS_ONE&&!manualTouch&&game&&!supported){
+  if(mode==DS_ONE&&!manualTouch&&sceneGame&&!supported){
     arrangement=ds_arrange_one_screen(arrangement,scene,bits,topBlank,fieldValid,fieldMenuFlow);
   }else if(mode==DS_ONE&&!manualTouch&&fieldValid&&fieldMenuFlow&&!inBattle){
     // Present the last field image through the game's loading fades. The
@@ -1049,7 +1052,7 @@ void dual_touch_companion() {
     dualTouchWas=false;
   }
   if(dualState.ptr_wheel && dualState.ptr_inside)
-    shell.wheel(-dualState.ptr_wheel);
+    shell.wheel(dualState.ptr_wheel);
 }
 void dual_draw() {
   if(!dualOn || !environment || !nds)return;
@@ -2124,6 +2127,9 @@ RETRO_API bool retro_load_game(const retro_game_info* info){
     ds_use_moves(DsGame::Unsupported,{},{});
     if(pd_ds::battleStyle)
       pd_ds::game=pk_nds_field_game(reinterpret_cast<const char*>(rom.data()+12),rom[30]);
+    pd_ds::sceneGame=pd_ds::game?pd_ds::game:pk_nds_field_game_rom(rom.data(),uint32_t(rom.size()));
+    if(!pd_ds::battleStyle)
+      pd_ds::battleStyle=ds_battle_use_cart(rom,pd_ds::sceneGame,reinterpret_cast<const char*>(rom.data()+12));
     if(pd_ds::companionGame!=DsGame::Unsupported)pd_ds::map=ds_map_art(rom,pd_ds::companionGame);
     if(pd_ds::companionGame!=DsGame::Unsupported){
       dexArt=ds_dex_art(rom,pd_ds::companionGame);
@@ -2252,7 +2258,7 @@ RETRO_API void retro_run(){
   pd_ds::controls();
   pd_ds::companion_pointer();
   pd_ds::dual_touch_companion();
-  const int field=pk_nds_field_state(pd_ds::game,pd_ds::read32,nullptr,0);
+  const int field=pk_nds_field_state(pd_ds::sceneGame,pd_ds::read32,nullptr,0);
   if(pd_ds::shell.frame.battleWasOn && !(field&PK_NDS_FIELD_BATTLE)){
     pd_ds::shell.battle={};
     pd_ds::shell.update_battle();

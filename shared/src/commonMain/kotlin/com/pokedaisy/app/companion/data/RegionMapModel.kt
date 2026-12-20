@@ -207,7 +207,7 @@ fun activeRegionMap(): RegionMapModel? {
         GameKind.IMPERIUM -> regionLayoutsImperium
         GameKind.DREAMSTONE -> regionLayoutsDreamstone
         GameKind.EMERALD_EX -> regionLayoutsEmeraldEx
-        GameKind.WISHES -> regionLayoutsWishes
+        GameKind.WISHES -> if (wishesV13) regionLayoutsWishesV13 else regionLayoutsWishes
         GameKind.TEAM_ROCKET -> if (teamRocketV3) regionLayoutsTeamRocketV3 else emptyList()
         GameKind.MONOMYTH -> regionLayoutsMonomyth
         GameKind.QUETZAL -> if (quetzalV084) regionLayoutsEmerald else regionLayoutsQuetzal

@@ -672,8 +672,8 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
                         pd_fill(c, ix + 2, cy - 2, 1, 5, PD_VALUE);
                         pd_fill(c, ix, cy, 5, 1, PD_VALUE);
                     }
-                    // A host-owned list's rows: a tap is the row (its info rows take none).
-                    if (i >= infoCount) ui_add_hit(ui, ix - 4, ry, iw + 8, ROW_H, HIT_OPTION + (i - infoCount));
+                    // A host-owned list's rows: a tap is the row (its info rows take none), a drag from one scrolls the list.
+                    if (i >= infoCount) ui_add_scroll_hit(ui, ix - 4, ry, iw + 8, ROW_H, HIT_OPTION + (i - infoCount));
                 }
             }
             if (!row->heading) parity++;
@@ -1052,11 +1052,21 @@ void ui_settings_tab(struct pd_ui* ui, struct pd_canvas* c, const struct pd_game
             y += 5;
             // CLOSE GAME / RESTART GAME, under a line.
             int bw = (iw - 6) / 2;
+            // Stops of the D-pad's cursor too, one after the other past the last row: the list follows it to its very end.
+            if (ui->shoulderTabs) {
+                const int top = y + 26 - ROW_H + ui->settingsScroll - listTop;
+                settings_nav_row(ui, HIT_SETTING + SETTING_LEAVE, top);
+                settings_nav_row(ui, HIT_SETTING + SETTING_RESTART, top);
+            }
             if (y + 22 > listTop && y < listBottom) {
                 // Drawn whenever any of them shows (the list's clip cuts them), tappable on the part that shows.
                 int first = ui->hitCount;
                 ui_button(ui, c, ix, y, bw, 22, "CLOSE GAME", HIT_SETTING + SETTING_LEAVE);
                 ui_button(ui, c, ix + bw + 6, y, bw, 22, "RESTART GAME", HIT_SETTING + SETTING_RESTART);
+                if (ui->shoulderTabs && ui->overlay == PD_OVERLAY_NONE) {
+                    if (ui->settingsNavId == HIT_SETTING + SETTING_LEAVE) settings_outline(c, ix, y, bw, 22);
+                    if (ui->settingsNavId == HIT_SETTING + SETTING_RESTART) settings_outline(c, ix + bw + 6, y, bw, 22);
+                }
                 for (int i = first; i < ui->hitCount; i++) {
                     struct pd_hit* h = &ui->hits[i];
                     int top = h->y < listTop ? listTop : h->y, bottom = h->y + h->h > listBottom ? listBottom : h->y + h->h;

@@ -21,7 +21,7 @@
 </div>
 
 PokeDaisy plays Game Boy, Game Boy Color, GBA and Nintendo DS games on Android handhelds (and iPhone, iPad, Linux,
-Windows, the 3DS and the Switch), made for the Pokemon games
+Windows, Mac, the 3DS, the Switch and the PS Vita), made for the Pokemon games
 from Red to Black 2 and White 2 and dozens of ROM hacks. Next to the game runs a live companion that reads it as you
 play: your party, bag, map, battle matchups, Pokedex and a spoiler-free guide, drawn in the game's own menu style. On
 a dual-screen handheld it gets the bottom screen; on one screen it opens over the game.
@@ -139,7 +139,7 @@ Everything is explained in the [manual](https://pokedaisy.com/docs/).
 | Folding phones             | Should work with FOLD LAYOUT, not yet tried by us                   |
 | A phone cast to a TV       | Should work: the game on the TV, the companion on the phone         |
 
-Any Android 8.0+ device runs the games. PokeDaisy also runs on iPhone and iPad, Linux (Steam Deck and Linux handhelds), Windows, macOS, the Nintendo 3DS and a Nintendo Switch that runs homebrew: see below.
+Any Android 8.0+ device runs the games. PokeDaisy also runs on iPhone and iPad, Linux (Steam Deck and Linux handhelds), Windows, macOS, the Nintendo 3DS, and a Nintendo Switch or PS Vita that runs homebrew: see below.
 
 ## Download and install
 
@@ -151,6 +151,7 @@ Any Android 8.0+ device runs the games. PokeDaisy also runs on iPhone and iPad, 
   <a href="#macos"><img src="https://img.shields.io/badge/macOS-beta-555555?style=for-the-badge&logo=apple&logoColor=white" alt="macOS: beta"></a>
   <a href="#ios"><img src="https://img.shields.io/badge/iOS-beta-3d6fe0?style=for-the-badge&logo=apple&logoColor=white" alt="iOS: beta"></a>
   <a href="#nintendo-switch"><img src="https://img.shields.io/badge/Nintendo%20Switch-preview-555555?style=for-the-badge" alt="Nintendo Switch: preview"></a>
+  <a href="#ps-vita"><img src="https://img.shields.io/badge/PS%20Vita-preview-555555?style=for-the-badge" alt="PS Vita: preview"></a>
 </p>
 
 Every file is on [PokeDaisy's website](https://pokedaisy.com/#download). **No games are included:**
@@ -209,6 +210,13 @@ An early preview, for a Nintendo Switch that already runs homebrew: `pokedaisy.n
 Color, GBA and DS games with the companion, like the Linux version. It comes with no firmware, keys or patches, and we
 don't explain how to set up a console for homebrew. Guide: [Nintendo Switch (homebrew)](docs/manual/switch.md).
 
+### PS Vita
+
+An early preview, in the betas for now, for a PS Vita that already runs homebrew: `pokedaisy.vpk` on
+[PokeDaisy's website](https://pokedaisy.com/#download-vita). It plays Game Boy, Game Boy Color and GBA games with the
+companion over the game. It comes with no firmware or keys, and we don't explain how to set up a console for homebrew.
+Guide: [PS Vita (homebrew)](docs/manual/vita.md). Built from [`vita/`](vita/README.md).
+
 ## Supported games
 
 Any Game Boy, Game Boy Color, GBA or DS game plays, in the Android app and on Windows, Mac and x86_64 Linux the 3DS's Pokémon X, Y, Omega Ruby, Alpha
@@ -243,7 +251,7 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Crystal (GBC)                  | DE (Kristall)              |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Crystal (GBC)                  | FR / IT / ES (Version Cristal, Versione Cristallo, Edición Cristal) |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | Crystal Legacy (GBC)           | 1.3.1                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ✅   |
-| Ambrosia (GBC)                 | 3.2.1                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
+| Ambrosia (GBC)                 | 3.2.0, 3.2.1, 3.2.2        |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Crystal Clear (GBC)            | 2.5.11, 2.6.0 (4 builds)   |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Prism (GBC)                    | 0.95 build 254             |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   —   |
 | Polished Crystal (GBC)         | 3.2.0-3.2.3 (16 builds)    |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
@@ -318,16 +326,16 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Crystal Advance Redux          | 22-11-25 build             |  ✅   | ✅  |   ◐    | ◐   |   —     |   —   |
 | Sword and Shield Ultimate Plus | 1.2.1.2 + its 3 patches    |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
 | GS Chronicles                  | 2.7.6                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
-| Rhythm                         | 1.4.0, 1.6.0               |  ✅   | ✅  |   ◐    | ✅  |   —    |   —   |
+| Rhythm                         | 1.4.0, 1.6.0, 1.7.1        |  ✅   | ✅  |   ◐    | ✅  |   —    |   —   |
 | Oops All Eevees!               | 1.3.2                      |  ✅   | ✅  |   ◐    | ✅  |   —    |   —   |
 | Super Dark Worship             | 2.0.3 (English)            |  ✅   | ✅  |   ◐    | ✅  |   —    |   —   |
-| Azoth                          | Beta 33 (English)          |  ✅   | ✅  |   ◐    | ✅  |   —    |   —   |
+| Azoth                          | Beta 32, Beta 33 (English) |  ✅   | ✅  |   ◐    | ✅  |   —    |   —   |
 | FireRed & LeafGreen+           | 1.5.1                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Pisces                         | 1.5.4                      |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
-| Platinum Emerald               | 0.52.1                     |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
+| Platinum Emerald               | 0.52.1, 0.54.8             |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
 | Ceruleum                       | 1.1.1 (2 builds)           |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
 | RecordKeepers                  | 1.2.1                      |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
-| Generation 3 Evolved           | 1.0.17, 1.0.22, 1.0.26, 1.1.6 |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
+| Generation 3 Evolved           | 1.0.17, 1.0.22, 1.0.26, 1.1.6, 1.1.7 |  ✅   | ✅  |   ◐    | ◐  |   —    |   —   |
 | Generation 3 Evolved           | 1.0.0                      |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Journey                        | 1.0.3, 1.0.4               |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Emerald Legacy                 | 1.1.4                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |  ✅   |
@@ -344,15 +352,17 @@ ROM hacks, **in the exact version listed** (another version shows a "not support
 | Moemon Quetzal                 | Alpha 0.8.4 Hotfix (EN/ES) |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Super Mariomon                 | 1.2.1-1.4.2, 1.5.1, 1.5.2  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Modern Emerald                 | 3.6                        |  ✅   | ✅  |   ◐    |  ◐  |   ✅    |  ✅   |
-| Epsilon Emerald                | 1.0.0, 1.0.3, 1.0.4, 1.0.5 |  ✅   | ✅  |   ◐    |  ◐  |   ✅    |   ◐   |
+| Epsilon Emerald                | 1.0.0, 1.0.3-1.0.6         |  ✅   | ✅  |   ◐    |  ◐  |   ✅    |   ◐   |
 | Elite Redux                    | 2.65.3b, 2.65.4.1b, 2.65.5.2b |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Team Rocket Dragonsden         | 1.5                        |  ✅   | ✅  |   ◐    |  ◐  |    —    |   ◐   |
 | Team Rocket Dragonsden         | 2026 3.0.9, 3.1 (Spanish)  |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
-| Wishes of Tomorrow             | 1.2.6                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
+| Wishes of Tomorrow             | 1.2.6, 1.3.0, 1.3.2        |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Crestfall                      | 2.0.0, 2.1.0               |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
-| Petalburg Dynasty              | 1.11.1                     |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
+| Petalburg Dynasty              | 1.9.1, 1.11.1              |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Mercury                        | DE Beta 28                 |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
 | Homestead                      | 1.0.1                      |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
+| Super Emerald                  | 1.8                        |  ✅   | ✅  |   ◐    |  ◐  |   —     |   —   |
+| RougeRogue                     | 1.0.2                      |  ✅   | ✅  |   ◐    |  —  |   —     |   —   |
 | Dreamstone Mysteries           | the one release            |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Emerald Ex                     | 1.0.5                      |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
 | Monomyth                       | 1.0, 1.1, 1.2              |  ✅   | ✅  |   ◐    | ✅  |   ✅    |   ◐   |
@@ -378,7 +388,7 @@ seed: the companion reads the randomized types, moves, teams, wild Pokémon and 
 out the gift and legendary Pokémon it can't know. Monomyth's natures are its own: the summary names them, and they change no stat.
 With Wishes of Tomorrow's randomizer on, the guide and the Pokédex's AREA show the wild Pokémon your save meets.
 The Crestfall, Petalburg Dynasty, Mercury, Homestead, Generation 3 Evolved 1.0.0 and German Heart and Soul, Quetzal and SoulGold builds
-listed above show live battle information. Use the game's controls to choose commands. Heart and Soul Legends M8.1b reads
+listed above show live battle information. Use the game's controls to choose commands. RougeRogue is all battles: the companion follows each wave, and its battle buttons and POKéMON switch work there. Heart and Soul Legends M8.1b reads
 the party, bag and place names. The German Heart and Soul, Quetzal and SoulGold builds and Generation 3 Evolved 1.0.0 can open the game's PC.
 The guides were written from each game's own data and may contain mistakes.
 

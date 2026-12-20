@@ -232306,6 +232306,17 @@ const struct pd_text pd_text_platinum_emerald = {
     .mapsecs = pd_mapSecDataPlatinumEmerald, .mapsecsCount = 209,
 };
 
+const struct pd_text pd_text_platinum_emerald_v0_54_8 = {
+    .species = pd_speciesNamesPlatinumEmerald, .speciesCount = 1489,
+    .items = pd_itemNamesPlatinumEmerald, .itemsCount = 968,
+    .moves = pd_moveDataPlatinumEmerald, .movesCount = 935,
+    .typeNames = pd_typeNamesPlatinumEmerald, .typeNamesCount = 20,
+    .typeChart = pd_typeEffectivenessPlatinumEmerald, .typeChartCount = 122,
+    .speciesTypes = pd_speciesTypeDataPlatinumEmerald, .speciesTypesCount = 1489,
+    .genderRatios = pd_genderRatiosPlatinumEmerald, .genderRatiosCount = 1489,
+    .mapsecs = pd_mapSecDataPlatinumEmerald, .mapsecsCount = 209,
+};
+
 const struct pd_text pd_text_hns_legends_m8_1b = {
     .species = pd_speciesNamesHnsLegends, .speciesCount = 1569,
     .items = pd_itemNamesHnsLegends, .itemsCount = 901,

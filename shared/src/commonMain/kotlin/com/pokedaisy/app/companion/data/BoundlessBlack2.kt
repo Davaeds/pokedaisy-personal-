@@ -278,6 +278,19 @@ object BoundlessBlack2 {
     /** Whether the running game is a build PC anywhere and FLY stay off in ([Build.calls]). */
     val callsOff: Boolean get() = boundlessBlack2 && build?.calls == false
 
+    /** The builds whose own soft reset (L + R + START + SELECT) goes back to the title: the hack's own, each tried headless
+     * on the field. */
+    private val SOFT_RESETS = listOf(V1_0, V1_0_8, V1_0_9, V1_0_10, V1_1_0)
+
+    /**
+     * Whether the running game crashes on its own soft reset: both Definitive Editions and Overworld Encounters do, from
+     * the field, with nothing of the app's in the game (the ARM9 runs off into the heap and the picture stays white: a
+     * player's report, 1.7.2-beta.3). The app restarts the game from its save there instead, which is all a soft reset
+     * does. A build nobody tried (a kit's, one found by [BoundlessFinder]) counts as one of them: a restart is safe on any.
+     */
+    val softResetCrashes: Boolean get() = boundlessBlack2 && softResetCrashes(build ?: data?.build)
+    fun softResetCrashes(build: Build?): Boolean = SOFT_RESETS.none { it === build }
+
     /** The build [read] (cart offset, length) is, or null for anything else: one the app or a kit knows,
      * else one whose tables are all found in the cart itself ([BoundlessFinder]: a build newer than the app). */
     fun buildOf(read: (Long, Int) -> ByteArray?): Build? = buildOf(read, kitBuilds + BUILDS, search = true)

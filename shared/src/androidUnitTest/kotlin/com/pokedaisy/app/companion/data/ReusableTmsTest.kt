@@ -105,6 +105,9 @@ class ReusableTmsTest {
         // name -> a TM's byte and the HMs', or null = built with reusable TMs.
         val cases = listOf(
             "Pokemon Wishes of Tomorrow (v1.2.6).gba" to (0x10 to 0x11),
+            // 1.3.x: its TMs carry the HMs' byte already (built reusable).
+            "Pokemon Wishes of Tomorrow (v1.3.2).gba" to null,
+            "Pokemon Wishes of Tomorrow (v1.3.0).gba" to null,
             "Pokemon Homestead (v1.0.1).gba" to (0x10 to 0x11),
             "Pokemon Emerald Ex (v1.0.5).gba" to (0x00 to 0x01),
             "Pokemon Heart and Soul (v2.0.6).gba" to (0x18 to 0x19),
@@ -115,6 +118,7 @@ class ReusableTmsTest {
             "Pokemon Too Many Types 2 (v1.5.2).gba" to null,
             "Pokemon Generation 3 Evolved (v1.0.26).gba" to null,
             "Pokemon Generation 3 Evolved (v1.1.6).gba" to null,
+            "Pokemon Generation 3 Evolved (v1.1.7).gba" to null,
             "Pokemon Ceruleum (v1.1.1).gba" to null,
             "Pokemon Crestfall (v2.1.0).gba" to null,
             "Pokemon SoulGold (v1.2.1).gba" to null,

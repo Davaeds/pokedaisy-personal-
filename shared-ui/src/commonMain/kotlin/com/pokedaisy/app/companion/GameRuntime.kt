@@ -342,6 +342,16 @@ class GameRuntime(
     /** SHINY HUNT: whether SOFT RESET, the game's own reset buttons and RESTART GAME wait ([ShinyHunts.resetHeld]). */
     fun resetHeldForShiny(): Boolean = huntGame != null && ShinyHunts.resetHeld()
 
+    /**
+     * The game's soft reset buttons went down (SOFT RESET or the player's own), on the emu thread: SHINY HUNT's RESETS
+     * wait for the next try. Black / White and their sequels keep the saved play time still between saves, so the frame
+     * counter's drop never showed them (Discord, 1.7.1: a hunt counted one reset, then none).
+     */
+    fun gameResetPressed() {
+        if (closed.value) return
+        huntGame?.let(ShinyHunts::stateLoaded)
+    }
+
     /** Stop producers before native host teardown; safe before or after sampling was configured. */
     fun quiesce() {
         settledOnField = false

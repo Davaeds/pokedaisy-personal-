@@ -165,9 +165,10 @@ private const val ABILITY_FLAME_BODY = 49
 
 /** The day care's place in each game's save body (after its Pokédex, SAVE_TABLE_ENTRY_DAYCARE), each counter read going
  * up one a step headless, and the dates of each cart's sEggCycleSpecialDates. Diamond / Pearl rev 5 keep theirs at 0x141C
- * (13 dates: 112 214 303 401 501 611 707 821 928 1031 1121 1224 1225) and both hatched headless the same way, but the app has no
- * field read for them (nds/pk_nds_field.cpp), so HATCH could never see a free field there: not offered. */
+ * and both hatched headless the same way (their SysInfo, so the date and penalty words, sit where Platinum's do); offered since
+ * their field read (nds/pk_nds_field.cpp's DIAMOND_PEARL_US, 2026-12-18) tells HATCH when the field is free. */
 private val PLATINUM_HATCH = Gen4Hatch(0x1654, setOf(112, 214, 303, 401, 501, 611, 707, 821, 907, 928, 1121, 1214))
+private val DIAMOND_PEARL_HATCH = Gen4Hatch(0x141C, setOf(112, 214, 303, 401, 501, 611, 707, 821, 928, 1031, 1121, 1224, 1225))
 private val HEARTGOLD_HATCH = Gen4Hatch(
     0x15FC, setOf(112, 214, 303, 401, 501, 611, 707, 821, 907, 928, 1031, 1121, 1214, 1224, 1225),
 )
@@ -177,6 +178,13 @@ val GEN4_QUICK_HATCH_CARTS: Map<Pair<String, Int>, Gen4Hatch> = mapOf(
     ("CPUE" to 1) to PLATINUM_HATCH,
     ("IPKE" to 0) to HEARTGOLD_HATCH,
     ("IPGE" to 0) to HEARTGOLD_HATCH,
+    // The same code ([DsBag.SAME_CODE_BUILDS]).
+    ("CPUE" to 0) to PLATINUM_HATCH,
+    ("CPUE" to 10) to PLATINUM_HATCH,
+    ("IPKE" to 10) to HEARTGOLD_HATCH,
+    ("IPGE" to 10) to HEARTGOLD_HATCH,
+    ("ADAE" to 5) to DIAMOND_PEARL_HATCH,
+    ("APAE" to 5) to DIAMOND_PEARL_HATCH,
 )
 
 /**

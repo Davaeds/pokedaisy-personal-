@@ -527,7 +527,7 @@ std::vector<std::vector<uint32_t>> ds_hud_item_icons(const std::vector<uint8_t>&
 // DsMoveRecord's fields in the cart's move records: Gen 4's 16 bytes (the effect's u16, the kind, power, type, accuracy, PP,
 // ... priority at 10), Gen 5's 36 (type, quality, kind, power, accuracy, PP, priority, hit count, ... the effect's u16 at 16,
 // recoil / drain at 18), checked as ds_move_base_pp's.
-std::vector<DsMoveRecord> ds_move_records(const std::vector<uint8_t>& rom,DsGame game){
+std::vector<DsMoveRecord> ds_move_records(const std::vector<uint8_t>& rom,DsGame game,bool hack){
  try{
   const bool unova=ds_unova(game);
   const auto narc=file(rom,unova?"/a/0/2/1":game==DsGame::Platinum?"/poketool/waza/pl_waza_tbl.narc":"/a/0/1/1");
@@ -549,7 +549,13 @@ std::vector<DsMoveRecord> ds_move_records(const std::vector<uint8_t>& rom,DsGame
    r.effect=u16(m,unova?16:0);
    if(unova){r.hits=m[7];r.drain=int8_t(m[18]);}
   }
-  if(count<=33 || out[1].pp!=35 || out[33].pp!=35)return {};
+  if(count<=33)return {};
+  if(hack){
+   unsigned fine=0;
+   for(unsigned id=1;id<count && id<=467;++id)if(out[id].type>=0 && out[id].type<=18 && out[id].pp>0 && out[id].pp<=64)++fine;
+   return fine>=440?out:std::vector<DsMoveRecord>{};
+  }
+  if(out[1].pp!=35 || out[33].pp!=35)return {};
   return out;
  }catch(const std::exception&){return {};}
 }
@@ -561,6 +567,18 @@ std::vector<std::string> ds_ability_names(const std::vector<uint8_t>& rom,DsGame
   const int bank=ds_unova_sequel(game)?374:unova?182:johto?720:610;
   auto names=dex_text(member(file(rom,unova?"/a/0/0/2":johto?"/a/0/2/7":"/msgdata/pl_msg.narc"),bank),unova,unova?164:123);
   if(names.size()<=123 || strcasecmp(names[1].c_str(),"Stench"))return {};
+  return names;
+ }catch(const std::exception&){return {};}
+}
+// The app's NameBanks. Both first names are asked for: a cart that numbers its banks another way gives none.
+DsCartNames ds_cart_names(const std::vector<uint8_t>& rom,DsGame game){
+ try{
+  const bool unova=ds_unova(game),sequel=ds_unova_sequel(game),johto=game==DsGame::Johto;
+  const auto narc=file(rom,unova?"/a/0/0/2":johto?"/a/0/2/7":"/msgdata/pl_msg.narc");
+  DsCartNames names{dex_text(member(narc,sequel?90:unova?70:johto?237:412),unova,4095),
+                    dex_text(member(narc,sequel?403:unova?203:johto?750:647),unova,2047)};
+  if(names.species.size()<=493 || names.moves.size()<=467 || strcasecmp(names.species[1].c_str(),"Bulbasaur") ||
+     strcasecmp(names.moves[1].c_str(),"Pound"))return {};
   return names;
  }catch(const std::exception&){return {};}
 }

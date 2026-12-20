@@ -747,6 +747,7 @@ struct pd_ui {
     unsigned bagPocketMask; // bagSource: occupied native pocket IDs plus ALL
     int bagSelected; // the item's row in that tab, -1 = none
     int bagScroll;   // pixels
+    bool bagFree;    // bagSource: a finger scrolled the list, so the picked row may be out of view
     // USE / GIVE on the open item: the host's answer, the pick (itemPicking), a move's pick for that slot (-1 = none).
     int itemId, bagItemShown;
     bool itemGive, itemPicking;
