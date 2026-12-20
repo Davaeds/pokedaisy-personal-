@@ -19,12 +19,13 @@ touch controls, reading the same games. This page covers what's particular to it
 Everything below works as the rest of this manual describes, in the same games:
 
 - **The companion's tabs**: `PARTY`, `BAG`, `BOXES`, `MAP`, `DEX`, `GUIDE`, `BATTLE`, `NUZLOCKE`, `ACHIEVEMENTS` and the
-  rest, with the battle buttons, `ONE-TAP MOVES`, `BATTLE COACH`, `BATTLE STYLE` and `LAST BALL`.
+  rest, with the battle buttons, `ONE-TAP MOVES`, `BATTLE COACH`, `HINTS ON GAME`, `BATTLE STYLE` and
+  `LAST BALL`.
 - **The game's own services from the companion**: the bag's `USE`, `GIVE` and `TAKE`, the `PC` anywhere, `FLY` from
   the map with the game's own cut-in, `FREE FLIGHT` and the scenic `FLY STYLE`, the box moves (`SWAP`, `DEPOSIT`,
   `WITHDRAW`) and the Pokémon Center's `HEAL THE PARTY`, `NICKNAME`, `FORGET A MOVE` and `RELEARN A MOVE`.
 - **The game screen**: `ASPECT` with `EXPAND` and `ZOOM`, `SHADERS` (`FILTER`, `GRID`, `GBA COLORS`, `UNLIT SCREEN`,
-  `SMOOTHING`), `OVERLAY` with your own borders, the HUD and `BATTLE BUTTONS`.
+  `SMOOTHING`), `OVERLAY` with your own borders, `SIDE BARS`, the HUD and `BATTLE BUTTONS`.
 - **The quick menu**: `PC`, `HEAL`, `FLY`, `TAKE OFF`, `FLASH`, the keep-away spray, `BIKE`, `ROD`, `WILD`, the current
   state's save and load, `FF` and `TURBO A` where the game supports them, and `SOFT RESET` in GBA and Game Boy games
   (it asks first). In a DS game whose touch screen floats over the game, `TOUCH SCREEN` brings it up or closes it.
