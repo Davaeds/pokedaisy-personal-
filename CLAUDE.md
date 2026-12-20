@@ -152,6 +152,15 @@ its keywords *and* its docs). Search is one engine in two languages, `website/sr
 ui-preview's `docsSearchCheck`); words people search for go in `docs/manual/synonyms.yml` or a page's
 `keywords`. A block type the Markdown gains must be drawn by `DocBlocks.astro` *and* `DocsScreen.kt`.
 
+## What works where (`support/`): keep it current
+
+**Every feature that starts or stops working on a device changes its answer in `support/features.toml` in the same commit**
+(2026-12-20, docs/plans/feature-support.md): a new feature gets a `[[feature]]` with an answer for every build, one brought to another
+host gets that build's version, a game the C cores can't read gets a `[[limit]]` in `platforms.toml`. `scripts/gen_support.py`
+checks them against the code (iOS's overrides, `host.*Supported`, the DS cores' `shell.has*`, SETTINGS' rows, `NewFeatures`,
+ROM_FEATURES) and writes `website/src/data/support.json`; `make gen-check` fails on a wrong or missing answer and says which line.
+`support/README.md` has the format. Read it, not the manual, to learn what a host has; a blocked game never goes in it.
+
 ## NEW tags on new features
 
 **Every new player-facing feature gets a NEW tag** (the user's rule, from the HUD on): its settings row on both screens
