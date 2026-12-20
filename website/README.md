@@ -46,9 +46,28 @@ A visitor's language: the one they picked in the top bar's picker (kept in this 
 `<head>` redirects before anything draws; every page lists its languages as `hreflang` alternates, and so does
 the sitemap.
 
+## What works (`/compatibility/`)
+
+Pick a device, a game or both (`src/components/WhatWorks.astro`). The data is `src/data/support.json` (from `support/*.toml`,
+`python3 scripts/gen_support.py`, see `support/README.md`), README's games table (`compat.json`) and `docs/ROM_FEATURES.md`:
+`src/lib/supportModel.js` makes one small model of them at build time, which the page carries in its language, and
+`src/lib/support.js` answers from it in the browser (`test/support.test.js`). The picks are in the address
+(`?on=windows&game=unbound`, a game by its slug) and the device is remembered in the browser (`pd-device`).
+
+An answer fits about a screen (the owner's call, 2026-12-20): one window with the features' names by group, side by side, what each
+does behind its `i` (`data-tip`: a hover on the name, a tap, or the keyboard; one tip on the body for the whole page), and everything
+that isn't there (NOT ON THIS DEVICE YET, MAY WORK, NOT IN THIS GAME) closed until it's opened. A game alone is a line per group with
+how many each device has, opened by a tap; on a phone the groups fold too. The long tables under it are closed as well.
+
+What a version newer than the newest release has shows as BETA while a beta covers it, and not at all before that. A device that's
+only in the beta (its `since` in `support/platforms.toml`) answers as the beta does. Build it as the real site is, with
+`scripts/ci/build_site.sh`: a plain `npm run build` while a beta is out has this tree's games. The table's words are translated like
+the rest (`scripts/i18n-keys.mjs` reads them from support.json). The ROM check, the games table's window, the DOWNLOAD cards and the
+game pages all link to it.
+
 ## ROM check
 
-`src/pages/compatibility.astro` reads a dropped ROM (or the ROM inside a `.zip`) **in the browser** —
+The What works page's ROM check (`src/components/RomCheck.astro`, `/compatibility/#rom-check`) reads a dropped ROM (or the ROM inside a `.zip`) **in the browser** —
 nothing is uploaded — and judges it with `src/lib/compat.js`, the same rules as the app's
 `CompanionSupport.isSupported`, over `src/data/compat.json`.
 

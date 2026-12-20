@@ -145,7 +145,7 @@ They play from a decrypted `.3ds`, `.cci` or `.cxi` dump of your own cart. The c
 | Pokémon SoulGold | v1.2 German Alpha 1 (party, bag, battle information, place names and in-game PC) |
 | Pokémon R.O.W.E. | 2.1.9.1 Experimental |
 
-Not every game gets every tab yet. Some hacks have the guide's live pages only, a few have no guide, and battle panes in many hacks haven't been checked in every kind of battle. The full table, tab by tab, is on the [compatibility page](https://pokedaisy.com/compatibility/).
+Not every game gets every tab yet. Some hacks have the guide's live pages only, a few have no guide, and battle panes in many hacks haven't been checked in every kind of battle. To see what your own device does in your game, pick both on the [What works page](https://pokedaisy.com/compatibility/); the full table, tab by tab, is further down on it.
 
 ## Games removed at their makers' request
 
@@ -168,7 +168,7 @@ That's why the version matters:
 
 ## Check your ROM before you play
 
-The website's [ROM check](https://pokedaisy.com/compatibility/) tells you whether a file is supported. Pick the ROM and it runs the same checks the app does, right in your browser. **The ROM never leaves your device**: nothing is uploaded.
+The website's [ROM check](https://pokedaisy.com/compatibility/#rom-check) tells you whether a file is supported. Pick the ROM and it runs the same checks the app does, right in your browser. **The ROM never leaves your device**: nothing is uploaded.
 
 In the app, the library tags games the companion can't read as `NOT SUPPORTED`, and ones it reads only in part as `PARTIALLY SUPPORTED`. A game's `INFO` (long-press it in the library) tells you more.
 
@@ -251,7 +251,7 @@ Want it supported? Tap `ASK FOR SUPPORT`, on that page or in the game's library 
 Every request is read, and the most wanted games help decide what comes next.
 
 > [!TIP]
-> Before you ask, run the file through the [ROM check](https://pokedaisy.com/compatibility/). If it's a supported hack in a different version, getting the listed version is the quickest fix.
+> Before you ask, run the file through the [ROM check](https://pokedaisy.com/compatibility/#rom-check). If it's a supported hack in a different version, getting the listed version is the quickest fix.
 
 ## Sharing a best effort match (optional)
 

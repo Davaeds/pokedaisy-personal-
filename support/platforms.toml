@@ -2,12 +2,22 @@
 #
 # A build is one codebase: what it has, every device that runs it has. A device is what a player owns: the systems it
 # plays and the build that plays each. features.toml's answers are by build, with a device named only where it differs.
+# [since]: the first release with that device or build, for the ones newer than this table's start.
 
 [systems]
 gb = "Game Boy and Game Boy Color"
 gba = "Game Boy Advance"
 ds = "Nintendo DS"
 3ds = "Nintendo 3DS"
+
+# The official games by generation, for features.toml's lists. Names are README's, without the system's bracket.
+[families]
+gen1 = ["Red / Blue", "Yellow"]
+gen2 = ["Gold / Silver", "Crystal"]
+gba = ["FireRed", "LeafGreen", "Emerald", "Ruby", "Sapphire", "FireRed / Emerald, randomized", "Emerald, MWisBest's RTC + RNG fix"]
+gen4 = ["Platinum", "HeartGold", "SoulSilver"]
+gen5 = ["Black", "White", "Black 2", "White 2"]
+3ds = ["X / Y", "Omega Ruby / Alpha Sapphire", "Sun / Moon", "Ultra Sun / Ultra Moon"]
 
 # ---- builds ----------------------------------------------------------------------------------------------------------
 # [source]: the files gen_support.py reads the build's support flags from.
@@ -38,6 +48,7 @@ systems = ["ds"]
 source = ["linux/libretro-ds/pd_ds_libretro.cpp"]
 
 [build.desktop-3ds]
+since = "1.7.2"
 says = "The 3DS core on computers"
 systems = ["3ds"]
 source = ["libretro/n3ds/pk_n3ds_overlay.cpp"]
@@ -63,6 +74,7 @@ guide = "install.md"
 plays = { gb = "android", gba = "android", ds = "android", 3ds = "android" }
 
 [device.ios]
+since = "1.7.0"
 name = "iPhone and iPad"
 says = "iOS 16 or newer"
 download = "ios"
@@ -92,6 +104,7 @@ guide = "windows-install.md"
 plays = { gb = "desktop", gba = "desktop", ds = "ds-melonds", 3ds = "desktop-3ds" }
 
 [device.mac]
+since = "1.7.2"
 name = "Mac"
 says = "macOS 12 or newer"
 download = "macos"
@@ -99,6 +112,7 @@ guide = "macos-install.md"
 plays = { gb = "desktop", gba = "desktop", ds = "ds-melonds", 3ds = "desktop-3ds" }
 
 [device.switch]
+since = "1.7.1"
 name = "Nintendo Switch"
 says = "Consoles that run homebrew"
 download = "switch"
@@ -116,6 +130,7 @@ plays = { gb = "homebrew", gba = "homebrew" }
 note = "DS games show in the library with a small page of their own and start through TWiLight Menu++."
 
 [device.vita]
+since = "1.7.2"
 name = "PS Vita"
 says = "Consoles that run homebrew"
 download = "vita"
@@ -165,4 +180,6 @@ carts = [
     "IPKD", "IPGD", "IRBD", "IRAD", "IRED", "IRDD", # German HeartGold to White 2
 ]
 hacks = "none"
+# What most hacks keep all the same: it goes by the cart's header and only reads the game.
+keeps = ["battle-buttons", "expand"]
 note = "Most DS hacks still get the battle buttons and the floating menus."

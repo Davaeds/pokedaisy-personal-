@@ -1,0 +1,103 @@
+// What works where (src/lib/support.js, supportModel.js): the answers for a device and a game, over the real table and games.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { gameOfTitle, answer, onDevice, ofDevice, plays, worksOn, slugOf } from '../src/lib/support.js';
+import { supportModel } from '../src/lib/supportModel.js';
+import { gamesOf } from '../src/lib/gameRows.js';
+import { loadRomFeatures } from '../src/lib/romFeatures.js';
+
+const read = (f) => JSON.parse(readFileSync(new URL(`../src/data/${f}`, import.meta.url), 'utf8'));
+const data = read('compat.json'), support = read('support.json');
+const features = loadRomFeatures();
+const build = (o) => supportModel({ support, data, features, ...o });
+// With nothing held back by a version, and as the site was while 1.7.2 was a beta.
+const all = build({}), during = build({ released: '1.7.1', beta: '1.7.2-beta.4' });
+const of = (m) => ({ d: (id) => m.devices.find((x) => x.id === id), g: (slug) => m.games.find((x) => x.slug === slug), f: (id) => m.features.find((x) => x.id === id) });
+const ask = (m, feature, device, game) => answer(m, of(m).f(feature), of(m).d(device), { game: of(m).g(game) });
+
+test('every build the ROM check knows is a game of the table', () => {
+  const names = new Set(gamesOf(data.matrix.rows).map((g) => g.name));
+  const hacks = [...data.hacks, ...data.dsHacks, ...data.tableHacks];
+  const lost = [
+    ...hacks.filter((h) => !gameOfTitle(names, { title: h.title, hack: true })),
+    ...[...data.gameBoy, ...data.retail, ...data.ds].filter((g) => !gameOfTitle(names, g)),
+  ].map((g) => g.title);
+  assert.deepEqual([...new Set(lost)], [], "give these README's name in support.js' TITLE_OF");
+  assert.equal(gameOfTitle(names, { title: 'Pokémon Feuerrote Edition', code: 'BPRD' }), 'FireRed');
+  assert.equal(gameOfTitle(names, { title: 'Pokémon Emerald (Randomized)', code: 'BPEE' }), 'FireRed / Emerald, randomized');
+  assert.equal(gameOfTitle(names, { title: 'Pokémon Somebody\'s New Hack', code: 'BPRE', hack: true }), null);
+});
+
+test('every game has a page address of its own', () => {
+  const slugs = all.games.map((g) => g.slug);
+  assert.equal(new Set(slugs).size, slugs.length);
+  assert.ok(slugs.every((s) => /^[a-z0-9-]+$/.test(s)), slugs.find((s) => !/^[a-z0-9-]+$/.test(s)));
+  assert.equal(slugOf("Let's Go Pikachu / Eevee"), 'lets-go-pikachu-eevee');
+});
+
+test('an answer is the weakest of the device, the feature there and the game', () => {
+  assert.equal(ask(all, 'party', 'windows', 'unbound').state, 'y');
+  assert.deepEqual(ask(all, 'hide-battle-menu', 'windows', 'emerald'), { state: 'n', why: 'device' });
+  assert.deepEqual(ask(all, 'missions', 'android', 'emerald'), { state: 'n', why: 'game' });
+  assert.equal(ask(all, 'missions', 'android', 'unbound').state, 'y');
+  assert.equal(ask(all, 'ds-layout', 'android', 'emerald').state, 'a'); // a GBA game has no second screen
+  assert.equal(ask(all, 'instant-text', 'android', 'radical-red').state, 'v'); // the manual names some hacks, not all
+  // Only in the beta there, and nobody knows whether the game has it: not a promise.
+  assert.equal(ask(during, 'follower', 'android', 'unbound').state, 'v');
+  assert.deepEqual([ask(during, 'follower', 'windows', 'unbound').state, ask(during, 'follower', 'windows', 'unbound').beta], ['v', true]);
+  // A console that doesn't play the system has nothing of it.
+  assert.equal(plays(of(all).d('vita'), of(all).g('platinum')), 'no');
+  assert.equal(ask(all, 'party', 'vita', 'platinum').state, 'n');
+  assert.deepEqual(worksOn(all, of(all).f('hide-battle-menu'), { game: of(all).g('emerald') }).map((d) => d.id), ['android']);
+});
+
+test("a game a device can't read keeps what needs no companion", () => {
+  const { d, g } = of(all);
+  assert.equal(plays(d('windows'), g('renegade-platinum')), 'none');
+  assert.equal(plays(d('android'), g('renegade-platinum')), 'full');
+  assert.deepEqual(ask(all, 'party', 'windows', 'renegade-platinum'), { state: 'n', why: 'limit' });
+  assert.equal(ask(all, 'save-states', 'windows', 'renegade-platinum').state, 'y');
+  assert.equal(ask(all, 'battle-buttons', 'windows', 'renegade-platinum').state, 'v'); // most DS hacks keep them
+  // The original DS games in the languages the computers read.
+  assert.deepEqual([plays(d('windows'), g('black')), g('black').limit.langs], ['langs', ['en', 'de']]);
+  // Read by shape alone there: the party, the bag and battles.
+  assert.equal(plays(d('3ds'), g('homestead')), 'basic');
+  assert.deepEqual(['bag', 'map', 'expand'].map((f) => ask(all, f, '3ds', 'homestead').state), ['y', 'p', 'n']);
+});
+
+test("what's only in the beta says so, and a device only in the beta answers as the beta does", () => {
+  const { d, g } = of(during);
+  assert.equal(ask(during, 'last-ball', 'windows', 'emerald').state, 'b');
+  assert.equal(ask(all, 'last-ball', 'windows', 'emerald').state, 'y');
+  assert.equal(d('mac').beta, true);
+  assert.equal(ask(during, 'last-ball', 'mac', 'emerald').state, 'y');
+  assert.equal(d('windows').plays['3ds'], 'b'); // 3DS games reached computers in 1.7.2
+  assert.equal(ask(during, 'party', 'windows', 'x-y').state, 'y');
+  // Before it, with no beta out: no Mac, and no feature nobody has.
+  const before = build({ released: '1.7.1' });
+  assert.equal(of(before).d('mac'), undefined);
+  assert.equal(ask(before, 'last-ball', 'windows', 'emerald').state, 'n');
+  assert.ok(onDevice(during, d('windows'), g('emerald')).b.some(([f]) => f.id === 'last-ball'));
+});
+
+test('the lists leave nothing out and say where the rest is', () => {
+  for (const d of all.devices) {
+    const { has, lacks } = ofDevice(all, d);
+    for (const [f, devices] of lacks) assert.ok(devices.length && !devices.includes(d), `${f.id} on ${d.id}`);
+    for (const g of all.games.filter((x) => d.plays[x.system])) {
+      const sorted = onDevice(all, d, g);
+      const n = Object.values(sorted).reduce((a, l) => a + l.length, 0);
+      assert.equal(n, all.features.filter((f) => answer(all, f, d, { game: g }).state !== 'a').length, `${g.slug} on ${d.id}`);
+      for (const [f, , others] of sorted.device) assert.ok(others.length, `${f.id}, ${g.slug} on ${d.id}`);
+    }
+    assert.ok(has.length > 30, d.id);
+  }
+});
+
+test('a game blocked at its maker\'s request is nowhere in it', () => {
+  const doc = readFileSync(new URL('../../docs/ROM_FEATURES.md', import.meta.url), 'utf8');
+  const blocked = [...doc.matchAll(/^\|\s*([^|]+?)\s*\(blocked/gm)].map((m) => m[1]);
+  assert.ok(blocked.length);
+  for (const name of blocked) assert.ok(!JSON.stringify(all).includes(name), 'a blocked game is on the page');
+});
