@@ -280,6 +280,9 @@ class NdsBattleTaps(private val touch: (down: Boolean, x: Int, y: Int) -> Unit) 
             partySettle = 75,
             // The bag's menu and Poke Balls pocket: Gen 4's places (Black, headless).
             bag = GEN4_BAG,
+            // A double battle's target screen, its way back the moves' arrow (headless on Black and
+            // Black 2: every box, the arrow; they take a tap from the frame the screen is reported).
+            targets = listOf(63 to 45, 191 to 45, 63 to 92, 191 to 92),
         )
 
         /** The panels of the DS game with this header code: Black, White and their sequels' start IR, and Boundless

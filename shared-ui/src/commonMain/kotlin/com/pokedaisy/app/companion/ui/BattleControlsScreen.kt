@@ -145,7 +145,7 @@ fun BattleControlsScreen(
         return Box(modifier.fillMaxSize().then(if (gen5) Modifier.padding(12.dp) else Modifier)) {
             TargetPicker(
                 targetScreen, foesOut, active, activeMon?.moves?.firstOrNull { it.id == targetScreen.move },
-                battleInput, rememberBattleInputBusy(battleInput), showHints,
+                battleInput, rememberBattleInputBusy(battleInput), showHints, onDark = gen5,
             )
         }
     }
@@ -157,7 +157,7 @@ fun BattleControlsScreen(
         return Gen5BattleControls(
             activeMon, battleInput, battleInputState, party, modifier, showHints,
             onShowInfo, onShowSuggestions, foeParty, foe, active, oneTapMoves, battleCoach, battleInfo, ranAway,
-            numbersFoe = foe.takeIf { singleBattle }, previewHeld = previewHeld,
+            numbersFoe = foe.takeIf { singleBattle }, previewHeld = previewHeld, runIsBack = secondChoosing,
         )
     }
     // battleInput.busy flips the instant a tap queues a synthetic press

@@ -229,17 +229,20 @@ private fun CompanionScreenBody(
     // A Game Boy menu read held through a busy one (below): the buttons stay up, but the game may already be playing the
     // pick, so taps meanwhile are dropped (a second one would be steered into the turn's text or the next menu).
     var tapsHeld by remember { mutableStateOf(false) }
+    // A double battle's second Pokémon is choosing: the game's RUN is its way back to the first one's command.
+    val secondChoosing by androidx.compose.runtime.rememberUpdatedState(snapshot.isDoubleBattle && snapshot.battleActiveBattler == BATTLE_POS_PLAYER_RIGHT)
     @Suppress("NAME_SHADOWING")
     val battleInput = remember(battleInput) {
         battleInput?.let { b ->
             object : com.pokedaisy.app.companion.BattleInput by b {
                 override fun selectAction(actionIndex: Int) {
                     if (tapsHeld) return
-                    if (actionIndex == 3) ranAway = true
+                    if (actionIndex == 3 && !secondChoosing) ranAway = true
                     b.selectAction(actionIndex)
                 }
                 override fun selectMove(moveIndex: Int) { if (!tapsHeld) b.selectMove(moveIndex) }
                 override fun back() { if (!tapsHeld) b.back() }
+                override fun selectTarget(box: Int) { if (!tapsHeld) b.selectTarget(box) }
                 override fun throwBall() { if (!tapsHeld) b.throwBall() }
                 override fun switchTo(personality: Long) { if (!tapsHeld) b.switchTo(personality) }
                 override fun switchTo(personality: Long, slot: Int) { if (!tapsHeld) b.switchTo(personality, slot) }
@@ -1170,7 +1173,6 @@ private fun CompanionScreenBody(
                             // its own Back). Controls come and go with every turn
                             // change, so the crossfade is also the "battle screen
                             // showing and hiding" animation.
-                            val secondChoosing = snapshot.isDoubleBattle && snapshot.battleActiveBattler == BATTLE_POS_PLAYER_RIGHT
                             val battlePane = when {
                                 // No INFO to fall back on: the buttons, waiting between turns, or - where there are none
                                 // (a double battle, the window over the game) - a word to use the game's own menu.
@@ -1982,5 +1984,6 @@ private fun Modifier.squareByHeight(fallback: androidx.compose.ui.unit.Dp): Modi
 private class DexReturn(val tab: String, val restore: () -> Unit)
 
 /** The battle controls can act here: a single battle, or a double battle where the game's target screen can be picked
- * from the companion ([BattleInput.doubles]). */
-private fun SnapshotView.controlsFit(battleInput: com.pokedaisy.app.companion.BattleInput?): Boolean = !isDoubleBattle || battleInput?.doubles == true
+ * from the companion ([BattleInput.doubles]) and the four out are its own ([SnapshotView.unmappedDouble]). */
+private fun SnapshotView.controlsFit(battleInput: com.pokedaisy.app.companion.BattleInput?): Boolean =
+    !isDoubleBattle || battleInput?.doubles == true && !unmappedDouble

@@ -608,7 +608,16 @@ change to any of the places listed under "Where it's decided" updates its rows h
     with BATTLE_SETUP_PARAM's rule poked to 1 / 2 before it began): the target choice is panel 3, which read as nothing
     (the player brought it up with L2); it floats the touch screen in now, for each Pokémon's turn. Any rule but 0 (single)
     reads as a double (`Gen5Reader`), so a triple's (its SHIFT button) and a rotation's own panels float in instead of
-    BATTLE BUTTONS' strip; a rotation battle wasn't run. Black 2's panels weren't checked in a double.
+    BATTLE BUTTONS' strip; a rotation battle wasn't run. Black 2's are the same (below).
+    Picked on the companion (2026-12-20, Black 2's wild battle and Black's Super Single Train battle made doubles headless:
+    the rule poked to 1 and, in the wild one, the foe copied into a second slot while the battle's proc had no work yet):
+    panel 3, slid in, reads as `BATTLE_INPUT_TARGET_SELECT` in a plain double (`gen5PlainDouble`: not a triple, a rotation or a
+    tag battle, whose partners are clients 2 and 3 with parties of their own - those stay the game's, `unmappedDouble`). The
+    boxes are at (63, 45) / (191, 45) over (63, 92) / (191, 92), the foes' second battler top left, the arrow at (230, 175);
+    they take a tap from the frame the screen is ready. The aimed move is in the client's command word a Pokemon (bits
+    7-22; target in 4-6, 3 the left foe): client +0x124 in Black / White, +0x12C in their sequels, the second's 4 bytes on.
+    Who a move hits is byte 20 of its `/a/0/2/1` record, Origin HeartGold's numbering: all 14 kinds lit what
+    `gen5TargetBoxes` says on both Pokemon's turns (`Gen5TargetsTest`); Counter's lights the user alone, not all four.
     A fifth move at a level-up (GitHub #916 / #1077, Black headless on the player's save with a PC CHARMELEON led out one
     EXP point short of Lv 17, Route 1, 2026-11-18): FORGET / KEEP OLD MOVES! is panel 4 under command 8, and after FORGET the
     moves are a screen of their own with the panel at 0 and btlv_input's resource pointer (+0x48) cleared until a move is

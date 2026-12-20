@@ -165,6 +165,10 @@ data class Gen5Battle(
     /** The client's BTL_POKEPARAM the game is asking for a command ([readGen5BattleInputAt]): member 0, then in a double
      * battle member 1 once the first has picked (White headless, a player's double battle state: Audino, then Patrat). */
     val offAsking: Int = 0x08,
+    /** The client's command a Pokémon of its side (a u32 each, the left one's first): the kind in bits 0-3, the target in 4-6,
+     * the move from bit 7 (16 bits), set as the move is picked and so before a double battle's target screen asks who it
+     * hits ([readGen5TargetScreen]; headless on Black and, 8 bytes on, Black 2, both Pokémon's turns). */
+    val offActions: Int = 0x124,
     val offAdapter: Int = 0x50,
     val offAdapterCommand: Int = 0x0F,
     /** The touch screen ([readGen5BattleInput]): client -> btlv_core -> btlv_scd -> btlv_input (the heap names their source
@@ -202,11 +206,19 @@ fun gen5BallCursor(r: MemoryReader, b: Gen5Battle): Gen4BallCursor? {
     return Gen4BallCursor(page = raw[0].toInt() and 0xFF, lastUsedItem = u16(raw, 0x0C), lastUsedPocket = pocket)
 }
 
+/** A plain double battle: the rule is 1 and the player and the foe have both of their side's Pokémon (in a tag battle
+ * the third and fourth clients have parties of their own). [param] BATTLE_SETUP_PARAM, [main] the battle's main module. */
+internal fun gen5PlainDouble(r: MemoryReader, b: Gen5Battle, param: Long, main: Long): Boolean {
+    if (!inMain(param) || !inMain(main) || u32(r.readCoreMemory(param + b.offRule, 4), 0) != 1L) return false
+    return (2..3).all { client -> u32(r.readCoreMemory(main + b.offParties + client * b.partyStride + PARTY_SIZE * 4, 4), 0) == 0L }
+}
+
 /**
  * The battle's input state for BATTLE BUTTONS ([BATTLE_INPUT_*]), Black / White and their sequels (headless on the player's saves, frame by
  * frame through FIGHT, CANCEL, a move, the bag, the party and a faint): while the adapter's command is the choice's (3),
  * the commands / the moves once their panel has slid in (it takes no touch before), the bag / the party by the screen the panel opened; command 5
- * is a fainted Pokémon's party. Anything else in a battle is BUSY; no battle is NONE.
+ * is a fainted Pokémon's party. A plain double battle's "who does this hit" (panel 3) is the target screen, once it has slid in
+ * ([gen5PlainDouble]: a triple's has six boxes). Anything else in a battle is BUSY; no battle is NONE.
  */
 fun readGen5BattleInput(r: MemoryReader, b: Gen5Battle): Int = readGen5BattleInputAt(r, b).second
 
@@ -258,6 +270,7 @@ private fun readGen5BattleInputState(r: MemoryReader, b: Gen5Battle): Int {
     return when {
         panel == 1 -> if (waiting) BATTLE_INPUT_ACTION_SELECT else BATTLE_INPUT_BUSY
         panel == 2 -> if (waiting) BATTLE_INPUT_MOVE_SELECT else BATTLE_INPUT_BUSY
+        panel == 3 -> if (waiting && gen5PlainDouble(r, b, p(proc + b.offProcParam), main)) BATTLE_INPUT_TARGET_SELECT else BATTLE_INPUT_BUSY
         u8(s, b.offSubscreen - b.offWaiting) == 2 -> BATTLE_INPUT_BAG_OPEN
         u8(s, b.offSubscreen - b.offWaiting) == 3 -> BATTLE_INPUT_PARTY_OPEN
         else -> BATTLE_INPUT_BUSY
@@ -431,7 +444,7 @@ private fun decodeGen5BattleMon(b: ByteArray, o: Int, maxSpecies: Int): BattleMo
  * party only when the battle ends, so a Pokemon fainted or levelled up in it read as before until then. */
 private class Gen5BattleRead(
     val mons: List<BattleMon>, val foes: List<Mon>, val foeActive: Int, val trainer: Boolean, val doubles: Boolean,
-    val own: Map<Int, BattleMon> = emptyMap(),
+    val own: Map<Int, BattleMon> = emptyMap(), val plainDouble: Boolean = false,
 )
 
 /** [party] with the battle's own HP, max HP and level where a slot's species is the battle's (Boundless Black 2's companion
@@ -517,7 +530,8 @@ private fun readGen5Battle(r: MemoryReader, b: Gen5Battle, maxSpecies: Int): Gen
         val id = u8(raw, GEN5_POKE_ID)
         if (id < PARTY_SIZE) decodeGen5BattleMon(raw, 0, maxSpecies).takeIf { it.species != 0 }?.let { own[id] = it }
     }
-    return Gen5BattleRead(mons, foes, foeOut.takeIf { it in foes.indices } ?: -1, competitor != 0, doubles, own)
+    return Gen5BattleRead(mons, foes, foeOut.takeIf { it in foes.indices } ?: -1, competitor != 0, doubles, own,
+        plainDouble = rule == 1 && gen5PlainDouble(r, b, param, main))
 }
 
 fun readGen5Telemetry(r: MemoryReader, cfg: Gen5Config): Telemetry {
@@ -578,6 +592,7 @@ fun readGen5Telemetry(r: MemoryReader, cfg: Gen5Config): Telemetry {
         frameCounter = dsPlayFrames(trainer, 0x24),
         inBattle = battle != null,
         isDoubleBattle = battle?.doubles == true,
+        unmappedDouble = battle != null && battle.doubles && !battle.plainDouble,
         battleActiveBattler = gen5Input?.first ?: BATTLE_POS_PLAYER_LEFT,
         battleInputState = gen5Input?.second ?: BATTLE_INPUT_NONE,
         mapGroup = 0,
@@ -708,7 +723,7 @@ val GEN5_BLACK2 = GEN5_BLACK.copy(
     zonePlaces = mapPlacesBlack2,
     zonePlaceIds = mapPlaceIdsBlack2,
     // The battle's touch screen: Black's chain, btlv_scd and btlv_input further into their structs (headless).
-    battle = Gen5Battle(gameSystemPtr = 0x021410F4, battleOverlay = 167, offView = 0x54, offScd = 0x1C4, offInput = 0xBC, offSubscreen = 0xA4),
+    battle = Gen5Battle(gameSystemPtr = 0x021410F4, battleOverlay = 167, offView = 0x54, offScd = 0x1C4, offInput = 0xBC, offSubscreen = 0xA4, offActions = 0x12C),
     townMapPlaces = townMapPlacesBlack2,
     townMapZones = townMapZonesBlack2,
     libertyPass = 0,
@@ -724,7 +739,7 @@ val GEN5_WHITE2 = GEN5_BLACK2.copy(
     saveControlPtr = 0x0209A378,
     pokedexTables = POKEDEX_WHITE2,
     gameSystemPtr = 0x02141134,
-    battle = Gen5Battle(gameSystemPtr = 0x02141134, battleOverlay = 167, offView = 0x54, offScd = 0x1C4, offInput = 0xBC, offSubscreen = 0xA4),
+    battle = Gen5Battle(gameSystemPtr = 0x02141134, battleOverlay = 167, offView = 0x54, offScd = 0x1C4, offInput = 0xBC, offSubscreen = 0xA4, offActions = 0x12C),
     townMapPlaces = townMapPlacesWhite2,
     townMapZones = townMapZonesWhite2,
 )

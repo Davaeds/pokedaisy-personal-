@@ -145,6 +145,8 @@ object NdsArt {
         val movePowers: IntArray = IntArray(0),
         /** Each move's range in the cart's move records (a Gen 4 cart's, pret's RANGE_* bits; -1 where unread). */
         val moveRanges: IntArray = IntArray(0),
+        /** Who each move hits in a Gen 5 cart's move records (byte 20, the newer games' numbering; -1 where unread). */
+        val moveTargets: IntArray = IntArray(0),
     ) {
         fun species(id: Int) = species.getOrNull(id)?.takeIf { it.isNotBlank() }
         fun ability(id: Int) = abilities.getOrNull(id)?.trim()?.takeIf { it.isNotEmpty() && id > 0 }
@@ -1769,11 +1771,17 @@ object NdsArt {
             fun lines(bank: Int) = msg.member(bank)?.let { Gen5Text.lines(it, russian) }.orEmpty()
             val types = lines(banks.types)
             val items = lines(banks.items); val moves = lines(banks.moves)
+            // Which boxes a double battle's target screen lights ([readGen5TargetScreen]); a hack's own moves in its own records.
+            val targets = runCatching {
+                file(f, header, "/a/0/2/1")?.let { Narc(it) }?.let { narc ->
+                    IntArray(narc.size) { id -> narc.member(id)?.takeIf { it.size > 20 }?.let { u8(it, 20) } ?: -1 }
+                }
+            }.getOrNull() ?: IntArray(0)
             return Names(lines(banks.species), moves, items,
                 lines(banks.places), FIGHTING[types.getOrNull(1)?.trim()?.uppercase()] ?: 'E', gen5 = true, bw2 = sequel,
                 itemTexts = lines(banks.itemText).takeIf { it.size == items.size }.orEmpty(),
                 moveTexts = lines(banks.moveText).takeIf { it.size == moves.size }.orEmpty(), russian = russian,
-                abilities = lines(banks.abilities))
+                abilities = lines(banks.abilities), moveTargets = targets)
         }
         val banks = when {
             code == OriginHeartGold.CODE && OriginHeartGold.matches { off, len -> f.read(off, len) } -> NAMES_ORIGIN
