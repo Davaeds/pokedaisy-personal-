@@ -1717,6 +1717,8 @@ GB_TEXTS = {
                          "typeEffectivenessCrystal", "speciesTypeDataCrystal"),
     "gb_prism": ("speciesNamesPrism", "itemNamesPrism", "moveDataPrism", "typeNamesPrism",
                  "typeEffectivenessPrism", "speciesTypeDataPrism"),
+    "gb_ambrosia": ("speciesNamesAmbrosia", "itemNamesAmbrosia", "moveDataAmbrosia", "typeNamesAmbrosia",
+                    "typeEffectivenessAmbrosia", "speciesTypeDataAmbrosia"),
     "gb_polished": ("speciesNamesPolishedCrystal", "itemNamesPolishedCrystal", "moveDataPolishedCrystal",
                     "typeNamesPolishedCrystal", "typeEffectivenessPolishedCrystal", "speciesTypeDataPolishedCrystal"),
     "gb_polished_faithful": ("speciesNamesPolishedCrystal",
@@ -1733,6 +1735,7 @@ GB_MAPSECS = {"gb_yellow": "mapSecDataYellow", "gb_yellow_legacy": "mapSecDataYe
               "gb_gold_silver": "mapSecDataGoldSilver",
               "gb_crystal_de": "mapSecDataCrystal + landmarkNamesCrystalDe",
               "gb_gold_silver_de": "mapSecDataGoldSilver + landmarkNamesGoldSilverDe", "gb_crystal_clear": "mapSecDataCrystalClear", "gb_prism": "mapSecDataPrism",
+              "gb_ambrosia": "mapSecDataAmbrosia",
               "gb_polished": "mapSecDataPolishedCrystal", "gb_polished_faithful": "mapSecDataPolishedCrystal"}
 GB_INT_TABLES = {  # C name: (Kotlin intArrayOf val, C element type)
     "pd_gb_internal_to_dex_yellow": "gen1InternalToDexYellow",
@@ -1741,9 +1744,11 @@ GB_INT_TABLES = {  # C name: (Kotlin intArrayOf val, C element type)
     "pd_gb_internal_to_dex_brown": "gen1InternalToDexBrown",
     "pd_gb_gender_crystal": "gen2GenderRatiosCrystal",
     "pd_gb_gender_prism": "gen2GenderRatiosPrism",
+    "pd_gb_gender_ambrosia": "gen2GenderRatiosAmbrosia",
     "pd_gb_gender_polished": "gen2GenderRatiosPolishedCrystal",
     "pd_gb_tm_crystal": "gen2TmItemsCrystal",
     "pd_gb_tm_prism": "gen2TmItemsPrism",
+    "pd_gb_tm_ambrosia": "gen2TmItemsAmbrosia",
     "pd_gb_tm_polished": "gen2TmItemsPolishedCrystal",
     "pd_gb_polished_variants": "polishedVariantForms",
 }

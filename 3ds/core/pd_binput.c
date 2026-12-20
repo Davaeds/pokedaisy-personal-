@@ -363,6 +363,12 @@ static int gb_list_key(int slot, int want, int count, bool hasCancel) {
     return down <= rows - down ? PD_KEY_DOWN : PD_KEY_UP;
 }
 
+// A 2 x 3 grid (Ambrosia's): across to [want]'s column, then along it, or along it first with no Pokémon beside [slot].
+static int gb_grid_key(int slot, int want, int count) {
+    if (slot % 2 != want % 2 && (slot ^ 1) < count) return want % 2 ? PD_KEY_RIGHT : PD_KEY_LEFT;
+    return want / 2 > slot / 2 ? PD_KEY_DOWN : PD_KEY_UP;
+}
+
 static void drive_gb_switch(struct pd_binput* b) {
     struct pd_gb_party_menu menu = pd_gb_party_menu(b->gb, b->read, b->ctx);
     switch (b->switchPhase) {
@@ -409,7 +415,7 @@ static void drive_gb_switch(struct pd_binput* b) {
         } else if (b->switchPresses > MAX_CURSOR_PRESSES) {
             end_switch(b);
         } else {
-            press_gb(b, gb_list_key(menu.cursor, want, n, b->gb->gen == 2));
+            press_gb(b, b->gb->partyGrid ? gb_grid_key(menu.cursor, want, n) : gb_list_key(menu.cursor, want, n, b->gb->gen == 2));
             enqueue(b, 0, CURSOR_FRAMES);
         }
         break;
