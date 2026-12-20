@@ -2357,6 +2357,7 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     Viridian City) through the queued scripts, 240 grass steps with the cooldown held against a battle within 48 without, the
     POKEMON switch, FIGHT + a move and RUN through the app's controller (`AmbrosiaLiveControlsTest`), STEADY's park and a
     27.73 s loop on ROUTE 1.
+    The 3DS app and the desktop cores read both since 2026-12-20 (`pd_gb_ambrosia`, `linux/gb_field.c`'s `CR_ADDRS_AMBROSIA`).
 115. Generation 3 Evolved 1.1.6 (2026-12-15, `NATIVE_GEN3_EVOLVED_V1_1_6`): the same pokeemerald-expansion 1.16.3 FireRed
     build, rebuilt: every RAM global and ROM table moved (found by `EngineSites` and checked in dumps; its species, types and
     places are 1.0.22's, five new moves and two renamed items an overlay, `gen_expansion_tables.py`'s `diff_of`). No save of

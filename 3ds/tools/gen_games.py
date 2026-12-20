@@ -4,6 +4,7 @@
     cd ui-preview && gradle gameExport -PgameExport -Proms=<ROMs folder> -Pout=<dir>
     python3 3ds/tools/gen_games.py <dir>
     python3 3ds/tools/gen_games.py --looks <dir>    # the themes and the Game Boy windows alone (one ROM's export will do)
+    python3 3ds/tools/gen_games.py --add <dir>      # the export's ROMs the table hasn't got, the rest left as they are
 
 The export (ui-preview/src/render/GameExport.kt) runs each ROM through the app's own detection and writes what it
 picked. The configs, names and guides the 3DS / Linux companion reads are gamedata's (gamedata/targets/3ds.toml ->
@@ -194,10 +195,47 @@ def looks_only(src):
     print(f"wrote {os.path.relpath(OUT, ROOT)}'s themes and Game Boy windows")
 
 
+TABLE = re.compile(r"^static const [^=]*?\b([a-z0-9]+_\d+)(?:\[[^=]*)? = ")
+
+
+# The table as it stands, for --add: its ROMs' hashes, its tables by what they hold (a new ROM shares them), the next free number.
+def standing():
+    text = open(OUT, encoding="utf-8").read()
+    tables, top = {}, 0
+    lines = text[:text.index("const struct pd_game_entry pd_game_entries[]")].split("\n")
+    i = 0
+    while i < len(lines):
+        m = TABLE.match(lines[i])
+        if not m:
+            i += 1
+            continue
+        j = i
+        while not lines[j].endswith("};"):
+            j += 1
+        name = m.group(1)
+        top = max(top, int(name.rsplit("_", 1)[1]))
+        tables[re.sub(rf"\b{name}\b", "@", "\n".join(lines[i:j + 1]))] = name
+        i = j + 1
+    return text, tables, top + 1
+
+
+# The new ROMs' tables before the entries, their entries in the hashes' order.
+def add_only(text, tables, entries):
+    at = text.index("const struct pd_game_entry pd_game_entries[]")
+    end = text.index("\n};", at)
+    head, *rows = text[at:end].split("\n")
+    rows = sorted(rows + entries, key=lambda row: re.search(r'\.sha1 = "([0-9a-f]{40})"', row).group(1))
+    tail = re.sub(r"pd_game_entry_count = \d+", f"pd_game_entry_count = {len(rows)}", text[end:], count=1)
+    open(OUT, "w", encoding="utf-8").write(text[:at] + "\n".join(tables + [head] + rows) + tail)
+    print(f"added {len(entries)} ROMs to {os.path.relpath(OUT, ROOT)}: {len(rows)}")
+
+
 def main():
     if sys.argv[1] == "--looks":
         return looks_only(sys.argv[2])
-    src = sys.argv[1]
+    add = sys.argv[1] == "--add"
+    src = sys.argv[2 if add else 1]
+    kept, kept_tables, first = standing() if add else ("", {}, 0)
     games = json.load(open(os.path.join(src, "games.json")))
     target = tomllib.load(open(TARGET, "rb"))
     parts = target["part"]
@@ -210,7 +248,11 @@ def main():
     def emit(prefix, text_lines, key):
         if key in seen:
             return seen[key]
-        name = f"{prefix}{len(seen)}"
+        same = kept_tables.get("\n".join(text_lines).rstrip("\n"))
+        if same:
+            seen[key] = same
+            return same
+        name = f"{prefix}{first + len(seen)}"
         seen[key] = name
         out.extend(line.replace("@", name) for line in text_lines)
         return name
@@ -442,7 +484,7 @@ def main():
     entries = []
     for g in games:
         cfg, gbc = g["config"], g.get("gb")
-        if not cfg and not gbc:
+        if not cfg and not gbc or add and f'.sha1 = "{g["sha1"]}"' in kept:
             continue
         f = [f".sha1 = {c_str(g['sha1'])}", f".file = {c_str(g['file'].rsplit('.', 1)[0])}", f".title = {c_str(g['title'])}",
              f".language = '{g['language']}'", f".gameKind = {c_str(g['kind'])}"]
@@ -489,7 +531,7 @@ def main():
             if lines:
                 key = "\n".join(lines)
                 if key not in patches:
-                    patches[key] = f"patch_{len(patches)}"
+                    patches[key] = f"patch_{first + len(patches)}"
                     out.append(f"static const struct pd_config {patches[key]} = {{")
                     out.extend(lines)
                     out.extend(["};", ""])
@@ -549,6 +591,13 @@ def main():
                     a += [f".bankLow = {banks['first']}", f".bankHigh = {banks['second']}"]
                 if unown:
                     a += [f".unownIcons = {off(unown['first'])}u", f".unownBank = {unown['second']}"]
+                split = art.get("iconBankSplit")
+                if art.get("iconPalNibbles"):
+                    a += [f".iconPalNibbles = {off(art['iconPalNibbles'])}u", f".eggId = {art['eggId']}"]
+                if art.get("followerIcons"):
+                    a += [f".followers = {off(art['followerIcons'])}u", f".eggIconAt = {off(art['eggIconAt'])}u"]
+                elif split:
+                    a += [f".splitLow = {split['first']}", f".splitHigh = {split['second']}", f".splitAt = {split['third']}"]
             text = "{ " + ", ".join(a) + " }"
             f.append(".gbArt = &" + emit("art_", [f"static const struct pd_gb_art @ = {text};", ""], ("art", text)))
         if (g.get("regionImages") and regions(g) != "0, 0") or (gbc and gbc.get("art")):
@@ -562,6 +611,10 @@ def main():
                 f += [".mapsecAt = " + emit("ma_", [f"static const unsigned char @[{nAt}][5] = {{ {rows} }};", ""], ("ma", rows)),
                       f".mapsecAtCount = {nAt}"]
         entries.append((g["sha1"], "    { " + ", ".join(f) + " },"))
+
+    if add:
+        fresh = [line for sha1, line in sorted(dict(entries).items())]
+        return add_only(kept, [line for line in out[out.index('#include "pd_style.h"') + 1:] if line], fresh)
 
     # Monomyth's own natures (natureNamesMonomyth).
     kt = open(os.path.join(ROOT, "shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/MonomythGen.kt"), encoding="utf-8").read()
