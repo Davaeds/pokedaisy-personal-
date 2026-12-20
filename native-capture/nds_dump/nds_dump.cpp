@@ -638,6 +638,10 @@ int main(int argc, char** argv)
             runFrames(n > 3 ? (int) num(c) : 2, heldKeys);
             touching = false;
             runFrames(1, heldKeys);
+        } else if (!strcmp(cmd, "pen")) {
+            // pen X Y / pen up: the stylus put down and left there for the commands after it, or lifted
+            touching = strcmp(a, "up") != 0;
+            if (touching) { touchX = (u16) num(a); touchY = (u16) num(b); }
         } else if (!strcmp(cmd, "smooth")) {
             // smooth 1/0: SMOOTH 3D's in-between scenes (pk_nds_smooth.cpp) on or off
             pk_nds_smooth_set(nds, num(a) != 0);
