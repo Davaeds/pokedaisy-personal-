@@ -121,7 +121,7 @@ class TelemetrySampler {
     // Set instead of nativeCfg for a large BPRE ROM that isn't recognized as
     // Unbound (see detect()) - a different hack we have no addresses for.
     private var unsupportedHackLabel: String? = null
-    // A game its makers asked PokéDaisy not to read ([BlockedGames]): unsupported, with its notice, and nothing guessed.
+    // A game its makers asked PokeDaisy not to read ([BlockedGames]): unsupported, with its notice, and nothing guessed.
     private var blocked: BlockedGame? = null
     // The ROM hashed as retail FireRed / Emerald.
     private var retailHash = false

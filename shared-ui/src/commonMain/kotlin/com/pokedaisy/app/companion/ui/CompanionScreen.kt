@@ -654,7 +654,7 @@ private fun CompanionScreenBody(
             // crossfade dimmed both halfway and showed the dark fill between them (a
             // flicker on every BAG visit, plainest on Yellow's white on white).
             if (snapshot.blocked != null) {
-                // A game its makers asked PokéDaisy not to read: plain black, no art of the app's or the game's.
+                // A game its makers asked PokeDaisy not to read: plain black, no art of the app's or the game's.
                 Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black))
             } else if (game == null) {
                 AppBackdrop()
@@ -1463,7 +1463,8 @@ internal val LocalTabBarCompact = androidx.compose.runtime.compositionLocalOf { 
 
 /** The gear and MORE chips' fixed width (narrower on a short screen, which is narrow too: the text tabs keep their words). */
 internal val SETTINGS_CHIP_WIDTH: androidx.compose.ui.unit.Dp
-    @Composable get() = if (LocalShortCompanion.current) 40.dp else 52.dp
+    // The bar is as tall as these are wide: 52.dp was a little too tall (the user's call, 2026-12-20).
+    @Composable get() = if (LocalShortCompanion.current || LocalTabBarCompact.current) 36.dp else 43.dp
 
 /** VIEW MODERN's: the open tab's height inside the white bar, which is twice [MODERN_BAR_PAD] more. */
 private val MODERN_CHIP_WIDTH: androidx.compose.ui.unit.Dp
@@ -1563,28 +1564,7 @@ private fun ShoulderHint(letter: String, shown: Float, onClick: () -> Unit) {
             modifier = Modifier
                 .wrapContentWidth(if (left) Alignment.End else Alignment.Start, unbounded = true)
                 .requiredSize(SHOULDER_HINT_WIDTH, m.lineHeight + u * 6)
-                .drawBehind {
-                    val px = u.toPx()
-                    // As round as the key allows (half its narrower side), like a shoulder button's top.
-                    val big = minOf(size.width, size.height) / 2f
-                    val small = 2 * px
-                    // The chip's own layers, then its idle fill, each a layer's width in.
-                    var inset = 0f
-                    val layers = OptionColors.chipLayers.inPx(px)
-                    for ((color, width) in layers + (OptionColors.tabIdleFill to 0f)) {
-                        val r = { r: Float -> (r - inset).coerceAtLeast(0f) }
-                        drawPath(
-                            pixelCornersPath(
-                                androidx.compose.ui.geometry.Size(size.width - 2 * inset, size.height - 2 * inset),
-                                topLeft = r(if (left) big else small), topRight = r(if (left) small else big),
-                                bottomRight = r(small), bottomLeft = r(small),
-                                step = px, offset = androidx.compose.ui.geometry.Offset(inset, inset),
-                            ),
-                            color,
-                        )
-                        inset += width
-                    }
-                },
+                .shoulderKey(left, u),
         ) { GbaText(letter, OptionColors.label, OptionColors.labelShadow, m, bold = gameBoldLabels()) }
     }
 }
@@ -1682,7 +1662,7 @@ private fun IconTabChip(icon: List<String>, description: String, selected: Boole
         PixelIcon(
             icon,
             color = tabTextColor(selected, nav, rainbow),
-            modifier = Modifier.size(if (modernTabs) (if (LocalTabBarCompact.current) 18.dp else 22.dp) else m.u * if (LocalTabBarCompact.current) 15 else 20),
+            modifier = Modifier.size(if (modernTabs) (if (LocalTabBarCompact.current) 18.dp else 22.dp) else m.u * if (LocalTabBarCompact.current) 15 else 17),
         )
     }
 }
@@ -1728,7 +1708,7 @@ private fun TabChipShell(
             .soundClickable(interactionSource = noRipple, indication = null, enabled = enabled, onClick = onClick)
             .padding(horizontal = if (LocalGameFont.current != null) u else u * 2)
             // TAB BAR > SIZE COMPACT: half the room above and below the label.
-            .let { val pad = if (modernTabs) (if (LocalTabBarCompact.current) 1 else 3) else if (LocalTabBarCompact.current) 3 else 6; it.padding(top = u * (pad + sink), bottom = u * (pad + edge - sink)) },
+            .let { val pad = if (modernTabs) (if (LocalTabBarCompact.current) 1 else 3) else if (LocalTabBarCompact.current) 3 else 4; it.padding(top = u * (pad + sink), bottom = u * (pad + edge - sink)) },
         contentAlignment = Alignment.Center,
     ) { content() }
 }
@@ -1760,7 +1740,7 @@ private fun UnsupportedView(
                 Spacer(Modifier.height(m.u * 6))
                 GbaText(
                     if (pickGame == null) tr("SETTINGS (the gear below) still works.")
-                    else tr("You said it's none of the games PokéDaisy knows. If it's a version of one, pick it."),
+                    else tr("You said it's none of the games PokeDaisy knows. If it's a version of one, pick it."),
                     OptionColors.label, OptionColors.labelShadow, if (pickGame == null) m else small, maxLines = 3,
                 )
                 Spacer(Modifier.height(m.u * 6))
@@ -1784,7 +1764,7 @@ private fun UnsupportedView(
     }
 }
 
-/** Every tab but SETTINGS while the running ROM is one its makers asked PokéDaisy not to read
+/** Every tab but SETTINGS while the running ROM is one its makers asked PokeDaisy not to read
  * ([SnapshotView.blocked], [com.pokedaisy.app.companion.data.BlockedGames]): their reason and its one button. */
 @Composable
 private fun BlockedView(

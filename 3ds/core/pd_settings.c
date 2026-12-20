@@ -75,7 +75,7 @@ void pd_settings_defaults(struct pd_settings* s) {
     s->darkMode = false;
     s->ffNormal = false;
     s->cheats = false;
-    s->theme = 8; // POKéDAISY
+    s->theme = 8; // POKEDAISY
     s->themeBefore = 8;
     s->libraryGrid = false;
     s->libraryRecent = false;

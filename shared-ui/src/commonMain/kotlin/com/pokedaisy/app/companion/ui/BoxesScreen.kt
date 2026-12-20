@@ -160,13 +160,13 @@ fun BoxesScreen(
             // The window about as wide as the tab's height allows a tall picture in, never most of the tab.
             val panelW = minOf(maxWidth * 0.36f, maxHeight * 0.5f)
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                MonPanel(looked, dex, m, Modifier.width(panelW).fillMaxHeight(), wide = false, button = button)
+                MonPanel(looked, dex, m, Modifier.width(panelW).fillMaxHeight().cutFrame(u), wide = false, button = button)
                 content(Modifier.weight(1f).fillMaxHeight())
             }
         } else {
             val panelH = minOf(maxHeight * 0.3f, maxWidth * 0.45f)
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
-                MonPanel(looked, dex, m, Modifier.fillMaxWidth().height(panelH), wide = true, button = button)
+                MonPanel(looked, dex, m, Modifier.fillMaxWidth().height(panelH).cutFrame(u), wide = true, button = button)
                 content(Modifier.weight(1f).fillMaxWidth())
             }
         }
@@ -816,7 +816,7 @@ private fun BoxWindow(
                 ScrollArrow(left = true, u, night)
             }
             HeaderButton(m, tr("Pick a box"), Modifier.weight(1f).fillMaxHeight(), onClick = { ui.picking = true }) {
-                Box(Modifier.fillMaxSize().drawBehind { header(paper, u.toPx(), night) }, contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().cutFrame(u).drawBehind { header(paper, u.toPx(), night) }, contentAlignment = Alignment.Center) {
                     GbaText(box.name, PcColors.ink(PcColors.TITLE, night), PcColors.inkShadow(PcColors.TITLE_SHADOW, night), m)
                 }
             }
@@ -824,7 +824,7 @@ private fun BoxWindow(
                 ScrollArrow(left = false, u, night)
             }
         }
-        Wallpaper(box, boxIndex, lookedSlot, ui, m, step, Modifier.fillMaxWidth().weight(1f))
+        Wallpaper(box, boxIndex, lookedSlot, ui, m, step, Modifier.fillMaxWidth().weight(1f).cutFrame(u))
     }
 }
 

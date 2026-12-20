@@ -1185,7 +1185,12 @@ fun ItemsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .drawBehind { drawLayeredBox(pal.panelLayers.inPx(u.toPx()), pal.fill, radius = pal.corner * u.toPx()) }
+                    .drawBehind {
+                        val framed = pal.panelLayers.inPx(u.toPx())
+                        // (ALL is level with its top: no cut corner there.)
+                        if (cutBoxes) drawCutPanel(pal.fill, gbaPixelPx(), cutFrameColor(framed), cutFrameWidth(framed, gbaPixelPx()), squareTopLeft = true)
+                        else drawLayeredBox(framed, pal.fill, radius = pal.corner * u.toPx())
+                    }
                     .padding(panelFrame + u * 3),
             ) {
                 if (listed.isEmpty() || sorted.isEmpty()) {
@@ -1640,6 +1645,12 @@ private fun FolderTab(
                     return@drawBehind
                 }
                 val windowEdge = tabWidth.toPx()
+                // RETRO's one line: the tab runs on over the window's, the two lines one.
+                if (cutBoxes) {
+                    val line = cutFrameWidth(layers, px)
+                    inset(left = 0f, top = 0f, right = size.width - windowEdge - line, bottom = 0f) { drawLayeredBox(layers, pal.tabFill, radius, openRight = true) }
+                    return@drawBehind
+                }
                 val (border, borderWidth) = layers.first()
                 val borderEnd = windowEdge + pal.selectedBorderReach * px
                 clipRect(right = borderEnd) { drawLayeredBox(emptyList(), border, radius, openRight = true) }

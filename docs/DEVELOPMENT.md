@@ -3035,8 +3035,8 @@ only keeps a 256x256 ring of tiles in VRAM (`field_camera.c`), so the rest would
   as `pd_libretro.c`'s `want_original` does with the canvas). A battle's start, a battle, a menu and a menu screen
   opened from a battle use their own rows: `pk_wide_in_menu()` wins for a battle's POKéMON / BAG (`gMain.inBattle`
   stays set), so those follow `FULL MENUS`; a GBA title follows `TITLE / OTHER`, a Game Boy one `FULL MENUS`
-  (pk_wide_gb.c can't tell it from a menu screen: no map, no battle). The rows are labelled `AUTO ZOOM: TEXT / SIGNS`
-  ... in the app (NEW tag `AUTO_ZOOM_SCREENS`). `KEEP ZOOM` is skipped while `ZOOM` is `1x` (the companion, the
+  (pk_wide_gb.c can't tell it from a menu screen: no map, no battle). The rows are on a page of their own
+  in the app, SETTINGS > AUTO ZOOM (`Page.AUTO_ZOOM`, `Screen.AUTO_ZOOM`; NEW tag `AUTO_ZOOM_SCREENS`). `KEEP ZOOM` is skipped while `ZOOM` is `1x` (the companion, the
   cores), where it and `1x` are the same; the top-screen Settings has no game and lists all three. Fades and a picture
   over the field hold the camera. The old `expand_zoom_on_text` boolean is the migration source for
   `expand_zoom_text` (OFF = `KEEP ZOOM`). Game Boy reports its battle / menu too (pk_wide_gb.c); iOS's DS uses its

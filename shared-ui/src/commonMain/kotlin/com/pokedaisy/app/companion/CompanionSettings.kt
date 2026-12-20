@@ -400,7 +400,7 @@ interface CompanionSettings : StoredCompanionSettings {
     /** SETTINGS > DISCORD: opens PokeDaisy's Discord server ([Discord.URL]) in the browser or the Discord app. */
     fun openDiscord() {}
 
-    /** The running game is one its makers asked PokéDaisy not to read ([com.pokedaisy.app.companion.data.BlockedGames]):
+    /** The running game is one its makers asked PokeDaisy not to read ([com.pokedaisy.app.companion.data.BlockedGames]):
      * SETTINGS shows the emulator's rows only. */
     val gameBlocked: Boolean get() = false
 

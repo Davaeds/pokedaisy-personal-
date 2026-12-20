@@ -171,7 +171,7 @@ def looks_c(src):
         same = colours.setdefault(look_c(t["light"]), t)
         assert same is t or t["wash"] == same["wash"], f"{t['label']} has {same['label']}'s colours (GameExport.kt's exportLooks)"
     out.append("const struct pd_theme pd_themes[] = {")
-    # POKéDAISY first: it's what the app starts in.
+    # POKEDAISY first: it's what the app starts in.
     for t in sorted(looks["themes"], key=lambda t: (t["id"] != 8, t["seasonal"], t["id"])):
         wash = t["wash"]
         wash = "0xFFFFFF" if wash == -1 else f"0x{int(wash) & 0xFFFFFF:06X}"
