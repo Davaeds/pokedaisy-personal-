@@ -47,7 +47,8 @@ internal fun createIosDsBattleInput(
     override val menuCursor: Int get() = -1
     override val busy: Boolean get() = taps.busy
     override val gameSilent: Boolean get() = audioSilent()
-    override val canSwitch: Boolean get() = taps.layout.partySlots != null &&
+    // A single battle's alone, as Android's dsSwitchWorks: a double's party is the game's own screen.
+    override val canSwitch: Boolean get() = taps.layout.partySlots != null && !snapshot().isDoubleBattle &&
         snapshot().game.let { iosDsSwitchBattle(it) != null || iosDsSwitchBattle5(it) != null }
 
     override fun selectAction(actionIndex: Int) {
