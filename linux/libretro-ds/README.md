@@ -1,4 +1,4 @@
-# PokéDaisy DS libretro core
+# PokeDaisy DS libretro core
 
 The DS core uses DSperate v3.3.0 through the pinned dsperate-lr wrapper. The
 Platinum adapter reads Pokémon Platinum USA revision 1 and supplies party,
@@ -66,7 +66,7 @@ release PGO.
 ## Timing
 
 Set `PD_DS_PERF=1` in the frontend's environment and the core logs, every 300 frames, where a frame's time went:
-DSperate's emulation, and PokéDaisy's own drawing split into layout, composing the screens, the RGB565 copy and the
+DSperate's emulation, and PokeDaisy's own drawing split into layout, composing the screens, the RGB565 copy and the
 HUD, then how many of those frames DSperate skipped.
 
 The frame goes to the frontend as XRGB8888, DSperate's own format, and as RGB565 only to a frontend that takes nothing
@@ -78,7 +78,7 @@ backdrop in the frame, and only the live screens are drawn each frame.
 
 `dsperate_frameskip` leaves out a late frame's 3D raster and line output; the game, both CPUs and the sound run as
 ever. The wrapper takes "late" from the frontend's audio buffer status callback. A frontend without one (NXRedux,
-PokéDaisy's own Linux host) never said so, and nothing was ever skipped there. For those the core times itself: a
+PokeDaisy's own Linux host) never said so, and nothing was ever skipped there. For those the core times itself: a
 frame's work is the emulation and this core's drawing, not the time inside the frontend's video callback. Work past
 the budget (15.2 ms of the DS's 16.7) adds up; past 4 ms owed, the next frame is skipped, at most two in a row, and a
 frame inside the budget pays it back, so a game that keeps up never skips. `PD_DS_FRAME_BUDGET=<ms>` changes the

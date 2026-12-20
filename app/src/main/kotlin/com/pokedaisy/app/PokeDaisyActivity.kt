@@ -189,8 +189,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
     private val ownSettings by lazy { gameSettingsStore(this) { gameSettingsKey } }
     /** WIDE's native tables for this ROM ([WideScreen.gameFor]); OFF for a game it doesn't know. */
     private var wideGame = WideScreen.OFF
-    /** The running game is one its makers asked PokéDaisy not to read ([com.pokedaisy.app.companion.data.BlockedGames], by
-     * CRC): it plays as a plain game, with none of PokéDaisy's game features. Set in [loadRom], before anything else asks. */
+    /** The running game is one its makers asked PokeDaisy not to read ([com.pokedaisy.app.companion.data.BlockedGames], by
+     * CRC): it plays as a plain game, with none of PokeDaisy's game features. Set in [loadRom], before anything else asks. */
     @Volatile private var romBlocked: com.pokedaisy.app.companion.data.BlockedGame? = null
     /** The running game's kit (GameKitRegistry.active) was noted for the crash check (GameKitFiles.gameStarting). */
     private var kitMarked = false

@@ -994,6 +994,8 @@ internal fun PlatinumButton(
     ownCursor: Boolean = true,
     /** VIEW MODERN: a light button washed with this colour, for dark words ([fill] is RETRO's pale face then). */
     wash: Color? = null,
+    /** VIEW RETRO: a page's button (the summary's, the DEX's), in the windows' border where they have one ([cutBoxes]). */
+    bordered: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(8.dp),
     onClick: () -> Unit,
     content: @Composable () -> Unit,
@@ -1034,6 +1036,8 @@ internal fun PlatinumButton(
                 // Gen 1 (Yellow): a button is its text box - white inside the double line.
                 else if (gen1Buttons) Modifier.drawBehind {
                     drawLayeredBox(OptionColors.listLayers.inPx(gbaPixelPx()), OptionColors.listFill, radius = 3 * gbaPixelPx())
+                } else if (bordered && cutBoxes) Modifier.drawBehind {
+                    drawCutButton(fill, androidx.compose.ui.graphics.lerp(fill, frame, 0.75f), gbaPixelPx())
                 } else Modifier
                     // HeartGold's: a thick dark outline, a thin white ring, then [fill] over [frame].
                     // Each layer drawn in the shape, nothing clipped (a path clip is a CPU mask on older renderers: pixelClip).

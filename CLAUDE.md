@@ -458,7 +458,7 @@ pixel, so there its text was as large for the screen as on a GBA): `LocalTextSte
 to a THEME's hue, `Color.rehued`; `uiStylePalette`'s SUMMARY MINT keeps the sampled teal for reference). Top-screen headers (library,
 TOOLS, Settings, every tool: `LibraryHeaderBar`, `ToolHeader`) and Settings HOME's footer (`AppAboutBar`) are full-width bands on the
 screen's edges; a panel's title inside a window is a band across its top (`PanelHeader`, `LocalWindowInset`). The library header drops
-HELP and narrows its buttons when they'd cut POKéDAISY short (`compactActions`).
+HELP and narrows its buttons when they'd cut POKEDAISY short (`compactActions`).
 **VIEW: RETRO / MODERN** (2026-11-19, the user's call; SCREEN > VIEW on both screens, Android only, `AppViews` / `AppView` in
 `theme/AppView.kt`, `Prefs.appView`, NEW tag `APP_VIEW`; a new install starts on MODERN and an update keeps RETRO, decided once at app start by `FirstLook` (the
 user's call, 2026-11-28), which also makes the Library ask about CUSTOMIZE once after the update, `CustomizeIntro`, in VIEW's old pick's place): RETRO is everything below. MODERN (after X / Y and later games) is `UiStyle.MODERN`'s palette under
@@ -474,7 +474,8 @@ accent with a pale line. `modernButton(base)` draws every one of them (`OptionBu
 tabs, the open tab), `modernBar` the tab bar; a 3DS game in its own look adds a pattern at 13% (`ModernButtons.Look`). Labels are Nunito Medium at 0.9
 (`LocalButtonText`, `forButton()`; the weight made by `scripts/gen_nunito_medium.py`), words on a battle button 28 / 20 / 16 sp. Dark words on one: pass
 `wash`, never a pale `fill` (faces are darkened for white letters). Battle Revolution keeps its glass (`modernButtons` false). Both views: the top screen's header is a band along the screen's top edge (`LibraryHeaderBar`,
-`AppPageTitle(docked)`); every library list's games are cards apart, in both views (2026-11-29, the user's call: RETRO's one window of rows went; `LocalListSegment` is left for other lists). A new screen
+`AppPageTitle(docked)`); every library list's games are cards apart, in both views (2026-11-29, the user's call: RETRO's one window of rows went; `LocalListSegment` is left for other lists). `ModernBackdrop`'s weave drifts on the app's own
+pages (a layer that only moves; never in a game nor with LIGHT COMPANION), setup's steps change with `PageSlide` (AppPages.kt), its card is `modernCard`. A new screen
 that draws its own look: check `modernView`. ui-preview `-Pview=MODERN`, `modern-icons`, `library-view-intro*`.
 **The look settings apply everywhere** (2026-11-20, the user's call after VIEW IN GAME / COMPANION LOOK confused players): VIEW, THEME,
 FONT and DARK MODE are the same on both screens, in a game or not; the only in-game difference is LOOK > IN GAME (`inGameRow`,
@@ -569,7 +570,7 @@ game's party backdrop in the companion a Multiply `gameWash` (`GameBackdrop`, `A
 the default's windows and fills each tab chip (by its place in the bar) and `OptionButton` (the next of seven, in the order
 they're first drawn) with a solid colour, white text; the open tab keeps its colour inside a white ring (`ThemeSpec.rainbow`,
 `OptionColors.rainbow` / `RainbowColors`; STATES' buttons stay plain, `OptionButton(rainbow = false)`). Gen 1 / Gen 2's black-on-white windows and game art stay the game's.
-POKéDAISY (`DAISY_THEME_ID` 8, the default, `hue` null) is the classic look, untinted. Ids 0-7 were the old game-named themes
+POKEDAISY (`DAISY_THEME_ID` 8, the default, `hue` null) is the classic look, untinted. Ids 0-7 were the old game-named themes
 (FireRed ... SoulSilver, which only changed the top screen's stripes): `Prefs.appTheme` reads them as 8 (the user's call: everyone
 who picked one is on the new default) - never reuse 0-7. **Limited-time themes** (`SEASONAL_THEMES`, ids 40+, a `Season` each in
 `theme/Seasons.kt`: LUNAR NEW YEAR / VALENTINE'S DAY / ST. PATRICK'S DAY / EASTER / HALLOWEEN / CHRISTMAS / NEW YEAR) are
@@ -585,6 +586,8 @@ off with LIGHT COMPANION, no pointer input so taps go through; its own layer at 
 snowflake (`AppLogo` -> `SnowLogo.kt`: `SNOW_LOGO_ROWS` in `SNOW_LOGO_PALETTE`, the logo's reds made ice blue, the user's pick; `drawModernSnowLogo`). `ThemesTest`; ui-preview `-Ptheme=CHERRY` (any theme by English name) and `library-theme-*`, `library-seasonal-popup*`,
 `settings-theme*` shots. A new theme: a `ThemeSpec` with a new id, its name's eight translations (TrSettings), the manual's
 THEME section and SETTING_KEYWORDS' "THEME" words.
+**RETRO's app pieces have small cut corners and one thin line** (2026-12-20, the user's call, after the Emerald 3DS port's menus: `cutBoxes`, `CutBoxes.kt`: `drawCutPanel` / `drawCutLine`,
+`cutLineWidth`; a tab beside a list squares the list's corners on its side, `LocalTabsBeside`), where the game's own art or a per-game palette isn't drawn.
 New screens should reuse these rather than
 `GbaWindow`/`GbaButton` (the older cream-window look). Full-tab detail views (the Pokémon
 summary, battle INFO / SUGGESTIONS) use `SummaryFrame` (`MonDetailScreen.kt`): one white
@@ -609,7 +612,7 @@ game's colour** (2026-11-19 / 20, the user's calls: GAME looked like the old win
 window colours and buttons give way, `tint()` / values / the focus ring follow it; the skin's corners and the HUD stay. The 3DS games' smooth skins are untouched. `GameSkinsScreenshotTest` / `GameSkinsHudScreenshotTest` render every one.
 **SETTINGS' group tabs sit outside the card** (both screens, the user's call): `RailedWindow` leaves the window to the `GroupedRows` inside, which draws it round the list alone, the `TabRail` on the backdrop beside it.
 **Buttons are HeartGold's two-tone (2026-11-05, the user's call)**: every companion button is a face in two colours with two soft lines between them (`drawTwoTone`, GbaText.kt): `PlatinumButton` (a thick dark outline, a thin white ring, `fill` over `frame`) and, through `drawLayeredBox(twoTone = true)`, `OptionButton`, the tab chips, SETTINGS' group chips, the DEX's sections, MORE's tiles and the bag's PC and sort; the quick menu's tiles (`quickTileFace`) add a thick outline. The BATTLE tab takes HeartGold's layout by proportion (`ActionButtons`' `ds`: a DS pixel from the pane's width, so a tall pane leaves room rather than stretching the buttons), `BattlePlaceholder`'s four move places behind FIGHT, and its move cards (`hgMovePanel`); RUN stays whole, not cut by the screen's edge as in the game.
-**DARK MODE** (SETTINGS on either screen, SCREEN group; `Prefs.darkMode` OFF default / ON / AUTO = the device's uiMode;
+**DARK MODE** (SETTINGS on either screen, SCREEN group; `Prefs.darkMode` OFF / ON / AUTO = the device's uiMode, the default since 2026-12-20, the user's call; setup's welcome page has the three too; ui-preview's AUTO is light: `DarkMode.systemOverride`;
 `DarkMode` in `theme/DarkMode.kt`, Compose state, `override` for Paparazzi / ui-preview): every `OptionColors` getter has a
 dark twin - the same window build (dark outer line, lighter inner band, lilac edge) in slate, light text with its GBA
 shadow *between* text and window, a brighter red value; Gen 1's black-on-white turns white-on-black. Backdrops dim
@@ -1927,7 +1930,7 @@ Its battle transition is `hVBlank` 3 (Crystal's 1). docs/DEVELOPMENT.md's "WIDE 
 **Transitions (2026-10-12, FireRed first)**: FireRed's map preview (a BG0 picture over the field on entering a forest /
 cave) dims the map around it, frame and margins (`overlayDim`; mGBA's output pixels carry their layer in the top byte,
 `fromBg`, so BG0's own pixels are left alone). **AUTO ZOOM IN** (SETTINGS on either screen, under ASPECT, shown only on EXPAND; `Prefs.expandZoomText/Menu/Battle/Other`):
-one row per kind of screen - TEXT / SIGNS, FULL MENUS, BATTLES, TITLE / OTHER - each 1x (pull in), KEEP ZOOM (leave the player's step) or NO EXPAND (the game's own frame, no margins; `WideCamera`, `pd_libretro.c`'s `want_original`). Labelled `AUTO ZOOM: TEXT / SIGNS` ... in the app (NEW tag `AUTO_ZOOM_SCREENS`; a DS game on Android keeps the one ON / OFF row, `autoZoomScreens`). KEEP ZOOM is hidden at 1x in a game (the top-screen Settings lists it), where it and 1x are the same; a Game Boy title counts as a menu; the old `expand_zoom_on_text` boolean is the migration source for TEXT (OFF = KEEP). A battle's POKéMON / BAG screens follow FULL MENUS (gMain.inBattle set, `pk_wide_in_menu` wins); a picture over the field (the
+one row per kind of screen - TEXT / SIGNS, FULL MENUS, BATTLES, TITLE / OTHER - each 1x (pull in), KEEP ZOOM (leave the player's step) or NO EXPAND (the game's own frame, no margins; `WideCamera`, `pd_libretro.c`'s `want_original`). On a page of their own in the app, AUTO ZOOM (2026-12-20, the user's call; NEW tag `AUTO_ZOOM_SCREENS`; a DS game on Android keeps the one ON / OFF row, `autoZoomScreens`). KEEP ZOOM is hidden at 1x in a game (the top-screen Settings lists it), where it and 1x are the same; a Game Boy title counts as a menu; the old `expand_zoom_on_text` boolean is the migration source for TEXT (OFF = KEEP). A battle's POKéMON / BAG screens follow FULL MENUS (gMain.inBattle set, `pk_wide_in_menu` wins); a picture over the field (the
 map preview) never moves the camera, and its dim follows the card's alpha blend out (`overlayStrength`). A fade between maps (black / white frame: `fadedFrame`) is SCENE_FADE, which the camera holds through; FireRed's
 quest-log replay ("Previously on your quest", `PK_WIDE_QUEST_LOG`) is OFF (1x) until the field is the player's. Other games get no early battle pull-in until their `TRANSITION_PTR` is
 added to gen_wide_tables.py's REFERENCES (Emerald's / Ruby's are 0). **Replacing the battle background with the
@@ -2719,6 +2722,8 @@ opened alone on FOLDERS > ROMS FOLDERS, `SCREEN_ROMS_FOLDERS`). Settings > FOLDE
 GAME SAVES, ALSO LOOK IN, SAVE STATES. Same-named imported ROMs win (covers/names are keyed by file name). Setup opened by
 RUN SETUP has a BACK (bottom-left) that returns to Settings from the first step. Folder picks
 need All files access first (`StorageAccess`); setup resumes the pick in `onResume` on return.
+**A scan of the linked folders** (`RomFolder.scan`) goes by what there is to read: known files, then those a header settles (DS, 3DS, Wii), then the
+rest by size; `onFile` names the file before it's read, and a file's SHA-1 is kept while the app runs (`RomIdentity`), so it's read once, not three times.
 **Zipped ROMs** (`RomArchive.kt`, `.zip` via java.util.zip, `.7z` via commons-compress + xz): the linked
 folder and `files/roms/` list archives as-is; `RomIdentity` / `SaveStates.crc32` / `CompanionSupport`
 stream the ROM out of them (never unpacked for that), and only playing extracts one into
@@ -2984,6 +2989,11 @@ Emerald's siirtc, the save warnings reworded, AgbMain's WAITCNT value) and thing
 (64 KB+ runs of 0xFF) read as retail - library, `detect()` and the website's `retailDumpOf` alike: bytes [0, data end) with
 those ranges (and the GPIO bytes) zeroed hash to the table's SHA-1. Anything else changed stays a hack.
 The pokefirered map in `$DECOMPS` isn't byte-identical to retail (code 0x93C off), so FireRed's ranges are found by bytes.
+**Repacked originals aren't hacks (2026-12-20)**: the library's kind (`GameTitles.categoryOf`) asks `RetailCopies` before calling an unknown SHA-1 a
+HACK: the CRC32 of the start of gTrainers and of the wild encounters (Red Rescue Team: two parts of its data) is the original's in every collection copy
+(save patch, intro, moved music) and in no hack. `RetailCopiesGen.kt` from `scripts/gen_retail_copies.py <gba folder>` (`--list` says what each ROM is
+taken for; rerun it after a new original). An unknown Game Boy cart is a hack only with a main game's header title. It decides the cover and HACKS alone,
+never how a game is read. The immersive views' placeholder is `LibraryShowcase.kind`; `shape` is the console.
 **Randomized retail (2026-10-31)**: English FireRed rev 0 / 1 and Emerald run through Universal Pokemon Randomizer ZX 4.6.1
 (any settings / seed) read as retail (`RandomizedRetail.kt`, `RandomizedRetailGen.kt` from `scripts/gen_randomized_retail.py`
 with `UPR_SRC` = a UPR checkout, facts only - it's GPLv3): bytes [0, end) with the species names upper-cased (`fold`) and
@@ -3099,8 +3109,11 @@ settings"; never a Settings row: the TOOLS group left Settings on 2026-11-03, th
 screen's edge (2026-11-03, the user's call: the frame only on the side facing the page; 16 px coloured `ToolIcons` at
 NAV_ICON GBA pixels, not 9 px glyphs). TOOLS' header keeps only HELP. SETTINGS is a tab: SettingsActivity with `EXTRA_TAB`
 (started with no animation, `settingsTab`) draws the same rail / bar at the library's text step (`LibraryLook`) and the
-POKéDAISY header over HOME; its GAMES / TOOLS hand `EXTRA_SECTION` back and finish without a slide. The launcher's legend
+POKEDAISY header over HOME; its GAMES / TOOLS hand `EXTRA_SECTION` back and finish without a slide. The launcher's legend
 floats over an upright bar. ui-preview `library-tools*`, `settings-tab*`, `launcher-portrait`.
+**Button marks** (`ui/PadHints.kt`, 2026-12-20): where a physical button does something on a screen it's marked, only while a controller is attached
+(`PadHints.shown`, kept by `PokeDaisyApp.watchControllers`): `OptionButton(padKey = "L")`, `PadKey` beside a row it steps (the quick views; not SETTINGS' tabs, the user's call).
+A new L / R / X / Y shortcut on a page gets its mark. ui-preview `-Ppad=true`. A menu or pop-up that opens uses `menuIn` / `rememberMenuIn` (GbaMenu.kt).
 **Library order + NEW** (`LibraryOrder.kt`): the header's sort button picks NAME / LAST PLAYED / DATE ADDED
 (`Prefs.librarySort`, a `LibrarySort` id). LAST PLAYED reads `Prefs.romLastPlayed` (set by `pushRecentRom`, so frontend
 launches count), older plays by their place in the recent list. DATE ADDED and the green NEW tag (24 h) come from
@@ -3178,7 +3191,9 @@ gradle sscheck` (by GameTitles' SHA-1s, then names; `build/sscheck/report.md` + 
 -PssMedia=build/sscheck/media` for the launcher on real media. Cloud sessions can't reach screenscraper.fr (the egress
 policy refuses it): there `fakeMedia` draws stand-in media (never real art).
 **Dual-screen launcher** (`LauncherScreen.kt` + `LauncherHost.kt`, `LibraryActivity`'s launcher section; Settings >
-DUAL-SCREEN LAUNCHER, `Prefs.dualScreenLauncher`, on by default): with a second screen the library is the game list on
+DUAL-SCREEN LAUNCHER, `Prefs.dualScreenLauncher`, on by default; the second screen's page reworked 2026-12-20, the user's call: the game's name on a docked band, the
+cover beside the save's facts / ScreenScraper's and PLAY, the party in one row under them, `Poster` for a game with neither, `NoGamePage` for an empty
+library; check it at 1280x960, 640x480 and with / without a save, `launcher-second*`): with a second screen the library is the game list on
 one screen and the selected game's media on the other (`LauncherMediaPane`: two layouts by aspect, the story
 auto-scrolls on an infinite transition, the video starts after 1.2 s on a TextureView) - **only with ScreenScraper on**:
 while its flag is off there is no second-screen window (`syncLauncher` dismisses it), no SWAP (X, the legend) and
