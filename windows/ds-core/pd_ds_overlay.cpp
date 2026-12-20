@@ -22,6 +22,7 @@
 #include "pd_canvas.h"
 #include "pd_style.h"
 #include "pd_game.h"
+#include "pd_shiny_odds.h"
 #include "pd_ui.h"
 #include "pk_nds.h"
 #include "pk_nds_call.h"
@@ -805,11 +806,10 @@ void update_shiny_odds()
         }
     }
     if (!on || !ram || !fieldGame) return;
-    static const int odds[] = {8192, 4096, 1024, 512, 128};
     const DsShinyTarget target {fieldGame->gen == 5, fieldGame->fieldSystemPtr, fieldGame->battleTemplate,
                                 uint32_t(fieldGame->offProcessManager), uint32_t(fieldGame->battleOverlay)};
     // The emulator's main RAM, written in place as the BOXES tab's moves write it (ds_box_move).
-    ds_shiny_roll(const_cast<uint8_t*>(ram), ramSize, target, odds[std::clamp(shell.shinyOdds, 0, 4)], shinySeen, shinyRandom);
+    ds_shiny_roll(const_cast<uint8_t*>(ram), ramSize, target, pd_shiny_odds[std::clamp(shell.shinyOdds, 0, PD_SHINY_ODDS_CHOICES - 1)], shinySeen, shinyRandom);
 }
 
 // TRADE EVOS: the carts the evolution helper was checked on and the builds with the US cart's code (DsTradeEvo.CARTS,

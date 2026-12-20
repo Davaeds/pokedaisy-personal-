@@ -205,7 +205,7 @@ static void settings_outline(struct pd_canvas* c, int x, int y, int w, int h) {
     pd_fill(c, x + w - 2, y, 2, h, PD_VALUE);
 }
 
-// SHINY ODDS' value: NORMAL (the game's own), else "1 IN 4096" .. "1 IN 128" (the app's shinyOddsLabel).
+// SHINY ODDS' value: NORMAL (the game's own), else "1 IN 4096" .. "1 IN 1" (the app's shinyOddsLabel).
 static const char* shiny_odds_label(int i) {
     static char labels[PD_SHINY_ODDS_CHOICES][32];
     if (i <= 0 || i >= PD_SHINY_ODDS_CHOICES) return pd_tr("NORMAL");

@@ -181,7 +181,7 @@ struct DsCompanionUi {
   bool lastBallLoaded=false;
   unsigned displayRevision=0;
   int layout=0, autoBattles=1, companionButton=0, screenButton=1, penSpeed=1, expShare=0;
-  int shinyOdds=0; // SHINY ODDS: an index into NORMAL, 1 IN 4096, 1024, 512, 128
+  int shinyOdds=0; // SHINY ODDS: an index into pd_shiny_odds[]
   // GAME CLOCK / SEASON per DsGame (GameClock.Time / Season ids: 0 = REAL), and the running game's.
   int clockFor[8]={},seasonFor[8]={};
   int game_clock()const{return clockFor[int(game)&7];}

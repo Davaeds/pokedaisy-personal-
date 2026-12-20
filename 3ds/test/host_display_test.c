@@ -922,7 +922,7 @@ static void test_shiny_odds_pick(void) {
     tap(&ui, HIT_OPTION + 3);
     assert(settings.shinyOdds == 3 && pd_shiny_odds[settings.shinyOdds] == 512 && ui.overlay == PD_OVERLAY_NONE);
     assert(pd_ui_take_action(&ui) == PD_ACTION_SETTINGS_CHANGED);
-    puts("PASS SHINY ODDS: the pick-list's five choices, a pick kept as its index");
+    puts("PASS SHINY ODDS: the pick-list's choices, a pick kept as its index");
 }
 
 // ALWAYS CATCH and EASY FISHING: the desktop cores' QUALITY OF LIFE rows; ALWAYS CATCH greyed in a Nuzlocke run.
