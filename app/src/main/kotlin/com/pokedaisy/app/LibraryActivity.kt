@@ -2410,7 +2410,7 @@ class LibraryActivity : ComponentActivity() {
 
     /** Every window over the main screen (pass keys to them, not the launcher). */
     private val libraryDialogOpen
-        get() = searching || pickingSort || addMenu || renaming != null || deleting != null || gameInfo != null || coverPickerFor != null ||
+        get() = searching || library.dialog != null || suspectKit != null || kitBlockNotice != null || addMenu || renaming != null || deleting != null || gameInfo != null || coverPickerFor != null ||
             pendingImport != null || patcher.flow.step != null || randomizer.step != null || texturePack != null || wiiKeysFor != null || encryptedDs != null || cutShortDs != null || encrypted3ds != null || packView != null || saveImports.pending != null || saveImports.importing != null || backupPick != null || updates.release != null || crashAsk ||
             (expandIntro && !crashAsk) || customizeIntroShown || battleStyleIntroShown || ssIntroShown || whatsNewShown || supportShown || seasonalShown ||
             raProxyAskShown || saveToolsFor != null

@@ -66,6 +66,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -578,10 +579,13 @@ private fun Poster(media: LoadedMedia?, facts: LauncherFacts, m: GbaTextMetrics,
     }
 }
 
+/** The page's buttons are for taps: the D-pad is the list's ([LauncherState]), and a focus ring here was a second cursor. */
+private fun Modifier.tapOnly() = focusProperties { canFocus = false }
+
 /** Opens the game, as A or a tap in the list does. */
 @Composable
 private fun PlayButton(m: GbaTextMetrics, onPlay: () -> Unit, modifier: Modifier) =
-    com.pokedaisy.app.companion.ui.OptionButton(tr("PLAY"), m, onPlay, modifier, emphasis = true, padKey = "A")
+    com.pokedaisy.app.companion.ui.OptionButton(tr("PLAY"), m, onPlay, modifier.tapOnly(), emphasis = true, padKey = "A")
 
 /** A fact as a small label over its value, centred: a few of them share a row. */
 @Composable
@@ -698,7 +702,7 @@ private fun SaveCard(glance: SaveGlance, m: GbaTextMetrics, small: GbaTextMetric
                 }
                 if (shown) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(u * 3)) {
                     glance.tools.forEach { tool ->
-                        com.pokedaisy.app.companion.ui.OptionButton(tr(tool.label), small, { onTool(tool) }, Modifier.weight(1f))
+                        com.pokedaisy.app.companion.ui.OptionButton(tr(tool.label), small, { onTool(tool) }, Modifier.weight(1f).tapOnly())
                     }
                 }
             }
@@ -847,9 +851,10 @@ fun LauncherMenuOverlay(menu: LauncherMenu, m: GbaTextMetrics, onDismiss: () -> 
                 OptionTitleWindow(menu.title, m, Modifier.fillMaxWidth())
                 Spacer(Modifier.height(m.u * 4))
                 OptionListWindow(m, Modifier.fillMaxWidth()) {
-                    Row(Modifier.height(IntrinsicSize.Min)) {
+                    // The columns share the window's width: its title or its smallest width can be wider than they are.
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                         menu.items.chunked(rows).forEachIndexed { c, column ->
-                            Column(Modifier.width(IntrinsicSize.Max)) {
+                            Column(Modifier.weight(1f)) {
                                 column.forEachIndexed { r, item ->
                                     val i = c * rows + r
                                     OptionLine(
