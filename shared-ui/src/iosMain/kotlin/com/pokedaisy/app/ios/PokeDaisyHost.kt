@@ -402,6 +402,12 @@ object PokeDaisyHost {
                                         panels.captureOverlay(IosGameScreen.Overlay.BATTLE, it)
                                     },
                                     style = currentSettings?.battleStyle ?: com.pokedaisy.app.companion.BattleStyle.GEN4)
+                                // HINTS ON GAME: each move's verdict inside the game's own move box, as on Android.
+                                com.pokedaisy.app.companion.ui.GameMoveHints(snapshot,
+                                    currentSettings?.hintsOnGame == true && currentSettings.showHints && currentSettings.battleInfo,
+                                    panels.coreFrame(),
+                                    modifier = Modifier.graphicsLayer { alpha = hudAlpha },
+                                    wideView = panels.wideFrame())
                             }
                             quickActions?.let { actions ->
                                 com.pokedaisy.app.companion.ui.QuickMenu(panels.quickMenu, snapshot, actions,
