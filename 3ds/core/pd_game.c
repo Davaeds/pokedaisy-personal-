@@ -385,6 +385,7 @@ static const struct gb_rom GB_ROMS[] = {
     {"0d96cd8447788dd72392e4983df2115bf40e9315", &PD_GB_CONFIG_AMBROSIA_1_9, "Pokémon Ambrosia (unverified)"},
     {"44a9b6063f2a18197d4aea662da3eab0612f3981", &PD_GB_CONFIG_AMBROSIA, "Pokémon Ambrosia"}, // v3.2.1
     {"d4bec2e218b5f215e8be0cc026a730bc6dca56ba", &PD_GB_CONFIG_AMBROSIA, "Pokémon Ambrosia"}, // v3.2.0
+    {"2b66e7fab2d180f823ffc378bc854b1c51830fee", &PD_GB_CONFIG_AMBROSIA, "Pokémon Ambrosia"}, // v3.2.2
     {"ea9bcae617fdf159b045185467ae58b2e4a48b9a", &PD_GB_CONFIG_RED, "Pokémon Red"},
     {"d7037c83e1ae5b39bde3c30787637ba1d4c48ce2", &PD_GB_CONFIG_BLUE, "Pokémon Blue"},
     {"cc7d03262ebfaf2f06772c1a480c7d9d5f4a38e1", &PD_GB_CONFIG_YELLOW, "Pokémon Yellow"},
