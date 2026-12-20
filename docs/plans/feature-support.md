@@ -1,7 +1,8 @@
 # What works where: platforms, features and games (plan, 2026-12-20)
 
 Status: steps 1 and 2 built 2026-12-20 (`support/`, `scripts/gen_support.py`; `support/README.md` is how it works now; the page:
-`website/README.md`'s "What works"). It goes out with the next release. Steps 3 to 5 open.
+`website/README.md`'s "What works"). It goes out with the next release. Step 3 built the same day (the hub's part is in the
+project hub's repo). Steps 4 and 5 open.
 
 A player has one device and one game and asks "what works for me?". Today they can look up the game, never the device. This
 plan adds the device, gives all of it one source, and makes a change that skips it fail a check.
@@ -112,7 +113,7 @@ matched it in all 66 comparisons, and the 23rd was UNCAUGHT ALERT, the one missi
 the DS and 3DS cores have flags of their own (`shell.has...`), read the same way; and a feature with no flag
 (the HUD, the tabs) is checked by name only. The generator lists those (`--open`).
 
-**Bugs.** The hub's published entries already feed `/known-issues/` live. They get three optional tags (feature, platform, game); the
+**Bugs.** The hub's published entries already feed `/known-issues/` live. They get optional tags (feature, device, system, game); the
 "What works" page then shows KNOWN ISSUE beside that answer, linked, and it goes when the entry is closed. No deploy either way.
 A bug doesn't change a tick by itself. This part is a change in the project hub, not in this repo.
 

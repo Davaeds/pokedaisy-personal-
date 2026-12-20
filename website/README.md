@@ -65,6 +65,15 @@ only in the beta (its `since` in `support/platforms.toml`) answers as the beta d
 the rest (`scripts/i18n-keys.mjs` reads them from support.json). The ROM check, the games table's window, the DOWNLOAD cards and the
 game pages all link to it.
 
+**Known issues** (`!`): an open bug from the public board (below) that says what it's `about`, the ids of devices, features, systems and
+games, gets a mark beside each answer it touches, linked to its card; one about no feature in particular is a line under the answer's
+title. `issuesFor` in `src/lib/board.js` has the rules. They come with the build and are read again in the browser, so one closed in the
+hub goes without a deploy. An id the page doesn't know marks nothing.
+
+**For programs**: `/api/support/v1/support.json` (`src/lib/supportApi.js`), the same answers worked out: per game and device whether the
+companion reads it, and a letter per feature in `features`' order (`answers` in the file says what each means). Fields are only
+added; anything else is a v2. The hub offers its ids when a bug is published.
+
 ## ROM check
 
 The What works page's ROM check (`src/components/RomCheck.astro`, `/compatibility/#rom-check`) reads a dropped ROM (or the ROM inside a `.zip`) **in the browser** —
@@ -177,7 +186,7 @@ them on its periodic full read. Test the rules locally with
 ## Known issues and roadmap
 
 `/known-issues/` and `/roadmap/` show the entries the maintainer publishes from the project hub, read from its public
-board (`https://lidor-project-hub.web.app/api/public/v1/pokedaisy/board.json`: public titles and notes only, never names,
+board (`https://lidor-project-hub.web.app/api/public/v1/pokedaisy/board.json`: public titles, notes and where a bug happens, never names,
 descriptions or contacts). `src/lib/board.js` places them (by each entry's `page` and `column`; bugs on the known issues
 and features, games and requests on the roadmap when a board has no such fields) and draws them; the build fetches the
 board for the static pages and each page fetches it again in the browser, redrawing when it changed, so a publish shows

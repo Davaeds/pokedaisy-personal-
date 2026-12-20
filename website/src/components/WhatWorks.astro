@@ -6,10 +6,14 @@ import Pixel from './Pixel.astro';
 import { trFor, langOfPath } from '../i18n/index.js';
 import { getSupport } from '../lib/supportData.js';
 import { inLanguage } from '../lib/support.js';
+import { BOARD_URL, taggedIssues } from '../lib/board.js';
+import { getBoard } from '../lib/boardFetch.js';
 
 const tr = trFor(Astro.url);
 const lang = langOfPath(Astro.url.pathname);
 const model = inLanguage(await getSupport(), tr);
+// The known issues the hub says are about a device, a feature or a game: from the build, then read again in the browser.
+const { board, live } = await getBoard();
 const systems = model.systems;
 // The short names the chips use, the longer ones in the table.
 const SHORT: Record<string, string> = { gb: tr('GAME BOY'), gba: 'GBA', ds: 'DS', '3ds': '3DS' };
@@ -20,7 +24,7 @@ const optgroups = systems.flatMap((s: { id: string }) => [[true, tr('official ga
 const words = {
   any: tr('Which device plays what'),
   short: SHORT,
-  manual: tr('In the manual'),
+  known: tr('Known issues'), knownAll: tr('KNOWN ISSUES'),
   works: tr('WORKS'), partly: tr('WORKS IN PART'), beta: tr('ONLY IN THE BETA'), varies: tr('MAY WORK'),
   lacks: tr('NOT ON THIS DEVICE YET'), needs: tr('NEEDS THE COMPANION'), never: tr('NOT IN THIS GAME'),
   variesSay: tr('These work in many games of this kind, not in all of them. The manual says which.'),
@@ -59,7 +63,7 @@ const words = {
 const plays = (d: { plays: Record<string, string>; beta: boolean }, s: string) => (!d.plays[s] ? 'n' : d.beta || d.plays[s] === 'b' ? 'b' : 'y');
 const CELL: Record<string, [string, string]> = { y: ['yes', tr('works')], n: ['no', tr('not yet')] };
 ---
-<div class="works" data-works data-lang={lang} data-home={tr.path('/')} data-feedback={tr.path('/feedback/#bug')} data-find={tr('Find a feature')}>
+<div class="works" data-works data-lang={lang} data-home={tr.path('/')} data-feedback={tr.path('/feedback/#bug')} data-find={tr('Find a feature')} data-api={live ? BOARD_URL : undefined}>
   <form class="picker f-cardShadow" data-picker>
     <label class="pick">
       <span class="pick-label">{tr('MY DEVICE')}</span>
@@ -116,6 +120,7 @@ const CELL: Record<string, [string, string]> = { y: ['yes', tr('works')], n: ['n
     <Pixel name="yes" scale={0.667} /><Pixel name="part" scale={0.667} /><Pixel name="no" scale={0.667} />
   </template>
   <script type="application/json" data-model set:html={JSON.stringify(model).replace(/</g, '\\u003c')}></script>
+  <script type="application/json" data-issues set:html={JSON.stringify(taggedIssues(board)).replace(/</g, '\\u003c')}></script>
   <script type="application/json" data-words set:html={JSON.stringify(words).replace(/</g, '\\u003c')}></script>
 </div>
 
@@ -175,6 +180,9 @@ const CELL: Record<string, [string, string]> = { y: ['yes', tr('works')], n: ['n
   .works .item a:hover { color: var(--red); text-decoration: underline; text-underline-offset: 3px; }
   .works .item .mini { margin-left: 2px; }
   .works .item .gap { width: 17px; }
+  .works .issue { flex: none; text-decoration: none; color: #fff; background: var(--red); cursor: help; }
+  .works .known { display: flex; align-items: baseline; gap: 8px; }
+  .works .known .issue { margin: 0; }
 
   /* The i beside a name, and the one tip they share (on the body: nothing cuts it off). */
   .works .info {
@@ -243,11 +251,13 @@ const CELL: Record<string, [string, string]> = { y: ['yes', tr('works')], n: ['n
 
 <script>
   import { answer, onDevice, ofDevice, plays, worksOn } from '../lib/support.js';
+  import { issuesFor, normalizeBoard, taggedIssues } from '../lib/board.js';
   import { fill } from '../i18n/fill.js';
 
   const root = document.querySelector<HTMLElement>('[data-works]')!;
   const read = (name: string) => JSON.parse(root.querySelector(`[data-${name}]`)!.textContent!);
   const model = read('model'), t = read('words');
+  let issues: any[] = read('issues');
   const icons = root.querySelector<HTMLTemplateElement>('[data-icons]')!.content.children;
   const on = root.querySelector<HTMLSelectElement>('[data-on]')!;
   const game = root.querySelector<HTMLSelectElement>('[data-game]')!;
@@ -297,15 +307,27 @@ const CELL: Record<string, [string, string]> = { y: ['yes', tr('works')], n: ['n
     b.setAttribute('aria-describedby', 'ww-tip');
     return b;
   };
+  const said = (i: any) => `${t.known}: ${i.title}`;
+  /** A known issue's mark, to its card on the known issues page. */
+  const issueMark = (i: any) => Object.assign(link(`${root.dataset.home}known-issues/#e-${i.id}`, 'chip f-pillRed mini issue', '!'), { title: said(i), ariaLabel: said(i) });
+  /** The issues about no feature in particular, a line each. */
+  const issueLines = (at: any) => issuesFor(issues, at)
+    // No device picked: a device's own troubles aren't this game's; one that's about both says which device.
+    .filter((i: any) => at.device || !i.about.devices.length || i.about.games.length)
+    .map((i: any) => {
+      const on = at.device ? [] : model.devices.filter((d: any) => i.about.devices.includes(d.id)).map((d: any) => d.name);
+      return el('p', 'known', issueMark(i), link(`${root.dataset.home}known-issues/#e-${i.id}`, '', i.title + (on.length ? ` (${on.join(', ')})` : '')));
+    });
   const name = (f: any, cls = '') => link(manual(f.manual), cls, f.label);
   const words = (f: any) => `${f.label} ${f.says} ${f.id}`.toLowerCase();
   const phone = matchMedia('(max-width: 640px)');
   /** Features by what they're for, the groups side by side. On a phone each group folds ([fold]), the first one open. */
-  const groups = (items: Item[], fold = false) => el('div', 'cols', ...model.groups
+  const groups = (items: Item[], fold = false, at: any = null) => el('div', 'cols', ...model.groups
     .map((g: any) => [g, items.filter((i) => i.f.group === g.id)]).filter(([, mine]: any) => mine.length)
     .map(([g, mine]: any, n: number) => {
       const box = el('details', 'grp', el('summary', 'grp-name', g.name, el('span', 'n', String(mine.length))), el('ul', 'items', ...mine.map(({ f, s, where, lines = [] }: Item) => {
-        const li = el('li', 'item', s && (s === 'b' ? el('span', 'gap') : icon(s)), name(f), info(f, [where, ...lines]), s === 'b' && pill('f-pillYellow', 'BETA'));
+        const known = at ? issuesFor(issues, { ...at, feature: f.id }) : [];
+        const li = el('li', 'item', s && (s === 'b' ? el('span', 'gap') : icon(s)), name(f), info(f, [where, ...lines, ...known.map(said)]), s === 'b' && pill('f-pillYellow', 'BETA'), ...known.map(issueMark));
         li.dataset.q = words(f);
         li.dataset.tipRow = '';
         return li;
@@ -314,12 +336,14 @@ const CELL: Record<string, [string, string]> = { y: ['yes', tr('works')], n: ['n
       return box;
     }));
   /** What a device has: one window, how many of each kind over it, the search beside them. */
-  const main = (items: Item[]) => {
+  const main = (items: Item[], at: any) => {
+    const known = new Set(items.flatMap((i) => issuesFor(issues, { ...at, feature: i.f.id }))).size;
     const count = (s: string) => items.filter((i) => i.s === s).length;
     const [input, none] = find();
     return el('div', 'panel f-cardShadow', el('div', 'panel-head',
       ...[['y', t.works], ['p', t.partly], ['b', t.beta]].filter(([s]) => count(s)).map(([s, text]) =>
-        el('span', 'kind', s === 'b' ? pill('f-pillYellow', 'BETA') : icon(s), text, el('span', 'n', String(count(s))))), input), groups(items, true), none);
+        el('span', 'kind', s === 'b' ? pill('f-pillYellow', 'BETA') : icon(s), text, el('span', 'n', String(count(s))))),
+      known > 0 && el('span', 'kind', pill('f-pillRed', '!'), t.knownAll, el('span', 'n', String(known))), input), groups(items, true, at), none);
   };
   /** What isn't there: closed until asked for. */
   const fold = (title: string, items: Item[], say?: string) => (!items.length ? null
@@ -369,9 +393,9 @@ const CELL: Record<string, [string, string]> = { y: ['yes', tr('works')], n: ['n
     const item = ([f, systems, , note]: any): Item => ({ f, where: systems && fill(t.forSystems, { systems: list.format(systems.map((s: string) => t.short[s])) }), lines: [note] });
     return el('div', 'answer',
       head(d, d.name, d.preview && pill('f-pillGrey', t.preview), d.beta && betaMark('chip f-pillYellow mini', t.betaOnly, d)),
-      el('div', 'said', el('p', 'first', d.says), betaLine(d) && el('p', '', betaLine(d)), d.note && el('p', '', d.note)),
+      el('div', 'said', el('p', 'first', d.says), betaLine(d) && el('p', '', betaLine(d)), d.note && el('p', '', d.note), ...issueLines({ device: d.id, game: null })),
       el('div', 'chips', t.plays, ...Object.keys(d.plays).map((s) => el('span', 'chip f-chip', systemName(s), !d.beta && d.plays[s] === 'b' && ' BETA'))),
-      main(has.map((h: any) => ({ ...item(h), s: h[2] }))),
+      main(has.map((h: any) => ({ ...item(h), s: h[2] })), { device: d.id, game: null }),
       fold(t.lacks, lacks.map(([f, ds]: any) => ({ f, where: ds.length ? fill(t.worksOn, { devices: devices(ds) }) : null }))),
       el('p', 'small muted', t.pickGame));
   };
@@ -400,8 +424,8 @@ const CELL: Record<string, [string, string]> = { y: ['yes', tr('works')], n: ['n
         state === 'versions' && l.basic.length > 0 && el('p', '', fill(t.versionsBasic, { versions: versions(l.basic) })),
         state === 'versions' && l.unchecked.length > 0 && el('p', '', fill(t.versionsUnchecked, { versions: versions(l.unchecked) })),
         ask && el('p', '', link(root.dataset.feedback!, '', t.tell)),
-        betaLine(d, g.system) && el('p', '', betaLine(d, g.system)), d.note && g.system === 'ds' && el('p', 'muted', d.note)),
-      main(['y', 'p', 'b'].flatMap((s) => items(sorted[s]).map((i) => ({ ...i, s })))),
+        betaLine(d, g.system) && el('p', '', betaLine(d, g.system)), d.note && g.system === 'ds' && el('p', 'muted', d.note), ...issueLines({ device: d.id, game: g.slug, system: g.system })),
+      main(['y', 'p', 'b'].flatMap((s) => items(sorted[s]).map((i) => ({ ...i, s }))), { device: d.id, game: g.slug, system: g.system }),
       fold(t.varies, items(sorted.v), t.variesSay), fold(t.lacks, items(sorted.device)),
       fold(t.needs, items(sorted.limit), t.needsSay), fold(t.never, items(sorted.game), t.neverSay));
   };
@@ -444,7 +468,8 @@ const CELL: Record<string, [string, string]> = { y: ['yes', tr('works')], n: ['n
         const row = el('tr', 'feat', Object.assign(el('th', '', name(f, 'f-link'), info(f)), { scope: 'row' }),
           ...cells.map((a: any, i: number) => {
             const mark = a.state === 'b' ? betaMark('chip f-pillYellow mini', 'BETA', ds[i]) : a.state === 'v' ? Object.assign(el('span', 'maybe', '?'), { title: t.state.v }) : icon(a.state);
-            const td = el('td', '', mark);
+            const known = a.state === 'n' ? [] : issuesFor(issues, { feature: f.id, device: ds[i].id, game: g.slug, system: g.system });
+            const td = el('td', '', mark, ...known.map(issueMark));
             const why = a.note ?? (a.beta ? t.beta : undefined) ?? (a.versions && fill(t.inVersions, { versions: versions(a.versions) }));
             if (why && a.state !== 'n') td.title = why;
             return td;
@@ -463,7 +488,7 @@ const CELL: Record<string, [string, string]> = { y: ['yes', tr('works')], n: ['n
         limited.length > 0 && g.limit.state !== 'all' && el('p', '', `${devices(limited)}: ${g.limit.state === 'langs' ? fill(t.langs, { languages: list.format(g.limit.langs.map((c: string) => language.of(c)!)) }) : t[g.limit.state]}`),
         ...(g.limit?.state === 'versions' ? [[g.limit.basic, t.versionsBasic], [g.limit.unchecked, t.versionsUnchecked]].filter(([v]) => v.length)
           .map(([v, text]) => el('p', '', `${devices(ds.filter((d: any) => g.limit.devices.includes(d.id)))}: ${fill(text, { versions: versions(v) })}`)) : []),
-        el('p', 'muted', t.pickDevice)),
+        ...issueLines({ game: g.slug, system: g.system }), el('p', 'muted', t.pickDevice)),
       Object.assign(el('div', 'scroll f-cardShadow', table), { tabIndex: 0 }), none, fold(t.never, never, t.neverSay));
   };
 
@@ -542,6 +567,15 @@ const CELL: Record<string, [string, string]> = { y: ['yes', tr('works')], n: ['n
     picked();
     root.scrollIntoView({ block: 'start' });
   });
+  // The issues as they are now: one closed in the hub goes without a new build. A failed read keeps the build's.
+  if (root.dataset.api) {
+    fetch(root.dataset.api, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : r.status === 404 ? { entries: [] } : null)).then((json) => {
+      const now = json && taggedIssues(normalizeBoard(json));
+      if (!now || JSON.stringify(now) === JSON.stringify(issues)) return;
+      issues = now;
+      draw();
+    }).catch(() => {});
+  }
   // The ROM check hands over the game it found; its button also comes back up here ([show]).
   addEventListener('pd:game', (e) => {
     const { slug, show } = (e as CustomEvent<{ slug: string; show?: boolean }>).detail;

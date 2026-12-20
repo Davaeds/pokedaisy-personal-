@@ -163,6 +163,8 @@ ROM_FEATURES) and writes `website/src/data/support.json` (the site's What works 
 Each feature also says how it depends on the game (`needs` / `tab` / `column`, or its own `games` / `some` / `without` lists with `others`),
 so a game that gains one of the listed ones goes on its list. A new or changed line of it is site text: its eight translations in
 `website/src/i18n/`. `support/README.md` has the format. Read it, not the manual, to learn what a host has; a blocked game never goes in it.
+`scripts/support_changes.py <version>` lists what a release changed (the start of its notes), `/api/support/v1/support.json` is the same table for
+programs, and a bug published in the hub with where it happens (`public_about`) is marked beside its answers until it's closed.
 
 ## NEW tags on new features
 

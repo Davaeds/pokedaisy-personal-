@@ -22,6 +22,12 @@ Which device has which feature, in two files, checked against the code. A game's
 | add a device | a `[device]` with the release it came in (`since`), and its DOWNLOAD card |
 | change any `label`, `says`, `note` or name | its text in `website/src/i18n/*.json`: `npm test` in `website/` lists what's missing |
 
+A bug changes nothing here. Published in the project hub with where it happens (`device:windows`, `feature:save-states`, `system:ds`,
+`game:unbound`), it's marked beside those answers on the site until it's closed (`website/README.md`'s "What works").
+
+`python3 scripts/support_changes.py 1.7.3` lists what a version brought to each device, its new games and what the old ones gained:
+the start of its release notes. `--since v1.7.3-beta.1` lists only what changed since a tag.
+
 How a feature depends on the game, exactly one of:
 
 - `needs = "nothing"`: works in any game. `needs = "companion"`: in every game the companion reads.
