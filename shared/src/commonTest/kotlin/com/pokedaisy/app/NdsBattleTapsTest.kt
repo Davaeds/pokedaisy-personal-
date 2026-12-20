@@ -257,8 +257,21 @@ class NdsBattleTapsTest {
     }
 
     @Test
+    fun blacksTargetsAreItsOwnPlaces() {
+        for (code in listOf("IRBO", "IRDO", "IMWE")) {
+            frames.clear()
+            taps.layout = NdsBattleTaps.layoutFor(code)
+            taps.onState(BATTLE_INPUT_TARGET_SELECT)
+            for (box in 0..3) { taps.selectTarget(box); run(20) }
+            taps.back()
+            run(20)
+            assertEquals(listOf(63 to 45, 191 to 45, 63 to 92, 191 to 92, 230 to 175), presses(), code)
+        }
+    }
+
+    @Test
     fun noTargetsWhereTheyArentMapped() {
-        taps.layout = NdsBattleTaps.layoutFor("IRBO")
+        taps.layout = NdsBattleTaps.GEN4
         taps.onState(BATTLE_INPUT_TARGET_SELECT)
         taps.selectTarget(0)
         run(20)

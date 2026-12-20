@@ -47,37 +47,43 @@ internal fun TargetPicker(
     battleInput: BattleInput?,
     busy: Boolean,
     showHints: Boolean,
+    /** Over BATTLE STYLE GEN 5's dark screen: the words over the boxes are light, as in DARK MODE. */
+    onDark: Boolean = false,
 ) {
     CompanionBackHandler(enabled = battleInput != null && !busy) { battleInput?.back() }
     val tight = TextStyle(fontFamily = pixelFontFamily())
+    val lightWords = onDark || com.pokedaisy.app.companion.ui.theme.DarkMode.on
+    fun monAt(box: Int): MonView? = when (box) {
+        TARGET_FOE_LEFT -> foes.getOrNull(1)
+        TARGET_FOE_RIGHT -> foes.getOrNull(0)
+        TARGET_PLAYER_LEFT -> players.getOrNull(0)
+        else -> players.getOrNull(1)
+    }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Which move is asking, and whether one tap takes every lit Pokémon.
         Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
             if (move != null) {
                 TypeBadge(move.type, fontSize = 16.sp)
                 Spacer(Modifier.width(8.dp))
-                FittedText(move.name, AppColors.text, tight, maxSize = 30, minSize = 18, modifier = Modifier.weight(1f, fill = false))
+                FittedText(move.name, if (lightWords) Color.White else AppColors.text, tight, maxSize = 30, minSize = 18, modifier = Modifier.weight(1f, fill = false))
                 Spacer(Modifier.width(12.dp))
             }
             FittedText(
                 if (target.together) tr("HITS ALL LIT") else tr("PICK A TARGET"),
-                AppColors.muted, tight, maxSize = 24, minSize = 14, modifier = Modifier.weight(1f),
+                if (lightWords) Color(0xFFC8C8D0) else AppColors.muted, tight, maxSize = 24, minSize = 14, modifier = Modifier.weight(1f),
             )
         }
         for (row in listOf(listOf(TARGET_FOE_LEFT, TARGET_FOE_RIGHT), listOf(TARGET_PLAYER_LEFT, TARGET_PLAYER_RIGHT))) {
             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (box in row) {
-                    val mon = when (box) {
-                        TARGET_FOE_LEFT -> foes.getOrNull(1)
-                        TARGET_FOE_RIGHT -> foes.getOrNull(0)
-                        TARGET_PLAYER_LEFT -> players.getOrNull(0)
-                        else -> players.getOrNull(1)
-                    }
+                    val mon = monAt(box)
                     val foe = box == TARGET_FOE_LEFT || box == TARGET_FOE_RIGHT
-                    val lit = box in target.boxes && mon != null
+                    // (A fainted one's box is dark in the game, whatever the move reaches.)
+                    val lit = box in target.boxes && mon != null && mon.hp > 0
+                    val first = lit && target.boxes.none { it < box && (monAt(it)?.hp ?: 0) > 0 }
                     PlatinumButton(
                         fill = if (foe) FightRed else TargetLilac, frame = if (foe) FightRedDark else TargetLilacDark,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        modifier = Modifier.focusStart(first).weight(1f).fillMaxHeight(),
                         enabled = lit && battleInput != null && !busy, pressesGame = true, battleButton = true,
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                         onClick = { battleInput?.selectTarget(box) },

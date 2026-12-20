@@ -747,7 +747,7 @@ object PokeDaisyHost {
                 taps = g.ndsTaps,
                 audioSilent = { g.audioSilent },
                 snapshot = { telemetry.snapshot.value },
-                targetScreen = telemetry::targetScreen,
+                readTargetScreen = telemetry::targetScreen,
                 closeCompanionWindow = { onMain { if (screen?.state?.side?.windowOpen == true) screen?.state?.hide() } },
             )
         } else battle

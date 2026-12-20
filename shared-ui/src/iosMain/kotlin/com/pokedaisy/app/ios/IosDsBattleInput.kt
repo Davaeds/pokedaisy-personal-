@@ -41,7 +41,7 @@ internal fun createIosDsBattleInput(
     taps: NdsBattleTaps,
     audioSilent: () -> Boolean,
     snapshot: () -> SnapshotView,
-    targetScreen: () -> com.pokedaisy.app.companion.data.TargetScreen? = { null },
+    readTargetScreen: () -> com.pokedaisy.app.companion.data.TargetScreen? = { null },
     closeCompanionWindow: () -> Unit,
     reader: MemoryReader = InProcessReader,
 ): BattleInput = object : BattleInput {
@@ -68,7 +68,7 @@ internal fun createIosDsBattleInput(
     }
 
     override val doubles: Boolean get() = taps.layout.targets != null
-    override val targetScreen get() = if (doubles) targetScreen() else null
+    override val targetScreen: com.pokedaisy.app.companion.data.TargetScreen? get() = if (doubles) readTargetScreen() else null
 
     override fun selectTarget(box: Int) {
         closeCompanionWindow()
