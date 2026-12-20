@@ -840,6 +840,7 @@ class EmulatorEngine(
     }
 
     fun start(rom: File, save: File, resume: File?): Unit = synchronized(coreLock) {
+        input.setPressTicks(PressKeeper.MIN_TICKS, PressKeeper.GAP_TICKS)   // a 3DS game before this one read faster
         if (running) return
         // A loop that outlived stop()'s join (stuck in an audio write, a slow disk)
         // still owns the native core: a second loop's pkInit would free it under it.
@@ -1604,7 +1605,7 @@ class EmulatorEngine(
             }
             // TURBO A / B: pressed 2 frames, released 2, in game frames - so FF mashes faster too.
             val reset = if (softResetFrames > 0) { softResetFrames--; if (nds) DS_SOFT_RESET_KEYS else SOFT_RESET_KEYS } else 0
-            var keys = input.mask or reset or input.tapMask() or (if ((frame++ / 2) % 2 == 0L) input.turboMask else 0)
+            var keys = input.frameMask() or reset or input.tapMask() or (if ((frame++ / 2) % 2 == 0L) input.turboMask else 0)
             // SHINY HUNT: the game's own soft reset buttons wait over a shiny too, like SOFT RESET's.
             val resetKeys = if (nds) DS_SOFT_RESET_KEYS else SOFT_RESET_KEYS
             if (reset == 0 && keys and resetKeys == resetKeys) {

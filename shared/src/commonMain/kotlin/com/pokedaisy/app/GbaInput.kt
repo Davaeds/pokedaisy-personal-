@@ -14,6 +14,8 @@ import kotlin.math.abs
  */
 class GbaInput : Hotkeys.GameKeys, ScriptInput {
     private val lock = SynchronizedObject()
+    /** The player's presses as the game reads them ([frameMask]): none too short to be seen. */
+    private val presses = PressKeeper()
     @Volatile
     var mask: Int = 0
         private set
@@ -110,6 +112,17 @@ class GbaInput : Hotkeys.GameKeys, ScriptInput {
         return if (scriptExclusive) 0 else bits
     }
 
+    /**
+     * [mask] for this frame, the engine's once a game frame: the player's presses last long enough to be read
+     * ([PressKeeper]); a script's and [setPress]'s are exact already.
+     */
+    fun frameMask(): Int = synchronized(lock) {
+        if (scriptExclusive) scriptBits or pressBits else presses.tick() or scriptBits or pressBits
+    }
+
+    /** How many [frameMask] reads a press lasts at least, and the gap between two (a 3DS game's are read every 4 ms). */
+    fun setPressTicks(min: Int, gap: Int) = synchronized(lock) { presses.minTicks = min; presses.gapTicks = gap }
+
     /** Lets go of every key the player holds (not a script's): the companion's window took the buttons, or a rebind
      *  the keys' releases. */
     fun releaseAll() {
@@ -127,6 +140,7 @@ class GbaInput : Hotkeys.GameKeys, ScriptInput {
         touchStickX = 0f
         touchStickY = 0f
         recompute()
+        synchronized(lock) { presses.clear() }
     }
 
     /** The TURBO A / B buttons held (keys or the touch controls'), which the engine presses every other 2 frames;
@@ -186,6 +200,7 @@ class GbaInput : Hotkeys.GameKeys, ScriptInput {
     private fun recompute() = synchronized(lock) {
         val held = buttonBits or hatBits or touchBits
         latchedHeld = held and turboLatch
+        if (scriptExclusive) presses.clear() else presses.held(held and turboLatch.inv())
         mask = (if (scriptExclusive) scriptBits else (held and turboLatch.inv()) or scriptBits) or pressBits
     }
 
