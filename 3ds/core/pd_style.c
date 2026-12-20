@@ -323,8 +323,7 @@ static bool season_window(int season, int y, int m, int d) {
             start = day_number(y, 10, 17); end = day_number(y, 11, 3);
             break;
         case SEASON_CHRISTMAS:
-            if (yy != y) continue;
-            start = day_number(y, 12, 1); end = day_number(y, 12, 27);
+            start = day_number(yy, 12, 1); end = day_number(yy + 1, 1, 3);
             break;
         case SEASON_NEW_YEAR:
             start = day_number(yy - 1, 12, 28); end = day_number(yy, 1, 4);
@@ -350,6 +349,8 @@ int pd_theme_season_key(const struct pd_theme* t, time_t now) {
     int year = local.tm_year + 1900;
     // December's New Year window is the next year's celebration.
     if (season == SEASON_NEW_YEAR && local.tm_mon == 11) year++;
+    // January's Christmas days still belong to the year before.
+    if (season == SEASON_CHRISTMAS && local.tm_mon == 0) year--;
     return year * 10 + season + 1;
 }
 

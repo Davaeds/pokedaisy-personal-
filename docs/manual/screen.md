@@ -352,7 +352,7 @@ A few themes show up only around a holiday, from a few days before it to a few d
 
 When one of them arrives, the library tells you once with a small window. `TRY IT` puts it on right away; `NO THANKS` leaves your theme alone, and the holiday theme stays in the `THEME` list until its dates are over. When they end, the app goes back to the theme you had before.
 
-The dates follow your device's calendar. If two holidays overlap (`LUNAR NEW YEAR` and `VALENTINE'S DAY` sometimes do), you get one window for each.
+The dates follow your device's calendar. `CHRISTMAS` stays through January 3. If two holidays overlap (`CHRISTMAS` and `NEW YEAR` do, `LUNAR NEW YEAR` and `VALENTINE'S DAY` sometimes do), you get one window for each.
 
 ![The window for a holiday theme: its picture, its name, the last day it's available, NO THANKS and TRY IT](shots/library-seasonal-popup.png)
 
