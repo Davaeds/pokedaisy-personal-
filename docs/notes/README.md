@@ -34,7 +34,7 @@ Per-game data lives in `gamedata/`
 
 This machine, headless captures, tests, renders, cross-platform checks.
 
-Local setup on this machine; Headless captures; Testing: what each command covers; UI work; Look at every UI change before calling it done; Cross-platform changes (Android, iOS, ui-preview, CI)
+Local setup on this machine; Headless captures; Testing: what each command covers; UI work; Look at every UI change before calling it done; Cross-platform changes (Android, iOS, ui-preview, CI); 3DS headless: any place and any weather in Omega Ruby / Alpha Sapphire
 
 ## [port-3ds.md](port-3ds.md)
 

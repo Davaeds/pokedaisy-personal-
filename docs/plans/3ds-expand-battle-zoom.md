@@ -24,6 +24,12 @@ moved in clip space by its kind:
   its size and place in the middle once the app shows the top screen `widen` times wider. A 2D corner on the screen's very
   edge stays there, so fades and full-screen backdrops still fill the wide screen.
 
+- **A film over the camera** (both cores, `PicaCore::IsFilmOverCamera`): left as it is. Omega Ruby / Alpha Sapphire's
+  weather (ash, sandstorm, rain, fog, sun, clouds) lays 24 or 96 vertices in front of the camera, all at w 44.8, without a
+  depth test, 1.1 times the console's screen and no more. It has perspective, so it was squeezed with the scene and ended
+  before the wide screen's sides. Told by shading its vertices: 6 to 512 of them, no depth test, one w (not 1), and over
+  0.98 of the viewport both ways. The scene's draws drop out at their second vertex.
+
 The top screen's draws are told by the **viewport** (240 x 400: the 3DS framebuffer is upright, so the screen's width is
 clip y), not the colour buffer, which Pokemon X allocates at 256 x 512 for both screens. Other viewports (the bottom
 screen's 240 x 320, Moon's 128 x 128 offscreen pass) are left alone. The scales are a uniform (`VSUniformData.pk_wide`),
