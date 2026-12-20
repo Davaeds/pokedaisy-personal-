@@ -119,6 +119,8 @@ Anything partly right stays off: say what was left out and why.
   note when a column needs one. Every column gets a cell: `gen_support.py` fails on a short row.
 - **support/platforms.toml**: a GBA or Game Boy game the C cores don't read yet (`3ds/core/pd_game.c`, so computers,
   the Switch, the 3DS and the Vita) goes in a `[[limit]]`: `none`, `basic` or `unchecked`. `make gen-check` says when.
+- **support/features.toml**: the features that list their games by name (`games` / `some` / `without`: MISSIONS, SAVE EDITOR, ...):
+  add this one where it has them. Then `python3 scripts/gen_support.py`. No check can tell a missing name here.
 - **docs/manual/supported-games.md**: the manual's rules apply. Plain, second person, **no em / en dashes or spaced
   hyphens, no real Pokémon / move / item names** (name the game only).
 - **docs/DEVELOPMENT.md**: a "Supported ROMs" row and, if the mapping had surprises, a section in the siblings' style.

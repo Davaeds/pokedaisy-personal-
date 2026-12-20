@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gameOfTitle, answer, onDevice, ofDevice, plays, worksOn, slugOf } from '../src/lib/support.js';
 import { supportModel } from '../src/lib/supportModel.js';
+import { supportApi, ANSWERS, COMPANION } from '../src/lib/supportApi.js';
 import { gamesOf } from '../src/lib/gameRows.js';
 import { loadRomFeatures } from '../src/lib/romFeatures.js';
 
@@ -100,4 +101,23 @@ test('a game blocked at its maker\'s request is nowhere in it', () => {
   const blocked = [...doc.matchAll(/^\|\s*([^|]+?)\s*\(blocked/gm)].map((m) => m[1]);
   assert.ok(blocked.length);
   for (const name of blocked) assert.ok(!JSON.stringify(all).includes(name), 'a blocked game is on the page');
+});
+
+test('the API has an answer per feature for every game on every device that plays it', () => {
+  const api = supportApi(during, { site: 'https://pokedaisy.com', released: '1.7.1', beta: '1.7.2-beta.4' });
+  const at = (id) => api.features.findIndex((f) => f.id === id);
+  const on = (game, device) => api.games.find((g) => g.id === game).on[device];
+  for (const g of api.games) {
+    for (const [device, a] of Object.entries(g.on)) {
+      assert.equal(a.features.length, api.features.length, `${g.id} on ${device}`);
+      assert.ok([...a.features].every((c) => c in ANSWERS) && a.companion in COMPANION, `${g.id} on ${device}`);
+    }
+  }
+  assert.equal(on('unbound', 'windows').features[at('party')], 'y');
+  assert.equal(on('emerald', 'windows').features[at('hide-battle-menu')], 'n');
+  assert.equal(on('emerald', 'android').features[at('missions')], 'g');
+  assert.deepEqual([on('renegade-platinum', 'windows').companion, on('renegade-platinum', 'windows').features[at('party')]], ['none', 'c']);
+  assert.equal(on('platinum', 'vita'), undefined);
+  assert.equal(api.devices.find((d) => d.id === 'windows').url, 'https://pokedaisy.com/compatibility/?on=windows');
+  assert.ok(!/ghost gr[ae]y|recharged/i.test(JSON.stringify(api))); // never a game blocked at its maker's request
 });
