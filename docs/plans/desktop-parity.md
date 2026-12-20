@@ -390,6 +390,11 @@ asked for:
       and PureRed's RAM with their own names, pages and art. `make -C 3ds gb-check` holds every page and picture of each
       against the app's. Their rows in `pd_games_gen.c` were added alone from a fresh export: the German Gold, Silver and
       Crystal carts its other rows came from weren't there to export again.
+- [x] **Ambrosia 3.2.0 / 3.2.1 / 3.2.2** (2026-12-20, a player's report on an Old 3DS: NOT SUPPORTED): `pd_gb_ambrosia`, its own names, moves,
+      types, chart and places, its followers as party icons, the 2 x 3 party grid in battle (`partyGrid`, `gb_grid_key`), PC, FLY
+      and WILD (`gb_field.c`'s `cr_addrs`, a Crystal engine's addresses per game now). Played in `pd_sim` on every version's
+      saves: a move, two switches, RUN, the PC, FLY. Crystal Legacy's party icons came with it (two banks, a palette each:
+      they were drawn from the wrong bank). One new ROM's row: `gen_games.py --add <export of that ROM>`.
 - [x] **English Gold and Silver's GUIDE** (2026-12-16): HERE, NEXT BOSS and the gifts and items from GuideGoldSilverGen.kt
       (`tools/gen_guide.py`), every wild list as the app's (`gb-check`), the save's side on both fixtures (`test-gbguide`).
 - [x] **WHICH GAME IS THIS? / PLAYS AS, the picker** (2026-12-13), GBA core: an unknown build of a Gen 3 game (a big

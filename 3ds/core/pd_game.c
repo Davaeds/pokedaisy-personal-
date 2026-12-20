@@ -316,7 +316,7 @@ void pd_game_detect(struct pd_game* g, const uint8_t* header, size_t romSize) {
 // Game Boy games: a config with the Gen 3 fields empty, the reader's addresses (pd_gb.c) and the game's own names.
 extern const struct pd_text pd_text_gb_yellow, pd_text_gb_yellow_de, pd_text_gb_yellow_fr, pd_text_gb_yellow_it,
     pd_text_gb_yellow_es, pd_text_gb_yellow_legacy, pd_text_gb_brown, pd_text_gb_brown_v601, pd_text_gb_shin_red, pd_text_gb_pure_rgb, pd_text_gb_crystal, pd_text_gb_gold_silver, pd_text_gb_crystal_de, pd_text_gb_gold_silver_de,
-    pd_text_gb_crystal_clear, pd_text_gb_prism, pd_text_gb_polished, pd_text_gb_polished_faithful;
+    pd_text_gb_crystal_clear, pd_text_gb_prism, pd_text_gb_ambrosia, pd_text_gb_polished, pd_text_gb_polished_faithful;
 #define PD_GB_BAG { PD_POCKET_ITEMS, PD_POCKET_BALLS, PD_POCKET_TMHM, PD_POCKET_BERRIES, PD_POCKET_KEY }
 #define PD_GB_CONFIG(NAME, GB, TEXT) \
     static const struct pd_config PD_GB_CONFIG_##NAME = { .text = &pd_text_##TEXT, .gb = &GB, .bagOrder = PD_GB_BAG, .bagCount = 5 };
@@ -348,7 +348,8 @@ PD_GB_CONFIG(CRYSTAL_CLEAR, pd_gb_crystal_clear, gb_crystal_clear)
 PD_GB_CONFIG(PRISM, pd_gb_prism, gb_prism)
 PD_GB_CONFIG(YUME_BLUE, pd_gb_yume_blue, gb_yellow)
 PD_GB_CONFIG(CRYSTAL_LEGACY, pd_gb_crystal_legacy, gb_crystal)
-PD_GB_CONFIG(AMBROSIA, pd_gb_ambrosia, gb_crystal)
+PD_GB_CONFIG(AMBROSIA, pd_gb_ambrosia, gb_ambrosia)
+PD_GB_CONFIG(AMBROSIA_1_9, pd_gb_ambrosia_1_9, gb_crystal)
 PD_GB_CONFIG(POLISHED, pd_gb_polished, gb_polished)
 PD_GB_CONFIG(POLISHED_FAITHFUL, pd_gb_polished, gb_polished_faithful)
 
@@ -381,7 +382,10 @@ struct gb_rom {
 static const struct gb_rom GB_ROMS[] = {
     {"65f409e0677cdb0cfefeb2f981136cc84ba45a1c", &PD_GB_CONFIG_YUME_BLUE, "Pokémon Yume Blue (unverified)"},
     {"74a6727e4406c35bc2d4f81347a5c5fdb8970663", &PD_GB_CONFIG_CRYSTAL_LEGACY, "Pokémon Crystal Legacy (unverified)"},
-    {"0d96cd8447788dd72392e4983df2115bf40e9315", &PD_GB_CONFIG_AMBROSIA, "Pokémon Ambrosia (unverified)"},
+    {"0d96cd8447788dd72392e4983df2115bf40e9315", &PD_GB_CONFIG_AMBROSIA_1_9, "Pokémon Ambrosia (unverified)"},
+    {"44a9b6063f2a18197d4aea662da3eab0612f3981", &PD_GB_CONFIG_AMBROSIA, "Pokémon Ambrosia"}, // v3.2.1
+    {"d4bec2e218b5f215e8be0cc026a730bc6dca56ba", &PD_GB_CONFIG_AMBROSIA, "Pokémon Ambrosia"}, // v3.2.0
+    {"2b66e7fab2d180f823ffc378bc854b1c51830fee", &PD_GB_CONFIG_AMBROSIA, "Pokémon Ambrosia"}, // v3.2.2
     {"ea9bcae617fdf159b045185467ae58b2e4a48b9a", &PD_GB_CONFIG_RED, "Pokémon Red"},
     {"d7037c83e1ae5b39bde3c30787637ba1d4c48ce2", &PD_GB_CONFIG_BLUE, "Pokémon Blue"},
     {"cc7d03262ebfaf2f06772c1a480c7d9d5f4a38e1", &PD_GB_CONFIG_YELLOW, "Pokémon Yellow"},

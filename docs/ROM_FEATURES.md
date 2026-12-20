@@ -29,7 +29,7 @@ change to any of the places listed under "Where it's decided" updates its rows h
 | Crystal (GBC) | DE (Kristall) | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶² ¹¹¹ ¹¹² ¹¹³ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | ✅ ⁵⁵ | — | — | ✅ ³⁶ | ◐ ¹¹⁰ |
 | Crystal (GBC) | FR / IT / ES (Version Cristal, Versione Cristallo, Edición Cristal) | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | ◐ ⁶² ¹¹¹ ¹¹² ¹¹³ | ✅ ¹³ | ✅ ⁵⁸ | n/a | n/a | ✅ ¹³ | ✅ ¹³ ⁷³ | ✅ ⁴⁸ | ◐ ⁵⁹ | ✅ ⁵⁵ | — | — | ✅ ³⁶ | ◐ ¹¹⁰ |
 | Crystal Legacy (GBC) | 1.3.1 | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | — | ✅ ¹³ | — | n/a | n/a | ✅ ¹³ | ✅ ¹³ | ✅ ⁴⁸ | n/a | — | — | — | — ³⁶ | — |
-| Ambrosia (GBC) | 3.2.0, 3.2.1 | ✅ ¹¹⁴ | ✅ | ✅ ¹ | ✅ ⁸ | — ¹¹⁴ | ✅ ¹¹⁴ | — | n/a | n/a | ✅ ¹¹⁴ | ✅ ¹¹⁴ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
+| Ambrosia (GBC) | 3.2.0, 3.2.1, 3.2.2 | ✅ ¹¹⁴ | ✅ | ✅ ¹ | ✅ ⁸ | — ¹¹⁴ | ✅ ¹¹⁴ | — | n/a | n/a | ✅ ¹¹⁴ | ✅ ¹¹⁴ | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Crystal Clear (GBC) | 2.5.11, 2.6.0 (4 builds) | ✅ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | — | — | — | n/a | n/a | n/a | n/a | ✅ ⁴⁸ | n/a | — | — | — | — ³⁶ | — |
 | Prism (GBC) | 0.95 build 254 | n/a | ✅ | ✅ ¹ | ✅ ⁸ | — | — | — | n/a | n/a | n/a | n/a | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
 | Polished Crystal (GBC) | 3.2.0 - 3.2.3 (16 builds) | ◐ ¹² | ✅ | ✅ ¹ | ✅ ⁸ | — | — | — | n/a | n/a | n/a | n/a | ✅ ¹⁶ | n/a | — | — | — | — ³⁶ | — |
@@ -2357,6 +2357,13 @@ Hacks that are not in the table have no DEX, CARD or GUIDE yet. The MAP tab draw
     Viridian City) through the queued scripts, 240 grass steps with the cooldown held against a battle within 48 without, the
     POKEMON switch, FIGHT + a move and RUN through the app's controller (`AmbrosiaLiveControlsTest`), STEADY's park and a
     27.73 s loop on ROUTE 1.
+    v3.2.2 (2026-12-20, `GEN2_AMBROSIA_V3_2_2`, `GB_AMBROSIA_V3_2_2_CRC`): no source to hand, so compared with 3.2.1's cart: every
+    RAM address the shared code names is the same, and of what is read only the type chart (0D:4AB0), the move descriptions
+    (0B:4F82) and bank 0's sound (PlayMusic 3C38, the park 2957) moved; names, types, moves, items, landmarks, maps, dex pages
+    and item texts are 3.2.1's, and it has five songs more. 3.2.1's save loads in it. Checked headless: EXPAND exact on 1,835 of
+    1,835 walking frames, the POKEMON switch, FIGHT + a move and RUN through the app's controller, the new songs' loops; PC and
+    FLY (to Violet City) in the 3DS app's simulator.
+    The 3DS app and the desktop cores read all three since 2026-12-20 (`pd_gb_ambrosia`, `linux/gb_field.c`'s `CR_ADDRS_AMBROSIA`).
 115. Generation 3 Evolved 1.1.6 (2026-12-15, `NATIVE_GEN3_EVOLVED_V1_1_6`): the same pokeemerald-expansion 1.16.3 FireRed
     build, rebuilt: every RAM global and ROM table moved (found by `EngineSites` and checked in dumps; its species, types and
     places are 1.0.22's, five new moves and two renamed items an overlay, `gen_expansion_tables.py`'s `diff_of`). No save of
