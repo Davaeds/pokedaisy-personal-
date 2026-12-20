@@ -2,7 +2,7 @@
 
 Status: steps 1 and 2 built 2026-12-20 (`support/`, `scripts/gen_support.py`; `support/README.md` is how it works now; the page:
 `website/README.md`'s "What works"). It goes out with the next release. Step 3 built the same day (the hub's part is in the
-project hub's repo). Step 4 too (`support/games/*.toml`). Step 5 open.
+project hub's repo). Step 4 too (`support/games/*.toml`). Step 5 as well (`Support.kt`).
 
 A player has one device and one game and asks "what works for me?". Today they can look up the game, never the device. This
 plan adds the device, gives all of it one source, and makes a change that skips it fail a check.

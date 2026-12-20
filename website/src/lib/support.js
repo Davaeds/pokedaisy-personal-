@@ -16,6 +16,7 @@ const TITLE_OF = {
   'Heart and Soul Legends (M8.1b)': 'Heart and Soul Legends', 'Heart and Soul Legends (M9.17f)': 'Heart and Soul Legends',
   'Ash Gray Fork Bug Fix': 'Ash Gray', 'Team Rocket Edition 2026 (ES)': 'Team Rocket Dragonsden',
   'Team Rocket Edition: Dragonsden Version': 'Team Rocket Dragonsden',
+  'Mystery Dungeon: Explorers of Darkness': 'Mystery Dungeon: Explorers of Time / Darkness',
   PureRed: 'PureRed / PureBlue / PureGreen', PureBlue: 'PureRed / PureBlue / PureGreen', PureGreen: 'PureRed / PureBlue / PureGreen',
 };
 // The official games' titles in their own languages, by what tells them apart.

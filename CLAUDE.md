@@ -160,10 +160,11 @@ ui-preview's `docsSearchCheck`); words people search for go in `docs/manual/syno
 host gets that build's version, a game the C cores can't read gets a `[[limit]]` in `platforms.toml`. `scripts/gen_support.py`
 checks them against the code (iOS's overrides, `host.*Supported`, the DS cores' `shell.has*`, SETTINGS' rows, `NewFeatures`,
 `support/games/`) and writes `website/src/data/support.json` (the site's What works page, `/compatibility/`: pick a device, a game or both;
-`website/README.md`'s "What works") and the manual's `what-works.md`, the lists of games (README, ROM_FEATURES, the manual: from `support/games/`), never by hand; `make gen-check` fails on a wrong or missing answer and says which line.
+`website/README.md`'s "What works") and the manual's `what-works.md`, the lists of games (README, ROM_FEATURES, the manual: from `support/games/`) and the app's
+`SupportGen.kt` (INFO > WHAT WORKS HERE and the reason under an N/A row: `Support.kt`, `withReasons`; `support.test.js` checks it against the website), never by hand; `make gen-check` fails on a wrong or missing answer and says which line.
 Each feature also says how it depends on the game (`needs` / `tab` / `column`, or its own `games` / `some` / `without` lists with `others`),
 so a game that gains one of the listed ones goes on its list. A new or changed line of it is site text: its eight translations in
-`website/src/i18n/`. `support/README.md` has the format. Read it, not the manual, to learn what a host has; a blocked game never goes in it.
+`website/src/i18n/`, and a feature's name in the app's `TrSupport.kt` too. `support/README.md` has the format. Read it, not the manual, to learn what a host has; a blocked game never goes in it.
 `scripts/support_changes.py <version>` lists what a release changed (the start of its notes), `/api/support/v1/support.json` is the same table for
 programs, and a bug published in the hub with where it happens (`public_about`) is marked beside its answers until it's closed.
 

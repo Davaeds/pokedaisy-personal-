@@ -1045,7 +1045,7 @@ class SettingsActivity : ComponentActivity() {
             (dsGpu && dsResOk).let { gpu ->
                 SettingRow(
                     tk("DS RESOLUTION"), if (gpu) com.pokedaisy.app.companion.ui.dsResolutionLabel(prefs.dsResolution) else tk("N/A"),
-                    enabled = gpu, subtitle = if (!dsResOk) dsUnavailable else null,
+                    enabled = gpu, subtitle = if (!dsResOk) dsUnavailable else if (!gpu) com.pokedaisy.app.companion.ui.NO_GPU else null,
                     labelBadge = com.pokedaisy.app.companion.NewFeatures.badge(com.pokedaisy.app.companion.NewFeatures.DS_RESOLUTION),
                 ) {
                     if (!gpu) return@SettingRow
@@ -1484,7 +1484,8 @@ class SettingsActivity : ComponentActivity() {
                 }
             },
             // OFF / xBRZ / xBR / SCALEFX, cycling too: smooths the game's edges before FILTER (the game only).
-            SettingRow(tk("SMOOTHING"), if (smoothingAvailable) prefs.smoothing.label else tk("N/A"), enabled = smoothingAvailable) {
+            SettingRow(tk("SMOOTHING"), if (smoothingAvailable) prefs.smoothing.label else tk("N/A"), enabled = smoothingAvailable,
+                subtitle = if (smoothingAvailable) null else com.pokedaisy.app.companion.ui.NO_GPU) {
                 if (smoothingAvailable) {
                     prefs.smoothing = prefs.smoothing.next()
                     revision++

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """What works where: support/, checked against the code, written as website/src/data/support.json, the lists of games
-(README, docs/ROM_FEATURES.md, the manual: support_games.py).
+(README, docs/ROM_FEATURES.md, the manual: support_games.py) and the app's own table (SupportGen.kt: INFO, N/A rows).
 
     python3 scripts/gen_support.py            # write them (after the checks)
     python3 scripts/gen_support.py --check    # fail on a wrong or stale answer (make gen-check, CI)
@@ -29,6 +29,7 @@ import support_games  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "website/src/data/support.json"
 MANUAL = ROOT / "docs/manual/what-works.md"
+APP = ROOT / "shared/src/commonMain/kotlin/com/pokedaisy/app/companion/data/SupportGen.kt"
 KOTLIN = ROOT / "shared-ui/src/commonMain/kotlin/com/pokedaisy/app/companion"
 VERSION = re.compile(r"^\d+\.\d+\.\d+(\.\d+)?$")
 STATES = {"none", "basic", "unchecked"}
@@ -439,6 +440,62 @@ def manual_page(data):
     return PAGE.format(count=len(data["devices"]), table="\n".join(rows), missing="\n\n".join(parts))
 
 
+# ---- the app's table ---------------------------------------------------------------------------------------------------
+
+LETTER = {"yes": "y", "part": "p", "no": "n", "na": "a"}
+
+
+def in_game(f, game):
+    """What [f] needs of a game, a letter: y has it, p partly, m in some versions only, v depends (nothing says more), n no,
+    a doesn't apply. website/src/lib/support.js' inGame, with its merged p told apart (m); support.test.js compares them."""
+    if "needs" in f:
+        return "y"
+    name = f.get("tab") or f.get("column")
+    if not name:
+        for key, letter in (("games", "y"), ("some", "p"), ("without", "n")):
+            if game["name"] in f.get(key, []):
+                return letter
+        return {"varies": "v", "yes": "y", "no": "n"}[f["others"]]
+    rows = game.get("tabs" if "tab" in f else "features", [])
+    got = {LETTER[mark] for r in rows for mark in LETTER for x in r.get(mark, []) if support_games.cell(x)[0] == name} - {"a"}
+    if len(got) < 2:
+        return got.pop() if got else "a" if rows else "n"
+    return "m" if "n" in got else "p"
+
+
+def kotlin(data, table):
+    """SupportGen.kt: the answers for the devices the app itself runs on, and the names the website knows its titles by."""
+    q = lambda s: json.dumps(s, ensure_ascii=False).replace("$", "\\$")
+    systems = [s["id"] for s in data["systems"]]
+    labels = {f["id"]: f.get("labels", []) for f in table["feature"]}
+
+    def on(f, devices):
+        return "".join("a" if s not in f["systems"] else max(
+            (LETTER[f["on"][d][s]["state"]] for d in devices if s in f["on"].get(d, {})), key="npy".index, default="n") for s in systems)
+    js = read("website/src/lib/support.js")
+    part = lambda start: js[js.index(start):js.index("\n]" if start.endswith("[") else "\n}", js.index(start))]
+    strings = lambda text: [a or b for a, b in re.findall(r"""'([^']*)'|"([^"]*)\"""", text)]
+    pairs = lambda start: [(a or b or c, d or e) for a, b, c, d, e in
+                           re.findall(r"""(?:'([^']+)'|"([^"]+)"|\b(\w+)): (?:'([^']+)'|"([^"]+)")""", part(start))]
+    gb = [strings(line) for line in part("const GB_TITLES = [").split("\n")[1:]]
+    out = ["package com.pokedaisy.app.companion.data", "", "import com.pokedaisy.app.companion.i18n.tk", "",
+           "// By scripts/gen_support.py from support/*.toml (and website/src/lib/support.js' names): don't edit.", "",
+           "internal val SUPPORT_FEATURES: List<SupportFeature> by lazy { listOf("]
+    everywhere = [d["id"] for d in data["devices"]]
+    for f in data["features"]:
+        mine = "".join(f", {q(x)}" for x in labels[f["id"]])
+        out.append(f'    SupportFeature({q(f["id"])}, tk({q(f["label"])}), "{on(f, ["android"])}", "{on(f, ["ios"])}", "{on(f, everywhere)}"{mine}),')
+    out += [") }", "", "internal val SUPPORT_GAMES: List<SupportGame> by lazy { listOf("]
+    for g in table["game"]:
+        if g.get("tabs"):
+            system = {"GB": "gb", "GBC": "gb"}.get(g.get("system"), g.get("system", "GBA").lower())
+            out.append(f'    SupportGame({q(g["name"])}, {systems.index(system)}, "{"".join(in_game(f, g) for f in data["features"])}"),')
+    out += [") }", ""]
+    for name, found in (("SUPPORT_TITLES", pairs("const TITLE_OF = {") + [(t, row[0]) for row in gb for t in row[1:]]), ("SUPPORT_CODES", pairs("export const CODES = {"))):
+        out += [f"internal val {name}: Map<String, String> by lazy {{ mapOf("] + [f"    {q(a)} to {q(b)}," for a, b in found if a != b] + [") }", ""]
+    return "\n".join(out)
+
+
 def main():
     platforms, table = load()
     features, builds = table["feature"], platforms["build"]
@@ -455,6 +512,7 @@ def main():
     written = {OUT: json.dumps(data, ensure_ascii=False, indent=1) + "\n"}
     if not problems: # an incomplete table has cells missing
         written[MANUAL] = manual_page(data)
+        written[APP] = kotlin(data, table)
         written |= {ROOT / p: text for p, text in support_games.written(table["game"], read, bad).items()}
 
     if "--open" in sys.argv:

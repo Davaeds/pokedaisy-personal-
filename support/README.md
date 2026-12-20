@@ -10,7 +10,8 @@ Which device has which feature and which game has it, in one place, checked agai
 `python3 scripts/gen_support.py` checks them and writes `website/src/data/support.json` (the website's What works page,
 `website/README.md`), `docs/manual/what-works.md` (the same in the manual and the app's HELP, in English) and the three lists of
 games: README's "Supported games", `docs/ROM_FEATURES.md`'s table and the manual's `supported-games.md`, each between two marker comments.
-`make gen-check` runs it with
+It also writes the app's copy, `SupportGen.kt`: `Support.kt` answers from it for `INFO > WHAT WORKS HERE` and for the reason under an
+`N/A` settings row. A feature's name is an app text too, so a new one needs its eight translations in `TrSupport.kt`. `make gen-check` runs it with
 `--check`, so `make test-quick` and CI do too.
 
 | When you... | Change |

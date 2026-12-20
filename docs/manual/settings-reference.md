@@ -188,6 +188,8 @@ Some groups share one of the `GROUP TABS`: `GAMEPLAY` also takes you to `GAME SC
 
 `DESCRIPTIONS` and `GROUP TABS` sit at the top, as on the top screen (one switch for both screens).
 
+A greyed out row with `N/A` can't work right now, and its grey line says why: not in this game yet, not on this device yet, nothing for it to do in this game, or what it's waiting for.
+
 ### Game
 
 | Setting | Choices | What it does | More |

@@ -2,7 +2,7 @@
 // hand: change those and run `make -C 3ds tables`. The keys the 3DS / Linux code uses, in strcmp order (pd_tr.h).
 #include "pd_tr.h"
 
-const struct pd_tr_entry pd_tr_table[1402] = {
+const struct pd_tr_entry pd_tr_table[1403] = {
     { "  HACK", { "  HACK", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
     { "  NONE", { "  NONE", "  AUCUN", "  KEINS", "  NESSUNO", "  NINGUNO", "  NENHUM", "  NENHUM", NULL, NULL, NULL } },
     { "  SHINY", { "  SHINY", "  CHROMATIQUE", "  SCHILLERND", "  CROMATICO", "  VARIOCOLOR", "  BRILHANTE", "  BRILHANTE", NULL, NULL, NULL } },
@@ -927,6 +927,7 @@ const struct pd_tr_entry pd_tr_table[1402] = {
     { "RESUME", { "RESUME", "REPRISE", "FORTSETZEN", "RIPRESA", "REANUDAR", "RETOMAR", "RETOMAR", "つづき", "이어하기", "继续" } },
     { "RESUME GAMES", { "RESUME GAMES", "REPRENDRE", "FORTSETZEN", "RIPRENDI", "REANUDAR", "RETOMAR JOGOS", "RETOMAR JOGOS", "つづきから", "게임 이어하기", "继续游戏" } },
     { "RETRO", { "RETRO", "RÉTRO", NULL, "RETRÒ", NULL, "RETRÔ", NULL, "レトロ", "레트로", "复古" } },
+    { "RETROACHIEVEMENTS", { "RETROACHIEVEMENTS", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL } },
     { "RETRY", { "RETRY", "RÉESSAYER", "ERNEUT", "RIPROVA", "REINTENTAR", "TENTAR DE NOVO", "TENTAR DE NOVO", "もういちど", "다시 시도", "重试" } },
     { "REUSABLE TMS", { "REUSABLE TMS", "CT ILLIMITÉES", "TM BLEIBEN", "MT ILLIMITATE", "MT ILIMITADAS", "MT ILIMITADOS", "MT ILIMITADOS", "マシン むげん", "기술머신 재사용", "秘籍机可重复使用" } },
     { "REWARD", { "REWARD", "RÉCOMPENSE", "BELOHNUNG", "RICOMPENSA", "RECOMPENSA", "RECOMPENSA", "RECOMPENSA", "おれい", "보수", NULL } },
@@ -1406,4 +1407,4 @@ const struct pd_tr_entry pd_tr_table[1402] = {
     { "{0} in the party", { "{0} in the party", "{0} dans l'équipe", "{0} im Team", "{0} in squadra", "{0} en el equipo", "{0} na equipe", "{0} na equipe", "てもちに {0}", "파티에 {0}", "队伍中有 {0}" } },
     { "{0}% BY NOW", { "{0}% BY NOW", "{0}% À CE STADE", "BISHER {0}%", "{0}% FINORA", "{0}% HASTA AHORA", "{0}% ATÉ AGORA", "{0}% ATÉ AGORA", "いままでに {0}%", "지금까지 {0}%", "至今 {0}%" } },
 };
-const int pd_tr_table_count = 1402;
+const int pd_tr_table_count = 1403;
