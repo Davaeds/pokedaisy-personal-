@@ -1166,7 +1166,7 @@ private fun homeRows(
                     else -> NewFeatures.QUICK_HATCH
                 },
             ),
-            subtitle = "Hatch an Egg on your next step",
+            subtitle = "Press HATCH on an Egg's page, then take a step",
         ) {
             if (s.quickHatchSupported) { s.setQuickHatch(!s.quickHatch); changed() }
         },
