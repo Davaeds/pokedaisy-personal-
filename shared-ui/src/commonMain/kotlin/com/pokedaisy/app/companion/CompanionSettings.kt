@@ -637,6 +637,7 @@ interface CompanionSettings : StoredCompanionSettings {
     val cheatsDs: Boolean get() = false
     fun addCheat(cheat: com.pokedaisy.app.cheats.Cheat) {}
     fun removeCheat(index: Int) {}
+    fun removeAllCheats() {}
     fun importCheats(onResult: (com.pokedaisy.app.cheats.CheatStore.Import?) -> Unit) {}
 
     /** Display name of the currently-detected game (e.g. "Pokémon Heart and
