@@ -3197,7 +3197,7 @@
     "ios": {
      "gb": {
       "state": "yes",
-      "since": "1.7.3"
+      "since": "1.7.2"
      }
     },
     "linux-pc": {
@@ -9475,15 +9475,15 @@
     "ios": {
      "gb": {
       "state": "yes",
-      "since": "1.7.3"
+      "since": "1.7.2"
      },
      "gba": {
       "state": "yes",
-      "since": "1.7.3"
+      "since": "1.7.2"
      },
      "ds": {
       "state": "yes",
-      "since": "1.7.3"
+      "since": "1.7.2"
      }
     },
     "linux-pc": {
