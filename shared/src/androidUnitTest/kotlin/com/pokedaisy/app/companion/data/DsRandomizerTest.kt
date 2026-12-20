@@ -41,6 +41,7 @@ class DsRandomizerTest {
             val f = cart(g) ?: continue
             ran++
             body(g, f)
+            tmp.root.listFiles()?.forEach { it.delete() }   // a cart's copies are up to 512 MB each
         }
         assumeTrue("no DS carts here", ran > 0)
     }
