@@ -301,7 +301,9 @@ static bool decode(const struct pd_game* g, int species, bool shiny, uint32_t* o
         raw = record + 1024;
     } else {
         if (cfg->monIconPalettes) {  // a palette per species; the shiny one's pointer follows
-            if (!pd_rom_read(g, cfg->monIconPalettes + (uint32_t) species * stride + (shiny ? 4 : 0), w, 4)) return false;
+            uint32_t palStride = cfg->monIconPalStride ? (uint32_t) cfg->monIconPalStride : stride;
+            uint32_t shinyOff = !shiny ? 0 : cfg->monIconShinyOff ? cfg->monIconShinyOff : 4;
+            if (!pd_rom_read(g, cfg->monIconPalettes + (uint32_t) species * palStride + shinyOff, w, 4)) return false;
         } else {
             if (!pd_rom_read(g, palIdx + (uint32_t) species * idxStride, &idx, 1)) return false;
             if (cfg->monPalIdxMask) idx &= (uint8_t) cfg->monPalIdxMask;

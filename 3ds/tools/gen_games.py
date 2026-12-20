@@ -40,6 +40,7 @@ REGION = {
     "tr3_sevii123": ("TR3_SEVII123_GFX", "TR3_SEVII123_PAL", "TR3_SEVII123_MAP", 0, 0), "tr3_sevii45": ("TR3_SEVII45_GFX", "TR3_SEVII45_PAL", "TR3_SEVII45_MAP", 0, 0),
     "tr3_sevii67": ("TR3_SEVII67_GFX", "TR3_SEVII67_PAL", "TR3_SEVII67_MAP", 0, 0), "dreamstone": ("DSM_REGION_GFX", "DSM_REGION_PAL", "DSM_REGION_MAP", 0, 1),
     "monomyth": ("MMY_REGION_GFX", "MMY_REGION_PAL", "MMY_REGION_MAP", 112, 2),
+    "light_platinum": ("LPT_REGION_GFX", "LPT_REGION_PAL", "LPT_REGION_MAP", 112, 0),
 }
 # RomArt's party menus by art dir: slot tiles, their palette, the slot tilemaps (main, no HP, empty), the slot in tiles.
 PARTY_FR = ("FR_PARTY_BG_GFX", "FR_PARTY_BG_PAL", "FR_SLOT_MAIN", "FR_SLOT_NO_HP", None, 10, 7)
@@ -497,9 +498,12 @@ def main():
             fly = (items or {}).get("fly") or {}
             # The C side reads FlagGet and the move the way retail does, and gItems' records as itemNameLen + 30 bytes:
             # a FLY read from the save block or by a bit (Monomyth's) and a bag of other records (Epsilon Emerald's
-            # 36 bytes) stay the app's alone.
+            # 36 bytes) stay the app's alone - the PC and FLY are read, with the three checksums of the code they call.
             own_fly = fly.get("flagsPtr") or (fly.get("moveBitField", -1) >= 0)
             own_items = items and items.get("itemStride") is not None
+            if own_items:
+                crcs = items["codeCrcs"]
+                items = dict(items, checkBagHasItem=0, removeBagItem=0, party=None, codeCrcs=crcs[:2] + crcs[4:] if len(crcs) == 5 else crcs)
             for part in (["fly"] if fly and not own_fly else []) + (["field"] if items else []):
                 for field, spec in parts[part].items():
                     path, none = (spec["path"], spec.get("none")) if isinstance(spec, dict) else (spec, None)

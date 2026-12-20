@@ -5,6 +5,7 @@
 
 #include "pd_dex.h"
 #include "pd_gb.h"
+#include "pd_modern_emerald.h"
 #include "pd_romart.h"
 #include "pd_tables.h"
 
@@ -531,6 +532,12 @@ void pd_snapshot_read(struct pd_snapshot* s, const struct pd_game* g, pd_read_fn
         return;
     }
     s->valid = true;
+    if (cfg->modernTypeList) { // Modern Emerald: its types, chart and shiny odds are the save's choices
+        uint32_t m1 = 0, m2 = 0;
+        save_block(cfg, read, ctx, cfg->saveBlock1Ptr, &m1);
+        save_block(cfg, read, ctx, cfg->saveBlock2Ptr, &m2);
+        gameShinyBelow = battleShinyBelow = pd_modern_emerald_read(g, m1, m2, read, ctx);
+    }
     read_u32(read, ctx, cfg->gMain + (cfg->frameCounterOff ? cfg->frameCounterOff : 0x24), &s->frame);
 
     // --- party ---
@@ -601,22 +608,33 @@ void pd_snapshot_read(struct pd_snapshot* s, const struct pd_game* g, pd_read_fn
     // --- bag: quantities XOR the key's low half (readNativeBag); Quetzal's / Elite Redux's bags of their own ---
     if (in_ram(sb1) && cfg->itemFlagsOff) read_item_flags(s, cfg, read, ctx, sb1);
     if (in_ram(sb1) && in_ram(sb2) && cfg->bag3Off) read_bag3(s, cfg, read, ctx, sb1, sb2);
-    const int stride = cfg->bagStride == 12 ? 12 : 8;
+    const struct pd_packed_bag* packed = cfg->packedBag;
+    const int stride = packed ? packed->stride : cfg->bagStride == 12 ? 12 : 8;
     uint8_t pockets[PD_BAG_POCKETS_MAX * 12];
     int nPockets = cfg->bagCount > PD_BAG_POCKETS_MAX ? PD_BAG_POCKETS_MAX : cfg->bagCount;
     if (haveKey && nPockets > 0 && read(ctx, cfg->bagPockets, pockets, (size_t) (nPockets * stride))) {
         s->bagOk = true;
         for (int p = 0; p < nPockets; p++) {
             uint32_t slots = u32(pockets + p * stride);
-            int capacity = stride == 8 ? pockets[p * 8 + 4] : u16(pockets + p * 12 + 8) & 0x3FF;
+            int capacity = packed ? u16(pockets + p * stride + 4) : stride == 8 ? pockets[p * 8 + 4] : u16(pockets + p * 12 + 8) & 0x3FF;
             if (!in_ram(slots) || capacity == 0) continue;
+            if (packed && p == packed->flagPocket) { // a bit per machine, no counts
+                uint8_t bits[PD_POCKET_SLOTS / 8];
+                int n = capacity < packed->flagCount ? capacity : packed->flagCount;
+                if (n > PD_POCKET_SLOTS) n = PD_POCKET_SLOTS;
+                if (!read(ctx, slots, bits, (size_t) (n + 7) / 8)) continue;
+                struct pd_pocket_items* tms = &s->bag[cfg->bagOrder[p]];
+                for (int i = 0; i < n && tms->count < PD_POCKET_SLOTS; i++)
+                    if (bits[i / 8] >> (i % 8) & 1) tms->items[tms->count++] = (struct pd_item){ packed->flagItems[i], 1 };
+                continue;
+            }
             if (capacity > PD_POCKET_SLOTS) capacity = PD_POCKET_SLOTS;
             uint8_t items[PD_POCKET_SLOTS * 4];
             if (!read(ctx, slots, items, (size_t) capacity * 4)) continue;
             struct pd_pocket_items* out = &s->bag[cfg->bagOrder[p]];
             for (int i = 0; i < capacity && out->count < PD_POCKET_SLOTS; i++) {
                 uint16_t id = u16(items + i * 4);
-                if (!id) continue;
+                if (!id || (packed && (id >= packed->itemPocketCount || packed->itemPockets[id] != cfg->bagOrder[p]))) continue;
                 out->items[out->count].id = id;
                 out->items[out->count].quantity = (uint16_t) (u16(items + i * 4 + 2) ^ (key & 0xFFFF));
                 out->count++;

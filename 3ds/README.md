@@ -485,7 +485,13 @@ python3 3ds/tools/gen_games.py <dir>
 
 `src/render/GameExport.kt` runs each ROM through the app's own detection (with `-PgameExport` the core is a stub
 answering from the file) and writes what it picked: the config, the tables, the palettes, every theme's windows,
-which art it wants. `gen_games.py` turns that into `core/pd_games_gen.c`. A new game or a changed table: run both.
+which art it wants. `gen_games.py` turns that into `core/pd_games_gen.c`. A new game or a changed table: run both. With only
+some of the ROMs at hand, export those and use `gen_games.py --add <dir>`: their rows join the table and
+every other game's stays (delete a row to have it written again).
+
+A game's own config comes from `gamedata/targets/3ds.toml` and its row from `KNOWN_ROMS` / `GB_ROMS` in `core/pd_game.c`.
+`make test-hack-reads` (the ROMs, and the RAM fixtures in `FIXTURES`, several folders with ':' between) then reads it: add a
+line there with what the app's decode test expects.
 
 ## Building and testing
 
