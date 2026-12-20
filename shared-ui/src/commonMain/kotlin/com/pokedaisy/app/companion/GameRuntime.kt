@@ -523,7 +523,7 @@ class GameRuntime(
 
     /** SMART's 1x; under a co-op shared speed the partner's SMART slowing their game slows ours too (FF MODE NORMAL included). */
     fun smartSpeed(requested: Float, battleState: Int, menu: Boolean, map: Boolean, waiting: Boolean = false): Float =
-        coopSpeed.slowed(requested, ffMode == FfMode.SMART, smartSlows(battleState, menuUsed, map, waiting))?.let { if (it) 1f else requested }
+        coopSpeed.slowed(requested, ffMode == FfMode.SMART, smartSlows(battleState, menu, map, waiting))?.let { if (it) 1f else requested }
             ?: PlaybackPolicy.smartSpeed(requested, ffMode == FfMode.SMART, battleState, menu, map, waiting)
 
     /**
