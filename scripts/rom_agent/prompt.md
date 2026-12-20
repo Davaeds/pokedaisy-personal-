@@ -89,8 +89,9 @@ CLAUDE.md is already in your context. Then read, before changing anything:
 5. **Then the extras**, each proven headless the way its own section says (one-press picks: write the cursor,
    press A, check the PP spent; FLY: land; EXPAND: `widecheck` exact on walking captures; field items: the call,
    an in-game save and a reboot). Battle work needs a `*_battle` fixture.
-6. **Keep the repo's books** in the same change, as CLAUDE.md requires: README.md's Supported games row,
-   docs/ROM_FEATURES.md's row, docs/manual/supported-games.md (the manual's rules: plain, second person, no em /
+6. **Keep the repo's books** in the same change, as CLAUDE.md requires: its `[[game]]` in support/games/*.toml
+   (support/README.md; then `python3 scripts/gen_support.py`, which writes README.md's, docs/ROM_FEATURES.md's and
+   docs/manual/supported-games.md's lists: never edit those by hand; its manual line keeps the manual's rules: plain, second person, no em /
    en dashes or spaced hyphens, no real Pokémon / move / item names: name the game itself only), a
    docs/DEVELOPMENT.md section in the style of the others (how it was mapped, its gotchas), the website's
    `compat.json` (`UPDATE_SITE_DATA=1 ./gradlew :app:testDebugUnitTest -Pquick --tests '*SiteDataExportTest'`),

@@ -45,6 +45,10 @@ def on(feature, build, value):
     return lambda p, f, t: f[feature]["on"].__setitem__(build, value)
 
 
+def game(name, change):
+    return lambda p, f, t: change(next(g for g in t["game"] if g["name"] == name))
+
+
 CASES = [
     ("a wired feature marked no", on("exp-share", "desktop", "no"), None, "expShareSupported on"),
     ("a feature marked there with nothing wired", on("exp-share", "homebrew", "1.7.2"), None, "never switches expShareSupported on"),
@@ -57,8 +61,15 @@ CASES = [
     ("a new settings row", None, swap("SettingRows.kt", '"HIDE BATTLE MENU")', '"HIDE BATTLE MENU", "BRAND NEW")'), "settings row BRAND NEW"),
     ("a new NewFeatures id", None, swap("NewFeatures.kt", "const val HUD =", 'const val BRAND_NEW = "x"\n    const val HUD ='), "NewFeatures id BRAND_NEW"),
     ("a dead manual link", lambda p, f, t: f["pc"].__setitem__("manual", "bag.md#nowhere"), None, "no heading for #nowhere"),
-    ("a game row a cell short", None, swap("ROM_FEATURES.md", "| Homestead | 1.0.1 ¹⁰⁵ | — |", "| Homestead | 1.0.1 ¹⁰⁵ |"), "17 cells for 18"),
-    ("a new game column", None, swap("ROM_FEATURES.md", "| Wild pin |", "| Wild pen |"), 'column = "Wild pen"'),
+    ("a game without an answer for a column", game("Homestead", lambda g: g["features"][0]["no"].remove("FLY")), None, "FLY is missing"),
+    ("a game with two answers for a tab", game("Gaia", lambda g: g["tabs"][0]["yes"].append("Battle")), None, "Battle is there twice"),
+    ("a column with no feature", lambda p, f, t: f["wild-pin"].__setitem__("column", "Wild pen"), None, 'column = "Wild pin"'),
+    ("a note nobody wrote", game("Gaia", lambda g: g["features"][0].__setitem__("notes", [999])), None, "note 999"),
+    ("a game added twice", lambda p, f, t: t["game"].append(dict(t["game"][0])), None, "two games are called that"),
+    ("a game the manual doesn't name", game("Gaia", lambda g: g.pop("manual")), None, "the manual's line for it"),
+    ("an official game the website calls a hack", game("Crystal", lambda g: g.pop("official")), None, "Crystal: official here and"),
+    ("a game changed with its lists left alone", game("Gaia", lambda g: g["tabs"][0].__setitem__("versions", "3.3")), None, "README.md is stale"),
+    ("a list's markers gone", None, swap("ROM_FEATURES.md", "<!-- end of games -->", ""), "markers are gone"),
     ("a game the C cores don't know", None, swap("3ds/core/pd_game.c", "b4776b82a4c7915d0fadeaa27e013523f99dfd94", "0"), "don't know Pokémon Unbound"),
     ("a limit on a game they learned", lambda p, f, t: p["limit"][0]["games"].append("Pokémon Unbound"), None, "read Pokémon Unbound"),
     ("a limit on a game compat.json leaves out", lambda p, f, t: p["limit"][1]["games"].append("Pokémon Ghost Grey"), None, "renamed, removed or blocked"),
