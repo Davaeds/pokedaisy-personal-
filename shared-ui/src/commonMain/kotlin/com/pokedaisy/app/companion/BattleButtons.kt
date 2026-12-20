@@ -8,6 +8,7 @@ import com.pokedaisy.app.companion.data.BATTLE_INPUT_ACTION_SELECT
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_MOVE_SELECT
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_NONE
 import com.pokedaisy.app.companion.data.BATTLE_INPUT_PARTY_OPEN
+import com.pokedaisy.app.companion.data.BATTLE_INPUT_TARGET_SELECT
 
 /**
  * Two screens, a DS or 3DS game with the companion over its touch screen: the game's battle menu is on that touch screen,
@@ -23,22 +24,33 @@ class BattleButtons {
     var held by mutableStateOf(false)
         private set
     private var keyed = false
+    /** The companion picks a double battle's target itself ([BattleInput.doubles]): that screen is one of its menus too.
+     * Elsewhere (a 3DS game's) it's the game's own touch screen. */
+    var targets = false
+    private var shown = false
+
+    /** The companion's buttons stood for the commands or the moves just before, so the target screen is its picker. With INFO
+     * or another tab there instead, nobody could see who to hit: it's the game's touch screen, as without [targets]. */
+    val picksTargets get() = targets && shown
 
     enum class Move { TAKE, RELEASE }
 
     /** A D-pad press in the game: true = it and what follows go to the companion. [reachable]: the host can send them. */
     fun press(reachable: Boolean): Boolean {
-        if (held || !reachable || menu !in MENUS) return false
+        if (held || !reachable || !mine(menu)) return false
         keyed = true
         held = true
         return true
     }
 
     /** The battle's menu as the game has it ([input]), on each change: what to do with the buttons. */
-    fun sync(input: Int, reachable: Boolean): Move? = when {
-        held && input !in MENUS -> { held = false; Move.RELEASE }
-        !held && keyed && reachable && input in MENUS && menu in MENUS -> { held = true; Move.TAKE }
-        else -> null
+    fun sync(input: Int, reachable: Boolean): Move? {
+        if (input == BATTLE_INPUT_ACTION_SELECT || input == BATTLE_INPUT_MOVE_SELECT) shown = menu != BATTLE_INPUT_NONE
+        return when {
+            held && !mine(input) -> { held = false; Move.RELEASE }
+            !held && keyed && reachable && mine(input) && mine(menu) -> { held = true; Move.TAKE }
+            else -> null
+        }
     }
 
     /** The buttons went back to the game some other way: a pick ([byPlayer] false), or the player sending them back. */
@@ -49,6 +61,8 @@ class BattleButtons {
 
     /** A finger on the companion: the next menu waits for a D-pad press again. */
     fun touched() { if (!held) keyed = false }
+
+    private fun mine(input: Int) = input in MENUS || targets && input == BATTLE_INPUT_TARGET_SELECT
 
     companion object {
         private val MENUS = setOf(BATTLE_INPUT_ACTION_SELECT, BATTLE_INPUT_MOVE_SELECT, BATTLE_INPUT_PARTY_OPEN)

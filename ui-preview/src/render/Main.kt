@@ -674,6 +674,9 @@ fun companion(
     fly: com.pokedaisy.app.companion.FlyAction? = null,
     /** The game's buttons on the companion (L2 / R2 in SETTINGS). */
     keys: com.pokedaisy.app.companion.ui.CompanionKeys? = null,
+    /** A DS game's double battles have the battle buttons ([BattleInput.doubles]), with this target screen up. */
+    doubles: Boolean = false,
+    target: (() -> com.pokedaisy.app.companion.data.TargetScreen?)? = null,
     snap: () -> SnapshotView = ::snapshot,
 ): () -> (@Composable () -> Unit) = {
     previewCapture = com.pokedaisy.app.companion.KeyCapture()
@@ -684,7 +687,7 @@ fun companion(
     val back = com.pokedaisy.app.companion.ui.CompanionBack().also { previewBack = it }
     val content: @Composable () -> Unit = {
         CompanionScreen(
-            sv, FakeSlots(), FakeSettings(hints, initialTabs = barTabs, oneTap = oneTap, expandOffer = expandOffer, expand = expand, battleFocus = battleFocus, coop = coop, coopPairList = coopPairList, lock = lock, style = style, dsperate = dsperate, n3ds = n3ds), FakeBattleInput(busy), initialTab = tab,
+            sv, FakeSlots(), FakeSettings(hints, initialTabs = barTabs, oneTap = oneTap, expandOffer = expandOffer, expand = expand, battleFocus = battleFocus, coop = coop, coopPairList = coopPairList, lock = lock, style = style, dsperate = dsperate, n3ds = n3ds), FakeBattleInput(busy, doubles, target), initialTab = tab,
             initialMonIndex = mon, initialCardBack = cardBack, back = back, keys = keys, initialSettingsRow = settingsRow, itemUse = if (items) PreviewItemUse(sv.party, bagFull, partyStorage, pcItems) else null, fly = fly,
             quickActions = PreviewQuick(),
         )
@@ -812,7 +815,12 @@ class PreviewItemUse(private val party: List<MonView>, private val bagFull: Bool
 /** LAST BALL's button in the battle shots that ask for it ($g-battle-last-ball): the preview bag's first ball. */
 var previewLastBall: com.pokedaisy.app.companion.data.ItemView? = null
 
-class FakeBattleInput(override val busy: Boolean) : BattleInput {
+class FakeBattleInput(
+    override val busy: Boolean,
+    override val doubles: Boolean = false,
+    private val target: (() -> com.pokedaisy.app.companion.data.TargetScreen?)? = null,
+) : BattleInput {
+    override val targetScreen get() = target?.invoke()
     override val lastBall get() = previewLastBall
     override fun selectAction(actionIndex: Int) {}
     override fun selectMove(moveIndex: Int) {}
@@ -1013,15 +1021,19 @@ fun trainerBattle(state: Int, six: Boolean = false): SnapshotView {
 
 /** A double battle for BATTLE FOCUS: the party's first two against the trainer's GEODUDE and ONIX, [asking] the battler
  * the game asks about. */
-fun focusDouble(asking: Int): SnapshotView {
-    val t = trainerBattle(BATTLE_INPUT_ACTION_SELECT).withBench()
+fun focusDouble(asking: Int, targeting: Boolean = false): SnapshotView {
+    val t = trainerBattle(if (targeting) BATTLE_INPUT_TARGET_SELECT else BATTLE_INPUT_ACTION_SELECT).withBench()
     val foes = listOf(t.enemyParty[2], t.enemyParty[1].copy(hp = 9))
-    val mine = listOf(t.party[0], t.party[1])
+    val mine = listOf(t.party[0], t.party[1]).let { if (targeting) it.map { m -> m.withMovesVs(foes) } else it }
     return t.copy(
         isDoubleBattle = true, battlePlayer = mine, battleOpponent = foes, battleActiveBattler = asking,
         playerBattlers = listOf(0, 1),
     )
 }
+
+/** [focusDouble]'s target screen for the first Pokemon's first move: one of three, or ([all]) all three at once. */
+fun targetDouble(all: Boolean) = com.pokedaisy.app.companion.data.TargetScreen(
+    trainerBattle(BATTLE_INPUT_ACTION_SELECT).party[0].moves.first { it.power > 0 }.id, listOf(0, 1, 3), all)
 
 /** The content description of [focusDouble]'s second foe's slot. */
 fun focusDoubleFoeLabel(): String = focusDouble(0).battleOpponent[1].let { com.pokedaisy.app.companion.i18n.tr("{0} Lv {1}", it.name, it.level) }
@@ -2274,15 +2286,29 @@ fun pmdSnapshot(fixture: String): SnapshotView {
     return com.pokedaisy.app.companion.data.buildSnapshotView(t).copy(connected = true, game = activeGame)
 }
 
-/** A DS game's real snapshot (-PndsFixture): the fixture's main RAM read the way the app reads it. */
-fun ndsSnapshot(): SnapshotView {
+/** The DS fixture's main RAM (-PndsFixture). */
+private fun ndsReader(): com.pokedaisy.app.companion.data.MemoryReader {
     val main = ramFixtures.resolve("${System.getProperty("ndsFixture")}/mainram.bin").readBytes()
-    val reader = object : com.pokedaisy.app.companion.data.MemoryReader {
+    return object : com.pokedaisy.app.companion.data.MemoryReader {
         override fun readCoreMemory(addr: Long, size: Int): ByteArray {
             val o = (addr - 0x02000000L).toInt()
             return if (o < 0 || o + size > main.size) ByteArray(size) else main.copyOfRange(o, o + size)
         }
     }
+}
+
+/** The fixture's double battle target screen, read as the Poller reads it (null when it isn't up). */
+fun ndsTargetScreen(): com.pokedaisy.app.companion.data.TargetScreen? {
+    val cfg = com.pokedaisy.app.companion.data.gen4ConfigFor(activeGame) ?: return null
+    val r = ndsReader()
+    return if (com.pokedaisy.app.companion.data.originHeartGold) cfg.managedBattle?.let {
+        com.pokedaisy.app.companion.data.readManagedTargetScreen(r, it, com.pokedaisy.app.companion.data.OriginHeartGold.data?.moveTargets.orEmpty())
+    } else cfg.battle?.let { com.pokedaisy.app.companion.data.readGen4TargetScreen(r, it, com.pokedaisy.app.companion.data.NdsArt.names?.moveRanges ?: IntArray(0)) }
+}
+
+/** A DS game's real snapshot (-PndsFixture): the fixture's main RAM read the way the app reads it. */
+fun ndsSnapshot(): SnapshotView {
+    val reader = ndsReader()
     // connected / game: what the Poller adds once it has detected the cart
     val telemetry = com.pokedaisy.app.companion.data.gen5ConfigFor(activeGame)?.let { com.pokedaisy.app.companion.data.readGen5Telemetry(reader, it) }
         ?: com.pokedaisy.app.companion.data.readGen4Telemetry(reader, com.pokedaisy.app.companion.data.gen4ConfigFor(activeGame) ?: error("not a DS game: $activeGame"))
@@ -2483,6 +2509,8 @@ fun main(args: Array<String>) {
         // With a battle fixture (-PndsFixture=black_battle, platinum_battle): the companion opens on the battle, as in game.
         Shot("$g-real-battle", bw, bh, bd, companion("PARTY", snap = ::ndsSnapshot)),
         Shot("$g-real-battle-info", bw, bh, bd, companion("PARTY", snap = ::ndsSnapshot)) { onNodeWithText("INFO").performClick() },
+        // A double battle's fixture (the commands, or the target screen after a move) with the battle buttons on.
+        Shot("$g-real-battle-double", bw, bh, bd, companion("PARTY", doubles = true, target = ::ndsTargetScreen, snap = ::ndsSnapshot)),
         // BATTLE FOCUS on the same battle (-PndsFixture=heartgold_double: a double follows the turn), then turned to the foe.
         Shot("$g-real-battle-focus", bw, bh, bd, companion("PARTY", battleFocus = true, snap = ::ndsSnapshot)),
         Shot("$g-real-battle-focus-foe", bw, bh, bd, companion("PARTY", battleFocus = true, snap = ::ndsSnapshot)) {
@@ -3083,6 +3111,14 @@ fun main(args: Array<String>) {
                 me.copy(moves = me.moves.map { mv -> mv.copy(vs = foes.flatMap { f -> me.withMovesVs(f).moves.first { it.name == mv.name }.vs }) })
             }
             t.copy(isDoubleBattle = true, battlePlayer = mine, battleOpponent = foes, enemyParty = emptyList(), enemyActive = -1)
+        }),
+        // A DS double's buttons: the second Pokemon's BACK in both styles, then who the move hits (one, all lit, a fainted foe's box dark).
+        Shot("$g-battle-double-buttons", bw, bh, bd, companion("PARTY", doubles = true) { focusDouble(BATTLE_POS_PLAYER_RIGHT) }),
+        Shot("$g-battle-double-buttons-gen5", bw, bh, bd, companion("PARTY", doubles = true, style = com.pokedaisy.app.companion.BattleStyle.GEN5) { focusDouble(BATTLE_POS_PLAYER_RIGHT) }),
+        Shot("$g-battle-double-target", bw, bh, bd, companion("PARTY", doubles = true, target = { targetDouble(false) }) { focusDouble(BATTLE_POS_PLAYER_LEFT, targeting = true) }),
+        Shot("$g-battle-double-target-all", bw, bh, bd, companion("PARTY", doubles = true, target = { targetDouble(true) }, style = com.pokedaisy.app.companion.BattleStyle.GEN5) { focusDouble(BATTLE_POS_PLAYER_LEFT, targeting = true) }),
+        Shot("$g-battle-double-target-fainted", bw, bh, bd, companion("PARTY", doubles = true, target = { targetDouble(false) }) {
+            focusDouble(BATTLE_POS_PLAYER_LEFT, targeting = true).let { t -> t.copy(battleOpponent = listOf(t.battleOpponent[0], t.battleOpponent[1].copy(hp = 0))) }
         }),
         // BATTLE FOCUS in a double: the Pokemon the game asks about (the first, then the second), and a foe tapped as the target.
         Shot("$g-battle-focus-double", bw, bh, bd, companion("PARTY", battleFocus = true) { focusDouble(BATTLE_POS_PLAYER_LEFT) }),
