@@ -121,6 +121,11 @@ while you hold it. `GAME SPEED` sets the game's pace while fast forward is off, 
 `3DS RESOLUTION` (in the settings on either screen) picks how sharp the game is drawn: `ORIGINAL` is the console's own
 picture, and `2x` to `5x` draw it that many times finer. It starts on `3x`, or on `ORIGINAL` on a device with less power. If a game runs slow on your device, lower it.
 
+On `AZAHAR RF` (below), a device whose graphics chip can't draw every picture in time skips some of them, so the game and
+its sound keep their speed. In fast forward that shows as fewer pictures a second at a high resolution: lower
+`3DS RESOLUTION` if you want it smoother. The first time you reach a new place or a battle, parts of the picture can
+appear a few seconds late while the app prepares them. After that they're there at once.
+
 ### Two 3DS cores
 
 `3DS CORE` (in the settings on either screen) picks which emulator plays your 3DS games. `AZAHAR` is the one every
