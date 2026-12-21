@@ -2038,10 +2038,11 @@ class EmulatorEngine(
             val ffMusicKey = musicSource?.current(InProcessReader)
             steady.observe(ffMusicKey, mode == FfMusicMode.STEADY, ffWanted,
                 request = { key -> runCatching { onFfMusicWanted?.invoke(key) } },
-                willRender = { key -> ffMusicWillRender?.invoke(key) == true })
+                willRender = { key -> ffMusicWillRender?.invoke(key) == true },
+                playhead = musicSource?.takeIf { ffMusicKey != null }?.playhead(InProcessReader))
             val desired = steady.clip
             val clip = desired?.loop
-            if (ffClipNotice.changed(clip)) onFfMusicChanged?.invoke(desired)
+            if (ffClipNotice.changed(desired)) onFfMusicChanged?.invoke(desired)
             val awaitingClip = steady.awaitingClip
             // A DS game: no clips, the copy (above). Like a clip it follows the FF the player asked for, so it
             // plays straight through SMART's 1x menus. A menu change at 1x runs at the game's own speed with its own
