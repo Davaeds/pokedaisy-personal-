@@ -170,6 +170,7 @@ int repelFull=0;
 hud_hits hudHits{};
 int hudCursor=-1;
 unsigned hudConsumed=0;
+DsMenuKeys menuKeys; // the buttons a menu took, until they're let go
 // The field HUD's own 256x192 picture, kept between frames: what it shows comes from the snapshot (read every 12th
 // frame), the settings and the cursor, so it is drawn again only when one of those changes and blended over the game
 // each frame. hud.c's hud_key does the same for the GB / GBA cores.
@@ -1764,7 +1765,7 @@ int16_t filtered_input(unsigned p,unsigned d,unsigned i,unsigned id) {
   }
   if(swallowMenuInput)return 0;
   if(d==RETRO_DEVICE_JOYPAD) {
-    if(id<16 && (hudConsumed&(1u<<id)))return 0;
+    if(id<16 && ((hudConsumed|menuKeys.taken)&(1u<<id)))return 0;
     if(id==RETRO_DEVICE_ID_JOYPAD_A&&heldQuickConfirm)return 0;
     if(id==RETRO_DEVICE_ID_JOYPAD_SELECT && select_pulse)return 1;
     if(companion || quickOpen || (buttons&(1u<<RETRO_DEVICE_ID_JOYPAD_SELECT)))return 0;
@@ -2261,6 +2262,7 @@ RETRO_API void retro_run(){
   const unsigned previous=pd_ds::old_buttons;
   const bool menuWasOpen=(pd_ds::companion && !pd_ds::dualOn) || pd_ds::quickOpen || pd_ds::hudCursor>=0;
   pd_ds::controls();
+  pd_ds::menuKeys.frame(pd_ds::buttons&~previous,pd_ds::buttons,menuWasOpen?~0u:0u);
   pd_ds::companion_pointer();
   pd_ds::dual_touch_companion();
   const int field=pk_nds_field_state(pd_ds::sceneGame,pd_ds::read32,nullptr,0);

@@ -193,3 +193,9 @@ move Android ignores can't loop; a running game whose task was brought to the se
 the main display (`Screens.bringToMainDisplay` from `PokeDaisyActivity.onResume`, once per 5 s, no restart). The
 launcher never puts its Presentation on the activity's own display (`syncLauncher` needs `isOnMainDisplay`). Not yet
 tried on a device: the overlay-display emulator above can (`am start --display 2 -n com.pokedaisy.app/.LibraryActivity`).
+
+**DS cores: a press a menu took is the menu's until it's let go (2026-12-21)**: closing the quick menu, the companion or the HUD's cursor used to hide
+one frame of the press, and the game read the rest as a press of its own (A on a tile talked to whoever stood in front). `DsMenuKeys` (`linux/libretro-ds/layout.h`,
+both DS cores): only a button pressed while the menu was up is held back, so a direction held since before it walks on. Taps on the melonDS core go by
+`tapTaken` / `overlay_tap_held()`, which `update_touch` has to ask before it gives a point on the touch panel to the game (it skips `overlay_pointer`
+there). The 3DS overlay has its own (`keysTaken`). Test: `ds-layout-test`.

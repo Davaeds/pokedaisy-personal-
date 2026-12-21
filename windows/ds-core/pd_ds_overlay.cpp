@@ -334,6 +334,7 @@ int evoAge = 0;
 bool flyChecking = false;
 const char* flyWhy = nullptr;
 bool flyPicker = false;
+bool tapTaken = false; // a tap the quick menu or the HUD took, until it's let go
 int flySelected = 0, flySlot = -1;
 uint32_t flyPersonality = 0;
 struct FlyDestination { int x, y, header; const char* name; };
@@ -1917,6 +1918,8 @@ void overlay_reset()
 
 bool overlay_open() { return companionShown; }
 
+bool overlay_tap_held() { return tapTaken || compDimHeld; }
+
 bool overlay_menu_open() { return companionShown || quickShown; }
 
 void overlay_web(bool on) { webOn = on; }
@@ -2025,6 +2028,12 @@ bool overlay_pointer(int x, int y, bool down, int hudX, int hudY)
         pointerDown = down;
         return true;
     }
+    // So does the tap that closed the quick menu or opened the PC from the HUD: the game's touch screen may be under it.
+    if (!down) tapTaken = false;
+    if (tapTaken && !quickShown) {
+        pointerDown = down;
+        return true;
+    }
     // The quick menu has the picture and the pointer: a tile runs it, a list row picks it, a click elsewhere closes the
     // menu (as the app's tap anywhere else does).
     if (quickShown) {
@@ -2107,6 +2116,7 @@ bool overlay_pointer(int x, int y, bool down, int hudX, int hudY)
             }
         }
     }
+    if (press && consumed) tapTaken = true;
     pointerDown = down;
     return consumed;
 }
