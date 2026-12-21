@@ -5311,17 +5311,23 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             return
         }
         // The save's copy with the player's other saves (N3dsSaves.copyFor): one edited there comes in before the boot.
-        n3dsSaveCopy = com.pokedaisy.app.n3ds.N3dsSaves.copyFor(this, romFile)
-        n3dsSaveCopy?.let { copy ->
-            when (val r = com.pokedaisy.app.n3ds.N3dsSaves.importIfNewer(com.pokedaisy.app.n3ds.N3dsSaves.root(this), header.titleId, copy)) {
-                is GameSaves.Result.Loaded -> showHud(com.pokedaisy.app.companion.i18n.tr("Save loaded from {0}", copy.name))
-                is GameSaves.Result.Failed -> showHud(r.reason)
-                null -> Unit
+        // Both steps read and write the save's files, so they run on the game's thread (N3dsSession.beforeBoot).
+        val saveCopy = com.pokedaisy.app.n3ds.N3dsSaves.copyFor(this, romFile)
+        n3dsSaveCopy = saveCopy
+        val saveRoot = com.pokedaisy.app.n3ds.N3dsSaves.root(this)
+        val appContext = applicationContext
+        val beforeBoot: () -> Boolean = beforeBoot@{
+            saveCopy?.let { copy ->
+                when (val r = com.pokedaisy.app.n3ds.N3dsSaves.importIfNewer(saveRoot, header.titleId, copy)) {
+                    is GameSaves.Result.Loaded -> runOnUiThread { showHud(com.pokedaisy.app.companion.i18n.tr("Save loaded from {0}", copy.name)) }
+                    is GameSaves.Result.Failed -> runOnUiThread { showHud(r.reason) }
+                    null -> Unit
+                }
             }
-        }
-        when (val ready = com.pokedaisy.app.n3ds.N3dsSaves.prepare(this, header.titleId)) {
-            is com.pokedaisy.app.n3ds.N3dsSaves.Ready.Refused -> { startCover.hide(); showHud(ready.reason); return }
-            com.pokedaisy.app.n3ds.N3dsSaves.Ready.Ok -> Unit
+            when (val ready = com.pokedaisy.app.n3ds.N3dsSaves.prepare(appContext, header.titleId)) {
+                is com.pokedaisy.app.n3ds.N3dsSaves.Ready.Refused -> { runOnUiThread { startCover.hide(); showHud(ready.reason) }; false }
+                com.pokedaisy.app.n3ds.N3dsSaves.Ready.Ok -> true
+            }
         }
         romData = romFile
         CrashReports.n3dsStarted(
@@ -5364,6 +5370,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             onFieldHeld = { n3dsFieldHeld.value = it },
             onRepelLow = { steps -> n3ds?.let { n3dsAutoRefill(telemetry.snapshot.value, it, steps) } },
             core = com.pokedaisy.app.n3ds.N3dsNative.chosen(this),
+            beforeBoot = beforeBoot,
         )
         session.setResolution(Prefs(this).n3dsResolution)
         session.wantsWild = { Prefs(this).wildEncounters > 0 }
