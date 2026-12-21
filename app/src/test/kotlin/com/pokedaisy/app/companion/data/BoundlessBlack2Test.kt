@@ -1217,6 +1217,7 @@ class BoundlessBlack2Test {
         val d = read[0]
         assertEquals(d.forms.size, d.forms.distinctBy { it.id }.size)
         assertEquals(BoundlessBlack2.FORM_ROWS, d.forms.count { it.icon >= 1127 })              // every row of the table is used
+        assertTrue(d.forms.filter { it.icon < 1127 }.all { it.front == it.icon * 20 })         // retail's own forms: the picture under the icon's number
         assertEquals((1222..1546).toSet(), d.forms.map { it.id }.filter { it > 708 }.toSet())   // and every added record
         assertTrue(d.forms.all { BoundlessBlack2.isForm(it.id) && !BoundlessBlack2.isForm(it.species) })
         activeGame = GameKind.BLACK2

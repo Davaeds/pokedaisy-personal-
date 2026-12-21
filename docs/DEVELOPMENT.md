@@ -5257,7 +5257,7 @@ Retail's own are 685 .. 708 (some species moved off theirs: 493's, 550's and 555
 number finds its learnset (a/0/1/8) and its machine bits ("TML1"). The companion shows a form under that record's number
 (`BoundlessBlack2.Form`, `formSpecies`; `baseSpecies` is the way back), the ids 650 .. 709 and 1086 on that no species uses. Pictures: the
 added forms' are in a table of the added code, 307 rows of 14 bytes 0x148A before the species numbers (species, form, front picture in
-a/0/0/4, icon in a/0/0/7, icon palette, two more words); retail's by the game's own rule (icon number = 684 + the sprite at + 0x1E + form).
+a/0/0/4, icon in a/0/0/7, icon palette, two more words); retail's by the game's own rule (icon number = 684 + the sprite at + 0x1E + form, the front picture under that number too).
 Forms with no record of their own (letters, cloaks) show as their species. Found headless by writing form 1 into a party record of the
 Definitive Edition: the party icon, the summary's types and the battle's sprite and struct all turned.
 
