@@ -5414,6 +5414,10 @@ fun main(args: Array<String>) {
             onNodeWithText("REMOVE", ignoreCase = true).performClick()
             onAllNodesWithText("REMOVE").onFirst().performClick()
         },
+        Shot("settings-cheats-remove-all", tw, th, td, activity { withCheats { SettingsActivity() } }) {
+            onNodeWithText("REMOVE", ignoreCase = true).performClick()
+            onNodeWithText("REMOVE ALL", ignoreCase = true).performClick()
+        },
         Shot("settings-cheats-game", tw, th, td, activity { withCheats { SettingsActivity() } }) { onNodeWithText("GAME", ignoreCase = true).performClick() },
         Shot("settings-cheats-import-error", tw, th, td, activity {
             withCheats { SettingsActivity().apply { cheatNotice = SettingsActivity.cheatImportNotice(com.pokedaisy.app.cheats.CheatStore.Import(0, 2, 5, 0)) } }

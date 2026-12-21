@@ -219,7 +219,8 @@ asked for:
         bag screen. Not BattleBall's gcc shape (the expansion hacks).
   - [x] SHINY ODDS (2026-12-13), GBA core: `3ds/core/pd_shiny_odds.c` = ShinyOdds.Target / Roller / shinyPersonality
         (foes only), on the games whose hash gives a shiny check (`pd_shiny_gen.c` now carries PLAINTEXT_SHA1S /
-        NATIONAL_SHA1S too); the shared row is the app's pick-list (`shinyodds` 0-4, as the DS cores' `ds_shinyodds`);
+        NATIONAL_SHA1S too); the shared row is the app's pick-list (`shinyodds`, an index into `pd_shiny_odds` in `pd_shiny_odds.c`, as the DS cores' `ds_shinyodds`: new choices go at the
+        end, `1 IN 1` since 2026-12-21);
         achievements idle through PD_ENV_SET_SHINY_ODDS_ACTIVE, shared with WILD PIN (`ra_idle_say`). Checked headless on
         Emerald (a scratch build at 1 in 1: the wild foe in its shiny colours, its record valid) and 3000 made personalities
         (shiny, nature / gender / ability / UNOWN's letter / WURMPLE's branch kept). Its starters and gifts (GiftWatch, the

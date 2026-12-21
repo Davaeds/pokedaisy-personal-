@@ -630,6 +630,12 @@ class SettingsActivity : ComponentActivity() {
                 )
             }
 
+            if (removingAllCheats) com.pokedaisy.app.companion.ui.RemoveAllCheatsConfirm(cheatList.size, m, onDismiss = { removingAllCheats = false }) {
+                removingAllCheats = false
+                saveCheats(emptyList())
+                cheatRemoveMode = false
+            }
+
             coop.UnpairConfirm(m)
 
             gameKits.Dialogs(m)
@@ -1835,6 +1841,8 @@ class SettingsActivity : ComponentActivity() {
     private val cheatList get() = cheatSession?.list.orEmpty()
     private var cheatRemoveMode by mutableStateOf(false)
     private var removingCheat by mutableStateOf<Int?>(null)
+    /** REMOVE ALL's confirm is up (CHEATS). */
+    private var removingAllCheats by mutableStateOf(false)
     /** A title + message to show over CHEATS (an import's result, a file that isn't one; internal for ui-preview). */
     internal var cheatNotice by mutableStateOf<Pair<String, String>?>(null)
 
@@ -1889,9 +1897,9 @@ class SettingsActivity : ComponentActivity() {
                 cheatCrc == null -> add(SettingRow(tk("LOADING…"), null, enabled = false) {})
                 cheatList.isEmpty() -> add(SettingRow(tk("NO CHEATS FOR THIS GAME"), null, enabled = false) {})
                 else -> cheatList.forEachIndexed { i, c ->
-                    if (cheatRemoveMode) add(SettingRow(c.name, tk("REMOVE")) { removingCheat = i })
+                    if (cheatRemoveMode) add(com.pokedaisy.app.companion.ui.cheatRow(c.name, tk("REMOVE")) { removingCheat = i })
                     // Greyed out with the master switch off, like HOTKEYS' binds.
-                    else add(SettingRow(c.name, onOff(c.enabled), enabled = master) {
+                    else add(com.pokedaisy.app.companion.ui.cheatRow(c.name, onOff(c.enabled), enabled = master) {
                         saveCheats(cheatList.toMutableList().also { it[i] = c.copy(enabled = !c.enabled) })
                     })
                 }
@@ -1912,6 +1920,7 @@ class SettingsActivity : ComponentActivity() {
                 OptionButton(tk("IMPORT FILE"), m, enabled = ready, onClick = { importFile.launch(arrayOf("*/*")) })
                 Spacer(Modifier.weight(1f))
                 if (cheatList.isNotEmpty()) {
+                    if (cheatRemoveMode) OptionButton(tk("REMOVE ALL"), m, onClick = { removingAllCheats = true })
                     OptionButton(if (cheatRemoveMode) tk("DONE") else tk("REMOVE"), m, onClick = { cheatRemoveMode = !cheatRemoveMode })
                 }
             }

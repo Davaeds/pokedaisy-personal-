@@ -3,6 +3,7 @@ extern "C" {
 #include "pd_tr.h"
 }
 #include "companion_ui.h"
+#include "pd_shiny_odds.h"
 #include "map_art.h"
 #include "data_gen.h"
 #include "pd_ui_internal.h"
@@ -585,7 +586,7 @@ int main(int argc,char** argv){
     assert(!melon.row_muted(DsCompanionUi::Cheats) && melon.row_value(DsCompanionUi::Cheats)=="OFF");
     melon.setting=DsCompanionUi::Cheats;press(melon,RETRO_DEVICE_ID_JOYPAD_A);
     assert(melon.settings.cheats && melon.row_value(DsCompanionUi::Cheats)=="ON");
-    // SHINY ODDS: the app's pick-list (NORMAL, 1 IN 4096 ... 1 IN 128) where the host can roll the foes.
+    // SHINY ODDS: the app's pick-list (NORMAL, 1 IN 4096 ... 1 IN 1) where the host can roll the foes.
     assert(melon.row_muted(DsCompanionUi::ShinyOdds) && melon.row_value(DsCompanionUi::ShinyOdds)=="N/A");
     melon.hasShinyOdds=true;
     assert(melon.row_value(DsCompanionUi::ShinyOdds)=="NORMAL");
@@ -593,6 +594,8 @@ int main(int argc,char** argv){
     for(int i=0;i<3;i++)press(melon,RETRO_DEVICE_ID_JOYPAD_DOWN);
     press(melon,RETRO_DEVICE_ID_JOYPAD_A);
     assert(melon.shinyOdds==3 && melon.row_value(DsCompanionUi::ShinyOdds)=="1 IN 512");
+    { DsCompanionUi low; low.hasShinyOdds=true; low.shinyOdds=PD_SHINY_ODDS_CHOICES-1;
+      assert(low.row_value(DsCompanionUi::ShinyOdds)=="1 IN 1" && pd_shiny_odds[PD_SHINY_ODDS_CHOICES-1]==1); }
     // GAME CLOCK per game; SEASON only in Black / White and their sequels (an instance of its own: switching games
     // resets SHINY ALERT's count, which the checks below follow).
     {

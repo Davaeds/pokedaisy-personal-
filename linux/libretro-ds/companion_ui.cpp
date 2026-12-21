@@ -25,6 +25,7 @@ extern "C" {
 #include "pd_style.h"
 #include "pd_tables.h"
 #include "pd_icon.h"
+#include "pd_shiny_odds.h"
 #include "pd_tr.h"
 #include "pd_ui_internal.h" // the shared hit ids (HIT_OPTION)
 }
@@ -160,8 +161,9 @@ const char* const hudSizeNames[]={ "SMALL", "NORMAL", "LARGE" };
 const char* const resetNames[]={"CANCEL","RESET"};
 const char* const flightAreaNames[]={"VISITED","ANYWHERE"};
 const char* const expShareNames[]={"OFF","SPLIT","FULL EXP"};
-// SHINY ODDS (ShinyOdds.CHOICES in the app): 1 in 8192 (the game's own), 4096, 1024, 512, 128.
-const char* const shinyOddsNames[]={"NORMAL","1 IN 4096","1 IN 1024","1 IN 512","1 IN 128"};
+// SHINY ODDS (ShinyOdds.CHOICES in the app): 1 in 8192 (the game's own), then pd_shiny_odds[]'s.
+const char* const shinyOddsNames[]={"NORMAL","1 IN 4096","1 IN 1024","1 IN 512","1 IN 128","1 IN 64","1 IN 32","1 IN 16","1 IN 8","1 IN 4","1 IN 1"};
+static_assert(std::size(shinyOddsNames)==PD_SHINY_ODDS_CHOICES);
 const char* const clockNames[]={"REAL","MORNING","DAY","NIGHT"};
 const char* const seasonNames[]={"REAL","SPRING","SUMMER","AUTUMN","WINTER"};
 const char* const battleViewNames[]={"BUTTONS","INFO"};
@@ -271,7 +273,7 @@ int count(int row){return row==DsCompanionUi::FfSpeed?7:row==DsCompanionUi::Volu
  row==DsCompanionUi::Overlay||row==DsCompanionUi::BattleZoom?3:row==DsCompanionUi::FontType?2:
  row==DsCompanionUi::Shaders?5:row==DsCompanionUi::ShaderGrid?3:row==DsCompanionUi::DsResolution?8:row==DsCompanionUi::CompanionView?2:
  row==DsCompanionUi::FfAudio?3:
- row==DsCompanionUi::ExpShare?3:row==DsCompanionUi::ShinyOdds?5:row==DsCompanionUi::GameClock?4:row==DsCompanionUi::Season?5:row==DsCompanionUi::Zoom?(for3ds?3:4):row==DsCompanionUi::HudSize?PD_HUD_SIZES:row==DsCompanionUi::Layout?DS_LAYOUTS:row==DsCompanionUi::CompanionButton?4:row==DsCompanionUi::Language?1+PD_LANGS:
+ row==DsCompanionUi::ExpShare?3:row==DsCompanionUi::ShinyOdds?PD_SHINY_ODDS_CHOICES:row==DsCompanionUi::GameClock?4:row==DsCompanionUi::Season?5:row==DsCompanionUi::Zoom?(for3ds?3:4):row==DsCompanionUi::HudSize?PD_HUD_SIZES:row==DsCompanionUi::Layout?DS_LAYOUTS:row==DsCompanionUi::CompanionButton?4:row==DsCompanionUi::Language?1+PD_LANGS:
  row==DsCompanionUi::ScreenButton||row==DsCompanionUi::HudButton?5:row==DsCompanionUi::PenSpeed?3:2;}
 }
 // The rows of the DS engine, its picture and the games' code patches: left out for a 3DS game, as in the app
@@ -449,7 +451,7 @@ bool DsCompanionUi::load_settings(bool& sawZoom){
       if(key=="ds_autorun" && v<2)autoRun=v;
       if(key=="ds_penspeed" && v<3)penSpeed=v;
       if(key=="ds_expshare" && v<3)expShare=v;
-      if(key=="ds_shinyodds" && v<5)shinyOdds=v;
+      if(key=="ds_shinyodds" && v<PD_SHINY_ODDS_CHOICES)shinyOdds=v;
       if(key=="ds_cpuboost" && v<2)cpuBoost=v;
       if(key=="ds_smooth" && v<2)dsSmooth=v;
       if(key=="ds_battlezoom" && v<3)battleZoom=v;
@@ -837,7 +839,7 @@ int DsCompanionUi::value(int row)const{
   if(row==Wild)return settings.wildOff?0:1;
   if(row==AutoRefill)return settings.autoRefill?1:0;
   if(row==ExpShare)return std::clamp(expShare,0,2);
-  if(row==ShinyOdds)return std::clamp(shinyOdds,0,4);
+  if(row==ShinyOdds)return std::clamp(shinyOdds,0,PD_SHINY_ODDS_CHOICES-1);
   if(row==GameClock)return std::clamp(game_clock(),0,3);
   if(row==Season)return std::clamp(game_season(),0,4);
   if(row==CpuBoost)return cpuBoost?1:0;
@@ -913,7 +915,7 @@ std::string DsCompanionUi::value_text(int row)const{
     case NoHms:return hasHmFree?(settings.noHms?"ON":"OFF"):"N/A";
     case TradeEvos:return hasTradeEvo?(settings.tradeEvos?"ON":"OFF"):"N/A";
     case Cheats:return hasCheats?(settings.cheats?"ON":"OFF"):"N/A";
-    case ShinyOdds:return hasShinyOdds?shinyOddsNames[std::clamp(shinyOdds,0,4)]:"N/A";
+    case ShinyOdds:return hasShinyOdds?shinyOddsNames[std::clamp(shinyOdds,0,PD_SHINY_ODDS_CHOICES-1)]:"N/A";
     case GameClock:return hasGameClock?clockNames[std::clamp(game_clock(),0,3)]:"N/A";
     case Season:return hasGameClock?seasonNames[std::clamp(game_season(),0,4)]:"N/A";
     case LevelCap:
@@ -1048,7 +1050,7 @@ void DsCompanionUi::apply(int row,int v){
   else if(row==Wild)settings.wildOff=v==0;
   else if(row==AutoRefill)settings.autoRefill=v!=0;
   else if(row==ExpShare)expShare=std::clamp(v,0,2);
-  else if(row==ShinyOdds){if(!hasShinyOdds)return;shinyOdds=std::clamp(v,0,4);}
+  else if(row==ShinyOdds){if(!hasShinyOdds)return;shinyOdds=std::clamp(v,0,PD_SHINY_ODDS_CHOICES-1);}
   else if(row==GameClock){if(!hasGameClock)return;clockFor[int(game)&7]=std::clamp(v,0,3);}
   else if(row==Season){if(!hasGameClock || !ds_unova(game))return;seasonFor[int(game)&7]=std::clamp(v,0,4);}
   else if(row==CpuBoost)cpuBoost=v!=0;

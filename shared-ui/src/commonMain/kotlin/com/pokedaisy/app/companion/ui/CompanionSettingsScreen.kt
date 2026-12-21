@@ -438,6 +438,11 @@ fun CompanionSettingsScreen(
                         onAdd = { page = Page.CHEAT_ADD },
                         onImport = { settings.importCheats { result -> cheatNotice = cheatImportNotice(result); tick++ } },
                         onRemoveMode = { removingCheats = !removingCheats },
+                        onRemoveAll = {
+                            confirm = Confirm(tk("REMOVE ALL CHEATS?"), removeAllCheatsText(settings.cheats.size), tk("REMOVE ALL")) {
+                                settings.removeAllCheats(); removingCheats = false; tick++
+                            }
+                        },
                         onRemove = { index ->
                             settings.cheats.getOrNull(index)?.let { cheat ->
                                 confirm = Confirm(tk("REMOVE CHEAT?"), cheat.name, tk("REMOVE")) {
@@ -1166,7 +1171,7 @@ private fun homeRows(
                     else -> NewFeatures.QUICK_HATCH
                 },
             ),
-            subtitle = "Hatch an Egg on your next step",
+            subtitle = "Press HATCH on an Egg's page, then take a step",
         ) {
             if (s.quickHatchSupported) { s.setQuickHatch(!s.quickHatch); changed() }
         },
@@ -1857,7 +1862,7 @@ private fun cheatsValue(s: CompanionSettings): String =
  */
 private fun cheatRows(s: CompanionSettings, changed: () -> Unit, removing: Boolean,
                       onAdd: () -> Unit, onImport: () -> Unit, onRemoveMode: () -> Unit,
-                      onRemove: (Int) -> Unit): List<SettingRow> {
+                      onRemoveAll: () -> Unit, onRemove: (Int) -> Unit): List<SettingRow> {
     fun onOff(on: Boolean) = if (on) tk("ON") else tk("OFF")
     val master = s.cheatsEnabled
     val cheats = s.cheats
@@ -1879,11 +1884,12 @@ private fun cheatRows(s: CompanionSettings, changed: () -> Unit, removing: Boole
                 if (!s.cheatsEditable) SettingRow(tk("ADD THEM IN SETTINGS ON THE TOP SCREEN"), null, enabled = false) {} else null,
             )
         } else cheats.mapIndexed { i, c ->
-            if (removing) SettingRow(c.name, tk("REMOVE")) { onRemove(i) }
-            else SettingRow(c.name, onOff(c.enabled), enabled = master) { s.setCheatEnabled(i, !c.enabled); changed() }
+            if (removing) cheatRow(c.name, tk("REMOVE")) { onRemove(i) }
+            else cheatRow(c.name, onOff(c.enabled), enabled = master) { s.setCheatEnabled(i, !c.enabled); changed() }
         }) + if (s.cheatsEditable) listOfNotNull(
             SettingRow(tk("ADD CODE"), null, labelBadge = s.cheatsBadge, opensPage = true, onClick = onAdd),
             SettingRow(tk("IMPORT FILE"), null, onClick = onImport),
+            if (cheats.isNotEmpty() && removing) SettingRow(tk("REMOVE ALL"), null, onClick = onRemoveAll) else null,
             if (cheats.isNotEmpty()) SettingRow(tk(if (removing) "DONE" else "REMOVE"), null, onClick = onRemoveMode) else null,
         ) else emptyList()
 }

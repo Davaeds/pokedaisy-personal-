@@ -124,6 +124,8 @@ POKEDAISY (`DAISY_THEME_ID` 8, the default, `hue` null) is the classic look, unt
 who picked one is on the new default) - never reuse 0-7. **Limited-time themes** (`SEASONAL_THEMES`, ids 40+, a `Season` each in
 `theme/Seasons.kt`: LUNAR NEW YEAR / VALENTINE'S DAY / ST. PATRICK'S DAY / EASTER / HALLOWEEN / CHRISTMAS / NEW YEAR) are
 offered only from a few days before their holiday to a few after (`availableThemes`, `ThemeClock.today`, which ui-preview moves);
+CHRISTMAS runs to January 3 (the user's call, 2026-12-21; its window is the year it started in), so it overlaps NEW YEAR:
+the desktop library keeps the last few windows it announced (`seasonalShown` in `linux/library.c`), or the two asked again each start.
 Lunar New Year's dates are a table to 2035 (extend it then), Easter is computed. The Library announces one once per
 window (`seasonalThemeToAnnounce`, `Prefs.seasonalThemesShown` keyed `id:windowStart`; `SeasonalThemeWindow`: TRY IT / NO THANKS,
 after any update offer / WHAT'S NEW / support window). TRY IT or a pick remembers the theme before (`pickTheme`,

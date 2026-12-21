@@ -73,6 +73,8 @@ class SettingRow(
     val slider: SettingSlider? = null,
     /** More (or less) of the line for the label than the page's default: a long label beside a short value. */
     val labelWeight: Float? = null,
+    /** A label longer than its line goes on under it, the row growing to fit: a cheat's name, which its file wrote. */
+    val labelWraps: Boolean = false,
     val setting: SharedSetting? = null,
     val requiresGameSupport: Boolean = false,
     /** The [subtitle] stays with DESCRIPTIONS hidden: a row that can't be understood without it (MY LOOK's SIDE BARS). */
@@ -81,11 +83,15 @@ class SettingRow(
 ) {
     /** The same row with another [subtitle] (SETTINGS FOR's "Set for this game only"). */
     fun withSubtitle(subtitle: String?) = SettingRow(label, value, badge, header, enabled, labelBadge, labelIcon, iconPixels,
-        subtitle, keywords, opensPage, featured, slider, labelWeight, setting, requiresGameSupport, alwaysSubtitle, onClick)
+        subtitle, keywords, opensPage, featured, slider, labelWeight, labelWraps, setting, requiresGameSupport, alwaysSubtitle, onClick)
     /** The same row with another [labelBadge] (a host's own NEW date: CompanionSettings.rowBadge). */
     fun withLabelBadge(labelBadge: String?) = SettingRow(label, value, badge, header, enabled, labelBadge, labelIcon, iconPixels,
-        subtitle, keywords, opensPage, featured, slider, labelWeight, setting, requiresGameSupport, alwaysSubtitle, onClick)
+        subtitle, keywords, opensPage, featured, slider, labelWeight, labelWraps, setting, requiresGameSupport, alwaysSubtitle, onClick)
 }
+
+/** A cheat's row: its name has the width [value] leaves, and more lines when it needs them. */
+fun cheatRow(name: String, value: String, enabled: Boolean = true, onClick: () -> Unit) =
+    SettingRow(name, value, enabled = enabled, labelWeight = 0.8f, labelWraps = true, onClick = onClick)
 
 /** Why a picture setting is N/A where the device's graphics chip can't do it (no OpenGL ES 3). */
 val NO_GPU = tk("This device's graphics can't run it")
@@ -914,7 +920,7 @@ private fun GroupedRowsList(
                 bottomPadding = if (subtitleOf(row) != null) 0.dp else m.u * ONE_LINE_ROW_EXTRA,
                 divider = rows.getOrNull(i + 1)?.header == false, labelBadge = row.labelBadge, labelIcon = row.labelIcon,
                 labelIconSize = if (row.iconPixels > 0) m.u * row.iconPixels else null,
-                valueBadge = row.badge, enabled = row.enabled, subtitle = subtitleOf(row), labelWeight = row.labelWeight ?: labelWeight,
+                valueBadge = row.badge, enabled = row.enabled, subtitle = subtitleOf(row), labelWeight = row.labelWeight ?: labelWeight, labelWraps = row.labelWraps,
                 chevron = row.opensPage, slider = row.slider, cursorArrow = true,
                 // A menu style's bands: every other row of a group.
                 stripe = (i - (rows.subList(0, i).indexOfLast { it.header } + 1)) % 2 == 1,

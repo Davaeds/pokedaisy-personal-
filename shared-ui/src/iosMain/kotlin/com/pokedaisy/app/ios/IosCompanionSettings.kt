@@ -288,6 +288,7 @@ internal class IosCompanionSettings(
     }
     override fun addCheat(cheat: com.pokedaisy.app.cheats.Cheat) { cheatHost()?.add(cheat) }
     override fun removeCheat(index: Int) { cheatHost()?.remove(index) }
+    override fun removeAllCheats() { cheatHost()?.removeAll() }
     override fun importCheats(onResult: (com.pokedaisy.app.cheats.CheatStore.Import?) -> Unit) {
         val g = game ?: return
         val host = cheatHost() ?: return

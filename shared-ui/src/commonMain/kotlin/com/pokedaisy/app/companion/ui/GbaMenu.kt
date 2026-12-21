@@ -625,6 +625,8 @@ fun OptionLine(
     cursorArrow: Boolean = false,
     /** The label in this font (FONT TYPE's pick-list), else the app's. */
     labelFont: com.pokedaisy.app.companion.ui.theme.FontChoice? = null,
+    /** A label longer than its line wraps, the row growing past [height] to fit it. */
+    labelWraps: Boolean = false,
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -648,7 +650,7 @@ fun OptionLine(
         modifier = modifier
             .focusRequester(self)
             .fillMaxWidth()
-            .height(rowHeight)
+            .then(if (labelWraps) Modifier.heightIn(min = rowHeight) else Modifier.height(rowHeight))
             .then(
                 Modifier.background(
                     when {
@@ -698,7 +700,7 @@ fun OptionLine(
                     labelIcon?.let { Box(Modifier.size(labelIconSize ?: m.lineHeight)) { it() }; Spacer(Modifier.width(m.u * 4)) }
                     val labelColor = if (enabled) OptionColors.label else OptionColors.muted
                     val labelShadow = if (enabled) OptionColors.labelShadow else OptionColors.mutedShadow
-                    GbaText(tr(label), labelColor, labelShadow, m, font = labelFont)
+                    GbaText(tr(label), labelColor, labelShadow, m, font = labelFont, maxLines = if (labelWraps) Int.MAX_VALUE else 1)
                     labelBadge?.let {
                         // NEW (a just-shipped feature, companion.NewFeatures) in the Library's green; anything else red.
                         val new = it == com.pokedaisy.app.companion.NewFeatures.NEW_TAG
