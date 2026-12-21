@@ -4608,12 +4608,14 @@ static void present_game(const struct pd_menu *menu) {
       float ring = dst.w * 5.0f / 256.0f;
       if (ring < 2.0f)
         ring = 2.0f;
-      SDL_FRect outer = {dst.x - ring, dst.y - ring, dst.w + 2 * ring, dst.h + 2 * ring};
-      SDL_SetRenderDrawColor(renderer, 0x30, 0x38, 0x40, 255);
-      SDL_RenderFillRectF(renderer, &outer);
-      SDL_FRect inner = {dst.x - ring * 0.6f, dst.y - ring * 0.6f, dst.w + 1.2f * ring, dst.h + 1.2f * ring};
-      SDL_SetRenderDrawColor(renderer, 0xF8, 0xF8, 0xF8, 255);
-      SDL_RenderFillRectF(renderer, &inner);
+      if (panelMsg.active != 2) { // 2: beside the top screen, edge to edge, where a ring would cover the top screen's side
+        SDL_FRect outer = {dst.x - ring, dst.y - ring, dst.w + 2 * ring, dst.h + 2 * ring};
+        SDL_SetRenderDrawColor(renderer, 0x30, 0x38, 0x40, 255);
+        SDL_RenderFillRectF(renderer, &outer);
+        SDL_FRect inner = {dst.x - ring * 0.6f, dst.y - ring * 0.6f, dst.w + 1.2f * ring, dst.h + 1.2f * ring};
+        SDL_SetRenderDrawColor(renderer, 0xF8, 0xF8, 0xF8, 255);
+        SDL_RenderFillRectF(renderer, &inner);
+      }
       SDL_RenderCopyF(renderer, panelTexture, NULL, &dst);
     }
   }
@@ -7085,8 +7087,10 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
       // As many frames as fit in a refresh (MAX: 80% of it), the FF SPEED asked for at most. A game whose one frame
       // already fills a refresh (a DS game on the Switch) gets no second one: run anyway, it went no faster, its
       // picture came half as often and its sound kept every other sample, so FF felt slower (Discord, 1.7.2-beta.2).
-      const int fit = (int)(1000.0 / hz / cost), fitMax = (int)(800.0 / hz / cost);
-      const int two = fit < 2 ? fit : 2; // MAX still takes two whenever two fill a refresh (a 2x, as before)
+      // One frame that fits but not two (FireRed on a slow handheld: 9 ms of a 16.7 ms refresh) still takes two: the
+      // refresh comes later, but the game runs faster (1.7.2-beta.6 on an RG34XXSP: FF did nothing in the game).
+      const int fit1 = (int)(1000.0 / hz / cost), fit = fit1 == 1 ? 2 : fit1, fitMax = (int)(800.0 / hz / cost);
+      const int two = fit < 2 ? fit : 2; // MAX still takes two whenever one fits a refresh (a 2x, as before)
       runs = hostSet.ffSpeed ? (hostSet.ffSpeed < fit ? hostSet.ffSpeed : fit) : fitMax > two ? fitMax : two;
       runs = runs < 1 ? 1 : runs > 30 ? 30 : runs;
       speedAccum = 0;

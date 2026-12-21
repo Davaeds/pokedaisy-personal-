@@ -32,3 +32,11 @@ companion (`companion.cpp`, Gen4Reader.kt's rules), the shared quick menu and pa
 from the Kotlin (Gen4Reader / Gen4TablesPlatinum / Gen4TownMapPlatinum / NdsArt / Gen4Dex ...) by `gen_data.py`: after
 changing those, run it (`--check` fails in `.github/workflows/linux-ds-experiment.yml`). DSperate states carry the save;
 loading one keeps the battery save in memory (`load_state_keeping_save`), like the GBA host.
+
+**FF's frames a refresh** (`main.c`, the `if (ff)` block): as many core frames as fit a refresh, by the last frame's cost
+(`emuMs`). A frame that fills a refresh alone (a DS game on the Switch) gets no second one; one that fits but not twice still
+gets two (FireRed on an H700 handheld: 1.7.2-beta.2 to beta.6 ran it at 1x with FF on).
+
+**The DS touch panel's ring** (`PD_ENV_SET_TOUCH_PANEL`): the host rings a panel in white only when `active` is 1 (a panel over
+the game: ONE SCREEN's floating one, PICTURE IN PICTURE). The DS core sends 2 for one beside the top screen (SIDE BY SIDE, STACKED,
+LARGE + SMALL, the game's two-screen pages such as the bag): there the ring covered the top screen's edge.

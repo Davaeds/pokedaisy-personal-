@@ -51,6 +51,12 @@ class N3dsSession(
     private val onRepelLow: (Int) -> Unit = {},
     /** The core it runs on (3DS CORE, [N3dsNative.chosen]): bound on the game thread before the boot. */
     val core: com.pokedaisy.app.companion.N3dsCore = com.pokedaisy.app.companion.N3dsCore.AZAHAR,
+    /**
+     * The save's work before the boot ([N3dsSaves.importIfNewer], [N3dsSaves.prepare]), on the game thread once the game
+     * before this one has stopped: never on the UI thread, where a slow SD card froze the app as the game opened (an ANR
+     * in 1.7.2 beta 5). False = don't boot (it says why itself).
+     */
+    private val beforeBoot: () -> Boolean = { true },
 ) {
     val topView = SurfaceView(context)
     /** Over the top screen when it floats in (ONE SCREEN): drawn above the other surfaces. */
@@ -127,6 +133,10 @@ class N3dsSession(
             // The game before this one may still be shutting down ([stop]): Azahar is one per process.
             // (Its RESUME GAMES' state comes first: a few seconds more at most.)
             runCatching { stopping?.join(STOP_WAIT_MS * 3) }
+            if (!runCatching(beforeBoot).getOrElse { Log.w(TAG, "the save's work before the boot failed", it); true }) {
+                running = false
+                return@Thread
+            }
             // 3DS CORE: this game's core gets the natives (docs/plans/azahar-rf-core.md). The surfaces went to the core
             // bound before (surfaceChanged on the UI thread): that one lets them go, this one takes them.
             if (N3dsNative.bound != core) {
