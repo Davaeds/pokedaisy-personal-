@@ -154,3 +154,8 @@ D-pad focus is the game's key cursor (magenta corner brackets). Look at it with 
 One screen's BATTLE BUTTONS follow it too (2026-11-16, players who picked GEN 4 on one screen saw no change): `BattleButtons(style)` ->
 `Gen5ActionButton` / `Gen5MoveRow` / `Gen5PartyRow` / `Gen5ListCancel` (end of BattleControlsGen5.kt: the same faces, rims and labels, a
 game pixel = the HUD's GBA pixel, laid out as the GEN 4 buttons and lists). `BattleButtonsScreenshotTest`'s `gen5*` renders them.
+
+**iOS DS battle strip and the buttons** (`IosGameScreen.DsBattleCaptureSync`): the strip takes the D-pad only while
+`syncDsBattleCapture` says so, and some of what it checks (`uiPaused`, `keyCapture`, `dsStageOn`) isn't Compose state. It is
+asked again every 250 ms while the strip is up without the buttons; before, a strip that came up during a pause kept its
+cursor still until a modal opened and closed (HeartGold, ONE SCREEN, 1.7.2 betas).
