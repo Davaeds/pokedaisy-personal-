@@ -45,7 +45,9 @@ messages.
 A DS hack whose hash isn't known (`ds_battle_use_cart`) gets the strip and the
 floating menus of the game it is built on, told by its header and code, with
 move names, types and PP from its own cart. The companion, the HUD, PC, FLY and
-WILD stay off for it. A cart whose names aren't where that game keeps them has
+WILD stay off for it. Boundless Black 2 is the one hack read as a game of its own
+(`DsGame::Boundless`, `linux/dsperate/boundless.cpp`): HUD, party, bag and
+battles; its map, dex, boxes, PC and FLY stay off in this core. A cart whose names aren't where that game keeps them has
 no strip: the touch screen floats in.
 
 ## Desktop checks
@@ -58,6 +60,9 @@ ctest --test-dir build/ds --output-on-failure
 ```
 
 These tests use a diagnostic cartridge and the existing Platinum RAM fixture.
+`ds-boundless-test <fixtures> <ROM folder> [pictures]` reads the player's own
+Boundless Black 2 carts and captures, leaves out what isn't there and draws its
+pages as PPM files.
 They check layout timing and touch bounds, the libretro state contract, the
 shared companion, and persistent settings. The DS core uses the wrapper's
 native SRAM and state API. Linux builds use the regular DSperate core without

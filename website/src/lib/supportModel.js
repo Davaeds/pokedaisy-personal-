@@ -25,15 +25,15 @@ function merged(list) {
 export function supportModel({ support, data, features, betaFeatures = null, released = null, beta = null }) {
   const inBeta = beta && beta.split('-')[0];
   // Where a version stands: 'y' out, 'b' in the beta, 'n' neither.
-  const out = (since) => (!since || !released || compareVersions(since, released) <= 0 ? 'y' : inBeta && compareVersions(since, inBeta) <= 0 ? 'b' : 'n');
-  const devices = support.devices.filter((d) => out(d.since) !== 'n').map((d) => ({
+  const stands = (since) => (!since || !released || compareVersions(since, released) <= 0 ? 'y' : inBeta && compareVersions(since, inBeta) <= 0 ? 'b' : 'n');
+  const devices = support.devices.filter((d) => stands(d.since) !== 'n').map((d) => ({
     id: d.id, name: d.name, says: d.says, download: d.download, guide: d.guide, preview: !!d.preview, note: d.note,
-    beta: out(d.since) === 'b',
-    plays: Object.fromEntries(Object.entries(d.plays).map(([s, since]) => [s, out(since)]).filter(([, o]) => o !== 'n')),
+    beta: stands(d.since) === 'b',
+    plays: Object.fromEntries(Object.entries(d.plays).map(([s, since]) => [s, stands(since)]).filter(([, o]) => o !== 'n')),
   }));
   const cell = (c, d, s) => {
     if (!c || c.state === 'no' || !d.plays[s]) return 'n';
-    const o = out(c.since);
+    const o = stands(c.since);
     return o === 'y' || (o === 'b' && (d.beta || d.plays[s] === 'b')) ? (c.state === 'part' ? 'p' : 'y') : o;
   };
   const feats = support.features.map((f) => {
@@ -95,6 +95,9 @@ export function supportModel({ support, data, features, betaFeatures = null, rel
       const read = all.filter((c) => ds.carts.includes(c));
       out.limit = { devices: ds.devices, state: !read.length ? 'none' : read.length < all.length ? 'langs' : 'all', langs: [...new Set(read.map((c) => ({ D: 'de', F: 'fr', S: 'es', I: 'it', J: 'ja', K: 'ko' })[c[3]] ?? 'en'))].sort((a, b) => (b === 'en') - (a === 'en')) };
       if (!g.official) out.limit.hack = true;
+      // A hack they read for a part of what it has: its party, bag and battles, and what goes with them.
+      const reads = ds.reads?.[g.name], from = reads && stands(reads.since);
+      if (reads && from !== 'n') out.limit = { devices: ds.devices, state: 'basic', has: reads.has, without: reads.without, ...(from === 'b' && { beta: true }) };
       if (out.limit.state === 'all') delete out.limit;
     }
     const mine = limits[g.name];

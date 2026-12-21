@@ -183,9 +183,9 @@ struct DsCompanionUi {
   int layout=0, autoBattles=1, companionButton=0, screenButton=1, penSpeed=1, expShare=0;
   int shinyOdds=0; // SHINY ODDS: an index into pd_shiny_odds[]
   // GAME CLOCK / SEASON per DsGame (GameClock.Time / Season ids: 0 = REAL), and the running game's.
-  int clockFor[8]={},seasonFor[8]={};
-  int game_clock()const{return clockFor[int(game)&7];}
-  int game_season()const{return ds_unova(game)?seasonFor[int(game)&7]:0;}
+  int clockFor[9]={},seasonFor[9]={}; // by DsGame
+  int game_clock()const{return clockFor[int(game)];}
+  int game_season()const{return ds_unova(game)?seasonFor[int(game)]:0;}
   bool cpuBoost=false;
   bool dsSmooth=false; // DS 60 FPS
   int battleZoom=0;    // BATTLE ZOOM: OFF, 1.25x, 1.5x

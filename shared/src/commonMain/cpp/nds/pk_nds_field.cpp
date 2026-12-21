@@ -5,6 +5,7 @@
 
 #include "pk_nds_field.h"
 #include "pk_nds_code_settle.h"
+#include "pk_nds_boundless_gen.h"
 #include "pk_nds_ports_gen.h"
 
 #include <stddef.h>
@@ -448,12 +449,9 @@ int pk_nds_origin_heartgold(const uint8_t* rom, uint32_t romLen)
 // Boundless Black 2 (BoundlessBlack2.kt): Black 2 edited in place under the game code IMWE, its ARM9 stored again at
 // the cart's end with 167 KB of added code. Retail's ARM9 with hooks, every overlay and static where Black 2 has it (a
 // new game played headless: the field, a trainer battle's commands, PC anywhere, EXPAND's counts as retail's), so it
-// runs on Black 2's table. Told by the header's title, ARM9 offset and size (v1.0 / v1.0.8 0x900A4, v1.0.9 0x902A4, the
-// Definitive Edition 0x93D90 - its field overlays edited in place, StartMenuEvent, ScriptEvent, FldSkill_* and
-// FieldEventCheck at Black 2's addresses - the Overworld Encounters add-on 0x91564 (v1.0.9's code but three calls in
-// overlay 36), v1.0.10 0x910A4 or a build the app read off the cart or a game kit: pk_nds_field_set_kit_arm9, its size and
-// offset): another gets no table. v1.1.0 stored its ARM9 at 0x1D176000, 0x920A4 bytes, the Definitive Edition over it 0x96790 there (its overlays changed, none at
-// an address the tables here or pk_nds_call use).
+// runs on Black 2's table. Told by the header's title, ARM9 offset and size: a row of gamedata/nds/boundless.toml's, or a
+// build the app read off the cart or a game kit (pk_nds_field_set_kit_arm9); another gets no table. The Definitive
+// Editions and Overworld Encounters change field overlays in place, none at an address the tables here or pk_nds_call use.
 static uint32_t kitArm9Size, kitArm9Offset;
 
 void pk_nds_field_set_kit_arm9(uint32_t size, uint32_t offset)
@@ -471,9 +469,9 @@ int pk_nds_boundless_black2(const uint8_t* rom, uint32_t romLen)
     uint32_t size = (uint32_t) (z[0] | z[1] << 8 | z[2] << 16 | (uint32_t) z[3] << 24);
     uint32_t offset = (uint32_t) (o[0] | o[1] << 8 | o[2] << 16 | (uint32_t) o[3] << 24);
     if (kitArm9Size && size == kitArm9Size && offset == kitArm9Offset) return 1;
-    if (offset == 0x1D176000u) return size == 0x920A4u || size == 0x96790u;
-    return offset == 0x1D0DA000u &&
-        (size == 0x900A4u || size == 0x902A4u || size == 0x93D90u || size == 0x91564u || size == 0x910A4u);
+    for (const PkNdsBoundlessBuild& b : PK_NDS_BOUNDLESS_BUILDS)
+        if (offset == b.arm9Offset && size == b.arm9Size) return 1;
+    return 0;
 }
 
 const PkNdsFieldGame* pk_nds_field_game_rom(const uint8_t* rom, uint32_t romLen)
