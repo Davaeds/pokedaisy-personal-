@@ -661,8 +661,8 @@ void ds_hunt_hooks(DsGame game,const std::vector<std::vector<uint32_t>>* icons){
 }
 static int nuz_caught(void* ctx,int dex){
   const auto* s=static_cast<const DsCompanion*>(ctx);
-  if(!s || !s->dexValid || dex<=0 || size_t(dex)>s->dexCaught.size())return -1;
-  return s->dexCaught[size_t(dex)-1]?1:0;
+  if(!s || !s->dexValid || dex<=0 || size_t(dex)>=s->dexCaught.size())return -1;
+  return s->dexCaught[size_t(dex)]?1:0; // by number: 0 is no species
 }
 void DsCompanionUi::nuz_load(){
   nuzLoaded=true;nuzOn=false;
