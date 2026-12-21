@@ -121,6 +121,9 @@ across) = `PortraitPanel.hinge`: the game and touch controls above the hinge, th
 no grip, whichever way the phone is held - the user's call: companion on the bottom, like the Thor; BOOK (hinge down) =
 `SidePanel.book`: the right page locked from the hinge, no tabs, BACK only the companion's. `syncSingleScreen` picks them;
 `foldRelayout` re-places the hinge when the stage resizes. Not tried on a foldable or its emulator yet.
+TABLETOP CONTROLS > BOTTOM SIDES on Android keeps the companion placed above the touch controls (`GameScreen`'s
+`tabletopPanelUnderControls` is iOS's): the controls are an AndroidView, and Compose hands a touch only to the topmost view it
+lands in, so a miss the controls let go never reached the companion under them (GitLab #20, 1.7.2 beta 1 to 6).
 
 **TOUCH CONTROLS** (was TOUCH PAD; SETTINGS > CONTROLS on both screens, a page with a preview; `TouchControlsStyle` in
 `companion/TouchControlsSettings.kt`, `Prefs.touchControlsStyle`, NEW tag): one geometry for the game, the preview and the
