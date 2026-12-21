@@ -129,6 +129,10 @@ from the cart at start, marks on bits of their own: `markFlags`); its machines p
 patch needs the clean Black 2 dump (CRC32 D4427FD1), the `[b]` one builds a game that crashes at its first battle. Its own code fills the ITCM to 0x01FFFDA0,
 under `pk_nds_call`'s hook: the core puts the cart's bytes back after every job (`pk_nds_call_keep_itcm`, `BoundlessBlack2.ITCM_KEEP_*`, 12 KB
 from 0x01FFC000; left written over, its battle BAG / POKéMON hung; the Gen 5 bag job's arguments sit at 0x01FFEF00 there, `PK_NDS_ITEM5_ARGS_KEPT`), so a job writing past 0x01FFF000 needs that range widened first. docs/DEVELOPMENT.md's "Boundless Black 2".
+**Its forms have species ids of their own** (2026-12-21): an Alolan Pokémon's `species` is its form's personal record (650 .. 709, 1086 on),
+from the record's form bits (`Gen5Config.formSpecies`, in PARTY, BATTLE and BOXES), so its picture, types, stats and moves are the form's. Code that
+compares species or goes to a DEX page asks `baseSpeciesOf` / `nationalOf` first. Only Boundless Black 2: every other Gen 4 / 5 game still shows a
+form as its species (in Black / White a form's record can be 650, the egg icon's id, so the ids need another place there).
 
 **Boundless Black 2 on the computers and handhelds (2026-12-21, 1.7.2)**: `DsGame::Boundless` in the shared C DS code (`linux/dsperate/boundless.cpp`,
 read from the cart once per load by `ds_companion_cart`, null for every other game). The builds are one table for both: `gamedata/nds/boundless.toml`
@@ -136,7 +140,7 @@ read from the cart once per load by `ds_companion_cart`, null for every other ga
 On: HUD, HOME, PARTY, BAG, BATTLE (the hack's names, types, Fairy at portable type 18, chart, icons), NUZLOCKE, HUNT, WILD. **Off on purpose**: MAP, DEX,
 BOXES (`ds_read_boxes` / `ds_box_move*` refuse it: they write the live save and were never tried on it), GUIDE, EXP SHARE (its own code does that), FLY
 (its towns come from the map), and PC on the DSperate core, which doesn't put the hack's ITCM code back after a job as the melonDS core does. Not there yet:
-a build with no row (the app's `BoundlessFinder`). Test: `ds-boundless-test`; the captures are in the main checkout's `test-fixtures`, not the private one.
+forms (its C code shows one as its species; the Kotlin way is above), a build with no row (the app's `BoundlessFinder`). Test: `ds-boundless-test`; the captures are in the main checkout's `test-fixtures`, not the private one.
 
 **DS LAYOUT (one screen held sideways, 2026-11-01; SETTINGS > SCREEN on both screens, `Prefs.dsLayout`, NEW tag)**: ONE SCREEN
 (default) / SIDE BY SIDE / LARGE + SMALL / PICTURE IN PICTURE / STACKED, picked from drawn miniatures (`DsLayoutPicker`); the

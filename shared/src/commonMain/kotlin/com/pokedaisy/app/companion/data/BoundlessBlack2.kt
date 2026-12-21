@@ -400,6 +400,59 @@ object BoundlessBlack2 {
         return ((NEW_ITEM_ICONS + index * 2) shl 16) or (NEW_ITEM_ICONS + 1 + index * 2)
     }
 
+    /**
+     * A species' form (its regional ones, Mega Evolutions, costumes, and retail's own: Rotom's, Deoxys's) with a personal
+     * record of its own, by Gen 5's rule: record (species' +0x1C) + form - 1, the form number the top five bits of the
+     * Pokemon's own byte (block B +0x18). [id], that record's number, is the app's species id for it (retail's 685 .. 708,
+     * the added ones [FIRST_NEW_FORM] on: no species has those), so its types, stats and moves are read as any species'.
+     * [icon] its party icon as [iconNumber] counts, in palette [palette]; [front] the first member of its front pictures.
+     */
+    class Form(val id: Int, val species: Int, val form: Int, val icon: Int, val palette: Int, val front: Int)
+
+    /**
+     * The added forms' pictures: [FORM_ROWS] rows of [FORM_ROW] bytes in the added code (species, form, front picture member
+     * in `/a/0/0/4`, icon member in `/a/0/0/7`, the icon's palette, then two it draws with), [FORM_ROWS_BEFORE] bytes before
+     * [Build.newSpecies] in all eight [BUILDS], byte for byte the same in each. Retail's forms aren't in it (their pictures go by the
+     * personal record's +0x1E, [NdsArt.boundlessForms]).
+     */
+    const val FORM_ROWS = 307
+    const val FORM_ROW = 14
+    const val FORM_ROWS_BEFORE = 0x148A
+    /** The first added form's personal record; the last one's is the archive's last. */
+    const val FIRST_NEW_FORM = 1222
+    /** The first member of `/a/0/0/4` and `/a/0/0/7` the added forms' pictures take. */
+    private const val FORM_FRONTS = 22585
+    private const val FORM_ICONS = 2262
+
+    /** [Form]'s picture columns by species shl 8 or form: icon member, palette, front member. Empty where the table isn't as
+     * expected (a build that moved it: its forms then show as their species, never as another's picture). */
+    fun formPictures(arm9: ByteArray, build: Build): Map<Int, IntArray> {
+        val at = build.newSpecies - FORM_ROWS_BEFORE
+        if (at < 0 || at + FORM_ROWS * FORM_ROW > arm9.size) return emptyMap()
+        val out = HashMap<Int, IntArray>()
+        for (i in 0 until FORM_ROWS) {
+            val o = at + i * FORM_ROW
+            val species = u16le(arm9, o)
+            val form = u16le(arm9, o + 2)
+            val front = u16le(arm9, o + 4)
+            val icon = u16le(arm9, o + 6)
+            val palette = u16le(arm9, o + 8)
+            if (species !in 1..LAST_SPECIES || form !in 1..31 || palette > 2 || front != FORM_FRONTS + i * 20 || icon != FORM_ICONS + i * 2) return emptyMap()
+            out[(species shl 8) or form] = intArrayOf(icon, palette, front)
+        }
+        return out
+    }
+
+    /** Whether [id] is a form's ([Form.id]), or one no species or form has. */
+    fun isForm(id: Int): Boolean = id in RETAIL_SPECIES_END + 1 until FIRST_NEW_SPECIES || id > LAST_SPECIES
+
+    /** [species]' form [form] as the app's species id ([Form.id]); [species] itself for its first form, one that only looks
+     * different (Unown's letters: no record of its own) or before the cart is read. */
+    fun formSpecies(species: Int, form: Int): Int = if (form == 0) species else data?.formSpecies(species, form) ?: species
+
+    /** A form id's species ([Form.species]); any other id itself. */
+    fun baseSpecies(id: Int): Int = if (isForm(id)) data?.formById?.get(id)?.species ?: id else id
+
     /** Its tables from the player's cart ([NdsArt.readBoundless]); null until read, or for another game. */
     class Data(
         /** The build they came from (its RAM: [Build.dexData], [Build.flagBanks]). */
@@ -424,7 +477,13 @@ object BoundlessBlack2 {
         val machines: List<Machine> = emptyList(),
         /** The cart's [MACHINE_FITS] file; empty = none read (then no added machine fits anyone). */
         val machineFits: ByteArray = ByteArray(0),
+        /** Its species' forms with a record of their own ([Form]). */
+        val forms: List<Form> = emptyList(),
     ) {
+        val formById: Map<Int, Form> = forms.associateBy { it.id }
+        private val formIds = forms.associate { ((it.species shl 8) or it.form) to it.id }
+        fun formSpecies(species: Int, form: Int): Int = if (form == 0) species else formIds[(species shl 8) or form] ?: species
+
         private val byItem = machines.associateBy { it.item }
 
         /** The added machine that is item [item]; null for any other item. */
@@ -437,7 +496,7 @@ object BoundlessBlack2 {
         /** [machine] on the builds [shownMachines] has them. */
         fun shownMachine(item: Int): Machine? = if (gen5QolProven(build)) byItem[item] else null
 
-        /** Whether [m] fits species id [species] ([MACHINE_FITS]; a form's own record isn't looked up: its base species'). */
+        /** Whether [m] fits species id [species] ([MACHINE_FITS]: a bit per personal record, so a form's id is its own). */
         fun fits(m: Machine, species: Int): Boolean {
             val f = machineFits
             if (f.size < 8 || species <= 0 || m.bit < FIRST_FITS_BIT || f.decodeToString(0, 4) != MACHINE_FITS) return false
@@ -463,9 +522,10 @@ object BoundlessBlack2 {
     fun speciesOf(national: Int): Int =
         if (national < RETAIL_SPECIES_END) national else data?.speciesByNational?.get(national) ?: 0
 
-    /** A species id's National Dex number; 0 for the egg and retail's forms (650 .. 709). */
+    /** A species id's National Dex number, a form's its species'; 0 for the egg and an id nothing has. */
     fun nationalOf(species: Int): Int = when {
         species < RETAIL_SPECIES_END -> species
+        isForm(species) -> data?.formById?.get(species)?.let { nationalOf(it.species) } ?: 0
         species >= FIRST_NEW_SPECIES -> data?.national?.get(species) ?: 0
         else -> 0
     }
