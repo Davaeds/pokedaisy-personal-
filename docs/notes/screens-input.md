@@ -55,7 +55,9 @@ it are withheld from the game until let go (`menuHeld`), held keys are released 
 only hear releases. **D-pad / A = Compose focus, as on the top screen**: what no handler takes, `SidePanelHost` passes to
 `SidePanel.focusKey`, which sends the D-pad's own key event (A = DPAD_CENTER) to the panel's view after
 `requestFocusFromTouch` (out of touch mode, also on open: else Android eats the first press to leave it). With nothing
-focused, `FocusStarts` puts it on the newest start first (`Modifier.focusStart`: GroupedRows' / OptionRows' cursor row;
+focused (never make that view focusable in touch mode when it's a `ComposeView`: it wraps the view Compose draws in, takes the
+focus for itself with Android's grey highlight over the whole companion, and every key is lost, 1.7.2-beta.5; the inner view's
+own flag is set by `CompanionFocusHost`), `FocusStarts` puts it on the newest start first (`Modifier.focusStart`: GroupedRows' / OptionRows' cursor row;
 `OptionOverlay` registers its current choice), so SETTINGS' cursor follows focus (`onFocused`) and only one row is white
 (`OptionSelector` too). Pop-ups trap focus and give it back via the `OverlayStack` the window provides. Anything clickable
 is a stop, so give a clickable a focused look (`gbaFocusRing`: tab chips, `PlatinumButton`, `OptionButton`; rows turn
