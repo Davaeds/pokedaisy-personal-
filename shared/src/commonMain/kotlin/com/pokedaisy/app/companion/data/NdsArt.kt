@@ -389,11 +389,11 @@ object NdsArt {
         // The Redux builds share a code and revision but not their species' records (Classic, EVless): the DEX's types
         // and stats are theirs, so the marker keeps a CRC of those too.
         // Heartfelt Gold's art built before its DEX and its icons' own palettes is built again (" dex"), Boundless Black
-        // 2's before its DEX and Town Map (" dex map") or its forms (" forms"), and once more for a build other than v1.0 (another build's item icons).
+        // 2's before its DEX and Town Map (" dex map") or its forms (" forms"; retail's own ones with the wrong pictures, " forms2"), and once more for a build other than v1.0 (another build's item icons).
         // The Renegade-read builds too (Classic, Following Renegade, the Fairy Type build): their species' records differ.
         val stamp = "v$VERSION $code $rev" + (if (redux) " " + (file(f, header, "/a/0/1/6")?.let { crc32(it) } ?: 0L) else "") +
             (if (renegade) " " + (file(f, header, "/poketool/personal/pl_personal.narc")?.let { crc32(it) } ?: 0L) else "") +
-            (if (hgEngine != null) " dex" else "") + (if (boundless) " dex map forms" else "") +
+            (if (hgEngine != null) " dex" else "") + (if (boundless) " dex map forms2" else "") +
             (if (boundlessBuild != null && boundlessBuild !== BoundlessBlack2.V1_0) " " + boundlessBuild.version else "") + randomized
         if (marker.isFile && runCatching { marker.readText() }.getOrNull() == stamp) return false
         if (origin) {
@@ -1266,7 +1266,7 @@ object NdsArt {
      * Boundless Black 2's forms ([BoundlessBlack2.Form]) from its personal archive: each species with more than one (+0x20)
      * and a record for them (+0x1C). The added ones' pictures are [BoundlessBlack2.formPictures]'; retail's own go by
      * retail's rule (Black 2's icon function, 0x02020F9A): +0x1E the first form's place among the form pictures, icon
-     * 684 + that + form, the palette table and the front pictures two later (after both eggs'). A 0 there (Arceus's plates)
+     * 684 + that + form, the front pictures under the same number, the palette table two later. A 0 there (Arceus's plates)
      * is a form drawn as its species.
      */
     private fun boundlessForms(personal: Narc, arm9: ByteArray, build: BoundlessBlack2.Build): List<BoundlessBlack2.Form> {
@@ -1285,7 +1285,7 @@ object NdsArt {
                 out += when {
                     own != null -> BoundlessBlack2.Form(id, species, form, (own[0] - GEN5_BLACK2_FILES.iconBase) / 2, own[1], own[2])
                     sprite != 0 && species < b.FIRST_NEW_SPECIES -> (684 + sprite + form).let { icon ->
-                        BoundlessBlack2.Form(id, species, form, icon, iconPalettesBlack2.getOrElse(icon + 2) { 0 }.toInt() and 0xF, (icon + 2) * 20)
+                        BoundlessBlack2.Form(id, species, form, icon, iconPalettesBlack2.getOrElse(icon + 2) { 0 }.toInt() and 0xF, icon * 20)
                     }
                     else -> BoundlessBlack2.Form(
                         id, species, form, b.iconNumber(species),
