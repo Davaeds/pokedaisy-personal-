@@ -387,8 +387,12 @@ class NdsTouchScreenView(context: Context) : View(context) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
                 val inside = x in 0 until NdsBottomFrame.W && y in 0 until NdsBottomFrame.H
                 MgbaCore.pkNdsTouch(inside, x, y)
+                GbaInput.screenTouched = inside
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> MgbaCore.pkNdsTouch(false, 0, 0)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                MgbaCore.pkNdsTouch(false, 0, 0)
+                GbaInput.screenTouched = false
+            }
         }
         return true
     }
