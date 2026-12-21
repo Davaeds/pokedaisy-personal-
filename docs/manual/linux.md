@@ -110,7 +110,7 @@ touch screen in `ONE SCREEN` or `PICTURE IN PICTURE`. SELECT + D-pad moves the s
 The DS companion reads Platinum (the US carts, both revisions, and Europe's), the US HeartGold, SoulSilver, Black, White, Black 2 and White 2,
 and the German HeartGold, SoulSilver, Black, White, Black 2 and White 2. In a German game its own names stay English. Of the DS ROM hacks it reads
 Boundless Black 2, in every version the Android app knows by name: the `HUD`, your party, bag and battles, with the names,
-types and pictures from your cart (a regional form shows as the regular one here for now). Its `MAP`, `DEX`, `BOXES` and `FLY` aren't here yet, and its `PC` isn't either on Linux handhelds.
+types and pictures from your cart, a regional form with its own. Its `MAP`, `DEX`, `BOXES` and `FLY` aren't here yet, and its `PC` isn't either on Linux handhelds.
 The other DS hacks (Origin HeartGold and the rest the Android app reads) play without the companion here for now, and so do
 Diamond and Pearl.
 Most of these hacks do get the battle buttons below and the menus over the game on one screen, with their own move names.

@@ -37,22 +37,26 @@ void picture(const std::string& name,const std::vector<uint32_t>& px,int w,int h
   for(const auto p:px){const char rgb[3]={char(p>>16),char(p>>8),char(p)};f.write(rgb,3);}
 }
 
-// A decrypted record (flags 1 and 2) of one species: which a game's reader takes.
-bool takes(int species,DsGame game){
+// A decrypted record (flags 1 and 2) of one species in a form: what a game's reader makes of it, 0 = not one it takes.
+int reads(int species,int form,DsGame game){
   std::vector<uint8_t> raw(pd_ds_data::unova_monSize,0);
   raw[4]=3;
   raw[8]=uint8_t(species);raw[9]=uint8_t(species>>8);
-  const uint16_t sum=uint16_t(species);
+  raw[8+32+24]=uint8_t(form<<3); // block B +0x18, the blocks in their plain order (personality 0)
+  const uint16_t sum=uint16_t(species+(form<<3));
   raw[6]=uint8_t(sum);raw[7]=uint8_t(sum>>8);
   auto* party=raw.data()+pd_ds_data::boxSize;
   party[4]=5;party[6]=party[8]=20;
   DsMon mon;
-  return ds_decode_mon(raw.data(),raw.size(),mon,game) && mon.species==species && mon.level==5;
+  return ds_decode_mon(raw.data(),raw.size(),mon,game) && mon.level==5?mon.species:0;
 }
+bool takes(int species,DsGame game){return reads(species,0,game)==species;}
 void check_without_a_cart(){
   assert(takes(1,DsGame::Boundless) && takes(649,DsGame::Boundless) && takes(710,DsGame::Boundless) && takes(1085,DsGame::Boundless));
   assert(!takes(650,DsGame::Boundless) && !takes(709,DsGame::Boundless) && !takes(1086,DsGame::Boundless));
   assert(takes(649,DsGame::Black2) && !takes(710,DsGame::Black2));
+  // A form is its species before the cart is read, and in every other game.
+  assert(reads(38,1,DsGame::Boundless)==38 && reads(479,2,DsGame::Black2)==479 && ds_base_species(692,DsGame::Black2)==692);
   // Its header alone isn't enough: the ARM9 has to be a build's, byte for byte.
   std::vector<uint8_t> rom(0x4000,0);
   std::memcpy(rom.data(),"POKEMON B2",10);std::memcpy(rom.data()+12,"IMWE",4);
@@ -63,6 +67,32 @@ void check_without_a_cart(){
   assert(ds_companion_cart(unknown,rom)==DsGame::Unsupported && !ds_boundless(DsGame::Boundless));
   assert(ds_companion_cart(pd_ds_data::black2Sha1,rom)==DsGame::Black2);
   puts("PASS the species each game takes, a header with no build behind it");
+}
+
+// Its forms (BoundlessBlack2Test.kt's `every form's own record and picture`): the same ids, types and names on every build.
+void check_forms(const DsBoundless& b,const std::vector<std::vector<uint32_t>>& icons,const DsDexArt& dex){
+  constexpr auto G=DsGame::Boundless;
+  static std::vector<DsBoundlessForm> first;
+  int added=0;
+  for(const auto& f:b.forms){
+    assert(!ds_boundless_species(f.id) && ds_boundless_species(f.species) && ds_boundless_form(b,f.species,f.form)==f.id);
+    assert(ds_base_species(f.id,G)==f.species && !std::strcmp(ds_species(f.id,G),ds_species(f.species,G)));
+    assert(ds_species_type(f.id,0,G)>=0 && ds_species_type(f.id,1,G)>=0 && icons[f.id].size()==1024);
+    assert(dex.details[f.id].growth>=0 && !ds_level_moves(dex,G,f.id).empty());
+    added+=f.id>=1222;
+  }
+  assert(added==DS_BOUNDLESS_LAST_FORM-1222+1);
+  if(first.empty())first=b.forms;
+  assert(first.size()==b.forms.size() && std::equal(first.begin(),first.end(),b.forms.begin(),[](const auto& x,const auto& y){
+    return x.id==y.id && x.species==y.species && x.form==y.form && x.icon==y.icon && x.bank==y.bank;}));
+  const auto types=[](int id,int a,int c){return ds_species_type(id,0,G)==a && ds_species_type(id,1,G)==c;};
+  // Ninetales: Fire, its other form Ice / Fairy. Then Rotom's five and Deoxys's three, in retail's own records.
+  assert(reads(38,0,G)==38 && types(38,10,10) && reads(38,1,G)==1256 && types(1256,15,DS_TYPE_FAIRY) && icons[1256]!=icons[38]);
+  const int second[5]={10,11,15,2,12};
+  for(int form=1;form<=5;++form)assert(reads(479,form,G)==691+form && types(691+form,13,second[form-1]) && icons[691+form]!=icons[479]);
+  for(int form=1;form<=3;++form)assert(reads(386,form,G)==684+form);
+  assert(reads(38,9,G)==38 && reads(201,5,G)==201); // no such form, and one that only looks different
+  assert(ds_base_species(38,G)==38 && ds_base_species(0,G)==0 && ds_base_species(709,G)==709);
 }
 
 struct Cart {std::vector<std::vector<uint32_t>> icons;DsDexArt dex;DsBattleStyle style{};const PkNdsFieldGame* field=nullptr;};
@@ -82,14 +112,15 @@ bool open_cart(const std::string& roms,const char* version,const char* build,Car
   assert(!std::strcmp(ds_species(-1,G),"?") && !std::strcmp(ds_species(5000,G),"?") && !std::strcmp(ds_place(9999,G),"?"));
   assert(ds_species_type(35,0,G)==DS_TYPE_FAIRY && ds_species_type(721,0,G)==6 && ds_species_type(721,1,G)==DS_TYPE_FAIRY);
   out.icons=ds_party_icons(rom,G);
-  assert(out.icons.size()==DS_BOUNDLESS_LAST+1);
+  assert(out.icons.size()==DS_BOUNDLESS_LAST_FORM+1);
   for(int id=1;id<=DS_BOUNDLESS_LAST;++id){
-    if(!ds_boundless_species(id)){assert(id==650 || out.icons[id].empty());continue;}
+    if(!ds_boundless_species(id)){assert(id==650 || ds_base_species(id,G)!=id || out.icons[id].empty());continue;}
     assert(out.icons[id].size()==1024);
     assert(std::count_if(out.icons[id].begin(),out.icons[id].end(),[](uint32_t p){return p>>24;})>40);
   }
   out.dex=ds_dex_art(rom,G);
-  assert(out.dex.details.size()==DS_BOUNDLESS_LAST+1 && out.dex.details[710].growth>=0 && !ds_level_moves(out.dex,G,710).empty());
+  assert(out.dex.details.size()==DS_BOUNDLESS_LAST_FORM+1 && out.dex.details[710].growth>=0 && !ds_level_moves(out.dex,G,710).empty());
+  check_forms(*b,out.icons,out.dex);
   assert(ds_map_art(rom,G).background.empty());
   // Gen 6's chart with the cart's 18th type, through what the battle page and the advice ask.
   ds_use_moves(G,ds_companion_moves(rom,G),ds_companion_abilities(rom,G));
@@ -162,19 +193,56 @@ void check_capture(const std::string& fixtures,const char* name,const Cart& cart
     draw(ui,s,cart,PD_TAB_HOME,std::string(name)+"-home");
     draw(ui,s,cart,PD_TAB_BAG,std::string(name)+"-bag");
     // The same save with added species in the party: a Bug / Fairy one and the last of them all.
-    for(int id:{721,1085,35}){
+    for(int id:{721,1085,35,1256,692}){
       s.party.push_back(s.party[0]);
       s.party.back().species=id;s.party.back().nickname=ds_species(id,G);
     }
     s.party[1].moves={33,919,0,0};
     draw(ui,s,cart,PD_TAB_PARTY,std::string(name)+"-party");
-    ui.selected=1;ui.summary=true;
+    ui.selected=4;ui.summary=true;ui.page=0;draw(ui,s,cart,PD_TAB_PARTY,std::string(name)+"-form");
+    ui.selected=1;
     for(int page=0;page<3;++page){ui.page=page;draw(ui,s,cart,PD_TAB_PARTY,std::string(name)+"-summary-"+std::to_string(page));}
   }
   // A page this hack hasn't got, left from another game, goes HOME instead of drawing Black 2's.
   ui.summary=false;
   draw(ui,s,cart,PD_TAB_DEX,std::string(name)+"-no-dex");
   assert(ui.frame.tab==PD_TAB_HOME);
+  printf("PASS %s\n",name);
+}
+// A battle whose Pokemon is an Alolan one (species 38, form 1; the Definitive Edition's rival, played headless).
+void check_form_battle(const std::string& fixtures,const Cart& cart){
+  const char* name="boundless_black2_definitive_form_battle";
+  ram=load(fixtures+"/"+name+"/mainram.bin");
+  if(ram.size()!=4*1024*1024){printf("left out: no %s capture\n",name);return;}
+  constexpr auto G=DsGame::Boundless;
+  DsCompanion s=ds_read_companion(ram.data(),ram.size(),G);
+  assert(s.valid && s.party.size()==1 && s.party[0].species==1256 && s.party[0].level==5 && s.party[0].hp==22);
+  DsCompanionUi ui;
+  ui.init("");
+  ui.set_game(G,false);
+  ui.dexArt=cart.dex;
+  const auto battle=[&]{ds_read_battle_companion(cart.field,read32,ram.data(),ram.size(),s,ui.battle);};
+  battle();
+  const auto& me=ui.battle.battlers[PD_POS_PLAYER_LEFT];
+  const auto& them=ui.battle.battlers[PD_POS_OPPONENT_LEFT];
+  assert(ui.battle.valid && me.species==1256 && me.type1==15 && me.type2==DS_TYPE_FAIRY && me.ability==66);
+  assert(them.species==501 && them.hasIvs && ui.battle.foeActive==0 && ui.battle.foes[0].species==501);
+  draw(ui,s,cart,PD_TAB_BATTLE,std::string(name)+"-battle");
+  ds_battle_party(s,ui.battle);
+  draw(ui,s,cart,PD_TAB_PARTY,std::string(name)+"-party");
+  // Back in its first form in the battle and hurt there: still the party's one, its HP the battle's, as the balls have it.
+  const uint32_t proc=ds_gen5_battle(cart.field,read32),mon=read32(read32(proc+cart.field->offProcWork)+0xcc);
+  auto* struct5=ram.data()+(mon-0x02000000);
+  assert(struct5[0x0c]==38 && struct5[0x141]==1);
+  struct5[0x141]=0;struct5[0x10]=7;
+  battle();
+  assert(me.species==38 && ui.battle.party[0].species==38 && ui.battle.party[0].hp==7);
+  ds_battle_party(s,ui.battle);
+  assert(s.party[0].species==38 && s.party[0].hp==7);
+  struct5[0x141]=1;struct5[0x10]=0;
+  DsBattleView view;
+  ds_read_battle_balls(cart.field,read32,ram.data(),ram.size(),s,view);
+  assert(view.balls && view.partyBalls[0]==3 && view.foeBalls[0]==1);
   printf("PASS %s\n",name);
 }
 }
@@ -199,5 +267,6 @@ int main(int argc,char** argv){
   static const char* const others[][2]={{"(v1.0)","v1.0"},{"(v1.0.8)","v1.0.8"},{"(v1.0.10)","v1.0.10"},
     {"(v1.0.9) (Definitive Edition)","Definitive Edition v1.0.9"},{"(v1.0.9) (Overworld Encounters)","Overworld Encounters v1.0.9"},
     {"(v1.1.0) (Definitive Edition)","Definitive Edition v1.1.0"}};
-  for(const auto& o:others)open_cart(roms,o[0],o[1],cart);
+  for(const auto& o:others)
+    if(open_cart(roms,o[0],o[1],cart) && !std::strcmp(o[1],"Definitive Edition v1.0.9"))check_form_battle(fixtures,cart);
 }

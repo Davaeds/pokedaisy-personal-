@@ -598,6 +598,9 @@ pd_hunt_found DsCompanionUi::hunt_tick(const DsCompanion& s,const pd_snapshot& b
       p.species=m.species;p.personality=m.personality;p.egg=m.egg;p.shiny=m.shiny;p.level=m.level;
     }
   }
+  // A hunt is for a species, in any of its forms.
+  for(auto& m:sample.battlers)m.species=ds_base_species(m.species,game);
+  for(auto& m:sample.party)if(!m.egg)m.species=ds_base_species(m.species,game);
   const pd_hunt_found found=pd_hunt_sample(&presentation,&sample,true,nowMs);
   hunt_save();
   return found;
@@ -707,7 +710,7 @@ void DsCompanionUi::nuz_tick(const DsCompanion& s,const pd_snapshot& b){
   const auto& foe=b.battlers[PD_POS_OPPONENT_LEFT];
   if(foe.species>0){
     sample.foeSpecies=foe.species;
-    sample.foeDex=foe.species;
+    sample.foeDex=ds_base_species(foe.species,game);
     snprintf(sample.foeName,sizeof sample.foeName,"%s",ds_species(foe.species,game));
   }
   sample.menuUp=sample.inBattle;

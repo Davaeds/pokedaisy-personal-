@@ -2583,7 +2583,8 @@ unsigned overlay_strip_frame(int fieldBits, unsigned pressed, unsigned held, boo
                     mon = std::find_if(party.begin(), party.end(),
                                        [&](const DsMon& c) { return c.personality == view.personality; });
                 }
-                if (mon != party.end() && mon->species == view.species && !mon->nickname.empty()) stripName = mon->nickname;
+                if (mon != party.end() && ds_base_species(mon->species, companionGame) == view.species &&
+                    !mon->nickname.empty()) stripName = mon->nickname;
             }
         }
         stripView = view;

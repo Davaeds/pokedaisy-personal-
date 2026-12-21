@@ -480,11 +480,15 @@ std::vector<std::vector<uint32_t>> ds_party_icons(const std::vector<uint8_t>& ro
     const int egg=ds_egg_icon(game);
     const auto* banks=sequel?sequelIconPalettes:unova?unovaIconPalettes:johto?johtoIconPalettes:iconPalettes;
     const auto* added=ds_boundless(game); // its species come after retail's icons, their palettes in its own table
-    const int last=added?DS_BOUNDLESS_LAST:egg;
+    const int last=added?DS_BOUNDLESS_LAST_FORM:egg;
     std::vector<std::vector<uint32_t>> icons(last+1);
     for(int species=1;species<=last;species++){
-      if(added && species!=egg && !ds_boundless_species(species))continue;
-      const int id=(sequel?8:unova||johto?7:iconBase)+(unova?2:1)*(added?ds_boundless_icon(species):species);
+      const DsBoundlessForm* form=nullptr;
+      if(added && species!=egg && !ds_boundless_species(species)){
+        for(const auto& f:added->forms)if(f.id==species)form=&f;
+        if(!form)continue;
+      }
+      const int id=(sequel?8:unova||johto?7:iconBase)+(unova?2:1)*(form?form->icon:added?ds_boundless_icon(species):species);
       Bytes tile;
       try {
         const auto graphic=member(narc,id);
@@ -493,7 +497,7 @@ std::vector<std::vector<uint32_t>> ds_party_icons(const std::vector<uint8_t>& ro
         if(!johto&&!unova)throw;
         continue;
       }
-      const unsigned bank=added && species>=DS_BOUNDLESS_FIRST?added->iconBanks[species-DS_BOUNDLESS_FIRST]:banks[species];
+      const unsigned bank=form?form->bank:added && species>=DS_BOUNDLESS_FIRST?added->iconBanks[species-DS_BOUNDLESS_FIRST]:banks[species];
       if((bank+1)*16>pal.size())continue;
       auto& icon=icons[species];icon.resize(32*32,0);
       for(int y=0;y<32;y++)for(int x=0;x<32;x++){

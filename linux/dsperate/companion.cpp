@@ -49,10 +49,12 @@ std::string utf16_text(const uint8_t* p,int count){
 }
 bool ds_unova(DsGame game){return game==DsGame::Black||game==DsGame::White||ds_unova_sequel(game);}
 bool ds_unova_sequel(DsGame game){return game==DsGame::Black2||game==DsGame::White2||game==DsGame::Boundless;}
-int ds_last_species(DsGame game){return game==DsGame::Boundless?DS_BOUNDLESS_LAST:ds_unova(game)?649:493;}
+int ds_last_species(DsGame game){return game==DsGame::Boundless?DS_BOUNDLESS_LAST_FORM:ds_unova(game)?649:493;}
 bool ds_known_species(int id,DsGame game){
   return game==DsGame::Boundless?ds_boundless_species(id):id>=1 && id<=ds_last_species(game);
 }
+int ds_form_species(int species,int form,DsGame game){const auto* b=ds_boundless(game);return b?ds_boundless_form(*b,species,form):species;}
+int ds_base_species(int id,DsGame game){const auto* b=ds_boundless(game);return b?ds_boundless_base(*b,id):id;}
 const DsExternal* ds_external=nullptr;
 int ds_external_look(DsGame game){const auto* x3=ds_external_for(game);return x3?x3->look():-1;}
 int ds_egg_icon(DsGame game){if(const auto* x3=ds_external_for(game))return x3->egg_icon();return ds_unova(game)?650:pd_ds_data::iconEgg;}
@@ -106,7 +108,7 @@ bool decode_mon(const uint8_t* raw,size_t size,DsMon& mon,DsGame game) {
   std::memcpy(party,raw+pd_ds_data::boxSize,partySize);
   if(flags&1) { if(!sane(party))return false; }
   else {crypt(party,partySize,pid);if(!sane(party)){std::memcpy(party,raw+pd_ds_data::boxSize,partySize);if(!sane(party))return false;} }
-  mon={};mon.species=species;mon.personality=pid;mon.level=party[4];mon.hp=u16(party+6);mon.maxHp=u16(party+8);
+  mon={};mon.species=ds_form_species(species,b[24]>>3,game);mon.personality=pid;mon.level=party[4];mon.hp=u16(party+6);mon.maxHp=u16(party+8);
   mon.status=u32(party);mon.heldItem=u16(a+2);mon.experience=u32(a+8);mon.egg=(u32(b+16)>>30)&1;
   mon.otId=u32(a+0x0c);
   mon.shiny=ds_shiny(mon.personality,mon.otId,mon.egg);
