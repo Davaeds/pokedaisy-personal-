@@ -369,6 +369,19 @@ private const val SWAP_END = 1750L
 private const val SWAP_DONE = 1950L
 
 /**
+ * [ui]'s PC move playing ([BoxSwapAnimation]) over the tab it was made on. Gone once the tab is: the move's message
+ * doesn't wait under another tab (or BATTLE, or a closed window) to come back with its OK when PARTY / BOXES opens again.
+ */
+@Composable
+internal fun BoxSwapOverlay(ui: BoxesUiState, dex: PokedexTables?) {
+    val anim = ui.swapAnim ?: return
+    androidx.compose.runtime.DisposableEffect(anim) {
+        onDispose { if (ui.swapAnim === anim) ui.swapAnim = null }
+    }
+    BoxSwapAnimation(anim, dex, onDone = { ui.swapAnim = null })
+}
+
+/**
  * A PC move's animation over the tab ([BoxSwapAnim]): the box's and the party's picture wells (PKMN DATA's), [anim]'s
  * Pokémon in them, then the PC's kind of move - each turns white, shrinks to a spark, and the sparks trade wells along
  * two arcs (one, for DEPOSIT / WITHDRAW). Then [BoxSwapAnim.message] in a window under the wells, until OK, a tap or

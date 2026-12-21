@@ -1023,7 +1023,7 @@ private fun CompanionScreenBody(
                             )
                             if (startBoxSort != null) BoxSortConfirm(boxesUi, startBoxSort)
                             if (startBoxChange != null) BoxChangeConfirm(boxesUi, pcBoxes, startBoxChange)
-                            boxesUi.swapAnim?.let { BoxSwapAnimation(it, snapshot.pokedex?.tables, onDone = { boxesUi.swapAnim = null }) }
+                            BoxSwapOverlay(boxesUi, snapshot.pokedex?.tables)
                             BoxSwapNotice(boxesUi)
                         } else if (tab == "DEX" && dex != null) {
                             val holdings = remember(snapshot.party, pcBoxes, snapshot.boxSpecies) { com.pokedaisy.app.companion.data.dexHoldings(snapshot.party, pcBoxes, snapshot.boxSpecies) }
@@ -1109,7 +1109,7 @@ private fun CompanionScreenBody(
                                 ItemNoticeHost(swapNotice, rememberGbaTextMetrics(), Modifier.padding(top = 12.dp)) { swapNotice = null }
                             }
                             // A DEPOSIT that went through plays over the party, then says so.
-                            boxesUi.swapAnim?.let { BoxSwapAnimation(it, snapshot.pokedex?.tables, onDone = { boxesUi.swapAnim = null }) }
+                            BoxSwapOverlay(boxesUi, snapshot.pokedex?.tables)
                             BoxSwapNotice(boxesUi)
                         } else if (tab == "SETTINGS") {
                             // Draws its own OPTION-screen windows, no cream card behind them.
