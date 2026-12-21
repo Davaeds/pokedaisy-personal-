@@ -290,12 +290,116 @@ index 40f29fea0..a530375d5 100644
      // Reschedule recurrent event
      impl->timing.ScheduleEvent(FRAME_TICKS - cycles_late, impl->vblank_event);
  }
+diff --git a/src/video_core/pica/pica_core.cpp b/src/video_core/pica/pica_core.cpp
+index 910ebc202..85ed1f00f 100644
+--- a/src/video_core/pica/pica_core.cpp
++++ b/src/video_core/pica/pica_core.cpp
+@@ -12,6 +12,7 @@
+ #include "video_core/debug_utils/debug_utils.h"
+ #include "video_core/pica/pica_core.h"
+ #include "video_core/pica/vertex_loader.h"
++#include "video_core/pk_wide.h"
+ #include "video_core/rasterizer_interface.h"
+ #include "video_core/shader/shader.h"
+ 
+@@ -1052,6 +1053,10 @@ void PicaCore::DrawArrays(bool is_indexed) {
+         debug_context->OnEvent(DebugContext::Event::IncomingPrimitiveBatch, nullptr);
+     }
+ 
++    // PokeDaisy: EXPAND and BATTLE ZOOM leave a film over the camera as it is (video_core/pk_wide.h).
++    VideoCore::PkWide::SetFilm(VideoCore::PkWide::Active() && IsFilmOverCamera(is_indexed));
++    SCOPE_EXIT({ VideoCore::PkWide::SetFilm(false); });
++
+     const bool accelerate_draw = [this] {
+         // Geometry shaders cannot be accelerated due to register preservation.
+         if (regs.internal.pipeline.use_gs == PipelineRegs::UseGS::Yes) {
+@@ -1094,6 +1099,64 @@ void PicaCore::DrawArrays(bool is_indexed) {
+     }
+ }
+ 
++bool PicaCore::IsFilmOverCamera(bool is_indexed) {
++    // Omega Ruby / Alpha Sapphire's weather is 24 or 96 vertices, 1.1 times the screen's size
++    constexpr u32 MAX_VERTICES = 512;
++    const auto& pipeline = regs.internal.pipeline;
++    const auto& rasterizer_regs = regs.internal.rasterizer;
++    const u32 count = pipeline.num_vertices;
++    if (regs.internal.framebuffer.output_merger.depth_test_enable ||
++        pipeline.use_gs != PipelineRegs::UseGS::No || !primitive_assembler.IsEmpty() ||
++        count < 6 || count > MAX_VERTICES ||
++        !VideoCore::PkWide::IsTopScreen(
++            VideoCore::PkWide::ViewportPixels(rasterizer_regs.viewport_size_x),
++            VideoCore::PkWide::ViewportPixels(rasterizer_regs.viewport_size_y))) {
++        return false;
++    }
++    const PAddr base_address = pipeline.vertex_attributes.GetPhysicalBaseAddress();
++    const auto& index_info = pipeline.index_array;
++    const u8* index_address_8 = memory.GetPhysicalPointer(base_address + index_info.offset);
++    if (is_indexed && index_address_8 == nullptr) {
++        return false;
++    }
++    const u16* index_address_16 = reinterpret_cast<const u16*>(index_address_8);
++    const bool index_u16 = index_info.format != 0;
++
++    const VertexLoader loader(memory, pipeline);
++    ShaderUnit shader_unit;
++    shader_engine->SetupBatch(vs_setup, regs.internal.vs.main_offset);
++    f32 distance = 0.f;
++    Common::Vec2<f32> low{1.f, 1.f};
++    Common::Vec2<f32> high{-1.f, -1.f};
++    for (u32 index = 0; index < count; ++index) {
++        const u32 vertex = is_indexed
++                               ? (index_u16 ? index_address_16[index] : index_address_8[index])
++                               : (index + pipeline.vertex_offset);
++        AttributeBuffer input;
++        loader.LoadVertex(base_address, index, vertex, input, input_default_attributes);
++        shader_unit.LoadInput(regs.internal.vs, input);
++        shader_engine->Run(vs_setup, shader_unit);
++        AttributeBuffer output;
++        shader_unit.WriteOutput(regs.internal.vs, output);
++        const OutputVertex shaded{regs.internal.rasterizer, output};
++        // Flat draws end here at their first vertex, the scene's at their second
++        const f32 w = shaded.pos.w.ToFloat32();
++        if (index == 0) {
++            distance = w;
++        }
++        if (!(w > 0.f) || std::abs(w - 1.f) < 0.0001f ||
++            std::abs(w - distance) > 0.001f * distance) {
++            return false;
++        }
++        const f32 x = shaded.pos.x.ToFloat32() / w;
++        const f32 y = shaded.pos.y.ToFloat32() / w;
++        low = {std::min(low.x, x), std::min(low.y, y)};
++        high = {std::max(high.x, x), std::max(high.y, y)};
++    }
++    constexpr f32 EDGE = 0.98f;
++    return low.x <= -EDGE && low.y <= -EDGE && high.x >= EDGE && high.y >= EDGE;
++}
++
+ void PicaCore::LoadVertices(bool is_indexed) {
+     // Read and validate vertex information from the loaders
+     const auto& pipeline = regs.internal.pipeline;
+diff --git a/src/video_core/pica/pica_core.h b/src/video_core/pica/pica_core.h
+index 62b04956b..08b94f19f 100644
+--- a/src/video_core/pica/pica_core.h
++++ b/src/video_core/pica/pica_core.h
+@@ -143,6 +143,11 @@ private:
+ 
+     void LoadVertices(bool is_indexed);
+ 
++    /// PokeDaisy (video_core/pk_wide.h): whether the draw about to be carried out is a film the game holds in front of its
++    /// camera: triangles at one distance from it, over all there is, that cover the whole top screen. Its vertices
++    /// are shaded here to find out.
++    bool IsFilmOverCamera(bool is_indexed);
++
+ public:
+     union Regs {
+         static constexpr std::size_t NUM_REGS = 0x732;
 diff --git a/src/video_core/pk_wide.h b/src/video_core/pk_wide.h
 new file mode 100644
-index 000000000..8db9749c0
+index 000000000..836c081e7
 --- /dev/null
 +++ b/src/video_core/pk_wide.h
-@@ -0,0 +1,119 @@
+@@ -0,0 +1,135 @@
 +// PokeDaisy: EXPAND and BATTLE ZOOM for 3DS games (docs/plans/3ds-expand-battle-zoom.md).
 +//
 +// The top screen's draws are moved in clip space just before the host clips them, by the draw's kind:
@@ -307,6 +411,9 @@ index 000000000..8db9749c0
 +// The app then shows the top screen `widen` times wider than 5:3. The top screen's colour buffer is upright on the 3DS
 +// (240 wide, 400 tall), so the screen's width is clip y. Nothing else is touched: the bottom screen and any other
 +// target (shadow maps, the game's own captures) draw as before.
++//
++// One 3D draw isn't moved: a film the game holds in front of its camera (Omega Ruby / Alpha Sapphire's ash and sandstorm),
++// made to cover the console's screen and no more. Moved with the scene behind it, it ended before the wide screen's sides.
 +#pragma once
 +
 +#include <algorithm>
@@ -337,7 +444,18 @@ index 000000000..8db9749c0
 +inline std::atomic<float> widen{1.f};       // the app's: the top screen shown this many times wider than 5:3
 +inline std::atomic<float> zoom_target{1.f}; // the app's: how far back battles stand (1 = the game's own)
 +inline std::atomic<float> zoom_shown{1.f};  // eased toward zoom_target each frame (Tick)
++inline bool film = false; // the draw being carried out is such a film (PicaCore::DrawArrays; the GPU's thread alone)
 +} // namespace Detail
++
++/// Whether anything is widened or zoomed now, so a draw onto the top screen is worth a look.
++inline bool Active() {
++    return Detail::widen.load(std::memory_order_relaxed) > 1.f || Detail::zoom_shown.load(std::memory_order_relaxed) != 1.f;
++}
++
++/// Told of each draw before it's carried out: whether it is a film over the camera (PicaCore::IsFilmOverCamera).
++inline void SetFilm(bool film) {
++    Detail::film = film;
++}
 +
 +/// Set from the host (any thread): the top screen's widening (1 = off) and the zoom wanted now (1 = the game's).
 +inline void Set(float widen, float zoom) {
@@ -397,8 +515,10 @@ index 000000000..8db9749c0
 +    }
 +    const float widen = Detail::widen.load(std::memory_order_relaxed);
 +    const float zoom = Zoom();
-+    s.persp_x = 1.f / zoom;
-+    s.persp_y = 1.f / (widen * zoom);
++    if (!Detail::film) {
++        s.persp_x = 1.f / zoom;
++        s.persp_y = 1.f / (widen * zoom);
++    }
 +    s.ortho_y = 1.f / widen;
 +    s.keep_edges = widen > 1.f ? 1.f : 0.f;
 +    return s;

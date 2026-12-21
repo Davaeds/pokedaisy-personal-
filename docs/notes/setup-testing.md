@@ -118,3 +118,10 @@ When changing shared code, moving native C/C++ files, or adding `shared-ui` sour
 - **Test CMake patch scripts on dirty checkouts**: changes to `third_party/patches/*.cmake` or split patches must apply cleanly on both a fresh checkout and an existing checkout that already had the previous patch applied.
 
 - **No contributor home paths in tests**: read ROMs from the repo's ROM folder convention, never hardcoded `/Users/...` paths, and add all 8 translations in `Tr*.kt` for any new `tr()` UI strings.
+
+## 3DS headless: any place and any weather in Omega Ruby / Alpha Sapphire
+
+- A save edited to start outdoors hangs on a black screen. Start by a Pokemon Center's door and send its exit elsewhere
+  instead: an Azahar LayeredFS mod (`load/mods/<title id>/romfs/a/0/1/3`, the zone data) with the exit's warp changed.
+- A zone's weather is the low 5 bits of the u16 at 0x1E of its record in the same file (2 rain, 3 fog, 4 ash, 5 sandstorm).
+  A finished save has no ash on Route 113; Mt. Chimney always does.

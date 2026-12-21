@@ -271,7 +271,7 @@ index f0c71d88b..453c4c3df 100644
          "GPU::VBlankCallback",
          [this](uintptr_t user_data, s64 cycles_late) { VBlankCallback(user_data, cycles_late); });
 diff --git a/src/video_core/pica/pica_core.cpp b/src/video_core/pica/pica_core.cpp
-index 212ba3f0e..1635fcfbe 100644
+index 212ba3f0e..4fa11fc85 100644
 --- a/src/video_core/pica/pica_core.cpp
 +++ b/src/video_core/pica/pica_core.cpp
 @@ -32,6 +32,7 @@
@@ -293,7 +293,7 @@ index 212ba3f0e..1635fcfbe 100644
      if (!draws_wide) {
          return scales;
      }
-@@ -2118,15 +2121,25 @@ PicaCore::WideScales PicaCore::DecideWideScales(bool is_indexed) {
+@@ -2118,15 +2121,32 @@ PicaCore::WideScales PicaCore::DecideWideScales(bool is_indexed) {
          wide_epoch_seen = vs_setup.uniforms_epoch;
          wide_axis = FindProjectionAxis(vs_setup.uniforms, wide_ratios);
      }
@@ -316,6 +316,13 @@ index 212ba3f0e..1635fcfbe 100644
 +        scales.x /= zoom;
 +        scales.y /= zoom;
 +    }
++
++    // PokeDaisy: a film over the camera (ash, a sandstorm) is made to cover the console's screen and no more:
++    // squeezed with the scene behind it, it ended before the wider screen's sides.
++    if ((scales.x != 1.f || scales.y != 1.f) && IsFilmOverCamera(is_indexed)) {
++        scales.x = 1.f;
++        scales.y = 1.f;
++    }
  
 -    const bool whole_top_screen = half_width == 120.f && half_height == 200.f &&
 -                                  rasterizer.viewport_corner.x == 0 &&
@@ -323,7 +330,7 @@ index 212ba3f0e..1635fcfbe 100644
      if (wide_keeps_flat_shape && whole_top_screen) {
          scales.flat = factor;
          // A draw that takes a picture the GPU made works on the screen's picture: a blur, a
-@@ -2136,17 +2149,39 @@ PicaCore::WideScales PicaCore::DecideWideScales(bool is_indexed) {
+@@ -2136,17 +2156,39 @@ PicaCore::WideScales PicaCore::DecideWideScales(bool is_indexed) {
          // screen; squeezed, the copies were taken from the wrong places (the blur came in
          // bands) and the last draw left the screen's sides unblurred. The HUD's pictures are
          // the game's own.
@@ -370,7 +377,7 @@ index 212ba3f0e..1635fcfbe 100644
          if (takes_gpu_picture) {
              scales.flat = 1.f;
              wide_counts[5]++;
-@@ -3024,13 +3059,22 @@ void PicaCore::DrawImmediate() {
+@@ -3024,13 +3066,22 @@ void PicaCore::DrawImmediate() {
      geometry_pipeline.Setup(shader_engine.get());
      geometry_pipeline.SubmitVertex(output);
  
@@ -399,7 +406,7 @@ index 212ba3f0e..1635fcfbe 100644
  
      if (debug_context) {
          debug_context->OnEvent(DebugContext::Event::FinishedPrimitiveBatch, nullptr);
-@@ -3251,11 +3295,12 @@ private:
+@@ -3251,11 +3302,12 @@ private:
      std::array<u64, 2> hash{};
  };
  
@@ -416,11 +423,84 @@ index 212ba3f0e..1635fcfbe 100644
  }
  
  void PicaCore::DrawArrays(bool is_indexed) {
+@@ -4823,6 +4875,61 @@ ShaderEngine& PicaCore::EngineForFewVertices() {
+     return *few_vertices_engine;
+ }
+ 
++bool PicaCore::IsFilmOverCamera(bool is_indexed) {
++    // Omega Ruby / Alpha Sapphire's weather is 24 or 96 vertices, 1.1 times the screen's size
++    constexpr u32 MAX_VERTICES = 512;
++    const auto& pipeline = regs.internal.pipeline;
++    const auto& output_merger = regs.internal.framebuffer.output_merger;
++    const u32 count = pipeline.num_vertices;
++    if (output_merger.depth_test_enable || pipeline.use_gs != PipelineRegs::UseGS::No ||
++        !primitive_assembler.IsEmpty() || count < 6 || count > MAX_VERTICES) {
++        return false;
++    }
++    const PAddr base_address = pipeline.vertex_attributes.GetPhysicalBaseAddress();
++    const auto& index_info = pipeline.index_array;
++    const bool index_u16 = index_info.format != 0;
++    const u8* index_address_8 =
++        memory.GpuRead(base_address + index_info.offset, count * (index_u16 ? 2 : 1));
++    if (is_indexed && index_address_8 == nullptr) {
++        return false;
++    }
++    const u16* index_address_16 = reinterpret_cast<const u16*>(index_address_8);
++
++    const VertexLoader loader(memory, pipeline);
++    ShaderUnit shader_unit;
++    ShaderEngine& engine = EngineForFewVertices();
++    f32 distance = 0.f;
++    Common::Vec2<f32> low{1.f, 1.f};
++    Common::Vec2<f32> high{-1.f, -1.f};
++    for (u32 index = 0; index < count; ++index) {
++        const u32 vertex = is_indexed
++                               ? (index_u16 ? index_address_16[index] : index_address_8[index])
++                               : (index + pipeline.vertex_offset);
++        AttributeBuffer input;
++        loader.LoadVertex(base_address, index, vertex, input, input_default_attributes);
++        shader_unit.LoadInput(regs.internal.vs, input);
++        engine.Run(vs_setup, shader_unit);
++        AttributeBuffer output;
++        shader_unit.WriteOutput(regs.internal.vs, output);
++        const OutputVertex shaded{regs.internal.rasterizer, output};
++        // Flat draws end here at their first vertex, the scene's at their second
++        const f32 w = shaded.pos.w.ToFloat32();
++        if (index == 0) {
++            distance = w;
++        }
++        if (!(w > 0.f) || std::abs(w - 1.f) < 0.0001f ||
++            std::abs(w - distance) > 0.001f * distance) {
++            return false;
++        }
++        const f32 x = shaded.pos.x.ToFloat32() / w;
++        const f32 y = shaded.pos.y.ToFloat32() / w;
++        low = {std::min(low.x, x), std::min(low.y, y)};
++        high = {std::max(high.x, x), std::max(high.y, y)};
++    }
++    constexpr f32 EDGE = 0.98f;
++    return low.x <= -EDGE && low.y <= -EDGE && high.x >= EDGE && high.y >= EDGE;
++}
++
+ float PicaCore::SmallDrawViewportShare(bool is_indexed) {
+     DrawBox box;
+     if (!SmallDrawBox(is_indexed, box)) {
 diff --git a/src/video_core/pica/pica_core.h b/src/video_core/pica/pica_core.h
-index eebc1bcd6..a99ce64f1 100644
+index eebc1bcd6..d0f39107a 100644
 --- a/src/video_core/pica/pica_core.h
 +++ b/src/video_core/pica/pica_core.h
-@@ -394,8 +394,9 @@ private:
+@@ -315,6 +315,10 @@ private:
+     /// them, or the end of the list.
+     void FlushSoftwareBatch();
+ 
++    /// PokeDaisy: whether the draw about to be carried out is a film the game holds in front of its
++    /// camera: triangles at one distance from it, over all there is, that cover the whole
++    /// viewport. Its vertices are shaded here to find out.
++    bool IsFilmOverCamera(bool is_indexed);
+     /// The scales for the draw about to be carried out, see WideScales
+     WideScales DecideWideScales(bool is_indexed);
+     std::atomic<f32> wide_factor{1.f};
+@@ -394,8 +398,9 @@ private:
                                Common::Vec2<f32>& high);
      /// Bumped by every write of the lighting tables, for the hash kept of them
      u32 lighting_lut_writes{};
