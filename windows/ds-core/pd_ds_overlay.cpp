@@ -32,6 +32,7 @@
 #include "pk_nds_cores.h"
 #include "battle_strip.h"
 #include "battle_moves.h"
+#include "boundless.h"
 #include "shiny_odds.h"
 #include "pk_nds_field.h"
 #include "sha1/sha1.hpp"
@@ -570,7 +571,8 @@ bool has_flyer()
 bool fly_supported()
 {
     // Gen 4 flies to its spawn ids; Gen 5 to the towns the save has arrived in (the map points and their flags).
-    return pk_nds_call_supported(fieldGame) &&
+    // Boundless Black 2's are on a map nothing here reads yet, so there would be no town to pick.
+    return pk_nds_call_supported(fieldGame) && companionGame != DsGame::Boundless &&
            ((fieldGame && fieldGame->gen == 5) || !ds_fly_spots(companionGame).empty());
 }
 
@@ -1734,7 +1736,7 @@ void overlay_load(const char* romPath, const char* saveDir)
         shell.gameId = hex; // SETTINGS FOR: this cart's own settings file, by the file's SHA-1
         supported = std::strcmp(id, pd_ds_data::sha1) == 0;
         soulSilver = std::strcmp(id, pd_ds_data::soulSilverSha1) == 0;
-        companionGame = ds_companion_game(id);
+        companionGame = ds_companion_cart(id, rom);
         fieldGame = pk_nds_field_game_rom(rom.data(), (uint32_t) rom.size());
         // Boundless Black 2's own code sits where our PC / FLY jobs go: the core puts the cart's bytes back after each one
         // and over a loaded state's (the app's DsWildRates.itcmKeep). A cart that doesn't give them up gets no jobs.
@@ -1760,7 +1762,7 @@ void overlay_load(const char* romPath, const char* saveDir)
             hudItemIcons = ds_hud_item_icons(rom, companionGame);
             ds_item_icon_hook(&hudItemIcons);
             ds_battle_set_base_pp(ds_move_base_pp(rom, companionGame));
-            ds_use_moves(companionGame, ds_move_records(rom, companionGame), ds_ability_names(rom, companionGame));
+            ds_use_moves(companionGame, ds_companion_moves(rom, companionGame), ds_companion_abilities(rom, companionGame));
         }
     }
     pk_nds_keep_itcm(PK_NDS_ITCM_KEEP_ADDR, itcmKept.empty() ? nullptr : itcmKept.data(), (uint32_t) itcmKept.size());
@@ -1772,7 +1774,8 @@ void overlay_load(const char* romPath, const char* saveDir)
     shell.hasCpuBoost = true;
     shell.hasSmooth = shell.hasBattleZoom = true; // DS 60 FPS and BATTLE ZOOM: the engine's (pk_nds_smooth.cpp)
     shell.hasAutoRefill = fieldGame != nullptr;
-    shell.hasExpShare = fieldGame != nullptr;
+    // Boundless Black 2 shares its EXP itself, by code of its own.
+    shell.hasExpShare = fieldGame != nullptr && companionGame != DsGame::Boundless;
     shell.hasBattleStrip = battleStyle != nullptr;
     shell.hasAutoBattles = false;
     shell.isMelonds = true;
@@ -2203,7 +2206,7 @@ void overlay_tick(int fieldBits)
         uint32_t fought = 0;
         for (size_t i = 0; i < snapshot.party.size() && i < 6; ++i)
             if (snapshot.party[i].species > 0 && !snapshot.party[i].egg && snapshot.party[i].hp > 0) fought |= 1u << i;
-        pk_ndsm_set_exp_share(shell.expShare, fought);
+        pk_ndsm_set_exp_share(shell.hasExpShare ? shell.expShare : 0, fought);
         // NO HMS NEEDED: the engine puts its hooks in or takes them out after each frame (pk_nds_call_hm_free_frame).
         pk_nds_set_hm_owned(hm_owned_mask(snapshot));
         pk_ndsm_set_hm_free(hmOn);

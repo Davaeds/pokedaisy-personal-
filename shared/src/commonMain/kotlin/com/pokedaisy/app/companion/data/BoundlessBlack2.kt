@@ -168,10 +168,8 @@ object BoundlessBlack2 {
         )
     }
 
-    val V1_0 = Build("v1.0", V1_0_SHA1, 0xA36811EFL, chart = 0xADCB2, newSpecies = 0xA3DD2, itemIconGaps = 0xB074A,
-        itemIconGapCount = 288, newMachines = 0xB0ADA, itcmInArm9 = 0xBB8DC, ramShift = 0)
-    val V1_0_8 = Build("v1.0.8", V1_0_8_SHA1, 0x5790C029L, chart = 0xADD26, newSpecies = 0xA3E46, itemIconGaps = 0xB07C4,
-        itemIconGapCount = 287, newMachines = 0xB0B52, itcmInArm9 = 0xBB9B4, ramShift = 0x74)
+    val V1_0 = BoundlessBuildsGen.V1_0
+    val V1_0_8 = BoundlessBuildsGen.V1_0_8
     /**
      * Background_Border_33's English Definitive Edition, a community BPS over v1.0.9 (the clean cart CRC32 362B6CC1 in,
      * the patched cart CRC32 AC6506FC out; its patcher checks both): v1.0.9's header and the same game code, its ARM9 at
@@ -196,9 +194,7 @@ object BoundlessBlack2 {
      * boundless_black2_definitive* fixtures (v1.0's save on the lookout, the rival's battle, PC and FLY, then an overworld
      * Pokemon's battle on Route 1).
      */
-    val DEFINITIVE = Build("Definitive Edition v1.0.9", DEFINITIVE_SHA1, 0x4D66F901L, chart = 0xADD26, newSpecies = 0xA3E46,
-        itemIconGaps = 0xB07C4, itemIconGapCount = 287, newMachines = 0xB0BFC, itcmInArm9 = 0xBBBB4, ramShift = 0x74,
-        arm9Size = 0x93D90L, crcFrom = 0x4000, machineCount = 31, gen5Qol = true)
+    val DEFINITIVE = BoundlessBuildsGen.DEFINITIVE
     /**
      * The Overworld Encounters add-on (by Background_Border_33, who made [DEFINITIVE]; a BPS over the clean English v1.0.9,
      * CRC32 362B6CC1 in, DE403FEA out): wild Pokemon walking the grass, on v1.0.9's code. Its stored ARM9 is 0x91564
@@ -208,11 +204,8 @@ object BoundlessBlack2 {
      * and the ITCM image ([itcmInArm9]) at v1.0.9's offsets. The only overlay it changed is the field's, 36: three
      * 4-byte calls (0x0218022C, 0x021815E6, 0x021A18CA), none at a function PC or FLY call or check.
      */
-    val OVERWORLD = Build("Overworld Encounters v1.0.9", OVERWORLD_SHA1, 0x15CCAF85L, chart = 0xADD26, newSpecies = 0xA3E46,
-        itemIconGaps = 0xB07C4, itemIconGapCount = 287, newMachines = 0xB0B52, itcmInArm9 = 0xBBBB4, ramShift = 0x74,
-        arm9Size = 0x91564L)
-    val V1_0_9 = Build("v1.0.9", V1_0_9_SHA1, 0xE9603220L, chart = 0xADD26, newSpecies = 0xA3E46, itemIconGaps = 0xB07C4,
-        itemIconGapCount = 287, newMachines = 0xB0B52, itcmInArm9 = 0xBBBB4, ramShift = 0x74, arm9Size = 0x902A4L, gen5Qol = true)
+    val OVERWORLD = BoundlessBuildsGen.OVERWORLD
+    val V1_0_9 = BoundlessBuildsGen.V1_0_9
     /**
      * v1.0.10 (the hack's own xdelta over the clean cart; its site lists the patched SHA-256 0461a6c1...): the added code
      * rebuilt again under the same header, its stored ARM9 0x910A4 bytes ([arm9Size], CRC32 11BBA091), 0xC4DDC unpacked
@@ -229,8 +222,7 @@ object BoundlessBlack2 {
      * walk; a walking OMASTAR's battle on Route 1 (v1.0.10 has the walking wild Pokemon of its own) where FIGHT and a move
      * tap at Black 2's places used the move; WILD ENCOUNTERS OFF kept Route 1's grass empty for 40 steps, on a BOLTUND came.
      */
-    val V1_0_10 = Build("v1.0.10", V1_0_10_SHA1, 0x11BBA091L, chart = 0xAE396, newSpecies = 0xA3ED2, itemIconGaps = 0xB0E34,
-        itemIconGapCount = 287, newMachines = 0xB11C2, itcmInArm9 = 0xBCFDC, ramShift = 0x620, arm9Size = 0x910A4L)
+    val V1_0_10 = BoundlessBuildsGen.V1_0_10
     /**
      * v1.1.0 (the hack's own xdelta over the clean cart; its site lists the patched SHA-256 de9de7d5..., which ours
      * matched): its ARM9 stored again, now at 0x1D176000 ([arm9Offset]: the header's ARM9 offset moved for the first time),
@@ -245,9 +237,7 @@ object BoundlessBlack2 {
      * 31 of them). The ITCM image is at 0xBE294 ([itcmInArm9]; no longer the ARM9's last 0x7E00 bytes): 230 of the 265
      * ARM9 words pointing into the ITCM land on a `push` there.
      */
-    val V1_1_0 = Build("v1.1.0", V1_1_0_SHA1, 0x33D61749L, chart = 0xAEAAA, newSpecies = 0xA4462, itemIconGaps = 0xB19AC,
-        itemIconGapCount = 211, newMachines = 0xB1CBA, itcmInArm9 = 0xBE294, ramShift = 0xD34, arm9Size = 0x920A4L,
-        arm9Offset = 0x1D176000L, machineCount = 100, machineStride = 8, gen5Qol = true)
+    val V1_1_0 = BoundlessBuildsGen.V1_1_0
     /**
      * Background_Border_33's Definitive Edition again, now over v1.1.0: v1.1.0's header place for its ARM9 (0x1D176000), 0x96790
      * bytes (CRC32 7685FF09 over all of them); unpacked 0xCB118 bytes, v1.1.0's 0xC62BC with eight more autoload blocks after
@@ -261,9 +251,7 @@ object BoundlessBlack2 {
      * moved: v1.1.0's 100 are still there, but the code's nine references to that table point at a copy the add-on loads at
      * 0x02236B80 ([newMachines] 0xCACF0) with five more (items 1123 .. 1127: 105 records of 8 bytes), the loops' counts 100 -> 105.
      */
-    val DEFINITIVE_V1_1_0 = Build("Definitive Edition v1.1.0", DEFINITIVE_V1_1_0_SHA1, 0x7685FF09L, chart = 0xAEAAA,
-        newSpecies = 0xA4462, itemIconGaps = 0xB19AC, itemIconGapCount = 211, newMachines = 0xCACF0, itcmInArm9 = 0xBE294,
-        ramShift = 0xD34, arm9Size = 0x96790L, arm9Offset = 0x1D176000L, machineCount = 105, machineStride = 8, gen5Qol = true)
+    val DEFINITIVE_V1_1_0 = BoundlessBuildsGen.DEFINITIVE_V1_1_0
     val BUILDS = listOf(V1_0, V1_0_8, DEFINITIVE, OVERWORLD, V1_0_9, V1_0_10, V1_1_0, DEFINITIVE_V1_1_0)
 
     /** What [matches] goes by, for a cache of its answers (the library's): the last number goes up with a change to what

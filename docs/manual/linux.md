@@ -108,8 +108,11 @@ wants them. R2 switches to the bottom or top screen by hand. Hold SELECT and pre
 touch screen in `ONE SCREEN` or `PICTURE IN PICTURE`. SELECT + D-pad moves the stylus and SELECT + A taps.
 
 The DS companion reads Platinum (the US carts, both revisions, and Europe's), the US HeartGold, SoulSilver, Black, White, Black 2 and White 2,
-and the German HeartGold, SoulSilver, Black, White, Black 2 and White 2. In a German game its own names stay English. DS ROM hacks (Boundless Black 2, Origin HeartGold and the others the Android app reads) play
-without the companion here for now, and so do Diamond and Pearl.
+and the German HeartGold, SoulSilver, Black, White, Black 2 and White 2. In a German game its own names stay English. Of the DS ROM hacks it reads
+Boundless Black 2, in every version the Android app knows by name: the `HUD`, your party, bag and battles, with the names,
+types and pictures from your cart. Its `MAP`, `DEX`, `BOXES` and `FLY` aren't here yet, and its `PC` isn't either on Linux handhelds.
+The other DS hacks (Origin HeartGold and the rest the Android app reads) play without the companion here for now, and so do
+Diamond and Pearl.
 Most of these hacks do get the battle buttons below and the menus over the game on one screen, with their own move names.
 Origin HeartGold has no battle buttons: its touch screen comes up over the game instead.
 

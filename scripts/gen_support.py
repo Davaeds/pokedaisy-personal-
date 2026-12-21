@@ -359,8 +359,17 @@ def build_json(platforms, table):
         out.append({k: f[k] for k in ("id", "group", "label", "says", "systems", "manual", "column", "needs", "tab", "others") if k in f} |
                    {k: expand(where, f[k], platforms["families"], known) for k in ("games", "some", "without") if k in f} | {"on": on})
 
-    for i in set(platforms["ds-companion"]["keeps"]) - set(ids):
+    ds = platforms["ds-companion"]
+    for i in set(ds["keeps"]) - set(ids):
         bad("platforms.toml: ds-companion", f"keeps {i}, which is no feature")
+    for name, r in ds.get("reads", {}).items():
+        if name not in known:
+            bad("platforms.toml: ds-companion", f"reads {name}, which support/games/ doesn't have")
+        for i in set(r["has"]) - set(ids):
+            bad(f"platforms.toml: ds-companion's {name}", f"has {i}, which is no feature")
+        for b, lacks in r.get("without", {}).items():
+            if b not in ds["builds"] or set(lacks) - set(r["has"]):
+                bad(f"platforms.toml: ds-companion's {name}", f"without {b}: a build of ds-companion's and features in has")
 
     def on_devices(names):
         return {d: [s for s, b in v["plays"].items() if b in names] for d, v in devices.items() if set(v["plays"].values()) & set(names)}
@@ -373,7 +382,10 @@ def build_json(platforms, table):
         "features": out,
         "limits": [{"devices": on_devices(x["builds"]), "state": x["state"], "games": x["games"]} for x in platforms["limit"]],
         "dsCompanion": {"devices": list(on_devices(platforms["ds-companion"]["builds"])),
-                        **{k: platforms["ds-companion"][k] for k in ("carts", "hacks", "keeps", "note")}},
+                        **{k: platforms["ds-companion"][k] for k in ("carts", "hacks", "keeps", "note")},
+                        "reads": {n: {"since": r["since"], "has": r["has"],
+                                      "without": {d: lacks for b, lacks in r.get("without", {}).items() for d in on_devices([b])}}
+                                  for n, r in ds.get("reads", {}).items()}},
     }
 
 

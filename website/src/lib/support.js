@@ -81,7 +81,12 @@ export function answer(model, f, d, { game, system }) {
   if (limit === 'none' || limit === 'unchecked') {
     return limit === 'none' && game.limit.hack && model.keeps.includes(f.id) ? { state: 'v', note } : { state: 'n', why: 'limit' };
   }
-  if (limit === 'basic') return BASIC[f.id] ? { state: BASIC[f.id], why: 'limit', note } : { state: 'n', why: 'limit' };
+  if (limit === 'basic' && game.limit.has) {
+    const { has: read, without, beta } = game.limit;
+    if (!read.includes(f.id) || without[d.id]?.includes(f.id)) return { state: 'n', why: 'limit' };
+    // Read only since the beta: what every hack keeps was there before.
+    if (beta && !d.beta && !model.keeps.includes(f.id) && has !== 'v') return { state: 'b', note };
+  } else if (limit === 'basic') return BASIC[f.id] ? { state: BASIC[f.id], why: 'limit', note } : { state: 'n', why: 'limit' };
   // A game that may not have it: that first, else a device with it in the beta would promise what the others don't.
   if (has === 'v') return { state: 'v', note, ...(on === 'b' && { beta: true }) };
   if (on === 'b') return { state: 'b', note };

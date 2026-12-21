@@ -14368,6 +14368,43 @@
    "battle-buttons",
    "expand"
   ],
-  "note": "Most DS hacks still get the battle buttons and the floating menus."
+  "note": "Most DS hacks still get the battle buttons and the floating menus.",
+  "reads": {
+   "Boundless Black 2": {
+    "since": "1.7.2",
+    "has": [
+     "party",
+     "bag",
+     "battle-info",
+     "battle-focus",
+     "battle-controls",
+     "battle-switch",
+     "battle-buttons",
+     "last-ball",
+     "nuzlocke",
+     "hunt",
+     "hud",
+     "status-bar",
+     "auto-run",
+     "wild-encounters",
+     "field-items",
+     "pc",
+     "shiny-alert",
+     "game-clock",
+     "low-hp-beep",
+     "boss-retry",
+     "auto-refill",
+     "scene-speeds",
+     "expand",
+     "zoom",
+     "look-around"
+    ],
+    "without": {
+     "linux-handheld": [
+      "pc"
+     ]
+    }
+   }
+  }
  }
 }

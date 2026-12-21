@@ -61,6 +61,7 @@ run-dev: install-dev ## Build + install + launch the dev app's library screen
 gamedata: ## Regenerate the per-game code from gamedata/ (NativeConfigsGen.kt, the DS ports' tables; see gamedata/README.md)
 	python3 scripts/gen_gamedata.py
 	python3 scripts/gen_nds_ports.py
+	python3 scripts/gen_boundless.py
 	python3 scripts/gen_area_maps.py
 
 # Unfiltered runs cover all three modules; focused filters discover their owning modules.
@@ -78,6 +79,7 @@ gen-check: ## The generators' --check, all but gen_gamedata.py (fast; test-quick
 	@test $$(wc -c < CLAUDE.md) -le 30000 || { echo "CLAUDE.md is over 30 KB: every session loads it, so move notes to docs/notes/"; exit 1; }
 	python3 scripts/desktop_version.py --check
 	python3 scripts/gen_nds_ports.py --check
+	python3 scripts/gen_boundless.py --check
 	python3 scripts/gen_dp_pc_script.py --check
 	python3 scripts/kits_catalog.py --check
 	python3 scripts/test_kit_update.py

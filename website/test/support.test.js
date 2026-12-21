@@ -62,6 +62,12 @@ test("a game a device can't read keeps what needs no companion", () => {
   assert.equal(ask(all, 'battle-buttons', 'windows', 'renegade-platinum').state, 'v'); // most DS hacks keep them
   // The original DS games in the languages the computers read.
   assert.deepEqual([plays(d('windows'), g('black')), g('black').limit.langs], ['langs', ['en', 'de']]);
+  // A hack they read for its party, bag and battles, and what goes with them; the handheld core has no PC for it.
+  assert.equal(plays(d('windows'), g('boundless-black-2')), 'basic');
+  assert.deepEqual(['party', 'bag', 'hud', 'pc', 'dex', 'fly'].map((f) => ask(all, f, 'windows', 'boundless-black-2').state), ['y', 'y', 'y', 'y', 'n', 'n']);
+  assert.deepEqual(ask(all, 'pc', 'linux-handheld', 'boundless-black-2'), { state: 'n', why: 'limit' });
+  assert.deepEqual([ask(during, 'party', 'windows', 'boundless-black-2').state, ask(during, 'save-states', 'windows', 'boundless-black-2').state], ['b', 'y']);
+  assert.equal(plays(of(build({ released: '1.7.1' })).d('windows'), of(build({ released: '1.7.1' })).g('boundless-black-2')), 'none');
   // Read by shape alone there: the party, the bag and battles.
   assert.equal(plays(d('3ds'), g('homestead')), 'basic');
   assert.deepEqual(['bag', 'map', 'expand'].map((f) => ask(all, f, '3ds', 'homestead').state), ['y', 'p', 'n']);
