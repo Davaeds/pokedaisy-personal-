@@ -5,6 +5,7 @@
 #include <memory>
 #include <stdexcept>
 #include "cart.h"
+#include "data_gen.h"
 #include "pk_nds_field.h"
 #include "pk_nds_itcm_image.h"
 
@@ -35,6 +36,47 @@ const PkNdsBoundlessBuild* build_of(const Bytes& rom){
   return nullptr;
 }
 
+// NdsArt.boundlessForms: a species' record has its first form's record at +0x1C, the place of that one's picture at +0x1E and
+// how many forms there are at +0x20. The added forms' pictures are in a table of the added code, the same in every build
+// (BoundlessBlack2.formPictures); retail's go by Black 2's own rule. No table, no forms: each shows as its species.
+constexpr int FORM_ROWS=307,FORM_ROW=14,FORM_ROWS_BEFORE=0x148a,FORM_FRONTS=22585,FORM_ICONS=2262;
+void read_forms(const Bytes& arm9,const Bytes& personal,DsBoundless& out){
+  if(out.build->newSpecies<FORM_ROWS_BEFORE)return;
+  const size_t at=out.build->newSpecies-FORM_ROWS_BEFORE;
+  if(at+FORM_ROWS*FORM_ROW>arm9.size())return;
+  std::array<std::array<int,4>,FORM_ROWS> rows; // species, form, icon, palette
+  for(int i=0;i<FORM_ROWS;++i){
+    const size_t row=at+size_t(i)*FORM_ROW;
+    const int icon=int(u16(arm9,row+6)),bank=int(u16(arm9,row+8));
+    if(int(u16(arm9,row+4))!=FORM_FRONTS+i*20 || icon!=FORM_ICONS+i*2 || bank>2)return;
+    rows[i]={int(u16(arm9,row)),int(u16(arm9,row+2)),(icon-8)/2,bank};
+  }
+  for(int species=1;species<=DS_BOUNDLESS_LAST;++species){
+    if(!ds_boundless_species(species))continue;
+    const auto record=ds_cart::member(personal,species);
+    if(record.size()<0x38)continue;
+    const int first=int(u16(record,0x1c)),sprite=int(u16(record,0x1e)),count=record[0x20];
+    for(int form=1;first && form<count;++form){
+      const int id=first+form-1;
+      if(id<=650 || id>DS_BOUNDLESS_LAST_FORM || ds_boundless_species(id))continue;
+      const auto own=ds_cart::member(personal,id);
+      if(own.size()!=record.size() || own[6]>17 || own[7]>17)continue;
+      const bool added=species>=DS_BOUNDLESS_FIRST;
+      DsBoundlessForm entry{id,species,form,ds_boundless_icon(species),
+        added?out.iconBanks[species-DS_BOUNDLESS_FIRST]:pd_ds_data::sequelIconPalettes[species]&15};
+      const auto row=std::find_if(rows.begin(),rows.end(),[&](const auto& r){return r[0]==species && r[1]==form;});
+      const size_t bank=size_t(684+sprite+form+2);
+      if(row!=rows.end()){entry.icon=(*row)[2];entry.bank=(*row)[3];}
+      else if(sprite && !added && bank<std::size(pd_ds_data::sequelIconPalettes)){
+        entry.icon=int(bank)-2;entry.bank=pd_ds_data::sequelIconPalettes[bank]&15;
+      }
+      out.forms.push_back(entry);
+      out.types[id]={portable(own[6]),portable(own[7])};
+      out.species[id]=out.species[species];
+    }
+  }
+}
+
 std::unique_ptr<DsBoundless> read(const Bytes& rom){
   const auto* build=build_of(rom);
   if(!build)return nullptr;
@@ -59,13 +101,15 @@ std::unique_ptr<DsBoundless> read(const Bytes& rom){
        out->abilities.size()<=164 || out->records.empty())return nullptr;
 
     const auto personal=ds_cart::file(rom,"/a/0/1/6");
-    out->types.assign(DS_BOUNDLESS_LAST+1,{-1,-1});
+    out->types.assign(DS_BOUNDLESS_LAST_FORM+1,{-1,-1});
+    out->species.resize(DS_BOUNDLESS_LAST_FORM+1);
     for(int id=1;id<=DS_BOUNDLESS_LAST;++id){
       if(!ds_boundless_species(id))continue;
       const auto record=ds_cart::member(personal,id);
       if(record.size()<8 || record[6]>17 || record[7]>17)return nullptr;
       out->types[id]={portable(record[6]),portable(record[7])};
     }
+    read_forms(arm9,personal,*out);
 
     // The zone table's 48-byte records: the place's name line, nine bits of the word at +0x1A (the game has more than
     // 255 places), and the wild set at +0x14 (NdsArt.hackTables), whose first eight bytes a season are the rates.
@@ -101,6 +145,14 @@ DsGame ds_companion_cart(const char* digest,const std::vector<uint8_t>& rom){
 }
 const DsBoundless* ds_boundless(DsGame game){return game==DsGame::Boundless?loaded.get():nullptr;}
 bool ds_boundless_species(int id){return (id>=1 && id<=649) || (id>=DS_BOUNDLESS_FIRST && id<=DS_BOUNDLESS_LAST);}
+int ds_boundless_form(const DsBoundless& cart,int species,int form){
+  if(form)for(const auto& f:cart.forms)if(f.species==species && f.form==form)return f.id;
+  return species;
+}
+int ds_boundless_base(const DsBoundless& cart,int id){
+  if(!ds_boundless_species(id))for(const auto& f:cart.forms)if(f.id==id)return f.species;
+  return id;
+}
 int ds_boundless_icon(int species){return species>=DS_BOUNDLESS_FIRST?species+41:species;}
 std::vector<DsMoveRecord> ds_companion_moves(const std::vector<uint8_t>& rom,DsGame game){
   const auto* b=ds_boundless(game);

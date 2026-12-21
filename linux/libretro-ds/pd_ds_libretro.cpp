@@ -831,7 +831,7 @@ void choose_layout() {
         const auto mon=view.gen5?
           (view.partySlot>=0 && size_t(view.partySlot)<party.size()?party.begin()+view.partySlot:party.end()):
           std::find_if(party.begin(),party.end(),[&](const DsMon& candidate){return candidate.personality==view.personality;});
-        if(mon!=party.end() && mon->species==view.species && !mon->nickname.empty())battleName=mon->nickname;
+        if(mon!=party.end() && ds_base_species(mon->species,companionGame)==view.species && !mon->nickname.empty())battleName=mon->nickname;
       }
     }
     drawnBattle=view;
