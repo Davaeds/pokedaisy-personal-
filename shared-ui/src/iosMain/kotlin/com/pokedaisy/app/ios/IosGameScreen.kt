@@ -887,6 +887,7 @@ internal class IosGameScreen(
                     }
                 },
                 dismissSideOnGameTap = { !visible }, chromeModifier = chromeTabs,
+                tabletopPanelUnderControls = true,
                 onFrames = { measured, _ -> frames = measured; touch.stage = stage(measured, visible, upright = foldLayout.touchUpright) })
         }
     }
