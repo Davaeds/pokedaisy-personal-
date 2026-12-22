@@ -49,6 +49,10 @@ class GameInput internal constructor(
             if (buttons.input.ds == value) return
             buttons.quarantine(hardware().keys + touchButtonKeys)
             buttons.input.ds = value
+            // A DS game keeps the keys on its X / Y, as on Android: a hotkey bound to X alone (COMPANION, a state's)
+            // took the press and the game's X menu never opened (iPad, a controller's X).
+            val input = buttons.input
+            Hotkeys.dsOwnKeys = if (value) { { input.dsOwnKeys() } } else { { emptySet() } }
             publishSnapshot()
         }
     private val frame = atomic(0L)
