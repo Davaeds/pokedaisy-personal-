@@ -680,7 +680,7 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
                         ?: dsSwitchBattle5()?.let { com.pokedaisy.app.companion.data.gen5SwitchSlot(r, it, personality, slot) }
                 }.getOrNull() ?: return
                 engine.battleDsSwitchTo(place)
-            } else engine.battleSwitchTo(personality)
+            } else engine.battleSwitchTo(personality, slot)
         }
         override val undoTurns get() = if (::engine.isInitialized && n3ds == null) engine.playback.battleUndo.turns else 0
         override fun undoTurn() { if (::engine.isInitialized) engine.requestUndoTurn() }

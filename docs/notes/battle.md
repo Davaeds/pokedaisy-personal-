@@ -54,6 +54,12 @@ pending-move watches: those once held the lock through the whole turn, so a leve
 waiting on A left the player stuck. Watches expire after 300 frames; a 1200-frame watchdog cancels any lockout.
 `BattleInputControllerTest`simulates the party menu.
 
+**A personality is not one Pokémon**: a Ninjask and the Shedinja left behind as it evolved share it, and so do clones (Emerald,
+2026-12-22: SWITCH sent in the other, both read OUT / BEST). `switchTo` takes the party place too and keeps that slot's 80-byte box
+record at the tap, to find it again in the menu's battle order; `isOut` / `canSendIn` take the party and go by species, level and HP
+among twins; `statsFor` the same. The C cores: `slot_of` and the DS driver's `switchTo`. Still keyed by personality alone: the
+NUZLOCKE run, where the two are one entry.
+
 **Faster picks (GitHub #33)**: FIGHT / BAG / RUN / a move used to walk blind - LEFT, UP, then RIGHT / DOWN, A, 20 frames
 after each direction (Unbound's move screen drops presses during its cursor fade): 46-90 frames a tap. Where the menus'
 cursors are known (`NativeConfig.actionCursor` / `moveCursor`: gActionSelectionCursor / gMoveSelectionCursor, a cell per

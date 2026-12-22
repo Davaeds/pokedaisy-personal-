@@ -439,8 +439,8 @@ class EmulatorEngine(
     val battleSwitchAddrs: BattleInputController.SwitchAddrs?
         get() = battleInput.switchAddrs
 
-    /** Switch to the party mon with this personality. Call from the UI thread. */
-    fun battleSwitchTo(personality: Long) = battleInput.switchTo(personality)
+    /** Switch to the party mon with this personality, at [slot] of the party now. Call from the UI thread. */
+    fun battleSwitchTo(personality: Long, slot: Int) = battleInput.switchTo(personality, slot)
 
     /** A DS game's POKéMON: the party screen's panel at [place] and its SHIFT ([NdsBattleTaps.switchTo]). */
     fun battleDsSwitchTo(place: Int) = ndsTaps.switchTo(place)
