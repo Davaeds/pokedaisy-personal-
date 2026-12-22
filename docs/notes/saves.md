@@ -125,3 +125,8 @@ past `g` - the game froze and the core lock deadlocked the next close (an ANR on
 **3DS games' save work before the boot** (`N3dsSaves.importIfNewer`, `prepare`: the backup, the format file) runs on the game
 thread through `N3dsSession.beforeBoot`, after the game before it has stopped. Never on the UI thread: a slow SD card froze
 the app as Y Legacy opened (an ANR in 1.7.2 beta 5, Retroid Pocket Flip 2).
+Three things hang on that order. RESUME GAMES' check of the state against the save (`N3dsResume.check`) runs in
+`loadStateWhenUp`'s `check`, once `coreReady` (so after the import): checked on the UI thread before it, a state older than an
+edited copy loaded over it. A throw in that work refuses the boot (`N3dsSaves.NOT_READY`): a save left without its format file
+boots formatted away. And the game thread checks `retired` after it and after the bind: `stop` gives up waiting after 5 s and
+would leave a core booting with nobody in charge.
