@@ -128,5 +128,6 @@ the app as Y Legacy opened (an ANR in 1.7.2 beta 5, Retroid Pocket Flip 2).
 Three things hang on that order. RESUME GAMES' check of the state against the save (`N3dsResume.check`) runs in
 `loadStateWhenUp`'s `check`, once `coreReady` (so after the import): checked on the UI thread before it, a state older than an
 edited copy loaded over it. A throw in that work refuses the boot (`N3dsSaves.NOT_READY`): a save left without its format file
-boots formatted away. And the game thread checks `retired` after it and after the bind: `stop` gives up waiting after 5 s and
+boots formatted away. So does an edited copy that couldn't be brought in: played on without it, the game's newer save went
+over the edit at the close, with no backup of it. And the game thread checks `retired` after it and after the bind: `stop` gives up waiting after 5 s and
 would leave a core booting with nobody in charge.

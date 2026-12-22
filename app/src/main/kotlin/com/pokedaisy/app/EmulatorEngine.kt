@@ -872,7 +872,8 @@ class EmulatorEngine(
         startNotice = null
         val r = resume
         thread = Thread({
-            if (old != null && !awaitLoop(old)) {
+            // Not only for [old]: a start stopped while it waited is a dead [coreLoop] with the loop it waited for still up.
+            if (!coreLease.acquire(OLD_LOOP_WAIT_NANOS) { running }) {
                 if (running) {
                     Log.e("pokedaisy", "emu thread still running, not starting another")
                     loadError = "The previous game is still closing, try again"
@@ -881,16 +882,8 @@ class EmulatorEngine(
                 if (r != null) onResumeResult?.invoke(false)
                 return@Thread
             }
-            loop(rom, save, r)
+            try { loop(rom, save, r) } finally { coreLease.release() }
         }, "pokedaisy-emu").also { coreLoop = it; coreOwner = java.lang.ref.WeakReference(this); it.start() }
-    }
-
-    /** New emu thread: waits for the last loop to let go of the core; false if it didn't in time or this start was
-     * stopped meanwhile. */
-    private fun awaitLoop(old: Thread): Boolean {
-        val end = System.nanoTime() + OLD_LOOP_WAIT_NANOS
-        while (old.isAlive && running && System.nanoTime() < end) runCatching { old.join(100) }
-        return !old.isAlive && running
     }
 
     /** Another engine's [start] found this loop still running its game: it ends after the frame it's on (a suspend
@@ -918,7 +911,7 @@ class EmulatorEngine(
         pendingSuspend = target
         nudgeSleep()
         // A [sleep] just before that the loop never answered has had its wait: a second whole one held the UI thread past
-        // Android's 5 s (Crashlytics: the ANRs here). The loop still writes the state when it gets there ([awaitLoop]).
+        // Android's 5 s (Crashlytics: the ANRs here). The loop still writes the state when it gets there (the next one waits for it: [CoreLease]).
         val stuck = System.nanoTime() - sleepGaveUpAt < SLEEP_WAIT_NANOS
         thread?.join(if (stuck) STUCK_STOP_WAIT_MS else STOP_WAIT_MS)
         if (thread?.isAlive != true) thread = null
@@ -2816,6 +2809,7 @@ class EmulatorEngine(
         @Volatile private var coreOwner: java.lang.ref.WeakReference<EmulatorEngine>? = null
         /** How long a new loop waits for the last one to end before giving up ([start]). */
         const val OLD_LOOP_WAIT_NANOS = 10_000_000_000L
+        private val coreLease = CoreLease()
         private val coreLock = Any()
 
         /** [dsTouchWanted]: frames the game wants its touch screen before it floats in, and frames without before it goes. */

@@ -5321,7 +5321,8 @@ class PokeDaisyActivity : Activity(), GameSettingsScope {
             saveCopy?.let { copy ->
                 when (val r = com.pokedaisy.app.n3ds.N3dsSaves.importIfNewer(saveRoot, header.titleId, copy)) {
                     is GameSaves.Result.Loaded -> runOnUiThread { showHud(com.pokedaisy.app.companion.i18n.tr("Save loaded from {0}", copy.name)) }
-                    is GameSaves.Result.Failed -> runOnUiThread { showHud(r.reason) }
+                    // The edit stays where it is for the next try: a game played on without it would write over it at its close.
+                    is GameSaves.Result.Failed -> { runOnUiThread { startCover.hide(); showHud(r.reason) }; return@beforeBoot false }
                     null -> Unit
                 }
             }

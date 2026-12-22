@@ -101,6 +101,7 @@ static bool open_url(const char *url) {
 #endif
 }
 #include "pd_env.h"
+#include "pd_ff.h"
 #include "side_bars.h"
 #include "pd_version.h"
 
@@ -7083,16 +7084,7 @@ static void run_game(const char *path, int maxFrames, const char *shot, bool fro
     static double speedAccum;
     int slowEvery = 1;
     if (ff) {
-      double cost = emuMs > 0 ? emuMs : 4;
-      // As many frames as fit in a refresh (MAX: 80% of it), the FF SPEED asked for at most. A game whose one frame
-      // already fills a refresh (a DS game on the Switch) gets no second one: run anyway, it went no faster, its
-      // picture came half as often and its sound kept every other sample, so FF felt slower (Discord, 1.7.2-beta.2).
-      // One frame that fits but not two (FireRed on a slow handheld: 9 ms of a 16.7 ms refresh) still takes two: the
-      // refresh comes later, but the game runs faster (1.7.2-beta.6 on an RG34XXSP: FF did nothing in the game).
-      const int fit1 = (int)(1000.0 / hz / cost), fit = fit1 == 1 ? 2 : fit1, fitMax = (int)(800.0 / hz / cost);
-      const int two = fit < 2 ? fit : 2; // MAX still takes two whenever one fits a refresh (a 2x, as before)
-      runs = hostSet.ffSpeed ? (hostSet.ffSpeed < fit ? hostSet.ffSpeed : fit) : fitMax > two ? fitMax : two;
-      runs = runs < 1 ? 1 : runs > 30 ? 30 : runs;
+      runs = pd_ff_runs(1000.0 / hz, emuMs, hostSet.ffSpeed); // pd_ff.h
       speedAccum = 0;
     } else {
       // GAME SPEED (the DS core's row, and the GBA / Game Boy core's where it says SCENE SPEEDS work), or the scene's.

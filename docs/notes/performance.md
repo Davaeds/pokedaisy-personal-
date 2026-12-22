@@ -82,7 +82,9 @@ makes that call: test a change here by turning a Samsung phone in a game, many t
 
 **Performance guards**: fonts come only from `PixelTypeface.kt`, built once per process (v1.1.0 built
 a 1 MB typeface per `GbaText` and crashed when tabs were switched quickly); `PerformanceGuardsTest`
-checks that, plus the GL unbind before `pkDeinit` and the native core lock. `cd ui-preview && gradle
+checks that, plus the GL unbind before `pkDeinit` and the native core lock. One emu thread at a time holds the core, in the whole process
+(`CoreLease`, from before `pkInit` to after `pkDeinit`): waiting for "the last thread started" let a third start in beside
+the first when the second was stopped while it waited (`CoreLeaseTest`). `cd ui-preview && gradle
 stress` switches the companion's tabs every 2 frames and fails over its memory / time budgets (it
 skips desktop Compose 1.5's own OnPositionedDispatcher NPE, which the app's 1.6.8 doesn't have) - CI runs
 it; after touching anything a tab composes, ask the user before running it yourself. Per-visit work belongs in process-wide caches (slot art,
